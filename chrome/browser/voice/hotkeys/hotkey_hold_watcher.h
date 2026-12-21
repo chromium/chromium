@@ -12,9 +12,8 @@
 #include "base/scoped_observation.h"
 #include "base/time/time.h"
 #include "base/timer/timer.h"
-#include "ui/base/accelerators/accelerator.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "ui/events/event_observer.h"
-#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/widget/widget_observer.h"
 
 class BrowserWindowInterface;
@@ -27,11 +26,14 @@ class Widget;
 namespace voice {
 
 // Temporary, observe-only watcher created when a voice feature is triggered by
-// a press-and-hold capable hotkey. Releasing the primary key or any modifier
-// key within `hold_threshold` of the press reports `Result::kShortPress`. Once
-// held for at least `hold_threshold`, releasing it reports `Result::kReleased`,
-// and losing track of the hold (blur, secondary key press) reports
-// `Result::kAborted`.
+// a press-and-hold capable hotkey, which may be a chord or a single key.
+// Releasing the hotkey's key (or any of a chord's modifiers) within
+// `hold_threshold` of the press reports `Result::kShortPress`. Once held for at
+// least `hold_threshold`, releasing it reports `Result::kReleased`.
+//
+// Losing track of the hold (blur, widget destruction, or a press of a key
+// that isn't part of the hotkey) reports `Result::kShortPress` before
+// `hold_threshold`, and `Result::kAborted` after it.
 class HotkeyHoldWatcher : public ui::EventObserver,
                           public views::WidgetObserver {
  public:
@@ -42,27 +44,24 @@ class HotkeyHoldWatcher : public ui::EventObserver,
     // The hotkey was held for at least `hold_threshold`, then released.
     kReleased,
     // The hotkey was held for at least `hold_threshold`, then the watch was
-    // aborted, e.g. because the browser window became inactive.
+    // aborted, e.g. because the browser window became inactive or another key
+    // was pressed.
     kAborted,
   };
   using CompletionCallback = base::OnceCallback<void(Result)>;
 
   // `on_hold_threshold_reached`, if set, runs once the hotkey has been held for
   // `hold_threshold`. Both callbacks run at most once, and may destroy `this`.
+  // `hotkey` must not be empty.
   HotkeyHoldWatcher(BrowserWindowInterface& browser,
                     views::Widget& browser_widget,
-                    const ui::Accelerator& hotkey,
+                    const Hotkey& hotkey,
                     base::TimeDelta hold_threshold,
                     base::OnceClosure on_hold_threshold_reached,
                     CompletionCallback completion_callback);
   HotkeyHoldWatcher(const HotkeyHoldWatcher&) = delete;
   HotkeyHoldWatcher& operator=(const HotkeyHoldWatcher&) = delete;
   ~HotkeyHoldWatcher() override;
-
-  // Returns true if `key_code` is the main key or one of the required
-  // modifier keys of `hotkey`.
-  static bool IsChordKey(const ui::Accelerator& hotkey,
-                         ui::KeyboardCode key_code);
 
   bool is_press_and_hold_mode() const { return is_press_and_hold_mode_; }
   base::TimeDelta hold_threshold_for_testing() const {
@@ -82,7 +81,7 @@ class HotkeyHoldWatcher : public ui::EventObserver,
   void AbortAndDestroyThis();
   void FinishAndDestroyThis(Result result);
 
-  const ui::Accelerator hotkey_;
+  const Hotkey hotkey_;
   base::OnceClosure on_hold_threshold_reached_;
   CompletionCallback completion_callback_;
   bool is_press_and_hold_mode_ = false;

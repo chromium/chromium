@@ -14,11 +14,13 @@
 #include "base/time/time.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/events/event.h"
 #include "ui/events/event_constants.h"
+#include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/types/event_type.h"
 #include "ui/views/test/views_test_base.h"
@@ -65,14 +67,34 @@ class HotkeyHoldWatcherTest : public views::ViewsTestBase {
                        base::Unretained(this)));
   }
 
+  // Starts watching a modifier-only hotkey, Right Ctrl.
+  void StartWatchingRightCtrl() {
+    hotkey_ = Hotkey::FromSingleKey(ui::DomCode::CONTROL_RIGHT);
+    StartWatching();
+  }
+
   void ReachHoldThreshold() {
     task_environment()->FastForwardBy(kHoldThreshold);
   }
 
   void SendKeyEvent(ui::EventType type, ui::KeyboardCode key_code) {
+    SendKeyEvent(type, key_code, ui::DomCode::NONE,
+                 hotkey_.accelerator().modifiers());
+  }
+
+  void SendKeyEvent(ui::EventType type,
+                    ui::KeyboardCode key_code,
+                    ui::DomCode code,
+                    int flags) {
     ASSERT_TRUE(watcher_);
-    const ui::KeyEvent event(type, key_code, hotkey_.modifiers());
+    const ui::KeyEvent event(type, key_code, code, flags);
     watcher_->OnEvent(event);
+  }
+
+  void SendRightCtrlEvent(ui::EventType type) {
+    SendKeyEvent(
+        type, ui::VKEY_CONTROL, ui::DomCode::CONTROL_RIGHT,
+        type == ui::EventType::kKeyPressed ? ui::EF_CONTROL_DOWN : ui::EF_NONE);
   }
 
   void OnHoldThresholdReached() {
@@ -88,8 +110,8 @@ class HotkeyHoldWatcherTest : public views::ViewsTestBase {
     watcher_.reset();
   }
 
-  const ui::Accelerator hotkey_{ui::VKEY_D,
-                                ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN};
+  Hotkey hotkey_ = Hotkey::FromAccelerator(
+      ui::Accelerator(ui::VKEY_D, ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN));
   testing::NiceMock<MockBrowserWindowInterface> browser_;
   base::RepeatingCallbackList<void(BrowserWindowInterface*)>
       browser_inactive_callbacks_;
@@ -189,6 +211,7 @@ TEST_F(HotkeyHoldWatcherTest, SecondaryKeyBeforeThresholdIsShortPress) {
   StartWatching();
   SendKeyEvent(ui::EventType::kKeyPressed, ui::VKEY_A);
   EXPECT_EQ(result_, Result::kShortPress);
+  EXPECT_EQ(threshold_reached_count_, 0);
 }
 
 TEST_F(HotkeyHoldWatcherTest, SecondaryKeyAfterThresholdIsAborted) {
@@ -198,11 +221,23 @@ TEST_F(HotkeyHoldWatcherTest, SecondaryKeyAfterThresholdIsAborted) {
   EXPECT_EQ(result_, Result::kAborted);
 }
 
+TEST_F(HotkeyHoldWatcherTest, BrowserInactiveBeforeThresholdIsShortPress) {
+  StartWatching();
+  browser_inactive_callbacks_.Notify(&browser_);
+  EXPECT_EQ(result_, Result::kShortPress);
+}
+
 TEST_F(HotkeyHoldWatcherTest, BrowserInactiveAfterThresholdIsAborted) {
   StartWatching();
   ReachHoldThreshold();
   browser_inactive_callbacks_.Notify(&browser_);
   EXPECT_EQ(result_, Result::kAborted);
+}
+
+TEST_F(HotkeyHoldWatcherTest, WidgetDestructionBeforeThresholdIsShortPress) {
+  StartWatching();
+  widget_.reset();
+  EXPECT_EQ(result_, Result::kShortPress);
 }
 
 TEST_F(HotkeyHoldWatcherTest, WidgetDestructionAfterThresholdIsAborted) {
@@ -212,27 +247,80 @@ TEST_F(HotkeyHoldWatcherTest, WidgetDestructionAfterThresholdIsAborted) {
   EXPECT_EQ(result_, Result::kAborted);
 }
 
+TEST_F(HotkeyHoldWatcherTest, ModifierOnlyReleaseBeforeThresholdIsShortPress) {
+  StartWatchingRightCtrl();
+  SendRightCtrlEvent(ui::EventType::kKeyReleased);
+  EXPECT_EQ(result_, Result::kShortPress);
+}
+
+TEST_F(HotkeyHoldWatcherTest, ModifierOnlyReleaseAfterThresholdIsReleased) {
+  StartWatchingRightCtrl();
+  ReachHoldThreshold();
+  EXPECT_EQ(threshold_reached_count_, 1);
+  SendRightCtrlEvent(ui::EventType::kKeyReleased);
+  EXPECT_EQ(result_, Result::kReleased);
+}
+
+TEST_F(HotkeyHoldWatcherTest, ModifierOnlyAutoRepeatIsIgnored) {
+  StartWatchingRightCtrl();
+  SendKeyEvent(ui::EventType::kKeyPressed, ui::VKEY_CONTROL,
+               ui::DomCode::CONTROL_RIGHT,
+               ui::EF_CONTROL_DOWN | ui::EF_IS_REPEAT);
+  EXPECT_FALSE(result_);
+  EXPECT_TRUE(watcher_);
+}
+
+// E.g. Ctrl+C: the press was meant for another shortcut.
+TEST_F(HotkeyHoldWatcherTest,
+       ModifierOnlyThenOtherKeyBeforeThresholdIsShortPress) {
+  StartWatchingRightCtrl();
+  SendKeyEvent(ui::EventType::kKeyPressed, ui::VKEY_C, ui::DomCode::US_C,
+               ui::EF_CONTROL_DOWN);
+  EXPECT_EQ(result_, Result::kShortPress);
+  task_environment()->FastForwardBy(kHoldThreshold);
+  EXPECT_EQ(threshold_reached_count_, 0);
+}
+
+TEST_F(HotkeyHoldWatcherTest, ModifierOnlyThenOtherKeyAfterThresholdIsAborted) {
+  StartWatchingRightCtrl();
+  ReachHoldThreshold();
+  SendKeyEvent(ui::EventType::kKeyPressed, ui::VKEY_C, ui::DomCode::US_C,
+               ui::EF_CONTROL_DOWN);
+  EXPECT_EQ(result_, Result::kAborted);
+}
+
+TEST_F(HotkeyHoldWatcherTest, ModifierOnlyOtherSideIsNotTheHotkey) {
+  StartWatchingRightCtrl();
+  // Releasing Left Ctrl doesn't release the hotkey...
+  SendKeyEvent(ui::EventType::kKeyReleased, ui::VKEY_CONTROL,
+               ui::DomCode::CONTROL_LEFT, ui::EF_CONTROL_DOWN);
+  EXPECT_FALSE(result_);
+  // ...and pressing it is another key.
+  SendKeyEvent(ui::EventType::kKeyPressed, ui::VKEY_CONTROL,
+               ui::DomCode::CONTROL_LEFT, ui::EF_CONTROL_DOWN);
+  EXPECT_EQ(result_, Result::kShortPress);
+}
+
+TEST_F(HotkeyHoldWatcherTest, SingleNonModifierKeyTapAndHold) {
+  hotkey_ = Hotkey::FromSingleKey(ui::DomCode::F13);
+  StartWatching();
+  ReachHoldThreshold();
+  SendKeyEvent(ui::EventType::kKeyReleased, ui::VKEY_F13, ui::DomCode::F13,
+               ui::EF_NONE);
+  EXPECT_EQ(result_, Result::kReleased);
+
+  result_.reset();
+  StartWatching();
+  SendKeyEvent(ui::EventType::kKeyReleased, ui::VKEY_F13, ui::DomCode::F13,
+               ui::EF_NONE);
+  EXPECT_EQ(result_, Result::kShortPress);
+}
+
 TEST_F(HotkeyHoldWatcherTest, DestructionDoesNotRunCallback) {
   StartWatching();
   ReachHoldThreshold();
   watcher_.reset();
   EXPECT_FALSE(result_);
-}
-
-TEST(HotkeyHoldWatcherIsChordKeyTest, MatchesMainKeyAndModifiers) {
-  const ui::Accelerator hold_accelerator(ui::VKEY_SPACE,
-                                         ui::EF_ALT_DOWN | ui::EF_SHIFT_DOWN);
-  EXPECT_TRUE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_SPACE));
-  EXPECT_TRUE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_MENU));
-  EXPECT_TRUE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_LMENU));
-  EXPECT_TRUE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_RMENU));
-  EXPECT_TRUE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_SHIFT));
-  EXPECT_TRUE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_LSHIFT));
-  EXPECT_TRUE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_RSHIFT));
-
-  EXPECT_FALSE(
-      HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_CONTROL));
-  EXPECT_FALSE(HotkeyHoldWatcher::IsChordKey(hold_accelerator, ui::VKEY_A));
 }
 
 }  // namespace

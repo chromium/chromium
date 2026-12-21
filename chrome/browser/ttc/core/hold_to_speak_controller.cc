@@ -17,6 +17,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "chrome/browser/voice/hotkeys/hotkey_pref_util.h"
 #include "components/prefs/pref_service.h"
 #include "ui/views/widget/widget.h"
@@ -73,7 +74,8 @@ bool HoldToSpeakController::AcceleratorPressed(
 
   // `base::Unretained(this)` is safe because `this` owns `hold_watcher_`.
   hold_watcher_ = std::make_unique<voice::HotkeyHoldWatcher>(
-      *browser, *widget, accelerator, kTtcHoldToSpeakThreshold.Get(),
+      *browser, *widget, voice::Hotkey::FromAccelerator(accelerator),
+      kTtcHoldToSpeakThreshold.Get(),
       base::BindOnce(&HoldToSpeakController::OnHoldThresholdReached,
                      base::Unretained(this)),
       base::BindOnce(&HoldToSpeakController::OnHoldEnded,

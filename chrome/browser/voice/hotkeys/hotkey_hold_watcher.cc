@@ -9,48 +9,19 @@
 #include "base/check.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "ui/events/event.h"
-#include "ui/events/event_constants.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/events/types/event_type.h"
 #include "ui/views/event_monitor.h"
 #include "ui/views/widget/widget.h"
 
 namespace voice {
 
-// static
-bool HotkeyHoldWatcher::IsChordKey(const ui::Accelerator& hotkey,
-                                   ui::KeyboardCode key_code) {
-  if (key_code == hotkey.key_code()) {
-    return true;
-  }
-  const int modifiers = hotkey.modifiers();
-  if ((modifiers & ui::EF_SHIFT_DOWN) &&
-      (key_code == ui::VKEY_SHIFT || key_code == ui::VKEY_LSHIFT ||
-       key_code == ui::VKEY_RSHIFT)) {
-    return true;
-  }
-  if ((modifiers & ui::EF_CONTROL_DOWN) &&
-      (key_code == ui::VKEY_CONTROL || key_code == ui::VKEY_LCONTROL ||
-       key_code == ui::VKEY_RCONTROL)) {
-    return true;
-  }
-  if ((modifiers & ui::EF_ALT_DOWN) &&
-      (key_code == ui::VKEY_MENU || key_code == ui::VKEY_LMENU ||
-       key_code == ui::VKEY_RMENU)) {
-    return true;
-  }
-  if ((modifiers & ui::EF_COMMAND_DOWN) &&
-      (key_code == ui::VKEY_COMMAND || key_code == ui::VKEY_LWIN ||
-       key_code == ui::VKEY_RWIN || key_code == ui::VKEY_APPS)) {
-    return true;
-  }
-  return false;
-}
-
 HotkeyHoldWatcher::HotkeyHoldWatcher(
     BrowserWindowInterface& browser,
     views::Widget& browser_widget,
-    const ui::Accelerator& hotkey,
+    const Hotkey& hotkey,
     base::TimeDelta hold_threshold,
     base::OnceClosure on_hold_threshold_reached,
     CompletionCallback completion_callback)
@@ -97,13 +68,10 @@ void HotkeyHoldWatcher::OnEvent(const ui::Event& event) {
   const ui::KeyEvent& key_event = *event.AsKeyEvent();
 
   if (key_event.type() == ui::EventType::kKeyReleased) {
-    if (IsChordKey(hotkey_, key_event.key_code())) {
-      if (is_press_and_hold_mode_) {
-        FinishAndDestroyThis(Result::kReleased);
-        return;
-      }
-      // Released before the hold threshold elapsed.
-      FinishAndDestroyThis(Result::kShortPress);
+    if (hotkey_.IsHotkeyKey(key_event)) {
+      // Released before the hold threshold elapsed is a tap.
+      FinishAndDestroyThis(is_press_and_hold_mode_ ? Result::kReleased
+                                                   : Result::kShortPress);
       return;
     }
     return;
@@ -111,10 +79,10 @@ void HotkeyHoldWatcher::OnEvent(const ui::Event& event) {
 
   if (key_event.type() == ui::EventType::kKeyPressed) {
     // Auto-repeats of the held hotkey or its modifiers (as well as synthetic
-    // IME composition key events) are expected while holding. Any secondary key
-    // press outside the chord terminates the hold.
+    // IME composition key events) are expected while holding. Any other key
+    // press, e.g. the C of Ctrl+C for a Ctrl hotkey, terminates the hold.
     if (key_event.key_code() != ui::VKEY_PROCESSKEY &&
-        !IsChordKey(hotkey_, key_event.key_code())) {
+        !hotkey_.IsHotkeyKey(key_event)) {
       AbortAndDestroyThis();
       return;
     }

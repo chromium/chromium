@@ -4,12 +4,12 @@
 
 #include "chrome/browser/dictation/hotkey_manager.h"
 
-#include <optional>
 #include <utility>
 
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/notreached.h"
 #include "chrome/browser/dictation/dictation_keyed_service.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/dictation/logging.h"
@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/global_browser_collection.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/voice/hotkeys/hotkey.h"
 #include "chrome/browser/voice/hotkeys/hotkey_pref_util.h"
 #include "chrome/common/pref_names.h"
 #include "components/prefs/pref_service.h"
@@ -39,17 +40,18 @@ ui::GlobalAcceleratorListener* GetGlobalListener() {
              : ui::GlobalAcceleratorListener::GetInstance();
 }
 
-// Returns the trigger to end the stream with when a hold ends with `result`,
-// or nullopt if Dictation stays active in toggle mode.
-std::optional<DictationStreamEndTrigger> GetHoldEndTrigger(
+// Returns the trigger to end the stream with when a hold ends with `result`.
+// Only called once the hold threshold was reached.
+DictationStreamEndTrigger GetHoldEndTrigger(
     voice::HotkeyHoldWatcher::Result result) {
   switch (result) {
-    case voice::HotkeyHoldWatcher::Result::kShortPress:
-      return std::nullopt;
     case voice::HotkeyHoldWatcher::Result::kReleased:
       return DictationStreamEndTrigger::kHotkeyHoldReleased;
     case voice::HotkeyHoldWatcher::Result::kAborted:
       return DictationStreamEndTrigger::kHotkeyHoldAbort;
+    case voice::HotkeyHoldWatcher::Result::kShortPress:
+      // Handled by OnHotkeyHoldEnded() before the stream is ended.
+      NOTREACHED();
   }
 }
 
@@ -151,7 +153,8 @@ void HotkeyManager::StartHoldWatcher() {
       tab->RegisterWillDetach(base::BindRepeating(
           &HotkeyManager::OnWatchedTabWillDetach, base::Unretained(this)));
   hold_watcher_ = std::make_unique<voice::HotkeyHoldWatcher>(
-      *browser, *widget, hold_accelerator, hold_threshold,
+      *browser, *widget, voice::Hotkey::FromAccelerator(hold_accelerator),
+      hold_threshold,
       base::BindOnce(&HotkeyManager::OnHoldThresholdReached,
                      base::Unretained(this)),
       base::BindOnce(&HotkeyManager::OnHotkeyHoldEnded,
@@ -177,14 +180,9 @@ void HotkeyManager::OnHotkeyHoldEnded(voice::HotkeyHoldWatcher::Result result) {
     return;
   }
 
-  const std::optional<DictationStreamEndTrigger> trigger =
-      GetHoldEndTrigger(result);
-  if (!trigger.has_value()) {
-    return;
-  }
   if (SessionController* const controller = service().session_controller();
       controller && controller->attached_stream_provider()) {
-    controller->EndDictationStream(*trigger);
+    controller->EndDictationStream(GetHoldEndTrigger(result));
   }
 }
 

@@ -10,12 +10,14 @@ assert(toolkit_views)
 source_set("hotkeys") {
   public = [
     "application_hotkey_registration_delegate.h",
+    "hotkey.h",
     "hotkey_hold_watcher.h",
     "hotkey_pref_util.h",
     "hotkey_registration_delegate.h",
   ]
   sources = [
     "application_hotkey_registration_delegate.cc",
+    "hotkey.cc",
     "hotkey_hold_watcher.cc",
     "hotkey_pref_util.cc",
   ]
@@ -23,6 +25,7 @@ source_set("hotkeys") {
     "//base",
     "//ui/base",
     "//ui/events",
+    "//ui/events:dom_keycode_converter",
     "//ui/views",
   ]
   deps = [
@@ -50,6 +53,7 @@ source_set("unit_tests") {
   sources = [
     "hotkey_hold_watcher_unittest.cc",
     "hotkey_pref_util_unittest.cc",
+    "hotkey_unittest.cc",
   ]
   deps = [
     ":hotkeys",
@@ -61,6 +65,8 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//ui/base",
     "//ui/events",
+    "//ui/events:dom_keycode_converter",
+    "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
   ]
