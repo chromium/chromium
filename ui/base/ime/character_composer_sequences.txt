@@ -713,13 +713,13 @@ Compose <-> <-> <-> <em dash>
 Compose <-> <-> <.> <en dash>
 Compose <-> <:> <division sign>
 Compose <-> '>' <rightwards arrow>
-Compose <-> <A> <latin capital letter a with tilde>
+Compose <-> <A> <latin capital letter a with macron>
 Compose <-> <D> <latin capital letter d with stroke>
 Compose <-> <E> <latin capital letter e with macron>
 Compose <-> <I> <latin capital letter i with macron>
 Compose <-> <L> <pound sign>
 Compose <-> <N> <latin capital letter n with tilde>
-Compose <-> <O> <latin capital letter o with tilde>
+Compose <-> <O> <latin capital letter o with macron>
 Compose <-> <U> <latin capital letter u with macron>
 Compose <-> <Y> <yen sign>
 Compose <-> <^> <macron>
@@ -992,7 +992,7 @@ Compose <A> <'> <latin capital letter a with acute>
 Compose <A> <(> <latin capital letter a with breve>
 Compose <A> <*> <latin capital letter a with ring above>
 Compose <A> <,> <latin capital letter a with ogonek>
-Compose <A> <-> <latin capital letter a with tilde>
+Compose <A> <-> <latin capital letter a with macron>
 Compose <A> '>' <latin capital letter a with circumflex>
 Compose <A> <A> <latin capital letter a with ring above>
 Compose <A> <E> <latin capital letter ae>
@@ -1073,7 +1073,7 @@ Compose <N> <o> <numero sign>
 Compose <N> <~> <latin capital letter n with tilde>
 Compose <O> <"> <latin capital letter o with diaeresis>
 Compose <O> <'> <latin capital letter o with acute>
-Compose <O> <-> <latin capital letter o with tilde>
+Compose <O> <-> <latin capital letter o with macron>
 Compose <O> </> <latin capital letter o with stroke>
 Compose <O> '>' <latin capital letter o with circumflex>
 Compose <O> <A> <circled latin capital letter a>

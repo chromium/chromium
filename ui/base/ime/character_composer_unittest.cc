@@ -231,6 +231,16 @@ TEST_F(CharacterComposerTest, FullyMatchingSequences) {
   ExpectUnicodeKeyFiltered(VKEY_OEM_7, DomCode::QUOTE, 0, '\'');
   ExpectUnicodeKeyComposed(VKEY_C, DomCode::US_C, EF_NONE, 'c',
                            std::u16string(1, 0x0107));
+  // LATIN CAPITAL LETTER A WITH MACRON (via Compose key)
+  ExpectComposeKeyFiltered();
+  ExpectUnicodeKeyFiltered(VKEY_OEM_MINUS, DomCode::MINUS, 0, '-');
+  ExpectUnicodeKeyComposed(VKEY_A, DomCode::US_A, EF_SHIFT_DOWN, 'A',
+                           std::u16string(1, 0x0100));
+  // LATIN CAPITAL LETTER O WITH MACRON (via Compose key)
+  ExpectComposeKeyFiltered();
+  ExpectUnicodeKeyFiltered(VKEY_O, DomCode::US_O, EF_SHIFT_DOWN, 'O');
+  ExpectUnicodeKeyComposed(VKEY_OEM_MINUS, DomCode::MINUS, 0, '-',
+                           std::u16string(1, 0x014C));
   // GREEK SMALL LETTER EPSILON WITH TONOS
   ExpectDeadKeyFiltered(kCombiningAcute);
   ExpectUnicodeKeyComposed(VKEY_E, DomCode::US_E, EF_NONE, 0x03B5,

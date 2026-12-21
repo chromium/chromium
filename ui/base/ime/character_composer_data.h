@@ -5307,13 +5307,13 @@ static const ui::TreeComposeChecker::TreeEntry kCompositionsTree[] = {
     {0x002C, 0x00AC},  // comma -> not sign
     {0x003A, 0x00F7},  // colon -> division sign
     {0x003E, 0x2192},  // greater-than sign -> rightwards arrow
-    {0x0041, 0x00C3},  // capital a -> capital a with tilde
+    {0x0041, 0x0100},  // capital a -> capital a with macron
     {0x0044, 0x0110},  // capital d -> capital d with stroke
     {0x0045, 0x0112},  // capital e -> capital e with macron
     {0x0049, 0x012A},  // capital i -> capital i with macron
     {0x004C, 0x00A3},  // capital l -> pound sign
     {0x004E, 0x00D1},  // capital n -> capital n with tilde
-    {0x004F, 0x00D5},  // capital o -> capital o with tilde
+    {0x004F, 0x014C},  // capital o -> capital o with macron
     {0x0055, 0x016A},  // capital u -> capital u with macron
     {0x0059, 0x00A5},  // capital y -> yen sign
     {0x005E, 0x00AF},  // circumflex accent -> macron
@@ -5991,7 +5991,7 @@ static const ui::TreeComposeChecker::TreeEntry kCompositionsTree[] = {
     {0x0028, 0x0102},  // left parenthesis -> capital a with breve
     {0x002A, 0x00C5},  // asterisk -> capital a with ring above
     {0x002C, 0x0104},  // comma -> capital a with ogonek
-    {0x002D, 0x00C3},  // hyphen-minus -> capital a with tilde
+    {0x002D, 0x0100},  // hyphen-minus -> capital a with macron
     {0x003E, 0x00C2},  // greater-than sign -> capital a with circumflex
     {0x0041, 0x00C5},  // capital a -> capital a with ring above
     {0x0045, 0x00C6},  // capital e -> capital ae
@@ -6259,7 +6259,7 @@ static const ui::TreeComposeChecker::TreeEntry kCompositionsTree[] = {
     //   leaf character table
     {0x0022, 0x00D6},  // quotation mark -> capital o with diaeresis
     {0x0027, 0x00D3},  // apostrophe -> capital o with acute
-    {0x002D, 0x00D5},  // hyphen-minus -> capital o with tilde
+    {0x002D, 0x014C},  // hyphen-minus -> capital o with macron
     {0x002F, 0x00D8},  // solidus -> capital o with stroke
     {0x003E, 0x00D4},  // greater-than sign -> capital o with circumflex
     {0x0041, 0x24B6},  // capital a -> circled latin capital a
