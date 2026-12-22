@@ -13,6 +13,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
@@ -23,6 +24,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
+#include "components/prefs/pref_service.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/test_renderer_host.h"
@@ -644,6 +646,119 @@ TEST_F(AgentActuationOverlayViewTest, PausedByUserHitTestRespectsRtlBounds) {
       overlay_, gfx::Rect(mirrored.CenterPoint(), gfx::Size(1, 1))));
   EXPECT_FALSE(overlay_->DoesIntersectRect(
       overlay_, gfx::Rect(button->bounds().CenterPoint(), gfx::Size(1, 1))));
+}
+
+TEST_F(AgentActuationOverlayViewTest,
+       ActuationOverlayPrefGatesWorkingStateAndPreservesPausedHandoff) {
+  base::test::ScopedFeatureList feature_list(features::kAgents);
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  const tabs::TabModel::PreventFeatureInitializationForTesting prevent;
+
+  testing::NiceMock<MockBrowserWindowInterface> browser;
+  TestTabStripModelDelegate delegate;
+  TabStripModel tab_strip(&delegate, profile_.get());
+  ON_CALL(browser, GetProfile()).WillByDefault(testing::Return(profile_.get()));
+  ON_CALL(std::as_const(browser), GetProfile())
+      .WillByDefault(testing::Return(profile_.get()));
+  ON_CALL(browser, GetTabStripModel())
+      .WillByDefault(testing::Return(&tab_strip));
+  ON_CALL(std::as_const(browser), GetTabStripModel())
+      .WillByDefault(testing::Return(&tab_strip));
+  delegate.SetBrowserWindowInterface(&browser);
+
+  auto tab_model = std::make_unique<tabs::TabModel>(
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr),
+      &tab_strip);
+  tabs::TabInterface* tab = tab_model.get();
+  content::WebContents* contents = tab->GetContents();
+  tab_strip.AppendTab(std::move(tab_model), /*foreground=*/true);
+
+  AgentService* factory_service =
+      AgentServiceFactory::GetForProfile(profile_.get());
+  ASSERT_NE(nullptr, factory_service);
+  Agent agent(kExtensionId);
+  Agent::Conversation conv;
+  conv.id = "c1";
+  agent.conversations.push_back(std::move(conv));
+  factory_service->SetAgentsForTesting({agent});
+
+  auto* web_view =
+      host_->AddChildView(std::make_unique<views::WebView>(profile_.get()));
+  web_view->SetWebContents(contents);
+  overlay_ = nullptr;
+  host_->TakeOverlay();
+  overlay_ = host_->SetOverlay(
+      std::make_unique<AgentActuationOverlayView>(&browser, web_view));
+
+  Agent::Conversation::Task task;
+  task.permissions.allowed_write_tabs = {tab->GetHandle()};
+  ASSERT_TRUE(factory_service->StartTask(kExtensionId, "c1", task));
+  views::test::RunScheduledLayout(widget_.get());
+  ASSERT_TRUE(overlay_->GetVisible());
+  ASSERT_TRUE(overlay_->is_pulsing_for_testing());
+  ASSERT_TRUE(contents->ShouldIgnoreInputEventsForTesting());
+  ASSERT_EQ(views::View::FocusBehavior::NEVER, web_view->GetFocusBehavior());
+
+  // Disabling the pref hides the working overlay and releases the input/focus
+  // lock without altering the underlying tab activity state.
+  PrefService* prefs = profile_->GetPrefs();
+  prefs->SetBoolean(prefs::kAgentsShowActuationOverlay, false);
+  EXPECT_EQ(TabActivityState::kWorking,
+            factory_service->GetTabActivityState(tab->GetHandle()));
+  EXPECT_FALSE(overlay_->GetVisible());
+  EXPECT_FALSE(overlay_->is_pulsing_for_testing());
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+  EXPECT_EQ(views::View::FocusBehavior::ALWAYS, web_view->GetFocusBehavior());
+  EXPECT_FALSE(overlay_->DoesIntersectRect(overlay_, gfx::Rect(10, 400, 1, 1)));
+
+  // Starting a task while the pref is off keeps the overlay hidden.
+  ASSERT_TRUE(factory_service->StopTask(kExtensionId, "c1"));
+  ASSERT_TRUE(factory_service->StartTask(kExtensionId, "c1", task));
+  EXPECT_FALSE(overlay_->GetVisible());
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+
+  // Re-enabling the pref restores the overlay, animation, and input lock.
+  prefs->SetBoolean(prefs::kAgentsShowActuationOverlay, true);
+  views::test::RunScheduledLayout(widget_.get());
+  EXPECT_TRUE(overlay_->GetVisible());
+  EXPECT_EQ(host_->GetLocalBounds(), overlay_->bounds());
+  EXPECT_TRUE(overlay_->is_pulsing_for_testing());
+  EXPECT_TRUE(contents->ShouldIgnoreInputEventsForTesting());
+  EXPECT_EQ(views::View::FocusBehavior::NEVER, web_view->GetFocusBehavior());
+
+  // Disabling the pref while already paused keeps "Give task back" visible so
+  // the user is not stranded; clicking it hides the overlay without re-locking.
+  ui::MouseEvent click(ui::EventType::kMousePressed, gfx::Point(), gfx::Point(),
+                       base::TimeTicks(), ui::EF_LEFT_MOUSE_BUTTON,
+                       ui::EF_LEFT_MOUSE_BUTTON);
+  views::test::ButtonTestApi(overlay_->handoff_button_for_testing())
+      .NotifyClick(click);
+  views::test::RunScheduledLayout(widget_.get());
+  ASSERT_EQ(TabActivityState::kPausedByUser,
+            factory_service->GetTabActivityState(tab->GetHandle()));
+
+  prefs->SetBoolean(prefs::kAgentsShowActuationOverlay, false);
+  EXPECT_TRUE(overlay_->GetVisible());
+  EXPECT_EQ(l10n_util::GetStringUTF16(IDS_AGENTS_GIVE_TASK_BACK),
+            overlay_->handoff_button_for_testing()->GetText());
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+  EXPECT_FALSE(overlay_->DoesIntersectRect(overlay_, gfx::Rect(10, 400, 1, 1)));
+  EXPECT_TRUE(overlay_->DoesIntersectRect(
+      overlay_, overlay_->handoff_button_for_testing()->bounds()));
+
+  views::test::ButtonTestApi(overlay_->handoff_button_for_testing())
+      .NotifyClick(click);
+  EXPECT_EQ(TabActivityState::kWorking,
+            factory_service->GetTabActivityState(tab->GetHandle()));
+  EXPECT_FALSE(overlay_->GetVisible());
+  EXPECT_FALSE(contents->ShouldIgnoreInputEventsForTesting());
+
+  overlay_ = nullptr;
+  host_->TakeOverlay();
+  host_->RemoveChildViewT(web_view);
+  tab_strip.CloseAllTabs();
 }
 
 }  // namespace

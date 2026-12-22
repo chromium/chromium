@@ -428,6 +428,8 @@ CustomizeToolbarHandler::CustomizeToolbarHandler(
     pref_change_registrar_.Add(
         agents::prefs::kAgentsShowNotificationCenterButton,
         on_agent_settings_changed);
+    pref_change_registrar_.Add(agents::prefs::kAgentsShowActuationOverlay,
+                               on_agent_settings_changed);
     pref_change_registrar_.Add(prefs::kVerticalTabsEnabled,
                                on_agent_settings_changed);
     pref_change_registrar_.Add(agents::prefs::kAgentsFlyoutContent,
@@ -715,6 +717,7 @@ void CustomizeToolbarHandler::ResetAgentSettingsToDefault() {
     prefs()->ClearPref(agents::prefs::kAgentsTabIndicatorStyle);
     prefs()->ClearPref(agents::prefs::kAgentsFlyoutContent);
     prefs()->ClearPref(agents::prefs::kAgentsShowNotificationCenterButton);
+    prefs()->ClearPref(agents::prefs::kAgentsShowActuationOverlay);
   }
   if (settings_changed) {
     OnAgentSettingsChanged();
@@ -816,6 +819,15 @@ void CustomizeToolbarHandler::SetAgentShowNotificationCenterButton(bool show) {
   customize_chrome::NotifyCustomizationApplied(web_contents_);
 }
 
+void CustomizeToolbarHandler::SetAgentShowActuationOverlay(bool show) {
+  if (!IsAgentsEnabled()) {
+    receiver_.ReportBadMessage("Agents are not enabled for this profile.");
+    return;
+  }
+  prefs()->SetBoolean(agents::prefs::kAgentsShowActuationOverlay, show);
+  customize_chrome::NotifyCustomizationApplied(web_contents_);
+}
+
 void CustomizeToolbarHandler::OnActionsChanged() {
   client_->NotifyActionsUpdated();
 }
@@ -879,7 +891,9 @@ bool CustomizeToolbarHandler::IsAgentsCustomized() const {
          agents::prefs::GetFlyoutContent(pref_service) !=
              agents::prefs::kDefaultFlyoutContent ||
          agents::prefs::ShouldShowNotificationCenterButton(pref_service) !=
-             agents::prefs::kDefaultShowNotificationCenterButton;
+             agents::prefs::kDefaultShowNotificationCenterButton ||
+         agents::prefs::ShouldShowActuationOverlay(pref_service) !=
+             agents::prefs::kDefaultShowActuationOverlay;
 }
 
 side_panel::customize_chrome::mojom::AgentSettingsPtr
@@ -902,7 +916,8 @@ CustomizeToolbarHandler::BuildAgentSettings() const {
       agents::prefs::GetHoverDelay(pref_service),
       ToMojoTabIndicatorStyle(indicator_style), around_tab_supported,
       ToMojoFlyoutContent(agents::prefs::GetFlyoutContent(pref_service)),
-      agents::prefs::ShouldShowNotificationCenterButton(pref_service));
+      agents::prefs::ShouldShowNotificationCenterButton(pref_service),
+      agents::prefs::ShouldShowActuationOverlay(pref_service));
 }
 
 PrefService* CustomizeToolbarHandler::prefs() const {

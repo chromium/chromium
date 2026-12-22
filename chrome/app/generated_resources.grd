@@ -8089,6 +8089,15 @@ Keep your key file in a safe place. You will need it to create new versions of y
       <message name="IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_OFF" desc="Radio option to hide the agent notification center button and show a status indicator on each agent button instead." translateable="false">
         Off
       </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_ACTUATION_OVERLAY_LABEL" desc="Label for choosing whether the take over button and scrim are shown while an agent is working on a tab." translateable="false">
+        Take over button and scrim
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_ACTUATION_OVERLAY_ON" desc="Radio option to show the take over button, pulsing border, and scrim and block page input while an agent is working on a tab." translateable="false">
+        On
+      </message>
+      <message name="IDS_NTP_CUSTOMIZE_AGENTS_ACTUATION_OVERLAY_OFF" desc="Radio option to hide the take over button, pulsing border, and scrim and allow page interaction while an agent is working on a tab." translateable="false">
+        Off
+      </message>
 
       <!-- Composebox -->
       <message name="IDS_NTP_COMPOSE_ENTRYPOINT" desc="The text for the compose entrypoint in the searchbox on the New Tab Page.">

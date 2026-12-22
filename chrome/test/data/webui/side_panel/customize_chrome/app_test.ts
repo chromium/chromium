@@ -40,6 +40,7 @@ function installToolbarHandlerMock() {
     aroundTabIndicatorSupported: false,
     flyoutContent: AgentFlyoutContent.kChrome,
     showNotificationCenterButton: true,
+    showActuationOverlay: true,
   };
   toolbarHandler.setResultFor(
       'getAgentSettings', Promise.resolve({settings: agentSettings}));

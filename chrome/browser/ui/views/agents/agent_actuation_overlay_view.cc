@@ -14,7 +14,9 @@
 #include "base/time/time.h"
 #include "cc/paint/paint_flags.h"
 #include "cc/paint/paint_shader.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/grit/generated_resources.h"
@@ -75,11 +77,16 @@ AgentActuationOverlayView::AgentActuationOverlayView(
   handoff_button_ = AddChildView(std::move(button));
 
   if (browser_) {
-    if (AgentService* service =
-            AgentServiceFactory::GetForProfile(browser_->GetProfile())) {
+    Profile* profile = browser_->GetProfile();
+    if (AgentService* service = AgentServiceFactory::GetForProfile(profile)) {
       agent_service_ = service;
       agent_service_observation_.Observe(agent_service_);
     }
+    pref_change_registrar_.Init(profile->GetPrefs());
+    pref_change_registrar_.Add(
+        prefs::kAgentsShowActuationOverlay,
+        base::BindRepeating(&AgentActuationOverlayView::RefreshForCurrentTab,
+                            base::Unretained(this)));
     if (TabStripModel* tab_strip_model = browser_->GetTabStripModel()) {
       // TabStripModelObserver automatically unregisters on destruction of
       // either this view or the TabStripModel.
@@ -141,7 +148,12 @@ void AgentActuationOverlayView::RefreshForCurrentTab() {
     ApplyActivityState(TabActivityState::kIdle, nullptr);
     return;
   }
-  ApplyActivityState(agent_service_->GetTabActivityState(tab_handle), contents);
+  TabActivityState state = agent_service_->GetTabActivityState(tab_handle);
+  if (state == TabActivityState::kWorking &&
+      !prefs::ShouldShowActuationOverlay(pref_change_registrar_.prefs())) {
+    state = TabActivityState::kIdle;
+  }
+  ApplyActivityState(state, contents);
 }
 
 void AgentActuationOverlayView::BindForTesting(

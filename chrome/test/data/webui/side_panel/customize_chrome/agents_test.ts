@@ -34,6 +34,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
       ...overrides,
     };
   }
@@ -41,6 +42,11 @@ suite('CustomizeAgentsTest', () => {
   function getNotificationCenterButtonGroup(): CrRadioGroupElement {
     return agentsElement.$.agentsCard.querySelector<CrRadioGroupElement>(
         '#agentNotificationCenterButtonGroup')!;
+  }
+
+  function getActuationOverlayGroup(): CrRadioGroupElement {
+    return agentsElement.$.agentsCard.querySelector<CrRadioGroupElement>(
+        '#agentActuationOverlayGroup')!;
   }
 
   function createAgentsElement(
@@ -94,6 +100,7 @@ suite('CustomizeAgentsTest', () => {
           aroundTabIndicatorSupported: true,
           flyoutContent: AgentFlyoutContent.kChrome,
           showNotificationCenterButton: true,
+          showActuationOverlay: true,
         },
         /*isCustomized=*/ false);
     await microtasksFinished();
@@ -156,6 +163,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: true,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -240,6 +248,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -303,6 +312,30 @@ suite('CustomizeAgentsTest', () => {
     assertEquals('off', getNotificationCenterButtonGroup().selected);
   });
 
+  test('actuation overlay hydrates, updates backend, and syncs', async () => {
+    createAgentsElement(createAgentSettings({showActuationOverlay: false}));
+    await microtasksFinished();
+    assertEquals('off', getActuationOverlayGroup().selected);
+
+    getActuationOverlayGroup()
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="on"]')!.click();
+    await microtasksFinished();
+    assertEquals(true, handler.getArgs('setAgentShowActuationOverlay')[0]);
+
+    getActuationOverlayGroup()
+        .querySelector<CrRadioButtonElement>(
+            'cr-radio-button[name="off"]')!.click();
+    await microtasksFinished();
+    assertEquals(false, handler.getArgs('setAgentShowActuationOverlay')[1]);
+
+    customizeToolbarCallbackRouterRemote.setAgentSettings(
+        createAgentSettings({showActuationOverlay: true}));
+    await customizeToolbarCallbackRouterRemote.$.flushForTesting();
+    await microtasksFinished();
+    assertEquals('on', getActuationOverlayGroup().selected);
+  });
+
   test('ignores stale initial getAgentSettings after push', async () => {
     const initialResolver = new PromiseResolver<{settings: AgentSettings}>();
     handler.setResultFor('getAgentSettings', initialResolver.promise);
@@ -323,6 +356,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -339,6 +373,7 @@ suite('CustomizeAgentsTest', () => {
         aroundTabIndicatorSupported: false,
         flyoutContent: AgentFlyoutContent.kChrome,
         showNotificationCenterButton: true,
+        showActuationOverlay: true,
       },
     });
     await microtasksFinished();
@@ -378,6 +413,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await microtasksFinished();
 
@@ -401,6 +437,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -426,6 +463,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -450,6 +488,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();
@@ -468,6 +507,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kAgent,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await microtasksFinished();
 
@@ -505,6 +545,7 @@ suite('CustomizeAgentsTest', () => {
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kAgent,
       showNotificationCenterButton: true,
+      showActuationOverlay: true,
     });
     await customizeToolbarCallbackRouterRemote.$.flushForTesting();
     await microtasksFinished();

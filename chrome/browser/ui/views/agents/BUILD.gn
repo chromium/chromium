@@ -43,6 +43,7 @@ source_set("actuation_overlay") {
     "//base",
     "//chrome/browser/agents",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
+    "//components/prefs",
     "//components/tabs:public",
     "//content/public/browser",
     "//ui/base/metadata",
@@ -55,6 +56,8 @@ source_set("actuation_overlay") {
   deps = [
     "//cc/paint",
     "//chrome/app:generated_resources",
+    "//chrome/browser/agents:prefs",
+    "//chrome/browser/profiles:profile",
     "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:tab_strip",
     "//skia",

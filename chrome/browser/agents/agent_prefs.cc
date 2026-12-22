@@ -119,6 +119,8 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 static_cast<int>(kDefaultTabIndicatorStyle));
   registry->RegisterBooleanPref(kAgentsShowNotificationCenterButton,
                                 kDefaultShowNotificationCenterButton);
+  registry->RegisterBooleanPref(kAgentsShowActuationOverlay,
+                                kDefaultShowActuationOverlay);
   registry->RegisterListPref(kAgentsAlwaysAllowedOrigins);
   registry->RegisterListPref(kAgentsAlwaysDisallowedOrigins);
 }
@@ -203,6 +205,13 @@ bool ShouldShowNotificationCenterButton(const PrefService* prefs) {
     return kDefaultShowNotificationCenterButton;
   }
   return prefs->GetBoolean(kAgentsShowNotificationCenterButton);
+}
+
+bool ShouldShowActuationOverlay(const PrefService* prefs) {
+  if (!prefs) {
+    return kDefaultShowActuationOverlay;
+  }
+  return prefs->GetBoolean(kAgentsShowActuationOverlay);
 }
 
 std::optional<url::Origin> ParseOriginSetting(std::string_view input) {

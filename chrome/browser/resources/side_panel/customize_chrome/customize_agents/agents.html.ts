@@ -173,6 +173,21 @@ export function getHtml(this: AgentsElement) {
       </cr-radio-button>
     </cr-radio-group>
   </div>
+  <hr class="sp-hr">
+  <div class="agents-group">
+    <div class="agents-group-label" id="agentsActuationOverlayLabel">
+      $i18n{agentsActuationOverlayLabel}
+    </div>
+    <cr-radio-group id="agentActuationOverlayGroup"
+        aria-labelledby="agentsActuationOverlayLabel"
+        .selected="${this.getShowActuationOverlayName_()}"
+        @selected-changed="${this.onShowActuationOverlaySelectedChanged_}">
+      <cr-radio-button name="off" label="$i18n{agentsActuationOverlayOff}">
+      </cr-radio-button>
+      <cr-radio-button name="on" label="$i18n{agentsActuationOverlayOn}">
+      </cr-radio-button>
+    </cr-radio-group>
+  </div>
 </div>
 <!--_html_template_end_-->`;
 }

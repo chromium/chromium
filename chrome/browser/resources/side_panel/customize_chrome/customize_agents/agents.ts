@@ -136,6 +136,7 @@ export class AgentsElement extends AgentsElementBase {
       agentAroundTabSupported_: {type: Boolean},
       agentFlyoutContent_: {type: Number},
       showNotificationCenterButton_: {type: Boolean},
+      showActuationOverlay_: {type: Boolean},
     };
   }
 
@@ -161,6 +162,7 @@ export class AgentsElement extends AgentsElementBase {
   private accessor agentFlyoutContent_: AgentFlyoutContent =
       AgentFlyoutContent.kChrome;
   private accessor showNotificationCenterButton_: boolean = true;
+  private accessor showActuationOverlay_: boolean = true;
 
   constructor() {
     super();
@@ -233,6 +235,10 @@ export class AgentsElement extends AgentsElementBase {
 
   protected getShowNotificationCenterButtonName_(): string {
     return this.showNotificationCenterButton_ ? 'on' : 'off';
+  }
+
+  protected getShowActuationOverlayName_(): string {
+    return this.showActuationOverlay_ ? 'on' : 'off';
   }
 
   protected showAgentHoverDelay_(): boolean {
@@ -320,6 +326,19 @@ export class AgentsElement extends AgentsElementBase {
     this.apiProxy_.handler.setAgentShowNotificationCenterButton(show);
   }
 
+  protected onShowActuationOverlaySelectedChanged_(
+      e: CustomEvent<{value: string}>) {
+    if (e.detail.value !== 'on' && e.detail.value !== 'off') {
+      return;
+    }
+    const show = e.detail.value === 'on';
+    if (show === this.showActuationOverlay_) {
+      return;
+    }
+    this.showActuationOverlay_ = show;
+    this.apiProxy_.handler.setAgentShowActuationOverlay(show);
+  }
+
   protected onAgentHoverDelayCrSliderValueChanged_(e: Event) {
     const slider = e.target as CrSliderElement;
     const tick = this.hoverDelayTicks_[slider.value];
@@ -357,6 +376,7 @@ export class AgentsElement extends AgentsElementBase {
     this.agentAroundTabSupported_ = settings.aroundTabIndicatorSupported;
     this.agentFlyoutContent_ = settings.flyoutContent;
     this.showNotificationCenterButton_ = settings.showNotificationCenterButton;
+    this.showActuationOverlay_ = settings.showActuationOverlay;
     const incomingDelayMs = Number(settings.hoverDelay.microseconds / 1000n);
     const slider = this.shadowRoot.querySelector<CrSliderElement>(
         '#agentHoverDelaySlider');

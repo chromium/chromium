@@ -128,6 +128,8 @@ struct AgentSettings {
   AgentFlyoutContent flyout_content;
   // Whether the agent notification center button is shown.
   bool show_notification_center_button;
+  // Whether the actuation overlay is shown on actively working tabs.
+  bool show_actuation_overlay;
 };
 
 // Used by the WebUI page to bootstrap bidirectional communication.
@@ -206,6 +208,11 @@ interface CustomizeToolbarHandler {
   // be called when Agents are enabled for the profile; reports a bad message
   // otherwise.
   SetAgentShowNotificationCenterButton(bool show);
+
+  // Updates whether the actuation overlay is shown on actively working tabs.
+  // Must only be called when Agents are enabled for the profile; reports a bad
+  // message otherwise.
+  SetAgentShowActuationOverlay(bool show);
 };
 
 // WebUI-side handler for requests from the browser.

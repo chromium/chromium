@@ -99,6 +99,12 @@ inline constexpr char kAgentsTabIndicatorStyle[] = "agents.tab_indicator_style";
 inline constexpr char kAgentsShowNotificationCenterButton[] =
     "agents.show_notification_center_button";
 
+// Boolean preference controlling whether the content-area actuation overlay
+// (scrim, pulsing border, input lock, and "Take over task" button) is shown on
+// tabs an agent is actively working on.
+inline constexpr char kAgentsShowActuationOverlay[] =
+    "agents.show_actuation_overlay";
+
 // List preference storing canonical serialized HTTP(S) origins configured by
 // the user in chrome://settings/ai/agents that agents are always allowed to
 // navigate to without prompting.
@@ -124,6 +130,7 @@ inline constexpr TabIndicatorStyle kDefaultTabIndicatorStyle =
     TabIndicatorStyle::kRightOfTab;
 inline constexpr FlyoutContent kDefaultFlyoutContent = FlyoutContent::kChrome;
 inline constexpr bool kDefaultShowNotificationCenterButton = true;
+inline constexpr bool kDefaultShowActuationOverlay = true;
 
 // Registers profile preferences for agents.
 void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry);
@@ -148,6 +155,10 @@ bool IsSidePanelRightAligned(const PrefService* prefs);
 // Returns whether the agent notification center button is shown, or
 // `kDefaultShowNotificationCenterButton` when `prefs` is null.
 bool ShouldShowNotificationCenterButton(const PrefService* prefs);
+
+// Returns whether the agent actuation overlay is shown on actively working
+// tabs, or `kDefaultShowActuationOverlay` when `prefs` is null.
+bool ShouldShowActuationOverlay(const PrefService* prefs);
 
 // Returns the configured hover delay clamped to [0, kMaxHoverDelayMs], or
 // `kDefaultHoverDelayMs` when `prefs` is null.

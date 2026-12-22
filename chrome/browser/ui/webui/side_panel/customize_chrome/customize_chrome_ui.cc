@@ -338,6 +338,12 @@ CustomizeChromeUI::CustomizeChromeUI(content::WebUI* web_ui)
        IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_ON},
       {"agentsNotificationCenterButtonOff",
        IDS_NTP_CUSTOMIZE_AGENTS_NOTIFICATION_CENTER_BUTTON_OFF},
+      {"agentsActuationOverlayLabel",
+       IDS_NTP_CUSTOMIZE_AGENTS_ACTUATION_OVERLAY_LABEL},
+      {"agentsActuationOverlayOn",
+       IDS_NTP_CUSTOMIZE_AGENTS_ACTUATION_OVERLAY_ON},
+      {"agentsActuationOverlayOff",
+       IDS_NTP_CUSTOMIZE_AGENTS_ACTUATION_OVERLAY_OFF},
   };
   source->AddLocalizedStrings(kLocalizedStrings);
 
