@@ -4,6 +4,8 @@
 
 #include "components/omnibox/composebox/contextual_search_mojom_traits.h"
 
+#include <algorithm>
+
 #include "base/logging.h"
 #include "base/notreached.h"
 #include "components/omnibox/composebox/composebox_query.mojom-shared.h"
@@ -23,6 +25,10 @@ using UsedInputStateDataView = composebox_query::mojom::InputStateDataView;
 using UsedContextUploadStatus = composebox_query::mojom::ContextUploadStatus;
 using UsedContextUploadErrorType =
     composebox_query::mojom::ContextUploadErrorType;
+
+bool AreNonNegative(const std::vector<int32_t>& keys) {
+  return std::ranges::all_of(keys, [](int32_t key) { return key >= 0; });
+}
 
 }  // namespace
 
@@ -261,7 +267,7 @@ bool StructTraits<
 omnibox::ToolKey
 StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::tool(
     const omnibox::ToolConfig& config) {
-  return config.tool();
+  return config.tool_key();
 }
 
 // static
@@ -329,7 +335,10 @@ int32_t StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::icon(
 bool StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::Read(
     UsedToolConfigDataView data,
     omnibox::ToolConfig* output) {
-  output->set_tool(static_cast<omnibox::ToolMode>(data.tool()));
+  if (data.tool() <= 0) {
+    return false;
+  }
+  output->set_tool_key(data.tool());
 
   output->set_disable_active_model_selection(
       data.disable_active_model_selection());
@@ -387,7 +396,7 @@ bool StructTraits<UsedToolConfigDataView, omnibox::ToolConfig>::Read(
 omnibox::ModelKey
 StructTraits<UsedModelConfigDataView, omnibox::ModelConfig>::model(
     const omnibox::ModelConfig& config) {
-  return config.model();
+  return config.model_key();
 }
 
 // static
@@ -435,7 +444,10 @@ int32_t StructTraits<UsedModelConfigDataView, omnibox::ModelConfig>::icon(
 bool StructTraits<UsedModelConfigDataView, omnibox::ModelConfig>::Read(
     UsedModelConfigDataView data,
     omnibox::ModelConfig* output) {
-  output->set_model(static_cast<omnibox::ModelMode>(data.model()));
+  if (data.model() <= 0) {
+    return false;
+  }
+  output->set_model_key(data.model());
 
   std::string menu_label;
   if (!data.ReadMenuLabel(&menu_label)) {
@@ -649,6 +661,9 @@ bool StructTraits<UsedInputStateDataView, omnibox::InputState>::
 bool StructTraits<UsedInputStateDataView, omnibox::InputState>::Read(
     UsedInputStateDataView data,
     omnibox::InputState* output) {
+  if (data.active_model() < 0 || data.active_tool() < 0) {
+    return false;
+  }
   output->active_model = data.active_model();
   output->active_tool = data.active_tool();
   output->max_total_inputs = data.max_total_inputs();
@@ -665,7 +680,11 @@ bool StructTraits<UsedInputStateDataView, omnibox::InputState>::Read(
          data.ReadToolsSectionConfig(&output->tools_section_config) &&
          data.ReadModelSectionConfig(&output->model_section_config) &&
          data.ReadHintText(&output->hint_text) &&
-         data.ReadMaxInputsByType(&output->max_inputs_by_type);
+         data.ReadMaxInputsByType(&output->max_inputs_by_type) &&
+         AreNonNegative(output->allowed_models) &&
+         AreNonNegative(output->allowed_tools) &&
+         AreNonNegative(output->disabled_models) &&
+         AreNonNegative(output->disabled_tools);
 }
 
 }  // namespace mojo

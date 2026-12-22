@@ -1397,9 +1397,11 @@ ui::ImageModel OmniboxContextMenuController::GetIconForInputType(
 
 const omnibox::ToolConfig* OmniboxContextMenuController::GetToolConfig(
     omnibox::ToolKey tool) const {
-  auto it = std::find_if(
-      input_state_.tool_configs.begin(), input_state_.tool_configs.end(),
-      [&](const omnibox::ToolConfig config) { return config.tool() == tool; });
+  auto it = std::find_if(input_state_.tool_configs.begin(),
+                         input_state_.tool_configs.end(),
+                         [&](const omnibox::ToolConfig& config) {
+                           return config.tool_key() == tool;
+                         });
   return (it != input_state_.tool_configs.end()) ? &(*it) : nullptr;
 }
 
@@ -1483,8 +1485,8 @@ const omnibox::ModelConfig* OmniboxContextMenuController::GetModelConfig(
     omnibox::ModelKey model) const {
   auto it = std::find_if(input_state_.model_configs.begin(),
                          input_state_.model_configs.end(),
-                         [&](const omnibox::ModelConfig config) {
-                           return config.model() == model;
+                         [&](const omnibox::ModelConfig& config) {
+                           return config.model_key() == model;
                          });
   return (it != input_state_.model_configs.end()) ? &(*it) : nullptr;
 }

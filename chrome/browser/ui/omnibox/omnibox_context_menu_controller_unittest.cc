@@ -127,6 +127,8 @@ class TestOmniboxContextMenuController : public OmniboxContextMenuController {
   using OmniboxContextMenuController::GetIconForInputType;
   using OmniboxContextMenuController::GetIconForModel;
   using OmniboxContextMenuController::GetIconForTool;
+  using OmniboxContextMenuController::GetMenuLabelForModel;
+  using OmniboxContextMenuController::GetMenuLabelForTool;
   using OmniboxContextMenuController::GetShareTabsTooltip;
   using OmniboxContextMenuController::GetTooltipForModel;
   using OmniboxContextMenuController::GetTooltipForTool;
@@ -298,7 +300,7 @@ TEST_F(OmniboxContextMenuControllerTest,
 
   omnibox::InputState state;
   omnibox::ModelConfig regular_config;
-  regular_config.set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  regular_config.set_model_key(omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
   regular_config.mutable_icon()->set_icon_id(omnibox::IconResourceIds::BOLT);
   state.model_configs.push_back(regular_config);
 
@@ -312,12 +314,12 @@ TEST_F(OmniboxContextMenuControllerTest,
             expected_icon);
 
   omnibox::ModelConfig drive_config;
-  drive_config.set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  drive_config.set_model_key(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
   drive_config.mutable_icon()->set_icon_id(omnibox::IconResourceIds::DRIVE);
   state.model_configs.push_back(drive_config);
 
   omnibox::ModelConfig photo_prints_config;
-  photo_prints_config.set_model(
+  photo_prints_config.set_model_key(
       omnibox::ModelMode::MODEL_MODE_GEMINI_PRO_AUTOROUTE);
   photo_prints_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::PHOTO_PRINTS);
@@ -346,7 +348,7 @@ TEST_F(OmniboxContextMenuControllerTest, GetIconForModel_LegacyFallback) {
 
   omnibox::InputState state;
   omnibox::ModelConfig regular_config;
-  regular_config.set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
+  regular_config.set_model_key(omnibox::ModelMode::MODEL_MODE_GEMINI_REGULAR);
   regular_config.mutable_icon()->set_icon_id(omnibox::IconResourceIds::BOLT);
   state.model_configs.push_back(regular_config);
 
@@ -366,13 +368,13 @@ TEST_F(OmniboxContextMenuControllerTest,
 
   omnibox::InputState state;
   omnibox::ToolConfig deep_search_config;
-  deep_search_config.set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  deep_search_config.set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
   deep_search_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::TRAVEL_EXPLORE);
   state.tool_configs.push_back(deep_search_config);
 
   omnibox::ToolConfig canvas_config;
-  canvas_config.set_tool(omnibox::ToolMode::TOOL_MODE_CANVAS);
+  canvas_config.set_tool_key(omnibox::ToolMode::TOOL_MODE_CANVAS);
   canvas_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::DRAFT_SPARK);
   state.tool_configs.push_back(canvas_config);
@@ -400,7 +402,7 @@ TEST_F(OmniboxContextMenuControllerTest,
 
   // Adding tool_config with IMAGE_CREATE resolves to kImageCreateIcon.
   omnibox::ToolConfig image_gen_config;
-  image_gen_config.set_tool(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
+  image_gen_config.set_tool_key(omnibox::ToolMode::TOOL_MODE_IMAGE_GEN);
   image_gen_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::IMAGE_CREATE);
   state.tool_configs.push_back(image_gen_config);
@@ -425,7 +427,7 @@ TEST_F(OmniboxContextMenuControllerTest, GetIconForTool_PtmTool) {
 
   omnibox::InputState state;
   omnibox::ToolConfig gemini_pro_config;
-  gemini_pro_config.set_tool(omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
+  gemini_pro_config.set_tool_key(omnibox::ToolMode::TOOL_MODE_GEMINI_PRO);
   gemini_pro_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::PTM_TOOL);
   state.tool_configs.push_back(gemini_pro_config);
@@ -466,7 +468,7 @@ TEST_F(OmniboxContextMenuControllerTest, GetIconForTool_LegacyFallback) {
 
   omnibox::InputState state;
   omnibox::ToolConfig deep_search_config;
-  deep_search_config.set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  deep_search_config.set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
   deep_search_config.mutable_icon()->set_icon_id(
       omnibox::IconResourceIds::BOLT);
   state.tool_configs.push_back(deep_search_config);
@@ -1194,14 +1196,14 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_tools = {omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH};
   omnibox::ToolConfig tool_config;
-  tool_config.set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  tool_config.set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
   tool_config.set_menu_label("Deep search");
   tool_config.set_menu_tooltip("Research a topic in depth");
   state.tool_configs.push_back(tool_config);
 
   state.allowed_models = {omnibox::ModelMode::MODEL_MODE_GEMINI_PRO};
   omnibox::ModelConfig model_config;
-  model_config.set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  model_config.set_model_key(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
   model_config.set_menu_label("Thinking");
   model_config.set_menu_tooltip("Best for complex reasoning");
   state.model_configs.push_back(model_config);
@@ -1242,14 +1244,14 @@ TEST_F(OmniboxContextMenuControllerTest,
   omnibox::InputState state;
   state.allowed_tools = {omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH};
   omnibox::ToolConfig tool_config;
-  tool_config.set_tool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+  tool_config.set_tool_key(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
   tool_config.set_menu_label("Deep search");
   tool_config.set_menu_tooltip("Research a topic in depth");
   state.tool_configs.push_back(tool_config);
 
   state.allowed_models = {omnibox::ModelMode::MODEL_MODE_GEMINI_PRO};
   omnibox::ModelConfig model_config;
-  model_config.set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  model_config.set_model_key(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
   model_config.set_menu_label("Thinking");
   model_config.set_menu_tooltip("Best for complex reasoning");
   state.model_configs.push_back(model_config);
@@ -1269,6 +1271,54 @@ TEST_F(OmniboxContextMenuControllerTest,
     int cmd_id = menu_model->GetCommandIdAt(i);
     EXPECT_EQ(controller()->GetTooltipForCommandId(cmd_id), u"");
   }
+}
+
+TEST_F(OmniboxContextMenuControllerTest,
+       KeysOnlyToolAndModelConfigsShowLabelAndIcon) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(omnibox::kAimUseSearchboxConfigIconIds);
+
+  constexpr omnibox::ToolKey kToolKey = 99;
+  constexpr omnibox::ModelKey kModelKey = 98;
+
+  omnibox::InputState state;
+  state.allowed_tools = {kToolKey};
+  omnibox::ToolConfig tool_config;
+  tool_config.set_tool_key(kToolKey);
+  tool_config.set_menu_label("Custom tool");
+  tool_config.mutable_icon()->set_icon_id(
+      omnibox::IconResourceIds::TRAVEL_EXPLORE);
+  state.tool_configs.push_back(tool_config);
+
+  state.allowed_models = {kModelKey};
+  omnibox::ModelConfig model_config;
+  model_config.set_model_key(kModelKey);
+  model_config.set_menu_label("Custom model");
+  model_config.mutable_icon()->set_icon_id(omnibox::IconResourceIds::BOLT);
+  state.model_configs.push_back(model_config);
+
+  controller()->OnInputStateChanged(state);
+
+  EXPECT_EQ(controller()->GetMenuLabelForTool(kToolKey), u"Custom tool");
+  EXPECT_FALSE(controller()->GetIconForTool(kToolKey).IsEmpty());
+  EXPECT_EQ(controller()->GetMenuLabelForModel(kModelKey), u"Custom model");
+  EXPECT_FALSE(controller()->GetIconForModel(kModelKey).IsEmpty());
+
+  ui::SimpleMenuModel* menu_model = controller()->menu_model();
+  ASSERT_TRUE(menu_model);
+  bool found_tool = false;
+  bool found_model = false;
+  for (size_t i = 0; i < menu_model->GetItemCount(); ++i) {
+    if (menu_model->GetLabelAt(i) == u"Custom tool") {
+      found_tool = true;
+      EXPECT_FALSE(menu_model->GetIconAt(i).IsEmpty());
+    } else if (menu_model->GetLabelAt(i) == u"Custom model") {
+      found_model = true;
+      EXPECT_FALSE(menu_model->GetIconAt(i).IsEmpty());
+    }
+  }
+  EXPECT_TRUE(found_tool);
+  EXPECT_TRUE(found_model);
 }
 
 TEST_F(OmniboxContextMenuControllerTest,
@@ -1855,7 +1905,7 @@ TEST_F(OmniboxContextMenuControllerTest,
   state.allowed_models = {omnibox::ModelMode::MODEL_MODE_GEMINI_PRO};
   state.active_model = omnibox::ModelMode::MODEL_MODE_GEMINI_PRO;
   omnibox::ModelConfig model_config;
-  model_config.set_model(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
+  model_config.set_model_key(omnibox::ModelMode::MODEL_MODE_GEMINI_PRO);
   model_config.set_menu_label("Thinking");
   state.model_configs.push_back(model_config);
 
