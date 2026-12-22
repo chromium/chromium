@@ -454,11 +454,17 @@ static_assert(std::string_view(kIncognito) ==
 inline constexpr char kInitIsolateAsForeground[] = "init-isolate-as-foreground";
 
 #if !BUILDFLAG(IS_ANDROID)
-// Expands to the InitialWebUI feature list defined in
+// Expands to the InitialWebUI and startup optimization feature lists defined in
 // chrome/browser/ui/webui/webui_toolbar/initial_webui_features_switch.h:
-// - "enabled": enables the rollout features and parameters (leaving the
-//   umbrella `WebUIToolbar` flag and unlaunched controls like
-//   `WebUILocationBar` at their defaults).
+// - "enabled": enables all rollout features (InitialWebUI and general startup
+//   optimizations) and parameters (leaving the umbrella `WebUIToolbar` flag and
+//   unlaunched controls like `WebUILocationBar` at their defaults).
+// - "startup-optimizations": enables only the general startup-optimization
+//   subset of `WebUIReloadButtonStudy` while disabling all
+//   InitialWebUI-specific rollout features as well as `WebUIToolbar` and
+//   `WebUILocationBar`.
+//   TODO(crbug.com/458578081): Remove once these startup optimizations launch
+//   or fold into default browser startup.
 // - "disabled": forces a Views baseline by disabling all rollout features
 //   as well as `WebUIToolbar` and `WebUILocationBar`.
 inline constexpr char kInitialWebUIFeatures[] = "initial-webui-features";

@@ -655,44 +655,25 @@ def _browser_startup_baseline_crossbench(
   )
 
 
-# TODO(crbug.com/458578081): Remove once StartupOptimizationsStudy launches or
-# folds into default browser startup.
+# TODO(crbug.com/458578081): Remove once these startup optimizations launch or
+# fold into default browser startup.
 @_register('browser_startup_optimization.crossbench')
 def _browser_startup_optimization_crossbench(
   estimated_runtime: int = 60, flags: tuple[str, ...] = ()
 ):
   """Browser startup benchmark with WebUIReloadButtonStudy startup flags."""
-  # NOTE: Keep in sync with the startup subset of WebUIReloadButtonStudy.
-  # When updating this list, also update the matching
-  # browser_startup_optimization.crossbench entries in
-  # tools/perf/core/shard_maps/{linux-r350,mac-m1-pro,win-10}-perf_map.json;
-  # tools/perf/generate_perf_sharding.py validate enforces parity.
-  STARTUP_OPTIMIZATION_FEATURES = (
-    "ContentStartupOptimizations,"
-    "DeferBackgroundTabLoadsWhileVisiblePageLoads,"
-    "GpuPersistentCacheAsyncInitialize,"
-    "GtkCacheNavButtonIcons,"
-    "GtkPrefetchNavButtonIcons,"
-    "InitialWebUIChromeOptimizations,"
-    "InitialWebUIWithoutSpellCheckForNtp,"
-    "InitialWebUIWithoutTranslateForNtp,"
-    "LazyKeyedServiceInstantiation,"
-    "MacPumpTasksBeforeFinishLaunching,"
-    "OptimizeVariationsIpc,"
-    "PrioritizeCompositorTaskRunnerOnStartup,"
-    "PrioritizeResizeTaskRunnerOnStartup,"
-    "PrioritizeWebUINavigationURLLoader,"
-    "SkipRedundantInitialDwmFrameExtension,"
-    "TopSitesUserBlockingInit,"
-    "WebUIBundledCodeCache,"
-    "WebUIBundledCodeCacheForNewTabPage,"
-    "WebUISyncDataPipeWrite"
-  )
+  # See note in _browser_startup_crossbench.
+  # `--initial-webui-features=startup-optimizations` expands the general startup
+  # optimization feature list maintained in
+  # chrome/browser/ui/webui/webui_toolbar/initial_webui_features_switch.h.
   return CrossbenchConfig(
     'browser_startup_optimization.crossbench',
     'browser-startup',
     estimated_runtime=estimated_runtime,
-    flags=(f'--enable-features={STARTUP_OPTIMIZATION_FEATURES}', *flags),
+    flags=(
+      '--extra-browser-args=--initial-webui-features=startup-optimizations',
+      *flags,
+    ),
     repeat=10,
   )
 

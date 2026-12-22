@@ -84,7 +84,7 @@
             "browser_startup_optimization.crossbench": {
                 "crossbench_name": "browser-startup",
                 "arguments": [
-                    "--enable-features=ContentStartupOptimizations,DeferBackgroundTabLoadsWhileVisiblePageLoads,GpuPersistentCacheAsyncInitialize,GtkCacheNavButtonIcons,GtkPrefetchNavButtonIcons,InitialWebUIChromeOptimizations,InitialWebUIWithoutSpellCheckForNtp,InitialWebUIWithoutTranslateForNtp,LazyKeyedServiceInstantiation,MacPumpTasksBeforeFinishLaunching,OptimizeVariationsIpc,PrioritizeCompositorTaskRunnerOnStartup,PrioritizeResizeTaskRunnerOnStartup,PrioritizeWebUINavigationURLLoader,SkipRedundantInitialDwmFrameExtension,TopSitesUserBlockingInit,WebUIBundledCodeCache,WebUIBundledCodeCacheForNewTabPage,WebUISyncDataPipeWrite",
+                    "--extra-browser-args=--initial-webui-features=startup-optimizations",
                     "--enable-field-trials=benchmarking",
                     "--repeat=10"
                 ]

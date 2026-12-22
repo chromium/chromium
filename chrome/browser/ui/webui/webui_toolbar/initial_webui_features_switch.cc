@@ -7,6 +7,7 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "base/base_switches.h"
 #include "base/command_line.h"
@@ -33,19 +34,24 @@ void ExpandInitialWebUIFeaturesSwitch(base::CommandLine& command_line) {
   }
   const std::string mode =
       command_line.GetSwitchValueASCII(switches::kInitialWebUIFeatures);
-  if (mode != "enabled" && mode != "disabled") {
+  std::string_view enable_source;
+  std::string_view disable_source;
+  if (mode == "enabled") {
+    enable_source = kInitialWebUIEnableFeatures;
+  } else if (mode == "startup-optimizations") {
+    enable_source = kStartupOptimizationEnableFeatures;
+    disable_source = kInitialWebUISpecificDisableFeatures;
+  } else if (mode == "disabled") {
+    disable_source = kWebUIToolbarDisableFeatures;
+  } else {
     LOG(ERROR) << "Ignoring invalid --" << switches::kInitialWebUIFeatures
                << " value: " << mode;
     return;
   }
 
-  const bool enable = (mode == "enabled");
-  const char* target_switch =
-      enable ? switches::kEnableFeatures : switches::kDisableFeatures;
-
-  const std::string existing_enable =
+  std::string existing_enable =
       command_line.GetSwitchValueASCII(switches::kEnableFeatures);
-  const std::string existing_disable =
+  std::string existing_disable =
       command_line.GetSwitchValueASCII(switches::kDisableFeatures);
 
   std::set<std::string> explicit_names;
@@ -63,26 +69,33 @@ void ExpandInitialWebUIFeaturesSwitch(base::CommandLine& command_line) {
         StripDefaultPrefix(entry.substr(0, entry.find('<'))));
   }
 
-  std::string merged = enable ? existing_enable : existing_disable;
-  bool added = false;
-
-  const std::string_view source =
-      enable ? kInitialWebUIEnableFeatures : kWebUIToolbarDisableFeatures;
-  for (std::string_view entry :
-       base::FeatureList::SplitFeatureListString(source)) {
-    const std::string_view name = entry.substr(0, entry.find(':'));
-    if (explicit_names.insert(std::string(name)).second) {
-      if (!merged.empty() && merged.back() != ',') {
-        merged += ',';
+  auto append_features = [&](const char* target_switch, std::string merged,
+                             std::string_view source) {
+    bool added = false;
+    for (std::string_view entry :
+         base::FeatureList::SplitFeatureListString(source)) {
+      const std::string_view name = entry.substr(0, entry.find(':'));
+      if (explicit_names.insert(std::string(name)).second) {
+        if (!merged.empty() && merged.back() != ',') {
+          merged += ',';
+        }
+        merged.append(entry);
+        added = true;
       }
-      merged.append(entry);
-      added = true;
     }
-  }
+    if (added) {
+      command_line.RemoveSwitch(target_switch);
+      command_line.AppendSwitchASCII(target_switch, merged);
+    }
+  };
 
-  if (added) {
-    command_line.RemoveSwitch(target_switch);
-    command_line.AppendSwitchASCII(target_switch, merged);
+  if (!enable_source.empty()) {
+    append_features(switches::kEnableFeatures, std::move(existing_enable),
+                    enable_source);
+  }
+  if (!disable_source.empty()) {
+    append_features(switches::kDisableFeatures, std::move(existing_disable),
+                    disable_source);
   }
 }
 
