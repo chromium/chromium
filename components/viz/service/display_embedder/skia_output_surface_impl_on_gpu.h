@@ -111,10 +111,6 @@ class SkiaOutputSurfaceImplOnGpu
       base::RepeatingCallback<void(const gfx::PresentationFeedback& feedback)>;
   using ContextLostCallback = base::OnceClosure;
 
-  using ScheduleGpuTaskCallback =
-      base::RepeatingCallback<void(base::OnceClosure,
-                                   std::vector<gpu::SyncToken>)>;
-
   using AddChildWindowToBrowserCallback =
       base::RepeatingCallback<void(gpu::SurfaceHandle child_window)>;
 
@@ -126,7 +122,6 @@ class SkiaOutputSurfaceImplOnGpu
       DidSwapBufferCompleteCallback did_swap_buffer_complete_callback,
       BufferPresentedCallback buffer_presented_callback,
       ContextLostCallback context_lost_callback,
-      ScheduleGpuTaskCallback schedule_gpu_task,
       AddChildWindowToBrowserCallback parent_child_Window_to_browser_callback,
       SkiaOutputDevice::ReleaseOverlaysCallback release_overlays_callback);
 
@@ -138,7 +133,6 @@ class SkiaOutputSurfaceImplOnGpu
       DidSwapBufferCompleteCallback did_swap_buffer_complete_callback,
       BufferPresentedCallback buffer_presented_callback,
       ContextLostCallback context_lost_callback,
-      ScheduleGpuTaskCallback schedule_gpu_task,
       AddChildWindowToBrowserCallback parent_child_window_to_browser_callback,
       SkiaOutputDevice::ReleaseOverlaysCallback release_overlays_callback);
 
@@ -334,8 +328,6 @@ class SkiaOutputSurfaceImplOnGpu
 
   void MarkContextLost(ContextLostReason reason);
 
-  void DestroyCopyOutputResourcesOnGpuThread(const gpu::Mailbox& mailbox);
-
   void SwapBuffersInternal(std::optional<OutputSurfaceFrame> frame);
   void PostSubmit(std::optional<OutputSurfaceFrame> frame, bool skip_present);
 
@@ -524,22 +516,8 @@ class SkiaOutputSurfaceImplOnGpu
   DidSwapBufferCompleteCallback did_swap_buffer_complete_callback_;
   BufferPresentedCallback buffer_presented_callback_;
   ContextLostCallback context_lost_callback_;
-  ScheduleGpuTaskCallback schedule_gpu_task_;
   AddChildWindowToBrowserCallback add_child_window_to_browser_callback_;
   SkiaOutputDevice::ReleaseOverlaysCallback release_overlays_callback_;
-
-  // ImplOnGpu::CopyOutput can create SharedImages via ImplOnGpu's
-  // SharedImageFactory. Clients can use these images via CopyOutputResult and
-  // when done, release the resources by invoking the provided callback. If
-  // ImplOnGpu is already destroyed, however, there is no way of running the
-  // release callback from the client, so this vector holds all pending images
-  // so resources can still be cleaned up in the dtor.
-  std::vector<std::unique_ptr<gpu::SkiaImageRepresentation>>
-      copy_output_images_;
-
-  // Helper, creates a release callback for the passed in |representation|.
-  ReleaseCallback CreateDestroyCopyOutputResourcesOnGpuThreadCallback(
-      std::unique_ptr<gpu::SkiaImageRepresentation> representation);
 
 #if BUILDFLAG(IS_OZONE)
   // This should outlive gl_surface_ and vulkan_surface_.

@@ -272,7 +272,6 @@ std::unique_ptr<SkiaOutputSurfaceImplOnGpu> SkiaOutputSurfaceImplOnGpu::Create(
     DidSwapBufferCompleteCallback did_swap_buffer_complete_callback,
     BufferPresentedCallback buffer_presented_callback,
     ContextLostCallback context_lost_callback,
-    ScheduleGpuTaskCallback schedule_gpu_task,
     AddChildWindowToBrowserCallback add_child_window_to_browser_callback,
     SkiaOutputDevice::ReleaseOverlaysCallback release_overlays_callback) {
   TRACE_EVENT0("viz", "SkiaOutputSurfaceImplOnGpu::Create");
@@ -294,7 +293,6 @@ std::unique_ptr<SkiaOutputSurfaceImplOnGpu> SkiaOutputSurfaceImplOnGpu::Create(
       base::PassKey<SkiaOutputSurfaceImplOnGpu>(), deps, renderer_settings,
       shared_gpu_deps, std::move(did_swap_buffer_complete_callback),
       std::move(buffer_presented_callback), std::move(context_lost_callback),
-      std::move(schedule_gpu_task),
       std::move(add_child_window_to_browser_callback),
       std::move(release_overlays_callback));
   if (!impl_on_gpu->Initialize()) {
@@ -312,7 +310,6 @@ SkiaOutputSurfaceImplOnGpu::SkiaOutputSurfaceImplOnGpu(
     DidSwapBufferCompleteCallback did_swap_buffer_complete_callback,
     BufferPresentedCallback buffer_presented_callback,
     ContextLostCallback context_lost_callback,
-    ScheduleGpuTaskCallback schedule_gpu_task,
     AddChildWindowToBrowserCallback add_child_window_to_browser_callback,
     SkiaOutputDevice::ReleaseOverlaysCallback release_overlays_callback)
     : dependency_(std::move(deps)),
@@ -329,7 +326,6 @@ SkiaOutputSurfaceImplOnGpu::SkiaOutputSurfaceImplOnGpu(
       did_swap_buffer_complete_callback_(
           std::move(did_swap_buffer_complete_callback)),
       context_lost_callback_(std::move(context_lost_callback)),
-      schedule_gpu_task_(std::move(schedule_gpu_task)),
       add_child_window_to_browser_callback_(
           std::move(add_child_window_to_browser_callback)),
       release_overlays_callback_(release_overlays_callback),
@@ -363,10 +359,6 @@ SkiaOutputSurfaceImplOnGpu::~SkiaOutputSurfaceImplOnGpu() {
       release_current_last_.emplace(gl_surface_, context_state_);
     }
   }
-
-  DCHECK(copy_output_images_.empty() || context_state_)
-      << "We must have a valid context if copy requests were serviced";
-  copy_output_images_.clear();
 
   // |presenter_| is owned by |output_device_|, so release it first.
   presenter_ = nullptr;
@@ -950,34 +942,24 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputRGBAInTexture(
   DCHECK(request->result_format() == CopyOutputRequest::ResultFormat::RGBA ||
          request->result_format() == CopyOutputRequest::ResultFormat::RGBAF16);
 
+  // SkiaOutputSurfaceImpl creates a SharedImage and sets a BlitRequest if there
+  // isn't one.
+  CHECK(request->has_blit_request());
   // Check if the request is valid.
   if (!IsValidInTextureCopyOutputRequest(geometry, *request)) {
     return;
   }
 
-  std::unique_ptr<gpu::SkiaImageRepresentation> representation;
-  // If has blit request, import texture from request.
-  if (request->has_blit_request()) {
-    // Blit requests must be created with a non-null shared image.
-    DCHECK(request->blit_request().shared_image());
+  // Blit requests must be created with a non-null shared image.
+  DCHECK(request->blit_request().shared_image());
 
-    const gpu::Mailbox& mailbox =
-        request->blit_request().shared_image()->mailbox();
+  const gpu::Mailbox& mailbox =
+      request->blit_request().shared_image()->mailbox();
 
-    representation = dependency_->GetSharedImageManager()->ProduceSkia(
-        mailbox, context_state_->memory_type_tracker(), context_state_,
-        /*required_usages=*/{gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE});
-  } else {
-    auto plane_format =
-        request->result_format() == CopyOutputRequest::ResultFormat::RGBA
-            ? SinglePlaneFormat::kRGBA_8888
-            : SinglePlaneFormat::kRGBA_F16;
-    representation = CreateSharedImageRepresentationSkia(
-        plane_format,
-        gfx::Size(geometry.result_selection.width(),
-                  geometry.result_selection.height()),
-        color_space, "CopyOutputRGBA");
-  }
+  std::unique_ptr<gpu::SkiaImageRepresentation> representation =
+      dependency_->GetSharedImageManager()->ProduceSkia(
+          mailbox, context_state_->memory_type_tracker(), context_state_,
+          /*required_usages=*/{gpu::SHARED_IMAGE_USAGE_DISPLAY_WRITE});
 
   if (!representation) {
     DLOG(ERROR) << "Failed to create shared image.";
@@ -986,27 +968,25 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputRGBAInTexture(
 
   auto allow_unclear_access =
       gpu::SharedImageRepresentation::AllowUnclearedAccess::kYes;
-  if (request->has_blit_request()) {
-    // Check if the destination will fit in the blit target:
-    const gfx::Rect blit_destination_rect(
-        request->blit_request().destination_region_offset(),
-        geometry.result_selection.size());
-    const gfx::Rect blit_target_image_rect(representation->size());
-    if (!blit_target_image_rect.Contains(blit_destination_rect)) {
-      // Send empty result, the blit target image is not large enough to fit
-      // the results.
-      DLOG(ERROR) << "blit target image is not large enough to fit results";
-      return;
-    }
+  // Check if the destination will fit in the blit target:
+  const gfx::Rect blit_destination_rect(
+      request->blit_request().destination_region_offset(),
+      geometry.result_selection.size());
+  const gfx::Rect blit_target_image_rect(representation->size());
+  if (!blit_target_image_rect.Contains(blit_destination_rect)) {
+    // Send empty result, the blit target image is not large enough to fit
+    // the results.
+    DLOG(ERROR) << "blit target image is not large enough to fit results";
+    return;
+  }
 
-    if (request->blit_request().letterboxing_behavior() ==
-            LetterboxingBehavior::kDoNotLetterbox &&
-        blit_destination_rect != blit_target_image_rect) {
-      // If the BlitRequest won't clear the entire destination texture then it
-      // must already be cleared to be usable.
-      allow_unclear_access =
-          gpu::SharedImageRepresentation::AllowUnclearedAccess::kNo;
-    }
+  if (request->blit_request().letterboxing_behavior() ==
+          LetterboxingBehavior::kDoNotLetterbox &&
+      blit_destination_rect != blit_target_image_rect) {
+    // If the BlitRequest won't clear the entire destination texture then it
+    // must already be cleared to be usable.
+    allow_unclear_access =
+        gpu::SharedImageRepresentation::AllowUnclearedAccess::kNo;
   }
 
   SkSurfaceProps surface_props;
@@ -1031,24 +1011,19 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputRGBAInTexture(
   scoped_write->surface()->wait(begin_semaphores.size(),
                                 begin_semaphores.data());
 
-  gfx::Point dest_origin;
-  if (request->has_blit_request()) {
-    dest_origin = request->blit_request().destination_region_offset();
+  gfx::Point dest_origin = request->blit_request().destination_region_offset();
 
-    if (request->blit_request().letterboxing_behavior() ==
-        LetterboxingBehavior::kLetterbox) {
-      scoped_write->surface()->getCanvas()->clear(SK_ColorBLACK);
-    }
+  if (request->blit_request().letterboxing_behavior() ==
+      LetterboxingBehavior::kLetterbox) {
+    scoped_write->surface()->getCanvas()->clear(SK_ColorBLACK);
   }
 
   RenderSurface(source, src_rect, scaling,
                 is_downscale_or_identity_in_both_dimensions,
                 scoped_write->surface(), dest_origin);
 
-  if (request->has_blit_request()) {
-    BlendBitmapOverlays(scoped_write->surface()->getCanvas(),
-                        request->blit_request());
-  }
+  BlendBitmapOverlays(scoped_write->surface()->getCanvas(),
+                      request->blit_request());
 
   // If we are not the ones allocating the textures, they may come from a
   // GMB, in which case we need to delay sending the results until we
@@ -1056,7 +1031,6 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputRGBAInTexture(
   // memory-mapping the GMB may not yield the latest version of the
   // contents.
   const bool should_wait_for_gpu_work =
-      request->has_blit_request() &&
       request->blit_request().populates_mappable_shared_image();
 
   if (should_wait_for_gpu_work) {
@@ -1066,8 +1040,6 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputRGBAInTexture(
     // `SkiaOutputSurfaceImplOnGpu::CheckReadbackCompletion()`.
     ++num_readbacks_pending_;
 
-    const gpu::Mailbox& mailbox =
-        request->blit_request().shared_image()->mailbox();
     auto readback_context = std::make_unique<ReadbackContextTexture>(
         weak_ptr_, std::move(request), geometry.result_selection, mailbox,
         color_space);
@@ -1091,23 +1063,10 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputRGBAInTexture(
     // client's subsequent readback.
     scoped_write.reset();
 
-    if (request->has_blit_request()) {
-      request->SendResult(std::make_unique<CopyOutputSharedImageResult>(
-          CopyOutputResult::Format::RGBA, geometry.result_selection,
-          request->blit_request().shared_image(),
-          std::move(blit_release_callback)));
-    } else {
-      DCHECK(!blit_release_callback);
-      // Grab the mailbox before we transfer `representation`'s ownership:
-      gpu::Mailbox mailbox = representation->mailbox();
-      auto release_callback =
-          CreateDestroyCopyOutputResourcesOnGpuThreadCallback(
-              std::move(representation));
-
-      request->SendResult(std::make_unique<CopyOutputSharedImageResult>(
-          request->result_format(), geometry.result_selection, mailbox,
-          color_space, "CopyOutputRGBAInTexture", std::move(release_callback)));
-    }
+    request->SendResult(std::make_unique<CopyOutputSharedImageResult>(
+        CopyOutputResult::Format::RGBA, geometry.result_selection,
+        request->blit_request().shared_image(),
+        std::move(blit_release_callback)));
   }
 }
 
@@ -1580,25 +1539,11 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputNV12(
         // client's subsequent readback. Nothing below borrows from it.
         mailbox_access_data.scoped_write.reset();
 
-        if (request->has_blit_request()) {
-          request->SendResult(std::make_unique<CopyOutputSharedImageResult>(
-              CopyOutputResult::Format::NV12, geometry.result_selection,
-              request->blit_request().shared_image(),
-              std::move(blit_release_callback)));
-        } else {
-          // In blit requests, we are not responsible for releasing the textures
-          // (the issuer of the request owns them), create the callbacks only if
-          // we don't have blit request:
-          DCHECK(!blit_release_callback);
-          auto release_callback =
-              CreateDestroyCopyOutputResourcesOnGpuThreadCallback(
-                  std::move(mailbox_access_data.representation));
-
-          request->SendResult(std::make_unique<CopyOutputSharedImageResult>(
-              CopyOutputResult::Format::NV12, geometry.result_selection,
-              mailbox_access_data.mailbox, color_space, "CopyOutputNV12",
-              std::move(release_callback)));
-        }
+        CHECK(request->has_blit_request());
+        request->SendResult(std::make_unique<CopyOutputSharedImageResult>(
+            CopyOutputResult::Format::NV12, geometry.result_selection,
+            request->blit_request().shared_image(),
+            std::move(blit_release_callback)));
         break;
       }
       case CopyOutputRequest::ResultDestination::kSystemMemory: {
@@ -1632,50 +1577,6 @@ void SkiaOutputSurfaceImplOnGpu::CopyOutputNV12(
       }
     }
   }
-}
-
-ReleaseCallback
-SkiaOutputSurfaceImplOnGpu::CreateDestroyCopyOutputResourcesOnGpuThreadCallback(
-    std::unique_ptr<gpu::SkiaImageRepresentation> representation) {
-  copy_output_images_.push_back(std::move(representation));
-
-  auto closure_on_gpu_thread = base::BindOnce(
-      &SkiaOutputSurfaceImplOnGpu::DestroyCopyOutputResourcesOnGpuThread,
-      weak_ptr_, copy_output_images_.back()->mailbox());
-
-  // The destruction sequence for the textures cached by |copy_output_images_|
-  // is as follows:
-  // 1) The ReleaseCallback returned here can be invoked on any thread. When
-  //    invoked, we post a task to the client thread with sync token
-  //    dependencies that must be met before the texture can be released.
-  // 2) When this task runs on the Viz thread, it will retain the closure above
-  //    until the next draw (for WebView). At the next draw, the Viz thread
-  //    synchronously waits to satisfy the sync token dependencies.
-  // 3) Once the step above finishes, the closure is dispatched on the GPU
-  //    thread (or render thread on WebView).
-  ReleaseCallback release_callback = base::BindOnce(
-      [](ScheduleGpuTaskCallback schedule_gpu_task, base::OnceClosure callback,
-         const gpu::SyncToken& sync_token,
-         bool) { schedule_gpu_task.Run(std::move(callback), {sync_token}); },
-      schedule_gpu_task_, std::move(closure_on_gpu_thread));
-
-  return base::BindPostTask(dependency_->GetClientTaskRunner(),
-                            std::move(release_callback));
-}
-
-void SkiaOutputSurfaceImplOnGpu::DestroyCopyOutputResourcesOnGpuThread(
-    const gpu::Mailbox& mailbox) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-
-  for (size_t i = 0; i < copy_output_images_.size(); ++i) {
-    if (copy_output_images_[i]->mailbox() == mailbox) {
-      context_state_->MakeCurrent(nullptr);
-      copy_output_images_.erase(copy_output_images_.begin() + i);
-      return;
-    }
-  }
-  NOTREACHED() << "The Callback returned by GetDeleteCallback() was called "
-                  "more than once.";
 }
 
 void SkiaOutputSurfaceImplOnGpu::CopyOutput(

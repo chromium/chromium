@@ -1141,8 +1141,6 @@ void SkiaOutputSurfaceImpl::InitializeOnGpuThread(
       base::BindRepeating(&SkiaOutputSurfaceImpl::BufferPresented, weak_ptr_);
   auto context_lost_callback =
       base::BindOnce(&SkiaOutputSurfaceImpl::ContextLost, weak_ptr_);
-  auto schedule_gpu_task = base::BindRepeating(
-      &SkiaOutputSurfaceImpl::ScheduleOrRetainGpuTask, weak_ptr_);
   auto add_child_window_to_browser_callback = base::BindRepeating(
       &SkiaOutputSurfaceImpl::AddChildWindowToBrowser, weak_ptr_);
   auto release_overlays_callback =
@@ -1157,7 +1155,6 @@ void SkiaOutputSurfaceImpl::InitializeOnGpuThread(
       display_compositor_controller_->controller_on_gpu(),
       std::move(did_swap_buffer_complete_callback),
       std::move(buffer_presented_callback), std::move(context_lost_callback),
-      std::move(schedule_gpu_task),
       std::move(add_child_window_to_browser_callback),
       std::move(release_overlays_callback));
   if (!impl_on_gpu_) {
@@ -1576,13 +1573,6 @@ void SkiaOutputSurfaceImpl::ContextLost() {
   gr_context_thread_safe_.reset();
   for (auto& observer : observers_)
     observer.OnContextLost();
-}
-
-void SkiaOutputSurfaceImpl::ScheduleOrRetainGpuTask(
-    base::OnceClosure callback,
-    std::vector<gpu::SyncToken> tokens) {
-  gpu_task_scheduler_->ScheduleOrRetainGpuTask(std::move(callback),
-                                               std::move(tokens));
 }
 
 gfx::Rect SkiaOutputSurfaceImpl::GetCurrentFramebufferDamage() const {
