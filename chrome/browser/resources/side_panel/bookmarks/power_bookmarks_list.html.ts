@@ -2,10 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {CrLazyListElement} from '//resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {DisplayItem, PowerBookmarksListElement} from './power_bookmarks_list.js';
+import type {DisplayItem, PowerBookmarksListElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrLazyListElement} from 'ui/webui/resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
 
 export interface TemplatizedDomNodes {
   listA: CrLazyListElement<DisplayItem>;

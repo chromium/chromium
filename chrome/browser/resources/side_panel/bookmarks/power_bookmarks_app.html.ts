@@ -2,11 +2,10 @@
  * Use of this source code is governed by a BSD-style license that can be
  * found in the LICENSE file. */
 
-import '//resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {PowerBookmarksAppElement} from './power_bookmarks_app.js';
+import type {PowerBookmarksAppElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: PowerBookmarksAppElement) {
   return html`<!--_html_template_start_-->

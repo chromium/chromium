@@ -2,29 +2,28 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '//bookmarks-side-panel.top-chrome/shared/sp_list_item_badge.js';
-import '//resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import '//resources/cr_elements/cr_expand_button/cr_expand_button.js';
-import '//resources/cr_elements/cr_icon/cr_icon.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/cr_input/cr_input.js';
-import '//resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
-import '//resources/cr_elements/icons.html.js';
-import './icons.html.js';
+import 'chrome/browser/resources/side_panel/bookmarks/icons.html.js';
+import 'chrome/browser/resources/side_panel/shared/sp_list_item_badge.js';
+import 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import 'ui/webui/resources/cr_elements/cr_expand_button/cr_expand_button.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import 'ui/webui/resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
-import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
-import type {CrUrlListItemElement} from 'chrome://resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
-import {CrUrlListItemSize} from 'chrome://resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
-import {getCss} from './power_bookmark_row_item.css.js';
-import {getHtml} from './power_bookmark_row_item.html.js';
-import {PowerBookmarksService} from './power_bookmarks_service.js';
-import {getFolderLabel} from './power_bookmarks_utils.js';
+import {getCss} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.css.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.html.js';
+import {PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import {getFolderLabel} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_utils.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrCheckboxElement} from 'ui/webui/resources/cr_elements/cr_checkbox/cr_checkbox.js';
+import type {CrInputElement} from 'ui/webui/resources/cr_elements/cr_input/cr_input.js';
+import type {CrUrlListItemElement} from 'ui/webui/resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
+import {CrUrlListItemSize} from 'ui/webui/resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export interface PowerBookmarkRowItemElement {
   $: {

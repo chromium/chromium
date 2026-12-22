@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome/browser/resources/side_panel/bookmarks/icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_chip/cr_chip.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
 import '/strings.m.js';
-import './icons.html.js';
-import '//resources/cr_elements/cr_chip/cr_chip.js';
-import '//resources/cr_elements/cr_icon/cr_icon.js';
 
-import type {BookmarkProductInfo} from '//resources/cr_components/commerce/shared.mojom-webui.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import {assert} from 'chrome://resources/js/assert.js';
-
-import {getHtml} from './power_bookmarks_labels.html.js';
-import type {Label} from './power_bookmarks_service.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_labels.html.js';
+import type {Label} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {BookmarkProductInfo} from 'ui/webui/resources/cr_components/commerce/shared.mojom-webui.js';
+import {assert} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export class PowerBookmarksLabelsElement extends CrLitElement {
   static get is() {

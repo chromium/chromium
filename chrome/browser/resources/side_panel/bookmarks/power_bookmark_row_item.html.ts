@@ -2,10 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {CrExpandButtonDirection} from '//resources/cr_elements/cr_expand_button/cr_expand_button.js';
-import {html, nothing} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {PowerBookmarkRowItemElement} from './power_bookmark_row_item.ts';
+import type {PowerBookmarkRowItemElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.js';
+import {html, nothing} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrExpandButtonDirection} from 'ui/webui/resources/cr_elements/cr_expand_button/cr_expand_button.js';
 
 export function getHtml(this: PowerBookmarkRowItemElement) {
   return html`<!--_html_template_start_-->

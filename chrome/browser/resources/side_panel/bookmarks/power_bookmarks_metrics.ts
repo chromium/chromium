@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {SortOrder, ViewType} from './bookmarks.mojom-webui.js';
+import {SortOrder, ViewType} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
 
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.

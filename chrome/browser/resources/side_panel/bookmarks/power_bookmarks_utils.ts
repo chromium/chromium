@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export function getFolderLabel(folder: BookmarksTreeNode|undefined): string {
   if (folder && folder.id !== loadTimeData.getString('otherBookmarksId') &&

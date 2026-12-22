@@ -2,25 +2,24 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome/browser/resources/side_panel/bookmarks/icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
-import './icons.html.js';
-import '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/icons.html.js';
 
-import type {BrowserProxy as PriceTrackingBrowserProxy} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import {browserProxyFactory as priceTrackingBrowserProxyFactory} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
-
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
-import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
-import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
-import {getCss} from './power_bookmarks_context_menu.css.js';
-import {getHtml} from './power_bookmarks_context_menu.html.js';
-import {editingDisabledByPolicy} from './power_bookmarks_service.js';
+import type {BookmarksApiProxy} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {getCss} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_context_menu.css.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_context_menu.html.js';
+import {editingDisabledByPolicy} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {BrowserProxy as PriceTrackingBrowserProxy} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import {browserProxyFactory as priceTrackingBrowserProxyFactory} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import type {CrActionMenuElement} from 'ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import {assert, assertNotReachedCase} from 'ui/webui/resources/js/assert.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export interface PowerBookmarksContextMenuElement {
   $: {

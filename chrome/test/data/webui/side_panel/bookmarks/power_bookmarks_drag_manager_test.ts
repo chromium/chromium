@@ -3,20 +3,19 @@
 // found in the LICENSE file.
 
 
-import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_app.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.js';
 
-import type {BookmarksTreeNode} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
-import {BookmarksApiProxyImpl} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks_api_proxy.js';
-import {PowerBookmarkRowElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmark_row.js';
-import {DROP_POSITION_ATTR, DropPosition} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_drag_manager.js';
-import type {PowerBookmarksListElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_list.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {FakeChromeEvent} from 'chrome://webui-test/fake_chrome_event.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {getActiveList} from './power_bookmarks_app_test_util.js';
-import {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {PowerBookmarkRowElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.js';
+import {DROP_POSITION_ATTR, DropPosition} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_drag_manager.js';
+import type {PowerBookmarksListElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {FakeChromeEvent} from 'chrome/test/data/webui/fake_chrome_event.js';
+import {getActiveList} from 'chrome/test/data/webui/side_panel/bookmarks/power_bookmarks_app_test_util.js';
+import {TestBookmarksApiProxy} from 'chrome/test/data/webui/side_panel/bookmarks/test_bookmarks_api_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 suite('SidePanelPowerBookmarkDragManagerTest', () => {
   let delegate: PowerBookmarksListElement;

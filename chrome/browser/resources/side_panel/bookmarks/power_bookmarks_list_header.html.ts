@@ -2,9 +2,8 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {html} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {PowerBookmarksListHeaderElement} from './power_bookmarks_list_header.js';
+import type {PowerBookmarksListHeaderElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.js';
+import {html} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export function getHtml(this: PowerBookmarksListHeaderElement) {
   return html`<!--_html_template_start_-->

@@ -10,10 +10,11 @@ assert(!is_android)
 build_webui("build") {
   grd_prefix = "side_panel_bookmarks"
 
+  entrypoint_html_files = [ "power_bookmarks.html" ]
+
   static_files = [
     "images/bookmarks_empty.svg",
     "images/bookmarks_empty_dark.svg",
-    "power_bookmarks.html",
   ]
 
   ts_files = [
@@ -53,8 +54,8 @@ build_webui("build") {
 
   icons_html_files = [ "icons.html" ]
 
-  mojo_files_deps = [ "//chrome/browser/ui/webui/side_panel/bookmarks:mojo_bindings_ts__generator" ]
-  mojo_files = [ "$root_gen_dir/chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.ts" ]
+  mojo_deps =
+      [ "//chrome/browser/ui/webui/side_panel/bookmarks:mojo_bindings_webui" ]
 
   ts_composite = true
   ts_definitions = [
@@ -75,11 +76,10 @@ build_webui("build") {
     "//ui/webui/resources/mojo:build_ts",
   ]
   ts_path_mappings =
-      [ "//bookmarks-side-panel.top-chrome/shared/*|" +
+      [ "chrome/browser/resources/side_panel/shared/*|" +
         rebase_path(
             "$root_gen_dir/chrome/browser/resources/side_panel/shared/tsc/*",
             target_gen_dir) ]
 
-  import_urls_type = "trusted"
   generate_code_cache = enable_webui_generate_code_cache
 }

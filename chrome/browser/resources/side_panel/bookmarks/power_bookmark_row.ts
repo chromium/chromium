@@ -2,23 +2,22 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import './power_bookmark_row_item.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_heading.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.js';
+import 'chrome/browser/resources/side_panel/shared/sp_heading.js';
 
-import type {BrowserProxy as PriceTrackingBrowserProxy} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import {browserProxyFactory as priceTrackingBrowserProxyFactory} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import type {BookmarkProductInfo} from '//resources/cr_components/commerce/shared.mojom-webui.js';
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import {CrUrlListItemSize} from 'chrome://resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
-import {isRTL} from 'chrome://resources/js/util.js';
-
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
-import {KeyArrowNavigationService} from './keyboard_arrow_navigation_service.js';
-import {getCss} from './power_bookmark_row.css.js';
-import {getHtml} from './power_bookmark_row.html.js';
-import type {PowerBookmarkRowItemElement} from './power_bookmark_row_item.js';
-import {PowerBookmarksService} from './power_bookmarks_service.js';
+import {KeyArrowNavigationService} from 'chrome/browser/resources/side_panel/bookmarks/keyboard_arrow_navigation_service.js';
+import {getCss} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.css.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.html.js';
+import type {PowerBookmarkRowItemElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.js';
+import {PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {BrowserProxy as PriceTrackingBrowserProxy} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import {browserProxyFactory as priceTrackingBrowserProxyFactory} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import type {BookmarkProductInfo} from 'ui/webui/resources/cr_components/commerce/shared.mojom-webui.js';
+import {CrUrlListItemSize} from 'ui/webui/resources/cr_elements/cr_url_list_item/cr_url_list_item.js';
+import {isRTL} from 'ui/webui/resources/js/util.js';
 
 export const NESTED_BOOKMARKS_BASE_MARGIN = 40;
 export const NESTED_BOOKMARKS_MARGIN_PER_DEPTH = 12;

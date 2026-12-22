@@ -3,11 +3,9 @@
 // found in the LICENSE file.
 
 import type {ChromeEvent} from '/tools/typescript/definitions/chrome_event.js';
-import type {ClickModifiers} from 'chrome://resources/mojo/ui/base/mojom/window_open_disposition.mojom-webui.js';
-
-import type {SortOrder, ViewType} from './bookmarks.mojom-webui.js';
-import {BookmarksPageCallbackRouter, BookmarksPageHandlerFactory, BookmarksPageHandlerRemote} from './bookmarks.mojom-webui.js';
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
+import type {BookmarksTreeNode, SortOrder, ViewType} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {BookmarksPageCallbackRouter, BookmarksPageHandlerFactory, BookmarksPageHandlerRemote} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import type {ClickModifiers} from 'ui/base/mojom/window_open_disposition.mojom-webui.js';
 
 let instance: BookmarksApiProxy|null = null;
 

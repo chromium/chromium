@@ -2,22 +2,21 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_list.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.js';
 
-import type {BookmarkProductInfo} from '//resources/cr_components/commerce/shared.mojom-webui.js';
-import type {BookmarksTreeNode} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
-import {BookmarksApiProxyImpl} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks_api_proxy.js';
-import {editingDisabledByPolicy, PowerBookmarksService} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_service.js';
-import {PageImageServiceBrowserProxy} from 'chrome://resources/cr_components/page_image_service/browser_proxy.js';
-import {PageImageServiceHandlerRemote} from 'chrome://resources/cr_components/page_image_service/page_image_service.mojom-webui.js';
-import {PluralStringProxyImpl} from 'chrome://resources/js/plural_string_proxy.js';
-import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {TestMock} from 'chrome://webui-test/test_mock.js';
-import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
-import {TestPowerBookmarksDelegate} from './test_power_bookmarks_delegate.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {editingDisabledByPolicy, PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestBookmarksApiProxy} from 'chrome/test/data/webui/side_panel/bookmarks/test_bookmarks_api_proxy.js';
+import {TestPowerBookmarksDelegate} from 'chrome/test/data/webui/side_panel/bookmarks/test_power_bookmarks_delegate.js';
+import {TestMock} from 'chrome/test/data/webui/test_mock.js';
+import {TestPluralStringProxy} from 'chrome/test/data/webui/test_plural_string_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import type {BookmarkProductInfo} from 'ui/webui/resources/cr_components/commerce/shared.mojom-webui.js';
+import {PageImageServiceBrowserProxy} from 'ui/webui/resources/cr_components/page_image_service/browser_proxy.js';
+import {PageImageServiceHandlerRemote} from 'ui/webui/resources/cr_components/page_image_service/page_image_service.mojom-webui.js';
+import {PluralStringProxyImpl} from 'ui/webui/resources/js/plural_string_proxy.js';
 
 class ServiceTestPowerBookmarksDelegate extends TestPowerBookmarksDelegate {
   override getTrackedProductInfos() {

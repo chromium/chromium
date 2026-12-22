@@ -2,18 +2,17 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_list_header.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.js';
 
-import {SortOrder} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
-import {BookmarksApiProxyImpl} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks_api_proxy.js';
-import type {PowerBookmarksListHeaderElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_list_header.js';
-import {PowerBookmarksService} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_service.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
-import {TestPowerBookmarksDelegate} from './test_power_bookmarks_delegate.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import type {PowerBookmarksListHeaderElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.js';
+import {PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import {SortOrder} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestBookmarksApiProxy} from 'chrome/test/data/webui/side_panel/bookmarks/test_bookmarks_api_proxy.js';
+import {TestPowerBookmarksDelegate} from 'chrome/test/data/webui/side_panel/bookmarks/test_power_bookmarks_delegate.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 suite('SidePanelPowerBookmarksListHeaderTest', () => {
   let header: PowerBookmarksListHeaderElement;

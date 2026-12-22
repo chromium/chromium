@@ -2,50 +2,48 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome/browser/resources/side_panel/bookmarks/icons.html.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_context_menu.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_labels.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.js';
+import 'chrome/browser/resources/side_panel/shared/sp_empty_state.js';
+import 'chrome/browser/resources/side_panel/shared/sp_footer.js';
+import 'chrome/browser/resources/side_panel/shared/sp_icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_dialog/cr_dialog.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import 'ui/webui/resources/cr_elements/cr_toast/cr_toast.js';
+import 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
+import 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_selection_overlay.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
-import './icons.html.js';
-import './power_bookmarks_context_menu.js';
-import './power_bookmarks_labels.js';
-import './power_bookmarks_list.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_empty_state.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_footer.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_icons.html.js';
-import '//resources/cr_elements/cr_button/cr_button.js';
-import '//resources/cr_elements/cr_dialog/cr_dialog.js';
-import '//resources/cr_elements/cr_icon/cr_icon.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import '//resources/cr_elements/cr_toast/cr_toast.js';
-import '//resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
-import '//resources/cr_elements/cr_toolbar/cr_toolbar_selection_overlay.js';
-import '//resources/cr_elements/icons.html.js';
 
-import type {SpEmptyStateElement} from '//bookmarks-side-panel.top-chrome/shared/sp_empty_state.js';
-import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
-import type {BrowserProxy as PriceTrackingBrowserProxy} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import {browserProxyFactory as priceTrackingBrowserProxyFactory} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import type {BookmarkProductInfo} from '//resources/cr_components/commerce/shared.mojom-webui.js';
-import type {CrDialogElement} from '//resources/cr_elements/cr_dialog/cr_dialog.js';
-import type {CrLazyRenderLitElement} from '//resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
-import type {CrToastElement} from '//resources/cr_elements/cr_toast/cr_toast.js';
-import type {CrToolbarSearchFieldElement} from '//resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
-import {PluralStringProxyImpl} from '//resources/js/plural_string_proxy.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
-import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
-import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
-import {getCss} from './power_bookmarks_app.css.js';
-import {getHtml} from './power_bookmarks_app.html.js';
-import type {PowerBookmarksContextMenuElement} from './power_bookmarks_context_menu.js';
-import type {PowerBookmarksLabelsElement} from './power_bookmarks_labels.js';
-import type {PowerBookmarksListElement} from './power_bookmarks_list.js';
-import {recordBookmarkAdded, recordSearchCTR, SearchAction} from './power_bookmarks_metrics.js';
-import type {Label} from './power_bookmarks_service.js';
-import {editingDisabledByPolicy, PowerBookmarksService} from './power_bookmarks_service.js';
-import type {PowerBookmarksDelegate} from './power_bookmarks_service.js';
+import type {BookmarksApiProxy} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {getCss} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.css.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.html.js';
+import type {PowerBookmarksContextMenuElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_context_menu.js';
+import type {PowerBookmarksLabelsElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_labels.js';
+import type {PowerBookmarksListElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.js';
+import {recordBookmarkAdded, recordSearchCTR, SearchAction} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_metrics.js';
+import type {Label, PowerBookmarksDelegate} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import {editingDisabledByPolicy, PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import type {SpEmptyStateElement} from 'chrome/browser/resources/side_panel/shared/sp_empty_state.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import {ColorChangeUpdater} from 'ui/webui/resources/cr_components/color_change_listener/colors_css_updater.js';
+import type {BrowserProxy as PriceTrackingBrowserProxy} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import {browserProxyFactory as priceTrackingBrowserProxyFactory} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import type {BookmarkProductInfo} from 'ui/webui/resources/cr_components/commerce/shared.mojom-webui.js';
+import type {CrDialogElement} from 'ui/webui/resources/cr_elements/cr_dialog/cr_dialog.js';
+import type {CrLazyRenderLitElement} from 'ui/webui/resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
+import type {CrToastElement} from 'ui/webui/resources/cr_elements/cr_toast/cr_toast.js';
+import type {CrToolbarSearchFieldElement} from 'ui/webui/resources/cr_elements/cr_toolbar/cr_toolbar_search_field.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
+import {PluralStringProxyImpl} from 'ui/webui/resources/js/plural_string_proxy.js';
 
 export interface PowerBookmarksAppElement {
   $: {

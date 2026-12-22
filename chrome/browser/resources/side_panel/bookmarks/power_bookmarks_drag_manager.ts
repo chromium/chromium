@@ -4,14 +4,13 @@
 
 import '/strings.m.js';
 
-import {EventTracker} from 'chrome://resources/js/event_tracker.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
-import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
-import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
-import {PowerBookmarkRowElement} from './power_bookmark_row.js';
-import {getFolderDescendants, PowerBookmarksService} from './power_bookmarks_service.js';
+import type {BookmarksApiProxy} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {PowerBookmarkRowElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.js';
+import {getFolderDescendants, PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {EventTracker} from 'ui/webui/resources/js/event_tracker.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export const DROP_POSITION_ATTR = 'drop-position';
 

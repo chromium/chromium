@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_list.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.js';
 
-import type {BookmarksTreeNode} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
-import type {PowerBookmarkRowElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmark_row.js';
-import type {PowerBookmarkRowItemElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmark_row_item.js';
-import type {PowerBookmarksAppElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_app.js';
-import type {DisplayItem, PowerBookmarksListElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_list.js';
-import type {CrLazyListElement} from 'chrome://resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import type {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
+import type {PowerBookmarkRowElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.js';
+import type {PowerBookmarkRowItemElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row_item.js';
+import type {PowerBookmarksAppElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_app.js';
+import type {DisplayItem, PowerBookmarksListElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import type {TestBookmarksApiProxy} from 'chrome/test/data/webui/side_panel/bookmarks/test_bookmarks_api_proxy.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import type {CrLazyListElement} from 'ui/webui/resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 export function createTestBookmarks(): BookmarksTreeNode[] {
   return [

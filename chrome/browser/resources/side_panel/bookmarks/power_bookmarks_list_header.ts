@@ -2,30 +2,29 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome/browser/resources/side_panel/bookmarks/icons.html.js';
+import 'chrome/browser/resources/side_panel/shared/sp_heading.js';
+import 'chrome/browser/resources/side_panel/shared/sp_icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
-import './icons.html.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_heading.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_icons.html.js';
-import '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import '//resources/cr_elements/cr_icon/cr_icon.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/icons.html.js';
 
-import type {CrActionMenuElement} from '//resources/cr_elements/cr_action_menu/cr_action_menu.js';
-import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-
-import type {BookmarksTreeNode} from './bookmarks.mojom-webui.js';
-import {SortOrder} from './bookmarks.mojom-webui.js';
-import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
-import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
-import {getCss} from './power_bookmarks_list_header.css.js';
-import {getHtml} from './power_bookmarks_list_header.html.js';
-import {recordSortType} from './power_bookmarks_metrics.js';
-import {PowerBookmarksService} from './power_bookmarks_service.js';
-import {getFolderLabel} from './power_bookmarks_utils.js';
+import type {BookmarksApiProxy} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {getCss} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.css.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.html.js';
+import {recordSortType} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_metrics.js';
+import {PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import {getFolderLabel} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_utils.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {SortOrder} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {CrActionMenuElement} from 'ui/webui/resources/cr_elements/cr_action_menu/cr_action_menu.js';
+import type {CrIconButtonElement} from 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 interface SortOption {
   sortOrder: SortOrder;

@@ -1,0 +1,42 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("../../build_webui_tests.gni")
+
+assert(!is_android)
+
+build_webui_tests("build") {
+  cc_test_files = [ "sp_bookmarks_interactive_uitest.cc" ]
+
+  files = [
+    "keyboard_arrow_navigation_service_test.ts",
+    "power_bookmarks_app_test.ts",
+    "power_bookmarks_app_test_util.ts",
+    "power_bookmarks_app_tree_view_test.ts",
+    "power_bookmarks_context_menu_test.ts",
+    "power_bookmarks_drag_manager_test.ts",
+    "power_bookmarks_labels_test.ts",
+    "power_bookmarks_list_header_test.ts",
+    "power_bookmarks_service_test.ts",
+    "test_bookmarks_api_proxy.ts",
+    "test_power_bookmarks_delegate.ts",
+  ]
+
+  ts_definitions = [
+    "//tools/typescript/definitions/bookmark_manager_private.d.ts",
+    "//tools/typescript/definitions/bookmarks.d.ts",
+    "//tools/typescript/definitions/chrome_event.d.ts",
+  ]
+  ts_deps = [
+    "//ui/webui/resources/cr_components/commerce:build_ts",
+    "//ui/webui/resources/cr_components/page_image_service:build_ts",
+    "//ui/webui/resources/cr_elements:build_ts",
+    "//ui/webui/resources/js:build_ts",
+    "//ui/webui/resources/mojo:build_ts",
+  ]
+  mojo_deps =
+      [ "//chrome/browser/ui/webui/side_panel/bookmarks:mojo_bindings_webui" ]
+  webui_deps =
+      [ "//chrome/browser/resources/side_panel/bookmarks:build_manifest" ]
+}

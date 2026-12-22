@@ -2,14 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_labels.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_labels.js';
 
-import type {CrIconElement} from '//resources/cr_elements/cr_icon/cr_icon.js';
-import type {PowerBookmarksLabelsElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_labels.js';
-import type {BookmarkProductInfo} from 'chrome://resources/cr_components/commerce/shared.mojom-webui.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
+import type {PowerBookmarksLabelsElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_labels.js';
+import {assertEquals, assertFalse, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {eventToPromise, microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import type {BookmarkProductInfo} from 'ui/webui/resources/cr_components/commerce/shared.mojom-webui.js';
+import type {CrIconElement} from 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 function createMockTrackedProduct(): BookmarkProductInfo {
   return {

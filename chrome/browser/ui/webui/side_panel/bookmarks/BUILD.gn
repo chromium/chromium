@@ -3,17 +3,25 @@
 # found in the LICENSE file.
 
 import("//mojo/public/tools/bindings/mojom.gni")
+import("//ui/webui/resources/tools/webui_mojo_library.gni")
 
 assert(!is_android)
 
+mojo_deps = [
+  "//mojo/public/mojom/base",
+  "//ui/base/mojom",
+  "//url/mojom:url_mojom_gurl",
+]
+
 mojom("mojo_bindings") {
   sources = [ "bookmarks.mojom" ]
-  webui_module_path = "/"
-  public_deps = [
-    "//mojo/public/mojom/base",
-    "//ui/base/mojom",
-    "//url/mojom:url_mojom_gurl",
-  ]
+  webui_module_path = "REPO_PATHS"
+  public_deps = mojo_deps
+}
+
+webui_mojo_library("mojo_bindings_webui") {
+  mojo_target_name = "mojo_bindings"
+  mojo_target_deps = mojo_deps
 }
 
 source_set("bookmarks") {

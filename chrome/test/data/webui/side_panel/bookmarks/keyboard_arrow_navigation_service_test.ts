@@ -2,9 +2,9 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {KeyArrowNavigationService} from 'chrome://bookmarks-side-panel.top-chrome/keyboard_arrow_navigation_service.js';
-import {getDeepActiveElement} from 'chrome://resources/js/util.js';
-import {assertArrayEquals, assertEquals} from 'chrome://webui-test/chai_assert.js';
+import {KeyArrowNavigationService} from 'chrome/browser/resources/side_panel/bookmarks/keyboard_arrow_navigation_service.js';
+import {assertArrayEquals, assertEquals} from 'chrome/test/data/webui/chai_assert.js';
+import {getDeepActiveElement} from 'ui/webui/resources/js/util.js';
 
 suite('KeyArrowNavigationServiceTest', () => {
   let service: KeyArrowNavigationService;

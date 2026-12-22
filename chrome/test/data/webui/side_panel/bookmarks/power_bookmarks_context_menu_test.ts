@@ -2,19 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_context_menu.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_context_menu.js';
 
-import type {BookmarksTreeNode} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks.mojom-webui.js';
-import {BookmarksApiProxyImpl} from 'chrome://bookmarks-side-panel.top-chrome/bookmarks_api_proxy.js';
-import {MenuItemId} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_context_menu.js';
-import type {PowerBookmarksContextMenuElement} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_context_menu.js';
-import {PowerBookmarksService} from 'chrome://bookmarks-side-panel.top-chrome/power_bookmarks_service.js';
-import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
-import {assertDeepEquals, assertEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
-
-import {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
-import {TestPowerBookmarksDelegate} from './test_power_bookmarks_delegate.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import type {PowerBookmarksContextMenuElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_context_menu.js';
+import {MenuItemId} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_context_menu.js';
+import {PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import type {BookmarksTreeNode} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {assertDeepEquals, assertEquals, assertTrue} from 'chrome/test/data/webui/chai_assert.js';
+import {TestBookmarksApiProxy} from 'chrome/test/data/webui/side_panel/bookmarks/test_bookmarks_api_proxy.js';
+import {TestPowerBookmarksDelegate} from 'chrome/test/data/webui/side_panel/bookmarks/test_power_bookmarks_delegate.js';
+import {microtasksFinished} from 'chrome/test/data/webui/test_util.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 suite('SidePanelPowerBookmarksContextMenuTest', () => {
   let powerBookmarksContextMenu: PowerBookmarksContextMenuElement;

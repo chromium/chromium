@@ -2,12 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import '//resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
 
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-
-import {getCss} from './power_bookmarks_add_folder_button.css.js';
-import {getHtml} from './power_bookmarks_add_folder_button.html.js';
+import {getCss} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.css.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.html.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
 
 export class PowerBookmarksAddFolderButtonElement extends CrLitElement {
   static get is() {

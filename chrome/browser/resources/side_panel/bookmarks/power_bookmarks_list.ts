@@ -2,44 +2,44 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import 'chrome/browser/resources/side_panel/bookmarks/icons.html.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_add_folder_button.js';
+import 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.js';
+import 'chrome/browser/resources/side_panel/shared/sp_empty_state.js';
+import 'chrome/browser/resources/side_panel/shared/sp_heading.js';
+import 'chrome/browser/resources/side_panel/shared/sp_icons.html.js';
+import 'ui/webui/resources/cr_elements/cr_button/cr_button.js';
+import 'ui/webui/resources/cr_elements/cr_icon/cr_icon.js';
+import 'ui/webui/resources/cr_elements/cr_icon_button/cr_icon_button.js';
+import 'ui/webui/resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
+import 'ui/webui/resources/cr_elements/icons.html.js';
 import '/strings.m.js';
-import './icons.html.js';
-import './power_bookmark_row.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_empty_state.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_heading.js';
-import '//bookmarks-side-panel.top-chrome/shared/sp_icons.html.js';
-import '//resources/cr_elements/cr_button/cr_button.js';
-import '//resources/cr_elements/cr_icon/cr_icon.js';
-import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
-import '//resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
-import '//resources/cr_elements/icons.html.js';
-import './power_bookmarks_add_folder_button.js';
-import './power_bookmarks_list_header.js';
 
-import type {BrowserProxy as PriceTrackingBrowserProxy} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import {browserProxyFactory as priceTrackingBrowserProxyFactory} from '//resources/cr_components/commerce/price_tracking.mojom-webui.js';
-import {getInstance as getAnnouncerInstance} from '//resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
-import type {CrLazyListElement} from '//resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
-import {FocusOutlineManager} from '//resources/js/focus_outline_manager.js';
-import {loadTimeData} from '//resources/js/load_time_data.js';
-import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
-import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
-
-import {ViewType} from './bookmarks.mojom-webui.js';
-import type {BookmarksTreeNode, SortOrder} from './bookmarks.mojom-webui.js';
-import type {BookmarksApiProxy} from './bookmarks_api_proxy.js';
-import {BookmarksApiProxyImpl} from './bookmarks_api_proxy.js';
-import {KeyArrowNavigationService} from './keyboard_arrow_navigation_service.js';
-import {BOOKMARK_ROW_LOAD_EVENT} from './power_bookmark_row.js';
-import type {PowerBookmarkRowElement} from './power_bookmark_row.js';
-import type {PowerBookmarksDragDelegate} from './power_bookmarks_drag_manager.js';
-import {PowerBookmarksDragManager} from './power_bookmarks_drag_manager.js';
-import {getCss} from './power_bookmarks_list.css.js';
-import {getHtml} from './power_bookmarks_list.html.js';
-import type {PowerBookmarksListHeaderElement} from './power_bookmarks_list_header.js';
-import type {Label} from './power_bookmarks_service.js';
-import {editingDisabledByPolicy, PowerBookmarksService} from './power_bookmarks_service.js';
-import {getFolderLabel} from './power_bookmarks_utils.js';
+import type {BookmarksApiProxy} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {BookmarksApiProxyImpl} from 'chrome/browser/resources/side_panel/bookmarks/bookmarks_api_proxy.js';
+import {KeyArrowNavigationService} from 'chrome/browser/resources/side_panel/bookmarks/keyboard_arrow_navigation_service.js';
+import type {PowerBookmarkRowElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.js';
+import {BOOKMARK_ROW_LOAD_EVENT} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmark_row.js';
+import type {PowerBookmarksDragDelegate} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_drag_manager.js';
+import {PowerBookmarksDragManager} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_drag_manager.js';
+import {getCss} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.css.js';
+import {getHtml} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list.html.js';
+import type {PowerBookmarksListHeaderElement} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_list_header.js';
+import {recordBookmarksShown, recordFolderAdded, recordSearchCTR, recordViewType, SearchAction} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_metrics.js';
+import type {Label} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import {editingDisabledByPolicy, PowerBookmarksService} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_service.js';
+import {getFolderLabel} from 'chrome/browser/resources/side_panel/bookmarks/power_bookmarks_utils.js';
+import type {BookmarksTreeNode, SortOrder} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import {ViewType} from 'chrome/browser/ui/webui/side_panel/bookmarks/bookmarks.mojom-webui.js';
+import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
+import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
+import type {BrowserProxy as PriceTrackingBrowserProxy} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import {browserProxyFactory as priceTrackingBrowserProxyFactory} from 'ui/webui/resources/cr_components/commerce/price_tracking.mojom-webui.js';
+import {getInstance as getAnnouncerInstance} from 'ui/webui/resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
+import type {CrLazyListElement} from 'ui/webui/resources/cr_elements/cr_lazy_list/cr_lazy_list.js';
+import {FocusOutlineManager} from 'ui/webui/resources/js/focus_outline_manager.js';
+import {loadTimeData} from 'ui/webui/resources/js/load_time_data.js';
 
 // Height of the sp-empty-state folder empty state inside list buffers.
 // Matches the CSS height defined in power_bookmarks_list.css.
@@ -60,8 +60,6 @@ export interface DisplayItem {
 function getBookmarkName(bookmark: BookmarksTreeNode): string {
   return bookmark.title || bookmark.url || '';
 }
-
-import {SearchAction, recordFolderAdded, recordSearchCTR, recordViewType, recordBookmarksShown} from './power_bookmarks_metrics.js';
 
 export interface PowerBookmarksListElement {
   $: {
