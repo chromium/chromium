@@ -16,7 +16,10 @@
 #include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/layout_constants.h"
 #include "chrome/browser/ui/views/agents/agent_button_base.h"
 #include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
@@ -25,6 +28,7 @@
 #include "chrome/browser/ui/views/agents/agent_notification_center_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_tab_strip_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
+#include "components/prefs/pref_service.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/events/event.h"
@@ -80,6 +84,19 @@ AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
             std::move(pressed_callback), std::move(press_started_callback)));
   }
   notification_center_button_->GetLabelButton()->SetVisible(false);
+  Profile* profile = browser_ ? browser_->GetProfile() : nullptr;
+  PrefService* pref_service = profile ? profile->GetPrefs() : nullptr;
+  show_notification_center_button_ =
+      prefs::ShouldShowNotificationCenterButton(pref_service);
+  if (pref_service) {
+    pref_change_registrar_.Init(pref_service);
+    // Unretained is safe because this container owns the registrar.
+    pref_change_registrar_.Add(
+        prefs::kAgentsShowNotificationCenterButton,
+        base::BindRepeating(&AgentToolbarButtonsContainer::
+                                UpdateNotificationCenterButtonPreference,
+                            base::Unretained(this)));
+  }
   UpdateButtons();
   UpdateVisibility();
   agent_service_observation_.Observe(&agent_service);
@@ -297,18 +314,19 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
       ReorderChildView(button->GetLabelButton(), child_index);
       new_buttons.push_back(button);
     } else if (style_ == Style::kTabStrip) {
-      auto* button = AddChildViewAt(
-          std::make_unique<AgentTabStripButton>(browser_, agent, *this),
-          child_index);
+      auto button =
+          std::make_unique<AgentTabStripButton>(browser_, agent, *this);
+      button->SetShowStatusIndicator(!show_notification_center_button_);
+      auto* button_ptr = AddChildViewAt(std::move(button), child_index);
       if (!button_border_insets_.IsEmpty()) {
-        button->UpdateButtonBorder(button_border_insets_);
+        button_ptr->UpdateButtonBorder(button_border_insets_);
       }
-      new_buttons.push_back(button);
+      new_buttons.push_back(button_ptr);
     } else {
-      auto* button = AddChildViewAt(
-          std::make_unique<AgentToolbarButton>(browser_, agent, *this),
-          child_index);
-      new_buttons.push_back(button);
+      auto button =
+          std::make_unique<AgentToolbarButton>(browser_, agent, *this);
+      button->SetShowStatusIndicator(!show_notification_center_button_);
+      new_buttons.push_back(AddChildViewAt(std::move(button), child_index));
     }
   }
   buttons_ = std::move(new_buttons);
@@ -341,7 +359,9 @@ void AgentToolbarButtonsContainer::UpdateNotificationCenterButtonPosition() {
 
 void AgentToolbarButtonsContainer::UpdateNotificationCenterButton() {
   const AgentConversationSummary summary =
-      SummarizeConversations(agent_service_->agents());
+      show_notification_center_button_
+          ? SummarizeConversations(agent_service_->agents())
+          : AgentConversationSummary();
   const bool visible = !summary.IsEmpty();
   if (visible) {
     notification_center_button_->UpdateFromSummary(summary);
@@ -360,6 +380,15 @@ void AgentToolbarButtonsContainer::UpdateNotificationCenterButton() {
   }
   UpdateVisibility();
   PreferredSizeChanged();
+}
+
+void AgentToolbarButtonsContainer::UpdateNotificationCenterButtonPreference() {
+  show_notification_center_button_ =
+      prefs::ShouldShowNotificationCenterButton(pref_change_registrar_.prefs());
+  for (AgentButtonBase* button : buttons_) {
+    button->SetShowStatusIndicator(!show_notification_center_button_);
+  }
+  UpdateNotificationCenterButton();
 }
 
 void AgentToolbarButtonsContainer::

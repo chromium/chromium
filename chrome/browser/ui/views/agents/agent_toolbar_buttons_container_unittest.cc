@@ -152,6 +152,13 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
     ASSERT_TRUE(service_->SetConversations(extension_id, {conversation}));
   }
 
+  // Sets the notification center button preference. When it is off, each agent
+  // button shows its own status indicator.
+  void SetShowNotificationCenterButton(bool show) {
+    profile_->GetPrefs()->SetBoolean(prefs::kAgentsShowNotificationCenterButton,
+                                     show);
+  }
+
   std::unique_ptr<TestingProfile> profile_;
   std::unique_ptr<AgentService> service_;
   testing::NiceMock<MockBrowserWindowInterface> browser_;
@@ -367,6 +374,131 @@ TEST_F(AgentToolbarButtonsContainerTest,
   ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
   EXPECT_EQ(Agent::Status::kIdle,
             GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       HidesAgentStatusIndicatorWithNotificationCenterButton) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_FALSE(
+      GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, PrefOffHidesNotificationCenterButton) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefOffResetsNotificationCenterButtonToIdle) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  EXPECT_EQ(Agent::Status::kIdle,
+            GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, PrefOffShowsAgentStatusIndicator) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefOffAtCreationShowsAgentStatusIndicator) {
+  SetShowNotificationCenterButton(false);
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefOffKeepsIdleAgentStatusIndicatorHidden) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  EXPECT_FALSE(
+      GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefBackOnShowsNotificationCenterButton) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  SetShowNotificationCenterButton(true);
+  EXPECT_TRUE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefBackOnRestoresNotificationCenterButtonDisplayState) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  SetShowNotificationCenterButton(true);
+  EXPECT_EQ(Agent::Status::kOngoing,
+            GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefOnAtCreationDoesNotRunAgentSpinner) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_FALSE(GetButton(container, 0)->IsSpinnerRunningForTesting());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, PrefOffStartsAgentSpinner) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  EXPECT_TRUE(GetButton(container, 0)->IsSpinnerRunningForTesting());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, PrefBackOnStopsAgentSpinner) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  SetShowNotificationCenterButton(true);
+  EXPECT_FALSE(GetButton(container, 0)->IsSpinnerRunningForTesting());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, PrefBackOnHidesAgentStatusIndicator) {
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  SetShowNotificationCenterButton(true);
+  EXPECT_FALSE(
+      GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefOffAppliesToRecreatedAgentButtons) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  SetShowNotificationCenterButton(false);
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdB);
+  service_->SetAgentsForTesting(std::move(agents));
+  SetConversationStatus(kExtensionIdB, Agent::Conversation::Status::kOngoing);
+  EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PrefOnHidesRecreatedAgentButtonStatusIndicator) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  std::vector<Agent> agents;
+  agents.emplace_back(kExtensionIdB);
+  service_->SetAgentsForTesting(std::move(agents));
+  SetConversationStatus(kExtensionIdB, Agent::Conversation::Status::kOngoing);
+  EXPECT_FALSE(
+      GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, UpdatesButtonsInPlace) {
@@ -645,6 +777,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
 TEST_F(AgentToolbarButtonsContainerTest,
        ReflectsAgentStatusInTooltipAndSpinnerLifecycle) {
+  SetShowNotificationCenterButton(false);
   auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
       gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
@@ -744,6 +877,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 }
 
 TEST_F(AgentToolbarButtonsContainerTest, PaintsStatusOverlayForEachState) {
+  SetShowNotificationCenterButton(false);
   auto disable_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
       gfx::Animation::RichAnimationRenderMode::FORCE_DISABLED);
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
@@ -1116,6 +1250,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
 
 TEST_F(AgentToolbarButtonsContainerTest,
        TabStripStyleRendersStatusOverlayInsideContentsBounds) {
+  SetShowNotificationCenterButton(false);
   auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
       gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
   ON_CALL(browser_, GetProfile())

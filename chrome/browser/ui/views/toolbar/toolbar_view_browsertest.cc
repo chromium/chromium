@@ -1019,6 +1019,8 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
                        AgentToolbarButtonReflectsStatusTransitions) {
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      agents::prefs::kAgentsShowNotificationCenterButton, false);
   SetTwoAgents();
   agents::AgentService* service = agent_service();
   ASSERT_TRUE(service);

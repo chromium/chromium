@@ -397,7 +397,8 @@ void AgentButtonBase::InitLabelButton() {
   button->SetFlipCanvasOnPaintForRTLUI(false);
   status_overlay_ =
       button->AddChildView(std::make_unique<StatusOverlayView>(this));
-  status_overlay_->SetVisible(status_ != Agent::Status::kIdle);
+  status_overlay_->SetVisible(show_status_indicator_ &&
+                              status_ != Agent::Status::kIdle);
 }
 
 void AgentButtonBase::DestroyStatusOverlay() {
@@ -438,11 +439,27 @@ void AgentButtonBase::UpdateFromAgent(const Agent& agent) {
     icon_ = agent.icon;
     UpdateAgentIcon();
   }
-  if (status_changed && status_overlay_) {
-    status_overlay_->SetVisible(status_ != Agent::Status::kIdle);
-    status_overlay_->UpdateSpinnerAnimation();
-    status_overlay_->SchedulePaint();
+  if (status_changed) {
+    UpdateStatusOverlayVisibility();
   }
+}
+
+void AgentButtonBase::SetShowStatusIndicator(bool show) {
+  if (show_status_indicator_ == show) {
+    return;
+  }
+  show_status_indicator_ = show;
+  UpdateStatusOverlayVisibility();
+}
+
+void AgentButtonBase::UpdateStatusOverlayVisibility() {
+  if (!status_overlay_) {
+    return;
+  }
+  status_overlay_->SetVisible(show_status_indicator_ &&
+                              status_ != Agent::Status::kIdle);
+  status_overlay_->UpdateSpinnerAnimation();
+  status_overlay_->SchedulePaint();
 }
 
 void AgentButtonBase::SetSidePanelActive(bool is_active) {

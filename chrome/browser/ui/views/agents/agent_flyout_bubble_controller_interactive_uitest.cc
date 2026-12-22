@@ -659,6 +659,17 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
 }
 
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       AllAgentsFlyoutClosesWhenNotificationCenterTurnedOff) {
+  AgentNotificationCenterToolbarButton* button =
+      SetUpAgentWithConversation(Agent::Conversation::Status::kOngoing);
+  ASSERT_TRUE(ShowAllAndWait(button));
+
+  browser()->GetProfile()->GetPrefs()->SetBoolean(
+      prefs::kAgentsShowNotificationCenterButton, false);
+  EXPECT_FALSE(container()->flyout_for_testing().IsShowing());
+}
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
                        HoverShowsExtensionPopupWithoutActivating) {
   AgentFlyoutBubbleController controller(browser());
   views::Widget* widget = ShowExtensionPopupForHover(controller);

@@ -13,6 +13,7 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/insets.h"
@@ -162,6 +163,10 @@ class AgentToolbarButtonsContainer : public views::View,
   // conversations, or hides it when there is nothing to report.
   void UpdateNotificationCenterButton();
 
+  // Applies the notification center button preference: shows either the
+  // notification center button or each agent button's status indicator.
+  void UpdateNotificationCenterButtonPreference();
+
   // Records whether the next click on the notification center button should
   // close the all-agents flyout instead of toggling it.
   void HandleNotificationCenterButtonPressStarted();
@@ -185,6 +190,10 @@ class AgentToolbarButtonsContainer : public views::View,
   NotificationCenterButtonEdge notification_center_button_edge_ =
       NotificationCenterButtonEdge::kLeading;
   bool suppress_next_notification_center_toggle_ = false;
+  // Whether the notification center button preference is on. When it is off,
+  // each agent button shows its own status indicator instead.
+  bool show_notification_center_button_ = true;
+  PrefChangeRegistrar pref_change_registrar_;
   AgentFlyoutBubbleController flyout_;
   std::optional<extensions::ExtensionId> active_side_panel_extension_id_;
   base::ScopedObservation<AgentService, AgentService::Observer>
