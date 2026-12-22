@@ -12,6 +12,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/values.h"
+#include "components/policy/android/jni_headers/PolicyConverter_shared_jni.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/policy_export.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -42,7 +43,7 @@ class POLICY_EXPORT PolicyConverter {
   // call to this method.
   PolicyBundle GetPolicyBundle();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JPolicyConverter> GetJavaObject();
 
   // To be called from Java:
   void SetPolicyBoolean(JNIEnv* env,
@@ -81,7 +82,7 @@ class POLICY_EXPORT PolicyConverter {
 
   PolicyBundle policy_bundle_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JPolicyConverter> java_obj_;
 
   void SetPolicyValue(const std::string& key, base::Value raw_value);
 };

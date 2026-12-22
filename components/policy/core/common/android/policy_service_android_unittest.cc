@@ -31,18 +31,18 @@ class PolicyServiceAndroidTest : public ::testing::Test {
         .WillOnce(ReturnRef(policies));
     policy_service_android_ =
         std::make_unique<PolicyServiceAndroid>(&policy_service_);
-    j_support_ = Java_PolicyServiceTestSupporter_Constructor(
+    j_support_ = PolicyServiceTestSupporterJni::New(
         env_, policy_service_android_->GetJavaObject());
   }
   ~PolicyServiceAndroidTest() override {
-    Java_PolicyServiceTestSupporter_verifyNoMoreInteractions(env_, j_support_);
+    j_support_->verifyNoMoreInteractions(env_);
   }
 
   raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
   MockPolicyService policy_service_;
   policy::PolicyMap policies;
   std::unique_ptr<PolicyServiceAndroid> policy_service_android_;
-  jni_zero::ScopedJavaLocalRef<jobject> j_support_;
+  jni_zero::ScopedJavaLocalRef<JPolicyServiceTestSupporter> j_support_;
 };
 
 TEST_F(PolicyServiceAndroidTest, IsInitializationComplete) {
@@ -56,10 +56,8 @@ TEST_F(PolicyServiceAndroidTest, IsInitializationComplete) {
   EXPECT_CALL(policy_service_,
               IsInitializationComplete(POLICY_DOMAIN_SIGNIN_EXTENSIONS))
       .Times(0);
-  Java_PolicyServiceTestSupporter_verifyIsInitalizationComplete(
-      env_, j_support_, false);
-  Java_PolicyServiceTestSupporter_verifyIsInitalizationComplete(
-      env_, j_support_, true);
+  j_support_->verifyIsInitalizationComplete(env_, false);
+  j_support_->verifyIsInitalizationComplete(env_, true);
 
   ::testing::Mock::VerifyAndClearExpectations(&policy_service_);
 }
@@ -68,23 +66,20 @@ TEST_F(PolicyServiceAndroidTest, OneObserver) {
   EXPECT_CALL(policy_service_,
               AddObserver(POLICY_DOMAIN_CHROME, policy_service_android_.get()))
       .Times(1);
-  int observer_id =
-      Java_PolicyServiceTestSupporter_addObserver(env_, j_support_);
+  int observer_id = j_support_->addObserver(env_);
 
   policy_service_android_->OnPolicyServiceInitialized(POLICY_DOMAIN_CHROME);
-  Java_PolicyServiceTestSupporter_verifyInitializationEvent(
-      env_, j_support_, /*index*/ 0, /*times*/ 1);
+  j_support_->verifyInitializationEvent(env_, /*index=*/0, /*cnt=*/1);
 
   policy_service_android_->OnPolicyUpdated(
       PolicyNamespace(POLICY_DOMAIN_CHROME, std::string()), PolicyMap(),
       PolicyMap());
-  Java_PolicyServiceTestSupporter_verifyPolicyUpdatedEvent(
-      env_, j_support_, /*index*/ 0, /*times*/ 1);
+  j_support_->verifyPolicyUpdatedEvent(env_, /*index=*/0, /*cnt=*/1);
 
   EXPECT_CALL(policy_service_, RemoveObserver(POLICY_DOMAIN_CHROME,
                                               policy_service_android_.get()))
       .Times(1);
-  Java_PolicyServiceTestSupporter_removeObserver(env_, j_support_, observer_id);
+  j_support_->removeObserver(env_, observer_id);
   ::testing::Mock::VerifyAndClearExpectations(&policy_service_);
 }
 
@@ -94,27 +89,25 @@ TEST_F(PolicyServiceAndroidTest, MultipleObservers) {
   EXPECT_CALL(policy_service_,
               AddObserver(POLICY_DOMAIN_CHROME, policy_service_android_.get()))
       .Times(1);
-  int observer1 = Java_PolicyServiceTestSupporter_addObserver(env_, j_support_);
-  int observer2 = Java_PolicyServiceTestSupporter_addObserver(env_, j_support_);
+  int observer1 = j_support_->addObserver(env_);
+  int observer2 = j_support_->addObserver(env_);
 
   // And we still observing the PolicyService as long as there is one Java
   // observer.
-  Java_PolicyServiceTestSupporter_removeObserver(env_, j_support_, observer2);
+  j_support_->removeObserver(env_, observer2);
 
   ::testing::Mock::VerifyAndClearExpectations(&policy_service_);
 
   // Trigger the event and only the activated Java observer get notified.
   policy_service_android_->OnPolicyServiceInitialized(POLICY_DOMAIN_CHROME);
-  Java_PolicyServiceTestSupporter_verifyInitializationEvent(
-      env_, j_support_, observer1, /*times*/ 1);
-  Java_PolicyServiceTestSupporter_verifyInitializationEvent(
-      env_, j_support_, observer2, /*times*/ 0);
+  j_support_->verifyInitializationEvent(env_, observer1, /*cnt=*/1);
+  j_support_->verifyInitializationEvent(env_, observer2, /*cnt=*/0);
 
   // Remove the last Java observers and triggers the C++ observer cleanup too.
   EXPECT_CALL(policy_service_, RemoveObserver(POLICY_DOMAIN_CHROME,
                                               policy_service_android_.get()))
       .Times(1);
-  Java_PolicyServiceTestSupporter_removeObserver(env_, j_support_, observer1);
+  j_support_->removeObserver(env_, observer1);
   ::testing::Mock::VerifyAndClearExpectations(&policy_service_);
 }
 
@@ -122,8 +115,7 @@ TEST_F(PolicyServiceAndroidTest, PolicyUpdateEvent) {
   EXPECT_CALL(policy_service_,
               AddObserver(POLICY_DOMAIN_CHROME, policy_service_android_.get()))
       .Times(1);
-  int observer_id =
-      Java_PolicyServiceTestSupporter_addObserver(env_, j_support_);
+  int observer_id = j_support_->addObserver(env_);
 
   PolicyMap previous;
   PolicyMap current;
@@ -136,18 +128,18 @@ TEST_F(PolicyServiceAndroidTest, PolicyUpdateEvent) {
   PolicyMapAndroid previous_android(previous);
   PolicyMapAndroid current_android(current);
 
-  Java_PolicyServiceTestSupporter_setupPolicyUpdatedEventWithValues(
-      env_, j_support_, /*index*/ 0, previous_android.GetJavaObject(),
+  j_support_->setupPolicyUpdatedEventWithValues(
+      env_, /*index=*/0, previous_android.GetJavaObject(),
       current_android.GetJavaObject());
   policy_service_android_->OnPolicyUpdated(
       PolicyNamespace(POLICY_DOMAIN_CHROME, std::string()), previous, current);
-  Java_PolicyServiceTestSupporter_verifyPolicyUpdatedEventWithValues(
-      env_, j_support_, /*index*/ 0, /*times*/ 1);
+  j_support_->verifyPolicyUpdatedEventWithValues(env_, /*index=*/0,
+                                                 /*cnt=*/1);
 
   EXPECT_CALL(policy_service_, RemoveObserver(POLICY_DOMAIN_CHROME,
                                               policy_service_android_.get()))
       .Times(1);
-  Java_PolicyServiceTestSupporter_removeObserver(env_, j_support_, observer_id);
+  j_support_->removeObserver(env_, observer_id);
   ::testing::Mock::VerifyAndClearExpectations(&policy_service_);
 }
 

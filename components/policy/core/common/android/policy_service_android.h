@@ -5,9 +5,8 @@
 #ifndef COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_SERVICE_ANDROID_H_
 #define COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_SERVICE_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
+#include "components/policy/android/jni_headers/PolicyService_shared_jni.h"
 #include "components/policy/core/common/android/policy_map_android.h"
 #include "components/policy/core/common/policy_service.h"
 #include "components/policy/policy_export.h"
@@ -28,13 +27,13 @@ class POLICY_EXPORT PolicyServiceAndroid : public PolicyService::Observer {
 
   ~PolicyServiceAndroid() override;
 
-  void AddObserver(JNIEnv* env);
+  void AddObserver();
 
-  void RemoveObserver(JNIEnv* env);
+  void RemoveObserver();
 
-  bool IsInitializationComplete(JNIEnv* env) const;
+  bool IsInitializationComplete() const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetPolicies(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JPolicyMap> GetPolicies();
 
   // PolicyService::Observer implementation.
   // Pass the event to the Java observers.
@@ -43,7 +42,7 @@ class POLICY_EXPORT PolicyServiceAndroid : public PolicyService::Observer {
                        const PolicyMap& previous,
                        const PolicyMap& current) override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JPolicyService> GetJavaObject();
 
  private:
   raw_ptr<PolicyService> policy_service_;
@@ -52,7 +51,7 @@ class POLICY_EXPORT PolicyServiceAndroid : public PolicyService::Observer {
   // one policy namespace supported on Android.
   PolicyMapAndroid policy_map_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JPolicyService> java_ref_;
 };
 
 }  // namespace android

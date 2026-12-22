@@ -80,7 +80,7 @@ class PolicyCacheUpdaterAndroidTest : public ::testing::Test {
     policy_provider_.SetDefaultReturns(
         true /* is_initialization_complete_return */,
         true /* is_first_policy_load_complete_return */);
-    j_support_ = Java_PolicyCacheUpdaterTestSupporter_Constructor(env_);
+    j_support_ = PolicyCacheUpdaterTestSupporterJni::New(env_);
     policy_service_ = std::make_unique<policy::PolicyServiceImpl>(
         std::vector<raw_ptr<ConfigurationPolicyProvider, DanglingUntriaged>>{
             &policy_provider_});
@@ -92,9 +92,7 @@ class PolicyCacheUpdaterAndroidTest : public ::testing::Test {
   }
   ~PolicyCacheUpdaterAndroidTest() override = default;
 
-  void TearDown() override {
-    Java_PolicyCacheUpdaterTestSupporter_resetPolicyCache(env_, j_support_);
-  }
+  void TearDown() override { j_support_->resetPolicyCache(env_); }
 
   void SetPolicy(const std::string& policy, int policy_value) {
     policy_map_.Set(policy, PolicyLevel::POLICY_LEVEL_MANDATORY,
@@ -107,13 +105,13 @@ class PolicyCacheUpdaterAndroidTest : public ::testing::Test {
   void UpdatePolicy() { policy_provider_.UpdateChromePolicy(policy_map_); }
 
   void VerifyIntPolicyNotCached(const std::string& policy) {
-    Java_PolicyCacheUpdaterTestSupporter_verifyIntPolicyNotCached(
-        env_, j_support_, base::android::ConvertUTF8ToJavaString(env_, policy));
+    j_support_->verifyIntPolicyNotCached(
+        env_, base::android::ConvertUTF8ToJavaString(env_, policy));
   }
 
   void VerifyIntPolicyHasValue(const std::string& policy, int expected_value) {
-    Java_PolicyCacheUpdaterTestSupporter_verifyIntPolicyHasValue(
-        env_, j_support_, base::android::ConvertUTF8ToJavaString(env_, policy),
+    j_support_->verifyIntPolicyHasValue(
+        env_, base::android::ConvertUTF8ToJavaString(env_, policy),
         expected_value);
   }
 
@@ -127,7 +125,7 @@ class PolicyCacheUpdaterAndroidTest : public ::testing::Test {
 
  private:
   raw_ptr<JNIEnv> env_ = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> j_support_;
+  jni_zero::ScopedJavaLocalRef<JPolicyCacheUpdaterTestSupporter> j_support_;
   PolicyMap policy_map_;
   testing::NiceMock<MockConfigurationPolicyProvider> policy_provider_;
   std::unique_ptr<PolicyService> policy_service_;

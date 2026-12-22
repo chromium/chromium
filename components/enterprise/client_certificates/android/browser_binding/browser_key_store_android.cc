@@ -15,7 +15,7 @@ namespace client_certificates {
 
 namespace {
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JList<JPublicKeyCredentialParameters>>
 ConvertToListOfPublicKeyCredentialParameters(
     JNIEnv* env,
     const std::vector<device::PublicKeyCredentialParams::CredentialInfo>&
@@ -28,19 +28,19 @@ ConvertToListOfPublicKeyCredentialParameters(
     types.push_back(base::strict_cast<int32_t>(credential_info.type));
     algorithms.push_back(credential_info.algorithm);
   }
-  return Java_BrowserKeyStore_createListOfCredentialParameters(env, types,
-                                                               algorithms);
+  return BrowserKeyStoreJni::createListOfCredentialParameters(env, types,
+                                                              algorithms);
 }
 }  // namespace
 
 scoped_refptr<BrowserKeyStore> CreateBrowserKeyStoreInstance() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::MakeRefCounted<BrowserKeyStoreAndroid>(
-      Java_BrowserKeyStore_getInstance(env));
+      BrowserKeyStoreJni::getInstance(env));
 }
 
 BrowserKeyStoreAndroid::BrowserKeyStoreAndroid(
-    jni_zero::ScopedJavaLocalRef<jobject> impl)
+    jni_zero::ScopedJavaLocalRef<JBrowserKeyStore> impl)
     : impl_(impl) {}
 
 std::unique_ptr<BrowserKey>
@@ -49,8 +49,8 @@ BrowserKeyStoreAndroid::CreateBrowserKeyForCredentialId(
     const std::vector<device::PublicKeyCredentialParams::CredentialInfo>&
         allowed_credentials) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserKeyStore_createBrowserKeyForCredentialId(
-      env, impl_, credential_id,
+  return impl_->createBrowserKeyForCredentialId(
+      env, credential_id,
       ConvertToListOfPublicKeyCredentialParameters(env, allowed_credentials));
 }
 
@@ -58,19 +58,18 @@ std::unique_ptr<BrowserKey>
 BrowserKeyStoreAndroid::GetBrowserKeyForCredentialId(
     const std::vector<uint8_t>& credential_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserKeyStore_getBrowserKeyForCredentialId(env, impl_,
-                                                           credential_id);
+  return impl_->getBrowserKeyForCredentialId(env, credential_id);
 }
 
 bool BrowserKeyStoreAndroid::GetDeviceSupportsHardwareKeys() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserKeyStore_getDeviceSupportsHardwareKeys(env);
+  return BrowserKeyStoreJni::getDeviceSupportsHardwareKeys(env);
 }
 
 void BrowserKeyStoreAndroid::DeleteBrowserKey(
     const std::vector<uint8_t>& credential_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowserKeyStore_deleteBrowserKey(env, impl_, credential_id);
+  impl_->deleteBrowserKey(env, credential_id);
 }
 
 BrowserKeyStoreAndroid::~BrowserKeyStoreAndroid() = default;

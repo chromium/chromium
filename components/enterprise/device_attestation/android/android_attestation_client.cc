@@ -27,8 +27,8 @@ BlobGenerationResult GenerateAttestationBlobTask(std::string flow_name,
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> generation_result =
-      Java_AttestationBlobGenerator_generate(
+  ScopedJavaLocalRef<JBlobGenerationResult> generation_result =
+      AttestationBlobGeneratorJni::generate(
           env, base::android::ConvertUTF8ToJavaString(env, flow_name),
           base::android::ConvertUTF8ToJavaString(env, request_hash),
           base::android::ConvertUTF8ToJavaString(env, timestamp_hash),
@@ -36,11 +36,9 @@ BlobGenerationResult GenerateAttestationBlobTask(std::string flow_name,
 
   return BlobGenerationResult{
       .attestation_blob = base::android::ConvertJavaStringToUTF8(
-          env,
-          Java_BlobGenerationResult_getAttestationBlob(env, generation_result)),
+          env, generation_result->getAttestationBlob(env)),
       .error_message = base::android::ConvertJavaStringToUTF8(
-          env,
-          Java_BlobGenerationResult_getErrorMessage(env, generation_result))};
+          env, generation_result->getErrorMessage(env))};
 }
 
 }  // namespace

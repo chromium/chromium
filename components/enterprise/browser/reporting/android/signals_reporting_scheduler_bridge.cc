@@ -29,7 +29,7 @@ SignalsReportingSchedulerBridge::GetInstance() {
   return *instance.get();
 }
 
-static void JNI_SignalsReportingSchedulerBridge_StartReporting(JNIEnv* env) {
+static void JNI_SignalsReportingSchedulerBridge_StartReporting() {
   SignalsReportingSchedulerBridge::GetInstance().StartReporting();
 }
 
@@ -45,7 +45,7 @@ void SignalsReportingSchedulerBridge::ScheduleReport(
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   report_callback_ = std::move(report_callback);
-  Java_SignalsReportingSchedulerBridge_scheduleReportBackgroundTask(
+  SignalsReportingSchedulerBridgeJni::scheduleReportBackgroundTask(
       AttachCurrentThread(),
       static_cast<int64_t>(scheduled_time_delta.InMilliseconds()));
 }
@@ -53,7 +53,7 @@ void SignalsReportingSchedulerBridge::ScheduleReport(
 void SignalsReportingSchedulerBridge::CancelScheduledReport() {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
-  Java_SignalsReportingSchedulerBridge_cancelReportBackgroundTask(
+  SignalsReportingSchedulerBridgeJni::cancelReportBackgroundTask(
       AttachCurrentThread());
 }
 

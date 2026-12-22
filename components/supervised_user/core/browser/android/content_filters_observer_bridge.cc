@@ -31,7 +31,7 @@ void ContentFiltersObserverBridge::SetEnabledForTesting(bool enabled) {
   SetEnabled(enabled);
 }
 
-void ContentFiltersObserverBridge::OnChange(JNIEnv* env, bool enabled) {
+void ContentFiltersObserverBridge::OnChange(bool enabled) {
   DVLOG(1) << "ContentFiltersObserverBridge received onChange for setting "
            << setting_name_ << " with value "
            << (enabled ? "enabled" : "disabled");
@@ -49,14 +49,13 @@ void ContentFiltersObserverBridge::NotifyObservers() {
 
 void ContentFiltersObserverBridge::Init() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  bridge_ = Java_ContentFiltersObserverBridge_Constructor(
+  bridge_ = ContentFiltersObserverBridgeJni::New(
       env, reinterpret_cast<int64_t>(this),
       base::android::ConvertUTF8ToJavaString(env, setting_name_));
 }
 
 void ContentFiltersObserverBridge::Shutdown() {
-  Java_ContentFiltersObserverBridge_destroy(jni_zero::AttachCurrentThread(),
-                                            bridge_);
+  bridge_->destroy(jni_zero::AttachCurrentThread());
   bridge_ = nullptr;
 }
 

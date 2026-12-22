@@ -6,6 +6,7 @@
 #define COMPONENTS_POLICY_CORE_COMMON_ANDROID_POLICY_MAP_ANDROID_H_
 
 #include "base/memory/raw_ref.h"
+#include "components/policy/android/jni_headers/PolicyMap_shared_jni.h"
 #include "components/policy/core/common/policy_map.h"
 #include "components/policy/policy_export.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -44,9 +45,9 @@ class POLICY_EXPORT PolicyMapAndroid {
       JNIEnv* env,
       jni_zero::JavaRef<jstring> policy) const;
 
-  bool Equals(JNIEnv* env, int64_t other) const;
+  bool Equals(int64_t other) const;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JPolicyMap> GetJavaObject();
 
  private:
   jni_zero::ScopedJavaLocalRef<jstring> GetListOrDictValue(
@@ -59,7 +60,7 @@ class POLICY_EXPORT PolicyMapAndroid {
 
   const raw_ref<const PolicyMap> policy_map_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JPolicyMap> java_ref_;
 };
 
 }  // namespace android

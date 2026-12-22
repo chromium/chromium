@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "components/enterprise/client_certificates/android/browser_binding/browser_key_store.h"
+#include "components/enterprise/client_certificates/android/browser_binding_jni/BrowserKeyStore_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace client_certificates {
@@ -16,7 +17,7 @@ namespace client_certificates {
 class BrowserKeyStoreAndroid : public BrowserKeyStore {
  public:
   explicit BrowserKeyStoreAndroid(
-      jni_zero::ScopedJavaLocalRef<jobject> java_object);
+      jni_zero::ScopedJavaLocalRef<JBrowserKeyStore> java_object);
 
   std::unique_ptr<BrowserKey> CreateBrowserKeyForCredentialId(
       const std::vector<uint8_t>& credential_id,
@@ -34,7 +35,7 @@ class BrowserKeyStoreAndroid : public BrowserKeyStore {
 
  private:
   // The implementation Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<JBrowserKeyStore> impl_;
 };
 
 }  // namespace client_certificates

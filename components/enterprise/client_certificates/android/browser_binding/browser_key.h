@@ -9,6 +9,7 @@
 
 #include "base/memory/scoped_refptr.h"
 #include "base/numerics/safe_conversions.h"
+#include "components/enterprise/client_certificates/android/browser_binding_jni/BrowserKey_shared_jni.h"
 #include "net/cert/x509_certificate.h"
 #include "net/ssl/ssl_private_key.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -37,7 +38,7 @@ class BrowserKey {
   virtual std::vector<uint8_t> GetIdentifier() const = 0;
 
   // Returns the private key of this browser key as a Java object.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetPrivateKey() const = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JPrivateKey> GetPrivateKey() const = 0;
 
   // Returns the public key of this browser key as a SPKI in DER format.
   virtual std::vector<uint8_t> GetPublicKeyAsSPKI() const = 0;

@@ -4,6 +4,7 @@
 
 #include "components/enterprise/client_certificates/android/browser_binding/browser_key_android.h"
 
+#include <stdint.h>
 #include <strings.h>
 
 #include <memory>
@@ -31,7 +32,7 @@
 
 namespace client_certificates {
 
-BrowserKeyAndroid::BrowserKeyAndroid(jni_zero::JavaRef<jobject> impl)
+BrowserKeyAndroid::BrowserKeyAndroid(jni_zero::JavaRef<JBrowserKey> impl)
     : impl_(impl) {
   CHECK(impl_);
 }
@@ -40,17 +41,18 @@ BrowserKeyAndroid::~BrowserKeyAndroid() = default;
 
 std::vector<uint8_t> BrowserKeyAndroid::GetIdentifier() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserKey_getIdentifier(env, impl_);
+  return impl_->getIdentifier(env);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> BrowserKeyAndroid::GetPrivateKey() const {
+jni_zero::ScopedJavaLocalRef<JPrivateKey> BrowserKeyAndroid::GetPrivateKey()
+    const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserKey_getPrivateKey(env, impl_);
+  return impl_->getPrivateKey(env);
 }
 
 std::vector<uint8_t> BrowserKeyAndroid::GetPublicKeyAsSPKI() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserKey_getPublicKeyAsSPKI(env, impl_);
+  return impl_->getPublicKeyAsSPKI(env);
 }
 
 scoped_refptr<net::SSLPrivateKey> BrowserKeyAndroid::GetSSLPrivateKey() const {
@@ -67,18 +69,17 @@ scoped_refptr<net::SSLPrivateKey> BrowserKeyAndroid::GetSSLPrivateKey() const {
     return nullptr;
   }
 
-  jni_zero::ScopedJavaLocalRef<JPrivateKey> private_key =
-      Java_BrowserKey_getPrivateKey(env, impl_);
-  return net::WrapJavaPrivateKey(std::move(public_key), private_key);
+  return net::WrapJavaPrivateKey(std::move(public_key),
+                                 impl_->getPrivateKey(env));
 }
 
 std::optional<std::vector<uint8_t>> BrowserKeyAndroid::Sign(
     base::span<const uint8_t> data) const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jbyteArray> data_json_jarray =
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> data_json_jarray =
       base::android::ToJavaByteArray(env, data);
-  jni_zero::ScopedJavaLocalRef<jbyteArray> signature_jarray =
-      Java_BrowserKey_sign(env, impl_, data_json_jarray);
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> signature_jarray =
+      impl_->sign(env, data_json_jarray);
 
   if (signature_jarray.is_null()) {
     return std::nullopt;
@@ -92,8 +93,7 @@ std::optional<std::vector<uint8_t>> BrowserKeyAndroid::Sign(
 
 BrowserKey::SecurityLevel BrowserKeyAndroid::GetSecurityLevel() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return static_cast<BrowserKey::SecurityLevel>(
-      Java_BrowserKey_getSecurityLevel(env, impl_));
+  return static_cast<BrowserKey::SecurityLevel>(impl_->getSecurityLevel(env));
 }
 
 }  // namespace client_certificates

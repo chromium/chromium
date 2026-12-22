@@ -59,13 +59,12 @@ PolicyConverter::PolicyConverter(const SchemaRegistry* schema_registry)
     : schema_registry_(schema_registry) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_.Reset(
-      env, Java_PolicyConverter_create(env, reinterpret_cast<intptr_t>(this)));
+      env, PolicyConverterJni::create(env, reinterpret_cast<intptr_t>(this)));
   DCHECK(!java_obj_.is_null());
 }
 
 PolicyConverter::~PolicyConverter() {
-  Java_PolicyConverter_onNativeDestroyed(jni_zero::AttachCurrentThread(),
-                                         java_obj_);
+  java_obj_->onNativeDestroyed(jni_zero::AttachCurrentThread());
 }
 
 PolicyBundle PolicyConverter::GetPolicyBundle() {
@@ -74,8 +73,9 @@ PolicyBundle PolicyConverter::GetPolicyBundle() {
   return filled_bundle;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> PolicyConverter::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+jni_zero::ScopedJavaLocalRef<JPolicyConverter>
+PolicyConverter::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<JPolicyConverter>(java_obj_);
 }
 
 void PolicyConverter::SetPolicyBoolean(JNIEnv* env,

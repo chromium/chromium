@@ -22,10 +22,10 @@ namespace client_certificates {
 class BrowserKeyAndroid : public BrowserKey {
  public:
   // `impl` must not be a null Java reference.
-  explicit BrowserKeyAndroid(jni_zero::JavaRef<jobject> impl);
+  explicit BrowserKeyAndroid(jni_zero::JavaRef<JBrowserKey> impl);
   ~BrowserKeyAndroid() override;
   std::vector<uint8_t> GetIdentifier() const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetPrivateKey() const override;
+  jni_zero::ScopedJavaLocalRef<JPrivateKey> GetPrivateKey() const override;
   std::vector<uint8_t> GetPublicKeyAsSPKI() const override;
   scoped_refptr<net::SSLPrivateKey> GetSSLPrivateKey() const override;
   std::optional<std::vector<uint8_t>> Sign(
@@ -33,7 +33,7 @@ class BrowserKeyAndroid : public BrowserKey {
   SecurityLevel GetSecurityLevel() const override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<JBrowserKey> impl_;
 };
 
 }  // namespace client_certificates

@@ -13,12 +13,12 @@ source_set("android") {
     "content_filters_observer_bridge.cc",
     "content_filters_observer_bridge.h",
   ]
+  public_deps = [ "//components/supervised_user/android:jni_headers" ]
   deps = [
     "//base",
     "//components/keyed_service/core",
     "//components/policy/core/common:common_constants",
     "//components/prefs",
-    "//components/supervised_user/android:jni_headers",
     "//components/supervised_user/core/browser",
     "//components/supervised_user/core/browser:device_parental_controls",
     "//components/supervised_user/core/common",

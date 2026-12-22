@@ -18,20 +18,18 @@ PolicyServiceAndroid::PolicyServiceAndroid(PolicyService* policy_service)
           PolicyNamespace(POLICY_DOMAIN_CHROME, std::string()))) {}
 PolicyServiceAndroid::~PolicyServiceAndroid() = default;
 
-void PolicyServiceAndroid::AddObserver(JNIEnv* env) {
+void PolicyServiceAndroid::AddObserver() {
   policy_service_->AddObserver(POLICY_DOMAIN_CHROME, this);
 }
 
-void PolicyServiceAndroid::RemoveObserver(JNIEnv* env) {
+void PolicyServiceAndroid::RemoveObserver() {
   policy_service_->RemoveObserver(POLICY_DOMAIN_CHROME, this);
 }
 
 void PolicyServiceAndroid::OnPolicyServiceInitialized(PolicyDomain domain) {
   DCHECK_EQ(POLICY_DOMAIN_CHROME, domain);
   DCHECK(java_ref_);
-  Java_PolicyService_onPolicyServiceInitialized(
-      jni_zero::AttachCurrentThread(),
-      jni_zero::ScopedJavaLocalRef<jobject>(java_ref_));
+  java_ref_->onPolicyServiceInitialized(jni_zero::AttachCurrentThread());
 }
 
 void PolicyServiceAndroid::OnPolicyUpdated(const PolicyNamespace& ns,
@@ -41,28 +39,26 @@ void PolicyServiceAndroid::OnPolicyUpdated(const PolicyNamespace& ns,
   DCHECK(java_ref_);
   PolicyMapAndroid previous_android(previous);
   PolicyMapAndroid current_android(current);
-  Java_PolicyService_onPolicyUpdated(
-      jni_zero::AttachCurrentThread(),
-      jni_zero::ScopedJavaLocalRef<jobject>(java_ref_),
-      previous_android.GetJavaObject(), current_android.GetJavaObject());
+  java_ref_->onPolicyUpdated(jni_zero::AttachCurrentThread(),
+                             previous_android.GetJavaObject(),
+                             current_android.GetJavaObject());
 }
 
-bool PolicyServiceAndroid::IsInitializationComplete(JNIEnv* env) const {
+bool PolicyServiceAndroid::IsInitializationComplete() const {
   return policy_service_->IsInitializationComplete(POLICY_DOMAIN_CHROME);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> PolicyServiceAndroid::GetPolicies(
-    JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<JPolicyMap> PolicyServiceAndroid::GetPolicies() {
   return policy_map_.GetJavaObject();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> PolicyServiceAndroid::GetJavaObject() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
+jni_zero::ScopedJavaLocalRef<JPolicyService>
+PolicyServiceAndroid::GetJavaObject() {
   if (!java_ref_) {
-    java_ref_.Reset(
-        Java_PolicyService_Constructor(env, reinterpret_cast<intptr_t>(this)));
+    java_ref_.Reset(PolicyServiceJni::New(jni_zero::AttachCurrentThread(),
+                                          reinterpret_cast<intptr_t>(this)));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<JPolicyService>(java_ref_);
 }
 
 }  // namespace android

@@ -18,12 +18,12 @@ OsSecurityInfoProvider::~OsSecurityInfoProvider() = default;
 
 bool OsSecurityInfoProvider::IsDeviceSecure() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_DeviceSignalsUtils_isDeviceSecure(env);
+  return DeviceSignalsUtilsJni::isDeviceSecure(env);
 }
 
 SettingValue OsSecurityInfoProvider::GetDiskEncryption() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  const int value = Java_DeviceSignalsUtils_getDiskEncryption(env);
+  const int value = DeviceSignalsUtilsJni::getDiskEncryption(env);
   // The Java side only returns values of the generated SettingValue enum.
   CHECK(value >= static_cast<int>(SettingValue::UNKNOWN) &&
         value <= static_cast<int>(SettingValue::ENABLED));

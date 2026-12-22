@@ -4,16 +4,13 @@
 
 #include "components/policy/core/common/management/android_enterprise_info.h"
 
-#include <jni.h>
-
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/policy/android/jni_headers/EnterpriseInfo_jni.h"
 
 // Forward declaration
-static void JNI_EnterpriseInfo_UpdateNativeOwnedState(JNIEnv* env,
-                                                      bool hasDeviceOwnerApp,
+static void JNI_EnterpriseInfo_UpdateNativeOwnedState(bool hasDeviceOwnerApp,
                                                       bool hasProfileOwnerApp);
 
 namespace policy {
@@ -39,7 +36,7 @@ void AndroidEnterpriseInfo::GetAndroidEnterpriseInfoState(
   if (skip_jni_call_for_testing_)
     return;
 
-  Java_EnterpriseInfo_getManagedStateForNative(jni_zero::AttachCurrentThread());
+  EnterpriseInfoJni::getManagedStateForNative(jni_zero::AttachCurrentThread());
 }
 
 void AndroidEnterpriseInfo::ServiceCallbacks(bool device_owned,
@@ -65,7 +62,6 @@ void AndroidEnterpriseInfo::ServiceCallbacks(bool device_owned,
 class AndroidEnterpriseInfoFriendHelper {
  private:
   friend void ::JNI_EnterpriseInfo_UpdateNativeOwnedState(
-      JNIEnv* env,
       bool hasDeviceOwnerApp,
       bool hasProfileOwnerApp);
 
@@ -77,8 +73,7 @@ class AndroidEnterpriseInfoFriendHelper {
 
 }  // namespace policy
 
-static void JNI_EnterpriseInfo_UpdateNativeOwnedState(JNIEnv* env,
-                                                      bool hasDeviceOwnerApp,
+static void JNI_EnterpriseInfo_UpdateNativeOwnedState(bool hasDeviceOwnerApp,
                                                       bool hasProfileOwnerApp) {
   policy::AndroidEnterpriseInfoFriendHelper::ForwardToServiceCallbacks(
       hasDeviceOwnerApp, hasProfileOwnerApp);

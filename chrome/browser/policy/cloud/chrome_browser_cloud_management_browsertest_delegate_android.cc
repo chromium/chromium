@@ -99,7 +99,7 @@ void ChromeBrowserCloudManagementBrowserTestDelegateAndroid::
       ->GetPolicyConverterForTesting()  // IN-TEST
       ->SetPolicyValueForTesting(       // IN-TEST
           key::kCloudManagementEnrollmentToken, base::Value(enrollment_token));
-  platform_provider->FlushPolicies(nullptr);
+  platform_provider->FlushPolicies();
 
   enrollment_observer.WaitForEnrollmentConfirmation();
 }

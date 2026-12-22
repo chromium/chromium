@@ -30,23 +30,23 @@ AndroidCombinedPolicyProvider::AndroidCombinedPolicyProvider(
     : initialized_(!g_wait_for_policies) {
   policy_converter_ =
       std::make_unique<policy::android::PolicyConverter>(registry);
-  java_combined_policy_provider_.Reset(Java_CombinedPolicyProvider_linkNative(
+  java_combined_policy_provider_.Reset(CombinedPolicyProviderJni::linkNative(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       policy_converter_->GetJavaObject()));
 }
 
 AndroidCombinedPolicyProvider::~AndroidCombinedPolicyProvider() {
-  Java_CombinedPolicyProvider_linkNative(AttachCurrentThread(), 0, nullptr);
+  CombinedPolicyProviderJni::linkNative(AttachCurrentThread(),
+                                        /*nativeCombinedPolicyProvider=*/0,
+                                        /*policyConverter=*/nullptr);
   java_combined_policy_provider_.Reset();
 }
 
 void AndroidCombinedPolicyProvider::RefreshPolicies(PolicyFetchReason reason) {
-  JNIEnv* env = AttachCurrentThread();
-  Java_CombinedPolicyProvider_refreshPolicies(env,
-                                              java_combined_policy_provider_);
+  java_combined_policy_provider_->refreshPolicies(AttachCurrentThread());
 }
 
-void AndroidCombinedPolicyProvider::FlushPolicies(JNIEnv* env) {
+void AndroidCombinedPolicyProvider::FlushPolicies() {
   initialized_ = true;
   UpdatePolicy(policy_converter_->GetPolicyBundle());
 }

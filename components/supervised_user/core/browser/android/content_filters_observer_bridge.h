@@ -11,6 +11,7 @@
 
 #include "base/android/jni_string.h"
 #include "base/observer_list.h"
+#include "components/supervised_user/android/jni_headers/ContentFiltersObserverBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace supervised_user {
@@ -44,7 +45,7 @@ class ContentFiltersObserverBridge {
 
   // Called after creating the bridge and when the setting is enabled or
   // disabled. Triggers observers.
-  void OnChange(JNIEnv* env, bool enabled);
+  void OnChange(bool enabled);
 
   // Reads the last broadcasted value of the setting from the Java side.
   bool IsEnabled() const;
@@ -70,7 +71,7 @@ class ContentFiltersObserverBridge {
   // Java native storage backend, it might be controlled explicitly.
   bool enabled_ = false;
   std::string setting_name_;
-  jni_zero::ScopedJavaGlobalRef<jobject> bridge_;
+  jni_zero::ScopedJavaGlobalRef<JContentFiltersObserverBridge> bridge_;
   // Observer list is mutable to allow adding observers even when the referenced
   // "this instance" is const (e.g. when used in KeyedServiceFactory).
   base::ObserverList<Observer>::Unchecked observer_list_;

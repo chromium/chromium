@@ -64,18 +64,17 @@ jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetDictValue(
   return GetListOrDictValue(env, policy, /* is_dict */ true);
 }
 
-bool PolicyMapAndroid::Equals(JNIEnv* env, int64_t other) const {
+bool PolicyMapAndroid::Equals(int64_t other) const {
   return policy_map_->Equals(
       *reinterpret_cast<PolicyMapAndroid*>(other)->policy_map_);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> PolicyMapAndroid::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JPolicyMap> PolicyMapAndroid::GetJavaObject() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_ref_) {
-    java_ref_.Reset(
-        Java_PolicyMap_Constructor(env, reinterpret_cast<intptr_t>(this)));
+    java_ref_.Reset(PolicyMapJni::New(env, reinterpret_cast<intptr_t>(this)));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<JPolicyMap>(java_ref_);
 }
 
 jni_zero::ScopedJavaLocalRef<jstring> PolicyMapAndroid::GetListOrDictValue(

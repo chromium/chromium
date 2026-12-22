@@ -358,7 +358,7 @@ source_set("internal") {
       "management/platform_management_status_provider_android.cc",
       "management/platform_management_status_provider_android.h",
     ]
-    deps += [ "//components/policy/android:jni_headers" ]
+    public_deps += [ "//components/policy/android:jni_headers" ]
   }
   if (is_chromeos) {
     deps += [

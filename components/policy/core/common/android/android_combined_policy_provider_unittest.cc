@@ -44,7 +44,7 @@ TEST_F(AndroidCombinedPolicyProviderTest, SetShouldWaitForPolicy) {
   SchemaRegistry registry;
   AndroidCombinedPolicyProvider manager(&registry);
   EXPECT_FALSE(manager.IsInitializationComplete(POLICY_DOMAIN_CHROME));
-  manager.FlushPolicies(nullptr);
+  manager.FlushPolicies();
   EXPECT_TRUE(manager.IsInitializationComplete(POLICY_DOMAIN_CHROME));
   // If the manager is deleted (by going out of scope) without being shutdown
   // first it DCHECKs.
@@ -71,7 +71,7 @@ TEST_F(AndroidCombinedPolicyProviderTest, FlushPolices) {
   ScopedJavaLocalRef<jstring> jvalue =
       ConvertUTF8ToJavaString(env, "TestValue");
   manager.GetPolicyConverterForTesting()->SetPolicyString(env, jpolicy, jvalue);
-  manager.FlushPolicies(env);
+  manager.FlushPolicies();
   const PolicyBundle& bundle = manager.policies();
   const PolicyMap& map = bundle.Get(ns);
   const base::Value* value =

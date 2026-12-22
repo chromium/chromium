@@ -5,10 +5,9 @@
 #ifndef COMPONENTS_POLICY_CORE_COMMON_ANDROID_ANDROID_COMBINED_POLICY_PROVIDER_H_
 #define COMPONENTS_POLICY_CORE_COMMON_ANDROID_ANDROID_COMBINED_POLICY_PROVIDER_H_
 
-#include <jni.h>
-
 #include <memory>
 
+#include "components/policy/android/jni_headers/CombinedPolicyProvider_shared_jni.h"
 #include "components/policy/core/common/configuration_policy_provider.h"
 #include "components/policy/core/common/policy_bundle.h"
 #include "components/policy/core/common/policy_types.h"
@@ -35,7 +34,7 @@ class POLICY_EXPORT AndroidCombinedPolicyProvider
 
   // Push the polices updated by the Java policy providers to the core policy
   // system
-  void FlushPolicies(JNIEnv* env);
+  void FlushPolicies();
 
   // Call this method to tell the policy system whether it should wait for
   // policies to be loaded by this provider. If this method is called,
@@ -56,7 +55,8 @@ class POLICY_EXPORT AndroidCombinedPolicyProvider
  private:
   bool initialized_;
   std::unique_ptr<policy::android::PolicyConverter> policy_converter_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_combined_policy_provider_;
+  jni_zero::ScopedJavaGlobalRef<JCombinedPolicyProvider>
+      java_combined_policy_provider_;
 };
 
 }  // namespace android

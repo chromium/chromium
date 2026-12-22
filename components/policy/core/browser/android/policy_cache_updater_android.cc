@@ -57,8 +57,8 @@ void PolicyCacheUpdater::UpdateCache(const PolicyMap& current_policy_map) {
   PolicyMap policy_map = current_policy_map.CloneIf(
       base::BindRepeating(&CanCache, &errors, future_policies));
   PolicyMapAndroid policy_map_android(policy_map);
-  Java_PolicyCacheUpdater_cachePolicies(jni_zero::AttachCurrentThread(),
-                                        policy_map_android.GetJavaObject());
+  PolicyCacheUpdaterJni::cachePolicies(jni_zero::AttachCurrentThread(),
+                                       policy_map_android.GetJavaObject());
 }
 
 }  // namespace android
