@@ -1,7 +1,7 @@
 include_rules = [
   # keep-sorted start
   "+components/account_id",
-  "+ios/chrome/browser/authentication/ui_bundled/continuation.h",
+  "+ios/chrome/browser/authentication/ui_bundled/do_nothing_continuation.h",
   "+ios/chrome/browser/authentication/ui_bundled/fullscreen_signin/coordinator/fullscreen_signin_coordinator.h",
   "+ios/chrome/browser/authentication/ui_bundled/fullscreen_signin/coordinator/fullscreen_signin_coordinator_delegate.h",
   "+ios/chrome/browser/authentication/ui_bundled/signin/signin_screen_provider.h",

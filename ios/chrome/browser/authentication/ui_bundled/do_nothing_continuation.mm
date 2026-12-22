@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#import "ios/chrome/browser/authentication/ui_bundled/continuation.h"
+#import "ios/chrome/browser/authentication/ui_bundled/do_nothing_continuation.h"
 
 #import "base/functional/callback.h"
 #import "ios/chrome/browser/authentication/ui_bundled/change_profile_continuation_provider.h"

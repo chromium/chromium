@@ -2,7 +2,7 @@ include_rules = [
   # keep-sorted start
   "+components/trusted_vault/trusted_vault_server_constants.h",
   "+ios/chrome/browser/authentication/ui_bundled/authentication_ui_util.h",
-  "+ios/chrome/browser/authentication/ui_bundled/continuation.h",
+  "+ios/chrome/browser/authentication/ui_bundled/do_nothing_continuation.h",
   "+ios/chrome/browser/authentication/ui_bundled/enterprise/enterprise_utils.h",
   "+ios/chrome/browser/authentication/ui_bundled/signin/signin_coordinator.h",
   "+ios/chrome/browser/authentication/ui_bundled/signin/signin_utils.h",

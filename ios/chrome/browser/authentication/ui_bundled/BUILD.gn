@@ -97,7 +97,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "authentication_ui_util_unittest.mm",
-    "continuation_unittest.mm",
+    "do_nothing_continuation_unittest.mm",
     "re_signin_infobar_delegate_unittest.mm",
     "signin_promo_view_mediator_unittest.mm",
   ]
@@ -187,8 +187,8 @@ source_set("eg2_tests") {
 source_set("continuation") {
   sources = [
     "change_profile_continuation_provider.h",
-    "continuation.h",
-    "continuation.mm",
+    "do_nothing_continuation.h",
+    "do_nothing_continuation.mm",
     "not_reached_continuation.h",
     "not_reached_continuation.mm",
   ]
