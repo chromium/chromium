@@ -41,10 +41,16 @@
 @property(nonatomic, readonly) NSArray<NSView*>* validKeyViews;
 
 // Init a borderless non-deferred window with a backing store.
-- (instancetype)initWithContentRect:(NSRect)contentRect;
+- (instancetype)initWithContentRect:(NSRect)contentRect
+    NS_DESIGNATED_INITIALIZER;
 
 // Init with a default frame.
 - (instancetype)init;
+
+- (instancetype)initWithContentRect:(NSRect)contentRect
+                          styleMask:(NSWindowStyleMask)style
+                            backing:(NSBackingStoreType)backingStoreType
+                              defer:(BOOL)flag NS_UNAVAILABLE;
 
 // Sets the responder passed in as first responder, and sets the window
 // so that it will return "YES" if asked if it key window. It does not actually

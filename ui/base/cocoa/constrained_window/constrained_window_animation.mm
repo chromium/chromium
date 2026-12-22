@@ -235,8 +235,8 @@ bool AreWindowServerEffectsDisabled() {
 @synthesize window = _window;
 
 - (instancetype)initWithWindow:(NSWindow*)window {
-  if ((self = [self initWithDuration:kAnimationDuration
-                      animationCurve:NSAnimationEaseInOut])) {
+  if ((self = [super initWithDuration:kAnimationDuration
+                       animationCurve:NSAnimationEaseInOut])) {
     self.window = window;
     self.animationBlockingMode = NSAnimationBlocking;
     [self setWindowStateForStart];

@@ -25,7 +25,9 @@ COMPONENT_EXPORT(UI_BASE)
 
 @property(weak) id<CommandDispatcherDelegate> delegate;
 
-- (instancetype)initWithOwner:(NSWindow<CommandDispatchingWindow>*)owner;
+- (instancetype)initWithOwner:(NSWindow<CommandDispatchingWindow>*)owner
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // The main entry point for key events. The CommandDispatchingWindow should
 // override -[NSResponder performKeyEquivalent:] and call this instead. Returns

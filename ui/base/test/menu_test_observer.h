@@ -30,8 +30,9 @@ using MenuTestObserverOpenCallback = void (^)(MenuTestObserver*);
 // be called before closing the menu if |closeAfterOpening| is YES.
 @property(copy, nonatomic) MenuTestObserverOpenCallback openCallback;
 
-// Designated initializer. This does not retain the |menu|.
-- (instancetype)initWithMenu:(NSMenu*)menu;
+// This does not retain the |menu|.
+- (instancetype)initWithMenu:(NSMenu*)menu NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

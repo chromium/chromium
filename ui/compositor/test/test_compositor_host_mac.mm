@@ -25,8 +25,9 @@
 @interface AcceleratedTestView : NSView {
   raw_ptr<ui::Compositor> _compositor;
 }
-// Designated initializer.
-- (instancetype)init;
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 - (void)setCompositor:(ui::Compositor*)compositor;
 @end
 

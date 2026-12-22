@@ -53,7 +53,8 @@ COMPONENT_EXPORT(UI_MENUS)
 // contents of the model after calling this will not be noticed.
 - (instancetype)initWithModel:(ui::MenuModel*)model
                 isContextMenu:(BOOL)contextMenu
-                     delegate:(id<MenuControllerCocoaDelegate>)delegate;
+                     delegate:(id<MenuControllerCocoaDelegate>)delegate
+    NS_DESIGNATED_INITIALIZER;
 
 // Programmatically close the constructed menu.
 - (void)cancel;

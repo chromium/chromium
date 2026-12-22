@@ -17,6 +17,8 @@
 
 // Helper object to respond to light mode/dark mode changeovers.
 @interface EffectiveAppearanceObserver : NSObject
+- (instancetype)initWithHandler:(void (^)())handler NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation EffectiveAppearanceObserver {

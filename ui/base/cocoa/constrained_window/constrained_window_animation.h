@@ -12,7 +12,11 @@
 // Base class for all constrained window animation classes.
 COMPONENT_EXPORT(UI_BASE)
 @interface ConstrainedWindowAnimationBase : NSAnimation
-- (instancetype)initWithWindow:(NSWindow*)window;
+- (instancetype)initWithWindow:(NSWindow*)window NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithDuration:(NSTimeInterval)duration
+                  animationCurve:(NSAnimationCurve)animationCurve
+    NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @property(readonly) NSWindow* window;
 @end
 

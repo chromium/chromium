@@ -5,12 +5,14 @@
 #include "ui/native_window_tracker/native_window_tracker_cocoa.h"
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
 #include <memory>
 
 @interface BridgedNativeWindowTracker : NSObject
 
-- (instancetype)initWithNSWindow:(NSWindow*)window;
+- (instancetype)initWithNSWindow:(NSWindow*)window NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (bool)wasNSWindowClosed;
 - (void)onWindowWillClose:(NSNotification*)notification;
 
@@ -21,11 +23,14 @@
 }
 
 - (instancetype)initWithNSWindow:(NSWindow*)window {
-  _window = window;
-  [NSNotificationCenter.defaultCenter addObserver:self
-                                         selector:@selector(onWindowWillClose:)
-                                             name:NSWindowWillCloseNotification
-                                           object:_window];
+  if ((self = [super init])) {
+    _window = window;
+    [NSNotificationCenter.defaultCenter
+        addObserver:self
+           selector:@selector(onWindowWillClose:)
+               name:NSWindowWillCloseNotification
+             object:_window];
+  }
   return self;
 }
 

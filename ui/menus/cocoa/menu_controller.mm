@@ -230,6 +230,8 @@ void CreateSharedIndentsForMenu(NSMenu* menu) {
 @interface WeakPtrToMenuModelAsNSObject : NSObject
 + (instancetype)weakPtrForModel:(ui::MenuModel*)model;
 + (ui::MenuModel*)menuModelForNSMenuItem:(NSMenuItem*)menuItem;
+- (instancetype)initWithModel:(ui::MenuModel*)model NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @property(readonly) ui::MenuModel* menuModel;
 @end
 

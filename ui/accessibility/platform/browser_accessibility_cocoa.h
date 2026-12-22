@@ -54,7 +54,9 @@ COMPONENT_EXPORT(AX_PLATFORM)
 // This creates a cocoa browser accessibility object around
 // the cross platform BrowserAccessibility object, which can't be nullptr.
 - (instancetype)initWithObject:(ui::BrowserAccessibility*)accessibility
-              withPlatformNode:(ui::AXPlatformNodeMac*)platform_node;
+              withPlatformNode:(ui::AXPlatformNodeMac*)platform_node
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithNode:(ui::AXPlatformNodeBase*)node NS_UNAVAILABLE;
 
 // Clear this object's pointer to the wrapped BrowserAccessibility object
 // because the wrapped object has been deleted, but this object may

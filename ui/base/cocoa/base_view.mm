@@ -29,6 +29,10 @@ NSString* kSelectionDirection = @"Chromium.kSelectionDirection";
   return self;
 }
 
+- (instancetype)initWithFrame:(NSRect)frame {
+  return [self initWithFrame:frame tracking:NO];
+}
+
 - (void)dealloc {
   [self disableTracking];
 }

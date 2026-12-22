@@ -95,6 +95,10 @@ class ScopedTestPasteboard {
 @property NSDraggingFormation draggingFormation;
 @property(readonly) NSSpringLoadingHighlight springLoadingHighlight;
 
+- (instancetype)initWithPasteboard:(NSPasteboard*)pasteboard
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
 @end
 
 @implementation MockDraggingInfo {

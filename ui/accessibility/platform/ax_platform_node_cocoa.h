@@ -79,7 +79,9 @@ COMPONENT_EXPORT(AX_PLATFORM)
 + (NSString*)nativeNotificationForExpandedChangedWithRole:(ax::mojom::Role)role
                                                isExpanded:(BOOL)isExpanded;
 
-- (instancetype)initWithNode:(ui::AXPlatformNodeBase*)node;
+- (instancetype)initWithNode:(ui::AXPlatformNodeBase*)node
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)detachAndNotifyDestroyed:(BOOL)shouldNotify;
 
 // Returns this node's internal role, i.e. the one that is stored in

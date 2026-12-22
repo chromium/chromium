@@ -6,6 +6,7 @@
 #define UI_BASE_COCOA_TRACKING_AREA_H_
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
 #include "base/component_export.h"
 
@@ -14,12 +15,13 @@
 COMPONENT_EXPORT(UI_BASE)
 @interface CrTrackingArea : NSTrackingArea
 
-// Designated initializer. Forwards all arguments to the superclass, but wraps
-// |owner| in a proxy object.
+// Forwards all arguments to the superclass, but wraps |owner| in a proxy
+// object.
 - (instancetype)initWithRect:(NSRect)rect
-           options:(NSTrackingAreaOptions)options
-             owner:(id)owner
-          userInfo:(NSDictionary*)userInfo;
+                     options:(NSTrackingAreaOptions)options
+                       owner:(id)owner
+                    userInfo:(NSDictionary*)userInfo NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Prevents any future messages from being delivered to the |owner|.
 - (void)clearOwner;

@@ -5,6 +5,7 @@
 #import "ui/webui/examples/browser/ui/cocoa/content_ns_window.h"
 
 #import <Cocoa/Cocoa.h>
+#import <Foundation/Foundation.h>
 
 #include "base/memory/raw_ptr.h"
 #include "base/strings/sys_string_conversions.h"
@@ -14,7 +15,9 @@
 @interface NSWindowCloseObserver : NSObject
 - (instancetype)initWithNSWindow:(NSWindow*)window
                  contentNSWindow:
-                     (webui_examples::ContentNSWindow*)content_ns_window;
+                     (webui_examples::ContentNSWindow*)content_ns_window
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)onWillClose;
 @end
 

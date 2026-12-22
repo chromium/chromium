@@ -23,7 +23,10 @@ COMPONENT_EXPORT(UI_BASE)
 
 // |tracking| determines whether a CrTrackingArea is initialized during the
 // constructor.
-- (instancetype)initWithFrame:(NSRect)frame tracking:(BOOL)tracking;
+- (instancetype)initWithFrame:(NSRect)frame
+                     tracking:(BOOL)tracking NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
 // Ends the drag that started with a left mouse-down on this view. If the mouse
 // exited the view area during the drag, this sends the held back

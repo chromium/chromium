@@ -29,7 +29,9 @@
 #include "url/gurl.h"
 
 @interface CrPasteboardItemWrapper : NSObject <NSPasteboardWriting>
-- (instancetype)initWithPasteboardItem:(NSPasteboardItem*)pasteboardItem;
+- (instancetype)initWithPasteboardItem:(NSPasteboardItem*)pasteboardItem
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation CrPasteboardItemWrapper {

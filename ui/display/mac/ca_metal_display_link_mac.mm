@@ -5,6 +5,7 @@
 #include "ui/display/mac/ca_metal_display_link_mac.h"
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 #include <Metal/Metal.h>
 
 #include "base/logging.h"
@@ -15,7 +16,8 @@
 
 API_AVAILABLE(macos(14.0))
 @interface DisplayLinkDelegate : NSObject <CAMetalDisplayLinkDelegate>
-- (instancetype)initWithLayer:(CAMetalLayer*)layer;
+- (instancetype)initWithLayer:(CAMetalLayer*)layer NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)metalDisplayLink:(CAMetalDisplayLink*)link
              needsUpdate:(CAMetalDisplayLinkUpdate*)update;
 - (void)setCallback:

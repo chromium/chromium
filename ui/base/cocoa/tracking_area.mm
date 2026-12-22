@@ -4,6 +4,8 @@
 
 #import "ui/base/cocoa/tracking_area.h"
 
+#import <Foundation/Foundation.h>
+
 #include "base/check.h"
 
 // NSTrackingArea does not retain its |owner| so CrTrackingArea wraps the real
@@ -22,7 +24,8 @@
   Class __strong _ownerClass;
 }
 @property(nonatomic, assign) BOOL alive;
-- (instancetype)initWithOwner:(id)owner;
+- (instancetype)initWithOwner:(id)owner NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation CrTrackingAreaOwnerProxy

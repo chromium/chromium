@@ -14,10 +14,16 @@
 #include "base/test/test_timeouts.h"
 
 @interface WindowedNSNotificationObserver ()
+- (instancetype)initForNotification:(NSString*)name
+                             object:(id)sender
+                 notificationCenter:(NSNotificationCenter*)center
+                           bundleId:(NSString*)bundleId
+    NS_DESIGNATED_INITIALIZER;
 - (void)onNotification:(NSNotification*)notification;
 @end
 
 @implementation WindowedNSNotificationObserver {
+  NSNotificationCenter* __strong _notificationCenter;
   NSString* __strong _bundleId;
   int _notificationCount;
   raw_ptr<base::RunLoop> _runLoop;
@@ -25,38 +31,43 @@
 
 @synthesize notificationCount = _notificationCount;
 
+- (instancetype)initForNotification:(NSString*)name
+                             object:(id)sender
+                 notificationCenter:(NSNotificationCenter*)center
+                           bundleId:(NSString*)bundleId {
+  if ((self = [super init])) {
+    _notificationCenter = center;
+    _bundleId = [bundleId copy];
+    [_notificationCenter addObserver:self
+                            selector:@selector(onNotification:)
+                                name:name
+                              object:sender];
+  }
+  return self;
+}
+
 - (instancetype)initForNotification:(NSString*)name {
   return [self initForNotification:name object:nil];
 }
 
 - (instancetype)initForNotification:(NSString*)name object:(id)sender {
-  if ((self = [super init])) {
-    [NSNotificationCenter.defaultCenter addObserver:self
-                                           selector:@selector(onNotification:)
-                                               name:name
-                                             object:sender];
-  }
-  return self;
+  return [self initForNotification:name
+                            object:sender
+                notificationCenter:NSNotificationCenter.defaultCenter
+                          bundleId:nil];
 }
 
 - (instancetype)initForWorkspaceNotification:(NSString*)name
                                     bundleId:(NSString*)bundleId {
-  if ((self = [super init])) {
-    _bundleId = [bundleId copy];
-    [NSWorkspace.sharedWorkspace.notificationCenter
-        addObserver:self
-           selector:@selector(onNotification:)
-               name:name
-             object:nil];
-  }
-  return self;
+  return
+      [self initForNotification:name
+                         object:nil
+             notificationCenter:NSWorkspace.sharedWorkspace.notificationCenter
+                       bundleId:bundleId];
 }
 
 - (void)dealloc {
-  if (_bundleId)
-    [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
-  else
-    [NSNotificationCenter.defaultCenter removeObserver:self];
+  [_notificationCenter removeObserver:self];
 }
 
 - (void)onNotification:(NSNotification*)notification {

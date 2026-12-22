@@ -31,6 +31,8 @@ class RunLoop;
 - (instancetype)initForWorkspaceNotification:(NSString*)name
                                     bundleId:(NSString*)bundleId;
 
+- (instancetype)init NS_UNAVAILABLE;
+
 // Waits for |minimumCount| notifications to be observed and returns YES.
 // Returns NO on a timeout. This can be called multiple times.
 - (BOOL)waitForCount:(int)minimumCount;
