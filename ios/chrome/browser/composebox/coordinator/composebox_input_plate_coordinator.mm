@@ -706,6 +706,9 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   // URLs in the omnibox.
   if (_query) {
     [_omniboxCoordinator insertTextToOmnibox:_query];
+    if (_entrypoint == ComposeboxEntrypoint::kVoiceSearch) {
+      [_mediator notifyVoiceSearchTranscriptForEditingInserted:_query];
+    }
     _query = nil;
   }
   [_mediator setOmniboxFocused:YES];
@@ -734,6 +737,7 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
   [self focusComposebox];
   if ([_omniboxCoordinator isOmniboxFirstResponder]) {
     [_omniboxCoordinator insertTextToOmnibox:query];
+    [_mediator notifyVoiceSearchTranscriptForEditingInserted:query];
   }
 }
 
@@ -758,6 +762,7 @@ omnibox::ToolMode ToolModeForComposeboxMode(ComposeboxMode mode) {
 - (void)startVoiceSearchCoordinatorFromEntryPoint:
     (VoiceSearchEntryPoint)entryPoint {
   [self stopVoiceSearchCoordinator];
+  [_mediator notifyVoiceSearchStarting];
   _voiceSearchCoordinator = ios::provider::CreateVoiceSearchCoordinator(
       _viewController, self.browser, self, entryPoint);
   [_voiceSearchCoordinator start];

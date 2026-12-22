@@ -10,6 +10,8 @@ source_set("metrics") {
   sources = [
     "composebox_metrics_recorder.h",
     "composebox_metrics_recorder.mm",
+    "voice_search_manual_handoff_tracker.cc",
+    "voice_search_manual_handoff_tracker.h",
   ]
   public_deps = [
     ":metrics_constants",
