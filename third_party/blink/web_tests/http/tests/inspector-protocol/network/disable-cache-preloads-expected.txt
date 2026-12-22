@@ -1,4 +1,6 @@
 Tests disabling cache from inspector and seeing that preloads are not evicted from memory cache.
 Page reloaded.
 PASS - 1 resource loaded
+Page reloaded.
+PASS - 1 resource loaded
 

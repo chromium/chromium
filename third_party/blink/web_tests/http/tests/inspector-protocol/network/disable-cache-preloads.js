@@ -22,7 +22,7 @@
 
   let reloadDummyRequests = 0;
   let scriptDummyRequests = 0;
-  let phase = 'reload';
+  let phase = 'idle';
   const dummyUrl = 'http://127.0.0.1:8000/resources/dummy.js';
 
   dp.Network.onRequestWillBeSent(event => {
@@ -36,43 +36,58 @@
     }
   });
 
-  const reloadLoadPromise = dp.Page.onceLoadEventFired();
-  const reloadResult = await dp.Page.reload();
-  if (reloadResult.error) {
-    testRunner.fail(
-        `Page.reload failed: ${JSON.stringify(reloadResult.error)}`);
-    return;
+  async function verifyReloadAndScriptPreload() {
+    reloadDummyRequests = 0;
+    scriptDummyRequests = 0;
+    phase = 'reload';
+
+    const reloadLoadPromise = dp.Page.onceLoadEventFired();
+    const reloadResult = await dp.Page.reload();
+    if (reloadResult.error) {
+      testRunner.fail(
+          `Page.reload failed: ${JSON.stringify(reloadResult.error)}`);
+      return false;
+    }
+    await reloadLoadPromise;
+    testRunner.log('Page reloaded.');
+
+    if (reloadDummyRequests !== 1) {
+      testRunner.fail(`Expected 1 preload request for dummy.js on reload, got ${
+          reloadDummyRequests}`);
+      return false;
+    }
+
+    phase = 'script';
+    const consolePromise = dp.Runtime.onceConsoleAPICalled();
+    const evalResult =
+        await dp.Runtime.evaluate({expression: 'scheduleScriptLoad()'});
+    if (evalResult.error || evalResult.result.exceptionDetails) {
+      testRunner.fail(`scheduleScriptLoad() evaluation failed: ${
+          JSON.stringify(evalResult)}`);
+      return false;
+    }
+
+    const consoleEvent = await consolePromise;
+    const consoleText =
+        consoleEvent.params.args.map(arg => arg.value ?? arg.description)
+            .join(' ');
+    testRunner.log(consoleText);
+
+    if (scriptDummyRequests !== 0) {
+      testRunner.fail(
+          `Expected 0 additional requests for dummy.js after script load, got ${
+              scriptDummyRequests}`);
+      return false;
+    }
+
+    phase = 'idle';
+    return true;
   }
-  await reloadLoadPromise;
-  testRunner.log('Page reloaded.');
 
-  if (reloadDummyRequests !== 1) {
-    testRunner.fail(`Expected 1 preload request for dummy.js on reload, got ${
-        reloadDummyRequests}`);
-    return;
-  }
-
-  phase = 'script';
-  const consolePromise = dp.Runtime.onceConsoleAPICalled();
-  const evalResult =
-      await dp.Runtime.evaluate({expression: 'scheduleScriptLoad()'});
-  if (evalResult.error || evalResult.result.exceptionDetails) {
-    testRunner.fail(`scheduleScriptLoad() evaluation failed: ${
-        JSON.stringify(evalResult)}`);
-    return;
-  }
-
-  const consoleEvent = await consolePromise;
-  const consoleText =
-      consoleEvent.params.args.map(arg => arg.value ?? arg.description)
-          .join(' ');
-  testRunner.log(consoleText);
-
-  if (scriptDummyRequests !== 0) {
-    testRunner.fail(
-        `Expected 0 additional requests for dummy.js after script load, got ${
-            scriptDummyRequests}`);
-    return;
+  for (let i = 0; i < 2; ++i) {
+    if (!(await verifyReloadAndScriptPreload())) {
+      return;
+    }
   }
 
   testRunner.completeTest();
