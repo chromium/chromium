@@ -20,7 +20,6 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
@@ -265,13 +264,7 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, CreationWithSpecificProfile) {
   ASSERT_TRUE(profile_manager);
 
   // Create a second profile.
-  Profile& second_profile = profiles::testing::CreateProfileSync(
-      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
-  ProfileAttributesEntry* entry =
-      profile_manager->GetProfileAttributesStorage()
-          .GetProfileAttributesWithPath(second_profile.GetPath());
-  ASSERT_TRUE(entry);
-  entry->SetLocalProfileName(u"Work", /*is_default_name=*/false);
+  Profile& second_profile = CreateTestProfile(profile_manager, u"Work");
 
   ProfileAppleScript* work_profile_as =
       [[ProfileAppleScript alloc] initWithProfile:&second_profile];

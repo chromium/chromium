@@ -18,7 +18,6 @@
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
@@ -1378,8 +1377,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
   {
     ProfileManager* profile_manager = g_browser_process->profile_manager();
     ASSERT_TRUE(profile_manager);
-    Profile& second_profile = profiles::testing::CreateProfileSync(
-        profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+    Profile& second_profile = CreateTestProfile(profile_manager);
     BrowserWindowInterface* other_profile_browser =
         CreateBrowser(&second_profile);
     ASSERT_TRUE(other_profile_browser);

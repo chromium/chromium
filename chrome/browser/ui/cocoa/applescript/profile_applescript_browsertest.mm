@@ -17,10 +17,10 @@
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
@@ -53,13 +53,12 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, ProfileList) {
               default_profile.containerProperty);
 
   // Create a second profile.
-  Profile& second_profile = profiles::testing::CreateProfileSync(
-      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  Profile& second_profile =
+      CreateTestProfile(profile_manager, u"Second Profile");
   ProfileAttributesEntry* entry2 =
       profile_manager->GetProfileAttributesStorage()
           .GetProfileAttributesWithPath(second_profile.GetPath());
   ASSERT_TRUE(entry2);
-  entry2->SetLocalProfileName(u"Second Profile", /*is_default_name=*/false);
 
   profiles = [NSApp appleScriptProfiles];
   EXPECT_EQ(2U, profiles.count);
@@ -112,8 +111,7 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, ProfileWindows) {
   ASSERT_TRUE(profile_manager);
 
   Profile* first_profile = browser()->GetProfile();
-  Profile& second_profile = profiles::testing::CreateProfileSync(
-      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  Profile& second_profile = CreateTestProfile(profile_manager);
 
   ProfileAppleScript* as_profile1 =
       [[ProfileAppleScript alloc] initWithProfile:first_profile];
@@ -149,8 +147,7 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, InsertWindowAtPosition) {
   ProfileManager* profile_manager = g_browser_process->profile_manager();
   ASSERT_TRUE(profile_manager);
 
-  Profile& second_profile = profiles::testing::CreateProfileSync(
-      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  Profile& second_profile = CreateTestProfile(profile_manager);
   ProfileAppleScript* as_profile2 =
       [[ProfileAppleScript alloc] initWithProfile:&second_profile];
 
@@ -197,8 +194,7 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, RemoveWindowAtPosition) {
   ASSERT_TRUE(profile_manager);
 
   Profile* first_profile = browser()->GetProfile();
-  Profile& second_profile = profiles::testing::CreateProfileSync(
-      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  Profile& second_profile = CreateTestProfile(profile_manager);
 
   ProfileAppleScript* as_profile1 =
       [[ProfileAppleScript alloc] initWithProfile:first_profile];

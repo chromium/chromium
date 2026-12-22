@@ -9,9 +9,12 @@
 #import <Foundation/Foundation.h>
 #include <MacTypes.h>
 
+#include <string_view>
 #include <vector>
 
 class BrowserWindowInterface;
+class Profile;
+class ProfileManager;
 @class TabAppleScript;
 @class WindowAppleScript;
 
@@ -94,6 +97,12 @@ NSWhoseSpecifier* MakeTabsWhosePropertyEqualsSpecifier(
 // `browser` must be non-null.
 std::vector<content::WebContents*> GetTabWebContentsOrder(
     BrowserWindowInterface* browser);
+
+// Creates a new profile under a non-null `profile_manager` at the next
+// generated directory path. If `name` is non-empty, sets its local profile name
+// in `ProfileAttributesStorage`.
+Profile& CreateTestProfile(ProfileManager* profile_manager,
+                           std::u16string_view name = {});
 
 }  // namespace AppleScript
 

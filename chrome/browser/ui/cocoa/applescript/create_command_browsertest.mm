@@ -16,11 +16,9 @@
 #import "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_init_params.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "chrome/browser/profiles/profile_test_util.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
@@ -96,13 +94,7 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
   // Case: Loaded profile targeted via `keySubjectAttr` (`tell p to make new
   // window`).
   {
-    Profile& work_profile = profiles::testing::CreateProfileSync(
-        profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
-    ProfileAttributesEntry* entry =
-        profile_manager->GetProfileAttributesStorage()
-            .GetProfileAttributesWithPath(work_profile.GetPath());
-    ASSERT_TRUE(entry);
-    entry->SetLocalProfileName(u"Work", /*is_default_name=*/false);
+    Profile& work_profile = CreateTestProfile(profile_manager, u"Work");
 
     ProfileAppleScript* work_profile_as =
         [[ProfileAppleScript alloc] initWithProfile:&work_profile];

@@ -7,6 +7,8 @@
 #include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
+#include <string>
+#include <string_view>
 #include <vector>
 
 #import "base/apple/foundation_util.h"
@@ -14,6 +16,11 @@
 #include "base/base_paths.h"
 #include "base/files/file_path.h"
 #include "base/path_service.h"
+#include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_attributes_entry.h"
+#include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
@@ -287,6 +294,23 @@ std::vector<content::WebContents*> GetTabWebContentsOrder(
     contents.push_back(tab_strip->GetWebContentsAt(i));
   }
   return contents;
+}
+
+Profile& CreateTestProfile(ProfileManager* profile_manager,
+                           std::u16string_view name) {
+  Profile& profile = profiles::testing::CreateProfileSync(
+      profile_manager, profile_manager->GenerateNextProfileDirectoryPath());
+  if (!name.empty()) {
+    ProfileAttributesEntry* entry =
+        profile_manager->GetProfileAttributesStorage()
+            .GetProfileAttributesWithPath(profile.GetPath());
+    EXPECT_TRUE(entry);
+    if (entry) {
+      entry->SetLocalProfileName(std::u16string(name),
+                                 /*is_default_name=*/false);
+    }
+  }
+  return profile;
 }
 
 }  // namespace AppleScript
