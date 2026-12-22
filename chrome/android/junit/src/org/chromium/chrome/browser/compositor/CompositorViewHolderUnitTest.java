@@ -209,6 +209,7 @@ public class CompositorViewHolderUnitTest {
     // Subclass needed to record calls to setHasActiveTouchInterceptors(), which has no getter.
     private static class TestCompositorView extends CompositorView {
         @Nullable Boolean mLastActiveTouchInterceptors;
+        int mRequestRenderCount;
 
         TestCompositorView(Context c, LayoutRenderHost host) {
             super(c, host);
@@ -217,6 +218,12 @@ public class CompositorViewHolderUnitTest {
         @Override
         public void setHasActiveTouchInterceptors(boolean hasActiveTouchInterceptors) {
             mLastActiveTouchInterceptors = hasActiveTouchInterceptors;
+        }
+
+        @Override
+        public void requestRender() {
+            mRequestRenderCount++;
+            super.requestRender();
         }
     }
 
@@ -2587,6 +2594,19 @@ public class CompositorViewHolderUnitTest {
         // verifies that shutDown() cleared it.
         mContentView.setEventOffsetHandlerForDragDrop(mock(EventOffsetHandler.class));
         verify(mTab).removeObserver(any());
+    }
+
+    @Test
+    public void testResetKeyboardFocus_noOpWhenIdle() {
+        mCompositorView.mRequestRenderCount = 0;
+        mCompositorViewHolder.resetKeyboardFocus();
+        assertEquals(0, mCompositorView.mRequestRenderCount);
+
+        SceneOverlay overlay = mock(SceneOverlay.class);
+        mCompositorViewHolder.requestKeyboardFocus(overlay);
+        mCompositorView.mRequestRenderCount = 0;
+        mCompositorViewHolder.resetKeyboardFocus();
+        assertEquals(1, mCompositorView.mRequestRenderCount);
     }
 
     @Test

@@ -225,7 +225,7 @@ public class CompositorViewHolder extends FrameLayout
     @VisibleForTesting final ForegroundTabHolder[] mForegroundTabHolders;
 
     /** The index of the {@link VirtualView} that has keyboard focus. */
-    private int mKeyboardFocusIndex;
+    private int mKeyboardFocusIndex = Integer.MIN_VALUE;
 
     /** Which {@link SceneOverlay} currently holds the keyboard focus, or null. */
     private @Nullable SceneOverlay mSceneOverlay;
@@ -2483,6 +2483,7 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public void resetKeyboardFocus() {
+        if (mSceneOverlay == null && mKeyboardFocusIndex == Integer.MIN_VALUE) return;
         mKeyboardFocusIndex = Integer.MIN_VALUE;
         updateKeyboardFocus(getVirtualViewsForCurrentSceneOverlay());
         mSceneOverlay = null;
