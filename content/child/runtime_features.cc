@@ -274,8 +274,6 @@ void SetRuntimeFeaturesFromChromiumFeatures() {
            webnn::mojom::features::kWebMachineLearningNeuralNetwork,
            kSetOnlyIfOverridden},
           {"OriginIsolationHeader", features::kOriginIsolationHeader},
-          {"RelatedWebsitePartitionAPI",
-           net::features::kRelatedWebsitePartitionAPI},
           {"SerialPortConnected", features::kSerialPortConnected},
           {"WebSerialWorldIsolatedCache",
            features::kWebSerialWorldIsolatedCache},
