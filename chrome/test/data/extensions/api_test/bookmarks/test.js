@@ -187,7 +187,7 @@ function run() {
             chrome.test.assertTrue(
                 compareNode(results[0], expected[0].children[2].children[0]));
           }));
-      chrome.bookmarks.get('42', fail(`Can't find bookmark for id.`));
+      chrome.bookmarks.get('42', fail('Can\'t find bookmark for id.'));
     },
 
     function getArray() {
@@ -257,7 +257,7 @@ function run() {
     },
 
     function createInRoot() {
-      const error = `Can't modify the root bookmark folders.`;
+      const error = 'Can\'t modify the root bookmark folders.';
       const node = {
         parentId: '0',
         title: 'g404',
@@ -267,7 +267,7 @@ function run() {
     },
 
     function createInManaged() {
-      const error = `Can't modify managed bookmarks.`;
+      const error = 'Can\'t modify managed bookmarks.';
       const node = {
         parentId: '4',
         title: 'g404',
@@ -374,7 +374,7 @@ function run() {
     function moveToManaged() {
       const managedNode = expected[0].children[2];
       chrome.test.assertEq('4', managedNode.id);
-      const error = `Can't modify managed bookmarks.`;
+      const error = 'Can\'t modify managed bookmarks.';
       chrome.bookmarks.move(node1.id, {parentId: managedNode.id}, fail(error));
       verifyTreeIsExpected(pass());
     },
@@ -383,7 +383,7 @@ function run() {
       const managedNode = expected[0].children[2];
       const movingNode = managedNode.children[0];
       const other = expected[0].children[1];
-      const error = `Can't modify managed bookmarks.`;
+      const error = 'Can\'t modify managed bookmarks.';
       chrome.bookmarks.move(movingNode.id, {parentId: other.id}, fail(error));
       verifyTreeIsExpected(pass());
     },
@@ -478,7 +478,7 @@ function run() {
     function updateManaged() {
       const managedNode = expected[0].children[2];
       const updatingNode = managedNode.children[0];
-      const error = `Can't modify managed bookmarks.`;
+      const error = 'Can\'t modify managed bookmarks.';
       chrome.bookmarks.update(updatingNode.id, {title: 'New'}, fail(error));
     },
 
@@ -508,7 +508,7 @@ function run() {
     function removeManaged() {
       const managedNode = expected[0].children[2];
       const removingNode = managedNode.children[0];
-      const error = `Can't modify managed bookmarks.`;
+      const error = 'Can\'t modify managed bookmarks.';
       chrome.bookmarks.remove(removingNode.id, fail(error));
     },
 
@@ -540,7 +540,7 @@ function run() {
     function removeManagedTree() {
       const managedNode = expected[0].children[2];
       const managedFolder = managedNode.children[1];
-      const error = `Can't modify managed bookmarks.`;
+      const error = 'Can\'t modify managed bookmarks.';
       chrome.bookmarks.removeTree(managedFolder.id, fail(error));
     },
 

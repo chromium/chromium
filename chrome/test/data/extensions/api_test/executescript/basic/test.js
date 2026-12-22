@@ -30,7 +30,7 @@ chrome.test.getConfig(function(config) {
 
       function executeJavaScriptCodeShouldSucceed() {
         const scriptFile = {};
-        scriptFile.code = `document.title = 'executeScript';`;
+        scriptFile.code = 'document.title = \'executeScript\';';
         chrome.tabs.executeScript(tabId, scriptFile, function() {
           chrome.tabs.get(tabId, pass(function(tab) {
                             assertEq('executeScript', tab.title);
@@ -99,7 +99,7 @@ chrome.test.getConfig(function(config) {
             return;
           }
           const scriptFile = {};
-          scriptFile.code = `document.title = 'executeScript';`;
+          scriptFile.code = 'document.title = \'executeScript\';';
           // The error message should contain the URL of the site for which it
           // failed because the extension has the tabs permission.
           chrome.tabs.executeScript(

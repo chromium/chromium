@@ -16,9 +16,9 @@ chrome.test.getConfig(function(config) {
         chrome.tabs.executeScript(
             tabId, {file: 'bad_mime_type.json'},
             chrome.test.callbackFail(
-                `Could not load file 'bad_mime_type.json' for content script,` +
-                ' content scripts can only be loaded from supported' +
-                ' JavaScript files such as .js files.'));
+                'Could not load file \'bad_mime_type.json\' for ' +
+                'content script, content scripts can only be loaded from ' +
+                'supported JavaScript files such as .js files.'));
       },
     ]);
   });

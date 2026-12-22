@@ -47,7 +47,7 @@ function test() {
               chrome.test.assertThrows(
                   chrome.storage.local.get.bind(
                       chrome.storage.local, function() {}),
-                  `'storage.get' is not available in this context.`);
+                  '\'storage.get\' is not available in this context.');
 
               chrome.test.succeed();
             }));

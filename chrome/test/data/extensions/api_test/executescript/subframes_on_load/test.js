@@ -11,7 +11,7 @@ chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
   }
 
   chrome.test.runTests([function() {
-    const injectFrameCode = `chrome.runtime.sendMessage('ping');`;
+    const injectFrameCode = 'chrome.runtime.sendMessage(\'ping\');';
     let pings = 0;
     chrome.runtime.onMessage.addListener(function(
         request, sender, sendResponse) {

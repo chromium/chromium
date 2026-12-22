@@ -54,7 +54,7 @@ chrome.test.getConfig(function(config) {
 
       // Create tab using window.open on an existing page to inherit the origin
       // of the document.
-      chrome.test.log(`Creating tab using window.open('about:blank')...`);
+      chrome.test.log('Creating tab using window.open(\'about:blank\')...');
       chrome.tabs.query(
           {
             url: '*://*/*test_file_with_about_blank_iframe*',
@@ -93,7 +93,7 @@ chrome.test.getConfig(function(config) {
             chrome.test.assertTrue(tabs.length > 0);
             chrome.tabs.executeScript(
                 tabs[0].id, {
-                  code: `frameElement && (frameElement.src || 'about:blank')`,
+                  code: 'frameElement && (frameElement.src || \'about:blank\')',
                   matchAboutBlank: true,
                   allFrames: true,
                 },
@@ -114,7 +114,7 @@ chrome.test.getConfig(function(config) {
             chrome.test.assertTrue(tabs.length > 0);
             chrome.tabs.executeScript(
                 tabs[0].id, {
-                  code: `frameElement && frameElement.srcdoc && 'srcdoc'`,
+                  code: 'frameElement && frameElement.srcdoc && \'srcdoc\'',
                   matchAboutBlank: true,
                   allFrames: true,
                 },

@@ -25,7 +25,7 @@ window.onload = function() {
   chrome.test.runTests([async function checkDisplayModeMediaFeature() {
     chrome.test.assertTrue(
         matchMedia('(display-mode: standalone)').matches,
-        `Initially display mode is 'standalone'`);
+        'Initially display mode is \'standalone\'');
 
     chrome.app.window.current().fullscreen();
     await waitForDisplayMode('fullscreen');

@@ -34,7 +34,7 @@ chrome.test.getConfig(function(config) {
       },
 
       function executeCallbackStringShouldSucceed() {
-        const scriptDetails = {code: `'foobar'`};
+        const scriptDetails = {code: '\'foobar\''};
         chrome.tabs.executeScript(tabId, scriptDetails, function(scriptVal) {
           chrome.tabs.get(tabId, chrome.test.callbackPass(function(tab) {
             chrome.test.assertEq('foobar', scriptVal[0]);
@@ -70,7 +70,7 @@ chrome.test.getConfig(function(config) {
       },
 
       function executeCallbackArrayShouldSucceed() {
-        const scriptDetails = {code: `[1, '5', false, null]`};
+        const scriptDetails = {code: '[1, \'5\', false, null]'};
         chrome.tabs.executeScript(tabId, scriptDetails, function(scriptVal) {
           chrome.tabs.get(tabId, chrome.test.callbackPass(function(tab) {
             chrome.test.assertEq([1, '5', false, null], scriptVal[0]);
@@ -79,7 +79,7 @@ chrome.test.getConfig(function(config) {
       },
 
       function executeCallbackObjShouldSucceed() {
-        const scriptDetails = {code: `var obj = {id: 'foo', bar: 9}; obj`};
+        const scriptDetails = {code: 'var obj = {id: \'foo\', bar: 9}; obj'};
         chrome.tabs.executeScript(tabId, scriptDetails, function(scriptVal) {
           chrome.tabs.get(tabId, chrome.test.callbackPass(function(tab) {
             chrome.test.assertEq({id: 'foo', bar: 9}, scriptVal[0]);
@@ -93,7 +93,7 @@ chrome.test.getConfig(function(config) {
       // the backwards compatible ship sailed long ago.
       function executeCallbackDOMObjShouldSucceedAndReturnNull() {
         ['document',
-         `document.getElementById('testDiv')`,
+         'document.getElementById(\'testDiv\')',
          'new XMLHttpRequest()',
          'document.location',
          'navigator',
@@ -109,7 +109,7 @@ chrome.test.getConfig(function(config) {
       // All non-integer properties are droped.
       function executeCallbackArrayWithNonNumericFieldsShouldSucceed() {
         const scriptDetails = {};
-        scriptDetails.code = `var arr = [1, 2]; arr.foo = 'bar'; arr;`;
+        scriptDetails.code = 'var arr = [1, 2]; arr.foo = \'bar\'; arr;';
         chrome.tabs.executeScript(tabId, scriptDetails, function(scriptVal) {
           chrome.tabs.get(tabId, chrome.test.callbackPass(function(tab) {
             chrome.test.assertEq([1, 2], scriptVal[0]);
@@ -119,7 +119,7 @@ chrome.test.getConfig(function(config) {
 
       function executeCallbackObjWithNumericFieldsShouldSucceed() {
         const scriptDetails = {};
-        scriptDetails.code = `var obj = {1: 1, 2: 'a', foo: 'bar'}; obj;`;
+        scriptDetails.code = 'var obj = {1: 1, 2: \'a\', foo: \'bar\'}; obj;';
         chrome.tabs.executeScript(tabId, scriptDetails, function(scriptVal) {
           chrome.tabs.get(tabId, chrome.test.callbackPass(function(tab) {
             chrome.test.assertEq({foo: 'bar', 1: 1, '2': 'a'}, scriptVal[0]);
@@ -138,7 +138,7 @@ chrome.test.getConfig(function(config) {
 
       function executeCallbackRecursiveArrayShouldSucceed() {
         const scriptDetails = {
-          code: `var arr = [1, '2', 3.4]; arr.push(arr); arr;`,
+          code: 'var arr = [1, \'2\', 3.4]; arr.push(arr); arr;',
         };
         chrome.tabs.executeScript(tabId, scriptDetails, function(scriptVal) {
           chrome.tabs.get(tabId, chrome.test.callbackPass(function(tab) {

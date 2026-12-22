@@ -11,7 +11,7 @@ function testDomCopy() {
   if (document.execCommand('copy')) {
     chrome.test.succeed();
   } else {
-    chrome.test.fail(`execCommand('copy') failed`);
+    chrome.test.fail('execCommand(\'copy\') failed');
   }
 }
 
@@ -19,7 +19,7 @@ function testDomPaste() {
   if (document.execCommand('paste')) {
     chrome.test.succeed();
   } else {
-    chrome.test.fail(`execCommand('paste') failed`);
+    chrome.test.fail('execCommand(\'paste\') failed');
   }
 }
 

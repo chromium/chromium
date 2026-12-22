@@ -200,7 +200,7 @@ chrome.test.getConfig(function(config) {
                 assertThrows(
                     chrome.bookmarks.getTree.bind(
                         chrome.bookmarks, function() {}),
-                    `'bookmarks.getTree' is not available in this context.`);
+                    '\'bookmarks.getTree\' is not available in this context.');
               },
               ));
     },
@@ -304,7 +304,7 @@ chrome.test.getConfig(function(config) {
             typeof chrome.bookmarks === 'object' && chrome.bookmarks != null);
         assertThrows(
             () => chrome.bookmarks.getTree(function() {}),
-            `'bookmarks.getTree' is not available in this context.`);
+            '\'bookmarks.getTree\' is not available in this context.');
       });
 
       chrome.permissions.request(

@@ -46,7 +46,7 @@ chrome.test.getConfig(function(config) {
       createTestTab('a.com', pass(function(tab) {
                       testTabId = tab.id;
                       chrome.tabs.executeScript(
-                          tab.id, {code: `document.title = 'success'`},
+                          tab.id, {code: 'document.title = \'success\''},
                           callbackFail(error('a.com')));
                     }));
     },
@@ -60,7 +60,7 @@ chrome.test.getConfig(function(config) {
 
             // Try accessing the existing tab.
             chrome.tabs.executeScript(
-                testTabId, {code: `document.title = 'success'`},
+                testTabId, {code: 'document.title = \'success\''},
                 pass(function() {
                   chrome.tabs.get(testTabId, pass(function(tab) {
                                     assertEq('success', tab.title);
@@ -70,7 +70,7 @@ chrome.test.getConfig(function(config) {
             // Make sure we can inject a script into a new tab with that host.
             createTestTab('a.com', pass(function(tab) {
                             chrome.tabs.executeScript(
-                                tab.id, {code: `document.title = 'success'`},
+                                tab.id, {code: 'document.title = \'success\''},
                                 pass(function() {
                                   chrome.tabs.get(tab.id, pass(function(tab) {
                                                     assertEq(
@@ -85,7 +85,7 @@ chrome.test.getConfig(function(config) {
     function sameHost() {
       createTestTab('a.com', pass(function(tab) {
                       chrome.tabs.executeScript(
-                          tab.id, {code: `document.title = 'success'`},
+                          tab.id, {code: 'document.title = \'success\''},
                           pass(function() {
                             chrome.tabs.get(tab.id, pass(function(tab) {
                                               assertEq('success', tab.title);
@@ -98,7 +98,7 @@ chrome.test.getConfig(function(config) {
     function newHost() {
       createTestTab('b.com', pass(function(tab) {
                       chrome.tabs.executeScript(
-                          tab.id, {code: `document.title = 'success'`},
+                          tab.id, {code: 'document.title = \'success\''},
                           pass(function() {
                             chrome.tabs.get(tab.id, pass(function(tab) {
                                               assertEq('success', tab.title);

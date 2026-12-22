@@ -93,7 +93,7 @@ chrome.test.getConfig(function(config) {
     // in incongnito.
     function contentScriptTestIncognito() {
       const testUrl = `http://localhost:${config.testServer.port}` +
-          `/extensions/test_file.html`;
+          '/extensions/test_file.html';
 
       // Test that chrome.extension.inIncognitoContext is true for incognito
       // tabs.

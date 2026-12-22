@@ -20,7 +20,7 @@ chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
             chrome.runtime.connect().postMessage('loaded');
           };
           document.body.appendChild(frame);`;
-      const postFrameCode = `chrome.runtime.connect().postMessage('done');`;
+      const postFrameCode = 'chrome.runtime.connect().postMessage(\'done\');';
 
       chrome.runtime.onConnect.addListener(function(port) {
         port.onMessage.addListener(function(data) {

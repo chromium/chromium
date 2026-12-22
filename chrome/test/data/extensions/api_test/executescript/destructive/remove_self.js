@@ -25,7 +25,7 @@ function testTop() {
       // Add a message to the test notification to cause the test to fail,
       // with some useful information for diagnostics.
       testMessage.warning = 'Content script in child frame was executed ' +
-          `before the main frame's content script!`;
+          'before the main frame\'s content script!';
     }
     reportFrames();
   } else {

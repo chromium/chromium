@@ -6,5 +6,5 @@ const iframe = document.createElement('iframe');
 iframe.name = 'iframe_with_embedded_extension';
 iframe.src =
     chrome.runtime.getURL(`iframe_content.html${document.location.search}`);
-iframe.allow = `microphone 'src'; camera 'src'; geolocation 'src'`;
+iframe.allow = 'microphone \'src\'; camera \'src\'; geolocation \'src\'';
 document.body.appendChild(iframe);

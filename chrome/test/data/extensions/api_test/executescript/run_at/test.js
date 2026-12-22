@@ -14,7 +14,7 @@ chrome.test.getConfig(function(config) {
     chrome.test.runTests([
       function executeAtStartShouldSucceed() {
         const scriptDetails = {};
-        scriptDetails.code = `document.title = 'Injected';`;
+        scriptDetails.code = 'document.title = \'Injected\';';
         scriptDetails.runAt = 'document_start';
         chrome.tabs.executeScript(tabId, scriptDetails, function() {
           chrome.tabs.get(tabId, chrome.test.callbackPass(function(tab) {

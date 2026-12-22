@@ -35,7 +35,7 @@ chrome.extension.onRequest.addListener(function(url, sender, sendResponse) {
       // A NetworkError will synchronously be be thrown whenever a
       // FTP request fails. This should be handled by req.onerror.
       sendResponse({
-        thrownError: `req.send() has thrown an error without dispatching ` +
+        thrownError: 'req.send() has thrown an error without dispatching ' +
             `the req.onerror event for ${url}: ${e}`,
       });
     }

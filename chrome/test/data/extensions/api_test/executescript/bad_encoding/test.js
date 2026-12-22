@@ -17,8 +17,8 @@ chrome.test.getConfig(function(config) {
           chrome.tabs.executeScript(
               tabId, {file: 'bad_encoding.js'},
               chrome.test.callbackFail(
-                  `Could not load file 'bad_encoding.js' for ` +
-                  `content script. It isn't UTF-8 encoded.`));
+                  'Could not load file \'bad_encoding.js\' for ' +
+                  'content script. It isn\'t UTF-8 encoded.'));
         }]);
   });
 

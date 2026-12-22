@@ -13,13 +13,13 @@ function testDomCopy() {
   if (document.execCommand('copy')) {
     chrome.test.succeed();
   } else {
-    chrome.test.fail(`execCommand('copy') failed`);
+    chrome.test.fail('execCommand(\'copy\') failed');
   }
 }
 
 function testDomPaste() {
   if (document.execCommand('paste')) {
-    chrome.test.fail(`execCommand('paste') succeeded`);
+    chrome.test.fail('execCommand(\'paste\') succeeded');
   } else {
     chrome.test.succeed();
   }

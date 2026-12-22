@@ -113,7 +113,7 @@ const tests = [
       chrome.test.assertTrue(!!chrome.tabs.TAB_ID_NONE);
       chrome.test.assertNe(chrome.tabs.TAB_ID_NONE, tab.id);
       chrome.test.assertEq(new URL(url).host, new URL(tab.pendingUrl).host);
-      const code = `document.title = 'new title';`;
+      const code = 'document.title = \'new title\';';
       chrome.tabs.executeScript(tab.id, {code: code}, function(results) {
         chrome.test.assertTrue(!!results, 'results');
         chrome.test.assertEq(1, results.length);

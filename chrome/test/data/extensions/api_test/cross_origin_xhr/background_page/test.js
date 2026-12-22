@@ -50,7 +50,7 @@ chrome.test.getConfig(function(config) {
         // A NetworkError will synchronously be be thrown whenever a
         // FTP request fails. This should be handled by req.onerror.
         chrome.test.fail(
-            `req.send() has thrown an error without dispatching ` +
+            'req.send() has thrown an error without dispatching ' +
             `the req.onerror event for ${domain}: ${e}`);
       }
     }

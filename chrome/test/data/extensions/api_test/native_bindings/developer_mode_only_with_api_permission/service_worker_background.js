@@ -22,8 +22,8 @@ chrome.test.getConfig(function(config) {
       chrome.test.succeed();
     } else {
       const expectedError =
-          `Failed to read the 'debugger' property from 'Object': The ` +
-          `'debugger' API is only available for users in developer mode.`;
+          'Failed to read the \'debugger\' property from \'Object\': The ' +
+          '\'debugger\' API is only available for users in developer mode.';
       const functionThatThrows = function() {
         chrome.debugger;
       };

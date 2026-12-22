@@ -19,7 +19,7 @@ chrome.test.runTests([
     const request = {};
     await chrome.test.assertPromiseRejects(
         chrome.permissions.removeHostAccessRequest(request),
-        `Error: Must specify either 'documentId' or 'tabId'.`);
+        'Error: Must specify either \'documentId\' or \'tabId\'.');
 
     chrome.test.succeed();
   },
@@ -30,7 +30,7 @@ chrome.test.runTests([
     const request = {documentId: '123', tabId: 456};
     await chrome.test.assertPromiseRejects(
         chrome.permissions.removeHostAccessRequest(request),
-        `Error: Must specify either 'documentId' or 'tabId'.`);
+        'Error: Must specify either \'documentId\' or \'tabId\'.');
 
     chrome.test.succeed();
   },
@@ -64,8 +64,8 @@ chrome.test.runTests([
     const request = {tabId: tab.id};
     await chrome.test.assertPromiseRejects(
         chrome.permissions.removeHostAccessRequest(request),
-        `Error: Extension cannot remove a host access request that doesn't ` +
-            `exist.`);
+        'Error: Extension cannot remove a host access request that doesn\'t ' +
+            'exist.');
 
     chrome.test.succeed();
   },
@@ -78,8 +78,8 @@ chrome.test.runTests([
     const request = {tabId: tab.id, pattern: 'invalid pattern'};
     await chrome.test.assertPromiseRejects(
         chrome.permissions.removeHostAccessRequest(request),
-        `Error: Extension cannot remove a request with an invalid value for ` +
-            `'pattern'.`);
+        'Error: Extension cannot remove a request with an invalid value for ' +
+            '\'pattern\'.');
 
     chrome.test.succeed();
   },

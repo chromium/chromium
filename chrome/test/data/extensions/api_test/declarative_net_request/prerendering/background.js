@@ -15,7 +15,7 @@ const onRuleMatchedDebugCallback = info => {
 function navigateAndWaitForUrlMatch(navigatePath, waitPath) {
   matchedRuleInfos = [];
   const baseUrl = `http://a.test:${testServerPort}/extensions/api_test/` +
-      `declarative_net_request/prerendering/`;
+      'declarative_net_request/prerendering/';
   const waitUrl = baseUrl + waitPath;
 
   return new Promise(resolve => {

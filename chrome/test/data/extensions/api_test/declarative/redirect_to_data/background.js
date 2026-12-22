@@ -6,7 +6,7 @@
 const testTitle = ':TEST:';
 const redirectDataURI =
     `data:text/html;charset=utf-8,<html><head><title>${testTitle}` +
-    `<%2Ftitle><%2Fhtml>`;
+    '<%2Ftitle><%2Fhtml>';
 
 const rule = {
   conditions: [

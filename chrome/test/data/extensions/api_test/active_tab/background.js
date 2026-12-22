@@ -37,9 +37,9 @@ chrome.runtime.onMessage.addListener(function(request, sender, sendResponse) {
 });
 
 const iframeUrl = chrome.runtime.getURL('iframe.html');
-const injectIframe = `let iframe = document.createElement('iframe');\n` +
+const injectIframe = 'let iframe = document.createElement(\'iframe\');\n' +
     `iframe.src = '${iframeUrl}';\n` +
-    `document.body.appendChild(iframe);\n`;
+    'document.body.appendChild(iframe);\n';
 
 let runCount = 0;
 chrome.browserAction.onClicked.addListener(function(tab) {

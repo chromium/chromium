@@ -5,7 +5,7 @@
 const callbackFail = chrome.test.callbackFail;
 const callbackPass = chrome.test.callbackPass;
 const expectedError =
-    `Extension must have file access enabled to request 'file:///*'.`;
+    'Extension must have file access enabled to request \'file:///*\'.';
 
 function test() {
   chrome.permissions.request(

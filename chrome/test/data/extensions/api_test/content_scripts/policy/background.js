@@ -41,7 +41,7 @@ chrome.test.getConfig(function(config) {
     function policyBlocksInjection() {
       createTestTab('example.com', pass(function(tab) {
                       chrome.tabs.executeScript(
-                          tab.id, {code: `document.title = 'success'`},
+                          tab.id, {code: 'document.title = \'success\''},
                           callbackFail(
                               'This page cannot be scripted due to ' +
                               'an ExtensionsSettings policy.'));

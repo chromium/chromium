@@ -161,7 +161,7 @@ function runTests(config) {
           tabId, {frameId: idFrameSrcdoc, code: 'document.URL'},
           fail(
               `Cannot access "about:srcdoc" at origin "${testOrigin}". ` +
-              `Extension must have permission to access the frame's origin, ` +
+              'Extension must have permission to access the frame\'s origin, ' +
               'and matchAboutBlank must be true.'));
     },
 
@@ -257,7 +257,7 @@ function runTests(config) {
         assertTrue(
             // JS-based bindings.
             e.message ===
-                    `Invalid value for argument 2. Property 'frameId':` +
+                    'Invalid value for argument 2. Property \'frameId\':' +
                         ' Value must not be less than 0.' ||
                 // Native bindings.
                 e.message ===
@@ -265,7 +265,7 @@ function runTests(config) {
                         'optional integer tabId, ' +
                         'extensionTypes.InjectDetails details, ' +
                         'optional function callback): Error at parameter ' +
-                        `'details': Error at property 'frameId': ` +
+                        '\'details\': Error at property \'frameId\': ' +
                         'Value must be at least 0.',
             e.message);
         chrome.test.succeed();
@@ -306,7 +306,7 @@ function runTests(config) {
           tabId, {frameId: idFrameSrcdoc, code: 'body{color:red;}'},
           fail(
               `Cannot access "about:srcdoc" at origin "${testOrigin}". ` +
-              `Extension must have permission to access the frame's origin, ` +
+              'Extension must have permission to access the frame\'s origin, ' +
               'and matchAboutBlank must be true.'));
     },
 
@@ -393,7 +393,7 @@ function runTests(config) {
         assertTrue(
             // JS-based bindings.
             e.message ===
-                    `Invalid value for argument 2. Property 'frameId':` +
+                    'Invalid value for argument 2. Property \'frameId\':' +
                         ' Value must not be less than 0.' ||
                 // Native bindings.
                 e.message ===
@@ -401,7 +401,7 @@ function runTests(config) {
                         'optional integer tabId, ' +
                         'extensionTypes.InjectDetails details, ' +
                         'optional function callback): Error at parameter ' +
-                        `'details': Error at property 'frameId': ` +
+                        '\'details\': Error at property \'frameId\': ' +
                         'Value must be at least 0.',
             e.message);
         chrome.test.succeed();

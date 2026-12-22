@@ -26,7 +26,7 @@ function checkFinished() {
 }
 
 const mediaFileSystemsDirectoryEntryCallback = function(entries) {
-  testResults.push(`Shouldn't have been able to get a directory listing.`);
+  testResults.push('Shouldn\'t have been able to get a directory listing.');
   checkFinished();
 };
 

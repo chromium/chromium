@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // Let the background page know this content script executed.
-const inject = `chrome.runtime.sendMessage({greeting: 'hello'});`;
+const inject = 'chrome.runtime.sendMessage({greeting: \'hello\'});';
 chrome.tabs.onUpdated.addListener(function(tabId, changeInfo, tab) {
   chrome.tabs.executeScript(tabId, {code: inject});
 });

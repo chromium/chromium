@@ -143,7 +143,7 @@ const availableTests = [
   },
 
   function testInstallPumpkinForDictationFail() {
-    const error = `Couldn't retrieve Pumpkin data.`;
+    const error = 'Couldn\'t retrieve Pumpkin data.';
     chrome.accessibilityPrivate.installPumpkinForDictation(() => {
       chrome.test.assertLastError(error);
       chrome.test.succeed();
@@ -298,7 +298,7 @@ const availableTests = [
 
   function testInstallFaceGazeAssetsFail() {
     chrome.accessibilityPrivate.installFaceGazeAssets(() => {
-      chrome.test.assertLastError(`Couldn't retrieve FaceGaze assets.`);
+      chrome.test.assertLastError('Couldn\'t retrieve FaceGaze assets.');
       chrome.test.succeed();
     });
   },
