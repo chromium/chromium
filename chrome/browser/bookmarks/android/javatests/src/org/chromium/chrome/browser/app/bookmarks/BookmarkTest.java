@@ -120,8 +120,8 @@ import org.chromium.chrome.browser.ui.signin.signin_promo.SigninPromoCoordinator
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.util.BookmarkTestUtil;
-import org.chromium.chrome.test.util.MenuUtils;
 import org.chromium.chrome.test.util.browser.signin.SigninTestRule;
 import org.chromium.components.bookmarks.BookmarkId;
 import org.chromium.components.bookmarks.BookmarkItem;
@@ -275,11 +275,10 @@ public class BookmarkTest {
         // Check partner bookmarks are lazily loaded.
         assertFalse(mBookmarkModel.isBookmarkModelLoaded());
 
-        // Click star button to bookmark the current tab.
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivityTestRule.getActivity(),
-                R.id.bookmark_this_page_id);
+        // Invoke the star button's menu action to bookmark the current tab.
+        // TODO(crbug.com/433553616): Click the star button once this test holds a Station.
+        ChromeTriggers.invokeCustomMenuAction(
+                R.id.bookmark_this_page_id, mActivityTestRule.getActivity());
         BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         // All actions with BookmarkModel needs to run on UI thread.
         runOnUiThreadBlocking(
@@ -298,11 +297,9 @@ public class BookmarkTest {
 
         BookmarkTestUtil.waitForOfflinePageSaved(mTestPage);
 
-        // Click the star button again to launch the edit activity.
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivityTestRule.getActivity(),
-                R.id.bookmark_this_page_id);
+        // Invoke the star button's menu action again to launch the edit activity.
+        ChromeTriggers.invokeCustomMenuAction(
+                R.id.bookmark_this_page_id, mActivityTestRule.getActivity());
         BookmarkTestUtil.waitForEditActivity().finish();
     }
 
@@ -318,11 +315,10 @@ public class BookmarkTest {
                             mActivityTestRule.getProfile(/* incognito= */ false),
                             mBookmarkModel.getOtherFolderId());
                 });
-        // Click star button to bookmark the current tab.
-        MenuUtils.invokeCustomMenuActionSync(
-                InstrumentationRegistry.getInstrumentation(),
-                mActivityTestRule.getActivity(),
-                R.id.bookmark_this_page_id);
+        // Invoke the star button's menu action to bookmark the current tab.
+        // TODO(crbug.com/433553616): Click the star button once this test holds a Station.
+        ChromeTriggers.invokeCustomMenuAction(
+                R.id.bookmark_this_page_id, mActivityTestRule.getActivity());
         BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
         // All actions with BookmarkModel needs to run on UI thread.
         runOnUiThreadBlocking(
