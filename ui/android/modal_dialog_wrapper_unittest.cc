@@ -82,52 +82,47 @@ class ScopedFakeBubbleManager {
   explicit ScopedFakeBubbleManager(WindowAndroid* window) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     j_fake_ =
-        Java_FakeBubbleManager_createAndAttach(env, window->GetJavaObject());
+        FakeBubbleManagerJni::createAndAttach(env, window->GetJavaObject());
   }
 
   ScopedFakeBubbleManager(const ScopedFakeBubbleManager&) = delete;
   ScopedFakeBubbleManager& operator=(const ScopedFakeBubbleManager&) = delete;
 
   ~ScopedFakeBubbleManager() {
-    Java_FakeBubbleManager_destroy(jni_zero::AttachCurrentThread(), j_fake_);
+    j_fake_->destroy(jni_zero::AttachCurrentThread());
   }
 
   void SetDismissSynchronouslyOnShow(bool dismiss_synchronously) {
-    Java_FakeBubbleManager_setDismissSynchronouslyOnShow(
-        jni_zero::AttachCurrentThread(), j_fake_, dismiss_synchronously);
+    j_fake_->setDismissSynchronouslyOnShow(jni_zero::AttachCurrentThread(),
+                                           dismiss_synchronously);
   }
 
   bool IsShowing() const {
-    return Java_FakeBubbleManager_isShowing(jni_zero::AttachCurrentThread(),
-                                            j_fake_);
+    return j_fake_->isShowing(jni_zero::AttachCurrentThread());
   }
 
   int GetActiveBubbleCount() const {
-    return Java_FakeBubbleManager_getActiveBubbleCount(
-        jni_zero::AttachCurrentThread(), j_fake_);
+    return j_fake_->getActiveBubbleCount(jni_zero::AttachCurrentThread());
   }
 
   int GetShowCount() const {
-    return Java_FakeBubbleManager_getShowCount(jni_zero::AttachCurrentThread(),
-                                               j_fake_);
+    return j_fake_->getShowCount(jni_zero::AttachCurrentThread());
   }
 
   BubbleAnchorSlot GetAnchorSlot() const {
-    return static_cast<BubbleAnchorSlot>(Java_FakeBubbleManager_getAnchorSlot(
-        jni_zero::AttachCurrentThread(), j_fake_));
+    return static_cast<BubbleAnchorSlot>(
+        j_fake_->getAnchorSlot(jni_zero::AttachCurrentThread()));
   }
 
   bool HasAnchorWindowRectDp() const {
-    return Java_FakeBubbleManager_hasAnchorWindowRectDp(
-        jni_zero::AttachCurrentThread(), j_fake_);
+    return j_fake_->hasAnchorWindowRectDp(jni_zero::AttachCurrentThread());
   }
 
   gfx::Rect GetAnchorWindowRectDp() const {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jintArray> j_rect =
-        Java_FakeBubbleManager_getAnchorWindowRectDp(env, j_fake_);
     std::vector<int> coords;
-    base::android::JavaIntArrayToIntVector(env, j_rect, &coords);
+    base::android::JavaIntArrayToIntVector(
+        env, j_fake_->getAnchorWindowRectDp(env), &coords);
     if (coords.size() != 4) {
       return gfx::Rect();
     }
@@ -136,39 +131,33 @@ class ScopedFakeBubbleManager {
   }
 
   bool GetCancelOnTouchOutside() const {
-    return Java_FakeBubbleManager_getCancelOnTouchOutside(
-        jni_zero::AttachCurrentThread(), j_fake_);
+    return j_fake_->getCancelOnTouchOutside(jni_zero::AttachCurrentThread());
   }
 
   bool ShouldDismissOnNarrowResize() const {
-    return Java_FakeBubbleManager_shouldDismissOnNarrowResize(
-        jni_zero::AttachCurrentThread(), j_fake_);
+    return j_fake_->shouldDismissOnNarrowResize(
+        jni_zero::AttachCurrentThread());
   }
 
   bool IsTabScoped() const {
-    return Java_FakeBubbleManager_isTabScoped(jni_zero::AttachCurrentThread(),
-                                              j_fake_);
+    return j_fake_->isTabScoped(jni_zero::AttachCurrentThread());
   }
 
   void ClickPositiveButton() {
-    Java_FakeBubbleManager_clickPositiveButton(jni_zero::AttachCurrentThread(),
-                                               j_fake_);
+    j_fake_->clickPositiveButton(jni_zero::AttachCurrentThread());
   }
 
   void ClickNegativeButton() {
-    Java_FakeBubbleManager_clickNegativeButton(jni_zero::AttachCurrentThread(),
-                                               j_fake_);
+    j_fake_->clickNegativeButton(jni_zero::AttachCurrentThread());
   }
 
   void Dismiss(ModalDialogWrapper::DismissalCause cause) {
-    Java_FakeBubbleManager_dismiss(jni_zero::AttachCurrentThread(), j_fake_,
-                                   static_cast<int>(cause));
+    j_fake_->dismiss(jni_zero::AttachCurrentThread(), static_cast<int>(cause));
   }
 
   ModalDialogWrapper::DismissalCause GetLastDismissalCause() const {
     return static_cast<ModalDialogWrapper::DismissalCause>(
-        Java_FakeBubbleManager_getLastDismissalCause(
-            jni_zero::AttachCurrentThread(), j_fake_));
+        j_fake_->getLastDismissalCause(jni_zero::AttachCurrentThread()));
   }
 
  private:

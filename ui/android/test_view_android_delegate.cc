@@ -28,55 +28,51 @@ void TestViewAndroidDelegate::SetupTestDelegate(ui::ViewAndroid* view_android) {
 void TestViewAndroidDelegate::InsetViewportBottom(int bottom) {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TestViewAndroidDelegate_insetViewportBottom(env, j_delegate_, bottom);
+  j_delegate_->insetViewportBottom(env, bottom);
 }
 
 int TestViewAndroidDelegate::GetLastCursorType() const {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TestViewAndroidDelegate_getLastCursorType(env, j_delegate_);
+  return j_delegate_->getLastCursorType(env);
 }
 
 gfx::Size TestViewAndroidDelegate::GetLastCustomCursorSize() const {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return gfx::Size(
-      Java_TestViewAndroidDelegate_getLastCustomCursorWidth(env, j_delegate_),
-      Java_TestViewAndroidDelegate_getLastCustomCursorHeight(env, j_delegate_));
+  return gfx::Size(j_delegate_->getLastCustomCursorWidth(env),
+                   j_delegate_->getLastCustomCursorHeight(env));
 }
 
 gfx::Point TestViewAndroidDelegate::GetLastCustomCursorHotspot() const {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return gfx::Point(Java_TestViewAndroidDelegate_getLastCustomCursorHotspotX(
-                        env, j_delegate_),
-                    Java_TestViewAndroidDelegate_getLastCustomCursorHotspotY(
-                        env, j_delegate_));
+  return gfx::Point(j_delegate_->getLastCustomCursorHotspotX(env),
+                    j_delegate_->getLastCustomCursorHotspotY(env));
 }
 
 int TestViewAndroidDelegate::GetSnapHintChangedCount() const {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TestViewAndroidDelegate_getSnapHintChangedCount(env, j_delegate_);
+  return j_delegate_->getSnapHintChangedCount(env);
 }
 
 int TestViewAndroidDelegate::GetLastSnapHintAction() const {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TestViewAndroidDelegate_getLastSnapHintAction(env, j_delegate_);
+  return j_delegate_->getLastSnapHintAction(env);
 }
 
 float TestViewAndroidDelegate::GetLastSnapHintSlowness() const {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TestViewAndroidDelegate_getLastSnapHintSlowness(env, j_delegate_);
+  return j_delegate_->getLastSnapHintSlowness(env);
 }
 
 bool TestViewAndroidDelegate::GetLastSnapHintIsScrollEndOrInertial() const {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TestViewAndroidDelegate_getLastSnapHintIsScrollEndOrInertial(
-      env, j_delegate_);
+  return j_delegate_->getLastSnapHintIsScrollEndOrInertial(env);
 }
 
 void TestViewAndroidDelegate::SetContainerLocation(
@@ -84,15 +80,15 @@ void TestViewAndroidDelegate::SetContainerLocation(
     const gfx::Point& screen_location) {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TestViewAndroidDelegate_setContainerLocation(
-      env, j_delegate_, window_location.x(), window_location.y(),
-      screen_location.x(), screen_location.y());
+  j_delegate_->setContainerLocation(env, window_location.x(),
+                                    window_location.y(), screen_location.x(),
+                                    screen_location.y());
 }
 
 void TestViewAndroidDelegate::ClearContainerView() {
   CHECK(j_delegate_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_TestViewAndroidDelegate_clearContainerView(env, j_delegate_);
+  j_delegate_->clearContainerView(env);
 }
 
 }  // namespace ui

@@ -19,32 +19,29 @@ ModalDialogManagerBridge::~ModalDialogManagerBridge() = default;
 
 int ModalDialogManagerBridge::SuspendModalDialog(ModalDialogType dialog_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ModalDialogManagerBridge_suspendModalDialogs(
-      env, j_modal_dialog_manager_bridge_, static_cast<int>(dialog_type));
+  return j_modal_dialog_manager_bridge_->suspendModalDialogs(
+      env, static_cast<int>(dialog_type));
 }
 
 void ModalDialogManagerBridge::ResumeModalDialog(ModalDialogType dialog_type,
                                                  int token) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ModalDialogManagerBridge_resumeModalDialogs(
-      env, j_modal_dialog_manager_bridge_, static_cast<int>(dialog_type),
-      token);
+  j_modal_dialog_manager_bridge_->resumeModalDialogs(
+      env, static_cast<int>(dialog_type), token);
 }
 
 void ModalDialogManagerBridge::ShowDialog(
     jni_zero::JavaRef<JModalDialogWrapper> j_modal_dialog_wrapper,
     ModalDialogType dialog_type) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ModalDialogManagerBridge_showDialog(env, j_modal_dialog_manager_bridge_,
-                                           j_modal_dialog_wrapper,
-                                           static_cast<int>(dialog_type));
+  j_modal_dialog_manager_bridge_->showDialog(env, j_modal_dialog_wrapper,
+                                             static_cast<int>(dialog_type));
 }
 
 void ModalDialogManagerBridge::DismissDialog(
     jni_zero::JavaRef<JModalDialogWrapper> j_modal_dialog_wrapper) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ModalDialogManagerBridge_dismissDialog(
-      env, j_modal_dialog_manager_bridge_, j_modal_dialog_wrapper);
+  j_modal_dialog_manager_bridge_->dismissDialog(env, j_modal_dialog_wrapper);
 }
 
 // `ui/android/ui_android_jni_headers/ModalDialogManagerBridge_jni.h`

@@ -56,16 +56,15 @@ class UI_ANDROID_EXPORT ResourceManagerImpl
 
   // Called from Java
   // ----------------------------------------------------------
-  void OnResourceReady(JNIEnv* env,
-                       int32_t res_type,
+  void OnResourceReady(int32_t res_type,
                        int32_t res_id,
                        SkBitmap bitmap,
                        int32_t width,
                        int32_t height,
                        int64_t native_resource);
-  void RemoveResource(JNIEnv* env, int32_t res_type, int32_t res_id);
-  void ClearTintedResourceCache(JNIEnv* env);
-  void AssertResourceExists(JNIEnv* env, int32_t res_type, int32_t res_id);
+  void RemoveResource(int32_t res_type, int32_t res_id);
+  void ClearTintedResourceCache();
+  void AssertResourceExists(int32_t res_type, int32_t res_id);
 
   // base::trace_event::MemoryDumpProvider implementation.
   bool OnMemoryDump(const base::trace_event::MemoryDumpArgs& args,

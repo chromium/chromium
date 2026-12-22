@@ -316,7 +316,7 @@ IN_PROC_BROWSER_TEST_P(CompositorImplOcclusionBrowserTest,
             compositor->GetDisplayVisibility());
 
   // Occlude the window via WindowAndroid to verify end-to-end propagation.
-  window()->OnOcclusionChanged(/*env=*/nullptr, /*occluded=*/true);
+  window()->OnOcclusionChanged(/*occluded=*/true);
 
   if (IsOcclusionPropagationEnabled()) {
     // The display should now be set to invisible.
@@ -337,14 +337,14 @@ IN_PROC_BROWSER_TEST_P(CompositorImplOcclusionBrowserTest,
     // swaps.
     static_cast<Compositor*>(compositor)->SetBackgroundColor(SK_ColorRED);
     static_cast<Compositor*>(compositor)->SetNeedsComposite();
-    window()->OnOcclusionChanged(/*env=*/nullptr, /*occluded=*/false);
+    window()->OnOcclusionChanged(/*occluded=*/false);
     EXPECT_EQ(viz::mojom::DisplayVisibility::kVisible,
               compositor->GetDisplayVisibility());
     CompositorSwapRunLoop(compositor).RunUntilSwap();
 
     // Detaching from an occluded window resets the compositor's occlusion state
     // so it does not retain stale occlusion from its previous window.
-    window()->OnOcclusionChanged(/*env=*/nullptr, /*occluded=*/true);
+    window()->OnOcclusionChanged(/*occluded=*/true);
     EXPECT_EQ(viz::mojom::DisplayVisibility::kInvisible,
               compositor->GetDisplayVisibility());
     window()->DetachCompositor();
@@ -365,7 +365,7 @@ IN_PROC_BROWSER_TEST_P(CompositorImplOcclusionBrowserTest,
     static_cast<Compositor*>(compositor)->SetNeedsComposite();
     CompositorSwapRunLoop(compositor).RunUntilSwap();
 
-    window()->OnOcclusionChanged(/*env=*/nullptr, /*occluded=*/false);
+    window()->OnOcclusionChanged(/*occluded=*/false);
     EXPECT_EQ(viz::mojom::DisplayVisibility::kVisible,
               compositor->GetDisplayVisibility());
   }

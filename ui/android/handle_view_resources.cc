@@ -23,16 +23,16 @@ void HandleViewResources::LoadIfNecessary(jni_zero::JavaRef<JContext> context) {
   TRACE_EVENT0("ui", "HandleViewResources::Create");
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  left_bitmap_ = Java_HandleViewResources_getLeftHandleBitmap(env, context);
-  right_bitmap_ = Java_HandleViewResources_getRightHandleBitmap(env, context);
-  center_bitmap_ = Java_HandleViewResources_getCenterHandleBitmap(env, context);
+  left_bitmap_ = HandleViewResourcesJni::getLeftHandleBitmap(env, context);
+  right_bitmap_ = HandleViewResourcesJni::getRightHandleBitmap(env, context);
+  center_bitmap_ = HandleViewResourcesJni::getCenterHandleBitmap(env, context);
 
   left_bitmap_.setImmutable();
   right_bitmap_.setImmutable();
   center_bitmap_.setImmutable();
 
   drawable_horizontal_padding_ratio_ =
-      Java_HandleViewResources_getHandleHorizontalPaddingRatio(env);
+      HandleViewResourcesJni::getHandleHorizontalPaddingRatio(env);
 }
 
 const SkBitmap& HandleViewResources::GetBitmap(

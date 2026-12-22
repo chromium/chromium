@@ -6,6 +6,7 @@
 #define UI_ANDROID_DISPLAY_ANDROID_MANAGER_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <optional>
 #include <string>
@@ -66,8 +67,8 @@ class UI_ANDROID_EXPORT DisplayAndroidManager : public display::ScreenBase {
   void UpdateDisplay(JNIEnv* env,
                      int32_t sdkDisplayId,
                      jni_zero::JavaRef<jstring> label,
-                     jni_zero::JavaRef<jintArray> jBounds,
-                     jni_zero::JavaRef<jintArray> jWorkArea,
+                     jni_zero::JavaRef<JArray<int32_t>> jBounds,
+                     jni_zero::JavaRef<JArray<int32_t>> jWorkArea,
                      int32_t width,
                      int32_t height,
                      float dipScale,
@@ -80,11 +81,10 @@ class UI_ANDROID_EXPORT DisplayAndroidManager : public display::ScreenBase {
                      bool isHdr,
                      float hdrMaxLuminanceRatio,
                      bool isInternal);
-  void RemoveDisplay(JNIEnv* env, int32_t sdkDisplayId);
-  void SetPrimaryDisplayId(JNIEnv* env, int32_t sdkDisplayId);
+  void RemoveDisplay(int32_t sdkDisplayId);
+  void SetPrimaryDisplayId(int32_t sdkDisplayId);
 
-  int32_t GetDisplaySdkMatching(JNIEnv* env,
-                                int32_t x,
+  int32_t GetDisplaySdkMatching(int32_t x,
                                 int32_t y,
                                 int32_t width,
                                 int32_t height);

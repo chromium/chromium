@@ -66,7 +66,7 @@ class TestResourceManagerImpl : public ResourceManagerImpl {
     canvas.drawColor(SK_ColorWHITE);
     small_bitmap.setImmutable();
 
-    OnResourceReady(nullptr, res_type, res_id, std::move(small_bitmap), 1, 1,
+    OnResourceReady(res_type, res_id, std::move(small_bitmap), 1, 1,
                     reinterpret_cast<intptr_t>(new Resource()));
   }
 

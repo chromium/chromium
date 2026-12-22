@@ -227,7 +227,7 @@ struct DragAndDropSimulator::PlatformState {
     jni_zero::ScopedJavaLocalRef<jstring> j_text;
     jni_zero::ScopedJavaLocalRef<jstring> j_html;
     jni_zero::ScopedJavaLocalRef<jstring> j_url;
-    jni_zero::ScopedJavaLocalRef<jobjectArray> j_filenames;
+    jni_zero::ScopedJavaLocalRef<JArray<JArray<jstring>>> j_filenames;
     jni_zero::ScopedJavaLocalRef<jstring> j_custom_data;
     jni_zero::ScopedJavaLocalRef<jstring> j_effect_allowed;
     bool has_files = false;

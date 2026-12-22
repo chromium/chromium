@@ -166,7 +166,7 @@ void PopulateDropDataFromEvent(
   if (drag_security_info.IsImageAccessibleFromFrame()) {
     std::vector<std::vector<std::string>> filenames =
         jni_zero::FromJniType<std::vector<std::vector<std::string>>>(
-            event.GetJavaFilenames().As<JArray<JArray<jstring>>>());
+            event.GetJavaFilenames());
     for (const auto& info : filenames) {
       CHECK_EQ(info.size(), 2u);
       drop_data->filenames.emplace_back(base::FilePath(info[0]),

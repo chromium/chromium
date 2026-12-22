@@ -22,16 +22,16 @@ OverscrollRefreshHandler::OverscrollRefreshHandler(
     JavaRef<JOverscrollRefreshHandler> j_overscroll_refresh_handler) {
   if (j_overscroll_refresh_handler) {
     has_handler_ = true;
-    Java_OverscrollRefreshHandlerHolder_setRef(AttachCurrentThread(),
-                                               reinterpret_cast<intptr_t>(this),
-                                               j_overscroll_refresh_handler);
+    OverscrollRefreshHandlerHolderJni::setRef(AttachCurrentThread(),
+                                              reinterpret_cast<intptr_t>(this),
+                                              j_overscroll_refresh_handler);
   }
 }
 
 OverscrollRefreshHandler::~OverscrollRefreshHandler() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (has_handler_) {
-    Java_OverscrollRefreshHandlerHolder_removeRef(
+    OverscrollRefreshHandlerHolderJni::removeRef(
         AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
   }
 }
@@ -43,7 +43,7 @@ OverscrollStartResult OverscrollRefreshHandler::PullStart(
   CHECK_EQ(type == OverscrollAction::kHistoryNavigation,
            initiating_edge.has_value());
   CHECK(has_handler_);
-  return Java_OverscrollRefreshHandlerHolder_onPullStart(
+  return OverscrollRefreshHandlerHolderJni::onPullStart(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this), type,
       initiating_edge.value_or(BackGestureEventSwipeEdge::RIGHT));
 }
@@ -51,7 +51,7 @@ OverscrollStartResult OverscrollRefreshHandler::PullStart(
 void OverscrollRefreshHandler::PullUpdate(float x_delta, float y_delta) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(has_handler_);
-  Java_OverscrollRefreshHandlerHolder_onPullUpdate(
+  OverscrollRefreshHandlerHolderJni::onPullUpdate(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this), x_delta,
       y_delta);
 }
@@ -59,14 +59,14 @@ void OverscrollRefreshHandler::PullUpdate(float x_delta, float y_delta) {
 void OverscrollRefreshHandler::PullRelease(OverscrollActivationStatus status) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(has_handler_);
-  Java_OverscrollRefreshHandlerHolder_onPullRelease(
+  OverscrollRefreshHandlerHolderJni::onPullRelease(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this), status);
 }
 
 void OverscrollRefreshHandler::PullReset() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(has_handler_);
-  Java_OverscrollRefreshHandlerHolder_onPullReset(
+  OverscrollRefreshHandlerHolderJni::onPullReset(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 

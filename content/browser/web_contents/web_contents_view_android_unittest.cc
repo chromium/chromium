@@ -293,7 +293,7 @@ struct DragEventParams {
   // outlive the event.
   raw_ptr<const std::vector<std::u16string>> mime_types = nullptr;
   bool has_files = false;
-  jni_zero::ScopedJavaLocalRef<jobjectArray> filenames;
+  jni_zero::ScopedJavaLocalRef<JArray<JArray<jstring>>> filenames;
   jni_zero::ScopedJavaLocalRef<jstring> text;
   jni_zero::ScopedJavaLocalRef<jstring> html;
   jni_zero::ScopedJavaLocalRef<jstring> url;
@@ -496,7 +496,7 @@ TEST_F(WebContentsViewAndroidTest, DragInaccessibleImage_SameTab_Filtered) {
   // ACTION_DROP with filenames.
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://org.chromium.test/image.png", "image.png"}};
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_filenames =
+  auto j_filenames =
       jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,
@@ -535,7 +535,7 @@ TEST_F(WebContentsViewAndroidTest, DragAccessibleImage_SameTab_Allowed) {
   // ACTION_DROP with filenames.
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://org.chromium.test/image.png", "image.png"}};
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_filenames =
+  auto j_filenames =
       jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,
@@ -570,7 +570,7 @@ TEST_F(WebContentsViewAndroidTest, DragImage_ExternalSource_Allowed) {
   // ACTION_DROP with filenames.
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://external.app/photo.png", "photo.png"}};
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_filenames =
+  auto j_filenames =
       jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,
@@ -674,7 +674,7 @@ TEST_F(WebContentsViewAndroidTest,
       base::android::ConvertUTF8ToJavaString(env, "sample text");
   std::vector<std::vector<std::string>> filenames_vec = {
       {"content://org.chromium.test/image.png", "image.png"}};
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_filenames =
+  auto j_filenames =
       jni_zero::ToJniType<JArray<JArray<jstring>>>(filenames_vec);
   ui::DragEventAndroid drop_event =
       MakeDragEvent({.action = DragEventJni::ACTION_DROP,

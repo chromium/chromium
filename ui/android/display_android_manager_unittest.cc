@@ -82,7 +82,7 @@ class DisplayAndroidManagerTest : public testing::Test {
   DisplayAndroidManagerTest()
       : env_(jni_zero::AttachCurrentThread()), display_android_manager_(false) {
     display_android_manager_.SetPrimaryDisplayId(
-        env_, kPrimaryDisplayParams.sdk_display_id);
+        kPrimaryDisplayParams.sdk_display_id);
   }
 
   void AddDisplay(const DisplayParams& display_params) {
@@ -101,7 +101,7 @@ class DisplayAndroidManagerTest : public testing::Test {
   }
 
   void RemoveDisplay(int32_t sdk_display_id) {
-    display_android_manager_.RemoveDisplay(env_, sdk_display_id);
+    display_android_manager_.RemoveDisplay(sdk_display_id);
   }
 
   display::Display GetDisplay(int32_t sdk_display_id) const {

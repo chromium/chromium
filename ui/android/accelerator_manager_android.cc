@@ -28,7 +28,7 @@ AcceleratorManagerAndroid* AcceleratorManagerAndroid::FromWindow(
     return nullptr;
   }
   JNIEnv* env = AttachCurrentThread();
-  return Java_AcceleratorManager_getNativePointerFromWindow(
+  return AcceleratorManagerJni::getNativePointerFromWindow(
       env, window->GetJavaObject());
 }
 
@@ -60,7 +60,7 @@ void AcceleratorManagerAndroid::RegisterAccelerator(
   accelerator_manager_.RegisterAccelerator(accelerator, priority, target);
   if (first) {
     auto* env = AttachCurrentThread();
-    Java_AcceleratorManager_acceleratorsAreRegistered(env, java_ref_, true);
+    java_ref_->acceleratorsAreRegistered(env, true);
   }
 }
 
@@ -70,7 +70,7 @@ void AcceleratorManagerAndroid::UnregisterAccelerator(
   accelerator_manager_.Unregister(accelerator, target);
   if (accelerator_manager_.IsEmpty()) {
     auto* env = AttachCurrentThread();
-    Java_AcceleratorManager_acceleratorsAreRegistered(env, java_ref_, false);
+    java_ref_->acceleratorsAreRegistered(env, false);
   }
 }
 
@@ -81,7 +81,6 @@ bool AcceleratorManagerAndroid::ProcessAccelerator(
 }
 
 bool AcceleratorManagerAndroid::ProcessKeyEvent(
-    JNIEnv* env,
     jni_zero::JavaRef<JKeyEvent> j_key_event) {
   std::optional<Accelerator> accelerator = AcceleratorFromKeyEvent(j_key_event);
   if (!accelerator.has_value()) {

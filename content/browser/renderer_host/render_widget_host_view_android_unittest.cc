@@ -494,7 +494,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, HideWindowRemoveViewAddViewShowWindow) {
                    ->hide_layer_and_subtree());
 
   // Hiding the window should and removing the view should hide the layer.
-  window->get()->OnVisibilityChanged(nullptr, false);
+  window->get()->OnVisibilityChanged(/*visible=*/false);
   GetParentView()->RemoveFromParent();
   EXPECT_TRUE(render_widget_host_view_android()->IsShowing());
   EXPECT_TRUE(render_widget_host_view_android()
@@ -505,7 +505,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, HideWindowRemoveViewAddViewShowWindow) {
   // Adding the view back to a window and notifying the window is visible should
   // make the layer visible again.
   window->get()->AddChild(GetParentView());
-  window->get()->OnVisibilityChanged(nullptr, true);
+  window->get()->OnVisibilityChanged(/*visible=*/true);
   EXPECT_TRUE(render_widget_host_view_android()->IsShowing());
   EXPECT_FALSE(render_widget_host_view_android()
                    ->GetNativeView()
@@ -2325,7 +2325,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, UpdateVisibilityWhileDetached) {
   EXPECT_FALSE(rwhva->host()->IsHidden());
 
   // 2. Hide the window. This should hide the view.
-  window->get()->OnVisibilityChanged(nullptr, false);
+  window->get()->OnVisibilityChanged(/*visible=*/false);
   EXPECT_TRUE(rwhva->host()->IsHidden());
 
   // 3. Detach the parent view from the window and hide the view.
@@ -2343,7 +2343,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, UpdateVisibilityWhileDetached) {
   // Since we called ShowWithVisibility(), it should stay shown.
   std::unique_ptr<ui::WindowAndroid::ScopedWindowAndroidForTesting> window2 =
       ui::WindowAndroid::CreateForTesting();
-  window2->get()->OnVisibilityChanged(nullptr, true);
+  window2->get()->OnVisibilityChanged(/*visible=*/true);
   window2->get()->AddChild(GetParentView());
   EXPECT_EQ(rwhva->GetNativeView()->GetWindowAndroid(), window2->get());
   EXPECT_FALSE(rwhva->host()->IsHidden());
@@ -2361,7 +2361,7 @@ TEST_F(RenderWidgetHostViewAndroidTest, UpdateVisibilityWhileDetached) {
   EXPECT_EQ(rwhva->GetNativeView()->GetWindowAndroid(), window3->get());
 
   // Explicitly notify visibility change to false since it's a hidden window.
-  window3->get()->OnVisibilityChanged(nullptr, false);
+  window3->get()->OnVisibilityChanged(/*visible=*/false);
   EXPECT_TRUE(rwhva->host()->IsHidden());
 }
 

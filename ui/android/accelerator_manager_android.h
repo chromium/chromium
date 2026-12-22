@@ -5,8 +5,6 @@
 #ifndef UI_ANDROID_ACCELERATOR_MANAGER_ANDROID_H_
 #define UI_ANDROID_ACCELERATOR_MANAGER_ANDROID_H_
 
-#include <jni.h>
-
 #include <optional>
 
 #include "third_party/jni_zero/jni_zero.h"
@@ -64,7 +62,7 @@ class UI_ANDROID_EXPORT AcceleratorManagerAndroid {
 
   // Functions to be called by JNI only.
 
-  bool ProcessKeyEvent(JNIEnv* env, jni_zero::JavaRef<JKeyEvent> j_key_event);
+  bool ProcessKeyEvent(jni_zero::JavaRef<JKeyEvent> j_key_event);
 
  private:
   jni_zero::ScopedJavaGlobalRef<JAcceleratorManager> java_ref_;

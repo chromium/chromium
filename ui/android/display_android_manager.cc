@@ -53,14 +53,14 @@ void SetScreenAndroid(bool use_display_wide_color_gamut) {
   display::Screen::SetScreenInstance(manager);
 
   JNIEnv* env = AttachCurrentThread();
-  Java_DisplayAndroidManager_onNativeSideCreated(env, (int64_t)manager);
+  DisplayAndroidManagerJni::onNativeSideCreated(env, (int64_t)manager);
 }
 
 bool DisplayAndroidManager::IsDisplayTopologyAvailable() {
   if (!is_display_topology_available.has_value()) {
     JNIEnv* env = AttachCurrentThread();
     is_display_topology_available =
-        Java_DisplayAndroidManager_isDisplayTopologyAvailable(env);
+        DisplayAndroidManagerJni::isDisplayTopologyAvailable(env);
   }
 
   return is_display_topology_available.value();
@@ -216,8 +216,9 @@ void DisplayAndroidManager::UpdateDisplay(
     JNIEnv* env,
     int32_t sdkDisplayId,
     jni_zero::JavaRef<jstring> label,
-    jni_zero::JavaRef<jintArray> jBounds,  // {left, top, right, bottom} in dip
-    jni_zero::JavaRef<jintArray>
+    jni_zero::JavaRef<JArray<int32_t>>
+        jBounds,  // {left, top, right, bottom} in dip
+    jni_zero::JavaRef<JArray<int32_t>>
         jWorkArea,   // {left, top, right, bottom} in dip
     int32_t width,   // in physical pixels
     int32_t height,  // in physical pixels
@@ -260,18 +261,16 @@ void DisplayAndroidManager::UpdateDisplay(
   ProcessDisplayChanged(display, sdkDisplayId == primary_display_id_);
 }
 
-void DisplayAndroidManager::RemoveDisplay(JNIEnv* env, int32_t sdkDisplayId) {
+void DisplayAndroidManager::RemoveDisplay(int32_t sdkDisplayId) {
   display_list().RemoveDisplay(sdkDisplayId);
   display::RemoveInternalDisplayId(sdkDisplayId);
 }
 
-void DisplayAndroidManager::SetPrimaryDisplayId(JNIEnv* env,
-                                                int32_t sdkDisplayId) {
+void DisplayAndroidManager::SetPrimaryDisplayId(int32_t sdkDisplayId) {
   primary_display_id_ = sdkDisplayId;
 }
 
-int32_t DisplayAndroidManager::GetDisplaySdkMatching(JNIEnv* env,
-                                                     int32_t x,
+int32_t DisplayAndroidManager::GetDisplaySdkMatching(int32_t x,
                                                      int32_t y,
                                                      int32_t width,
                                                      int32_t height) {

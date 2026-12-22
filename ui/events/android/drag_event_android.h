@@ -6,6 +6,7 @@
 #define UI_EVENTS_ANDROID_DRAG_EVENT_ANDROID_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <string>
 #include <vector>
@@ -33,14 +34,14 @@ class EVENTS_EXPORT DragEventAndroid {
                    const gfx::PointF& screen_location,
                    const std::vector<std::u16string>& mime_types,
                    bool has_files,
-                   jni_zero::JavaRef<jobjectArray> filenames,
+                   jni_zero::JavaRef<JArray<JArray<jstring>>> filenames,
                    jni_zero::JavaRef<jstring> text,
                    jni_zero::JavaRef<jstring> html,
                    jni_zero::JavaRef<jstring> url,
                    jni_zero::JavaRef<jstring> custom_data,
                    jni_zero::JavaRef<jstring> effect_allowed,
                    jni_zero::JavaRef<jstring> drag_id,
-                   jni_zero::JavaRef<jbyteArray> image_bytes,
+                   jni_zero::JavaRef<JArray<int8_t>> image_bytes,
                    jni_zero::JavaRef<jstring> image_extension,
                    jni_zero::JavaRef<jstring> image_filename);
 
@@ -63,7 +64,8 @@ class EVENTS_EXPORT DragEventAndroid {
   // null on ACTION_DRAG_ENDED, which has no ClipDescription.
   jni_zero::ScopedJavaLocalRef<jstring> GetJavaDragId() const;
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetJavaFilenames() const;
+  jni_zero::ScopedJavaLocalRef<JArray<JArray<jstring>>> GetJavaFilenames()
+      const;
   jni_zero::ScopedJavaLocalRef<jstring> GetJavaText() const;
   jni_zero::ScopedJavaLocalRef<jstring> GetJavaHtml() const;
   jni_zero::ScopedJavaLocalRef<jstring> GetJavaUrl() const;
@@ -71,7 +73,7 @@ class EVENTS_EXPORT DragEventAndroid {
   // browser's own web contents, delivered in place of its content URI. Only set
   // on a drop, and only for views that opted in via
   // EventForwarder::SetAllowIntraAppImageDrops().
-  jni_zero::ScopedJavaLocalRef<jbyteArray> GetJavaImageBytes() const;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> GetJavaImageBytes() const;
   jni_zero::ScopedJavaLocalRef<jstring> GetJavaImageExtension() const;
   jni_zero::ScopedJavaLocalRef<jstring> GetJavaImageFilename() const;
 
@@ -89,14 +91,14 @@ class EVENTS_EXPORT DragEventAndroid {
   const raw_ref<const std::vector<std::u16string>> mime_types_;
   // The Java reference to the drop items to avoid unnecessary copying.
   bool has_files_;
-  jni_zero::ScopedJavaGlobalRef<jobjectArray> filenames_;
+  jni_zero::ScopedJavaGlobalRef<JArray<JArray<jstring>>> filenames_;
   jni_zero::ScopedJavaGlobalRef<jstring> text_;
   jni_zero::ScopedJavaGlobalRef<jstring> html_;
   jni_zero::ScopedJavaGlobalRef<jstring> url_;
   jni_zero::ScopedJavaGlobalRef<jstring> custom_data_;
   jni_zero::ScopedJavaGlobalRef<jstring> effect_allowed_;
   jni_zero::ScopedJavaGlobalRef<jstring> drag_id_;
-  jni_zero::ScopedJavaGlobalRef<jbyteArray> image_bytes_;
+  jni_zero::ScopedJavaGlobalRef<JArray<int8_t>> image_bytes_;
   jni_zero::ScopedJavaGlobalRef<jstring> image_extension_;
   jni_zero::ScopedJavaGlobalRef<jstring> image_filename_;
 };

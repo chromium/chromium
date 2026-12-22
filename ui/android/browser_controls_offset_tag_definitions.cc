@@ -21,10 +21,8 @@ viz::OffsetTagConstraints FromJavaOffsetTagConstraints(
     return viz::OffsetTagConstraints();
   }
   return viz::OffsetTagConstraints(
-      Java_OffsetTagConstraints_minX(env, joffset_tag_constraints),
-      Java_OffsetTagConstraints_maxX(env, joffset_tag_constraints),
-      Java_OffsetTagConstraints_minY(env, joffset_tag_constraints),
-      Java_OffsetTagConstraints_maxY(env, joffset_tag_constraints));
+      joffset_tag_constraints->minX(env), joffset_tag_constraints->maxX(env),
+      joffset_tag_constraints->minY(env), joffset_tag_constraints->maxY(env));
 }
 
 ui::BrowserControlsOffsetTagConstraints
@@ -39,23 +37,21 @@ FromJavaBrowserControlsOffsetTagConstraints(
 
   jni_zero::ScopedJavaLocalRef<JOffsetTagConstraints>
       jtop_controls_constraints =
-          Java_BrowserControlsOffsetTagConstraints_getTopControlsConstraints(
-              env, jbrowser_controls_offset_tag_constraints);
+          jbrowser_controls_offset_tag_constraints->getTopControlsConstraints(
+              env);
   viz::OffsetTagConstraints top_controls_constraints =
       FromJavaOffsetTagConstraints(env, jtop_controls_constraints);
   offset_tag_constraints.top_controls_constraints = top_controls_constraints;
 
   jni_zero::ScopedJavaLocalRef<JOffsetTagConstraints> jcontent_constraints =
-      Java_BrowserControlsOffsetTagConstraints_getContentConstraints(
-          env, jbrowser_controls_offset_tag_constraints);
+      jbrowser_controls_offset_tag_constraints->getContentConstraints(env);
   viz::OffsetTagConstraints content_constraints =
       FromJavaOffsetTagConstraints(env, jcontent_constraints);
   offset_tag_constraints.content_constraints = content_constraints;
 
   jni_zero::ScopedJavaLocalRef<JOffsetTagConstraints>
-      jbottom_controls_constraints =
-          Java_BrowserControlsOffsetTagConstraints_getBottomControlsConstraints(
-              env, jbrowser_controls_offset_tag_constraints);
+      jbottom_controls_constraints = jbrowser_controls_offset_tag_constraints
+                                         ->getBottomControlsConstraints(env);
   viz::OffsetTagConstraints bottom_controls_constraints =
       FromJavaOffsetTagConstraints(env, jbottom_controls_constraints);
   offset_tag_constraints.bottom_controls_constraints =
@@ -78,15 +74,14 @@ BrowserControlsOffsetTagDefinitions FromJavaBrowserControlsOffsetTagDefinitions(
   }
 
   jni_zero::ScopedJavaLocalRef<JBrowserControlsOffsetTags> jtags =
-      Java_BrowserControlsOffsetTagDefinitions_getTags(
-          env, jbrowser_controls_offset_tag_definitions);
+      jbrowser_controls_offset_tag_definitions->getTags(env);
   cc::BrowserControlsOffsetTags tags =
       cc::android::FromJavaBrowserControlsOffsetTags(env, jtags);
   offset_tag_definitions.tags = tags;
 
   jni_zero::ScopedJavaLocalRef<JBrowserControlsOffsetTagConstraints>
-      jconstraints = Java_BrowserControlsOffsetTagDefinitions_getConstraints(
-          env, jbrowser_controls_offset_tag_definitions);
+      jconstraints =
+          jbrowser_controls_offset_tag_definitions->getConstraints(env);
   BrowserControlsOffsetTagConstraints constraints =
       FromJavaBrowserControlsOffsetTagConstraints(env, jconstraints);
   offset_tag_definitions.constraints = constraints;

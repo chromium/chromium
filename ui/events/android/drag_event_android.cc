@@ -20,14 +20,14 @@ DragEventAndroid::DragEventAndroid(
     const gfx::PointF& screen_location,
     const std::vector<std::u16string>& mime_types,
     bool has_files,
-    jni_zero::JavaRef<jobjectArray> filenames,
+    jni_zero::JavaRef<JArray<JArray<jstring>>> filenames,
     jni_zero::JavaRef<jstring> text,
     jni_zero::JavaRef<jstring> html,
     jni_zero::JavaRef<jstring> url,
     jni_zero::JavaRef<jstring> custom_data,
     jni_zero::JavaRef<jstring> effect_allowed,
     jni_zero::JavaRef<jstring> drag_id,
-    jni_zero::JavaRef<jbyteArray> image_bytes,
+    jni_zero::JavaRef<JArray<int8_t>> image_bytes,
     jni_zero::JavaRef<jstring> image_extension,
     jni_zero::JavaRef<jstring> image_filename)
     : action_(action),
@@ -49,8 +49,9 @@ DragEventAndroid::DragEventAndroid(
 
 DragEventAndroid::~DragEventAndroid() {}
 
-ScopedJavaLocalRef<jobjectArray> DragEventAndroid::GetJavaFilenames() const {
-  return ScopedJavaLocalRef<jobjectArray>(filenames_);
+ScopedJavaLocalRef<JArray<JArray<jstring>>> DragEventAndroid::GetJavaFilenames()
+    const {
+  return ScopedJavaLocalRef<JArray<JArray<jstring>>>(filenames_);
 }
 
 ScopedJavaLocalRef<jstring> DragEventAndroid::GetJavaText() const {
@@ -77,8 +78,8 @@ ScopedJavaLocalRef<jstring> DragEventAndroid::GetJavaDragId() const {
   return ScopedJavaLocalRef<jstring>(drag_id_);
 }
 
-ScopedJavaLocalRef<jbyteArray> DragEventAndroid::GetJavaImageBytes() const {
-  return ScopedJavaLocalRef<jbyteArray>(image_bytes_);
+ScopedJavaLocalRef<JArray<int8_t>> DragEventAndroid::GetJavaImageBytes() const {
+  return ScopedJavaLocalRef<JArray<int8_t>>(image_bytes_);
 }
 
 ScopedJavaLocalRef<jstring> DragEventAndroid::GetJavaImageExtension() const {

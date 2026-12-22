@@ -5,6 +5,8 @@
 #ifndef UI_ANDROID_EVENT_FORWARDER_H_
 #define UI_ANDROID_EVENT_FORWARDER_H_
 
+#include <stdint.h>
+
 #include "base/memory/raw_ptr.h"
 #include "base/observer_list.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -70,14 +72,14 @@ class UI_ANDROID_EXPORT EventForwarder {
                    float screen_y,
                    jni_zero::JavaRef<JArray<jstring>> j_mimeTypes,
                    bool has_files,
-                   jni_zero::JavaRef<jobjectArray> j_filenames,
+                   jni_zero::JavaRef<JArray<JArray<jstring>>> j_filenames,
                    jni_zero::JavaRef<jstring> j_text,
                    jni_zero::JavaRef<jstring> j_html,
                    jni_zero::JavaRef<jstring> j_url,
                    jni_zero::JavaRef<jstring> j_customData,
                    jni_zero::JavaRef<jstring> j_effectAllowed,
                    jni_zero::JavaRef<jstring> j_dragId,
-                   jni_zero::JavaRef<jbyteArray> j_imageBytes,
+                   jni_zero::JavaRef<JArray<int8_t>> j_imageBytes,
                    jni_zero::JavaRef<jstring> j_imageExtension,
                    jni_zero::JavaRef<jstring> j_imageFilename);
 

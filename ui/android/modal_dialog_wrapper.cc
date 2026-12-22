@@ -69,7 +69,7 @@ void ModalDialogWrapper::ShowBubble(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (!Java_ModalDialogWrapper_canShowBubble(env, window->GetJavaObject())) {
+  if (!ModalDialogWrapperJni::canShowBubble(env, window->GetJavaObject())) {
     ShowTabModal(std::move(dialog_model), window);
     return;
   }
@@ -85,12 +85,11 @@ void ModalDialogWrapper::ShowBubble(
   const std::optional<gfx::Rect>& rect_dp = anchor.window_rect_dp();
   const bool close_on_deactivate = wrapper->dialog_model_->close_on_deactivate(
       DialogModelHost::GetPassKey());
-  const bool shown_bubble = Java_ModalDialogWrapper_showBubble(
-      env, wrapper->java_obj_, static_cast<int>(anchor.slot()),
-      rect_dp ? rect_dp->x() : 0, rect_dp ? rect_dp->y() : 0,
-      rect_dp ? rect_dp->right() : 0, rect_dp ? rect_dp->bottom() : 0,
-      rect_dp.has_value(), close_on_deactivate, dismiss_on_narrow_resize,
-      tab_scoped);
+  const bool shown_bubble = wrapper->java_obj_->showBubble(
+      env, static_cast<int>(anchor.slot()), rect_dp ? rect_dp->x() : 0,
+      rect_dp ? rect_dp->y() : 0, rect_dp ? rect_dp->right() : 0,
+      rect_dp ? rect_dp->bottom() : 0, rect_dp.has_value(), close_on_deactivate,
+      dismiss_on_narrow_resize, tab_scoped);
   if (shown_bubble) {
     // `wrapper` will delete itself when the bubble is dismissed.
     return;
@@ -118,8 +117,8 @@ ModalDialogWrapper::ModalDialogWrapper(
     : dialog_model_(std::move(dialog_model)), window_android_(window_android) {
   dialog_model_->set_host(DialogModelHost::GetPassKey(), this);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_ = Java_ModalDialogWrapper_create(env, jni_zero::MakeRaw(this),
-                                             window_android_->GetJavaObject());
+  java_obj_ = ModalDialogWrapperJni::create(env, jni_zero::MakeRaw(this),
+                                            window_android_->GetJavaObject());
 }
 
 ModalDialogWrapper::~ModalDialogWrapper() {
@@ -127,8 +126,7 @@ ModalDialogWrapper::~ModalDialogWrapper() {
     g_dialog_ptr_for_testing = nullptr;
   }
   dialog_model_->OnDialogDestroying(DialogModelHost::GetPassKey());
-  Java_ModalDialogWrapper_clearNativePtr(jni_zero::AttachCurrentThread(),
-                                         java_obj_);
+  java_obj_->clearNativePtr(jni_zero::AttachCurrentThread());
 }
 
 namespace {  // private helper for ModalDialogWrapper::BuildPropertyModel
@@ -295,15 +293,15 @@ void ModalDialogWrapper::BuildPropertyModel() {
 
   ModalDialogButtonStyles buttonStyles = GetButtonStyles();
 
-  Java_ModalDialogWrapper_withTitleAndButtons(
-      env, java_obj_, dialog_model_->title(DialogModelHost::GetPassKey()),
-      ok_button_label, cancel_button_label, static_cast<int>(buttonStyles));
+  java_obj_->withTitleAndButtons(
+      env, dialog_model_->title(DialogModelHost::GetPassKey()), ok_button_label,
+      cancel_button_label, static_cast<int>(buttonStyles));
 
   float scale = GetScaleFactor(window_android_);
   SkBitmap bitmap =
       getIconBitmap(dialog_model_->icon(DialogModelHost::GetPassKey()), scale);
   if (!bitmap.isNull()) {
-    Java_ModalDialogWrapper_withTitleIcon(env, java_obj_, bitmap);
+    java_obj_->withTitleIcon(env, bitmap);
   }
 
   std::u16string checkbox_text;
@@ -360,18 +358,16 @@ void ModalDialogWrapper::BuildPropertyModel() {
   }
 
   if (!all_paragraph_spans.empty()) {
-    Java_ModalDialogWrapper_withMessageParagraphs(
-        env, java_obj_, all_paragraph_spans, all_paragraph_closures);
+    java_obj_->withMessageParagraphs(env, all_paragraph_spans,
+                                     all_paragraph_closures);
   }
 
   if (!checkbox_text.empty()) {
-    Java_ModalDialogWrapper_withCheckbox(env, java_obj_, checkbox_text,
-                                         checked);
+    java_obj_->withCheckbox(env, checkbox_text, checked);
   }
 
   if (!menu_item_icons.empty()) {
-    Java_ModalDialogWrapper_withMenuItems(env, java_obj_, menu_item_icons,
-                                          menu_item_labels);
+    java_obj_->withMenuItems(env, menu_item_icons, menu_item_labels);
   }
 }
 
@@ -408,8 +404,7 @@ void ModalDialogWrapper::Destroy() {
 
 void ModalDialogWrapper::Close() {
   if (is_bubble_) {
-    Java_ModalDialogWrapper_dismissBubble(jni_zero::AttachCurrentThread(),
-                                          java_obj_);
+    java_obj_->dismissBubble(jni_zero::AttachCurrentThread());
     return;
   }
   auto* dialog_manager = window_android_->GetModalDialogManagerBridge();

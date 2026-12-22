@@ -15,21 +15,21 @@ namespace ui {
 jni_zero::ScopedJavaLocalRef<jstring> GetDropDataAndroidCustomData(
     jni_zero::JavaRef<JDropDataAndroid> j_drop_data) {
   CHECK(!j_drop_data.is_null());
-  return Java_DropDataAndroidTestSupport_getCustomData(
+  return DropDataAndroidTestSupportJni::getCustomData(
       jni_zero::AttachCurrentThread(), j_drop_data);
 }
 
 bool HasDropDataAndroidCustomData(
     jni_zero::JavaRef<JDropDataAndroid> j_drop_data) {
   CHECK(!j_drop_data.is_null());
-  return Java_DropDataAndroidTestSupport_hasCustomData(
+  return DropDataAndroidTestSupportJni::hasCustomData(
       jni_zero::AttachCurrentThread(), j_drop_data);
 }
 
 jni_zero::ScopedJavaLocalRef<jstring> GetDropDataAndroidDragId(
     jni_zero::JavaRef<JDropDataAndroid> j_drop_data) {
   CHECK(!j_drop_data.is_null());
-  return Java_DropDataAndroidTestSupport_getDragId(
+  return DropDataAndroidTestSupportJni::getDragId(
       jni_zero::AttachCurrentThread(), j_drop_data);
 }
 

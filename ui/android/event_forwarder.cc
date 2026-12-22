@@ -36,22 +36,20 @@ EventForwarder::~EventForwarder() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JEventForwarder> java_obj = GetJavaObject(env);
   if (!java_obj.is_null()) {
-    Java_EventForwarder_destroy(env, java_obj);
+    java_obj->destroy(env);
   }
 }
 
 ScopedJavaLocalRef<JEventForwarder> EventForwarder::GetJavaObject(JNIEnv* env) {
-  return Java_EventForwarder_getJavaObject(env,
-                                           reinterpret_cast<int64_t>(this));
+  return EventForwarderJni::getJavaObject(env, reinterpret_cast<int64_t>(this));
 }
 
 ScopedJavaLocalRef<JEventForwarder> EventForwarder::GetOrCreateJavaObject(
     JNIEnv* env) {
   ScopedJavaLocalRef<JEventForwarder> java_obj = GetJavaObject(env);
   if (java_obj.is_null()) {
-    java_obj =
-        Java_EventForwarder_create(env, reinterpret_cast<int64_t>(this),
-                                   features::IsTouchDragAndDropEnabled());
+    java_obj = EventForwarderJni::create(env, reinterpret_cast<int64_t>(this),
+                                         features::IsTouchDragAndDropEnabled());
   }
   CHECK(!java_obj.is_null(), base::NotFatalUntil::M163);
   return java_obj;
@@ -59,8 +57,7 @@ ScopedJavaLocalRef<JEventForwarder> EventForwarder::GetOrCreateJavaObject(
 
 void EventForwarder::SetAllowIntraAppImageDrops(bool allow) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_EventForwarder_setAllowIntraAppImageDrops(
-      env, GetOrCreateJavaObject(env), allow);
+  GetOrCreateJavaObject(env)->setAllowIntraAppImageDrops(env, allow);
 }
 
 bool EventForwarder::OnTouchEvent(JNIEnv* env,
@@ -78,10 +75,8 @@ bool EventForwarder::OnTouchEvent(JNIEnv* env,
   std::unique_ptr<MotionEventAndroidSource> source =
       MotionEventAndroidSourceJava::Create(motion_event,
                                            is_latest_event_resampled);
-  int32_t pointer_count =
-      JNI_MotionEvent::Java_MotionEvent_getPointerCount(env, motion_event);
-  int32_t history_size =
-      JNI_MotionEvent::Java_MotionEvent_getHistorySize(env, motion_event);
+  int32_t pointer_count = motion_event->getPointerCount(env);
+  int32_t history_size = motion_event->getHistorySize(env);
   TRACE_EVENT(
       "input", "EventForwarder::OnTouchEvent", [&](perfetto::EventContext ctx) {
         auto* event = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>();
@@ -107,8 +102,7 @@ bool EventForwarder::OnTouchEvent(JNIEnv* env,
           forwarder->set_has_y_movement(
               !base::IsApproximatelyEqual(pos_y_0, last_y_pos_, kEpsilon));
         }
-        int64_t down_time_ms =
-            JNI_MotionEvent::Java_MotionEvent_getDownTime(env, motion_event);
+        int64_t down_time_ms = motion_event->getDownTime(env);
         forwarder->set_down_time_ns(down_time_ms *
                                     base::Time::kNanosecondsPerMillisecond);
         forwarder->set_action(
@@ -143,8 +137,8 @@ bool EventForwarder::OnTouchEvent(JNIEnv* env,
   // Java |MotionEvent.getDownTime| returns the value in milliseconds, use
   // base::TimeTicks::FromUptimeMillis to get base::TimeTicks for this
   // milliseconds timestamp.
-  base::TimeTicks down_time = base::TimeTicks::FromUptimeMillis(
-      JNI_MotionEvent::Java_MotionEvent_getDownTime(env, motion_event));
+  base::TimeTicks down_time =
+      base::TimeTicks::FromUptimeMillis(motion_event->getDownTime(env));
   auto event = ui::MotionEventAndroidFactory::CreateFromJava(
       env, /*event=*/motion_event,
       /*pix_to_dip=*/1.f / view_->GetDipScale(),
@@ -154,14 +148,14 @@ bool EventForwarder::OnTouchEvent(JNIEnv* env,
       base::TimeTicks::FromJavaNanoTime(oldest_event_time_ns),
       base::TimeTicks::FromJavaNanoTime(latest_event_time_ns), down_time,
       android_action, pointer_count, history_size,
-      JNI_MotionEvent::Java_MotionEvent_getActionIndex(env, motion_event),
+      motion_event->getActionIndex(env),
       /*android_action_button=*/0, android_gesture_classification,
-      JNI_MotionEvent::Java_MotionEvent_getButtonState(env, motion_event),
+      motion_event->getButtonState(env),
       /*raw_offset_x_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawX(env, motion_event) - pos_x_0,
+      motion_event->getRawX(env) - pos_x_0,
       /*raw_offset_y_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawY(env, motion_event) - pos_y_0,
-      for_touch_handle, &pointer0, pointer1.get(), is_latest_event_resampled);
+      motion_event->getRawY(env) - pos_y_0, for_touch_handle, &pointer0,
+      pointer1.get(), is_latest_event_resampled);
 
   return view_->OnTouchEvent(*event);
 }
@@ -199,14 +193,11 @@ void EventForwarder::OnMouseEvent(JNIEnv* env,
       /*pointer_count=*/1,
       /*history_size=*/0,
       /*action_index=*/0, android_action_button,
-      /*android_gesture_classification=*/0,
-      JNI_MotionEvent::Java_MotionEvent_getButtonState(env, motion_event),
+      /*android_gesture_classification=*/0, motion_event->getButtonState(env),
       /*raw_offset_x_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawX(env, motion_event) -
-          source->GetXPix(0),
+      motion_event->getRawX(env) - source->GetXPix(0),
       /*raw_offset_y_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawY(env, motion_event) -
-          source->GetYPix(0),
+      motion_event->getRawY(env) - source->GetYPix(0),
       /*for_touch_handle=*/false,
       /*pointer0=*/&pointer,
       /*pointer1=*/nullptr);
@@ -224,14 +215,14 @@ void EventForwarder::OnDragEvent(JNIEnv* env,
                                  float screen_y,
                                  JavaRef<JArray<jstring>> j_mimeTypes,
                                  bool has_files,
-                                 JavaRef<jobjectArray> j_filenames,
+                                 JavaRef<JArray<JArray<jstring>>> j_filenames,
                                  JavaRef<jstring> j_text,
                                  JavaRef<jstring> j_html,
                                  JavaRef<jstring> j_url,
                                  JavaRef<jstring> j_customData,
                                  JavaRef<jstring> j_effectAllowed,
                                  JavaRef<jstring> j_dragId,
-                                 JavaRef<jbyteArray> j_imageBytes,
+                                 JavaRef<JArray<int8_t>> j_imageBytes,
                                  JavaRef<jstring> j_imageExtension,
                                  JavaRef<jstring> j_imageFilename) {
   float dip_scale = view_->GetDipScale();
@@ -254,9 +245,8 @@ void EventForwarder::DispatchDragEventForTesting(int32_t action,
                                                  float screen_y,
                                                  JavaRef<JClipData> clip_data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_EventForwarder_dispatchDragEventForTesting(  // IN-TEST
-      env, GetOrCreateJavaObject(env), action, x, y, screen_x, screen_y,
-      clip_data);
+  GetOrCreateJavaObject(env)->dispatchDragEventForTesting(  // IN-TEST
+      env, action, x, y, screen_x, screen_y, clip_data);
 }
 
 bool EventForwarder::OnGestureEvent(int32_t type,
@@ -444,9 +434,8 @@ gfx::PointF EventForwarder::GetCurrentTouchSequenceOffset() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto java_obj = GetJavaObject(env);
   CHECK(!java_obj.is_null());
-  return gfx::PointF(
-      Java_EventForwarder_getWebContentsOffsetXInWindow(env, java_obj),
-      Java_EventForwarder_getWebContentsOffsetYInWindow(env, java_obj));
+  return gfx::PointF(java_obj->getWebContentsOffsetXInWindow(env),
+                     java_obj->getWebContentsOffsetYInWindow(env));
 }
 
 }  // namespace ui
