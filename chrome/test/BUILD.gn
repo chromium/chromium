@@ -1293,7 +1293,6 @@ if (!is_android) {
       "//chrome/browser/contextual_cueing:browser_tests",
       "//chrome/browser/custom_handlers:browser_tests",
       "//chrome/browser/data_saver:browser_tests",
-      "//chrome/browser/data_sharing:browser_tests",
       "//chrome/browser/device_api:browser_tests",
       "//chrome/browser/devtools:browser_tests",
       "//chrome/browser/dictation:browser_tests",

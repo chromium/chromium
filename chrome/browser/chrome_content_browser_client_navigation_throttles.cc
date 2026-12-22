@@ -15,7 +15,6 @@
 #include "chrome/browser/contextual_tasks/guest_opener_user_data.h"
 #include "chrome/browser/custom_handlers/chrome_protocol_handler_navigation_throttle.h"
 #include "chrome/browser/custom_handlers/protocol_handler_registry_factory.h"
-#include "chrome/browser/data_sharing/data_sharing_navigation_throttle.h"
 #include "chrome/browser/enterprise/connectors/device_trust/navigation_throttle.h"
 #include "chrome/browser/enterprise/data_protection/view_source_navigation_throttle.h"
 #include "chrome/browser/glic/host/glic_guest_navigation_throttle.h"
@@ -89,6 +88,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "chrome/android/features/dev_ui/buildflags.h"
+#include "chrome/browser/data_sharing/data_sharing_navigation_throttle.h"
 #include "chrome/browser/glic/navigation_capture/glic_share_link_navigation_throttle.h"
 #include "chrome/browser/signin/android/cross_device_signin_flow_navigation_throttle.h"
 #include "components/navigation_interception/intercept_navigation_delegate.h"
@@ -631,13 +631,13 @@ void CreateAndAddChromeThrottlesForNavigation(
 
   MaybeCreateAndAddVisitedLinkNavigationThrottle(registry);
 
+#if BUILDFLAG(IS_ANDROID)
   data_sharing::DataSharingNavigationThrottle::MaybeCreateAndAdd(registry);
-
-#if !BUILDFLAG(IS_ANDROID)
+#else   // BUILDFLAG(IS_ANDROID)
   BackgroundContentsNavigationThrottle::MaybeCreateAndAdd(registry);
   web_app::IsolatedWebAppThrottle::MaybeCreateAndAdd(registry);
   DevToolsNavigationThrottle::MaybeCreateAndAdd(registry);
-#endif  // !BUILDFLAG(IS_ANDROID)
+#endif  // BUILDFLAG(IS_ANDROID)
 
   actor::ActorNavigationThrottle::MaybeCreateAndAdd(registry);
 

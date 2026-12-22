@@ -5,9 +5,10 @@
 #include "chrome/browser/data_sharing/data_sharing_service_factory.h"
 
 #include <memory>
+#include <utility>
 
-#include "base/functional/callback.h"
 #include "base/no_destructor.h"
+#include "build/build_config.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/sync/data_type_store_service_factory.h"
@@ -23,11 +24,10 @@
 #include "content/public/browser/storage_partition.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "chrome/browser/data_sharing/android/data_sharing_ui_delegate_android.h"
 #include "chrome/browser/data_sharing/data_sharing_service_factory_bridge.h"
-#else  // BUILDFLAG(IS_ANDROID)
-#include "chrome/browser/data_sharing/desktop/data_sharing_sdk_delegate_desktop.h"
-#include "chrome/browser/data_sharing/desktop/data_sharing_ui_delegate_desktop.h"
 #endif
 
 namespace data_sharing {
@@ -76,9 +76,6 @@ DataSharingServiceFactory::BuildServiceInstanceForBrowserContext(
   auto callback = base::BindOnce(
       &DataSharingServiceFactoryBridge::CreateJavaSDKDelegate, profile);
   sdk_delegate = DataSharingSDKDelegate::CreateDelegate(std::move(callback));
-#else
-  ui_delegate = std::make_unique<DataSharingUIDelegateDesktop>(profile);
-  sdk_delegate = std::make_unique<DataSharingSDKDelegateDesktop>(context);
 #endif  // BUILDFLAG(IS_ANDROID)
 
   return std::make_unique<DataSharingServiceImpl>(
