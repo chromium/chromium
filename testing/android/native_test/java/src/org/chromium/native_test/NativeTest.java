@@ -5,7 +5,6 @@
 package org.chromium.native_test;
 
 import android.app.Activity;
-import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
 import android.os.Environment;
@@ -135,7 +134,7 @@ public class NativeTest {
                 new Runnable() {
                     @Override
                     public void run() {
-                        runTests(activity);
+                        runTests();
                     }
                 };
 
@@ -171,7 +170,7 @@ public class NativeTest {
         }
     }
 
-    private void runTests(Activity activity) {
+    private void runTests() {
         String commandLineFlags = mCommandLineFlags.toString();
         Log.i(TAG, "test run starting with command line flags: %s", commandLineFlags);
         NativeTestJni.get()
@@ -179,7 +178,6 @@ public class NativeTest {
                         commandLineFlags,
                         mCommandLineFilePath,
                         mStdoutFilePath,
-                        activity.getApplicationContext(),
                         UrlUtils.getIsolatedTestRoot());
         Log.i(TAG, "test run finished with command line flags: %s", commandLineFlags);
         mReporter.testRunFinished(Process.myPid());
@@ -191,7 +189,6 @@ public class NativeTest {
                 String commandLineFlags,
                 String commandLineFilePath,
                 String stdoutFilePath,
-                Context appContext,
                 String testDataDir);
     }
 }

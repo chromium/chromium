@@ -1469,8 +1469,6 @@ _base = {
       "android/callback_android.h",
       "android/command_line_android.cc",
       "android/command_line_android.h",
-      "android/int_string_callback.cc",
-      "android/int_string_callback.h",
       "android/java_exception_reporter.cc",
       "android/java_exception_reporter.h",
       "android/jni_android.cc",
@@ -5259,7 +5257,6 @@ if (is_android) {
 
   generate_jni("jni_callback_jni") {
     sources = [
-      "android/java/src/org/chromium/base/IntStringCallback.java",
       "android/java/src/org/chromium/base/JniCallbackImpl.java",
       "android/java/src/org/chromium/base/JniOnceCallback.java",
       "android/java/src/org/chromium/base/JniOnceCallback2.java",
@@ -5273,7 +5270,6 @@ if (is_android) {
   android_library("jni_callback_java") {
     public_deps = [ ":jni_callback_jni_java" ]
     sources = [
-      "android/java/src/org/chromium/base/IntStringCallback.java",
       "android/java/src/org/chromium/base/JniCallbackImpl.java",
       "android/java/src/org/chromium/base/JniOnceCallback.java",
       "android/java/src/org/chromium/base/JniOnceCallback2.java",

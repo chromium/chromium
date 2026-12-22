@@ -35,8 +35,6 @@ class UI_ANDROID_EXPORT EventForwarder {
 
   ~EventForwarder();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaWindowAndroid(JNIEnv* env);
-
   // |oldest_event_time| and |latest_event_time| would be same for a MotionEvent
   // without any historical events attached to it. For cases when there are
   // historical events |oldest_event_time| will be the event time of earliest

@@ -247,18 +247,6 @@ void NetworkChangeNotifierDelegateAndroid::NotifyConnectionTypeChanged(
     observer_->OnConnectionTypeChanged();
 }
 
-int32_t NetworkChangeNotifierDelegateAndroid::GetConnectionType(JNIEnv*,
-                                                                jobject) const {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  return GetCurrentConnectionType();
-}
-
-int32_t NetworkChangeNotifierDelegateAndroid::GetConnectionCost(JNIEnv*,
-                                                                jobject) {
-  DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  return GetCurrentConnectionCost();
-}
-
 void NetworkChangeNotifierDelegateAndroid::NotifyConnectionSubtypeChanged(
     JNIEnv* env,
     int32_t subtype) {
