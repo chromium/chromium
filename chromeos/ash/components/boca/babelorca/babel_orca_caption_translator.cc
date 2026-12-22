@@ -81,8 +81,7 @@ void BabelOrcaCaptionTranslator::Translate(
   // If the target language changed record it here.
   if (current_target_language_.has_value() &&
       current_target_language_ != target_language) {
-    boca::RecordBabelOrcaTranslationLanguage(
-        std::string(target_language.tag_string()));
+    boca::RecordBabelOrcaTranslationLanguage(target_language);
   }
   current_source_language_ = source_language_tag;
   current_target_language_ = target_language;

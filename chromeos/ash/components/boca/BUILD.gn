@@ -34,6 +34,7 @@ static_library("boca") {
     "//ash/public/cpp",
     "//ash/resources/vector_icons",
     "//base",
+    "//base/i18n:language_tag",
     "//chromeos/ash/components/boca:spotlight_lib",
     "//chromeos/ash/components/boca/babelorca:soda_installer",
     "//chromeos/ash/components/boca/proto",

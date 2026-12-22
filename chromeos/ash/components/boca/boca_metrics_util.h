@@ -9,6 +9,10 @@
 #include "chromeos/ash/components/boca/session_api/session_client_impl.h"
 #include "google_apis/common/api_error_codes.h"
 
+namespace base::i18n {
+class LanguageTag;
+}  // namespace base::i18n
+
 namespace ash::boca {
 inline constexpr char kBocaActionOfStudentJoinedSession[] =
     "Ash.Boca.StudentJoinedSession";
@@ -165,7 +169,8 @@ void RecordStudentJoinedSession();
 
 // Records the target language of a translation of live captions from the
 // student.
-void RecordBabelOrcaTranslationLanguage(const std::string& language);
+void RecordBabelOrcaTranslationLanguage(
+    const base::i18n::LanguageTag& language);
 
 // Records the action of a student translates the live caption.
 void RecordBabelOrcaTranslationLanguageSwitched();

@@ -4,6 +4,7 @@
 
 #include "chromeos/ash/components/boca/boca_metrics_util.h"
 
+#include "base/i18n/language_tag.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
 #include "base/metrics/metrics_hashes.h"
@@ -59,9 +60,10 @@ void RecordStudentJoinedSession() {
       base::UserMetricsAction(kBocaActionOfStudentJoinedSession));
 }
 
-void RecordBabelOrcaTranslationLanguage(const std::string& language) {
+void RecordBabelOrcaTranslationLanguage(
+    const base::i18n::LanguageTag& language) {
   base::UmaHistogramSparse(kBocaBabelorcaTargetLanguage,
-                           base::HashMetricName(language));
+                           base::HashMetricName(language.tag_string()));
 }
 
 void RecordBabelOrcaTranslationLanguageSwitched() {
