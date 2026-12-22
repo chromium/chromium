@@ -5,6 +5,8 @@
 #include "chrome/browser/glic/glic_profile_metrics.h"
 
 #include <cstddef>
+#include <memory>
+#include <string>
 #include <utility>
 
 #include "base/memory/raw_ptr.h"
@@ -69,6 +71,20 @@
 
 namespace glic {
 namespace {
+
+class TestEnablingDelegate : public GlicEnablingDelegate {
+ public:
+  TestEnablingDelegate(std::string country_code, std::string locale)
+      : country_code_(std::move(country_code)), locale_(std::move(locale)) {}
+
+  std::string GetPermanentCountryCode() const override { return country_code_; }
+  std::string GetSessionCountryCode() const override { return country_code_; }
+  std::string GetLocale() const override { return locale_; }
+
+ private:
+  std::string country_code_;
+  std::string locale_;
+};
 
 class MockStatusIcon : public StatusIcon {
  public:
@@ -433,6 +449,15 @@ class GlicProfileMetricsFeaturesEnabledTest
     glic_test_env_.SetupProfile(profile());
   }
 
+ protected:
+  void SetEnablingDelegate(std::string country_code, std::string locale) {
+    TestingBrowserProcess::GetGlobal()
+        ->GetFeatures()
+        ->glic_global_enabling()
+        .UpdateStateForTesting(std::make_unique<TestEnablingDelegate>(
+            std::move(country_code), std::move(locale)));
+  }
+
  private:
   GlicUnitTestEnvironment glic_test_env_;
 };
@@ -545,6 +570,138 @@ TEST_F(GlicProfileMetricsFeaturesEnabledTest,
       optimization_guide::prefs::kGeminiSettings,
       std::to_underlying(
           optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+
+  ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreNotEligible);
+}
+
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreAnchoredAccountIneligible) {
+  SetGlicCapability(profile(), false);
+
+  const GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(profile());
+  ASSERT_TRUE(enablement.anchor_entrypoint_override_active);
+  ASSERT_TRUE(enablement.ShouldShowGlicButton());
+  ASSERT_FALSE(enablement.IsEnabled());
+
+  ExpectEntryPointImpressionLogged(
+      EntryPointStatus::kAfterFreAnchoredButIneligible);
+#if !BUILDFLAG(IS_ANDROID)
+  histogram_tester().ExpectTotalCount(
+      "Glic.OsEntrypoint.Settings.ShortcutStatus", 0);
+#endif
+
+  // Non-completed FRE profiles should not be recorded as anchored.
+  {
+    base::HistogramTester not_started_histograms;
+    GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
+        prefs::FreStatus::kNotStarted);
+    task_environment().FastForwardBy(base::Minutes(16));
+    not_started_histograms.ExpectUniqueSample(
+        "Glic.EntryPoint.Status", EntryPointStatus::kBeforeFreNotEligible, 1);
+  }
+  {
+    base::HistogramTester incomplete_histograms;
+    GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
+        prefs::FreStatus::kIncomplete);
+    task_environment().FastForwardBy(base::Minutes(16));
+    incomplete_histograms.ExpectUniqueSample(
+        "Glic.EntryPoint.Status", EntryPointStatus::kIncompleteFreNotEligible,
+        1);
+  }
+}
+
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreAnchoredCountryIneligible) {
+  base::test::ScopedFeatureList country_features;
+  country_features.InitAndEnableFeatureWithParameters(
+      features::kGlicCountryFiltering, {{"disabled_countries", "zz"}});
+  SetEnablingDelegate("zz", "en-us");
+
+  const GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(profile());
+  ASSERT_FALSE(enablement.allowed_by_country_filter);
+  ASSERT_TRUE(enablement.anchor_entrypoint_override_active);
+  ASSERT_TRUE(enablement.ShouldShowGlicButton());
+  ASSERT_FALSE(enablement.IsEnabled());
+
+  ExpectEntryPointImpressionLogged(
+      EntryPointStatus::kAfterFreAnchoredButIneligible);
+
+  base::HistogramTester not_started_histograms;
+  GlicKeyedService::Get(profile())->enabling().SetCompletedFre(
+      prefs::FreStatus::kNotStarted);
+  task_environment().FastForwardBy(base::Minutes(16));
+  not_started_histograms.ExpectUniqueSample(
+      "Glic.EntryPoint.Status", EntryPointStatus::kBeforeFreNotEligible, 1);
+}
+
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreAnchoredLocaleIneligible) {
+  base::test::ScopedFeatureList locale_features;
+  locale_features.InitAndEnableFeatureWithParameters(
+      features::kGlicLocaleFiltering, {{"disabled_locales", "en-zz"}});
+  SetEnablingDelegate("us", "en-zz");
+
+  ASSERT_FALSE(GlicEnabling::IsEnabledByGlobalCriteria());
+  ASSERT_TRUE(GlicEnabling::IsProfileEligible(profile()));
+  const GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(profile());
+  ASSERT_FALSE(enablement.allowed_by_locale_filter);
+  ASSERT_TRUE(enablement.anchor_entrypoint_override_active);
+  ASSERT_TRUE(enablement.ShouldShowGlicButton());
+  ASSERT_FALSE(enablement.IsEnabled());
+
+  ExpectEntryPointImpressionLogged(
+      EntryPointStatus::kAfterFreAnchoredButIneligible);
+}
+
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreAnchoredBlockedByAdmin) {
+  SetGlicCapability(profile(), false);
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+
+  const GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(profile());
+  ASSERT_TRUE(enablement.anchor_entrypoint_override_active);
+  ASSERT_FALSE(enablement.ShouldShowGlicButton());
+  ASSERT_FALSE(enablement.IsEnabled());
+
+  ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreNotEligible);
+}
+
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreAnchoredBlockedByRollout) {
+  base::test::ScopedFeatureList rollout_features;
+  rollout_features.InitWithFeatures(
+      {}, {features::kGlicRollout, features::kGlicTieredRollout});
+  SetGlicCapability(profile(), false);
+
+  const GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(profile());
+  ASSERT_FALSE(enablement.is_rolled_out);
+  ASSERT_TRUE(enablement.anchor_entrypoint_override_active);
+  ASSERT_FALSE(enablement.ShouldShowGlicButton());
+  ASSERT_FALSE(enablement.IsEnabled());
+
+  ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreNotEligible);
+}
+
+TEST_F(GlicProfileMetricsFeaturesEnabledTest,
+       ImpressionAfterFreAccountIneligibleWhenAnchorFlagDisabled) {
+  base::test::ScopedFeatureList anchor_features;
+  anchor_features.InitAndDisableFeature(
+      features::kGlicAnchorEntryPointForOnboardedUsers);
+  SetGlicCapability(profile(), false);
+
+  const GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(profile());
+  ASSERT_FALSE(enablement.anchor_entrypoint_override_active);
+  ASSERT_FALSE(enablement.ShouldShowGlicButton());
+  ASSERT_FALSE(enablement.IsEnabled());
 
   ExpectEntryPointImpressionLogged(EntryPointStatus::kAfterFreNotEligible);
 }

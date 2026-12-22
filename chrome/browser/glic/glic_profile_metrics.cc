@@ -36,14 +36,6 @@
 
 namespace glic {
 
-namespace {
-
-bool CheckFreStatus(GlicEnabling* enabling, prefs::FreStatus status) {
-  return enabling->GetCompletedFre() == status;
-}
-
-}  // namespace
-
 GlicProfileMetrics::GlicProfileMetrics(Profile* profile, GlicEnabling* enabling)
     : profile_(profile),
       enabling_(enabling),
@@ -193,12 +185,27 @@ void GlicProfileMetrics::OnResponseStopped(mojom::ResponseStopCause cause) {
 }
 
 void GlicProfileMetrics::OnImpressionTimerFired() {
-  if (!enabling_->IsAllowed()) {
+  const prefs::FreStatus fre_status = enabling_->GetCompletedFre();
+  const GlicEnabling::ProfileEnablement enablement =
+      GlicEnabling::EnablementForProfile(profile_);
+#if !BUILDFLAG(IS_ANDROID)
+  if (enablement.ShouldShowAnchoredGlicButton()) {
+    // Justification: Not split by provider: the OS buckets come from a
+    // browser-wide pref, so a per-provider histogram would report OS entry
+    // points for Gemini Enterprise profiles, which do not support them.
+    base::UmaHistogramEnumeration(
+        "Glic.EntryPoint.Status",
+        EntryPointStatus::kAfterFreAnchoredButIneligible);
+    return;
+  }
+#endif
+
+  if (!enablement.IsEnabled()) {
     EntryPointStatus impression;
-    if (CheckFreStatus(enabling_, prefs::FreStatus::kNotStarted)) {
+    if (fre_status == prefs::FreStatus::kNotStarted) {
       // Profile not eligible, and not started FRE
       impression = EntryPointStatus::kBeforeFreNotEligible;
-    } else if (CheckFreStatus(enabling_, prefs::FreStatus::kIncomplete)) {
+    } else if (fre_status == prefs::FreStatus::kIncomplete) {
       // Profile not eligible, started but not completed FRE
       impression = EntryPointStatus::kIncompleteFreNotEligible;
     } else {
@@ -213,7 +220,7 @@ void GlicProfileMetrics::OnImpressionTimerFired() {
   }
 
   // Profile eligible, has not started FRE
-  if (CheckFreStatus(enabling_, prefs::FreStatus::kNotStarted)) {
+  if (fre_status == prefs::FreStatus::kNotStarted) {
     // Justification: See the first Glic.EntryPoint.Status call above.
     base::UmaHistogramEnumeration("Glic.EntryPoint.Status",
                                   EntryPointStatus::kBeforeFreAndEligible);
@@ -221,7 +228,7 @@ void GlicProfileMetrics::OnImpressionTimerFired() {
   }
 
   // Profile eligible, started but not completed FRE
-  if (CheckFreStatus(enabling_, prefs::FreStatus::kIncomplete)) {
+  if (fre_status == prefs::FreStatus::kIncomplete) {
     // Justification: See the first Glic.EntryPoint.Status call above.
     base::UmaHistogramEnumeration("Glic.EntryPoint.Status",
                                   EntryPointStatus::kIncompleteFreAndEligible);
@@ -230,40 +237,34 @@ void GlicProfileMetrics::OnImpressionTimerFired() {
 
   // Profile eligible and completed FRE
   EntryPointStatus impression;
-  auto enablement = GlicEnabling::EnablementForProfile(profile_);
-  if (enablement.anchor_entrypoint_override_active) {
-    impression = EntryPointStatus::kAfterFreAnchoredButIneligible;
-  } else {
 #if BUILDFLAG(IS_ANDROID)
-    bool is_bottom_bar_enabled = false;
-    bool is_mtb_enabled = false;
-    GlicKeyedService* service = GlicKeyedService::Get(profile_);
-    if (service) {
-      is_bottom_bar_enabled = service->IsBottomBarEnabled();
-      if (!is_bottom_bar_enabled) {
-        is_mtb_enabled = service->IsGlicShortcutActive();
-      }
+  bool is_bottom_bar_enabled = false;
+  bool is_mtb_enabled = false;
+  GlicKeyedService* service = GlicKeyedService::Get(profile_);
+  if (service) {
+    is_bottom_bar_enabled = service->IsBottomBarEnabled();
+    if (!is_bottom_bar_enabled) {
+      is_mtb_enabled = service->IsGlicShortcutActive();
     }
-    if (is_mtb_enabled || is_bottom_bar_enabled) {
-      impression = EntryPointStatus::kAfterFreBrowserOnly;
-    } else {
-      impression = EntryPointStatus::kAfterFreThreeDotOnly;
-    }
-#else
-    bool is_os_entrypoint_enabled =
-        g_browser_process->local_state()->GetBoolean(
-            prefs::kGlicLauncherEnabled);
-    if (is_pinned_ && is_os_entrypoint_enabled) {
-      impression = EntryPointStatus::kAfterFreBrowserAndOs;
-    } else if (is_pinned_) {
-      impression = EntryPointStatus::kAfterFreBrowserOnly;
-    } else if (is_os_entrypoint_enabled) {
-      impression = EntryPointStatus::kAfterFreOsOnly;
-    } else {
-      impression = EntryPointStatus::kAfterFreThreeDotOnly;
-    }
-#endif
   }
+  if (is_mtb_enabled || is_bottom_bar_enabled) {
+    impression = EntryPointStatus::kAfterFreBrowserOnly;
+  } else {
+    impression = EntryPointStatus::kAfterFreThreeDotOnly;
+  }
+#else
+  bool is_os_entrypoint_enabled =
+      g_browser_process->local_state()->GetBoolean(prefs::kGlicLauncherEnabled);
+  if (is_pinned_ && is_os_entrypoint_enabled) {
+    impression = EntryPointStatus::kAfterFreBrowserAndOs;
+  } else if (is_pinned_) {
+    impression = EntryPointStatus::kAfterFreBrowserOnly;
+  } else if (is_os_entrypoint_enabled) {
+    impression = EntryPointStatus::kAfterFreOsOnly;
+  } else {
+    impression = EntryPointStatus::kAfterFreThreeDotOnly;
+  }
+#endif
   // TODO(b/520136927): Remove V1 (along with its only Android callers,
   // GlicKeyedService::IsGlicShortcutActive and IsBottomBarEnabled) once
   // consumers migrate to Glic{GlicProvider}.EntryPoint.Status2 in
