@@ -2213,7 +2213,7 @@ TEST_F(HoldingSpaceKeyedServiceTest, AddArcDownloadItem) {
   auto* arc_file_system_bridge =
       arc::ArcFileSystemBridge::GetForBrowserContext(profile);
   ASSERT_TRUE(arc_file_system_bridge);
-  arc_file_system_bridge->OnMediaStoreUriAdded(
+  arc_file_system_bridge->GetFileSystemHostForTesting()->OnMediaStoreUriAdded(
       GURL("uri"), arc::mojom::MediaStoreMetadata::NewDownload(
                        arc::mojom::MediaStoreDownloadMetadata::New(
                            /*display_name=*/file_path.BaseName().value(),

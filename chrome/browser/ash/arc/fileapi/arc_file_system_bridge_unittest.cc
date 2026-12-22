@@ -153,9 +153,13 @@ class ArcFileSystemBridgeTest : public testing::Test {
   }
 
  protected:
+  mojom::FileSystemHost* file_system_host() {
+    return arc_file_system_bridge_->GetFileSystemHostForTesting();
+  }
+
   bool CreateMoniker(fusebox::Moniker* moniker) {
     base::test::TestFuture<const std::optional<fusebox::Moniker>&> future;
-    arc_file_system_bridge_->CreateMoniker(
+    file_system_host()->CreateMoniker(
         EncodeToChromeContentProviderUrl(test_url_),
         /*read_only=*/true, future.GetCallback());
     if (!future.Get().has_value()) {
@@ -167,7 +171,7 @@ class ArcFileSystemBridgeTest : public testing::Test {
 
   bool DestroyMoniker(const fusebox::Moniker moniker) {
     base::test::TestFuture<bool> future;
-    arc_file_system_bridge_->DestroyMoniker(moniker, future.GetCallback());
+    file_system_host()->DestroyMoniker(moniker, future.GetCallback());
     return future.Get();
   }
 
@@ -191,8 +195,8 @@ class ArcFileSystemBridgeTest : public testing::Test {
   std::optional<fusebox::Moniker> CreateMonikerForUrl(const GURL& url,
                                                       bool read_only) {
     base::test::TestFuture<const std::optional<fusebox::Moniker>&> future;
-    arc_file_system_bridge_->CreateMoniker(
-        EncodeToChromeContentProviderUrl(url), read_only, future.GetCallback());
+    file_system_host()->CreateMoniker(EncodeToChromeContentProviderUrl(url),
+                                      read_only, future.GetCallback());
     return future.Get();
   }
 
@@ -235,7 +239,7 @@ class ArcFileSystemBridgeTest : public testing::Test {
 
 TEST_F(ArcFileSystemBridgeTest, GetFileName) {
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetFileName(
+  file_system_host()->GetFileName(
       EncodeToChromeContentProviderUrl(test_url_).spec(),
       base::BindLambdaForTesting([&](const std::optional<std::string>& result) {
         run_loop.Quit();
@@ -253,7 +257,7 @@ TEST_F(ArcFileSystemBridgeTest, GetFileNameNonASCII) {
   const GURL url("externalfile:" + mount_point_name_ + "/" + filename);
 
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetFileName(
+  file_system_host()->GetFileName(
       EncodeToChromeContentProviderUrl(url).spec(),
       base::BindLambdaForTesting([&](const std::optional<std::string>& result) {
         run_loop.Quit();
@@ -269,7 +273,7 @@ TEST_F(ArcFileSystemBridgeTest, GetFileNameLockIcon) {
   const GURL url("externalfile:" + mount_point_name_ + "/%F0%9F%94%92");
 
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetFileName(
+  file_system_host()->GetFileName(
       EncodeToChromeContentProviderUrl(url).spec(),
       base::BindLambdaForTesting([&](const std::optional<std::string>& result) {
         run_loop.Quit();
@@ -284,7 +288,7 @@ TEST_F(ArcFileSystemBridgeTest, GetFileNameEscapedPathSeparator) {
   const GURL url("externalfile:" + mount_point_name_ + "/foo%2F");
 
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetFileName(
+  file_system_host()->GetFileName(
       EncodeToChromeContentProviderUrl(url).spec(),
       base::BindLambdaForTesting([&](const std::optional<std::string>& result) {
         run_loop.Quit();
@@ -295,7 +299,7 @@ TEST_F(ArcFileSystemBridgeTest, GetFileNameEscapedPathSeparator) {
 
 TEST_F(ArcFileSystemBridgeTest, GetFileSize) {
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetFileSize(
+  file_system_host()->GetFileSize(
       EncodeToChromeContentProviderUrl(test_url_).spec(),
       base::BindLambdaForTesting([&](int64_t result) {
         EXPECT_EQ(kTestFileSize, result);
@@ -309,7 +313,7 @@ TEST_F(ArcFileSystemBridgeTest, GetLastModified) {
   ASSERT_TRUE(base::Time::FromUTCString(kTestFileLastModified, &expected));
 
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetLastModified(
+  file_system_host()->GetLastModified(
       EncodeToChromeContentProviderUrl(test_url_),
       base::BindLambdaForTesting([&](const std::optional<base::Time> result) {
         ASSERT_TRUE(result.has_value());
@@ -321,7 +325,7 @@ TEST_F(ArcFileSystemBridgeTest, GetLastModified) {
 
 TEST_F(ArcFileSystemBridgeTest, GetFileType) {
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetFileType(
+  file_system_host()->GetFileType(
       EncodeToChromeContentProviderUrl(test_url_).spec(),
       base::BindLambdaForTesting([&](const std::optional<std::string>& result) {
         ASSERT_TRUE(result.has_value());
@@ -341,7 +345,7 @@ TEST_F(ArcFileSystemBridgeTest, GetVirtualFileId) {
 
   // GetVirtualFileId().
   base::RunLoop run_loop;
-  arc_file_system_bridge_->GetVirtualFileId(
+  file_system_host()->GetVirtualFileId(
       EncodeToChromeContentProviderUrl(test_url_).spec(),
       base::BindLambdaForTesting([&](const std::optional<std::string>& id) {
         ASSERT_NE(std::nullopt, id);
@@ -373,7 +377,7 @@ TEST_F(ArcFileSystemBridgeTest, OpenFileToRead) {
 
   // OpenFileToRead().
   base::RunLoop run_loop;
-  arc_file_system_bridge_->OpenFileToRead(
+  file_system_host()->OpenFileToRead(
       EncodeToChromeContentProviderUrl(test_url_).spec(),
       base::BindLambdaForTesting([&](mojo::PlatformHandle result) {
         EXPECT_TRUE(result.is_valid());
@@ -703,7 +707,7 @@ TEST_F(ArcFileSystemBridgeTest, PropagatesOnMediaStoreUriAddedEvents) {
                                    testing::Eq(testing::ByRef(*metadata))));
 
   // Simulate an `OnMediaStoreUriAdded()` event from ARC.
-  arc_file_system_bridge_->OnMediaStoreUriAdded(uri, mojo::Clone(metadata));
+  file_system_host()->OnMediaStoreUriAdded(uri, mojo::Clone(metadata));
 }
 
 TEST_F(ArcFileSystemBridgeTest,
@@ -735,8 +739,7 @@ TEST_F(ArcFileSystemBridgeTest,
             /*relative_path=*/base::FilePath("Download/")));
 
     // Simulate an `OnMediaStoreUriAdded()` event from ARC.
-    arc_file_system_bridge_->OnMediaStoreUriAdded(GURL("uri"),
-                                                  std::move(metadata));
+    file_system_host()->OnMediaStoreUriAdded(GURL("uri"), std::move(metadata));
   }
 }
 
@@ -777,8 +780,8 @@ TEST_F(ArcFileSystemBridgeTest, OpenFileToReadOnArcVmRequiresSharedPath) {
   // 1. Without sharing the path, OpenFileToRead should fail.
   {
     base::test::TestFuture<mojo::PlatformHandle> future;
-    arc_file_system_bridge_->OpenFileToRead(chrome_content_provider_url.spec(),
-                                            future.GetCallback());
+    file_system_host()->OpenFileToRead(chrome_content_provider_url.spec(),
+                                       future.GetCallback());
     EXPECT_FALSE(future.Get().is_valid());
   }
 
@@ -789,8 +792,8 @@ TEST_F(ArcFileSystemBridgeTest, OpenFileToReadOnArcVmRequiresSharedPath) {
   // 3. With sharing the path, OpenFileToRead should succeed.
   {
     base::test::TestFuture<mojo::PlatformHandle> future;
-    arc_file_system_bridge_->OpenFileToRead(chrome_content_provider_url.spec(),
-                                            future.GetCallback());
+    file_system_host()->OpenFileToRead(chrome_content_provider_url.spec(),
+                                       future.GetCallback());
     EXPECT_TRUE(future.Get().is_valid());
   }
 
@@ -817,7 +820,7 @@ TEST_F(ArcFileSystemBridgeTest, OnFileSelectorEventRejectedOnNonTestImage) {
 
   log.StartCapturingLogs();
   base::test::TestFuture<void> future;
-  arc_file_system_bridge_->OnFileSelectorEvent(
+  file_system_host()->OnFileSelectorEvent(
       CreateFileSelectorEvent(kUnknownTaskId), future.GetCallback());
   EXPECT_TRUE(future.Wait());
   log.StopCapturingLogs();
@@ -839,7 +842,7 @@ TEST_F(ArcFileSystemBridgeTest, OnFileSelectorEventForwardedOnTestImage) {
 
   log.StartCapturingLogs();
   base::test::TestFuture<void> future;
-  arc_file_system_bridge_->OnFileSelectorEvent(
+  file_system_host()->OnFileSelectorEvent(
       CreateFileSelectorEvent(kUnknownTaskId), future.GetCallback());
   EXPECT_TRUE(future.Wait());
   log.StopCapturingLogs();
@@ -868,8 +871,8 @@ TEST_F(ArcFileSystemBridgeTest, GetFileSelectorElementsRejectedOnNonTestImage) {
 
   log.StartCapturingLogs();
   base::test::TestFuture<mojom::FileSelectorElementsPtr> future;
-  arc_file_system_bridge_->GetFileSelectorElements(std::move(request),
-                                                   future.GetCallback());
+  file_system_host()->GetFileSelectorElements(std::move(request),
+                                              future.GetCallback());
   mojom::FileSelectorElementsPtr elements = future.Take();
   log.StopCapturingLogs();
 
@@ -896,8 +899,8 @@ TEST_F(ArcFileSystemBridgeTest, GetFileSelectorElementsForwardedOnTestImage) {
 
   log.StartCapturingLogs();
   base::test::TestFuture<mojom::FileSelectorElementsPtr> future;
-  arc_file_system_bridge_->GetFileSelectorElements(std::move(request),
-                                                   future.GetCallback());
+  file_system_host()->GetFileSelectorElements(std::move(request),
+                                              future.GetCallback());
   mojom::FileSelectorElementsPtr elements = future.Take();
   log.StopCapturingLogs();
 

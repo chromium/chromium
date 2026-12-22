@@ -9,11 +9,19 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 
+#include <list>
+#include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/check.h"
+#include "base/check_op.h"
+#include "base/files/file_path.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/memory/weak_ptr.h"
 #include "base/no_destructor.h"
 #include "base/posix/eintr_wrapper.h"
 #include "base/strings/escape.h"
@@ -49,6 +57,7 @@
 #include "mojo/public/cpp/platform/platform_handle.h"
 #include "storage/browser/file_system/external_mount_points.h"
 #include "storage/browser/file_system/file_system_context.h"
+#include "storage/browser/file_system/file_system_operation.h"
 #include "storage/browser/file_system/file_system_operation_runner.h"
 #include "storage/browser/file_system/file_system_url.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -169,93 +178,149 @@ class ArcFileSystemBridgeFactory
 
 }  // namespace
 
-// Forwards mojom::FileSystemHost IPCs to ArcFileSystemBridge so
+// Implements mojom::FileSystemHost IPC handling for ArcFileSystemBridge so
 // arc_file_system_bridge.h does not have to include file_system.mojom.h.
-// TODO(jamescook): Move the mojom::FileSystemHost method implementations into
-// this class instead of forwarding back to ArcFileSystemBridge.
 class ArcFileSystemBridge::FileSystemHostImpl final
     : public mojom::FileSystemHost {
  public:
-  explicit FileSystemHostImpl(ArcFileSystemBridge* bridge) : bridge_(bridge) {
+  FileSystemHostImpl(ArcFileSystemBridge* bridge,
+                     content::BrowserContext* context)
+      : bridge_(bridge),
+        profile_(Profile::FromBrowserContext(context)),
+        max_number_of_shared_monikers_(kMaxNumberOfSharedMonikers),
+        select_files_handlers_manager_(
+            std::make_unique<ArcSelectFilesHandlersManager>(context)) {
     CHECK(bridge_);
   }
   FileSystemHostImpl(const FileSystemHostImpl&) = delete;
   FileSystemHostImpl& operator=(const FileSystemHostImpl&) = delete;
-  ~FileSystemHostImpl() override = default;
+  ~FileSystemHostImpl() override {
+    auto* fusebox_server = fusebox::Server::GetInstance();
+    if (fusebox_server) {
+      for (const auto& [moniker, _] : shared_monikers_) {
+        fusebox_server->DestroyMoniker(moniker);
+      }
+    }
+  }
+
+  bool HandleReadRequest(const std::string& id,
+                         int64_t offset,
+                         int64_t size,
+                         base::ScopedFD pipe_write_end);
+  bool HandleIdReleased(const std::string& id);
+  void OnConnectionClosed();
+  void SetMaxNumberOfSharedMonikers(size_t value);
 
   // mojom::FileSystemHost:
   void GetFileName(const std::string& url,
-                   GetFileNameCallback callback) override {
-    bridge_->GetFileName(url, std::move(callback));
-  }
+                   GetFileNameCallback callback) override;
   void GetFileSize(const std::string& url,
-                   GetFileSizeCallback callback) override {
-    bridge_->GetFileSize(url, std::move(callback));
-  }
+                   GetFileSizeCallback callback) override;
   void GetLastModified(const GURL& url,
-                       GetLastModifiedCallback callback) override {
-    bridge_->GetLastModified(url, std::move(callback));
-  }
+                       GetLastModifiedCallback callback) override;
   void GetFileType(const std::string& url,
-                   GetFileTypeCallback callback) override {
-    bridge_->GetFileType(url, std::move(callback));
-  }
+                   GetFileTypeCallback callback) override;
   void OnDocumentChanged(int64_t watcher_id,
-                         storage::WatcherManager::ChangeType type) override {
-    bridge_->OnDocumentChanged(watcher_id, type);
-  }
-  void OnRootsChanged() override { bridge_->OnRootsChanged(); }
+                         storage::WatcherManager::ChangeType type) override;
+  void OnRootsChanged() override;
   void GetVirtualFileId(const std::string& url,
-                        GetVirtualFileIdCallback callback) override {
-    bridge_->GetVirtualFileId(url, std::move(callback));
-  }
+                        GetVirtualFileIdCallback callback) override;
   void HandleIdReleased(const std::string& id,
-                        HandleIdReleasedCallback callback) override {
-    bridge_->HandleIdReleased(id, std::move(callback));
-  }
+                        HandleIdReleasedCallback callback) override;
   void OpenFileToRead(const std::string& url,
-                      OpenFileToReadCallback callback) override {
-    bridge_->OpenFileToRead(url, std::move(callback));
-  }
+                      OpenFileToReadCallback callback) override;
   void SelectFiles(mojom::SelectFilesRequestPtr request,
-                   SelectFilesCallback callback) override {
-    bridge_->SelectFiles(std::move(request), std::move(callback));
-  }
+                   SelectFilesCallback callback) override;
   void OnFileSelectorEvent(mojom::FileSelectorEventPtr event,
-                           OnFileSelectorEventCallback callback) override {
-    bridge_->OnFileSelectorEvent(std::move(event), std::move(callback));
-  }
+                           OnFileSelectorEventCallback callback) override;
   void GetFileSelectorElements(
       mojom::GetFileSelectorElementsRequestPtr request,
-      GetFileSelectorElementsCallback callback) override {
-    bridge_->GetFileSelectorElements(std::move(request), std::move(callback));
-  }
+      GetFileSelectorElementsCallback callback) override;
   void OnMediaStoreUriAdded(const GURL& uri,
-                            mojom::MediaStoreMetadataPtr metadata) override {
-    bridge_->OnMediaStoreUriAdded(uri, std::move(metadata));
-  }
+                            mojom::MediaStoreMetadataPtr metadata) override;
   void CreateMoniker(const GURL& content_uri,
                      bool read_only,
-                     CreateMonikerCallback callback) override {
-    bridge_->CreateMoniker(content_uri, read_only, std::move(callback));
-  }
+                     CreateMonikerCallback callback) override;
   void DestroyMoniker(const fusebox::Moniker& moniker,
-                      DestroyMonikerCallback callback) override {
-    bridge_->DestroyMoniker(moniker, std::move(callback));
-  }
+                      DestroyMonikerCallback callback) override;
 
  private:
+  using GenerateVirtualFileIdCallback =
+      base::OnceCallback<void(const std::optional<std::string>& id)>;
+
+  // Used to implement GetFileSize().
+  void GetFileSizeInternal(const GURL& url_decoded,
+                           GetFileSizeCallback callback);
+
+  // Used to implement GetFileSize() and GetLastModified().
+  void GetMetadata(const GURL& url_decoded,
+                   storage::FileSystemOperation::GetMetadataFieldSet flags,
+                   storage::FileSystemOperation::GetMetadataCallback callback);
+
+  // Used to implement GetVirtualFileId().
+  void GetVirtualFileIdInternal(const GURL& url_decoded,
+                                GetVirtualFileIdCallback callback);
+
+  // Used to implement GetVirtualFileId().
+  void GenerateVirtualFileId(const GURL& url_decoded,
+                             GenerateVirtualFileIdCallback callback,
+                             int64_t size);
+
+  // Used to implement GetVirtualFileId().
+  void OnGenerateVirtualFileId(const GURL& url_decoded,
+                               GenerateVirtualFileIdCallback callback,
+                               const std::optional<std::string>& id);
+
+  // Used to implement OpenFileToRead().
+  void OpenFileById(const GURL& url_decoded,
+                    OpenFileToReadCallback callback,
+                    const std::optional<std::string>& id);
+
+  // Used to implement OpenFileToRead().
+  void OnOpenFileById(const GURL& url_decoded,
+                      OpenFileToReadCallback callback,
+                      const std::string& id,
+                      base::ScopedFD fd);
+
+  // Called from CreateMoniker() after sharing the new Moniker's path with
+  // ARCVM.
+  void OnShareMonikerPath(CreateMonikerCallback callback,
+                          const fusebox::Moniker& moniker,
+                          const base::FilePath& path,
+                          bool success,
+                          const std::string& failure_reason);
+
+  // Returns true if it's OK to allow ARC apps to read the given URL.
+  bool IsUrlAllowed(const GURL& url);
+
+  // Called when FileStreamForwarder completes read request.
+  void OnReadRequestCompleted(const std::string& id,
+                              std::list<FileStreamForwarderPtr>::iterator it,
+                              bool result);
+
   const raw_ptr<ArcFileSystemBridge> bridge_;
+  const raw_ptr<Profile> profile_;
+
+  // Map from file descriptor IDs to requested URLs.
+  std::map<std::string, GURL> id_to_url_;
+
+  // Set of Fusebox Monikers currently shared with ARC, associated with distinct
+  // indices that indicate the order of creation (smaller is older).
+  std::map<fusebox::Moniker, int> shared_monikers_;
+  std::map<int, fusebox::Moniker> moniker_indices_;
+  size_t max_number_of_shared_monikers_;
+
+  std::list<FileStreamForwarderPtr> file_stream_forwarders_;
+
+  std::unique_ptr<ArcSelectFilesHandlersManager> select_files_handlers_manager_;
+
+  base::WeakPtrFactory<FileSystemHostImpl> weak_ptr_factory_{this};
 };
 
 ArcFileSystemBridge::ArcFileSystemBridge(content::BrowserContext* context,
                                          ArcBridgeService* bridge_service)
-    : profile_(Profile::FromBrowserContext(context)),
-      bridge_service_(bridge_service),
-      max_number_of_shared_monikers_(kMaxNumberOfSharedMonikers),
-      select_files_handlers_manager_(
-          std::make_unique<ArcSelectFilesHandlersManager>(context)),
-      file_system_host_(std::make_unique<FileSystemHostImpl>(this)) {
+    : bridge_service_(bridge_service),
+      file_system_host_(std::make_unique<FileSystemHostImpl>(this, context)) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   bridge_service_->file_system()->SetHost(file_system_host_.get());
   bridge_service_->file_system()->AddObserver(this);
@@ -265,12 +330,6 @@ ArcFileSystemBridge::~ArcFileSystemBridge() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   bridge_service_->file_system()->RemoveObserver(this);
   bridge_service_->file_system()->SetHost(nullptr);
-  auto* fusebox_server = fusebox::Server::GetInstance();
-  if (fusebox_server) {
-    for (const auto& [moniker, _] : shared_monikers_) {
-      fusebox_server->DestroyMoniker(moniker);
-    }
-  }
 }
 
 // static
@@ -302,8 +361,13 @@ void ArcFileSystemBridge::RemoveObserver(Observer* observer) {
   observer_list_.RemoveObserver(observer);
 }
 
-void ArcFileSystemBridge::GetFileName(const std::string& url,
-                                      GetFileNameCallback callback) {
+mojom::FileSystemHost* ArcFileSystemBridge::GetFileSystemHostForTesting() {
+  return file_system_host_.get();
+}
+
+void ArcFileSystemBridge::FileSystemHostImpl::GetFileName(
+    const std::string& url,
+    GetFileNameCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   GURL url_decoded = DecodeFromChromeContentProviderUrl(GURL(url));
   std::string unescaped_file_name;
@@ -320,8 +384,9 @@ void ArcFileSystemBridge::GetFileName(const std::string& url,
   std::move(callback).Run(unescaped_file_name);
 }
 
-void ArcFileSystemBridge::GetFileSize(const std::string& url,
-                                      GetFileSizeCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::GetFileSize(
+    const std::string& url,
+    GetFileSizeCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   GURL url_decoded = DecodeFromChromeContentProviderUrl(GURL(url));
   if (url_decoded.is_empty() || !IsUrlAllowed(url_decoded)) {
@@ -333,8 +398,9 @@ void ArcFileSystemBridge::GetFileSize(const std::string& url,
   GetFileSizeInternal(url_decoded, std::move(callback));
 }
 
-void ArcFileSystemBridge::GetFileSizeInternal(const GURL& url_decoded,
-                                              GetFileSizeCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::GetFileSizeInternal(
+    const GURL& url_decoded,
+    GetFileSizeCallback callback) {
   GetMetadata(url_decoded,
               {storage::FileSystemOperation::GetMetadataField::kIsDirectory,
                storage::FileSystemOperation::GetMetadataField::kSize},
@@ -348,8 +414,9 @@ void ArcFileSystemBridge::GetFileSizeInternal(const GURL& url_decoded,
               }).Then(std::move(callback)));
 }
 
-void ArcFileSystemBridge::GetLastModified(const GURL& url,
-                                          GetLastModifiedCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::GetLastModified(
+    const GURL& url,
+    GetLastModifiedCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   GURL url_decoded = DecodeFromChromeContentProviderUrl(url);
   if (url_decoded.is_empty() || !IsUrlAllowed(url_decoded)) {
@@ -370,7 +437,7 @@ void ArcFileSystemBridge::GetLastModified(const GURL& url,
               }).Then(std::move(callback)));
 }
 
-void ArcFileSystemBridge::GetMetadata(
+void ArcFileSystemBridge::FileSystemHostImpl::GetMetadata(
     const GURL& url_decoded,
     storage::FileSystemOperation::GetMetadataFieldSet flags,
     storage::FileSystemOperation::GetMetadataCallback callback) {
@@ -383,8 +450,9 @@ void ArcFileSystemBridge::GetMetadata(
                                 file_system_url, flags, std::move(callback)));
 }
 
-void ArcFileSystemBridge::GetFileType(const std::string& url,
-                                      GetFileTypeCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::GetFileType(
+    const std::string& url,
+    GetFileTypeCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   GURL url_decoded = DecodeFromChromeContentProviderUrl(GURL(url));
   if (url_decoded.is_empty() || !IsUrlAllowed(url_decoded)) {
@@ -403,24 +471,25 @@ void ArcFileSystemBridge::GetFileType(const std::string& url,
       }).Then(std::move(callback)));
 }
 
-void ArcFileSystemBridge::OnDocumentChanged(
+void ArcFileSystemBridge::FileSystemHostImpl::OnDocumentChanged(
     int64_t watcher_id,
     storage::WatcherManager::ChangeType type) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  for (auto& observer : observer_list_) {
+  for (auto& observer : bridge_->observer_list_) {
     observer.OnDocumentChanged(watcher_id, type);
   }
 }
 
-void ArcFileSystemBridge::OnRootsChanged() {
+void ArcFileSystemBridge::FileSystemHostImpl::OnRootsChanged() {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  for (auto& observer : observer_list_) {
+  for (auto& observer : bridge_->observer_list_) {
     observer.OnRootsChanged();
   }
 }
 
-void ArcFileSystemBridge::GetVirtualFileId(const std::string& url,
-                                           GetVirtualFileIdCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::GetVirtualFileId(
+    const std::string& url,
+    GetVirtualFileIdCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   GURL url_decoded = DecodeFromChromeContentProviderUrl(GURL(url));
   if (url_decoded.is_empty() || !IsUrlAllowed(url_decoded)) {
@@ -432,13 +501,15 @@ void ArcFileSystemBridge::GetVirtualFileId(const std::string& url,
   GetVirtualFileIdInternal(url_decoded, std::move(callback));
 }
 
-void ArcFileSystemBridge::HandleIdReleased(const std::string& id,
-                                           HandleIdReleasedCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::HandleIdReleased(
+    const std::string& id,
+    HandleIdReleasedCallback callback) {
   std::move(callback).Run(HandleIdReleased(id));
 }
 
-void ArcFileSystemBridge::OpenFileToRead(const std::string& url,
-                                         OpenFileToReadCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::OpenFileToRead(
+    const std::string& url,
+    OpenFileToReadCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   GURL url_decoded = DecodeFromChromeContentProviderUrl(GURL(url));
   if (url_decoded.is_empty() || !IsUrlAllowed(url_decoded)) {
@@ -448,12 +519,12 @@ void ArcFileSystemBridge::OpenFileToRead(const std::string& url,
   }
 
   base::FilePath fs_path =
-      GetLinuxVFSPathFromExternalFileURL(profile_, url_decoded);
+      bridge_->GetLinuxVFSPathFromExternalFileURL(profile_, url_decoded);
   // If the URL represents a file on a virtual (Chrome-only, e.g., FSP,
   // MTP) filesystem, use VirtualFileProvider instead.
   if (fs_path.empty()) {
     GetVirtualFileIdInternal(
-        url_decoded, base::BindOnce(&ArcFileSystemBridge::OpenFileById,
+        url_decoded, base::BindOnce(&FileSystemHostImpl::OpenFileById,
                                     weak_ptr_factory_.GetWeakPtr(), url_decoded,
                                     std::move(callback)));
     return;
@@ -464,24 +535,25 @@ void ArcFileSystemBridge::OpenFileToRead(const std::string& url,
       base::BindOnce(&OpenVFSFileToRead, fs_path), std::move(callback));
 }
 
-void ArcFileSystemBridge::GetVirtualFileIdInternal(
+void ArcFileSystemBridge::FileSystemHostImpl::GetVirtualFileIdInternal(
     const GURL& url_decoded,
     GetVirtualFileIdCallback callback) {
   GetFileSizeInternal(
-      url_decoded, base::BindOnce(&ArcFileSystemBridge::GenerateVirtualFileId,
+      url_decoded, base::BindOnce(&FileSystemHostImpl::GenerateVirtualFileId,
                                   weak_ptr_factory_.GetWeakPtr(), url_decoded,
                                   std::move(callback)));
 }
 
-void ArcFileSystemBridge::SelectFiles(mojom::SelectFilesRequestPtr request,
-                                      SelectFilesCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::SelectFiles(
+    mojom::SelectFilesRequestPtr request,
+    SelectFilesCallback callback) {
   select_files_handlers_manager_->SelectFiles(std::move(request),
                                               std::move(callback));
 }
 
-void ArcFileSystemBridge::OnFileSelectorEvent(
+void ArcFileSystemBridge::FileSystemHostImpl::OnFileSelectorEvent(
     mojom::FileSelectorEventPtr event,
-    ArcFileSystemBridge::OnFileSelectorEventCallback callback) {
+    OnFileSelectorEventCallback callback) {
   if (!IsTestImageBuild()) {
     LOG(ERROR) << "OnFileSelectorEvent is only allowed under test conditions";
     std::move(callback).Run();
@@ -491,7 +563,7 @@ void ArcFileSystemBridge::OnFileSelectorEvent(
                                                       std::move(callback));
 }
 
-void ArcFileSystemBridge::GetFileSelectorElements(
+void ArcFileSystemBridge::FileSystemHostImpl::GetFileSelectorElements(
     mojom::GetFileSelectorElementsRequestPtr request,
     GetFileSelectorElementsCallback callback) {
   if (!IsTestImageBuild()) {
@@ -504,7 +576,7 @@ void ArcFileSystemBridge::GetFileSelectorElements(
                                                           std::move(callback));
 }
 
-void ArcFileSystemBridge::OnMediaStoreUriAdded(
+void ArcFileSystemBridge::FileSystemHostImpl::OnMediaStoreUriAdded(
     const GURL& uri,
     mojom::MediaStoreMetadataPtr metadata) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
@@ -520,14 +592,15 @@ void ArcFileSystemBridge::OnMediaStoreUriAdded(
     return;
   }
 
-  for (auto& observer : observer_list_) {
+  for (auto& observer : bridge_->observer_list_) {
     observer.OnMediaStoreUriAdded(uri, *metadata);
   }
 }
 
-void ArcFileSystemBridge::CreateMoniker(const GURL& content_uri,
-                                        bool read_only,
-                                        CreateMonikerCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::CreateMoniker(
+    const GURL& content_uri,
+    bool read_only,
+    CreateMonikerCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   const GURL url_decoded = DecodeFromChromeContentProviderUrl(content_uri);
@@ -589,12 +662,12 @@ void ArcFileSystemBridge::CreateMoniker(const GURL& content_uri,
   guest_os::GuestOsSharePathFactory::GetForProfile(profile_)->SharePath(
       kArcVmName, vm_info->seneschal_server_handle(),
       base::FilePath(fusebox::MonikerMap::GetFilename(moniker)),
-      base::BindOnce(&ArcFileSystemBridge::OnShareMonikerPath,
+      base::BindOnce(&FileSystemHostImpl::OnShareMonikerPath,
                      weak_ptr_factory_.GetWeakPtr(), std::move(callback),
                      moniker));
 }
 
-void ArcFileSystemBridge::OnShareMonikerPath(
+void ArcFileSystemBridge::FileSystemHostImpl::OnShareMonikerPath(
     CreateMonikerCallback callback,
     const fusebox::Moniker& moniker,
     const base::FilePath& path,
@@ -610,8 +683,9 @@ void ArcFileSystemBridge::OnShareMonikerPath(
   std::move(callback).Run(moniker);
 }
 
-void ArcFileSystemBridge::DestroyMoniker(const fusebox::Moniker& moniker,
-                                         DestroyMonikerCallback callback) {
+void ArcFileSystemBridge::FileSystemHostImpl::DestroyMoniker(
+    const fusebox::Moniker& moniker,
+    DestroyMonikerCallback callback) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   const auto iter = shared_monikers_.find(moniker);
@@ -639,7 +713,7 @@ void ArcFileSystemBridge::DestroyMoniker(const fusebox::Moniker& moniker,
   std::move(callback).Run(true);
 }
 
-void ArcFileSystemBridge::GenerateVirtualFileId(
+void ArcFileSystemBridge::FileSystemHostImpl::GenerateVirtualFileId(
     const GURL& url_decoded,
     GenerateVirtualFileIdCallback callback,
     int64_t size) {
@@ -650,12 +724,12 @@ void ArcFileSystemBridge::GenerateVirtualFileId(
     return;
   }
   ash::VirtualFileProviderClient::Get()->GenerateVirtualFileId(
-      size, base::BindOnce(&ArcFileSystemBridge::OnGenerateVirtualFileId,
+      size, base::BindOnce(&FileSystemHostImpl::OnGenerateVirtualFileId,
                            weak_ptr_factory_.GetWeakPtr(), url_decoded,
                            std::move(callback)));
 }
 
-void ArcFileSystemBridge::OnGenerateVirtualFileId(
+void ArcFileSystemBridge::FileSystemHostImpl::OnGenerateVirtualFileId(
     const GURL& url_decoded,
     GenerateVirtualFileIdCallback callback,
     const std::optional<std::string>& id) {
@@ -667,9 +741,10 @@ void ArcFileSystemBridge::OnGenerateVirtualFileId(
   std::move(callback).Run(std::move(id));
 }
 
-void ArcFileSystemBridge::OpenFileById(const GURL& url_decoded,
-                                       OpenFileToReadCallback callback,
-                                       const std::optional<std::string>& id) {
+void ArcFileSystemBridge::FileSystemHostImpl::OpenFileById(
+    const GURL& url_decoded,
+    OpenFileToReadCallback callback,
+    const std::optional<std::string>& id) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   if (!id.has_value()) {
     LOG(ERROR) << "Missing ID";
@@ -678,15 +753,16 @@ void ArcFileSystemBridge::OpenFileById(const GURL& url_decoded,
   }
 
   ash::VirtualFileProviderClient::Get()->OpenFileById(
-      id.value(), base::BindOnce(&ArcFileSystemBridge::OnOpenFileById,
+      id.value(), base::BindOnce(&FileSystemHostImpl::OnOpenFileById,
                                  weak_ptr_factory_.GetWeakPtr(), url_decoded,
                                  std::move(callback), id.value()));
 }
 
-void ArcFileSystemBridge::OnOpenFileById(const GURL& url_decoded,
-                                         OpenFileToReadCallback callback,
-                                         const std::string& id,
-                                         base::ScopedFD fd) {
+void ArcFileSystemBridge::FileSystemHostImpl::OnOpenFileById(
+    const GURL& url_decoded,
+    OpenFileToReadCallback callback,
+    const std::string& id,
+    base::ScopedFD fd) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   if (!fd.is_valid()) {
     LOG(ERROR) << "Invalid FD";
@@ -704,6 +780,15 @@ bool ArcFileSystemBridge::HandleReadRequest(const std::string& id,
                                             int64_t offset,
                                             int64_t size,
                                             base::ScopedFD pipe_write_end) {
+  return file_system_host_->HandleReadRequest(id, offset, size,
+                                              std::move(pipe_write_end));
+}
+
+bool ArcFileSystemBridge::FileSystemHostImpl::HandleReadRequest(
+    const std::string& id,
+    int64_t offset,
+    int64_t size,
+    base::ScopedFD pipe_write_end) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
   auto it_url = id_to_url_.find(id);
   if (it_url == id_to_url_.end()) {
@@ -725,16 +810,21 @@ bool ArcFileSystemBridge::HandleReadRequest(const std::string& id,
   *it_forwarder = FileStreamForwarderPtr(new FileStreamForwarder(
       std::move(context), file_system_url, offset, size,
       std::move(pipe_write_end),
-      base::BindOnce(&ArcFileSystemBridge::OnReadRequestCompleted,
+      base::BindOnce(&FileSystemHostImpl::OnReadRequestCompleted,
                      weak_ptr_factory_.GetWeakPtr(), id, it_forwarder)));
   return true;
 }
 
 bool ArcFileSystemBridge::HandleIdReleased(const std::string& id) {
+  return file_system_host_->HandleIdReleased(id);
+}
+
+bool ArcFileSystemBridge::FileSystemHostImpl::HandleIdReleased(
+    const std::string& id) {
   return id_to_url_.erase(id) != 0;
 }
 
-void ArcFileSystemBridge::OnReadRequestCompleted(
+void ArcFileSystemBridge::FileSystemHostImpl::OnReadRequestCompleted(
     const std::string& id,
     std::list<FileStreamForwarderPtr>::iterator it,
     bool result) {
@@ -744,19 +834,24 @@ void ArcFileSystemBridge::OnReadRequestCompleted(
 }
 
 void ArcFileSystemBridge::OnConnectionClosed() {
+  file_system_host_->OnConnectionClosed();
+}
+
+void ArcFileSystemBridge::FileSystemHostImpl::OnConnectionClosed() {
   LOG(WARNING) << "FileSystem connection has been closed. "
                << "Closing SelectFileDialogs owned by ARC apps, if any.";
   select_files_handlers_manager_->DeleteAllHandlers();
 }
 
-bool ArcFileSystemBridge::IsUrlAllowed(const GURL& url) {
+bool ArcFileSystemBridge::FileSystemHostImpl::IsUrlAllowed(const GURL& url) {
   if (!url.SchemeIs(content::kExternalFileScheme)) {
     return false;
   }
   if (!arc::IsArcVmEnabled()) {
     return true;
   }
-  base::FilePath fs_path = GetLinuxVFSPathFromExternalFileURL(profile_, url);
+  base::FilePath fs_path =
+      bridge_->GetLinuxVFSPathFromExternalFileURL(profile_, url);
   if (fs_path.empty()) {
     return true;
   }
@@ -821,6 +916,11 @@ base::FilePath ArcFileSystemBridge::GetLinuxVFSPathForPathOnFileSystemType(
 }
 
 void ArcFileSystemBridge::SetMaxNumberOfSharedMonikersForTesting(size_t value) {
+  file_system_host_->SetMaxNumberOfSharedMonikers(value);
+}
+
+void ArcFileSystemBridge::FileSystemHostImpl::SetMaxNumberOfSharedMonikers(
+    size_t value) {
   max_number_of_shared_monikers_ = value;
 }
 
