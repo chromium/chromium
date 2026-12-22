@@ -76,6 +76,27 @@ class DriveServiceTest : public testing::Test {
     test_url_loader_factory_.ClearResponses();
   }
 
+  // Advances mock clock to 12:00 local time on a Wednesday on or after
+  // January 22 of next year so all six calendar buckets exist simultaneously
+  // (Today, Yesterday, Earlier this week, Last week, Earlier this month, and
+  // Earlier in the previous year within 90 days).
+  void AdvanceClockToMidJanuaryWednesday() {
+    base::Time::Exploded now_exploded;
+    base::Time::Now().LocalExplode(&now_exploded);
+    base::Time::Exploded target = {};
+    target.year = now_exploded.year + 1;
+    target.month = 1;
+    target.day_of_month = 22;
+    target.hour = 12;
+    base::Time target_time;
+    ASSERT_TRUE(base::Time::FromLocalExploded(target, &target_time));
+    target_time.LocalExplode(&target);
+    const int days_until_wednesday = (3 - target.day_of_week + 7) % 7;
+    target_time = target_time.LocalMidnightWithOffset(days_until_wednesday) +
+                  base::Hours(12);
+    task_environment_.AdvanceClock(target_time - base::Time::Now());
+  }
+
  protected:
   content::BrowserTaskEnvironment task_environment_;
   network::TestURLLoaderFactory test_url_loader_factory_;
@@ -654,14 +675,21 @@ TEST_F(DriveServiceFakeDataTest, ReturnsFakeData) {
 TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
   base::test::ScopedFeatureList features;
   features.InitAndEnableFeature(ntp_features::kNtpWidgetPlatform);
+  AdvanceClockToMidJanuaryWednesday();
 
   const base::Time now = base::Time::Now();
-  const std::string recent_time =
-      base::TimeFormatAsIso8601(now - base::Days(2));
-  const std::string last_week_time =
-      base::TimeFormatAsIso8601(now - base::Days(9));
-  const std::string earlier_time =
-      base::TimeFormatAsIso8601(now - base::Days(20));
+  const base::Time midnight_today = now.LocalMidnight();
+  const std::string today_time = base::TimeFormatAsIso8601(now);
+  const std::string yesterday_time = base::TimeFormatAsIso8601(
+      midnight_today.LocalMidnightWithOffset(-1) + base::Hours(12));
+  const std::string earlier_this_week_time = base::TimeFormatAsIso8601(
+      midnight_today.LocalMidnightWithOffset(-3) + base::Hours(12));
+  const std::string last_week_time = base::TimeFormatAsIso8601(
+      midnight_today.LocalMidnightWithOffset(-9) + base::Hours(12));
+  const std::string earlier_this_month_time = base::TimeFormatAsIso8601(
+      midnight_today.LocalMidnightWithOffset(-15) + base::Hours(12));
+  const std::string earlier_time = base::TimeFormatAsIso8601(
+      midnight_today.LocalMidnightWithOffset(-45) + base::Hours(12));
 
   std::vector<file_suggestion::mojom::FilePtr> actual_documents;
   auto quit_closure = task_environment_.QuitClosure();
@@ -703,10 +731,10 @@ TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
             {
               "item": [
                 {
-                  "itemId": "recent_mention",
+                  "itemId": "today_mention",
                   "url": "https://google.com/1",
                   "driveItem": {
-                    "title": "Recent Mention",
+                    "title": "Today Mention",
                     "mimeType": "application/vnd.google-apps.presentation",
                     "actionItem": [
                       {"id": "a1", "type": "MENTION"}
@@ -720,8 +748,36 @@ TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
                   }
                 },
                 {
-                  "itemId": "last_week_fallback",
+                  "itemId": "yesterday_doc",
                   "url": "https://google.com/2",
+                  "driveItem": {
+                    "title": "Yesterday Doc",
+                    "mimeType": "application/vnd.google-apps.document"
+                  },
+                  "justification": {
+                    "eventTime": "%s",
+                    "unstructuredJustificationDescription": {
+                      "textSegment": [{"text": "You opened yesterday"}]
+                    }
+                  }
+                },
+                {
+                  "itemId": "earlier_this_week_doc",
+                  "url": "https://google.com/3",
+                  "driveItem": {
+                    "title": "Earlier This Week Doc",
+                    "mimeType": "application/vnd.google-apps.document"
+                  },
+                  "justification": {
+                    "eventTime": "%s",
+                    "unstructuredJustificationDescription": {
+                      "textSegment": [{"text": "You opened Sunday"}]
+                    }
+                  }
+                },
+                {
+                  "itemId": "last_week_fallback",
+                  "url": "https://google.com/4",
                   "driveItem": {
                     "title": "Last Week Doc",
                     "mimeType": "application/vnd.google-apps.document",
@@ -738,9 +794,9 @@ TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
                 },
                 {
                   "itemId": "earlier_this_month",
-                  "url": "https://google.com/3",
+                  "url": "https://google.com/5",
                   "driveItem": {
-                    "title": "Earlier Sheet",
+                    "title": "Earlier This Month Sheet",
                     "mimeType": "application/vnd.google-apps.spreadsheet"
                   },
                   "justification": {
@@ -751,8 +807,22 @@ TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
                   }
                 },
                 {
+                  "itemId": "earlier",
+                  "url": "https://google.com/6",
+                  "driveItem": {
+                    "title": "Earlier Sheet",
+                    "mimeType": "application/vnd.google-apps.spreadsheet"
+                  },
+                  "justification": {
+                    "eventTime": "%s",
+                    "unstructuredJustificationDescription": {
+                      "textSegment": [{"text": "Sam commented"}]
+                    }
+                  }
+                },
+                {
                   "itemId": "no_timestamp",
-                  "url": "https://google.com/4",
+                  "url": "https://google.com/7",
                   "driveItem": {
                     "title": "No Timestamp",
                     "mimeType": "application/vnd.google-apps.document"
@@ -766,24 +836,35 @@ TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
               ]
             }
           )",
-          recent_time.c_str(), last_week_time.c_str(), earlier_time.c_str()),
+          today_time.c_str(), yesterday_time.c_str(),
+          earlier_this_week_time.c_str(), last_week_time.c_str(),
+          earlier_this_month_time.c_str(), earlier_time.c_str()),
       net::HTTP_OK,
       network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
   task_environment_.RunUntilQuit();
 
-  ASSERT_EQ(4u, actual_documents.size());
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+  ASSERT_EQ(7u, actual_documents.size());
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kToday,
             actual_documents[0]->time_bucket);
   EXPECT_TRUE(actual_documents[0]->has_mention);
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kLastWeek,
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kYesterday,
             actual_documents[1]->time_bucket);
   EXPECT_FALSE(actual_documents[1]->has_mention);
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisMonth,
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisWeek,
             actual_documents[2]->time_bucket);
   EXPECT_FALSE(actual_documents[2]->has_mention);
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kLastWeek,
             actual_documents[3]->time_bucket);
   EXPECT_FALSE(actual_documents[3]->has_mention);
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisMonth,
+            actual_documents[4]->time_bucket);
+  EXPECT_FALSE(actual_documents[4]->has_mention);
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlier,
+            actual_documents[5]->time_bucket);
+  EXPECT_FALSE(actual_documents[5]->has_mention);
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kToday,
+            actual_documents[6]->time_bucket);
+  EXPECT_FALSE(actual_documents[6]->has_mention);
 }
 
 TEST_F(DriveServiceTest, WidgetPlatformCapsResultsAt20Files) {
@@ -836,28 +917,23 @@ TEST_F(DriveServiceTest, WidgetPlatformCapsResultsAt20Files) {
 }
 
 TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
+  AdvanceClockToMidJanuaryWednesday();
+
   const base::Time now = base::Time::Now();
   const base::Time midnight_today = now.LocalMidnight();
   const base::Time yesterday =
       midnight_today.LocalMidnightWithOffset(-1) + base::Hours(12);
-  const base::Time three_days_ago =
+  const base::Time earlier_this_week =
       midnight_today.LocalMidnightWithOffset(-3) + base::Hours(12);
-  const base::Time ten_days_ago =
-      midnight_today.LocalMidnightWithOffset(-10) + base::Hours(12);
-  const base::Time last_year = now - base::Days(400);
+  const base::Time last_week =
+      midnight_today.LocalMidnightWithOffset(-9) + base::Hours(12);
+  const base::Time earlier_this_month =
+      midnight_today.LocalMidnightWithOffset(-15) + base::Hours(12);
+  const base::Time earlier_prev_year =
+      midnight_today.LocalMidnightWithOffset(-45) + base::Hours(12);
+  const base::Time stale_file = now - base::Days(91);
   const auto& date_formatter =
       base::i18n::IcuBridge::GetInstance().date_time_formatter();
-  auto format_expected_date = [&](base::Time t) {
-    base::Time::Exploded t_exploded;
-    base::Time::Exploded now_exploded;
-    t.LocalExplode(&t_exploded);
-    now.LocalExplode(&now_exploded);
-    return t_exploded.year == now_exploded.year
-               ? date_formatter.Format(
-                     t, base::i18n::datetime_options::MD::Medium())
-               : date_formatter.Format(
-                     t, base::i18n::datetime_options::YMD::Medium());
-  };
 
   std::vector<file_suggestion::mojom::FilePtr> actual_files;
   auto quit_closure = task_environment_.QuitClosure();
@@ -905,7 +981,7 @@ TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
           },
           {
             "id": "3",
-            "name": "Past Week Opened Doc",
+            "name": "Earlier This Week Opened Doc",
             "mimeType": "application/vnd.google-apps.document",
             "webViewLink": "https://docs.google.com/document/d/3",
             "viewedByMeTime": "%s"
@@ -920,27 +996,43 @@ TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
           },
           {
             "id": "5",
-            "name": "Previous Year Opened Doc",
+            "name": "Earlier This Month Opened Doc",
             "mimeType": "application/vnd.google-apps.document",
             "webViewLink": "https://docs.google.com/document/d/5",
             "viewedByMeTime": "%s"
           },
           {
             "id": "6",
+            "name": "Previous Year Opened Doc",
+            "mimeType": "application/vnd.google-apps.document",
+            "webViewLink": "https://docs.google.com/document/d/6",
+            "viewedByMeTime": "%s"
+          },
+          {
+            "id": "7",
+            "name": "Stale Doc",
+            "mimeType": "application/vnd.google-apps.document",
+            "webViewLink": "https://docs.google.com/document/d/7",
+            "viewedByMeTime": "%s"
+          },
+          {
+            "id": "8",
             "name": "No Timestamp Doc",
             "mimeType": "application/vnd.google-apps.document",
-            "webViewLink": "https://docs.google.com/document/d/6"
+            "webViewLink": "https://docs.google.com/document/d/8"
           }
         ]
       })",
       base::TimeFormatAsIso8601(now).c_str(),
       base::TimeFormatAsIso8601(yesterday).c_str(),
-      base::TimeFormatAsIso8601(three_days_ago).c_str(),
+      base::TimeFormatAsIso8601(earlier_this_week).c_str(),
       base::TimeFormatAsIso8601(yesterday).c_str(),
-      base::TimeFormatAsIso8601(three_days_ago).c_str(),
-      base::TimeFormatAsIso8601(ten_days_ago).c_str(),
+      base::TimeFormatAsIso8601(earlier_this_week).c_str(),
+      base::TimeFormatAsIso8601(last_week).c_str(),
       base::TimeFormatAsIso8601(now).c_str(),
-      base::TimeFormatAsIso8601(last_year).c_str());
+      base::TimeFormatAsIso8601(earlier_this_month).c_str(),
+      base::TimeFormatAsIso8601(earlier_prev_year).c_str(),
+      base::TimeFormatAsIso8601(stale_file).c_str());
 
   test_url_loader_factory_.SimulateResponseForPendingRequest(
       kConsumerDriveFilesEndpointPrefix, response, net::HTTP_OK,
@@ -958,7 +1050,7 @@ TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
   EXPECT_EQ(
       l10n_util::GetStringUTF8(IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_TODAY),
       actual_files[0]->justification_text);
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kToday,
             actual_files[0]->time_bucket);
   EXPECT_FALSE(actual_files[0]->has_mention);
 
@@ -968,42 +1060,50 @@ TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
   EXPECT_EQ(
       l10n_util::GetStringUTF8(IDS_NTP_MODULES_CONSUMER_DRIVE_EDITED_YESTERDAY),
       actual_files[1]->justification_text);
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kYesterday,
             actual_files[1]->time_bucket);
 
-  // Opened earlier in the current year -> "Opened <Month Day>" (no year).
+  // Opened earlier this week -> "Opened <Month Day>" (no year).
   EXPECT_EQ("3", actual_files[2]->id);
   EXPECT_EQ(
-      l10n_util::GetStringFUTF8(IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_DATE,
-                                format_expected_date(three_days_ago)),
+      l10n_util::GetStringFUTF8(
+          IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_DATE,
+          date_formatter.Format(earlier_this_week,
+                                base::i18n::datetime_options::MD::Medium())),
       actual_files[2]->justification_text);
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisWeek,
             actual_files[2]->time_bucket);
 
-  // Edited earlier -> "Edited <date>".
+  // Edited last week -> "Edited <Month Day>".
   EXPECT_EQ("4", actual_files[3]->id);
-  EXPECT_EQ(
-      l10n_util::GetStringFUTF8(IDS_NTP_MODULES_CONSUMER_DRIVE_EDITED_DATE,
-                                format_expected_date(ten_days_ago)),
-      actual_files[3]->justification_text);
+  EXPECT_EQ(l10n_util::GetStringFUTF8(
+                IDS_NTP_MODULES_CONSUMER_DRIVE_EDITED_DATE,
+                date_formatter.Format(
+                    last_week, base::i18n::datetime_options::MD::Medium())),
+            actual_files[3]->justification_text);
   EXPECT_EQ(file_suggestion::mojom::TimeBucket::kLastWeek,
             actual_files[3]->time_bucket);
 
-  // Previous year -> includes year.
+  // Earlier this month -> "Opened <Month Day>".
   EXPECT_EQ("5", actual_files[4]->id);
-  EXPECT_EQ(l10n_util::GetStringFUTF8(
-                IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_DATE,
-                date_formatter.Format(
-                    last_year, base::i18n::datetime_options::YMD::Medium())),
-            actual_files[4]->justification_text);
+  EXPECT_EQ(
+      l10n_util::GetStringFUTF8(
+          IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_DATE,
+          date_formatter.Format(earlier_this_month,
+                                base::i18n::datetime_options::MD::Medium())),
+      actual_files[4]->justification_text);
   EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisMonth,
             actual_files[4]->time_bucket);
 
+  // Previous year within 90 days -> includes year and bucketed as Earlier.
   EXPECT_EQ("6", actual_files[5]->id);
   EXPECT_EQ(
-      l10n_util::GetStringUTF8(IDS_NTP_MODULES_CONSUMER_DRIVE_RECENTLY_USED),
+      l10n_util::GetStringFUTF8(
+          IDS_NTP_MODULES_CONSUMER_DRIVE_OPENED_DATE,
+          date_formatter.Format(earlier_prev_year,
+                                base::i18n::datetime_options::YMD::Medium())),
       actual_files[5]->justification_text);
-  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kRecent,
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlier,
             actual_files[5]->time_bucket);
 
   EXPECT_EQ(1, histogram_tester_.GetBucketCount(
@@ -1014,6 +1114,59 @@ TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
                    ItemSuggestRequestResult::kSuccess));
   EXPECT_EQ(1, histogram_tester_.GetBucketCount(
                    "NewTabPage.ConsumerDrive.FileCount", 6));
+}
+
+TEST_F(DriveServiceTest, ConsumerDriveReturnsEmptyWhenNoRecentActivity) {
+  const base::Time now = base::Time::Now();
+  const std::string stale_time =
+      base::TimeFormatAsIso8601(now - base::Days(91));
+
+  std::vector<file_suggestion::mojom::FilePtr> actual_files;
+  auto quit_closure = task_environment_.QuitClosure();
+  base::MockCallback<DriveService::GetFilesCallback> callback;
+  EXPECT_CALL(callback, Run(testing::_))
+      .WillOnce([&](std::vector<file_suggestion::mojom::FilePtr> files) {
+        actual_files = std::move(files);
+        quit_closure.Run();
+      });
+
+  service_->GetDriveFiles(callback.Get(),
+                          DriveService::Backend::kConsumerDriveApi);
+  identity_test_env.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "test_token", base::Time());
+
+  test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kConsumerDriveFilesEndpointPrefix,
+      base::StringPrintf(
+          R"json({
+            "files": [
+              {
+                "id": "stale",
+                "name": "Stale Doc",
+                "mimeType": "application/vnd.google-apps.document",
+                "webViewLink": "https://docs.google.com/document/d/stale",
+                "viewedByMeTime": "%s",
+                "modifiedTime": "%s"
+              },
+              {
+                "id": "no_activity",
+                "name": "No Activity Doc",
+                "mimeType": "application/vnd.google-apps.document",
+                "webViewLink": "https://docs.google.com/document/d/none"
+              }
+            ]
+          })json",
+          stale_time.c_str(), stale_time.c_str()),
+      net::HTTP_OK,
+      network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
+  task_environment_.RunUntilQuit();
+
+  EXPECT_TRUE(actual_files.empty());
+  EXPECT_EQ(1, histogram_tester_.GetBucketCount(
+                   "NewTabPage.ConsumerDrive.RequestResult",
+                   ItemSuggestRequestResult::kSuccess));
+  EXPECT_EQ(1, histogram_tester_.GetBucketCount(
+                   "NewTabPage.ConsumerDrive.FileCount", 0));
 }
 
 TEST_F(DriveServiceTest, ConsumerDriveSkipsMalformedItemsAndNonHttpUrls) {
@@ -1031,27 +1184,32 @@ TEST_F(DriveServiceTest, ConsumerDriveSkipsMalformedItemsAndNonHttpUrls) {
   identity_test_env.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
       "test_token", base::Time());
 
+  const std::string recent_time = base::TimeFormatAsIso8601(base::Time::Now());
   test_url_loader_factory_.SimulateResponseForPendingRequest(
       kConsumerDriveFilesEndpointPrefix,
-      R"json({
-        "files": [
-          {
-            "id": "valid",
-            "name": "Valid Doc",
-            "mimeType": "application/vnd.google-apps.document",
-            "webViewLink": "https://docs.google.com/document/d/valid"
-          },
-          {
-            "id": "bad_scheme",
-            "name": "Bad Scheme",
-            "mimeType": "application/vnd.google-apps.document",
-            "webViewLink": "javascript:alert(1)"
-          },
-          {
-            "id": "missing_fields"
-          }
-        ]
-      })json",
+      base::StringPrintf(
+          R"json({
+            "files": [
+              {
+                "id": "valid",
+                "name": "Valid Doc",
+                "mimeType": "application/vnd.google-apps.document",
+                "webViewLink": "https://docs.google.com/document/d/valid",
+                "viewedByMeTime": "%s"
+              },
+              {
+                "id": "bad_scheme",
+                "name": "Bad Scheme",
+                "mimeType": "application/vnd.google-apps.document",
+                "webViewLink": "javascript:alert(1)",
+                "viewedByMeTime": "%s"
+              },
+              {
+                "id": "missing_fields"
+              }
+            ]
+          })json",
+          recent_time.c_str(), recent_time.c_str()),
       net::HTTP_OK,
       network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
   task_environment_.RunUntilQuit();
@@ -1162,18 +1320,22 @@ TEST_F(DriveServiceTest, ConsumerDriveCoalescesConcurrentRequests) {
   identity_test_env.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
       "test_token", base::Time());
   ASSERT_EQ(1, test_url_loader_factory_.NumPending());
+  const std::string recent_time = base::TimeFormatAsIso8601(base::Time::Now());
   test_url_loader_factory_.SimulateResponseForPendingRequest(
       kConsumerDriveFilesEndpointPrefix,
-      R"({
-        "files": [
-          {
-            "id": "1",
-            "name": "Shared Doc",
-            "mimeType": "application/vnd.google-apps.document",
-            "webViewLink": "https://docs.google.com/document/d/1"
-          }
-        ]
-      })",
+      base::StringPrintf(
+          R"({
+            "files": [
+              {
+                "id": "1",
+                "name": "Shared Doc",
+                "mimeType": "application/vnd.google-apps.document",
+                "webViewLink": "https://docs.google.com/document/d/1",
+                "viewedByMeTime": "%s"
+              }
+            ]
+          })",
+          recent_time.c_str()),
       net::HTTP_OK,
       network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
   task_environment_.RunUntilQuit();
@@ -1186,16 +1348,19 @@ TEST_F(DriveServiceTest, ConsumerDriveCoalescesConcurrentRequests) {
 
 TEST_F(DriveServiceTest,
        ConsumerDriveUsesCacheWithinMaxAgeAndRefetchesAfterExpiry) {
-  constexpr char kResponse[] = R"({
-    "files": [
-      {
-        "id": "cached",
-        "name": "Cached Doc",
-        "mimeType": "application/vnd.google-apps.document",
-        "webViewLink": "https://docs.google.com/document/d/cached"
-      }
-    ]
-  })";
+  const std::string response = base::StringPrintf(
+      R"({
+        "files": [
+          {
+            "id": "cached",
+            "name": "Cached Doc",
+            "mimeType": "application/vnd.google-apps.document",
+            "webViewLink": "https://docs.google.com/document/d/cached",
+            "viewedByMeTime": "%s"
+          }
+        ]
+      })",
+      base::TimeFormatAsIso8601(base::Time::Now()).c_str());
 
   // First fetch populates cache.
   {
@@ -1213,7 +1378,7 @@ TEST_F(DriveServiceTest,
         "test_token", base::Time());
     ASSERT_EQ(1, test_url_loader_factory_.NumPending());
     test_url_loader_factory_.SimulateResponseForPendingRequest(
-        kConsumerDriveFilesEndpointPrefix, kResponse, net::HTTP_OK,
+        kConsumerDriveFilesEndpointPrefix, response, net::HTTP_OK,
         network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
     task_environment_.RunUntilQuit();
     ASSERT_EQ(1u, files.size());
@@ -1264,7 +1429,7 @@ TEST_F(DriveServiceTest,
         "test_token", base::Time());
     ASSERT_EQ(1, test_url_loader_factory_.NumPending());
     test_url_loader_factory_.SimulateResponseForPendingRequest(
-        kConsumerDriveFilesEndpointPrefix, kResponse, net::HTTP_OK,
+        kConsumerDriveFilesEndpointPrefix, response, net::HTTP_OK,
         network::TestURLLoaderFactory::ResponseMatchFlags::kUrlMatchPrefix);
     task_environment_.RunUntilQuit();
     ASSERT_EQ(1u, files.size());
@@ -1279,16 +1444,19 @@ TEST_F(DriveServiceTest,
 }
 
 TEST_F(DriveServiceTest, ConsumerDriveDoesNotCacheInvalidResponses) {
-  constexpr char kValidResponse[] = R"({
-    "files": [
-      {
-        "id": "recovered",
-        "name": "Recovered Doc",
-        "mimeType": "application/vnd.google-apps.document",
-        "webViewLink": "https://docs.google.com/document/d/recovered"
-      }
-    ]
-  })";
+  const std::string valid_response = base::StringPrintf(
+      R"({
+        "files": [
+          {
+            "id": "recovered",
+            "name": "Recovered Doc",
+            "mimeType": "application/vnd.google-apps.document",
+            "webViewLink": "https://docs.google.com/document/d/recovered",
+            "viewedByMeTime": "%s"
+          }
+        ]
+      })",
+      base::TimeFormatAsIso8601(base::Time::Now()).c_str());
 
   auto fetch_once = [&](const std::string& response_body) {
     std::vector<file_suggestion::mojom::FilePtr> files;
@@ -1320,7 +1488,7 @@ TEST_F(DriveServiceTest, ConsumerDriveDoesNotCacheInvalidResponses) {
   // recovers.
   task_environment_.FastForwardBy(base::Minutes(1));
   std::vector<file_suggestion::mojom::FilePtr> files =
-      fetch_once(kValidResponse);
+      fetch_once(valid_response);
   ASSERT_EQ(1u, files.size());
   EXPECT_EQ("recovered", files[0]->id);
   EXPECT_EQ(1, histogram_tester_.GetBucketCount(

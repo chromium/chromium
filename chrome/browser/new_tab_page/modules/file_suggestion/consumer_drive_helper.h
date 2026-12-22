@@ -23,6 +23,7 @@ class SimpleURLLoader;
 }
 
 inline constexpr base::TimeDelta kConsumerDriveCacheMaxAge = base::Minutes(5);
+inline constexpr base::TimeDelta kConsumerDriveMaxActivityAge = base::Days(90);
 
 // Creates a SimpleURLLoader configured to fetch recent Google Drive files for
 // consumer accounts via the Google Drive REST API v3.

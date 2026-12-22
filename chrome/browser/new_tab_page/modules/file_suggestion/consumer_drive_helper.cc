@@ -122,21 +122,6 @@ std::optional<base::Time> GetMostRecentTime(
   return result;
 }
 
-file_suggestion::mojom::TimeBucket ComputeTimeBucket(
-    std::optional<base::Time> activity_time) {
-  if (!activity_time.has_value()) {
-    return file_suggestion::mojom::TimeBucket::kRecent;
-  }
-  const base::TimeDelta age = base::Time::Now() - *activity_time;
-  if (age < base::Days(7)) {
-    return file_suggestion::mojom::TimeBucket::kRecent;
-  }
-  if (age < base::Days(14)) {
-    return file_suggestion::mojom::TimeBucket::kLastWeek;
-  }
-  return file_suggestion::mojom::TimeBucket::kEarlierThisMonth;
-}
-
 std::u16string FormatActivityDate(base::Time time, base::Time now) {
   base::Time::Exploded time_exploded;
   base::Time::Exploded now_exploded;
@@ -210,6 +195,7 @@ ParseConsumerDriveFiles(const base::DictValue& dict,
     return std::nullopt;
   }
 
+  const base::Time now = base::Time::Now();
   std::vector<file_suggestion::mojom::FilePtr> document_list;
   for (const auto& item : *files) {
     const base::DictValue* item_dict = item.GetIfDict();
@@ -240,6 +226,12 @@ ParseConsumerDriveFiles(const base::DictValue& dict,
         ParseTimestamp(*item_dict, "viewedByMeTime");
     std::optional<base::Time> modified_time =
         ParseTimestamp(*item_dict, "modifiedTime");
+    std::optional<base::Time> activity_time =
+        GetMostRecentTime({viewed_time, modified_time});
+    if (!activity_time.has_value() ||
+        now - *activity_time > kConsumerDriveMaxActivityAge) {
+      continue;
+    }
 
     auto mojo_drive_doc = file_suggestion::mojom::File::New();
     mojo_drive_doc->id = *id;
@@ -249,10 +241,7 @@ ParseConsumerDriveFiles(const base::DictValue& dict,
     mojo_drive_doc->justification_text =
         CreateJustificationText(viewed_time, modified_time);
     mojo_drive_doc->recommendation_type = std::nullopt;
-    // TODO(crbug.com/597012747): Hide the widget when no files have been
-    // modified or opened in the last 90 days.
-    mojo_drive_doc->time_bucket =
-        ComputeTimeBucket(GetMostRecentTime({viewed_time, modified_time}));
+    mojo_drive_doc->time_bucket = ComputeDriveTimeBucket(activity_time);
     mojo_drive_doc->has_mention = false;
     document_list.push_back(std::move(mojo_drive_doc));
 

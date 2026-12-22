@@ -200,12 +200,18 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
 
   private getBucketLabel_(bucket: TimeBucket): string {
     switch (bucket) {
+      case TimeBucket.kToday:
+        return '';
+      case TimeBucket.kYesterday:
+        return this.i18n('modulesDriveYesterday');
+      case TimeBucket.kEarlierThisWeek:
+        return this.i18n('modulesDriveEarlierThisWeek');
       case TimeBucket.kLastWeek:
         return this.i18n('modulesDriveLastWeek');
       case TimeBucket.kEarlierThisMonth:
         return this.i18n('modulesDriveEarlierThisMonth');
-      case TimeBucket.kRecent:
-        return '';
+      case TimeBucket.kEarlier:
+        return this.i18n('modulesDriveEarlier');
       default:
         assertNotReachedCase(bucket);
     }
@@ -217,9 +223,12 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
     }
 
     const bucketOrder: TimeBucket[] = [
-      TimeBucket.kRecent,
+      TimeBucket.kToday,
+      TimeBucket.kYesterday,
+      TimeBucket.kEarlierThisWeek,
       TimeBucket.kLastWeek,
       TimeBucket.kEarlierThisMonth,
+      TimeBucket.kEarlier,
     ];
     const grouped = new Map<TimeBucket, WidgetFileItem[]>();
     for (const bucket of bucketOrder) {
@@ -227,8 +236,8 @@ export class FileSuggestionElement extends FileSuggestionElementBase {
     }
 
     files.forEach((file, index) => {
-      const bucket = file.timeBucket ?? TimeBucket.kRecent;
-      const list = grouped.get(bucket) ?? grouped.get(TimeBucket.kRecent)!;
+      const bucket = file.timeBucket ?? TimeBucket.kToday;
+      const list = grouped.get(bucket) ?? grouped.get(TimeBucket.kToday)!;
       list.push({file, originalIndex: index});
     });
 

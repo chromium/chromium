@@ -17,9 +17,12 @@ enum RecommendationType {
 
 // Recency bucket used by the Drive widget UI to group file suggestions.
 enum TimeBucket {
-  kRecent = 0,
-  kLastWeek = 1,
-  kEarlierThisMonth = 2,
+  kToday = 0,
+  kYesterday = 1,
+  kEarlierThisWeek = 2,
+  kLastWeek = 3,
+  kEarlierThisMonth = 4,
+  kEarlier = 5,
 };
 
 // A Google Drive or Microsoft Sharepoint File.
@@ -37,7 +40,7 @@ struct File {
   // The type of recommendation the file is, if known.
   RecommendationType? recommendation_type;
   // Recency bucket derived from the file's activity timestamp.
-  TimeBucket time_bucket = TimeBucket.kRecent;
+  TimeBucket time_bucket = TimeBucket.kToday;
   // Whether the user has an unanswered mention action item on this file.
   bool has_mention = false;
 };

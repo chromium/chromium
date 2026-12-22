@@ -907,7 +907,7 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
                 iconUrl: `https://example.com/${i}.png`,
                 itemUrl: `https://${i}.com`,
                 recommendationType: null,
-                timeBucket: TimeBucket.kRecent,
+                timeBucket: TimeBucket.kToday,
                 hasMention: false,
               });
             }

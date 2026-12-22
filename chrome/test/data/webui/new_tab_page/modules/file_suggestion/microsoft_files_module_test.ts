@@ -42,7 +42,7 @@ suite('MicrosoftFilesModule', () => {
         iconUrl: 'https://foo.com/',
         itemUrl: `https://foo.com/${i}`,
         recommendationType: RecommendationType.kUsed,
-        timeBucket: TimeBucket.kRecent,
+        timeBucket: TimeBucket.kToday,
         hasMention: false,
       });
     }

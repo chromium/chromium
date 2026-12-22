@@ -44,6 +44,12 @@ enum class ItemSuggestRequestResult {
   kMaxValue = kContentError,
 };
 
+// Maps an activity timestamp to the first Drive widget recency bucket it fits:
+// Today, Yesterday, Earlier this week, Last week, Earlier this month, Earlier.
+// Defaults to kToday when `activity_time` is missing.
+file_suggestion::mojom::TimeBucket ComputeDriveTimeBucket(
+    std::optional<base::Time> activity_time);
+
 // Handles requests for user Google Drive data.
 class DriveService : public KeyedService {
  public:

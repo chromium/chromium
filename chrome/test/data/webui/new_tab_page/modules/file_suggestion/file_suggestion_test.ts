@@ -19,8 +19,11 @@ suite('FileSuggestion', () => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({
       widgetPlatformEnabled: false,
+      modulesDriveYesterday: 'Yesterday',
+      modulesDriveEarlierThisWeek: 'Earlier this week',
       modulesDriveLastWeek: 'Last week',
       modulesDriveEarlierThisMonth: 'Earlier this month',
+      modulesDriveEarlier: 'Earlier',
       modulesFilesZeroStateTitle: 'No files yet',
       modulesFilesZeroStateText:
           'Files you open or that are shared with you show up here',
@@ -40,7 +43,7 @@ suite('FileSuggestion', () => {
         iconUrl: `https://example.com/application/vnd.google-apps.${i}`,
         itemUrl: 'https://${i}.com',
         recommendationType: fileType,
-        timeBucket: TimeBucket.kRecent,
+        timeBucket: TimeBucket.kToday,
         hasMention: false,
       });
     }
@@ -250,7 +253,7 @@ suite('FileSuggestion', () => {
         iconUrl: 'https://example.com/application/vnd.google-apps.spreadsheet',
         itemUrl: `https://example.com/${index}`,
         recommendationType: null,
-        timeBucket: TimeBucket.kRecent,
+        timeBucket: TimeBucket.kToday,
         hasMention: false,
         ...overrides,
       };
@@ -274,29 +277,50 @@ suite('FileSuggestion', () => {
               justificationText: 'Pete K. left 2 comments',
               iconUrl:
                   'https://example.com/application/vnd.google-apps.spreadsheet',
-              timeBucket: TimeBucket.kRecent,
+              timeBucket: TimeBucket.kToday,
             }),
             createWidgetFile(1, {
               title: 'Earlier Doc',
               justificationText: 'Sam commented',
               iconUrl:
                   'https://example.com/application/vnd.google-apps.document',
-              timeBucket: TimeBucket.kEarlierThisMonth,
+              timeBucket: TimeBucket.kEarlier,
             }),
             createWidgetFile(2, {
               title: 'Leads Demo',
               justificationText: 'Lynn mentioned you',
               iconUrl:
                   'https://example.com/application/vnd.google-apps.presentation',
-              timeBucket: TimeBucket.kRecent,
+              timeBucket: TimeBucket.kToday,
               hasMention: true,
             }),
             createWidgetFile(3, {
+              title: 'Yesterday Deck',
+              justificationText: 'Edited yesterday',
+              iconUrl:
+                  'https://example.com/application/vnd.google-apps.presentation',
+              timeBucket: TimeBucket.kYesterday,
+            }),
+            createWidgetFile(4, {
+              title: 'Earlier This Week Doc',
+              justificationText: 'Opened Mon',
+              iconUrl:
+                  'https://example.com/application/vnd.google-apps.document',
+              timeBucket: TimeBucket.kEarlierThisWeek,
+            }),
+            createWidgetFile(5, {
               title: 'Q4 Planning Notes',
               justificationText: 'Ana commented',
               iconUrl:
                   'https://example.com/application/vnd.google-apps.document',
               timeBucket: TimeBucket.kLastWeek,
+            }),
+            createWidgetFile(6, {
+              title: 'Earlier This Month Sheet',
+              justificationText: 'Opened Jan 5',
+              iconUrl:
+                  'https://example.com/application/vnd.google-apps.spreadsheet',
+              timeBucket: TimeBucket.kEarlierThisMonth,
             }),
           ];
           fileSuggestion.seeMoreUrl = 'https://drive.google.com';
@@ -308,14 +332,17 @@ suite('FileSuggestion', () => {
           const headers = Array.from(
               fileSuggestion.shadowRoot.querySelectorAll('.section-header'),
               el => el.textContent.trim());
-          assertEquals(2, headers.length);
-          assertEquals('Last week', headers[0]);
-          assertEquals('Earlier this month', headers[1]);
+          assertEquals(5, headers.length);
+          assertEquals('Yesterday', headers[0]);
+          assertEquals('Earlier this week', headers[1]);
+          assertEquals('Last week', headers[2]);
+          assertEquals('Earlier this month', headers[3]);
+          assertEquals('Earlier', headers[4]);
 
           const rows = Array.from(
               fileSuggestion.shadowRoot.querySelectorAll<HTMLElement>(
                   '.widget-file'));
-          assertEquals(4, rows.length);
+          assertEquals(7, rows.length);
           // First row is styled as the 60px tinted hero card.
           assertEquals('sheet', rows[0]!.dataset['fileType']);
           assertNear(60, parseFloat(getComputedStyle(rows[0]!).height), 1);
@@ -326,7 +353,7 @@ suite('FileSuggestion', () => {
               'Pete K. left 2 comments',
               rows[0]!.querySelector(
                           '.widget-file-description')!.textContent.trim());
-          // Recent group preserves ML rank order and keeps mention highlighted.
+          // Today group preserves ML rank order and keeps mention highlighted.
           assertEquals('slide', rows[1]!.dataset['fileType']);
           assertNear(36, parseFloat(getComputedStyle(rows[1]!).height), 1);
           assertEquals(
@@ -335,19 +362,29 @@ suite('FileSuggestion', () => {
           assertTrue(
               rows[1]!.querySelector('.widget-file-description')!.classList
                   .contains('mention'));
-          // Last week then Earlier this month stay 36px compact rows.
-          assertEquals('doc', rows[2]!.dataset['fileType']);
-          assertNear(36, parseFloat(getComputedStyle(rows[2]!).height), 1);
+          // Remaining buckets stay 36px compact rows in chronological bucket
+          // order.
+          assertEquals(
+              'Yesterday Deck',
+              rows[2]!.querySelector('.widget-file-title')!.textContent.trim());
+          assertEquals(
+              'Earlier This Week Doc',
+              rows[3]!.querySelector('.widget-file-title')!.textContent.trim());
+          assertEquals('doc', rows[4]!.dataset['fileType']);
+          assertNear(36, parseFloat(getComputedStyle(rows[4]!).height), 1);
           assertEquals(
               'Q4 Planning Notes',
-              rows[2]!.querySelector('.widget-file-title')!.textContent.trim());
+              rows[4]!.querySelector('.widget-file-title')!.textContent.trim());
           assertFalse(
-              rows[2]!.querySelector('.widget-file-description')!.classList
+              rows[4]!.querySelector('.widget-file-description')!.classList
                   .contains('mention'));
-          assertNear(36, parseFloat(getComputedStyle(rows[3]!).height), 1);
+          assertEquals(
+              'Earlier This Month Sheet',
+              rows[5]!.querySelector('.widget-file-title')!.textContent.trim());
+          assertNear(36, parseFloat(getComputedStyle(rows[6]!).height), 1);
           assertEquals(
               'Earlier Doc',
-              rows[3]!.querySelector('.widget-file-title')!.textContent.trim());
+              rows[6]!.querySelector('.widget-file-title')!.textContent.trim());
 
           const link = fileSuggestion.shadowRoot.querySelector<HTMLElement>(
               '#seeMoreButtonContainer a');
@@ -377,12 +414,12 @@ suite('FileSuggestion', () => {
           fileSuggestion.seeMoreUrl = 'https://drive.google.com';
           fileSuggestion.seeMoreText = 'Open Drive';
           fileSuggestion.files = [
-            // 5 recent (1 hero = 60px + 8px gap + 4 rows = 150px => 218px)
+            // 5 today (1 hero = 60px + 8px gap + 4 rows = 150px => 218px)
             ...Array.from(
                 {length: 5},
                 (_, i) => {
                   return createWidgetFile(i, {
-                    timeBucket: TimeBucket.kRecent,
+                    timeBucket: TimeBucket.kToday,
                   });
                 }),
             // 8 last week
@@ -483,7 +520,7 @@ suite('FileSuggestion', () => {
           fileSuggestion.files = [
             createWidgetFile(0, {
               recommendationType: RecommendationType.kShared,
-              timeBucket: TimeBucket.kRecent,
+              timeBucket: TimeBucket.kToday,
             }),
             createWidgetFile(1, {timeBucket: TimeBucket.kEarlierThisMonth}),
             createWidgetFile(2, {timeBucket: TimeBucket.kLastWeek}),
