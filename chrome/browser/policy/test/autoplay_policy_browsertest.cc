@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/strings/stringprintf.h"
-#include "base/test/scoped_feature_list.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -20,7 +19,6 @@
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
-#include "media/base/media_switches.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "url/gurl.h"
 
@@ -33,9 +31,6 @@ const char kAutoplayTestPageURL[] = "/media/autoplay_iframe.html";
 class AutoplayPolicyTest : public PolicyTest {
  public:
   AutoplayPolicyTest() {
-#if BUILDFLAG(IS_ANDROID)
-    scoped_feature_list_.InitAndEnableFeature(media::kAutoplayPoliciesAndroid);
-#endif
     // Start two embedded test servers on different ports. This will ensure
     // the test works correctly with cross origin iframes and site-per-process.
     embedded_test_server2()->AddDefaultHandlers(GetChromeTestDataDir());
@@ -90,8 +85,6 @@ class AutoplayPolicyTest : public PolicyTest {
   }
 
  private:
-  base::test::ScopedFeatureList scoped_feature_list_;
-
   // Second instance of embedded test server to provide a second test origin.
   net::EmbeddedTestServer embedded_test_server2_;
 };

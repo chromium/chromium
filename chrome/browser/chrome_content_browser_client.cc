@@ -1050,12 +1050,6 @@ bool IsFileOrDirectoryPickerWithoutGestureAllowed(
 // Check if autoplay is allowed by policy configuration.
 bool IsAutoplayAllowedByPolicy(content::WebContents* contents,
                                PrefService* prefs) {
-#if BUILDFLAG(IS_ANDROID)
-  if (!base::FeatureList::IsEnabled(media::kAutoplayPoliciesAndroid)) {
-    return false;
-  }
-#endif
-
   if (!contents) {
     return false;
   }

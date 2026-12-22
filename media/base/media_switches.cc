@@ -412,10 +412,6 @@ BASE_FEATURE(kAutoPictureInPictureSurveys, base::FEATURE_DISABLED_BY_DEFAULT);
 // Whether we should show a setting to disable autoplay policy.
 BASE_FEATURE(kAutoplayDisableSettings, base::FEATURE_DISABLED_BY_DEFAULT);
 
-// Enables the Enterprise Autoplay policies (AutoplayAllowed and
-// AutoplayAllowlist) on Android.
-BASE_FEATURE(kAutoplayPoliciesAndroid, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables Browser Initiated Automatic Picture-in-Picture (ChAP) in dry run
 // mode.
 //
