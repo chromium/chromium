@@ -53,6 +53,7 @@
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 #include "third_party/blink/renderer/platform/wtf/base_hash_traits.h"
 #include "third_party/blink/renderer/platform/wtf/text/format.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 
 namespace blink {
 
@@ -1646,6 +1647,9 @@ constexpr char kResultToolsPage[] = R"HTML(<!DOCTYPE html>
   </script>
 )HTML";
 
+constexpr char kExecuteTool[] = "document.modelContext.executeTool(tool, {})";
+constexpr char kToolExecute[] = "tool.execute({})";
+
 class ModelContextToolResultTest : public ModelContextTest {
  protected:
   void LoadPage(const String& html) {
@@ -1672,12 +1676,13 @@ class ModelContextToolResultTest : public ModelContextTest {
     return result.value();
   }
 
-  // Calls `document.modelContext.executeTool()` from script, for a tool whose
+  // Calls `execute_tool` from script, which executes `tool`, a tool whose
   // execution the mock browser completes with `result`, as if the tool's
   // document had sent it. Returns the type and JSON serialization of the value
-  // that `executeTool()` resolves with, or the name of the error it rejects
+  // that `execute_tool` resolves with, or the name of the error it rejects
   // with.
-  String ExecuteToolFromScript(const String& result) {
+  String ExecuteToolFromScript(const String& result,
+                               const char* execute_tool = kExecuteTool) {
     auto exposed_tool = mojom::blink::ExposedScriptTool::New();
     exposed_tool->tool = mojom::blink::ScriptTool::New();
     exposed_tool->tool->tool_id = ScriptToolToken();
@@ -1691,15 +1696,19 @@ class ModelContextToolResultTest : public ModelContextTest {
     mock_model_context_host_.set_exposed_tools(std::move(tools));
     mock_model_context_host_.set_remote_result(result);
 
-    MainFrame().ExecuteScript(WebScriptSource(R"JS(
+    const String execute_tool_arrow =
+        StrCat({"(([tool]) => ", execute_tool, ")"});
+    MainFrame().ExecuteScript(WebScriptSource(StrCat({R"JS(
       window.settled = undefined;
       document.modelContext.getTools()
-          .then(([tool]) => document.modelContext.executeTool(tool, {}))
+          .then()JS",
+                                                      execute_tool_arrow,
+                                                      R"JS()
           .then(value => {
                   window.settled = `${typeof value}:${JSON.stringify(value)}`;
                 },
                 error => { window.settled = `rejected:${error.name}`; });
-    )JS"));
+    )JS"})));
     EXPECT_TRUE(base::test::RunUntil([&] {
       v8::HandleScope handle_scope(Window().GetIsolate());
       return EvalJsBoolean("window.settled !== undefined");
@@ -1743,6 +1752,20 @@ TEST_F(ModelContextToolResultTest, ExecuteToolResolvesWithString) {
   // `executeTool()` as is.
   EXPECT_EQ(ExecuteToolFromScript(R"("unterminated)"),
             R"(string:"\"unterminated")");
+}
+
+// The results that `Tool.execute()` can get from the browser but that no web
+// test can produce. The web-observable cases are covered by
+// external/wpt/webmcp/tool-source/tool-execute-json-result.tentative.https.html.
+TEST_F(ModelContextToolResultTest, ToolExecuteResolvesWithJSONValue) {
+  ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
+  LoadPage("<!DOCTYPE html>");
+
+  // A null result means that a declarative tool's form submission navigated.
+  EXPECT_EQ(ExecuteToolFromScript(String(), kToolExecute), "object:null");
+  // Only a compromised renderer sends a result that isn't JSON.
+  EXPECT_EQ(ExecuteToolFromScript("hello", kToolExecute),
+            "rejected:OperationError");
 }
 
 }  // namespace blink

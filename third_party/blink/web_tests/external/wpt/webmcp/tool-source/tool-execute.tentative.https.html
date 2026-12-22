@@ -76,14 +76,20 @@ for (const [description, origin] of [
         await addFrame(t, toolsFrameUrl(origin, ['return'], [self.origin]));
     const tool = await getTool(t, iframe.contentWindow, 'return', [origin]);
     const object = {number: 1, nested: {array: [true, null, 'a']}};
-    assert_equals(await tool.execute({value: object}), JSON.stringify(object));
-    assert_equals(await tool.execute({value: [1, 'b']}), '[1,"b"]');
-    assert_equals(await tool.execute({value: 42}), '42');
-    assert_equals(await tool.execute({value: false}), 'false');
-    assert_equals(await tool.execute({value: null}), 'null');
+    const result = await tool.execute({value: object});
+    assert_equals(JSON.stringify(result), JSON.stringify(object));
+    assert_equals(Object.getPrototypeOf(result), Object.prototype,
+                  'The result is an object from this realm');
+    assert_array_equals(await tool.execute({value: [1, 'b']}), [1, 'b']);
+    assert_equals(await tool.execute({value: 42}), 42);
+    assert_equals(await tool.execute({value: false}), false);
+    assert_equals(await tool.execute({value: null}), null);
     assert_equals(await tool.execute({value: 'text'}), 'text');
-  }, `execute() resolves with the stringified value that a ${description} ` +
-     'frame\'s tool returns, like executeTool()');
+    // A tool that returns nothing resolves with null. See
+    // https://github.com/webmachinelearning/webmcp/issues/419.
+    assert_equals(await tool.execute({}), null);
+  }, `execute() resolves with the JSON value that a ${description} frame\'s ` +
+     'tool returns');
 
   promise_test(async t => {
     const iframe =
@@ -222,7 +228,10 @@ promise_test(async t => {
   }, {signal: controller.signal});
   const tool = await toolPromise;
   assert_true(tool instanceof iframeWindow.Tool, 'The Tool is from the iframe');
-  assert_equals(await tool.execute({value: 3}), '{"received":{"value":3}}');
+  const result = await tool.execute({value: 3});
+  assert_equals(JSON.stringify(result), '{"received":{"value":3}}');
+  assert_equals(Object.getPrototypeOf(result), iframeWindow.Object.prototype,
+                'The result is an object from the Tool\'s realm');
 
   // The caller is the document of the Tool's realm, so the call fails once
   // that document is detached, even though the tool's document is alive.

@@ -184,17 +184,16 @@ ScriptObject Tool::annotations(ScriptState* script_state) const {
   return ScriptObject::From(script_state, annotations);
 }
 
-ScriptPromise<IDLNullable<IDLString>> Tool::execute(
-    ScriptState* script_state,
-    ScriptObject input_object,
-    const ToolExecuteOptions* options) {
+ScriptPromise<IDLAny> Tool::execute(ScriptState* script_state,
+                                    ScriptObject input_object,
+                                    const ToolExecuteOptions* options) {
   // The caller is the document of this `Tool`'s relevant global object, which
   // is where the `Tool` was handed out. `GetExecutionContext()` is null once
   // that context is destroyed, and is otherwise a window since `Tool` is only
   // exposed to windows.
   auto* window = To<LocalDOMWindow>(GetExecutionContext());
   if (!window) {
-    return ScriptPromise<IDLNullable<IDLString>>::RejectWithDOMException(
+    return ScriptPromise<IDLAny>::RejectWithDOMException(
         script_state,
         MakeGarbageCollected<DOMException>(DOMExceptionCode::kInvalidStateError,
                                            "The document is not active."));
@@ -204,7 +203,7 @@ ScriptPromise<IDLNullable<IDLString>> Tool::execute(
   // `ModelContext`.
   DCHECK_EQ(ExecutionContext::From(script_state), GetExecutionContext());
   return ModelContextSupplement::modelContext(*window->document())
-      ->ExecuteRemoteTool(
+      ->ExecuteRemoteTool<IDLAny>(
           script_state, this, input_object,
           options && options->hasSignal() ? options->signal() : nullptr);
 }

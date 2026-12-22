@@ -49,10 +49,10 @@ dictionary ToolExecuteOptions {
   [CallWith=ScriptState, CachedAttribute=IsSnapshotDirty] readonly attribute object? annotations;
 
   // Executes this tool on behalf of the document of this `Tool`'s relevant
-  // global object, and resolves with the stringified result of the tool's
-  // execution, like `ModelContext#executeTool()`. Like that method, this
-  // requires the `tools` permissions policy.
-  [CallWith=ScriptState, RuntimeEnabled=WebMCPv2] Promise<DOMString?> execute(
+  // global object, and resolves with the tool's result as a JSON value (or
+  // null if a declarative tool's form submission navigated). Like
+  // `ModelContext#executeTool()`, this requires the `tools` permissions policy.
+  [CallWith=ScriptState, RuntimeEnabled=WebMCPv2] Promise<any> execute(
       optional object inputObject,
       optional ToolExecuteOptions options = {}
   );

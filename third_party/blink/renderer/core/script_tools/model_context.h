@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_SCRIPT_TOOLS_MODEL_CONTEXT_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_SCRIPT_TOOLS_MODEL_CONTEXT_H_
 
+#include <concepts>
 #include <optional>
 
 #include "base/functional/callback.h"
@@ -140,6 +141,13 @@ class CORE_EXPORT ToolData : public GarbageCollected<ToolData> {
   Member<AbortSignal::AlgorithmHandle> abort_algorithm_handle_ = nullptr;
 };
 
+// The IDL types that a remote tool execution's promise resolves with:
+// `document.modelContext.executeTool()` resolves with the tool's result as a
+// string, and `Tool.execute()` resolves with it as a JSON value.
+template <typename T>
+concept ToolExecutionResultIDLType =
+    std::same_as<T, IDLNullable<IDLString>> || std::same_as<T, IDLAny>;
+
 class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
                                  public mojom::blink::ModelContext {
  public:
@@ -177,12 +185,13 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
   // APIs. Executes `tool` on behalf of this document. `input_object` is empty
   // when the argument was omitted or explicitly `undefined`, in which case we
   // manually treat it as an empty object, by constructing a new one in its
-  // place. `signal` is null if no signal was passed.
-  ScriptPromise<IDLNullable<IDLString>> ExecuteRemoteTool(
-      ScriptState* script_state,
-      Tool* tool,
-      ScriptObject input_object,
-      AbortSignal* signal);
+  // place. `signal` is null if no signal was passed. `IDLResolvedType` selects
+  // how the promise resolves, per `ToolExecutionResultIDLType`.
+  template <ToolExecutionResultIDLType IDLResolvedType>
+  ScriptPromise<IDLResolvedType> ExecuteRemoteTool(ScriptState* script_state,
+                                                   Tool* tool,
+                                                   ScriptObject input_object,
+                                                   AbortSignal* signal);
   ScriptPromise<IDLUndefined> ResumeTool(ScriptState* script_state,
                                          const String& token,
                                          V8ToolExecuteCallback* callback);
@@ -308,8 +317,9 @@ class CORE_EXPORT ModelContext : public GarbageCollected<ModelContext>,
       ScriptPromiseResolver<IDLSequence<Tool>>* resolver,
       Vector<mojom::blink::ExposedScriptToolPtr> tools);
 
+  template <ToolExecutionResultIDLType IDLResolvedType>
   void OnExecuteScriptToolCompleted(
-      ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
+      ScriptPromiseResolver<IDLResolvedType>* resolver,
       std::unique_ptr<ScopedAbortState> abort_state,
       const String& result,
       std::optional<mojom::blink::ExecuteRemoteScriptToolError> error,

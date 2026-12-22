@@ -74,6 +74,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "v8/include/v8-container.h"
+#include "v8/include/v8-json.h"
 
 namespace blink {
 
@@ -423,6 +424,43 @@ scoped_refptr<SerializedScriptValue> SerializeToolRejectionReason(
     return nullptr;
   }
   return serialized;
+}
+
+// Resolves `resolver` with `result`, the JSON result that the tool's document
+// sent, or with null if `result` is null, which means that a declarative
+// tool's form submission navigated. An `executeTool()` promise resolves with
+// a string, as `ToolResultToLegacyString()` describes.
+void ResolveWithToolResult(
+    ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
+    const String& result) {
+  resolver->Resolve(ToolResultToLegacyString(result));
+}
+
+// A `Tool.execute()` promise resolves with the JSON value that `result`
+// represents, created in the promise's realm.
+void ResolveWithToolResult(ScriptPromiseResolver<IDLAny>* resolver,
+                           const String& result) {
+  ScriptState* script_state = resolver->GetScriptState();
+  ScriptState::Scope scope(script_state);
+  v8::Isolate* isolate = script_state->GetIsolate();
+  if (result.IsNull()) {
+    resolver->Resolve(ScriptValue::CreateNull(isolate));
+    return;
+  }
+
+  // The tool's document serialized its result to JSON (see
+  // `SerializeToolResultToJSON()`), so parse it into a JSON value in the
+  // promise's realm. Parsing runs no script, and only fails if the tool's
+  // renderer is compromised.
+  v8::TryCatch try_catch(isolate);
+  v8::Local<v8::Value> value;
+  if (!v8::JSON::Parse(script_state->GetContext(), V8String(isolate, result))
+           .ToLocal(&value)) {
+    resolver->RejectWithDOMException(DOMExceptionCode::kOperationError,
+                                     kOperationErrorMessage);
+    return;
+  }
+  resolver->Resolve(value);
 }
 
 }  // namespace
@@ -1740,13 +1778,14 @@ void ModelContext::OnGetScriptToolsCompleted(
   resolver->Resolve(result_tools);
 }
 
-ScriptPromise<IDLNullable<IDLString>> ModelContext::ExecuteRemoteTool(
+template <ToolExecutionResultIDLType IDLResolvedType>
+ScriptPromise<IDLResolvedType> ModelContext::ExecuteRemoteTool(
     ScriptState* script_state,
     Tool* tool,
     ScriptObject input_object,
     AbortSignal* signal) {
   if (!document_->IsActive()) {
-    return ScriptPromise<IDLNullable<IDLString>>::RejectWithDOMException(
+    return ScriptPromise<IDLResolvedType>::RejectWithDOMException(
         script_state,
         MakeGarbageCollected<DOMException>(DOMExceptionCode::kInvalidStateError,
                                            kInactiveDocumentErrorMessage));
@@ -1754,7 +1793,7 @@ ScriptPromise<IDLNullable<IDLString>> ModelContext::ExecuteRemoteTool(
 
   if (!document_->GetExecutionContext()->IsFeatureEnabled(
           network::mojom::PermissionsPolicyFeature::kTools)) {
-    return ScriptPromise<IDLNullable<IDLString>>::RejectWithDOMException(
+    return ScriptPromise<IDLResolvedType>::RejectWithDOMException(
         script_state, MakeGarbageCollected<DOMException>(
                           DOMExceptionCode::kNotAllowedError,
                           kPermissionPolicyNotEnabledErrorMessage));
@@ -1775,9 +1814,8 @@ ScriptPromise<IDLNullable<IDLString>> ModelContext::ExecuteRemoteTool(
     return EmptyPromise();
   }
 
-  auto* resolver =
-      MakeGarbageCollected<ScriptPromiseResolver<IDLNullable<IDLString>>>(
-          script_state);
+  auto* resolver = MakeGarbageCollected<ScriptPromiseResolver<IDLResolvedType>>(
+      script_state);
   ScriptPromise promise = resolver->Promise();
 
   // `source` is null if it was garbage collected, and its frame is missing if
@@ -1806,8 +1844,7 @@ ScriptPromise<IDLNullable<IDLString>> ModelContext::ExecuteRemoteTool(
     }
 
     auto* handle = signal->AddAlgorithm(blink::BindOnce(
-        [](ModelContext* self,
-           ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
+        [](ModelContext* self, ScriptPromiseResolver<IDLResolvedType>* resolver,
            ScriptState* script_state, AbortSignal* signal,
            const ToolInvocationToken& invocation_id) {
           if (resolver->GetScriptState() &&
@@ -1828,14 +1865,16 @@ ScriptPromise<IDLNullable<IDLString>> ModelContext::ExecuteRemoteTool(
   model_context_host_remote_->ExecuteRemoteScriptTool(
       invocation_id, tool->ToolId(), frame_token, tool->GetSecurityOrigin(),
       input_arguments,
-      blink::BindOnce(&ModelContext::OnExecuteScriptToolCompleted,
-                      WrapWeakPersistent(this), WrapPersistent(resolver),
-                      std::move(scoped_abort_state)));
+      blink::BindOnce(
+          &ModelContext::OnExecuteScriptToolCompleted<IDLResolvedType>,
+          WrapWeakPersistent(this), WrapPersistent(resolver),
+          std::move(scoped_abort_state)));
   return promise;
 }
 
+template <ToolExecutionResultIDLType IDLResolvedType>
 void ModelContext::OnExecuteScriptToolCompleted(
-    ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
+    ScriptPromiseResolver<IDLResolvedType>* resolver,
     std::unique_ptr<ScopedAbortState> abort_state,
     const String& result,
     std::optional<mojom::blink::ExecuteRemoteScriptToolError> error,
@@ -1847,10 +1886,7 @@ void ModelContext::OnExecuteScriptToolCompleted(
         resolver->GetScriptState()->ContextIsValid());
 
   if (!error.has_value()) {
-    // The tool's document sent its result as JSON (see
-    // `SerializeToolResultToJSON()`), but this resolves with a string, the way
-    // it did before results were JSON.
-    resolver->Resolve(ToolResultToLegacyString(result));
+    ResolveWithToolResult(resolver, result);
     return;
   }
 
@@ -1926,6 +1962,17 @@ void ModelContext::OnExecuteScriptToolCompleted(
     }
   }
 }
+
+template ScriptPromise<IDLNullable<IDLString>>
+ModelContext::ExecuteRemoteTool<IDLNullable<IDLString>>(ScriptState*,
+                                                        Tool*,
+                                                        ScriptObject,
+                                                        AbortSignal*);
+template ScriptPromise<IDLAny> ModelContext::ExecuteRemoteTool<IDLAny>(
+    ScriptState*,
+    Tool*,
+    ScriptObject,
+    AbortSignal*);
 
 ScriptPromise<IDLString> ModelContext::RequestContinuationToken(
     base::PassKey<ModelContextToolInvocation>,

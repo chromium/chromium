@@ -96,10 +96,9 @@ class CORE_EXPORT Tool final : public ScriptWrappable,
   ScriptObject annotations(ScriptState* script_state) const;
   // `input_object` is empty when the argument was omitted or explicitly
   // `undefined`. `options` is null when the argument was omitted.
-  ScriptPromise<IDLNullable<IDLString>> execute(
-      ScriptState* script_state,
-      ScriptObject input_object = ScriptObject(),
-      const ToolExecuteOptions* options = nullptr);
+  ScriptPromise<IDLAny> execute(ScriptState* script_state,
+                                ScriptObject input_object = ScriptObject(),
+                                const ToolExecuteOptions* options = nullptr);
 
   // The `[CachedAttribute]` invalidation predicate for `inputSchema`,
   // `outputSchema`, and `annotations`. `this` is an immutable snapshot, so the

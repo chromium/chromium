@@ -33,8 +33,8 @@ ScriptPromise<IDLSequence<Tool>> DOMModelContext::getTools(
 ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
     ScriptState* script_state,
     Tool* tool) {
-  return model_context_->ExecuteRemoteTool(script_state, tool, ScriptObject(),
-                                           /*signal=*/nullptr);
+  return model_context_->ExecuteRemoteTool<IDLNullable<IDLString>>(
+      script_state, tool, ScriptObject(), /*signal=*/nullptr);
 }
 
 ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
@@ -42,7 +42,7 @@ ScriptPromise<IDLNullable<IDLString>> DOMModelContext::executeTool(
     Tool* tool,
     ScriptObject input_object,
     const ExecuteToolOptions* options) {
-  return model_context_->ExecuteRemoteTool(
+  return model_context_->ExecuteRemoteTool<IDLNullable<IDLString>>(
       script_state, tool, input_object,
       options && options->hasSignal() ? options->signal() : nullptr);
 }
