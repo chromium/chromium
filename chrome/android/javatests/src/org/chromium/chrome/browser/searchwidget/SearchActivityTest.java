@@ -383,7 +383,6 @@ public class SearchActivityTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/517997532")
     public void testLaunchIncognitoSearchActivity() {
         mActivityTestRule.startOnBlankPage();
         SearchActivity searchActivity =
