@@ -370,6 +370,10 @@ bool SharedImageFormat::IsCompressed() const {
          singleplanar_format() == mojom::SingleplanarFormat::ETC1;
 }
 
+bool SharedImageFormat::IsPackedYUV() const {
+  return *this == SinglePlaneFormat::kY210;
+}
+
 int SharedImageFormat::BytesPerPixel() const {
   CHECK(is_single_plane());
   switch (singleplanar_format()) {

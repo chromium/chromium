@@ -185,6 +185,11 @@ class COMPONENT_EXPORT(VIZ_SHARED_IMAGE_FORMAT) SharedImageFormat final {
   // Returns true if the format is ETC1 compressed.
   bool IsCompressed() const;
 
+  // Returns true if the format is a packed single-plane YUV format (Y210). Its
+  // texels hold YUV samples, not RGBA pixels, so it has to be sampled through a
+  // YUVA image, and RGBA drawn into it has to be converted first.
+  bool IsPackedYUV() const;
+
   // NOTE: Supported only for true single-plane formats that have a fixed number
   // of bytes per pixel, eg. not ETC1.
   int BytesPerPixel() const;

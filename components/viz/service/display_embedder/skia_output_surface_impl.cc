@@ -540,7 +540,7 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImage(
   }
 
   auto format = image_context->format();
-  if (format == SinglePlaneFormat::kY210) {
+  if (format.IsPackedYUV()) {
     DCHECK(!force_rgbx);
     MakePromiseSkImagePackedYuv(image_context_impl);
   } else if (format.is_single_plane() || format.PrefersExternalSampler()) {
@@ -697,7 +697,7 @@ void SkiaOutputSurfaceImpl::MakePromiseSkImagePackedYuv(
     ImageContextImpl* image_context) {
   CHECK(!image_context->has_image());
   auto format = image_context->format();
-  CHECK(format == SinglePlaneFormat::kY210);
+  CHECK(format.IsPackedYUV());
   if (graphite_recorder_) {
     // TODO(crbug.com/537818862): Add a Graphite path once Dawn can import
     // packed YUV textures and Graphite can sample kYUYV. Until then, leave

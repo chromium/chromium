@@ -1232,7 +1232,7 @@ bool D3DImageBackingFactory::IsSupported(SharedImageUsageSet usage,
   if (is_webgpu_shared_buffer) {
     if (is_concurrent_read_write || gmb_type != gfx::EMPTY_BUFFER ||
         !pixel_data.empty() || (!d3d11_device_ && !d3d12_device_) ||
-        format == viz::SinglePlaneFormat::kY210) {
+        format.IsPackedYUV()) {
       return false;
     }
 
@@ -1271,7 +1271,7 @@ bool D3DImageBackingFactory::IsSupported(SharedImageUsageSet usage,
     return false;
   }
 
-  if (format == viz::SinglePlaneFormat::kY210) {
+  if (format.IsPackedYUV()) {
     // Y210 supports Skia YUV sampling and the video decode / encode paths. GPU
     // writes need an aliased RTV, which is probed by the factory. WebGPU usage
     // is not supported. Checked before the early returns below.

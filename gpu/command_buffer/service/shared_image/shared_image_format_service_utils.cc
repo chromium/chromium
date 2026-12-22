@@ -309,7 +309,7 @@ viz::SharedImageFormat GetEffectiveCopyFormat(viz::SharedImageFormat format) {
 SkYUVAInfo::PlaneConfig ToSkYUVAPlaneConfig(viz::SharedImageFormat format) {
   if (format.is_single_plane()) {
     // Packed single-plane YUV formats.
-    if (format == viz::SinglePlaneFormat::kY210) {
+    if (format.IsPackedYUV()) {
       // Y210 packs two pixels into one RGBA16 texel as Y0-U-Y1-V (Y in R/B,
       // U in G, V in A) at half width; sampled through the aliased
       // R16G16B16A16 view.
@@ -333,7 +333,7 @@ SkYUVAInfo::PlaneConfig ToSkYUVAPlaneConfig(viz::SharedImageFormat format) {
 
 SkYUVAInfo::Subsampling ToSkYUVASubsampling(viz::SharedImageFormat format) {
   if (format.is_single_plane()) {
-    if (format == viz::SinglePlaneFormat::kY210) {
+    if (format.IsPackedYUV()) {
       return SkYUVAInfo::Subsampling::k422;
     }
     return SkYUVAInfo::Subsampling::kUnknown;

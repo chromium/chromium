@@ -1051,7 +1051,7 @@ std::unique_ptr<DawnImageRepresentation> D3DImageBacking::ProduceDawn(
   // Dawn can't import packed YUV textures yet, and a failed import loses the
   // Dawn device, and with it the Graphite context.
   // TODO(crbug.com/537818862): Import them through their aliased formats.
-  if (format() == viz::SinglePlaneFormat::kY210) {
+  if (format().IsPackedYUV()) {
     LOG(ERROR) << "Dawn doesn't support " << format().ToString()
                << " shared images";
     return nullptr;
