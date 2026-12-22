@@ -5,7 +5,9 @@
 #include "net/cert/x509_util.h"
 
 #include <algorithm>
+#include <limits>
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <vector>
 
@@ -29,8 +31,11 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/boringssl/src/include/openssl/bytestring.h"
 #include "third_party/boringssl/src/include/openssl/evp.h"
+#include "third_party/boringssl/src/include/openssl/pool.h"
 #include "third_party/boringssl/src/include/openssl/rsa.h"
+#include "third_party/boringssl/src/pki/encode_certificate.h"
 #include "third_party/boringssl/src/pki/parse_name.h"
+#include "third_party/boringssl/src/pki/signature_algorithm.h"
 
 namespace net::x509_util {
 
@@ -1169,6 +1174,28 @@ TEST(X509UtilTest, CreateParsedCertificateRdnAttributeOrderHistogram) {
           "Net.Certificate.RdnAttributeOrder.Issuer", test.expected, 1);
     }
   }
+}
+
+TEST(X509UtilTest, ExtractMtcTrustAnchorIdFromDERCert) {
+  const std::vector<uint8_t> kCaId = {0x01, 0x02, 0x03};
+  auto key = crypto::keypair::PrivateKey::GenerateEcP256();
+  bssl::UniquePtr<CRYPTO_BUFFER> mtc_ca_der = bssl::EncodeMtcCaCertificate(
+      kCaId, bssl::SignatureAlgorithm::kEcdsaSha256,
+      key.ToSubjectPublicKeyInfo(), /*min_serial=*/uint64_t{1} << 48,
+      /*max_serial=*/std::numeric_limits<uint64_t>::max(), /*pool=*/nullptr);
+  ASSERT_TRUE(mtc_ca_der);
+
+  EXPECT_EQ(
+      ExtractMtcTrustAnchorIdFromDERCert(CryptoBufferAsSpan(mtc_ca_der.get())),
+      kCaId);
+
+  auto [leaf, root] = CertBuilder::CreateSimpleChain2();
+  EXPECT_EQ(ExtractMtcTrustAnchorIdFromDERCert(
+                CryptoBufferAsSpan(root->GetCertBuffer())),
+            std::nullopt);
+
+  static constexpr uint8_t kInvalidDer[] = {0xde, 0xad, 0xbe, 0xef};
+  EXPECT_EQ(ExtractMtcTrustAnchorIdFromDERCert(kInvalidDer), std::nullopt);
 }
 
 }  // namespace net::x509_util

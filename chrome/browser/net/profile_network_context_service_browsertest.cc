@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,7 +14,11 @@
 #include <variant>
 #include <vector>
 
+#include "base/base64.h"
 #include "base/check_op.h"
+#include "base/containers/extend.h"
+#include "base/containers/span.h"
+#include "base/containers/to_vector.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
@@ -27,14 +32,17 @@
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/repeating_test_future.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/threading/platform_thread.h"  // For |Sleep()|.
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
 #include "build/chromeos_buildflags.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/net/features.h"
 #include "chrome/browser/net/profile_network_context_service_factory.h"
 #include "chrome/browser/net/profile_network_context_service_test_utils.h"
 #include "chrome/browser/net/system_network_context_manager.h"
@@ -74,17 +82,21 @@
 #include "components/safe_browsing/core/common/safe_browsing_prefs.h"
 #include "components/user_prefs/user_prefs.h"
 #include "content/public/browser/network_service_instance.h"
+#include "content/public/browser/network_service_util.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/browser/storage_partition_config.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/simple_url_loader_test_helper.h"
+#include "crypto/keypair.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe_utils.h"
 #include "net/base/features.h"
 #include "net/base/load_flags.h"
+#include "net/cert/x509_util.h"
 #include "net/disk_cache/buildflags.h"
 #include "net/disk_cache/cache_util.h"
 #include "net/dns/mock_host_resolver.h"
@@ -100,13 +112,18 @@
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/cert_verifier_service_updater.mojom.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
+#include "services/network/public/mojom/ssl_config.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
 #include "services/network/test/trust_token_request_handler.h"
 #include "services/network/test/trust_token_test_server_handler_registration.h"
 #include "services/network/test/trust_token_test_util.h"
+#include "testing/gmock/include/gmock/gmock-matchers.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/boringssl/src/pki/encode_certificate.h"
+#include "third_party/boringssl/src/pki/signature_algorithm.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -116,6 +133,16 @@
 #if BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
 #include "crypto/scoped_fake_unexportable_key_provider.h"
 #endif
+
+#if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
+#include "chrome/browser/net/server_certificate_database_service_factory.h"
+#include "components/server_certificate_database/server_certificate_database.h"
+#include "components/server_certificate_database/server_certificate_database.pb.h"
+#include "components/server_certificate_database/server_certificate_database_service.h"
+#include "crypto/hash.h"
+#endif
+
+namespace {
 
 constexpr char kHttpCacheFinchExperimentGroups[] =
     "profile_network_context_service.http_cache_finch_experiment_groups";
@@ -1344,3 +1371,394 @@ INSTANTIATE_TEST_SUITE_P(
       return info.param.test_name;
     });
 #endif  // BUILDFLAG(ENABLE_DEVICE_BOUND_SESSIONS)
+
+std::vector<uint8_t> CreateTestMtcCaDer(base::span<const uint8_t> ca_id) {
+  auto key = crypto::keypair::PrivateKey::GenerateEcP256();
+  std::vector<uint8_t> spki = key.ToSubjectPublicKeyInfo();
+  bssl::UniquePtr<CRYPTO_BUFFER> der = bssl::EncodeMtcCaCertificate(
+      ca_id, bssl::SignatureAlgorithm::kEcdsaSha256, spki,
+      /*min_serial=*/uint64_t{1} << 48,
+      /*max_serial=*/std::numeric_limits<uint64_t>::max(), /*pool=*/nullptr);
+  CHECK(der);
+  return base::ToVector(net::x509_util::CryptoBufferAsSpan(der.get()));
+}
+
+std::vector<std::vector<uint8_t>> ConcatAndSort(
+    const std::vector<std::vector<uint8_t>>& a,
+    const std::vector<std::vector<uint8_t>>& b) {
+  std::vector<std::vector<uint8_t>> result = a;
+  base::Extend(result, b);
+  std::sort(result.begin(), result.end());
+  return result;
+}
+
+std::vector<std::vector<uint8_t>> Sorted(
+    const std::vector<std::vector<uint8_t>>& a) {
+  std::vector<std::vector<uint8_t>> result = a;
+  std::sort(result.begin(), result.end());
+  return result;
+}
+
+class LocalMtcCaTrustAnchorIDsBrowserTest
+    : public policy::PolicyTest,
+      public network::mojom::SSLConfigClient {
+ public:
+  void SetUpOnMainThread() override {
+    policy::PolicyTest::SetUpOnMainThread();
+    // Attach a local SSLConfigClient to a default-partition overlay so live
+    // updates are observed directly without racing across the NetworkContext
+    // Mojo pipe.
+    network::mojom::NetworkContextParams params;
+    cert_verifier::mojom::CertVerifierCreationParams cert_verifier_params;
+    ProfileNetworkContextServiceFactory::GetForContext(browser()->GetProfile())
+        ->ConfigureNetworkContextParams(/*in_memory=*/true, base::FilePath(),
+                                        &params, &cert_verifier_params);
+    ASSERT_TRUE(params.initial_ssl_config);
+    ASSERT_TRUE(params.ssl_config_client_receiver);
+    initial_ssl_config_ = std::move(params.initial_ssl_config);
+    ssl_config_client_receiver_.Bind(
+        std::move(params.ssl_config_client_receiver));
+  }
+
+  void TearDownOnMainThread() override {
+    ssl_config_client_receiver_.reset();
+    policy::PolicyTest::TearDownOnMainThread();
+  }
+
+  // network::mojom::SSLConfigClient:
+  void OnSSLConfigUpdated(network::mojom::SSLConfigPtr ssl_config) override {
+    ssl_config_updates_.AddValue(std::move(ssl_config));
+  }
+
+ protected:
+  // Drains any already-queued certificate database reads (e.g. from startup or
+  // a Network Service restart) so their resulting UpdateAdditionalCertificates
+  // calls are sent before a caller registers WaitUntilNextUpdateForTesting.
+  void DrainPendingCertDbUpdates() {
+#if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
+    if (net::ServerCertificateDatabaseService* cert_db_service =
+            net::ServerCertificateDatabaseServiceFactory::GetForBrowserContext(
+                browser()->GetProfile())) {
+      base::test::TestFuture<
+          std::vector<net::ServerCertificateDatabase::CertInformation>>
+          future;
+      cert_db_service->GetAllCertificates(future.GetCallback());
+      ASSERT_TRUE(future.Wait());
+    }
+#endif  // BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
+  }
+
+  network::mojom::SSLConfigPtr GetInitialSSLConfig(
+      const base::FilePath& relative_partition_path = base::FilePath(),
+      bool* wait_for_update = nullptr) {
+    network::mojom::NetworkContextParams params;
+    cert_verifier::mojom::CertVerifierCreationParams cert_verifier_params;
+    ProfileNetworkContextServiceFactory::GetForContext(browser()->GetProfile())
+        ->ConfigureNetworkContextParams(/*in_memory=*/true,
+                                        relative_partition_path, &params,
+                                        &cert_verifier_params);
+    if (wait_for_update) {
+      *wait_for_update = cert_verifier_params.wait_for_update;
+    }
+    return std::move(params.initial_ssl_config);
+  }
+
+  std::vector<std::vector<uint8_t>> GetNetworkContextTrustAnchorIDs() {
+    base::test::TestFuture<const std::vector<std::vector<uint8_t>>&> future;
+    browser()
+        ->GetProfile()
+        ->GetDefaultStoragePartition()
+        ->GetNetworkContext()
+        ->GetTrustAnchorIDsForTesting(future.GetCallback());
+    return future.Get();
+  }
+
+  void UpdateProviderPolicyAndWait(const policy::PolicyMap& policies) {
+    ASSERT_NO_FATAL_FAILURE(DrainPendingCertDbUpdates());
+    base::test::TestFuture<void> update_future;
+    browser()
+        ->GetProfile()
+        ->GetDefaultStoragePartition()
+        ->GetCertVerifierServiceUpdater()
+        ->WaitUntilNextUpdateForTesting(update_future.GetCallback());
+    UpdateProviderPolicy(policies);
+    ASSERT_TRUE(update_future.Wait());
+  }
+
+  void SetPolicyMtcCa(base::span<const uint8_t> ca_id) {
+    std::vector<uint8_t> der = CreateTestMtcCaDer(ca_id);
+    policy::PolicyMap policies;
+    SetPolicy(&policies, policy::key::kCACertificates,
+              base::Value(base::ListValue().Append(base::Base64Encode(der))));
+    UpdateProviderPolicyAndWait(policies);
+  }
+
+  void ClearPolicyMtcCas() {
+    policy::PolicyMap policies;
+    UpdateProviderPolicyAndWait(policies);
+  }
+
+  void ExpectPolicyMtcCaNotAdvertised(base::span<const uint8_t> ca_id) {
+    ASSERT_NO_FATAL_FAILURE(SetPolicyMtcCa(ca_id));
+
+    // Push a sentinel global update through the same FIFO overlay pipe to
+    // ensure any unexpected update from SetPolicyMtcCa() would be observed
+    // ahead of (or merged into) the sentinel.
+    const std::vector<uint8_t> kSentinelTai = {0x01, 0x02};
+    g_browser_process->system_network_context_manager()->UpdateTrustAnchorIDs(
+        {kSentinelTai}, {}, std::nullopt);
+    network::mojom::SSLConfigPtr config = ssl_config_updates_.Take();
+    EXPECT_THAT(
+        net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+        testing::ElementsAre(kSentinelTai));
+    EXPECT_FALSE(config->time_bound_trust_anchor_ids);
+    EXPECT_TRUE(ssl_config_updates_.IsEmpty());
+  }
+
+  network::mojom::SSLConfigPtr initial_ssl_config_;
+  base::test::RepeatingTestFuture<network::mojom::SSLConfigPtr>
+      ssl_config_updates_;
+
+ private:
+  mojo::Receiver<network::mojom::SSLConfigClient> ssl_config_client_receiver_{
+      this};
+};
+
+class LocalMtcCaTrustAnchorIDsEnabledBrowserTest
+    : public LocalMtcCaTrustAnchorIDsBrowserTest {
+ public:
+  LocalMtcCaTrustAnchorIDsEnabledBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {net::features::kVerifyMTCs,
+         features::kTlsTrustAnchorIdsForLocalMtcCas},
+        {});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(LocalMtcCaTrustAnchorIDsEnabledBrowserTest,
+                       PolicyMtcCaAndGlobalUpdateAndRestart) {
+  const std::vector<uint8_t> kPolicyTai = {0x05, 0x08, 0x07};
+  const std::vector<uint8_t> kGlobalTai = {0x01, 0x02, 0x03};
+  const std::vector<uint8_t> kGlobalMtcTai = {0x09, 0x07, 0x03};
+  const std::vector<uint8_t> kGlobalMtcLandmarkTai = {0x09, 0x07, 0x03, 0x01};
+
+  std::vector<std::vector<uint8_t>> initial_tais =
+      net::x509_util::ParseTlsTrustAnchorIDs(
+          initial_ssl_config_->trust_anchor_ids);
+  EXPECT_THAT(initial_tais, testing::Not(testing::Contains(kPolicyTai)));
+
+  SetPolicyMtcCa(kPolicyTai);
+  network::mojom::SSLConfigPtr config = ssl_config_updates_.Take();
+  EXPECT_THAT(
+      net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+      testing::ElementsAreArray(ConcatAndSort(initial_tais, {kPolicyTai})));
+
+  // A global TAI update from SystemNetworkContextManager should preserve the
+  // local MTC CA TAI.
+  g_browser_process->system_network_context_manager()->UpdateTrustAnchorIDs(
+      {kGlobalTai}, {kGlobalMtcTai}, std::nullopt);
+  config = ssl_config_updates_.Take();
+  EXPECT_THAT(net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+              testing::ElementsAreArray(
+                  Sorted({kGlobalTai, kGlobalMtcTai, kPolicyTai})));
+  EXPECT_FALSE(config->time_bound_trust_anchor_ids);
+
+  // A global TAI update with landmark TAIs should also merge the local TAI into
+  // both `trust_anchor_ids` and `time_bound_trust_anchor_ids`.
+  g_browser_process->system_network_context_manager()->UpdateTrustAnchorIDs(
+      {kGlobalTai}, {kGlobalMtcTai},
+      SSLConfigServiceMtcLandmarkInfo{
+          .max_usable_time = base::Time::Now() + base::Days(1),
+          .mtc_landmark_and_standalone_trust_anchor_ids = {
+              kGlobalMtcLandmarkTai}});
+  config = ssl_config_updates_.Take();
+  EXPECT_THAT(net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+              testing::ElementsAreArray(
+                  Sorted({kGlobalTai, kGlobalMtcTai, kPolicyTai})));
+  ASSERT_TRUE(config->time_bound_trust_anchor_ids);
+  EXPECT_THAT(net::x509_util::ParseTlsTrustAnchorIDs(
+                  config->time_bound_trust_anchor_ids->trust_anchor_ids),
+              testing::ElementsAreArray(
+                  Sorted({kGlobalTai, kGlobalMtcLandmarkTai, kPolicyTai})));
+
+  // A Network Service restart should preserve the local MTC CA TAI via the
+  // recreated NetworkContext's `initial_ssl_config`.
+  if (!content::IsInProcessNetworkService()) {
+    SimulateNetworkServiceCrash();
+    browser()
+        ->GetProfile()
+        ->GetDefaultStoragePartition()
+        ->FlushNetworkInterfaceForTesting();
+    EXPECT_THAT(GetNetworkContextTrustAnchorIDs(),
+                testing::ElementsAreArray(
+                    Sorted({kGlobalTai, kGlobalMtcLandmarkTai, kPolicyTai})));
+  }
+
+  // Removing the policy cert should remove its TAI.
+  ClearPolicyMtcCas();
+  config = ssl_config_updates_.Take();
+  EXPECT_THAT(net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+              testing::ElementsAreArray(Sorted({kGlobalTai, kGlobalMtcTai})));
+  ASSERT_TRUE(config->time_bound_trust_anchor_ids);
+  EXPECT_THAT(
+      net::x509_util::ParseTlsTrustAnchorIDs(
+          config->time_bound_trust_anchor_ids->trust_anchor_ids),
+      testing::ElementsAreArray(Sorted({kGlobalTai, kGlobalMtcLandmarkTai})));
+  EXPECT_TRUE(ssl_config_updates_.IsEmpty());
+}
+
+IN_PROC_BROWSER_TEST_F(LocalMtcCaTrustAnchorIDsEnabledBrowserTest,
+                       PolicyMtcCaInInitialSSLConfig) {
+  const std::vector<uint8_t> kPolicyTai = {0x05, 0x08, 0x09};
+  SetPolicyMtcCa(kPolicyTai);
+
+  // Configure a fresh partition path with no cached local MTC TAIs and verify
+  // that the policy MTC CA TAI is included synchronously in
+  // `initial_ssl_config`, even while waiting on the async database read.
+  bool wait_for_update = false;
+  network::mojom::SSLConfigPtr initial_config = GetInitialSSLConfig(
+      base::FilePath(FILE_PATH_LITERAL("new_partition")), &wait_for_update);
+
+#if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
+  EXPECT_TRUE(wait_for_update);
+#endif
+  ASSERT_TRUE(initial_config);
+  EXPECT_THAT(
+      net::x509_util::ParseTlsTrustAnchorIDs(initial_config->trust_anchor_ids),
+      testing::Contains(kPolicyTai));
+}
+
+#if BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
+IN_PROC_BROWSER_TEST_F(LocalMtcCaTrustAnchorIDsEnabledBrowserTest,
+                       UserAddedMtcCa) {
+  const std::vector<uint8_t> kUserTai = {0x07, 0x06, 0x05};
+  std::vector<uint8_t> der = CreateTestMtcCaDer(kUserTai);
+  const std::vector<uint8_t> kUserTai2 = {0x06, 0x06, 0x05};
+  std::vector<uint8_t> der2 = CreateTestMtcCaDer(kUserTai2);
+
+  std::vector<std::vector<uint8_t>> initial_tais =
+      net::x509_util::ParseTlsTrustAnchorIDs(
+          initial_ssl_config_->trust_anchor_ids);
+  EXPECT_THAT(initial_tais, testing::Not(testing::Contains(kUserTai)));
+  EXPECT_THAT(initial_tais, testing::Not(testing::Contains(kUserTai2)));
+
+  net::ServerCertificateDatabaseService* cert_db_service =
+      net::ServerCertificateDatabaseServiceFactory::GetForBrowserContext(
+          browser()->GetProfile());
+  ASSERT_TRUE(cert_db_service);
+
+  {
+    net::ServerCertificateDatabase::CertInformation cert_info(der);
+    cert_info.cert_metadata.mutable_trust()->set_trust_type(
+        chrome_browser_server_certificate_database::CertificateTrust::
+            CERTIFICATE_TRUST_TYPE_TRUSTED);
+    base::test::TestFuture<bool> future;
+    std::vector<net::ServerCertificateDatabase::CertInformation> cert_infos;
+    cert_infos.push_back(std::move(cert_info));
+    cert_db_service->AddOrUpdateUserCertificates(std::move(cert_infos),
+                                                 future.GetCallback());
+    ASSERT_TRUE(future.Get());
+
+    network::mojom::SSLConfigPtr config = ssl_config_updates_.Take();
+    EXPECT_THAT(
+        net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+        testing::ElementsAreArray(ConcatAndSort(initial_tais, {kUserTai})));
+  }
+
+  {
+    net::ServerCertificateDatabase::CertInformation cert_info(der2);
+    cert_info.cert_metadata.mutable_trust()->set_trust_type(
+        chrome_browser_server_certificate_database::CertificateTrust::
+            CERTIFICATE_TRUST_TYPE_TRUSTED);
+    base::test::TestFuture<bool> future;
+    std::vector<net::ServerCertificateDatabase::CertInformation> cert_infos;
+    cert_infos.push_back(std::move(cert_info));
+    cert_db_service->AddOrUpdateUserCertificates(std::move(cert_infos),
+                                                 future.GetCallback());
+    ASSERT_TRUE(future.Get());
+
+    network::mojom::SSLConfigPtr config = ssl_config_updates_.Take();
+    EXPECT_THAT(
+        net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+        testing::ElementsAreArray(
+            ConcatAndSort(initial_tais, {kUserTai, kUserTai2})));
+  }
+
+  // Reconfiguring the same partition (e.g. on Network Service restart) should
+  // preserve cached user-added MTC CA TAIs in `initial_ssl_config` rather than
+  // overwriting them with policy-only certs.
+  network::mojom::SSLConfigPtr new_initial_config = GetInitialSSLConfig();
+  ASSERT_TRUE(new_initial_config);
+  EXPECT_THAT(net::x509_util::ParseTlsTrustAnchorIDs(
+                  new_initial_config->trust_anchor_ids),
+              testing::ElementsAreArray(
+                  ConcatAndSort(initial_tais, {kUserTai, kUserTai2})));
+
+  {
+    std::string sha256_hex = base::HexEncodeLower(crypto::hash::Sha256(der));
+    base::test::TestFuture<bool> future;
+    cert_db_service->DeleteCertificate(sha256_hex, future.GetCallback());
+    ASSERT_TRUE(future.Get());
+
+    network::mojom::SSLConfigPtr config = ssl_config_updates_.Take();
+    EXPECT_THAT(
+        net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+        testing::ElementsAreArray(ConcatAndSort(initial_tais, {kUserTai2})));
+  }
+
+  {
+    std::string sha256_hex = base::HexEncodeLower(crypto::hash::Sha256(der2));
+    base::test::TestFuture<bool> future;
+    cert_db_service->DeleteCertificate(sha256_hex, future.GetCallback());
+    ASSERT_TRUE(future.Get());
+
+    network::mojom::SSLConfigPtr config = ssl_config_updates_.Take();
+    EXPECT_THAT(
+        net::x509_util::ParseTlsTrustAnchorIDs(config->trust_anchor_ids),
+        testing::ElementsAreArray(initial_tais));
+  }
+
+  EXPECT_TRUE(ssl_config_updates_.IsEmpty());
+}
+#endif  // BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
+
+class LocalMtcCaTrustAnchorIDsFlagDisabledBrowserTest
+    : public LocalMtcCaTrustAnchorIDsBrowserTest {
+ public:
+  LocalMtcCaTrustAnchorIDsFlagDisabledBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {net::features::kVerifyMTCs},
+        {features::kTlsTrustAnchorIdsForLocalMtcCas});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(LocalMtcCaTrustAnchorIDsFlagDisabledBrowserTest,
+                       DoesNotAdvertisePolicyMtcCa) {
+  ExpectPolicyMtcCaNotAdvertised(std::vector<uint8_t>{0x09, 0x08, 0x07});
+}
+
+class LocalMtcCaTrustAnchorIDsVerifyMtcsDisabledBrowserTest
+    : public LocalMtcCaTrustAnchorIDsBrowserTest {
+ public:
+  LocalMtcCaTrustAnchorIDsVerifyMtcsDisabledBrowserTest() {
+    scoped_feature_list_.InitWithFeatures(
+        {features::kTlsTrustAnchorIdsForLocalMtcCas},
+        {net::features::kVerifyMTCs});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(LocalMtcCaTrustAnchorIDsVerifyMtcsDisabledBrowserTest,
+                       DoesNotAdvertisePolicyMtcCa) {
+  ExpectPolicyMtcCaNotAdvertised(std::vector<uint8_t>{0x09, 0x08, 0x07});
+}
+
+}  // namespace

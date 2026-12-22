@@ -10366,6 +10366,7 @@ from previous Chrome versions.
   <int value="-1398026794" label="TabSearchPositionSetting:enabled"/>
   <int value="-1397764922" label="ProtectedTabsAndroid:disabled"/>
   <int value="-1397387245" label="CompactBubbleLauncher:disabled"/>
+  <int value="-1397230907" label="TlsTrustAnchorIdsForLocalMtcCas:disabled"/>
   <int value="-1397171925"
       label="AutofillEnableBuyNowPayLaterForExternallyLinked:disabled"/>
   <int value="-1396974542" label="UserMediaScreenCapturing:enabled"/>
@@ -22396,6 +22397,7 @@ from previous Chrome versions.
   <int value="2109769029"
       label="AutofillEnableCardOnDeviceVerificationEnforcement:enabled"/>
   <int value="2110109003" label="WebAssemblyRelaxedSimd:disabled"/>
+  <int value="2110606738" label="TlsTrustAnchorIdsForLocalMtcCas:enabled"/>
   <int value="2110832901" label="OmniboxPedalsTranslationConsole:enabled"/>
   <int value="2111225495" label="NewTabPageTriggerForPrerender2:enabled"/>
   <int value="2111765521" label="BrowserControlsExtraHideGestures:enabled"/>

@@ -9,8 +9,11 @@
 #include <optional>
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "base/callback_list.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/span.h"
 #include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/gtest_prod_util.h"
@@ -44,6 +47,10 @@
 
 class PrefRegistrySimple;
 class Profile;
+
+namespace content {
+class StoragePartition;
+}
 
 namespace net {
 class ClientCertStore;
@@ -119,6 +126,18 @@ class ProfileNetworkContextService
       Profile* profile,
       const content_settings::CookieSettings& cookie_settings);
 
+  // Extracts sorted, deduplicated Trust Anchor IDs from any MTC CA
+  // certificates in the trust-anchor lists of |additional_certs|.
+  static std::vector<std::vector<uint8_t>> ExtractMtcCaTrustAnchorIDs(
+      const cert_verifier::mojom::AdditionalCertificates& additional_certs);
+
+  // Merges |additional_trust_anchor_ids| into |config->trust_anchor_ids| and,
+  // if present, |config->time_bound_trust_anchor_ids->trust_anchor_ids|.
+  // The merged outputs are sorted and deduplicated.
+  static void MergeTrustAnchorIDs(
+      base::span<const std::vector<uint8_t>> additional_trust_anchor_ids,
+      network::mojom::SSLConfig* config);
+
   // Flushes a cached client certificate preference for |host| if |certificate|
   // doesn't match the cached certificate.
   void FlushCachedClientCertIfNeeded(
@@ -152,14 +171,6 @@ class ProfileNetworkContextService
 #endif
 
  private:
-  FRIEND_TEST_ALL_PREFIXES(ProfileNetworkContextServiceBrowsertest,
-                           DefaultCacheSize);
-  FRIEND_TEST_ALL_PREFIXES(ProfileNetworkContextServiceDiskCacheBrowsertest,
-                           DiskCacheSize);
-  FRIEND_TEST_ALL_PREFIXES(
-      ProfileNetworkContextServiceCertVerifierBuiltinPermissionsPolicyTest,
-      Test);
-
   friend class AmbientAuthenticationTestHelper;
 
   // Checks |quic_allowed_|, and disables QUIC if needed.
@@ -195,6 +206,12 @@ class ProfileNetworkContextService
   void UpdateAdditionalCertificatesWithUserAddedCerts(
       std::vector<net::ServerCertificateDatabase::CertInformation> cert_infos);
 #endif
+  void UpdateAdditionalCertificatesForStoragePartition(
+      cert_verifier::mojom::AdditionalCertificatesPtr additional_certs,
+      content::StoragePartition* storage_partition);
+  void UpdateLocalMtcTrustAnchorIDs(
+      const base::FilePath& partition_path,
+      const cert_verifier::mojom::AdditionalCertificates& additional_certs);
 #if BUILDFLAG(IS_CHROMEOS)
   void CreateClientCertIssuerSources(
       net::ClientCertIssuerSourceGetterCallback callback);
@@ -209,10 +226,16 @@ class ProfileNetworkContextService
 
   void UpdateCorsNonWildcardRequestHeadersSupport();
 
-  // Applies profile-scoped SSL compliance settings on top of the
-  // SSLConfigServiceManager's NetworkService-global settings.
-  void ConfigureSSLComplianceSettings(network::mojom::SSLConfig* config) const;
+  // Applies profile-scoped SSL compliance settings and per-partition local MTC
+  // Trust Anchor IDs on top of the SSLConfigServiceManager's
+  // NetworkService-global settings.
+  void ConfigureSSLConfig(const base::FilePath& partition_path,
+                          network::mojom::SSLConfig* config) const;
   void UpdateSSLComplianceConfig();
+
+  // Triggers updates for overlays for StoragePartitions matching
+  // |partition_path|, or if null, updates all overlays.
+  void UpdateSSLConfigOverlays(const base::FilePath* partition_path);
 
   // Creates parameters for the NetworkContext. Use |in_memory| instead of
   // |profile_->IsOffTheRecord()| because sometimes normal profiles want off the
@@ -263,9 +286,18 @@ class ProfileNetworkContextService
   StringPrefMember profile_tls13_cipher_compliance_;
 
   // Holds helper objects used to override certain SSLConfig settings for the
-  // NetworkContexts associated with this object's Profile. Each
-  // SSLConfigOverlay corresponds to a single NetworkContext.
-  std::vector<std::unique_ptr<SSLConfigOverlay>> ssl_config_overlays_;
+  // NetworkContexts associated with this object's Profile. Each entry pairs a
+  // storage partition path with the SSLConfigOverlay for a single
+  // NetworkContext. Note that this may contain multiple entries with the same
+  // path, as in-memory and persistent StoragePartitions currently return the
+  // same path. (See TODO in StoragePartitionImplMap::GetStoragePartitionPath.)
+  std::vector<std::pair<base::FilePath, std::unique_ptr<SSLConfigOverlay>>>
+      ssl_config_overlays_;
+
+  // Per-partition sorted, deduplicated Trust Anchor IDs extracted from locally
+  // trusted MTC CA certificates.
+  base::flat_map<base::FilePath, std::vector<std::vector<uint8_t>>>
+      local_mtc_trust_anchor_ids_;
 
   scoped_refptr<content_settings::CookieSettings> cookie_settings_;
   base::ScopedObservation<content_settings::CookieSettings,

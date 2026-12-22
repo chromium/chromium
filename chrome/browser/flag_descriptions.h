@@ -4764,6 +4764,15 @@ inline constexpr char kTintCompositedContentDescription[] =
     "Tint contents composited using Viz with a shade of red to help debug and "
     "study overlay support.";
 
+inline constexpr char kTlsTrustAnchorIdsForLocalMtcCasName[] =
+    "TLS Trust Anchor IDs for local MTC CAs";
+inline constexpr char kTlsTrustAnchorIdsForLocalMtcCasDescription[] =
+    "Send TLS Trust Anchor IDs for locally trusted Merkle Tree Certificate CA "
+    "certificates (from the builtin certificate manager and enterprise "
+    "policies) unconditionally. It is recommended to only enable this for "
+    "testing as unconditionally sending non-default IDs may reveal IDs to "
+    "unintended hosts or be used as a tracking fingerprint.";
+
 inline constexpr char kRoundedIconsName[] = "Rounded Icons";
 inline constexpr char kRoundedIconsDescription[] = "Enables rounded icons.";
 

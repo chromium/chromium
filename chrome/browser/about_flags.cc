@@ -54,6 +54,7 @@
 #include "chrome/browser/media/webrtc/desktop_media_picker.h"
 #include "chrome/browser/navigation_predictor/navigation_predictor_features.h"
 #include "chrome/browser/navigation_predictor/search_engine_preconnector.h"
+#include "chrome/browser/net/features.h"
 #include "chrome/browser/net/stub_resolver_config_reader.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/notifications/scheduler/public/features.h"
@@ -12285,6 +12286,12 @@ const FeatureEntry kFeatureEntries[] = {
     {"verify-mtcs", flag_descriptions::kVerifyMTCsName,
      flag_descriptions::kVerifyMTCsDescription, kOsDesktop | kOsAndroid,
      FEATURE_VALUE_TYPE(net::features::kVerifyMTCs)},
+
+    {"tls-trust-anchor-ids-for-local-mtc-cas",
+     flag_descriptions::kTlsTrustAnchorIdsForLocalMtcCasName,
+     flag_descriptions::kTlsTrustAnchorIdsForLocalMtcCasDescription,
+     kOsDesktop | kOsAndroid,
+     FEATURE_VALUE_TYPE(features::kTlsTrustAnchorIdsForLocalMtcCas)},
 
 #if BUILDFLAG(IS_ANDROID)
     {"desktop-android-link-capturing",

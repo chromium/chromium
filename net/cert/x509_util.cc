@@ -802,4 +802,17 @@ std::vector<uint8_t> EncodeTlsRequestedTrustAnchorIDList(
   return result;
 }
 
+std::optional<std::vector<uint8_t>> ExtractMtcTrustAnchorIdFromDERCert(
+    base::span<const uint8_t> der_cert) {
+  bssl::CertErrors errors;
+  std::shared_ptr<const bssl::ParsedCertificate> cert =
+      bssl::ParsedCertificate::Create(CreateCryptoBuffer(der_cert),
+                                      DefaultParseCertificateOptions(),
+                                      &errors);
+  if (!cert || !cert->mtc_ca_info().has_value()) {
+    return std::nullopt;
+  }
+  return base::ToVector(cert->mtc_ca_info()->ca_id);
+}
+
 }  // namespace net::x509_util

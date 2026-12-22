@@ -4,6 +4,7 @@
 
 #include "chrome/browser/net/profile_network_context_service.h"
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string>
@@ -13,6 +14,7 @@
 #include "base/byte_size.h"
 #include "base/check_op.h"
 #include "base/command_line.h"
+#include "base/containers/extend.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -38,6 +40,7 @@
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
 #include "chrome/browser/domain_reliability/service_factory.h"
 #include "chrome/browser/net/disk_cache_dir_util.h"
+#include "chrome/browser/net/features.h"
 #include "chrome/browser/net/system_network_context_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/signin_util.h"
@@ -86,6 +89,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/base/features.h"
 #include "net/cert/asn1_util.h"
+#include "net/cert/x509_util.h"
 #include "net/disk_cache/backend_experiment.h"
 #include "net/disk_cache/buildflags.h"
 #include "net/http/http_auth_preferences.h"
@@ -116,7 +120,6 @@
 #include "chromeos/constants/chromeos_features.h"
 #include "components/user_manager/user.h"
 #include "components/user_manager/user_manager.h"
-#include "net/cert/x509_util.h"
 #endif
 
 #if BUILDFLAG(USE_NSS_CLIENT_CERTS)
@@ -934,9 +937,9 @@ void ProfileNetworkContextService::UpdateAdditionalCertificates() {
 #endif
   profile_->ForEachLoadedStoragePartition(
       [&](content::StoragePartition* storage_partition) {
-        storage_partition->GetCertVerifierServiceUpdater()
-            ->UpdateAdditionalCertificates(
-                GetCertificatePolicy(storage_partition->GetPath()));
+        UpdateAdditionalCertificatesForStoragePartition(
+            GetCertificatePolicy(storage_partition->GetPath()),
+            storage_partition);
       });
 }
 
@@ -995,11 +998,112 @@ void ProfileNetworkContextService::
           break;
       }
     }
-    storage_partition->GetCertVerifierServiceUpdater()
-        ->UpdateAdditionalCertificates(std::move(additional_certs));
+    UpdateAdditionalCertificatesForStoragePartition(std::move(additional_certs),
+                                                    storage_partition);
   });
 }
 #endif  // BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
+
+// static
+std::vector<std::vector<uint8_t>>
+ProfileNetworkContextService::ExtractMtcCaTrustAnchorIDs(
+    const cert_verifier::mojom::AdditionalCertificates& additional_certs) {
+  std::vector<std::vector<uint8_t>> mtc_tais;
+  // TODO(crbug.com/465497426): consider not advertising TAI for anchors that
+  // can't actually be used (due to matching a distrust record or CRLset, weak
+  // key requirements, name constraints, etc). That may require refactoring
+  // where TAI configuration occurs, since some of that information isn't
+  // available here.
+  auto maybe_extract_mtc_tai = [&](base::span<const uint8_t> der_cert) {
+    if (std::optional<std::vector<uint8_t>> ca_id =
+            net::x509_util::ExtractMtcTrustAnchorIdFromDERCert(der_cert)) {
+      mtc_tais.push_back(*std::move(ca_id));
+    }
+  };
+
+  for (const auto& der_cert : additional_certs.trust_anchors) {
+    maybe_extract_mtc_tai(der_cert);
+  }
+  for (const auto& der_cert :
+       additional_certs.trust_anchors_with_enforced_constraints) {
+    maybe_extract_mtc_tai(der_cert);
+  }
+  for (const auto& cert_with_constraints :
+       additional_certs.trust_anchors_with_additional_constraints) {
+    maybe_extract_mtc_tai(cert_with_constraints->certificate);
+  }
+  for (const auto& cert_with_constraints :
+       additional_certs.trust_anchors_and_leafs) {
+    maybe_extract_mtc_tai(cert_with_constraints->certificate);
+  }
+
+  // If one of the CRS MTC CAs is also trusted locally, this may end up
+  // advertising the standalone TAI in addition to the landmark TAI for that
+  // CA that is already in the list, since the merge only removes exact
+  // duplicates. This is mostly harmless aside from wasting a few bytes, but
+  // may be worth fixing if we want to make this "send local TAI" feature
+  // more production-ready.
+  std::ranges::sort(mtc_tais);
+  mtc_tais.erase(std::ranges::unique(mtc_tais).begin(), mtc_tais.end());
+  return mtc_tais;
+}
+
+// static
+void ProfileNetworkContextService::MergeTrustAnchorIDs(
+    base::span<const std::vector<uint8_t>> additional_trust_anchor_ids,
+    network::mojom::SSLConfig* config) {
+  if (additional_trust_anchor_ids.empty()) {
+    return;
+  }
+
+  auto merge_encoded_list = [&](std::vector<uint8_t>& encoded_tais) {
+    // This is a little inefficient to have to decode the already encoded list,
+    // merge and unique it, then re-encode. That's fine for the current
+    // use case, but we may want to re-evaluate this if we expand the cases
+    // where this needs to be done.
+    std::vector<std::vector<uint8_t>> merged =
+        net::x509_util::ParseTlsTrustAnchorIDs(encoded_tais);
+    base::Extend(merged, additional_trust_anchor_ids);
+    std::ranges::sort(merged);
+    merged.erase(std::ranges::unique(merged).begin(), merged.end());
+    encoded_tais =
+        net::x509_util::EncodeTlsRequestedTrustAnchorIDList(std::move(merged));
+  };
+
+  merge_encoded_list(config->trust_anchor_ids);
+  if (config->time_bound_trust_anchor_ids) {
+    merge_encoded_list(config->time_bound_trust_anchor_ids->trust_anchor_ids);
+  }
+}
+
+void ProfileNetworkContextService::
+    UpdateAdditionalCertificatesForStoragePartition(
+        cert_verifier::mojom::AdditionalCertificatesPtr additional_certs,
+        content::StoragePartition* storage_partition) {
+  UpdateLocalMtcTrustAnchorIDs(storage_partition->GetPath(), *additional_certs);
+  storage_partition->GetCertVerifierServiceUpdater()
+      ->UpdateAdditionalCertificates(std::move(additional_certs));
+}
+
+void ProfileNetworkContextService::UpdateLocalMtcTrustAnchorIDs(
+    const base::FilePath& partition_path,
+    const cert_verifier::mojom::AdditionalCertificates& additional_certs) {
+  if (!base::FeatureList::IsEnabled(net::features::kVerifyMTCs) ||
+      !base::FeatureList::IsEnabled(
+          features::kTlsTrustAnchorIdsForLocalMtcCas)) {
+    return;
+  }
+
+  std::vector<std::vector<uint8_t>> new_tais =
+      ExtractMtcCaTrustAnchorIDs(additional_certs);
+  // Might leave an empty vector but that's fine.
+  auto& current_tais = local_mtc_trust_anchor_ids_[partition_path];
+  if (current_tais == new_tais) {
+    return;
+  }
+  current_tais = std::move(new_tais);
+  UpdateSSLConfigOverlays(&partition_path);
+}
 
 void ProfileNetworkContextService::ScheduleUpdateCertificatePolicy() {
   cert_policy_update_timer_.Start(
@@ -1080,20 +1184,36 @@ void ProfileNetworkContextService::
       });
 }
 
-void ProfileNetworkContextService::ConfigureSSLComplianceSettings(
+void ProfileNetworkContextService::ConfigureSSLConfig(
+    const base::FilePath& partition_path,
     network::mojom::SSLConfig* config) const {
   SSLConfigServiceManager::ConfigureSSLComplianceSettings(
       profile_key_exchange_compliance_, profile_tls13_cipher_compliance_,
       config);
+  if (base::FeatureList::IsEnabled(net::features::kVerifyMTCs) &&
+      base::FeatureList::IsEnabled(
+          features::kTlsTrustAnchorIdsForLocalMtcCas)) {
+    auto it = local_mtc_trust_anchor_ids_.find(partition_path);
+    if (it != local_mtc_trust_anchor_ids_.end()) {
+      MergeTrustAnchorIDs(it->second, config);
+    }
+  }
 }
 
 void ProfileNetworkContextService::UpdateSSLComplianceConfig() {
+  UpdateSSLConfigOverlays(/*partition_path=*/nullptr);
+}
+
+void ProfileNetworkContextService::UpdateSSLConfigOverlays(
+    const base::FilePath* partition_path) {
   // Clean up null or defunct overlays.
-  std::erase_if(ssl_config_overlays_, [](const auto& overlay) {
-    return overlay == nullptr || !overlay->IsBound();
+  std::erase_if(ssl_config_overlays_, [](const auto& entry) {
+    return entry.second == nullptr || !entry.second->IsBound();
   });
-  for (auto& overlay : ssl_config_overlays_) {
-    overlay->Update();
+  for (auto& [overlay_partition_path, overlay] : ssl_config_overlays_) {
+    if (!partition_path || overlay_partition_path == *partition_path) {
+      overlay->Update();
+    }
   }
 }
 
@@ -1538,14 +1658,29 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
   if (net::ServerCertificateDatabaseServiceFactory::GetForBrowserContext(
           profile_)) {
     cert_verifier_creation_params->wait_for_update = true;
+    // Seed local MTC TAIs from synchronously available certificate policies so
+    // `initial_ssl_config` includes them before the async database read
+    // completes (unlike CertVerifierService, TLS handshakes do not wait for
+    // UpdateAdditionalCertificates). Skip if already populated (e.g. on Network
+    // Service restart) to avoid dropping cached database-backed TAIs.
+    if (base::FeatureList::IsEnabled(net::features::kVerifyMTCs) &&
+        base::FeatureList::IsEnabled(
+            features::kTlsTrustAnchorIdsForLocalMtcCas) &&
+        !local_mtc_trust_anchor_ids_.contains(path)) {
+      UpdateLocalMtcTrustAnchorIDs(path, *GetCertificatePolicy(path));
+    }
     UpdateAdditionalCertificates();
   } else {
     cert_verifier_creation_params->initial_additional_certificates =
-        GetCertificatePolicy(GetPartitionPath(relative_partition_path));
+        GetCertificatePolicy(path);
+    UpdateLocalMtcTrustAnchorIDs(
+        path, *cert_verifier_creation_params->initial_additional_certificates);
   }
 #else
   cert_verifier_creation_params->initial_additional_certificates =
-      GetCertificatePolicy(GetPartitionPath(relative_partition_path));
+      GetCertificatePolicy(path);
+  UpdateLocalMtcTrustAnchorIDs(
+      path, *cert_verifier_creation_params->initial_additional_certificates);
 #endif  // BUILDFLAG(CHROME_ROOT_STORE_CERT_MANAGEMENT_UI)
 
   network_context_params->reset_http_cache_backend =
@@ -1610,12 +1745,11 @@ void ProfileNetworkContextService::ConfigureNetworkContextParamsInternal(
 #endif
 
   // base::Unretained is safe because the overlay is owned by `this`.
-  auto& overlay = ssl_config_overlays_.emplace_back(
-      std::make_unique<SSLConfigOverlay>(base::BindRepeating(
-          &ProfileNetworkContextService::ConfigureSSLComplianceSettings,
-          base::Unretained(this))));
-  if (!overlay->Init(network_context_params)) {
-    ssl_config_overlays_.pop_back();
+  auto overlay = std::make_unique<SSLConfigOverlay>(
+      base::BindRepeating(&ProfileNetworkContextService::ConfigureSSLConfig,
+                          base::Unretained(this), path));
+  if (overlay->Init(network_context_params)) {
+    ssl_config_overlays_.emplace_back(path, std::move(overlay));
   }
 }
 
@@ -1685,6 +1819,7 @@ void ProfileNetworkContextService::Shutdown() {
   quic_allowed_.Destroy();
 
   ssl_config_overlays_.clear();
+  local_mtc_trust_anchor_ids_.clear();
   profile_key_exchange_compliance_.Destroy();
   profile_tls13_cipher_compliance_.Destroy();
 

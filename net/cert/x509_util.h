@@ -289,6 +289,12 @@ NET_EXPORT std::vector<uint8_t> CreateMtcLandmarkGroupTrustAnchorID(
 NET_EXPORT std::vector<uint8_t> EncodeTlsRequestedTrustAnchorIDList(
     std::vector<std::vector<uint8_t>> trust_anchor_ids);
 
+// Parses the DER-encoded certificate in |cert| and returns its Merkle Tree
+// Certificate CA Trust Anchor ID (CA ID) if it is a valid MTC CA certificate,
+// or std::nullopt if it is not an MTC CA certificate or fails to parse.
+NET_EXPORT std::optional<std::vector<uint8_t>>
+ExtractMtcTrustAnchorIdFromDERCert(base::span<const uint8_t> cert);
+
 }  // namespace x509_util
 
 }  // namespace net
