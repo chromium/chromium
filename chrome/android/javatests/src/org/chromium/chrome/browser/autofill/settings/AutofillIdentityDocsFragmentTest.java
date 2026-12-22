@@ -33,6 +33,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.components.autofill.autofill_ai.utils.TestUtils.buildMercedezVehicleWithLabels;
 import static org.chromium.components.autofill.autofill_ai.utils.TestUtils.getPassportEntityType;
 import static org.chromium.components.autofill.autofill_ai.utils.TestUtils.getVehicleEntityType;
@@ -163,6 +164,7 @@ public class AutofillIdentityDocsFragmentTest {
         Intents.release();
     }
 
+    // Verifies that clicking the toolbar help menu item opens Autofill help.
     @Test
     @SmallTest
     public void testHelpMenuTriggersAutofillHelp() {
@@ -171,7 +173,21 @@ public class AutofillIdentityDocsFragmentTest {
 
         mSettingsTestRule.startSettingsActivity();
 
-        onView(withId(R.id.menu_id_targeted_help)).perform(click());
+        // Wait for the help menu item to be displayed, then invoke `performClick()` on the UI
+        // thread instead of injecting synthetic touch events with Espresso `click()`. Immediately
+        // after `startSettingsActivity()`, `InputDispatcher` can route injected touches to
+        // `ActivityRecordInputSink` (`NO_INPUT_CHANNEL`) before SurfaceFlinger commits
+        // `SettingsActivity`'s input window, silently dropping the tap.
+        waitForView(mSettingsTestRule.getActivity(), withId(R.id.menu_id_targeted_help));
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    View helpMenu =
+                            mSettingsTestRule
+                                    .getActivity()
+                                    .findViewById(R.id.menu_id_targeted_help);
+                    assertNotNull(helpMenu);
+                    assertThat(helpMenu.performClick()).isTrue();
+                });
 
         verify(mHelpAndFeedbackLauncher)
                 .show(
