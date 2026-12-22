@@ -494,7 +494,7 @@ void WebAuthnHandler::AddCredential(
   }
 
   if (!credential_created) {
-    callback->sendFailure(Response::ServerError(kCouldNotCreateCredential));
+    callback->sendFailure(Response::InvalidParams(kCouldNotCreateCredential));
     return;
   }
 
