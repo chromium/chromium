@@ -294,3 +294,228 @@ fn test_scoped_histogram_timer_elapsed() {
     let _elapsed = timer.elapsed();
     timer.cancel();
 }
+
+// The handle tests below record each sample once through the `record_*`
+// function and once through the handle, then expect a count of 2. If a handle's
+// buckets ever differed from its function's, the second lookup would return a
+// dummy histogram and the count would stay at 1.
+
+#[gtest(RustHistogramTest, HandleRecordsRepeatedly)]
+fn test_handle_records_repeatedly() {
+    static LINEAR: histogram::ExactLinearHistogram =
+        histogram::ExactLinearHistogram::new("Test.Rust.HandleLoop", 10);
+    let tester = HistogramTester::new();
+    for i in 0..1000 {
+        LINEAR.record(i % 10);
+    }
+    for bucket in 0..10 {
+        tester.expect_bucket_count("Test.Rust.HandleLoop", bucket, 100);
+    }
+    tester.expect_total_count("Test.Rust.HandleLoop", 1000);
+}
+
+#[gtest(RustHistogramTest, HandleRecordsFromManyThreads)]
+fn test_handle_records_from_many_threads() {
+    static COUNTS: histogram::CountsHistogram =
+        histogram::CountsHistogram::counts_100("Test.Rust.HandleThreads");
+    let tester = HistogramTester::new();
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                for _ in 0..250 {
+                    COUNTS.record(42);
+                }
+            });
+        }
+    });
+    tester.expect_unique_sample("Test.Rust.HandleThreads", 42, 1000);
+}
+
+#[gtest(RustHistogramTest, HandleBoolean)]
+fn test_handle_boolean() {
+    static BOOLEAN: histogram::BooleanHistogram =
+        histogram::BooleanHistogram::new("Test.Rust.HandleBoolean");
+    let tester = HistogramTester::new();
+    histogram::record_bool("Test.Rust.HandleBoolean", true);
+    BOOLEAN.record(true);
+    BOOLEAN.record(false);
+    tester.expect_bucket_count("Test.Rust.HandleBoolean", 1, 2);
+    tester.expect_bucket_count("Test.Rust.HandleBoolean", 0, 1);
+}
+
+#[gtest(RustHistogramTest, HandleEnumeration)]
+fn test_handle_enumeration() {
+    static ENUMERATION: histogram::EnumHistogram<TestEnum> =
+        histogram::EnumHistogram::new("Test.Rust.HandleEnumeration");
+    let tester = HistogramTester::new();
+    histogram::record_enum("Test.Rust.HandleEnumeration", TestEnum::Two);
+    ENUMERATION.record(TestEnum::Two);
+    ENUMERATION.record(TestEnum::Zero);
+    tester.expect_bucket_count("Test.Rust.HandleEnumeration", 2, 2);
+    tester.expect_bucket_count("Test.Rust.HandleEnumeration", 0, 1);
+}
+
+#[gtest(RustHistogramTest, HandleExactLinear)]
+fn test_handle_exact_linear() {
+    static LINEAR: histogram::ExactLinearHistogram =
+        histogram::ExactLinearHistogram::new("Test.Rust.HandleExactLinear", 10);
+    static PERCENTAGE: histogram::ExactLinearHistogram =
+        histogram::ExactLinearHistogram::percentage("Test.Rust.HandlePercentage");
+    let tester = HistogramTester::new();
+    histogram::record_exact_linear("Test.Rust.HandleExactLinear", 5, 10);
+    LINEAR.record(5);
+    tester.expect_unique_sample("Test.Rust.HandleExactLinear", 5, 2);
+
+    histogram::record_percentage("Test.Rust.HandlePercentage", 42);
+    PERCENTAGE.record(42);
+    tester.expect_unique_sample("Test.Rust.HandlePercentage", 42, 2);
+}
+
+#[gtest(RustHistogramTest, HandleSparse)]
+fn test_handle_sparse() {
+    static SPARSE: histogram::SparseHistogram =
+        histogram::SparseHistogram::new("Test.Rust.HandleSparse");
+    let tester = HistogramTester::new();
+    histogram::record_sparse("Test.Rust.HandleSparse", 1_000_000);
+    SPARSE.record(1_000_000);
+    SPARSE.record(-5);
+    tester.expect_bucket_count("Test.Rust.HandleSparse", 1_000_000, 2);
+    tester.expect_bucket_count("Test.Rust.HandleSparse", -5, 1);
+}
+
+#[gtest(RustHistogramTest, HandleCounts)]
+fn test_handle_counts() {
+    use histogram::CountsHistogram;
+    static CUSTOM: CountsHistogram =
+        CountsHistogram::custom("Test.Rust.HandleCustomCounts", 1, 100, 10);
+    static COUNTS_100: CountsHistogram = CountsHistogram::counts_100("Test.Rust.HandleCounts100");
+    static COUNTS_1000: CountsHistogram =
+        CountsHistogram::counts_1000("Test.Rust.HandleCounts1000");
+    static COUNTS_10000: CountsHistogram =
+        CountsHistogram::counts_10000("Test.Rust.HandleCounts10000");
+    static COUNTS_100000: CountsHistogram =
+        CountsHistogram::counts_100000("Test.Rust.HandleCounts100000");
+    static COUNTS_1M: CountsHistogram = CountsHistogram::counts_1m("Test.Rust.HandleCounts1M");
+    static COUNTS_10M: CountsHistogram = CountsHistogram::counts_10m("Test.Rust.HandleCounts10M");
+
+    let tester = HistogramTester::new();
+    // (name, handle, matching `record_*` function, sample)
+    type Case = (&'static str, &'static CountsHistogram, fn(&str, i32), i32);
+    let cases: [Case; 7] = [
+        (
+            "Test.Rust.HandleCustomCounts",
+            &CUSTOM,
+            |name, sample| histogram::record_custom_counts(name, sample, 1, 100, 10),
+            5,
+        ),
+        ("Test.Rust.HandleCounts100", &COUNTS_100, histogram::record_counts_100, 42),
+        ("Test.Rust.HandleCounts1000", &COUNTS_1000, histogram::record_counts_1000, 420),
+        ("Test.Rust.HandleCounts10000", &COUNTS_10000, histogram::record_counts_10000, 4200),
+        ("Test.Rust.HandleCounts100000", &COUNTS_100000, histogram::record_counts_100000, 42000),
+        ("Test.Rust.HandleCounts1M", &COUNTS_1M, histogram::record_counts_1m, 420000),
+        ("Test.Rust.HandleCounts10M", &COUNTS_10M, histogram::record_counts_10m, 4200000),
+    ];
+    for (name, handle, record, sample) in cases {
+        record(name, sample);
+        handle.record(sample);
+        tester.expect_unique_sample(name, sample, 2);
+    }
+}
+
+#[gtest(RustHistogramTest, HandleTimes)]
+fn test_handle_times() {
+    use core::time::Duration;
+    use histogram::TimesHistogram;
+    static SHORT: TimesHistogram = TimesHistogram::short_times("Test.Rust.HandleTimes");
+    static MEDIUM: TimesHistogram = TimesHistogram::medium_times("Test.Rust.HandleMediumTimes");
+    static LONG: TimesHistogram = TimesHistogram::long_times("Test.Rust.HandleLongTimes");
+    static LONG_100: TimesHistogram =
+        TimesHistogram::long_times_100("Test.Rust.HandleLongTimes100");
+    static CUSTOM: TimesHistogram = TimesHistogram::custom(
+        "Test.Rust.HandleCustomTimes",
+        Duration::from_secs(1),
+        Duration::from_secs(10),
+        50,
+    );
+
+    let tester = HistogramTester::new();
+    // (name, handle, matching `record_*` function, sample)
+    type Case = (&'static str, &'static TimesHistogram, fn(&str, Duration), Duration);
+    let cases: [Case; 5] = [
+        (
+            "Test.Rust.HandleTimes",
+            &SHORT,
+            histogram::record_short_times,
+            Duration::from_millis(500),
+        ),
+        (
+            "Test.Rust.HandleMediumTimes",
+            &MEDIUM,
+            histogram::record_medium_times,
+            Duration::from_secs(30),
+        ),
+        (
+            "Test.Rust.HandleLongTimes",
+            &LONG,
+            histogram::record_long_times,
+            Duration::from_secs(1200),
+        ),
+        (
+            "Test.Rust.HandleLongTimes100",
+            &LONG_100,
+            histogram::record_long_times_100,
+            Duration::from_secs(1800),
+        ),
+        (
+            "Test.Rust.HandleCustomTimes",
+            &CUSTOM,
+            |name, sample| {
+                histogram::record_custom_times(
+                    name,
+                    sample,
+                    Duration::from_secs(1),
+                    Duration::from_secs(10),
+                    50,
+                )
+            },
+            Duration::from_secs(2),
+        ),
+    ];
+    for (name, handle, record, sample) in cases {
+        record(name, sample);
+        handle.record(sample);
+        tester.expect_unique_time_sample(name, sample, 2);
+    }
+}
+
+#[gtest(RustHistogramTest, HandleMicrosecondsTimes)]
+fn test_handle_microseconds_times() {
+    use core::time::Duration;
+    use histogram::MicrosecondsTimesHistogram;
+    static DEFAULT: MicrosecondsTimesHistogram =
+        MicrosecondsTimesHistogram::new("Test.Rust.HandleMicrosecondsTimes");
+    static CUSTOM: MicrosecondsTimesHistogram = MicrosecondsTimesHistogram::custom(
+        "Test.Rust.HandleCustomMicrosecondsTimes",
+        Duration::from_micros(10),
+        Duration::from_millis(100),
+        50,
+    );
+
+    let tester = HistogramTester::new();
+    histogram::record_microseconds_times(
+        "Test.Rust.HandleMicrosecondsTimes",
+        Duration::from_micros(500),
+    );
+    DEFAULT.record(Duration::from_micros(500));
+    tester.expect_unique_sample("Test.Rust.HandleMicrosecondsTimes", 500, 2);
+
+    histogram::record_custom_microseconds_times(
+        "Test.Rust.HandleCustomMicrosecondsTimes",
+        Duration::from_micros(500),
+        Duration::from_micros(10),
+        Duration::from_millis(100),
+        50,
+    );
+    CUSTOM.record(Duration::from_micros(500));
+    tester.expect_unique_sample("Test.Rust.HandleCustomMicrosecondsTimes", 500, 2);
+}

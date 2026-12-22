@@ -46,6 +46,8 @@ pub fn derive_uma_enum(input: TokenStream) -> TokenStream {
                         // However, `as` is a truncating cast. So we cast to i128, since that's the largest
                         // primitive type (large u128 will get wrapped to negatives, which is fine).
                         let val = Self::#variant_idents as i128;
+                        // TODO(https://crbug.com/597832051): Avoid hard-coding `1000` and instead reuse
+                        // `HistogramBase::kBucketCount_MAX` after switching to Crubit.
                         assert!(
                             val >= 0 && val <= 1000,
                             "UmaEnum variant discriminant must be between 0 and 1000 inclusive."
