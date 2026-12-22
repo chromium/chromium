@@ -1008,6 +1008,26 @@ INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          testing::Bool(),
                          WebViewNewWindowTest::DescribeParams);
 
+// Test suites for tests that only support InnerWebContents (not MPArch).
+using WebViewInnerWebContentsTest = WebViewTest;
+using WebViewAccessibilityInnerWebContentsTest = WebViewTest;
+using WebViewNewWindowInnerWebContentsTest = WebViewTest;
+
+// TODO(crbug.com/40202416): Enable these tests for MPArch and fold them back
+// into WebViewTest / WebViewAccessibilityTest / WebViewNewWindowTest.
+INSTANTIATE_TEST_SUITE_P(/* no prefix */,
+                         WebViewInnerWebContentsTest,
+                         testing::Values(false),
+                         WebViewTest::DescribeParams);
+INSTANTIATE_TEST_SUITE_P(/* no prefix */,
+                         WebViewAccessibilityInnerWebContentsTest,
+                         testing::Values(false),
+                         WebViewTest::DescribeParams);
+INSTANTIATE_TEST_SUITE_P(/* no prefix */,
+                         WebViewNewWindowInnerWebContentsTest,
+                         testing::Values(false),
+                         WebViewTest::DescribeParams);
+
 class WebViewDPITest : public WebViewTest {
  protected:
   void SetUpCommandLine(base::CommandLine* command_line) override {
@@ -1147,11 +1167,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, AudibilityStatePropagates) {
   EXPECT_FALSE(guest_contents->IsCurrentlyAudible());
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, CanDragEnterDelegation) {
-  // TODO(crbug.com/40202416): This test doesn't apply for MPArch and
-  // can be removed when the InnerWebContents version is removed.
-  SKIP_FOR_MPARCH();
-
+// TODO(crbug.com/40202416): This test doesn't apply for MPArch and
+// can be removed when the InnerWebContents version is removed.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest, CanDragEnterDelegation) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   LoadAppWithGuest("web_view/simple");
 
@@ -2295,12 +2313,10 @@ IN_PROC_BROWSER_TEST_P(WebViewNewWindowTest,
 
 // Creates a guest in a unattached state, then confirms that calling
 // the various view methods return null.
-IN_PROC_BROWSER_TEST_P(WebViewNewWindowTest,
+// TODO(crbug.com/40202416): This test doesn't apply for MPArch and
+// can be removed when the InnerWebContents version is removed.
+IN_PROC_BROWSER_TEST_P(WebViewNewWindowInnerWebContentsTest,
                        NewWindow_UnattachedVerifyViewMethods) {
-  // TODO(crbug.com/40202416): This test doesn't apply for MPArch and
-  // can be removed when the InnerWebContents version is removed.
-  SKIP_FOR_MPARCH();
-
   TestHelper("testNewWindowDeferredAttachmentIndefinitely",
              "web_view/newwindow", NEEDS_TEST_SERVER);
   GetGuestViewManager()->WaitForNumGuestsCreated(2);
@@ -2803,15 +2819,14 @@ class WebViewSafeBrowsingTest : public WebViewTest {
       safe_browsing_factory_;
 };
 
+// TODO(crbug.com/40202416): Enable test for MPArch.
 INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          WebViewSafeBrowsingTest,
-                         testing::Bool(),
+                         testing::Values(false),
                          WebViewSafeBrowsingTest::DescribeParams);
 
 IN_PROC_BROWSER_TEST_P(WebViewSafeBrowsingTest,
                        Shim_TestLoadAbortSafeBrowsing) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   // We start the test server here, instead of in TestHelper, because we need
   // to know the URL to treat as dangerous before running the rest of the test.
   ASSERT_TRUE(StartEmbeddedTestServer());
@@ -2900,10 +2915,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, CannotNavigateGuestToChromeURL) {
   EXPECT_NE(chrome_url, guest_main_frame->GetLastCommittedURL());
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, ShimSrcAttribute) {
-  // TODO(crbug.com/40202416): Re-enable after fixing MPArch-related flakiness.
-  SKIP_FOR_MPARCH();
-
+// TODO(crbug.com/40202416): Re-enable for MPArch after fixing MPArch-related
+// flakiness.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest, ShimSrcAttribute) {
   ASSERT_TRUE(RunExtensionTest("platform_apps/web_view/src_attribute",
                                {.launch_as_platform_app = true}))
       << message_;
@@ -3387,15 +3401,14 @@ IN_PROC_BROWSER_TEST_P(WebViewNewWindowTest,
 // This test creates a situation where we have two unattached webviews which
 // have an opener relationship, and ensures that we can shutdown safely. See
 // https://crbug.com/40065124.
-IN_PROC_BROWSER_TEST_P(WebViewNewWindowTest, DestroyOpenerBeforeAttachment) {
+IN_PROC_BROWSER_TEST_P(WebViewNewWindowInnerWebContentsTest,
+                       DestroyOpenerBeforeAttachment) {
   // This test doesn't work with MPArch based <webview>s as they can't navigate
   // before attachment is complete. The scenario this test attempts to repro is
   // not possible if the guest can't navigate before attachment (it will not be
   // able to open a window before attachment).
   // TODO(crbug.com/40202416): Remove this test entirely when we remove the
   // inner WebContents implementation.
-  SKIP_FOR_MPARCH();
-
   TestHelper("testDestroyOpenerBeforeAttachment", "web_view/newwindow",
              NEEDS_TEST_SERVER);
   GetGuestViewManager()->WaitForNumGuestsCreated(2);
@@ -4228,9 +4241,8 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, ConsoleMessage) {
       << message_;
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, DownloadPermission) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest, DownloadPermission) {
   ASSERT_TRUE(StartEmbeddedTestServer());  // For serving guest pages.
   LoadAndLaunchPlatformApp("web_view/download", "guest-loaded");
   auto* guest_view_base =
@@ -4346,9 +4358,8 @@ class DownloadManagerWaiter : public content::DownloadManager::Observer {
 // Downloads initiated from isolated guest parititons should use their
 // respective cookie stores. In addition, if those downloads are resumed, they
 // should continue to use their respective cookie stores.
-IN_PROC_BROWSER_TEST_P(WebViewTest, DownloadCookieIsolation) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest, DownloadCookieIsolation) {
   embedded_test_server()->RegisterRequestHandler(
       base::BindRepeating(&HandleDownloadRequestWithCookie));
   ASSERT_TRUE(StartEmbeddedTestServer());  // For serving guest pages.
@@ -4434,9 +4445,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, DownloadCookieIsolation) {
   ASSERT_TRUE(cookies.find("cookie=second") != cookies.end());
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, PRE_DownloadCookieIsolation_CrossSession) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       PRE_DownloadCookieIsolation_CrossSession) {
   embedded_test_server()->RegisterRequestHandler(
       base::BindRepeating(&HandleDownloadRequestWithCookie));
   ASSERT_TRUE(StartEmbeddedTestServer());  // For serving guest pages.
@@ -4492,9 +4503,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, PRE_DownloadCookieIsolation_CrossSession) {
   content::EnsureCookiesFlushed(profile());
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, DownloadCookieIsolation_CrossSession) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       DownloadCookieIsolation_CrossSession) {
   embedded_test_server()->RegisterRequestHandler(
       base::BindRepeating(&HandleDownloadRequestWithCookie));
   ASSERT_TRUE(StartEmbeddedTestServer());  // For serving guest pages.
@@ -4771,9 +4782,8 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestZoomAPI) {
   TestHelper("testZoomAPI", "web_view/shim", NO_TEST_SERVER);
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestFindAPI) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest, Shim_TestFindAPI) {
   TestHelper("testFindAPI", "web_view/shim", NO_TEST_SERVER);
 }
 
@@ -4783,15 +4793,15 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestFindAPI) {
 #else
 #define MAYBE_Shim_TestFindAPI_findupdate Shim_TestFindAPI_findupdate
 #endif
-IN_PROC_BROWSER_TEST_P(WebViewTest, MAYBE_Shim_TestFindAPI_findupdate) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       MAYBE_Shim_TestFindAPI_findupdate) {
   TestHelper("testFindAPI_findupdate", "web_view/shim", NO_TEST_SERVER);
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_testFindInMultipleWebViews) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       Shim_testFindInMultipleWebViews) {
   TestHelper("testFindInMultipleWebViews", "web_view/shim", NO_TEST_SERVER);
 }
 
@@ -4800,9 +4810,8 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestFindAfterTerminate) {
   TestHelper("testFindAfterTerminate", "web_view/shim", NO_TEST_SERVER);
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestLoadDataAPI) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest, Shim_TestLoadDataAPI) {
   TestHelper("testLoadDataAPI", "web_view/shim", NEEDS_TEST_SERVER);
 
   // Ensure that the guest process is locked after the loadDataWithBaseURL
@@ -4829,9 +4838,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestLoadDataAPI) {
       guest_main_frame->GetProcess()->GetDeprecatedID(), another_origin));
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestLoadDataAPIAccessibleResources) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       Shim_TestLoadDataAPIAccessibleResources) {
   TestHelper("testLoadDataAPIAccessibleResources", "web_view/shim",
              NEEDS_TEST_SERVER);
 }
@@ -5077,6 +5086,15 @@ INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          testing::Bool(),
                          WebViewCertificateSelectorTest::DescribeParams);
 
+using WebViewCertificateSelectorInnerWebContentsTest =
+    WebViewCertificateSelectorTest;
+
+INSTANTIATE_TEST_SUITE_P(
+    /* no prefix */,
+    WebViewCertificateSelectorInnerWebContentsTest,
+    testing::Values(false),
+    WebViewCertificateSelectorTest::DescribeParams);
+
 // Ensure a guest triggering a client certificate dialog does not crash.
 IN_PROC_BROWSER_TEST_P(WebViewCertificateSelectorTest,
                        CertificateSelectorForGuest) {
@@ -5103,12 +5121,10 @@ IN_PROC_BROWSER_TEST_P(WebViewCertificateSelectorTest,
 // happened multiple times for various dialogs and signin flows (see
 // https://crbug.com/40128796 and https://crbug.com/40828127 ), so let's test
 // that if we are in this situation, we at least don't crash.
-IN_PROC_BROWSER_TEST_P(WebViewCertificateSelectorTest,
+// TODO(crbug.com/40202416): This test doesn't apply for MPArch and
+// can be removed when the InnerWebContents version is removed.
+IN_PROC_BROWSER_TEST_P(WebViewCertificateSelectorInnerWebContentsTest,
                        CertificateSelectorForGuestMisconfigured) {
-  // TODO(crbug.com/40202416): This test doesn't apply for MPArch and
-  // can be removed when the InnerWebContents version is removed.
-  SKIP_FOR_MPARCH();
-
   LoadAppWithGuest("web_view/simple");
   content::WebContents* guest_contents = GetGuestWebContents();
 
@@ -5342,8 +5358,6 @@ class WebViewPdfTest : public WebViewTest {
 
 // Test that the PDF viewer has the same bounds as the WebView.
 IN_PROC_BROWSER_TEST_P(WebViewPdfTest, PdfContainerBounds) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   TestHelper("testPDFInWebview", "web_view/shim", NO_TEST_SERVER);
 
   content::RenderFrameHost* web_view_rfh =
@@ -5369,8 +5383,6 @@ IN_PROC_BROWSER_TEST_P(WebViewPdfTest, PdfContainerBounds) {
 // Test that context menu Back/Forward items in a WebView affect the embedder
 // WebContents. See crbug.com/41239773.
 IN_PROC_BROWSER_TEST_P(WebViewPdfTest, ContextMenuNavigationInWebView) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   TestHelper("testNavigateToPDFInWebview", "web_view/shim", NO_TEST_SERVER);
 
   content::RenderFrameHost* web_view_rfh =
@@ -5415,8 +5427,6 @@ IN_PROC_BROWSER_TEST_P(WebViewPdfTest, ContextMenuNavigationInWebView) {
 }
 
 IN_PROC_BROWSER_TEST_P(WebViewPdfTest, Shim_TestDialogInPdf) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   TestHelper("testDialogInPdf", "web_view/shim", NO_TEST_SERVER);
 }
 
@@ -5424,8 +5434,6 @@ IN_PROC_BROWSER_TEST_P(WebViewPdfTest, Shim_TestDialogInPdf) {
 // embedding a PDF does not execute scripts in the PDF extension frame or the
 // PDF content frame.
 IN_PROC_BROWSER_TEST_P(WebViewPdfTest, ExecuteScriptInEmbeddedPdf) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   TestHelper("testExecuteScriptInEmbeddedPdf", "web_view/shim",
              NEEDS_TEST_SERVER);
 
@@ -5451,9 +5459,10 @@ IN_PROC_BROWSER_TEST_P(WebViewPdfTest, ExecuteScriptInEmbeddedPdf) {
                                             "/pdf/test.pdf"));
 }
 
+// TODO(crbug.com/40202416): Enable tests for MPArch.
 INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          WebViewPdfTest,
-                         testing::Bool(),
+                         testing::Values(false),
                          WebViewTest::DescribeParams);
 #endif  // BUILDFLAG(ENABLE_PDF)
 
@@ -5487,9 +5496,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestBlobURL) {
 }
 
 // Tests that no error page is shown when WebRequest blocks a navigation.
-IN_PROC_BROWSER_TEST_P(WebViewTest, Shim_TestWebRequestBlockedNavigation) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       Shim_TestWebRequestBlockedNavigation) {
   TestHelper("testWebRequestBlockedNavigation", "web_view/shim",
              NEEDS_TEST_SERVER);
 }
@@ -5697,9 +5706,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest,
 
 // Tests that webviews cannot embed accessible resources in iframes.
 // https://crbug.com/40263329.
-IN_PROC_BROWSER_TEST_P(WebViewTest, CannotIframeWebviewAccessibleResource) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       CannotIframeWebviewAccessibleResource) {
   TestHelper("testIframeWebviewAccessibleResource",
              "web_view/load_webview_accessible_resource", NEEDS_TEST_SERVER);
 
@@ -6066,9 +6075,9 @@ IN_PROC_BROWSER_TEST_P(WebViewTest, BlobInWebviewAccessibleResource) {
 
 // Tests that a WebView cannot load a webview-inaccessible resource. See
 // https://crbug.com/40481659.
-IN_PROC_BROWSER_TEST_P(WebViewTest, LoadWebviewInaccessibleResource) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       LoadWebviewInaccessibleResource) {
   TestHelper("testLoadWebviewInaccessibleResource",
              "web_view/load_webview_accessible_resource", NEEDS_TEST_SERVER);
 
@@ -6186,9 +6195,9 @@ IN_PROC_BROWSER_TEST_P(WebViewAccessibilityTest, LoadWebViewAccessibility) {
                                                          "Guest button");
 }
 
-IN_PROC_BROWSER_TEST_P(WebViewAccessibilityTest, FocusAccessibility) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewAccessibilityInnerWebContentsTest,
+                       FocusAccessibility) {
   content::ScopedAccessibilityModeOverride mode_override(ui::kAXModeComplete);
   LoadAppWithGuest("web_view/focus_accessibility");
   content::WebContents* web_contents = GetFirstAppWindowWebContents();
@@ -6655,17 +6664,16 @@ class ChromeSignInWebViewTest : public WebViewTest {
   }
 };
 
+// TODO(crbug.com/40202416): Enable tests for MPArch.
 INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          ChromeSignInWebViewTest,
-                         testing::Bool(),
+                         testing::Values(false),
                          ChromeSignInWebViewTest::DescribeParams);
 
 // Check that rules from the DeclarativeNetRequest API are not matched for
 // requests originating from WebViews.
 IN_PROC_BROWSER_TEST_P(ChromeSignInWebViewTest,
                        DeclarativeNetRequestRulesNotMatched) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   // Load an extension that blocks all main frame requests into
   // accounts.google.com which is loaded inside the WebView in
   // chrome://chrome-signin.
@@ -6697,8 +6705,6 @@ IN_PROC_BROWSER_TEST_P(ChromeSignInWebViewTest,
 // This verifies the fix for http://crbug.com/41287549.
 IN_PROC_BROWSER_TEST_P(ChromeSignInWebViewTest,
                        ClosingChromeSignInShouldNotCrash) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   GURL signin_url{"chrome://chrome-signin/?reason=6"};
 
   ASSERT_TRUE(AddTabAtIndex(0, signin_url, ui::PAGE_TRANSITION_TYPED));
@@ -6715,8 +6721,6 @@ IN_PROC_BROWSER_TEST_P(ChromeSignInWebViewTest,
 // guest. For more context see https://crbug.com/41421893.
 IN_PROC_BROWSER_TEST_P(ChromeSignInWebViewTest,
                        NoFindInPageForUnattachedGuest) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   GURL signin_url{"chrome://chrome-signin/?reason=6"};
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), signin_url));
 
@@ -6769,8 +6773,6 @@ IN_PROC_BROWSER_TEST_P(ChromeSignInWebViewTest,
 // See also testWebRequestAPIOnlyForInstance.
 IN_PROC_BROWSER_TEST_P(ChromeSignInWebViewTest,
                        TestWebRequestOnlyDispatchToEmbedder) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   ASSERT_TRUE(StartEmbeddedTestServer());
 
   // Load a WebUI with a webview. For testing convenience, we use the existing
@@ -7131,9 +7133,9 @@ IN_PROC_BROWSER_TEST_P(LocalNetworkAccessWebViewTest, ClassificationInGuest) {
 // Verify that navigating a <webview> subframe to a disallowed extension
 // resource (where the extension ID doesn't match the <webview> owner) doesn't
 // result in a renderer kill.  See https://crbug.com/40763869.
-IN_PROC_BROWSER_TEST_P(WebViewTest, LoadDisallowedExtensionURLInSubframe) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest,
+                       LoadDisallowedExtensionURLInSubframe) {
   ASSERT_TRUE(StartEmbeddedTestServer());
   base::RunLoop run_loop;
 
@@ -7208,9 +7210,8 @@ class PopupWaiter : public content::WebContentsObserver {
 // that we shutdown while the new window is pending.
 //
 // Regression test for https://crbug.com/40064365
-IN_PROC_BROWSER_TEST_P(WebViewTest, ShutdownWithUnshownPopup) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
+// TODO(crbug.com/40202416): Enable test for MPArch.
+IN_PROC_BROWSER_TEST_P(WebViewInnerWebContentsTest, ShutdownWithUnshownPopup) {
   ASSERT_TRUE(StartEmbeddedTestServer());
 
   // Core classes in content often record trace events during destruction.
@@ -8641,9 +8642,10 @@ class WebViewFileSystemAccessTest : public WebViewTest {
   base::ScopedTempDir temp_dir_;
 };
 
+// TODO(crbug.com/40202416): Enable test for MPArch.
 INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          WebViewFileSystemAccessTest,
-                         testing::Bool(),
+                         testing::Values(false),
                          WebViewFileSystemAccessTest::DescribeParams);
 
 // This test provides coverage for existing FSA behavior in WebView, which may
@@ -8652,8 +8654,6 @@ INSTANTIATE_TEST_SUITE_P(/* no prefix */,
 // the content embedded inside <webview> to use FSA.
 IN_PROC_BROWSER_TEST_P(WebViewFileSystemAccessTest,
                        Shim_TestEnabledInTabAndWebView) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   constexpr char kSuccessResult[] = "SUCCESS";
   constexpr char kFailResult[] = "FAIL";
 
@@ -8744,14 +8744,13 @@ class ContextualTasksWebViewTest : public WebViewTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
+// TODO(crbug.com/40202416): Enable tests for MPArch.
 INSTANTIATE_TEST_SUITE_P(/* no prefix */,
                          ContextualTasksWebViewTest,
-                         testing::Bool(),
+                         testing::Values(false),
                          ContextualTasksWebViewTest::DescribeParams);
 
 IN_PROC_BROWSER_TEST_P(ContextualTasksWebViewTest, OpenLinkInNewTab) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   ASSERT_TRUE(embedded_test_server()->Start());
 
   // Navigate to chrome://contextual-tasks
@@ -8830,8 +8829,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksWebViewTest, OpenLinkInNewTab) {
 }
 
 IN_PROC_BROWSER_TEST_P(ContextualTasksWebViewTest, WebRequestListenersCleanup) {
-  SKIP_FOR_MPARCH();  // TODO(crbug.com/40202416): Enable test for MPArch.
-
   ASSERT_TRUE(embedded_test_server()->Start());
 
   // Navigate to chrome://contextual-tasks
@@ -8950,17 +8947,16 @@ class ContextualTasksChannelWebViewTest : public WebViewChannelTest {
   base::CallbackListSubscription create_services_subscription_;
 };
 
+// TODO(crbug.com/40202416): Enable test for MPArch.
 INSTANTIATE_TEST_SUITE_P(
     /* no prefix */,
     ContextualTasksChannelWebViewTest,
     testing::Combine(testing::Values(version_info::Channel::UNKNOWN,
                                      version_info::Channel::STABLE),
-                     testing::Bool()),
+                     testing::Values(false)),
     ContextualTasksChannelWebViewTest::DescribeParams);
 
 IN_PROC_BROWSER_TEST_P(ContextualTasksChannelWebViewTest, InspectElement) {
-  SKIP_FOR_MPARCH();
-
   ContextMenuContentTypeWebView::SetChannelForTesting(
       GetOptionalChannelParam());
 
