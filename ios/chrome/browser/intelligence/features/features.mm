@@ -660,12 +660,6 @@ BASE_FEATURE_PARAM(base::TimeDelta,
                    kActorPageStabilityLcpDelay,
                    &kActorTools,
                    base::Seconds(1));
-// LINT.IfChange(kActorPageStabilityAutofillPredictionsTimeout)
-BASE_FEATURE_PARAM(base::TimeDelta,
-                   kActorPageStabilityAutofillPredictionsTimeout,
-                   &kActorTools,
-                   base::Seconds(1));
-// LINT.ThenChange(//components/actor/core/actor_features.cc:kActorObservationDelayAutofillPredictionsTimeout)
 
 const char kActorToolsDisableInputDuringActuationParam[] =
     "DisableInputDuringActuation";
@@ -717,11 +711,6 @@ base::TimeDelta GetActorPageStabilityWindowDuration() {
 base::TimeDelta GetActorPageStabilityLcpDelay() {
   CHECK(IsPageStabilityEnabled());
   return kActorPageStabilityLcpDelay.Get();
-}
-
-base::TimeDelta GetActorPageStabilityAutofillPredictionsTimeout() {
-  CHECK(IsPageStabilityEnabled());
-  return kActorPageStabilityAutofillPredictionsTimeout.Get();
 }
 
 bool IsToolDisabled(optimization_guide::proto::Action::ActionCase tool) {

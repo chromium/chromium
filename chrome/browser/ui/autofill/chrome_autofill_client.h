@@ -31,7 +31,6 @@
 #include "components/autofill/core/browser/crowdsourcing/votes_uploader.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
-#include "components/autofill/core/browser/form_predictions_tracker.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_manager.h"
 #include "components/autofill/core/browser/integrators/identity_credential/identity_credential_delegate.h"
 #include "components/autofill/core/browser/integrators/password_form_classification.h"
@@ -354,8 +353,6 @@ class ChromeAutofillClient : public ContentAutofillClient {
   OtpMetricsTracker* GetOtpMetricsTracker() override;
   OtpPhishGuardDelegate* GetOtpPhishGuardDelegate() override;
 
-  FormPredictionsTracker* GetFormPredictionsTracker() override;
-
   one_time_tokens::SmsOtpService* GetSmsOtpService() const final;
   one_time_tokens::GmailOtpService* GetGmailOtpService() override;
   one_time_tokens::GmailOtpBackend* GetGmailOtpBackend() const final;
@@ -480,7 +477,6 @@ class ChromeAutofillClient : public ContentAutofillClient {
   // Removes the subscription when the `ChromeAutofillClient` is destroyed.
   base::CallbackListSubscription actor_task_state_changed_subscription_;
 
-  std::unique_ptr<FormPredictionsTracker> form_predictions_tracker_;
   std::unique_ptr<ActorAutofillManager> actor_autofill_manager_;
 
   CrossTabCopyPasteObserver cross_tab_copy_paste_observer_{web_contents()};

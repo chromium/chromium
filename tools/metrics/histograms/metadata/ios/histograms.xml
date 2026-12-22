@@ -454,7 +454,6 @@ chromium-metrics-reviews@google.com.
   </summary>
   <token key="State">
     <variant name="DelayForLcp"/>
-    <variant name="WaitForAutofillPredictions"/>
     <variant name="WaitForLoadCompletion"/>
     <variant name="WaitForPageStability"/>
   </token>

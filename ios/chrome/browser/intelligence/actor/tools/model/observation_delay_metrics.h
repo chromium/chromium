@@ -42,10 +42,6 @@ class ObservationDelayMetrics {
   // waiting in `State::kDelayForLcp`.
   void OnLcpDelayApplied();
 
-  // Records the completion timestamp for Autofill form predictions in
-  // `State::kWaitForAutofillPredictions`.
-  void OnAutofillPredictionsFinished();
-
  private:
   struct StateDuration {
     bool IsValid() const {
@@ -66,9 +62,6 @@ class ObservationDelayMetrics {
 
   // The duration waiting for Largest Contentful Paint (LCP).
   StateDuration delay_for_lcp_;
-
-  // The duration waiting for Autofill predictions.
-  StateDuration wait_for_autofill_predictions_;
 
   // Whether an active LCP delay was applied during `State::kDelayForLcp`.
   // Remains `std::nullopt` until `State::kDelayForLcp` is entered.

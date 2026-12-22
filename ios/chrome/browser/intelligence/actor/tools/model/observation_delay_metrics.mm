@@ -37,9 +37,6 @@ void ObservationDelayMetrics::WillMoveToState(
       delay_for_lcp_.start_time = now;
       lcp_delay_needed_ = false;
       break;
-    case ObservationDelayController::State::kWaitForAutofillPredictions:
-      wait_for_autofill_predictions_.start_time = now;
-      break;
     case ObservationDelayController::State::kDidTimeout:
       did_timeout_ = true;
       break;
@@ -80,12 +77,6 @@ void ObservationDelayMetrics::WillMoveToState(
                 delay_for_lcp_.end_time - delay_for_lcp_.start_time);
           }
         }
-        if (wait_for_autofill_predictions_.IsValid()) {
-          base::UmaHistogramTimes(
-              kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName,
-              wait_for_autofill_predictions_.end_time -
-                  wait_for_autofill_predictions_.start_time);
-        }
       }
       break;
   }
@@ -105,11 +96,6 @@ void ObservationDelayMetrics::OnLcpDelayApplied() {
   lcp_delay_needed_ = true;
   delay_for_lcp_.end_time = base::TimeTicks::Now();
   CHECK(delay_for_lcp_.IsValid());
-}
-
-void ObservationDelayMetrics::OnAutofillPredictionsFinished() {
-  wait_for_autofill_predictions_.end_time = base::TimeTicks::Now();
-  CHECK(wait_for_autofill_predictions_.IsValid());
 }
 
 }  // namespace actor

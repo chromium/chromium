@@ -77,7 +77,6 @@ class AutofillAiSaveEntityInfoBarDelegateIOS;
 class AutofillSuggestionDelegate;
 class LogRouter;
 class AutofillAiPersonalContextAccessManager;
-class FormPredictionsTracker;
 class PersonalContextEntityMetadataManager;
 
 enum class SuggestionType;
@@ -175,7 +174,6 @@ class ChromeAutofillClientIOS : public AutofillClientIOS,
   affiliations::AffiliationService* GetAffiliationService() override;
   const GoogleGroupsManager* GetGoogleGroupsManager() const override;
   FormDataImporter* GetFormDataImporter() override;
-  FormPredictionsTracker* GetFormPredictionsTracker() override;
   payments::IOSChromePaymentsAutofillClient* GetPaymentsAutofillClient()
       override;
   strike_database::StrikeDatabase* GetStrikeDatabase() final;
@@ -312,7 +310,6 @@ class ChromeAutofillClientIOS : public AutofillClientIOS,
       this};
   const AutofillAblationStudy ablation_study_;
   std::unique_ptr<AutofillAiManager> autofill_ai_manager_;
-  std::unique_ptr<FormPredictionsTracker> form_predictions_tracker_;
   PageContextWrapper* page_context_wrapper_;
 
   // Order matters for this initialization. This initialization must happen

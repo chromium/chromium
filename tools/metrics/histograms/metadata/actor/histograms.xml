@@ -893,7 +893,6 @@ chromium-metrics-reviews@google.com.
     machine. Not recorded for timeouts.
   </summary>
   <token key="State">
-    <variant name="WaitForAutofillPredictions"/>
     <variant name="WaitForFederatedLogin"/>
     <variant name="WaitForLoadCompletion"/>
     <variant name="WaitForPageStability"/>

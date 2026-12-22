@@ -17,9 +17,6 @@
 #import "base/task/sequenced_task_runner.h"
 #import "components/actor/core/aggregated_journal.h"
 #import "components/actor/core/journal_details_builder.h"
-#import "components/autofill/core/browser/form_predictions_tracker.h"
-#import "components/autofill/core/common/autofill_features.h"
-#import "components/autofill/ios/browser/autofill_client_ios.h"
 #import "ios/chrome/browser/intelligence/actor/public/actor_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/ios_page_stability_monitor_delegate.h"
 #import "ios/chrome/browser/intelligence/actor/tools/model/observation_delay_metrics.h"
@@ -196,9 +193,6 @@ void ObservationDelayController::MoveToState(State state) {
     case State::kDelayForLcp:
       DelayForLcp();
       break;
-    case State::kWaitForAutofillPredictions:
-      WaitForAutofillPredictions();
-      break;
     case State::kPageNavigated:
       result_ = Result::kPageNavigated;
       MoveToState(State::kDone);
@@ -267,7 +261,7 @@ void ObservationDelayController::DelayForLcp() {
     return;
   }
   if (!web_frame_ || !ShouldDelayForLcp()) {
-    PostMoveToStateClosure(State::kWaitForAutofillPredictions).Run();
+    PostMoveToStateClosure(State::kDone).Run();
     return;
   }
   PageStabilityJavaScriptFeature::GetInstance()->WaitForLcp(
@@ -285,40 +279,6 @@ void ObservationDelayController::OnLcpDelayFinished(
   }
   if (metrics_) {
     metrics_->OnLcpDelayApplied();
-  }
-  MoveToState(State::kWaitForAutofillPredictions);
-}
-
-void ObservationDelayController::WaitForAutofillPredictions() {
-  if (state_ != State::kWaitForAutofillPredictions) {
-    return;
-  }
-  autofill::AutofillClientIOS* client =
-      web_state_ ? autofill::AutofillClientIOS::FromWebState(web_state_.get())
-                 : nullptr;
-  autofill::FormPredictionsTracker* tracker =
-      (client && base::FeatureList::IsEnabled(
-                     autofill::features::kAutofillDelayApcForPredictions))
-          ? client->GetFormPredictionsTracker()
-          : nullptr;
-  if (!tracker) {
-    PostMoveToStateClosure(State::kDone).Run();
-    return;
-  }
-  tracker->Wait(
-      base::BindOnce(&ObservationDelayController::OnAutofillPredictionsFinished,
-                     weak_ptr_factory_.GetWeakPtr()),
-      GetActorPageStabilityAutofillPredictionsTimeout());
-}
-
-void ObservationDelayController::OnAutofillPredictionsFinished() {
-  // Ignore callback if the controller already timed out, navigated away, or
-  // completed (e.g. WebState destroyed).
-  if (state_ != State::kWaitForAutofillPredictions) {
-    return;
-  }
-  if (metrics_) {
-    metrics_->OnAutofillPredictionsFinished();
   }
   MoveToState(State::kDone);
 }
@@ -349,16 +309,10 @@ void ObservationDelayController::CheckStateTransition(State old_state,
                State::kDone,  // if WebStateDestroyed
                State::kPageNavigated}},
           {State::kDelayForLcp,
-              {State::kWaitForAutofillPredictions,
+              {State::kDone,
                /* async transitions */
                State::kDidTimeout,
-               State::kDone, // if WebStateDestroyed
                State::kPageNavigated}},
-          {State::kWaitForAutofillPredictions,
-               {State::kDone,
-                /* async transitions */
-                State::kDidTimeout,
-                State::kPageNavigated}},
           {State::kPageNavigated,
                /* async transitions */
                {State::kDone, // can happen if WebStateDestroyed
@@ -389,8 +343,6 @@ std::string_view ObservationDelayController::StateToString(State state) {
       return "WaitForLoadCompletion";
     case State::kDelayForLcp:
       return "DelayForLcp";
-    case State::kWaitForAutofillPredictions:
-      return "WaitForAutofillPredictions";
     case State::kPageNavigated:
       return "PageNavigated";
     case State::kDidTimeout:

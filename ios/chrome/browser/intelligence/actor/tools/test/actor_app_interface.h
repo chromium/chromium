@@ -65,14 +65,6 @@ typedef void (^TabScreenshotCompletion)(NSData* screenshot, NSError* error);
 + (void)setControlState:(actor::ActorControlState)controlState
      forWebStateAtIndex:(int)index;
 
-// Simulates in-flight Autofill server predictions for the active `WebState`'s
-// `AutofillManager` to hold `FormPredictionsTracker` in a waiting state.
-+ (void)simulateInFlightAutofillPredictions;
-
-// Resolves in-flight Autofill server predictions for the active `WebState`'s
-// `AutofillManager` to unblock `FormPredictionsTracker`.
-+ (void)resolveInFlightAutofillPredictions;
-
 // Enqueues a stop of all tasks created via `ActorAppInterface`. The tasks stop
 // on a later turn of the main run loop.
 + (void)stopAllTasks;

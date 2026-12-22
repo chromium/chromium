@@ -267,17 +267,6 @@ const base::FeatureParam<base::TimeDelta> kActorObservationDelayTimeout{
 const base::FeatureParam<base::TimeDelta> kActorObservationDelayLcp{
     &kActorObservationDelay, "actor-observation-delay-lcp", base::Seconds(1)};
 
-// The time for Autofill to parse and classify form fields.
-// Autofill is expected to return within this timeout (having successfully
-// parsed the form fields or not).
-// LINT.IfChange(kActorObservationDelayAutofillPredictionsTimeout)
-const base::FeatureParam<base::TimeDelta>
-    kActorObservationDelayAutofillPredictionsTimeout{
-        &kActorObservationDelay,
-        "actor-observation-delay-autofill-predictions-timeout",
-        base::Seconds(1)};
-// LINT.ThenChange(//ios/chrome/browser/intelligence/features/features.mm:kActorPageStabilityAutofillPredictionsTimeout)
-
 BASE_FEATURE(kActorStabilizeOncePerBundle, base::FEATURE_DISABLED_BY_DEFAULT);
 
 const base::FeatureParam<bool> kActorBundleSameDocumentNavigationIsBoundary{

@@ -42,9 +42,6 @@ inline constexpr std::string_view
     kIOSActorObservationDelayStateDurationDelayForLcpMetricName =
         "IOS.Actor.ObservationDelay.StateDuration.DelayForLcp";
 inline constexpr std::string_view
-    kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName =
-        "IOS.Actor.ObservationDelay.StateDuration.WaitForAutofillPredictions";
-inline constexpr std::string_view
     kIOSActorObservationDelayTotalWaitDurationMetricName =
         "IOS.Actor.ObservationDelay.TotalWaitDuration";
 inline constexpr std::string_view

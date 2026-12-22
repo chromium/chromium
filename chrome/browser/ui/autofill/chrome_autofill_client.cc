@@ -126,7 +126,6 @@
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
 #include "components/autofill/core/browser/form_import/form_data_importer.h"
-#include "components/autofill/core/browser/form_predictions_tracker.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
@@ -1468,7 +1467,6 @@ ChromeAutofillClient::ChromeAutofillClient(content::WebContents* web_contents)
                                 base::Unretained(this)));
   }
 
-  form_predictions_tracker_ = std::make_unique<FormPredictionsTracker>(this);
   if (base::FeatureList::IsEnabled(features::debug::kAutofillForceActorMode) ||
       !base::FeatureList::IsEnabled(
           ::features::kLazyKeyedServiceInstantiation) ||
@@ -1705,10 +1703,6 @@ OtpMetricsTracker* ChromeAutofillClient::GetOtpMetricsTracker() {
 
 OtpPhishGuardDelegate* ChromeAutofillClient::GetOtpPhishGuardDelegate() {
   return otp_phish_guard_delegate_.get();
-}
-
-FormPredictionsTracker* ChromeAutofillClient::GetFormPredictionsTracker() {
-  return form_predictions_tracker_.get();
 }
 
 one_time_tokens::SmsOtpService* ChromeAutofillClient::GetSmsOtpService() const {

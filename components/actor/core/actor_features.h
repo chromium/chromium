@@ -268,8 +268,6 @@ extern const base::FeatureParam<base::TimeDelta>
 BASE_DECLARE_FEATURE(kActorObservationDelay);
 extern const base::FeatureParam<base::TimeDelta> kActorObservationDelayTimeout;
 extern const base::FeatureParam<base::TimeDelta> kActorObservationDelayLcp;
-extern const base::FeatureParam<base::TimeDelta>
-    kActorObservationDelayAutofillPredictionsTimeout;
 
 // When enabled, defers page stabilization across consecutive same-tab,
 // same-local-root page actions in a bundle and waits once at the end of the

@@ -400,10 +400,6 @@ public final class ProductionSupportedFlagList {
                 "When enabled, defers same-document navigation form submission inference"
                         + " to avoid forcing synchronous style and layout updates."),
         Flag.baseFeature(
-                AutofillFeatures.AUTOFILL_DELAY_APC_FOR_PREDICTIONS,
-                "APC will be delayed by up to 1 second to give Autofill time to generate"
-                        + " predictions."),
-        Flag.baseFeature(
                 AutofillFeatures.AUTOFILL_DISALLOW_MORE_HYPHEN_LIKE_LABELS,
                 "Disallows labels that only contain em dashes, minuses, fullwidth hyphens and other"
                         + " special characters."),

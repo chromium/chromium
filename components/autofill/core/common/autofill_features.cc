@@ -615,19 +615,6 @@ BASE_FEATURE(kAutofillCustomFormControlScripts,
 BASE_FEATURE(kAutofillDeferSameDocumentSubmissionInference,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
-// If enabled, `FormPredictionsTracker` will wait up to 1 second
-// for Autofill to finish parsing forms pesent on a given tab before capturing
-// APC. For more context see: go/autofill-actor-mode-implementation
-// TODO(crbug.com/479794574): Convert to killswitch if no regressions are
-// spotted.
-BASE_FEATURE(kAutofillDelayApcForPredictions,
-// The feature will be tested and rolled out independently on iOS.
-#if BUILDFLAG(IS_IOS)
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#else
-             base::FEATURE_DISABLED_BY_DEFAULT);
-#endif  // BUILDFLAG(IS_IOS)
-
 // Kill switch for Autofill address import.
 BASE_FEATURE(kAutofillDisableAddressImport, base::FEATURE_DISABLED_BY_DEFAULT);
 

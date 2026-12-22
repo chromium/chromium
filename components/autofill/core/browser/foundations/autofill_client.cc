@@ -522,10 +522,6 @@ OtpMetricsTracker* AutofillClient::GetOtpMetricsTracker() {
   return nullptr;
 }
 
-FormPredictionsTracker* AutofillClient::GetFormPredictionsTracker() {
-  return nullptr;
-}
-
 one_time_tokens::SmsOtpService* AutofillClient::GetSmsOtpService() const {
   return nullptr;
 }

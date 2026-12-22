@@ -57,10 +57,6 @@ class ObservationDelayControllerTest : public PlatformTest {
     controller_->WebStateDestroyed(web_state);
   }
 
-  void TriggerOnAutofillPredictionsFinished() {
-    controller_->OnAutofillPredictionsFinished();
-  }
-
   void TriggerOnPageStable() { controller_->OnPageStable(); }
 
   void TriggerOnLcpDelayFinished() {
@@ -124,7 +120,6 @@ TEST_F(ObservationDelayControllerTest, DefaultTimeout) {
           ObservationDelayController::State::kWaitForPageStability,
           ObservationDelayController::State::kWaitForLoadCompletion,
           ObservationDelayController::State::kDelayForLcp,
-          ObservationDelayController::State::kWaitForAutofillPredictions,
           ObservationDelayController::State::kDone));
 }
 
@@ -151,7 +146,6 @@ TEST_F(ObservationDelayControllerTest, ConfiguredTimeout) {
           ObservationDelayController::State::kWaitForPageStability,
           ObservationDelayController::State::kWaitForLoadCompletion,
           ObservationDelayController::State::kDelayForLcp,
-          ObservationDelayController::State::kWaitForAutofillPredictions,
           ObservationDelayController::State::kDone));
 }
 
@@ -177,7 +171,6 @@ TEST_F(ObservationDelayControllerTest, WaitForLoadCompletion_DidStopLoading) {
           ObservationDelayController::State::kWaitForPageStability,
           ObservationDelayController::State::kWaitForLoadCompletion,
           ObservationDelayController::State::kDelayForLcp,
-          ObservationDelayController::State::kWaitForAutofillPredictions,
           ObservationDelayController::State::kDone));
 
   histogram_tester.ExpectUniqueTimeSample(
@@ -187,9 +180,6 @@ TEST_F(ObservationDelayControllerTest, WaitForLoadCompletion_DidStopLoading) {
       kIOSActorObservationDelayStateDurationWaitForPageStabilityMetricName, 0);
   histogram_tester.ExpectTotalCount(
       kIOSActorObservationDelayStateDurationDelayForLcpMetricName, 0);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName,
-      0);
 }
 
 TEST_F(ObservationDelayControllerTest, DidStartNavigation_CrossDocument) {
@@ -385,44 +375,6 @@ TEST_F(ObservationDelayControllerTest, ShouldDelayForLcp_Iframe) {
                   ObservationDelayController::State::kDone));
 }
 
-// Tests that `OnAutofillPredictionsFinished()` transitions the controller from
-// `State::kWaitForAutofillPredictions` to `State::kDone` and records the state
-// duration metric.
-TEST_F(ObservationDelayControllerTest, OnAutofillPredictionsFinished_Success) {
-  base::HistogramTester histogram_tester;
-  base::test::TestFuture<ObservationDelayController::Result> future;
-  web::FakeWebState fake_web_state;
-
-  controller_->Wait(/*web_state=*/fake_web_state.GetWeakPtr(),
-                    /*web_frame=*/nullptr, future.GetCallback());
-  WaitForState(ObservationDelayController::State::kWaitForAutofillPredictions);
-
-  ASSERT_FALSE(future.IsReady());
-  TriggerOnAutofillPredictionsFinished();
-
-  EXPECT_TRUE(future.Wait());
-  EXPECT_EQ(future.Get(), ObservationDelayController::Result::kOk);
-  EXPECT_THAT(
-      controller_->StateHistoryForTesting(),
-      testing::ElementsAre(
-          ObservationDelayController::State::kInitial,
-          ObservationDelayController::State::kWaitForPageStability,
-          ObservationDelayController::State::kWaitForLoadCompletion,
-          ObservationDelayController::State::kDelayForLcp,
-          ObservationDelayController::State::kWaitForAutofillPredictions,
-          ObservationDelayController::State::kDone));
-
-  histogram_tester.ExpectUniqueTimeSample(
-      kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName,
-      base::TimeDelta(), 1);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationWaitForPageStabilityMetricName, 0);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationWaitForLoadCompletionMetricName, 0);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationDelayForLcpMetricName, 0);
-}
-
 // Tests that `ObservationDelayMetrics` are recorded on successful completion,
 // omitting duration metrics when all optional wait states are skipped.
 TEST_F(ObservationDelayControllerTest, RecordsMetricsOnSuccess) {
@@ -450,9 +402,6 @@ TEST_F(ObservationDelayControllerTest, RecordsMetricsOnSuccess) {
       kIOSActorObservationDelayStateDurationWaitForLoadCompletionMetricName, 0);
   histogram_tester.ExpectTotalCount(
       kIOSActorObservationDelayStateDurationDelayForLcpMetricName, 0);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName,
-      0);
 }
 
 // Tests that `ObservationDelayMetrics` records `LcpDelayNeeded=true` and
@@ -503,9 +452,6 @@ TEST_F(ObservationDelayControllerTest,
   histogram_tester.ExpectUniqueTimeSample(
       kIOSActorObservationDelayStateDurationDelayForLcpMetricName,
       kLcpDelayDuration, 1);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName,
-      0);
 }
 
 // Test that ObservationDelayMetrics are recorded properly on timeout.
@@ -533,9 +479,6 @@ TEST_F(ObservationDelayControllerTest, RecordsMetricsOnTimeout) {
       kIOSActorObservationDelayStateDurationWaitForPageStabilityMetricName, 0);
   histogram_tester.ExpectTotalCount(
       kIOSActorObservationDelayStateDurationWaitForLoadCompletionMetricName, 0);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName,
-      0);
 }
 
 // Test that ObservationDelayMetrics are recorded properly on navigation.
@@ -565,9 +508,6 @@ TEST_F(ObservationDelayControllerTest, RecordsMetricsOnNavigation) {
       kIOSActorObservationDelayStateDurationWaitForPageStabilityMetricName, 0);
   histogram_tester.ExpectTotalCount(
       kIOSActorObservationDelayStateDurationWaitForLoadCompletionMetricName, 0);
-  histogram_tester.ExpectTotalCount(
-      kIOSActorObservationDelayStateDurationWaitForAutofillPredictionsMetricName,
-      0);
 }
 
 // Tests that `Pause()` stops the observation delay timeout and `Resume()`
@@ -607,8 +547,8 @@ TEST_F(ObservationDelayControllerTest,
 }
 
 // Tests that after a pause longer than the timeout, resuming still runs the
-// post-load settling states (`kDelayForLcp`, `kWaitForAutofillPredictions`)
-// once loading finishes instead of having timed out.
+// post-load settling state (`kDelayForLcp`) once loading finishes instead of
+// having timed out.
 TEST_F(ObservationDelayControllerTest, ResumeAllowsNormalCompletionAfterPause) {
   base::test::TestFuture<ObservationDelayController::Result> future;
   web::FakeWebState fake_web_state;
@@ -632,7 +572,6 @@ TEST_F(ObservationDelayControllerTest, ResumeAllowsNormalCompletionAfterPause) {
           ObservationDelayController::State::kWaitForPageStability,
           ObservationDelayController::State::kWaitForLoadCompletion,
           ObservationDelayController::State::kDelayForLcp,
-          ObservationDelayController::State::kWaitForAutofillPredictions,
           ObservationDelayController::State::kDone));
 }
 
@@ -666,7 +605,6 @@ TEST_F(ObservationDelayControllerTest,
           ObservationDelayController::State::kWaitForPageStability,
           ObservationDelayController::State::kWaitForLoadCompletion,
           ObservationDelayController::State::kDelayForLcp,
-          ObservationDelayController::State::kWaitForAutofillPredictions,
           ObservationDelayController::State::kDone));
 }
 
@@ -710,7 +648,6 @@ TEST_F(ObservationDelayControllerTest,
           ObservationDelayController::State::kWaitForPageStability,
           ObservationDelayController::State::kWaitForLoadCompletion,
           ObservationDelayController::State::kDelayForLcp,
-          ObservationDelayController::State::kWaitForAutofillPredictions,
           ObservationDelayController::State::kDone));
 }
 
