@@ -37,6 +37,7 @@
 #include "content/public/browser/render_widget_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/back_forward_cache_util.h"
+#include "content/public/test/browser_test_utils.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension_features.h"
@@ -47,6 +48,10 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/input/web_keyboard_event.h"
+#include "third_party/blink/public/mojom/input/input_event_result.mojom-shared.h"
+#include "ui/events/keycodes/keyboard_codes.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "chromeos/constants/chromeos_features.h"
@@ -394,6 +399,25 @@ void GlicExtensionTabPickerBaseFixture::SendTrustedKeyToPicker(
       content::WebContents::FromRenderFrameHost(picker_rfh);
   ASSERT_TRUE(contents);
   ASSERT_EQ(contents->GetFocusedFrame(), picker_rfh);
+  // Wait for the key-up ACK instead of content::RunUntilInputProcessed(), which
+  // forces a compositor redraw and waits for display presentation even when the
+  // iframe is unhidden (widget->is_hidden() == false) yet invisible via
+  // opacity: 0 or fully occluded by an embedder overlay. When `shift` is set,
+  // SimulateKeyPress() releases the modifier after the key itself, so wait for
+  // ui::VKEY_SHIFT. Because this no longer waits for a compositor frame,
+  // callers checking rendering-dependent state should poll or await rAF.
+  content::InputEventAckWaiter key_up_ack_waiter(
+      picker_rfh->GetRenderWidgetHost(),
+      base::BindRepeating(
+          [](ui::KeyboardCode expected_key_code,
+             blink::mojom::InputEventResultSource,
+             blink::mojom::InputEventResultState,
+             const blink::WebInputEvent& event) {
+            return event.GetType() == blink::WebInputEvent::Type::kKeyUp &&
+                   static_cast<const blink::WebKeyboardEvent&>(event)
+                           .windows_key_code == expected_key_code;
+          },
+          shift ? ui::VKEY_SHIFT : key_code));
   if (key.IsCharacter() || key == ui::DomKey::ENTER) {
     content::SimulateKeyPress(contents, key, code, key_code,
                               /*control=*/false, shift,
@@ -403,9 +427,7 @@ void GlicExtensionTabPickerBaseFixture::SendTrustedKeyToPicker(
                                          /*control=*/false, shift,
                                          /*alt=*/false, /*command=*/false);
   }
-  if (content::RenderWidgetHost* rwh = picker_rfh->GetRenderWidgetHost()) {
-    content::RunUntilInputProcessed(rwh);
-  }
+  key_up_ack_waiter.Wait();
 }
 
 void GlicExtensionTabPickerBaseFixture::OpenPickerMenuWithTrustedKey(
