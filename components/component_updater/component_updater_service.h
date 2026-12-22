@@ -24,10 +24,6 @@
 class ComponentsHandler;
 class PluginObserver;
 
-namespace ash {
-class SmartDimComponentIntegrationTest;
-}
-
 namespace policy {
 class ComponentUpdaterPolicyTest;
 }
@@ -218,7 +214,6 @@ class OnDemandUpdater {
   friend class TranslateKitComponentInstallerPolicy;
   friend class TranslateKitLanguagePackComponentInstallerPolicy;
 #if BUILDFLAG(IS_CHROMEOS)
-  friend class ash::SmartDimComponentIntegrationTest;
   friend class CrOSComponentInstaller;
 #endif  // BUILDFLAG(IS_CHROMEOS)
   friend class IwaKeyDistributionComponentInstallerPolicy;

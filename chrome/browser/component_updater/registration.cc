@@ -82,7 +82,6 @@
 #if BUILDFLAG(IS_CHROMEOS)
 #include "base/system/sys_info.h"
 #include "chrome/browser/apps/app_service/chrome_app_deprecation/chrome_app_deprecation.h"
-#include "chrome/browser/component_updater/smart_dim_component_installer.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(ENABLE_ON_DEVICE_TRANSLATION)
@@ -130,6 +129,7 @@ void DeleteOldComponents(const base::FilePath& user_data_dir) {
            FILE_PATH_LITERAL("FirstPartySetsPreloaded"),  // Remove in M165+
 #if BUILDFLAG(IS_CHROMEOS)
            FILE_PATH_LITERAL("AppProvisioning"),
+           FILE_PATH_LITERAL("SmartDim"),  // Remove in M168+
 #endif  // BUILDFLAG(IS_CHROMEOS)
 #if BUILDFLAG(IS_WIN) && !BUILDFLAG(USE_ON_DEVICE_MODEL_SERVICE)
            // On-device models are unsupported on 32-bit Windows.
@@ -183,7 +183,6 @@ void RegisterComponentsForUpdate() {
   RegisterCrowdDenyComponent(cus);
 
 #if BUILDFLAG(IS_CHROMEOS)
-  RegisterSmartDimComponent(cus);
   apps::chrome_app_deprecation::RegisterAllowlistComponentUpdater(cus);
 #endif  // BUILDFLAG(IS_CHROMEOS)
 

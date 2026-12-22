@@ -1378,9 +1378,6 @@ BASE_FEATURE(kSendDeviceInfoToDemoServer, base::FEATURE_ENABLED_BY_DEFAULT);
 // Whether or not to show the notification based on experiment.
 BASE_FEATURE(kShowFrozenUpdateNotification, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Uses experimental component version for smart dim.
-BASE_FEATURE(kSmartDimExperimentalComponent, base::FEATURE_DISABLED_BY_DEFAULT);
-
 // Replaces uses of `SystemNudge` with the new `AnchoredNudge` component.
 BASE_FEATURE(kSystemNudgeMigration, base::FEATURE_ENABLED_BY_DEFAULT);
 

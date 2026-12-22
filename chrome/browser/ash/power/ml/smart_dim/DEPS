@@ -13,11 +13,3 @@ include_rules = [
   "+chrome/browser/ash/power/ml",
   "+chrome/grit/browser_resources.h",
 ]
-
-specific_include_rules = {
-  "smart_dim_integration_test\\.cc": [
-    "+chrome/browser/browser_process.h",
-    "+chrome/browser/component_updater/smart_dim_component_installer.h",
-    "+chrome/common/chrome_switches.h",
-  ],
-}

@@ -106,8 +106,6 @@ SystemProfileProto_ComponentId ComponentMetricsProvider::CrxIdToComponentId(
        SystemProfileProto_ComponentId_SPEECH_SYNTHESIS_SV_SE},
       {"ggkkehgbnfjpeggfpleeakpidbkibbmn",
        SystemProfileProto_ComponentId_CROWD_DENY},
-      {"ghiclnejioiofblmbphpgbhaojnkempa",
-       SystemProfileProto_ComponentId_SMART_DIM},
       {"giekcmmlnklenlaomppkphknjmnnpneh",
        SystemProfileProto_ComponentId_SSL_ERROR_ASSISTANT},
       {"gjpajnddmedjmcklfflllocelehklffm",
