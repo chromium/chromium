@@ -7,9 +7,7 @@ desc: |-
 example_value: true
 features:
   dynamic_refresh: true
-  per_profile: true
-future_on:
-- fuchsia
+  per_profile: false
 items:
 - caption: Allow queries to a Google server to retrieve an accurate timestamp
   value: true
@@ -17,7 +15,7 @@ items:
   value: false
 owners:
 - estark@chromium.org
-- mab@chromium.org
+- file://components/network_time/OWNERS
 schema:
   type: boolean
 supported_on:
