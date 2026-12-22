@@ -1,0 +1,21 @@
+This is a testharness.js-based test.
+[FAIL] View timeline without sticky, writing-mode: vertical-rl: cover.
+  assert_approx_equals: Effect at the midpoint of the active range: cover 0% to cover 100% expected 0.5 +/- 0.001 but got 0.466667
+[FAIL] View timeline without sticky, writing-mode: vertical-rl: contain.
+  assert_approx_equals: Effect at the midpoint of the active range: contain 0% to contain 100% expected 0.5 +/- 0.001 but got 0.45
+[FAIL] View timeline block-start-sticky during entry, writing-mode: vertical-rl: block axis offsets.
+  assert_approx_equals: Unexpected value for block axis cover start expected 250 +/- 0.0001 but got 300
+[FAIL] View timeline block-start-sticky during entry, writing-mode: vertical-rl: cover.
+  assert_approx_equals: Effect at the midpoint of the active range: cover 0% to cover 100% expected 0.5 +/- 0.001 but got 0.533333
+[FAIL] View timeline block-start-sticky during entry, writing-mode: vertical-rl: contain.
+  assert_approx_equals: Effect at the start of the active phase: contain 0% to contain 100% expected 0.3 +/- 0.001 but got 0.45
+[FAIL] View timeline block-start-sticky during entry, writing-mode: vertical-rl: entry.
+  assert_approx_equals: Effect at the midpoint of the active range: entry 0% to entry 100% expected 0.5 +/- 0.001 but got 0.7
+[FAIL] View timeline block-start-sticky during entry, writing-mode: vertical-rl: entry-crossing.
+  assert_approx_equals: Effect at the midpoint of the active range: entry-crossing 0% to entry-crossing 100% expected 0.5 +/- 0.001 but got 0.7
+[FAIL] View timeline block-start-sticky during entry, writing-mode: vertical-rl: exit.
+  assert_approx_equals: Effect at the start of the active phase: exit 0% to exit 100% expected 0.3 +/- 0.001 but got 0.7
+[FAIL] View timeline block-start-sticky during entry, writing-mode: vertical-rl: exit-crossing.
+  assert_approx_equals: Effect at the start of the active phase: exit-crossing 0% to exit-crossing 100% expected 0.3 +/- 0.001 but got 0.7
+Harness: the test ran to completion.
+

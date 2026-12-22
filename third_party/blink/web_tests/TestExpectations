@@ -2549,6 +2549,7 @@ crbug.com/579037499 [ Mac14 ] external/wpt/html/document-isolation-policy/naviga
 crbug.com/579037499 [ Mac15 ] external/wpt/html/document-isolation-policy/navigate-across-policies.tentative.https.html [ Pass Timeout ]
 
 # ====== New tests from wpt-importer added here ======
+external/wpt/css/css-inline/alignment-baseline/alignment-baseline-button-003.html [ Failure ]
 crbug.com/599295600 external/wpt/fetch/fetch-later/policies/csp-redirect-to-blocked-should-report-document-url.https.window.html [ Timeout ]
 crbug.com/599297442 [ Android ] external/wpt/webdriver/tests/bidi/network/set_cache_behavior/contexts.py [ Failure ]
 crbug.com/599297442 [ Android ] external/wpt/webdriver/tests/bidi/network/set_cache_behavior/set_cache_behavior.py [ Failure ]

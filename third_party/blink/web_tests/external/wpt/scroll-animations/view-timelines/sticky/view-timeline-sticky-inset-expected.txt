@@ -1,0 +1,15 @@
+This is a testharness.js-based test.
+[FAIL] View timeline top-sticky during entry, with a px based inset: cover.
+  assert_approx_equals: Effect at the start of the active phase: cover with inset expected 0.3 +/- 0.001 but got 0.423077
+[FAIL] View timeline top-sticky during entry, with a px based inset: entry.
+  assert_approx_equals: Effect at the start of the active phase: entry with inset expected 0.3 +/- 0.001 but got 0.566667
+[FAIL] View timeline top-sticky during entry, with a px based inset: entry-crossing.
+  assert_approx_equals: Effect at the start of the active phase: entry-crossing with inset expected 0.3 +/- 0.001 but got 0.566667
+[FAIL] View timeline top-sticky during entry, with a percent based inset: cover.
+  assert_approx_equals: Effect at the start of the active phase: cover with inset expected 0.3 +/- 0.001 but got 0.423077
+[FAIL] View timeline top-sticky during entry, with a percent based inset: entry.
+  assert_approx_equals: Effect at the start of the active phase: entry with inset expected 0.3 +/- 0.001 but got 0.566667
+[FAIL] View timeline top-sticky during entry, with a percent based inset: entry-crossing.
+  assert_approx_equals: Effect at the start of the active phase: entry-crossing with inset expected 0.3 +/- 0.001 but got 0.566667
+Harness: the test ran to completion.
+

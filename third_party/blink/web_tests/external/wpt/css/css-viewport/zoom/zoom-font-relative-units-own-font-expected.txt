@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] zoom: calc(2 + sign(1ch - 90px))
+  assert_equals: expected "3" but got "1"
+[FAIL] zoom: calc(2 + sign(1ex - 70px))
+  assert_equals: expected "3" but got "1"
+Harness: the test ran to completion.
+
