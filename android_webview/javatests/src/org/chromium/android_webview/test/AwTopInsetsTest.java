@@ -819,4 +819,21 @@ public class AwTopInsetsTest extends AwParameterizedTest {
         pollForShowingHandleTop(baseTop.get());
         Assert.assertTrue(ThreadUtils.runOnUiThreadBlocking(this::tapShowingHandleOnUiThread));
     }
+
+    @Test
+    @MediumTest
+    @Feature({"AndroidWebView"})
+    public void testPageLoadedWhileBarIsHiddenKnowsBothViewportSizes() throws Throwable {
+        showBar();
+        layOutForBar(0);
+        waitForLayoutHeight(mViewHeight);
+
+        loadPage(/* withFooter= */ false);
+
+        // The small viewport is the space below the shown bar and the large one is the whole
+        // view, as for a page that has seen the bar move.
+        Assert.assertEquals(cssPixels(mViewHeight - mMaxInset), cssHeightOf("100svh"), 1);
+        Assert.assertEquals(cssPixels(mViewHeight), cssHeightOf("100lvh"), 1);
+        Assert.assertEquals(cssPixels(mViewHeight), cssHeightOf("100dvh"), 1);
+    }
 }
