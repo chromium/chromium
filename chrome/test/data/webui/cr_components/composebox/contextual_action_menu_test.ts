@@ -4406,6 +4406,11 @@ suite('ContextualActionMenu', () => {
 
           actionMenu.showAt(actionMenu);
           await microtasksFinished();
+          // Flush the initial ResizeObserver observation queued by
+          // finalizeMenuOpen_() (delivered after the first frame's rAF
+          // callbacks) before spying on reapplyPosition_().
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          await new Promise(resolve => requestAnimationFrame(resolve));
 
           actionMenu.showAt = () => {
             showAtCalled = true;
@@ -4863,6 +4868,11 @@ suite('ContextualActionMenu', () => {
             actionMenu.showAt(actionMenu);
             await microtasksFinished();
             assertTrue(actionMenu.$.menu.open);
+            // Flush the initial ResizeObserver observation queued by
+            // finalizeMenuOpen_() (delivered after the first frame's rAF
+            // callbacks) before spying on reapplyPosition_().
+            await new Promise(resolve => requestAnimationFrame(resolve));
+            await new Promise(resolve => requestAnimationFrame(resolve));
 
             let reapplyCount = 0;
             let finalizeCount = 0;
