@@ -50,8 +50,6 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   explicit ImeAdapterAndroid(WebContents* web_contents);
   ~ImeAdapterAndroid() override;
 
-  void Destroy(JNIEnv* env);
-
   // Called from java -> native
   void Initialize(JNIEnv* env);
   bool SendKeyEvent(JNIEnv* env,
