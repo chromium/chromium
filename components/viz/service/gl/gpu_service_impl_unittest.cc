@@ -114,6 +114,9 @@ class GpuServiceTest : public testing::Test {
     base::RunLoop runloop;
     runloop.RunUntilIdle();
     io_thread_.Stop();
+#if BUILDFLAG(IS_ANDROID)
+    base::android::PreFreezeBackgroundMemoryTrimmer::ResetForTesting();
+#endif
   }
 
   std::optional<base::Process::Priority> priority_;
@@ -403,6 +406,7 @@ class GpuServiceBackgroundStatelessMetricsTest : public GpuServiceTest {
   void SetUp() override {
     original_supports_modern_trim_ =
         base::android::PreFreezeBackgroundMemoryTrimmer::SupportsModernTrim();
+    base::android::PreFreezeBackgroundMemoryTrimmer::ResetForTesting();
     base::android::PreFreezeBackgroundMemoryTrimmer::
         SetSupportsModernTrimForTesting(true);
     GpuServiceTest::SetUp();
@@ -410,7 +414,6 @@ class GpuServiceBackgroundStatelessMetricsTest : public GpuServiceTest {
 
   void TearDown() override {
     GpuServiceTest::TearDown();
-    base::android::PreFreezeBackgroundMemoryTrimmer::ResetForTesting();
     base::android::PreFreezeBackgroundMemoryTrimmer::
         SetSupportsModernTrimForTesting(original_supports_modern_trim_);
   }
@@ -446,11 +449,14 @@ TEST_F(GpuServiceBackgroundStatelessMetricsTest,
   histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Immediate",
                                true, 1);
   histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Delayed", 0);
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.PreFreeze", 0);
 
   base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
   base::RunLoop().RunUntilIdle();
 
   histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Delayed",
+                               true, 1);
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.PreFreeze",
                                true, 1);
 }
 
@@ -472,6 +478,65 @@ TEST_F(GpuServiceBackgroundStatelessMetricsTest,
   base::RunLoop().RunUntilIdle();
 
   histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Delayed", 0);
+}
+
+TEST_F(GpuServiceBackgroundStatelessMetricsTest,
+       RecordsPreFreezeMetricRepeatedlyAndSkipsAfterTeardown) {
+  auto gpu_service_remote = BindAndInitialize(gpu_service());
+  base::HistogramTester histogram;
+
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.PreFreeze",
+                               true, 1);
+
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.PreFreeze",
+                               true, 2);
+
+  // Destroying GpuServiceImpl invalidates its WeakPtr so future Pre-Freeze
+  // callbacks are safely skipped.
+  DestroyService();
+  base::RunLoop().RunUntilIdle();
+
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.PreFreeze",
+                               true, 2);
+}
+
+TEST_F(GpuServiceBackgroundStatelessMetricsTest,
+       SkipsPreFreezeMetricWhenModernTrimUnsupported) {
+  base::android::PreFreezeBackgroundMemoryTrimmer::
+      SetSupportsModernTrimForTesting(false);
+  gpu::GPUInfo gpu_info;
+  gpu_info.in_process_gpu = false;
+  GpuServiceImpl::InitParams init_params;
+  init_params.io_runner = io_runner();
+  auto service = std::make_unique<testing::NiceMock<MockGpuServiceImpl>>(
+      gpu::GpuPreferences(), gpu_info, gpu::GpuFeatureInfo(), gpu::GPUInfo(),
+      gpu::GpuFeatureInfo(), gfx::GpuExtraInfo(), std::move(init_params));
+  auto gpu_service_remote = BindAndInitialize(service.get());
+  base::HistogramTester histogram;
+
+  EXPECT_EQ(base::android::PreFreezeBackgroundMemoryTrimmer::Instance()
+                .GetNumberOfPendingBackgroundTasksForTesting(),
+            0u);
+
+  gpu_service_remote->OnBackgrounded();
+  gpu_service_remote.FlushForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreezeForTesting();
+  base::RunLoop().RunUntilIdle();
+
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Immediate",
+                               true, 1);
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.PreFreeze", 0);
+
+  service.reset();
+  base::RunLoop().RunUntilIdle();
 }
 
 TEST_F(GpuServiceBackgroundStatelessMetricsTest,
@@ -508,6 +573,8 @@ TEST_F(GpuServiceBackgroundStatelessMetricsTest,
 
   histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.Delayed",
                                true, 1);
+  histogram.ExpectUniqueSample("GPU.Android.Background.IsStateless.PreFreeze",
+                               true, 1);
 }
 
 TEST_F(GpuServiceBackgroundStatelessMetricsTest, SkipsInProcessGpu) {
@@ -533,6 +600,7 @@ TEST_F(GpuServiceBackgroundStatelessMetricsTest, SkipsInProcessGpu) {
 
   histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Immediate", 0);
   histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.Delayed", 0);
+  histogram.ExpectTotalCount("GPU.Android.Background.IsStateless.PreFreeze", 0);
 
   in_process_service.reset();
   base::RunLoop().RunUntilIdle();

@@ -384,6 +384,10 @@ chromium-metrics-reviews@google.com.
         summary="Recorded immediately in
                  GpuServiceImpl::OnBackgroundedOnMainThread() when Chrome
                  Android is backgrounded."/>
+    <variant name="PreFreeze"
+        summary="Recorded on Android 14+ whenever Android Pre-Freeze triggers
+                 in the out-of-process GPU process (regardless of whether the
+                 30-second Delayed timer has already fired)."/>
   </token>
 </histogram>
 

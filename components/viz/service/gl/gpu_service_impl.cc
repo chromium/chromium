@@ -86,7 +86,9 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
+#include "base/android/pre_freeze_background_memory_trimmer.h"
 #include "base/android/scudo_purge_coordinator.h"
+#include "base/memory/post_delayed_memory_reduction_task.h"
 #include "base/metrics/histogram_functions.h"
 #include "components/viz/service/gl/throw_uncaught_exception.h"
 #include "media/base/android/media_codec_util.h"
@@ -579,6 +581,12 @@ void GpuServiceImpl::InitializeWithHostInternal(
   // overlay and DXGI info update. This should be added after |gpu_host_| is
   // initialized.
   gl::DirectCompositionOverlayCapsMonitor::GetInstance()->AddObserver(this);
+#endif
+
+#if BUILDFLAG(IS_ANDROID)
+  if (!in_host_process()) {
+    RegisterPreFreezeStatelessMetricTask();
+  }
 #endif
 }
 
@@ -1220,6 +1228,22 @@ void GpuServiceImpl::RecordBackgroundStatelessMetric(
       shared_image_manager()->HasStatefulSharedImages();
 
   base::UmaHistogramBoolean(histogram_name, !has_stateful_client);
+}
+
+void GpuServiceImpl::RegisterPreFreezeStatelessMetricTask() {
+  CHECK(main_runner_->BelongsToCurrentThread());
+  if (base::android::PreFreezeBackgroundMemoryTrimmer::SupportsModernTrim()) {
+    base::PostOnFreezeTask(
+        main_runner_, FROM_HERE,
+        base::BindOnce(&GpuServiceImpl::OnPreFreezeStatelessMetric, weak_ptr_));
+  }
+}
+
+void GpuServiceImpl::OnPreFreezeStatelessMetric() {
+  CHECK(main_runner_->BelongsToCurrentThread());
+  RecordBackgroundStatelessMetric(
+      "GPU.Android.Background.IsStateless.PreFreeze");
+  RegisterPreFreezeStatelessMetricTask();
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

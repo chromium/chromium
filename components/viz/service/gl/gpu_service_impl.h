@@ -429,6 +429,11 @@ class VIZ_SERVICE_EXPORT GpuServiceImpl
 
 #if BUILDFLAG(IS_ANDROID)
   void RecordBackgroundStatelessMetric(const char* histogram_name);
+  // Registers a Pre-Freeze task on the main thread to record GPU statelessness.
+  void RegisterPreFreezeStatelessMetricTask();
+  // Records the Pre-Freeze statelessness metric and re-registers for the next
+  // freeze.
+  void OnPreFreezeStatelessMetric();
 #endif
 
   void OnBackgroundCleanupGpuMainThread();
