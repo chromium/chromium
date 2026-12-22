@@ -76,26 +76,24 @@ void InitialWebUIWindowMetricsManager::RecordUnpaintedTermination(
   }
   unpainted_termination_recorded_ = true;
 
-  using initial_webui::InitialWebUISurfaceSyncResult;
+  using initial_webui::SurfaceSyncResult;
   const bool closed = (reason == UnpaintedTerminationReason::kWindowClosed);
   RecordSurfaceSyncResult(
       browser_window_first_paint_time_.has_value()
-          ? (closed ? InitialWebUISurfaceSyncResult::
-                          kClosedAfterBrowserPresentation
-                    : InitialWebUISurfaceSyncResult::
+          ? (closed ? SurfaceSyncResult::kClosedAfterBrowserPresentation
+                    : SurfaceSyncResult::
                           kRenderProcessGoneAfterBrowserPresentation)
-          : (closed ? InitialWebUISurfaceSyncResult::
-                          kClosedBeforeBrowserPresentation
-                    : InitialWebUISurfaceSyncResult::
+          : (closed ? SurfaceSyncResult::kClosedBeforeBrowserPresentation
+                    : SurfaceSyncResult::
                           kRenderProcessGoneBeforeBrowserPresentation));
 }
 
 void InitialWebUIWindowMetricsManager::RecordSurfaceSyncResult(
-    initial_webui::InitialWebUISurfaceSyncResult result) {
+    initial_webui::SurfaceSyncResult result) {
   if (!surface_sync_result_recorded_ &&
       base::FeatureList::IsEnabled(blink::features::kInitialWebUISurfaceSync)) {
     surface_sync_result_recorded_ = true;
-    metrics_service_->OnInitialWebUISurfaceSyncResult(result);
+    metrics_service_->OnSurfaceSyncResult(result);
   }
 }
 
@@ -176,8 +174,8 @@ void InitialWebUIWindowMetricsManager::OnBrowserWindowFirstPresentation(
     browser_window_first_paint_time_ = timestamp;
     if (reload_button_first_paint_time_.has_value() &&
         !unpainted_termination_recorded_) {
-      RecordSurfaceSyncResult(initial_webui::InitialWebUISurfaceSyncResult::
-                                  kPaintedByBrowserPresentation);
+      RecordSurfaceSyncResult(
+          initial_webui::SurfaceSyncResult::kPaintedByBrowserPresentation);
     }
     RecordPaintDeltaIfAvailable();
   }
@@ -216,12 +214,12 @@ void InitialWebUIWindowMetricsManager::OnReloadButtonFirstPaint(
       const base::TimeDelta delta =
           timestamp - *browser_window_first_paint_time_;
       if (delta <= base::TimeDelta()) {
-        RecordSurfaceSyncResult(initial_webui::InitialWebUISurfaceSyncResult::
-                                    kPaintedByBrowserPresentation);
+        RecordSurfaceSyncResult(
+            initial_webui::SurfaceSyncResult::kPaintedByBrowserPresentation);
       } else {
         RecordSurfaceSyncTimeToPaintAfterBrowserPresentation(delta);
-        RecordSurfaceSyncResult(initial_webui::InitialWebUISurfaceSyncResult::
-                                    kPaintedAfterBrowserPresentation);
+        RecordSurfaceSyncResult(
+            initial_webui::SurfaceSyncResult::kPaintedAfterBrowserPresentation);
       }
     }
     RecordPaintDeltaIfAvailable();

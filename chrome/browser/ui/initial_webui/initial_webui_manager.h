@@ -68,7 +68,7 @@ class InitialWebUIManager {
 
  private:
   // These callbacks are triggered when the initial WebUI is ready.
-  base::OnceClosureList web_ui_ready_callbacks_;
+  base::OnceClosureList webui_ready_callbacks_;
 
   // True while the initial WebUI toolbar is still loading; becomes false once
   // `OnWebUIToolbarLoaded()` is called.

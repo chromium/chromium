@@ -102,7 +102,7 @@ enum class NewWindowCreationSource {
 // soon as the toolbar surface has any frame, even one that does not show the
 // reload button yet.
 // LINT.IfChange(InitialWebUISurfaceSyncResult)
-enum class InitialWebUISurfaceSyncResult {
+enum class SurfaceSyncResult {
   kPaintedByBrowserPresentation = 0,
   kPaintedAfterBrowserPresentation = 1,
   kClosedAfterBrowserPresentation = 2,

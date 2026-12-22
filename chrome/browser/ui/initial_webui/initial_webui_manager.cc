@@ -103,7 +103,7 @@ bool InitialWebUIManager::RegisterWebUIReadyCallback(
     base::OnceClosure unsafe_callback) {
   if (is_initial_webui_pending_) {
     if (unsafe_callback) {
-      web_ui_ready_callbacks_.AddUnsafe(std::move(unsafe_callback));
+      webui_ready_callbacks_.AddUnsafe(std::move(unsafe_callback));
     }
     return true;
   }
@@ -116,5 +116,5 @@ bool InitialWebUIManager::IsInitialWebUIPending() const {
 
 void InitialWebUIManager::OnWebUIToolbarLoaded() {
   is_initial_webui_pending_ = false;
-  web_ui_ready_callbacks_.Notify();
+  webui_ready_callbacks_.Notify();
 }

@@ -109,8 +109,7 @@ class InitialWebUIMetricsService : public KeyedService {
 
   // Records the result of initial surface synchronization for the WebUI
   // toolbar.
-  void OnInitialWebUISurfaceSyncResult(
-      initial_webui::InitialWebUISurfaceSyncResult result);
+  void OnSurfaceSyncResult(initial_webui::SurfaceSyncResult result);
 
   // Records the time from the browser window's first presentation to a later
   // reload button first paint.

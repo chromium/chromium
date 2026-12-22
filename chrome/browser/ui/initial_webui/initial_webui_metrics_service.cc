@@ -391,8 +391,8 @@ void InitialWebUIMetricsService::
                              reload_button_paint_time);
 }
 
-void InitialWebUIMetricsService::OnInitialWebUISurfaceSyncResult(
-    initial_webui::InitialWebUISurfaceSyncResult result) {
+void InitialWebUIMetricsService::OnSurfaceSyncResult(
+    initial_webui::SurfaceSyncResult result) {
   base::UmaHistogramEnumeration(
       BuildReloadButtonHistogramName("SurfaceSync.Result"), result);
 }

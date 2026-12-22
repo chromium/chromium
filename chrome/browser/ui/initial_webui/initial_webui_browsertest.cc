@@ -673,9 +673,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      initial_webui::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params),
-          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
+      CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), NewWindowCreationSource::kNewEmptyWindow);
 
   if (auto* manager = InitialWebUIWindowMetricsManager::From(new_browser)) {
     manager->SkipStartupForTesting();
@@ -707,9 +706,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      initial_webui::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params),
-          initial_webui::NewWindowCreationSource::kNavigation);
+      CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), NewWindowCreationSource::kNavigation);
 
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
@@ -744,9 +742,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      initial_webui::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params),
-          initial_webui::NewWindowCreationSource::kNavigation);
+      CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), NewWindowCreationSource::kNavigation);
 
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
@@ -780,9 +777,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      initial_webui::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params),
-          initial_webui::NewWindowCreationSource::kNavigation);
+      CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), NewWindowCreationSource::kNavigation);
 
   auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
   ASSERT_TRUE(manager);
@@ -816,9 +812,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
     BrowserWindowCreateParams params(browser()->GetProfile(),
                                      /*from_user_gesture=*/true);
     BrowserWindowInterface* new_browser =
-        initial_webui::CreateBrowserWindowAndRecordCreationSource(
-            std::move(params),
-            initial_webui::NewWindowCreationSource::kNavigation);
+        CreateBrowserWindowAndRecordCreationSource(
+            std::move(params), NewWindowCreationSource::kNavigation);
 
     auto* manager = InitialWebUIWindowMetricsManager::From(new_browser);
     ASSERT_TRUE(manager);
@@ -930,8 +925,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINonReloadToolbarBrowserTest,
 class InitialWebUIWindowCreationSourceBrowserTest
     : public InitialWebUIBrowserTestBase {
  protected:
-  static std::optional<initial_webui::NewWindowCreationSource>
-  GetCreationSource(BrowserWindowInterface* browser) {
+  static std::optional<NewWindowCreationSource> GetCreationSource(
+      BrowserWindowInterface* browser) {
     auto* manager = InitialWebUIWindowMetricsManager::From(browser);
     CHECK(manager);
     return manager->GetCreationSourceForTesting();
@@ -947,7 +942,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            initial_webui::NewWindowCreationSource::kNewEmptyWindow);
+            NewWindowCreationSource::kNewEmptyWindow);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -964,7 +959,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            initial_webui::NewWindowCreationSource::kMoveTabsToNewWindow);
+            NewWindowCreationSource::kMoveTabsToNewWindow);
 }
 
 // Non-process-startup browser launches don't happen on ChromeOS.
@@ -981,8 +976,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest, Launch) {
   BrowserWindowInterface* const new_browser =
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
-  EXPECT_EQ(GetCreationSource(new_browser),
-            initial_webui::NewWindowCreationSource::kLaunch);
+  EXPECT_EQ(GetCreationSource(new_browser), NewWindowCreationSource::kLaunch);
 }
 #endif  // !BUILDFLAG(IS_CHROMEOS)
 
@@ -998,7 +992,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
   ASSERT_TRUE(new_browser);
   ASSERT_NE(new_browser, browser());
   EXPECT_EQ(GetCreationSource(new_browser),
-            initial_webui::NewWindowCreationSource::kSessionRestoreFallback);
+            NewWindowCreationSource::kSessionRestoreFallback);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -1013,7 +1007,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            initial_webui::NewWindowCreationSource::kNavigation);
+            NewWindowCreationSource::kNavigation);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest, Extension) {
@@ -1028,7 +1022,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest, Extension) {
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(new_browser);
   EXPECT_EQ(GetCreationSource(new_browser),
-            initial_webui::NewWindowCreationSource::kExtension);
+            NewWindowCreationSource::kExtension);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -1048,7 +1042,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
       ui_test_utils::GetBrowserNotInSet({browser()});
   ASSERT_TRUE(restored_browser);
   EXPECT_EQ(GetCreationSource(restored_browser),
-            initial_webui::NewWindowCreationSource::kSessionRestore);
+            NewWindowCreationSource::kSessionRestore);
 }
 
 IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
@@ -1056,8 +1050,7 @@ IN_PROC_BROWSER_TEST_F(InitialWebUIWindowCreationSourceBrowserTest,
   BrowserWindowInterface* const new_browser =
       CreateBrowser(browser()->GetProfile());
   ASSERT_TRUE(new_browser);
-  EXPECT_EQ(GetCreationSource(new_browser),
-            initial_webui::NewWindowCreationSource::kTest);
+  EXPECT_EQ(GetCreationSource(new_browser), NewWindowCreationSource::kTest);
 }
 
 // TODO(crbug.com/490810407): Verify that `NavigationTimeline` UKM is recorded.
@@ -1334,9 +1327,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUISurfaceSyncBrowserTest,
   BrowserWindowCreateParams params(browser()->GetProfile(),
                                    /*from_user_gesture=*/true);
   BrowserWindowInterface* new_browser =
-      initial_webui::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params),
-          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
+      CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), NewWindowCreationSource::kNewEmptyWindow);
 
   if (auto* manager = InitialWebUIWindowMetricsManager::From(new_browser)) {
     manager->SkipStartupForTesting();
@@ -1367,9 +1359,8 @@ IN_PROC_BROWSER_TEST_F(InitialWebUINavigationBrowserTest,
                                    /*from_user_gesture=*/true);
   params.initial_show_state = ui::mojom::WindowShowState::kMinimized;
   BrowserWindowInterface* new_browser =
-      initial_webui::CreateBrowserWindowAndRecordCreationSource(
-          std::move(params),
-          initial_webui::NewWindowCreationSource::kNewEmptyWindow);
+      CreateBrowserWindowAndRecordCreationSource(
+          std::move(params), NewWindowCreationSource::kNewEmptyWindow);
 
   if (auto* manager = InitialWebUIWindowMetricsManager::From(new_browser)) {
     manager->SkipStartupForTesting();

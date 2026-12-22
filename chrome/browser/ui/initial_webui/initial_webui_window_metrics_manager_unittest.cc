@@ -52,7 +52,7 @@ class InitialWebUIWindowMetricsManagerTest : public testing::Test {
   // optional `expected_time_to_paint` (or zero samples if nullopt).
   void VerifySurfaceSyncMetrics(
       const base::HistogramTester& tester,
-      initial_webui::InitialWebUISurfaceSyncResult expected_result,
+      initial_webui::SurfaceSyncResult expected_result,
       std::optional<base::TimeDelta> expected_time_to_paint = std::nullopt) {
     tester.ExpectUniqueSample(kSurfaceSyncResultHistogram, expected_result, 1);
     if (expected_time_to_paint.has_value()) {
@@ -433,9 +433,8 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
                                    /*is_startup=*/true);
   manager.OnBrowserWindowFirstPresentation(start_time + base::Milliseconds(20));
 
-  VerifySurfaceSyncMetrics(tester,
-                           initial_webui::InitialWebUISurfaceSyncResult::
-                               kPaintedByBrowserPresentation);
+  VerifySurfaceSyncMetrics(
+      tester, initial_webui::SurfaceSyncResult::kPaintedByBrowserPresentation);
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
@@ -452,10 +451,10 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(70),
                                    /*is_startup=*/true);
 
-  VerifySurfaceSyncMetrics(tester,
-                           initial_webui::InitialWebUISurfaceSyncResult::
-                               kPaintedAfterBrowserPresentation,
-                           base::Milliseconds(50));
+  VerifySurfaceSyncMetrics(
+      tester,
+      initial_webui::SurfaceSyncResult::kPaintedAfterBrowserPresentation,
+      base::Milliseconds(50));
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
@@ -471,9 +470,9 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
     // Window closes before reload button paints.
   }
 
-  VerifySurfaceSyncMetrics(tester,
-                           initial_webui::InitialWebUISurfaceSyncResult::
-                               kClosedAfterBrowserPresentation);
+  VerifySurfaceSyncMetrics(
+      tester,
+      initial_webui::SurfaceSyncResult::kClosedAfterBrowserPresentation);
 }
 
 // Verifies that when the reload button renderer process terminates after
@@ -492,7 +491,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   manager.OnReloadButtonRenderProcessGone();
 
   tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
-                            initial_webui::InitialWebUISurfaceSyncResult::
+                            initial_webui::SurfaceSyncResult::
                                 kRenderProcessGoneAfterBrowserPresentation,
                             1);
 }
@@ -511,10 +510,9 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
     // Closes before presentation.
   }
 
-  tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
-                            initial_webui::InitialWebUISurfaceSyncResult::
-                                kClosedBeforeBrowserPresentation,
-                            1);
+  tester.ExpectUniqueSample(
+      kSurfaceSyncResultHistogram,
+      initial_webui::SurfaceSyncResult::kClosedBeforeBrowserPresentation, 1);
 }
 
 // Verifies that a renderer crash before browser window presentation records
@@ -532,7 +530,7 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   manager.OnBrowserWindowFirstPresentation(base::TimeTicks::Now());
 
   tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
-                            initial_webui::InitialWebUISurfaceSyncResult::
+                            initial_webui::SurfaceSyncResult::
                                 kRenderProcessGoneBeforeBrowserPresentation,
                             1);
 }
@@ -724,12 +722,11 @@ TEST_F(InitialWebUIWindowMetricsManagerTest,
   // A later crash should not overwrite or emit crash failure metrics.
   manager.OnReloadButtonRenderProcessGone();
 
-  tester.ExpectUniqueSample(kSurfaceSyncResultHistogram,
-                            initial_webui::InitialWebUISurfaceSyncResult::
-                                kPaintedByBrowserPresentation,
-                            1);
+  tester.ExpectUniqueSample(
+      kSurfaceSyncResultHistogram,
+      initial_webui::SurfaceSyncResult::kPaintedByBrowserPresentation, 1);
   tester.ExpectBucketCount(kSurfaceSyncResultHistogram,
-                           initial_webui::InitialWebUISurfaceSyncResult::
+                           initial_webui::SurfaceSyncResult::
                                kRenderProcessGoneAfterBrowserPresentation,
                            0);
 }
@@ -752,10 +749,10 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(70),
                                    /*is_startup=*/false);
 
-  VerifySurfaceSyncMetrics(tester,
-                           initial_webui::InitialWebUISurfaceSyncResult::
-                               kPaintedAfterBrowserPresentation,
-                           base::Milliseconds(50));
+  VerifySurfaceSyncMetrics(
+      tester,
+      initial_webui::SurfaceSyncResult::kPaintedAfterBrowserPresentation,
+      base::Milliseconds(50));
 }
 
 TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
@@ -777,7 +774,7 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
       browser_window_time + base::Milliseconds(200), /*is_startup=*/true);
 
   VerifySurfaceSyncMetrics(tester,
-                           initial_webui::InitialWebUISurfaceSyncResult::
+                           initial_webui::SurfaceSyncResult::
                                kRenderProcessGoneAfterBrowserPresentation);
 }
 
@@ -796,9 +793,8 @@ TEST_F(InitialWebUIWindowMetricsManagerSurfaceSyncTest,
   manager.OnReloadButtonFirstPaint(start_time + base::Milliseconds(40),
                                    /*is_startup=*/true);
 
-  VerifySurfaceSyncMetrics(tester,
-                           initial_webui::InitialWebUISurfaceSyncResult::
-                               kPaintedByBrowserPresentation);
+  VerifySurfaceSyncMetrics(
+      tester, initial_webui::SurfaceSyncResult::kPaintedByBrowserPresentation);
 }
 
 // Verifies that when `blink::features::kInitialWebUISurfaceSync` is disabled,

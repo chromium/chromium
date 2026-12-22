@@ -13,8 +13,8 @@
 #include "chrome/browser/ui/initial_webui/initial_webui_utils.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
-class InitialWebUIMetricsService;
 class BrowserWindowInterface;
+class InitialWebUIMetricsService;
 
 // Manages the recording of InitialWebUI latency metrics related to the
 // creation and first paint of browser windows and its UI elements, e.g.
@@ -143,8 +143,7 @@ class InitialWebUIWindowMetricsManager {
   void RecordUnpaintedTermination(UnpaintedTerminationReason reason);
 
   // Helper to record surface sync outcome when feature is enabled.
-  void RecordSurfaceSyncResult(
-      initial_webui::InitialWebUISurfaceSyncResult result);
+  void RecordSurfaceSyncResult(initial_webui::SurfaceSyncResult result);
 
   // Helper to record the time from the browser window's first presentation to
   // a later reload button first paint when the feature is enabled.
