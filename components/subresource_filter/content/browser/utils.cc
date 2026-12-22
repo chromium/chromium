@@ -58,21 +58,28 @@ bool IsInSubresourceFilterRoot(content::NavigationHandle* navigation_handle) {
     case content::FrameType::kGuestMainFrame:
       return true;
     case content::FrameType::kSubframe:
+    // A persistent widget is embedded in, and same-origin with, its embedding
+    // document, so it is treated as a child of the embedder's subresource
+    // filter root. This lets it inherit the embedder's activation and ad
+    // status rather than acting as an independent (non-primary) root page.
+    case content::FrameType::kPersistentWidgetMainFrame:
       return false;
   }
 }
 
 bool IsSubresourceFilterRoot(content::RenderFrameHost* rfh) {
-  return !rfh->GetParent() && !rfh->IsFencedFrameRoot();
+  return !rfh->GetParent() && !rfh->IsFencedFrameRoot() &&
+         !rfh->IsPersistentWidgetRoot();
 }
 
 content::Page& GetSubresourceFilterRootPage(content::RenderFrameHost* rfh) {
   CHECK(rfh);
-  // If we ever add a new embedded page type (we only have fenced frames
-  // currently), we should reconsider if we should escape its page boundary
-  // here.
+  // If we ever add a new embedded page type (we only have fenced frames and
+  // persistent widgets currently), we should reconsider if we should escape
+  // its page boundary here.
   CHECK(!rfh->GetMainFrame()->GetParentOrOuterDocument() ||
-        rfh->IsNestedWithinFencedFrame());
+        rfh->IsNestedWithinFencedFrame() ||
+        rfh->GetMainFrame()->IsPersistentWidgetRoot());
   return rfh->GetOutermostMainFrame()->GetPage();
 }
 

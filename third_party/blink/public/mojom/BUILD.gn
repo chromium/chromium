@@ -1216,6 +1216,7 @@ mojom("mojom_core") {
 
     # Depends on frame_policy.mojom.
     "navigation/navigation_params.mojom",
+    "persistent_widgets/persistent_widgets.mojom",
 
     # Note that service_worker_object.mojom and service_worker.mojom depend on
     # transferable_message.mojom, and controller_service_worker.mojom and

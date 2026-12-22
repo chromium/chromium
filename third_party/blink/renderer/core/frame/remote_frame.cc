@@ -171,6 +171,11 @@ RemoteFrame::~RemoteFrame() {
 }
 
 void RemoteFrame::DetachAndDispose() {
+  if (auto* owner = DynamicTo<HTMLFrameOwnerElement>(Owner());
+      owner && owner->OwnerType() == FrameOwnerElementType::kPersistentwidget) {
+    owner->DisconnectContentFrame();
+    return;
+  }
   DCHECK(!IsMainFrame());
   Detach(FrameDetachType::kRemove);
 }

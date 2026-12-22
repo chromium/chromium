@@ -8671,7 +8671,9 @@ net::Error NavigationRequest::CheckContentSecurityPolicy(
       policy_container_builder_->ParentPolicies();
   CHECK(!parent == !parent_policies);
   bool set_parent_for_nested_frame_tree =
-      !parent && frame_tree_node()->IsFencedFrameRoot() &&
+      !parent &&
+      (frame_tree_node()->IsFencedFrameRoot() ||
+       frame_tree_node()->IsPersistentWidgetRoot()) &&
       frame_tree_node()->render_manager()->GetOuterDelegateNode();
   if (set_parent_for_nested_frame_tree) {
     parent = frame_tree_node()
@@ -10150,7 +10152,8 @@ void NavigationRequest::DidCommitNavigation(
   // collapsed as a result of a prior navigation.
   if (state_ != DID_COMMIT_ERROR_PAGE &&
       (!frame_tree_node()->IsMainFrame() ||
-       frame_tree_node()->IsFencedFrameRoot())) {
+       frame_tree_node()->IsFencedFrameRoot() ||
+       frame_tree_node()->IsPersistentWidgetRoot())) {
     // The last committed load in collapsed frames will be an error page with
     // |kUnreachableWebDataURL|. Same-document navigation should not be
     // possible.
@@ -11194,6 +11197,7 @@ bool NavigationRequest::IsInOutermostMainFrame() const {
     case FrameType::kGuestMainFrame:
       return true;
     case FrameType::kSubframe:
+    case FrameType::kPersistentWidgetMainFrame:
       return false;
   }
 }
@@ -12116,7 +12120,8 @@ NavigationRequest::BuildClientSecurityStateForNavigationFetch() {
           *GetInitiatorPolicyContainerPolicies(),
           LocalNetworkAccessRequestContext::kMainFrameNavigation);
     }
-    case FrameType::kSubframe: {
+    case FrameType::kSubframe:
+    case FrameType::kPersistentWidgetMainFrame: {
       if (!GetInitiatorPolicyContainerPolicies()) {
         return nullptr;
       }

@@ -149,7 +149,8 @@ class BLINK_EXPORT WebView {
       const base::UnguessableToken& browsing_context_group_token,
       const ColorProviderColorMaps* color_provider_colors,
       int32_t history_index,
-      int32_t history_length);
+      int32_t history_length,
+      bool is_persistent_widget);
 
   // Destroys the WebView synchronously.
   virtual void Close() = 0;
@@ -463,6 +464,9 @@ class BLINK_EXPORT WebView {
 
   // Returns whether this WebView represents a fenced frame root or not.
   virtual bool IsFencedFrameRoot() const = 0;
+
+  // Returns whether this WebView represents a persistent widget root or not.
+  virtual bool IsPersistentWidgetRoot() const = 0;
 
   // Misc -------------------------------------------------------------
 

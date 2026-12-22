@@ -3029,6 +3029,17 @@ void RenderFrameHostManager::OnDidChangeCollapsedState(bool collapsed) {
     return;
   }
 
+  // The root of a <persistentwidget> has no parent either. Ask the
+  // <persistentwidget> element in the embedder to collapse, if the widget is
+  // currently attached to one.
+  if (frame_tree_node_->IsPersistentWidgetRoot()) {
+    RenderFrameProxyHost* proxy = GetProxyToOuterDelegate();
+    if (proxy && proxy->is_render_frame_proxy_live()) {
+      proxy->GetAssociatedRemoteFrame()->Collapse(collapsed);
+    }
+    return;
+  }
+
   CHECK(frame_tree_node_->parent());
   SiteInstanceGroup* parent_group =
       frame_tree_node_->parent()->GetSiteInstance()->group();
@@ -3102,9 +3113,10 @@ void RenderFrameHostManager::CleanupSpeculativeRfhForRenderProcessGone() {
 void RenderFrameHostManager::UpdateUserActivationState(
     blink::mojom::UserActivationUpdateType update_type,
     blink::mojom::UserActivationNotificationType notification_type) {
-  // Don't propagate user activations out of fenced frame trees.
+  // Don't propagate user activations out of fenced frame trees or persistent
+  // widgets.
   FrameTreeNode* root = frame_tree_node_->frame_tree().root();
-  if (root->IsFencedFrameRoot()) {
+  if (root->IsFencedFrameRoot() || root->IsPersistentWidgetRoot()) {
     return;
   }
 

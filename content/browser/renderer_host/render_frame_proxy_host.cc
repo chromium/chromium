@@ -11,6 +11,7 @@
 
 #include "base/containers/circular_deque.h"
 #include "base/feature_list.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/hash/hash.h"
 #include "base/lazy_instance.h"
@@ -1211,9 +1212,31 @@ void RenderFrameProxyHost::BindRemoteFrameInterfaces(
 
   remote_frame_.Bind(std::move(remote_frame));
   remote_frame_host_receiver_.Bind(std::move(remote_frame_host_receiver));
+  if (frame_tree_node_->IsPersistentWidgetRoot() &&
+      frame_tree_node_->render_manager()->GetProxyToOuterDelegate() == this) {
+    // `base::Unretained(this)` is safe because `remote_frame_host_receiver_` is
+    // owned by `this`.
+    remote_frame_host_receiver_.set_disconnect_handler(
+        base::BindOnce(&RenderFrameProxyHost::OnRemoteFrameHostDisconnected,
+                       base::Unretained(this)));
+  }
 
   if (g_observer_for_testing)
     g_observer_for_testing->OnRemoteFrameBound(this);
+}
+
+void RenderFrameProxyHost::OnRemoteFrameHostDisconnected() {
+  // If an active embedder renderer drops its RemoteFrameHost endpoint without
+  // calling Detach() (e.g. a buggy or compromised renderer), detach the outer
+  // delegate frame so the persistent widget is not left orphaned. When the
+  // embedder process is shutting down or has terminated, ProcessDied() cleans
+  // up the widget via PersistentWidgetManager instead.
+  if (frame_tree_node_->IsPersistentWidgetRoot() &&
+      frame_tree_node_->render_manager()->GetProxyToOuterDelegate() == this &&
+      GetProcess()->IsInitializedAndNotDead() &&
+      !GetProcess()->ShutdownRequested()) {
+    Detach();
+  }
 }
 
 void RenderFrameProxyHost::RebindRemoteFrameInterfaces(

@@ -1,0 +1,60 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module blink.mojom;
+
+import "mojo/public/mojom/base/unguessable_token.mojom";
+import "third_party/blink/public/mojom/frame/remote_frame.mojom";
+import "third_party/blink/public/mojom/tokens/tokens.mojom";
+import "url/mojom/url.mojom";
+
+// Returned to the renderer when a persistent widget is successfully attached.
+struct PersistentWidgetAttachInfo {
+  // Token of the RenderFrameProxyHost in the embedder's process that
+  // represents the widget's inner FrameTree root. Used to create the
+  // placeholder RemoteFrame owned by the <persistentwidget> element.
+  blink.mojom.RemoteFrameToken frame_token;
+  // DevTools token of the widget's inner FrameTree root.
+  mojo_base.mojom.UnguessableToken devtools_frame_token;
+};
+
+// Implemented by PersistentWidgetManager in the browser process (one per
+// WebContents).
+// Called by the renderer process (embedder frame) when a <persistentwidget> is
+// inserted or modified.
+interface PersistentWidgetManager {
+  // Requests attaching an MPArch inner FrameTree
+  // (PersistentWidgetPageHolder) for `url` and `id`, embedded in the calling
+  // frame via `remote_frame_interfaces`.
+  //
+  // Security invariants enforced by the browser on `url` and the caller:
+  //  - `url` must be valid and must pass the calling process's URL filtering.
+  //  - `url`, the calling document, and the outermost main frame must all be
+  //    non-opaque and same-origin with each other.
+  //  - The caller must not be in a fenced frame, a credentialless iframe, a
+  //    guest, or a partitioned (third-party) storage context.
+  //  - The caller must be an active document, i.e. not pending deletion or in
+  //    the back/forward cache.
+  //  - Nested persistent widgets are not supported: the caller must not be
+  //    inside a persistent widget's frame tree.
+  // If any of these fail, an error string is returned and nothing is created.
+  //
+  // At most one widget exists per (`url`, `id`) in a WebContents. Calling this
+  // again with the same (`url`, `id`) currently destroys the existing widget
+  // and replaces it with a new one attached to the caller.
+  // TODO(crbug.com/537818859): Reuse the existing widget instead of replacing
+  // it once persistence is implemented.
+  //
+  // The widget is destroyed when the <persistentwidget> element's RemoteFrame
+  // is detached via `remote_frame_interfaces` (RemoteFrameHost::Detach()), or
+  // when the calling document goes away.
+  //
+  // The feature must be enabled; otherwise the call is reported as a bad
+  // message.
+  GetOrCreatePersistentWidget(
+      url.mojom.Url url,
+      string id,
+      blink.mojom.RemoteFrameInterfacesFromRenderer remote_frame_interfaces)
+      => result<PersistentWidgetAttachInfo, string>;
+};

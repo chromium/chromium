@@ -68,6 +68,8 @@ enum ViewWidgetType {
   kTopLevel,
   // A GuestView used to render contents inside a <webview> element.
   kGuestView,
+  // A view used to render contents inside a <persistentwidget> element.
+  kPersistentWidget,
 };
 
 // The type of the frame owner element for a child frame. In cross-process

@@ -467,6 +467,18 @@ CrossProcessFrameConnector::GetRootRenderWidgetHostView() {
   // for the main frame of the inner WebContents and we need to get root view
   // from it again for the real root view.
   if (view && view->IsRenderWidgetHostViewChildFrame()) {
+    // When a persistent widget is detached during navigation and will be
+    // re-attached to the new document, it saves its RenderWidgetHostView
+    // instead of creating a new one. In this detached case,
+    // GetOutermostMainFrameOrEmbedderExcludingProspectiveOwners() does not
+    // escape the persistent widget's frame tree and returns the same view,
+    // which we can detect here to break the cycle and return nullptr. Returning
+    // the view itself instead of nullptr is not good because it isn't actually
+    // a top level render widget host view.
+    if (base::FeatureList::IsEnabled(blink::features::kPersistentWidgetAPI) &&
+        root->frame_tree()->is_persistent_widget() && view == view_) {
+      return nullptr;
+    }
     view = view->GetRootView();
   }
   return view;

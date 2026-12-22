@@ -499,6 +499,9 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
   // outer FrameTree.
   bool IsFencedFrameRoot() const;
 
+  // Returns true if this node is the root of a persistent widget.
+  bool IsPersistentWidgetRoot() const;
+
   // Returns false if fenced frames are disabled. Returns true if the
   // feature is enabled and if |this| or any of its ancestor nodes is a
   // fenced frame.

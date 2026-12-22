@@ -990,7 +990,8 @@ LocalNetworkAccessResolution ResolveLocalNetworkAccess(
   // Case 2: Navigation context.
   if (auto* request =
           context.navigation_or_document()->GetNavigationRequest()) {
-    // Currently the LNA permission only applies to subframe navigations.
+    // Currently the LNA permission only applies to subframe and persistent
+    // widget navigations.
     // See content/browser/renderer_host/local_network_access_util.cc for
     // current feature state to policy mapping logic.
     //
@@ -1005,7 +1006,8 @@ LocalNetworkAccessResolution ResolveLocalNetworkAccess(
         return {LocalNetworkAccessDecision::kAllow};
       case FrameType::kPrerenderMainFrame:
         return {LocalNetworkAccessDecision::kBlock};
-      case FrameType::kSubframe: {
+      case FrameType::kSubframe:
+      case FrameType::kPersistentWidgetMainFrame: {
         // Get the document that initiated the navigation. Can be nullptr if
         // the initiator has gone away, in which case we should just block the
         // navigation.

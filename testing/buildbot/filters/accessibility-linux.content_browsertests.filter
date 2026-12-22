@@ -20,3 +20,7 @@
 # These tests require that accessibility is disabled at startup, which is the
 # opposite of the situation when --force-renderer-accessibility is used.
 -ScopedAccessibilityModeTest*
+
+# TODO(crbug.com/537818859): Re-enable after updating
+# RenderFrameHostImpl::AccessibilityIsRootFrame() for persistent widgets.
+-PersistentWidgets*

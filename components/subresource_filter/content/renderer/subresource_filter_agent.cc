@@ -30,16 +30,23 @@
 #include "third_party/blink/public/web/web_document.h"
 #include "third_party/blink/public/web/web_document_loader.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_view.h"
 #include "url/url_constants.h"
 
 namespace {
 
-bool IsFencedFrameRoot(content::RenderFrame* frame) {
+// Returns true if `frame` is the main frame of a frame tree that is embedded in
+// another frame tree, i.e. a fenced frame root or a persistent widget root.
+// Such frames are subresource filter children, but they have no parent frame
+// in the renderer and are not created by a RenderFrame in the embedding
+// renderer.
+bool IsEmbeddedFrameTreeRoot(content::RenderFrame* frame) {
   // Unit tests may have a nullptr render_frame.
-  if (!frame) {
+  if (!frame || !frame->IsMainFrame()) {
     return false;
   }
-  return frame->IsInFencedFrameTree() && frame->IsMainFrame();
+  return frame->IsInFencedFrameTree() ||
+         frame->GetWebView()->IsPersistentWidgetRoot();
 }
 
 }  // namespace
@@ -71,16 +78,16 @@ void SubresourceFilterAgent::Initialize() {
   // to match previous behaviour, and because this frame will always exist.
   // Whereas the provisional frame would only be created to perform the
   // navigation conditionally, so we ignore sending the IPC there.
-  if (IsSubresourceFilterChild() && !IsFencedFrameRoot(render_frame()) &&
+  if (IsSubresourceFilterChild() && !IsEmbeddedFrameTreeRoot(render_frame()) &&
       !IsProvisional()) {
-    // Note: We intentionally exclude fenced-frame roots here since they do not
-    // create a RenderFrame in the creating renderer. By the time the fenced
-    // frame initializes its RenderFrame in a new process,
-    // IsFrameCreatedByAdScript will not see the creating call stack. Fenced
-    // frames compute and send this information to the browser from
-    // DidCreateFencedFrame which is called by the creating RenderFrame.
-    // Additionally, there's no need to set evidence for the initial empty
-    // subframe since the fenced frame is isolated from its embedder.
+    // Note: We intentionally exclude fenced-frame and persistent widget roots
+    // here since they do not create a RenderFrame in the creating renderer. By
+    // the time the embedded frame tree initializes its RenderFrame,
+    // IsFrameCreatedByAdScript will not see the creating call stack, and the
+    // root has no parent frame to inherit ad status from. Their ad evidence is
+    // computed by the browser instead.
+    // TODO(crbug.com/537818859): Report whether a <persistentwidget> was
+    // created by ad script from the embedding renderer.
     if (IsFrameCreatedByAdScript()) {
       SendFrameWasCreatedByAdScript();
     }
@@ -128,14 +135,16 @@ GURL SubresourceFilterAgent::GetDocumentURL() {
 }
 
 bool SubresourceFilterAgent::IsSubresourceFilterChild() {
+  // Frames in a fenced frame tree are either subframes or the fenced frame
+  // root, which is an embedded frame tree root.
   return !render_frame()->IsMainFrame() ||
-         render_frame()->IsInFencedFrameTree();
+         IsEmbeddedFrameTreeRoot(render_frame());
 }
 
 bool SubresourceFilterAgent::IsParentAdFrame() {
-  // A fenced frame root should never ask this since it can't see the outer
-  // frame tree. Its AdEvidence is always computed by the browser.
-  CHECK(!IsFencedFrameRoot(render_frame()));
+  // An embedded frame tree root should never ask this since it can't see the
+  // outer frame tree. Its AdEvidence is always computed by the browser.
+  CHECK(!IsEmbeddedFrameTreeRoot(render_frame()));
   return render_frame()->GetWebFrame()->Parent()->IsAdFrame();
 }
 
@@ -144,7 +153,7 @@ bool SubresourceFilterAgent::IsProvisional() {
 }
 
 bool SubresourceFilterAgent::IsFrameCreatedByAdScript() {
-  CHECK(!IsFencedFrameRoot(render_frame()));
+  CHECK(!IsEmbeddedFrameTreeRoot(render_frame()));
   return render_frame()->GetWebFrame()->IsFrameCreatedByAdScript();
 }
 
@@ -170,7 +179,7 @@ void SubresourceFilterAgent::SendFrameIsAd() {
 }
 
 void SubresourceFilterAgent::SendFrameWasCreatedByAdScript() {
-  CHECK(!IsFencedFrameRoot(render_frame()));
+  CHECK(!IsEmbeddedFrameTreeRoot(render_frame()));
   GetSubresourceFilterHost()->FrameWasCreatedByAdScript();
 }
 
@@ -195,11 +204,10 @@ mojom::ActivationState SubresourceFilterAgent::GetInheritedActivationState(
     return mojom::ActivationState();
   }
 
-  // A fenced frame is isolated from its outer embedder so we cannot inspect
-  // the parent's activation state. However, that's ok because the embedder
-  // cannot script the fenced frame so we can wait until a navigation to set
-  // activation state.
-  if (IsFencedFrameRoot(render_frame)) {
+  // An embedded frame tree root has no parent frame in the renderer, so we
+  // cannot inspect the parent's activation state here. The browser sets its
+  // activation state when it navigates.
+  if (IsEmbeddedFrameTreeRoot(render_frame)) {
     return mojom::ActivationState();
   }
 
@@ -284,7 +292,7 @@ void SubresourceFilterAgent::OnDestruct() {
 void SubresourceFilterAgent::SetAdEvidenceForInitialEmptySubframe() {
   CHECK(!IsAdFrame());
   CHECK(!AdEvidence().has_value());
-  CHECK(!IsFencedFrameRoot(render_frame()));
+  CHECK(!IsEmbeddedFrameTreeRoot(render_frame()));
 
   blink::FrameAdEvidence ad_evidence(IsParentAdFrame());
   ad_evidence.set_created_by_ad_script(

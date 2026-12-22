@@ -438,6 +438,12 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
   // one of `this` ancestors was loaded in a <fencedframe> element.
   virtual bool IsNestedWithinFencedFrame() const = 0;
 
+  // Returns true if this document is the main frame of the inner frame tree
+  // of a <persistentwidget> element. Such a document has no parent, but its
+  // embedding document is returned by GetParentOrOuterDocument(). This always
+  // returns false for frames nested inside the persistent widget's main frame.
+  virtual bool IsPersistentWidgetRoot() const = 0;
+
   // |ForEachRenderFrameHost| traverses this RenderFrameHost and all of its
   // descendants, including frames in any inner frame trees (such as guest
   // views), in breadth-first order.

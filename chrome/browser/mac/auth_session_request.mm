@@ -221,6 +221,7 @@ void AuthSessionRequest::CreateAndAddNavigationThrottle(
   switch (registry.GetNavigationHandle().GetNavigatingFrameType()) {
     case content::FrameType::kSubframe:
     case content::FrameType::kGuestMainFrame:
+    case content::FrameType::kPersistentWidgetMainFrame:
       return;
     case content::FrameType::kPrimaryMainFrame:
     case content::FrameType::kPrerenderMainFrame:

@@ -26,6 +26,7 @@
 #include "content/browser/manifest/manifest_manager_host.h"
 #include "content/browser/media/key_system_support_impl.h"
 #include "content/browser/media/media_interface_proxy.h"
+#include "content/browser/persistent_widgets/persistent_widget_manager.h"
 #include "content/browser/renderer_host/input/input_injector_impl.h"
 #include "content/browser/renderer_host/media/peer_connection_tracker_host.h"
 #include "content/browser/renderer_host/page_lifecycle_state_manager.h"
@@ -61,6 +62,7 @@
 #include "third_party/blink/public/mojom/frame/frame.mojom.h"
 #include "third_party/blink/public/mojom/manifest/manifest_observer.mojom.h"
 #include "third_party/blink/public/mojom/page/display_cutout.mojom.h"
+#include "third_party/blink/public/mojom/persistent_widgets/persistent_widgets.mojom.h"
 
 namespace content {
 
@@ -331,6 +333,17 @@ void RenderFrameHostImpl::SetUpMojoConnection() {
   associated_registry_->AddInterface<blink::mojom::ModelContextHost>(
       base::BindRepeating(&RenderFrameHostImpl::BindModelContextHost,
                           base::Unretained(this)));
+
+  if (base::FeatureList::IsEnabled(blink::features::kPersistentWidgetAPI)) {
+    associated_registry_->AddInterface<blink::mojom::PersistentWidgetManager>(
+        base::BindRepeating(
+            [](RenderFrameHostImpl* impl,
+               mojo::PendingAssociatedReceiver<
+                   blink::mojom::PersistentWidgetManager> receiver) {
+              PersistentWidgetManager::BindReceiver(impl, std::move(receiver));
+            },
+            base::Unretained(this)));
+  }
 
   // Allow embedders to register their binders.
   GetContentClient()

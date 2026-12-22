@@ -36,7 +36,8 @@ ScopedWebFrame::ScopedWebFrame()
           /*browsing_context_group_token=*/base::UnguessableToken::Create(),
           /*color_provider_colors=*/nullptr,
           /*history_index=*/-1,
-          /*history_length=*/0)),
+          /*history_length=*/0,
+          /*is_persistent_widget=*/false)),
       frame_(blink::WebLocalFrame::CreateMainFrame(
           view_,
           &frame_client_,

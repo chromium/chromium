@@ -14,6 +14,7 @@
 #include "components/vrp_flags/buildflags.h"
 #include "content/browser/back_forward_cache/back_forward_cache_subframe_navigation_throttle.h"
 #include "content/browser/devtools/devtools_instrumentation.h"
+#include "content/browser/persistent_widgets/persistent_widget_navigation_throttle.h"
 #include "content/browser/picture_in_picture/document_picture_in_picture_navigation_throttle.h"
 #include "content/browser/preloading/prefetch/contamination_delay_navigation_throttle.h"
 #include "content/browser/preloading/prerender/prerender_navigation_throttle.h"
@@ -104,6 +105,9 @@ void NavigationThrottleRegistryImpl::RegisterNavigationThrottles() {
   // Prevent cross-document navigations from document picture-in-picture
   // windows.
   DocumentPictureInPictureNavigationThrottle::MaybeCreateAndAdd(*this);
+
+  // Enforce same-origin navigations on persistent widget main frames.
+  PersistentWidgetNavigationThrottle::MaybeCreateAndAdd(*this);
 
   AncestorThrottle::CreateAndAdd(*this);
 
@@ -215,6 +219,9 @@ void NavigationThrottleRegistryImpl::
   // windows.
   DocumentPictureInPictureNavigationThrottle::MaybeCreateAndAdd(*this);
 #endif  // !BUILDFLAG(IS_ANDROID)
+
+  // Enforce same-origin navigations on persistent widget main frames.
+  PersistentWidgetNavigationThrottle::MaybeCreateAndAdd(*this);
 
   // Prevent unexpected renderer-initiated navigations of chrome-untrusted://
   // documents that commit without a URL loader.

@@ -124,7 +124,8 @@ class CORE_EXPORT WebViewImpl final : public WebView,
       const base::UnguessableToken& browsing_context_group_token,
       const ColorProviderColorMaps* color_provider_colors,
       int32_t history_index,
-      int32_t history_length);
+      int32_t history_length,
+      bool is_persistent_widget);
 
   // All calls to Create() should be balanced with a call to Close(). This
   // synchronously destroys the WebViewImpl.
@@ -231,6 +232,7 @@ class CORE_EXPORT WebViewImpl final : public WebView,
   int32_t HistoryListLength() const { return history_list_length_; }
   const SessionStorageNamespaceId& GetSessionStorageNamespaceId() override;
   bool IsFencedFrameRoot() const override;
+  bool IsPersistentWidgetRoot() const override;
 
   // Functions to add and remove observers for this object.
   void AddObserver(WebViewObserver* observer);
@@ -733,7 +735,8 @@ class CORE_EXPORT WebViewImpl final : public WebView,
       const base::UnguessableToken& browsing_context_group_token,
       const ColorProviderColorMaps* color_provider_colors,
       int32_t history_index,
-      int32_t history_length);
+      int32_t history_length,
+      bool is_persistent_widget);
   ~WebViewImpl() override;
 
   void ConfigureAutoResizeMode();

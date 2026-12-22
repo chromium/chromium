@@ -1103,8 +1103,11 @@ mojom::ViewWidgetType RenderViewHostImpl::ViewWidgetType() {
   }
 
   bool is_guest_view = frame_tree_->is_guest() || delegate_->IsGuest();
+  bool is_persistent_widget = frame_tree_->is_persistent_widget();
 
-  if (is_guest_view) {
+  if (is_persistent_widget) {
+    view_widget_type_ = mojom::ViewWidgetType::kPersistentWidget;
+  } else if (is_guest_view) {
     view_widget_type_ = mojom::ViewWidgetType::kGuestView;
   } else {
     view_widget_type_ = mojom::ViewWidgetType::kTopLevel;

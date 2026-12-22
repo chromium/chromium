@@ -63,6 +63,7 @@
 #include "third_party/blink/renderer/core/frame/visual_viewport.h"
 #include "third_party/blink/renderer/core/fullscreen/fullscreen.h"
 #include "third_party/blink/renderer/core/html/media/html_media_element.h"
+#include "third_party/blink/renderer/core/html/persistent_widgets/document_persistent_widgets.h"
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/core/inspector/console_message_storage.h"
 #include "third_party/blink/renderer/core/inspector/inspector_issue_storage.h"
@@ -538,6 +539,8 @@ void Page::TakePropertiesForLocalMainFrameSwap(Page* old_page) {
   // frame swaps.
   SetUserAgentPageScaleConstraints(
       old_page->GetPageScaleConstraintsSet().UserAgentConstraints());
+  is_main_frame_persistent_widget_root_ =
+      old_page->is_main_frame_persistent_widget_root_;
 }
 
 LocalFrame* Page::DeprecatedLocalMainFrame() const {
@@ -937,6 +940,16 @@ void CheckFrameCountConsistency(int expected_frame_count, Frame* frame) {
   for (; frame; frame = frame->Tree().TraverseNext()) {
     ++actual_frame_count;
 
+    // Check the ``DocumentPersistentWidgets`` on every local frame beneath the
+    // ``frame`` to get an accurate count (i.e. if an iframe embeds a persistent
+    // widget and creates a new ``DocumentPersistentWidgets`` object).
+    if (auto* local_frame = DynamicTo<LocalFrame>(frame)) {
+      if (auto* persistent_widgets =
+              DocumentPersistentWidgets::Get(*local_frame->GetDocument())) {
+        actual_frame_count +=
+            static_cast<int>(persistent_widgets->GetPersistentWidgets().size());
+      }
+    }
   }
 
   DCHECK_EQ(expected_frame_count, actual_frame_count);
@@ -1549,6 +1562,14 @@ void Page::SetIsMainFrameFencedFrameRoot() {}
 
 bool Page::IsMainFrameFencedFrameRoot() const {
   return false;
+}
+
+void Page::SetIsMainFramePersistentWidgetRoot() {
+  is_main_frame_persistent_widget_root_ = true;
+}
+
+bool Page::IsMainFramePersistentWidgetRoot() const {
+  return is_main_frame_persistent_widget_root_;
 }
 
 void Page::SetMediaFeatureOverride(const AtomicString& media_feature,

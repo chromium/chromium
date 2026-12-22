@@ -38,6 +38,8 @@ enum class FrameType {
   // WebContents to using this FrameType. This type is used with the
   // `features::kGuestViewMPArch` flag.
   kGuestMainFrame,
+  // The main frame of a persistent widget (<persistentwidget>).
+  kPersistentWidgetMainFrame,
 };
 
 }  // namespace content

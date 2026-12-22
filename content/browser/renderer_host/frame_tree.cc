@@ -514,31 +514,36 @@ FrameTreeNode* FrameTree::CreateDelegateFrameTreeNode(
 RenderFrameProxyHost* FrameTree::ConnectOuterDelegateProxy(
     FrameTreeNode* outer_delegate_node,
     RenderFrameHostImpl* embedder_rfh,
-    const blink::RemoteFrameToken& frame_token,
     blink::mojom::RemoteFrameInterfacesFromRendererPtr
         remote_frame_interfaces) {
   CHECK(base::FeatureList::IsEnabled(blink::features::kPersistentWidgetAPI));
+  CHECK(is_persistent_widget());
   outer_delegate_node->current_frame_host()
       ->set_inner_tree_main_frame_tree_node_id(root()->frame_tree_node_id());
 
   FrameTreeNode* inner_root = root();
-  RenderFrameProxyHost* proxy_host =
-      inner_root->current_frame_host()
-          ->browsing_context_state()
-          ->GetRenderFrameProxyHost(embedder_rfh->GetSiteInstance()->group());
-  if (!proxy_host) {
-    proxy_host =
-        inner_root->current_frame_host()
-            ->browsing_context_state()
-            ->CreateOuterDelegateProxy(embedder_rfh->GetSiteInstance()->group(),
-                                       inner_root, frame_token);
+  SiteInstanceGroup* group = embedder_rfh->GetSiteInstance()->group();
+  BrowsingContextState* browsing_context_state =
+      inner_root->current_frame_host()->browsing_context_state().get();
+  // When a persistent widget is re-attached to a new embedder document in the
+  // same `SiteInstanceGroup` (e.g. after a same-process navigation or attribute
+  // change), an outer delegate proxy for `group` already exists in
+  // `browsing_context_state` from the previous attachment. Delete the old proxy
+  // first so a fresh proxy can be created and bound to the new `RemoteFrame`
+  // interfaces.
+  if (browsing_context_state->GetRenderFrameProxyHost(
+          group, BrowsingContextState::ProxyAccessMode::kAllowOuterDelegate)) {
+    browsing_context_state->DeleteRenderFrameProxyHost(
+        group, BrowsingContextState::ProxyAccessMode::kAllowOuterDelegate);
   }
+  RenderFrameProxyHost* proxy_host =
+      browsing_context_state->CreateOuterDelegateProxy(
+          group, inner_root, blink::RemoteFrameToken());
 
   proxy_host->BindRemoteFrameInterfaces(
       std::move(remote_frame_interfaces->frame),
       std::move(remote_frame_interfaces->frame_host_receiver));
 
-  inner_root->current_frame_host()->PropagateEmbeddingTokenToParentFrame();
   proxy_host->SetRenderFrameProxyCreated(true);
   return proxy_host;
 }

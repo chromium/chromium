@@ -1158,6 +1158,11 @@ class CORE_EXPORT LocalFrameView final
   void ForAllChildViewsAndPlugins(
       base::FunctionRef<void(EmbeddedContentView&)>);
 
+  // Invokes `function` on the content FrameView of each <persistentwidget>
+  // attached to this frame's document. Persistent widgets are hosted in their
+  // own frame trees, so they are not reached by iterating `frame_->Tree()`.
+  void ForAllPersistentWidgetFrameViews(base::FunctionRef<void(FrameView&)>);
+
   using LifecycleObserverMap =
       HeapHashMap<WeakMember<LifecycleNotificationObserver>,
                   PostLifecycleNotificationBehavior>;

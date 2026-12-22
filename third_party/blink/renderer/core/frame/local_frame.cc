@@ -3006,7 +3006,7 @@ bool LocalFrame::IsAdRoot() const {
 }
 
 void LocalFrame::SetAdEvidence(const FrameAdEvidence& ad_evidence) {
-  DCHECK(!IsMainFrame() || IsInFencedFrameTree());
+  DCHECK(!IsMainFrame() || IsInFencedFrameTree() || IsPersistentWidgetRoot());
   DCHECK(ad_evidence.is_complete());
 
   if (ad_evidence_.has_value()) {

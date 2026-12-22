@@ -36,6 +36,8 @@ ViewTransitionCommitDeferringCondition::MaybeCreate(
     case FrameTree::Type::kGuest:
       // TODO(crbug.com/40202416): Enable for MPArch based guests.
       return nullptr;
+    case FrameTree::Type::kPersistentWidget:
+      return nullptr;
   };
 
   RenderFrameHostImpl* old_rfh =

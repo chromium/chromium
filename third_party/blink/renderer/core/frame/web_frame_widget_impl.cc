@@ -140,6 +140,8 @@
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 #include "third_party/blink/renderer/core/html/html_plugin_element.h"
+#include "third_party/blink/renderer/core/html/persistent_widgets/document_persistent_widgets.h"
+#include "third_party/blink/renderer/core/html/persistent_widgets/html_persistent_widget_element.h"
 #include "third_party/blink/renderer/core/html/plugin_document.h"
 #include "third_party/blink/renderer/core/input/context_menu_allowed_scope.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
@@ -334,6 +336,22 @@ void ForEachRemoteFrameChildrenControlledByWidget(
       // controlled by another widget.
       if (!local_frame->IsLocalRoot()) {
         ForEachRemoteFrameChildrenControlledByWidget(local_frame, callback);
+      }
+    }
+  }
+
+  if (auto* local_frame = DynamicTo<LocalFrame>(frame)) {
+    if (Document* document = local_frame->GetDocument()) {
+      // Iterate on any persistent widgets owned by a local frame.
+      if (auto* persistent_widgets =
+              DocumentPersistentWidgets::Get(*document)) {
+        for (HTMLPersistentWidgetElement* widget :
+             persistent_widgets->GetPersistentWidgets()) {
+          if (auto* remote_frame =
+                  DynamicTo<RemoteFrame>(widget->ContentFrame())) {
+            callback(remote_frame);
+          }
+        }
       }
     }
   }

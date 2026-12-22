@@ -241,7 +241,8 @@ TEST(ScriptContextSetTest, UpdateForReusedWindowPreservesSafeBuiltins) {
       /*fenced_frame_mode=*/std::nullopt, /*compositing_enabled=*/false,
       /*widgets_never_composited=*/false, /*opener=*/nullptr,
       mojo::NullAssociatedReceiver(), *scheduler, std::string(), std::nullopt,
-      base::UnguessableToken::Create(), nullptr, -1, 0);
+      base::UnguessableToken::Create(), nullptr, -1, 0,
+      /*is_persistent_widget=*/false);
   base::ScopedClosureRunner close_view(base::BindOnce(
       [](blink::WebView* v) {
         v->Close();

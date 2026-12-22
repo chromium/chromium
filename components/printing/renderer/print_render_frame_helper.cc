@@ -729,7 +729,8 @@ class HeaderAndFooterContext {
         /*browsing_context_group_token=*/base::UnguessableToken::Create(),
         /*color_provider_colors=*/nullptr,
         /*history_index=*/-1,
-        /*history_length=*/0);
+        /*history_length=*/0,
+        /*is_persistent_widget=*/false);
     view->GetSettings()->SetJavaScriptEnabled(true);
     return view;
   }
@@ -1025,7 +1026,8 @@ void PrepareFrameAndViewForPrint::CopySelection(
       /*browsing_context_group_token=*/base::UnguessableToken::Create(),
       /*color_provider_colors=*/nullptr,
       /*history_index=*/-1,
-      /*history_length=*/0);
+      /*history_length=*/0,
+      /*is_persistent_widget=*/false);
   blink::WebView::ApplyWebPreferences(prefs, web_view);
   blink::WebLocalFrame* main_frame = blink::WebLocalFrame::CreateMainFrame(
       web_view, this, nullptr, mojo::NullRemote(), blink::LocalFrameToken(),

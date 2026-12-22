@@ -3317,6 +3317,10 @@ bool RenderFrameHostImpl::IsNestedWithinFencedFrame() const {
   return false;
 }
 
+bool RenderFrameHostImpl::IsPersistentWidgetRoot() const {
+  return frame_tree_node()->IsPersistentWidgetRoot();
+}
+
 void RenderFrameHostImpl::ForEachRenderFrameHostWithAction(
     base::FunctionRef<FrameIterationAction(RenderFrameHost*)> on_frame) {
   ForEachRenderFrameHostImplWithAction(
@@ -10527,8 +10531,10 @@ void RenderFrameHostImpl::BubbleLogicalScrollInParentFrame(
   // TODO(bokan): This is overly trusting of the renderer. Ideally we'd check
   // that a keyboard event was recently sent. https://crbug.com/1123606. I&S
   // tracker row 191.
-  RenderFrameProxyHost* proxy =
-      IsFencedFrameRoot() ? GetProxyToOuterDelegate() : GetProxyToParent();
+  RenderFrameProxyHost* proxy = (frame_tree_node()->IsFencedFrameRoot() ||
+                                 frame_tree_node()->IsPersistentWidgetRoot())
+                                    ? GetProxyToOuterDelegate()
+                                    : GetProxyToParent();
 
   if (!proxy) {
     // Only frames with an out-of-process parent frame should be sending this

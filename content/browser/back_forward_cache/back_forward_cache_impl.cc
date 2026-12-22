@@ -1144,6 +1144,14 @@ void BackForwardCacheImpl::NotRestoredReasonBuilder::
     result.No(BackForwardCacheMetrics::NotRestoredReason::kHaveInnerContents);
   }
 
+  // Persistent widgets are made ineligible because they would hit the
+  // is_primary CHECK in NavigationControllerImpl::GetBackForwardCache.
+  // TODO(crbug.com/537818859): Consider whether persistent widgets should be
+  // eligible for bfcache and revisit this fix.
+  if (rfh->frame_tree()->is_persistent_widget()) {
+    result.No(BackForwardCacheMetrics::NotRestoredReason::kHaveInnerContents);
+  }
+
   if (!IsUnloadAllowed()) {
     const bool has_unload_handler = rfh->has_unload_handler();
     if (has_unload_handler) {

@@ -260,6 +260,10 @@ class CONTENT_EXPORT FrameTree {
     // WebContents to using this FrameTree Type. This type is used with the
     // `features::kGuestViewMPArch` flag.
     kGuest,
+
+    // This FrameTree is used to host the contents of a <persistentwidget>
+    // element.
+    kPersistentWidget,
   };
 
   // A set of delegates are remembered here so that we can create
@@ -304,6 +308,7 @@ class CONTENT_EXPORT FrameTree {
   bool is_primary() const { return type_ == Type::kPrimary; }
   bool is_prerendering() const { return type_ == Type::kPrerender; }
   bool is_guest() const { return type_ == Type::kGuest; }
+  bool is_persistent_widget() const { return type_ == Type::kPersistentWidget; }
 
   Delegate* delegate() { return delegate_; }
 
@@ -436,7 +441,6 @@ class CONTENT_EXPORT FrameTree {
   RenderFrameProxyHost* ConnectOuterDelegateProxy(
       FrameTreeNode* outer_delegate_node,
       RenderFrameHostImpl* embedder_rfh,
-      const blink::RemoteFrameToken& frame_token,
       blink::mojom::RemoteFrameInterfacesFromRendererPtr
           remote_frame_interfaces);
 

@@ -222,11 +222,21 @@ void PerformanceManagerTabHelper::RenderFrameCreated(
 
   content::RenderFrameHost* parent = render_frame_host->GetParent();
   FrameNodeImpl* parent_frame_node = nullptr;
-  // Get the outer document for a <fencedframe>, MPArch <webview>.
+  // Get the outer document for a <fencedframe>, MPArch <webview>,
+  // <persistentwidget>.
   FrameNodeImpl* outer_document_for_inner_frame_root = nullptr;
   if (parent) {
     parent_frame_node = GetExistingFrameNode(parent);
   } else if (render_frame_host->IsFencedFrameRoot()) {
+    content::RenderFrameHost* outer_document =
+        render_frame_host->GetParentOrOuterDocument();
+    CHECK(outer_document);
+    outer_document_for_inner_frame_root = GetExistingFrameNode(outer_document);
+  } else if (render_frame_host->IsPersistentWidgetRoot()) {
+    // A persistent widget's main frame always has an embedding document while
+    // it exists. If the embedding document's frame node is removed first, the
+    // persistent widget's frame node is detached from it (see
+    // FrameNodeImpl::OnBeforeLeavingGraph()).
     content::RenderFrameHost* outer_document =
         render_frame_host->GetParentOrOuterDocument();
     CHECK(outer_document);

@@ -533,6 +533,12 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   // Returns if the main frame of this frame tree is a fenced frame.
   bool IsMainFrameFencedFrameRoot() const;
 
+  // Should be invoked when the main frame of this frame tree is a persistent
+  // widget.
+  void SetIsMainFramePersistentWidgetRoot();
+  // Returns if the main frame of this frame tree is a persistent widget.
+  bool IsMainFramePersistentWidgetRoot() const;
+
   void SetDeprecatedFencedFrameMode(
       blink::FencedFrame::DeprecatedFencedFrameMode mode) {
     fenced_frame_mode_ = mode;
@@ -796,6 +802,12 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   bool should_prepare_paint_tree_on_prerender_ = false;
   // If true, pauses JavaScript execution until the page is activated.
   bool should_pause_javascript_execution_on_prerender_ = false;
+
+  // Whether the Page's main frame is the root of a persistent widget FrameTree
+  // (FrameTree::Type::kPersistentWidget). True for all Pages associated with a
+  // persistent widget FrameTree, including Pages created for out-of-process
+  // child iframes inside the persistent widget.
+  bool is_main_frame_persistent_widget_root_ = false;
 
   // This tracks the mode that the fenced frame is set to.
   blink::FencedFrame::DeprecatedFencedFrameMode fenced_frame_mode_ =

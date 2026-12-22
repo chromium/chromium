@@ -498,6 +498,15 @@ class CORE_EXPORT Frame : public GarbageCollected<Frame> {
   // this frame is the main frame of a fenced frame tree.
   bool IsFencedFrameRoot() const;
 
+  // Returns true if `this` or any of its ancestor nodes in its FrameTree is a
+  // persistent widget root. Returns the value of
+  // Page::IsMainFramePersistentWidgetRoot.
+  bool IsInPersistentWidgetFrameTree() const;
+
+  // Returns true if this frame is the main frame of a persistent widget frame
+  // tree.
+  bool IsPersistentWidgetRoot() const;
+
   // Returns the mode set on the fenced frame if the frame is inside a fenced
   // frame tree. Otherwise returns `std::nullopt`. This should not be called
   // on a detached frame.

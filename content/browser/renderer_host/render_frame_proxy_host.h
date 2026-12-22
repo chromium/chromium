@@ -359,6 +359,8 @@ class CONTENT_EXPORT RenderFrameProxyHost
     return remote_frame_host_receiver_;
   }
 
+  void OnRemoteFrameHostDisconnected();
+
   // This RenderFrameProxyHost's routing id.
   int routing_id_;
 

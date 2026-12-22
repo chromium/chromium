@@ -6,10 +6,13 @@
 
 #include "base/test/metrics/histogram_tester.h"
 #include "base/unguessable_token.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/mojom/frame/frame_replication_state.mojom-blink.h"
+#include "third_party/blink/public/mojom/frame/tree_scope_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-blink.h"
 #include "third_party/blink/public/mojom/page/page.mojom-blink.h"
 #include "third_party/blink/public/web/web_settings.h"
@@ -22,10 +25,14 @@
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/remote_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
 #include "third_party/blink/renderer/core/frame/web_local_frame_impl.h"
 #include "third_party/blink/renderer/core/frame/web_remote_frame_impl.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/media/autoplay_policy.h"
+#include "third_party/blink/renderer/core/html/persistent_widgets/document_persistent_widgets.h"
+#include "third_party/blink/renderer/core/html/persistent_widgets/html_persistent_widget_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/loader/document_loader.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
@@ -33,8 +40,10 @@
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
+#include "third_party/blink/renderer/platform/testing/url_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
 
 namespace blink {
@@ -691,6 +700,152 @@ TEST_F(FrameLifecycleObserverTest, ObserverIsHeldWeakly) {
   // The collected observer isn't notified.
   SwapChildFrameToRemote();
   RemoveChildFrame();
+}
+
+TEST(PersistentWidgetFrameTest, IsOutermostMainFrame) {
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  helper.Initialize();
+
+  Frame* main_frame = helper.GetWebView()->GetPage()->MainFrame();
+  EXPECT_TRUE(main_frame->IsOutermostMainFrame());
+
+  helper.GetWebView()->GetPage()->SetIsMainFramePersistentWidgetRoot();
+  EXPECT_FALSE(main_frame->IsOutermostMainFrame());
+  EXPECT_TRUE(main_frame->IsInPersistentWidgetFrameTree());
+  EXPECT_TRUE(main_frame->IsPersistentWidgetRoot());
+}
+
+TEST(PersistentWidgetFrameTest, ViewportWebPreferencesOverridden) {
+  test::TaskEnvironment task_environment;
+  const char kViewportHtml[] =
+      "<!DOCTYPE html>"
+      "<meta name='viewport' content='width=device-width, initial-scale=2.0'>"
+      "<div>content</div>";
+
+  auto apply_viewport_prefs = [](WebViewImpl* web_view) {
+    web_pref::WebPreferences prefs = web_view->GetWebPreferences();
+    prefs.viewport_enabled = true;
+    prefs.viewport_meta_enabled = true;
+    prefs.default_minimum_page_scale_factor = 0.25f;
+    prefs.default_maximum_page_scale_factor = 5.f;
+    prefs.shrinks_viewport_contents_to_fit = true;
+    prefs.main_frame_resizes_are_orientation_changes = true;
+    prefs.text_size_adjust_enabled = true;
+    web_view->SetWebPreferences(prefs);
+  };
+
+  // Sanity-check that on a non-persistent-widget WebView, the viewport <meta>
+  // initial-scale and page scale limits take effect.
+  {
+    frame_test_helpers::WebViewHelper baseline_helper;
+    WebViewImpl* baseline_view = baseline_helper.Initialize();
+    apply_viewport_prefs(baseline_view);
+    frame_test_helpers::LoadHTMLString(
+        baseline_view->MainFrameImpl(), kViewportHtml,
+        url_test_helpers::ToKURL("https://example.com/"));
+    baseline_view->Resize(gfx::Size(300, 200));
+    EXPECT_EQ(2.f, baseline_view->PageScaleFactor());
+  }
+
+  frame_test_helpers::WebViewHelper helper;
+  WebViewImpl* web_view = helper.Initialize();
+  web_view->GetPage()->SetIsMainFramePersistentWidgetRoot();
+  apply_viewport_prefs(web_view);
+
+  const web_pref::WebPreferences& updated = web_view->GetWebPreferences();
+  EXPECT_FALSE(updated.viewport_enabled);
+  EXPECT_FALSE(updated.viewport_meta_enabled);
+  EXPECT_EQ(1.f, updated.default_minimum_page_scale_factor);
+  EXPECT_EQ(1.f, updated.default_maximum_page_scale_factor);
+  EXPECT_FALSE(updated.shrinks_viewport_contents_to_fit);
+  EXPECT_FALSE(updated.main_frame_resizes_are_orientation_changes);
+  EXPECT_FALSE(updated.text_size_adjust_enabled);
+
+  frame_test_helpers::LoadHTMLString(
+      web_view->MainFrameImpl(), kViewportHtml,
+      url_test_helpers::ToKURL("https://example.com/"));
+  web_view->Resize(gfx::Size(300, 200));
+  EXPECT_EQ(1.f, web_view->MinimumPageScaleFactor());
+  EXPECT_EQ(1.f, web_view->MaximumPageScaleFactor());
+  EXPECT_EQ(1.f, web_view->PageScaleFactor());
+  EXPECT_EQ(1.f, web_view->ClampPageScaleFactorToLimits(2.f));
+}
+
+TEST(PersistentWidgetFrameTest, DetachAndDisposeDisconnectsOwner) {
+  ScopedPersistentWidgetAPIForTest persistent_widget_api(true);
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  WebViewImpl* web_view = helper.Initialize();
+  frame_test_helpers::LoadHTMLString(
+      web_view->MainFrameImpl(), "<!DOCTYPE html><body></body>",
+      url_test_helpers::ToKURL("https://example.com/"));
+
+  Document* document = web_view->MainFrameImpl()->GetFrame()->GetDocument();
+  Page* page = web_view->GetPage();
+  auto* element = MakeGarbageCollected<HTMLPersistentWidgetElement>(*document);
+  document->body()->AppendChild(element);
+
+  mojo::AssociatedRemote<mojom::blink::RemoteFrameHost> stub_host;
+  auto host_receiver = stub_host.BindNewEndpointAndPassDedicatedReceiver();
+  mojo::AssociatedRemote<mojom::blink::RemoteFrame> frame_remote;
+  auto frame_receiver = frame_remote.BindNewEndpointAndPassDedicatedReceiver();
+
+  auto replication_state = mojom::blink::FrameReplicationState::New();
+  replication_state->origin = SecurityOrigin::CreateUniqueOpaque();
+  RemoteFrameToken frame_token;
+  WebRemoteFrameImpl* web_remote_frame =
+      WebRemoteFrameImpl::CreatePlaceholderForEmbeddedFrameTree(
+          mojom::blink::TreeScopeType::kDocument, frame_token,
+          base::UnguessableToken::Create(), element, stub_host.Unbind(),
+          std::move(frame_receiver), std::move(replication_state));
+  DocumentPersistentWidgets::GetOrCreate(*document).RegisterPersistentWidget(
+      element);
+
+  EXPECT_EQ(web_remote_frame->GetFrame(), element->ContentFrame());
+  EXPECT_EQ(1, page->SubframeCount());
+  EXPECT_EQ(web_remote_frame->GetFrame(),
+            RemoteFrame::FromFrameToken(frame_token));
+
+  web_remote_frame->GetFrame()->DetachAndDispose();
+
+  EXPECT_EQ(nullptr, element->ContentFrame());
+  EXPECT_EQ(0, page->SubframeCount());
+  EXPECT_EQ(nullptr, RemoteFrame::FromFrameToken(frame_token));
+  EXPECT_TRUE(element->isConnected());
+}
+
+TEST(PersistentWidgetFrameTest, DisconnectContentFrameResetsCollapsedState) {
+  ScopedPersistentWidgetAPIForTest persistent_widget_api(true);
+  test::TaskEnvironment task_environment;
+  frame_test_helpers::WebViewHelper helper;
+  WebViewImpl* web_view = helper.Initialize();
+  frame_test_helpers::LoadHTMLString(
+      web_view->MainFrameImpl(), "<!DOCTYPE html><body></body>",
+      url_test_helpers::ToKURL("https://example.com/"));
+
+  Document* document = web_view->MainFrameImpl()->GetFrame()->GetDocument();
+  auto* element = MakeGarbageCollected<HTMLPersistentWidgetElement>(*document);
+  element->setAttribute(html_names::kStyleAttr,
+                        AtomicString("width:200px;height:150px"));
+  document->body()->AppendChild(element);
+  web_view->MainFrameWidget()->UpdateAllLifecyclePhases(
+      DocumentUpdateReason::kTest);
+  ASSERT_NE(element->GetLayoutObject(), nullptr);
+
+  element->SetCollapsed(true);
+  web_view->MainFrameWidget()->UpdateAllLifecyclePhases(
+      DocumentUpdateReason::kTest);
+  EXPECT_EQ(element->GetLayoutObject(), nullptr);
+
+  // Even when ContentFrame() is null (so HTMLFrameOwnerElement's
+  // DisconnectContentFrame() returns early), DisconnectContentFrame() must
+  // reset `collapsed_by_client_`.
+  ASSERT_EQ(element->ContentFrame(), nullptr);
+  element->DisconnectContentFrame();
+  web_view->MainFrameWidget()->UpdateAllLifecyclePhases(
+      DocumentUpdateReason::kTest);
+  EXPECT_NE(element->GetLayoutObject(), nullptr);
 }
 
 }  // namespace blink

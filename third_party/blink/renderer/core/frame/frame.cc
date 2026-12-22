@@ -218,7 +218,8 @@ bool Frame::IsMainFrame() const {
 }
 
 bool Frame::IsOutermostMainFrame() const {
-  return IsMainFrame() && !IsInFencedFrameTree();
+  return IsMainFrame() && !IsInFencedFrameTree() &&
+         !IsInPersistentWidgetFrameTree();
 }
 
 bool Frame::IsCrossOriginToNearestMainFrame() const {
@@ -471,6 +472,14 @@ bool Frame::IsInFencedFrameTree() const {
 
 bool Frame::IsFencedFrameRoot() const {
   return false;
+}
+
+bool Frame::IsInPersistentWidgetFrameTree() const {
+  return GetPage() && GetPage()->IsMainFramePersistentWidgetRoot();
+}
+
+bool Frame::IsPersistentWidgetRoot() const {
+  return IsInPersistentWidgetFrameTree() && IsMainFrame();
 }
 
 std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>

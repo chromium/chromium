@@ -122,6 +122,8 @@
 #include "third_party/blink/renderer/core/html/html_plugin_element.h"
 #include "third_party/blink/renderer/core/html/media/html_video_element.h"
 #include "third_party/blink/renderer/core/html/parser/text_resource_decoder.h"
+#include "third_party/blink/renderer/core/html/persistent_widgets/document_persistent_widgets.h"
+#include "third_party/blink/renderer/core/html/persistent_widgets/html_persistent_widget_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/input/event_handler.h"
 #include "third_party/blink/renderer/core/inspector/inspector_trace_events.h"
@@ -488,6 +490,30 @@ void LocalFrameView::ForAllChildViewsAndPlugins(
 
   ForAllPlugins(
       [&function](WebPluginContainerImpl& plugin) { function(plugin); });
+
+  ForAllPersistentWidgetFrameViews(
+      [&function](FrameView& view) { function(view); });
+}
+
+void LocalFrameView::ForAllPersistentWidgetFrameViews(
+    base::FunctionRef<void(FrameView&)> function) {
+  Document* document = frame_->GetDocument();
+  if (!document) {
+    return;
+  }
+  DocumentPersistentWidgets* persistent_widgets =
+      DocumentPersistentWidgets::Get(*document);
+  if (!persistent_widgets) {
+    return;
+  }
+  for (HTMLPersistentWidgetElement* widget :
+       persistent_widgets->GetPersistentWidgets()) {
+    if (Frame* frame = widget->ContentFrame()) {
+      if (FrameView* view = frame->View()) {
+        function(*view);
+      }
+    }
+  }
 }
 
 void LocalFrameView::ForAllChildLocalFrameViews(
@@ -558,6 +584,11 @@ void LocalFrameView::ForAllRemoteFrameViews(
         function(*view);
     }
   }
+  ForAllPersistentWidgetFrameViews([&function](FrameView& view) {
+    if (auto* remote_view = DynamicTo<RemoteFrameView>(view)) {
+      function(*remote_view);
+    }
+  });
 }
 
 void LocalFrameView::Dispose() {
@@ -5271,6 +5302,13 @@ void LocalFrameView::UpdateIntersectionObserverStatus() {
     needs_occlusion_tracking_ |= child->View()->NeedsOcclusionTracking();
   }
 
+  ForAllPersistentWidgetFrameViews([this](FrameView& view) {
+    view.UpdateIntersectionObserverStatus();
+    has_active_intersection_observations_ |=
+        view.HasActiveIntersectionObservations();
+    needs_occlusion_tracking_ |= view.NeedsOcclusionTracking();
+  });
+
   if (FrameOwner* owner = frame_->Owner()) {
     owner->SetNeedsOcclusionTracking(needs_occlusion_tracking_);
   }
@@ -5320,6 +5358,9 @@ void LocalFrameView::UpdateViewportIntersectionsForSubtree(
     child->View()->UpdateViewportIntersectionsForSubtree(flags, context);
   }
 
+  ForAllPersistentWidgetFrameViews([flags, &context](FrameView& view) {
+    view.UpdateViewportIntersectionsForSubtree(flags, context);
+  });
 }
 
 void LocalFrameView::DeliverSynchronousIntersectionObservations() {

@@ -1220,8 +1220,9 @@ void InitializeFrameWidgetForFrame(
   const bool is_main_frame = !frame.Parent();
   CHECK(is_main_frame || !is_for_nested_main_frame);
 
-  const bool is_for_scalable_page =
-      is_main_frame && !frame.View()->IsFencedFrameRoot();
+  const bool is_for_scalable_page = is_main_frame &&
+                                    !frame.View()->IsFencedFrameRoot() &&
+                                    !frame.View()->IsPersistentWidgetRoot();
 
   const auto frame_sink_id = viz::FrameSinkId(
       RenderThread::Get()->GetClientId(), widget_params->routing_id);
@@ -1538,7 +1539,8 @@ RenderFrameImpl* RenderFrameImpl::CreateMainFrame(
       std::move(params->widget_params->widget),
       viz::FrameSinkId(RenderThread::Get()->GetClientId(),
                        params->widget_params->routing_id),
-      is_for_nested_main_frame, /*is_for_scalable_page=*/true,
+      is_for_nested_main_frame,
+      /*is_for_scalable_page=*/!web_view->IsPersistentWidgetRoot(),
       /*hidden=*/true);
   mojo::PendingRemote<viz::mojom::CompositorFrameSink> initial_frame_sink;
   mojo::PendingReceiver<viz::mojom::CompositorFrameSinkClient>

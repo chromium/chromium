@@ -510,6 +510,7 @@ void ContentSubresourceFilterThrottleManager::DidBecomePrimaryPage() {
 void ContentSubresourceFilterThrottleManager::OnPageCreated(
     content::Page& page) {
   CHECK(!page.GetMainDocument().IsFencedFrameRoot());
+  CHECK(!page.GetMainDocument().IsPersistentWidgetRoot());
   CHECK(!page_);
   page_ = &page;
   profile_interaction_manager_->DidCreatePage(*page_);

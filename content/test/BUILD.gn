@@ -1631,6 +1631,7 @@ test("content_browsertests") {
     "../browser/payments/payment_app_browsertest.cc",
     "../browser/performance_memory_browsertest.cc",
     "../browser/performance_timeline_browsertest.cc",
+    "../browser/persistent_widgets/persistent_widgets_browsertest.cc",
     "../browser/picture_in_picture/video_picture_in_picture_content_browsertest.cc",
     "../browser/pointer_lock_browsertest.cc",
     "../browser/pointer_lock_browsertest.h",

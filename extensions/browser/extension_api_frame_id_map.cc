@@ -324,6 +324,7 @@ api::extension_types::FrameType ExtensionApiFrameIdMap::GetFrameType(
     content::NavigationHandle* navigation_handle) {
   switch (navigation_handle->GetNavigatingFrameType()) {
     case content::FrameType::kSubframe:
+    case content::FrameType::kPersistentWidgetMainFrame:
       return api::extension_types::FrameType::kSubFrame;
     case content::FrameType::kPrimaryMainFrame:
     case content::FrameType::kPrerenderMainFrame:

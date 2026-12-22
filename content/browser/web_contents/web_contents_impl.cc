@@ -7428,16 +7428,18 @@ WebContents* WebContentsImpl::OpenURL(
       FrameTree& frame_tree = frame_tree_node->frame_tree();
       CHECK_EQ(frame_tree.page_delegate(), this);
 
-      // Prerendering and fenced frame navigations are hidden from embedders.
-      // If the navigation is targeting a frame in a prerendering or fenced
-      // frame tree, we shouldn't run that navigation through the embedder
-      // delegate. Embedder implementations of
-      // `WebContentsDelegate::OpenURLFromTab` assume that the primary
-      // frame tree Navigation controller should be used for navigating.
-      // Instead, we just navigate directly on the relevant frame
-      // tree.
+      // Prerendering, fenced frame, and same-tab persistent widget navigations
+      // are hidden from embedders. If the navigation is targeting a frame in
+      // one of those frame trees, we shouldn't run that navigation through the
+      // embedder delegate. Embedder implementations of
+      // `WebContentsDelegate::OpenURLFromTab` assume that the primary frame
+      // tree Navigation controller should be used for navigating. Instead, we
+      // just navigate directly on the relevant frame tree.
       if (frame_tree.is_prerendering() ||
-          frame_tree_node->IsInFencedFrameTree()) {
+          frame_tree_node->IsInFencedFrameTree() ||
+          (frame_tree.is_persistent_widget() &&
+           params.disposition ==
+               ui::mojom::WindowOpenDisposition::kCurrentTab)) {
         DCHECK_EQ(params.disposition,
                   ui::mojom::WindowOpenDisposition::kCurrentTab);
         frame_tree.controller().LoadURLWithParams(
@@ -12266,6 +12268,7 @@ void WebContentsImpl::CreateRenderWidgetHostViewForRenderManager(
       case FrameTree::Type::kPrerender:
         return false;
       case FrameTree::Type::kGuest:
+      case FrameTree::Type::kPersistentWidget:
         return true;
     }
   }();

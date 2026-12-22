@@ -128,6 +128,7 @@ NavigationPolicyThrottle::HandleNavigationPhase(
       is_main_frame = true;
       break;
     case content::FrameType::kSubframe:
+    case content::FrameType::kPersistentWidgetMainFrame:
       is_main_frame = false;
       break;
     case content::FrameType::kPrerenderMainFrame:
