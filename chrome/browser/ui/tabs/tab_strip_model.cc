@@ -1405,15 +1405,24 @@ void TabStripModel::MoveSplitTo(
     return;
   }
 
-  to_index = ConstrainMoveIndex(to_index, pinned);
-
   gfx::Range split_range = GetIndexRangeOfSplit(split_id);
+  const bool was_pinned = IsTabPinned(static_cast<int>(split_range.start()));
+  const int split_size = static_cast<int>(split_range.length());
+  const int remaining_pinned =
+      IndexOfFirstNonPinnedTab() - (was_pinned ? split_size : 0);
+  const int min_index = pinned ? 0 : remaining_pinned;
+  const int max_index = pinned ? remaining_pinned : count() - split_size;
+  to_index = std::clamp(to_index, min_index, max_index);
 
-  // Invalid to move an to an index that breaks another split.
+  // Invalid to move to an index that breaks another split.
   std::optional<split_tabs::SplitTabId> destination_split =
       MoveBreaksSplitContiguity(split_range.start(), split_range.length(),
                                 to_index);
   CHECK(!destination_split.has_value());
+
+  if (pinned && selection_model_.focused_group().has_value()) {
+    had_pinned_tabs_in_focus_session_ = true;
+  }
 
   std::vector<int> tab_indices;
   for (size_t i = split_range.start(); i < split_range.end(); ++i) {
@@ -3236,6 +3245,39 @@ tabs::TabCollectionHandle TabStripModel::GetPinnedTabsCollectionHandle(
 tabs::TabCollectionHandle TabStripModel::GetUnpinnedTabsCollectionHandle(
     base::PassKey<tabs_api::TabStripModelAdapterImpl>) const {
   return contents_data_->unpinned_collection()->GetHandle();
+}
+
+std::optional<split_tabs::SplitTabId> TabStripModel::MoveBreaksSplitContiguity(
+    int start_index,
+    int length,
+    int final_index,
+    base::PassKey<tabs_api::TabStripModelAdapterImpl>) const {
+  return MoveBreaksSplitContiguity(start_index, length, final_index);
+}
+
+int TabStripModel::MoveTabWithProperties(
+    int index,
+    int to_position,
+    bool select_after_move,
+    std::optional<tab_groups::TabGroupId> group,
+    bool pinned,
+    base::PassKey<tabs_api::TabStripModelAdapterImpl>) {
+  ReentrancyCheck reentrancy_check(&reentrancy_guard_);
+  CHECK(ContainsIndex(index));
+
+  const bool was_pinned = IsTabPinned(index);
+  const int remaining_pinned =
+      IndexOfFirstNonPinnedTab() - (was_pinned ? 1 : 0);
+  const int min_index = pinned ? 0 : remaining_pinned;
+  const int max_index = pinned ? remaining_pinned : count() - 1;
+  to_position = std::clamp(to_position, min_index, max_index);
+
+  if (pinned && selection_model_.focused_group().has_value()) {
+    had_pinned_tabs_in_focus_session_ = true;
+  }
+
+  MoveTabToIndexImpl(index, to_position, group, pinned, select_after_move);
+  return to_position;
 }
 
 // Context menu functions.
@@ -6865,7 +6907,7 @@ TabStripModel::InsertionBreaksSplitContiguity(int index) {
 std::optional<split_tabs::SplitTabId> TabStripModel::MoveBreaksSplitContiguity(
     int start_index,
     int length,
-    int final_index) {
+    int final_index) const {
   // The logic for finding the previous and next tabs depends on
   //  the relative position of the start_index and final_index as the indices of
   //  the previous tab and next tab get updated if start_index < final_index but

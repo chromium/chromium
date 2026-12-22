@@ -4,26 +4,145 @@
 
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_adapter_impl.h"
 
-#include "base/notimplemented.h"
+#include <memory>
+#include <optional>
+#include <variant>
+#include <vector>
+
+#include "base/check_op.h"
+#include "base/types/expected_macros.h"
+#include "base/types/pass_key.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tree_builder/mojo_tree_builder.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_delegate.h"
+#include "chrome/browser/ui/web_applications/web_app_tabbed_utils.h"
 #include "components/browser_apis/tab_strip/types/tab_states.h"
 #include "components/split_tabs/split_update_type.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/split_tab_collection.h"
+#include "components/tabs/public/split_tab_data.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/tabs/public/tab_strip_collection.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/gfx/range/range.h"
 
 namespace tabs_api {
+
+namespace {
+
+// Counts leaf tabs within `collection` excluding `moved_tab` and any subtree
+// rooted at `moved_collection`.
+size_t CountNonMovedTabs(const tabs::TabCollection* collection,
+                         const tabs::TabInterface* moved_tab,
+                         const tabs::TabCollection* moved_collection) {
+  if (!collection || collection == moved_collection) {
+    return 0;
+  }
+  size_t count = collection->TabCountRecursive();
+  if (moved_tab && collection->GetIndexOfTabRecursive(moved_tab).has_value()) {
+    CHECK_GT(count, 0u);
+    --count;
+  } else if (moved_collection) {
+    const tabs::TabCollection* curr = moved_collection->GetParentCollection();
+    while (curr) {
+      if (curr == collection) {
+        const size_t moved_count = moved_collection->TabCountRecursive();
+        CHECK_GE(count, moved_count);
+        count -= moved_count;
+        break;
+      }
+      curr = curr->GetParentCollection();
+    }
+  }
+  return count;
+}
+
+size_t CountNonMovedTabsInChild(const tabs::Child& child,
+                                const tabs::TabInterface* moved_tab,
+                                const tabs::TabCollection* moved_collection) {
+  if (const auto* tab = std::get_if<tabs::ScopedTab>(&child)) {
+    return (tab->get() == moved_tab) ? 0 : 1;
+  }
+  const auto& sub_collection =
+      std::get<std::unique_ptr<tabs::TabCollection>>(child);
+  return CountNonMovedTabs(sub_collection.get(), moved_tab, moved_collection);
+}
+
+// Walks `current` in pre-order to compute the flat TabStripModel index (with
+// the moved node excluded, matching TabCollection::FindMovePositionRecursive)
+// corresponding to direct child index `target_child_index` inside
+// `target_collection`. Returns std::nullopt if `target_collection` is not
+// under `current` or `target_child_index` exceeds the remaining direct child
+// count of `target_collection`.
+std::optional<int> ResolveTargetModelIndexRecursive(
+    const tabs::TabCollection* current,
+    const tabs::TabCollection* target_collection,
+    size_t target_child_index,
+    const tabs::TabInterface* moved_tab,
+    const tabs::TabCollection* moved_collection,
+    size_t& running_model_index) {
+  if (current == target_collection) {
+    size_t remaining_children_seen = 0;
+    for (const tabs::Child& child : current->GetChildren()) {
+      const size_t child_tabs =
+          CountNonMovedTabsInChild(child, moved_tab, moved_collection);
+      if (child_tabs == 0) {
+        continue;
+      }
+      if (remaining_children_seen == target_child_index) {
+        return static_cast<int>(running_model_index);
+      }
+      running_model_index += child_tabs;
+      ++remaining_children_seen;
+    }
+    if (remaining_children_seen == target_child_index) {
+      return static_cast<int>(running_model_index);
+    }
+    return std::nullopt;
+  }
+
+  for (const tabs::Child& child : current->GetChildren()) {
+    if (const auto* tab = std::get_if<tabs::ScopedTab>(&child)) {
+      if (tab->get() != moved_tab) {
+        ++running_model_index;
+      }
+    } else {
+      const tabs::TabCollection* sub =
+          std::get<std::unique_ptr<tabs::TabCollection>>(child).get();
+      if (sub == moved_collection) {
+        continue;
+      }
+      if (auto resolved = ResolveTargetModelIndexRecursive(
+              sub, target_collection, target_child_index, moved_tab,
+              moved_collection, running_model_index);
+          resolved.has_value()) {
+        return resolved;
+      }
+    }
+  }
+  return std::nullopt;
+}
+
+std::optional<int> ResolveTargetModelIndex(
+    const tabs::TabCollection* root,
+    const tabs::TabCollection* target_collection,
+    size_t target_child_index,
+    const tabs::TabInterface* moved_tab,
+    const tabs::TabCollection* moved_collection) {
+  size_t running_model_index = 0;
+  return ResolveTargetModelIndexRecursive(
+      root, target_collection, target_child_index, moved_tab, moved_collection,
+      running_model_index);
+}
+
+}  // namespace
 
 TabStripModelAdapterImpl::TabStripModelAdapterImpl(
     TabStripModel* tab_strip_model,
@@ -115,62 +234,57 @@ base::expected<void, mojo_base::mojom::ErrorPtr>
 TabStripModelAdapterImpl::MoveTab(tabs::TabHandle tab,
                                   const Position& position) {
   auto maybe_index = GetIndexForHandle(tab);
-  CHECK(maybe_index.has_value());
-  auto index = maybe_index.value();
+  if (!maybe_index.has_value()) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kNotFound, "tab not found"));
+  }
+  int index = maybe_index.value();
 
-  NodeId parent_id;
-  if (position.path().components().empty()) {
-    parent_id =
-        NodeId::FromTabCollectionHandle(GetUnpinnedTabsCollectionHandle());
-  } else {
-    parent_id = position.path().components().back();
+  if (web_app::IsPinnedHomeTab(tab_strip_model_, index)) {
+    return base::unexpected(
+        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
+                                     "cannot move pinned home tab"));
   }
 
-  std::optional<tabs::TabCollectionHandle> collection_handle =
-      parent_id.ToTabCollectionHandle();
-  CHECK(collection_handle.has_value());
-  const tabs::TabCollection* collection = collection_handle.value().Get();
-  const bool to_pinned =
-      (collection->type() == tabs::TabCollection::Type::PINNED);
-  if (to_pinned != tab.Get()->IsPinned()) {
-    // Modify the start position if tab has been moved from pinned to
-    // unpinned or vice versa.
-    index = tab_strip_model_->SetTabPinned(index, to_pinned);
+  if (tab.Get()->IsSplit()) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument,
+        "cannot move individual tab in a split; move the split collection "
+        "instead"));
   }
 
-  // Calculate the absolute index based on the collection type.
-  int to_position = 0;
-  std::optional<tab_groups::TabGroupId> to_group;
-  switch (collection->type()) {
-    case tabs::TabCollection::Type::PINNED:
-      // For the pinned collection, the index is absolute from the start.
-      to_position = position.index();
-      break;
+  ASSIGN_OR_RETURN(const tabs::TabCollection* target_collection,
+                   ResolveTargetCollection(position));
+  ASSIGN_OR_RETURN(const MoveDestination destination,
+                   ResolveMoveDestination(target_collection));
 
-    case tabs::TabCollection::Type::GROUP: {
-      to_group = FindGroupIdFor(*collection_handle);
-      CHECK(to_group.has_value());
-      const TabGroup* group =
-          tab_strip_model_->group_model()->GetTabGroup(*to_group);
-      CHECK(group);
-      to_position = group->ListTabs().start() + position.index();
-      break;
-    }
-    case tabs::TabCollection::Type::UNPINNED:
-      to_position =
-          tab_strip_model_->IndexOfFirstNonPinnedTab() + position.index();
-      break;
-    // Callers can not move a Tab within TabStrip and SplitTab collections. This
-    // should return an error to the client.
-    case tabs::TabCollection::Type::TABSTRIP:
-    case tabs::TabCollection::Type::SPLIT:
-      NOTIMPLEMENTED();
-      return base::unexpected(mojo_base::mojom::Error::New(
-          mojo_base::mojom::Code::kInvalidArgument, "unsupported move target"));
+  std::optional<int> to_position = ResolveTargetModelIndex(
+      tab_strip_model_->Root(), target_collection, position.index(), tab.Get(),
+      /*moved_collection=*/nullptr);
+  if (!to_position.has_value()) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument,
+        "position out of range for target collection"));
   }
 
-  tab_strip_model_->MoveWebContentsAt(index, to_position,
-                                      /*select_after_move=*/false, to_group);
+  if (web_app::HasPinnedHomeTab(tab_strip_model_) && *to_position == 0) {
+    return base::unexpected(
+        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
+                                     "cannot move tab before pinned home tab"));
+  }
+
+  if (tab_strip_model_
+          ->MoveBreaksSplitContiguity(index, /*length=*/1, *to_position,
+                                      base::PassKey<TabStripModelAdapterImpl>())
+          .has_value()) {
+    return base::unexpected(
+        mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
+                                     "move breaks split contiguity"));
+  }
+
+  tab_strip_model_->MoveTabWithProperties(
+      index, *to_position, /*select_after_move=*/false, destination.to_group,
+      destination.to_pinned, base::PassKey<TabStripModelAdapterImpl>());
   return base::ok();
 }
 
@@ -179,38 +293,152 @@ TabStripModelAdapterImpl::MoveCollection(const NodeId& id,
                                          const Position& position) {
   std::optional<tabs::TabCollectionHandle> collection_handle =
       id.ToTabCollectionHandle();
-  CHECK(collection_handle.has_value());
+  if (!collection_handle.has_value()) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument, "invalid collection id"));
+  }
 
-  const tabs::TabCollection* collection = collection_handle.value().Get();
-  CHECK(collection);
+  const tabs::TabCollection* source_collection = collection_handle->Get();
+  if (!source_collection) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kNotFound, "collection not found"));
+  }
 
-  switch (collection->type()) {
+  ASSIGN_OR_RETURN(const tabs::TabCollection* target_collection,
+                   ResolveTargetCollection(position));
+  const tabs::TabCollectionHandle target_handle =
+      target_collection->GetHandle();
+
+  switch (source_collection->type()) {
     case tabs::TabCollection::Type::GROUP: {
       std::optional<const tab_groups::TabGroupId> group_id =
-          FindGroupIdFor(collection_handle.value());
-      // Invalid group id is a user supplied data and should result in API
-      // failure.
-      CHECK(group_id.has_value());
-      const int to_position =
-          tab_strip_model_->IndexOfFirstNonPinnedTab() + position.index();
-      tab_strip_model_->MoveGroupTo(group_id.value(), to_position);
+          FindGroupIdFor(*collection_handle);
+      if (!group_id.has_value()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kNotFound, "group not found"));
+      }
+      // TabGroups can only be direct children of UNPINNED; reject PINNED,
+      // nested GROUP, SPLIT, and TABSTRIP targets.
+      if (target_collection->type() != tabs::TabCollection::Type::UNPINNED ||
+          target_handle != GetUnpinnedTabsCollectionHandle()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "groups can only be moved within unpinned tabs"));
+      }
+
+      std::optional<int> to_position = ResolveTargetModelIndex(
+          tab_strip_model_->Root(), target_collection, position.index(),
+          /*moved_tab=*/nullptr, source_collection);
+      if (!to_position.has_value()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "position out of range for target collection"));
+      }
+
+      // `target_collection` is UNPINNED, so any pinned home tab at index 0
+      // precedes `*to_position` (`*to_position >= 1`).
+
+      const TabGroup* group =
+          tab_strip_model_->group_model()->GetTabGroup(*group_id);
+      CHECK(group);
+      const gfx::Range tabs_in_group = group->ListTabs();
+      if (tab_strip_model_
+              ->MoveBreaksSplitContiguity(
+                  static_cast<int>(tabs_in_group.start()),
+                  static_cast<int>(tabs_in_group.length()), *to_position,
+                  base::PassKey<TabStripModelAdapterImpl>())
+              .has_value()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "move breaks split contiguity"));
+      }
+
+      if (tab_strip_model_->IsEphemeralTabGroup(*group_id) &&
+          tab_strip_model_->GetFocusedGroup() != *group_id) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "cannot move unfocused ephemeral group"));
+      }
+
+      tab_strip_model_->MoveGroupTo(*group_id, *to_position);
       break;
     }
     case tabs::TabCollection::Type::SPLIT: {
-      const tabs::SplitTabCollection* split_collection =
-          static_cast<const tabs::SplitTabCollection*>(collection);
+      const auto* split_collection =
+          static_cast<const tabs::SplitTabCollection*>(source_collection);
       const split_tabs::SplitTabId split_id = split_collection->GetSplitTabId();
-      const int to_position =
-          tab_strip_model_->IndexOfFirstNonPinnedTab() + position.index();
-      // Currently only moves within the unpinned collection.
-      tab_strip_model_->MoveSplitTo(split_id, to_position, false /* pinned */,
-                                    std::nullopt);
+      if (!tab_strip_model_->ContainsSplit(split_id)) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kNotFound, "split tab not found"));
+      }
+      const split_tabs::SplitTabData* split_data =
+          tab_strip_model_->GetSplitData(split_id);
+      if (split_data->GetCollectionHandle() != *collection_handle) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kNotFound, "split tab not found"));
+      }
+
+      ASSIGN_OR_RETURN(const MoveDestination destination,
+                       ResolveMoveDestination(target_collection));
+
+      std::vector<tabs::TabInterface*> split_tabs = split_data->ListTabs();
+      if (split_tabs.empty()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kNotFound, "split tab has no tabs"));
+      }
+      const int start_index = tab_strip_model_->GetIndexOfTab(split_tabs[0]);
+      if (start_index == TabStripModel::kNoTab) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kNotFound, "split tab not found"));
+      }
+      const int split_length = static_cast<int>(split_tabs.size());
+
+      if (web_app::IsPinnedHomeTab(tab_strip_model_, start_index)) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "cannot move pinned home tab"));
+      }
+
+      std::optional<int> to_position = ResolveTargetModelIndex(
+          tab_strip_model_->Root(), target_collection, position.index(),
+          /*moved_tab=*/nullptr, source_collection);
+      if (!to_position.has_value()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "position out of range for target collection"));
+      }
+
+      if (web_app::HasPinnedHomeTab(tab_strip_model_) && *to_position == 0) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "cannot move split before pinned home tab"));
+      }
+
+      if (tab_strip_model_
+              ->MoveBreaksSplitContiguity(
+                  start_index, split_length, *to_position,
+                  base::PassKey<TabStripModelAdapterImpl>())
+              .has_value()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "move breaks split contiguity"));
+      }
+
+      const bool was_pinned = split_tabs[0]->IsPinned();
+      const std::optional<tab_groups::TabGroupId> was_group =
+          split_tabs[0]->GetGroup();
+      if (start_index == *to_position && was_pinned == destination.to_pinned &&
+          was_group == destination.to_group) {
+        return base::ok();
+      }
+
+      tab_strip_model_->MoveSplitTo(
+          split_id, *to_position, destination.to_pinned, destination.to_group);
       break;
     }
     case tabs::TabCollection::Type::PINNED:
     case tabs::TabCollection::Type::UNPINNED:
     case tabs::TabCollection::Type::TABSTRIP:
-      NOTIMPLEMENTED();
       return base::unexpected(
           mojo_base::mojom::Error::New(mojo_base::mojom::Code::kInvalidArgument,
                                        "unsupported collection move"));
@@ -369,6 +597,72 @@ TabStripModelAdapterImpl::ReplaceTabInSplit(tabs::TabHandle tab_to_replace,
 
 const tabs::TabCollection* TabStripModelAdapterImpl::GetRoot() const {
   return tab_strip_model_->Root();
+}
+
+base::expected<const tabs::TabCollection*, mojo_base::mojom::ErrorPtr>
+TabStripModelAdapterImpl::ResolveTargetCollection(
+    const Position& position) const {
+  NodeId parent_id =
+      position.path().components().empty()
+          ? NodeId::FromTabCollectionHandle(GetUnpinnedTabsCollectionHandle())
+          : position.path().components().back();
+
+  std::optional<tabs::TabCollectionHandle> collection_handle =
+      parent_id.ToTabCollectionHandle();
+  if (!collection_handle.has_value()) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kInvalidArgument, "invalid move target path"));
+  }
+
+  const tabs::TabCollection* collection = collection_handle->Get();
+  if (!collection) {
+    return base::unexpected(mojo_base::mojom::Error::New(
+        mojo_base::mojom::Code::kNotFound, "move target collection not found"));
+  }
+
+  return collection;
+}
+
+base::expected<TabStripModelAdapterImpl::MoveDestination,
+               mojo_base::mojom::ErrorPtr>
+TabStripModelAdapterImpl::ResolveMoveDestination(
+    const tabs::TabCollection* target_collection) const {
+  const tabs::TabCollectionHandle target_handle =
+      target_collection->GetHandle();
+  MoveDestination destination;
+  switch (target_collection->type()) {
+    case tabs::TabCollection::Type::PINNED:
+      if (target_handle != GetPinnedTabsCollectionHandle()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "target pinned collection does not belong to this tab strip"));
+      }
+      destination.to_pinned = true;
+      return destination;
+
+    case tabs::TabCollection::Type::UNPINNED:
+      if (target_handle != GetUnpinnedTabsCollectionHandle()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kInvalidArgument,
+            "target unpinned collection does not belong to this tab strip"));
+      }
+      return destination;
+
+    case tabs::TabCollection::Type::GROUP:
+      destination.to_group = FindGroupIdFor(target_handle);
+      if (!destination.to_group.has_value()) {
+        return base::unexpected(mojo_base::mojom::Error::New(
+            mojo_base::mojom::Code::kNotFound, "target group not found"));
+      }
+      return destination;
+
+    // Callers cannot move a Tab or SplitTab directly into TabStrip or SplitTab
+    // collections.
+    case tabs::TabCollection::Type::TABSTRIP:
+    case tabs::TabCollection::Type::SPLIT:
+      return base::unexpected(mojo_base::mojom::Error::New(
+          mojo_base::mojom::Code::kInvalidArgument, "unsupported move target"));
+  }
 }
 
 tabs::TabCollectionHandle

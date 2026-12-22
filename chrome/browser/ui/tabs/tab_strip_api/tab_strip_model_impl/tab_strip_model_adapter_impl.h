@@ -5,7 +5,10 @@
 #ifndef CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_ADAPTER_IMPL_H_
 #define CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_ADAPTER_IMPL_H_
 
+#include <optional>
+
 #include "base/memory/raw_ptr.h"
+#include "base/types/expected.h"
 #include "base/types/pass_key.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
@@ -93,6 +96,23 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
   }
 
  private:
+  struct MoveDestination {
+    bool to_pinned = false;
+    std::optional<tab_groups::TabGroupId> to_group;
+  };
+
+  // Resolves the parent collection targeted by `position`, defaulting an empty
+  // path to the unpinned collection. Returns kInvalidArgument for an invalid
+  // path or kNotFound if the collection no longer exists.
+  base::expected<const tabs::TabCollection*, mojo_base::mojom::ErrorPtr>
+  ResolveTargetCollection(const Position& position) const;
+
+  // Validates `target_collection` as a destination for a tab or split move
+  // (PINNED, UNPINNED, or GROUP belonging to this strip) and returns the
+  // corresponding pinned/group target.
+  base::expected<MoveDestination, mojo_base::mojom::ErrorPtr>
+  ResolveMoveDestination(const tabs::TabCollection* target_collection) const;
+
   tabs::TabCollectionHandle GetPinnedTabsCollectionHandle() const;
   tabs::TabCollectionHandle GetUnpinnedTabsCollectionHandle() const;
 

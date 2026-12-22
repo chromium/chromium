@@ -844,6 +844,23 @@ class TabStripModel {
       base::PassKey<tabs_api::TabStripModelAdapterImpl>) const;
   tabs::TabCollectionHandle GetUnpinnedTabsCollectionHandle(
       base::PassKey<tabs_api::TabStripModelAdapterImpl>) const;
+  // Returns the SplitTabId that would be broken if moving the contiguous block
+  // of `length` tabs starting at `start_index` to `final_index`, or
+  // std::nullopt if the move preserves split contiguity.
+  std::optional<split_tabs::SplitTabId> MoveBreaksSplitContiguity(
+      int start_index,
+      int length,
+      int final_index,
+      base::PassKey<tabs_api::TabStripModelAdapterImpl>) const;
+  // Moves the tab at `index` to `to_position` (computed with the moved tab
+  // excluded, clamped across pinned/unpinned boundaries if `pinned` changes)
+  // while atomically updating its `group` and `pinned` state.
+  int MoveTabWithProperties(int index,
+                            int to_position,
+                            bool select_after_move,
+                            std::optional<tab_groups::TabGroupId> group,
+                            bool pinned,
+                            base::PassKey<tabs_api::TabStripModelAdapterImpl>);
 
   // View API //////////////////////////////////////////////////////////////////
 
@@ -1545,7 +1562,7 @@ class TabStripModel {
   // Helper to determine if moving a block of tabs from `start_index` with block
   // size `length` to `final_index` breaks contiguity.
   std::optional<split_tabs::SplitTabId>
-  MoveBreaksSplitContiguity(int start_index, int length, int final_index);
+  MoveBreaksSplitContiguity(int start_index, int length, int final_index) const;
 
   void MaybeRemoveSplitsForMove(
       int initial_index,
