@@ -934,6 +934,21 @@ base::DictValue BuildLoadTimeData(Profile* profile,
       items_list.Append(std::move(item_dict));
     }
     lhs_rail_config_dict.Set("items", std::move(items_list));
+    // Number of placeholder menu item rows (icon + label) that the expanded LHS
+    // ghost loader renders when `LhsRailConfig.ghost_loader_menu_item_count` is
+    // unset or non-positive. Matches the two items (New thread, Search threads)
+    // the expanded LHS always shows.
+    static constexpr int kDefaultGhostLoaderMenuItemCount = 2;
+    // Defensive upper bound on `ghost_loader_menu_item_count`, so that an
+    // unexpected server value cannot fill the ghost loader with menu rows.
+    static constexpr int kMaxGhostLoaderMenuItemCount = 8;
+    const int ghost_loader_menu_item_count =
+        lhs_rail_config->ghost_loader_menu_item_count();
+    lhs_rail_config_dict.Set("ghostLoaderMenuItemCount",
+                             ghost_loader_menu_item_count > 0
+                                 ? std::min(ghost_loader_menu_item_count,
+                                            kMaxGhostLoaderMenuItemCount)
+                                 : kDefaultGhostLoaderMenuItemCount);
     dict.Set("lhsRailConfig", std::move(lhs_rail_config_dict));
   }
 

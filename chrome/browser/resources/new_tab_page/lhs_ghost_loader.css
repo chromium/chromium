@@ -42,6 +42,12 @@
   inline-size: 22px;
 }
 
+/* Search: lhspanel/lhs_panel.scss &DesktopTopHeader (padding-block-start:
+ * 88px). */
+#header {
+  min-block-size: 88px;
+}
+
 /* Search: google3/java/com/google/gws/plugins/magi/jslayout/ghosttaco/
  * aim_header_brandmark.html .lhs-brandmark-wordmark */
 .ghost-logo {
@@ -84,18 +90,18 @@
   margin-inline-end: 12px;
 }
 
-/* NTP: widths roughly match the English labels. */
+/* NTP: height and radius match the 18px/9px thread loading bars. */
 .ghost-label {
-  block-size: 16px;
-  border-radius: 8px;
+  block-size: 18px;
+  border-radius: 9px;
 }
 
-.ghost-label.new-thread {
-  inline-size: 80px;
+.ghost-actions .ghost-button:nth-child(odd) .ghost-label {
+  inline-size: 112px;
 }
 
-.ghost-label.search-threads {
-  inline-size: 100px;
+.ghost-actions .ghost-button:nth-child(even) .ghost-label {
+  inline-size: 98px;
 }
 
 .ghost-label.settings {
@@ -104,7 +110,7 @@
 
 .ghost-threads {
   /* Search: lhspanel/lhs_panel.scss &ThreadsViewContainer */
-  padding-inline: 8px 0;
+  padding-inline: 8px;
   /* Search: threads/v1p5/loading_ghost_bars.scss &Container */
   pointer-events: none;
   display: flex;
@@ -184,6 +190,11 @@
   padding-inline: 12px;
   border-radius: 12px;
   box-sizing: border-box;
+}
+
+/* Search: lhspanel/lhs_panel.scss &SettingsButtonIcon */
+.ghost-footer .ghost-icon {
+  margin-inline-start: -1px;
 }
 
 /* cr_shared_vars.css only defines --cr-animations-disabled: 1 under

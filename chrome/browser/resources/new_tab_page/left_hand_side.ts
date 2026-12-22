@@ -10,6 +10,7 @@ import './lhs_ghost_loader.js';
 import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater} from 'chrome://resources/cr_components/color_change_listener/colors_css_updater.js';
 import type {ThreadsRailElement} from 'chrome://resources/cr_components/composebox/threads_rail.js';
 import {LhsClientAction} from 'chrome://resources/cr_components/composebox/threads_rail.js';
+import type {LhsRailConfig} from 'chrome://resources/cr_components/composebox/threads_rail.js';
 import {assert, assertNotReachedCase} from 'chrome://resources/js/assert.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import type {PropertyValues} from 'chrome://resources/lit/v3_0/lit.rollup.js';
@@ -239,6 +240,12 @@ export class LeftHandSideElement extends CrLitElement {
       false;
   protected readonly expandedLhsUrl_: string =
       loadTimeData.getString('expandedLhsUrl');
+  // Number of placeholder menu item rows in the ghost loader, from
+  // LhsRailConfig.ghost_loader_menu_item_count (sanitized by
+  // ntp_load_time_data.cc).
+  protected readonly ghostLoaderMenuItemCount_: number =
+      loadTimeData.getValue<LhsRailConfig>('lhsRailConfig')
+          .ghostLoaderMenuItemCount;
   // Accessible name shared by the ghost loader region and the expanded LHS
   // iframe.
   protected readonly lhsLabel_: string =

@@ -31,7 +31,7 @@ export function setupLeftHandSideTest(): {
   loadTimeData.overrideValues({
     enableThreadsRailBrandmarkOverlay: false,
     expandedLhsUrl: EXPANDED_LHS_URL,
-    lhsRailConfig: {items: []},
+    lhsRailConfig: {items: [], ghostLoaderMenuItemCount: 2},
     threadsRailLoadTimeoutMs: 0,
     threadsRailPreloadDebounceMs: 0,
   });

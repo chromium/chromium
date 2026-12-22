@@ -21,9 +21,14 @@ suite('NewTabPageThreadsRailTest', () => {
   let windowProxy: TestMock<ComposeboxWindowProxy>;
   let metrics: MetricsTracker;
 
-  async function createThreadsRail(config: LhsRailConfig = {items: []}) {
+  async function createThreadsRail(
+      config: Partial<LhsRailConfig> = {items: []}) {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    loadTimeData.overrideValues({lhsRailConfig: config});
+    const fullConfig: LhsRailConfig = {
+      ghostLoaderMenuItemCount: 2,
+      ...config,
+    };
+    loadTimeData.overrideValues({lhsRailConfig: fullConfig});
     threadsRailElement = document.createElement('cr-threads-rail');
     document.body.appendChild(threadsRailElement);
     await microtasksFinished();

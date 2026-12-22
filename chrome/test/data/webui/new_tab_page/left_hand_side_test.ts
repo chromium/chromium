@@ -2563,4 +2563,104 @@ suite('NewTabPageLeftHandSideTest', () => {
         lhsExpandedRtlRect.right - 20, wordmarkRtlRect.right,
         LAYOUT_TOLERANCE_PX);
   });
+
+  test('aligns ghost loader geometry with Search', async () => {
+    for (const enableThreadsRailBrandmarkOverlay of [false, true]) {
+      loadTimeData.overrideValues({
+        enableThreadsRailBrandmarkOverlay,
+      });
+      await createLeftHandSide();
+      leftHandSide.style.height = '400px';
+      await expandLeftHandSide();
+
+      const ghostLoader = getGhostLoader();
+      assertTrue(!!ghostLoader);
+      const ghostLoaderRect = ghostLoader.getBoundingClientRect();
+      const header = getGhostLoaderHeader();
+      assertTrue(!!header);
+      assertNear(
+          88, header.getBoundingClientRect().height, LAYOUT_TOLERANCE_PX);
+
+      const shadowRoot = getGhostLoaderShadowRoot();
+      const actions = shadowRoot.querySelector<HTMLElement>('.ghost-actions');
+      assertTrue(!!actions);
+      assertNear(
+          ghostLoaderRect.top + 88, actions.getBoundingClientRect().top,
+          LAYOUT_TOLERANCE_PX);
+    }
+
+    const shadowRoot = getGhostLoaderShadowRoot();
+    const labels = shadowRoot.querySelectorAll<HTMLElement>('.ghost-label');
+    assertEquals(3, labels.length);
+    // Computed lengths are compared with assertNear because Android's
+    // fractional device scale factor rounds them to subpixels (e.g. 17.9974px).
+    for (const label of labels) {
+      const style = getComputedStyle(label);
+      assertNear(18, parseFloat(style.height), LAYOUT_TOLERANCE_PX);
+      assertNear(9, parseFloat(style.borderRadius), LAYOUT_TOLERANCE_PX);
+    }
+
+    const threads = shadowRoot.querySelector<HTMLElement>('.ghost-threads');
+    assertTrue(!!threads);
+    const threadsStyle = getComputedStyle(threads);
+    assertNear(
+        8, parseFloat(threadsStyle.paddingInlineStart), LAYOUT_TOLERANCE_PX);
+    assertNear(
+        8, parseFloat(threadsStyle.paddingInlineEnd), LAYOUT_TOLERANCE_PX);
+
+    const firstLine = shadowRoot.querySelector<HTMLElement>('.ghost-line');
+    assertTrue(!!firstLine);
+    // 85% of 221px quantizes to Blink's 1/64px LayoutUnit (187.84375px).
+    assertNear(
+        (261 - 8 - 8 - 24) * 0.85, firstLine.getBoundingClientRect().width,
+        0.1);
+
+    const footerIcon =
+        shadowRoot.querySelector<HTMLElement>('.ghost-footer .ghost-icon');
+    assertTrue(!!footerIcon);
+    assertNear(
+        -1, parseFloat(getComputedStyle(footerIcon).marginInlineStart),
+        LAYOUT_TOLERANCE_PX);
+  });
+
+  test('renders ghost loader menu items from lhsRailConfig', async () => {
+    // The default test config renders 2 menu item rows.
+    await createLeftHandSide();
+    await expandLeftHandSide();
+    let shadowRoot = getGhostLoaderShadowRoot();
+    let buttons = shadowRoot.querySelectorAll<HTMLElement>(
+        '.ghost-actions .ghost-button');
+    assertEquals(2, buttons.length);
+
+    // The server count is rendered as-is, with label widths alternating between
+    // long and short bars.
+    loadTimeData.overrideValues({
+      lhsRailConfig: {items: [], ghostLoaderMenuItemCount: 4},
+    });
+    await createLeftHandSide();
+    await expandLeftHandSide();
+    shadowRoot = getGhostLoaderShadowRoot();
+    buttons = shadowRoot.querySelectorAll<HTMLElement>(
+        '.ghost-actions .ghost-button');
+    assertEquals(4, buttons.length);
+    // Computed widths are compared with assertNear because Android's fractional
+    // device scale factor rounds them to subpixels (e.g. 79.9957px).
+    const expectedLabelWidthsPx = [112, 98, 112, 98];
+    expectedLabelWidthsPx.forEach((expectedWidthPx, i) => {
+      const label = buttons[i]?.querySelector<HTMLElement>('.ghost-label');
+      assertTrue(!!label);
+      assertNear(
+          expectedWidthPx, parseFloat(getComputedStyle(label).inlineSize),
+          LAYOUT_TOLERANCE_PX);
+    });
+    for (const button of buttons) {
+      assertEquals(
+          3, button.querySelectorAll('.ghost-icon .ghost-shimmer').length);
+      assertEquals(
+          3, button.querySelectorAll('.ghost-label .ghost-shimmer').length);
+    }
+    // The settings placeholder in the footer is unaffected.
+    assertEquals(
+        1, shadowRoot.querySelectorAll('.ghost-footer .ghost-button').length);
+  });
 });

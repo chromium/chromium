@@ -22,34 +22,22 @@ export function getHtml(this: LhsGhostLoaderElement) {
   ` : nothing}
 </ntp-lhs-expanded-header>
 <div class="ghost-actions" aria-hidden="true">
-  <div class="ghost-button">
-    <div class="ghost-icon">
-      ${this.shimmerDelaysMs_.newThread.map(item => html`
-        <div class="ghost-shimmer" style="--loading-bar-delay: ${item}ms;">
-        </div>
-      `)}
+  ${this.shimmerDelaysMs_.menuItems.map(delays => html`
+    <div class="ghost-button">
+      <div class="ghost-icon">
+        ${delays.map(delay => html`
+          <div class="ghost-shimmer" style="--loading-bar-delay: ${delay}ms;">
+          </div>
+        `)}
+      </div>
+      <div class="ghost-label">
+        ${delays.map(delay => html`
+          <div class="ghost-shimmer" style="--loading-bar-delay: ${delay}ms;">
+          </div>
+        `)}
+      </div>
     </div>
-    <div class="ghost-label new-thread">
-      ${this.shimmerDelaysMs_.newThread.map(item => html`
-        <div class="ghost-shimmer" style="--loading-bar-delay: ${item}ms;">
-        </div>
-      `)}
-    </div>
-  </div>
-  <div class="ghost-button">
-    <div class="ghost-icon">
-      ${this.shimmerDelaysMs_.searchThreads.map(item => html`
-        <div class="ghost-shimmer" style="--loading-bar-delay: ${item}ms;">
-        </div>
-      `)}
-    </div>
-    <div class="ghost-label search-threads">
-      ${this.shimmerDelaysMs_.searchThreads.map(item => html`
-        <div class="ghost-shimmer" style="--loading-bar-delay: ${item}ms;">
-        </div>
-      `)}
-    </div>
-  </div>
+  `)}
 </div>
 <div class="ghost-threads" aria-hidden="true">
   ${this.ghostLoadingBars_.map(bar => html`

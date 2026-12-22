@@ -37,6 +37,7 @@ export {LeftHandSideElement, NtpLhsMessageType, ThreadsRailLoadError} from './le
 export {LhsBrandmarkElement} from './lhs_brandmark.js';
 export {LhsErrorViewElement} from './lhs_error_view.js';
 export {LhsExpandedHeaderElement} from './lhs_expanded_header.js';
+export {LhsGhostLoaderElement} from './lhs_ghost_loader.js';
 export {LogoElement} from './logo.js';
 export {recordBoolean, recordDuration, recordEnumeration, recordLinearValue, recordLogValue, recordOccurrence, recordPerdecage, recordSmallCount, recordSparseValueWithPersistentHash, recordThreadsRailExpandedAction, recordVoiceAction, ThreadsRailExpandedAction, VoiceAction, VoiceError} from './metrics_utils.js';
 export {NtpSearchboxElement} from './ntp_searchbox.js';

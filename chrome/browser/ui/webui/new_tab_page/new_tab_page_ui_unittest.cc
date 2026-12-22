@@ -401,6 +401,9 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_LhsRailConfig) {
     EXPECT_EQ((*items)[i].GetDict().FindString("targetUrl"), nullptr);
   }
 
+  // ghost_loader_menu_item_count is unset, so the default count applies.
+  EXPECT_EQ(lhs_rail_dict->FindInt("ghostLoaderMenuItemCount"), 2);
+
   // 3. When the user is not AIM eligible, lhsRailConfig is not serialized.
   ON_CALL(*mock_aim_service, IsAimEligible())
       .WillByDefault(testing::Return(false));
@@ -460,6 +463,52 @@ TEST_F(NewTabPageUITest, GetLoadTimeData_ThreadsRailRequiresLhsRailConfig) {
   EXPECT_FALSE(
       load_time_data_ineligible.FindBool("enableThreadsRail").value_or(true));
   EXPECT_EQ(load_time_data_ineligible.FindDict("lhsRailConfig"), nullptr);
+}
+
+TEST_F(NewTabPageUITest, GetLoadTimeData_GhostLoaderMenuItemCount) {
+  base::test::ScopedFeatureList scoped_feature_list{
+      ntp_features::kNtpThreadsRail};
+  TemplateURLServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+      &profile(),
+      base::BindRepeating(&TemplateURLServiceFactory::BuildInstanceFor));
+  auto* mock_aim_service =
+      static_cast<testing::NiceMock<MockAimEligibilityService>*>(
+          AimEligibilityServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+              &profile(),
+              base::BindRepeating(&BuildMockAimEligibilityService)));
+  ON_CALL(*mock_aim_service, IsAimEligible())
+      .WillByDefault(testing::Return(true));
+
+  struct TestCase {
+    int ghost_loader_menu_item_count;
+    int expected;
+  };
+  // Unset (0) and negative counts fall back to the default of 2, and large
+  // counts are clamped to 8.
+  static constexpr TestCase kTestCases[] = {
+      {0, 2}, {-1, 2}, {1, 1}, {2, 2}, {3, 3}, {4, 4}, {8, 8}, {9, 8}, {100, 8},
+  };
+  for (const auto& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.ghost_loader_menu_item_count);
+    omnibox::LhsRailConfig lhs_config;
+    lhs_config.add_lhs_items()->set_name("AI Mode history");
+    lhs_config.set_ghost_loader_menu_item_count(
+        test_case.ghost_loader_menu_item_count);
+    ON_CALL(*mock_aim_service, GetLhsRailConfig())
+        .WillByDefault(testing::Return(&lhs_config));
+    base::DictValue load_time_data = ntp::BuildLoadTimeData(
+        &profile(), /*session_allows_drag_and_drop=*/false);
+    const base::DictValue* lhs_rail_dict =
+        load_time_data.FindDict("lhsRailConfig");
+    if (!load_time_data.FindBool("enableThreadsRail").value_or(false)) {
+      // Non-branded builds do not serialize lhsRailConfig.
+      EXPECT_EQ(lhs_rail_dict, nullptr);
+      continue;
+    }
+    ASSERT_NE(lhs_rail_dict, nullptr);
+    EXPECT_EQ(lhs_rail_dict->FindInt("ghostLoaderMenuItemCount"),
+              test_case.expected);
+  }
 }
 
 TEST_F(NewTabPageUITest, GetLoadTimeData_ThreadsRailLoadTimeoutMs) {

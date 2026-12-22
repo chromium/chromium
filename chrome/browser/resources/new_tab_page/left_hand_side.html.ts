@@ -43,6 +43,7 @@ ${this.isExpanded_ && !this.loadError_ ? html`
       style="width: ${this.expandedWidth_}px;">
     <ntp-lhs-ghost-loader
         ?hide-logo="${this.enableThreadsRailBrandmarkOverlay_}"
+        .menuItemCount="${this.ghostLoaderMenuItemCount_}"
         @close-rail="${this.onCloseRail_}">
     </ntp-lhs-ghost-loader>
   </div>
