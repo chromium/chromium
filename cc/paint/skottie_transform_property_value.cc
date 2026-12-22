@@ -7,13 +7,6 @@
 namespace cc {
 
 bool SkottieTransformPropertyValue::operator==(
-    const SkottieTransformPropertyValue& other) const {
-  return position == other.position;
-}
-
-bool SkottieTransformPropertyValue::operator!=(
-    const SkottieTransformPropertyValue& other) const {
-  return !(*this == other);
-}
+    const SkottieTransformPropertyValue& other) const = default;
 
 }  // namespace cc

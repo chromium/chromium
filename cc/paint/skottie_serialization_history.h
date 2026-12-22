@@ -73,7 +73,6 @@ class CC_PAINT_EXPORT SkottieSerializationHistory {
     explicit SkottieFrameDataId(const SkottieFrameData& frame_data);
 
     bool operator==(const SkottieFrameDataId& other) const;
-    bool operator!=(const SkottieFrameDataId& other) const;
 
     // Only store the id. Storing the whole PaintImage is doable but can
     // potentially keep some ref-counted members alive longer than necessary. So

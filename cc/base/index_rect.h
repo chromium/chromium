@@ -102,21 +102,14 @@ class CC_BASE_EXPORT IndexRect {
 
   std::string ToString() const;
 
+  friend bool operator==(const IndexRect&, const IndexRect&) = default;
+
  private:
   int left_;
   int right_;
   int top_;
   int bottom_;
 };
-
-inline bool operator==(const IndexRect& lhs, const IndexRect& rhs) {
-  return lhs.left() == rhs.left() && lhs.right() == rhs.right() &&
-         lhs.top() == rhs.top() && lhs.bottom() == rhs.bottom();
-}
-
-inline bool operator!=(const IndexRect& lhs, const IndexRect& rhs) {
-  return !(lhs == rhs);
-}
 
 }  // namespace cc
 

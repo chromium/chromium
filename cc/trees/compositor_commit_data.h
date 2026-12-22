@@ -47,11 +47,7 @@ struct CC_EXPORT CompositorCommitData {
     // container data and the scroll delta is non-zero.
     std::optional<TargetSnapAreaElementIds> snap_target_element_ids;
 
-    bool operator==(const ScrollUpdateInfo& other) const {
-      return element_id == other.element_id &&
-             scroll_delta == other.scroll_delta &&
-             snap_target_element_ids == other.snap_target_element_ids;
-    }
+    bool operator==(const ScrollUpdateInfo& other) const = default;
   };
 
   // The inner viewport scroll delta is kept separate since it's special.
@@ -89,9 +85,7 @@ struct CC_EXPORT CompositorCommitData {
     ElementId element_id;
     bool hidden = true;
 
-    bool operator==(const ScrollbarsUpdateInfo& other) const {
-      return element_id == other.element_id && hidden == other.hidden;
-    }
+    bool operator==(const ScrollbarsUpdateInfo& other) const = default;
   };
   std::vector<ScrollbarsUpdateInfo> scrollbars;
 

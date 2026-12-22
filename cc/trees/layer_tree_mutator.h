@@ -57,10 +57,7 @@ struct CC_EXPORT WorkletAnimationId {
   WorkletAnimationId(int worklet_id, int animation_id)
       : worklet_id(worklet_id), animation_id(animation_id) {}
 
-  inline bool operator==(const WorkletAnimationId& rhs) const {
-    return (this->worklet_id == rhs.worklet_id) &&
-           (this->animation_id == rhs.animation_id);
-  }
+  bool operator==(const WorkletAnimationId& rhs) const = default;
   // Returns true if the WorkletAnimationId has been initialized with a valid
   // id.
   explicit operator bool() const { return !!worklet_id || !!animation_id; }

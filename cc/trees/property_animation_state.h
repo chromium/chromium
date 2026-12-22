@@ -20,7 +20,6 @@ struct CC_EXPORT PropertyAnimationState {
   gfx::TargetProperties potentially_animating;
 
   bool operator==(const PropertyAnimationState& other) const;
-  bool operator!=(const PropertyAnimationState& other) const;
 
   PropertyAnimationState& operator|=(const PropertyAnimationState& other);
   PropertyAnimationState& operator^=(const PropertyAnimationState& other);

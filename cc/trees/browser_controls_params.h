@@ -37,7 +37,6 @@ struct CC_EXPORT BrowserControlsParams {
   bool only_expand_top_controls_at_page_top = false;
 
   bool operator==(const BrowserControlsParams& other) const;
-  bool operator!=(const BrowserControlsParams& other) const;
 };
 
 }  // namespace cc

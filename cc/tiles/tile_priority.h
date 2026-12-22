@@ -117,17 +117,8 @@ class GlobalStateThatImpactsTilePriority {
 
   gfx::Size viewport_size;
 
-  bool operator==(const GlobalStateThatImpactsTilePriority& other) const {
-    return memory_limit_policy == other.memory_limit_policy &&
-           soft_memory_limit_in_bytes == other.soft_memory_limit_in_bytes &&
-           hard_memory_limit_in_bytes == other.hard_memory_limit_in_bytes &&
-           num_resources_limit == other.num_resources_limit &&
-           tree_priority == other.tree_priority &&
-           viewport_size == other.viewport_size;
-  }
-  bool operator!=(const GlobalStateThatImpactsTilePriority& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const GlobalStateThatImpactsTilePriority& other) const =
+      default;
 
   void AsValueInto(base::trace_event::TracedValue* dict) const;
 };

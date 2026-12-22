@@ -51,7 +51,6 @@ class CC_PAINT_EXPORT PaintWorkletInput : public DeferredPaintRecord {
     ~PropertyKey();
 
     bool operator==(const PropertyKey& other) const;
-    bool operator!=(const PropertyKey& other) const;
     bool operator<(const PropertyKey&) const;
 
     std::optional<std::string> custom_property_name;

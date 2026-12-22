@@ -12,15 +12,8 @@ LayerSelectionBound::LayerSelectionBound()
 
 LayerSelectionBound::~LayerSelectionBound() = default;
 
-bool LayerSelectionBound::operator==(const LayerSelectionBound& other) const {
-  return type == other.type && layer_id == other.layer_id &&
-         edge_start == other.edge_start && edge_end == other.edge_end &&
-         hidden == other.hidden;
-}
-
-bool LayerSelectionBound::operator!=(const LayerSelectionBound& other) const {
-  return !(*this == other);
-}
+bool LayerSelectionBound::operator==(const LayerSelectionBound& other) const =
+    default;
 
 std::string LayerSelectionBound::ToString() const {
   return base::StringPrintf("LayerSelectionBound(%s, %s, %d)",

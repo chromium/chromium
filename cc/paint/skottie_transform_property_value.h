@@ -17,7 +17,6 @@ namespace cc {
 // the need arises.
 struct CC_PAINT_EXPORT SkottieTransformPropertyValue {
   bool operator==(const SkottieTransformPropertyValue& other) const;
-  bool operator!=(const SkottieTransformPropertyValue& other) const;
 
   gfx::PointF position;
 };

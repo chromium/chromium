@@ -45,10 +45,7 @@ struct CC_EXPORT OverscrollBehavior {
   Type x;
   Type y;
 
-  bool operator==(const OverscrollBehavior& a) const {
-    return (a.x == x) && (a.y == y);
-  }
-  bool operator!=(const OverscrollBehavior& a) const { return !(*this == a); }
+  bool operator==(const OverscrollBehavior& a) const = default;
 };
 
 }  // namespace cc

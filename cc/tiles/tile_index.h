@@ -21,13 +21,7 @@ struct CC_EXPORT TileIndex {
   explicit TileIndex(const std::pair<int, int>& index)
       : i(index.first), j(index.second) {}
 
-  bool operator==(const TileIndex& other) const {
-    return std::tie(i, j) == std::tie(other.i, other.j);
-  }
-
-  bool operator!=(const TileIndex& other) const {
-    return std::tie(i, j) != std::tie(other.i, other.j);
-  }
+  bool operator==(const TileIndex& other) const = default;
 
   bool operator<(const TileIndex& other) const {
     return std::tie(i, j) < std::tie(other.i, other.j);

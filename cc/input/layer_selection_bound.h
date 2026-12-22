@@ -31,7 +31,6 @@ struct CC_EXPORT LayerSelectionBound {
   std::string ToString() const;
 
   bool operator==(const LayerSelectionBound& other) const;
-  bool operator!=(const LayerSelectionBound& other) const;
 };
 
 using LayerSelection = viz::Selection<LayerSelectionBound>;

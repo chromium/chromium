@@ -67,8 +67,7 @@ struct CC_PAINT_EXPORT ElementId {
     return value;
   }
 
-  bool operator==(const ElementId& o) const { return id_ == o.id_; }
-  bool operator!=(const ElementId& o) const { return !(*this == o); }
+  bool operator==(const ElementId& o) const = default;
   bool operator<(const ElementId& o) const { return id_ < o.id_; }
 
   // Returns true if the ElementId has been initialized with a valid id.

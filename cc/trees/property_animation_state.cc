@@ -15,15 +15,7 @@ PropertyAnimationState::PropertyAnimationState(
 PropertyAnimationState::~PropertyAnimationState() = default;
 
 bool PropertyAnimationState::operator==(
-    const PropertyAnimationState& other) const {
-  return currently_running == other.currently_running &&
-         potentially_animating == other.potentially_animating;
-}
-
-bool PropertyAnimationState::operator!=(
-    const PropertyAnimationState& other) const {
-  return !operator==(other);
-}
+    const PropertyAnimationState& other) const = default;
 
 PropertyAnimationState& PropertyAnimationState::operator|=(
     const PropertyAnimationState& other) {

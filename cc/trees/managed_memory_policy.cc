@@ -33,15 +33,8 @@ ManagedMemoryPolicy::ManagedMemoryPolicy(
       priority_cutoff_when_visible(priority_cutoff_when_visible),
       num_resources_limit(num_resources_limit) {}
 
-bool ManagedMemoryPolicy::operator==(const ManagedMemoryPolicy& other) const {
-  return bytes_limit_when_visible == other.bytes_limit_when_visible &&
-         priority_cutoff_when_visible == other.priority_cutoff_when_visible &&
-         num_resources_limit == other.num_resources_limit;
-}
-
-bool ManagedMemoryPolicy::operator!=(const ManagedMemoryPolicy& other) const {
-  return !(*this == other);
-}
+bool ManagedMemoryPolicy::operator==(const ManagedMemoryPolicy& other) const =
+    default;
 
 // static
 TileMemoryLimitPolicy

@@ -137,9 +137,7 @@ class CC_PAINT_EXPORT PaintShader : public SkRefCnt {
     SkString name;
     ValueType value;
 
-    bool operator==(const Uniform& other) const {
-      return name == other.name && value == other.value;
-    }
+    bool operator==(const Uniform& other) const = default;
   };
   using FloatUniform = Uniform<SkScalar>;
   using Float2Uniform = Uniform<SkV2>;

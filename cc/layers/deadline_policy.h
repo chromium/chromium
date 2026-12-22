@@ -50,14 +50,7 @@ class CC_EXPORT DeadlinePolicy {
 
   Type policy_type() const { return policy_type_; }
 
-  bool operator==(const DeadlinePolicy& other) const {
-    return other.policy_type_ == policy_type_ &&
-           other.deadline_in_frames_ == deadline_in_frames_;
-  }
-
-  bool operator!=(const DeadlinePolicy& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const DeadlinePolicy& other) const = default;
 
   std::string ToString() const;
 

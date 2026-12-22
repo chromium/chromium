@@ -39,14 +39,7 @@ struct CC_PAINT_EXPORT TargetColorParams {
   // kRGBA_F16_SkColorType).
   bool preserve_image_precision = false;
 
-  bool operator==(const TargetColorParams& other) const {
-    return color_space == other.color_space &&
-           hdr_headroom == other.hdr_headroom &&
-           preserve_image_precision == other.preserve_image_precision;
-  }
-  bool operator!=(const TargetColorParams& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const TargetColorParams& other) const = default;
   size_t GetHash() const;
   std::string ToString() const;
 };

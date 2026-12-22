@@ -240,8 +240,7 @@ class CC_EXPORT LayerTreeImpl {
 
     constexpr IteratorAdapter() = default;
     explicit IteratorAdapter(Iterator it) : it_(it) {}
-    bool operator==(IteratorAdapter o) const { return it_ == o.it_; }
-    bool operator!=(IteratorAdapter o) const { return !(*this == o); }
+    bool operator==(const IteratorAdapter& o) const = default;
     LayerImpl* operator*() const { return it_->get(); }
     LayerImpl* operator->() const { return it_->get(); }
     IteratorAdapter& operator++() {

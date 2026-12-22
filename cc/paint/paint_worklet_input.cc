@@ -29,16 +29,7 @@ PaintWorkletInput::PropertyKey& PaintWorkletInput::PropertyKey::operator=(
 PaintWorkletInput::PropertyKey::~PropertyKey() = default;
 
 bool PaintWorkletInput::PropertyKey::operator==(
-    const PropertyKey& other) const {
-  return custom_property_name == other.custom_property_name &&
-         native_property_type == other.native_property_type &&
-         element_id == other.element_id;
-}
-
-bool PaintWorkletInput::PropertyKey::operator!=(
-    const PropertyKey& other) const {
-  return !(*this == other);
-}
+    const PropertyKey& other) const = default;
 
 bool PaintWorkletInput::PropertyKey::operator<(const PropertyKey& other) const {
   if (custom_property_name.has_value() &&

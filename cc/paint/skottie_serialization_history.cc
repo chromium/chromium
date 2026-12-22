@@ -21,14 +21,7 @@ SkottieSerializationHistory::SkottieFrameDataId::SkottieFrameDataId(
       quality(frame_data.quality) {}
 
 bool SkottieSerializationHistory::SkottieFrameDataId::operator==(
-    const SkottieFrameDataId& other) const {
-  return paint_image_id == other.paint_image_id && quality == other.quality;
-}
-
-bool SkottieSerializationHistory::SkottieFrameDataId::operator!=(
-    const SkottieFrameDataId& other) const {
-  return !(*this == other);
-}
+    const SkottieFrameDataId& other) const = default;
 
 SkottieSerializationHistory::SkottieWrapperHistory::SkottieWrapperHistory(
     const SkottieFrameDataMap& initial_images,

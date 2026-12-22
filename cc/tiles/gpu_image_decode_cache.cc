@@ -350,13 +350,7 @@ GpuImageDecodeCache::InUseCacheKey::InUseCacheKey(
           draw_image.target_color_params().preserve_image_precision) {}
 
 bool GpuImageDecodeCache::InUseCacheKey::operator==(
-    const InUseCacheKey& other) const {
-  return frame_key == other.frame_key &&
-         upload_scale_mip_level == other.upload_scale_mip_level &&
-         filter_quality == other.filter_quality &&
-         target_color_space == other.target_color_space &&
-         preserve_image_precision == other.preserve_image_precision;
-}
+    const InUseCacheKey& other) const = default;
 
 size_t GpuImageDecodeCache::InUseCacheKeyHash::operator()(
     const InUseCacheKey& cache_key) const {

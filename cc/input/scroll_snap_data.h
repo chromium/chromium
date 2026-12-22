@@ -53,14 +53,7 @@ struct ScrollSnapType {
   ScrollSnapType(bool snap_type_none, SnapAxis axis, SnapStrictness strictness)
       : is_none(snap_type_none), axis(axis), strictness(strictness) {}
 
-  bool operator==(const ScrollSnapType& other) const {
-    return is_none == other.is_none && axis == other.axis &&
-           strictness == other.strictness;
-  }
-
-  bool operator!=(const ScrollSnapType& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const ScrollSnapType& other) const = default;
 
   // Represents whether the scroll-snap-type is none.
   bool is_none;
@@ -80,14 +73,7 @@ struct ScrollSnapAlign {
   ScrollSnapAlign(SnapAlignment b, SnapAlignment i)
       : alignment_block(b), alignment_inline(i) {}
 
-  bool operator==(const ScrollSnapAlign& other) const {
-    return alignment_block == other.alignment_block &&
-           alignment_inline == other.alignment_inline;
-  }
-
-  bool operator!=(const ScrollSnapAlign& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const ScrollSnapAlign& other) const = default;
 
   SnapAlignment alignment_block;
   SnapAlignment alignment_inline;
@@ -118,15 +104,7 @@ struct SnapAreaData {
         element_id(id),
         parent_snap_area_offset(parent_offset) {}
 
-  bool operator==(const SnapAreaData& other) const {
-    return (other.element_id == element_id) &&
-           (other.scroll_snap_align == scroll_snap_align) &&
-           (other.rect == rect) && (other.snap_stop == snap_stop) &&
-           (other.has_focus_within == has_focus_within) &&
-           (other.parent_snap_area_offset == parent_snap_area_offset);
-  }
-
-  bool operator!=(const SnapAreaData& other) const { return !(*this == other); }
+  bool operator==(const SnapAreaData& other) const = default;
 
   // Specifies how the snap area should be aligned with its snap container when
   // snapped. The alignment_inline and alignment_block represent the alignments
@@ -299,13 +277,7 @@ class SnapSearchResult {
 struct CC_EXPORT TargetSnapAreaElementIds {
   TargetSnapAreaElementIds() = default;
   TargetSnapAreaElementIds(ElementId x_id, ElementId y_id) : x(x_id), y(y_id) {}
-  bool operator==(const TargetSnapAreaElementIds& other) const {
-    return (other.x == x) && (other.y == y);
-  }
-
-  bool operator!=(const TargetSnapAreaElementIds& other) const {
-    return !(*this == other);
-  }
+  bool operator==(const TargetSnapAreaElementIds& other) const = default;
 
   std::string ToString() const;
 

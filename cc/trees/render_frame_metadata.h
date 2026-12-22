@@ -29,13 +29,7 @@ struct DelegatedInkBrowserMetadata {
   explicit DelegatedInkBrowserMetadata(bool hovering)
       : delegated_ink_is_hovering(hovering) {}
 
-  bool operator==(const DelegatedInkBrowserMetadata& other) const {
-    return delegated_ink_is_hovering == other.delegated_ink_is_hovering;
-  }
-
-  bool operator!=(const DelegatedInkBrowserMetadata& other) const {
-    return !operator==(other);
-  }
+  bool operator==(const DelegatedInkBrowserMetadata& other) const = default;
 
   // Flag used to indicate the state of the hovering on the pointerevent that
   // the delegated ink metadata was created from. If this state does not match

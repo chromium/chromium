@@ -62,8 +62,7 @@ TouchActionRegion& TouchActionRegion::operator=(
 TouchActionRegion& TouchActionRegion::operator=(TouchActionRegion&& other) =
     default;
 
-bool TouchActionRegion::operator==(const TouchActionRegion& other) const {
-  return map_ == other.map_;
-}
+bool TouchActionRegion::operator==(const TouchActionRegion& other) const =
+    default;
 
 }  // namespace cc

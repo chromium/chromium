@@ -39,7 +39,6 @@ class COMPONENT_EXPORT(CC_SLIM) Filter {
   }
 
   bool operator==(const Filter& other) const;
-  bool operator!=(const Filter& other) const { return !(*this == other); }
 
   Type type() const { return type_; }
   float amount() const { return amount_; }
