@@ -17,9 +17,10 @@
 }
 
 #header {
+  display: flex;
+  flex-direction: column;
   height: 116px;
   max-width: 680px;
-  overflow: hidden;
   position: relative;
   width: 100%;
 }
@@ -36,6 +37,15 @@
 }
 
 /* <if expr="not is_chromeos"> */
+#editButtonContainer {
+  display: flex;
+  height: 20px;
+  justify-content: center;
+  margin-inline-start: calc(50% + 22px);
+  margin-top: 90px;
+  width: 20px;
+}
+
 #editButton {
   --cr-icon-button-fill-color: var(--color-sys-on-surface-subtle,
       var(--cr-secondary-text-color));
@@ -44,9 +54,8 @@
   background-color: var(--color-sys-surface1);
   border: 1px solid var(--color-sys-on-primary);
   box-sizing: border-box;
-  inset-inline-start: calc(50% + 22px);
-  position: absolute;
-  top: 90px;
+  margin: 0;
+  position: relative;
 }
 
 #editButton:hover {

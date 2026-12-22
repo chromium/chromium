@@ -33,6 +33,7 @@ import {DefaultBrowserBrowserProxyImpl} from '../default_browser_page/default_br
 import {loadTimeData} from '../i18n_setup.js';
 // </if>
 // clang-format on
+import type {FocusConfig} from '../focus_config.js';
 import {routes} from '../route.js';
 // <if expr="not is_chromeos">
 import type {Route} from '../router.js';
@@ -232,11 +233,21 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
 
   // SettingsViewMixin implementation.
   override getFocusConfig() {
-    return new Map([
+    const map: FocusConfig = new Map([
       [routes.SYNC.path, '#sync-setup'],
       [routes.ACCOUNT.path, '#account-subpage-row'],
       [routes.GOOGLE_SERVICES.path, '#google-services'],
     ]);
+    // <if expr="not is_chromeos">
+    if (routes.MANAGE_PROFILE) {
+      map.set(routes.MANAGE_PROFILE.path, () => {
+        const profileHeader = this.shadowRoot.querySelector('profile-header');
+        assert(profileHeader);
+        focusWithoutInk(profileHeader.$.editButton);
+      });
+    }
+    // </if>
+    return map;
   }
 
   // SettingsViewMixin implementation.
@@ -254,6 +265,13 @@ export class SettingsHomePageElement extends SettingsHomePageElementBase {
       case 'googleServices':
         triggerId = 'google-services';
         break;
+      // <if expr="not is_chromeos">
+      case 'manageProfile': {
+        const profileHeader = this.shadowRoot.querySelector('profile-header');
+        assert(profileHeader);
+        return profileHeader.$.editButtonContainer;
+      }
+      // </if>
       default:
         assertNotReached();
     }

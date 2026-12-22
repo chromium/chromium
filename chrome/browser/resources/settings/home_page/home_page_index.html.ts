@@ -23,6 +23,15 @@ export function getHtml(this: SettingsHomePageIndexElement) {
       route-path="${this.routes_.SYNC_ADVANCED.path}">
   </settings-sync-controls-page>
 
+<if expr="not is_chromeos">
+  ${!this.replaceManageProfileWithDialog_ ? html`
+    <settings-manage-profile slot="view" id="manageProfile"
+        data-parent-view-id="parent"
+        route-path="${this.routes_.MANAGE_PROFILE.path}">
+    </settings-manage-profile>
+  ` : ''}
+</if>
+
   <settings-account-page slot="view" id="account" data-parent-view-id="parent"
       route-path="${this.routes_.ACCOUNT.path}">
   </settings-account-page>

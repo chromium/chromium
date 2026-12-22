@@ -58,6 +58,8 @@ export class SettingsHomePageIndexElement extends
   protected readonly enableDeviceTabVisibilitySettings_: boolean =
       loadTimeData.getBoolean('enableDeviceTabVisibilitySettings');
   // <if expr="not is_chromeos">
+  protected readonly replaceManageProfileWithDialog_: boolean =
+      loadTimeData.getBoolean('replaceManageProfileWithDialog');
   private currentQuery_: string = '';
   // </if>
 
@@ -98,6 +100,11 @@ export class SettingsHomePageIndexElement extends
           // there, otherwise it will not be visible even if open.
           this.$.viewManager.switchView(
               'parent', 'no-animation', 'no-animation');
+          break;
+        case routes.MANAGE_PROFILE:
+          assert(!this.replaceManageProfileWithDialog_);
+          this.$.viewManager.switchView(
+              'manageProfile', 'no-animation', 'no-animation');
           break;
         // </if>
         default:

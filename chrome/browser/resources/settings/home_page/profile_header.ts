@@ -42,6 +42,7 @@ export interface ProfileHeaderElement {
     avatar: HTMLImageElement,
     // <if expr="not is_chromeos">
     editButton: CrIconButtonElement,
+    editButtonContainer: HTMLElement,
     // </if>
     name: HTMLElement,
   };

@@ -12,10 +12,12 @@ export function getHtml(this: ProfileHeaderElement) {
   <img id="avatar" alt="" ?hidden="${!this.profileInfo_}"
       src="${this.getAvatarUrl_()}">
 <if expr="not is_chromeos">
-  <cr-icon-button id="editButton" class="icon-edit no-overlap"
-      aria-label="$i18n{editPerson}" title="$i18n{editPerson}"
-      @click="${this.onEditClick_}">
-  </cr-icon-button>
+  <div id="editButtonContainer">
+    <cr-icon-button id="editButton" class="icon-edit no-overlap"
+        aria-label="$i18n{editPerson}" title="$i18n{editPerson}"
+        @click="${this.onEditClick_}">
+    </cr-icon-button>
+  </div>
 </if>
 </div>
 

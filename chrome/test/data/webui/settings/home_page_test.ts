@@ -37,6 +37,10 @@ suite('HomePage', function() {
   const initialIsAccountManagerEnabled =
       loadTimeData.getBoolean('isAccountManagerEnabled');
   // </if>
+  // <if expr="not is_chromeos">
+  const initialReplaceManageProfileWithDialog =
+      loadTimeData.getBoolean('replaceManageProfileWithDialog');
+  // </if>
   let homePage: SettingsHomePageElement;
   let openWindowProxy: TestOpenWindowProxy;
   let profileInfoBrowserProxy: TestProfileInfoBrowserProxy;
@@ -98,6 +102,7 @@ suite('HomePage', function() {
       isAccountManagerEnabled: initialIsAccountManagerEnabled,
       // </if>
       // <if expr="not is_chromeos">
+      replaceManageProfileWithDialog: initialReplaceManageProfileWithDialog,
       showWhatsNewChip: false,
       // </if>
     });
@@ -369,6 +374,40 @@ suite('HomePage', function() {
     webUIListenerCallback('sync-settings-saved');
     await microtasksFinished();
     assertTrue(homePage.$.toast.open);
+  });
+
+  test('ManageProfileFocusConfigAndAssociatedControl', async function() {
+    async function recreateHomePage(replaceManageProfileWithDialog: boolean) {
+      loadTimeData.overrideValues({replaceManageProfileWithDialog});
+      resetRouterForTesting();
+      homePage.remove();
+      profileInfoBrowserProxy.reset();
+      syncBrowserProxy.reset();
+      defaultBrowserProxy.reset();
+      homePage = document.createElement('settings-home-page');
+      document.body.appendChild(homePage);
+      await profileInfoBrowserProxy.whenCalled('getProfileInfo');
+      await syncBrowserProxy.whenCalled('getSyncStatus');
+      await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+      await microtasksFinished();
+    }
+
+    await recreateHomePage(false);
+    const profileHeader = homePage.shadowRoot.querySelector('profile-header');
+    assertTrue(!!profileHeader);
+    assertEquals(
+        profileHeader.$.editButtonContainer,
+        homePage.getAssociatedControlFor('manageProfile'));
+    const manageProfilePath = routes.MANAGE_PROFILE.path;
+    const focusHandler = homePage.getFocusConfig().get(manageProfilePath);
+    assertTrue(typeof focusHandler === 'function');
+    focusHandler();
+    assertEquals(
+        profileHeader.$.editButton, profileHeader.shadowRoot.activeElement);
+
+    await recreateHomePage(true);
+    assertFalse(!!routes.MANAGE_PROFILE);
+    assertFalse(homePage.getFocusConfig().has(manageProfilePath));
   });
   // </if>
 });

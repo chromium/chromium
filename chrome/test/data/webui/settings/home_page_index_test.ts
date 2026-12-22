@@ -16,7 +16,13 @@ import {DefaultBrowserBrowserProxyImpl} from 'chrome://settings/settings.js';
 // </if>
 import {loadTimeData, PrefService, ProfileInfoBrowserProxyImpl, resetPageVisibilityForTesting, resetRouterForTesting, Router, routes, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
+// <if expr="not is_chromeos">
+import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
+// </if>
+// <if expr="is_chromeos">
 import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+
+// </if>
 
 // <if expr="not is_chromeos">
 import {TestDefaultBrowserBrowserProxy} from './test_default_browser_browser_proxy.js';
@@ -29,6 +35,10 @@ suite('HomePageIndex', function() {
   // <if expr="is_chromeos">
   const initialIsAccountManagerEnabled =
       loadTimeData.getBoolean('isAccountManagerEnabled');
+  // </if>
+  // <if expr="not is_chromeos">
+  const initialReplaceManageProfileWithDialog =
+      loadTimeData.getBoolean('replaceManageProfileWithDialog');
   // </if>
   let index: SettingsHomePageIndexElement;
   let browserProxy: TestSyncBrowserProxy;
@@ -45,6 +55,7 @@ suite('HomePageIndex', function() {
       isAccountManagerEnabled: false,
       // </if>
       // <if expr="not is_chromeos">
+      replaceManageProfileWithDialog: false,
       showWhatsNewChip: true,
       // </if>
     });
@@ -84,6 +95,7 @@ suite('HomePageIndex', function() {
       isAccountManagerEnabled: initialIsAccountManagerEnabled,
       // </if>
       // <if expr="not is_chromeos">
+      replaceManageProfileWithDialog: initialReplaceManageProfileWithDialog,
       showWhatsNewChip: false,
       // </if>
     });
@@ -103,10 +115,13 @@ suite('HomePageIndex', function() {
 
     // <if expr="not is_chromeos">
     Router.getInstance().navigateTo(routes.IMPORT_DATA);
-    // </if>
-
     await microtasksFinished();
     assertActiveView('parent');
+
+    Router.getInstance().navigateTo(routes.MANAGE_PROFILE);
+    await microtasksFinished();
+    assertActiveView('manageProfile');
+    // </if>
 
     Router.getInstance().navigateTo(routes.SYNC);
     await microtasksFinished();
@@ -142,7 +157,16 @@ suite('HomePageIndex', function() {
 
   // Test that the child views are properly annotated.
   test('DataParentViewId', function() {
-    for (const id of ['sync', 'syncControls', 'account', 'googleServices']) {
+    const childViewIds = [
+      'sync',
+      'syncControls',
+      'account',
+      'googleServices',
+      // <if expr="not is_chromeos">
+      'manageProfile',
+      // </if>
+    ];
+    for (const id of childViewIds) {
       assertTrue(!!index.$.viewManager.querySelector(
           `#${id}[slot=view][data-parent-view-id=parent]`));
     }
@@ -246,6 +270,69 @@ suite('HomePageIndex', function() {
     await microtasksFinished();
     assertEquals(
         1, defaultBrowserProxy.getCallCount('requestDefaultBrowserState'));
+  });
+
+  test('ManageProfileDirectRouteAndSearch', async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    defaultBrowserProxy.reset();
+    Router.getInstance().navigateTo(routes.MANAGE_PROFILE);
+    index = document.createElement('settings-home-page-index');
+    document.body.appendChild(index);
+    await microtasksFinished();
+    assertActiveView('manageProfile');
+
+    Router.getInstance().navigateTo(routes.BASIC);
+    await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+    await microtasksFinished();
+    assertActiveView('parent');
+
+    const result =
+        await index.searchContents(loadTimeData.getString('nameYourProfile'));
+    assertFalse(result.canceled);
+    assertTrue(result.matchCount >= 1);
+    assertFalse(result.wasClearSearch);
+    assertTrue(
+        !!index.$.viewManager.querySelector('#parent:not([hidden-by-search])'));
+
+    const homePage = index.$.viewManager.querySelector('settings-home-page');
+    assertTrue(!!homePage);
+    const profileHeader = homePage.shadowRoot.querySelector('profile-header');
+    assertTrue(!!profileHeader);
+    const searchBubble =
+        profileHeader.$.editButtonContainer.querySelector<HTMLElement>(
+            '.search-bubble');
+    assertTrue(!!searchBubble);
+    assertTrue(isVisible(searchBubble));
+    const bubbleRect = searchBubble.getBoundingClientRect();
+    const editButtonRect = profileHeader.$.editButton.getBoundingClientRect();
+    assertTrue(Math.abs(bubbleRect.top - editButtonRect.bottom) <= 1);
+    assertTrue(bubbleRect.left < editButtonRect.right);
+    assertTrue(bubbleRect.right > editButtonRect.left);
+
+    const clearResult = await index.searchContents('');
+    assertFalse(clearResult.canceled);
+    assertTrue(clearResult.wasClearSearch);
+    assertFalse(
+        !!profileHeader.$.editButtonContainer.querySelector('.search-bubble'));
+  });
+
+  test('ManageProfileHiddenWhenReplacedWithDialog', async function() {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    defaultBrowserProxy.reset();
+    profileInfoBrowserProxy.reset();
+    loadTimeData.overrideValues({
+      replaceManageProfileWithDialog: true,
+    });
+    resetRouterForTesting();
+    Router.getInstance().navigateTo(routes.BASIC);
+    index = document.createElement('settings-home-page-index');
+    document.body.appendChild(index);
+    await profileInfoBrowserProxy.whenCalled('getProfileInfo');
+    await defaultBrowserProxy.whenCalled('requestDefaultBrowserState');
+    await microtasksFinished();
+
+    assertFalse(!!index.$.viewManager.querySelector('#manageProfile'));
+    assertFalse(!!routes.MANAGE_PROFILE);
   });
   // </if>
 });
