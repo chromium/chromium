@@ -30,9 +30,9 @@ class CrossDeviceTabsService : public KeyedService {
   // High-level availability state for cross-device tab UIs, evaluated as a
   // prioritized list in declaration order (the first matching state wins).
   enum class Status {
-    // Unavailable due to shutdown, local sync mode, disabled browser history,
-    // policy/custodian restriction on `kTabs`, or sign-in being unsupported or
-    // disallowed (`prefs::kSigninAllowed` false or ChromeOS) while signed out.
+    // Unavailable due to disabled browser history, policy/custodian restriction
+    // on `kTabs`, or sign-in being unsupported or disallowed
+    // (`prefs::kSigninAllowed` false or ChromeOS) while signed out.
     kUnavailable,
     // Signed out (`Snapshot::promo_account` is populated when an
     // eligible web-signed-in account is available).
@@ -129,6 +129,7 @@ class CrossDeviceTabsService : public KeyedService {
   ~CrossDeviceTabsService() override;
 
   // Resolves the current cross-device tab snapshot and visible remote devices.
+  // Must not be called after `Shutdown()`.
   virtual Snapshot GetSnapshot() const = 0;
 
   // Returns all active remote devices in recency order, including

@@ -34,9 +34,11 @@ class CrossDeviceTabsServiceImpl final : public CrossDeviceTabsService {
   // `profile_prefs` holds per-profile preferences (`Profile::GetPrefs()`),
   // whereas `local_state` holds browser-process preferences
   // (`BrowserProcess::local_state()`, used to check enterprise sign-in
-  // username restrictions). `profile_prefs`, `sync_service`, and
-  // `identity_manager` must be non-null; all other arguments may be null.
-  // Non-null arguments must remain valid until `Shutdown()` or destruction.
+  // username restrictions). `profile_prefs`, `sync_service`,
+  // `identity_manager`, `device_info_tracker`, and `session_sync_service` must
+  // be non-null, and `sync_service->IsLocalSyncEnabled()` must be false;
+  // `local_state` and `account_preview_data_service` may be null. Non-null
+  // arguments must remain valid until `Shutdown()` or destruction.
   CrossDeviceTabsServiceImpl(
       PrefService* profile_prefs,
       PrefService* local_state,

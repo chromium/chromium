@@ -298,7 +298,10 @@ CrossDeviceTabsServiceImpl::CrossDeviceTabsServiceImpl(
       session_sync_service_(session_sync_service) {
   CHECK(profile_prefs_);
   CHECK(sync_service_);
+  CHECK(!sync_service_->IsLocalSyncEnabled());
   CHECK(identity_manager_);
+  CHECK(device_info_tracker_);
+  CHECK(session_sync_service_);
   session_sync_prefs_.emplace(profile_prefs_);
 }
 
@@ -306,9 +309,9 @@ CrossDeviceTabsServiceImpl::~CrossDeviceTabsServiceImpl() = default;
 
 CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
     const {
+  CHECK(!is_shutdown_);
   CrossDeviceTabsService::Snapshot snapshot;
-  if (is_shutdown_ || sync_service_->IsLocalSyncEnabled() ||
-      IsDisabledByEnterprisePolicyOrCustodian()) {
+  if (IsDisabledByEnterprisePolicyOrCustodian()) {
     snapshot.status = CrossDeviceTabsService::Status::kUnavailable;
     return snapshot;
   }
@@ -331,12 +334,10 @@ CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
   }
 
   OpenTabsUIDelegate* open_tabs =
-      session_sync_service_ ? session_sync_service_->GetOpenTabsUIDelegate()
-                            : nullptr;
+      session_sync_service_->GetOpenTabsUIDelegate();
   // TODO(crbug.com/570417844): Distinguish sync or passphrase errors blocking
   // `SESSIONS` from cold startup instead of reporting `kNoOtherDevices`.
-  if (!open_tabs || !device_info_tracker_ ||
-      !device_info_tracker_->IsSyncing()) {
+  if (!open_tabs || !device_info_tracker_->IsSyncing()) {
     // Wait until both `SessionSyncService` and `DeviceInfoTracker` are ready so
     // UIs do not surface stale tabs or unverified foreign sessions during
     // startup.

@@ -232,8 +232,8 @@ class CrossDeviceTabsServiceImplVisibilityDisabledTest
 };
 
 // Verifies that `GetSnapshot()` reports `kUnavailable` when browser history
-// saving is disabled, local sync is enabled, Sync is disabled by enterprise
-// policy, or `kTabs` (unlike `kHistory`) is managed by policy or custodian.
+// saving is disabled, Sync is disabled by enterprise policy, or `kTabs`
+// (unlike `kHistory`) is managed by policy or custodian.
 TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotPolicyGates) {
   SignInPrimaryAccount();
 
@@ -241,11 +241,6 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotPolicyGates) {
   profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, true);
   EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
   profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, false);
-
-  // Local sync (roaming profile mode) reports `kUnavailable`.
-  sync_service_.SetLocalSyncEnabled(true);
-  EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
-  sync_service_.SetLocalSyncEnabled(false);
 
   // Enterprise-disabled Sync reports `kUnavailable`.
   sync_service_.SetAllowedByEnterprisePolicy(false);
@@ -285,7 +280,7 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotPolicyGates) {
 }
 
 // Verifies signed-out and web-signed-in unavailability states across platforms,
-// including ChromeOS, `prefs::kSigninAllowed == false`, and local sync mode.
+// including ChromeOS and `prefs::kSigninAllowed == false`.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotSignedOutAndSigninDisallowedStates) {
   sync_service_.SetSignedOut();
@@ -315,8 +310,8 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kUnavailable);
   profile_prefs_.SetBoolean(prefs::kSigninAllowed, true);
 
-  // When web-signed-in, disallowing sign-in or enabling local sync suppresses
-  // `promo_account` and reports `kUnavailable`.
+  // When web-signed-in, disallowing sign-in suppresses `promo_account` and
+  // reports `kUnavailable`.
   AccountInfo web_account =
       identity_test_env_.MakeAccountAvailable(kPrimaryEmail);
   signin::SetCookieAccounts(
@@ -328,12 +323,6 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(signin_disallowed.status,
             CrossDeviceTabsService::Status::kUnavailable);
   EXPECT_FALSE(signin_disallowed.promo_account.has_value());
-  profile_prefs_.SetBoolean(prefs::kSigninAllowed, true);
-
-  sync_service_.SetLocalSyncEnabled(true);
-  CrossDeviceTabsService::Snapshot local_sync = GetSnapshot();
-  EXPECT_EQ(local_sync.status, CrossDeviceTabsService::Status::kUnavailable);
-  EXPECT_FALSE(local_sync.promo_account.has_value());
 #endif  // BUILDFLAG(IS_CHROMEOS)
 }
 
@@ -375,9 +364,9 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(unknown_preferred.promo_account->GetGaiaId(), first.GetGaiaId());
 }
 
-// Verifies that null optional dependencies (`local_state`,
-// `AccountPreviewDataService`, `DeviceInfoTracker`, and `SessionSyncService`)
-// fall back cleanly to the first web-signed-in cookie account without crashing.
+// Verifies that null optional dependencies (`local_state` and
+// `AccountPreviewDataService`) fall back cleanly to the first web-signed-in
+// cookie account without crashing.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotWebPromoHandlesNullOptionalDependencies) {
   sync_service_.SetSignedOut();
@@ -389,9 +378,8 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   CrossDeviceTabsServiceImpl null_optional_deps_service(
       &profile_prefs_, /*local_state=*/nullptr, &sync_service_,
       identity_test_env_.identity_manager(),
-      /*account_preview_data_service=*/nullptr,
-      /*device_info_tracker=*/nullptr,
-      /*session_sync_service=*/nullptr);
+      /*account_preview_data_service=*/nullptr, &device_info_tracker_,
+      session_sync_service_.get());
   CrossDeviceTabsService::Snapshot snapshot =
       null_optional_deps_service.GetSnapshot();
   EXPECT_EQ(snapshot.status, CrossDeviceTabsService::Status::kSignedOut);
@@ -509,9 +497,9 @@ TEST_F(CrossDeviceTabsServiceImplTest, GetSnapshotChecksLocalTabSyncSelection) {
   EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kAvailable);
 }
 
-// Verifies that an unavailable `OpenTabsUIDelegate` (or null
-// `SessionSyncService`) reports `kNoOtherDevices` with empty
-// `visible_devices`, and recovers once the delegate becomes available.
+// Verifies that an unavailable `OpenTabsUIDelegate` reports `kNoOtherDevices`
+// with empty `visible_devices`, and recovers once the delegate becomes
+// available.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotReturnsNoOtherDevicesWhenSessionSyncNotReady) {
   SignInPrimaryAccount();
@@ -535,47 +523,20 @@ TEST_F(CrossDeviceTabsServiceImplTest,
             CrossDeviceTabsService::Status::kNoOtherDevices);
   EXPECT_THAT(no_delegate_cold_start.visible_devices, IsEmpty());
 
-  // Reset `DeviceInfoTracker` readiness so the null `SessionSyncService` check
-  // is tested in isolation, and verify re-enabling the delegate recovers.
+  // Reset `DeviceInfoTracker` readiness and verify re-enabling the delegate
+  // recovers.
   device_info_tracker_.SetIsSyncingOverride(std::nullopt);
   session_sync_service_->SetOpenTabsUIDelegateEnabled(true);
   EXPECT_EQ(GetSnapshot().status, CrossDeviceTabsService::Status::kAvailable);
-
-  // Null `SessionSyncService` also reports `kNoOtherDevices`.
-  CrossDeviceTabsServiceImpl null_session_sync_service(
-      &profile_prefs_, &local_state_, &sync_service_,
-      identity_test_env_.identity_manager(), &account_preview_data_service_,
-      &device_info_tracker_,
-      /*session_sync_service=*/nullptr);
-  CrossDeviceTabsService::Snapshot null_service_snapshot =
-      null_session_sync_service.GetSnapshot();
-  EXPECT_EQ(null_service_snapshot.status,
-            CrossDeviceTabsService::Status::kNoOtherDevices);
-  EXPECT_THAT(null_service_snapshot.visible_devices, IsEmpty());
-  null_session_sync_service.Shutdown();
 }
 
-// Verifies that `Shutdown()` transitions `GetSnapshot()` to `kUnavailable`
-// (clearing any `promo_account`), is idempotent across repeated calls, and
-// releases raw pointers so upstream services can be destroyed before
+// Verifies that `Shutdown()` is idempotent across repeated calls and releases
+// raw pointers so upstream services can be destroyed before
 // `~CrossDeviceTabsServiceImpl()`.
 TEST_F(CrossDeviceTabsServiceImplTest,
-       GetSnapshotReturnsUnavailableAfterShutdown) {
-  // `promo_account` is cleared on `Shutdown()`.
-  AccountInfo primary = SignInPrimaryAccount(ConsentLevel::kSignin);
-  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
-      primary.GetAccountId(),
-      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
-          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
-              CREDENTIALS_REJECTED_BY_SERVER));
-  ASSERT_TRUE(GetSnapshot().promo_account.has_value());
-
+       ShutdownIsIdempotentAndReleasesUpstreamPointers) {
   service_->Shutdown();
   service_->Shutdown();
-  CrossDeviceTabsService::Snapshot after_shutdown = GetSnapshot();
-  EXPECT_EQ(after_shutdown.status,
-            CrossDeviceTabsService::Status::kUnavailable);
-  EXPECT_FALSE(after_shutdown.promo_account.has_value());
 
   // Destroying upstream services after `Shutdown()` and before
   // `~CrossDeviceTabsServiceImpl()` leaves no dangling `raw_ptr`.
@@ -603,8 +564,6 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   owned_identity.reset();
   owned_sync.reset();
   owned_profile_prefs.reset();
-  EXPECT_EQ(scoped_service.GetSnapshot().status,
-            CrossDeviceTabsService::Status::kUnavailable);
 }
 
 // Verifies that local devices, non-Chrome devices, stale (`> 14 days`) devices,
@@ -1036,8 +995,8 @@ TEST_F(CrossDeviceTabsServiceImplTest,
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 // Verifies that `GetSnapshot()` reports `kNoOtherDevices` when
-// `DeviceInfoTracker` is null or not yet syncing even if foreign sessions are
-// present in `OpenTabsUIDelegate`, and becomes `kAvailable` once syncing.
+// `DeviceInfoTracker` is not yet syncing even if foreign sessions are present
+// in `OpenTabsUIDelegate`, and becomes `kAvailable` once syncing.
 TEST_F(CrossDeviceTabsServiceImplTest,
        GetSnapshotReturnsNoOtherDevicesWhenDeviceInfoNotReady) {
   SignInPrimaryAccount();
@@ -1061,18 +1020,6 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(not_syncing.status,
             CrossDeviceTabsService::Status::kNoOtherDevices);
   EXPECT_THAT(not_syncing.visible_devices, IsEmpty());
-
-  // Null `DeviceInfoTracker` also reports `kNoOtherDevices`.
-  CrossDeviceTabsServiceImpl null_device_info_service(
-      &profile_prefs_, &local_state_, &sync_service_,
-      identity_test_env_.identity_manager(), &account_preview_data_service_,
-      /*device_info_tracker=*/nullptr, session_sync_service_.get());
-  CrossDeviceTabsService::Snapshot null_tracker =
-      null_device_info_service.GetSnapshot();
-  EXPECT_EQ(null_tracker.status,
-            CrossDeviceTabsService::Status::kNoOtherDevices);
-  EXPECT_THAT(null_tracker.visible_devices, IsEmpty());
-  null_device_info_service.Shutdown();
 
   // Once `DeviceInfoTracker` is syncing, the remote device becomes available.
   device_info_tracker_.SetIsSyncingOverride(true);
