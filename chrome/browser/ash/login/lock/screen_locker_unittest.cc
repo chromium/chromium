@@ -7,10 +7,13 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <utility>
 
+#include "ash/constants/ash_features.h"
 #include "ash/login/test_login_screen.h"
 #include "ash/public/cpp/login_screen_model.h"
 #include "ash/public/cpp/login_types.h"
+#include "base/check.h"
 #include "base/check_deref.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
@@ -18,11 +21,19 @@
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_auto_reset.h"
 #include "base/metrics/user_metrics.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "chrome/browser/ash/certificate_provider/certificate_provider_service.h"
 #include "chrome/browser/ash/certificate_provider/certificate_provider_service_factory.h"
 #include "chrome/browser/ash/login/lock/screen_locker_controller.h"
 #include "chrome/browser/ash/login/quick_unlock/pin_backend.h"
+#include "chrome/browser/ash/login/quick_unlock/pin_storage_prefs.h"
+#include "chrome/browser/ash/login/quick_unlock/quick_unlock_factory.h"
+#include "chrome/browser/ash/login/quick_unlock/quick_unlock_storage.h"
 #include "chrome/browser/ash/login/session/user_session_manager.h"
 #include "chrome/browser/ash/login/users/fake_chrome_user_manager.h"
 #include "chrome/browser/ash/profiles/profile_helper.h"
@@ -48,6 +59,11 @@
 #include "chromeos/ash/components/dbus/userdataauth/cryptohome_misc_client.h"
 #include "chromeos/ash/components/dbus/userdataauth/userdataauth_client.h"
 #include "chromeos/ash/components/install_attributes/stub_install_attributes.h"
+#include "chromeos/ash/components/login/auth/auth_status_consumer.h"
+#include "chromeos/ash/components/login/auth/public/auth_failure.h"
+#include "chromeos/ash/components/login/auth/public/key.h"
+#include "chromeos/ash/components/login/auth/public/user_context.h"
+#include "chromeos/ash/components/login/auth/stub_authenticator.h"
 #include "chromeos/ash/components/login/login_state/login_state.h"
 #include "chromeos/ash/components/login/session/session_termination_manager.h"
 #include "chromeos/ash/components/system/fake_statistics_provider.h"
@@ -84,6 +100,47 @@ std::unique_ptr<KeyedService> CreateCertificateProviderService(
     content::BrowserContext* context) {
   return std::make_unique<chromeos::CertificateProviderService>();
 }
+
+class CountingStubAuthenticator : public StubAuthenticator {
+ public:
+  CountingStubAuthenticator(AuthStatusConsumer* consumer,
+                            const UserContext& expected_user_context)
+      : StubAuthenticator(consumer, expected_user_context) {}
+
+  void AuthenticateToUnlock(
+      bool ephemeral,
+      std::unique_ptr<UserContext> user_context) override {
+    ++unlock_attempts_;
+    StubAuthenticator::AuthenticateToUnlock(ephemeral, std::move(user_context));
+  }
+
+  int unlock_attempts() const { return unlock_attempts_; }
+
+ protected:
+  ~CountingStubAuthenticator() override = default;
+
+ private:
+  int unlock_attempts_ = 0;
+};
+
+class RecordingAuthStatusConsumer : public AuthStatusConsumer {
+ public:
+  void OnAuthFailure(const AuthFailure& error) override {
+    last_failure_ = error.reason();
+  }
+  void OnAuthSuccess(const UserContext& user_context) override {
+    ++success_count_;
+  }
+
+  std::optional<AuthFailure::FailureReason> last_failure() const {
+    return last_failure_;
+  }
+  int success_count() const { return success_count_; }
+
+ private:
+  std::optional<AuthFailure::FailureReason> last_failure_;
+  int success_count_ = 0;
+};
 
 class ScreenLockerUnitTest : public testing::Test {
  public:
@@ -225,6 +282,8 @@ class ScreenLockerUnitTest : public testing::Test {
   }
 
   void TearDown() override {
+    authenticator_reset_.reset();
+    counting_authenticator_.reset();
     screen_locker_controller_.reset();
     user_adding_screen_.reset();
     TestingBrowserProcess::GetGlobal()
@@ -239,9 +298,11 @@ class ScreenLockerUnitTest : public testing::Test {
     user_profile_ = nullptr;
     testing_profile_manager_.reset();
 
-    input_method_manager_.reset();
-
+    // Destroy `user_session_manager_` before `input_method_manager_` because
+    // `UserSessionManager` caches `InputMethodManager::State` instances that
+    // hold a `raw_ptr` to `MockInputMethodManager`.
     user_session_manager_.reset();
+    input_method_manager_.reset();
     session_manager_.reset();
     system_clock_.reset();
     multi_user_sign_in_policy_controller_.reset();
@@ -294,6 +355,53 @@ class ScreenLockerUnitTest : public testing::Test {
     ASSERT_TRUE(ProfileManager::GetActiveUserProfile() == user_profile_);
   }
 
+  // Creates a regular user session with `pin` configured in prefs, locks the
+  // screen, and installs a `CountingStubAuthenticator` expecting `password`.
+  void LockSessionWithPinAndPassword(const std::string& pin,
+                                     const std::string& password) {
+    CreateSessionForUser(/*is_public_account=*/false);
+
+    const user_manager::User* user =
+        fake_user_manager_->FindUser(test_account_id_);
+    ASSERT_TRUE(user);
+    quick_unlock::QuickUnlockStorage* quick_unlock_storage =
+        quick_unlock::QuickUnlockFactory::GetForUser(user);
+    ASSERT_TRUE(quick_unlock_storage);
+    quick_unlock_storage->MarkStrongAuth();
+    quick_unlock_storage->pin_storage_prefs()->SetPin(pin);
+
+    ScreenLockerController::Get().ShowLockScreen();
+    ASSERT_TRUE(base::test::RunUntil([] {
+      ScreenLocker* locker = ScreenLockerController::Get().screen_locker();
+      return locker && locker->locked();
+    }));
+    ScreenLocker* screen_locker = ScreenLockerController::Get().screen_locker();
+    ASSERT_TRUE(screen_locker);
+
+    UserContext expected_password_context(*user);
+    expected_password_context.SetKey(Key(password));
+    counting_authenticator_ = base::MakeRefCounted<CountingStubAuthenticator>(
+        screen_locker, expected_password_context);
+    authenticator_reset_.emplace(
+        screen_locker->SetAuthenticatorsForTesting(counting_authenticator_));
+  }
+
+  bool AuthenticateWithPin(const std::string& pin) {
+    const user_manager::User* user =
+        fake_user_manager_->FindUser(test_account_id_);
+    CHECK(user);
+    ScreenLocker* screen_locker = ScreenLockerController::Get().screen_locker();
+    CHECK(screen_locker);
+
+    auto pin_context = std::make_unique<UserContext>(*user);
+    pin_context->SetKey(Key(pin));
+    pin_context->SetIsUsingPin(true);
+    base::test::TestFuture<bool> auth_result;
+    screen_locker->Authenticate(std::move(pin_context),
+                                auth_result.GetCallback());
+    return auth_result.Get();
+  }
+
  protected:
   const AccountId test_account_id_ = AccountId::FromUserEmail(kFakeUsername);
 
@@ -342,6 +450,9 @@ class ScreenLockerUnitTest : public testing::Test {
       input_method_manager_;
   std::unique_ptr<UserAddingScreen> user_adding_screen_;
   std::unique_ptr<ScreenLockerController> screen_locker_controller_;
+  scoped_refptr<CountingStubAuthenticator> counting_authenticator_;
+  std::optional<base::WeakAutoReset<ScreenLocker, scoped_refptr<Authenticator>>>
+      authenticator_reset_;
 };
 
 // Chrome notifies Ash when screen is locked. Ash is responsible for suspending
@@ -391,6 +502,57 @@ TEST_F(ScreenLockerUnitTest, GetUsersToShowPublicAccount) {
   ScreenLockerController::Get().HideLockScreen();
   // Needed to perform internal cleanup scheduled in HideLockScreen()
   base::RunLoop().RunUntilIdle();
+}
+
+// Regression test for b/513495366: a failed Lock Screen PIN attempt must fail
+// directly and never fall back to password authentication via `Authenticator`.
+TEST_F(ScreenLockerUnitTest, WrongPinDoesNotFallBackToPassword) {
+  constexpr char kPassword[] = "654321";
+  constexpr char kPin[] = "123456";
+
+  ASSERT_NO_FATAL_FAILURE(LockSessionWithPinAndPassword(kPin, kPassword));
+  ScreenLocker* screen_locker = ScreenLockerController::Get().screen_locker();
+  RecordingAuthStatusConsumer status_consumer;
+  auto consumer_reset =
+      screen_locker->SetLoginStatusConsumerForTesting(&status_consumer);
+  base::HistogramTester histogram_tester;
+
+  // Submit the user's password as a PIN. Without a PIN->password fallback,
+  // this must fail without invoking password authentication.
+  ASSERT_FALSE(AuthenticateWithPin(kPassword));
+  EXPECT_EQ(counting_authenticator_->unlock_attempts(), 0);
+  EXPECT_EQ(status_consumer.last_failure(), AuthFailure::UNLOCK_FAILED);
+  EXPECT_EQ(status_consumer.success_count(), 0);
+  EXPECT_TRUE(screen_locker->locked());
+  // ScreenLocker::UnlockType::AUTH_PIN == 1.
+  histogram_tester.ExpectUniqueSample("ScreenLocker.AuthenticationFailure",
+                                      /*AUTH_PIN=*/1, 1);
+
+  // Submitting the correct PIN still unlocks without invoking password auth.
+  EXPECT_TRUE(AuthenticateWithPin(kPin));
+  EXPECT_EQ(counting_authenticator_->unlock_attempts(), 0);
+  EXPECT_EQ(status_consumer.success_count(), 1);
+  EXPECT_TRUE(base::test::RunUntil(
+      [] { return !ScreenLockerController::Get().screen_locker(); }));
+}
+
+// Verifies the Finch kill-switch restores legacy PIN-to-password fallback when
+// `kScreenLockerDisablePinToPasswordFallback` is disabled.
+TEST_F(ScreenLockerUnitTest,
+       WrongPinFallsBackToPasswordWhenKillSwitchDisabled) {
+  constexpr char kPassword[] = "654321";
+  constexpr char kPin[] = "123456";
+
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kScreenLockerDisablePinToPasswordFallback);
+
+  ASSERT_NO_FATAL_FAILURE(LockSessionWithPinAndPassword(kPin, kPassword));
+
+  EXPECT_TRUE(AuthenticateWithPin(kPassword));
+  EXPECT_EQ(counting_authenticator_->unlock_attempts(), 1);
+  EXPECT_TRUE(base::test::RunUntil(
+      [] { return !ScreenLockerController::Get().screen_locker(); }));
 }
 
 }  // namespace

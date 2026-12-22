@@ -13,6 +13,7 @@
 #include "ash/public/cpp/login_screen_model.h"
 #include "base/check_deref.h"
 #include "base/command_line.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/lazy_instance.h"
@@ -340,7 +341,6 @@ void ScreenLocker::Authenticate(std::unique_ptr<UserContext> user_context,
           std::move(user_context), *key, quick_unlock::Purpose::kUnlock,
           base::BindOnce(&ScreenLocker::OnPinAttemptDone,
                          weak_factory_.GetWeakPtr()));
-      // OnPinAttemptDone will call ContinueAuthenticate.
       return;
     }
   }
@@ -411,6 +411,21 @@ void ScreenLocker::OnChallengeResponseKeysPrepared(
 void ScreenLocker::OnPinAttemptDone(std::unique_ptr<UserContext> user_context,
                                     std::optional<AuthenticationError> error) {
   if (error.has_value()) {
+    if (base::FeatureList::IsEnabled(
+            features::kScreenLockerDisablePinToPasswordFallback)) {
+      // Do not fall back to password authentication on PIN failure. Password
+      // and PIN have separate UI modes, and retrying a failed PIN as a password
+      // silently consumes a PinWeaver password attempt.
+      const AuthFailure::FailureReason reason =
+          error->get_resolved_failure() != AuthFailure::NONE
+              ? error->get_resolved_failure()
+              : AuthFailure::UNLOCK_FAILED;
+      OnAuthFailure(AuthFailure(reason));
+      return;
+    }
+
+    // TODO(b/513495366): Remove legacy PIN-to-password fallback once
+    // kScreenLockerDisablePinToPasswordFallback has rolled out cleanly.
     // PIN authentication has failed; try submitting as a normal password.
     // Clear the label value so auth performer will look up the label for
     // the password factor.

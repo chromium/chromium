@@ -1278,6 +1278,13 @@ BASE_FEATURE(kFeatureManagementScanner, base::FEATURE_DISABLED_BY_DEFAULT);
 // Enable support for multiple scheduler configurations.
 BASE_FEATURE(kSchedulerConfiguration, base::FEATURE_DISABLED_BY_DEFAULT);
 
+// Kill-switch for disabling the legacy PIN-to-password fallback on the Lock
+// Screen. When enabled, a failed PIN attempt fails directly instead of
+// retrying against the password auth factor (which consumes a PinWeaver
+// password attempt). TODO(b/513495366): Remove once rolled out cleanly.
+BASE_FEATURE(kScreenLockerDisablePinToPasswordFallback,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Enables sea pen feature in the personalization app.
 BASE_FEATURE(kFeatureManagementSeaPen, base::FEATURE_DISABLED_BY_DEFAULT);
 

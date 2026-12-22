@@ -226,8 +226,7 @@ class ScreenLocker
   // operation.
   void AttemptUnlock(std::unique_ptr<UserContext> user_context);
 
-  // Called to continue authentication against cryptohome after the pin login
-  // check has completed.
+  // Posts a task to authenticate against cryptohome.
   void ContinueAuthenticate(std::unique_ptr<UserContext> user_context);
 
   // Periodically called to see if PIN and fingerprint are still available for

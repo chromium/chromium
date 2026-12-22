@@ -7,6 +7,9 @@
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/login_screen_test_api.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
+#include "chrome/browser/ash/login/lock/screen_locker.h"
+#include "chrome/browser/ash/login/lock/screen_locker_controller.h"
 #include "chrome/browser/ash/login/lock/screen_locker_tester.h"
 #include "chrome/browser/ash/login/login_manager_test.h"
 #include "chrome/browser/ash/login/test/cryptohome_mixin.h"
@@ -14,6 +17,9 @@
 #include "chrome/browser/ash/login/test/login_manager_mixin.h"
 #include "chrome/browser/ash/policy/core/device_policy_cros_browser_test.h"
 #include "chrome/browser/ui/ash/login/user_adding_screen.h"
+#include "chromeos/ash/components/dbus/userdataauth/fake_userdataauth_client.h"
+#include "chromeos/ash/components/login/auth/auth_status_consumer.h"
+#include "chromeos/ash/components/login/auth/public/auth_failure.h"
 #include "chromeos/ash/components/settings/cros_settings_names.h"
 #include "components/session_manager/core/session.h"
 #include "components/session_manager/core/session_manager.h"
@@ -334,6 +340,83 @@ IN_PROC_BROWSER_TEST_F(LockScreenPinOnlyTest, UnlockWithWrongPin) {
   // Unlock with a bad pin.
   LoginScreenTestApi::SubmitPin(test_account_id, "000000");
   EXPECT_TRUE(locker_tester.IsLocked());
+}
+
+class AuthFailureWaiter : public AuthStatusConsumer {
+ public:
+  void OnAuthFailure(const AuthFailure& error) override {
+    failure_future_.SetValue(error.reason());
+  }
+  void OnAuthSuccess(const UserContext& user_context) override {
+    ADD_FAILURE() << "Unexpected authentication success";
+    failure_future_.SetValue(AuthFailure::NONE);
+  }
+
+  AuthFailure::FailureReason Wait() { return failure_future_.Take(); }
+
+ private:
+  base::test::TestFuture<AuthFailure::FailureReason> failure_future_;
+};
+
+class LockScreenPasswordAndPinTest : public LockScreenBaseTest {
+ public:
+  static constexpr char kNumericPassword[] = "654321";
+
+  LockScreenPasswordAndPinTest()
+      : LockScreenBaseTest({LoginManagerMixin::TestUserInfo{
+            LoginManagerMixin::CreateConsumerAccountId(1),
+            test::UserAuthConfig::Create(
+                {AshAuthFactor::kGaiaPassword, AshAuthFactor::kCryptohomePin})
+                .WithOnlinePassword(kNumericPassword)}}) {
+    FakeUserDataAuthClient::TestApi::Get()
+        ->set_supports_low_entropy_credentials(true);
+  }
+
+  void SetUpOnMainThread() override {
+    FakeUserDataAuthClient::TestApi::Get()->set_enable_auth_check(true);
+    LockScreenBaseTest::SetUpOnMainThread();
+  }
+};
+
+// Regression test for b/513495366: a failed cryptohome PIN attempt on the Lock
+// Screen must not silently retry against the user's password auth factor.
+IN_PROC_BROWSER_TEST_F(LockScreenPasswordAndPinTest,
+                       WrongPinDoesNotFallBackToPassword) {
+  const AccountId test_account_id = login_manager_.users().front().account_id;
+  LoginUserWithDbusClient(test_account_id, kNumericPassword);
+
+  ScreenLockerTester locker_tester;
+  locker_tester.Lock();
+
+  {
+    ScreenLocker* screen_locker = ScreenLockerController::Get().screen_locker();
+    ASSERT_TRUE(screen_locker);
+    AuthFailureWaiter failure_waiter;
+    auto consumer_reset =
+        screen_locker->SetLoginStatusConsumerForTesting(&failure_waiter);
+
+    // Submit the user's password digits while in PIN mode. Without a legacy
+    // PIN->password fallback, this must fail without attempting password auth.
+    LoginScreenTestApi::SubmitPin(test_account_id, kNumericPassword);
+    ASSERT_EQ(failure_waiter.Wait(), AuthFailure::UNLOCK_FAILED);
+  }
+
+  EXPECT_TRUE(locker_tester.IsLocked());
+  ASSERT_TRUE(
+      FakeUserDataAuthClient::Get()
+          ->WasCalled<
+              FakeUserDataAuthClient::Operation::kAuthenticateAuthFactor>());
+  const auto& last_request =
+      FakeUserDataAuthClient::Get()
+          ->GetLastRequest<
+              FakeUserDataAuthClient::Operation::kAuthenticateAuthFactor>();
+  EXPECT_TRUE(last_request.auth_input().has_pin_input());
+  EXPECT_FALSE(last_request.auth_input().has_password_input());
+
+  // Submitting the correct PIN still unlocks.
+  LoginScreenTestApi::SubmitPin(test_account_id, test::kAuthPin);
+  locker_tester.WaitForUnlock();
+  EXPECT_FALSE(locker_tester.IsLocked());
 }
 
 }  // namespace
