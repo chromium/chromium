@@ -48,4 +48,13 @@ class BookmarkNode;
 
 @end
 
+namespace AppleScript {
+
+// Returns the loaded BookmarkModel for the last active profile, or nullptr if
+// no profile is available or the bookmark model is missing or not yet loaded
+// (setting the corresponding AppleScript error on the current script command).
+bookmarks::BookmarkModel* GetLoadedBookmarkModel();
+
+}  // namespace AppleScript
+
 #endif  // CHROME_BROWSER_UI_COCOA_APPLESCRIPT_BOOKMARK_NODE_APPLESCRIPT_H_

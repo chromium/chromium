@@ -7,12 +7,19 @@
 
 #include <utility>
 
-#import "base/apple/foundation_util.h"
+#include "base/apple/foundation_util.h"
+#import "base/apple/scoped_objc_class_swizzler.h"
+#import "chrome/browser/app_controller_mac.h"
+#include "chrome/browser/bookmarks/bookmark_model_factory.h"
+#include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/browser/profiles/profile_manager.h"
+#include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
+#import "chrome/browser/ui/cocoa/applescript/bookmark_node_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #include "chrome/browser/ui/cocoa/applescript/error_applescript.h"
@@ -23,8 +30,25 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "content/public/test/browser_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#import "testing/gtest_mac.h"
+#include "testing/gtest_mac.h"
 #include "ui/gfx/geometry/rect.h"
+
+@interface AppController (BrowserCrApplicationAppleScriptTestProfileOverride)
+- (Profile*)testBrowserCrApp_nullLastProfile;
+- (Profile*)testBrowserCrApp_systemLastProfile;
+@end
+
+@implementation
+    AppController (BrowserCrApplicationAppleScriptTestProfileOverride)
+- (Profile*)testBrowserCrApp_nullLastProfile {
+  return nullptr;
+}
+
+- (Profile*)testBrowserCrApp_systemLastProfile {
+  return g_browser_process->profile_manager()->GetProfileByPath(
+      ProfileManager::GetSystemProfilePath());
+}
+@end
 
 using BrowserCrApplicationAppleScriptTest = InProcessBrowserTest;
 
@@ -146,4 +170,62 @@ IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest, BookmarkFolders) {
   BookmarkFolderAppleScript* bookmarks_bar =
       base::apple::ObjCCast<BookmarkFolderAppleScript>([NSApp bookmarksBar]);
   EXPECT_NSEQ(@"Bookmarks Bar", bookmarks_bar.title);
+}
+
+// Accessing root bookmark folders when no profile or no BookmarkModel is
+// available must set the appropriate error and return empty/nil without
+// crashing or throwing NSInvalidArgumentException.
+IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest,
+                       BookmarkFoldersWhenProfileOrModelUnavailable) {
+  auto verify_unavailable = [](AppleScript::Error expected_error) {
+    {
+      NSScriptCommand* command = [[NSScriptCommand alloc] init];
+      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
+      EXPECT_EQ(nullptr, AppleScript::GetLoadedBookmarkModel());
+      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
+    }
+    {
+      NSScriptCommand* command = [[NSScriptCommand alloc] init];
+      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
+      EXPECT_EQ(nil, [NSApp otherBookmarks]);
+      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
+    }
+    {
+      NSScriptCommand* command = [[NSScriptCommand alloc] init];
+      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
+      EXPECT_EQ(nil, [NSApp bookmarksBar]);
+      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
+    }
+    {
+      NSScriptCommand* command = [[NSScriptCommand alloc] init];
+      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
+      NSArray<BookmarkFolderAppleScript*>* folders = [NSApp bookmarkFolders];
+      ASSERT_TRUE(folders);
+      EXPECT_EQ(0U, folders.count);
+      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
+    }
+  };
+
+  // Null lastProfile -> Error::kGetProfile.
+  {
+    base::apple::ScopedObjCClassSwizzler swizzler(
+        [AppController class], @selector(lastProfile),
+        @selector(testBrowserCrApp_nullLastProfile));
+    verify_unavailable(AppleScript::Error::kGetProfile);
+  }
+
+  // System profile has no BookmarkModel -> Error::kBookmarkModelLoad.
+  {
+    ProfileManager* profile_manager = g_browser_process->profile_manager();
+    ASSERT_TRUE(profile_manager);
+    Profile& system_profile = profiles::testing::CreateProfileSync(
+        profile_manager, ProfileManager::GetSystemProfilePath());
+    ASSERT_EQ(nullptr,
+              BookmarkModelFactory::GetForBrowserContext(&system_profile));
+
+    base::apple::ScopedObjCClassSwizzler swizzler(
+        [AppController class], @selector(lastProfile),
+        @selector(testBrowserCrApp_systemLastProfile));
+    verify_unavailable(AppleScript::Error::kBookmarkModelLoad);
+  }
 }

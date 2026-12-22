@@ -271,6 +271,100 @@ IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest,
   }
 }
 
+// Inserting at `index == count` appends cleanly without reading out of bounds.
+IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, InsertAtEndIndex) {
+  BookmarkFolderAppleScript* folder = [[BookmarkFolderAppleScript alloc] init];
+  folder.title = @"EndFolder";
+  [bookmark_bar_ insertInBookmarkFolders:folder atIndex:2];
+  ASSERT_EQ(3U, bookmark_bar_.bookmarkFolders.count);
+  EXPECT_NSEQ(@"EndFolder", bookmark_bar_.bookmarkFolders[2].title);
+
+  BookmarkItemAppleScript* item = [[BookmarkItemAppleScript alloc] init];
+  item.title = @"EndItem";
+  item.URL = @"https://example.com/";
+  [bookmark_bar_ insertInBookmarkItems:item atIndex:3];
+  ASSERT_EQ(4U, bookmark_bar_.bookmarkItems.count);
+  EXPECT_NSEQ(@"EndItem", bookmark_bar_.bookmarkItems[3].title);
+}
+
+// Out-of-bounds indices set Error::kWrongIndex instead of reading out of
+// bounds.
+IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest, OutOfBoundsIndex) {
+  {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+    BookmarkFolderAppleScript* folder =
+        [[BookmarkFolderAppleScript alloc] init];
+    folder.title = @"OOBFolder";
+    [bookmark_bar_ insertInBookmarkFolders:folder atIndex:3];
+    EXPECT_EQ(std::to_underlying(Error::kWrongIndex),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(2U, bookmark_bar_.bookmarkFolders.count);
+  }
+
+  {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+    [bookmark_bar_ removeFromBookmarkFoldersAtIndex:2];
+    EXPECT_EQ(std::to_underlying(Error::kWrongIndex),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(2U, bookmark_bar_.bookmarkFolders.count);
+  }
+
+  {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+    BookmarkItemAppleScript* item = [[BookmarkItemAppleScript alloc] init];
+    item.title = @"OOBItem";
+    item.URL = @"https://example.com/";
+    [bookmark_bar_ insertInBookmarkItems:item atIndex:4];
+    EXPECT_EQ(std::to_underlying(Error::kWrongIndex),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(3U, bookmark_bar_.bookmarkItems.count);
+  }
+
+  {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+
+    [bookmark_bar_ removeFromBookmarkItemsAtIndex:3];
+    EXPECT_EQ(std::to_underlying(Error::kWrongIndex),
+              fake_script_command.scriptErrorNumber);
+    EXPECT_EQ(3U, bookmark_bar_.bookmarkItems.count);
+  }
+}
+
+// Operating on a stale/deleted BookmarkFolderAppleScript (whose bookmarkNode
+// is null) must not crash.
+IN_PROC_BROWSER_TEST_F(BookmarkFolderAppleScriptTest,
+                       DeletedFolderDoesNotCrash) {
+  BookmarkFolderAppleScript* deleted_folder = bookmark_bar_.bookmarkFolders[0];
+  [bookmark_bar_ removeFromBookmarkFoldersAtIndex:0];
+  ASSERT_EQ(nullptr, deleted_folder.bookmarkNode);
+
+  EXPECT_EQ(0U, deleted_folder.bookmarkFolders.count);
+  EXPECT_EQ(0U, deleted_folder.bookmarkItems.count);
+
+  BookmarkFolderAppleScript* sub_folder =
+      [[BookmarkFolderAppleScript alloc] init];
+  sub_folder.title = @"Sub";
+  [deleted_folder insertInBookmarkFolders:sub_folder];
+  [deleted_folder insertInBookmarkFolders:sub_folder atIndex:0];
+  [deleted_folder removeFromBookmarkFoldersAtIndex:0];
+
+  BookmarkItemAppleScript* sub_item = [[BookmarkItemAppleScript alloc] init];
+  sub_item.title = @"Item";
+  sub_item.URL = @"https://example.com/";
+  [deleted_folder insertInBookmarkItems:sub_item];
+  [deleted_folder insertInBookmarkItems:sub_item atIndex:0];
+  [deleted_folder removeFromBookmarkItemsAtIndex:0];
+
+  EXPECT_EQ(1U, bookmark_bar_.bookmarkFolders.count);
+  EXPECT_EQ(3U, bookmark_bar_.bookmarkItems.count);
+}
 }  // namespace
 
 }  // namespace AppleScript

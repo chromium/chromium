@@ -8,7 +8,9 @@
 
 #include <utility>
 
+#import "base/apple/scoped_objc_class_swizzler.h"
 #include "base/strings/sys_string_conversions.h"
+#import "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/profiles/profile.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_applescript_test_utils.h"
@@ -21,6 +23,16 @@
 #include "url/gurl.h"
 
 using BookmarkItemAppleScriptTest = BookmarkAppleScriptTest;
+
+@interface AppController (BookmarkItemAppleScriptTestNullProfile)
+- (Profile*)testBookmarkItem_nullLastProfile;
+@end
+
+@implementation AppController (BookmarkItemAppleScriptTestNullProfile)
+- (Profile*)testBookmarkItem_nullLastProfile {
+  return nullptr;
+}
+@end
 
 namespace AppleScript {
 
@@ -70,6 +82,45 @@ IN_PROC_BROWSER_TEST_F(BookmarkItemAppleScriptTest, GetAndSetJavascriptURL) {
   item1.URL = @"javascript:alert('hi');";
   EXPECT_EQ(GURL("javascript:alert('hi');"),
             GURL(base::SysNSStringToUTF8(item1.URL)));
+}
+
+// Accessing or mutating a bookmark node when `lastProfile` is null must report
+// Error::kGetProfile instead of crashing.
+IN_PROC_BROWSER_TEST_F(BookmarkItemAppleScriptTest,
+                       NullLastProfileDoesNotCrash) {
+  BookmarkItemAppleScript* item1 = bookmark_bar_.bookmarkItems[0];
+  ASSERT_TRUE(item1);
+
+  base::apple::ScopedObjCClassSwizzler swizzler(
+      [AppController class], @selector(lastProfile),
+      @selector(testBookmarkItem_nullLastProfile));
+
+  auto expect_get_profile_error = [](void (^block)()) {
+    NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
+    ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
+    block();
+    EXPECT_EQ(std::to_underlying(Error::kGetProfile),
+              fake_script_command.scriptErrorNumber);
+  };
+
+  expect_get_profile_error(^{
+    EXPECT_EQ(nullptr, item1.bookmarkModel);
+  });
+  expect_get_profile_error(^{
+    EXPECT_EQ(nullptr, item1.bookmarkNode);
+  });
+  expect_get_profile_error(^{
+    EXPECT_EQ(nil, item1.index);
+  });
+  expect_get_profile_error(^{
+    item1.URL = @"https://example.com/";
+  });
+  expect_get_profile_error(^{
+    item1.URL = @"javascript:alert('hi');";
+  });
+  expect_get_profile_error(^{
+    item1.title = @"New Title";
+  });
 }
 
 }  // namespace
