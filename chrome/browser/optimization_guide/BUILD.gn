@@ -46,10 +46,7 @@ source_set("optimization_guide") {
     "//ui/webui",
   ]
   if (is_android) {
-    public_deps += [
-      "//chrome/browser/bookmarks/android",
-      "//chrome/browser/optimization_guide/android:jni_headers",
-    ]
+    public_deps += [ "//chrome/browser/optimization_guide/android:jni_headers" ]
   }
 }
 

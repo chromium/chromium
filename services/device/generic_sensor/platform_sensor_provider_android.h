@@ -31,16 +31,12 @@ class PlatformSensorProviderAndroid : public PlatformSensorProvider {
                             CreateSensorCallback callback) override;
 
  private:
-  void CreateGravitySensor(JNIEnv* env,
-                           CreateSensorCallback callback);
-  void CreateLinearAccelerationSensor(JNIEnv* env,
-                                      CreateSensorCallback callback);
+  void CreateGravitySensor(CreateSensorCallback callback);
+  void CreateLinearAccelerationSensor(CreateSensorCallback callback);
   void CreateAbsoluteOrientationEulerAnglesSensor(
       JNIEnv* env,
       CreateSensorCallback callback);
-  void CreateAbsoluteOrientationQuaternionSensor(
-      JNIEnv* env,
-      CreateSensorCallback callback);
+  void CreateAbsoluteOrientationQuaternionSensor(CreateSensorCallback callback);
   void CreateRelativeOrientationEulerAnglesSensor(
       JNIEnv* env,
       CreateSensorCallback callback);

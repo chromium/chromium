@@ -22,7 +22,6 @@ import org.jni_zero.JniTypeToken;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.ContextUtils;
-import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.Nullable;
@@ -156,13 +155,6 @@ class VolumeControl {
 
     // Mapping from Cast's AudioContentType to their respective Settings instance.
     private final SparseArray<Settings> mSettings;
-
-    @CalledByNative
-    private static boolean isSingleVolumeDevice() {
-        // Android TV devices map all stream types to STREAM_MUSIC, so they functionally have only
-        // one volume stream.
-        return DeviceInfo.isTV();
-    }
 
     /** Construction */
     @CalledByNative

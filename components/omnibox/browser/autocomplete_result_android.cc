@@ -24,7 +24,6 @@
 
 using base::android::ToJavaBooleanArray;
 using base::android::ToJavaByteArray;
-using base::android::ToJavaIntArray;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
@@ -100,9 +99,6 @@ AutocompleteResult::GetOrCreateJavaObject(
   if (java_result_)
     return ScopedJavaLocalRef<JAutocompleteResult>(java_result_);
 
-  const size_t groups_count = suggestion_groups_map().size();
-
-  std::vector<int> group_ids(groups_count);
   omnibox::GroupsInfo groups_info;
   std::string serialized_groups_info;
 
@@ -113,9 +109,6 @@ AutocompleteResult::GetOrCreateJavaObject(
   if (!groups_info.SerializeToString(&serialized_groups_info)) {
     serialized_groups_info.clear();
   }
-
-  ScopedJavaLocalRef<JArray<int32_t>> j_group_ids =
-      ToJavaIntArray(env, group_ids);
 
   java_result_ = AutocompleteResultJni::fromNative(
       env, reinterpret_cast<intptr_t>(this),

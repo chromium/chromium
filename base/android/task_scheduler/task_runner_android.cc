@@ -91,9 +91,8 @@ static int64_t JNI_TaskRunnerImpl_Init(int32_t task_runner_type,
   return reinterpret_cast<intptr_t>(task_runner);
 }
 
-TaskRunnerAndroid::TaskRunnerAndroid(scoped_refptr<TaskRunner> task_runner,
-                                     TaskRunnerType type)
-    : task_runner_(std::move(task_runner)), type_(type) {}
+TaskRunnerAndroid::TaskRunnerAndroid(scoped_refptr<TaskRunner> task_runner)
+    : task_runner_(std::move(task_runner)) {}
 
 TaskRunnerAndroid::~TaskRunnerAndroid() = default;
 
@@ -186,8 +185,7 @@ std::unique_ptr<TaskRunnerAndroid> TaskRunnerAndroid::Create(
     task_runner = GetUiThreadTaskRunnerCallback().Run(
         static_cast<::TaskTraits>(j_task_traits));
   }
-  return std::make_unique<TaskRunnerAndroid>(
-      task_runner, static_cast<TaskRunnerType>(task_runner_type));
+  return std::make_unique<TaskRunnerAndroid>(std::move(task_runner));
 }
 
 // static

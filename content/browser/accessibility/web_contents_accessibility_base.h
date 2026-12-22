@@ -150,16 +150,10 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
       JNIEnv* env);
 
   void SetAllowImageDescriptions(bool allow_image_descriptions);
-  void SetPasswordRules(JNIEnv* env,
-                        bool should_respect_displayed_password_text,
-                        bool should_expost_password_text);
 
   // Tree methods.
   int32_t GetRootId();
-  size_t GetAccessibilityTreeSizeForExperiment(JNIEnv* env);
   bool IsNodeValid(int32_t id);
-
-  void HitTest(JNIEnv* env, int32_t x, int32_t y);
 
   // Methods to get information about a specific node.
   bool IsEditableText(int32_t id);

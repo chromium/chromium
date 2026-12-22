@@ -1588,13 +1588,6 @@ bool WebContentsAccessibilityBase::IsNodeValid(int32_t unique_id) {
   return GetAXFromUniqueID(unique_id) != nullptr;
 }
 
-void WebContentsAccessibilityBase::HitTest(JNIEnv* env, int32_t x, int32_t y) {
-  if (BrowserAccessibilityManagerAndroid* root_manager =
-          GetRootBrowserAccessibilityManager()) {
-    root_manager->HitTest(gfx::Point(x, y), /*request_id=*/0);
-  }
-}
-
 bool WebContentsAccessibilityBase::IsEditableText(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {

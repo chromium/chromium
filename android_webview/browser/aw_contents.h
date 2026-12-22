@@ -152,7 +152,6 @@ class AwContents : public FindHelper::Listener,
   void SetCompositorFrameConsumer(int64_t compositor_frame_consumer);
   jni_zero::ScopedJavaLocalRef<JAwRenderProcess> GetRenderProcess();
   jni_zero::ScopedJavaLocalRef<JAwContents> GetJavaObject();
-  bool GetShouldDownloadFaviconsOnNavigation(JNIEnv* env);
   void DocumentHasImages(jni_zero::JavaRef<JMessage> message);
   // Delivers a SharedArrayBuffer message from the embedding application to the
   // main frame's document. This exists separately from

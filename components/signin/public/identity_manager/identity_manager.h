@@ -572,8 +572,6 @@ class IdentityManager : public KeyedService,
   jni_zero::ScopedJavaLocalRef<JIdentityMutator> GetIdentityMutatorJavaObject();
 
   // Overloads for calls from java:
-  bool HasPrimaryAccount(JNIEnv* env) const;
-
   jni_zero::ScopedJavaLocalRef<JAccountInfo> GetPrimaryAccountInfo(
       JNIEnv* env) const;
 

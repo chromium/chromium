@@ -277,11 +277,6 @@ bool OnscreenContentProviderAndroid::ShouldCapture(const GURL& url) {
                                   ConvertUTF8ToJavaString(env, url.spec()));
 }
 
-ScopedJavaLocalRef<JOnscreenContentProvider>
-OnscreenContentProviderAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<JOnscreenContentProvider>(java_ref_);
-}
-
 void OnscreenContentProviderAndroid::OnWebContentsChanged(
     JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =

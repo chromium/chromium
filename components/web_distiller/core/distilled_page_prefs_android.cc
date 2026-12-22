@@ -55,10 +55,6 @@ void DistilledPagePrefsAndroid::SetUserPrefFontScaling(float scaling) {
   distilled_page_prefs_->SetUserPrefFontScaling(scaling);
 }
 
-void DistilledPagePrefsAndroid::SetDefaultFontScaling(float scaling) {
-  distilled_page_prefs_->SetDefaultFontScaling(scaling);
-}
-
 float DistilledPagePrefsAndroid::GetFontScaling() {
   return distilled_page_prefs_->GetFontScaling();
 }

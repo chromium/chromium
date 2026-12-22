@@ -29,23 +29,13 @@
 namespace chromecast {
 namespace media {
 
-namespace {
-
-bool IsSingleVolumeDevice() {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  return VolumeControlJni::isSingleVolumeDevice(env);
-}
-
-}  // namespace
-
 VolumeControlAndroid& GetVolumeControl() {
   static base::NoDestructor<VolumeControlAndroid> volume_control;
   return *volume_control;
 }
 
 VolumeControlAndroid::VolumeControlAndroid()
-    : is_single_volume_(IsSingleVolumeDevice()),
-      thread_("VolumeControl"),
+    : thread_("VolumeControl"),
       initialize_complete_event_(
           base::WaitableEvent::ResetPolicy::MANUAL,
           base::WaitableEvent::InitialState::NOT_SIGNALED) {

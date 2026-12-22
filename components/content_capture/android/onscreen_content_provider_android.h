@@ -43,8 +43,6 @@ class OnscreenContentProviderAndroid : public ContentCaptureConsumer {
   void ClearContentCaptureMetadata() override;
   bool ShouldCapture(const GURL& url) override;
 
-  jni_zero::ScopedJavaLocalRef<JOnscreenContentProvider> GetJavaObject();
-
   void OnWebContentsChanged(jni_zero::JavaRef<JWebContents> jweb_contents);
 
  private:

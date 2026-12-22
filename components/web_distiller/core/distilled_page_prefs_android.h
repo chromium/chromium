@@ -34,7 +34,6 @@ class DistilledPagePrefsAndroid {
   void SetDefaultTheme(int32_t theme);
   int32_t GetTheme();
   void SetUserPrefFontScaling(float scaling);
-  void SetDefaultFontScaling(float scaling);
   float GetFontScaling();
   void SetLinksEnabled(bool enabled);
   bool GetLinksEnabled();
