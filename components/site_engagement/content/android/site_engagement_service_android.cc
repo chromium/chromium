@@ -19,7 +19,7 @@ namespace site_engagement {
 using jni_zero::JavaRef;
 
 // static
-const jni_zero::ScopedJavaGlobalRef<jobject>&
+const jni_zero::ScopedJavaGlobalRef<JSiteEngagementService>&
 SiteEngagementServiceAndroid::GetOrCreate(JNIEnv* env,
                                           SiteEngagementService* service) {
   SiteEngagementServiceAndroid* android_service = service->GetAndroidService();
@@ -36,13 +36,12 @@ SiteEngagementServiceAndroid::SiteEngagementServiceAndroid(
     JNIEnv* env,
     SiteEngagementService* service)
     : service_(service) {
-  java_service_.Reset(Java_SiteEngagementService_create(
-      env, reinterpret_cast<uintptr_t>(this)));
+  java_service_.Reset(
+      SiteEngagementServiceJni::create(env, reinterpret_cast<uintptr_t>(this)));
 }
 
 SiteEngagementServiceAndroid::~SiteEngagementServiceAndroid() {
-  Java_SiteEngagementService_onNativeDestroyed(jni_zero::AttachCurrentThread(),
-                                               java_service_);
+  java_service_->onNativeDestroyed(jni_zero::AttachCurrentThread());
   java_service_.Reset();
 }
 
@@ -55,11 +54,11 @@ void SiteEngagementServiceAndroid::ResetBaseScoreForURL(const std::string& url,
   service_->ResetBaseScoreForURL(GURL(url), score);
 }
 
-static void JNI_SiteEngagementService_SetParamValuesForTesting(JNIEnv* env) {
+static void JNI_SiteEngagementService_SetParamValuesForTesting() {
   SiteEngagementScore::SetParamValuesForTesting();
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JSiteEngagementService>
 JNI_SiteEngagementService_SiteEngagementServiceForBrowserContext(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jhandle) {
@@ -67,7 +66,7 @@ JNI_SiteEngagementService_SiteEngagementServiceForBrowserContext(
       content::BrowserContextFromJavaHandle(jhandle));
   DCHECK(service);
 
-  return jni_zero::ScopedJavaLocalRef<jobject>(
+  return jni_zero::ScopedJavaLocalRef<JSiteEngagementService>(
       SiteEngagementServiceAndroid::GetOrCreate(env, service));
 }
 

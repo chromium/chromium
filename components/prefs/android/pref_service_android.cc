@@ -47,7 +47,7 @@ PrefServiceAndroid::PrefServiceAndroid(PrefService* pref_service)
 
 PrefServiceAndroid::~PrefServiceAndroid() {
   if (java_ref_) {
-    Java_PrefService_clearNativePtr(AttachCurrentThread(), java_ref_);
+    java_ref_->clearNativePtr(AttachCurrentThread());
     java_ref_.Reset();
   }
 }
@@ -61,7 +61,7 @@ PrefService* PrefServiceAndroid::FromPrefServiceAndroid(
 
   PrefServiceAndroid* pref_service_android =
       reinterpret_cast<PrefServiceAndroid*>(
-          Java_PrefService_getNativePointer(AttachCurrentThread(), obj));
+          obj->getNativePointer(AttachCurrentThread()));
   if (!pref_service_android) {
     return nullptr;
   }
@@ -72,7 +72,7 @@ ScopedJavaLocalRef<JPrefService> PrefServiceAndroid::GetJavaObject() {
   JNIEnv* env = AttachCurrentThread();
   if (!java_ref_) {
     java_ref_.Reset(
-        Java_PrefService_create(env, reinterpret_cast<intptr_t>(this)));
+        PrefServiceJni::create(env, reinterpret_cast<intptr_t>(this)));
   }
   return ScopedJavaLocalRef<JPrefService>(java_ref_);
 }

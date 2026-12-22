@@ -38,6 +38,9 @@ specific_include_rules = {
     "+components/viz/service/service_jni_headers/ExternalBeginFrameSourceAndroid_jni.h",
     "+perfetto/tracing/track_event.h",
   ],
+  "external_begin_frame_source_android.h": [
+    "+components/viz/service/service_jni_headers/ExternalBeginFrameSourceAndroid_shared_jni.h",
+  ],
   "external_begin_frame_source_mac.h": [
     "+ui/display/mac/display_link_mac.h",
     "+ui/display/types/display_constants.h",

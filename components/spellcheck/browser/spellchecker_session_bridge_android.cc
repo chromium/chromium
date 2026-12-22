@@ -64,7 +64,7 @@ void SpellCheckerSessionBridge::RequestTextCheck(
   // suggestion menu from the Clank side when we are sure that the Android
   // input methods have enough information to render an alternative menu.
   if (java_object_.is_null()) {
-    java_object_.Reset(Java_SpellCheckerSessionBridge_create(
+    java_object_.Reset(SpellCheckerSessionBridgeJni::create(
         jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
         base::FeatureList::IsEnabled(spellcheck::kAndroidGrammarCheck),
         /* allowHideSuggestionMenuAttribute= */
@@ -87,18 +87,18 @@ void SpellCheckerSessionBridge::RequestTextCheck(
   active_request_ = std::move(incoming_request);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SpellCheckerSessionBridge_requestTextCheck(
-      env, java_object_, base::android::ConvertUTF16ToJavaString(env, text),
+  java_object_->requestTextCheck(
+      env, base::android::ConvertUTF16ToJavaString(env, text),
       spelling_markers);
 }
 
 void SpellCheckerSessionBridge::ProcessSpellCheckResults(
     JNIEnv* env,
-    JavaRef<jintArray> offset_array,
-    JavaRef<jintArray> length_array,
+    JavaRef<JArray<int32_t>> offset_array,
+    JavaRef<JArray<int32_t>> length_array,
     JavaRef<JArray<JArray<jstring>>> suggestions_array,
-    JavaRef<jintArray> spellcheck_result_decorations_array,
-    JavaRef<jbooleanArray> hide_suggestion_menu_booleans_array) {
+    JavaRef<JArray<int32_t>> spellcheck_result_decorations_array,
+    JavaRef<JArray<bool>> hide_suggestion_menu_booleans_array) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   std::vector<int> offsets;
   std::vector<int> lengths;
@@ -129,8 +129,8 @@ void SpellCheckerSessionBridge::ProcessSpellCheckResults(
 
   active_request_ = std::move(pending_request_);
   if (active_request_) {
-    Java_SpellCheckerSessionBridge_requestTextCheck(
-        env, java_object_,
+    java_object_->requestTextCheck(
+        env,
         base::android::ConvertUTF16ToJavaString(env, active_request_->text_),
         active_request_->spelling_markers_);
   }
@@ -145,8 +145,7 @@ void SpellCheckerSessionBridge::DisconnectSession() {
   pending_request_.reset();
 
   if (!java_object_.is_null()) {
-    Java_SpellCheckerSessionBridge_disconnect(jni_zero::AttachCurrentThread(),
-                                              java_object_);
+    java_object_->disconnect(jni_zero::AttachCurrentThread());
     java_object_.Reset();
   }
 }
@@ -173,7 +172,7 @@ ToJniTrait<JSpellingMarker, spellcheck::SpellingMarker>::Convert(
     JNIEnv* env,
     const spellcheck::SpellingMarker& spelling_marker) {
   ScopedJavaLocalRef<JSpellingMarker> j_spelling_marker =
-      Java_SpellCheckerSessionBridge_createSpellingMarker(
+      SpellCheckerSessionBridgeJni::createSpellingMarker(
           env, spelling_marker.start, spelling_marker.end,
           spelling_marker.marker_type);
   if (j_spelling_marker.is_null()) {

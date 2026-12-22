@@ -5,7 +5,7 @@
 #ifndef COMPONENTS_VIZ_SERVICE_FRAME_SINKS_EXTERNAL_BEGIN_FRAME_SOURCE_ANDROID_H_
 #define COMPONENTS_VIZ_SERVICE_FRAME_SINKS_EXTERNAL_BEGIN_FRAME_SOURCE_ANDROID_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <optional>
@@ -13,6 +13,7 @@
 #include "base/time/time.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
+#include "components/viz/service/service_jni_headers/ExternalBeginFrameSourceAndroid_shared_jni.h"
 #include "components/viz/service/viz_service_export.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -153,7 +154,7 @@ class VIZ_SERVICE_EXPORT ExternalBeginFrameSourceAndroid
 
   ~ExternalBeginFrameSourceAndroid() override;
 
-  void OnVSync(JNIEnv* env, int64_t time_micros, int64_t period_micros);
+  void OnVSync(int64_t time_micros, int64_t period_micros);
   void UpdateRefreshRate(float refresh_rate) override;
   void SetSupportedRefreshRates(
       const base::flat_map<base::TimeDelta, float>& supported_rates) override;
@@ -173,7 +174,7 @@ class VIZ_SERVICE_EXPORT ExternalBeginFrameSourceAndroid
                    int vsync_subsampling_factor = 1);
 
   std::unique_ptr<AChoreographerImpl> achoreographer_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_object_;
+  jni_zero::ScopedJavaGlobalRef<JExternalBeginFrameSourceAndroid> j_object_;
   BeginFrameArgsGenerator begin_frame_args_generator_;
 };
 

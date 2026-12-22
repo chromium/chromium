@@ -696,8 +696,10 @@ bool InputManager::ReturnInputBackToBrowser() {
               env,
               receiver_data_->browser_input_token().a_input_transfer_token())));
 
-  return static_cast<bool>(Java_InputTransferHandlerViz_transferInput(
-      env, viz_input_token_java, browser_input_token_java));
+  // AInputTransferToken_toJava returns an untyped NDK jobject.
+  return InputTransferHandlerVizJni::transferInput(
+      env, viz_input_token_java.As<JInputTransferToken>(),
+      browser_input_token_java.As<JInputTransferToken>());
 #endif  // BUILDFLAG(IS_ANDROID)
 
   // `ReturnInputBackToBrowser` is only being called from Android specific

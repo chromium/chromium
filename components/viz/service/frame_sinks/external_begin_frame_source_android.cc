@@ -783,7 +783,7 @@ ExternalBeginFrameSourceAndroid::ExternalBeginFrameSourceAndroid(
     }
   }
   if (!achoreographer_) {
-    j_object_ = Java_ExternalBeginFrameSourceAndroid_Constructor(
+    j_object_ = ExternalBeginFrameSourceAndroidJni::New(
         jni_zero::AttachCurrentThread(), reinterpret_cast<int64_t>(this),
         refresh_rate);
   }
@@ -793,8 +793,7 @@ ExternalBeginFrameSourceAndroid::~ExternalBeginFrameSourceAndroid() {
   SetEnabled(false);
 }
 
-void ExternalBeginFrameSourceAndroid::OnVSync(JNIEnv* env,
-                                              int64_t time_micros,
+void ExternalBeginFrameSourceAndroid::OnVSync(int64_t time_micros,
                                               int64_t period_micros) {
   OnVSyncImpl(time_micros * 1000, base::Microseconds(period_micros),
               PossibleDeadlines(),
@@ -830,8 +829,7 @@ void ExternalBeginFrameSourceAndroid::UpdateRefreshRate(float refresh_rate) {
     achoreographer_->UpdateRefreshRate(refresh_rate);
   }
   if (j_object_) {
-    Java_ExternalBeginFrameSourceAndroid_updateRefreshRate(
-        jni_zero::AttachCurrentThread(), j_object_, refresh_rate);
+    j_object_->updateRefreshRate(jni_zero::AttachCurrentThread(), refresh_rate);
   }
 }
 
@@ -859,8 +857,7 @@ void ExternalBeginFrameSourceAndroid::SetEnabled(bool enabled) {
     achoreographer_->SetEnabled(enabled);
   } else {
     DCHECK(j_object_);
-    Java_ExternalBeginFrameSourceAndroid_setEnabled(
-        jni_zero::AttachCurrentThread(), j_object_, enabled);
+    j_object_->setEnabled(jni_zero::AttachCurrentThread(), enabled);
   }
 }
 

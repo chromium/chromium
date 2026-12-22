@@ -42,8 +42,7 @@ void LoadResources(const std::string& pak, const std::string& name) {
 
 }  // namespace
 
-static void JNI_Module_LoadNative(JNIEnv* env,
-                                  const std::string& name,
+static void JNI_Module_LoadNative(const std::string& name,
                                   const std::vector<std::string>& paks) {
   for (const auto& pak : paks) {
     LoadResources(pak, name);

@@ -17,11 +17,11 @@ using base::android::ConvertUTF8ToJavaString;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 
-PrefChangeRegistrarAndroid::PrefChangeRegistrarAndroid(JNIEnv* env,
-                                                       JavaRef<jobject> obj,
-                                                       PrefService* prefs) {
+PrefChangeRegistrarAndroid::PrefChangeRegistrarAndroid(
+    JavaRef<JPrefChangeRegistrar> obj,
+    PrefService* prefs)
+    : pref_change_registrar_jobject_(obj) {
   pref_change_registrar_.Init(prefs);
-  pref_change_registrar_jobject_.Reset(env, obj);
 }
 
 PrefChangeRegistrarAndroid::~PrefChangeRegistrarAndroid() = default;
@@ -48,16 +48,13 @@ void PrefChangeRegistrarAndroid::Remove(JNIEnv* env,
 
 void PrefChangeRegistrarAndroid::OnPreferenceChange(std::string preference) {
   JNIEnv* env = AttachCurrentThread();
-  Java_PrefChangeRegistrar_onPreferenceChange(
-      env, pref_change_registrar_jobject_,
-      base::android::ConvertUTF8ToJavaString(env, preference));
+  pref_change_registrar_jobject_->onPreferenceChange(
+      env, base::android::ConvertUTF8ToJavaString(env, preference));
 }
 
-static int64_t JNI_PrefChangeRegistrar_Init(JNIEnv* env,
-                                            JavaRef<jobject> obj,
+static int64_t JNI_PrefChangeRegistrar_Init(JavaRef<JPrefChangeRegistrar> obj,
                                             PrefService* prefs) {
-  return reinterpret_cast<intptr_t>(
-      new PrefChangeRegistrarAndroid(env, obj, prefs));
+  return reinterpret_cast<intptr_t>(new PrefChangeRegistrarAndroid(obj, prefs));
 }
 
 DEFINE_JNI(PrefChangeRegistrar)

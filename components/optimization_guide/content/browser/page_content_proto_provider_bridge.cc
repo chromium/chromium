@@ -19,7 +19,6 @@ using ::jni_zero::ScopedJavaGlobalRef;
 namespace optimization_guide::android {
 
 static void JNI_PageContentProtoProviderBridge_GetAiPageContent(
-    JNIEnv* env,
     content::WebContents* web_contents,
     JavaRef<JCallback<JArray<int8_t>>> j_callback) {
   blink::mojom::AIPageContentOptionsPtr extraction_options =

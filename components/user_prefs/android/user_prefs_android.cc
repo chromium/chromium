@@ -15,14 +15,12 @@
 namespace user_prefs {
 
 static bool JNI_UserPrefs_AreNativePrefsLoaded(
-    JNIEnv* env,
     jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   return UserPrefs::ArePrefsLoaded(
       content::BrowserContextFromJavaHandle(jbrowser_context_handle));
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject> JNI_UserPrefs_Get(
-    JNIEnv* env,
+static jni_zero::ScopedJavaLocalRef<JPrefService> JNI_UserPrefs_Get(
     jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   content::BrowserContext* context =
       content::BrowserContextFromJavaHandle(jbrowser_context_handle);

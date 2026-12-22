@@ -24,12 +24,12 @@ LocationSettingsImpl::~LocationSettingsImpl() = default;
 
 bool LocationSettingsImpl::HasAndroidLocationPermission() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_LocationSettings_hasAndroidLocationPermission(env);
+  return LocationSettingsJni::hasAndroidLocationPermission(env);
 }
 
 bool LocationSettingsImpl::HasAndroidFineLocationPermission() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_LocationSettings_hasAndroidFineLocationPermission(env);
+  return LocationSettingsJni::hasAndroidFineLocationPermission(env);
 }
 
 bool LocationSettingsImpl::CanPromptForAndroidLocationPermission(
@@ -37,18 +37,18 @@ bool LocationSettingsImpl::CanPromptForAndroidLocationPermission(
   if (window == nullptr)
     return false;
   JNIEnv* env = AttachCurrentThread();
-  return Java_LocationSettings_canPromptForAndroidLocationPermission(
+  return LocationSettingsJni::canPromptForAndroidLocationPermission(
       env, window->GetJavaObject());
 }
 
 bool LocationSettingsImpl::IsSystemLocationSettingEnabled() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_LocationSettings_isSystemLocationSettingEnabled(env);
+  return LocationSettingsJni::isSystemLocationSettingEnabled(env);
 }
 
 bool LocationSettingsImpl::CanPromptToEnableSystemLocationSetting() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_LocationSettings_canPromptToEnableSystemLocationSetting(env);
+  return LocationSettingsJni::canPromptToEnableSystemLocationSetting(env);
 }
 
 void LocationSettingsImpl::PromptToEnableSystemLocationSetting(
@@ -60,7 +60,7 @@ void LocationSettingsImpl::PromptToEnableSystemLocationSetting(
     return;
   }
   JNIEnv* env = AttachCurrentThread();
-  Java_LocationSettings_promptToEnableSystemLocationSetting(
+  LocationSettingsJni::promptToEnableSystemLocationSetting(
       env, prompt_context, window->GetJavaObject(),
       base::android::ToJniCallback<JInteger>(base::BindOnce(
           [](LocationSettingsDialogOutcomeCallback callback, int result) {

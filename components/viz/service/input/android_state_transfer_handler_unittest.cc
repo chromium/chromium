@@ -60,13 +60,12 @@ base::android::ScopedInputEvent GetInputEvent(int64_t down_time_ms,
                                               int action,
                                               float x,
                                               float y) {
-  // Java_MotionEvent_obtain expects timestamps(down time, event time) obtained
+  // MotionEventJni::obtain expects timestamps(down time, event time) obtained
   // from |SystemClock#uptimeMillis()|.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
-      JNI_MotionEvent::Java_MotionEvent_obtain(env, down_time_ms, event_time_ms,
-                                               action, x, y,
-                                               /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> java_motion_event =
+      MotionEventJni::obtain(env, down_time_ms, event_time_ms, action, x, y,
+                             /*metaState=*/0);
   const AInputEvent* native_event = nullptr;
   if (__builtin_available(android 31, *)) {
     native_event = AMotionEvent_fromJava(env, java_motion_event.obj());
@@ -504,11 +503,10 @@ TEST_F(AndroidStateTransferHandlerTest,
   const int meta_state = 0;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
-      JNI_MotionEvent::Java_MotionEvent_obtain(env, 0, 0, kAndroidActionDown,
-                                               raw_x, raw_y, meta_state);
-  JNI_MotionEvent::Java_MotionEvent_offsetLocation(
-      env, java_motion_event, sys_ui_x_offset, sys_ui_y_offset);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> java_motion_event =
+      MotionEventJni::obtain(env, 0, 0, kAndroidActionDown, raw_x, raw_y,
+                             meta_state);
+  java_motion_event->offsetLocation(env, sys_ui_x_offset, sys_ui_y_offset);
 
   const AInputEvent* native_event = nullptr;
   if (__builtin_available(android 31, *)) {
@@ -535,12 +533,11 @@ TEST_F(AndroidStateTransferHandlerTest,
   // `web_contents_x_offset` and `web_contents_y_offset`.
   sys_ui_x_offset -= 10;
   sys_ui_y_offset -= 10;
-  jni_zero::ScopedJavaLocalRef<jobject> motion_event_with_diff_sys_ui_offset =
-      JNI_MotionEvent::Java_MotionEvent_obtain(env, 0, 0, kAndroidActionMove,
-                                               raw_x, raw_y, meta_state);
-  JNI_MotionEvent::Java_MotionEvent_offsetLocation(
-      env, motion_event_with_diff_sys_ui_offset, sys_ui_x_offset,
-      sys_ui_y_offset);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent>
+      motion_event_with_diff_sys_ui_offset = MotionEventJni::obtain(
+          env, 0, 0, kAndroidActionMove, raw_x, raw_y, meta_state);
+  motion_event_with_diff_sys_ui_offset->offsetLocation(env, sys_ui_x_offset,
+                                                       sys_ui_y_offset);
 
   if (__builtin_available(android 31, *)) {
     native_event =

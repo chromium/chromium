@@ -12,7 +12,7 @@
 namespace viz {
 
 void ThrowUncaughtException() {
-  Java_ThrowUncaughtException_post(jni_zero::AttachCurrentThread());
+  ThrowUncaughtExceptionJni::post_(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace viz

@@ -19,13 +19,13 @@ NativeTaskScheduler::~NativeTaskScheduler() = default;
 
 bool NativeTaskScheduler::Schedule(const TaskInfo& task_info) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_NativeTaskScheduler_schedule(
+  return NativeTaskSchedulerJni::schedule(
       env, TaskInfoBridge::CreateTaskInfo(env, task_info));
 }
 
 void NativeTaskScheduler::Cancel(TaskIds task_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NativeTaskScheduler_cancel(env, static_cast<int>(task_id));
+  NativeTaskSchedulerJni::cancel(env, static_cast<int>(task_id));
 }
 
 }  // namespace background_task

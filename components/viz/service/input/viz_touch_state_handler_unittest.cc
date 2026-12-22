@@ -33,13 +33,12 @@ base::android::ScopedInputEvent GetInputEvent(int64_t down_time_ms,
                                               int action,
                                               float x,
                                               float y) {
-  // Java_MotionEvent_obtain expects timestamps(down time, event time) obtained
+  // MotionEventJni::obtain expects timestamps(down time, event time) obtained
   // from |SystemClock#uptimeMillis()|.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> java_motion_event =
-      JNI_MotionEvent::Java_MotionEvent_obtain(env, down_time_ms, event_time_ms,
-                                               action, x, y,
-                                               /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> java_motion_event =
+      MotionEventJni::obtain(env, down_time_ms, event_time_ms, action, x, y,
+                             /*metaState=*/0);
   const AInputEvent* native_event = nullptr;
   if (__builtin_available(android 31, *)) {
     native_event = AMotionEvent_fromJava(env, java_motion_event.obj());

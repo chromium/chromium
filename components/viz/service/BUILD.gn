@@ -450,8 +450,9 @@ viz_component("service") {
       "performance_hint/boost_manager.h",
     ]
 
+    public_deps += [ ":service_jni_headers" ]
+
     deps += [
-      ":service_jni_headers",
       "//ui/events:gesture_detection",
       "//ui/events/blink",
     ]

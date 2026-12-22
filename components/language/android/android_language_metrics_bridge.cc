@@ -9,7 +9,6 @@
 
 // Records the HashMetric of |value| in the sparse histogram |histogramName|.
 static void JNI_AndroidLanguageMetricsBridge_ReportHashMetricName(
-    JNIEnv* env,
     jni_zero::JavaRef<jstring> histogramName,
     jni_zero::JavaRef<jstring> value) {
   base::UmaHistogramSparse(

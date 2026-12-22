@@ -6,6 +6,7 @@
 #define COMPONENTS_SPELLCHECK_BROWSER_SPELLCHECKER_SESSION_BRIDGE_ANDROID_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <string>
@@ -44,11 +45,11 @@ class SpellCheckerSessionBridge {
   // of text, processes these and sends them to the renderer.
   void ProcessSpellCheckResults(
       JNIEnv* env,
-      jni_zero::JavaRef<jintArray> offset_array,
-      jni_zero::JavaRef<jintArray> length_array,
+      jni_zero::JavaRef<JArray<int32_t>> offset_array,
+      jni_zero::JavaRef<JArray<int32_t>> length_array,
       jni_zero::JavaRef<JArray<JArray<jstring>>> suggestions_array,
-      jni_zero::JavaRef<jintArray> spellcheck_result_decorations,
-      jni_zero::JavaRef<jbooleanArray> hide_suggestion_menu_booleans_array);
+      jni_zero::JavaRef<JArray<int32_t>> spellcheck_result_decorations,
+      jni_zero::JavaRef<JArray<bool>> hide_suggestion_menu_booleans_array);
 
   // Sets the handle to the Java SpellCheckerSessionBridge object to null,
   // marking the Java object for garbage collection.
@@ -75,7 +76,7 @@ class SpellCheckerSessionBridge {
   std::unique_ptr<SpellingRequest> active_request_;
   std::unique_ptr<SpellingRequest> pending_request_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JSpellCheckerSessionBridge> java_object_;
   bool java_object_initialization_failed_;
 };
 

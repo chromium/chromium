@@ -38,8 +38,9 @@ if (is_android) {
       "android/task_info_bridge.h",
     ]
 
+    public_deps = [ ":jni_headers" ]
+
     deps = [
-      ":jni_headers",
       "//base",
       "//components/background_task_scheduler:public",
     ]

@@ -6,6 +6,7 @@
 #define COMPONENTS_PREFS_ANDROID_PREF_CHANGE_REGISTRAR_ANDROID_H_
 
 #include "base/memory/raw_ptr.h"
+#include "components/prefs/android/jni_headers/PrefChangeRegistrar_shared_jni.h"
 #include "components/prefs/pref_change_registrar.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -15,8 +16,7 @@ class PrefService;
 // for Android.
 class PrefChangeRegistrarAndroid {
  public:
-  PrefChangeRegistrarAndroid(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> obj,
+  PrefChangeRegistrarAndroid(jni_zero::JavaRef<JPrefChangeRegistrar> obj,
                              PrefService* prefs);
   void Destroy();
 
@@ -32,7 +32,8 @@ class PrefChangeRegistrarAndroid {
   void OnPreferenceChange(std::string preference);
 
   PrefChangeRegistrar pref_change_registrar_;
-  jni_zero::ScopedJavaGlobalRef<jobject> pref_change_registrar_jobject_;
+  jni_zero::ScopedJavaGlobalRef<JPrefChangeRegistrar>
+      pref_change_registrar_jobject_;
 };
 
 #endif  // COMPONENTS_PREFS_ANDROID_PREF_CHANGE_REGISTRAR_ANDROID_H_

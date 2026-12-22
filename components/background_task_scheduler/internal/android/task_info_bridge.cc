@@ -14,18 +14,18 @@ namespace background_task {
 
 namespace {
 
-jni_zero::ScopedJavaLocalRef<jobject> CreatePeriodicInfo(
+jni_zero::ScopedJavaLocalRef<JTaskInfo_TimingInfo> CreatePeriodicInfo(
     JNIEnv* env,
     const PeriodicInfo& timing_info) {
-  return Java_TaskInfoBridge_createPeriodicInfo(
+  return TaskInfoBridgeJni::createPeriodicInfo(
       env, timing_info.interval_ms, timing_info.flex_ms,
       timing_info.expires_after_window_end_time);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateOneOffInfo(
+jni_zero::ScopedJavaLocalRef<JTaskInfo_TimingInfo> CreateOneOffInfo(
     JNIEnv* env,
     const OneOffInfo& timing_info) {
-  return Java_TaskInfoBridge_createOneOffInfo(
+  return TaskInfoBridgeJni::createOneOffInfo(
       env, timing_info.window_start_time_ms, timing_info.window_end_time_ms,
       timing_info.expires_after_window_end_time);
 }
@@ -33,20 +33,20 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateOneOffInfo(
 }  // namespace
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject> TaskInfoBridge::CreateTaskInfo(
+jni_zero::ScopedJavaLocalRef<JTaskInfo> TaskInfoBridge::CreateTaskInfo(
     JNIEnv* env,
     const TaskInfo& task_info) {
   // Only one type of timing info should be active.
   DCHECK((task_info.periodic_info.has_value() +
           task_info.one_off_info.has_value()) == 1);
-  jni_zero::ScopedJavaLocalRef<jobject> j_timing_info;
+  jni_zero::ScopedJavaLocalRef<JTaskInfo_TimingInfo> j_timing_info;
   if (task_info.periodic_info.has_value()) {
     j_timing_info = CreatePeriodicInfo(env, task_info.periodic_info.value());
   } else if (task_info.one_off_info.has_value()) {
     j_timing_info = CreateOneOffInfo(env, task_info.one_off_info.value());
   }
 
-  return Java_TaskInfoBridge_createTaskInfo(
+  return TaskInfoBridgeJni::createTaskInfo(
       env, task_info.task_id, j_timing_info, task_info.extras,
       task_info.network_type, task_info.requires_charging,
       task_info.is_persisted, task_info.update_current);

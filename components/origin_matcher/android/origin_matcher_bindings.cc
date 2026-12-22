@@ -21,8 +21,7 @@ FromJniTrait<origin_matcher::OriginMatcher, JOriginMatcher>::Convert(
   // Copy the native origin matcher the java object holds onto.
   // The Java object is expected to clean up its own origin matcher's
   // reference.
-  origin_matcher::OriginMatcher* native =
-      origin_matcher::Java_OriginMatcher_getNative(env, jobject);
+  origin_matcher::OriginMatcher* native = jobject->getNative(env);
   CHECK(native);
   return *native;
 }
@@ -31,14 +30,12 @@ FromJniTrait<origin_matcher::OriginMatcher, JOriginMatcher>::Convert(
 
 namespace origin_matcher {
 
-static bool JNI_OriginMatcher_Matches(JNIEnv* env,
-                                      OriginMatcher* matcher,
+static bool JNI_OriginMatcher_Matches(OriginMatcher* matcher,
                                       const url::Origin& origin) {
   return matcher->Matches(origin);
 }
 
 static std::vector<std::string> JNI_OriginMatcher_SetRuleList(
-    JNIEnv* env,
     OriginMatcher* matcher,
     const std::vector<std::string>& rules) {
   OriginMatcher new_rules_matcher;
@@ -58,13 +55,11 @@ static std::vector<std::string> JNI_OriginMatcher_SetRuleList(
 }
 
 static std::vector<std::string> JNI_OriginMatcher_Serialize(
-    JNIEnv* env,
     OriginMatcher* matcher) {
   return matcher->Serialize();
 }
 
-static jni_zero::JniUniquePtr<OriginMatcher> JNI_OriginMatcher_Create(
-    JNIEnv* env) {
+static jni_zero::JniUniquePtr<OriginMatcher> JNI_OriginMatcher_Create() {
   return jni_zero::MakeUnique<OriginMatcher>();
 }
 }  // namespace origin_matcher

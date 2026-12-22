@@ -29,7 +29,7 @@ using blink::mojom::InputEventResultState;
 using perfetto::protos::pbzero::ChromeLatencyInfo2;
 
 #if BUILDFLAG(IS_ANDROID)
-static bool JNI_InputUtils_IsTransferInputToVizSupported(JNIEnv* env) {
+static bool JNI_InputUtils_IsTransferInputToVizSupported() {
   return InputUtils::IsTransferInputToVizSupported();
 }
 #endif
@@ -72,7 +72,7 @@ bool InputUtils::ShouldUseMobileFlingCurve() {
 }
 
 void InputUtils::RunGarbageCollection() {
-  Java_InputUtils_runGarbageCollection(jni_zero::AttachCurrentThread());
+  InputUtilsJni::runGarbageCollection(jni_zero::AttachCurrentThread());
 }
 
 #endif
