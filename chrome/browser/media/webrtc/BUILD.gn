@@ -692,7 +692,7 @@ source_set("unit_tests") {
       "//chrome/browser/permissions/system",
       "//media/capture:test_support",
     ]
-    weak_frameworks = [ "ScreenCaptureKit.framework" ]
+    frameworks = [ "ScreenCaptureKit.framework" ]
   }
 }
 
