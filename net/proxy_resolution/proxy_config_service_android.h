@@ -51,7 +51,7 @@ class NET_EXPORT ProxyConfigServiceAndroid : public ProxyConfigService {
 
     // Called from Java (on JNI thread) to signal that the proxy settings have
     // changed. New proxy settings are fetched from the system property store.
-    virtual void ProxySettingsChanged(JNIEnv*) = 0;
+    virtual void ProxySettingsChanged() = 0;
   };
 
   ProxyConfigServiceAndroid(

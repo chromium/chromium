@@ -25,15 +25,14 @@ namespace {
 ScopedJavaLocalRef<jstring> ConvertToJstring(std::string_view text,
                                              const char* charset) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_byte_buffer = jni_zero::AdoptRef(
+  auto java_byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
       env,
       env->NewDirectByteBuffer(const_cast<char*>(text.data()), text.length()));
   base::android::CheckException(env);
   ScopedJavaLocalRef<jstring> java_charset =
       base::android::ConvertUTF8ToJavaString(env, std::string_view(charset));
   ScopedJavaLocalRef<jstring> java_result =
-      android::Java_NetStringUtil_convertToUnicode(env, java_byte_buffer,
-                                                   java_charset);
+      NetStringUtilJni::convertToUnicode(env, java_byte_buffer, java_charset);
   return java_result;
 }
 
@@ -43,15 +42,15 @@ ScopedJavaLocalRef<jstring> ConvertToJstring(std::string_view text,
 ScopedJavaLocalRef<jstring> ConvertToNormalizedJstring(std::string_view text,
                                                        const char* charset) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_byte_buffer = jni_zero::AdoptRef(
+  auto java_byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
       env,
       env->NewDirectByteBuffer(const_cast<char*>(text.data()), text.length()));
   base::android::CheckException(env);
   ScopedJavaLocalRef<jstring> java_charset =
       base::android::ConvertUTF8ToJavaString(env, std::string_view(charset));
   ScopedJavaLocalRef<jstring> java_result =
-      android::Java_NetStringUtil_convertToUnicodeAndNormalize(
-          env, java_byte_buffer, java_charset);
+      NetStringUtilJni::convertToUnicodeAndNormalize(env, java_byte_buffer,
+                                                     java_charset);
   return java_result;
 }
 
@@ -61,15 +60,15 @@ ScopedJavaLocalRef<jstring> ConvertToJstringWithSubstitutions(
     std::string_view text,
     const char* charset) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto java_byte_buffer = jni_zero::AdoptRef(
+  auto java_byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
       env,
       env->NewDirectByteBuffer(const_cast<char*>(text.data()), text.length()));
   base::android::CheckException(env);
   ScopedJavaLocalRef<jstring> java_charset =
       base::android::ConvertUTF8ToJavaString(env, std::string_view(charset));
   ScopedJavaLocalRef<jstring> java_result =
-      android::Java_NetStringUtil_convertToUnicodeWithSubstitutions(
-          env, java_byte_buffer, java_charset);
+      NetStringUtilJni::convertToUnicodeWithSubstitutions(env, java_byte_buffer,
+                                                          java_charset);
   return java_result;
 }
 
@@ -130,7 +129,7 @@ bool ToUpperUsingLocale(std::u16string_view str, std::u16string* output) {
   if (java_new_str.is_null())
     return false;
   ScopedJavaLocalRef<jstring> java_result =
-      android::Java_NetStringUtil_toUpperCase(env, java_new_str);
+      NetStringUtilJni::toUpperCase(env, java_new_str);
   if (java_result.is_null())
     return false;
   *output = base::android::ConvertJavaStringToUTF16(java_result);

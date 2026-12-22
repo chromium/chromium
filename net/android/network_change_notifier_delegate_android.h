@@ -5,6 +5,8 @@
 #ifndef NET_ANDROID_NETWORK_CHANGE_NOTIFIER_DELEGATE_ANDROID_H_
 #define NET_ANDROID_NETWORK_CHANGE_NOTIFIER_DELEGATE_ANDROID_H_
 
+#include <stdint.h>
+
 #include <atomic>
 #include <map>
 
@@ -106,18 +108,16 @@ class NET_EXPORT_PRIVATE NetworkChangeNotifierDelegateAndroid {
   //      perform valuable transformations on the signals like deduplicating.
   // For descriptions of what individual calls mean, see
   // NetworkChangeNotifierAutoDetect.Observer functions of the same names.
-  void NotifyOfNetworkConnect(JNIEnv* env,
-                              int64_t net_id,
-                              int32_t connection_type);
-  void NotifyOfNetworkSoonToDisconnect(JNIEnv* env, int64_t net_id);
-  void NotifyOfNetworkDisconnect(JNIEnv* env, int64_t net_id);
+  void NotifyOfNetworkConnect(int64_t net_id, int32_t connection_type);
+  void NotifyOfNetworkSoonToDisconnect(int64_t net_id);
+  void NotifyOfNetworkDisconnect(int64_t net_id);
   void NotifyPurgeActiveNetworkList(
       JNIEnv* env,
-      jni_zero::JavaRef<jlongArray> active_networks);
+      jni_zero::JavaRef<JArray<int64_t>> active_networks);
 
   // Called from NetworkActiveNotifier.java on the JNI thread to push down
   // notifications of default network going in to high power mode.
-  void NotifyOfDefaultNetworkActive(JNIEnv* env);
+  void NotifyOfDefaultNetworkActive();
 
   // Registers/unregisters the observer which receives notifications from this
   // delegate. Notifications may be dispatched to the observer from any thread.
@@ -169,7 +169,7 @@ class NET_EXPORT_PRIVATE NetworkChangeNotifierDelegateAndroid {
   // repeated instances of: handles::NetworkHandle, ConnectionType
   static void JavaLongArrayToNetworkMap(
       JNIEnv* env,
-      jni_zero::JavaRef<jlongArray> long_array,
+      jni_zero::JavaRef<JArray<int64_t>> long_array,
       NetworkMap* network_map);
 
   // These can be selectively enabled/disabled as they might be expensive to

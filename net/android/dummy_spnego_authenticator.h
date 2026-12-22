@@ -97,7 +97,7 @@ class DummySpnegoAuthenticator {
 
     // Java callable members
     jni_zero::ScopedJavaLocalRef<jstring> GetTokenToReturn(JNIEnv* env);
-    int GetResult(JNIEnv* env);
+    int GetResult();
 
     // Called from Java to check the arguments passed to the GetToken. Has to
     // be in C++ since these tests are driven by googletest, and can only report
@@ -120,7 +120,7 @@ class DummySpnegoAuthenticator {
   static void EnsureTestAccountExists();
   static void RemoveTestAccounts();
 
-  long GetNextQuery(JNIEnv* env);
+  long GetNextQuery();
 
  private:
   // Abandon the test if the query queue is empty. Has to be a void function to

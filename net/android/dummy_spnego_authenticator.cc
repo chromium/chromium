@@ -143,7 +143,7 @@ jni_zero::ScopedJavaLocalRef<jstring>
 DummySpnegoAuthenticator::SecurityContextQuery::GetTokenToReturn(JNIEnv* env) {
   return base::android::ConvertUTF8ToJavaString(env, output_token.c_str());
 }
-int DummySpnegoAuthenticator::SecurityContextQuery::GetResult(JNIEnv* /*env*/) {
+int DummySpnegoAuthenticator::SecurityContextQuery::GetResult() {
   return response_code;
 }
 
@@ -161,12 +161,12 @@ DummySpnegoAuthenticator::DummySpnegoAuthenticator() = default;
 DummySpnegoAuthenticator::~DummySpnegoAuthenticator() = default;
 
 void DummySpnegoAuthenticator::EnsureTestAccountExists() {
-  Java_DummySpnegoAuthenticator_ensureTestAccountExists(
+  DummySpnegoAuthenticatorJni::ensureTestAccountExists(
       jni_zero::AttachCurrentThread());
 }
 
 void DummySpnegoAuthenticator::RemoveTestAccounts() {
-  Java_DummySpnegoAuthenticator_removeTestAccounts(
+  DummySpnegoAuthenticatorJni::removeTestAccounts(
       jni_zero::AttachCurrentThread());
 }
 
@@ -181,11 +181,11 @@ void DummySpnegoAuthenticator::ExpectSecurityContext(
                              minor_response_code, context_info,
                              expected_input_token, output_token);
   expected_security_queries_.push_back(query);
-  Java_DummySpnegoAuthenticator_setNativeAuthenticator(
+  DummySpnegoAuthenticatorJni::setNativeAuthenticator(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
-long DummySpnegoAuthenticator::GetNextQuery(JNIEnv* /*env*/) {
+long DummySpnegoAuthenticator::GetNextQuery() {
   CheckQueueNotEmpty();
   current_query_ = expected_security_queries_.front();
   expected_security_queries_.pop_front();

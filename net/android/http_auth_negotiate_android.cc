@@ -62,7 +62,7 @@ HttpAuthNegotiateAndroid::HttpAuthNegotiateAndroid(
     const HttpAuthPreferences* prefs)
     : prefs_(prefs) {
   JNIEnv* env = AttachCurrentThread();
-  java_authenticator_.Reset(Java_HttpNegotiateAuthenticator_create(
+  java_authenticator_.Reset(HttpNegotiateAuthenticatorJni::create(
       env, ConvertUTF8ToJavaString(env, GetAuthAndroidNegotiateAccountType())));
 }
 
@@ -141,9 +141,9 @@ int HttpAuthNegotiateAndroid::GenerateAuthToken(
   // callback is, in the end, called.
   JavaNegotiateResultWrapper* callback_wrapper = new JavaNegotiateResultWrapper(
       callback_task_runner, std::move(thread_safe_callback));
-  Java_HttpNegotiateAuthenticator_getNextAuthToken(
-      env, java_authenticator_, reinterpret_cast<intptr_t>(callback_wrapper),
-      java_spn, java_server_auth_token, can_delegate());
+  java_authenticator_->getNextAuthToken(
+      env, reinterpret_cast<intptr_t>(callback_wrapper), java_spn,
+      java_server_auth_token, can_delegate());
   return ERR_IO_PENDING;
 }
 

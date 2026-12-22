@@ -3480,7 +3480,7 @@ TEST_F(URLRequestHttpJobWithCheckClearTextPermittedTest,
           testing::Message()
           << test.url << ", cleartext_permitted=" << test.cleartext_permitted
           << ", reject_non_compliant_hosts=" << reject_non_compliant_hosts);
-      Java_AndroidNetworkLibraryTestUtil_setUpSecurityPolicyForTesting(
+      AndroidNetworkLibraryTestUtilJni::setUpSecurityPolicyForTesting(
           env, test.cleartext_permitted);
 
       TestDelegate delegate;
@@ -3495,11 +3495,11 @@ TEST_F(URLRequestHttpJobWithCheckClearTextPermittedTest,
         // consulted.
         EXPECT_THAT(delegate.request_status(), IsError(ERR_INVALID_URL));
         EXPECT_EQ(
-            Java_AndroidNetworkLibraryTestUtil_getPerHostCleartextCheckCount(
+            AndroidNetworkLibraryTestUtilJni::getPerHostCleartextCheckCount(
                 env),
             0);
         EXPECT_EQ(
-            Java_AndroidNetworkLibraryTestUtil_getDefaultCleartextCheckCount(
+            AndroidNetworkLibraryTestUtilJni::getDefaultCleartextCheckCount(
                 env),
             0);
         continue;
@@ -3513,10 +3513,10 @@ TEST_F(URLRequestHttpJobWithCheckClearTextPermittedTest,
         EXPECT_THAT(delegate.request_status(), IsError(ERR_FAILED));
       }
       EXPECT_EQ(
-          Java_AndroidNetworkLibraryTestUtil_getPerHostCleartextCheckCount(env),
+          AndroidNetworkLibraryTestUtilJni::getPerHostCleartextCheckCount(env),
           test.expected_per_host_call_count);
       EXPECT_EQ(
-          Java_AndroidNetworkLibraryTestUtil_getDefaultCleartextCheckCount(env),
+          AndroidNetworkLibraryTestUtilJni::getDefaultCleartextCheckCount(env),
           test.expected_default_call_count);
     }
   }

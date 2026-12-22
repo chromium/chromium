@@ -4,6 +4,8 @@
 
 #include "net/ssl/ssl_platform_key_android.h"
 
+#include <stdint.h>
+
 #include <string>
 
 #include "base/android/android_info.h"
@@ -43,14 +45,14 @@ ScopedJavaLocalRef<JPrivateKey> GetPKCS8PrivateKeyJava(
     const char* algorithm,
     const std::string& pkcs8_key) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> bytes =
+  ScopedJavaLocalRef<JArray<int8_t>> bytes =
       base::android::ToJavaByteArray(env, pkcs8_key);
   ScopedJavaLocalRef<jstring> algorithm_java =
       base::android::ConvertUTF8ToJavaString(env, algorithm);
 
   ScopedJavaLocalRef<JPrivateKey> key(
-      android::Java_AndroidKeyStoreTestUtil_createPrivateKeyFromPKCS8(
-          env, algorithm_java, bytes));
+      AndroidKeyStoreTestUtilJni::createPrivateKeyFromPKCS8(env, algorithm_java,
+                                                            bytes));
 
   return key;
 }

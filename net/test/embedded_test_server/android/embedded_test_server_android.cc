@@ -66,7 +66,7 @@ EmbeddedTestServerAndroid::~EmbeddedTestServerAndroid() {
   java_server_->clearNativePtr(env);
 }
 
-bool EmbeddedTestServerAndroid::Start(JNIEnv* env, int32_t port) {
+bool EmbeddedTestServerAndroid::Start(int32_t port) {
   return test_server_.Start(static_cast<int>(port));
 }
 
@@ -76,7 +76,7 @@ ScopedJavaLocalRef<jstring> EmbeddedTestServerAndroid::GetRootCertPemPath(
       env, test_server_.GetRootCertPemPath().value());
 }
 
-bool EmbeddedTestServerAndroid::ShutdownAndWaitUntilComplete(JNIEnv* env) {
+bool EmbeddedTestServerAndroid::ShutdownAndWaitUntilComplete() {
   return test_server_.ShutdownAndWaitUntilComplete();
 }
 
@@ -138,8 +138,7 @@ void EmbeddedTestServerAndroid::AddDefaultHandlers(
   test_server_.AddDefaultHandlers(directory);
 }
 
-void EmbeddedTestServerAndroid::SetSSLConfig(JNIEnv* jenv,
-                                             int32_t jserver_certificate) {
+void EmbeddedTestServerAndroid::SetSSLConfig(int32_t jserver_certificate) {
   test_server_.SetSSLConfig(
       static_cast<EmbeddedTestServer::ServerCertificate>(jserver_certificate));
 }
@@ -147,8 +146,7 @@ void EmbeddedTestServerAndroid::SetSSLConfig(JNIEnv* jenv,
 typedef std::unique_ptr<HttpResponse> (*HandleRequestPtr)(
     const HttpRequest& request);
 
-void EmbeddedTestServerAndroid::RegisterRequestHandler(JNIEnv* env,
-                                                       int64_t handler) {
+void EmbeddedTestServerAndroid::RegisterRequestHandler(int64_t handler) {
   HandleRequestPtr handler_ptr = reinterpret_cast<HandleRequestPtr>(handler);
   test_server_.RegisterRequestHandler(base::BindRepeating(handler_ptr));
 }
@@ -171,7 +169,7 @@ void EmbeddedTestServerAndroid::ReadFromSocket(const void* socket_id) {
   java_server_->readFromSocket(env, reinterpret_cast<intptr_t>(socket_id));
 }
 
-void EmbeddedTestServerAndroid::Destroy(JNIEnv* env) {
+void EmbeddedTestServerAndroid::Destroy() {
   delete this;
 }
 

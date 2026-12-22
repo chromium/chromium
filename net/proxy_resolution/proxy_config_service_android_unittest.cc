@@ -53,7 +53,7 @@ class TestObserver : public ProxyConfigService::Observer {
 class JavaLooperPreparer {
  public:
   JavaLooperPreparer() {
-    Java_AndroidProxyConfigServiceTestUtil_prepareLooper(
+    AndroidProxyConfigServiceTestUtilJni::prepareLooper(
         jni_zero::AttachCurrentThread());
   }
 };

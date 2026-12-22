@@ -13,11 +13,11 @@ using jni_zero::JavaRef;
 
 namespace net {
 
-static void JNI_X509Util_NotifyTrustStoreChanged(JNIEnv* env) {
+static void JNI_X509Util_NotifyTrustStoreChanged() {
   CertDatabase::GetInstance()->NotifyObserversTrustStoreChanged();
 }
 
-static void JNI_X509Util_NotifyClientCertStoreChanged(JNIEnv* env) {
+static void JNI_X509Util_NotifyClientCertStoreChanged() {
   CertDatabase::GetInstance()->NotifyObserversClientCertStoreChanged();
 }
 

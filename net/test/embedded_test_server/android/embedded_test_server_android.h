@@ -35,13 +35,13 @@ class EmbeddedTestServerAndroid {
 
   ~EmbeddedTestServerAndroid();
 
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
-  bool Start(JNIEnv* env, int32_t port);
+  bool Start(int32_t port);
 
   jni_zero::ScopedJavaLocalRef<jstring> GetRootCertPemPath(JNIEnv* jenv) const;
 
-  bool ShutdownAndWaitUntilComplete(JNIEnv* env);
+  bool ShutdownAndWaitUntilComplete();
 
   jni_zero::ScopedJavaLocalRef<jstring> GetURL(
       JNIEnv* jenv,
@@ -61,9 +61,9 @@ class EmbeddedTestServerAndroid {
   void AddDefaultHandlers(JNIEnv* jenv,
                           jni_zero::JavaRef<jstring> jdirectory_path);
 
-  void SetSSLConfig(JNIEnv* jenv, int32_t jserver_certificate);
+  void SetSSLConfig(int32_t jserver_certificate);
 
-  void RegisterRequestHandler(JNIEnv* jenv, int64_t handler);
+  void RegisterRequestHandler(int64_t handler);
 
   void ServeFilesFromDirectory(JNIEnv* env,
                                jni_zero::JavaRef<jstring> jdirectory_path);

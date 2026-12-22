@@ -165,7 +165,7 @@ std::string GetJavaProperty(const std::string& property) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> str = ConvertUTF8ToJavaString(env, property);
   ScopedJavaLocalRef<jstring> result =
-      Java_ProxyChangeListener_getProperty(env, str);
+      ProxyChangeListenerJni::getProperty(env, str);
   return result.is_null() ?
       std::string() : ConvertJavaStringToUTF8(env, result.obj());
 }
@@ -293,11 +293,11 @@ class ProxyConfigServiceAndroid::Delegate
     DCHECK(InJNISequence());
     JNIEnv* env = AttachCurrentThread();
     if (java_proxy_change_listener_.is_null()) {
-      java_proxy_change_listener_.Reset(Java_ProxyChangeListener_create(env));
+      java_proxy_change_listener_.Reset(ProxyChangeListenerJni::create(env));
       CHECK(!java_proxy_change_listener_.is_null());
     }
-    Java_ProxyChangeListener_start(env, java_proxy_change_listener_,
-                                   reinterpret_cast<intptr_t>(&jni_delegate_));
+    java_proxy_change_listener_->start(
+        env, reinterpret_cast<intptr_t>(&jni_delegate_));
   }
 
   void FetchInitialConfig() {
@@ -443,9 +443,7 @@ class ProxyConfigServiceAndroid::Delegate
       delegate_->ProxySettingsChangedTo(host, jport, pac_url, exclusion_list);
     }
 
-    void ProxySettingsChanged(JNIEnv* env) override {
-      delegate_->ProxySettingsChanged();
-    }
+    void ProxySettingsChanged() override { delegate_->ProxySettingsChanged(); }
 
    private:
     const raw_ptr<Delegate> delegate_;
@@ -457,7 +455,7 @@ class ProxyConfigServiceAndroid::Delegate
     if (java_proxy_change_listener_.is_null())
       return;
     JNIEnv* env = AttachCurrentThread();
-    Java_ProxyChangeListener_stop(env, java_proxy_change_listener_);
+    java_proxy_change_listener_->stop(env);
   }
 
   // Called on the network sequence.

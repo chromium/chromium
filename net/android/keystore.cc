@@ -29,7 +29,7 @@ namespace net::android {
 std::string GetPrivateKeyClassName(JavaRef<JPrivateKey> key) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> name =
-      Java_AndroidKeyStore_getPrivateKeyClassName(env, key);
+      AndroidKeyStoreJni::getPrivateKeyClassName(env, key);
   return ConvertJavaStringToUTF8(env, name);
 }
 
@@ -42,7 +42,7 @@ bool PrivateKeySupportsSignature(JavaRef<JPrivateKey> key,
   DCHECK(!algorithm_ref.is_null());
 
   bool result =
-      Java_AndroidKeyStore_privateKeySupportsSignature(env, key, algorithm_ref);
+      AndroidKeyStoreJni::privateKeySupportsSignature(env, key, algorithm_ref);
   return !HasException(env) && result;
 }
 
@@ -55,7 +55,7 @@ bool PrivateKeySupportsCipher(JavaRef<JPrivateKey> key,
   DCHECK(!algorithm_ref.is_null());
 
   bool result =
-      Java_AndroidKeyStore_privateKeySupportsCipher(env, key, algorithm_ref);
+      AndroidKeyStoreJni::privateKeySupportsCipher(env, key, algorithm_ref);
   return !HasException(env) && result;
 }
 
@@ -70,13 +70,13 @@ bool SignWithPrivateKey(JavaRef<JPrivateKey> private_key_ref,
   DCHECK(!algorithm_ref.is_null());
 
   // Convert message to byte[] array.
-  ScopedJavaLocalRef<jbyteArray> input_ref = ToJavaByteArray(env, input);
+  ScopedJavaLocalRef<JArray<int8_t>> input_ref = ToJavaByteArray(env, input);
   DCHECK(!input_ref.is_null());
 
   // Invoke platform API
-  ScopedJavaLocalRef<jbyteArray> signature_ref =
-      Java_AndroidKeyStore_signWithPrivateKey(env, private_key_ref,
-                                              algorithm_ref, input_ref);
+  ScopedJavaLocalRef<JArray<int8_t>> signature_ref =
+      AndroidKeyStoreJni::signWithPrivateKey(env, private_key_ref,
+                                             algorithm_ref, input_ref);
   if (HasException(env) || signature_ref.is_null())
     return false;
 
@@ -96,13 +96,13 @@ bool EncryptWithPrivateKey(JavaRef<JPrivateKey> private_key_ref,
   DCHECK(!algorithm_ref.is_null());
 
   // Convert message to byte[] array.
-  ScopedJavaLocalRef<jbyteArray> input_ref = ToJavaByteArray(env, input);
+  ScopedJavaLocalRef<JArray<int8_t>> input_ref = ToJavaByteArray(env, input);
   DCHECK(!input_ref.is_null());
 
   // Invoke platform API
-  ScopedJavaLocalRef<jbyteArray> ciphertext_ref =
-      Java_AndroidKeyStore_encryptWithPrivateKey(env, private_key_ref,
-                                                 algorithm_ref, input_ref);
+  ScopedJavaLocalRef<JArray<int8_t>> ciphertext_ref =
+      AndroidKeyStoreJni::encryptWithPrivateKey(env, private_key_ref,
+                                                algorithm_ref, input_ref);
   if (HasException(env) || ciphertext_ref.is_null())
     return false;
 
