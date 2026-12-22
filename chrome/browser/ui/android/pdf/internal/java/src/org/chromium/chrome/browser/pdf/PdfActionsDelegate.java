@@ -80,11 +80,29 @@ public interface PdfActionsDelegate {
      * @param tempFile The temporary file containing the saved PDF content (null in Incognito).
      * @param pfd The ParcelFileDescriptor containing the saved PDF content in memory (null in
      *     non-Incognito).
+     * @param saveGeneration The save generation the edits were applied for. Callbacks carrying a
+     *     generation older than {@link #getSaveGeneration()} are stale and must be dropped.
      * @param onDone The callback to execute when the update has completed.
      */
     void onPdfEditsSaved(
-            @Nullable File tempFile, @Nullable ParcelFileDescriptor pfd, Runnable onDone);
+            @Nullable File tempFile,
+            @Nullable ParcelFileDescriptor pfd,
+            int saveGeneration,
+            Runnable onDone);
 
-    /** Called when saving edits to a file failed. */
-    void onPdfEditsSaveFailed();
+    /**
+     * Called when saving edits to a file failed.
+     *
+     * @param saveGeneration The save generation the failed save was started for. Stale callbacks
+     *     are dropped.
+     */
+    void onPdfEditsSaveFailed(int saveGeneration);
+
+    /**
+     * Returns the current save generation counter, incremented whenever an in-flight save is
+     * invalidated.
+     */
+    default int getSaveGeneration() {
+        return 0;
+    }
 }

@@ -15,6 +15,7 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
@@ -56,6 +57,7 @@ import androidx.pdf.PdfPoint;
 import androidx.pdf.PdfWriteHandle;
 import androidx.pdf.content.ExternalLink;
 import androidx.pdf.ink.EditablePdfViewerFragment;
+import androidx.pdf.ink.model.ApplyInProgressException;
 import androidx.pdf.ink.state.PdfEditMode;
 import androidx.pdf.view.PdfView;
 import androidx.pdf.view.search.PdfSearchView;
@@ -134,6 +136,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -4032,6 +4038,128 @@ public class PdfCoordinatorUnitTest {
 
     @Test
     @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnUrlChanged_DifferentUrl_ResetsPendingSaveStateAndDropsStaleCallbacks()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+
+        String victimUrl = "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf";
+        mPdfCoordinator.onUrlChanged(victimUrl);
+        assertTrue(mPdfCoordinator.getSaveGeneration() != staleGeneration);
+
+        File nextFile = File.createTempFile("victim_pdf", ".pdf");
+        nextFile.deleteOnExit();
+        byte[] nextFileBytes = {10, 20, 30};
+        Files.write(nextFile.toPath(), nextFileBytes);
+        shadowFragment.setHasUnsavedChanges(false);
+        mPdfCoordinator.onDownloadComplete(nextFile.getAbsolutePath(), "victim.pdf");
+
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+
+        // Late callbacks from the superseded document's save must be dropped.
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(staleHandle);
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        assertNull(ShadowToast.getLatestToast());
+
+        File staleTempFile = File.createTempFile("test_url_changed_stale", ".pdf");
+        staleTempFile.deleteOnExit();
+        Files.write(staleTempFile.toPath(), new byte[] {1, 2, 3, 4, 5});
+        AtomicBoolean staleOnDoneCalled = new AtomicBoolean(false);
+        mPdfCoordinator.onPdfEditsSaved(
+                staleTempFile, /* pfd= */ null, staleGeneration, () -> staleOnDoneCalled.set(true));
+        mPdfCoordinator.onPdfEditsSaveFailed(staleGeneration);
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(staleTempFile.exists());
+        assertFalse(staleOnDoneCalled.get());
+        assertArrayEquals(nextFileBytes, Files.readAllBytes(nextFile.toPath()));
+        assertNull(ShadowToast.getLatestToast());
+        verify(firstOnReady, never()).run();
+
+        // mIsSaveInProgress was cleared, so a new save on the retargeted document runs.
+        shadowFragment.setHasUnsavedChanges(true);
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(secondOnReady));
+        assertEquals(2, shadowFragment.getApplyDraftEditsCallCount());
+
+        File currentTempFile = File.createTempFile("test_url_changed_current", ".pdf");
+        currentTempFile.deleteOnExit();
+        shadowFragment.setHasUnsavedChanges(false);
+        mPdfCoordinator.onPdfEditsSaved(
+                currentTempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady).run();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnUrlChanged_DifferentUrl_DropsStaleOnApplyEditsFailedWithoutToast() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        addFragmentWithUnsavedChanges();
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+
+        mPdfCoordinator.onUrlChanged(
+                "chrome-native://pdf/link?url=https%3A%2F%2Fvictim.example%2Fdoc.pdf");
+        assertTrue(mPdfCoordinator.getSaveGeneration() != staleGeneration);
+
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsFailed(new RuntimeException("stale"));
+        assertNull(ShadowToast.getLatestToast());
+        verify(onReady, never()).run();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnUrlChanged_SamePdfRawToEncodedUrl_PreservesPendingSaveState()
+            throws Exception {
+        createPdfCoordinator(mFilePath, PDF_DOWNLOAD_URL);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        int saveGeneration = mPdfCoordinator.getSaveGeneration();
+
+        mPdfCoordinator.onUrlChanged(PDF_URL);
+        assertEquals(saveGeneration, mPdfCoordinator.getSaveGeneration());
+
+        // The in-flight save was preserved, so a subsequent onStartingPrint() does not re-apply
+        // edits and replaces the queued callback.
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(secondOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        File tempFile = File.createTempFile("test_same_url_saved", ".pdf");
+        tempFile.deleteOnExit();
+        shadowFragment.setHasUnsavedChanges(false);
+        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, saveGeneration, () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady).run();
+    }
+
+    @Test
+    @EnableFeatures({ChromeFeatureList.INLINE_PDF_V2, ChromeFeatureList.PDF_REUSE_FRAGMENT})
     @Config(shadows = {ShadowEditablePdfViewerFragment.class, ShadowPdfView.class})
     public void testFragmentRestored_DifferentLoadedUrl_DoesNotAdoptStaleFilePath() {
         TestChromePdfViewerFragment existingFragment = new TestChromePdfViewerFragment();
@@ -5074,6 +5202,63 @@ public class PdfCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnApplyEditsSuccess_DetachedFragment_ResetsPendingSaveState() throws Exception {
+        createPdfCoordinator();
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        int inFlightGeneration = mPdfCoordinator.getSaveGeneration();
+
+        // Detach fragment so getContext() == null while the save generation is still current.
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .remove(mPdfCoordinator.mChromePdfViewerFragment)
+                .commitNow();
+        assertNull(mPdfCoordinator.mChromePdfViewerFragment.getContext());
+        assertFalse(mPdfCoordinator.mChromePdfViewerFragment.isAdded());
+
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+
+        assertTrue(fakeHandle.mClosed);
+        assertNull(shadowFragment.getEditModeEnabled());
+        assertNotEquals(inFlightGeneration, mPdfCoordinator.getSaveGeneration());
+        assertTrue(
+                ShadowToast.showedCustomToast(
+                        mActivity.getString(R.string.pdf_apply_edits_failed), R.id.toast_text));
+
+        // mIsSaveInProgress was cleared, so onStartingPrint() does not queue behind a stuck save.
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertFalse(mPdfCoordinator.onStartingPrint(secondOnReady));
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady, never()).run();
+
+        // Verify mPostSaveAction and mPendingPrintRunnable were also cleared.
+        File tempFile = File.createTempFile("test_detached_save_reset", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady, never()).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
     public void testFinishExitingEditMode_DetachedBeforeAsyncCompletion_DoesNotDisableEditMode()
             throws Exception {
         ChromeFileProvider.setGeneratedUriForTesting(
@@ -5554,6 +5739,695 @@ public class PdfCoordinatorUnitTest {
     @Test
     @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
     @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testPrint_WithUnsavedChanges_DelegatesToNativePageHostWithoutFlushingEdits() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        mPdfCoordinator.print();
+
+        assertFalse(shadowFragment.wasApplyDraftEditsCalled());
+        verify(mNativePageHost).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testPrint_WhileDownloadSaveInProgress_DelegatesWithoutOverwritingDownloadAction()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        // Toolbar print() delegates to host so PrintHelper pre-checks run before mutating save
+        // state; if host rejects printing, the queued download remains intact.
+        mPdfCoordinator.print();
+        verify(mNativePageHost).print();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        File tempFile = File.createTempFile("test_download_not_overwritten_by_print", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(mNativePageHost).downloadLocalFile(any(), eq(PDF_TITLE));
+        verify(mNativePageHost).print();
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_V2Disabled_ReturnsFalseWithoutFlushingEdits() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+
+        assertFalse(shadowFragment.wasApplyDraftEditsCalled());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_WithUnsavedChanges_FlushesEditsBeforeRunningCallback()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+
+        assertTrue(shadowFragment.wasApplyDraftEditsCalled());
+        verify(firstOnReady, never()).run();
+        verify(mNativePageHost, never()).print();
+
+        // Repeated onStartingPrint() while save is in progress does not re-apply edits or print
+        // early; the latest callback replaces the earlier one so printing triggers once.
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(secondOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady, never()).run();
+
+        File tempFile = File.createTempFile("test_print_saved_pdf", ".pdf");
+        tempFile.deleteOnExit();
+        shadowFragment.setHasUnsavedChanges(false);
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady).run();
+        verify(mNativePageHost, never()).print();
+        assertFalse(mPdfCoordinator.onStartingPrint(Mockito.mock(Runnable.class)));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_WithUnsavedChanges_SaveFailed_ClearsPrintAfterSave()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        mPdfCoordinator.onPdfEditsSaveFailed(mPdfCoordinator.getSaveGeneration());
+
+        // Retrying onStartingPrint() right after onPdfEditsSaveFailed() (before any
+        // onPdfEditsSaved() call) must invoke applyDraftEdits() again, proving
+        // onPdfEditsSaveFailed() cleared mIsSaveInProgress.
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(secondOnReady));
+        assertEquals(2, shadowFragment.getApplyDraftEditsCallCount());
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady, never()).run();
+
+        // Fail the retried save and verify a subsequent non-print save does not invoke callbacks.
+        mPdfCoordinator.onPdfEditsSaveFailed(mPdfCoordinator.getSaveGeneration());
+
+        File tempFile = File.createTempFile("test_print_saved_after_fail", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady, never()).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_WithUnsavedChanges_DiscardChanges_ClearsPrintAfterSave()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        int saveGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(false);
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+
+        File tempFile = File.createTempFile("test_print_saved_after_discard", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, saveGeneration, () -> {});
+        ShadowLooper.idleMainLooper();
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(tempFile.exists());
+
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_WithUnsavedChanges_PerformReload_ClearsPrintAfterSave()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        shadowFragment.setHasUnsavedChanges(false);
+        int saveGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.reload();
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+
+        File tempFile = File.createTempFile("test_print_saved_after_reload", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, saveGeneration, () -> {});
+        ShadowLooper.idleMainLooper();
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(tempFile.exists());
+
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testResetLoadState_ClearsPendingDownloadAndPrintAfterSave() throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        int saveGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.resetLoadState();
+        shadowFragment.setHasUnsavedChanges(false);
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+
+        File tempFile = File.createTempFile("test_saved_after_reset_load_state", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, saveGeneration, () -> {});
+        ShadowLooper.idleMainLooper();
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(tempFile.exists());
+
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testDestroy_ClearsPendingDownloadAndPrintAfterSave() throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        int saveGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.destroy();
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+
+        File tempFile = File.createTempFile("test_saved_after_destroy", ".pdf");
+        tempFile.deleteOnExit();
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, saveGeneration, () -> onDoneCalled.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(onDoneCalled.get());
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(tempFile.exists());
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testDestroy_BeforeUiSaveCompletion_DropsPrintAndDeletesTempFile() throws Exception {
+        createPdfCoordinator(TEST_CONTENT_URI, TEST_CONTENT_URI);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        int saveGeneration = mPdfCoordinator.getSaveGeneration();
+        File tempFile = File.createTempFile("test_saved_destroy_before_ui", ".pdf");
+        tempFile.deleteOnExit();
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+        // Save generation is current here, so updatePdfAfterSave() posts the UI completion task...
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, saveGeneration, () -> onDoneCalled.set(true));
+        // ...and destroy() runs before the UI task executes.
+        mPdfCoordinator.destroy();
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(onDoneCalled.get());
+        assertFalse(mPdfCoordinator.hasChanges());
+        assertFalse(tempFile.exists());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void
+            testOnStartingPrint_BackgroundWriteFailure_PostsFailureToUiThreadAndClearsSaveState()
+                    throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
+        CountDownLatch backgroundTaskDone = new CountDownLatch(1);
+        AtomicReference<Throwable> backgroundFailure = new AtomicReference<>();
+        PostTask.setPrenativeThreadPoolExecutorForTesting(
+                command ->
+                        backgroundExecutor.execute(
+                                () -> {
+                                    try {
+                                        command.run();
+                                    } catch (Throwable t) {
+                                        backgroundFailure.set(t);
+                                    } finally {
+                                        backgroundTaskDone.countDown();
+                                    }
+                                }));
+        try {
+            Runnable onReady = Mockito.mock(Runnable.class);
+            assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+            assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+            shadowFragment.setEditModeEnabled(true);
+
+            FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+            mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+            assertNotNull(fakeHandle.mContinuation);
+
+            ShadowToast.reset();
+            ToastManager.resetForTesting();
+            fakeHandle.mContinuation.resumeWith(new IOException("write failed"));
+
+            assertTrue(backgroundTaskDone.await(5, TimeUnit.SECONDS));
+            assertNull(backgroundFailure.get());
+            assertTrue(fakeHandle.mClosed);
+            // Failure handling must be posted to the UI thread rather than run inline on the
+            // background worker.
+            assertNull(ShadowToast.getLatestToast());
+            assertTrue(shadowFragment.isEditModeEnabled());
+
+            ShadowLooper.idleMainLooper();
+
+            assertFalse(shadowFragment.isEditModeEnabled());
+            assertTrue(
+                    ShadowToast.showedCustomToast(
+                            mActivity.getString(R.string.pdf_apply_edits_failed), R.id.toast_text));
+            verify(onReady, never()).run();
+
+            // Retrying onStartingPrint() right after the UI-posted failure callback must call
+            // applyDraftEdits() a second time, proving mIsSaveInProgress was cleared.
+            assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+            assertEquals(2, shadowFragment.getApplyDraftEditsCallCount());
+            verify(onReady, never()).run();
+        } finally {
+            PostTask.setPrenativeThreadPoolExecutorForTesting(Runnable::run);
+            backgroundExecutor.shutdownNow();
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_BackgroundWriteFailure_InvalidatedBeforeUiTask_DropsFailure()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        ExecutorService backgroundExecutor = Executors.newSingleThreadExecutor();
+        CountDownLatch backgroundTaskDone = new CountDownLatch(1);
+        AtomicReference<Throwable> backgroundFailure = new AtomicReference<>();
+        PostTask.setPrenativeThreadPoolExecutorForTesting(
+                command ->
+                        backgroundExecutor.execute(
+                                () -> {
+                                    try {
+                                        command.run();
+                                    } catch (Throwable t) {
+                                        backgroundFailure.set(t);
+                                    } finally {
+                                        backgroundTaskDone.countDown();
+                                    }
+                                }));
+        try {
+            Runnable onReady = Mockito.mock(Runnable.class);
+            assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+            assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+            shadowFragment.setEditModeEnabled(true);
+
+            FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+            mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+            assertNotNull(fakeHandle.mContinuation);
+
+            ShadowToast.reset();
+            ToastManager.resetForTesting();
+            fakeHandle.mContinuation.resumeWith(new IOException("write failed"));
+
+            assertTrue(backgroundTaskDone.await(5, TimeUnit.SECONDS));
+            assertNull(backgroundFailure.get());
+            assertTrue(fakeHandle.mClosed);
+
+            // Invalidate the save before the posted UI failure callback runs.
+            mPdfCoordinator.discardChanges();
+            shadowFragment.setHasUnsavedChanges(false);
+            shadowFragment.getEditModeHistory().clear();
+
+            ShadowLooper.idleMainLooper();
+
+            assertNull(ShadowToast.getLatestToast());
+            assertTrue(shadowFragment.getEditModeHistory().isEmpty());
+            assertFalse(mPdfCoordinator.hasChanges());
+            assertFalse(mPdfCoordinator.onStartingPrint(onReady));
+            verify(onReady, never()).run();
+        } finally {
+            PostTask.setPrenativeThreadPoolExecutorForTesting(Runnable::run);
+            backgroundExecutor.shutdownNow();
+        }
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_WhileExitEditModeSaveInProgress_DoesNotReapplyDraftEdits()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        mPdfCoordinator.exitEditMode();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(firstOnReady, never()).run();
+
+        // Simulate async write still in progress after onApplyEditsSuccess() cleared draft edits.
+        shadowFragment.setHasUnsavedChanges(false);
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(secondOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(secondOnReady, never()).run();
+
+        File tempFile = File.createTempFile("test_print_after_exit", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnStartingPrint_WhileDownloadSaveInProgress_DoesNotReapplyDraftEdits()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(onReady, never()).run();
+
+        File tempFile = File.createTempFile("test_print_after_download", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(onReady).run();
+        verify(mNativePageHost, never()).print();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testDownloadAndExitEditMode_WhilePrintSaveInProgress_DoesNotReapplyDraftEdits()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        mPdfCoordinator.exitEditMode();
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(onReady, never()).run();
+
+        File tempFile = File.createTempFile("test_save_reentrancy", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(mNativePageHost).downloadLocalFile(any(), eq(PDF_TITLE));
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testDownload_WhileFirstSaveInProgressAfterDraftCleared_WaitsForSaveCompletion()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        // Simulate async write still in progress after onApplyEditsSuccess() cleared draft edits
+        // (before onEditsApplied() has set mHasMadeAnyChanges = true).
+        shadowFragment.setHasUnsavedChanges(false);
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(mNativePageHost, never()).downloadUrl(any());
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+        verify(onReady, never()).run();
+
+        File tempFile = File.createTempFile("test_download_first_save_window", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(mNativePageHost, never()).downloadUrl(any());
+        verify(mNativePageHost).downloadLocalFile(any(), eq(PDF_TITLE));
+        verify(onReady, never()).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testDownload_WhileSubsequentSaveInProgressAfterDraftCleared_WaitsForSaveCompletion()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        mPdfCoordinator.onEditsApplied();
+
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        // Simulate async write still in progress after onApplyEditsSuccess() cleared draft edits
+        // while mHasMadeAnyChanges is already true from an earlier save.
+        shadowFragment.setHasUnsavedChanges(false);
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(mNativePageHost, never()).downloadUrl(any());
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+        verify(onReady, never()).run();
+
+        File tempFile = File.createTempFile("test_download_subsequent_save_window", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(mNativePageHost, never()).downloadUrl(any());
+        verify(mNativePageHost).downloadLocalFile(any(), eq(PDF_TITLE));
+        verify(onReady, never()).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
     public void testDownload_InEditModeWithoutChanges_CallsHostDownloadUrl() {
         createPdfCoordinator();
         mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
@@ -5947,7 +6821,11 @@ public class PdfCoordinatorUnitTest {
         java.util.concurrent.atomic.AtomicBoolean onDoneCalled =
                 new java.util.concurrent.atomic.AtomicBoolean(false);
 
-        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, () -> onDoneCalled.set(true));
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile,
+                /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
+                () -> onDoneCalled.set(true));
 
         ShadowLooper.idleMainLooper();
         assertTrue(onDoneCalled.get());
@@ -5978,7 +6856,7 @@ public class PdfCoordinatorUnitTest {
 
         ShadowToast.reset();
         ToastManager.resetForTesting();
-        mPdfCoordinator.onPdfEditsSaveFailed();
+        mPdfCoordinator.onPdfEditsSaveFailed(mPdfCoordinator.getSaveGeneration());
         assertTrue(
                 ShadowToast.showedCustomToast(
                         mActivity.getString(R.string.pdf_apply_edits_failed), R.id.toast_text));
@@ -5989,7 +6867,8 @@ public class PdfCoordinatorUnitTest {
         ShadowToast.reset();
         ToastManager.resetForTesting();
 
-        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, () -> {});
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
         ShadowLooper.idleMainLooper();
         verify(mNativePageHost, never()).downloadLocalFile(any(), any());
         assertNull(ShadowToast.getLatestToast());
@@ -6004,14 +6883,15 @@ public class PdfCoordinatorUnitTest {
         ShadowToast.reset();
         ToastManager.resetForTesting();
 
+        int saveGeneration = mPdfCoordinator.getSaveGeneration();
         mPdfCoordinator.destroy();
-        mPdfCoordinator.onPdfEditsSaveFailed();
+        mPdfCoordinator.onPdfEditsSaveFailed(saveGeneration);
         assertNull(ShadowToast.getLatestToast());
 
         createPdfCoordinator();
         mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
         mActivity.finish();
-        mPdfCoordinator.onPdfEditsSaveFailed();
+        mPdfCoordinator.onPdfEditsSaveFailed(mPdfCoordinator.getSaveGeneration());
         assertNull(ShadowToast.getLatestToast());
     }
 
@@ -6284,7 +7164,8 @@ public class PdfCoordinatorUnitTest {
         fragment.onApplyEditsSuccess(fakeHandle);
 
         ShadowLooper.idleMainLooper();
-        verify(mockDelegate).onPdfEditsSaved(any(File.class), isNull(), any(Runnable.class));
+        verify(mockDelegate)
+                .onPdfEditsSaved(any(File.class), isNull(), anyInt(), any(Runnable.class));
     }
 
     @Test
@@ -6314,7 +7195,8 @@ public class PdfCoordinatorUnitTest {
         assertTrue(fakeHandle.mWriteToCalled);
         assertNotNull(fakeHandle.mDestination);
         verify(mockDelegate)
-                .onPdfEditsSaved(isNull(), any(ParcelFileDescriptor.class), any(Runnable.class));
+                .onPdfEditsSaved(
+                        isNull(), any(ParcelFileDescriptor.class), anyInt(), any(Runnable.class));
 
         // Ensure no temporary file was created on disk in Incognito.
         int fileCountAfter = pdfsDir.exists() && pdfsDir.list() != null ? pdfsDir.list().length : 0;
@@ -6345,6 +7227,7 @@ public class PdfCoordinatorUnitTest {
         mPdfCoordinator.onPdfEditsSaved(
                 null,
                 pfd,
+                mPdfCoordinator.getSaveGeneration(),
                 () -> {
                     uriDuringOnDone.set(mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
                     onDoneCalled.set(true);
@@ -6378,14 +7261,16 @@ public class PdfCoordinatorUnitTest {
         createPdfCoordinator();
 
         byte[] firstBytes = {1, 2, 3};
-        mPdfCoordinator.onPdfEditsSaved(null, createSavedPfd(firstBytes), () -> {});
+        mPdfCoordinator.onPdfEditsSaved(
+                null, createSavedPfd(firstBytes), mPdfCoordinator.getSaveGeneration(), () -> {});
         ShadowLooper.idleMainLooper();
         Uri firstUri = mPdfCoordinator.getUri();
         assertNotNull(firstUri);
         assertArrayEquals(firstBytes, readPdfContentProviderBytes(firstUri));
 
         byte[] secondBytes = {4, 5, 6, 7};
-        mPdfCoordinator.onPdfEditsSaved(null, createSavedPfd(secondBytes), () -> {});
+        mPdfCoordinator.onPdfEditsSaved(
+                null, createSavedPfd(secondBytes), mPdfCoordinator.getSaveGeneration(), () -> {});
         ShadowLooper.idleMainLooper();
         Uri secondUri = mPdfCoordinator.getUri();
         assertNotNull(secondUri);
@@ -6409,7 +7294,11 @@ public class PdfCoordinatorUnitTest {
         tempFile.deleteOnExit();
         AtomicBoolean onDoneCalled = new AtomicBoolean(false);
 
-        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, () -> onDoneCalled.set(true));
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile,
+                /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
+                () -> onDoneCalled.set(true));
         ShadowLooper.idleMainLooper();
 
         assertTrue(onDoneCalled.get());
@@ -6419,6 +7308,67 @@ public class PdfCoordinatorUnitTest {
         assertNotEquals(initialUri, savedUri);
         assertTrue(savedUri.getAuthority().endsWith(".PdfContentProvider"));
         assertTrue(PdfContentProvider.hasStreamForTesting(savedUri.toString()));
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnPdfEditsSaved_Incognito_NullPfd_ReportsSaveFailedAndExitsEditMode()
+            throws Exception {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        createPdfCoordinator();
+        Uri initialUri = mPdfCoordinator.getUri();
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setEditModeEnabled(true);
+        shadowFragment.setHasUnsavedChanges(true);
+        Field pendingField =
+                PdfCoordinator.ChromePdfViewerFragment.class.getDeclaredField(
+                        "mRestorePositionPending");
+        pendingField.setAccessible(true);
+        pendingField.setBoolean(mPdfCoordinator.mChromePdfViewerFragment, true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+        File missingTempFile = new File(mActivity.getCacheDir(), "missing_incognito.pdf");
+        assertFalse(missingTempFile.exists());
+
+        mPdfCoordinator.onPdfEditsSaved(
+                missingTempFile,
+                /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
+                () -> onDoneCalled.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(onDoneCalled.get());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).print();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+        assertEquals(initialUri, mPdfCoordinator.getUri());
+        assertFalse(mPdfCoordinator.mChromePdfViewerFragment.isEditModeEnabled());
+        assertFalse(pendingField.getBoolean(mPdfCoordinator.mChromePdfViewerFragment));
+        assertTrue(
+                ShadowToast.showedCustomToast(
+                        mActivity.getString(R.string.pdf_apply_edits_failed), R.id.toast_text));
+
+        // Verify onEditsApplied() was not invoked (mHasMadeAnyChanges remains false).
+        shadowFragment.setHasUnsavedChanges(false);
+        assertFalse(mPdfCoordinator.hasChanges());
+
+        // Verify mIsSaveInProgress was cleared so a subsequent save request proceeds.
+        shadowFragment.setHasUnsavedChanges(true);
+        assertTrue(mPdfCoordinator.onStartingPrint(Mockito.mock(Runnable.class)));
+        assertEquals(2, shadowFragment.getApplyDraftEditsCallCount());
     }
 
     @Test
@@ -6437,6 +7387,7 @@ public class PdfCoordinatorUnitTest {
         mPdfCoordinator.onPdfEditsSaved(
                 tempFile,
                 /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
                 () -> {
                     uriDuringOnDone.set(mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
                     onDoneCalled.set(true);
@@ -6481,6 +7432,7 @@ public class PdfCoordinatorUnitTest {
         mPdfCoordinator.onPdfEditsSaved(
                 tempFile,
                 /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
                 () -> {
                     uriDuringOnDone.set(mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
                     onDoneCalled.set(true);
@@ -6536,6 +7488,7 @@ public class PdfCoordinatorUnitTest {
         mPdfCoordinator.onPdfEditsSaved(
                 tempFile,
                 /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
                 () -> {
                     uriDuringOnDone.set(mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
                     onDoneCalled.set(true);
@@ -7074,6 +8027,7 @@ public class PdfCoordinatorUnitTest {
         mPdfCoordinator.onPdfEditsSaved(
                 tempFile,
                 /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
                 () -> {
                     uriDuringOnDone.set(mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
                     onDoneCalled.set(true);
@@ -7089,8 +8043,7 @@ public class PdfCoordinatorUnitTest {
         assertFalse(mPdfCoordinator.hasUnsavedChanges());
         assertNotNull(mPdfCoordinator.getUri());
         assertEquals(expectedFileUri, mPdfCoordinator.getUri());
-        assertEquals(
-                expectedFileUri, mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
+        assertEquals(expectedFileUri, mPdfCoordinator.mChromePdfViewerFragment.getDocumentUri());
         assertEquals(PDF_TITLE, mPdfCoordinator.mChromePdfViewerFragment.getFileName());
         assertEquals(fileUriString, mPdfCoordinator.mChromePdfViewerFragment.getFilePath());
         assertFalse(tempFile.exists());
@@ -7139,7 +8092,10 @@ public class PdfCoordinatorUnitTest {
         AtomicBoolean onDoneCalled = new AtomicBoolean(false);
 
         mPdfCoordinator.onPdfEditsSaved(
-                tempFile, /* pfd= */ null, () -> onDoneCalled.set(true));
+                tempFile,
+                /* pfd= */ null,
+                mPdfCoordinator.getSaveGeneration(),
+                () -> onDoneCalled.set(true));
 
         ShadowLooper.idleMainLooper();
         assertTrue(onDoneCalled.get());
@@ -7158,6 +8114,71 @@ public class PdfCoordinatorUnitTest {
         assertEquals(PDF_TITLE, mPdfCoordinator.mChromePdfViewerFragment.getFileName());
         assertEquals(TEST_CONTENT_URI, mPdfCoordinator.mChromePdfViewerFragment.getFilePath());
         assertFalse(tempFile.exists());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOverwriteOriginalFile_StaleGeneration_DoesNotOverwriteOrDeleteTempFile()
+            throws Exception {
+        File originalFile = File.createTempFile("test_original_stale_pdf", ".pdf");
+        originalFile.deleteOnExit();
+        byte[] originalBytes = new byte[] {9, 8, 7, 6, 5};
+        try (FileOutputStream fos = new FileOutputStream(originalFile)) {
+            fos.write(originalBytes);
+        }
+        createPdfCoordinator(originalFile.getAbsolutePath());
+
+        File tempFile = File.createTempFile("test_saved_stale_pdf", ".pdf");
+        tempFile.deleteOnExit();
+        try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+            fos.write(new byte[] {1, 2, 3});
+        }
+
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.discardChanges();
+
+        assertFalse(mPdfCoordinator.overwriteOriginalFile(tempFile, originalFile, staleGeneration));
+        assertArrayEquals(originalBytes, Files.readAllBytes(originalFile.toPath()));
+        assertTrue(tempFile.exists());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOverwriteOriginalContentUri_StaleGeneration_DoesNotOpenOrOverwrite()
+            throws Exception {
+        createPdfCoordinator(TEST_CONTENT_URI, TEST_CONTENT_URI);
+
+        File targetFile = File.createTempFile("test_target_content_stale_pdf", ".pdf");
+        targetFile.deleteOnExit();
+        byte[] originalBytes = new byte[] {10, 20, 30, 40, 50};
+        try (FileOutputStream fos = new FileOutputStream(targetFile)) {
+            fos.write(originalBytes);
+        }
+
+        TestContentProvider provider = new TestContentProvider(targetFile);
+        ProviderInfo providerInfo = new ProviderInfo();
+        providerInfo.authority = "org.chromium.chrome.FileProvider";
+        provider.attachInfo(mActivity, providerInfo);
+        ShadowContentResolver.registerProviderInternal(
+                "org.chromium.chrome.FileProvider", provider);
+
+        File tempFile = File.createTempFile("test_saved_content_stale_pdf", ".pdf");
+        tempFile.deleteOnExit();
+        try (FileOutputStream fos = new FileOutputStream(tempFile)) {
+            fos.write(new byte[] {1, 2, 3});
+        }
+
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.discardChanges();
+
+        assertFalse(
+                mPdfCoordinator.overwriteOriginalContentUri(
+                        tempFile, Uri.parse(TEST_CONTENT_URI), staleGeneration));
+        assertNull(provider.getLastOpenMode());
+        assertArrayEquals(originalBytes, Files.readAllBytes(targetFile.toPath()));
+        assertTrue(tempFile.exists());
     }
 
     public static class TestChromePdfViewerFragment extends PdfCoordinator.ChromePdfViewerFragment {
@@ -7181,6 +8202,9 @@ public class PdfCoordinatorUnitTest {
         @RealObject private EditablePdfViewerFragment mRealFragment;
         private boolean mUnsavedChanges;
         private boolean mApplyDraftEditsCalled;
+        private int mApplyDraftEditsCallCount;
+        private boolean mThrowApplyInProgress;
+        private boolean mThrowIllegalStateOnApply;
         private Boolean mEditModeEnabled;
         private @Nullable Uri mDocumentUriOnExitEditMode;
         private final List<Boolean> mEditModeHistory = new ArrayList<>();
@@ -7203,7 +8227,22 @@ public class PdfCoordinatorUnitTest {
 
         @Implementation
         public void applyDraftEdits() {
+            if (mThrowApplyInProgress) {
+                throw new ApplyInProgressException();
+            }
+            if (mThrowIllegalStateOnApply) {
+                throw new IllegalStateException("Fragment cannot apply edits");
+            }
             mApplyDraftEditsCalled = true;
+            mApplyDraftEditsCallCount++;
+        }
+
+        public void setThrowApplyInProgress(boolean throwApplyInProgress) {
+            mThrowApplyInProgress = throwApplyInProgress;
+        }
+
+        public void setThrowIllegalStateOnApply(boolean throwIllegalStateOnApply) {
+            mThrowIllegalStateOnApply = throwIllegalStateOnApply;
         }
 
         @Implementation
@@ -7246,6 +8285,10 @@ public class PdfCoordinatorUnitTest {
 
         public boolean wasApplyDraftEditsCalled() {
             return mApplyDraftEditsCalled;
+        }
+
+        public int getApplyDraftEditsCallCount() {
+            return mApplyDraftEditsCallCount;
         }
 
         public Boolean getEditModeEnabled() {
@@ -7314,6 +8357,567 @@ public class PdfCoordinatorUnitTest {
         public void onStop() {
             Shadow.directlyOn(mRealFragment, Fragment.class, "onStop");
         }
+    }
+
+    private ShadowEditablePdfViewerFragment addFragmentWithUnsavedChanges() {
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(mPdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+        ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(mPdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+        return shadowFragment;
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testStaleOnApplyEditsSuccess_AfterDiscardChanges_DroppedAndClosesHandle()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertTrue(shadowFragment.wasApplyDraftEditsCalled());
+
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(false);
+
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(fakeHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(fakeHandle.mClosed);
+        assertFalse(fakeHandle.mWriteToCalled);
+        assertFalse(mPdfCoordinator.hasChanges());
+        verify(onReady, never()).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void
+            testStaleOnApplyEditsFailed_AfterDiscardChanges_DroppedWithoutToastOrClobberingNewSave()
+                    throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        // Save 1.
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(false);
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+
+        // A late failure from the discarded save is dropped without a toast.
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsFailed(new RuntimeException("stale"));
+        assertNull(ShadowToast.getLatestToast());
+
+        // Save 2.
+        shadowFragment.setHasUnsavedChanges(true);
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+        assertEquals(2, shadowFragment.getApplyDraftEditsCallCount());
+        int currentGeneration = mPdfCoordinator.getSaveGeneration();
+        assertTrue(currentGeneration != staleGeneration);
+
+        mPdfCoordinator.onPdfEditsSaveFailed(staleGeneration);
+        assertNull(ShadowToast.getLatestToast());
+
+        // Save 2 was not clobbered: it is still in progress, so onStartingPrint() does not
+        // re-apply edits.
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(secondOnReady));
+        assertEquals(2, shadowFragment.getApplyDraftEditsCallCount());
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady, never()).run();
+
+        File tempFile = File.createTempFile("test_stale_failed_save2", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, currentGeneration, () -> {});
+        ShadowLooper.idleMainLooper();
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void
+            testStaleOnPdfEditsSaved_WhileSubsequentSaveInProgress_DoesNotClobberOrFirePrematurePrint()
+                    throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        // Save 1.
+        mPdfCoordinator.download();
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(false);
+
+        // Save 2.
+        shadowFragment.setHasUnsavedChanges(true);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        int currentGeneration = mPdfCoordinator.getSaveGeneration();
+
+        File staleTempFile = File.createTempFile("test_stale_saved", ".pdf");
+        staleTempFile.deleteOnExit();
+        AtomicBoolean staleOnDoneCalled = new AtomicBoolean(false);
+        mPdfCoordinator.onPdfEditsSaved(
+                staleTempFile, /* pfd= */ null, staleGeneration, () -> staleOnDoneCalled.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(staleTempFile.exists());
+        assertFalse(staleOnDoneCalled.get());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+
+        File tempFile = File.createTempFile("test_current_saved", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(tempFile, /* pfd= */ null, currentGeneration, () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(onReady).run();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void
+            testStaleOnPdfEditsSaved_AfterResetLoadStateAndFragmentReuse_DoesNotOverwriteNewPdf()
+                    throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+
+        File fileB = File.createTempFile("test_pdf_b", ".pdf");
+        fileB.deleteOnExit();
+        byte[] fileBBytes = {10, 20, 30};
+        Files.write(fileB.toPath(), fileBBytes);
+        mPdfCoordinator.resetLoadState();
+        shadowFragment.setHasUnsavedChanges(false);
+        mPdfCoordinator.onDownloadComplete(fileB.getAbsolutePath(), "B.pdf");
+
+        File staleTempFile = File.createTempFile("test_stale_after_reuse", ".pdf");
+        staleTempFile.deleteOnExit();
+        Files.write(staleTempFile.toPath(), new byte[] {1, 2, 3, 4, 5});
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+        mPdfCoordinator.onPdfEditsSaved(
+                staleTempFile, /* pfd= */ null, staleGeneration, () -> onDoneCalled.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertArrayEquals(fileBBytes, Files.readAllBytes(fileB.toPath()));
+        assertFalse(staleTempFile.exists());
+        assertFalse(onDoneCalled.get());
+        assertFalse(mPdfCoordinator.hasChanges());
+        verify(onReady, never()).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(
+            shadows = {
+                ShadowEditablePdfViewerFragment.class,
+                CustomShadowParcelFileDescriptor.class
+            })
+    public void testStaleOnPdfEditsSaved_IncognitoAfterDestroy_ClosesPfdWithoutLeakingStream()
+            throws Exception {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        createPdfCoordinator();
+
+        int staleGeneration = mPdfCoordinator.getSaveGeneration();
+        mPdfCoordinator.destroy();
+        Uri uriAfterDestroy = mPdfCoordinator.getUri();
+
+        ParcelFileDescriptor pfd = Mockito.spy(createSavedPfd(new byte[] {1, 2, 3, 4}));
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+        mPdfCoordinator.onPdfEditsSaved(null, pfd, staleGeneration, () -> onDoneCalled.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(onDoneCalled.get());
+        verify(pfd).close();
+        assertEquals(uriAfterDestroy, mPdfCoordinator.getUri());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(
+            shadows = {
+                ShadowEditablePdfViewerFragment.class,
+                CustomShadowParcelFileDescriptor.class
+            })
+    public void testStaleOnPdfEditsSaved_IncognitoDestroyedBeforeUiTask_ClosesPfd()
+            throws Exception {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        createPdfCoordinator();
+
+        int generation = mPdfCoordinator.getSaveGeneration();
+        ParcelFileDescriptor pfd = Mockito.spy(createSavedPfd(new byte[] {1, 2, 3, 4}));
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+        // The generation is current here, so the UI task is queued...
+        mPdfCoordinator.onPdfEditsSaved(null, pfd, generation, () -> onDoneCalled.set(true));
+        // ...and the coordinator is destroyed before the UI task runs.
+        mPdfCoordinator.destroy();
+        Uri uriAfterDestroy = mPdfCoordinator.getUri();
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(onDoneCalled.get());
+        verify(pfd).close();
+        assertEquals(uriAfterDestroy, mPdfCoordinator.getUri());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testApplyDraftEdits_WhilePreviousApplyInProgress_DefersNewSaveAndDropsStaleResult()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        // Save 1 starts and remains in-flight inside EditablePdfViewerFragment.
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        shadowFragment.setThrowApplyInProgress(true);
+
+        // User discards Save 1, then makes a new edit and requests Print (Save 2).
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(true);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        // Save 1's applyDraftEdits() finishes: its handle must be dropped and Save 2 deferred
+        // applyDraftEdits() must be triggered once the fragment is idle again.
+        shadowFragment.setThrowApplyInProgress(false);
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(staleHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        assertEquals(2, shadowFragment.getApplyDraftEditsCallCount());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+
+        // Save 2 finishes and fires the queued print.
+        FakePdfWriteHandle currentHandle = new FakePdfWriteHandle();
+        currentHandle.mResult = Unit.INSTANCE;
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(currentHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(currentHandle.mWriteToCalled);
+        assertTrue(currentHandle.mClosed);
+        verify(onReady).run();
+        verify(mNativePageHost, never()).print();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(
+            shadows = {
+                ShadowEditablePdfViewerFragment.class,
+                CustomShadowParcelFileDescriptor.class
+            })
+    public void testDestroy_DropsCallbackEvenWithCurrentGeneration() throws Exception {
+        when(mProfile.isOffTheRecord()).thenReturn(true);
+        createPdfCoordinator();
+
+        mPdfCoordinator.destroy();
+
+        // Even if a caller passes the post-destroy save generation, the destroyed coordinator
+        // drops the callback and closes the pfd without registering a PdfContentProvider stream.
+        ParcelFileDescriptor pfd = Mockito.spy(createSavedPfd(new byte[] {1, 2, 3, 4}));
+        AtomicBoolean onDoneCalled = new AtomicBoolean(false);
+        mPdfCoordinator.onPdfEditsSaved(
+                null, pfd, mPdfCoordinator.getSaveGeneration(), () -> onDoneCalled.set(true));
+        ShadowLooper.idleMainLooper();
+
+        assertFalse(onDoneCalled.get());
+        verify(pfd).close();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testApplyDraftEdits_WhileUntrackedApplyInProgress_DropsUntrackedAndRunsDeferred()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        // Simulate an untracked apply already in progress inside EditablePdfViewerFragment.
+        shadowFragment.setThrowApplyInProgress(true);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(0, shadowFragment.getApplyDraftEditsCallCount());
+
+        // When the untracked apply finishes, its handle must be dropped (not attributed to the
+        // deferred save) and the deferred save must run.
+        shadowFragment.setThrowApplyInProgress(false);
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(staleHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(onReady, never()).run();
+
+        // The deferred save finishes and triggers print.
+        FakePdfWriteHandle currentHandle = new FakePdfWriteHandle();
+        currentHandle.mResult = Unit.INSTANCE;
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(currentHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(currentHandle.mWriteToCalled);
+        assertTrue(currentHandle.mClosed);
+        verify(onReady).run();
+        verify(mNativePageHost, never()).print();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testLateApplyCallbacks_AfterDestroy_ClosesHandleAndDoesNotCallSetEditMode() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        mPdfCoordinator.destroy();
+        ShadowLooper.idleMainLooper();
+        assertFalse(fragment.isAdded());
+        int editModeHistoryBefore = shadowFragment.getEditModeHistory().size();
+
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        fragment.onApplyEditsSuccess(staleHandle);
+        fragment.onApplyEditsFailed(new RuntimeException("late failure"));
+
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        assertEquals(editModeHistoryBefore, shadowFragment.getEditModeHistory().size());
+        verify(onReady, never()).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testStaleOnApplyEditsSuccess_AfterDelegateReplaced_DroppedAndClosesHandle() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        addFragmentWithUnsavedChanges();
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+
+        assertTrue(mPdfCoordinator.onStartingPrint(Mockito.mock(Runnable.class)));
+        PdfActionsDelegate newDelegate = Mockito.mock(PdfActionsDelegate.class);
+        fragment.setDelegate(newDelegate);
+
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        fragment.onApplyEditsSuccess(staleHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        verify(newDelegate, never()).onPdfEditsSaved(any(), any(), anyInt(), any());
+        verify(newDelegate, never()).onPdfEditsSaveFailed(anyInt());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testApplyDraftEdits_DeferredSaveInvalidatedBeforeInFlightFinishes_DoesNotRun() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        // Save 1 starts and stays in-flight inside EditablePdfViewerFragment.
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        shadowFragment.setThrowApplyInProgress(true);
+
+        // Save 2 is queued as deferred behind Save 1.
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(true);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        // Invalidate Save 2 before Save 1 finishes.
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setThrowApplyInProgress(false);
+
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(staleHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void
+            testApplyDraftEdits_DeferredSaveInvalidatedAfterInFlightFinishesBeforeUiTask_DoesNotRun() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        // Save 1 starts and stays in-flight inside EditablePdfViewerFragment.
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        shadowFragment.setThrowApplyInProgress(true);
+
+        // Save 2 is queued as deferred behind Save 1.
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(true);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        // Save 1 finishes and posts the deferred save runnable, then Save 2 is invalidated before
+        // that UI runnable executes.
+        shadowFragment.setThrowApplyInProgress(false);
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(staleHandle);
+        mPdfCoordinator.discardChanges();
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(onReady, never()).run();
+        verify(mNativePageHost, never()).downloadLocalFile(any(), any());
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testApplyDraftEdits_DeferredSaveClearedWhenDelegateReplaced_DoesNotRun() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+
+        // Save 1 starts and stays in-flight inside EditablePdfViewerFragment.
+        mPdfCoordinator.download();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        shadowFragment.setThrowApplyInProgress(true);
+
+        // Save 2 is queued as deferred behind Save 1.
+        mPdfCoordinator.discardChanges();
+        shadowFragment.setHasUnsavedChanges(true);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        int deferredGeneration = mPdfCoordinator.getSaveGeneration();
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        // Replace delegate even with a matching generation; setDelegate() clears the deferred save.
+        PdfActionsDelegate newDelegate = Mockito.mock(PdfActionsDelegate.class);
+        when(newDelegate.getSaveGeneration()).thenReturn(deferredGeneration);
+        fragment.setDelegate(newDelegate);
+
+        shadowFragment.setThrowApplyInProgress(false);
+        FakePdfWriteHandle staleHandle = new FakePdfWriteHandle();
+        fragment.onApplyEditsSuccess(staleHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(staleHandle.mClosed);
+        assertFalse(staleHandle.mWriteToCalled);
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        verify(newDelegate, never()).onPdfEditsSaved(any(), any(), anyInt(), any());
+        verify(newDelegate, never()).onPdfEditsSaveFailed(anyInt());
+        verify(onReady, never()).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testApplyDraftEdits_ThrowsIllegalStateException_FailsSaveAndAllowsRetry() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        shadowFragment.setThrowIllegalStateOnApply(true);
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+
+        Runnable firstOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(firstOnReady));
+        assertEquals(0, shadowFragment.getApplyDraftEditsCallCount());
+        assertTrue(
+                ShadowToast.showedCustomToast(
+                        mActivity.getString(R.string.pdf_apply_edits_failed), R.id.toast_text));
+
+        // mIsSaveInProgress was cleared, so retrying after IllegalStateException starts a new save.
+        shadowFragment.setThrowIllegalStateOnApply(false);
+        Runnable secondOnReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(secondOnReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+
+        FakePdfWriteHandle currentHandle = new FakePdfWriteHandle();
+        currentHandle.mResult = Unit.INSTANCE;
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(currentHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(currentHandle.mWriteToCalled);
+        assertTrue(currentHandle.mClosed);
+        verify(firstOnReady, never()).run();
+        verify(secondOnReady).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testApplyDraftEdits_ThrowsIllegalStateExceptionForStaleGen_PreservesPendingSave() {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+        ShadowEditablePdfViewerFragment shadowFragment = addFragmentWithUnsavedChanges();
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertEquals(1, shadowFragment.getApplyDraftEditsCallCount());
+        int currentGeneration = mPdfCoordinator.getSaveGeneration();
+
+        // A stale applyDraftEditsForGeneration() that throws IllegalStateException must restore
+        // the tracked pending save generation and must not report a save failure.
+        shadowFragment.setThrowIllegalStateOnApply(true);
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+        mPdfCoordinator.mChromePdfViewerFragment.applyDraftEditsForGeneration(
+                currentGeneration - 1);
+        assertNull(ShadowToast.getLatestToast());
+
+        shadowFragment.setThrowIllegalStateOnApply(false);
+        FakePdfWriteHandle currentHandle = new FakePdfWriteHandle();
+        currentHandle.mResult = Unit.INSTANCE;
+        mPdfCoordinator.mChromePdfViewerFragment.onApplyEditsSuccess(currentHandle);
+        ShadowLooper.idleMainLooper();
+
+        assertTrue(currentHandle.mWriteToCalled);
+        assertTrue(currentHandle.mClosed);
+        verify(onReady).run();
     }
 
     public static class FakePdfWriteHandle implements PdfWriteHandle {
@@ -7421,16 +9025,13 @@ public class PdfCoordinatorUnitTest {
                     } catch (IOException e) {
                         throw new FileNotFoundException(e.getMessage());
                     }
-                    return ParcelFileDescriptor.open(
-                            mFile, ParcelFileDescriptor.MODE_READ_WRITE);
+                    return ParcelFileDescriptor.open(mFile, ParcelFileDescriptor.MODE_READ_WRITE);
                 }
                 if ("w".equals(mode) || "rw".equals(mode)) {
-                    return ParcelFileDescriptor.open(
-                            mFile, ParcelFileDescriptor.MODE_READ_WRITE);
+                    return ParcelFileDescriptor.open(mFile, ParcelFileDescriptor.MODE_READ_WRITE);
                 }
                 if ("r".equals(mode)) {
-                    return ParcelFileDescriptor.open(
-                            mFile, ParcelFileDescriptor.MODE_READ_ONLY);
+                    return ParcelFileDescriptor.open(mFile, ParcelFileDescriptor.MODE_READ_ONLY);
                 }
             }
             if ("w".equals(mode)

@@ -205,6 +205,18 @@ public interface NativePage {
     /** Triggers downloading for the native page. */
     default void download() {}
 
+    /**
+     * Gives the native page an opportunity to prepare asynchronously before printing starts (for
+     * example, flushing unsaved PDF edits before printing).
+     *
+     * @param onReady Runnable to invoke once preparation completes so printing can proceed.
+     * @return {@code true} if the native page is preparing asynchronously and will invoke {@code
+     *     onReady} when ready, or {@code false} if the caller should start printing immediately.
+     */
+    default boolean onStartingPrint(Runnable onReady) {
+        return false;
+    }
+
     /** Notify the native page that it is about to be navigated back or hidden by a back press. */
     default void notifyHidingWithBack() {}
 

@@ -409,4 +409,9 @@ public class PdfPage extends BasicNativePage {
     public void download() {
         mPdfCoordinator.download();
     }
+
+    @Override
+    public boolean onStartingPrint(Runnable onReady) {
+        return mPdfCoordinator.onStartingPrint(onReady);
+    }
 }

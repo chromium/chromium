@@ -113,6 +113,15 @@ public interface PdfCoordinatorInterface {
     /** Print the pdf document. */
     void print();
 
+    /**
+     * Flushes unsaved draft edits before printing if needed.
+     *
+     * @param onReady Runnable to invoke once edits are saved and printing can proceed.
+     * @return {@code true} if an asynchronous save is in progress and will invoke {@code onReady}
+     *     upon completion, or {@code false} if printing can proceed immediately.
+     */
+    boolean onStartingPrint(Runnable onReady);
+
     /** Download the pdf document. */
     void download();
 

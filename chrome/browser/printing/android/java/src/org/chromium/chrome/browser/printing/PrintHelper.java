@@ -34,6 +34,15 @@ class PrintHelper {
      * @return true if printing was successfully started, false otherwise.
      */
     static boolean printTab(@Nullable Tab tab) {
+        return printTabInternal(tab, /* preparedNativePage= */ null);
+    }
+
+    private static void startPrintAfterPrepare(Tab tab, NativePage preparedNativePage) {
+        printTabInternal(tab, preparedNativePage);
+    }
+
+    private static boolean printTabInternal(
+            @Nullable Tab tab, @Nullable NativePage preparedNativePage) {
         if (tab == null || !tab.isInitialized()) {
             return false;
         }
@@ -50,12 +59,24 @@ class PrintHelper {
         PrintingController printingController = PrintingControllerImpl.getInstance(windowAndroid);
         if (printingController.isBusy()) return false;
 
-        if (tab.isNativePage()) {
-            NativePage nativePage = tab.getNativePage();
-            if (nativePage != null && !nativePage.isPdf()) {
-                Toast.makeText(activity, R.string.toast_disallow_print, Toast.LENGTH_LONG).show();
-                return false;
+        if (preparedNativePage == null) {
+            if (tab.isNativePage()) {
+                NativePage nativePage = tab.getNativePage();
+                if (nativePage != null && !nativePage.isPdf()) {
+                    Toast.makeText(activity, R.string.toast_disallow_print, Toast.LENGTH_LONG)
+                            .show();
+                    return false;
+                }
+                if (nativePage != null
+                        && nativePage.onStartingPrint(
+                                () -> startPrintAfterPrepare(tab, nativePage))) {
+                    return true;
+                }
             }
+        } else if (!tab.isNativePage()
+                || tab.getNativePage() != preparedNativePage
+                || !preparedNativePage.isPdf()) {
+            return false;
         }
 
         return printingController.startPrint(new TabPrinter(tab));

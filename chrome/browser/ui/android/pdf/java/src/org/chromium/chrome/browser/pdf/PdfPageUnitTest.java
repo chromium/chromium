@@ -34,9 +34,11 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
+import org.mockito.Mockito;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadow.api.Shadow;
 import org.robolectric.shadows.ShadowDialog;
 import org.robolectric.shadows.ShadowLooper;
 import org.robolectric.shadows.ShadowToast;
@@ -1176,6 +1178,67 @@ public class PdfPageUnitTest {
                         mPdfFragmentViewTracker);
         pdfPage.download();
         verify(mMockNativePageHost).downloadUrl(PDF_LINK);
+    }
+
+    @Test
+    public void testOnStartingPrint_NoUnsavedChanges_ReturnsFalse() {
+        PdfPage pdfPage =
+                new PdfPage(
+                        mMockNativePageHost,
+                        mMockTab,
+                        mActivity,
+                        mPdfPageUrl,
+                        mPdfInfo,
+                        DEFAULT_TAB_TITLE,
+                        mPdfFragmentViewTracker);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        Assert.assertFalse(pdfPage.onStartingPrint(onReady));
+        verify(onReady, never()).run();
+        verify(mMockNativePageHost, never()).print();
+        pdfPage.destroy();
+    }
+
+    @Test
+    public void testOnStartingPrint_WithUnsavedChanges_ReturnsTrueAndRunsCallbackAfterSave()
+            throws Exception {
+        File tempFile = File.createTempFile("test_pdf_print", ".pdf");
+        tempFile.deleteOnExit();
+        PdfPage pdfPage =
+                new PdfPage(
+                        mMockNativePageHost,
+                        mMockTab,
+                        mActivity,
+                        mPdfPageUrl,
+                        mPdfInfo,
+                        DEFAULT_TAB_TITLE,
+                        mPdfFragmentViewTracker);
+        pdfPage.onDownloadComplete(tempFile.getName(), tempFile.getAbsolutePath(), true);
+        PdfCoordinator pdfCoordinator = (PdfCoordinator) pdfPage.mPdfCoordinator;
+        ((TestActivity) mActivity)
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(pdfCoordinator.mChromePdfViewerFragment, "test_pdf_tag")
+                .commitNow();
+        PdfCoordinatorUnitTest.ShadowEditablePdfViewerFragment shadowFragment =
+                Shadow.extract(pdfCoordinator.mChromePdfViewerFragment);
+        shadowFragment.setHasUnsavedChanges(true);
+
+        Runnable onReady = Mockito.mock(Runnable.class);
+        Assert.assertTrue(pdfPage.onStartingPrint(onReady));
+        Assert.assertTrue(shadowFragment.wasApplyDraftEditsCalled());
+        verify(onReady, never()).run();
+        verify(mMockNativePageHost, never()).print();
+
+        File savedTempFile = File.createTempFile("test_pdf_print_saved", ".pdf");
+        savedTempFile.deleteOnExit();
+        shadowFragment.setHasUnsavedChanges(false);
+        pdfCoordinator.onPdfEditsSaved(
+                savedTempFile, /* pfd= */ null, pdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(onReady).run();
+        verify(mMockNativePageHost, never()).print();
+        pdfPage.destroy();
     }
 
     @Test

@@ -31,6 +31,7 @@ import android.widget.ImageButton;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
+import androidx.annotation.IntDef;
 import androidx.annotation.StringRes;
 import androidx.annotation.VisibleForTesting;
 import androidx.appcompat.app.AlertDialog;
@@ -46,6 +47,7 @@ import androidx.pdf.PdfWriteHandle;
 import androidx.pdf.SandboxedPdfLoader;
 import androidx.pdf.content.ExternalLink;
 import androidx.pdf.ink.EditablePdfViewerFragment;
+import androidx.pdf.ink.model.ApplyInProgressException;
 import androidx.pdf.ink.state.PdfEditMode;
 import androidx.pdf.view.PdfView;
 import androidx.pdf.view.search.PdfSearchView;
@@ -102,6 +104,8 @@ import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.lang.annotation.Retention;
+import java.lang.annotation.RetentionPolicy;
 import java.lang.ref.WeakReference;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -111,6 +115,7 @@ import java.util.Date;
 import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 
 /**
@@ -184,7 +189,7 @@ public class PdfCoordinator
     private final PdfFragmentViewTracker mPdfFragmentViewTracker;
 
     /** The filepath of the pdf. It is null before download complete. */
-    private @Nullable String mPdfFilePath;
+    private volatile @Nullable String mPdfFilePath;
 
     /** Uri of the pdf document. Generated when the pdf is ready to load. */
     private @Nullable Uri mUri;
@@ -248,7 +253,32 @@ public class PdfCoordinator
     private final Tab mTab;
     private @Nullable PropertyModel mModalDialogModel;
     private @Nullable Runnable mAlertDialogCancelRunnable;
-    private boolean mDownloadAfterSave;
+
+    @IntDef({
+        PostSaveAction.NONE,
+        PostSaveAction.DOWNLOAD,
+        PostSaveAction.PRINT,
+    })
+    @Retention(RetentionPolicy.SOURCE)
+    private @interface PostSaveAction {
+        int NONE = 0;
+        int DOWNLOAD = 1;
+        int PRINT = 2;
+    }
+
+    private boolean mIsSaveInProgress;
+    private @PostSaveAction int mPostSaveAction;
+    private @Nullable Runnable mPendingPrintRunnable;
+    private volatile boolean mIsDestroyed;
+
+    /**
+     * Incremented whenever a new save starts or an in-flight save is invalidated (e.g. {@link
+     * #resetPendingSaveState}, {@link #discardChanges}, {@link #resetLoadState}, {@link
+     * #performReload}, or {@link #destroy}). Stale save callbacks carrying an older generation are
+     * dropped and their temporary outputs cleaned up.
+     */
+    private final AtomicInteger mSaveGeneration = new AtomicInteger();
+
     private boolean mIsEditModeActive;
     private final ObserverList<Observer> mObservers = new ObserverList<>();
     private final BeforeUnloadCallback mBeforeUnloadCallback =
@@ -451,7 +481,14 @@ public class PdfCoordinator
         private static @Nullable Field sDocumentViewModelDelegateField;
         private static @Nullable Field sPdfEditModeFlowField;
         private static @Nullable Method sSetInitialFormFillingStateMethod;
-        private @Nullable PdfActionsDelegate mDelegate;
+        private volatile @Nullable PdfActionsDelegate mDelegate;
+
+        private static final int NO_SAVE_GENERATION = -1;
+        private static final int STALE_SAVE_GENERATION = -2;
+        private int mPendingSaveGeneration = NO_SAVE_GENERATION;
+        private @Nullable PdfActionsDelegate mPendingSaveDelegate;
+        private int mDeferredSaveGeneration = NO_SAVE_GENERATION;
+        private @Nullable PdfActionsDelegate mDeferredSaveDelegate;
         private @Nullable Object mDocumentViewModelForTesting;
         @VisibleForTesting @Nullable PdfView mPdfView;
         @VisibleForTesting boolean mIsPdfViewSetup;
@@ -923,8 +960,13 @@ public class PdfCoordinator
         public void setDelegate(PdfActionsDelegate delegate) {
             if (mDelegate != delegate) {
                 mDelegate = delegate;
+                if (mPendingSaveDelegate != delegate) {
+                    mPendingSaveDelegate = null;
+                }
+                mDeferredSaveGeneration = NO_SAVE_GENERATION;
+                mDeferredSaveDelegate = null;
                 maybeSetupPdfView();
-                if (PdfUtils.isInlinePdfV2Enabled() && mDelegate != null) {
+                if (PdfUtils.isInlinePdfV2Enabled()) {
                     if (mIsEditModeFromToolbar) {
                         if (mPdfView != null) {
                             setTextSearchActive(false);
@@ -1255,11 +1297,30 @@ public class PdfCoordinator
 
         @Override
         public void onApplyEditsSuccess(PdfWriteHandle handle) {
-            if (getContext() == null || mDelegate == null) {
+            final PdfActionsDelegate delegate = mDelegate;
+            if (delegate == null) {
+                clearPendingSaveTracking();
                 cleanupWriteResources(null, handle);
                 if (isAdded()) {
                     setEditModeEnabled(false);
                 }
+                return;
+            }
+            final int saveGeneration = consumePendingSaveGeneration(delegate);
+            if (saveGeneration != delegate.getSaveGeneration()) {
+                // The save was invalidated (e.g. discardChanges(), reload, destroy) while the
+                // edits were being applied. Drop the result.
+                cleanupWriteResources(null, handle);
+                maybeRunDeferredSave();
+                return;
+            }
+            if (getContext() == null) {
+                cleanupWriteResources(null, handle);
+                delegate.onPdfEditsSaveFailed(saveGeneration);
+                if (isAdded()) {
+                    setEditModeEnabled(false);
+                }
+                maybeRunDeferredSave();
                 return;
             }
 
@@ -1268,7 +1329,7 @@ public class PdfCoordinator
             boolean savedPositionForEdit = false;
             File tempFile = null;
             // TODO(crbug.com/554018452): Revisit how the fragment accesses host and PDF data.
-            final boolean isIncognito = mDelegate.isIncognito();
+            final boolean isIncognito = delegate.isIncognito();
             try {
                 if (isIncognito) {
                     FileDescriptor fd = Os.memfd_create("annotated_pdf", 0);
@@ -1327,49 +1388,52 @@ public class PdfCoordinator
                                                 }
                                             }
                                             cleanupWriteResources(finalPfd, handle);
+                                            boolean isCurrentSave =
+                                                    mDelegate == delegate
+                                                            && saveGeneration
+                                                                    == delegate.getSaveGeneration();
                                             if (isSuccess
+                                                    && isCurrentSave
                                                     && (isIncognito
                                                             ? (savedPfd != null)
                                                             : (finalTempFile != null
                                                                     && finalTempFile.length()
                                                                             > 0))) {
                                                 final ParcelFileDescriptor finalSavedPfd = savedPfd;
-                                                if (mDelegate != null) {
-                                                    mDelegate.onPdfEditsSaved(
-                                                            finalTempFile,
-                                                            finalSavedPfd,
-                                                            () -> {
+                                                // Do not re-check the generation in onDone: the
+                                                // delegate bumps it (resetPendingSaveState()) right
+                                                // before running onDone, and only runs onDone for a
+                                                // save that was verified current.
+                                                delegate.onPdfEditsSaved(
+                                                        finalTempFile,
+                                                        finalSavedPfd,
+                                                        saveGeneration,
+                                                        () -> {
+                                                            if (mDelegate == delegate) {
                                                                 finishExitingEditMode();
-                                                            });
-                                                } else {
-                                                    if (finalSavedPfd != null) {
-                                                        try {
-                                                            finalSavedPfd.close();
-                                                        } catch (IOException ignored) {
-                                                        }
-                                                    }
-                                                    finishExitingEditMode();
-                                                }
+                                                            }
+                                                        });
                                             } else {
-                                                if (savedPfd != null) {
-                                                    try {
-                                                        savedPfd.close();
-                                                    } catch (IOException ignored) {
-                                                    }
-                                                }
+                                                closeQuietly(savedPfd);
                                                 if (finalTempFile != null) {
                                                     finalTempFile.delete();
                                                 }
-                                                if (mDelegate != null) {
-                                                    mDelegate.onPdfEditsSaveFailed();
+                                                if (isCurrentSave) {
+                                                    ThreadUtils.postOnUiThread(
+                                                            () -> {
+                                                                if (mDelegate == delegate
+                                                                        && saveGeneration
+                                                                                == delegate
+                                                                                        .getSaveGeneration()) {
+                                                                    delegate.onPdfEditsSaveFailed(
+                                                                            saveGeneration);
+                                                                    if (clearRestoreOnFailure) {
+                                                                        clearPendingRestorePosition();
+                                                                    }
+                                                                    finishExitingEditMode();
+                                                                }
+                                                            });
                                                 }
-                                                ThreadUtils.postOnUiThread(
-                                                        () -> {
-                                                            if (clearRestoreOnFailure) {
-                                                                clearPendingRestorePosition();
-                                                            }
-                                                            finishExitingEditMode();
-                                                        });
                                             }
                                         });
                             };
@@ -1414,17 +1478,22 @@ public class PdfCoordinator
                     if (tempFile != null) {
                         tempFile.delete();
                     }
-                    if (mDelegate != null) {
-                        mDelegate.onPdfEditsSaveFailed();
+                    if (mDelegate == delegate && saveGeneration == delegate.getSaveGeneration()) {
+                        delegate.onPdfEditsSaveFailed(saveGeneration);
+                        int postFailureGeneration = delegate.getSaveGeneration();
+                        final boolean clearRestoreOnFailure = savedPositionForEdit;
+                        ThreadUtils.postOnUiThread(
+                                () -> {
+                                    if (mDelegate == delegate
+                                            && postFailureGeneration
+                                                    == delegate.getSaveGeneration()) {
+                                        if (clearRestoreOnFailure) {
+                                            clearPendingRestorePosition();
+                                        }
+                                        finishExitingEditMode();
+                                    }
+                                });
                     }
-                    final boolean clearRestoreOnFailure = savedPositionForEdit;
-                    ThreadUtils.postOnUiThread(
-                            () -> {
-                                if (clearRestoreOnFailure) {
-                                    clearPendingRestorePosition();
-                                }
-                                finishExitingEditMode();
-                            });
                 }
             }
         }
@@ -1440,12 +1509,97 @@ public class PdfCoordinator
         @Override
         public void onApplyEditsFailed(Throwable error) {
             Log.e(TAG, "Failed to apply PDF edits", error);
-            if (mDelegate != null) {
-                mDelegate.onPdfEditsSaveFailed();
+            final PdfActionsDelegate delegate = mDelegate;
+            if (delegate == null) {
+                clearPendingSaveTracking();
+                if (isAdded()) {
+                    setEditModeEnabled(false);
+                }
+                return;
             }
+            final int saveGeneration = consumePendingSaveGeneration(delegate);
+            if (saveGeneration != delegate.getSaveGeneration()) {
+                maybeRunDeferredSave();
+                return;
+            }
+            delegate.onPdfEditsSaveFailed(saveGeneration);
             if (isAdded()) {
                 setEditModeEnabled(false);
             }
+            maybeRunDeferredSave();
+        }
+
+        void applyDraftEditsForGeneration(int saveGeneration) {
+            final PdfActionsDelegate delegate = mDelegate;
+            int prevGeneration = mPendingSaveGeneration;
+            PdfActionsDelegate prevDelegate = mPendingSaveDelegate;
+            mPendingSaveGeneration = saveGeneration;
+            mPendingSaveDelegate = delegate;
+            try {
+                applyDraftEdits();
+            } catch (ApplyInProgressException e) {
+                // An invalidated save's applyDraftEdits() coroutine is still running inside
+                // EditablePdfViewerFragment. Preserve its pending generation (or mark it stale if
+                // untracked) so its late callback is dropped, and defer this save until the
+                // in-flight apply completes.
+                mPendingSaveGeneration =
+                        prevGeneration == NO_SAVE_GENERATION
+                                ? STALE_SAVE_GENERATION
+                                : prevGeneration;
+                mPendingSaveDelegate = prevDelegate;
+                mDeferredSaveGeneration = saveGeneration;
+                mDeferredSaveDelegate = delegate;
+            } catch (IllegalStateException e) {
+                mPendingSaveGeneration = prevGeneration;
+                mPendingSaveDelegate = prevDelegate;
+                Log.e(TAG, "Failed to start applying PDF edits", e);
+                if (delegate != null && saveGeneration == delegate.getSaveGeneration()) {
+                    delegate.onPdfEditsSaveFailed(saveGeneration);
+                }
+            }
+        }
+
+        private void maybeRunDeferredSave() {
+            if (mDeferredSaveGeneration == NO_SAVE_GENERATION) {
+                return;
+            }
+            final int deferredGeneration = mDeferredSaveGeneration;
+            final PdfActionsDelegate deferredDelegate = mDeferredSaveDelegate;
+            mDeferredSaveGeneration = NO_SAVE_GENERATION;
+            mDeferredSaveDelegate = null;
+            if (deferredDelegate == null
+                    || mDelegate != deferredDelegate
+                    || deferredGeneration != deferredDelegate.getSaveGeneration()) {
+                return;
+            }
+            ThreadUtils.postOnUiThread(
+                    () -> {
+                        if (mDelegate == deferredDelegate
+                                && deferredGeneration == deferredDelegate.getSaveGeneration()) {
+                            applyDraftEditsForGeneration(deferredGeneration);
+                        }
+                    });
+        }
+
+        private void clearPendingSaveTracking() {
+            mPendingSaveGeneration = NO_SAVE_GENERATION;
+            mPendingSaveDelegate = null;
+            mDeferredSaveGeneration = NO_SAVE_GENERATION;
+            mDeferredSaveDelegate = null;
+        }
+
+        private int consumePendingSaveGeneration(PdfActionsDelegate delegate) {
+            if (mPendingSaveGeneration == NO_SAVE_GENERATION) {
+                return delegate.getSaveGeneration();
+            }
+            int saveGeneration = mPendingSaveGeneration;
+            PdfActionsDelegate pendingDelegate = mPendingSaveDelegate;
+            mPendingSaveGeneration = NO_SAVE_GENERATION;
+            mPendingSaveDelegate = null;
+            if (saveGeneration == STALE_SAVE_GENERATION || pendingDelegate != delegate) {
+                return NO_SAVE_GENERATION;
+            }
+            return saveGeneration;
         }
 
         @Override
@@ -1997,6 +2151,8 @@ public class PdfCoordinator
     @Override
     @SuppressWarnings({"NullAway"})
     public void destroy() {
+        mIsDestroyed = true;
+        resetPendingSaveState();
         if (mPdfSandboxHandle != null) {
             mPdfSandboxHandle.close();
             mPdfSandboxHandle = null;
@@ -2054,6 +2210,7 @@ public class PdfCoordinator
      */
     @Override
     public void onDownloadComplete(String pdfFilePath, String pdfFileName) {
+        resetPendingSaveState();
         mTitle = pdfFileName;
         String oldFilePath = mPdfFilePath;
         String oldLoadedUrl = mLoadedUrl;
@@ -2108,10 +2265,16 @@ public class PdfCoordinator
      * @param tempFile The temporary file containing the saved PDF content (non-Incognito).
      * @param pfd The ParcelFileDescriptor containing the saved PDF content in memory (Incognito).
      *     In Incognito, ownership passes to {@link PdfContentProvider}.
+     * @param saveGeneration The save generation the edits were applied for. If it is no longer
+     *     current by the time the result would be applied, the result is dropped and its outputs
+     *     cleaned up.
      * @param onDone The callback to execute when the update has completed.
      */
     private void updatePdfAfterSave(
-            @Nullable File tempFile, @Nullable ParcelFileDescriptor pfd, Runnable onDone) {
+            @Nullable File tempFile,
+            @Nullable ParcelFileDescriptor pfd,
+            int saveGeneration,
+            Runnable onDone) {
         if (mIsIncognito) {
             ParcelFileDescriptor savedPfd = pfd;
             if (savedPfd == null && tempFile != null) {
@@ -2131,10 +2294,18 @@ public class PdfCoordinator
                     }
                 }
             }
+            if (!isCurrentSaveGeneration(saveGeneration)) {
+                closeQuietly(savedPfd);
+                return;
+            }
 
             final ParcelFileDescriptor finalPfd = savedPfd;
             ThreadUtils.postOnUiThread(
                     () -> {
+                        if (!isCurrentSaveGeneration(saveGeneration)) {
+                            closeQuietly(finalPfd);
+                            return;
+                        }
                         Uri oldUri = null;
                         boolean uriUpdated = false;
                         if (finalPfd != null) {
@@ -2150,50 +2321,75 @@ public class PdfCoordinator
                                 mPdfFilePath = newUri.toString();
                                 mUri = newUri;
                                 uriUpdated = true;
+                            } else {
+                                closeQuietly(finalPfd);
                             }
                         }
-                        applySavedPdfToFragment(uriUpdated, onDone);
+                        if (!uriUpdated) {
+                            onPdfEditsSaveFailed(saveGeneration);
+                            if (mChromePdfViewerFragment != null
+                                    && mChromePdfViewerFragment.getDelegate() == this) {
+                                mChromePdfViewerFragment.clearPendingRestorePosition();
+                                mChromePdfViewerFragment.finishExitingEditMode();
+                            }
+                            return;
+                        }
+                        applySavedPdfToFragment(/* shouldUpdate= */ true, onDone);
                         if (oldUri != null && !oldUri.equals(mUri)) {
                             PdfContentProvider.removeContentUri(oldUri.toString());
                         }
                     });
         } else {
             if (tempFile == null) {
-                if (pfd != null) {
-                    try {
-                        pfd.close();
-                    } catch (IOException ignored) {
-                    }
-                }
-                onDone.run();
+                closeQuietly(pfd);
+                ThreadUtils.postOnUiThread(
+                        () -> {
+                            if (!isCurrentSaveGeneration(saveGeneration)) {
+                                return;
+                            }
+                            onDone.run();
+                        });
+                return;
+            }
+            // Volatile read: pairs with UI-thread writes to mPdfFilePath (e.g. in onUrlChanged()
+            // and onDownloadComplete()) ordered after resetPendingSaveState() increments
+            // mSaveGeneration, so observing a new path guarantees observing the new generation.
+            String targetFilePath = mPdfFilePath;
+            if (!isCurrentSaveGeneration(saveGeneration)) {
+                cleanupStaleSaveOutputs(tempFile, pfd);
                 return;
             }
             boolean overwritten = false;
             String updatedFilePath = null;
-            if (mPdfFilePath != null) {
-                Uri uri = Uri.parse(mPdfFilePath);
+            if (targetFilePath != null) {
+                Uri uri = Uri.parse(targetFilePath);
                 String scheme = uri.getScheme();
                 if (UrlConstants.FILE_SCHEME.equals(scheme)) {
                     String path = uri.getPath();
                     if (path != null) {
                         File originalFile = new File(path);
-                        overwritten = overwriteOriginalFile(tempFile, originalFile);
+                        overwritten = overwriteOriginalFile(tempFile, originalFile, saveGeneration);
                         if (overwritten) {
                             updatedFilePath = Uri.fromFile(originalFile).toString();
                         }
                     }
                 } else if (UrlConstants.CONTENT_SCHEME.equals(scheme)) {
-                    overwritten = overwriteOriginalContentUri(tempFile, uri);
+                    overwritten = overwriteOriginalContentUri(tempFile, uri, saveGeneration);
                     if (overwritten) {
-                        updatedFilePath = mPdfFilePath;
+                        updatedFilePath = targetFilePath;
                     }
                 } else {
-                    File originalFile = new File(mPdfFilePath);
-                    overwritten = overwriteOriginalFile(tempFile, originalFile);
+                    File originalFile = new File(targetFilePath);
+                    overwritten = overwriteOriginalFile(tempFile, originalFile, saveGeneration);
                     if (overwritten) {
                         updatedFilePath = originalFile.getAbsolutePath();
                     }
                 }
+            }
+
+            if (!isCurrentSaveGeneration(saveGeneration)) {
+                cleanupStaleSaveOutputs(tempFile, pfd);
+                return;
             }
 
             if (overwritten) {
@@ -2205,8 +2401,17 @@ public class PdfCoordinator
             }
 
             final String finalUpdatedFilePath = updatedFilePath;
+            final boolean finalOverwritten = overwritten;
             ThreadUtils.postOnUiThread(
                     () -> {
+                        if (!isCurrentSaveGeneration(saveGeneration)) {
+                            if (!finalOverwritten) {
+                                PostTask.postTask(
+                                        TaskTraits.BEST_EFFORT_MAY_BLOCK,
+                                        () -> cleanupStaleSaveOutputs(tempFile, /* pfd= */ null));
+                            }
+                            return;
+                        }
                         if (finalUpdatedFilePath != null) {
                             mPdfFilePath = finalUpdatedFilePath;
                             mUri = PdfUtils.getUriFromFilePath(mPdfFilePath);
@@ -2244,10 +2449,20 @@ public class PdfCoordinator
         }
     }
 
-    private boolean overwriteOriginalFile(File tempFile, File originalFile) {
+    // Re-check saveGeneration immediately before each destructive I/O step without holding a
+    // lock shared with UI-thread invalidation (blocking the UI thread on disk or ContentProvider
+    // I/O risks ANRs/deadlocks, and aborting mid-copy after truncation would corrupt the PDF).
+    @VisibleForTesting
+    boolean overwriteOriginalFile(File tempFile, File originalFile, int saveGeneration) {
+        if (!isCurrentSaveGeneration(saveGeneration)) {
+            return false;
+        }
         try {
             if (tempFile.renameTo(originalFile)) {
                 return true;
+            }
+            if (!isCurrentSaveGeneration(saveGeneration)) {
+                return false;
             }
             try (FileInputStream is = new FileInputStream(tempFile);
                     FileOutputStream os = new FileOutputStream(originalFile)) {
@@ -2260,8 +2475,11 @@ public class PdfCoordinator
         }
     }
 
-    private boolean overwriteOriginalContentUri(File tempFile, Uri uri) {
-        if (mActivity == null) return false;
+    @VisibleForTesting
+    boolean overwriteOriginalContentUri(File tempFile, Uri uri, int saveGeneration) {
+        if (mActivity == null || !isCurrentSaveGeneration(saveGeneration)) {
+            return false;
+        }
         try (FileInputStream is = new FileInputStream(tempFile);
                 OutputStream os = mActivity.getContentResolver().openOutputStream(uri, "wt")) {
             if (os != null) {
@@ -2331,6 +2549,7 @@ public class PdfCoordinator
             mToolbarCoordinator.resetTwoPagesPerRow();
             mToolbarCoordinator.setEditModeActive(false);
         }
+        resetPendingSaveState();
         updateToolBoxViewVisibility();
     }
 
@@ -2363,6 +2582,7 @@ public class PdfCoordinator
         if (mToolbarCoordinator != null) {
             mToolbarCoordinator.setEditModeActive(false);
         }
+        resetPendingSaveState();
         updateToolBoxViewVisibility();
 
         for (Observer observer : mObservers) {
@@ -2470,6 +2690,7 @@ public class PdfCoordinator
         }
 
         mIsPdfLoaded = false;
+        resetPendingSaveState();
         // Remove current fragment.
         mFragmentManager
                 .beginTransaction()
@@ -2685,6 +2906,7 @@ public class PdfCoordinator
             // FrozenNativePage.freeze() (via getCanonicalFilepath()), and PdfUtils.getPdfInfo()
             // (reparenting) cannot re-display or snapshot the old file under the new URL.
             mDocumentGeneration++;
+            resetPendingSaveState();
             mIsDefaultZoomPending = false;
             if (mIsIncognito && mUri != null) {
                 PdfContentProvider.removeContentUri(mUri.toString());
@@ -2806,8 +3028,11 @@ public class PdfCoordinator
                 || !mChromePdfViewerFragment.isAdded()) {
             return;
         }
+        if (mIsSaveInProgress) {
+            return;
+        }
         if (hasUnsavedChanges()) {
-            mChromePdfViewerFragment.applyDraftEdits();
+            applyDraftEditsIfNeeded();
         } else {
             mChromePdfViewerFragment.setEditModeEnabled(false);
         }
@@ -2886,7 +3111,9 @@ public class PdfCoordinator
 
         // Re-download the original web/blob/data PDF when there are no changes, when annotations
         // are excluded, or as a fallback when V2 is disabled.
-        if (!includeAnnotations || !PdfUtils.isInlinePdfV2Enabled() || !hasChanges()) {
+        if (!includeAnnotations
+                || !PdfUtils.isInlinePdfV2Enabled()
+                || (!mIsSaveInProgress && !hasChanges())) {
             if (downloadUrl != null) {
                 mNativePageHost.downloadUrl(downloadUrl);
             } else if (PdfUtils.isInlinePdfV2Enabled()) {
@@ -2898,11 +3125,8 @@ public class PdfCoordinator
             return;
         }
 
-        // If there are unsaved edits, flush draft edits first before triggering download.
-        if (mChromePdfViewerFragment != null && hasUnsavedChanges()) {
-            mDownloadAfterSave = true;
-            mChromePdfViewerFragment.applyDraftEdits();
-        } else {
+        if (!queuePostSaveActionIfSaving(
+                PostSaveAction.DOWNLOAD, /* pendingPrintRunnable= */ null)) {
             // Otherwise, download the saved local PDF through the download manager.
             downloadLocalPdf();
         }
@@ -2932,6 +3156,70 @@ public class PdfCoordinator
     @Override
     public void print() {
         mNativePageHost.print();
+    }
+
+    @Override
+    public boolean onStartingPrint(Runnable onReady) {
+        return PdfUtils.isInlinePdfV2Enabled()
+                && queuePostSaveActionIfSaving(PostSaveAction.PRINT, onReady);
+    }
+
+    private boolean queuePostSaveActionIfSaving(
+            @PostSaveAction int action, @Nullable Runnable pendingPrintRunnable) {
+        if (mIsDestroyed) {
+            return false;
+        }
+        // Wait for an in-flight save to finish writing before running the action, even if
+        // hasUnsavedChanges() already cleared after onApplyEditsSuccess().
+        if (mIsSaveInProgress) {
+            mPostSaveAction = action;
+            mPendingPrintRunnable = pendingPrintRunnable;
+            return true;
+        }
+        if (mChromePdfViewerFragment != null && hasUnsavedChanges()) {
+            // If there are unsaved edits, flush draft edits first before triggering the action.
+            mPostSaveAction = action;
+            mPendingPrintRunnable = pendingPrintRunnable;
+            applyDraftEditsIfNeeded();
+            return true;
+        }
+        return false;
+    }
+
+    private void applyDraftEditsIfNeeded() {
+        if (mIsDestroyed || mChromePdfViewerFragment == null || mIsSaveInProgress) {
+            return;
+        }
+        mIsSaveInProgress = true;
+        int saveGeneration = mSaveGeneration.incrementAndGet();
+        mChromePdfViewerFragment.applyDraftEditsForGeneration(saveGeneration);
+    }
+
+    private boolean isCurrentSaveGeneration(int saveGeneration) {
+        return !mIsDestroyed && saveGeneration == mSaveGeneration.get();
+    }
+
+    private void resetPendingSaveState() {
+        mIsSaveInProgress = false;
+        mPostSaveAction = PostSaveAction.NONE;
+        mPendingPrintRunnable = null;
+        mSaveGeneration.incrementAndGet();
+    }
+
+    private static void closeQuietly(@Nullable ParcelFileDescriptor pfd) {
+        if (pfd == null) return;
+        try {
+            pfd.close();
+        } catch (IOException ignored) {
+        }
+    }
+
+    private static void cleanupStaleSaveOutputs(
+            @Nullable File tempFile, @Nullable ParcelFileDescriptor pfd) {
+        closeQuietly(pfd);
+        if (tempFile != null && tempFile.exists()) {
+            tempFile.delete();
+        }
     }
 
     private static boolean isContentOrFileUri(@Nullable String path) {
@@ -3079,26 +3367,57 @@ public class PdfCoordinator
 
     @Override
     public void onPdfEditsSaved(
-            @Nullable File tempFile, @Nullable ParcelFileDescriptor pfd, Runnable onDone) {
+            @Nullable File tempFile,
+            @Nullable ParcelFileDescriptor pfd,
+            int saveGeneration,
+            Runnable onDone) {
+        if (!isCurrentSaveGeneration(saveGeneration)) {
+            cleanupStaleSaveOutputs(tempFile, pfd);
+            return;
+        }
         updatePdfAfterSave(
                 tempFile,
                 pfd,
+                saveGeneration,
                 () -> {
+                    @PostSaveAction int postSaveAction = mPostSaveAction;
+                    Runnable pendingPrintRunnable = mPendingPrintRunnable;
+                    resetPendingSaveState();
                     onEditsApplied();
                     if (onDone != null) {
                         onDone.run();
                     }
-                    if (mDownloadAfterSave) {
-                        mDownloadAfterSave = false;
-                        downloadLocalPdf();
+                    if (mIsDestroyed) {
+                        return;
+                    }
+                    switch (postSaveAction) {
+                        case PostSaveAction.DOWNLOAD:
+                            downloadLocalPdf();
+                            break;
+                        case PostSaveAction.PRINT:
+                            if (pendingPrintRunnable != null) {
+                                pendingPrintRunnable.run();
+                            }
+                            break;
+                        case PostSaveAction.NONE:
+                        default:
+                            break;
                     }
                 });
     }
 
     @Override
-    public void onPdfEditsSaveFailed() {
+    public int getSaveGeneration() {
+        return mSaveGeneration.get();
+    }
+
+    @Override
+    public void onPdfEditsSaveFailed(int saveGeneration) {
         ThreadUtils.assertOnUiThread();
-        mDownloadAfterSave = false;
+        if (!isCurrentSaveGeneration(saveGeneration)) {
+            return;
+        }
+        resetPendingSaveState();
         if (mChromePdfViewerFragment == null
                 || mActivity.isFinishing()
                 || mActivity.isDestroyed()) {
