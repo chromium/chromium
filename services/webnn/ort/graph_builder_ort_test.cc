@@ -6,8 +6,10 @@
 
 #include <array>
 #include <cstdint>
+#include <optional>
 #include <tuple>
 #include <utility>
+#include <vector>
 
 #include "base/containers/span.h"
 #include "base/test/task_environment.h"
@@ -56,6 +58,22 @@ class WebNNOrtGraphBuilderTest : public TestBaseOrt {
     EpWorkarounds ep_workarounds;
     ep_workarounds.logical_not_constant_input_unsupported = true;
     return ep_workarounds;
+  }
+
+  static EpWorkarounds ConstantOnlyOpsWorkaround() {
+    EpWorkarounds ep_workarounds;
+    ep_workarounds.constant_only_ops_unsupported = true;
+    return ep_workarounds;
+  }
+
+  // Builds a zero-filled constant.
+  static OperandId BuildZeroConstant(GraphInfoBuilder& builder,
+                                     const std::vector<uint32_t>& shape,
+                                     OperandDataType data_type) {
+    const std::vector<uint8_t> bytes(
+        OperandDescriptor::CreateForDeserialization(data_type, shape, {})
+            ->PackedByteLength());
+    return builder.BuildConstant(shape, data_type, bytes);
   }
 
   base::test::TaskEnvironment task_environment_;
@@ -193,6 +211,115 @@ TEST_F(WebNNOrtGraphBuilderTest, NotEqualOfInputAndConstantSupported) {
       builder.BuildOutput("output", {4}, OperandDataType::kUint8);
   builder.BuildElementWiseBinary(mojom::ElementWiseBinary::Kind::kNotEqual, lhs,
                                  rhs, output);
+
+  EXPECT_TRUE(Build(builder, LogicalNotConstantInputWorkaround()).has_value());
+}
+
+TEST_F(WebNNOrtGraphBuilderTest, Conv2dOfConstantsUnsupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId quantized =
+      BuildZeroConstant(builder, {1, 1, 4, 4}, OperandDataType::kUint8);
+  OperandId scale =
+      BuildZeroConstant(builder, {1, 1, 1, 1}, OperandDataType::kFloat32);
+  OperandId zero_point =
+      BuildZeroConstant(builder, {1, 1, 1, 1}, OperandDataType::kUint8);
+  OperandId dequantized =
+      builder.BuildIntermediateOperand({1, 1, 4, 4}, OperandDataType::kFloat32);
+  builder.BuildDequantizeLinear(quantized, scale, zero_point, dequantized);
+  OperandId filter =
+      BuildZeroConstant(builder, {1, 1, 1, 1}, OperandDataType::kFloat32);
+  OperandId output =
+      builder.BuildOutput("output", {1, 1, 4, 4}, OperandDataType::kFloat32);
+  builder.BuildConv2d(mojom::Conv2d::Kind::kDirect, dequantized, filter, output,
+                      BuildConv2dAttributes(),
+                      /*bias_operand_id=*/std::nullopt);
+
+  auto result = Build(builder, ConstantOnlyOpsWorkaround());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+  EXPECT_TRUE(Build(builder).has_value());
+}
+
+TEST_F(WebNNOrtGraphBuilderTest, Pool2dOfConstantUnsupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId input =
+      BuildZeroConstant(builder, {1, 1, 4, 4}, OperandDataType::kFloat16);
+  OperandId output =
+      builder.BuildOutput("output", {1, 1, 1, 1}, OperandDataType::kFloat16);
+  BuildPool2dAttributes attributes;
+  attributes.window_dimensions = {4, 4};
+  builder.BuildPool2d(mojom::Pool2d::Kind::kAveragePool2d, input, output,
+                      attributes);
+
+  auto result = Build(builder, ConstantOnlyOpsWorkaround());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+}
+
+TEST_F(WebNNOrtGraphBuilderTest, ReduceMeanOfConstantUnsupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId input =
+      BuildZeroConstant(builder, {2, 2}, OperandDataType::kFloat32);
+  OperandId output =
+      builder.BuildOutput("output", {2}, OperandDataType::kFloat32);
+  builder.BuildReduce(mojom::Reduce::Kind::kMean, input, output, {1},
+                      /*keep_dimensions=*/false);
+
+  auto result = Build(builder, ConstantOnlyOpsWorkaround());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+}
+
+TEST_F(WebNNOrtGraphBuilderTest, PowOfConstantsUnsupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId lhs = BuildZeroConstant(builder, {1, 1}, OperandDataType::kFloat32);
+  OperandId rhs = BuildZeroConstant(builder, {2, 2}, OperandDataType::kFloat32);
+  OperandId output =
+      builder.BuildOutput("output", {2, 2}, OperandDataType::kFloat32);
+  builder.BuildElementWiseBinary(mojom::ElementWiseBinary::Kind::kPow, lhs, rhs,
+                                 output);
+
+  auto result = Build(builder, ConstantOnlyOpsWorkaround());
+  ASSERT_FALSE(result.has_value());
+  EXPECT_EQ(result.error()->code, mojom::Error::Code::kNotSupportedError);
+}
+
+TEST_F(WebNNOrtGraphBuilderTest, PowOfConstantsWithUnbroadcastBaseSupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId lhs = BuildZeroConstant(builder, {2, 2}, OperandDataType::kFloat32);
+  OperandId rhs = BuildZeroConstant(builder, {1, 1}, OperandDataType::kFloat32);
+  OperandId output =
+      builder.BuildOutput("output", {2, 2}, OperandDataType::kFloat32);
+  builder.BuildElementWiseBinary(mojom::ElementWiseBinary::Kind::kPow, lhs, rhs,
+                                 output);
+
+  EXPECT_TRUE(Build(builder, ConstantOnlyOpsWorkaround()).has_value());
+}
+
+TEST_F(WebNNOrtGraphBuilderTest, ReduceMeanOfInputSupported) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId input =
+      builder.BuildInput("input", {2, 2}, OperandDataType::kFloat32);
+  OperandId output =
+      builder.BuildOutput("output", {2}, OperandDataType::kFloat32);
+  builder.BuildReduce(mojom::Reduce::Kind::kMean, input, output, {1},
+                      /*keep_dimensions=*/false);
+
+  EXPECT_TRUE(Build(builder, ConstantOnlyOpsWorkaround()).has_value());
+}
+
+TEST_F(WebNNOrtGraphBuilderTest,
+       Conv2dOfConstantSupportedWithOnlyLogicalNotWorkaround) {
+  GraphInfoBuilder builder(graph_builder_remote_);
+  OperandId input =
+      BuildZeroConstant(builder, {1, 1, 4, 4}, OperandDataType::kFloat16);
+  OperandId filter =
+      BuildZeroConstant(builder, {1, 1, 1, 1}, OperandDataType::kFloat16);
+  OperandId output =
+      builder.BuildOutput("output", {1, 1, 4, 4}, OperandDataType::kFloat16);
+  builder.BuildConv2d(mojom::Conv2d::Kind::kDirect, input, filter, output,
+                      BuildConv2dAttributes(),
+                      /*bias_operand_id=*/std::nullopt);
 
   EXPECT_TRUE(Build(builder, LogicalNotConstantInputWorkaround()).has_value());
 }

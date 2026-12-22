@@ -895,6 +895,74 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderOrt::ValidateLogicalNotInputs(
   if (!ep_workarounds_.logical_not_constant_input_unsupported) {
     return base::ok();
   }
+  if (DependsOnGraphInput(input_ids)) {
+    return base::ok();
+  }
+  return base::unexpected(mojom::Error::New(
+      mojom::Error::Code::kNotSupportedError,
+      ErrorWithLabel(label,
+                     "Unsupported logicalNot or notEqual with inputs computed "
+                     "only from constants.")));
+}
+
+base::expected<void, mojom::ErrorPtr>
+GraphBuilderOrt::ValidateConstantOnlyOpInputs(
+    const mojom::Operation& operation) const {
+  if (!ep_workarounds_.constant_only_ops_unsupported) {
+    return base::ok();
+  }
+
+  std::vector<OperandId> input_ids;
+  std::string_view label;
+  switch (operation.which()) {
+    case mojom::Operation::Tag::kConv2d: {
+      const mojom::Conv2d& conv2d = *operation.get_conv2d();
+      input_ids = {conv2d.input_operand_id, conv2d.filter_operand_id};
+      if (conv2d.bias_operand_id) {
+        input_ids.push_back(*conv2d.bias_operand_id);
+      }
+      label = conv2d.label;
+      break;
+    }
+    case mojom::Operation::Tag::kElementWiseBinary: {
+      const mojom::ElementWiseBinary& binary =
+          *operation.get_element_wise_binary();
+      if (binary.kind != mojom::ElementWiseBinary::Kind::kPow ||
+          GetOperand(binary.lhs_operand_id).descriptor.shape() ==
+              GetOperand(binary.output_operand_id).descriptor.shape()) {
+        return base::ok();
+      }
+      input_ids = {binary.lhs_operand_id, binary.rhs_operand_id};
+      label = binary.label;
+      break;
+    }
+    case mojom::Operation::Tag::kPool2d: {
+      const mojom::Pool2d& pool2d = *operation.get_pool2d();
+      input_ids = {pool2d.input_operand_id};
+      label = pool2d.label;
+      break;
+    }
+    case mojom::Operation::Tag::kReduce: {
+      const mojom::Reduce& reduce = *operation.get_reduce();
+      input_ids = {reduce.input_operand_id};
+      label = reduce.label;
+      break;
+    }
+    default:
+      return base::ok();
+  }
+
+  if (DependsOnGraphInput(input_ids)) {
+    return base::ok();
+  }
+  return base::unexpected(mojom::Error::New(
+      mojom::Error::Code::kNotSupportedError,
+      ErrorWithLabel(label,
+                     "Unsupported inputs computed only from constants.")));
+}
+
+bool GraphBuilderOrt::DependsOnGraphInput(
+    base::span<const OperandId> input_ids) const {
   for (OperandId input_id : input_ids) {
     // The output of a logical operation may only exist as its bool tensor so
     // far, because the cast back to uint8 is emitted lazily.
@@ -903,14 +971,10 @@ base::expected<void, mojom::ErrorPtr> GraphBuilderOrt::ValidateLogicalNotInputs(
                                  ? it->second.name
                                  : GetRawOperandName(input_id);
     if (model_editor_.DependsOnGraphInput(name)) {
-      return base::ok();
+      return true;
     }
   }
-  return base::unexpected(mojom::Error::New(
-      mojom::Error::Code::kNotSupportedError,
-      ErrorWithLabel(label,
-                     "Unsupported logicalNot or notEqual with inputs computed "
-                     "only from constants.")));
+  return false;
 }
 
 std::string GraphBuilderOrt::ShiftNegativeIndices(
@@ -3398,6 +3462,7 @@ GraphBuilderOrt::BuildModel() {
   constant_operands_.clear();
 
   for (const mojom::OperationPtr& operation : graph_info_->operations) {
+    RETURN_IF_ERROR(ValidateConstantOnlyOpInputs(*operation));
     const DataTypeLimits& data_type_limits =
         context_properties_.data_type_limits;
     switch (operation->which()) {

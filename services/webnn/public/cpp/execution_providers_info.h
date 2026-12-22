@@ -128,6 +128,13 @@ struct EpWorkarounds {
   // TODO(crbug.com/597875120): Remove once the OpenVINO NPU compiler fix ships.
   bool logical_not_constant_input_unsupported = false;
 
+  // The OpenVINO NPU compiler does not correctly handle some conv2d, pool2d,
+  // reduce and pow operations whose inputs are computed only from constants.
+  // When set, the graph builder rejects such a conv2d, pool2d, reduce, or pow
+  // with a broadcast base.
+  // TODO(crbug.com/597052927): Remove once the OpenVINO NPU compiler fix ships.
+  bool constant_only_ops_unsupported = false;
+
   // Whether the EP may report the NPU driver version in legacy concatenated
   // format (e.g., "1004404") instead of 4-part dot-separated format. This is
   // a per-EP reporting format statement queried directly by
@@ -150,6 +157,7 @@ struct EpWorkarounds {
     }
     logical_not_constant_input_unsupported |=
         other.logical_not_constant_input_unsupported;
+    constant_only_ops_unsupported |= other.constant_only_ops_unsupported;
     return *this;
   }
 };
@@ -284,6 +292,7 @@ inline constexpr auto kKnownEPs = base::MakeFixedFlatMap<std::string_view,
                     // generations.
                     .conv2d_max_single_channel_1d_kernel_size = 11u,
                     .logical_not_constant_input_unsupported = true,
+                    .constant_only_ops_unsupported = true,
                     // The OpenVINO EP currently reports NPU driver versions in
                     // legacy concatenated format (e.g., "1004404").
                     .npu_concatenated_driver_version = true,
