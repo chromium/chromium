@@ -56,11 +56,13 @@
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/profiles/avatar_toolbar_button.h"
 #include "chrome/browser/ui/views/side_panel/side_panel.h"
+#include "chrome/browser/ui/views/toolbar/pinned_action_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/pinned_action_toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/pinned_action_toolbar_button_menu_model.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions_container.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/views/toolbar/webui_pinned_toolbar_actions.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/common/webui_url_constants.h"
@@ -69,6 +71,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/interaction/interactive_browser_test.h"
 #include "chrome/test/user_education/interactive_feature_promo_test.h"
+#include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
 #include "components/contextual_search/contextual_search_session_handle.h"
 #include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/contextual_tasks_service.h"
@@ -461,12 +464,22 @@ class ContextualTasksButtonInteractiveTestMixin : public T {
   // checked state.
   auto CheckButtonCheckedState(ui::ElementIdentifier button_id,
                                ax::mojom::CheckedState expected) {
-    return this->CheckView(
+    return this->CheckElement(
         button_id,
-        [](views::View* view) {
-          ui::AXNodeData data;
-          view->GetViewAccessibility().GetAccessibleNodeData(&data);
-          return data.GetCheckedState();
+        [this](ui::TrackedElement* el) {
+          if (auto* views_el = el->AsA<views::TrackedElementViews>()) {
+            ui::AXNodeData data;
+            views_el->view()->GetViewAccessibility().GetAccessibleNodeData(
+                &data);
+            return data.GetCheckedState();
+          }
+          // In WebUI toolbar mode, `ariaPressed` reflects
+          // `IsActionHighlighted`.
+          return PinnedActionTestAccessor(this->browser(),
+                                          kActionSidePanelShowContextualTasks)
+                         .IsHighlighted()
+                     ? ax::mojom::CheckedState::kTrue
+                     : ax::mojom::CheckedState::kFalse;
         },
         expected);
   }
@@ -559,15 +572,60 @@ class ContextualTasksEphemeralButtonInteractiveTestMixin
   }
 
   auto ShowToolbarButtonContextMenu(ui::ElementIdentifier button_id) {
-    return this->WithView(button_id, [](views::View* view) {
-      if (auto* container = views::AsViewClass<PinnedToolbarActionsContainer>(
-              view->parent())) {
-        container->GetAnimatingLayoutManager()->ResetLayout();
+    return this->WithElement(button_id, [this](ui::TrackedElement* el) {
+      if (auto* views_el = el->AsA<views::TrackedElementViews>()) {
+        views::View* view = views_el->view();
+        if (auto* container = views::AsViewClass<PinnedToolbarActionsContainer>(
+                view->parent())) {
+          container->GetAnimatingLayoutManager()->ResetLayout();
+        }
+        view->GetWidget()->LayoutRootViewIfNecessary();
+        view->ShowContextMenu(view->GetBoundsInScreen().CenterPoint(),
+                              ui::mojom::MenuSourceType::kMouse);
+        return;
       }
-      view->GetWidget()->LayoutRootViewIfNecessary();
-      view->ShowContextMenu(view->GetBoundsInScreen().CenterPoint(),
-                            ui::mojom::MenuSourceType::kMouse);
+      auto* pinned_actions = ToolbarButtonProvider::From(this->browser())
+                                 ->GetPinnedToolbarActions();
+      ASSERT_NE(pinned_actions, nullptr);
+      static_cast<WebUIPinnedToolbarActions*>(pinned_actions)
+          ->HandleContextMenu(toolbar_ui_api::mojom::ContextMenuType::
+                                  kPinnedActionSidePanelShowContextualTasks,
+                              el->GetScreenBounds(),
+                              ui::mojom::MenuSourceType::kMouse);
     });
+  }
+
+  // Checks whether the ephemeral button shows its "side panel open" highlight.
+  auto CheckEphemeralButtonHighlighted(bool expected) {
+    return this->CheckResult(
+        [this]() {
+          return PinnedActionTestAccessor(this->browser(),
+                                          kActionSidePanelShowContextualTasks)
+              .IsHighlighted();
+        },
+        expected);
+  }
+
+  // Checks the ephemeral button's tooltip text.
+  auto CheckEphemeralButtonTooltip(const std::u16string& expected) {
+    return this->CheckResult(
+        [this]() {
+          return PinnedActionTestAccessor(this->browser(),
+                                          kActionSidePanelShowContextualTasks)
+              .GetTooltipText();
+        },
+        expected);
+  }
+
+  PinnedActionToolbarButton* GetViewsPinnedButton(actions::ActionId action_id) {
+    auto* pinned_actions =
+        ToolbarButtonProvider::From(this->browser())->GetPinnedToolbarActions();
+    if (!pinned_actions) {
+      return nullptr;
+    }
+    auto* container = views::AsViewClass<PinnedToolbarActionsContainer>(
+        pinned_actions->GetContainerView());
+    return container ? container->GetButtonFor(action_id) : nullptr;
   }
 
   auto CreateTaskForTab(int tab_index) {
@@ -1164,20 +1222,6 @@ class ContextualTasksPinningV2RefactorMixin : public T {
     return kPinnedToolbarActionShowSidePanelContextualTasksElementId;
   }
 
-  // Checks whether the ephemeral button shows its "side panel open" highlight.
-  auto CheckEphemeralButtonHighlighted(bool expected) {
-    return this->CheckView(
-        EphemeralButtonId(),
-        [](views::View* view) {
-          if (auto* const pinned_button =
-                  views::AsViewClass<PinnedActionToolbarButton>(view)) {
-            return pinned_button->IsActive();
-          }
-          return false;
-        },
-        expected);
-  }
-
   // Checks whether the ephemeral button's accessible node data reflects the
   // expected checked state.
   auto CheckEphemeralButtonCheckedState(ax::mojom::CheckedState expected) {
@@ -1198,12 +1242,16 @@ IN_PROC_BROWSER_TEST_F(
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       // Finish the button's show animation while the side panel is still open
       // and verify the ephemeral promo is not requested on open.
-      WithView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-               [](views::View* view) {
-                 if (view->layer() && view->layer()->GetAnimator()) {
-                   view->layer()->GetAnimator()->StopAnimating();
-                 }
-               }),
+      WithElement(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
+                  [](ui::TrackedElement* el) {
+                    if (auto* views_el =
+                            el->AsA<views::TrackedElementViews>()) {
+                      views::View* view = views_el->view();
+                      if (view->layer() && view->layer()->GetAnimator()) {
+                        view->layer()->GetAnimator()->StopAnimating();
+                      }
+                    }
+                  }),
       CheckPromoRequested(
           feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature,
           false),
@@ -1332,10 +1380,7 @@ IN_PROC_BROWSER_TEST_F(
           feature_engagement::kIPHContextualTasksEphemeralToolbarButtonFeature,
           false),
       EnsurePresent(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      CheckView(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          [](PinnedActionToolbarButton* button) { return button->IsActive(); },
-          true));
+      CheckEphemeralButtonHighlighted(true));
 }
 
 // If the ephemeral button hides while its toast is showing (e.g. the task is
@@ -1741,8 +1786,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2RefactorInteractiveTest,
       }),
       CheckEphemeralButtonHighlighted(true),
       CheckEphemeralButtonCheckedState(ax::mojom::CheckedState::kTrue),
-      CheckViewProperty(EphemeralButtonId(), &views::View::GetTooltipText,
-                        expected_open_tooltip),
+      CheckEphemeralButtonTooltip(expected_open_tooltip),
       SimulateClosingContextualTaskSidePanel(),
       WaitForShow(EphemeralButtonId()), Do([&]() {
         EXPECT_EQ(1, user_action_tester.GetActionCount(
@@ -1754,8 +1798,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2RefactorInteractiveTest,
       }),
       CheckEphemeralButtonHighlighted(false),
       CheckEphemeralButtonCheckedState(ax::mojom::CheckedState::kFalse),
-      CheckViewProperty(EphemeralButtonId(), &views::View::GetTooltipText,
-                        expected_closed_tooltip),
+      CheckEphemeralButtonTooltip(expected_closed_tooltip),
       PressButton(EphemeralButtonId()), Do([&]() {
         EXPECT_EQ(1, user_action_tester.GetActionCount(
                          "ContextualTasks.EphemeralToolbarButton.UserAction."
@@ -1779,8 +1822,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2RefactorInteractiveTest,
       }),
       EnsurePresent(EphemeralButtonId()), CheckEphemeralButtonHighlighted(true),
       CheckEphemeralButtonCheckedState(ax::mojom::CheckedState::kTrue),
-      CheckViewProperty(EphemeralButtonId(), &views::View::GetTooltipText,
-                        expected_open_tooltip),
+      CheckEphemeralButtonTooltip(expected_open_tooltip),
       PressButton(EphemeralButtonId()), Do([&]() {
         EXPECT_EQ(1, user_action_tester.GetActionCount(
                          "ContextualTasks.EphemeralToolbarButton.UserAction."
@@ -1801,8 +1843,7 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2RefactorInteractiveTest,
       EnsurePresent(EphemeralButtonId()),
       CheckEphemeralButtonHighlighted(false),
       CheckEphemeralButtonCheckedState(ax::mojom::CheckedState::kFalse),
-      CheckViewProperty(EphemeralButtonId(), &views::View::GetTooltipText,
-                        expected_closed_tooltip));
+      CheckEphemeralButtonTooltip(expected_closed_tooltip));
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksPinningV2RefactorInteractiveTest,
@@ -1833,19 +1874,14 @@ IN_PROC_BROWSER_TEST_F(
       // When unpinned, the ephemeral pin button should be shown and
       // highlighted, and the Lens toolbar button must not be highlighted.
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      CheckViewProperty(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          &PinnedActionToolbarButton::IsActive, true),
-      Check([&]() {
+      CheckEphemeralButtonHighlighted(true), Check([&]() {
         auto* pinned_actions =
             ToolbarButtonProvider::From(browser())->GetPinnedToolbarActions();
         return pinned_actions && !pinned_actions->IsActionHighlighted(
                                      kActionSidePanelShowLensOverlayResults);
       }),
       SimulateClosingContextualTaskSidePanel(),
-      CheckViewProperty(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          &PinnedActionToolbarButton::IsActive, false),
+      CheckEphemeralButtonHighlighted(false),
       // Pin the Contextual Tasks button permanently and reopen from the Lens
       // entry point via InitSidePanelWithGhostLoader (which runs when a closed
       // side panel still holds cached WebContents): the side panel should
@@ -2770,10 +2806,7 @@ class ContextualTasksPinnedButtonActiveIndicatorInteractiveTest
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksPinnedButtonActiveIndicatorInteractiveTest,
     ShowsActiveIndicatorOnlyWhenActiveTabHasOngoingTask) {
-  raw_ptr<PinnedActionToolbarButton> pinned_button = nullptr;
-
   auto VerifyActiveIndicator = [&](bool expected_active) {
-    ASSERT_NE(pinned_button, nullptr);
     actions::ActionItem* const action_item =
         actions::ActionManager::Get().FindAction(
             kActionSidePanelShowContextualTasks,
@@ -2781,9 +2814,10 @@ IN_PROC_BROWSER_TEST_F(
     ASSERT_NE(action_item, nullptr);
     EXPECT_EQ(action_item->GetProperty(kActionItemUnderlineIndicatorKey),
               expected_active);
-    ASSERT_NE(pinned_button->GetStatusIndicatorForTesting(), nullptr);
-    EXPECT_EQ(pinned_button->GetStatusIndicatorForTesting()->GetVisible(),
-              expected_active);
+    EXPECT_EQ(
+        PinnedActionTestAccessor(browser(), kActionSidePanelShowContextualTasks)
+            .IsActivated(),
+        expected_active);
   };
 
   RunTestSequence(
@@ -2794,20 +2828,7 @@ IN_PROC_BROWSER_TEST_F(
             ->UpdatePinnedState(kActionSidePanelShowContextualTasks, true);
       }),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      WithView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-               [](views::View* view) {
-                 if (auto* container =
-                         views::AsViewClass<PinnedToolbarActionsContainer>(
-                             view->parent())) {
-                   container->GetAnimatingLayoutManager()->ResetLayout();
-                 }
-                 view->GetWidget()->LayoutRootViewIfNecessary();
-               }),
-      CheckView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-                [&pinned_button](PinnedActionToolbarButton* b) {
-                  pinned_button = b;
-                  return true;
-                }),
+      Do([&]() { PinnedActionTestAccessor::WaitForAnimation(browser()); }),
       // Before opening the side panel on Tab 0, the pinned button should not
       // show the active indicator.
       Do([&]() { VerifyActiveIndicator(false); }),
@@ -2819,12 +2840,10 @@ IN_PROC_BROWSER_TEST_F(
       }),
       Do([&]() { VerifyActiveIndicator(true); }),
       SimulateClosingContextualTaskSidePanel(),
-      Do([&]() { VerifyActiveIndicator(false); }),
-      RemoveTaskFromTab(0),
+      Do([&]() { VerifyActiveIndicator(false); }), RemoveTaskFromTab(0),
       // Create an ongoing task on Tab 0 and open/close the side panel: the
       // pinned button should show the active indicator (blue icon + underline).
-      CreateTaskForTab(0),
-      SimulateOpeningContextualTaskSidePanel(),
+      CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(),
       Do([&]() { VerifyActiveIndicator(true); }),
       SimulateClosingContextualTaskSidePanel(),
       Do([&]() { VerifyActiveIndicator(true); }),
@@ -2851,11 +2870,9 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksPinnedButtonActiveIndicatorInteractiveTest,
     NavigatingTabWhenPanelClosedDismissesActiveThreadOnPinnedButton) {
-  raw_ptr<PinnedActionToolbarButton> pinned_button = nullptr;
   base::Uuid initial_task_id;
 
   auto VerifyActiveIndicator = [&](bool expected_active) {
-    ASSERT_NE(pinned_button, nullptr);
     actions::ActionItem* const action_item =
         actions::ActionManager::Get().FindAction(
             kActionSidePanelShowContextualTasks,
@@ -2863,9 +2880,10 @@ IN_PROC_BROWSER_TEST_F(
     ASSERT_NE(action_item, nullptr);
     EXPECT_EQ(action_item->GetProperty(kActionItemUnderlineIndicatorKey),
               expected_active);
-    ASSERT_NE(pinned_button->GetStatusIndicatorForTesting(), nullptr);
-    EXPECT_EQ(pinned_button->GetStatusIndicatorForTesting()->GetVisible(),
-              expected_active);
+    EXPECT_EQ(
+        PinnedActionTestAccessor(browser(), kActionSidePanelShowContextualTasks)
+            .IsActivated(),
+        expected_active);
   };
 
   RunTestSequence(
@@ -2876,20 +2894,7 @@ IN_PROC_BROWSER_TEST_F(
             ->UpdatePinnedState(kActionSidePanelShowContextualTasks, true);
       }),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      WithView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-               [](views::View* view) {
-                 if (auto* container =
-                         views::AsViewClass<PinnedToolbarActionsContainer>(
-                             view->parent())) {
-                   container->GetAnimatingLayoutManager()->ResetLayout();
-                 }
-                 view->GetWidget()->LayoutRootViewIfNecessary();
-               }),
-      CheckView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-                [&pinned_button](PinnedActionToolbarButton* b) {
-                  pinned_button = b;
-                  return true;
-                }),
+      Do([&]() { PinnedActionTestAccessor::WaitForAnimation(browser()); }),
       CreateTaskForTab(0), Do([&]() {
         content::WebContents* const web_contents =
             browser()->GetTabStripModel()->GetWebContentsAt(0);
@@ -2902,9 +2907,8 @@ IN_PROC_BROWSER_TEST_F(
       SimulateOpeningContextualTaskSidePanel(),
       Do([&]() { VerifyActiveIndicator(true); }),
       // Navigating while the side panel is open keeps the active thread.
-      NavigateWebContents(
-          kFirstTab,
-          embedded_test_server()->GetURL("example.com", "/title2.html")),
+      NavigateWebContents(kFirstTab, embedded_test_server()->GetURL(
+                                         "example.com", "/title2.html")),
       Do([&]() {
         VerifyActiveIndicator(true);
         content::WebContents* const web_contents =
@@ -2919,9 +2923,8 @@ IN_PROC_BROWSER_TEST_F(
       Do([&]() { VerifyActiveIndicator(true); }),
       // Navigating while the side panel is closed dismisses the active thread,
       // clears the active indicator, and cleans up the cached WebContents.
-      NavigateWebContents(
-          kFirstTab,
-          embedded_test_server()->GetURL("example.com", "/title3.html")),
+      NavigateWebContents(kFirstTab, embedded_test_server()->GetURL(
+                                         "example.com", "/title3.html")),
       Do([&]() {
         VerifyActiveIndicator(false);
         content::WebContents* const web_contents =
@@ -2967,13 +2970,13 @@ class ContextualTasksPinnedButtonActiveIndicatorWithContextMenuInteractiveTest
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksPinnedButtonActiveIndicatorWithContextMenuInteractiveTest,
     RightClickPinnedButtonShowsCloseSidePanelOnlyWhenClosedWithActiveTask) {
-  raw_ptr<PinnedActionToolbarButton> pinned_button = nullptr;
   base::UserActionTester user_action_tester;
   base::HistogramTester histogram_tester;
 
   auto IsActiveIndicatorVisible = [&]() {
-    return pinned_button && pinned_button->GetStatusIndicatorForTesting() &&
-           pinned_button->GetStatusIndicatorForTesting()->GetVisible();
+    return PinnedActionTestAccessor(browser(),
+                                    kActionSidePanelShowContextualTasks)
+        .IsActivated();
   };
 
   RunTestSequence(
@@ -2984,20 +2987,7 @@ IN_PROC_BROWSER_TEST_F(
             ->UpdatePinnedState(kActionSidePanelShowContextualTasks, true);
       }),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      WithView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-               [](views::View* view) {
-                 if (auto* container =
-                         views::AsViewClass<PinnedToolbarActionsContainer>(
-                             view->parent())) {
-                   container->GetAnimatingLayoutManager()->ResetLayout();
-                 }
-                 view->GetWidget()->LayoutRootViewIfNecessary();
-               }),
-      CheckView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-                [&pinned_button](PinnedActionToolbarButton* b) {
-                  pinned_button = b;
-                  return true;
-                }),
+      Do([&]() { PinnedActionTestAccessor::WaitForAnimation(browser()); }),
       // Without an ongoing task, right-clicking the permanent pin button
       // should not show "Close/Hide side panel".
       ShowToolbarButtonContextMenu(
@@ -3038,8 +3028,7 @@ IN_PROC_BROWSER_TEST_F(
       SelectMenuItem(
           ContextualTasksEphemeralButtonController::kRemoveForTaskMenuItem),
       WaitForHide(kPinnedActionToolbarUnpinElementId),
-      Check([&]() { return !IsActiveIndicatorVisible(); }),
-      Do([&]() {
+      Check([&]() { return !IsActiveIndicatorVisible(); }), Do([&]() {
         // The removal came from the permanently pinned button, so it must be
         // attributed to it rather than to the ephemeral button.
         EXPECT_EQ(1, user_action_tester.GetActionCount(
@@ -3179,7 +3168,6 @@ class ContextualTasksPinnedButtonActiveIndicatorCircleHighlightInteractiveTest
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksPinnedButtonActiveIndicatorCircleHighlightInteractiveTest,
     ShowsCircleHighlightOnlyWhenPanelClosedAndRefreshesOnHighlight) {
-  raw_ptr<PinnedActionToolbarButton> pinned_button = nullptr;
   const std::u16string expected_open_tooltip = l10n_util::GetStringUTF16(
       contextual_tasks::GetContextualTasksPinningStringId(
           IDS_CONTEXTUAL_TASKS_CUSTOMIZE_CHROME_LABEL));
@@ -3192,7 +3180,8 @@ IN_PROC_BROWSER_TEST_F(
 
   auto VerifyCircleHighlight = [&](bool expected_active,
                                    const std::u16string& expected_tooltip) {
-    ASSERT_NE(pinned_button, nullptr);
+    PinnedActionTestAccessor accessor(browser(),
+                                      kActionSidePanelShowContextualTasks);
     actions::ActionItem* const action_item =
         actions::ActionManager::Get().FindAction(
             kActionSidePanelShowContextualTasks,
@@ -3202,26 +3191,23 @@ IN_PROC_BROWSER_TEST_F(
               ActionItemEngagedIndicatorStyle::kCircleHighlight);
     EXPECT_EQ(action_item->GetProperty(kActionItemUnderlineIndicatorKey),
               expected_active);
-    EXPECT_EQ(pinned_button->GetTooltipText(), expected_tooltip);
-    ASSERT_NE(pinned_button->GetStatusIndicatorForTesting(), nullptr);
-    EXPECT_FALSE(pinned_button->GetStatusIndicatorForTesting()->GetVisible());
-    EXPECT_EQ(pinned_button->GetBackground() != nullptr, expected_active);
+    EXPECT_EQ(accessor.GetTooltipText(), expected_tooltip);
+    if (auto* pinned_button =
+            GetViewsPinnedButton(kActionSidePanelShowContextualTasks)) {
+      ASSERT_NE(pinned_button->GetStatusIndicatorForTesting(), nullptr);
+      EXPECT_FALSE(pinned_button->GetStatusIndicatorForTesting()->GetVisible());
+      EXPECT_EQ(pinned_button->GetBackground() != nullptr, expected_active);
+    }
   };
 
   RunTestSequence(
       SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
       AddInstrumentedTab(kSecondTab, GetTestURL()),
-      SelectTab(kTabStripElementId, 0),
-      Do([&]() {
+      SelectTab(kTabStripElementId, 0), Do([&]() {
         PinnedToolbarActionsModel::Get(browser()->GetProfile())
             ->UpdatePinnedState(kActionSidePanelShowContextualTasks, true);
       }),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      CheckView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-                [&pinned_button](PinnedActionToolbarButton* b) {
-                  pinned_button = b;
-                  return true;
-                }),
       // Zero state: no circle highlight, and close side panel action is hidden
       // and disabled.
       Do([&]() {
@@ -3238,32 +3224,37 @@ IN_PROC_BROWSER_TEST_F(
       // the side panel is open, `ShouldShowPinnedButtonActiveIndicator()`
       // returns false in circle highlight mode; closing the side panel shows
       // the circle highlight and hides the underline.
-      CreateTaskForTab(0),
-      SimulateOpeningContextualTaskSidePanel(),
+      CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(),
       Do([&]() { VerifyCircleHighlight(false, expected_close_tooltip); }),
       SimulateClosingContextualTaskSidePanel(),
       Do([&]() { VerifyCircleHighlight(true, expected_reopen_tooltip); }),
       // Dynamically switching the engaged indicator style updates the status
-      // indicator and background immediately.
+      // indicator and background immediately (Views toolbar only).
       Do([&]() {
-        pinned_button->SetEngagedIndicatorStyle(
-            ActionItemEngagedIndicatorStyle::kUnderline);
-        EXPECT_TRUE(
-            pinned_button->GetStatusIndicatorForTesting()->GetVisible());
-        EXPECT_EQ(pinned_button->GetBackground(), nullptr);
-        pinned_button->SetEngagedIndicatorStyle(
-            ActionItemEngagedIndicatorStyle::kCircleHighlight);
-        EXPECT_FALSE(
-            pinned_button->GetStatusIndicatorForTesting()->GetVisible());
-        EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        if (auto* pinned_button =
+                GetViewsPinnedButton(kActionSidePanelShowContextualTasks)) {
+          pinned_button->SetEngagedIndicatorStyle(
+              ActionItemEngagedIndicatorStyle::kUnderline);
+          EXPECT_TRUE(
+              pinned_button->GetStatusIndicatorForTesting()->GetVisible());
+          EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+          pinned_button->SetEngagedIndicatorStyle(
+              ActionItemEngagedIndicatorStyle::kCircleHighlight);
+          EXPECT_FALSE(
+              pinned_button->GetStatusIndicatorForTesting()->GetVisible());
+          EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        }
       }),
       // Highlighting the button hides the circle background; resetting restores
-      // it.
+      // it (Views toolbar only).
       Do([&]() {
-        pinned_button->AddHighlight();
-        EXPECT_EQ(pinned_button->GetBackground(), nullptr);
-        pinned_button->ResetHighlight();
-        EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        if (auto* pinned_button =
+                GetViewsPinnedButton(kActionSidePanelShowContextualTasks)) {
+          pinned_button->AddHighlight();
+          EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+          pinned_button->ResetHighlight();
+          EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        }
       }),
       // Switching to Tab 1 (no ongoing task) clears the circle highlight.
       SelectTab(kTabStripElementId, 1),
@@ -3280,8 +3271,7 @@ IN_PROC_BROWSER_TEST_F(
     ContextualTasksPinnedButtonActiveIndicatorCircleHighlightInteractiveTest,
     OtherPinnedActionKeepsUnderlineIndicator) {
   RunTestSequence(
-      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
-      Do([&]() {
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab), Do([&]() {
         auto* const model =
             PinnedToolbarActionsModel::Get(browser()->GetProfile());
         model->UpdatePinnedState(kActionSidePanelShowContextualTasks, true);
@@ -3290,8 +3280,7 @@ IN_PROC_BROWSER_TEST_F(
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       WaitForShow(kPinnedToolbarActionShowSidePanelBookmarksElementId),
       CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(),
-      SimulateClosingContextualTaskSidePanel(),
-      Do([&]() {
+      SimulateClosingContextualTaskSidePanel(), Do([&]() {
         actions::ActionItem* const bookmarks_action =
             actions::ActionManager::Get().FindAction(
                 kActionSidePanelShowBookmarks,
@@ -3299,26 +3288,45 @@ IN_PROC_BROWSER_TEST_F(
         ASSERT_NE(bookmarks_action, nullptr);
         bookmarks_action->SetProperty(kActionItemUnderlineIndicatorKey, true);
       }),
-      CheckView(
-          kPinnedToolbarActionShowSidePanelBookmarksElementId,
-          [](PinnedActionToolbarButton* bookmarks_button) {
-            return bookmarks_button->GetStatusIndicatorForTesting() !=
-                       nullptr &&
-                   bookmarks_button->GetStatusIndicatorForTesting()
-                       ->GetVisible() &&
-                   bookmarks_button->GetBackground() == nullptr;
-          },
-          true),
-      CheckView(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          [](PinnedActionToolbarButton* contextual_tasks_button) {
-            return contextual_tasks_button->GetStatusIndicatorForTesting() !=
-                       nullptr &&
-                   !contextual_tasks_button->GetStatusIndicatorForTesting()
-                        ->GetVisible() &&
-                   contextual_tasks_button->GetBackground() != nullptr;
-          },
-          true));
+      Do([&]() {
+        actions::ActionItem* const bookmarks_action =
+            actions::ActionManager::Get().FindAction(
+                kActionSidePanelShowBookmarks,
+                BrowserActions::From(browser())->root_action_item());
+        ASSERT_NE(bookmarks_action, nullptr);
+        EXPECT_EQ(
+            bookmarks_action->GetProperty(kActionItemEngagedIndicatorStyleKey),
+            ActionItemEngagedIndicatorStyle::kUnderline);
+        EXPECT_TRUE(
+            PinnedActionTestAccessor(browser(), kActionSidePanelShowBookmarks)
+                .IsActivated());
+        if (auto* bookmarks_button =
+                GetViewsPinnedButton(kActionSidePanelShowBookmarks)) {
+          ASSERT_NE(bookmarks_button->GetStatusIndicatorForTesting(), nullptr);
+          EXPECT_TRUE(
+              bookmarks_button->GetStatusIndicatorForTesting()->GetVisible());
+          EXPECT_EQ(bookmarks_button->GetBackground(), nullptr);
+        }
+
+        actions::ActionItem* const contextual_tasks_action =
+            actions::ActionManager::Get().FindAction(
+                kActionSidePanelShowContextualTasks,
+                BrowserActions::From(browser())->root_action_item());
+        ASSERT_NE(contextual_tasks_action, nullptr);
+        EXPECT_EQ(contextual_tasks_action->GetProperty(
+                      kActionItemEngagedIndicatorStyleKey),
+                  ActionItemEngagedIndicatorStyle::kCircleHighlight);
+        EXPECT_TRUE(contextual_tasks_action->GetProperty(
+            kActionItemUnderlineIndicatorKey));
+        if (auto* contextual_tasks_button =
+                GetViewsPinnedButton(kActionSidePanelShowContextualTasks)) {
+          ASSERT_NE(contextual_tasks_button->GetStatusIndicatorForTesting(),
+                    nullptr);
+          EXPECT_FALSE(contextual_tasks_button->GetStatusIndicatorForTesting()
+                           ->GetVisible());
+          EXPECT_NE(contextual_tasks_button->GetBackground(), nullptr);
+        }
+      }));
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -3331,24 +3339,41 @@ IN_PROC_BROWSER_TEST_F(
       }),
       CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      CheckView(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          [](PinnedActionToolbarButton* button) {
-            return button->GetStatusIndicatorForTesting() != nullptr &&
-                   !button->GetStatusIndicatorForTesting()->GetVisible() &&
-                   button->GetBackground() == nullptr;
-          },
-          true),
+      Do([&]() {
+        actions::ActionItem* const action_item =
+            actions::ActionManager::Get().FindAction(
+                kActionSidePanelShowContextualTasks,
+                BrowserActions::From(browser())->root_action_item());
+        ASSERT_NE(action_item, nullptr);
+        EXPECT_EQ(action_item->GetProperty(kActionItemEngagedIndicatorStyleKey),
+                  ActionItemEngagedIndicatorStyle::kCircleHighlight);
+        EXPECT_FALSE(
+            action_item->GetProperty(kActionItemUnderlineIndicatorKey));
+        if (auto* button =
+                GetViewsPinnedButton(kActionSidePanelShowContextualTasks)) {
+          ASSERT_NE(button->GetStatusIndicatorForTesting(), nullptr);
+          EXPECT_FALSE(button->GetStatusIndicatorForTesting()->GetVisible());
+          EXPECT_EQ(button->GetBackground(), nullptr);
+        }
+      }),
       SimulateClosingContextualTaskSidePanel(),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      CheckView(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          [](PinnedActionToolbarButton* button) {
-            return button->GetStatusIndicatorForTesting() != nullptr &&
-                   !button->GetStatusIndicatorForTesting()->GetVisible() &&
-                   button->GetBackground() != nullptr;
-          },
-          true),
+      Do([&]() {
+        actions::ActionItem* const action_item =
+            actions::ActionManager::Get().FindAction(
+                kActionSidePanelShowContextualTasks,
+                BrowserActions::From(browser())->root_action_item());
+        ASSERT_NE(action_item, nullptr);
+        EXPECT_EQ(action_item->GetProperty(kActionItemEngagedIndicatorStyleKey),
+                  ActionItemEngagedIndicatorStyle::kCircleHighlight);
+        EXPECT_TRUE(action_item->GetProperty(kActionItemUnderlineIndicatorKey));
+        if (auto* button =
+                GetViewsPinnedButton(kActionSidePanelShowContextualTasks)) {
+          ASSERT_NE(button->GetStatusIndicatorForTesting(), nullptr);
+          EXPECT_FALSE(button->GetStatusIndicatorForTesting()->GetVisible());
+          EXPECT_NE(button->GetBackground(), nullptr);
+        }
+      }),
       RemoveTaskFromTab(0),
       WaitForHide(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       Do([&]() {
@@ -3386,22 +3411,15 @@ class ContextualTasksNonBrandedEntryPointCircleHighlightInteractiveTest
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksNonBrandedEntryPointCircleHighlightInteractiveTest,
     TracksPanelOpenStateAndUpdatesActiveIndicator) {
-  raw_ptr<PinnedActionToolbarButton> pinned_button = nullptr;
-
   RunTestSequence(
-      SignIntoEligibleAccount(), InstrumentTab(kFirstTab),
-      Do([&]() {
+      SignIntoEligibleAccount(), InstrumentTab(kFirstTab), Do([&]() {
         PinnedToolbarActionsModel::Get(browser()->GetProfile())
             ->UpdatePinnedState(kActionSidePanelShowContextualTasks, true);
       }),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
-      CheckView(kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-                [&pinned_button](PinnedActionToolbarButton* b) {
-                  pinned_button = b;
-                  return true;
-                }),
-      CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(),
-      Do([&]() {
+      CreateTaskForTab(0), SimulateOpeningContextualTaskSidePanel(), Do([&]() {
+        auto* const pinned_button =
+            GetViewsPinnedButton(kActionSidePanelShowContextualTasks);
         auto* const controller =
             ContextualTasksEphemeralButtonController::From(browser());
         ASSERT_NE(controller, nullptr);
@@ -3415,35 +3433,47 @@ IN_PROC_BROWSER_TEST_F(
         // circle highlight is hidden while open.
         EXPECT_FALSE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
-        EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+        if (pinned_button) {
+          EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+        }
 
         // OnEntryWillHide: panel is hiding with results, marking the tab
         // eligible and showing the circle highlight.
-        pinned_button->ResetHighlight();
+        if (pinned_button) {
+          pinned_button->ResetHighlight();
+        }
         controller->OnEntryWillHide(
             /*entry=*/nullptr, SidePanelEntryHideReason::kSidePanelClosed);
         EXPECT_TRUE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
-        EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        if (pinned_button) {
+          EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        }
 
         // OnEntryShown: panel is open, circle highlight is hidden.
         controller->OnEntryShown(/*entry=*/nullptr);
         EXPECT_FALSE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
-        EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+        if (pinned_button) {
+          EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+        }
 
         // OnEntryWillHide: panel is hiding, circle highlight is shown.
         controller->OnEntryWillHide(
             /*entry=*/nullptr, SidePanelEntryHideReason::kSidePanelClosed);
         EXPECT_TRUE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
-        EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        if (pinned_button) {
+          EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        }
 
         // OnEntryHideCancelled: panel remains open, circle highlight is hidden.
         controller->OnEntryHideCancelled(/*entry=*/nullptr);
         EXPECT_FALSE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
-        EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+        if (pinned_button) {
+          EXPECT_EQ(pinned_button->GetBackground(), nullptr);
+        }
 
         // OnEntryWillHide (backgrounded) followed by OnEntryHidden: circle
         // highlight is shown.
@@ -3451,13 +3481,17 @@ IN_PROC_BROWSER_TEST_F(
                                     SidePanelEntryHideReason::kBackgrounded);
         EXPECT_TRUE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
-        EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        if (pinned_button) {
+          EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        }
 
         controller->OnEntryHidden(/*entry=*/nullptr,
                                   SidePanelEntryHideReason::kBackgrounded);
         EXPECT_TRUE(
             action_item->GetProperty(kActionItemUnderlineIndicatorKey));
-        EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        if (pinned_button) {
+          EXPECT_NE(pinned_button->GetBackground(), nullptr);
+        }
       }));
 }
 
@@ -3531,9 +3565,7 @@ IN_PROC_BROWSER_TEST_F(
         return pinned_actions && pinned_actions->IsActionHighlighted(
                                      kActionSidePanelShowContextualTasks);
       }),
-      CheckViewProperty(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          &views::View::GetTooltipText, expected_open_tooltip),
+      CheckEphemeralButtonTooltip(expected_open_tooltip),
       SimulateClosingContextualTaskSidePanel(),
       WaitForShow(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       Do([&]() {
@@ -3550,9 +3582,7 @@ IN_PROC_BROWSER_TEST_F(
         return pinned_actions && !pinned_actions->IsActionHighlighted(
                                      kActionSidePanelShowContextualTasks);
       }),
-      CheckViewProperty(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          &views::View::GetTooltipText, expected_closed_tooltip),
+      CheckEphemeralButtonTooltip(expected_closed_tooltip),
       PressButton(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       Do([&]() {
         EXPECT_EQ(1, user_action_tester.GetActionCount(
@@ -3574,9 +3604,7 @@ IN_PROC_BROWSER_TEST_F(
         EXPECT_EQ(0, user_action_tester.GetActionCount(
                          GetContextualTasksPinnedActivationActionName()));
       }),
-      CheckViewProperty(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          &views::View::GetTooltipText, expected_open_tooltip),
+      CheckEphemeralButtonTooltip(expected_open_tooltip),
       PressButton(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       Do([&]() {
         EXPECT_EQ(1, user_action_tester.GetActionCount(
@@ -3586,9 +3614,7 @@ IN_PROC_BROWSER_TEST_F(
             "ContextualTasks.EphemeralToolbarButton.UserAction.CloseSidePanel",
             true, 1);
       }),
-      CheckViewProperty(
-          kPinnedToolbarActionShowSidePanelContextualTasksElementId,
-          &views::View::GetTooltipText, expected_closed_tooltip),
+      CheckEphemeralButtonTooltip(expected_closed_tooltip),
       RemoveTaskFromTab(0),
       WaitForHide(kPinnedToolbarActionShowSidePanelContextualTasksElementId),
       Do([&]() {
