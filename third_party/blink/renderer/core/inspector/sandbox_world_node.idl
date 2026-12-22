@@ -23,10 +23,11 @@
     [RaisesException] readonly attribute DOMString id;
     [RaisesException] readonly attribute DOMString className;
 
-    // Document-only properties. Each returns null for non-Document nodes.
-    // `hidden` reflects Document.hidden only (not HTMLElement.hidden, which
-    // can be "until-found"). `location` returns a fresh frozen plain object
-    // snapshot on each access (`document.location !== document.location` and
+    // Document-only properties, except `title`, which also applies to
+    // HTMLElement. Each returns null for unsupported node types. `hidden`
+    // reflects Document.hidden only (not HTMLElement.hidden, which can be
+    // "until-found"). `location` returns a fresh frozen plain object snapshot
+    // on each access (`document.location !== document.location` and
     // `document.location !== window.location`), or null for a detached/foreign
     // Document.
     [RaisesException] readonly attribute SandboxWorldNode? body;
@@ -76,6 +77,23 @@
 
     [RaisesException] readonly attribute DOMString? value;
     [RaisesException] readonly attribute boolean? checked;
+    [RaisesException] readonly attribute boolean? disabled;
+    [RaisesException] readonly attribute boolean? readOnly;
+    [RaisesException] readonly attribute boolean? required;
+    [RaisesException] readonly attribute boolean? multiple;
+    [RaisesException] readonly attribute boolean? selected;
+    [RaisesException] readonly attribute long? selectedIndex;
+    // Returns a fresh frozen array on each access (empty frozen array for
+    // non-<select> nodes).
+    [RaisesException] readonly attribute FrozenArray<SandboxWorldNode> options;
+    [RaisesException] readonly attribute FrozenArray<SandboxWorldNode> selectedOptions;
+    [RaisesException] readonly attribute DOMString? placeholder;
+    [RaisesException] readonly attribute DOMString? type;
+    [RaisesException] readonly attribute DOMString? name;
+    [RaisesException] readonly attribute USVString? href;
+    [RaisesException] readonly attribute USVString? src;
+    [RaisesException] readonly attribute DOMString? alt;
+    [RaisesException] readonly attribute long? tabIndex;
 
     [RaisesException] boolean hasAttribute(DOMString name);
     [RaisesException] DOMString? getAttribute(DOMString name);

@@ -720,12 +720,13 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeDocumentAndTreeScopeApis) {
          shadow.visibilityState === null &&
          shadow.hidden === null &&
          shadow.location === null],
+        ['elemTitle', box.title === ''],
+        ['textTitle', box.firstChild.title === null],
         ['nonDocNulls',
          box.documentElement === null &&
          box.head === null &&
          box.scrollingElement === null &&
          box.URL === null &&
-         box.title === null &&
          box.readyState === null &&
          box.referrer === null &&
          box.visibilityState === null &&
@@ -1056,6 +1057,253 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeLayoutScrollAndVisibility) {
       return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
     })();
   )JS"));
+}
+
+// Verifies read-only form and element state properties on SandboxWorldNode,
+// HTMLOptionElement.value, HTMLOutputElement.disabled exclusion, null/empty
+// fallbacks, missing/empty/invalid URL attributes, live selection updates,
+// SVG tabIndex/title, and HTMLBaseElement.href resolution.
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeFormAndElementState) {
+  NavigateTo(KURL("https://example.test/dir/page.html"));
+  SetBodyInnerHTML(R"HTML(
+    <form id='frm' name='main_form'>
+      <fieldset id='fs' disabled>
+        <input id='email' type='email' name='user_email'
+               placeholder='you@example.test'
+               required readonly disabled tabindex='2' title='Email field'>
+        <input id='bareInput' type='text'>
+        <input id='imgInput' type='image' src='btn.png' alt='Go'>
+        <textarea id='ta' name='bio' placeholder='Write here'
+                  required readonly disabled>hello</textarea>
+        <output id='out'></output>
+        <output id='outDisabled' disabled></output>
+      </fieldset>
+      <select id='multi' name='tags' multiple>
+        <optgroup id='grp' disabled>
+          <option id='optA' value='a' selected>A</option>
+        </optgroup>
+        <option id='optB' value='b' disabled>B</option>
+        <option id='optC' value='c' selected>C</option>
+      </select>
+      <select id='single'>
+        <option id='sOpt1' value='one'>One</option>
+        <option id='sOpt2' value='two' selected>Two</option>
+        <option id='sOptText'>  Two   Words </option>
+      </select>
+      <select id='emptySel'></select>
+      <button id='btn' type='submit' name='go'>Go</button>
+    </form>
+    <a id='link' href='/docs/intro' name='anchor_name'>Docs</a>
+    <a id='linkMissing'>NoHref</a>
+    <a id='linkEmpty' href=''>EmptyHref</a>
+    <a id='linkInvalid' href='  http://[::1  '>BadHref</a>
+    <area id='area' href='area.html' alt='Area'>
+    <link id='cssLink' rel='stylesheet' href='style.css' disabled>
+    <img id='pic' src='img/logo.png' alt='Logo'>
+    <img id='barePic'>
+    <img id='emptySrc' src=''>
+    <img id='invalidSrc' src='http://[::1'>
+    <iframe id='frame' name='subframe' src='child.html'></iframe>
+    <meta id='meta' name='description' content='desc'>
+    <script id='scr' src='app.js'></script>
+    <video id='vid' src='v.mp4'><track id='trk' src='t.vtt'></video>
+    <audio id='aud' src='a.mp3'><source id='srcEl' src='s.mp3'></audio>
+    <embed id='emb' src='e.bin'>
+    <svg id='svg' tabindex='0'></svg>
+    <math id='math' tabindex='0'></math>
+    <div id='plain'>plain</div>
+  )HTML");
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      const frm = document.getElementById('frm');
+      const fs = document.getElementById('fs');
+      const email = document.getElementById('email');
+      const bareInput = document.getElementById('bareInput');
+      const imgInput = document.getElementById('imgInput');
+      const ta = document.getElementById('ta');
+      const out = document.getElementById('out');
+      const outDisabled = document.getElementById('outDisabled');
+      const multi = document.getElementById('multi');
+      const grp = document.getElementById('grp');
+      const optA = document.getElementById('optA');
+      const optB = document.getElementById('optB');
+      const optC = document.getElementById('optC');
+      const single = document.getElementById('single');
+      const sOpt1 = document.getElementById('sOpt1');
+      const sOpt2 = document.getElementById('sOpt2');
+      const sOptText = document.getElementById('sOptText');
+      const emptySel = document.getElementById('emptySel');
+      const btn = document.getElementById('btn');
+      const link = document.getElementById('link');
+      const linkMissing = document.getElementById('linkMissing');
+      const linkEmpty = document.getElementById('linkEmpty');
+      const linkInvalid = document.getElementById('linkInvalid');
+      const area = document.getElementById('area');
+      const cssLink = document.getElementById('cssLink');
+      const pic = document.getElementById('pic');
+      const barePic = document.getElementById('barePic');
+      const emptySrc = document.getElementById('emptySrc');
+      const invalidSrc = document.getElementById('invalidSrc');
+      const frame = document.getElementById('frame');
+      const meta = document.getElementById('meta');
+      const scr = document.getElementById('scr');
+      const vid = document.getElementById('vid');
+      const trk = document.getElementById('trk');
+      const aud = document.getElementById('aud');
+      const srcEl = document.getElementById('srcEl');
+      const emb = document.getElementById('emb');
+      const svg = document.getElementById('svg');
+      const math = document.getElementById('math');
+      const plain = document.getElementById('plain');
+      const checks = [
+        ['emailType', email.type === 'email'],
+        ['emailName', email.name === 'user_email'],
+        ['emailPlaceholder', email.placeholder === 'you@example.test'],
+        ['emailRequired', email.required === true],
+        ['emailReadOnly', email.readOnly === true],
+        ['emailDisabled', email.disabled === true],
+        ['emailMultiple', email.multiple === false],
+        ['emailTabIndex', email.tabIndex === 2],
+        ['emailTitle', email.title === 'Email field'],
+        ['bareInputEmpty', bareInput.placeholder === '' &&
+                           bareInput.name === '' &&
+                           bareInput.alt === '' &&
+                           bareInput.src === ''],
+        ['fieldsetDisabled', fs.disabled === true && fs.type === 'fieldset'],
+        ['textarea', ta.type === 'textarea' &&
+                     ta.name === 'bio' &&
+                     ta.placeholder === 'Write here' &&
+                     ta.required === true &&
+                     ta.readOnly === true &&
+                     ta.disabled === true],
+        ['outputDisabledNull', out.disabled === null &&
+                               outDisabled.disabled === null &&
+                               out.type === 'output'],
+        ['optgroupDisabled', grp.disabled === true],
+        ['multiType', multi.type === 'select-multiple'],
+        ['multiName', multi.name === 'tags'],
+        ['multiMultiple', multi.multiple === true],
+        ['multiSelectedIndex', multi.selectedIndex === 0],
+        ['multiOptions', Object.isFrozen(multi.options) &&
+                         multi.options !== multi.options &&
+                         multi.options.length === 3 &&
+                         multi.options[0] === optA &&
+                         multi.options[2] === optC],
+        ['multiSelectedOptions',
+         Object.isFrozen(multi.selectedOptions) &&
+         multi.selectedOptions !== multi.selectedOptions &&
+         multi.selectedOptions.length === 2 &&
+         multi.selectedOptions[0] === optA &&
+         multi.selectedOptions[1] === optC &&
+         multi.selectedOptions.map(o => o.value).join(',') === 'a,c'],
+        ['optASelected', optA.selected === true && optA.value === 'a'],
+        ['optBDisabled', optB.disabled === true && optB.selected === false],
+        ['optTextValue', sOptText.value === 'Two Words'],
+        ['singleSelect', single.type === 'select-one' &&
+                         single.selectedIndex === 1 &&
+                         single.selectedOptions.length === 1 &&
+                         single.selectedOptions[0] === sOpt2 &&
+                         sOpt1.selected === false &&
+                         sOpt2.selected === true],
+        ['emptySelect', emptySel.selectedIndex === -1 &&
+                        emptySel.options.length === 0],
+        ['btnType', btn.type === 'submit' && btn.name === 'go'],
+        ['names', frm.name === 'main_form' &&
+                  link.name === 'anchor_name' &&
+                  frame.name === 'subframe' &&
+                  meta.name === 'description'],
+        ['linkHref', link.href === 'https://example.test/docs/intro'],
+        ['linkHrefEdges',
+         linkMissing.href === '' &&
+         linkEmpty.href === 'https://example.test/dir/page.html' &&
+         linkInvalid.href === '  http://[::1  '],
+        ['areaAndLink', area.href === 'https://example.test/dir/area.html' &&
+                        area.alt === 'Area' &&
+                        cssLink.href === 'https://example.test/dir/style.css' &&
+                        cssLink.disabled === true],
+        ['picSrcAlt', pic.src === 'https://example.test/dir/img/logo.png' &&
+                      pic.alt === 'Logo' &&
+                      barePic.src === '' &&
+                      barePic.alt === '' &&
+                      emptySrc.src === 'https://example.test/dir/page.html' &&
+                      invalidSrc.src === 'http://[::1'],
+        ['otherSrc',
+         imgInput.src === 'https://example.test/dir/btn.png' &&
+         imgInput.alt === 'Go' &&
+         frame.src === 'https://example.test/dir/child.html' &&
+         scr.src === 'https://example.test/dir/app.js' &&
+         vid.src === 'https://example.test/dir/v.mp4' &&
+         trk.src === 'https://example.test/dir/t.vtt' &&
+         aud.src === 'https://example.test/dir/a.mp3' &&
+         srcEl.src === 'https://example.test/dir/s.mp3' &&
+         emb.src === 'https://example.test/dir/e.bin'],
+        ['svgAndMathTabIndex', svg.title === null && svg.tabIndex === 0 &&
+                               math.title === null && math.tabIndex === 0],
+        ['plainNulls',
+         plain.disabled === null &&
+         plain.readOnly === null &&
+         plain.required === null &&
+         plain.multiple === null &&
+         plain.selected === null &&
+         plain.selectedIndex === null &&
+         Object.isFrozen(plain.options) &&
+         plain.options.length === 0 &&
+         Object.isFrozen(plain.selectedOptions) &&
+         plain.selectedOptions.length === 0 &&
+         plain.placeholder === null &&
+         plain.type === null &&
+         plain.name === null &&
+         plain.href === null &&
+         plain.src === null &&
+         plain.alt === null &&
+         plain.tabIndex === -1 &&
+         document.tabIndex === null],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+
+  // Live option.selected mutations from the main world are reflected.
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("mutated", Run(main_context, R"JS(
+    document.getElementById('sOpt1').selected = true;
+    'mutated';
+  )JS"));
+  EXPECT_EQ("0:true:false:true", Run(context, R"JS(
+    const single = document.getElementById('single');
+    const sOpt1 = document.getElementById('sOpt1');
+    const sOpt2 = document.getElementById('sOpt2');
+    single.selectedIndex + ':' + sOpt1.selected + ':' + sOpt2.selected + ':' +
+        (single.selectedOptions.length === 1 &&
+         single.selectedOptions[0] === sOpt1);
+  )JS"));
+
+  // Verify HTMLBaseElement.href without an href attribute returns document.URL,
+  // and with a relative href resolves against the document's fallback base URL.
+  EXPECT_EQ("added", Run(main_context, R"JS(
+    const base = document.createElement('base');
+    base.id = 'base';
+    document.head.appendChild(base);
+    'added';
+  )JS"));
+  EXPECT_EQ("https://example.test/dir/page.html",
+            Run(context, "document.getElementById('base').href"));
+  EXPECT_EQ("set", Run(main_context, R"JS(
+    document.getElementById('base').setAttribute('href', 'sub/');
+    'set';
+  )JS"));
+  EXPECT_EQ("https://example.test/dir/sub/",
+            Run(context, "document.getElementById('base').href"));
 }
 
 }  // namespace blink

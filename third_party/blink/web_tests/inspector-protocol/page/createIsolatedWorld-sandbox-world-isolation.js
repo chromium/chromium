@@ -12,7 +12,9 @@
   await session.evaluate(() => {
     document.body.innerHTML =
         `<div id="target" data-x="42" class="a b">hello <b>world</b></div>` +
-        `<input id="input" value="initial"><!-- comment -->`;
+        `<input id="input" value="initial">` +
+        `<select id="select"><option value="a" selected>A</option></select>` +
+        `<a id="link" href="/a">a</a><img id="pic" alt="pic"><!-- comment -->`;
 
     window.traps = [];
     const trapGetter = (proto, name) => {
@@ -58,7 +60,7 @@
       trapMethod(Element.prototype, name);
     }
     for (const name of ['innerText', 'offsetWidth', 'offsetHeight', 'offsetTop',
-                        'offsetLeft']) {
+                        'offsetLeft', 'title', 'tabIndex']) {
       trapGetter(HTMLElement.prototype, name);
     }
     trapGetter(ShadowRoot.prototype, 'host');
@@ -86,8 +88,24 @@
     const originalInputValue =
         Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')
             .get;
-    for (const name of ['value', 'checked']) {
+    for (const name
+             of ['value', 'checked', 'disabled', 'readOnly', 'required',
+                 'multiple', 'placeholder', 'type', 'name', 'src', 'alt']) {
       trapGetter(HTMLInputElement.prototype, name);
+    }
+    for (const name
+             of ['options', 'selectedOptions', 'selectedIndex', 'multiple',
+                 'disabled', 'required', 'type', 'name', 'value']) {
+      trapGetter(HTMLSelectElement.prototype, name);
+    }
+    for (const name of ['selected', 'value', 'disabled']) {
+      trapGetter(HTMLOptionElement.prototype, name);
+    }
+    for (const name of ['href', 'name']) {
+      trapGetter(HTMLAnchorElement.prototype, name);
+    }
+    for (const name of ['src', 'alt']) {
+      trapGetter(HTMLImageElement.prototype, name);
     }
 
     window.events = [];

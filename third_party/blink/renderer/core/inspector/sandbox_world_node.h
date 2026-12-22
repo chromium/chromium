@@ -91,6 +91,21 @@ class CORE_EXPORT SandboxWorldNode final : public ScriptWrappable {
 
   String value(ExceptionState&) const;
   std::optional<bool> checked(ExceptionState&) const;
+  std::optional<bool> disabled(ExceptionState&) const;
+  std::optional<bool> readOnly(ExceptionState&) const;
+  std::optional<bool> required(ExceptionState&) const;
+  std::optional<bool> multiple(ExceptionState&) const;
+  std::optional<bool> selected(ExceptionState&) const;
+  std::optional<int32_t> selectedIndex(ExceptionState&) const;
+  HeapVector<Member<SandboxWorldNode>> options(ExceptionState&);
+  HeapVector<Member<SandboxWorldNode>> selectedOptions(ExceptionState&);
+  String placeholder(ExceptionState&) const;
+  String type(ExceptionState&) const;
+  String name(ExceptionState&) const;
+  String href(ExceptionState&) const;
+  String src(ExceptionState&) const;
+  String alt(ExceptionState&) const;
+  std::optional<int32_t> tabIndex(ExceptionState&) const;
 
   bool hasAttribute(const String& name, ExceptionState&) const;
   String getAttribute(const String& name, ExceptionState&) const;

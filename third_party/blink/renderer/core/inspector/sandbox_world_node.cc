@@ -23,15 +23,36 @@
 #include "third_party/blink/renderer/core/dom/space_split_string.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_control_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_form_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_opt_group_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_option_element.h"
+#include "third_party/blink/renderer/core/html/forms/html_output_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
+#include "third_party/blink/renderer/core/html/forms/option_list.h"
+#include "third_party/blink/renderer/core/html/html_anchor_element.h"
+#include "third_party/blink/renderer/core/html/html_area_element.h"
+#include "third_party/blink/renderer/core/html/html_base_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_embed_element.h"
 #include "third_party/blink/renderer/core/html/html_head_element.h"
+#include "third_party/blink/renderer/core/html/html_iframe_element.h"
+#include "third_party/blink/renderer/core/html/html_image_element.h"
+#include "third_party/blink/renderer/core/html/html_link_element.h"
+#include "third_party/blink/renderer/core/html/html_meta_element.h"
+#include "third_party/blink/renderer/core/html/html_script_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
+#include "third_party/blink/renderer/core/html/html_source_element.h"
+#include "third_party/blink/renderer/core/html/media/html_media_element.h"
+#include "third_party/blink/renderer/core/html/track/html_track_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 #include "third_party/blink/renderer/core/layout/layout_object.h"
+#include "third_party/blink/renderer/core/mathml/mathml_element.h"
+#include "third_party/blink/renderer/core/svg/svg_element.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -261,12 +282,16 @@ String SandboxWorldNode::title(ExceptionState& exception_state) const {
   if (!CheckWorldIsAlive(exception_state)) {
     return String();
   }
-  auto* doc = DynamicTo<Document>(node_.Get());
-  if (!doc) {
-    return String();
+  if (auto* doc = DynamicTo<Document>(node_.Get())) {
+    String value = doc->title();
+    return value.IsNull() ? g_empty_string : value;
   }
-  String value = doc->title();
-  return value.IsNull() ? g_empty_string : value;
+  if (auto* html_element = DynamicTo<HTMLElement>(node_.Get())) {
+    const AtomicString& value =
+        html_element->FastGetAttribute(html_names::kTitleAttr);
+    return value.IsNull() ? g_empty_string : String(value);
+  }
+  return String();
 }
 
 String SandboxWorldNode::readyState(ExceptionState& exception_state) const {
@@ -665,6 +690,10 @@ String SandboxWorldNode::value(ExceptionState& exception_state) const {
   if (auto* select = DynamicTo<HTMLSelectElement>(node_.Get())) {
     return select->Value();
   }
+  if (auto* option = DynamicTo<HTMLOptionElement>(node_.Get())) {
+    const String value = option->value();
+    return value.IsNull() ? g_empty_string : value;
+  }
   return String();
 }
 
@@ -683,6 +712,217 @@ std::optional<bool> SandboxWorldNode::checked(
     return std::nullopt;
   }
   return input->Checked();
+}
+
+std::optional<bool> SandboxWorldNode::disabled(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  if (auto* control = DynamicTo<HTMLFormControlElement>(node_.Get())) {
+    if (IsA<HTMLOutputElement>(control)) {
+      return std::nullopt;
+    }
+    return control->FastHasAttribute(html_names::kDisabledAttr);
+  }
+  if (IsA<HTMLOptionElement>(node_.Get()) ||
+      IsA<HTMLOptGroupElement>(node_.Get()) ||
+      IsA<HTMLLinkElement>(node_.Get())) {
+    return To<Element>(*node_).FastHasAttribute(html_names::kDisabledAttr);
+  }
+  return std::nullopt;
+}
+
+std::optional<bool> SandboxWorldNode::readOnly(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  if (IsA<HTMLInputElement>(node_.Get()) ||
+      IsA<HTMLTextAreaElement>(node_.Get())) {
+    return To<Element>(*node_).FastHasAttribute(html_names::kReadonlyAttr);
+  }
+  return std::nullopt;
+}
+
+std::optional<bool> SandboxWorldNode::required(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  if (IsA<HTMLInputElement>(node_.Get()) ||
+      IsA<HTMLTextAreaElement>(node_.Get()) ||
+      IsA<HTMLSelectElement>(node_.Get())) {
+    return To<Element>(*node_).FastHasAttribute(html_names::kRequiredAttr);
+  }
+  return std::nullopt;
+}
+
+std::optional<bool> SandboxWorldNode::multiple(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  if (IsA<HTMLInputElement>(node_.Get()) ||
+      IsA<HTMLSelectElement>(node_.Get())) {
+    return To<Element>(*node_).FastHasAttribute(html_names::kMultipleAttr);
+  }
+  return std::nullopt;
+}
+
+std::optional<bool> SandboxWorldNode::selected(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* option = DynamicTo<HTMLOptionElement>(node_.Get());
+  return option ? std::optional<bool>(option->Selected()) : std::nullopt;
+}
+
+std::optional<int32_t> SandboxWorldNode::selectedIndex(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* select = DynamicTo<HTMLSelectElement>(node_.Get());
+  return select ? std::optional<int32_t>(select->selectedIndex())
+                : std::nullopt;
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::options(
+    ExceptionState& exception_state) {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  auto* select = DynamicTo<HTMLSelectElement>(node_.Get());
+  if (!select) {
+    return result;
+  }
+  for (HTMLOptionElement& option : select->GetOptionList()) {
+    result.push_back(context_->Wrap(&option));
+  }
+  return result;
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::selectedOptions(
+    ExceptionState& exception_state) {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  auto* select = DynamicTo<HTMLSelectElement>(node_.Get());
+  if (!select) {
+    return result;
+  }
+  for (HTMLOptionElement& option : select->GetOptionList()) {
+    if (option.Selected()) {
+      result.push_back(context_->Wrap(&option));
+    }
+  }
+  return result;
+}
+
+String SandboxWorldNode::placeholder(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  if (IsA<HTMLInputElement>(node_.Get()) ||
+      IsA<HTMLTextAreaElement>(node_.Get())) {
+    const AtomicString& value =
+        To<Element>(*node_).FastGetAttribute(html_names::kPlaceholderAttr);
+    return value.IsNull() ? g_empty_string : String(value);
+  }
+  return String();
+}
+
+String SandboxWorldNode::type(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  if (auto* control = DynamicTo<HTMLFormControlElement>(node_.Get())) {
+    return control->type();
+  }
+  return String();
+}
+
+String SandboxWorldNode::name(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  if (IsA<HTMLFormControlElement>(node_.Get()) ||
+      IsA<HTMLFormElement>(node_.Get()) ||
+      IsA<HTMLAnchorElement>(node_.Get()) ||
+      IsA<HTMLIFrameElement>(node_.Get()) ||
+      IsA<HTMLMetaElement>(node_.Get())) {
+    const AtomicString& value = To<Element>(*node_).GetNameAttribute();
+    return value.IsNull() ? g_empty_string : String(value);
+  }
+  return String();
+}
+
+String SandboxWorldNode::href(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  if (auto* base = DynamicTo<HTMLBaseElement>(node_.Get())) {
+    const String url = base->href();
+    return url.IsNull() ? g_empty_string : url;
+  }
+  if (auto* anchor = DynamicTo<HTMLAnchorElementBase>(node_.Get())) {
+    const String url = anchor->href();
+    return url.IsNull() ? g_empty_string : url;
+  }
+  if (IsA<HTMLLinkElement>(node_.Get())) {
+    const String url =
+        To<Element>(*node_).GetURLAttribute(html_names::kHrefAttr);
+    return url.IsNull() ? g_empty_string : url;
+  }
+  return String();
+}
+
+String SandboxWorldNode::src(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  if (IsA<HTMLImageElement>(node_.Get()) ||
+      IsA<HTMLScriptElement>(node_.Get()) ||
+      IsA<HTMLIFrameElement>(node_.Get()) ||
+      IsA<HTMLMediaElement>(node_.Get()) ||
+      IsA<HTMLSourceElement>(node_.Get()) ||
+      IsA<HTMLInputElement>(node_.Get()) ||
+      IsA<HTMLEmbedElement>(node_.Get()) ||
+      IsA<HTMLTrackElement>(node_.Get())) {
+    const String url =
+        To<Element>(*node_).GetURLAttribute(html_names::kSrcAttr);
+    return url.IsNull() ? g_empty_string : url;
+  }
+  return String();
+}
+
+String SandboxWorldNode::alt(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  if (IsA<HTMLImageElement>(node_.Get()) || IsA<HTMLAreaElement>(node_.Get()) ||
+      IsA<HTMLInputElement>(node_.Get())) {
+    const AtomicString& value =
+        To<Element>(*node_).FastGetAttribute(html_names::kAltAttr);
+    return value.IsNull() ? g_empty_string : String(value);
+  }
+  return String();
+}
+
+std::optional<int32_t> SandboxWorldNode::tabIndex(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  if (IsA<HTMLElement>(node_.Get()) || IsA<SVGElement>(node_.Get()) ||
+      IsA<MathMLElement>(node_.Get())) {
+    return To<Element>(*node_).tabIndex();
+  }
+  return std::nullopt;
 }
 
 bool SandboxWorldNode::hasAttribute(const String& name,

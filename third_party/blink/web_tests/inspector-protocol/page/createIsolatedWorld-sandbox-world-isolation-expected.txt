@@ -73,7 +73,7 @@ Each member of each sandbox world node returns a primitive, a sandbox world node
       }
     }
     return {nodes: nodes.length, members: Object.getOwnPropertyNames(proto).length, bad};
-  })() => {"nodes":10,"members":69,"bad":[]}
+  })() => {"nodes":16,"members":84,"bad":[]}
 Main world state: {
     bodyHasExpando : false
     domUnchanged : true
@@ -120,7 +120,7 @@ Write attempts do not change the main world:
     Object.prototype.sandboxPollution = 'sandbox';
     globalThis.sandboxGlobal = 'sandbox';
     return {strictWritesThatThrew, strictWritesThatDidNotThrow, definePropertyCallsThatThrew};
-  })() => {"strictWritesThatThrew":490,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
+  })() => {"strictWritesThatThrew":1024,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":16}
 document.querySelector('#target').textContent => "hello world"
 Object.getOwnPropertyNames(document.querySelector('#target')) => []
 Main world state: {
