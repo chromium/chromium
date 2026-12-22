@@ -517,34 +517,11 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
       [[WindowAppleScript alloc] initWithBrowser:browser()];
   WindowAppleScript* window2 =
       [[WindowAppleScript alloc] initWithBrowser:second_browser];
-  NSScriptClassDescription* window_class_desc =
-      window1.objectSpecifier.keyClassDescription;
-  NSScriptClassDescription* tab_class_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:kTabClassCode];
-  ASSERT_TRUE(tab_class_desc);
 
   // Range specifier: `move (tabs 1 thru 2 of window 1) to end of tabs of
   // window 1` -> [C, D, A, B].
   {
-    NSIndexSpecifier* start_spec = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kTabsProperty
-                                    index:0];
-    start_spec.containerIsRangeContainerObject = YES;
-    NSIndexSpecifier* end_spec = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kTabsProperty
-                                    index:1];
-    end_spec.containerIsRangeContainerObject = YES;
-    NSRangeSpecifier* range_spec = [[NSRangeSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:window1.objectSpecifier
-                                      key:AppleScript::kTabsProperty
-                           startSpecifier:start_spec
-                             endSpecifier:end_spec];
+    NSRangeSpecifier* range_spec = MakeTabRangeSpecifier(window1, 0, 1);
 
     MoveEventResult result = ExecuteMoveEvent(
         range_spec.descriptor,
@@ -644,22 +621,11 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
 
   // `NSWhoseSpecifier` (0 matches, 1 match, and cross-window matches):
   // window1 is [B(url2), C(url1), A(url1)], window2 is [E(url1), D(url2)].
-  auto make_url_whose = [&](NSScriptObjectSpecifier* container_spec,
-                            const GURL& target_url) {
-    NSPropertySpecifier* url_spec = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:tab_class_desc
-                       containerSpecifier:nil
-                                      key:kURLProperty];
-    url_spec.containerIsObjectBeingTested = YES;
-    NSSpecifierTest* test = [[NSSpecifierTest alloc]
-        initWithObjectSpecifier:url_spec
-             comparisonOperator:NSEqualToComparison
-                     testObject:base::SysUTF8ToNSString(target_url.spec())];
-    return [[NSWhoseSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:container_spec
-                                      key:AppleScript::kTabsProperty
-                                     test:test];
+  auto make_url_whose = [](NSScriptObjectSpecifier* container_spec,
+                           const GURL& target_url) {
+    return MakeTabsWhosePropertyEqualsSpecifier(
+        container_spec, kURLProperty,
+        base::SysUTF8ToNSString(target_url.spec()));
   };
 
   // 0 matches returns empty array without error.
@@ -755,24 +721,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     ASSERT_EQ(5u, before_order.size());
     content::WebContents* last_tab = before_order[4];
 
-    NSIndexSpecifier* anchor_start = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kTabsProperty
-                                    index:1];
-    anchor_start.containerIsRangeContainerObject = YES;
-    NSIndexSpecifier* anchor_end = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kTabsProperty
-                                    index:2];
-    anchor_end.containerIsRangeContainerObject = YES;
-    NSRangeSpecifier* anchor_range = [[NSRangeSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:window2.objectSpecifier
-                                      key:AppleScript::kTabsProperty
-                           startSpecifier:anchor_start
-                             endSpecifier:anchor_end];
+    NSRangeSpecifier* anchor_range = MakeTabRangeSpecifier(window2, 1, 2);
 
     // `before (tabs 2 thru 3 of window2)` anchors before index 1 (first match).
     {

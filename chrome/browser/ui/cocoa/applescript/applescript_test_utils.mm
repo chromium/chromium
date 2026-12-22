@@ -230,6 +230,54 @@ NSPropertySpecifier* MakeActiveTabSpecifier(WindowAppleScript* window) {
                                     key:AppleScript::kActiveTabProperty];
 }
 
+NSRangeSpecifier* MakeTabRangeSpecifier(WindowAppleScript* window,
+                                        NSInteger start_index,
+                                        NSInteger end_index) {
+  NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
+  NSScriptClassDescription* window_class_desc = window_spec.keyClassDescription;
+  NSIndexSpecifier* start_spec = [[NSIndexSpecifier alloc]
+      initWithContainerClassDescription:window_class_desc
+                     containerSpecifier:nil
+                                    key:AppleScript::kTabsProperty
+                                  index:start_index];
+  start_spec.containerIsRangeContainerObject = YES;
+  NSIndexSpecifier* end_spec = [[NSIndexSpecifier alloc]
+      initWithContainerClassDescription:window_class_desc
+                     containerSpecifier:nil
+                                    key:AppleScript::kTabsProperty
+                                  index:end_index];
+  end_spec.containerIsRangeContainerObject = YES;
+  return [[NSRangeSpecifier alloc]
+      initWithContainerClassDescription:window_class_desc
+                     containerSpecifier:window_spec
+                                    key:AppleScript::kTabsProperty
+                         startSpecifier:start_spec
+                           endSpecifier:end_spec];
+}
+
+NSWhoseSpecifier* MakeTabsWhosePropertyEqualsSpecifier(
+    NSScriptObjectSpecifier* container_spec,
+    NSString* key,
+    id value) {
+  NSScriptClassDescription* tab_class_desc =
+      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+          classDescriptionWithAppleEventCode:kTabClassCode];
+  NSPropertySpecifier* prop_spec = [[NSPropertySpecifier alloc]
+      initWithContainerClassDescription:tab_class_desc
+                     containerSpecifier:nil
+                                    key:key];
+  prop_spec.containerIsObjectBeingTested = YES;
+  NSSpecifierTest* test =
+      [[NSSpecifierTest alloc] initWithObjectSpecifier:prop_spec
+                                    comparisonOperator:NSEqualToComparison
+                                            testObject:value];
+  return [[NSWhoseSpecifier alloc]
+      initWithContainerClassDescription:container_spec.keyClassDescription
+                     containerSpecifier:container_spec
+                                    key:AppleScript::kTabsProperty
+                                   test:test];
+}
+
 std::vector<content::WebContents*> GetTabWebContentsOrder(
     BrowserWindowInterface* browser) {
   TabStripModel* tab_strip = browser->GetTabStripModel();

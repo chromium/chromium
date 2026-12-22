@@ -75,6 +75,21 @@ NSPropertySpecifier* MakeTabsPropertySpecifier(WindowAppleScript* window);
 // Creates an `NSPropertySpecifier` for `active tab of <window>`.
 NSPropertySpecifier* MakeActiveTabSpecifier(WindowAppleScript* window);
 
+// Creates an `NSRangeSpecifier` for
+// `tabs <start_index + 1> thru <end_index + 1> of <window>`.
+NSRangeSpecifier* MakeTabRangeSpecifier(WindowAppleScript* window,
+                                        NSInteger start_index,
+                                        NSInteger end_index);
+
+// Creates an `NSWhoseSpecifier` for
+// `every tab of <container_spec> whose <key> is <value>`.
+// `container_spec` must target a window or collection of windows (e.g.
+// `window.objectSpecifier` or an `appleScriptWindows` property specifier).
+NSWhoseSpecifier* MakeTabsWhosePropertyEqualsSpecifier(
+    NSScriptObjectSpecifier* container_spec,
+    NSString* key,
+    id value);
+
 // Returns the ordered list of `WebContents` currently in `browser`'s tab strip.
 // `browser` must be non-null.
 std::vector<content::WebContents*> GetTabWebContentsOrder(

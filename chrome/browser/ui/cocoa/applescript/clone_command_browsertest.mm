@@ -855,60 +855,19 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
           commandDescriptionWithAppleEventClass:kAECoreSuite
                               andAppleEventCode:kAEClone];
   ASSERT_TRUE(clone_desc);
-  NSScriptClassDescription* window_class_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:cWindow];
-  ASSERT_TRUE(window_class_desc);
-  NSScriptClassDescription* tab_class_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:kTabClassCode];
-  ASSERT_TRUE(tab_class_desc);
 
-  auto make_range = [&](WindowAppleScript* win, NSInteger start_idx,
-                        NSInteger end_idx) {
-    NSIndexSpecifier* start_spec = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kTabsProperty
-                                    index:start_idx];
-    start_spec.containerIsRangeContainerObject = YES;
-    NSIndexSpecifier* end_spec = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kTabsProperty
-                                    index:end_idx];
-    end_spec.containerIsRangeContainerObject = YES;
-    return [[NSRangeSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:win.objectSpecifier
-                                      key:AppleScript::kTabsProperty
-                           startSpecifier:start_spec
-                             endSpecifier:end_spec];
-  };
-
-  auto make_url_whose = [&](NSScriptObjectSpecifier* container_spec,
-                            const GURL& target_url) {
-    NSPropertySpecifier* url_spec = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:tab_class_desc
-                       containerSpecifier:nil
-                                      key:kURLProperty];
-    url_spec.containerIsObjectBeingTested = YES;
-    NSSpecifierTest* test = [[NSSpecifierTest alloc]
-        initWithObjectSpecifier:url_spec
-             comparisonOperator:NSEqualToComparison
-                     testObject:base::SysUTF8ToNSString(target_url.spec())];
-    return [[NSWhoseSpecifier alloc]
-        initWithContainerClassDescription:window_class_desc
-                       containerSpecifier:container_spec
-                                      key:AppleScript::kTabsProperty
-                                     test:test];
+  auto make_url_whose = [](NSScriptObjectSpecifier* container_spec,
+                           const GURL& target_url) {
+    return MakeTabsWhosePropertyEqualsSpecifier(
+        container_spec, kURLProperty,
+        base::SysUTF8ToNSString(target_url.spec()));
   };
 
   // Test: In-place range `duplicate (tabs 1 thru 2 of window 1)` inserts each
   // copy immediately after its source: [A, A', B, B', C].
   {
     CloneEventResult result =
-        ExecuteCloneEvent(make_range(window1, 0, 1).descriptor);
+        ExecuteCloneEvent(MakeTabRangeSpecifier(window1, 0, 1).descriptor);
     ASSERT_EQ(0, result.error_number);
     NSArray<TabAppleScript*>* dups =
         ResolveTabListFromDescriptor(result.descriptor);
@@ -925,7 +884,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
   // tabs of window 2`.
   {
     CloneEventResult result = ExecuteCloneEvent(
-        make_range(window1, 0, 1).descriptor,
+        MakeTabRangeSpecifier(window1, 0, 1).descriptor,
         MakeInsertionLocationDescriptor(
             MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
     ASSERT_EQ(0, result.error_number);
@@ -1099,7 +1058,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
   // Test: Array-valued `before`/`after` anchor specifiers use the first/last
   // matched tab, and an empty anchor fails with `kInvalidTab`.
   {
-    NSRangeSpecifier* anchor_range = make_range(window2, 1, 2);
+    NSRangeSpecifier* anchor_range = MakeTabRangeSpecifier(window2, 1, 2);
 
     NSScriptCommand* before_cmd = [clone_desc createCommandInstance];
     before_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
