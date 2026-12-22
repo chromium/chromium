@@ -43,7 +43,7 @@ public class GlicActorLoginBridge {
 
     @NativeMethods
     interface Natives {
-        JniUniquePtr<NativeGlicActorLoginBridge> init(Profile profile);
+        JniUniquePtr<NativeGlicActorLoginBridge> init(@JniType("Profile*") Profile profile);
 
         void getAllPermissions(
                 JniPtr<NativeGlicActorLoginBridge> self,

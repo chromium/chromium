@@ -88,8 +88,7 @@ void GlicActorLoginBridge::OnRevokePermissionComplete(
 }
 
 static jni_zero::JniUniquePtr<GlicActorLoginBridge>
-JNI_GlicActorLoginBridge_Init(JNIEnv* env, JavaRef<JProfile> j_profile) {
-  Profile* profile = Profile::FromJavaObject(j_profile);
+JNI_GlicActorLoginBridge_Init(JNIEnv* env, Profile* profile) {
   return jni_zero::MakeUnique<GlicActorLoginBridge>(profile);
 }
 

@@ -182,7 +182,7 @@ public class ActorUiTabController implements UserData {
 
     @CalledByNative
     private static boolean onUiTabStateChange(
-            Tab tab,
+            @JniType("TabAndroid*") Tab tab,
             boolean overlayActive,
             boolean overlayGlow,
             boolean overlayClick,
@@ -237,7 +237,7 @@ public class ActorUiTabController implements UserData {
     @SuppressWarnings("unused")
     @VisibleForTesting
     static boolean maybeDeferNavigation(
-            Tab tab,
+            @JniType("TabAndroid*") Tab tab,
             @JniType("GURL") GURL url,
             JniOnceCallback<Boolean> navigationConfirmedCallback) {
         ActorUiTabController controller = from(tab);

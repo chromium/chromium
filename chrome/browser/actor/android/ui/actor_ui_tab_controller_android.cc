@@ -72,7 +72,7 @@ void ActorUiTabControllerAndroid::OnUiTabStateChange(
   if (tab_android) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     success = Java_ActorUiTabController_onUiTabStateChange(
-        env, tab_android->GetJavaObject(), ui_tab_state.actor_overlay.is_active,
+        env, tab_android, ui_tab_state.actor_overlay.is_active,
         ui_tab_state.actor_overlay.border_glow_visible,
         ui_tab_state.actor_overlay.mouse_down,
         ui_tab_state.handoff_button.is_active,
@@ -123,7 +123,7 @@ bool ActorUiTabControllerAndroid::MaybeDeferNavigation(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return Java_ActorUiTabController_maybeDeferNavigation(
-      env, tab_android->GetJavaObject(), url,
+      env, tab_android, url,
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
 
