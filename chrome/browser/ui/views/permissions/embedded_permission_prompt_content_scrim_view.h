@@ -96,14 +96,19 @@ class EmbeddedPermissionPromptContentScrimView
   bool should_dismiss_on_click_;
 
   static constexpr int kOmniboxEverywherePadding = 24;
+  static constexpr int kOmniboxEverywhereDynamicSizingHorizontalPadding = 32;
   static constexpr float kOmniboxEverywhereCornerRadius = 16.0f;
 
   static gfx::Rect GetScrimBounds(content::WebContents& web_contents);
   static bool IsOmniboxEverywhere(content::WebContents& web_contents);
+  friend class EmbeddedPermissionPromptLoomniboxInteractiveTest;
   FRIEND_TEST_ALL_PREFIXES(EmbeddedPermissionPromptLoomniboxInteractiveTest,
                            ScrimRoundedCornersLoomnibox);
   FRIEND_TEST_ALL_PREFIXES(EmbeddedPermissionPromptLoomniboxInteractiveTest,
                            ScrimBoundsLoomnibox);
+  FRIEND_TEST_ALL_PREFIXES(
+      EmbeddedPermissionPromptLoomniboxDynamicSizingDisabledInteractiveTest,
+      ScrimBoundsLoomnibox);
   FRIEND_TEST_ALL_PREFIXES(EmbeddedPermissionPromptInteractiveTest,
                            ScrimRoundedCornersNonLoomnibox);
   FRIEND_TEST_ALL_PREFIXES(EmbeddedPermissionPromptInteractiveTest,

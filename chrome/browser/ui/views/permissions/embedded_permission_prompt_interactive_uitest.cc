@@ -60,6 +60,7 @@
 #include "ui/compositor/layer.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/views/accessibility/ax_update_notifier.h"
+#include "ui/views/background.h"
 #include "ui/views/bubble/bubble_frame_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/webview/webview.h"
@@ -72,6 +73,13 @@
 
 #if BUILDFLAG(IS_OZONE)
 #include "ui/ozone/public/ozone_platform.h"
+#endif
+
+#if BUILDFLAG(IS_WIN)
+#include <dwmapi.h>
+
+#include "base/win/windows_version.h"
+#include "ui/views/win/hwnd_util.h"
 #endif
 
 namespace {
@@ -1774,11 +1782,14 @@ END_METADATA
 class TestScrimDelegate
     : public EmbeddedPermissionPromptContentScrimView::Delegate {
  public:
-  TestScrimDelegate() = default;
+  explicit TestScrimDelegate(
+      base::WeakPtr<permissions::PermissionPrompt::Delegate> prompt_delegate =
+          nullptr)
+      : prompt_delegate_(std::move(prompt_delegate)) {}
   void DismissScrim() override {}
   base::WeakPtr<permissions::PermissionPrompt::Delegate>
   GetPermissionPromptDelegate() const override {
-    return nullptr;
+    return prompt_delegate_;
   }
   base::WeakPtr<EmbeddedPermissionPromptContentScrimView::Delegate>
   GetWeakPtr() {
@@ -1786,6 +1797,7 @@ class TestScrimDelegate
   }
 
  private:
+  base::WeakPtr<permissions::PermissionPrompt::Delegate> prompt_delegate_;
   base::WeakPtrFactory<EmbeddedPermissionPromptContentScrimView::Delegate>
       weak_factory_{this};
 };
@@ -1976,93 +1988,147 @@ class EmbeddedPermissionPromptLoomniboxInteractiveTest
          omnibox::kOmniboxEverywhere},
         {});
   }
+
+ protected:
+  struct LoomniboxHost {
+    std::unique_ptr<views::Widget> widget;
+    std::unique_ptr<content::WebContents> web_contents;
+  };
+
+  void CreateLoomniboxHost(const gfx::Rect& bounds, LoomniboxHost& host) {
+    views::Widget::InitParams params(
+        views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+        views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+    params.context = browser()->GetWindow()->GetNativeWindow();
+    host.widget = std::make_unique<views::Widget>();
+    host.widget->Init(std::move(params));
+    host.widget->SetBounds(bounds);
+
+    host.web_contents = content::WebContents::Create(
+        content::WebContents::CreateParams(browser()->GetProfile()));
+
+    auto web_view = std::make_unique<views::WebView>(browser()->GetProfile());
+    web_view->SetWebContents(host.web_contents.get());
+    host.widget->SetContentsView(std::move(web_view));
+    host.widget->Show();
+
+    ASSERT_TRUE(content::NavigateToURL(
+        host.web_contents.get(), GURL(chrome::kChromeUIOmniboxEverywhereURL)));
+
+    ASSERT_TRUE(base::test::RunUntil([&]() {
+      return views::Widget::GetTopLevelWidgetForNativeView(
+                 host.web_contents->GetContentNativeView()) ==
+             host.widget.get();
+    }));
+
+    EXPECT_TRUE(EmbeddedPermissionPromptContentScrimView::IsOmniboxEverywhere(
+        *host.web_contents));
+  }
+
+  void DestroyWidget(std::unique_ptr<views::Widget> widget) {
+    views::WidgetDeletionObserver deletion_observer(widget.get());
+    widget.reset();
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return !deletion_observer.IsWidgetAlive(); }));
+  }
+};
+
+class EmbeddedPermissionPromptLoomniboxDynamicSizingDisabledInteractiveTest
+    : public EmbeddedPermissionPromptLoomniboxInteractiveTest {
+ public:
+  EmbeddedPermissionPromptLoomniboxDynamicSizingDisabledInteractiveTest() {
+    feature_list_.Reset();
+    feature_list_.InitWithFeaturesAndParameters(
+        {{blink::features::kGeolocationElement, {}},
+         {blink::features::kUserMediaElement, {}},
+         {blink::features::kUserMediaElementLegacy, {}},
+         {blink::features::kBypassPepcSecurityForTesting, {}},
+         {omnibox::kOmniboxEverywhere,
+          {{omnibox::kOmniboxEverywhereDynamicSizingParam.name, "false"}}}},
+        {});
+  }
 };
 
 IN_PROC_BROWSER_TEST_P(EmbeddedPermissionPromptLoomniboxInteractiveTest,
                        ScrimRoundedCornersLoomnibox) {
-  views::Widget::InitParams params(
-      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
-      views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
-  params.context = browser()->GetWindow()->GetNativeWindow();
-  auto widget = std::make_unique<views::Widget>();
-  widget->Init(std::move(params));
-  widget->SetBounds(gfx::Rect(0, 0, 800, 600));
+  LoomniboxHost host;
+  ASSERT_NO_FATAL_FAILURE(CreateLoomniboxHost(gfx::Rect(0, 0, 800, 600), host));
 
-  std::unique_ptr<content::WebContents> test_web_contents =
-      content::WebContents::Create(
-          content::WebContents::CreateParams(browser()->GetProfile()));
+  permissions::PermissionRequestManager::CreateForWebContents(
+      host.web_contents.get());
+  auto* request_manager =
+      permissions::PermissionRequestManager::FromWebContents(
+          host.web_contents.get());
+  ASSERT_TRUE(request_manager);
 
-  auto web_view = std::make_unique<views::WebView>(browser()->GetProfile());
-  web_view->SetWebContents(test_web_contents.get());
-  widget->SetContentsView(std::move(web_view));
-  widget->Show();
+  TestScrimDelegate delegate(request_manager->GetWeakPtr());
+  std::unique_ptr<views::Widget> scrim_widget =
+      EmbeddedPermissionPromptContentScrimView::CreateScrimWidget(
+          delegate.GetWeakPtr(), SK_ColorBLACK,
+          /*should_dismiss_on_click=*/true);
+  ASSERT_TRUE(scrim_widget);
 
-  ASSERT_TRUE(content::NavigateToURL(
-      test_web_contents.get(), GURL(chrome::kChromeUIOmniboxEverywhereURL)));
+#if BUILDFLAG(IS_WIN)
+  if (base::win::GetVersion() >= base::win::Version::WIN11) {
+    DWM_WINDOW_CORNER_PREFERENCE corner_pref = DWMWCP_ROUND;
+    ASSERT_TRUE(SUCCEEDED(::DwmGetWindowAttribute(
+        views::HWNDForWidget(scrim_widget.get()),
+        DWMWA_WINDOW_CORNER_PREFERENCE, &corner_pref, sizeof(corner_pref))));
+    EXPECT_EQ(corner_pref, DWMWCP_DEFAULT);
+  }
+#endif  // BUILDFLAG(IS_WIN)
 
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return views::Widget::GetTopLevelWidgetForNativeView(
-               test_web_contents->GetContentNativeView()) == widget.get();
-  }));
-
-  EXPECT_TRUE(EmbeddedPermissionPromptContentScrimView::IsOmniboxEverywhere(
-      *test_web_contents));
-
-  TestScrimDelegate delegate;
-  auto scrim_view = std::make_unique<EmbeddedPermissionPromptContentScrimView>(
-      delegate.GetWeakPtr(), *test_web_contents.get(),
-      /*should_dismiss_on_click=*/true);
-
-  // Scrim layer should have rounded corners matching Loomnibox (28.0f).
-  EXPECT_NE(scrim_view->layer(), nullptr);
-  EXPECT_FALSE(scrim_view->layer()->fills_bounds_opaquely());
-  EXPECT_TRUE(scrim_view->layer()->GetMasksToBounds());
-  EXPECT_EQ(scrim_view->layer()->rounded_corner_radii(),
+  views::View* scrim_view = scrim_widget->GetContentsView();
+  ASSERT_TRUE(scrim_view);
+  EXPECT_EQ(scrim_view->layer(), nullptr);
+  ASSERT_TRUE(scrim_view->background());
+  EXPECT_EQ(scrim_view->background()->GetRoundedCornerRadii(),
             gfx::RoundedCornersF(EmbeddedPermissionPromptContentScrimView::
                                      kOmniboxEverywhereCornerRadius));
 
-  views::WidgetDeletionObserver deletion_observer(widget.get());
-  widget.reset();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !deletion_observer.IsWidgetAlive(); }));
+  DestroyWidget(std::move(scrim_widget));
+  DestroyWidget(std::move(host.widget));
 }
 
 IN_PROC_BROWSER_TEST_P(EmbeddedPermissionPromptLoomniboxInteractiveTest,
                        ScrimBoundsLoomnibox) {
-  views::Widget::InitParams params(
-      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
-      views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
-  params.context = browser()->GetWindow()->GetNativeWindow();
-  auto widget = std::make_unique<views::Widget>();
-  widget->Init(std::move(params));
-  widget->SetBounds(gfx::Rect(100, 100, 728, 300));
+  LoomniboxHost host;
+  ASSERT_NO_FATAL_FAILURE(
+      CreateLoomniboxHost(gfx::Rect(100, 100, 744, 300), host));
 
-  std::unique_ptr<content::WebContents> test_web_contents =
-      content::WebContents::Create(
-          content::WebContents::CreateParams(browser()->GetProfile()));
-
-  auto web_view = std::make_unique<views::WebView>(browser()->GetProfile());
-  web_view->SetWebContents(test_web_contents.get());
-  widget->SetContentsView(std::move(web_view));
-  widget->Show();
-
-  ASSERT_TRUE(content::NavigateToURL(
-      test_web_contents.get(), GURL(chrome::kChromeUIOmniboxEverywhereURL)));
-
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return views::Widget::GetTopLevelWidgetForNativeView(
-               test_web_contents->GetContentNativeView()) == widget.get();
-  }));
-
-  EXPECT_TRUE(EmbeddedPermissionPromptContentScrimView::IsOmniboxEverywhere(
-      *test_web_contents));
-
-  gfx::Rect container_bounds = test_web_contents->GetContainerBounds();
+  gfx::Rect container_bounds = host.web_contents->GetContainerBounds();
   gfx::Rect scrim_bounds =
       EmbeddedPermissionPromptContentScrimView::GetScrimBounds(
-          *test_web_contents);
+          *host.web_contents);
 
-  // Padding should be applied to all four sides (24px each).
+  // DynamicSizing is enabled by default: 32px horizontal, 24px vertical.
+  constexpr int kVerticalPadding =
+      EmbeddedPermissionPromptContentScrimView::kOmniboxEverywherePadding;
+  constexpr int kHorizontalPadding = EmbeddedPermissionPromptContentScrimView::
+      kOmniboxEverywhereDynamicSizingHorizontalPadding;
+  EXPECT_EQ(scrim_bounds.x(), container_bounds.x() + kHorizontalPadding);
+  EXPECT_EQ(scrim_bounds.y(), container_bounds.y() + kVerticalPadding);
+  EXPECT_EQ(scrim_bounds.width(),
+            container_bounds.width() - 2 * kHorizontalPadding);
+  EXPECT_EQ(scrim_bounds.height(),
+            container_bounds.height() - 2 * kVerticalPadding);
+
+  DestroyWidget(std::move(host.widget));
+}
+
+IN_PROC_BROWSER_TEST_P(
+    EmbeddedPermissionPromptLoomniboxDynamicSizingDisabledInteractiveTest,
+    ScrimBoundsLoomnibox) {
+  LoomniboxHost host;
+  ASSERT_NO_FATAL_FAILURE(
+      CreateLoomniboxHost(gfx::Rect(100, 100, 728, 300), host));
+
+  gfx::Rect container_bounds = host.web_contents->GetContainerBounds();
+  gfx::Rect scrim_bounds =
+      EmbeddedPermissionPromptContentScrimView::GetScrimBounds(
+          *host.web_contents);
+
+  // When DynamicSizing is disabled, padding is 24px on all four sides.
   constexpr int kPadding =
       EmbeddedPermissionPromptContentScrimView::kOmniboxEverywherePadding;
   EXPECT_EQ(scrim_bounds.x(), container_bounds.x() + kPadding);
@@ -2070,10 +2136,7 @@ IN_PROC_BROWSER_TEST_P(EmbeddedPermissionPromptLoomniboxInteractiveTest,
   EXPECT_EQ(scrim_bounds.width(), container_bounds.width() - 2 * kPadding);
   EXPECT_EQ(scrim_bounds.height(), container_bounds.height() - 2 * kPadding);
 
-  views::WidgetDeletionObserver deletion_observer(widget.get());
-  widget.reset();
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return !deletion_observer.IsWidgetAlive(); }));
+  DestroyWidget(std::move(host.widget));
 }
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)
 
@@ -2692,4 +2755,8 @@ INSTANTIATE_TEST_SUITE_P(,
 INSTANTIATE_TEST_SUITE_P(,
                          EmbeddedPermissionPromptLoomniboxInteractiveTest,
                          testing::Values(1.0, 2.0));
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    EmbeddedPermissionPromptLoomniboxDynamicSizingDisabledInteractiveTest,
+    testing::Values(1.0, 2.0));
 #endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN)

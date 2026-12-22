@@ -317,5 +317,9 @@ if (!is_chromeos_device) {
     if (use_ozone) {
       deps += [ "//ui/ozone" ]
     }
+
+    if (is_win) {
+      libs = [ "dwmapi.lib" ]
+    }
   }
 }

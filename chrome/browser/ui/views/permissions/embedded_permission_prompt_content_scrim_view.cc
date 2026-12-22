@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/permissions/embedded_permission_prompt_content_scrim_view.h"
 
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/omnibox/omnibox_next_features.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_webui_base_content.h"
 #include "chrome/browser/ui/views/omnibox/rounded_omnibox_results_frame.h"
@@ -18,7 +19,6 @@
 #include "ui/color/color_id.h"
 #include "ui/compositor/layer.h"
 #include "ui/gfx/geometry/insets.h"
-#include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/background.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/view_utils.h"
@@ -43,11 +43,15 @@ bool EmbeddedPermissionPromptContentScrimView::IsOmniboxEverywhere(
 gfx::Rect EmbeddedPermissionPromptContentScrimView::GetScrimBounds(
     content::WebContents& web_contents) {
   gfx::Rect bounds = web_contents.GetContainerBounds();
-  // Account for padding (24px each side) that only exists on everywhere
-  // omnibox's parent view when voice search permission prompt shows. Do so
-  // by shrinking scrim by same amount.
+  // Account for transparent body padding around the Loomnibox card so the
+  // scrim only covers the visible card surface.
   if (IsOmniboxEverywhere(web_contents)) {
-    bounds.Inset(gfx::Insets(kOmniboxEverywherePadding));
+    const int horizontal_padding =
+        omnibox::kOmniboxEverywhereDynamicSizingParam.Get()
+            ? kOmniboxEverywhereDynamicSizingHorizontalPadding
+            : kOmniboxEverywherePadding;
+    bounds.Inset(
+        gfx::Insets::VH(kOmniboxEverywherePadding, horizontal_padding));
     return bounds;
   }
 
@@ -107,13 +111,6 @@ EmbeddedPermissionPromptContentScrimView::
             omnibox_content->GetRoundedCornerRadii());
         layer()->SetIsFastRoundedCorner(true);
       }
-    } else if (IsOmniboxEverywhere(web_contents)) {
-      SetPaintToLayer();
-      layer()->SetFillsBoundsOpaquely(false);
-      layer()->SetRoundedCornerRadius(
-          gfx::RoundedCornersF(kOmniboxEverywhereCornerRadius));
-      layer()->SetIsFastRoundedCorner(true);
-      layer()->SetMasksToBounds(true);
     }
   }
 }
@@ -151,9 +148,16 @@ EmbeddedPermissionPromptContentScrimView::CreateScrimWidget(
   // browser window during prompt dismissal.
   params.activatable = views::Widget::InitParams::Activatable::kNo;
   params.name = kWidgetName;
-  if (IsOmniboxEverywhere(*web_contents)) {
-    params.rounded_corners =
-        gfx::RoundedCornersF(kOmniboxEverywhereCornerRadius);
+  const bool is_omnibox_everywhere = IsOmniboxEverywhere(*web_contents);
+  if (is_omnibox_everywhere) {
+    // Do not set `params.rounded_corners`: on Windows 11, any non-empty value
+    // enables DWMWCP_ROUND, which overrides the 16px corner radius with a
+    // fixed 8px OS radius and draws a 1px native DWM window border around the
+    // translucent scrim. Rounding is painted via `CreateRoundedRectBackground`
+    // (using Skia, matching the WebUI card's `border-radius` without
+    // DirectComposition clip-curve mismatch). Disable native window shadows so
+    // macOS does not draw an extra shadow over Loomnibox's CSS shadow.
+    params.shadow_type = views::Widget::InitParams::ShadowType::kNone;
   }
   auto widget = std::make_unique<views::Widget>();
   widget->Init(std::move(params));
@@ -161,7 +165,7 @@ EmbeddedPermissionPromptContentScrimView::CreateScrimWidget(
   auto content_scrim_view =
       std::make_unique<EmbeddedPermissionPromptContentScrimView>(
           delegate, *web_contents, should_dismiss_on_click);
-  if (IsOmniboxEverywhere(*web_contents)) {
+  if (is_omnibox_everywhere) {
     content_scrim_view->SetBackground(views::CreateRoundedRectBackground(
         color, kOmniboxEverywhereCornerRadius));
   } else {
