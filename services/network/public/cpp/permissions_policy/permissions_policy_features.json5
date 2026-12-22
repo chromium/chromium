@@ -452,6 +452,11 @@
       permissions_policy_name: "midi",
     },
     {
+      name: "Monetization",
+      permissions_policy_name: "monetization",
+      depends_on: ["Monetization"],
+    },
+    {
       name: "MulticastInDirectSockets",
       permissions_policy_name: "direct-sockets-multicast",
       visibility: "IsolatedContext",

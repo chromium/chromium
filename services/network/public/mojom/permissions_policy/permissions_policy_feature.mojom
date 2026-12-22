@@ -359,6 +359,11 @@ enum PermissionsPolicyFeature {
   // See https://wicg.github.io/cross-origin-storage/#permissions-policy-integration.
   kCrossOriginStorage = 152,
 
+  // Controls whether a document may start Web Monetization payment sessions
+  // for <link rel="monetization">.
+  // See https://webmonetization.org/specification/#permissions-policy
+  kMonetization = 153,
+
   // Don't change assigned numbers of any item, and don't reuse removed slots.
   // Add new features at the end of the enum.
   // Run tools/metrics/histograms/update_permissions_policy_enum.py to update
