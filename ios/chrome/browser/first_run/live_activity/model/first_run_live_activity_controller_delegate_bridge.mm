@@ -8,10 +8,6 @@
 #import "base/memory/raw_ptr.h"
 #import "base/strings/sys_string_conversions.h"
 
-static_assert(static_cast<NSInteger>(LiveActivityState::kActive) ==
-              LiveActivityStateObjCActive);
-static_assert(static_cast<NSInteger>(LiveActivityState::kEnded) ==
-              LiveActivityStateObjCEnded);
 static_assert(static_cast<NSInteger>(LiveActivityState::kDismissed) ==
               LiveActivityStateObjCDismissed);
 static_assert(static_cast<NSInteger>(LiveActivityState::kStale) ==

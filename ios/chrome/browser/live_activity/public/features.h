@@ -7,7 +7,7 @@
 
 #import "base/feature_list.h"
 
-// Enables the `LiveActivityService` infrastructure.
+// Enables iOS Live Activity infrastructure.
 BASE_DECLARE_FEATURE(kIOSLiveActivityManager);
 
 // Returns true if `kIOSLiveActivityManager` is enabled.
