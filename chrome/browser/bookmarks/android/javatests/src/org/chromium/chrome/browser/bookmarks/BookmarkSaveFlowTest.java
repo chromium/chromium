@@ -50,12 +50,12 @@ import org.chromium.chrome.browser.sync.SyncTestRule;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.BookmarkTestUtil;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.bookmarks.BookmarkId;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetFeatureMap;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.components.commerce.core.CommerceSubscription;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.components.power_bookmarks.PowerBookmarkMeta;
@@ -65,7 +65,6 @@ import org.chromium.components.signin.test.util.TestAccounts;
 import org.chromium.url.GURL;
 
 import java.io.IOException;
-import java.util.concurrent.ExecutionException;
 
 /** Tests for the bookmark save flow. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -94,16 +93,16 @@ public class BookmarkSaveFlowTest {
     @Mock private IdentityManager mIdentityManager;
     @Mock private PriceDropNotificationManager mPriceDropNotificationManager;
 
+    private WebPageStation mPage;
     private ChromeTabbedActivity mActivity;
     private BookmarkSaveFlowCoordinator mBookmarkSaveFlowCoordinator;
-    private BottomSheetController mBottomSheetController;
     private BookmarkModel mBookmarkModel;
 
     @Before
-    public void setUp() throws ExecutionException {
-        mCtaTestRule.startOnBlankPage();
+    public void setUp() {
+        mPage = mCtaTestRule.startOnBlankPage();
         mSyncTestRule.setUpAccountAndSignInForTesting();
-        mActivity = mCtaTestRule.getActivity();
+        mActivity = mPage.getActivity();
 
         // Setup mocks.
         PriceTrackingUtilsJni.setInstanceForTesting(mMockPriceTrackingUtilsJni);
@@ -111,13 +110,13 @@ public class BookmarkSaveFlowTest {
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
-                    mBottomSheetController =
-                            mActivity.getRootUiCoordinatorForTesting().getBottomSheetController();
                     mBookmarkModel = mActivity.getBookmarkModelForTesting();
                     mBookmarkSaveFlowCoordinator =
                             new BookmarkSaveFlowCoordinator(
                                     mActivity,
-                                    mBottomSheetController,
+                                    mActivity
+                                            .getRootUiCoordinatorForTesting()
+                                            .getBottomSheetController(),
                                     mShoppingService,
                                     mCtaTestRule.getProfile(/* incognito= */ false),
                                     mIdentityManager,
@@ -307,34 +306,22 @@ public class BookmarkSaveFlowTest {
     @Feature({"RenderTest"})
     public void testBookmarkSaveFlow_WithShoppingListItem_fromHeuristicEntryPoint_saveFailed()
             throws IOException {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
-                    PowerBookmarkMeta.Builder meta =
-                            PowerBookmarkMeta.newBuilder()
-                                    .setShoppingSpecifics(
-                                            ShoppingSpecifics.newBuilder()
-                                                    .setProductClusterId(1234L));
-                    mBookmarkModel.setPowerBookmarkMeta(id, meta.build());
+        BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
+        PowerBookmarkMeta meta =
+                PowerBookmarkMeta.newBuilder()
+                        .setShoppingSpecifics(
+                                ShoppingSpecifics.newBuilder().setProductClusterId(1234L))
+                        .build();
+        ThreadUtils.runOnUiThreadBlocking(() -> mBookmarkModel.setPowerBookmarkMeta(id, meta));
 
-                    doAnswer(
-                                    args -> {
-                                        Callback<Boolean> callback = args.getArgument(2);
-                                        callback.onResult(false);
-                                        return null;
-                                    })
-                            .when(mMockPriceTrackingUtilsJni)
-                            .isBookmarkPriceTracked(any(), anyLong(), any());
-
-                    mBookmarkSaveFlowCoordinator.show(
-                            id,
-                            /* fromExplicitTrackUi= */ false,
-                            /* wasBookmarkMoved= */ false,
-                            /* isNewBookmark= */ false,
-                            meta.build());
-                    return null;
-                });
-
+        doAnswer(
+                        args -> {
+                            Callback<Boolean> callback = args.getArgument(2);
+                            callback.onResult(false);
+                            return null;
+                        })
+                .when(mMockPriceTrackingUtilsJni)
+                .isBookmarkPriceTracked(any(), anyLong(), any());
         doAnswer(
                         (invocation) -> {
                             Callback<Boolean> callback = invocation.getArgument(3);
@@ -352,7 +339,16 @@ public class BookmarkSaveFlowTest {
                         })
                 .when(mShoppingService)
                 .subscribe(any(CommerceSubscription.class), any());
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+
+        mPage.runOnUiThreadTo(
+                        () ->
+                                mBookmarkSaveFlowCoordinator.show(
+                                        id,
+                                        /* fromExplicitTrackUi= */ false,
+                                        /* wasBookmarkMoved= */ false,
+                                        /* isNewBookmark= */ false,
+                                        meta))
+                .enterFacility(new BottomSheetFacility<>());
         onView(withId(R.id.price_tracking_switch)).perform(click());
 
         // The failed save disables the price tracking row, so wait for that rather than the
@@ -379,19 +375,18 @@ public class BookmarkSaveFlowTest {
     @MediumTest
     @EnableFeatures(BottomSheetFeatureMap.BOTTOM_SHEET_TYPES)
     public void testBookmarkSaveFlow_DoesNotShowScrim() {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
-                    mBookmarkSaveFlowCoordinator.show(id);
-                    return null;
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BookmarkId id = addBookmark("Test bookmark", new GURL("http://a.com"));
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(() -> mBookmarkSaveFlowCoordinator.show(id))
+                        .enterFacility(new BottomSheetFacility<>());
 
         // The scrim is shown in onSheetOpened() for modal sheets, so it would be visible by now.
         boolean isShowingScrim =
                 ThreadUtils.runOnUiThreadBlocking(
                         () ->
-                                mBottomSheetController
+                                bottomSheet
+                                        .bottomSheetControllerElement
+                                        .value()
                                         .getScrimManager()
                                         .getScrimVisibilitySupplier()
                                         .get());
@@ -426,7 +421,7 @@ public class BookmarkSaveFlowTest {
         BookmarkTestUtil.waitForBookmarkModelLoaded(mBookmarkModel);
     }
 
-    private BookmarkId addBookmark(final String title, final GURL url) throws ExecutionException {
+    private BookmarkId addBookmark(final String title, final GURL url) {
         return ThreadUtils.runOnUiThreadBlocking(
                 () ->
                         mBookmarkModel.addBookmark(

@@ -86,6 +86,9 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
+import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
+import org.chromium.chrome.test.transit.ui.BottomSheetStateCondition;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
@@ -122,10 +125,11 @@ public class SendTabToSelfCoordinatorTest {
     @Mock private Tracker mTracker;
 
     private long mSetUpTimeMs;
+    private WebPageStation mPage;
 
     @Before
     public void setUp() {
-        mCtaTestRule.startOnBlankPage();
+        mPage = mCtaTestRule.startOnBlankPage();
         TrackerFactory.setTrackerForTests(mTracker);
 
         // Skip device lock UI on automotive.
@@ -166,25 +170,34 @@ public class SendTabToSelfCoordinatorTest {
         }
     }
 
-    private void signInAndShowDevicePicker() {
+    private void signInAndWaitForOfferFeature() {
         mSyncTestRule.setUpAccountAndSignInForTesting();
         CriteriaHelper.pollUiThread(
                 () ->
                         SendTabToSelfAndroidBridge.getEntryPointDisplayReason(
                                         mCtaTestRule.getProfile(false), HTTP_URL.getSpec())
                                 .equals(EntryPointDisplayReason.OFFER_FEATURE));
+    }
+
+    private void signInAndShowDevicePicker() {
+        signInAndWaitForOfferFeature();
         buildAndShowCoordinator();
     }
 
     private void expandBottomSheetToFullState() {
-        BottomSheetController controller =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () ->
-                                BottomSheetControllerProvider.from(
-                                        mCtaTestRule.getActivity().getWindowAndroid()));
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> new BottomSheetTestSupport(controller).setSheetState(SheetState.FULL, false));
-        BottomSheetTestSupport.waitForState(controller, SheetState.FULL);
+        // On desktop or small screens, the sheet may already open directly in SheetState.FULL.
+        mPage.runOnUiThreadTo(
+                        () -> {
+                            BottomSheetController controller =
+                                    BottomSheetControllerProvider.from(
+                                            mPage.getActivity().getWindowAndroid());
+                            new BottomSheetTestSupport(controller)
+                                    .setSheetState(SheetState.FULL, false);
+                        })
+                .withPossiblyAlreadyFulfilled()
+                .waitFor(
+                        BottomSheetStateCondition.forStates(
+                                mPage.getActivityElement(), SheetState.FULL));
     }
 
     /**
@@ -551,15 +564,7 @@ public class SendTabToSelfCoordinatorTest {
 
         buildAndShowCoordinator();
 
-        BottomSheetController controller =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> {
-                            return BottomSheetControllerProvider.from(
-                                    mCtaTestRule.getActivity().getWindowAndroid());
-                        });
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> new BottomSheetTestSupport(controller).setSheetState(SheetState.FULL, false));
-        BottomSheetTestSupport.waitForState(controller, SheetState.FULL);
+        expandBottomSheetToFullState();
 
         onView(withId(R.id.manage_devices_link)).check(matches(isDisplayed()));
         Intents.init();
@@ -580,29 +585,30 @@ public class SendTabToSelfCoordinatorTest {
         waitForViewHidden(R.id.sheet_item_list);
     }
 
-    private void buildAndShowCoordinator() {
-        ChromeTabbedActivity activity = mCtaTestRule.getActivity();
+    private void showCoordinatorOnUiThread() {
+        ChromeTabbedActivity activity = mPage.getActivity();
         WindowAndroid windowAndroid = activity.getWindowAndroid();
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    SendTabToSelfCoordinator coordinator =
-                            new SendTabToSelfCoordinator(
-                                    activity,
-                                    windowAndroid,
-                                    HTTP_URL.getSpec(),
-                                    "Page",
-                                    BottomSheetControllerProvider.from(windowAndroid),
-                                    mCtaTestRule.getProfile(false),
-                                    mDeviceLockActivityLauncher,
-                                    activity::getActivityTab,
-                                    activity,
-                                    SigninAndHistorySyncActivityLauncherImpl.get(),
-                                    activity.getActivityResultTracker(),
-                                    activity.getModalDialogManagerSupplier(),
-                                    activity.getSnackbarManager(),
-                                    ShareEntryPoint.SHARE_SHEET);
-                    coordinator.show();
-                });
+        SendTabToSelfCoordinator coordinator =
+                new SendTabToSelfCoordinator(
+                        activity,
+                        windowAndroid,
+                        HTTP_URL.getSpec(),
+                        "Page",
+                        BottomSheetControllerProvider.from(windowAndroid),
+                        mCtaTestRule.getProfile(false),
+                        mDeviceLockActivityLauncher,
+                        activity::getActivityTab,
+                        activity,
+                        SigninAndHistorySyncActivityLauncherImpl.get(),
+                        activity.getActivityResultTracker(),
+                        activity.getModalDialogManagerSupplier(),
+                        activity.getSnackbarManager(),
+                        ShareEntryPoint.SHARE_SHEET);
+        coordinator.show();
+    }
+
+    private void buildAndShowCoordinator() {
+        ThreadUtils.runOnUiThreadBlocking(this::showCoordinatorOnUiThread);
     }
 
     // TODO(crbug.com/448227402): Remove this method once the migration to the activity-less sign-in
@@ -862,16 +868,13 @@ public class SendTabToSelfCoordinatorTest {
     @LargeTest
     @EnableFeatures({SigninFeatures.ENABLE_ACTIVITYLESS_SIGNIN_ALL_ENTRY_POINT})
     public void testEnhancedDevicePicker_displaysBuiltInHandlebar() {
-        signInAndShowDevicePicker();
-
-        ChromeTabbedActivity activity = mCtaTestRule.getActivity();
-        BottomSheetController controller =
-                ThreadUtils.runOnUiThreadBlocking(
-                        () -> BottomSheetControllerProvider.from(activity.getWindowAndroid()));
-        BottomSheetTestSupport.waitForOpen(controller);
+        signInAndWaitForOfferFeature();
+        mPage.runOnUiThreadTo(this::showCoordinatorOnUiThread)
+                .enterFacility(new BottomSheetFacility<>());
         waitForDisplayedView(withId(R.id.handlebar));
         waitForDisplayedView(withId(R.id.sheet_title));
 
+        ChromeTabbedActivity activity = mPage.getActivity();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     View handlebar = activity.findViewById(R.id.handlebar);

@@ -40,8 +40,9 @@ import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
+import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
 import org.chromium.ui.test.util.DeviceRestriction;
 
 import java.util.ArrayList;
@@ -157,17 +158,9 @@ public class ShareSheetTest {
 
     // Open the share sheet from the menu and wait for its open animation to
     // have completed.
-    private void openShareSheet() {
-        ChromeTriggers.invokeCustomMenuAction(R.id.share_menu_id, mActivityTestRule.getActivity());
-
-        BottomSheetController controller =
-                mActivityTestRule
-                        .getActivity()
-                        .getRootUiCoordinatorForTesting()
-                        .getBottomSheetController();
-        BottomSheetTestSupport.waitForState(controller, BottomSheetController.SheetState.FULL);
-
-        Assert.assertEquals(BottomSheetController.SheetState.FULL, controller.getSheetState());
+    private BottomSheetFacility<WebPageStation> openShareSheet() {
+        return ChromeTriggers.invokeCustomMenuActionTo(R.id.share_menu_id, mPage)
+                .enterFacility(new BottomSheetFacility<>(SheetState.FULL));
     }
 
     // Replace the recent share history with the supplied map of usage counts.
@@ -223,24 +216,23 @@ public class ShareSheetTest {
      * Returns the list of names of targets shown in the third party row of the sharing hub,
      * including targets that are off-screen.
      */
-    private List<String> getShown3PTargets() {
-        BottomSheetController controller =
-                mActivityTestRule
-                        .getActivity()
-                        .getRootUiCoordinatorForTesting()
-                        .getBottomSheetController();
-        View sheetView = controller.getCurrentSheetContent().getContentView();
-        View thirdPartyRow = sheetView.findViewById(R.id.share_sheet_other_apps);
+    private List<String> getShown3PTargets(BottomSheetFacility<WebPageStation> shareSheet) {
+        BottomSheetController controller = shareSheet.bottomSheetControllerElement.value();
+        return ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    View sheetView = controller.getCurrentSheetContent().getContentView();
+                    View thirdPartyRow = sheetView.findViewById(R.id.share_sheet_other_apps);
 
-        List<String> targets = new ArrayList<>();
-        ViewGroup thirdPartyGroup = (ViewGroup) thirdPartyRow;
-        for (int i = 0; i < thirdPartyGroup.getChildCount(); i++) {
-            View v = thirdPartyGroup.getChildAt(i);
-            View label = v.findViewById(R.id.text);
-            targets.add(((TextView) label).getText().toString());
-        }
+                    List<String> targets = new ArrayList<>();
+                    ViewGroup thirdPartyGroup = (ViewGroup) thirdPartyRow;
+                    for (int i = 0; i < thirdPartyGroup.getChildCount(); i++) {
+                        View v = thirdPartyGroup.getChildAt(i);
+                        View label = v.findViewById(R.id.text);
+                        targets.add(((TextView) label).getText().toString());
+                    }
 
-        return targets;
+                    return targets;
+                });
     }
 
     /**
@@ -283,7 +275,7 @@ public class ShareSheetTest {
         replaceRecentShareHistory(defaultTestHistory());
         replaceSystemApps(defaultTestSystemApps());
 
-        openShareSheet();
+        BottomSheetFacility<WebPageStation> shareSheet = openShareSheet();
 
         // One might expect this to be:
         //   "a", "b", "c", "More"
@@ -295,6 +287,6 @@ public class ShareSheetTest {
         //   "", "", "a", "More"
         // and then empty slots are filled based on the ranking, yielding:
         //   "b", "c", "a", "More"
-        Assert.assertEquals(Arrays.asList("b", "c", "a", "More"), getShown3PTargets());
+        Assert.assertEquals(Arrays.asList("b", "c", "a", "More"), getShown3PTargets(shareSheet));
     }
 }
