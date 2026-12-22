@@ -73,8 +73,9 @@ LRESULT DesktopWindowTreeHostWinTestApi::SimulatePenEventForTesting(
   // breaks to unhandled (returning `-1`), and `WM_NCPOINTER*` rewrites
   // `PT_PEN` to `PT_TOUCH` where `::GetPointerTouchInfo()` fails for a pen
   // pointer ID and returns `-1`.
-  if (message == WM_NCPOINTERDOWN || message == WM_NCPOINTERUP ||
-      message == WM_NCPOINTERUPDATE || message == WM_POINTERCAPTURECHANGED) {
+  if (HWNDMessageHandler::PreparePointerEventDispatch(message, PT_PEN) !=
+          PT_PEN ||
+      message == WM_POINTERCAPTURECHANGED) {
     return -1;
   }
   const BOOL old_msg_handled = handler->msg_handled_;
@@ -101,7 +102,16 @@ bool DesktopWindowTreeHostWinTestApi::SimulateTouchEventForTesting(
   }
   const BOOL old_msg_handled = handler->msg_handled_;
   handler->SetMsgHandled(TRUE);
-  handler->HandlePointerEventTypeTouch(message, pointer_id, l_param,
+  // For `WM_NCPOINTER*` messages, `HIWORD(w_param)` is a hit-test code
+  // rather than `POINTER_MESSAGE_FLAG_*`.
+  const WORD hi_word =
+      (message == WM_NCPOINTERDOWN || message == WM_NCPOINTERUP ||
+       message == WM_NCPOINTERUPDATE)
+          ? HTCAPTION
+          : static_cast<WORD>(pointer_touch_info.pointerInfo.pointerFlags &
+                              0xFFFF);
+  const WPARAM w_param = MAKEWPARAM(pointer_id, hi_word);
+  handler->HandlePointerEventTypeTouch(message, w_param, l_param,
                                        pointer_touch_info);
   if (handler->IsDestroyed()) {
     return true;

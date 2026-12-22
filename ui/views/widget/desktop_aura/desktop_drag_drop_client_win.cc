@@ -9,6 +9,8 @@
 #include <utility>
 
 #include "base/auto_reset.h"
+#include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -77,8 +79,25 @@ DesktopDragDropClientWin::ScopedSuppressForWindowMove() {
 }
 
 // static
+bool DesktopDragDropClientWin::IsDragInProgress() {
+  return g_is_dragging;
+}
+
+// static
 bool DesktopDragDropClientWin::IsDragInProgressOrSuppressedForTesting() {
   return g_is_dragging || g_window_move_suppression_count > 0;
+}
+
+// static
+base::ScopedClosureRunner
+DesktopDragDropClientWin::ScopedDragInProgressForTesting() {
+  CHECK_IS_TEST();
+  CHECK(!g_is_dragging);
+  g_is_dragging = true;
+  return base::ScopedClosureRunner(base::BindOnce([] {
+    CHECK(g_is_dragging);
+    g_is_dragging = false;
+  }));
 }
 
 DesktopDragDropClientWin::DesktopDragDropClientWin(

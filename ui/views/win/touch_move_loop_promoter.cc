@@ -206,6 +206,12 @@ void TouchMoveLoopPromoter::OnCompetingModalLoopEntered() {
   }
 }
 
+void TouchMoveLoopPromoter::OnCancelMode(HWND window) {
+  if (active_promotion_ && active_promotion_->target_hwnd == window) {
+    active_promotion_->Abort(TouchMousePromotionOutcome::kAbortedCanceled);
+  }
+}
+
 bool TouchMoveLoopPromoter::ShouldPreventMouseActivate(UINT mouse_msg) const {
   return active_promotion_ && active_promotion_->IsAwaitingPromotion() &&
          IsLeftButtonPressMessage(mouse_msg);

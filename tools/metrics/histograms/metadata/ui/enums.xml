@@ -652,6 +652,25 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/ui/messages/android/java/src/org/chromium/chrome/browser/ui/messages/snackbar/Snackbar.java:SnackbarIdentifier) -->
 
+<!-- LINT.IfChange(TouchMousePromotionOutcome) -->
+
+<enum name="TouchMousePromotionOutcome">
+  <summary>
+    Outcome of the Windows touch-to-mouse promotion attempt performed by
+    HWNDMessageHandler::RunMoveLoop() before sending SC_MOVE.
+  </summary>
+  <int value="0" label="Already promoted"/>
+  <int value="1" label="No active touch pointer"/>
+  <int value="2" label="Skipped (feature disabled)"/>
+  <int value="3" label="Promoted after flush"/>
+  <int value="4" label="Not promoted after flush"/>
+  <int value="5" label="Aborted: pointer ended"/>
+  <int value="6" label="Aborted: canceled, quit, or competing loop"/>
+  <int value="7" label="Aborted: window destroyed"/>
+</enum>
+
+<!-- LINT.ThenChange(//ui/views/win/touch_move_loop_promoter.h:TouchMousePromotionOutcome) -->
+
 <!-- LINT.IfChange(UiaElementLocationOutcome) -->
 
 <enum name="UiaElementLocationOutcome">

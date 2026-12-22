@@ -112,6 +112,13 @@ BASE_FEATURE(kSkipRedundantSendFrameChanged, base::FEATURE_DISABLED_BY_DEFAULT);
 // SetForegroundWindow() when an unminimized, unowned window is already the
 // active foreground window and at the top of its z-order band.
 BASE_FEATURE(kSkipRedundantWindowActivation, base::FEATURE_DISABLED_BY_DEFAULT);
+
+// When enabled, `HWNDMessageHandler::RunMoveLoop()` flushes any in-flight
+// primary pointer update and peeks for Windows touch-to-mouse promotion before
+// entering `SC_MOVE` during touch-initiated drags. This is a kill switch for
+// crbug.com/592712070.
+// TODO(crbug.com/592712070): Remove once verified stable.
+BASE_FEATURE(kWaitForTouchMousePromotion, base::FEATURE_ENABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace views::features

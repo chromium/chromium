@@ -25,6 +25,8 @@ namespace views {
 // `HWNDMessageHandler::RunMoveLoop()` before sending `SC_MOVE`.
 // These values are persisted to logs. Entries should not be renumbered and
 // numeric values should never be reused.
+//
+// LINT.IfChange(TouchMousePromotionOutcome)
 enum class TouchMousePromotionOutcome {
   kAlreadyPromoted = 0,
   kNoActiveTouchPointer = 1,
@@ -32,13 +34,17 @@ enum class TouchMousePromotionOutcome {
   kPromotedAfterFlush = 3,
   kNotPromotedAfterFlush = 4,
   kAbortedPointerEnded = 5,
-  // Covers `WM_QUIT` dequeued during promotion, competing native
-  // size/move/menu/drag-drop loops, and re-entrant `RunMoveLoop()` calls
-  // while promotion is active.
+  // Covers `WM_QUIT` dequeued during promotion, `WM_CANCELMODE` during
+  // `::ReleaseCapture()` or promotion, competing native
+  // size/move/menu/drag-drop loops, ineligible target windows
+  // (`IsFullscreen()`, disabled, or minimized) when
+  // `WaitForTouchMousePromotion` is enabled, and re-entrant `RunMoveLoop()`
+  // calls while promotion is active.
   kAbortedCanceled = 6,
   kAbortedWindowDestroyed = 7,
   kMaxValue = kAbortedWindowDestroyed,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/ui/enums.xml:TouchMousePromotionOutcome)
 
 // Coordinates Windows touch-to-mouse promotion for touch-initiated `SC_MOVE`
 // move loops on the UI thread. Tracks the active primary touch contact across
@@ -126,6 +132,8 @@ class VIEWS_EXPORT TouchMoveLoopPromoter {
   // Aborts any active promotion attempt when a competing native modal loop
   // (e.g. `WM_ENTERMENULOOP` or `WM_ENTERSIZEMOVE`) starts on this thread.
   void OnCompetingModalLoopEntered();
+  // Aborts an active promotion attempt targeting `window` on `WM_CANCELMODE`.
+  void OnCancelMode(HWND window);
 
   // Message hook called from `HWNDMessageHandler` while promotion may be
   // active.

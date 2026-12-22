@@ -866,6 +866,7 @@ Widget::MoveLoopResult DesktopWindowTreeHostWin::RunMoveLoop(
     Widget::MoveLoopEscapeBehavior escape_behavior) {
   const bool hide_on_escape =
       escape_behavior == Widget::MoveLoopEscapeBehavior::kHide;
+  const bool is_touch_move = source == Widget::MoveLoopSource::kTouch;
 
   // The move loop can destroy `this` before it returns (e.g. reverting a tab
   // drag closes the window from inside the loop).
@@ -878,18 +879,23 @@ Widget::MoveLoopResult DesktopWindowTreeHostWin::RunMoveLoop(
   // scope.
   const base::ScopedClosureRunner suppress_data_drag =
       DesktopDragDropClientWin::ScopedSuppressForWindowMove();
-  const bool moved = message_handler_->RunMoveLoop(drag_offset, hide_on_escape);
+  const HWNDMessageHandler::MoveLoopResult result =
+      message_handler_->RunMoveLoop(drag_offset, hide_on_escape, is_touch_move);
 
-  // The loop swallows the WM_LBUTTONUP that ends the drag, so Aura never
-  // dispatches the matching release and mouse_pressed_handler_ stays latched
-  // onto the dragged window, starving its descendants of mouse events. If the
-  // host died with the loop, the latch died with it.
-  if (weak_this && dispatcher()) {
+  // The loop swallows the `WM_LBUTTONUP` that ends the drag, so Aura never
+  // dispatches the matching release and `mouse_pressed_handler_` stays latched
+  // onto the dragged window, starving its descendants of mouse events. Skip
+  // clearing on early rejection before `::ReleaseCapture()`, where Win32
+  // capture was intentionally preserved. If the host died with the loop, the
+  // latch died with it.
+  if (result != HWNDMessageHandler::MoveLoopResult::kRejected && weak_this &&
+      dispatcher()) {
     dispatcher()->OnHostLostMouseGrab();
   }
 
-  return moved ? Widget::MoveLoopResult::kSuccessful
-               : Widget::MoveLoopResult::kCanceled;
+  return result == HWNDMessageHandler::MoveLoopResult::kSuccessful
+             ? Widget::MoveLoopResult::kSuccessful
+             : Widget::MoveLoopResult::kCanceled;
 }
 
 void DesktopWindowTreeHostWin::EndMoveLoop() {
@@ -1272,6 +1278,17 @@ bool DesktopWindowTreeHostWin::WidgetSizeIsClientSize() const {
 
 bool DesktopWindowTreeHostWin::IsModal() const {
   return is_modal_;
+}
+
+bool DesktopWindowTreeHostWin::IsDragDropInProgress() {
+  if (DesktopDragDropClientWin::IsDragInProgress()) {
+    return true;
+  }
+  if (aura::Window* root = window()) {
+    auto* client = aura::client::GetDragDropClient(root);
+    return client && client->IsDragDropInProgress();
+  }
+  return false;
 }
 
 int DesktopWindowTreeHostWin::GetInitialShowState() const {

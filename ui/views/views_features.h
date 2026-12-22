@@ -31,6 +31,7 @@ VIEWS_EXPORT BASE_DECLARE_FEATURE(kSkipRedundantInitialDwmFrameExtension);
 VIEWS_EXPORT BASE_DECLARE_FEATURE(kSkipRedundantMaximizedFrameChange);
 VIEWS_EXPORT BASE_DECLARE_FEATURE(kSkipRedundantSendFrameChanged);
 VIEWS_EXPORT BASE_DECLARE_FEATURE(kSkipRedundantWindowActivation);
+VIEWS_EXPORT BASE_DECLARE_FEATURE(kWaitForTouchMousePromotion);
 #endif  // BUILDFLAG(IS_WIN)
 
 }  // namespace views::features

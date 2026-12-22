@@ -230,6 +230,7 @@ class VIEWS_EXPORT DesktopWindowTreeHostWin
   bool CanActivate() const override;
   bool WidgetSizeIsClientSize() const override;
   bool IsModal() const override;
+  bool IsDragDropInProgress() override;
   int GetInitialShowState() const override;
   int GetNonClientComponent(const gfx::Point& point) const override;
   void GetWindowMask(const gfx::Size& size_px, SkPath* path) override;

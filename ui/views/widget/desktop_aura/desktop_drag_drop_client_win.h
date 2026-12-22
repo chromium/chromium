@@ -50,9 +50,19 @@ class VIEWS_EXPORT DesktopDragDropClientWin
   // StartDragAndDrop.
   [[nodiscard]] static base::ScopedClosureRunner ScopedSuppressForWindowMove();
 
+  // Returns true if an OLE drag-and-drop loop is currently active on this
+  // thread.
+  static bool IsDragInProgress();
+
   // Returns true if a drag is in progress or data drags are currently
   // suppressed by a ScopedSuppressForWindowMove() scope.
   static bool IsDragInProgressOrSuppressedForTesting();
+
+  // Forces `IsDragInProgress()` to return true until the returned runner is
+  // destroyed so tests can verify thread-wide OLE drag checks without entering
+  // `::DoDragDrop()`.
+  [[nodiscard]] static base::ScopedClosureRunner
+  ScopedDragInProgressForTesting();
 
   // Overridden from aura::client::DragDropClient:
   ui::mojom::DragOperation StartDragAndDrop(

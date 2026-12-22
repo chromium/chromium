@@ -80,6 +80,9 @@ class VIEWS_EXPORT HWNDMessageHandlerDelegate {
   // Returns true if the delegate represents a modal window.
   virtual bool IsModal() const = 0;
 
+  // Returns true if a drag-and-drop loop is currently active on this thread.
+  virtual bool IsDragDropInProgress() = 0;
+
   // Returns the show state that should be used for the application's first
   // window.
   virtual int GetInitialShowState() const = 0;

@@ -1387,6 +1387,51 @@ features through Chrome Labs. -->
   </summary>
 </histogram>
 
+<histogram name="Views.Win.TouchMoveLoop.PromotionOutcome"
+    enum="TouchMousePromotionOutcome" expires_after="2027-06-01">
+  <owner>jackmil@google.com</owner>
+  <owner>davidbienvenu@chromium.org</owner>
+  <summary>
+    Records the outcome of the Windows touch-to-mouse promotion attempt in
+    HWNDMessageHandler::RunMoveLoop() before sending WM_SYSCOMMAND(SC_MOVE).
+    Recorded once per touch-initiated RunMoveLoop() call on a live, non-closing
+    window on Windows (either rejected before ReleaseCapture() on re-entry
+    during active promotion or, when WaitForTouchMousePromotion is enabled, when
+    the window cannot enter SC_MOVE or during a competing native size/move,
+    menu, or drag-and-drop loop, or after ReleaseCapture() if the window is
+    still alive and not closing); not recorded for mouse move loops. Proceeding
+    outcomes are AlreadyPromoted, NoActiveTouchPointer, SkippedFeatureDisabled,
+    and PromotedAfterFlush; NotPromotedAfterFlush and Aborted* outcomes return
+    early without entering SC_MOVE. AbortedCanceled records WM_QUIT dequeued
+    during promotion, WM_CANCELMODE arriving during ReleaseCapture() or
+    promotion, ineligible target windows (fullscreen, disabled, or minimized)
+    and competing native size/move/menu/drag-drop loops (when
+    WaitForTouchMousePromotion is enabled), and re-entrant RunMoveLoop() calls
+    rejected while promotion is active.
+  </summary>
+</histogram>
+
+<histogram name="Views.Win.TouchMoveLoop.Result" enum="BooleanSuccess"
+    expires_after="2027-06-01">
+  <owner>jackmil@google.com</owner>
+  <owner>davidbienvenu@chromium.org</owner>
+  <summary>
+    Records whether a touch-initiated HWNDMessageHandler::RunMoveLoop() call on
+    Windows completed with a mouse-up event. Recorded once per touch-initiated
+    RunMoveLoop() call on a live, non-closing window (either rejected before
+    ReleaseCapture() on re-entry during active promotion or, when
+    WaitForTouchMousePromotion is enabled, when the window cannot enter SC_MOVE
+    or during a competing native size/move, menu, or drag-and-drop loop, or
+    after ReleaseCapture() if the window is still alive and not closing); not
+    recorded for mouse move loops. True means MoveLoopMouseWatcher observed a
+    mouse-up (or could not install its hook); false covers premature OS aborts,
+    missing or aborted touch-to-mouse promotion, rejected re-entry, ineligible
+    windows, or competing modal/drag-drop loops, and cancellations via Escape or
+    EndMoveLoop() (including WM_CANCELMODE during ReleaseCapture() or
+    promotion).
+  </summary>
+</histogram>
+
 <histogram
     name="Views.{Process}.NumColorProvidersInitializedDuringOnNativeThemeUpdated"
     units="providers" expires_after="2027-06-06">

@@ -8,6 +8,7 @@
 #include <windows.h>
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <map>
 #include <memory>
@@ -95,6 +96,16 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   SANITIZED_OBJECT();
 
  public:
+  // Outcome of `HWNDMessageHandler::RunMoveLoop()`. `kRejected` indicates the
+  // call returned before `::ReleaseCapture()` (e.g. re-entry during active
+  // promotion or a competing native modal/drag-drop loop), preserving
+  // existing Win32 mouse capture and Aura mouse grab state.
+  enum class MoveLoopResult {
+    kSuccessful,
+    kCanceled,
+    kRejected,
+  };
+
   // See WindowImpl for details on |debugging_id|.
   static std::unique_ptr<HWNDMessageHandler> Create(
       HWNDMessageHandlerDelegate* delegate,
@@ -172,8 +183,9 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   virtual bool IsAlwaysOnTop() const;
   virtual bool IsHeadless() const;
 
-  virtual bool RunMoveLoop(const gfx::Vector2d& drag_offset,
-                           bool hide_on_escape);
+  virtual MoveLoopResult RunMoveLoop(const gfx::Vector2d& drag_offset,
+                                     bool hide_on_escape,
+                                     bool is_touch_move);
   virtual void EndMoveLoop();
 
   // Returns true if any HWndMessageHandler is in a native move/resize loop.
@@ -670,6 +682,12 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
                                    LPARAM l_param,
                                    bool track_mouse);
 
+  // Clears any tracked touch contact on pen down and reroutes non-client pen
+  // messages to `PT_TOUCH`.
+  static POINTER_INPUT_TYPE PreparePointerEventDispatch(
+      UINT message,
+      POINTER_INPUT_TYPE pointer_type);
+
   // We handle 2 kinds of WM_POINTER events: PT_TOUCH and PT_PEN. This helper
   // handles client area events of PT_TOUCH, and non-client area events of both
   // kinds.
@@ -681,7 +699,7 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   // POINTER_TOUCH_INFO has been retrieved.
   LRESULT HandlePointerEventTypeTouch(
       UINT message,
-      UINT32 pointer_id,
+      WPARAM w_param,
       LPARAM l_param,
       const POINTER_TOUCH_INFO& pointer_touch_info);
 
@@ -765,6 +783,12 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
     UINT notification_code = 0;
     LPARAM l_param = 0;
   };
+
+  // Returns true if the message handler and its HWND are alive and not closing.
+  bool IsAliveForMoveLoop() const;
+
+  // Returns true if `SC_MOVE` can enter a move loop on this window.
+  bool CanEnterMoveLoop() const;
 
   raw_ptr<HWNDMessageHandlerDelegate> delegate_;
 
@@ -1035,6 +1059,11 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   // Points to the active `MoveLoopMouseWatcher`'s mouse-up flag while inside
   // `RunMoveLoop()`, cleared on unhook.
   raw_ptr<bool> move_loop_got_mouse_up_ = nullptr;
+
+  // Incremented on each `WM_CANCELMODE` so `RunMoveLoop()` can detect
+  // synchronous cancellations arriving during `::ReleaseCapture()` or
+  // promotion.
+  uint64_t cancel_mode_generation_ = 0;
 
   base::ScopedObservation<ui::InputMethod, ui::InputMethodObserver>
       observation_{this};

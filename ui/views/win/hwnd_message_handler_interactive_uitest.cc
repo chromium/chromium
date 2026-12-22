@@ -76,6 +76,7 @@ class TestHWNDMessageHandlerDelegate : public HWNDMessageHandlerDelegate {
   bool CanActivate() const override { return false; }
   bool WidgetSizeIsClientSize() const override { return false; }
   bool IsModal() const override { return false; }
+  bool IsDragDropInProgress() override { return false; }
   int GetInitialShowState() const override { return SW_SHOWNORMAL; }
   int GetNonClientComponent(const gfx::Point& point) const override {
     return HTNOWHERE;

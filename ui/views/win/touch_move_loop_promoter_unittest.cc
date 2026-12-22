@@ -1447,4 +1447,46 @@ TEST_F(TouchMoveLoopPromoterTest, PopMsgDefaultInitializesOutOnFailure) {
   EXPECT_EQ(42u, quit_msg.wParam);
 }
 
+TEST_F(TouchMoveLoopPromoterTest,
+       OnCancelModeAbortsMatchingTargetAndIgnoresOtherWindow) {
+  ScopedHwnd source;
+  ScopedHwnd target;
+  ScopedHwnd other;
+  TouchMoveLoopPromoter::ActiveContact contact{kPrimaryId, source.get(),
+                                               source.get()};
+  promoter_.SetPrimaryContact(contact);
+  TouchMoveLoopPromoter::ScopedDispatch dispatch(
+      promoter_, MakeDispatchFrame(source.get(), source.get(), WM_POINTERUPDATE,
+                                   kPrimaryId, /*is_update=*/true));
+
+  bool prevents_after_other = false;
+  bool prevents_after_target = true;
+  auto hook = promoter_.SetDefWindowProcForTesting(
+      base::BindLambdaForTesting([&](HWND, UINT, WPARAM, LPARAM) {
+        promoter_.OnCancelMode(other.get());
+        prevents_after_other =
+            promoter_.ShouldPreventMouseActivate(WM_LBUTTONDOWN);
+        promoter_.OnCancelMode(target.get());
+        prevents_after_target =
+            promoter_.ShouldPreventMouseActivate(WM_LBUTTONDOWN);
+        ASSERT_TRUE(::PostMessage(source.get(), WM_LBUTTONDOWN, MK_LBUTTON, 0));
+      }));
+
+  TouchMoveLoopPromoter::PromotionResult result;
+  {
+    ScopedGetMessageHook msg_hook(base::BindLambdaForTesting(
+        [hwnd = source.get()](MSG* msg, bool, ScopedThreadLeftButtonDown*) {
+          if (msg->hwnd == hwnd && msg->message == WM_LBUTTONDOWN) {
+            ::SetMessageExtraInfo(kTouchMessageExtraInfo);
+          }
+        }));
+    result = promoter_.Promote(target.get(), contact, []() { return true; });
+  }
+  EXPECT_TRUE(prevents_after_other);
+  EXPECT_FALSE(prevents_after_target);
+  EXPECT_EQ(TouchMousePromotionOutcome::kAbortedCanceled, result.outcome);
+  EXPECT_FALSE(result.promoted_pos.has_value());
+  EXPECT_TRUE(PopMsg(WM_LBUTTONDOWN, source.get()));
+}
+
 }  // namespace views
