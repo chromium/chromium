@@ -15,6 +15,7 @@ enum class SuperGSize {
   k16pt,
   k18pt,
   k24pt,
+  k32pt,
 };
 
 // Returns an image configured with the given `size`.

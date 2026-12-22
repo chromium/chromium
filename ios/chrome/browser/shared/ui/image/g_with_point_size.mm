@@ -21,6 +21,9 @@ UIImage* GWithPointSize(SuperGSize size) {
     case SuperGSize::k24pt:
       image_name = @"google_icon_24pt";
       break;
+    case SuperGSize::k32pt:
+      image_name = @"google_icon_32pt";
+      break;
   }
   UIImage* image = [UIImage imageNamed:image_name];
   DCHECK(image) << " image_name: " << base::SysNSStringToUTF8(image_name);
