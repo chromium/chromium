@@ -19,6 +19,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import androidx.recyclerview.widget.RecyclerView.ViewHolder;
 import androidx.test.filters.MediumTest;
 
+import org.hamcrest.Matchers;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
@@ -28,6 +29,8 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.CallbackUtils;
+import org.chromium.base.test.util.Criteria;
+import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
@@ -53,6 +56,8 @@ import org.chromium.components.commerce.core.CommerceFeatureUtilsJni;
 import org.chromium.components.commerce.core.ShoppingService;
 import org.chromium.content_public.browser.test.util.TouchCommon;
 import org.chromium.ui.base.DeviceFormFactor;
+
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for the bookmark manager which include partner bookmarks. */
 @RunWith(ChromeJUnit4ClassRunner.class)
@@ -184,11 +189,19 @@ public class PartnerBookmarkTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "crbug.com/442842860")
     public void testPartnerFolderDraggability() throws Exception {
         mBookmarkTestRule.openFolder(mBookmarkTestRule.getMobileFolder());
-        ViewHolder partner = mBookmarkManagerTestingDelegate.getBookmarkViewHolderByPosition(0);
-        RecyclerViewTestUtils.waitForStableMvcRecyclerView(mItemsContainer);
+        AtomicReference<ViewHolder> partnerRef = new AtomicReference<>();
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    ViewHolder viewHolder =
+                            mBookmarkManagerTestingDelegate.getBookmarkViewHolderByPosition(
+                                    /* position= */ 0);
+                    Criteria.checkThat(viewHolder, Matchers.notNullValue());
+                    Criteria.checkThat(viewHolder.itemView.getParent(), Matchers.notNullValue());
+                    partnerRef.set(viewHolder);
+                });
+        ViewHolder partner = partnerRef.get();
 
         assertFalse(
                 "Partner bookmarks folder should not be passively draggable",
