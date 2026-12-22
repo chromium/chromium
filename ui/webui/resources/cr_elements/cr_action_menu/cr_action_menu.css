@@ -50,6 +50,18 @@
   margin-block: 0;
 }
 
+/* A non-modal dialog is laid out in its containing block. The UA dialog
+ * styles set both inline insets to 0, and with one inline inset set, the
+ * dialog's fit-content width would shrink near the containing block's far
+ * edge. Size it to its content instead; positionDialog_() sets the start
+ * edge. Match the dialog's open non-modal state so this applies synchronously
+ * without waiting for 'nonModal' to reflect. */
+:host dialog[open]:not(:modal):not([unbounded]) {
+  inset: auto;
+  max-width: 100vw;
+  width: max-content;
+}
+
 /* In unbounded mode, the dialog renders in an external OS window that can
  * extend beyond the host WebContents.
  * 1. 'inset: auto' and 'max-height/max-width: none' override Blink UA dialog

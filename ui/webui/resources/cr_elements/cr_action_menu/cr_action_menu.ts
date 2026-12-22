@@ -624,21 +624,54 @@ export class CrActionMenuElement extends CrLitElement {
       c.anchorAlignmentX! *= -1;
     }
 
-    const offsetWidth = this.$.dialog.offsetWidth;
+    let originRect: DOMRect|null = null;
+    if (this.nonModal) {
+      // A non-modal dialog is positioned relative to its containing block
+      // rather than the top layer. Probe (0, 0) in that coordinate space so
+      // viewport coordinates can be converted to containing-block offsets even
+      // across shadow roots or positioned ancestors. This assumes that the
+      // containing block isn't scaled (e.g. by `transform` or `zoom`). The
+      // dialog's width doesn't depend on where it's placed (see
+      // cr_action_menu.css), and only the start edge is set.
+      this.$.dialog.style.top = '0px';
+      this.$.dialog.style.left = rtl ? '' : '0px';
+      this.$.dialog.style.right = rtl ? '0px' : '';
+      originRect = this.$.dialog.getBoundingClientRect();
+    }
+
+    // The non-modal path uses the exact size from `originRect` rather than
+    // `offsetWidth`/`offsetHeight`, which are rounded.
+    const menuWidth = originRect ? originRect.width : this.$.dialog.offsetWidth;
+    const menuHeight =
+        originRect ? originRect.height : this.$.dialog.offsetHeight;
     const menuLeft = getStartPointWithAnchor(
-        left, right, offsetWidth, c.anchorAlignmentX!, c.minX!, c.maxX!);
+        left, right, menuWidth, c.anchorAlignmentX!, c.minX!, c.maxX!);
+    const menuTop = getStartPointWithAnchor(
+        top, bottom, menuHeight, c.anchorAlignmentY!, c.minY!, c.maxY!);
+
+    if (originRect) {
+      // `menuLeft` and `menuTop` are in document coordinates.
+      const doc = document.scrollingElement!;
+      const viewportLeft = menuLeft - doc.scrollLeft;
+      const viewportTop = menuTop - doc.scrollTop;
+      if (rtl) {
+        this.$.dialog.style.right =
+            (originRect.right - viewportLeft - menuWidth) + 'px';
+      } else {
+        this.$.dialog.style.left = (viewportLeft - originRect.left) + 'px';
+      }
+      this.$.dialog.style.top = (viewportTop - originRect.top) + 'px';
+      return;
+    }
 
     if (rtl) {
       const menuRight =
-          document.scrollingElement!.clientWidth - menuLeft - offsetWidth;
+          document.scrollingElement!.clientWidth - menuLeft - menuWidth;
       this.$.dialog.style.right = menuRight + 'px';
     } else {
       this.$.dialog.style.left = menuLeft + 'px';
     }
 
-    const menuTop = getStartPointWithAnchor(
-        top, bottom, this.$.dialog.offsetHeight, c.anchorAlignmentY!, c.minY!,
-        c.maxY!);
     this.$.dialog.style.top = menuTop + 'px';
   }
 
