@@ -589,7 +589,7 @@ std::u16string SubmenuView::GetTextForRow(size_t row) {
   MenuItemView* const menu_item_view = GetMenuItemAt(row);
   return MenuItemView::GetAccessibleNameForMenuItem(
       menu_item_view->title(), std::u16string(),
-      menu_item_view->new_badge_type());
+      menu_item_view->new_badge_type(), menu_item_view->may_have_mnemonics());
 }
 
 bool SubmenuView::IsShowing() const {

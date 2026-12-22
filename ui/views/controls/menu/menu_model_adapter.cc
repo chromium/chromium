@@ -206,8 +206,10 @@ MenuItemView* MenuModelAdapter::AddMenuItemFromModelAt(ui::MenuModel* model,
   menu_item_view->SetMinorIconOnRight(model->GetMinorIconOnRight(
       ui::MenuModel::MinorIconOnRightPasskey(model_index)));
   menu_item_view->set_new_badge_type(model->GetNewBadgeTypeAt(model_index));
-  menu_item_view->set_may_have_mnemonics(
-      model->MayHaveMnemonicsAt(model_index));
+  menu_item_view->SetMayHaveMnemonics(model->MayHaveMnemonicsAt(model_index));
+  if (IsMenuTearingDown(menu, initial_delegate)) {
+    return menu_item_view;
+  }
   menu_item_view->set_can_activate_by_character(
       model->CanActivateByCharacterAt(model_index));
   if (const std::u16string acc_name = model->GetAccessibleNameAt(model_index);

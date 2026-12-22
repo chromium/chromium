@@ -69,7 +69,6 @@ void OtherDeviceTabsSubMenuModel::Build() {
     model.AddItem(command_id, tab.title());
     const size_t index = model.GetItemCount() - 1;
     model.SetMayHaveMnemonicsAt(index, false);
-    model.SetAccessibleNameAt(index, tab.title());
     model.SetExecuteCallbackAt(
         index, base::BindRepeating(&OtherDeviceTabsSubMenuModel::OpenTab,
                                    base::Unretained(this), tab.session_tag(),
@@ -87,14 +86,11 @@ void OtherDeviceTabsSubMenuModel::Build() {
         // Separator between consecutive devices.
         AddSeparator(ui::NORMAL_SEPARATOR);
         break;
-      case RecentTabItem::Type::kHeader: {
+      case RecentTabItem::Type::kHeader:
         // Non-interactive device name header.
         AddTitle(item.title());
-        const size_t index = GetItemCount() - 1;
-        SetMayHaveMnemonicsAt(index, false);
-        SetAccessibleNameAt(index, item.title());
+        SetMayHaveMnemonicsAt(GetItemCount() - 1, false);
         break;
-      }
       case RecentTabItem::Type::kCommand:
         if (item.action_id() == kActionOtherDeviceTabsSyncHistory) {
           AddItemWithIcon(IDC_OTHER_DEVICE_TABS_SYNC_HISTORY, item.title(),

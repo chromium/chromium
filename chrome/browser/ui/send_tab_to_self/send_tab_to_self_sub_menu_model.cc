@@ -53,10 +53,8 @@ void AddMenuItem(ui::SimpleMenuModel& menu, const Item& item, size_t index) {
                        base::checked_cast<int>(index),
                    item.label);
       // User-defined device names may contain '&', which should not be
-      // interpreted as a menu mnemonic accelerator or stripped when computing
-      // the accessible name in Views menus.
+      // interpreted as a menu mnemonic accelerator.
       menu.SetMayHaveMnemonicsAt(index, false);
-      menu.SetAccessibleNameAt(index, item.label);
       return;
     case Item::Type::kSeparator:
       menu.AddSeparator(ui::NORMAL_SEPARATOR);

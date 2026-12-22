@@ -14,10 +14,14 @@
 #include "base/strings/utf_string_conversions.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/models/menu_model_delegate.h"
+#include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/menus/simple_menu_model.h"
+#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/menu/menu_item_view.h"
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/submenu_view.h"
 #include "ui/views/test/views_test_base.h"
+#include "ui/views/widget/widget.h"
 
 namespace {
 
@@ -435,6 +439,36 @@ TEST_F(MenuModelAdapterTest, NonexistentCommandIdDoesNotCrash) {
   menu_delegate->ExecuteCommand(kNonexistentId);
   menu_delegate->ExecuteCommand(kNonexistentId, 0);
   EXPECT_FALSE(model.last_activation().has_value());
+}
+
+// Tests that the accessible name keeps a literal '&' for model items with
+// mnemonics disabled, and strips the mnemonic marker otherwise.
+TEST_F(MenuModelAdapterTest, AccessibleNameRespectsMayHaveMnemonics) {
+  ui::SimpleMenuModel model(/*delegate=*/nullptr);
+  model.AddItem(kRootIdBase, u"Work & Home");
+  model.SetMayHaveMnemonicsAt(0, false);
+  model.AddItem(kRootIdBase + 1, u"&Settings");
+  views::MenuModelAdapter delegate(&model);
+
+  std::unique_ptr<Widget> widget =
+      CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->Show();
+  auto menu_owning = std::make_unique<MenuItemView>(&delegate);
+  MenuItemView* menu = menu_owning.get();
+  delegate.BuildMenu(menu);
+  MenuRunner menu_runner(std::move(menu_owning), 0);
+  menu_runner.RunMenuAt(widget.get(), nullptr, gfx::Rect(),
+                        MenuAnchorPosition::kTopLeft,
+                        ui::mojom::MenuSourceType::kKeyboard);
+
+  MenuItemView* no_mnemonics_item = menu->GetMenuItemByID(kRootIdBase);
+  EXPECT_FALSE(no_mnemonics_item->may_have_mnemonics());
+  EXPECT_EQ(u"Work & Home",
+            no_mnemonics_item->GetViewAccessibility().GetCachedName());
+
+  MenuItemView* mnemonic_item = menu->GetMenuItemByID(kRootIdBase + 1);
+  EXPECT_TRUE(mnemonic_item->may_have_mnemonics());
+  EXPECT_EQ(u"Settings", mnemonic_item->GetViewAccessibility().GetCachedName());
 }
 
 }  // namespace views

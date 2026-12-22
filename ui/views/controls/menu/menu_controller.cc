@@ -784,8 +784,8 @@ class MenuController::MenuPrefixDelegate final : public PrefixDelegate {
       return prefix_text ? *prefix_text : std::u16string();
     }
     return MenuItemView::GetAccessibleNameForMenuItem(
-        element.item->title(), std::u16string(),
-        element.item->new_badge_type());
+        element.item->title(), std::u16string(), element.item->new_badge_type(),
+        element.item->may_have_mnemonics());
   }
 
  private:

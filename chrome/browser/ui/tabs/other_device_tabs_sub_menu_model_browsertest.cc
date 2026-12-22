@@ -1379,26 +1379,23 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   // 1 device header, 10 inline tabs, and 1 "More tabs" overflow submenu.
   ASSERT_EQ(12u, model->GetItemCount());
 
-  // Device header preserves '&' literally and in its accessible name.
+  // Device header disables mnemonics and preserves '&' literally.
   EXPECT_EQ(ui::MenuModel::TYPE_TITLE, model->GetTypeAt(0));
   EXPECT_EQ(u"Work & Home", model->GetLabelAt(0));
   EXPECT_FALSE(model->MayHaveMnemonicsAt(0));
-  EXPECT_EQ(u"Work & Home", model->GetAccessibleNameAt(0));
 
-  // Inline tabs disable mnemonics and preserve '&' in their accessible names;
-  // the localized "More tabs" submenu row keeps mnemonics enabled.
+  // Inline tabs disable mnemonics; the localized "More tabs" submenu row keeps
+  // mnemonics enabled.
   bool found_inline_ampersand_tab = false;
   ui::MenuModel* more_tabs_model = nullptr;
   for (size_t i = 1; i < model->GetItemCount(); ++i) {
     SCOPED_TRACE(i);
     if (model->GetTypeAt(i) == ui::MenuModel::TYPE_SUBMENU) {
       EXPECT_TRUE(model->MayHaveMnemonicsAt(i));
-      EXPECT_TRUE(model->GetAccessibleNameAt(i).empty());
       more_tabs_model = model->GetSubmenuModelAt(i);
       continue;
     }
     EXPECT_FALSE(model->MayHaveMnemonicsAt(i));
-    EXPECT_EQ(model->GetLabelAt(i), model->GetAccessibleNameAt(i));
     if (model->GetLabelAt(i) == u"Tom & Jerry") {
       found_inline_ampersand_tab = true;
     }
@@ -1406,13 +1403,11 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   EXPECT_TRUE(found_inline_ampersand_tab);
   ASSERT_NE(more_tabs_model, nullptr);
 
-  // Overflow tabs inside "More tabs" also disable mnemonics and preserve '&'.
+  // Overflow tabs inside "More tabs" also disable mnemonics.
   bool found_overflow_ampersand_tab = false;
   for (size_t i = 0; i < more_tabs_model->GetItemCount(); ++i) {
     SCOPED_TRACE(i);
     EXPECT_FALSE(more_tabs_model->MayHaveMnemonicsAt(i));
-    EXPECT_EQ(more_tabs_model->GetLabelAt(i),
-              more_tabs_model->GetAccessibleNameAt(i));
     if (more_tabs_model->GetLabelAt(i) == u"Q&A Notes") {
       found_overflow_ampersand_tab = true;
     }

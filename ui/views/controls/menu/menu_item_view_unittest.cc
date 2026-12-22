@@ -285,7 +285,7 @@ TEST_F(MenuItemViewUnitTest, ShowsMnemonicsWhenRequested) {
   views::MenuItemView* nested_item =
       submenu_item->AppendMenuItem(2, u"&Nested");
   views::MenuItemView* literal_item = root_menu.AppendMenuItem(3, u"A&B");
-  literal_item->set_may_have_mnemonics(false);
+  literal_item->SetMayHaveMnemonics(false);
 
   root_menu.PrepareForRun(/*has_mnemonics=*/true, /*show_mnemonics=*/true);
 
@@ -414,14 +414,14 @@ TEST_F(MenuItemViewUnitTest, AccessibleKeyShortcutsTest) {
     EXPECT_EQ("m", data4.GetStringAttribute(
                        ax::mojom::StringAttribute::kKeyShortcuts));
 
-    item1->set_may_have_mnemonics(false);
+    item1->SetMayHaveMnemonics(false);
     data1 = ui::AXNodeData();
     item1->GetViewAccessibility().GetAccessibleNodeData(&data1);
     EXPECT_FALSE(
         data1.HasStringAttribute(ax::mojom::StringAttribute::kKeyShortcuts));
 
     root_menu.set_has_mnemonics(false);
-    item1->set_may_have_mnemonics(true);
+    item1->SetMayHaveMnemonics(true);
     data1 = ui::AXNodeData();
     data2 = ui::AXNodeData();
     data3 = ui::AXNodeData();
@@ -1963,6 +1963,55 @@ TEST_F(MenuItemViewA11yTest, ActionViewInterfaceTest) {
   EXPECT_EQ(item->title(), u"Test Action Text");
   EXPECT_FALSE(item->GetEnabled());
   EXPECT_FALSE(item->GetVisible());
+}
+
+TEST_F(MenuItemViewA11yTest,
+       AccessibleNamePreservesAmpersandsWhenMnemonicsDisabled) {
+  MenuItemView* item_with_minor = menu_item_view()->AppendMenuItem(1, u"R&D");
+  item_with_minor->SetMinorText(u"minor");
+  item_with_minor->SetMayHaveMnemonics(false);
+  EXPECT_TRUE(item_with_minor->GetViewAccessibility().GetCachedName().empty());
+
+  MenuItemView* toggled_item = menu_item_view()->AppendMenuItem(2, u"Q&A");
+
+  MenuItemView* double_amp_item = menu_item_view()->AppendMenuItem(3, u"AT&&T");
+  double_amp_item->SetMayHaveMnemonics(false);
+
+  MenuItemView* custom_name_item = menu_item_view()->AppendMenuItem(4, u"A&B");
+  custom_name_item->GetViewAccessibility().SetName(u"Custom");
+  custom_name_item->SetMayHaveMnemonics(false);
+
+  menu_runner()->RunMenuAt(widget(), nullptr, gfx::Rect(),
+                           MenuAnchorPosition::kTopLeft,
+                           ui::mojom::MenuSourceType::kKeyboard);
+
+  EXPECT_EQ(item_with_minor->GetViewAccessibility().GetCachedName(),
+            u"R&D minor");
+  EXPECT_EQ(double_amp_item->GetViewAccessibility().GetCachedName(), u"AT&&T");
+  EXPECT_EQ(custom_name_item->GetViewAccessibility().GetCachedName(),
+            u"Custom");
+
+  // Disabling mnemonics after the accessible name is already cached refreshes
+  // it to preserve literal '&'.
+  EXPECT_EQ(toggled_item->GetViewAccessibility().GetCachedName(), u"QA");
+  toggled_item->SetMayHaveMnemonics(false);
+  EXPECT_EQ(toggled_item->GetViewAccessibility().GetCachedName(), u"Q&A");
+}
+
+TEST_F(MenuItemViewA11yTest, AccessibleNameStripsMnemonicsByDefault) {
+  MenuItemView* mnemonic_item =
+      menu_item_view()->AppendMenuItem(1, u"&Settings");
+  mnemonic_item->SetMinorText(u"minor");
+  MenuItemView* escaped_amp_item =
+      menu_item_view()->AppendMenuItem(2, u"AT&&T");
+
+  menu_runner()->RunMenuAt(widget(), nullptr, gfx::Rect(),
+                           MenuAnchorPosition::kTopLeft,
+                           ui::mojom::MenuSourceType::kKeyboard);
+
+  EXPECT_EQ(mnemonic_item->GetViewAccessibility().GetCachedName(),
+            u"Settings minor");
+  EXPECT_EQ(escaped_amp_item->GetViewAccessibility().GetCachedName(), u"AT&T");
 }
 
 // An item bound to an ActionItem shows the action's text with its mnemonic

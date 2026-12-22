@@ -235,6 +235,23 @@ void MenuItemView::SetCommand(int command) {
   UpdateAccessibleDefaultActionVerb();
 }
 
+void MenuItemView::SetMayHaveMnemonics(bool may_have_mnemonics) {
+  if (may_have_mnemonics_ == may_have_mnemonics) {
+    return;
+  }
+  if (GetViewAccessibility().GetCachedName().empty()) {
+    may_have_mnemonics_ = may_have_mnemonics;
+    UpdateAccessibleKeyShortcuts();
+    return;
+  }
+  const std::u16string previous_default_name = CalculateDefaultAccessibleName();
+  may_have_mnemonics_ = may_have_mnemonics;
+  UpdateAccessibleKeyShortcuts();
+  if (GetViewAccessibility().GetCachedName() == previous_default_name) {
+    UpdateAccessibleName(CalculateDefaultAccessibleName());
+  }
+}
+
 void MenuItemView::ViewHierarchyChanged(
     const ViewHierarchyChangedDetails& details) {
   // Whether the selection is painted may change based on the number of
@@ -360,13 +377,15 @@ bool MenuItemView::IsBubble(MenuAnchorPosition anchor) {
 std::u16string MenuItemView::GetAccessibleNameForMenuItem(
     const std::u16string& item_text,
     const std::u16string& minor_text,
-    std::optional<ui::NewBadgeType> new_badge_type) {
+    std::optional<ui::NewBadgeType> new_badge_type,
+    bool may_have_mnemonics) {
   std::u16string accessible_name = item_text;
 
-  // Filter out the "&" for accessibility clients.
+  // Filter out the "&" for accessibility clients when mnemonics are enabled.
   size_t index = 0;
   const char16_t amp = '&';
-  while ((index = accessible_name.find(amp, index)) != std::u16string::npos &&
+  while (may_have_mnemonics &&
+         (index = accessible_name.find(amp, index)) != std::u16string::npos &&
          index + 1 < accessible_name.length()) {
     accessible_name.replace(index, accessible_name.length() - index,
                             accessible_name.substr(index + 1));
@@ -1751,6 +1770,11 @@ std::u16string MenuItemView::CalculateAccessibleName() const {
     return item_text;
   }
 
+  return CalculateDefaultAccessibleName();
+}
+
+std::u16string MenuItemView::CalculateDefaultAccessibleName() const {
+  std::u16string item_text;
   // Use the default accessible name if none is provided.
   if (IsContainer()) {
     // The first child is taking over, just use its accessible name instead of
@@ -1762,7 +1786,7 @@ std::u16string MenuItemView::CalculateAccessibleName() const {
   }
 
   return GetAccessibleNameForMenuItem(item_text, GetMinorText(),
-                                      new_badge_type_);
+                                      new_badge_type_, may_have_mnemonics_);
 }
 
 void MenuItemView::DestroyAllMenuHosts() {
@@ -2318,7 +2342,10 @@ void MenuItemView::UpdateAccessibleHasPopup() {
 }
 
 void MenuItemView::UpdateAccessibleName() {
-  std::u16string accessible_name = CalculateAccessibleName();
+  UpdateAccessibleName(CalculateAccessibleName());
+}
+
+void MenuItemView::UpdateAccessibleName(const std::u16string& accessible_name) {
   if (accessible_name.empty()) {
     GetViewAccessibility().SetName(
         std::string(), ax::mojom::NameFrom::kAttributeExplicitlyEmpty);

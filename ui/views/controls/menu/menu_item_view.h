@@ -171,11 +171,13 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
   static bool IsBubble(MenuAnchorPosition anchor);
 
   // Returns the default accessible name to be used with screen readers.
-  // Mnemonics are removed and the menu item accelerator text is appended.
+  // Mnemonics are removed when `may_have_mnemonics` is true, and the menu item
+  // accelerator text is appended.
   static std::u16string GetAccessibleNameForMenuItem(
       const std::u16string& item_text,
       const std::u16string& accelerator_text,
-      std::optional<ui::NewBadgeType> badge_type);
+      std::optional<ui::NewBadgeType> badge_type,
+      bool may_have_mnemonics = true);
 
   // Hides and cancels the menu. This does nothing if the menu is not open.
   // Must only be called on the root item.
@@ -434,10 +436,8 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
     return new_badge_type_;
   }
 
-  void set_may_have_mnemonics(bool may_have_mnemonics) {
-    may_have_mnemonics_ = may_have_mnemonics;
-    UpdateAccessibleKeyShortcuts();
-  }
+  // Also refreshes the default accessible name.
+  void SetMayHaveMnemonics(bool may_have_mnemonics);
   bool may_have_mnemonics() const { return may_have_mnemonics_; }
 
   // Sets whether typing a character that uniquely matches this item may
@@ -684,6 +684,8 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
 
   // Calculates and returns the accessible name for this menu item.
   std::u16string CalculateAccessibleName() const;
+  // Like CalculateAccessibleName() but ignores any cached name.
+  std::u16string CalculateDefaultAccessibleName() const;
 
   // Calculates and returns the MenuItemDimensions.
   MenuItemDimensions CalculateDimensions() const;
@@ -780,6 +782,8 @@ class VIEWS_EXPORT MenuItemView : public View, public LayoutDelegate {
   void UpdateAccessibleRole();
   void UpdateAccessibleHasPopup();
   void UpdateAccessibleName();
+  // Sets `accessible_name` on this item and its submenu.
+  void UpdateAccessibleName(const std::u16string& accessible_name);
   void UpdateAccessibleSelection();
   void UpdateAccessibleKeyShortcuts();
   void UpdateAccessibleDefaultActionVerb();

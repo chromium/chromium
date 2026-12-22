@@ -67,7 +67,7 @@ views::MenuItemView* OverflowMenuModelAdapter::AppendMenuItem(
   const int command_id = model->GetCommandIdAt(index);
   views::MenuItemView* const row = menu->AppendMenuItem(
       command_id, model->GetLabelAt(index), model->GetIconAt(index));
-  row->set_may_have_mnemonics(model->MayHaveMnemonicsAt(index));
+  row->SetMayHaveMnemonics(model->MayHaveMnemonicsAt(index));
   row->SetHighlightWhenSelectedWithChildViews(true);
   if (const ui::ElementIdentifier element_id =
           model->GetElementIdentifierAt(index)) {

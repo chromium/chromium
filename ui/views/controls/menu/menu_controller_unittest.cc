@@ -5760,6 +5760,30 @@ TEST_F(MenuControllerTest, PrefixSelectIgnoresIconOnlyButtons) {
       base::DefaultTickClock::GetInstance());
 }
 
+// Tests that prefix selection keeps a literal '&' in items with mnemonics
+// disabled, and strips it from items with mnemonics enabled.
+TEST_F(MenuControllerTest, PrefixSelectRespectsMayHaveMnemonics) {
+  CreateMenu();
+  SetComboboxType(MenuController::ComboboxType::kReadonly);
+  menu_item()->AppendMenuItem(5, u"R&D")->SetMayHaveMnemonics(false);
+  menu_item()->AppendMenuItem(6, u"R&Dee");
+  ShowSubmenu();
+
+  base::SimpleTestTickClock clock;
+  clock.Advance(base::Seconds(10));
+  menu_controller()->SetPrefixSelectorTickClockForTesting(&clock);
+
+  // "r" matches "R&D" first.
+  SelectByChar('r');
+  EXPECT_EQ(5, pending_state_item()->GetCommand());
+
+  // "rd" doesn't match the literal "R&D", but matches "RDee".
+  SelectByChar('d');
+  EXPECT_EQ(6, pending_state_item()->GetCommand());
+  menu_controller()->SetPrefixSelectorTickClockForTesting(
+      base::DefaultTickClock::GetInstance());
+}
+
 TEST_F(MenuControllerTest, DragBetweenButtonsAndMenuItems) {
   MenuController::TurnOffMenuSelectionHoldForTest();
   CreateMenu();

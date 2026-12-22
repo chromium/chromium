@@ -163,7 +163,7 @@ AppMenuItemView::AppMenuItemView(views::MenuItemView* parent,
           base_action->GetProperty(AppMenuActionItem::kHighlightRangesKey);
       highlight_ranges && !highlight_ranges->empty()) {
     highlight_ranges_ = *highlight_ranges;
-    set_may_have_mnemonics(false);
+    SetMayHaveMnemonics(false);
   }
 
   if (const ui::ElementIdentifier element_id =
