@@ -7,6 +7,7 @@
 <translation id="1010200102790553230">Cargar páxina máis tarde</translation>
 <translation id="1010225406377140704">Ponte en contacto con quen cha enviou para pedirlle que che mande outra</translation>
 <translation id="1011206368273183593">Preparando ficheiros</translation>
+<translation id="1014131330798096362">Parece que este padrón non coincide con ningún dominio de enderezo electrónico válido. É posible que os usuarios non poidan iniciar sesión ou que se lles peche.</translation>
 <translation id="1014509239502131234">Desfacendo resultado</translation>
 <translation id="1015730422737071372">Proporcionar información adicional</translation>
 <translation id="1016671033299705843">Engadir o permiso de conducir de forma segura</translation>
@@ -2197,6 +2198,7 @@ Para ocultar as opcións de pago aprazado, vai á <ph name="BEGIN_LINK" />config
 <translation id="4668929960204016307">,</translation>
 <translation id="4670064810192446073">Realidade virtual</translation>
 <translation id="4671339777629075741">Sobre DL</translation>
+<translation id="4673368870541813206">Unha páxina web envía datos</translation>
 <translation id="4675391562155186035">Clave de acceso • O teu perfil de Chrome</translation>
 <translation id="467662567472608290">Este servidor non puido demostrar que é <ph name="DOMAIN" /> porque o seu certificado de seguranza contén erros. É posible que isto se deba a un erro de configuración ou a que un atacante interceptase a túa conexión.</translation>
 <translation id="4677585247300749148">O URL <ph name="URL" /> quere responder a eventos de accesibilidade</translation>
@@ -4454,6 +4456,7 @@ Detalles adicionais:
 <translation id="8406071103346257942">deixar de usar o bloqueo de pantalla para completar contrasinais</translation>
 <translation id="8407618705357144341">Unión a Microsoft Entra:</translation>
 <translation id="8409413588194360210">indicadores de pago</translation>
+<translation id="8410622133567216434">O contido que envían as páxinas que visitas en determinados sitios web (por exemplo, solicitudes en segundo plano, entradas de formularios ou solicitudes) envíase a Google Cloud ou a terceiros para a súa análise. Segundo as políticas da túa organización, os datos poden analizarse para detectar contido delicado ou almacenarse para a súa revisión por parte da administración.</translation>
 <translation id="8410956920192583322">Paga mensualmente ou en 4 cotas</translation>
 <translation id="8412145213513410671">Erros (<ph name="CRASH_COUNT" />)</translation>
 <translation id="8412392972487953978">Debes introducir a mesma frase de acceso dúas veces.</translation>

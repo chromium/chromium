@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Rita, markera eller tryck på något på skärmen för att söka efter det</translation>
 <translation id="1678855624321223424">Utifrån organisationens policyer kan den här filen innehålla känsliga uppgifter</translation>
 <translation id="1689333818294560261">Kortnamn</translation>
+<translation id="1689639016934054624">Lämna över</translation>
 <translation id="169048873465870056">Vill du ta bort fliken och radera gruppen?</translation>
 <translation id="1692115862433274081">Använd ett annat konto</translation>
 <translation id="1692775886887472370">Granska plan för automatisk webbsökning</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Adressen raderas från enheten.}other{Dessa adresser raderas från enheten.}}</translation>
 <translation id="2297989278479054870">När du har loggat ut tas bokmärken, lösenord med mera i Google-kontot bort från enheten.</translation>
 <translation id="2299218006564889602">Dina lösenord krypteras på enheten innan de sparas i Google Lösenordshantering.</translation>
+<translation id="2306203494839222173">Lämna över uppgiften</translation>
 <translation id="2306265833370324042">Visa information om <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Stäng flik</translation>
 <translation id="2310789833878085574">Spara och autofyll</translation>
@@ -1495,6 +1497,7 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="565364728543769472">Spela in video</translation>
 <translation id="5656431592348714536">Förbättrad kalender</translation>
 <translation id="5659593005791499971">E-post</translation>
+<translation id="5662313186118174711">Du tar över kontrollen</translation>
 <translation id="5666313630530585305">Logga in på en webbplats.</translation>
 <translation id="5669335982068190158">Du har loggats ut som en del av återställningen av din iPhone. Tryck på Fortsätt nedan för att logga in.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Du måste även aktivera Handoff i avsnittet Allmänt i inställningarna och sam
 <translation id="6406506848690869874">Synkronisera</translation>
 <translation id="6410390304316730527">Säker webbsökning skyddar dig mot angripare som kan försöka lura dig att göra något riskfyllt, till exempel installera skadlig kod eller avslöja personliga uppgifter som lösenord, telefonnummer eller kreditkortsuppgifter. Om du inaktiverar detta bör du vara försiktig när du besöker okända webbplatser.</translation>
 <translation id="6410883413783534063">Öppna flikar för att besöka olika sidor samtidigt</translation>
+<translation id="6411025555607159333">Fortsätt med uppgiften</translation>
 <translation id="6412195388778525440">Ta bort flik</translation>
 <translation id="6417468503703810114">Standardbeteende</translation>
 <translation id="6418346271604475326">Förbereder PDF</translation>
@@ -2517,6 +2521,7 @@ Du kan starta om när som helst.</translation>
 <translation id="8739546376441802490">Den fästa webbplatsen finns redan</translation>
 <translation id="8741627442233023406">{count,plural, =1{Granska fliken …}other{Granska alla flikar …}}</translation>
 <translation id="8741995161408053644">Andra former av webbhistorik för Google-kontot kan finnas på <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Svar</translation>
 <translation id="8748678031495824833">Öppna AI-verktyg på sidan</translation>
 <translation id="8750037785291841318">Du hittar dina flikar här</translation>
 <translation id="8751126814549746156">Din historik raderas automatiskt efter 18 månader. Du kan ändra detta i inställningarna. Chattar som granskas av tjänsteleverantörer skiljs från ditt konto och sparas i upp till tre år. Du kan <ph name="BEGIN_LINK" />inaktivera<ph name="END_LINK" /> inställningen Historik när som helst.</translation>

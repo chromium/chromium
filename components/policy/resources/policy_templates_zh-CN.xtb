@@ -2051,25 +2051,6 @@ IPv4 地址的前缀为 0010；IPv6 地址的前缀为 0020。对于双栈网络
 <translation id="225340736558643885">启用针对不安全表单的警告</translation>
 <translation id="2258126710006312594">允许远程访问用户将文件传到主机或接收从主机传出的文件</translation>
 <translation id="225830954785359083">禁止页面在卸载期间显示弹出式窗口</translation>
-<translation id="2260635608598936994">配置过滤条件，选择要包含在 <ph name="PRODUCT_NAME" /> 安全信号报告中的客户端证书。这些报告会将浏览器和设备状态信息发送至 <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />，管理员可据此配置 <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> 规则。
-
-您可以通过此政策，根据客户端证书属性（例如 ISSUER 和/或 SUBJECT 标识名）来定义过滤条件。只有当证书与指定的至少一个过滤条件相匹配时，<ph name="PRODUCT_NAME" /> 才会将其纳入信号报告中。
-
-     <ph name="SELECTOR_PLACEHOLDER" /> 部分的用法示例：
-
-      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 设为 <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />，则系统只会选择由 CommonName 为 <ph name="ISSUER_CN_PLACEHOLDER" /> 的证书颁发机构颁发的客户端证书。
-
-      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 既包含 <ph name="ISSUER_STRING_VALUE" /> 部分也包含 <ph name="SUBJECT_STRING_VALUE" /> 部分，则系统只会选择与这两项条件都相符的客户端证书。
-
-      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 包含值为 <ph name="FILTER_STRING_ORGANIZATION" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 部分，则证书需要包含至少 1 个与指定值匹配的组织，才会被选中。
-
-      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 包含值为 <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> 的 <ph name="SUBJECT_STRING_VALUE" /> 部分，则证书需要包含至少 1 个与指定值匹配的组织部门，才会被选中。
-
-      * 如果 <ph name="SELECTOR_PLACEHOLDER" /> 设为 <ph name="EMPTY_DICTIONARY" />，系统会忽略此政策的空白详情。
-
-      如果您未设置此政策，则系统在报告信号时不会选择客户端证书。
-
-*重要提示：*此政策仅在启用 <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> 政策后才会生效，后者负责控制从 Chrome 发送安全信号的整体功能。</translation>
 <translation id="2261648512244797294">停用已弃用的 Privet 本地打印</translation>
 <translation id="2262701937800507517">使用 <ph name="PRODUCT_OS_NAME" /> 的默认加密算法顺序</translation>
 <translation id="2263881357524831360">允许在 <ph name="ANDROID_NAME" /> 设备上的 <ph name="PRODUCT_NAME" /> 中使用第三方密码管理工具</translation>

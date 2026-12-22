@@ -2149,25 +2149,6 @@ Se for deixada sem definição ou desativada, a transferência de arquivos não 
 <translation id="225340736558643885">Ativar alertas para formulários não seguros</translation>
 <translation id="2258126710006312594">Permitir que usuários de acesso remoto transfiram arquivos para/do host</translation>
 <translation id="225830954785359083">Impedir que as páginas mostrem pop-ups durante o descarregamento</translation>
-<translation id="2260635608598936994">Essa política configura filtros para selecionar quais certificados do cliente são incluídos nos relatórios do indicador de segurança do <ph name="PRODUCT_NAME" />. Esses relatórios enviam informações sobre a postura de segurança do navegador e do dispositivo para o <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, que os admins podem usar para configurar regras do <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
-
-Essa política permite definir filtros com base em atributos de certificado do cliente, como os nomes distintos do ISSUER e/ou do SUBJECT. O <ph name="PRODUCT_NAME" /> só vai incluir nos relatórios de indicadores os certificados que corresponderem a pelo menos um dos filtros especificados.
-
-     Exemplos de uso da seção <ph name="SELECTOR_PLACEHOLDER" />:
-
-      * Quando <ph name="SELECTOR_PLACEHOLDER" /> for definida como <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, serão selecionados apenas os certificados do cliente emitidos com o CommonName <ph name="ISSUER_CN_PLACEHOLDER" />.
-
-      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiver as seções <ph name="ISSUER_STRING_VALUE" /> e <ph name="SUBJECT_STRING_VALUE" /> ao mesmo tempo, serão selecionados apenas os certificados do cliente que satisfaçam ambas as condições.
-
-      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiver uma seção <ph name="SUBJECT_STRING_VALUE" /> com o valor <ph name="FILTER_STRING_ORGANIZATION" />, um certificado precisará de pelo menos uma organização que corresponda ao valor especificado para ser selecionado.
-
-      * Quando <ph name="SELECTOR_PLACEHOLDER" /> contiver uma seção <ph name="SUBJECT_STRING_VALUE" /> com um valor <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, um certificado precisará de pelo menos uma unidade organizacional que corresponda ao valor especificado para ser selecionado.
-
-      * Quando <ph name="SELECTOR_PLACEHOLDER" /> for definida como <ph name="EMPTY_DICTIONARY" />, os detalhes vazios serão ignorados para essa política.
-
-      Se a política não for definida, não haverá seleção de certificados do cliente durante a geração de relatórios de indicadores.
-
-*Importante*: esta política só terá efeito se a política <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> estiver ativada, já que ela controla o recurso geral de envio dos indicadores de segurança do Chrome.</translation>
 <translation id="2261648512244797294">Desativar a impressão com o protocolo Privet suspenso</translation>
 <translation id="2262701937800507517">Usar a ordem de criptografia padrão do <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="2263881357524831360">Permitir o uso de gerenciadores de senhas de terceiros no <ph name="PRODUCT_NAME" /> no <ph name="ANDROID_NAME" /></translation>

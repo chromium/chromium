@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Če želite iskati, narišite, označite ali se dotaknite česar koli na zaslonu</translation>
 <translation id="1678855624321223424">Na podlagi pravilnikov vaše organizacije ta datoteka morda vsebuje občutljive podatke</translation>
 <translation id="1689333818294560261">Vzdevek</translation>
+<translation id="1689639016934054624">Vrni nadzor</translation>
 <translation id="169048873465870056">Želite odstraniti zavihek in izbrisati skupino?</translation>
 <translation id="1692115862433274081">Uporaba drugega računa</translation>
 <translation id="1692775886887472370">Preglejte načrt za samodejno brskanje</translation>
@@ -443,6 +444,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Ta naslov bo izbrisan iz te naprave.}one{Ti naslovi bodo izbrisani iz te naprave.}two{Ti naslovi bodo izbrisani iz te naprave.}few{Ti naslovi bodo izbrisani iz te naprave.}other{Ti naslovi bodo izbrisani iz te naprave.}}</translation>
 <translation id="2297989278479054870">Po odjavi bodo zaznamki, gesla in drugo v računu Google odstranjeni iz te naprave.</translation>
 <translation id="2299218006564889602">Gesla se šifrirajo v napravi, preden se shranijo v Google Upravitelju gesel.</translation>
+<translation id="2306203494839222173">Vrni nadzor nad opravilom</translation>
 <translation id="2306265833370324042">Prikaz podrobnosti za <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Zapri zavihek</translation>
 <translation id="2310789833878085574">Shrani in samodejno izpolni</translation>
@@ -1497,6 +1499,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="565364728543769472">Posnemi video</translation>
 <translation id="5656431592348714536">Izboljšan koledar</translation>
 <translation id="5659593005791499971">E-pošta</translation>
+<translation id="5662313186118174711">Prevzem nadzora</translation>
 <translation id="5666313630530585305">Prijavite se na spletnem mestu.</translation>
 <translation id="5669335982068190158">Bili ste odjavljeni zaradi ponastavitve iPhona. Spodaj se dotaknite gumba za nadaljevanje, če se želite prijaviti.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1741,6 +1744,7 @@ Handoff must also be enabled in the General section of Settings, and your device
 <translation id="6406506848690869874">Sinhronizacija</translation>
 <translation id="6410390304316730527">Varno brskanje vas ščiti pred napadalci, ki vas lahko z zavajanjem morda pripravijo do tega, da storite kaj nevarnega – denimo, da namestite zlonamerno programsko opremo ali razkrijete osebne podatke, na primer gesla, telefonske številke ali podatke kreditnih kartic. Če ga izklopite, bodite previdni pri brskanju po neznanih ali razvpitih spletnih mestih.</translation>
 <translation id="6410883413783534063">Odprite zavihke, če želite obiskati različne strani hkrati</translation>
+<translation id="6411025555607159333">Nadaljuj opravilo</translation>
 <translation id="6412195388778525440">Odstrani zavihek</translation>
 <translation id="6417468503703810114">Privzeto delovanje</translation>
 <translation id="6418346271604475326">Preparing PDF</translation>
@@ -2519,6 +2523,7 @@ Kadar koli lahko znova začnete.</translation>
 <translation id="8739546376441802490">Pripeto spletno mesto že obstaja</translation>
 <translation id="8741627442233023406">{count,plural, =1{Preglejte zavihek …}one{Preglejte vse zavihke …}two{Preglejte vse zavihke …}few{Preglejte vse zavihke …}other{Preglejte vse zavihke …}}</translation>
 <translation id="8741995161408053644">V Google Računu so morda druge vrste zgodovine brskanja na <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Odgovor</translation>
 <translation id="8748678031495824833">Odpiranje orodij z umetno inteligenco na strani</translation>
 <translation id="8750037785291841318">Tukaj bodo prikazani zavihki</translation>
 <translation id="8751126814549746156">Zgodovina se samodejno izbriše po 18 mesecih. To časovno obdobje lahko spremenite v nastavitvah. Klepeti, ki jih pregledajo ponudniki storitev, so ločeni od vašega računa in se hranijo do tri leta. Nastavitev zgodovine lahko kadar koli <ph name="BEGIN_LINK" />izklopite<ph name="END_LINK" />.</translation>

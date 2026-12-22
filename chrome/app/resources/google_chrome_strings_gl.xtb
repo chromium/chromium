@@ -106,6 +106,7 @@
 <translation id="1896602904211344018">Descargar a aplicación Chrome</translation>
 <translation id="1919130412786645364">Permitir inicio de sesión en Chrome</translation>
 <translation id="1925069572871307609">Se queres recibir actualizacións de Google Chrome no futuro, debes instalar a versión 1809 de Windows 10 ou unha posterior. Este ordenador ten unha versión de Windows 10 anterior.</translation>
+<translation id="196082935038228643">Queres volver cambiar a túa conta de Chrome a <ph name="USER_EMAIL" />?</translation>
 <translation id="1975069140856174874">A próxima vez que abras Chrome no teu <ph name="DEVICE_TYPE" />, verás unha solicitude para obter as mellores funcións de seguranza de Google.</translation>
 <translation id="1975400514743766362">Goza da seguranza de Google esteas onde esteas coa aplicación Chrome no teu dispositivo <ph name="DEVICE_TYPE" /></translation>
 <translation id="1979600810166324878">Protéxete esteas onde esteas coa Navegación segura mellorada en Chrome para iOS</translation>
@@ -189,6 +190,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="2747021967398957654">{count,plural, =1{Algúns dos teus datos de Chrome aínda non se gardaron na túa Conta de Google. Espera uns minutiños antes de pechar a sesión. Se a pechas agora, eliminaranse estes datos (1 elemento).}other{Algúns dos teus datos de Chrome aínda non se gardaron na túa Conta de Google. Espera uns minutiños antes de pechar a sesión. Se a pechas agora, eliminaranse estes datos ({count} elementos).}}</translation>
 <translation id="2753623023919742414">Fai clic nun obxecto para buscalo</translation>
 <translation id="2757826245013442432">{COUNT,plural, =0{A opción Protección avanzada require que reinicies Chrome para aplicar unha actualización}=1{A opción Protección avanzada require que reinicies Chrome para aplicar unha actualización. A ventá do modo de incógnito non se volverá abrir.}other{A opción Protección avanzada require que reinicies Chrome para aplicar unha actualización. As # ventás do modo de incógnito non se volverán abrir.}}</translation>
+<translation id="2774258043933839337">Se deixas de usar <ph name="USER_EMAIL" /> como a túa conta en Chrome, non poderás retomar a actividade onde a abandonases na túa tableta.</translation>
 <translation id="2797864378188255696">Cando accedas aos servizos de Google, como Gmail ou YouTube, con <ph name="USER_EMAIL" />, poderás iniciar sesión automaticamente en Chrome coa mesma conta</translation>
 <translation id="2799162042226656283">O teu Chrome</translation>
 <translation id="2799223571221894425">Iniciar de novo</translation>
@@ -223,6 +225,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="304285957253771186">Advertencia: Google Chrome non pode evitar que as extensións rexistren o teu historial de navegación. Para desactivar esta extensión no modo illado, anula a selección desta opción.</translation>
 <translation id="3045032126857188731">Idioma de tradución: <ph name="LANGUAGE" /></translation>
 <translation id="3047590466164881923">Pechar cadro de diálogo de comentarios</translation>
+<translation id="3053451595142418545">Para usar as dúas contas en Chrome, crea un perfil novo.</translation>
 <translation id="306179102415443347">Usa o atallo para acceder rapidamente ao xestor de contrasinais de Google. Podes mover o atallo ao Menú de aplicacións ou á pantalla de inicio do ordenador.</translation>
 <translation id="3065168410429928842">Pestana de Chrome</translation>
 <translation id="3080151273017101988">Continuar executando aplicacións en segundo plano cando se peche Google Chrome</translation>
@@ -326,6 +329,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="4103543596018881622">Fixouse a Busca de Google en Chrome na barra de ferramentas.</translation>
 <translation id="4110895483821904099">Configura o teu novo perfil de Chrome</translation>
 <translation id="4111566860456076004">Chrome non pode verificar de onde procede esta extensión, polo que pode non ser segura. Quítaa de Chrome para que deixe de ver e cambiar os teus datos nos sitios que visites, como a túa información persoal.</translation>
+<translation id="4148337376737923185">Controla como se utiliza o historial de navegación xunto con outros datos nos servizos de Google. Para gozar de experiencias máis personalizadas, activa a Actividade web e das aplicacións e inclúe o historial e a actividade de Chrome.</translation>
 <translation id="4148957013307229264">Instalando...</translation>
 <translation id="4149882025268051530">O instalador non puido descomprimir o arquivo. Descarga Google Chrome de novo.</translation>
 <translation id="415112847282352845">Para poder acceder aos teus enderezos e a outros datos en todos os teus dispositivos, inicia sesión en Chrome. Despois de facelo, este enderezo gardarase na túa Conta de Google.</translation>
@@ -361,6 +365,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="4440999670272408191">Tes a posibilidade de quitalos cando queiras. Chrome poderá descargalos de novo automaticamente cando un sitio ou unha función os necesite.</translation>
 <translation id="4450664632294415862">Chrome (inicio de sesión, <ph name="PAGE_TITLE" />)</translation>
 <translation id="4458462641685292929">Hai outra operación en Google Chrome que está en curso. Téntao de novo máis tarde.</translation>
+<translation id="4486932506039159635">Se deixas de usar <ph name="USER_EMAIL" /> como a túa conta en Chrome, non poderás retomar a actividade onde a abandonases nos outros dispositivos.</translation>
 <translation id="4493028449971051158">Produciuse un erro de inicio do sistema: Executa o instalador como persoa administradora.</translation>
 <translation id="4501471624619070934">Produciuse un erro durante a instalación porque o acceso está restrinxido neste país.</translation>
 <translation id="4501839397124711198">Podes fixar a Busca de Google no panel lateral para facer preguntas mentres navegas</translation>
@@ -373,6 +378,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="4608435347866444037">Busca esta imaxe con Google Lens</translation>
 <translation id="4624065194742029982">Modo de incógnito de Chrome</translation>
 <translation id="4680828127924988555">Cancelar instalación</translation>
+<translation id="4708752532105362423">Se deixas de usar <ph name="USER_EMAIL" /> como a túa conta en Chrome, non poderás retomar a actividade onde a abandonases no teléfono.</translation>
 <translation id="4720851490453439956">Servizo interno de Google Updater</translation>
 <translation id="4724676981607797757">Produciuse un erro na instalación debido a un erro de protocolo non compatible.</translation>
 <translation id="4728575227883772061">Non se puido efectuar a instalación debido a un erro non especificado. Se Google Chrome se está executando nestes momentos, péchao e téntao de novo.</translation>
@@ -406,6 +412,7 @@ Proba a permitila se esta páxina non funciona como debería.</translation>
 <translation id="5003967926796347400">Fai clic en Xestor de contrasinais de Google</translation>
 <translation id="5043786843026425788">Máis información sobre como facer consultas con Google Lens en Chrome</translation>
 <translation id="504867494566807945">Abre ligazóns en Chrome desde calquera aplicación. Ademais, o navegador fíxase na barra de tarefas para que poidas acceder a el facilmente.</translation>
+<translation id="5063105938851626283">Se deixas de usar <ph name="USER_EMAIL" /> como a túa conta en Chrome, non poderás retomar a actividade onde a abandonases no outro ordenador.</translation>
 <translation id="507983337152787026">Iniciar conversa coa Busca de Google</translation>
 <translation id="5098698934038952252">{COUNT,plural, =1{A opción Protección avanzada require que reinicies Chrome para aplicar unha actualización. Hai unha ventá no modo de incógnito ou illada aberta. Non se volverá abrir tras o reinicio.}other{A opción Protección avanzada require que reinicies Chrome para aplicar unha actualización. Hai # ventás no modo de incógnito e illadas abertas nos perfís. Non se volverán abrir tras o reinicio.}}</translation>
 <translation id="5105120510934353742">Se queres recibir actualizacións de Google Chrome no futuro, debes instalar o sistema operativo macOS 13 ou unha versión posterior. Este ordenador ten macOS 12.</translation>
@@ -577,6 +584,7 @@ Google Chrome non pode recuperar a túa configuración.</translation>
 <translation id="6532945796722480006">Abrir Gemini en Chrome Canary</translation>
 <translation id="6539493053177300926">Accede facilmente a Gemini en Chrome en todo o teu dispositivo, mesmo se Chrome está minimizado.</translation>
 <translation id="6556755379298048869">Fai buscas cun atallo de teclado.</translation>
+<translation id="6568596721337235845">Se deixas de usar <ph name="USER_EMAIL" /> como a túa conta en Chrome, non poderás retomar a actividade onde a abandonases no outro dispositivo.</translation>
 <translation id="6585124893636629274">Pechar Gemini en Chrome</translation>
 <translation id="659498884637196217">No xestor de contrasinais de Google neste dispositivo</translation>
 <translation id="6612152958212564387">Non estás enviando estatísticas de uso nin informes de fallos a Google. <ph name="BEGIN_LINK" />Xestionar<ph name="END_LINK" /></translation>

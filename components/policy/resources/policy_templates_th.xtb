@@ -2082,25 +2082,6 @@ https://chromeenterprise.google/policies/url-patterns
 <translation id="225340736558643885">เปิดใช้คำเตือนสำหรับฟอร์มที่ไม่ปลอดภัย</translation>
 <translation id="2258126710006312594">อนุญาตให้ผู้ใช้ที่เข้าถึงจากระยะไกลโอนไฟล์ไปยัง/จากโฮสต์</translation>
 <translation id="225830954785359083">ป้องกันไม่ให้หน้าเว็บแสดงป๊อปอัปในระหว่างการยกเลิกการโหลด</translation>
-<translation id="2260635608598936994">กำหนดค่าตัวกรองเพื่อเลือกว่าจะรวมใบรับรองไคลเอ็นต์ใดไว้ในรายงานสัญญาณความปลอดภัยของ <ph name="PRODUCT_NAME" /> รายงานเหล่านี้จะส่งข้อมูลสถานะของเบราว์เซอร์และอุปกรณ์ไปยัง <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> ซึ่งผู้ดูแลระบบสามารถใช้เพื่อกำหนดค่ากฎ <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> ได้
-
-นโยบายนี้ช่วยให้คุณกำหนดตัวกรองตามแอตทริบิวต์ของใบรับรองไคลเอ็นต์ได้ เช่น ชื่อเฉพาะของผู้ออกและ/หรือเรื่อง <ph name="PRODUCT_NAME" /> จะรวมเฉพาะใบรับรองในรายงานสัญญาณหากตรงกับตัวกรองที่ระบุไว้อย่างน้อย 1 รายการ
-
-     ตัวอย่างการใช้งานส่วน <ph name="SELECTOR_PLACEHOLDER" />
-
-      * เมื่อตั้งค่า <ph name="SELECTOR_PLACEHOLDER" /> เป็น <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" /> ระบบจะเลือกเฉพาะใบรับรองไคลเอ็นต์ซึ่งออกโดยใบรับรองที่ใช้ CommonName <ph name="ISSUER_CN_PLACEHOLDER" />
-
-      * เมื่อ <ph name="SELECTOR_PLACEHOLDER" /> มีทั้งส่วน <ph name="ISSUER_STRING_VALUE" /> และ <ph name="SUBJECT_STRING_VALUE" /> ระบบจะเลือกเฉพาะใบรับรองไคลเอ็นต์ที่เป็นไปตามเงื่อนไขทั้ง 2 ข้อ
-
-      * เมื่อ <ph name="SELECTOR_PLACEHOLDER" /> มีส่วน <ph name="SUBJECT_STRING_VALUE" /> ที่มีค่า <ph name="FILTER_STRING_ORGANIZATION" /> ใบรับรองต้องมีอย่างน้อย 1 องค์กรที่ตรงกับค่าที่ระบุจึงจะได้รับเลือก
-
-      * เมื่อ <ph name="SELECTOR_PLACEHOLDER" /> มีส่วน <ph name="SUBJECT_STRING_VALUE" /> ที่มีค่า <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> ใบรับรองต้องมีหน่วยขององค์กรอย่างน้อย 1 หน่วยที่ตรงกับค่าที่ระบุจึงจะได้รับเลือก
-
-      * เมื่อตั้งค่า <ph name="SELECTOR_PLACEHOLDER" /> เป็น <ph name="EMPTY_DICTIONARY" /> ระบบจะไม่สนใจรายละเอียดที่ว่างเปล่าสำหรับนโยบายนี้
-
-      หากไม่ตั้งค่านโยบายนี้ ระบบจะไม่เลือกใบรับรองไคลเอ็นต์ในระหว่างการรายงานสัญญาณ
-
-*สำคัญ:* นโยบายนี้จะมีผลต่อเมื่อเปิดใช้นโยบาย <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> ซึ่งควบคุมฟีเจอร์โดยรวมสำหรับการส่งสัญญาณความปลอดภัยจาก Chrome เท่านั้น</translation>
 <translation id="2261648512244797294">ปิดใช้การพิมพ์ Privet ที่เลิกใช้งาน</translation>
 <translation id="2262701937800507517">ใช้ลำดับการเข้ารหัสเริ่มต้นของ <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="2263881357524831360">อนุญาตให้ใช้เครื่องมือจัดการรหัสผ่านของบุคคลที่สามใน <ph name="PRODUCT_NAME" /> บน <ph name="ANDROID_NAME" /></translation>

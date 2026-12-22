@@ -2061,25 +2061,6 @@ Si cette règle est désactivée ou qu'elle n'est pas configurée, le transfert 
 <translation id="225340736558643885">Activer les avertissements pour les formulaires non sécurisés</translation>
 <translation id="2258126710006312594">Autoriser le transfert de fichiers vers et depuis l'hôte pour les utilisateurs connectés à distance</translation>
 <translation id="225830954785359083">Empêcher les pages d'afficher des pop-ups pendant le déchargement</translation>
-<translation id="2260635608598936994">Configure des filtres pour sélectionner les certificats client à inclure dans les rapports sur le signal de sécurité <ph name="PRODUCT_NAME" />. Ces rapports envoient des informations sur la stratégie du navigateur et de l'appareil à <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, que les administrateurs peuvent utiliser pour configurer des règles <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
-
-Cette règle vous permet de définir des filtres basés sur les attributs du certificat client, tels que les noms distinctifs ISSUER et/ou SUBJECT. <ph name="PRODUCT_NAME" /> n'inclura les certificats dans les rapports sur le signal que s'ils correspondent à au moins un des filtres spécifiés.
-
-     Exemples pour l'utilisation de la section <ph name="SELECTOR_PLACEHOLDER" /> :
-
-      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> est défini sur <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, seuls les certificats client émis par un certificat dont la valeur CommonName est <ph name="ISSUER_CN_PLACEHOLDER" /> sont sélectionnés.
-
-      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> contient à la fois une section <ph name="ISSUER_STRING_VALUE" /> et une section <ph name="SUBJECT_STRING_VALUE" />, le certificat client doit satisfaire les deux conditions pour être sélectionné.
-
-      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> contient une section <ph name="SUBJECT_STRING_VALUE" /> avec la valeur <ph name="FILTER_STRING_ORGANIZATION" />, le certificat doit contenir au moins une organisation correspondant à la valeur spécifiée pour être sélectionné.
-
-      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> contient une section <ph name="SUBJECT_STRING_VALUE" /> avec la valeur <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, le certificat doit contenir au moins une unité organisationnelle correspondant à la valeur spécifiée pour être sélectionné.
-
-      * Lorsque le filtre <ph name="SELECTOR_PLACEHOLDER" /> est défini sur <ph name="EMPTY_DICTIONARY" />, les détails vides sont ignorés pour cette règle.
-
-      Si cette règle n'est pas configurée, aucun certificat client n'est sélectionné lors de la création de rapports sur le signal.
-
-*Important* : Cette règle ne s'applique que si la règle <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" />, qui contrôle l'envoi global de signaux de sécurité depuis Chrome, est activée.</translation>
 <translation id="2261648512244797294">Désactiver l'impression Privet (obsolète)</translation>
 <translation id="2262701937800507517">Utiliser l'ordre des algorithmes de chiffrement par défaut de <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="2263881357524831360">Autoriser l'utilisation de gestionnaires de mots de passe tiers dans <ph name="PRODUCT_NAME" /> sous <ph name="ANDROID_NAME" /></translation>
@@ -2268,6 +2249,15 @@ Lorsque cette règle est définie, l'utilisateur ne peut pas remplacer la valeur
 
 Si elle n'est pas définie, l'écran de confidentialité est désactivé initialement, mais l'utilisateur peut le modifier.</translation>
 <translation id="2413899611035194909">Afficher les options d'accessibilité dans le menu de la barre d'état système de l'écran de connexion</translation>
+<translation id="2414296226525933804">Cette règle permet de définir si le contenu Web en arrière-plan doit être exécuté avec la priorité au premier plan.
+
+Par défaut, le navigateur optimise les ressources en réduisant la priorité du contenu des onglets en arrière-plan. L'activation de cette règle remplace ce comportement. Les onglets en arrière-plan sont donc traités de la même manière que l'onglet actif.
+
+Sachez que forcer l'exécution du contenu en arrière-plan avec la priorité au premier plan peut légèrement affecter la réactivité de l'onglet actif.
+
+Si cette règle est activée, tout le contenu Web s'exécute avec la priorité au premier plan, quel que soit son état de visibilité.
+
+Si cette règle est désactivée ou n'est pas configurée, le navigateur détermine la priorité en fonction de paramètres standards (par exemple, en réduisant la priorité du contenu qui n'est pas visible, qui ne lit pas de contenu audio, qui ne participe pas à des appels vidéo, etc.).</translation>
 <translation id="2414712434655365347">Configurer l'injection d'en-tête HTTP pour des formats d'URL spécifiques</translation>
 <translation id="2415715982424988916">Explorer (disponible depuis la version 91)</translation>
 <translation id="2420958105721932612">Cette règle permet de configurer l'installation d'une appli. AVAILABLE : l'appli n'est pas installée automatiquement, mais l'utilisateur peut l'installer. Il s'agit du paramètre par défaut si cette règle n'est pas configurée. FORCE_INSTALLED : l'appli est installée automatiquement, et l'utilisateur ne peut pas la désinstaller. BLOCKED : l'appli est bloquée et ne peut pas être installée. Si elle a été installée d'après une règle précédente, elle sera désinstallée.</translation>
@@ -4412,6 +4402,17 @@ Le transfert de données avec Takeout doit aussi être activé pour que l'appli 
 <translation id="3711895659073496551">Arrêter</translation>
 <translation id="3712861436661566358">Activer la séparation des profils</translation>
 <translation id="3719826155360621982">Page d'accueil</translation>
+<translation id="3720566628264200106">Configurez la liste des domaines sur lesquels <ph name="PRODUCT_NAME" /> doit désactiver le <ph name="PASSWORD_MANAGER_NAME" />. Cela signifie que les workflows d'enregistrement et de remplissage seront désactivés, de sorte que les mots de passe de ces sites Web ne pourront pas être enregistrés ou remplis automatiquement dans des formulaires Web.
+
+Si un domaine figure dans la liste, le <ph name="PASSWORD_MANAGER_NAME" /> sera désactivé pour ce domaine.
+
+Si un domaine n'est pas présent dans la liste, le <ph name="PASSWORD_MANAGER_NAME" /> sera disponible pour ce domaine.
+
+Si cette règle n'est pas configurée, le <ph name="PASSWORD_MANAGER_NAME" /> sera disponible pour tous les domaines.
+
+Pour en savoir plus sur les formats d’<ph name="URL_LABEL" /> valides, veuillez consulter https://support.google.com/chrome/a?p=url_blocklist_filter_format.
+
+Sur <ph name="ANDROID_NAME" />, cette règle ne s'applique qu'au <ph name="PASSWORD_MANAGER_NAME" /> intégré. Elle n'a aucun effet lorsque les utilisateurs sont passés à un gestionnaire de mots de passe tiers, ce que la règle <ph name="THIRD_PARTY_PASSWORD_MANAGERS_ALLOWED_POLICY_NAME" /> peut empêcher.</translation>
 <translation id="3724039569609354541">Utiliser le comportement par défaut pour déterminer si des sites Web peuvent envoyer des requêtes aux points de terminaison du réseau</translation>
 <translation id="3726715125055227414">Cette règle configure <ph name="PRODUCT_OS_NAME" /> afin que, lors de l'envoi de requêtes réseau depuis l'écran de connexion, ses algorithmes d'accord de clé préférés (groupes compatibles) soient ordonnés dans TLS 1.3 selon une préférence pour ceux qui ont été approuvés par un régime de conformité spécifique.
 
@@ -8383,6 +8384,15 @@ Pour en savoir plus sur les formats <ph name="URL_LABEL" /> valides, veuillez co
 <translation id="6203715554101884845">Cette règle permet de lister les URL indiquant quels sites sont automatiquement autorisés à accéder à un appareil HID à l'aide des ID de fournisseur et de produit indiqués sur l'écran de connexion. Pour être valide, chaque élément listé doit comporter les champs <ph name="DEVICES_FIELD_NAME" /> et <ph name="URLS_FIELD_NAME" /> sous peine d'être ignoré. Chaque élément du champ <ph name="DEVICES_FIELD_NAME" /> doit avoir un champ <ph name="VENDOR_ID_FIELD_NAME" /> et peut avoir un champ <ph name="PRODUCT_ID_FIELD_NAME" />. Si le champ <ph name="PRODUCT_ID_FIELD_NAME" /> est omis, une règle est créée, laquelle établit une correspondance avec n'importe quel appareil ayant l'ID de fournisseur spécifié. Un élément qui a un champ <ph name="PRODUCT_ID_FIELD_NAME" />, mais pas de champ <ph name="VENDOR_ID_FIELD_NAME" />, n'est pas valide et est ignoré.
 
 Si cette règle n'est pas configurée, la valeur globale par défaut est utilisée pour tous les sites (aucun accès automatique).</translation>
+<translation id="6206931465239817290">Cette règle contrôle le chiffrement d'en-tête RTP tel que défini dans la RFC 9335 ("cryptex") pour WebRTC.
+
+Si cette règle est activée, le chiffrement d'en-tête RTP est négocié pour WebRTC, sauf si le site définit l'option rtpHeaderEncryptionPolicy de sa configuration WebRTC sur "disable".
+
+Si cette règle est désactivée, le chiffrement d'en-tête RTP n'est ni proposé, ni accepté pour WebRTC, sauf si le site définit l'option rtpHeaderEncryptionPolicy de sa configuration WebRTC sur "require".
+
+Si cette règle n'est pas configurée, la valeur est définie par le processus de déploiement par défaut pour le chiffrement d'en-tête RTP pour WebRTC.
+
+Cette règle est une mesure temporaire qui sera supprimée dans une version future.</translation>
 <translation id="6207607210601267301">Désactiver l'authentification sans code PIN pour l'hôte d'accès à distance</translation>
 <translation id="6207673917710036736">Activer les invites d'avis et les liens d'évaluation natifs des extensions</translation>
 <translation id="6219841576688651072">Ne pas autoriser le regroupement des fenêtres d'aperçu de l'IA générative.</translation>

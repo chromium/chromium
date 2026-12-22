@@ -2077,25 +2077,6 @@ Als je dit beleid niet instelt of niet toepast, is bestandsoverdracht niet toege
 <translation id="225340736558643885">Waarschuwingen voor onveilige formulieren aanzetten</translation>
 <translation id="2258126710006312594">Toestaan dat gebruikers met externe toegang bestanden overzetten van/naar de host</translation>
 <translation id="225830954785359083">Voorkomen dat pagina's pop-ups tonen tijdens het unloaden</translation>
-<translation id="2260635608598936994">Hiermee stel je filters in om te selecteren welke clientcertificaten worden opgenomen in rapporten over het beveiligingssignaal <ph name="PRODUCT_NAME" />. Deze rapporten sturen informatie over de browser- en apparaatstatus naar <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />. Beheerders kunnen deze informatie gebruiken om <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />-regels in te stellen.
-
-Met dit beleid kun je filters definiëren op basis van kenmerken van clientcertificaten, zoals de DN's (Distinguished Names) ISSUER en/of SUBJECT. <ph name="PRODUCT_NAME" /> neemt alleen certificaten op in de signaalrapporten als ze overeenkomen met minstens een van de ingevoerde filters.
-
-     Voorbeelden voor het gebruik van het gedeelte <ph name="SELECTOR_PLACEHOLDER" />:
-
-      * Als <ph name="SELECTOR_PLACEHOLDER" /> is ingesteld op <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, worden er alleen clientcertificaten geselecteerd die zijn uitgegeven door een certificaat met de CommonName <ph name="ISSUER_CN_PLACEHOLDER" />.
-
-      * Als <ph name="SELECTOR_PLACEHOLDER" /> zowel het gedeelte <ph name="ISSUER_STRING_VALUE" /> als het gedeelte <ph name="SUBJECT_STRING_VALUE" /> bevat, worden alleen clientcertificaten geselecteerd die aan beide voorwaarden voldoen.
-
-      * Als <ph name="SELECTOR_PLACEHOLDER" /> een gedeelte <ph name="SUBJECT_STRING_VALUE" /> met de waarde <ph name="FILTER_STRING_ORGANIZATION" /> bevat, moet een certificaat ten minste één organisatie hebben die overeenkomt met de ingevoerde waarde om te worden geselecteerd.
-
-      * Als <ph name="SELECTOR_PLACEHOLDER" /> een gedeelte <ph name="SUBJECT_STRING_VALUE" /> met een waarde <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> bevat, moet een certificaat ten minste één organisatie-eenheid hebben die overeenkomt met de ingevoerde waarde om te worden geselecteerd.
-
-      * Als <ph name="SELECTOR_PLACEHOLDER" /> is ingesteld op <ph name="EMPTY_DICTIONARY" />, worden lege gegevens voor dit beleid genegeerd.
-
-      Als je het beleid niet instelt, worden er geen clientcertificaten geselecteerd tijdens de signaalrapportage.
-
-*Belangrijk:* Dit beleid wordt alleen van kracht als het beleid <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> aanstaat. Dit beleid bepaalt de algemene functie voor het sturen van beveiligingssignalen vanuit Chrome.</translation>
 <translation id="2261648512244797294">Verouderde Privet-afdrukken uitzetten</translation>
 <translation id="2262701937800507517">Standaard coderingsvolgorde van <ph name="PRODUCT_OS_NAME" /> gebruiken</translation>
 <translation id="2263881357524831360">Toestaan dat wachtwoordmanagers van derden worden gebruikt in <ph name="PRODUCT_NAME" /> op <ph name="ANDROID_NAME" /></translation>

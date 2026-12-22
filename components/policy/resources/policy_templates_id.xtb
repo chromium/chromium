@@ -255,6 +255,11 @@ Jika kebijakan disetel ke Aktif, pengguna akan dapat menggunakan hardware di per
 <translation id="1149841949061115313">Saluran LTC</translation>
 <translation id="1150742937785306405">Izinkan pengguna mengaktifkan atau menonaktifkan setelan Iklan yang disarankan situs <ph name="PRIVACY_SANDBOX_NAME" /> di perangkat mereka.</translation>
 <translation id="1151353063931113432">Izinkan gambar di situs ini</translation>
+<translation id="1151555469379944357">Memungkinkan Anda menetapkan daftar pola URL yang menentukan situs yang diizinkan untuk menampilkan konten campuran (yaitu, konten HTTP di situs HTTPS) yang dapat diblokir (aktif). Kebijakan ini juga menonaktifkan upgrade konten campuran yang dapat diblokir secara opsional di situs tersebut.
+
+          Jika kebijakan ini tidak disetel, konten campuran yang dapat diblokir akan diblokir dan konten campuran yang dapat diblokir secara opsional akan diupgrade, serta pengguna di platform desktop akan diizinkan untuk menyetel pengecualian guna mengizinkan konten tersebut untuk situs tertentu.
+
+          Untuk mengetahui informasi selengkapnya tentang pola URL yang valid, lihat https://chromeenterprise.google/policies/url-patterns. Karakter pengganti, <ph name="WILDCARD_VALUE" />, diizinkan.</translation>
 <translation id="1151987132434751822">Skema autentikasi tempat kredensial kebijakan dapat diterapkan. Dapat salah satu dari:
             * basic
             * digest
@@ -735,6 +740,15 @@ Perhatikan bahwa setelan update perangkat lainnya, seperti penyematan versi (<ph
 
       Jika kebijakan dibiarkan tidak disetel, nilai default 'MultiProfileUserBehaviorMustBePrimary' berlaku untuk pengguna yang dikelola oleh perusahaan dan 'MultiProfileUserBehaviorUnrestricted' akan digunakan untuk pengguna yang tidak dikelola.</translation>
 <translation id="1465619815762735808">Klik untuk memainkan</translation>
+<translation id="1466701484007313081">Mengaktifkan penggunaan penyedia penelusuran default di menu konteks.
+
+          Jika kebijakan ini disetel ke nonaktif, item menu konteks penelusuran yang bergantung pada penyedia penelusuran default Anda tidak akan tersedia.
+
+          Jika kebijakan ini disetel ke aktif atau tidak disetel, item menu konteks untuk penyedia penelusuran default Anda akan tersedia.
+
+          Nilai kebijakan ini hanya berlaku jika kebijakan <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> diaktifkan, dan tidak berlaku dalam kondisi lainnya.
+
+          Di <ph name="ANDROID_NAME" />, kebijakan ini mengontrol item penelusuran web di menu pilihan teks, dan kebijakan ini berlaku terlepas dari apakah <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> diaktifkan atau tidak.</translation>
 <translation id="1467633031685836974">Fitur ini akan mengizinkan hyperlink dan navigasi URL kolom URL untuk menargetkan teks tertentu di halaman web. Halaman web akan di-scroll ke teks tersebut setelah selesai dimuat.
 
 Jika Anda mengaktifkan atau tidak mengonfigurasi kebijakan ini, scroll halaman web ke fragmen teks tertentu melalui URL akan diaktifkan.
@@ -2156,25 +2170,6 @@ Jika kebijakan ini tidak disetel atau disetel ke Nonaktif, transfer file tidak a
 <translation id="225340736558643885">Mengaktifkan peringatan untuk formulir tidak aman</translation>
 <translation id="2258126710006312594">Izinkan pengguna dengan akses jarak jauh untuk mentransfer file ke/dari host</translation>
 <translation id="225830954785359083">Cegah halaman menampilkan pop-up selama penghapusan muatan</translation>
-<translation id="2260635608598936994">Mengonfigurasi filter untuk menentukan sertifikat klien mana saja yang disertakan dalam laporan sinyal keamanan <ph name="PRODUCT_NAME" />. Laporan ini mengirimkan informasi postur browser dan perangkat ke <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />, yang dapat digunakan administrator untuk mengonfigurasi aturan <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" />.
-
-Kebijakan ini memungkinkan Anda menentukan filter berdasarkan atribut sertifikat klien, seperti nama PENERBIT dan/atau SUBJEK yang dibedakan. <ph name="PRODUCT_NAME" /> hanya akan menyertakan sertifikat dalam laporan sinyal jika sertifikat tersebut cocok dengan setidaknya satu filter yang ditentukan.
-
-     Contoh untuk penggunaan bagian <ph name="SELECTOR_PLACEHOLDER" />:
-
-      * Jika <ph name="SELECTOR_PLACEHOLDER" /> disetel ke <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" />, hanya sertifikat klien yang diterbitkan oleh sertifikat dengan CommonName <ph name="ISSUER_CN_PLACEHOLDER" /> yang akan dipilih.
-
-      * Jika <ph name="SELECTOR_PLACEHOLDER" /> berisi bagian <ph name="ISSUER_STRING_VALUE" /> dan <ph name="SUBJECT_STRING_VALUE" />, hanya sertifikat klien yang memenuhi kedua kondisi yang akan dipilih.
-
-      * Jika <ph name="SELECTOR_PLACEHOLDER" /> berisi bagian <ph name="SUBJECT_STRING_VALUE" /> dengan nilai <ph name="FILTER_STRING_ORGANIZATION" />, sertifikat perlu minimal satu organisasi yang cocok dengan nilai yang ditentukan agar dapat dipilih.
-
-      * Jika <ph name="SELECTOR_PLACEHOLDER" /> berisi bagian <ph name="SUBJECT_STRING_VALUE" /> dengan nilai <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" />, sertifikat perlu minimal satu unit organisasi yang cocok dengan nilai yang ditentukan agar dapat dipilih.
-
-      * Jika <ph name="SELECTOR_PLACEHOLDER" /> disetel ke <ph name="EMPTY_DICTIONARY" />, detail kosong akan diabaikan untuk kebijakan ini.
-
-      Jika kebijakan ini tidak disetel, tidak akan ada pemilihan sertifikat klien selama pelaporan sinyal.
-
-*Penting:* Kebijakan ini hanya berlaku jika kebijakan <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> disetel ke aktif, yang mengontrol keseluruhan fitur untuk mengirim sinyal keamanan dari Chrome.</translation>
 <translation id="2261648512244797294">Nonaktifkan pencetakan privet yang tidak digunakan lagi</translation>
 <translation id="2262701937800507517">Gunakan urutan cipher default <ph name="PRODUCT_OS_NAME" /></translation>
 <translation id="2263881357524831360">Izinkan penggunaan Pengelola Sandi Pihak Ketiga di <ph name="PRODUCT_NAME" /> di <ph name="ANDROID_NAME" /></translation>
@@ -11838,6 +11833,19 @@ Jika kebijakan disetel, pengguna tidak dapat mengubahnya di <ph name="PRODUCT_NA
 
       Jika kebijakan ini disetel ke Aktif, pengguna dapat menggunakan browser <ph name="LACROS_NAME" />.</translation>
 <translation id="8016036090567963459">Jangan izinkan Chrome memutar media secara otomatis</translation>
+<translation id="8016154596000279074">Kebijakan ini tidak lagi digunakan karena fitur Tab Perbandingan Produk telah dihapus di M147 dan kebijakan tersebut tidak lagi berpengaruh.
+
+Tab Perbandingan Produk adalah alat berteknologi AI untuk membandingkan informasi di berbagai tab pengguna. Sebagai contoh, fitur ini dapat ditawarkan kepada pengguna saat beberapa tab yang berisi produk dalam kategori serupa sedang dibuka.
+
+Nilai 0 = Mengizinkan penggunaan fitur ini, sekaligus mengizinkan Google menggunakan data yang relevan untuk meningkatkan kualitas model AI-nya. Data yang relevan mungkin mencakup perintah, input, output, materi referensi, dan masukan tertulis, bergantung pada fiturnya. Data ini juga mungkin ditinjau secara manual untuk meningkatkan kualitas model AI. Nilai 0 adalah nilai default, kecuali jika dinyatakan lain di bawah.
+
+Nilai 1 = Mengizinkan penggunaan fitur ini, tetapi tidak mengizinkan Google meningkatkan kualitas model menggunakan konten pengguna (termasuk perintah, input, output, materi referensi, dan masukan tertulis). Nilai 1 adalah nilai default untuk pengguna Enterprise yang dikelola oleh <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> dan untuk akun Education yang dikelola oleh <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" />.
+
+Nilai 2 = Tidak mengizinkan penggunaan fitur ini.
+
+Jika kebijakan ini tidak disetel, perilakunya akan ditentukan oleh kebijakan <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" />.
+
+Untuk mengetahui informasi selengkapnya tentang penanganan data untuk fitur AI generatif, lihat https://support.google.com/chrome/a?p=generative_ai_settings.</translation>
 <translation id="802147957407376460">Putar layar sebesar 0 derajat</translation>
 <translation id="8021777486638359878">Anggap pengguna sebagai tidak ada aktivitas saat audio diputar</translation>
 <translation id="8022597231371051452">Daftar pelaporan telemetri situs yang diizinkan</translation>
@@ -12127,6 +12135,11 @@ Untuk mengetahui informasi selengkapnya, buka artikel Pusat Bantuan https://supp
 <translation id="8202566089100454374">Google Maps (didukung sejak versi 135)</translation>
 <translation id="8202834945144737726">Mengaktifkan alur pengesahan <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> untuk daftar URL di layar login</translation>
 <translation id="8204634641358373241">Sembunyikan opsi input di panel aplikasi</translation>
+<translation id="8213451086496657736">Memungkinkan Anda menetapkan daftar pola URL yang menentukan situs yang tidak diizinkan menampilkan konten campuran (konten HTTP di situs HTTPS) yang dapat diblokir (aktif). Kebijakan ini juga mengupgrade konten campuran yang dapat diblokir secara opsional (pasif) di situs tersebut.
+
+          Jika kebijakan ini tidak disetel, konten campuran yang dapat diblokir akan diblokir dan konten campuran yang dapat diblokir secara opsional akan diupgrade, tetapi pengguna di platform desktop akan diizinkan untuk menyetel pengecualian guna mengizinkan konten tersebut untuk situs tertentu.
+
+          Untuk mengetahui informasi selengkapnya tentang pola URL yang valid, lihat https://chromeenterprise.google/policies/url-patterns. Karakter pengganti, <ph name="WILDCARD_VALUE" />, diizinkan.</translation>
 <translation id="8213770777756919897">Perhatikan bahwa kebijakan ini sudah tidak digunakan lagi dan akan dihapus di <ph name="PRODUCT_OS_NAME" /> versi 85. Sebagai gantinya, gunakan <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />.
 
           Jika ditetapkan, kebijakan ini akan menentukan tindakan yang diambil <ph name="PRODUCT_OS_NAME" /> saat pengguna tetap tidak beraktivitas selama durasi waktu yang ditentukan oleh penundaan waktu tidak ada aktivitas, yang dapat dikonfigurasi secara terpisah.
@@ -13635,6 +13648,13 @@ Menetapkan daftar URL dalam kebijakan ini memiliki efek yang sama dengan menetap
 Kebijakan ini tidak lagi digunakan di M69 dan diganti dengan OverrideSecurityRestrictionsOnInsecureOrigin. Jika kedua kebijakan ini ada, OverrideSecurityRestrictionsOnInsecureOrigin akan menggantikan kebijakan ini.
 
 Untuk mengetahui informasi selengkapnya tentang konteks aman, lihat https://www.w3.org/TR/secure-contexts/</translation>
+<translation id="9140568385854791765">Kebijakan ini tidak lagi digunakan dan tidak berpengaruh mulai M162 karena pengguna profil terkelola kini akan melihat pernyataan penyangkalan sinyal perangkat saat membuat atau membuka profil, sebagai pengganti dialog izin navigasi yang terpisah.
+
+Jika kebijakan ini disetel ke Aktif (Benar/True), <ph name="PRODUCT_NAME" /> akan diizinkan meminta izin pengguna terkelola sebelum membagikan sinyal perangkat di perangkat yang tidak dikelola untuk mendapatkan akses.
+
+Jika kebijakan ini disetel ke Nonaktif (Salah/False) atau tidak disetel, <ph name="PRODUCT_NAME" /> tidak akan dapat mengumpulkan sinyal perangkat.
+
+Contoh sinyal perangkat mencakup (tetapi tidak terbatas pada) informasi OS, registry, serta keberadaan file.</translation>
 <translation id="9142561920976791097">Perilaku baru pengiriman peristiwa pada kontrol formulir yang dinonaktifkan akan digunakan.</translation>
 <translation id="91459503271584213">Luncurkan langsung Host Pesan Native yang dapat dieksekusi di Windows</translation>
 <translation id="9146808643918146928">Mengontrol apakah pengguna dapat mengaktifkan Mode Developer di chrome://extensions.

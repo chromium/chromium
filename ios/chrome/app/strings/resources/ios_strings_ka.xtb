@@ -422,6 +422,7 @@
 <translation id="2230173723195178503">ვებგვერდი ჩაიტვირთა</translation>
 <translation id="2236949375853147973">ჩემი აქტივობა</translation>
 <translation id="2240256190924001613">ხელმისაწვდომია კონფიგურაციის პროფილი</translation>
+<translation id="2241594480823786541">Gemini-ს მოქმედება</translation>
 <translation id="2245007488813216650">ითარგმნება…</translation>
 <translation id="2246445006133863463">ეს საშუალებას გაძლევთ, ესაუბროთ Gemini-ს თქვენი ხმის გამოყენებით</translation>
 <translation id="2249119578464404734">ეკრანის ზედა ნაწილში შეეხეთ ძიების ხატულას</translation>
@@ -457,6 +458,7 @@
 <translation id="2327445548174191329"><ph name="DEVICE_NAME" />-დან</translation>
 <translation id="2330607597130465898">დაცვის გარეშე</translation>
 <translation id="233375395665273385">წაშლა და გასვლა</translation>
+<translation id="2348296388275815554">მიმდინარეობს გვერდის ჩატვირთვა</translation>
 <translation id="2350463587705616331">ფონის ფერი სეპია</translation>
 <translation id="2351097562818989364">თქვენი თარგმნის პარამეტრების უკვე აღადგინოთ.</translation>
 <translation id="2353784052777482798">{COUNT,plural, =1{თქვენი {DOMAIN_ONE}-ის პაროლის შენახვა თქვენს Google ანგარიშში ({EMAIL}) შეგიძლიათ.}=2{თქვენი {DOMAIN_ONE}-ისა და {DOMAIN_TWO}-ის პაროლების შენახვა თქვენს Google ანგარიშში ({EMAIL}) შეგიძლიათ.}=3{თქვენი {DOMAIN_ONE}-ის, {DOMAIN_TWO}-ისა და {OTHER_DOMAINS_COUNT} სხვა დომენის პაროლების შენახვა თქვენს Google ანგარიშში ({EMAIL}) შეგიძლიათ.}other{თქვენი {DOMAIN_ONE}-ის, {DOMAIN_TWO}-ისა და {OTHER_DOMAINS_COUNT} სხვა დომენის პაროლების შენახვა თქვენს Google ანგარიშში ({EMAIL}) შეგიძლიათ.}}</translation>

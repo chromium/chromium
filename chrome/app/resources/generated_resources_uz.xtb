@@ -108,6 +108,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="1101267749138963680">Xavfsizlik tekshirilmoqda...</translation>
 <translation id="1103523840287552314"><ph name="LANGUAGE" /> tilidan har doim tarjima qilinsin</translation>
 <translation id="1106270460549661906">Gemini bilan ulashishni bekor qilish</translation>
+<translation id="1108473767289845230">Dizaynni tayyor andozalar yordamida oʻzgartiring.</translation>
 <translation id="1108600514891325577">&amp;To‘xtatish</translation>
 <translation id="1108938384783527433">Tarix sinxronizatsiyasi</translation>
 <translation id="1109482864356262001">Harakat va yorugʻlik sensoridan foydalanadigan funksiyalar ishlamaydi</translation>
@@ -1035,6 +1036,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="2120639962942052471"><ph name="PERMISSION" /> ruxsati olib tashlandi</translation>
 <translation id="2121825465123208577">O‘lchamini o‘zgartirish</translation>
 <translation id="2122446694240899610">Koʻnikmalaringiz Google hisobingizga saqlanadi,</translation>
+<translation id="2122889057324699874">Vidjetlarni moslash</translation>
 <translation id="2123766928840368256">Boshqa faylni tanlang</translation>
 <translation id="2124153808069020510">Maʼlumotlarni oʻchirish uchun barcha izolyatsiyalangan oynalarni yoping</translation>
 <translation id="2124930039827422115">{1,plural, =1{Bitta foydalanuvchi <ph name="AVERAGE_RATING" /> baho bergan.}other{# ta foydalanuvchi <ph name="AVERAGE_RATING" /> baho bergan.}}</translation>
@@ -2853,6 +2855,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4018953474106733212">Bu funksiyani faqat veb-dasturchilar yoqishi va faqat ishonchli ilovalar bilan ishlatishi kerak.</translation>
 <translation id="4019983356493507433">Bukmarklar roʻyxatini tahrirlash</translation>
 <translation id="4021279097213088397">–</translation>
+<translation id="4021691507183559445">Fayllaringizni koʻrish uchun hisobga kiring</translation>
 <translation id="4021941025609472374">Varaqlarni chapga yopish</translation>
 <translation id="4022426551683927403">&amp;Lug‘atga qo‘shish</translation>
 <translation id="4024768890073681126">Brauzer ota-onangiz boshqaruvida</translation>
@@ -3143,6 +3146,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4352913519324947509">Parolingiz yangilanmadi, lekin saytga joriy parolingiz bilan kira olishingiz kerak.</translation>
 <translation id="4354073718307267720">Saytlar atrofingiz 3D xaritasini yaratish yoki kamera holatini kuzatishdan oldin ruxsat olsin</translation>
 <translation id="4354344420232759511">Tashrif buyurgan saytlaringiz shu yerda chiqadi</translation>
+<translation id="4356575964410490946">Majlislaringizni koʻrish uchun hisobga kiring</translation>
 <translation id="4357583358198801992">Varaqlar guruhini koʻrsatish</translation>
 <translation id="4358538810087588054">inkognito, maxfiy, vaqtinchalik, ulashish, kompyuter, doʻst</translation>
 <translation id="4358995225307748864">Ilovani tanlang</translation>
@@ -3748,6 +3752,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4992066212339426712">Ovozni yoqish</translation>
 <translation id="4994754230098574403">Sozlanmoqda</translation>
 <translation id="4995676741161760215">Yoniq, kengaytma yoqilgan</translation>
+<translation id="4995737673457583031">Ochilgan: <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Telefoningizda koʻproq maʼlumot saqlangan boshqa hisob ishlatiladi. Bu kompyuterda ham shu hisobdan foydalanishingiz mumkin. Joriy varaqlar ochiq qoladi.</translation>
 <translation id="4996607983523315798">Ortga qaytarish</translation>
 <translation id="4997086284911172121">Internet aloqasi yo‘q.</translation>
@@ -4502,6 +4507,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="5865733239029070421">Foydalanish statistikasi va ishdan chiqish hisobotlari avtomatik tarzda Google serverlariga yuborilsin</translation>
 <translation id="58659335642601499">Tovushli oynani tanlang</translation>
 <translation id="5866363217037791319">Vazifani yakunlash</translation>
+<translation id="5868034673899417153">Siz ochgan yoki sizga ulashilgan fayllar shu yerda chiqadi.</translation>
 <translation id="5868479397518301468">Kirish vaqti tugadi</translation>
 <translation id="5868822853313956582">Tizim ranglarini ishlatish</translation>
 <translation id="5869029295770560994">OK</translation>
@@ -4847,6 +4853,7 @@ Ochiq eksponenta (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bit):
 <translation id="6242605626259978229">Brauzer va profilingiz nazorat ostida</translation>
 <translation id="6243774244933267674">Server ish faoliyatida emas</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Izolyatsiyalangan oyna qayta ochilmaydi.}other{# ta izolyatsiyalangan oyna qayta ochilmaydi.}}</translation>
+<translation id="6244910240279763912">Bu sahifa uchun tanlangan mavzudagi yangi qiyofalar va kartalar.</translation>
 <translation id="6247557882553405851">Google Parollar menejeri</translation>
 <translation id="6248988683584659830">Qidiruv sozlamalari</translation>
 <translation id="6250186368828697007">Ekran namoyishida tafsilotlar berkitiladi</translation>
@@ -5269,6 +5276,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="6710394144992407503">Veb-sahifalarda matn kiritayotganda imloviy xatolar tekshirilsin</translation>
 <translation id="6711236403841768371"><ph name="END_DATE" /> sanasidan oldin</translation>
 <translation id="6712943853047024245"><ph name="WEBSITE" /> uchun parol bu foydalanuvchi nomi bilan allaqachon saqlangan</translation>
+<translation id="6713435847489206635">Boshqa qurilmalarda ochilgan varaqlar shu yerda chiqadi.</translation>
 <translation id="6713668088933662563">Hech qachon ushbu tillardagi sahifalarni tarjima qilish taklif qilinmasin</translation>
 <translation id="6714871567554212732"><ph name="GROUP_NAME" /> haqida batafsil</translation>
 <translation id="671868032356459320">Yangilash vositasi doirasi: <ph name="OUTCOMES" /></translation>
@@ -5416,6 +5424,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="68601584151169673">&amp;Saqlash va ulashish</translation>
 <translation id="6860427144121307915">Yangi ichki oynada ochish</translation>
 <translation id="6861179941841598556"><ph name="PROFILE_NAME" /> uchun boshqa amallar</translation>
+<translation id="6861819234201957960">Varaqlarni koʻrish uchun hisobga kiring</translation>
 <translation id="6863496016067551393">Barcha kengaytmalarga ruxsat berilgan</translation>
 <translation id="686366188661646310">Parol oʻchirilsinmi?</translation>
 <translation id="6863925886424789941">Kolizey</translation>
@@ -5446,6 +5455,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="6885771755599377173">Tizim haqida ma’lumot</translation>
 <translation id="6886871292305414135">&amp;Havolani yangi ichki oynada ochish</translation>
 <translation id="689007770043972343">Boshqa ochiq varaqlarni guruhlarga tortib tashlash mumkin</translation>
+<translation id="6891979073597283003">Bugungi va kelgusi majlislar shu yerda chiqadi.</translation>
 <translation id="6892812721183419409">Havolani <ph name="USER" /> nomidan ochish</translation>
 <translation id="6896758677409633944">Nusxa olish</translation>
 <translation id="6897341342232909480">Chapga ko‘chirish</translation>
@@ -5477,6 +5487,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="6916676294509106572">Outlook Taqvim berkitildi</translation>
 <translation id="6916818963747321523">Hammasini ochish</translation>
 <translation id="6917873303492266709">Varaqlar guruhini ulashish, ularga qoʻshilish hamda boshqalar bilan birga ishlash uchun sozlamalarni oching va “Chrome hisobiga kirishga ruxsat berish” bandini yoqing</translation>
+<translation id="6919024778564101854">Tahrirlangan: <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Saytga kirish uchun urining. Keyin esa yana yuklab oling</translation>
 <translation id="6919461818524183254">Tezkor tugmalarni tanlang</translation>
 <translation id="6919952941889172531">Bu Chrome profili uchun saytlarni kuchaytirilgan rejimda xavfsiz kezish yoqilsinmi?</translation>
@@ -5603,6 +5614,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7044207729381622209">Bu saytlardagi hisobingizdan avtomatik chiqarilasiz (shuningdek, ochiq varaqlardan ham)</translation>
 <translation id="7044211973375150246"><ph name="APP_NAME" /> ilovasini standart ilova sifatida oʻrnatishni istaysizmi? Bu havola oʻzgartirilgandan keyin <ph name="APP_NAME_2" /> ilovasi ochilmay qoladi.</translation>
 <translation id="7044606776288350625">Maʼlumotlarni sinxronlash</translation>
+<translation id="7047373475067132803">Kredit va debet kartalar</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Parol Google hisobingizga (<ph name="USER_EMAIL" />) saqlandi}other{Parollar Google hisobingizga (<ph name="USER_EMAIL" />) saqlandi}}</translation>
 <translation id="7051728324516005763">Chrome ichida AI</translation>
 <translation id="7052762602787632571">Brauzer maʼlumotlarini oʻchirish...</translation>
@@ -5653,6 +5665,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="710224247908684995">Saytlarni xavfsiz kezish kengaytma tomonidan faolsizlantirilgan</translation>
 <translation id="7102832101143475489">So‘rov uchun ajratilgan vaqt tugadi</translation>
 <translation id="7103944802169726298">Kompyuter va translatsiya qurilmasi bir xil Wi-Fi tarmoqqa ulangan</translation>
+<translation id="7105161681701581385">Chrome vositalari</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Google obunasi bor</translation>
 <translation id="7108338896283013870">Berkitish</translation>
 <translation id="7108419148561505648">Saqlash uchun kamida bitta maydon axborotini kiriting</translation>
@@ -5768,6 +5781,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7223027547122518521">Bu sayt oʻqiy oladigan faylni tanlang</translation>
 <translation id="7225082563376899794">Parollarni kiritishda Windows Hello ishlating</translation>
 <translation id="7226163413959353072">AI yordamchi asosiy xulosalarni berishi, tushunchalarni yoritishi, javoblarni topishi kabi amallarni bajara oladi</translation>
+<translation id="7227391850294393931">Sahifadan olib tashlash</translation>
 <translation id="7227458944009118910">Quyidagi ilovalar protokol havolalarini ham qayta ishlay oladi. Boshqa ilovalar ruxsat soʻraydi.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 ta bukmark va boshqa obyektlar faqat shu qurilmaga saqlangan. Boshqa qurilmalarda foydalanish uchun ularni Google hisobingizda saqlang.}other{{BOOKMARK_COUNT} ta bukmark va boshqa obyektlar faqat shu qurilmaga saqlangan. Boshqa qurilmalarda foydalanish uchun ularni Google hisobingizda saqlang.}}</translation>
 <translation id="723343421145275488"><ph name="VISUAL_SEARCH_PROVIDER" /> orqali rasm qidirish</translation>
@@ -5917,6 +5931,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7382085868019811559">Eski brauzerlar taʼminoti (LBS) maxsus URL manzillarni muqobil brauzerda ochish imkonini beradi. Bu brauzerda ushbu saytlarni toʻgʻri ishlashi uchun eski funksiyalar boʻladi.</translation>
 <translation id="7382980704744807223">Shubhali</translation>
 <translation id="738322632977123193">Yuklash imkonsiz. Rasm quyidagi formatlardan birida boʻlsin: .jpg, .gif, .png, .bmp, .tif yoki .webp</translation>
+<translation id="7384190315573607569">Dizaynni tayyor andozalar yordamida oʻzgartiring. Unumdorlik yoki Klassik kabi andozalardan birini tanlash uchun Yangi varaq sahifasining yuqori qismidagi “Andozalar” tugmasidan foydalaning.</translation>
 <translation id="7385713560829077068">Barcha qurilmalarda bukmarklarni olish uchun <ph name="EMAIL" /> hisobidan kiring</translation>
 <translation id="7385854874724088939">Chop etish vaqtida xatolik yuz berdi. Printeringizni tekshiring va qaytadan urinib ko‘ring.</translation>
 <translation id="7385870590821097913">Keyingi amallarni boshqa qurilmada bajaring</translation>
@@ -6955,6 +6970,7 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8512476990829870887">Jarayonni yakunlash</translation>
 <translation id="851263357009351303"><ph name="HOST" /> rasmlarni doim ko‘rsatsin</translation>
 <translation id="8513357934662532537"><ph name="USER_EMAIL" /> parollarini <ph name="BRAND" /> ga import qilish uchun CSV faylni tanlang.</translation>
+<translation id="8513941948899979440">Vositalarni tahrirlash</translation>
 <translation id="8514746246728959655">Boshqa elektron kalit bilan urining</translation>
 <translation id="8514828975162859845">Keyk-poplar</translation>
 <translation id="8514955299594277296">Saytlarga maʼlumotlarni qurilmangizga saqlashga ruxsat bermang (tavsiya etilmaydi)</translation>
@@ -7204,6 +7220,7 @@ Kalit faylini ishonchli joyda saqlang. U kengaytmaning yangi versiyalarini yarat
 <translation id="8767731819450513349">Oʻngdagi saytni ovozsiz qilish</translation>
 <translation id="8768559850883798245">Avtomatik yoyiluvchi varaqlar funksiyasini yoqish</translation>
 <translation id="8770406935328356739">Kengaytma tub katalogi</translation>
+<translation id="8770890272694950929">Kredit, debet va sodiq mijoz kartalari</translation>
 <translation id="8772460977477465365">Keyingi versiya: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Havola tanlangan matnga nusxalandi</translation>
 <translation id="8774934320277480003">Yuqori hoshiya</translation>

@@ -1995,25 +1995,6 @@ URI テンプレートに <ph name="HTTP_VARIABLE_DNS" /> 変数が含まれて�
 <translation id="225340736558643885">安全でないフォームの警告を有効にする</translation>
 <translation id="2258126710006312594">リモート アクセスのユーザーにホストとのファイルの転送を許可します</translation>
 <translation id="225830954785359083">アンロード中にページでポップアップを表示することを許可しない</translation>
-<translation id="2260635608598936994"><ph name="PRODUCT_NAME" /> のセキュリティ シグナル レポートに含めるクライアント証明書を選択するフィルタを構成します。これらのレポートは、ブラウザとデバイスのポスチャー情報を <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> に送信します。管理者はこの情報を使用して <ph name="GOOGLE_CONTEXT_AWARE_ACCESS" /> のルールを構成できます。
-
-このポリシーでは、発行者やサブジェクトの識別名など、クライアント証明書の属性に基づいてフィルタを定義できます。<ph name="PRODUCT_NAME" /> では、指定されたフィルタのいずれかに一致する証明書のみをシグナル レポートに含めます。
-
-     <ph name="SELECTOR_PLACEHOLDER" /> セクションの使用例:
-
-      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE" /> を設定した場合、発行元の CommonName が <ph name="ISSUER_CN_PLACEHOLDER" /> であるクライアント証明書のみが選択されます。
-
-      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="ISSUER_STRING_VALUE" /> と <ph name="SUBJECT_STRING_VALUE" /> の両方のセクションを含めた場合は、両方の条件を満たすクライアント証明書のみが選択されます。
-
-      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="SUBJECT_STRING_VALUE" /> セクションと <ph name="FILTER_STRING_ORGANIZATION" /> の値を含めた場合は、指定した値に一致する組織を少なくとも 1 つ含む証明書が選択されます。
-
-      * <ph name="SELECTOR_PLACEHOLDER" /> に <ph name="SUBJECT_STRING_VALUE" /> セクションと <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT" /> の値を含めた場合は、指定した値に一致する組織部門を少なくとも 1 つ含む証明書が選択されます。
-
-      * <ph name="SELECTOR_PLACEHOLDER" /> が <ph name="EMPTY_DICTIONARY" /> に設定されている場合、このポリシーでは空の詳細情報は無視されます。
-
-      このポリシーを未設定のままにした場合、シグナル レポート作成時にクライアント証明書は選択されません。
-
-*重要:* このポリシーは、Chrome からのセキュア シグナルの送信に関する全体的な機能を制御する <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME" /> ポリシーが有効になっている場合にのみ有効になります。</translation>
 <translation id="2261648512244797294">サポートが終了している Privet 印刷を無効にする</translation>
 <translation id="2262701937800507517"><ph name="PRODUCT_OS_NAME" /> のデフォルトの暗号化順序を使用する</translation>
 <translation id="2263881357524831360"><ph name="ANDROID_NAME" /> の <ph name="PRODUCT_NAME" /> でサードパーティのパスワード マネージャーの使用を許可する</translation>
