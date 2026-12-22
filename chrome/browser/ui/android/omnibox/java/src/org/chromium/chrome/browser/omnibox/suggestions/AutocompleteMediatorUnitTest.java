@@ -2896,6 +2896,10 @@ public class AutocompleteMediatorUnitTest {
 
         verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
         assertEquals(JUnitTestGURLs.BLUE_1.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(PageTransition.TYPED, mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
     }
 
     @Test
@@ -2906,6 +2910,50 @@ public class AutocompleteMediatorUnitTest {
 
         verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
         assertEquals(JUnitTestGURLs.BLUE_1.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(PageTransition.TYPED, mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
+    }
+
+    @Test
+    public void loadUrlFromVoice_directUrlNavigation_attachesDirectUrlInitiator() {
+        mMediator.beginInput(createSession(AutocompleteRequestType.SEARCH));
+        doReturn(createExactUrlMatch(JUnitTestGURLs.URL_1))
+                .when(mAutocompleteController)
+                .classify(any());
+
+        mMediator.loadUrlFromVoice("example.com", /* fallbackProfile= */ null);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(JUnitTestGURLs.URL_1.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(PageTransition.TYPED, mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
+    }
+
+    @Test
+    public void loadUrlFromVoice_aimRequest_attachesAimInitiator() {
+        mMediator.beginInput(createSession(AutocompleteRequestType.AI_MODE));
+        doReturn(JUnitTestGURLs.BLUE_1).when(mTemplateUrlService).getUrlForVoiceSearchQuery(any());
+        doAnswer(
+                        invocation -> {
+                            Callback<GURL> callback = invocation.getArgument(1);
+                            callback.onResult(JUnitTestGURLs.BLUE_2);
+                            return null;
+                        })
+                .when(mComposeboxQueryControllerBridge)
+                .getAimUrlFromInputState(any(), any());
+
+        mMediator.loadUrlFromVoice("sample voice query", /* fallbackProfile= */ null);
+
+        verify(mAutocompleteDelegate).loadUrl(mOmniboxLoadUrlParamsCaptor.capture());
+        assertEquals(JUnitTestGURLs.BLUE_2.getSpec(), mOmniboxLoadUrlParamsCaptor.getValue().url);
+        assertEquals(PageTransition.TYPED, mOmniboxLoadUrlParamsCaptor.getValue().transitionType);
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_AI_MODE),
+                mOmniboxLoadUrlParamsCaptor.getValue().navigationInitiator);
     }
 
     @Test

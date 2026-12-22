@@ -2194,19 +2194,31 @@ class AutocompleteMediator
         if (GURL.isEmptyOrInvalid(url)) return;
 
         @Nullable FuseboxSessionState sessionState = mSessionState;
+        ComposeboxQueryControllerBridge aimBridge = getAimBridgeForAdjustment();
+        @ChromeNavigationInitiator int navigationInitiator;
+        if (aimBridge != null) {
+            navigationInitiator = ChromeNavigationInitiator.OMNIBOX_AI_MODE;
+        } else if (directUrl != null) {
+            navigationInitiator = ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT;
+        } else {
+            navigationInitiator = ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE;
+        }
         boolean openInNewTab = shouldOpenAimRequestInNewTab();
-        adjustGurlForRequestType(
+        adjustGurlWithBridge(
+                aimBridge,
                 url,
                 finalUrl -> {
                     if (mSessionState != sessionState || GURL.isEmptyOrInvalid(finalUrl)) return;
-                    finishLoadUrlFromVoice(finalUrl, openInNewTab);
+                    finishLoadUrlFromVoice(finalUrl, openInNewTab, navigationInitiator);
                 });
     }
 
-    private void finishLoadUrlFromVoice(GURL url, boolean openInNewTab) {
+    private void finishLoadUrlFromVoice(
+            GURL url, boolean openInNewTab, @ChromeNavigationInitiator int navigationInitiator) {
         mDelegate.loadUrl(
                 new OmniboxLoadUrlParams.Builder(url.getSpec(), PageTransition.TYPED)
                         .setOpenInNewTab(openInNewTab)
+                        .setNavigationInitiator(navigationInitiator)
                         .build());
     }
 
