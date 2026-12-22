@@ -111,16 +111,33 @@ class ContextualTasksGhostLoaderPixelTest
             return false;
           }
           const anims = container.getAnimations({subtree: true});
+          if (anims.length === 0) {
+            return false;
+          }
+          // Freeze every animated element at its t=0 transform, then disable
+          // CSS animations completely so compositor ticks cannot advance them
+          // before the pixel capture.
           for (const anim of anims) {
             anim.pause();
             anim.currentTime = 0;
           }
+          const frozenTransforms = anims.map(anim => {
+            const target = anim.effect?.target;
+            return target ? [target, getComputedStyle(target).transform] : null;
+          });
+          if (frozenTransforms.some(entry => !entry)) {
+            return false;
+          }
           const style = document.createElement('style');
           style.textContent =
-              '*, *::before, *::after { '
-              'animation-play-state: paused !important; }';
+              '*, *::before, *::after { animation: none !important; }';
           el.shadowRoot.appendChild(style);
-          await Promise.all(anims.map(anim => anim.ready));
+          for (const [target, transform] of frozenTransforms) {
+            target.style.transform = transform;
+          }
+          if (container.getAnimations({subtree: true}).length !== 0) {
+            return false;
+          }
           await new Promise(resolve => {
             requestAnimationFrame(() => requestAnimationFrame(resolve));
           });
