@@ -19,6 +19,7 @@ class BrowserWindowInterface;
 
 namespace gfx {
 class Insets;
+class Rect;
 }  // namespace gfx
 
 namespace glic {
@@ -69,6 +70,9 @@ class TabStripGlicButton : public GlicButton<TabStripNudgeButton>,
   // (unsplit, non-nudge) state for the given `border_insets`. Used to reserve
   // equivalent grab-handle space when the Gemini button is in the toolbar.
   static int CalculateNormalPreferredWidth(const gfx::Insets& border_insets);
+
+  // views::View:
+  gfx::Rect GetAnchorBoundsInScreen() const override;
 
   // views::ContextMenuController:
   void ShowContextMenuForViewImpl(

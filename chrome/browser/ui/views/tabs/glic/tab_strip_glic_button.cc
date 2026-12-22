@@ -38,6 +38,7 @@
 #include "ui/events/event_constants.h"
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/render_text.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/animation_builder.h"
@@ -158,6 +159,10 @@ int TabStripGlicButton::CalculateNormalPreferredWidth(
   const int height =
       TabStripControlButton::kButtonSize.height() + border_insets.height();
   return std::max(preferred_width, height);
+}
+
+gfx::Rect TabStripGlicButton::GetAnchorBoundsInScreen() const {
+  return GetBoundsWithInset();
 }
 
 void TabStripGlicButton::ShowContextMenuForViewImpl(
