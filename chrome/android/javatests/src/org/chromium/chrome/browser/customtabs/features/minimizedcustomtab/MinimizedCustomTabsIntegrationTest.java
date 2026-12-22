@@ -9,7 +9,6 @@ import static androidx.test.platform.app.InstrumentationRegistry.getInstrumentat
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
-import static org.junit.Assert.assertNotNull;
 
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.browser.customtabs.CustomTabsIntentTestUtils.createMinimalCustomTabIntent;
@@ -26,6 +25,7 @@ import android.widget.TextView;
 import androidx.test.core.app.ApplicationProvider;
 import androidx.test.filters.MediumTest;
 
+import org.hamcrest.Matchers;
 import org.junit.After;
 import org.junit.Before;
 import org.junit.Rule;
@@ -34,6 +34,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.util.CommandLineFlags;
+import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Restriction;
@@ -122,10 +123,9 @@ public class MinimizedCustomTabsIntegrationTest {
                     assertFalse(shown.contains("\u0627"));
                     assertEquals(View.TEXT_DIRECTION_LTR, urlView.getTextDirection());
                     assertEquals(TruncateAt.START, urlView.getEllipsize());
-                    assertNotNull(urlView.getLayout());
-                    assertEquals(
-                            Layout.DIR_LEFT_TO_RIGHT, urlView.getLayout().getParagraphDirection(0));
                 });
+
+        waitForUrlViewParagraphDirectionLtr();
     }
 
     private void minimizeAndWaitForCard() {
@@ -134,21 +134,31 @@ public class MinimizedCustomTabsIntegrationTest {
         CriteriaHelper.pollUiThread(
                 () -> {
                     Activity activity = mCustomTabActivityTestRule.getActivity();
-                    TextView urlView = activity.findViewById(R.id.url);
-                    return activity.isInPictureInPictureMode()
-                            && activity.findViewById(R.id.card) != null
-                            && urlView != null
-                            && urlView.getLayout() != null;
+                    View card = activity.findViewById(R.id.card);
+                    Criteria.checkThat(activity.isInPictureInPictureMode(), Matchers.is(true));
+                    Criteria.checkThat(card, Matchers.notNullValue());
+                    Criteria.checkThat(card.getVisibility(), Matchers.is(View.VISIBLE));
+                    requireLaidOutUrlView(activity);
                 });
+    }
 
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        assertEquals(
-                                View.VISIBLE,
-                                mCustomTabActivityTestRule
-                                        .getActivity()
-                                        .findViewById(R.id.card)
-                                        .getVisibility()));
+    private void waitForUrlViewParagraphDirectionLtr() {
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    TextView urlView =
+                            requireLaidOutUrlView(mCustomTabActivityTestRule.getActivity());
+                    Criteria.checkThat(
+                            urlView.getLayout().getParagraphDirection(0),
+                            Matchers.is(Layout.DIR_LEFT_TO_RIGHT));
+                });
+    }
+
+    private TextView requireLaidOutUrlView(Activity activity) {
+        TextView urlView = activity.findViewById(R.id.url);
+        Criteria.checkThat(urlView, Matchers.notNullValue());
+        Criteria.checkThat(urlView.getLayout(), Matchers.notNullValue());
+        Criteria.checkThat(urlView.isLayoutRequested(), Matchers.is(false));
+        return urlView;
     }
 
     private Intent createIntent(String url) {
