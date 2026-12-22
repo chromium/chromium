@@ -202,8 +202,7 @@ namespace {
 NSString* const kPinSiteFormDetentIdentifier = @"kPinSiteFormDetentIdentifier";
 
 // Returns the localized target URL for the Magic Stack Gemini tip, falling back
-// to the unlocalized URL when application locale storage is unavailable or has
-// an empty language tag.
+// to the unlocalized URL when application locale storage is unavailable.
 GURL GetGeminiMagicStackTipTargetURL() {
   GURL targetURL(kGeminiMagicStackTipURL);
   ApplicationLocaleStorage* localeStorage =
@@ -211,11 +210,8 @@ GURL GetGeminiMagicStackTipTargetURL() {
   if (!localeStorage) {
     return targetURL;
   }
-  std::string_view locale = localeStorage->GetTag().tag_string();
-  if (locale.empty()) {
-    return targetURL;
-  }
-  return google_util::AppendGoogleLocaleParam(targetURL, std::string(locale));
+  return google_util::AppendGoogleLocaleParam(targetURL,
+                                              localeStorage->GetTag());
 }
 
 // Maps a `GeminiEntryFlowResult` to the corresponding Magic Stack Gemini tip

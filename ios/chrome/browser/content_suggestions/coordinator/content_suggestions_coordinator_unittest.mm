@@ -109,12 +109,9 @@ constexpr char kGeminiEphemeralModuleInteractedPref[] =
 // Returns `kGeminiMagicStackTipURL` localized with the active application
 // locale.
 GURL ExpectedLocalizedGeminiTipURL() {
-  std::string locale(GetApplicationContext()
-                         ->GetApplicationLocaleStorage()
-                         ->GetTag()
-                         .tag_string());
-  return google_util::AppendGoogleLocaleParam(GURL(kGeminiMagicStackTipURL),
-                                              locale);
+  return google_util::AppendGoogleLocaleParam(
+      GURL(kGeminiMagicStackTipURL),
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag());
 }
 
 }  // namespace

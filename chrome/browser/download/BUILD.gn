@@ -185,6 +185,7 @@ source_set("impl") {
 
   deps = [
     ":status_text_builder_utils",
+    "//base/i18n:language_tag",
     "//chrome/browser:browser_process",
     "//chrome/browser:global_features",
     "//chrome/browser:primitives",

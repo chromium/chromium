@@ -9,6 +9,7 @@
 
 #include "base/byte_size.h"
 #include "base/feature_list.h"
+#include "base/i18n/language_tag.h"
 #include "base/i18n/number_formatting.h"
 #include "base/i18n/rtl.h"
 #include "base/strings/utf_string_conversions.h"
@@ -767,10 +768,9 @@ void DownloadUIModel::ExecuteCommand(DownloadCommands* download_commands,
           content::OpenURLParams::CreateBrowserInitiated(
               google_util::AppendGoogleLocaleParam(
                   GURL(chrome::kDownloadBlockedLearnMoreURL),
-                  std::string(g_browser_process->GetFeatures()
-                                  ->application_locale_storage()
-                                  ->GetTag()
-                                  .tag_string())),
+                  g_browser_process->GetFeatures()
+                      ->application_locale_storage()
+                      ->GetTag()),
               ui::mojom::WindowOpenDisposition::kNewForegroundTab,
               ui::PAGE_TRANSITION_LINK),
           /*navigation_handle_callback=*/{});
