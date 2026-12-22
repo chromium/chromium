@@ -5,9 +5,11 @@
 package org.chromium.chrome.browser.glic.ui;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
@@ -49,6 +51,7 @@ import org.chromium.chrome.browser.actor.ActorTask;
 import org.chromium.chrome.browser.actor.ActorTaskState;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationEnablingMessageController;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationEnablingTaskObserver;
+import org.chromium.chrome.browser.actor.ui.ActorOverlayCoordinator;
 import org.chromium.chrome.browser.browser_controls.BrowserControlsVisibilityManager;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.glic.GlicEnabling;
@@ -65,6 +68,7 @@ import org.chromium.chrome.browser.ui.messages.snackbar.SnackbarManager;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandlerRegistry;
 import org.chromium.components.messages.DismissReason;
 import org.chromium.components.messages.ManagedMessageDispatcher;
+import org.chromium.components.messages.MessageBannerProperties;
 import org.chromium.components.messages.MessagesFactory;
 import org.chromium.ui.base.ActivityWindowAndroid;
 import org.chromium.ui.base.IntentRequestTracker;
@@ -242,6 +246,94 @@ public class GlicUiCoordinatorUnitTest {
         ChromeFeatureList.GLIC_BACKGROUND_ACTUATION,
     })
     public void testNotificationEnablingObserver_TriggerDismissesMessageAndDestroy() {
+        ActorKeyedService actorService = mock(ActorKeyedService.class);
+        ActorNotificationEnablingTaskObserver taskObserver =
+                createCoordinatorWithEligibleMessage(actorService);
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecordTimes(
+                                ActorMetrics.ACTOR_NOTIFICATION_OPT_IN_MESSAGE_ELIGIBILITY,
+                                ActorNotificationOptInEligibility.ELIGIBLE,
+                                2)
+                        .build();
+        taskObserver.onTaskStateChanged(101, ActorTaskState.ACTING);
+        ArgumentCaptor<PropertyModel> messageCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mMessageDispatcher)
+                .enqueueWindowScopedMessage(messageCaptor.capture(), /* highPriority= */ eq(false));
+
+        mGlicUiCoordinator.onPendingActorTaskTrigger();
+        verify(mMessageDispatcher)
+                .dismissMessage(
+                        same(messageCaptor.getValue()), eq(DismissReason.DISMISSED_BY_FEATURE));
+
+        // The pending trigger only clears the visible message, so the task it starts can still
+        // prompt.
+        clearInvocations(mMessageDispatcher);
+        taskObserver.onTaskStateChanged(102, ActorTaskState.ACTING);
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(any(), eq(false));
+        watcher.assertExpected();
+
+        mGlicUiCoordinator.destroy();
+        mGlicUiCoordinator = null;
+        verify(actorService).removeObserver(taskObserver);
+        assertNull(ActorNotificationEnablingMessageController.from(mWindowAndroid));
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @EnableFeatures({
+        ChromeFeatureList.ACTOR_NOTIFICATION_OPT_IN_MESSAGE,
+        ChromeFeatureList.GLIC_BACKGROUND_ACTUATION,
+    })
+    public void testNotificationEnablingMessageFullyVisible_ObscuresTakeOverButton() {
+        ActorNotificationEnablingTaskObserver taskObserver =
+                createCoordinatorWithEligibleMessage(mock(ActorKeyedService.class));
+        taskObserver.onTaskStateChanged(101, ActorTaskState.ACTING);
+        ArgumentCaptor<PropertyModel> messageCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(messageCaptor.capture(), eq(false));
+        ActorOverlayCoordinator overlayCoordinator =
+                mGlicUiCoordinator.getActorOverlayCoordinatorForTesting();
+        assertFalse(overlayCoordinator.isTakeOverTaskButtonObscuredForTesting());
+
+        messageCaptor.getValue().get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+        assertTrue(overlayCoordinator.isTakeOverTaskButtonObscuredForTesting());
+
+        messageCaptor
+                .getValue()
+                .get(MessageBannerProperties.ON_DISMISSED)
+                .onResult(DismissReason.TIMER);
+        assertFalse(overlayCoordinator.isTakeOverTaskButtonObscuredForTesting());
+    }
+
+    @Test
+    @Config(sdk = Build.VERSION_CODES.TIRAMISU)
+    @EnableFeatures({
+        ChromeFeatureList.ACTOR_NOTIFICATION_OPT_IN_MESSAGE,
+        ChromeFeatureList.GLIC_BACKGROUND_ACTUATION,
+    })
+    public void
+            testDestroyWhileNotificationEnablingMessageVisible_DoesNotUnobscureTakeOverButton() {
+        ActorNotificationEnablingTaskObserver taskObserver =
+                createCoordinatorWithEligibleMessage(mock(ActorKeyedService.class));
+        taskObserver.onTaskStateChanged(101, ActorTaskState.ACTING);
+        ArgumentCaptor<PropertyModel> messageCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(messageCaptor.capture(), eq(false));
+        messageCaptor.getValue().get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+        ActorOverlayCoordinator overlayCoordinator =
+                mGlicUiCoordinator.getActorOverlayCoordinatorForTesting();
+        assertTrue(overlayCoordinator.isTakeOverTaskButtonObscuredForTesting());
+
+        mGlicUiCoordinator.destroy();
+        mGlicUiCoordinator = null;
+
+        assertTrue(overlayCoordinator.isTakeOverTaskButtonObscuredForTesting());
+    }
+
+    // Creates the coordinator for a window where the opt-in message is eligible, and returns the
+    // task observer it registered with {@code actorService}. Task 101 and 102 act in this window.
+    private ActorNotificationEnablingTaskObserver createCoordinatorWithEligibleMessage(
+            ActorKeyedService actorService) {
         Profile profile = mock(Profile.class);
         when(profile.getOriginalProfile()).thenReturn(profile);
         GlicEnabling.Natives glicEnablingJni = mock(GlicEnabling.Natives.class);
@@ -251,7 +343,6 @@ public class GlicUiCoordinatorUnitTest {
         when(permissionDelegate.canRequestPermission(Manifest.permission.POST_NOTIFICATIONS))
                 .thenReturn(true);
         mWindowAndroid.setAndroidPermissionDelegate(permissionDelegate);
-        ActorKeyedService actorService = mock(ActorKeyedService.class);
         ActorKeyedServiceFactory.setForTesting(actorService);
 
         ActorTask task = mock(ActorTask.class);
@@ -291,34 +382,6 @@ public class GlicUiCoordinatorUnitTest {
                         .map(ActorNotificationEnablingTaskObserver.class::cast)
                         .findFirst()
                         .orElseThrow();
-
-        var watcher =
-                HistogramWatcher.newBuilder()
-                        .expectIntRecordTimes(
-                                ActorMetrics.ACTOR_NOTIFICATION_OPT_IN_MESSAGE_ELIGIBILITY,
-                                ActorNotificationOptInEligibility.ELIGIBLE,
-                                2)
-                        .build();
-        taskObserver.onTaskStateChanged(101, ActorTaskState.ACTING);
-        ArgumentCaptor<PropertyModel> messageCaptor = ArgumentCaptor.forClass(PropertyModel.class);
-        verify(mMessageDispatcher)
-                .enqueueWindowScopedMessage(messageCaptor.capture(), /* highPriority= */ eq(false));
-
-        mGlicUiCoordinator.onPendingActorTaskTrigger();
-        verify(mMessageDispatcher)
-                .dismissMessage(
-                        same(messageCaptor.getValue()), eq(DismissReason.DISMISSED_BY_FEATURE));
-
-        // The pending trigger only clears the visible message, so the task it starts can still
-        // prompt.
-        clearInvocations(mMessageDispatcher);
-        taskObserver.onTaskStateChanged(102, ActorTaskState.ACTING);
-        verify(mMessageDispatcher).enqueueWindowScopedMessage(any(), eq(false));
-        watcher.assertExpected();
-
-        mGlicUiCoordinator.destroy();
-        mGlicUiCoordinator = null;
-        verify(actorService).removeObserver(taskObserver);
-        assertNull(ActorNotificationEnablingMessageController.from(mWindowAndroid));
+        return taskObserver;
     }
 }

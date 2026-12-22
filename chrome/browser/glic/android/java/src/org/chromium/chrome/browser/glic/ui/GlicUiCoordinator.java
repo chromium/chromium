@@ -14,6 +14,7 @@ import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JNINamespace;
 import org.jni_zero.JniType;
 
+import org.chromium.base.Callback;
 import org.chromium.base.UnownedUserDataKey;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
@@ -59,6 +60,7 @@ public class GlicUiCoordinator implements Destroyable {
     private final ActorExternalTriggerSnackbarController mExternalTriggerSnackbarController;
     private final ActorNotificationEnablingMessageController mNotificationEnablingMessageController;
     private final ActorNotificationEnablingTaskObserver mNotificationEnablingTaskObserver;
+    private final Callback<Boolean> mNotificationEnablingMessageVisibilityObserver;
 
     /**
      * Constructs a new {@link GlicUiCoordinator}.
@@ -133,6 +135,13 @@ public class GlicUiCoordinator implements Destroyable {
                         profileSupplier,
                         tabModelSelectorSupplier,
                         mNotificationEnablingMessageController);
+        // The opt-in message overlaps the "Take over task" button, so the button steps aside while
+        // the message is fully visible.
+        mNotificationEnablingMessageVisibilityObserver =
+                mActorOverlayCoordinator::setTakeOverTaskButtonObscured;
+        mNotificationEnablingMessageController
+                .getMessageFullyVisibleSupplier()
+                .addSyncObserverAndCallIfNonNull(mNotificationEnablingMessageVisibilityObserver);
 
         KEY.attachToHost(mWindowAndroid.getUnownedUserDataHost(), this);
     }
@@ -165,6 +174,9 @@ public class GlicUiCoordinator implements Destroyable {
     public void destroy() {
         KEY.detachFromHost(mWindowAndroid.getUnownedUserDataHost());
         mNotificationEnablingTaskObserver.destroy();
+        mNotificationEnablingMessageController
+                .getMessageFullyVisibleSupplier()
+                .removeObserver(mNotificationEnablingMessageVisibilityObserver);
         mNotificationEnablingMessageController.destroy();
         mExternalTriggerSnackbarController.destroy();
         mActorOverlayCoordinator.destroy();

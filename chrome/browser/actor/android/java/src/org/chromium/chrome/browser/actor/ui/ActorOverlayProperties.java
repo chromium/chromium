@@ -42,6 +42,10 @@ class ActorOverlayProperties {
     public static final ReadableObjectPropertyKey<View.OnClickListener>
             ON_TAKE_OVER_CLICK_LISTENER = new ReadableObjectPropertyKey<>();
 
+    /** True while other UI, e.g. the notification opt-in message, covers the take over button. */
+    public static final WritableBooleanPropertyKey TAKE_OVER_TASK_BUTTON_OBSCURED =
+            new WritableBooleanPropertyKey();
+
     /** All keys for the property model. */
     public static final PropertyKey[] ALL_KEYS = {
         VISIBLE,
@@ -51,6 +55,7 @@ class ActorOverlayProperties {
         RIGHT_MARGIN,
         ON_CLICK_LISTENER,
         TAKE_OVER_TASK_BUTTON_VISIBLE,
+        TAKE_OVER_TASK_BUTTON_OBSCURED,
         ON_TAKE_OVER_CLICK_LISTENER
     };
 }

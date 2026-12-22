@@ -5,8 +5,10 @@
 package org.chromium.chrome.browser.actor.ui;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.clearInvocations;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -41,6 +43,7 @@ import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.GraphicsMode;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.UserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -79,6 +82,8 @@ import org.chromium.components.browser_ui.widget.gesture.BackPressHandler;
 import org.chromium.components.browser_ui.widget.gesture.BackPressHandlerRegistry;
 import org.chromium.components.omnibox.OmniboxCapabilities;
 import org.chromium.ui.modelutil.PropertyModel;
+
+import java.util.concurrent.TimeUnit;
 
 /** Tests for {@link ActorOverlayCoordinator}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -1252,5 +1257,127 @@ public class ActorOverlayCoordinatorTest {
                 .set(ActorOverlayProperties.TAKE_OVER_TASK_BUTTON_VISIBLE, true);
         Assert.assertFalse(mCoordinator.isViewInflatedForTesting());
         Assert.assertNull(mCoordinator.getHandoffButtonViewForTesting());
+    }
+
+    @Test
+    public void testTakeOverTaskButtonObscured_FadesOutWithoutInteractionAndBack() {
+        attachFloatingPillLayerToActivity();
+        showActiveOverlayAndTakeOverButton();
+        View button = getHandoffButtonView();
+        Assert.assertTrue(button.isShown());
+
+        mCoordinator.setTakeOverTaskButtonObscured(true);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+
+        Assert.assertEquals(View.GONE, button.getVisibility());
+        Assert.assertEquals(0f, button.getAlpha(), 0f);
+        Assert.assertFalse(button.isClickable());
+        Assert.assertFalse(button.isFocusable());
+        Assert.assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS,
+                button.getImportantForAccessibility());
+
+        mCoordinator.setTakeOverTaskButtonObscured(false);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+
+        Assert.assertEquals(View.VISIBLE, button.getVisibility());
+        Assert.assertEquals(1f, button.getAlpha(), 0f);
+        Assert.assertTrue(button.isClickable());
+        Assert.assertTrue(button.isFocusable());
+        Assert.assertEquals(
+                View.IMPORTANT_FOR_ACCESSIBILITY_AUTO, button.getImportantForAccessibility());
+    }
+
+    @Test
+    public void testTakeOverTaskButtonObscuredBeforeShown_StartsHiddenAndNotClickable() {
+        mCoordinator.setTakeOverTaskButtonObscured(true);
+
+        showActiveOverlayAndTakeOverButton();
+        View button = getHandoffButtonView();
+
+        Assert.assertEquals(View.GONE, button.getVisibility());
+        Assert.assertEquals(0f, button.getAlpha(), 0f);
+        Assert.assertFalse(button.isClickable());
+        Assert.assertFalse(button.isFocusable());
+
+        mCoordinator.setTakeOverTaskButtonObscured(false);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+
+        Assert.assertEquals(View.VISIBLE, button.getVisibility());
+        Assert.assertEquals(1f, button.getAlpha(), 0f);
+        Assert.assertTrue(button.isClickable());
+    }
+
+    @Test
+    public void testTakeOverTaskButtonUnobscuredWhileHidden_StaysGone() {
+        showActiveOverlayAndTakeOverButton();
+        View button = getHandoffButtonView();
+        mCoordinator.setTakeOverTaskButtonObscured(true);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        Assert.assertEquals(View.GONE, button.getVisibility());
+
+        mCoordinator
+                .getModelForTesting()
+                .set(ActorOverlayProperties.TAKE_OVER_TASK_BUTTON_VISIBLE, false);
+        mCoordinator.setTakeOverTaskButtonObscured(false);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+
+        Assert.assertEquals(View.GONE, button.getVisibility());
+    }
+
+    @Test
+    public void testTakeOverTaskButtonHiddenDuringFadeIn_ResetsAlphaOnNextShow() {
+        attachFloatingPillLayerToActivity();
+        showActiveOverlayAndTakeOverButton();
+        View button = getHandoffButtonView();
+
+        mCoordinator.setTakeOverTaskButtonObscured(true);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+        Assert.assertEquals(0f, button.getAlpha(), 0f);
+
+        // Start fading back in, then hide the overlay before the animation finishes.
+        mCoordinator.setTakeOverTaskButtonObscured(false);
+        mCoordinator.getModelForTesting().set(ActorOverlayProperties.VISIBLE, false);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+
+        mCoordinator.getModelForTesting().set(ActorOverlayProperties.VISIBLE, true);
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+
+        Assert.assertEquals(View.VISIBLE, button.getVisibility());
+        Assert.assertEquals(1f, button.getAlpha(), 0f);
+    }
+
+    @Test
+    public void testDestroyCancelsInFlightHandoffButtonFadeAnimation() {
+        attachFloatingPillLayerToActivity();
+        showActiveOverlayAndTakeOverButton();
+        View button = getHandoffButtonView();
+
+        mCoordinator.setTakeOverTaskButtonObscured(true);
+        mCoordinator.destroy();
+        ShadowLooper.idleMainLooper(1, TimeUnit.SECONDS);
+
+        Assert.assertEquals(View.VISIBLE, button.getVisibility());
+        Assert.assertEquals(1f, button.getAlpha(), 0f);
+    }
+
+    private void attachFloatingPillLayerToActivity() {
+        Activity activity = Robolectric.buildActivity(Activity.class).setup().get();
+        FrameLayout content = new FrameLayout(activity);
+        activity.setContentView(content);
+        doAnswer(
+                        invocation -> {
+                            content.addView(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(mFloatingPillLayer)
+                .addPill(any(), anyInt());
+        doAnswer(
+                        invocation -> {
+                            content.removeView(invocation.getArgument(0));
+                            return null;
+                        })
+                .when(mFloatingPillLayer)
+                .removePill(any());
     }
 }

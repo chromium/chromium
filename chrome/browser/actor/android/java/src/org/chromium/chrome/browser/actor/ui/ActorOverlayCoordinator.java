@@ -123,6 +123,7 @@ public class ActorOverlayCoordinator {
                                 ActorOverlayProperties.ON_TAKE_OVER_CLICK_LISTENER,
                                 v -> handleTakeOverTask())
                         .with(ActorOverlayProperties.TAKE_OVER_TASK_BUTTON_VISIBLE, false)
+                        .with(ActorOverlayProperties.TAKE_OVER_TASK_BUTTON_OBSCURED, false)
                         .build();
 
         mModelObserver =
@@ -291,6 +292,14 @@ public class ActorOverlayCoordinator {
         mSnackbarManager.dismissSnackbars(mSnackbarController);
     }
 
+    /**
+     * Fades the "Take over task" button out while {@code obscured}, e.g. while the notification
+     * opt-in message covers it, and back in once it is not.
+     */
+    public void setTakeOverTaskButtonObscured(boolean obscured) {
+        mModel.set(ActorOverlayProperties.TAKE_OVER_TASK_BUTTON_OBSCURED, obscured);
+    }
+
     /** Returns the mediator for the overlay. */
     public ActorOverlayMediator getMediator() {
         return mMediator;
@@ -310,6 +319,10 @@ public class ActorOverlayCoordinator {
 
     @Nullable View getHandoffButtonViewForTesting() {
         return mHandoffButtonView;
+    }
+
+    public boolean isTakeOverTaskButtonObscuredForTesting() {
+        return mModel.get(ActorOverlayProperties.TAKE_OVER_TASK_BUTTON_OBSCURED);
     }
 
     PropertyModel getModelForTesting() {
@@ -343,9 +356,12 @@ public class ActorOverlayCoordinator {
             mHandoffButtonChangeProcessor.destroy();
             mHandoffButtonChangeProcessor = null;
         }
-        if (mHandoffButtonView != null && mHandoffButtonInLayer) {
-            mFloatingPillLayer.removePill(mHandoffButtonView);
-            mHandoffButtonInLayer = false;
+        if (mHandoffButtonView != null) {
+            mHandoffButtonView.animate().cancel();
+            if (mHandoffButtonInLayer) {
+                mFloatingPillLayer.removePill(mHandoffButtonView);
+                mHandoffButtonInLayer = false;
+            }
         }
         mContainer = null;
         mView = null;

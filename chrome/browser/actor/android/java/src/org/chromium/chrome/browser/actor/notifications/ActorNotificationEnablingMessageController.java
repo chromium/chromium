@@ -14,6 +14,9 @@ import org.chromium.base.UnownedUserDataKey;
 import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.base.supplier.MonotonicObservableSupplier;
+import org.chromium.base.supplier.NonNullObservableSupplier;
+import org.chromium.base.supplier.ObservableSuppliers;
+import org.chromium.base.supplier.SettableNonNullObservableSupplier;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.browser.actor.ActorMetrics;
@@ -58,6 +61,8 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
     private final WindowAndroid mWindowAndroid;
     private final MonotonicObservableSupplier<Profile> mProfileSupplier;
     private final MessageDispatcher mMessageDispatcher;
+    private final SettableNonNullObservableSupplier<Boolean> mMessageFullyVisibleSupplier =
+            ObservableSuppliers.createNonNull(false);
 
     private @Nullable PropertyModel mActiveMessageModel;
     private @ActorTaskId int mActiveMessageTaskId = ActorTaskId.INVALID_TASK_ID;
@@ -95,6 +100,14 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
     public static void attach(
             WindowAndroid window, ActorNotificationEnablingMessageController controller) {
         KEY.attachToHost(window.getUnownedUserDataHost(), controller);
+    }
+
+    /**
+     * Returns whether the message is fully visible, so UI it would overlap can step aside. Becomes
+     * false when the message is hidden again or removed for any reason.
+     */
+    public NonNullObservableSupplier<Boolean> getMessageFullyVisibleSupplier() {
+        return mMessageFullyVisibleSupplier;
     }
 
     /** Detaches {@code controller} from any {@link WindowAndroid} hosts. */
@@ -149,6 +162,7 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
         PropertyModel model = mActiveMessageModel;
         mActiveMessageModel = null;
         mActiveMessageTaskId = ActorTaskId.INVALID_TASK_ID;
+        mMessageFullyVisibleSupplier.set(false);
         mMessageDispatcher.dismissMessage(model, dismissReason);
     }
 
@@ -256,9 +270,9 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
     }
 
     private void onFullyVisible(PropertyModel model, boolean visible) {
-        if (!visible || mHasRecordedImpression || mActiveMessageModel != model) {
-            return;
-        }
+        if (mActiveMessageModel != model) return;
+        mMessageFullyVisibleSupplier.set(visible);
+        if (!visible || mHasRecordedImpression) return;
         mHasRecordedImpression = true;
         SharedPreferencesManager prefs = ChromeSharedPreferences.getInstance();
         prefs.incrementInt(ChromePreferenceKeys.ACTOR_NOTIFICATION_OPT_IN_MESSAGE_IMPRESSION_COUNT);
@@ -282,6 +296,7 @@ public class ActorNotificationEnablingMessageController implements Destroyable {
         if (mActiveMessageModel == model) {
             mActiveMessageModel = null;
             mActiveMessageTaskId = ActorTaskId.INVALID_TASK_ID;
+            mMessageFullyVisibleSupplier.set(false);
         }
     }
 

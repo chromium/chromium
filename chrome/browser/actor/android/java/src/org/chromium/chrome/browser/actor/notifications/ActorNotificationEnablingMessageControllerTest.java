@@ -596,4 +596,59 @@ public class ActorNotificationEnablingMessageControllerTest {
         assertFalse(NotificationProxyUtils.areNotificationsEnabled());
         watcher.assertExpected();
     }
+
+    @Test
+    public void testMessageFullyVisibleSupplier_FollowsVisibilityUntilDismissed() {
+        assertTrue(mController.maybeShowMessageForTask(TASK_ID));
+        PropertyModel model = captureEnqueuedMessage();
+        assertFalse(mController.getMessageFullyVisibleSupplier().get());
+
+        model.get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+        assertTrue(mController.getMessageFullyVisibleSupplier().get());
+        model.get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(false);
+        assertFalse(mController.getMessageFullyVisibleSupplier().get());
+        model.get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+        assertTrue(mController.getMessageFullyVisibleSupplier().get());
+
+        model.get(MessageBannerProperties.ON_DISMISSED).onResult(DismissReason.GESTURE);
+        assertFalse(mController.getMessageFullyVisibleSupplier().get());
+    }
+
+    @Test
+    public void testMessageFullyVisibleSupplier_FalseAfterFeatureDismiss() {
+        assertTrue(mController.maybeShowMessageForTask(TASK_ID));
+        captureEnqueuedMessage().get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+
+        mController.dismissMessageForTask(TASK_ID);
+
+        assertFalse(mController.getMessageFullyVisibleSupplier().get());
+    }
+
+    @Test
+    public void testMessageFullyVisibleSupplier_FalseAfterDestroy() {
+        assertTrue(mController.maybeShowMessage());
+        captureEnqueuedMessage().get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+
+        mController.destroy();
+
+        assertFalse(mController.getMessageFullyVisibleSupplier().get());
+    }
+
+    @Test
+    public void testMessageFullyVisibleSupplier_StaleMessageDoesNotBecomeVisible() {
+        assertTrue(mController.maybeShowMessage());
+        PropertyModel staleModel = captureEnqueuedMessage();
+        mController.dismissActiveMessage(DismissReason.DISMISSED_BY_FEATURE);
+        assertTrue(mController.maybeShowMessage());
+
+        staleModel.get(MessageBannerProperties.ON_FULLY_VISIBLE).onResult(true);
+
+        assertFalse(mController.getMessageFullyVisibleSupplier().get());
+    }
+
+    private PropertyModel captureEnqueuedMessage() {
+        ArgumentCaptor<PropertyModel> modelCaptor = ArgumentCaptor.forClass(PropertyModel.class);
+        verify(mMessageDispatcher).enqueueWindowScopedMessage(modelCaptor.capture(), anyBoolean());
+        return modelCaptor.getValue();
+    }
 }

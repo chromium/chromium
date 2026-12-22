@@ -122,6 +122,51 @@ public class FloatingPillContainerTest {
     }
 
     @Test
+    public void testGlowAlphaScalesWithPillAlpha() {
+        View pill = addPill(View.VISIBLE);
+        layOut();
+
+        int[] fullAlphas = captureGlowAlphas();
+        assertEquals(2, fullAlphas.length);
+
+        pill.setAlpha(0.5f);
+        int[] halfAlphas = captureGlowAlphas();
+        assertEquals(2, halfAlphas.length);
+        assertEquals(Math.round(fullAlphas[0] * 0.5f), halfAlphas[0]);
+        assertEquals(Math.round(fullAlphas[1] * 0.5f), halfAlphas[1]);
+
+        pill.setAlpha(0f);
+        Canvas zeroCanvas = mock(Canvas.class);
+        mContainer.dispatchDraw(zeroCanvas);
+        verify(zeroCanvas, never())
+                .drawRoundRect(any(RectF.class), anyFloat(), anyFloat(), any(Paint.class));
+
+        pill.setAlpha(1f);
+        int[] restoredAlphas = captureGlowAlphas();
+        assertEquals(fullAlphas[0], restoredAlphas[0]);
+        assertEquals(fullAlphas[1], restoredAlphas[1]);
+    }
+
+    private int[] captureGlowAlphas() {
+        int[] alphas = new int[2];
+        int[] count = {0};
+        Canvas canvas = mock(Canvas.class);
+        doAnswer(
+                        invocation -> {
+                            Paint paint = invocation.getArgument(3);
+                            if (count[0] < 2) {
+                                alphas[count[0]] = paint.getAlpha();
+                            }
+                            count[0]++;
+                            return null;
+                        })
+                .when(canvas)
+                .drawRoundRect(any(RectF.class), anyFloat(), anyFloat(), any(Paint.class));
+        mContainer.dispatchDraw(canvas);
+        return count[0] == 2 ? alphas : new int[0];
+    }
+
+    @Test
     public void testGlowFitsInTheGlowPadding() {
         addPill(View.VISIBLE);
         layOut();

@@ -27,9 +27,10 @@ import org.chromium.components.browser_ui.widget.R;
  * pads itself to leave room for the glow, and touches outside the pills go through to the views
  * below. The pills are laid out in a row.
  *
- * <p>The pills must be fully rounded, like {@link FloatingPillView}, and not animated: the glow
- * follows their layout position, not their translation, scale or alpha. The container sets its own
- * padding, for the glow, as well as its orientation and gravity.
+ * <p>The pills must be fully rounded, like {@link FloatingPillView}, and not animated in position
+ * or size: the glow follows their layout position, not their translation or scale, and scales its
+ * alpha with the pill's alpha. The container sets its own padding, for the glow, as well as its
+ * orientation and gravity.
  *
  * <p>Use {@link #updateTopMargin}, e.g. through Chrome's {@code FloatingPillLayer}, to place the
  * container on the bottom edge of the top controls.
@@ -38,6 +39,8 @@ import org.chromium.components.browser_ui.widget.R;
 public class FloatingPillContainer extends LinearLayout {
     private final Paint mSoftGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint mStrongGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final int mSoftGlowAlpha;
+    private final int mStrongGlowAlpha;
     private final RectF mGlowRect = new RectF();
     private final float mSoftSpreadX;
     private final float mSoftSpreadY;
@@ -53,6 +56,7 @@ public class FloatingPillContainer extends LinearLayout {
         Resources res = context.getResources();
 
         mSoftGlowPaint.setColor(ContextCompat.getColor(context, R.color.floating_pill_glow_soft));
+        mSoftGlowAlpha = mSoftGlowPaint.getAlpha();
         mSoftGlowPaint.setMaskFilter(
                 new BlurMaskFilter(
                         res.getDimension(R.dimen.floating_pill_glow_soft_blur),
@@ -60,6 +64,7 @@ public class FloatingPillContainer extends LinearLayout {
 
         mStrongGlowPaint.setColor(
                 ContextCompat.getColor(context, R.color.floating_pill_glow_strong));
+        mStrongGlowAlpha = mStrongGlowPaint.getAlpha();
         mStrongGlowPaint.setMaskFilter(
                 new BlurMaskFilter(
                         res.getDimension(R.dimen.floating_pill_glow_strong_blur),
@@ -121,7 +126,11 @@ public class FloatingPillContainer extends LinearLayout {
     protected void dispatchDraw(Canvas canvas) {
         for (int i = 0; i < getChildCount(); i++) {
             View pill = getChildAt(i);
-            if (pill.getVisibility() == View.VISIBLE) drawGlow(canvas, pill);
+            float alpha = pill.getAlpha();
+            if (pill.getVisibility() != View.VISIBLE || alpha <= 0f) continue;
+            mSoftGlowPaint.setAlpha(Math.round(mSoftGlowAlpha * alpha));
+            mStrongGlowPaint.setAlpha(Math.round(mStrongGlowAlpha * alpha));
+            drawGlow(canvas, pill);
         }
         super.dispatchDraw(canvas);
     }
