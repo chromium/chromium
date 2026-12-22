@@ -174,6 +174,7 @@ bool AccountNameEmailStore::ReconcileProfileWithBlockReason() {
       // the metadata should be redownloaded during the next sign-in.
       RemoveAccountNameEmail(/*is_soft_removal=*/true);
       pref_service_->ClearPref(prefs::kAutofillNameAndEmailProfileSignature);
+      pref_service_->ClearPref(prefs::kAutofillNameAndEmailProfileSignatureV2);
       pref_service_->ClearPref(
           prefs::kAutofillNameAndEmailProfileNotSelectedCounter);
       pref_service_->ClearPref(prefs::kAutofillWasNameAndEmailProfileUsed);

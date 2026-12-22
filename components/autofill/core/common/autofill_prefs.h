@@ -197,8 +197,15 @@ inline constexpr char kAutofillUploadEventsLastResetTimestamp[] =
     "autofill.upload_events_last_reset_timestamp";
 // A string that stores hash of concatenated NAME_FULL and EMAIL_ADDRESS info
 // coming from the Account Name Email profile.
+// TODO(crbug.com/590565362): Remove once
+// `kAutofillNameAndEmailProfileSignatureV2` is rolled out.
 inline constexpr char kAutofillNameAndEmailProfileSignature[] =
     "autofill.name_and_email_profile_signature";
+// Same as `kAutofillNameAndEmailProfileSignature`, except the email address
+// (and full name when it matches the email case-insensitively) is
+// ASCII-lowercased before hashing.
+inline constexpr char kAutofillNameAndEmailProfileSignatureV2[] =
+    "autofill.name_and_email_profile_signature_v2";
 // A counter responsible for keeping track of number of times the user did not
 // accept `kAccountNameEmail` profile suggestion.
 inline constexpr char kAutofillNameAndEmailProfileNotSelectedCounter[] =

@@ -187,6 +187,7 @@ enum {
   kSafeBrowsingNoProtectionReminderLastShown = 135,
   kSafeBrowsingNoProtectionReminderCount = 136,
   kAutofillOffersAndLoyaltyCardsEnabled = 137,
+  kAutofillNameAndEmailProfileSignatureV2 = 138,
   // New entries should be added above this line.
   kSubscriptionEligibilityAiSubscriptionTier =
       100338,  // (different ID as it's a move from //chrome)
@@ -248,6 +249,11 @@ constexpr auto kCommonSyncablePrefsAllowlist =
           WriteBehavior::kWriteToBoth}},
         {autofill::prefs::kAutofillNameAndEmailProfileSignature,
          {syncable_prefs_ids::kAutofillNameAndEmailProfileSignature,
+          syncer::PRIORITY_PREFERENCES,
+          PrefSensitivity::kExemptFromUserControlWhileSignedIn,
+          MergeBehavior::kNone, WriteBehavior::kWriteToBoth}},
+        {autofill::prefs::kAutofillNameAndEmailProfileSignatureV2,
+         {syncable_prefs_ids::kAutofillNameAndEmailProfileSignatureV2,
           syncer::PRIORITY_PREFERENCES,
           PrefSensitivity::kExemptFromUserControlWhileSignedIn,
           MergeBehavior::kNone, WriteBehavior::kWriteToBoth}},

@@ -47,6 +47,13 @@ BASE_FEATURE(kActorFormFillingServiceEnableCreditCard,
 BASE_FEATURE(kAutofillAcceptDomMutationAfterAutofillSubmission,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+// If enabled, `AccountNameEmailStore` compares email addresses
+// case-insensitively and stores the normalized hash in
+// `prefs::kAutofillNameAndEmailProfileSignatureV2` instead of using the legacy
+// case-sensitive `prefs::kAutofillNameAndEmailProfileSignature` pref.
+BASE_FEATURE(kAutofillAccountNameEmailSignatureV2,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 // When enabled, the extracted APC proto includes node geometry.
 BASE_FEATURE(kAutofillActionableAIPageContent,
              base::FEATURE_DISABLED_BY_DEFAULT);

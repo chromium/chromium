@@ -498,6 +498,8 @@ TEST_F(AccountNameEmailStoreTest, SignOut) {
       ElementsAre(Property(&AutofillProfile::record_type,
                            AutofillProfile::RecordType::kAccountNameEmail)));
 
+  pref_service().SetString(prefs::kAutofillNameAndEmailProfileSignatureV2,
+                           "signature_v2");
   pref_service().SetInteger(
       prefs::kAutofillNameAndEmailProfileNotSelectedCounter, 5);
   pref_service().SetBoolean(prefs::kAutofillWasNameAndEmailProfileUsed, true);
@@ -510,6 +512,9 @@ TEST_F(AccountNameEmailStoreTest, SignOut) {
   EXPECT_THAT(address_data_manager().GetProfiles(), testing::IsEmpty());
   EXPECT_THAT(
       pref_service().GetString(prefs::kAutofillNameAndEmailProfileSignature),
+      IsEmpty());
+  EXPECT_THAT(
+      pref_service().GetString(prefs::kAutofillNameAndEmailProfileSignatureV2),
       IsEmpty());
   EXPECT_EQ(pref_service().GetInteger(
                 prefs::kAutofillNameAndEmailProfileNotSelectedCounter),
@@ -528,6 +533,8 @@ TEST_F(AccountNameEmailStoreTest,
       ElementsAre(Property(&AutofillProfile::record_type,
                            AutofillProfile::RecordType::kAccountNameEmail)));
 
+  pref_service().SetString(prefs::kAutofillNameAndEmailProfileSignatureV2,
+                           "signature_v2");
   pref_service().SetInteger(
       prefs::kAutofillNameAndEmailProfileNotSelectedCounter, 5);
   pref_service().SetBoolean(prefs::kAutofillWasNameAndEmailProfileUsed, true);
@@ -541,6 +548,9 @@ TEST_F(AccountNameEmailStoreTest,
   EXPECT_THAT(address_data_manager().GetProfiles(), IsEmpty());
   EXPECT_THAT(
       pref_service().GetString(prefs::kAutofillNameAndEmailProfileSignature),
+      IsEmpty());
+  EXPECT_THAT(
+      pref_service().GetString(prefs::kAutofillNameAndEmailProfileSignatureV2),
       IsEmpty());
   EXPECT_EQ(pref_service().GetInteger(
                 prefs::kAutofillNameAndEmailProfileNotSelectedCounter),
