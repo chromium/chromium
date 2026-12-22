@@ -458,3 +458,160 @@ p {
     shadowRoot.appendChild(template.content.cloneNode(true));
   </script>
 </div>
+
+<!-- Stacked gradient background-image layers on one element -->
+<style>
+.stackedGradientBgs > .background {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), linear-gradient(black, black);
+}
+</style>
+<div class="testCase stackedGradientBgs">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- Three stacked gradient background-image layers on one element -->
+<style>
+.threeStackedGradientBgs > .background {
+  background-image: linear-gradient(rgba(255, 0, 0, 0.5), rgba(255, 0, 0, 0.5)), linear-gradient(rgba(0, 255, 0, 0.5), rgba(0, 255, 0, 0.5)), linear-gradient(black, black);
+}
+</style>
+<div class="testCase threeStackedGradientBgs">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- Stacked single-stop gradient background-image layers on one element -->
+<style>
+.stackedSingleStopGradients > .background {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.5)), linear-gradient(black);
+}
+</style>
+<div class="testCase stackedSingleStopGradients">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- none over gradient background-image layer -->
+<style>
+.noneOverGradientBg > .background {
+  background-image: none, linear-gradient(black, black);
+}
+</style>
+<div class="testCase noneOverGradientBg">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- none over raster background-image layer -->
+<style>
+.noneOverBackgroundImage > .background {
+  background-image: none, url(../../../media/content/abe.png);
+}
+</style>
+<div class="testCase noneOverBackgroundImage">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- Semi-transparent gradient over raster background-image layer -->
+<style>
+.gradientOverBackgroundImage > .background {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), url(../../../media/content/abe.png);
+}
+</style>
+<div class="testCase gradientOverBackgroundImage">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- Semi-transparent gradient over none over raster background-image layer -->
+<style>
+.gradientOverNoneOverBackgroundImage > .background {
+  background-image: linear-gradient(rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.5)), none, url(../../../media/content/abe.png);
+}
+</style>
+<div class="testCase gradientOverNoneOverBackgroundImage">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- Partially overlapping element with gradient over raster background-image -->
+<style>
+.partiallyOverlappingGradientOverImage > .background {
+  background-image: linear-gradient(red), url(../../../media/content/abe.png);
+  left: 150px;
+}
+</style>
+<div class="testCase partiallyOverlappingGradientOverImage">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- Partially overlapping element with transparent gradient over raster background-image -->
+<style>
+.partiallyOverlappingTransparentGradientOverImage > .background {
+  background-image: linear-gradient(transparent), url(../../../media/content/abe.png);
+  left: 150px;
+}
+</style>
+<div class="testCase partiallyOverlappingTransparentGradientOverImage">
+  <div class="background layer"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>
+
+<!-- Partially overlapping gradient element in front of a background image element -->
+<style>
+.partiallyOverlappingGradientOverImageElement > .backgroundImage {
+  background-image: url(../../../media/content/abe.png);
+}
+.partiallyOverlappingGradientOverImageElement > .gradient {
+  background-image: linear-gradient(red);
+  left: 150px;
+}
+</style>
+<div class="testCase partiallyOverlappingGradientOverImageElement">
+  <div class="background layer backgroundImage"></div>
+  <div class="background layer gradient"></div>
+  <div class="layer">
+    <p>
+      Lorem ipsum dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat.
+    </p>
+  </div>
+</div>

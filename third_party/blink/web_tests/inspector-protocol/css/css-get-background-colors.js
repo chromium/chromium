@@ -125,5 +125,45 @@
       testRunner.log('Background color in Shadow DOM: should be blue');
       await testGetBgColors('.shadowDOM > .shadowHost p');
     },
+    async function testStackedGradientBackgrounds() {
+      testRunner.log('Stacked gradient layers on one element: should be undefined');
+      await testGetBgColors('.stackedGradientBgs p');
+    },
+    async function testThreeStackedGradientBackgrounds() {
+      testRunner.log('Three stacked gradient layers on one element: should be undefined');
+      await testGetBgColors('.threeStackedGradientBgs p');
+    },
+    async function testStackedSingleStopGradients() {
+      testRunner.log('Stacked single-stop gradient layers: should be 50% grey');
+      await testGetBgColors('.stackedSingleStopGradients p');
+    },
+    async function testNoneOverGradientBackground() {
+      testRunner.log('none over gradient layer: should be black and black');
+      await testGetBgColors('.noneOverGradientBg p');
+    },
+    async function testNoneOverBackgroundImage() {
+      testRunner.log('none over background image layer: should be undefined');
+      await testGetBgColors('.noneOverBackgroundImage p');
+    },
+    async function testGradientOverBackgroundImage() {
+      testRunner.log('Semi-transparent gradient over background image: should be semi-transparent white');
+      await testGetBgColors('.gradientOverBackgroundImage p');
+    },
+    async function testGradientOverNoneOverBackgroundImage() {
+      testRunner.log('Semi-transparent gradient over none over background image: should be semi-transparent white');
+      await testGetBgColors('.gradientOverNoneOverBackgroundImage p');
+    },
+    async function testPartiallyOverlappingGradientOverImage() {
+      testRunner.log('Partially overlapping gradient over background image: should be undefined');
+      await testGetBgColors('.partiallyOverlappingGradientOverImage p');
+    },
+    async function testPartiallyOverlappingTransparentGradientOverImage() {
+      testRunner.log('Partially overlapping transparent gradient over background image: should be undefined');
+      await testGetBgColors('.partiallyOverlappingTransparentGradientOverImage p');
+    },
+    async function testPartiallyOverlappingGradientOverImageElement() {
+      testRunner.log('Partially overlapping gradient element over background image element: should be undefined');
+      await testGetBgColors('.partiallyOverlappingGradientOverImageElement p');
+    },
   ]);
 });

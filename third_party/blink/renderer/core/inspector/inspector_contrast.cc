@@ -25,6 +25,7 @@
 #include "third_party/blink/renderer/core/inspector/inspector_dom_snapshot_agent.h"
 #include "third_party/blink/renderer/core/layout/geometry/physical_rect.h"
 #include "third_party/blink/renderer/core/layout/layout_view.h"
+#include "third_party/blink/renderer/core/style/fill_layer.h"
 #include "third_party/blink/renderer/core/style/style_generated_image.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/stable_sort.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_to_number.h"
@@ -43,7 +44,8 @@ bool NodeIsElementWithLayoutObject(Node* node) {
 }
 
 // Blends the colors from the given gradient with the existing colors.
-void BlendWithColorsFromGradient(cssvalue::CSSGradientValue* gradient,
+// Returns false if blending was aborted because the layers are too complex.
+bool BlendWithColorsFromGradient(cssvalue::CSSGradientValue* gradient,
                                  Vector<Color>& colors,
                                  bool& found_non_transparent_color,
                                  bool& found_opaque_color,
@@ -53,12 +55,17 @@ void BlendWithColorsFromGradient(cssvalue::CSSGradientValue* gradient,
 
   Vector<Color> stop_colors = gradient->GetStopColors(document, style);
   if (colors.empty()) {
+    for (const Color& stop_color : stop_colors) {
+      found_non_transparent_color =
+          found_non_transparent_color || !stop_color.IsFullyTransparent();
+    }
     colors.append_range(stop_colors);
   } else {
     if (colors.size() > 1) {
       // Gradient on gradient is too complicated, bail out.
       colors.clear();
-      return;
+      found_opaque_color = false;
+      return false;
     }
 
     Color existing_color = colors.front();
@@ -71,36 +78,47 @@ void BlendWithColorsFromGradient(cssvalue::CSSGradientValue* gradient,
   }
   found_opaque_color =
       found_opaque_color || gradient->KnownToBeOpaque(document, style);
+  return true;
 }
 
-// Gets the colors from an image style, if one exists and it is a gradient.
+// Gets the colors from background image layers in paint order (bottom to top).
 void AddColorsFromImageStyle(const ComputedStyle& style,
                              const LayoutObject& layout_object,
                              Vector<Color>& colors,
                              bool& found_opaque_color,
                              bool& found_non_transparent_color) {
   const FillLayer& background_layers = style.BackgroundLayers();
-  if (!background_layers.AnyLayerHasImage())
-    return;
-
-  StyleImage* style_image = background_layers.GetImage();
-  // hasImage() does not always indicate that this is non-null
-  if (!style_image)
-    return;
-
-  if (!style_image->IsGeneratedImage()) {
-    // Make no assertions about the colors in non-generated images
-    colors.clear();
-    found_opaque_color = false;
+  if (!background_layers.AnyLayerHasImage()) {
     return;
   }
 
-  StyleGeneratedImage* gen_image = To<StyleGeneratedImage>(style_image);
-  CSSValue* image_css = gen_image->CssValue();
-  if (auto* gradient = DynamicTo<cssvalue::CSSGradientValue>(image_css)) {
-    BlendWithColorsFromGradient(gradient, colors, found_non_transparent_color,
-                                found_opaque_color, layout_object);
-  }
+  bool bailed_out = false;
+  FillLayer::IterateFillLayersInReverseOrder(
+      &background_layers, nullptr, [&](const FillLayer& layer) {
+        if (bailed_out) {
+          return;
+        }
+        StyleImage* style_image = layer.GetImage();
+        if (!style_image) {
+          return;
+        }
+        if (!style_image->IsGeneratedImage()) {
+          // Make no assertions about the colors in non-generated images.
+          colors.clear();
+          found_opaque_color = false;
+          found_non_transparent_color = true;
+          return;
+        }
+        StyleGeneratedImage* gen_image = To<StyleGeneratedImage>(style_image);
+        CSSValue* image_css = gen_image->CssValue();
+        if (auto* gradient = DynamicTo<cssvalue::CSSGradientValue>(image_css)) {
+          if (!BlendWithColorsFromGradient(gradient, colors,
+                                           found_non_transparent_color,
+                                           found_opaque_color, layout_object)) {
+            bailed_out = true;
+          }
+        }
+      });
 }
 
 PhysicalRect GetNodeRect(Node* node) {

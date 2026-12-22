@@ -108,3 +108,43 @@ Running test: testShadowDOM
 Background color in Shadow DOM: should be blue
 {"backgroundColors":["rgb(0, 0, 255)"],"computedFontSize":"16px","computedFontWeight":"400"}
 
+Running test: testStackedGradientBackgrounds
+Stacked gradient layers on one element: should be undefined
+{"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testThreeStackedGradientBackgrounds
+Three stacked gradient layers on one element: should be undefined
+{"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testStackedSingleStopGradients
+Stacked single-stop gradient layers: should be 50% grey
+{"backgroundColors":["rgb(128, 128, 128)"],"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testNoneOverGradientBackground
+none over gradient layer: should be black and black
+{"backgroundColors":["rgb(0, 0, 0)","rgb(0, 0, 0)"],"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testNoneOverBackgroundImage
+none over background image layer: should be undefined
+{"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testGradientOverBackgroundImage
+Semi-transparent gradient over background image: should be semi-transparent white
+{"backgroundColors":["rgba(255, 255, 255, 0.5)","rgba(255, 255, 255, 0.5)"],"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testGradientOverNoneOverBackgroundImage
+Semi-transparent gradient over none over background image: should be semi-transparent white
+{"backgroundColors":["rgba(255, 255, 255, 0.5)","rgba(255, 255, 255, 0.5)"],"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testPartiallyOverlappingGradientOverImage
+Partially overlapping gradient over background image: should be undefined
+{"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testPartiallyOverlappingTransparentGradientOverImage
+Partially overlapping transparent gradient over background image: should be undefined
+{"computedFontSize":"16px","computedFontWeight":"400"}
+
+Running test: testPartiallyOverlappingGradientOverImageElement
+Partially overlapping gradient element over background image element: should be undefined
+{"computedFontSize":"16px","computedFontWeight":"400"}
+
