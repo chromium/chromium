@@ -90,8 +90,10 @@
 #include "components/translate/core/common/language_detection_details.h"
 #include "components/translate/core/common/translate_errors.h"
 #include "components/translate/core/common/translate_features.h"
+#include "content/public/browser/browser_accessibility_state.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/scoped_accessibility_mode.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/result_codes.h"
@@ -5244,6 +5246,16 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
 IN_PROC_BROWSER_TEST_F(ReadAnythingUntrustedPageHandlerTest,
                        OnImageDataRequested_Pdf_ForwardsImageBitmap) {
   base::HistogramTester histogram_tester;
+
+  // Enable Reading mode's accessibility mode before the PDF loads. Otherwise,
+  // if accessibility is already on (e.g. --force-renderer-accessibility), the
+  // mode change from SetUpHandler() rebuilds the PDF accessibility tree with
+  // new node IDs, and the image node ID found below can become stale.
+  std::unique_ptr<content::ScopedAccessibilityMode> scoped_mode =
+      content::BrowserAccessibilityState::GetInstance()
+          ->CreateScopedModeForWebContents(
+              browser()->tab_strip_model()->GetActiveWebContents(),
+              ui::kAXModeWebContentsOnly | ui::AXMode::kHTML);
 
   ASSERT_TRUE(embedded_test_server()->Start());
   content::RenderFrameHost* pdf_content_rfh = LoadPdfAndGetContentFrame(
