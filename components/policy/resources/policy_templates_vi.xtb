@@ -2312,6 +2312,22 @@ Khi bạn đặt chính sách này, người dùng sẽ không thể ghi đè gi
 
 Nếu bạn không đặt chính sách này, thì màn hình bảo vệ quyền riêng tư sẽ tắt lúc ban đầu nhưng người dùng vẫn có thể kiểm soát.</translation>
 <translation id="2413899611035194909">Hiển thị các tuỳ chọn hỗ trợ tiếp cận trong trình đơn ở khay hệ thống của màn hình đăng nhập</translation>
+<translation id="2414296226525933804">Chính sách này kiểm soát việc nội dung trên web chạy nền có bị buộc phải chạy ở
+chế độ ưu tiên nền trước hay không.
+
+Theo mặc định, trình duyệt sẽ tối ưu hoá tài nguyên bằng cách giảm mức độ ưu tiên của nội dung trong
+các thẻ chạy nền. Nếu bạn bật chính sách này, hành vi đó sẽ được ghi đè, khiến
+các thẻ chạy nền được lên lịch giống như thẻ đang hoạt động.
+
+Lưu ý rằng việc buộc nội dung chạy nền chạy ở chế độ ưu tiên nền trước có thể
+ảnh hưởng đôi chút đến khả năng phản hồi của thẻ đang hoạt động.
+
+Nếu bạn đặt chính sách này thành Enabled (Bật), tất cả nội dung trên web sẽ chạy ở chế độ ưu tiên nền trước
+bất kể trạng thái hiển thị của nội dung.
+
+Nếu bạn đặt thành Disabled (Tắt) hoặc không đặt chính sách này, trình duyệt sẽ xác định mức độ ưu tiên
+dựa trên suy đoán tiêu chuẩn (ví dụ: giảm mức độ ưu tiên của nội dung không
+hiển thị, không phát âm thanh, không tham gia cuộc gọi video…).</translation>
 <translation id="2414712434655365347">Định cấu hình tính năng Chèn tiêu đề HTTP cho các mẫu URL cụ thể</translation>
 <translation id="2415715982424988916">Khám phá (được hỗ trợ kể từ phiên bản 91)</translation>
 <translation id="2420958105721932612">Chỉ định cách cài đặt một ứng dụng. AVAILABLE: Ứng dụng không được cài đặt tự động, nhưng người dùng có thể cài đặt. Đây là giá trị mặc định nếu bạn không chỉ định chính sách này. FORCE_INSTALLED: Ứng dụng được cài đặt tự động và người dùng không thể gỡ cài đặt. BLOCKED: Ứng dụng bị chặn và không cài đặt được. Nếu ứng dụng đã được cài đặt theo chính sách trước đó, thì ứng dụng sẽ bị gỡ cài đặt.</translation>
