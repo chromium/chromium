@@ -600,6 +600,8 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
   if ([self
           isRunningTest:@selector(testEphemeralAssistantClosesOnNavigation)] ||
       [self isRunningTest:@selector(testEphemeralAssistantClosesOnReload)] ||
+      [self isRunningTest:@selector(
+                              testEphemeralAssistantStaysOpenOnBackground)] ||
       [self isRunningTest:
                 @selector(
                     testEphemeralAssistantStaysOpenOnSameDocumentNavigation)] ||
@@ -2335,6 +2337,30 @@ void ExpectTotalHistogramCount(std::string_view histogram, int expectedCount) {
       kAssistantAimEphemeralPreservedEventHistogram,
       static_cast<int>(
           AssistantAimEphemeralPreservedEvent::kSameDocumentNavigation),
+      1);
+  ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
+}
+
+// Tests that backgrounding and foregrounding the app keeps the assistant open
+// and records `kAppBackgrounded` without terminating the session when
+// `kEphemeralBottomSheet` is enabled.
+- (void)testEphemeralAssistantStaysOpenOnBackground {
+  [self setupHistogramTester];
+  OpenCoBrowse(self.defaultURL);
+  AssistantContainerDetent initialDetent = [self defaultExpandedDetent];
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:CloseButton()];
+  WaitForDetent(initialDetent);
+
+  [[AppLaunchManager sharedManager] backgroundAndForegroundApp];
+
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:grey_allOf(CloseButton(),
+                                                     grey_sufficientlyVisible(),
+                                                     nil)];
+  WaitForDetent(initialDetent);
+  ExpectUniqueHistogramSample(
+      kAssistantAimEphemeralPreservedEventHistogram,
+      static_cast<int>(AssistantAimEphemeralPreservedEvent::kAppBackgrounded),
       1);
   ExpectTotalHistogramCount(kAssistantAimDismissalReasonHistogram, 0);
 }
