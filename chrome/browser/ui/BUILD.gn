@@ -2325,6 +2325,8 @@ if (toolkit_views) {
       "//content/public/browser",
       "//content/public/common",
       "//content/test:test_support",
+      "//net:test_support",
+      "//ui/base",
       "//ui/views",
     ]
   }
