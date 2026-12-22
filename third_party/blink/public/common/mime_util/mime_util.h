@@ -6,6 +6,7 @@
 #define THIRD_PARTY_BLINK_PUBLIC_COMMON_MIME_UTIL_MIME_UTIL_H_
 
 #include <string_view>
+#include <vector>
 
 #include "third_party/blink/public/common/common_export.h"
 
@@ -26,6 +27,9 @@ bool BLINK_COMMON_EXPORT IsSVGMimeType(std::string_view mime_type);
 
 // Convenience function.
 bool BLINK_COMMON_EXPORT IsSupportedMimeType(std::string_view mime_type);
+
+// Returns the list of supported image MIME types.
+BLINK_COMMON_EXPORT std::vector<std::string_view> GetSupportedImageMimeTypes();
 
 }  // namespace blink
 

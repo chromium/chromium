@@ -12,6 +12,7 @@
 #include "base/android/jni_bytebuffer.h"
 #include "base/android/jni_string.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
@@ -24,11 +25,13 @@
 #include "content/browser/renderer_host/render_widget_host_impl.h"
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/common/features.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/common/content_features.h"
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
+#include "third_party/blink/public/common/mime_util/mime_util.h"
 #include "third_party/blink/public/mojom/input/ime_host.mojom.h"
 #include "third_party/blink/public/mojom/input/stylus_writing_gesture.mojom.h"
 #include "third_party/blink/public/platform/web_text_input_type.h"
@@ -40,7 +43,6 @@
 using base::android::AppendJavaStringArrayToStringVector;
 using base::android::ConvertJavaStringToUTF16;
 using base::android::ConvertUTF16ToJavaString;
-using base::android::ToJavaArrayOfStrings;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
@@ -568,13 +570,16 @@ ScopedJavaLocalRef<jobjectArray> ImeAdapterAndroid::GetSupportedMimeTypes(
     return ScopedJavaLocalRef<jobjectArray>();
   }
 
-  std::vector<std::string> supported_mime_types;
-
-  if (render_frame_host->has_focused_richly_editable_element()) {
-    supported_mime_types.push_back("image/*");
+  if (!render_frame_host->has_focused_richly_editable_element()) {
+    return jni_zero::NewStringArray(env, 0);
   }
 
-  return ToJavaArrayOfStrings(env, supported_mime_types);
+  if (base::FeatureList::IsEnabled(
+          features::kAndroidImeSupportedImageMimeTypes)) {
+    return jni_zero::NewStringArray(env, blink::GetSupportedImageMimeTypes());
+  }
+
+  return jni_zero::NewStringArray(env, {"image/*"});
 }
 
 void ImeAdapterAndroid::SetEditableSelectionOffsets(JNIEnv*,

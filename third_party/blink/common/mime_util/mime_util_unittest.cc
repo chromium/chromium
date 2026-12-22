@@ -4,10 +4,14 @@
 
 #include "third_party/blink/public/common/mime_util/mime_util.h"
 
+#include <string_view>
+#include <vector>
+
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "media/media_buildflags.h"
 #include "net/base/mime_util.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/buildflags.h"
 #include "third_party/blink/public/common/features.h"
@@ -141,6 +145,27 @@ TEST(MimeUtilTest, LookupTypes) {
   EXPECT_FALSE(IsSupportedMimeType("Application/X-JSON"));
   EXPECT_FALSE(IsSupportedNonImageMimeType("application/vnd.doc;x=y+json"));
   EXPECT_FALSE(IsSupportedNonImageMimeType("Application/VND.DOC;X=Y+JSON"));
+}
+
+TEST(MimeUtilTest, GetSupportedImageMimeTypes) {
+  const std::vector<std::string_view> mime_types = GetSupportedImageMimeTypes();
+  EXPECT_THAT(mime_types, testing::Not(testing::IsEmpty()));
+  for (std::string_view mime_type : mime_types) {
+    EXPECT_TRUE(IsSupportedImageMimeType(mime_type)) << mime_type;
+  }
+
+  EXPECT_THAT(mime_types, testing::Contains("image/png"));
+  EXPECT_THAT(mime_types, testing::Contains("image/jpeg"));
+  EXPECT_THAT(mime_types, testing::Contains("image/gif"));
+  EXPECT_THAT(mime_types, testing::Contains("image/webp"));
+  EXPECT_THAT(mime_types, testing::Not(testing::Contains("image/*")));
+  EXPECT_THAT(mime_types, testing::Not(testing::Contains("image/heif")));
+  EXPECT_THAT(mime_types, testing::Not(testing::Contains("image/heic")));
+#if BUILDFLAG(ENABLE_DAV1D_DECODER)
+  EXPECT_THAT(mime_types, testing::Contains("image/avif"));
+#else
+  EXPECT_THAT(mime_types, testing::Not(testing::Contains("image/avif")));
+#endif
 }
 
 TEST(MimeUtilTest, StructuredJsonMimeTypes) {

@@ -16,6 +16,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
+import android.content.ClipDescription;
 import android.os.Handler;
 import android.view.KeyCharacterMap;
 import android.view.View;
@@ -420,6 +421,21 @@ public class ThreadedInputConnectionTest {
 
         // Now clear the focused frame and reset again.
         when(mImeAdapter.getFocusedFrameId()).thenReturn(null);
+        mConnection.resetOnUiThread();
+
+        assertFalse(mConnection.commitContent(mInputContentInfo, 0, null));
+    }
+
+    @Test
+    @Feature({"TextInput"})
+    @EnableFeatures(ContentFeatures.ANDROID_MEDIA_INSERTION)
+    public void testCommitContent_RejectsUnsupportedMimeType() {
+        GlobalRenderFrameHostId frameId = new GlobalRenderFrameHostId(1, 2);
+        when(mImeAdapter.getFocusedFrameId()).thenReturn(frameId);
+        when(mImeAdapter.getSupportedMimeTypes())
+                .thenReturn(new String[] {"image/png", "image/jpeg", "image/gif", "image/webp"});
+        when(mInputContentInfo.getDescription())
+                .thenReturn(new ClipDescription("image", new String[] {"image/heif"}));
         mConnection.resetOnUiThread();
 
         assertFalse(mConnection.commitContent(mInputContentInfo, 0, null));

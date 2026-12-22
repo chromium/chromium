@@ -8,6 +8,7 @@
 
 #include <string_view>
 #include <unordered_set>
+#include <vector>
 
 #include "base/containers/fixed_flat_set.h"
 #include "base/feature_list.h"
@@ -184,6 +185,17 @@ bool IsSupportedMimeType(std::string_view mime_type) {
                            base::CompareCase::INSENSITIVE_ASCII) &&
           IsSupportedImageMimeType(mime_type)) ||
          IsSupportedNonImageMimeType(mime_type);
+}
+
+std::vector<std::string_view> GetSupportedImageMimeTypes() {
+  std::vector<std::string_view> mime_types(kSupportedImageTypes.begin(),
+                                           kSupportedImageTypes.end());
+#if BUILDFLAG(ENABLE_JXL_DECODER)
+  if (base::FeatureList::IsEnabled(features::kJXLImageFormat)) {
+    mime_types.push_back("image/jxl");
+  }
+#endif
+  return mime_types;
 }
 
 }  // namespace blink

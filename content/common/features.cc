@@ -49,6 +49,12 @@ BASE_FEATURE(kAncestorThrottleEvaluateRedirectSource,
 BASE_FEATURE(kAndroidDesktopStyleScrollbars, base::FEATURE_ENABLED_BY_DEFAULT);
 
 #if BUILDFLAG(IS_ANDROID)
+// When enabled, advertises Blink's supported image MIME types to Android IMEs
+// instead of "image/*" so IMEs transcode unsupported formats such as HEIF.
+// Kill switch for crbug.com/593905277.
+BASE_FEATURE(kAndroidImeSupportedImageMimeTypes,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // Restarts input before showing the keyboard when a previous restartInput()
 // was skipped while the keyboard was hidden. Kill switch for b/500230096.
 BASE_FEATURE(kAndroidRestartInputAfterHiddenStateUpdate,

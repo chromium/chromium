@@ -25,6 +25,10 @@ CONTENT_EXPORT BASE_DECLARE_FEATURE(kAllowKeyDownInKeyPressListeners);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kAncestorThrottleEvaluateRedirectSource);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kAndroidDesktopStyleScrollbars);
 #if BUILDFLAG(IS_ANDROID)
+// When enabled, advertises Blink's supported image MIME types to Android IMEs
+// instead of "image/*" so IMEs transcode unsupported formats such as HEIF.
+CONTENT_EXPORT BASE_DECLARE_FEATURE(kAndroidImeSupportedImageMimeTypes);
+
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kAndroidRestartInputAfterHiddenStateUpdate);
 CONTENT_EXPORT BASE_DECLARE_FEATURE(kAndroidSpeechRecognitionInProcessAudio);
 #endif  // BUILDFLAG(IS_ANDROID)
