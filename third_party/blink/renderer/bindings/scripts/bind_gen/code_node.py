@@ -85,51 +85,6 @@ class CodeNode(Renderable):
     See also |SymbolScopeNode| and |SymbolNode|.
     """
 
-    class _RenderState(object):
-        """
-        Represents a set of per-render states.  Every call to CodeNode.render
-        resets all the per-render states.
-        """
-
-        def __init__(self):
-            # Set of SymbolNodes that are defined at this point of rendering.
-            # Used to determine whether a certain symbol is already defined by
-            # this point of rendering.
-            self.defined_code_symbols = set()
-
-            # List of SymbolNodes that are not yet defined at this point of
-            # rendering.  SymbolNodes are accumulated in order of their first
-            # appearance.  The order affects the insertion order of
-            # SymbolDefinitionNodes.
-            self.undefined_code_symbols = []
-
-            # Dict from a SymbolNode to a set of tuples of SymbolScopeNodes
-            # where the symbol was used.
-            #
-            # For example, given a code symbol |x|, the following code
-            # structure:
-            #   {  // Scope1
-            #     {  // Scope2A
-            #       {  // Scope3
-            #         x;          // [1]
-            #       }
-            #       x;            // [2]
-            #     }
-            #     x;              // [3]
-            #     {  // Scope2B
-            #       x;            // [4]
-            #     }
-            #     x;              // [5]
-            #   }
-            # is translated into an entry of the dict below:
-            #   set([
-            #     (Scope1),                   # [3], [5]
-            #     (Scope1, Scope2A),          # [2]
-            #     (Scope1, Scope2A, Scope3),  # [1]
-            #     (Scope1, Scope2B),          # [4]
-            #   ])
-            self.symbol_to_scope_chains = {}
-
     _gensym_seq_id = 0
 
     @classmethod
@@ -189,8 +144,10 @@ class CodeNode(Renderable):
 
         self._renderer = None  # MakoRenderer
 
-        self._render_state = CodeNode._RenderState()
-        self._is_rendering = False
+        # Lazily allocated dict from a SymbolNode to a set of tuples of
+        # SymbolScopeNodes where the symbol was used during the current or
+        # previous render pass.
+        self._symbol_to_scope_chains = None
 
         if template_vars:
             self.add_template_vars(template_vars)
@@ -221,17 +178,12 @@ class CodeNode(Renderable):
         not only to this object but also other related objects, the resulting
         text may change on each invocation.
         """
-        last_render_state = self._render_state
-        self._render_state = CodeNode._RenderState()
-        self._is_rendering = True
+        last_symbol_to_scope_chains = self._symbol_to_scope_chains
+        self._symbol_to_scope_chains = None
 
-        try:
-            self._render(renderer=renderer, last_render_state=last_render_state)
-            if CodeGenTracing.is_enabled():
-                if self._cg_tracing_caller_callframe:
-                    renderer.render_text(str(self._cg_tracing_caller_callframe))
-        finally:
-            self._is_rendering = False
+        self._render(renderer, last_symbol_to_scope_chains)
+        if self._cg_tracing_caller_callframe and CodeGenTracing.is_enabled():
+            renderer.render_text(str(self._cg_tracing_caller_callframe))
 
         if self._accumulate_requests:
             accumulator = self.accumulator
@@ -240,7 +192,7 @@ class CodeNode(Renderable):
                 request(accumulator)
             self._accumulate_requests = None
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         """
         Renders this CodeNode object as a text string and also propagates
         updates to related CodeNode objects.
@@ -423,16 +375,6 @@ class CodeNode(Renderable):
         assert self._renderer is None
         self._renderer = renderer
 
-    @property
-    def current_render_state(self):
-        assert self._is_rendering
-        return self._render_state
-
-    @property
-    def last_render_state(self):
-        assert not self._is_rendering
-        return self._render_state
-
     def capture_caller_for_tracing(self):
         """Captures the caller function information for a debugging purpose."""
         assert not self._cg_tracing_caller_callframe
@@ -445,7 +387,7 @@ class EmptyNode(CodeNode):
     def __init__(self):
         CodeNode.__init__(self)
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         pass
 
 
@@ -461,7 +403,7 @@ class LiteralNode(CodeNode):
 
         self._literal_text = literal_text
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         renderer.push_caller(self)
         try:
             renderer.render_text(str(self._literal_text))
@@ -598,7 +540,7 @@ class CompositeNode(CodeNode):
             None if uses_outer_vars else composite_vars
         )
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         if self._composite_template_vars is None:
             # Overlay this node's placeholder bindings onto the inherited
             # template variables only for this node's own template evaluation.
@@ -655,7 +597,7 @@ class ListNode(CodeNode):
     def __len__(self):
         return len(self._element_nodes)
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         renderer.push_caller(self)
         try:
             if self._element_nodes:
@@ -745,15 +687,13 @@ class SequenceNode(ListNode):
 
         self._to_be_removed = []
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         if self._to_be_removed:
             for node in self._to_be_removed:
                 self.remove(node)
             self._to_be_removed = []
 
-        super(SequenceNode, self)._render(
-            renderer=renderer, last_render_state=last_render_state
-        )
+        super(SequenceNode, self)._render(renderer, last_symbol_to_scope_chains)
 
     def schedule_to_remove(self, node):
         """Schedules a task to remove the |node| in the next rendering cycle."""
@@ -788,29 +728,43 @@ class SymbolScopeNode(SequenceNode):
         self._likeliness = Likeliness.ALWAYS
         self._registered_code_symbols = set()
         self._referenced_code_symbols = set()
+        # Set of SymbolNodes defined so far during the current render pass.
+        self._defined_code_symbols = set()
+        # List of SymbolNodes seen undefined during the current render pass,
+        # accumulated in order of first appearance (which determines
+        # SymbolDefinitionNode insertion order).
+        self._undefined_code_symbols = []
 
-    def _render(self, renderer, last_render_state):
-        for symbol_node in last_render_state.undefined_code_symbols:
+    def _render(self, renderer, last_symbol_to_scope_chains):
+        last_undefined = self._undefined_code_symbols
+        self._defined_code_symbols = set()
+        self._undefined_code_symbols = []
+
+        for symbol_node in last_undefined:
             assert self.is_code_symbol_registered(symbol_node)
             self._referenced_code_symbols.add(symbol_node)
             if not self.is_code_symbol_defined(symbol_node):
-                self._insert_symbol_definition(symbol_node, last_render_state)
+                self._insert_symbol_definition(
+                    symbol_node, last_symbol_to_scope_chains
+                )
 
         renderer.push_scope(self)
         try:
             super(SymbolScopeNode, self)._render(
-                renderer=renderer, last_render_state=last_render_state
+                renderer, last_symbol_to_scope_chains
             )
         finally:
             renderer.pop_scope()
 
-        if self.current_render_state.undefined_code_symbols:
+        if self._undefined_code_symbols:
             renderer.invalidate_rendering_result()
 
-    def _likeliness_at(self, symbol_node, render_state):
+    def _likeliness_at(self, symbol_node, symbol_to_scope_chains):
         # Returns the highest likeliness with which |symbol_node| was used
-        # inside the node owning |render_state|, relative to |self|.
-        scope_chains = render_state.symbol_to_scope_chains.get(symbol_node)
+        # inside the node owning |symbol_to_scope_chains|, relative to |self|.
+        if symbol_to_scope_chains is None:
+            return Likeliness.NEVER
+        scope_chains = symbol_to_scope_chains.get(symbol_node)
         if not scope_chains:
             return Likeliness.NEVER
 
@@ -841,7 +795,7 @@ class SymbolScopeNode(SequenceNode):
                 if self._insert_before_threshold(node, symbol_node, threshold):
                     return True
             elif (
-                self._likeliness_at(symbol_node, node.last_render_state)
+                self._likeliness_at(symbol_node, node._symbol_to_scope_chains)
                 >= threshold
             ):
                 sequence_node.insert(
@@ -850,8 +804,12 @@ class SymbolScopeNode(SequenceNode):
                 return True
         return False
 
-    def _insert_symbol_definition(self, symbol_node, last_render_state):
-        scope_chains = last_render_state.symbol_to_scope_chains.get(symbol_node)
+    def _insert_symbol_definition(
+        self, symbol_node, last_symbol_to_scope_chains
+    ):
+        if last_symbol_to_scope_chains is None:
+            return
+        scope_chains = last_symbol_to_scope_chains.get(symbol_node)
         if not scope_chains:
             return
 
@@ -961,7 +919,7 @@ class SymbolScopeNode(SequenceNode):
         """
         assert isinstance(symbol_node, SymbolNode)
 
-        if symbol_node in self.current_render_state.defined_code_symbols:
+        if symbol_node in self._defined_code_symbols:
             return True
 
         outer = self.outer_scope()
@@ -972,14 +930,13 @@ class SymbolScopeNode(SequenceNode):
     def on_code_symbol_defined(self, symbol_node):
         """Receives a report that a symbol gets defined."""
         assert isinstance(symbol_node, SymbolNode)
-        self.current_render_state.defined_code_symbols.add(symbol_node)
+        self._defined_code_symbols.add(symbol_node)
 
     def on_undefined_code_symbol_found(self, symbol_node):
         """Receives a report of use of an undefined symbol node."""
         assert isinstance(symbol_node, SymbolNode)
-        state = self.current_render_state
-        if symbol_node not in state.undefined_code_symbols:
-            state.undefined_code_symbols.append(symbol_node)
+        if symbol_node not in self._undefined_code_symbols:
+            self._undefined_code_symbols.append(symbol_node)
 
 
 class SymbolNode(CodeNode):
@@ -1040,7 +997,7 @@ class SymbolNode(CodeNode):
 
             self._definition_constructor = definition_constructor
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         self._request_symbol_definition(renderer)
 
         renderer.render_text(self.name)
@@ -1062,12 +1019,15 @@ class SymbolNode(CodeNode):
         # _insert_symbol_definition() inspects these sets on each scope and its
         # child nodes to choose where to place the definition.
         for caller in reversed(renderer.caller_stack):
-            chains = caller._render_state.symbol_to_scope_chains
-            scope_set = chains.get(self)
-            if scope_set is None:
-                chains[self] = {symbol_scope_chain}
+            chains = caller._symbol_to_scope_chains
+            if chains is None:
+                caller._symbol_to_scope_chains = {self: {symbol_scope_chain}}
             else:
-                scope_set.add(symbol_scope_chain)
+                scope_set = chains.get(self)
+                if scope_set is None:
+                    chains[self] = {symbol_scope_chain}
+                else:
+                    scope_set.add(symbol_scope_chain)
             if caller is outer:
                 break
 
@@ -1075,7 +1035,7 @@ class SymbolNode(CodeNode):
         # scope during this pass. Walk the chain directly to avoid recursive
         # is_code_symbol_defined() calls.
         for scope in reversed(symbol_scope_chain):
-            if self in scope._render_state.defined_code_symbols:
+            if self in scope._defined_code_symbols:
                 return
 
         # Otherwise, mark this symbol as undefined in every enclosing scope up
@@ -1113,10 +1073,10 @@ class SymbolDefinitionNode(SequenceNode):
 
         self._symbol_node = symbol_node
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         symbol_node = self._symbol_node
         for scope in reversed(renderer.scope_chain):
-            if symbol_node in scope._render_state.defined_code_symbols:
+            if symbol_node in scope._defined_code_symbols:
                 assert isinstance(self._outer, SequenceNode)
                 self._outer.schedule_to_remove(self)
                 self._outer.skip_separator()
@@ -1125,7 +1085,7 @@ class SymbolDefinitionNode(SequenceNode):
         renderer.scope_chain[-1].on_code_symbol_defined(symbol_node)
 
         super(SymbolDefinitionNode, self)._render(
-            renderer=renderer, last_render_state=last_render_state
+            renderer, last_symbol_to_scope_chains
         )
 
     @property
@@ -1164,7 +1124,7 @@ class WeakDependencyNode(CodeNode):
         # SymbolNodes that already turned into strong references.
         self._strong_dep_symbol_nodes = []
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         renderer.push_caller(self)
         try:
             self._render_internal(renderer)
@@ -1259,7 +1219,7 @@ class SymbolSensitiveSelectionNode(CodeNode):
         for choice in self._choices:
             choice.code_node.set_outer(self)
 
-    def _render(self, renderer, last_render_state):
+    def _render(self, renderer, last_symbol_to_scope_chains):
         renderer.push_caller(self)
         try:
             self._render_internal(renderer)
