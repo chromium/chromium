@@ -170,9 +170,8 @@ source_set("core") {
       "android_private_key_factory.cc",
     ]
 
-    deps += [
+    public_deps += [
       "//components/enterprise/client_certificates/android/browser_binding",
-      "//third_party/jni_zero",
     ]
   }
 

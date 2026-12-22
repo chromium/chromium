@@ -296,6 +296,7 @@ source_set("browser") {
 
   public_deps = [
     "//android_webview:browser_jni_headers",
+    "//components/embedder_support/android:web_contents_delegate",
     "//content/public/android:content_public_browser_jni",
   ]
 
@@ -327,7 +328,6 @@ source_set("browser") {
     "//components/embedder_support:user_agent",
     "//components/embedder_support/android:context_menu",
     "//components/embedder_support/android:util",
-    "//components/embedder_support/android:web_contents_delegate",
     "//components/embedder_support/origin_trials",
     "//components/favicon_base",
     "//components/google/core/common",

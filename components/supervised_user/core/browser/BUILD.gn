@@ -40,7 +40,7 @@ source_set("test_support") {
     "//services/network:test_support",
   ]
   if (is_android) {
-    deps += [ "//components/supervised_user/core/browser/android" ]
+    public_deps = [ "//components/supervised_user/core/browser/android" ]
   }
 }
 

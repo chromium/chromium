@@ -724,6 +724,7 @@ if (is_android) {
       "//chrome/browser/tab_ui/android:jni_headers",
       "//chrome/browser/ui/android/toolbar:jni_headers",
       "//chrome/browser/ui/tabs/alert:tab_alert",
+      "//components/embedder_support/android:web_contents_delegate",
       "//content/public/android:content_public_browser_jni",
       "//ui/gl:surface_jni_headers",
     ]
@@ -942,7 +943,6 @@ if (is_android) {
       "//components/embedder_support/android:context_menu",
       "//components/embedder_support/android:simple_factory_key",
       "//components/embedder_support/android:util",
-      "//components/embedder_support/android:web_contents_delegate",
       "//components/endpoint_fetcher",
       "//components/enterprise/browser/reporting/android:jni_headers",
       "//components/enterprise/browser/reporting/android:signals_reporting_scheduler",

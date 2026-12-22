@@ -91,13 +91,12 @@ static_library("browser") {
       "ads_blocked_message_delegate.cc",
       "ads_blocked_message_delegate.h",
     ]
+    public_deps += [ "//components/subresource_filter/android" ]
     deps += [
       "//components/messages/android",
       "//components/messages/android:feature_flags",
       "//components/resources:android_resources",
       "//components/strings:components_strings_grit",
-      "//components/subresource_filter/android",
-      "//components/subresource_filter/android:subresource_filter_jni_headers",
     ]
   }
 }

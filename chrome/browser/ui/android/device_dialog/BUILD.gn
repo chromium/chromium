@@ -15,13 +15,13 @@ source_set("device_dialog") {
     "usb_chooser_dialog_android.cc",
     "usb_chooser_dialog_android.h",
   ]
+  public_deps = [ "//components/permissions" ]
   deps = [
     "//base",
     "//chrome/android:chrome_jni_headers",
     "//chrome/browser/profiles",
     "//chrome/browser/ssl",
     "//chrome/common",
-    "//components/permissions",
     "//components/security_state/content",
     "//components/security_state/core",
     "//components/url_formatter",

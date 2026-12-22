@@ -17,6 +17,7 @@ source_set("segmentation_internals") {
     "segmentation_internals_ui.cc",
     "segmentation_internals_ui.h",
   ]
+  public_deps = [ "//components/segmentation_platform/public" ]
   deps = [
     ":mojo_bindings",
     "//base",
@@ -25,7 +26,6 @@ source_set("segmentation_internals") {
     "//chrome/browser/segmentation_platform",
     "//chrome/common",
     "//components/optimization_guide/core",
-    "//components/segmentation_platform/public",
     "//content/public/browser",
     "//mojo/public/cpp/bindings",
     "//ui/webui",

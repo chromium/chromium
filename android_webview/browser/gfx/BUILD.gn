@@ -64,13 +64,15 @@ source_set("gfx") {
     "viz_compositor_thread_runner_webview.h",
   ]
 
-  public_deps = [ "//android_webview:browser_jni_headers" ]
+  public_deps = [
+    "//android_webview:browser_jni_headers",
+    "//components/viz/service",
+  ]
 
   deps = [
     "//android_webview/common",
     "//android_webview/public",
     "//base",
-    "//components/viz/service",
     "//components/viz/service/main",
     "//content/public/browser",
     "//gpu/command_buffer/client:gles2_implementation",

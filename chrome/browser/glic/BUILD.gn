@@ -983,6 +983,9 @@ source_set("impl") {
       "widget/glic_side_panel_ui_android.h",
     ]
 
+    public_deps +=
+        [ "//components/embedder_support/android:web_contents_delegate" ]
+
     deps += [
       "//chrome/browser/android:variations_session",
       "//chrome/browser/context_sharing/tab_bottom_sheet/android",
@@ -992,7 +995,6 @@ source_set("impl") {
       "//chrome/browser/ui/android/tab_model",
       "//chrome/browser/ui/side_panel",
       "//chrome/browser/ui/side_panel/android",
-      "//components/embedder_support/android:web_contents_delegate",
       "//components/password_manager/core/browser/features:password_features",
       "//ui/android",
     ]

@@ -99,8 +99,9 @@ source_set("test_support") {
     "testing/mock_segmentation_platform_service.h",
   ]
 
+  public_deps = [ ":public" ]
+
   deps = [
-    ":public",
     "//base",
     "//components/segmentation_platform/embedder/default_model",
     "//testing/gmock",
