@@ -15,6 +15,9 @@
 #include "components/services/app_service/public/cpp/intent_filter.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include <optional>
+#include <string_view>
+
 #include "chromeos/ash/experiences/arc/mojom/intent_helper.mojom-forward.h"
 
 namespace arc {
@@ -110,6 +113,17 @@ std::string CreateLaunchIntent(const std::string& package_name,
 arc::IntentFilter ConvertAppServiceToArcIntentFilter(
     const std::string& package_name,
     const apps::IntentFilterPtr& intent_filter);
+
+// Canonicalizes and validates an untrusted UTF-8 ARC HTTP/HTTPS authority host.
+// Rejects invalid UTF-8 (including surrogate code points and non-characters),
+// ASCII control characters, malformed host strings, and wildcards without a
+// valid eTLD+1. When `is_wildcard` is true, `host` must begin with the leading
+// `'.'` produced after `arc::IntentFilter::AuthorityEntry` strips `'*'`.
+// Returns a canonical lowercase ASCII host (preserving the leading `'.'` if
+// and only if `is_wildcard` is true), or `std::nullopt` if invalid or overly
+// broad.
+std::optional<std::string> CanonicalizeArcHttpHost(std::string_view host,
+                                                   bool is_wildcard);
 
 // Create App Service intent filter from ARC intent filter, could return
 // nullptr if the intent filter from ARC is not valid.

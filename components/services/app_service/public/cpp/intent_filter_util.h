@@ -41,8 +41,19 @@ bool FiltersHaveOverlap(const apps::IntentFilterPtr& filter1,
 // Upgrade the filter to contain action view.
 void UpgradeFilter(apps::IntentFilterPtr& filter);
 
+// Returns true if `condition_value` represents a valid `host[:port]` authority
+// for an HTTP/HTTPS supported link: a non-empty canonical lowercase ASCII host
+// (compliant domain name, canonical dotted-quad IPv4, or canonical bracketed
+// IPv6), an optional canonical decimal port in `0..65535` (no leading zeros),
+// and either `kLiteral` (no leading or trailing `.`) or `kSuffix` (a non-IP
+// domain with a leading `.` that is not an ICANN public suffix and has no
+// trailing `.`).
+bool IsValidSupportedLinkAuthority(const apps::ConditionValue& condition_value);
+
 // Checks if the `intent_filter` is a supported link for `app_id`, i.e. it has
-// the "view" action, a http or https scheme, and at least one host and pattern.
+// the "view" action, an http or https scheme, at least one authority condition
+// where every value is a valid non-empty literal or suffix host, and at least
+// one path pattern.
 bool IsSupportedLinkForApp(const std::string& app_id,
                            const apps::IntentFilterPtr& intent_filter);
 

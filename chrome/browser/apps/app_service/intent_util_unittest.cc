@@ -34,6 +34,9 @@
 #include "url/gurl.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include <optional>
+#include <string_view>
+
 #include "chromeos/ash/experiences/arc/mojom/intent_common.mojom.h"
 #include "chromeos/ash/experiences/arc/mojom/intent_helper.mojom.h"
 #include "extensions/common/extension.h"
@@ -793,5 +796,313 @@ TEST_F(IntentUtilsTest, ConvertArcIntentFilter_ReturnskFile) {
       ASSERT_EQ(condition->condition_values[0]->value, mime_type);
     }
   }
+}
+
+TEST_F(IntentUtilsTest, CanonicalizeArcHttpHost_ValidAndRejected) {
+  // Valid literal hosts.
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("example.com", false),
+            "example.com");
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("EXAMPLE.COM", false),
+            "example.com");
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("localhost", false),
+            "localhost");
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("127.0.0.1", false),
+            "127.0.0.1");
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("bücher.example", false),
+            "xn--bcher-kva.example");
+
+  // Valid wildcard hosts (post-AuthorityEntry stripping of leading '*').
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".example.com", true),
+            ".example.com");
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".sub.example.com", true),
+            ".sub.example.com");
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".EXAMPLE.COM", true),
+            ".example.com");
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".bücher.example", true),
+            ".xn--bcher-kva.example");
+
+  // Rejected wildcard hosts.
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".com", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".co.uk", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".appspot.com", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".рф", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".com.", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("foo.com", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("..example.com", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".a..com", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".127.0.0.1", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".[::1]", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".%63om", true), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".\u3002com", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".\uff0563om", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".exa\uff056dple.com", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("*example.com", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".*example.com", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".\xff\xfe.example.com", true),
+            std::nullopt);
+  EXPECT_EQ(
+      apps_util::CanonicalizeArcHttpHost(".\xed\xa0\x80.example.com", true),
+      std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(
+                std::string_view(".a\0b.example.com", 16), true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".a\x01.example.com", true),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".a\x7f.example.com", true),
+            std::nullopt);
+
+  // Rejected literal hosts.
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("", false), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(".example.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("..example.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("foo..bar.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("example.com.", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("example.com\u3002", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("12345", false), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("0177.0.0.1", false),
+            std::nullopt);
+  EXPECT_EQ(
+      apps_util::CanonicalizeArcHttpHost("accounts.google.com:443", false),
+      std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(":443", false), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("[::1]", false), std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("user@evil.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("evil.com/x", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("evil.com?q", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("evil.com#f", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("evil.com\\x", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("foo!bar.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("example .com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("example\t.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("exa%6dple.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("exa\uff056dple.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("exa\ufe6a6dple.com", false),
+            std::nullopt);
+  EXPECT_EQ(
+      apps_util::CanonicalizeArcHttpHost("accounts\uff052egoogle.com", false),
+      std::nullopt);
+  EXPECT_EQ(
+      apps_util::CanonicalizeArcHttpHost("b\u00fccher\uff056d.example", false),
+      std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("*example.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("\xff\xfe.example.com", false),
+            std::nullopt);
+  EXPECT_EQ(
+      apps_util::CanonicalizeArcHttpHost("\xed\xa0\x80.example.com", false),
+      std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("\ufffe.example.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost(
+                std::string_view("a\0b.example.com", 15), false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("a\x01.example.com", false),
+            std::nullopt);
+  EXPECT_EQ(apps_util::CanonicalizeArcHttpHost("a\x7f.example.com", false),
+            std::nullopt);
+}
+
+TEST_F(IntentUtilsTest, ConvertArcIntentFilter_RejectsInvalidHttpAuthorities) {
+  constexpr char kPackageName[] = "com.foo.bar";
+
+  // Wildcard and overly broad authorities alone must return nullptr rather than
+  // degrading into a scheme-only browser filter.
+  for (const char* bad_host : {"*",
+                               "*.",
+                               "*.com",
+                               "*.co.uk",
+                               "*.appspot.com",
+                               "*.com.",
+                               "*foo.com",
+                               "..example.com",
+                               "*..example.com",
+                               "*.127.0.0.1",
+                               "*.%63om",
+                               "**example.com",
+                               "",
+                               ".example.com",
+                               "example.com.",
+                               "example.com\u3002",
+                               "12345",
+                               "0177.0.0.1",
+                               "accounts.google.com:443",
+                               ":443",
+                               "user@evil.com",
+                               "evil.com/x",
+                               "evil.com?q",
+                               "evil.com#f",
+                               "evil.com\\x",
+                               "example .com",
+                               "exa%6dple.com"}) {
+    std::vector<arc::IntentFilter::AuthorityEntry> authorities;
+    authorities.emplace_back(bad_host, 0);
+    arc::IntentFilter arc_filter(kPackageName, {arc::kIntentActionView},
+                                 std::move(authorities), {}, {"https"}, {});
+    EXPECT_FALSE(apps_util::CreateIntentFilterForArc(arc_filter))
+        << "Expected rejection for authority: " << bad_host;
+
+    // Also verify when an explicit path is present and scheme is uppercase
+    // HTTP.
+    std::vector<arc::IntentFilter::AuthorityEntry> authorities_with_path;
+    authorities_with_path.emplace_back(bad_host, 0);
+    std::vector<arc::IntentFilter::PatternMatcher> paths;
+    paths.emplace_back("/", arc::PatternType::kPrefix);
+    arc::IntentFilter arc_filter_with_path(
+        kPackageName, {arc::kIntentActionView},
+        std::move(authorities_with_path), std::move(paths), {"HTTP"}, {});
+    EXPECT_FALSE(apps_util::CreateIntentFilterForArc(arc_filter_with_path))
+        << "Expected rejection with path for authority: " << bad_host;
+  }
+
+  // Scheme-only browser filters with empty authorities remain valid.
+  arc::IntentFilter browser_filter(kPackageName, {arc::kIntentActionView}, {},
+                                   {}, {"https"}, {});
+  apps::IntentFilterPtr browser_app_filter =
+      apps_util::CreateIntentFilterForArc(browser_filter);
+  ASSERT_TRUE(browser_app_filter);
+  EXPECT_FALSE(browser_app_filter->conditions.empty());
+}
+
+TEST_F(IntentUtilsTest, ConvertArcIntentFilter_FiltersInvalidAndValidHosts) {
+  constexpr char kPackageName[] = "com.foo.bar";
+
+  // Mixed valid and invalid authorities keep only the canonicalized valid ones.
+  std::vector<arc::IntentFilter::AuthorityEntry> authorities;
+  authorities.emplace_back("EXAMPLE.COM", 0);
+  authorities.emplace_back("*", 0);
+  authorities.emplace_back("*.com", 0);
+  authorities.emplace_back("*.SUB.EXAMPLE.COM", 0);
+  authorities.emplace_back("accounts.google.com:443", 0);
+
+  arc::IntentFilter arc_filter(kPackageName, {arc::kIntentActionView},
+                               std::move(authorities), {}, {"https", "custom"},
+                               {});
+  apps::IntentFilterPtr app_service_filter =
+      apps_util::CreateIntentFilterForArc(arc_filter);
+  ASSERT_TRUE(app_service_filter);
+
+  const apps::Condition* authority_condition = nullptr;
+  for (const auto& condition : app_service_filter->conditions) {
+    if (condition->condition_type == apps::ConditionType::kAuthority) {
+      authority_condition = condition.get();
+      break;
+    }
+  }
+  ASSERT_TRUE(authority_condition);
+  ASSERT_EQ(authority_condition->condition_values.size(), 2u);
+  EXPECT_EQ(*authority_condition->condition_values[0],
+            apps::ConditionValue(".sub.example.com",
+                                 apps::PatternMatchType::kSuffix));
+  EXPECT_EQ(
+      *authority_condition->condition_values[1],
+      apps::ConditionValue("example.com", apps::PatternMatchType::kLiteral));
+
+  // Non-HTTP/HTTPS content:// filters continue preserving AuthorityEntry("*").
+  std::vector<arc::IntentFilter::AuthorityEntry> content_authorities;
+  content_authorities.emplace_back("*", 0);
+  arc::IntentFilter content_filter(kPackageName, {arc::kIntentActionView},
+                                   std::move(content_authorities), {},
+                                   {"content"}, {});
+  apps::IntentFilterPtr content_app_filter =
+      apps_util::CreateIntentFilterForArc(content_filter);
+  ASSERT_TRUE(content_app_filter);
+  const apps::Condition* content_authority = nullptr;
+  for (const auto& condition : content_app_filter->conditions) {
+    if (condition->condition_type == apps::ConditionType::kAuthority) {
+      content_authority = condition.get();
+      break;
+    }
+  }
+  ASSERT_TRUE(content_authority);
+  ASSERT_EQ(content_authority->condition_values.size(), 1u);
+  EXPECT_EQ(*content_authority->condition_values[0],
+            apps::ConditionValue("", apps::PatternMatchType::kSuffix));
+}
+
+TEST_F(IntentUtilsTest,
+       ConvertArcIntentFilter_DeduplicatesIdnAndRejectsMissingActionOrScheme) {
+  constexpr char kPackageName[] = "com.foo.bar";
+
+  // IDN and its punycode equivalent deduplicate to a single authority value.
+  {
+    std::vector<arc::IntentFilter::AuthorityEntry> authorities;
+    authorities.emplace_back("bücher.example", 0);
+    authorities.emplace_back("xn--bcher-kva.example", 0);
+    arc::IntentFilter arc_filter(kPackageName, {arc::kIntentActionView},
+                                 std::move(authorities), {}, {"https"}, {});
+    apps::IntentFilterPtr app_service_filter =
+        apps_util::CreateIntentFilterForArc(arc_filter);
+    ASSERT_TRUE(app_service_filter);
+
+    const apps::Condition* authority_condition = nullptr;
+    for (const auto& condition : app_service_filter->conditions) {
+      if (condition->condition_type == apps::ConditionType::kAuthority) {
+        authority_condition = condition.get();
+        break;
+      }
+    }
+    ASSERT_TRUE(authority_condition);
+    ASSERT_EQ(authority_condition->condition_values.size(), 1u);
+    EXPECT_EQ(*authority_condition->condition_values[0],
+              apps::ConditionValue("xn--bcher-kva.example",
+                                   apps::PatternMatchType::kLiteral));
+  }
+
+  // Empty or unsupported actions return nullptr.
+  EXPECT_FALSE(apps_util::CreateIntentFilterForArc(
+      arc::IntentFilter(kPackageName, {}, {}, {}, {"https"}, {})));
+  EXPECT_FALSE(apps_util::CreateIntentFilterForArc(arc::IntentFilter(
+      kPackageName, {"com.example.UNKNOWN"}, {}, {}, {"https"}, {})));
+
+  // Scheme-less VIEW filters without MIME types return nullptr.
+  EXPECT_FALSE(apps_util::CreateIntentFilterForArc(arc::IntentFilter(
+      kPackageName, {arc::kIntentActionView}, {}, {}, {}, {})));
+
+  // Scheme-less filters with authorities return nullptr.
+  {
+    std::vector<arc::IntentFilter::AuthorityEntry> authorities;
+    authorities.emplace_back("example.com", 0);
+    EXPECT_FALSE(apps_util::CreateIntentFilterForArc(
+        arc::IntentFilter(kPackageName, {arc::kIntentActionView},
+                          std::move(authorities), {}, {}, {})));
+  }
+  {
+    std::vector<arc::IntentFilter::AuthorityEntry> authorities;
+    authorities.emplace_back("example.com", 0);
+    EXPECT_FALSE(apps_util::CreateIntentFilterForArc(
+        arc::IntentFilter(kPackageName, {arc::kIntentActionSend},
+                          std::move(authorities), {}, {}, {"text/plain"})));
+  }
+
+  // ACTION_SEND MIME filters and ACTION_MAIN filters remain valid.
+  EXPECT_TRUE(apps_util::CreateIntentFilterForArc(arc::IntentFilter(
+      kPackageName, {arc::kIntentActionSend}, {}, {}, {}, {"text/plain"})));
+  EXPECT_TRUE(apps_util::CreateIntentFilterForArc(arc::IntentFilter(
+      kPackageName, {arc::kIntentActionMain}, {}, {}, {}, {})));
 }
 #endif  // BUILDFLAG(IS_CHROMEOS)

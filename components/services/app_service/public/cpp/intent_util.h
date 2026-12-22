@@ -169,8 +169,11 @@ struct AuthorityView {
   static std::optional<std::string> PortToString(const url::Origin& url);
 
   // Decodes strings of the form:
-  // "www.example.com:1234" into {.host="www.example.com", .port="1234"}
-  // or "www.example.com" into {.host="www.example.com", .port=nullopt}
+  // "www.example.com:1234" into {.host="www.example.com", .port="1234"},
+  // "www.example.com" into {.host="www.example.com", .port=nullopt},
+  // "[::1]:1234" into {.host="[::1]", .port="1234"},
+  // or "[::1]" into {.host="[::1]", .port=nullopt}.
+  // Colons inside bracketed hosts (including unclosed '[') are kept in `host`.
   static AuthorityView Decode(std::string_view);
 
   // Delegates to Encode().

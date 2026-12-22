@@ -8,15 +8,52 @@
 #include <string>
 #include <utility>
 
+#include "base/check.h"
 #include "base/logging.h"
+#include "base/strings/string_util.h"
 #include "base/values.h"
 #include "components/services/app_service/public/cpp/intent_filter.h"
 #include "components/services/app_service/public/cpp/intent_filter_util.h"
+#include "url/url_constants.h"
 
 namespace {
 
 constexpr int kVersionInitial = 0;
 constexpr int kVersionSupportsSharing = 1;
+
+bool HasInvalidHttpAuthority(const apps::IntentFilter& intent_filter) {
+  bool has_http_or_https_scheme = false;
+  bool has_authority = false;
+  bool has_invalid_authority = false;
+  for (const auto& condition : intent_filter.conditions) {
+    CHECK(condition);
+    if (condition->condition_type == apps::ConditionType::kScheme) {
+      for (const auto& value : condition->condition_values) {
+        CHECK(value);
+        if (base::EqualsCaseInsensitiveASCII(value->value, url::kHttpScheme) ||
+            base::EqualsCaseInsensitiveASCII(value->value, url::kHttpsScheme)) {
+          has_http_or_https_scheme = true;
+          break;
+        }
+      }
+    } else if (condition->condition_type == apps::ConditionType::kAuthority) {
+      has_authority = true;
+      if (condition->condition_values.empty()) {
+        has_invalid_authority = true;
+      } else {
+        for (const auto& value : condition->condition_values) {
+          CHECK(value);
+          if (!apps_util::IsValidSupportedLinkAuthority(*value)) {
+            has_invalid_authority = true;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  return has_http_or_https_scheme && (!has_authority || has_invalid_authority);
+}
 
 }  // namespace
 
@@ -78,6 +115,10 @@ PreferredApps ParseValueToPreferredApps(
     // Do not show other browser apps when the user is already using this
     // browser (matches Android behaviour).
     if (parsed_intent_filter->IsBrowserFilter()) {
+      continue;
+    }
+
+    if (HasInvalidHttpAuthority(*parsed_intent_filter)) {
       continue;
     }
 

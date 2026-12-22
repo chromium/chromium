@@ -4,6 +4,8 @@
 
 #include "components/services/app_service/public/cpp/intent_util.h"
 
+#include <optional>
+
 #include "base/values.h"
 #include "components/services/app_service/public/cpp/intent.h"
 #include "components/services/app_service/public/cpp/intent_filter.h"
@@ -351,6 +353,38 @@ TEST_F(IntentUtilTest, AuthorityMatch) {
   EXPECT_FALSE(MakeViewIntent("https://test.example.com.au:1234")
                    ->MatchFilter(host_suffix));
   EXPECT_FALSE(MakeViewIntent("https://example.com")->MatchFilter(host_suffix));
+}
+
+TEST_F(IntentUtilTest, AuthorityDecodeAndMatchIPv6) {
+  apps_util::AuthorityView portless = apps_util::AuthorityView::Decode("[::1]");
+  EXPECT_EQ(portless.host, "[::1]");
+  EXPECT_EQ(portless.port, std::nullopt);
+
+  apps_util::AuthorityView unclosed = apps_util::AuthorityView::Decode("[::1");
+  EXPECT_EQ(unclosed.host, "[::1");
+  EXPECT_FALSE(unclosed.port.has_value());
+
+  apps_util::AuthorityView with_port =
+      apps_util::AuthorityView::Decode("[::1]:8080");
+  EXPECT_EQ(with_port.host, "[::1]");
+  EXPECT_EQ(with_port.port, "8080");
+
+  auto intent_filter = std::make_unique<apps::IntentFilter>();
+  intent_filter->AddSingleValueCondition(apps::ConditionType::kAuthority,
+                                         "[::1]",
+                                         apps::PatternMatchType::kLiteral);
+
+  auto match_default_port = std::make_unique<apps::Intent>(
+      apps_util::kIntentActionView, GURL("https://[::1]/"));
+  EXPECT_TRUE(match_default_port->MatchFilter(intent_filter));
+
+  auto match_custom_port = std::make_unique<apps::Intent>(
+      apps_util::kIntentActionView, GURL("https://[::1]:8080/"));
+  EXPECT_TRUE(match_custom_port->MatchFilter(intent_filter));
+
+  auto mismatch_host = std::make_unique<apps::Intent>(
+      apps_util::kIntentActionView, GURL("https://[::2]/"));
+  EXPECT_FALSE(mismatch_host->MatchFilter(intent_filter));
 }
 
 TEST_F(IntentUtilTest, MimeTypeMatch) {

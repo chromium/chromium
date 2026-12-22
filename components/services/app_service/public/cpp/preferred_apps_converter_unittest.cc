@@ -617,3 +617,104 @@ TEST_F(PreferredAppsConverterTest, UpgradePreferredApp) {
   EXPECT_TRUE(
       IsEqual(old_preferred_apps_value, new_preferred_apps.GetReference()));
 }
+
+TEST_F(PreferredAppsConverterTest, PrunesInvalidPersistedHttpLinks) {
+  auto make_http_filter = [](const std::string& scheme, const std::string& host,
+                             apps::PatternMatchType host_match_type) {
+    auto filter = std::make_unique<apps::IntentFilter>();
+    filter->AddSingleValueCondition(apps::ConditionType::kAction,
+                                    apps_util::kIntentActionView,
+                                    apps::PatternMatchType::kLiteral);
+    filter->AddSingleValueCondition(apps::ConditionType::kScheme, scheme,
+                                    apps::PatternMatchType::kLiteral);
+    filter->AddSingleValueCondition(apps::ConditionType::kAuthority, host,
+                                    host_match_type);
+    filter->AddSingleValueCondition(apps::ConditionType::kPath, "/",
+                                    apps::PatternMatchType::kPrefix);
+    return filter;
+  };
+
+  apps::PreferredApps entries;
+  // Invalid HTTP/HTTPS link entries that must be dropped on load, including
+  // malformed kUseBrowserForLink entries.
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      make_http_filter("https", "", apps::PatternMatchType::kLiteral),
+      "bad_empty_host"));
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      make_http_filter("http", ".", apps::PatternMatchType::kSuffix),
+      "bad_dot_suffix"));
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      make_http_filter("https", ".co.uk", apps::PatternMatchType::kSuffix),
+      "bad_icann_psl_suffix"));
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      make_http_filter("https", ".*", apps::PatternMatchType::kGlob),
+      "bad_glob_host"));
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      make_http_filter("https", "", apps::PatternMatchType::kLiteral),
+      apps_util::kUseBrowserForLink));
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      make_http_filter("https", "example.com:notaport",
+                       apps::PatternMatchType::kLiteral),
+      "bad_non_numeric_port"));
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      make_http_filter("https", "example.com:\x01",
+                       apps::PatternMatchType::kLiteral),
+      "bad_control_char_port"));
+
+  // Malformed HTTP/HTTPS entry with kPath and no kAuthority must be pruned.
+  auto authorityless_http_filter = std::make_unique<apps::IntentFilter>();
+  authorityless_http_filter->AddSingleValueCondition(
+      apps::ConditionType::kAction, apps_util::kIntentActionView,
+      apps::PatternMatchType::kLiteral);
+  authorityless_http_filter->AddSingleValueCondition(
+      apps::ConditionType::kScheme, "https", apps::PatternMatchType::kLiteral);
+  authorityless_http_filter->AddSingleValueCondition(
+      apps::ConditionType::kPath, "/", apps::PatternMatchType::kPrefix);
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      std::move(authorityless_http_filter), "bad_no_authority_http"));
+
+  // Valid supported link, valid kUseBrowserForLink entry, legacy path-less
+  // entry with valid host, non-HTTP protocol link, and file filter that must
+  // remain intact.
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      apps_util::MakeIntentFilterForUrlScope(
+          GURL("https://www.google.com/abc")),
+      kAppId1));
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      apps_util::MakeIntentFilterForUrlScope(GURL("https://www.example.com/")),
+      apps_util::kUseBrowserForLink));
+
+  auto legacy_pathless_filter = std::make_unique<apps::IntentFilter>();
+  legacy_pathless_filter->AddSingleValueCondition(
+      apps::ConditionType::kAction, apps_util::kIntentActionView,
+      apps::PatternMatchType::kLiteral);
+  legacy_pathless_filter->AddSingleValueCondition(
+      apps::ConditionType::kScheme, "https", apps::PatternMatchType::kLiteral);
+  legacy_pathless_filter->AddSingleValueCondition(
+      apps::ConditionType::kAuthority, "valid.example.com",
+      apps::PatternMatchType::kLiteral);
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      std::move(legacy_pathless_filter), "legacy_pathless_app"));
+
+  auto protocol_filter = std::make_unique<apps::IntentFilter>();
+  protocol_filter->AddSingleValueCondition(apps::ConditionType::kAction,
+                                           apps_util::kIntentActionView,
+                                           apps::PatternMatchType::kLiteral);
+  protocol_filter->AddSingleValueCondition(
+      apps::ConditionType::kScheme, "mailto", apps::PatternMatchType::kLiteral);
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      std::move(protocol_filter), "protocol_app"));
+
+  entries.push_back(std::make_unique<apps::PreferredApp>(
+      apps_util::MakeIntentFilterForMimeType("image/png"), "file_app"));
+
+  base::Value serialized = apps::ConvertPreferredAppsToValue(entries);
+  apps::PreferredApps parsed = apps::ParseValueToPreferredApps(serialized);
+
+  ASSERT_EQ(parsed.size(), 5u);
+  EXPECT_EQ(parsed[0]->app_id, kAppId1);
+  EXPECT_EQ(parsed[1]->app_id, apps_util::kUseBrowserForLink);
+  EXPECT_EQ(parsed[2]->app_id, "legacy_pathless_app");
+  EXPECT_EQ(parsed[3]->app_id, "protocol_app");
+  EXPECT_EQ(parsed[4]->app_id, "file_app");
+}

@@ -4,12 +4,18 @@
 
 #include "components/services/app_service/public/cpp/intent_filter_util.h"
 
+#include <algorithm>
 #include <string_view>
 
+#include "base/check.h"
 #include "base/logging.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "components/services/app_service/public/cpp/intent_util.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/base/url_util.h"
+#include "url/third_party/mozilla/url_parse.h"
+#include "url/url_canon.h"
 #include "url/url_constants.h"
 
 namespace apps_util {
@@ -164,8 +170,103 @@ void UpgradeFilter(apps::IntentFilterPtr& filter) {
   filter->conditions.insert(filter->conditions.begin(), std::move(condition));
 }
 
+bool IsValidSupportedLinkAuthority(
+    const apps::ConditionValue& condition_value) {
+  if (condition_value.value.empty()) {
+    return false;
+  }
+  if (condition_value.match_type != apps::PatternMatchType::kLiteral &&
+      condition_value.match_type != apps::PatternMatchType::kSuffix) {
+    return false;
+  }
+
+  const AuthorityView decoded = AuthorityView::Decode(condition_value.value);
+
+  // Validate an optional port using //url's port parser. Requiring >= 0
+  // rejects empty ports ("example.com:", which returns PORT_UNSPECIFIED),
+  // non-digits, signs ("+80"), and values above 65535 (PORT_INVALID).
+  // Reject leading zeros (e.g. "00443", "00") because
+  // Intent::MatchAuthorityCondition and FiltersHaveOverlap compare ports
+  // by exact canonical string equality against AuthorityView::PortToString.
+  if (decoded.port.has_value()) {
+    if ((decoded.port->size() > 1 && decoded.port->starts_with('0')) ||
+        url::ParsePort(*decoded.port, url::Component(*decoded.port)) < 0) {
+      return false;
+    }
+  }
+
+  // Stored authority filters must already be ASCII (punycode for IDNs).
+  // Reject raw UTF-8/non-ASCII before canonicalization so uncanonicalized
+  // IDN strings are not silently accepted.
+  if (decoded.host.empty() || !base::IsStringASCII(decoded.host)) {
+    return false;
+  }
+
+  const bool is_suffix =
+      condition_value.match_type == apps::PatternMatchType::kSuffix;
+  std::string_view host_to_validate = decoded.host;
+  if (is_suffix) {
+    // Suffix filters represent wildcard subdomains (e.g. ".example.com")
+    // and must start with '.'. Strip the single leading '.' so the
+    // underlying domain can be validated below (a second leading '.' like
+    // "..example.com" fails hostname compliance as an empty label).
+    if (!host_to_validate.starts_with('.')) {
+      return false;
+    }
+    host_to_validate.remove_prefix(1);
+    if (host_to_validate.empty()) {
+      return false;
+    }
+  }
+
+  // Delegate host, IPv4, and bracketed IPv6 parsing to
+  // net::CanonicalizeHost. Requiring exact canonical equality rejects:
+  // - uppercase ASCII (FiltersHaveOverlap and kLiteral matching are
+  //   case-sensitive against lowercase GURL hosts),
+  // - characters that URL canonicalization silently escapes or decodes
+  //   (spaces -> "%20", '*' -> "%2A", percent-encoding like
+  //   "exa%6dple.com"),
+  // - non-canonical IP forms (e.g. "12345", "0177.0.0.1", "127.0.0.1.",
+  //   "[0:0::1]", "[2001:DB8::1]").
+  url::CanonHostInfo host_info;
+  std::string canonical = net::CanonicalizeHost(host_to_validate, &host_info);
+  if (canonical.empty() || canonical != host_to_validate) {
+    return false;
+  }
+
+  // For DNS hostnames, enforce RFC-style label syntax (lowercase
+  // alphanumeric, '-', '_', non-empty labels <= 63 chars, total <= 253
+  // chars, final label starting with alphanumeric). This rejects leading
+  // '.', "..", and URL-host punctuation ('!', '$', ';', '=', '~', etc.)
+  // that net::CanonicalizeHost accepts. Also reject a trailing '.', which
+  // net::IsCanonicalizedHostCompliant permits.
+  if (!host_info.IsIPAddress() &&
+      (canonical.ends_with('.') ||
+       !net::IsCanonicalizedHostCompliant(canonical))) {
+    return false;
+  }
+
+  // Suffix matching (".host") only applies to registrable DNS domains,
+  // never IPv4/IPv6 literals, bare TLDs (".com"), or ICANN public suffixes
+  // (".co.uk", ".com.au"). Private registries are excluded here because Web
+  // App scope_extensions permit verified private-registry subdomains (e.g.
+  // ".glitch.me"); ARC ingestion enforces the stricter
+  // INCLUDE_PRIVATE_REGISTRIES check separately.
+  if (is_suffix &&
+      (host_info.IsIPAddress() ||
+       net::registry_controlled_domains::GetDomainAndRegistry(
+           canonical,
+           net::registry_controlled_domains::EXCLUDE_PRIVATE_REGISTRIES)
+           .empty())) {
+    return false;
+  }
+
+  return true;
+}
+
 bool IsSupportedLinkForApp(const std::string& app_id,
                            const apps::IntentFilterPtr& intent_filter) {
+  CHECK(intent_filter);
   // Filters associated with kUseBrowserForLink are a special case. These
   // filters do not "belong" to the app and should not be treated as supported
   // links.
@@ -178,9 +279,11 @@ bool IsSupportedLinkForApp(const std::string& app_id,
   bool host = false;
   bool pattern = false;
   for (auto& condition : intent_filter->conditions) {
+    CHECK(condition);
     switch (condition->condition_type) {
       case apps::ConditionType::kAction:
         for (auto& condition_value : condition->condition_values) {
+          CHECK(condition_value);
           if (condition_value->value == kIntentActionView) {
             action = true;
             break;
@@ -189,6 +292,7 @@ bool IsSupportedLinkForApp(const std::string& app_id,
         break;
       case apps::ConditionType::kScheme:
         for (auto& condition_value : condition->condition_values) {
+          CHECK(condition_value);
           if (condition_value->value == "http" ||
               condition_value->value == "https") {
             scheme = true;
@@ -197,6 +301,15 @@ bool IsSupportedLinkForApp(const std::string& app_id,
         }
         break;
       case apps::ConditionType::kAuthority:
+        if (condition->condition_values.empty()) {
+          return false;
+        }
+        for (const auto& condition_value : condition->condition_values) {
+          CHECK(condition_value);
+          if (!IsValidSupportedLinkAuthority(*condition_value)) {
+            return false;
+          }
+        }
         host = true;
         break;
       case apps::ConditionType::kPath:
@@ -205,13 +318,9 @@ bool IsSupportedLinkForApp(const std::string& app_id,
       default:
         break;
     }
-
-    if (action && scheme && host && pattern) {
-      return true;
-    }
   }
 
-  return false;
+  return action && scheme && host && pattern;
 }
 
 size_t IntentFilterUrlMatchLength(const apps::IntentFilterPtr& intent_filter,

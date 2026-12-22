@@ -571,3 +571,207 @@ TEST_F(IntentFilterUtilTest, VerifyConvert) {
     EXPECT_EQ(*intent_filter, *apps_util::ConvertDictToIntentFilter(&dict));
   }
 }
+
+TEST_F(IntentFilterUtilTest, IsSupportedLinkForApp_ValidatesAllAuthorities) {
+  // Empty kAuthority condition_values must be rejected.
+  {
+    auto filter = std::make_unique<apps::IntentFilter>();
+    filter->AddSingleValueCondition(apps::ConditionType::kAction,
+                                    apps_util::kIntentActionView,
+                                    apps::PatternMatchType::kLiteral);
+    filter->AddSingleValueCondition(apps::ConditionType::kScheme, "https",
+                                    apps::PatternMatchType::kLiteral);
+    filter->conditions.push_back(std::make_unique<apps::Condition>(
+        apps::ConditionType::kAuthority, apps::ConditionValues{}));
+    filter->AddSingleValueCondition(apps::ConditionType::kPath, "/",
+                                    apps::PatternMatchType::kPrefix);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, filter));
+  }
+
+  // Empty host literal and suffix must be rejected.
+  EXPECT_FALSE(apps_util::IsSupportedLinkForApp(
+      kAppId, MakeFilter("https", "", "/", apps::PatternMatchType::kPrefix)));
+  {
+    auto filter = MakeFilter("https", "", "/", apps::PatternMatchType::kPrefix);
+    MakeHostSuffixMatching(filter);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, filter));
+  }
+
+  // Dot-only, port-only, multi-dot, uppercase, unbracketed colon,
+  // wildcard/glob, slash, percent, control-byte, non-ASCII, whitespace,
+  // invalid or leading-zero port, and malformed or non-canonical bracket
+  // authorities must be rejected.
+  for (const char* invalid_host : {".",
+                                   "..",
+                                   ":443",
+                                   ".:443",
+                                   "::",
+                                   "EXAMPLE.COM",
+                                   "foo*bar.com",
+                                   "foo!bar.com",
+                                   "user@evil.com",
+                                   "user@evil.com:8080",
+                                   "evil.com/x",
+                                   "evil.com?q",
+                                   "evil.com#f",
+                                   "evil.com\\x",
+                                   "example .com",
+                                   "exa%6dple.com",
+                                   "12345",
+                                   "0177.0.0.1",
+                                   "127.0.0.1.",
+                                   "\x01example.com",
+                                   "example\x01.com",
+                                   "example\x7f.com",
+                                   "bücher.example",
+                                   "example.com:",
+                                   "example.com:abc",
+                                   "example.com:65536",
+                                   "example.com:\x01",
+                                   "example.com:+80",
+                                   "example.com:00443",
+                                   "example.com:00",
+                                   "[]",
+                                   "[]:8080",
+                                   "[:::]",
+                                   "[.:]:443",
+                                   "[::1]:",
+                                   "[0:0::1]",
+                                   "[2001:DB8::1]",
+                                   "[::1]foo",
+                                   "[::1",
+                                   "[::1%25eth0]",
+                                   "[not-ipv6]:8080",
+                                   "[1234]:8080",
+                                   "[[::1]]:8080",
+                                   "example[1].com"}) {
+    EXPECT_FALSE(apps_util::IsValidSupportedLinkAuthority(
+        apps::ConditionValue(invalid_host, apps::PatternMatchType::kLiteral)))
+        << "Expected rejection for literal ConditionValue: " << invalid_host;
+    EXPECT_FALSE(apps_util::IsValidSupportedLinkAuthority(
+        apps::ConditionValue(invalid_host, apps::PatternMatchType::kSuffix)))
+        << "Expected rejection for suffix ConditionValue: " << invalid_host;
+
+    auto literal_filter =
+        MakeFilter("https", invalid_host, "/", apps::PatternMatchType::kPrefix);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, literal_filter))
+        << "Expected rejection for literal authority: " << invalid_host;
+
+    auto suffix_filter =
+        MakeFilter("https", invalid_host, "/", apps::PatternMatchType::kPrefix);
+    MakeHostSuffixMatching(suffix_filter);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, suffix_filter))
+        << "Expected rejection for suffix authority: " << invalid_host;
+  }
+
+  // Non-literal/non-suffix authority match types (e.g. kGlob, kPrefix) must be
+  // rejected.
+  for (apps::PatternMatchType bad_match_type :
+       {apps::PatternMatchType::kGlob, apps::PatternMatchType::kPrefix}) {
+    auto filter = std::make_unique<apps::IntentFilter>();
+    filter->AddSingleValueCondition(apps::ConditionType::kAction,
+                                    apps_util::kIntentActionView,
+                                    apps::PatternMatchType::kLiteral);
+    filter->AddSingleValueCondition(apps::ConditionType::kScheme, "https",
+                                    apps::PatternMatchType::kLiteral);
+    filter->AddSingleValueCondition(
+        apps::ConditionType::kAuthority,
+        bad_match_type == apps::PatternMatchType::kGlob ? ".*" : "example.com",
+        bad_match_type);
+    filter->AddSingleValueCondition(apps::ConditionType::kPath, "/",
+                                    apps::PatternMatchType::kPrefix);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, filter));
+  }
+
+  // Valid literal authorities including portless lowercase hosts, localhost,
+  // IPv4, canonical numeric ports, and canonical bracketed IPv6 authorities
+  // (with and without port) remain accepted.
+  for (const char* valid_literal :
+       {"example.com", "localhost", "127.0.0.1", "example.com:8080",
+        "example.com:0", "example.com:65535", "[::1]", "[::1]:443",
+        "[::1]:8080"}) {
+    EXPECT_TRUE(apps_util::IsValidSupportedLinkAuthority(
+        apps::ConditionValue(valid_literal, apps::PatternMatchType::kLiteral)))
+        << "Expected acceptance for literal ConditionValue: " << valid_literal;
+    EXPECT_TRUE(apps_util::IsSupportedLinkForApp(
+        kAppId, MakeFilter("https", valid_literal, "/",
+                           apps::PatternMatchType::kPrefix)))
+        << "Expected acceptance for literal authority: " << valid_literal;
+  }
+
+  // Mixed valid and empty values in a single kAuthority condition must be
+  // rejected.
+  {
+    auto filter = MakeFilter("https", "example.com", "/",
+                             apps::PatternMatchType::kPrefix);
+    apps_util::AddConditionValue(apps::ConditionType::kAuthority, "",
+                                 apps::PatternMatchType::kLiteral, filter);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, filter));
+  }
+
+  // A second kAuthority condition containing an empty value after kAction,
+  // kScheme, valid kAuthority, and kPath must still be rejected (verifying no
+  // mid-loop early return).
+  {
+    auto filter = MakeFilter("https", "example.com", "/",
+                             apps::PatternMatchType::kPrefix);
+    apps::ConditionValues invalid_values;
+    invalid_values.push_back(std::make_unique<apps::ConditionValue>(
+        "", apps::PatternMatchType::kSuffix));
+    filter->conditions.push_back(std::make_unique<apps::Condition>(
+        apps::ConditionType::kAuthority, std::move(invalid_values)));
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, filter));
+  }
+
+  // Leading dots on kLiteral and trailing/consecutive dots on both kLiteral
+  // and kSuffix must be rejected.
+  {
+    auto literal_leading_dot = MakeFilter("https", ".example.com", "/",
+                                          apps::PatternMatchType::kPrefix);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, literal_leading_dot));
+  }
+  for (const char* invalid_host :
+       {"example.com.", "example..com", "..example.com", ".example.",
+        ".example..com"}) {
+    auto literal_filter =
+        MakeFilter("https", invalid_host, "/", apps::PatternMatchType::kPrefix);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, literal_filter))
+        << "Expected rejection for literal authority: " << invalid_host;
+
+    auto suffix_filter =
+        MakeFilter("https", invalid_host, "/", apps::PatternMatchType::kPrefix);
+    MakeHostSuffixMatching(suffix_filter);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, suffix_filter))
+        << "Expected rejection for suffix authority: " << invalid_host;
+  }
+
+  // Dotless, uppercase, single-label, ICANN public-suffix, and IP kSuffix
+  // authorities must be rejected.
+  for (const char* invalid_suffix :
+       {"com", ".com", ".EXAMPLE.COM", ".co.uk", ".com.au", ".gov.uk",
+        "example.com", ".127.0.0.1", "[::1]", ".[::ffff:1.2.3.4]"}) {
+    EXPECT_FALSE(apps_util::IsValidSupportedLinkAuthority(
+        apps::ConditionValue(invalid_suffix, apps::PatternMatchType::kSuffix)))
+        << "Expected rejection for suffix ConditionValue: " << invalid_suffix;
+    auto filter = MakeFilter("https", invalid_suffix, "/",
+                             apps::PatternMatchType::kPrefix);
+    MakeHostSuffixMatching(filter);
+    EXPECT_FALSE(apps_util::IsSupportedLinkForApp(kAppId, filter))
+        << "Expected rejection for suffix authority: " << invalid_suffix;
+  }
+
+  // kSuffix with a leading dot and a registrable DNS domain (including private
+  // registries for Web App scope_extensions, with optional valid canonical
+  // port) remains accepted.
+  for (const char* valid_suffix : {".example.com", ".example.com:8080",
+                                   ".sub.example.com", ".glitch.me"}) {
+    EXPECT_TRUE(apps_util::IsValidSupportedLinkAuthority(
+        apps::ConditionValue(valid_suffix, apps::PatternMatchType::kSuffix)))
+        << "Expected acceptance for suffix ConditionValue: " << valid_suffix;
+    auto filter =
+        MakeFilter("https", valid_suffix, "/", apps::PatternMatchType::kPrefix);
+    MakeHostSuffixMatching(filter);
+    EXPECT_TRUE(apps_util::IsSupportedLinkForApp(kAppId, filter))
+        << "Expected acceptance for suffix authority: " << valid_suffix;
+  }
+}

@@ -44,6 +44,7 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "base/files/file_path.h"
+#include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/ash/app_list/arc/intent.h"
 #include "chrome/browser/ash/fusebox/fusebox_server.h"
 #include "chromeos/ash/experiences/arc/intent_helper/arc_intent_helper_bridge.h"
@@ -51,7 +52,10 @@
 #include "chromeos/ash/experiences/arc/intent_helper/intent_filter.h"
 #include "chromeos/ash/experiences/arc/mojom/intent_helper.mojom.h"
 #include "chromeos/ash/experiences/extensions/common/api/file_browser_handlers/file_browser_handler.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
+#include "net/base/url_util.h"
 #include "storage/browser/file_system/file_system_url.h"
+#include "url/url_canon.h"
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace apps_util {
@@ -679,6 +683,99 @@ arc::IntentFilter ConvertAppServiceToArcIntentFilter(
                            std::move(schemes), std::move(mime_types));
 }
 
+std::optional<std::string> CanonicalizeArcHttpHost(std::string_view host,
+                                                   bool is_wildcard) {
+  std::string_view domain = host;
+  if (is_wildcard) {
+    // arc::IntentFilter::AuthorityEntry strips a single leading '*', so a
+    // valid wildcard host must start with '.' (e.g. ".example.com" from
+    // "*.example.com").
+    if (!domain.starts_with('.')) {
+      return std::nullopt;
+    }
+    domain.remove_prefix(1);
+  }
+
+  // Reject empty inputs and invalid UTF-8 (including surrogates and Unicode
+  // non-characters such as U+FFFE, which url::ConvertUtf8ToUtf16 inside
+  // net::CanonicalizeHost would otherwise allow).
+  if (domain.empty() || !base::IsStringUTF8(domain)) {
+    return std::nullopt;
+  }
+
+  // Reject '%' before net::CanonicalizeHost because URL host
+  // canonicalization percent-decodes %XX sequences (e.g. "exa%6dple.com" ->
+  // "example.com"), whereas ARC authorities are literal hostnames, not
+  // percent-encoded URLs. For non-ASCII inputs, also run url::IDNToASCII
+  // first so Unicode compatibility percent signs (e.g. U+FF05, U+FE6A)
+  // that ICU UTS#46 maps to ASCII '%' cannot trigger percent-decoding
+  // inside net::CanonicalizeHost.
+  if (domain.contains('%')) {
+    return std::nullopt;
+  }
+  if (!base::IsStringASCII(domain)) {
+    const std::u16string utf16_domain = base::UTF8ToUTF16(domain);
+    url::RawCanonOutputW<256> idn_output;
+    if (!url::IDNToASCII(utf16_domain, &idn_output) ||
+        idn_output.view().contains(u'%')) {
+      return std::nullopt;
+    }
+  }
+
+  // net::CanonicalizeHost (without GURL whitespace stripping) rejects ASCII
+  // control characters (0x00..0x1f, 0x7f), tabs/newlines, '/', '?', '#',
+  // '@', '\\', malformed IPs, and invalid IDN labels by returning an empty
+  // string.
+  url::CanonHostInfo host_info;
+  std::string canonical = net::CanonicalizeHost(domain, &host_info);
+  if (canonical.empty()) {
+    return std::nullopt;
+  }
+
+  // ARC android:host values carry hostnames or canonical dotted-quad IPv4
+  // literals, not bracketed IPv6 literals or host:port strings (bare ':'
+  // already fails CanonicalizeHost). Requiring canonical == domain for
+  // IPv4 also rejects trailing dots ("127.0.0.1.") and non-canonical
+  // shorthands ("12345", "0177.0.0.1") that CanonicalizeHost normalizes.
+  if (host_info.family == url::CanonHostInfo::IPV6 ||
+      (host_info.family == url::CanonHostInfo::IPV4 && canonical != domain)) {
+    return std::nullopt;
+  }
+
+  // For non-IP hostnames, enforce RFC-style label syntax (lowercase
+  // alphanumeric, '-', '_', non-empty labels <= 63 chars, total <= 253
+  // chars, final label starting with alphanumeric). This also rejects
+  // leading '.', "..", spaces (' ' -> "%20"), '*' ('*' -> "%2A"), and URL
+  // punctuation ('!', '$', ';', etc.) that CanonicalizeHost accepts. Also
+  // reject a trailing '.' (literal or produced by IDNA normalization of
+  // U+3002), since net::IsCanonicalizedHostCompliant permits one.
+  if (!host_info.IsIPAddress() &&
+      (canonical.ends_with('.') ||
+       !net::IsCanonicalizedHostCompliant(canonical))) {
+    return std::nullopt;
+  }
+
+  // Wildcard filters ("*.domain") only apply to registrable domains with a
+  // valid eTLD+1 (including private registries), never IP addresses or bare
+  // public suffixes (e.g. "*.com", "*.co.uk", "*.appspot.com").
+  if (is_wildcard &&
+      (host_info.IsIPAddress() ||
+       net::registry_controlled_domains::GetDomainAndRegistry(
+           canonical,
+           net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)
+           .empty())) {
+    return std::nullopt;
+  }
+
+  CHECK(base::IsStringASCII(canonical));
+
+  if (is_wildcard) {
+    return base::StrCat({".", canonical});
+  }
+
+  return canonical;
+}
+
 apps::IntentFilterPtr CreateIntentFilterForArc(
     const arc::IntentFilter& arc_intent_filter) {
   auto intent_filter = std::make_unique<apps::IntentFilter>();
@@ -696,11 +793,12 @@ apps::IntentFilterPtr CreateIntentFilterForArc(
     action_condition_values.push_back(std::make_unique<apps::ConditionValue>(
         action, apps::PatternMatchType::kLiteral));
   }
-  if (!action_condition_values.empty()) {
-    auto action_condition = std::make_unique<apps::Condition>(
-        apps::ConditionType::kAction, std::move(action_condition_values));
-    intent_filter->conditions.push_back(std::move(action_condition));
+  if (action_condition_values.empty()) {
+    return nullptr;
   }
+  auto action_condition = std::make_unique<apps::Condition>(
+      apps::ConditionType::kAction, std::move(action_condition_values));
+  intent_filter->conditions.push_back(std::move(action_condition));
 
   bool is_mime_file_filter =
       has_view_action && arc_intent_filter.mime_types().size() > 0;
@@ -709,10 +807,23 @@ apps::IntentFilterPtr CreateIntentFilterForArc(
 
   // Don't allow scheme/ host for ARC view file filters.
   if (!is_file_filter) {
+    // Filters mixing HTTP/HTTPS with custom schemes validate all authorities
+    // under HTTP/HTTPS host rules.
+    bool has_http_or_https_scheme = std::ranges::any_of(
+        arc_intent_filter.schemes(), [](const std::string& scheme) {
+          return base::EqualsCaseInsensitiveASCII(scheme, url::kHttpScheme) ||
+                 base::EqualsCaseInsensitiveASCII(scheme, url::kHttpsScheme);
+        });
+
     apps::ConditionValues scheme_condition_values;
     for (auto& scheme : arc_intent_filter.schemes()) {
       scheme_condition_values.push_back(std::make_unique<apps::ConditionValue>(
           scheme, apps::PatternMatchType::kLiteral));
+    }
+    if (scheme_condition_values.empty() &&
+        (!arc_intent_filter.authorities().empty() ||
+         (has_view_action && arc_intent_filter.mime_types().empty()))) {
+      return nullptr;
     }
     if (!scheme_condition_values.empty()) {
       auto scheme_condition = std::make_unique<apps::Condition>(
@@ -724,8 +835,23 @@ apps::IntentFilterPtr CreateIntentFilterForArc(
     for (auto& authority : arc_intent_filter.authorities()) {
       auto match_type = authority.wild() ? apps::PatternMatchType::kSuffix
                                          : apps::PatternMatchType::kLiteral;
-      host_condition_values.push_back(
-          std::make_unique<apps::ConditionValue>(authority.host(), match_type));
+      if (has_http_or_https_scheme) {
+        std::optional<std::string> canonical_host =
+            CanonicalizeArcHttpHost(authority.host(), authority.wild());
+        if (!canonical_host) {
+          continue;
+        }
+        host_condition_values.push_back(std::make_unique<apps::ConditionValue>(
+            *canonical_host, match_type));
+      } else {
+        host_condition_values.push_back(std::make_unique<apps::ConditionValue>(
+            authority.host(), match_type));
+      }
+    }
+
+    if (has_http_or_https_scheme && !arc_intent_filter.authorities().empty() &&
+        host_condition_values.empty()) {
+      return nullptr;
     }
 
     if (!host_condition_values.empty()) {

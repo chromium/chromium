@@ -641,6 +641,17 @@ AuthorityView AuthorityView::Decode(std::string_view encoded_string) {
   if (i == std::string_view::npos) {
     return {.host = encoded_string};
   }
+  // Keep colons inside a bracketed IPv6 literal or an unclosed '[' prefix
+  // (e.g. "[::1]" or malformed "[::1") as part of `host` rather than splitting
+  // a port, matching url::ParseAuthority's server-info splitting while keeping
+  // any unexpected '@' in `host` so callers reject userinfo instead of
+  // stripping it.
+  if (encoded_string.starts_with('[')) {
+    size_t close_bracket = encoded_string.rfind(']');
+    if (close_bracket == std::string_view::npos || i < close_bracket) {
+      return {.host = encoded_string};
+    }
+  }
   return {.host = encoded_string.substr(0, i),
           .port = encoded_string.substr(i + 1)};
 }
