@@ -165,9 +165,7 @@ LensOverlayLanguagesController::InitializeURLLoader() {
   locale_ = base::i18n::GetLanguageTagFromString(
                 g_browser_process->GetApplicationLocale())
                 .value_or(base::i18n::GetKnownLanguageTag("und"));
-  std::string_view country = locale_.region_subtag();
-  std::string_view language = locale_.language_subtag();
-  resource_request->url = BuildTranslateLanguagesURL(country, language);
+  resource_request->url = BuildTranslateLanguagesURL(locale_);
 
   google_apis::AddDefaultAPIKeyToRequest(*resource_request,
                                          chrome::GetChannel());

@@ -46,6 +46,7 @@ source_set("backend_logic_impl") {
   public_deps = [
     ":backend_logic_public",
     "//base",
+    "//base/i18n:language_tag",
     "//chrome/browser/lens/core/mojom:mojo_bindings",
     "//components/endpoint_fetcher",
     "//components/lens",
@@ -615,6 +616,7 @@ if (!is_android) {
       ":lens",
       ":test_support",
       "//base",
+      "//base/i18n:language_tag",
       "//base/test:test_support",
       "//chrome/browser:browser_process",
       "//chrome/browser/contextual_search",

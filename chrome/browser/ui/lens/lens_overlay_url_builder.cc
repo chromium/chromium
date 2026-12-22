@@ -10,6 +10,7 @@
 
 #include "base/base64url.h"
 #include "base/containers/flat_set.h"
+#include "base/i18n/language_tag.h"
 #include "base/no_destructor.h"
 #include "base/notreached.h"
 #include "base/strings/escape.h"
@@ -452,13 +453,12 @@ GURL GetSidePanelNewTabUrl(const GURL& side_panel_url, std::string vsrid) {
                                             kRequestIdParameterKey, vsrid);
 }
 
-GURL BuildTranslateLanguagesURL(std::string_view country,
-                                std::string_view language) {
+GURL BuildTranslateLanguagesURL(const base::i18n::LanguageTag& locale) {
   GURL url = GURL(lens::features::GetLensOverlayTranslateEndpointURL());
-  url =
-      net::AppendOrReplaceQueryParameter(url, kCountryQueryParameter, country);
+  url = net::AppendOrReplaceQueryParameter(url, kCountryQueryParameter,
+                                           locale.region_subtag());
   url = net::AppendOrReplaceQueryParameter(url, kDisplayLanguageQueryParameter,
-                                           language);
+                                           locale.language_subtag());
   url = net::AppendOrReplaceQueryParameter(url, kClientIdQueryParameter,
                                            kClientIdQueryParameterValue);
   return url;

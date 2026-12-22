@@ -6,6 +6,7 @@
 
 #include <vector>
 
+#include "base/i18n/language_tag.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "chrome/browser/browser_process.h"
@@ -100,7 +101,9 @@ TEST_F(LensOverlayLanguagesControllerTest,
             run_loop.Quit();
           }));
   test_url_loader_factory_.SimulateResponseForPendingRequest(
-      BuildTranslateLanguagesURL("US", "en").spec(), kExampleJsonResponse);
+      BuildTranslateLanguagesURL(base::i18n::GetKnownLanguageTag("en-US"))
+          .spec(),
+      kExampleJsonResponse);
   run_loop.Run();
 
   EXPECT_EQ(locale, "en-US");
@@ -142,8 +145,9 @@ TEST_F(LensOverlayLanguagesControllerTest,
             run_loop.Quit();
           }));
   test_url_loader_factory_.SimulateResponseForPendingRequest(
-      BuildTranslateLanguagesURL("US", "en").spec(), "",
-      net::HTTP_REQUEST_TIMEOUT);
+      BuildTranslateLanguagesURL(base::i18n::GetKnownLanguageTag("en-US"))
+          .spec(),
+      "", net::HTTP_REQUEST_TIMEOUT);
   run_loop.Run();
 
   EXPECT_EQ(locale, "en-US");
@@ -171,7 +175,9 @@ TEST_F(LensOverlayLanguagesControllerTest,
             run_loop.Quit();
           }));
   test_url_loader_factory_.SimulateResponseForPendingRequest(
-      BuildTranslateLanguagesURL("US", "en").spec(), "");
+      BuildTranslateLanguagesURL(base::i18n::GetKnownLanguageTag("en-US"))
+          .spec(),
+      "");
   run_loop.Run();
 
   EXPECT_EQ(locale, "en-US");
@@ -199,7 +205,8 @@ TEST_F(LensOverlayLanguagesControllerTest,
             run_loop.Quit();
           }));
   test_url_loader_factory_.SimulateResponseForPendingRequest(
-      BuildTranslateLanguagesURL("US", "en").spec(),
+      BuildTranslateLanguagesURL(base::i18n::GetKnownLanguageTag("en-US"))
+          .spec(),
       kExampleIncorrectJsonResponse);
   run_loop.Run();
 

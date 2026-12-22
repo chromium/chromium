@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 
+#include "base/i18n/language_tag.h"
 #include "base/time/time.h"
 #include "components/lens/lens_overlay_invocation_source.h"
 #include "url/gurl.h"
@@ -109,8 +110,7 @@ GURL GetSidePanelNewTabUrl(const GURL& side_panel_url, std::string vsrid);
 
 // Builds the appropriate translate service URL for fetching supported
 // languages.
-GURL BuildTranslateLanguagesURL(std::string_view country,
-                                std::string_view language);
+GURL BuildTranslateLanguagesURL(const base::i18n::LanguageTag& locale);
 
 // Returns whether |lens_selection_type| should be considered as a text-only
 // selection type.
