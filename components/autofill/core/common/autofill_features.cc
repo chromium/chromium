@@ -548,6 +548,49 @@ BASE_FEATURE(kAutofillBetterMetadataRandomizationAndThrottling,
 BASE_FEATURE(kAutofillBlockCertErrorExceptions,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled (with `kAutofillBrowserSidePreviewGeometry`), renders
+// Actor-triggered Autofill previews in trusted browser UI overlays without
+// sending preview values to the renderer process.
+BASE_FEATURE(kAutofillBrowserSidePreviewActor,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// When enabled (with `kAutofillBrowserSidePreviewGeometry`), renders
+// Autocomplete previews in trusted browser UI overlays without sending preview
+// values to the renderer process.
+BASE_FEATURE(kAutofillBrowserSidePreviewAutocomplete,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// Shadow-launch plumbing flag for browser-side field previews: extracts and
+// sends preview field geometries from the renderer to the browser process.
+// Must be enabled alongside the per-surface flags to render browser-side
+// previews.
+BASE_FEATURE(kAutofillBrowserSidePreviewGeometry,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// When enabled (with `kAutofillBrowserSidePreviewGeometry`), renders
+// fill-on-load Password Manager previews in trusted browser UI overlays without
+// sending preview values to the renderer process.
+BASE_FEATURE(kAutofillBrowserSidePreviewPasswordFillOnLoad,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// When enabled (with `kAutofillBrowserSidePreviewGeometry`), renders Password
+// Manager password generation previews in trusted browser UI overlays without
+// sending preview values to the renderer process.
+BASE_FEATURE(kAutofillBrowserSidePreviewPasswordGeneration,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// When enabled (with `kAutofillBrowserSidePreviewGeometry`), renders Password
+// Manager suggestion and manual fallback previews in trusted browser UI
+// overlays without sending preview values to the renderer process.
+BASE_FEATURE(kAutofillBrowserSidePreviewPasswordSuggestions,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// When enabled (with `kAutofillBrowserSidePreviewGeometry`), renders Autofill
+// (Address, Payments, AutofillAI, Identity Credentials, Loyalty Cards) field
+// previews in trusted browser UI overlays without sending preview values to the
+// renderer process.
+BASE_FEATURE(kAutofillBrowserSidePreviewPersonalData,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+// Kill switch: when enabled (with `kAutofillBrowserSidePreviewGeometry` and
+// `kAutofillBrowserSidePreviewPersonalData`), renders Undo Autofill previews in
+// trusted browser UI overlays without sending preview values to the renderer
+// process.
+BASE_FEATURE(kAutofillBrowserSidePreviewUndo, base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, deduce country of a new address profile based on the phone
 // number if not explicitly observed.
 BASE_FEATURE(kAutofillComplementCountryUsingPhoneNumber,
