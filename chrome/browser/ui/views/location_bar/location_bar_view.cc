@@ -390,7 +390,7 @@ void LocationBarView::Init() {
     } else if (is_full_webui_omnibox_) {
       std::unique_ptr<OmniboxPopupHost> popup_host;
       if (omnibox::ShouldHostUnboundedOmniboxInLocationBar()) {
-        popup_host = std::make_unique<OmniboxPopupLocationBarHost>(
+        popup_host = OmniboxPopupLocationBarHost::Create(
             /*host_view=*/this, /*location_bar=*/this,
             omnibox_controller_.get());
       } else {

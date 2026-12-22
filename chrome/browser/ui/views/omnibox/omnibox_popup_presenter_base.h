@@ -7,7 +7,6 @@
 
 #include <memory>
 #include <optional>
-#include <string_view>
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
@@ -289,13 +288,6 @@ class OmniboxPopupPresenterBase
     // Never ahead of time.
     kOnDemand,
   };
-
-  inline static constexpr std::string_view kWebUIPopupMetricPrefix =
-      "Omnibox.Popup.WebUI";
-  inline static constexpr std::string_view kAimPopupMetricPrefix =
-      "Omnibox.Popup.Aim";
-  inline static constexpr std::string_view kFullWebUIPopupMetricPrefix =
-      "Omnibox.Popup.FullWebUI";
 
   // The container for the WebUI WebView.
   views::View* GetUIContainer() const;

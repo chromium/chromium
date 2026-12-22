@@ -64,6 +64,7 @@ void OmniboxPopupWebContentsHelper::AttachToWindow(
 void OmniboxPopupWebContentsHelper::DetachFromWindow() {
   omnibox_controller_ = nullptr;
   searchbox_delegate_ = nullptr;
+  advance_focus_callback_.Reset();
   context_menu_action_callback_.Reset();
   webui::SetBrowserWindowInterface(&GetWebContents(), nullptr);
 }

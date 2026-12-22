@@ -5,9 +5,11 @@
 #ifndef COMPONENTS_OMNIBOX_COMMON_OMNIBOX_METRICS_UTILS_H_
 #define COMPONENTS_OMNIBOX_COMMON_OMNIBOX_METRICS_UTILS_H_
 
+#include <optional>
 #include <string>
 #include <string_view>
 
+#include "base/time/time.h"
 #include "components/omnibox/common/input_state.h"
 
 namespace omnibox {
@@ -70,6 +72,16 @@ std::string GetContextTypeString(ContextType type);
 void LogResultToContentReadyEarlyExitReason(
     ResultToContentReadyEarlyExitReason reason,
     std::string_view prefix);
+
+// Records `ShowToPaint.Duration` for a WebUI omnibox popup. When
+// `is_first_show` is true, also records `ShowToPaint.Duration.FirstShow`, and
+// if `taken_from_other_window` is set (popup sharing enabled), splits that
+// first show into `Taken` vs `Created`.
+void RecordPopupShowToPaintDuration(
+    std::string_view prefix,
+    base::TimeDelta delta,
+    bool is_first_show,
+    std::optional<bool> taken_from_other_window);
 
 }  // namespace omnibox
 

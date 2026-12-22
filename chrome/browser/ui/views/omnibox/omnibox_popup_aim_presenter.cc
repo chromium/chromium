@@ -64,7 +64,7 @@ void OmniboxPopupAimPresenter::Hide() {
 }
 
 std::string_view OmniboxPopupAimPresenter::GetPopupMetricPrefix() const {
-  return OmniboxPopupPresenterBase::kAimPopupMetricPrefix;
+  return kAimPopupMetricPrefix;
 }
 
 OmniboxPopupState OmniboxPopupAimPresenter::GetSharedPopupKind() const {

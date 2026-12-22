@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <string_view>
 #include <utility>
 
 #include "base/auto_reset.h"
@@ -340,24 +341,13 @@ void OmniboxPopupPresenterBase::OnWidgetPresented(
   if (feedback.failed()) {
     return;
   }
-  const base::TimeDelta delta = feedback.timestamp - show_request_time;
-  base::UmaHistogramTimes(
-      base::StrCat({GetPopupMetricPrefix(), ".ShowToPaint.Duration"}), delta);
-  if (!has_logged_first_widget_paint_) {
-    has_logged_first_widget_paint_ = true;
-    base::UmaHistogramTimes(base::StrCat({GetPopupMetricPrefix(),
-                                          ".ShowToPaint.Duration.FirstShow"}),
-                            delta);
-    // Splits the first show in this window by whether the page was already
-    // loaded in another window.
-    if (pool_client_) {
-      base::UmaHistogramTimes(
-          base::StrCat(
-              {GetPopupMetricPrefix(), ".ShowToPaint.Duration.FirstShow.",
-               content_taken_from_other_window_ ? "Taken" : "Created"}),
-          delta);
-    }
-  }
+  const bool is_first_show = !has_logged_first_widget_paint_;
+  has_logged_first_widget_paint_ = true;
+  omnibox::RecordPopupShowToPaintDuration(
+      GetPopupMetricPrefix(), feedback.timestamp - show_request_time,
+      is_first_show,
+      pool_client_ ? std::optional<bool>(content_taken_from_other_window_)
+                   : std::nullopt);
 }
 
 void OmniboxPopupPresenterBase::Hide() {

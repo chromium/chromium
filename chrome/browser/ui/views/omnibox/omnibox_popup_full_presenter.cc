@@ -374,7 +374,7 @@ void OmniboxPopupFullPresenter::RequestFocus() {
 }
 
 std::string_view OmniboxPopupFullPresenter::GetPopupMetricPrefix() const {
-  return OmniboxPopupPresenterBase::kFullWebUIPopupMetricPrefix;
+  return kFullWebUIPopupMetricPrefix;
 }
 
 void OmniboxPopupFullPresenter::DeactivateAndKillFocus() {

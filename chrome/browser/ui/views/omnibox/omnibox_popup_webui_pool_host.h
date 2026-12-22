@@ -22,11 +22,16 @@ class WebUIContentsWrapperT;
 // What `OmniboxPopupWebUIPool` and `OmniboxPopupWebUIPoolClient` need from the
 // object that hosts a WebUI omnibox popup in a browser window, so that the
 // windows of a profile can share the popup. Implemented by the popup
-// presenters. A host destroys its `OmniboxPopupWebUIPoolClient` before it
-// clears its content, so that the pool can tell whether the host closed with
-// the last popup of its kind.
+// presenters and `OmniboxPopupLocationBarHost`. A host destroys its
+// `OmniboxPopupWebUIPoolClient` before it clears its content, so that the pool
+// can tell whether the host closed with the last popup of its kind.
 class OmniboxPopupWebUIPoolHost {
  public:
+  static constexpr char kWebUIPopupMetricPrefix[] = "Omnibox.Popup.WebUI";
+  static constexpr char kAimPopupMetricPrefix[] = "Omnibox.Popup.Aim";
+  static constexpr char kFullWebUIPopupMetricPrefix[] =
+      "Omnibox.Popup.FullWebUI";
+
   virtual ~OmniboxPopupWebUIPoolHost() = default;
 
   // Returns the kind of popup that this host shares with the profile's other

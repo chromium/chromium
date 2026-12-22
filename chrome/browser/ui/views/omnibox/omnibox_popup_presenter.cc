@@ -92,7 +92,7 @@ void OmniboxPopupPresenter::Hide() {
 }
 
 std::string_view OmniboxPopupPresenter::GetPopupMetricPrefix() const {
-  return OmniboxPopupPresenterBase::kWebUIPopupMetricPrefix;
+  return kWebUIPopupMetricPrefix;
 }
 
 OmniboxPopupState OmniboxPopupPresenter::GetSharedPopupKind() const {

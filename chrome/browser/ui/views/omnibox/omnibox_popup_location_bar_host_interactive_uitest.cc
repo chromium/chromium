@@ -12,6 +12,7 @@
 #include "base/base64.h"
 #include "base/callback_list.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/run_loop.h"
 #include "base/scoped_observation.h"
@@ -2530,15 +2531,21 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostMoveInteractiveTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&] { return first_host->CanReleaseWebUIContents(); }));
 
-  // Open a second window, close its omnibox, and drop the page its host
-  // created.
-  BrowserWindowInterface* const second_browser = CreateBrowser(GetProfile());
-  ui_test_utils::WaitUntilBrowserBecomeActive(second_browser);
-  SetBrowser(second_browser);
-  BlurToWebContents();
-  ASSERT_TRUE(WaitForPopupClosed());
-  ASSERT_TRUE(base::test::RunUntil([&] { return !host()->IsShown(); }));
-  host()->ReleaseWebUIContents();
+  // Open a second window without letting the pool move `first_host`'s page on
+  // activation, close its omnibox, and drop any page it created.
+  {
+    base::ScopedClosureRunner release_blocker =
+        first_host->BlockReleaseForTesting();
+    BrowserWindowInterface* const second_browser = CreateBrowser(GetProfile());
+    ui_test_utils::WaitUntilBrowserBecomeActive(second_browser);
+    SetBrowser(second_browser);
+    BlurToWebContents();
+    ASSERT_TRUE(WaitForPopupClosed());
+    ASSERT_TRUE(base::test::RunUntil([&] { return !host()->IsShown(); }));
+    if (host()->GetWebUIContent()) {
+      host()->ReleaseWebUIContents();
+    }
+  }
   ASSERT_FALSE(popup_contents());
 
   host()->AdoptWebUIContents(first_host->ReleaseWebUIContents());
@@ -2558,7 +2565,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostMoveInteractiveTest,
 #endif  // defined(USE_AURA)
 
   // The first window fell back to its native omnibox, and focusing its omnibox
-  // loads a new page.
+  // loads a new page while the second window's page is pinned.
+  base::ScopedClosureRunner second_blocker = host()->BlockReleaseForTesting();
   SetBrowser(first_browser);
   EXPECT_FALSE(location_bar()->IsFullWebUiOmniboxReady());
   EXPECT_FALSE(popup_contents());

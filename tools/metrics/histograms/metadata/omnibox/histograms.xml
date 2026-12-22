@@ -4478,9 +4478,10 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <owner>chrome-desktop-search@google.com</owner>
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
-    Record the time between the request of the {WebUIType} widget to show and
-    when the first frame is painted by the widget on the screen, for every show
-    of the popup.
+    Record the time between the request of the {WebUIType} widget or location
+    bar host to show and when the first frame is painted on the screen, for
+    every show of the popup. For the location bar host this is the browser
+    window's next frame, as it shows no widget of its own.
   </summary>
   <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
 </histogram>
@@ -4492,9 +4493,10 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <owner>chrome-desktop-search@google.com</owner>
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
-    Record the time between the first request of the {WebUIType} widget to show
-    and when the first frame is painted by the widget on the screen, for the
-    first show of the popup.
+    Record the time between the first request of the {WebUIType} widget or
+    location bar host to show and when the first frame is painted on the screen,
+    for the first show of the popup. For the location bar host this is the
+    browser window's next frame, as it shows no widget of its own.
   </summary>
   <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
 </histogram>
@@ -4507,9 +4509,11 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <owner>chrome-desktop-search@google.com</owner>
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
-    Record the time between the first request of the {WebUIType} widget to show
-    in a browser window and when the first frame is painted, for popups whose
-    page was {Origin}, with OmniboxWebUIPopupShareAcrossWindows.
+    Record the time between the first request of the {WebUIType} widget or
+    location bar host to show in a browser window and when the first frame is
+    painted, for popups whose page was {Origin}, with
+    OmniboxWebUIPopupShareAcrossWindows. For the location bar host this is the
+    browser window's next frame, as it shows no widget of its own.
   </summary>
   <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
   <token key="Origin">

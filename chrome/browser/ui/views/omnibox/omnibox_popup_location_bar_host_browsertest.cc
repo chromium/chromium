@@ -5,6 +5,9 @@
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_location_bar_host.h"
 
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/profiles/profile.h"
@@ -132,13 +135,25 @@ class OmniboxPopupLocationBarHostMoveBrowserTest
     return contents;
   }
 
-  // Opens a second window of the profile and drops the page its host created.
+  // Opens a second window of the profile without letting the profile pool take
+  // `browser()`'s popup on activation, and drops any page the second window's
+  // host created.
   BrowserWindowInterface* CreateOtherBrowserWithoutPopupContents() {
+    base::ScopedClosureRunner release_blocker =
+        GetHost(browser())->BlockReleaseForTesting();
     BrowserWindowInterface* other_browser =
         CreateBrowser(browser()->GetProfile());
     ui_test_utils::WaitUntilBrowserBecomeActive(other_browser);
+    // Drain the `TakeIdleWebUIContentsIfNeeded()` task posted by
+    // `OnWidgetActivationChanged()` while `release_blocker` is still held.
+    base::RunLoop run_loop;
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, run_loop.QuitClosure());
+    run_loop.Run();
     ClearOmniboxFocusAndHide(other_browser);
-    GetHost(other_browser)->ReleaseWebUIContents();
+    if (GetHost(other_browser)->GetWebUIContent()) {
+      GetHost(other_browser)->ReleaseWebUIContents();
+    }
     return other_browser;
   }
 
@@ -152,7 +167,8 @@ class OmniboxPopupLocationBarHostMoveBrowserTest
 };
 
 // The page moves to the other window's host without loading a new one, and
-// focusing the omnibox in the window that released it creates a new page.
+// focusing the omnibox in the window that released it creates a new page while
+// the other window's popup is pinned.
 IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostMoveBrowserTest, MovesPopup) {
   content::WebContents* contents = WaitForIdlePopupContents();
   ASSERT_TRUE(contents);
@@ -172,6 +188,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostMoveBrowserTest, MovesPopup) {
   EXPECT_EQ(adopted_content->parent(), GetLocationBar(other_browser));
   EXPECT_FALSE(GetHost(other_browser)->IsShown());
 
+  base::ScopedClosureRunner release_blocker =
+      GetHost(other_browser)->BlockReleaseForTesting();
   GetLocationBar(browser())->OnOmniboxFocused();
   content::WebContents* new_contents = GetPopupContents(browser());
   ASSERT_TRUE(new_contents);
