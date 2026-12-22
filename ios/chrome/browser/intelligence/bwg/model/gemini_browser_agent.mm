@@ -604,12 +604,20 @@ void GeminiBrowserAgent::OnPrimaryAccountChanged(
   }
 
   if (event_type != signin::PrimaryAccountChangeEvent::Type::kNone) {
-    browser_->GetProfile()->GetPrefs()->ClearPref(prefs::kGeminiConversationId);
+    CancelPendingPresentation();
+    // `CLEAR_ON_SIGNOUT` only runs on `kCleared` (and is gated by a kill
+    // switch), so also clear on any `kSignin` change to cover `kSet` and keep
+    // session prefs cleared if the kill switch is disabled.
+    PrefService* prefs = browser_->GetProfile()->GetPrefs();
+    prefs->ClearPref(prefs::kGeminiConversationId);
+    prefs->ClearPref(prefs::kLastGeminiInteractionURL);
+    prefs->ClearPref(prefs::kLastGeminiInteractionTimestamp);
   }
 }
 
 void GeminiBrowserAgent::OnIdentityManagerShutdown(
     signin::IdentityManager* identity_manager) {
+  CancelPendingPresentation();
   if (identity_manager_) {
     identity_manager_->RemoveObserver(this);
     identity_manager_ = nullptr;
@@ -1334,6 +1342,7 @@ void GeminiBrowserAgent::DismissFloaty() {
 }
 
 void GeminiBrowserAgent::ForceDismissFloaty() {
+  CancelPendingPresentation();
   if (!is_floaty_invoked_) {
     return;
   }

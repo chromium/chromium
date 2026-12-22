@@ -32,12 +32,17 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterBooleanPref(prefs::kIOSGeminiLiveClosedCaptioningSetting,
                                 false);
   registry->RegisterBooleanPref(prefs::kIOSGeminiLiveMicrophoneSetting, true);
-  registry->RegisterTimePref(prefs::kLastGeminiInteractionTimestamp,
-                             base::Time());
+  registry->RegisterTimePref(
+      prefs::kLastGeminiInteractionTimestamp, base::Time(),
+      user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
   registry->RegisterTimePref(prefs::kLastGeminiContextualChipDisplayedTimestamp,
                              base::Time());
-  registry->RegisterStringPref(prefs::kLastGeminiInteractionURL, std::string());
-  registry->RegisterStringPref(prefs::kGeminiConversationId, std::string());
+  registry->RegisterStringPref(
+      prefs::kLastGeminiInteractionURL, std::string(),
+      user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
+  registry->RegisterStringPref(
+      prefs::kGeminiConversationId, std::string(),
+      user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
   registry->RegisterBooleanPref(prefs::kAppStoreGeminiPromoTriggered, false);
   registry->RegisterIntegerPref(prefs::kGeminiEnabledByPolicy, 0);
   registry->RegisterIntegerPref(prefs::kGenAiEnabledByPolicy, 0);

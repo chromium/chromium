@@ -10,6 +10,7 @@
 #import "base/test/scoped_feature_list.h"
 #import "base/time/time.h"
 #import "base/values.h"
+#import "components/pref_registry/pref_registry_syncable.h"
 #import "components/prefs/pref_service.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
@@ -74,6 +75,23 @@ TEST_F(GeminiPrefsTest, GetConversationId_Expired_CustomDuration) {
   // Fast forward by another 1 minute + 1 second -> should expire.
   task_environment_.FastForwardBy(base::Minutes(1) + base::Seconds(1));
   ASSERT_FALSE(gemini::GetConversationId(profile_->GetPrefs()).has_value());
+}
+
+// Tests that the Gemini session prefs are registered with `CLEAR_ON_SIGNOUT`.
+TEST_F(GeminiPrefsTest, SessionPrefsRegisteredWithClearOnSignout) {
+  PrefService* prefs = profile_->GetPrefs();
+  gemini::CreateOrUpdateConversationIdPrefs("test_server_id",
+                                            "https://www.chromium.org", prefs);
+  ASSERT_TRUE(prefs->HasPrefPath(prefs::kGeminiConversationId));
+  ASSERT_TRUE(prefs->HasPrefPath(prefs::kLastGeminiInteractionURL));
+  ASSERT_TRUE(prefs->HasPrefPath(prefs::kLastGeminiInteractionTimestamp));
+
+  prefs->ClearPrefsWithRegistrationFlag(
+      user_prefs::PrefRegistrySyncable::CLEAR_ON_SIGNOUT);
+
+  EXPECT_FALSE(prefs->HasPrefPath(prefs::kGeminiConversationId));
+  EXPECT_FALSE(prefs->HasPrefPath(prefs::kLastGeminiInteractionURL));
+  EXPECT_FALSE(prefs->HasPrefPath(prefs::kLastGeminiInteractionTimestamp));
 }
 
 // Tests that granting Live consent sets the Live consent pref.

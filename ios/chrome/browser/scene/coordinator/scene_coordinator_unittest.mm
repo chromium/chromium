@@ -28,6 +28,7 @@
 #import "ios/chrome/app/profile/profile_state.h"
 #import "ios/chrome/app/profile/profile_state_test_utils.h"
 #import "ios/chrome/browser/authentication/ui_bundled/signout_action_sheet/undo_signout/coordinator/undo_signout_coordinator.h"
+#import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_container_coordinator.h"
 #import "ios/chrome/browser/intelligence/bwg/coordinator/gemini_entry_flow_coordinator.h"
 #import "ios/chrome/browser/intelligence/bwg/model/fake_gemini_service.h"
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
@@ -1558,6 +1559,99 @@ TEST_F(SceneCoordinatorTest, DismissGeminiFlowCancelsEntryFlow) {
   EXPECT_TRUE(dismiss_completion_called);
   EXPECT_EQ(1, completion_count);
   EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result);
+}
+
+// Tests that `forceDismissGeminiFlow` cancels an in-progress entry flow and is
+// a safe no-op when called again.
+TEST_F(SceneCoordinatorTest, ForceDismissGeminiFlowCancelsEntryFlow) {
+  EnableGeminiEntryFlowWithoutUI();
+
+  __block int completion_count = 0;
+  __block GeminiEntryFlowResult flow_result = kGeminiEntryFlowResultUnknown;
+  StartGeminiEntryFlow(GeminiHandler(), base_view_controller_,
+                       ^(GeminiEntryFlowResult result) {
+                         flow_result = result;
+                         ++completion_count;
+                       });
+
+  [GeminiHandler() forceDismissGeminiFlow];
+  [GeminiHandler() forceDismissGeminiFlow];
+
+  EXPECT_EQ(1, completion_count);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result);
+}
+
+// Tests that `forceDismissGeminiFlow` synchronously dismisses the Gemini
+// container without animation and stops it even when an entry flow is active.
+TEST_F(SceneCoordinatorTest,
+       ForceDismissGeminiFlowDismissesContainerWhileEntryFlowActive) {
+  EnableGeminiEntryFlowWithoutUI();
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+
+  __block int force_dismiss_count = 0;
+  ScopedBlockSwizzler start_swizzler([GeminiContainerCoordinator class],
+                                     @selector(start),
+                                     ^(GeminiContainerCoordinator* coordinator){
+                                         // No-op.
+                                     });
+  ScopedBlockSwizzler force_dismiss_swizzler(
+      [GeminiContainerCoordinator class], @selector(forceDismiss),
+      ^(GeminiContainerCoordinator* coordinator) {
+        ++force_dismiss_count;
+      });
+
+  [GeminiHandler() startGeminiFlowWithStartupState:
+                       [[GeminiStartupState alloc]
+                           initWithEntryPoint:gemini::EntryPoint::AIHub]];
+
+  __block int entry_flow_completion_count = 0;
+  __block GeminiEntryFlowResult flow_result = kGeminiEntryFlowResultUnknown;
+  StartGeminiEntryFlow(GeminiHandler(), base_view_controller_,
+                       ^(GeminiEntryFlowResult result) {
+                         flow_result = result;
+                         ++entry_flow_completion_count;
+                       });
+
+  [GeminiHandler() forceDismissGeminiFlow];
+  [GeminiHandler() forceDismissGeminiFlow];
+
+  EXPECT_EQ(1, entry_flow_completion_count);
+  EXPECT_EQ(kGeminiEntryFlowResultCancelled, flow_result);
+  EXPECT_EQ(1, force_dismiss_count);
+}
+
+// Tests that `forceDismissGeminiFlow` stops an active Actor FRE and invokes its
+// pending completion with NO once.
+TEST_F(SceneCoordinatorTest, ForceDismissGeminiFlowStopsActorFirstRun) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                                {});
+  if (!IsGeminiActorEnabled()) {
+    GTEST_SKIP() << "Gemini Actor is not supported on this form factor.";
+  }
+
+  id mock_help_handler = OCMProtocolMock(@protocol(HelpCommands));
+  [coordinator_.currentBrowser->GetCommandDispatcher()
+      startDispatchingToTarget:mock_help_handler
+                   forProtocol:@protocol(HelpCommands)];
+
+  __block int completion_count = 0;
+  __block bool last_granted = true;
+  [GeminiHandler() startGeminiActorFirstRunWithCompletion:^(BOOL granted) {
+    last_granted = granted;
+    ++completion_count;
+  }];
+  ASSERT_EQ(0, completion_count);
+
+  [GeminiHandler() forceDismissGeminiFlow];
+  [GeminiHandler() forceDismissGeminiFlow];
+
+  EXPECT_EQ(1, completion_count);
+  EXPECT_FALSE(last_granted);
+  [coordinator_.currentBrowser->GetCommandDispatcher()
+      stopDispatchingForProtocol:@protocol(HelpCommands)];
 }
 
 // Tests that closing the presented views while an entry flow is in progress

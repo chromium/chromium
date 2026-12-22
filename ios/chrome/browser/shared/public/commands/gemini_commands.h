@@ -30,6 +30,10 @@ class GURL;
 // `completion`.
 - (void)dismissGeminiFlowWithCompletion:(ProceduralBlock)completion;
 
+// Stops any in-progress Gemini entry flow or FRE, and synchronously dismisses
+// and tears down the active Gemini session without animating the container.
+- (void)forceDismissGeminiFlow;
+
 // Handles hiding the Gemini floaty from an update `source`. When in a hidden
 // state, the floaty still persists in memory and needs to be properly cleaned
 // up.

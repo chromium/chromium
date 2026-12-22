@@ -431,6 +431,9 @@ class GeminiContainerMediatorTabHelperObserver
 
 - (void)prepareForPresentation {
   [self cancelPendingPresentation];
+  // Attach before the early return so non-auto-submit launches also observe
+  // account changes while waiting on cross-window dismissal.
+  [self attachIdentityManagerObserver];
 
   if (!IsAutoSubmitStartupState(self.startupState)) {
     [self notifyReadyForPresentationWithPageContext:nil];
@@ -1264,10 +1267,11 @@ class GeminiContainerMediatorTabHelperObserver
   [self.consumer setWorklogDisplayMode:*mode];
 }
 
-// Forces the Gemini UI to be dismissed.
+// Forces the Gemini UI to be dismissed immediately.
 - (void)forceDismiss {
   if (IsIOSGeminiBottomSheetMigrationEnabled()) {
-    [self.geminiHandler dismissGeminiFlowWithCompletion:nil];
+    [self cancelPendingPresentation];
+    [self.geminiHandler forceDismissGeminiFlow];
     return;
   }
   if (_eventHandler) {
@@ -1567,6 +1571,16 @@ class GeminiContainerMediatorTabHelperObserver
   _webStateList->AddObserver(_webStateListObserver.get());
 }
 
+- (void)attachIdentityManagerObserver {
+  signin::IdentityManager* identityManager =
+      _profile ? IdentityManagerFactory::GetForProfile(_profile) : nullptr;
+  if (identityManager && !_identityManagerObserverBridge) {
+    _identityManagerObserverBridge =
+        std::make_unique<signin::IdentityManagerObserverBridge>(identityManager,
+                                                                self);
+  }
+}
+
 - (void)attachObservers {
   if (!_webStateList || _tabHelperObserver) {
     return;
@@ -1578,13 +1592,7 @@ class GeminiContainerMediatorTabHelperObserver
     activeTabHelper->AddObserver(_tabHelperObserver.get());
   }
   [_incognitoState addObserver:self];
-  signin::IdentityManager* identityManager =
-      _profile ? IdentityManagerFactory::GetForProfile(_profile) : nullptr;
-  if (identityManager && !_identityManagerObserverBridge) {
-    _identityManagerObserverBridge =
-        std::make_unique<signin::IdentityManagerObserverBridge>(identityManager,
-                                                                self);
-  }
+  [self attachIdentityManagerObserver];
   if (_profile && !_prefChangeRegistrar) {
     _prefChangeRegistrar = std::make_unique<PrefChangeRegistrar>();
     _prefChangeRegistrar->Init(_profile->GetPrefs());

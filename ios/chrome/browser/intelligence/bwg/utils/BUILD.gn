@@ -123,6 +123,7 @@ source_set("unit_tests") {
     ":test_support",
     "//base",
     "//base/test:test_support",
+    "//components/pref_registry",
     "//components/prefs",
     "//components/signin/public/base",
     "//components/signin/public/identity_manager",

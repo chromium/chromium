@@ -20,6 +20,10 @@ class GURL;
 // Dismisses the assistant container.
 - (void)dismissWithCompletion:(void (^)(void))completion;
 
+// Stops the coordinator and immediately dismisses the assistant container
+// without animation, preserving any queued dismissal completion.
+- (void)forceDismiss;
+
 // Minimizes the assistant container to its smallest detent while keeping it
 // visible.
 - (void)minimize;

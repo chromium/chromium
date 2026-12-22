@@ -16,6 +16,7 @@
 #import "base/functional/callback_helpers.h"
 #import "base/memory/weak_ptr.h"
 #import "base/not_fatal_until.h"
+#import "base/task/bind_post_task.h"
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
 #import "ios/chrome/browser/assistant/ui/assistant_container_detent.h"
 #import "ios/chrome/browser/intelligence/actor/coordinator/actuation_worklog_coordinator.h"
@@ -127,6 +128,16 @@
   _pendingStartContainer.Cancel();
   [_containerHandler dismissAssistantContainerAnimated:YES
                                             completion:completion];
+}
+
+- (void)forceDismiss {
+  // Stop before dismissing so teardown (including `ResetGemini()`) finishes
+  // before any queued dismissal completion runs synchronously. Passing a nil
+  // completion preserves any previously queued completion (e.g., cross-window
+  // barriers).
+  id<AssistantContainerCommands> containerHandler = _containerHandler;
+  [self stop];
+  [containerHandler dismissAssistantContainerAnimated:NO completion:nil];
 }
 
 - (void)minimize {
@@ -380,9 +391,13 @@
   }
 
   // Gate the completion behind this barrier closure which executes it when all
-  // other browsers have dismissed their Gemini sessions.
-  base::RepeatingClosure barrier =
-      base::BarrierClosure(otherBrowsers.size(), std::move(completion));
+  // other browsers have dismissed their Gemini sessions. Post the completion so
+  // that if a dismissal finishes synchronously inside an observer notification
+  // (e.g., `IdentityManager`), remaining observers on this window can cancel
+  // the pending presentation before it starts.
+  base::RepeatingClosure barrier = base::BarrierClosure(
+      otherBrowsers.size(),
+      base::BindPostTaskToCurrentDefault(std::move(completion)));
 
   // Dismiss Gemini in all the other browsers for all profiles.
   for (base::WeakPtr<Browser> browser : otherBrowsers) {

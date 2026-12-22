@@ -943,28 +943,47 @@ TEST_F(GeminiBrowserAgentTest, TestDismissGeminiFromOtherWindows) {
   browser_list->RemoveBrowser(second_browser.get());
 }
 
-// Tests that the conversation ID pref is cleared when the primary account
-// changes.
-TEST_F(GeminiBrowserAgentTest,
-       TestConversationIdClearedOnPrimaryAccountChanged) {
-  personal_profile_->GetPrefs()->SetString(prefs::kGeminiConversationId,
-                                           "test_id");
-  EXPECT_FALSE(IsConversationIdPrefCleared());
+// Tests that the session prefs are cleared when the primary account is set or
+// cleared.
+TEST_F(GeminiBrowserAgentTest, TestSessionPrefsClearedOnPrimaryAccountChanged) {
+  PrefService* prefs = personal_profile_->GetPrefs();
+  prefs->SetString(prefs::kGeminiConversationId, "test_id");
+  prefs->SetString(prefs::kLastGeminiInteractionURL,
+                   "https://www.chromium.org");
+  prefs->SetTime(prefs::kLastGeminiInteractionTimestamp, base::Time::Now());
+  ASSERT_FALSE(IsConversationIdPrefCleared());
+  ASSERT_TRUE(prefs->HasPrefPath(prefs::kLastGeminiInteractionURL));
+  ASSERT_TRUE(prefs->HasPrefPath(prefs::kLastGeminiInteractionTimestamp));
 
-  signin::PrimaryAccountChangeEvent::State previous_state;
+  signin::PrimaryAccountChangeEvent::State signed_out_state;
   CoreAccountInfo account_info;
   account_info.account_id = CoreAccountId::FromGaiaId(GaiaId("gaia_id"));
   account_info.gaia = GaiaId("gaia_id");
   account_info.email = "test@test.com";
-  signin::PrimaryAccountChangeEvent::State current_state(
+  signin::PrimaryAccountChangeEvent::State signed_in_state(
       account_info, signin::ConsentLevel::kSignin);
 
-  signin::PrimaryAccountChangeEvent event(
-      previous_state, current_state, signin_metrics::AccessPoint::kSettings);
-
-  gemini_browser_agent_->OnPrimaryAccountChanged(event);
+  signin::PrimaryAccountChangeEvent set_event(
+      signed_out_state, signed_in_state,
+      signin_metrics::AccessPoint::kSettings);
+  gemini_browser_agent_->OnPrimaryAccountChanged(set_event);
 
   EXPECT_TRUE(IsConversationIdPrefCleared());
+  EXPECT_FALSE(prefs->HasPrefPath(prefs::kLastGeminiInteractionURL));
+  EXPECT_FALSE(prefs->HasPrefPath(prefs::kLastGeminiInteractionTimestamp));
+
+  prefs->SetString(prefs::kGeminiConversationId, "test_id_2");
+  prefs->SetString(prefs::kLastGeminiInteractionURL, "https://www.example.com");
+  prefs->SetTime(prefs::kLastGeminiInteractionTimestamp, base::Time::Now());
+
+  signin::PrimaryAccountChangeEvent clear_event(
+      signed_in_state, signed_out_state,
+      signin_metrics::ProfileSignout::kUserClickedSignoutSettings);
+  gemini_browser_agent_->OnPrimaryAccountChanged(clear_event);
+
+  EXPECT_TRUE(IsConversationIdPrefCleared());
+  EXPECT_FALSE(prefs->HasPrefPath(prefs::kLastGeminiInteractionURL));
+  EXPECT_FALSE(prefs->HasPrefPath(prefs::kLastGeminiInteractionTimestamp));
 }
 
 // Tests that the floaty is dismissed even if it is temporarily hidden when
@@ -1885,6 +1904,60 @@ TEST_F(GeminiBrowserAgentTest, TestSwitchingTabsDropsPendingPresentation) {
             gemini_browser_agent_->GetEntryPoint());
 
   // The dropped presentation does not run when its timeout elapses.
+  task_environment_.FastForwardBy(kAutoSubmitPageContextTimeout);
+  EXPECT_FALSE(IsFloatyInvoked());
+  EXPECT_EQ(nil, ios::provider::GetLastStartGeminiOverlayConfiguration());
+}
+
+// Tests that a presentation waiting for page context is dropped when the
+// primary account changes, so the queued prompt is not submitted under the new
+// or signed-out account.
+TEST_F(GeminiBrowserAgentTest,
+       TestPrimaryAccountChangeDropsPendingPresentation) {
+  personal_profile_->GetPrefs()->SetBoolean(prefs::kIOSBwgConsent, true);
+  InsertLoadingWebState(/*activate=*/true);
+  ios::provider::ResetGemini();
+
+  gemini_browser_agent_->StartGeminiFlow([[UIViewController alloc] init],
+                                         CreateAutoSubmitStartupState());
+  ASSERT_TRUE(HasPendingPresentation());
+
+  CoreAccountInfo account_info;
+  account_info.account_id = CoreAccountId::FromGaiaId(GaiaId("gaia_id"));
+  account_info.gaia = GaiaId("gaia_id");
+  account_info.email = "test@test.com";
+  signin::PrimaryAccountChangeEvent::State signed_in_state(
+      account_info, signin::ConsentLevel::kSignin);
+  signin::PrimaryAccountChangeEvent::State signed_out_state;
+  signin::PrimaryAccountChangeEvent clear_event(
+      signed_in_state, signed_out_state,
+      signin_metrics::ProfileSignout::kUserClickedSignoutSettings);
+  gemini_browser_agent_->OnPrimaryAccountChanged(clear_event);
+
+  EXPECT_FALSE(HasPendingPresentation());
+  EXPECT_EQ(gemini::EntryPoint::Unknown,
+            gemini_browser_agent_->GetEntryPoint());
+
+  task_environment_.FastForwardBy(kAutoSubmitPageContextTimeout);
+  EXPECT_FALSE(IsFloatyInvoked());
+  EXPECT_EQ(nil, ios::provider::GetLastStartGeminiOverlayConfiguration());
+}
+
+// Tests that `ForceDismissFloaty` drops a pending presentation even when the
+// floaty is not yet invoked.
+TEST_F(GeminiBrowserAgentTest, TestForceDismissDropsPendingPresentation) {
+  personal_profile_->GetPrefs()->SetBoolean(prefs::kIOSBwgConsent, true);
+  InsertLoadingWebState(/*activate=*/true);
+  ios::provider::ResetGemini();
+
+  gemini_browser_agent_->StartGeminiFlow([[UIViewController alloc] init],
+                                         CreateAutoSubmitStartupState());
+  ASSERT_TRUE(HasPendingPresentation());
+  ASSERT_FALSE(IsFloatyInvoked());
+
+  gemini_browser_agent_->ForceDismissFloaty();
+  EXPECT_FALSE(HasPendingPresentation());
+
   task_environment_.FastForwardBy(kAutoSubmitPageContextTimeout);
   EXPECT_FALSE(IsFloatyInvoked());
   EXPECT_EQ(nil, ios::provider::GetLastStartGeminiOverlayConfiguration());

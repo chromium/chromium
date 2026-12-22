@@ -2712,6 +2712,27 @@ void DisplaySafariDataImportAfterClosingViews(
   }
 }
 
+- (void)forceDismissGeminiFlow {
+  [self stopGeminiEntryFlowCoordinatorWithCompletion:nil];
+  [self stopGeminiLiveFirstRunCoordinator];
+  [self stopGeminiActorFirstRunCoordinatorWithCompletion:nil];
+
+  if (IsIOSGeminiBottomSheetMigrationEnabled()) {
+    // Clear before force-dismissing so any in-flight dismissal completion does
+    // not re-entrantly stop the coordinator.
+    GeminiContainerCoordinator* coordinator = _geminiContainerCoordinator;
+    _geminiContainerCoordinator = nil;
+    [coordinator forceDismiss];
+    return;
+  }
+
+  GeminiBrowserAgent* geminiBrowserAgent =
+      GeminiBrowserAgent::FromBrowser(_regularBrowser.get());
+  if (geminiBrowserAgent) {
+    geminiBrowserAgent->ForceDismissFloaty();
+  }
+}
+
 - (void)updateFloatyWithTraitCollection:(UITraitCollection*)traitCollection {
   GeminiBrowserAgent* geminiBrowserAgent =
       GeminiBrowserAgent::FromBrowser(_regularBrowser.get());

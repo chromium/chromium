@@ -24,6 +24,7 @@
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
+#import "components/signin/public/identity_manager/identity_test_utils.h"
 #import "components/signin/public/identity_manager/objc/identity_manager_observer_bridge.h"
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "google_apis/gaia/gaia_id.h"
@@ -200,13 +201,16 @@ NSString* const kAutoSubmitPrompt = @"Explain this page";
 @property(nonatomic, readonly) BOOL actuationActiveOnStart;
 @property(nonatomic, readonly) BOOL actuationActiveOnStop;
 @property(nonatomic, readonly) NSInteger readyForPresentationCallCount;
+@property(nonatomic, assign) BOOL deferDidPresentContainer;
 @end
 
 @implementation FakeGeminiContainerMediatorDelegate
 - (void)geminiContainerMediatorReadyForPresentation:
     (GeminiContainerMediator*)mediator {
   _readyForPresentationCallCount++;
-  [mediator didPresentContainer];
+  if (!self.deferDidPresentContainer) {
+    [mediator didPresentContainer];
+  }
 }
 
 - (void)geminiContainerMediator:(GeminiContainerMediator*)mediator
@@ -2460,7 +2464,7 @@ TEST_F(GeminiContainerMediatorTest,
 
   [mediator_ didPresentContainer];
 
-  OCMExpect([mock_gemini_handler_ dismissGeminiFlowWithCompletion:nil]);
+  OCMExpect([mock_gemini_handler_ forceDismissGeminiFlow]);
   scene_state_.incognitoState.incognitoContentVisible = YES;
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
@@ -2512,7 +2516,7 @@ TEST_F(GeminiContainerMediatorTest,
   signin::PrimaryAccountChangeEvent event(
       previous_state, current_state, signin_metrics::AccessPoint::kSettings);
 
-  OCMExpect([mock_gemini_handler_ dismissGeminiFlowWithCompletion:nil]);
+  OCMExpect([mock_gemini_handler_ forceDismissGeminiFlow]);
   [mediator_ primaryAccountDidChange:event];
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
@@ -2550,7 +2554,7 @@ TEST_F(GeminiContainerMediatorTest,
 
   [mediator_ didPresentContainer];
 
-  OCMExpect([mock_gemini_handler_ dismissGeminiFlowWithCompletion:nil]);
+  OCMExpect([mock_gemini_handler_ forceDismissGeminiFlow]);
   [mediator_ identityManagerDidShutdown:IdentityManagerFactory::GetForProfile(
                                             profile_.get())];
   EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
@@ -3506,6 +3510,79 @@ TEST_F(GeminiContainerMediatorTest, TestSwitchingTabsDropsPendingPresentation) {
   task_environment_.FastForwardBy(kAutoSubmitPageContextTimeout);
   EXPECT_EQ(0, mediator_delegate.readyForPresentationCallCount);
   EXPECT_EQ(nil, ios::provider::GetLastFloatyViewControllerConfiguration());
+}
+
+// Tests that a primary account change while waiting on page context drops a
+// pending auto-submit presentation and force-dismisses the Gemini flow.
+TEST_F(GeminiContainerMediatorTest,
+       TestPrimaryAccountChangeDropsPendingPresentation) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+
+  web::FakeWebState* active_web_state = AppendActiveWebState();
+  active_web_state->SetCurrentURL(GURL("https://example.com"));
+  active_web_state->SetContentsMimeType("text/html");
+  active_web_state->WasShown();
+
+  ios::provider::ResetGemini();
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  FakeGeminiContainerMediatorDelegate* mediator_delegate =
+      [[FakeGeminiContainerMediatorDelegate alloc] init];
+  mediator_.delegate = mediator_delegate;
+
+  GeminiStartupState* startup_state = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::ContextualCueInfobar];
+  startup_state.prepopulatedPrompt = kAutoSubmitPrompt;
+  startup_state.shouldAutoSubmit = YES;
+  mediator_.startupState = startup_state;
+  [mediator_ prepareForPresentation];
+  ASSERT_EQ(0, mediator_delegate.readyForPresentationCallCount);
+
+  FakePageContextWrapper* wrapper =
+      fake_page_context_wrapper_factory_.last_wrapper();
+  ASSERT_TRUE(wrapper);
+
+  OCMExpect([mock_gemini_handler_ forceDismissGeminiFlow]);
+  signin::ClearPrimaryAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
+
+  [wrapper completeWithEmptyPageContext];
+  task_environment_.FastForwardBy(kAutoSubmitPageContextTimeout);
+  EXPECT_EQ(0, mediator_delegate.readyForPresentationCallCount);
+  EXPECT_EQ(nil, ios::provider::GetLastFloatyViewControllerConfiguration());
+}
+
+// Tests that a primary account change after a non-auto-submit launch becomes
+// ready, but before the container is presented (e.g., while waiting on
+// cross-window dismissal), force-dismisses the Gemini flow.
+TEST_F(GeminiContainerMediatorTest,
+       TestPrimaryAccountChangeDuringNonAutoSubmitPreparation) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kAssistantContainer, kIOSGeminiBottomSheetMigration}, {});
+
+  FakeGeminiContainerConsumer* consumer =
+      [[FakeGeminiContainerConsumer alloc] init];
+  mediator_.consumer = consumer;
+  FakeGeminiContainerMediatorDelegate* mediator_delegate =
+      [[FakeGeminiContainerMediatorDelegate alloc] init];
+  mediator_delegate.deferDidPresentContainer = YES;
+  mediator_.delegate = mediator_delegate;
+
+  mediator_.startupState = [[GeminiStartupState alloc]
+      initWithEntryPoint:gemini::EntryPoint::ContextualCueInfobar];
+  [mediator_ prepareForPresentation];
+  ASSERT_EQ(1, mediator_delegate.readyForPresentationCallCount);
+
+  OCMExpect([mock_gemini_handler_ forceDismissGeminiFlow]);
+  signin::ClearPrimaryAccount(
+      IdentityManagerFactory::GetForProfile(profile_.get()));
+  EXPECT_OCMOCK_VERIFY(mock_gemini_handler_);
 }
 
 // Tests that closing the active tab drops a pending auto-submit presentation

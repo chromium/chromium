@@ -9,8 +9,10 @@
 #import "base/apple/foundation_util.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/task/sequenced_task_runner.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/metrics/histogram_tester.h"
+#import "base/test/run_until.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/test/test_future.h"
 #import "ios/chrome/browser/assistant/coordinator/assistant_container_commands.h"
@@ -344,8 +346,12 @@ TEST_F(GeminiContainerCoordinatorTest,
 
   captured_dismiss_completion();
 
+  // Completion is posted so in-flight observers can cancel the pending
+  // presentation before the container starts.
+  EXPECT_FALSE(container_presented);
+  ASSERT_TRUE(
+      base::test::RunUntil([agent]() { return agent->is_floaty_invoked(); }));
   EXPECT_TRUE(container_presented);
-  EXPECT_TRUE(agent->is_floaty_invoked());
 
   [coordinator_ stop];
   EXPECT_FALSE(agent->is_floaty_invoked());
@@ -433,8 +439,9 @@ TEST_F(GeminiContainerCoordinatorTest,
   [wrapper completeWithEmptyPageContext];
 
   EXPECT_TRUE(other_window_dismissed);
+  ASSERT_TRUE(
+      base::test::RunUntil([agent]() { return agent->is_floaty_invoked(); }));
   EXPECT_TRUE(container_presented);
-  EXPECT_TRUE(agent->is_floaty_invoked());
 
   [coordinator_ stop];
   [second_browser->GetCommandDispatcher()
@@ -877,4 +884,99 @@ TEST_F(GeminiContainerCoordinatorTest,
 
   [coordinator_ stop];
   [dispatcher stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
+}
+
+// Tests that `forceDismiss` stops the coordinator before dismissing the
+// assistant container without animation and with a nil completion.
+TEST_F(GeminiContainerCoordinatorTest, TestForceDismissStopsBeforeDismissing) {
+  id mock_container_handler =
+      OCMProtocolMock(@protocol(AssistantContainerCommands));
+  CommandDispatcher* dispatcher = browser_->GetCommandDispatcher();
+  [dispatcher startDispatchingToTarget:mock_container_handler
+                           forProtocol:@protocol(AssistantContainerCommands)];
+  OCMExpect([mock_container_handler
+      showAssistantContainerWithContent:[OCMArg any]
+                               delegate:[OCMArg any]]);
+  [coordinator_ start];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
+
+  GeminiBrowserAgent* agent = GeminiBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(agent);
+  ASSERT_TRUE(agent->is_floaty_invoked());
+
+  __block bool invoked_during_dismiss = true;
+  OCMExpect([mock_container_handler dismissAssistantContainerAnimated:NO
+                                                           completion:nil])
+      .andDo(^(NSInvocation* invocation) {
+        invoked_during_dismiss = agent->is_floaty_invoked();
+      });
+  [coordinator_ forceDismiss];
+  EXPECT_OCMOCK_VERIFY(mock_container_handler);
+  EXPECT_FALSE(invoked_during_dismiss);
+
+  [dispatcher stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
+}
+
+// Tests that calling `forceDismiss` after another window's dismissal completion
+// fires, but before the posted continuation runs, cancels presentation.
+TEST_F(GeminiContainerCoordinatorTest,
+       TestForceDismissCancelsPostedCrossWindowPresentation) {
+  id mock_container_handler =
+      OCMProtocolMock(@protocol(AssistantContainerCommands));
+  [browser_->GetCommandDispatcher()
+      startDispatchingToTarget:mock_container_handler
+                   forProtocol:@protocol(AssistantContainerCommands)];
+
+  TestProfileIOS* managed_profile = AddManagedProfileWithBuilder(
+      profile_manager_, [FakeSystemIdentity fakeManagedIdentity]);
+  std::unique_ptr<TestBrowser> second_browser =
+      std::make_unique<TestBrowser>(managed_profile);
+  BrowserList* second_browser_list =
+      BrowserListFactory::GetForProfile(managed_profile);
+  second_browser_list->AddBrowser(second_browser.get());
+
+  id mock_second_gemini_handler = OCMProtocolMock(@protocol(GeminiCommands));
+  [second_browser->GetCommandDispatcher()
+      startDispatchingToTarget:mock_second_gemini_handler
+                   forProtocol:@protocol(GeminiCommands)];
+
+  __block ProceduralBlock captured_dismiss_completion = nil;
+  OCMExpect([mock_second_gemini_handler
+      dismissGeminiFlowWithCompletion:[OCMArg checkWithBlock:^BOOL(
+                                                  ProceduralBlock block) {
+        captured_dismiss_completion = [block copy];
+        return YES;
+      }]]);
+
+  __block bool container_presented = false;
+  OCMStub([mock_container_handler
+              showAssistantContainerWithContent:[OCMArg any]
+                                       delegate:[OCMArg any]])
+      .andDo(^(NSInvocation* invocation) {
+        container_presented = true;
+      });
+
+  [coordinator_ start];
+  EXPECT_OCMOCK_VERIFY(mock_second_gemini_handler);
+  ASSERT_TRUE(captured_dismiss_completion != nil);
+
+  captured_dismiss_completion();
+  [coordinator_ forceDismiss];
+  // Flush the current sequence so the previously posted continuation runs (as a
+  // cancelled no-op) before asserting.
+  base::test::TestFuture<void> flushed;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, flushed.GetCallback());
+  ASSERT_TRUE(flushed.Wait());
+
+  GeminiBrowserAgent* agent = GeminiBrowserAgent::FromBrowser(browser_.get());
+  ASSERT_TRUE(agent);
+  EXPECT_FALSE(container_presented);
+  EXPECT_FALSE(agent->is_floaty_invoked());
+
+  [second_browser->GetCommandDispatcher()
+      stopDispatchingForProtocol:@protocol(GeminiCommands)];
+  [browser_->GetCommandDispatcher()
+      stopDispatchingForProtocol:@protocol(AssistantContainerCommands)];
+  second_browser_list->RemoveBrowser(second_browser.get());
 }
