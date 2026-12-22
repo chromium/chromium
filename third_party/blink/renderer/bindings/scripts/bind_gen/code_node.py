@@ -13,6 +13,7 @@ from .codegen_format import format_template
 from .codegen_tracing import CodeGenTracing
 from .mako_renderer import MakoRenderer
 from .mako_renderer import MakoTemplate
+from .mako_renderer import Renderable
 
 
 def render_code_node(code_node):
@@ -61,7 +62,7 @@ class Likeliness(object):
     ALWAYS = Level(3)
 
 
-class CodeNode(object):
+class CodeNode(Renderable):
     """
     This is the base class of all code fragment nodes.  CodeNode represents
     a tree of templated text.
@@ -282,18 +283,18 @@ class CodeNode(object):
 
     def outer_scope(self):
         """Returns the outer scope closest to this scope or None."""
-        node = self.outer
+        node = self._outer
         while node is not None:
             if isinstance(node, SymbolScopeNode):
                 return node
-            node = node.outer
+            node = node._outer
         return None
 
     def outermost(self):
         """Returns the outermost node, i.e. the node whose |outer| is None."""
         node = self
-        while node.outer is not None:
-            node = node.outer
+        while node._outer is not None:
+            node = node._outer
         return node
 
     def inclusive_outers(self):
@@ -305,7 +306,7 @@ class CodeNode(object):
         node = self
         while node is not None:
             outers.append(node)
-            node = node.outer
+            node = node._outer
         return outers
 
     @property
@@ -385,9 +386,9 @@ class CodeNode(object):
     @property
     def accumulator(self):
         # Always consistently use the accumulator of the root node.
-        if self.outer is None:
+        if self._outer is None:
             return self._accumulator
-        return self.outermost().accumulator
+        return self.outermost()._accumulator
 
     def set_accumulator(self, accumulator):
         assert isinstance(accumulator, CodeGenAccumulator)
@@ -407,9 +408,9 @@ class CodeNode(object):
     @property
     def renderer(self):
         # Always consistently use the renderer of the root node.
-        if self.outer is None:
+        if self._outer is None:
             return self._renderer
-        return self.outermost().renderer
+        return self.outermost()._renderer
 
     def set_renderer(self, renderer):
         assert isinstance(renderer, MakoRenderer)
@@ -1125,13 +1126,13 @@ class WeakDependencyNode(CodeNode):
     def _render(self, renderer, last_render_state):
         renderer.push_caller(self)
         try:
-            self._render_internal()
+            self._render_internal(renderer)
         finally:
             renderer.pop_caller()
 
-    def _render_internal(self):
+    def _render_internal(self, renderer):
         for symbol_node in self._strong_dep_symbol_nodes:
-            symbol_node.request_symbol_definition()
+            symbol_node._request_symbol_definition(renderer)
 
         if not self._weak_dep_sym_queue:
             return
@@ -1141,7 +1142,7 @@ class WeakDependencyNode(CodeNode):
         for weak_sym_name in self._weak_dep_sym_queue:
             for symbol_node in referenced_code_symbols:
                 if symbol_node.name == weak_sym_name:
-                    symbol_node.request_symbol_definition()
+                    symbol_node._request_symbol_definition(renderer)
                     self._strong_dep_symbol_nodes.append(symbol_node)
                     break
             else:

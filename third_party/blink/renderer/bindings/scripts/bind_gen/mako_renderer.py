@@ -20,6 +20,20 @@ _SIMPLE_VAR_SPLIT_RE = re.compile(
 )
 
 
+class Renderable(object):
+    """Base class for objects rendered directly into MakoRenderer.
+
+    Only the simple-template fast path calls |render()| directly. Templates
+    rendered through Mako still convert interpolated values with |str()|, so
+    subclasses must also implement |__str__()|.
+    """
+
+    __slots__ = ()
+
+    def render(self, renderer):
+        raise NotImplementedError()
+
+
 def _compile_fast_emit(parts):
     """
     Compiles a split template (alternating literal and variable expression
@@ -35,7 +49,7 @@ def _compile_fast_emit(parts):
         steps.append((lit, var_name, tuple(attr_names)))
     tail_lit = parts[-1]
 
-    def _emit(write, template_vars):
+    def _emit(renderer, write, template_vars):
         for lit, var_name, attr_names in steps:
             if lit:
                 write(lit)
@@ -47,9 +61,12 @@ def _compile_fast_emit(parts):
                 raise NameError(f"'{var_name}' is not defined") from None
             for attr_name in attr_names:
                 value = getattr(value, attr_name)
-            s = str(value)
-            if s:
-                write(s)
+            if isinstance(value, Renderable):
+                value.render(renderer)
+            else:
+                s = str(value)
+                if s:
+                    write(s)
         if tail_lit:
             write(tail_lit)
 
@@ -160,7 +177,9 @@ class MakoRenderer(object):
         try:
             if template._fast_emit is not None:
                 # Bypass Mako runtime Context allocation for simple templates.
-                template._fast_emit(self._text_buffer.write, template_vars)
+                template._fast_emit(
+                    self, self._text_buffer.write, template_vars
+                )
             else:
                 mako_template = template.mako_template(
                     pass_key=_MAKO_TEMPLATE_PASS_KEY
