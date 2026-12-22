@@ -9,6 +9,8 @@
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 
 @implementation AIPrototypingStreamTransportViewController {
+  UITextField* _sessionIdField;
+  UIButton* _wakeSessionButton;
   UIButton* _testTransportButton;
   UIButton* _copyButton;
   UITextView* _responseContainer;
@@ -40,6 +42,31 @@
   label.translatesAutoresizingMaskIntoConstraints = NO;
   label.font = [UIFont preferredFontForTextStyle:UIFontTextStyleTitle2];
   label.text = @"Stream Transport";
+
+  _sessionIdField = [[UITextField alloc] init];
+  _sessionIdField.translatesAutoresizingMaskIntoConstraints = NO;
+  _sessionIdField.placeholder = @"Session ID (for WakeSession)";
+  _sessionIdField.autocapitalizationType = UITextAutocapitalizationTypeNone;
+  _sessionIdField.autocorrectionType = UITextAutocorrectionTypeNo;
+  _sessionIdField.clearButtonMode = UITextFieldViewModeWhileEditing;
+
+  UIView* sessionIdFieldContainer = [[UIView alloc] init];
+  sessionIdFieldContainer.translatesAutoresizingMaskIntoConstraints = NO;
+  sessionIdFieldContainer.layer.cornerRadius = kCornerRadius;
+  sessionIdFieldContainer.layer.masksToBounds = YES;
+  sessionIdFieldContainer.layer.borderColor = [primaryColor CGColor];
+  sessionIdFieldContainer.layer.borderWidth = kBorderWidth;
+  [sessionIdFieldContainer addSubview:_sessionIdField];
+
+  _wakeSessionButton = [UIButton buttonWithType:UIButtonTypeSystem];
+  _wakeSessionButton.backgroundColor = [UIColor colorNamed:kBlueColor];
+  _wakeSessionButton.layer.cornerRadius = kCornerRadius;
+  [_wakeSessionButton setTitle:@"Wake Session" forState:UIControlStateNormal];
+  [_wakeSessionButton setTitleColor:[UIColor colorNamed:kSolidButtonTextColor]
+                           forState:UIControlStateNormal];
+  [_wakeSessionButton addTarget:self
+                         action:@selector(wakeSessionButtonPressed:)
+               forControlEvents:UIControlEventTouchUpInside];
 
   _testTransportButton = [UIButton buttonWithType:UIButtonTypeSystem];
   _testTransportButton.backgroundColor = [UIColor colorNamed:kBlueColor];
@@ -77,10 +104,12 @@
   _responseContainer.layer.borderColor = [primaryColor CGColor];
   _responseContainer.layer.borderWidth = kBorderWidth;
   _responseContainer.textContainer.lineBreakMode = NSLineBreakByWordWrapping;
-  _responseContainer.text = @"Tap 'Test Transport' to start a probe session.";
+  _responseContainer.text = @"Tap 'Test Transport' for a probe, or enter a "
+                            @"session ID and tap 'Wake Session'.";
 
   UIStackView* stackView = [[UIStackView alloc] initWithArrangedSubviews:@[
-    label, buttonsContainer, _responseContainer
+    label, sessionIdFieldContainer, _wakeSessionButton, buttonsContainer,
+    _responseContainer
   ]];
   stackView.translatesAutoresizingMaskIntoConstraints = NO;
   stackView.axis = UILayoutConstraintAxisVertical;
@@ -94,6 +123,18 @@
                                             constant:kHorizontalInset],
     [stackView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor
                                              constant:-kHorizontalInset],
+    [_sessionIdField.topAnchor
+        constraintEqualToAnchor:sessionIdFieldContainer.topAnchor
+                       constant:kVerticalInset],
+    [_sessionIdField.bottomAnchor
+        constraintEqualToAnchor:sessionIdFieldContainer.bottomAnchor
+                       constant:-kVerticalInset],
+    [_sessionIdField.leadingAnchor
+        constraintEqualToAnchor:sessionIdFieldContainer.leadingAnchor
+                       constant:kHorizontalInset],
+    [_sessionIdField.trailingAnchor
+        constraintEqualToAnchor:sessionIdFieldContainer.trailingAnchor
+                       constant:-kHorizontalInset],
     [_responseContainer.heightAnchor
         constraintGreaterThanOrEqualToAnchor:self.view.heightAnchor
                                   multiplier:
@@ -101,7 +142,14 @@
   ]];
 }
 
+- (void)wakeSessionButtonPressed:(UIButton*)button {
+  [_sessionIdField resignFirstResponder];
+  _responseContainer.text = @"Waking stream transport session...";
+  [self.mutator wakeStreamTransportSession:_sessionIdField.text];
+}
+
 - (void)testTransportButtonPressed:(UIButton*)button {
+  [_sessionIdField resignFirstResponder];
   _testTransportButton.enabled = NO;
   _testTransportButton.backgroundColor =
       [UIColor colorNamed:kDisabledTintColor];

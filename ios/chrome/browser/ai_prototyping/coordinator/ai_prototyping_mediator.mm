@@ -14,6 +14,7 @@
 #import "base/json/json_writer.h"
 #import "base/logging.h"
 #import "base/strings/string_number_conversions.h"
+#import "base/strings/string_util.h"
 #import "base/strings/stringprintf.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
@@ -600,6 +601,51 @@ std::string GetJournalLogsAsJson(actor::AggregatedJournal* journal) {
                          forFeature:AIPrototypingFeature::kStreamTransport];
             }
           }));
+}
+
+- (void)wakeStreamTransportSession:(NSString*)sessionID {
+  stream_transport::TransportService* transportService =
+      TransportServiceFactory::GetForProfile(_browser->GetProfile());
+  if (!transportService) {
+    [self.consumer
+        updateQueryResult:
+            @"TransportService unavailable (enable kIOSBrowserActuator and "
+            @"kBrowserActuator on a non-Incognito profile)."
+               forFeature:AIPrototypingFeature::kStreamTransport];
+    return;
+  }
+
+  std::string trimmedSessionId;
+  base::TrimWhitespaceASCII(base::SysNSStringToUTF8(sessionID ?: @""),
+                            base::TRIM_ALL, &trimmedSessionId);
+  if (trimmedSessionId.empty() || !base::IsStringUTF8(trimmedSessionId) ||
+      trimmedSessionId.size() > 128) {
+    [self.consumer
+        updateQueryResult:@"Error: Enter a valid UTF-8 session ID (1-128 "
+                          @"bytes)."
+               forFeature:AIPrototypingFeature::kStreamTransport];
+    return;
+  }
+
+  stream_transport::TransportSession* session = transportService->WakeSession(
+      trimmedSessionId, stream_transport::InitIngressSource::kGlic);
+  if (!session) {
+    [self.consumer
+        updateQueryResult:base::SysUTF8ToNSString(
+                              "WakeSession failed: session_id=" +
+                              trimmedSessionId +
+                              " (check primary account sign-in, channel "
+                              "availability, or session limit).")
+               forFeature:AIPrototypingFeature::kStreamTransport];
+    return;
+  }
+
+  [self.consumer updateQueryResult:base::SysUTF8ToNSString(
+                                       "WakeSession attached: session_id=" +
+                                       trimmedSessionId +
+                                       "\nInspect traffic at "
+                                       "chrome://browser-actuator-internals.")
+                        forFeature:AIPrototypingFeature::kStreamTransport];
 }
 
 - (void)executeActuationWithParams:(NSDictionary*)params {

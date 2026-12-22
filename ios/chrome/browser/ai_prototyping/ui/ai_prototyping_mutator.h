@@ -47,6 +47,9 @@ enum BlingPrototypingRequest_ModelEnum : int;
 // Triggers a probe stream transport session via `StartClientSession`.
 - (void)testStreamTransportConnection;
 
+// Attaches a server-initiated stream transport session via `WakeSession`.
+- (void)wakeStreamTransportSession:(NSString*)sessionID;
+
 // Requests a list of current tabs.
 - (void)listTabs;
 
