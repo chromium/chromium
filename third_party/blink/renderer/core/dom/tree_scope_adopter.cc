@@ -35,6 +35,7 @@
 #include "third_party/blink/renderer/core/dom/node_lists_node_data.h"
 #include "third_party/blink/renderer/core/dom/node_rare_data.h"
 #include "third_party/blink/renderer/core/dom/node_traversal.h"
+#include "third_party/blink/renderer/core/dom/pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/slot_assignment_engine.h"
 #include "third_party/blink/renderer/core/html/custom/custom_element.h"
@@ -88,9 +89,11 @@ void TreeScopeAdopter::MoveTreeToNewScope(Node& root) const {
     //   into a scoped shadow root would inherit the scoped registry.
     CustomElementRegistry* pre_move_registry = nullptr;
     bool need_registry_assignment = false;
-    if (handle_registry && node.IsElementNode()) {
-      pre_move_registry = To<Element>(node).customElementRegistry();
-      need_registry_assignment = true;
+    if (handle_registry) {
+      if (Element* element = DynamicTo<Element>(node)) {
+        pre_move_registry = element->customElementRegistry();
+        need_registry_assignment = true;
+      }
     }
 
     UpdateTreeScope(node);
@@ -113,6 +116,15 @@ void TreeScopeAdopter::MoveTreeToNewScope(Node& root) const {
     if (HeapVector<Member<Attr>>* attrs = element->GetAttrNodeList()) {
       for (const auto& attr : *attrs)
         MoveTreeToNewScope(*attr);
+    }
+
+    // Pseudo-elements can be preserved across state-preserving atomic moves
+    // (moveBefore()), so update their TreeScope alongside their originating
+    // element.
+    if (NodeRareData* rare_data = element->RareData()) {
+      for (PseudoElement* pseudo_element : rare_data->GetPseudoElements()) {
+        MoveTreeToNewScope(*pseudo_element);
+      }
     }
 
     // 3-2. If inclusiveDescendant's custom element registry is a global custom
