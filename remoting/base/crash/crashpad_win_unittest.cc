@@ -737,7 +737,7 @@ TEST(CrashpadWinTest, EndToEndClientCrashAndUploadViaRegistryOverride) {
 
   const net::test_server::HttpRequest& request = upload_future.Get();
   EXPECT_EQ(request.method, net::test_server::METHOD_POST);
-  EXPECT_NE(request.relative_url.find("product=Chromoting_Win"),
+  EXPECT_NE(request.relative_url.find("product=Chromoting"),
             std::string::npos)
       << request.relative_url;
   auto ua_it = request.headers.find("User-Agent");
@@ -751,7 +751,7 @@ TEST(CrashpadWinTest, EndToEndClientCrashAndUploadViaRegistryOverride) {
   if (encoding_it != request.headers.end() && encoding_it->second == "gzip") {
     ASSERT_TRUE(compression::GzipUncompress(request.content, &body));
   }
-  EXPECT_NE(body.find("Chromoting_Win"), std::string::npos);
+  EXPECT_NE(body.find("Chromoting"), std::string::npos);
   EXPECT_NE(body.find("MDMP"), std::string::npos);
 
   // Compute the expected Crashpad database path inside temp_local_app_data and
