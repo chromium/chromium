@@ -24,6 +24,7 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/simple_url_loader.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "url/gurl.h"
 
 namespace {
@@ -89,6 +90,9 @@ void EnterpriseSearchAggregatorSuggestionsService::
     requests[i]->url = suggest_url;
     requests[i]->method = net::HttpRequestHeaders::kPostMethod;
     requests[i]->load_flags = net::LOAD_DO_NOT_SAVE_COOKIES;
+    // Carries an OAuth token and the typed query, so it must never leave
+    // `suggest_url`.
+    requests[i]->redirect_mode = network::mojom::RedirectMode::kError;
 
     requests[i]->site_for_cookies = net::SiteForCookies::FromUrl(suggest_url);
     variations::AppendVariationsHeader(

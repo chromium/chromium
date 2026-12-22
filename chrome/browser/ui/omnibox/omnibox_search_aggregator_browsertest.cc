@@ -5,7 +5,6 @@
 #include <memory>
 #include <string>
 
-#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -462,56 +461,6 @@ IN_PROC_BROWSER_TEST_F(OmniboxSearchAggregatorSingleRequestTest,
     return match.destination_url.SchemeIs(url::kJavaScriptScheme);
   });
   EXPECT_EQ(it, result.end());
-}
-
-// TODO(crbug.com/425120649) Flaky.
-IN_PROC_BROWSER_TEST_F(OmniboxSearchAggregatorSingleRequestTest,
-                       DISABLED_RedirectedResponse) {
-  net::test_server::ControllableHttpResponse redirect_response(
-      embedded_test_server(), kSearchAggregatorPolicySuggestPath);
-  const std::string redirected_path = "/suggest-redirect";
-  net::test_server::ControllableHttpResponse search_aggregator_response(
-      embedded_test_server(), redirected_path);
-  ASSERT_TRUE(embedded_test_server()->Start());
-
-  base::Value policy_value = CreateEnterpriseSearchAggregatorPolicyValue(
-      embedded_test_server()
-          ->GetURL(kSearchAggregatorPolicySuggestPath)
-          .spec());
-  policy::PolicyMap policies;
-  policies.Set(policy::key::kEnterpriseSearchAggregatorSettings,
-               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_USER,
-               policy::POLICY_SOURCE_CLOUD, std::move(policy_value), nullptr);
-  policy_provider()->UpdateChromePolicy(policies);
-
-  AutocompleteInput input(
-      kSearchInput, metrics::OmniboxEventProto::NTP,
-      ChromeAutocompleteSchemeClassifier(browser()->GetProfile()));
-  input.set_in_keyword_mode(true);
-  controller()->Start(input);
-
-  // Redirect response.
-  redirect_response.WaitForRequest();
-  EXPECT_EQ(redirect_response.http_request()->method,
-            net::test_server::METHOD_POST);
-  redirect_response.Send(net::HTTP_MOVED_PERMANENTLY, "text/html",
-                         /* content = */ "", /* cookies = */ {},
-                         {base::StrCat({"Location: ", redirected_path})});
-  redirect_response.Done();
-  // Respond for SearchAggregator request.
-  search_aggregator_response.WaitForRequest();
-  EXPECT_EQ(search_aggregator_response.http_request()->method,
-            net::test_server::METHOD_GET);
-  search_aggregator_response.Send(net::HTTP_OK, "application/json",
-                                  kGoodJsonResponse);
-  search_aggregator_response.Done();
-
-  // Wait for the autocomplete controller to finish.
-  WaitForAutocompleteDone(browser());
-  EXPECT_TRUE(controller()->done());
-  const AutocompleteResult& result = controller()->result();
-  ASSERT_FALSE(result.empty());
-  EXPECT_EQ(result.size(), 4u);
 }
 
 class OmniboxSearchAggregatorHTTPErrorTest

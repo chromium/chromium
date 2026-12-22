@@ -29,6 +29,7 @@
 #include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/fetch_api.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -165,6 +166,8 @@ TEST_F(EnterpriseSearchAggregatorSuggestionsServiceTest,
                                        net::HTTP_OK);
   ASSERT_TRUE(complete_future.Wait());
 
+  EXPECT_EQ(resource_request.redirect_mode,
+            network::mojom::RedirectMode::kError);
   EXPECT_TRUE(resource_request.site_for_cookies.IsEquivalent(
       net::SiteForCookies::FromUrl(GURL(test_endpoint))))
       << resource_request.site_for_cookies.ToDebugString();
