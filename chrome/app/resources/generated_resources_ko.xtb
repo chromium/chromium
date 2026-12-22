@@ -5496,7 +5496,6 @@
 <translation id="6916676294509106572">Outlook Calendar 숨김</translation>
 <translation id="6916818963747321523">모두 펼치기</translation>
 <translation id="6917873303492266709">탭 그룹을 공유하고, 탭 그룹에 참여하며, 탭 그룹에서 공동작업하려면 설정을 열고 Chrome 로그인 허용을 사용 설정하세요.</translation>
-<translation id="6918598482167821721">다른 기기 탭</translation>
 <translation id="6919024778564101854"><ph name="DATE" />에 수정됨</translation>
 <translation id="6919354101107095996">사이트에 로그인한 다음 다시 다운로드해 보세요</translation>
 <translation id="6919461818524183254">바로가기 선택</translation>
@@ -5801,7 +5800,6 @@
 <translation id="7235873936132740888">사이트는 사용자가 특정 유형의 링크를 클릭할 때 이메일 클라이언트에서 새 메일을 작성하거나 온라인 캘린더에 새 일정을 추가하는 등 특정 작업을 처리할 수 있습니다.</translation>
 <translation id="7237454422623102448">시스템 설정</translation>
 <translation id="7237820815228048635"><ph name="EXAMPLE_DOMAIN_2" />, <ph name="EXAMPLE_DOMAIN_1" /></translation>
-<translation id="7239335629631933323">다른 기기의 탭을 보려면 방문 기록을 동기화하세요</translation>
 <translation id="7239401402533584029">웹에서 글을 작성할 때 조금 더 세련되게 다듬거나 창의적인 영감을 더할 수 있습니다.</translation>
 <translation id="7241763419756062043">검색 및 탐색 품질 선택</translation>
 <translation id="7243092385765551741">패스키를 삭제하시겠습니까?</translation>
