@@ -2485,6 +2485,31 @@ Keep consistent with active providers. Doesn't need to include every provider in
   </token>
 </histogram>
 
+<histogram name="Omnibox.Latency.ShowToActivation" units="ms"
+    expires_after="2027-10-22">
+  <owner>ryanakiyama@chromium.org</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    The time from the startup window's Show() returning to its first activation,
+    which restores its focus and starts the Omnibox.Latency.ActivationToReady
+    journey. On macOS and Linux, the window is activated after Show() returns,
+    so this includes Chrome's own activation delay and, if the window came up
+    behind another app, how long the user took to bring it forward. The
+    Omnibox.Latency.ActivationToReady samples start at that activation, so they
+    include neither.
+
+    Recorded at most once per browser process, for the first browser window
+    shown, if it's a normal browser window shown active and its startup is
+    measured. A startup without an application start (as on ChromeOS without a
+    browser window restore), or one that other UI, e.g. the profile picker,
+    interrupted before the window was shown, isn't measured and doesn't record
+    this. Otherwise it's recorded whether or not the journey is recorded after
+    that. On Windows and ChromeOS, where Show() normally activates the window,
+    only recorded if Show() didn't.
+  </summary>
+</histogram>
+
 <histogram name="Omnibox.LensAction.Precision" enum="Boolean"
     expires_after="2027-05-02">
   <owner>khalidpeer@chromium.org</owner>

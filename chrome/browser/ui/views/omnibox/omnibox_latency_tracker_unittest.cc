@@ -11,11 +11,11 @@
 
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "base/test/tracing/test_trace_processor.h"
 #include "base/test/tracing/trace_test_utils.h"
 #include "base/time/time.h"
-#include "build/build_config.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/startup_metric_utils/browser/startup_metric_utils.h"
@@ -32,15 +32,12 @@ using EndingJourney = OmniboxLatencyTracker::EndingJourney;
 using State = OmniboxLatencyTracker::State;
 using Ui = OmniboxLatencyTracker::Ui;
 
-constexpr char kStartupViewsHistogram[] =
-    "Omnibox.Latency.StartupToReady.Views";
-constexpr char kStartupFullWebUIHistogram[] =
-    "Omnibox.Latency.StartupToReady.FullWebUI";
-
-// Whether `Show()` normally activates the window synchronously, so that
-// `OnWindowShown()` drops a journey whose window it didn't activate.
-constexpr bool kShowActivatesWindow =
-    BUILDFLAG(IS_WIN) || BUILDFLAG(IS_CHROMEOS);
+constexpr char kViewsActivationToReady[] =
+    "Omnibox.Latency.ActivationToReady.Views";
+constexpr char kFullWebUIActivationToReady[] =
+    "Omnibox.Latency.ActivationToReady.FullWebUI";
+constexpr char kShowToActivationHistogram[] =
+    "Omnibox.Latency.ShowToActivation";
 
 // Answers whether its tabs are NTPs, which auto-focus the omnibox.
 class FakeWebContentsDelegate : public content::WebContentsDelegate {
@@ -69,7 +66,7 @@ class OmniboxLatencyTrackerTest : public ChromeRenderViewHostTestHarness {
     OmniboxLatencyTracker::ResetStartupWindowForTesting();
     startup_metric_utils::GetBrowser().ResetSessionForTesting();
     tracker_ = std::make_unique<OmniboxLatencyTracker>(window_);
-    tracker_->SetApplicationStartForTesting(application_start_);
+    tracker_->SetHasApplicationStartForTesting(true);
     ntp_ = CreateTab(ntp_delegate_);
     page_ = CreateTab(page_delegate_);
     ON_CALL(window_, GetActiveTabInterface())
@@ -99,7 +96,8 @@ class OmniboxLatencyTrackerTest : public ChromeRenderViewHostTestHarness {
         .WillByDefault(testing::Return(contents));
   }
 
-  // Shows the window as the startup window, which starts StartupToReady.
+  // Shows the window as the startup window, which then waits for its
+  // omnibox's first focus for an NTP.
   void ShowStartupWindow() {
     OmniboxLatencyTracker::OnWindowWillShow(&window_, /*show_inactive=*/false);
     ASSERT_EQ(state(), State::kAwaitingAutoFocus);
@@ -118,6 +116,7 @@ class OmniboxLatencyTrackerTest : public ChromeRenderViewHostTestHarness {
   std::optional<EndingJourney> RestoreFocusToOmnibox(
       content::WebContents* contents,
       Ui ui = Ui::kFullWebUI) {
+    OmniboxLatencyTracker::OnWindowActivated(&window_);
     std::optional<EndingJourney> journey = FocusOmnibox(contents, ui);
     OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
     return journey;
@@ -130,8 +129,6 @@ class OmniboxLatencyTrackerTest : public ChromeRenderViewHostTestHarness {
   State state() { return tracker().GetStateForTesting(); }
   const char* drop_reason() { return tracker().GetLastDropReasonForTesting(); }
 
-  const base::TimeTicks application_start_ =
-      base::TimeTicks::Now() - base::Seconds(2);
   testing::NiceMock<MockBrowserWindowInterface> window_;
   tabs::MockTabInterface active_tab_;
   FakeWebContentsDelegate ntp_delegate_{/*is_ntp=*/true};
@@ -141,19 +138,23 @@ class OmniboxLatencyTrackerTest : public ChromeRenderViewHostTestHarness {
   std::unique_ptr<content::WebContents> page_;
 };
 
-TEST_F(OmniboxLatencyTrackerTest, FocusRestoreEndsStartupToReadyOnceForAnNtp) {
-  // Arrange
+TEST_F(OmniboxLatencyTrackerTest,
+       FocusRestoreEndsActivationToReadyOnceForAnNtp) {
+  // Arrange: the window is shown, and activated a second later.
   ShowStartupWindow();
+  Wait(base::Seconds(1));
+  const base::TimeTicks activation_time = base::TimeTicks::Now();
 
   // Act: the window's first activation focuses the omnibox for its NTP.
   const std::optional<EndingJourney> journey = FocusOmnibox(ntp_.get());
   const std::optional<EndingJourney> again = FocusOmnibox(ntp_.get());
   OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
 
-  // Assert
+  // Assert: the journey starts at that focus, not at the application start or
+  // the show.
   ASSERT_TRUE(journey);
-  EXPECT_STREQ(journey->histogram_name, kStartupFullWebUIHistogram);
-  EXPECT_EQ(journey->start_time, application_start_);
+  EXPECT_STREQ(journey->histogram_name, kFullWebUIActivationToReady);
+  EXPECT_EQ(journey->start_time, activation_time);
   EXPECT_FALSE(again);
   EXPECT_EQ(state(), State::kEnded);
 }
@@ -168,7 +169,7 @@ TEST_F(OmniboxLatencyTrackerTest, JourneyHistogramMatchesUi) {
 
   // Assert
   ASSERT_TRUE(journey);
-  EXPECT_STREQ(journey->histogram_name, kStartupViewsHistogram);
+  EXPECT_STREQ(journey->histogram_name, kViewsActivationToReady);
 }
 
 TEST_F(OmniboxLatencyTrackerTest, InputsOnlyReachTheirWindowsTracker) {
@@ -181,6 +182,7 @@ TEST_F(OmniboxLatencyTrackerTest, InputsOnlyReachTheirWindowsTracker) {
   // popup window's focus restore would drop the journey if it reached the
   // startup window's tracker.
   OmniboxLatencyTracker::OnWindowShown(&popup_window);
+  OmniboxLatencyTracker::OnWindowActivated(&popup_window);
   OmniboxLatencyTracker::OnFocusRestoreEnded(&popup_window);
   OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&popup_window, page_.get());
   OmniboxLatencyTracker::OnHeldFocusLost(&popup_window);
@@ -198,10 +200,10 @@ TEST_F(OmniboxLatencyTrackerTest, InputsOnlyReachTheirWindowsTracker) {
   EXPECT_FALSE(OmniboxLatencyTracker::From(nullptr));
   EXPECT_FALSE(popup_journey);
   ASSERT_TRUE(journey);
-  EXPECT_EQ(journey->start_time, application_start_);
+  EXPECT_EQ(journey->start_time, base::TimeTicks::Now());
 }
 
-TEST_F(OmniboxLatencyTrackerTest, OnlyFirstShowStartsStartupToReady) {
+TEST_F(OmniboxLatencyTrackerTest, OnlyFirstShowIsMeasured) {
   // Arrange: the window's journey was dropped after its first show.
   ShowStartupWindow();
   OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
@@ -214,11 +216,11 @@ TEST_F(OmniboxLatencyTrackerTest, OnlyFirstShowStartsStartupToReady) {
   EXPECT_EQ(state(), State::kDropped);
 }
 
-TEST_F(OmniboxLatencyTrackerTest, OnlyFirstWindowShownStartsStartupToReady) {
+TEST_F(OmniboxLatencyTrackerTest, OnlyFirstWindowShownIsMeasured) {
   // Arrange: a later window.
   testing::NiceMock<MockBrowserWindowInterface> later_window;
   OmniboxLatencyTracker later_tracker(later_window);
-  later_tracker.SetApplicationStartForTesting(application_start_);
+  later_tracker.SetHasApplicationStartForTesting(true);
 
   // Act
   OmniboxLatencyTracker::OnWindowWillShow(&window_, /*show_inactive=*/false);
@@ -248,7 +250,7 @@ TEST_F(OmniboxLatencyTrackerTest,
   // Arrange: a later window.
   testing::NiceMock<MockBrowserWindowInterface> later_window;
   OmniboxLatencyTracker later_tracker(later_window);
-  later_tracker.SetApplicationStartForTesting(application_start_);
+  later_tracker.SetHasApplicationStartForTesting(true);
 
   // Act: the first window is shown inactive, which doesn't auto-focus its
   // omnibox, and then the later window is shown.
@@ -256,7 +258,7 @@ TEST_F(OmniboxLatencyTrackerTest,
   OmniboxLatencyTracker::OnWindowWillShow(&later_window,
                                           /*show_inactive=*/false);
 
-  // Assert: neither window measures StartupToReady.
+  // Assert: neither window measures ActivationToReady.
   EXPECT_EQ(state(), State::kNotMeasured);
   EXPECT_EQ(later_tracker.GetStateForTesting(), State::kNotMeasured);
 }
@@ -276,7 +278,7 @@ TEST_F(OmniboxLatencyTrackerTest,
   EXPECT_EQ(state(), State::kNotMeasured);
 }
 
-TEST_F(OmniboxLatencyTrackerTest, InterruptedStartupDoesNotStartJourney) {
+TEST_F(OmniboxLatencyTrackerTest, InterruptedStartupIsNotMeasured) {
   // Arrange: other UI, e.g. the profile picker, interrupted the startup.
   startup_metric_utils::GetBrowser().SetNonBrowserUIDisplayed();
 
@@ -287,10 +289,10 @@ TEST_F(OmniboxLatencyTrackerTest, InterruptedStartupDoesNotStartJourney) {
   EXPECT_EQ(state(), State::kNotMeasured);
 }
 
-TEST_F(OmniboxLatencyTrackerTest, NullApplicationStartDoesNotStartJourney) {
+TEST_F(OmniboxLatencyTrackerTest, NoApplicationStartIsNotMeasured) {
   // Arrange: there's no application start, e.g. on ChromeOS for a window that
   // the user opened.
-  tracker().SetApplicationStartForTesting(base::TimeTicks());
+  tracker().SetHasApplicationStartForTesting(false);
 
   // Act
   OmniboxLatencyTracker::OnWindowWillShow(&window_, /*show_inactive=*/false);
@@ -338,7 +340,7 @@ TEST_F(OmniboxLatencyTrackerTest, FocusBeforeFocusRestoreEndsJourney) {
 
   // Assert: what focused the omnibox doesn't matter.
   ASSERT_TRUE(journey);
-  EXPECT_EQ(journey->start_time, application_start_);
+  EXPECT_EQ(journey->start_time, base::TimeTicks::Now());
   EXPECT_EQ(state(), State::kEnded);
 }
 
@@ -386,27 +388,29 @@ TEST_F(OmniboxLatencyTrackerTest, FocusForInactiveTabIsIgnored) {
   EXPECT_EQ(state(), State::kAwaitingAutoFocus);
 }
 
-TEST_F(OmniboxLatencyTrackerTest, HandoffToFullWebUIEndsStartupToReady) {
+TEST_F(OmniboxLatencyTrackerTest, HandoffToFullWebUIEndsActivationToReady) {
   // Arrange: the focus restore focuses the Views omnibox, which holds the focus
   // until the Full WebUI omnibox is ready.
   ShowStartupWindow();
+  const base::TimeTicks activation_time = base::TimeTicks::Now();
   OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&window_, ntp_.get());
   OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
   ASSERT_EQ(state(), State::kAwaitingFullWebUIHandoff);
 
   // Act: a Views focus, which can't end the journey while the Views omnibox
-  // holds the focus. Then the Full WebUI omnibox is ready, and the handoff
-  // shows it focused.
+  // holds the focus. Then the Full WebUI omnibox is ready a second later, and
+  // the handoff shows it focused.
   const std::optional<EndingJourney> views_journey =
       FocusOmnibox(ntp_.get(), Ui::kViews);
+  Wait(base::Seconds(1));
   const std::optional<EndingJourney> journey = FocusOmnibox(ntp_.get());
   OmniboxLatencyTracker::OnFullWebUIOmniboxReady(&window_);
 
-  // Assert
+  // Assert: the journey started at the focus that the Views omnibox held.
   EXPECT_FALSE(views_journey);
   ASSERT_TRUE(journey);
-  EXPECT_STREQ(journey->histogram_name, kStartupFullWebUIHistogram);
-  EXPECT_EQ(journey->start_time, application_start_);
+  EXPECT_STREQ(journey->histogram_name, kFullWebUIActivationToReady);
+  EXPECT_EQ(journey->start_time, activation_time);
   EXPECT_EQ(state(), State::kEnded);
 }
 
@@ -474,29 +478,24 @@ TEST_F(OmniboxLatencyTrackerTest, RestartJourneyForTestingMeasuresAgain) {
   EXPECT_FALSE(drop_reason());
 }
 
-TEST_F(OmniboxLatencyTrackerTest, WindowNotActivatedByShowDropsJourney) {
+TEST_F(OmniboxLatencyTrackerTest, WindowNotActivatedByShowKeepsJourney) {
   // Arrange
   ShowStartupWindow();
 
-  // Act: `Show()` returns without activating the window, e.g. because it was
-  // shown minimized, so its focus restore hasn't run.
+  // Act: `Show()` returns without activating the window, as on macOS and Linux
+  // or for a window that another app keeps from activating, so its focus
+  // restore hasn't run.
   OmniboxLatencyTracker::OnWindowShown(&window_);
 
-  // Assert: on Windows and ChromeOS, where `Show()` normally activates the
-  // window, the journey is dropped. On macOS and Linux, it keeps waiting for
-  // the activation.
-  if (kShowActivatesWindow) {
-    EXPECT_EQ(state(), State::kDropped);
-    EXPECT_STREQ(drop_reason(), "not_activated_by_show");
-  } else {
-    EXPECT_EQ(state(), State::kAwaitingAutoFocus);
-  }
+  // Assert: the journey waits for the activation, on every platform.
+  EXPECT_EQ(state(), State::kAwaitingAutoFocus);
 }
 
 TEST_F(OmniboxLatencyTrackerTest, FocusHeldDuringShowKeepsJourney) {
   // Arrange: `Show()` activates the window, and its focus restore focuses
   // the Views omnibox, which holds the focus for the Full WebUI omnibox.
   ShowStartupWindow();
+  OmniboxLatencyTracker::OnWindowActivated(&window_);
   OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&window_, ntp_.get());
   OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
 
@@ -507,107 +506,37 @@ TEST_F(OmniboxLatencyTrackerTest, FocusHeldDuringShowKeepsJourney) {
   EXPECT_EQ(state(), State::kAwaitingFullWebUIHandoff);
 }
 
-TEST_F(OmniboxLatencyTrackerTest, FocusTooLongAfterShowDropsJourney) {
+TEST_F(OmniboxLatencyTrackerTest, LateActivationStartsJourneyAtActivation) {
   // Arrange: `Show()` returns without activating the window, which the user
-  // only brings forward later.
+  // only brings forward a minute later.
   ShowStartupWindow();
   OmniboxLatencyTracker::OnWindowShown(&window_);
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay +
-       base::Milliseconds(1));
+  Wait(base::Minutes(1));
+  const base::TimeTicks activation_time = base::TimeTicks::Now();
 
   // Act: the window's first activation focuses the omnibox for its NTP.
   const std::optional<EndingJourney> journey =
-      FocusOmnibox(ntp_.get(), Ui::kViews);
+      RestoreFocusToOmnibox(ntp_.get(), Ui::kViews);
 
-  // Assert: on macOS and Linux, the sample would include the wait. On Windows
-  // and ChromeOS, the show already dropped the journey.
-  EXPECT_FALSE(journey);
-  EXPECT_EQ(state(), State::kDropped);
-  EXPECT_STREQ(drop_reason(), kShowActivatesWindow ? "not_activated_by_show"
-                                                   : "activated_late");
-}
-
-TEST_F(OmniboxLatencyTrackerTest, FocusHeldTooLongAfterShowDropsJourney) {
-  // Arrange: `Show()` returns without activating the window, which the user
-  // only brings forward later.
-  ShowStartupWindow();
-  OmniboxLatencyTracker::OnWindowShown(&window_);
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay +
-       base::Milliseconds(1));
-
-  // Act: the window's first activation focuses the Views omnibox, which holds
-  // the focus for the Full WebUI omnibox.
-  OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&window_, ntp_.get());
-
-  // Assert
-  EXPECT_EQ(state(), State::kDropped);
-  EXPECT_STREQ(drop_reason(), kShowActivatesWindow ? "not_activated_by_show"
-                                                   : "activated_late");
-}
-
-TEST_F(OmniboxLatencyTrackerTest, ReshowKeepsFirstShowTime) {
-  // Arrange: `Show()` returns without activating the window, which is hidden
-  // and shown again before its first activation.
-  ShowStartupWindow();
-  OmniboxLatencyTracker::OnWindowShown(&window_);
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay / 2);
-  OmniboxLatencyTracker::OnWindowWillShow(&window_, /*show_inactive=*/false);
-  OmniboxLatencyTracker::OnWindowShown(&window_);
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay / 2 +
-       base::Milliseconds(1));
-
-  // Act: the window's first activation focuses the omnibox for its NTP.
-  const std::optional<EndingJourney> journey =
-      FocusOmnibox(ntp_.get(), Ui::kViews);
-
-  // Assert: the delay counts from the first show, so on macOS and Linux the
-  // activation came too late. On Windows and ChromeOS, the first show already
-  // dropped the journey.
-  EXPECT_FALSE(journey);
-  EXPECT_EQ(state(), State::kDropped);
-  EXPECT_STREQ(drop_reason(), kShowActivatesWindow ? "not_activated_by_show"
-                                                   : "activated_late");
-}
-
-TEST_F(OmniboxLatencyTrackerTest, FocusWithinShowToActivationDelayEndsJourney) {
-  // Arrange: `Show()` returns without activating the window.
-  ShowStartupWindow();
-  OmniboxLatencyTracker::OnWindowShown(&window_);
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay);
-
-  // Act: the window's first activation comes just in time.
-  const std::optional<EndingJourney> journey =
-      FocusOmnibox(ntp_.get(), Ui::kViews);
-
-  // Assert: on macOS and Linux, the journey ends. On Windows and ChromeOS, the
-  // show already dropped it.
-  EXPECT_EQ(journey.has_value(), !kShowActivatesWindow);
-  EXPECT_EQ(state(), kShowActivatesWindow ? State::kDropped : State::kEnded);
-}
-
-TEST_F(OmniboxLatencyTrackerTest, NullShowTimeIsNeverLate) {
-  // Arrange: the window starts showing, and the show takes long.
-  ShowStartupWindow();
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay + base::Seconds(1));
-
-  // Act: the window's activation inside `Show()` focuses the omnibox for its
-  // NTP before `Show()` returns.
-  const std::optional<EndingJourney> journey =
-      FocusOmnibox(ntp_.get(), Ui::kViews);
-  OmniboxLatencyTracker::OnWindowShown(&window_);
-
-  // Assert
-  EXPECT_TRUE(journey);
+  // Assert: the journey starts at the activation, so the wait isn't in the
+  // sample.
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->start_time, activation_time);
   EXPECT_EQ(state(), State::kEnded);
 }
 
-TEST_F(OmniboxLatencyTrackerTest, HandoffLongAfterShowEndsJourney) {
-  // Arrange: the window's first activation comes in time, and its focus
-  // restore focuses the Views omnibox for the Full WebUI omnibox.
+TEST_F(OmniboxLatencyTrackerTest, LateHeldFocusStartsJourneyAtActivation) {
+  // Arrange: `Show()` returns without activating the window, which the user
+  // only brings forward a minute later. Its first activation focuses the Views
+  // omnibox, which holds the focus for the Full WebUI omnibox.
   ShowStartupWindow();
   OmniboxLatencyTracker::OnWindowShown(&window_);
+  Wait(base::Minutes(1));
+  const base::TimeTicks activation_time = base::TimeTicks::Now();
+  OmniboxLatencyTracker::OnWindowActivated(&window_);
   OmniboxLatencyTracker::OnFocusHeldForFullWebUI(&window_, ntp_.get());
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay + base::Seconds(10));
+  OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
+  Wait(base::Seconds(10));
 
   // Act: the Full WebUI omnibox is ready much later, and the handoff shows it
   // focused.
@@ -615,27 +544,137 @@ TEST_F(OmniboxLatencyTrackerTest, HandoffLongAfterShowEndsJourney) {
       OmniboxLatencyTracker::OnOmniboxFocused(&window_, Ui::kFullWebUI,
                                               ntp_.get());
 
-  // Assert: only the first focus can come late. On Windows and ChromeOS, the
-  // show already dropped the journey.
-  EXPECT_EQ(journey.has_value(), !kShowActivatesWindow);
-  EXPECT_EQ(state(), kShowActivatesWindow ? State::kDropped : State::kEnded);
+  // Assert: the journey started at the activation, so it includes the wait for
+  // the Full WebUI omnibox but not the wait for the activation.
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->start_time, activation_time);
+  EXPECT_EQ(state(), State::kEnded);
+}
+
+TEST_F(OmniboxLatencyTrackerTest, ActivationDuringShowStartsJourney) {
+  // Arrange: the window starts showing, and the show takes long.
+  base::HistogramTester histograms;
+  ShowStartupWindow();
+  Wait(base::Seconds(5));
+
+  // Act: the window's activation inside `Show()` focuses the omnibox for its
+  // NTP before `Show()` returns, as on Windows and ChromeOS. A later
+  // activation then restores the focus again.
+  const std::optional<EndingJourney> journey =
+      RestoreFocusToOmnibox(ntp_.get(), Ui::kViews);
+  OmniboxLatencyTracker::OnWindowShown(&window_);
+  OmniboxLatencyTracker::OnWindowActivated(&window_);
+  OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
+
+  // Assert: the journey starts at that focus, and there's no time from
+  // `Show()` returning to the activation to record, even at the later focus
+  // restore.
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->start_time, base::TimeTicks::Now());
+  EXPECT_EQ(state(), State::kEnded);
+  histograms.ExpectTotalCount(kShowToActivationHistogram, 0);
+}
+
+TEST_F(OmniboxLatencyTrackerTest, FirstActivationRecordsShowToActivation) {
+  // Arrange: `Show()` returns without activating the window.
+  base::HistogramTester histograms;
+  ShowStartupWindow();
+  OmniboxLatencyTracker::OnWindowShown(&window_);
+  Wait(base::Milliseconds(700));
+
+  // Act: the window's first activation restores its focus to the omnibox, and
+  // a later activation restores it again.
+  RestoreFocusToOmnibox(ntp_.get(), Ui::kViews);
+  OmniboxLatencyTracker::OnWindowActivated(&window_);
+  OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
+
+  // Assert: records the time from `Show()` to the first activation, once.
+  histograms.ExpectUniqueTimeSample(kShowToActivationHistogram,
+                                    base::Milliseconds(700), 1);
+}
+
+TEST_F(OmniboxLatencyTrackerTest, ShowToActivationExcludesFocusRestore) {
+  // Arrange: `Show()` returns without activating the window.
+  base::HistogramTester histograms;
+  ShowStartupWindow();
+  OmniboxLatencyTracker::OnWindowShown(&window_);
+  Wait(base::Milliseconds(700));
+
+  // Act: the window activates, then `RestoreFocus()` focuses the omnibox and
+  // does synchronous work (e.g. opening the popup) before ending. Each wait
+  // inside `RestoreFocus()` crosses a `UmaHistogramLongTimes100` bucket
+  // boundary (700 ms is in [659, 761), 900 ms in [878, 1013), and 1200 ms in
+  // [1169, 1349)) so bucket-based checks fail if recording slips.
+  OmniboxLatencyTracker::OnWindowActivated(&window_);
+  Wait(base::Milliseconds(200));
+  const base::TimeTicks focus_time = base::TimeTicks::Now();
+  const std::optional<EndingJourney> journey =
+      FocusOmnibox(ntp_.get(), Ui::kFullWebUI);
+  Wait(base::Milliseconds(300));
+  OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
+
+  // Assert: ShowToActivation stops at activation and doesn't include
+  // `RestoreFocus()` or overlap with the journey.
+  ASSERT_TRUE(journey);
+  EXPECT_EQ(journey->start_time, focus_time);
+  histograms.ExpectUniqueTimeSample(kShowToActivationHistogram,
+                                    base::Milliseconds(700), 1);
+  EXPECT_EQ(histograms.GetTotalSum(kShowToActivationHistogram), 700);
+}
+
+TEST_F(OmniboxLatencyTrackerTest, ShowToActivationCountsFromFirstShow) {
+  // Arrange: `Show()` returns without activating the window, which is hidden
+  // and shown again before its first activation.
+  base::HistogramTester histograms;
+  ShowStartupWindow();
+  OmniboxLatencyTracker::OnWindowShown(&window_);
+  Wait(base::Seconds(1));
+  OmniboxLatencyTracker::OnWindowWillShow(&window_, /*show_inactive=*/false);
+  OmniboxLatencyTracker::OnWindowShown(&window_);
+  Wait(base::Seconds(1));
+
+  // Act: the window's first activation focuses the omnibox for its NTP.
+  RestoreFocusToOmnibox(ntp_.get(), Ui::kViews);
+
+  // Assert: the delay counts from the first show.
+  histograms.ExpectUniqueTimeSample(kShowToActivationHistogram,
+                                    base::Seconds(2), 1);
+}
+
+TEST_F(OmniboxLatencyTrackerTest, DroppedJourneyStillRecordsShowToActivation) {
+  // Arrange: `Show()` returns without activating the window.
+  base::HistogramTester histograms;
+  ShowStartupWindow();
+  OmniboxLatencyTracker::OnWindowShown(&window_);
+  Wait(base::Seconds(3));
+
+  // Act: the window's first focus restore doesn't focus the omnibox.
+  OmniboxLatencyTracker::OnWindowActivated(&window_);
+  OmniboxLatencyTracker::OnFocusRestoreEnded(&window_);
+
+  // Assert: the delay is recorded whatever happens to the journey.
+  EXPECT_EQ(state(), State::kDropped);
+  histograms.ExpectUniqueTimeSample(kShowToActivationHistogram,
+                                    base::Seconds(3), 1);
 }
 
 TEST_F(OmniboxLatencyTrackerTest, RestartJourneyForTestingForgetsShowTime) {
   // Arrange: `Show()` returned without activating the window long ago.
+  base::HistogramTester histograms;
   ShowStartupWindow();
   OmniboxLatencyTracker::OnWindowShown(&window_);
-  Wait(OmniboxLatencyTracker::kMaxShowToActivationDelay +
-       base::Milliseconds(1));
+  Wait(base::Minutes(1));
 
-  // Act: a test restarts the journey, and the omnibox is focused for the NTP.
+  // Act: a test restarts the journey, and the focus restore focuses the
+  // omnibox for the NTP.
   tracker().RestartJourneyForTesting(base::TimeTicks::Now());
   const std::optional<EndingJourney> journey =
-      FocusOmnibox(ntp_.get(), Ui::kViews);
+      RestoreFocusToOmnibox(ntp_.get(), Ui::kViews);
 
-  // Assert: the old show doesn't make the restarted journey's focus late.
+  // Assert: the old show isn't measured.
   EXPECT_TRUE(journey);
   EXPECT_EQ(state(), State::kEnded);
+  histograms.ExpectTotalCount(kShowToActivationHistogram, 0);
 }
 
 const char* ToString(State state) {
@@ -717,6 +756,7 @@ const char* ToString(Ui ui) {
 enum class Input {
   kWindowWillShow,
   kWindowShown,
+  kWindowActivated,
   kFocusRestoreEnded,
   kFocusHeldForFullWebUI,
   kHeldFocusLost,
@@ -746,6 +786,10 @@ constexpr Step WindowShown() {
   return {.input = Input::kWindowShown};
 }
 
+constexpr Step WindowActivated() {
+  return {.input = Input::kWindowActivated};
+}
+
 constexpr Step FocusRestoreEnded() {
   return {.input = Input::kFocusRestoreEnded};
 }
@@ -773,6 +817,8 @@ std::string ToString(const Step& step) {
                                 : "WindowWillShow()";
     case Input::kWindowShown:
       return "WindowShown()";
+    case Input::kWindowActivated:
+      return "WindowActivated()";
     case Input::kFocusRestoreEnded:
       return "FocusRestoreEnded()";
     case Input::kFocusHeldForFullWebUI:
@@ -791,9 +837,10 @@ std::string ToString(const Step& step) {
 // Every input with every combination of its arguments.
 std::vector<Step> AllSteps() {
   std::vector<Step> steps = {
-      WindowWillShow(), WindowWillShow(/*show_inactive=*/true),
-      WindowShown(),    FocusRestoreEnded(),
-      HeldFocusLost(),  FullWebUIOmniboxReady(),
+      WindowWillShow(),        WindowWillShow(/*show_inactive=*/true),
+      WindowShown(),           WindowActivated(),
+      FocusRestoreEnded(),     HeldFocusLost(),
+      FullWebUIOmniboxReady(),
   };
   for (const Tab tab : {Tab::kNtp, Tab::kPage, Tab::kInactiveTab}) {
     steps.push_back(FocusHeldForFullWebUI(tab));
@@ -815,10 +862,10 @@ struct Transition {
 class OmniboxLatencyTrackerTransitionTest : public OmniboxLatencyTrackerTest {
  protected:
   // Creates a window whose active tab is the NTP. If it's the startup window,
-  // its journey starts at `application_start_`.
+  // its journey starts at its omnibox's first focus for the NTP.
   std::unique_ptr<TestWindow> CreateWindow() {
     auto window = std::make_unique<TestWindow>(ntp_.get());
-    window->tracker().SetApplicationStartForTesting(application_start_);
+    window->tracker().SetHasApplicationStartForTesting(true);
     return window;
   }
 
@@ -871,6 +918,9 @@ class OmniboxLatencyTrackerTransitionTest : public OmniboxLatencyTrackerTest {
       case Input::kWindowShown:
         OmniboxLatencyTracker::OnWindowShown(browser);
         return std::nullopt;
+      case Input::kWindowActivated:
+        OmniboxLatencyTracker::OnWindowActivated(browser);
+        return std::nullopt;
       case Input::kFocusRestoreEnded:
         OmniboxLatencyTracker::OnFocusRestoreEnded(browser);
         return std::nullopt;
@@ -896,23 +946,23 @@ class OmniboxLatencyTrackerTransitionTest : public OmniboxLatencyTrackerTest {
 // Checks every input in every state against the transitions in the header: the
 // next state, the drop reason and the journey that the input ends, if any.
 TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
-  // Arrange: the steps that change the state, on at least one platform. Every
-  // other step changes nothing:
+  // Arrange: the steps that change the state. Every other step changes nothing:
   // - `kNotMeasured`, `kEnded` and `kDropped` are terminal.
-  // - In `kNotShown`, only `OnWindowWillShow()` moves the journey on: it starts
-  //   it or rules it out. A focus restore before the show can come from a tab
-  //   switch in an inactive window, and a focus can't end a journey that hasn't
-  //   started.
+  // - In `kNotShown`, only `OnWindowWillShow()` moves the journey on: it makes
+  //   it wait for the omnibox's first focus, or rules it out. A focus restore
+  //   before the show can come from a tab switch in an inactive window, and a
+  //   focus can't end a journey that hasn't started.
   // - Another `OnWindowWillShow()`: only the window's first show counts.
   // - A focus for an inactive tab: the omnibox can still show the previous tab
   //   during a tab switch.
-  // - In `kAwaitingAutoFocus`, `OnHeldFocusLost()`, since no focus is held
-  //   yet, and `OnFullWebUIOmniboxReady()`, since the focus restore will focus
-  //   the ready Full WebUI omnibox directly.
+  // - In `kAwaitingAutoFocus`, `OnWindowShown()` and `OnWindowActivated()`,
+  //   which only measure ShowToActivation, `OnHeldFocusLost()`, since no focus
+  //   is held yet, and `OnFullWebUIOmniboxReady()`, since the focus restore
+  //   will focus the ready Full WebUI omnibox directly.
   // - In `kAwaitingFullWebUIHandoff`, a Views focus, since only the handoff
-  //   ends the journey, a held focus for the NTP, which is already held, and
-  //   `OnWindowShown()` and `OnFocusRestoreEnded()`, which only bound the
-  //   first focus.
+  //   ends the journey, a held focus for the NTP, which is already held,
+  //   `OnWindowShown()` and `OnWindowActivated()`, which only measure
+  //   ShowToActivation, and `OnFocusRestoreEnded()`.
   const Transition kTransitions[] = {
       // The first window shown active is the startup window, so its journey
       // waits for the omnibox to show focus for the NTP.
@@ -921,13 +971,6 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
       // omnibox isn't focused at startup, so nothing is measured.
       {State::kNotShown, WindowWillShow(/*show_inactive=*/true),
        State::kNotMeasured},
-      // On Windows and ChromeOS, `Show()` activates the window synchronously,
-      // so a journey still waiting after it wasn't activated by the startup.
-      // On macOS and Linux, the window is activated later, so the journey
-      // keeps waiting.
-      {State::kAwaitingAutoFocus, WindowShown(),
-       kShowActivatesWindow ? State::kDropped : State::kAwaitingAutoFocus,
-       kShowActivatesWindow ? "not_activated_by_show" : nullptr},
       // The window's first focus restore is over without focusing the omnibox
       // for the NTP, so a later focus would be the user's.
       {State::kAwaitingAutoFocus, FocusRestoreEnded(), State::kDropped,
@@ -941,7 +984,7 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
        State::kEnded},
       {State::kAwaitingAutoFocus, OmniboxFocused(Ui::kFullWebUI, Tab::kNtp),
        State::kEnded},
-      // StartupToReady only covers startups to the NTP.
+      // ActivationToReady only covers startups to the NTP.
       {State::kAwaitingAutoFocus, FocusHeldForFullWebUI(Tab::kPage),
        State::kDropped, "not_ntp"},
       {State::kAwaitingAutoFocus, OmniboxFocused(Ui::kViews, Tab::kPage),
@@ -959,7 +1002,7 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
       // WebUI omnibox focused.
       {State::kAwaitingFullWebUIHandoff, FullWebUIOmniboxReady(),
        State::kDropped, "no_focus_handoff"},
-      // StartupToReady only covers startups to the NTP.
+      // ActivationToReady only covers startups to the NTP.
       {State::kAwaitingFullWebUIHandoff, FocusHeldForFullWebUI(Tab::kPage),
        State::kDropped, "not_ntp"},
       {State::kAwaitingFullWebUIHandoff,
@@ -1006,9 +1049,10 @@ TEST_F(OmniboxLatencyTrackerTransitionTest, EveryInputInEveryState) {
                 from != State::kEnded && expected_state == State::kEnded);
       if (journey) {
         EXPECT_STREQ(journey->histogram_name, step.ui == Ui::kFullWebUI
-                                                  ? kStartupFullWebUIHistogram
-                                                  : kStartupViewsHistogram);
-        EXPECT_EQ(journey->start_time, application_start_);
+                                                  ? kFullWebUIActivationToReady
+                                                  : kViewsActivationToReady);
+        // Mock time stands still, so the journey's first focus was now.
+        EXPECT_EQ(journey->start_time, base::TimeTicks::Now());
       }
     }
   }
@@ -1024,7 +1068,7 @@ TEST(OmniboxLatencyTrackerTraceTest, TransitionsTraceStatesAndDropReason) {
   startup_metric_utils::GetBrowser().ResetSessionForTesting();
   testing::NiceMock<MockBrowserWindowInterface> window;
   OmniboxLatencyTracker tracker(window);
-  tracker.SetApplicationStartForTesting(base::TimeTicks::Now());
+  tracker.SetHasApplicationStartForTesting(true);
   trace_processor.StartTrace("omnibox");
 
   // Act: the window is shown, and its first focus restore doesn't focus the

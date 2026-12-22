@@ -1475,11 +1475,10 @@ void BrowserView::Show() {
 
   // Keep the `OmniboxLatencyTracker` calls in this block directly around
   // `Show()`. On Windows and ChromeOS, `Show()` usually activates the window
-  // and restores its focus synchronously, so the StartupToReady journey must
-  // start before it, and `OnWindowShown()` drops the journey if `Show()` didn't
-  // activate the window. On macOS and Linux, `OnWindowShown()` notes when
-  // `Show()` returned, which `OmniboxLatencyTracker::kMaxShowToActivationDelay`
-  // is measured from.
+  // and restores its focus synchronously, so the ActivationToReady journey
+  // must be set up before it. On macOS and Linux, where the window is
+  // activated later, `OnWindowShown()` notes when `Show()` returned, which
+  // Omnibox.Latency.ShowToActivation is measured from.
   {
     OmniboxLatencyTracker::OnWindowWillShow(
         browser_, /*show_inactive=*/created_minimized);
@@ -4194,6 +4193,10 @@ void BrowserView::OnWidgetActivationChanged(views::Widget* widget,
                                             bool active) {
   if (browser_->GetWindow()) {
     if (active) {
+      // Note the activation before `RestoreFocus()`, so
+      // Omnibox.Latency.ShowToActivation doesn't include focusing the omnibox
+      // or opening its popup.
+      OmniboxLatencyTracker::OnWindowActivated(browser_);
       if (restore_focus_on_activation_.has_value() &&
           restore_focus_on_activation_.value()) {
         restore_focus_on_activation_ = false;

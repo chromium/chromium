@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 // Tests how `OmniboxLatencyTracker` follows the browser windows: which one is
-// the startup window, and when its StartupToReady journey is dropped.
+// the startup window, and when its ActivationToReady journey is dropped.
 
 #include "chrome/browser/ui/views/omnibox/omnibox_latency_tracker.h"
 
@@ -12,9 +12,9 @@
 
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
-#include "base/time/time.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -45,7 +45,6 @@ LocationBarView* GetLocationBarView(BrowserWindowInterface* browser) {
   return BrowserView::GetBrowserViewForBrowser(browser)->GetLocationBarView();
 }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Describes the state that the latency metrics depend on, for failures.
 std::string DescribeLatencyState(BrowserWindowInterface* browser) {
   const OmniboxLatencyTracker* tracker = OmniboxLatencyTracker::From(browser);
@@ -61,7 +60,6 @@ std::string DescribeLatencyState(BrowserWindowInterface* browser) {
                        ", window active: ", browser->IsActive() ? "yes" : "no",
                        ", popup open: ", popup_open ? "yes" : "no"});
 }
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // Enables the Full WebUI omnibox.
 class OmniboxLatencyTrackerFullWebUITestBase : public InProcessBrowserTest {
@@ -136,7 +134,8 @@ class OmniboxLatencyTrackerFullWebUITest
   }
 
   // Creates a normal browser window that isn't shown yet, whose active tab
-  // opens `url`. If it's the startup window, its journey starts now.
+  // opens `url`. If it's the startup window, its journey starts at its
+  // omnibox's first focus for an NTP, normally on its first activation.
   BrowserWindowInterface* CreateUnshownWindow(
       const GURL& url,
       ui::mojom::WindowShowState initial_show_state =
@@ -151,7 +150,7 @@ class OmniboxLatencyTrackerFullWebUITest
     }
     chrome::AddTabAt(window, url, /*index=*/-1, /*foreground=*/true);
     if (OmniboxLatencyTracker* tracker = OmniboxLatencyTracker::From(window)) {
-      tracker->SetApplicationStartForTesting(base::TimeTicks::Now());
+      tracker->SetHasApplicationStartForTesting(true);
     }
     return window;
   }
@@ -177,10 +176,10 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
   EXPECT_FALSE(OmniboxLatencyTracker::From(popup_browser));
 }
 
-// StartupToReady is only measured for the first browser window shown in the
-// process.
+// ActivationToReady is only measured for the first browser window shown in
+// the process.
 IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
-                       LaterWindowDoesNotStartStartupToReady) {
+                       LaterWindowIsNotMeasured) {
   // Arrange: the test harness showed the first window.
 
   // Act.
@@ -194,11 +193,11 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
   EXPECT_EQ(tracker->GetStateForTesting(), State::kNotMeasured);
 }
 
-// Showing the first browser window starts StartupToReady; activating a non-NTP
-// window drops it once the window's focus restore ends without auto-focusing
-// the omnibox.
+// Showing the first browser window makes it the startup window. Activating it
+// with a non-NTP tab drops its journey once its focus restore ends without
+// auto-focusing the omnibox.
 IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
-                       FirstWindowStartsJourneyAndNonNtpActivationDropsIt) {
+                       StartupWindowActivatedWithNonNtpDropsJourney) {
   // Arrange: an unshown startup window with a non-NTP tab. Unlike the initial
   // about:blank of a new tab, it doesn't auto-focus the omnibox.
   ASSERT_NO_FATAL_FAILURE(SettleHarnessWindow());
@@ -215,8 +214,8 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
   startup_browser->GetWindow()->Show();
   ASSERT_TRUE(BringWindowToFront(startup_browser));
 
-  // Assert: once the activation's focus restore finishes, the journey that
-  // `Show()` started is dropped, since the focus restore didn't focus the
+  // Assert: once the activation's focus restore finishes, the startup
+  // window's journey is dropped, since the focus restore didn't focus the
   // omnibox.
   ASSERT_TRUE(base::test::RunUntil([&] {
     return startup_browser->GetWindow()->IsActive() &&
@@ -227,13 +226,13 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
 }
 
 // A window shown inactive can be the first window shown in the process too,
-// but its omnibox isn't auto-focused, so no window measures StartupToReady.
+// but its omnibox isn't auto-focused, so no window measures ActivationToReady.
 IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
                        InactiveFirstWindowClaimsStartupWindow) {
   // Arrange: two windows that aren't shown yet, as if the test harness's window
   // weren't shown either. Give `later_browser` an NTP so that if
   // `ShowInactive()` failed to claim the startup window, `later_browser` would
-  // start a journey.
+  // be measured.
   OmniboxLatencyTracker::ResetStartupWindowForTesting();
   BrowserWindowInterface* inactive_browser =
       CreateUnshownWindow(GURL("about:blank"));
@@ -257,9 +256,9 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
 
 // A startup window created minimized, e.g. by session restore, isn't brought
 // forward by the startup, so on every platform it counts as shown inactive: it
-// claims the startup window without measuring StartupToReady. Otherwise Windows
-// would drop it as soon as `Show()` returns, ChromeOS would activate it before
-// minimizing it, and macOS and Linux would wait for the user to restore it.
+// claims the startup window without measuring it. Otherwise its journey would
+// start at its first activation, which ChromeOS does briefly before minimizing
+// it, and other platforms only once the user restores it.
 IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
                        StartupWindowCreatedMinimizedIsNotMeasured) {
   // Arrange: an unshown startup window with an NTP that's minimized.
@@ -278,25 +277,18 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
   EXPECT_EQ(tracker->GetStateForTesting(), State::kNotMeasured);
 }
 
-#if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
-// On macOS and Linux, where a window is activated after `Show()`, a startup
-// window whose first activation comes more than
-// `OmniboxLatencyTracker::kMaxShowToActivationDelay` after its show drops its
-// journey, since the sample would include how long the user took to bring the
-// window forward.
+// When a startup window is activated after `Show()`, its journey starts at its
+// first activation, however long after its show that comes, and
+// ShowToActivation records how long that took.
 IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
-                       StartupWindowActivatedLateDropsJourney) {
-  // Arrange: an unshown startup window with an NTP, where any delay between its
-  // show and its first activation is late. It's created inactive, so that its
-  // show doesn't activate it: this harness keeps the test app active, and on
-  // macOS a `Show()` that activates makes the window key right away. Its Full
-  // WebUI omnibox's page is released, so that the Views omnibox takes the focus
-  // that the activation restores, as before that page is ready. Then show it.
+                       StartupWindowActivatedAfterShowStartsJourney) {
+  // Arrange: an unshown startup window with an NTP. It's created inactive, so
+  // that `Show()` doesn't activate it on any platform. Its Full WebUI
+  // omnibox's page is released, so that the Views omnibox takes the focus that
+  // the activation restores, as before that page is ready. Then show it.
   ASSERT_NO_FATAL_FAILURE(SettleHarnessWindow());
   OmniboxLatencyTracker::ResetStartupWindowForTesting();
-  const auto no_activation_delay =
-      OmniboxLatencyTracker::SetMaxShowToActivationDelayForTesting(
-          -base::Microseconds(1));
+  base::HistogramTester histograms;
   BrowserWindowInterface* startup_browser =
       CreateUnshownWindow(GURL(), ui::mojom::WindowShowState::kInactive);
   ASSERT_TRUE(startup_browser);
@@ -312,17 +304,18 @@ IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
   // Act: activate the window after its show.
   ASSERT_TRUE(BringWindowToFront(startup_browser));
 
-  // Assert.
+  // Assert: the activation's focus restore starts the journey, which the Views
+  // omnibox holds for the Full WebUI omnibox, and records ShowToActivation.
   ASSERT_TRUE(base::test::RunUntil([&] {
     return tracker->GetStateForTesting() != State::kAwaitingAutoFocus;
   })) << DescribeLatencyState(startup_browser);
-  EXPECT_EQ(tracker->GetStateForTesting(), State::kDropped);
-  EXPECT_STREQ(tracker->GetLastDropReasonForTesting(), "activated_late");
+  EXPECT_EQ(tracker->GetStateForTesting(), State::kAwaitingFullWebUIHandoff);
+  EXPECT_FALSE(tracker->GetLastDropReasonForTesting());
+  histograms.ExpectTotalCount("Omnibox.Latency.ShowToActivation", 1);
 }
-#endif  // BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 // A popup window (`TYPE_POPUP`) has no tracker, yet claims the startup window
-// when it's the first window shown, so that no window measures StartupToReady.
+// when it's the first window shown, so that no window is measured.
 IN_PROC_BROWSER_TEST_F(OmniboxLatencyTrackerFullWebUITest,
                        PopupWindowShownFirstClaimsStartupWindow) {
   // Arrange: create a `TYPE_POPUP` window and a normal window.
