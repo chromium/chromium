@@ -29,6 +29,7 @@
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/frame/frame_ad_evidence.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-blink.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
 #include "third_party/blink/public/web/web_autofill_client.h"
@@ -12604,7 +12605,7 @@ TEST_F(AIPageContentAgentTest, GetImageBytes) {
 
   base::RunLoop run_loop;
   agent->GetImageBytes(
-      dom_node_id,
+      dom_node_id, document.Token(),
       base::BindLambdaForTesting(
           [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
             ASSERT_TRUE(result);
@@ -12655,7 +12656,7 @@ TEST_F(AIPageContentAgentTest, GetSVGImageBytesCaption) {
       ASSERT_TRUE(agent);
       base::RunLoop run_loop;
       agent->GetImageBytes(
-          target_id,
+          target_id, document.Token(),
           base::BindLambdaForTesting(
               [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
                 EXPECT_TRUE(result);
@@ -12701,7 +12702,7 @@ TEST_F(AIPageContentAgentTest, GetImageBytesFailures) {
   {
     base::RunLoop run_loop;
     agent->GetImageBytes(
-        image_node_id + 9999,
+        image_node_id + 9999, document.Token(),
         base::BindLambdaForTesting(
             [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
               EXPECT_FALSE(result);
@@ -12734,7 +12735,7 @@ TEST_F(AIPageContentAgentTest, GetImageBytesFailures) {
 
     base::RunLoop run_loop;
     agent->GetImageBytes(
-        helper2_image_node_id,
+        helper2_image_node_id, document2.Token(),
         base::BindLambdaForTesting(
             [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
               EXPECT_FALSE(result);
@@ -12750,7 +12751,7 @@ TEST_F(AIPageContentAgentTest, GetImageBytesFailures) {
   {
     base::RunLoop run_loop;
     agent->GetImageBytes(
-        div_node_id,
+        div_node_id, document.Token(),
         base::BindLambdaForTesting(
             [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
               EXPECT_FALSE(result);
@@ -12772,7 +12773,7 @@ TEST_F(AIPageContentAgentTest, GetImageBytesFailures) {
 
     base::RunLoop run_loop;
     agent->GetImageBytes(
-        image_node_id,
+        image_node_id, document.Token(),
         base::BindLambdaForTesting(
             [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
               EXPECT_FALSE(result);
@@ -12783,6 +12784,111 @@ TEST_F(AIPageContentAgentTest, GetImageBytesFailures) {
         "OptimizationGuide.AIPageContent.GetImageBytes.Status",
         6 /* kImageError */, 1);
   }
+}
+
+TEST_F(AIPageContentAgentTest, GetImageBytesDocumentMismatch) {
+  base::HistogramTester histogram_tester;
+  // Inline `src` and use block layout so neither `LoadHTMLString` nor APC
+  // extraction lays out fallback alt text or inline struts (which would
+  // trigger cold Fontconfig cache scans under ASan `--gtest_repeat` runs).
+  String html(
+      "<body>"
+      "<img id='main-img' alt='main' style='display:block' src='IMAGE'>"
+      "<iframe src='about:blank' style='display:block'></iframe>"
+      "</body>");
+  html.Replace("IMAGE", kSmallImage);
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(), html.Utf8(),
+      url_test_helpers::ToKURL("http://foobar.com"));
+  auto& main_doc = *helper_.LocalMainFrame()->GetFrame()->GetDocument();
+
+  auto* iframe_element = To<HTMLIFrameElement>(
+      main_doc.getElementsByTagName(AtomicString("iframe"))->item(0));
+  ASSERT_TRUE(iframe_element);
+  auto* iframe_doc = iframe_element->contentDocument();
+  ASSERT_TRUE(iframe_doc);
+  String iframe_html(
+      "<img id='iframe-img' alt='subframe' style='display:block' src='IMAGE'>");
+  iframe_html.Replace("IMAGE", kSmallImage);
+  iframe_doc->body()->SetInnerHTMLWithoutTrustedTypes(iframe_html);
+
+  test::RunPendingTasks();
+
+  GetAIPageContentWithActionableElements();
+
+  auto* agent = AIPageContentAgent::From(main_doc);
+  ASSERT_TRUE(agent);
+
+  int32_t main_img_id =
+      DOMNodeIds::IdForNode(main_doc.getElementById(AtomicString("main-img")));
+  int32_t iframe_img_id = DOMNodeIds::IdForNode(
+      iframe_doc->getElementById(AtomicString("iframe-img")));
+
+  // Main document token with subframe node ID must fail.
+  {
+    base::RunLoop run_loop;
+    agent->GetImageBytes(
+        iframe_img_id, main_doc.Token(),
+        base::BindLambdaForTesting(
+            [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
+              EXPECT_FALSE(result);
+              run_loop.Quit();
+            }));
+    run_loop.Run();
+  }
+
+  // Subframe document token with main frame node ID must fail.
+  {
+    base::RunLoop run_loop;
+    agent->GetImageBytes(
+        main_img_id, iframe_doc->Token(),
+        base::BindLambdaForTesting(
+            [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
+              EXPECT_FALSE(result);
+              run_loop.Quit();
+            }));
+    run_loop.Run();
+  }
+
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.AIPageContent.GetImageBytes.Status",
+      9 /* kDocumentMismatch */, 2);
+
+  // Matching tokens succeed for both frames.
+  {
+    base::RunLoop run_loop;
+    agent->GetImageBytes(
+        main_img_id, main_doc.Token(),
+        base::BindLambdaForTesting(
+            [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
+              EXPECT_TRUE(result);
+              if (result) {
+                EXPECT_GT(result->image_bytes.size(), 0u);
+                EXPECT_EQ(result->image_info->image_caption, "main");
+              }
+              run_loop.Quit();
+            }));
+    run_loop.Run();
+  }
+  {
+    base::RunLoop run_loop;
+    agent->GetImageBytes(
+        iframe_img_id, iframe_doc->Token(),
+        base::BindLambdaForTesting(
+            [&](mojom::blink::AIPageContentImageBytesResultPtr result) {
+              EXPECT_TRUE(result);
+              if (result) {
+                EXPECT_GT(result->image_bytes.size(), 0u);
+                EXPECT_EQ(result->image_info->image_caption, "subframe");
+              }
+              run_loop.Quit();
+            }));
+    run_loop.Run();
+  }
+
+  histogram_tester.ExpectBucketCount(
+      "OptimizationGuide.AIPageContent.GetImageBytes.Status", 0 /* kSuccess */,
+      2);
 }
 
 class AIPageContentAgentTestTextEncoding : public AIPageContentAgentTest {

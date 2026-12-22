@@ -105,6 +105,7 @@
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom.h"
 #include "ui/gfx/geometry/size.h"
 #include "url/gurl.h"
@@ -3386,6 +3387,7 @@ class FakeResumeAIPageContentAgent : public blink::mojom::AIPageContentAgent {
   }
 
   void GetImageBytes(int32_t dom_node_id,
+                     const blink::DocumentToken& document_token,
                      GetImageBytesCallback callback) override {
     std::move(callback).Run(nullptr);
   }

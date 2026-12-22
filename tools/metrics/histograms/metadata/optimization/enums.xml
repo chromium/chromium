@@ -70,6 +70,7 @@ chromium-metrics-reviews@google.com.
   <int value="6" label="Image resource error"/>
   <int value="7" label="No resource buffer"/>
   <int value="8" label="BigBuffer copy failed"/>
+  <int value="9" label="Document mismatch"/>
 </enum>
 
 <!-- LINT.ThenChange(//third_party/blink/renderer/modules/content_extraction/ai_page_content_agent.cc:GetImageBytesStatus) -->

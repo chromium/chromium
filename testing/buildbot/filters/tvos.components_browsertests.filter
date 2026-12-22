@@ -33,6 +33,8 @@
 # Some tests also expect different renderer processes, which tvOS can't have.
 # (Refer https://crrev.com/c/8648832, https://crrev.com/c/8690988 and
 # https://crrev.com/c/8793351)
+-PageContentImageExtractorBrowserTest.GetImageBytes_NonLiveFrame
+-PageContentImageExtractorCrossSiteBrowserTest.GetImageBytes_FromCrossOriginIframe
 -PerformanceManagerBrowserTest.DestroySurfaceEmbedChildAfterEmbedderProcessDied
 -PerformanceManagerBrowserTest.DetachSurfaceEmbedChildAfterEmbedderProcessDied
 -PerformanceManagerBrowserTest.VisibilitySyncAfterSurfaceEmbedderProcessDied
@@ -72,7 +74,9 @@
 -NetErrorAutoReloaderBrowserTest.ResetOnAutoReloadWithNewError
 -NetErrorAutoReloaderBrowserTest.StopCancelsAutoReload
 -PageContentImageExtractorBrowserTest.GetImageBytes
+-PageContentImageExtractorBrowserTest.GetImageBytes_DocumentMismatch
 -PageContentImageExtractorBrowserTest.GetImageBytes_FromIframe
+-PageContentImageExtractorBrowserTest.GetImageBytes_InnerWebContentsRejected
 -PageContentImageExtractorBrowserTest.GetImageBytes_Webp
 -PageContentImageExtractorTimeoutBrowserTest.GetImageBytes_Timeout
 -PageContentMetadataObserverBrowserTest.GetCurrentMetadata

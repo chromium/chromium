@@ -13,6 +13,7 @@
 #include "base/types/pass_key.h"
 #include "mojo/public/cpp/bindings/lib/validation_context.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-blink.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
@@ -71,6 +72,7 @@ class MODULES_EXPORT AIPageContentAgent final
   void GetAIPageContent(mojom::blink::AIPageContentOptionsPtr options,
                         GetAIPageContentCallback callback) override;
   void GetImageBytes(int32_t dom_node_id,
+                     const DocumentToken& document_token,
                      GetImageBytesCallback callback) override;
 
   // public for testing.

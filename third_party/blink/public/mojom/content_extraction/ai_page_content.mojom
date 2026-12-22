@@ -854,7 +854,7 @@ struct AIPageContentImageBytesResult {
 // Used to obtain the AIPageContent representation for Documents. Lives in the
 // renderer process and called by the browser process to pull data for a
 // Document.
-// The interface is only available for the outermost main frame.
+// The interface is only available for LocalFrameRoot frames.
 interface AIPageContentAgent {
   // Provides the AIPageContent representation for this LocalFrame and all
   // LocalFrames accessible from the LocalFrameRoot.
@@ -862,7 +862,12 @@ interface AIPageContentAgent {
       => (AIPageContent? page_content);
 
   // Gets the raw encoded image bytes (e.g., JPEG, PNG) for a specific image by
-  // its DOM node ID. Returns null if the node is not found or is not an image.
-  GetImageBytes(int32 dom_node_id)
+  // its DOM node ID. Because `AIPageContentAgent` is registered only on
+  // LocalFrameRoots rather than per-frame, the browser passes the target
+  // document's `document_token` (guaranteed same-process with this local root)
+  // to scope the lookup to that exact document. Returns null if the node is not
+  // found, does not belong to the document identified by `document_token`, or
+  // is not an image.
+  GetImageBytes(int32 dom_node_id, blink.mojom.DocumentToken document_token)
       => (AIPageContentImageBytesResult? result);
 };

@@ -23,6 +23,7 @@
 #include "mojo/public/cpp/base/big_buffer.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "third_party/blink/public/common/features.h"
+#include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-blink.h"
 #include "third_party/blink/public/mojom/content_extraction/ai_page_content.mojom-forward.h"
 #include "third_party/blink/renderer/core/accessibility/ax_object_cache.h"
@@ -2749,7 +2750,8 @@ enum class GetImageBytesStatus {
   kImageError = 6,
   kNoResourceBuffer = 7,
   kBigBufferCopyFailed = 8,
-  kMaxValue = kBigBufferCopyFailed,
+  kDocumentMismatch = 9,
+  kMaxValue = kDocumentMismatch,
 };
 // LINT.ThenChange(//tools/metrics/histograms/metadata/optimization/enums.xml:AIPageContentGetImageBytesStatus)
 
@@ -2880,6 +2882,7 @@ void AIPageContentAgent::GetAIPageContent(
 }
 
 void AIPageContentAgent::GetImageBytes(int32_t dom_node_id,
+                                       const DocumentToken& document_token,
                                        GetImageBytesCallback callback) {
   const Node* node = DOMNodeIds::NodeForId(dom_node_id);
   if (!node) {
@@ -2908,6 +2911,15 @@ void AIPageContentAgent::GetImageBytes(int32_t dom_node_id,
   CHECK(agent_frame->IsLocalRoot());
   if (&target_frame->LocalFrameRoot() != agent_frame) {
     RecordGetImageBytesStatus(GetImageBytesStatus::kCrossTreeQuery);
+    std::move(callback).Run(/*result=*/nullptr);
+    return;
+  }
+
+  // Ensure the node belongs to the exact document resolved on the browser side,
+  // not another frame sharing the same `LocalFrameRoot` or a newly navigated
+  // document.
+  if (node->GetDocument().Token() != document_token) {
+    RecordGetImageBytesStatus(GetImageBytesStatus::kDocumentMismatch);
     std::move(callback).Run(/*result=*/nullptr);
     return;
   }
