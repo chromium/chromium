@@ -1382,7 +1382,7 @@ TEST_F(DragDropControllerTest, ToplevelWindowDragDelegate) {
   // delegate gets notified about the events as expected.
   {
     TestToplevelWindowDragDelegate delegate;
-    drag_drop_controller_->set_toplevel_window_drag_delegate(&delegate);
+    drag_drop_controller_->SetToplevelWindowDragDelegate(&delegate);
 
     ui::test::EventGenerator generator(window->GetRootWindow(), window.get());
     generator.PressLeftButton();
@@ -1417,7 +1417,7 @@ TEST_F(DragDropControllerTest, ToplevelWindowDragDelegate) {
   // delegate gets notified about the events as expected.
   {
     TestToplevelWindowDragDelegate delegate;
-    drag_drop_controller_->set_toplevel_window_drag_delegate(&delegate);
+    drag_drop_controller_->SetToplevelWindowDragDelegate(&delegate);
 
     ui::test::EventGenerator generator(window->GetRootWindow(), window.get());
     generator.PressLeftButton();
@@ -1471,7 +1471,7 @@ TEST_F(DragDropControllerTest, ToplevelWindowDragDelegate) {
     ASSERT_EQ(root_windows[1], window2->GetRootWindow());
 
     TestToplevelWindowDragDelegate delegate;
-    drag_drop_controller_->set_toplevel_window_drag_delegate(&delegate);
+    drag_drop_controller_->SetToplevelWindowDragDelegate(&delegate);
 
     // Press and hold the left mouse button in the client area of |window2| in
     // the rightmost display so that no window move or resize is started.
@@ -1517,7 +1517,7 @@ TEST_F(DragDropControllerTest, ToplevelWindowDragDelegateWithTouch) {
   // Emulate a full drag and drop flow and verify that toplevel window drag
   // delegate gets notified about the events as expected.
   TestToplevelWindowDragDelegate delegate;
-  drag_drop_controller_->set_toplevel_window_drag_delegate(&delegate);
+  drag_drop_controller_->SetToplevelWindowDragDelegate(&delegate);
 
   auto data(std::make_unique<ui::OSExchangeData>());
   drag_drop_controller_->StartDragAndDrop(
@@ -1543,7 +1543,7 @@ TEST_F(DragDropControllerTest, ToplevelWindowDragDelegateWithTouch2) {
   // Emulate a full drag and drop flow with touch and verify that toplevel
   // window drag delegate gets notified about the events as expected.
   TestToplevelWindowDragDelegate delegate;
-  drag_drop_controller_->set_toplevel_window_drag_delegate(&delegate);
+  drag_drop_controller_->SetToplevelWindowDragDelegate(&delegate);
 
   ui::test::EventGenerator generator(window->GetRootWindow(), window.get());
   generator.PressTouch();
@@ -2170,7 +2170,7 @@ TEST_F(DragDropControllerLongTapCancelTest,
   // DragDropController does not support touch drag/drop without a drag image,
   // unless it has a non-null |toplevel_window_drag_delegate_|.
   TestToplevelWindowDragDelegate delegate;
-  drag_drop_controller_->set_toplevel_window_drag_delegate(&delegate);
+  drag_drop_controller_->SetToplevelWindowDragDelegate(&delegate);
 
   IssueLongTap();
 

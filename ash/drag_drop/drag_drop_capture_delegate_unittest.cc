@@ -150,7 +150,7 @@ TEST_F(DragDropCaptureDelegateTest, CanTakeCaptureAndConvertToOriginalWindow2) {
       aura::client::GetDragDropClient(window->GetRootWindow()));
 
   TestDragDelegate test_drag_delegate;
-  drag_drop_controller->set_toplevel_window_drag_delegate(&test_drag_delegate);
+  drag_drop_controller->SetToplevelWindowDragDelegate(&test_drag_delegate);
   drag_drop_controller->SetDisableNestedLoopForTesting(true);
   drag_drop_controller->StartDragAndDrop(
       std::move(data), window->GetRootWindow(), window.get(), point,

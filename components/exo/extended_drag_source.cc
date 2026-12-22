@@ -20,7 +20,6 @@
 #include "components/exo/surface.h"
 #include "components/exo/surface_observer.h"
 #include "components/exo/wm_helper.h"
-#include "ui/aura/client/aura_constants.h"
 #include "ui/aura/client/screen_position_client.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_delegate.h"
@@ -40,6 +39,7 @@
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/wm/core/coordinate_conversion.h"
 #include "ui/wm/core/cursor_manager.h"
+#include "ui/wm/core/scoped_animation_disabler.h"
 #include "ui/wm/public/window_move_client.h"
 
 namespace exo {
@@ -74,6 +74,7 @@ class ExtendedDragSource::DraggedWindowHolder : public aura::WindowObserver,
   DraggedWindowHolder& operator=(const DraggedWindowHolder&) = delete;
 
   ~DraggedWindowHolder() override {
+    ClearAnimationsDisabled();
     if (toplevel_window_) {
       toplevel_window_->RemoveObserver(this);
       toplevel_window_ = nullptr;
@@ -84,6 +85,8 @@ class ExtendedDragSource::DraggedWindowHolder : public aura::WindowObserver,
     if (surface_)
       surface_->RemoveSurfaceObserver(this);
   }
+
+  void ClearAnimationsDisabled() { animation_disabler_.reset(); }
 
   aura::Window* toplevel_window() { return toplevel_window_; }
   const gfx::Vector2d& offset() const { return drag_offset_; }
@@ -139,7 +142,7 @@ class ExtendedDragSource::DraggedWindowHolder : public aura::WindowObserver,
     toplevel_window_->AddObserver(this);
 
     // Disable visibility change animations on the dragged window.
-    toplevel_window_->SetProperty(aura::client::kAnimationsDisabledKey, true);
+    animation_disabler_.emplace(toplevel_window_);
     return true;
   }
 
@@ -147,6 +150,7 @@ class ExtendedDragSource::DraggedWindowHolder : public aura::WindowObserver,
   gfx::Vector2d drag_offset_;
   const raw_ptr<ExtendedDragSource> source_;
   raw_ptr<aura::Window> toplevel_window_ = nullptr;
+  std::optional<wm::ScopedAnimationDisabler> animation_disabler_;
 };
 
 // static
@@ -210,6 +214,10 @@ void ExtendedDragSource::Drag(Surface* dragged_surface,
 
   // Ensure that the surface already has a "role" assigned.
   DCHECK(dragged_surface->HasSurfaceDelegate());
+  // Destroy the previous holder first so its `ScopedAnimationDisabler`
+  // restores `kAnimationsDisabledKey` before the replacement disables it on
+  // the same window.
+  dragged_window_holder_.reset();
   dragged_window_holder_ =
       std::make_unique<DraggedWindowHolder>(dragged_surface, drag_offset, this);
 
@@ -276,12 +284,26 @@ void ExtendedDragSource::OnToplevelWindowDragEvent(ui::LocatedEvent* event) {
 
   auto* handler = ash::Shell::Get()->toplevel_window_event_handler();
   if (event->IsMouseEvent()) {
+    // Re-enable animations before forwarding a release so drop animations run
+    // during `CompleteDrag()`.
+    if (event->type() == ui::EventType::kMouseReleased) {
+      dragged_window_holder_->ClearAnimationsDisabled();
+    }
     handler->OnMouseEvent(event->AsMouseEvent());
     return;
   }
 
   if (event->IsGestureEvent()) {
-    handler->OnGestureEvent(event->AsGestureEvent());
+    ui::GestureEvent* gesture_event = event->AsGestureEvent();
+    // Re-enable animations before forwarding terminal gesture events so drop
+    // animations run during `CompleteDrag()` / `HandleFlingOrSwipe()`.
+    if (gesture_event->type() == ui::EventType::kGestureScrollEnd ||
+        gesture_event->type() == ui::EventType::kScrollFlingStart ||
+        (gesture_event->type() == ui::EventType::kGestureEnd &&
+         gesture_event->details().touch_points() == 1)) {
+      dragged_window_holder_->ClearAnimationsDisabled();
+    }
+    handler->OnGestureEvent(gesture_event);
     return;
   }
 
@@ -398,10 +420,7 @@ void ExtendedDragSource::OnDraggedWindowVisibilityChanged(bool visible) {
 }
 
 void ExtendedDragSource::Cleanup() {
-  if (dragged_window_holder_ && dragged_window_holder_->toplevel_window()) {
-    dragged_window_holder_->toplevel_window()->ClearProperty(
-        aura::client::kAnimationsDisabledKey);
-  }
+  dragged_window_holder_.reset();
   event_blocker_.reset();
   if (drag_source_window_)
     drag_source_window_->RemoveObserver(this);

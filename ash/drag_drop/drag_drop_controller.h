@@ -54,9 +54,12 @@ class ASH_EXPORT DragDropController : public aura::client::DragDropClient,
 
   void set_enabled(bool enabled) { enabled_ = enabled; }
 
-  void set_toplevel_window_drag_delegate(ToplevelWindowDragDelegate* delegate) {
-    toplevel_window_drag_delegate_ = delegate;
-  }
+  // Sets the delegate for extended toplevel window drags, or clears it when
+  // `delegate` is null. A non-null `delegate` must outlive its registration
+  // (until cleared, replaced, or this controller is destroyed). Clearing or
+  // replacing a delegate that currently holds capture releases its capture and
+  // ends the drag without calling `OnToplevelWindowDragCancelled()`.
+  void SetToplevelWindowDragDelegate(ToplevelWindowDragDelegate* delegate);
 
   // Returns if the drag drop operation has been fully completed.  This is
   // similar to IsDragDropInProgress, but returns true even after the drop_data

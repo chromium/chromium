@@ -9,6 +9,7 @@
 #include <utility>
 #include <vector>
 
+#include "ash/drag_drop/drag_drop_capture_delegate.h"
 #include "ash/drag_drop/drag_drop_util.h"
 #include "ash/drag_drop/drag_image_view.h"
 #include "ash/drag_drop/toplevel_window_drag_delegate.h"
@@ -158,6 +159,20 @@ DragDropController::~DragDropController() {
   }
 }
 
+void DragDropController::SetToplevelWindowDragDelegate(
+    ToplevelWindowDragDelegate* delegate) {
+  if (toplevel_window_drag_delegate_ == delegate) {
+    return;
+  }
+  ToplevelWindowDragDelegate* old_delegate =
+      std::exchange(toplevel_window_drag_delegate_, nullptr);
+  if (old_delegate && capture_delegate_ == old_delegate) {
+    capture_delegate_ = nullptr;
+    old_delegate->ReleaseCapture();
+  }
+  toplevel_window_drag_delegate_ = delegate;
+}
+
 bool DragDropController::IsDragDropCompleted() {
   return drag_drop_completed_;
 }
@@ -201,20 +216,6 @@ DragOperation DragDropController::StartDragAndDrop(
   const bool is_touch_source = source == ui::mojom::DragEventSource::kTouch;
   bool touch_capture_attempted = false;
 
-  // When an extended drag is started, a capture window will be created to
-  // handle moving gestures between different wl surfaces to support dragging
-  // chrome tabs into and out of browsers.
-  if (is_touch_source && toplevel_window_drag_delegate_) {
-    touch_capture_attempted = true;
-    if (toplevel_window_drag_delegate_->TakeCapture(
-            root_window, source_window,
-            base::BindRepeating(&DragDropController::CancelIfInProgress,
-                                base::Unretained(this)),
-            ui::TransferTouchesBehavior::kCancel)) {
-      capture_delegate_ = toplevel_window_drag_delegate_;
-    }
-  }
-
   // |drag_source_window_| and |pending_long_tap_| could be non-null if a new
   // drag starts while cancel animation or forwarding long tap event is ongoing.
   // In this case, forwarding long tap event is aborted and related state should
@@ -247,14 +248,38 @@ DragOperation DragDropController::StartDragAndDrop(
   for (aura::client::DragDropClientObserver& observer : observers_)
     observer.OnDragStarted();
 
-  if (toplevel_window_drag_delegate_) {
+  // Take extended-drag capture after `OnDragStarted()` so an observer clearing
+  // a stale delegate does not cancel this drag re-entrantly. Keep
+  // `IsDragDropInProgress()` false during `TransferTouchesBehavior::kCancel`
+  // so the synthetic `kTouchCancelled` does not cancel the new drag.
+  if (IsDragDropInProgress() && is_touch_source &&
+      toplevel_window_drag_delegate_) {
+    touch_capture_attempted = true;
+    // Track `capture_delegate_` before calling `TakeCapture()` so a re-entrant
+    // `SetToplevelWindowDragDelegate()` during touch transfer releases this
+    // delegate's capture and clears `capture_delegate_`.
+    capture_delegate_ = toplevel_window_drag_delegate_;
+    std::unique_ptr<ui::OSExchangeData> saved_drag_data = std::move(drag_data_);
+    const bool captured = capture_delegate_->TakeCapture(
+        root_window, source_window,
+        base::BindRepeating(&DragDropController::CancelIfInProgress,
+                            base::Unretained(this)),
+        ui::TransferTouchesBehavior::kCancel);
+    drag_data_ = std::move(saved_drag_data);
+    if (!captured) {
+      capture_delegate_ = nullptr;
+    }
+  }
+
+  if (IsDragDropInProgress() && toplevel_window_drag_delegate_ &&
+      (!touch_capture_attempted || capture_delegate_)) {
     toplevel_window_drag_delegate_->OnToplevelWindowDragStarted(
         gfx::PointF(start_location_), source, drag_source_window_);
   }
 
   // If touch is not captured by extended drag, start
   // a normal drag-and-drop using DragDropCaptureDelegate.
-  if (is_touch_source && !touch_capture_attempted) {
+  if (IsDragDropInProgress() && is_touch_source && !touch_capture_attempted) {
     touch_capture_attempted = true;
     // For other type of touch drag, use normal DDCaptureDelegate;
     touch_drag_drop_delegate_ = std::make_unique<DragDropCaptureDelegate>();
@@ -269,7 +294,7 @@ DragOperation DragDropController::StartDragAndDrop(
 
   if (touch_capture_attempted && !capture_delegate_) {
     Cleanup();
-  } else {
+  } else if (IsDragDropInProgress()) {
     if (test_loop_closure_) {
       while (!quit_closure_.is_null())
         test_loop_closure_.Run();
@@ -420,9 +445,23 @@ void DragDropController::OnMouseEvent(ui::MouseEvent* event) {
     case ui::EventType::kMouseDragged:
       DragUpdate(translated_target, *translated_event.get());
       break;
-    case ui::EventType::kMouseReleased:
-      Drop(translated_target, *translated_event.get());
-      break;
+    case ui::EventType::kMouseReleased: {
+      // Forward the release event to `toplevel_window_drag_delegate_` before
+      // `Drop()` runs `Cleanup()` and clears delegate state.
+      aura::WindowTracker target_tracker({translated_target});
+      if (toplevel_window_drag_delegate_) {
+        toplevel_window_drag_delegate_->OnToplevelWindowDragEvent(event);
+      }
+      if (IsDragDropInProgress()) {
+        if (target_tracker.Contains(translated_target)) {
+          Drop(translated_target, *translated_event.get());
+        } else {
+          DragCancel();
+        }
+      }
+      event->StopPropagation();
+      return;
+    }
     default:
       // We could also reach here because RootWindow may sometimes generate a
       // bunch of fake mouse events
@@ -508,9 +547,23 @@ void DragDropController::OnGestureEvent(ui::GestureEvent* event) {
       DragUpdate(translated_target, *translated_event);
       break;
     case ui::EventType::kGestureScrollEnd:
-    case ui::EventType::kScrollFlingStart:
-      Drop(translated_target, *translated_event);
-      break;
+    case ui::EventType::kScrollFlingStart: {
+      // Forward the end event while `event->target()` (the capture window) and
+      // delegate state are still alive before `Drop()` runs `Cleanup()`.
+      aura::WindowTracker target_tracker({translated_target});
+      if (toplevel_window_drag_delegate_) {
+        toplevel_window_drag_delegate_->OnToplevelWindowDragEvent(event);
+      }
+      if (IsDragDropInProgress()) {
+        if (target_tracker.Contains(translated_target)) {
+          Drop(translated_target, *translated_event);
+        } else {
+          DragCancel();
+        }
+      }
+      event->StopPropagation();
+      return;
+    }
     case ui::EventType::kGestureLongTap:
       // Ideally we would want to just forward this long tap event to the
       // |drag_source_window_|. However, webkit does not accept events while a
@@ -528,7 +581,8 @@ void DragDropController::OnGestureEvent(ui::GestureEvent* event) {
         pending_long_tap_ = event->Clone();
       }
       DoDragCancel(kTouchCancelAnimationDuration);
-      break;
+      event->StopPropagation();
+      return;
     default:
       break;
   }
@@ -796,7 +850,9 @@ void DragDropController::ForwardPendingLongTap() {
 }
 
 void DragDropController::Cleanup() {
-  if (!capture_delegate_ && drag_source_window_ &&
+  DragDropCaptureDelegate* capture_delegate =
+      std::exchange(capture_delegate_, nullptr);
+  if (!capture_delegate && drag_source_window_ &&
       current_drag_event_source_ == ui::mojom::DragEventSource::kMouse) {
     drag_source_window_->ReleaseCapture();
   }
@@ -805,13 +861,20 @@ void DragDropController::Cleanup() {
   // `drag_source_window_`.
   // `drag_source_window_` is still necessary to process long tab and the
   // observer will be reset when `drag_source_window_` is destroyed.
-  if (drag_window_ && drag_window_ != drag_source_window_)
+  if (drag_window_ && drag_window_ != drag_source_window_) {
     drag_window_->RemoveObserver(this);
+  }
   drag_window_ = nullptr;
-  capture_delegate_ = nullptr;
   drag_drop_completed_ = true;
   drag_data_.reset();
   allowed_operations_ = 0;
+
+  // Release capture after clearing `drag_data_` and `capture_delegate_` so
+  // `DragDropTrackerDelegate::OnCaptureLost()` does not re-enter
+  // `DragCancel()`.
+  if (capture_delegate) {
+    capture_delegate->ReleaseCapture();
+  }
   touch_drag_drop_delegate_.reset();
 }
 

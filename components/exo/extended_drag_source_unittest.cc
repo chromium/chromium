@@ -14,8 +14,11 @@
 #include "ash/wm/drag_details.h"
 #include "ash/wm/toplevel_window_event_handler.h"
 #include "ash/wm/window_state.h"
+#include "base/check_deref.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
@@ -39,8 +42,12 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/aura_constants.h"
+#include "ui/aura/client/capture_client.h"
 #include "ui/aura/client/drag_drop_client.h"
+#include "ui/aura/client/drag_drop_client_observer.h"
 #include "ui/aura/client/drag_drop_delegate.h"
+#include "ui/aura/window.h"
+#include "ui/aura/window_observer.h"
 #include "ui/aura/window_occlusion_tracker.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/dragdrop/drag_drop_types.h"
@@ -106,6 +113,68 @@ class TestExtendedDragSourceDelegate : public ExtendedDragSource::Delegate {
   base::WeakPtrFactory<TestExtendedDragSourceDelegate> weak_factory_{this};
 };
 
+class DelegateClearingDragObserver
+    : public aura::client::DragDropClientObserver {
+ public:
+  // `controller` must be non-null and outlive this observer.
+  explicit DelegateClearingDragObserver(ash::DragDropController* controller)
+      : controller_(CHECK_DEREF(controller)) {
+    controller_->AddObserver(this);
+  }
+  DelegateClearingDragObserver(const DelegateClearingDragObserver&) = delete;
+  DelegateClearingDragObserver& operator=(const DelegateClearingDragObserver&) =
+      delete;
+  ~DelegateClearingDragObserver() override {
+    controller_->RemoveObserver(this);
+  }
+
+  // aura::client::DragDropClientObserver:
+  void OnDragStarted() override {
+    controller_->SetToplevelWindowDragDelegate(nullptr);
+  }
+
+ private:
+  const raw_ref<ash::DragDropController> controller_;
+};
+
+class AnimationsDisabledClearedObserver : public aura::WindowObserver {
+ public:
+  explicit AnimationsDisabledClearedObserver(aura::Window* window) {
+    observation_.Observe(window);
+  }
+  AnimationsDisabledClearedObserver(const AnimationsDisabledClearedObserver&) =
+      delete;
+  AnimationsDisabledClearedObserver& operator=(
+      const AnimationsDisabledClearedObserver&) = delete;
+  ~AnimationsDisabledClearedObserver() override = default;
+
+  int cleared_count() const { return cleared_count_; }
+  bool cleared_during_drag() const { return cleared_during_drag_; }
+
+  // aura::WindowObserver:
+  void OnWindowPropertyChanged(aura::Window* window,
+                               const void* key,
+                               intptr_t old) override {
+    if (key == aura::client::kAnimationsDisabledKey &&
+        !window->GetProperty(aura::client::kAnimationsDisabledKey)) {
+      ++cleared_count_;
+      cleared_during_drag_ = ash::Shell::Get()
+                                 ->toplevel_window_event_handler()
+                                 ->is_drag_in_progress();
+    }
+  }
+
+  void OnWindowDestroying(aura::Window* window) override {
+    observation_.Reset();
+  }
+
+ private:
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation_{
+      this};
+  int cleared_count_ = 0;
+  bool cleared_during_drag_ = false;
+};
+
 class ExtendedDragSourceTest : public test::ExoTestBase {
  public:
   ExtendedDragSourceTest() = default;
@@ -136,7 +205,7 @@ class ExtendedDragSourceTest : public test::ExoTestBase {
   }
 
   void TearDown() override {
-    drag_drop_controller_->set_toplevel_window_drag_delegate(nullptr);
+    drag_drop_controller_->SetToplevelWindowDragDelegate(nullptr);
     extended_drag_source_.reset();
     extended_drag_source_delegate_.reset();
     data_source_.reset();
@@ -154,7 +223,7 @@ class ExtendedDragSourceTest : public test::ExoTestBase {
                                 ui::mojom::DragEventSource source) {
     auto data = std::make_unique<ui::OSExchangeData>();
     data->SetString(u"I am being dragged");
-    drag_drop_controller_->set_toplevel_window_drag_delegate(
+    drag_drop_controller_->SetToplevelWindowDragDelegate(
         extended_drag_source_.get());
     drag_drop_controller_->StartDragAndDrop(std::move(data),
                                             origin->GetRootWindow(), origin,
@@ -893,6 +962,196 @@ TEST_F(ExtendedDragSourceTest, TestDelegateDestroyed) {
 
   extended_drag_source_->OnToplevelWindowDragStarted(
       gfx::PointF(), ui::mojom::DragEventSource::kMouse, nullptr);
+}
+
+TEST_F(ExtendedDragSourceTest, TouchExtendedDragReleasesCaptureOnCancel) {
+  auto shell_surface = test::ShellSurfaceBuilder({32, 32}).BuildShellSurface();
+  aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+  aura::Window* root = window->GetRootWindow();
+
+  StartExtendedDragSession(window, gfx::Point(10, 10),
+                           ui::DragDropTypes::DRAG_MOVE,
+                           ui::mojom::DragEventSource::kTouch);
+  ASSERT_TRUE(drag_drop_controller_->IsDragDropInProgress());
+  ASSERT_NE(nullptr, extended_drag_source_->capture_window());
+  EXPECT_EQ(extended_drag_source_->capture_window(),
+            aura::client::GetCaptureWindow(root));
+
+  // Ending the drag while `extended_drag_source_` stays alive must release
+  // capture rather than leaving the capture window active.
+  drag_drop_controller_->DragCancel();
+  EXPECT_FALSE(drag_drop_controller_->IsDragDropInProgress());
+  EXPECT_EQ(nullptr, extended_drag_source_->capture_window());
+  EXPECT_EQ(nullptr, aura::client::GetCaptureWindow(root));
+}
+
+TEST_F(ExtendedDragSourceTest,
+       TouchExtendedDragReleasesCaptureWhenDelegateCleared) {
+  auto shell_surface = test::ShellSurfaceBuilder({32, 32}).BuildShellSurface();
+  aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+  aura::Window* root = window->GetRootWindow();
+
+  StartExtendedDragSession(window, gfx::Point(10, 10),
+                           ui::DragDropTypes::DRAG_MOVE,
+                           ui::mojom::DragEventSource::kTouch);
+  ASSERT_TRUE(drag_drop_controller_->IsDragDropInProgress());
+  ASSERT_NE(nullptr, extended_drag_source_->capture_window());
+  EXPECT_EQ(extended_drag_source_->capture_window(),
+            aura::client::GetCaptureWindow(root));
+
+  drag_drop_controller_->SetToplevelWindowDragDelegate(nullptr);
+  EXPECT_FALSE(drag_drop_controller_->IsDragDropInProgress());
+  EXPECT_EQ(nullptr, extended_drag_source_->capture_window());
+  EXPECT_EQ(nullptr, aura::client::GetCaptureWindow(root));
+}
+
+TEST_F(ExtendedDragSourceTest, TouchExtendedDragReleasesCaptureOnDrop) {
+  auto shell_surface =
+      test::ShellSurfaceBuilder({100, 100}).BuildShellSurface();
+  aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+  aura::Window* root = window->GetRootWindow();
+
+  extended_drag_source_->Drag(shell_surface->root_surface(), gfx::Vector2d());
+
+  ui::test::EventGenerator* generator = GetEventGenerator();
+  generator->PressTouch(gfx::Point(10, 10));
+
+  StartExtendedDragSession(window, gfx::Point(10, 10),
+                           ui::DragDropTypes::DRAG_MOVE,
+                           ui::mojom::DragEventSource::kTouch);
+  auto* toplevel_handler = ash::Shell::Get()->toplevel_window_event_handler();
+  ASSERT_TRUE(drag_drop_controller_->IsDragDropInProgress());
+  ASSERT_TRUE(toplevel_handler->is_drag_in_progress());
+  ASSERT_NE(nullptr, extended_drag_source_->capture_window());
+
+  DispatchGesture(ui::EventType::kGestureScrollEnd, gfx::Point(20, 20));
+  EXPECT_FALSE(drag_drop_controller_->IsDragDropInProgress());
+  EXPECT_FALSE(toplevel_handler->is_drag_in_progress());
+  EXPECT_EQ(nullptr, extended_drag_source_->capture_window());
+  EXPECT_EQ(nullptr, aura::client::GetCaptureWindow(root));
+}
+
+TEST_F(ExtendedDragSourceTest,
+       TouchDragNotCancelledWhenDelegateClearedInOnDragStarted) {
+  auto shell_surface = test::ShellSurfaceBuilder({32, 32}).BuildShellSurface();
+  aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+  aura::Window* root = window->GetRootWindow();
+
+  DelegateClearingDragObserver clearing_observer(drag_drop_controller_);
+  StartExtendedDragSession(window, gfx::Point(10, 10),
+                           ui::DragDropTypes::DRAG_MOVE,
+                           ui::mojom::DragEventSource::kTouch);
+  EXPECT_TRUE(drag_drop_controller_->IsDragDropInProgress());
+  EXPECT_EQ(nullptr, extended_drag_source_->capture_window());
+  EXPECT_NE(nullptr, aura::client::GetCaptureWindow(root));
+
+  drag_drop_controller_->DragCancel();
+  EXPECT_FALSE(drag_drop_controller_->IsDragDropInProgress());
+  EXPECT_EQ(nullptr, aura::client::GetCaptureWindow(root));
+}
+
+TEST_F(ExtendedDragSourceTest, CleanupResetsDraggedWindowHolder) {
+  auto origin_surface = test::ShellSurfaceBuilder({32, 32}).BuildShellSurface();
+  aura::Window* origin_window = origin_surface->GetWidget()->GetNativeWindow();
+
+  // Create an unmapped toplevel shell surface and register it as the dragged
+  // surface before ending the session.
+  auto unmapped_surface = std::make_unique<Surface>();
+  auto unmapped_shell_surface =
+      std::make_unique<ShellSurface>(unmapped_surface.get());
+  extended_drag_source_->Drag(unmapped_surface.get(), gfx::Vector2d(50, 50));
+  ASSERT_TRUE(extended_drag_source_->GetDragOffsetForTesting().has_value());
+
+  StartExtendedDragSession(origin_window, gfx::Point(10, 10),
+                           ui::DragDropTypes::DRAG_MOVE,
+                           ui::mojom::DragEventSource::kTouch);
+  drag_drop_controller_->DragCancel();
+
+  EXPECT_EQ(nullptr, extended_drag_source_->GetDraggedWindowForTesting());
+  EXPECT_FALSE(extended_drag_source_->GetDragOffsetForTesting().has_value());
+
+  // Mapping the surface after the session ends must not start a toplevel drag
+  // or leave `kIsDraggingTabsKey` set on the window.
+  auto buffer = CreateBuffer({64, 64});
+  unmapped_surface->Attach(buffer.get());
+  unmapped_surface->Commit();
+  EXPECT_FALSE(ash::Shell::Get()
+                   ->toplevel_window_event_handler()
+                   ->is_drag_in_progress());
+  EXPECT_FALSE(
+      unmapped_shell_surface->GetWidget()->GetNativeWindow()->GetProperty(
+          ash::kIsDraggingTabsKey));
+}
+
+TEST_F(ExtendedDragSourceTest, DragWithSameSurfaceKeepsAnimationsDisabled) {
+  auto shell_surface =
+      test::ShellSurfaceBuilder({100, 100}).BuildShellSurface();
+  aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+
+  extended_drag_source_->Drag(shell_surface->root_surface(), gfx::Vector2d());
+  EXPECT_TRUE(window->GetProperty(aura::client::kAnimationsDisabledKey));
+
+  // Replacing the holder for the same surface must reset the old holder before
+  // constructing the new one so `kAnimationsDisabledKey` remains set.
+  extended_drag_source_->Drag(shell_surface->root_surface(),
+                              gfx::Vector2d(10, 10));
+  EXPECT_TRUE(window->GetProperty(aura::client::kAnimationsDisabledKey));
+
+  extended_drag_source_->Drag(nullptr, gfx::Vector2d());
+  EXPECT_FALSE(window->GetProperty(aura::client::kAnimationsDisabledKey));
+}
+
+TEST_F(ExtendedDragSourceTest,
+       TouchExtendedDragDropClearsAnimationsDisabledBeforeCompleteDrag) {
+  auto shell_surface =
+      test::ShellSurfaceBuilder({100, 100}).BuildShellSurface();
+  aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+
+  extended_drag_source_->Drag(shell_surface->root_surface(), gfx::Vector2d());
+  ASSERT_TRUE(window->GetProperty(aura::client::kAnimationsDisabledKey));
+
+  ui::test::EventGenerator* generator = GetEventGenerator();
+  generator->PressTouch(gfx::Point(10, 10));
+
+  StartExtendedDragSession(window, gfx::Point(10, 10),
+                           ui::DragDropTypes::DRAG_MOVE,
+                           ui::mojom::DragEventSource::kTouch);
+  auto* toplevel_handler = ash::Shell::Get()->toplevel_window_event_handler();
+  ASSERT_TRUE(toplevel_handler->is_drag_in_progress());
+
+  AnimationsDisabledClearedObserver observer(window);
+  DispatchGesture(ui::EventType::kGestureScrollEnd, gfx::Point(20, 20));
+  EXPECT_FALSE(toplevel_handler->is_drag_in_progress());
+  EXPECT_EQ(1, observer.cleared_count());
+  EXPECT_TRUE(observer.cleared_during_drag());
+  EXPECT_FALSE(window->GetProperty(aura::client::kAnimationsDisabledKey));
+}
+
+TEST_F(ExtendedDragSourceTest,
+       MouseExtendedDragDropClearsAnimationsDisabledBeforeCompleteDrag) {
+  auto shell_surface =
+      test::ShellSurfaceBuilder({100, 100}).BuildShellSurface();
+  aura::Window* window = shell_surface->GetWidget()->GetNativeWindow();
+
+  extended_drag_source_->Drag(shell_surface->root_surface(), gfx::Vector2d());
+  ASSERT_TRUE(window->GetProperty(aura::client::kAnimationsDisabledKey));
+
+  ui::test::EventGenerator* generator = GetEventGenerator();
+  generator->MoveMouseTo(gfx::Point(10, 10));
+  generator->PressLeftButton();
+
+  StartExtendedDragSession(window, gfx::Point(10, 10),
+                           ui::DragDropTypes::DRAG_MOVE,
+                           ui::mojom::DragEventSource::kMouse);
+  auto* toplevel_handler = ash::Shell::Get()->toplevel_window_event_handler();
+  ASSERT_TRUE(toplevel_handler->is_drag_in_progress());
+
+  AnimationsDisabledClearedObserver observer(window);
+  generator->ReleaseLeftButton();
+  EXPECT_FALSE(toplevel_handler->is_drag_in_progress());
+  EXPECT_EQ(1, observer.cleared_count());
+  EXPECT_TRUE(observer.cleared_during_drag());
+  EXPECT_FALSE(window->GetProperty(aura::client::kAnimationsDisabledKey));
 }
 
 }  // namespace exo
