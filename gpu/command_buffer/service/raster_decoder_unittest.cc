@@ -29,6 +29,7 @@
 #include "cc/paint/paint_op.h"
 #include "cc/paint/paint_op_buffer.h"
 #include "cc/paint/paint_op_buffer_serializer.h"
+#include "cc/paint/raw_memory_transfer_cache_entry.h"
 #include "components/viz/common/resources/shared_image_format.h"
 #include "gpu/command_buffer/client/client_font_manager.h"
 #include "gpu/command_buffer/client/client_test_helper.h"
@@ -42,6 +43,7 @@
 #include "gpu/command_buffer/service/error_state.h"
 #include "gpu/command_buffer/service/query_manager.h"
 #include "gpu/command_buffer/service/raster_decoder_unittest_base.h"
+#include "gpu/command_buffer/service/service_transfer_cache.h"
 #include "gpu/command_buffer/service/shared_context_state.h"
 #include "gpu/command_buffer/service/shared_image/compound_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/gl_texture_image_backing_factory.h"
@@ -408,6 +410,53 @@ class RasterDecoderOOPTest : public testing::Test, public DecoderClient {
   SharedImageManager shared_image_manager_;
   raw_ptr<gl::GLDisplay> display_ = nullptr;
 };
+
+TEST_F(RasterDecoderOOPTest, CreateTransferCacheEntryFromSharedMemory) {
+  constexpr auto kEntryType = cc::TransferCacheEntryType::kRawMemory;
+  constexpr uint32_t kEntryId = 1;
+  constexpr uint32_t kDataOffset = 256;
+  constexpr std::array<uint8_t, 4> kData{0, 1, 128, 255};
+  auto buffer = command_buffer_service_->GetTransferBuffer(shared_memory_id_);
+  ASSERT_TRUE(buffer);
+  ClientDiscardableHandle handle(buffer, /*byte_offset=*/0, shared_memory_id_);
+  ASSERT_TRUE(handle.IsValid());
+  buffer->GetSpanData(kDataOffset, kData.size()).copy_from(kData);
+
+  cmds::CreateTransferCacheEntryINTERNAL cmd;
+  cmd.Init(static_cast<uint32_t>(kEntryType), kEntryId, shared_memory_id_,
+           /*handle_shm_offset=*/0, shared_memory_id_, kDataOffset,
+           kData.size());
+  EXPECT_EQ(error::kNoError, ExecuteCmd(decoder_.get(), cmd));
+  EXPECT_EQ(GL_NO_ERROR, GetGLError());
+
+  auto* entry = decoder_->GetTransferCacheForTest()->GetEntry(
+      ServiceTransferCache::EntryKey(decoder_->GetRasterDecoderId(), kEntryType,
+                                     kEntryId));
+  ASSERT_TRUE(entry);
+  EXPECT_EQ(
+      base::span(
+          static_cast<cc::ServiceRawMemoryTransferCacheEntry*>(entry)->data()),
+      base::span(kData));
+}
+
+TEST_F(RasterDecoderOOPTest, CreateEmptyTransferCacheEntryAtEndOfSharedMemory) {
+  constexpr auto kEntryType = cc::TransferCacheEntryType::kRawMemory;
+  constexpr uint32_t kEntryId = 1;
+  auto buffer = command_buffer_service_->GetTransferBuffer(shared_memory_id_);
+  ASSERT_TRUE(buffer);
+  ClientDiscardableHandle handle(buffer, /*byte_offset=*/0, shared_memory_id_);
+  ASSERT_TRUE(handle.IsValid());
+
+  cmds::CreateTransferCacheEntryINTERNAL cmd;
+  cmd.Init(static_cast<uint32_t>(kEntryType), kEntryId, shared_memory_id_,
+           /*handle_shm_offset=*/0, shared_memory_id_, buffer->size(),
+           /*data_size=*/0);
+  EXPECT_EQ(error::kNoError, ExecuteCmd(decoder_.get(), cmd));
+  EXPECT_EQ(GL_NO_ERROR, GetGLError());
+  EXPECT_TRUE(decoder_->GetTransferCacheForTest()->GetEntry(
+      ServiceTransferCache::EntryKey(decoder_->GetRasterDecoderId(), kEntryType,
+                                     kEntryId)));
+}
 
 TEST_F(RasterDecoderOOPTest, CopyTexSubImage2DSizeMismatch) {
   context_state_->set_need_context_state_reset(true);

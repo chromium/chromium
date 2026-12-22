@@ -2971,8 +2971,8 @@ void RasterDecoderImpl::DoCreateTransferCacheEntryINTERNAL(
     return;
   }
 
-  uint8_t* data_memory =
-      GetSharedMemoryAs<uint8_t*>(data_shm_id, data_shm_offset, data_size);
+  auto data_memory =
+      GetSharedMemoryAsSpan<uint8_t>(data_shm_id, data_shm_offset, data_size);
   if (!data_memory) {
     LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glCreateTransferCacheEntryINTERNAL",
                        "Can not read transfer cache entry data.");
@@ -2992,7 +2992,7 @@ void RasterDecoderImpl::DoCreateTransferCacheEntryINTERNAL(
   if (!transfer_cache()->CreateLockedEntry(
           ServiceTransferCache::EntryKey(raster_decoder_id_, entry_type,
                                          entry_id),
-          handle, UNSAFE_TODO(base::span(data_memory, data_size)))) {
+          handle, *data_memory)) {
     LOCAL_SET_GL_ERROR(GL_INVALID_VALUE, "glCreateTransferCacheEntryINTERNAL",
                        "Failure to deserialize transfer cache entry.");
     return;
