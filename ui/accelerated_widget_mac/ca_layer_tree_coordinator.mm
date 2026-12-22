@@ -6,6 +6,8 @@
 
 #import <AVFoundation/AVFoundation.h>
 
+#include <optional>
+
 #include "base/logging.h"
 #include "base/mac/mac_util.h"
 #include "base/threading/platform_thread.h"
@@ -206,9 +208,8 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
   gfx::CALayerParams params;
 
   // Update the CALayer hierarchy related to root_ca_layer_.
+  std::optional<ScopedCAActionDisabler> disabler(std::in_place);
   {
-    ScopedCAActionDisabler disabler;
-
     // Remove the committed frame which is displayed on the screen from the
     // `presented_frames_` queue;
     std::unique_ptr<CARendererLayerTree> current_tree;
@@ -241,6 +242,15 @@ void CALayerTreeCoordinator::CommitPresentedFrameToCA(
 
     CommitLayerTree(presented_frames_.front(), std::move(current_tree));
   }
+
+#if BUILDFLAG(IS_MAC)
+  // Commit the CATransaction before running callbacks only when
+  // CADisplayLinkInGpu is supported; otherwise defer commit until function
+  // exit to preserve the previous CVDisplayLink behavior.
+  if (supports_ca_display_link_in_gpu_) {
+    disabler.reset();
+  }
+#endif
 
   RunSwapCompletionCallback(presented_frames_.front(), std::move(params));
   RunPresentationCallback(presented_frames_.front(), frame_interval,
