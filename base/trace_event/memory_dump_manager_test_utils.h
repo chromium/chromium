@@ -12,7 +12,7 @@
 namespace base {
 namespace trace_event {
 
-void RequestGlobalDumpForInProcessTesting(
+inline void RequestGlobalDumpForInProcessTesting(
     base::trace_event::MemoryDumpType dump_type,
     base::trace_event::MemoryDumpLevelOfDetail level_of_detail) {
   MemoryDumpRequestArgs local_args = {0 /* dump_guid */, dump_type,
@@ -25,7 +25,8 @@ void RequestGlobalDumpForInProcessTesting(
 // effectively allowing to use both in unittests with the same behavior.
 // Unittests are in-process only and don't require all the multi-process
 // dump handshaking (which would require bits outside of base).
-void InitializeMemoryDumpManagerForInProcessTesting(bool is_coordinator) {
+inline void InitializeMemoryDumpManagerForInProcessTesting(
+    bool is_coordinator) {
   MemoryDumpManager* instance = MemoryDumpManager::GetInstance();
   instance->set_dumper_registrations_ignored_for_testing(true);
   instance->Initialize(BindRepeating(&RequestGlobalDumpForInProcessTesting),
