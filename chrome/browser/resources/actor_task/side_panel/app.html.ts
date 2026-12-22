@@ -8,6 +8,12 @@ import type {ActorTaskAppElement} from './app.js';
 
 export function getHtml(this: ActorTaskAppElement) {
   return html`<!--_html_template_start_-->
-<h1 id="title">$i18n{title}</h1>
+<h1 id="title">
+  ${this.currentTask_?.title ? html`
+    ${this.currentTask_.title}
+  ` : html`
+    $i18n{title}
+  `}
+</h1>
 <!--_html_template_end_-->`;
 }
