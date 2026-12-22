@@ -2082,10 +2082,10 @@ chromium-metrics-reviews@google.com.
     login, federated login, download, or OTP) opened from the history page: in
     the chrome://history WebUI (when the user activates via click, Enter, or
     Space the service linkout button on an expanded critical action row), and in
-    the native history UI on Android. Prior to November 2026, the
-    chrome://history WebUI recorded this on a click anywhere in the critical
-    action row. Not recorded for the chat linkout (Open chat) button; see
-    HistoryPage.CriticalAction.OpenChatClick.
+    the native history UI on Android. Prior to December 2026 (M162), the
+    chrome://history WebUI recorded this when activating anywhere on the
+    critical action row via click, Enter, or Space. Not recorded for the chat
+    linkout (Open chat) button; see HistoryPage.CriticalAction.OpenChatClick.
   </summary>
 </histogram>
 
