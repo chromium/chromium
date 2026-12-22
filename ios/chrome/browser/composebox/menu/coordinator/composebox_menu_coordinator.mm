@@ -227,9 +227,14 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
     _metricsRecorder.contextualSearchMetricsRecorder = nullptr;
   }
   _metricsRecorder = nil;
+  _viewController.menuDelegate = nil;
+  _viewController.sheetPresentationController.delegate = nil;
+  _viewController.mutator = nil;
   _viewController = nil;
   [_mediator disconnect];
   _mediator = nil;
+  _pickerPresenter.delegate = nil;
+  _pickerPresenter.dataSource = nil;
   _pickerPresenter = nil;
   [_stateManager disconnect];
   _stateManager = nil;
@@ -615,18 +620,19 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
   __weak UIViewController* weakVC = _viewController;
   auto detentResolver = ^CGFloat(
       id<UISheetPresentationControllerDetentResolutionContext> context) {
-    CGFloat contentHeight = weakVC.preferredContentSize.height;
-    CGFloat maxAllowedHeight = context.maximumDetentValue - kSheetTopPadding;
+    CGFloat maxAllowedHeight =
+        std::max<CGFloat>(0.0, context.maximumDetentValue - kSheetTopPadding);
+    UIViewController* strongVC = weakVC;
+    if (!strongVC) {
+      return maxAllowedHeight;
+    }
+    CGFloat contentHeight = strongVC.preferredContentSize.height;
     return contentHeight < maxAllowedHeight ? contentHeight : maxAllowedHeight;
   };
   _viewController.sheetPresentationController.detents =
       @[ [UISheetPresentationControllerDetent
           customDetentWithIdentifier:kCustomFittingDetentIdentifier
                             resolver:detentResolver] ];
-
-  if (self.isOffTheRecord) {
-    _viewController.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-  }
 
   _viewController.mutator = _mediator;
   _mediator.consumer = _viewController;
@@ -671,13 +677,6 @@ CGFloat const kSheetPresentationCornerRadius = 38.0f;
 - (void)composeboxMenuViewControllerDidRequestClose:
     (ComposeboxMenuViewController*)composeboxMenuViewController {
   [self requestMenuDismissal];
-}
-
-- (void)composeboxMenuViewControllerDidChangeMenuPage:
-    (ComposeboxMenuViewController*)composeboxMenuViewController {
-  [_viewController.sheetPresentationController animateChanges:^{
-    [_viewController.sheetPresentationController invalidateDetents];
-  }];
 }
 
 #pragma mark - ComposeboxInputStateManagerDelegate

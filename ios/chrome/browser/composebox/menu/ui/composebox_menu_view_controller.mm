@@ -7,7 +7,10 @@
 #import <optional>
 
 #import "base/apple/foundation_util.h"
+#import "base/functional/bind.h"
+#import "base/location.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/task/sequenced_task_runner.h"
 #import "ios/chrome/browser/composebox/menu/ui/composebox_menu_page_view_controller.h"
 #import "ios/chrome/browser/composebox/public/features.h"
 #import "ios/chrome/browser/keyboard/ui_bundled/UIKeyCommand+Chrome.h"
@@ -34,6 +37,9 @@ const CGFloat kEstimatedNavigationItemSpacing = 56.0;
   // The menu pages displayed by the controller.
   ComposeboxMenuPageViewController* _mainMenuVC;
   ComposeboxMenuPageViewController* _secondaryMenuVC;
+  // Whether a sheet detent invalidation is already scheduled on the current
+  // runloop.
+  BOOL _detentInvalidationScheduled;
 }
 
 - (instancetype)init {
@@ -57,7 +63,9 @@ const CGFloat kEstimatedNavigationItemSpacing = 56.0;
 
 - (void)viewWillAppear:(BOOL)animated {
   [super viewWillAppear:animated];
-  [_mainMenuVC.view layoutIfNeeded];
+  if (!self.isBeingDismissed) {
+    [self.topViewController.view layoutIfNeeded];
+  }
 }
 
 #pragma mark - UINavigationControllerDelegate
@@ -65,7 +73,17 @@ const CGFloat kEstimatedNavigationItemSpacing = 56.0;
 - (void)navigationController:(UINavigationController*)navigationController
       willShowViewController:(UIViewController*)viewController
                     animated:(BOOL)animated {
-  [self.menuDelegate composeboxMenuViewControllerDidChangeMenuPage:self];
+  [self scheduleDetentInvalidation];
+  __weak __typeof(self) weakSelf = self;
+  [self.transitionCoordinator
+      animateAlongsideTransition:nil
+                      completion:^(
+                          id<UIViewControllerTransitionCoordinatorContext>
+                              context) {
+                        if (context.cancelled) {
+                          [weakSelf scheduleDetentInvalidation];
+                        }
+                      }];
 }
 
 #pragma mark - ComposeboxMenuPageViewControllerDelegate
@@ -74,7 +92,15 @@ const CGFloat kEstimatedNavigationItemSpacing = 56.0;
     (ComposeboxMenuPageViewController*)composeboxMenuPageViewController {
   [self pushViewController:_secondaryMenuVC animated:YES];
   [_secondaryMenuVC.view layoutIfNeeded];
-  [self.menuDelegate composeboxMenuViewControllerDidChangeMenuPage:self];
+  [self scheduleDetentInvalidation];
+}
+
+- (void)composeboxMenuPageViewControllerDidUpdateContentHeight:
+    (ComposeboxMenuPageViewController*)composeboxMenuPageViewController {
+  if (composeboxMenuPageViewController != self.topViewController) {
+    return;
+  }
+  [self scheduleDetentInvalidation];
 }
 
 - (void)setUIInputState:(ComposeboxUIInputState*)state {
@@ -92,13 +118,11 @@ const CGFloat kEstimatedNavigationItemSpacing = 56.0;
   ComposeboxMenuPageViewController* topViewController =
       base::apple::ObjCCast<ComposeboxMenuPageViewController>(
           self.topViewController);
-  BOOL isFirstPage =
-      topViewController.menuPageType != ComposeboxMenuPageType::kSecondaryPage;
-  if (isFirstPage && self.isViewLoaded && self.view.window) {
-    [self.view layoutIfNeeded];
+  if (!self.isViewLoaded || !topViewController.isViewLoaded) {
+    return CGSizeZero;
   }
-  CGSize size =
-      [self.view systemLayoutSizeFittingSize:UILayoutFittingCompressedSize];
+
+  CGSize size = CGSizeZero;
 
   // The secondary menu page displays navigation items on top, so the safe area
   // needs to be taken into account.
@@ -116,15 +140,13 @@ const CGFloat kEstimatedNavigationItemSpacing = 56.0;
 
   BOOL isLandscape =
       self.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact;
+  CGFloat currentWidth = self.view.bounds.size.width;
   if (isLandscape) {
-    CGFloat baseWidth = size.width > 0 ? size.width : kLandscapeSheetWidth;
+    CGFloat baseWidth = currentWidth > 0 ? currentWidth : kLandscapeSheetWidth;
     size.width =
         baseWidth < kLandscapeSheetWidth ? baseWidth : kLandscapeSheetWidth;
   } else {
-    // Portrait fallback: use full width if not specified.
-    if (size.width == 0) {
-      size.width = self.view.bounds.size.width;
-    }
+    size.width = currentWidth;
   }
   return size;
 }
@@ -143,6 +165,56 @@ const CGFloat kEstimatedNavigationItemSpacing = 56.0;
 
 - (void)keyCommand_close {
   [self.menuDelegate composeboxMenuViewControllerDidRequestClose:self];
+}
+
+#pragma mark - Private
+
+// Schedules a coalesced sheet detent invalidation on the next runloop turn to
+// avoid re-entrant layout updates during sheet presentation transitions.
+- (void)scheduleDetentInvalidation {
+  if (_detentInvalidationScheduled || !self.isViewLoaded || !self.view.window ||
+      self.isBeingDismissed) {
+    return;
+  }
+  if (!base::SequencedTaskRunner::HasCurrentDefault()) {
+    [self invalidateDetentsIfNeeded];
+    return;
+  }
+  _detentInvalidationScheduled = YES;
+  __weak __typeof(self) weakSelf = self;
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(^{
+        [weakSelf performScheduledDetentInvalidation];
+      }));
+}
+
+// Clears the pending flag and runs detent invalidation if still applicable.
+- (void)performScheduledDetentInvalidation {
+  _detentInvalidationScheduled = NO;
+  [self invalidateDetentsIfNeeded];
+}
+
+// Invalidates sheet detents if the menu is currently presented as a sheet.
+- (void)invalidateDetentsIfNeeded {
+  if (!self.isViewLoaded || !self.view.window || self.isBeingDismissed ||
+      !self.presentingViewController) {
+    return;
+  }
+
+  UISheetPresentationController* sheetPresentationController =
+      self.sheetPresentationController;
+  if (!sheetPresentationController) {
+    return;
+  }
+
+  if (self.isBeingPresented) {
+    [sheetPresentationController invalidateDetents];
+    return;
+  }
+
+  [sheetPresentationController animateChanges:^{
+    [sheetPresentationController invalidateDetents];
+  }];
 }
 
 @end

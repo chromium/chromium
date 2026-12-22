@@ -16,10 +16,6 @@
 @protocol ComposeboxMenuViewControllerDelegate
 
 // Called when the menu requests closing.
-- (void)composeboxMenuViewControllerDidChangeMenuPage:
-    (ComposeboxMenuViewController*)composeboxMenuViewController;
-
-// Called when the menu requests closing.
 - (void)composeboxMenuViewControllerDidRequestClose:
     (ComposeboxMenuViewController*)composeboxMenuViewController;
 

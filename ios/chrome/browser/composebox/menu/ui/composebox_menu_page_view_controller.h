@@ -20,8 +20,13 @@ enum class ComposeboxMenuPageType {
 
 // Delegate for the menu page view controller.
 @protocol ComposeboxMenuPageViewControllerDelegate <NSObject>
+
 // Called when the menu requests the secondary page.
 - (void)composeboxMenuPageViewControllerDidRequestSecondaryMenu:
+    (ComposeboxMenuPageViewController*)composeboxMenuPageViewController;
+
+// Called when the page's laid out content height changes.
+- (void)composeboxMenuPageViewControllerDidUpdateContentHeight:
     (ComposeboxMenuPageViewController*)composeboxMenuPageViewController;
 
 @end

@@ -4,6 +4,8 @@
 
 #import "ios/chrome/browser/composebox/menu/ui/composebox_menu_page_view_controller.h"
 
+#import <cmath>
+
 #import "base/apple/foundation_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "components/url_formatter/elide_url.h"
@@ -67,6 +69,9 @@ const CGFloat kSeparatorHeight = 1.0f;
 // Size of the fallback globe symbol for shared tabs without a favicon.
 constexpr CGFloat kSharedTabFaviconSymbolSize = 24.0f;
 
+// Minimum content height delta (in points) required to notify the delegate.
+constexpr CGFloat kContentHeightChangeEpsilon = 0.5;
+
 // Display order for tools in the full and secondary menu pages.
 constexpr ComposeboxMode kToolsMenuOrder[] = {
     ComposeboxMode::kAIM,
@@ -122,6 +127,8 @@ std::optional<ComposeboxAttachmentOption> AttachmentOptionForMenuItemType(
   // The UI input state for the composebox.
   ComposeboxUIInputState* _inputState;
   UIView* _containerView;
+  // The last content height reported to the delegate.
+  CGFloat _lastReportedContentHeight;
 }
 
 - (instancetype)initWithPageType:(ComposeboxMenuPageType)menuPageType {
@@ -161,6 +168,21 @@ std::optional<ComposeboxAttachmentOption> AttachmentOptionForMenuItemType(
   dispatch_async(dispatch_get_main_queue(), ^{
     [weakSelf focusFirstMenuItem];
   });
+}
+
+- (void)viewDidLayoutSubviews {
+  [super viewDidLayoutSubviews];
+  if (self.view.bounds.size.width <= 0) {
+    return;
+  }
+  [_collectionView layoutIfNeeded];
+  CGFloat currentHeight = [self contentHeightToFit];
+  if (currentHeight > 0 &&
+      std::abs(currentHeight - _lastReportedContentHeight) >=
+          kContentHeightChangeEpsilon) {
+    _lastReportedContentHeight = currentHeight;
+    [self.delegate composeboxMenuPageViewControllerDidUpdateContentHeight:self];
+  }
 }
 
 - (void)computeSections {
@@ -601,6 +623,9 @@ std::optional<ComposeboxAttachmentOption> AttachmentOptionForMenuItemType(
 
   [_dataSource applySnapshot:snapshot animatingDifferences:NO];
   [_collectionView.collectionViewLayout invalidateLayout];
+  if (self.isViewLoaded) {
+    [self.view setNeedsLayout];
+  }
 }
 
 #pragma mark - ComposeboxMenuConsumer

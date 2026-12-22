@@ -4,6 +4,7 @@
 
 #import "ios/chrome/browser/composebox/menu/ui/composebox_menu_view_controller.h"
 
+#import <QuartzCore/QuartzCore.h>
 #import <UIKit/UIKit.h>
 
 #import "base/apple/foundation_util.h"
@@ -25,6 +26,7 @@
 #import "ios/chrome/browser/composebox/ui/composebox_ui_input_state.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
@@ -569,6 +571,75 @@ TEST_F(ComposeboxMenuViewControllerTest,
           cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
   ASSERT_EQ(reused_cell, initial_cell);
   EXPECT_EQ(reused_cell.accessibilityHint, nil);
+}
+
+// Tests that reading `preferredContentSize` before the top menu page's view is
+// loaded returns `CGSizeZero` without loading the page's view.
+TEST_F(ComposeboxMenuViewControllerTest,
+       PreferredContentSizeBeforeViewLoadReturnsZeroWithoutLoadingView) {
+  ComposeboxMenuViewController* view_controller =
+      [[ComposeboxMenuViewController alloc] init];
+  UIViewController* top_view_controller = view_controller.topViewController;
+  ASSERT_NE(top_view_controller, nil);
+  ASSERT_FALSE(top_view_controller.isViewLoaded);
+
+  CGSize size = view_controller.preferredContentSize;
+
+  EXPECT_FALSE(top_view_controller.isViewLoaded);
+  EXPECT_TRUE(CGSizeEqualToSize(size, CGSizeZero));
+}
+
+// Tests that reading `preferredContentSize` while attached to a window with
+// dirty layout does not synchronously trigger a layout pass on the view
+// controller's root view (regression test for re-entrant
+// `UISheetPresentationController` layout crashes).
+TEST_F(ComposeboxMenuViewControllerTest,
+       PreferredContentSizeDoesNotTriggerSynchronousLayout) {
+  ScopedKeyWindow scoped_key_window;
+  ComposeboxMenuViewController* view_controller =
+      [[ComposeboxMenuViewController alloc] init];
+  ComposeboxUIInputState* input_state = [[ComposeboxUIInputState alloc] init];
+  input_state.uiConfig = [ComposeboxUIConfig localFallbackUIConfig];
+  input_state.allowedTools = {ComposeboxMode::kAIM};
+  [view_controller setUIInputState:input_state];
+  [scoped_key_window.Get() setRootViewController:view_controller];
+  [scoped_key_window.Get() layoutIfNeeded];
+  ASSERT_NE(view_controller.view.window, nil);
+  [view_controller.view setNeedsLayout];
+  ASSERT_TRUE([view_controller.view.layer needsLayout]);
+
+  CGSize size = view_controller.preferredContentSize;
+
+  EXPECT_TRUE([view_controller.view.layer needsLayout]);
+  EXPECT_GT(size.height, 0.0f);
+}
+
+// Tests that updating `setUIInputState:` updates `preferredContentSize` height
+// after layout completes.
+TEST_F(ComposeboxMenuViewControllerTest,
+       PreferredContentSizeReflectsUpdatedInputStateHeightAfterLayout) {
+  ComposeboxMenuViewController* view_controller =
+      [[ComposeboxMenuViewController alloc] init];
+  view_controller.view.frame =
+      CGRectMake(0, 0, kIPhoneScreenWidth, kTestViewHeight);
+  ComposeboxUIInputState* input_state = [[ComposeboxUIInputState alloc] init];
+  input_state.uiConfig = [ComposeboxUIConfig localFallbackUIConfig];
+  input_state.allowedTools = {ComposeboxMode::kAIM};
+  [view_controller setUIInputState:input_state];
+  [view_controller.view layoutIfNeeded];
+  CGFloat initial_height = view_controller.preferredContentSize.height;
+  ASSERT_GT(initial_height, 0.0f);
+
+  input_state.allowedTools = {
+      ComposeboxMode::kAIM,
+      ComposeboxMode::kImageGeneration,
+      ComposeboxMode::kDeepSearch,
+      ComposeboxMode::kCanvas,
+  };
+  [view_controller setUIInputState:input_state];
+  [view_controller.view layoutIfNeeded];
+
+  EXPECT_GT(view_controller.preferredContentSize.height, initial_height);
 }
 
 }  // namespace
