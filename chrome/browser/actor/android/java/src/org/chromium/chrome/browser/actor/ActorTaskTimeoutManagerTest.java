@@ -199,4 +199,17 @@ public class ActorTaskTimeoutManagerTest {
         assertTrue(mTimeoutManager.isWarningMode(TASK_ID_2));
         verify(mTask2).pause();
     }
+
+    @Test
+    public void testDestroyCancelsPendingTimer() {
+        mTimeoutManager.onTaskStateChanged(TASK_ID, ActorTaskState.ACTING);
+
+        mTimeoutManager.destroy();
+        ShadowLooper.idleMainLooper(
+                ActorTaskTimeoutParameters.getRunningTimeoutMs(),
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+
+        assertFalse(mTimeoutManager.isWarningMode(TASK_ID));
+        verify(mTask, never()).pause();
+    }
 }

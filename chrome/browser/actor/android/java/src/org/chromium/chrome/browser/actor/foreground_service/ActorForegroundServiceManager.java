@@ -172,6 +172,21 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
             if (mNotificationService != null) {
                 mNotificationService.clearAll();
             }
+            if (service != mKeyedService) {
+                // These read tasks from the service they were created for, so they can't be
+                // reused for another profile's service. They are created again below for a
+                // non-null service.
+                mNotificationService = null;
+                if (mTimeoutManager != null) {
+                    mTimeoutManager.destroy();
+                    mTimeoutManager = null;
+                }
+                // The pinned notification belongs to a task of the old service. Forget it, so
+                // that its ID is not passed to the new service's notification service. Task IDs
+                // start at 1 in every profile, so it could match another task there.
+                mPinnedNotificationId = INVALID_NOTIFICATION_ID;
+                mPinnedNotification = null;
+            }
         }
         mKeyedService = service;
         if (mKeyedService != null) {
@@ -190,9 +205,6 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
                     && ChromeFeatureList.isEnabled(ChromeFeatureList.ANDROID_ACTOR_TASK_TIMEOUT)) {
                 mTimeoutManager = new ActorTaskTimeoutManager(mKeyedService, this);
             }
-        } else {
-            mNotificationService = null;
-            mTimeoutManager = null;
         }
         processTaskUpdateQueue();
     }
@@ -636,6 +648,24 @@ public class ActorForegroundServiceManager implements ActorKeyedService.Observer
         mIsServiceBound = false;
 
         int pinnedNotificationId = mPinnedNotificationId;
+        if (!mStartForegroundCalled && getServiceController().isConnected()) {
+            // Android crashes the app when a service that was started with
+            // startForegroundService() stops before it has called startForeground(). That state
+            // is reached when the task ended before the service connected, or when no
+            // notification was available to pin. Promote the service with a placeholder, which
+            // the stop below removes again. A service that has not connected yet can't be
+            // promoted here.
+            try {
+                getServiceController()
+                        .startOrUpdateForegroundService(
+                                ActorNotificationFactory.TASK_STARTS_SOON_NOTIFICATION_ID,
+                                ActorNotificationFactory.buildTaskStartsSoonNotification(
+                                                /* isSilent= */ true)
+                                        .getNotification());
+            } catch (IllegalStateException e) {
+                Log.e(TAG, "Failed to start foreground service before stopping it.", e);
+            }
+        }
         getServiceController().stopActorForegroundService(ServiceCompat.STOP_FOREGROUND_REMOVE);
         getServiceController().unbindService();
 

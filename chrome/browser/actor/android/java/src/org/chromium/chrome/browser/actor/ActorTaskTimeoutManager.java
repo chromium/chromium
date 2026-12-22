@@ -70,6 +70,11 @@ public class ActorTaskTimeoutManager {
         return taskId == mCurrentTaskId && mIsWarningMode;
     }
 
+    /** Cancels the pending timer. Call this when the manager is no longer used. */
+    public void destroy() {
+        cancelTimer();
+    }
+
     private void startTimerForState(int taskId, @ActorTaskState int state) {
         int timeoutMs;
         if (ActorUtils.isRunningState(state)) {

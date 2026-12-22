@@ -316,6 +316,27 @@ public class ActorForegroundServiceManagerIntegrationTest {
         return new ArrayList<>(mPostedNotifications.subList(postCount, mPostedNotifications.size()));
     }
 
+    // Regression test for crbug.com/599838252: when the manager moves to another profile's
+    // service, a task of that service must still be pinned to the foreground service. The manager
+    // used to keep the notification service of the first profile's service, which doesn't know
+    // the task, so the service never entered the foreground.
+    @Test
+    public void testOtherProfileService_TaskNotificationIsPinned() {
+        ActorKeyedService otherKeyedService = mock(ActorKeyedService.class);
+        ActorTask task = mock(ActorTask.class);
+        lenient().when(task.getId()).thenReturn(1);
+        lenient().when(task.getTitle()).thenReturn("Task 1");
+        lenient().when(task.getState()).thenReturn(ActorTaskState.CREATED);
+        lenient().when(otherKeyedService.getTask(1)).thenReturn(task);
+        lenient().when(otherKeyedService.getCurrentActiveTask()).thenReturn(task);
+        mManager.setKeyedServiceForTesting(otherKeyedService);
+
+        mManager.onTaskStateChanged(1, ActorTaskState.ACTING);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(1, mPinnedFgsNotificationId);
+    }
+
     @Test
     public void testNotificationPermissionGranted_RepostsEachActiveTaskOnceSilently() {
         ActorTask task1 = createTask(1, "Task 1");
