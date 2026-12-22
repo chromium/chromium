@@ -281,9 +281,9 @@ TEST_F(SearchboxUtilsTest, GenerateDotComMatch) {
   original_input.set_allow_exact_keyword_match(true);
 
   AutocompleteInput generated_input;
-  AutocompleteMatch match =
-      GenerateDotComMatch(&client_, &autocomplete_controller_, original_input,
-                          u"example", &generated_input);
+  AutocompleteMatch match = GenerateDotComMatch(
+      &client_, &autocomplete_controller_, original_input, u"example",
+      /*selected_match=*/nullptr, &generated_input);
 
   EXPECT_EQ(u"example", generated_input.text());
   EXPECT_TRUE(generated_input.prevent_inline_autocomplete());
@@ -292,6 +292,74 @@ TEST_F(SearchboxUtilsTest, GenerateDotComMatch) {
   EXPECT_EQ(omnibox::AutocompleteMatchType::kUrlWhatYouTyped, match.type);
   EXPECT_TRUE(match.destination_url.is_valid());
   EXPECT_EQ(GURL("http://www.example.com/"), match.destination_url);
+}
+
+TEST_F(SearchboxUtilsTest, GenerateDotComMatchStripsUntypedJavascriptScheme) {
+  AutocompleteInput original_input(u"jav", 3, metrics::OmniboxEventProto::NTP,
+                                   client_.GetSchemeClassifier());
+  AutocompleteMatch suggestion;
+  suggestion.type = omnibox::AutocompleteMatchType::kSearchSuggest;
+  suggestion.destination_url = GURL("https://example.com/search?q=javascript");
+  suggestion.fill_into_edit = u"javascript:foo";
+
+  AutocompleteInput generated_input;
+  AutocompleteMatch match = GenerateDotComMatch(
+      &client_, &autocomplete_controller_, original_input,
+      suggestion.fill_into_edit, &suggestion, &generated_input);
+
+  EXPECT_EQ(u"foo", generated_input.text());
+  EXPECT_EQ(GURL("http://www.foo.com/"), match.destination_url);
+}
+
+TEST_F(SearchboxUtilsTest,
+       GenerateDotComMatchResetsCursorPositionWhenStrippingJavascriptScheme) {
+  AutocompleteInput original_input(u"javascript", 10,
+                                   metrics::OmniboxEventProto::NTP,
+                                   client_.GetSchemeClassifier());
+  AutocompleteMatch suggestion;
+  suggestion.type = omnibox::AutocompleteMatchType::kSearchSuggest;
+  suggestion.destination_url = GURL("https://example.com/search?q=javascript");
+  suggestion.fill_into_edit = u"javascript:foo";
+
+  AutocompleteInput generated_input;
+  AutocompleteMatch match = GenerateDotComMatch(
+      &client_, &autocomplete_controller_, original_input,
+      suggestion.fill_into_edit, &suggestion, &generated_input);
+
+  EXPECT_EQ(u"foo", generated_input.text());
+  EXPECT_EQ(std::u16string::npos, generated_input.cursor_position());
+  EXPECT_EQ(GURL("http://www.foo.com/"), match.destination_url);
+}
+
+TEST_F(SearchboxUtilsTest, GenerateDotComMatchKeepsBookmarkletJavascriptUrl) {
+  AutocompleteInput original_input(u"bookmarklet", 11,
+                                   metrics::OmniboxEventProto::NTP,
+                                   client_.GetSchemeClassifier());
+  AutocompleteMatch bookmarklet;
+  bookmarklet.destination_url = GURL("javascript:foo");
+  bookmarklet.fill_into_edit = u"javascript:foo";
+
+  AutocompleteInput generated_input;
+  AutocompleteMatch match = GenerateDotComMatch(
+      &client_, &autocomplete_controller_, original_input,
+      bookmarklet.fill_into_edit, &bookmarklet, &generated_input);
+
+  EXPECT_EQ(u"javascript:foo", generated_input.text());
+  EXPECT_EQ(GURL("javascript:foo"), match.destination_url);
+}
+
+TEST_F(SearchboxUtilsTest, GenerateDotComMatchKeepsTypedJavascriptScheme) {
+  AutocompleteInput original_input(u"javascript:foo", 14,
+                                   metrics::OmniboxEventProto::NTP,
+                                   client_.GetSchemeClassifier());
+
+  AutocompleteInput generated_input;
+  AutocompleteMatch match = GenerateDotComMatch(
+      &client_, &autocomplete_controller_, original_input, u"javascript:foo",
+      /*selected_match=*/nullptr, &generated_input);
+
+  EXPECT_EQ(u"javascript:foo", generated_input.text());
+  EXPECT_EQ(GURL("javascript:foo"), match.destination_url);
 }
 
 TEST_F(SearchboxUtilsTest, GetKeywordLabelNames) {

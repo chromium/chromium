@@ -1932,11 +1932,14 @@ void SearchboxHandler::OpenPopupSelectionWithDisposition(
     // There is no edit model on this path, and `input()` is never cleared, so
     // this can be stale after a revert.
     std::u16string text_for_tld = input.text();
+    const AutocompleteMatch* selected_match = nullptr;
     if (popup_selection.line > 0 && popup_selection.line < result.size()) {
-      text_for_tld = result.match_at(popup_selection.line).fill_into_edit;
+      selected_match = &result.match_at(popup_selection.line);
+      text_for_tld = selected_match->fill_into_edit;
     }
-    AutocompleteMatch url_match = searchbox::GenerateDotComMatch(
-        client(), autocomplete_controller(), input, text_for_tld);
+    AutocompleteMatch url_match =
+        searchbox::GenerateDotComMatch(client(), autocomplete_controller(),
+                                       input, text_for_tld, selected_match);
     if (url_match.destination_url.is_valid()) {
       // `url_match` isn't in the result, so pass `kNoMatch` to log it as the
       // only match, instead of logging the line that `popup_selection` is on.

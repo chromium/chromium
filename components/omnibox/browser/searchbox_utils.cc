@@ -33,6 +33,7 @@
 #include "components/omnibox/browser/omnibox_log.h"
 #include "components/omnibox/browser/omnibox_logging_utils.h"
 #include "components/omnibox/browser/omnibox_metrics_constants.h"
+#include "components/omnibox/browser/omnibox_text_util.h"
 #include "components/omnibox/browser/page_classification_functions.h"
 #if !BUILDFLAG(IS_IOS)
 #include "components/omnibox/browser/vector_icons.h"  // nogncheck
@@ -51,6 +52,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/gfx/vector_icon_types.h"
+#include "url/url_constants.h"
 
 using metrics::OmniboxEventProto;
 
@@ -88,12 +90,42 @@ AutocompleteMatch GenerateDotComMatch(
     AutocompleteController* autocomplete_controller,
     const AutocompleteInput& original_input,
     const std::u16string& text_for_desired_tld_navigation,
+    const AutocompleteMatch* selected_match,
     AutocompleteInput* generated_input) {
-  AutocompleteInput input(
-      text_for_desired_tld_navigation, original_input.cursor_position(), "com",
-      original_input.current_page_classification(),
-      client->GetSchemeClassifier(),
-      client->ShouldDefaultTypedNavigationsToHttps(), 0, false);
+  // LINT.IfChange(StripUntypedJavascriptScheme)
+  // Possibly remove 'javascript:' prefix.
+  std::u16string text = text_for_desired_tld_navigation;
+  auto has_javascript_scheme = [](const std::u16string& t) {
+    return omnibox::StripJavascriptSchemas(t) != t;
+  };
+  bool should_strip_javascript = true;
+  // Can only strip untyped 'javascript:'.
+  if (!has_javascript_scheme(text) ||
+      has_javascript_scheme(original_input.text())) {
+    should_strip_javascript = false;
+  }
+  // Don't strip if 'javascript:' is the selected match's own URL (e.g. a
+  // bookmarklet), rather than a search suggestion or page title.
+  if (selected_match && text == selected_match->fill_into_edit &&
+      selected_match->destination_url.SchemeIs(url::kJavaScriptScheme)) {
+    should_strip_javascript = false;
+  }
+  if (should_strip_javascript) {
+    text = omnibox::StripJavascriptSchemas(text);
+  }
+  // LINT.ThenChange(//chrome/browser/resources/omnibox_popup/full/omnibox_popup_searchbox.ts:StripUntypedJavascriptScheme)
+
+  // Pass `npos` cursor position. It doesn't make sense to use a cursor position
+  // representing `original_input` which may be out of bounds and not consistent
+  // with what the user sees on the selected match. Practically, cursor position
+  // doesn't matter when generating a ".com" match other than avoiding an
+  // out-of-bounds DCHECK (e.g. after stripping 'javascript:' or selecting a
+  // shorter suggestion).
+  AutocompleteInput input(text, std::u16string::npos, "com",
+                          original_input.current_page_classification(),
+                          client->GetSchemeClassifier(),
+                          client->ShouldDefaultTypedNavigationsToHttps(), 0,
+                          false);
   input.set_prevent_inline_autocomplete(
       original_input.prevent_inline_autocomplete());
   input.set_in_keyword_mode(original_input.in_keyword_mode());

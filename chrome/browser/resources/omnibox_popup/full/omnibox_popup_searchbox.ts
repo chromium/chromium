@@ -2978,6 +2978,7 @@ export class OmniboxPopupSearchboxElement extends
    * accepting inline autocompletion or arrowing to a search suggestion.
    * Executing javascript code unintentionally is unsafe, so catch these cases.
    */
+  // LINT.IfChange(StripUntypedJavascriptScheme)
   private shouldStripJavascriptScheme_(prev: string): boolean {
     // If, e.g.:
     // 1. The user typed 'jav',
@@ -3012,6 +3013,7 @@ export class OmniboxPopupSearchboxElement extends
     return !match || prev !== match.fillIntoEdit ||
         !match.destinationUrl.startsWith('javascript:');
   }
+  // LINT.ThenChange(//components/omnibox/browser/searchbox_utils.cc:StripUntypedJavascriptScheme)
 
   override async handleKeyNavigation(e: KeyboardEvent) {
     // Ignore key navigation (including ESC) during active IME text composition

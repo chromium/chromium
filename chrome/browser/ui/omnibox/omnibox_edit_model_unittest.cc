@@ -957,6 +957,51 @@ TEST_F(OmniboxEditModelTest, CtrlEnterNavigatesToDesiredTLDTemporaryText) {
             state->autocomplete_input.canonicalized_url());
 }
 
+// Verifies that Ctrl+Enter on a selected match strips a javascript: scheme
+// from its text if the scheme isn't the match's URL, e.g. of a search
+// suggestion, so that the text can't run as a URL in the current page.
+TEST_F(OmniboxEditModelTest,
+       CtrlEnterStripsJavascriptSchemeOfNonUrlTemporaryText) {
+  view()->SetUserText(u"jav");
+  model()->StartAutocomplete(false);
+  AutocompleteMatch match;
+  match.type = omnibox::AutocompleteMatchType::kSearchSuggest;
+  match.destination_url = GURL("https://example.com/search?q=javascript");
+  match.fill_into_edit = u"javascript:foo";
+  model()->OnPopupDataChanged(match.fill_into_edit, /*is_temporary_text=*/true,
+                              std::u16string(), std::u16string(),
+                              std::u16string(), KeywordState::kNone,
+                              std::u16string(), match);
+
+  model()->OnControlKeyChanged(true);
+  model()->OpenCurrentSelection();
+  scoped_refptr<OmniboxEditModel::State> state =
+      model()->GetStateForTabSwitch();
+  EXPECT_EQ(GURL("http://www.foo.com/"),
+            state->autocomplete_input.canonicalized_url());
+}
+
+// Verifies that Ctrl+Enter on a selected match whose URL is its javascript:
+// text, e.g. a bookmarklet, keeps the scheme.
+TEST_F(OmniboxEditModelTest, CtrlEnterKeepsJavascriptUrlOfTemporaryText) {
+  view()->SetUserText(u"bookmarklet");
+  model()->StartAutocomplete(false);
+  AutocompleteMatch match;
+  match.destination_url = GURL("javascript:foo");
+  match.fill_into_edit = u"javascript:foo";
+  model()->OnPopupDataChanged(match.fill_into_edit, /*is_temporary_text=*/true,
+                              std::u16string(), std::u16string(),
+                              std::u16string(), KeywordState::kNone,
+                              std::u16string(), match);
+
+  model()->OnControlKeyChanged(true);
+  model()->OpenCurrentSelection();
+  scoped_refptr<OmniboxEditModel::State> state =
+      model()->GetStateForTabSwitch();
+  EXPECT_EQ(GURL("javascript:foo"),
+            state->autocomplete_input.canonicalized_url());
+}
+
 TEST_F(OmniboxEditModelTest,
        CtrlEnterNavigatesToDesiredTLDSteadyStateElisions) {
   location_bar_model()->set_url(GURL("https://www.example.com/"));

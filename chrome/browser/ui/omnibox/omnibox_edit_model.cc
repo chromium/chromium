@@ -1005,7 +1005,8 @@ void OmniboxEditModel::OpenSelection(
     AutocompleteInput generated_input;
     AutocompleteMatch url_match = searchbox::GenerateDotComMatch(
         controller_->client(), autocomplete_controller(), input_,
-        text_for_desired_tld_navigation, &generated_input);
+        text_for_desired_tld_navigation,
+        has_temporary_text_ ? &current_match_ : nullptr, &generated_input);
     if (url_match.destination_url.is_valid()) {
       input_ = generated_input;
       // `url_match` isn't in the dropdown, so pass `kNoMatch` as `AcceptInput`
@@ -2689,7 +2690,8 @@ void OmniboxEditModel::AcceptInput(ui::mojom::WindowOpenDisposition disposition,
 
     AutocompleteMatch url_match = searchbox::GenerateDotComMatch(
         controller_->client(), autocomplete_controller(), input_,
-        text_for_desired_tld_navigation, &input_);
+        text_for_desired_tld_navigation,
+        has_temporary_text_ ? &current_match_ : nullptr, &input_);
 
     if (url_match.destination_url.is_valid()) {
       // We have a valid URL, we use this newly generated AutocompleteMatch.

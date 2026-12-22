@@ -136,6 +136,9 @@ AutocompleteSnapshot MakeAutocompleteSnapshot(
 
 // Handles the acceptance of a match from a WebUI searchbox.
 // Generates a URL_WHAT_YOU_TYPED match with ".com" appended.
+// Strips 'javascript:' scheme from `text_for_desired_tld_navigation` if it's
+// not user typed (e.g. from a search suggestion or page title), unless it's
+// `selected_match`'s own javascript: URL (e.g. a bookmarklet).
 // If |generated_input| is provided, it will be updated with the new input used
 // to generate the match.
 AutocompleteMatch GenerateDotComMatch(
@@ -143,6 +146,7 @@ AutocompleteMatch GenerateDotComMatch(
     AutocompleteController* autocomplete_controller,
     const AutocompleteInput& original_input,
     const std::u16string& text_for_desired_tld_navigation,
+    const AutocompleteMatch* selected_match,
     AutocompleteInput* generated_input = nullptr);
 
 // Handles opening a match (called by AcceptInput). `snapshot` is the input and
