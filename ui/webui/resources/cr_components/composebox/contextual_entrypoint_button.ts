@@ -184,9 +184,13 @@ export class ContextualEntrypointButtonElement extends
   protected onEntrypointClick_(e: Event) {
     e.stopPropagation();
 
-    const metricName =
-        'ContextualSearch.ContextMenuEntry.Clicked.' + this.metricsSource_;
-    recordBoolean(metricName, true);
+    // When a non-modal menu is already open, clicking the entrypoint toggles
+    // it closed rather than opening it.
+    if (!this.menuOpen) {
+      const metricName =
+          'ContextualSearch.ContextMenuEntry.Clicked.' + this.metricsSource_;
+      recordBoolean(metricName, true);
+    }
     this.fire('context-menu-entrypoint-click', this.getAnchorPoint());
   }
 

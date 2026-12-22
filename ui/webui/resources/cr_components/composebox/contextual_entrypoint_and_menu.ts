@@ -86,6 +86,8 @@ export class ContextualEntrypointAndMenuElement extends
       // Keeps the menu open when the window resizes, for hosts that resize
       // their window to make room for the menu.
       keepOpenOnResize: {type: Boolean},
+      nonModal: {type: Boolean},
+      useScreenBounds: {type: Boolean},
       sharedTabs: {type: Array},
       // Forwarded to the entrypoint button, for hosts that move focus
       // virtually, e.g. with the arrow keys in the omnibox popup. Reflected so
@@ -122,6 +124,9 @@ export class ContextualEntrypointAndMenuElement extends
   accessor isOblongShape: boolean = false;
   accessor hasVirtualFocus: boolean = false;
   accessor keepOpenOnResize: boolean = false;
+  // See `ContextualActionMenuElement.nonModal` and `.useScreenBounds`.
+  accessor nonModal: boolean = false;
+  accessor useScreenBounds: boolean = false;
   protected accessor menuOpen_: boolean = false;
   accessor tabSuggestionsState: TabSuggestionsState =
       TabSuggestionsState.NOT_STARTED;
@@ -226,8 +231,11 @@ export class ContextualEntrypointAndMenuElement extends
     }
   }
 
-  /** Opens the menu as if the entrypoint button was clicked. */
+  /** Opens the menu if it isn't already open. */
   openMenu() {
+    if (this.$.menu.open) {
+      return;
+    }
     this.onContextMenuEntrypointClick_();
   }
 
@@ -263,6 +271,12 @@ export class ContextualEntrypointAndMenuElement extends
   }
 
   protected onContextMenuEntrypointClick_() {
+    // Non-modal menus have no backdrop to intercept clicks on the entrypoint,
+    // so clicking it while open toggles the menu closed.
+    if (this.$.menu.open) {
+      this.closeMenu();
+      return;
+    }
     if (this.openTimeoutId_ !== null) {
       return;
     }

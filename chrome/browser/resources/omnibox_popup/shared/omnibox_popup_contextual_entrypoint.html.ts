@@ -15,6 +15,8 @@ ${this.showContextEntrypoint_ ? html`
           class="upload-button"
           exportparts="entrypoint-button, context-menu-entrypoint-icon"
           disable-auto-reposition .keepOpenOnResize="${true}"
+          .nonModal="${this.inUnboundedHost_}"
+          .useScreenBounds="${this.inUnboundedHost_}"
           .inputState="${this.inputState}"
           .applyContextButtonBackground="${this.applyContextButtonBackground_}"
           .isOblongShape="${this.isOblongShape_}"

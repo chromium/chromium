@@ -16,6 +16,7 @@ import type {TabInfo} from 'chrome://resources/mojo/components/omnibox/browser/s
 import {ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
+import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
 import {MockTimer} from 'chrome://webui-test/mock_timer.js';
 import {TestPluralStringProxy} from 'chrome://webui-test/test_plural_string_proxy.js';
 import {$$, eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -614,6 +615,160 @@ suite('ContextualEntrypointAndMenuHostApi', () => {
     await microtasksFinished();
     window.dispatchEvent(new Event('resize'));
     assertFalse(entrypointAndMenu.$.menu.open);
+  });
+
+  test('NonModalOpensMenuInPlace', async () => {
+    const metrics = fakeMetricsPrivate();
+    const clickMetric = 'ContextualSearch.ContextMenuEntry.Clicked.' +
+        loadTimeData.getString('composeboxSource');
+    entrypointAndMenu.nonModal = true;
+    await microtasksFinished();
+    let opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.getMenuAnchor()!.click();
+    await opened;
+    await microtasksFinished();
+    const dialog = entrypointAndMenu.$.menu.getDialog();
+    assertTrue(dialog.open);
+    assertFalse(dialog.matches(':modal'));
+    assertEquals(1, metrics.count(clickMetric));
+
+    // Calling openMenu() while open is a no-op, whereas clicking the
+    // entrypoint again toggles the non-modal menu closed without
+    // double-counting the entrypoint-clicked metric.
+    entrypointAndMenu.openMenu();
+    await microtasksFinished();
+    assertTrue(dialog.open);
+
+    const closed = eventToPromise('context-menu-closed', entrypointAndMenu);
+    entrypointAndMenu.getMenuAnchor()!.click();
+    await closed;
+    assertFalse(dialog.open);
+    assertEquals(1, metrics.count(clickMetric));
+
+    entrypointAndMenu.nonModal = false;
+    await microtasksFinished();
+    opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+    entrypointAndMenu.openMenu();
+    await opened;
+    assertTrue(dialog.matches(':modal'));
+    entrypointAndMenu.closeMenu();
+  });
+
+  test('UseScreenBoundsMeasuresAgainstScreen', async () => {
+    // A host window much smaller than the menu, like an unbounded element's
+    // host, on a tall screen.
+    const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')!;
+    const screenY = Object.getOwnPropertyDescriptor(window, 'screenY')!;
+    Object.defineProperty(
+        window, 'innerHeight', {value: 60, configurable: true});
+    Object.defineProperty(window, 'screenY', {value: 0, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availHeight', {value: 2000, configurable: true});
+    try {
+      const maxHeight = async () => {
+        const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+        entrypointAndMenu.openMenu();
+        await opened;
+        const value = entrypointAndMenu.$.menu.$.menu.style.getPropertyValue(
+            '--contextual-menu-max-height');
+        entrypointAndMenu.closeMenu();
+        return parseInt(value);
+      };
+
+      // Limited to the window, so clamped to the minimum height.
+      assertEquals(100, await maxHeight());
+
+      entrypointAndMenu.useScreenBounds = true;
+      await microtasksFinished();
+      assertTrue(await maxHeight() > 100);
+    } finally {
+      Object.defineProperty(window, 'innerHeight', innerHeight);
+      Object.defineProperty(window, 'screenY', screenY);
+      delete (window.screen as {availHeight?: number}).availHeight;
+    }
+  });
+
+  test('UseScreenBoundsHonorsAvailTop', async () => {
+    // A secondary display below the primary one: the window sits at the top
+    // of a 300px-tall screen whose top edge is at y=1000.
+    const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight')!;
+    const screenY = Object.getOwnPropertyDescriptor(window, 'screenY')!;
+    Object.defineProperty(
+        window, 'innerHeight', {value: 60, configurable: true});
+    Object.defineProperty(window, 'screenY', {value: 1000, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availTop', {value: 1000, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availHeight', {value: 300, configurable: true});
+    entrypointAndMenu.useScreenBounds = true;
+    await microtasksFinished();
+    try {
+      const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+      entrypointAndMenu.openMenu();
+      await opened;
+      const maxHeight =
+          parseInt(entrypointAndMenu.$.menu.$.menu.style.getPropertyValue(
+              '--contextual-menu-max-height'));
+      // Without `availTop`, the menu would think the screen ends 700px above
+      // the window and open upward, off the screen.
+      const dialog = entrypointAndMenu.$.menu.getDialog();
+      assertTrue(dialog.getBoundingClientRect().top >= 0);
+      assertTrue(maxHeight <= 300);
+      entrypointAndMenu.closeMenu();
+    } finally {
+      Object.defineProperty(window, 'innerHeight', innerHeight);
+      Object.defineProperty(window, 'screenY', screenY);
+      delete (window.screen as {availTop?: number}).availTop;
+      delete (window.screen as {availHeight?: number}).availHeight;
+    }
+  });
+
+  test('UseScreenBoundsAlwaysSetsMaxHeightWhenAnchoredRight', async () => {
+    // A 300px-tall screen where the menu fits neither above nor below the
+    // entrypoint but fits beside it.
+    const screenY = Object.getOwnPropertyDescriptor(window, 'screenY')!;
+    const screenX = Object.getOwnPropertyDescriptor(window, 'screenX')!;
+    Object.defineProperty(window, 'screenY', {value: 0, configurable: true});
+    Object.defineProperty(window, 'screenX', {value: 0, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availTop', {value: 0, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availLeft', {value: 0, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availHeight', {value: 300, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availWidth', {value: 2000, configurable: true});
+    entrypointAndMenu.useScreenBounds = true;
+    await microtasksFinished();
+    const dialog = entrypointAndMenu.$.menu.getDialog();
+    try {
+      const rect = entrypointAndMenu.getMenuAnchor()!.getBoundingClientRect();
+      const spaceAbove = rect.top;
+      const spaceBelow = 300 - rect.bottom;
+      // Taller than either side with the buffer, but shorter than the screen.
+      const menuHeight = Math.max(spaceAbove, spaceBelow) - 16 + 1;
+      const availableSpace = 300 - 2 * 16;
+      assertTrue(menuHeight <= availableSpace);
+      Object.defineProperty(
+          dialog, 'scrollHeight', {value: menuHeight, configurable: true});
+
+      const opened = eventToPromise('context-menu-opened', entrypointAndMenu);
+      entrypointAndMenu.openMenu();
+      await opened;
+      assertEquals(
+          `${availableSpace}px`,
+          entrypointAndMenu.$.menu.$.menu.style.getPropertyValue(
+              '--contextual-menu-max-height'));
+      entrypointAndMenu.closeMenu();
+    } finally {
+      delete (dialog as {scrollHeight?: number}).scrollHeight;
+      Object.defineProperty(window, 'screenY', screenY);
+      Object.defineProperty(window, 'screenX', screenX);
+      delete (window.screen as {availTop?: number}).availTop;
+      delete (window.screen as {availLeft?: number}).availLeft;
+      delete (window.screen as {availHeight?: number}).availHeight;
+      delete (window.screen as {availWidth?: number}).availWidth;
+    }
   });
 });
 

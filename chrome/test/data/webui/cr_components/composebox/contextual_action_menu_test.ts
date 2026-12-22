@@ -2447,6 +2447,86 @@ suite('ContextualActionMenu', () => {
         '114px', flyout.style.getPropertyValue('--share-tabs-flyout-indent'));
   });
 
+  test('Share tabs flyout uses the screen left of the window', async () => {
+    actionMenu.remove();
+    actionMenu = document.createElement('cr-composebox-contextual-action-menu');
+    actionMenu.contextManagementInComposeboxEnabled = true;
+    actionMenu.useScreenBounds = true;
+    actionMenu.tabSuggestions = [
+      createTabSuggestion({tabId: 1, title: 'Tab 1'}),
+    ];
+    actionMenu.inputState = new MockInputState({
+      allowedInputTypes: [InputType.kBrowserTab],
+    });
+    document.body.appendChild(actionMenu);
+    await microtasksFinished();
+
+    // The window sits 400px from the left edge of an 800x800 screen, while
+    // `window.innerHeight` is only 60px (like an unbounded location bar host).
+    const screenX = Object.getOwnPropertyDescriptor(window, 'screenX');
+    const screenY = Object.getOwnPropertyDescriptor(window, 'screenY');
+    const innerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+    Object.defineProperty(window, 'screenX', {value: 400, configurable: true});
+    Object.defineProperty(window, 'screenY', {value: 0, configurable: true});
+    Object.defineProperty(
+        window, 'innerHeight', {value: 60, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availWidth', {value: 800, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availLeft', {value: 0, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availHeight', {value: 800, configurable: true});
+    Object.defineProperty(
+        window.screen, 'availTop', {value: 0, configurable: true});
+    try {
+      actionMenu.showAt(actionMenu);
+      await microtasksFinished();
+
+      const trigger = $$(actionMenu, '#shareTabsTrigger') as HTMLElement;
+      const flyout = $$(actionMenu, '.share-tabs-flyout') as HTMLElement;
+      assertTrue(!!trigger);
+      assertTrue(!!flyout);
+      Object.defineProperty(
+          flyout, 'offsetWidth', {value: 320, configurable: true});
+
+      // 150px of screen to the right of the trigger, 410px to the left.
+      trigger.getBoundingClientRect = () => {
+        return {
+          left: 10,
+          right: 250,
+          top: 100,
+          bottom: 132,
+          width: 240,
+          height: 32,
+        } as DOMRect;
+      };
+
+      trigger.dispatchEvent(new PointerEvent('pointerenter'));
+      await microtasksFinished();
+
+      assertEquals('left', flyout.getAttribute('data-position'));
+      assertTrue(parseInt(flyout.style.maxHeight) > 100);
+    } finally {
+      if (screenX) {
+        Object.defineProperty(window, 'screenX', screenX);
+      } else {
+        delete (window as {screenX?: number}).screenX;
+      }
+      if (screenY) {
+        Object.defineProperty(window, 'screenY', screenY);
+      } else {
+        delete (window as {screenY?: number}).screenY;
+      }
+      if (innerHeight) {
+        Object.defineProperty(window, 'innerHeight', innerHeight);
+      }
+      delete (window.screen as {availWidth?: number}).availWidth;
+      delete (window.screen as {availLeft?: number}).availLeft;
+      delete (window.screen as {availHeight?: number}).availHeight;
+      delete (window.screen as {availTop?: number}).availTop;
+    }
+  });
+
   test('Favicon group rendered in action menu', async () => {
     actionMenu.remove();
     actionMenu = document.createElement('cr-composebox-contextual-action-menu');

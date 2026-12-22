@@ -57,6 +57,7 @@ function sleep(ms: number): Promise<void> {
 // Stands in for `ContextualEntrypointAndMenuElement`, exposing only what the
 // expander uses.
 class FakeMenuTarget {
+  readonly targetElement: HTMLElement = document.createElement('div');
   readonly anchor: HTMLElement = document.createElement('div');
   readonly dialog: HTMLElement = document.createElement('div');
   readonly menuElement: HTMLElement = document.createElement('div');
@@ -64,19 +65,19 @@ class FakeMenuTarget {
   closeCount: number = 0;
   open: boolean = true;
   connected: boolean = true;
+  private target_: ContextualEntrypointAndMenuElement;
 
   constructor() {
     this.anchor.style.height = '40px';
     this.dialog.style.height = `${MENU_HEIGHT_PX}px`;
-    document.body.append(this.anchor, this.dialog, this.menuElement);
-  }
+    this.targetElement.append(this.anchor, this.dialog, this.menuElement);
+    document.body.append(this.targetElement);
 
-  asTarget(): ContextualEntrypointAndMenuElement {
     const menu = Object.assign(this.menuElement, {
       getDialog: () => this.dialog,
     });
     Object.defineProperty(menu, 'open', {get: () => this.open});
-    const target = {
+    const target = Object.assign(this.targetElement, {
       $: {menu},
       getMenuAnchor: () => this.anchor,
       repositionMenu: () => this.repositionCount++,
@@ -84,9 +85,13 @@ class FakeMenuTarget {
         this.closeCount++;
         this.open = false;
       },
-    };
+    });
     Object.defineProperty(target, 'isConnected', {get: () => this.connected});
-    return target as unknown as ContextualEntrypointAndMenuElement;
+    this.target_ = target as unknown as ContextualEntrypointAndMenuElement;
+  }
+
+  asTarget(): ContextualEntrypointAndMenuElement {
+    return this.target_;
   }
 
   requiredHeight(): string {
@@ -316,5 +321,147 @@ suite('ContextMenuExpanderTest', () => {
     assertEquals('', document.body.style.minHeight);
     assertEquals('', fake.dialog.style.opacity);
     assertEquals(0, fake.repositionCount);
+  });
+});
+
+// The omnibox hosted in an unbounded element: the expander pins the container
+// instead of growing the document.
+suite('ContextMenuExpanderContainerTest', () => {
+  let fake: FakeMenuTarget;
+  let container: HTMLElement;
+  let expanders: ContextMenuExpander[];
+
+  // Creates an expander that is disposed after the test, so that its document
+  // listeners don't outlive it.
+  function createExpander(timeoutMs: number): ContextMenuExpander {
+    const expander = new ContextMenuExpander(timeoutMs);
+    expanders.push(expander);
+    return expander;
+  }
+
+  setup(() => {
+    expanders = [];
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    document.body.style.minHeight = '';
+    fake = new FakeMenuTarget();
+    container = document.createElement('div');
+    container.style.height = '20px';
+    document.body.prepend(container);
+  });
+
+  teardown(() => {
+    expanders.forEach(expander => expander.dispose());
+  });
+
+  test('PinsContainerWithoutGrowingIt', async () => {
+    const expander = createExpander(LONG_TIMEOUT_MS);
+    const top = container.getBoundingClientRect().top;
+    expander.onMenuOpened(fake.asTarget(), container);
+    await expander.whenIdleForTesting();
+
+    assertEquals('fixed', container.style.position);
+    assertEquals(`${top}px`, container.style.top);
+    // The container's surface covers the menu, so neither the container nor
+    // the document grows, and the menu isn't hidden or placed again.
+    assertEquals('', container.style.minHeight);
+    assertEquals('', document.body.style.minHeight);
+    assertEquals('', fake.dialog.style.opacity);
+    assertEquals(0, fake.repositionCount);
+
+    // Nor when the menu grows, e.g. when tab suggestions load.
+    fake.dialog.style.height = `${MENU_HEIGHT_PX * 2}px`;
+    await sleep(0);
+    await expander.whenIdleForTesting();
+    assertEquals('', container.style.minHeight);
+    assertEquals(0, fake.repositionCount);
+  });
+
+  test('CloseRestoresContainerStyle', async () => {
+    const expander = createExpander(LONG_TIMEOUT_MS);
+    const style = container.getAttribute('style');
+    const target = fake.asTarget();
+    expander.onMenuOpened(target, container);
+    await expander.whenIdleForTesting();
+
+    expander.onMenuClosed();
+    assertEquals(style, container.getAttribute('style'));
+
+    container.removeAttribute('style');
+    expander.onMenuOpened(target, container);
+    await expander.whenIdleForTesting();
+    expander.dispose();
+    // No inline styles are left behind.
+    assertEquals('', container.getAttribute('style') ?? '');
+  });
+
+  test('UnscrollsAncestorsScrolledByOpening', async () => {
+    const scroller = document.createElement('div');
+    scroller.style.height = '50px';
+    scroller.style.overflow = 'auto';
+    const spacer = document.createElement('div');
+    spacer.style.height = '100px';
+    document.body.prepend(scroller);
+    scroller.append(spacer, container);
+    const unscrolledTop = container.getBoundingClientRect().top;
+    // Focusing the menu scrolls the host before the menu reports that it
+    // opened.
+    scroller.scrollTop = 80;
+
+    const expander = createExpander(LONG_TIMEOUT_MS);
+    expander.onMenuOpened(fake.asTarget(), container);
+    await expander.whenIdleForTesting();
+
+    assertEquals(0, scroller.scrollTop);
+    assertTrue(
+        Math.abs(container.getBoundingClientRect().top - unscrolledTop) <= 1);
+  });
+
+  test('PinsContainerInRtl', async () => {
+    const prevDir = document.dir;
+    document.dir = 'rtl';
+    try {
+      container.style.position = 'relative';
+      container.style.insetInlineStart = '-16px';
+      container.style.width = '200px';
+      const left = container.getBoundingClientRect().left;
+
+      const expander = createExpander(LONG_TIMEOUT_MS);
+      expander.onMenuOpened(fake.asTarget(), container);
+      await expander.whenIdleForTesting();
+
+      assertEquals('auto', container.style.right);
+      assertTrue(Math.abs(container.getBoundingClientRect().left - left) <= 1);
+    } finally {
+      document.dir = prevDir;
+    }
+  });
+
+  test('PointerDownOutsideClosesMenu', async () => {
+    const expander = createExpander(LONG_TIMEOUT_MS);
+    expander.onMenuOpened(fake.asTarget(), container);
+    await expander.whenIdleForTesting();
+
+    fake.dialog.dispatchEvent(
+        new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+    assertEquals(0, fake.closeCount);
+
+    fake.anchor.dispatchEvent(
+        new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+    assertEquals(0, fake.closeCount);
+
+    container.dispatchEvent(
+        new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+    assertEquals(1, fake.closeCount);
+  });
+
+  test('PointerDownOutsideWithoutContainerIsIgnored', async () => {
+    // A modal menu closes itself on outside clicks.
+    const expander = createExpander(/*timeoutMs=*/ 0);
+    expander.onMenuOpened(fake.asTarget());
+    await expander.whenIdleForTesting();
+
+    container.dispatchEvent(
+        new PointerEvent('pointerdown', {bubbles: true, composed: true}));
+    assertEquals(0, fake.closeCount);
   });
 });

@@ -813,4 +813,66 @@ suite('OmniboxPopupContextualEntrypointWebUIMenuTest', () => {
         7, await testProxy.handler.whenCalled('waitForTabFaviconLoad'));
     assertEquals('data:image/png;base64,AA==', await favicon);
   });
+
+  test('OpensMenuModallyOutsideUnboundedHost', () => {
+    const menu = getMenu();
+    assertFalse(menu.nonModal);
+    assertFalse(menu.useScreenBounds);
+  });
+
+  test('UnboundedHostOpensMenuInPlace', async () => {
+    // The omnibox hosted in an unbounded element, e.g. in the location bar.
+    // The unbounded host draws its own shadow, so `webuiShadowEnabled` is
+    // false there, yet the WebUI menu still opens in place.
+    element.webuiShadowEnabled = false;
+    const host = document.createElement('div');
+    host.setAttribute('unbounded', '');
+    host.style.position = 'relative';
+    host.style.top = '40px';
+    host.style.left = '60px';
+    host.style.width = '400px';
+    document.body.appendChild(host);
+    host.appendChild(element);
+    await microtasksFinished();
+
+    const menu = getMenu();
+    assertTrue(menu.nonModal);
+    assertTrue(menu.useScreenBounds);
+
+    await openMenu();
+    const dialog = menu.$.menu.getDialog();
+
+    // `ContextMenuExpander` pins the host without growing it or the document.
+    assertEquals('fixed', host.style.position);
+    assertEquals('', host.style.minHeight);
+    assertEquals('', document.body.style.minHeight);
+    const anchor = menu.getMenuAnchor()!;
+    assertTrue(menu.$.menu.open);
+    assertEquals('', dialog.style.opacity);
+    assertTrue(isVisible(dialog));
+    assertFalse(dialog.matches(':modal'));
+    const anchorRect = anchor.getBoundingClientRect();
+    const dialogRect = dialog.getBoundingClientRect();
+    assertTrue(Math.abs(dialogRect.left - anchorRect.left) <= 1);
+    assertTrue(Math.abs(dialogRect.top - anchorRect.bottom) <= 1);
+
+    // Clicking the entrypoint again closes the non-modal menu and restores
+    // the host's style.
+    const closed = eventToPromise('context-menu-closed', menu);
+    anchor.click();
+    await closed;
+    assertFalse(menu.$.menu.open);
+    assertEquals('relative', host.style.position);
+  });
+
+  test('HidingDropdownClosesMenu', async () => {
+    const menu = await openMenu();
+    assertTrue(menu.$.menu.open);
+    assertTrue(!!document.body.style.minHeight);
+
+    element.dropdownIsVisible = false;
+    await microtasksFinished();
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
 });

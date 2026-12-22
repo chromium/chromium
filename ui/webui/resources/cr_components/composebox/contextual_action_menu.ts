@@ -120,6 +120,8 @@ export class ContextualActionMenuElement extends
       tabPreviewUrl_: {type: String},
       disableAutoReposition: {type: Boolean},
       keepOpenOnResize: {type: Boolean},
+      nonModal: {type: Boolean},
+      useScreenBounds: {type: Boolean},
       contextManagementInComposeboxEnabled: {
         reflect: true,
         type: Boolean,
@@ -162,6 +164,15 @@ export class ContextualActionMenuElement extends
   // Keeps the menu open when the window resizes. See
   // `CrActionMenuElement.keepOpenOnResize`.
   accessor keepOpenOnResize: boolean = false;
+  // Opens the menu as a non-modal dialog, which renders in place instead of
+  // in the top layer. See `CrActionMenuElement.nonModal`. Hosts that show
+  // the menu inside an unbounded element need this, since the top layer
+  // belongs to the host window.
+  accessor nonModal: boolean = false;
+  // Measures the space available to the menu against the screen instead of
+  // the window. For hosts whose window is smaller than the surface the menu
+  // renders in, like an unbounded element.
+  accessor useScreenBounds: boolean = false;
   accessor isSidePanel: boolean = false;
   accessor shareTabsFlyoutOpen: boolean = false;
   accessor unboundedMenuEnabled: boolean = false;
@@ -439,13 +450,45 @@ export class ContextualActionMenuElement extends
         MENU_WIDTH_PX;
   }
 
+  // The area the menu can render in, in client coordinates: the window, or
+  // the screen with `useScreenBounds`.
+  private getViewport_():
+      {top: number, left: number, bottom: number, right: number} {
+    if (!this.useScreenBounds) {
+      return {
+        top: 0,
+        left: 0,
+        bottom: window.innerHeight,
+        right: window.innerWidth,
+      };
+    }
+    // `availLeft` and `availTop` are non-zero on secondary displays and when
+    // a taskbar or shelf sits on the left or top edge.
+    const screen =
+        window.screen as Screen & {availLeft?: number, availTop?: number};
+    const availLeft = screen.availLeft ?? 0;
+    const availTop = screen.availTop ?? 0;
+    // TODO(b/597945635): `screenX` and `screenY` are the top-level window's
+    // origin, not this document's, so in the location bar host the bounds are
+    // off by the location bar's offset in the browser window. The
+    // `unboundedMenuEnabled` math makes the same assumption.
+    return {
+      top: availTop - window.screenY,
+      left: availLeft - window.screenX,
+      bottom: availTop + screen.availHeight - window.screenY,
+      right: availLeft + screen.availWidth - window.screenX,
+    };
+  }
+
 // Determines where menu can be placed automatically by renderer
 // based on the menu's set max/min heights.
   private constrainMenuHeight_(maxHeight: number) {
-    // Height limit is either the constant, or window/screen size (minus
+    // Height limit is either the constant, or viewport/screen size (minus
     // buffer).
-    const boundHeight = this.unboundedMenuEnabled ? window.screen.availHeight :
-                                                    window.innerHeight;
+    const viewport = this.getViewport_();
+    const boundHeight = this.unboundedMenuEnabled ?
+        window.screen.availHeight :
+        viewport.bottom - viewport.top;
     const defaultMaxHeight =
         Math.min(DEFAULT_MAX_MENU_HEIGHT_PX, boundHeight - VIEWPORT_BUFFER_PX);
     // Cap menu height based on the limit. Make sure it is above minimum.
@@ -459,7 +502,7 @@ export class ContextualActionMenuElement extends
   }
 
   private computeHorizontalLimit_(iconRect: DOMRect): number {
-    let limitX = window.innerWidth;
+    let limitX = this.getViewport_().right;
     const obstacleButtons = querySelectorAllShadows(
         document.body,
         '#voiceSearchButton, .voice-icon, #voiceSearch, #lensSearchButton, #lensIcon, .lens-icon');
@@ -569,8 +612,9 @@ export class ContextualActionMenuElement extends
     const iconElement = anchor.querySelector('#entrypointIcon') || anchor;
     const iconRect = iconElement.getBoundingClientRect();
 
-    const spaceBelow = window.innerHeight - rect.bottom;
-    const spaceAbove = rect.top;
+    const viewport = this.getViewport_();
+    const spaceBelow = viewport.bottom - rect.bottom;
+    const spaceAbove = rect.top - viewport.top;
 
     const fullMenuHeight = this.$.menu.getDialog().scrollHeight;
     const requiredHeight = fullMenuHeight + VIEWPORT_BUFFER_PX;
@@ -578,16 +622,20 @@ export class ContextualActionMenuElement extends
     const doc = document.scrollingElement || document.documentElement;
     const scrollLeft = doc.scrollLeft;
     const scrollTop = doc.scrollTop;
-    const clientWidth = doc.clientWidth;
-    const clientHeight = doc.clientHeight;
+    // Without `useScreenBounds`, the document's client area, which excludes
+    // scrollbars.
+    const viewportRight =
+        this.useScreenBounds ? viewport.right : doc.clientWidth;
+    const viewportBottom =
+        this.useScreenBounds ? viewport.bottom : doc.clientHeight;
 
     let config: ShowAtConfig = {
       width: menuWidth,
       noOffset: true,
-      minX: scrollLeft + VIEWPORT_BUFFER_PX,
-      minY: scrollTop + VIEWPORT_BUFFER_PX,
-      maxX: scrollLeft + clientWidth - VIEWPORT_BUFFER_PX,
-      maxY: scrollTop + clientHeight - VIEWPORT_BUFFER_PX,
+      minX: scrollLeft + viewport.left + VIEWPORT_BUFFER_PX,
+      minY: scrollTop + viewport.top + VIEWPORT_BUFFER_PX,
+      maxX: scrollLeft + viewportRight - VIEWPORT_BUFFER_PX,
+      maxY: scrollTop + viewportBottom - VIEWPORT_BUFFER_PX,
     };
 
     if (spaceBelow >= requiredHeight) {
@@ -615,8 +663,11 @@ export class ContextualActionMenuElement extends
       }
 
       if (shouldAnchorRight) {
-        const availableSpace = window.innerHeight - VIEWPORT_BUFFER_PX * 2;
-        if (fullMenuHeight > availableSpace) {
+        const availableSpace =
+            viewport.bottom - viewport.top - VIEWPORT_BUFFER_PX * 2;
+        // With `useScreenBounds`, always set the max height so the menu
+        // can't grow past the screen when suggestions load later.
+        if (this.useScreenBounds || fullMenuHeight > availableSpace) {
           this.constrainMenuHeight_(availableSpace);
         }
 
@@ -1284,7 +1335,8 @@ export class ContextualActionMenuElement extends
 
       const triggerRect = trigger.getBoundingClientRect();
       const flyoutWidth = flyout.offsetWidth || DEFAULT_FLYOUT_WIDTH_PX;
-      const viewportWidth = window.innerWidth;
+      const viewport = this.getViewport_();
+      const viewportWidth = viewport.right;
       const availLeft =
           (window.screen as Screen & {availLeft?: number}).availLeft ?? 0;
       const availTop =
@@ -1295,7 +1347,7 @@ export class ContextualActionMenuElement extends
           (viewportWidth - triggerRect.right);
       const spaceLeft = this.unboundedMenuEnabled ?
           (window.screenX + triggerRect.left - availLeft) :
-          triggerRect.left;
+          (triggerRect.left - viewport.left);
 
       if (flyoutWidth + SHARE_TABS_FLYOUT_GAP_PX <= spaceRight) {
         this.shareTabsFlyoutPosition_ = 'right';
@@ -1341,7 +1393,7 @@ export class ContextualActionMenuElement extends
         if (rtl) {
           const rightAnchor = isUnbounded ?
               (window.screenX + triggerRect.right - availLeft) :
-              triggerRect.right;
+              (triggerRect.right - viewport.left);
           const maxRight = rightAnchor - flyoutWidth - VIEWPORT_BUFFER_PX;
           flyoutIndent =
               Math.max(0, Math.min(SHARE_TABS_FLYOUT_INDENT_PX, maxRight));
@@ -1366,7 +1418,7 @@ export class ContextualActionMenuElement extends
       const spaceBelow = this.unboundedMenuEnabled ?
           (availTop + window.screen.availHeight -
            (window.screenY + flyoutTop)) :
-          (window.innerHeight - flyoutTop);
+          (viewport.bottom - flyoutTop);
       const maxFlyoutHeight = Math.max(
           MIN_MENU_HEIGHT_PX,
           Math.min(
