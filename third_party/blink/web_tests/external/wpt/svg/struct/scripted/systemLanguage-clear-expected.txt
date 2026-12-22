@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] systemLanguage.clear() leaves an empty attribute, which evaluates to false
+  assert_equals: attribute reserialized to the empty string expected (string) "" but got (object) null
+Harness: the test ran to completion.
+

@@ -1,0 +1,5 @@
+This is a testharness.js-based test.
+[FAIL] removeAttribute('systemLanguage') after an empty value
+  assert_true: rendered after removal expected true got false
+Harness: the test ran to completion.
+

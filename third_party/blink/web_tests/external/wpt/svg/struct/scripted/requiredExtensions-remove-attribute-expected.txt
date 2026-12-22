@@ -1,0 +1,7 @@
+This is a testharness.js-based test.
+[FAIL] removeAttribute('requiredExtensions') after a value that evaluated to false (unknown)
+  assert_true: rendered after removal expected true got false
+[FAIL] removeAttribute('requiredExtensions') after a value that evaluated to false (empty)
+  assert_true: rendered after removal expected true got false
+Harness: the test ran to completion.
+
