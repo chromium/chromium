@@ -8,6 +8,7 @@
 #include "base/byte_size.h"
 #include "base/callback_list.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "chrome/browser/resource_coordinator/lifecycle_unit_base.h"
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit_external.h"
@@ -26,7 +27,7 @@ class WebContents;
 namespace resource_coordinator {
 
 // Represents a tab.
-class TabLifecycleUnitSource::TabLifecycleUnit
+class TabLifecycleUnitSource::TabLifecycleUnit final
     : public LifecycleUnitBase,
       public TabLifecycleUnitExternal,
       public content::WebContentsObserver {
@@ -124,15 +125,18 @@ class TabLifecycleUnitSource::TabLifecycleUnit
                                      LifecycleUnitDiscardReason discard_reason,
                                      uint64_t tab_resident_set_size_estimate);
 
-  // Finishes a tab discard, invoked by Discard().
-  // `tab_resident_set_size_estimate` is in KiB.
-  void FinishDiscard(LifecycleUnitDiscardReason discard_reason,
-                     uint64_t tab_resident_set_size_estimate);
+  // Finishes a tab discard, invoked by `Discard()`. Returns false if the tab is
+  // detached before the discard commits, or destroyed or replaced during the
+  // discard. `tab_resident_set_size_estimate` is in KiB.
+  bool FinishDiscard(LifecycleUnitDiscardReason discard_reason,
+                     uint64_t tab_resident_set_size_estimate,
+                     base::TimeTicks discard_start_time);
 
   // Finishes a tab discard and preserves the associated web contents. Used only
-  // when kWebContentsDiscard is enabled. `tab_resident_set_size_estimate` is in
-  // KiB.
-  void FinishDiscardAndPreserveWebContents(
+  // when `kWebContentsDiscard` is enabled. Returns false if the tab is detached
+  // before the discard commits, or destroyed or replaced during the discard.
+  // `tab_resident_set_size_estimate` is in KiB.
+  bool FinishDiscardAndPreserveWebContents(
       LifecycleUnitDiscardReason discard_reason,
       uint64_t tab_resident_set_size_estimate,
       base::TimeTicks discard_start_time);
@@ -202,7 +206,12 @@ class TabLifecycleUnitSource::TabLifecycleUnit
   // This ensures we don't log metrics for normal navigations.
   bool is_reloading_from_discard_ = false;
 
+  // Prevents re-entrant Discard() calls while a discard is already in progress.
+  bool is_discard_in_progress_ = false;
+
   base::CallbackListSubscription recently_audible_subscription_;
+
+  base::WeakPtrFactory<TabLifecycleUnit> weak_ptr_factory_{this};
 };
 
 }  // namespace resource_coordinator

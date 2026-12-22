@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/memory/weak_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 
@@ -32,7 +33,7 @@ class TabInterface;
 // WebContents displaying. If the new frame commits, it becomes visible. If the
 // commit is aborted, we reinstate the sad tab.
 //
-class SadTabHelper : public content::WebContentsObserver {
+class SadTabHelper final : public content::WebContentsObserver {
  public:
   DECLARE_USER_DATA(SadTabHelper);
 
@@ -69,6 +70,8 @@ class SadTabHelper : public content::WebContentsObserver {
   std::unique_ptr<SadTab> sad_tab_;
 
   ui::ScopedUnownedUserData<SadTabHelper> scoped_unowned_user_data_;
+
+  base::WeakPtrFactory<SadTabHelper> weak_ptr_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_SAD_TAB_HELPER_H_

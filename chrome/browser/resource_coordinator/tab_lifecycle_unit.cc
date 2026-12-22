@@ -13,6 +13,7 @@
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
 #include "base/process/process_metrics.h"
@@ -127,6 +128,7 @@ TabLifecycleUnitSource::TabLifecycleUnit::TabLifecycleUnit(
 }
 
 TabLifecycleUnitSource::TabLifecycleUnit::~TabLifecycleUnit() {
+  weak_ptr_factory_.InvalidateWeakPtrs();
   OnLifecycleUnitDestroyed();
 }
 
@@ -267,10 +269,35 @@ void TabLifecycleUnitSource::TabLifecycleUnit::SetAutoDiscardable(
       web_contents(), auto_discardable_);
 }
 
-void TabLifecycleUnitSource::TabLifecycleUnit::FinishDiscard(
+bool TabLifecycleUnitSource::TabLifecycleUnit::FinishDiscard(
     LifecycleUnitDiscardReason discard_reason,
-    uint64_t tab_memory_footprint_estimate) {
-  content::WebContents* const old_contents = web_contents();
+    uint64_t tab_memory_footprint_estimate,
+    const base::TimeTicks discard_start_time) {
+  CHECK(web_contents());
+  TabStripModel* const initial_tab_strip_model = tab_strip_model_;
+  CHECK(initial_tab_strip_model);
+  base::WeakPtr<TabLifecycleUnit> weak_this = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<content::WebContents> old_contents =
+      web_contents()->GetWeakPtr();
+  // Returns false once this tab was closed, detached from its tab strip (even
+  // if re-attached to another tab strip), or had its WebContents replaced, in
+  // which case the discard must be abandoned.
+  auto is_discard_target_valid = [&]() {
+    return weak_this && tab_strip_model_ == initial_tab_strip_model &&
+           old_contents && web_contents() == old_contents.get();
+  };
+
+  // Attempt fast-kill before creating `null_contents` or notifying
+  // `AboutToBeDiscarded()`. Fast-killing synchronously notifies process-exit
+  // observers, which may close, detach, or replace this tab; running it first
+  // avoids leaving `TabPageDecorator` or tab-helper state partially transferred
+  // if the discard aborts.
+  AttemptFastKillForDiscard(old_contents.get(), discard_reason,
+                            is_discard_target_valid);
+  if (!is_discard_target_valid()) {
+    return false;
+  }
+
   content::WebContents::CreateParams create_params(tab_strip_model_->profile());
   // TODO(fdoray): Consider setting |initially_hidden| to true when the tab is
   // OCCLUDED. Will require checking that the tab reload correctly when it
@@ -284,6 +311,8 @@ void TabLifecycleUnitSource::TabLifecycleUnit::FinishDiscard(
   std::unique_ptr<content::WebContents> null_contents =
       content::WebContents::Create(create_params);
   content::WebContents* raw_null_contents = null_contents.get();
+  base::WeakPtr<content::WebContents> weak_null_contents =
+      raw_null_contents->GetWeakPtr();
 
   UpdatePreDiscardResourceUsage(raw_null_contents, discard_reason,
                                 tab_memory_footprint_estimate);
@@ -296,7 +325,19 @@ void TabLifecycleUnitSource::TabLifecycleUnit::FinishDiscard(
 
   // Send the notification to WebContentsObservers that the old content is about
   // to be discarded and replaced with `null_contents`.
-  old_contents->AboutToBeDiscarded(null_contents.get());
+  old_contents->AboutToBeDiscarded(raw_null_contents);
+  // No `AboutToBeDiscarded()` observer is expected to close, detach, or replace
+  // this tab. This check only avoids dereferencing a null `tab_strip_model_`
+  // below; it does not undo what observers already did for the notification
+  // above (e.g. `TabPageDecorator` has moved the tab handle to
+  // `null_contents`, which is destroyed on return).
+  if (!is_discard_target_valid() || !weak_null_contents) {
+    return false;
+  }
+
+  last_discard_time_ = discard_start_time;
+  last_discard_memory_estimate_ = base::KiB(tab_memory_footprint_estimate);
+  discard_reason_ = discard_reason;
 
   // Copy over the state from the navigation controller to preserve the
   // back/forward history and to continue to display the correct title/favicon.
@@ -308,53 +349,115 @@ void TabLifecycleUnitSource::TabLifecycleUnit::FinishDiscard(
   null_contents->GetController().CopyStateFrom(&old_contents->GetController(),
                                                /* needs_reload */ false);
 
-  AttemptFastKillForDiscard(old_contents, discard_reason);
-
   // This ensures that on reload after discard, the document has
   // "WasDiscarded" set to true.
   // The "WasDiscarded" state is also sent to tab_strip_model.
   null_contents->SetWasDiscarded(true);
 
   std::unique_ptr<content::WebContents> old_contents_deleter =
-      tab_strip_model_->DiscardWebContents(old_contents,
+      tab_strip_model_->DiscardWebContents(old_contents.get(),
                                            std::move(null_contents));
-  CHECK_EQ(web_contents(), raw_null_contents, base::NotFatalUntil::M163);
+  if (!weak_this || !weak_null_contents ||
+      web_contents() != weak_null_contents.get()) {
+    return false;
+  }
 
   // Discard the old tab's renderer.
   // TODO(jamescook): This breaks script connections with other tabs. Find a
   // different approach that doesn't do that, perhaps based on
   // RenderFrameProxyHosts.
   old_contents_deleter.reset();
+  if (!weak_this || !weak_null_contents ||
+      web_contents() != weak_null_contents.get()) {
+    return false;
+  }
 
   is_discarded_ = true;
   RecomputeLifecycleUnitState();
+  if (!weak_this || !weak_null_contents ||
+      web_contents() != weak_null_contents.get()) {
+    return false;
+  }
   CHECK_EQ(GetLoadingState(), LifecycleUnitLoadingState::UNLOADED,
            base::NotFatalUntil::M163);
 
   web_contents()->NotifyWasDiscarded();
-  tab_strip_model_->UpdateWebContentsState(web_contents(), TabChangeType::kAll);
+  if (!weak_this || !weak_null_contents ||
+      web_contents() != weak_null_contents.get()) {
+    return false;
+  }
+  if (tab_strip_model_) {
+    tab_strip_model_->UpdateWebContentsState(web_contents(),
+                                             TabChangeType::kAll);
+  }
+  return weak_this && weak_null_contents &&
+         web_contents() == weak_null_contents.get();
 }
 
-void TabLifecycleUnitSource::TabLifecycleUnit::
+bool TabLifecycleUnitSource::TabLifecycleUnit::
     FinishDiscardAndPreserveWebContents(
         LifecycleUnitDiscardReason discard_reason,
         uint64_t tab_memory_footprint_estimate,
         const base::TimeTicks discard_start_time) {
-  UpdatePreDiscardResourceUsage(web_contents(), discard_reason,
+  CHECK(web_contents());
+  TabStripModel* const initial_tab_strip_model = tab_strip_model_;
+  CHECK(initial_tab_strip_model);
+  base::WeakPtr<TabLifecycleUnit> weak_this = weak_ptr_factory_.GetWeakPtr();
+  base::WeakPtr<content::WebContents> target_contents =
+      web_contents()->GetWeakPtr();
+
+  // Returns false once this tab was closed, detached from its tab strip (even
+  // if re-attached to another tab strip), or had its WebContents replaced, in
+  // which case the discard must be abandoned.
+  auto is_discard_target_valid = [&]() {
+    return weak_this && tab_strip_model_ == initial_tab_strip_model &&
+           target_contents && web_contents() == target_contents.get();
+  };
+
+  // Fast-killing the renderer process synchronously notifies process-exit
+  // observers, which may close, detach, or replace this tab.
+  AttemptFastKillForDiscard(target_contents.get(), discard_reason,
+                            is_discard_target_valid);
+  if (!is_discard_target_valid()) {
+    return false;
+  }
+
+  last_discard_time_ = discard_start_time;
+  last_discard_memory_estimate_ = base::KiB(tab_memory_footprint_estimate);
+  discard_reason_ = discard_reason;
+
+  UpdatePreDiscardResourceUsage(target_contents.get(), discard_reason,
                                 tab_memory_footprint_estimate);
 
-  AttemptFastKillForDiscard(web_contents(), discard_reason);
+  // If a process-exit observer during fast-kill already discarded
+  // `target_contents` (e.g. DiscardPageWithCrashedSubframePolicy), skip calling
+  // Discard() again and finish syncing TabLifecycleUnit state below.
+  if (!target_contents->WasDiscarded()) {
+    web_contents()->Discard(base::BindOnce(
+        [](const base::TimeTicks start_time) {
+          base::UmaHistogramTimes("Discarding.TabLifecycleUnit.DiscardLatency",
+                                  NowTicks() - start_time);
+        },
+        discard_start_time));
+    if (!weak_this || !target_contents ||
+        web_contents() != target_contents.get()) {
+      return false;
+    }
+  }
 
-  web_contents()->Discard(base::BindOnce(
-      [](const base::TimeTicks start_time) {
-        base::UmaHistogramTimes("Discarding.TabLifecycleUnit.DiscardLatency",
-                                NowTicks() - start_time);
-      },
-      discard_start_time));
-  tab_strip_model_->UpdateWebContentsState(web_contents(), TabChangeType::kAll);
+  if (tab_strip_model_) {
+    tab_strip_model_->UpdateWebContentsState(web_contents(),
+                                             TabChangeType::kAll);
+    if (!weak_this || !target_contents ||
+        web_contents() != target_contents.get()) {
+      return false;
+    }
+  }
 
   is_discarded_ = true;
   RecomputeLifecycleUnitState();
+  return weak_this && target_contents &&
+         web_contents() == target_contents.get();
 }
 
 bool TabLifecycleUnitSource::TabLifecycleUnit::Discard(
@@ -364,11 +467,6 @@ bool TabLifecycleUnitSource::TabLifecycleUnit::Discard(
     return false;
   }
 
-  const base::TimeTicks discard_start_time = NowTicks();
-
-  last_discard_time_ = discard_start_time;
-  last_discard_memory_estimate_ = base::KiB(tab_memory_footprint_estimate);
-
   // These values are persisted to logs. Entries should not be renumbered and
   // numeric values should never be reused.
   // LINT.IfChange(DiscardTabOutcome)
@@ -376,7 +474,8 @@ bool TabLifecycleUnitSource::TabLifecycleUnit::Discard(
     kSuccess = 0,
     kNotInTabStripModel = 1,
     kAlreadyDiscarded = 2,
-    kMaxValue = kAlreadyDiscarded
+    kDestroyedOrDetached = 3,
+    kMaxValue = kDestroyedOrDetached
   };
   // LINT.ThenChange(/tools/metrics/histograms/metadata/tab/enums.xml:DiscardTabOutcome)
 
@@ -396,21 +495,39 @@ bool TabLifecycleUnitSource::TabLifecycleUnit::Discard(
     return false;
   }
 
-  if (is_discarded_) {
+  if (is_discarded_ || is_discard_in_progress_) {
     // Logs are used to diagnose user feedback reports.
     MEMORY_LOG(ERROR) << "Skipped discarding unit " << GetID()
-                      << " because it's already discarded.";
+                      << " because it's already discarded or being discarded.";
     outcome = DiscardTabOutcome::kAlreadyDiscarded;
     return false;
   }
 
-  discard_reason_ = reason;
+  const base::TimeTicks discard_start_time = NowTicks();
 
+  base::WeakPtr<TabLifecycleUnit> weak_this = weak_ptr_factory_.GetWeakPtr();
+  is_discard_in_progress_ = true;
+  absl::Cleanup reset_in_progress = [&]() {
+    if (weak_this) {
+      is_discard_in_progress_ = false;
+    }
+  };
+
+  // Note: FinishDiscard*() also returns false (recording kDestroyedOrDetached)
+  // if an observer destroys or replaces the tab after the discard committed, so
+  // callers will not dereference a dead or replaced WebContents.
   if (base::FeatureList::IsEnabled(features::kWebContentsDiscard)) {
-    FinishDiscardAndPreserveWebContents(reason, tab_memory_footprint_estimate,
-                                        discard_start_time);
+    if (!FinishDiscardAndPreserveWebContents(
+            reason, tab_memory_footprint_estimate, discard_start_time)) {
+      outcome = DiscardTabOutcome::kDestroyedOrDetached;
+      return false;
+    }
   } else {
-    FinishDiscard(reason, tab_memory_footprint_estimate);
+    if (!FinishDiscard(reason, tab_memory_footprint_estimate,
+                       discard_start_time)) {
+      outcome = DiscardTabOutcome::kDestroyedOrDetached;
+      return false;
+    }
     base::UmaHistogramTimes("Discarding.TabLifecycleUnit.DiscardLatency",
                             NowTicks() - discard_start_time);
   }

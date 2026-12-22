@@ -12,8 +12,11 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/scoped_observation.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -24,11 +27,13 @@
 #include "chrome/browser/resource_coordinator/tab_helper.h"
 #include "chrome/browser/resource_coordinator/tab_lifecycle_unit.h"
 #include "chrome/browser/resource_coordinator/tab_load_tracker.h"
+#include "chrome/browser/resource_coordinator/tab_manager.h"
 #include "chrome/browser/resource_coordinator/test_lifecycle_unit.h"
 #include "chrome/browser/resource_coordinator/time.h"
 #include "chrome/browser/resource_coordinator/utils.h"
 #include "chrome/browser/ui/recently_audible_helper.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
@@ -41,7 +46,12 @@
 #include "components/prefs/testing_pref_service.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/render_process_host_observer.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
+#include "content/public/common/content_features.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/mock_web_contents_observer.h"
 #include "content/public/test/navigation_simulator.h"
@@ -141,10 +151,18 @@ class TabLifecycleUnitSourceTest : public ChromeRenderViewHostTestHarness {
     focused_tab_strip_model_override_.RunAndReset();
     tab_strip_model_->CloseAllTabs();
     tab_strip_model_.reset();
+    DeleteContents();
 
     task_environment()->RunUntilIdle();
+    TearDownBeforeHarness();
     ChromeRenderViewHostTestHarness::TearDown();
   }
+
+  // Subclasses can override this to tear down resources (such as a custom
+  // RenderProcessHostFactory) after WebContents are destroyed and tasks are
+  // flushed, but before the harness destroys BrowserContext and the task
+  // environment.
+  virtual void TearDownBeforeHarness() {}
 
   // If |focus_tab_strip| is true, focuses the tab strip. Then, appends 2 tabs
   // to the tab strip and returns the associated LifecycleUnits via
@@ -872,4 +890,442 @@ TEST_F(TabLifecycleUnitSourceTest, DiscardSharedProcessFastShutdown) {
   CloseTabsAndExpectNotifications(
       tab_strip_model_.get(), {first_lifecycle_unit, second_lifecycle_unit});
 }
+
+namespace {
+
+class ExitingMockRenderProcessHost : public content::MockRenderProcessHost {
+ public:
+  using content::MockRenderProcessHost::MockRenderProcessHost;
+
+  ExitingMockRenderProcessHost(const ExitingMockRenderProcessHost&) = delete;
+  ExitingMockRenderProcessHost& operator=(const ExitingMockRenderProcessHost&) =
+      delete;
+
+  // content::MockRenderProcessHost:
+  bool FastShutdownIfPossible(size_t page_count,
+                              bool skip_unload_handlers,
+                              bool ignore_workers,
+                              bool ignore_keep_alive,
+                              bool ignore_pending_reuse,
+                              bool use_outermost_main_frame_check) override {
+    if (FastShutdownStarted()) {
+      return false;
+    }
+    if (!content::MockRenderProcessHost::FastShutdownIfPossible(
+            page_count, skip_unload_handlers, ignore_workers, ignore_keep_alive,
+            ignore_pending_reuse, use_outermost_main_frame_check)) {
+      return false;
+    }
+    SimulateRenderProcessExit(base::TERMINATION_STATUS_NORMAL_TERMINATION, 0);
+    return true;
+  }
+};
+
+class ExitingMockRenderProcessHostFactory
+    : public content::MockRenderProcessHostFactory {
+ public:
+  ExitingMockRenderProcessHostFactory() = default;
+
+  ExitingMockRenderProcessHostFactory(
+      const ExitingMockRenderProcessHostFactory&) = delete;
+  ExitingMockRenderProcessHostFactory& operator=(
+      const ExitingMockRenderProcessHostFactory&) = delete;
+
+ protected:
+  // content::MockRenderProcessHostFactory:
+  std::unique_ptr<content::MockRenderProcessHost> BuildRenderProcessHost(
+      content::BrowserContext* browser_context,
+      content::SiteInstance* site_instance) override {
+    return std::make_unique<ExitingMockRenderProcessHost>(browser_context);
+  }
+};
+
+class RenderProcessExitedActionObserver
+    : public content::RenderProcessHostObserver {
+ public:
+  RenderProcessExitedActionObserver(content::RenderProcessHost* process,
+                                    base::OnceClosure on_exit)
+      : on_exit_(std::move(on_exit)) {
+    observation_.Observe(process);
+  }
+
+  RenderProcessExitedActionObserver(const RenderProcessExitedActionObserver&) =
+      delete;
+  RenderProcessExitedActionObserver& operator=(
+      const RenderProcessExitedActionObserver&) = delete;
+
+  // content::RenderProcessHostObserver:
+  void RenderProcessExited(
+      content::RenderProcessHost* host,
+      const content::ChildProcessTerminationInfo& info) override {
+    observation_.Reset();
+    if (on_exit_) {
+      std::move(on_exit_).Run();
+    }
+  }
+
+  void RenderProcessHostDestroyed(content::RenderProcessHost* host) override {
+    observation_.Reset();
+  }
+
+ private:
+  base::OnceClosure on_exit_;
+  base::ScopedObservation<content::RenderProcessHost,
+                          content::RenderProcessHostObserver>
+      observation_{this};
+};
+
+class ProcessGoneActionObserver : public content::WebContentsObserver {
+ public:
+  ProcessGoneActionObserver(content::WebContents* contents,
+                            base::OnceClosure on_gone)
+      : content::WebContentsObserver(contents), on_gone_(std::move(on_gone)) {}
+
+  ProcessGoneActionObserver(const ProcessGoneActionObserver&) = delete;
+  ProcessGoneActionObserver& operator=(const ProcessGoneActionObserver&) =
+      delete;
+
+  // content::WebContentsObserver:
+  void PrimaryMainFrameRenderProcessGone(base::TerminationStatus) override {
+    if (on_gone_) {
+      std::move(on_gone_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_gone_;
+};
+
+class WasDiscardedActionObserver : public content::WebContentsObserver {
+ public:
+  WasDiscardedActionObserver(content::WebContents* contents,
+                             base::OnceClosure on_discarded)
+      : content::WebContentsObserver(contents),
+        on_discarded_(std::move(on_discarded)) {}
+
+  WasDiscardedActionObserver(const WasDiscardedActionObserver&) = delete;
+  WasDiscardedActionObserver& operator=(const WasDiscardedActionObserver&) =
+      delete;
+
+  // content::WebContentsObserver:
+  void WasDiscarded() override {
+    if (on_discarded_) {
+      std::move(on_discarded_).Run();
+    }
+  }
+
+ private:
+  base::OnceClosure on_discarded_;
+};
+
+class TabLifecycleUnitSourceFastKillTest
+    : public TabLifecycleUnitSourceTest,
+      public ::testing::WithParamInterface<bool> {
+ public:
+  TabLifecycleUnitSourceFastKillTest(
+      const TabLifecycleUnitSourceFastKillTest&) = delete;
+  TabLifecycleUnitSourceFastKillTest& operator=(
+      const TabLifecycleUnitSourceFastKillTest&) = delete;
+
+ protected:
+  // Mirror DiscardTabOutcome values in tab_lifecycle_unit.cc.
+  static constexpr int kDiscardTabOutcomeSuccess = 0;
+  static constexpr int kDiscardTabOutcomeAlreadyDiscarded = 2;
+  static constexpr int kDiscardTabOutcomeDestroyedOrDetached = 3;
+
+  TabLifecycleUnitSourceFastKillTest() {
+    feature_list_.InitWithFeatureState(features::kWebContentsDiscard,
+                                       GetParam());
+  }
+
+  // TabLifecycleUnitSourceTest:
+  void SetUp() override {
+    TabLifecycleUnitSourceTest::SetUp();
+    // Install the custom factory after base SetUp() so
+    // RenderViewHostTestHarness::factory_ stays null; setting it beforehand
+    // leaves a dangling raw_ptr on teardown because
+    // SetRenderProcessHostFactory(nullptr) does not clear factory_ while
+    // rvh_test_enabler_ is alive. These tests create all tabs via
+    // CreateTwoTabs() rather than using the harness's default web_contents().
+    rph_factory_ = std::make_unique<ExitingMockRenderProcessHostFactory>();
+    SetRenderProcessHostFactory(rph_factory_.get());
+  }
+
+  void TearDownBeforeHarness() override {
+    SetRenderProcessHostFactory(nullptr);
+    rph_factory_.reset();
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+  std::unique_ptr<ExitingMockRenderProcessHostFactory> rph_factory_;
+};
+
+}  // namespace
+
+TEST_P(TabLifecycleUnitSourceFastKillTest,
+       DiscardReturnsFalseWhenTabClosedDuringFastKill) {
+  base::HistogramTester histogram_tester;
+  LifecycleUnit* first_lifecycle_unit = nullptr;
+  LifecycleUnit* second_lifecycle_unit = nullptr;
+  CreateTwoTabs(/*focus_tab_strip=*/true, &first_lifecycle_unit,
+                &second_lifecycle_unit);
+
+  content::WebContents* background_contents =
+      tab_strip_model_->GetWebContentsAt(0);
+  RenderProcessExitedActionObserver process_exited_observer(
+      background_contents->GetPrimaryMainFrame()->GetProcess(),
+      base::BindLambdaForTesting([&]() {
+        tab_strip_model_->CloseWebContentsAt(0, TabCloseTypes::CLOSE_NONE);
+      }));
+
+  EXPECT_CALL(tab_observer_, MockOnLifecycleUnitStateChanged(_, _, _, _))
+      .Times(0);
+  EXPECT_CALL(tab_observer_, OnLifecycleUnitDestroyed(first_lifecycle_unit));
+  EXPECT_FALSE(
+      first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::PROACTIVE));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  EXPECT_EQ(1, tab_strip_model_->count());
+  histogram_tester.ExpectUniqueSample("Discarding.DiscardTabOutcome",
+                                      kDiscardTabOutcomeDestroyedOrDetached, 1);
+
+  CloseTabsAndExpectNotifications(tab_strip_model_.get(),
+                                  {second_lifecycle_unit});
+}
+
+TEST_P(TabLifecycleUnitSourceFastKillTest,
+       DiscardTabByExtensionReturnsNullWhenTabClosedDuringFastKill) {
+  LifecycleUnit* first_lifecycle_unit = nullptr;
+  LifecycleUnit* second_lifecycle_unit = nullptr;
+  CreateTwoTabs(/*focus_tab_strip=*/true, &first_lifecycle_unit,
+                &second_lifecycle_unit);
+
+  content::WebContents* background_contents =
+      tab_strip_model_->GetWebContentsAt(0);
+  RenderProcessExitedActionObserver process_exited_observer(
+      background_contents->GetPrimaryMainFrame()->GetProcess(),
+      base::BindLambdaForTesting([&]() {
+        tab_strip_model_->CloseWebContentsAt(0, TabCloseTypes::CLOSE_NONE);
+      }));
+
+  EXPECT_CALL(tab_observer_, MockOnLifecycleUnitStateChanged(_, _, _, _))
+      .Times(0);
+  EXPECT_CALL(tab_observer_, OnLifecycleUnitDestroyed(first_lifecycle_unit));
+  EXPECT_EQ(nullptr, g_browser_process->GetTabManager()->DiscardTabByExtension(
+                         background_contents));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  CloseTabsAndExpectNotifications(tab_strip_model_.get(),
+                                  {second_lifecycle_unit});
+}
+
+TEST_P(TabLifecycleUnitSourceFastKillTest,
+       DiscardReturnsFalseWhenTabDetachedDuringFastKill) {
+  base::HistogramTester histogram_tester;
+  LifecycleUnit* first_lifecycle_unit = nullptr;
+  LifecycleUnit* second_lifecycle_unit = nullptr;
+  CreateTwoTabs(/*focus_tab_strip=*/true, &first_lifecycle_unit,
+                &second_lifecycle_unit);
+
+  std::unique_ptr<tabs::TabModel> detached_tab;
+  content::WebContents* background_contents =
+      tab_strip_model_->GetWebContentsAt(0);
+  ProcessGoneActionObserver process_gone_observer(
+      background_contents, base::BindLambdaForTesting([&]() {
+        detached_tab = tab_strip_model_->DetachTabAtForInsertion(0);
+      }));
+
+  EXPECT_CALL(tab_observer_, MockOnLifecycleUnitStateChanged(_, _, _, _))
+      .Times(0);
+  EXPECT_FALSE(
+      first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::PROACTIVE,
+                                    /*resident_set_size_estimate=*/100));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  ASSERT_TRUE(detached_tab);
+  EXPECT_EQ(LifecycleUnitState::ACTIVE, first_lifecycle_unit->GetState());
+  EXPECT_EQ(LifecycleUnitDiscardReason::EXTERNAL,
+            first_lifecycle_unit->GetDiscardReason());
+  EXPECT_EQ(nullptr,
+            PreDiscardResourceUsage::FromWebContents(background_contents));
+  histogram_tester.ExpectUniqueSample("Discarding.DiscardTabOutcome",
+                                      kDiscardTabOutcomeDestroyedOrDetached, 1);
+
+  // Re-attaching the detached tab allows subsequent discards to succeed.
+  tab_strip_model_->AppendTab(std::move(detached_tab), /*foreground=*/false);
+  EXPECT_CALL(tab_observer_,
+              MockOnLifecycleUnitStateChanged(
+                  first_lifecycle_unit, ::mojom::LifecycleUnitState::ACTIVE,
+                  ::mojom::LifecycleUnitState::DISCARDED,
+                  LifecycleUnitDiscardReason::PROACTIVE));
+  EXPECT_TRUE(
+      first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::PROACTIVE));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  CloseTabsAndExpectNotifications(
+      tab_strip_model_.get(), {first_lifecycle_unit, second_lifecycle_unit});
+}
+
+TEST_P(TabLifecycleUnitSourceFastKillTest,
+       DiscardReturnsFalseWhenWebContentsReplacedDuringFastKill) {
+  base::HistogramTester histogram_tester;
+  LifecycleUnit* first_lifecycle_unit = nullptr;
+  LifecycleUnit* second_lifecycle_unit = nullptr;
+  CreateTwoTabs(/*focus_tab_strip=*/true, &first_lifecycle_unit,
+                &second_lifecycle_unit);
+
+  std::unique_ptr<content::WebContents> replacement_contents =
+      CreateAndNavigateWebContents();
+  content::WebContents* raw_replacement_contents = replacement_contents.get();
+  raw_replacement_contents->WasHidden();
+
+  // Keep the replaced WebContents alive until after Discard() returns so the
+  // test isolates the web_contents() pointer-mismatch check from WebContents
+  // destruction.
+  std::unique_ptr<content::WebContents> old_contents;
+  content::WebContents* background_contents =
+      tab_strip_model_->GetWebContentsAt(0);
+  ProcessGoneActionObserver process_gone_observer(
+      background_contents, base::BindLambdaForTesting([&]() {
+        EXPECT_FALSE(
+            first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::URGENT));
+        old_contents = tab_strip_model_->DiscardWebContents(
+            background_contents, std::move(replacement_contents));
+      }));
+
+  EXPECT_CALL(tab_observer_, MockOnLifecycleUnitStateChanged(_, _, _, _))
+      .Times(0);
+  EXPECT_FALSE(
+      first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::PROACTIVE));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  ASSERT_TRUE(old_contents);
+  old_contents.reset();
+  EXPECT_EQ(LifecycleUnitState::ACTIVE, first_lifecycle_unit->GetState());
+  EXPECT_EQ(raw_replacement_contents, tab_strip_model_->GetWebContentsAt(0));
+  EXPECT_FALSE(raw_replacement_contents->WasDiscarded());
+  histogram_tester.ExpectBucketCount("Discarding.DiscardTabOutcome",
+                                     kDiscardTabOutcomeAlreadyDiscarded, 1);
+  histogram_tester.ExpectBucketCount("Discarding.DiscardTabOutcome",
+                                     kDiscardTabOutcomeDestroyedOrDetached, 1);
+  histogram_tester.ExpectTotalCount("Discarding.DiscardTabOutcome", 2);
+
+  CloseTabsAndExpectNotifications(
+      tab_strip_model_.get(), {first_lifecycle_unit, second_lifecycle_unit});
+}
+
+TEST_P(TabLifecycleUnitSourceFastKillTest,
+       DiscardReturnsTrueWhenDetachedAfterDiscardCommitted) {
+  base::HistogramTester histogram_tester;
+  LifecycleUnit* first_lifecycle_unit = nullptr;
+  LifecycleUnit* second_lifecycle_unit = nullptr;
+  CreateTwoTabs(/*focus_tab_strip=*/true, &first_lifecycle_unit,
+                &second_lifecycle_unit);
+
+  std::unique_ptr<tabs::TabModel> detached_tab;
+  EXPECT_CALL(tab_observer_,
+              MockOnLifecycleUnitStateChanged(
+                  first_lifecycle_unit, ::mojom::LifecycleUnitState::ACTIVE,
+                  ::mojom::LifecycleUnitState::DISCARDED,
+                  LifecycleUnitDiscardReason::PROACTIVE))
+      .WillOnce([&]() {
+        detached_tab = tab_strip_model_->DetachTabAtForInsertion(0);
+      });
+  EXPECT_TRUE(
+      first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::PROACTIVE));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  ASSERT_TRUE(detached_tab);
+  EXPECT_EQ(LifecycleUnitState::DISCARDED, first_lifecycle_unit->GetState());
+  histogram_tester.ExpectUniqueSample("Discarding.DiscardTabOutcome",
+                                      kDiscardTabOutcomeSuccess, 1);
+
+  EXPECT_CALL(tab_observer_, OnLifecycleUnitDestroyed(first_lifecycle_unit));
+  detached_tab.reset();
+  CloseTabsAndExpectNotifications(tab_strip_model_.get(),
+                                  {second_lifecycle_unit});
+}
+
+TEST_P(TabLifecycleUnitSourceFastKillTest,
+       DiscardReturnsTrueWhenDetachedDuringWebContentsDiscard) {
+  if (!GetParam()) {
+    GTEST_SKIP();
+  }
+
+  base::HistogramTester histogram_tester;
+  LifecycleUnit* first_lifecycle_unit = nullptr;
+  LifecycleUnit* second_lifecycle_unit = nullptr;
+  CreateTwoTabs(/*focus_tab_strip=*/true, &first_lifecycle_unit,
+                &second_lifecycle_unit);
+
+  std::unique_ptr<tabs::TabModel> detached_tab;
+  content::WebContents* background_contents =
+      tab_strip_model_->GetWebContentsAt(0);
+  WasDiscardedActionObserver was_discarded_observer(
+      background_contents, base::BindLambdaForTesting([&]() {
+        detached_tab = tab_strip_model_->DetachTabAtForInsertion(0);
+      }));
+
+  EXPECT_CALL(tab_observer_,
+              MockOnLifecycleUnitStateChanged(
+                  first_lifecycle_unit, ::mojom::LifecycleUnitState::ACTIVE,
+                  ::mojom::LifecycleUnitState::DISCARDED,
+                  LifecycleUnitDiscardReason::PROACTIVE));
+  EXPECT_TRUE(
+      first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::PROACTIVE));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  ASSERT_TRUE(detached_tab);
+  EXPECT_TRUE(background_contents->WasDiscarded());
+  EXPECT_EQ(LifecycleUnitState::DISCARDED, first_lifecycle_unit->GetState());
+  histogram_tester.ExpectUniqueSample("Discarding.DiscardTabOutcome",
+                                      kDiscardTabOutcomeSuccess, 1);
+
+  EXPECT_CALL(tab_observer_, OnLifecycleUnitDestroyed(first_lifecycle_unit));
+  detached_tab.reset();
+  CloseTabsAndExpectNotifications(tab_strip_model_.get(),
+                                  {second_lifecycle_unit});
+}
+
+TEST_P(TabLifecycleUnitSourceFastKillTest,
+       DiscardSucceedsWhenTabSurvivesFastKill) {
+  base::HistogramTester histogram_tester;
+  LifecycleUnit* first_lifecycle_unit = nullptr;
+  LifecycleUnit* second_lifecycle_unit = nullptr;
+  CreateTwoTabs(/*focus_tab_strip=*/true, &first_lifecycle_unit,
+                &second_lifecycle_unit);
+
+  content::WebContents* background_contents =
+      tab_strip_model_->GetWebContentsAt(0);
+  bool process_exited = false;
+  ProcessGoneActionObserver process_gone_observer(
+      background_contents,
+      base::BindLambdaForTesting([&]() { process_exited = true; }));
+
+  EXPECT_CALL(tab_observer_,
+              MockOnLifecycleUnitStateChanged(
+                  first_lifecycle_unit, ::mojom::LifecycleUnitState::ACTIVE,
+                  ::mojom::LifecycleUnitState::DISCARDED,
+                  LifecycleUnitDiscardReason::URGENT));
+  EXPECT_TRUE(
+      first_lifecycle_unit->Discard(LifecycleUnitDiscardReason::URGENT));
+  ::testing::Mock::VerifyAndClear(&tab_observer_);
+
+  EXPECT_TRUE(process_exited);
+  EXPECT_EQ(LifecycleUnitState::DISCARDED, first_lifecycle_unit->GetState());
+  histogram_tester.ExpectUniqueSample("Discarding.DiscardTabOutcome",
+                                      kDiscardTabOutcomeSuccess, 1);
+
+  CloseTabsAndExpectNotifications(
+      tab_strip_model_.get(), {first_lifecycle_unit, second_lifecycle_unit});
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         TabLifecycleUnitSourceFastKillTest,
+                         ::testing::Bool(),
+                         [](const ::testing::TestParamInfo<bool>& info) {
+                           return info.param ? "RetainedWebContents"
+                                             : "UnretainedWebContents";
+                         });
 }  // namespace resource_coordinator
