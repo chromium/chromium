@@ -231,8 +231,9 @@ NSSavePanel* __weak g_last_created_panel_for_testing = nil;
 }
 
 - (instancetype)initWithDialog:(NSSavePanel*)dialog
-            fileExtensionLists:
-                (NSArray<NSArray<NSString*>*>*)fileExtensionLists;
+            fileExtensionLists:(NSArray<NSArray<NSString*>*>*)fileExtensionLists
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 - (void)popupAction:(id)sender;
 @end

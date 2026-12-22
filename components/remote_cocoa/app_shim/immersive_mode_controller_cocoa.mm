@@ -4,6 +4,8 @@
 
 #include "components/remote_cocoa/app_shim/immersive_mode_controller_cocoa.h"
 
+#import <Foundation/Foundation.h>
+
 #include <cstddef>
 #include <memory>
 #include <utility>
@@ -66,7 +68,7 @@ void CloseNSPopovers(NSWindow* parent_window) {
 - (instancetype)initWithController:
     (base::WeakPtr<remote_cocoa::ImmersiveModeControllerCocoa>)
         immersiveModeController {
-  if ((self = [super init])) {
+  if ((self = [super initWithNibName:nil bundle:nil])) {
     _blank_separator_view = [[NSView alloc] init];
     _immersive_mode_controller = immersiveModeController;
   }
@@ -135,7 +137,10 @@ void CloseNSPopovers(NSWindow* parent_window) {
 // NSTitlebarAccessoryViewController API.
 @interface ImmersiveModeView : NSView
 - (instancetype)initWithController:
-    (base::WeakPtr<remote_cocoa::ImmersiveModeControllerCocoa>)controller;
+    (base::WeakPtr<remote_cocoa::ImmersiveModeControllerCocoa>)controller
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @end
 
 @implementation ImmersiveModeView {
@@ -144,7 +149,7 @@ void CloseNSPopovers(NSWindow* parent_window) {
 
 - (instancetype)initWithController:
     (base::WeakPtr<remote_cocoa::ImmersiveModeControllerCocoa>)controller {
-  self = [super init];
+  self = [super initWithFrame:NSZeroRect];
   if (self) {
     _controller = std::move(controller);
   }

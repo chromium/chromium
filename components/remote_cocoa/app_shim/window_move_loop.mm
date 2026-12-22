@@ -4,6 +4,8 @@
 
 #include "components/remote_cocoa/app_shim/window_move_loop.h"
 
+#import <Foundation/Foundation.h>
+
 #include <map>
 #include <memory>
 #include <utility>
@@ -31,6 +33,10 @@
  @private
   base::WeakPtr<remote_cocoa::CocoaWindowMoveLoop> _weak;
 }
+- (instancetype)initWithWeakPtr:
+    (const base::WeakPtr<remote_cocoa::CocoaWindowMoveLoop>&)weak
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation WeakCocoaWindowMoveLoop

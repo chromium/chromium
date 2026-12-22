@@ -6,6 +6,7 @@
 #define COMPONENTS_REMOTE_COCOA_APP_SHIM_IMMERSIVE_MODE_CONTROLLER_COCOA_H_
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
 #include <memory>
 #include <optional>
@@ -33,6 +34,12 @@ class ImmersiveModeControllerCocoa;
   base::WeakPtr<remote_cocoa::ImmersiveModeControllerCocoa>
       _immersive_mode_controller;
 }
+- (instancetype)initWithController:
+    (base::WeakPtr<remote_cocoa::ImmersiveModeControllerCocoa>)
+        immersiveModeController NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithNibName:(NSNibName)nibNameOrNil
+                         bundle:(NSBundle*)nibBundleOrNil NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @end
 
 namespace gfx {

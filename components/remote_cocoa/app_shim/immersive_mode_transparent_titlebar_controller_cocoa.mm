@@ -4,6 +4,9 @@
 
 #import "components/remote_cocoa/app_shim/immersive_mode_transparent_titlebar_controller_cocoa.h"
 
+#import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
+
 #include <algorithm>
 #include <utility>
 
@@ -60,7 +63,9 @@ void SetTransparencyAllowedInFullScreen(NSView* container, bool allowed) {
 - (instancetype)initWithController:
     (base::WeakPtr<
         remote_cocoa::ImmersiveModeTransparentTitlebarControllerCocoa>)
-        controller;
+        controller NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @end
 
 @implementation ImmersiveModeTransparentTitlebarAccessoryView {
@@ -105,7 +110,10 @@ void SetTransparencyAllowedInFullScreen(NSView* container, bool allowed) {
 - (instancetype)initWithController:
     (base::WeakPtr<
         remote_cocoa::ImmersiveModeTransparentTitlebarControllerCocoa>)
-        controller;
+        controller NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithNibName:(NSNibName)nibNameOrNil
+                         bundle:(NSBundle*)nibBundleOrNil NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @end
 
 @implementation ImmersiveModeTransparentTitlebarViewController {
@@ -118,7 +126,7 @@ void SetTransparencyAllowedInFullScreen(NSView* container, bool allowed) {
     (base::WeakPtr<
         remote_cocoa::ImmersiveModeTransparentTitlebarControllerCocoa>)
         controller {
-  if ((self = [super init])) {
+  if ((self = [super initWithNibName:nil bundle:nil])) {
     _controller = controller;
     _blankSeparatorView = [[NSView alloc] init];
     self.view = [[ImmersiveModeTransparentTitlebarAccessoryView alloc]

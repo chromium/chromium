@@ -24,7 +24,9 @@ REMOTE_COCOA_APP_SHIM_EXPORT
 
 // Initializes with the given delegate and registers for notifications on
 // scroller style changes.
-- (instancetype)initWithDelegate:(ViewsScrollbarBridgeDelegate*)delegate;
+- (instancetype)initWithDelegate:(ViewsScrollbarBridgeDelegate*)delegate
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Sets |delegate_| to nullptr.
 - (void)clearDelegate;

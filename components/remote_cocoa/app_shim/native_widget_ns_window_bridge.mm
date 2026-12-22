@@ -235,6 +235,9 @@ bool IsBackgroundEffectView(NSView* view) {
 // shadow calculated before a translate is applied.
 @interface ModalShowAnimationWithLayer
     : ConstrainedWindowAnimationShow <NSAnimationDelegate>
+- (instancetype)initWithBridgedNativeWidget:
+    (remote_cocoa::NativeWidgetNSWindowBridge*)widget NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithWindow:(NSWindow*)window NS_UNAVAILABLE;
 @end
 
 @implementation ModalShowAnimationWithLayer {

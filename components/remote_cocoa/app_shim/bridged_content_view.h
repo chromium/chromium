@@ -73,7 +73,10 @@ REMOTE_COCOA_APP_SHIM_EXPORT
 
 // Initialize the NSView -> views::View bridge. |viewToHost| must be non-NULL.
 - (instancetype)initWithBridge:(remote_cocoa::NativeWidgetNSWindowBridge*)bridge
-                        bounds:(gfx::Rect)rect;
+                        bounds:(gfx::Rect)rect NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame
+                     tracking:(BOOL)tracking NS_UNAVAILABLE;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 
 // Clear the hosted view. For example, if it is about to be destroyed.
 - (void)clearView;

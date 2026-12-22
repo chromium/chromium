@@ -45,7 +45,8 @@ REMOTE_COCOA_APP_SHIM_EXPORT
 
 // Initialize with the given |parent|.
 - (instancetype)initWithBridgedNativeWidget:
-    (remote_cocoa::NativeWidgetNSWindowBridge*)parent;
+    (remote_cocoa::NativeWidgetNSWindowBridge*)parent NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Notify that the window has been reordered in (or removed from) the window
 // server's screen list. This is a substitute for -[NSWindowDelegate
