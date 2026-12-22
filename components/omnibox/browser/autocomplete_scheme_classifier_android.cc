@@ -16,7 +16,7 @@ FromJniTrait<AutocompleteSchemeClassifier*, JAutocompleteSchemeClassifier>::
   if (!obj) {
     return nullptr;
   }
-  return Java_AutocompleteSchemeClassifier_getNativePtr(env, obj);
+  return obj->getNativePtr(env);
 }
 }  // namespace jni_zero
 

@@ -4,6 +4,8 @@
 
 #include "components/omnibox/browser/autocomplete_match.h"
 
+#include <stdint.h>
+
 #include <string>
 #include <vector>
 
@@ -56,12 +58,13 @@ jclass AutocompleteMatch::GetClazz(JNIEnv* env) {
   return org_chromium_components_omnibox_AutocompleteMatch_clazz(env);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> AutocompleteMatch::GetOrCreateJavaObject(
+jni_zero::ScopedJavaLocalRef<JAutocompleteMatch>
+AutocompleteMatch::GetOrCreateJavaObject(
     JNIEnv* env,
     const TemplateURLService* template_url_service) const {
   // Short circuit if we already built the match.
   if (java_match_)
-    return jni_zero::ScopedJavaLocalRef<jobject>(*java_match_);
+    return jni_zero::ScopedJavaLocalRef<JAutocompleteMatch>(*java_match_);
 
   std::vector<int32_t> contents_class_offsets;
   std::vector<int32_t> contents_class_styles;
@@ -82,13 +85,13 @@ jni_zero::ScopedJavaLocalRef<jobject> AutocompleteMatch::GetOrCreateJavaObject(
   }
 
   std::string post_content_type;
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_post_data;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_post_data;
   if (post_content) {
     post_content_type = post_content->first;
     j_post_data = base::android::ToJavaByteArray(env, post_content->second);
   }
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_clipboard_image_data;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_clipboard_image_data;
   if (search_terms_args.get()) {
     j_clipboard_image_data = base::android::ToJavaByteArray(
         env, search_terms_args->image_thumbnail_content);
@@ -98,7 +101,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AutocompleteMatch::GetOrCreateJavaObject(
 
   std::vector<jni_zero::ScopedJavaLocalRef<JOmniboxAction>> actions_list =
       ToJavaOmniboxActionsList(env, actions);
-  jni_zero::ScopedJavaLocalRef<jobject> j_takeover_action;
+  jni_zero::ScopedJavaLocalRef<JOmniboxAction> j_takeover_action;
   if (takeover_action) {
     j_takeover_action = takeover_action->GetOrCreateJavaObject(env);
   }
@@ -106,7 +109,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AutocompleteMatch::GetOrCreateJavaObject(
   int icon_type = omnibox::SuggestTemplateInfo::IconType::
       SuggestTemplateInfo_IconType_ICON_TYPE_UNSPECIFIED;
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_suggest_template;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_suggest_template;
 
   if (suggest_template.has_value()) {
     icon_type = suggest_template.value().type_icon();
@@ -126,8 +129,8 @@ jni_zero::ScopedJavaLocalRef<jobject> AutocompleteMatch::GetOrCreateJavaObject(
   java_vector_icon_ = &GetVectorIcon(/*is_bookmark=*/false, turl);
   java_bookmark_vector_icon_ = &GetVectorIcon(/*is_bookmark=*/true, turl);
 
-  java_match_ = std::make_unique<ScopedJavaGlobalRef<jobject>>(
-      Java_AutocompleteMatch_build(
+  java_match_ = std::make_unique<ScopedJavaGlobalRef<JAutocompleteMatch>>(
+      AutocompleteMatchJni::build(
           env, reinterpret_cast<intptr_t>(this), static_cast<int>(type),
           temp_subtypes, IsSearchType(type),
           static_cast<int>(GetOmniboxSuggestionKind()), icon_type, transition,
@@ -147,7 +150,7 @@ jni_zero::ScopedJavaLocalRef<jobject> AutocompleteMatch::GetOrCreateJavaObject(
           is_extension_match, VectorIconName(java_vector_icon_),
           VectorIconName(java_bookmark_vector_icon_)));
 
-  return jni_zero::ScopedJavaLocalRef<jobject>(*java_match_);
+  return jni_zero::ScopedJavaLocalRef<JAutocompleteMatch>(*java_match_);
 }
 
 void AutocompleteMatch::UpdateJavaObjectNativeRef() {
@@ -155,8 +158,7 @@ void AutocompleteMatch::UpdateJavaObjectNativeRef() {
     return;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutocompleteMatch_updateNativeObjectRef(
-      env, *java_match_, reinterpret_cast<intptr_t>(this));
+  (*java_match_)->updateNativeObjectRef(env, reinterpret_cast<intptr_t>(this));
 }
 
 void AutocompleteMatch::DestroyJavaObject() {
@@ -166,13 +168,12 @@ void AutocompleteMatch::DestroyJavaObject() {
     return;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AutocompleteMatch_destroy(env, *java_match_);
+  (*java_match_)->destroy(env);
   java_match_.reset();
 }
 
 void AutocompleteMatch::UpdateWithClipboardContent(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_callback) {
+    jni_zero::JavaRef<JRunnable> j_callback) {
   DCHECK(provider) << "No provider available";
   DCHECK(provider->type() == AutocompleteProvider::Type::kClipboard)
       << "Invalid provider type: " << static_cast<int>(provider->type());
@@ -216,21 +217,21 @@ void AutocompleteMatch::UpdateClipboardContent(JNIEnv* env) {
   if (!java_match_)
     return;
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_clipboard_image_data;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_clipboard_image_data;
   if (search_terms_args.get()) {
     j_clipboard_image_data = base::android::ToJavaByteArray(
         env, search_terms_args->image_thumbnail_content);
   }
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_post_data;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_post_data;
   if (post_content) {
     j_post_data = base::android::ToJavaByteArray(env, post_content->second);
   }
 
-  Java_AutocompleteMatch_updateClipboardContent(
-      env, *java_match_, contents, destination_url,
-      post_content ? post_content->first : "", j_post_data,
-      j_clipboard_image_data);
+  (*java_match_)
+      ->updateClipboardContent(env, contents, destination_url,
+                               post_content ? post_content->first : "",
+                               j_post_data, j_clipboard_image_data);
 }
 
 void AutocompleteMatch::UpdateJavaNavigationDetails() {
@@ -244,8 +245,9 @@ void AutocompleteMatch::UpdateJavaNavigationDetails() {
       header_vals.emplace_back(val);
     }
 
-    Java_AutocompleteMatch_updateNavigationDetails(
-        env, *java_match_, destination_url, header_keys, header_vals);
+    (*java_match_)
+        ->updateNavigationDetails(env, destination_url, header_keys,
+                                  header_vals);
   }
 }
 
@@ -260,9 +262,9 @@ void AutocompleteMatch::UpdateJavaDescription() {
       description_class_styles.push_back(description_class_item.style);
     }
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AutocompleteMatch_setDescription(env, *java_match_, description,
-                                          description_class_offsets,
-                                          description_class_styles);
+    (*java_match_)
+        ->setDescription(env, description, description_class_offsets,
+                         description_class_styles);
   }
 }
 

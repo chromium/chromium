@@ -211,7 +211,7 @@ OmniboxActionInSuggest::OmniboxActionInSuggest(
 OmniboxActionInSuggest::~OmniboxActionInSuggest() = default;
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JOmniboxAction>
 OmniboxActionInSuggest::GetOrCreateJavaObject(JNIEnv* env) const {
   if (!j_omnibox_action_) {
     j_omnibox_action_.Reset(BuildOmniboxActionInSuggest(
@@ -219,7 +219,7 @@ OmniboxActionInSuggest::GetOrCreateJavaObject(JNIEnv* env) const {
         strings_.accessibility_hint, template_action.action_type(),
         template_action.action_uri(), tab_id, presentation_mode_));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
+  return jni_zero::ScopedJavaLocalRef<JOmniboxAction>(j_omnibox_action_);
 }
 #endif
 

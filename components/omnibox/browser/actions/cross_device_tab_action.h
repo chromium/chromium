@@ -31,7 +31,7 @@ class CrossDeviceTabAction : public OmniboxAction {
   // `OmniboxLog`.
   OmniboxActionId ActionId() const override;
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<JOmniboxAction> GetOrCreateJavaObject(
       JNIEnv* env) const override;
 #endif
 #if defined(SUPPORT_PEDALS_VECTOR_ICONS)
@@ -45,7 +45,7 @@ class CrossDeviceTabAction : public OmniboxAction {
   const base::Time tab_last_active_time_;
 
 #if BUILDFLAG(IS_ANDROID)
-  mutable jni_zero::ScopedJavaGlobalRef<jobject> j_omnibox_action_;
+  mutable jni_zero::ScopedJavaGlobalRef<JOmniboxAction> j_omnibox_action_;
 #endif
 };
 

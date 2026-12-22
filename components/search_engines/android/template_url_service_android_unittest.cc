@@ -116,8 +116,7 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, RemoveSearchEngine) {
   template_url_service().Add(std::make_unique<TemplateURL>(data));
   ASSERT_TRUE(template_url_service().GetTemplateURLForKeyword(keyword));
 
-  EXPECT_TRUE(
-      template_url_service_android().RemoveSearchEngine(env(), keyword));
+  EXPECT_TRUE(template_url_service_android().RemoveSearchEngine(keyword));
   EXPECT_FALSE(template_url_service().GetTemplateURLForKeyword(keyword));
 }
 
@@ -129,8 +128,8 @@ TEST_F(TemplateUrlServiceAndroidUnitTest,
 
   std::u16string default_keyword = default_provider->keyword();
   // Delete search engine failed since it is the default search engine.
-  EXPECT_FALSE(template_url_service_android().RemoveSearchEngine(
-      env(), default_keyword));
+  EXPECT_FALSE(
+      template_url_service_android().RemoveSearchEngine(default_keyword));
   EXPECT_TRUE(template_url_service().GetTemplateURLForKeyword(default_keyword));
 }
 
@@ -149,7 +148,7 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, EditSearchEngine) {
   const std::string new_url = "http://chromium.org/search/edit_new";
 
   EXPECT_TRUE(template_url_service_android().EditSearchEngine(
-      env(), keyword, new_short_name, new_keyword, new_url));
+      keyword, new_short_name, new_keyword, new_url));
 
   TemplateURL* t_url =
       template_url_service().GetTemplateURLForKeyword(new_keyword);
@@ -168,7 +167,7 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, AddSearchEngine) {
       "http://chromium.org/search?q={searchTerms}";
 
   EXPECT_TRUE(template_url_service_android().AddSearchEngine(
-      env(), short_name, keyword, search_url_user));
+      short_name, keyword, search_url_user));
 
   TemplateURL* t_url = template_url_service().GetTemplateURLForKeyword(keyword);
   ASSERT_TRUE(t_url);
@@ -190,7 +189,7 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, AddSearchEngineFailed_KeywordExists) {
   const std::string search_url = "http://chromium.org/search/add";
 
   EXPECT_FALSE(template_url_service_android().AddSearchEngine(
-      env(), short_name, keyword, search_url));
+      short_name, keyword, search_url));
 }
 
 TEST_F(TemplateUrlServiceAndroidUnitTest,
@@ -212,7 +211,7 @@ TEST_F(TemplateUrlServiceAndroidUnitTest,
   // EditSearchEngine should fail if we try to edit the url of a prepopulated
   // engine.
   EXPECT_FALSE(template_url_service_android().EditSearchEngine(
-      env(), keyword, new_short_name, new_keyword, new_url));
+      keyword, new_short_name, new_keyword, new_url));
 }
 
 TEST_F(TemplateUrlServiceAndroidUnitTest, FilterUserSelectableTemplateUrls) {
@@ -329,8 +328,7 @@ TEST_F(TemplateUrlServiceAndroidUnitTest,
 
 TEST_F(TemplateUrlServiceAndroidUnitTest, CreateSettingsDataProvider) {
   jni_zero::JniUniquePtr<search_engines::SearchEngineSettingsDataProvider>
-      provider =
-          template_url_service_android().CreateSettingsDataProvider(env());
+      provider = template_url_service_android().CreateSettingsDataProvider();
   EXPECT_NE(provider.get(), nullptr);
 }
 
@@ -345,12 +343,12 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, ActivateAndDeactivateSearchEngine) {
       template_url_service().GetTemplateURLForKeyword(keyword)->is_active(),
       TemplateURLData::ActiveStatus::kUnspecified);
 
-  template_url_service_android().ActivateSearchEngine(env(), keyword);
+  template_url_service_android().ActivateSearchEngine(keyword);
   EXPECT_EQ(
       template_url_service().GetTemplateURLForKeyword(keyword)->is_active(),
       TemplateURLData::ActiveStatus::kTrue);
 
-  template_url_service_android().DeactivateSearchEngine(env(), keyword);
+  template_url_service_android().DeactivateSearchEngine(keyword);
   EXPECT_EQ(
       template_url_service().GetTemplateURLForKeyword(keyword)->is_active(),
       TemplateURLData::ActiveStatus::kFalse);
@@ -369,7 +367,7 @@ TEST_F(TemplateUrlServiceAndroidUnitTest, GetDisplayUrl) {
 
   const std::u16string display_url =
       template_url_service_android().GetDisplayUrl(
-          env(), reinterpret_cast<intptr_t>(t_url));
+          reinterpret_cast<intptr_t>(t_url));
 
   EXPECT_EQ(display_url, u"http://chromium.org/search?q=%s");
 }

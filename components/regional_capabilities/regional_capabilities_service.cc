@@ -818,34 +818,20 @@ void RegionalCapabilitiesService::TrySetPersistedCountryId(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JRegionalCapabilitiesService>
 RegionalCapabilitiesService::GetJavaObject() {
   if (!java_ref_) {
-    java_ref_.Reset(Java_RegionalCapabilitiesService_Constructor(
+    java_ref_.Reset(RegionalCapabilitiesServiceJni::New(
         jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<JRegionalCapabilitiesService>(java_ref_);
 }
 
 void RegionalCapabilitiesService::DestroyJavaObject() {
   if (java_ref_) {
-    Java_RegionalCapabilitiesService_destroy(jni_zero::AttachCurrentThread(),
-                                             java_ref_);
+    java_ref_->destroy(jni_zero::AttachCurrentThread());
     java_ref_.Reset();
   }
-}
-
-bool RegionalCapabilitiesService::MayShowLinkedGoogleServicesSetting(
-    JNIEnv* env) {
-  return MayShowLinkedGoogleServicesSetting();
-}
-
-bool RegionalCapabilitiesService::IsInSearchEngineChoiceScreenRegion(
-    JNIEnv* env) {
-  return IsInSearchEngineChoiceScreenRegion();
-}
-bool RegionalCapabilitiesService::IsInEeaCountry(JNIEnv* env) {
-  return IsInEeaCountry();
 }
 #endif
 

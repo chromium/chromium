@@ -16,41 +16,41 @@
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/omnibox/browser/jni_headers/OmniboxActionFactory_jni.h"
 
-jni_zero::ScopedJavaGlobalRef<jobject> BuildCrossDeviceTabAction(
+jni_zero::ScopedJavaGlobalRef<JOmniboxAction> BuildCrossDeviceTabAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint) {
-  return jni_zero::ScopedJavaGlobalRef<jobject>(
-      Java_OmniboxActionFactory_buildCrossDeviceTabAction(env, instance, hint,
-                                                          accessibility_hint));
+  return jni_zero::ScopedJavaGlobalRef<JOmniboxAction>(
+      OmniboxActionFactoryJni::buildCrossDeviceTabAction(env, instance, hint,
+                                                         accessibility_hint));
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxPedal(
+jni_zero::ScopedJavaGlobalRef<JOmniboxAction> BuildOmniboxPedal(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint,
     OmniboxPedalId pedal_id) {
-  return jni_zero::ScopedJavaGlobalRef<jobject>(
-      Java_OmniboxActionFactory_buildOmniboxPedal(
+  return jni_zero::ScopedJavaGlobalRef<JOmniboxAction>(
+      OmniboxActionFactoryJni::buildOmniboxPedal(
           env, instance, hint, accessibility_hint,
           static_cast<int32_t>(pedal_id)));
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject> BuildSiteSearchAction(
+jni_zero::ScopedJavaGlobalRef<JOmniboxAction> BuildSiteSearchAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint,
     const std::u16string& keyword,
     int starter_pack_id) {
-  return jni_zero::ScopedJavaGlobalRef<jobject>(
-      Java_OmniboxActionFactory_buildSiteSearchAction(
+  return jni_zero::ScopedJavaGlobalRef<JOmniboxAction>(
+      OmniboxActionFactoryJni::buildSiteSearchAction(
           env, instance, hint, accessibility_hint, keyword, starter_pack_id));
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
+jni_zero::ScopedJavaGlobalRef<JOmniboxAction> BuildOmniboxActionInSuggest(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
@@ -59,31 +59,31 @@ jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxActionInSuggest(
     const std::string& action_uri,
     int tab_id,
     ActionPresentationMode presentation_mode) {
-  return jni_zero::ScopedJavaGlobalRef<jobject>(
-      Java_OmniboxActionFactory_buildActionInSuggest(
+  return jni_zero::ScopedJavaGlobalRef<JOmniboxAction>(
+      OmniboxActionFactoryJni::buildActionInSuggest(
           env, instance, hint, accessibility_hint, action_type, action_uri,
           tab_id, static_cast<int>(presentation_mode)));
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject> BuildOmniboxLensOverlayAction(
+jni_zero::ScopedJavaGlobalRef<JOmniboxAction> BuildOmniboxLensOverlayAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint) {
-  return jni_zero::ScopedJavaGlobalRef<jobject>(
-      Java_OmniboxActionFactory_buildOmniboxLensOverlayAction(
+  return jni_zero::ScopedJavaGlobalRef<JOmniboxAction>(
+      OmniboxActionFactoryJni::buildOmniboxLensOverlayAction(
           env, instance, hint, accessibility_hint));
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JOmniboxAction>
 BuildOmniboxContextualSearchFulfillmentAction(
     JNIEnv* env,
     intptr_t instance,
     const std::u16string& hint,
     const std::u16string& accessibility_hint,
     const GURL& fulfillment_url) {
-  return jni_zero::ScopedJavaGlobalRef<jobject>(
-      Java_OmniboxActionFactory_buildOmniboxContextualSearchFulfillmentAction(
+  return jni_zero::ScopedJavaGlobalRef<JOmniboxAction>(
+      OmniboxActionFactoryJni::buildOmniboxContextualSearchFulfillmentAction(
           env, instance, hint, accessibility_hint, fulfillment_url));
 }
 

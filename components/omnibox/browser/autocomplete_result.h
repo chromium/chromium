@@ -6,6 +6,7 @@
 #define COMPONENTS_OMNIBOX_BROWSER_AUTOCOMPLETE_RESULT_H_
 
 #include <stddef.h>
+#include <stdint.h>
 
 #include <map>
 #include <optional>
@@ -27,6 +28,7 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/jni_array.h"
+#include "components/omnibox/browser/jni_headers/AutocompleteResult_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -77,7 +79,7 @@ class AutocompleteResult {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a corresponding Java object, creating it if necessary.
   // NOTE: Android specific methods are defined in autocomplete_match_android.cc
-  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<JAutocompleteResult> GetOrCreateJavaObject(
       JNIEnv* env,
       const TemplateURLService* template_url_service) const;
 
@@ -87,7 +89,7 @@ class AutocompleteResult {
 
   // Construct an array of AutocompleteMatch objects arranged in the exact same
   // order as |matches_|.
-  jni_zero::ScopedJavaLocalRef<jobjectArray> BuildJavaMatches(
+  jni_zero::ScopedJavaLocalRef<JArray<JAutocompleteMatch>> BuildJavaMatches(
       JNIEnv* env,
       const TemplateURLService* template_url_service) const;
 
@@ -108,7 +110,7 @@ class AutocompleteResult {
   // bounds of valid AutocompleteResult indices, where every other aspect of the
   // AutocompleteResult is correct.
   bool VerifyCoherency(JNIEnv* env,
-                       jni_zero::JavaRef<jlongArray> matches,
+                       jni_zero::JavaRef<JArray<int64_t>> matches,
                        int32_t match_index,
                        int32_t verification_point);
 #endif
@@ -625,7 +627,7 @@ class AutocompleteResult {
   // for throw away AutocompleteMatch objects, eg. during Classify() or
   // QualifyPartialUrlQuery() calls.
   // See AutocompleteControllerAndroid for more details.
-  mutable jni_zero::ScopedJavaGlobalRef<jobject> java_result_;
+  mutable jni_zero::ScopedJavaGlobalRef<JAutocompleteResult> java_result_;
 #endif
 
   // For LOG debugging.

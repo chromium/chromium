@@ -36,14 +36,14 @@ OmniboxActionId CrossDeviceTabAction::ActionId() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JOmniboxAction>
 CrossDeviceTabAction::GetOrCreateJavaObject(JNIEnv* env) const {
   if (!j_omnibox_action_) {
     j_omnibox_action_.Reset(
         BuildCrossDeviceTabAction(env, reinterpret_cast<intptr_t>(this),
                                   strings_.hint, strings_.accessibility_hint));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
+  return jni_zero::ScopedJavaLocalRef<JOmniboxAction>(j_omnibox_action_);
 }
 #endif
 

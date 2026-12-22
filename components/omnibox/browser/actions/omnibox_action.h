@@ -30,6 +30,7 @@ struct VectorIcon;
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/omnibox/browser/jni_headers/OmniboxAction_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -211,7 +212,7 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
   virtual OmniboxActionId ActionId() const;
 
 #if BUILDFLAG(IS_ANDROID)
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  virtual jni_zero::ScopedJavaLocalRef<JOmniboxAction> GetOrCreateJavaObject(
       JNIEnv* env) const;
 #endif
 
@@ -231,7 +232,7 @@ class OmniboxAction : public base::RefCountedThreadSafe<OmniboxAction> {
   ActionPresentationMode presentation_mode_;
 
 #if BUILDFLAG(IS_ANDROID)
-  mutable jni_zero::ScopedJavaGlobalRef<jobject> j_omnibox_action_;
+  mutable jni_zero::ScopedJavaGlobalRef<JOmniboxAction> j_omnibox_action_;
 #endif
 };
 

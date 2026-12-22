@@ -11,12 +11,12 @@
 #include "components/search_engines/template_url.h"
 #include "third_party/jni_zero/jni_zero.h"
 
-jni_zero::ScopedJavaLocalRef<jobject> CreateTemplateUrlAndroid(
+jni_zero::ScopedJavaLocalRef<JTemplateUrl> CreateTemplateUrlAndroid(
     JNIEnv* env,
     const TemplateURL* template_url);
 
 TemplateURL* ToTemplateURL(JNIEnv* env,
-                           jni_zero::JavaRef<jobject> j_template_url);
+                           jni_zero::JavaRef<JTemplateUrl> j_template_url);
 
 namespace jni_zero {
 template <>

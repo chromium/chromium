@@ -233,7 +233,7 @@ class OmniboxPedal : public OmniboxAction {
   OmniboxActionId ActionId() const override;
 
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaObject(
+  jni_zero::ScopedJavaLocalRef<JOmniboxAction> GetOrCreateJavaObject(
       JNIEnv* env) const override;
 #endif
 

@@ -319,14 +319,14 @@ OmniboxActionId OmniboxPedal::ActionId() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> OmniboxPedal::GetOrCreateJavaObject(
-    JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<JOmniboxAction>
+OmniboxPedal::GetOrCreateJavaObject(JNIEnv* env) const {
   if (!j_omnibox_action_) {
     j_omnibox_action_.Reset(
         BuildOmniboxPedal(env, reinterpret_cast<intptr_t>(this), strings_.hint,
                           strings_.accessibility_hint, PedalId()));
   }
-  return jni_zero::ScopedJavaLocalRef<jobject>(j_omnibox_action_);
+  return jni_zero::ScopedJavaLocalRef<JOmniboxAction>(j_omnibox_action_);
 }
 #endif
 

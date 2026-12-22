@@ -743,7 +743,7 @@ BASE_FEATURE(kOmniboxFuseboxNativeIcons, DISABLED);
 BASE_FEATURE(kOmniboxStatefulAiModeButton, DISABLED);
 
 namespace android {
-static int64_t JNI_OmniboxFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_OmniboxFeatureMap_GetNativeMap() {
   static const base::Feature* const kFeaturesExposedToJava[] = {
       &kDiagnostics,
       &kForceAndroidRealbox,

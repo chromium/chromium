@@ -88,8 +88,7 @@ OmniboxAction::OmniboxAction(LabelStrings strings,
 OmniboxAction::~OmniboxAction() {
 #if BUILDFLAG(IS_ANDROID)
   if (j_omnibox_action_) {
-    Java_OmniboxAction_destroy(jni_zero::AttachCurrentThread(),
-                               j_omnibox_action_);
+    j_omnibox_action_->destroy(jni_zero::AttachCurrentThread());
     j_omnibox_action_.Reset();
   }
 #endif
@@ -135,8 +134,8 @@ OmniboxActionId OmniboxAction::ActionId() const {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> OmniboxAction::GetOrCreateJavaObject(
-    JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<JOmniboxAction>
+OmniboxAction::GetOrCreateJavaObject(JNIEnv* env) const {
   LOG(WARNING)
       << "This implementation does not have a java counterpart. ActionId: "
       << static_cast<int>(ActionId());

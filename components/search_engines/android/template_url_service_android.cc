@@ -109,23 +109,23 @@ TemplateUrlServiceAndroid::TemplateUrlServiceAndroid(
 
 TemplateUrlServiceAndroid::~TemplateUrlServiceAndroid() {
   if (java_ref_) {
-    Java_TemplateUrlService_clearNativePtr(jni_zero::AttachCurrentThread(),
-                                           java_ref_);
+    java_ref_->clearNativePtr(jni_zero::AttachCurrentThread());
     java_ref_.Reset();
   }
   template_url_service_->RemoveObserver(this);
 }
 
-ScopedJavaLocalRef<jobject> TemplateUrlServiceAndroid::GetJavaObject() {
+ScopedJavaLocalRef<JTemplateUrlService>
+TemplateUrlServiceAndroid::GetJavaObject() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_ref_) {
     java_ref_.Reset(
-        Java_TemplateUrlService_create(env, reinterpret_cast<intptr_t>(this)));
+        TemplateUrlServiceJni::create(env, reinterpret_cast<intptr_t>(this)));
   }
-  return ScopedJavaLocalRef<jobject>(java_ref_);
+  return ScopedJavaLocalRef<JTemplateUrlService>(java_ref_);
 }
 
-void TemplateUrlServiceAndroid::Load(JNIEnv* env) {
+void TemplateUrlServiceAndroid::Load() {
   template_url_service_->Load();
 }
 
@@ -142,15 +142,15 @@ void TemplateUrlServiceAndroid::SetUserSelectedDefaultSearchProvider(
       static_cast<search_engines::ChoiceMadeLocation>(choice_made_location));
 }
 
-bool TemplateUrlServiceAndroid::IsLoaded(JNIEnv* env) const {
+bool TemplateUrlServiceAndroid::IsLoaded() const {
   return template_url_service_->loaded();
 }
 
-bool TemplateUrlServiceAndroid::IsDefaultSearchManaged(JNIEnv* env) {
+bool TemplateUrlServiceAndroid::IsDefaultSearchManaged() {
   return template_url_service_->is_default_search_managed();
 }
 
-bool TemplateUrlServiceAndroid::IsSearchByImageAvailable(JNIEnv* env) {
+bool TemplateUrlServiceAndroid::IsSearchByImageAvailable() {
   const TemplateURL* default_search_provider =
       template_url_service_->GetDefaultSearchProvider();
   return default_search_provider &&
@@ -158,7 +158,7 @@ bool TemplateUrlServiceAndroid::IsSearchByImageAvailable(JNIEnv* env) {
              template_url_service_->search_terms_data());
 }
 
-bool TemplateUrlServiceAndroid::DoesDefaultSearchEngineHaveLogo(JNIEnv* env) {
+bool TemplateUrlServiceAndroid::DoesDefaultSearchEngineHaveLogo() {
   // |kSearchProviderLogoURL| applies to all search engines (Google or
   // third-party).
   if (base::CommandLine::ForCurrentProcess()->HasSwitch(
@@ -167,7 +167,7 @@ bool TemplateUrlServiceAndroid::DoesDefaultSearchEngineHaveLogo(JNIEnv* env) {
   }
 
   // Google always has a logo.
-  if (IsDefaultSearchEngineGoogle(env)) {
+  if (IsDefaultSearchEngineGoogle()) {
     return true;
   }
 
@@ -182,10 +182,6 @@ bool TemplateUrlServiceAndroid::DoesDefaultSearchEngineHaveLogo(JNIEnv* env) {
   return default_search_provider &&
          (default_search_provider->doodle_url().is_valid() ||
           default_search_provider->logo_url().is_valid());
-}
-
-bool TemplateUrlServiceAndroid::IsDefaultSearchEngineGoogle(JNIEnv* env) {
-  return IsDefaultSearchEngineGoogle();
 }
 
 bool TemplateUrlServiceAndroid::IsSearchResultsPageFromDefaultSearchProvider(
@@ -209,14 +205,14 @@ void TemplateUrlServiceAndroid::OnTemplateURLServiceLoaded() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_ref_)
     return;
-  Java_TemplateUrlService_templateUrlServiceLoaded(env, java_ref_);
+  java_ref_->templateUrlServiceLoaded(env);
 }
 
 void TemplateUrlServiceAndroid::OnTemplateURLServiceChanged() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (!java_ref_)
     return;
-  Java_TemplateUrlService_onTemplateURLServiceChanged(env, java_ref_);
+  java_ref_->onTemplateURLServiceChanged(env);
 }
 
 ScopedJavaLocalRef<jstring> TemplateUrlServiceAndroid::GetUrlForSearchQuery(
@@ -271,9 +267,9 @@ ScopedJavaLocalRef<jstring> TemplateUrlServiceAndroid::GetSearchQueryForUrl(
   return base::android::ConvertUTF16ToJavaString(env, query);
 }
 
-ScopedJavaLocalRef<jobject>
-TemplateUrlServiceAndroid::GetUrlForVoiceSearchQuery(JNIEnv* env,
-                                                     JavaRef<jstring> jquery) {
+ScopedJavaLocalRef<JGURL> TemplateUrlServiceAndroid::GetUrlForVoiceSearchQuery(
+    JNIEnv* env,
+    JavaRef<jstring> jquery) {
   std::u16string query(base::android::ConvertJavaStringToUTF16(env, jquery));
 
   if (!query.empty()) {
@@ -286,9 +282,9 @@ TemplateUrlServiceAndroid::GetUrlForVoiceSearchQuery(JNIEnv* env,
   return url::GURLAndroid::EmptyGURL(env);
 }
 
-ScopedJavaLocalRef<jobject> TemplateUrlServiceAndroid::GetComposeplateUrl(
+ScopedJavaLocalRef<JGURL> TemplateUrlServiceAndroid::GetComposeplateUrl(
     JNIEnv* env,
-    JavaRef<jobject> obj) {
+    JavaRef<JTemplateUrlService> obj) {
   if (!IsDefaultSearchEngineGoogle()) {
     return nullptr;
   }
@@ -309,7 +305,7 @@ GURL TemplateUrlServiceAndroid::ExpandUrlTemplate(
   return template_url_service_->ExpandUrlTemplate(url_template, query);
 }
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JGURL>
 TemplateUrlServiceAndroid::GetUrlForContextualSearchQuery(
     JNIEnv* env,
     JavaRef<jstring> jquery,
@@ -344,7 +340,8 @@ TemplateUrlServiceAndroid::GetUrlForContextualSearchQuery(
   return url::GURLAndroid::EmptyGURL(env);
 }
 
-ScopedJavaLocalRef<jobject> TemplateUrlServiceAndroid::GetTemplateUrlForKeyword(
+ScopedJavaLocalRef<JTemplateUrl>
+TemplateUrlServiceAndroid::GetTemplateUrlForKeyword(
     JNIEnv* env,
     const std::u16string& keyword) {
   TemplateURL* template_url =
@@ -386,7 +383,6 @@ int TemplateUrlServiceAndroid::GetSearchEngineTypeFromTemplateUrl(
 }
 
 std::u16string TemplateUrlServiceAndroid::GetFullNameFromTemplateUrl(
-    JNIEnv* env,
     const std::u16string& keyword) {
   TemplateURL* template_url =
       template_url_service_->GetTemplateURLForKeyword(keyword);
@@ -440,7 +436,6 @@ bool TemplateUrlServiceAndroid::SetPlayAPISearchEngine(
 }
 
 bool TemplateUrlServiceAndroid::RemoveSearchEngine(
-    JNIEnv* env,
     const std::u16string& keyword) {
   TemplateURL* template_url =
       template_url_service_->GetTemplateURLForKeyword(keyword);
@@ -457,7 +452,6 @@ bool TemplateUrlServiceAndroid::RemoveSearchEngine(
 }
 
 bool TemplateUrlServiceAndroid::EditSearchEngine(
-    JNIEnv* env,
     const std::u16string& keyword,
     const std::u16string& short_name,
     const std::u16string& new_keyword,
@@ -485,7 +479,6 @@ bool TemplateUrlServiceAndroid::EditSearchEngine(
 }
 
 bool TemplateUrlServiceAndroid::AddSearchEngine(
-    JNIEnv* env,
     const std::u16string& short_name,
     const std::u16string& keyword,
     const std::string& display_url) {
@@ -516,20 +509,17 @@ bool TemplateUrlServiceAndroid::AddSearchEngine(
 }
 
 bool TemplateUrlServiceAndroid::IsSearchEngineNameValid(
-    JNIEnv* env,
     const std::u16string& name) {
   return IsSearchEngineNameValidToUse(name);
 }
 
 bool TemplateUrlServiceAndroid::IsSearchEngineKeywordValidToAdd(
-    JNIEnv* env,
     const std::u16string& new_keyword) {
   return IsSearchEngineKeywordValidToUse(new_keyword, template_url_service_,
                                          /*existing_url=*/nullptr);
 }
 
 bool TemplateUrlServiceAndroid::IsSearchEngineKeywordValidToEdit(
-    JNIEnv* env,
     const std::u16string& new_keyword,
     const std::u16string& current_keyword) {
   const TemplateURL* existing_url =
@@ -539,14 +529,12 @@ bool TemplateUrlServiceAndroid::IsSearchEngineKeywordValidToEdit(
 }
 
 bool TemplateUrlServiceAndroid::IsSearchEngineUrlValidToAdd(
-    JNIEnv* env,
     const std::string& new_url) {
   return IsSearchEngineURLValidToUse(new_url, template_url_service_,
                                      /*existing_url=*/nullptr);
 }
 
 bool TemplateUrlServiceAndroid::IsSearchEngineUrlValidToEdit(
-    JNIEnv* env,
     const std::string& new_url,
     const std::u16string& current_keyword) {
   const TemplateURL* existing_url =
@@ -625,26 +613,26 @@ TemplateUrlServiceAndroid::FilterUserSelectableTemplateUrls(
 
 void TemplateUrlServiceAndroid::GetTemplateUrls(
     JNIEnv* env,
-    JavaRef<jobject> template_url_list_obj) {
+    JavaRef<JList<JTemplateUrl>> template_url_list_obj) {
   auto template_urls = FilterUserSelectableTemplateUrls(
       template_url_service_->GetTemplateURLs(),
       template_url_service_->GetDefaultSearchProvider());
 
   for (TemplateURL* template_url : template_urls) {
-    Java_TemplateUrlService_addTemplateUrlToList(
+    TemplateUrlServiceJni::addTemplateUrlToList(
         env, template_url_list_obj,
         CreateTemplateUrlAndroid(env, template_url));
   }
 }
 
 jni_zero::JniUniquePtr<search_engines::SearchEngineSettingsDataProvider>
-TemplateUrlServiceAndroid::CreateSettingsDataProvider(JNIEnv* env) {
+TemplateUrlServiceAndroid::CreateSettingsDataProvider() {
   return jni_zero::MakeUnique(
       template_url_service_->CreateSearchEngineSettingsDataProvider());
 }
 
-ScopedJavaLocalRef<jobject> TemplateUrlServiceAndroid::GetDefaultSearchEngine(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JTemplateUrl>
+TemplateUrlServiceAndroid::GetDefaultSearchEngine(JNIEnv* env) {
   const TemplateURL* default_search_provider =
       template_url_service_->GetDefaultSearchProvider();
   if (default_search_provider == nullptr) {
@@ -653,7 +641,7 @@ ScopedJavaLocalRef<jobject> TemplateUrlServiceAndroid::GetDefaultSearchEngine(
   return CreateTemplateUrlAndroid(env, default_search_provider);
 }
 
-ScopedJavaLocalRef<jobjectArray>
+ScopedJavaLocalRef<JArray<jstring>>
 TemplateUrlServiceAndroid::GetImageUrlAndPostContent(JNIEnv* env) {
   const TemplateURL* template_url =
       template_url_service_->GetDefaultSearchProvider();
@@ -670,7 +658,6 @@ TemplateUrlServiceAndroid::GetImageUrlAndPostContent(JNIEnv* env) {
 }
 
 void TemplateUrlServiceAndroid::ActivateSearchEngine(
-    JNIEnv* env,
     const std::u16string& keyword) {
   TemplateURL* turl = template_url_service_->GetTemplateURLForKeyword(keyword);
   if (turl) {
@@ -679,7 +666,6 @@ void TemplateUrlServiceAndroid::ActivateSearchEngine(
 }
 
 void TemplateUrlServiceAndroid::DeactivateSearchEngine(
-    JNIEnv* env,
     const std::u16string& keyword) {
   TemplateURL* turl = template_url_service_->GetTemplateURLForKeyword(keyword);
   if (turl) {
@@ -688,7 +674,6 @@ void TemplateUrlServiceAndroid::DeactivateSearchEngine(
 }
 
 std::u16string TemplateUrlServiceAndroid::GetDisplayUrl(
-    JNIEnv* env,
     int64_t template_url_ptr) {
   TemplateURL* template_url = reinterpret_cast<TemplateURL*>(template_url_ptr);
   return template_url->url_ref().DisplayURL(

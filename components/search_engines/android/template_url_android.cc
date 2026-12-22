@@ -32,12 +32,11 @@ TemplateURL* ToTemplateURL(int64_t j_template_url) {
   return reinterpret_cast<TemplateURL*>(j_template_url);
 }
 
-TemplateURL* ToTemplateURL(JNIEnv* env, JavaRef<jobject> j_template_url) {
+TemplateURL* ToTemplateURL(JNIEnv* env, JavaRef<JTemplateUrl> j_template_url) {
   if (!j_template_url) {
     return nullptr;
   }
-  return reinterpret_cast<TemplateURL*>(
-      Java_TemplateUrl_getNativePtr(env, j_template_url));
+  return reinterpret_cast<TemplateURL*>(j_template_url->getNativePtr(env));
 }
 
 static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetShortName(
@@ -55,7 +54,7 @@ static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetKeyword(
   return base::android::ConvertUTF16ToJavaString(env, template_url->keyword());
 }
 
-static ScopedJavaLocalRef<jobject> JNI_TemplateUrl_GetFaviconURL(
+static ScopedJavaLocalRef<JGURL> JNI_TemplateUrl_GetFaviconURL(
     JNIEnv* env,
     int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
@@ -64,7 +63,6 @@ static ScopedJavaLocalRef<jobject> JNI_TemplateUrl_GetFaviconURL(
 }
 
 static bool JNI_TemplateUrl_IsPrepopulatedOrProgramProvided(
-    JNIEnv* env,
     int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   return template_url->prepopulate_id() > 0 ||
@@ -72,7 +70,6 @@ static bool JNI_TemplateUrl_IsPrepopulatedOrProgramProvided(
 }
 
 static bool JNI_TemplateUrl_IsPrepopulatedOrDefaultProviderByPolicy(
-    JNIEnv* env,
     int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   return template_url->prepopulate_id() > 0 ||
@@ -80,35 +77,31 @@ static bool JNI_TemplateUrl_IsPrepopulatedOrDefaultProviderByPolicy(
          template_url->CreatedByRegulatoryProgram();
 }
 
-static int64_t JNI_TemplateUrl_GetLastVisitedTime(JNIEnv* env,
-                                                  int64_t template_url_ptr) {
+static int64_t JNI_TemplateUrl_GetLastVisitedTime(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   return template_url->last_visited().InMillisecondsSinceUnixEpoch();
 }
 
-static int32_t JNI_TemplateUrl_GetPrepopulatedId(JNIEnv* env,
-                                                 int64_t template_url_ptr) {
+static int32_t JNI_TemplateUrl_GetPrepopulatedId(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   return template_url->prepopulate_id();
 }
 
-static int32_t JNI_TemplateUrl_GetStarterPackId(JNIEnv* env,
-                                                int64_t template_url_ptr) {
+static int32_t JNI_TemplateUrl_GetStarterPackId(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   return static_cast<int>(template_url->starter_pack_id());
 }
 
 static bool JNI_TemplateUrl_RequiresRemovalConfirmation(
-    JNIEnv* env,
     int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   return template_url->RequiresRemovalConfirmation();
 }
 
-ScopedJavaLocalRef<jobject> CreateTemplateUrlAndroid(
+ScopedJavaLocalRef<JTemplateUrl> CreateTemplateUrlAndroid(
     JNIEnv* env,
     const TemplateURL* template_url) {
-  return Java_TemplateUrl_create(env, reinterpret_cast<intptr_t>(template_url));
+  return TemplateUrlJni::create(env, reinterpret_cast<intptr_t>(template_url));
 }
 
 static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetURL(
@@ -127,7 +120,6 @@ static ScopedJavaLocalRef<jstring> JNI_TemplateUrl_GetNewTabURL(
 }
 
 static std::string JNI_TemplateUrl_GetProvidingExtensionId(
-    JNIEnv* env,
     int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   if (template_url->type() != TemplateURL::NORMAL_CONTROLLED_BY_EXTENSION &&
@@ -137,12 +129,12 @@ static std::string JNI_TemplateUrl_GetProvidingExtensionId(
   return template_url->GetExtensionId();
 }
 
-static int64_t JNI_TemplateUrl_GetId(JNIEnv* env, int64_t template_url_ptr) {
+static int64_t JNI_TemplateUrl_GetId(int64_t template_url_ptr) {
   TemplateURL* template_url = ToTemplateURL(template_url_ptr);
   return template_url->id().value();
 }
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
 JNI_TemplateUrl_GetBuiltInSearchEngineIcon(JNIEnv* env,
                                            int64_t template_url_ptr) {
 #if BUILDFLAG(ENABLE_BUILTIN_SEARCH_PROVIDER_ASSETS)

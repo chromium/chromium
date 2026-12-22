@@ -16,6 +16,7 @@
 #include "components/regional_capabilities/program_settings.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/regional_capabilities/android/jni_headers/RegionalCapabilitiesService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -252,18 +253,10 @@ class RegionalCapabilitiesService : public KeyedService {
 #if BUILDFLAG(IS_ANDROID)
   // Returns a reference to the Java-side `RegionalCapabilitiesService`, lazily
   // creating it if needed.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JRegionalCapabilitiesService> GetJavaObject();
 
   // If the Java-side service has been created, commands it to destroy itself.
   void DestroyJavaObject();
-
-  // See `MayShowLinkedGoogleServicesSetting()`.
-  bool MayShowLinkedGoogleServicesSetting(JNIEnv* env);
-
-  // See `IsInSearchEngineChoiceScreenRegion()`.
-  bool IsInSearchEngineChoiceScreenRegion(JNIEnv* env);
-  // See `IsInEeaCountry()`.
-  bool IsInEeaCountry(JNIEnv* env);
 #endif
   // -- JNI Interface End ----------------------------------------------------
 
@@ -296,7 +289,7 @@ class RegionalCapabilitiesService : public KeyedService {
 
 #if BUILDFLAG(IS_ANDROID)
   // Corresponding Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JRegionalCapabilitiesService> java_ref_;
 #endif
 
   base::WeakPtrFactory<RegionalCapabilitiesService> weak_ptr_factory_{this};

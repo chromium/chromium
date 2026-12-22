@@ -408,7 +408,7 @@ void SearchEngineSettingsDataProvider::MaybeRecordSettingsPageLoadMetrics(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JPrepopulatedAndRecentlyVisitedTemplateURLs>
 SearchEngineSettingsDataProvider::GetPrepopulatedAndRecentlyVisitedTemplateURLs(
     JNIEnv* env) const {
   CHECK(base::FeatureList::IsEnabled(switches::kSearchSettingsUpdateV2));
@@ -426,7 +426,7 @@ SearchEngineSettingsDataProvider::GetPrepopulatedAndRecentlyVisitedTemplateURLs(
     recently_visited_urls.push_back(turl.get());
   }
 
-  return Java_PrepopulatedAndRecentlyVisitedTemplateURLs_create(
+  return PrepopulatedAndRecentlyVisitedTemplateURLsJni::create(
       env, prepopulated_urls, recently_visited_urls);
 }
 
@@ -456,7 +456,7 @@ SearchEngineSettingsDataProvider::GetTemplateUrlsByCategory(
 
 void SearchEngineSettingsDataProvider::MaybeRecordSettingsPageLoadMetrics(
     JNIEnv* env,
-    jni_zero::JavaRef<jlongArray> j_engine_ids) {
+    jni_zero::JavaRef<JArray<int64_t>> j_engine_ids) {
   if (has_recorded_metrics_) {
     return;
   }
