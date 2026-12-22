@@ -11,9 +11,10 @@ interface PendingJourney {
   journey: LatencyJourney;
   tabId: number;
   userInputInProgress: boolean;
-  // Whether this journey is waiting on a presentation-time request, rather
-  // than waiting for the document to be visible and have focus.
-  observingFrame: boolean;
+  // The `ReadyFrame` that this journey last started watching, or null before
+  // it has watched one. While it matches `readyFrame_`, the journey is
+  // observing a frame.
+  readyFrame: ReadyFrame|null;
 }
 
 // The first frame that showed the input ready, i.e. focused for `tabId` while
@@ -55,11 +56,6 @@ export class LatencyJourneyRecorder {
   // the startup's does.
   private readyFrame_: ReadyFrame|null = null;
 
-  // Incremented whenever in-flight frame observations are invalidated (on hide,
-  // blur, tab switch, or journey drop) so stale `requestPresentationTime()`
-  // promises, including requests left queued while hidden, are ignored.
-  private frameEpoch_: number = 0;
-
   // Whether the document has focus, from the window's `focus` and `blur`
   // events. Not `document.hasFocus()`, which also needs the page to be active:
   // the browser activates the page over another channel than it focuses it,
@@ -98,6 +94,9 @@ export class LatencyJourneyRecorder {
       this.forgetReadyFrame_();
     }
     this.focusedTabId_ = focusedTabId;
+    if (this.focusedTabId_ === null) {
+      return;
+    }
     if (state.latencyJourney === null) {
       // Focus can reach the document before the state that focuses the input.
       // Then this state's frame is the first to show the input ready.
@@ -108,7 +107,7 @@ export class LatencyJourneyRecorder {
       journey: state.latencyJourney,
       tabId: state.tabId,
       userInputInProgress: state.userInputInProgress,
-      observingFrame: false,
+      readyFrame: null,
     };
     if (this.isDocumentVisibleAndFocused_()) {
       this.observePendingJourney_(this.requestNextPresentationTime_());
@@ -160,7 +159,8 @@ export class LatencyJourneyRecorder {
 
   /**
    * Keeps the ready frame when the input is ready, and starts observing the
-   * next frame for `pendingJourney_` if it isn't already observing one.
+   * next frame for `pendingJourney_` if it isn't already watching
+   * `readyFrame_`.
    */
   private observePendingJourney_(statePresentationTime?: Promise<bigint|null>) {
     if (!this.isDocumentVisibleAndFocused_()) {
@@ -168,15 +168,15 @@ export class LatencyJourneyRecorder {
     }
     this.keepReadyFrameIfReady_(statePresentationTime);
     const pending = this.pendingJourney_;
-    if (pending === null || pending.observingFrame) {
+    const readyFrame = this.readyFrame_;
+    if (pending === null || readyFrame === null ||
+        pending.readyFrame === readyFrame) {
       return;
     }
-    pending.observingFrame = true;
-    const epoch = ++this.frameEpoch_;
-    const readyFrame = this.readyFrame_;
-    const presentationTime = statePresentationTime ??
-        readyFrame?.presentationTime ?? this.requestNextPresentationTime_();
-    this.reportWhenPresented_(pending, epoch, presentationTime, readyFrame);
+    pending.readyFrame = readyFrame;
+    const presentationTime =
+        statePresentationTime ?? readyFrame.presentationTime;
+    this.reportWhenPresented_(pending, presentationTime, readyFrame);
   }
 
   /**
@@ -196,22 +196,18 @@ export class LatencyJourneyRecorder {
 
   private forgetReadyFrame_() {
     this.readyFrame_ = null;
-    this.frameEpoch_++;
-    if (this.pendingJourney_?.observingFrame) {
-      this.pendingJourney_.observingFrame = false;
-    }
   }
 
   private dropPendingJourney_() {
-    if (this.pendingJourney_ === null) {
+    const pending = this.pendingJourney_;
+    if (pending === null) {
       return;
     }
-    if (this.pendingJourney_.observingFrame) {
+    if (this.readyFrame_ !== null && pending.readyFrame === this.readyFrame_) {
       // Marks in traces why the journey got no time.
       performance.mark('LatencyJourneyRecorder::reportWhenPresented_:NotReady');
     }
     this.pendingJourney_ = null;
-    this.frameEpoch_++;
   }
 
   /**
@@ -238,20 +234,19 @@ export class LatencyJourneyRecorder {
   /**
    * Reports `pending.journey` to the browser with `presentationTime`. If that
    * frame gives no time, the journey ends with `readyFrame` instead. If
-   * `frameEpoch_` advances or `pending` is dropped before a frame resolves,
-   * this call returns without reporting.
+   * `readyFrame` is no longer `readyFrame_` or `pending` is dropped before a
+   * frame resolves, this call returns without reporting.
    */
   private async reportWhenPresented_(
-      pending: PendingJourney, epoch: number,
-      presentationTime: Promise<bigint|null>, readyFrame: ReadyFrame|null) {
+      pending: PendingJourney, presentationTime: Promise<bigint|null>,
+      readyFrame: ReadyFrame) {
     let time = await presentationTime;
-    if (epoch !== this.frameEpoch_ || pending !== this.pendingJourney_) {
+    if (readyFrame !== this.readyFrame_ || pending !== this.pendingJourney_) {
       return;
     }
-    if (time === null && readyFrame !== null &&
-        readyFrame.presentationTime !== presentationTime) {
+    if (time === null && readyFrame.presentationTime !== presentationTime) {
       time = await readyFrame.presentationTime;
-      if (epoch !== this.frameEpoch_ || pending !== this.pendingJourney_) {
+      if (readyFrame !== this.readyFrame_ || pending !== this.pendingJourney_) {
         return;
       }
     }
