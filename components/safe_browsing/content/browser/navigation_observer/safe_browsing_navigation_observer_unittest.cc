@@ -15,7 +15,9 @@
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "content/public/browser/global_routing_id.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/fake_service_worker_context.h"
 #include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/navigation_simulator.h"
@@ -24,6 +26,7 @@
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/page_transition_types.h"
 
 namespace safe_browsing {
 
@@ -1421,6 +1424,113 @@ TEST_F(SBNavigationObserverTest, RemoveSafeBrowsingAllowlistDomains) {
   EXPECT_TRUE(referrer_chain.Get(0).is_url_removed_by_policy());
   EXPECT_TRUE(referrer_chain.Get(1).is_url_removed_by_policy());
   EXPECT_FALSE(referrer_chain.Get(2).is_url_removed_by_policy());
+}
+
+// Regression test for b/568560137. Verifies that renderer-initiated
+// same-document navigations neither consume nor inherit the WebContents-level
+// user gesture (while still preserving attribution from their own
+// NavigationHandle user gesture), and that a subsequent cross-document
+// navigation still inherits and consumes the preserved gesture.
+TEST_F(SBNavigationObserverTest,
+       SameDocumentNavigationDoesNotConsumeUserGesture) {
+  navigation_observer_manager_->RecordUserGestureForWebContents(web_contents());
+  EXPECT_TRUE(navigation_observer_manager_->HasUserGesture(web_contents()));
+
+  // A renderer-initiated same-document navigation without its own user gesture
+  // must neither consume the WebContents-level gesture nor inherit it.
+  auto unactivated_same_doc =
+      content::NavigationSimulator::CreateRendererInitiated(
+          GURL("http://foo/0/next"), main_rfh());
+  unactivated_same_doc->SetHasUserGesture(false);
+  unactivated_same_doc->CommitSameDocument();
+  EXPECT_TRUE(navigation_observer_manager_->HasUserGesture(web_contents()));
+  ASSERT_GE(navigation_event_list()->NavigationEventsSize(), 1U);
+  EXPECT_EQ(ReferrerChainEntry::RENDERER_INITIATED_WITHOUT_USER_GESTURE,
+            navigation_event_list()
+                ->GetNavigationEvent(
+                    navigation_event_list()->NavigationEventsSize() - 1)
+                ->navigation_initiation);
+
+  // A renderer-initiated same-document navigation that carries its own user
+  // gesture is still attributed as user-initiated while preserving the
+  // WebContents-level gesture. Use MockNavigationHandle because
+  // NavigationSimulator::CommitSameDocument() does not forward
+  // started_with_transient_activation in TestRenderFrameHost.
+  testing::NiceMock<content::MockNavigationHandle> activated_same_doc(
+      GURL("http://foo/0/activated"), main_rfh());
+  activated_same_doc.set_is_same_document(true);
+  activated_same_doc.set_is_renderer_initiated(true);
+  activated_same_doc.set_page_transition(ui::PAGE_TRANSITION_LINK);
+  activated_same_doc.set_has_committed(true);
+  ON_CALL(activated_same_doc, HasUserGesture())
+      .WillByDefault(testing::Return(true));
+  content::WebContentsObserver* observer = navigation_observer_.get();
+  observer->DidStartNavigation(&activated_same_doc);
+  EXPECT_TRUE(navigation_observer_manager_->HasUserGesture(web_contents()));
+  NavigationEvent* pending_activated =
+      navigation_event_list()->FindPendingNavigationEvent(
+          GURL("http://foo/0/activated"));
+  ASSERT_NE(nullptr, pending_activated);
+  EXPECT_EQ(ReferrerChainEntry::RENDERER_INITIATED_WITH_USER_GESTURE,
+            pending_activated->navigation_initiation);
+  observer->DidFinishNavigation(&activated_same_doc);
+
+  // A fragment-only same-document navigation also preserves the gesture.
+  content::NavigationSimulator::CreateRendererInitiated(
+      GURL("http://foo/0/next#clicked"), main_rfh())
+      ->CommitSameDocument();
+  EXPECT_TRUE(navigation_observer_manager_->HasUserGesture(web_contents()));
+
+  // A subsequent cross-document navigation still uses and consumes the
+  // preserved WebContents-level gesture.
+  auto cross_doc = content::NavigationSimulator::CreateRendererInitiated(
+      GURL("http://foo/1"), main_rfh());
+  cross_doc->SetHasUserGesture(false);
+  cross_doc->Commit();
+  EXPECT_FALSE(navigation_observer_manager_->HasUserGesture(web_contents()));
+  EXPECT_FALSE(
+      navigation_observer_manager_->HasUnexpiredUserGesture(web_contents()));
+  EXPECT_EQ(ReferrerChainEntry::RENDERER_INITIATED_WITH_USER_GESTURE,
+            navigation_event_list()
+                ->GetNavigationEvent(
+                    navigation_event_list()->NavigationEventsSize() - 1)
+                ->navigation_initiation);
+}
+
+// Verifies that browser-initiated same-document navigations consume both the
+// synthetic WebContents-level gesture recorded by OnUserInteraction() in
+// DidStartNavigation() and any pre-existing recorded gesture.
+TEST_F(SBNavigationObserverTest,
+       BrowserInitiatedSameDocumentNavigationConsumesUserGesture) {
+  EXPECT_FALSE(navigation_observer_manager_->HasUserGesture(web_contents()));
+
+  // Starting from no gesture: DidStartNavigation() calls OnUserInteraction()
+  // for browser-initiated navigations, and OnUserGestureConsumed() clears it.
+  auto browser_same_doc = content::NavigationSimulator::CreateBrowserInitiated(
+      GURL("http://foo/0#anchor"), web_contents());
+  browser_same_doc->Start();
+  EXPECT_TRUE(browser_same_doc->GetNavigationHandle()->IsSameDocument());
+  browser_same_doc->Commit();
+
+  EXPECT_FALSE(navigation_observer_manager_->HasUserGesture(web_contents()));
+  EXPECT_FALSE(
+      navigation_observer_manager_->HasUnexpiredUserGesture(web_contents()));
+
+  // Starting from a pre-existing gesture: it is also consumed.
+  navigation_observer_manager_->RecordUserGestureForWebContents(web_contents());
+  EXPECT_TRUE(navigation_observer_manager_->HasUserGesture(web_contents()));
+
+  auto browser_same_doc_with_gesture =
+      content::NavigationSimulator::CreateBrowserInitiated(
+          GURL("http://foo/0#anchor2"), web_contents());
+  browser_same_doc_with_gesture->Start();
+  EXPECT_TRUE(
+      browser_same_doc_with_gesture->GetNavigationHandle()->IsSameDocument());
+  browser_same_doc_with_gesture->Commit();
+
+  EXPECT_FALSE(navigation_observer_manager_->HasUserGesture(web_contents()));
+  EXPECT_FALSE(
+      navigation_observer_manager_->HasUnexpiredUserGesture(web_contents()));
 }
 
 }  // namespace safe_browsing

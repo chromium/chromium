@@ -5,9 +5,11 @@
 #include "components/safe_browsing/content/browser/navigation_observer/safe_browsing_navigation_observer.h"
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
@@ -36,6 +38,8 @@
 #include "content/public/browser/download_manager.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
@@ -431,6 +435,7 @@ class SBNavigationObserverBrowserTest : public InProcessBrowserTest {
                                           bool target_top,
                                           bool open_in_new_tab,
                                           bool push_state_on_click,
+                                          bool consume_user_gesture,
                                           ReferrerChain* out_referrer_chain) {
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), main_frame_url));
     ASSERT_TRUE(
@@ -446,9 +451,7 @@ class SBNavigationObserverBrowserTest : public InProcessBrowserTest {
     if (push_state_on_click) {
       // Simulate a click handler that first performs a same-document state
       // update (e.g. analytics/routing pushState), which triggers
-      // DidStartNavigation and consumes the single WebContents-level user
-      // gesture in SafeBrowsingNavigationObserverManager while Blink's
-      // transient user activation remains active.
+      // DidStartNavigation before the download navigation starts.
       ASSERT_TRUE(content::ExecJs(
           subframe,
           "const link = document.getElementById('iframe_direct_download');"
@@ -504,7 +507,52 @@ class SBNavigationObserverBrowserTest : public InProcessBrowserTest {
             content::EXECUTE_SCRIPT_NO_USER_GESTURE)
             .ExtractInt();
 
+    // Consumes the WebContents-level user gesture recorded by
+    // SafeBrowsingNavigationObserver::DidGetUserInteraction (registered
+    // earlier in SetUpOnMainThread) before the resulting download navigation
+    // starts, so tests can isolate NavigationHandle-level gesture signals.
+    class UserGestureConsumerObserver : public content::WebContentsObserver {
+     public:
+      UserGestureConsumerObserver(
+          content::WebContents* web_contents,
+          SafeBrowsingNavigationObserverManager& observer_manager)
+          : content::WebContentsObserver(web_contents),
+            observer_manager_(observer_manager) {}
+
+      void DidGetUserInteraction(const blink::WebInputEvent& event) override {
+        if (observer_manager_->HasUserGesture(web_contents())) {
+          observer_manager_->OnUserGestureConsumed(web_contents());
+          consumed_gesture_ = true;
+        }
+        EXPECT_FALSE(observer_manager_->HasUserGesture(web_contents()));
+      }
+
+      void DidStartNavigation(
+          content::NavigationHandle* navigation_handle) override {
+        if (navigation_handle->IsSameDocument()) {
+          return;
+        }
+        EXPECT_TRUE(consumed_gesture_);
+        EXPECT_FALSE(observer_manager_->HasUserGesture(web_contents()));
+        saw_cross_document_navigation_ = true;
+      }
+
+      bool consumed_gesture() const { return consumed_gesture_; }
+      bool saw_cross_document_navigation() const {
+        return saw_cross_document_navigation_;
+      }
+
+     private:
+      const raw_ref<SafeBrowsingNavigationObserverManager> observer_manager_;
+      bool consumed_gesture_ = false;
+      bool saw_cross_document_navigation_ = false;
+    };
+
     content::WaitForHitTestData(subframe);
+    std::optional<UserGestureConsumerObserver> gesture_consumer;
+    if (consume_user_gesture) {
+      gesture_consumer.emplace(web_contents(), *observer_manager_);
+    }
     content::TestNavigationObserver navigation_observer(
         web_contents(),
         /*expected_number_of_navigations=*/push_state_on_click ? 2 : 1);
@@ -517,6 +565,10 @@ class SBNavigationObserverBrowserTest : public InProcessBrowserTest {
     navigation_observer.Wait();
     if (open_in_new_tab) {
       navigation_observer.StopWatchingNewWebContents();
+    }
+    if (gesture_consumer) {
+      EXPECT_TRUE(gesture_consumer->consumed_gesture());
+      EXPECT_TRUE(gesture_consumer->saw_cross_document_navigation());
     }
 
     IdentifyReferrerChainForDownload(GetDownload(), out_referrer_chain);
@@ -3340,10 +3392,9 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
 
 // Regression test for b/568560137.
 // Click a link in a cross-origin subframe (OOPIF) and start download. Set
-// push_state_on_click=true so the click handler first performs a same-document
-// history.pushState navigation that consumes the WebContents's
-// user_gesture_map_ entry (making HasUnexpiredUserGesture() false), isolating
-// NavigationHandle::HasUserGesture() on the subsequent download navigation.
+// consume_user_gesture=true to explicitly clear the WebContents's
+// user_gesture_map_ entry (making HasUnexpiredUserGesture() false) before the
+// download navigation starts, isolating NavigationHandle::HasUserGesture().
 IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
                        CrossOriginSubFrameDirectDownload) {
   GURL main_frame_url =
@@ -3359,7 +3410,8 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
   TriggerCrossOriginSubFrameDownload(main_frame_url, iframe_url,
                                      /*target_top=*/false,
                                      /*open_in_new_tab=*/false,
-                                     /*push_state_on_click=*/true,
+                                     /*push_state_on_click=*/false,
+                                     /*consume_user_gesture=*/true,
                                      &referrer_chain);
   ASSERT_EQ(4, referrer_chain.size());
   VerifyReferrerChainEntry(
@@ -3409,12 +3461,12 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
 
 // Regression test for b/568560137.
 // Click a target="_top" link in a cross-origin subframe (OOPIF) and start
-// download. Set push_state_on_click=true so the click handler first performs a
-// same-document history.pushState navigation that consumes the opener
-// WebContents's user_gesture_map_ entry (making HasUnexpiredUserGesture()
-// false). Because navigating a cross-origin top frame then goes through
-// NavigateFromFrameProxy, NavigationHandle::HasUserGesture() is also filtered
-// out to false, isolating NavigationHandle::StartedWithTransientActivation().
+// download. Set consume_user_gesture=true to explicitly clear the WebContents's
+// user_gesture_map_ entry (making HasUnexpiredUserGesture() false) before the
+// download navigation starts. Because navigating a cross-origin top frame then
+// goes through NavigateFromFrameProxy, NavigationHandle::HasUserGesture() is
+// also filtered out to false, isolating
+// NavigationHandle::StartedWithTransientActivation().
 IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
                        CrossOriginSubFrameTargetTopDownload) {
   GURL main_frame_url =
@@ -3428,7 +3480,8 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
   TriggerCrossOriginSubFrameDownload(main_frame_url, iframe_url,
                                      /*target_top=*/true,
                                      /*open_in_new_tab=*/false,
-                                     /*push_state_on_click=*/true,
+                                     /*push_state_on_click=*/false,
+                                     /*consume_user_gesture=*/true,
                                      &referrer_chain);
   ASSERT_EQ(2, referrer_chain.size());
   VerifyReferrerChainEntry(
@@ -3478,6 +3531,7 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
                                      /*target_top=*/false,
                                      /*open_in_new_tab=*/true,
                                      /*push_state_on_click=*/false,
+                                     /*consume_user_gesture=*/false,
                                      &referrer_chain);
   ASSERT_EQ(4, referrer_chain.size());
   VerifyReferrerChainEntry(
@@ -3525,14 +3579,14 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
                            referrer_chain.Get(3));
 }
 
-// TODO(b/568560137): Attribute the user gesture when a click in a cross-origin
-// subframe (OOPIF) first triggers a same-document navigation (e.g.
-// history.pushState) before opening a new tab via
-// window.open('javascript:void(0)'). Currently, DidStartNavigation for the
-// pushState navigation consumes the WebContents user_gesture_map_ entry
-// recorded by DidGetUserInteraction(), leaving HasUnexpiredUserGesture() false
-// when RecordNewWebContents runs. As a result, the download navigation in the
-// new tab is recorded as RENDERER_INITIATED_WITHOUT_USER_GESTURE.
+// Regression test for b/568560137.
+// Click in a cross-origin subframe (OOPIF) that first triggers a same-document
+// navigation (e.g. history.pushState) before opening a new tab via
+// window.open('javascript:void(0)'). Because same-document navigations do not
+// consume the WebContents user_gesture_map_ entry recorded by
+// DidGetUserInteraction(), HasUnexpiredUserGesture() remains true in
+// RecordNewWebContents even after RenderFrameHostImpl::CreateNewWindow consumes
+// the subframe's transient user activation.
 IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
                        CrossOriginSubFrameNewTabWithPushStateDownload) {
   GURL main_frame_url =
@@ -3549,6 +3603,7 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
                                      /*target_top=*/false,
                                      /*open_in_new_tab=*/true,
                                      /*push_state_on_click=*/true,
+                                     /*consume_user_gesture=*/false,
                                      &referrer_chain);
   ASSERT_EQ(4, referrer_chain.size());
   VerifyReferrerChainEntry(
@@ -3560,17 +3615,17 @@ IN_PROC_BROWSER_TEST_F(SBNavigationObserverBrowserTest,
       main_frame_url,                 // referrer_main_frame_url
       true,                           // is_retargeting
       std::vector<GURL>(),            // server redirects
-      ReferrerChainEntry::RENDERER_INITIATED_WITHOUT_USER_GESTURE,
+      ReferrerChainEntry::RENDERER_INITIATED_WITH_USER_GESTURE,
       referrer_chain.Get(0));
   VerifyReferrerChainEntry(
-      iframe_url,                           // url
-      main_frame_url,                       // main_frame_url
-      ReferrerChainEntry::CLIENT_REDIRECT,  // type
-      test_server_ip,                       // ip_address
-      initial_subframe_url,                 // referrer_url
-      main_frame_url,                       // referrer_main_frame_url
-      false,                                // is_retargeting
-      std::vector<GURL>(),                  // server redirects
+      iframe_url,                        // url
+      main_frame_url,                    // main_frame_url
+      ReferrerChainEntry::LANDING_PAGE,  // type
+      test_server_ip,                    // ip_address
+      initial_subframe_url,              // referrer_url
+      main_frame_url,                    // referrer_main_frame_url
+      false,                             // is_retargeting
+      std::vector<GURL>(),               // server redirects
       ReferrerChainEntry::RENDERER_INITIATED_WITHOUT_USER_GESTURE,
       referrer_chain.Get(1));
   VerifyReferrerChainEntry(

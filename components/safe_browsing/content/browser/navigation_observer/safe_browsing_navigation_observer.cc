@@ -284,20 +284,33 @@ void SafeBrowsingNavigationObserver::
   // triggered by user.
   if (!navigation_handle->IsRendererInitiated()) {
     nav_event->navigation_initiation = ReferrerChainEntry::BROWSER_INITIATED;
-  } else if (GetObserverManager()->HasUnexpiredUserGesture(web_contents()) ||
-             navigation_handle->HasUserGesture() ||
-             // HasUserGesture() is filtered out for proxy navigations (e.g., a
-             // cross-origin subframe navigating the top frame via
-             // target="_top"). StartedWithTransientActivation() provides the
-             // unfiltered initiator state for renderer-initiated navigations.
-             navigation_handle->StartedWithTransientActivation()) {
+  } else if (
+      // Skip the WebContents-level user gesture on same-document navigations so
+      // an unconsumed entry cannot amplify across non-activated same-document
+      // navigations.
+      (!navigation_handle->IsSameDocument() &&
+       GetObserverManager()->HasUnexpiredUserGesture(web_contents())) ||
+      navigation_handle->HasUserGesture() ||
+      // HasUserGesture() is filtered out for proxy navigations (e.g., a
+      // cross-origin subframe navigating the top frame via
+      // target="_top"). StartedWithTransientActivation() provides the
+      // unfiltered initiator state for renderer-initiated navigations.
+      navigation_handle->StartedWithTransientActivation()) {
     nav_event->navigation_initiation =
         ReferrerChainEntry::RENDERER_INITIATED_WITH_USER_GESTURE;
   } else {
     nav_event->navigation_initiation =
         ReferrerChainEntry::RENDERER_INITIATED_WITHOUT_USER_GESTURE;
   }
-  GetObserverManager()->OnUserGestureConsumed(web_contents());
+  // For renderer-initiated same-document navigations (e.g. history.pushState or
+  // fragment navigations), mimic Blink by not consuming the WebContents-level
+  // user gesture so subsequent actions in the same click handler (such as
+  // opening a new tab via window.open) can still be attributed to the user
+  // gesture.
+  if (!(navigation_handle->IsRendererInitiated() &&
+        navigation_handle->IsSameDocument())) {
+    GetObserverManager()->OnUserGestureConsumed(web_contents());
+  }
 }
 
 void SafeBrowsingNavigationObserver::SetNavigationSourceUrl(
