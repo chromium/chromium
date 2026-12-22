@@ -13,7 +13,6 @@ import android.content.Intent;
 import android.net.Uri;
 import android.text.TextUtils;
 
-import org.chromium.base.ContextUtils;
 import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
@@ -96,7 +95,7 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
             showBookmarkManagerInNewTab(
                     activity,
                     parentTabId,
-                    /* parentComponent= */ activity == null ? null : activity.getComponentName(),
+                    activity.getComponentName(),
                     url,
                     profile.isOffTheRecord());
         } else {
@@ -185,24 +184,14 @@ public class BookmarkManagerOpenerImpl implements BookmarkManagerOpener {
 
     private void showBookmarkManagerInActivity(
             Activity activity, String url, Profile profile, int parentTabId) {
-        Intent intent =
-                new Intent(
-                        activity == null ? ContextUtils.getApplicationContext() : activity,
-                        BookmarkActivity.class);
+        Intent intent = new Intent(activity, BookmarkActivity.class);
         ProfileTokenUtils.addProfileToIntent(profile, intent);
         intent.setData(Uri.parse(url));
         // Lets BookmarkActivity reopen the manager as a child tab if the display becomes tablet
         // width.
         intent.putExtra(BrowserIntentUtils.EXTRA_PARENT_TAB_ID, parentTabId);
-        if (activity != null) {
-            // Start from an existing activity.
-            intent.putExtra(BrowserIntentUtils.EXTRA_PARENT_COMPONENT, activity.getComponentName());
-            activity.startActivity(intent);
-        } else {
-            // Start a new task.
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            BrowserIntentUtils.startActivityForTrustedIntent(/* context= */ null, intent);
-        }
+        intent.putExtra(BrowserIntentUtils.EXTRA_PARENT_COMPONENT, activity.getComponentName());
+        activity.startActivity(intent);
     }
 
     private void showBookmarkManagerInNewTab(
