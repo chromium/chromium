@@ -205,13 +205,6 @@ void WKWebViewConfigurationProvider::ResetWithWebViewConfiguration(
   [[configuration_ preferences] setJavaScriptCanOpenWindowsAutomatically:YES];
   UpdateScripts();
 
-  if (web::features::IsCobaltEnabled()) {
-    web::CobaltController* controller =
-        GetWebClient()->GetCobaltController(browser_state_);
-    web::provider::InitializeCobaltInWKWebViewConfiguration(
-        configuration_, browser_state_->IsOffTheRecord(), controller);
-  }
-
   if (@available(iOS 18.4, *)) {
     web::ExtensionController* extension_controller =
         GetWebClient()->GetExtensionController(browser_state_);
@@ -262,6 +255,15 @@ void WKWebViewConfigurationProvider::ResetWithWebViewConfiguration(
     if (is_universal_opt_out_enabled) {
       SetUniversalOptOutEnabled(true);
     }
+  }
+
+  // Initialize Cobalt last so the provider observes the fully configured
+  // `WKWebViewConfiguration`.
+  if (web::features::IsCobaltEnabled()) {
+    web::CobaltController* controller =
+        GetWebClient()->GetCobaltController(browser_state_);
+    web::provider::InitializeCobaltInWKWebViewConfiguration(
+        configuration_, browser_state_->IsOffTheRecord(), controller);
   }
 }
 
