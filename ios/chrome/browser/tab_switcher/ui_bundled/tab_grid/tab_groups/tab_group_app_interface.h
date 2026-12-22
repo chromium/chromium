@@ -30,6 +30,9 @@
 // Returns the number of saved tab groups.
 + (int)countOfSavedTabGroups;
 
+// Returns whether the saved tab group at `index` is shared.
++ (BOOL)isSharedTabGroupAtIndex:(unsigned int)index;
+
 // Sets the mock response for getting the shared entities preview of a group.
 + (void)mockSharedEntitiesPreview;
 

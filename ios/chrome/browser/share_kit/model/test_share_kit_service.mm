@@ -4,7 +4,9 @@
 
 #import "ios/chrome/browser/share_kit/model/test_share_kit_service.h"
 
+#import "base/check.h"
 #import "base/functional/callback_helpers.h"
+#import "base/logging.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/single_thread_task_runner.h"
 #import "components/data_sharing/public/data_sharing_service.h"
@@ -42,6 +44,14 @@ constexpr char16_t kSharedTabTitle[] = u"Google";
 
 // Delay to observe when deleting a shared tab group from the server.
 constexpr base::TimeDelta kDeleteGroupDelay = base::Seconds(0.5);
+
+// Delay before making a group created in the fake server shared, and between
+// retries when the group is not available locally yet.
+constexpr base::TimeDelta kSetCollabIdDelay = base::Seconds(1);
+
+// Maximum number of attempts to make a group created in the fake server shared,
+// as the group may not be synced and opened locally yet.
+constexpr int kMaxSetCollabIdAttempts = 20;
 
 // Creates a saved tab belonging to `group_guid` group.
 tab_groups::SavedTabGroupTab CreateTab(const base::Uuid& group_guid,
@@ -355,10 +365,28 @@ void TestShareKitService::SetTabGroupCollabIdFromGroupId(
 void TestShareKitService::SetTabGroupCollabIdFromGroupGuid(
     bool owner,
     base::Uuid group_guid,
-    NSString* collab_id) {
+    NSString* collab_id,
+    int remaining_attempts) {
+  CHECK(tab_group_sync_service_);
   std::optional<tab_groups::SavedTabGroup> saved_group =
       tab_group_sync_service_->GetGroup(group_guid);
-  if (saved_group && !saved_group->is_shared_tab_group()) {
+  // The group may not be downloaded from the fake server or opened locally
+  // yet. Retry later instead of silently leaving it unshared.
+  if (!saved_group || !saved_group->local_group_id().has_value()) {
+    if (remaining_attempts > 1) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+          FROM_HERE,
+          base::BindOnce(&TestShareKitService::SetTabGroupCollabIdFromGroupGuid,
+                         weak_pointer_factory_.GetWeakPtr(), owner, group_guid,
+                         collab_id, remaining_attempts - 1),
+          kSetCollabIdDelay);
+    } else {
+      DLOG(ERROR) << "Failed to make the fake server group shared.";
+      processing_group_guids_.erase(group_guid);
+    }
+    return;
+  }
+  if (!saved_group->is_shared_tab_group()) {
     // Make the group shared.
     SetTabGroupCollabIdFromGroupId(owner, saved_group->local_group_id().value(),
                                    collab_id);
@@ -412,6 +440,6 @@ void TestShareKitService::CreateSharedTabGroupInFakeServer(bool owner,
       FROM_HERE,
       base::BindOnce(&TestShareKitService::SetTabGroupCollabIdFromGroupGuid,
                      weak_pointer_factory_.GetWeakPtr(), owner, group_guid,
-                     collab_id),
-      base::Milliseconds(1000));
+                     collab_id, kMaxSetCollabIdAttempts),
+      kSetCollabIdDelay);
 }

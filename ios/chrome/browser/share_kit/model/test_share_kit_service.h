@@ -85,10 +85,12 @@ class TestShareKitService : public ShareKitService {
                                       NSString* collab_id);
 
   // Sets the `collab_id` for the given `group_guid` and sets the user as
-  // `owner`.
+  // `owner`. If the group is not available locally yet, retries later, up to
+  // `remaining_attempts` attempts in total.
   void SetTabGroupCollabIdFromGroupGuid(bool owner,
                                         base::Uuid group_guid,
-                                        NSString* collab_id);
+                                        NSString* collab_id,
+                                        int remaining_attempts);
 
   // Used as a callback called when a group `saved_group_guid` is shared.
   // `result` represents if sharing a group succeeded.

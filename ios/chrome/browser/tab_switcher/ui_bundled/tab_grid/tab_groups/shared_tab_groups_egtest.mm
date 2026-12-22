@@ -105,6 +105,10 @@ NSString* const kGroup2Name = @"2group";
 // Constant for timeout while waiting for asynchronous sync operations.
 constexpr base::TimeDelta kSyncOperationTimeout = base::Seconds(10);
 
+// Timeout while waiting for a group added to the fake server to be shared. It
+// covers the retries of `TestShareKitService` to make the group shared.
+constexpr base::TimeDelta kSharedGroupTimeout = base::Seconds(30);
+
 // Matcher for the face pile button.
 id<GREYMatcher> FacePileButton() {
   return grey_accessibilityID(kTabGroupFacePileButtonIdentifier);
@@ -224,6 +228,15 @@ void AddSharedGroup(BOOL owner,
   [ChromeEarlGrey waitForUIElementToAppearWithMatcher:closeButtonMatcher];
   [[EarlGrey selectElementWithMatcher:closeButtonMatcher]
       performAction:grey_tap()];
+
+  // The group is first synced as a regular group, and only made shared
+  // asynchronously afterwards. Wait for it to be shared, as the UI (e.g. the
+  // tab group menu) can be configured before that otherwise.
+  ConditionBlock groupShared = ^{
+    return [TabGroupAppInterface isSharedTabGroupAtIndex:0];
+  };
+  GREYAssertTrue(WaitUntilConditionOrTimeout(kSharedGroupTimeout, groupShared),
+                 @"The group was not shared.");
 }
 
 // Returns the completely configured AppLaunchConfiguration (i.e. setting all

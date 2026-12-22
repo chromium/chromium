@@ -152,6 +152,12 @@ tab_groups::SavedTabGroup CreateGroup(
   return tabGroupSyncService->GetAllGroups().size();
 }
 
++ (BOOL)isSharedTabGroupAtIndex:(unsigned int)index {
+  std::vector<tab_groups::SavedTabGroup> groups =
+      GetTabGroupSyncService()->GetAllGroups();
+  return index < groups.size() && groups[index].is_shared_tab_group();
+}
+
 + (void)mockSharedEntitiesPreview {
   data_sharing::DataSharingService* dataSharingService =
       GetDataSharingService();
