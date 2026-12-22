@@ -1,0 +1,68 @@
+[package]
+name = "sfv"
+version = "0.17.0"
+authors = ["Tania Batieva <yalyna.ts@gmail.com>"]
+edition = "2024"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+documentation = "https://docs.rs/sfv"
+description = """Structured Field Values for HTTP parser and serializer.
+Implementation of RFC 8941 and RFC 9651."""
+repository = "https://github.com/undef1nd/sfv"
+keywords = [
+    "http-header",
+    "structured-header",
+    "structured-fields",
+    "rfc8941",
+    "rfc9651",
+]
+categories = [
+    "web-programming::http-client",
+    "web-programming::http-server",
+    "parser-implementations",
+    "encoding",
+]
+include = ["/src/**", "/README.md", "/LICENSE-*"]
+rust-version = "1.95"
+
+[package.metadata.docs.rs]
+all-features = true
+
+[workspace]
+members = [".", "benchmarks"]
+default-members = ["."]
+
+[workspace.lints.clippy]
+pedantic = "deny"
+
+[dependencies]
+arbitrary = { version = "1.5.0", optional = true, features = ["derive"] }
+base64 = { version = "0.23.1", default-features = false, features = ["alloc"] }
+ordermap = { version = "1.2", optional = true }
+ref-cast = "1.0.23"
+
+[dev-dependencies]
+serde_json = { version = "1.0" }
+serde = { version = "1.0", features = ["derive"] }
+criterion = "0.8.2"
+base32 = "0.5.1"
+
+[lints]
+workspace = true
+
+[[bench]]
+name = "bench"
+harness = false
+required-features = ["parsed-types"]
+
+[features]
+default = ["parsed-types"]
+arbitrary = ["dep:arbitrary", "ordermap?/arbitrary"]
+parsed-types = ["dep:ordermap"]
+
+[[test]]
+name = "specification_tests"
+required-features = ["parsed-types"]
+
+[profile.bench]
+debug = true

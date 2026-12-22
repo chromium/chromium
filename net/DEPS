@@ -25,7 +25,7 @@ specific_include_rules = {
     "+base/i18n",
   ],
   "structured_headers\\.cc": [
-    "+third_party/rust/sfv/v0_16/wrapper",
+    "+third_party/rust/sfv/v0_17/wrapper",
   ],
   "(gzip_source_stream|websocket_deflater|websocket_inflater)\\.cc": [
     "+third_party/rust/libz_rs_sys",

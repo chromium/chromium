@@ -1444,7 +1444,7 @@ component("net") {
     "//components/unexportable_keys",
     "//net/http:transport_security_state_generated_files",
     "//third_party/rust/libz_rs_sys",
-    "//third_party/rust/sfv/v0_16/wrapper",
+    "//third_party/rust/sfv/v0_17/wrapper",
     "//third_party/simdutf",
   ]
 
