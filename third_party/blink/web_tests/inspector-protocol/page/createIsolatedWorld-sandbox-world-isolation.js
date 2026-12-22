@@ -45,16 +45,22 @@
     for (const name of ['tagName', 'id', 'className', 'shadowRoot', 'children',
                         'firstElementChild', 'lastElementChild',
                         'previousElementSibling', 'nextElementSibling',
-                        'childElementCount', 'assignedSlot']) {
+                        'childElementCount', 'assignedSlot', 'scrollWidth',
+                        'scrollHeight', 'scrollTop', 'scrollLeft',
+                        'clientWidth', 'clientHeight']) {
       trapGetter(Element.prototype, name);
     }
-    for (const name of ['hasAttribute', 'getAttribute', 'getAttributeNames',
-                        'querySelector', 'querySelectorAll', 'closest',
-                        'matches', 'getBoundingClientRect',
-                        'getElementsByTagName', 'getElementsByClassName']) {
+    for (const name
+             of ['hasAttribute', 'getAttribute', 'getAttributeNames',
+                 'querySelector', 'querySelectorAll', 'closest', 'matches',
+                 'getBoundingClientRect', 'getClientRects', 'checkVisibility',
+                 'getElementsByTagName', 'getElementsByClassName']) {
       trapMethod(Element.prototype, name);
     }
-    trapGetter(HTMLElement.prototype, 'innerText');
+    for (const name of ['innerText', 'offsetWidth', 'offsetHeight', 'offsetTop',
+                        'offsetLeft']) {
+      trapGetter(HTMLElement.prototype, name);
+    }
     trapGetter(ShadowRoot.prototype, 'host');
     trapGetter(Text.prototype, 'assignedSlot');
     for (const name of ['assignedNodes', 'assignedElements']) {
@@ -173,6 +179,7 @@
   await log(`try { document.querySelector('!!!') } ${errorInfo}`);
   await log(`try { document.getAttribute() } ${errorInfo}`);
   await log(`try { document.contains({}) } ${errorInfo}`);
+  await log(`try { document.checkVisibility('invalid') } ${errorInfo}`);
   await log(
       `try { document.querySelector({toString() { throw new RangeError('from toString'); }}) } catch (e) { e.name }`);
 
@@ -275,6 +282,8 @@
               descriptor.value.call(node, node),
               descriptor.value.call(node, null),
             ];
+          } else if (key === 'checkVisibility') {
+            value = descriptor.value.call(node);
           } else {
             value = descriptor.value.call(node, '*');
           }

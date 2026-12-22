@@ -5,6 +5,7 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_NODE_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_INSPECTOR_SANDBOX_WORLD_NODE_H_
 
+#include <cstdint>
 #include <optional>
 
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
@@ -18,6 +19,7 @@
 namespace blink {
 
 class AtomicString;
+class CheckVisibilityOptions;
 class ExceptionState;
 class Node;
 class SandboxWorldContext;
@@ -102,6 +104,18 @@ class CORE_EXPORT SandboxWorldNode final : public ScriptWrappable {
   SandboxWorldNode* closest(const String& selectors, ExceptionState&) const;
   bool matches(const String& selectors, ExceptionState&) const;
   ScriptValue getBoundingClientRect(ScriptState*, ExceptionState&) const;
+  ScriptValue getClientRects(ScriptState*, ExceptionState&) const;
+  std::optional<int32_t> scrollWidth(ExceptionState&) const;
+  std::optional<int32_t> scrollHeight(ExceptionState&) const;
+  std::optional<double> scrollTop(ExceptionState&) const;
+  std::optional<double> scrollLeft(ExceptionState&) const;
+  std::optional<int32_t> clientWidth(ExceptionState&) const;
+  std::optional<int32_t> clientHeight(ExceptionState&) const;
+  std::optional<int32_t> offsetWidth(ExceptionState&) const;
+  std::optional<int32_t> offsetHeight(ExceptionState&) const;
+  std::optional<int32_t> offsetTop(ExceptionState&) const;
+  std::optional<int32_t> offsetLeft(ExceptionState&) const;
+  bool checkVisibility(CheckVisibilityOptions* options, ExceptionState&) const;
 
   // Web IDL named property getter/query/enumerator backed by
   // SandboxWorldObjectMirror.

@@ -89,6 +89,21 @@
     [RaisesException] SandboxWorldNode? closest(DOMString selectors);
     [RaisesException] boolean matches(DOMString selectors);
     [RaisesException, CallWith=ScriptState] any getBoundingClientRect();
+    // Returns a frozen array of frozen rect objects (empty frozen array for
+    // non-Element nodes).
+    [RaisesException, CallWith=ScriptState] any getClientRects();
+    [RaisesException] readonly attribute long? scrollWidth;
+    [RaisesException] readonly attribute long? scrollHeight;
+    [RaisesException] readonly attribute double? scrollTop;
+    [RaisesException] readonly attribute double? scrollLeft;
+    [RaisesException] readonly attribute long? clientWidth;
+    [RaisesException] readonly attribute long? clientHeight;
+    [RaisesException] readonly attribute long? offsetWidth;
+    [RaisesException] readonly attribute long? offsetHeight;
+    [RaisesException] readonly attribute long? offsetTop;
+    [RaisesException] readonly attribute long? offsetLeft;
+    // Returns false for non-Element nodes.
+    [RaisesException] boolean checkVisibility(optional CheckVisibilityOptions options = {});
 
     // Read-only fallback into SandboxWorldObjectMirror for main-world own data
     // properties attached to this node (e.g. React fiber expandos). Prototype

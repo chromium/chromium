@@ -106,6 +106,8 @@ const char kCallEachMember[] = R"JS(
           member.call(globalThis.saved, 0, 0);
         } else if (name === 'contains') {
           member.call(globalThis.saved, null);
+        } else if (name === 'checkVisibility') {
+          member.call(globalThis.saved);
         } else {
           member.call(globalThis.saved, 'div');
         }
@@ -182,6 +184,12 @@ TEST_F(SandboxWorldContextTest, MembersThrowAfterWorldIsDestroyed) {
   // Each member throws. A member without the check fails this expectation.
   // The count must be the same as before, so the script found each member.
   EXPECT_EQ(StrCat({member_count, ":"}), Run(context, kCallEachMember));
+  EXPECT_EQ(
+      "TypeError: Failed to execute 'checkVisibility' on 'SandboxWorldNode': "
+      "The sandbox world is destroyed.",
+      Run(context,
+          "try { saved.checkVisibility({checkOpacity: true}); 'no error' }"
+          " catch (e) { e }"));
   EXPECT_EQ("TypeError: The sandbox world is destroyed.",
             Run(context, "try { document; 'no error' } catch (e) { e }"));
   // After destruction, accessing window, self, or unresolved globals also
@@ -910,6 +918,144 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeTraversalInnerTextAndShadow) {
       sandbox_context->Wrap(GetDocument().documentElement())
           ->contains(other_context->Wrap(GetDocument().documentElement()), es));
   EXPECT_FALSE(es.HadException());
+}
+
+// Verifies frozen getClientRects() results adjusted for scroll, scroll/client/
+// offset geometry, password-input scroll clamping to avoid leaking value length
+// or caret offset, null offset* on non-HTML SVG elements, checkVisibility()
+// options, and non-Element fallbacks.
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeLayoutScrollAndVisibility) {
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      body { margin: 0; }
+      #scroller {
+        position: absolute;
+        left: 15px;
+        top: 25px;
+        overflow: scroll;
+        width: 100px;
+        height: 50px;
+        border: 5px solid black;
+      }
+      #inner { width: 300px; height: 200px; }
+      #wrap { width: 40px; }
+      #none { display: none; }
+      #zeroOpacity { opacity: 0; width: 20px; height: 20px; }
+      #hiddenVis { visibility: hidden; width: 20px; height: 20px; }
+      #pw { width: 30px; }
+    </style>
+    <div id='scroller'><div id='inner'></div></div>
+    <div id='wrap'><span id='multi'>line1<br>line2</span></div>
+    <div id='none'>gone</div>
+    <div id='zeroOpacity'>transparent</div>
+    <div id='hiddenVis'>invisible</div>
+    <input id='pw' type='password' value='aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'>
+    <svg id='svg' width='20' height='10'></svg>
+    <div id='txtHost'>plain-text</div>
+  )HTML");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    const scroller = document.getElementById('scroller');
+    scroller.scrollTop = 25;
+    scroller.scrollLeft = 30;
+    const pw = document.getElementById('pw');
+    pw.scrollLeft = 50;
+    'setup';
+  )JS"));
+  UpdateAllLifecyclePhasesForTest();
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      const scroller = document.getElementById('scroller');
+      const inner = document.getElementById('inner');
+      const multi = document.getElementById('multi');
+      const none = document.getElementById('none');
+      const zeroOpacity = document.getElementById('zeroOpacity');
+      const hiddenVis = document.getElementById('hiddenVis');
+      const pw = document.getElementById('pw');
+      const svg = document.getElementById('svg');
+      const text = document.getElementById('txtHost').firstChild;
+      const rects = scroller.getClientRects();
+      const r0 = rects.length > 0 ? rects[0] : null;
+      const innerRects = inner.getClientRects();
+      const multiRects = multi.getClientRects();
+      const noneRects = none.getClientRects();
+      const checks = [
+        ['rectsFrozen', Object.isFrozen(rects)],
+        ['rectsArrayProto', Object.getPrototypeOf(rects) === Array.prototype],
+        ['rectsLength', rects.length === 1],
+        ['rect0Frozen', r0 !== null && Object.isFrozen(r0)],
+        ['rect0Proto', r0 !== null && Object.getPrototypeOf(r0) === Object.prototype],
+        ['rect0Fields', r0 !== null &&
+                        r0.x === 15 && r0.y === 25 &&
+                        r0.left === 15 && r0.top === 25 &&
+                        r0.width === 110 && r0.height === 60 &&
+                        r0.right === 125 && r0.bottom === 85],
+        ['innerRectScrolled', innerRects.length === 1 &&
+                              innerRects[0].left === 15 + 5 - 30 &&
+                              innerRects[0].top === 25 + 5 - 25],
+        ['multiRects', Object.isFrozen(multiRects) && multiRects.length > 1],
+        ['noneRectsEmpty', Object.isFrozen(noneRects) && noneRects.length === 0],
+        ['docRectsEmpty', Object.isFrozen(document.getClientRects()) &&
+                          document.getClientRects().length === 0],
+        ['scrollWidth', scroller.scrollWidth >= 300],
+        ['scrollHeight', scroller.scrollHeight >= 200],
+        ['scrollTop', scroller.scrollTop === 25],
+        ['scrollLeft', scroller.scrollLeft === 30],
+        ['clientWidth', scroller.clientWidth > 0 && scroller.clientWidth <= 100],
+        ['clientHeight', scroller.clientHeight > 0 && scroller.clientHeight <= 50],
+        ['offsetWidth', scroller.offsetWidth === 110],
+        ['offsetHeight', scroller.offsetHeight === 60],
+        ['offsetTop', scroller.offsetTop === 25],
+        ['offsetLeft', scroller.offsetLeft === 15],
+        ['pwClamped', pw.scrollWidth === pw.clientWidth &&
+                      pw.scrollHeight === pw.clientHeight &&
+                      pw.scrollLeft === 0 &&
+                      pw.scrollTop === 0],
+        ['svgElementVsHtml', typeof svg.scrollWidth === 'number' &&
+                             typeof svg.clientWidth === 'number' &&
+                             svg.offsetWidth === null &&
+                             svg.offsetHeight === null &&
+                             svg.offsetTop === null &&
+                             svg.offsetLeft === null],
+        ['visible', scroller.checkVisibility() === true],
+        ['displayNone', none.checkVisibility() === false],
+        ['opacityDefault', zeroOpacity.checkVisibility() === true],
+        ['opacityChecked', zeroOpacity.checkVisibility({checkOpacity: true}) === false],
+        ['opacityProperty', zeroOpacity.checkVisibility({opacityProperty: true}) === false],
+        ['visibilityDefault', hiddenVis.checkVisibility() === true],
+        ['visibilityCSS', hiddenVis.checkVisibility({checkVisibilityCSS: true}) === false],
+        ['visibilityProperty', hiddenVis.checkVisibility({visibilityProperty: true}) === false],
+        ['contentVisibilityAuto', scroller.checkVisibility({contentVisibilityAuto: true}) === true],
+        ['nonElementNulls',
+         document.scrollWidth === null &&
+         document.scrollHeight === null &&
+         document.scrollTop === null &&
+         document.scrollLeft === null &&
+         document.clientWidth === null &&
+         document.clientHeight === null &&
+         document.offsetWidth === null &&
+         document.offsetHeight === null &&
+         document.offsetTop === null &&
+         document.offsetLeft === null &&
+         document.checkVisibility() === false &&
+         text.scrollWidth === null &&
+         text.offsetWidth === null &&
+         text.getClientRects().length === 0 &&
+         text.checkVisibility() === false],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
 }
 
 }  // namespace blink

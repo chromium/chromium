@@ -4,8 +4,12 @@
 
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 
+#include <cstdint>
+#include <optional>
+
 #include "base/check.h"
 #include "base/containers/span.h"
+#include "base/numerics/safe_conversions.h"
 #include "third_party/blink/public/common/metrics/document_update_reason.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_document_ready_state.h"
@@ -27,6 +31,7 @@
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
+#include "third_party/blink/renderer/core/layout/layout_object.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
@@ -36,7 +41,9 @@
 #include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "v8/include/v8-container.h"
 #include "v8/include/v8-object.h"
 #include "v8/include/v8-primitive.h"
 
@@ -85,6 +92,36 @@ TreeScope* AsTreeScope(Node* node) {
     return shadow_root;
   }
   return nullptr;
+}
+
+v8::MaybeLocal<v8::Object> CreateFrozenRectObject(v8::Isolate* isolate,
+                                                  v8::Local<v8::Context> ctx,
+                                                  const gfx::RectF& rect) {
+  v8::Context::Scope context_scope(ctx);
+  v8::Local<v8::Object> obj = v8::Object::New(isolate);
+  auto set_num = [&](const char* name, double val) -> bool {
+    return obj
+        ->CreateDataProperty(ctx, V8AtomicString(isolate, name),
+                             v8::Number::New(isolate, val))
+        .FromMaybe(false);
+  };
+  if (!set_num("x", rect.x()) || !set_num("y", rect.y()) ||
+      !set_num("width", rect.width()) || !set_num("height", rect.height()) ||
+      !set_num("top", rect.y()) || !set_num("right", rect.right()) ||
+      !set_num("bottom", rect.bottom()) || !set_num("left", rect.x())) {
+    return v8::MaybeLocal<v8::Object>();
+  }
+  if (!obj->SetIntegrityLevel(ctx, v8::IntegrityLevel::kFrozen)
+           .FromMaybe(false)) {
+    return v8::MaybeLocal<v8::Object>();
+  }
+  return obj;
+}
+
+bool IsPasswordInput(const Element* element) {
+  auto* input = DynamicTo<HTMLInputElement>(element);
+  return input && input->FormControlType() ==
+                      mojom::blink::FormControlType::kInputPassword;
 }
 
 }  // namespace
@@ -835,25 +872,214 @@ ScriptValue SandboxWorldNode::getBoundingClientRect(
       element, DocumentUpdateReason::kInspector);
   gfx::RectF rect = element->GetBoundingClientRectNoLifecycleUpdate();
 
-  v8::Local<v8::Context> ctx = script_state->GetContext();
-  v8::Local<v8::Object> obj = v8::Object::New(isolate);
-  auto set_num = [&](const char* name, double val) -> bool {
-    return obj
-        ->CreateDataProperty(ctx, V8AtomicString(isolate, name),
-                             v8::Number::New(isolate, val))
-        .FromMaybe(false);
-  };
-  if (!set_num("x", rect.x()) || !set_num("y", rect.y()) ||
-      !set_num("width", rect.width()) || !set_num("height", rect.height()) ||
-      !set_num("top", rect.y()) || !set_num("right", rect.right()) ||
-      !set_num("bottom", rect.bottom()) || !set_num("left", rect.x())) {
-    return ScriptValue();
-  }
-  if (!obj->SetIntegrityLevel(ctx, v8::IntegrityLevel::kFrozen)
-           .FromMaybe(false)) {
+  TryRethrowScope rethrow_scope(isolate, exception_state);
+  v8::Local<v8::Object> obj;
+  if (!CreateFrozenRectObject(isolate, script_state->GetContext(), rect)
+           .ToLocal(&obj)) {
+    CHECK(rethrow_scope.HasCaught());
     return ScriptValue();
   }
   return ScriptValue(isolate, obj);
+}
+
+ScriptValue SandboxWorldNode::getClientRects(
+    ScriptState* script_state,
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return ScriptValue();
+  }
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::Local<v8::Context> ctx = script_state->GetContext();
+  v8::Context::Scope context_scope(ctx);
+  TryRethrowScope rethrow_scope(isolate, exception_state);
+  Vector<gfx::RectF> rects;
+  if (auto* element = DynamicTo<Element>(node_.Get())) {
+    element->GetDocument().UpdateStyleAndLayoutForNode(
+        element, DocumentUpdateReason::kInspector);
+    rects = element->GetClientRectsNoAdjustment();
+    if (!rects.empty()) {
+      LayoutObject* layout_object = element->GetLayoutObject();
+      CHECK(layout_object);
+      for (gfx::RectF& rect : rects) {
+        element->GetDocument().AdjustRectForScrollAndAbsoluteZoom(
+            rect, *layout_object);
+      }
+    }
+  }
+  v8::Local<v8::Array> array =
+      v8::Array::New(isolate, base::checked_cast<int>(rects.size()));
+  for (uint32_t i = 0; i < rects.size(); ++i) {
+    v8::Local<v8::Object> rect_obj;
+    if (!CreateFrozenRectObject(isolate, ctx, rects[i]).ToLocal(&rect_obj) ||
+        !array->CreateDataProperty(ctx, i, rect_obj).FromMaybe(false)) {
+      CHECK(rethrow_scope.HasCaught());
+      return ScriptValue();
+    }
+  }
+  if (!array->SetIntegrityLevel(ctx, v8::IntegrityLevel::kFrozen)
+           .FromMaybe(false)) {
+    CHECK(rethrow_scope.HasCaught());
+    return ScriptValue();
+  }
+  return ScriptValue(isolate, array);
+}
+
+std::optional<int32_t> SandboxWorldNode::scrollWidth(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return std::nullopt;
+  }
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kInspector);
+  return IsPasswordInput(element) ? element->clientWidth()
+                                  : element->scrollWidth();
+}
+
+std::optional<int32_t> SandboxWorldNode::scrollHeight(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return std::nullopt;
+  }
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kInspector);
+  return IsPasswordInput(element) ? element->clientHeight()
+                                  : element->scrollHeight();
+}
+
+std::optional<double> SandboxWorldNode::scrollTop(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return std::nullopt;
+  }
+  if (IsPasswordInput(element)) {
+    return 0.0;
+  }
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kInspector);
+  return element->scrollTop();
+}
+
+std::optional<double> SandboxWorldNode::scrollLeft(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return std::nullopt;
+  }
+  if (IsPasswordInput(element)) {
+    return 0.0;
+  }
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kInspector);
+  return element->scrollLeft();
+}
+
+std::optional<int32_t> SandboxWorldNode::clientWidth(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return std::nullopt;
+  }
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kInspector);
+  return element->clientWidth();
+}
+
+std::optional<int32_t> SandboxWorldNode::clientHeight(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* element = DynamicTo<Element>(node_.Get());
+  if (!element) {
+    return std::nullopt;
+  }
+  element->GetDocument().UpdateStyleAndLayoutForNode(
+      element, DocumentUpdateReason::kInspector);
+  return element->clientHeight();
+}
+
+std::optional<int32_t> SandboxWorldNode::offsetWidth(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* html_element = DynamicTo<HTMLElement>(node_.Get());
+  if (!html_element) {
+    return std::nullopt;
+  }
+  html_element->GetDocument().UpdateStyleAndLayoutForNode(
+      html_element, DocumentUpdateReason::kInspector);
+  return html_element->offsetWidthForBinding();
+}
+
+std::optional<int32_t> SandboxWorldNode::offsetHeight(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* html_element = DynamicTo<HTMLElement>(node_.Get());
+  if (!html_element) {
+    return std::nullopt;
+  }
+  html_element->GetDocument().UpdateStyleAndLayoutForNode(
+      html_element, DocumentUpdateReason::kInspector);
+  return html_element->offsetHeightForBinding();
+}
+
+std::optional<int32_t> SandboxWorldNode::offsetTop(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* html_element = DynamicTo<HTMLElement>(node_.Get());
+  if (!html_element) {
+    return std::nullopt;
+  }
+  html_element->GetDocument().UpdateStyleAndLayoutForNode(
+      html_element, DocumentUpdateReason::kInspector);
+  return html_element->offsetTopForBinding();
+}
+
+std::optional<int32_t> SandboxWorldNode::offsetLeft(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* html_element = DynamicTo<HTMLElement>(node_.Get());
+  if (!html_element) {
+    return std::nullopt;
+  }
+  html_element->GetDocument().UpdateStyleAndLayoutForNode(
+      html_element, DocumentUpdateReason::kInspector);
+  return html_element->offsetLeftForBinding();
+}
+
+bool SandboxWorldNode::checkVisibility(CheckVisibilityOptions* options,
+                                       ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return false;
+  }
+  CHECK(options);
+  auto* element = DynamicTo<Element>(node_.Get());
+  return element && element->checkVisibility(options);
 }
 
 ScriptValue SandboxWorldNode::AnonymousNamedGetter(
