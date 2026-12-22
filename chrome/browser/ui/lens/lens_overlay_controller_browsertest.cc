@@ -367,12 +367,6 @@ class LensOverlayPageFake : public lens::mojom::LensPage {
         std::make_pair(selection_start_index, selection_end_index);
   }
 
-  void SetTranslateMode(const std::string& source_language,
-                        const std::string& target_language) override {
-    source_language_ = source_language;
-    target_language_ = target_language;
-  }
-
   void ClearRegionSelection() override { did_clear_region_selection_ = true; }
 
   void ClearTextSelection() override { did_clear_text_selection_ = true; }
@@ -402,8 +396,6 @@ class LensOverlayPageFake : public lens::mojom::LensPage {
   std::optional<bool> last_received_is_side_panel_open_;
   std::vector<lens::mojom::OverlayObjectPtr> last_received_objects_;
   bool last_received_should_show_contextual_searchbox_ = false;
-  std::string source_language_;
-  std::string target_language_;
   lens::mojom::TextPtr last_received_text_;
   bool did_notify_results_opened_ = false;
   bool did_notify_overlay_closing_ = false;
@@ -1532,36 +1524,6 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
   EXPECT_EQ(request_info->lens_overlay_selection_type,
             lens::SELECT_TEXT_HIGHLIGHT);
   EXPECT_EQ(request_info->search_url_type, lens::SearchUrlType::kStandard);
-}
-
-IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
-                       SelectionTypeForTranslateTextSelection) {
-  WaitForPaint();
-
-  std::string text_query = "Apples";
-  // State should start in off.
-  auto* controller = GetLensOverlayController();
-  ASSERT_EQ(controller->state(), State::kOff);
-
-  // Showing UI should change the state to screenshot and eventually to overlay.
-  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
-  ASSERT_EQ(controller->state(), State::kScreenshot);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return controller->state() == State::kOverlay; }));
-  ASSERT_TRUE(content::WaitForLoadStop(GetOverlayWebContents()));
-
-  controller->IssueTextSelectionRequestForTesting(text_query,
-                                                  /*selection_start_index=*/0,
-                                                  /*selection_end_index=*/0,
-                                                  /*is_translate=*/true);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return IsContextualTasksSidePanelShowing(); }));
-
-  const auto* request_info = GetLastSearchUrlRequestInfo();
-  ASSERT_TRUE(request_info);
-  EXPECT_EQ(request_info->query_text, text_query);
-  EXPECT_EQ(request_info->lens_overlay_selection_type,
-            lens::SELECT_TRANSLATED_TEXT);
 }
 
 // TODO(b/335028577): Test flaky on Mac.

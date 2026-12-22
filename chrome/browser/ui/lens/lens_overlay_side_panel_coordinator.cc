@@ -135,7 +135,6 @@ SearchQuery::SearchQuery(const SearchQuery& other) {
   search_query_url_ = other.search_query_url_;
   selected_text_ = other.selected_text_;
   lens_selection_type_ = other.lens_selection_type_;
-  translate_options_ = other.translate_options_;
 }
 
 SearchQuery& SearchQuery::operator=(const SearchQuery& other) {
@@ -148,7 +147,6 @@ SearchQuery& SearchQuery::operator=(const SearchQuery& other) {
   search_query_url_ = other.search_query_url_;
   selected_text_ = other.selected_text_;
   lens_selection_type_ = other.lens_selection_type_;
-  translate_options_ = other.translate_options_;
   return *this;
 }
 
@@ -385,19 +383,11 @@ void LensOverlaySidePanelCoordinator::PopAndLoadQueryFromHistory() {
     side_panel_page_->SetBackArrowVisible(false);
   }
 
-  // Set the translate mode for the new query. Even if there are no translate
-  // options, still need to pass the std::nullopt to disable translate
-  // mode in the overlay.
-  GetLensOverlayController()->SetTranslateMode(query.translate_options_);
-
   // Clear any active selections on the page and then re-add selections for this
   // query and update the selection, thumbnail and searchbox state.
   GetLensOverlayController()->ClearAllSelections();
 
-  // Do not reset text selections for translated text since it may
-  // not be on the screen until the full image request is resent.
-  if (query.selected_text_.has_value() &&
-      !query.translate_options_.has_value()) {
+  if (query.selected_text_.has_value()) {
     GetLensOverlayController()->SetTextSelection(query.selected_text_->first,
                                                  query.selected_text_->second);
   } else if (query.selected_region_) {

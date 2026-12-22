@@ -760,7 +760,6 @@ TEST_F(LensOverlayUrlBuilderTest, GetSearchResultsUrlFromRedirectUrl) {
 
 TEST_F(LensOverlayUrlBuilderTest, IsLensTextSelectionType) {
   EXPECT_TRUE(IsLensTextSelectionType(lens::SELECT_TEXT_HIGHLIGHT));
-  EXPECT_TRUE(IsLensTextSelectionType(lens::SELECT_TRANSLATED_TEXT));
   EXPECT_TRUE(IsLensTextSelectionType(lens::TRANSLATE_CHIP));
   EXPECT_FALSE(IsLensTextSelectionType(lens::REGION_SEARCH));
   EXPECT_FALSE(IsLensTextSelectionType(lens::TAP_ON_OBJECT));

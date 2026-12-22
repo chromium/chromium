@@ -93,14 +93,6 @@ class LensOverlayQueryController : public lens::LensUploadChunker::Delegate {
   // available.
   void MaybeRestartQueryFlow();
 
-  // Sends a full image request to translate the page.
-  virtual void SendFullPageTranslateQuery(const std::string& source_language,
-                                          const std::string& target_language);
-
-  // Sends a full image request with no translate options as a result of
-  // ending translate mode.
-  virtual void SendEndTranslateModeQuery();
-
   // Resets the page content data to avoid using stale data in the request flow.
   // Caller should call this before changing the page content data this class
   // points to, to avoid dangling pointers.
@@ -578,7 +570,6 @@ class LensOverlayQueryController : public lens::LensUploadChunker::Delegate {
   // Sends a full image request latency Gen204 ping if enabled. Also logs the
   // cluster info latency if it is available.
   void SendFullImageLatencyGen204IfEnabled(base::TimeTicks start_time_ticks,
-                                           bool is_translate_query,
                                            std::string vit_query_param_value);
 
   // Logs a latency gen204 for an initial latency gen204, only once per type
@@ -708,10 +699,6 @@ class LensOverlayQueryController : public lens::LensUploadChunker::Delegate {
   // flow.
   SkBitmap initial_image_;
 
-  // The dimensions of the resized bitmap. Needed in case geometry needs to be
-  // recaclulated. For example, in the case of translated words.
-  gfx::Size resized_bitmap_size_;
-
   // The page url. Empty if it is not allowed to be shared.
   GURL page_url_;
 
@@ -720,16 +707,6 @@ class LensOverlayQueryController : public lens::LensUploadChunker::Delegate {
 
   // The current page of the PDF document if page_content_type_ is kPdf.
   std::optional<uint32_t> pdf_current_page_;
-
-  // Options needed to send a translate request with the proper parameters.
-  struct TranslateOptions {
-    std::string source_language;
-    std::string target_language;
-
-    TranslateOptions(const std::string& source, const std::string& target)
-        : source_language(source), target_language(target) {}
-  };
-  std::optional<TranslateOptions> translate_options_;
 
   // Bounding boxes for significant regions identified in the original
   // screenshot image.

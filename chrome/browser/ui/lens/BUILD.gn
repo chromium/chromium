@@ -124,7 +124,6 @@ if (!is_android) {
       "lens_overlay_side_panel_coordinator.h",
       "lens_overlay_side_panel_web_view.h",
       "lens_overlay_theme_utils.h",
-      "lens_overlay_translate_options.h",
       "lens_permission_bubble_controller.h",
       "lens_preselection_bubble.h",
       "lens_results_panel_router.h",

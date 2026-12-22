@@ -57,7 +57,6 @@ constexpr char kEventIdParameter[] = "rcid";
 
 // Request type parameter values.
 constexpr char kFullPageObjectsFetchLatencyId[] = "fpof";
-constexpr char kFullPageTranslateFetchLatencyId[] = "fptf";
 constexpr char kPageContentUploadLatencyId[] = "pcu";
 constexpr char kPartialPageContentUploadLatencyId[] = "ppcu";
 constexpr char kInteractionFetchLatencyId[] = "lif";
@@ -138,8 +137,6 @@ std::string LatencyIdForType(LatencyType latency_type) {
       return kInvocationToInitialPartialPageContentRequestLatencyId;
     case LatencyType::kFullPageObjectsRequestFetchLatency:
       return kFullPageObjectsFetchLatencyId;
-    case LatencyType::kFullPageTranslateRequestFetchLatency:
-      return kFullPageTranslateFetchLatencyId;
     case LatencyType::kInteractionRequestFetchLatency:
       return kInteractionFetchLatencyId;
     case LatencyType::kPageContentUploadLatency:
@@ -223,8 +220,6 @@ void LensOverlayGen204Controller::SendTaskCompletionGen204IfEnabled(
     int task_id;
     switch (user_action) {
       case mojom::UserAction::kTextSelection:
-        [[fallthrough]];
-      case mojom::UserAction::kTranslateTextSelection:
         task_id = kSelectTextTaskCompletionID;
         break;
       case mojom::UserAction::kCopyText:

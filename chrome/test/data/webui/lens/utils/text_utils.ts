@@ -148,7 +148,6 @@ export function createParagraph(
     writingDirection = WritingDirection.kLeftToRight): Paragraph {
   return {
     lines,
-    translation: null,
     writingDirection,
     geometry: null,
     contentLanguage: null,

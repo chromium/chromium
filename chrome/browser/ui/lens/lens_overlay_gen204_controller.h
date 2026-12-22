@@ -53,10 +53,6 @@ class LensOverlayGen204Controller {
     // was received.
     kFullPageObjectsRequestFetchLatency = 4,
 
-    // From when the full image translate request began processing to when the
-    // response was received.
-    kFullPageTranslateRequestFetchLatency = 5,
-
     // From when the interaction request began processing to when the response
     // was received.
     kInteractionRequestFetchLatency = 6,

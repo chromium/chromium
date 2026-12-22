@@ -467,7 +467,6 @@ GURL BuildTranslateLanguagesURL(std::string_view country,
 bool IsLensTextSelectionType(
     lens::LensOverlaySelectionType lens_selection_type) {
   return lens_selection_type == lens::SELECT_TEXT_HIGHLIGHT ||
-         lens_selection_type == lens::SELECT_TRANSLATED_TEXT ||
          lens_selection_type == lens::TRANSLATE_CHIP ||
          lens_selection_type == lens::SYMBOLIC_MATH_OBJECT;
 }

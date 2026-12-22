@@ -35,8 +35,6 @@ export class TestLensOverlayPageHandler extends TestBrowserProxy implements
       'issueMathSelectionRequest',
       'issueTextSelectionRequest',
       'issueTranslateSelectionRequest',
-      'issueTranslateFullPageRequest',
-      'issueEndTranslateModeRequest',
       'notifyOverlayInitialized',
       'copyText',
       'copyImage',
@@ -104,16 +102,6 @@ export class TestLensOverlayPageHandler extends TestBrowserProxy implements
 
   issueMathSelectionRequest(query: string, formula: string) {
     this.methodCalled('issueMathSelectionRequest', query, formula);
-  }
-
-  issueTranslateFullPageRequest(
-      sourceLanguage: string, targetLanguage: string) {
-    this.methodCalled(
-        'issueTranslateFullPageRequest', sourceLanguage, targetLanguage);
-  }
-
-  issueEndTranslateModeRequest() {
-    this.methodCalled('issueEndTranslateModeRequest');
   }
 
   notifyOverlayInitialized() {

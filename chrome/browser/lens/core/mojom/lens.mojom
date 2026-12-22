@@ -120,12 +120,10 @@ interface LensPageHandler {
   // browser-side UI solely for the purposes of maintaining a history stack.
   // They do not and will not be used to be indexed into anything in the
   // browser; when the user traverses history, the indices may be passed back to
-  // the WebUI. The function also passed an `is_translate` boolean for logging
-  // purposes but it does not change any functionality.
+  // the WebUI.
   IssueTextSelectionRequest(string query,
                             int32 selection_start_index,
-                            int32 selection_end_index,
-                            bool is_translate);
+                            int32 selection_end_index);
 
   // Similar to IssueTextSelectionRequest(), but requests that the selected
   // text be translated.
@@ -139,20 +137,6 @@ interface LensPageHandler {
                             string formula,
                             int32 selection_start_index,
                             int32 selection_end_index);
-
-  // When this method is called, the C++ coordinator issues another full image
-  // request with appropriate parameters to return a response with text on the
-  // screenshot translated from `source_language` to `target_language`. This
-  // differs from IssueTranslateSelectionRequest() as this is a request to
-  // translate the entire screenshot, rather than a translation of selected
-  // text.
-  IssueTranslateFullPageRequest(
-      string source_language, string target_language);
-
-  // When this method is called, the C++ coordinator issues another full image
-  // request with the auto filter, which is necessary to update the overlay
-  // state to the default non-translate mode.
-  IssueEndTranslateModeRequest();
 
   // Copies the given text to the users clipboard using the browser process.
   // This is different than using navigator.clipboard.writeText since
@@ -245,9 +229,6 @@ interface LensPage {
 
   // Sets text to be rendered as selected on the page.
   SetTextSelection(int32 selection_start_index, int32 selection_end_index);
-
-  // Sets the overlay to translate mode with the specified languages.
-  SetTranslateMode(string source_language, string target_language);
 
   // Clears any post region selection on the page. No-op if none selected.
   ClearRegionSelection();

@@ -57,7 +57,6 @@
 #include "chrome/browser/ui/lens/lens_overlay_theme_utils.h"
 #include "chrome/browser/ui/lens/lens_overlay_untrusted_ui.h"
 #include "chrome/browser/ui/lens/lens_overlay_url_builder.h"
-#include "chrome/browser/ui/lens/lens_preselection_bubble.h"
 #include "chrome/browser/ui/lens/lens_results_panel_router.h"
 #include "chrome/browser/ui/lens/lens_search_contextualization_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
@@ -407,10 +406,9 @@ void LensOverlayController::IssueLensRegionRequestForTesting(
 void LensOverlayController::IssueTextSelectionRequestForTesting(
     const std::string& text_query,
     int selection_start_index,
-    int selection_end_index,
-    bool is_translate) {
+    int selection_end_index) {
   IssueTextSelectionRequest(text_query, selection_start_index,
-                            selection_end_index, is_translate);
+                            selection_end_index);
 }
 
 void LensOverlayController::
@@ -457,57 +455,6 @@ void LensOverlayController::IssueMathSelectionRequestForTesting(
     int selection_end_index) {
   IssueMathSelectionRequest(query, formula, selection_start_index,
                             selection_end_index);
-}
-
-void LensOverlayController::IssueTranslateFullPageRequestForTesting(
-    const std::string& source_language,
-    const std::string& target_language) {
-  IssueTranslateFullPageRequest(source_language, target_language);
-}
-
-void LensOverlayController::IssueEndTranslateModeRequestForTesting() {
-  IssueEndTranslateModeRequest();
-}
-
-void LensOverlayController::IssueTranslateFullPageRequest(
-    const std::string& source_language,
-    const std::string& target_language) {
-  MaybeGrantLensOverlayPermissionsForSession(invocation_source_);
-  // Remove the selection thumbnail, if it exists.
-  lens_search_controller_->ClearVisualSelectionThumbnail();
-  ClearRegionSelection();
-  // Set the coachmark text.
-  if (preselection_widget_) {
-    // This cast is safe since we know the widget delegate will always be a
-    // `lens::LensPreselectionBubble`.
-    auto* bubble_view = static_cast<lens::LensPreselectionBubble*>(
-        preselection_widget_->widget_delegate());
-    bubble_view->SetLabelText(
-        IDS_LENS_OVERLAY_INITIAL_TOAST_MESSAGE_SELECT_TEXT);
-  }
-  // Set the translate options on initialization data in case we need to
-  // re-enable translate mode later.
-  initialization_data_->translate_options_ =
-      lens::TranslateOptions(source_language, target_language);
-
-  GetLensOverlayQueryController()->SendFullPageTranslateQuery(source_language,
-                                                              target_language);
-  MaybeLaunchSurvey();
-}
-
-void LensOverlayController::IssueEndTranslateModeRequest() {
-  // Reset the coachmark text back to default.
-  if (preselection_widget_) {
-    // This cast is safe since we know the widget delegate will always be a
-    // `lens::LensPreselectionBubble`.
-    auto* bubble_view = static_cast<lens::LensPreselectionBubble*>(
-        preselection_widget_->widget_delegate());
-    bubble_view->SetLabelText(IDS_LENS_OVERLAY_INITIAL_TOAST_MESSAGE);
-  }
-  lens_selection_type_ = lens::UNKNOWN_SELECTION_TYPE;
-  initialization_data_->selected_text_.reset();
-  initialization_data_->translate_options_.reset();
-  GetLensOverlayQueryController()->SendEndTranslateModeQuery();
 }
 
 void LensOverlayController::NotifyOverlayInitialized() {
@@ -714,30 +661,6 @@ std::string LensOverlayController::GetVsridForNewTab() {
   return GetLensOverlayQueryController()->GetVsridForNewTab();
 }
 
-void LensOverlayController::SetTranslateMode(
-    std::optional<lens::TranslateOptions> translate_options) {
-  if (!page_) {
-    return;
-  }
-
-  if (translate_options.has_value()) {
-    page_->SetTranslateMode(translate_options->source_language,
-                            translate_options->target_language);
-  } else {
-    // If the overlay was previously in translate mode, send a
-    // request to end translate mode so the WebUI can update its state.
-    if (initialization_data_->translate_options_.has_value()) {
-      IssueEndTranslateModeRequest();
-      GetLensOverlaySidePanelCoordinator()->SetSidePanelIsLoadingResults(true);
-    }
-    // Disable translate mode by setting source and target languages to empty
-    // strings. This is a no-op if translate mode is already disabled.
-    page_->SetTranslateMode(std::string(), std::string());
-  }
-  // Store the latest translate options.
-  initialization_data_->translate_options_ = translate_options;
-}
-
 void LensOverlayController::SetTextSelection(int32_t selection_start_index,
                                              int32_t selection_end_index) {
   page_->SetTextSelection(selection_start_index, selection_end_index);
@@ -917,10 +840,6 @@ void LensOverlayController::AddOverlayStateToSearchQuery(
   }
   if (initialization_data_->selected_text_.has_value()) {
     search_query.selected_text_ = initialization_data_->selected_text_.value();
-  }
-  if (initialization_data_->translate_options_.has_value()) {
-    search_query.translate_options_ =
-        initialization_data_->translate_options_.value();
   }
   search_query.lens_selection_type_ = lens_selection_type_;
   search_query.additional_search_query_params_ =
@@ -1492,12 +1411,10 @@ void LensOverlayController::IssueLensObjectRequest(
 
 void LensOverlayController::IssueTextSelectionRequest(const std::string& query,
                                                       int selection_start_index,
-                                                      int selection_end_index,
-                                                      bool is_translate) {
+                                                      int selection_end_index) {
   MaybeGrantLensOverlayPermissionsForSession(invocation_source_);
   initialization_data_->additional_search_query_params_.clear();
-  lens_selection_type_ =
-      is_translate ? lens::SELECT_TRANSLATED_TEXT : lens::SELECT_TEXT_HIGHLIGHT;
+  lens_selection_type_ = lens::SELECT_TEXT_HIGHLIGHT;
 
   IssueTextSelectionRequestInner(/*query_start_time=*/base::Time::Now(), query,
                                  selection_start_index, selection_end_index);

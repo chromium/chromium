@@ -565,10 +565,6 @@ class TestLensOverlayQueryController : public LensOverlayQueryController {
   // The number of full page objects gen204 pings sent by the query controller.
   int num_full_page_objects_gen204_pings_sent_ = 0;
 
-  // The number of full page translate gen204 pings sent by the query
-  // controller.
-  int num_full_page_translate_gen204_pings_sent_ = 0;
-
   // The number of page content update requests sent by the query controller.
   int num_page_content_update_requests_sent_ = 0;
 

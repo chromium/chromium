@@ -183,28 +183,6 @@ TEST_F(LensOverlayGen204ControllerTest,
 
   ASSERT_EQ(gen204_controller->num_gen204s_sent_, 1);
 
-  // Send a translate query.
-  gen204_controller->SendLatencyGen204IfEnabled(
-      LatencyType::kFullPageTranslateRequestFetchLatency, kRequestLatency,
-      /*vit_query_param_value=*/"pdf",
-      /*cluster_info_latency=*/std::nullopt,
-      /*encoded_analytics_id=*/std::nullopt,
-      /*request_id=*/std::nullopt);
-
-  // Check that the new request type param is present and contains the latency.
-  EXPECT_TRUE(net::GetValueForKeyInQuery(gen204_controller->last_url_sent_,
-                                         kLatencyRequestTypeQueryParameter,
-                                         &request_type_param));
-  ASSERT_EQ(request_type_param, "fptf.100");
-
-  // Check that the visual input type param is present.
-  EXPECT_TRUE(net::GetValueForKeyInQuery(gen204_controller->last_url_sent_,
-                                         kVisualInputTypeQueryParameter,
-                                         &visual_input_type_param));
-  ASSERT_EQ(visual_input_type_param, "pdf");
-
-  ASSERT_EQ(gen204_controller->num_gen204s_sent_, 2);
-
   // Send an objects query with cluster info.
   gen204_controller->SendLatencyGen204IfEnabled(
       LatencyType::kFullPageObjectsRequestFetchLatency, kRequestLatency,
@@ -225,7 +203,7 @@ TEST_F(LensOverlayGen204ControllerTest,
                                          &visual_input_type_param));
   ASSERT_EQ(visual_input_type_param, "wp");
 
-  ASSERT_EQ(gen204_controller->num_gen204s_sent_, 3);
+  ASSERT_EQ(gen204_controller->num_gen204s_sent_, 2);
 
   // Send an objects query with an encoded analytics id.
   gen204_controller->SendLatencyGen204IfEnabled(
@@ -242,7 +220,7 @@ TEST_F(LensOverlayGen204ControllerTest,
                                          &encoded_analytics_id_param));
   ASSERT_EQ(encoded_analytics_id_param, kEncodedAnalyticsId);
 
-  ASSERT_EQ(gen204_controller->num_gen204s_sent_, 4);
+  ASSERT_EQ(gen204_controller->num_gen204s_sent_, 3);
 
   // Send an objects query with a request id.
   gen204_controller->SendLatencyGen204IfEnabled(
@@ -259,7 +237,7 @@ TEST_F(LensOverlayGen204ControllerTest,
                                          &encoded_request_id_param));
   ASSERT_EQ(encoded_request_id_param, EncodeRequestId(CreateRequestId()));
 
-  ASSERT_EQ(gen204_controller->num_gen204s_sent_, 5);
+  ASSERT_EQ(gen204_controller->num_gen204s_sent_, 4);
 }
 
 TEST_F(LensOverlayGen204ControllerTest,

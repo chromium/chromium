@@ -30,7 +30,6 @@
 #include "chrome/browser/ui/lens/lens_overlay_colors.h"
 #include "chrome/browser/ui/lens/lens_overlay_gen204_controller.h"
 #include "chrome/browser/ui/lens/lens_overlay_languages_controller.h"
-#include "chrome/browser/ui/lens/lens_overlay_translate_options.h"
 #include "chrome/browser/ui/lens/lens_query_flow_router.h"
 #include "chrome/browser/ui/lens/overlay_base_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_tab_helper.h"
@@ -208,8 +207,7 @@ class LensOverlayController : public OverlayBaseController,
   // Testing function to issue a text request.
   void IssueTextSelectionRequestForTesting(const std::string& text_query,
                                            int selection_start_index,
-                                           int selection_end_index,
-                                           bool is_translate = false);
+                                           int selection_end_index);
 
   // Testing function to issue a task completion event for a user action.
   void RecordUkmAndTaskCompletionForLensOverlayInteractionForTesting(
@@ -230,14 +228,6 @@ class LensOverlayController : public OverlayBaseController,
                                            const std::string& formula,
                                            int selection_start_index,
                                            int selection_end_index);
-
-  // Testing function to issue a full page translate request.
-  void IssueTranslateFullPageRequestForTesting(
-      const std::string& source_language,
-      const std::string& target_language);
-
-  // Testing function to end translate mode.
-  void IssueEndTranslateModeRequestForTesting();
 
   // Testing function to issue a searchbox request.
   void IssueSearchBoxRequestForTesting(
@@ -355,11 +345,6 @@ class LensOverlayController : public OverlayBaseController,
 
   // Returns the vsrid to use for the new tab URL.
   std::string GetVsridForNewTab();
-
-  // Sets the overlay translate mode. If `translate_options` is nullopt, it will
-  // disable translate mode.
-  void SetTranslateMode(
-      std::optional<lens::TranslateOptions> translate_options);
 
   // Sets the text selection on the overlay.
   void SetTextSelection(int32_t selection_start_index,
@@ -530,9 +515,6 @@ class LensOverlayController : public OverlayBaseController,
     // The additional query parameters to pass to the query controller for
     // generating urls, set by the search box.
     std::map<std::string, std::string> additional_search_query_params_;
-
-    // The translate options currently enabled in the overlay.
-    std::optional<lens::TranslateOptions> translate_options_;
   };
 
   // Process the bitmap and creates all necessary data to initialize the
@@ -662,12 +644,7 @@ class LensOverlayController : public OverlayBaseController,
                               bool is_click) override;
   void IssueTextSelectionRequest(const std::string& text_query,
                                  int selection_start_index,
-                                 int selection_end_index,
-                                 bool is_translate) override;
-  void IssueTranslateFullPageRequest(
-      const std::string& source_language,
-      const std::string& target_language) override;
-  void IssueEndTranslateModeRequest() override;
+                                 int selection_end_index) override;
   void IssueTranslateSelectionRequest(const std::string& text_query,
                                       const std::string& content_language,
                                       int selection_start_index,

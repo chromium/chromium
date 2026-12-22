@@ -399,9 +399,6 @@ void LensOverlayQueryController::StartQueryFlow(
     RunSuggestInputsCallback();
   }
 
-  // Reset translation languages in case they were set in a previous request.
-  translate_options_.reset();
-
   PrepareAndFetchFullImageRequest();
 }
 
@@ -418,7 +415,6 @@ void LensOverlayQueryController::EndQuery() {
   interaction_access_token_fetcher_.reset();
   page_url_ = GURL();
   page_title_.reset();
-  translate_options_.reset();
   cluster_info_.reset();
   encoding_task_tracker_->TryCancelAll();
   compression_task_tracker_->TryCancelAll();
@@ -433,27 +429,6 @@ void LensOverlayQueryController::MaybeRestartQueryFlow() {
       query_controller_state_ == QueryControllerState::kWaitingForPermissions) {
     PrepareAndFetchFullImageRequest();
   }
-}
-
-void LensOverlayQueryController::SendFullPageTranslateQuery(
-    const std::string& source_language,
-    const std::string& target_language) {
-  CHECK(query_controller_state_ != QueryControllerState::kOff)
-      << "SendFullPageTranslateQuery called when query controller is off";
-  translate_options_ = TranslateOptions(source_language, target_language);
-
-  // Send a normal full image request. The parameters to make it a translate
-  // request will be set when the actual request is sent based on the instance
-  // variables.
-  PrepareAndFetchFullImageRequest();
-}
-
-void LensOverlayQueryController::SendEndTranslateModeQuery() {
-  CHECK(query_controller_state_ != QueryControllerState::kOff)
-      << "SendEndTranslateModeQuery called when query controller is off";
-
-  translate_options_.reset();
-  PrepareAndFetchFullImageRequest();
 }
 
 void LensOverlayQueryController::ResetPageContentData() {
@@ -993,9 +968,7 @@ void LensOverlayQueryController::PrepareAndFetchFullImageRequest() {
     return;
   }
 
-  // There can be multiple full image requests that are called. For example,
-  // when translate mode is enabled after opening the overlay or when turning
-  // translate mode back off after enabling. Reset if there is one pending.
+  // Reset any pending full image request before issuing a new one.
   full_image_endpoint_fetcher_.reset();
   query_controller_state_ = QueryControllerState::kAwaitingFullImageResponse;
 
@@ -1075,9 +1048,6 @@ void LensOverlayQueryController::PrepareImageDataForFullImageRequest(
     scoped_refptr<lens::RefCountedLensOverlayClientLogs> ref_counted_logs,
     lens::ImageData image_data) {
   ref_counted_logs->client_logs().set_paella_id(gen204_id_);
-
-  resized_bitmap_size_ = gfx::Size(image_data.image_metadata().width(),
-                                   image_data.image_metadata().height());
   AddSignificantRegions(image_data, std::move(significant_region_boxes_));
 }
 
@@ -1259,7 +1229,7 @@ void LensOverlayQueryController::FullImageFetchResponseHandler(
 
   SendFullImageLatencyGen204IfEnabled(
       latest_full_image_request_data_->query_start_time_,
-      translate_options_.has_value(), kImageVisualInputTypeQueryParameterValue);
+      kImageVisualInputTypeQueryParameterValue);
 
   // Image signals and vsint are only valid after an interaction request.
   visual_search_interaction_data_.reset();
@@ -1273,12 +1243,12 @@ void LensOverlayQueryController::FullImageFetchResponseHandler(
   }
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-      FROM_HERE, base::BindOnce(full_image_callback_,
-                                lens::CreateObjectsMojomArrayFromServerResponse(
-                                    server_response),
-                                lens::CreateTextMojomFromServerResponse(
-                                    server_response, resized_bitmap_size_),
-                                /*is_error=*/false));
+      FROM_HERE,
+      base::BindOnce(
+          full_image_callback_,
+          lens::CreateObjectsMojomArrayFromServerResponse(server_response),
+          lens::CreateTextMojomFromServerResponse(server_response),
+          /*is_error=*/false));
 }
 
 void LensOverlayQueryController::RunFullImageCallbackForError() {
@@ -2029,8 +1999,7 @@ void LensOverlayQueryController::InteractionFetchResponseHandler(
         latest_interaction_request_data_.get()
             ->request_->interaction_request()
             .image_crop()
-            .zoomed_crop(),
-        resized_bitmap_size_));
+            .zoomed_crop()));
   }
 
   RunSuggestInputsCallback();
@@ -2043,7 +2012,6 @@ void LensOverlayQueryController::RunInteractionCallbackForError() {
 
 void LensOverlayQueryController::SendFullImageLatencyGen204IfEnabled(
     base::TimeTicks start_time_ticks,
-    bool is_translate_query,
     std::string vit_query_param_value) {
   SendInitialLatencyGen204IfNotAlreadySent(
       LatencyType::kInvocationToInitialFullPageObjectsResponseReceived,
@@ -2051,10 +2019,8 @@ void LensOverlayQueryController::SendFullImageLatencyGen204IfEnabled(
       *latest_full_image_request_data_->request_id_.get());
 
   SendLatencyGen204IfEnabled(
-      is_translate_query ? lens::LensOverlayGen204Controller::LatencyType::
-                               kFullPageTranslateRequestFetchLatency
-                         : lens::LensOverlayGen204Controller::LatencyType::
-                               kFullPageObjectsRequestFetchLatency,
+      lens::LensOverlayGen204Controller::LatencyType::
+          kFullPageObjectsRequestFetchLatency,
       start_time_ticks, vit_query_param_value,
       cluster_info_fetch_response_time_,
       /*encoded_analytics_id=*/std::nullopt,
@@ -2191,19 +2157,6 @@ LensOverlayQueryController::CreateClientContext() {
   context.mutable_locale_context()->set_region(
       icu::Locale(g_browser_process->GetApplicationLocale().c_str())
           .getCountry());
-
-  // Add the appropriate context filters. If source and target languages have
-  // been set, this should add translate.
-  if (translate_options_.has_value()) {
-    context.mutable_client_filters()->clear_filter();
-    lens::AppliedFilter* translate_filter =
-        context.mutable_client_filters()->add_filter();
-    translate_filter->set_filter_type(lens::TRANSLATE);
-    translate_filter->mutable_translate()->set_source_language(
-        translate_options_->source_language);
-    translate_filter->mutable_translate()->set_target_language(
-        translate_options_->target_language);
-  }
 
   std::unique_ptr<icu::TimeZone> zone(icu::TimeZone::createDefault());
   icu::UnicodeString time_zone_id, time_zone_canonical_id;

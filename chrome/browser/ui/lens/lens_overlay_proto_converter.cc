@@ -7,24 +7,19 @@
 #include <optional>
 #include <vector>
 
-#include "base/containers/span.h"
-#include "base/strings/utf_string_conversions.h"
+#include "base/notreached.h"
 #include "base/types/optional_ref.h"
 #include "chrome/browser/lens/core/mojom/geometry.mojom.h"
 #include "chrome/browser/lens/core/mojom/overlay_object.mojom.h"
 #include "chrome/browser/lens/core/mojom/polygon.mojom.h"
 #include "chrome/browser/lens/core/mojom/text.mojom.h"
-#include "third_party/icu/source/common/unicode/unistr.h"
-#include "third_party/lens_server_proto/lens_overlay_deep_gleam_data.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_geometry.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_polygon.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_server.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_service_deps.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_text.pb.h"
-#include "ui/gfx/font_list.h"
 #include "ui/gfx/geometry/point_f.h"
-#include "ui/gfx/geometry/size.h"
-#include "ui/gfx/text_utils.h"
+#include "ui/gfx/geometry/size_f.h"
 
 namespace lens {
 
@@ -59,21 +54,6 @@ lens::mojom::Polygon_CoordinateType ProtoToMojo(
       // This default case is needed because two dummy enums that should not be
       // used are created by the proto compiler.
       NOTREACHED() << "Unknown coordinate type.";
-  }
-}
-
-lens::mojom::Alignment ProtoToMojo(lens::Alignment text_alignment) {
-  switch (text_alignment) {
-    case lens::Alignment::DEFAULT_LEFT_ALIGNED:
-      return lens::mojom::Alignment::kDefaultLeftAlgined;
-    case lens::Alignment::RIGHT_ALIGNED:
-      return lens::mojom::Alignment::kRightAligned;
-    case lens::Alignment::CENTER_ALIGNED:
-      return lens::mojom::Alignment::kCenterAligned;
-    default:
-      // This default case is needed because two dummy enums that should not be
-      // used are created by the proto compiler.
-      NOTREACHED() << "Unknown text alignment.";
   }
 }
 
@@ -180,169 +160,9 @@ lens::mojom::LinePtr CreateLineMojomFromProto(
   return line;
 }
 
-lens::mojom::BackgroundImageDataPtr CreateBackgroundImageDataMojomFromProto(
-    lens::TranslationData_BackgroundImageData background_image_data) {
-  lens::mojom::BackgroundImageDataPtr image_data =
-      lens::mojom::BackgroundImageData::New();
-  gfx::Size image_size = gfx::Size(background_image_data.image_width(),
-                                   background_image_data.image_height());
-  image_data->image_size = std::move(image_size);
-  image_data->vertical_padding = background_image_data.vertical_padding();
-  image_data->horizontal_padding = background_image_data.horizontal_padding();
-
-  // Create vector for `background_image_data`.
-  image_data->background_image =
-      base::as_byte_span(background_image_data.background_image());
-
-  // Create vector for `text_mask`.
-  image_data->text_mask = base::as_byte_span(background_image_data.text_mask());
-
-  return image_data;
-}
-
-lens::mojom::WordPtr CreateTranslatedWordMojomFromProto(
-    const std::string& translated_text,
-    const std::string& text_separator,
-    lens::WritingDirection writing_direction) {
-  // The geometry of the word needs to be calculated in the typescript where we
-  // find the font size needed for the line.
-  lens::mojom::WordPtr word = lens::mojom::Word::New();
-  word->plain_text = translated_text;
-  word->text_separator = text_separator;
-  word->writing_direction = lens::mojom::WritingDirection(writing_direction);
-  return word;
-}
-
-lens::mojom::TranslatedLinePtr CreateTranslatedLineMojomFromProto(
-    const lens::TextLayout_Line& proto_line,
-    const lens::TranslationData_Line& translated_line,
-    const std::optional<lens::TranslationData_Line>& next_translated_line,
-    const std::string& line_translation,
-    lens::WritingDirection writing_direction) {
-  lens::mojom::TranslatedLinePtr line = lens::mojom::TranslatedLine::New();
-
-  // We can have a different amount of words in the detected text line and
-  // translated text line. The translated words can also be different sizes than
-  // the detected words. Because of this, we need to recalculate the geometry
-  // of the translated words (it is not provided in server response). If there
-  // is no line geometry, we cannot translate this line.
-  if (!proto_line.has_geometry()) {
-    return line;
-  }
-  line->geometry =
-      CreateGeometryMojomFromProto(proto_line.geometry(), std::nullopt);
-
-  // Create the mojo word objects from the proto response.
-  std::vector<mojom::WordPtr> words;
-  for (int i = 0; i < translated_line.word_size(); i++) {
-    const auto& translated_proto_word = translated_line.word()[i];
-    int substring_length =
-        translated_proto_word.end() - translated_proto_word.start();
-
-    // We need to convert the string to a unicode string in case there are
-    // multi-byte characters that we need to substring.
-    icu::UnicodeString unicode_translation(line_translation.c_str());
-
-    // The separator following this word, used when concatenating selected text.
-    // This needs to be the separator to the logically next word. For
-    // bidirectional text, this separator might not be visually adjacent to the
-    // word.
-    icu::UnicodeString unicode_separator = "";
-    if (i < translated_line.word_size() - 1) {
-      const auto& next_translated_proto_word = translated_line.word()[i + 1];
-      const auto length =
-          next_translated_proto_word.start() - translated_proto_word.end();
-      unicode_separator = unicode_translation.tempSubString(
-          translated_proto_word.end(), length);
-    } else if (i == translated_line.word_size() - 1 &&
-               next_translated_line.has_value() &&
-               next_translated_line->word_size() > 0) {
-      const auto next_line_start = next_translated_line->word()[0].start();
-      const auto length = next_line_start - translated_proto_word.end();
-      unicode_separator = unicode_translation.tempSubString(
-          translated_proto_word.end(), length);
-    }
-
-    const icu::UnicodeString unicode_translation_substr =
-        unicode_translation.tempSubString(translated_proto_word.start(),
-                                          substring_length);
-
-    // Convert the unicode substring back into UTF-8 strings to send to WebUI.
-    std::string translation;
-    unicode_translation_substr.toUTF8String(translation);
-    std::string separator;
-    unicode_separator.toUTF8String(separator);
-
-    words.push_back(CreateTranslatedWordMojomFromProto(translation, separator,
-                                                       writing_direction));
-  }
-
-  if (translated_line.has_background_image_data()) {
-    line->background_image_data = CreateBackgroundImageDataMojomFromProto(
-        translated_line.background_image_data());
-  }
-  line->translation = line_translation;
-  line->background_primary_color =
-      translated_line.style().background_primary_color();
-  line->text_color = translated_line.style().text_color();
-  line->words = std::move(words);
-  return line;
-}
-
-lens::mojom::TranslatedParagraphPtr CreateTranslatedParagraphMojomFromProto(
-    const lens::TextLayout_Paragraph& proto_paragraph,
-    const lens::DeepGleamData& deep_gleam,
-    const gfx::Size& resized_bitmap_size) {
-  lens::mojom::TranslatedParagraphPtr paragraph;
-  // If there is no deep gleam translation for this paragraph, just return
-  // empty.
-  if (!deep_gleam.has_translation()) {
-    return paragraph;
-  }
-
-  auto translation_data = deep_gleam.translation();
-  // We need a status code so we can know if the translation was successful.
-  if (!translation_data.has_status() &&
-      translation_data.status().code() !=
-          lens::TranslationData::Status::SUCCESS) {
-    return paragraph;
-  }
-
-  // We should have the same amount of translated lines in the detected text
-  // and the translated text data.
-  if (proto_paragraph.lines_size() != translation_data.line_size()) {
-    return paragraph;
-  }
-
-  paragraph = lens::mojom::TranslatedParagraph::New();
-  std::vector<lens::mojom::TranslatedLinePtr> lines;
-  for (int line_index = 0; line_index < translation_data.line_size();
-       line_index++) {
-    auto proto_line = proto_paragraph.lines()[line_index];
-    auto translated_line = translation_data.line()[line_index];
-    std::optional<TranslationData_Line> next_translated_line;
-    if (line_index + 1 < translation_data.line().size()) {
-      next_translated_line = translation_data.line()[line_index + 1];
-    }
-    lines.push_back(CreateTranslatedLineMojomFromProto(
-        proto_line, translated_line, next_translated_line,
-        translation_data.translation(), translation_data.writing_direction()));
-  }
-
-  paragraph->lines = std::move(lines);
-  paragraph->resized_bitmap_size = gfx::Size(resized_bitmap_size);
-  paragraph->content_language = translation_data.target_language();
-  paragraph->alignment = ProtoToMojo(translation_data.alignment());
-  paragraph->writing_direction =
-      lens::mojom::WritingDirection(translation_data.writing_direction());
-  return paragraph;
-}
-
 lens::mojom::ParagraphPtr CreateParagraphMojomFromProto(
     const lens::TextLayout_Paragraph& proto_paragraph,
-    base::optional_ref<const lens::DeepGleamData> deep_gleam,
-    base::optional_ref<const lens::ZoomedCrop> region_crop_box,
-    const gfx::Size& resized_bitmap_size) {
+    base::optional_ref<const lens::ZoomedCrop> region_crop_box) {
   lens::mojom::ParagraphPtr paragraph = lens::mojom::Paragraph::New();
   paragraph->content_language = proto_paragraph.content_language();
   std::vector<lens::mojom::LinePtr> lines;
@@ -358,40 +178,22 @@ lens::mojom::ParagraphPtr CreateParagraphMojomFromProto(
   }
   paragraph->writing_direction =
       lens::mojom::WritingDirection(proto_paragraph.writing_direction());
-
-  if (deep_gleam.has_value() && deep_gleam->has_translation()) {
-    paragraph->translation = CreateTranslatedParagraphMojomFromProto(
-        proto_paragraph, deep_gleam.value(), resized_bitmap_size);
-  }
-
   return paragraph;
 }
 
 lens::mojom::TextPtr CreateTextMojomFromProto(
     const lens::Text& response_text,
-    const ::google::protobuf::RepeatedPtrField<::lens::DeepGleamData>
-        deep_gleams,
-    base::optional_ref<const lens::ZoomedCrop> region_crop_box,
-    const gfx::Size& resized_bitmap_size) {
+    base::optional_ref<const lens::ZoomedCrop> region_crop_box) {
   lens::mojom::TextPtr text = lens::mojom::Text::New();
   text->content_language = response_text.content_language();
   if (response_text.has_text_layout()) {
     lens::mojom::TextLayoutPtr text_layout = lens::mojom::TextLayout::New();
     std::vector<lens::mojom::ParagraphPtr> paragraphs;
 
-    for (int i = 0; i < response_text.text_layout().paragraphs_size(); i++) {
-      const auto& response_paragraph =
-          response_text.text_layout().paragraphs()[i];
-      lens::DeepGleamData deep_gleam_data;
-      // The translated paragraphs should correspond to each paragraph of
-      // detected text and deep gleam data. That is, there should be the same
-      // amount of deep gleam data as paragraphs.
-      if (i < deep_gleams.size()) {
-        deep_gleam_data = deep_gleams[i];
-      }
+    for (const auto& response_paragraph :
+         response_text.text_layout().paragraphs()) {
       paragraphs.push_back(
-          CreateParagraphMojomFromProto(response_paragraph, deep_gleam_data,
-                                        region_crop_box, resized_bitmap_size));
+          CreateParagraphMojomFromProto(response_paragraph, region_crop_box));
     }
     text_layout->paragraphs = std::move(paragraphs);
     text->text_layout = std::move(text_layout);
@@ -430,31 +232,25 @@ CreateObjectsMojomArrayFromServerResponse(
 }
 
 lens::mojom::TextPtr CreateTextMojomFromServerResponse(
-    const lens::LensOverlayServerResponse& response,
-    const gfx::Size resized_bitmap_size) {
-  // If the server response lacks text, then return an empty vector.
+    const lens::LensOverlayServerResponse& response) {
+  // If the server response lacks text, then return an empty text ptr.
   if (!response.has_objects_response() ||
       !response.objects_response().has_text()) {
     return lens::mojom::TextPtr();
   }
 
   return CreateTextMojomFromProto(response.objects_response().text(),
-                                  response.objects_response().deep_gleams(),
-                                  std::nullopt, resized_bitmap_size);
+                                  std::nullopt);
 }
 
 lens::mojom::TextPtr CreateTextMojomFromInteractionResponse(
     const lens::LensOverlayInteractionResponse& response,
-    const lens::ZoomedCrop& region_crop_box,
-    const gfx::Size& resized_bitmap_size) {
+    const lens::ZoomedCrop& region_crop_box) {
   if (!response.has_text()) {
     return lens::mojom::TextPtr();
   }
 
-  return CreateTextMojomFromProto(
-      response.text(),
-      ::google::protobuf::RepeatedPtrField<::lens::DeepGleamData>(),
-      region_crop_box, resized_bitmap_size);
+  return CreateTextMojomFromProto(response.text(), region_crop_box);
 }
 
 }  // namespace lens

@@ -575,13 +575,8 @@ void LensQueryFlowRouter::HandleInteractionResponse(
     if (image_crop.has_value()) {
       zoomed_crop.CopyFrom(image_crop->zoomed_crop());
     }
-    // TODO(crbug.com/469836056): Verify that this is the correct resized bitmap
-    // to be using to generate the text once the interaction response returns
-    // text.
     lens::mojom::TextPtr text = lens::CreateTextMojomFromInteractionResponse(
-        interaction_response, zoomed_crop,
-        gfx::Size(GetViewportScreenshot().width(),
-                  GetViewportScreenshot().height()));
+        interaction_response, zoomed_crop);
 
     // In region-only mode, the interaction request was evaluated on the cropped
     // region alone, so the returned text coordinates are normalized relative to
@@ -748,9 +743,7 @@ void LensQueryFlowRouter::OnContextUploadStatusChanged(
         lens::LensOverlayServerResponse server_response;
         if (server_response.ParseFromString(response_body) &&
             server_response.has_objects_response()) {
-          text = lens::CreateTextMojomFromServerResponse(
-              server_response, gfx::Size(GetViewportScreenshot().width(),
-                                         GetViewportScreenshot().height()));
+          text = lens::CreateTextMojomFromServerResponse(server_response);
           objects =
               lens::CreateObjectsMojomArrayFromServerResponse(server_response);
         }
