@@ -996,7 +996,12 @@ void ArcSessionManager::Shutdown() {
     base::debug::DumpWithoutCrashing();
   }
 
+  // Clear these before `arc_session_runner_->OnShutdown()`, which synchronously
+  // calls OnSessionStopped() -> OnArcDataRemoved() and must not re-enable ARC
+  // during shutdown.
   enable_requested_ = false;
+  reenable_arc_ = false;
+  is_post_oobe_shutdown_4gb_device_ = false;
   ResetArcState();
   session_manager_observation_.Reset();
   arc_session_runner_->OnShutdown();
@@ -1822,13 +1827,18 @@ void ArcSessionManager::OnArcDataRemoved(std::optional<bool> result) {
     // We may have to avoid it.
   }
 
-  // If ARCVM was shut down post-OOBE provisioning on low-end devices,
-  // transition the state to READY so that subsequent app launches
-  // (or AllowActivation calls) can re-activate ARCVM on demand.
-  if (is_post_oobe_shutdown_4gb_device_) {
-    is_post_oobe_shutdown_4gb_device_ = false;
-    if (enable_requested_ && profile_ && IsArcProvisioned(profile_)) {
-      state_ = State::READY;
+  // After a post-OOBE ARCVM shutdown on low-end devices, park in READY so
+  // AllowActivation() can restart ARCVM on demand, or start immediately if
+  // activation was allowed during teardown. Otherwise (e.g. ARC was disabled
+  // or StopAndEnableArc() set reenable_arc_), fall through to
+  // MaybeReenableArc().
+  const bool was_post_oobe_shutdown =
+      std::exchange(is_post_oobe_shutdown_4gb_device_, false);
+  if (was_post_oobe_shutdown && enable_requested_ && !reenable_arc_ &&
+      IsArcProvisioned(profile_)) {
+    state_ = State::READY;
+    if (activation_is_allowed_) {
+      StartArcForRegularBoot();
     }
     return;
   }

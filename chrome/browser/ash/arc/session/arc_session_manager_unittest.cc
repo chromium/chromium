@@ -1346,6 +1346,15 @@ class ArcSessionManagerPostOobeShutdownTest : public ArcSessionManagerTest {
         ArcProvisioningResult(std::move(result)));
   }
 
+  void SimulateOobeProvisioningWithPendingTeardown() {
+    // Schedule data removal so the post-OOBE teardown stays pending in
+    // REMOVING_DATA_DIR instead of completing synchronously.
+    SimulateOobeProvisioning(base::BindLambdaForTesting(
+        [&] { arc_session_manager()->RequestArcDataRemoval(); }));
+    ASSERT_EQ(ArcSessionManager::State::REMOVING_DATA_DIR,
+              arc_session_manager()->state());
+  }
+
   base::HistogramTester& histogram_tester() { return histogram_tester_; }
   ScopedFakeArcUiInstances& ui_instances() { return *ui_instances_; }
 
@@ -1415,6 +1424,51 @@ TEST_F(ArcSessionManagerPostOobeShutdownTest,
                                             base::Seconds(15), 1);
   histogram_tester().ExpectTotalCount(kAlreadyProvisionedUiAvailableHistogram,
                                       0);
+}
+
+TEST_F(ArcSessionManagerPostOobeShutdownTest, AllowActivationDuringTeardown) {
+  InitPostOobeConfig(base::GiB(4));
+  SimulateOobeProvisioningWithPendingTeardown();
+
+  // A user launch arriving during teardown must restart ARCVM once teardown
+  // completes instead of leaving it stopped in READY.
+  arc_session_manager()->AllowActivation(
+      ArcSessionManager::AllowActivationReason::kUserLaunchAction);
+  EXPECT_TRUE(WaitForDataRemoved(ArcSessionManager::State::ACTIVE));
+}
+
+TEST_F(ArcSessionManagerPostOobeShutdownTest,
+       DisableAndReenableDuringTeardown) {
+  InitPostOobeConfig(base::GiB(4));
+  SimulateOobeProvisioningWithPendingTeardown();
+
+  // RequestDisable() clears provisioned prefs, so a disable/re-enable during
+  // teardown must fall through to MaybeReenableArc() and re-enter ToS
+  // negotiation (CHECKING_REQUIREMENTS) once teardown completes.
+  arc_session_manager()->RequestDisable();
+  arc_session_manager()->RequestEnable();
+  EXPECT_TRUE(
+      WaitForDataRemoved(ArcSessionManager::State::CHECKING_REQUIREMENTS));
+}
+
+TEST_F(ArcSessionManagerPostOobeShutdownTest, StopAndEnableDuringTeardown) {
+  InitPostOobeConfig(base::GiB(4));
+  SimulateOobeProvisioningWithPendingTeardown();
+
+  // StopAndEnableArc() keeps provisioned prefs while setting reenable_arc_, so
+  // OnArcDataRemoved() must fall through to MaybeReenableArc() and consume
+  // reenable_arc_ instead of parking in READY with it stranded.
+  arc_session_manager()->StopAndEnableArc();
+  EXPECT_TRUE(WaitForDataRemoved(ArcSessionManager::State::READY));
+
+  // Activate ARC, then stop it. If reenable_arc_ had been left stranded, the
+  // subsequent stop would trigger MaybeReenableArc() and restart ARC instead
+  // of staying STOPPED.
+  arc_session_manager()->AllowActivation(
+      ArcSessionManager::AllowActivationReason::kUserLaunchAction);
+  ASSERT_EQ(ArcSessionManager::State::ACTIVE, arc_session_manager()->state());
+  arc_session_manager()->RequestStopOnLowDiskSpace();
+  EXPECT_EQ(ArcSessionManager::State::STOPPED, arc_session_manager()->state());
 }
 
 TEST_F(ArcSessionManagerPostOobeShutdownTest, Device8Gb) {
