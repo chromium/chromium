@@ -17,6 +17,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -127,6 +128,7 @@ import org.chromium.chrome.browser.signin.services.SigninManager;
 import org.chromium.chrome.browser.sync.SyncServiceFactory;
 import org.chromium.chrome.browser.tab.MockTab;
 import org.chromium.chrome.browser.tab.Tab;
+import org.chromium.chrome.browser.tab_group_sync.TabGroupSyncServiceFactory;
 import org.chromium.chrome.browser.tabbed_mode.AppMenuUnitTestUtils.MenuItem;
 import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
@@ -170,6 +172,7 @@ import org.chromium.components.prefs.PrefService;
 import org.chromium.components.search_engines.TemplateUrlService;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.sync.SyncService;
+import org.chromium.components.tab_group_sync.TabGroupSyncService;
 import org.chromium.components.tab_groups.TabGroupId;
 import org.chromium.components.tab_groups.TabGroupsFeatureMap;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -4730,5 +4733,42 @@ public class TabbedAppMenuPropertiesDelegateUnitTest {
                 item("Bookmark 1"),
                 item("Bookmark 2"),
                 item("Folder 1", item("Bookmark in folder 1"), item("Bookmark in folder 2")));
+    }
+
+    @Test
+    public void testGetTabGroupSyncService_incognitoShowing_returnsNull() {
+        TabGroupSyncService syncService = mock(TabGroupSyncService.class);
+        TabGroupSyncServiceFactory.setForTesting(syncService);
+        when(mTabModelSelector.getCurrentModel()).thenReturn(mIncognitoTabModel);
+        lenient()
+                .when(mTabModelSelector.getProfile(/* offTheRecord= */ false))
+                .thenReturn(mProfile);
+        lenient().when(mProfile.isNativeInitialized()).thenReturn(true);
+
+        assertNull(mTabbedAppMenuPropertiesDelegate.getTabGroupSyncService());
+        verify(mTabModelSelector, never()).getProfile(anyBoolean());
+    }
+
+    @Test
+    public void testGetTabGroupSyncService_nullOrUninitializedProfile_returnsNull() {
+        TabGroupSyncService syncService = mock(TabGroupSyncService.class);
+        TabGroupSyncServiceFactory.setForTesting(syncService);
+
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ false)).thenReturn(null);
+        assertNull(mTabbedAppMenuPropertiesDelegate.getTabGroupSyncService());
+
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ false)).thenReturn(mProfile);
+        when(mProfile.isNativeInitialized()).thenReturn(false);
+        assertNull(mTabbedAppMenuPropertiesDelegate.getTabGroupSyncService());
+    }
+
+    @Test
+    public void testGetTabGroupSyncService_regularInitializedProfile_returnsService() {
+        TabGroupSyncService syncService = mock(TabGroupSyncService.class);
+        TabGroupSyncServiceFactory.setForTesting(syncService);
+        when(mTabModelSelector.getProfile(/* offTheRecord= */ false)).thenReturn(mProfile);
+        when(mProfile.isNativeInitialized()).thenReturn(true);
+
+        assertEquals(syncService, mTabbedAppMenuPropertiesDelegate.getTabGroupSyncService());
     }
 }

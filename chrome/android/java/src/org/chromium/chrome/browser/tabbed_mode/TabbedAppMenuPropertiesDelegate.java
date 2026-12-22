@@ -1814,8 +1814,10 @@ public class TabbedAppMenuPropertiesDelegate extends AppMenuPropertiesDelegateIm
         }
     }
 
-    private @Nullable TabGroupSyncService getTabGroupSyncService() {
-        Profile profile = getProfileFromTabModel();
+    @VisibleForTesting
+    @Nullable TabGroupSyncService getTabGroupSyncService() {
+        if (isIncognitoShowing()) return null;
+        Profile profile = mTabModelSelector.getProfile(/* offTheRecord= */ false);
         if (profile == null || !profile.isNativeInitialized()) {
             return null;
         }
