@@ -8,17 +8,20 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <numeric>
 #include <vector>
 
-#include "base/compiler_specific.h"
+#include "base/containers/span.h"
+#include "base/containers/span_writer.h"
 #include "base/format_macros.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/aligned_memory.h"
 #include "base/memory/read_only_shared_memory_region.h"
+#include "base/numerics/byte_conversions.h"
 #include "base/strings/stringprintf.h"
 #include "build/build_config.h"
 #include "gpu/command_buffer/client/test_shared_image_interface.h"
@@ -42,19 +45,25 @@ namespace {
 // bytes.
 void CreateTestY16Frame(const gfx::Size& coded_size,
                         const gfx::Rect& visible_rect,
-                        void* memory) {
-  const int offset_x = visible_rect.x();
-  const int offset_y = visible_rect.y();
-  const int stride = coded_size.width();
+                        base::span<uint8_t> memory) {
+  static constexpr size_t kBytesPerPixel = 2;
+
+  const size_t offset_x = visible_rect.x();
+  const size_t offset_y = visible_rect.y();
+  const size_t stride = coded_size.width();
 
   // In the visible rect, fill upper byte with [0-255] and lower with [255-0].
-  uint16_t* data = static_cast<uint16_t*>(memory);
+  base::SpanWriter writer(memory);
+  writer.Skip(offset_y * stride * kBytesPerPixel);
+
+  const size_t extra_size = stride - visible_rect.width() - offset_x;
   for (int j = 0; j < visible_rect.height(); j++) {
+    writer.Skip(offset_x * kBytesPerPixel);
     for (int i = 0; i < visible_rect.width(); i++) {
       const int value = i + j * visible_rect.width();
-      UNSAFE_TODO(data[(stride * (j + offset_y)) + i + offset_x]) =
-          ((value & 0xFF) << 8) | (~value & 0xFF);
+      writer.WriteU16NativeEndian(((value & 0xFF) << 8) | (~value & 0xFF));
     }
+    writer.Skip(extra_size * kBytesPerPixel);
   }
 }
 
@@ -158,19 +167,19 @@ void InitializeYV12Frame(VideoFrame* frame, double white_to_black) {
   EXPECT_EQ(PIXEL_FORMAT_YV12, frame->format());
   const int first_black_row =
       static_cast<int>(frame->coded_size().height() * white_to_black);
-  uint8_t* y_plane = frame->writable_data(VideoFrame::Plane::kY);
+  base::span<uint8_t> y_plane = frame->writable_span(VideoFrame::Plane::kY);
   for (int row = 0; row < frame->coded_size().height(); ++row) {
     int color = (row < first_black_row) ? 0xFF : 0x00;
-    UNSAFE_TODO(memset(y_plane, color, frame->stride(VideoFrame::Plane::kY)));
-    UNSAFE_TODO(y_plane += frame->stride(VideoFrame::Plane::kY));
+    std::ranges::fill(y_plane.take_first(frame->stride(VideoFrame::Plane::kY)),
+                      color);
   }
-  uint8_t* u_plane = frame->writable_data(VideoFrame::Plane::kU);
-  uint8_t* v_plane = frame->writable_data(VideoFrame::Plane::kV);
+  base::span<uint8_t> u_plane = frame->writable_span(VideoFrame::Plane::kU);
+  base::span<uint8_t> v_plane = frame->writable_span(VideoFrame::Plane::kV);
   for (int row = 0; row < frame->coded_size().height(); row += 2) {
-    UNSAFE_TODO(memset(u_plane, 0x80, frame->stride(VideoFrame::Plane::kU)));
-    UNSAFE_TODO(memset(v_plane, 0x80, frame->stride(VideoFrame::Plane::kV)));
-    UNSAFE_TODO(u_plane += frame->stride(VideoFrame::Plane::kU));
-    UNSAFE_TODO(v_plane += frame->stride(VideoFrame::Plane::kV));
+    std::ranges::fill(u_plane.take_first(frame->stride(VideoFrame::Plane::kU)),
+                      0x80);
+    std::ranges::fill(v_plane.take_first(frame->stride(VideoFrame::Plane::kV)),
+                      0x80);
   }
 }
 
@@ -186,28 +195,26 @@ void ExpectFrameColor(VideoFrame* yv12_frame, uint32_t expect_rgb_color) {
   ASSERT_TRUE(layout.has_value());
 
   size_t rgb_stride = layout->planes()[0].stride;
-  uint8_t* rgb_data = reinterpret_cast<uint8_t*>(base::AlignedAlloc(
-      layout->planes()[0].size, VideoFrame::kFrameAddressAlignment));
+  auto rgb_data = base::AlignedUninit<uint8_t>(
+      layout->planes()[0].size, VideoFrame::kFrameAddressAlignment);
 
   libyuv::I420ToARGB(yv12_frame->data(VideoFrame::Plane::kY),
                      yv12_frame->stride(VideoFrame::Plane::kY),
                      yv12_frame->data(VideoFrame::Plane::kU),
                      yv12_frame->stride(VideoFrame::Plane::kU),
                      yv12_frame->data(VideoFrame::Plane::kV),
-                     yv12_frame->stride(VideoFrame::Plane::kV), rgb_data,
+                     yv12_frame->stride(VideoFrame::Plane::kV), rgb_data.data(),
                      rgb_stride, yv12_frame->coded_size().width(),
                      yv12_frame->coded_size().height());
 
   for (int row = 0; row < yv12_frame->coded_size().height(); ++row) {
-    uint32_t* rgb_row_data =
-        reinterpret_cast<uint32_t*>(UNSAFE_TODO(rgb_data + (rgb_stride * row)));
+    base::span<const uint8_t> rgb_row_data = rgb_data.subspan(rgb_stride * row);
     for (int col = 0; col < yv12_frame->coded_size().width(); ++col) {
       SCOPED_TRACE(base::StringPrintf("Checking (%d, %d)", row, col));
-      EXPECT_EQ(expect_rgb_color, UNSAFE_TODO(rgb_row_data[col]));
+      EXPECT_EQ(expect_rgb_color,
+                base::U32FromNativeEndian(rgb_row_data.take_first<4u>()));
     }
   }
-
-  base::AlignedFree(rgb_data);
 }
 
 // Fill each plane to its reported extents and verify accessors report non
@@ -233,8 +240,8 @@ void ExpectFrameExtents(VideoPixelFormat format, const char* expected_hash) {
     EXPECT_TRUE(frame->row_bytes(plane));
     EXPECT_TRUE(frame->columns(plane));
 
-    UNSAFE_TODO(memset(frame->writable_data(plane), kFillByte,
-                       frame->stride(plane) * frame->rows(plane)));
+    const size_t plane_size = frame->stride(plane) * frame->rows(plane);
+    std::ranges::fill(frame->writable_span(plane).first(plane_size), kFillByte);
   }
 
   EXPECT_EQ(VideoFrame::HexHashOfFrameForTesting(*frame,
@@ -332,22 +339,21 @@ TEST(VideoFrame, CreateBlackFrame) {
   EXPECT_EQ(kHeight, frame->coded_size().height());
 
   // Test frames themselves.
-  uint8_t* y_plane = frame->writable_data(VideoFrame::Plane::kY);
+  base::span<const uint8_t> y_plane = frame->data_span(VideoFrame::Plane::kY);
   for (int y = 0; y < frame->coded_size().height(); ++y) {
-    EXPECT_EQ(0, UNSAFE_TODO(
-                     memcmp(kExpectedYRow, y_plane, std::size(kExpectedYRow))));
-    UNSAFE_TODO(y_plane += frame->stride(VideoFrame::Plane::kY));
+    auto y_row = y_plane.take_first(frame->stride(VideoFrame::Plane::kY));
+    EXPECT_EQ(base::span(kExpectedYRow), y_row.first(std::size(kExpectedYRow)));
   }
 
-  uint8_t* u_plane = frame->writable_data(VideoFrame::Plane::kU);
-  uint8_t* v_plane = frame->writable_data(VideoFrame::Plane::kV);
+  base::span<const uint8_t> u_plane = frame->data_span(VideoFrame::Plane::kU);
+  base::span<const uint8_t> v_plane = frame->data_span(VideoFrame::Plane::kV);
   for (int y = 0; y < frame->coded_size().height() / 2; ++y) {
-    EXPECT_EQ(0, UNSAFE_TODO(memcmp(kExpectedUVRow, u_plane,
-                                    std::size(kExpectedUVRow))));
-    EXPECT_EQ(0, UNSAFE_TODO(memcmp(kExpectedUVRow, v_plane,
-                                    std::size(kExpectedUVRow))));
-    UNSAFE_TODO(u_plane += frame->stride(VideoFrame::Plane::kU));
-    UNSAFE_TODO(v_plane += frame->stride(VideoFrame::Plane::kV));
+    auto u_row = u_plane.take_first(frame->stride(VideoFrame::Plane::kU));
+    auto v_row = v_plane.take_first(frame->stride(VideoFrame::Plane::kV));
+    EXPECT_EQ(base::span(kExpectedUVRow),
+              u_row.first(std::size(kExpectedUVRow)));
+    EXPECT_EQ(base::span(kExpectedUVRow),
+              v_row.first(std::size(kExpectedUVRow)));
   }
 }
 
@@ -491,7 +497,7 @@ TEST(VideoFrame, WrapExternalData) {
   std::array<uint8_t, 2 * 256 * 256> memory{};
   gfx::Size coded_size(256, 256);
   gfx::Rect visible_rect(coded_size);
-  CreateTestY16Frame(coded_size, visible_rect, memory.data());
+  CreateTestY16Frame(coded_size, visible_rect, memory);
   auto timestamp = base::Milliseconds(1);
   auto frame =
       VideoFrame::WrapExternalData(PIXEL_FORMAT_Y16, coded_size, visible_rect,
@@ -511,7 +517,8 @@ TEST(VideoFrame, WrapSharedMemory) {
   ASSERT_TRUE(mapped_region.IsValid());
   gfx::Size coded_size(256, 256);
   gfx::Rect visible_rect(coded_size);
-  CreateTestY16Frame(coded_size, visible_rect, mapped_region.mapping.data());
+  CreateTestY16Frame(coded_size, visible_rect,
+                     mapped_region.mapping.GetMemoryAsSpan<uint8_t>());
   auto timestamp = base::Milliseconds(1);
   auto frame = VideoFrame::WrapExternalData(
       PIXEL_FORMAT_Y16, coded_size, visible_rect, visible_rect.size(),
@@ -1213,10 +1220,12 @@ TEST(VideoFrame, AccessPlaneDataSpans) {
       auto writable_plane_span = frame->GetWritableVisiblePlaneData(plane);
       EXPECT_EQ(
           plane_span.data(),
-          UNSAFE_TODO(pixels.data() + plane_offset +
-                      visible_rect.y() / sample_size.height() *
-                          frame->stride(plane) +
-                      visible_rect.x() / sample_size.width() * bytes_per_pixel))
+          base::span(pixels)
+              .subspan(plane_offset +
+                       visible_rect.y() / sample_size.height() *
+                           frame->stride(plane) +
+                       visible_rect.x() / sample_size.width() * bytes_per_pixel)
+              .data())
           << " format: " << format << " plane: " << plane;
       EXPECT_GE(
           static_cast<int>(plane_span.size()),
@@ -1247,7 +1256,7 @@ TEST(VideoFrame, WrappedPlaneDataAccess) {
       /* stride U */ 100,
       /* stride V */ 100,
       /* Y plane */ y_pixels,
-      /* U plane */ UNSAFE_TODO(base::span(u_pixels.data(), 0u)),
+      /* U plane */ base::span(u_pixels).first(0u),
       /* V plane */ v_pixels, timestamp);
 
   EXPECT_EQ(frame->data(VideoFrame::Plane::kY), y_pixels.data());
