@@ -22,6 +22,7 @@
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/not_fatal_until.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/time/time.h"
 #include "base/types/pass_key.h"
 #include "base/values.h"
@@ -471,6 +472,11 @@ void ReadAnythingUntrustedPageHandler::PrimaryPageChanged(content::Page& page) {
     RecordListenToThisPagePlaybackMetric(/*successful_playback=*/false);
   }
   OnActiveAXTreeIDChanged();
+}
+
+void ReadAnythingUntrustedPageHandler::TitleWasSet(
+    content::NavigationEntry* entry) {
+  SendTabTitle();
 }
 
 void ReadAnythingUntrustedPageHandler::DidUpdateAudioMutingState(bool muted) {
@@ -1309,6 +1315,8 @@ void ReadAnythingUntrustedPageHandler::DidFinishNavigation(
     return;
   }
 
+  SendTabTitle();
+
   // When passing the URL to the untrusted renderer, make sure any credentials
   // are stripped out of the URL.
   GURL url = navigation_handle->GetURL();
@@ -1383,6 +1391,8 @@ void ReadAnythingUntrustedPageHandler::OnActiveAXTreeIDChanged() {
     distillation_state_ =
         read_anything::mojom::ReadAnythingDistillationState::kNotAttempted;
   }
+
+  SendTabTitle();
 
   content::WebContents* contents = web_contents();
   if (!contents || !accessibility_bridge_.IsAllowedPage()) {
@@ -1760,6 +1770,25 @@ void ReadAnythingUntrustedPageHandler::SendTranslationState(
   }
   last_sent_is_translated_ = is_translated;
   page_->OnTranslationStateChanged(is_translated);
+}
+
+void ReadAnythingUntrustedPageHandler::SendTabTitle() {
+  // Only forward titles for http, https, and file pages so privileged page
+  // titles do not cross into the untrusted WebUI.
+  // TODO(crbug.com/592285027): Follow the content-forwarding allowlist once
+  // it lands.
+  std::u16string title;
+  if (content::WebContents* contents = web_contents()) {
+    const GURL& url = contents->GetLastCommittedURL();
+    if (url.SchemeIsHTTPOrHTTPS() || url.SchemeIsFile()) {
+      title = contents->GetTitle();
+    }
+  }
+  if (title == last_sent_tab_title_) {
+    return;
+  }
+  last_sent_tab_title_ = title;
+  page_->OnTabTitleChanged(base::UTF16ToUTF8(title));
 }
 
 translate::ContentTranslateDriver*

@@ -14,6 +14,7 @@ import '../read_aloud/language_toast.js';
 import {ColorChangeUpdater} from '//resources/cr_components/color_change_listener/colors_css_updater.js';
 import {WebUiListenerMixinLit} from '//resources/cr_elements/web_ui_listener_mixin_lit.js';
 import {assert, assertNotReachedCase} from '//resources/js/assert.js';
+import {loadTimeData} from '//resources/js/load_time_data.js';
 import {isRTL} from '//resources/js/util.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
@@ -356,6 +357,8 @@ export class AppElement extends AppElementBase implements SpeechListener,
         });
     this.visualBrowserProxy_.onWebUiOwnerReceived.addListener(
         this.onWebUiOwnerReceived_.bind(this));
+    this.visualBrowserProxy_.onTabTitleChanged.addListener(
+        this.updateDocumentTitle_.bind(this));
     this.visualBrowserProxy_.restoreSettingsFromPrefs.addListener(
         this.restoreSettingsFromPrefs_.bind(this));
     this.audioBrowserProxy_.languageChanged.addListener(
@@ -585,6 +588,13 @@ export class AppElement extends AppElementBase implements SpeechListener,
       this.aiPlaybackController_.closeFeedbackDialog(
           /*isUserInitiated=*/ false);
     }
+  }
+
+  private updateDocumentTitle_() {
+    const tabTitle = this.visualBrowserProxy_.getTabTitle();
+    document.title = tabTitle ?
+        loadTimeData.getStringF('readAnythingPageTitle', tabTitle) :
+        loadTimeData.getString('readAnythingTabTitle');
   }
 
   protected onLanguageMenuOpen_() {

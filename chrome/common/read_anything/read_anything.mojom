@@ -407,6 +407,12 @@ interface UntrustedPage {
   // Notifies the WebUI that current tab was muted by the user.
   OnTabMuteStateChange(bool muted);
 
+  // Sends the title of the tab that Reading Mode is reading (its
+  // `WebContents::GetTitle()`), or an empty string if unavailable or not
+  // forwarded (only http, https, and file pages are forwarded). Sent when the
+  // WebUI connects and whenever the tab's title or page changes.
+  OnTabTitleChanged(string title);
+
   // Notifies the WebUI that an image has been downloaded for a given node.
   OnImageDataDownloaded(ax.mojom.AXTreeID tree_id,
     int32 node_id,

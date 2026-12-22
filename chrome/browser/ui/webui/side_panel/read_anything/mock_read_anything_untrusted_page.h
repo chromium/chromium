@@ -63,6 +63,7 @@ class MockReadAnythingUntrustedPage
               (override));
   MOCK_METHOD(void, OnTabWillDetach, (), (override));
   MOCK_METHOD(void, OnTabMuteStateChange, (bool muted), (override));
+  MOCK_METHOD(void, OnTabTitleChanged, (const std::string& title), (override));
   MOCK_METHOD(void,
               OnImageDataDownloaded,
               (const ui::AXTreeID&, int32_t, const SkBitmap&),

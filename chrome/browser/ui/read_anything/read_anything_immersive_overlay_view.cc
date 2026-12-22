@@ -176,9 +176,6 @@ void ReadAnythingImmersiveOverlayView::OnShowUI(
 
 #if BUILDFLAG(ENABLE_PRINTING)
   // Print the IRM contents instead of the hidden main page while IRM is open.
-  // TODO(crbug.com/481315131): Attribute these print jobs to the tab's page
-  // (enterprise policy checks, title, and Save as PDF URL) before enabling
-  // kImmersiveReadAnythingPrint.
   if (features::IsImmersiveReadAnythingPrintEnabled() && tab &&
       immersive_web_view_ && immersive_web_view_->GetWebContents()) {
     scoped_print_target_override_ =

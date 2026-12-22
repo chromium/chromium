@@ -11,6 +11,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
     VisualBrowserProxy {
   onPinStateReceived = new FakeChromeEvent();
   onWebUiOwnerReceived = new FakeChromeEvent();
+  onTabTitleChanged = new FakeChromeEvent();
   setIsShown = new FakeChromeEvent();
   restoreSettingsFromPrefs = new FakeChromeEvent();
 
@@ -30,6 +31,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   lineFocusValue: LineFocus = LineFocus.kOff;
   lineFocusLastNonDisabledValue: LineFocus = LineFocus.kOff;
   webUiOwner: ReadAnythingWebUiOwner|null = ReadAnythingWebUiOwner.kSidePanel;
+  tabTitle: string = '';
   pdf: boolean = false;
   originalPageMetrics: OriginalPageMetrics = {
     hasMathML: false,
@@ -84,6 +86,7 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
       'isImagesEnabled',
       'isLinksEnabled',
       'getWebUiOwner',
+      'getTabTitle',
       'isPdf',
       'getMaxLineWidth',
       'getOriginalPageMetrics',
@@ -206,6 +209,11 @@ export class TestVisualBrowserProxy extends TestBrowserProxy implements
   getWebUiOwner(): ReadAnythingWebUiOwner|null {
     this.methodCalled('getWebUiOwner');
     return this.webUiOwner;
+  }
+
+  getTabTitle(): string {
+    this.methodCalled('getTabTitle');
+    return this.tabTitle;
   }
 
   isPdf(): boolean {

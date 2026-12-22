@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 import 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 
+import {loadTimeData} from '//resources/js/load_time_data.js';
 import type {AppElement, BlockSelectionHighlighter, ContentController, LineFocusController, NodeStore, SpeechController, SpEmptyStateElement} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {AppStyleUpdater, BLOCK_HIGHLIGHT_SHOWN_CLASS, BLOCK_SELECTION_HIGHLIGHT_NAME, ContentType, LineSpacing, ReadabilityImageClassifier, ReadAloudNode, ReadAnythingWebUiOwner, ToolbarEvent, TranslationState} from 'chrome-untrusted://read-anything-side-panel.top-chrome/read_anything.js';
 import {assertEquals, assertFalse, assertGT, assertStringContains, assertTrue} from 'chrome-untrusted://webui-test/chai_assert.js';
@@ -1193,5 +1194,23 @@ suite('AppContent', () => {
           booleanCalls[0][0]);
       assertEquals(true, booleanCalls[0][1]);
     });
+  });
+
+  test('onTabTitleChanged updates document.title with fallback', () => {
+    const originalTitle = document.title;
+    try {
+      visualBrowserProxy.tabTitle = 'My $100 Article';
+      visualBrowserProxy.onTabTitleChanged.callListeners();
+      assertEquals(
+          loadTimeData.getStringF('readAnythingPageTitle', 'My $100 Article'),
+          document.title);
+
+      visualBrowserProxy.tabTitle = '';
+      visualBrowserProxy.onTabTitleChanged.callListeners();
+      assertEquals(
+          loadTimeData.getString('readAnythingTabTitle'), document.title);
+    } finally {
+      document.title = originalTitle;
+    }
   });
 });

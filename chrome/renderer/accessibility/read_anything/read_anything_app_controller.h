@@ -153,6 +153,7 @@ class ReadAnythingAppController
       read_anything::mojom::ReadAnythingWebUiOwner web_ui_owner) override;
   void OnTabWillDetach() override;
   void OnTabMuteStateChange(bool muted) override;
+  void OnTabTitleChanged(const std::string& title) override;
   void UpdateContent(const std::string& title,
                      const std::string& content) override;
   void OnReadabilityDistillationStateChanged(
@@ -217,6 +218,7 @@ class ReadAnythingAppController
   int UnexpectedUpdateContentStopSource() const;
   int MaxLineWidth() const;
   int WebUiOwner() const;
+  std::string TabTitle() const;
   int DistillationTypeScreen2x() const;
   int DistillationTypeReadability() const;
   bool IsInSelectionMode() const;
@@ -535,6 +537,10 @@ class ReadAnythingAppController
       page_handler_factory_;
   mojo::Remote<read_anything::mojom::UntrustedPageHandler> page_handler_;
   mojo::Receiver<read_anything::mojom::UntrustedPage> receiver_{this};
+
+  // The title of the tab that Reading Mode is reading, from
+  // `UntrustedPage::OnTabTitleChanged()`.
+  std::string tab_title_;
 
   std::map<ui::AXNodeID, SkBitmap> downloaded_images_;
 

@@ -181,6 +181,10 @@ declare namespace chrome {
     // The current ReadAnythingWebUiOwner enum value (0 if unset).
     let webUiOwner: number;
 
+    // The title of the tab that Reading Mode is reading, or "" if unavailable
+    // or not forwarded (only http, https, and file pages are forwarded).
+    let tabTitle: string;
+
     // Returns the AXTree mapping segments for the distilled block at the given
     // index. A segment links a character range within the block to its AXnode.
     function getAxMapping(index: number): Array<
@@ -419,6 +423,9 @@ declare namespace chrome {
 
     // Updates the WebUI with the current ReadAnythingWebUiOwner enum value.
     function onWebUiOwnerReceived(webUiOwner: number): void;
+
+    // Called when `tabTitle` changes.
+    function onTabTitleChanged(): void;
 
     // Updates the WebUI on whether Reading Mode is currently shown.
     function setIsShown(isShown: boolean): void;

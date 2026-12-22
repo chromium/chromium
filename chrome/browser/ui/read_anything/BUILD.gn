@@ -179,6 +179,7 @@ source_set("browser_tests") {
     ":views",
     "//base",
     "//base/test:test_support",
+    "//chrome/app:generated_resources",
     "//chrome/browser",
     "//chrome/browser/optimization_guide:test_support",
     "//chrome/browser/pdf:pdf_extension_test_utils",
@@ -214,6 +215,7 @@ source_set("browser_tests") {
     "//services/metrics/public/cpp:ukm_builders",
     "//testing/gtest",
     "//ui/accessibility",
+    "//ui/base",
     "//ui/gfx:test_support",
     "//ui/views",
   ]

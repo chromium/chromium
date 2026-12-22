@@ -1420,6 +1420,7 @@ gin::ObjectTemplateBuilder ReadAnythingAppController::GetObjectTemplateBuilder(
           "unexpectedUpdateContentStopSource")
       .SetProperty<&ReadAnythingAppController::MaxLineWidth>("maxLineWidth")
       .SetProperty<&ReadAnythingAppController::WebUiOwner>("webUiOwner")
+      .SetProperty<&ReadAnythingAppController::TabTitle>("tabTitle")
       .SetProperty<&ReadAnythingAppController::SpeechRate>("speechRate")
       .SetProperty<&ReadAnythingAppController::IsGoogleDocs>("isGoogleDocs")
       .SetProperty<&ReadAnythingAppController::HasActiveTree>("hasActiveTree")
@@ -1746,6 +1747,10 @@ int ReadAnythingAppController::WebUiOwner() const {
   return model_.web_ui_owner().has_value()
              ? std::to_underlying(*model_.web_ui_owner())
              : 0;
+}
+
+std::string ReadAnythingAppController::TabTitle() const {
+  return tab_title_;
 }
 
 int ReadAnythingAppController::DistillationTypeScreen2x() const {
@@ -2796,6 +2801,11 @@ void ReadAnythingAppController::TogglePresentation() {
 void ReadAnythingAppController::OnTabMuteStateChange(bool muted) {
   ExecuteJavaScript("chrome.readingMode.onTabMuteStateChange(" +
                     base::ToString(muted) + ")");
+}
+
+void ReadAnythingAppController::OnTabTitleChanged(const std::string& title) {
+  tab_title_ = title;
+  ExecuteJavaScript("chrome.readingMode.onTabTitleChanged?.();");
 }
 
 void ReadAnythingAppController::OnTranslationStateChanged(bool is_translated) {

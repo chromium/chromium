@@ -47,6 +47,7 @@
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/contents_container_view.h"
 #include "chrome/common/read_anything/read_anything.mojom.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/enterprise/buildflags/buildflags.h"
@@ -75,6 +76,7 @@
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_mode.h"
 #include "ui/accessibility/platform/browser_accessibility.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 #include "ui/events/keycodes/dom/dom_key.h"
@@ -592,13 +594,18 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
   EXPECT_GE(b, 0xC0u);
 }
 
-// The footer of an IRM print shows the tab's URL, not IRM's.
+// The header and footer of an IRM print show Reading Mode's page title and the
+// tab's URL, not IRM's.
 IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
-                       IrmPrintFooterShowsTabUrl) {
+                       IrmPrintHeaderAndFooterShowTabTitleAndUrl) {
   NavigateToArticle();
   content::WebContents* irm_contents = OpenIRM();
   ASSERT_TRUE(irm_contents);
   WaitForDistillation(irm_contents);
+  const std::u16string expected_title = l10n_util::GetStringFUTF16(
+      IDS_READING_MODE_PAGE_TITLE, GetActiveTab()->GetContents()->GetTitle());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return irm_contents->GetTitle() == expected_title; }));
 
   printing::TestPrintPreviewObserver observer(/*wait_for_loaded=*/true);
   chrome::ExecuteCommand(browser(), IDC_PRINT);
@@ -618,6 +625,9 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingPrintingBrowserTest,
   const std::string tab_url = base::UTF16ToUTF8(url_formatter::FormatUrl(
       GetActiveTab()->GetContents()->GetLastCommittedURL()));
   ASSERT_GE(observer.rendered_page_count(), 2u);
+  EXPECT_THAT(
+      GetPdfLinesContaining(preview_dialog, base::UTF16ToUTF8(expected_title)),
+      testing::SizeIs(observer.rendered_page_count()));
   EXPECT_THAT(GetPdfLinesContaining(preview_dialog, tab_url),
               testing::SizeIs(observer.rendered_page_count()));
   EXPECT_THAT(GetPdfLinesContaining(preview_dialog, "chrome-untrusted"),

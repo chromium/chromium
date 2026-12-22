@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/read_anything/read_anything_controller.h"
 
 #include "base/functional/callback_helpers.h"
+#include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -41,6 +42,7 @@
 #include "chrome/browser/ui/views/side_panel/side_panel_web_ui_view.h"
 #include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
+#include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/find_result_waiter.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -69,6 +71,7 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "ui/accessibility/accessibility_features.h"
 #include "ui/actions/actions.h"
+#include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/events/keycodes/keyboard_codes.h"
@@ -3615,5 +3618,61 @@ IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
   ASSERT_TRUE(base::test::RunUntil([&]() {
     return !side_panel_ui->IsSidePanelEntryShowing(
         SidePanelEntryKey(SidePanelEntryId::kReadAnything));
+  }));
+}
+
+// Reading Mode's document title is "Reading mode: <tab title>" in IRM, follows
+// the tab's title when it changes, and falls back to plain "Reading mode" for a
+// page whose title is not forwarded (chrome://).
+IN_PROC_BROWSER_TEST_F(ReadAnythingControllerBrowserTest,
+                       DocumentTitleFollowsTabTitle) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_test_server()->GetURL("/title2.html")));
+  tabs::TabInterface* tab = browser()->GetTabStripModel()->GetActiveTab();
+  ASSERT_TRUE(tab);
+  auto* controller = ReadAnythingController::From(tab);
+  ASSERT_TRUE(controller);
+
+  ShowImmersiveUI(controller, ReadAnythingOpenTrigger::kOmniboxChip);
+  AwaitAndAssertOverlayVisibility(/*visible=*/true);
+
+  const std::u16string expected_initial_title = l10n_util::GetStringFUTF16(
+      IDS_READING_MODE_PAGE_TITLE, u"Title Of Awesomeness");
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    content::WebContents* contents = GetImmersiveWebContents();
+    return contents && contents->GetTitle() == expected_initial_title;
+  }));
+  EXPECT_EQ(content::EvalJs(GetImmersiveWebContents(), "document.title"),
+            base::UTF16ToUTF8(expected_initial_title));
+
+  // The tab changes its title while IRM is open.
+  const std::u16string updated_title = u"Updated Title";
+  content::TitleWatcher title_watcher(tab->GetContents(), updated_title);
+  ASSERT_TRUE(
+      content::ExecJs(tab->GetContents(),
+                      content::JsReplace("document.title = $1;",
+                                         base::UTF16ToUTF8(updated_title))));
+  ASSERT_EQ(updated_title, title_watcher.WaitAndGetTitle());
+
+  const std::u16string expected_updated_title =
+      l10n_util::GetStringFUTF16(IDS_READING_MODE_PAGE_TITLE, updated_title);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    content::WebContents* contents = GetImmersiveWebContents();
+    return contents && contents->GetTitle() == expected_updated_title;
+  }));
+
+  // chrome:// titles are not forwarded to the untrusted WebUI, even though the
+  // tab has one. The navigation closes IRM, so check in the side panel.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(browser(), GURL("chrome://version")));
+  ASSERT_FALSE(tab->GetContents()->GetTitle().empty());
+  ShowSidePanelUI(controller, SidePanelOpenTrigger::kAppMenu);
+  const std::u16string expected_plain_title =
+      l10n_util::GetStringUTF16(IDS_READING_MODE_TITLE);
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return SidePanelUI::From(browser())->IsSidePanelEntryShowing(
+               SidePanelEntryKey(SidePanelEntryId::kReadAnything)) &&
+           GetSidePanelWebContents() &&
+           GetSidePanelWebContents()->GetTitle() == expected_plain_title;
   }));
 }

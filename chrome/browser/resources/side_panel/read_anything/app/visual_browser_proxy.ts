@@ -19,10 +19,12 @@ export interface VisualBrowserProxy {
   onPinStateReceived: ChromeEvent<(pinState: boolean) => void>;
   onWebUiOwnerReceived:
       ChromeEvent<(webUiOwner: ReadAnythingWebUiOwner) => void>;
+  onTabTitleChanged: ChromeEvent<() => void>;
   setIsShown: ChromeEvent<(isShown: boolean) => void>;
   restoreSettingsFromPrefs: ChromeEvent<() => void>;
 
   getWebUiOwner(): ReadAnythingWebUiOwner|null;
+  getTabTitle(): string;
   isReadAnythingImprovedUiEnabled(): boolean;
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean;
   // TODO(crbug.com/564944081): Move the translation methods (this and
@@ -83,6 +85,7 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
   onPinStateReceived = new EventForwarder<(pinState: boolean) => void>();
   onWebUiOwnerReceived =
       new EventForwarder<(webUiOwner: ReadAnythingWebUiOwner) => void>();
+  onTabTitleChanged = new EventForwarder<() => void>();
   setIsShown = new EventForwarder<(isShown: boolean) => void>();
   restoreSettingsFromPrefs = new EventForwarder<() => void>();
 
@@ -93,6 +96,10 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
 
     chrome.readingMode.onWebUiOwnerReceived = (webUiOwner: number) => {
       this.onWebUiOwnerReceived.forward(webUiOwner);
+    };
+
+    chrome.readingMode.onTabTitleChanged = () => {
+      this.onTabTitleChanged.forward();
     };
 
     chrome.readingMode.setIsShown = (isShown: boolean) => {
@@ -106,6 +113,10 @@ export class VisualBrowserProxyImpl implements VisualBrowserProxy {
 
   getWebUiOwner(): ReadAnythingWebUiOwner|null {
     return chrome.readingMode.webUiOwner || null;
+  }
+
+  getTabTitle(): string {
+    return chrome.readingMode.tabTitle;
   }
 
   isReadAnythingReadAloudExperimentalPlaybackUiEnabled(): boolean {

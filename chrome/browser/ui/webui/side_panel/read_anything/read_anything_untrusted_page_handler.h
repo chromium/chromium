@@ -55,6 +55,7 @@ class ReadAnythingIphController;
 
 namespace content {
 class BrowserContext;
+class NavigationEntry;
 class NavigationHandle;
 class Page;
 class WebContents;
@@ -182,6 +183,7 @@ class ReadAnythingUntrustedPageHandler :
 
   // content::WebContentsObserver:
   void PrimaryPageChanged(content::Page& page) override;
+  void TitleWasSet(content::NavigationEntry* entry) override;
   void DidUpdateAudioMutingState(bool muted) override;
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
@@ -326,6 +328,11 @@ class ReadAnythingUntrustedPageHandler :
   // Sends whether the tab is currently translated to the page.
   void SendTranslationState(bool is_translated);
 
+  // Sends the observed tab's title to the WebUI if it changed since the last
+  // send, or an empty string if no tab contents are observed or the page's
+  // scheme is not forwarded.
+  void SendTabTitle();
+
   // Returns the tab's ContentTranslateDriver if PDF translation is available,
   // or null otherwise. PDF translations are tracked on the tab's driver, which
   // is attached to the tab's contents.
@@ -462,6 +469,9 @@ class ReadAnythingUntrustedPageHandler :
   // The translation state last sent to the page, or nullopt if none has been
   // sent yet.
   std::optional<bool> last_sent_is_translated_;
+  // The tab title last sent to `page_`. Starts empty because an empty title
+  // maps to the fallback title read_anything.html already shows.
+  std::u16string last_sent_tab_title_;
   const bool use_screen_ai_service_;
 
 #if BUILDFLAG(IS_CHROMEOS)

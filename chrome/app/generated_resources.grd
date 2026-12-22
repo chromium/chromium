@@ -9616,10 +9616,16 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_READING_MODE_TITLE" desc="Title of the reading mode feature, which gives users an accessible reading experience.">
           Reading Mode
         </message>
+        <message name="IDS_READING_MODE_PAGE_TITLE" desc="In Title Case: Document title for the reading mode view showing the current webpage's title, used in print headers, PDF titles and filenames, and screen readers.">
+          Reading Mode: <ph name="PAGE_TITLE">$1<ex>How to bake sourdough bread</ex></ph>
+        </message>
       </if>
       <if expr="not use_titlecase">
         <message name="IDS_READING_MODE_TITLE" desc="Title of the reading mode feature, which gives users an accessible reading experience.">
           Reading mode
+        </message>
+        <message name="IDS_READING_MODE_PAGE_TITLE" desc="Document title for the reading mode view showing the current webpage's title, used in print headers, PDF titles and filenames, and screen readers.">
+          Reading mode: <ph name="PAGE_TITLE">$1<ex>How to bake sourdough bread</ex></ph>
         </message>
       </if>
       <message name="IDS_IMMERSIVE_READING_MODE_OPENED_ANNOUNCEMENT" desc="Accessibility announcement read by screen readers when reading mode is opened." is_accessibility_with_no_ui="true">
