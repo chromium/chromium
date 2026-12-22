@@ -1418,4 +1418,41 @@ public class SearchActivityUnitTest {
         Intent launchedIntent = mShadowActivity.getNextStartedActivity();
         assertEquals(7, launchedIntent.getIntExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, -1));
     }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void openChromeBrowser_stampsOriginalProfileToken() {
+        doReturn("Default").when(mProfile).getBaseName();
+        doReturn(mProfile).when(mProfile).getOriginalProfile();
+        doReturn(true).when(mSecondaryOtrProfile).isOffTheRecord();
+        doReturn(mSecondaryOtrProfile).when(mProfile).getPrimaryOtrProfile(true);
+        doReturn(mProfile).when(mSecondaryOtrProfile).getOriginalProfile();
+        setProfile(mProfile);
+
+        Intent intent = newIntentBuilder(IntentOrigin.HUB, TEST_URL).build();
+        intent.putExtra(SearchActivityExtras.EXTRA_IS_INCOGNITO, true);
+        mActivity.setIntent(intent);
+        mActivity.createProfileProvider();
+        mActivity.handleNewIntent(intent, false);
+        mActivity.finish(TerminationReason.NAVIGATION, LOAD_URL_PARAMS_SIMPLE);
+
+        Intent launchedIntent = mShadowActivity.getNextStartedActivity();
+        assertNotNull(launchedIntent);
+        String token = ProfileTokenUtils.getProfileToken(launchedIntent);
+        assertEquals("Default", ProfileTokenUtils.getOriginalProfileBaseName(token));
+        assertTrue(ProfileTokenUtils.parseProfileToken(token).getOtrProfileId().isEmpty());
+    }
+
+    @Test
+    @DisableFeatures(ChromeFeatureList.ANDROID_MULTIPROFILE)
+    public void openChromeBrowser_omitsProfileTokenWhenFlagDisabled() {
+        setProfile(mProfile);
+
+        mActivity.handleNewIntent(newIntentBuilder(IntentOrigin.HUB, TEST_URL).build(), false);
+        mActivity.finish(TerminationReason.NAVIGATION, LOAD_URL_PARAMS_SIMPLE);
+
+        Intent launchedIntent = mShadowActivity.getNextStartedActivity();
+        assertNotNull(launchedIntent);
+        assertFalse(ProfileTokenUtils.hasProfileToken(launchedIntent));
+    }
 }

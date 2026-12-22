@@ -767,6 +767,11 @@ public class SearchActivity extends AsyncInitializationActivity
             intent.putExtra(BrowserIntentUtils.EXTRA_WINDOW_ID, windowId);
         }
 
+        Profile profile = mProfileSupplier.get();
+        if (profile != null) {
+            ProfileTokenUtils.maybeAddOriginalProfileToIntent(profile, intent);
+        }
+
         IntentUtils.safeStartActivity(
                 this,
                 intent,
