@@ -23,12 +23,12 @@ MidiOutputPortAndroid::~MidiOutputPortAndroid() {
 
 bool MidiOutputPortAndroid::Open() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_MidiOutputPortAndroid_open(env, raw_port_);
+  return raw_port_->open(env);
 }
 
 void MidiOutputPortAndroid::Close() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MidiOutputPortAndroid_close(env, raw_port_);
+  raw_port_->close(env);
 }
 
 void MidiOutputPortAndroid::Send(const std::vector<uint8_t>& data) {
@@ -37,10 +37,10 @@ void MidiOutputPortAndroid::Send(const std::vector<uint8_t>& data) {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> data_to_pass =
+  ScopedJavaLocalRef<JArray<int8_t>> data_to_pass =
       base::android::ToJavaByteArray(env, data);
 
-  Java_MidiOutputPortAndroid_send(env, raw_port_, data_to_pass);
+  raw_port_->send(env, data_to_pass);
 }
 
 }  // namespace midi

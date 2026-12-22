@@ -56,8 +56,9 @@ class MIDI_EXPORT MidiManagerAndroid final
                       base::TimeTicks timestampp) override;
 
   // Called from the Java world.
-  void OnInitialized(JNIEnv* env, jni_zero::JavaRef<jobjectArray> devices);
-  void OnInitializationFailed(JNIEnv* env);
+  void OnInitialized(JNIEnv* env,
+                     jni_zero::JavaRef<JArray<JMidiDeviceAndroid>> devices);
+  void OnInitializationFailed();
   void OnAttached(JNIEnv* env, jni_zero::JavaRef<JMidiDeviceAndroid> device);
   void OnDetached(JNIEnv* env, jni_zero::JavaRef<JMidiDeviceAndroid> device);
 

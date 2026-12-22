@@ -6,6 +6,7 @@
 #define MEDIA_BASE_ANDROID_MEDIA_DRM_STORAGE_BRIDGE_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <string>
@@ -49,14 +50,13 @@ class MediaDrmStorageBridge {
 
   // Called by the java object when device provision is finished. Implementation
   // will record the time as provisioning time.
-  void OnProvisioned(JNIEnv* env,
-                     jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
+  void OnProvisioned(jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   // Called by the java object to load session data into memory. |j_callback|
   // will return a null object if load fails.
   void OnLoadInfo(
       JNIEnv* env,
-      jni_zero::JavaRef<jbyteArray> j_session_id,
+      jni_zero::JavaRef<JArray<int8_t>> j_session_id,
       jni_zero::JavaRef<JCallback<JMediaDrmStorageBridge_PersistentInfo>>
           j_callback);
 
@@ -68,7 +68,7 @@ class MediaDrmStorageBridge {
 
   // Called by the java object to remove persistent session data.
   void OnClearInfo(JNIEnv* env,
-                   jni_zero::JavaRef<jbyteArray> j_session_id,
+                   jni_zero::JavaRef<JArray<int8_t>> j_session_id,
                    jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
  private:

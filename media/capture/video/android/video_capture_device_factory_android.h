@@ -47,7 +47,7 @@ class CAPTURE_EXPORT VideoCaptureDeviceFactoryAndroid
                                           const std::string& display_name);
 
   // VideoCaptureFormats and zooms are cached, so GetSupportedFormats() and
-  // Java_VideoCaptureFactory_isZoomSupported() respectively don't need to be
+  // VideoCaptureFactoryJni::isZoomSupported() respectively don't need to be
   // called for every device every time GetDevicesInfo() is called. It also
   // allows to workaround bugs on some devices that don't handle the case when
   // an actively used camera is opened again (see https://crbug.com/1138608).

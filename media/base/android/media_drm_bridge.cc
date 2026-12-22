@@ -322,9 +322,9 @@ bool MediaDrmBridge::IsKeySystemSupported(const std::string& key_system) {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_scheme_uuid =
+  ScopedJavaLocalRef<JArray<int8_t>> j_scheme_uuid =
       base::android::ToJavaByteArray(env, scheme_uuid);
-  return Java_MediaDrmBridge_isCryptoSchemeSupported(env, j_scheme_uuid);
+  return MediaDrmBridgeJni::isCryptoSchemeSupported(env, j_scheme_uuid);
 }
 
 // static
@@ -348,7 +348,7 @@ MediaDrmBridge::SupportedContainers MediaDrmBridge::GetSupportedContainers(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_scheme_uuid =
+  ScopedJavaLocalRef<JArray<int8_t>> j_scheme_uuid =
       base::android::ToJavaByteArray(env, scheme_uuid);
 
   ScopedJavaLocalRef<JArray<jstring>> j_containers =
@@ -477,10 +477,9 @@ void MediaDrmBridge::SetServerCertificate(
       cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_certificate =
+  ScopedJavaLocalRef<JArray<int8_t>> j_certificate =
       base::android::ToJavaByteArray(env, certificate);
-  if (Java_MediaDrmBridge_setServerCertificate(env, j_media_drm_,
-                                               j_certificate)) {
+  if (j_media_drm_->setServerCertificate(env, j_certificate)) {
     ResolvePromise(promise_id);
   } else {
     RejectPromise(promise_id, CdmPromise::Exception::TYPE_ERROR,
@@ -515,8 +514,8 @@ void MediaDrmBridge::CreateSessionAndGenerateRequest(
   DVLOG(2) << __func__;
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_init_data;
-  ScopedJavaLocalRef<jobjectArray> j_optional_parameters;
+  ScopedJavaLocalRef<JArray<int8_t>> j_init_data;
+  ScopedJavaLocalRef<JArray<jstring>> j_optional_parameters;
 
   uint32_t promise_id =
       cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
@@ -558,9 +557,8 @@ void MediaDrmBridge::CreateSessionAndGenerateRequest(
       ConvertUTF8ToJavaString(env, ConvertInitDataType(init_data_type));
   uint32_t key_type =
       static_cast<uint32_t>(ConvertCdmSessionType(session_type));
-  Java_MediaDrmBridge_createSessionFromNative(
-      env, j_media_drm_, j_init_data, j_mime, key_type, j_optional_parameters,
-      promise_id);
+  j_media_drm_->createSessionFromNative(env, j_init_data, j_mime, key_type,
+                                        j_optional_parameters, promise_id);
 }
 
 void MediaDrmBridge::LoadSession(
@@ -585,9 +583,9 @@ void MediaDrmBridge::LoadSession(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_session_id =
+  ScopedJavaLocalRef<JArray<int8_t>> j_session_id =
       ToJavaByteArray(env, session_id);
-  Java_MediaDrmBridge_loadSession(env, j_media_drm_, j_session_id, promise_id);
+  j_media_drm_->loadSession(env, j_session_id, promise_id);
 }
 
 void MediaDrmBridge::UpdateSession(const std::string& session_id,
@@ -608,11 +606,11 @@ void MediaDrmBridge::CloseSession(const std::string& session_id,
   DVLOG(2) << __func__;
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_session_id =
+  ScopedJavaLocalRef<JArray<int8_t>> j_session_id =
       ToJavaByteArray(env, session_id);
   uint32_t promise_id =
       cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
-  Java_MediaDrmBridge_closeSession(env, j_media_drm_, j_session_id, promise_id);
+  j_media_drm_->closeSession(env, j_session_id, promise_id);
 }
 
 void MediaDrmBridge::RemoveSession(const std::string& session_id,
@@ -621,12 +619,11 @@ void MediaDrmBridge::RemoveSession(const std::string& session_id,
   DVLOG(2) << __func__;
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_session_id =
+  ScopedJavaLocalRef<JArray<int8_t>> j_session_id =
       ToJavaByteArray(env, session_id);
   uint32_t promise_id =
       cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
-  Java_MediaDrmBridge_removeSession(env, j_media_drm_, j_session_id,
-                                    promise_id);
+  j_media_drm_->removeSession(env, j_session_id, promise_id);
 }
 
 CdmContext* MediaDrmBridge::GetCdmContext() {
@@ -688,14 +685,14 @@ void MediaDrmBridge::Provision(
   provisioning_complete_cb_ = std::move(provisioning_complete_cb);
 
   JNIEnv* env = AttachCurrentThread();
-  Java_MediaDrmBridge_provision(env, j_media_drm_);
+  j_media_drm_->provision(env);
 }
 
 void MediaDrmBridge::Unprovision() {
   DVLOG(1) << __func__;
 
   JNIEnv* env = AttachCurrentThread();
-  Java_MediaDrmBridge_unprovision(env, j_media_drm_);
+  j_media_drm_->unprovision(env);
 }
 
 void MediaDrmBridge::ResolvePromise(uint32_t promise_id) {
@@ -782,8 +779,7 @@ void MediaDrmBridge::CompleteInitialization(
   ScopedJavaLocalRef<jstring> j_security_origin =
       ConvertUTF8ToJavaString(env, origin_id);
 
-  if (!Java_MediaDrmBridge_initializeWithOriginAndCrypto(env, j_media_drm_,
-                                                         j_security_origin)) {
+  if (!j_media_drm_->initializeWithOriginAndCrypto(env, j_security_origin)) {
     // Java calls onCreateError() and release() -> onMediaCryptoReady(null) on
     // failure, so wait for NotifyMediaCryptoReady(nullptr) to emit
     // Media.EME.MediaCryptoAvailable and invoke `media_crypto_ready_cb_` once.
@@ -806,16 +802,16 @@ bool MediaDrmBridge::SetPropertyStringForTesting(
   ScopedJavaLocalRef<jstring> j_property_value_string =
       ConvertUTF8ToJavaString(env, property_value);
 
-  return Java_MediaDrmBridge_setPropertyStringForTesting(  // IN-TEST
-      env, j_media_drm_, j_property_name_string, j_property_value_string);
+  return j_media_drm_->setPropertyStringForTesting(  // IN-TEST
+      env, j_property_name_string, j_property_value_string);
 }
 
 void MediaDrmBridge::SetFailSetOriginForTesting(bool fail) {
-  Java_MediaDrmBridge_setFailSetOriginForTesting(  // IN-TEST
-      AttachCurrentThread(), j_media_drm_, fail);
+  j_media_drm_->setFailSetOriginForTesting(  // IN-TEST
+      AttachCurrentThread(), fail);
 }
 
-void MediaDrmBridge::PostToTaskRunner(JNIEnv* env, base::OnceClosure runnable) {
+void MediaDrmBridge::PostToTaskRunner(base::OnceClosure runnable) {
   // Called from the MediaDrm listener Executor (typically on a Binder thread).
   // Must always post asynchronously rather than running inline so that session
   // events triggered during a synchronous MediaDrm JNI call (e.g. restoreKeys)
@@ -829,8 +825,7 @@ void MediaDrmBridge::PostToTaskRunner(JNIEnv* env, base::OnceClosure runnable) {
 // |task_runner_| to avoid synchronous reentrancy and ensure session events
 // posted by MediaDrm listeners run after preceding promise resolutions.
 
-void MediaDrmBridge::OnMediaCryptoReady(JNIEnv* env,
-                                        JavaRef<JMediaCrypto> j_media_crypto) {
+void MediaDrmBridge::OnMediaCryptoReady(JavaRef<JMediaCrypto> j_media_crypto) {
   DCHECK(task_runner_->BelongsToCurrentThread());
   DVLOG(1) << __func__;
 
@@ -838,12 +833,13 @@ void MediaDrmBridge::OnMediaCryptoReady(JNIEnv* env,
       FROM_HERE,
       base::BindOnce(&MediaDrmBridge::NotifyMediaCryptoReady,
                      weak_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<JMediaCrypto>(env, j_media_crypto)));
+                     ScopedJavaGlobalRef<JMediaCrypto>(j_media_crypto)));
 }
 
-void MediaDrmBridge::OnProvisionRequest(JNIEnv* env,
-                                        JavaRef<jstring> j_default_url,
-                                        JavaRef<jbyteArray> j_request_data) {
+void MediaDrmBridge::OnProvisionRequest(
+    JNIEnv* env,
+    JavaRef<jstring> j_default_url,
+    JavaRef<JArray<int8_t>> j_request_data) {
   DVLOG(1) << __func__;
 
   std::string request_data;
@@ -855,9 +851,7 @@ void MediaDrmBridge::OnProvisionRequest(JNIEnv* env,
                                 std::move(request_data)));
 }
 
-void MediaDrmBridge::OnProvisioningComplete(
-    JNIEnv* env,
-    bool success) {
+void MediaDrmBridge::OnProvisioningComplete(bool success) {
   DVLOG(1) << __func__;
 
   // This should only be called as result of a call to Provision().
@@ -866,7 +860,7 @@ void MediaDrmBridge::OnProvisioningComplete(
       FROM_HERE, base::BindOnce(std::move(provisioning_complete_cb_), success));
 }
 
-void MediaDrmBridge::OnPromiseResolved(JNIEnv* env, int32_t j_promise_id) {
+void MediaDrmBridge::OnPromiseResolved(int32_t j_promise_id) {
   task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&MediaDrmBridge::ResolvePromise,
                                 weak_factory_.GetWeakPtr(), j_promise_id));
@@ -875,7 +869,7 @@ void MediaDrmBridge::OnPromiseResolved(JNIEnv* env, int32_t j_promise_id) {
 void MediaDrmBridge::OnPromiseResolvedWithSession(
     JNIEnv* env,
     int32_t j_promise_id,
-    JavaRef<jbyteArray> j_session_id) {
+    JavaRef<JArray<int8_t>> j_session_id) {
   std::string session_id;
   JavaByteArrayToString(env, j_session_id, &session_id);
   task_runner_->PostTask(
@@ -912,7 +906,7 @@ void MediaDrmBridge::OnSessionMessage(std::string&& session_id,
 }
 
 void MediaDrmBridge::OnSessionClosed(JNIEnv* env,
-                                     JavaRef<jbyteArray> j_session_id,
+                                     JavaRef<JArray<int8_t>> j_session_id,
                                      int32_t j_reason) {
   DCHECK(task_runner_->BelongsToCurrentThread());
   DVLOG(2) << __func__;
@@ -980,9 +974,10 @@ void MediaDrmBridge::OnSessionKeysChange(
 // [3] See base::Time::InMillisecondsSinceUnixEpoch()
 // [4] See MediaKeySession::expirationChanged()
 // [5] https://github.com/w3c/encrypted-media/issues/58
-void MediaDrmBridge::OnSessionExpirationUpdate(JNIEnv* env,
-                                               JavaRef<jbyteArray> j_session_id,
-                                               int64_t expiry_time_ms) {
+void MediaDrmBridge::OnSessionExpirationUpdate(
+    JNIEnv* env,
+    JavaRef<JArray<int8_t>> j_session_id,
+    int64_t expiry_time_ms) {
   DCHECK(task_runner_->BelongsToCurrentThread());
   DVLOG(2) << __func__ << ": " << expiry_time_ms << " ms";
   std::string session_id;
@@ -994,7 +989,7 @@ void MediaDrmBridge::OnSessionExpirationUpdate(JNIEnv* env,
           base::Time::FromMillisecondsSinceUnixEpoch(expiry_time_ms)));
 }
 
-void MediaDrmBridge::OnCreateError(JNIEnv* env, int32_t j_error_code) {
+void MediaDrmBridge::OnCreateError(int32_t j_error_code) {
   CHECK(j_error_code >= static_cast<int32_t>(MediaDrmCreateError::MIN_VALUE) &&
         j_error_code <= static_cast<int32_t>(MediaDrmCreateError::MAX_VALUE));
 
@@ -1032,7 +1027,7 @@ MediaDrmBridge::MediaDrmBridge(
   JNIEnv* env = AttachCurrentThread();
   CHECK(env);
 
-  ScopedJavaLocalRef<jbyteArray> j_scheme_uuid =
+  ScopedJavaLocalRef<JArray<int8_t>> j_scheme_uuid =
       base::android::ToJavaByteArray(env, scheme_uuid);
 
   // origin id can be empty when MediaDrmBridge is created by
@@ -1043,7 +1038,7 @@ MediaDrmBridge::MediaDrmBridge(
       ConvertUTF8ToJavaString(env, origin_id);
   ScopedJavaLocalRef<jstring> j_message = ConvertUTF8ToJavaString(env, message);
 
-  j_media_drm_.Reset(Java_MediaDrmBridge_create(
+  j_media_drm_.Reset(MediaDrmBridgeJni::create(
       env, j_scheme_uuid, j_security_origin, static_cast<jint>(security_level),
       j_message, requires_media_crypto, reinterpret_cast<intptr_t>(this),
       reinterpret_cast<intptr_t>(storage_.get())));
@@ -1055,10 +1050,10 @@ MediaDrmBridge::~MediaDrmBridge() {
 
   JNIEnv* env = AttachCurrentThread();
 
-  // After the call to Java_MediaDrmBridge_destroy() Java won't call native
+  // After the call to `j_media_drm_->destroy()` Java won't call native
   // methods anymore, this is ensured by MediaDrmBridge.java.
   if (j_media_drm_) {
-    Java_MediaDrmBridge_destroy(env, j_media_drm_);
+    j_media_drm_->destroy(env);
   }
 
   if (media_crypto_ready_cb_) {
@@ -1076,8 +1071,7 @@ MediaDrmBridge::SecurityLevel MediaDrmBridge::GetSecurityLevel() {
 
 std::string MediaDrmBridge::GetVersionInternal() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> j_version =
-      Java_MediaDrmBridge_getVersion(env, j_media_drm_);
+  ScopedJavaLocalRef<jstring> j_version = j_media_drm_->getVersion(env);
   return ConvertJavaStringToUTF8(env, j_version.obj());
 }
 
@@ -1106,7 +1100,7 @@ HdcpVersion MediaDrmBridge::GetCurrentHdcpLevel() {
 
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> j_current_hdcp_level =
-      Java_MediaDrmBridge_getCurrentHdcpLevel(env, j_media_drm_);
+      j_media_drm_->getCurrentHdcpLevel(env);
   std::string current_hdcp_level_str =
       ConvertJavaStringToUTF8(env, j_current_hdcp_level.obj());
   return ToEmeHdcpVersion(current_hdcp_level_str);
@@ -1159,10 +1153,10 @@ void MediaDrmBridge::ProcessProvisionResponse(bool success,
 
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jbyteArray> j_response = ToJavaByteArray(env, response);
+  ScopedJavaLocalRef<JArray<int8_t>> j_response =
+      ToJavaByteArray(env, response);
 
-  Java_MediaDrmBridge_processProvisionResponse(env, j_media_drm_, success,
-                                               j_response);
+  j_media_drm_->processProvisionResponse(env, success, j_response);
 }
 
 void MediaDrmBridge::UpdateSessionInternal(
@@ -1187,17 +1181,17 @@ void MediaDrmBridge::UpdateSessionInternal(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_response =
+  ScopedJavaLocalRef<JArray<int8_t>> j_response =
       base::android::ToJavaByteArray(env, response);
-  ScopedJavaLocalRef<jbyteArray> j_session_id =
+  ScopedJavaLocalRef<JArray<int8_t>> j_session_id =
       ToJavaByteArray(env, session_id);
   uint32_t promise_id =
       cdm_promise_adapter_.SavePromise(std::move(promise), __func__);
   if (is_pssh) {
     pending_pssh_update_promises_.insert(promise_id);
   }
-  Java_MediaDrmBridge_updateSession(env, j_media_drm_, j_session_id, j_response,
-                                    is_pssh, promise_id);
+  j_media_drm_->updateSession(env, j_session_id, j_response, is_pssh,
+                              promise_id);
 }
 
 void MediaDrmBridge::OnHasAdditionalUsableKey() {

@@ -125,12 +125,12 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
     }
     JNIEnv* env = AttachCurrentThread();
     j_audio_manager_.Reset(
-        Java_AudioManagerAndroid_createAudioManagerAndroid(env));
-    Java_AudioManagerAndroid_init(env, j_audio_manager_);
+        AudioManagerAndroidJni::createAudioManagerAndroid(env));
+    j_audio_manager_->init(env);
   }
 
   ~JniDelegateImpl() override {
-    Java_AudioManagerAndroid_close(AttachCurrentThread(), j_audio_manager_);
+    j_audio_manager_->close(AttachCurrentThread());
     j_audio_manager_.Reset();
     auto& holder = GetInstanceHolder();
     base::AutoLock auto_lock(holder.lock);
@@ -139,31 +139,27 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
   }
 
   void InitDeviceListener() override {
-    Java_AudioManagerAndroid_initDeviceListener(AttachCurrentThread(),
-                                                j_audio_manager_);
+    j_audio_manager_->initDeviceListener(AttachCurrentThread());
   }
 
   void InitScoStateListener() override {
-    Java_AudioManagerAndroid_initScoStateListener(AttachCurrentThread(),
-                                                  j_audio_manager_);
+    j_audio_manager_->initScoStateListener(AttachCurrentThread());
   }
 
   bool InitMicrophoneMuteStateListener() override {
-    return Java_AudioManagerAndroid_initMicrophoneMuteStateListener(
-        AttachCurrentThread(), j_audio_manager_);
+    return j_audio_manager_->initMicrophoneMuteStateListener(
+        AttachCurrentThread());
   }
 
   std::vector<JniAudioDevice> GetDevices(bool inputs) override {
     JNIEnv* env = AttachCurrentThread();
-    ScopedJavaLocalRef<jobjectArray> j_devices =
-        Java_AudioManagerAndroid_getDevices(env, j_audio_manager_, inputs);
+    ScopedJavaLocalRef<JArray<JAudioManagerAndroid_AudioDevice>> j_devices =
+        j_audio_manager_->getDevices(env, inputs);
     std::vector<JniAudioDevice> devices;
     for (ScopedJavaLocalRef<JAudioManagerAndroid_AudioDevice> j_device :
          j_devices.CreateView(env)) {
-      devices.emplace_back(Java_AudioDevice_id(env, j_device),
-                           Java_AudioDevice_name(env, j_device),
-                           Java_AudioDevice_type(env, j_device),
-                           Java_AudioDevice_sampleRates(env, j_device));
+      devices.emplace_back(j_device->id(env), j_device->name(env),
+                           j_device->type(env), j_device->sampleRates(env));
     }
     return devices;
   }
@@ -171,8 +167,8 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
   std::optional<std::vector<JniAudioDevice>> GetCommunicationDevices()
       override {
     JNIEnv* env = AttachCurrentThread();
-    ScopedJavaLocalRef<jobjectArray> j_devices =
-        Java_AudioManagerAndroid_getCommunicationDevices(env, j_audio_manager_);
+    ScopedJavaLocalRef<JArray<JAudioManagerAndroid_AudioDevice>> j_devices =
+        j_audio_manager_->getCommunicationDevices(env);
     if (j_devices.is_null()) {
       return std::nullopt;
     }
@@ -180,34 +176,31 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
     std::vector<JniAudioDevice> devices;
     for (ScopedJavaLocalRef<JAudioManagerAndroid_AudioDevice> j_device :
          j_devices.CreateView(env)) {
-      devices.emplace_back(Java_AudioDevice_id(env, j_device),
-                           Java_AudioDevice_name(env, j_device),
-                           Java_AudioDevice_type(env, j_device),
-                           Java_AudioDevice_sampleRates(env, j_device));
+      devices.emplace_back(j_device->id(env), j_device->name(env),
+                           j_device->type(env), j_device->sampleRates(env));
     }
     return devices;
   }
 
   int GetMinInputFramesPerBuffer(int sample_rate, int channels) override {
-    return Java_AudioManagerAndroid_getMinInputFramesPerBuffer(
+    return AudioManagerAndroidJni::getMinInputFramesPerBuffer(
         AttachCurrentThread(), sample_rate, channels);
   }
 
   bool AcousticEchoCancelerIsAvailable() override {
-    return Java_AudioManagerAndroid_acousticEchoCancelerIsAvailable(
+    return AudioManagerAndroidJni::acousticEchoCancelerIsAvailable(
         AttachCurrentThread());
   }
 
   base::TimeDelta GetOutputLatency() override {
-    return base::Milliseconds(Java_AudioManagerAndroid_getOutputLatency(
-        AttachCurrentThread(), j_audio_manager_));
+    return base::Milliseconds(
+        j_audio_manager_->getOutputLatency(AttachCurrentThread()));
   }
 
   void SetCommunicationAudioModeOn(bool on) override {
     TRACE_EVENT("audio", "AudioManagerAndroid::SetCommunicationAudioModeOn",
                 "on", on);
-    Java_AudioManagerAndroid_setCommunicationAudioModeOn(AttachCurrentThread(),
-                                                         j_audio_manager_, on);
+    j_audio_manager_->setCommunicationAudioModeOn(AttachCurrentThread(), on);
   }
 
   bool SetCommunicationDevice(std::string_view device_id) override {
@@ -220,44 +213,41 @@ class JniDelegateImpl : public AudioManagerAndroid::JniDelegate {
             device_id == AudioDeviceDescription::kDefaultDeviceId
                 ? std::string()
                 : device_id);
-    return Java_AudioManagerAndroid_setCommunicationDevice(
-        AttachCurrentThread(), j_audio_manager_, j_device_id);
+    return j_audio_manager_->setCommunicationDevice(AttachCurrentThread(),
+                                                    j_device_id);
   }
 
   void MaybeSetBluetoothScoState(bool state) override {
     DVLOG(1) << __func__ << "(" << base::ToString(state) << ")";
-    return Java_AudioManagerAndroid_maybeSetBluetoothScoState(
-        AttachCurrentThread(), j_audio_manager_, state);
+    return j_audio_manager_->maybeSetBluetoothScoState(AttachCurrentThread(),
+                                                       state);
   }
 
   int GetNativeOutputSampleRate() override {
-    return Java_AudioManagerAndroid_getNativeOutputSampleRate(
-        AttachCurrentThread(), j_audio_manager_);
+    return j_audio_manager_->getNativeOutputSampleRate(AttachCurrentThread());
   }
 
   bool IsAudioLowLatencySupported() override {
-    return Java_AudioManagerAndroid_isAudioLowLatencySupported(
-        AttachCurrentThread(), j_audio_manager_);
+    return j_audio_manager_->isAudioLowLatencySupported(AttachCurrentThread());
   }
 
   int GetAudioLowLatencyOutputFramesPerBuffer() override {
-    return Java_AudioManagerAndroid_getAudioLowLatencyOutputFramesPerBuffer(
-        AttachCurrentThread(), j_audio_manager_);
+    return j_audio_manager_->getAudioLowLatencyOutputFramesPerBuffer(
+        AttachCurrentThread());
   }
 
   int GetMinOutputFramesPerBuffer(int sample_rate, int channels) override {
-    return Java_AudioManagerAndroid_getMinOutputFramesPerBuffer(
+    return AudioManagerAndroidJni::getMinOutputFramesPerBuffer(
         AttachCurrentThread(), sample_rate, channels);
   }
 
   AudioParameters::Format GetHdmiOutputEncodingFormats() override {
-    return Java_AudioManagerAndroid_getHdmiOutputEncodingFormats(
+    return AudioManagerAndroidJni::getHdmiOutputEncodingFormats(
         AttachCurrentThread());
   }
 
   int GetLayoutWithMaxChannels() override {
-    return Java_AudioManagerAndroid_getLayoutWithMaxChannels(
-        AttachCurrentThread(), j_audio_manager_);
+    return j_audio_manager_->getLayoutWithMaxChannels(AttachCurrentThread());
   }
 
  private:
@@ -397,7 +387,7 @@ bool UseAAudioPerStreamDeviceSelection() {
 // reports a change to the list of available audio devices. `added` is `true` if
 // the invocation is caused by devices being added, and `false` if it is caused
 // by devices being removed.
-static void JNI_AudioManagerAndroid_OnDevicesChanged(JNIEnv* env, bool added) {
+static void JNI_AudioManagerAndroid_OnDevicesChanged(bool added) {
   auto* system_monitor = base::SystemMonitor::Get();
   if (system_monitor) {
     // Asynchronous call
@@ -409,33 +399,32 @@ static void JNI_AudioManagerAndroid_OnDevicesChanged(JNIEnv* env, bool added) {
   }
 }
 
-void JNI_AudioManagerAndroid_SetMute(JNIEnv* env, bool muted) {
+void JNI_AudioManagerAndroid_SetMute(bool muted) {
   auto& holder = GetInstanceHolder();
   base::AutoLock auto_lock(holder.lock);
   if (holder.instance) {
-    holder.instance->SetMute(env, muted);
+    holder.instance->SetMute(muted);
   }
 }
 
-void JNI_AudioManagerAndroid_OnScoStateChanged(JNIEnv* env, bool state) {
+void JNI_AudioManagerAndroid_OnScoStateChanged(bool state) {
   auto& holder = GetInstanceHolder();
   base::AutoLock auto_lock(holder.lock);
   if (holder.instance) {
-    holder.instance->OnScoStateChanged(env, state);
+    holder.instance->OnScoStateChanged(state);
   }
 }
 
-void JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(JNIEnv* env,
-                                                          bool muted) {
+void JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(bool muted) {
   auto& holder = GetInstanceHolder();
   base::AutoLock auto_lock(holder.lock);
   if (holder.instance) {
-    holder.instance->OnMicrophoneMuteStateChanged(env, muted);
+    holder.instance->OnMicrophoneMuteStateChanged(muted);
   }
 }
 
-static bool JNI_AudioManagerAndroid_IsAudioPlaybackCaptureAllowedFeatureEnabled(
-    JNIEnv* env) {
+static bool
+JNI_AudioManagerAndroid_IsAudioPlaybackCaptureAllowedFeatureEnabled() {
   return base::FeatureList::IsEnabled(media::kAllowAudioPlaybackCapture);
 }
 
@@ -1085,21 +1074,20 @@ void AudioManagerAndroid::OnAAudioInputStreamDeviceChanged(
   AcquireScoState(stream);
 }
 
-void AudioManagerAndroid::SetMute(JNIEnv* env, bool muted) {
+void AudioManagerAndroid::SetMute(bool muted) {
   GetTaskRunner()->PostTask(
       FROM_HERE, base::BindOnce(&AudioManagerAndroid::DoSetMuteOnAudioThread,
                                 base::Unretained(this), muted));
 }
 
-void AudioManagerAndroid::OnScoStateChanged(JNIEnv* env, bool state) {
+void AudioManagerAndroid::OnScoStateChanged(bool state) {
   GetTaskRunner()->PostTask(
       FROM_HERE,
       base::BindOnce(&AudioManagerAndroid::OnScoStateChangedOnAudioThread,
                      base::Unretained(this), state));
 }
 
-void AudioManagerAndroid::OnMicrophoneMuteStateChanged(JNIEnv* env,
-                                                       bool muted) {
+void AudioManagerAndroid::OnMicrophoneMuteStateChanged(bool muted) {
   if (GetTaskRunner()->BelongsToCurrentThread()) {
     OnMicrophoneMuteStateChangedOnAudioThread(muted);
     return;
@@ -1333,7 +1321,7 @@ int AudioManagerAndroid::GetOptimalOutputFramesPerBuffer(int sample_rate,
 AudioParameters::Format AudioManagerAndroid::GetHdmiOutputEncodingFormats() {
   // This method is static, so it cannot use the `JniDelegate`.
   JNIEnv* env = AttachCurrentThread();
-  return Java_AudioManagerAndroid_getHdmiOutputEncodingFormats(env);
+  return AudioManagerAndroidJni::getHdmiOutputEncodingFormats(env);
 }
 
 void AudioManagerAndroid::DoSetMuteOnAudioThread(bool muted) {

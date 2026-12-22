@@ -31,16 +31,16 @@ MidiDeviceAndroid::MidiDeviceAndroid(JNIEnv* env,
                                      JavaRef<JMidiDeviceAndroid> raw_device,
                                      MidiInputPortAndroid::Delegate* delegate)
     : raw_device_(raw_device) {
-  ScopedJavaLocalRef<jobjectArray> raw_input_ports =
-      Java_MidiDeviceAndroid_getInputPorts(env, raw_device);
+  ScopedJavaLocalRef<JArray<JMidiInputPortAndroid>> raw_input_ports =
+      raw_device->getInputPorts(env);
   for (ScopedJavaLocalRef<JMidiInputPortAndroid> j_port :
        raw_input_ports.CreateView(env)) {
     input_ports_.push_back(
         std::make_unique<MidiInputPortAndroid>(env, j_port, delegate));
   }
 
-  ScopedJavaLocalRef<jobjectArray> raw_output_ports =
-      Java_MidiDeviceAndroid_getOutputPorts(env, raw_device);
+  ScopedJavaLocalRef<JArray<JMidiOutputPortAndroid>> raw_output_ports =
+      raw_device->getOutputPorts(env);
   for (ScopedJavaLocalRef<JMidiOutputPortAndroid> j_port :
        raw_output_ports.CreateView(env)) {
     output_ports_.push_back(
@@ -52,20 +52,17 @@ MidiDeviceAndroid::~MidiDeviceAndroid() {}
 
 std::string MidiDeviceAndroid::GetManufacturer() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ConvertMaybeJavaString(
-      env, Java_MidiDeviceAndroid_getManufacturer(env, raw_device_));
+  return ConvertMaybeJavaString(env, raw_device_->getManufacturer(env));
 }
 
 std::string MidiDeviceAndroid::GetProductName() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ConvertMaybeJavaString(
-      env, Java_MidiDeviceAndroid_getProduct(env, raw_device_));
+  return ConvertMaybeJavaString(env, raw_device_->getProduct(env));
 }
 
 std::string MidiDeviceAndroid::GetDeviceVersion() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return ConvertMaybeJavaString(
-      env, Java_MidiDeviceAndroid_getVersion(env, raw_device_));
+  return ConvertMaybeJavaString(env, raw_device_->getVersion(env));
 }
 
 }  // namespace midi

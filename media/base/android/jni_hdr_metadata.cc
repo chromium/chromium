@@ -23,73 +23,73 @@ constexpr skhdr::MasteringDisplayColorVolume kDefaultMDCV;
 JniHdrMetadata::JniHdrMetadata(const gfx::HDRMetadata& hdr_metadata)
     : hdr_metadata_(hdr_metadata) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jobject_ = Java_HdrMetadata_create(env, jni_zero::MakeRaw(this));
+  jobject_ = HdrMetadataJni::create(env, jni_zero::MakeRaw(this));
   base::android::CheckException(env);
 }
 
 JniHdrMetadata::~JniHdrMetadata() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_HdrMetadata_close(env, obj());
+  jobject_->close(env);
 }
 
-float JniHdrMetadata::PrimaryRChromaticityX(JNIEnv* env) {
+float JniHdrMetadata::PrimaryRChromaticityX() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fRX;
 }
 
-float JniHdrMetadata::PrimaryRChromaticityY(JNIEnv* env) {
+float JniHdrMetadata::PrimaryRChromaticityY() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fRY;
 }
 
-float JniHdrMetadata::PrimaryGChromaticityX(JNIEnv* env) {
+float JniHdrMetadata::PrimaryGChromaticityX() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fGX;
 }
 
-float JniHdrMetadata::PrimaryGChromaticityY(JNIEnv* env) {
+float JniHdrMetadata::PrimaryGChromaticityY() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fGY;
 }
 
-float JniHdrMetadata::PrimaryBChromaticityX(JNIEnv* env) {
+float JniHdrMetadata::PrimaryBChromaticityX() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fBX;
 }
 
-float JniHdrMetadata::PrimaryBChromaticityY(JNIEnv* env) {
+float JniHdrMetadata::PrimaryBChromaticityY() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fBY;
 }
 
-float JniHdrMetadata::WhitePointChromaticityX(JNIEnv* env) {
+float JniHdrMetadata::WhitePointChromaticityX() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fWX;
 }
 
-float JniHdrMetadata::WhitePointChromaticityY(JNIEnv* env) {
+float JniHdrMetadata::WhitePointChromaticityY() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fDisplayPrimaries.fWY;
 }
 
-float JniHdrMetadata::MaxColorVolumeLuminance(JNIEnv* env) {
+float JniHdrMetadata::MaxColorVolumeLuminance() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fMaximumDisplayMasteringLuminance;
 }
 
-float JniHdrMetadata::MinColorVolumeLuminance(JNIEnv* env) {
+float JniHdrMetadata::MinColorVolumeLuminance() {
   return (hdr_metadata_->HasMDCV() ? hdr_metadata_->GetMDCV() : kDefaultMDCV)
       .fMinimumDisplayMasteringLuminance;
 }
 
-int32_t JniHdrMetadata::MaxContentLuminance(JNIEnv* env) {
+int32_t JniHdrMetadata::MaxContentLuminance() {
   if (hdr_metadata_->HasCLLI()) {
     return hdr_metadata_->GetCLLI().getUint16MaxCLL();
   }
   return kDefaultCLLI.getUint16MaxCLL();
 }
 
-int32_t JniHdrMetadata::MaxFrameAverageLuminance(JNIEnv* env) {
+int32_t JniHdrMetadata::MaxFrameAverageLuminance() {
   if (hdr_metadata_->HasCLLI()) {
     return hdr_metadata_->GetCLLI().getUint16MaxFALL();
   }

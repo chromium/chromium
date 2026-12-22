@@ -20,6 +20,7 @@ import org.jni_zero.NativeMethods;
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.media.CodecProfileLevelList.CodecProfileLevelAdapter;
 
 import java.util.Arrays;
 import java.util.Iterator;
@@ -236,7 +237,7 @@ class MediaCodecUtil {
 
     /** Return an array of supported codecs and profiles. */
     @CalledByNative
-    private static Object[] getSupportedCodecProfileLevels() {
+    private static CodecProfileLevelAdapter[] getSupportedCodecProfileLevels() {
         CodecProfileLevelList profileLevels = new CodecProfileLevelList();
         for (MediaCodecInfo info : MediaCodecListHelper.getInstance()) {
             for (String mime : info.getSupportedTypes()) {

@@ -37,7 +37,7 @@ class MidiInputPortAndroid final {
 
   // Called by the Java world.
   void OnData(JNIEnv* env,
-              jni_zero::JavaRef<jbyteArray> data,
+              jni_zero::JavaRef<JArray<int8_t>> data,
               int32_t offset,
               int32_t size,
               int64_t timestamp);

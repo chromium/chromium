@@ -256,8 +256,8 @@ void VideoCaptureDeviceAndroid::AllocateAndStart(
       media::kAndroidEnableBackgroundMediaCapturing);
 
   JNIEnv* env = AttachCurrentThread();
-  bool ret = Java_VideoCapture_allocate(
-      env, j_capture_, params.requested_format.frame_size.width(),
+  bool ret = j_capture_->allocate(
+      env, params.requested_format.frame_size.width(),
       params.requested_format.frame_size.height(),
       params.requested_format.frame_rate, params.enable_face_detection,
       enable_hardware_buffer_capture, enable_background_media_capturing);
@@ -270,11 +270,9 @@ void VideoCaptureDeviceAndroid::AllocateAndStart(
     return;
   }
 
-  capture_format_.frame_size.SetSize(
-      Java_VideoCapture_queryWidth(env, j_capture_),
-      Java_VideoCapture_queryHeight(env, j_capture_));
-  capture_format_.frame_rate =
-      Java_VideoCapture_queryFrameRate(env, j_capture_);
+  capture_format_.frame_size.SetSize(j_capture_->queryWidth(env),
+                                     j_capture_->queryHeight(env));
+  capture_format_.frame_rate = j_capture_->queryFrameRate(env);
   capture_format_.pixel_format = GetPixelFormat();
   DCHECK_NE(capture_format_.pixel_format, PIXEL_FORMAT_UNKNOWN);
   CHECK(capture_format_.frame_size.GetArea() > 0);
@@ -291,7 +289,7 @@ void VideoCaptureDeviceAndroid::AllocateAndStart(
            << capture_format_.frame_size.ToString() << ")@ "
            << capture_format_.frame_rate << "fps";
 
-  ret = Java_VideoCapture_startCaptureMaybeAsync(env, j_capture_);
+  ret = j_capture_->startCaptureMaybeAsync(env);
   if (!ret) {
     if (enable_hardware_buffer_capture) {
       media::VideoCaptureGpuChannelHost::GetInstance().RemoveObserver(this);
@@ -318,8 +316,7 @@ void VideoCaptureDeviceAndroid::StopAndDeAllocate() {
 
   JNIEnv* env = AttachCurrentThread();
 
-  const bool ret =
-      Java_VideoCapture_stopCaptureAndBlockUntilStopped(env, j_capture_);
+  const bool ret = j_capture_->stopCaptureAndBlockUntilStopped(env);
   if (!ret) {
     SetErrorState(media::VideoCaptureError::kAndroidFailedToStopCapture,
                   FROM_HERE, "failed to stop capture");
@@ -335,7 +332,7 @@ void VideoCaptureDeviceAndroid::StopAndDeAllocate() {
   weak_ptr_factory_.InvalidateWeakPtrs();
   media::VideoCaptureGpuChannelHost::GetInstance().RemoveObserver(this);
 
-  Java_VideoCapture_deallocate(env, j_capture_);
+  j_capture_->deallocate(env);
 }
 
 void VideoCaptureDeviceAndroid::TakePhoto(TakePhotoCallback callback) {
@@ -655,7 +652,6 @@ void VideoCaptureDeviceAndroid::OnError(JNIEnv* env,
 }
 
 void VideoCaptureDeviceAndroid::OnFrameDropped(
-    JNIEnv* env,
     int android_video_capture_frame_drop_reason) {
   base::AutoLock lock(lock_);
   if (!client_)
@@ -665,7 +661,6 @@ void VideoCaptureDeviceAndroid::OnFrameDropped(
 }
 
 void VideoCaptureDeviceAndroid::OnGetPhotoCapabilitiesReply(
-    JNIEnv* env,
     int64_t callback_id,
     JavaRef<JPhotoCapabilities> result) {
   base::AutoLock lock(photo_callbacks_lock_);
@@ -679,7 +674,7 @@ void VideoCaptureDeviceAndroid::OnGetPhotoCapabilitiesReply(
     return;
   }
 
-  ScopedJavaLocalRef<JPhotoCapabilities> scoped_photo_capabilities(env, result);
+  ScopedJavaLocalRef<JPhotoCapabilities> scoped_photo_capabilities(result);
   PhotoCapabilities caps(scoped_photo_capabilities);
 
   // TODO(mcasas): Manual member copying sucks, consider adding typemapping from
@@ -817,7 +812,7 @@ void VideoCaptureDeviceAndroid::OnGetPhotoCapabilitiesReply(
 
 void VideoCaptureDeviceAndroid::OnPhotoTaken(JNIEnv* env,
                                              int64_t callback_id,
-                                             JavaRef<jbyteArray> data) {
+                                             JavaRef<JArray<int8_t>> data) {
   DCHECK(callback_id);
   TRACE_EVENT_INSTANT0(TRACE_DISABLED_BY_DEFAULT("video_and_image_capture"),
                        "VideoCaptureDeviceAndroid::OnPhotoTaken",
@@ -851,14 +846,13 @@ void VideoCaptureDeviceAndroid::OnPhotoTaken(JNIEnv* env,
   take_photo_callbacks_.erase(reference_it);
 }
 
-void VideoCaptureDeviceAndroid::OnStarted(JNIEnv* env) {
+void VideoCaptureDeviceAndroid::OnStarted() {
   base::AutoLock lock(lock_);
   if (client_)
     client_->OnStarted();
 }
 
-void VideoCaptureDeviceAndroid::DCheckCurrentlyOnIncomingTaskRunner(
-    JNIEnv* env) {
+void VideoCaptureDeviceAndroid::DCheckCurrentlyOnIncomingTaskRunner() {
   DCHECK(main_task_runner_->BelongsToCurrentThread());
 }
 
@@ -904,8 +898,7 @@ void VideoCaptureDeviceAndroid::SendIncomingDataToClient(
                                   /*metadata=*/std::nullopt);
 }
 
-void VideoCaptureDeviceAndroid::OnInteractiveStateChanged(JNIEnv* env,
-                                                          bool is_interactive) {
+void VideoCaptureDeviceAndroid::OnInteractiveStateChanged(bool is_interactive) {
   base::WeakPtr<VideoCaptureDeviceAndroid> weak_this;
   {
     base::AutoLock lock(lock_);
@@ -931,16 +924,15 @@ void VideoCaptureDeviceAndroid::OnInteractiveStateChangedOnMainThread(
 
   JNIEnv* env = AttachCurrentThread();
   if (is_interactive) {
-    Java_VideoCapture_startCaptureMaybeAsync(env, j_capture_);
+    j_capture_->startCaptureMaybeAsync(env);
   } else {
-    Java_VideoCapture_stopCaptureAndBlockUntilStopped(env, j_capture_);
+    j_capture_->stopCaptureAndBlockUntilStopped(env);
   }
 }
 
 VideoPixelFormat VideoCaptureDeviceAndroid::GetPixelFormat() {
   JNIEnv* env = AttachCurrentThread();
-  const int current_pixel_format =
-      Java_VideoCapture_getPixelFormat(env, j_capture_);
+  const int current_pixel_format = j_capture_->getPixelFormat(env);
   switch (current_pixel_format) {
     case ANDROID_IMAGE_FORMAT_YV12:
       return PIXEL_FORMAT_YV12;
@@ -985,7 +977,7 @@ void VideoCaptureDeviceAndroid::DoTakePhoto(TakePhotoCallback callback) {
     callback_id = nextPhotoRequestId_++;
     take_photo_callbacks_[callback_id] = std::move(callback);
   }
-  Java_VideoCapture_takePhotoAsync(env, j_capture_, callback_id);
+  j_capture_->takePhotoAsync(env, callback_id);
 }
 
 void VideoCaptureDeviceAndroid::DoGetPhotoState(
@@ -1005,7 +997,7 @@ void VideoCaptureDeviceAndroid::DoGetPhotoState(
     callback_id = nextPhotoRequestId_++;
     get_photo_state_callbacks_[callback_id] = std::move(callback);
   }
-  Java_VideoCapture_getPhotoCapabilitiesAsync(env, j_capture_, callback_id);
+  j_capture_->getPhotoCapabilitiesAsync(env, callback_id);
 }
 
 void VideoCaptureDeviceAndroid::DoSetPhotoOptions(
@@ -1044,7 +1036,7 @@ void VideoCaptureDeviceAndroid::DoSetPhotoOptions(
     points_of_interest_marshalled.push_back(point->x);
     points_of_interest_marshalled.push_back(point->y);
   }
-  ScopedJavaLocalRef<jdoubleArray> points_of_interest =
+  ScopedJavaLocalRef<JArray<double>> points_of_interest =
       base::android::ToJavaDoubleArray(env, points_of_interest_marshalled);
 
   const double exposure_compensation = settings->has_exposure_compensation
@@ -1068,8 +1060,8 @@ void VideoCaptureDeviceAndroid::DoSetPhotoOptions(
   const double color_temperature =
       settings->has_color_temperature ? settings->color_temperature : 0.0;
 
-  Java_VideoCapture_setPhotoOptions(
-      env, j_capture_, zoom, static_cast<int>(focus_mode), focusDistance,
+  j_capture_->setPhotoOptions(
+      env, zoom, static_cast<int>(focus_mode), focusDistance,
       static_cast<int>(exposure_mode), width, height, points_of_interest,
       settings->has_exposure_compensation, exposure_compensation, exposure_time,
       static_cast<int>(white_balance_mode), iso,

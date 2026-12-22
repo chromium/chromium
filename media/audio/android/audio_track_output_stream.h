@@ -47,7 +47,7 @@ class MEDIA_EXPORT AudioTrackOutputStream : public MuteableAudioOutputStream {
   OnMoreData(JNIEnv* env,
              jni_zero::JavaRef<JByteBuffer> audio_data,
              int64_t delay);
-  void OnError(JNIEnv* env);
+  void OnError();
   int64_t GetAddress(JNIEnv* env, jni_zero::JavaRef<JByteBuffer> byte_buffer);
 
  private:

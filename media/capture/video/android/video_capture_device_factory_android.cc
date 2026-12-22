@@ -28,7 +28,7 @@ VideoCaptureDeviceFactoryAndroid::createVideoCaptureAndroid(
     const std::string& id,
     VideoCaptureDeviceAndroid* nativeVideoCaptureDeviceAndroid) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_VideoCaptureFactory_createVideoCapture(
+  return VideoCaptureFactoryJni::createVideoCapture(
       env, base::android::ConvertUTF8ToJavaString(env, id),
       jni_zero::MakeRaw(nativeVideoCaptureDeviceAndroid));
 }
@@ -44,7 +44,7 @@ VideoCaptureErrorOrDevice VideoCaptureDeviceFactoryAndroid::CreateDevice(
   DCHECK(thread_checker_.CalledOnValidThread());
 
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_VideoCaptureFactory_isDeviceAvailable(
+  if (!VideoCaptureFactoryJni::isDeviceAvailable(
           env, base::android::ConvertUTF8ToJavaString(
                    env, device_descriptor.device_id))) {
     return VideoCaptureErrorOrDevice(
@@ -65,7 +65,7 @@ void VideoCaptureDeviceFactoryAndroid::GetDevicesInfo(
 
   JNIEnv* env = AttachCurrentThread();
 
-  const int num_cameras = Java_VideoCaptureFactory_getNumberOfCameras(env);
+  const int num_cameras = VideoCaptureFactoryJni::getNumberOfCameras(env);
   DVLOG(1) << __func__ << ": num_cameras=" << num_cameras;
   if (num_cameras <= 0) {
     std::move(callback).Run({});
@@ -75,33 +75,33 @@ void VideoCaptureDeviceFactoryAndroid::GetDevicesInfo(
   std::vector<VideoCaptureDeviceInfo> devices_info;
   for (int camera_index = num_cameras - 1; camera_index >= 0; --camera_index) {
     ScopedJavaLocalRef<jstring> device_name =
-        Java_VideoCaptureFactory_getDeviceName(env, camera_index);
+        VideoCaptureFactoryJni::getDeviceName(env, camera_index);
     if (device_name.obj() == nullptr)
       continue;
     const std::string display_name =
         base::android::ConvertJavaStringToUTF8(device_name);
 
     ScopedJavaLocalRef<jstring> device_id_jstring =
-        Java_VideoCaptureFactory_getDeviceId(env, camera_index);
+        VideoCaptureFactoryJni::getDeviceId(env, camera_index);
     if (device_id_jstring.obj() == nullptr)
       continue;
     const std::string device_id =
         base::android::ConvertJavaStringToUTF8(device_id_jstring);
 
     const VideoCaptureApi capture_api_type = static_cast<VideoCaptureApi>(
-        Java_VideoCaptureFactory_getCaptureApiType(env, camera_index));
+        VideoCaptureFactoryJni::getCaptureApiType(env, camera_index));
     if (capture_api_type == VideoCaptureApi::UNKNOWN)
       continue;
     VideoCaptureControlSupport control_support;
     const int facing_mode =
-        Java_VideoCaptureFactory_getFacingMode(env, camera_index);
+        VideoCaptureFactoryJni::getFacingMode(env, camera_index);
 
     auto zoom_it = zooms_cache_.find(device_id);
     if (zoom_it != zooms_cache_.end()) {
       control_support.zoom = zoom_it->second;
     } else {
       control_support.zoom =
-          Java_VideoCaptureFactory_isZoomSupported(env, camera_index);
+          VideoCaptureFactoryJni::isZoomSupported(env, camera_index);
       zooms_cache_.emplace(device_id, control_support.zoom);
     }
 
@@ -165,15 +165,15 @@ VideoCaptureFormats VideoCaptureDeviceFactoryAndroid::GetSupportedFormats(
   DCHECK(thread_checker_.CalledOnValidThread());
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobjectArray> collected_formats =
-      Java_VideoCaptureFactory_getDeviceSupportedFormats(env, device_index);
+  ScopedJavaLocalRef<JArray<JVideoCaptureFormat>> collected_formats =
+      VideoCaptureFactoryJni::getDeviceSupportedFormats(env, device_index);
   if (collected_formats.is_null())
     return {};
 
   VideoCaptureFormats capture_formats;
   for (auto format : collected_formats.CreateView(env)) {
     VideoPixelFormat pixel_format = PIXEL_FORMAT_UNKNOWN;
-    switch (Java_VideoCaptureFactory_getCaptureFormatPixelFormat(env, format)) {
+    switch (VideoCaptureFactoryJni::getCaptureFormatPixelFormat(env, format)) {
       case VideoCaptureDeviceAndroid::ANDROID_IMAGE_FORMAT_YV12:
         pixel_format = PIXEL_FORMAT_YV12;
         break;
@@ -190,9 +190,9 @@ VideoCaptureFormats VideoCaptureDeviceFactoryAndroid::GetSupportedFormats(
         continue;
     }
     VideoCaptureFormat capture_format(
-        gfx::Size(Java_VideoCaptureFactory_getCaptureFormatWidth(env, format),
-                  Java_VideoCaptureFactory_getCaptureFormatHeight(env, format)),
-        Java_VideoCaptureFactory_getCaptureFormatFramerate(env, format),
+        gfx::Size(VideoCaptureFactoryJni::getCaptureFormatWidth(env, format),
+                  VideoCaptureFactoryJni::getCaptureFormatHeight(env, format)),
+        VideoCaptureFactoryJni::getCaptureFormatFramerate(env, format),
         pixel_format);
     DVLOG(1) << display_name << " "
              << VideoCaptureFormat::ToString(capture_format);

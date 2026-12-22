@@ -575,8 +575,7 @@ class AudioAndroidOutputTest : public testing::TestWithParam<AudioApi> {
 
   void SetScoStateOnAudioThread(bool state) {
     RunOnAudioThread(base::BindOnce(&AudioManagerAndroid::OnScoStateChanged,
-                                    base::Unretained(audio_manager()),
-                                    /*env=*/nullptr, state));
+                                    base::Unretained(audio_manager()), state));
   }
 
   void MakeAudioOutputStreamOnAudioThread(
@@ -929,47 +928,47 @@ TEST_F(AudioAndroidStaticJniTest, SetMute) {
 
   // InstanceHolder is empty until InitializeIfNeeded() creates JniDelegateImpl.
   EXPECT_CALL(*stream, SetMute(_)).Times(0);
-  JNI_AudioManagerAndroid_SetMute(/*env=*/nullptr, /*muted=*/true);
+  JNI_AudioManagerAndroid_SetMute(/*muted=*/true);
   FlushAudioThread();
   testing::Mock::VerifyAndClearExpectations(stream);
 
   InitializeJniDelegate();
 
   EXPECT_CALL(*stream, SetMute(true)).Times(1);
-  JNI_AudioManagerAndroid_SetMute(/*env=*/nullptr, /*muted=*/true);
+  JNI_AudioManagerAndroid_SetMute(/*muted=*/true);
   FlushAudioThread();
   testing::Mock::VerifyAndClearExpectations(stream);
 
   EXPECT_CALL(*stream, SetMute(false)).Times(1);
-  JNI_AudioManagerAndroid_SetMute(/*env=*/nullptr, /*muted=*/false);
+  JNI_AudioManagerAndroid_SetMute(/*muted=*/false);
   FlushAudioThread();
   testing::Mock::VerifyAndClearExpectations(stream);
 
   stream->Close();
   ShutdownAudioManager();
 
-  JNI_AudioManagerAndroid_SetMute(/*env=*/nullptr, /*muted=*/true);
+  JNI_AudioManagerAndroid_SetMute(/*muted=*/true);
 }
 
 TEST_F(AudioAndroidStaticJniTest, OnScoStateChanged) {
-  JNI_AudioManagerAndroid_OnScoStateChanged(/*env=*/nullptr, /*state=*/true);
+  JNI_AudioManagerAndroid_OnScoStateChanged(/*state=*/true);
   FlushAudioThread();
   EXPECT_FALSE(audio_manager()->IsBluetoothScoEnabledForTesting());
 
   InitializeJniDelegate();
 
   const bool initial_sco = audio_manager()->IsBluetoothScoEnabledForTesting();
-  JNI_AudioManagerAndroid_OnScoStateChanged(/*env=*/nullptr, !initial_sco);
+  JNI_AudioManagerAndroid_OnScoStateChanged(!initial_sco);
   FlushAudioThread();
   EXPECT_EQ(audio_manager()->IsBluetoothScoEnabledForTesting(), !initial_sco);
 
-  JNI_AudioManagerAndroid_OnScoStateChanged(/*env=*/nullptr, initial_sco);
+  JNI_AudioManagerAndroid_OnScoStateChanged(initial_sco);
   FlushAudioThread();
   EXPECT_EQ(audio_manager()->IsBluetoothScoEnabledForTesting(), initial_sco);
 
   ShutdownAudioManager();
 
-  JNI_AudioManagerAndroid_OnScoStateChanged(/*env=*/nullptr, !initial_sco);
+  JNI_AudioManagerAndroid_OnScoStateChanged(!initial_sco);
   EXPECT_EQ(audio_manager()->IsBluetoothScoEnabledForTesting(), initial_sco);
 }
 
@@ -984,23 +983,20 @@ TEST_F(AudioAndroidStaticJniTest, OnMicrophoneMuteStateChanged) {
           },
           &mic_mute_callbacks, &last_mic_muted));
 
-  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                       /*muted=*/true);
+  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(/*muted=*/true);
   FlushAudioThread();
   EXPECT_EQ(mic_mute_callbacks, 0);
 
   InitializeJniDelegate();
 
   const bool initial_muted = audio_manager()->IsMicrophoneMuted();
-  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                       !initial_muted);
+  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(!initial_muted);
   FlushAudioThread();
   EXPECT_EQ(audio_manager()->IsMicrophoneMuted(), !initial_muted);
   EXPECT_EQ(mic_mute_callbacks, 1);
   EXPECT_EQ(last_mic_muted, !initial_muted);
 
-  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                       initial_muted);
+  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(initial_muted);
   FlushAudioThread();
   EXPECT_EQ(audio_manager()->IsMicrophoneMuted(), initial_muted);
   EXPECT_EQ(mic_mute_callbacks, 2);
@@ -1008,16 +1004,14 @@ TEST_F(AudioAndroidStaticJniTest, OnMicrophoneMuteStateChanged) {
 
   ShutdownAudioManager();
 
-  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                       !initial_muted);
+  JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(!initial_muted);
   EXPECT_EQ(mic_mute_callbacks, 2);
 }
 
 TEST_F(AudioAndroidOutputTest, NotifiesMicrophoneMuteStateChanges) {
   RunOnAudioThread(base::BindOnce(
       [](AudioManagerAndroid* audio_manager) {
-        audio_manager->OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                    /*muted=*/false);
+        audio_manager->OnMicrophoneMuteStateChanged(/*muted=*/false);
 
         int callback_count = 0;
         bool last_state = false;
@@ -1029,19 +1023,16 @@ TEST_F(AudioAndroidOutputTest, NotifiesMicrophoneMuteStateChanges) {
                 },
                 &callback_count, &last_state));
 
-        audio_manager->OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                    /*muted=*/true);
+        audio_manager->OnMicrophoneMuteStateChanged(/*muted=*/true);
         EXPECT_TRUE(audio_manager->IsMicrophoneMuted());
         EXPECT_EQ(callback_count, 1);
         EXPECT_TRUE(last_state);
 
         // Duplicate broadcasts should not result in duplicate notifications.
-        audio_manager->OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                    /*muted=*/true);
+        audio_manager->OnMicrophoneMuteStateChanged(/*muted=*/true);
         EXPECT_EQ(callback_count, 1);
 
-        audio_manager->OnMicrophoneMuteStateChanged(/*env=*/nullptr,
-                                                    /*muted=*/false);
+        audio_manager->OnMicrophoneMuteStateChanged(/*muted=*/false);
         EXPECT_FALSE(audio_manager->IsMicrophoneMuted());
         EXPECT_EQ(callback_count, 2);
         EXPECT_FALSE(last_state);

@@ -5,8 +5,6 @@
 #ifndef MEDIA_AUDIO_ANDROID_AUDIO_MANAGER_ANDROID_H_
 #define MEDIA_AUDIO_ANDROID_AUDIO_MANAGER_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/android/requires_api.h"
 #include "base/containers/flat_map.h"
 #include "base/containers/flat_set.h"
@@ -159,15 +157,15 @@ class MEDIA_EXPORT AudioManagerAndroid : public AudioManagerBase {
       const std::string& device_id,
       const LogCallback& log_callback) override;
 
-  void SetMute(JNIEnv* env, bool muted);
+  void SetMute(bool muted);
 
   // Called by the Java `AudioManagerAndroid` when the Bluetooth SCO state
   // changes. Note that this is called on the main thread.
-  void OnScoStateChanged(JNIEnv* env, bool state);
+  void OnScoStateChanged(bool state);
 
   // Called by the Java `AudioManagerAndroid` on the main thread when the system
   // microphone mute state changes.
-  void OnMicrophoneMuteStateChanged(JNIEnv* env, bool muted);
+  void OnMicrophoneMuteStateChanged(bool muted);
 
   [[nodiscard]] std::optional<base::CallbackListSubscription>
   AddInputMuteStateChangeCallback(
@@ -287,11 +285,9 @@ class MEDIA_EXPORT AudioManagerAndroid : public AudioManagerBase {
   bool communication_mode_is_on_;
 };
 
-MEDIA_EXPORT void JNI_AudioManagerAndroid_SetMute(JNIEnv* env, bool muted);
-MEDIA_EXPORT void JNI_AudioManagerAndroid_OnScoStateChanged(JNIEnv* env,
-                                                            bool state);
+MEDIA_EXPORT void JNI_AudioManagerAndroid_SetMute(bool muted);
+MEDIA_EXPORT void JNI_AudioManagerAndroid_OnScoStateChanged(bool state);
 MEDIA_EXPORT void JNI_AudioManagerAndroid_OnMicrophoneMuteStateChanged(
-    JNIEnv* env,
     bool muted);
 
 }  // namespace media

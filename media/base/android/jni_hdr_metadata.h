@@ -25,18 +25,18 @@ class JniHdrMetadata {
 
   // Java HdrMetadata implementation.
 
-  float PrimaryRChromaticityX(JNIEnv* env);
-  float PrimaryRChromaticityY(JNIEnv* env);
-  float PrimaryGChromaticityX(JNIEnv* env);
-  float PrimaryGChromaticityY(JNIEnv* env);
-  float PrimaryBChromaticityX(JNIEnv* env);
-  float PrimaryBChromaticityY(JNIEnv* env);
-  float WhitePointChromaticityX(JNIEnv* env);
-  float WhitePointChromaticityY(JNIEnv* env);
-  float MaxColorVolumeLuminance(JNIEnv* env);
-  float MinColorVolumeLuminance(JNIEnv* env);
-  int32_t MaxContentLuminance(JNIEnv* env);
-  int32_t MaxFrameAverageLuminance(JNIEnv* env);
+  float PrimaryRChromaticityX();
+  float PrimaryRChromaticityY();
+  float PrimaryGChromaticityX();
+  float PrimaryGChromaticityY();
+  float PrimaryBChromaticityX();
+  float PrimaryBChromaticityY();
+  float WhitePointChromaticityX();
+  float WhitePointChromaticityY();
+  float MaxColorVolumeLuminance();
+  float MinColorVolumeLuminance();
+  int32_t MaxContentLuminance();
+  int32_t MaxFrameAverageLuminance();
 
  private:
   const raw_ref<const gfx::HDRMetadata> hdr_metadata_;

@@ -627,11 +627,10 @@ class MediaDrmBridgeFactoryTest : public testing::Test {
     bridge->SetMediaCryptoReadyCB(
         base::BindOnce(&MediaDrmBridgeFactory::OnMediaCryptoReady,
                        factory->weak_factory_.GetWeakPtr()));
-    JNIEnv* env = jni_zero::AttachCurrentThread();
     if (error.has_value()) {
-      bridge->OnCreateError(env, static_cast<int32_t>(*error));
+      bridge->OnCreateError(static_cast<int32_t>(*error));
     }
-    bridge->OnMediaCryptoReady(env, nullptr);
+    bridge->OnMediaCryptoReady(nullptr);
   }
 
   static bool HasBridge(MediaDrmBridgeFactory* factory) {
@@ -673,12 +672,9 @@ TEST_F(MediaDrmBridgeFactoryTest, NotifyMediaCryptoReady_NoDoubleCallback) {
   base::test::TestFuture<jni_zero::ScopedJavaGlobalRef<JMediaCrypto>, bool>
       first_ready;
   bridge->SetMediaCryptoReadyCB(first_ready.GetCallback());
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  bridge->OnCreateError(
-      env,
-      static_cast<int32_t>(
-          MediaDrmBridge::MediaDrmCreateError::FAILED_MEDIA_CRYPTO_SESSION));
-  bridge->OnMediaCryptoReady(env, nullptr);
+  bridge->OnCreateError(static_cast<int32_t>(
+      MediaDrmBridge::MediaDrmCreateError::FAILED_MEDIA_CRYPTO_SESSION));
+  bridge->OnMediaCryptoReady(nullptr);
   EXPECT_TRUE(first_ready.Get<0>().is_null());
   EXPECT_FALSE(first_ready.Get<1>());
   EXPECT_EQ(GetLastCreateErrorStatus(bridge.get()),
@@ -979,7 +975,7 @@ TEST_F(MediaDrmBridgeTest,
               })),
       __func__);
   bridge->pending_pssh_update_promises_.insert(resolve_promise_id);
-  bridge->OnPromiseResolved(env, resolve_promise_id);
+  bridge->OnPromiseResolved(resolve_promise_id);
   EXPECT_TRUE(resolved.Wait());
   usable_key_loop.Run();
   EXPECT_EQ(usable_key_events, 1);

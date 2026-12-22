@@ -45,8 +45,8 @@ class CodecProfileLevelList {
         return true;
     }
 
-    public Object[] toArray() {
-        return mList.toArray();
+    public CodecProfileLevelAdapter[] toArray() {
+        return mList.toArray(new CodecProfileLevelAdapter[0]);
     }
 
     static class CodecProfileLevelAdapter {

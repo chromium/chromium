@@ -4,6 +4,8 @@
 
 #include "media/capture/video/android/photo_capabilities.h"
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -24,25 +26,22 @@ PhotoCapabilities::~PhotoCapabilities() {}
 bool PhotoCapabilities::getBool(PhotoCapabilityBool capability) const {
   DCHECK(!object_.is_null());
   DCHECK(capability != PhotoCapabilityBool::NUM_ENTRIES);
-  return Java_PhotoCapabilities_getBool(
-      AttachCurrentThread(), object_,
-      JniIntWrapper(static_cast<int>(capability)));
+  return object_->getBool(AttachCurrentThread(),
+                          JniIntWrapper(static_cast<int>(capability)));
 }
 
 double PhotoCapabilities::getDouble(PhotoCapabilityDouble capability) const {
   DCHECK(!object_.is_null());
   DCHECK(capability != PhotoCapabilityDouble::NUM_ENTRIES);
-  return Java_PhotoCapabilities_getDouble(
-      AttachCurrentThread(), object_,
-      JniIntWrapper(static_cast<int>(capability)));
+  return object_->getDouble(AttachCurrentThread(),
+                            JniIntWrapper(static_cast<int>(capability)));
 }
 
 int PhotoCapabilities::getInt(PhotoCapabilityInt capability) const {
   DCHECK(!object_.is_null());
   DCHECK(capability != PhotoCapabilityInt::NUM_ENTRIES);
-  return Java_PhotoCapabilities_getInt(
-      AttachCurrentThread(), object_,
-      JniIntWrapper(static_cast<int>(capability)));
+  return object_->getInt(AttachCurrentThread(),
+                         JniIntWrapper(static_cast<int>(capability)));
 }
 
 std::vector<PhotoCapabilities::AndroidFillLightMode>
@@ -57,8 +56,8 @@ PhotoCapabilities::getFillLightModeArray() const {
                    std::underlying_type<AndroidFillLightMode>::type>::value,
       "AndroidFillLightMode underlying type should be int");
 
-  jni_zero::ScopedJavaLocalRef<jintArray> jni_modes =
-      Java_PhotoCapabilities_getFillLightModeArray(env, object_);
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> jni_modes =
+      object_->getFillLightModeArray(env);
   if (jni_modes.obj()) {
     base::android::JavaIntArrayToIntVector(
         env, jni_modes, reinterpret_cast<std::vector<int>*>(&modes));
@@ -70,10 +69,8 @@ PhotoCapabilities::AndroidMeteringMode PhotoCapabilities::getMeteringMode(
     MeteringModeType type) const {
   DCHECK(!object_.is_null());
   DCHECK(type != MeteringModeType::NUM_ENTRIES);
-  return static_cast<AndroidMeteringMode>(
-      Java_PhotoCapabilities_getMeteringMode(
-          AttachCurrentThread(), object_,
-          JniIntWrapper(static_cast<int>(type))));
+  return static_cast<AndroidMeteringMode>(object_->getMeteringMode(
+      AttachCurrentThread(), JniIntWrapper(static_cast<int>(type))));
 }
 
 std::vector<PhotoCapabilities::AndroidMeteringMode>
@@ -89,9 +86,8 @@ PhotoCapabilities::getMeteringModeArray(MeteringModeType type) const {
                        PhotoCapabilities::AndroidMeteringMode>::type>::value,
       "AndroidMeteringMode underlying type should be int");
 
-  jni_zero::ScopedJavaLocalRef<jintArray> jni_modes =
-      Java_PhotoCapabilities_getMeteringModeArray(
-          env, object_, JniIntWrapper(static_cast<int>(type)));
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> jni_modes =
+      object_->getMeteringModeArray(env, JniIntWrapper(static_cast<int>(type)));
   if (jni_modes.obj()) {
     base::android::JavaIntArrayToIntVector(
         env, jni_modes, reinterpret_cast<std::vector<int>*>(&modes));

@@ -57,7 +57,7 @@ AudioTrackOutputStream::~AudioTrackOutputStream() {
 bool AudioTrackOutputStream::Open() {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   JNIEnv* env = AttachCurrentThread();
-  j_audio_output_stream_.Reset(Java_AudioTrackOutputStream_create(env));
+  j_audio_output_stream_.Reset(AudioTrackOutputStreamJni::create(env));
 
   int format = kEncodingPcm16bit;
   if (params_.IsBitstreamFormat()) {
@@ -86,22 +86,19 @@ bool AudioTrackOutputStream::Open() {
     }
   }
 
-  return Java_AudioTrackOutputStream_open(env, j_audio_output_stream_,
-                                          params_.channels(),
-                                          params_.sample_rate(), format);
+  return j_audio_output_stream_->open(env, params_.channels(),
+                                      params_.sample_rate(), format);
 }
 
 void AudioTrackOutputStream::Start(AudioSourceCallback* callback) {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
   callback_ = callback;
-  Java_AudioTrackOutputStream_start(
-      AttachCurrentThread(), j_audio_output_stream_, jni_zero::MakeRaw(this));
+  j_audio_output_stream_->start(AttachCurrentThread(), jni_zero::MakeRaw(this));
 }
 
 void AudioTrackOutputStream::Stop() {
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
-  Java_AudioTrackOutputStream_stop(AttachCurrentThread(),
-                                   j_audio_output_stream_);
+  j_audio_output_stream_->stop(AttachCurrentThread());
   callback_ = nullptr;
 }
 
@@ -109,8 +106,7 @@ void AudioTrackOutputStream::Close() {
   DCHECK(!callback_);
   DCHECK(audio_manager_->GetTaskRunner()->BelongsToCurrentThread());
 
-  Java_AudioTrackOutputStream_close(AttachCurrentThread(),
-                                    j_audio_output_stream_);
+  j_audio_output_stream_->close(AttachCurrentThread());
   audio_manager_->ReleaseOutputStream(this);
 }
 
@@ -129,8 +125,8 @@ void AudioTrackOutputStream::SetMute(bool muted) {
     return;
 
   muted_ = muted;
-  Java_AudioTrackOutputStream_setVolume(
-      AttachCurrentThread(), j_audio_output_stream_, muted_ ? 0.0 : volume_);
+  j_audio_output_stream_->setVolume(AttachCurrentThread(),
+                                    muted_ ? 0.0 : volume_);
 }
 
 void AudioTrackOutputStream::SetVolume(double volume) {
@@ -145,8 +141,7 @@ void AudioTrackOutputStream::SetVolume(double volume) {
   if (muted_)
     return;
 
-  Java_AudioTrackOutputStream_setVolume(AttachCurrentThread(),
-                                        j_audio_output_stream_, volume);
+  j_audio_output_stream_->setVolume(AttachCurrentThread(), volume);
 }
 
 void AudioTrackOutputStream::GetVolume(double* volume) {
@@ -192,8 +187,8 @@ AudioTrackOutputStream::OnMoreData(JNIEnv* env,
       return nullptr;
     }
 
-    return Java_AudioTrackOutputStream_createAudioBufferInfo(
-        env, j_audio_output_stream_, audio_bus->GetBitstreamFrames(),
+    return j_audio_output_stream_->createAudioBufferInfo(
+        env, audio_bus->GetBitstreamFrames(),
         audio_bus->bitstream_data().size());
   }
 
@@ -207,11 +202,11 @@ AudioTrackOutputStream::OnMoreData(JNIEnv* env,
   base::span<uint8_t> target_buffer = native_buffer.first(total_bytes);
   audio_bus_->ToInterleavedBytes<SignedInt16SampleTypeTraits>(target_buffer);
 
-  return Java_AudioTrackOutputStream_createAudioBufferInfo(
-      env, j_audio_output_stream_, audio_bus_->frames(), total_bytes);
+  return j_audio_output_stream_->createAudioBufferInfo(
+      env, audio_bus_->frames(), total_bytes);
 }
 
-void AudioTrackOutputStream::OnError(JNIEnv* env) {
+void AudioTrackOutputStream::OnError() {
   DCHECK(callback_);
   callback_->OnError(AudioSourceCallback::ErrorType::kUnknown);
 }

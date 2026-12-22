@@ -53,7 +53,7 @@ const std::vector<MediaCodecEncoderInfo>& GetEncoderInfoCache() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     CHECK(env);
     auto java_profiles =
-        Java_VideoAcceleratorUtil_getSupportedEncoderProfiles(env);
+        VideoAcceleratorUtilJni::getSupportedEncoderProfiles(env);
 
     std::vector<MediaCodecEncoderInfo> cpp_infos;
     if (!java_profiles) {
@@ -63,37 +63,30 @@ const std::vector<MediaCodecEncoderInfo>& GetEncoderInfoCache() {
 
     for (auto java_profile : java_profiles.CreateView(env)) {
       MediaCodecEncoderInfo info;
-      info.profile.profile = static_cast<VideoCodecProfile>(
-          Java_SupportedProfileAdapter_getProfile(env, java_profile));
+      info.profile.profile =
+          static_cast<VideoCodecProfile>(java_profile->getProfile(env));
       if (!isEncoderSupportedProfile(info.profile.profile)) {
         continue;
       }
-      info.profile.min_resolution = gfx::Size(
-          Java_SupportedProfileAdapter_getMinWidth(env, java_profile),
-          Java_SupportedProfileAdapter_getMinHeight(env, java_profile));
-      info.profile.max_resolution = gfx::Size(
-          Java_SupportedProfileAdapter_getMaxWidth(env, java_profile),
-          Java_SupportedProfileAdapter_getMaxHeight(env, java_profile));
+      info.profile.min_resolution = gfx::Size(java_profile->getMinWidth(env),
+                                              java_profile->getMinHeight(env));
+      info.profile.max_resolution = gfx::Size(java_profile->getMaxWidth(env),
+                                              java_profile->getMaxHeight(env));
       info.profile.max_framerate_numerator =
-          Java_SupportedProfileAdapter_getMaxFramerateNumerator(env,
-                                                                java_profile);
+          java_profile->getMaxFramerateNumerator(env);
       info.profile.max_framerate_denominator =
-          Java_SupportedProfileAdapter_getMaxFramerateDenominator(env,
-                                                                  java_profile);
-      if (Java_SupportedProfileAdapter_supportsCbr(env, java_profile)) {
+          java_profile->getMaxFramerateDenominator(env);
+      if (java_profile->supportsCbr(env)) {
         info.profile.rate_control_modes |=
             VideoEncodeAccelerator::kConstantMode;
       }
-      if (Java_SupportedProfileAdapter_supportsVbr(env, java_profile)) {
+      if (java_profile->supportsVbr(env)) {
         info.profile.rate_control_modes |=
             VideoEncodeAccelerator::kVariableMode;
       }
-      info.profile.is_software_codec =
-          Java_SupportedProfileAdapter_isSoftwareCodec(env, java_profile);
+      info.profile.is_software_codec = java_profile->isSoftwareCodec(env);
 
-      int num_temporal_layers =
-          Java_SupportedProfileAdapter_getMaxNumberOfTemporalLayers(
-              env, java_profile);
+      int num_temporal_layers = java_profile->getMaxNumberOfTemporalLayers(env);
 
       info.profile.scalability_modes.push_back(SVCScalabilityMode::kL1T1);
       if (num_temporal_layers >= 2) {
@@ -102,8 +95,8 @@ const std::vector<MediaCodecEncoderInfo>& GetEncoderInfoCache() {
       if (num_temporal_layers >= 3) {
         info.profile.scalability_modes.push_back(SVCScalabilityMode::kL1T3);
       }
-      info.name = base::android::ConvertJavaStringToUTF8(
-          Java_SupportedProfileAdapter_getName(env, java_profile));
+      info.name =
+          base::android::ConvertJavaStringToUTF8(java_profile->getName(env));
       cpp_infos.push_back(info);
     }
 
@@ -127,7 +120,7 @@ const std::vector<MediaCodecDecoderInfo>& GetDecoderInfoCache() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     CHECK(env);
     auto java_profiles =
-        Java_VideoAcceleratorUtil_getSupportedDecoderProfiles(env);
+        VideoAcceleratorUtilJni::getSupportedDecoderProfiles(env);
 
     std::vector<MediaCodecDecoderInfo> cpp_infos;
     if (!java_profiles) {
@@ -137,24 +130,17 @@ const std::vector<MediaCodecDecoderInfo>& GetDecoderInfoCache() {
 
     for (auto java_profile : java_profiles.CreateView(env)) {
       MediaCodecDecoderInfo info;
-      info.profile = static_cast<VideoCodecProfile>(
-          Java_SupportedProfileAdapter_getProfile(env, java_profile));
-      info.level = Java_SupportedProfileAdapter_getLevel(env, java_profile);
-      info.coded_size_min = gfx::Size(
-          Java_SupportedProfileAdapter_getMinWidth(env, java_profile),
-          Java_SupportedProfileAdapter_getMinHeight(env, java_profile));
-      info.coded_size_max = gfx::Size(
-          Java_SupportedProfileAdapter_getMaxWidth(env, java_profile),
-          Java_SupportedProfileAdapter_getMaxHeight(env, java_profile));
-      info.is_software_codec =
-          Java_SupportedProfileAdapter_isSoftwareCodec(env, java_profile);
+      info.profile =
+          static_cast<VideoCodecProfile>(java_profile->getProfile(env));
+      info.level = java_profile->getLevel(env);
+      info.coded_size_min = gfx::Size(java_profile->getMinWidth(env),
+                                      java_profile->getMinHeight(env));
+      info.coded_size_max = gfx::Size(java_profile->getMaxWidth(env),
+                                      java_profile->getMaxHeight(env));
+      info.is_software_codec = java_profile->isSoftwareCodec(env);
 
-      bool supports_secure_playback =
-          Java_SupportedProfileAdapter_supportsSecurePlayback(env,
-                                                              java_profile);
-      bool requires_secure_playback =
-          Java_SupportedProfileAdapter_requiresSecurePlayback(env,
-                                                              java_profile);
+      bool supports_secure_playback = java_profile->supportsSecurePlayback(env);
+      bool requires_secure_playback = java_profile->requiresSecurePlayback(env);
       // If the decoder requires secure playback, it must support secure
       // playback.
       DCHECK(!requires_secure_playback || supports_secure_playback);
@@ -163,8 +149,8 @@ const std::vector<MediaCodecDecoderInfo>& GetDecoderInfoCache() {
               ? SecureCodecCapability::kEncrypted
               : (supports_secure_playback ? SecureCodecCapability::kAny
                                           : SecureCodecCapability::kClear);
-      info.name = base::android::ConvertJavaStringToUTF8(
-          Java_SupportedProfileAdapter_getName(env, java_profile));
+      info.name =
+          base::android::ConvertJavaStringToUTF8(java_profile->getName(env));
       cpp_infos.push_back(info);
     }
 

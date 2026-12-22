@@ -26,19 +26,17 @@ namespace media {
 CameraAvailabilityObserver::CameraAvailabilityObserver() {
   JNIEnv* env = AttachCurrentThread();
   j_camera_availability_observer_.Reset(
-      Java_CameraAvailabilityObserver_createCameraAvailabilityObserver(
+      CameraAvailabilityObserverJni::createCameraAvailabilityObserver(
           env, reinterpret_cast<intptr_t>(this)));
-  Java_CameraAvailabilityObserver_startObservation(
-      env, j_camera_availability_observer_);
+  j_camera_availability_observer_->startObservation(env);
 }
 
 CameraAvailabilityObserver::~CameraAvailabilityObserver() {
   JNIEnv* env = AttachCurrentThread();
-  Java_CameraAvailabilityObserver_stopObservation(
-      env, j_camera_availability_observer_);
+  j_camera_availability_observer_->stopObservation(env);
 }
 
-void CameraAvailabilityObserver::OnCameraAvailabilityChanged(JNIEnv* env) {
+void CameraAvailabilityObserver::OnCameraAvailabilityChanged() {
   notifyVideoCaptureDeviceChanged();
 }
 

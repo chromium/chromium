@@ -55,12 +55,12 @@ static CodecProfileLevel MediaCodecProfileLevelToChromiumProfileLevel(
     JNIEnv* env,
     jni_zero::JavaRef<JCodecProfileLevelList_CodecProfileLevelAdapter>
         j_codec_profile_level) {
-  VideoCodec codec = static_cast<VideoCodec>(
-      Java_CodecProfileLevelAdapter_getCodec(env, j_codec_profile_level));
-  VideoCodecProfile profile = static_cast<VideoCodecProfile>(
-      Java_CodecProfileLevelAdapter_getProfile(env, j_codec_profile_level));
-  auto level = static_cast<VideoCodecLevel>(
-      Java_CodecProfileLevelAdapter_getLevel(env, j_codec_profile_level));
+  VideoCodec codec =
+      static_cast<VideoCodec>(j_codec_profile_level->getCodec(env));
+  VideoCodecProfile profile =
+      static_cast<VideoCodecProfile>(j_codec_profile_level->getProfile(env));
+  auto level =
+      static_cast<VideoCodecLevel>(j_codec_profile_level->getLevel(env));
   return {codec, profile, level};
 }
 
@@ -82,13 +82,11 @@ static bool IsDecoderSupportedByDevice(std::string_view android_mime_type) {
 }
 
 static bool JNI_MediaCodecUtil_IsDecoderSupportedForDevice(
-    JNIEnv* env,
     const std::string& mime_type) {
   return IsDecoderSupportedByDevice(mime_type);
 }
 
 static int32_t JNI_MediaCodecUtil_EstimateVideoMaxInputSize(
-    JNIEnv* env,
     const std::string& mime_type,
     int32_t width,
     int32_t height) {
@@ -117,7 +115,7 @@ static bool CanDecodeInternal(const std::string& mime, bool is_secure) {
 
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> j_mime = ConvertUTF8ToJavaString(env, mime);
-  return Java_MediaCodecUtil_canDecode(env, j_mime, is_secure);
+  return MediaCodecUtilJni::canDecode(env, j_mime, is_secure);
 }
 
 // static
@@ -321,8 +319,9 @@ void MediaCodecUtil::AddSupportedCodecProfileLevels(
     std::vector<CodecProfileLevel>* result) {
   DCHECK(result);
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobjectArray> j_codec_profile_levels(
-      Java_MediaCodecUtil_getSupportedCodecProfileLevels(env));
+  ScopedJavaLocalRef<JArray<JCodecProfileLevelList_CodecProfileLevelAdapter>>
+      j_codec_profile_levels(
+          MediaCodecUtilJni::getSupportedCodecProfileLevels(env));
   for (ScopedJavaLocalRef<JCodecProfileLevelList_CodecProfileLevelAdapter>
            java_codec_profile_level : j_codec_profile_levels.CreateView(env)) {
     result->push_back(MediaCodecProfileLevelToChromiumProfileLevel(
@@ -335,7 +334,7 @@ bool MediaCodecUtil::RequiresSecureDecoderComponent(
     jni_zero::JavaRef<JMediaCrypto> media_crypto,
     std::string_view mime_type) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_MediaCodecUtil_requiresSecureDecoderComponent(
+  return MediaCodecUtilJni::requiresSecureDecoderComponent(
       env, media_crypto, ConvertUTF8ToJavaString(env, mime_type));
 }
 
@@ -344,7 +343,7 @@ bool MediaCodecUtil::IsKnownUnaccelerated(VideoCodec codec,
                                           MediaCodecDirection direction) {
   auto* env = AttachCurrentThread();
   auto j_mime = ConvertUTF8ToJavaString(env, CodecToAndroidMimeType(codec));
-  auto j_codec_name = Java_MediaCodecUtil_getDefaultCodecName(
+  auto j_codec_name = MediaCodecUtilJni::getDefaultCodecName(
       env, j_mime, static_cast<int>(direction), /*requireSoftwareCodec=*/false,
       /*requireHardwareCodec=*/true, /*requireSecure=*/false);
 

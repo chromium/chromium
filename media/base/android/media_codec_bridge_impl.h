@@ -155,7 +155,7 @@ class MEDIA_EXPORT MediaCodecBridgeImpl : public MediaCodecBridge {
 
   // When the MediaCodec has been configured in async mode, this is called when
   // input or output buffers are available.
-  void OnBuffersAvailable(JNIEnv* /* env */);
+  void OnBuffersAvailable();
 
  private:
   friend class MediaCodecBridgeTest;

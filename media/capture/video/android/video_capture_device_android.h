@@ -6,6 +6,7 @@
 #define MEDIA_CAPTURE_VIDEO_ANDROID_VIDEO_CAPTURE_DEVICE_ANDROID_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <list>
 #include <string>
@@ -158,29 +159,27 @@ class CAPTURE_EXPORT VideoCaptureDeviceAndroid
                jni_zero::JavaRef<jstring> message);
 
   // Implement org.chromium.media.VideoCapture.nativeOnFrameDropped.
-  void OnFrameDropped(JNIEnv* env,
-                      int android_video_capture_frame_drop_reason);
+  void OnFrameDropped(int android_video_capture_frame_drop_reason);
 
   void OnGetPhotoCapabilitiesReply(
-      JNIEnv* env,
       int64_t callback_id,
       jni_zero::JavaRef<JPhotoCapabilities> photo_capabilities);
 
   // Implement org.chromium.media.VideoCapture.nativeOnPhotoTaken.
   void OnPhotoTaken(JNIEnv* env,
                     int64_t callback_id,
-                    jni_zero::JavaRef<jbyteArray> data);
+                    jni_zero::JavaRef<JArray<int8_t>> data);
 
   // Implement org.chromium.media.VideoCapture.Natives.onStarted.
-  void OnStarted(JNIEnv* env);
+  void OnStarted();
 
   // Implement
   // org.chromium.media.VideoCapture.Natives.onInteractiveStateChanged.
-  void OnInteractiveStateChanged(JNIEnv* env, bool is_interactive);
+  void OnInteractiveStateChanged(bool is_interactive);
 
   // Implement
   // org.chromium.media.VideoCapture.Natives.dCheckCurrentlyOnIncomingTaskRunner.
-  void DCheckCurrentlyOnIncomingTaskRunner(JNIEnv* env);
+  void DCheckCurrentlyOnIncomingTaskRunner();
 
  protected:
   // Helper code executed when the frame is available; if it is the first frame,

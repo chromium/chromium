@@ -52,24 +52,23 @@ void MediaDrmStorageBridge::Initialize(const CreateStorageCB& create_storage_cb,
 }
 
 void MediaDrmStorageBridge::OnProvisioned(
-    JNIEnv* env,
     JavaRef<JCallback<JBoolean>> j_callback) {
   DCHECK(impl_);
   task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(
           &MediaDrmStorage::OnProvisioned, impl_->AsWeakPtr(),
-          base::BindOnce(&MediaDrmStorageBridge::RunAndroidBoolCallback,
-                         // Bind callback to WeakPtr in case callback is called
-                         // after object is deleted.
-                         weak_factory_.GetWeakPtr(),
-                         jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(
-                             env, j_callback))));
+          base::BindOnce(
+              &MediaDrmStorageBridge::RunAndroidBoolCallback,
+              // Bind callback to WeakPtr in case callback is called
+              // after object is deleted.
+              weak_factory_.GetWeakPtr(),
+              jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(j_callback))));
 }
 
 void MediaDrmStorageBridge::OnLoadInfo(
     JNIEnv* env,
-    JavaRef<jbyteArray> j_session_id,
+    JavaRef<JArray<int8_t>> j_session_id,
     JavaRef<JCallback<JMediaDrmStorageBridge_PersistentInfo>> j_callback) {
   DCHECK(impl_);
   std::string session_id;
@@ -92,8 +91,8 @@ void MediaDrmStorageBridge::OnSaveInfo(
     JavaRef<JMediaDrmStorageBridge_PersistentInfo> j_persist_info,
     JavaRef<JCallback<JBoolean>> j_callback) {
   DCHECK(impl_);
-  ScopedJavaLocalRef<jbyteArray> j_key_set_id =
-      Java_PersistentInfo_keySetId(env, j_persist_info);
+  ScopedJavaLocalRef<JArray<int8_t>> j_key_set_id =
+      j_persist_info->keySetId(env);
   if (!j_key_set_id) {
     // JavaByteArrayToByteVector() does not accept a null array, and a license
     // without a key set ID cannot be restored anyway, so fail the save instead
@@ -106,18 +105,16 @@ void MediaDrmStorageBridge::OnSaveInfo(
   std::vector<uint8_t> key_set_id;
   JavaByteArrayToByteVector(env, j_key_set_id, &key_set_id);
 
-  std::string mime = ConvertJavaStringToUTF8(
-      env, Java_PersistentInfo_mimeType(env, j_persist_info));
+  std::string mime =
+      ConvertJavaStringToUTF8(env, j_persist_info->mimeType(env));
 
   std::string session_id;
-  JavaByteArrayToString(env, Java_PersistentInfo_emeId(env, j_persist_info),
-                        &session_id);
+  JavaByteArrayToString(env, j_persist_info->emeId(env), &session_id);
 
   // This function should only be called for licenses needs persistent storage
   // (e.g. persistent license). STREAMING license doesn't require persistent
   // storage support.
-  auto key_type = static_cast<MediaDrmKeyType>(
-      Java_PersistentInfo_keyType(env, j_persist_info));
+  auto key_type = static_cast<MediaDrmKeyType>(j_persist_info->keyType(env));
   DCHECK(key_type == MediaDrmKeyType::OFFLINE ||
          key_type == MediaDrmKeyType::RELEASE);
 
@@ -136,7 +133,7 @@ void MediaDrmStorageBridge::OnSaveInfo(
 
 void MediaDrmStorageBridge::OnClearInfo(
     JNIEnv* env,
-    JavaRef<jbyteArray> j_session_id,
+    JavaRef<JArray<int8_t>> j_session_id,
     JavaRef<JCallback<JBoolean>> j_callback) {
   DCHECK(impl_);
   std::string session_id;
@@ -193,17 +190,17 @@ void MediaDrmStorageBridge::OnSessionDataLoaded(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_eme_id = ToJavaByteArray(env, session_id);
-  ScopedJavaLocalRef<jbyteArray> j_key_set_id =
+  ScopedJavaLocalRef<JArray<int8_t>> j_eme_id =
+      ToJavaByteArray(env, session_id);
+  ScopedJavaLocalRef<JArray<int8_t>> j_key_set_id =
       ToJavaByteArray(env, session_data->key_set_id);
   ScopedJavaLocalRef<jstring> j_mime =
       ConvertUTF8ToJavaString(env, session_data->mime_type);
 
-  RunObjectCallbackAndroid(
-      j_callback, ScopedJavaLocalRef<JMediaDrmStorageBridge_PersistentInfo>(
-                      Java_PersistentInfo_create(
-                          env, j_eme_id, j_key_set_id, j_mime,
-                          static_cast<uint32_t>(session_data->key_type))));
+  RunObjectCallbackAndroid(j_callback,
+                           MediaDrmStorageBridge_PersistentInfoJni::create(
+                               env, j_eme_id, j_key_set_id, j_mime,
+                               static_cast<uint32_t>(session_data->key_type)));
 }
 
 }  // namespace media
