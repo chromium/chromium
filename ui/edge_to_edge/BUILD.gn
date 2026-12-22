@@ -8,6 +8,7 @@ android_library("java") {
   resources_package = "org.chromium.ui.edge_to_edge"
   sources = [
     "android/java/src/org/chromium/ui/edge_to_edge/BaseSystemBarColorHelper.java",
+    "android/java/src/org/chromium/ui/edge_to_edge/ChromeSystemBarColorHelper.java",
     "android/java/src/org/chromium/ui/edge_to_edge/EdgeToEdgeFieldTrial.java",
     "android/java/src/org/chromium/ui/edge_to_edge/EdgeToEdgeManager.java",
     "android/java/src/org/chromium/ui/edge_to_edge/EdgeToEdgePadAdjuster.java",
@@ -17,7 +18,6 @@ android_library("java") {
     "android/java/src/org/chromium/ui/edge_to_edge/EdgeToEdgeTokenHolder.java",
     "android/java/src/org/chromium/ui/edge_to_edge/StatusBarColorUtils.java",
     "android/java/src/org/chromium/ui/edge_to_edge/SystemBarColorHelper.java",
-    "android/java/src/org/chromium/ui/edge_to_edge/TabbedSystemBarColorHelper.java",
     "android/java/src/org/chromium/ui/edge_to_edge/WindowSystemBarColorHelper.java",
     "android/java/src/org/chromium/ui/edge_to_edge/layout/EdgeToEdgeBaseLayout.java",
     "android/java/src/org/chromium/ui/edge_to_edge/layout/EdgeToEdgeLayoutCoordinator.java",
@@ -40,10 +40,10 @@ android_resources("java_resources") {
 robolectric_library("junit") {
   testonly = true
   sources = [
+    "android/junit/src/org/chromium/ui/edge_to_edge/ChromeSystemBarColorHelperUnitTest.java",
     "android/junit/src/org/chromium/ui/edge_to_edge/EdgeToEdgeManagerUnitTest.java",
     "android/junit/src/org/chromium/ui/edge_to_edge/EdgeToEdgeStateProviderUnitTest.java",
     "android/junit/src/org/chromium/ui/edge_to_edge/EdgeToEdgeSystemBarColorHelperUnitTest.java",
-    "android/junit/src/org/chromium/ui/edge_to_edge/TabbedSystemBarColorHelperUnitTest.java",
     "android/junit/src/org/chromium/ui/edge_to_edge/WindowSystemBarColorHelperUnitTest.java",
     "android/junit/src/org/chromium/ui/edge_to_edge/layout/EdgeToEdgeLayoutUnitTest.java",
   ]

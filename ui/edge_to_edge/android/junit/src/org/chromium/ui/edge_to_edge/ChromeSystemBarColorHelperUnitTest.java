@@ -16,6 +16,7 @@ import org.junit.runner.RunWith;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.supplier.OneshotSupplierImpl;
@@ -24,18 +25,18 @@ import org.chromium.ui.edge_to_edge.layout.EdgeToEdgeLayoutCoordinator;
 
 import java.util.concurrent.TimeUnit;
 
-/** Unit test for {@link TabbedSystemBarColorHelper} */
+/** Unit test for {@link ChromeSystemBarColorHelper} */
 @RunWith(BaseRobolectricTestRunner.class)
-public class TabbedSystemBarColorHelperUnitTest {
+public class ChromeSystemBarColorHelperUnitTest {
     private static final int CALLBACK_DURATION_MS = 100;
 
-    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule();
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
 
     @Mock private EdgeToEdgeLayoutCoordinator mEdgeToEdgeLayoutCoordinator;
     @Mock private SystemBarColorHelper mEdgeToEdgeBottomChinCoordinator;
     @Mock private SystemBarColorHelper mEdgeToEdgeTopScalpCoordinator;
 
-    private TabbedSystemBarColorHelper mTabbedSystemBarColorHelper;
+    private ChromeSystemBarColorHelper mChromeSystemBarColorHelper;
     private final OneshotSupplierImpl<SystemBarColorHelper>
             mEdgeToEdgeBottomChinCoordinatorSupplier = new OneshotSupplierImpl<>();
     private final OneshotSupplierImpl<SystemBarColorHelper> mEdgeToEdgeTopScalpCoordinatorSupplier =
@@ -43,8 +44,8 @@ public class TabbedSystemBarColorHelperUnitTest {
 
     @Before
     public void setup() {
-        mTabbedSystemBarColorHelper =
-                new TabbedSystemBarColorHelper(
+        mChromeSystemBarColorHelper =
+                new ChromeSystemBarColorHelper(
                         mEdgeToEdgeLayoutCoordinator,
                         mEdgeToEdgeBottomChinCoordinatorSupplier,
                         mEdgeToEdgeTopScalpCoordinatorSupplier);
@@ -53,10 +54,10 @@ public class TabbedSystemBarColorHelperUnitTest {
     @Test
     public void testEdgeToEdgeBottomChinCoordinatorIsAvailable() {
         mEdgeToEdgeBottomChinCoordinatorSupplier.set(mEdgeToEdgeBottomChinCoordinator);
-        mTabbedSystemBarColorHelper.setStatusBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setStatusBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setStatusBarColor(Color.BLUE);
 
-        mTabbedSystemBarColorHelper.setNavigationBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setNavigationBarColor(Color.BLUE);
         verify(mEdgeToEdgeBottomChinCoordinator).setNavigationBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setNavigationBarColor(Color.TRANSPARENT);
         verify(mEdgeToEdgeLayoutCoordinator, never()).setNavigationBarColor(Color.BLUE);
@@ -64,19 +65,19 @@ public class TabbedSystemBarColorHelperUnitTest {
 
     @Test
     public void testEdgeToEdgeBottomChinCoordinatorIsNull() {
-        mTabbedSystemBarColorHelper.setStatusBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setStatusBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setStatusBarColor(Color.BLUE);
 
-        mTabbedSystemBarColorHelper.setNavigationBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setNavigationBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setNavigationBarColor(Color.BLUE);
     }
 
     @Test
     public void testEdgeToEdgeBottomChinCoordinatorInitiallyUnavailable() {
-        mTabbedSystemBarColorHelper.setStatusBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setStatusBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setStatusBarColor(Color.BLUE);
 
-        mTabbedSystemBarColorHelper.setNavigationBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setNavigationBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setNavigationBarColor(Color.BLUE);
 
         mEdgeToEdgeBottomChinCoordinatorSupplier.set(mEdgeToEdgeBottomChinCoordinator);
@@ -88,7 +89,7 @@ public class TabbedSystemBarColorHelperUnitTest {
     @Test
     public void testEdgeToEdgeTopScalpCoordinatorIsAvailable() {
         mEdgeToEdgeTopScalpCoordinatorSupplier.set(mEdgeToEdgeTopScalpCoordinator);
-        mTabbedSystemBarColorHelper.setStatusBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setStatusBarColor(Color.BLUE);
 
         verify(mEdgeToEdgeTopScalpCoordinator).setStatusBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setStatusBarColor(Color.TRANSPARENT);
@@ -97,14 +98,14 @@ public class TabbedSystemBarColorHelperUnitTest {
 
     @Test
     public void testEdgeToEdgeTopScalpCoordinatorIsNull() {
-        mTabbedSystemBarColorHelper.setStatusBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setStatusBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setStatusBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator, never()).setStatusBarColor(Color.TRANSPARENT);
     }
 
     @Test
     public void testEdgeToEdgeTopScalpCoordinatorInitiallyUnavailable() {
-        mTabbedSystemBarColorHelper.setStatusBarColor(Color.BLUE);
+        mChromeSystemBarColorHelper.setStatusBarColor(Color.BLUE);
         verify(mEdgeToEdgeLayoutCoordinator).setStatusBarColor(Color.BLUE);
 
         mEdgeToEdgeTopScalpCoordinatorSupplier.set(mEdgeToEdgeTopScalpCoordinator);

@@ -440,8 +440,8 @@ import org.chromium.ui.dragdrop.DragAndDropDelegate;
 import org.chromium.ui.dragdrop.DragAndDropDelegateImpl;
 import org.chromium.ui.dragdrop.DragDropMetricUtils;
 import org.chromium.ui.dragdrop.DragDropMetricUtils.UrlIntentSource;
+import org.chromium.ui.edge_to_edge.ChromeSystemBarColorHelper;
 import org.chromium.ui.edge_to_edge.SystemBarColorHelper;
-import org.chromium.ui.edge_to_edge.TabbedSystemBarColorHelper;
 import org.chromium.ui.mojom.WindowOpenDisposition;
 import org.chromium.ui.widget.Toast;
 import org.chromium.ui.xr.scenecore.XrSceneCoreSessionInitializer;
@@ -3767,7 +3767,7 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     protected OneshotSupplier<SystemBarColorHelper> createSystemBarColorHelperSupplier() {
         if (EdgeToEdgeUtils.isEdgeToEdgeEverywhereEnabled()) {
             mSystemBarColorHelperSupplier.set(
-                    new TabbedSystemBarColorHelper(
+                    new ChromeSystemBarColorHelper(
                             ensureEdgeToEdgeLayoutCoordinator(),
                             mBottomChinSupplier,
                             mTopScalpSupplier));

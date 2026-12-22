@@ -15,11 +15,11 @@ import org.chromium.ui.edge_to_edge.layout.EdgeToEdgeLayoutCoordinator;
  * the EdgeToEdgeBottomChinCoordinator and status bar color changes to the
  * EdgeToEdgeTopScalpCoordinator or {@link EdgeToEdgeLayoutCoordinator} for Edge to Edge.
  *
- * <p>This instance is meant to be created at the activity level in ChromeTabbedActivity, one per
- * instance.
+ * <p>This instance is meant to be created at the activity level in {@code ChromeTabbedActivity} or
+ * {@code BaseCustomTabActivity}, one per instance.
  */
 @NullMarked
-public class TabbedSystemBarColorHelper extends BaseSystemBarColorHelper {
+public class ChromeSystemBarColorHelper extends BaseSystemBarColorHelper {
     private final EdgeToEdgeLayoutCoordinator mEdgeToEdgeLayoutCoordinator;
     private final OneshotSupplier<SystemBarColorHelper> mBottomChinDelegateHelperSupplier;
     private final OneshotSupplier<SystemBarColorHelper> mTopScalpDelegateHelperSupplier;
@@ -32,7 +32,7 @@ public class TabbedSystemBarColorHelper extends BaseSystemBarColorHelper {
      * @param topScalpDelegateHelperSupplier Delegate helper that colors the status bar when drawing
      *     edge-to-edge.
      */
-    public TabbedSystemBarColorHelper(
+    public ChromeSystemBarColorHelper(
             EdgeToEdgeLayoutCoordinator edgeToEdgeLayoutCoordinator,
             OneshotSupplier<SystemBarColorHelper> bottomChinDelegateHelperSupplier,
             OneshotSupplier<SystemBarColorHelper> topScalpDelegateHelperSupplier) {
