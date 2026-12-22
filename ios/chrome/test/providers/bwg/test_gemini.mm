@@ -314,6 +314,14 @@ std::optional<bool> GetLastShouldShowHeader() {
   return g_last_should_show_header;
 }
 
+void StartNewGeminiChat() {}
+
+NSArray<GeminiHeaderMenuItem*>* GetEligibleGeminiHeaderMenuItems() {
+  return nil;
+}
+
+void PerformGeminiHeaderMenuAction(GeminiHeaderMenuIdentifier identifier) {}
+
 void SetBlockQuerySubmissionWhileLoading(bool block_submission) {
   g_last_block_query_submission_while_loading = block_submission;
 }

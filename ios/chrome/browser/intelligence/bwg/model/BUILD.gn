@@ -380,6 +380,14 @@ source_set("config") {
   ]
 }
 
+source_set("header_menu_item") {
+  sources = [
+    "gemini_header_menu_item.h",
+    "gemini_header_menu_item.mm",
+  ]
+  deps = [ "//ios/public/provider/chrome/browser/bwg:gemini_api" ]
+}
+
 source_set("page_context") {
   sources = [
     "gemini_page_context.h",
@@ -444,6 +452,7 @@ source_set("unit_tests") {
     "gemini_configuration_unittest.mm",
     "gemini_custom_ui_handler_unittest.mm",
     "gemini_gateway_manager_unittest.mm",
+    "gemini_header_menu_item_unittest.mm",
     "gemini_link_opening_handler_unittest.mm",
     "gemini_page_context_unittest.mm",
     "gemini_page_state_change_handler_unittest.mm",
@@ -466,6 +475,7 @@ source_set("unit_tests") {
     ":gemini_capabilities_manager_factory",
     ":gemini_service",
     ":gemini_service_factory",
+    ":header_menu_item",
     ":model",
     ":page_context",
     ":tab_helper",

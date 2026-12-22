@@ -115,6 +115,14 @@ void FocusInputPlate() {}
 
 void SetShouldShowHeader(bool should_show) {}
 
+void StartNewGeminiChat() {}
+
+NSArray<GeminiHeaderMenuItem*>* GetEligibleGeminiHeaderMenuItems() {
+  return nil;
+}
+
+void PerformGeminiHeaderMenuAction(GeminiHeaderMenuIdentifier identifier) {}
+
 void SetBlockQuerySubmissionWhileLoading(bool block_submission) {}
 
 void SetShowPageLoadingSnackbarOnOpeningInvocation(bool show_snackbar) {}

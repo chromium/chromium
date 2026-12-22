@@ -14,6 +14,7 @@
 
 class AuthenticationService;
 @class GeminiConfiguration;
+@class GeminiHeaderMenuItem;
 @class GeminiPageContext;
 @class GeminiSettingsAction;
 @class GeminiSettingsMetadata;
@@ -213,6 +214,45 @@ enum class GeminiDiscoveryBannerType {
   kPersonalization,
 };
 
+// Enum representing a provider-supplied item in the Gemini conversation header
+// overflow menu. Chrome-owned items (such as Gemini in Chrome Settings) are
+// intentionally omitted and added directly by Chrome.
+// This needs to stay in sync with `GCRGeminiHeaderMenuIdentifier` internally.
+enum class GeminiHeaderMenuIdentifier {
+  // Unknown or unsupported menu item.
+  kUnknown,
+  // Opens Gemini Apps Activity (Gemini History).
+  kGeminiAppsActivity,
+  // Opens first-party personalization (Personal Intelligence) settings.
+  kFirstPartyPersonalization,
+  // Opens zero-party personalization (Personal Context) settings.
+  kZeroPartyPersonalization,
+  // Opens Instructions for Gemini (saved info).
+  kInstructionsInGemini,
+  // Opens Connected apps (extensions) settings.
+  kConnectedApps,
+  // Opens the user's public links.
+  kYourPublicLinks,
+  // Opens the Gemini Privacy Hub.
+  kPrivacyHub,
+  // Opens the Gemini feedback flow.
+  kSendFeedback,
+  // Toggles response debug information.
+  kDebugInfoToggle,
+};
+
+// Enum representing the state of a Gemini conversation header overflow menu
+// item.
+// This needs to stay in sync with `GCRGeminiHeaderMenuItemState` internally.
+enum class GeminiHeaderMenuItemState {
+  // The item has no state.
+  kNone,
+  // The item is currently enabled.
+  kOn,
+  // The item is currently disabled.
+  kOff,
+};
+
 // Configures Gemini with the given startup configuration.
 void ConfigureWithStartupConfiguration(
     GeminiStartupConfiguration* startup_configuration);
@@ -342,6 +382,22 @@ void FocusInputPlate();
 // Sets whether the built-in header should be shown on the floaty. Defaults to
 // true; this is a no-op until a floaty view has been created in this session.
 void SetShouldShowHeader(bool should_show);
+
+// Starts a new Gemini chat, returning the floaty to zero state and notifying
+// `GeminiSessionDelegate`. No-op unless a floaty view is active in floaty mode.
+void StartNewGeminiChat();
+
+// Returns the eligible provider-supplied conversation header overflow menu
+// items using cached item states, or `nil` if no floaty view is active in
+// floaty mode.
+NSArray<GeminiHeaderMenuItem*>* GetEligibleGeminiHeaderMenuItems();
+
+// Triggers the action for `identifier` in the conversation header overflow
+// menu, resetting any in-progress message edit. Callers should re-query
+// `GetEligibleGeminiHeaderMenuItems()` before reopening the menu since item
+// states may change. No-op if `identifier` is `kUnknown` or no floaty view is
+// active in floaty mode.
+void PerformGeminiHeaderMenuAction(GeminiHeaderMenuIdentifier identifier);
 
 // Sets whether query submission should be blocked while page context is
 // loading.
