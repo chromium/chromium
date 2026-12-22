@@ -177,6 +177,8 @@ source_set("browser_sources") {
     "download_utils.h",
     "editable_level.h",
     "error_navigation_trigger.h",
+    "execution_context_data.cc",
+    "execution_context_data.h",
     "eye_dropper.h",
     "eye_dropper_listener.h",
     "favicon_status.cc",

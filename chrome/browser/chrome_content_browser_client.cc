@@ -845,6 +845,8 @@
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 #include "chrome/browser/screen_ai/screen_ai_install_state.h"
+#include "chrome/browser/text_detection/text_detection_impl.h"
+#include "services/shape_detection/public/mojom/textdetection.mojom.h"
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 #if BUILDFLAG(ENABLE_REQUEST_HEADER_INTEGRITY)
@@ -10114,6 +10116,16 @@ void ChromeContentBrowserClient::BindLanguageDetectionDriver(
               kContentLanguageDetectionDriverUserDataKey));
   language_detection_driver->AddReceiver(std::move(receiver));
 }
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+void ChromeContentBrowserClient::BindTextDetection(
+    content::BrowserContext* browser_context,
+    content::ExecutionContextData& context_data,
+    mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+  text_detection::TextDetectionImpl::Create(browser_context, context_data,
+                                            std::move(receiver));
+}
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 #if !BUILDFLAG(IS_ANDROID)
 void ChromeContentBrowserClient::QueryInstalledWebAppsByManifestId(

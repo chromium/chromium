@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/command_line.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "build/build_config.h"
@@ -66,7 +65,6 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/common/content_features.h"
-#include "content/public/common/content_switches.h"
 #include "content/public/common/url_constants.h"
 #include "extensions/buildflags/buildflags.h"
 #include "mojo/public/cpp/bindings/binder_map.h"
@@ -110,12 +108,10 @@
 #endif
 
 #if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
-#include "chrome/browser/text_detection/text_detection_impl.h"
 #include "components/accessibility/main_content_extraction/main_content_extraction_service_handler.h"
 #include "components/accessibility/main_content_extraction/main_content_extraction_service_handler_factory.h"
 #include "components/accessibility/ocr/ocr_service_handler.h"
 #include "components/accessibility/ocr/ocr_service_handler_factory.h"
-#include "services/shape_detection/public/mojom/textdetection.mojom.h"
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -485,19 +481,6 @@ void BindScreen2xMainContentExtractor(
     handler->BindService(std::move(receiver));
   }
 }
-
-void BindTextDetection(
-    content::RenderFrameHost* frame_host,
-    mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
-  // `TextDetector` is an experimental web platform feature. Drop the receiver
-  // when it is disabled instead of trusting the renderer-side check.
-  if (!base::FeatureList::IsEnabled(blink::features::kTextDetector) &&
-      !base::CommandLine::ForCurrentProcess()->HasSwitch(
-          switches::kEnableExperimentalWebPlatformFeatures)) {
-    return;
-  }
-  text_detection::TextDetectionImpl::Create(frame_host, std::move(receiver));
-}
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 void BindModelBroker(
@@ -676,8 +659,6 @@ void PopulateChromeFrameBinders(
 
   map->Add<screen_ai::mojom::Screen2xMainContentExtractor>(
       &BindScreen2xMainContentExtractor);
-
-  map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
 #endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 #if BUILDFLAG(IS_WIN)

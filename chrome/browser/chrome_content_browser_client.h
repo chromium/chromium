@@ -54,6 +54,8 @@
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/url_loader_factory.mojom.h"
+#include "services/screen_ai/buildflags/buildflags.h"
+#include "services/shape_detection/public/mojom/textdetection.mojom-forward.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom-forward.h"
 #include "third_party/blink/public/mojom/on_device_translation/translation_manager.mojom-forward.h"
@@ -108,6 +110,7 @@ class Extension;
 namespace content {
 class BrowserContext;
 class BtmService;
+class ExecutionContextData;
 class NavigationHandle;
 class RenderFrameHost;
 enum class SmsFetchFailureType;
@@ -1231,6 +1234,20 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
       mojo::PendingReceiver<
           language_detection::mojom::ContentLanguageDetectionDriver> receiver)
       override;
+
+#if BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
+  // On desktop platforms (Linux, ChromeOS, macOS, Windows), binds
+  // `text_detection::TextDetectionImpl` (backed by the browser ScreenAI OCR
+  // engine) for `Window`, `DedicatedWorker`, `SharedWorker`, and
+  // `ServiceWorker` contexts. Platforms without `ENABLE_SCREEN_AI_SERVICE`
+  // (such as Android) inherit `ContentBrowserClient::BindTextDetection()`,
+  // which forwards to `ShapeDetectionService`.
+  void BindTextDetection(
+      content::BrowserContext* browser_context,
+      content::ExecutionContextData& context_data,
+      mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver)
+      override;
+#endif  // BUILDFLAG(ENABLE_SCREEN_AI_SERVICE)
 
 #if !BUILDFLAG(IS_ANDROID)
   void QueryInstalledWebAppsByManifestId(

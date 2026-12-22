@@ -315,16 +315,48 @@ void BindFaceDetectionProvider(
   GetShapeDetectionService()->BindFaceDetectionProvider(std::move(receiver));
 }
 
-void BindTextDetection(
+// `TextDetector` is an experimental web platform feature. Drop the receiver
+// when it is disabled instead of trusting the renderer-side check.
+bool IsTextDetectionEnabled() {
+  return base::FeatureList::IsEnabled(blink::features::kTextDetector) ||
+         base::CommandLine::ForCurrentProcess()->HasSwitch(
+             switches::kEnableExperimentalWebPlatformFeatures);
+}
+
+void BindTextDetectionForFrame(
+    RenderFrameHost* host,
     mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
-  // `TextDetector` is an experimental web platform feature. Drop the receiver
-  // when it is disabled instead of trusting the renderer-side check.
-  if (!base::FeatureList::IsEnabled(blink::features::kTextDetector) &&
-      !base::CommandLine::ForCurrentProcess()->HasSwitch(
-          switches::kEnableExperimentalWebPlatformFeatures)) {
+  if (!IsTextDetectionEnabled()) {
     return;
   }
-  GetShapeDetectionService()->BindTextDetection(std::move(receiver));
+  GetContentClient()->browser()->BindTextDetection(
+      host->GetBrowserContext(),
+      RenderFrameHostImpl::From(host)->document_associated_data(),
+      std::move(receiver));
+}
+
+template <typename WorkerHost>
+void BindTextDetectionForWorker(
+    WorkerHost* host,
+    mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+  if (!IsTextDetectionEnabled()) {
+    return;
+  }
+  GetContentClient()->browser()->BindTextDetection(
+      host->GetProcessHost()->GetBrowserContext(), *host, std::move(receiver));
+}
+
+void BindTextDetectionForServiceWorker(
+    ServiceWorkerHost* host,
+    mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+  if (!IsTextDetectionEnabled()) {
+    return;
+  }
+  if (auto* process_host =
+          RenderProcessHost::FromID(host->worker_process_id())) {
+    GetContentClient()->browser()->BindTextDetection(
+        process_host->GetBrowserContext(), *host, std::move(receiver));
+  }
 }
 
 #if BUILDFLAG(IS_MAC)
@@ -1529,10 +1561,7 @@ void PopulateBinderMapWithContext(
          mojo::PendingReceiver<shape_detection::mojom::FaceDetectionProvider>
              receiver) { BindFaceDetectionProvider(std::move(receiver)); }));
 
-  map->Add<shape_detection::mojom::TextDetection>(base::BindRepeating(
-      [](RenderFrameHost* host,
-         mojo::PendingReceiver<shape_detection::mojom::TextDetection>
-             receiver) { BindTextDetection(std::move(receiver)); }));
+  map->Add<shape_detection::mojom::TextDetection>(&BindTextDetectionForFrame);
 
   auto* command_line = base::CommandLine::ForCurrentProcess();
   if (command_line->HasSwitch(switches::kEnableGpuBenchmarking)) {
@@ -1731,12 +1760,14 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
       &BindBarcodeDetectionProvider);
   map->Add<shape_detection::mojom::FaceDetectionProvider>(
       &BindFaceDetectionProvider);
-  map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
   AddUkmRecorderFactoryBinder(host->GetProcessHost()->GetBrowserContext(), map);
 
   // worker host binders
   // base::Unretained(host) is safe because the map is owned by
   // |DedicatedWorkerHost::broker_|.
+  map->Add<shape_detection::mojom::TextDetection>(
+      base::BindRepeating(&BindTextDetectionForWorker<DedicatedWorkerHost>,
+                          base::Unretained(host)));
   map->Add<blink::mojom::IdleManager>(base::BindRepeating(
       &DedicatedWorkerHost::CreateIdleManager, base::Unretained(host)));
   if (base::FeatureList::IsEnabled(blink::features::kCrossOriginStorage)) {
@@ -1901,12 +1932,13 @@ void PopulateSharedWorkerBinders(SharedWorkerHost* host, mojo::BinderMap* map) {
       &BindBarcodeDetectionProvider);
   map->Add<shape_detection::mojom::FaceDetectionProvider>(
       &BindFaceDetectionProvider);
-  map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
   AddUkmRecorderFactoryBinder(host->GetProcessHost()->GetBrowserContext(), map);
 
   // worker host binders
   // base::Unretained(host) is safe because the map is owned by
   // |SharedWorkerHost::broker_|.
+  map->Add<shape_detection::mojom::TextDetection>(base::BindRepeating(
+      &BindTextDetectionForWorker<SharedWorkerHost>, base::Unretained(host)));
   map->Add<blink::mojom::FileUtilitiesHost>(
       base::BindRepeating(FileUtilitiesHostImpl::Create,
                           host->GetProcessHost()->GetID()),
@@ -2041,11 +2073,12 @@ void PopulateServiceWorkerBinders(ServiceWorkerHost* host,
       &BindBarcodeDetectionProvider);
   map->Add<shape_detection::mojom::FaceDetectionProvider>(
       &BindFaceDetectionProvider);
-  map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
   AddUkmRecorderFactoryBinder(
       host->version()->context()->wrapper()->browser_context(), map);
 
   // worker host binders
+  map->Add<shape_detection::mojom::TextDetection>(base::BindRepeating(
+      &BindTextDetectionForServiceWorker, base::Unretained(host)));
   map->Add<blink::mojom::WebSocketConnector>(base::BindRepeating(
       &ServiceWorkerHost::CreateWebSocketConnector, base::Unretained(host)));
   map->Add<blink::mojom::WebTransportConnector>(base::BindRepeating(

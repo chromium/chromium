@@ -11,12 +11,12 @@
 #include "base/feature.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
-#include "base/supports_user_data.h"
 #include "base/task/single_thread_task_runner.h"
 #include "content/browser/browser_interface_broker_impl.h"
 #include "content/browser/buckets/bucket_context.h"
 #include "content/browser/renderer_host/code_cache_host_impl.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/execution_context_data.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/common/child_process_id.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
@@ -65,7 +65,7 @@ struct ServiceWorkerVersionBaseInfo;
 //
 // Lives on the UI thread.
 class CONTENT_EXPORT ServiceWorkerHost : public BucketContext,
-                                         public base::SupportsUserData {
+                                         public ExecutionContextData {
  public:
   ServiceWorkerHost(mojo::PendingAssociatedReceiver<
                         blink::mojom::ServiceWorkerContainerHost> host_receiver,

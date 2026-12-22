@@ -16,7 +16,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
-#include "base/supports_user_data.h"
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "content/browser/back_forward_cache/back_forward_cache_metrics.h"
@@ -26,6 +25,7 @@
 #include "content/browser/renderer_host/code_cache_host_impl.h"
 #include "content/browser/renderer_host/policy_container_host.h"
 #include "content/common/content_export.h"
+#include "content/public/browser/execution_context_data.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_process_host_observer.h"
@@ -102,7 +102,7 @@ class CONTENT_EXPORT SharedWorkerHost
       public RenderProcessHostObserver,
       public LockManager<storage::BucketId>::Observer,
       public BucketContext,
-      public base::SupportsUserData {
+      public ExecutionContextData {
  public:
   SharedWorkerHost(
       SharedWorkerServiceImpl* service,

@@ -52,6 +52,7 @@
 #include "content/public/browser/process_selection_deferring_condition.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/security_principal.h"
+#include "content/public/browser/shape_detection_service.h"
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/sms_fetcher.h"
 #include "content/public/browser/tracing_delegate.h"
@@ -87,6 +88,8 @@
 #include "services/network/public/mojom/network_context.mojom.h"
 #include "services/network/public/mojom/network_service.mojom.h"
 #include "services/network/public/mojom/web_transport.mojom.h"
+#include "services/shape_detection/public/mojom/shape_detection_service.mojom.h"
+#include "services/shape_detection/public/mojom/textdetection.mojom.h"
 #include "storage/browser/quota/quota_manager.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/features_generated.h"
@@ -2045,6 +2048,13 @@ void ContentBrowserClient::BindLanguageDetectionDriver(
   if (base::FeatureList::IsEnabled(blink::features::kLanguageDetectionAPI)) {
     GetContentLanguageDetectionDriver().AddReceiver(std::move(receiver));
   }
+}
+
+void ContentBrowserClient::BindTextDetection(
+    BrowserContext* browser_context,
+    ExecutionContextData& context_data,
+    mojo::PendingReceiver<shape_detection::mojom::TextDetection> receiver) {
+  GetShapeDetectionService()->BindTextDetection(std::move(receiver));
 }
 
 #if !BUILDFLAG(IS_ANDROID)

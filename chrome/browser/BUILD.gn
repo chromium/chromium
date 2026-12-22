@@ -323,6 +323,8 @@ source_set("chrome_content_browser_client") {
     "//services/metrics/public/cpp:metrics_cpp",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
+    "//services/screen_ai/buildflags",
+    "//services/shape_detection/public/mojom",
     "//third_party/blink/public/common:headers",
     "//third_party/blink/public/mojom:mojom_platform_headers",
     "//ui/base/clipboard",

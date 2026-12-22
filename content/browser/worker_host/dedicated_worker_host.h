@@ -13,7 +13,6 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
-#include "base/supports_user_data.h"
 #include "build/build_config.h"
 #include "content/browser/browser_interface_broker_impl.h"
 #include "content/browser/buckets/bucket_context.h"
@@ -24,6 +23,7 @@
 #include "content/browser/worker_host/worker_script_fetcher.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/dedicated_worker_creator.h"
+#include "content/public/browser/execution_context_data.h"
 #include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_process_host_observer.h"
@@ -100,7 +100,7 @@ class CONTENT_EXPORT DedicatedWorkerHost final
       public RenderProcessHostObserver,
       public LockManager<storage::BucketId>::Observer,
       public BucketContext,
-      public base::SupportsUserData {
+      public ExecutionContextData {
  public:
   // Creates a new browser-side host for a single dedicated worker.
   //
