@@ -85,25 +85,13 @@ class GlicWarmingPoolBrowserTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// TODO(b/496609005): Skip on ChromeOS due to profile ineligibility timeouts.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ColdWarming DISABLED_ColdWarming
-#else
-#define MAYBE_ColdWarming ColdWarming
-#endif
-IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest, MAYBE_ColdWarming) {
+IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest, ColdWarming) {
   EXPECT_TRUE(
       RunUntil([this]() { return pool().HasWarmedContainerForTesting(); },
                "Wait for cold warming"));
 }
 
-// TODO(b/496609005): Skip on ChromeOS due to profile ineligibility timeouts.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_BackfillWarming DISABLED_BackfillWarming
-#else
-#define MAYBE_BackfillWarming BackfillWarming
-#endif
-IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest, MAYBE_BackfillWarming) {
+IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest, BackfillWarming) {
   // Wait for initial preload to complete.
   EXPECT_TRUE(
       RunUntil([this]() { return pool().HasWarmedContainerForTesting(); },
@@ -212,8 +200,8 @@ class GlicManualWarmingPoolBrowserTest
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
-// TODO(b/496609005): Skip on ChromeOS due to profile ineligibility timeouts.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
+// TODO(crbug.com/496609005): Re-enable on Windows.
+#if BUILDFLAG(IS_WIN)
 #define MAYBE_WarmedContainerConnects DISABLED_WarmedContainerConnects
 #else
 #define MAYBE_WarmedContainerConnects WarmedContainerConnects
@@ -376,14 +364,7 @@ IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest, NoWarmingIfUnpinned) {
   EXPECT_FALSE(pool().HasWarmedContainerForTesting());
 }
 
-// TODO(b/496609005): Skip on ChromeOS due to profile ineligibility timeouts.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ClearedOnMemoryPressure DISABLED_ClearedOnMemoryPressure
-#else
-#define MAYBE_ClearedOnMemoryPressure ClearedOnMemoryPressure
-#endif
-IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest,
-                       MAYBE_ClearedOnMemoryPressure) {
+IN_PROC_BROWSER_TEST_F(GlicWarmingPoolBrowserTest, ClearedOnMemoryPressure) {
   // Wait for initial preload to complete.
   EXPECT_TRUE(
       RunUntil([this]() { return pool().HasWarmedContainerForTesting(); },
@@ -441,16 +422,8 @@ class GlicWarmingPoolGeicBrowserTest : public GlicWarmingPoolBrowserTest {
   ScopedGeicTestFeatures geic_features_;
 };
 
-// TODO(b/496609005): Skip on ChromeOS due to profile ineligibility timeouts.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_TakeContainerRecordsEnterpriseMetrics \
-  DISABLED_TakeContainerRecordsEnterpriseMetrics
-#else
-#define MAYBE_TakeContainerRecordsEnterpriseMetrics \
-  TakeContainerRecordsEnterpriseMetrics
-#endif
 IN_PROC_BROWSER_TEST_F(GlicWarmingPoolGeicBrowserTest,
-                       MAYBE_TakeContainerRecordsEnterpriseMetrics) {
+                       TakeContainerRecordsEnterpriseMetrics) {
   base::HistogramTester histogram_tester;
   std::unique_ptr<GlicWebContentsManager> container = pool().TakeContainer();
   EXPECT_TRUE(container);
