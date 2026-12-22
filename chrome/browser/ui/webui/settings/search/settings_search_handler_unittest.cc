@@ -137,6 +137,17 @@ TEST_F(SettingsSearchHandlerTest, BreadcrumbMatchHasNoTitleRanges) {
   EXPECT_THAT(results[0]->title_match_ranges, IsEmpty());
 }
 
+TEST_F(SettingsSearchHandlerTest, FuzzyTitleMatchHasNoTitleRanges) {
+  CreateHandlerWithTitle(u"Appearance");
+
+  // A typo matches "Appearance" fuzzily, so match_ranges is non-empty while
+  // highlight_ranges is empty.
+  auto results = Search(u"apearance");
+
+  ASSERT_EQ(results.size(), 1u);
+  EXPECT_THAT(results[0]->title_match_ranges, IsEmpty());
+}
+
 TEST_F(SettingsSearchHandlerTest, OnlyInnermostBreadcrumbIsSearched) {
   std::vector<std::unique_ptr<SettingsSearchItem>> items;
   items.push_back(MakeItem(mojom::SettingId::kCustomizeFonts, kFontsRoute,

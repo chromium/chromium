@@ -61,7 +61,7 @@ void SettingsSearchHandler::Search(const std::u16string& query,
     const auto* item = static_cast<const SettingsSearchItem*>(match.item.get());
     results.push_back(mojom::SearchResult::New(
         item->id(), item->route_path(), item->GetTitle(), item->breadcrumbs(),
-        match.score, match.match_ranges));
+        match.score, match.highlight_ranges));
   }
   std::move(callback).Run(std::move(results));
 }
