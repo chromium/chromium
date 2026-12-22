@@ -19,6 +19,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/numerics/clamped_math.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/uuid.h"
 #include "crypto/hash.h"
 #include "device/fido/large_blob_compression.h"
@@ -292,9 +293,11 @@ VirtualAuthenticator::ConstructDevice() {
           break;
       }
       config.resident_key_support = has_resident_key_;
-      config.resident_credential_storage = std::max<size_t>(
+      config.resident_credential_storage = std::max<uint32_t>(
           10,
-          base::ClampMul(state_->maximum_credential_count_per_rp_and_user, 3u));
+          base::ClampMul(base::saturated_cast<uint32_t>(
+                             state_->maximum_credential_count_per_rp_and_user),
+                         3u));
       config.large_blob_support = has_large_blob_;
       config.cred_protect_support = config.cred_blob_support = has_cred_blob_;
       config.min_pin_length_extension_support = has_min_pin_length_;

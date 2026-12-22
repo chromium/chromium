@@ -129,5 +129,47 @@
   });
   testRunner.log(cmtgRequiresCtap2Error);
 
+  const maxCredCountZeroError = await dp.WebAuthn.addVirtualAuthenticator({
+    options: {
+      protocol: 'ctap2',
+      transport: 'usb',
+      hasResidentKey: true,
+      maximumCredentialCountPerRpAndUser: 0,
+    },
+  });
+  testRunner.log(maxCredCountZeroError);
+
+  const maxCredCountNegativeError = await dp.WebAuthn.addVirtualAuthenticator({
+    options: {
+      protocol: 'ctap2',
+      transport: 'usb',
+      hasResidentKey: true,
+      maximumCredentialCountPerRpAndUser: -1,
+    },
+  });
+  testRunner.log(maxCredCountNegativeError);
+
+  const maxCredCountRequiresRKError =
+      await dp.WebAuthn.addVirtualAuthenticator({
+        options: {
+          protocol: 'ctap2',
+          transport: 'usb',
+          hasResidentKey: false,
+          maximumCredentialCountPerRpAndUser: 2,
+        },
+      });
+  testRunner.log(maxCredCountRequiresRKError);
+
+  const maxCredCountRequiresCtap2Error =
+      await dp.WebAuthn.addVirtualAuthenticator({
+        options: {
+          protocol: 'u2f',
+          transport: 'usb',
+          hasResidentKey: true,
+          maximumCredentialCountPerRpAndUser: 2,
+        },
+      });
+  testRunner.log(maxCredCountRequiresCtap2Error);
+
   testRunner.completeTest();
 })

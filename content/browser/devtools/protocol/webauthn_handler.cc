@@ -5,6 +5,7 @@
 #include "content/browser/devtools/protocol/webauthn_handler.h"
 
 #include <cmath>
+#include <cstddef>
 #include <limits>
 #include <string>
 #include <string_view>
@@ -292,12 +293,20 @@ Response WebAuthnHandler::AddVirtualAuthenticator(
   bool has_hmac_secret_mc = options->GetHasHmacSecretMc(/*defaultValue=*/false);
   bool has_resident_key = options->GetHasResidentKey(/*defaultValue=*/false);
   bool has_cmtg_key = options->GetHasCmtgKey(/*defaultValue=*/false);
+  int max_credential_count_per_rp_and_user =
+      options->GetMaximumCredentialCountPerRpAndUser(/*defaultValue=*/1);
+  if (max_credential_count_per_rp_and_user < 1) {
+    return Response::InvalidParams(
+        "maximumCredentialCountPerRpAndUser must be at least 1");
+  }
 
-  if (!has_resident_key && (has_large_blob || has_cmtg_key)) {
+  if (!has_resident_key && (has_large_blob || has_cmtg_key ||
+                            max_credential_count_per_rp_and_user > 1)) {
     return Response::InvalidParams(kRequiresResidentKey);
   }
 
-  if (protocol != device::ProtocolVersion::kCtap2 && has_cmtg_key) {
+  if (protocol != device::ProtocolVersion::kCtap2 &&
+      (has_cmtg_key || max_credential_count_per_rp_and_user > 1)) {
     return Response::InvalidParams(kRequiresCtap2);
   }
 
@@ -345,6 +354,8 @@ Response WebAuthnHandler::AddVirtualAuthenticator(
           options->GetDefaultBackupEligibility(/*defaultValue=*/false);
       virt_auth_options.default_backup_state =
           options->GetDefaultBackupState(/*defaultValue=*/false);
+      virt_auth_options.maximum_credential_count_per_rp_and_user =
+          static_cast<size_t>(max_credential_count_per_rp_and_user);
       break;
     case device::ProtocolVersion::kUnknown:
       NOTREACHED();
