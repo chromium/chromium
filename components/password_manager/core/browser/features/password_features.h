@@ -51,10 +51,6 @@ BASE_DECLARE_FEATURE(kAutofillPersonalizationAndTrustPasswordSurvey);
 // Enables Biometrics for the Touch To Fill feature. This only effects Android.
 BASE_DECLARE_FEATURE(kBiometricTouchToFill);
 
-// Checks if submitted form is identical to an observed form before evaluating
-// login success/failure.
-BASE_DECLARE_FEATURE(kCheckIfSubmittedFormIdenticalToObserved);
-
 // Delete undecryptable passwords from the login database.
 BASE_DECLARE_FEATURE(kClearUndecryptablePasswords);
 

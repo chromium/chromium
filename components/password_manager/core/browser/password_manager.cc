@@ -208,31 +208,31 @@ bool AreChangePasswordFieldsEmpty(const FormData& form_data,
 
 bool AreLoginFieldsIdentical(const PasswordForm& form,
                              const FormData& observed_form) {
-  // Form render ids must match.
   if (form.form_data.renderer_id() != observed_form.renderer_id()) {
     return false;
   }
 
-  autofill::FieldRendererId username_id = form.username_element_renderer_id;
-  autofill::FieldRendererId password_id = form.password_element_renderer_id;
-  // Not a login form. Skip.
-  if (!username_id && !password_id) {
-    return false;
-  }
+  auto contains_field = [&](FieldRendererId id) {
+    return std::ranges::contains(observed_form.fields(), id,
+                                 &autofill::FormFieldData::renderer_id);
+  };
 
-  if (password_id &&
-      !std::ranges::count(observed_form.fields(), password_id,
-                          &autofill::FormFieldData::renderer_id)) {
-    return false;
+  FieldRendererId username_id = form.username_element_renderer_id;
+  FieldRendererId password_id = form.password_element_renderer_id;
+  // Form with both username and password fields.
+  if (username_id && password_id) {
+    return contains_field(username_id) && contains_field(password_id);
   }
-  if (username_id &&
-      !std::ranges::count(observed_form.fields(), username_id,
-                          &autofill::FormFieldData::renderer_id)) {
-    return false;
+  // Username-only form.
+  if (username_id) {
+    return contains_field(username_id);
   }
-
-  return base::FeatureList::IsEnabled(
-      features::kCheckIfSubmittedFormIdenticalToObserved);
+  // Password-only form.
+  if (password_id) {
+    return contains_field(password_id);
+  }
+  // Not a login form.
+  return false;
 }
 
 // Returns true if the user needs to be prompted before a password can be
