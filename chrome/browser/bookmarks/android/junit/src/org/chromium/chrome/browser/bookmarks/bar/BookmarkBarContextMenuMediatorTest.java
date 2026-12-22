@@ -457,6 +457,27 @@ public class BookmarkBarContextMenuMediatorTest {
     }
 
     @Test
+    public void testAddFolder_disabledWhenNotEditable() {
+        BookmarkId managedFolderId =
+                mBookmarkModel.addManagedFolder(
+                        mBookmarkModel.getDesktopFolderId(), "Managed Folder");
+        ModelList managedList =
+                buildItemMenu(
+                        managedFolderId, BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER);
+        assertFalse(
+                getMenuItem(managedList, R.string.contextmenu_add_folder)
+                        .get(ListMenuItemProperties.ENABLED));
+
+        BookmarkId userFolderId = addFolder("User Folder");
+        mBookmarkModel.setEditBookmarksEnabled(/* enabled= */ false);
+        ModelList policyDisabledList =
+                buildItemMenu(userFolderId, BookmarkBarContextMenuEntrypoint.BOOKMARK_BAR_FOLDER);
+        assertFalse(
+                getMenuItem(policyDisabledList, R.string.contextmenu_add_folder)
+                        .get(ListMenuItemProperties.ENABLED));
+    }
+
+    @Test
     public void testEmptySpaceContextMenu_NtpFeatureDisabled() {
         ModelList list = buildEmptySpaceMenu();
 

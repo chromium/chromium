@@ -252,6 +252,7 @@ public class BookmarkFolderPickerMediatorUnitTest {
     @Mock private CommerceFeatureUtils.Natives mCommerceFeatureUtilsJniMock;
     @Mock private ShoppingService mShoppingService;
     @Captor private ArgumentCaptor<BookmarkUiPrefs.Observer> mBookmarkUiPrefsObserverCaptor;
+    @Captor private ArgumentCaptor<BookmarkModelObserver> mBookmarkModelObserverCaptor;
     private Runnable mFinishModelLoadCallback;
 
     private Activity mActivity;
@@ -401,6 +402,9 @@ public class BookmarkFolderPickerMediatorUnitTest {
                 mUserFolderId);
         // Do not call finishLoadingBookmarkModel().
         mMediator.updateToolbarButtons();
+        assertFalse(mModel.get(BookmarkFolderPickerProperties.ADD_NEW_FOLDER_BUTTON_ENABLED));
+        mModel.get(BookmarkFolderPickerProperties.NEW_FOLDER_CLICK_LISTENER).run();
+        verify(mAddNewFolderCoordinator, never()).show(any());
     }
 
     @Test
@@ -920,5 +924,30 @@ public class BookmarkFolderPickerMediatorUnitTest {
                 bookmarkModel.getDesktopFolderId(),
                 bookmarkModel.getMobileFolderId(),
                 bookmarkModel.getLocalOrSyncableReadingListFolder());
+    }
+
+    @Test
+    public void testRefresh_deletedCurrentParent_fallsBackToRoot() {
+        mMediator.populateFoldersForParentId(mUserFolderId2);
+        assertEquals(mUserFolderId2, mMediator.getCurrentFolderId());
+
+        verify(mBookmarkModel).addObserver(mBookmarkModelObserverCaptor.capture());
+        doReturn(true).when(mBookmarkModel).doAllBookmarksExist(any());
+        doReturn(/* toBeReturned= */ null).when(mBookmarkModel).getBookmarkById(mUserFolderId2);
+        mBookmarkModelObserverCaptor.getValue().bookmarkModelChanged();
+        ShadowLooper.idleMainLooper();
+        assertEquals(mRootFolderId, mMediator.getCurrentFolderId());
+        assertFalse(mModel.get(BookmarkFolderPickerProperties.ADD_NEW_FOLDER_BUTTON_ENABLED));
+        var userActionTester = new UserActionTester();
+        try {
+            mModel.get(BookmarkFolderPickerProperties.NEW_FOLDER_CLICK_LISTENER).run();
+            verify(mAddNewFolderCoordinator, never()).show(any());
+            assertFalse(
+                    userActionTester
+                            .getActions()
+                            .contains("BookmarkFolderPicker.CreateNewFolderOpened"));
+        } finally {
+            userActionTester.tearDown();
+        }
     }
 }

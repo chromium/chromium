@@ -49,6 +49,8 @@ found in the LICENSE file.
             android:id="@+id/create_new_folder_menu_id"
             android:icon="@drawable/material_ic_create_new_folder_24dp"
             android:title="@string/create_new_folder"
+            android:visible="false"
+            android:enabled="false"
             app:showAsAction="ifRoom"
             app:iconTint="@color/default_icon_color_secondary_tint_list" />
         <!-- Overflow menu before the close button, hidden until

@@ -97,6 +97,7 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd=
                 "@dimen/bookmark_folder_picker_button_horizontal_spacing"
+            android:enabled="false"
             android:focusable="true"
             style="@style/TextButton"
             android:text="@string/new_folder" />

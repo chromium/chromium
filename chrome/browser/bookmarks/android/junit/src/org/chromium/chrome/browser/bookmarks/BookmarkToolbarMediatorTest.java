@@ -678,6 +678,44 @@ public class BookmarkToolbarMediatorTest {
     }
 
     @Test
+    public void testAddNewFolder_disabledDuringLoadingAndNullFolder() {
+        mMediator.onUiModeChanged(BookmarkUiMode.LOADING);
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
+        assertTrue(mMediator.onMenuIdClick(R.id.create_new_folder_menu_id));
+        verify(mBookmarkAddNewFolderCoordinator, never()).show(any());
+
+        BookmarkId folderId =
+                mBookmarkModel.addFolder(
+                        mBookmarkModel.getMobileFolderId(), /* index= */ 0, /* title= */ "Folder");
+        mMediator.onFolderStateSet(folderId);
+        assertTrue(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
+        assertTrue(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
+
+        mMediator.onUiModeChanged(BookmarkUiMode.LOADING);
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
+        assertTrue(mMediator.onMenuIdClick(R.id.create_new_folder_menu_id));
+
+        mMediator.onUiModeChanged(BookmarkUiMode.SEARCHING);
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
+        assertTrue(mMediator.onMenuIdClick(R.id.create_new_folder_menu_id));
+
+        mMediator.onUiModeChanged(BookmarkUiMode.FOLDER);
+        assertTrue(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
+        mMediator.onFolderStateSet(/* folder= */ null);
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
+        assertTrue(mMediator.onMenuIdClick(R.id.create_new_folder_menu_id));
+
+        mMediator.onFolderStateSet(mBookmarkModel.getRootFolderId());
+        assertTrue(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE));
+        assertFalse(mModel.get(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED));
+        assertTrue(mMediator.onMenuIdClick(R.id.create_new_folder_menu_id));
+        verify(mBookmarkAddNewFolderCoordinator, never()).show(any());
+    }
+
+    @Test
     public void testOnMenuItemClick_sortOptions() {
         assertTrue(mMediator.onMenuIdClick(R.id.sort_by_manual));
         assertEquals(

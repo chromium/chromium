@@ -117,7 +117,7 @@ class BookmarkBarContextMenuMediator {
         addModifyOptions(
                 listItems, item, bookmarkModel, isIncognito, canEditOrMoveOrDelete, canPaste);
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
-        addCommonActions(listItems, parentId, isIncognito);
+        addCommonActions(listItems, bookmarkModel, parentId, isIncognito);
         addVisibilityControlActions(listItems, isIncognito);
 
         return listItems;
@@ -164,7 +164,7 @@ class BookmarkBarContextMenuMediator {
                 /* canCopy= */ false,
                 canPaste);
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));
-        addCommonActions(listItems, parentId, isIncognito);
+        addCommonActions(listItems, bookmarkModel, parentId, isIncognito);
         addVisibilityControlActions(listItems, isIncognito);
 
         return listItems;
@@ -415,7 +415,11 @@ class BookmarkBarContextMenuMediator {
      * Adds bar-level actions common to all bookmarks bar context menus (add page, add folder, open
      * manager).
      */
-    private void addCommonActions(ModelList listItems, BookmarkId parentId, boolean isIncognito) {
+    private void addCommonActions(
+            ModelList listItems,
+            BookmarkModel bookmarkModel,
+            BookmarkId parentId,
+            boolean isIncognito) {
         final Tab currentTab = mCurrentTabSupplier.get();
         if (currentTab != null && currentTab.getUrl() != null && currentTab.getUrl().isValid()) {
             listItems.add(
@@ -432,7 +436,7 @@ class BookmarkBarContextMenuMediator {
                         mContext.getString(R.string.contextmenu_add_folder),
                         /* iconResId= */ 0,
                         isIncognito,
-                        /* enabled= */ true,
+                        BookmarkUtils.canAddFolderToParent(bookmarkModel, parentId),
                         v -> addFolder(parentId)));
 
         listItems.add(BasicListMenu.buildMenuDivider(isIncognito));

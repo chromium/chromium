@@ -214,10 +214,14 @@ class BookmarkFolderPickerMediator {
 
     private void refresh() {
         if (mBookmarkModel.doAllBookmarksExist(mBookmarkIds)) {
-            populateFoldersForParentId(
+            BookmarkId targetParentId =
                     mCurrentParentItem == null
                             ? assertNonNull(mOriginalParentId)
-                            : mCurrentParentItem.getId());
+                            : mCurrentParentItem.getId();
+            if (mBookmarkModel.getBookmarkById(targetParentId) == null) {
+                targetParentId = assumeNonNull(mBookmarkModel.getRootFolderId());
+            }
+            populateFoldersForParentId(targetParentId);
         } else {
             // A reading-list move re-ids the node, so this can run after onMoveClicked() already
             // finished; mFinishRunnable is idempotent.
@@ -322,6 +326,7 @@ class BookmarkFolderPickerMediator {
 
     void updateToolbarButtons() {
         if (mCurrentParentItem == null) {
+            mModel.set(BookmarkFolderPickerProperties.ADD_NEW_FOLDER_BUTTON_ENABLED, false);
             return;
         }
         mModel.set(
@@ -379,7 +384,11 @@ class BookmarkFolderPickerMediator {
     }
 
     private void onNewFolderClicked() {
-        assumeNonNull(mCurrentParentItem);
+        if (mCurrentParentItem == null
+                || !BookmarkUtils.canAddFolderToParent(
+                        mBookmarkModel, mCurrentParentItem.getId())) {
+            return;
+        }
         BookmarkFolderPickerMetrics.recordCreateNewFolderOpened();
         mAddNewFolderCoordinator.show(mCurrentParentItem.getId());
     }

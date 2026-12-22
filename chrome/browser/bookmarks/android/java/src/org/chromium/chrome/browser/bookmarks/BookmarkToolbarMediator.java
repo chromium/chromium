@@ -184,7 +184,12 @@ class BookmarkToolbarMediator
 
     boolean onMenuIdClick(@IdRes int id) {
         if (id == R.id.create_new_folder_menu_id) {
-            mBookmarkAddNewFolderCoordinator.show(assumeNonNull(mCurrentFolder));
+            if (mCurrentUiMode != BookmarkUiMode.LOADING
+                    && mCurrentUiMode != BookmarkUiMode.SEARCHING
+                    && mCurrentFolder != null
+                    && BookmarkUtils.canAddFolderToParent(mBookmarkModel, mCurrentFolder)) {
+                mBookmarkAddNewFolderCoordinator.show(mCurrentFolder);
+            }
             return true;
         } else if (id == R.id.normal_options_submenu || id == R.id.normal_overflow_menu_id) {
             // Handled to open the sorting/viewing submenu or the overflow menu without triggering
@@ -310,6 +315,8 @@ class BookmarkToolbarMediator
             mModel.set(BookmarkToolbarProperties.NAVIGATION_BUTTON_STATE, NavigationButton.NONE);
             mModel.set(BookmarkToolbarProperties.TITLE, null);
             mModel.set(BookmarkToolbarProperties.EDIT_BUTTON_VISIBLE, false);
+            mModel.set(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE, false);
+            mModel.set(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED, false);
             mModel.set(BookmarkToolbarProperties.CHROME_ICON_VISIBLE, false);
             mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, List.of());
         } else if (mode == BookmarkUiMode.SEARCHING) {
@@ -348,6 +355,8 @@ class BookmarkToolbarMediator
                 BookmarkToolbarProperties.EDIT_BUTTON_VISIBLE,
                 folderItem != null && folderItem.isEditable());
         if (folderItem == null) {
+            mModel.set(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_VISIBLE, false);
+            mModel.set(BookmarkToolbarProperties.NEW_FOLDER_BUTTON_ENABLED, false);
             mModel.set(BookmarkToolbarProperties.OVERFLOW_MENU_ITEMS, List.of());
             return;
         }
