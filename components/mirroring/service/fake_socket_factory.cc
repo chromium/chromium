@@ -39,7 +39,12 @@ MockUdpSocket::~MockUdpSocket() = default;
 void MockUdpSocket::Bind(const net::IPEndPoint& local_addr,
                          network::mojom::UDPSocketOptionsPtr options,
                          BindCallback callback) {
-  std::move(callback).Run(net::OK, GetFreeLocalPort());
+  const uint16_t port = GetFreeLocalPort().port();
+  bound_local_addr_ = net::IPEndPoint(local_addr.address().IsIPv6()
+                                          ? net::IPAddress::IPv6Localhost()
+                                          : net::IPAddress::IPv4Localhost(),
+                                      port);
+  std::move(callback).Run(net::OK, bound_local_addr_);
 }
 
 void MockUdpSocket::Connect(const net::IPEndPoint& remote_addr,
@@ -64,6 +69,11 @@ void MockUdpSocket::SendTo(
     base::span<const uint8_t> data,
     const net::MutableNetworkTrafficAnnotationTag& traffic_annotation,
     SendToCallback callback) {
+  if (bound_local_addr_.address().IsValid() &&
+      dest_addr.GetFamily() != bound_local_addr_.GetFamily()) {
+    std::move(callback).Run(net::ERR_ADDRESS_INVALID);
+    return;
+  }
   sending_packet_ =
       std::make_unique<media::cast::Packet>(data.begin(), data.end());
   std::move(callback).Run(net::OK);
@@ -86,11 +96,11 @@ void MockUdpSocket::Send(
   OnSend();
 }
 
-void MockUdpSocket::OnReceivedPacket(const media::cast::Packet& packet) {
+void MockUdpSocket::OnReceivedPacket(const media::cast::Packet& packet,
+                                     const net::IPEndPoint& source_endpoint) {
   if (num_ask_for_receive_) {
-    listener_->OnReceived(
-        net::OK, net::IPEndPoint(net::IPAddress::IPv4Localhost(), 1234),
-        base::span<const uint8_t>(packet));
+    listener_->OnReceived(net::OK, source_endpoint,
+                          base::span<const uint8_t>(packet));
     ASSERT_LT(0, num_ask_for_receive_);
     --num_ask_for_receive_;
   }

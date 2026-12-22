@@ -24,8 +24,10 @@ constexpr char kDefaultSenderId[] = "sender-123";
 
 TestReceiverEnvironment::TestReceiverEnvironment(
     openscreen::ClockNowFunctionPtr now_function,
-    openscreen::TaskRunner& task_runner)
-    : Environment(now_function, task_runner) {
+    openscreen::TaskRunner& task_runner,
+    openscreen::IPEndpoint local_endpoint)
+    : Environment(now_function, task_runner, local_endpoint),
+      local_endpoint_(local_endpoint) {
   SetSocketStateForTesting(SocketState::kReady);
 }
 
@@ -49,7 +51,7 @@ void TestReceiverEnvironment::SendPacket(
 }
 
 openscreen::IPEndpoint TestReceiverEnvironment::GetBoundLocalEndpoint() const {
-  return openscreen::IPEndpoint{openscreen::IPAddress{127, 0, 0, 1}, 1234};
+  return local_endpoint_;
 }
 
 TestReceiverMessagePort::TestReceiverMessagePort(

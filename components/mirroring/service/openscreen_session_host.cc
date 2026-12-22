@@ -278,9 +278,12 @@ OpenscreenSessionHost::OpenscreenSessionHost(
 
   // The Open Screen environment should not be set up until after the network
   // context is set up.
+  const openscreen::IPEndpoint local_endpoint =
+      session_params_.receiver_address.IsIPv6()
+          ? openscreen::IPEndpoint::kAnyV6()
+          : openscreen::IPEndpoint::kAnyV4();
   openscreen_environment_ = std::make_unique<openscreen::cast::Environment>(
-      openscreen::Clock::now, *openscreen_task_runner_,
-      openscreen::IPEndpoint::kAnyV4());
+      openscreen::Clock::now, *openscreen_task_runner_, local_endpoint);
 
   if (session_params->type != mojom::SessionType::AUDIO_ONLY &&
       io_task_runner) {

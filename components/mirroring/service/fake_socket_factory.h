@@ -11,6 +11,7 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/ip_address.h"
 #include "net/base/ip_endpoint.h"
 #include "net/base/net_errors.h"
 #include "services/network/public/mojom/socket_factory.mojom.h"
@@ -61,7 +62,10 @@ class MockUdpSocket : public network::TestUDPSocket {
             SendCallback callback) override;
 
   // Simulate receiving a packet from the network.
-  void OnReceivedPacket(const media::cast::Packet& packet);
+  void OnReceivedPacket(const media::cast::Packet& packet,
+                        const net::IPEndPoint& source_endpoint =
+                            net::IPEndPoint(net::IPAddress::IPv4Localhost(),
+                                            1234));
 
   void VerifySendingPacket(const media::cast::Packet& packet);
 
@@ -77,6 +81,8 @@ class MockUdpSocket : public network::TestUDPSocket {
 
   void set_dscp_result(int result) { set_dscp_result_ = result; }
 
+  const net::IPEndPoint& bound_local_addr() const { return bound_local_addr_; }
+
  private:
   mojo::Receiver<network::mojom::UDPSocket> receiver_;
   mojo::Remote<network::mojom::UDPSocketListener> listener_;
@@ -84,6 +90,7 @@ class MockUdpSocket : public network::TestUDPSocket {
   PacketCallback packet_callback_;
   int set_dscp_result_ = net::OK;
   int num_ask_for_receive_ = 0;
+  net::IPEndPoint bound_local_addr_;
 };
 
 class MockSocketFactory : public network::mojom::SocketFactory {

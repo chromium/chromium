@@ -33,8 +33,11 @@ namespace mirroring {
 // In-memory OpenScreen Environment without physical UDP socket binding.
 class TestReceiverEnvironment : public openscreen::cast::Environment {
  public:
-  TestReceiverEnvironment(openscreen::ClockNowFunctionPtr now_function,
-                          openscreen::TaskRunner& task_runner);
+  TestReceiverEnvironment(
+      openscreen::ClockNowFunctionPtr now_function,
+      openscreen::TaskRunner& task_runner,
+      openscreen::IPEndpoint local_endpoint = openscreen::IPEndpoint{
+          openscreen::IPAddress::kV4LoopbackAddress(), 1234});
   ~TestReceiverEnvironment() override;
 
   void DeliverPacket(const openscreen::IPEndpoint& source,
@@ -51,6 +54,7 @@ class TestReceiverEnvironment : public openscreen::cast::Environment {
   openscreen::IPEndpoint GetBoundLocalEndpoint() const override;
 
  private:
+  const openscreen::IPEndpoint local_endpoint_;
   base::RepeatingCallback<void(const std::vector<uint8_t>&)> packet_send_cb_;
 };
 

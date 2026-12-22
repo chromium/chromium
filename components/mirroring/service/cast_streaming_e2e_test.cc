@@ -46,6 +46,7 @@
 #include "media/base/video_frame.h"
 #include "media/base/video_types.h"
 #include "media/cast/cast_config.h"
+#include "media/cast/common/openscreen_conversion_helpers.h"
 #include "media/cast/encoding/encoding_support.h"
 #include "media/cast/test/fake_openscreen_clock.h"
 #include "media/cast/test/utility/video_utility.h"
@@ -53,6 +54,8 @@
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/ip_address.h"
+#include "net/base/ip_endpoint.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/libyuv/include/libyuv/convert.h"
@@ -73,6 +76,8 @@ namespace {
 
 constexpr char kSenderId[] = "sender-123";
 constexpr char kReceiverId[] = "receiver-456";
+constexpr uint16_t kReceiverPort = 1234;
+constexpr uint16_t kSenderPort = 5678;
 constexpr int kMaxTolerance = 10;
 
 // Converts a VideoFrame to a base64-encoded PNG data string for diagnostic
@@ -243,9 +248,17 @@ class CastStreamingEndToEndTest : public ::testing::Test,
     video_host_.reset();
   }
 
-  void SetUpStreamingSession(openscreen::cast::VideoCodec codec) {
+  void SetUpStreamingSession(openscreen::cast::VideoCodec codec,
+                             const net::IPAddress& receiver_address =
+                                 net::IPAddress::IPv4Localhost()) {
+    receiver_address_ = receiver_address;
+    max_sender_packet_size_ = 0;
+    max_receiver_packet_size_ = 0;
     receiver_env_ = std::make_unique<TestReceiverEnvironment>(
-        &media::cast::FakeOpenscreenClock::now, task_runner_);
+        &media::cast::FakeOpenscreenClock::now, task_runner_,
+        openscreen::IPEndpoint{
+            media::cast::ToOpenscreenIPAddress(receiver_address_),
+            kReceiverPort});
 
     receiver_env_->set_packet_send_cb(
         base::BindRepeating(&CastStreamingEndToEndTest::OnReceiverRtcpPacket,
@@ -281,7 +294,7 @@ class CastStreamingEndToEndTest : public ::testing::Test,
     mojom::SessionParametersPtr session_params =
         mojom::SessionParameters::New();
     session_params->type = mojom::SessionType::VIDEO_ONLY;
-    session_params->receiver_address = net::IPAddress::IPv4Localhost();
+    session_params->receiver_address = receiver_address_;
     session_params->receiver_friendly_name = "Cast Receiver Test";
     session_params->source_id = kSenderId;
     session_params->destination_id = kReceiverId;
@@ -324,6 +337,7 @@ class CastStreamingEndToEndTest : public ::testing::Test,
     if (drop_outgoing_packets_) {
       return;
     }
+    max_sender_packet_size_ = std::max(max_sender_packet_size_, packet.size());
     if (uplink_) {
       uplink_->Send(packet);
       return;
@@ -333,13 +347,18 @@ class CastStreamingEndToEndTest : public ::testing::Test,
 
   void DeliverToReceiver(const std::vector<uint8_t>& packet) {
     if (receiver_env_) {
+      const openscreen::IPAddress sender_ip =
+          receiver_address_.IsIPv6()
+              ? openscreen::IPAddress::kV6LoopbackAddress()
+              : openscreen::IPAddress::kV4LoopbackAddress();
       receiver_env_->DeliverPacket(
-          openscreen::IPEndpoint{openscreen::IPAddress{127, 0, 0, 1}, 5678},
-          packet);
+          openscreen::IPEndpoint{sender_ip, kSenderPort}, packet);
     }
   }
 
   void OnReceiverRtcpPacket(const std::vector<uint8_t>& packet) {
+    max_receiver_packet_size_ =
+        std::max(max_receiver_packet_size_, packet.size());
     if (downlink_) {
       downlink_->Send(packet);
       return;
@@ -349,7 +368,8 @@ class CastStreamingEndToEndTest : public ::testing::Test,
 
   void DeliverToSender(const std::vector<uint8_t>& packet) {
     if (socket_factory_ && socket_factory_->udp_socket()) {
-      socket_factory_->udp_socket()->OnReceivedPacket(packet);
+      socket_factory_->udp_socket()->OnReceivedPacket(
+          packet, net::IPEndPoint(receiver_address_, kReceiverPort));
     }
   }
 
@@ -441,6 +461,9 @@ class CastStreamingEndToEndTest : public ::testing::Test,
   std::unique_ptr<ReceiverConsumer> consumer_;
 
   bool drop_outgoing_packets_ = false;
+  net::IPAddress receiver_address_ = net::IPAddress::IPv4Localhost();
+  size_t max_sender_packet_size_ = 0;
+  size_t max_receiver_packet_size_ = 0;
 
   // If set, packets in each direction are sent over these simulated links
   // instead of being delivered synchronously.
@@ -851,6 +874,7 @@ class CastStreamingSimulationTest : public CastStreamingEndToEndTest {
     int64_t transient_choke_capacity_bps = 0;
     SimulatedNetworkLink::Config uplink;
     SimulatedNetworkLink::Config downlink;
+    net::IPAddress receiver_address = net::IPAddress::IPv4Localhost();
   };
 
   struct Sample {
@@ -946,7 +970,8 @@ class CastStreamingSimulationTest : public CastStreamingEndToEndTest {
         base::BindRepeating(&CastStreamingSimulationTest::DeliverToSender,
                             base::Unretained(this)));
 
-    ASSERT_NO_FATAL_FAILURE(SetUpStreamingSession(scenario.codec));
+    ASSERT_NO_FATAL_FAILURE(
+        SetUpStreamingSession(scenario.codec, scenario.receiver_address));
     consumer_->set_retain_decoded_frames(false);
 
     const base::TimeTicks start_time = base::TimeTicks::Now();
@@ -1336,8 +1361,6 @@ TEST_F(CastStreamingSimulationTest, TextDocumentOnLosslessHighLatencyWifiVp8) {
 // Verifies that a sub-1500 B MTU black hole stalls video playback completely
 // while smaller control/feedback packets continue to traverse both links.
 // Serves as the baseline for sub-1500 B black-hole / PLPMTUD targets.
-// TODO(crbug.com/594462028): Wire IPv6 endpoints in CastStreamingEndToEndTest
-// and add an IPv6 1500 B MTU test once crrev.com/c/8924225 rolls into Chromium.
 TEST_F(CastStreamingSimulationTest, LowMtuBlackHoleStallsVideoVp8) {
   Scenario scenario = HealthyWifiScenario();
   scenario.uplink.path_mtu_bytes = 1420;
@@ -1361,6 +1384,43 @@ TEST_F(CastStreamingSimulationTest, LowMtuBlackHoleStallsVideoVp8) {
   EXPECT_GT(samples.back().frames_dropped, 0);
   EXPECT_LT(samples.back().estimate_bps, 100'000);
   EXPECT_LT(samples.back().usable_bps, samples.front().usable_bps);
+}
+
+// Verifies that an IPv6 Cast Streaming session binds an IPv6 socket and sizes
+// RTP/RTCP packets to fit a 1500-byte Ethernet MTU with 48-byte IPv6+UDP
+// headers (<= 1452-byte UDP payload) without MTU drops.
+TEST_F(CastStreamingSimulationTest, Ipv6SessionFits1500MtuWithoutDropsVp8) {
+  Scenario scenario = HealthyWifiScenario();
+  scenario.receiver_address = net::IPAddress::IPv6Localhost();
+  scenario.uplink.per_packet_overhead_bytes = 48;
+  scenario.uplink.ip_header_bytes = 40;
+  scenario.uplink.path_mtu_bytes = 1500;
+  scenario.uplink.mtu_handling =
+      SimulatedNetworkLink::MtuHandling::kDropOversized;
+  scenario.downlink.per_packet_overhead_bytes = 48;
+  scenario.downlink.ip_header_bytes = 40;
+  scenario.downlink.path_mtu_bytes = 1500;
+  scenario.downlink.mtu_handling =
+      SimulatedNetworkLink::MtuHandling::kDropOversized;
+  std::vector<Sample> samples;
+  ASSERT_NO_FATAL_FAILURE(RunScenario(scenario, samples));
+
+  ExpectHealthyBitrate(samples, scenario);
+  ASSERT_TRUE(socket_factory_);
+  ASSERT_TRUE(socket_factory_->udp_socket());
+  EXPECT_TRUE(
+      socket_factory_->udp_socket()->bound_local_addr().address().IsIPv6());
+  EXPECT_EQ(receiver_env_->GetMaxPacketSize(), 1452);
+  EXPECT_EQ(uplink_->stats().packets_dropped_by_mtu, 0);
+  EXPECT_EQ(downlink_->stats().packets_dropped_by_mtu, 0);
+  EXPECT_GT(uplink_->stats().packets_delivered, 0);
+  EXPECT_GT(downlink_->stats().packets_delivered, 0);
+  EXPECT_GE(max_sender_packet_size_, 1448u);
+  EXPECT_LE(max_sender_packet_size_, 1452u);
+  EXPECT_GT(max_receiver_packet_size_, 0u);
+  EXPECT_LE(max_receiver_packet_size_, 1452u);
+  EXPECT_GE(samples.back().frames_decoded,
+            samples.back().frames_captured * 95 / 100);
 }
 
 TEST_F(CastStreamingSimulationTest, LossyWifiBaselineMtu1500Vp8) {
