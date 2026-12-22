@@ -90,6 +90,8 @@ interface ActiveDragSession {
   // True from the moment the card is lifted until the pointer interaction
   // ends; the session itself lives on until the card has settled.
   started: boolean;
+  // True while the grid holds pointer capture for `pointerId`.
+  hasPointerCapture: boolean;
   startRect: DOMRect|null;
   offX: number;
   offY: number;
@@ -459,6 +461,7 @@ export class WidgetDragController {
       px: e.clientX,
       py: e.clientY,
       started: false,
+      hasPointerCapture: false,
       startRect: null,
       offX: 0,
       offY: 0,
@@ -540,6 +543,7 @@ export class WidgetDragController {
     const session = this.dragSession_;
     if (session) {
       this.dragEventTracker_.removeAll();
+      this.releasePointerCapture_(session);
       this.cancelDragFrames_(session);
       if (session.dropTimer) {
         WindowProxy.getInstance().clearTimeout(session.dropTimer);
@@ -742,6 +746,27 @@ export class WidgetDragController {
     this.endDrag_(/* commit= */ false, /* pointerDown= */ true);
   }
 
+  private onLostPointerCapture_(e: PointerEvent) {
+    const session = this.dragSession_;
+    if (!session?.started || !session.hasPointerCapture ||
+        e.target !== e.currentTarget || e.pointerId !== session.pointerId) {
+      return;
+    }
+    session.hasPointerCapture = false;
+    this.endDrag_(/* commit= */ false);
+  }
+
+  private releasePointerCapture_(session: ActiveDragSession) {
+    if (!session.hasPointerCapture) {
+      return;
+    }
+    session.hasPointerCapture = false;
+    const grid = this.host_.getGrid();
+    if (grid.hasPointerCapture(session.pointerId)) {
+      grid.releasePointerCapture(session.pointerId);
+    }
+  }
+
   private startLift_(session: ActiveDragSession) {
     // Cancel any in-flight resize glide before measuring `card` so its locked
     // floating rect reflects its settled layout, not an intermediate glide.
@@ -774,6 +799,20 @@ export class WidgetDragController {
     // removing the card (before Lit inserts `.drag-placeholder`) or a tighter
     // drag preview never collapses the grid and clamps the scroll container.
     this.setGridMinHeight_(gridRect.height);
+
+    // Capture the pointer on the grid so that, until the drop, hover and
+    // active states and the cursor come from the grid alone instead of
+    // whatever is under the pointer, while wheel scrolling keeps working.
+    try {
+      grid.setPointerCapture(session.pointerId);
+      session.hasPointerCapture = true;
+      this.dragEventTracker_.add(
+          grid, 'lostpointercapture',
+          (ev: PointerEvent) => this.onLostPointerCapture_(ev));
+    } catch {
+      // The pointer may not be active (e.g. synthetic events or already
+      // released).
+    }
 
     // Lift the actual live module card directly under the cursor so Shadow
     // DOM contents, images, and state remain intact without cloning. Apply
@@ -914,6 +953,7 @@ export class WidgetDragController {
       return;
     }
     this.dragEventTracker_.removeAll();
+    this.releasePointerCapture_(session);
 
     if (!session.started) {
       // The pointer never crossed the drag threshold.

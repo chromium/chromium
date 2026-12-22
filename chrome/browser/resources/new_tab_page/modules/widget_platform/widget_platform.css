@@ -54,15 +54,22 @@
   cursor: grab;
 }
 
-/* The live card floats under the cursor while it is being dragged. */
+/* Keep the other cards and trailing content from reacting to the pointer
+ * while a card floats, including while it settles after the drop. */
+#grid:has(.grid-item[drag-floating]) .grid-item:not([drag-floating]),
+#grid:has(.grid-item[drag-floating]) #trailingSlot::slotted(*) {
+  pointer-events: none;
+}
+
+/* The live card floats under the cursor while it is being dragged, above the
+ * OGB (z-index 1000) and #presetChip (z-index 1001) from app.css. */
 .grid-item[drag-floating] {
-  cursor: grabbing;
   margin: 0;
   pointer-events: none;
   position: fixed;
   transition: box-shadow 160ms ease, scale 160ms ease;
   will-change: transform;
-  z-index: 150;
+  z-index: 1002;
 }
 
 .grid-item[drag-floating][lifted] {

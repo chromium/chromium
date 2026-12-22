@@ -1550,6 +1550,59 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     assertDeepEquals([], emitted);
   });
 
+  test('shields the page from the pointer while a card floats', async () => {
+    const grid = await createGrid(['a', 'b', 'c'], 1280);
+    const slotted = createElement();
+    grid.appendChild(slotted);
+    await microtasksFinished();
+    const cardA = getCard(grid, 'a');
+    const cardB = getCard(grid, 'b');
+    const resizeHandle =
+        cardA.shadowRoot.querySelector<HTMLElement>('#resizeHandle');
+    assertTrue(!!resizeHandle);
+    resizeHandle.style.transition = 'none';
+    assertEquals('auto', getComputedStyle(grid.$.grid).cursor);
+    assertEquals('auto', getComputedStyle(cardB).pointerEvents);
+    assertEquals('auto', getComputedStyle(slotted).pointerEvents);
+
+    // Verify a show condition makes `#resizeHandle` visible before lifting so
+    // the floating override below is not vacuous.
+    cardA.setAttribute('resizing', '');
+    assertEquals('1', getComputedStyle(resizeHandle).opacity);
+    cardA.removeAttribute('resizing');
+
+    const {x, y} = await liftCardOver(grid, 'a', 'b');
+    try {
+      assertTrue(cardA.hasAttribute('drag-floating'));
+      // `#grid` holds pointer capture and inherits the body's grabbing cursor.
+      assertEquals('grabbing', getComputedStyle(grid.$.grid).cursor);
+      // Above the OGB (1000) and #presetChip (1001) of `<ntp-app>`.
+      assertTrue(Number(getComputedStyle(cardA).zIndex) > 1001);
+      assertEquals('none', getComputedStyle(cardA).pointerEvents);
+      assertEquals('none', getComputedStyle(cardB).pointerEvents);
+      assertEquals('none', getComputedStyle(slotted).pointerEvents);
+      cardA.setAttribute('resizing', '');
+      assertEquals('0', getComputedStyle(resizeHandle).opacity);
+      cardA.removeAttribute('resizing');
+
+      // Sibling cards and trailing content keep ignoring the pointer while
+      // the dropped card settles.
+      cardA.setAttribute('dropping', '');
+      assertEquals('none', getComputedStyle(cardB).pointerEvents);
+      assertEquals('none', getComputedStyle(slotted).pointerEvents);
+      cardA.removeAttribute('dropping');
+
+      await finishPointerDrag(grid, x, y);
+      assertFalse(cardA.hasAttribute('drag-floating'));
+      assertEquals('auto', getComputedStyle(grid.$.grid).cursor);
+      assertEquals('auto', getComputedStyle(cardB).pointerEvents);
+      assertEquals('auto', getComputedStyle(slotted).pointerEvents);
+    } finally {
+      cardA.removeAttribute('resizing');
+      cardA.removeAttribute('dropping');
+    }
+  });
+
   test('slotted element alone spans all columns at wide width', async () => {
     const grid = await createGrid([], 1280);
     const slotted = createElement();
