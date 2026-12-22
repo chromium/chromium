@@ -63,6 +63,7 @@ import org.chromium.ui.test.util.MockitoHelper;
 import java.util.Arrays;
 import java.util.Collection;
 import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -133,7 +134,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -176,7 +177,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -219,7 +220,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -262,7 +263,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -305,7 +306,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -348,7 +349,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -391,7 +392,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -434,7 +435,7 @@ public class BatchUploadCardMediatorTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -500,7 +501,7 @@ public class BatchUploadCardMediatorTest {
                 .thenReturn(BiometricStatus.UNAVAILABLE);
         doAnswer(
                         args -> {
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(new HashMap<>());
                             return null;
@@ -546,7 +547,7 @@ public class BatchUploadCardMediatorTest {
                 BiometricStatus.UNAVAILABLE);
         doAnswer(
                         args -> {
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(new HashMap<>());
                             return null;
@@ -593,7 +594,7 @@ public class BatchUploadCardMediatorTest {
                 .thenReturn(BiometricStatus.BIOMETRICS_AVAILABLE);
         doAnswer(
                         args -> {
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(new HashMap<>());
                             return null;
@@ -639,7 +640,7 @@ public class BatchUploadCardMediatorTest {
                 BiometricStatus.BIOMETRICS_AVAILABLE);
         doAnswer(
                         args -> {
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(new HashMap<>());
                             return null;
@@ -688,7 +689,7 @@ public class BatchUploadCardMediatorTest {
                 BiometricStatus.BIOMETRICS_AVAILABLE);
         doAnswer(
                         args -> {
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(new HashMap<>());
                             return null;
@@ -743,7 +744,7 @@ public class BatchUploadCardMediatorTest {
                 BiometricStatus.BIOMETRICS_AVAILABLE);
         doAnswer(
                         args -> {
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(new HashMap<>());
                             return null;

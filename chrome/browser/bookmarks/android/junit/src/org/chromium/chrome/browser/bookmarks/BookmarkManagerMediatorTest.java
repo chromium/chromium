@@ -161,6 +161,7 @@ import java.util.Collection;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
@@ -817,7 +818,7 @@ public class BookmarkManagerMediatorTest {
                                                         1, new String[] {"example.com"}, 1)
                                                 : new LocalDataDescription(0, new String[] {}, 0));
                             }
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;

@@ -91,7 +91,7 @@ void NativeGetTypesWithUnsyncedDataCallback(
 
 void NativeGetLocalDataDescriptionsCallback(
     const jni_zero::ScopedJavaGlobalRef<
-        JCallback<JHashMap<JInteger, JLocalDataDescription>>>& callback,
+        JCallback<JMap<JInteger, JLocalDataDescription>>>& callback,
     std::map<DataType, LocalDataDescription> localDataDescription) {
   std::vector<int32_t> data_types;
   data_types.reserve(localDataDescription.size());
@@ -218,12 +218,12 @@ void SyncServiceAndroidBridge::GetTypesWithUnsyncedData(
 void SyncServiceAndroidBridge::GetLocalDataDescriptions(
     JNIEnv* env,
     const std::vector<int32_t>& types,
-    JavaRef<JCallback<JHashMap<JInteger, JLocalDataDescription>>> callback) {
+    JavaRef<JCallback<JMap<JInteger, JLocalDataDescription>>> callback) {
   native_sync_service_->GetLocalDataDescriptions(
       VectorToDataTypeSet(types),
       base::BindOnce(&NativeGetLocalDataDescriptionsCallback,
                      jni_zero::ScopedJavaGlobalRef<
-                         JCallback<JHashMap<JInteger, JLocalDataDescription>>>(
+                         JCallback<JMap<JInteger, JLocalDataDescription>>>(
                          env, callback)));
 }
 

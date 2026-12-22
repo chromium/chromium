@@ -15,7 +15,7 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.components.signin.base.CoreAccountInfo;
 import org.chromium.google_apis.gaia.GoogleServiceAuthError;
 
-import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -81,7 +81,7 @@ public interface SyncService {
      * are ready for migration are returned.
      */
     void getLocalDataDescriptions(
-            Set<Integer> types, Callback<HashMap<Integer, LocalDataDescription>> callback);
+            Set<Integer> types, Callback<Map<Integer, LocalDataDescription>> callback);
 
     void triggerLocalDataMigration(Set<Integer> types);
 

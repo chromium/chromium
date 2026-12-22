@@ -32,6 +32,7 @@ import org.chromium.google_apis.gaia.GoogleServiceAuthError;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
@@ -155,7 +156,7 @@ public class SyncServiceImpl implements SyncService {
 
     @Override
     public void getLocalDataDescriptions(
-            Set<Integer> types, Callback<HashMap<Integer, LocalDataDescription>> callback) {
+            Set<Integer> types, Callback<Map<Integer, LocalDataDescription>> callback) {
         mThreadChecker.assertOnValidThread();
         assert mSyncServiceAndroidBridge != 0;
         SyncServiceImplJni.get()
@@ -430,7 +431,7 @@ public class SyncServiceImpl implements SyncService {
 
     @CalledByNative
     private static void onGetLocalDataDescriptionsResult(
-            Callback<HashMap<Integer, LocalDataDescription>> callback,
+            Callback<Map<Integer, LocalDataDescription>> callback,
             @JniType("std::vector<int32_t>") int[] dataTypes,
             @JniType("std::vector<syncer::LocalDataDescription>")
                     LocalDataDescription[] localDataDescriptions) {
@@ -513,7 +514,7 @@ public class SyncServiceImpl implements SyncService {
         void getLocalDataDescriptions(
                 long nativeSyncServiceAndroidBridge,
                 @JniType("std::vector<int32_t>") int[] types,
-                Callback<HashMap<Integer, LocalDataDescription>> callback);
+                Callback<Map<Integer, LocalDataDescription>> callback);
 
         void triggerLocalDataMigration(
                 long nativeSyncServiceAndroidBridge, @JniType("std::vector<int32_t>") int[] types);

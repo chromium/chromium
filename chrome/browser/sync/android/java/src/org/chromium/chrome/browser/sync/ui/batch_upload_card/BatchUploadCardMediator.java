@@ -41,7 +41,7 @@ import org.chromium.components.sync.TransportState;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modelutil.PropertyModel;
 
-import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 @NullMarked
@@ -73,7 +73,7 @@ class BatchUploadCardMediator
 
     private final ProfileDataCache mProfileDataCache;
     private final @Nullable SyncService mSyncService;
-    private @MonotonicNonNull HashMap<Integer, LocalDataDescription> mLocalDataDescriptionsMap;
+    private @MonotonicNonNull Map<Integer, LocalDataDescription> mLocalDataDescriptionsMap;
     private boolean mShouldBeVisible;
 
     /**

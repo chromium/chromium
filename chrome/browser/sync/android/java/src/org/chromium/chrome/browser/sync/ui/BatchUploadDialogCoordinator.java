@@ -31,8 +31,8 @@ import org.chromium.ui.modaldialog.ModalDialogProperties.ButtonType;
 import org.chromium.ui.modaldialog.ModalDialogProperties.Controller;
 import org.chromium.ui.modelutil.PropertyModel;
 
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -57,7 +57,7 @@ public final class BatchUploadDialogCoordinator {
     @MainThread
     public static void show(
             Context context,
-            HashMap<Integer, LocalDataDescription> localDataDescriptionsMap,
+            Map<Integer, LocalDataDescription> localDataDescriptionsMap,
             ModalDialogManager dialogManager,
             DisplayableProfileData displayableProfileData,
             Listener listener) {
@@ -70,7 +70,7 @@ public final class BatchUploadDialogCoordinator {
     @MainThread
     BatchUploadDialogCoordinator(
             Context context,
-            HashMap<Integer, LocalDataDescription> localDataDescriptionsMap,
+            Map<Integer, LocalDataDescription> localDataDescriptionsMap,
             ModalDialogManager dialogManager,
             DisplayableProfileData displayableProfileData,
             Listener listener) {
@@ -157,7 +157,7 @@ public final class BatchUploadDialogCoordinator {
             int dataType,
             @IdRes int switchViewId,
             @PluralsRes int switchTextId,
-            HashMap<Integer, LocalDataDescription> localDataDescriptionsMap) {
+            Map<Integer, LocalDataDescription> localDataDescriptionsMap) {
         LocalDataDescription typeLocalDataDescription = localDataDescriptionsMap.get(dataType);
         if (typeLocalDataDescription != null && typeLocalDataDescription.itemCount() > 0) {
             MaterialSwitchWithTitleAndSummary typeSwitch =
@@ -208,7 +208,7 @@ public final class BatchUploadDialogCoordinator {
     }
 
     private int getItemsCount(
-            Set<Integer> types, HashMap<Integer, LocalDataDescription> localDataDescriptionsMap) {
+            Set<Integer> types, Map<Integer, LocalDataDescription> localDataDescriptionsMap) {
         int itemsCount = 0;
         for (int type : types) {
             itemsCount += assumeNonNull(localDataDescriptionsMap.get(type)).itemCount();
@@ -217,7 +217,7 @@ public final class BatchUploadDialogCoordinator {
     }
 
     private Controller createController(
-            HashMap<Integer, LocalDataDescription> localDataDescriptionsMap, Listener listener) {
+            Map<Integer, LocalDataDescription> localDataDescriptionsMap, Listener listener) {
         return new Controller() {
             @Override
             public void onClick(PropertyModel model, int buttonType) {

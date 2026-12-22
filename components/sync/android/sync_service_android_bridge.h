@@ -64,7 +64,7 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
   void GetLocalDataDescriptions(
       JNIEnv* env,
       const std::vector<int32_t>& types,
-      jni_zero::JavaRef<JCallback<JHashMap<JInteger, JLocalDataDescription>>>
+      jni_zero::JavaRef<JCallback<JMap<JInteger, JLocalDataDescription>>>
           callback);
   void TriggerLocalDataMigration(const std::vector<int32_t>& types);
   bool IsTypeManagedByPolicy(int32_t type);

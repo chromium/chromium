@@ -21,7 +21,7 @@ import org.chromium.components.sync.UserSelectableType;
 import org.chromium.google_apis.gaia.GoogleServiceAuthError;
 import org.chromium.google_apis.gaia.GoogleServiceAuthErrorState;
 
-import java.util.HashMap;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -231,7 +231,7 @@ public class FakeSyncServiceImpl implements SyncService {
 
     @Override
     public void getLocalDataDescriptions(
-            Set<Integer> types, Callback<HashMap<Integer, LocalDataDescription>> callback) {
+            Set<Integer> types, Callback<Map<Integer, LocalDataDescription>> callback) {
         mDelegate.getLocalDataDescriptions(types, callback);
     }
 

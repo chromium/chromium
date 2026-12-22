@@ -821,7 +821,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -993,7 +993,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -1033,7 +1033,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -1073,7 +1073,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -1113,7 +1113,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -1162,7 +1162,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -1210,7 +1210,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(1, new String[] {"example.com"}, 1));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
@@ -1375,7 +1375,7 @@ public class ManageSyncSettingsTest {
                             localDataDescription.put(
                                     DataType.READING_LIST,
                                     new LocalDataDescription(0, new String[] {}, 0));
-                            Callback<HashMap<Integer, LocalDataDescription>> callback =
+                            Callback<Map<Integer, LocalDataDescription>> callback =
                                     args.getArgument(1);
                             callback.onResult(localDataDescription);
                             return null;
