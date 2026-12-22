@@ -1306,4 +1306,8 @@ BASE_FEATURE(kAsyncCloseUDPSocket, base::FEATURE_DISABLED_BY_DEFAULT);
 BASE_FEATURE(kCleanupLegacyNetworkAnonymizationKeys,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
+#if !BUILDFLAG(IS_WIN)
+BASE_FEATURE(kDisableNtlmV1, base::FEATURE_DISABLED_BY_DEFAULT);
+#endif  // !BUILDFLAG(IS_WIN)
+
 }  // namespace net::features

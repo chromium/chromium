@@ -3880,6 +3880,10 @@ EVENT_TYPE(AUTH_CNAME_REJECTED)
 //  }
 EVENT_TYPE(AUTH_CNAME_DELEGATION_CLAMPED)
 
+// Logged when `HttpAuthNtlmMechanism` ignores `NtlmV2Enabled == false` and
+// forces NTLMv2 because `features::kDisableNtlmV1` is enabled.
+EVENT_TYPE(AUTH_NTLM_V1_DISABLED_OVERRIDE)
+
 // ------------------------------------------------------------------------
 // Global events
 // ------------------------------------------------------------------------

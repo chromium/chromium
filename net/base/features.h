@@ -1343,6 +1343,16 @@ NET_EXPORT BASE_DECLARE_FEATURE(kAsyncCloseUDPSocket);
 // field.
 NET_EXPORT BASE_DECLARE_FEATURE(kCleanupLegacyNetworkAnonymizationKeys);
 
+#if !BUILDFLAG(IS_WIN)
+// When enabled, the portable NTLM implementation (`HttpAuthNtlmMechanism` /
+// `net/ntlm`) ignores `HttpAuthPreferences::NtlmV2Enabled() == false` and
+// always uses NTLMv2, disabling NTLMv1. OS-delegated NTLM on Windows (SSPI) and
+// via GSSAPI is unaffected.
+// TODO(crbug.com/41456621): Enable by default, then remove this flag and the
+// NTLMv1 implementation once NTLMv1 deprecation is complete.
+NET_EXPORT BASE_DECLARE_FEATURE(kDisableNtlmV1);
+#endif  // !BUILDFLAG(IS_WIN)
+
 }  // namespace net::features
 
 #endif  // NET_BASE_FEATURES_H_

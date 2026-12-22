@@ -12,7 +12,10 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "net/base/features.h"
+#include "net/base/net_errors.h"
 #include "net/base/network_anonymization_key.h"
 #include "net/base/test_completion_callback.h"
 #include "net/dns/mock_host_resolver.h"
@@ -21,10 +24,14 @@
 #include "net/http/http_auth_ntlm_mechanism.h"
 #include "net/http/http_request_info.h"
 #include "net/http/mock_allow_http_auth_preferences.h"
+#include "net/log/net_log_event_type.h"
+#include "net/log/net_log_source_type.h"
 #include "net/log/net_log_with_source.h"
+#include "net/log/test_net_log.h"
 #include "net/ntlm/ntlm.h"
 #include "net/ntlm/ntlm_buffer_reader.h"
 #include "net/ntlm/ntlm_buffer_writer.h"
+#include "net/ntlm/ntlm_constants.h"
 #include "net/ntlm/ntlm_test_data.h"
 #include "net/ssl/ssl_info.h"
 #include "net/test/gtest_util.h"
@@ -53,13 +60,80 @@ class HttpAuthHandlerNtlmPortableTest : public PlatformTest {
         ntlm::test::kPassword);
   }
 
-  int CreateHandler() {
-    url::SchemeHostPort scheme_host_port(GURL("https://foo.com"));
+  int CreateHandler(const GURL& url = GURL("https://foo.com")) {
+    url::SchemeHostPort scheme_host_port(url);
     SSLInfo null_ssl_info;
 
     return factory_->CreateAuthHandlerFromString(
         "NTLM", HttpAuth::AUTH_SERVER, null_ssl_info, NetworkAnonymizationKey(),
-        scheme_host_port, NetLogWithSource(), nullptr, &auth_handler_);
+        scheme_host_port, NetLogWithSource::Make(NetLogSourceType::NONE),
+        nullptr, &auth_handler_);
+  }
+
+  MockAllowHttpAuthPreferences& http_auth_preferences() {
+    return *http_auth_preferences_;
+  }
+
+  // Runs a full NTLM handshake up through Type 3 generation using deterministic
+  // time, randomness, and hostname hooks. On OK, decodes the Type 3 payload
+  // into `decoded_authenticate_msg` if non-null.
+  int CompleteNtlmHandshake(base::span<const uint8_t> challenge_msg,
+                            std::string* decoded_authenticate_msg,
+                            const GURL& url = GURL("https://foo.com")) {
+    HttpAuthNtlmMechanism::ScopedProcSetter proc_setter(
+        MockGetMSTime, MockRandom, MockGetHostName);
+    EXPECT_EQ(OK, CreateHandler(url));
+    EXPECT_EQ(OK, GetGenerateAuthTokenResult());
+    EXPECT_EQ(HttpAuth::AUTHORIZATION_RESULT_ACCEPT,
+              HandleAnotherChallenge(CreateNtlmAuthHeader(challenge_msg)));
+
+    std::string token;
+    int rv = GenerateAuthToken(&token);
+    if (rv == OK && decoded_authenticate_msg != nullptr) {
+      EXPECT_TRUE(DecodeChallenge(token, decoded_authenticate_msg));
+    }
+    return rv;
+  }
+
+  // Verifies that `decoded_msg` is a Type 3 Authenticate message formatted as
+  // NTLMv1 (64-byte V1 header and 24-byte LM/NTLM response fields).
+  void ExpectNtlmV1AuthenticateMessage(base::span<const uint8_t> decoded_msg) {
+    ntlm::NtlmBufferReader reader(decoded_msg);
+    ASSERT_TRUE(reader.MatchMessageHeader(ntlm::MessageType::kAuthenticate));
+    ntlm::SecurityBuffer lm_sec_buf;
+    ntlm::SecurityBuffer ntlm_sec_buf;
+    ASSERT_TRUE(reader.ReadSecurityBuffer(&lm_sec_buf));
+    ASSERT_TRUE(reader.ReadSecurityBuffer(&ntlm_sec_buf));
+    EXPECT_EQ(ntlm::kAuthenticateHeaderLenV1, lm_sec_buf.offset);
+    EXPECT_EQ(ntlm::kResponseLenV1, lm_sec_buf.length);
+    EXPECT_EQ(ntlm::kResponseLenV1, ntlm_sec_buf.length);
+  }
+
+  // Verifies that `decoded_msg` is a Type 3 Authenticate message formatted as
+  // NTLMv2 (88-byte V2 header with MIC, zeroed 24-byte LM response, and
+  // >24-byte NTLMv2 response).
+  void ExpectNtlmV2AuthenticateMessage(base::span<const uint8_t> decoded_msg) {
+    ntlm::NtlmBufferReader reader(decoded_msg);
+    ASSERT_TRUE(reader.MatchMessageHeader(ntlm::MessageType::kAuthenticate));
+    ntlm::SecurityBuffer lm_sec_buf;
+    ntlm::SecurityBuffer ntlm_sec_buf;
+    ASSERT_TRUE(reader.ReadSecurityBuffer(&lm_sec_buf));
+    ASSERT_TRUE(reader.ReadSecurityBuffer(&ntlm_sec_buf));
+    EXPECT_EQ(ntlm::kAuthenticateHeaderLenV2, lm_sec_buf.offset);
+    EXPECT_EQ(ntlm::kResponseLenV1, lm_sec_buf.length);
+    ntlm::NtlmBufferReader lm_reader;
+    ASSERT_TRUE(reader.ReadPayloadAsBufferReader(lm_sec_buf, &lm_reader));
+    EXPECT_TRUE(lm_reader.MatchZeros(ntlm::kResponseLenV1));
+    EXPECT_GT(ntlm_sec_buf.length, ntlm::kResponseLenV1);
+  }
+
+  void ExpectNtlmV1OverrideNetLogCount(const RecordingNetLogObserver& observer,
+                                       size_t expected_count) {
+    EXPECT_EQ(
+        expected_count,
+        observer
+            .GetEntriesWithType(NetLogEventType::AUTH_NTLM_V1_DISABLED_OVERRIDE)
+            .size());
   }
 
   std::string CreateNtlmAuthHeader(base::span<const uint8_t> buffer) {
@@ -172,26 +246,111 @@ TEST_F(HttpAuthHandlerNtlmPortableTest, CantChangeSchemeMidway) {
             HandleAnotherChallenge("Negotiate SSdtIG5vdCBhIHJlYWwgdG9rZW4h"));
 }
 
+// Verifies that with kDisableNtlmV1 disabled and NtlmV2Enabled=false, a full
+// NTLMv1 challenge produces the exact MS-NLMP spec NTLMv1 response without
+// emitting an override NetLog event.
 TEST_F(HttpAuthHandlerNtlmPortableTest, NtlmV1AuthenticationSuccess) {
-  HttpAuthNtlmMechanism::ScopedProcSetter proc_setter(MockGetMSTime, MockRandom,
-                                                      MockGetHostName);
-  ASSERT_EQ(OK, CreateHandler());
-  ASSERT_EQ(OK, GetGenerateAuthTokenResult());
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(features::kDisableNtlmV1);
 
-  std::string token;
-  ASSERT_EQ(HttpAuth::AUTHORIZATION_RESULT_ACCEPT,
-            HandleAnotherChallenge(
-                CreateNtlmAuthHeader(ntlm::test::kChallengeMsgV1)));
-  ASSERT_EQ(OK, GenerateAuthToken(&token));
-
-  // Validate the authenticate message
+  RecordingNetLogObserver net_log_observer;
   std::string decoded;
-  ASSERT_TRUE(DecodeChallenge(token, &decoded));
+  ASSERT_EQ(OK, CompleteNtlmHandshake(ntlm::test::kChallengeMsgV1, &decoded));
+
   ASSERT_EQ(std::size(ntlm::test::kExpectedAuthenticateMsgSpecResponseV1),
             decoded.size());
   ASSERT_EQ(
       base::as_byte_span(decoded),
       base::as_byte_span(ntlm::test::kExpectedAuthenticateMsgSpecResponseV1));
+  ExpectNtlmV1OverrideNetLogCount(net_log_observer, 0u);
+}
+
+// Verifies that with kDisableNtlmV1 disabled, a minimal 32-byte NTLMv1-only
+// challenge still succeeds with an NTLMv1 Authenticate response.
+TEST_F(HttpAuthHandlerNtlmPortableTest,
+       NtlmV1MinimalChallengeSuccessWhenFlagDisabled) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndDisableFeature(features::kDisableNtlmV1);
+
+  RecordingNetLogObserver net_log_observer;
+  std::string decoded;
+  ASSERT_EQ(OK,
+            CompleteNtlmHandshake(base::span(ntlm::test::kMinChallengeMessage)
+                                      .first<ntlm::kMinChallengeHeaderLen>(),
+                                  &decoded));
+
+  ExpectNtlmV1AuthenticateMessage(base::as_byte_span(decoded));
+  ExpectNtlmV1OverrideNetLogCount(net_log_observer, 0u);
+}
+
+// Verifies that enabling kDisableNtlmV1 rejects a minimal 32-byte NTLMv1
+// challenge because forcing NTLMv2 requires the 8 reserved header bytes.
+TEST_F(HttpAuthHandlerNtlmPortableTest,
+       NtlmV1DisabledRejectsMinimalV1Challenge) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kDisableNtlmV1);
+
+  RecordingNetLogObserver net_log_observer;
+  EXPECT_EQ(ERR_UNEXPECTED,
+            CompleteNtlmHandshake(base::span(ntlm::test::kMinChallengeMessage)
+                                      .first<ntlm::kMinChallengeHeaderLen>(),
+                                  /*decoded_authenticate_msg=*/nullptr));
+  ExpectNtlmV1OverrideNetLogCount(net_log_observer, 1u);
+}
+
+// Verifies that enabling kDisableNtlmV1 forces an NTLMv2 response even when the
+// preference sets NtlmV2Enabled=false and the server sends a V1-style
+// challenge.
+TEST_F(HttpAuthHandlerNtlmPortableTest,
+       NtlmV1DisabledForcesNtlmV2ForV1Challenge) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kDisableNtlmV1);
+
+  RecordingNetLogObserver net_log_observer;
+  std::string decoded;
+  ASSERT_EQ(OK, CompleteNtlmHandshake(ntlm::test::kChallengeMsgV1, &decoded));
+
+  EXPECT_NE(
+      base::as_byte_span(decoded),
+      base::as_byte_span(ntlm::test::kExpectedAuthenticateMsgSpecResponseV1));
+  ExpectNtlmV2AuthenticateMessage(base::as_byte_span(decoded));
+  ExpectNtlmV1OverrideNetLogCount(net_log_observer, 1u);
+}
+
+// Verifies that enabling kDisableNtlmV1 overrides NtlmV2Enabled=false to
+// produce the exact MS-NLMP spec NTLMv2 response and logs the override event.
+TEST_F(HttpAuthHandlerNtlmPortableTest,
+       NtlmV1DisabledForcesNtlmV2ForV2Challenge) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kDisableNtlmV1);
+
+  RecordingNetLogObserver net_log_observer;
+  std::string decoded;
+  ASSERT_EQ(OK, CompleteNtlmHandshake(ntlm::test::kChallengeMsgFromSpecV2,
+                                      &decoded, GURL("https://server")));
+
+  ASSERT_EQ(
+      std::size(ntlm::test::kExpectedAuthenticateMsgEmptyChannelBindingsV2),
+      decoded.size());
+  EXPECT_EQ(base::as_byte_span(decoded),
+            base::as_byte_span(
+                ntlm::test::kExpectedAuthenticateMsgEmptyChannelBindingsV2));
+  ExpectNtlmV1OverrideNetLogCount(net_log_observer, 1u);
+}
+
+// Verifies that when NtlmV2Enabled is already true, enabling kDisableNtlmV1
+// succeeds with NTLMv2 without emitting an override NetLog event.
+TEST_F(HttpAuthHandlerNtlmPortableTest,
+       NtlmV1DisabledDoesNotLogOverrideWhenNtlmV2Enabled) {
+  base::test::ScopedFeatureList scoped_feature_list(features::kDisableNtlmV1);
+  http_auth_preferences().set_ntlm_v2_enabled(true);
+
+  RecordingNetLogObserver net_log_observer;
+  std::string decoded;
+  ASSERT_EQ(OK, CompleteNtlmHandshake(ntlm::test::kChallengeMsgFromSpecV2,
+                                      &decoded, GURL("https://server")));
+
+  EXPECT_EQ(base::as_byte_span(decoded),
+            base::as_byte_span(
+                ntlm::test::kExpectedAuthenticateMsgEmptyChannelBindingsV2));
+  ExpectNtlmV1OverrideNetLogCount(net_log_observer, 0u);
 }
 
 }  // namespace net

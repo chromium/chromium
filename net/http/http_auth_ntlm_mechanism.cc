@@ -8,16 +8,20 @@
 
 #include "base/base64.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/logging.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
+#include "net/base/features.h"
 #include "net/base/net_errors.h"
 #include "net/base/network_interfaces.h"
 #include "net/http/http_auth_challenge_tokenizer.h"
 #include "net/http/http_auth_multi_round_parse.h"
 #include "net/http/http_auth_preferences.h"
 #include "net/http/http_auth_scheme.h"
+#include "net/log/net_log_event_type.h"
+#include "net/log/net_log_with_source.h"
 
 namespace net {
 
@@ -79,9 +83,15 @@ HttpAuthNtlmMechanism::ScopedProcSetter::~ScopedProcSetter() {
 
 HttpAuthNtlmMechanism::HttpAuthNtlmMechanism(
     const HttpAuthPreferences* http_auth_preferences)
-    : ntlm_client_(ntlm::NtlmFeatures(
-          http_auth_preferences ? http_auth_preferences->NtlmV2Enabled()
-                                : true)) {}
+    : HttpAuthNtlmMechanism(!http_auth_preferences ||
+                            http_auth_preferences->NtlmV2Enabled()) {}
+
+HttpAuthNtlmMechanism::HttpAuthNtlmMechanism(bool ntlm_v2_pref_enabled)
+    : ntlm_v1_disabled_override_(
+          !ntlm_v2_pref_enabled &&
+          base::FeatureList::IsEnabled(features::kDisableNtlmV1)),
+      ntlm_client_(ntlm::NtlmFeatures(ntlm_v2_pref_enabled ||
+                                      ntlm_v1_disabled_override_)) {}
 
 HttpAuthNtlmMechanism::~HttpAuthNtlmMechanism() = default;
 
@@ -151,6 +161,10 @@ int HttpAuthNtlmMechanism::GenerateAuthToken(
 
   uint8_t client_challenge[8];
   g_generate_random_proc(base::span<uint8_t>(client_challenge));
+
+  if (ntlm_v1_disabled_override_) {
+    net_log.AddEvent(NetLogEventType::AUTH_NTLM_V1_DISABLED_OVERRIDE);
+  }
 
   auto next_token = ntlm_client_.GenerateAuthenticateMessage(
       domain, user, credentials->password(), hostname, channel_bindings, spn,

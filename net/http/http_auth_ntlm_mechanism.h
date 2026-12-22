@@ -69,6 +69,12 @@ class NET_EXPORT_PRIVATE HttpAuthNtlmMechanism : public HttpAuthMechanism {
   void SetDelegation(HttpAuth::DelegationType delegation_type) override;
 
  private:
+  explicit HttpAuthNtlmMechanism(bool ntlm_v2_pref_enabled);
+
+  // True when `features::kDisableNtlmV1` overrode `NtlmV2Enabled() == false`
+  // to force NTLMv2.
+  const bool ntlm_v1_disabled_override_;
+
   ntlm::NtlmClient ntlm_client_;
 
   // Decoded authentication token that the server returned as part of an NTLM
