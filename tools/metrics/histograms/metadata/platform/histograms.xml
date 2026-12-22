@@ -817,8 +817,8 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Platform.FlexCpuIsaLevel" enum="FlexCpuIsaLevel"
-    expires_after="2026-12-27">
-  <owner>nicholasbishop@google.com</owner>
+    expires_after="2028-01-17">
+  <owner>tbrandston@google.com</owner>
   <owner>chromeos-flex-eng@google.com</owner>
   <summary>
     ChromeOS Flex runs on a wide range of x86-64 CPUs. This metric categorizes
@@ -966,8 +966,8 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Platform.FlexUefiCapsuleUpdateResult"
-    enum="FlexFwupdUpdateResult" expires_after="2027-01-17">
-  <owner>andrebraga@google.com</owner>
+    enum="FlexFwupdUpdateResult" expires_after="2028-01-17">
+  <owner>tbrandston@google.com</owner>
   <owner>chromeos-flex-eng@google.com</owner>
   <summary>
     The result of each `uefi_plugin` update on Flex devices.
