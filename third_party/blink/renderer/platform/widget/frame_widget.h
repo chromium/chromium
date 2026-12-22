@@ -384,11 +384,12 @@ class PLATFORM_EXPORT FrameWidget {
   virtual AnimationFrameTimingInfo* RecordRenderingUpdateEndTime(
       base::TimeTicks) = 0;
 
-  // Render start time for the active unpaused, non-nested BeginMainFrame
-  // rendering update, or null when context-paused or outside a real
-  // post-animate lifecycle update (e.g. while BeginMainFrame is on the stack
-  // or during synchronous non-BeginMainFrame paints).
-  virtual base::TimeTicks CurrentRenderStartTime() const = 0;
+  // Style-and-layout start time for the active unpaused, non-nested
+  // BeginMainFrame UpdateLifecycle(kAll), matching LoAF styleAndLayoutStart,
+  // or null when context-paused or outside a real post-animate full lifecycle
+  // update (e.g. while BeginMainFrame is on the stack or during synchronous
+  // non-BeginMainFrame paints).
+  virtual base::TimeTicks CurrentStyleAndLayoutStartTime() const = 0;
 
   // Most recent non-zero BeginFrameId::source_id observed by an unpaused,
   // non-nested BeginMainFrame, or 0 if none has been observed yet.

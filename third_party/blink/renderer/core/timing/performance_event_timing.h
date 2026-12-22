@@ -77,9 +77,11 @@ class CORE_EXPORT PerformanceEventTiming final : public PerformanceEntry {
     // when fallback time is used.  Some events might still have a next paint.
     base::TimeTicks fallback_time;
 
-    // The render start time.
-    // Only not null for event timings that have a next paint.
-    base::TimeTicks render_start_time;
+    // The frame's style-and-layout start time (captured at the start of
+    // WebFrameWidgetImpl::UpdateLifecycle(kAll), matching LoAF
+    // styleAndLayoutStart). Only available for event timings that need next
+    // paint.
+    base::TimeTicks style_and_layout_start_time;
 
     // Keycode for the event. If the event is not a keyboard event, the keycode
     // wouldn't be set.

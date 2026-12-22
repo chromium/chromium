@@ -83,14 +83,19 @@ chromium-metrics-reviews@google.com.
 
 <variants name="PerAnimationFrameInteractionType">
   <variant name="All"
-      summary="all animation frames overlapping with any interaction type"/>
+      summary="all frame groups overlapping with any interaction type"/>
   <variant name="Both"
-      summary="animation frames overlapping with BOTH keyboard and pointer
+      summary="frame groups overlapping with BOTH keyboard and pointer
                interactions"/>
   <variant name="Keyboard"
-      summary="animation frames overlapping a keyboard interaction"/>
+      summary="frame groups overlapping a keyboard interaction"/>
+  <variant name="Navigation"
+      summary="frame groups overlapping only a navigation interaction
+               (navigate, popstate, or hashchange), without keyboard or
+               pointer interactions (recorded even when NavigationEventTiming
+               is disabled)"/>
   <variant name="TapOrClick"
-      summary="animation frames overlapping a pointer interaction (taps or
+      summary="frame groups overlapping a pointer interaction (taps or
                clicks)"/>
 </variants>
 
@@ -110,6 +115,18 @@ chromium-metrics-reviews@google.com.
   <variant name="TextTrack" summary="Text Track"/>
   <variant name="Video" summary="Video"/>
   <variant name="XSLStyleSheet" summary="XSL Style Sheet"/>
+</variants>
+
+<variants name="ResponsivenessInputDelaySubpart">
+  <variant name="InputDelay"
+      summary="total input delay from the first event creation time
+               (timeStamp) to when it started processing"/>
+  <variant name="InputDelay.CreationToQueueTime"
+      summary="duration from the first event creation time (timeStamp) to
+               when it was queued on the main thread"/>
+  <variant name="InputDelay.QueueToProcessingStartTime"
+      summary="duration from when the first event was queued on the main
+               thread to when it started processing"/>
 </variants>
 
 <variants name="ScreenOrientation">
@@ -4207,7 +4224,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram
-    name="Blink.Responsiveness.PerAnimationFrame.CommitToPresentationTime.{PerAnimationFrameInteractionType}"
+    name="Blink.Responsiveness.PerAnimationFrame.{Subpart}.{PerAnimationFrameInteractionType}"
     units="ms" expires_after="2027-05-10">
   <owner>sullivan@chromium.org</owner>
   <owner>mmocny@chromium.org</owner>
@@ -4216,288 +4233,50 @@ chromium-metrics-reviews@google.com.
   <improvement direction="LOWER_IS_BETTER"/>
   <summary>
     Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
+    the phases and sub-parts (aka breakdowns) of Interactions that produced a
+    presented animation frame. Reported per Animation Frame which includes at
+    least one Event Timing which is a part of an interaction (as in INP). All
+    subparts are based on Event Timing API measurements (and so, do not include
+    continuous events, like scrolling).
 
-    This subpart represents the duration from the time when commit stage of
-    rendering completes to when the browser presents the next frame with the
-    changes caused by the last event.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.EventCreationTimeToEventQueueTime.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the duration from the first event creation time
-    (timeStamp) to when it was queued on the main thread.
+    This metric measures {Subpart}.
 
     The metric is reported for {PerAnimationFrameInteractionType}.
   </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.EventCreationTimeToProcessingStart.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the duration from the first event creation time
-    (timeStamp) to when it was processed on the main thread. Traditionally, also
-    referred to as Input Delay.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.EventCreationToLastProcessingEnd.NoFramePresented.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the total duration when no frame is presented, which
-    is from the time when the first event is created to when the last event
-    finishes processing. To get the total duration when a frame is presented,
-    use Blink.Responsiveness.PerAnimationFrame.EventCreationToPresentationTime.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.EventCreationToPresentationTime.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the total duration between when the event is created
-    until it is presented, which is the entire interaction duration.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.EventQueueTimeToCommit.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the total duration between when the event is queued
-    on the main thread until commit, which is the duration on the main thread.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.EventQueueTimeToProcessingStart.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the duration from the time when the first event was
-    queued on the main thread to when it was processed.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.FirstProcessingStartToLastProcessingEnd.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the duration from the time when the first event
-    starts processing on the main thread to when the last event finishes
-    processing.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.ProcessingEndToPresentationTime.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the duration from the time when the last event
-    finishes processing on the main thread to when the browser presents the next
-    frame with the changes caused by this event. Traditionally, also referred to
-    as Presentation Delay.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.ProcessingEndToRenderStartTime.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the duration from the time when the last event
-    finishes processing on the main thread to when the rendering starts.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.RenderStartTimeToCommitTime.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the duration from the time when the rendering starts
-    to when commit stage of rendering completes.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
-  <token key="PerAnimationFrameInteractionType"
-      variants="PerAnimationFrameInteractionType"/>
-</histogram>
-
-<histogram
-    name="Blink.Responsiveness.PerAnimationFrame.TotalUnaccountedEventProcessingTime.{PerAnimationFrameInteractionType}"
-    units="ms" expires_after="2027-05-10">
-  <owner>sullivan@chromium.org</owner>
-  <owner>mmocny@chromium.org</owner>
-  <owner>speed-metrics-dev@chromium.org</owner>
-  <owner>chrome-analysis-team@google.com</owner>
-  <improvement direction="LOWER_IS_BETTER"/>
-  <summary>
-    Blink.Responsiveness.PerAnimationFrame.* is a family of metrics representing
-    the sub-parts (aka breakdowns) of Interactions. Reported per Animation Frame
-    which includes at least one Event Timing which is a part of an interaction
-    (as in INP). All subparts are based on Event Timing API measurements (and
-    so, do not include continuous events, like scrolling).
-
-    This subpart represents the total unaccounted duration (idle time) within
-    the processing time range which is from the time when the first event starts
-    processing on the main thread to when the last event finishes processing.
-
-    The metric is reported for {PerAnimationFrameInteractionType}.
-  </summary>
+  <token key="Subpart" variants="ResponsivenessInputDelaySubpart">
+    <variant name="MainThreadWork"
+        summary="total main thread work duration from when the first event
+                 started processing to the frame's paintTime (recorded before
+                 paint, matching PaintTiming and LoAF renderEnd)"/>
+    <variant name="MainThreadWork.EventProcessingDuration"
+        summary="total non-overlapping event processing duration on the main
+                 thread across all events in the animation frame (both before
+                 and inside style and layout)"/>
+    <variant name="MainThreadWork.StyleAndLayoutDuration"
+        summary="duration from when style and layout starts (UpdateLifecycle,
+                 matching LoAF styleAndLayoutStart and excluding pre-layout
+                 callbacks such as rAF, scroll, and resize) to the frame's
+                 paintTime (recorded before paint, matching PaintTiming and
+                 LoAF renderEnd), including pre-paint and post-layout
+                 observer work and discounting any event processing duration
+                 that occurred inside that span (e.g. events fired from
+                 post-layout observer callbacks). When all events in the
+                 frame start after style and layout begins, the start is
+                 clamped up to the first event's processing start (leaving
+                 UnaccountedDuration at 0)"/>
+    <variant name="MainThreadWork.UnaccountedDuration"
+        summary="total unaccounted main-thread duration (idle, other
+                 non-event tasks, and pre-layout rendering callbacks such as
+                 rAF, scroll, and resize) between when the first event starts
+                 processing and when style and layout starts, discounting any
+                 event processing duration before style and layout starts"/>
+    <variant name="PresentationDelay"
+        summary="duration from the frame's paintTime (recorded before
+                 main-thread paint, matching PaintTiming and LoAF renderEnd,
+                 so main-thread paint and commit are included here) to when
+                 the browser presents the next frame with the changes caused
+                 by the events in the frame"/>
+  </token>
   <token key="PerAnimationFrameInteractionType"
       variants="PerAnimationFrameInteractionType"/>
 </histogram>
@@ -4539,6 +4318,48 @@ chromium-metrics-reviews@google.com.
                  pointerdown, pointerup, mousedown, mouseup, and click event
                  is reported."/>
   </token>
+</histogram>
+
+<histogram
+    name="Blink.Responsiveness.WithoutAnimationFrame.{Subpart}.{PerAnimationFrameInteractionType}"
+    units="ms" expires_after="2027-05-10">
+  <owner>sullivan@chromium.org</owner>
+  <owner>mmocny@chromium.org</owner>
+  <owner>speed-metrics-dev@chromium.org</owner>
+  <owner>chrome-analysis-team@google.com</owner>
+  <improvement direction="LOWER_IS_BETTER"/>
+  <summary>
+    Blink.Responsiveness.WithoutAnimationFrame.* is a family of metrics
+    representing the phases and sub-parts (aka breakdowns) of Interactions that
+    did not produce a presented animation frame (e.g., events that did not
+    require a next paint, or frame groups where all entries resolved via a
+    fallback such as a modal dialog, context menu, visibility change, or
+    unexpected frame source). Reported per frame group which includes at least
+    one Event Timing which is a part of an interaction (as in INP); durations
+    run through the last event's processing end rather than fallback_time. All
+    subparts are based on Event Timing API measurements (and so, do not include
+    continuous events, like scrolling).
+
+    This metric measures {Subpart}.
+
+    The metric is reported for {PerAnimationFrameInteractionType}.
+  </summary>
+  <token key="Subpart" variants="ResponsivenessInputDelaySubpart">
+    <variant name="MainThreadWork"
+        summary="total main thread work duration from when the first event
+                 started processing to when the last event finished
+                 processing"/>
+    <variant name="MainThreadWork.EventProcessingDuration"
+        summary="total non-overlapping event processing duration on the main
+                 thread across all events in the group"/>
+    <variant name="MainThreadWork.UnaccountedDuration"
+        summary="total unaccounted main-thread duration (idle or other
+                 non-event tasks) between when the first event starts
+                 processing and when the last event finishes processing,
+                 discounting event processing duration"/>
+  </token>
+  <token key="PerAnimationFrameInteractionType"
+      variants="PerAnimationFrameInteractionType"/>
 </histogram>
 
 <histogram name="Blink.ScanAndPreloadTime.{FrameType}.{IsInitial}" units="ms"

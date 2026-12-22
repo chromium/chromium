@@ -10,8 +10,10 @@
 #include <string_view>
 
 #include "base/check.h"
+#include "base/check_op.h"
 #include "base/containers/span.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
 #include "base/rand_util.h"
 #include "base/strings/strcat.h"
 #include "base/time/time.h"
@@ -22,6 +24,7 @@
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "third_party/blink/public/common/responsiveness_metrics/user_interaction_latency.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/frame/frame.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
@@ -29,6 +32,7 @@
 #include "third_party/blink/renderer/core/timing/performance_event_timing.h"
 #include "third_party/blink/renderer/core/timing/performance_timeline_entry_id_generator.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/traced_value.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/perfetto/include/perfetto/tracing/event_context.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event.h"
@@ -47,67 +51,43 @@ const char kHistogramKeyboard[] = ".Keyboard";
 const char kHistogramTapOrClick[] = ".TapOrClick";
 const char kHistogramMainFrame[] = ".MainFrame";
 
-const char kHistogramEventCreationTimeToProcessingStartPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationTimeToProcessingStart";
-const char kHistogramEventQueueTimeToProcessingStartPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventQueueTimeToProcessingStart";
-const char kHistogramEventCreationTimeToEventQueueTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationTimeToEventQueueTime";
-
-const char
-    kHistogramFirstProcessingStartToLastProcessingEndPerAnimationFrame[] =
-        "Blink.Responsiveness.PerAnimationFrame."
-        "FirstProcessingStartToLastProcessingEnd";
-const char kHistogramTotalUnaccountedEventProcessingTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame."
-    "TotalUnaccountedEventProcessingTime";
-
-const char kHistogramProcessingEndToRenderStartTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.ProcessingEndToRenderStartTime";
-const char kHistogramRenderStartTimeToCommitTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.RenderStartTimeToCommitTime";
-const char kHistogramCommitToPresentationTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.CommitToPresentationTime";
-const char kHistogramProcessingEndToPresentationTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.ProcessingEndToPresentationTime";
-
-const char kHistogramEventQueueTimeToCommitPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventQueueTimeToCommit";
-const char kHistogramEventCreationToPresentationTimePerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationToPresentationTime";
-const char kHistogramEventCreationToLastProcessingEndPerAnimationFrame[] =
-    "Blink.Responsiveness.PerAnimationFrame.EventCreationToLastProcessingEnd."
-    "NoFramePresented";
-
-const char kHistogramBothInteractionTypes[] = ".Both";
-const char kHistogramKeyboardInteractionTypes[] = ".Keyboard";
-const char kHistogramTapOrClickInteractionTypes[] = ".TapOrClick";
-const char kHistogramAllInteractionTypes[] = ".All";
-
 constexpr char kUserInteractionTraceEventCategory[] = "latency";
 
-base::TimeDelta TotalNonOverlappingProcessingDuration(
-    base::span<const Member<PerformanceEventTiming>> range) {
-  base::TimeDelta processing_duration;
-  for (const auto& entry : range) {
-    const auto& reporting_info = *entry->GetEventTimingReportingInfo();
-    if (!reporting_info.is_processing_fully_nested_in_another_event) {
-      processing_duration += reporting_info.processing_end_time -
-                             reporting_info.processing_start_time;
-    }
-  }
-  return processing_duration;
+bool IsNavigationEvent(const AtomicString& event_type) {
+  return event_type == event_type_names::kNavigate ||
+         event_type == event_type_names::kPopstate ||
+         event_type == event_type_names::kHashchange;
 }
 
-void ReportPerAnimationFrameHistograms(std::string_view histogram_name,
-                                       std::string_view histogram_suffix,
-                                       base::TimeDelta sample) {
-  base::UmaHistogramCustomTimes(
-      base::StrCat({histogram_name, histogram_suffix}), sample,
-      base::Milliseconds(1), base::Seconds(60), 50);
-  base::UmaHistogramCustomTimes(
-      base::StrCat({histogram_name, kHistogramAllInteractionTypes}), sample,
-      base::Milliseconds(1), base::Seconds(60), 50);
+// Returns the interaction-type histogram suffix for `frame_entries`, or empty
+// if the frame contains no interactions. Navigation events only produce
+// ".Navigation" when no pointer or keyboard interaction occurred in the same
+// frame (so a click or Enter with a nested navigate stays ".TapOrClick" or
+// ".Keyboard").
+std::string_view GetInteractionTypeSuffix(
+    base::span<const Member<PerformanceEventTiming>> frame_entries) {
+  std::string_view suffix;
+  for (const Member<PerformanceEventTiming>& entry : frame_entries) {
+    if (!entry->IsInteraction()) {
+      continue;
+    }
+    if (IsNavigationEvent(entry->name())) {
+      if (suffix.empty()) {
+        suffix = ".Navigation";
+      }
+      continue;
+    }
+    const std::string_view entry_suffix =
+        entry->InteractionType() == UserInteractionType::kTapOrClick
+            ? kHistogramTapOrClick
+            : kHistogramKeyboard;
+    if (suffix.empty() || suffix == ".Navigation") {
+      suffix = entry_suffix;
+    } else if (suffix != entry_suffix) {
+      return ".Both";
+    }
+  }
+  return suffix;
 }
 
 std::unique_ptr<TracedValue> UserInteractionTraceData(base::TimeDelta duration,
@@ -392,116 +372,121 @@ void ResponsivenessMetrics::EndAnimationFrameTracing(
   }
 }
 
+// Breakdown of an animation frame's interaction timing into 3 phases and their
+// non-overlapping subparts:
+//
+// +---------------------+-----------------------------------+---------------+
+// |     InputDelay      |          MainThreadWork           | Presentation  |
+// |(Creation->ProcStart)|        (ProcStart->Paint)         |    Delay      |
+// +---------+-----------+-----------+-----------+-----------+---------------+
+// |Creation | QueueTo   | Event     | Unaccoun- | StyleAnd  |   (Paint ->   |
+// |ToQueue  | Processing| Processing| ted       | Layout    | Presentation) |
+// |Time     | StartTime | Duration  | Duration  | Duration  |               |
+// +---------+-----------+-----------+-----------+-----------+---------------+
 void ResponsivenessMetrics::ReportAnimationFrameHistograms(
     base::span<const Member<PerformanceEventTiming>> frame_entries) const {
-  bool had_interaction_in_animation_frame = false;
-  bool had_key_interaction = false;
-  bool had_click_tap_interaction = false;
-  for (const auto& entry : frame_entries) {
-    if (entry->GetInteractionIdInfo() !=
-        PerformanceTimelineEntryIdInfo::kNone) {
-      had_interaction_in_animation_frame = true;
-      if (entry->GetEventTimingReportingInfo()->key_code.has_value()) {
-        had_key_interaction = true;
-      }
-      if (entry->GetEventTimingReportingInfo()->pointer_id.has_value()) {
-        had_click_tap_interaction = true;
-      }
-    }
-  }
-
-  // Report INP breakdown metrics into UMA per animation frame.
-  // Input delay breakdown.
-  if (!had_interaction_in_animation_frame) {
+  const std::string_view suffix = GetInteractionTypeSuffix(frame_entries);
+  if (suffix.empty()) {
     return;
   }
 
-  const auto* first_event_reporting_info =
-      frame_entries.front()->GetEventTimingReportingInfo();
-  const auto* last_event_reporting_info =
-      frame_entries.back()->GetEventTimingReportingInfo();
-  const auto& first_event_creation_time =
-      first_event_reporting_info->creation_time;
-  const auto& first_event_enqueued_to_main_thread_time =
-      first_event_reporting_info->enqueued_to_main_thread_time;
-  const auto& first_event_processing_start =
-      first_event_reporting_info->processing_start_time;
-  const auto& last_event_processing_end_time =
-      last_event_reporting_info->processing_end_time;
-  const auto& last_event_render_start_time =
-      last_event_reporting_info->render_start_time;
-  const auto& last_event_paint_time = last_event_reporting_info->paint_time;
-  const auto& last_event_presentation_time =
-      last_event_reporting_info->presentation_time;
-
-  std::string_view histogram_suffix;
-  if (had_click_tap_interaction && had_key_interaction) {
-    histogram_suffix = kHistogramBothInteractionTypes;
-  } else if (had_key_interaction) {
-    histogram_suffix = kHistogramKeyboardInteractionTypes;
-  } else {
-    histogram_suffix = kHistogramTapOrClickInteractionTypes;
+  const PerformanceEventTiming::EventTimingReportingInfo* painted = nullptr;
+  base::TimeTicks last_processing_end;
+  for (const Member<PerformanceEventTiming>& entry : frame_entries) {
+    const auto& info = *entry->GetEventTimingReportingInfo();
+    // All painted entries in a frame share the same frame timestamps. Early
+    // fallbacks (e.g. contextmenu or macOS artificial events) leave them null,
+    // while late fallbacks stamped during presentation resolution (e.g.
+    // kUnexpectedFrameSource or kVisibilityChange) populate presentation_time
+    // before setting fallback_time, so ignore any entry with a fallback.
+    if (!painted && info.fallback_time.is_null() &&
+        !info.presentation_time.is_null() && !info.paint_time.is_null() &&
+        !info.style_and_layout_start_time.is_null()) {
+      painted = &info;
+    }
+    last_processing_end =
+        std::max(last_processing_end, info.processing_end_time);
   }
-  ReportPerAnimationFrameHistograms(
-      kHistogramEventCreationTimeToProcessingStartPerAnimationFrame,
-      histogram_suffix,
-      first_event_processing_start - first_event_creation_time);
-  ReportPerAnimationFrameHistograms(
-      kHistogramEventCreationTimeToEventQueueTimePerAnimationFrame,
-      histogram_suffix,
-      first_event_enqueued_to_main_thread_time - first_event_creation_time);
-  ReportPerAnimationFrameHistograms(
-      kHistogramEventQueueTimeToProcessingStartPerAnimationFrame,
-      histogram_suffix,
-      first_event_processing_start - first_event_enqueued_to_main_thread_time);
 
-  // Event Processing duration breakdown.
-  base::TimeDelta total_processing_duration =
-      last_event_processing_end_time - first_event_processing_start;
-  ReportPerAnimationFrameHistograms(
-      kHistogramFirstProcessingStartToLastProcessingEndPerAnimationFrame,
-      histogram_suffix, total_processing_duration);
+  if (painted) {
+    CHECK_LE(last_processing_end, painted->paint_time,
+             base::NotFatalUntil::M165);
+    // TODO(crbug.com/503309003): Remove this early return once the CHECK_LE
+    // above becomes fatal in M165.
+    if (last_processing_end > painted->paint_time) {
+      return;
+    }
+  }
 
-  base::TimeDelta total_accountable_processing_duration =
-      TotalNonOverlappingProcessingDuration(frame_entries);
-  base::TimeDelta total_unaccountable_processing_duration =
-      total_processing_duration - total_accountable_processing_duration;
-  ReportPerAnimationFrameHistograms(
-      kHistogramTotalUnaccountedEventProcessingTimePerAnimationFrame,
-      histogram_suffix, total_unaccountable_processing_duration);
+  const auto& first = *frame_entries.front()->GetEventTimingReportingInfo();
+  const base::TimeTicks main_thread_end =
+      painted ? painted->paint_time : last_processing_end;
 
-  // Presentation delay breakdown.
-  if (!last_event_presentation_time.is_null() &&
-      !last_event_paint_time.is_null() &&
-      !last_event_render_start_time.is_null()) {
-    ReportPerAnimationFrameHistograms(
-        kHistogramProcessingEndToRenderStartTimePerAnimationFrame,
-        histogram_suffix,
-        last_event_render_start_time - last_event_processing_end_time);
-    ReportPerAnimationFrameHistograms(
-        kHistogramRenderStartTimeToCommitTimePerAnimationFrame,
-        histogram_suffix, last_event_paint_time - last_event_render_start_time);
-    ReportPerAnimationFrameHistograms(
-        kHistogramCommitToPresentationTimePerAnimationFrame, histogram_suffix,
-        last_event_presentation_time - last_event_paint_time);
-    ReportPerAnimationFrameHistograms(
-        kHistogramProcessingEndToPresentationTimePerAnimationFrame,
-        histogram_suffix,
-        last_event_presentation_time - last_event_processing_end_time);
+  // Without a presented paint, fall back to `main_thread_end` so
+  // `style_and_layout` is 0. Otherwise clamp up to
+  // `first.processing_start_time` to handle frames where all events were
+  // dispatched after style and layout started (e.g. events fired from
+  // post-layout observer callbacks such as ResizeObserver before paint timing
+  // is marked).
+  const base::TimeTicks style_and_layout_start =
+      painted ? std::max(painted->style_and_layout_start_time,
+                         first.processing_start_time)
+              : main_thread_end;
 
-    // Overall durations
-    ReportPerAnimationFrameHistograms(
-        kHistogramEventQueueTimeToCommitPerAnimationFrame, histogram_suffix,
-        last_event_paint_time - first_event_enqueued_to_main_thread_time);
-    ReportPerAnimationFrameHistograms(
-        kHistogramEventCreationToPresentationTimePerAnimationFrame,
-        histogram_suffix,
-        last_event_presentation_time - first_event_creation_time);
-  } else {
-    ReportPerAnimationFrameHistograms(
-        kHistogramEventCreationToLastProcessingEndPerAnimationFrame,
-        histogram_suffix,
-        last_event_processing_end_time - first_event_creation_time);
+  base::TimeDelta event_processing;
+  base::TimeDelta event_processing_in_style_and_layout;
+  for (const Member<PerformanceEventTiming>& entry : frame_entries) {
+    const auto& info = *entry->GetEventTimingReportingInfo();
+    if (info.is_processing_fully_nested_in_another_event) {
+      continue;
+    }
+    event_processing += info.processing_end_time - info.processing_start_time;
+    if (info.processing_end_time > style_and_layout_start) {
+      CHECK_GE(info.processing_start_time, style_and_layout_start,
+               base::NotFatalUntil::M165);
+      event_processing_in_style_and_layout +=
+          info.processing_end_time -
+          std::max(info.processing_start_time, style_and_layout_start);
+    }
+  }
+
+  const base::TimeDelta main_thread_work =
+      main_thread_end - first.processing_start_time;
+  const base::TimeDelta style_and_layout =
+      (main_thread_end - style_and_layout_start) -
+      event_processing_in_style_and_layout;
+  const base::TimeDelta unaccounted =
+      main_thread_work - event_processing - style_and_layout;
+
+  const std::string_view prefix =
+      painted ? "Blink.Responsiveness.PerAnimationFrame."
+              : "Blink.Responsiveness.WithoutAnimationFrame.";
+  auto record = [&](std::string_view subpart, base::TimeDelta sample) {
+    for (std::string_view type_suffix : {suffix, std::string_view(".All")}) {
+      base::UmaHistogramCustomTimes(
+          base::StrCat({prefix, subpart, type_suffix}), sample,
+          base::Milliseconds(1), base::Seconds(60), 50);
+    }
+  };
+
+  // TODO(crbug.com/387431332): creation_time is not yet guaranteed monotonic
+  // relative to enqueued_to_main_thread_time across platforms.
+  // enqueued_to_main_thread_time is already clamped to processing_start_time in
+  // EventTiming::OnProcessingStart, and style_and_layout_start_time is captured
+  // at the start of UpdateLifecycle(kAll) before paint_time.
+  record("InputDelay", first.processing_start_time - first.creation_time);
+  record("InputDelay.CreationToQueueTime",
+         first.enqueued_to_main_thread_time - first.creation_time);
+  record("InputDelay.QueueToProcessingStartTime",
+         first.processing_start_time - first.enqueued_to_main_thread_time);
+
+  record("MainThreadWork", main_thread_work);
+  record("MainThreadWork.EventProcessingDuration", event_processing);
+  record("MainThreadWork.UnaccountedDuration", unaccounted);
+  if (painted) {
+    record("MainThreadWork.StyleAndLayoutDuration", style_and_layout);
+    record("PresentationDelay",
+           painted->presentation_time - painted->paint_time);
   }
 }
 

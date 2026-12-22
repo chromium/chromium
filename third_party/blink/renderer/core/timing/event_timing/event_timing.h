@@ -164,7 +164,7 @@ class CORE_EXPORT EventTiming final : public GarbageCollected<EventTiming> {
   PerformanceEventTiming* OnProcessingStart(const Event& event);
   void OnProcessingEnd(PerformanceEventTiming* entry, const Event& event);
 
-  void OnPaintFinished(base::TimeTicks render_start_time,
+  void OnPaintFinished(base::TimeTicks style_and_layout_start_time,
                        base::TimeTicks paint_time);
 
   void OnPageHidden(base::TimeTicks visibility_change_timestamp);

@@ -2016,8 +2016,8 @@ AnimationFrameTimingInfo* WebFrameWidgetImpl::RecordRenderingUpdateEndTime(
       *LocalRootImpl()->GetFrame()->DomWindow(), rendering_update_time);
 }
 
-base::TimeTicks WebFrameWidgetImpl::CurrentRenderStartTime() const {
-  return ShouldRecordRenderingUpdate() ? current_render_start_time_
+base::TimeTicks WebFrameWidgetImpl::CurrentStyleAndLayoutStartTime() const {
+  return ShouldRecordRenderingUpdate() ? current_style_and_layout_start_time_
                                        : base::TimeTicks();
 }
 
@@ -2051,7 +2051,7 @@ void WebFrameWidgetImpl::DidBeginMainFrame() {
   CHECK(local_root_frame);
 
   if (ShouldRecordRenderingUpdate()) {
-    current_render_start_time_ = base::TimeTicks();
+    has_active_begin_main_frame_ = false;
     if (animation_frame_timing_monitor_) {
       animation_frame_timing_monitor_->DidBeginMainFrame();
     }
@@ -2073,10 +2073,15 @@ void WebFrameWidgetImpl::UpdateLifecycle(WebLifecycleUpdate requested_update,
     return;
   }
 
-  const bool should_record_rendering_update = ShouldRecordRenderingUpdate();
-  if (requested_update == WebLifecycleUpdate::kAll &&
-      animation_frame_timing_monitor_ && should_record_rendering_update) {
-    animation_frame_timing_monitor_->WillPerformStyleAndLayoutCalculation();
+  const bool should_record_lifecycle_update =
+      requested_update == WebLifecycleUpdate::kAll &&
+      has_active_begin_main_frame_ && ShouldRecordRenderingUpdate();
+  if (should_record_lifecycle_update) {
+    current_style_and_layout_start_time_ = base::TimeTicks::Now();
+    if (animation_frame_timing_monitor_) {
+      animation_frame_timing_monitor_->WillPerformStyleAndLayoutCalculation(
+          current_style_and_layout_start_time_);
+    }
   }
 
   GetPage()->UpdateLifecycle(*LocalRootImpl()->GetFrame(), requested_update,
@@ -2085,8 +2090,9 @@ void WebFrameWidgetImpl::UpdateLifecycle(WebLifecycleUpdate requested_update,
     return;
   }
 
-  if (should_record_rendering_update) {
-    current_render_start_time_ = base::TimeTicks();
+  if (should_record_lifecycle_update) {
+    has_active_begin_main_frame_ = false;
+    current_style_and_layout_start_time_ = base::TimeTicks();
   }
 
   UpdatePointerLockInputState();
@@ -3369,13 +3375,13 @@ void WebFrameWidgetImpl::BeginMainFrame(const viz::BeginFrameArgs& args) {
   LocalDOMWindow& local_root_window =
       CHECK_DEREF(LocalRootImpl()->GetFrame()->DomWindow());
   if (should_record_rendering_update) {
-    current_render_start_time_ = base::TimeTicks::Now();
+    has_active_begin_main_frame_ = true;
     if (args.frame_id.source_id != 0) {
       last_begin_main_frame_source_id_ = args.frame_id.source_id;
     }
     if (animation_frame_timing_monitor_) {
       animation_frame_timing_monitor_->BeginMainFrame(
-          local_root_window, args.frame_id, current_render_start_time_);
+          local_root_window, args.frame_id, base::TimeTicks::Now());
     }
   }
 

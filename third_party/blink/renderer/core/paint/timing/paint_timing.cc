@@ -1007,10 +1007,11 @@ void PaintTiming::NotifyPaintFinished() {
   // TODO(crbug.com/567919259): Move the paused-context and real BeginMainFrame
   // guards upstream for all PaintTiming clients.
   if (FrameWidget* widget = GetFrame()->GetWidgetForLocalRoot()) {
-    if (base::TimeTicks render_start_time = widget->CurrentRenderStartTime();
-        !render_start_time.is_null()) {
+    if (base::TimeTicks style_and_layout_start_time =
+            widget->CurrentStyleAndLayoutStartTime();
+        !style_and_layout_start_time.is_null()) {
       EventTiming::From(window).OnPaintFinished(
-          render_start_time, last_rendering_update_end_time_);
+          style_and_layout_start_time, last_rendering_update_end_time_);
     }
   }
   paint_timing_detector_->NotifyPaintFinished();

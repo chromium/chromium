@@ -480,21 +480,21 @@ TEST_F(AnimationFrameTimingMonitorTest,
     ScopedPagePauser pauser(window.GetIsolate());
     ASSERT_TRUE(window.IsContextPaused());
     widget.BeginMainFrame(nested_args);
-    EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+    EXPECT_TRUE(widget.CurrentStyleAndLayoutStartTime().is_null());
     widget.UpdateLifecycle(WebLifecycleUpdate::kAll,
                            DocumentUpdateReason::kTest);
     EXPECT_EQ(widget.RecordRenderingUpdateEndTime(base::TimeTicks::Now()),
               nullptr);
     static_cast<WidgetBaseClient&>(widget).DidBeginMainFrame();
   }
-  EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+  EXPECT_TRUE(widget.CurrentStyleAndLayoutStartTime().is_null());
   EXPECT_NE(widget.LastBeginMainFrameSourceId(),
             nested_args.frame_id.source_id);
 
   const base::TimeTicks before_outer_bmf = base::TimeTicks::Now();
   widget.BeginMainFrame(outer_args);
   const base::TimeTicks after_outer_bmf = base::TimeTicks::Now();
-  EXPECT_FALSE(widget.CurrentRenderStartTime().is_null());
+  EXPECT_TRUE(widget.CurrentStyleAndLayoutStartTime().is_null());
   EXPECT_EQ(widget.LastBeginMainFrameSourceId(), outer_args.frame_id.source_id);
 
   // Paused nested rendering while already in kRenderingFrame must neither
@@ -502,7 +502,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
   {
     ScopedPagePauser pauser(window.GetIsolate());
     ASSERT_TRUE(window.IsContextPaused());
-    EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+    EXPECT_TRUE(widget.CurrentStyleAndLayoutStartTime().is_null());
     widget.BeginMainFrame(nested_args);
     widget.UpdateLifecycle(WebLifecycleUpdate::kAll,
                            DocumentUpdateReason::kTest);
@@ -511,7 +511,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
     static_cast<WidgetBaseClient&>(widget).DidBeginMainFrame();
   }
 
-  EXPECT_FALSE(widget.CurrentRenderStartTime().is_null());
+  EXPECT_TRUE(widget.CurrentStyleAndLayoutStartTime().is_null());
   EXPECT_EQ(widget.LastBeginMainFrameSourceId(), outer_args.frame_id.source_id);
 
   const base::TimeTicks end_time = base::TimeTicks::Now();
@@ -521,7 +521,6 @@ TEST_F(AnimationFrameTimingMonitorTest,
   ASSERT_NE(info, nullptr);
   EXPECT_EQ(info->FrameStartTime(), t0);
   EXPECT_EQ(info->BeginFrameId(), outer_args.frame_id);
-  EXPECT_EQ(info->RenderStartTime(), widget.CurrentRenderStartTime());
   EXPECT_GE(info->RenderStartTime(), before_outer_bmf);
   EXPECT_LE(info->RenderStartTime(), after_outer_bmf);
   EXPECT_TRUE(info->StyleAndLayoutStartTime().is_null());
@@ -529,7 +528,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
   EXPECT_THAT(info->TaskIntervals(), testing::Contains(TimingInterval(t0, t1)));
 
   static_cast<WidgetBaseClient&>(widget).DidBeginMainFrame();
-  EXPECT_TRUE(widget.CurrentRenderStartTime().is_null());
+  EXPECT_TRUE(widget.CurrentStyleAndLayoutStartTime().is_null());
 }
 
 TEST_F(AnimationFrameTimingMonitorTest,
@@ -559,7 +558,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
                                      /*frame=*/nullptr);
 
   // Stray non-BeginMainFrame lifecycle work must now be ignored.
-  monitor->WillPerformStyleAndLayoutCalculation();
+  monitor->WillPerformStyleAndLayoutCalculation(base::TimeTicks::Now());
   EXPECT_EQ(
       monitor->RecordRenderingUpdateEndTime(window, base::TimeTicks::Now()),
       nullptr);
@@ -612,7 +611,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
         // Calling BeginMainFrame first also confirms its AutoReset restores
         // in_begin_main_frame_ to true for the subsequent calls.
         widget->BeginMainFrame(nested_args);
-        EXPECT_TRUE(widget->CurrentRenderStartTime().is_null());
+        EXPECT_TRUE(widget->CurrentStyleAndLayoutStartTime().is_null());
         widget->UpdateLifecycle(WebLifecycleUpdate::kAll,
                                 DocumentUpdateReason::kTest);
         EXPECT_EQ(widget->RecordRenderingUpdateEndTime(base::TimeTicks::Now() +
@@ -625,7 +624,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
 
   GetWebFrameWidget().BeginMainFrame(outer_args);
   ASSERT_TRUE(nested_callback_ran);
-  EXPECT_FALSE(GetWebFrameWidget().CurrentRenderStartTime().is_null());
+  EXPECT_TRUE(GetWebFrameWidget().CurrentStyleAndLayoutStartTime().is_null());
   EXPECT_EQ(GetWebFrameWidget().LastBeginMainFrameSourceId(),
             outer_args.frame_id.source_id);
 
@@ -640,7 +639,7 @@ TEST_F(AnimationFrameTimingMonitorTest,
   EXPECT_EQ(info->RenderEndTime(), end_time);
 
   static_cast<WidgetBaseClient&>(GetWebFrameWidget()).DidBeginMainFrame();
-  EXPECT_TRUE(GetWebFrameWidget().CurrentRenderStartTime().is_null());
+  EXPECT_TRUE(GetWebFrameWidget().CurrentStyleAndLayoutStartTime().is_null());
 }
 
 }  // namespace blink

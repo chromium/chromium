@@ -74,7 +74,8 @@ class CORE_EXPORT AnimationFrameTimingMonitor final
                       viz::BeginFrameId frame_id,
                       base::TimeTicks render_start_time);
   void DidBeginMainFrame();
-  void WillPerformStyleAndLayoutCalculation();
+  void WillPerformStyleAndLayoutCalculation(
+      base::TimeTicks style_and_layout_start_time);
   AnimationFrameTimingInfo* RecordRenderingUpdateEndTime(
       LocalDOMWindow& local_root_window,
       base::TimeTicks);

@@ -385,7 +385,7 @@ class CORE_EXPORT WebFrameWidgetImpl
 
   AnimationFrameTimingInfo* RecordRenderingUpdateEndTime(
       base::TimeTicks) override;
-  base::TimeTicks CurrentRenderStartTime() const override;
+  base::TimeTicks CurrentStyleAndLayoutStartTime() const override;
   uint64_t LastBeginMainFrameSourceId() const override;
   void OnFirstContentfulPaint() override;
   void MarkAnnotation(const AtomicString& name,
@@ -1374,10 +1374,13 @@ class CORE_EXPORT WebFrameWidgetImpl
   // UpdateVisualState runs the real rendering lifecycle update) are ignored by
   // AnimationFrameTimingMonitor and Event Timing.
   bool in_begin_main_frame_ = false;
-  // Render start time captured at the start of an unpaused, non-nested
-  // BeginMainFrame, cleared once the corresponding UpdateLifecycle(kAll) or
-  // DidBeginMainFrame completes.
-  base::TimeTicks current_render_start_time_;
+  // Whether an unpaused, non-nested BeginMainFrame is active and waiting for
+  // its corresponding UpdateLifecycle(kAll) or DidBeginMainFrame.
+  bool has_active_begin_main_frame_ = false;
+  // Style-and-layout start time captured at the start of an active
+  // BeginMainFrame's UpdateLifecycle(kAll), cleared once that lifecycle update
+  // completes.
+  base::TimeTicks current_style_and_layout_start_time_;
   // Most recent non-zero BeginFrameId::source_id from an unpaused, non-nested
   // BeginMainFrame. Used by Event Timing to detect GPU crashes across frames
   // (crbug.com/324877581).

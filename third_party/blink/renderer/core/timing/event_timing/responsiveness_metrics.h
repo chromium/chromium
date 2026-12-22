@@ -60,7 +60,8 @@ class CORE_EXPORT ResponsivenessMetrics {
       uint64_t frame_index,
       base::span<const Member<PerformanceEventTiming>> frame_entries) const;
 
-  // Reports per-animation-frame INP breakdown histograms into UMA.
+  // Reports per-animation-frame (and non-presenting frame group) INP breakdown
+  // histograms into UMA.
   void ReportAnimationFrameHistograms(
       base::span<const Member<PerformanceEventTiming>> frame_entries) const;
 

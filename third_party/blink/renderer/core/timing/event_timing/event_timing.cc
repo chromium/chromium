@@ -473,7 +473,7 @@ void EventTiming::OnProcessingEnd(PerformanceEventTiming* entry,
   }
 }
 
-void EventTiming::OnPaintFinished(base::TimeTicks render_start_time,
+void EventTiming::OnPaintFinished(base::TimeTicks style_and_layout_start_time,
                                   base::TimeTicks paint_time) {
   // TODO(crbug.com/567919259): Remove the early return once this CHECK passes
   // in M162.
@@ -482,10 +482,11 @@ void EventTiming::OnPaintFinished(base::TimeTicks render_start_time,
     return;
   }
 
-  // Assign the frame's render_start_time (matching LoAF renderStart) and
-  // paint_time (rendering_update_end_time from PaintTiming::MarkPaintTiming,
-  // matching PaintTimingMixin::paintTime and LoAF renderEnd) to all entries in
-  // this current frame_index before incrementing current_frame_index_.
+  // Assign the frame's style_and_layout_start_time (matching LoAF
+  // styleAndLayoutStart) and paint_time (rendering_update_end_time from
+  // PaintTiming::MarkPaintTiming, matching PaintTimingMixin::paintTime and LoAF
+  // renderEnd) to all entries in this current frame_index before incrementing
+  // current_frame_index_.
   // TODO(crbug.com/591045131): Consider reporting per-animation-frame
   // responsiveness subpart histograms using LoAF's frame timings directly
   // instead of stamping frame-level timestamps on every event timing entry.
@@ -496,7 +497,8 @@ void EventTiming::OnPaintFinished(base::TimeTicks render_start_time,
         }
         auto* reporting_info = pending_entry->GetEventTimingReportingInfo();
         CHECK(reporting_info->paint_time.is_null(), base::NotFatalUntil::M162);
-        reporting_info->render_start_time = render_start_time;
+        reporting_info->style_and_layout_start_time =
+            style_and_layout_start_time;
         reporting_info->paint_time = paint_time;
       });
 

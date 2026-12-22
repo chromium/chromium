@@ -208,13 +208,14 @@ void AnimationFrameTimingMonitor::DidBeginMainFrame() {
   }
 }
 
-void AnimationFrameTimingMonitor::WillPerformStyleAndLayoutCalculation() {
+void AnimationFrameTimingMonitor::WillPerformStyleAndLayoutCalculation(
+    base::TimeTicks style_and_layout_start_time) {
   if (state_ != State::kRenderingFrame) {
     return;
   }
   DCHECK(current_frame_timing_info_);
   current_frame_timing_info_->SetStyleAndLayoutStartTime(
-      base::TimeTicks::Now());
+      style_and_layout_start_time);
 }
 
 AnimationFrameTimingInfo*

@@ -8,12 +8,15 @@
 #include <array>
 #include <limits>
 #include <optional>
+#include <string_view>
 #include <type_traits>
 
 #include "base/numerics/safe_conversions.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/task_environment.h"
 #include "base/test/tracing/test_trace_processor.h"
 #include "base/test/tracing/trace_event_analyzer.h"
 #include "base/test/tracing/trace_test_utils.h"
@@ -35,10 +38,12 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_pointer_event_init.h"
 #include "third_party/blink/renderer/core/dom/dom_node_ids.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/dom/scripted_animation_controller.h"
 #include "third_party/blink/renderer/core/events/composition_event.h"
 #include "third_party/blink/renderer/core/events/input_event.h"
 #include "third_party/blink/renderer/core/events/keyboard_event.h"
 #include "third_party/blink/renderer/core/events/pointer_event.h"
+#include "third_party/blink/renderer/core/events/pointer_event_factory.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/web_frame_widget_impl.h"
@@ -56,6 +61,7 @@
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/testing/scoped_fake_ukm_recorder.h"
 #include "third_party/blink/renderer/platform/testing/task_environment.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
@@ -147,6 +153,18 @@ MATCHER_P(DifferentPaintFrom, other, "") {
              other->GetEventTimingReportingInfo()->presentation_time &&
          arg->GetEndTime() != other->GetEndTime();
 }
+
+struct ExpectedSubparts {
+  std::string_view prefix;
+  std::string_view suffix;
+  int main_thread_work_ms;
+  int event_processing_ms;
+  int unaccounted_ms;
+  std::optional<int> style_and_layout_ms;
+  std::optional<int> presentation_delay_ms;
+  std::optional<int> creation_to_queue_ms;
+  std::optional<int> queue_to_processing_ms;
+};
 
 }  // namespace
 
@@ -312,6 +330,40 @@ class EventTimingTest : public testing::Test,
 
   uint64_t GetCurrentFrameIndex() const {
     return GetEventTiming().current_frame_index_;
+  }
+
+  void ExpectSubparts(const ExpectedSubparts& expected) const {
+    auto check = [&](std::string_view subpart, int ms) {
+      GetHistogramTester().ExpectUniqueTimeSample(
+          base::StrCat({expected.prefix, subpart, expected.suffix}),
+          base::Milliseconds(ms), 1);
+    };
+    if (expected.creation_to_queue_ms) {
+      check("InputDelay.CreationToQueueTime", *expected.creation_to_queue_ms);
+    }
+    if (expected.queue_to_processing_ms) {
+      check("InputDelay.QueueToProcessingStartTime",
+            *expected.queue_to_processing_ms);
+    }
+    if (expected.creation_to_queue_ms && expected.queue_to_processing_ms) {
+      int input_delay_ms =
+          *expected.creation_to_queue_ms + *expected.queue_to_processing_ms;
+      check("InputDelay", input_delay_ms);
+      GetHistogramTester().ExpectUniqueTimeSample(
+          base::StrCat({expected.prefix, "InputDelay.All"}),
+          base::Milliseconds(input_delay_ms), 1);
+    }
+    check("MainThreadWork", expected.main_thread_work_ms);
+    check("MainThreadWork.EventProcessingDuration",
+          expected.event_processing_ms);
+    check("MainThreadWork.UnaccountedDuration", expected.unaccounted_ms);
+    if (expected.style_and_layout_ms) {
+      check("MainThreadWork.StyleAndLayoutDuration",
+            *expected.style_and_layout_ms);
+    }
+    if (expected.presentation_delay_ms) {
+      check("PresentationDelay", *expected.presentation_delay_ms);
+    }
   }
 
   void ExpectUMACounts(int keyboard_count, int pointer_count) {
@@ -517,6 +569,276 @@ TEST_P(EventTimingTest, NewPaintNotOverwritePreviousEventTimings) {
   EXPECT_NE(
       event_timing_entries->at(0)->GetEventTimingReportingInfo()->paint_time,
       paint_time_2);
+}
+
+TEST_P(EventTimingTest,
+       PerAnimationFrameSubpartsWithEventDuringStyleAndLayout) {
+  FastForwardBy(base::Seconds(3));
+
+  // Pre-lifecycle click: 2ms creation->queue, 3ms queue->processing, 10ms proc.
+  base::TimeTicks creation_time = base::TimeTicks::Now();
+  FastForwardBy(base::Milliseconds(2));
+  base::TimeTicks queue_time = base::TimeTicks::Now();
+  FastForwardBy(base::Milliseconds(3));
+  auto* click = CreatePointerEvent(event_type_names::kClick, creation_time, 4);
+  {
+    EventQueuedTimestampScope scoped_queued_time(queue_time);
+    UIEventTiming timing(GetFrame(), *click);
+    FastForwardBy(base::Milliseconds(10));
+  }
+
+  // 15ms gap, then style and layout starts.
+  FastForwardBy(base::Milliseconds(15));
+  base::TimeTicks style_and_layout_start = base::TimeTicks::Now();
+
+  // Event dispatched during style and layout (e.g. post-layout callback): 4ms.
+  FastForwardBy(base::Milliseconds(5));
+  auto* lifecycle_event =
+      CreateCompositionEvent(event_type_names::kCompositionend);
+  SimulateEventDispatch(*lifecycle_event, base::Milliseconds(4));
+
+  // Paint finishes 11ms later (20ms after style_and_layout_start; 16ms net).
+  FastForwardBy(base::Milliseconds(11));
+  uint64_t frame_index = GetCurrentFrameIndex();
+  GetEventTiming().OnPaintFinished(style_and_layout_start,
+                                   base::TimeTicks::Now());
+  FastForwardBy(base::Milliseconds(15));
+  SimulateJustPresentationTime(frame_index);
+
+  ExpectSubparts({
+      .prefix = "Blink.Responsiveness.PerAnimationFrame.",
+      .suffix = ".TapOrClick",
+      .main_thread_work_ms = 45,
+      .event_processing_ms = 14,
+      .unaccounted_ms = 15,
+      .style_and_layout_ms = 16,
+      .presentation_delay_ms = 15,
+      .creation_to_queue_ms = 2,
+      .queue_to_processing_ms = 3,
+  });
+  GetHistogramTester().ExpectUniqueTimeSample(
+      "Blink.Responsiveness.PerAnimationFrame.MainThreadWork.All",
+      base::Milliseconds(45), 1);
+  GetHistogramTester().ExpectUniqueTimeSample(
+      "Blink.Responsiveness.PerAnimationFrame.PresentationDelay.All",
+      base::Milliseconds(15), 1);
+  GetHistogramTester().ExpectTotalCount(
+      "Blink.Responsiveness.WithoutAnimationFrame.MainThreadWork.TapOrClick",
+      0);
+}
+
+TEST_P(EventTimingTest, PerAnimationFrameSubpartsAllEventsAfterStyleAndLayout) {
+  FastForwardBy(base::Seconds(3));
+
+  base::TimeTicks style_and_layout_start = base::TimeTicks::Now();
+  FastForwardBy(base::Milliseconds(3));
+  SimulateEventDispatch(
+      *CreatePointerEvent(event_type_names::kClick, base::TimeTicks::Now(), 4),
+      base::Milliseconds(10));
+  FastForwardBy(base::Milliseconds(5));
+  SimulateEventDispatch(
+      *CreateCompositionEvent(event_type_names::kCompositionend),
+      base::Milliseconds(4));
+  FastForwardBy(base::Milliseconds(15));
+  uint64_t frame_index = GetCurrentFrameIndex();
+  GetEventTiming().OnPaintFinished(style_and_layout_start,
+                                   base::TimeTicks::Now());
+  FastForwardBy(base::Milliseconds(15));
+  SimulateJustPresentationTime(frame_index);
+
+  // Clamping style_and_layout_start up to first processing_start leaves 0ms
+  // unaccounted and folds the 5ms gap into style and layout (5 + 15 = 20ms).
+  ExpectSubparts({
+      .prefix = "Blink.Responsiveness.PerAnimationFrame.",
+      .suffix = ".TapOrClick",
+      .main_thread_work_ms = 34,
+      .event_processing_ms = 14,
+      .unaccounted_ms = 0,
+      .style_and_layout_ms = 20,
+      .presentation_delay_ms = 15,
+  });
+}
+
+TEST_P(EventTimingTest, WithoutAnimationFrameSubpartsWithNestedEvent) {
+  FastForwardBy(base::Seconds(3));
+
+  SimulateEventDispatch(*CreatePointerEvent(event_type_names::kPointerdown,
+                                            base::TimeTicks::Now(), 4),
+                        base::Milliseconds(6));
+  FastForwardBy(base::Milliseconds(4));
+  SimulateEventDispatch(*CreatePointerEvent(event_type_names::kPointerup,
+                                            base::TimeTicks::Now(), 4),
+                        base::Milliseconds(0));
+
+  // Nested input finishes before click so frame_entries.back() is nested.
+  auto* click =
+      CreatePointerEvent(event_type_names::kClick, base::TimeTicks::Now(), 4);
+  Event* nested_input = CreateInputEvent();
+  {
+    UIEventTiming click_timing(GetFrame(), *click);
+    FastForwardBy(base::Milliseconds(2));
+    {
+      UIEventTiming nested_timing(GetFrame(), *nested_input);
+      FastForwardBy(base::Milliseconds(3));
+    }
+    FastForwardBy(base::Milliseconds(5));
+  }
+
+  // No paint before the presentation promise resolves 25ms later.
+  FastForwardBy(base::Milliseconds(25));
+  SimulateJustPresentationTime(GetCurrentFrameIndex());
+
+  ExpectSubparts({
+      .prefix = "Blink.Responsiveness.WithoutAnimationFrame.",
+      .suffix = ".TapOrClick",
+      .main_thread_work_ms = 20,
+      .event_processing_ms = 16,
+      .unaccounted_ms = 4,
+  });
+  GetHistogramTester().ExpectTotalCount(
+      "Blink.Responsiveness.WithoutAnimationFrame."
+      "MainThreadWork.StyleAndLayoutDuration.TapOrClick",
+      0);
+  GetHistogramTester().ExpectTotalCount(
+      "Blink.Responsiveness.WithoutAnimationFrame.PresentationDelay.TapOrClick",
+      0);
+  GetHistogramTester().ExpectTotalCount(
+      "Blink.Responsiveness.PerAnimationFrame.MainThreadWork.TapOrClick", 0);
+}
+
+TEST_P(EventTimingTest, PerAnimationFrameSubpartsWithFallbackEntries) {
+  FastForwardBy(base::Seconds(3));
+
+  // 1. Trailing early-fallback entry leaves frame timestamps null on back();
+  // timestamps are read from the preceding painted click instead.
+  SimulateEventDispatch(
+      *CreatePointerEvent(event_type_names::kClick, base::TimeTicks::Now(), 4),
+      base::Milliseconds(10));
+  FastForwardBy(base::Milliseconds(5));
+  PerformanceEventTiming* trailing =
+      SimulateEventDispatch(*CreatePointerEvent(event_type_names::kPointerup,
+                                                base::TimeTicks::Now(), 4),
+                            base::Milliseconds(3));
+  trailing->UpdateFallbackTime(
+      trailing->GetEventTimingReportingInfo()->processing_end_time,
+      FallbackReason::kMacOSArtificialEvent);
+  FastForwardBy(base::Milliseconds(7));
+  base::TimeTicks style_and_layout_start = base::TimeTicks::Now();
+  FastForwardBy(base::Milliseconds(12));
+  uint64_t frame_index_1 = GetCurrentFrameIndex();
+  GetEventTiming().OnPaintFinished(style_and_layout_start,
+                                   base::TimeTicks::Now());
+  FastForwardBy(base::Milliseconds(15));
+  SimulateJustPresentationTime(frame_index_1);
+
+  ExpectSubparts({
+      .prefix = "Blink.Responsiveness.PerAnimationFrame.",
+      .suffix = ".TapOrClick",
+      .main_thread_work_ms = 37,
+      .event_processing_ms = 13,
+      .unaccounted_ms = 12,
+      .style_and_layout_ms = 12,
+      .presentation_delay_ms = 15,
+  });
+
+  // 2. Late fallback (kVisibilityChange) stamps fallback_time after
+  // presentation_time, routing the frame to WithoutAnimationFrame.
+  base::TimeTicks creation_time = base::TimeTicks::Now();
+  FastForwardBy(base::Milliseconds(2));
+  base::TimeTicks hidden_time = base::TimeTicks::Now();
+  performance_->GetPage()->SetVisibilityState(
+      mojom::blink::PageVisibilityState::kHidden, /*initial_state=*/true);
+  PageVisibilityChanged(hidden_time);
+  FastForwardBy(base::Milliseconds(3));
+  SimulateEventDispatch(
+      *CreatePointerEvent(event_type_names::kClick, creation_time, 4),
+      base::Milliseconds(6));
+  FastForwardBy(base::Milliseconds(4));
+  uint64_t frame_index_2 = GetCurrentFrameIndex();
+  SimulateBeginMainFrameAndPaint();
+  FastForwardBy(base::Milliseconds(50));
+  SimulateJustPresentationTime(frame_index_2);
+
+  ExpectSubparts({
+      .prefix = "Blink.Responsiveness.WithoutAnimationFrame.",
+      .suffix = ".TapOrClick",
+      .main_thread_work_ms = 6,
+      .event_processing_ms = 6,
+      .unaccounted_ms = 0,
+  });
+  GetHistogramTester().ExpectTotalCount(
+      "Blink.Responsiveness.PerAnimationFrame.PresentationDelay.TapOrClick", 1);
+}
+
+TEST_P(EventTimingTest, PerAnimationFrameSubpartsInteractionTypes) {
+  ASSERT_FALSE(RuntimeEnabledFeatures::NavigationEventTimingEnabled());
+  FastForwardBy(base::Seconds(3));
+
+  auto expect_count = [&](std::string_view suffix, int count) {
+    GetHistogramTester().ExpectTotalCount(
+        base::StrCat(
+            {"Blink.Responsiveness.PerAnimationFrame.MainThreadWork", suffix}),
+        count);
+  };
+  auto dispatch_navigate = [&]() {
+    Event* event = Event::Create(event_type_names::kNavigate);
+    event->SetTrusted(true);
+    PerformanceEventTiming* entry = GetEventTiming().OnProcessingStart(*event);
+    FastForwardBy(base::Milliseconds(2));
+    GetEventTiming().OnProcessingEnd(entry, *event);
+    return entry;
+  };
+
+  // Non-interaction event emits nothing.
+  SimulateEventDispatch(*CreatePointerEvent(event_type_names::kPointerout,
+                                            base::TimeTicks::Now(), 4),
+                        base::Milliseconds(4));
+  SimulateAllRenderingStages();
+  expect_count(".All", 0);
+
+  // Standalone navigate records under .Navigation even with the flag off.
+  EXPECT_THAT(dispatch_navigate(), IsInteraction());
+  SimulateAllRenderingStages();
+  expect_count(".Navigation", 1);
+  expect_count(".All", 1);
+
+  // Click with nested navigate stays .TapOrClick (not .Navigation or .Both).
+  {
+    auto* click =
+        CreatePointerEvent(event_type_names::kClick, base::TimeTicks::Now(), 4);
+    UIEventTiming timing(GetFrame(), *click);
+    dispatch_navigate();
+    FastForwardBy(base::Milliseconds(2));
+  }
+  SimulateAllRenderingStages();
+  expect_count(".TapOrClick", 1);
+  expect_count(".Navigation", 1);
+  expect_count(".Both", 0);
+
+  // Keydown + keyboard-triggered click stays .Keyboard.
+  SimulateEventDispatch(
+      *CreateKeyboardEvent(event_type_names::kKeydown, base::TimeTicks::Now(),
+                           ui::DomCode::ENTER),
+      base::Milliseconds(3));
+  SimulateEventDispatch(
+      *CreatePointerEvent(event_type_names::kClick, base::TimeTicks::Now(),
+                          PointerEventFactory::kReservedNonPointerId),
+      base::Milliseconds(2));
+  SimulateAllRenderingStages();
+  expect_count(".Keyboard", 1);
+  expect_count(".Both", 0);
+
+  // Both keyboard and pointer interactions record under .Both.
+  SimulateEventDispatch(
+      *CreateKeyboardEvent(event_type_names::kKeydown, base::TimeTicks::Now(),
+                           ui::DomCode::US_A),
+      base::Milliseconds(2));
+  SimulateEventDispatch(
+      *CreatePointerEvent(event_type_names::kClick, base::TimeTicks::Now(), 4),
+      base::Milliseconds(3));
+  SimulateAllRenderingStages();
+  expect_count(".Both", 1);
+  expect_count(".All", 4);
 }
 
 TEST_P(
@@ -1765,7 +2087,7 @@ TEST_F(EventTimingSimTest, NestedRenderingDuringContextPausePainted) {
     const auto* info = entry->GetEventTimingReportingInfo();
     EXPECT_FALSE(entry->NeedsNextPaintMeasurement());
     EXPECT_EQ(info->frame_index, frame_index);
-    EXPECT_TRUE(info->render_start_time.is_null());
+    EXPECT_TRUE(info->style_and_layout_start_time.is_null());
     EXPECT_TRUE(info->paint_time.is_null());
   }
 
@@ -1774,7 +2096,7 @@ TEST_F(EventTimingSimTest, NestedRenderingDuringContextPausePainted) {
   EXPECT_TRUE(GetPendingEventTimingEntries().empty());
   for (PerformanceEventTiming* entry : {entry_a, entry_s, entry_p}) {
     const auto* info = entry->GetEventTimingReportingInfo();
-    EXPECT_TRUE(info->render_start_time.is_null());
+    EXPECT_TRUE(info->style_and_layout_start_time.is_null());
     EXPECT_TRUE(info->paint_time.is_null());
     EXPECT_TRUE(info->presentation_time.is_null());
     EXPECT_THAT(entry, IsFallbackPainted());
@@ -1783,31 +2105,45 @@ TEST_F(EventTimingSimTest, NestedRenderingDuringContextPausePainted) {
 }
 
 TEST_F(EventTimingSimTest,
-       MultipleBeginMainFramesBeforePaintUsesFinalRenderStartTime) {
+       MultipleBeginMainFramesBeforePaintUsesFinalStyleAndLayoutStartTime) {
   LoadButtonDocument();
 
   PerformanceEventTiming* entry_a = SendKeyDown(ui::DomCode::US_A);
   ASSERT_TRUE(entry_a);
 
-  // First BeginMainFrame completes via DidBeginMainFrame without painting.
+  // First BeginMainFrame completes via DidBeginMainFrame without painting; a
+  // stray non-BeginMainFrame UpdateLifecycle(kAll) afterward must be ignored.
   task_environment().FastForwardBy(base::Milliseconds(5));
   base::TimeTicks aborted_bmf_time = base::TimeTicks::Now();
   viz::BeginFrameArgs args;
   args.frame_time = aborted_bmf_time;
   GetWebFrameWidget().BeginMainFrame(args);
   Compositor().LayerTreeHost()->DidBeginMainFrame();
+  GetWebFrameWidget().UpdateLifecycle(WebLifecycleUpdate::kAll,
+                                      DocumentUpdateReason::kTest);
 
-  EXPECT_TRUE(
-      entry_a->GetEventTimingReportingInfo()->render_start_time.is_null());
+  EXPECT_TRUE(entry_a->GetEventTimingReportingInfo()
+                  ->style_and_layout_start_time.is_null());
   EXPECT_TRUE(entry_a->GetEventTimingReportingInfo()->paint_time.is_null());
 
-  // Subsequent real frame stamps render_start_time from the painting frame.
+  // Subsequent real frame stamps style_and_layout_start_time at the lifecycle
+  // update start (after BeginMainFrame/animate work).
+  base::TimeTicks after_animate_time;
+  GetDocument().GetScriptedAnimationController().EnqueueTask(blink::BindOnce(
+      [](base::test::TaskEnvironment* task_env, base::TimeTicks* out_time) {
+        task_env->AdvanceClock(base::Milliseconds(5));
+        *out_time = base::TimeTicks::Now();
+      },
+      blink::Unretained(&task_environment()),
+      blink::Unretained(&after_animate_time)));
   CompositeAndPresentFrame();
+  ASSERT_FALSE(after_animate_time.is_null());
 
   EXPECT_TRUE(GetPendingEventTimingEntries().empty());
   const auto* info = entry_a->GetEventTimingReportingInfo();
-  EXPECT_GT(info->render_start_time, aborted_bmf_time);
-  EXPECT_GE(info->paint_time, info->render_start_time);
+  EXPECT_GT(info->style_and_layout_start_time, aborted_bmf_time);
+  EXPECT_GE(info->style_and_layout_start_time, after_animate_time);
+  EXPECT_GE(info->paint_time, info->style_and_layout_start_time);
   EXPECT_FALSE(info->presentation_time.is_null());
 }
 
@@ -1847,7 +2183,7 @@ TEST_F(EventTimingSimTest, SubframeEventTimingPaintedAndContextPause) {
   EXPECT_TRUE(GetPendingEventTimingEntries(child_window).empty());
   for (PerformanceEventTiming* entry : {entry_1, entry_s}) {
     const auto* info = entry->GetEventTimingReportingInfo();
-    EXPECT_FALSE(info->render_start_time.is_null());
+    EXPECT_FALSE(info->style_and_layout_start_time.is_null());
     EXPECT_FALSE(info->paint_time.is_null());
     EXPECT_FALSE(info->presentation_time.is_null());
     EXPECT_THAT(entry, testing::Not(IsFallbackPainted()));
@@ -1871,7 +2207,7 @@ TEST_F(EventTimingSimTest, SubframeEventTimingPaintedAndContextPause) {
   EXPECT_TRUE(GetPendingEventTimingEntries(child_window).empty());
   for (PerformanceEventTiming* entry : {entry_a, entry_p}) {
     const auto* info = entry->GetEventTimingReportingInfo();
-    EXPECT_TRUE(info->render_start_time.is_null());
+    EXPECT_TRUE(info->style_and_layout_start_time.is_null());
     EXPECT_TRUE(info->paint_time.is_null());
     EXPECT_TRUE(info->presentation_time.is_null());
     EXPECT_THAT(entry, IsFallbackPainted());
