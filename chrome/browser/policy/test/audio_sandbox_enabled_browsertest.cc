@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <optional>
-
 #include "base/feature_list.h"
 #include "base/values.h"
 #include "chrome/browser/media/audio_service_util.h"
@@ -20,56 +18,51 @@
 
 namespace policy {
 
-class AudioSandboxEnabledTest
-    : public InProcessBrowserTest,
-      public ::testing::WithParamInterface<
-          /*policy::key::kAllowAudioSandbox=*/std::optional<bool>> {
+class AudioSandboxEnabledTest : public InProcessBrowserTest {
  public:
   // InProcessBrowserTest implementation:
   void SetUp() override {
     policy_provider_.SetDefaultReturns(
         true /* is_initialization_complete_return */,
         true /* is_first_policy_load_complete_return */);
-    policy::PolicyMap values;
-    if (GetParam().has_value()) {
-      values.Set(policy::key::kAudioSandboxEnabled,
-                 policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
-                 policy::POLICY_SOURCE_CLOUD, base::Value(*GetParam()),
-                 nullptr);
-    }
-    policy_provider_.UpdateChromePolicy(values);
     policy::BrowserPolicyConnector::SetPolicyProviderForTesting(
         &policy_provider_);
 
     InProcessBrowserTest::SetUp();
   }
 
+ protected:
+  void UpdateAudioSandboxPolicy(bool enabled) {
+    policy::PolicyMap values;
+    values.Set(policy::key::kAudioSandboxEnabled,
+               policy::POLICY_LEVEL_MANDATORY, policy::POLICY_SCOPE_MACHINE,
+               policy::POLICY_SOURCE_CLOUD, base::Value(enabled), nullptr);
+    policy_provider_.UpdateChromePolicy(values);
+  }
+
+  void ClearAudioSandboxPolicy() {
+    policy::PolicyMap values;
+    policy_provider_.UpdateChromePolicy(values);
+  }
+
  private:
   testing::NiceMock<policy::MockConfigurationPolicyProvider> policy_provider_;
 };
 
-IN_PROC_BROWSER_TEST_P(AudioSandboxEnabledTest, IsRespected) {
-  std::optional<bool> enable_sandbox_via_policy = GetParam();
-  bool is_sandbox_enabled_by_default =
+IN_PROC_BROWSER_TEST_F(AudioSandboxEnabledTest, IsRespected) {
+  const bool is_sandbox_enabled_by_default =
       base::FeatureList::IsEnabled(features::kAudioServiceSandbox);
 
-  ASSERT_EQ(enable_sandbox_via_policy.value_or(is_sandbox_enabled_by_default),
-            IsAudioServiceSandboxEnabled());
+  EXPECT_EQ(is_sandbox_enabled_by_default, IsAudioServiceSandboxEnabled());
+
+  UpdateAudioSandboxPolicy(true);
+  EXPECT_TRUE(IsAudioServiceSandboxEnabled());
+
+  UpdateAudioSandboxPolicy(false);
+  EXPECT_FALSE(IsAudioServiceSandboxEnabled());
+
+  ClearAudioSandboxPolicy();
+  EXPECT_EQ(is_sandbox_enabled_by_default, IsAudioServiceSandboxEnabled());
 }
-
-INSTANTIATE_TEST_SUITE_P(
-    Enabled,
-    AudioSandboxEnabledTest,
-    ::testing::Values(/*policy::key::kAudioSandboxEnabled=*/true));
-
-INSTANTIATE_TEST_SUITE_P(
-    Disabled,
-    AudioSandboxEnabledTest,
-    ::testing::Values(/*policy::key::kAudioSandboxEnabled=*/false));
-
-INSTANTIATE_TEST_SUITE_P(
-    NotSet,
-    AudioSandboxEnabledTest,
-    ::testing::Values(/*policy::key::kAudioSandboxEnabled=*/std::nullopt));
 
 }  // namespace policy
