@@ -9225,14 +9225,11 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_FLYOUT_STATUS_ONGOING" desc="Placeholder status label shown under a conversation in the agents flyout that the agent is still working on." translateable="false">
           Working on your task
         </message>
-        <message name="IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT" desc="Placeholder status label shown under a conversation in the agents flyout that is waiting for the user to respond." translateable="false">
+        <message name="IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT" desc="Placeholder status label shown under a conversation in the agents flyout that is waiting for the user to respond, or that failed and the user has not seen it." translateable="false">
           Needs you
         </message>
         <message name="IDS_AGENTS_FLYOUT_STATUS_FINISHED" desc="Placeholder status label shown under a conversation in the agents flyout that the agent has completed." translateable="false">
           Ready to review
-        </message>
-        <message name="IDS_AGENTS_FLYOUT_STATUS_FAILED" desc="Placeholder status label shown under a conversation in the agents flyout that stopped because of an error." translateable="false">
-          Something went wrong
         </message>
         <message name="IDS_AGENTS_FLYOUT_EMPTY_TITLE" desc="Placeholder heading shown in the agents flyout when there are no conversations to display." translateable="false">
           No active tasks
@@ -9325,11 +9322,8 @@ Keep your key file in a safe place. You will need it to create new versions of y
         <message name="IDS_AGENTS_SIDE_PANEL_CLOSE" desc="Placeholder tooltip and accessible name for the button that closes an agent co-browse side panel." translateable="false">
           Close
         </message>
-        <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_NEEDS_INPUT" desc="Placeholder label for the agent notification center button when an agent needs the user's input." translateable="false">
+        <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_NEEDS_INPUT" desc="Placeholder label for the agent notification center button when an agent needs the user's input, or when an agent conversation failed and the user has not seen it." translateable="false">
           Needs you
-        </message>
-        <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FAILED" desc="Placeholder label for the agent notification center button when an agent conversation failed and the user has not seen it." translateable="false">
-          Something went wrong
         </message>
         <message name="IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FINISHED" desc="Placeholder label for the agent notification center button when agent conversations finished and the user has not seen them, with the number of unseen finished conversations." translateable="false">
           <ph name="COUNT">$1<ex>1</ex></ph> done

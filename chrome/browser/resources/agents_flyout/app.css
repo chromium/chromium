@@ -67,10 +67,6 @@
   color: var(--agents-flyout-needs-input-color);
 }
 
-.status.failed {
-  color: var(--color-sys-error);
-}
-
 .status.ongoing {
   --cr-spinner-color: var(--color-sys-primary);
   --cr-spinner-size: 12px;

@@ -348,7 +348,7 @@ TEST_F(AgentToolbarButtonsContainerTest,
        NotificationCenterButtonShowsUnseenFailedConversation) {
   AgentToolbarButtonsContainer* container = CreateContainerInWidget();
   SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kFailed);
-  EXPECT_EQ(Agent::Status::kFailed,
+  EXPECT_EQ(Agent::Status::kNeedsHumanInput,
             GetNotificationCenterButton(container)->GetDisplayState());
 }
 

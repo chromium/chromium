@@ -8,6 +8,7 @@
 #include <string>
 #include <utility>
 
+#include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/ui/views/agents/agent_conversation_summary.h"
@@ -30,11 +31,8 @@ namespace {
 
 Agent::Status GetDisplayStateForSummary(
     const AgentConversationSummary& summary) {
-  if (summary.needs_human_input_count > 0) {
+  if (summary.needs_human_input_count > 0 || summary.unseen_failed_count > 0) {
     return Agent::Status::kNeedsHumanInput;
-  }
-  if (summary.unseen_failed_count > 0) {
-    return Agent::Status::kFailed;
   }
   if (summary.ongoing_count > 0) {
     return Agent::Status::kOngoing;
@@ -54,8 +52,7 @@ std::u16string GetLabel(Agent::Status state,
       return l10n_util::GetStringUTF16(
           IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_NEEDS_INPUT);
     case Agent::Status::kFailed:
-      return l10n_util::GetStringUTF16(
-          IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FAILED);
+      NOTREACHED();
     case Agent::Status::kUnseenCompleted:
       return l10n_util::GetStringFUTF16Int(
           IDS_AGENTS_NOTIFICATION_CENTER_BUTTON_FINISHED,
@@ -77,8 +74,7 @@ ui::ImageModel GetStatusIcon(Agent::Status state,
       return ui::ImageModel::FromVectorIcon(vector_icons::kErrorIcon, color_id,
                                             icon_size);
     case Agent::Status::kFailed:
-      return ui::ImageModel::FromVectorIcon(vector_icons::kErrorIcon, color_id,
-                                            icon_size);
+      NOTREACHED();
     case Agent::Status::kUnseenCompleted:
       return ui::ImageModel::FromVectorIcon(vector_icons::kCheckCircleIcon,
                                             color_id, icon_size);

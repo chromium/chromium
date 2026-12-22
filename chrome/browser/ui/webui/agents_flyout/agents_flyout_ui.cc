@@ -53,7 +53,6 @@ AgentsFlyoutUI::AgentsFlyoutUI(content::WebUI* web_ui)
       {"statusOngoing", IDS_AGENTS_FLYOUT_STATUS_ONGOING},
       {"statusNeedsHumanInput", IDS_AGENTS_FLYOUT_STATUS_NEEDS_HUMAN_INPUT},
       {"statusFinished", IDS_AGENTS_FLYOUT_STATUS_FINISHED},
-      {"statusFailed", IDS_AGENTS_FLYOUT_STATUS_FAILED},
       {"emptyTitle", IDS_AGENTS_FLYOUT_EMPTY_TITLE},
       {"emptySubtitle", IDS_AGENTS_FLYOUT_EMPTY_SUBTITLE},
   };

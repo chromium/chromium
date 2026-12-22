@@ -38,8 +38,9 @@ class AgentNotificationCenterButtonBase {
   virtual ~AgentNotificationCenterButtonBase();
 
   // Returns the status currently shown by the button. The button uses its own
-  // priority order (kNeedsHumanInput, kFailed, kOngoing, kUnseenCompleted,
-  // kIdle), which differs from Agent::GetStatus(), and counts only unseen
+  // priority order (kNeedsHumanInput for needs-input and unseen failed
+  // conversations, kOngoing, kUnseenCompleted, kIdle), which differs from
+  // Agent::GetStatus() and never returns kFailed. It counts only unseen
   // failures and finished conversations via AgentConversationSummary.
   Agent::Status GetDisplayState() const;
 

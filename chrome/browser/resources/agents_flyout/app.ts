@@ -123,11 +123,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
       case ConversationStatus.kOngoing:
         return 'ongoing';
       case ConversationStatus.kNeedsHumanInput:
+      case ConversationStatus.kFailed:
         return 'needs-human-input';
       case ConversationStatus.kFinished:
         return 'finished';
-      case ConversationStatus.kFailed:
-        return 'failed';
       default:
         assertNotReachedCase(status);
     }
@@ -138,11 +137,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
       case ConversationStatus.kOngoing:
         return loadTimeData.getString('statusOngoing');
       case ConversationStatus.kNeedsHumanInput:
+      case ConversationStatus.kFailed:
         return loadTimeData.getString('statusNeedsHumanInput');
       case ConversationStatus.kFinished:
         return loadTimeData.getString('statusFinished');
-      case ConversationStatus.kFailed:
-        return loadTimeData.getString('statusFailed');
       default:
         assertNotReachedCase(status);
     }
@@ -155,11 +153,10 @@ export class AgentsFlyoutAppElement extends CrLitElement {
       case ConversationStatus.kOngoing:
         assertNotReached();
       case ConversationStatus.kNeedsHumanInput:
+      case ConversationStatus.kFailed:
         return 'cr:error-filled';
       case ConversationStatus.kFinished:
         return 'agents-flyout:check-circle-filled';
-      case ConversationStatus.kFailed:
-        return 'cr:cancel-filled';
       default:
         assertNotReachedCase(status);
     }

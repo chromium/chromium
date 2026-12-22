@@ -101,7 +101,7 @@ suite('AgentsFlyoutApp', function() {
           'spinner status ongoing',
           'status needs-human-input',
           'status finished',
-          'status failed',
+          'status needs-human-input',
         ],
         Array.from(
             app.shadowRoot.querySelectorAll('.conversation .status'),
@@ -116,7 +116,7 @@ suite('AgentsFlyoutApp', function() {
           null,
           'cr:error-filled',
           'agents-flyout:check-circle-filled',
-          'cr:cancel-filled',
+          'cr:error-filled',
         ],
         Array.from(
             app.shadowRoot.querySelectorAll('.conversation .status'),
@@ -131,7 +131,7 @@ suite('AgentsFlyoutApp', function() {
           loadTimeData.getString('statusOngoing'),
           loadTimeData.getString('statusNeedsHumanInput'),
           loadTimeData.getString('statusFinished'),
-          loadTimeData.getString('statusFailed'),
+          loadTimeData.getString('statusNeedsHumanInput'),
         ],
         Array.from(
             app.shadowRoot.querySelectorAll('.conversation .label'),

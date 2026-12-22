@@ -123,7 +123,6 @@ class AgentNotificationCenterButtonTest : public ChromeViewsTestBase {
 
 TEST_F(AgentNotificationCenterButtonTest, NeedsHumanInputTakesPriority) {
   button_->UpdateFromSummary({.needs_human_input_count = 1,
-                              .unseen_failed_count = 1,
                               .unseen_finished_count = 1,
                               .ongoing_count = 1});
 
@@ -136,7 +135,7 @@ TEST_F(AgentNotificationCenterButtonTest,
                               .unseen_finished_count = 1,
                               .ongoing_count = 1});
 
-  EXPECT_EQ(u"Something went wrong", button_->GetText());
+  EXPECT_EQ(u"Needs you", button_->GetText());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, WorkingTakesPriorityOverFinished) {
@@ -171,7 +170,7 @@ TEST_F(AgentNotificationCenterButtonTest, UpdatingOngoingCountUpdatesLabel) {
 TEST_F(AgentNotificationCenterButtonTest, SetsDisplayState) {
   button_->UpdateFromSummary({.unseen_failed_count = 2});
 
-  EXPECT_EQ(Agent::Status::kFailed, button_->GetDisplayState());
+  EXPECT_EQ(Agent::Status::kNeedsHumanInput, button_->GetDisplayState());
 }
 
 TEST_F(AgentNotificationCenterButtonTest, SetsTooltipToLabel) {
