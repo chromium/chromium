@@ -1895,4 +1895,12 @@ TEST_F(FrameSelectionTest, ScriptSelectionWithKillSwitchDisabled) {
   EXPECT_FALSE(Selection().IsSetByScript());
 }
 
+TEST_F(FrameSelectionTest, FocusedOrActiveStateChangedAfterContextDestroyed) {
+  Selection().SetFrameIsFocused(true);
+  Selection().ContextDestroyed();
+  EXPECT_FALSE(Selection().IsAvailable());
+  Selection().SetFrameIsFocused(false);
+  Selection().PageActivationChanged();
+}
+
 }  // namespace blink

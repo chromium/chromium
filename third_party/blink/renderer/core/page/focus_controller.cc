@@ -1644,6 +1644,11 @@ Element* FindFocusableElementDescendingDownIntoFrameDocument(
 }
 
 namespace {
+bool CanUpdateFocusForFrame(const LocalFrame* frame) {
+  return frame && frame->IsAttached() && frame->View() &&
+         frame->GetDocument() && frame->GetDocument()->IsActive();
+}
+
 ScopedFocusNavigation GetScopeFor(Element*& owner,
                                   FocusController::OwnerMap& owner_map) {
   ScopedFocusNavigation new_scope =
@@ -1910,13 +1915,13 @@ void FocusController::SetFocusedFrame(Frame* frame, bool notify_embedder) {
 
   // Now that the frame is updated, fire events and update the selection focused
   // states of both frames.
-  if (old_frame && old_frame->View()) {
+  if (CanUpdateFocusForFrame(old_frame)) {
     old_frame->Selection().SetFrameIsFocused(false);
     old_frame->DomWindow()->DispatchEvent(
         *Event::Create(event_type_names::kBlur));
   }
 
-  if (new_frame && new_frame->View() && IsFocused()) {
+  if (CanUpdateFocusForFrame(new_frame) && IsFocused()) {
     new_frame->Selection().SetFrameIsFocused(true);
     new_frame->DomWindow()->DispatchEvent(
         *Event::Create(event_type_names::kFocus));
@@ -2070,7 +2075,7 @@ void FocusController::FocusHasChanged() {
   // SetFocusedFrame above might reject to update focused_frame_, or
   // focused_frame_ might be changed by blur/focus event handlers.
   auto* focused_local_frame = DynamicTo<LocalFrame>(focused_frame_.Get());
-  if (focused_local_frame && focused_local_frame->View()) {
+  if (CanUpdateFocusForFrame(focused_local_frame)) {
     focused_local_frame->Selection().SetFrameIsFocused(focused);
     DispatchEventsOnWindowAndFocusedElement(focused_local_frame->GetDocument(),
                                             focused);
@@ -2102,9 +2107,10 @@ void FocusController::SetFocusEmulationEnabled(bool emulate_focus) {
   bool focused = IsFocused();
   is_emulating_focus_ = emulate_focus;
 
-  if (!page_->MainFrame() || !page_->MainFrame()->IsLocalFrame()) {
-    // If the page has no local main frame, no need to update focus, as the
-    // focus emulation will trigger when the page navigated to a local main
+  if (!page_->MainFrame() || !page_->MainFrame()->IsLocalFrame() ||
+      !page_->MainFrame()->IsAttached()) {
+    // If the page has no attached local main frame, no need to update focus, as
+    // the focus emulation will trigger when the page navigates to a local main
     // frame (through `UpdateFocusOnNavigationCommit()`).
     return;
   }

@@ -22,19 +22,25 @@
 #include "third_party/blink/renderer/core/dom/scroll_marker_pseudo_element.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_request.h"
 #include "third_party/blink/renderer/core/testing/sim/sim_test.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
+#include "third_party/blink/renderer/platform/heap/visitor.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
+#include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 
 namespace blink {
 
@@ -503,6 +509,80 @@ TEST_F(FocusControllerTest, FocusIsRestoredAfterNavigation) {
   controller.UpdateFocusOnNavigationCommit(GetDocument().GetFrame(), false);
   // The navigation logic ends.
   EXPECT_TRUE(controller.IsDocumentFocused(GetDocument()));
+}
+
+namespace {
+
+class OnDetachCallbackClient final : public EmptyLocalFrameClient {
+ public:
+  using Callback = void (*)(FocusController&);
+
+  explicit OnDetachCallbackClient(Callback callback) : callback_(callback) {}
+
+  void SetFocusController(FocusController* controller) {
+    focus_controller_ = controller;
+  }
+
+  void WillBeDetached() override {
+    if (focus_controller_ && callback_) {
+      callback_(*focus_controller_);
+    }
+  }
+
+  void Trace(Visitor* visitor) const override {
+    visitor->Trace(focus_controller_);
+    EmptyLocalFrameClient::Trace(visitor);
+  }
+
+ private:
+  Member<FocusController> focus_controller_;
+  Callback callback_;
+};
+
+class FocusControllerDetachTest : public PageTestBase {
+ protected:
+  void SetUp() override {}
+};
+
+}  // namespace
+
+TEST_F(FocusControllerDetachTest, DisableFocusEmulationDuringFrameDetach) {
+  auto* client = MakeGarbageCollected<OnDetachCallbackClient>(
+      [](FocusController& controller) {
+        controller.SetFocusEmulationEnabled(false);
+      });
+  SetupPageWithClients(nullptr, client);
+  auto& controller = GetFocusController();
+  client->SetFocusController(&controller);
+
+  SetBodyInnerHTML("<input id=target>");
+  GetDocument().getElementById(AtomicString("target"))->Focus();
+  controller.SetFocused(false);
+  controller.SetFocusEmulationEnabled(true);
+  EXPECT_TRUE(controller.IsDocumentFocused(GetDocument()));
+
+  // Simulates InspectorEmulationAgent::disable() calling
+  // SetFocusEmulationEnabled(false) from WebLocalFrameImpl::WillBeDetached()
+  // during LocalFrame::DetachImpl(), after FrameSelection::ContextDestroyed().
+  GetFrame().Detach(FrameDetachType::kSwapForRemote);
+  EXPECT_FALSE(controller.IsFocused());
+}
+
+TEST_F(FocusControllerDetachTest, SetFocusedFalseDuringFrameDetach) {
+  auto* client = MakeGarbageCollected<OnDetachCallbackClient>(
+      [](FocusController& controller) { controller.SetFocused(false); });
+  SetupPageWithClients(nullptr, client);
+  auto& controller = GetFocusController();
+  client->SetFocusController(&controller);
+
+  SetBodyInnerHTML("<input id=target>");
+  GetDocument().getElementById(AtomicString("target"))->Focus();
+  controller.SetActive(true);
+  controller.SetFocused(true);
+  EXPECT_TRUE(controller.IsDocumentFocused(GetDocument()));
+
+  GetFrame().Detach(FrameDetachType::kSwapForRemote);
+  EXPECT_FALSE(controller.IsFocused());
 }
 
 class FocusControllerTestWithIframes : public RenderingTest {

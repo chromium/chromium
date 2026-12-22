@@ -1272,6 +1272,9 @@ void FrameSelection::NotifyDisplayLockForSelectionChange(
 }
 
 void FrameSelection::FocusedOrActiveStateChanged() {
+  if (!IsAvailable()) {
+    return;
+  }
   bool active_and_focused = FrameIsFocusedAndActive();
 
   // Trigger style invalidation from the focused element. Even though
