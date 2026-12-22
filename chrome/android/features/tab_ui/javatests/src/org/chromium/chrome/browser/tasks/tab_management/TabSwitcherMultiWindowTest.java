@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.tasks.tab_management;
 
+import static androidx.test.espresso.assertion.ViewAssertions.matches;
 import static androidx.test.espresso.matcher.ViewMatchers.assertThat;
 
 import static org.hamcrest.Matchers.is;
@@ -12,12 +13,8 @@ import static org.junit.Assert.assertTrue;
 
 import static org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper.moveActivityToFront;
 import static org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper.waitForSecondChromeTabbedActivity;
-import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.clickFirstCardFromTabSwitcher;
-import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.enterTabSwitcher;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.leaveTabSwitcher;
-import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.switchTabModel;
 import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.verifyTabModelTabCount;
-import static org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper.verifyTabSwitcherCardCount;
 
 import android.os.Build.VERSION_CODES;
 
@@ -31,6 +28,9 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 
 import org.chromium.base.ThreadUtils;
+import org.chromium.base.test.transit.ActivityElement;
+import org.chromium.base.test.transit.Condition;
+import org.chromium.base.test.transit.SimpleConditions;
 import org.chromium.base.test.util.ApplicationTestUtils;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
@@ -41,11 +41,19 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.ChromeTabbedActivity;
 import org.chromium.chrome.browser.flags.ChromeSwitches;
 import org.chromium.chrome.browser.layouts.LayoutType;
+import org.chromium.chrome.browser.multiwindow.MultiWindowTestHelper;
+import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.ChromeTriggers;
+import org.chromium.chrome.test.transit.Journeys;
+import org.chromium.chrome.test.transit.hub.IncognitoTabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.RegularTabSwitcherStation;
+import org.chromium.chrome.test.transit.hub.TabSwitcherStation;
+import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.tabmodel.TabCountChangedCondition;
 import org.chromium.ui.base.DeviceFormFactor;
 
 /** Tests for Multi-window related behavior in grid tab switcher. */
@@ -75,6 +83,7 @@ public class TabSwitcherMultiWindowTest {
     public void tearDown() throws Exception {
         if (mCta2 != null) {
             ApplicationTestUtils.finishActivity(mCta2);
+            mCta2 = null;
         }
         if (mCta1 != null) {
             moveActivityToFront(mCta1);
@@ -89,55 +98,62 @@ public class TabSwitcherMultiWindowTest {
     public void testMoveTabsAcrossWindow_GTS_WithoutGroup() {
         // Initially, we have 4 normal tabs (including the one created at activity start) and 3
         // incognito tabs in mCta1.
-        TabUiTestHelper.addBlankTabs(mCta1, false, 3);
-        TabUiTestHelper.addBlankTabs(mCta1, true, 3);
+        WebPageStation page1 =
+                Journeys.prepareTabs(mInitialPage, 4, 3, "about:blank", WebPageStation::newBuilder);
         verifyTabModelTabCount(mCta1, 4, 3);
 
         // Enter tab switcher in mCta1 in incognito mode.
-        enterTabSwitcher(mCta1);
-        assertTrue(mCta1.getTabModelSelector().getCurrentModel().isIncognito());
+        IncognitoTabSwitcherStation incognitoTabSwitcher1 = page1.openIncognitoTabSwitcher();
+        assertTrue(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mCta1.getTabModelSelector().getCurrentModel().isIncognito()));
 
         // Before move, there are 3 incognito tabs in mCta1.
-        verifyTabSwitcherCardCount(mCta1, 3);
+        verifyTabSwitcherCardCount(incognitoTabSwitcher1, 3);
 
         // Move 2 incognito tabs to mCta2.
-        clickFirstCardFromTabSwitcher(mCta1);
-        ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, mCta1);
-        mCta2 = waitForSecondChromeTabbedActivity(/* isIncognito= */ true);
-        moveActivityToFront(mCta1);
-        moveTabsToOtherWindow(mCta1, 1);
+        page1 = incognitoTabSwitcher1.selectTabAtIndex(0, WebPageStation.newBuilder());
+        CtaPageStation page2 = moveTabToNewWindow(page1, /* isIncognito= */ true);
+        mCta2 = page2.getActivity();
+        page1.bringWindowToFront();
+        moveCurrentTabToOtherWindow(page1, page2);
+        page1.bringWindowToFront();
 
         // After move, there are 1 incognito tab in mCta1 and 2 incognito tabs in mCta2.
-        enterTabSwitcher(mCta1);
-        verifyTabSwitcherCardCount(mCta1, 1);
-        clickFirstCardFromTabSwitcher(mCta1);
-        moveActivityToFront(mCta2);
-        enterTabSwitcher(mCta2);
-        verifyTabSwitcherCardCount(mCta2, 2);
+        incognitoTabSwitcher1 = page1.openIncognitoTabSwitcher();
+        verifyTabSwitcherCardCount(incognitoTabSwitcher1, 1);
+        page1 = incognitoTabSwitcher1.selectTabAtIndex(0, WebPageStation.newBuilder());
+        page2.bringWindowToFront();
+        IncognitoTabSwitcherStation incognitoTabSwitcher2 = page2.openIncognitoTabSwitcher();
+        verifyTabSwitcherCardCount(incognitoTabSwitcher2, 2);
         verifyTabModelTabCount(mCta1, 4, 1);
         verifyTabModelTabCount(mCta2, 0, 2);
 
         // Move 1 incognito tab back to mCta1.
-        clickFirstCardFromTabSwitcher(mCta2);
-        moveTabsToOtherWindow(mCta2, 1);
+        page2 = incognitoTabSwitcher2.selectTabAtIndex(0, WebPageStation.newBuilder());
+        moveCurrentTabToOtherWindow(page2, page1);
+        page2.bringWindowToFront();
 
         // After move, there are 2 incognito tabs in mCta1 and 1 incognito tab in mCta2.
-        enterTabSwitcher(mCta2);
-        verifyTabSwitcherCardCount(mCta2, 1);
-        clickFirstCardFromTabSwitcher(mCta2);
-        moveActivityToFront(mCta1);
-        enterTabSwitcher(mCta1);
-        verifyTabSwitcherCardCount(mCta1, 2);
+        incognitoTabSwitcher2 = page2.openIncognitoTabSwitcher();
+        verifyTabSwitcherCardCount(incognitoTabSwitcher2, 1);
+        page2 = incognitoTabSwitcher2.selectTabAtIndex(0, WebPageStation.newBuilder());
+        page1.bringWindowToFront();
+        incognitoTabSwitcher1 = page1.openIncognitoTabSwitcher();
+        verifyTabSwitcherCardCount(incognitoTabSwitcher1, 2);
         verifyTabModelTabCount(mCta1, 4, 2);
         verifyTabModelTabCount(mCta2, 0, 1);
 
         // Switch to normal tab list in mCta1.
-        switchTabModel(mCta1, false);
-        assertFalse(mCta1.getTabModelSelector().getCurrentModel().isIncognito());
+        RegularTabSwitcherStation regularTabSwitcher1 =
+                incognitoTabSwitcher1.selectRegularTabsPane();
+        assertFalse(
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mCta1.getTabModelSelector().getCurrentModel().isIncognito()));
 
-        // Reset back nav so clean up is able to exit the tab switcher.
-        clickFirstCardFromTabSwitcher(mCta1);
-        enterTabSwitcher(mCta1);
+        regularTabSwitcher1.selectTabAtIndex(0, WebPageStation.newBuilder());
+        page2.finishActivity();
+        mCta2 = null;
     }
 
     @Test
@@ -162,10 +178,43 @@ public class TabSwitcherMultiWindowTest {
         assertThat(incognitoTabCount2, is(1));
     }
 
-    private void moveTabsToOtherWindow(ChromeTabbedActivity cta, int number) {
-        for (int i = 0; i < number; i++) {
-            ChromeTriggers.invokeCustomMenuAction(R.id.move_to_other_window_menu_id, cta);
-            moveActivityToFront(cta);
-        }
+    private CtaPageStation moveTabToNewWindow(CtaPageStation srcPage, boolean isIncognito) {
+        CtaPageStation destPage =
+                ChromeTriggers.invokeCustomMenuActionTo(R.id.move_to_other_window_menu_id, srcPage)
+                        .waitForAnd(new TabCountChangedCondition(srcPage.getTabModel(), -1))
+                        .reach(
+                                CtaPageStation.newGenericBuilder()
+                                        .withIncognito(isIncognito)
+                                        .withActivitySubclassesAllowed()
+                                        .inNewWindow());
+        destPage.noopTo().waitFor(windowFocusCondition(destPage.getActivityElement()));
+        return destPage;
+    }
+
+    private void moveCurrentTabToOtherWindow(CtaPageStation srcPage, CtaPageStation destPage) {
+        Tab currentTab =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> srcPage.getTabModelSelector().getCurrentTab());
+        assert currentTab != null : "Expected a current tab in source window";
+        MultiWindowTestHelper.moveTabToWindowTo(
+                        srcPage.getActivity(), destPage.getActivity(), currentTab)
+                .withContext(srcPage)
+                .waitFor(
+                        new TabCountChangedCondition(srcPage.getTabModel(), -1),
+                        new TabCountChangedCondition(destPage.getTabModel(), +1),
+                        windowFocusCondition(destPage.getActivityElement()));
+    }
+
+    private Condition windowFocusCondition(ActivityElement<ChromeTabbedActivity> activityElement) {
+        return SimpleConditions.uiThreadCondition(
+                "Window has focus",
+                activityElement,
+                activity ->
+                        Condition.whether(activity.getWindow().getDecorView().hasWindowFocus()));
+    }
+
+    private void verifyTabSwitcherCardCount(TabSwitcherStation tabSwitcher, int count) {
+        tabSwitcher.recyclerViewElement.check(
+                matches(RecyclerViewMatcherUtils.adapterHasItemCount(count)));
     }
 }
