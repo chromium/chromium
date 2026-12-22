@@ -4392,7 +4392,7 @@ if (!is_android) {
     deps = [ "//tools/perf/chrome_telemetry_build:telemetry_chrome_test_without_chrome" ]
     data = [
       # For GpuProcess.video
-      "//content/test/data/media/bear.ogv",
+      "//content/test/data/media/bear.webm",
 
       # For webgl_conformance_expectations_unittest
       "//third_party/webgl/src/sdk/tests/",

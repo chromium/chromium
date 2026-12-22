@@ -924,7 +924,7 @@ group("telemetry_gpu_integration_test_support") {
     "//tools/perf/page_sets/maps_perf_test/worker.js",
 
     # For GpuProcess.video
-    "//content/test/data/media/bear.ogv",
+    "//content/test/data/media/bear.webm",
 
     # For webgl_conformance
     "//third_party/webgl/",

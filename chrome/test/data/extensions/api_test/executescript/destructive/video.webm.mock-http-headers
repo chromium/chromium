@@ -1,0 +1,4 @@
+HTTP/1.0 200 OK
+Content-Type: video/webm
+Content-Length: 0
+X-Comment: The presence of video/webm activates rendering as a media document.
