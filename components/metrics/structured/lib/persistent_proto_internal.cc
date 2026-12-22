@@ -88,8 +88,9 @@ void PersistentProtoInternal::OnReadComplete(
     status = read_status.error();
   }
 
-  // If there was an error, write an empty proto.
-  if (status != ReadStatus::kOk) {
+  // Overwrite unreadable or corrupted files with an empty proto, but do not
+  // eagerly create a 0-byte file on disk when no file exists yet.
+  if (status != ReadStatus::kOk && status != ReadStatus::kMissing) {
     QueueWrite();
   }
 
@@ -204,7 +205,9 @@ void PersistentProtoInternal::UpdatePath(const base::FilePath& path,
   // It is possible in tests that the profile is added before the pre-profile
   // events have been loaded, which initializes the proto. In this case, we do
   // not want to queue a write.
-  if (proto_) {
+  // Only persist on path migration when the proto holds data, avoiding a
+  // 0-byte write when no pre-migration data was recorded.
+  if (proto_ && proto_->ByteSizeLong() > 0) {
     QueueWrite();
   }
 }

@@ -93,6 +93,9 @@ class ArenaEventBuffer : public EventBuffer<StructuredEventProto>,
   // A timer to periodically backup |event_| to disk.
   base::RepeatingTimer backup_timer_;
 
+  // Whether |events_| has unbacked changes since the last BackupTask() write.
+  bool dirty_ = false;
+
   // A cache of events received before the buffer was ready store them.
   std::vector<StructuredEventProto> pre_init_events_;
 

@@ -90,6 +90,7 @@ Result ArenaEventBuffer::AddEvent(StructuredEventProto event) {
   }
 
   proto()->mutable_events()->Add(std::move(event));
+  dirty_ = true;
 
   resource_info_.Consume(event_size);
 
@@ -102,6 +103,7 @@ Result ArenaEventBuffer::AddEvent(StructuredEventProto event) {
 
 void ArenaEventBuffer::Purge() {
   resource_info_.used_size_bytes = 0;
+  dirty_ = false;
   events_->Purge();
 }
 
@@ -153,6 +155,11 @@ void ArenaEventBuffer::ProfileAdded(const Profile& profile) {
 }
 
 void ArenaEventBuffer::UpdatePath(const base::FilePath& path) {
+  if (Size() > 0) {
+    // Mark migrated events dirty so BackupTask() still backs them up at the
+    // new path if UpdatePath()'s write fails or merges additional events.
+    dirty_ = true;
+  }
   events_->UpdatePath(path,
                       base::BindOnce(&ArenaEventBuffer::OnEventRead,
                                      weak_factory_.GetWeakPtr()),
@@ -211,15 +218,27 @@ void ArenaEventBuffer::OnEventWrite(const WriteStatus status) {
     case WriteStatus::kOk:
       break;
     case WriteStatus::kWriteError:
+      // Retry on the next BackupTask() tick if events are still buffered.
+      dirty_ = Size() > 0;
       LogInternalError(StructuredMetricsError::kEventWriteError);
       break;
     case WriteStatus::kSerializationError:
+      dirty_ = Size() > 0;
       LogInternalError(StructuredMetricsError::kEventSerializationError);
       break;
   }
 }
 
 void ArenaEventBuffer::BackupTask() {
+  // Skip redundant writes when nothing changed since the last backup or the
+  // buffer is empty.
+  if (!dirty_ || Size() == 0) {
+    return;
+  }
+  // Clear before QueueWrite() (which serializes synchronously) so any event
+  // added while the write is in flight or any synchronous serialization error
+  // marks the buffer dirty again for the next tick.
+  dirty_ = false;
   // This task isn't started until after the OnReadComplete has been called so
   // we do not need to check if the proto has been created.
   events_->QueueWrite();

@@ -169,15 +169,15 @@ TEST_F(StructuredMetricsDebugTest, PurgeClearsBufferedEvents) {
 // Verifies that ChromeOS summary generation hides `crosDeviceId` and avoids
 // lazily creating a device key while debug data is disallowed.
 TEST_F(StructuredMetricsDebugTest, GetSummaryGatesCrosDeviceId) {
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return base::GetFileSize(DeviceKeyFilePath()) == 0; }));
+  // No key file is written on disk until a device key is generated.
+  ASSERT_FALSE(base::PathExists(DeviceKeyFilePath()));
 
   client_.set_metrics_debug_data_allowed(false);
   base::Value disallowed = GetStructuredMetricsSummary(service_.get());
   base::ThreadPoolInstance::Get()->FlushForTesting();
   EXPECT_EQ(disallowed.GetDict().FindBool("enabled"), true);
   EXPECT_EQ(disallowed.GetDict().FindStr("crosDeviceId"), "-");
-  EXPECT_EQ(base::GetFileSize(DeviceKeyFilePath()), 0);
+  EXPECT_FALSE(base::PathExists(DeviceKeyFilePath()));
 
   client_.set_metrics_debug_data_allowed(true);
   base::Value allowed = GetStructuredMetricsSummary(service_.get());

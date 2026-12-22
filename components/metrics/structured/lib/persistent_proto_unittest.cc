@@ -194,12 +194,14 @@ TYPED_TEST(PersistentProtoTest, Read) {
   this->Wait();
   EXPECT_EQ(this->test_.read_status_, ReadStatus::kMissing);
   EXPECT_EQ(this->test_.read_count_, 1);
-  EXPECT_EQ(this->test_.write_count_, 1);
+  // Missing files should not trigger an eager 0-byte write on disk.
+  EXPECT_EQ(this->test_.write_count_, 0);
+  EXPECT_FALSE(base::PathExists(this->test_.GetPath()));
 
   PopulateTestProto(pproto.get());
   pproto.StartWriteForTesting();
   this->Wait();
-  EXPECT_EQ(this->test_.write_count_, 2);
+  EXPECT_EQ(this->test_.write_count_, 1);
 
   KeyProto written = this->test_.ReadFromDisk();
   EXPECT_TRUE(ProtoEquals(&written, pproto.get()));
@@ -242,13 +244,13 @@ TYPED_TEST(PersistentProtoTest, MultipleWrites) {
   EXPECT_EQ(pproto.get(), nullptr);
 
   this->Wait();
-  EXPECT_EQ(this->test_.write_count_, 1);
+  EXPECT_EQ(this->test_.write_count_, 0);
 
   for (int i = 1; i <= 10; ++i) {
     pproto.get()->set_last_rotation(i * i);
     pproto.StartWriteForTesting();
     this->Wait();
-    EXPECT_EQ(this->test_.write_count_, i + 1);
+    EXPECT_EQ(this->test_.write_count_, i);
 
     KeyProto written = this->test_.ReadFromDisk();
     ASSERT_EQ(written.last_rotation(), i * i);
@@ -261,7 +263,7 @@ TYPED_TEST(PersistentProtoTest, QueueWrites) {
   auto pproto = this->BuildTestProto();
 
   this->Wait();
-  EXPECT_EQ(this->test_.write_count_, 1);
+  EXPECT_EQ(this->test_.write_count_, 0);
 
   // Three successive StartWrite calls result in three writes.
   this->test_.write_count_ = 0;
@@ -351,6 +353,28 @@ TYPED_TEST(PersistentProtoTest, UpdatePath) {
   // Check the state of the files are what we expect.
   ASSERT_FALSE(base::PathExists(this->test_.GetPath()));
   ASSERT_TRUE(base::PathExists(new_path));
+}
+
+TYPED_TEST(PersistentProtoTest, UpdatePathSkipsWriteWhenEmpty) {
+  const base::FilePath new_path =
+      this->test_.temp_dir_.GetPath().Append(FILE_PATH_LITERAL("new_proto"));
+
+  // Start with missing backing file (empty in-memory proto).
+  auto pproto = this->BuildTestProto();
+  this->Wait();
+  ASSERT_EQ(this->test_.read_status_, ReadStatus::kMissing);
+  ASSERT_EQ(this->test_.write_count_, 0);
+
+  // Migrating an empty proto to a new missing path should not write a 0-byte
+  // file to disk.
+  pproto.UpdatePath(new_path, this->test_.ReadCallback(),
+                    /*remove_existing=*/true);
+  this->Wait();
+
+  EXPECT_EQ(this->test_.read_status_, ReadStatus::kMissing);
+  EXPECT_EQ(this->test_.read_count_, 2);
+  EXPECT_EQ(this->test_.write_count_, 0);
+  EXPECT_FALSE(base::PathExists(new_path));
 }
 
 }  // namespace metrics::structured

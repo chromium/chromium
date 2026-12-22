@@ -173,6 +173,51 @@ TEST_F(ArenaEventBufferTest, PeriodicEventBackup) {
   EXPECT_EQ(event.device_project_id(), 1ul);
 }
 
+TEST_F(ArenaEventBufferTest, PeriodicBackupSkipsWhenEmptyAndUnchanged) {
+  base::test::ScopedFeatureList features;
+  features.InitAndEnableFeatureWithParameters(features::kStructuredMetrics,
+                                              {{"event_backup_time_s", "3"}});
+  std::unique_ptr<ArenaEventBuffer> buffer = CreateTestBuffer(/*max_size=*/512);
+  Wait();
+
+  // An empty buffer must not create a backing file across periodic backup
+  // intervals.
+  task_environment_.FastForwardBy(base::Seconds(9));
+  Wait();
+  EXPECT_FALSE(base::PathExists(GetPath()));
+
+  // Adding an event triggers a backup on the next interval.
+  ASSERT_EQ(buffer->AddEvent(TestEvent(1)), Result::kOk);
+  task_environment_.FastForwardBy(base::Seconds(3));
+  Wait();
+  ASSERT_TRUE(base::PathExists(GetPath()));
+  EXPECT_EQ(ReadEvents(GetPath()).events_size(), 1);
+
+  // Delete the backing file to detect whether subsequent ticks rewrite
+  // unchanged state; with no new events, the file must not be recreated.
+  ASSERT_TRUE(base::DeleteFile(GetPath()));
+  task_environment_.FastForwardBy(base::Seconds(9));
+  Wait();
+  EXPECT_FALSE(base::PathExists(GetPath()));
+
+  // Adding another event marks the buffer dirty and writes all buffered events
+  // on the next interval.
+  ASSERT_EQ(buffer->AddEvent(TestEvent(2)), Result::kOk);
+  task_environment_.FastForwardBy(base::Seconds(3));
+  Wait();
+  ASSERT_TRUE(base::PathExists(GetPath()));
+  EXPECT_EQ(ReadEvents(GetPath()).events_size(), 2);
+
+  // Purging clears the buffer and deletes the file; subsequent ticks must not
+  // recreate an empty file.
+  buffer->Purge();
+  Wait();
+  ASSERT_FALSE(base::PathExists(GetPath()));
+  task_environment_.FastForwardBy(base::Seconds(9));
+  Wait();
+  EXPECT_FALSE(base::PathExists(GetPath()));
+}
+
 TEST_F(ArenaEventBufferTest, Serialize) {
   std::unique_ptr<ArenaEventBuffer> buffer = CreateTestBuffer(/*max_size=*/512);
   Wait();
