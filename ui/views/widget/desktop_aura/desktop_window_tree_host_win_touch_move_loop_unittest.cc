@@ -1293,5 +1293,557 @@ TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
   }
 }
 
+// Closing the target window (synchronously via `CloseNow()`, asynchronously via
+// `Close()`, or during `PeekMessage(PM_REMOVE)`) aborts with
+// `kAbortedWindowDestroyed` without UAF or entering `SC_MOVE`; closing the
+// source window asynchronously via `Close()` aborts with
+// `kAbortedPointerEnded`.
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       AbortsCleanlyWhenTargetOrSourceWindowClosedDuringPromotion) {
+  // Target closed synchronously via `CloseNow()` during flush.
+  {
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    WidgetDestroyedWaiter destroyed_waiter(win.widget.get());
+    Widget::MoveLoopResult result = Widget::MoveLoopResult::kSuccessful;
+    {
+      auto flush_hook = DesktopWindowTreeHostWinTestApi::
+          SetTouchPromotionDefWindowProcForTesting(base::BindLambdaForTesting(
+              [&win](HWND, UINT, WPARAM, LPARAM) { win.widget->CloseNow(); }));
+      DispatchTouch(
+          win, [&win, &result]() { result = win.RunMove(); },
+          /*send_up=*/false);
+    }
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, result);
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedWindowDestroyed);
+    destroyed_waiter.Wait();
+  }
+
+  // Target closed asynchronously via `Close()` during flush must abort before a
+  // queued press can enter `SC_MOVE` ahead of the posted `CloseNow()` task.
+  {
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    WidgetDestroyedWaiter destroyed_waiter(win.widget.get());
+    Widget::MoveLoopResult result = Widget::MoveLoopResult::kSuccessful;
+    {
+      ScopedGetMessageHook hook(WM_LBUTTONDOWN);
+      auto flush_hook = DesktopWindowTreeHostWinTestApi::
+          SetTouchPromotionDefWindowProcForTesting(
+              base::BindLambdaForTesting([&win](HWND, UINT, WPARAM, LPARAM) {
+                win.widget->Close();
+                EXPECT_TRUE(win.Post(WM_LBUTTONDOWN, MK_LBUTTON));
+              }));
+      DispatchTouch(
+          win, [&win, &result]() { result = win.RunMove(); },
+          /*send_up=*/false);
+    }
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, result);
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedWindowDestroyed);
+    EXPECT_TRUE(PopMsg(WM_LBUTTONDOWN, win.hwnd));
+    destroyed_waiter.Wait();
+  }
+
+  // Source window closed asynchronously via `Close()` during cross-window
+  // promotion aborts with `kAbortedPointerEnded`.
+  {
+    base::HistogramTester histograms;
+    TestWindow src = CreateShownWindow(/*intercept=*/false, 100);
+    TestWindow dst = CreateShownWindow(/*intercept=*/true, 320);
+    WidgetDestroyedWaiter destroyed_waiter(src.widget.get());
+    Widget::MoveLoopResult result = Widget::MoveLoopResult::kSuccessful;
+    {
+      ScopedGetMessageHook hook(WM_LBUTTONDOWN);
+      auto flush_hook = DesktopWindowTreeHostWinTestApi::
+          SetTouchPromotionDefWindowProcForTesting(
+              base::BindLambdaForTesting([&src](HWND, UINT, WPARAM, LPARAM) {
+                src.widget->Close();
+                EXPECT_TRUE(src.Post(WM_LBUTTONDOWN, MK_LBUTTON));
+              }));
+      DispatchTouch(
+          src, [&dst, &result]() { result = dst.RunMove(); },
+          /*send_up=*/false);
+    }
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, result);
+    EXPECT_EQ(0, dst.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedPointerEnded);
+    EXPECT_TRUE(PopMsg(WM_LBUTTONDOWN, src.hwnd));
+    destroyed_waiter.Wait();
+  }
+
+  // Destroying the target window during the `PeekMessage(PM_REMOVE)` step
+  // aborts safely with `kAbortedWindowDestroyed`.
+  {
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    ScopedGetMessageHook hook(base::BindLambdaForTesting(
+        [&win](MSG* msg, bool is_remove, ScopedThreadLeftButtonDown* lbutton) {
+          if (msg->hwnd == win.hwnd && msg->message == WM_LBUTTONDOWN) {
+            ::SetMessageExtraInfo(kTouchMessageExtraInfo);
+            if (is_remove) {
+              lbutton->Set(true);
+              win.widget->CloseNow();
+            }
+          }
+        }));
+    Widget::MoveLoopResult result = Widget::MoveLoopResult::kSuccessful;
+    DispatchTouch(
+        win,
+        [&win, &result]() {
+          ASSERT_TRUE(win.Post(WM_LBUTTONDOWN, MK_LBUTTON, MAKELPARAM(10, 10)));
+          result = win.RunMove();
+        },
+        /*send_up=*/false);
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, result);
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedWindowDestroyed);
+    EXPECT_FALSE(::IsWindow(win.hwnd));
+    EXPECT_TRUE(win.widget->IsClosed());
+  }
+}
+
+// Pre-`GetPointerType()` pointer-end and invalid messages sent synchronously
+// during the `DefWindowProc()` flush abort promotion with
+// `kAbortedPointerEnded`.
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       PreGetPointerTypePointerEndAndInvalidMessagesAbortPromotion) {
+  struct SendCase {
+    UINT message;
+    WORD hi_word;
+  };
+  const SendCase kSendCases[] = {
+      {WM_POINTERUP, POINTER_MESSAGE_FLAG_INRANGE},
+      {WM_NCPOINTERUP, POINTER_MESSAGE_FLAG_INRANGE},
+      {WM_POINTERCAPTURECHANGED, 0},
+      {WM_POINTERUPDATE,
+       POINTER_MESSAGE_FLAG_INRANGE | POINTER_MESSAGE_FLAG_PRIMARY},
+      {WM_POINTERUPDATE,
+       POINTER_MESSAGE_FLAG_INRANGE | POINTER_MESSAGE_FLAG_INCONTACT},
+      {WM_POINTERUPDATE, CanceledPointerMessageFlags()},
+      {WM_POINTERLEAVE,
+       POINTER_MESSAGE_FLAG_INRANGE | POINTER_MESSAGE_FLAG_PRIMARY},
+      {WM_POINTERLEAVE, CanceledPointerMessageFlags()},
+  };
+  for (const SendCase& test_case : kSendCases) {
+    SCOPED_TRACE(base::StringPrintf("msg=0x%04x hi=0x%04x", test_case.message,
+                                    test_case.hi_word));
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    auto flush_hook = DesktopWindowTreeHostWinTestApi::
+        SetTouchPromotionDefWindowProcForTesting(base::BindLambdaForTesting(
+            [&win, test_case](HWND, UINT, WPARAM, LPARAM) {
+              ::SendMessage(win.hwnd, test_case.message,
+                            MAKEWPARAM(kPrimaryId, test_case.hi_word), 0);
+              ASSERT_TRUE(win.Post(WM_LBUTTONDOWN, MK_LBUTTON));
+            }));
+    ScopedGetMessageHook hook(WM_LBUTTONDOWN);
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, RunTouchMove(win));
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedPointerEnded);
+    EXPECT_TRUE(PopMsg(WM_LBUTTONDOWN, win.hwnd));
+  }
+}
+
+// Touch abort events through `HandlePointerEventTypeTouchOrNonClient()` abort
+// promotion (clearing contact tracking on pointer-end/invalid updates,
+// cross-window aborts, and hover updates, and replacing it on a new primary
+// press).
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       TouchHandlerAbortEventsClearContactAndAbortPromotion) {
+  // Pass-through abort events on the tracked window clear contact tracking and
+  // disarm activation suppression before Aura receives the touch event.
+  struct TouchAbortCase {
+    UINT message;
+    POINTER_FLAGS flags;
+    ui::EventType expected_event_type;
+  };
+  const TouchAbortCase kTouchAbortCases[] = {
+      {WM_POINTERUP, POINTER_FLAG_UP | POINTER_FLAG_PRIMARY,
+       ui::EventType::kTouchReleased},
+      {WM_POINTERCAPTURECHANGED,
+       POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT |
+           POINTER_FLAG_CAPTURECHANGED,
+       ui::EventType::kTouchCancelled},
+      {WM_POINTERUPDATE, POINTER_FLAG_UPDATE | SecondaryTouchContactFlags(),
+       ui::EventType::kTouchMoved},
+      {WM_NCPOINTERUPDATE, POINTER_FLAG_UPDATE | SecondaryTouchContactFlags(),
+       ui::EventType::kTouchMoved},
+      {WM_NCPOINTERUPDATE,
+       POINTER_FLAG_UPDATE | POINTER_FLAG_INRANGE | POINTER_FLAG_PRIMARY,
+       ui::EventType::kTouchMoved},
+  };
+  for (const TouchAbortCase& test_case : kTouchAbortCases) {
+    SCOPED_TRACE(base::StringPrintf("msg=0x%04x flags=0x%x", test_case.message,
+                                    test_case.flags));
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    bool promoting = false;
+    bool saw_expected_aura_event = false;
+    ScopedPreTargetHandler observer(
+        win.widget.get(),
+        base::BindLambdaForTesting([&promoting, &saw_expected_aura_event,
+                                    test_case](ui::Event* event) {
+          if (!promoting || event->type() != test_case.expected_event_type) {
+            return;
+          }
+          saw_expected_aura_event = true;
+          EXPECT_FALSE(TouchMoveLoopPromoter::GetForCurrentThread()
+                           .IsActivePrimaryPointer(kPrimaryId));
+          EXPECT_FALSE(TouchMoveLoopPromoter::GetForCurrentThread()
+                           .ShouldPreventMouseActivate(WM_LBUTTONDOWN));
+        }));
+
+    auto flush_hook = DesktopWindowTreeHostWinTestApi::
+        SetTouchPromotionDefWindowProcForTesting(base::BindLambdaForTesting(
+            [&win, test_case](HWND, UINT, WPARAM, LPARAM) {
+              win.Touch(test_case.message, test_case.flags, {95, 95},
+                        kPrimaryId);
+            }));
+
+    Widget::MoveLoopResult result = Widget::MoveLoopResult::kSuccessful;
+    DispatchTouch(
+        win,
+        [&win, &promoting, &result]() {
+          promoting = true;
+          result = win.RunMove();
+          promoting = false;
+        },
+        /*send_up=*/false);
+
+    EXPECT_TRUE(saw_expected_aura_event);
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, result);
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedPointerEnded);
+    EXPECT_FALSE(
+        TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+            kPrimaryId));
+  }
+
+  // Hover `WM_POINTERUPDATE` (not in contact) aborts promotion and returns
+  // handled without dispatching an Aura touch event.
+  {
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    bool promoting = false;
+    bool saw_any_touch_event = false;
+    bool touch_handled = false;
+    ScopedPreTargetHandler observer(
+        win.widget.get(),
+        base::BindLambdaForTesting(
+            [&promoting, &saw_any_touch_event](ui::Event* event) {
+              if (promoting && event->IsTouchEvent()) {
+                saw_any_touch_event = true;
+              }
+            }));
+    auto flush_hook = DesktopWindowTreeHostWinTestApi::
+        SetTouchPromotionDefWindowProcForTesting(base::BindLambdaForTesting(
+            [&win, &touch_handled](HWND, UINT, WPARAM, LPARAM) {
+              touch_handled =
+                  win.Touch(WM_POINTERUPDATE,
+                            POINTER_FLAG_UPDATE | POINTER_FLAG_INRANGE |
+                                POINTER_FLAG_PRIMARY,
+                            {95, 95}, kPrimaryId);
+            }));
+
+    Widget::MoveLoopResult result = Widget::MoveLoopResult::kSuccessful;
+    DispatchTouch(
+        win,
+        [&win, &promoting, &result]() {
+          promoting = true;
+          result = win.RunMove();
+          promoting = false;
+        },
+        /*send_up=*/false);
+
+    EXPECT_TRUE(touch_handled);
+    EXPECT_FALSE(saw_any_touch_event);
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, result);
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedPointerEnded);
+    EXPECT_FALSE(
+        TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+            kPrimaryId));
+  }
+
+  // A new primary `WM_POINTERDOWN` aborts the old contact's promotion and
+  // replaces thread-local tracking with the new primary pointer.
+  {
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    bool promoting = false;
+    bool saw_new_press = false;
+    ScopedPreTargetHandler observer(
+        win.widget.get(),
+        base::BindLambdaForTesting(
+            [&promoting, &saw_new_press](ui::Event* event) {
+              if (!promoting || event->type() != ui::EventType::kTouchPressed) {
+                return;
+              }
+              saw_new_press = true;
+              EXPECT_FALSE(TouchMoveLoopPromoter::GetForCurrentThread()
+                               .IsActivePrimaryPointer(kPrimaryId));
+              EXPECT_FALSE(TouchMoveLoopPromoter::GetForCurrentThread()
+                               .ShouldPreventMouseActivate(WM_LBUTTONDOWN));
+            }));
+    auto flush_hook = DesktopWindowTreeHostWinTestApi::
+        SetTouchPromotionDefWindowProcForTesting(
+            base::BindLambdaForTesting([&win](HWND, UINT, WPARAM, LPARAM) {
+              win.Touch(WM_POINTERDOWN, POINTER_FLAG_DOWN | TouchContactFlags(),
+                        {95, 95}, kOtherId);
+            }));
+
+    Widget::MoveLoopResult result = Widget::MoveLoopResult::kSuccessful;
+    DispatchTouch(
+        win,
+        [&win, &promoting, &result]() {
+          promoting = true;
+          result = win.RunMove();
+          promoting = false;
+        },
+        /*send_up=*/false);
+
+    EXPECT_TRUE(saw_new_press);
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled, result);
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedPointerEnded);
+    EXPECT_FALSE(
+        TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+            kPrimaryId));
+    EXPECT_TRUE(
+        TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+            kOtherId));
+    win.Touch(WM_POINTERUP, POINTER_FLAG_UP | POINTER_FLAG_PRIMARY, {95, 95},
+              kOtherId);
+    EXPECT_FALSE(
+        TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+            kOtherId));
+  }
+
+  // A pointer-end event arriving on a second window that has never generated an
+  // Aura ID for `kPrimaryId` still updates thread-local promoter tracking
+  // before returning early.
+  {
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow(/*intercept=*/true, 100);
+    TestWindow other = CreateShownWindow(/*intercept=*/false, 340);
+    auto flush_hook = DesktopWindowTreeHostWinTestApi::
+        SetTouchPromotionDefWindowProcForTesting(
+            base::BindLambdaForTesting([&other](HWND, UINT, WPARAM, LPARAM) {
+              EXPECT_FALSE(other.Touch(WM_POINTERUP,
+                                       POINTER_FLAG_UP | POINTER_FLAG_PRIMARY,
+                                       {50, 50}, kPrimaryId));
+            }));
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled,
+              RunTouchMove(win, {}, {.send_up = false}));
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedPointerEnded);
+    EXPECT_FALSE(
+        TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+            kPrimaryId));
+  }
+}
+
+// Secondary touch events, valid in-contact primary `WM_POINTERUPDATE`, and
+// in-contact non-canceled `WM_POINTERLEAVE` during the `DefWindowProc()` flush
+// do not abort promotion.
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       SecondaryTouchAndValidPrimaryUpdatesDoNotAbortPromotion) {
+  base::HistogramTester histograms;
+  TestWindow win = CreateShownWindow();
+  int secondary_events = 0;
+  bool promoting = false;
+  ScopedPreTargetHandler observer(
+      win.widget.get(),
+      base::BindLambdaForTesting(
+          [&promoting, &secondary_events](ui::Event* event) {
+            if (promoting && event->IsTouchEvent() &&
+                event->AsTouchEvent()->pointer_details().id != 0) {
+              ++secondary_events;
+            }
+          }));
+  auto flush_hook =
+      DesktopWindowTreeHostWinTestApi::SetTouchPromotionDefWindowProcForTesting(
+          base::BindLambdaForTesting([&win](HWND, UINT, WPARAM, LPARAM) {
+            win.Touch(WM_POINTERDOWN,
+                      POINTER_FLAG_DOWN | SecondaryTouchContactFlags(),
+                      {30, 30}, kOtherId);
+            win.Touch(WM_POINTERUPDATE,
+                      POINTER_FLAG_UPDATE | SecondaryTouchContactFlags(),
+                      {35, 35}, kOtherId);
+            win.Touch(WM_POINTERUP, POINTER_FLAG_UP, {35, 35}, kOtherId);
+            ::SendMessage(
+                win.hwnd, WM_POINTERUPDATE,
+                MAKEWPARAM(kPrimaryId, POINTER_MESSAGE_FLAG_INRANGE |
+                                           POINTER_MESSAGE_FLAG_INCONTACT |
+                                           POINTER_MESSAGE_FLAG_PRIMARY),
+                0);
+            ::SendMessage(
+                win.hwnd, WM_POINTERLEAVE,
+                MAKEWPARAM(kPrimaryId, POINTER_MESSAGE_FLAG_INRANGE |
+                                           POINTER_MESSAGE_FLAG_INCONTACT |
+                                           POINTER_MESSAGE_FLAG_PRIMARY),
+                0);
+            ASSERT_TRUE(win.Post(WM_LBUTTONDOWN, MK_LBUTTON));
+          }));
+  {
+    ScopedGetMessageHook hook(WM_LBUTTONDOWN);
+    DispatchTouch(win, [&win, &promoting]() {
+      promoting = true;
+      win.RunMove();
+      promoting = false;
+    });
+  }
+  EXPECT_EQ(3, secondary_events);
+  ExpectScMoveResult(win, histograms, Outcome::kPromotedAfterFlush);
+}
+
+// Capture-change during `WM_POINTERDOWN` marks the dispatch frame ended so
+// unwinding `WM_POINTERDOWN` does not record `primary_contact_`.
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       CaptureChangeDuringPointerDownDoesNotTrackPrimaryContact) {
+  base::HistogramTester histograms;
+  TestWindow win = CreateShownWindow();
+  DispatchTouch(
+      win,
+      [&win]() {
+        ::SendMessage(win.hwnd, WM_POINTERCAPTURECHANGED,
+                      MAKEWPARAM(kPrimaryId, 0), 0);
+      },
+      /*send_up=*/false, ui::EventType::kTouchPressed);
+  win.RunMove();
+  ExpectScMoveResult(win, histograms, Outcome::kNoActiveTouchPointer);
+}
+
+// `OnMouseActivate()` returns `MA_NOACTIVATE` for left-button presses during
+// active promotion (beating `MA_NOACTIVATEANDEAT` on a non-activatable window),
+// leaves right-button presses unchanged, and disarms once promotion finishes.
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       PreventsMouseActivateForLeftPressDuringPromotion) {
+  base::HistogramTester histograms;
+  TestWindow src = CreateShownWindow(/*intercept=*/false, 100);
+  TestWindow dst = CreateShownWindow(
+      /*intercept=*/true, 340, Widget::InitParams::Activatable::kNo);
+  LRESULT left_result = 0;
+  LRESULT right_result = 0;
+  bool target_prevents_left = false;
+  bool target_prevents_right = true;
+  {
+    ScopedGetMessageHook hook(WM_LBUTTONDOWN);
+    auto flush_hook = DesktopWindowTreeHostWinTestApi::
+        SetTouchPromotionDefWindowProcForTesting(base::BindLambdaForTesting(
+            [&dst, &left_result, &right_result, &target_prevents_left,
+             &target_prevents_right](HWND, UINT, WPARAM, LPARAM) {
+              left_result = ::SendMessage(dst.hwnd, WM_MOUSEACTIVATE, 0,
+                                          MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN));
+              right_result =
+                  ::SendMessage(dst.hwnd, WM_MOUSEACTIVATE, 0,
+                                MAKELPARAM(HTCLIENT, WM_RBUTTONDOWN));
+              auto* event_target = static_cast<ui::WindowEventTarget*>(
+                  dst.Api().GetHwndMessageHandler());
+              target_prevents_left =
+                  event_target->ShouldPreventMouseActivate(WM_LBUTTONDOWN);
+              target_prevents_right =
+                  event_target->ShouldPreventMouseActivate(WM_RBUTTONDOWN);
+
+              ASSERT_TRUE(dst.Post(WM_LBUTTONDOWN, MK_LBUTTON));
+            }));
+    DispatchTouch(src, [&dst]() { dst.RunMove(); });
+  }
+  EXPECT_EQ(MA_NOACTIVATE, left_result);
+  EXPECT_EQ(MA_NOACTIVATEANDEAT, right_result);
+  EXPECT_TRUE(target_prevents_left);
+  EXPECT_FALSE(target_prevents_right);
+  auto* event_target =
+      static_cast<ui::WindowEventTarget*>(dst.Api().GetHwndMessageHandler());
+  EXPECT_FALSE(event_target->ShouldPreventMouseActivate(WM_LBUTTONDOWN));
+  EXPECT_EQ(MA_NOACTIVATEANDEAT,
+            ::SendMessage(dst.hwnd, WM_MOUSEACTIVATE, 0,
+                          MAKELPARAM(HTCLIENT, WM_LBUTTONDOWN)));
+  ExpectScMoveResult(dst, histograms, Outcome::kPromotedAfterFlush);
+}
+
+// Destroying a non-`HWNDMessageHandler` child pointer target HWND before
+// `RunMoveLoop()` clears the stale contact via `::IsWindow()` and immediately
+// returns `kNoActiveTouchPointer`.
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       SkipsPromotionWhenChildPointerWindowDestroyed) {
+  base::HistogramTester histograms;
+  TestWindow src = CreateShownWindow(/*intercept=*/true, 100);
+  HWND child_hwnd =
+      ::CreateWindowExW(0, L"STATIC", L"", WS_CHILD | WS_VISIBLE, 0, 0, 100,
+                        100, src.hwnd, nullptr, nullptr, nullptr);
+  ASSERT_TRUE(::IsWindow(child_hwnd));
+  src.Touch(WM_POINTERDOWN, POINTER_FLAG_DOWN | TouchContactFlags(), {50, 50},
+            kPrimaryId, child_hwnd);
+  EXPECT_TRUE(
+      TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+          kPrimaryId));
+  ASSERT_TRUE(::DestroyWindow(child_hwnd));
+  ASSERT_FALSE(::IsWindow(child_hwnd));
+
+  src.RunMove();
+  EXPECT_FALSE(
+      TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+          kPrimaryId));
+  src.Touch(WM_POINTERUP, POINTER_FLAG_UP | POINTER_FLAG_PRIMARY);
+  ExpectScMoveResult(src, histograms, Outcome::kNoActiveTouchPointer);
+}
+
+// Pen hover does not disturb tracked touch contacts or active promotion, while
+// client and non-client pen down (even without `POINTER_FLAG_PRIMARY`) clear
+// any tracked touch contact and abort active promotion.
+TEST_F(HWNDMessageHandlerTouchMoveLoopTest,
+       PenDownClearsTrackedTouchContactAndAbortsPromotion) {
+  constexpr POINTER_FLAGS kPenHoverFlags =
+      POINTER_FLAG_INRANGE | POINTER_FLAG_UPDATE;
+  constexpr POINTER_FLAGS kPenDownFlags =
+      POINTER_FLAG_DOWN | POINTER_FLAG_INRANGE | POINTER_FLAG_INCONTACT |
+      POINTER_FLAG_FIRSTBUTTON;
+
+  // Pen hover during active promotion does not clear or abort promotion.
+  {
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    {
+      ScopedGetMessageHook hook(WM_LBUTTONDOWN);
+      auto flush_hook = DesktopWindowTreeHostWinTestApi::
+          SetTouchPromotionDefWindowProcForTesting(
+              base::BindLambdaForTesting([&win](HWND, UINT, WPARAM, LPARAM) {
+                win.Pen(WM_POINTERUPDATE, kPenHoverFlags, {60, 60}, kOtherId);
+                ASSERT_TRUE(win.Post(WM_LBUTTONDOWN, MK_LBUTTON));
+              }));
+      DispatchTouch(win, [&win]() { win.RunMove(); });
+    }
+    ExpectScMoveResult(win, histograms, Outcome::kPromotedAfterFlush);
+  }
+
+  // Non-primary client and non-client pen down both clear the tracked touch
+  // contact and abort active promotion.
+  for (UINT pen_down_msg : {WM_POINTERDOWN, WM_NCPOINTERDOWN}) {
+    SCOPED_TRACE(base::StringPrintf("pen_down_msg=0x%04x", pen_down_msg));
+    base::HistogramTester histograms;
+    TestWindow win = CreateShownWindow();
+    auto flush_hook = DesktopWindowTreeHostWinTestApi::
+        SetTouchPromotionDefWindowProcForTesting(base::BindLambdaForTesting(
+            [&win, pen_down_msg](HWND, UINT, WPARAM, LPARAM) {
+              win.Pen(pen_down_msg, kPenDownFlags, {60, 60}, kOtherId);
+              if (pen_down_msg == WM_POINTERDOWN) {
+                win.Pen(WM_POINTERUP, POINTER_FLAG_UP, {60, 60}, kOtherId);
+              }
+            }));
+    EXPECT_EQ(Widget::MoveLoopResult::kCanceled,
+              RunTouchMove(win, {}, {.send_up = false}));
+    EXPECT_FALSE(
+        TouchMoveLoopPromoter::GetForCurrentThread().IsActivePrimaryPointer(
+            kPrimaryId));
+    win.Touch(WM_POINTERUP, POINTER_FLAG_UP | POINTER_FLAG_PRIMARY, {50, 50},
+              kPrimaryId);
+    EXPECT_EQ(0, win.sys->count());
+    ExpectMoveLoopUma(histograms, Outcome::kAbortedPointerEnded);
+  }
+}
+
 }  // namespace
 }  // namespace views::test
