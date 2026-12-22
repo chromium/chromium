@@ -5,10 +5,14 @@
 #include "chrome/browser/ui/views/toolbar/webui_glic_control.h"
 
 #include <memory>
+#include <optional>
+#include <string>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
+#include "base/test/scoped_feature_list.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/browser/glic/glic_pref_names.h"
 #include "chrome/browser/profiles/profile.h"
@@ -17,6 +21,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/views/toolbar/mock_webui_toolbar_control_delegate.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
@@ -536,4 +541,47 @@ TEST_F(WebUIGlicControlTest, NudgeShowsWhileSplit) {
   control_->SetIsShowingNudge(false);
   EXPECT_FALSE(control_->GetIsShowingNudge());
   EXPECT_TRUE(control_->GetIsSplit());
+}
+
+class WebUIGlicControlAgentsTest : public WebUIGlicControlTest {
+ public:
+  WebUIGlicControlAgentsTest() {
+    feature_list_.InitAndEnableFeature(features::kAgents);
+  }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+TEST_F(WebUIGlicControlAgentsTest, CollapsedOnInitAndWithNudge) {
+  using toolbar_ui_api::mojom::GlicButtonState;
+  auto expect_collapsed = [&](std::optional<std::string> nudge_label) {
+    EXPECT_CALL(*delegate_,
+                OnGlicButtonStateChanged(testing::Pointee(testing::AllOf(
+                    testing::Field(&GlicButtonState::is_split, false),
+                    testing::Field(&GlicButtonState::is_collapsed, true),
+                    testing::Field(&GlicButtonState::nudge_label,
+                                   std::move(nudge_label))))));
+  };
+
+  control_.reset();
+  control_ = std::make_unique<WebUIGlicControl>(delegate_.get());
+  expect_collapsed(std::nullopt);
+  control_->Init();
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  expect_collapsed(std::nullopt);
+  control_->SetVisible(true);
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  expect_collapsed("Summarize this page");
+  control_->SetNudgeLabel("Summarize this page");
+  control_->SetIsShowingNudge(true);
+  EXPECT_TRUE(control_->GetIsShowingNudge());
+  testing::Mock::VerifyAndClearExpectations(delegate_.get());
+
+  expect_collapsed(std::nullopt);
+  control_->SetIsShowingNudge(false);
+  EXPECT_FALSE(control_->GetIsShowingNudge());
+  EXPECT_FALSE(control_->GetIsSplit());
 }

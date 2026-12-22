@@ -6,6 +6,7 @@
 
 #include <utility>
 
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
@@ -18,6 +19,7 @@
 #include "chrome/browser/themes/theme_service_factory.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
+#include "chrome/common/chrome_features.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
@@ -283,7 +285,8 @@ void WebUIGlicControl::UpdateState() {
     state->nudge_label = nudge_label_;
   }
   state->is_split = is_split_;
-  // The button is collapsed to icon-only whenever it is split.
-  state->is_collapsed = is_split_;
+  // Collapse to icon-only when split or when `features::kAgents` is enabled.
+  state->is_collapsed =
+      is_split_ || base::FeatureList::IsEnabled(features::kAgents);
   delegate_->OnGlicButtonStateChanged(std::move(state));
 }
