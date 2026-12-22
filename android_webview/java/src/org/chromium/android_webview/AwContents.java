@@ -1902,11 +1902,6 @@ public class AwContents implements SmartClipProvider {
             AwContentsJni.get()
                     .moveHeaderInterceptorsToNewAwContents(mNativeAwContents, newAwContentsPtr);
             destroyNatives();
-            mWebContents = null;
-            mWebContentsInternalsHolder = null;
-            mWebContentsInternals = null;
-            mNavigationController = null;
-            mJavascriptInjector = null;
         }
 
         assert mNativeAwContents == null && mCleanupReference == null && mWebContents == null;
@@ -2296,18 +2291,24 @@ public class AwContents implements SmartClipProvider {
             mSafePointers = null;
             mWebContents = null;
             mNavigationController = null;
+            mJavascriptInjector = null;
 
             // Keep mWebContentsInternals reachable during cleanupNow() so
             // WebContentsImpl.clearNativePtr() can destroy its UserDataHost.
             mCleanupReference.cleanupNow();
             mWebContentsInternals = null;
+            mWebContentsInternalsHolder = null;
+            mDestroyConsumer = null;
             mCleanupReference = null;
         }
 
         assert mWebContents == null;
         assert mWebContentsInternals == null;
+        assert mWebContentsInternalsHolder == null;
         assert mNavigationController == null;
+        assert mJavascriptInjector == null;
         assert mNativeAwContents == null;
+        assert mDestroyConsumer == null;
 
         onDestroyed();
     }
