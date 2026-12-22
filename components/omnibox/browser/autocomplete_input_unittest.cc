@@ -18,6 +18,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_service.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/metrics_proto/omnibox_event.pb.h"
 #include "third_party/metrics_proto/omnibox_input_type.pb.h"
@@ -657,18 +658,73 @@ TEST(AutocompleteInputTest, GetSubstitutingTemplateURLForInput_InactiveEngine) {
   // Inactive engine (kUnspecified) should return nullptr and not consume
   // keyword.
   EXPECT_EQ(nullptr, AutocompleteInput::GetSubstitutingTemplateURLForInput(
-                         template_url_service, &input));
+                         template_url_service, &input,
+                         /*is_off_the_record=*/false));
   EXPECT_EQ(u"inactive test", input.text());
 
   // Inactive engine (kFalse) should also return nullptr.
   template_url_service->SetIsActiveTemplateURL(engine, false);
   EXPECT_EQ(nullptr, AutocompleteInput::GetSubstitutingTemplateURLForInput(
-                         template_url_service, &input));
+                         template_url_service, &input,
+                         /*is_off_the_record=*/false));
   EXPECT_EQ(u"inactive test", input.text());
 
   // Active engine (kTrue) should be returned and keyword stripped from input.
   template_url_service->SetIsActiveTemplateURL(engine, true);
   EXPECT_EQ(engine, AutocompleteInput::GetSubstitutingTemplateURLForInput(
-                        template_url_service, &input));
+                        template_url_service, &input,
+                        /*is_off_the_record=*/false));
   EXPECT_EQ(u"test", input.text());
+}
+
+TEST(AutocompleteInputTest,
+     GetSubstitutingTemplateURLForInput_HistoryStarterPackOffTheRecord) {
+  base::test::TaskEnvironment task_environment;
+  search_engines::SearchEnginesTestEnvironment search_engines_test_environment;
+  TemplateURLService* template_url_service =
+      search_engines_test_environment.template_url_service();
+  ASSERT_NE(nullptr, template_url_service);
+
+  auto add_starter_pack =
+      [&](const std::u16string& keyword,
+          template_url_starter_pack_data::StarterPackId id) {
+        TemplateURLData data;
+        data.SetShortName(keyword);
+        data.SetKeyword(keyword);
+        data.SetURL("chrome://test/?q={searchTerms}");
+        data.starter_pack_id = static_cast<int>(id);
+        data.is_active = TemplateURLData::ActiveStatus::kTrue;
+        return template_url_service->Add(std::make_unique<TemplateURL>(data));
+      };
+  const TemplateURL* history_turl = add_starter_pack(
+      u"@history", template_url_starter_pack_data::StarterPackId::kHistory);
+  ASSERT_NE(nullptr, history_turl);
+  const TemplateURL* bookmarks_turl = add_starter_pack(
+      u"@bookmarks", template_url_starter_pack_data::StarterPackId::kBookmarks);
+  ASSERT_NE(nullptr, bookmarks_turl);
+
+  AutocompleteInput otr_history_input(u"@history test",
+                                      metrics::OmniboxEventProto::OTHER,
+                                      TestSchemeClassifier());
+  EXPECT_EQ(nullptr, AutocompleteInput::GetSubstitutingTemplateURLForInput(
+                         template_url_service, &otr_history_input,
+                         /*is_off_the_record=*/true));
+  EXPECT_EQ(u"@history test", otr_history_input.text());
+
+  AutocompleteInput regular_history_input(u"@history test",
+                                          metrics::OmniboxEventProto::OTHER,
+                                          TestSchemeClassifier());
+  EXPECT_EQ(history_turl, AutocompleteInput::GetSubstitutingTemplateURLForInput(
+                              template_url_service, &regular_history_input,
+                              /*is_off_the_record=*/false));
+  EXPECT_EQ(u"test", regular_history_input.text());
+
+  AutocompleteInput otr_bookmarks_input(u"@bookmarks test",
+                                        metrics::OmniboxEventProto::OTHER,
+                                        TestSchemeClassifier());
+  EXPECT_EQ(bookmarks_turl,
+            AutocompleteInput::GetSubstitutingTemplateURLForInput(
+                template_url_service, &otr_bookmarks_input,
+                /*is_off_the_record=*/true));
+  EXPECT_EQ(u"test", otr_bookmarks_input.text());
 }

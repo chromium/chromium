@@ -272,7 +272,8 @@ void ContextualSearchProvider::Start(const AutocompleteInput& input,
   const TemplateURL* template_url =
       input.in_keyword_mode()
           ? AutocompleteInput::GetSubstitutingTemplateURLForInput(
-                client()->GetTemplateURLService(), &keyword_input)
+                client()->GetTemplateURLService(), &keyword_input,
+                client()->IsOffTheRecord())
           : nullptr;
 
   const EligibleMatchesAndActions eligibility(input, template_url, client());

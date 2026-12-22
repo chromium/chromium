@@ -1438,19 +1438,12 @@ void SearchboxHandler::SendAvailableKeywordModels() {
     }
 
     // Must be eligible for keyword matching in omnibox autocomplete.
-    if (!turl->CanBeUsedForKeywordMatching()) {
+    if (!turl->CanBeUsedForKeywordMatching(is_off_the_record)) {
       continue;
     }
 
     // Must support replacement of search terms.
     if (!turl->SupportsReplacement(template_url_service->search_terms_data())) {
-      continue;
-    }
-
-    // The built-in history keyword mode is disabled in incognito mode.
-    if (is_off_the_record &&
-        turl->starter_pack_id() ==
-            template_url_starter_pack_data::StarterPackId::kHistory) {
       continue;
     }
 

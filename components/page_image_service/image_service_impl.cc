@@ -60,7 +60,7 @@ bool IsEligibleForSuggestBackend(
     return true;
   }
   return template_url.is_active() != TemplateURLData::ActiveStatus::kFalse &&
-         template_url.CanBeUsedForKeywordMatching();
+         template_url.CanBeUsedForKeywordMatching(/*is_off_the_record=*/false);
 }
 
 // Returns true if `url` is a valid standard-port HTTPS Google domain URL with

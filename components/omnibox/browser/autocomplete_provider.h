@@ -368,7 +368,8 @@ class AutocompleteProvider
       std::pair<AutocompleteInput, const TemplateURL*>;
   static AdjustedInputAndStarterPackKeyword AdjustInputForStarterPackKeyword(
       const AutocompleteInput& input,
-      const TemplateURLService* turl_service);
+      const TemplateURLService* turl_service,
+      bool is_off_the_record);
 
   // Fixes up user URL input to make it more possible to match against.  Among
   // many other things, this takes care of the following:

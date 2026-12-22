@@ -2703,7 +2703,12 @@ void TemplateURL::set_is_active(TemplateURLData::ActiveStatus active_status) {
   active_data().is_active = active_status;
 }
 
-bool TemplateURL::CanBeUsedForKeywordMatching() const {
+bool TemplateURL::CanBeUsedForKeywordMatching(bool is_off_the_record) const {
+  if (is_off_the_record &&
+      starter_pack_id() ==
+          template_url_starter_pack_data::StarterPackId::kHistory) {
+    return false;
+  }
   return type() == OMNIBOX_API_EXTENSION || prepopulate_id() != 0 ||
          is_active() == TemplateURLData::ActiveStatus::kTrue;
 }

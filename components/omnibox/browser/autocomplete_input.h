@@ -158,7 +158,8 @@ class AutocompleteInput {
   // `model` must be non-null.
   static const TemplateURL* GetSubstitutingTemplateURLForInput(
       const TemplateURLService* model,
-      AutocompleteInput* input);
+      AutocompleteInput* input,
+      bool is_off_the_record);
 
   // Extracts the keyword from |input| into |keyword|. Any remaining characters
   // after the keyword are placed in |remaining_input|. Returns true if |input|

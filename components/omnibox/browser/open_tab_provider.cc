@@ -141,8 +141,8 @@ void OpenTabProvider::Start(const AutocompleteInput& input,
 
   // Remove the keyword from input if we're in keyword mode for a starter pack
   // engine.
-  const auto [adjusted_input, template_url] =
-      AdjustInputForStarterPackKeyword(input, client_->GetTemplateURLService());
+  const auto [adjusted_input, template_url] = AdjustInputForStarterPackKeyword(
+      input, client_->GetTemplateURLService(), client_->IsOffTheRecord());
 
   if (!ShouldRunProvider(client_, input)) {
     return;

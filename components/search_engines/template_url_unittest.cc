@@ -32,6 +32,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_data.h"
 #include "components/search_engines/template_url_data_util.h"
+#include "components/search_engines/template_url_starter_pack_data.h"
 #include "components/search_engines/testing_search_terms_data.h"
 #include "net/base/url_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -4509,37 +4510,52 @@ TEST_F(TemplateURLTest, CanBeUsedForKeywordMatching) {
   EXPECT_TRUE(create_turl(TemplateURLData::ActiveStatus::kFalse,
                           /*prepopulate_id=*/0,
                           TemplateURL::OMNIBOX_API_EXTENSION)
-                  .CanBeUsedForKeywordMatching());
+                  .CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
 
   // Prepopulated engine (prepopulate_id != 0) is eligible regardless of
   // is_active (including kUnspecified, which is the production default).
   EXPECT_TRUE(create_turl(TemplateURLData::ActiveStatus::kUnspecified,
                           /*prepopulate_id=*/1)
-                  .CanBeUsedForKeywordMatching());
+                  .CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
   EXPECT_TRUE(create_turl(TemplateURLData::ActiveStatus::kFalse,
                           /*prepopulate_id=*/1)
-                  .CanBeUsedForKeywordMatching());
+                  .CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
 
-  // Starter pack engine (starter_pack_id != 0) with active status kTrue is
-  // eligible.
-  EXPECT_TRUE(create_turl(TemplateURLData::ActiveStatus::kTrue,
-                          /*prepopulate_id=*/0, TemplateURL::NORMAL,
-                          /*starter_pack_id=*/1)
-                  .CanBeUsedForKeywordMatching());
+  // Starter pack engine with active status kTrue is eligible, except @history
+  // in off-the-record profiles.
+  TemplateURL bookmarks_turl = create_turl(
+      TemplateURLData::ActiveStatus::kTrue, /*prepopulate_id=*/0,
+      TemplateURL::NORMAL,
+      static_cast<int>(
+          template_url_starter_pack_data::StarterPackId::kBookmarks));
+  EXPECT_TRUE(
+      bookmarks_turl.CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
+  EXPECT_TRUE(
+      bookmarks_turl.CanBeUsedForKeywordMatching(/*is_off_the_record=*/true));
+
+  TemplateURL history_turl =
+      create_turl(TemplateURLData::ActiveStatus::kTrue, /*prepopulate_id=*/0,
+                  TemplateURL::NORMAL,
+                  static_cast<int>(
+                      template_url_starter_pack_data::StarterPackId::kHistory));
+  EXPECT_TRUE(
+      history_turl.CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
+  EXPECT_FALSE(
+      history_turl.CanBeUsedForKeywordMatching(/*is_off_the_record=*/true));
 
   // Custom engine with is_active == kTrue is eligible.
   EXPECT_TRUE(create_turl(TemplateURLData::ActiveStatus::kTrue)
-                  .CanBeUsedForKeywordMatching());
+                  .CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
 
   // Custom engine with prepopulate_id == 0 and is_active == kUnspecified is
   // not eligible.
   EXPECT_FALSE(create_turl(TemplateURLData::ActiveStatus::kUnspecified)
-                   .CanBeUsedForKeywordMatching());
+                   .CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
 
   // Custom engine with prepopulate_id == 0 and is_active == kFalse is not
   // eligible.
   EXPECT_FALSE(create_turl(TemplateURLData::ActiveStatus::kFalse)
-                   .CanBeUsedForKeywordMatching());
+                   .CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
 }
 
 TEST_F(TemplateURLTest, ExtensionAskType) {

@@ -542,7 +542,8 @@ TEST_F(ImageServiceImplTest,
   // kUnspecified so this test specifically covers the DSE branch.
   engine->set_is_active(TemplateURLData::ActiveStatus::kUnspecified);
   ASSERT_EQ(template_url_service->GetDefaultSearchProvider(), engine);
-  ASSERT_FALSE(engine->CanBeUsedForKeywordMatching());
+  ASSERT_FALSE(
+      engine->CanBeUsedForKeywordMatching(/*is_off_the_record=*/false));
 
   mojom::Options options;
   options.suggest_images = true;

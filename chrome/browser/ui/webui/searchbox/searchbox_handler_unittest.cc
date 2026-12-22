@@ -722,7 +722,8 @@ TEST_F(SearchboxHandlerTest,
   ASSERT_TRUE(deactivated_starter_pack);
   ASSERT_EQ(template_url_service->GetTemplateURLForKeyword(u"@gemini"),
             deactivated_starter_pack);
-  ASSERT_FALSE(deactivated_starter_pack->CanBeUsedForKeywordMatching());
+  ASSERT_FALSE(deactivated_starter_pack->CanBeUsedForKeywordMatching(
+      /*is_off_the_record=*/false));
 
   const std::vector<searchbox::mojom::InputKeywordModelPtr> models =
       FetchAvailableKeywordModels();

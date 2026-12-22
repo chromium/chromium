@@ -1265,7 +1265,8 @@ bool AutocompleteController::ShouldRunProvider(
     AutocompleteInput keyword_input = input_;
     const TemplateURL* keyword_turl =
         AutocompleteInput::GetSubstitutingTemplateURLForInput(
-            template_url_service_, &keyword_input);
+            template_url_service_, &keyword_input,
+            provider_client_->IsOffTheRecord());
 
     if (keyword_turl &&
         (keyword_turl->starter_pack_id() !=
@@ -1922,7 +1923,8 @@ void AutocompleteController::AttachActions() {
     AutocompleteInput keyword_input = input_;
     const TemplateURL* keyword_turl =
         AutocompleteInput::GetSubstitutingTemplateURLForInput(
-            template_url_service_, &keyword_input);
+            template_url_service_, &keyword_input,
+            provider_client_->IsOffTheRecord());
     // Attach the contextual search fulfillment actions in the @page keyword
     // mode.
     if (keyword_turl &&

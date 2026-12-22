@@ -254,12 +254,13 @@ AutocompleteProvider::~AutocompleteProvider() {
 AutocompleteProvider::AdjustedInputAndStarterPackKeyword
 AutocompleteProvider::AdjustInputForStarterPackKeyword(
     const AutocompleteInput& input,
-    const TemplateURLService* turl_service) {
+    const TemplateURLService* turl_service,
+    bool is_off_the_record) {
   if (input.in_keyword_mode()) {
     AutocompleteInput keyword_input = input;
     const TemplateURL* template_url =
-        AutocompleteInput::GetSubstitutingTemplateURLForInput(turl_service,
-                                                              &keyword_input);
+        AutocompleteInput::GetSubstitutingTemplateURLForInput(
+            turl_service, &keyword_input, is_off_the_record);
     if (template_url &&
         template_url->starter_pack_id() !=
             template_url_starter_pack_data::StarterPackId::kNone) {

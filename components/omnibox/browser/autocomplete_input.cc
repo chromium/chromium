@@ -770,7 +770,8 @@ AutocompleteInput::GetFeaturedKeywordMode(std::u16string_view text) {
 // static
 const TemplateURL* AutocompleteInput::GetSubstitutingTemplateURLForInput(
     const TemplateURLService* model,
-    AutocompleteInput* input) {
+    AutocompleteInput* input,
+    bool is_off_the_record) {
   if (!input->allow_exact_keyword_match()) {
     return nullptr;
   }
@@ -784,7 +785,7 @@ const TemplateURL* AutocompleteInput::GetSubstitutingTemplateURLForInput(
   const TemplateURL* template_url = model->GetTemplateURLForKeyword(keyword);
   if (template_url &&
       template_url->SupportsReplacement(model->search_terms_data())) {
-    if (!template_url->CanBeUsedForKeywordMatching()) {
+    if (!template_url->CanBeUsedForKeywordMatching(is_off_the_record)) {
       return nullptr;
     }
     // Adjust cursor position iff it was set before, otherwise leave it as is.

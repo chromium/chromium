@@ -927,8 +927,9 @@ class TemplateURL {
 
   // Returns true if this engine is eligible for keyword matching in the
   // omnibox. Prepopulated engines and Omnibox API extensions are eligible by
-  // default; custom engines must have is_active() == ActiveStatus::kTrue.
-  bool CanBeUsedForKeywordMatching() const;
+  // default; custom engines must have is_active() == ActiveStatus::kTrue. The
+  // built-in `@history` starter pack is disabled in off-the-record profiles.
+  bool CanBeUsedForKeywordMatching(bool is_off_the_record) const;
 
   const AssociatedExtensionInfo* GetExtensionInfo() const {
     return extension_info_.get();

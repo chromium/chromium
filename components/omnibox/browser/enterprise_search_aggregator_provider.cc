@@ -273,11 +273,12 @@ const std::u16string UpdateTimeToString(std::optional<int> time) {
 
 // Helper for getting the correct `TemplateURL` based on the input.
 const TemplateURL* AdjustTemplateURL(AutocompleteInput* input,
-                                     TemplateURLService* turl_service) {
+                                     TemplateURLService* turl_service,
+                                     bool is_off_the_record) {
   DCHECK(turl_service);
   return input->in_keyword_mode()
              ? AutocompleteInput::GetSubstitutingTemplateURLForInput(
-                   turl_service, input)
+                   turl_service, input, is_off_the_record)
              : turl_service->GetEnterpriseSearchAggregatorEngine();
 }
 
@@ -697,7 +698,8 @@ void EnterpriseSearchAggregatorProvider::Start(const AutocompleteInput& input,
   }
 
   adjusted_input_ = input;
-  template_url_ = AdjustTemplateURL(&adjusted_input_, template_url_service_);
+  template_url_ = AdjustTemplateURL(&adjusted_input_, template_url_service_,
+                                    client_->IsOffTheRecord());
   CHECK(template_url_);
   CHECK(template_url_->policy_origin() ==
         TemplateURLData::PolicyOrigin::kSearchAggregator);

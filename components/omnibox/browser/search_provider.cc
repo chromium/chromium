@@ -283,8 +283,8 @@ void SearchProvider::Start(const AutocompleteInput& input,
 
   keyword_input_ = input;
   const TemplateURL* keyword_provider =
-      AutocompleteInput::GetSubstitutingTemplateURLForInput(model,
-                                                            &keyword_input_);
+      AutocompleteInput::GetSubstitutingTemplateURLForInput(
+          model, &keyword_input_, client()->IsOffTheRecord());
   if (keyword_provider &&
       client()->IsSupersededByAgentExtension(*keyword_provider)) {
     keyword_provider = nullptr;
