@@ -696,6 +696,17 @@ void Desk::MoveWindowToDesk(aura::Window* window,
   DCHECK(std::ranges::contains(windows_, window));
   DCHECK(this != target_desk);
 
+  // Always move the root of the transient window tree. We should never move a
+  // transient child and leave its parent behind. Moving the transient
+  // descendants that exist on the same desk container will be taken care of by
+  // `wm::TransientWindowManager::OnWindowHierarchyChanged()`. If the transient
+  // root lives outside this desk (e.g., in the float container or another
+  // desk), do not yank it out of its container or notify desk observers.
+  aura::Window* transient_root = ::wm::GetTransientRoot(window);
+  if (!std::ranges::contains(windows_, transient_root)) {
+    return;
+  }
+
   ScopedWindowPositionerDisabler window_positioner_disabler;
 
   // Throttling here is necessary even though we're attempting to move a
@@ -706,11 +717,6 @@ void Desk::MoveWindowToDesk(aura::Window* window,
   auto this_and_target_desk_throttled = ScopedContentUpdateNotificationDisabler(
       /*desks=*/{this, target_desk}, /*notify_when_destroyed=*/true);
 
-  // Always move the root of the transient window tree. We should never move a
-  // transient child and leave its parent behind. Moving the transient
-  // descendants that exist on the same desk container will be taken care of by
-  // `wm::TransientWindowManager::OnWindowHierarchyChanged()`.
-  aura::Window* transient_root = ::wm::GetTransientRoot(window);
   MoveWindowToDeskInternal(transient_root, target_desk, target_root);
 
   if (!desks_util::IsWindowVisibleOnAllWorkspaces(window)) {
@@ -864,11 +870,6 @@ void Desk::RestackAllDeskWindows() {
 
     aura::Window* container = GetDeskContainerForRoot(root);
 
-    // At this point, all desk windows have been moved to the container and
-    // should be at the end of the list of children.
-    const size_t count = container->children().size();
-    DCHECK_LE(adw_data.size(), count);
-
     // Keeps track of which ADW windows have been stacked in the code below.
     base::flat_set<aura::Window*> already_stacked;
 
@@ -891,6 +892,9 @@ void Desk::RestackAllDeskWindows() {
     for (auto& adw : adw_data) {
       DCHECK(adw.window);
 
+      // Some tracked all-desk windows may remain in another container (e.g., a
+      // transient child whose transient root lives outside the previous active
+      // desk).
       if (adw.window->parent() != container) {
         continue;
       }

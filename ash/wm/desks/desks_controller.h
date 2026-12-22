@@ -248,10 +248,10 @@ class ASH_EXPORT DesksController : public chromeos::DesksHelper,
   // |window->GetRootWindow()| if the window should stay on the same display.
   // If |window| is minimized and isn't visible on all desks, it will be
   // unminimized after it's moved to |target_desk|. Returns true on success,
-  // false otherwise (e.g. if |window| doesn't belong to the active desk or
-  // |window| is visible on all desks and user is manually moving it). If
-  // |window| is visible on all desks and |source| is kShortcut, it will be made
-  // not visible on all desks.
+  // false otherwise (e.g. if `window` or a non-floated `window`'s transient
+  // root doesn't belong to the active desk, or `window` is visible on all desks
+  // and user is manually moving it). If `window` is visible on all desks and
+  // `source` is kShortcut, it will be made not visible on all desks.
   bool MoveWindowFromActiveDeskTo(aura::Window* window,
                                   Desk* target_desk,
                                   aura::Window* target_root,
