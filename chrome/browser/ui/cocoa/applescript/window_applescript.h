@@ -26,9 +26,9 @@ class Profile;
 // Creates a new window with a particular profile.
 - (instancetype)initWithProfile:(Profile*)aProfile;
 
-// Does not create a new window but uses an existing one. The designated
-// initializer.
-- (instancetype)initWithBrowser:(BrowserWindowInterface*)aBrowser;
+// Does not create a new window but uses an existing one.
+- (instancetype)initWithBrowser:(BrowserWindowInterface*)aBrowser
+    NS_DESIGNATED_INITIALIZER;
 
 // Returns the BrowserWindowInterface backing this window, or nullptr if the
 // window has been closed.

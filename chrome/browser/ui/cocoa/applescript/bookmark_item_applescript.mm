@@ -7,6 +7,7 @@
 #import <Foundation/Foundation.h>
 
 #include "base/strings/sys_string_conversions.h"
+#include "base/uuid.h"
 #import "chrome/browser/app_controller_mac.h"
 #import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #include "components/bookmarks/browser/bookmark_model.h"
@@ -31,8 +32,8 @@ using bookmarks::BookmarkNode;
 
 @synthesize tempURL = _tempURL;
 
-- (instancetype)init {
-  if ((self = [super init])) {
+- (instancetype)initWithBookmarkGUID:(const base::Uuid&)bookmarkGUID {
+  if ((self = [super initWithBookmarkGUID:bookmarkGUID])) {
     self.tempURL = @"";
   }
   return self;

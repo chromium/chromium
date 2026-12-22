@@ -27,8 +27,8 @@
 
 @property(nonatomic, readonly) ProfileAttributesEntry* profileAttributesEntry;
 
-// Designated initializer.
-- (instancetype)initWithProfilePath:(const base::FilePath&)profilePath;
+- (instancetype)initWithProfilePath:(const base::FilePath&)profilePath
+    NS_DESIGNATED_INITIALIZER;
 
 @end
 
@@ -87,7 +87,6 @@
   return [self initWithProfilePath:profilePath];
 }
 
-// Designated initializer.
 - (instancetype)initWithProfilePath:(const base::FilePath&)profilePath {
   CHECK(!profilePath.empty());
 

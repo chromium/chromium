@@ -35,6 +35,10 @@ class BookmarkNode;
 // Returns the GUID of the bookmark node.
 @property(readonly) base::Uuid bookmarkGUID;
 
+// Initializes a bookmark node object with the given GUID.
+- (instancetype)initWithBookmarkGUID:(const base::Uuid&)bookmarkGUID
+    NS_DESIGNATED_INITIALIZER;
+
 // Does not actually create a folder/item but just sets its ID, the folder is
 // created in insertInBookmarksFolder: in the corresponding bookmarks folder.
 - (instancetype)init;

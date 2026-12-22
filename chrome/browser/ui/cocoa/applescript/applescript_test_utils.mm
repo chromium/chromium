@@ -72,7 +72,8 @@
 // mode. Without SDEF mode, loading .sdef data leaves relationship element types
 // unresolved.
 @interface TestSDEFRegistry : NSScriptSuiteRegistry
-- (instancetype)initWithSDEFData:(NSData*)sdefData;
+- (instancetype)initWithSDEFData:(NSData*)sdefData NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation TestSDEFRegistry {

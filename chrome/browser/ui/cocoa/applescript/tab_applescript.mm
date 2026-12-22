@@ -95,6 +95,10 @@ std::optional<TabStripLocation> FindTabStripLocation(
 
 @property(readonly, getter=isJavaScriptEnabled) BOOL javaScriptEnabled;
 
+- (instancetype)initWithSessionID:(SessionID::id_type)sessionID
+                      webContents:(content::WebContents*)webContents
+    NS_DESIGNATED_INITIALIZER;
+
 @end
 
 @implementation TabAppleScript {
@@ -135,12 +139,9 @@ std::optional<TabStripLocation> FindTabStripLocation(
 }
 
 - (instancetype)init {
-  if ((self = [super init])) {
-    // Holds the SessionID that the new tab is going to get.
-    SessionID::id_type futureSessionIDOfTab = SessionID::NewUnique().id() + 1;
-    self.uniqueID = [NSString stringWithFormat:@"%d", futureSessionIDOfTab];
-  }
-  return self;
+  // Holds the SessionID that the new tab is going to get.
+  SessionID::id_type futureSessionIDOfTab = SessionID::NewUnique().id() + 1;
+  return [self initWithSessionID:futureSessionIDOfTab webContents:nullptr];
 }
 
 - (instancetype)initWithWebContents:(content::WebContents*)webContents {
@@ -148,13 +149,19 @@ std::optional<TabStripLocation> FindTabStripLocation(
     return nil;
   }
 
-  if ((self = [super init])) {
-    _webContents = webContents->GetWeakPtr();
+  sessions::SessionTabHelper* session_tab_helper =
+      sessions::SessionTabHelper::FromWebContents(webContents);
+  return [self initWithSessionID:session_tab_helper->session_id().id()
+                     webContents:webContents];
+}
 
-    sessions::SessionTabHelper* session_tab_helper =
-        sessions::SessionTabHelper::FromWebContents(webContents);
-    self.uniqueID = [NSString
-        stringWithFormat:@"%d", session_tab_helper->session_id().id()];
+- (instancetype)initWithSessionID:(SessionID::id_type)sessionID
+                      webContents:(content::WebContents*)webContents {
+  if ((self = [super init])) {
+    if (webContents) {
+      _webContents = webContents->GetWeakPtr();
+    }
+    self.uniqueID = [NSString stringWithFormat:@"%d", sessionID];
   }
   return self;
 }

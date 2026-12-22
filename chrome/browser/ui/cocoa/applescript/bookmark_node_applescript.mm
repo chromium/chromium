@@ -61,26 +61,25 @@ bookmarks::BookmarkModel* GetLoadedBookmarkModel() {
 
 @synthesize tempTitle = _tempTitle;
 
-- (instancetype)init {
+- (instancetype)initWithBookmarkGUID:(const base::Uuid&)bookmarkGUID {
   if ((self = [super init])) {
-    _bookmarkGUID = base::Uuid::GenerateRandomV4();
+    _bookmarkGUID = bookmarkGUID;
     self.uniqueID = base::SysUTF8ToNSString(_bookmarkGUID.AsLowercaseString());
     self.tempTitle = @"";
   }
   return self;
 }
 
+- (instancetype)init {
+  return [self initWithBookmarkGUID:base::Uuid::GenerateRandomV4()];
+}
+
 - (instancetype)initWithBookmarkNode:(const BookmarkNode*)bookmarkNode {
   if (!bookmarkNode) {
-    self = nil;
     return nil;
   }
 
-  if ((self = [super init])) {
-    _bookmarkGUID = bookmarkNode->uuid();
-    self.uniqueID = base::SysUTF8ToNSString(_bookmarkGUID.AsLowercaseString());
-  }
-  return self;
+  return [self initWithBookmarkGUID:bookmarkNode->uuid()];
 }
 
 - (base::Uuid)bookmarkGUID {

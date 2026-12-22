@@ -36,6 +36,8 @@ class ProfileAttributesEntry;
 - (instancetype)initWithProfilePathForTesting:
     (const base::FilePath&)profilePath;
 
+- (instancetype)init NS_UNAVAILABLE;
+
 // The path to the profile directory on disk.
 @property(readonly) const base::FilePath& profilePath;
 
