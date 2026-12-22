@@ -6092,6 +6092,9 @@ crbug.com/1348118 [ Linux ] wpt_internal/webxr/ar/ar_light_estimation.https.html
 # TODO(crbug.com/1225773): Re-enable this test
 crbug.com/1225773 external/wpt/html/webappapis/scripting/processing-model-2/unhandled-promise-rejections/promise-rejection-event-during-parse.html [ Failure ]
 
+# Needs rebaseline after V8 roll (https://crrev.com/c/9021211)
+crbug.com/580858212 external/wpt/html/webappapis/scripting/processing-model-2/integration-with-the-javascript-job-queue/promise-job-incumbent.html [ Failure Pass ]
+
 # Flaky timeouts on Linux MSAN
 crbug.com/1218100 [ Linux ] external/wpt/IndexedDB/idb-partitioned-coverage.sub.html [ Pass Timeout ]
 
