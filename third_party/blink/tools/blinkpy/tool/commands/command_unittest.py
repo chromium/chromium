@@ -26,10 +26,11 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import contextlib
+import io
 import optparse
 import unittest
 
-from blinkpy.common.system.output_capture import OutputCapture
 from blinkpy.tool.commands.command import Command
 
 
@@ -81,14 +82,21 @@ class CommandTest(unittest.TestCase):
             argument_names = "ARG1 ARG2 [ARG3]"
 
         two_required_arguments = TrivialCommandWithRequiredAndOptionalArgs()
-        expected_logs = (
-            "2 arguments required, 1 argument provided.  Provided: 'foo'  Required: ARG1 ARG2\n"
-            "See 'dummy-tool help trivial' for usage.\n"
-        )
-        exit_code = OutputCapture().assert_outputs(
-            self,
-            two_required_arguments.check_arguments_and_execute,
-            [None, ["foo"], DummyTool()],
-            expected_logs=expected_logs,
-        )
+        with (
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stderr(io.StringIO()) as err,
+            self.assertLogs() as logs,
+        ):
+            exit_code = two_required_arguments.check_arguments_and_execute(
+                None, ["foo"], DummyTool()
+            )
         self.assertEqual(exit_code, 1)
+        self.assertEqual('', out.getvalue())
+        self.assertEqual('', err.getvalue())
+        self.assertEqual(
+            [record.getMessage() for record in logs.records],
+            [
+                "2 arguments required, 1 argument provided.  Provided: 'foo'  Required: ARG1 ARG2\n"
+                "See 'dummy-tool help trivial' for usage."
+            ],
+        )

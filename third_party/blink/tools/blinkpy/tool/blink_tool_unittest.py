@@ -2,11 +2,12 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import contextlib
+import io
 import unittest
 from unittest.mock import patch
 
 from blinkpy.common.checkout.git_mock import MockGit
-from blinkpy.common.system.output_capture import OutputCapture
 from blinkpy.tool.blink_tool import BlinkTool
 
 
@@ -42,25 +43,25 @@ class BlinkToolTest(unittest.TestCase):
         self.assertIsNone(tool.command_by_name('non-existent'))
 
     def test_help_command(self):
-        oc = OutputCapture()
-        oc.capture_output()
-        tool = BlinkTool('path')
-        tool.main(['tool', 'help'])
-        out, err, logs = oc.restore_output()
-        self.assertTrue(out.startswith('Usage: '))
-        self.assertEqual('', err)
-        self.assertEqual('', logs)
+        with (
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stderr(io.StringIO()) as err,
+            self.assertNoLogs(),
+        ):
+            tool = BlinkTool('path')
+            tool.main(['tool', 'help'])
+        self.assertTrue(out.getvalue().startswith('Usage: '))
+        self.assertEqual('', err.getvalue())
 
     def test_help_argument(self):
-        oc = OutputCapture()
-        oc.capture_output()
-        tool = BlinkTool('path')
-        try:
-            tool.main(['tool', '--help'])
-        except SystemExit:
-            pass  # optparse calls sys.exit after showing help.
-        finally:
-            out, err, logs = oc.restore_output()
-        self.assertTrue(out.startswith('Usage: '))
-        self.assertEqual('', err)
-        self.assertEqual('', logs)
+        with (
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stderr(io.StringIO()) as err,
+            self.assertNoLogs(),
+        ):
+            tool = BlinkTool('path')
+            # optparse calls sys.exit after showing help.
+            with self.assertRaises(SystemExit):
+                tool.main(['tool', '--help'])
+        self.assertTrue(out.getvalue().startswith('Usage: '))
+        self.assertEqual('', err.getvalue())

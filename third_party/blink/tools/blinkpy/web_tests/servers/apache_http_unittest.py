@@ -30,7 +30,6 @@ import sys
 import unittest
 
 from blinkpy.common.system.executive_mock import MockExecutive
-from blinkpy.common.system.output_capture import OutputCapture
 from blinkpy.common.host_mock import MockHost
 from blinkpy.web_tests.port import test
 from blinkpy.web_tests.servers.apache_http import ApacheHTTP
@@ -65,13 +64,12 @@ class TestApacheHTTP(unittest.TestCase):
         server._check_that_all_ports_are_available = lambda: True
         server._is_server_running_on_all_ports = lambda: True
         server._wait_for_action = fake_pid
-        oc = OutputCapture()
-        try:
-            oc.capture_output()
+        with self.assertLogs() as captured_logs:
             server.start()
             server.stop()
-        finally:
-            _, _, logs = oc.restore_output()
+        logs = '\n'.join(
+            record.getMessage() for record in captured_logs.records
+        )
         self.assertIn('StartServers 4', logs)
         self.assertIn('MinSpareServers 4', logs)
         self.assertIn('MaxSpareServers 4', logs)

@@ -26,10 +26,11 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import contextlib
+import io
 import unittest
 from unittest import mock
 
-from blinkpy.common.system.output_capture import OutputCapture
 from blinkpy.common.system.user import User
 from blinkpy.common.system.platform_info_mock import MockPlatformInfo
 
@@ -76,17 +77,18 @@ class UserTest(unittest.TestCase):
             def mock_raw_input(_):
                 return inputs.pop(0)
 
-            output_capture = OutputCapture()
-            actual_result = output_capture.assert_outputs(
-                self,
-                User.prompt_with_list,
-                args=['title', ['foo', 'bar']],
-                kwargs={
-                    'can_choose_multiple': can_choose_multiple,
-                    'input_func': mock_raw_input,
-                },
-                expected_stdout='title\n 1. foo\n 2. bar\n',
-            )
+            with (
+                contextlib.redirect_stdout(io.StringIO()) as out,
+                contextlib.redirect_stderr(io.StringIO()) as err,
+            ):
+                actual_result = User.prompt_with_list(
+                    'title',
+                    ['foo', 'bar'],
+                    can_choose_multiple=can_choose_multiple,
+                    input_func=mock_raw_input,
+                )
+            self.assertEqual('title\n 1. foo\n 2. bar\n', out.getvalue())
+            self.assertEqual('', err.getvalue())
             self.assertEqual(actual_result, expected_result)
             self.assertEqual(len(inputs), 0)
 

@@ -39,7 +39,6 @@ from blinkpy.common.checkout.git import FileStatus, FileStatusType
 from blinkpy.common.host_mock import MockHost
 from blinkpy.common.system.executive_mock import MockExecutive
 from blinkpy.common.system.log_testing import LoggingTestCase
-from blinkpy.common.system.output_capture import OutputCapture
 from blinkpy.common.system.platform_info_mock import MockPlatformInfo
 from blinkpy.common.system.system_host import SystemHost
 from blinkpy.common.system.system_host_mock import MockSystemHost
@@ -1924,20 +1923,14 @@ class PortTest(LoggingTestCase):
     def test_check_httpd_success(self):
         port = self.make_port(executive=MockExecutive())
         port.path_to_apache = lambda: '/usr/sbin/httpd'
-        capture = OutputCapture()
-        capture.capture_output()
         self.assertTrue(port.check_httpd())
-        _, _, logs = capture.restore_output()
-        self.assertEqual('', logs)
+        self.assertLog([])
 
     def test_httpd_returns_error_code(self):
         port = self.make_port(executive=MockExecutive(exit_code=1))
         port.path_to_apache = lambda: '/usr/sbin/httpd'
-        capture = OutputCapture()
-        capture.capture_output()
         self.assertFalse(port.check_httpd())
-        _, _, logs = capture.restore_output()
-        self.assertEqual('httpd seems broken. Cannot run http tests.\n', logs)
+        self.assertLog(['ERROR: httpd seems broken. Cannot run http tests.\n'])
 
     def test_test_exists(self):
         port = self.make_port(with_tests=True)

@@ -27,11 +27,12 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import contextlib
+import io
 import optparse
 import unittest
 
 from blinkpy.common.path_finder import WEB_TESTS_LAST_COMPONENT
-from blinkpy.common.system.output_capture import OutputCapture
 from blinkpy.tool.commands.queries import PrintBaselines, PrintExpectations
 from blinkpy.tool.mock_tool import MockBlinkTool
 
@@ -62,13 +63,9 @@ class PrintExpectationsTest(unittest.TestCase):
         ]
         command = PrintExpectations()
 
-        oc = OutputCapture()
-        try:
-            oc.capture_output()
+        with contextlib.redirect_stdout(io.StringIO()) as stdout:
             command.execute(options, tests, tool)
-        finally:
-            stdout, _, _ = oc.restore_output()
-        self.assertMultiLineEqual(stdout, expected_stdout)
+        self.assertMultiLineEqual(stdout.getvalue(), expected_stdout)
 
     def test_basic(self):
         self.run_test(
@@ -152,7 +149,9 @@ class PrintExpectationsTest(unittest.TestCase):
 
 class PrintBaselinesTest(unittest.TestCase):
     def setUp(self):
-        self.oc = None
+        self.stdout = self.enterContext(
+            contextlib.redirect_stdout(io.StringIO())
+        )
         self.tool = MockBlinkTool()
         self.test_port = self.tool.port_factory.get('test-win-win7')
         self.tool.port_factory.get = lambda port_name=None: self.test_port
@@ -165,22 +164,8 @@ class PrintBaselinesTest(unittest.TestCase):
             'test-win-win7',
         ]
 
-    def tearDown(self):
-        if self.oc:
-            self.restore_output()
-
-    def capture_output(self):
-        self.oc = OutputCapture()
-        self.oc.capture_output()
-
-    def restore_output(self):
-        stdout, stderr, logs = self.oc.restore_output()
-        self.oc = None
-        return (stdout, stderr, logs)
-
     def test_basic(self):
         command = PrintBaselines()
-        self.capture_output()
         options = optparse.Values(
             {
                 'all': False,
@@ -190,9 +175,8 @@ class PrintBaselinesTest(unittest.TestCase):
             }
         )
         command.execute(options, ['passes/text.html'], self.tool)
-        stdout, _, _ = self.restore_output()
         self.assertMultiLineEqual(
-            stdout,
+            self.stdout.getvalue(),
             (
                 '// For test-win-win7\n'
                 'passes/text-expected.png\n'
@@ -202,7 +186,6 @@ class PrintBaselinesTest(unittest.TestCase):
 
     def test_multiple(self):
         command = PrintBaselines()
-        self.capture_output()
         options = optparse.Values(
             {
                 'all': False,
@@ -212,9 +195,8 @@ class PrintBaselinesTest(unittest.TestCase):
             }
         )
         command.execute(options, ['passes/text.html'], self.tool)
-        stdout, _, _ = self.restore_output()
         self.assertMultiLineEqual(
-            stdout,
+            self.stdout.getvalue(),
             (
                 '// For test-win-win10\n'
                 'passes/text-expected.png\n'
@@ -228,7 +210,6 @@ class PrintBaselinesTest(unittest.TestCase):
 
     def test_csv(self):
         command = PrintBaselines()
-        self.capture_output()
         options = optparse.Values(
             {
                 'all': False,
@@ -238,9 +219,8 @@ class PrintBaselinesTest(unittest.TestCase):
             }
         )
         command.execute(options, ['passes/text.html'], self.tool)
-        stdout, _, _ = self.restore_output()
         self.assertMultiLineEqual(
-            stdout,
+            self.stdout.getvalue(),
             (
                 'test-win-win7,passes/text.html,None,png,passes/text-expected.png,None\n'
                 'test-win-win7,passes/text.html,None,txt,passes/text-expected.txt,None\n'

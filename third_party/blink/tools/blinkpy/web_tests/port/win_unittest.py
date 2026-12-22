@@ -26,14 +26,15 @@
 # (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 # OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
+import contextlib
 import functools
+import io
 import mock
 import optparse
 import sys
 import unittest
 
 from blinkpy.common.system import filesystem_mock
-from blinkpy.common.system import output_capture
 from blinkpy.common.system.executive_mock import MockExecutive
 from blinkpy.web_tests.port import port_testcase
 from blinkpy.web_tests.port import win
@@ -49,9 +50,14 @@ class WinPortTest(port_testcase.PortTestCase):
     def test_setup_environ_for_server(self):
         port = self.make_port()
         port._executive = MockExecutive(should_log=True)
-        output = output_capture.OutputCapture()
         orig_environ = port.host.environ.copy()
-        env = output.assert_outputs(self, port.setup_environ_for_server)  # noqa: F841
+        with (
+            contextlib.redirect_stdout(io.StringIO()) as out,
+            contextlib.redirect_stderr(io.StringIO()) as err,
+        ):
+            port.setup_environ_for_server()
+        self.assertEqual('', out.getvalue())
+        self.assertEqual('', err.getvalue())
         self.assertEqual(orig_environ['PATH'], port.host.environ.get('PATH'))
 
     def assert_name(self, port_name, os_version_string, expected):

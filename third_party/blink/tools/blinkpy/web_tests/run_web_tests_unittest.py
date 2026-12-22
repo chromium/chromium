@@ -3105,8 +3105,8 @@ class RunTest(unittest.TestCase, StreamTestingMixin):
     def test_verbose_in_child_processes(self):
         # When we actually run multiple processes, we may have to reconfigure logging in the
         # child process (e.g., on win32) and we need to make sure that works and we still
-        # see the verbose log output. However, we can't use logging_run() because using
-        # output_capture to capture stderr latter results in a nonpicklable host.
+        # see the verbose log output. However, we can't use logging_run() because capturing
+        # stderr results in a nonpicklable host.
 
         options, parsed_args = parse_args(
             [
