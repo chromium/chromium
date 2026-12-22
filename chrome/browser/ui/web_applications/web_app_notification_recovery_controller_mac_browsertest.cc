@@ -159,7 +159,6 @@ class WebAppNotificationRecoveryControllerBrowserTest
         views::Widget* app_widget =
             BrowserView::GetBrowserViewForBrowser(target_browser_)->GetWidget();
         paint_as_active_lock_ = app_widget->LockPaintAsActive();
-        views::test::WidgetVisibleWaiter(app_widget).Wait();
         break;
       }
     }

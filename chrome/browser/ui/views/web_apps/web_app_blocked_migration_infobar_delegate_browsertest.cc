@@ -39,7 +39,6 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/test/button_test_api.h"
-#include "ui/views/test/widget_test.h"
 
 namespace web_app {
 
@@ -384,10 +383,6 @@ class WebAppBlockedMigrationInfoBarDelegateUiTest
     provider().command_manager().AwaitAllCommandsCompleteForTesting();
 
     app_browser_ = ::web_app::LaunchWebAppBrowserAndWait(profile(), app_id_);
-
-    views::test::WidgetVisibleWaiter waiter(
-        BrowserView::GetBrowserViewForBrowser(app_browser_)->GetWidget());
-    waiter.Wait();
   }
 
   bool VerifyUi() override {

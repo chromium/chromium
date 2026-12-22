@@ -74,10 +74,13 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "ui/base/base_window.h"
 #include "ui/base/models/menu_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/gfx/geometry/point_conversions.h"
+#include "ui/views/test/widget_test.h"
+#include "ui/views/widget/widget.h"
 
 class GURL;
 
@@ -292,10 +295,19 @@ BrowserWindowInterface* LaunchWebAppBrowser(
   BrowserWindowInterface* browser =
       GlobalBrowserCollection::GetInstance()->FindBrowserWithTab(web_contents);
   EXPECT_TRUE(AppBrowserController::IsForWebApp(browser, app_id));
+  if (!browser) {
+    return nullptr;
+  }
+
+  views::Widget* widget = browser->GetWindow()
+                              ? views::Widget::GetWidgetForNativeWindow(
+                                    browser->GetWindow()->GetNativeWindow())
+                              : nullptr;
+  CHECK(widget);
+  views::test::WidgetVisibleWaiter(widget).Wait();
   return browser;
 }
 
-// Launches the app, waits for the app url to load.
 BrowserWindowInterface* LaunchWebAppBrowserAndWait(
     Profile* profile,
     const webapps::AppId& app_id,

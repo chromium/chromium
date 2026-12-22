@@ -48,7 +48,6 @@
 #include "ui/events/event_modifiers.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/views/interaction/widget_focus_observer.h"
-#include "ui/views/test/widget_test.h"
 #include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 
@@ -585,17 +584,6 @@ class FeaturePromoLifecycleWebappUiTest : public FeaturePromoLifecycleUiTest {
         .SetDescription("CheckShownForApp()");
   }
 
-  BrowserWindowInterface* LaunchApp(const webapps::AppId& app_id) {
-    auto* const browser = LaunchWebAppBrowserAndWait(app_id);
-    BrowserView* const browser_view =
-        BrowserView::GetBrowserViewForBrowser(browser);
-    CHECK_NE(nullptr, browser_view);
-    CHECK_NE(nullptr, browser_view->GetWidget());
-    views::test::WidgetVisibleWaiter waiter(browser_view->GetWidget());
-    waiter.Wait();
-    return browser;
-  }
-
  protected:
   webapps::AppId app1_id_;
   webapps::AppId app2_id_;
@@ -611,7 +599,8 @@ class FeaturePromoLifecycleWebappUiTest : public FeaturePromoLifecycleUiTest {
 };
 
 IN_PROC_BROWSER_TEST_F(FeaturePromoLifecycleWebappUiTest, ShowForApp) {
-  BrowserWindowInterface* const app_browser = LaunchApp(app1_id_);
+  BrowserWindowInterface* const app_browser =
+      LaunchWebAppBrowserAndWait(app1_id_);
   RunTestSequenceInContext(
       BrowserElements::From(app_browser)->GetContext(),
       WaitForShow(kToolbarAppMenuButtonElementId),
@@ -621,7 +610,8 @@ IN_PROC_BROWSER_TEST_F(FeaturePromoLifecycleWebappUiTest, ShowForApp) {
 
 IN_PROC_BROWSER_TEST_F(FeaturePromoLifecycleWebappUiTest,
                        ShowForAppThenBlocked) {
-  BrowserWindowInterface* const app_browser = LaunchApp(app1_id_);
+  BrowserWindowInterface* const app_browser =
+      LaunchWebAppBrowserAndWait(app1_id_);
   RunTestSequenceInContext(
       BrowserElements::From(app_browser)->GetContext(),
       WaitForShow(kToolbarAppMenuButtonElementId),
@@ -633,7 +623,8 @@ IN_PROC_BROWSER_TEST_F(FeaturePromoLifecycleWebappUiTest,
 
 IN_PROC_BROWSER_TEST_F(FeaturePromoLifecycleWebappUiTest,
                        HasPromoBeenDismissed) {
-  BrowserWindowInterface* const app_browser = LaunchApp(app1_id_);
+  BrowserWindowInterface* const app_browser =
+      LaunchWebAppBrowserAndWait(app1_id_);
   RunTestSequenceInContext(
       BrowserElements::From(app_browser)->GetContext(),
       WaitForShow(kToolbarAppMenuButtonElementId), CheckDismissed(false),
@@ -642,8 +633,10 @@ IN_PROC_BROWSER_TEST_F(FeaturePromoLifecycleWebappUiTest,
 }
 
 IN_PROC_BROWSER_TEST_F(FeaturePromoLifecycleWebappUiTest, ShowForTwoApps) {
-  BrowserWindowInterface* const app_browser = LaunchApp(app1_id_);
-  BrowserWindowInterface* const app_browser2 = LaunchApp(app2_id_);
+  BrowserWindowInterface* const app_browser =
+      LaunchWebAppBrowserAndWait(app1_id_);
+  BrowserWindowInterface* const app_browser2 =
+      LaunchWebAppBrowserAndWait(app2_id_);
   RunTestSequenceInContext(
       BrowserElements::From(app_browser)->GetContext(),
       WaitForShow(kToolbarAppMenuButtonElementId),

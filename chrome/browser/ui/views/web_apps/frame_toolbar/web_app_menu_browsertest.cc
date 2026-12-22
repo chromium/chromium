@@ -30,7 +30,6 @@
 #include "ui/views/controls/menu/menu_runner.h"
 #include "ui/views/controls/menu/menu_scroll_view_container.h"
 #include "ui/views/interaction/element_tracker_views.h"
-#include "ui/views/test/widget_test.h"
 
 namespace web_app {
 namespace {
@@ -97,12 +96,6 @@ class WebAppMenuBrowserTest
     }
 
     app_browser_ = LaunchWebAppBrowser(app_id_);
-
-    // Wait for the app browser to be visible. Without this the menu will close
-    // without even being shown.
-    views::test::WidgetVisibleWaiter waiter(
-        BrowserView::GetBrowserViewForBrowser(app_browser_)->GetWidget());
-    waiter.Wait();
   }
 
   void TearDownOnMainThread() override {

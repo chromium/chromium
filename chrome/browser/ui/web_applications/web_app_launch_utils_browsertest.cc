@@ -234,5 +234,29 @@ IN_PROC_BROWSER_TEST_F(WebAppBrowserTestBase,
   EXPECT_EQ(1, browser()->tab_strip_model()->count());
 }
 
+IN_PROC_BROWSER_TEST_F(WebAppBrowserTestBase,
+                       LaunchWebAppBrowserWaitsForWidgetVisible) {
+  const GURL app_url =
+      embedded_https_test_server().GetURL("/web_apps/simple/index.html");
+  const webapps::AppId app_id = InstallPWA(app_url);
+
+  BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
+  ASSERT_TRUE(app_browser);
+  BrowserView* browser_view =
+      BrowserView::GetBrowserViewForBrowser(app_browser);
+  ASSERT_TRUE(browser_view);
+  ASSERT_TRUE(browser_view->GetWidget());
+  EXPECT_TRUE(browser_view->GetWidget()->IsVisible());
+
+  BrowserWindowInterface* app_browser_with_wait =
+      LaunchWebAppBrowserAndWait(app_id);
+  ASSERT_TRUE(app_browser_with_wait);
+  BrowserView* browser_view_with_wait =
+      BrowserView::GetBrowserViewForBrowser(app_browser_with_wait);
+  ASSERT_TRUE(browser_view_with_wait);
+  ASSERT_TRUE(browser_view_with_wait->GetWidget());
+  EXPECT_TRUE(browser_view_with_wait->GetWidget()->IsVisible());
+}
+
 }  // namespace
 }  // namespace web_app

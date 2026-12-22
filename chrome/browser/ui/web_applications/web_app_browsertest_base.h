@@ -80,10 +80,11 @@ class WebAppBrowserTestBase : public WebAppBrowserTestBaseParent {
 
   void UninstallWebApp(const webapps::AppId& app_id);
 
-  // Launches the app as a window and returns the browser.
+  // Forwards to `web_app::LaunchWebAppBrowser()`.
   BrowserWindowInterface* LaunchWebAppBrowser(const webapps::AppId&);
 
-  // Launches the app, waits for the app url to load.
+  // Forwards to `web_app::LaunchWebAppBrowserAndWait()` (an alias for
+  // `web_app::LaunchWebAppBrowser()`).
   BrowserWindowInterface* LaunchWebAppBrowserAndWait(const webapps::AppId&);
 
   // Launches the app, waits for it to load and finish the installability check.

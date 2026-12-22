@@ -333,11 +333,6 @@ class WebAppUpdateDialogBrowserTests : public WebAppBrowserTestBase {
         InstallWebAppInNewTabAndClose(browser(), app_url);
     BrowserWindowInterface* app_browser = LaunchWebAppBrowser(app_id);
     EXPECT_NE(app_browser, nullptr);
-    // Ensure that the app browser is visible before proceeding. This ensures
-    // that all PWA launching processes have finished.
-    views::test::WidgetVisibleWaiter(
-        BrowserView::GetBrowserViewForBrowser(app_browser)->GetWidget())
-        .Wait();
     // TODO(crbug.com/442643377): Delete this wait after the update runs for
     // every navigation.
     provider().command_manager().AwaitAllCommandsCompleteForTesting();

@@ -73,16 +73,17 @@ webapps::AppId InstallWebAppInNewTabAndClose(BrowserWindowInterface* browser,
 webapps::AppId InstallWebAppFromManifest(BrowserWindowInterface* browser,
                                          const GURL& app_url);
 
-// Launches a new app window for |app| in |profile| with specified
-// |disposition|. This call waits until the launch command completes and load to
-// stop, while special-casing the /hung url which will never stop loading.
+// Launches a new app window for `app` in `profile` with specified
+// `disposition`. This call waits until the launch command completes, the app
+// window widget is visible, and load stops (special-casing the `/hung` url
+// which will never stop loading).
 BrowserWindowInterface* LaunchWebAppBrowser(
     Profile*,
     const webapps::AppId&,
     ui::mojom::WindowOpenDisposition disposition =
         ui::mojom::WindowOpenDisposition::kCurrentTab);
 
-// Launches the app, waits for the app url to load.
+// Forwards to `LaunchWebAppBrowser()`.
 BrowserWindowInterface* LaunchWebAppBrowserAndWait(
     Profile*,
     const webapps::AppId&,
