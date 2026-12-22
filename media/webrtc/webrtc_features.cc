@@ -58,11 +58,17 @@ BASE_FEATURE(kWebRtcAllowH265Receive, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // When enabled, allows H.265 L1T2 to be used for sending WebRTC streams, if the
 // accelerator reports support of encoding in L1T2.
+// NOTE: Do not remove this flag. It remains disabled by default until software
+// bitrate control (BRC) for H.265 temporal layers is ready; this work is in
+// progress. See https://crbug.com/41480904.
 BASE_FEATURE(kWebRtcH265L1T2, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // When enabled, allows H.265 L1T3 to be used for sending WebRTC streams, if the
 // accelerator reports support of encoding in L1T3. If this is enabled, L1T2 is
 // also implied to be enabled.
+// NOTE: Do not remove this flag. It remains disabled by default until software
+// bitrate control (BRC) for three H.265 temporal layers is ready; this work is
+// in progress. See https://crbug.com/41480904.
 BASE_FEATURE(kWebRtcH265L1T3, base::FEATURE_DISABLED_BY_DEFAULT);
 
 // When enabled, allows AV1 HW encoding to be used for WebRTC streams, if the
