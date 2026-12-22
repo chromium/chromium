@@ -52,7 +52,7 @@ constexpr net::BackoffEntry::Policy kRetryPolicy = {
     // When to discard an entry: never.
     -1,
 
-    // |always_use_initial_delay|; false means that the initial delay is
+    // `always_use_initial_delay`; false means that the initial delay is
     // applied after the first error, and starts backing off from there.
     false,
 };
@@ -174,7 +174,7 @@ void TrustedVaultRequest::OnAccessTokenFetched(
   }
 
   url_loader_ = CreateURLLoader(access_token_info_or_error->token);
-  // Destroying |this| object will cancel the request, so use of Unretained() is
+  // Destroying `this` object will cancel the request, so use of Unretained() is
   // safe here.
   url_loader_->DownloadToStringOfUnboundedSizeUntilCrashAndDie(
       url_loader_factory_.get(),

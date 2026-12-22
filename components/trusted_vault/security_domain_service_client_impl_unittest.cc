@@ -328,8 +328,7 @@ TEST_P(SecurityDomainServiceClientImplTest,
   }
 }
 
-TEST_P(SecurityDomainServiceClientImplTest,
-       JoinSecurityDomainsErrorsAndRetries) {
+TEST_P(SecurityDomainServiceClientImplTest, JoinSecurityDomainsErrors) {
   const GURL join_url =
       GetFullJoinSecurityDomainsURLForTesting(kTestURL, security_domain());
 
@@ -361,6 +360,11 @@ TEST_P(SecurityDomainServiceClientImplTest,
     ASSERT_FALSE(future.Get().has_value());
     EXPECT_THAT(future.Get().error(), Eq(error_case.expected_status));
   }
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, JoinSecurityDomainsRetries) {
+  const GURL join_url =
+      GetFullJoinSecurityDomainsURLForTesting(kTestURL, security_domain());
 
   // Transient network errors retry within `max_retry_duration` and invoke
   // `record_fetch_status_callback` for each attempt.
@@ -457,7 +461,7 @@ TEST_P(SecurityDomainServiceClientImplTest, JoinSecurityDomainsCancellation) {
   EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 
-TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomainMember) {
+TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomainMemberSuccess) {
   const GURL member_url = GetFullGetSecurityDomainMemberURLForTesting(
       kTestURL, kTestPublicKeyBytes);
   trusted_vault_pb::SecurityDomainMember expected_member;
@@ -480,12 +484,18 @@ TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomainMember) {
                                expected_member.SerializeAsString()));
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_THAT(future.Get()->name(), Eq("users/me/members/test_member"));
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomainMemberErrors) {
+  const GURL member_url = GetFullGetSecurityDomainMemberURLForTesting(
+      kTestURL, kTestPublicKeyBytes);
 
   // Corrupted proto, HTTP error, and non-retried network error.
   GetMemberFuture corrupt_future;
-  request = client().GetSecurityDomainMember(
-      CoreAccountId(), kTestPublicKeyBytes, base::DoNothing(),
-      corrupt_future.GetCallback());
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().GetSecurityDomainMember(CoreAccountId(), kTestPublicKeyBytes,
+                                       base::DoNothing(),
+                                       corrupt_future.GetCallback());
   ASSERT_TRUE(RespondToRequest(member_url, net::HTTP_OK, "corrupted_proto"));
   ASSERT_FALSE(corrupt_future.Get().has_value());
   EXPECT_THAT(corrupt_future.Get().error(),
@@ -510,7 +520,7 @@ TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomainMember) {
               Eq(TrustedVaultRequest::HttpStatus::kNetworkError));
 }
 
-TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomain) {
+TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomainSuccess) {
   const GURL domain_url =
       GetFullGetSecurityDomainURLForTesting(kTestURL, security_domain());
   trusted_vault_pb::SecurityDomain domain_proto;
@@ -539,9 +549,14 @@ TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomain) {
                   ->security_domain_details()
                   .sync_details()
                   .degraded_recoverability());
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, GetSecurityDomainErrors) {
+  const GURL domain_url =
+      GetFullGetSecurityDomainURLForTesting(kTestURL, security_domain());
 
   GetDomainFuture error_future;
-  request =
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
       client().GetSecurityDomain(CoreAccountId(), security_domain(),
                                  base::DoNothing(), error_future.GetCallback());
   ASSERT_TRUE(RespondToRequest(domain_url, net::HTTP_INTERNAL_SERVER_ERROR));
@@ -772,7 +787,7 @@ TEST_P(SecurityDomainServiceClientImplTest, ListSecurityDomainMembersErrors) {
 }
 
 TEST_P(SecurityDomainServiceClientImplTest,
-       GetCurrentGaiaPasswordEncryptionKeyData) {
+       GetCurrentGaiaPasswordEncryptionKeyDataSuccess) {
   const GURL key_data_url =
       GetFullDownloadGaiaPasswordPublicKeyURLForTesting(kTestURL);
   trusted_vault_pb::GetCurrentGaiaPasswordEncryptionKeyDataResponse response;
@@ -798,17 +813,24 @@ TEST_P(SecurityDomainServiceClientImplTest,
   EXPECT_THAT(
       future.Get()->current_gaia_password_encryption_key_data().public_key(),
       Eq("test_public_key_bytes"));
+}
+
+TEST_P(SecurityDomainServiceClientImplTest,
+       GetCurrentGaiaPasswordEncryptionKeyDataErrors) {
+  const GURL key_data_url =
+      GetFullDownloadGaiaPasswordPublicKeyURLForTesting(kTestURL);
 
   GetGaiaPasswordKeyFuture error_future;
-  request = client().GetCurrentGaiaPasswordEncryptionKeyData(
-      CoreAccountId(), base::DoNothing(), error_future.GetCallback());
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().GetCurrentGaiaPasswordEncryptionKeyData(
+          CoreAccountId(), base::DoNothing(), error_future.GetCallback());
   ASSERT_TRUE(RespondToRequest(key_data_url, net::HTTP_INTERNAL_SERVER_ERROR));
   ASSERT_FALSE(error_future.Get().has_value());
   EXPECT_THAT(error_future.Get().error(),
               Eq(TrustedVaultRequest::HttpStatus::kOtherError));
 }
 
-TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKey) {
+TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKeySuccess) {
   const GURL rotate_url =
       GetFullRotateSharedKeyURLForTesting(kTestURL, security_domain());
   trusted_vault_pb::RotateSharedKeyRequest request_proto;
@@ -841,13 +863,24 @@ TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKey) {
                                response_proto.SerializeAsString()));
   ASSERT_TRUE(future.Get().has_value());
   EXPECT_THAT(future.Get()->new_epoch(), Eq(123));
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKeyRetries) {
+  const GURL rotate_url =
+      GetFullRotateSharedKeyURLForTesting(kTestURL, security_domain());
+  trusted_vault_pb::RotateSharedKeyRequest request_proto;
+  request_proto.set_security_domain("test_security_domain");
+
+  trusted_vault_pb::RotateSharedKeyResponse response_proto;
+  response_proto.set_new_epoch(123);
 
   // Transient network errors retry within `max_retry_duration`.
   RotateSharedKeyFuture retry_future;
-  request = client().RotateSharedKey(
-      CoreAccountId(), security_domain(), request_proto,
-      /*max_retry_duration=*/base::Minutes(1), base::DoNothing(),
-      retry_future.GetCallback());
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().RotateSharedKey(CoreAccountId(), security_domain(),
+                               request_proto,
+                               /*max_retry_duration=*/base::Minutes(1),
+                               base::DoNothing(), retry_future.GetCallback());
   ASSERT_THAT(request, NotNull());
   ASSERT_TRUE(SimulateNetworkError(rotate_url));
   ASSERT_FALSE(retry_future.IsReady());
@@ -856,12 +889,20 @@ TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKey) {
                                response_proto.SerializeAsString()));
   ASSERT_TRUE(retry_future.Get().has_value());
   EXPECT_THAT(retry_future.Get()->new_epoch(), Eq(123));
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKeyErrors) {
+  const GURL rotate_url =
+      GetFullRotateSharedKeyURLForTesting(kTestURL, security_domain());
+  trusted_vault_pb::RotateSharedKeyRequest request_proto;
+  request_proto.set_security_domain("test_security_domain");
 
   // HTTP conflict error and corrupted proto response.
   RotateSharedKeyFuture conflict_future;
-  request = client().RotateSharedKey(
-      CoreAccountId(), security_domain(), request_proto, base::Seconds(0),
-      base::DoNothing(), conflict_future.GetCallback());
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().RotateSharedKey(
+          CoreAccountId(), security_domain(), request_proto, base::Seconds(0),
+          base::DoNothing(), conflict_future.GetCallback());
   ASSERT_TRUE(RespondToRequest(rotate_url, net::HTTP_CONFLICT));
   ASSERT_FALSE(conflict_future.Get().has_value());
   EXPECT_THAT(conflict_future.Get().error(),

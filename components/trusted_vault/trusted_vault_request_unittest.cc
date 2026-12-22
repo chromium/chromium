@@ -181,7 +181,7 @@ TEST_F(TrustedVaultRequestTest, ShouldSendGetRequestAndHandleSuccess) {
               Eq(GURL(kRequestUrlWithAlternateOutputProto)));
   EXPECT_THAT(network::GetUploadData(resource_request), IsEmpty());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(
       completion_callback,
       Run(TrustedVaultRequest::HttpStatus::kSuccess, Eq(kResponseBody)));
@@ -206,7 +206,7 @@ TEST_F(TrustedVaultRequestTest,
               Eq(GURL(kRequestUrlWithAlternateOutputProto)));
   EXPECT_THAT(network::GetUploadData(resource_request), IsEmpty());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(
       completion_callback,
       Run(TrustedVaultRequest::HttpStatus::kSuccess, Eq(kResponseBody)));
@@ -231,7 +231,7 @@ TEST_F(TrustedVaultRequestTest,
               Eq(GURL(kRequestUrlWithAlternateOutputProto)));
   EXPECT_THAT(network::GetUploadData(resource_request), IsEmpty());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(
       completion_callback,
       Run(TrustedVaultRequest::HttpStatus::kSuccess, Eq(kResponseBody)));
@@ -257,7 +257,7 @@ TEST_F(TrustedVaultRequestTest,
               Eq(GURL(kRequestUrlWithAlternateOutputProto)));
   EXPECT_THAT(network::GetUploadData(resource_request), Eq(kRequestBody));
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(
       completion_callback,
       Run(TrustedVaultRequest::HttpStatus::kSuccess, Eq(kResponseBody)));
@@ -271,7 +271,7 @@ TEST_F(TrustedVaultRequestTest, ShouldHandleNetworkFailures) {
       kAccessToken, TrustedVaultRequest::HttpMethod::kGet,
       /*request_body=*/std::nullopt, completion_callback.Get());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(completion_callback,
               Run(TrustedVaultRequest::HttpStatus::kNetworkError, _));
   EXPECT_TRUE(RespondToHttpRequest(net::ERR_FAILED, std::nullopt,
@@ -285,7 +285,7 @@ TEST_F(TrustedVaultRequestTest, ShouldHandleHttpErrors) {
       kAccessToken, TrustedVaultRequest::HttpMethod::kGet,
       /*request_body=*/std::nullopt, completion_callback.Get());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(completion_callback,
               Run(TrustedVaultRequest::HttpStatus::kOtherError, _));
   EXPECT_TRUE(RespondToHttpRequest(net::OK, net::HTTP_INTERNAL_SERVER_ERROR,
@@ -299,7 +299,7 @@ TEST_F(TrustedVaultRequestTest, ShouldHandleBadRequestStatus) {
       kAccessToken, TrustedVaultRequest::HttpMethod::kGet,
       /*request_body=*/std::nullopt, completion_callback.Get());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(completion_callback,
               Run(TrustedVaultRequest::HttpStatus::kBadRequest, _));
   EXPECT_TRUE(RespondToHttpRequest(net::OK, net::HTTP_BAD_REQUEST,
@@ -314,7 +314,7 @@ TEST_F(TrustedVaultRequestTest,
       kAccessToken, TrustedVaultRequest::HttpMethod::kGet,
       /*request_body=*/std::nullopt, completion_callback.Get());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(completion_callback,
               Run(TrustedVaultRequest::HttpStatus::kConflict, kResponseBody));
   EXPECT_TRUE(RespondToHttpRequest(net::OK, net::HTTP_CONFLICT, kResponseBody));
@@ -327,7 +327,7 @@ TEST_F(TrustedVaultRequestTest, ShouldHandleNotFoundStatus) {
       kAccessToken, TrustedVaultRequest::HttpMethod::kGet,
       /*request_body=*/std::nullopt, completion_callback.Get());
 
-  // |completion_callback| should be called after receiving response.
+  // `completion_callback` should be called after receiving response.
   EXPECT_CALL(completion_callback,
               Run(TrustedVaultRequest::HttpStatus::kNotFound, _));
   EXPECT_TRUE(RespondToHttpRequest(net::OK, net::HTTP_NOT_FOUND,

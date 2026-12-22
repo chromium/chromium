@@ -62,13 +62,13 @@ class TrustedVaultRequest : public TrustedVaultConnection::Request {
   using RecordFetchStatusCallback =
       base::RepeatingCallback<void(int http_status, int net_error)>;
 
-  // |callback| will be run upon completion and it's allowed to delete this
-  // object upon |callback| call. For |GET| requests, |serialized_request_proto|
-  // must be null. For |POST| and |PATCH| requests, it can be either way
-  // (optional payload). |url_loader_factory| must not be null.
-  // |max_retry_duration| specifies for how long the request can be retried in
+  // `callback` will be run upon completion and it's allowed to delete this
+  // object upon `callback` call. For `GET` requests, `serialized_request_proto`
+  // must be null. For `POST` and `PATCH` requests, it can be either way
+  // (optional payload). `url_loader_factory` must not be null.
+  // `max_retry_duration` specifies for how long the request can be retried in
   // case of transient errors. There will be no retries when it is set to zero.
-  // |record_fetch_status_callback| may be used to record fetch outcomes in a
+  // `record_fetch_status_callback` may be used to record fetch outcomes in a
   // histogram metric.
   TrustedVaultRequest(
       const CoreAccountId& account_id,
@@ -103,7 +103,7 @@ class TrustedVaultRequest : public TrustedVaultConnection::Request {
   void ScheduleRetry();
   void Retry();
 
-  // Running |completion_callback_| may cause destroying of this object, so all
+  // Running `completion_callback_` may cause destroying of this object, so all
   // callers of this method must not run any code afterwards.
   void RunCompletionCallbackAndMaybeDestroySelf(
       HttpStatus status,
