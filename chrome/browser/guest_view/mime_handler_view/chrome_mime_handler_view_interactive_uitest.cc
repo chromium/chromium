@@ -19,6 +19,7 @@
 #include "components/guest_view/browser/test_guest_view_manager.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
 #include "content/public/test/hit_test_region_observer.h"
@@ -26,6 +27,7 @@
 #include "extensions/browser/guest_view/mime_handler_view/mime_handler_view_guest.h"
 #include "extensions/browser/guest_view/mime_handler_view/test_mime_handler_view_guest.h"
 #include "extensions/common/constants.h"
+#include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/blink/public/common/input/web_pointer_properties.h"
@@ -75,6 +77,7 @@ class ChromeMimeHandlerViewInteractiveUITest : public ExtensionApiTest {
     ASSERT_TRUE(extension);
 
     ResultCatcher catcher;
+    auto fullscreen_request_listener = CreateFullscreenRequestListener();
     ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
 
     if (!catcher.GetNextResult())
@@ -85,7 +88,34 @@ class ChromeMimeHandlerViewInteractiveUITest : public ExtensionApiTest {
     RunTestWithUrl(embedded_test_server()->GetURL("/" + path));
   }
 
+  std::unique_ptr<ExtensionTestMessageListener>
+  CreateFullscreenRequestListener() {
+    auto listener =
+        std::make_unique<ExtensionTestMessageListener>("requestFullscreen");
+    listener->SetOnRepeatedlySatisfied(base::BindRepeating(
+        &ChromeMimeHandlerViewInteractiveUITest::OnFullscreenRequested,
+        base::Unretained(this), base::Unretained(listener.get())));
+    return listener;
+  }
+
  private:
+  void OnFullscreenRequested(ExtensionTestMessageListener* listener,
+                             const std::string&) {
+    listener->Reset();
+    content::RenderFrameHost* guest_rfh =
+        GetGuestViewManager()->GetLastGuestRenderFrameHostCreated();
+    ASSERT_TRUE(guest_rfh);
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(
+                       [](content::WeakDocumentPtr weak_rfh) {
+                         if (content::RenderFrameHost* rfh =
+                                 weak_rfh.AsRenderFrameHostIfValid()) {
+                           content::ExecuteScriptAsync(
+                               rfh, "window.requestFullscreenForTest()");
+                         }
+                       },
+                       guest_rfh->GetWeakDocumentPtr()));
+  }
   guest_view::TestGuestViewManagerFactory factory_;
 };
 
@@ -126,6 +156,7 @@ IN_PROC_BROWSER_TEST_F(ChromeMimeHandlerViewInteractiveUITest,
   ASSERT_TRUE(extension);
 
   ResultCatcher catcher;
+  auto fullscreen_request_listener = CreateFullscreenRequestListener();
 
   // Set observer to watch for fullscreen.
   ui_test_utils::FullscreenWaiter fullscreen_waiter(browser(),

@@ -9,9 +9,11 @@
 #include "base/base_paths.h"
 #include "base/command_line.h"
 #include "base/files/scoped_temp_dir.h"
+#include "base/functional/bind.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -35,6 +37,7 @@
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/render_widget_host_view.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
@@ -42,6 +45,7 @@
 #include "content/public/test/scoped_time_zone.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/switches.h"
+#include "extensions/test/extension_test_message_listener.h"
 #include "extensions/test/result_catcher.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "pdf/buildflags.h"
@@ -136,6 +140,25 @@ class PDFExtensionJSTest : public PDFExtensionTestBase {
     }
 
     extensions::ResultCatcher catcher;
+    ExtensionTestMessageListener enter_fullscreen_listener("enterFullscreen");
+    enter_fullscreen_listener.SetOnRepeatedlySatisfied(base::BindRepeating(
+        [](content::WeakDocumentPtr weak_rfh,
+           ExtensionTestMessageListener* listener, const std::string&) {
+          listener->Reset();
+          base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+              FROM_HERE, base::BindOnce(
+                             [](content::WeakDocumentPtr rfh_ptr) {
+                               if (content::RenderFrameHost* rfh =
+                                       rfh_ptr.AsRenderFrameHostIfValid()) {
+                                 content::ExecuteScriptAsync(
+                                     rfh,
+                                     "window.enterFullscreenCallbackForTest()");
+                               }
+                             },
+                             weak_rfh));
+        },
+        extension_host->GetWeakDocumentPtr(),
+        base::Unretained(&enter_fullscreen_listener)));
     constexpr char kModuleLoaderTemplate[] =
         R"(var s = document.createElement('script');
            s.type = 'module';

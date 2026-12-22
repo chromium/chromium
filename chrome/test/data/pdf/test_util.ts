@@ -476,14 +476,22 @@ export async function ensureFullscreen(): Promise<void> {
   await eventToPromise('fullscreenchange', viewer.$.scroller);
 }
 
+declare global {
+  interface Window {
+    enterFullscreenCallbackForTest?: () => void;
+  }
+}
+
 // Subsequent calls to requestFullScreen() fail with an "API can only be
 // initiated by a user gesture" error, so we need to run with user
 // gesture.
 export function enterFullscreenWithUserGesture(): Promise<void> {
   return new Promise(res => {
-    chrome.test.runWithUserGesture(() => {
+    window.enterFullscreenCallbackForTest = () => {
+      delete window.enterFullscreenCallbackForTest;
       ensureFullscreen().then(res);
-    });
+    };
+    chrome.test.sendMessage('enterFullscreen');
   });
 }
 

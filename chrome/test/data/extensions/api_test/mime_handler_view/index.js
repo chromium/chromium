@@ -69,6 +69,14 @@ function ensurePageIsScrollable() {
   window.scrollTo(0, 0);
 }
 
+function requestFullscreenWithUserGesture() {
+  window.requestFullscreenForTest = () => {
+    delete window.requestFullscreenForTest;
+    document.body.webkitRequestFullscreen();
+  };
+  chrome.test.sendMessage('requestFullscreen');
+}
+
 const tests = [
   function testBasic() {
     checkStreamDetails('testBasic.csv', false);
@@ -194,8 +202,7 @@ const tests = [
           chrome.windows.get(windowId, currentWindow => {
             chrome.test.assertFalse(
                 'fullscreen' === currentWindow.state, currentWindow.state);
-            chrome.test.runWithUserGesture(
-                () => document.body.webkitRequestFullscreen());
+            requestFullscreenWithUserGesture();
           });
           break;
         case 2:  // On fullscreen entered again.
@@ -222,8 +229,7 @@ const tests = [
       }
       calls++;
     });
-    chrome.test.runWithUserGesture(
-        () => document.body.webkitRequestFullscreen());
+    requestFullscreenWithUserGesture();
   },
 
   function testFullscreenEscape() {
@@ -246,8 +252,7 @@ const tests = [
       }
       calls++;
     });
-    chrome.test.runWithUserGesture(
-        () => document.body.webkitRequestFullscreen());
+    requestFullscreenWithUserGesture();
   },
 
   function testBackgroundPage() {
