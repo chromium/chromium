@@ -18,6 +18,10 @@
 
 class TabGroup;
 
+namespace gfx {
+class RoundedCornersF;
+}  // namespace gfx
+
 class TabGroupUnfocusButton : public views::LabelButton,
                               public views::ViewTargeterDelegate {
   METADATA_HEADER(TabGroupUnfocusButton, views::LabelButton)
@@ -64,6 +68,7 @@ class TabGroupUnfocusButton : public views::LabelButton,
                          const gfx::Rect& rect) const override;
 
  private:
+  gfx::RoundedCornersF GetCornerRadii() const;
   SkColor GetBaseBackgroundColor() const;
   SkColor GetBackgroundColor() const;
   SkColor GetForegroundColor() const;
@@ -71,6 +76,7 @@ class TabGroupUnfocusButton : public views::LabelButton,
   SkColor GetTextColor() const;
   void UpdateBorder();
   void UpdateCollapsedState();
+  void UpdateFocusRing();
   void UpdateTextAndIcon();
 
   const raw_ref<Delegate> delegate_;

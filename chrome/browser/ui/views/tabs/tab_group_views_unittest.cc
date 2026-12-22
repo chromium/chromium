@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/views/tabs/tab_group_views.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -15,9 +16,11 @@
 #include "chrome/browser/ui/color/chrome_color_id.h"
 #include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
+#include "chrome/browser/ui/views/tabs/common/tab_group_style.h"
 #include "chrome/browser/ui/views/tabs/common/tab_group_unfocus_button.h"
 #include "chrome/browser/ui/views/tabs/fake_base_tab_strip_controller.h"
 #include "chrome/browser/ui/views/tabs/fake_tab_slot_controller.h"
+#include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_group_header.h"
 #include "chrome/browser/ui/views/tabs/tab_group_highlight.h"
 #include "chrome/browser/ui/views/tabs/tab_group_underline.h"
@@ -31,10 +34,15 @@
 #include "ui/events/base_event_utils.h"
 #include "ui/events/event.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/rrect_f.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
+#include "ui/views/controls/focus_ring.h"
+#include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/focus/focus_search.h"
@@ -553,6 +561,15 @@ TEST_F(TabGroupViewsTest, FocusOrderInFocusMode) {
   group_views_->OnGroupVisualsChanged();
   group_views_->UpdateBounds();
   EXPECT_TRUE(unfocus_button->GetVisible());
+  ASSERT_FALSE(unfocus_button->GetLocalBounds().IsEmpty());
+  EXPECT_NE(nullptr, views::FocusRing::Get(unfocus_button));
+  const std::optional<gfx::RRectF> unfocus_rrect =
+      views::HighlightPathGenerator::GetRoundRectForView(unfocus_button);
+  ASSERT_TRUE(unfocus_rrect.has_value());
+  EXPECT_EQ(*unfocus_rrect,
+            gfx::RRectF(gfx::RectF(unfocus_button->GetLocalBounds()),
+                        TabGroupStyle::GetUnfocusButtonCornerRadii(
+                            TabStripOrientation::kHorizontal, 1.0f)));
 
   // Forward traversal: unfocus button -> title chip -> tab.
   views::View* first_focused = focus_search.FindNextFocusableView(

@@ -9,6 +9,7 @@
 #include <optional>
 #include <string>
 #include <tuple>
+#include <utility>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
@@ -36,6 +37,9 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkPath.h"
+#include "third_party/skia/include/core/SkRRect.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/l10n/test/scoped_application_locale.h"
 #include "ui/base/models/image_model.h"
@@ -51,6 +55,10 @@
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/insets.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/rect_f.h"
+#include "ui/gfx/geometry/rounded_corners_f.h"
+#include "ui/gfx/geometry/rrect_f.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
 #include "ui/gfx/text_constants.h"
@@ -58,13 +66,17 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/focus_ring.h"
+#include "ui/views/controls/highlight_path_generator.h"
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/label.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/vector_icons.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
+#include "ui/views/view_test_api.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -1324,6 +1336,49 @@ class TabGroupHeaderViewFocusRadiiTest
     return header->GetBackground()->GetRoundedCornerRadii().value();
   }
 
+  void ExpectHighlightRadii(const views::View* view,
+                            const gfx::RoundedCornersF& expected_radii,
+                            const char* trace) const {
+    SCOPED_TRACE(trace);
+    ASSERT_FALSE(view->GetLocalBounds().IsEmpty());
+    const std::optional<gfx::RRectF> rrect =
+        views::HighlightPathGenerator::GetRoundRectForView(view);
+    ASSERT_TRUE(rrect.has_value());
+    EXPECT_EQ(*rrect,
+              gfx::RRectF(gfx::RectF(view->GetLocalBounds()), expected_radii));
+    EXPECT_EQ(views::GetHighlightPath(view),
+              SkPath::RRect(static_cast<SkRRect>(*rrect)));
+  }
+
+  views::FocusRing* FocusAndVerifyOutsetRing(views::Widget* widget,
+                                             views::View* view) {
+    widget->SetBounds(gfx::Rect(0, 0, 200, 100));
+    widget->Show();
+    widget->GetFocusManager()->SetKeyboardAccessible(true);
+    widget->GetFocusManager()->SetFocusedView(view);
+    views::FocusRing* focus_ring = views::FocusRing::Get(view);
+    if (!focus_ring) {
+      ADD_FAILURE() << "Expected FocusRing on view";
+      return nullptr;
+    }
+    EXPECT_TRUE(view->HasFocus());
+    EXPECT_TRUE(focus_ring->GetVisible());
+    EXPECT_NE(focus_ring->layer(), nullptr);
+    EXPECT_EQ(focus_ring->GetHaloInset(), views::FocusRing::kDefaultHaloInset);
+    EXPECT_FALSE(focus_ring->GetOutsetFocusRingDisabled());
+    views::test::RunScheduledLayout(view);
+    EXPECT_EQ(focus_ring->bounds(),
+              gfx::Rect(-4, -4, view->width() + 8, view->height() + 8));
+    gfx::Canvas canvas(focus_ring->size(), 1.0f, /*is_opaque=*/false);
+    focus_ring->OnPaint(&canvas);
+    const SkBitmap& bitmap = canvas.GetBitmap();
+    EXPECT_NE(bitmap.getColor(focus_ring->width() / 2, 1), SK_ColorTRANSPARENT);
+    EXPECT_EQ(
+        bitmap.getColor(focus_ring->width() / 2, focus_ring->height() / 2),
+        SK_ColorTRANSPARENT);
+    return focus_ring;
+  }
+
  private:
   std::optional<base::i18n::ScopedRTLForTesting> scoped_rtl_;
 };
@@ -1341,6 +1396,151 @@ TEST_P(TabGroupHeaderViewFocusRadiiTest, EndpointsMatchRestingRadii) {
             GetRadii(/*is_focused=*/false, std::nullopt));
   EXPECT_EQ(GetRadii(/*is_focused=*/false, 1.0f),
             GetRadii(/*is_focused=*/true, std::nullopt));
+}
+
+// Verifies that TabGroupHeaderView's FocusRing wraps the 0px-inset outer chip
+// bounds, tracks Focus Mode and animation corner radii dynamically, and only
+// schedules FocusRing repaints when the corner radii actually change
+// (https://crbug.com/584340944).
+TEST_P(TabGroupHeaderViewFocusRadiiTest,
+       FocusRingMatchesBoundsAndDynamicRadii) {
+  MockDelegate delegate;
+  ON_CALL(delegate, IsGroupFocused()).WillByDefault(testing::Return(false));
+  tab_groups::TabGroupVisualData visual_data(
+      u"Group Title", tab_groups::TabGroupColorId::kBlue, false);
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  auto* header = widget->SetContentsView(std::make_unique<TabGroupHeaderView>(
+      delegate, orientation(), nullptr, &visual_data));
+  header->SetBounds(0, 0, 120, 28);
+  views::FocusRing* focus_ring = FocusAndVerifyOutsetRing(widget.get(), header);
+  ASSERT_NE(focus_ring, nullptr);
+  views::ViewTestApi ring_api(focus_ring);
+
+  ExpectHighlightRadii(header,
+                       TabGroupStyle::GetHeaderCornerRadii(orientation(), 0.0f),
+                       "unfocused");
+
+  // Non-animated Focus Mode entry updates radii and repaints via OnDataChanged.
+  ring_api.ClearNeedsPaint();
+  ON_CALL(delegate, IsGroupFocused()).WillByDefault(testing::Return(true));
+  header->OnDataChanged(delegate.default_tab_group_data_);
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(header,
+                       TabGroupStyle::GetHeaderCornerRadii(orientation(), 1.0f),
+                       "focused");
+
+  // Repeated OnDataChanged() with unchanged radii must not repaint FocusRing.
+  ring_api.ClearNeedsPaint();
+  header->OnDataChanged(delegate.default_tab_group_data_);
+  EXPECT_FALSE(ring_api.needs_paint());
+
+  ring_api.ClearNeedsPaint();
+  header->SetFocusAnimationState({.progress = 0.5f});
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(header,
+                       TabGroupStyle::GetHeaderCornerRadii(orientation(), 0.5f),
+                       "anim_mid");
+
+  ring_api.ClearNeedsPaint();
+  header->SetFocusAnimationState({.progress = 0.25f, .content_opacity = 0.5f});
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(
+      header, TabGroupStyle::GetHeaderCornerRadii(orientation(), 0.25f),
+      "anim_color_and_radii");
+
+  ring_api.ClearNeedsPaint();
+  header->SetFocusAnimationState({});
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(header,
+                       TabGroupStyle::GetHeaderCornerRadii(orientation(), 1.0f),
+                       "reset_to_focused");
+
+  // Opacity-only frames and resets at unchanged radii must skip repaint.
+  ring_api.ClearNeedsPaint();
+  header->SetFocusAnimationState({.progress = 1.0f, .content_opacity = 0.5f});
+  EXPECT_FALSE(ring_api.needs_paint());
+  header->SetFocusAnimationState({});
+  EXPECT_FALSE(ring_api.needs_paint());
+
+  // Ephemeral groups keep focused radii while animating out of focus even
+  // after IsGroupFocused() becomes false.
+  ON_CALL(delegate, IsGroupFocused()).WillByDefault(testing::Return(false));
+  ON_CALL(delegate, ShouldUseFocusedHeaderStyle())
+      .WillByDefault(testing::Return(true));
+  header->OnDataChanged(delegate.default_tab_group_data_);
+  ExpectHighlightRadii(header,
+                       TabGroupStyle::GetHeaderCornerRadii(orientation(), 1.0f),
+                       "ephemeral_focused_style");
+
+  ring_api.ClearNeedsPaint();
+  ON_CALL(delegate, ShouldUseFocusedHeaderStyle())
+      .WillByDefault(testing::Return(false));
+  header->OnDataChanged(delegate.default_tab_group_data_);
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(header,
+                       TabGroupStyle::GetHeaderCornerRadii(orientation(), 0.0f),
+                       "unfocused_exit");
+}
+
+// Verifies that TabGroupUnfocusButton installs a 0px-inset highlight path
+// matching its resting and animated Focus Mode corner radii from construction
+// onward, and only repaints its FocusRing when corner radii change
+// (https://crbug.com/584340944).
+TEST_P(TabGroupHeaderViewFocusRadiiTest,
+       UnfocusButtonFocusRingMatchesBoundsAndDynamicRadii) {
+  MockDelegate delegate;
+  auto unfocus_button =
+      std::make_unique<TabGroupUnfocusButton>(delegate, orientation());
+  unfocus_button->SetBounds(0, 0, 80, 28);
+
+  // Resting radii must be configured at construction before AddedToWidget().
+  ASSERT_NE(views::FocusRing::Get(unfocus_button.get()), nullptr);
+  ExpectHighlightRadii(
+      unfocus_button.get(),
+      TabGroupStyle::GetUnfocusButtonCornerRadii(orientation(), 1.0f),
+      "pre_widget");
+
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  auto* button = widget->SetContentsView(std::move(unfocus_button));
+  button->SetBounds(0, 0, 80, 28);
+  views::FocusRing* focus_ring = FocusAndVerifyOutsetRing(widget.get(), button);
+  ASSERT_NE(focus_ring, nullptr);
+  views::ViewTestApi ring_api(focus_ring);
+
+  // Horizontal-offset-only frames during focus switch must not repaint.
+  ring_api.ClearNeedsPaint();
+  button->SetFocusAnimationState(
+      {.progress = 1.0f, .content_horizontal_offset = 4});
+  EXPECT_FALSE(ring_api.needs_paint());
+
+  ring_api.ClearNeedsPaint();
+  button->SetFocusAnimationState({.progress = 0.5f});
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(
+      button, TabGroupStyle::GetUnfocusButtonCornerRadii(orientation(), 0.5f),
+      "anim_mid");
+
+  // Opacity-only frames at unchanged progress must not repaint.
+  ring_api.ClearNeedsPaint();
+  button->SetFocusAnimationState({.progress = 0.5f, .content_opacity = 0.5f});
+  EXPECT_FALSE(ring_api.needs_paint());
+
+  ring_api.ClearNeedsPaint();
+  button->SetFocusAnimationState({.progress = 0.0f});
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(
+      button, TabGroupStyle::GetUnfocusButtonCornerRadii(orientation(), 0.0f),
+      "anim_zero");
+
+  // Resetting animation state restores resting 1.0f radii and repaints.
+  ring_api.ClearNeedsPaint();
+  button->SetFocusAnimationState({});
+  EXPECT_TRUE(ring_api.needs_paint());
+  ExpectHighlightRadii(
+      button, TabGroupStyle::GetUnfocusButtonCornerRadii(orientation(), 1.0f),
+      "reset_resting");
 }
 
 INSTANTIATE_TEST_SUITE_P(
