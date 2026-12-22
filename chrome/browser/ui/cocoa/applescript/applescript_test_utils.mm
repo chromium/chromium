@@ -156,6 +156,14 @@ AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event) {
   return result;
 }
 
+NSAppleEventDescriptor* MakeCoreSuiteEvent(AEEventID event_id) {
+  return [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
+                                                  eventID:event_id
+                                         targetDescriptor:nil
+                                                 returnID:kAutoGenerateReturnID
+                                            transactionID:kAnyTransactionID];
+}
+
 NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
     NSAppleEventDescriptor* object_descriptor,
     OSType position) {

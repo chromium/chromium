@@ -421,20 +421,12 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, DeleteWindowScriptCommand) {
   NSAppleEventDescriptor* target_desc = window1_spec.descriptor;
   ASSERT_TRUE(target_desc);
 
-  NSAppleEventDescriptor* event =
-      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                               eventID:kAEDelete
-                                      targetDescriptor:nil
-                                              returnID:kAutoGenerateReturnID
-                                         transactionID:kAnyTransactionID];
+  NSAppleEventDescriptor* event = MakeCoreSuiteEvent(kAEDelete);
   [event setParamDescriptor:target_desc forKeyword:keyDirectObject];
 
   ui_test_utils::BrowserDestroyedObserver destroyed_observer(second_browser);
-  NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
-  ASSERT_TRUE(reply);
-  NSAppleEventDescriptor* err_desc =
-      [reply paramDescriptorForKeyword:keyErrorNumber];
-  EXPECT_EQ(0, err_desc ? err_desc.int32Value : 0);
+  AppleEventResult result = DispatchAppleEventWithResult(event);
+  EXPECT_EQ(0, result.error_number);
 
   windows = GetWindowsForContainer(std::nullopt);
   ASSERT_EQ(1u, windows.count);

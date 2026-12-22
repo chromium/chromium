@@ -239,27 +239,14 @@ NSAppleEventDescriptor* ExecuteGetPropertyEvent(TabAppleScript* tab,
       initWithContainerClassDescription:tab_spec.keyClassDescription
                      containerSpecifier:tab_spec
                                     key:key];
-  NSAppleEventDescriptor* event =
-      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                               eventID:kAEGetData
-                                      targetDescriptor:nil
-                                              returnID:kAutoGenerateReturnID
-                                         transactionID:kAnyTransactionID];
+  NSAppleEventDescriptor* event = MakeCoreSuiteEvent(kAEGetData);
   [event setParamDescriptor:prop_spec.descriptor forKeyword:keyDirectObject];
 
-  NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
-  if (!reply) {
-    if (error_number) {
-      *error_number = -1;
-    }
-    return nil;
-  }
+  AppleEventResult result = DispatchAppleEventWithResult(event);
   if (error_number) {
-    NSAppleEventDescriptor* err_desc =
-        [reply paramDescriptorForKeyword:keyErrorNumber];
-    *error_number = err_desc ? err_desc.int32Value : 0;
+    *error_number = result.error_number;
   }
-  return [reply paramDescriptorForKeyword:keyDirectObject];
+  return result.descriptor;
 }
 
 // Dispatches an AppleScript `set` Apple event for property `key` on `tab` with
@@ -272,22 +259,10 @@ int ExecuteSetPropertyEvent(TabAppleScript* tab,
       initWithContainerClassDescription:tab_spec.keyClassDescription
                      containerSpecifier:tab_spec
                                     key:key];
-  NSAppleEventDescriptor* event =
-      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                               eventID:kAESetData
-                                      targetDescriptor:nil
-                                              returnID:kAutoGenerateReturnID
-                                         transactionID:kAnyTransactionID];
+  NSAppleEventDescriptor* event = MakeCoreSuiteEvent(kAESetData);
   [event setParamDescriptor:prop_spec.descriptor forKeyword:keyDirectObject];
   [event setParamDescriptor:value forKeyword:keyAEData];
-
-  NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
-  if (!reply) {
-    return -1;
-  }
-  NSAppleEventDescriptor* err_desc =
-      [reply paramDescriptorForKeyword:keyErrorNumber];
-  return err_desc ? err_desc.int32Value : 0;
+  return DispatchAppleEventWithResult(event).error_number;
 }
 
 // Dispatches an AppleScript `set` Apple event for boolean property `key` on
@@ -342,39 +317,20 @@ TabAppleScript* ExecuteCreateTabCommand(NSPositionalSpecifier* location,
 int ExecuteCreateTabWithPropertyEvent(WindowAppleScript* window,
                                       FourCharCode property_code,
                                       NSAppleEventDescriptor* value) {
-  NSAppleEventDescriptor* location_record =
-      [NSAppleEventDescriptor recordDescriptor];
-  [location_record setDescriptor:window.objectSpecifier.descriptor
-                      forKeyword:keyAEObject];
-  [location_record
-      setDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:kAEEnd]
-         forKeyword:keyAEPosition];
-  NSAppleEventDescriptor* location_desc =
-      [location_record coerceToDescriptorType:typeInsertionLoc];
+  NSAppleEventDescriptor* location_desc = MakeInsertionLocationDescriptor(
+      window.objectSpecifier.descriptor, kAEEnd);
 
   NSAppleEventDescriptor* properties_record =
       [NSAppleEventDescriptor recordDescriptor];
   [properties_record setDescriptor:value forKeyword:property_code];
 
-  NSAppleEventDescriptor* event =
-      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                               eventID:kAECreateElement
-                                      targetDescriptor:nil
-                                              returnID:kAutoGenerateReturnID
-                                         transactionID:kAnyTransactionID];
+  NSAppleEventDescriptor* event = MakeCoreSuiteEvent(kAECreateElement);
   [event setParamDescriptor:[NSAppleEventDescriptor
                                 descriptorWithTypeCode:kTabClassCode]
                  forKeyword:keyAEObjectClass];
   [event setParamDescriptor:location_desc forKeyword:keyAEInsertHere];
   [event setParamDescriptor:properties_record forKeyword:keyAEPropData];
-
-  NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
-  if (!reply) {
-    return -1;
-  }
-  NSAppleEventDescriptor* err_desc =
-      [reply paramDescriptorForKeyword:keyErrorNumber];
-  return err_desc ? err_desc.int32Value : 0;
+  return DispatchAppleEventWithResult(event).error_number;
 }
 
 // Evaluates `every tab of <window> whose <key> is <value>`.
@@ -1553,21 +1509,13 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Window) {
         initWithContainerClassDescription:window_class_desc
                        containerSpecifier:tab_window_spec
                                       key:@"uniqueID"];
-    NSAppleEventDescriptor* get_event =
-        [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                                 eventID:kAEGetData
-                                        targetDescriptor:nil
-                                                returnID:kAutoGenerateReturnID
-                                           transactionID:kAnyTransactionID];
+    NSAppleEventDescriptor* get_event = MakeCoreSuiteEvent(kAEGetData);
     [get_event setParamDescriptor:window_id_spec.descriptor
                        forKeyword:keyDirectObject];
-    NSAppleEventDescriptor* get_reply = DispatchAppleEvent(get_event);
-    ASSERT_TRUE(get_reply);
-    EXPECT_FALSE([get_reply paramDescriptorForKeyword:keyErrorNumber]);
-    NSAppleEventDescriptor* id_result =
-        [get_reply paramDescriptorForKeyword:keyDirectObject];
-    ASSERT_TRUE(id_result);
-    EXPECT_NSEQ(window1.uniqueID, id_result.stringValue);
+    AppleEventResult get_result = DispatchAppleEventWithResult(get_event);
+    ASSERT_EQ(0, get_result.error_number);
+    ASSERT_TRUE(get_result.descriptor);
+    EXPECT_NSEQ(window1.uniqueID, get_result.descriptor.stringValue);
 
     // `set active tab of (window of win1_tab1) to win1_tab1`.
     ASSERT_EQ(win1_second_contents,
@@ -1576,18 +1524,12 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Window) {
         initWithContainerClassDescription:window_class_desc
                        containerSpecifier:tab_window_spec
                                       key:kActiveTabProperty];
-    NSAppleEventDescriptor* set_event =
-        [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                                 eventID:kAESetData
-                                        targetDescriptor:nil
-                                                returnID:kAutoGenerateReturnID
-                                           transactionID:kAnyTransactionID];
+    NSAppleEventDescriptor* set_event = MakeCoreSuiteEvent(kAESetData);
     [set_event setParamDescriptor:active_tab_spec.descriptor
                        forKeyword:keyDirectObject];
     [set_event setParamDescriptor:tab_spec.descriptor forKeyword:keyAEData];
-    NSAppleEventDescriptor* set_reply = DispatchAppleEvent(set_event);
-    ASSERT_TRUE(set_reply);
-    EXPECT_FALSE([set_reply paramDescriptorForKeyword:keyErrorNumber]);
+    AppleEventResult set_result = DispatchAppleEventWithResult(set_event);
+    EXPECT_EQ(0, set_result.error_number);
     EXPECT_EQ(win1_first_contents,
               browser()->GetTabStripModel()->GetActiveWebContents());
   }

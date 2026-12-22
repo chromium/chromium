@@ -56,12 +56,7 @@ using MoveEventResult = AppleEventResult;
 // direct object descriptor and error details.
 MoveEventResult ExecuteMoveEvent(NSAppleEventDescriptor* direct_object,
                                  NSAppleEventDescriptor* to_location) {
-  NSAppleEventDescriptor* event =
-      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                               eventID:kAEMove
-                                      targetDescriptor:nil
-                                              returnID:kAutoGenerateReturnID
-                                         transactionID:kAnyTransactionID];
+  NSAppleEventDescriptor* event = MakeCoreSuiteEvent(kAEMove);
   if (direct_object) {
     [event setParamDescriptor:direct_object forKeyword:keyDirectObject];
   }

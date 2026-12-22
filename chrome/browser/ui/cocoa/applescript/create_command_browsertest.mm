@@ -110,12 +110,7 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
         work_profile_as.objectSpecifier.descriptor;
     ASSERT_TRUE(subject_desc);
 
-    NSAppleEventDescriptor* apple_event =
-        [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                                 eventID:kAECreateElement
-                                        targetDescriptor:nil
-                                                returnID:kAutoGenerateReturnID
-                                           transactionID:kAnyTransactionID];
+    NSAppleEventDescriptor* apple_event = MakeCoreSuiteEvent(kAECreateElement);
     [apple_event setAttributeDescriptor:subject_desc forKeyword:keySubjectAttr];
 
     TestableChromeCreateCommand* command = [[TestableChromeCreateCommand alloc]
@@ -207,12 +202,7 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
         unloaded_as2.objectSpecifier.descriptor;
     ASSERT_TRUE(subject_desc);
 
-    NSAppleEventDescriptor* apple_event =
-        [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                                 eventID:kAECreateElement
-                                        targetDescriptor:nil
-                                                returnID:kAutoGenerateReturnID
-                                           transactionID:kAnyTransactionID];
+    NSAppleEventDescriptor* apple_event = MakeCoreSuiteEvent(kAECreateElement);
     [apple_event setAttributeDescriptor:subject_desc forKeyword:keySubjectAttr];
 
     NSMutableDictionary* key_dict = [NSMutableDictionary dictionary];

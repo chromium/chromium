@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_COCOA_APPLESCRIPT_APPLESCRIPT_TEST_UTILS_H_
 #define CHROME_BROWSER_UI_COCOA_APPLESCRIPT_APPLESCRIPT_TEST_UTILS_H_
 
+#include <CoreServices/CoreServices.h>
 #import <Foundation/Foundation.h>
 #include <MacTypes.h>
 
@@ -44,6 +45,10 @@ NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event);
 // Dispatches a raw Apple event to the current process and unpacks the reply's
 // direct object descriptor and error details.
 AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event);
+
+// Builds an Apple event in `kAECoreSuite` with `event_id` and no explicit
+// target descriptor, suitable for in-process dispatch in tests.
+NSAppleEventDescriptor* MakeCoreSuiteEvent(AEEventID event_id);
 
 // Builds a `typeInsertionLoc` descriptor (e.g. `before`, `after`, `beginning`,
 // `end` of `object_descriptor`).

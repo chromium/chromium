@@ -60,12 +60,7 @@ CloneEventResult ExecuteCloneEvent(
     NSAppleEventDescriptor* direct_object,
     NSAppleEventDescriptor* to_location = nil,
     NSAppleEventDescriptor* with_properties = nil) {
-  NSAppleEventDescriptor* event =
-      [NSAppleEventDescriptor appleEventWithEventClass:kAECoreSuite
-                                               eventID:kAEClone
-                                      targetDescriptor:nil
-                                              returnID:kAutoGenerateReturnID
-                                         transactionID:kAnyTransactionID];
+  NSAppleEventDescriptor* event = MakeCoreSuiteEvent(kAEClone);
   if (direct_object) {
     [event setParamDescriptor:direct_object forKeyword:keyDirectObject];
   }
