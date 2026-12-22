@@ -40,7 +40,6 @@ except ImportError:
     _winreg = None
 
 from blinkpy.common.memoized import memoized
-from blinkpy.web_tests.breakpad.dump_reader_win import DumpReaderWin
 from blinkpy.web_tests.port import base
 
 _log = logging.getLogger(__name__)
@@ -91,21 +90,18 @@ class WinPort(base.Port):
             self._version,
             self.SUPPORTED_VERSIONS,
         )
-        if self.get_option('disable_breakpad'):
-            self._dump_reader = None
-        else:
-            self._dump_reader = DumpReaderWin(host, self.build_path())
+        if not self.get_option('disable_crashpad'):
+            self._crash_dumps_directory = self.build_path('crash-dumps')
 
         if port_name.endswith('arm64'):
             self._architecture = 'arm64'
 
     def additional_driver_flags(self):
         flags = super(WinPort, self).additional_driver_flags()
-        if not self.get_option('disable_breakpad'):
+        if not self.get_option('disable_crashpad'):
             flags += [
                 '--enable-crash-reporter',
-                '--crash-dumps-dir=%s'
-                % self._dump_reader.crash_dumps_directory(),
+                f'--crash-dumps-dir={self._crash_dumps_directory}',
             ]
         return flags
 
@@ -266,14 +262,3 @@ class WinPort(base.Port):
     def _path_to_image_diff(self):
         binary_name = 'image_diff.exe'
         return self.build_path(binary_name)
-
-    def look_for_new_crash_logs(self, crashed_processes, start_time):
-        if self.get_option('disable_breakpad'):
-            return None
-        return self._dump_reader.look_for_new_crash_logs(
-            crashed_processes, start_time
-        )
-
-    def clobber_old_port_specific_results(self):
-        if not self.get_option('disable_breakpad'):
-            self._dump_reader.clobber_old_results()

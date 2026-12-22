@@ -31,7 +31,6 @@ import logging
 import os
 
 from blinkpy.common.exit_codes import SYS_DEPS_EXIT_STATUS
-from blinkpy.web_tests.breakpad.dump_reader_multipart import DumpReaderLinux
 from blinkpy.web_tests.port import base
 from blinkpy.web_tests.port import win
 
@@ -59,8 +58,8 @@ class LinuxPort(base.Port):
         (self._version,) = self.SUPPORTED_VERSIONS
         self._architecture = 'x86_64'
 
-        if not self.get_option('disable_breakpad'):
-            self._dump_reader = DumpReaderLinux(host, self.build_path())
+        if not self.get_option('disable_crashpad'):
+            self._crash_dumps_directory = self.build_path('crash-dumps')
         self._original_home = None
         self._original_cipd_cache_dir = None
         self._dummy_home_dir = None
@@ -71,11 +70,10 @@ class LinuxPort(base.Port):
 
     def additional_driver_flags(self):
         flags = super(LinuxPort, self).additional_driver_flags()
-        if not self.get_option('disable_breakpad'):
+        if not self.get_option('disable_crashpad'):
             flags += [
                 '--enable-crash-reporter',
-                '--crash-dumps-dir=%s'
-                % self._dump_reader.crash_dumps_directory(),
+                f'--crash-dumps-dir={self._crash_dumps_directory}',
             ]
         return flags
 
@@ -94,17 +92,6 @@ class LinuxPort(base.Port):
                 '    https://chromium.googlesource.com/chromium/src/+/main/docs/linux/build_instructions.md'
             )
         return result
-
-    def look_for_new_crash_logs(self, crashed_processes, start_time):
-        if self.get_option('disable_breakpad'):
-            return None
-        return self._dump_reader.look_for_new_crash_logs(
-            crashed_processes, start_time
-        )
-
-    def clobber_old_port_specific_results(self):
-        if not self.get_option('disable_breakpad'):
-            self._dump_reader.clobber_old_results()
 
     def operating_system(self):
         return 'linux'

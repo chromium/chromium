@@ -608,9 +608,12 @@ def add_testing_options_group(
             help='Run web platform tests only.',
         )
         testing_group.add_argument(
+            '--disable-crashpad',
+            # `--disable-breakpad` is kept for backward compatibility.
             '--disable-breakpad',
+            dest='disable_crashpad',
             action='store_true',
-            help="Don't use breakpad to symbolize unexpected crashes.",
+            help="Don't enable Crashpad in the driver.",
         )
         testing_group.add_argument(
             '--enable-tracing',

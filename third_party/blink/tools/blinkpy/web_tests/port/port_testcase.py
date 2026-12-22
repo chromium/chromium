@@ -97,8 +97,6 @@ class PortTestCase(LoggingTestCase):
         # Here we override methods to make it appear as though the build
         # requirements are all met and the driver is found.
         port._check_file_exists = lambda path, desc: True
-        if port._dump_reader:
-            port._dump_reader.check_is_functional = lambda: True
         port._options.build = True
         port._check_driver_build_up_to_date = lambda config: True
         port.check_httpd = lambda: True

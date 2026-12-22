@@ -312,7 +312,7 @@ class Port(object):
         self.server_process_constructor = (
             server_process.ServerProcess
         )  # This can be overridden for testing.
-        self._dump_reader = None
+        self._crash_dumps_directory = None
 
         # Configuration and target are always set by PortFactory so this is only
         # relevant in cases where a Port is created without it (testing mostly).
@@ -618,9 +618,6 @@ class Port(object):
         if not self._check_file_exists(
             self._path_to_image_diff(), 'image_diff'
         ):
-            return exit_codes.UNEXPECTED_ERROR_EXIT_STATUS
-
-        if self._dump_reader and not self._dump_reader.check_is_functional():
             return exit_codes.UNEXPECTED_ERROR_EXIT_STATUS
 
         if needs_http and not self.check_httpd():
@@ -2401,10 +2398,8 @@ class Port(object):
         if self._filesystem.exists(cachedir):
             self._filesystem.rmtree(cachedir)
 
-        if self._dump_reader:
-            self._filesystem.maybe_make_directory(
-                self._dump_reader.crash_dumps_directory()
-            )
+        if self._crash_dumps_directory:
+            self._filesystem.maybe_make_directory(self._crash_dumps_directory)
 
     def num_workers(self, requested_num_workers):
         """Returns the number of available workers (possibly less than the number requested)."""
@@ -2890,7 +2885,10 @@ class Port(object):
         self.clobber_old_port_specific_results()
 
     def clobber_old_port_specific_results(self):
-        pass
+        if self._crash_dumps_directory and self._filesystem.isdir(
+            self._crash_dumps_directory
+        ):
+            self._filesystem.rmtree(self._crash_dumps_directory)
 
     def use_system_httpd(self):
         # We use system httpd on linux-arm64 and BSD
