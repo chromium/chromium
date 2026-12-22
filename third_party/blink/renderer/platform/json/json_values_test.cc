@@ -66,4 +66,17 @@ TEST(JSONValuesTest, EmptyArrayIterator) {
   EXPECT_FALSE(did_iterate);
 }
 
+TEST(JSONValuesTest, EscapeStringForJSON) {
+  StringBuilder builder;
+  EscapeStringForJSON(StringView(), &builder);
+  EXPECT_TRUE(builder.empty());
+
+  EXPECT_EQ(JSONValue::QuoteString(String()), "\"\"");
+  EXPECT_EQ(JSONValue::QuoteString(""), "\"\"");
+  EXPECT_EQ(JSONValue::QuoteString("a\"\\<\x01"),
+            "\"a\\\"\\\\\\u003C\\u0001\"");
+  EXPECT_EQ(JSONValue::QuoteString(String(u"a\u2603>")),
+            String(u"\"a\u2603\\u003E\""));
+}
+
 }  // namespace blink

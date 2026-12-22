@@ -33,10 +33,10 @@
 #include <algorithm>
 #include <cmath>
 
-#include "base/compiler_specific.h"
 #include "base/notreached.h"
 #include "third_party/blink/renderer/platform/wtf/decimal.h"
 #include "third_party/blink/renderer/platform/wtf/math_extras.h"
+#include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
 namespace blink {
@@ -89,18 +89,21 @@ void WriteIndent(int depth, StringBuilder* output) {
 }  // anonymous namespace
 
 void EscapeStringForJSON(const StringView& str, StringBuilder* dst) {
-  for (unsigned i = 0; i < str.length(); ++i) {
-    // SAFETY: length check above.
-    UChar c = UNSAFE_BUFFERS(str[i]);
-    if (!EscapeChar(c, dst)) {
-      if (c < 32 || c == '<' || c == '>') {
-        // 1. Escaping <, > to prevent script execution.
-        AppendUnsignedAsHex(c, dst);
-      } else {
-        dst->Append(c);
+  if (str.empty()) {
+    return;
+  }
+  VisitCharacters(str, [&](auto chars) {
+    for (UChar c : chars) {
+      if (!EscapeChar(c, dst)) {
+        if (c < 32 || c == '<' || c == '>') {
+          // Escaping <, > to prevent script execution.
+          AppendUnsignedAsHex(c, dst);
+        } else {
+          dst->Append(c);
+        }
       }
     }
-  }
+  });
 }
 
 void DoubleQuoteStringForJSON(const StringView& str, StringBuilder* dst) {
