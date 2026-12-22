@@ -5,7 +5,9 @@
 #include "content/web_test/browser/web_test_background_fetch_delegate.h"
 
 #include <memory>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -90,6 +92,23 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
     guid_to_request_body_mapping_[guid] = has_request_body;
   }
 
+  // Forget the whole job before cancelling any downloads. CancelDownload()
+  // can trigger callbacks, and a download cancelled during startup may never
+  // get a completion callback.
+  std::vector<std::string> TakeDownloadsForJob(
+      const std::string& job_unique_id) {
+    std::vector<std::string> guids;
+    for (const auto& [guid, job_id] : guid_to_unique_job_id_mapping_) {
+      if (job_id == job_unique_id) {
+        guids.push_back(guid);
+      }
+    }
+    for (const auto& guid : guids) {
+      RemoveDownloadState(guid);
+    }
+    return guids;
+  }
+
   // download::Client implementation:
   void OnServiceInitialized(
       bool state_lost,
@@ -101,16 +120,16 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
       const std::string& guid,
       const std::vector<GURL>& url_chain,
       const scoped_refptr<const net::HttpResponseHeaders>& headers) override {
-    DCHECK(guid_to_unique_job_id_mapping_.count(guid));
-    if (!client_)
+    if (!IsDownloadActive(guid)) {
       return;
+    }
 
     guid_to_response_[guid] =
         std::make_unique<content::BackgroundFetchResponse>(url_chain,
                                                            std::move(headers));
 
     client_->OnDownloadStarted(
-        guid_to_unique_job_id_mapping_[guid], guid,
+        guid_to_unique_job_id_mapping_.at(guid), guid,
         std::make_unique<content::BackgroundFetchResponse>(
             guid_to_response_[guid]->url_chain,
             guid_to_response_[guid]->headers));
@@ -119,20 +138,20 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
   void OnDownloadUpdated(const std::string& guid,
                          uint64_t bytes_uploaded,
                          uint64_t bytes_downloaded) override {
-    DCHECK(guid_to_unique_job_id_mapping_.count(guid));
-    if (!client_)
+    if (!IsDownloadActive(guid)) {
       return;
+    }
 
-    client_->OnDownloadUpdated(guid_to_unique_job_id_mapping_[guid], guid,
+    client_->OnDownloadUpdated(guid_to_unique_job_id_mapping_.at(guid), guid,
                                bytes_uploaded, bytes_downloaded);
   }
 
   void OnDownloadFailed(const std::string& guid,
                         const download::CompletionInfo& info,
                         download::Client::FailureReason reason) override {
-    DCHECK(guid_to_unique_job_id_mapping_.count(guid));
-    if (!client_)
+    if (!IsDownloadActive(guid)) {
       return;
+    }
 
     content::BackgroundFetchResult::FailureReason failure_reason;
     switch (reason) {
@@ -150,6 +169,7 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
       case download::Client::FailureReason::ABORTED:
       case download::Client::FailureReason::CANCELLED:
         // The client cancelled or aborted it so no need to notify it.
+        RemoveDownloadState(guid);
         return;
       default:
         NOTREACHED();
@@ -160,21 +180,14 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
             std::move(guid_to_response_[guid]), base::Time::Now(),
             failure_reason);
 
-    // Inform the client about the failed |result|. Then remove the mapping as
-    // no further communication is expected from the download service.
-    client_->OnDownloadComplete(guid_to_unique_job_id_mapping_[guid], guid,
-                                std::move(result));
-
-    guid_to_unique_job_id_mapping_.erase(guid);
-    guid_to_request_body_mapping_.erase(guid);
-    guid_to_response_.erase(guid);
+    CompleteDownload(guid, std::move(result));
   }
 
   void OnDownloadSucceeded(const std::string& guid,
                            const download::CompletionInfo& info) override {
-    DCHECK(guid_to_unique_job_id_mapping_.count(guid));
-    if (!client_)
+    if (!IsDownloadActive(guid)) {
       return;
+    }
 
     std::unique_ptr<BackgroundFetchResult> result;
     if (info.in_memory_data) {
@@ -187,14 +200,7 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
           info.bytes_downloaded);
     }
 
-    // Inform the client about the successful |result|. Then remove the mapping
-    // as no further communication is expected from the download service.
-    client_->OnDownloadComplete(guid_to_unique_job_id_mapping_[guid], guid,
-                                std::move(result));
-
-    guid_to_unique_job_id_mapping_.erase(guid);
-    guid_to_request_body_mapping_.erase(guid);
-    guid_to_response_.erase(guid);
+    CompleteDownload(guid, std::move(result));
   }
 
   bool CanServiceRemoveDownloadedFile(const std::string& guid,
@@ -204,7 +210,7 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
 
   void GetUploadData(const std::string& guid,
                      download::GetUploadDataCallback callback) override {
-    if (!guid_to_request_body_mapping_[guid]) {
+    if (!IsDownloadActive(guid) || !guid_to_request_body_mapping_.at(guid)) {
       base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
           FROM_HERE, base::BindOnce(std::move(callback),
                                     download::DownloadRequestParameters()));
@@ -212,7 +218,7 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
     }
 
     client_->GetUploadData(
-        guid_to_unique_job_id_mapping_[guid], guid,
+        guid_to_unique_job_id_mapping_.at(guid), guid,
         base::BindOnce(&WebTestBackgroundFetchDownloadClient::DidGetUploadData,
                        weak_ptr_factory_.GetWeakPtr(), std::move(callback)));
   }
@@ -237,6 +243,24 @@ class WebTestBackgroundFetchDelegate::WebTestBackgroundFetchDownloadClient
   }
 
  private:
+  // The download service can still deliver callbacks after cancellation.
+  bool IsDownloadActive(const std::string& guid) const {
+    return client_ && guid_to_unique_job_id_mapping_.contains(guid);
+  }
+
+  void RemoveDownloadState(const std::string& guid) {
+    guid_to_unique_job_id_mapping_.erase(guid);
+    guid_to_request_body_mapping_.erase(guid);
+    guid_to_response_.erase(guid);
+  }
+
+  void CompleteDownload(const std::string& guid,
+                        std::unique_ptr<BackgroundFetchResult> result) {
+    std::string job_id = std::move(guid_to_unique_job_id_mapping_.at(guid));
+    RemoveDownloadState(guid);
+    client_->OnDownloadComplete(job_id, guid, std::move(result));
+  }
+
   base::WeakPtr<content::BackgroundFetchDelegate::Client> client_;
   base::flat_map<std::string, std::string> guid_to_unique_job_id_mapping_;
   base::flat_map<std::string, bool> guid_to_request_body_mapping_;
@@ -338,7 +362,16 @@ void WebTestBackgroundFetchDelegate::DownloadUrl(
 void WebTestBackgroundFetchDelegate::Abort(const std::string& job_unique_id) {
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   job_descriptions_.erase(job_unique_id);
-  // TODO(peter): Implement the ability to abort the |job_unique_id|.
+
+  if (!download_service_) {
+    return;
+  }
+
+  // Free up download slots so an aborted fetch cannot delay later tests.
+  for (const std::string& guid :
+       background_fetch_client_->TakeDownloadsForJob(job_unique_id)) {
+    download_service_->CancelDownload(guid);
+  }
 }
 
 void WebTestBackgroundFetchDelegate::MarkJobComplete(
