@@ -290,7 +290,6 @@ public class PinnedTabStripItemViewTest {
     @Test
     @SmallTest
     @Feature({"RenderTest"})
-    @DisabledTest(message = "https://crbug.com/456499455")
     public void testRenderView_Incognito() throws Exception {
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -298,6 +297,7 @@ public class PinnedTabStripItemViewTest {
                     mView.setSelected(/* isSelected= */ true, /* isIncognito= */ true);
                     mView.setFaviconIcon(mFetcher, /* isSelected= */ true);
                     mView.setItemSize(new Size(STRIP_ITEM_WIDTH, STRIP_ITEM_HEIGHT));
+                    mView.getWidthAnimationHandlerForTesting().forceFinishAnimation();
                 });
         mRenderTestRule.render(mView, "pinned_tab_strip_item_view_incognito");
     }
