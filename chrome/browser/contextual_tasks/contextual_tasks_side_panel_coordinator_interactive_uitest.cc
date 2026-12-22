@@ -5,6 +5,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_side_panel_coordinator.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/check_deref.h"
@@ -37,6 +38,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_contents_user_data.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_web_view.h"
 #include "chrome/browser/contextual_tasks/entry_point_eligibility_manager.h"
+#include "chrome/browser/glic/browser_ui/glic_nudge_controller.h"
 #include "chrome/browser/glic/browser_ui/tab_underline_view.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
@@ -49,6 +51,7 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_features.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/lens/lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
 #include "chrome/browser/ui/navigator/browser_navigator.h"
@@ -119,14 +122,18 @@
 #include "ui/base/models/dialog_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
+#include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/controls/styled_label.h"
 #include "ui/views/controls/webview/webview.h"
+#include "ui/views/focus/focus_manager.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/views_switches.h"
 #include "ui/views/widget/widget_deletion_observer.h"
+#include "url/gurl.h"
+#include "url/url_constants.h"
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 #include "chrome/browser/extensions/chrome_test_extension_loader.h"
@@ -179,6 +186,83 @@ class MockActiveTaskContextProviderObserver
 
   MOCK_METHOD(void, OnContextTabsChanged, (const std::set<tabs::TabHandle>&));
 };
+
+namespace {
+
+// A stand-in for the Glic nudge controller that counts `UpdateNudgeLabel()`
+// calls, so tests can run the nudge-hiding path in
+// `ContextualTasksSidePanelCoordinator::Show()` without the real Glic setup.
+class StubGlicNudgeController : public glic::GlicNudgeController {
+ public:
+  explicit StubGlicNudgeController(BrowserWindowInterface* browser)
+      : scoped_data_(browser->GetUnownedUserDataHost(), *this) {}
+  ~StubGlicNudgeController() override = default;
+
+  void SetHorizontalTabsDelegate(glic::GlicSplitButtonDelegate*) override {}
+  void SetVerticalTabsDelegate(glic::GlicSplitButtonDelegate*) override {}
+  void UpdateNudgeLabel(content::WebContents* /*web_contents*/,
+                        const std::string& /*nudge_label*/,
+                        std::optional<std::string> /*prompt_suggestion*/,
+                        std::optional<glic::GlicNudgeActivity> /*activity*/,
+                        GlicNudgeActivityCallback /*callback*/) override {
+    ++update_count_;
+  }
+  void OnNudgeActivity(glic::GlicNudgeActivity) override {}
+  std::optional<std::string> GetPromptSuggestion() override {
+    return std::nullopt;
+  }
+  void ClearPromptSuggestion() override {}
+  base::WeakPtr<glic::GlicNudgeController> GetWeakPtr() override {
+    return weak_factory_.GetWeakPtr();
+  }
+
+  int update_count() const { return update_count_; }
+
+ private:
+  int update_count_ = 0;
+  ui::ScopedUnownedUserData<glic::GlicNudgeController> scoped_data_;
+  base::WeakPtrFactory<StubGlicNudgeController> weak_factory_{this};
+};
+
+// Closes `tab` the first time focus moves inside `focus_manager`. Showing the
+// Contextual Tasks side panel synchronously focuses its web view, so this
+// simulates a focus/activation callback (e.g. a bubble dismissed on
+// deactivation) tearing down the active tab in the middle of `Show()`.
+// `focus_manager` and `tab_list` must be non-null and outlive this object.
+class CloseTabOnFocusChange : public views::FocusChangeListener {
+ public:
+  CloseTabOnFocusChange(views::FocusManager* focus_manager,
+                        TabListInterface* tab_list,
+                        tabs::TabHandle tab)
+      : focus_manager_(CHECK_DEREF(focus_manager)),
+        tab_list_(CHECK_DEREF(tab_list)),
+        tab_(tab) {
+    focus_manager_->AddFocusChangeListener(this);
+  }
+  ~CloseTabOnFocusChange() override {
+    focus_manager_->RemoveFocusChangeListener(this);
+  }
+
+  bool closed_tab() const { return closed_tab_; }
+
+  // views::FocusChangeListener:
+  void OnDidChangeFocus(views::View* focused_before,
+                        views::View* focused_now) override {
+    if (closed_tab_ || !focused_now) {
+      return;
+    }
+    closed_tab_ = true;
+    tab_list_->CloseTab(tab_);
+  }
+
+ private:
+  const raw_ref<views::FocusManager> focus_manager_;
+  const raw_ref<TabListInterface> tab_list_;
+  const tabs::TabHandle tab_;
+  bool closed_tab_ = false;
+};
+
+}  // namespace
 
 class ContextualTasksSidePanelCoordinatorInteractiveUiTest
     : public InteractiveBrowserTest {
@@ -359,6 +443,50 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
         ASSERT_EQ(side_panel_web_contents1,
                   coordinator->GetActiveWebContents());
       }));
+}
+
+// Regression test for crbug.com/598943890: showing the panel focuses it, which
+// can run focus/activation callbacks that close the active tab before `Show()`
+// finishes. `Show()` must not touch the tab it looked up before showing, and
+// must bail out instead of applying its state to the surviving tab.
+IN_PROC_BROWSER_TEST_F(ContextualTasksSidePanelCoordinatorInteractiveUiTest,
+                       ShowSurvivesActiveTabClosingDuringShow) {
+  // `Show()` only reaches the stale tab through the Glic nudge controller.
+  // Depending on the build and profile a real one may already be registered;
+  // install the recording stub only when it is not, so the path always runs.
+  std::optional<StubGlicNudgeController> stub_nudge_controller;
+  if (!glic::GlicNudgeController::From(browser())) {
+    stub_nudge_controller.emplace(browser());
+  }
+  ASSERT_TRUE(glic::GlicNudgeController::From(browser()));
+
+  // Open a second tab so closing the active one does not close the window.
+  TabListInterface* tab_list = TabListInterface::From(browser());
+  chrome::AddTabAt(browser(), GURL(url::kAboutBlankURL), -1,
+                   /*foreground=*/true);
+  ASSERT_EQ(2, tab_list->GetTabCount());
+  tabs::TabInterface* const surviving_tab = tab_list->GetTab(0);
+  tabs::TabInterface* const doomed_tab = tab_list->GetTab(1);
+  ASSERT_EQ(doomed_tab, tab_list->GetActiveTab());
+
+  ContextualTasksSidePanelCoordinator* coordinator = GetCoordinator();
+  views::FocusManager* const focus_manager =
+      BrowserView::GetBrowserViewForBrowser(browser())->GetFocusManager();
+  ASSERT_TRUE(focus_manager);
+  CloseTabOnFocusChange tab_closer(focus_manager, tab_list,
+                                   doomed_tab->GetHandle());
+  coordinator->Show(false,
+                    omnibox::ChromeAimEntryPoint::UNKNOWN_AIM_ENTRY_POINT);
+
+  // The tab closed while the panel was being shown, and `Show()` bailed out
+  // instead of carrying on against the surviving tab: `OnActiveTabChanged()`
+  // already reconciled the panel for it, so the nudge is left untouched.
+  EXPECT_TRUE(tab_closer.closed_tab());
+  EXPECT_EQ(1, tab_list->GetTabCount());
+  EXPECT_EQ(surviving_tab, tab_list->GetActiveTab());
+  if (stub_nudge_controller) {
+    EXPECT_EQ(0, stub_nudge_controller->update_count());
+  }
 }
 
 class ContextualTasksSidePanelPermissionDashboardInteractiveUiTest

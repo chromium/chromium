@@ -885,7 +885,18 @@ void ContextualTasksSidePanelCoordinator::Show(
   if (IsContextualTasksSidePanelRearchitectureEnabled()) {
     SetErrorPageVisible(is_pending_error_page);
   }
+  // Showing the panel can synchronously activate the window and run
+  // deactivation callbacks that close the active tab (crbug.com/598943890).
+  // `OnActiveTabChanged()` then already reconciles the panel for whichever tab
+  // became active, so stop here instead of applying this open's state (open
+  // state, composebox focus, nudge) to a tab this call never targeted. Compare
+  // through a `TabHandle`, which resolves to null once the tab is destroyed.
+  const tabs::TabHandle active_tab_handle = active_tab_interface->GetHandle();
   contextual_tasks_panel_host_->Show(animation_style);
+  if (TabListInterface::From(browser_window_)->GetActiveTab() !=
+      active_tab_handle.Get()) {
+    return;
+  }
   // Mark the shown `WebContents` active only when the host confirms the panel
   // opened, failing closed otherwise.
   if (permission_controller_ && IsPanelOpenForContextualTask()) {
