@@ -366,6 +366,7 @@ public class AddToBookmarksToolbarButtonControllerUnitTest {
                 .getScenario()
                 .onActivity(
                         activity -> {
+                            when(mTab.getContext()).thenReturn(activity);
                             when(mBookmarkModel.hasBookmarkIdForTab(mTab)).thenReturn(true);
                             AddToBookmarksToolbarButtonController controller =
                                     createController(activity);
