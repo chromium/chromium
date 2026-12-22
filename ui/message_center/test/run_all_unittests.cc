@@ -41,11 +41,6 @@ class MessageCenterTestSuite : public base::TestSuite {
         new ui::ProvideAXPlatformForTests());
   }
 
-  void Shutdown() override {
-    ui::ResourceBundle::CleanupSharedInstance();
-    base::TestSuite::Shutdown();
-  }
-
  private:
   base::TestDiscardableMemoryAllocator discardable_memory_allocator_;
 };
