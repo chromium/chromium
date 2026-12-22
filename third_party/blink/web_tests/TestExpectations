@@ -3243,7 +3243,7 @@ crbug.com/579037499 [ Fuchsia ] external/wpt/html/document-isolation-policy/blob
 crbug.com/579037499 [ Linux ] external/wpt/html/document-isolation-policy/blob-document-inherits-policy.tentative.https.html [ Failure ]
 crbug.com/579037499 [ Mac ] external/wpt/html/document-isolation-policy/blob-document-inherits-policy.tentative.https.html [ Failure ]
 crbug.com/579037499 [ Webview ] external/wpt/html/document-isolation-policy/blob-document-inherits-policy.tentative.https.html [ Failure ]
-crbug.com/579037499 [ Win ] external/wpt/html/document-isolation-policy/blob-document-inherits-policy.tentative.https.html [ Failure Timeout ]
+crbug.com/582724702 [ Win ] external/wpt/html/document-isolation-policy/blob-document-inherits-policy.tentative.https.html [ Crash Failure Timeout ]
 crbug.com/579037499 [ iOS26-simulator ] external/wpt/html/document-isolation-policy/blob-document-inherits-policy.tentative.https.html [ Failure ]
 crbug.com/579030528 external/wpt/webnn/conformance_tests/cast-storage.https.any.html?cpu [ Failure ]
 crbug.com/579030528 external/wpt/webnn/conformance_tests/cast-storage.https.any.html?gpu [ Failure ]
