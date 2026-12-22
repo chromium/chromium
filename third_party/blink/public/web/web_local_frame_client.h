@@ -490,8 +490,10 @@ class BLINK_EXPORT WebLocalFrameClient {
   // focused element, |to_element| is the newly focused one. Either can be null.
   virtual void FocusedElementChanged(const WebElement& element) {}
 
-  // Called when an overlay interstitial pop up ad is detected.
-  virtual void OnOverlayPopupAdDetected() {}
+  // Called when an overlay interstitial pop up ad is detected. `is_prestitial`
+  // is true if the ad is also a prestitial ad, i.e. it appeared shortly after
+  // the page loaded and before the user interacted with the page.
+  virtual void OnOverlayPopupAdDetected(bool is_prestitial) {}
 
   // Called when a large sticky ad is detected.
   virtual void OnLargeStickyAdDetected() {}

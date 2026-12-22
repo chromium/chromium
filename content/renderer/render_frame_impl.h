@@ -543,7 +543,7 @@ class CONTENT_EXPORT RenderFrameImpl
       const net::SiteForCookies& site_for_cookies,
       ForRedirect for_redirect,
       const blink::WebURL& upstream_url) override;
-  void OnOverlayPopupAdDetected() override;
+  void OnOverlayPopupAdDetected(bool is_prestitial) override;
   void OnLargeStickyAdDetected() override;
   void DidCreateScriptContext(v8::Local<v8::Context> context,
                               int world_id) override;

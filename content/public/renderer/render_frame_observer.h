@@ -190,8 +190,10 @@ class CONTENT_EXPORT RenderFrameObserver {
   // (https://www.betterads.org/standards/). This method will be called when an
   // overlay-popup-ad is detected, to let the embedder
   // (i.e. subresource_filter::ContentSubresourceFilterThrottleManager) know the
-  // violation so as to apply further interventions.
-  virtual void OnOverlayPopupAdDetected() {}
+  // violation so as to apply further interventions. `is_prestitial` is true if
+  // the ad is also a prestitial ad, i.e. it appeared shortly after the page
+  // loaded and before the user interacted with the page.
+  virtual void OnOverlayPopupAdDetected(bool is_prestitial) {}
 
   // Large-sticky-ad violates The Better Ads Standards
   // (https://www.betterads.org/standards/). This method will be called when a

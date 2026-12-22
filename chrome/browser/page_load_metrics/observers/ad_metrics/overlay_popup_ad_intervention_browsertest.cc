@@ -4,6 +4,7 @@
 
 #include <memory>
 
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "chrome/browser/subresource_filter/subresource_filter_browser_test_harness.h"
@@ -90,9 +91,7 @@ IN_PROC_BROWSER_TEST_F(OverlayPopupAdViolationBrowserTest,
   histogram_tester.ExpectBucketCount(
       "SubresourceFilter.Actions2",
       subresource_filter::SubresourceFilterAction::kUIShown, 0);
-  histogram_tester.ExpectBucketCount(
-      kAdsInterventionRecordedHistogram,
-      subresource_filter::mojom::AdsViolation::kOverlayPopupAd, 0);
+  histogram_tester.ExpectTotalCount(kAdsInterventionRecordedHistogram, 0);
 }
 
 // TODO(crbug.com/40856777): Fix flakiness and re-enable test.
@@ -119,6 +118,8 @@ IN_PROC_BROWSER_TEST_F(OverlayPopupAdViolationBrowserTest,
 
   page_load_metrics::NavigateAndWaitForFirstMeaningfulPaint(web_contents, url);
 
+  // Grant sticky user activation so the ad is not classified as a prestitial.
+  ASSERT_TRUE(content::ExecJs(web_contents, ""));
   page_load_metrics::TriggerAndDetectOverlayPopupAd(web_contents);
 
   // Reload the page. Since we are enforcing ad blocking on ads violations,
@@ -134,6 +135,59 @@ IN_PROC_BROWSER_TEST_F(OverlayPopupAdViolationBrowserTest,
   histogram_tester.ExpectBucketCount(
       kAdsInterventionRecordedHistogram,
       subresource_filter::mojom::AdsViolation::kOverlayPopupAd, 1);
+  histogram_tester.ExpectBucketCount(
+      kAdsInterventionRecordedHistogram,
+      subresource_filter::mojom::AdsViolation::kOverlayPrestitialAd, 0);
+}
+
+// TODO(crbug.com/40856777): Disabled on the same configurations as
+// OverlayPopupAd_AdInterventionTriggered.
+#if (BUILDFLAG(IS_LINUX) &&                                     \
+     (defined(MEMORY_SANITIZER) || defined(LEAK_SANITIZER))) || \
+    (BUILDFLAG(IS_CHROMEOS) && !defined(NDEBUG)) ||             \
+    (defined(LEAK_SANITIZER) && BUILDFLAG(IS_CHROMEOS) &&       \
+     defined(ADDRESS_SANITIZER))
+#define MAYBE_OverlayPrestitialAd_AdInterventionTriggered \
+  DISABLED_OverlayPrestitialAd_AdInterventionTriggered
+#else
+#define MAYBE_OverlayPrestitialAd_AdInterventionTriggered \
+  OverlayPrestitialAd_AdInterventionTriggered
+#endif
+IN_PROC_BROWSER_TEST_F(OverlayPopupAdViolationBrowserTest,
+                       MAYBE_OverlayPrestitialAd_AdInterventionTriggered) {
+  base::HistogramTester histogram_tester;
+
+  content::WebContents* web_contents =
+      chrome_test_utils::GetActiveWebContents(this);
+
+  GURL url = embedded_test_server()->GetURL(
+      "a.com", "/ads_observer/large_scrollable_page_with_adiframe_writer.html");
+
+  // Only wait for the first contentful paint, to create the ad as early as
+  // possible within the prestitial window that starts with that paint.
+  page_load_metrics::NavigateAndWaitForFirstContentfulPaint(web_contents, url);
+
+  // The ad appears shortly after the first contentful paint and before any
+  // user interaction, so it is a prestitial.
+  page_load_metrics::TriggerAndDetectOverlayPopupAd(web_contents);
+
+  // Reload the page. Since we are enforcing ad blocking on ads violations,
+  // expect that the ad script is not loaded and that the subresource filter UI
+  // shows up.
+  EXPECT_TRUE(content::NavigateToURL(web_contents, url));
+
+  EXPECT_FALSE(
+      WasParsedScriptElementLoaded(web_contents->GetPrimaryMainFrame()));
+  histogram_tester.ExpectBucketCount(
+      "SubresourceFilter.Actions2",
+      subresource_filter::SubresourceFilterAction::kUIShown, 1);
+  // The ad is reported as a prestitial ad only, not as an overlay popup ad too.
+  histogram_tester.ExpectBucketCount(
+      kAdsInterventionRecordedHistogram,
+      subresource_filter::mojom::AdsViolation::kOverlayPrestitialAd, 1);
+  histogram_tester.ExpectBucketCount(
+      kAdsInterventionRecordedHistogram,
+      subresource_filter::mojom::AdsViolation::kOverlayPopupAd, 0);
 }
 
 class OverlayPopupAdViolationBrowserTestWithoutEnforcement
@@ -180,6 +234,8 @@ IN_PROC_BROWSER_TEST_F(OverlayPopupAdViolationBrowserTestWithoutEnforcement,
 
   page_load_metrics::NavigateAndWaitForFirstMeaningfulPaint(web_contents, url);
 
+  // Grant sticky user activation so the ad is not classified as a prestitial.
+  ASSERT_TRUE(content::ExecJs(web_contents, ""));
   page_load_metrics::TriggerAndDetectOverlayPopupAd(web_contents);
 
   // Reload the page. Since we are not enforcing ad blocking on ads violations,
@@ -196,4 +252,7 @@ IN_PROC_BROWSER_TEST_F(OverlayPopupAdViolationBrowserTestWithoutEnforcement,
   histogram_tester.ExpectBucketCount(
       kAdsInterventionRecordedHistogram,
       subresource_filter::mojom::AdsViolation::kOverlayPopupAd, 1);
+  histogram_tester.ExpectBucketCount(
+      kAdsInterventionRecordedHistogram,
+      subresource_filter::mojom::AdsViolation::kOverlayPrestitialAd, 0);
 }

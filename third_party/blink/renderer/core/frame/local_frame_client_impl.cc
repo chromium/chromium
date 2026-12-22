@@ -1176,9 +1176,9 @@ void LocalFrameClientImpl::OnMainFrameAdRectangleChanged(
   web_frame_->OnMainFrameAdRectangleChanged(element_id, ad_rect);
 }
 
-void LocalFrameClientImpl::OnOverlayPopupAdDetected() {
+void LocalFrameClientImpl::OnOverlayPopupAdDetected(bool is_prestitial) {
   DCHECK(web_frame_->Client());
-  web_frame_->Client()->OnOverlayPopupAdDetected();
+  web_frame_->Client()->OnOverlayPopupAdDetected(is_prestitial);
 }
 
 void LocalFrameClientImpl::OnLargeStickyAdDetected() {

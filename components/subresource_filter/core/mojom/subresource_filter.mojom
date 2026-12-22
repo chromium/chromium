@@ -22,6 +22,9 @@ enum AdsViolation {
     kHeavyAdsInterventionAtHostLimit,
     kLargeStickyAd,
     kOverlayPopupAd,
+    // An overlay popup ad that also met the prestitial conditions. Reported
+    // instead of kOverlayPopupAd, not in addition to it.
+    kOverlayPrestitialAd,
 };
 
 // Provides a breakdown of why the subresource filter was not activated for a

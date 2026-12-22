@@ -134,7 +134,7 @@ class SubresourceFilterAgent
   void DidFailProvisionalLoad() override;
   void DidFinishLoad() override;
   void WillCreateWorkerFetchContext(blink::WebWorkerFetchContext*) override;
-  void OnOverlayPopupAdDetected() override;
+  void OnOverlayPopupAdDetected(bool is_prestitial) override;
   void OnLargeStickyAdDetected() override;
 
   // Owned by the ChromeContentRendererClient and outlives us.

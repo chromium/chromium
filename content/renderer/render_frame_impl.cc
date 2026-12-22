@@ -4192,9 +4192,9 @@ void RenderFrameImpl::AbortClientNavigationImpl(bool for_new_navigation) {
   navigation_client_impl_.reset();
 }
 
-void RenderFrameImpl::OnOverlayPopupAdDetected() {
+void RenderFrameImpl::OnOverlayPopupAdDetected(bool is_prestitial) {
   for (auto& observer : observers_) {
-    observer.OnOverlayPopupAdDetected();
+    observer.OnOverlayPopupAdDetected(is_prestitial);
   }
 }
 

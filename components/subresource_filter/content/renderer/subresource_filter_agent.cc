@@ -398,9 +398,13 @@ void SubresourceFilterAgent::WillCreateWorkerFetchContext(
                          weak_ptr_factory_.GetWeakPtr())));
 }
 
-void SubresourceFilterAgent::OnOverlayPopupAdDetected() {
+void SubresourceFilterAgent::OnOverlayPopupAdDetected(bool is_prestitial) {
+  // Report only the most specific violation, as the browser records only the
+  // first violation per page load.
   GetSubresourceFilterHost()->OnAdsViolationTriggered(
-      subresource_filter::mojom::AdsViolation::kOverlayPopupAd);
+      is_prestitial
+          ? subresource_filter::mojom::AdsViolation::kOverlayPrestitialAd
+          : subresource_filter::mojom::AdsViolation::kOverlayPopupAd);
 }
 
 void SubresourceFilterAgent::OnLargeStickyAdDetected() {

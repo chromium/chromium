@@ -276,7 +276,7 @@ void OverlayInterstitialAdDetector::OnPopupDetected(
 
   if (is_ad) {
     DCHECK(!popup_ad_detected_);
-    outermost_main_frame->Client()->OnOverlayPopupAdDetected();
+    outermost_main_frame->Client()->OnOverlayPopupAdDetected(is_prestitial_ad);
     UseCounter::Count(outermost_main_frame->GetDocument(),
                       WebFeature::kOverlayPopupAd);
     popup_ad_detected_ = true;

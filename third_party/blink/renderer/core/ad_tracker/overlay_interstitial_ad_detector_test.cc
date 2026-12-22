@@ -16,19 +16,45 @@
 #include "third_party/blink/renderer/core/dom/document_lifecycle.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/frame/local_frame_client.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
+#include "third_party/blink/renderer/core/loader/empty_clients.h"
 #include "third_party/blink/renderer/core/loader/interactive_detector.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/core/paint/paint_event.h"
 #include "third_party/blink/renderer/core/paint/timing/paint_timing.h"
 #include "third_party/blink/renderer/core/scroll/scrollable_area.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 
 namespace blink {
 
+namespace {
+
+// Records the overlay pop-up ad detections reported to the embedder.
+class PopupAdRecordingFrameClient final : public EmptyLocalFrameClient {
+ public:
+  // LocalFrameClient:
+  void OnOverlayPopupAdDetected(bool is_prestitial) override {
+    reported_prestitial_flags_.push_back(is_prestitial);
+  }
+
+  // One entry per reported pop-up ad, telling whether it was reported as a
+  // prestitial.
+  const Vector<bool>& ReportedPrestitialFlags() const {
+    return reported_prestitial_flags_;
+  }
+
+ private:
+  Vector<bool> reported_prestitial_flags_;
+};
+
+}  // namespace
+
 class OverlayInterstitialAdDetectorTest : public RenderingTest {
  protected:
-  OverlayInterstitialAdDetectorTest() {
+  OverlayInterstitialAdDetectorTest()
+      : RenderingTest(MakeGarbageCollected<PopupAdRecordingFrameClient>()) {
     // Let every lifecycle update run a detection.
     scoped_feature_list_.InitAndDisableFeature(
         features::kFrequencyCappingForOverlayPopupDetection);
@@ -105,6 +131,11 @@ class OverlayInterstitialAdDetectorTest : public RenderingTest {
     return GetDocument().IsUseCounted(feature);
   }
 
+  const Vector<bool>& ReportedPrestitialFlags() const {
+    return static_cast<PopupAdRecordingFrameClient*>(GetFrame().Client())
+        ->ReportedPrestitialFlags();
+  }
+
  private:
   base::test::ScopedFeatureList scoped_feature_list_;
 };
@@ -146,6 +177,9 @@ TEST_F(OverlayInterstitialAdDetectorTest, PrestitialAdOnUnscrollablePage) {
   EXPECT_TRUE(IsUseCounted(WebFeature::kOverlayPrestitialAd));
   EXPECT_TRUE(ad->IsOverlayPopupAd());
   EXPECT_TRUE(ad->IsPrestitialAd());
+
+  // The embedder is told once, and that the pop-up ad is a prestitial.
+  EXPECT_EQ(ReportedPrestitialFlags(), Vector<bool>({true}));
 }
 
 // On a scrollable page the overlay is decided on at dismissal time; the
@@ -160,6 +194,7 @@ TEST_F(OverlayInterstitialAdDetectorTest, PrestitialAdOnScrollablePage) {
   EXPECT_FALSE(IsUseCounted(WebFeature::kOverlayPopupAd));
   EXPECT_FALSE(ad->IsOverlayPopupAd());
   EXPECT_FALSE(ad->IsPrestitialAd());
+  EXPECT_TRUE(ReportedPrestitialFlags().empty());
 
   // Dismiss the overlay without scrolling in between.
   SetAdDisplayed(ad, false);
@@ -169,6 +204,7 @@ TEST_F(OverlayInterstitialAdDetectorTest, PrestitialAdOnScrollablePage) {
   EXPECT_TRUE(IsUseCounted(WebFeature::kOverlayPrestitialAd));
   EXPECT_TRUE(ad->IsOverlayPopupAd());
   EXPECT_TRUE(ad->IsPrestitialAd());
+  EXPECT_EQ(ReportedPrestitialFlags(), Vector<bool>({true}));
 }
 
 // A pop-up ad appearing more than `kPrestitialWindow` after the first
@@ -188,6 +224,9 @@ TEST_F(OverlayInterstitialAdDetectorTest,
   EXPECT_FALSE(IsUseCounted(WebFeature::kOverlayPrestitialAd));
   EXPECT_TRUE(ad->IsOverlayPopupAd());
   EXPECT_FALSE(ad->IsPrestitialAd());
+
+  // The embedder is told about the pop-up ad, but not as a prestitial.
+  EXPECT_EQ(ReportedPrestitialFlags(), Vector<bool>({false}));
 }
 
 // A pop-up ad is counted as such even if it appeared with a user gesture. The

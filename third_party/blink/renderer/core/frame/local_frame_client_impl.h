@@ -265,7 +265,7 @@ class CORE_EXPORT LocalFrameClientImpl final : public LocalFrameClient {
   void OnMainFrameAdRectangleChanged(DOMNodeId element_id,
                                      const gfx::Rect& ad_rect) override;
 
-  void OnOverlayPopupAdDetected() override;
+  void OnOverlayPopupAdDetected(bool is_prestitial) override;
 
   void OnLargeStickyAdDetected() override;
 

@@ -384,7 +384,10 @@ class CORE_EXPORT LocalFrameClient : public FrameClient {
 
   virtual Frame* FindFrame(const AtomicString& name) const = 0;
 
-  virtual void OnOverlayPopupAdDetected() {}
+  // Called when an overlay popup ad is detected. `is_prestitial` is true if
+  // the ad also met the prestitial conditions; see
+  // OverlayInterstitialAdDetector.
+  virtual void OnOverlayPopupAdDetected(bool is_prestitial) {}
 
   virtual void OnLargeStickyAdDetected() {}
 
