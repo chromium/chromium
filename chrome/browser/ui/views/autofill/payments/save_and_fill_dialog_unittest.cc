@@ -62,6 +62,8 @@ class SaveAndFillDialogTest : public ChromeViewsTestBase {
   }
 
   SaveAndFillDialog* dialog() { return dialog_; }
+  views::Widget* widget() { return widget_.get(); }
+  void ResetController() { controller_.reset(); }
 
   void SimulateInput(views::Textfield& textfield, const std::u16string& text) {
     textfield.SetText(text);
@@ -189,6 +191,13 @@ TEST_F(SaveAndFillDialogTest, SaveButtonRequiresMandatoryCvc) {
   SimulateInput(cvc_field, u"123");
   EXPECT_TRUE(dialog()->cvc_data_for_testing().is_valid_input);
   EXPECT_TRUE(dialog()->IsDialogButtonEnabled(ui::mojom::DialogButton::kOk));
+}
+
+// Test that closing the dialog widget after the controller is destroyed does
+// not crash.
+TEST_F(SaveAndFillDialogTest, CloseWidgetAfterControllerDestroyed) {
+  ResetController();
+  widget()->CloseWithReason(views::Widget::ClosedReason::kCancelButtonClicked);
 }
 
 }  // namespace autofill

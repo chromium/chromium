@@ -334,6 +334,9 @@ SaveAndFillDialog::GetUserProvidedDataFromInput() const {
 
 void SaveAndFillDialog::OnDialogClosed(views::Widget::ClosedReason reason) {
   CHECK_NE(reason, views::Widget::ClosedReason::kAcceptButtonClicked);
+  if (!controller_) {
+    return;
+  }
   if (reason == views::Widget::ClosedReason::kCancelButtonClicked) {
     controller_->OnUserCanceledDialog();
   } else {

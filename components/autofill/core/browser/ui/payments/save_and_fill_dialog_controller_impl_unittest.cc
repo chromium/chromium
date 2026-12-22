@@ -4,6 +4,9 @@
 
 #include "components/autofill/core/browser/ui/payments/save_and_fill_dialog_controller_impl.h"
 
+#include <memory>
+#include <utility>
+
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -15,6 +18,7 @@
 #include "components/autofill/core/common/autofill_clock.h"
 #include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/strings/grit/components_strings.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/base/l10n/l10n_util.h"
 
 namespace autofill {
@@ -22,9 +26,10 @@ namespace autofill {
 class TestSaveAndFillDialogView : public SaveAndFillDialogView {
  public:
   TestSaveAndFillDialogView() = default;
-  ~TestSaveAndFillDialogView() override = default;
+  ~TestSaveAndFillDialogView() override { Die(); }
 
   MOCK_METHOD(void, DismissThrobberAndUpdateMainView, (), (override));
+  MOCK_METHOD(void, Die, (), ());
 };
 
 class SaveAndFillDialogControllerImplTest : public testing::Test {
@@ -40,8 +45,8 @@ class SaveAndFillDialogControllerImplTest : public testing::Test {
     controller_ = std::make_unique<SaveAndFillDialogControllerImpl>();
 
     EXPECT_CALL(create_and_show_view_callback_, Run())
-        .WillOnce(
-            testing::Return(std::make_unique<TestSaveAndFillDialogView>()));
+        .WillOnce(testing::Return(
+            std::make_unique<testing::NiceMock<TestSaveAndFillDialogView>>()));
 
     controller_->ShowLocalDialog(create_and_show_view_callback_.Get(),
                                  card_save_and_fill_dialog_callback_.Get());
@@ -343,7 +348,8 @@ TEST_F(SaveAndFillDialogControllerImplTest, Metrics_DialogShown_Local) {
   auto controller = std::make_unique<SaveAndFillDialogControllerImpl>();
 
   EXPECT_CALL(create_and_show_view_callback_, Run())
-      .WillOnce(testing::Return(std::make_unique<TestSaveAndFillDialogView>()));
+      .WillOnce(testing::Return(
+          std::make_unique<testing::NiceMock<TestSaveAndFillDialogView>>()));
 
   controller->ShowLocalDialog(create_and_show_view_callback_.Get(),
                               card_save_and_fill_dialog_callback_.Get());
@@ -359,7 +365,8 @@ TEST_F(SaveAndFillDialogControllerImplTest, Metrics_DialogShown_Upload) {
   auto controller = std::make_unique<SaveAndFillDialogControllerImpl>();
 
   EXPECT_CALL(create_and_show_view_callback_, Run())
-      .WillOnce(testing::Return(std::make_unique<TestSaveAndFillDialogView>()));
+      .WillOnce(testing::Return(
+          std::make_unique<testing::NiceMock<TestSaveAndFillDialogView>>()));
 
   controller->ShowPendingDialog(create_and_show_view_callback_.Get(), {});
   controller->ShowUploadDialog({}, card_save_and_fill_dialog_callback_.Get());
@@ -368,6 +375,24 @@ TEST_F(SaveAndFillDialogControllerImplTest, Metrics_DialogShown_Upload) {
       "Autofill.SaveAndFill.DialogShown2",
       autofill_metrics::SaveAndFillDialogShown::kUploadDialogShown,
       /*expected_bucket_count=*/1);
+}
+
+// Test that canceling the dialog does not use-after-free or invoke the dialog
+// callback if destroying the view synchronously destroys the controller.
+TEST_F(SaveAndFillDialogControllerImplTest,
+       OnUserCanceledDialog_ControllerDestroyedDuringDismiss) {
+  auto controller = std::make_unique<SaveAndFillDialogControllerImpl>();
+  auto view = std::make_unique<TestSaveAndFillDialogView>();
+  EXPECT_CALL(*view, Die()).WillOnce([&controller] { controller.reset(); });
+  EXPECT_CALL(create_and_show_view_callback_, Run())
+      .WillOnce(testing::Return(std::move(view)));
+  EXPECT_CALL(card_save_and_fill_dialog_callback_, Run).Times(0);
+
+  controller->ShowLocalDialog(create_and_show_view_callback_.Get(),
+                              card_save_and_fill_dialog_callback_.Get());
+  controller->OnUserCanceledDialog();
+
+  EXPECT_EQ(controller, nullptr);
 }
 
 }  // namespace autofill

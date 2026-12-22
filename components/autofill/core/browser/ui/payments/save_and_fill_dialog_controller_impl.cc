@@ -315,7 +315,14 @@ void SaveAndFillDialogControllerImpl::OnUserCanceledDialog() {
           SaveAndFillDialogResult::kPendingCanceled);
       break;
   }
+  base::WeakPtr<SaveAndFillDialogControllerImpl> weak_this =
+      weak_ptr_factory_.GetWeakPtr();
   Dismiss();
+  // `Dismiss()` destroys the dialog view and widget, which may synchronously
+  // close the tab and destroy `this`.
+  if (!weak_this) {
+    return;
+  }
   if (!card_save_and_fill_dialog_callback_.is_null()) {
     std::move(card_save_and_fill_dialog_callback_)
         .Run(payments::PaymentsAutofillClient::
