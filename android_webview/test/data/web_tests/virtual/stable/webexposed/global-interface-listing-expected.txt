@@ -1094,6 +1094,8 @@ interface CanvasRenderingContext2D
     method drawImage
     method ellipse
     method fill
+    method fillGlyphRun
+    method fillGlyphRuns
     method fillRect
     method fillText
     method getContextAttributes
@@ -1118,7 +1120,10 @@ interface CanvasRenderingContext2D
     method scale
     method setLineDash
     method setTransform
+    method shapeText
     method stroke
+    method strokeGlyphRun
+    method strokeGlyphRuns
     method strokeRect
     method strokeText
     method transform
@@ -3212,6 +3217,15 @@ interface GeolocationPositionError
     getter code
     getter message
     method constructor
+interface GlyphRun
+    attribute @@toStringTag
+    getter end
+    getter start
+    getter width
+    getter x
+    getter y
+    method constructor
+    method textMetrics
 interface GravitySensor : Accelerometer
     attribute @@toStringTag
     method constructor
@@ -6489,6 +6503,8 @@ interface OffscreenCanvasRenderingContext2D
     method drawImage
     method ellipse
     method fill
+    method fillGlyphRun
+    method fillGlyphRuns
     method fillRect
     method fillText
     method getContextAttributes
@@ -6513,7 +6529,10 @@ interface OffscreenCanvasRenderingContext2D
     method scale
     method setLineDash
     method setTransform
+    method shapeText
     method stroke
+    method strokeGlyphRun
+    method strokeGlyphRuns
     method strokeRect
     method strokeText
     method transform
@@ -8906,6 +8925,16 @@ interface ShadowRoot : DocumentFragment
     setter innerHTML
     setter onslotchange
     setter referenceTarget
+interface ShapedText
+    attribute @@toStringTag
+    getter width
+    method actualBoundingBox
+    method advanceToPosition
+    method constructor
+    method glyphClusters
+    method glyphRuns
+    method positionToAdvance
+    method selectionRects
 interface SnapEvent : Event
     attribute @@toStringTag
     getter snapTargetBlock
@@ -9228,6 +9257,8 @@ interface TextMetrics
     getter actualBoundingBoxLeft
     getter actualBoundingBoxRight
     getter alphabeticBaseline
+    getter emHeightAscent
+    getter emHeightDescent
     getter fontBoundingBoxAscent
     getter fontBoundingBoxDescent
     getter hangingBaseline

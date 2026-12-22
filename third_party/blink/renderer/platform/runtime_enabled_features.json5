@@ -3246,7 +3246,7 @@
       name: "ExtendedTextMetrics",
       origin_trial_feature_name: "ExtendedTextMetrics",
       origin_trial_allows_third_party: true,
-      status: "experimental",
+      status: "stable",
     },
     {
       // Delete exact UTF-16 code units in
