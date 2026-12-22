@@ -24280,6 +24280,21 @@
             ]
         }
     ],
+    "WebViewRendererProcessLimitPerShard": [
+        {
+            "platforms": [
+                "android_webview"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "WebViewRendererProcessLimitPerShard"
+                    ]
+                }
+            ]
+        }
+    ],
     "WebViewStartupNonBlockingWebViewConstructor": [
         {
             "platforms": [
