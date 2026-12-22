@@ -7,8 +7,10 @@
 #include <Carbon/Carbon.h>
 #import <Foundation/Foundation.h>
 
+#include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #import "base/apple/foundation_util.h"
@@ -101,6 +103,34 @@ namespace {
 bool g_has_last_profile_override = false;
 Profile* g_last_profile_override = nullptr;
 
+// Dispatches a raw Apple event to the current process and returns its reply
+// descriptor, or nil if dispatch fails.
+NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event) {
+  AppleEvent raw_reply = {typeNull, nullptr};
+  OSErr create_err =
+      AECreateAppleEvent(kCoreEventClass, kAEAnswer,
+                         NSAppleEventDescriptor.currentProcessDescriptor.aeDesc,
+                         kAutoGenerateReturnID, kAnyTransactionID, &raw_reply);
+  EXPECT_EQ(noErr, create_err);
+  if (create_err != noErr) {
+    return nil;
+  }
+
+  // `handlerRefCon` is annotated nonnull in Foundation's headers, though the
+  // built-in Cocoa Scripting dispatcher ignores it.
+  int unused_refcon = 0;
+  OSErr dispatch_err = [NSAppleEventManager.sharedAppleEventManager
+      dispatchRawAppleEvent:event.aeDesc
+               withRawReply:&raw_reply
+              handlerRefCon:&unused_refcon];
+  // Wrap `raw_reply` unconditionally so `NSAppleEventDescriptor` takes
+  // ownership and disposes it on dealloc even if dispatch failed.
+  NSAppleEventDescriptor* reply =
+      [[NSAppleEventDescriptor alloc] initWithAEDescNoCopy:&raw_reply];
+  EXPECT_EQ(noErr, dispatch_err);
+  return dispatch_err == noErr ? reply : nil;
+}
+
 }  // namespace
 
 @interface AppController (TestLastProfileOverride)
@@ -144,32 +174,6 @@ bool EnsureAppleScriptSuiteLoaded() {
   return [registry classDescriptionWithAppleEventCode:kTabClassCode] != nil;
 }
 
-NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event) {
-  AppleEvent raw_reply = {typeNull, nullptr};
-  OSErr create_err =
-      AECreateAppleEvent(kCoreEventClass, kAEAnswer,
-                         NSAppleEventDescriptor.currentProcessDescriptor.aeDesc,
-                         kAutoGenerateReturnID, kAnyTransactionID, &raw_reply);
-  EXPECT_EQ(noErr, create_err);
-  if (create_err != noErr) {
-    return nil;
-  }
-
-  // `handlerRefCon` is annotated nonnull in Foundation's headers, though the
-  // built-in Cocoa Scripting dispatcher ignores it.
-  int unused_refcon = 0;
-  OSErr dispatch_err = [NSAppleEventManager.sharedAppleEventManager
-      dispatchRawAppleEvent:event.aeDesc
-               withRawReply:&raw_reply
-              handlerRefCon:&unused_refcon];
-  // Wrap `raw_reply` unconditionally so `NSAppleEventDescriptor` takes
-  // ownership and disposes it on dealloc even if dispatch failed.
-  NSAppleEventDescriptor* reply =
-      [[NSAppleEventDescriptor alloc] initWithAEDescNoCopy:&raw_reply];
-  EXPECT_EQ(noErr, dispatch_err);
-  return dispatch_err == noErr ? reply : nil;
-}
-
 AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event) {
   AppleEventResult result;
   NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
@@ -194,14 +198,33 @@ NSAppleEventDescriptor* MakeCoreSuiteEvent(AEEventID event_id) {
                                             transactionID:kAnyTransactionID];
 }
 
-NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
-    NSAppleEventDescriptor* object_descriptor,
-    OSType position) {
+NSAppleEventDescriptor* MakeDescriptorList(
+    NSArray<NSAppleEventDescriptor*>* descriptors) {
+  NSAppleEventDescriptor* list = [NSAppleEventDescriptor listDescriptor];
+  NSInteger index = 1;
+  for (NSAppleEventDescriptor* desc in descriptors) {
+    [list insertDescriptor:desc atIndex:index++];
+  }
+  return list;
+}
+
+NSAppleEventDescriptor* MakeRecordDescriptor(
+    std::initializer_list<std::pair<AEKeyword, NSAppleEventDescriptor*>>
+        entries) {
   NSAppleEventDescriptor* record = [NSAppleEventDescriptor recordDescriptor];
-  [record setDescriptor:object_descriptor forKeyword:keyAEObject];
-  [record setDescriptor:[NSAppleEventDescriptor descriptorWithEnumCode:position]
-             forKeyword:keyAEPosition];
-  return [record coerceToDescriptorType:typeInsertionLoc];
+  for (const auto& [keyword, value] : entries) {
+    [record setDescriptor:value forKeyword:keyword];
+  }
+  return record;
+}
+
+NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
+    NSScriptObjectSpecifier* object_specifier,
+    OSType position) {
+  return [MakeRecordDescriptor({
+      {keyAEObject, object_specifier.descriptor},
+      {keyAEPosition, [NSAppleEventDescriptor descriptorWithEnumCode:position]},
+  }) coerceToDescriptorType:typeInsertionLoc];
 }
 
 TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc) {

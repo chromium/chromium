@@ -305,19 +305,15 @@ TabAppleScript* ExecuteCreateTabCommand(NSPositionalSpecifier* location,
 int ExecuteCreateTabWithPropertyEvent(WindowAppleScript* window,
                                       FourCharCode property_code,
                                       NSAppleEventDescriptor* value) {
-  NSAppleEventDescriptor* location_desc = MakeInsertionLocationDescriptor(
-      window.objectSpecifier.descriptor, kAEEnd);
-
-  NSAppleEventDescriptor* properties_record =
-      [NSAppleEventDescriptor recordDescriptor];
-  [properties_record setDescriptor:value forKeyword:property_code];
-
   NSAppleEventDescriptor* event = MakeCoreSuiteEvent(kAECreateElement);
   [event setParamDescriptor:[NSAppleEventDescriptor
                                 descriptorWithTypeCode:kTabClassCode]
                  forKeyword:keyAEObjectClass];
-  [event setParamDescriptor:location_desc forKeyword:keyAEInsertHere];
-  [event setParamDescriptor:properties_record forKeyword:keyAEPropData];
+  [event setParamDescriptor:MakeInsertionLocationDescriptor(
+                                window.objectSpecifier, kAEEnd)
+                 forKeyword:keyAEInsertHere];
+  [event setParamDescriptor:MakeRecordDescriptor({{property_code, value}})
+                 forKeyword:keyAEPropData];
   return DispatchAppleEventWithResult(event).error_number;
 }
 

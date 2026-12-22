@@ -115,10 +115,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   // `move tab 2 of window 1 to before tab 4 of window 1`:
   // [A, B, C, D] -> [A, C, B, D].
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window, 1).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabIndexSpecifier(window, 3).descriptor, kAEBefore));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 1).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabIndexSpecifier(window, 3), kAEBefore));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_c, tab_b, tab_d}),
               GetTabWebContentsOrder(browser()));
@@ -136,10 +136,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   // `move active tab of window 1 to before tab 1 of window 1`:
   // [A, C, B, D] -> [C, A, B, D].
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeActiveTabSpecifier(window).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabIndexSpecifier(window, 0).descriptor, kAEBefore));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeActiveTabSpecifier(window).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabIndexSpecifier(window, 0), kAEBefore));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_c, tab_a, tab_b, tab_d}),
               GetTabWebContentsOrder(browser()));
@@ -153,10 +153,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   // `move tab 1 of window 1 to after tab 3 of window 1`:
   // [C, A, B, D] -> [A, B, C, D].
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabIndexSpecifier(window, 2).descriptor, kAEAfter));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabIndexSpecifier(window, 2), kAEAfter));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
               GetTabWebContentsOrder(browser()));
@@ -169,10 +169,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   // `move tab 1 of window 1 to end of tabs of window 1`:
   // [A, B, C, D] -> [B, C, D, A].
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_b, tab_c, tab_d, tab_a}),
               GetTabWebContentsOrder(browser()));
@@ -185,10 +185,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   // `move tab 4 of window 1 to beginning of tabs of window 1`:
   // [B, C, D, A] -> [A, B, C, D].
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window, 3).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window).descriptor, kAEBeginning));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 3).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window), kAEBeginning));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
               GetTabWebContentsOrder(browser()));
@@ -200,18 +200,16 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
 
   // `end of window 1` and `beginning of window 1` (implicit `tabs` key).
   {
-    MoveEventResult result =
-        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 0).descriptor,
-                         MakeInsertionLocationDescriptor(
-                             window.objectSpecifier.descriptor, kAEEnd));
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 0).descriptor,
+        MakeInsertionLocationDescriptor(window.objectSpecifier, kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_b, tab_c, tab_d, tab_a}),
               GetTabWebContentsOrder(browser()));
 
-    result =
-        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 3).descriptor,
-                         MakeInsertionLocationDescriptor(
-                             window.objectSpecifier.descriptor, kAEBeginning));
+    result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 3).descriptor,
+        MakeInsertionLocationDescriptor(window.objectSpecifier, kAEBeginning));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
               GetTabWebContentsOrder(browser()));
@@ -220,18 +218,17 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   // `before active tab of window 1` and `after active tab of window 1` (anchor
   // is a to-one property specifier, active tab is C at index 2).
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window, 3).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeActiveTabSpecifier(window).descriptor, kAEBefore));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 3).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeActiveTabSpecifier(window), kAEBefore));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_d, tab_c}),
               GetTabWebContentsOrder(browser()));
 
-    result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window, 2).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeActiveTabSpecifier(window).descriptor, kAEAfter));
+    result = ExecuteMoveEvent(MakeTabIndexSpecifier(window, 2).descriptor,
+                              MakeInsertionLocationDescriptor(
+                                  MakeActiveTabSpecifier(window), kAEAfter));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
               GetTabWebContentsOrder(browser()));
@@ -240,10 +237,9 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
   // No-op moves (`before tab 2` and `after tab 2` for tab 2) succeed and return
   // the tab specifier unchanged.
   for (OSType pos : {OSType{kAEBefore}, OSType{kAEAfter}}) {
-    MoveEventResult result =
-        ExecuteMoveEvent(MakeTabIndexSpecifier(window, 1).descriptor,
-                         MakeInsertionLocationDescriptor(
-                             MakeTabIndexSpecifier(window, 1).descriptor, pos));
+    MoveEventResult result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window, 1).descriptor,
+        MakeInsertionLocationDescriptor(MakeTabIndexSpecifier(window, 1), pos));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_b, tab_c, tab_d}),
               GetTabWebContentsOrder(browser()));
@@ -297,10 +293,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
 
   // Move tab B from window1 to end of tabs of window2 without reloading.
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 1).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 1).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window2), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a, tab_c}),
               GetTabWebContentsOrder(browser()));
@@ -326,10 +322,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
 
   // Move active tab of window1 (C) to before tab 2 of window2 (E).
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeActiveTabSpecifier(window1).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabIndexSpecifier(window2, 1).descriptor, kAEBefore));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeActiveTabSpecifier(window1).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabIndexSpecifier(window2, 1), kAEBefore));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_a}),
               GetTabWebContentsOrder(browser()));
@@ -388,10 +384,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
     NSString* window4_id = [window4.uniqueID copy];
 
     ui_test_utils::BrowserDestroyedObserver destroyed_observer(fourth_browser);
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabsPropertySpecifier(window4).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabsPropertySpecifier(window4).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window2), kAEEnd));
     ASSERT_EQ(0, result.error_number);
 
     // Before the run loop finishes tearing down `fourth_browser`,
@@ -431,10 +427,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
     WindowAppleScript* incog_win2 =
         [[WindowAppleScript alloc] initWithBrowser:incog2];
 
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(incog_win1, 1).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(incog_win2).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(incog_win1, 1).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(incog_win2), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ(1, incog1->GetTabStripModel()->count());
     EXPECT_EQ(2, incog2->GetTabStripModel()->count());
@@ -463,10 +459,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveAcrossWindows) {
     WindowAppleScript* guest_win2 =
         [[WindowAppleScript alloc] initWithBrowser:guest2];
 
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(guest_win1, 1).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(guest_win2).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(guest_win1, 1).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(guest_win2), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ(1, guest1->GetTabStripModel()->count());
     EXPECT_EQ(2, guest2->GetTabStripModel()->count());
@@ -523,9 +519,8 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     NSRangeSpecifier* range_spec = MakeTabRangeSpecifier(window1, 0, 1);
 
     MoveEventResult result = ExecuteMoveEvent(
-        range_spec.descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+        range_spec.descriptor, MakeInsertionLocationDescriptor(
+                                   MakeTabsPropertySpecifier(window1), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_c, tab_d, tab_a, tab_b}),
               GetTabWebContentsOrder(browser()));
@@ -540,16 +535,14 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
   // window1 is [C, D, A, B]. Move {tab 4 (B), tab 1 (C)} to before tab 3 (A)
   // -> [D, B, C, A].
   {
-    NSAppleEventDescriptor* list_desc = [NSAppleEventDescriptor listDescriptor];
-    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 3).descriptor
-                        atIndex:1];
-    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
-                        atIndex:2];
+    NSAppleEventDescriptor* list_desc = MakeDescriptorList(@[
+      MakeTabIndexSpecifier(window1, 3).descriptor,
+      MakeTabIndexSpecifier(window1, 0).descriptor,
+    ]);
 
     MoveEventResult result = ExecuteMoveEvent(
-        list_desc,
-        MakeInsertionLocationDescriptor(
-            MakeTabIndexSpecifier(window1, 2).descriptor, kAEBefore));
+        list_desc, MakeInsertionLocationDescriptor(
+                       MakeTabIndexSpecifier(window1, 2), kAEBefore));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_d, tab_b, tab_c, tab_a}),
               GetTabWebContentsOrder(browser()));
@@ -563,15 +556,14 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
   // Duplicate entries in a direct-parameter list are deduplicated: moving
   // {tab 1 (D), tab 1 (D)} from window1 to end of window2 moves D once.
   {
-    NSAppleEventDescriptor* list_desc = [NSAppleEventDescriptor listDescriptor];
     NSAppleEventDescriptor* tab1_desc =
         MakeTabIndexSpecifier(window1, 0).descriptor;
-    [list_desc insertDescriptor:tab1_desc atIndex:1];
-    [list_desc insertDescriptor:tab1_desc atIndex:2];
+    NSAppleEventDescriptor* list_desc =
+        MakeDescriptorList(@[ tab1_desc, tab1_desc ]);
 
     MoveEventResult result = ExecuteMoveEvent(
         list_desc, MakeInsertionLocationDescriptor(
-                       MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+                       MakeTabsPropertySpecifier(window2), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{tab_b, tab_c, tab_a}),
               GetTabWebContentsOrder(browser()));
@@ -597,7 +589,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
         [NSAppleEventDescriptor listDescriptor];
     MoveEventResult result = ExecuteMoveEvent(
         empty_list, MakeInsertionLocationDescriptor(
-                        MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+                        MakeTabsPropertySpecifier(window2), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     NSArray<TabAppleScript*>* moved =
         ResolveTabListFromDescriptor(result.descriptor);
@@ -802,10 +794,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MovePinnedAndGroupedTabs) {
   // Within window1: moving pinned tab P0 to `end of tabs` constrains it to the
   // end of the pinned section ([P1, P0, U0, U1]) and keeps it pinned.
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window1), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{p1, p0, u0, u1}),
               GetTabWebContentsOrder(browser()));
@@ -818,10 +810,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MovePinnedAndGroupedTabs) {
   // to the start of the unpinned section ([P1, P0, U1, U0]) and keeps it
   // unpinned.
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 3).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window1).descriptor, kAEBeginning));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 3).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window1), kAEBeginning));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{p1, p0, u1, u0}),
               GetTabWebContentsOrder(browser()));
@@ -856,10 +848,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MovePinnedAndGroupedTabs) {
   // Cross-window move of a pinned tab preserves its pinned state and places it
   // in window2's pinned section even when requested at `end of tabs`.
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window2), kAEEnd));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{p2, p1, g0, g1, u2}),
               GetTabWebContentsOrder(second_browser));
@@ -873,10 +865,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MovePinnedAndGroupedTabs) {
   // contiguity.
   {
     // window1 is currently [P0, U1, U0]. Move U1 (index 1) before G1 (index 3).
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 1).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabIndexSpecifier(window2, 3).descriptor, kAEBefore));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 1).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabIndexSpecifier(window2, 3), kAEBefore));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{p2, p1, g0, u1, g1, u2}),
               GetTabWebContentsOrder(second_browser));
@@ -899,16 +891,14 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MovePinnedAndGroupedTabs) {
         browser(), url1, ui::PAGE_TRANSITION_TYPED);
     ASSERT_TRUE(content::WaitForLoadStop(spare));
     // window1 is [P0(0), U0(1), spare(2)].
-    NSAppleEventDescriptor* list_desc = [NSAppleEventDescriptor listDescriptor];
-    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 1).descriptor
-                        atIndex:1];
-    [list_desc insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
-                        atIndex:2];
+    NSAppleEventDescriptor* list_desc = MakeDescriptorList(@[
+      MakeTabIndexSpecifier(window1, 1).descriptor,
+      MakeTabIndexSpecifier(window1, 0).descriptor,
+    ]);
 
     MoveEventResult result = ExecuteMoveEvent(
-        list_desc,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEBeginning));
+        list_desc, MakeInsertionLocationDescriptor(
+                       MakeTabsPropertySpecifier(window2), kAEBeginning));
     ASSERT_EQ(0, result.error_number);
     EXPECT_EQ(
         (std::vector<content::WebContents*>{p0, p2, p1, u0, g0, u1, g1, u2}),
@@ -950,10 +940,10 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     WindowAppleScript* incog_window =
         [[WindowAppleScript alloc] initWithBrowser:incog_browser];
 
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(incog_window).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(incog_window), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabIncompatibleProfile),
               result.error_number);
     EXPECT_GT(result.error_string.length, 0u);
@@ -961,26 +951,22 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
               GetTabWebContentsOrder(browser()));
     EXPECT_EQ(1, incog_browser->GetTabStripModel()->count());
 
-    result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(incog_window, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    result = ExecuteMoveEvent(MakeTabIndexSpecifier(incog_window, 0).descriptor,
+                              MakeInsertionLocationDescriptor(
+                                  MakeTabsPropertySpecifier(window1), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabIncompatibleProfile),
               result.error_number);
     EXPECT_EQ(1, incog_browser->GetTabStripModel()->count());
 
     // Atomic multi-tab validation: if the second tab is incompatible, the first
     // compatible tab must NOT be moved.
-    NSAppleEventDescriptor* mixed_list =
-        [NSAppleEventDescriptor listDescriptor];
-    [mixed_list insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
-                         atIndex:1];
-    [mixed_list
-        insertDescriptor:MakeTabIndexSpecifier(incog_window, 0).descriptor
-                 atIndex:2];
-    result = ExecuteMoveEvent(
-        mixed_list, MakeInsertionLocationDescriptor(
-                        MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    NSAppleEventDescriptor* mixed_list = MakeDescriptorList(@[
+      MakeTabIndexSpecifier(window1, 0).descriptor,
+      MakeTabIndexSpecifier(incog_window, 0).descriptor,
+    ]);
+    result = ExecuteMoveEvent(mixed_list,
+                              MakeInsertionLocationDescriptor(
+                                  MakeTabsPropertySpecifier(window2), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabIncompatibleProfile),
               result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{win1_tab1, win1_tab2}),
@@ -1005,8 +991,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     MoveEventResult result = ExecuteMoveEvent(
         MakeTabIndexSpecifier(window1, 0).descriptor,
         MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(other_profile_window).descriptor,
-            kAEEnd));
+            MakeTabsPropertySpecifier(other_profile_window), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabIncompatibleProfile),
               result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{win1_tab1, win1_tab2}),
@@ -1023,17 +1008,16 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     WindowAppleScript* guest_window =
         [[WindowAppleScript alloc] initWithBrowser:guest_browser];
 
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(guest_window).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(guest_window), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabIncompatibleProfile),
               result.error_number);
 
-    result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(guest_window, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    result = ExecuteMoveEvent(MakeTabIndexSpecifier(guest_window, 0).descriptor,
+                              MakeInsertionLocationDescriptor(
+                                  MakeTabsPropertySpecifier(window1), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabIncompatibleProfile),
               result.error_number);
 
@@ -1048,17 +1032,16 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     WindowAppleScript* popup_window =
         [[WindowAppleScript alloc] initWithBrowser:popup_browser];
 
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(popup_window).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(popup_window), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabNotAllowed),
               result.error_number);
 
-    result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(popup_window, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    result = ExecuteMoveEvent(MakeTabIndexSpecifier(popup_window, 0).descriptor,
+                              MakeInsertionLocationDescriptor(
+                                  MakeTabsPropertySpecifier(window1), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabNotAllowed),
               result.error_number);
 
@@ -1076,24 +1059,22 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     EXPECT_EQ(2, browser()->GetTabStripModel()->count());
     EXPECT_EQ(1, second_browser->GetTabStripModel()->count());
 
-    result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabIndexSpecifier(window2, 98).descriptor, kAEBefore));
+    result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabIndexSpecifier(window2, 98), kAEBefore));
     EXPECT_EQ(std::to_underlying(Error::kInvalidTab), result.error_number);
 
     BookmarkFolderAppleScript* bookmarks_bar = [NSApp bookmarksBar];
     ASSERT_TRUE(bookmarks_bar);
-    result =
-        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
-                         MakeInsertionLocationDescriptor(
-                             bookmarks_bar.objectSpecifier.descriptor, kAEEnd));
+    result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor,
+        MakeInsertionLocationDescriptor(bookmarks_bar.objectSpecifier, kAEEnd));
     EXPECT_NE(0, result.error_number);
 
-    result =
-        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
-                         MakeInsertionLocationDescriptor(
-                             window2.objectSpecifier.descriptor, kAEBefore));
+    result = ExecuteMoveEvent(
+        MakeTabIndexSpecifier(window1, 0).descriptor,
+        MakeInsertionLocationDescriptor(window2.objectSpecifier, kAEBefore));
     EXPECT_EQ(NSArgumentsWrongScriptError, result.error_number);
 
     result =
@@ -1137,37 +1118,32 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
   // tab (atomic), mixed tab + window list, overly nested lists, and unattached
   // TabAppleScript.
   {
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 98).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 98).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window2), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kInvalidTab), result.error_number);
 
-    NSAppleEventDescriptor* bad_list = [NSAppleEventDescriptor listDescriptor];
-    [bad_list insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
-                       atIndex:1];
-    [bad_list insertDescriptor:MakeTabIndexSpecifier(window1, 98).descriptor
-                       atIndex:2];
-    result = ExecuteMoveEvent(
-        bad_list, MakeInsertionLocationDescriptor(
-                      MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    NSAppleEventDescriptor* bad_list = MakeDescriptorList(@[
+      MakeTabIndexSpecifier(window1, 0).descriptor,
+      MakeTabIndexSpecifier(window1, 98).descriptor,
+    ]);
+    result = ExecuteMoveEvent(bad_list,
+                              MakeInsertionLocationDescriptor(
+                                  MakeTabsPropertySpecifier(window2), kAEEnd));
     EXPECT_EQ(errAENoSuchObject, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{win1_tab1, win1_tab2}),
               GetTabWebContentsOrder(browser()));
     EXPECT_EQ((std::vector<content::WebContents*>{win2_tab1}),
               GetTabWebContentsOrder(second_browser));
 
-    NSAppleEventDescriptor* heterogeneous_list =
-        [NSAppleEventDescriptor listDescriptor];
-    [heterogeneous_list
-        insertDescriptor:MakeTabIndexSpecifier(window1, 0).descriptor
-                 atIndex:1];
-    [heterogeneous_list insertDescriptor:window2.objectSpecifier.descriptor
-                                 atIndex:2];
-    result = ExecuteMoveEvent(
-        heterogeneous_list,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    NSAppleEventDescriptor* heterogeneous_list = MakeDescriptorList(@[
+      MakeTabIndexSpecifier(window1, 0).descriptor,
+      window2.objectSpecifier.descriptor,
+    ]);
+    result = ExecuteMoveEvent(heterogeneous_list,
+                              MakeInsertionLocationDescriptor(
+                                  MakeTabsPropertySpecifier(window2), kAEEnd));
     EXPECT_EQ(NSArgumentsWrongScriptError, result.error_number);
 
     // Deeply nested `NSArray`s exceeding the recursion bound fail cleanly.
@@ -1217,19 +1193,18 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     BrowserWindow::FromBrowser(second_browser)
         ->DisableTabStripEditingForTesting();
 
-    MoveEventResult result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window1).descriptor, kAEEnd));
+    MoveEventResult result =
+        ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                         MakeInsertionLocationDescriptor(
+                             MakeTabsPropertySpecifier(window1), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabNotAllowed),
               result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{win1_tab1, win1_tab2}),
               GetTabWebContentsOrder(browser()));
 
-    result = ExecuteMoveEvent(
-        MakeTabIndexSpecifier(window1, 0).descriptor,
-        MakeInsertionLocationDescriptor(
-            MakeTabsPropertySpecifier(window2).descriptor, kAEEnd));
+    result = ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
+                              MakeInsertionLocationDescriptor(
+                                  MakeTabsPropertySpecifier(window2), kAEEnd));
     EXPECT_EQ(std::to_underlying(Error::kMoveTabNotAllowed),
               result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{win1_tab1, win1_tab2}),
@@ -1300,10 +1275,9 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
                                       key:AppleScript::
                                               kBookmarkFoldersProperty];
 
-    MoveEventResult result =
-        ExecuteMoveEvent(source_folder_spec.descriptor,
-                         MakeInsertionLocationDescriptor(
-                             other_folders_spec.descriptor, kAEBeginning));
+    MoveEventResult result = ExecuteMoveEvent(
+        source_folder_spec.descriptor,
+        MakeInsertionLocationDescriptor(other_folders_spec, kAEBeginning));
     EXPECT_EQ(0, result.error_number);
     EXPECT_EQ(0u, bookmarks_bar.bookmarkFolders.count);
     ASSERT_EQ(2u, other_bookmarks.bookmarkFolders.count);

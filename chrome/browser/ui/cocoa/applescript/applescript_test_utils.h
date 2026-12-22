@@ -9,7 +9,9 @@
 #import <Foundation/Foundation.h>
 #include <MacTypes.h>
 
+#include <initializer_list>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #import "base/apple/scoped_objc_class_swizzler.h"
@@ -44,10 +46,6 @@ struct AppleEventResult {
 // do end-to-end testing. Returns true iff the suite was successfully loaded.
 bool EnsureAppleScriptSuiteLoaded();
 
-// Dispatches a raw Apple event to the current process and returns its reply
-// descriptor, or nil if dispatch fails.
-NSAppleEventDescriptor* DispatchAppleEvent(NSAppleEventDescriptor* event);
-
 // Dispatches a raw Apple event to the current process and unpacks the reply's
 // direct object descriptor and error details.
 AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event);
@@ -56,10 +54,19 @@ AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event);
 // target descriptor, suitable for in-process dispatch in tests.
 NSAppleEventDescriptor* MakeCoreSuiteEvent(AEEventID event_id);
 
+// Builds a `typeAEList` descriptor containing `descriptors` in order.
+NSAppleEventDescriptor* MakeDescriptorList(
+    NSArray<NSAppleEventDescriptor*>* descriptors);
+
+// Builds a `typeAERecord` descriptor populated with `entries`.
+NSAppleEventDescriptor* MakeRecordDescriptor(
+    std::initializer_list<std::pair<AEKeyword, NSAppleEventDescriptor*>>
+        entries);
+
 // Builds a `typeInsertionLoc` descriptor (e.g. `before`, `after`, `beginning`,
-// `end` of `object_descriptor`).
+// `end` of `object_specifier`).
 NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
-    NSAppleEventDescriptor* object_descriptor,
+    NSScriptObjectSpecifier* object_specifier,
     OSType position);
 
 // Evaluates a single-tab object specifier descriptor, returning nil if it is
