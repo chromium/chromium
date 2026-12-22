@@ -51,6 +51,12 @@
 #include "ui/ozone/public/platform_session_manager.h"
 #endif
 
+#if defined(USE_AURA)
+namespace aura {
+class ScopedWindowTargeter;
+}
+#endif
+
 namespace base {
 class TimeDelta;
 }
@@ -872,8 +878,12 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   // Returns true if widget is above the specified window in z-order.
   bool IsStackedAbove(gfx::NativeView native_view);
 
-  // Sets a shape on the widget. Passing a NULL |shape| reverts the widget to
-  // be rectangular.
+  // Sets a shape on the widget. Passing a null `shape` reverts the widget to
+  // be rectangular. On Aura, passing a non-null `shape` also installs a scoped
+  // event targeter restricting hit-testing on the host window to `shape` (an
+  // empty vector rejects all hits, though note `DesktopWindowTreeHostWin`
+  // treats an empty vector as null for the native HWND region), and passing
+  // null restores any previously installed targeter.
   void SetShape(std::unique_ptr<ShapeRects> shape);
 
   // Equivalent to CloseWithReason(ClosedReason::kUnspecified).
@@ -1937,6 +1947,12 @@ class VIEWS_EXPORT Widget : public internal::NativeWidgetDelegate,
   // Observes the parent widget's ColorProviderSource to propagate theme
   // changes.
   std::unique_ptr<ui::ColorProviderSourceObserver> parent_theme_observer_;
+
+#if defined(USE_AURA)
+  // Installs a shaped event targeter on the host window while a custom shape is
+  // set via SetShape(), restoring the previous targeter when cleared.
+  std::unique_ptr<aura::ScopedWindowTargeter> scoped_shape_targeter_;
+#endif
 
   void ProcessScheduledThemeChanged();
   void UpdateThemeObservation();

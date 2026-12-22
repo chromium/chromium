@@ -1,7 +1,7 @@
 # ChromeOS Mojo Services and Allowlisting for IWAs (`chromeos/ash/experiences/isolated_web_app`)
 
 This directory hosts ChromeOS Ash-specific feature enablement, API allowlists,
-window targeters, and Mojo services restricted to Isolated Web Apps (IWAs).
+and Mojo services restricted to Isolated Web Apps (IWAs).
 
 ## Companion Documentation
 
@@ -28,8 +28,5 @@ window targeters, and Mojo services restricted to Isolated Web Apps (IWAs).
   `blink::mojom::SetShapeService`
   (`//third_party/blink/public/mojom/set_shape/set_shape.mojom`). Validates that
   the window is in unframed mode, verifies rectangle bounds and minimum 10x10
-  visible area, applies the hit-test mask to the `aura::Window`
-  (`layer()->SetAlphaShape`), and installs a `ShapedWindowTargeter`.
-- `ShapedWindowTargeter` (`shaped_window_targeter.{h,cc}`): Custom
-  `wm::MaskedWindowTargeter` subclass ensuring mouse and touch events outside
-  the configured shape regions pass through to underlying windows.
+  visible area, and applies the shape via `views::Widget::SetShape()` (which
+  handles both the layer alpha mask and hit-test targeting).

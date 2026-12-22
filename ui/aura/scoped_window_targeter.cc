@@ -22,7 +22,12 @@ ScopedWindowTargeter::ScopedWindowTargeter(
 ScopedWindowTargeter::~ScopedWindowTargeter() {
   if (window_) {
     window_->RemoveObserver(this);
-    window_->SetEventTargeter(std::move(old_targeter_));
+    // Do not restore the previous targeter while the window is being destroyed,
+    // e.g. when destroyed from a WindowDelegate teardown callback before
+    // OnWindowDestroyed() notifies WindowObservers.
+    if (!window_->is_destroying()) {
+      window_->SetEventTargeter(std::move(old_targeter_));
+    }
   }
 }
 

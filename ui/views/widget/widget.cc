@@ -86,7 +86,10 @@
 #endif
 
 #if defined(USE_AURA)
+#include "ui/aura/scoped_window_targeter.h"
+#include "ui/aura/window.h"
 #include "ui/aura/window_occlusion_tracker.h"
+#include "ui/aura/window_targeter.h"
 #endif
 
 namespace views {
@@ -112,6 +115,33 @@ class Widget::ParentThemeObserver : public ui::ColorProviderSourceObserver {
 };
 
 namespace {
+
+#if defined(USE_AURA)
+// An `aura::WindowTargeter` installed by `Widget::SetShape()` to restrict
+// hit-testing on the host window to the configured shape rectangles.
+class ShapedWidgetTargeter : public aura::WindowTargeter {
+ public:
+  explicit ShapedWidgetTargeter(Widget::ShapeRects shape_rects)
+      : shape_rects_(std::move(shape_rects)) {}
+  ShapedWidgetTargeter(const ShapedWidgetTargeter&) = delete;
+  ShapedWidgetTargeter& operator=(const ShapedWidgetTargeter&) = delete;
+  ~ShapedWidgetTargeter() override = default;
+
+ private:
+  // aura::WindowTargeter:
+  std::unique_ptr<HitTestRects> GetExtraHitTestShapeRects(
+      aura::Window* target) const override {
+    // Shape rects are in the host window's coordinates and only apply to that
+    // window.
+    if (target != window()) {
+      return nullptr;
+    }
+    return std::make_unique<HitTestRects>(shape_rects_);
+  }
+
+  const Widget::ShapeRects shape_rects_;
+};
+#endif  // defined(USE_AURA)
 
 // Create a native widget implementation.
 // First, use the supplied one if non-NULL.
@@ -333,6 +363,9 @@ Widget::~Widget() {
   // directly via `widget_.reset()` without calling `Close()`. Reset it now so
   // native widget teardown below cannot run it during `~Widget()`.
   override_close_.Reset();
+#if defined(USE_AURA)
+  scoped_shape_targeter_.reset();
+#endif
   autosize_task_factory_.InvalidateWeakPtrs();
 
   // The following Notification order is preserved here:
@@ -1041,9 +1074,25 @@ bool Widget::IsStackedAbove(gfx::NativeView native_view) {
 }
 
 void Widget::SetShape(std::unique_ptr<ShapeRects> shape) {
-  if (native_widget_) {
-    native_widget_->SetShape(std::move(shape));
+  if (!native_widget_) {
+#if defined(USE_AURA)
+    scoped_shape_targeter_.reset();
+#endif
+    return;
   }
+#if defined(USE_AURA)
+  // Reset first so any previously installed targeter is restored and preserved
+  // across repeated SetShape() calls.
+  scoped_shape_targeter_.reset();
+  if (shape && !is_destroying_ && !widget_destroying_handled_) {
+    if (aura::Window* host_window = GetNativeView();
+        host_window && !host_window->is_destroying()) {
+      scoped_shape_targeter_ = std::make_unique<aura::ScopedWindowTargeter>(
+          host_window, std::make_unique<ShapedWidgetTargeter>(*shape));
+    }
+  }
+#endif
+  native_widget_->SetShape(std::move(shape));
 }
 
 void Widget::CloseWithReason(ClosedReason closed_reason) {
@@ -3295,6 +3344,9 @@ void Widget::HandleWidgetDestroying() {
     parent_->OnChildRemoved(this);
   }
   parent_theme_observer_.reset();
+#if defined(USE_AURA)
+  scoped_shape_targeter_.reset();
+#endif
   if (base::FeatureList::IsEnabled(::features::kThemeChangeOptimization)) {
     theme_update_scheduled_ = false;
     native_theme_observation_.Reset();

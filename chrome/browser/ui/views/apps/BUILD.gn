@@ -20,7 +20,6 @@ source_set("apps") {
     public += [
       "app_window_easy_resize_window_targeter.h",
       "chrome_native_app_window_views_aura.h",
-      "shaped_app_window_targeter.h",
     ]
     public_deps += [
       "//ui/aura",
@@ -86,7 +85,6 @@ source_set("impl") {
     sources += [
       "app_window_easy_resize_window_targeter.cc",
       "chrome_native_app_window_views_aura.cc",
-      "shaped_app_window_targeter.cc",
     ]
     deps += [
       "//apps/ui/views",

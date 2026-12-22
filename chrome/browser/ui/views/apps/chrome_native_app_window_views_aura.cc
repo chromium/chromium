@@ -9,7 +9,6 @@
 #include "apps/ui/views/app_window_frame_view.h"
 #include "build/build_config.h"
 #include "chrome/browser/ui/views/apps/app_window_easy_resize_window_targeter.h"
-#include "chrome/browser/ui/views/apps/shaped_app_window_targeter.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
 #include "ui/aura/client/aura_constants.h"
 #include "ui/aura/window.h"
@@ -102,19 +101,4 @@ ui::mojom::WindowShowState ChromeNativeAppWindowViewsAura::GetRestoredState()
 
 ui::ZOrderLevel ChromeNativeAppWindowViewsAura::GetZOrderLevel() const {
   return widget()->GetZOrderLevel();
-}
-
-void ChromeNativeAppWindowViewsAura::UpdateShape(
-    std::unique_ptr<ShapeRects> rects) {
-  bool had_shape = !!shape();
-
-  ChromeNativeAppWindowViews::UpdateShape(std::move(rects));
-
-  aura::Window* native_window = widget()->GetNativeWindow();
-  if (shape() && !had_shape) {
-    native_window->SetEventTargeter(
-        std::make_unique<ShapedAppWindowTargeter>(this));
-  } else if (!shape() && had_shape) {
-    native_window->SetEventTargeter(nullptr);
-  }
 }

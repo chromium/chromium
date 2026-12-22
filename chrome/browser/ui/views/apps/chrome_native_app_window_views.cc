@@ -372,20 +372,17 @@ bool ChromeNativeAppWindowViews::IsFullscreenOrPending() const {
 
 void ChromeNativeAppWindowViews::UpdateShape(
     std::unique_ptr<ShapeRects> rects) {
-  shape_rects_ = std::move(rects);
-
   // Build a region from the list of rects when it is supplied.
   std::unique_ptr<SkRegion> region;
-  if (shape_rects_) {
+  if (rects) {
     region = std::make_unique<SkRegion>();
-    for (const gfx::Rect& input_rect : *shape_rects_) {
+    for (const gfx::Rect& input_rect : *rects) {
       region->op(gfx::RectToSkIRect(input_rect), SkRegion::kUnion_Op);
     }
   }
   shape_ = std::move(region);
   OnWidgetHasHitTestMaskChanged();
-  widget()->SetShape(shape() ? std::make_unique<ShapeRects>(*shape_rects_)
-                             : nullptr);
+  widget()->SetShape(std::move(rects));
   widget()->OnSizeConstraintsChanged();
 }
 

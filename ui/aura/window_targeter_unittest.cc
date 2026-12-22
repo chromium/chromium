@@ -173,6 +173,55 @@ TEST_F(WindowTargeterTest, ScopedWindowTargeterWindowDestroyed) {
   // We did not crash!
 }
 
+// Test that destroying a ScopedWindowTargeter while its window is being
+// destroyed (e.g. from WindowDelegate teardown callbacks before WindowObservers
+// receive OnWindowDestroyed()) removes its observer without attempting to
+// restore the targeter on the destroying window.
+TEST_F(WindowTargeterTest, ScopedWindowTargeterResetDuringWindowDestruction) {
+  class ResetTargeterDelegate : public test::TestWindowDelegate {
+   public:
+    explicit ResetTargeterDelegate(bool reset_on_destroying)
+        : reset_on_destroying_(reset_on_destroying) {}
+
+    void set_scoped_targeter(
+        std::unique_ptr<ScopedWindowTargeter> scoped_targeter) {
+      scoped_targeter_ = std::move(scoped_targeter);
+    }
+
+    bool reset_called() const { return reset_called_; }
+
+    void OnWindowDestroying(Window* window) override {
+      if (reset_on_destroying_) {
+        scoped_targeter_.reset();
+        reset_called_ = true;
+      }
+    }
+
+    void OnWindowDestroyed(Window* window) override {
+      if (!reset_on_destroying_) {
+        scoped_targeter_.reset();
+        reset_called_ = true;
+      }
+    }
+
+   private:
+    const bool reset_on_destroying_;
+    bool reset_called_ = false;
+    std::unique_ptr<ScopedWindowTargeter> scoped_targeter_;
+  };
+
+  for (bool reset_on_destroying : {true, false}) {
+    ResetTargeterDelegate delegate(reset_on_destroying);
+    std::unique_ptr<Window> window(
+        CreateNormalWindow(1, root_window(), &delegate));
+    window->SetEventTargeter(std::make_unique<WindowTargeter>());
+    delegate.set_scoped_targeter(std::make_unique<ScopedWindowTargeter>(
+        window.get(), std::make_unique<StaticWindowTargeter>(window.get())));
+    window.reset();
+    EXPECT_TRUE(delegate.reset_called());
+  }
+}
+
 TEST_F(WindowTargeterTest, TargetTransformedWindow) {
   root_window()->Show();
 

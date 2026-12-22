@@ -26,7 +26,6 @@ class ChromeNativeAppWindowViews
   ~ChromeNativeAppWindowViews() override;
 
   SkRegion* shape() { return shape_.get(); }
-  ShapeRects* shape_rects() { return shape_rects_.get(); }
 
  protected:
   // Called before views::Widget::Init() in InitializeDefaultWindow() to allow
@@ -88,8 +87,6 @@ class ChromeNativeAppWindowViews
   // Custom shape of the window. If this is not set then the window has a
   // default shape, usually rectangular.
   std::unique_ptr<SkRegion> shape_;
-
-  std::unique_ptr<ShapeRects> shape_rects_;
 
   bool has_frame_color_ = false;
   SkColor active_frame_color_ = SK_ColorBLACK;

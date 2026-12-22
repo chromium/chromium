@@ -97,7 +97,11 @@
 #include "ui/views/window/non_client_view.h"
 
 #if defined(USE_AURA)
+#include "ui/aura/test/test_window_delegate.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_event_dispatcher.h"
+#include "ui/aura/window_targeter.h"
+#include "ui/aura/window_tracker.h"
 #include "ui/aura/window_tree_host.h"
 #include "ui/base/view_prop.h"
 #include "ui/views/test/test_platform_native_widget.h"
@@ -7984,5 +7988,238 @@ TEST_F(WidgetTest, MakeCloseSynchronousRespectsBlockCloseForTesting) {
   widget->CloseWithReason(Widget::ClosedReason::kLostFocus);
   EXPECT_EQ(close_count, 1);
 }
+
+#if defined(USE_AURA)
+class WidgetSetShapeTest : public WidgetTest {
+ protected:
+  // Creates a 200x200 CLIENT_OWNS_WIDGET host with a full-size child window so
+  // hit-testing verifies events inside the shape reach descendants and events
+  // outside fall through to the root window.
+  std::unique_ptr<Widget> CreateHostWidgetWithContent(
+      aura::test::TestWindowDelegate* content_delegate,
+      std::unique_ptr<aura::Window>* content_window) {
+    auto host = CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+    host->SetBounds(gfx::Rect(0, 0, 200, 200));
+    host->Show();
+
+    *content_window = std::make_unique<aura::Window>(
+        content_delegate, aura::client::WINDOW_TYPE_CONTROL);
+    (*content_window)->set_owned_by_parent(false);
+    (*content_window)->Init(ui::LAYER_NOT_DRAWN);
+    (*content_window)->SetBounds(gfx::Rect(0, 0, 200, 200));
+    host->GetNativeView()->AddChild(content_window->get());
+    (*content_window)->Show();
+    return host;
+  }
+
+  ui::EventTarget* DispatchMouseMove(Widget* host, const gfx::Point& location) {
+    ui::MouseEvent move(ui::EventType::kMouseMoved, location, location,
+                        ui::EventTimeForNow(), ui::EF_NONE, ui::EF_NONE);
+    ui::EventDispatchDetails details =
+        GetEventSink(host)->OnEventFromSource(&move);
+    EXPECT_FALSE(details.dispatcher_destroyed);
+    return move.target();
+  }
+};
+
+TEST_F(WidgetSetShapeTest, EmptyShapeRejectsAllHits) {
+  aura::test::TestWindowDelegate content_delegate;
+  std::unique_ptr<aura::Window> content_window;
+  auto host = CreateHostWidgetWithContent(&content_delegate, &content_window);
+
+  EXPECT_EQ(host->GetNativeWindow()->layer()->alpha_shape(), nullptr);
+  EXPECT_EQ(content_window.get(),
+            DispatchMouseMove(host.get(), gfx::Point(20, 20)));
+
+  host->SetShape(std::make_unique<Widget::ShapeRects>());
+  ASSERT_TRUE(host->GetNativeWindow()->layer()->alpha_shape());
+  EXPECT_TRUE(host->GetNativeWindow()->layer()->alpha_shape()->empty());
+  EXPECT_EQ(GetContext(), DispatchMouseMove(host.get(), gfx::Point(20, 20)));
+}
+
+TEST_F(WidgetSetShapeTest, SetAndUpdateShapeRestrictsHitTestRects) {
+  aura::test::TestWindowDelegate content_delegate;
+  std::unique_ptr<aura::Window> content_window;
+  auto host = CreateHostWidgetWithContent(&content_delegate, &content_window);
+
+  EXPECT_EQ(host->GetNativeWindow()->layer()->alpha_shape(), nullptr);
+  EXPECT_EQ(content_window.get(),
+            DispatchMouseMove(host.get(), gfx::Point(20, 20)));
+  EXPECT_EQ(content_window.get(),
+            DispatchMouseMove(host.get(), gfx::Point(80, 80)));
+
+  // Setting a custom shape restricts hit-testing to the shape rects and sets
+  // the layer alpha shape.
+  const gfx::Rect first_rect(0, 0, 40, 40);
+  host->SetShape(
+      std::make_unique<Widget::ShapeRects>(Widget::ShapeRects{first_rect}));
+  ASSERT_TRUE(host->GetNativeWindow()->layer()->alpha_shape());
+  EXPECT_EQ(*host->GetNativeWindow()->layer()->alpha_shape(),
+            (Widget::ShapeRects{first_rect}));
+  EXPECT_EQ(content_window.get(),
+            DispatchMouseMove(host.get(), gfx::Point(20, 20)));
+  EXPECT_EQ(GetContext(), DispatchMouseMove(host.get(), gfx::Point(80, 80)));
+
+  // Updating the shape replaces both the alpha shape and hit-test region.
+  const gfx::Rect second_rect(60, 60, 40, 40);
+  host->SetShape(
+      std::make_unique<Widget::ShapeRects>(Widget::ShapeRects{second_rect}));
+  ASSERT_TRUE(host->GetNativeWindow()->layer()->alpha_shape());
+  EXPECT_EQ(*host->GetNativeWindow()->layer()->alpha_shape(),
+            (Widget::ShapeRects{second_rect}));
+  EXPECT_EQ(GetContext(), DispatchMouseMove(host.get(), gfx::Point(20, 20)));
+  EXPECT_EQ(content_window.get(),
+            DispatchMouseMove(host.get(), gfx::Point(80, 80)));
+}
+
+TEST_F(WidgetSetShapeTest, ClearingShapeRestoresPriorTargeter) {
+  aura::test::TestWindowDelegate content_delegate;
+  std::unique_ptr<aura::Window> content_window;
+  auto host = CreateHostWidgetWithContent(&content_delegate, &content_window);
+
+  auto initial_targeter = std::make_unique<aura::WindowTargeter>();
+  aura::WindowTargeter* initial_targeter_ptr = initial_targeter.get();
+  host->GetNativeWindow()->SetEventTargeter(std::move(initial_targeter));
+
+  EXPECT_EQ(host->GetNativeWindow()->layer()->alpha_shape(), nullptr);
+
+  // Repeated SetShape() calls preserve the pre-existing targeter.
+  host->SetShape(std::make_unique<Widget::ShapeRects>(
+      Widget::ShapeRects{gfx::Rect(0, 0, 40, 40)}));
+  EXPECT_NE(host->GetNativeWindow()->targeter(), initial_targeter_ptr);
+
+  host->SetShape(std::make_unique<Widget::ShapeRects>(
+      Widget::ShapeRects{gfx::Rect(60, 60, 40, 40)}));
+  EXPECT_NE(host->GetNativeWindow()->targeter(), initial_targeter_ptr);
+
+  // Clearing the shape restores the pre-existing targeter and full hit-testing.
+  host->SetShape(nullptr);
+  EXPECT_EQ(host->GetNativeWindow()->layer()->alpha_shape(), nullptr);
+  EXPECT_EQ(host->GetNativeWindow()->targeter(), initial_targeter_ptr);
+  EXPECT_EQ(content_window.get(),
+            DispatchMouseMove(host.get(), gfx::Point(20, 20)));
+  EXPECT_EQ(content_window.get(),
+            DispatchMouseMove(host.get(), gfx::Point(80, 80)));
+}
+
+TEST_F(WidgetSetShapeTest, ExtraHitTestShapeRectsScopedToHostWindow) {
+  aura::test::TestWindowDelegate content_delegate;
+  std::unique_ptr<aura::Window> content_window;
+  auto host = CreateHostWidgetWithContent(&content_delegate, &content_window);
+
+  EXPECT_EQ(host->GetNativeWindow()->layer()->alpha_shape(), nullptr);
+
+  host->SetShape(std::make_unique<Widget::ShapeRects>(
+      Widget::ShapeRects{gfx::Rect(0, 0, 40, 40)}));
+  ASSERT_TRUE(host->GetNativeWindow()->targeter());
+  EXPECT_NE(nullptr,
+            host->GetNativeWindow()->targeter()->GetExtraHitTestShapeRects(
+                host->GetNativeWindow()));
+  EXPECT_EQ(nullptr,
+            host->GetNativeWindow()->targeter()->GetExtraHitTestShapeRects(
+                content_window.get()));
+}
+
+TEST_F(WidgetSetShapeTest, CloseNowWithShapeSet) {
+  auto widget = CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+  widget->SetBounds(gfx::Rect(0, 0, 200, 200));
+  widget->Show();
+
+  EXPECT_EQ(widget->GetNativeWindow()->layer()->alpha_shape(), nullptr);
+  widget->SetShape(std::make_unique<Widget::ShapeRects>(
+      Widget::ShapeRects{gfx::Rect(0, 0, 40, 40)}));
+
+  // Closing via CloseNow() destroys the underlying aura::Window while the
+  // scoped targeter is still active; teardown must not call SetEventTargeter()
+  // on the destroying window.
+  widget->CloseNow();
+  widget.reset();
+}
+
+TEST_F(WidgetSetShapeTest, NativeWidgetOwnsWidgetCloseNowWithShapeSet) {
+  Widget* widget = new Widget();
+  Widget::InitParams params =
+      CreateParams(Widget::InitParams::NATIVE_WIDGET_OWNS_WIDGET,
+                   Widget::InitParams::TYPE_WINDOW);
+  params.bounds = gfx::Rect(0, 0, 200, 200);
+  widget->Init(std::move(params));
+  widget->Show();
+
+  EXPECT_EQ(widget->GetNativeWindow()->layer()->alpha_shape(), nullptr);
+  widget->SetShape(std::make_unique<Widget::ShapeRects>(
+      Widget::ShapeRects{gfx::Rect(0, 0, 40, 40)}));
+
+  base::WeakPtr<Widget> weak_widget = widget->GetWeakPtr();
+  widget->CloseNow();
+  EXPECT_FALSE(weak_widget);
+}
+
+TEST_F(WidgetSetShapeTest,
+       SetShapeDuringOnWidgetDestroyingDoesNotReinstallTargeter) {
+  class SetShapeOnDestroyingObserver : public WidgetObserver {
+   public:
+    SetShapeOnDestroyingObserver(Widget* widget,
+                                 aura::WindowTargeter* expected_targeter)
+        : expected_targeter_(expected_targeter) {
+      observation_.Observe(widget);
+    }
+
+    bool destroying_observed() const { return destroying_observed_; }
+
+    void OnWidgetDestroying(Widget* widget) override {
+      destroying_observed_ = true;
+      aura::Window* host_window = widget->GetNativeWindow();
+      widget->SetShape(std::make_unique<Widget::ShapeRects>(
+          Widget::ShapeRects{gfx::Rect(0, 0, 40, 40)}));
+      if (expected_targeter_) {
+        EXPECT_EQ(host_window->targeter(), expected_targeter_);
+        expected_targeter_ = nullptr;
+      }
+      observation_.Reset();
+    }
+
+   private:
+    base::ScopedObservation<Widget, WidgetObserver> observation_{this};
+    raw_ptr<aura::WindowTargeter> expected_targeter_;
+    bool destroying_observed_ = false;
+  };
+
+  // Case 1: Destroying via widget.reset() runs OnWidgetDestroying() while the
+  // host aura::Window is not yet destroying; SetShape() must still not
+  // reinstall a ShapedWidgetTargeter.
+  {
+    auto widget = CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+    widget->SetBounds(gfx::Rect(0, 0, 200, 200));
+    widget->Show();
+
+    auto initial_targeter = std::make_unique<aura::WindowTargeter>();
+    aura::WindowTargeter* initial_targeter_ptr = initial_targeter.get();
+    widget->GetNativeWindow()->SetEventTargeter(std::move(initial_targeter));
+    widget->SetShape(std::make_unique<Widget::ShapeRects>(
+        Widget::ShapeRects{gfx::Rect(0, 0, 40, 40)}));
+
+    aura::WindowTracker window_tracker({widget->GetNativeWindow()});
+    SetShapeOnDestroyingObserver observer(widget.get(), initial_targeter_ptr);
+    widget.reset();
+    EXPECT_TRUE(observer.destroying_observed());
+    EXPECT_TRUE(
+        base::test::RunUntil([&] { return window_tracker.windows().empty(); }));
+  }
+
+  // Case 2: Closing via CloseNow() runs OnWidgetDestroying() while the host
+  // aura::Window is destroying; SetShape() must not call SetEventTargeter().
+  {
+    auto widget = CreateTestWidget(Widget::InitParams::CLIENT_OWNS_WIDGET);
+    widget->SetBounds(gfx::Rect(0, 0, 200, 200));
+    widget->Show();
+    widget->SetShape(std::make_unique<Widget::ShapeRects>(
+        Widget::ShapeRects{gfx::Rect(0, 0, 40, 40)}));
+
+    SetShapeOnDestroyingObserver observer(widget.get(), nullptr);
+    widget->CloseNow();
+    EXPECT_TRUE(observer.destroying_observed());
+  }
+}
+#endif  // defined(USE_AURA)
 
 }  // namespace views::test

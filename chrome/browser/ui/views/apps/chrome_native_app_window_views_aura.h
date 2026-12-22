@@ -41,9 +41,6 @@ class ChromeNativeAppWindowViewsAura : public ChromeNativeAppWindowViews {
   ui::mojom::WindowShowState GetRestoredState() const override;
   ui::ZOrderLevel GetZOrderLevel() const override;
 
-  // NativeAppWindow implementation.
-  void UpdateShape(std::unique_ptr<ShapeRects> rects) override;
-
  private:
   FRIEND_TEST_ALL_PREFIXES(ShapedAppWindowTargeterTest,
                            ResizeInsetsWithinBounds);

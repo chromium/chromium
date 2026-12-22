@@ -12,7 +12,6 @@
 #include "base/check.h"
 #include "base/notimplemented.h"
 #include "chromeos/ash/experiences/isolated_web_app/isolated_web_app_api_allowlist.h"
-#include "chromeos/ash/experiences/isolated_web_app/shaped_window_targeter.h"
 #include "chromeos/constants/chromeos_features.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/document_user_data.h"
@@ -51,15 +50,12 @@ bool ApiIsEnabledFor(content::RenderFrameHost& render_frame_host) {
   return base::FeatureList::IsEnabled(blink::features::kSetShape);
 }
 
-void SetShapeAndEventTargeter(views::Widget& widget,
-                              const std::vector<gfx::Rect>& rects) {
+void ApplyWidgetShape(views::Widget& widget,
+                      const std::vector<gfx::Rect>& rects) {
   if (rects.empty()) {
     widget.SetShape(nullptr);
-    widget.GetNativeWindow()->SetEventTargeter(nullptr);
   } else {
     widget.SetShape(std::make_unique<views::Widget::ShapeRects>(rects));
-    widget.GetNativeWindow()->SetEventTargeter(
-        std::make_unique<ShapedWindowTargeter>(rects));
   }
 }
 
@@ -196,7 +192,7 @@ void SetShapeServiceImpl::SetShape(const std::vector<gfx::Rect>& rects,
     return;
   }
 
-  SetShapeAndEventTargeter(*widget, rects);
+  ApplyWidgetShape(*widget, rects);
 
   if (rects.empty()) {
     widget_observation_.Reset();
@@ -241,7 +237,7 @@ void SetShapeServiceImpl::ResetShapeAndWidgetObservation() {
   widget_observation_.Reset();
   views::Widget* widget = GetWidget();
   if (widget && !widget->is_destroying()) {
-    SetShapeAndEventTargeter(*widget, {});
+    ApplyWidgetShape(*widget, {});
   }
 }
 
