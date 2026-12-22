@@ -32,8 +32,6 @@ source_set("util") {
     "optional_property_animator.mm",
     "page_animation_util.h",
     "page_animation_util.mm",
-    "pasteboard_util.h",
-    "pasteboard_util.mm",
     "property_animator_group.h",
     "property_animator_group.mm",
     "rtl_geometry.h",
@@ -51,14 +49,12 @@ source_set("util") {
   deps = [
     "//base",
     "//base:i18n",
-    "//components/open_from_clipboard:open_from_clipboard_impl",
     "//components/strings:components_strings_grit",
     "//ios/chrome/app:tests_hook",
     "//ios/chrome/app/strings",
     "//ios/chrome/browser/shared/public/features",
     "//ios/chrome/browser/shared/public/features:system_flags",
     "//ios/chrome/browser/shared/ui/symbols",
-    "//ios/chrome/browser/shared/ui/util/image",
     "//ios/chrome/common:timing",
     "//ios/chrome/common/ui/util",
     "//ios/chrome/common/ui/util:dynamic_type_util",
@@ -66,7 +62,6 @@ source_set("util") {
     "//ios/web/common:uikit",
     "//ios/web/public/thread",
     "//ios/web/thread",
-    "//net",
     "//ui/base",
     "//ui/gfx",
     "//url",
@@ -76,7 +71,6 @@ source_set("util") {
     "CoreGraphics.framework",
     "CoreImage.framework",
     "QuartzCore.framework",
-    "UniformTypeIdentifiers.framework",
   ]
 }
 
@@ -181,7 +175,6 @@ source_set("unit_tests") {
     "layout_guide_center_unittest.mm",
     "named_guide_unittest.mm",
     "optional_property_animator_unittest.mm",
-    "pasteboard_util_unittest.mm",
     "terms_util_unittest.mm",
     "ui_view_controller_with_display_tracing_unittest.mm",
     "uikit_ui_util_unittest.mm",
