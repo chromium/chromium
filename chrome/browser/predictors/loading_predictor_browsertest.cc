@@ -127,6 +127,29 @@ const char kHtmlSubresourcesPath[] = "/predictors/html_subresources.html";
 // bar.com.
 const char* const kHtmlSubresourcesHosts[] = {"test.com", "baz.com", "foo.com"};
 
+std::vector<PreconnectRequest> GetExpectedHtmlSubresourcesPreconnectRequests(
+    const net::EmbeddedTestServer& server,
+    const net::SchemefulSite& site) {
+  auto network_anonymization_key =
+      net::NetworkAnonymizationKey::CreateSameSite(site);
+  std::vector<PreconnectRequest> requests;
+  for (auto* const host : kHtmlSubresourcesHosts) {
+    requests.emplace_back(url::Origin::Create(server.GetURL(host, "/")), 1,
+                          network_anonymization_key);
+  }
+  // html_subresources.html loads both a credentialed script and an anonymous
+  // font from foo.com.
+  if (base::FeatureList::IsEnabled(
+          features::kLoadingPredictorPreconnectCredentialsMode) &&
+      features::kLoadingPredictorPreconnectBothCredentialModes.Get()) {
+    requests
+        .emplace_back(url::Origin::Create(server.GetURL("foo.com", "/")), 1,
+                      network_anonymization_key)
+        .allow_credentials = false;
+  }
+  return requests;
+}
+
 std::string GetPathWithPortReplacement(const std::string& path, uint16_t port) {
   std::string string_port = base::StringPrintf("%d", port);
   return net::test_server::GetFilePathWithReplacements(
@@ -844,12 +867,9 @@ IN_PROC_BROWSER_TEST_F(LoadingPredictorBrowserTest, LearnFromNavigation) {
       "test.com", GetPathWithPortReplacement(kHtmlSubresourcesPath,
                                              embedded_test_server()->port()));
   net::SchemefulSite site = net::SchemefulSite(url);
-  std::vector<PreconnectRequest> requests;
-  for (auto* const host : kHtmlSubresourcesHosts) {
-    requests.emplace_back(
-        url::Origin::Create(embedded_test_server()->GetURL(host, "/")), 1,
-        net::NetworkAnonymizationKey::CreateSameSite(site));
-  }
+  std::vector<PreconnectRequest> requests =
+      GetExpectedHtmlSubresourcesPreconnectRequests(*embedded_test_server(),
+                                                    site);
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url));
   auto prediction = GetPreconnectPrediction(url);
@@ -880,12 +900,9 @@ IN_PROC_BROWSER_TEST_F(LoadingPredictorBrowserTestLearnAllResources,
       "test.com", GetPathWithPortReplacement(kHtmlSubresourcesPath,
                                              embedded_test_server()->port()));
   net::SchemefulSite site = net::SchemefulSite(url);
-  std::vector<PreconnectRequest> requests;
-  for (auto* const host : kHtmlSubresourcesHosts) {
-    requests.emplace_back(
-        url::Origin::Create(embedded_test_server()->GetURL(host, "/")), 1,
-        net::NetworkAnonymizationKey::CreateSameSite(site));
-  }
+  std::vector<PreconnectRequest> requests =
+      GetExpectedHtmlSubresourcesPreconnectRequests(*embedded_test_server(),
+                                                    site);
 
   // When kLoadingOnlyLearnHighPriorityResources is disabled, loading data
   // collector should learn the loading of low priority resources hosted on
@@ -915,12 +932,9 @@ IN_PROC_BROWSER_TEST_F(LoadingPredictorBrowserTest,
       base::StringPrintf("/server-redirect?%s", redirect_url.spec().c_str()));
   url::Origin origin = url::Origin::Create(redirect_url);
   net::SchemefulSite site = net::SchemefulSite(origin);
-  std::vector<PreconnectRequest> expected_requests;
-  for (auto* const host : kHtmlSubresourcesHosts) {
-    expected_requests.emplace_back(
-        url::Origin::Create(embedded_test_server()->GetURL(host, "/")), 1,
-        net::NetworkAnonymizationKey::CreateSameSite(site));
-  }
+  std::vector<PreconnectRequest> expected_requests =
+      GetExpectedHtmlSubresourcesPreconnectRequests(*embedded_test_server(),
+                                                    site);
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), original_url));
   // The predictor can correctly predict hosts by |redirect_url|
