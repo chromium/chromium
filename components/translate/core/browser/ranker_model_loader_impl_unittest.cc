@@ -6,6 +6,7 @@
 
 #include <initializer_list>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "base/containers/circular_deque.h"
@@ -13,10 +14,13 @@
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"
 #include "components/translate/core/browser/ranker_model.h"
 #include "components/translate/core/browser/ranker_model.pb.h"
 #include "components/translate/core/browser/translate_ranker_model.pb.h"
+#include "crypto/hash.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -106,6 +110,10 @@ class RankerModelLoaderImplTest : public ::testing::Test {
   GURL invalid_model_url_;
   GURL failed_model_url_;
 
+  // The SHA-256 that downloaded models must match. Defaults to the hash of
+  // `remote_model_`.
+  std::string model_sha256_;
+
   // Model Data.
   RankerModel remote_model_;
   RankerModel local_model_;
@@ -170,7 +178,7 @@ bool RankerModelLoaderImplTest::DoLoaderTest(const base::FilePath& model_path,
                           base::Unretained(this)),
       base::BindRepeating(&RankerModelLoaderImplTest::OnModelAvailable,
                           base::Unretained(this)),
-      test_shared_loader_factory_, model_path, model_url,
+      test_shared_loader_factory_, model_path, model_url, model_sha256_,
       "RankerModelLoaderImplTest");
   loader->NotifyOfRankerActivity();
   task_environment_.RunUntilIdle();
@@ -180,8 +188,9 @@ bool RankerModelLoaderImplTest::DoLoaderTest(const base::FilePath& model_path,
 
 void RankerModelLoaderImplTest::InitRemoteModels() {
   InitModel(remote_model_url_, base::Time(), base::TimeDelta(), &remote_model_);
-  test_loader_factory_.AddResponse(remote_model_url_.spec(),
-                                   remote_model_.SerializeAsString());
+  const std::string remote_model_data = remote_model_.SerializeAsString();
+  model_sha256_ = base::HexEncodeLower(crypto::hash::Sha256(remote_model_data));
+  test_loader_factory_.AddResponse(remote_model_url_.spec(), remote_model_data);
   test_loader_factory_.AddResponse(invalid_model_url_.spec(),
                                    kInvalidModelData);
   test_loader_factory_.AddResponse(
@@ -260,6 +269,7 @@ TEST_F(RankerModelLoaderImplTest, NoLocalOrRemoteModel) {
 }
 
 TEST_F(RankerModelLoaderImplTest, BadLocalAndRemoteModel) {
+  model_sha256_ = base::HexEncodeLower(crypto::hash::Sha256(kInvalidModelData));
   ASSERT_TRUE(DoLoaderTest(invalid_model_path_, invalid_model_url_));
 
   EXPECT_EQ(0U, validated_models_.size());
@@ -298,6 +308,21 @@ TEST_F(RankerModelLoaderImplTest, LoadFromURLOnly) {
   ASSERT_EQ(1U, available_models_.size());
   EXPECT_TRUE(IsEquivalent(*validated_models_[0], remote_model_));
   EXPECT_TRUE(IsEquivalent(*available_models_[0], remote_model_));
+}
+
+TEST_F(RankerModelLoaderImplTest, LoadFromURLWithUnexpectedHash) {
+  // A downloaded model that doesn't match the expected hash is neither used
+  // nor cached, even if it is otherwise valid.
+  base::HistogramTester histogram_tester;
+  model_sha256_ = std::string(64, '0');
+  const base::FilePath model_path =
+      scoped_temp_dir_.GetPath().AppendASCII("new_model.bin");
+  ASSERT_TRUE(DoLoaderTest(model_path, remote_model_url_));
+  EXPECT_EQ(0U, validated_models_.size());
+  EXPECT_EQ(0U, available_models_.size());
+  EXPECT_FALSE(base::PathExists(model_path));
+  histogram_tester.ExpectBucketCount("RankerModelLoaderImplTest.Model.Status2",
+                                     RankerModelStatus::kValidationFailed, 1);
 }
 
 TEST_F(RankerModelLoaderImplTest, LoadFromExpiredFileTriggersDownload) {

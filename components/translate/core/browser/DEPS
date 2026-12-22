@@ -4,6 +4,7 @@ include_rules = [
   "+components/metrics",
   "+components/optimization_guide/core",
   "+components/optimization_guide/proto",
+  "+crypto",
   "+mojo/public/cpp",
   "+services/metrics/public",
   "+services/network/test",

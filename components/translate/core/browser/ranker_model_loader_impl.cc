@@ -4,19 +4,24 @@
 
 #include "components/translate/core/browser/ranker_model_loader_impl.h"
 
+#include <algorithm>
 #include <memory>
 #include <utility>
 
+#include "base/check.h"
+#include "base/check_op.h"
 #include "base/files/file_util.h"
 #include "base/files/important_file_writer.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/metrics/histogram.h"
 #include "base/metrics/histogram_base.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/thread_pool.h"
 #include "components/translate/core/browser/ranker_model.pb.h"
 #include "components/translate/core/browser/ranker_url_fetcher.h"
+#include "crypto/hash.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
 namespace translate {
@@ -56,6 +61,7 @@ RankerModelLoaderImpl::RankerModelLoaderImpl(
     scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
     base::FilePath model_path,
     GURL model_url,
+    std::string model_sha256,
     std::string uma_prefix)
     : background_task_runner_(base::ThreadPool::CreateSequencedTaskRunner(
           {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
@@ -65,8 +71,16 @@ RankerModelLoaderImpl::RankerModelLoaderImpl(
       url_loader_factory_(std::move(url_loader_factory)),
       model_path_(std::move(model_path)),
       model_url_(std::move(model_url)),
+      model_sha256_(std::move(model_sha256)),
       uma_prefix_(std::move(uma_prefix)),
-      url_fetcher_(std::make_unique<RankerURLFetcher>()) {}
+      url_fetcher_(std::make_unique<RankerURLFetcher>()) {
+  if (model_url_.is_valid()) {
+    DCHECK_EQ(model_sha256_.size(), 2 * crypto::hash::kSha256Size);
+    DCHECK(std::ranges::all_of(model_sha256_, [](char c) {
+      return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f');
+    }));
+  }
+}
 
 RankerModelLoaderImpl::~RankerModelLoaderImpl() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
@@ -199,6 +213,16 @@ void RankerModelLoaderImpl::OnURLFetched(bool success,
   if (!success || data.empty()) {
     DVLOG(2) << "Download from '" << model_url_ << "'' failed.";
     ReportModelStatus(RankerModelStatus::kDownloadFailed);
+    state_ = LoaderState::IDLE;
+    return;
+  }
+
+  // Only use the model if it is exactly the one this version of Chrome
+  // expects, so that changing the file on the server can't change Chrome's
+  // behavior.
+  if (base::HexEncodeLower(crypto::hash::Sha256(data)) != model_sha256_) {
+    DVLOG(2) << "Model from '" << model_url_ << "' has an unexpected hash.";
+    ReportModelStatus(RankerModelStatus::kValidationFailed);
     state_ = LoaderState::IDLE;
     return;
   }

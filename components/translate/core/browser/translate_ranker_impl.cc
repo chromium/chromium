@@ -75,18 +75,21 @@ RankerModelStatus ValidateModel(const RankerModel& model) {
 
 }  // namespace
 
+// A downloaded model is only used if its SHA-256 matches
+// kTranslateRankerModelSha256, so changing the file on the server can't change
+// Chrome's behavior. Update the URL and the hash together.
 #if BUILDFLAG(IS_ANDROID)
 const char kDefaultTranslateRankerModelURL[] =
     "https://www.gstatic.com/chrome/intelligence/assist/ranker/models/"
     "translate/android/translate_ranker_model_android_20170918.pb.bin";
-#elif defined(USE_AURA)
-const char kDefaultTranslateRankerModelURL[] =
-    "https://www.gstatic.com/chrome/intelligence/assist/ranker/models/"
-    "translate/2017/03/translate_ranker_model_20170329.pb.bin";
+const char kTranslateRankerModelSha256[] =
+    "6f1306006ac0fdf990ffd2af3cd63842ceeb969e8a0b07da296697e6150ee62a";
 #else
 const char kDefaultTranslateRankerModelURL[] =
     "https://www.gstatic.com/chrome/intelligence/assist/ranker/models/"
     "translate/2017/03/translate_ranker_model_20170329.pb.bin";
+const char kTranslateRankerModelSha256[] =
+    "f7893f511ebf4399501ec511571d37a63bbe9ae55eac8a0f88f0bd073b4b6845";
 #endif
 
 BASE_FEATURE(kTranslateRankerQuery, base::FEATURE_ENABLED_BY_DEFAULT);
@@ -154,7 +157,7 @@ TranslateRankerImpl::TranslateRankerImpl(const base::FilePath& model_path,
         base::BindRepeating(&TranslateRankerImpl::OnModelAvailable,
                             weak_ptr_factory_.GetWeakPtr()),
         TranslateDownloadManager::GetInstance()->url_loader_factory(),
-        model_path, model_url, kUmaPrefix);
+        model_path, model_url, kTranslateRankerModelSha256, kUmaPrefix);
     // Kick off the initial load from cache.
     model_loader_->NotifyOfRankerActivity();
   }
