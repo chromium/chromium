@@ -337,11 +337,8 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, InsertWindowAtIndex) {
   //
   // Create such a command.
 
-  NSScriptSuiteRegistry* registry =
-      NSScriptSuiteRegistry.sharedScriptSuiteRegistry;
   NSScriptCommandDescription* command_desc =
-      [registry commandDescriptionWithAppleEventClass:kAECoreSuite
-                                    andAppleEventCode:kAECreateElement];
+      GetCoreSuiteCommandDescription(kAECreateElement);
   NSScriptCommand* command = [command_desc createCommandInstance];
 
   // Passing `nil` (via a typed local to avoid -Wnonnull) creates an
@@ -396,15 +393,7 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, DeleteWindowScriptCommand) {
   EXPECT_NSEQ(window1, windows[0]);
   EXPECT_NSEQ(window2, windows[1]);
 
-  NSScriptClassDescription* app_class_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:cApplication];
-  ASSERT_TRUE(app_class_desc);
-  NSIndexSpecifier* window1_spec = [[NSIndexSpecifier alloc]
-      initWithContainerClassDescription:app_class_desc
-                     containerSpecifier:nil
-                                    key:AppleScript::kWindowsProperty
-                                  index:0];
+  NSIndexSpecifier* window1_spec = MakeWindowIndexSpecifier(0);
   NSAppleEventDescriptor* target_desc = window1_spec.descriptor;
   ASSERT_TRUE(target_desc);
 

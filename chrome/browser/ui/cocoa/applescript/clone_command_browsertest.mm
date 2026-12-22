@@ -78,9 +78,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateInPlace) {
 
   // Verify the SDEF metadata for `duplicate`.
   NSScriptCommandDescription* clone_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          commandDescriptionWithAppleEventClass:kAECoreSuite
-                              andAppleEventCode:kAEClone];
+      GetCoreSuiteCommandDescription(kAEClone);
   ASSERT_TRUE(clone_desc);
   EXPECT_NSEQ(@"ChromeCloneCommand", clone_desc.commandClassName);
   EXPECT_EQ(FourCharCode{keyAEInsertHere},
@@ -560,23 +558,11 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithProperties) {
   // `WithProperties`.
   {
     NSScriptObjectSpecifier* tab0_spec = MakeTabIndexSpecifier(window1, 0);
-    NSPropertySpecifier* url_of_tab0 = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:tab0_spec.keyClassDescription
-                       containerSpecifier:tab0_spec
-                                      key:kURLProperty];
-    NSPropertySpecifier* muted_of_tab0 = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:tab0_spec.keyClassDescription
-                       containerSpecifier:tab0_spec
-                                      key:kMutedProperty];
     NSScriptObjectSpecifier* tab2_spec = MakeTabIndexSpecifier(window1, 2);
-    NSPropertySpecifier* pinned_of_tab2 = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:tab2_spec.keyClassDescription
-                       containerSpecifier:tab2_spec
-                                      key:kPinnedProperty];
     NSAppleEventDescriptor* props = MakeRecordDescriptor({
-        {'URL ', url_of_tab0.descriptor},
-        {'CrMu', muted_of_tab0.descriptor},
-        {'CrPn', pinned_of_tab2.descriptor},
+        {'URL ', MakePropertySpecifier(tab0_spec, kURLProperty).descriptor},
+        {'CrMu', MakePropertySpecifier(tab0_spec, kMutedProperty).descriptor},
+        {'CrPn', MakePropertySpecifier(tab2_spec, kPinnedProperty).descriptor},
     });
 
     NSAppleEventDescriptor* list_desc = MakeDescriptorList(@[
@@ -618,9 +604,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithProperties) {
     EXPECT_EQ(count_before + 2, browser()->GetTabStripModel()->count());
 
     NSScriptCommandDescription* clone_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            commandDescriptionWithAppleEventClass:kAECoreSuite
-                                andAppleEventCode:kAEClone];
+        GetCoreSuiteCommandDescription(kAEClone);
     ASSERT_TRUE(clone_desc);
     NSScriptCommand* dict_cmd = [clone_desc createCommandInstance];
     dict_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
@@ -633,11 +617,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithProperties) {
     };
     id dict_result = [dict_cmd executeCommand];
     ASSERT_EQ(0, dict_cmd.scriptErrorNumber);
-    NSScriptObjectSpecifier* spec =
-        base::apple::ObjCCast<NSScriptObjectSpecifier>(dict_result);
-    ASSERT_TRUE(spec);
-    TabAppleScript* dict_tab = base::apple::ObjCCast<TabAppleScript>(
-        spec.objectsByEvaluatingSpecifier);
+    TabAppleScript* dict_tab = ResolveTabFromObjectSpecifier(dict_result);
     ASSERT_TRUE(dict_tab);
     EXPECT_FALSE(dict_tab.muted);
     EXPECT_FALSE(dict_tab.pinned);
@@ -766,9 +746,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateWithProperties) {
     // Programmatic `NSDictionary` with non-number value for `muted` and
     // read-only key (`@"title"`).
     NSScriptCommandDescription* clone_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            commandDescriptionWithAppleEventClass:kAECoreSuite
-                                andAppleEventCode:kAEClone];
+        GetCoreSuiteCommandDescription(kAEClone);
     ASSERT_TRUE(clone_desc);
 
     NSScriptCommand* bad_type_cmd = [clone_desc createCommandInstance];
@@ -820,9 +798,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
       [[WindowAppleScript alloc] initWithBrowser:second_browser];
 
   NSScriptCommandDescription* clone_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          commandDescriptionWithAppleEventClass:kAECoreSuite
-                              andAppleEventCode:kAEClone];
+      GetCoreSuiteCommandDescription(kAEClone);
   ASSERT_TRUE(clone_desc);
 
   auto make_url_whose = [](NSScriptObjectSpecifier* container_spec,
@@ -996,21 +972,13 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
     ASSERT_TRUE(content::NavigateToURL(
         incog_browser->GetTabStripModel()->GetActiveWebContents(), url3));
 
-    NSScriptClassDescription* app_class_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            classDescriptionWithAppleEventCode:cApplication];
-    ASSERT_TRUE(app_class_desc);
-    NSPropertySpecifier* all_windows_spec = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:app_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kWindowsProperty];
-
     const int w1_before = browser()->GetTabStripModel()->count();
     const int w2_before = second_browser->GetTabStripModel()->count();
     const int incog_before = incog_browser->GetTabStripModel()->count();
 
     NSScriptCommand* all_cmd = [clone_desc createCommandInstance];
-    all_cmd.receiversSpecifier = make_url_whose(all_windows_spec, url3);
+    all_cmd.receiversSpecifier =
+        make_url_whose(MakeAllWindowsSpecifier(), url3);
     id all_result = [all_cmd executeCommand];
     ASSERT_EQ(0, all_cmd.scriptErrorNumber);
     NSArray* all_specs = base::apple::ObjCCast<NSArray>(all_result);
@@ -1036,9 +1004,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
     };
     id before_res = [before_cmd executeCommand];
     ASSERT_EQ(0, before_cmd.scriptErrorNumber);
-    TabAppleScript* before_tab = base::apple::ObjCCast<TabAppleScript>(
-        base::apple::ObjCCast<NSScriptObjectSpecifier>(before_res)
-            .objectsByEvaluatingSpecifier);
+    TabAppleScript* before_tab = ResolveTabFromObjectSpecifier(before_res);
     ASSERT_TRUE(before_tab);
     EXPECT_EQ(before_tab.webContents,
               second_browser->GetTabStripModel()->GetWebContentsAt(1));
@@ -1052,9 +1018,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest, DuplicateMultipleTabs) {
     };
     id after_res = [after_cmd executeCommand];
     ASSERT_EQ(0, after_cmd.scriptErrorNumber);
-    TabAppleScript* after_tab = base::apple::ObjCCast<TabAppleScript>(
-        base::apple::ObjCCast<NSScriptObjectSpecifier>(after_res)
-            .objectsByEvaluatingSpecifier);
+    TabAppleScript* after_tab = ResolveTabFromObjectSpecifier(after_res);
     ASSERT_TRUE(after_tab);
     EXPECT_EQ(after_tab.webContents,
               second_browser->GetTabStripModel()->GetWebContentsAt(3));
@@ -1441,25 +1405,14 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
         MakeInsertionLocationDescriptor(window2.objectSpecifier, kAEBefore));
     EXPECT_EQ(NSArgumentsWrongScriptError, result.error_number);
 
-    NSScriptClassDescription* app_class_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            classDescriptionWithAppleEventCode:cApplication];
-    ASSERT_TRUE(app_class_desc);
-    NSIndexSpecifier* missing_window_spec = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:app_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kWindowsProperty
-                                    index:98];
     result = ExecuteCloneEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
-                               missing_window_spec.descriptor);
+                               MakeWindowIndexSpecifier(98).descriptor);
     EXPECT_NE(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{win1_tab1, win1_tab2}),
               GetTabWebContentsOrder(browser()));
 
     NSScriptCommandDescription* clone_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            commandDescriptionWithAppleEventClass:kAECoreSuite
-                                andAppleEventCode:kAEClone];
+        GetCoreSuiteCommandDescription(kAEClone);
     ASSERT_TRUE(clone_desc);
     NSScriptCommand* pre_errored_cmd = [clone_desc createCommandInstance];
     pre_errored_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
@@ -1499,9 +1452,7 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
     EXPECT_EQ(NSArgumentsWrongScriptError, result.error_number);
 
     NSScriptCommandDescription* clone_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            commandDescriptionWithAppleEventClass:kAECoreSuite
-                                andAppleEventCode:kAEClone];
+        GetCoreSuiteCommandDescription(kAEClone);
     ASSERT_TRUE(clone_desc);
 
     id deep_tab_array = MakeTabIndexSpecifier(window1, 0);
@@ -1589,13 +1540,9 @@ IN_PROC_BROWSER_TEST_F(CloneCommandAppleScriptTest,
   ASSERT_TRUE(content::WaitForLoadStop(tab_b));
 
   NSScriptCommandDescription* clone_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          commandDescriptionWithAppleEventClass:kAECoreSuite
-                              andAppleEventCode:kAEClone];
+      GetCoreSuiteCommandDescription(kAEClone);
   ASSERT_TRUE(clone_desc);
-  NSScriptClassDescription* app_class_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:cApplication];
+  NSScriptClassDescription* app_class_desc = GetClassDescription(cApplication);
   ASSERT_TRUE(app_class_desc);
 
   WindowAppleScript* window1 =

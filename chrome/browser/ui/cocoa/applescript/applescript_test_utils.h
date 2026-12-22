@@ -46,6 +46,13 @@ struct AppleEventResult {
 // do end-to-end testing. Returns true iff the suite was successfully loaded.
 bool EnsureAppleScriptSuiteLoaded();
 
+// Returns the `NSScriptCommandDescription` for `event_id` in `kAECoreSuite`.
+NSScriptCommandDescription* GetCoreSuiteCommandDescription(AEEventID event_id);
+
+// Returns the `NSScriptClassDescription` for `apple_event_code` from the shared
+// script suite registry.
+NSScriptClassDescription* GetClassDescription(FourCharCode apple_event_code);
+
 // Dispatches a raw Apple event to the current process and unpacks the reply's
 // direct object descriptor and error details.
 AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event);
@@ -69,6 +76,11 @@ NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
     NSScriptObjectSpecifier* object_specifier,
     OSType position);
 
+// Evaluates an `NSScriptObjectSpecifier` (e.g. returned from an
+// `NSScriptCommand`), returning nil if `object` is not a specifier evaluating
+// to `TabAppleScript`.
+TabAppleScript* ResolveTabFromObjectSpecifier(id object);
+
 // Evaluates a single-tab object specifier descriptor, returning nil if it is
 // not a `TabAppleScript` specifier.
 TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc);
@@ -77,6 +89,19 @@ TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc);
 // if any element is not a `TabAppleScript`.
 NSArray<TabAppleScript*>* ResolveTabListFromDescriptor(
     NSAppleEventDescriptor* desc);
+
+// Creates an `NSPropertySpecifier` for `<key> of <container_spec>`.
+NSPropertySpecifier* MakePropertySpecifier(
+    NSScriptObjectSpecifier* container_spec,
+    NSString* key);
+
+// Creates an `NSPropertySpecifier` for `windows` (`every window`) on the
+// application object.
+NSPropertySpecifier* MakeAllWindowsSpecifier();
+
+// Creates an `NSIndexSpecifier` for `window <index + 1>` on the application
+// object.
+NSIndexSpecifier* MakeWindowIndexSpecifier(NSInteger index);
 
 // Creates an `NSIndexSpecifier` for `tab <index + 1> of <window>`.
 NSIndexSpecifier* MakeTabIndexSpecifier(WindowAppleScript* window,

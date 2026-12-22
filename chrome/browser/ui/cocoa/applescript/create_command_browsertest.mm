@@ -82,9 +82,7 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
   ASSERT_TRUE(EnsureAppleScriptSuiteLoaded());
 
   NSScriptCommandDescription* command_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          commandDescriptionWithAppleEventClass:kAECoreSuite
-                              andAppleEventCode:kAECreateElement];
+      GetCoreSuiteCommandDescription(kAECreateElement);
   ASSERT_TRUE(command_desc);
 
   ProfileManager* profile_manager = g_browser_process->profile_manager();
@@ -253,13 +251,8 @@ IN_PROC_BROWSER_TEST_F(ChromeCreateCommandTest,
         initWithProfilePathForTesting:unloaded_path3];
     NSScriptObjectSpecifier* profile_specifier = unloaded_as3.objectSpecifier;
     ASSERT_TRUE(profile_specifier);
-    NSScriptClassDescription* profile_class_desc =
-        profile_specifier.keyClassDescription;
-    ASSERT_TRUE(profile_class_desc);
-    NSPropertySpecifier* windows_specifier = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:profile_class_desc
-                       containerSpecifier:profile_specifier
-                                      key:AppleScript::kWindowsProperty];
+    NSPropertySpecifier* windows_specifier =
+        MakePropertySpecifier(profile_specifier, AppleScript::kWindowsProperty);
     NSPositionalSpecifier* location =
         [[NSPositionalSpecifier alloc] initWithPosition:NSPositionEnd
                                         objectSpecifier:windows_specifier];

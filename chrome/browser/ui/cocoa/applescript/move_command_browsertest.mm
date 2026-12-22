@@ -71,9 +71,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveWithinWindow) {
 
   // Verify the SDEF metadata for `move`.
   NSScriptCommandDescription* move_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          commandDescriptionWithAppleEventClass:kAECoreSuite
-                              andAppleEventCode:kAEMove];
+      GetCoreSuiteCommandDescription(kAEMove);
   ASSERT_TRUE(move_desc);
   EXPECT_NSEQ(@"ChromeMoveCommand", move_desc.commandClassName);
   EXPECT_EQ(FourCharCode{keyAEInsertHere},
@@ -576,9 +574,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
   }
 
   NSScriptCommandDescription* move_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          commandDescriptionWithAppleEventClass:kAECoreSuite
-                              andAppleEventCode:kAEMove];
+      GetCoreSuiteCommandDescription(kAEMove);
   ASSERT_TRUE(move_desc);
 
   // Empty direct-parameter lists (`{}` via Apple Event and nested `@[@[], @[]]`
@@ -650,11 +646,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
     EXPECT_EQ(0, cmd.scriptErrorNumber);
     NSArray* moved_specs = base::apple::ObjCCast<NSArray>(result);
     ASSERT_EQ(1u, moved_specs.count);
-    NSScriptObjectSpecifier* spec =
-        base::apple::ObjCCast<NSScriptObjectSpecifier>(moved_specs[0]);
-    ASSERT_TRUE(spec);
-    TabAppleScript* moved_tab = base::apple::ObjCCast<TabAppleScript>(
-        spec.objectsByEvaluatingSpecifier);
+    TabAppleScript* moved_tab = ResolveTabFromObjectSpecifier(moved_specs[0]);
     ASSERT_TRUE(moved_tab);
     EXPECT_EQ(tab_b, moved_tab.webContents);
     EXPECT_NSEQ(window2, moved_tab.window);
@@ -667,22 +659,13 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveMultipleTabs) {
   // Cross-window `every tab of every window whose URL is url1` moved to
   // beginning of window2 pulls [C, A] from window1 and keeps E from window2.
   {
-    NSScriptClassDescription* app_class_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            classDescriptionWithAppleEventCode:cApplication];
-    ASSERT_TRUE(app_class_desc);
-    NSPropertySpecifier* all_windows_spec = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:app_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kWindowsProperty];
-
     // Add an extra tab to window1 so window1 stays open during teardown.
     content::WebContents* tab_keep = chrome::AddSelectedTabWithURL(
         browser(), url2, ui::PAGE_TRANSITION_TYPED);
     ASSERT_TRUE(content::WaitForLoadStop(tab_keep));
 
     NSScriptCommand* cmd = [move_desc createCommandInstance];
-    cmd.receiversSpecifier = make_url_whose(all_windows_spec, url1);
+    cmd.receiversSpecifier = make_url_whose(MakeAllWindowsSpecifier(), url1);
     cmd.arguments = @{
       kToLocationArgument : [[NSPositionalSpecifier alloc]
           initWithPosition:NSPositionBeginning
@@ -1082,17 +1065,8 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     EXPECT_NE(0, result.error_number);
 
     // Out-of-bounds bare `window` destination fails cleanly.
-    NSScriptClassDescription* app_class_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            classDescriptionWithAppleEventCode:cApplication];
-    ASSERT_TRUE(app_class_desc);
-    NSIndexSpecifier* missing_window_spec = [[NSIndexSpecifier alloc]
-        initWithContainerClassDescription:app_class_desc
-                       containerSpecifier:nil
-                                      key:AppleScript::kWindowsProperty
-                                    index:98];
     result = ExecuteMoveEvent(MakeTabIndexSpecifier(window1, 0).descriptor,
-                              missing_window_spec.descriptor);
+                              MakeWindowIndexSpecifier(98).descriptor);
     EXPECT_NE(0, result.error_number);
     EXPECT_EQ((std::vector<content::WebContents*>{win1_tab1, win1_tab2}),
               GetTabWebContentsOrder(browser()));
@@ -1101,9 +1075,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
     // preserved instead of being overwritten with
     // `NSRequiredArgumentsMissingScriptError`.
     NSScriptCommandDescription* move_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            commandDescriptionWithAppleEventClass:kAECoreSuite
-                                andAppleEventCode:kAEMove];
+        GetCoreSuiteCommandDescription(kAEMove);
     ASSERT_TRUE(move_desc);
     NSScriptCommand* pre_errored_cmd = [move_desc createCommandInstance];
     pre_errored_cmd.receiversSpecifier = MakeTabIndexSpecifier(window1, 0);
@@ -1148,9 +1120,7 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest, MoveErrorsAndBoundaries) {
 
     // Deeply nested `NSArray`s exceeding the recursion bound fail cleanly.
     NSScriptCommandDescription* move_desc =
-        [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-            commandDescriptionWithAppleEventClass:kAECoreSuite
-                                andAppleEventCode:kAEMove];
+        GetCoreSuiteCommandDescription(kAEMove);
     ASSERT_TRUE(move_desc);
 
     id deep_tab_array = MakeTabIndexSpecifier(window1, 0);
@@ -1227,13 +1197,9 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
   ASSERT_TRUE(content::WaitForLoadStop(tab_b));
 
   NSScriptCommandDescription* move_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          commandDescriptionWithAppleEventClass:kAECoreSuite
-                              andAppleEventCode:kAEMove];
+      GetCoreSuiteCommandDescription(kAEMove);
   ASSERT_TRUE(move_desc);
-  NSScriptClassDescription* app_class_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:cApplication];
+  NSScriptClassDescription* app_class_desc = GetClassDescription(cApplication);
   ASSERT_TRUE(app_class_desc);
 
   WindowAppleScript* window1 =
@@ -1268,12 +1234,8 @@ IN_PROC_BROWSER_TEST_F(MoveCommandAppleScriptTest,
                                       key:AppleScript::kBookmarkFoldersProperty
                                     index:0];
 
-    NSScriptObjectSpecifier* other_spec = other_bookmarks.objectSpecifier;
-    NSPropertySpecifier* other_folders_spec = [[NSPropertySpecifier alloc]
-        initWithContainerClassDescription:other_spec.keyClassDescription
-                       containerSpecifier:other_spec
-                                      key:AppleScript::
-                                              kBookmarkFoldersProperty];
+    NSPropertySpecifier* other_folders_spec = MakePropertySpecifier(
+        other_bookmarks.objectSpecifier, AppleScript::kBookmarkFoldersProperty);
 
     MoveEventResult result = ExecuteMoveEvent(
         source_folder_spec.descriptor,

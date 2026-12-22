@@ -174,6 +174,17 @@ bool EnsureAppleScriptSuiteLoaded() {
   return [registry classDescriptionWithAppleEventCode:kTabClassCode] != nil;
 }
 
+NSScriptCommandDescription* GetCoreSuiteCommandDescription(AEEventID event_id) {
+  return [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+      commandDescriptionWithAppleEventClass:kAECoreSuite
+                          andAppleEventCode:event_id];
+}
+
+NSScriptClassDescription* GetClassDescription(FourCharCode apple_event_code) {
+  return [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
+      classDescriptionWithAppleEventCode:apple_event_code];
+}
+
 AppleEventResult DispatchAppleEventWithResult(NSAppleEventDescriptor* event) {
   AppleEventResult result;
   NSAppleEventDescriptor* reply = DispatchAppleEvent(event);
@@ -227,17 +238,22 @@ NSAppleEventDescriptor* MakeInsertionLocationDescriptor(
   }) coerceToDescriptorType:typeInsertionLoc];
 }
 
-TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc) {
-  if (!desc || desc.descriptorType != typeObjectSpecifier) {
-    return nil;
-  }
+TabAppleScript* ResolveTabFromObjectSpecifier(id object) {
   NSScriptObjectSpecifier* spec =
-      [NSScriptObjectSpecifier objectSpecifierWithDescriptor:desc];
+      base::apple::ObjCCast<NSScriptObjectSpecifier>(object);
   if (!spec) {
     return nil;
   }
   return base::apple::ObjCCast<TabAppleScript>(
       spec.objectsByEvaluatingSpecifier);
+}
+
+TabAppleScript* ResolveTabFromDescriptor(NSAppleEventDescriptor* desc) {
+  if (!desc || desc.descriptorType != typeObjectSpecifier) {
+    return nil;
+  }
+  return ResolveTabFromObjectSpecifier(
+      [NSScriptObjectSpecifier objectSpecifierWithDescriptor:desc]);
 }
 
 NSArray<TabAppleScript*>* ResolveTabListFromDescriptor(
@@ -257,6 +273,30 @@ NSArray<TabAppleScript*>* ResolveTabListFromDescriptor(
   return tabs;
 }
 
+NSPropertySpecifier* MakePropertySpecifier(
+    NSScriptObjectSpecifier* container_spec,
+    NSString* key) {
+  return [[NSPropertySpecifier alloc]
+      initWithContainerClassDescription:container_spec.keyClassDescription
+                     containerSpecifier:container_spec
+                                    key:key];
+}
+
+NSPropertySpecifier* MakeAllWindowsSpecifier() {
+  return [[NSPropertySpecifier alloc]
+      initWithContainerClassDescription:GetClassDescription(cApplication)
+                     containerSpecifier:nil
+                                    key:AppleScript::kWindowsProperty];
+}
+
+NSIndexSpecifier* MakeWindowIndexSpecifier(NSInteger index) {
+  return [[NSIndexSpecifier alloc]
+      initWithContainerClassDescription:GetClassDescription(cApplication)
+                     containerSpecifier:nil
+                                    key:AppleScript::kWindowsProperty
+                                  index:index];
+}
+
 NSIndexSpecifier* MakeTabIndexSpecifier(WindowAppleScript* window,
                                         NSInteger index) {
   NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
@@ -268,19 +308,13 @@ NSIndexSpecifier* MakeTabIndexSpecifier(WindowAppleScript* window,
 }
 
 NSPropertySpecifier* MakeTabsPropertySpecifier(WindowAppleScript* window) {
-  NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
-  return [[NSPropertySpecifier alloc]
-      initWithContainerClassDescription:window_spec.keyClassDescription
-                     containerSpecifier:window_spec
-                                    key:AppleScript::kTabsProperty];
+  return MakePropertySpecifier(window.objectSpecifier,
+                               AppleScript::kTabsProperty);
 }
 
 NSPropertySpecifier* MakeActiveTabSpecifier(WindowAppleScript* window) {
-  NSScriptObjectSpecifier* window_spec = window.objectSpecifier;
-  return [[NSPropertySpecifier alloc]
-      initWithContainerClassDescription:window_spec.keyClassDescription
-                     containerSpecifier:window_spec
-                                    key:AppleScript::kActiveTabProperty];
+  return MakePropertySpecifier(window.objectSpecifier,
+                               AppleScript::kActiveTabProperty);
 }
 
 NSRangeSpecifier* MakeTabRangeSpecifier(WindowAppleScript* window,
@@ -312,9 +346,7 @@ NSWhoseSpecifier* MakeTabsWhosePropertyEqualsSpecifier(
     NSScriptObjectSpecifier* container_spec,
     NSString* key,
     id value) {
-  NSScriptClassDescription* tab_class_desc =
-      [NSScriptSuiteRegistry.sharedScriptSuiteRegistry
-          classDescriptionWithAppleEventCode:kTabClassCode];
+  NSScriptClassDescription* tab_class_desc = GetClassDescription(kTabClassCode);
   NSPropertySpecifier* prop_spec = [[NSPropertySpecifier alloc]
       initWithContainerClassDescription:tab_class_desc
                      containerSpecifier:nil
