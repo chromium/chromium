@@ -369,9 +369,6 @@ const char kHardwareVideoDevicePath[] = "hardware-video-device-path";
 
 namespace media {
 
-// Whether we should allow color space changes to flush AcceleratedVideoDecoder.
-BASE_FEATURE(kAVDColorSpaceChanges, base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables flash to be ducked by audio focus. This is enabled on Chrome OS which
 // has audio focus enabled.
 BASE_FEATURE(kAudioFocusDuckFlash,

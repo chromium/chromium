@@ -11,7 +11,6 @@
 #include "base/notreached.h"
 #include "media/base/agtm.h"
 #include "media/base/limits.h"
-#include "media/base/media_switches.h"
 #include "media/base/video_types.h"
 #include "media/parsers/h26x_parser.h"
 #include "third_party/abseil-cpp/absl/functional/overload.h"
@@ -715,11 +714,8 @@ bool H265Decoder::ProcessPPS(int pps_id, bool* need_new_buffers) {
     new_color_space = VideoColorSpace::REC709();
   }
 
-  bool is_color_space_change = false;
-  if (base::FeatureList::IsEnabled(kAVDColorSpaceChanges)) {
-    is_color_space_change = new_color_space.IsSpecified() &&
-                            new_color_space != picture_color_space_;
-  }
+  const bool is_color_space_change =
+      new_color_space.IsSpecified() && new_color_space != picture_color_space_;
 
   bool is_config_change = false;
   if (parser_.validate_extended_bitstream()) {

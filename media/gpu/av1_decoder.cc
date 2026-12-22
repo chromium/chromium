@@ -12,7 +12,6 @@
 #include "base/memory/ptr_util.h"
 #include "media/base/agtm.h"
 #include "media/base/limits.h"
-#include "media/base/media_switches.h"
 #include "media/gpu/av1_picture.h"
 #include "media/parsers/av1_svc_utils.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
@@ -424,11 +423,9 @@ AcceleratedVideoDecoder::DecodeResult AV1Decoder::DecodeInternal() {
           new_color_space = container_color_space_;
         }
 
-        bool is_color_space_change = false;
-        if (base::FeatureList::IsEnabled(kAVDColorSpaceChanges)) {
-          is_color_space_change = new_color_space.IsSpecified() &&
-                                  new_color_space != picture_color_space_;
-        }
+        const bool is_color_space_change =
+            new_color_space.IsSpecified() &&
+            new_color_space != picture_color_space_;
 
         const bool structural_change =
             current_sequence_header_ &&

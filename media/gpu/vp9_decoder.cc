@@ -6,13 +6,11 @@
 
 #include <memory>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "build/build_config.h"
 #include "media/base/limit_checks.h"
 #include "media/base/limits.h"
-#include "media/base/media_switches.h"
 #include "media/base/platform_features.h"
 #include "media/gpu/vp9_decoder.h"
 
@@ -309,11 +307,8 @@ VP9Decoder::DecodeResult VP9Decoder::Decode() {
       return kDecodeError;
     }
 
-    bool is_color_space_change = false;
-    if (base::FeatureList::IsEnabled(kAVDColorSpaceChanges)) {
-      is_color_space_change = new_color_space.IsSpecified() &&
-                              new_color_space != picture_color_space_;
-    }
+    const bool is_color_space_change = new_color_space.IsSpecified() &&
+                                       new_color_space != picture_color_space_;
 
     const bool is_pic_size_different = new_pic_size != pic_size_;
     const bool is_pic_size_larger = new_pic_size.width() > pic_size_.width() ||

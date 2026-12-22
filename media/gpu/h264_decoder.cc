@@ -1319,11 +1319,8 @@ bool H264Decoder::ProcessPPSAndSPS(int pps_id, bool* need_new_buffers) {
     new_color_space = VideoColorSpace::REC709();
   }
 
-  bool is_color_space_change = false;
-  if (base::FeatureList::IsEnabled(kAVDColorSpaceChanges)) {
-    is_color_space_change = new_color_space.IsSpecified() &&
-                            new_color_space != picture_color_space_;
-  }
+  const bool is_color_space_change =
+      new_color_space.IsSpecified() && new_color_space != picture_color_space_;
 
   if (pic_size_ != new_pic_size || dpb_.max_num_pics() != max_dpb_size ||
       profile_ != new_profile || bit_depth_ != new_bit_depth ||

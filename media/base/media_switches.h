@@ -137,7 +137,6 @@ class AudioParameters;
 // All features in alphabetical order. The features should be documented
 // alongside the definition of their values in the .cc file.
 
-MEDIA_EXPORT BASE_DECLARE_FEATURE(kAVDColorSpaceChanges);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kAudioFocusDuckFlash);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kAudioRendererMixerImmediatePause);
 MEDIA_EXPORT extern const base::FeatureParam<base::TimeDelta>
