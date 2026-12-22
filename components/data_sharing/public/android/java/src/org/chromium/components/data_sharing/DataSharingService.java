@@ -7,10 +7,7 @@ package org.chromium.components.data_sharing;
 import org.chromium.base.Callback;
 import org.chromium.base.UserDataHost;
 import org.chromium.build.annotations.NullMarked;
-import org.chromium.build.annotations.Nullable;
 import org.chromium.url.GURL;
-
-import java.util.List;
 
 /**
  * DataSharingService is the core class for managing data sharing. It represents a native
@@ -33,26 +30,6 @@ public interface DataSharingService {
         public GroupDataOrFailureOutcome(
                 GroupData groupData, @PeopleGroupActionFailure int actionFailure) {
             this.groupData = groupData;
-            this.actionFailure = actionFailure;
-        }
-    }
-
-    /** Result that contains a set of groups and an outcome of the action that was requested. */
-    class GroupsDataSetOrFailureOutcome {
-        /**
-         * The list of groups requested.
-         *
-         * <p>The list if null if the request failed. Group IDs cannot be repeated in the list.
-         */
-        public final @Nullable List<GroupData> groupDataSet;
-
-        /** Result of the action */
-        public final @PeopleGroupActionFailure int actionFailure;
-
-        public GroupsDataSetOrFailureOutcome(
-                @Nullable List<GroupData> groupDataSet,
-                @PeopleGroupActionFailure int actionFailure) {
-            this.groupDataSet = groupDataSet;
             this.actionFailure = actionFailure;
         }
     }

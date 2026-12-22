@@ -24,7 +24,6 @@
 using base::android::ConvertUTF8ToJavaString;
 using base::android::ToJavaByteArray;
 using jni_zero::AttachCurrentThread;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {
 
@@ -60,12 +59,6 @@ void DataSharingSDKDelegateAndroid::LazyInitializeIfNeeded() {
   // generated mirror types are flat.
   java_obj_->initialize(
       env, network_loader_->GetJavaObject().As<JDataSharingNetworkLoader>());
-}
-
-ScopedJavaLocalRef<JDataSharingSDKDelegateBridge>
-DataSharingSDKDelegateAndroid::GetJavaObject() {
-  LazyInitializeIfNeeded();
-  return ScopedJavaLocalRef<JDataSharingSDKDelegateBridge>(java_obj_);
 }
 
 void DataSharingSDKDelegateAndroid::Initialize(

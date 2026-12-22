@@ -63,24 +63,6 @@ ScopedJavaLocalRef<JGroupData> CreateJavaGroupData(
       ConvertUTF8ToJavaString(env, group_data.group_token.access_token));
 }
 
-ScopedJavaLocalRef<JArray<JGroupData>> CreateGroupedDataArray(
-    JNIEnv* env,
-    const std::set<GroupData>& groups) {
-  std::vector<ScopedJavaLocalRef<JGroupData>> j_groups_data;
-  for (const GroupData& group : groups) {
-    j_groups_data.push_back(CreateJavaGroupData(env, group));
-  }
-
-  ScopedJavaLocalRef<JArray<JGroupData>> j_group_array;
-  if (!j_groups_data.empty()) {
-    j_group_array = jni_zero::NewArray(
-        env, j_groups_data,
-        org_chromium_components_data_1sharing_GroupData_clazz(env));
-  }
-
-  return j_group_array;
-}
-
 ScopedJavaLocalRef<JSharedTabGroupPreview> CreateJavaSharedTabGroupPreview(
     JNIEnv* env,
     const SharedTabGroupPreview& preview) {

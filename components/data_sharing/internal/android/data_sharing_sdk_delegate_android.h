@@ -17,7 +17,6 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 using jni_zero::ScopedJavaGlobalRef;
-using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {
 class DataSharingNetworkLoaderAndroid;
@@ -56,9 +55,6 @@ class DataSharingSDKDelegateAndroid : public DataSharingSDKDelegate {
   DataSharingSDKDelegateAndroid(DataSharingSDKDelegateAndroid&&) = delete;
   DataSharingSDKDelegateAndroid& operator=(DataSharingSDKDelegateAndroid&&) =
       delete;
-
-  // Gets the java side object.
-  ScopedJavaLocalRef<JDataSharingSDKDelegateBridge> GetJavaObject();
 
   // DataSharingSDKDelegate implementation.
   void Initialize(

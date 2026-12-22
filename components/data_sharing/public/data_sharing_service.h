@@ -117,8 +117,6 @@ class DataSharingService : public KeyedService, public base::SupportsUserData {
 
   using GroupDataOrFailureOutcome =
       base::expected<GroupData, PeopleGroupActionFailure>;
-  using GroupsDataSetOrFailureOutcome =
-      base::expected<std::set<GroupData>, PeopleGroupActionFailure>;
   using SharedDataPreviewOrFailureOutcome =
       base::expected<SharedDataPreview, DataPreviewActionFailure>;
 

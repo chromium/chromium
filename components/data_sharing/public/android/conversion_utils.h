@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_DATA_SHARING_PUBLIC_ANDROID_CONVERSION_UTILS_H_
 #define COMPONENTS_DATA_SHARING_PUBLIC_ANDROID_CONVERSION_UTILS_H_
 
-#include <set>
-
 #include "components/data_sharing/public/data_sharing_network_loader.h"
 #include "components/data_sharing/public/group_data.h"
 #include "components/data_sharing/public/jni_headers/DataSharingNetworkResult_shared_jni.h"
@@ -32,10 +30,6 @@ jni_zero::ScopedJavaLocalRef<JGroupToken> CreateJavaGroupToken(
 jni_zero::ScopedJavaLocalRef<JGroupData> CreateJavaGroupData(
     JNIEnv* env,
     const GroupData& group_data);
-
-jni_zero::ScopedJavaLocalRef<JArray<JGroupData>> CreateGroupedDataArray(
-    JNIEnv* env,
-    const std::set<GroupData>& data);
 
 // Creates an object of
 // org.chromium.components.data_sharing.SharedTabGroupPreview.

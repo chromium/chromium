@@ -28,14 +28,6 @@ class DataSharingConversionBridge {
       JNIEnv* env,
       const DataSharingService::GroupDataOrFailureOutcome& data);
 
-  // Creates an object of
-  // org.chromium.components.data_sharing.DataSharingService.
-  //   GroupsDataSetOrFailureOutcome.
-  static ScopedJavaLocalRef<JDataSharingService_GroupsDataSetOrFailureOutcome>
-  CreateGroupDataSetOrFailureOutcome(
-      JNIEnv* env,
-      const DataSharingService::GroupsDataSetOrFailureOutcome& data);
-
   // Creates an Integer object that identifies the generated enum
   // PeopleGroupActionOutcome. The object is useful since Java Callback does not
   // support primitive type int.

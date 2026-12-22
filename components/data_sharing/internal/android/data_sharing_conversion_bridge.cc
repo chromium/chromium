@@ -37,24 +37,6 @@ DataSharingConversionBridge::CreateGroupDataOrFailureOutcome(
 }
 
 // static
-ScopedJavaLocalRef<JDataSharingService_GroupsDataSetOrFailureOutcome>
-DataSharingConversionBridge::CreateGroupDataSetOrFailureOutcome(
-    JNIEnv* env,
-    const DataSharingService::GroupsDataSetOrFailureOutcome& data) {
-  DataSharingService::PeopleGroupActionFailure failure =
-      DataSharingService::PeopleGroupActionFailure::kUnknown;
-
-  ScopedJavaLocalRef<JArray<JGroupData>> j_group_array;
-  if (data.has_value()) {
-    j_group_array = conversion::CreateGroupedDataArray(env, data.value());
-  } else {
-    failure = data.error();
-  }
-  return DataSharingConversionBridgeJni::createGroupDataSetOrFailureOutcome(
-      env, j_group_array, static_cast<int>(failure));
-}
-
-// static
 ScopedJavaLocalRef<JInteger>
 DataSharingConversionBridge::CreatePeopleGroupActionOutcome(JNIEnv* env,
                                                             int value) {
