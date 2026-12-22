@@ -90,6 +90,11 @@ void AboutUIHTMLSource::StartDataRequest(
     // Note: On other platforms, this is implemented in //content. If there is
     // ever a need for embedders other than //ios/chrome to use
     // chrome://histograms, this code could likely be moved to //ios/web.
+    response.append(
+        "<!DOCTYPE HTML>\n<html>\n<head>\n"
+        "<meta charset=\"utf-8\">\n"
+        "<title>Histograms</title>\n"
+        "</head>\n<body>\n");
     for (base::HistogramBase* histogram : base::StatisticsRecorder::Sort(
              base::StatisticsRecorder::GetHistograms())) {
       if (!histogram->histogram_name().contains(path)) {
@@ -107,6 +112,7 @@ void AboutUIHTMLSource::StartDataRequest(
       response.append("</PRE>");
       response.append("<br><hr><br>");
     }
+    response.append("</body>\n</html>\n");
   }
   // keep-sorted end
 
