@@ -129,7 +129,11 @@ CONTENT_EXPORT
 // Methods previously marked as private.
 - (instancetype)
       initWithHost:(remote_cocoa::mojom::RenderWidgetHostNSViewHost*)host
-    withHostHelper:(remote_cocoa::RenderWidgetHostNSViewHostHelper*)hostHelper;
+    withHostHelper:(remote_cocoa::RenderWidgetHostNSViewHostHelper*)hostHelper
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame
+                     tracking:(BOOL)tracking NS_UNAVAILABLE;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (void)setResponderDelegate:
     (NSObject<RenderWidgetHostViewMacDelegate>*)delegate;
 - (void)processedGestureScrollEvent:(const blink::WebGestureEvent&)event

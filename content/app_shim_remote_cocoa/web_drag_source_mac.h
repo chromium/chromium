@@ -37,7 +37,8 @@ CONTENT_EXPORT
                documentToken:(const blink::DocumentToken&)documentToken
                 sourceOrigin:(const url::Origin&)sourceOrigin
                     dropData:(const content::DropData&)dropData
-                isPrivileged:(BOOL)privileged;
+                isPrivileged:(BOOL)privileged NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Call when the WebContents is gone.
 - (void)webContentsIsGone;

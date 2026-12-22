@@ -22,7 +22,8 @@ CONTENT_EXPORT
 
 - (id)initWithItems:(const std::vector<blink::mojom::MenuItemPtr>&)items
            fontSize:(CGFloat)fontSize
-       rightAligned:(BOOL)rightAligned;
+       rightAligned:(BOOL)rightAligned NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // If the menu has been run, and an item was selected, has the index of the
 // selected menu item. If the menu has not yet been run, or if the menu was run

@@ -5,6 +5,8 @@
 #ifndef CONTENT_APP_SHIM_REMOTE_COCOA_WEB_CONTENTS_VIEW_COCOA_H_
 #define CONTENT_APP_SHIM_REMOTE_COCOA_WEB_CONTENTS_VIEW_COCOA_H_
 
+#import <Foundation/Foundation.h>
+
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "content/common/content_export.h"
@@ -43,7 +45,11 @@ CONTENT_EXPORT
 
 // Private interface.
 // TODO(ccameron): Document these functions.
-- (instancetype)initWithViewsHostableView:(ui::ViewsHostableView*)v;
+- (instancetype)initWithViewsHostableView:(ui::ViewsHostableView*)v
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame
+                     tracking:(BOOL)tracking NS_UNAVAILABLE;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (void)registerDragTypes;
 - (void)startDragWithDropData:(const content::DropData&)dropData
               renderProcessId:(content::ChildProcessId)renderProcessId

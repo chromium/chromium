@@ -7,6 +7,7 @@
 #include <AppKit/AppKit.h>
 #include <Carbon/Carbon.h>  // for <HIToolbox/Events.h>, TSMGetActiveDocument
 #include <CoreGraphics/CoreGraphics.h>
+#import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 #include <unistd.h>
 
@@ -221,7 +222,9 @@ void ExtractUnderlines(NSAttributedString* string,
 // Guards NSPopoverTouchBarItem's character picker button against a HIToolbox
 // null-deref crash when no NSTextInputContext or TSM document is active.
 @interface CharacterPickerTouchBarItemTarget : NSObject
-- (instancetype)initWithPopoverItem:(NSPopoverTouchBarItem*)item;
+- (instancetype)initWithPopoverItem:(NSPopoverTouchBarItem*)item
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)showCharacterPicker:(id)sender;
 @end
 
@@ -351,7 +354,10 @@ gfx::PointF GetSanitizedFlippedPoint(NSPoint point, CGFloat height) {
 // -sendEvent: or the responder chain.
 @interface RenderWidgetHostDirectTouchGestureRecognizer
     : NSGestureRecognizer <NSGestureRecognizerDelegate>
-- (instancetype)initWithHostView:(RenderWidgetHostViewCocoa*)hostView;
+- (instancetype)initWithHostView:(RenderWidgetHostViewCocoa*)hostView
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithTarget:(id)target action:(SEL)action NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @end
 
 @implementation RenderWidgetHostDirectTouchGestureRecognizer {

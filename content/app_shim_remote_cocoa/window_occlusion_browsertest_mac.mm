@@ -478,7 +478,8 @@ class WindowOcclusionBrowserTestMac : public ContentBrowserTest {
     const NSRect kWebContentsFrame = NSMakeRect(0.0, 0.0, 10.0, 10.0);
     WebContentsViewCocoaForOcclusionTesting* web_contents_view =
         [[WebContentsViewCocoaForOcclusionTesting alloc]
-            initWithFrame:kWebContentsFrame];
+            initWithViewsHostableView:nullptr];
+    web_contents_view.frame = kWebContentsFrame;
     [window.contentView addSubview:web_contents_view];
 
     return {.window = window, .web_contents_view = web_contents_view};
@@ -1008,7 +1009,8 @@ IN_PROC_BROWSER_TEST_F(WindowOcclusionBrowserTestMac,
   const NSRect kWebContentsBFrame = NSMakeRect(0.0, 0.0, 10.0, 10.0);
   WebContentsViewCocoa* web_contents_b =
       [[WebContentsViewCocoaForOcclusionTesting alloc]
-          initWithFrame:kWebContentsBFrame];
+          initWithViewsHostableView:nullptr];
+  web_contents_b.frame = kWebContentsBFrame;
   [window_a_.contentView addSubview:web_contents_b];
   WebContentsNSViewHostStub host_2;
   [web_contents_b setHost:&host_2];
@@ -1017,7 +1019,8 @@ IN_PROC_BROWSER_TEST_F(WindowOcclusionBrowserTestMac,
   const NSRect kWebContentsCFrame = NSMakeRect(0.0, 20.0, 10.0, 10.0);
   WebContentsViewCocoa* web_contents_c =
       [[WebContentsViewCocoaForOcclusionTesting alloc]
-          initWithFrame:kWebContentsCFrame];
+          initWithViewsHostableView:nullptr];
+  web_contents_c.frame = kWebContentsCFrame;
   [window_a_.contentView addSubview:web_contents_c];
   WebContentsNSViewHostStub host_3;
   [web_contents_c setHost:&host_3];

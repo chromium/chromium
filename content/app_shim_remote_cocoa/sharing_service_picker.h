@@ -6,6 +6,7 @@
 #define CONTENT_APP_SHIM_REMOTE_COCOA_SHARING_SERVICE_PICKER_H_
 
 #include <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
 #include "content/common/render_widget_host_ns_view.mojom.h"
 
@@ -16,7 +17,8 @@
 - (instancetype)initWithItems:(NSArray*)items
                      callback:(remote_cocoa::mojom::RenderWidgetHostNSView::
                                    ShowSharingServicePickerCallback)cb
-                         view:(NSView*)view;
+                         view:(NSView*)view NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)show;
 @end
 
