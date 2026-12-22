@@ -27,9 +27,10 @@ namespace payments {
 // from the Java layer.
 class WebPaymentsWebDataServiceAndroid {
  public:
-  WebPaymentsWebDataServiceAndroid(JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> obj,
-                                   content::WebContents* web_contents);
+  WebPaymentsWebDataServiceAndroid(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWebPaymentsWebDataService> obj,
+      content::WebContents* web_contents);
 
   WebPaymentsWebDataServiceAndroid(const WebPaymentsWebDataServiceAndroid&) =
       delete;
@@ -39,7 +40,7 @@ class WebPaymentsWebDataServiceAndroid {
   ~WebPaymentsWebDataServiceAndroid();
 
   // Destroys this object.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // Adds the supported |japp_package_names| of the |jmethod_name| to the
   // cache.
@@ -56,25 +57,35 @@ class WebPaymentsWebDataServiceAndroid {
 
   // Gets the payment |jmethod_name|'s manifest asynchronously from the web data
   // service. Return true if the result will be returned through |jcallback|.
-  bool GetPaymentMethodManifest(JNIEnv* env,
-                                jni_zero::JavaRef<jstring> jmethod_name,
-                                jni_zero::JavaRef<jobject> jcallback);
+  bool GetPaymentMethodManifest(
+      JNIEnv* env,
+      jni_zero::JavaRef<jstring> jmethod_name,
+      jni_zero::JavaRef<
+          JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
+          jcallback);
 
   // Gets the payment |japp_package_name|'s manifest for |jmethod_name|
   // asynchronously from the web data service. Return true if the result will be
   // returned through |jcallback|.
-  bool GetPaymentWebAppManifest(JNIEnv* env,
-                                jni_zero::JavaRef<jstring> jmethod_name,
-                                jni_zero::JavaRef<jstring> japp_package_name,
-                                jni_zero::JavaRef<jobject> jcallback);
+  bool GetPaymentWebAppManifest(
+      JNIEnv* env,
+      jni_zero::JavaRef<jstring> jmethod_name,
+      jni_zero::JavaRef<jstring> japp_package_name,
+      jni_zero::JavaRef<
+          JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
+          jcallback);
 
  private:
   void OnWebAppManifestRequestDone(
-      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<
+          JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
+          jcallback,
       WebDataServiceBase::Handle h,
       std::unique_ptr<WDTypedResult> result);
   void OnPaymentMethodManifestRequestDone(
-      jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
+      jni_zero::ScopedJavaGlobalRef<
+          JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
+          jcallback,
       WebDataServiceBase::Handle h,
       std::unique_ptr<WDTypedResult> result);
   scoped_refptr<WebPaymentsWebDataService> GetWebPaymentsWebDataService();

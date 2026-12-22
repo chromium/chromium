@@ -27,18 +27,18 @@ static bool JNI_HasEnrolledInstrumentQuery_CanQuery(
     jni_zero::JavaRef<JWebContents> jweb_contents,
     jni_zero::JavaRef<jstring> jtop_level_origin,
     jni_zero::JavaRef<jstring> jframe_origin,
-    jni_zero::JavaRef<jobject> jquery_map) {
+    jni_zero::JavaRef<JMap<jstring, JPaymentMethodData>> jquery_map) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents)
     return false;
 
   std::vector<std::string> method_identifiers =
-      Java_HasEnrolledInstrumentQuery_getMethodIdentifiers(env, jquery_map);
+      HasEnrolledInstrumentQueryJni::getMethodIdentifiers(env, jquery_map);
 
   std::map<std::string, std::set<std::string>> query;
   for (const auto& method_identifier : method_identifiers) {
     std::set<std::string> method_specific_parameters = {
-        Java_HasEnrolledInstrumentQuery_getStringifiedMethodData(
+        HasEnrolledInstrumentQueryJni::getStringifiedMethodData(
             env, jquery_map,
             base::android::ConvertUTF8ToJavaString(env, method_identifier))};
     query.insert(std::make_pair(method_identifier, method_specific_parameters));

@@ -8,6 +8,7 @@
 #include <jni.h>
 
 #include "base/memory/weak_ptr.h"
+#include "components/payments/content/android/minimal_jni/PaymentHandlerHost_shared_jni.h"
 #include "components/payments/content/android/payment_request_update_event_listener.h"
 #include "components/payments/content/payment_handler_host.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -52,13 +53,14 @@ class PaymentHandlerHost {
   // owned by the Java PaymentHandlerHost.
   static base::WeakPtr<payments::PaymentHandlerHost> FromJavaPaymentHandlerHost(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> payment_handler_host);
+      jni_zero::JavaRef<JPaymentHandlerHost> payment_handler_host);
 
   // The |listener| must implement PaymentRequestUpdateEventListener. The
   // |web_contents| should be from the same browser context as the payment
   // handler and are used for logging in developr tools.
-  PaymentHandlerHost(content::WebContents* web_contents,
-                     jni_zero::JavaRef<jobject> listener);
+  PaymentHandlerHost(
+      content::WebContents* web_contents,
+      jni_zero::JavaRef<JPaymentRequestUpdateEventListener> listener);
 
   PaymentHandlerHost(const PaymentHandlerHost&) = delete;
   PaymentHandlerHost& operator=(const PaymentHandlerHost&) = delete;
@@ -67,7 +69,7 @@ class PaymentHandlerHost {
 
   // Checks whether any payment method, shipping address or shipping option
   // change is currently in progress.
-  bool IsWaitingForPaymentDetailsUpdate(JNIEnv* env) const;
+  bool IsWaitingForPaymentDetailsUpdate() const;
 
   // Notifies the payment handler that the merchant has updated the payment
   // details. The |response_buffer| should be a serialization of a valid
@@ -76,7 +78,7 @@ class PaymentHandlerHost {
 
   // Notifies the payment handler that the merchant ignored the payment
   // method change event.
-  void OnPaymentDetailsNotUpdated(JNIEnv* env);
+  void OnPaymentDetailsNotUpdated();
 
  private:
   PaymentRequestUpdateEventListener listener_;

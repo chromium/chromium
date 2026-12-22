@@ -28,10 +28,10 @@ class CurrencyFormatterAndroid {
   ~CurrencyFormatterAndroid();
 
   // Message from Java to destroy this object.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // Set the maximum number of fractional digits.
-  void SetMaxFractionalDigits(JNIEnv* env, int32_t jnum_fractional_digits);
+  void SetMaxFractionalDigits(int32_t jnum_fractional_digits);
 
   // Refer to CurrencyFormatter::Format documentation.
   jni_zero::ScopedJavaLocalRef<jstring> Format(

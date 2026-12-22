@@ -7,6 +7,7 @@
 
 #include <cstddef>
 
+#include "components/facilitated_payments/android/java/jni_headers/DeviceDelegate_shared_jni.h"
 #include "components/facilitated_payments/core/browser/facilitated_payments_app_info_list.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -16,16 +17,17 @@ class FacilitatedPaymentsAppInfoListAndroid
     : public FacilitatedPaymentsAppInfoList {
  public:
   explicit FacilitatedPaymentsAppInfoListAndroid(
-      jni_zero::ScopedJavaLocalRef<jobjectArray> apps);
+      jni_zero::ScopedJavaLocalRef<JArray<JResolveInfo>> apps);
   ~FacilitatedPaymentsAppInfoListAndroid() override;
 
   // FacilitatedPaymentsAppInfoList:
   size_t Size() const override;
 
-  const jni_zero::ScopedJavaLocalRef<jobjectArray>& GetJavaArray() const;
+  const jni_zero::ScopedJavaLocalRef<JArray<JResolveInfo>>& GetJavaArray()
+      const;
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobjectArray> apps_;
+  jni_zero::ScopedJavaLocalRef<JArray<JResolveInfo>> apps_;
 };
 
 }  // namespace payments::facilitated

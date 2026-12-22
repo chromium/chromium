@@ -33,21 +33,21 @@ using ::jni_zero::AttachCurrentThread;
 using ::jni_zero::JavaRef;
 using ::jni_zero::ScopedJavaLocalRef;
 
-void OnAbortResult(JavaRef<jobject> jcallback, bool aborted) {
-  Java_JniPaymentApp_onAbortResult(AttachCurrentThread(), jcallback, aborted);
+void OnAbortResult(JavaRef<JJniPaymentApp> jcallback, bool aborted) {
+  jcallback->onAbortResult(AttachCurrentThread(), aborted);
 }
 
 }  // namespace
 
 // static
-ScopedJavaLocalRef<jobject> JniPaymentApp::Create(
+ScopedJavaLocalRef<JJniPaymentApp> JniPaymentApp::Create(
     JNIEnv* env,
     std::unique_ptr<PaymentApp> payment_app) {
   // The |app| is owned by JniPaymentApp.java and will be destroyed through a
   // JniPaymentApp::FreeNativeObjectSoon() call.
   JniPaymentApp* app = new JniPaymentApp(std::move(payment_app));
 
-  return Java_JniPaymentApp_Constructor(
+  return JniPaymentAppJni::New(
       env, ConvertUTF8ToJavaString(env, app->payment_app_->GetId()),
       ConvertUTF16ToJavaString(env, app->payment_app_->GetLabel()),
       ConvertUTF16ToJavaString(env, app->payment_app_->GetSublabel()),
@@ -57,7 +57,7 @@ ScopedJavaLocalRef<jobject> JniPaymentApp::Create(
       app->payment_app_->GetPaymentEntitiesLogos());
 }
 
-ScopedJavaLocalRef<jobjectArray> JniPaymentApp::GetInstrumentMethodNames(
+ScopedJavaLocalRef<JArray<jstring>> JniPaymentApp::GetInstrumentMethodNames(
     JNIEnv* env) {
   return ToJavaArrayOfStrings(
       env, std::vector<std::string>(payment_app_->GetAppMethodNames().begin(),
@@ -87,39 +87,39 @@ bool JniPaymentApp::IsValidForPaymentMethodData(
       ConvertJavaStringToUTF8(env, jmethod));
 }
 
-bool JniPaymentApp::HandlesShippingAddress(JNIEnv* env) {
+bool JniPaymentApp::HandlesShippingAddress() {
   return payment_app_->HandlesShippingAddress();
 }
 
-bool JniPaymentApp::HandlesPayerName(JNIEnv* env) {
+bool JniPaymentApp::HandlesPayerName() {
   return payment_app_->HandlesPayerName();
 }
 
-bool JniPaymentApp::HandlesPayerEmail(JNIEnv* env) {
+bool JniPaymentApp::HandlesPayerEmail() {
   return payment_app_->HandlesPayerEmail();
 }
 
-bool JniPaymentApp::HandlesPayerPhone(JNIEnv* env) {
+bool JniPaymentApp::HandlesPayerPhone() {
   return payment_app_->HandlesPayerPhone();
 }
 
-bool JniPaymentApp::HasEnrolledInstrument(JNIEnv* env) {
+bool JniPaymentApp::HasEnrolledInstrument() {
   // ChromePaymentRequestService.java uses this value to determine whether
   // PaymentRequest.hasEnrolledInstrument() should return true.
   return payment_app_->HasEnrolledInstrument();
 }
 
-bool JniPaymentApp::CanPreselect(JNIEnv* env) {
+bool JniPaymentApp::CanPreselect() {
   return payment_app_->CanPreselect();
 }
 
-ScopedJavaLocalRef<jbyteArray> JniPaymentApp::GetTotalForSpc(JNIEnv* env) {
+ScopedJavaLocalRef<JArray<int8_t>> JniPaymentApp::GetTotalForSpc(JNIEnv* env) {
   const mojom::PaymentItemPtr& total = payment_app_->GetTotalForSpc();
   return base::android::ToJavaByteArray(env,
                                         mojom::PaymentItem::Serialize(&total));
 }
 
-void JniPaymentApp::InvokePaymentApp(JNIEnv* env, JavaRef<jobject> jcallback) {
+void JniPaymentApp::InvokePaymentApp(JavaRef<JJniPaymentApp> jcallback) {
   invoke_callback_ = jcallback;
   payment_app_->InvokePaymentApp(/*delegate=*/weak_ptr_factory_.GetWeakPtr());
 }
@@ -133,17 +133,18 @@ void JniPaymentApp::UpdateWith(JNIEnv* env,
   payment_app_->UpdateWith(std::move(response));
 }
 
-void JniPaymentApp::OnPaymentDetailsNotUpdated(JNIEnv* env) {
+void JniPaymentApp::OnPaymentDetailsNotUpdated() {
   payment_app_->OnPaymentDetailsNotUpdated();
 }
 
-bool JniPaymentApp::IsWaitingForPaymentDetailsUpdate(JNIEnv* env) {
+bool JniPaymentApp::IsWaitingForPaymentDetailsUpdate() {
   return payment_app_->IsWaitingForPaymentDetailsUpdate();
 }
 
-void JniPaymentApp::AbortPaymentApp(JNIEnv* env, JavaRef<jobject> jcallback) {
-  payment_app_->AbortPaymentApp(base::BindOnce(
-      &OnAbortResult, jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+void JniPaymentApp::AbortPaymentApp(JavaRef<JJniPaymentApp> jcallback) {
+  payment_app_->AbortPaymentApp(
+      base::BindOnce(&OnAbortResult,
+                     jni_zero::ScopedJavaGlobalRef<JJniPaymentApp>(jcallback)));
 }
 
 ScopedJavaLocalRef<jstring> JniPaymentApp::GetApplicationIdentifierToHide(
@@ -152,7 +153,7 @@ ScopedJavaLocalRef<jstring> JniPaymentApp::GetApplicationIdentifierToHide(
       env, payment_app_->GetApplicationIdentifierToHide());
 }
 
-ScopedJavaLocalRef<jobjectArray>
+ScopedJavaLocalRef<JArray<jstring>>
 JniPaymentApp::GetApplicationIdentifiersThatHideThisApp(JNIEnv* env) {
   const std::set<std::string>& ids =
       payment_app_->GetApplicationIdentifiersThatHideThisApp();
@@ -160,19 +161,19 @@ JniPaymentApp::GetApplicationIdentifiersThatHideThisApp(JNIEnv* env) {
                               std::vector<std::string>(ids.begin(), ids.end()));
 }
 
-int64_t JniPaymentApp::GetUkmSourceId(JNIEnv* env) {
+int64_t JniPaymentApp::GetUkmSourceId() {
   return payment_app_->UkmSourceId();
 }
 
 void JniPaymentApp::SetPaymentHandlerHost(
     JNIEnv* env,
-    JavaRef<jobject> jpayment_handler_host) {
+    JavaRef<JPaymentHandlerHost> jpayment_handler_host) {
   payment_app_->SetPaymentHandlerHost(
       android::PaymentHandlerHost::FromJavaPaymentHandlerHost(
           env, jpayment_handler_host));
 }
 
-ScopedJavaLocalRef<jbyteArray> JniPaymentApp::SetAppSpecificResponseFields(
+ScopedJavaLocalRef<JArray<int8_t>> JniPaymentApp::SetAppSpecificResponseFields(
     JNIEnv* env,
     JavaRef<JByteBuffer> jpayment_response) {
   mojom::PaymentResponsePtr response;
@@ -185,7 +186,7 @@ ScopedJavaLocalRef<jbyteArray> JniPaymentApp::SetAppSpecificResponseFields(
       env, mojom::PaymentResponse::Serialize(&result));
 }
 
-void JniPaymentApp::FreeNativeObjectSoon(JNIEnv* env) {
+void JniPaymentApp::FreeNativeObjectSoon() {
   content::GetUIThreadTaskRunner({})->DeleteSoon(FROM_HERE, this);
 }
 
@@ -195,9 +196,9 @@ void JniPaymentApp::OnInstrumentDetailsReady(
     const PayerData& payer_data) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> jshipping_address =
+  ScopedJavaLocalRef<JAddress> jshipping_address =
       payer_data.shipping_address
-          ? Java_JniPaymentApp_createShippingAddress(
+          ? JniPaymentAppJni::createShippingAddress(
                 env,
                 ConvertUTF8ToJavaString(env,
                                         payer_data.shipping_address->country),
@@ -220,14 +221,16 @@ void JniPaymentApp::OnInstrumentDetailsReady(
                                         payer_data.shipping_address->phone))
           : nullptr;
 
-  ScopedJavaLocalRef<jobject> jpayer_data = Java_JniPaymentApp_createPayerData(
-      env, ConvertUTF8ToJavaString(env, payer_data.payer_name),
-      ConvertUTF8ToJavaString(env, payer_data.payer_phone),
-      ConvertUTF8ToJavaString(env, payer_data.payer_email), jshipping_address,
-      ConvertUTF8ToJavaString(env, payer_data.selected_shipping_option_id));
+  ScopedJavaLocalRef<JPayerData> jpayer_data =
+      JniPaymentAppJni::createPayerData(
+          env, ConvertUTF8ToJavaString(env, payer_data.payer_name),
+          ConvertUTF8ToJavaString(env, payer_data.payer_phone),
+          ConvertUTF8ToJavaString(env, payer_data.payer_email),
+          jshipping_address,
+          ConvertUTF8ToJavaString(env, payer_data.selected_shipping_option_id));
 
-  Java_JniPaymentApp_onInvokeResult(
-      env, invoke_callback_, ConvertUTF8ToJavaString(env, method_name),
+  invoke_callback_->onInvokeResult(
+      env, ConvertUTF8ToJavaString(env, method_name),
       ConvertUTF8ToJavaString(env, stringified_details), jpayer_data);
 }
 
@@ -235,9 +238,8 @@ void JniPaymentApp::OnInstrumentDetailsError(
     mojom::PaymentEventResponseType error,
     const std::string& error_message) {
   JNIEnv* env = AttachCurrentThread();
-  Java_JniPaymentApp_onInvokeError(env, invoke_callback_,
-                                   static_cast<int>(error),
-                                   ConvertUTF8ToJavaString(env, error_message));
+  invoke_callback_->onInvokeError(env, static_cast<int>(error),
+                                  ConvertUTF8ToJavaString(env, error_message));
 }
 
 JniPaymentApp::JniPaymentApp(std::unique_ptr<PaymentApp> payment_app)
@@ -256,8 +258,8 @@ ScopedJavaLocalRef<JJniPaymentApp_PaymentEntityLogoImpl>
 ToJniTrait<JJniPaymentApp_PaymentEntityLogoImpl,
            payments::PaymentApp::PaymentEntityLogo>::
     Convert(JNIEnv* env, const payments::PaymentApp::PaymentEntityLogo& logo) {
-  return payments::Java_PaymentEntityLogoImpl_Constructor(env, logo.label,
-                                                          logo.icon.get());
+  return JniPaymentApp_PaymentEntityLogoImplJni::New(env, logo.label,
+                                                     logo.icon.get());
 }
 
 }  // namespace jni_zero

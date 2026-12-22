@@ -28,7 +28,6 @@ JNI_SslValidityChecker_GetInvalidSslCertificateErrorMessage(
 
 // static
 static bool JNI_SslValidityChecker_IsValidPageInPaymentHandlerWindow(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   // SslValidityChecker checks for null `web_contents` parameter.
   return SslValidityChecker::IsValidPageInPaymentHandlerWindow(

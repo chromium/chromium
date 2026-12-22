@@ -24,12 +24,11 @@ JourneyLoggerAndroid::JourneyLoggerAndroid(ukm::SourceId source_id)
 
 JourneyLoggerAndroid::~JourneyLoggerAndroid() = default;
 
-void JourneyLoggerAndroid::Destroy(JNIEnv* env) {
+void JourneyLoggerAndroid::Destroy() {
   delete this;
 }
 
 void JourneyLoggerAndroid::SetNumberOfSuggestionsShown(
-    JNIEnv* env,
     int32_t jsection,
     int32_t jnumber,
     bool jhas_complete_suggestion) {
@@ -40,40 +39,39 @@ void JourneyLoggerAndroid::SetNumberOfSuggestionsShown(
       jhas_complete_suggestion);
 }
 
-void JourneyLoggerAndroid::SetOptOutOffered(JNIEnv* env) {
+void JourneyLoggerAndroid::SetOptOutOffered() {
   journey_logger_.SetOptOutOffered();
 }
 
-void JourneyLoggerAndroid::SetActivationlessShow(JNIEnv* env) {
+void JourneyLoggerAndroid::SetActivationlessShow() {
   journey_logger_.SetActivationlessShow();
 }
 
-void JourneyLoggerAndroid::SetSkippedShow(JNIEnv* env) {
+void JourneyLoggerAndroid::SetSkippedShow() {
   journey_logger_.SetSkippedShow();
 }
 
-void JourneyLoggerAndroid::SetShown(JNIEnv* env) {
+void JourneyLoggerAndroid::SetShown() {
   journey_logger_.SetShown();
 }
 
-void JourneyLoggerAndroid::SetPayClicked(JNIEnv* env) {
+void JourneyLoggerAndroid::SetPayClicked() {
   journey_logger_.SetPayClicked();
 }
 
-void JourneyLoggerAndroid::SetCanMakePaymentCalled(JNIEnv* env) {
+void JourneyLoggerAndroid::SetCanMakePaymentCalled() {
   journey_logger_.SetCanMakePaymentCalled();
 }
 
-void JourneyLoggerAndroid::SetHasEnrolledInstrumentCalled(JNIEnv* env) {
+void JourneyLoggerAndroid::SetHasEnrolledInstrumentCalled() {
   journey_logger_.SetHasEnrolledInstrumentCalled();
 }
 
-void JourneyLoggerAndroid::SetInitiatedInCrossSiteIframe(JNIEnv* env) {
+void JourneyLoggerAndroid::SetInitiatedInCrossSiteIframe() {
   journey_logger_.SetInitiatedInCrossSiteIframe();
 }
 
-void JourneyLoggerAndroid::SetSelectedMethod(JNIEnv* env,
-                                             int32_t jPaymentMethodCategory) {
+void JourneyLoggerAndroid::SetSelectedMethod(int32_t jPaymentMethodCategory) {
   DCHECK_GE(jPaymentMethodCategory, 0);
   DCHECK_LE(static_cast<unsigned int>(jPaymentMethodCategory),
             static_cast<unsigned int>(
@@ -83,8 +81,7 @@ void JourneyLoggerAndroid::SetSelectedMethod(JNIEnv* env,
           jPaymentMethodCategory));
 }
 
-void JourneyLoggerAndroid::SetRequestedInformation(JNIEnv* env,
-                                                   bool requested_shipping,
+void JourneyLoggerAndroid::SetRequestedInformation(bool requested_shipping,
                                                    bool requested_email,
                                                    bool requested_phone,
                                                    bool requested_name) {
@@ -94,7 +91,7 @@ void JourneyLoggerAndroid::SetRequestedInformation(JNIEnv* env,
 
 void JourneyLoggerAndroid::SetRequestedPaymentMethods(
     JNIEnv* env,
-    JavaRef<jintArray> jmethods) {
+    JavaRef<JArray<int32_t>> jmethods) {
   std::vector<int> int_methods;
   base::android::JavaIntArrayToIntVector(env, jmethods, &int_methods);
   std::vector<JourneyLogger::PaymentMethodCategory> method_categories;
@@ -105,35 +102,33 @@ void JourneyLoggerAndroid::SetRequestedPaymentMethods(
   journey_logger_.SetRequestedPaymentMethods(method_categories);
 }
 
-void JourneyLoggerAndroid::SetCompleted(JNIEnv* env) {
+void JourneyLoggerAndroid::SetCompleted() {
   journey_logger_.SetCompleted();
 }
 
-void JourneyLoggerAndroid::SetAborted(JNIEnv* env, int32_t jreason) {
+void JourneyLoggerAndroid::SetAborted(int32_t jreason) {
   CHECK_GE(jreason, 0);
   CHECK_LT(jreason, JourneyLogger::AbortReason::ABORT_REASON_MAX);
   journey_logger_.SetAborted(static_cast<JourneyLogger::AbortReason>(jreason));
 }
 
-void JourneyLoggerAndroid::SetNotShown(JNIEnv* env, int32_t jreason) {
+void JourneyLoggerAndroid::SetNotShown(int32_t jreason) {
   CHECK_GE(jreason, 0);
   CHECK_LT(jreason, JourneyLogger::NotShownReason::NOT_SHOWN_REASON_MAX);
   journey_logger_.SetNotShown(
       static_cast<JourneyLogger::NotShownReason>(jreason));
 }
 
-void JourneyLoggerAndroid::RecordCheckoutStep(JNIEnv* env, int32_t jstep) {
+void JourneyLoggerAndroid::RecordCheckoutStep(int32_t jstep) {
   journey_logger_.RecordCheckoutStep(
       static_cast<JourneyLogger::CheckoutFunnelStep>(jstep));
 }
 
-void JourneyLoggerAndroid::SetPaymentAppUkmSourceId(JNIEnv* env,
-                                                    ukm::SourceId source_id) {
+void JourneyLoggerAndroid::SetPaymentAppUkmSourceId(ukm::SourceId source_id) {
   journey_logger_.SetPaymentAppUkmSourceId(source_id);
 }
 
 static int64_t JNI_JourneyLogger_InitJourneyLoggerAndroid(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);

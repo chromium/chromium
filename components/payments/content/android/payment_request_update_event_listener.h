@@ -5,9 +5,8 @@
 #ifndef COMPONENTS_PAYMENTS_CONTENT_ANDROID_PAYMENT_REQUEST_UPDATE_EVENT_LISTENER_H_
 #define COMPONENTS_PAYMENTS_CONTENT_ANDROID_PAYMENT_REQUEST_UPDATE_EVENT_LISTENER_H_
 
-#include <jni.h>
-
 #include "base/memory/weak_ptr.h"
+#include "components/payments/content/android/service_jni/PaymentRequestUpdateEventListener_shared_jni.h"
 #include "components/payments/content/payment_handler_host.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -18,7 +17,7 @@ class PaymentRequestUpdateEventListener
     : public payments::PaymentHandlerHost::Delegate {
  public:
   explicit PaymentRequestUpdateEventListener(
-      jni_zero::JavaRef<jobject> listener);
+      jni_zero::JavaRef<JPaymentRequestUpdateEventListener> listener);
   ~PaymentRequestUpdateEventListener() override;
 
   // PaymentHandlerHost::Delegate implementation:
@@ -31,7 +30,7 @@ class PaymentRequestUpdateEventListener
   base::WeakPtr<PaymentRequestUpdateEventListener> AsWeakPtr();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> listener_;
+  jni_zero::ScopedJavaGlobalRef<JPaymentRequestUpdateEventListener> listener_;
 
   base::WeakPtrFactory<PaymentRequestUpdateEventListener> weak_ptr_factory_{
       this};

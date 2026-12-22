@@ -65,14 +65,13 @@ FacilitatedPaymentsApiClientAndroid::FacilitatedPaymentsApiClientAndroid(
     : web_contents_(content::WebContents::FromRenderFrameHost(render_frame_host)
                         ->GetWeakPtr()),
       render_frame_host_id_(render_frame_host->GetGlobalId()),
-      java_bridge_(Java_FacilitatedPaymentsApiClientBridge_Constructor(
+      java_bridge_(FacilitatedPaymentsApiClientBridgeJni::New(
           jni_zero::AttachCurrentThread(),
           jni_zero::MakeRaw(this),
           render_frame_host->GetJavaRenderFrameHost())) {}
 
 FacilitatedPaymentsApiClientAndroid::~FacilitatedPaymentsApiClientAndroid() {
-  Java_FacilitatedPaymentsApiClientBridge_resetNativePointer(
-      jni_zero::AttachCurrentThread(), java_bridge_);
+  java_bridge_->resetNativePointer(jni_zero::AttachCurrentThread());
 }
 
 void FacilitatedPaymentsApiClientAndroid::IsAvailable(
@@ -80,13 +79,11 @@ void FacilitatedPaymentsApiClientAndroid::IsAvailable(
   DCHECK(!IsAnyCallbackPending());
 
   is_available_callback_ = std::move(callback);
-  Java_FacilitatedPaymentsApiClientBridge_isAvailable(
-      jni_zero::AttachCurrentThread(), java_bridge_);
+  java_bridge_->isAvailable(jni_zero::AttachCurrentThread());
 }
 
 bool FacilitatedPaymentsApiClientAndroid::IsAvailableSync() {
-  return Java_FacilitatedPaymentsApiClientBridge_isAvailableSync(
-      jni_zero::AttachCurrentThread(), java_bridge_);
+  return java_bridge_->isAvailableSync(jni_zero::AttachCurrentThread());
 }
 
 void FacilitatedPaymentsApiClientAndroid::GetClientToken(
@@ -94,8 +91,7 @@ void FacilitatedPaymentsApiClientAndroid::GetClientToken(
   DCHECK(!IsAnyCallbackPending());
 
   get_client_token_callback_ = std::move(callback);
-  Java_FacilitatedPaymentsApiClientBridge_getClientToken(
-      jni_zero::AttachCurrentThread(), java_bridge_);
+  java_bridge_->getClientToken(jni_zero::AttachCurrentThread());
 }
 
 void FacilitatedPaymentsApiClientAndroid::InvokePurchaseAction(
@@ -106,9 +102,8 @@ void FacilitatedPaymentsApiClientAndroid::InvokePurchaseAction(
 
   purchase_action_callback_ = std::move(callback);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FacilitatedPaymentsApiClientBridge_invokePurchaseAction(
-      env, java_bridge_, primary_account,
-      ConvertSecurePayloadToJavaObject(secure_payload));
+  java_bridge_->invokePurchaseAction(
+      env, primary_account, ConvertSecurePayloadToJavaObject(secure_payload));
 }
 
 void FacilitatedPaymentsApiClientAndroid::InvokeInstrumentManager(
@@ -127,19 +122,16 @@ void FacilitatedPaymentsApiClientAndroid::InvokeInstrumentManager(
           render_frame_host_id_) {
     content::RenderFrameHost* current_rfh =
         web_contents_->GetPrimaryMainFrame();
-    Java_FacilitatedPaymentsApiClientBridge_resetNativePointer(env,
-                                                               java_bridge_);
+    java_bridge_->resetNativePointer(env);
     render_frame_host_id_ = current_rfh->GetGlobalId();
-    java_bridge_ = Java_FacilitatedPaymentsApiClientBridge_Constructor(
+    java_bridge_ = FacilitatedPaymentsApiClientBridgeJni::New(
         env, jni_zero::MakeRaw(this), current_rfh->GetJavaRenderFrameHost());
   }
-  Java_FacilitatedPaymentsApiClientBridge_invokeInstrumentManager(
-      env, java_bridge_, primary_account,
-      base::android::ToJavaByteArray(env, action_token));
+  java_bridge_->invokeInstrumentManager(
+      env, primary_account, base::android::ToJavaByteArray(env, action_token));
 }
 
-void FacilitatedPaymentsApiClientAndroid::OnIsAvailable(JNIEnv* env,
-                                                        bool is_api_available) {
+void FacilitatedPaymentsApiClientAndroid::OnIsAvailable(bool is_api_available) {
   if (is_available_callback_) {
     std::move(is_available_callback_).Run(is_api_available);
   }
@@ -147,7 +139,7 @@ void FacilitatedPaymentsApiClientAndroid::OnIsAvailable(JNIEnv* env,
 
 void FacilitatedPaymentsApiClientAndroid::OnGetClientToken(
     JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> jclient_token_byte_array) {
+    jni_zero::JavaRef<JArray<int8_t>> jclient_token_byte_array) {
   if (get_client_token_callback_) {
     std::vector<uint8_t> client_token;
     if (jclient_token_byte_array) {
@@ -159,7 +151,6 @@ void FacilitatedPaymentsApiClientAndroid::OnGetClientToken(
 }
 
 void FacilitatedPaymentsApiClientAndroid::OnPurchaseActionResultEnum(
-    JNIEnv* env,
     int32_t purchase_action_result) {
   if (!purchase_action_callback_ ||
       purchase_action_result <
@@ -175,20 +166,16 @@ void FacilitatedPaymentsApiClientAndroid::OnPurchaseActionResultEnum(
 
 void FacilitatedPaymentsApiClientAndroid::OnInvokeInstrumentManagerResult(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jaccount_linking_result) {
+    jni_zero::JavaRef<JAccountLinkingResult> jaccount_linking_result) {
   if (!invoke_instrument_manager_callback_ || !jaccount_linking_result) {
     return;
   }
 
-  bool is_successful =
-      Java_AccountLinkingResult_isSuccessful(env, jaccount_linking_result);
-  int64_t instrument_id =
-      Java_AccountLinkingResult_getInstrumentId(env, jaccount_linking_result);
-  int error_code =
-      Java_AccountLinkingResult_getErrorCode(env, jaccount_linking_result);
+  bool is_successful = jaccount_linking_result->isSuccessful(env);
+  int64_t instrument_id = jaccount_linking_result->getInstrumentId(env);
+  int error_code = jaccount_linking_result->getErrorCode(env);
   int64_t billing_customer_number =
-      Java_AccountLinkingResult_getBillingCustomerNumber(
-          env, jaccount_linking_result);
+      jaccount_linking_result->getBillingCustomerNumber(env);
 
   if (error_code <
           static_cast<int>(AccountLinkingResultCode::kCouldNotInvoke) ||

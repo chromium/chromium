@@ -4,6 +4,8 @@
 
 #include "components/payments/content/browser_binding/browser_bound_key_android.h"
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check.h"
@@ -14,7 +16,8 @@
 
 namespace payments {
 
-BrowserBoundKeyAndroid::BrowserBoundKeyAndroid(jni_zero::JavaRef<jobject> impl)
+BrowserBoundKeyAndroid::BrowserBoundKeyAndroid(
+    jni_zero::JavaRef<JBrowserBoundKey> impl)
     : impl_(impl) {
   CHECK(impl_);
 }
@@ -23,16 +26,16 @@ BrowserBoundKeyAndroid::~BrowserBoundKeyAndroid() = default;
 
 std::vector<uint8_t> BrowserBoundKeyAndroid::GetIdentifier() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserBoundKey_getIdentifier(env, impl_);
+  return impl_->getIdentifier(env);
 }
 
 std::vector<uint8_t> BrowserBoundKeyAndroid::Sign(
     const std::vector<uint8_t>& client_data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jbyteArray> client_data_json_jarray =
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> client_data_json_jarray =
       base::android::ToJavaByteArray(env, client_data);
-  jni_zero::ScopedJavaLocalRef<jbyteArray> signature_jarray =
-      Java_BrowserBoundKey_sign(env, impl_, client_data_json_jarray);
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> signature_jarray =
+      impl_->sign(env, client_data_json_jarray);
   std::vector<uint8_t> signature_output;
   base::android::AppendJavaByteArrayToByteVector(env, signature_jarray,
                                                  &signature_output);
@@ -41,7 +44,7 @@ std::vector<uint8_t> BrowserBoundKeyAndroid::Sign(
 
 std::vector<uint8_t> BrowserBoundKeyAndroid::GetPublicKeyAsCoseKey() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserBoundKey_getPublicKeyAsCoseKey(env, impl_);
+  return impl_->getPublicKeyAsCoseKey(env);
 }
 
 }  // namespace payments

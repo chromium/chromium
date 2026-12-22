@@ -19,14 +19,14 @@ namespace payments {
 class BrowserBoundKeyAndroid : public BrowserBoundKey {
  public:
   // `impl` must not be a null Java reference.
-  explicit BrowserBoundKeyAndroid(jni_zero::JavaRef<jobject> impl);
+  explicit BrowserBoundKeyAndroid(jni_zero::JavaRef<JBrowserBoundKey> impl);
   ~BrowserBoundKeyAndroid() override;
   std::vector<uint8_t> GetIdentifier() const override;
   std::vector<uint8_t> Sign(const std::vector<uint8_t>& client_data) override;
   std::vector<uint8_t> GetPublicKeyAsCoseKey() const override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<JBrowserBoundKey> impl_;
 };
 
 }  // namespace payments

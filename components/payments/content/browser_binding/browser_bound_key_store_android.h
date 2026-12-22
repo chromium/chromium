@@ -8,6 +8,7 @@
 #include <optional>
 #include <vector>
 
+#include "components/payments/content/android/spc/browser_binding_jni/BrowserBoundKeyStore_shared_jni.h"
 #include "components/payments/content/browser_binding/browser_bound_key_store.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -17,7 +18,7 @@ namespace payments {
 class BrowserBoundKeyStoreAndroid : public BrowserBoundKeyStore {
  public:
   explicit BrowserBoundKeyStoreAndroid(
-      jni_zero::ScopedJavaLocalRef<jobject> java_object);
+      jni_zero::ScopedJavaLocalRef<JBrowserBoundKeyStore> java_object);
 
   std::unique_ptr<BrowserBoundKey> GetOrCreateBrowserBoundKeyForCredentialId(
       const std::vector<uint8_t>& credential_id,
@@ -38,7 +39,7 @@ class BrowserBoundKeyStoreAndroid : public BrowserBoundKeyStore {
 
  private:
   // The implementation Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> impl_;
+  jni_zero::ScopedJavaGlobalRef<JBrowserBoundKeyStore> impl_;
   std::optional<bool> device_supports_hardware_keys_;
 };
 

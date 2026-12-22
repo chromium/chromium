@@ -11,6 +11,7 @@
 #include <memory>
 #include <vector>
 
+#include "components/payments/content/android/minimal_jni/PaymentRequestSpec_shared_jni.h"
 #include "components/payments/content/payment_request_spec.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -38,7 +39,7 @@ class PaymentRequestSpec {
   // PaymentRequestSpec.destroy() has been called.
   static base::WeakPtr<payments::PaymentRequestSpec> FromJavaPaymentRequestSpec(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jpayment_request_spec);
+      jni_zero::JavaRef<JPaymentRequestSpec> jpayment_request_spec);
 
   // Constructs the Android bridge with the given |spec|.
   explicit PaymentRequestSpec(
@@ -53,23 +54,23 @@ class PaymentRequestSpec {
              jni_zero::JavaRef<JByteBuffer> jvalidation_errors_buffer);
 
   // Recomputes spec based on details.
-  void RecomputeSpecForDetails(JNIEnv* env);
+  void RecomputeSpecForDetails();
 
   // Returns whether the secure-payment-confirmation method is requested.
-  bool IsSecurePaymentConfirmationRequested(JNIEnv* env);
+  bool IsSecurePaymentConfirmationRequested();
 
   // Returns the selected shipping option error.
   jni_zero::ScopedJavaLocalRef<jstring> SelectedShippingOptionError(
       JNIEnv* env);
 
   // Returns the payment details.
-  jni_zero::ScopedJavaLocalRef<jbyteArray> GetPaymentDetails(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> GetPaymentDetails(JNIEnv* env);
 
   // Returns the payment options.
-  jni_zero::ScopedJavaLocalRef<jbyteArray> GetPaymentOptions(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> GetPaymentOptions(JNIEnv* env);
 
   // Returns the method data.
-  std::vector<std::vector<uint8_t>> GetMethodData(JNIEnv* env);
+  std::vector<std::vector<uint8_t>> GetMethodData();
 
   ~PaymentRequestSpec();
 

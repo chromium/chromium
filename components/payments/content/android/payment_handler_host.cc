@@ -19,9 +19,8 @@ namespace android {
 
 // static
 static jni_zero::JniUniquePtr<PaymentHandlerHost> JNI_PaymentHandlerHost_Init(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> web_contents,
-    jni_zero::JavaRef<jobject> listener) {
+    jni_zero::JavaRef<JPaymentRequestUpdateEventListener> listener) {
   return jni_zero::MakeUnique<PaymentHandlerHost>(
       content::WebContents::FromJavaWebContents(web_contents), listener);
 }
@@ -30,20 +29,21 @@ static jni_zero::JniUniquePtr<PaymentHandlerHost> JNI_PaymentHandlerHost_Init(
 base::WeakPtr<payments::PaymentHandlerHost>
 PaymentHandlerHost::FromJavaPaymentHandlerHost(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> payment_handler_host) {
-  return Java_PaymentHandlerHost_getNativeBridge(env, payment_handler_host)
+    jni_zero::JavaRef<JPaymentHandlerHost> payment_handler_host) {
+  return payment_handler_host->getNativeBridge(env)
       ->payment_handler_host_.AsWeakPtr();
 }
 
-PaymentHandlerHost::PaymentHandlerHost(content::WebContents* web_contents,
-                                       jni_zero::JavaRef<jobject> listener)
+PaymentHandlerHost::PaymentHandlerHost(
+    content::WebContents* web_contents,
+    jni_zero::JavaRef<JPaymentRequestUpdateEventListener> listener)
     : listener_(listener),
       payment_handler_host_(web_contents,
                             /*delegate=*/listener_.AsWeakPtr()) {}
 
 PaymentHandlerHost::~PaymentHandlerHost() = default;
 
-bool PaymentHandlerHost::IsWaitingForPaymentDetailsUpdate(JNIEnv* env) const {
+bool PaymentHandlerHost::IsWaitingForPaymentDetailsUpdate() const {
   return payment_handler_host_.is_waiting_for_payment_details_update();
 }
 
@@ -58,7 +58,7 @@ void PaymentHandlerHost::UpdateWith(
   payment_handler_host_.UpdateWith(std::move(response));
 }
 
-void PaymentHandlerHost::OnPaymentDetailsNotUpdated(JNIEnv* env) {
+void PaymentHandlerHost::OnPaymentDetailsNotUpdated() {
   payment_handler_host_.OnPaymentDetailsNotUpdated();
 }
 

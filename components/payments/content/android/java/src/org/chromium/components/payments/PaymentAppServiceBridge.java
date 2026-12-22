@@ -85,7 +85,7 @@ public class PaymentAppServiceBridge implements PaymentAppFactoryInterface {
         }
 
         @CalledByNative
-        private void onPaymentAppCreated(PaymentApp paymentApp) {
+        private void onPaymentAppCreated(JniPaymentApp paymentApp) {
             ThreadUtils.assertOnUiThread();
             mDelegate.onPaymentAppCreated(paymentApp);
         }

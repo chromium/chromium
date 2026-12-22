@@ -141,10 +141,10 @@ TEST_F(FacilitatedPaymentsApiClientAndroidTest,
   FacilitatedPaymentsApiClientAndroid apiClient(main_rfh());
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  apiClient.OnIsAvailable(env, false);
+  apiClient.OnIsAvailable(false);
   apiClient.OnGetClientToken(env, nullptr);
   apiClient.OnPurchaseActionResultEnum(
-      env, static_cast<int32_t>(PurchaseActionResult::kResultOk));
+      static_cast<int32_t>(PurchaseActionResult::kResultOk));
   apiClient.OnInvokeInstrumentManagerResult(env, nullptr);
 }
 

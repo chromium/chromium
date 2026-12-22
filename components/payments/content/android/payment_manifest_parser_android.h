@@ -9,9 +9,9 @@
 
 #include <memory>
 
+#include "components/payments/content/android/jni_headers/PaymentManifestParser_shared_jni.h"
 #include "components/payments/content/utility/payment_manifest_parser.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace payments {
 
@@ -28,14 +28,13 @@ class PaymentManifestParserAndroid {
 
   ~PaymentManifestParserAndroid();
 
-  jni_zero::ScopedJavaLocalRef<jobject> ParsePaymentMethodManifest(
-      JNIEnv* env,
-      jni_zero::JavaRef<JGURL> jmanifest_url,
-      jni_zero::JavaRef<jstring> jcontent);
+  jni_zero::ScopedJavaLocalRef<JPaymentManifestParser_PaymentMethodManifest>
+  ParsePaymentMethodManifest(JNIEnv* env,
+                             jni_zero::JavaRef<JGURL> jmanifest_url,
+                             jni_zero::JavaRef<jstring> jcontent);
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> ParseWebAppManifest(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jcontent);
+  jni_zero::ScopedJavaLocalRef<JArray<JWebAppManifestSection>>
+  ParseWebAppManifest(JNIEnv* env, jni_zero::JavaRef<jstring> jcontent);
 
  private:
   PaymentManifestParser parser_;

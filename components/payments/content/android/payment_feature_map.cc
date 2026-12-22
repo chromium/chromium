@@ -4,7 +4,7 @@
 
 #include "components/payments/content/android/payment_feature_map.h"
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/android/feature_map.h"
 #include "base/feature_list.h"
@@ -57,7 +57,7 @@ base::android::FeatureMap* GetFeatureMap() {
 
 }  // namespace
 
-static int64_t JNI_PaymentFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_PaymentFeatureMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

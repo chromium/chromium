@@ -31,7 +31,7 @@ PaymentManifestParserAndroid::PaymentManifestParserAndroid(
 
 PaymentManifestParserAndroid::~PaymentManifestParserAndroid() = default;
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JPaymentManifestParser_PaymentMethodManifest>
 PaymentManifestParserAndroid::ParsePaymentMethodManifest(
     JNIEnv* env,
     jni_zero::JavaRef<JGURL> jmanifest_url,
@@ -53,34 +53,34 @@ PaymentManifestParserAndroid::ParsePaymentMethodManifest(
   DCHECK_GE(100U, web_app_manifest_urls.size());
   DCHECK_GE(100000U, supported_origins.size());
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> jurls =
-      Java_PaymentManifestParser_createUrlArray(env,
-                                                web_app_manifest_urls.size());
+  jni_zero::ScopedJavaLocalRef<JArray<JGURL>> jurls =
+      PaymentManifestParserJni::createUrlArray(env,
+                                               web_app_manifest_urls.size());
 
   for (size_t i = 0; i < web_app_manifest_urls.size(); ++i) {
-    bool is_valid_uri = Java_PaymentManifestParser_addUrl(
+    bool is_valid_uri = PaymentManifestParserJni::addUrl(
         env, jurls, base::checked_cast<int>(i),
         base::android::ConvertUTF8ToJavaString(
             env, web_app_manifest_urls[i].spec()));
     DCHECK(is_valid_uri);
   }
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> jorigins =
-      Java_PaymentManifestParser_createUrlArray(env, supported_origins.size());
+  jni_zero::ScopedJavaLocalRef<JArray<JGURL>> jorigins =
+      PaymentManifestParserJni::createUrlArray(env, supported_origins.size());
 
   for (size_t i = 0; i < supported_origins.size(); ++i) {
-    bool is_valid_uri = Java_PaymentManifestParser_addUrl(
+    bool is_valid_uri = PaymentManifestParserJni::addUrl(
         env, jorigins, base::checked_cast<int>(i),
         base::android::ConvertUTF8ToJavaString(
             env, supported_origins[i].Serialize()));
     DCHECK(is_valid_uri);
   }
 
-  return Java_PaymentManifestParser_createPaymentMethodManifest(env, jurls,
-                                                                jorigins);
+  return PaymentManifestParserJni::createPaymentMethodManifest(env, jurls,
+                                                               jorigins);
 }
 
-jni_zero::ScopedJavaLocalRef<jobjectArray>
+jni_zero::ScopedJavaLocalRef<JArray<JWebAppManifestSection>>
 PaymentManifestParserAndroid::ParseWebAppManifest(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> jcontent) {
@@ -95,14 +95,14 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
 
   DCHECK_GE(100U, manifest.size());
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> jmanifest =
-      Java_PaymentManifestParser_createManifest(env, manifest.size());
+  jni_zero::ScopedJavaLocalRef<JArray<JWebAppManifestSection>> jmanifest =
+      PaymentManifestParserJni::createManifest(env, manifest.size());
 
   for (size_t i = 0; i < manifest.size(); ++i) {
     const WebAppManifestSection& section = manifest[i];
     DCHECK_GE(100U, section.fingerprints.size());
 
-    Java_PaymentManifestParser_addSectionToManifest(
+    PaymentManifestParserJni::addSectionToManifest(
         env, jmanifest, base::checked_cast<int>(i),
         base::android::ConvertUTF8ToJavaString(env, section.id),
         section.min_version,
@@ -110,7 +110,7 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
 
     for (size_t j = 0; j < section.fingerprints.size(); ++j) {
       const std::vector<uint8_t>& fingerprint = section.fingerprints[j];
-      Java_PaymentManifestParser_addFingerprintToSection(
+      PaymentManifestParserJni::addFingerprintToSection(
           env, jmanifest, base::checked_cast<int>(i),
           base::checked_cast<int>(j),
           base::android::ToJavaByteArray(env, fingerprint));
@@ -122,7 +122,6 @@ PaymentManifestParserAndroid::ParseWebAppManifest(
 
 static jni_zero::JniUniquePtr<PaymentManifestParserAndroid>
 JNI_PaymentManifestParser_CreatePaymentManifestParserAndroid(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);

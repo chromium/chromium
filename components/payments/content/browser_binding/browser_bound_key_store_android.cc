@@ -22,7 +22,7 @@ constexpr char kDeviceSupportsHardwareKeysLatencyHistogramName[] =
     "PaymentRequest.SecurePaymentConfirmation."
     "BrowserBoundKeyStore.DeviceSupportsHardwareKeysLatency";
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JList<JPublicKeyCredentialParameters>>
 ConvertToListOfPublicKeyCredentialParameters(
     JNIEnv* env,
     const std::vector<device::PublicKeyCredentialParams::CredentialInfo>&
@@ -35,14 +35,14 @@ ConvertToListOfPublicKeyCredentialParameters(
     types.push_back(base::strict_cast<int32_t>(credential_info.type));
     algorithms.push_back(credential_info.algorithm);
   }
-  return Java_BrowserBoundKeyStore_createListOfCredentialParameters(env, types,
-                                                                    algorithms);
+  return BrowserBoundKeyStoreJni::createListOfCredentialParameters(env, types,
+                                                                   algorithms);
 }
 
 }  // namespace
 
 BrowserBoundKeyStoreAndroid::BrowserBoundKeyStoreAndroid(
-    jni_zero::ScopedJavaLocalRef<jobject> impl)
+    jni_zero::ScopedJavaLocalRef<JBrowserBoundKeyStore> impl)
     : impl_(impl) {}
 
 std::unique_ptr<BrowserBoundKey>
@@ -51,15 +51,15 @@ BrowserBoundKeyStoreAndroid::GetOrCreateBrowserBoundKeyForCredentialId(
     const std::vector<device::PublicKeyCredentialParams::CredentialInfo>&
         allowed_credentials) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserBoundKeyStore_getOrCreateBrowserBoundKeyForCredentialId(
-      env, impl_, credential_id,
+  return impl_->getOrCreateBrowserBoundKeyForCredentialId(
+      env, credential_id,
       ConvertToListOfPublicKeyCredentialParameters(env, allowed_credentials));
 }
 
 void BrowserBoundKeyStoreAndroid::DeleteBrowserBoundKey(
     std::vector<uint8_t> bbk_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowserBoundKeyStore_deleteBrowserBoundKey(env, impl_, bbk_id);
+  impl_->deleteBrowserBoundKey(env, bbk_id);
 }
 
 bool BrowserBoundKeyStoreAndroid::GetDeviceSupportsHardwareKeys() {
@@ -68,7 +68,7 @@ bool BrowserBoundKeyStoreAndroid::GetDeviceSupportsHardwareKeys() {
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
     device_supports_hardware_keys_ =
-        Java_BrowserBoundKeyStore_getDeviceSupportsHardwareKeys(env);
+        BrowserBoundKeyStoreJni::getDeviceSupportsHardwareKeys(env);
 
     base::UmaHistogramTimes(
         base::StrCat({kDeviceSupportsHardwareKeysLatencyHistogramName,
@@ -83,7 +83,7 @@ bool BrowserBoundKeyStoreAndroid::GetDeviceSupportsHardwareKeys() {
 
 // static
 void BrowserBoundKeyStoreAndroid::SetAllowSoftwareKeysForTesting(bool allow) {
-  Java_BrowserBoundKeyStore_setAllowSoftwareKeysForTesting(  // IN-TEST
+  BrowserBoundKeyStoreJni::setAllowSoftwareKeysForTesting(  // IN-TEST
       jni_zero::AttachCurrentThread(), allow);
 }
 
@@ -93,7 +93,7 @@ scoped_refptr<BrowserBoundKeyStore> GetBrowserBoundKeyStoreInstance(
     BrowserBoundKeyStore::Config config) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::MakeRefCounted<BrowserBoundKeyStoreAndroid>(
-      Java_BrowserBoundKeyStore_getInstance(env));
+      BrowserBoundKeyStoreJni::getInstance(env));
 }
 
 }  // namespace payments

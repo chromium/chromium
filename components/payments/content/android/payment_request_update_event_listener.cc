@@ -4,6 +4,8 @@
 
 #include "components/payments/content/android/payment_request_update_event_listener.h"
 
+#include <jni.h>
+
 #include "base/android/jni_android.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -15,7 +17,7 @@ namespace payments {
 namespace android {
 
 PaymentRequestUpdateEventListener::PaymentRequestUpdateEventListener(
-    jni_zero::JavaRef<jobject> listener)
+    jni_zero::JavaRef<JPaymentRequestUpdateEventListener> listener)
     : listener_(listener) {}
 
 PaymentRequestUpdateEventListener::~PaymentRequestUpdateEventListener() =
@@ -30,17 +32,16 @@ bool PaymentRequestUpdateEventListener::ChangePaymentMethod(
     const std::string& method_name,
     const std::string& stringified_data) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PaymentRequestUpdateEventListener_changePaymentMethodFromInvokedApp(
-      env, listener_, base::android::ConvertUTF8ToJavaString(env, method_name),
+  return listener_->changePaymentMethodFromInvokedApp(
+      env, base::android::ConvertUTF8ToJavaString(env, method_name),
       base::android::ConvertUTF8ToJavaString(env, stringified_data));
 }
 
 bool PaymentRequestUpdateEventListener::ChangeShippingOption(
     const std::string& shipping_option_id) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PaymentRequestUpdateEventListener_changeShippingOptionFromInvokedApp(
-      env, listener_,
-      base::android::ConvertUTF8ToJavaString(env, shipping_option_id));
+  return listener_->changeShippingOptionFromInvokedApp(
+      env, base::android::ConvertUTF8ToJavaString(env, shipping_option_id));
 }
 
 bool PaymentRequestUpdateEventListener::ChangeShippingAddress(
@@ -48,11 +49,12 @@ bool PaymentRequestUpdateEventListener::ChangeShippingAddress(
   std::vector<uint8_t> byte_vector =
       mojom::PaymentAddress::Serialize(&shipping_address);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  auto obj = jni_zero::AdoptRef(
-      env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()));
+  auto obj =
+      jni_zero::AdoptRef(
+          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
+          .As<JByteBuffer>();
   base::android::CheckException(env);
-  return Java_PaymentRequestUpdateEventListener_changeShippingAddress(
-      env, listener_, obj);
+  return listener_->changeShippingAddress(env, obj);
 }
 
 }  // namespace android

@@ -4,6 +4,9 @@
 
 #include "components/facilitated_payments/android/secure_payload_android.h"
 
+#include <jni.h>
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -22,18 +25,18 @@ using jni_zero::ScopedJavaLocalRef;
 
 }  // namespace
 
-ScopedJavaLocalRef<jobject> ConvertSecurePayloadToJavaObject(
+ScopedJavaLocalRef<JSecurePayload> ConvertSecurePayloadToJavaObject(
     const SecurePayload& secure_payload) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> action_token =
+  ScopedJavaLocalRef<JArray<int8_t>> action_token =
       base::android::ToJavaByteArray(env, secure_payload.action_token);
   std::vector<ScopedJavaLocalRef<JSecureData>> secure_data_array;
   for (const SecureData& secure_data : secure_payload.secure_data) {
-    secure_data_array.push_back(Java_SecureData_Constructor(
+    secure_data_array.push_back(SecureDataJni::New(
         env, secure_data.key, ConvertUTF8ToJavaString(env, secure_data.value)));
   }
-  return Java_SecurePayload_create(env, action_token,
-                                   std::move(secure_data_array));
+  return SecurePayloadJni::create(env, action_token,
+                                  std::move(secure_data_array));
 }
 
 }  // namespace payments::facilitated

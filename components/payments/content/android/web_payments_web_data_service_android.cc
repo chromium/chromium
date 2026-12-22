@@ -24,13 +24,13 @@ namespace payments {
 
 WebPaymentsWebDataServiceAndroid::WebPaymentsWebDataServiceAndroid(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JWebPaymentsWebDataService> obj,
     content::WebContents* web_contents)
     : web_contents_(web_contents->GetWeakPtr()), weak_java_obj_(env, obj) {}
 
 WebPaymentsWebDataServiceAndroid::~WebPaymentsWebDataServiceAndroid() = default;
 
-void WebPaymentsWebDataServiceAndroid::Destroy(JNIEnv* env) {
+void WebPaymentsWebDataServiceAndroid::Destroy() {
   delete this;
 }
 
@@ -93,7 +93,9 @@ void WebPaymentsWebDataServiceAndroid::AddPaymentWebAppManifest(
 bool WebPaymentsWebDataServiceAndroid::GetPaymentMethodManifest(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> jmethod_name,
-    jni_zero::JavaRef<jobject> jcallback) {
+    jni_zero::JavaRef<
+        JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
+        jcallback) {
   CHECK(jcallback);
   scoped_refptr<payments::WebPaymentsWebDataService> web_data_service =
       GetWebPaymentsWebDataService();
@@ -106,7 +108,9 @@ bool WebPaymentsWebDataServiceAndroid::GetPaymentMethodManifest(
       base::BindOnce(
           &WebPaymentsWebDataServiceAndroid::OnPaymentMethodManifestRequestDone,
           weak_ptr_factory_.GetWeakPtr(),
-          jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+          jni_zero::ScopedJavaGlobalRef<
+              JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>(
+              env, jcallback)));
 
   return true;
 }
@@ -115,7 +119,9 @@ bool WebPaymentsWebDataServiceAndroid::GetPaymentWebAppManifest(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> jmethod_name,
     jni_zero::JavaRef<jstring> japp_package_name,
-    jni_zero::JavaRef<jobject> jcallback) {
+    jni_zero::JavaRef<
+        JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>
+        jcallback) {
   DCHECK(jcallback);
   scoped_refptr<payments::WebPaymentsWebDataService> web_data_service =
       GetWebPaymentsWebDataService();
@@ -129,13 +135,16 @@ bool WebPaymentsWebDataServiceAndroid::GetPaymentWebAppManifest(
       base::BindOnce(
           &WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone,
           weak_ptr_factory_.GetWeakPtr(),
-          jni_zero::ScopedJavaGlobalRef<jobject>(env, jcallback)));
+          jni_zero::ScopedJavaGlobalRef<
+              JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback>(
+              env, jcallback)));
 
   return true;
 }
 
 void WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone(
-    jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
+    jni_zero::ScopedJavaGlobalRef<
+        JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback> jcallback,
     WebDataServiceBase::Handle h,
     std::unique_ptr<WDTypedResult> result) {
   if (!result) {
@@ -154,14 +163,14 @@ void WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone(
   const std::vector<WebAppManifestSection>* manifest =
       &(typed_result->GetValue());
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> jmanifest =
-      Java_WebPaymentsWebDataService_createManifest(env, manifest->size());
+  jni_zero::ScopedJavaLocalRef<JArray<JWebAppManifestSection>> jmanifest =
+      WebPaymentsWebDataServiceJni::createManifest(env, manifest->size());
 
   for (size_t i = 0; i < manifest->size(); ++i) {
     const WebAppManifestSection& section = manifest->at(i);
     DCHECK_GE(100U, section.fingerprints.size());
 
-    Java_WebPaymentsWebDataService_addSectionToManifest(
+    WebPaymentsWebDataServiceJni::addSectionToManifest(
         env, jmanifest, base::checked_cast<int>(i),
         base::android::ConvertUTF8ToJavaString(env, section.id),
         section.min_version,
@@ -169,20 +178,20 @@ void WebPaymentsWebDataServiceAndroid::OnWebAppManifestRequestDone(
 
     for (size_t j = 0; j < section.fingerprints.size(); ++j) {
       const std::vector<uint8_t>& fingerprint = section.fingerprints[j];
-      Java_WebPaymentsWebDataService_addFingerprintToSection(
+      WebPaymentsWebDataServiceJni::addFingerprintToSection(
           env, jmanifest, base::checked_cast<int>(i),
           base::checked_cast<int>(j),
           base::android::ToJavaByteArray(env, fingerprint));
     }
   }
 
-  Java_WebPaymentsWebDataServiceCallback_onPaymentWebAppManifestFetched(
-      env, jcallback, jmanifest);
+  jcallback->onPaymentWebAppManifestFetched(env, jmanifest);
   // `this` is owned by Java (see `Destroy()`) and may be synchronously deleted.
 }
 
 void WebPaymentsWebDataServiceAndroid::OnPaymentMethodManifestRequestDone(
-    jni_zero::ScopedJavaGlobalRef<jobject> jcallback,
+    jni_zero::ScopedJavaGlobalRef<
+        JWebPaymentsWebDataService_WebPaymentsWebDataServiceCallback> jcallback,
     WebDataServiceBase::Handle h,
     std::unique_ptr<WDTypedResult> result) {
   if (!result) {
@@ -199,14 +208,14 @@ void WebPaymentsWebDataServiceAndroid::OnPaymentMethodManifestRequestDone(
       static_cast<const WDResult<std::vector<std::string>>*>(result.get());
   const std::vector<std::string>* web_apps_ids = &(typed_result->GetValue());
 
-  Java_WebPaymentsWebDataServiceCallback_onPaymentMethodManifestFetched(
-      env, jcallback, base::android::ToJavaArrayOfStrings(env, *web_apps_ids));
+  jcallback->onPaymentMethodManifestFetched(
+      env, base::android::ToJavaArrayOfStrings(env, *web_apps_ids));
   // `this` is owned by Java (see `Destroy()`) and may be synchronously deleted.
 }
 
 static int64_t JNI_WebPaymentsWebDataService_Init(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JWebPaymentsWebDataService> obj,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {

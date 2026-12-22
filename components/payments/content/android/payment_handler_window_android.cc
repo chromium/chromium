@@ -4,8 +4,6 @@
 
 #include "components/payments/content/android/payment_handler_window_android.h"
 
-#include <jni.h>
-
 #include <optional>
 #include <utility>
 
@@ -111,7 +109,7 @@ void ShowPaymentHandlerWindow(const GURL& url,
   //   no check that the service worker and the showing PaymentRequest share a
   //   BrowserContext.
   content::WebContents* payment_handler_web_contents =
-      Java_PaymentRequestService_openPaymentHandlerWindowWithPreferredHeight(
+      PaymentRequestServiceJni::openPaymentHandlerWindowWithPreferredHeight(
           jni_zero::AttachCurrentThread(), url, preferred_height);
   if (!payment_handler_web_contents) {
     std::move(callback).Run(false, 0, 0);

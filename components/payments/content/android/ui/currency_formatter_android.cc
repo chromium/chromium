@@ -36,12 +36,11 @@ CurrencyFormatterAndroid::CurrencyFormatterAndroid(
 
 CurrencyFormatterAndroid::~CurrencyFormatterAndroid() = default;
 
-void CurrencyFormatterAndroid::Destroy(JNIEnv* env) {
+void CurrencyFormatterAndroid::Destroy() {
   delete this;
 }
 
 void CurrencyFormatterAndroid::SetMaxFractionalDigits(
-    JNIEnv* env,
     int32_t jmax_fractional_digits) {
   currency_formatter_->SetMaxFractionalDigits(jmax_fractional_digits);
 }

@@ -4,6 +4,8 @@
 
 #include "components/payments/content/android/csp_checker_android.h"
 
+#include <jni.h>
+
 #include "url/android/gurl_android.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
@@ -11,18 +13,17 @@
 
 namespace payments {
 
-CSPCheckerAndroid::CSPCheckerAndroid(jni_zero::JavaRef<jobject> jbridge)
+CSPCheckerAndroid::CSPCheckerAndroid(
+    jni_zero::JavaRef<JCSPCheckerBridge> jbridge)
     : jbridge_(jbridge) {}
 
 CSPCheckerAndroid::~CSPCheckerAndroid() = default;
 
-void CSPCheckerAndroid::Destroy(JNIEnv* env) {
+void CSPCheckerAndroid::Destroy() {
   delete this;
 }
 
-void CSPCheckerAndroid::OnResult(JNIEnv* env,
-                                 int32_t callback_id,
-                                 bool result) {
+void CSPCheckerAndroid::OnResult(int32_t callback_id, bool result) {
   auto iter = result_callbacks_.find(callback_id);
   if (iter == result_callbacks_.end())
     return;
@@ -61,16 +62,15 @@ void CSPCheckerAndroid::AllowConnectToSource(
   result_callbacks_.insert(
       std::make_pair(callback_id, std::move(result_callback)));
 
-  Java_CSPCheckerBridge_allowConnectToSource(
-      env, jbridge_, url::GURLAndroid::FromNativeGURL(env, url),
+  jbridge_->allowConnectToSource(
+      env, url::GURLAndroid::FromNativeGURL(env, url),
       url::GURLAndroid::FromNativeGURL(env, url_before_redirects),
       did_follow_redirect, callback_id);
 }
 
 // A static free function declared in and invoked directly from Java.
 static int64_t JNI_CSPCheckerBridge_CreateNativeCSPChecker(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> jbridge) {
+    jni_zero::JavaRef<JCSPCheckerBridge> jbridge) {
   return reinterpret_cast<intptr_t>(new CSPCheckerAndroid(jbridge));
 }
 

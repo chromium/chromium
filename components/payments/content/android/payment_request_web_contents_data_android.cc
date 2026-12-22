@@ -20,7 +20,6 @@ namespace android {
 
 // static
 static bool JNI_PaymentRequestWebContentsData_HadActivationlessShow(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -33,7 +32,6 @@ static bool JNI_PaymentRequestWebContentsData_HadActivationlessShow(
 
 // static
 static void JNI_PaymentRequestWebContentsData_RecordActivationlessShow(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -45,7 +43,6 @@ static void JNI_PaymentRequestWebContentsData_RecordActivationlessShow(
 
 // static
 static int32_t JNI_PaymentRequestWebContentsData_GetSPCTransactionMode(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -58,7 +55,6 @@ static int32_t JNI_PaymentRequestWebContentsData_GetSPCTransactionMode(
 
 // static
 static void JNI_PaymentRequestWebContentsData_DisableBFCacheForPreviousFrame(
-    JNIEnv* env,
     content::NavigationHandle* navigation_handle) {
   if (!navigation_handle) {
     return;

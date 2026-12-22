@@ -52,48 +52,51 @@ using ::jni_zero::JavaRef;
 using ::jni_zero::ScopedJavaGlobalRef;
 using ::payments::mojom::PaymentMethodDataPtr;
 
-void OnCanMakePaymentCalculated(JavaRef<jobject> jcallback,
-                                bool can_make_payment) {
-  Java_PaymentAppServiceCallback_onCanMakePaymentCalculated(
-      AttachCurrentThread(), jcallback, can_make_payment);
+void OnCanMakePaymentCalculated(
+    JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback,
+    bool can_make_payment) {
+  jcallback->onCanMakePaymentCalculated(AttachCurrentThread(),
+                                        can_make_payment);
 }
 
-void OnPaymentAppCreated(JavaRef<jobject> jcallback,
-                         std::unique_ptr<payments::PaymentApp> payment_app) {
+void OnPaymentAppCreated(
+    JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback,
+    std::unique_ptr<payments::PaymentApp> payment_app) {
   JNIEnv* env = AttachCurrentThread();
-  Java_PaymentAppServiceCallback_onPaymentAppCreated(
-      env, jcallback,
-      payments::JniPaymentApp::Create(env, std::move(payment_app)));
+  jcallback->onPaymentAppCreated(
+      env, payments::JniPaymentApp::Create(env, std::move(payment_app)));
 }
 
 void OnPaymentAppCreationError(
-    JavaRef<jobject> jcallback,
+    JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback,
     const std::string& error_message,
     payments::AppCreationFailureReason error_reason) {
   JNIEnv* env = AttachCurrentThread();
-  Java_PaymentAppServiceCallback_onPaymentAppCreationError(
-      env, jcallback, ConvertUTF8ToJavaString(env, error_message),
+  jcallback->onPaymentAppCreationError(
+      env, ConvertUTF8ToJavaString(env, error_message),
       static_cast<int32_t>(error_reason));
 }
 
-void OnDoneCreatingPaymentApps(JavaRef<jobject> jcallback) {
+void OnDoneCreatingPaymentApps(
+    JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback) {
   JNIEnv* env = AttachCurrentThread();
-  Java_PaymentAppServiceCallback_onDoneCreatingPaymentApps(env, jcallback);
+  jcallback->onDoneCreatingPaymentApps(env);
 }
 
-void SetCanMakePaymentEvenWithoutApps(JavaRef<jobject> jcallback) {
+void SetCanMakePaymentEvenWithoutApps(
+    JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback) {
   JNIEnv* env = AttachCurrentThread();
   if (!env)
     return;
-  Java_PaymentAppServiceCallback_setCanMakePaymentEvenWithoutApps(env,
-                                                                  jcallback);
+  jcallback->setCanMakePaymentEvenWithoutApps(env);
 }
 
-void SetOptOutOffered(JavaRef<jobject> jcallback) {
+void SetOptOutOffered(
+    JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback) {
   JNIEnv* env = AttachCurrentThread();
   if (!env)
     return;
-  Java_PaymentAppServiceCallback_setOptOutOffered(env, jcallback);
+  jcallback->setOptOutOffered(env);
 }
 
 }  // namespace
@@ -103,14 +106,14 @@ static void JNI_PaymentAppServiceBridge_Create(
     JNIEnv* env,
     JavaRef<JRenderFrameHost> jrender_frame_host,
     JavaRef<jstring> jtop_origin,
-    JavaRef<jobject> jpayment_request_spec,
+    JavaRef<JPaymentRequestSpec> jpayment_request_spec,
     JavaRef<jstring> jtwa_package_name,
     // TODO(crbug.com/40182225): Remove jmay_crawl_for_installable_payment_apps,
     // as it is no longer used.
     bool jmay_crawl_for_installable_payment_apps,
     bool jis_off_the_record,
     int64_t native_csp_checker_android,
-    JavaRef<jobject> jcallback) {
+    JavaRef<JPaymentAppServiceBridge_PaymentAppServiceCallback> jcallback) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   auto* render_frame_host =
@@ -136,17 +139,33 @@ static void JNI_PaymentAppServiceBridge_Create(
       web_data_service, jis_off_the_record,
       payments::CSPCheckerAndroid::GetWeakPtr(native_csp_checker_android),
       base::BindOnce(&OnCanMakePaymentCalculated,
-                     ScopedJavaGlobalRef<jobject>(env, jcallback)),
-      base::BindRepeating(&OnPaymentAppCreated,
-                          ScopedJavaGlobalRef<jobject>(env, jcallback)),
-      base::BindRepeating(&OnPaymentAppCreationError,
-                          ScopedJavaGlobalRef<jobject>(env, jcallback)),
+                     ScopedJavaGlobalRef<
+                         JPaymentAppServiceBridge_PaymentAppServiceCallback>(
+                         env, jcallback)),
+      base::BindRepeating(
+          &OnPaymentAppCreated,
+          ScopedJavaGlobalRef<
+              JPaymentAppServiceBridge_PaymentAppServiceCallback>(env,
+                                                                  jcallback)),
+      base::BindRepeating(
+          &OnPaymentAppCreationError,
+          ScopedJavaGlobalRef<
+              JPaymentAppServiceBridge_PaymentAppServiceCallback>(env,
+                                                                  jcallback)),
       base::BindOnce(&OnDoneCreatingPaymentApps,
-                     ScopedJavaGlobalRef<jobject>(env, jcallback)),
-      base::BindRepeating(&SetCanMakePaymentEvenWithoutApps,
-                          ScopedJavaGlobalRef<jobject>(env, jcallback)),
-      base::BindRepeating(&SetOptOutOffered,
-                          ScopedJavaGlobalRef<jobject>(env, jcallback)));
+                     ScopedJavaGlobalRef<
+                         JPaymentAppServiceBridge_PaymentAppServiceCallback>(
+                         env, jcallback)),
+      base::BindRepeating(
+          &SetCanMakePaymentEvenWithoutApps,
+          ScopedJavaGlobalRef<
+              JPaymentAppServiceBridge_PaymentAppServiceCallback>(env,
+                                                                  jcallback)),
+      base::BindRepeating(
+          &SetOptOutOffered,
+          ScopedJavaGlobalRef<
+              JPaymentAppServiceBridge_PaymentAppServiceCallback>(env,
+                                                                  jcallback)));
 
   bridge->CreatePaymentApps();
 }

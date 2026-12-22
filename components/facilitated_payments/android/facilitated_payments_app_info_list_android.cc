@@ -9,7 +9,7 @@
 namespace payments::facilitated {
 
 FacilitatedPaymentsAppInfoListAndroid::FacilitatedPaymentsAppInfoListAndroid(
-    jni_zero::ScopedJavaLocalRef<jobjectArray> apps)
+    jni_zero::ScopedJavaLocalRef<JArray<JResolveInfo>> apps)
     : apps_(std::move(apps)) {}
 
 FacilitatedPaymentsAppInfoListAndroid::
@@ -22,7 +22,7 @@ size_t FacilitatedPaymentsAppInfoListAndroid::Size() const {
   return static_cast<size_t>(env->GetArrayLength(apps_.obj()));
 }
 
-const jni_zero::ScopedJavaLocalRef<jobjectArray>&
+const jni_zero::ScopedJavaLocalRef<JArray<JResolveInfo>>&
 FacilitatedPaymentsAppInfoListAndroid::GetJavaArray() const {
   return apps_;
 }

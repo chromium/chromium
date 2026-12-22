@@ -46,13 +46,13 @@ static_library("android") {
 
   public_deps = [
     ":jni_headers",
+    ":minimal_jni",
+    ":service_jni",
     "//url",
   ]
 
   deps = [
     ":feature_list_jni",
-    ":minimal_jni",
-    ":service_jni",
     "//base",
     "//base/i18n:language_tag",
     "//components/back_forward_cache",
