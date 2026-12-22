@@ -31,6 +31,11 @@ class ExtensionNavigationThrottle : public content::NavigationThrottle {
  private:
   // Shared throttle handler.
   ThrottleCheckResult WillStartOrRedirectRequest();
+
+  // Captured at throttle creation so `noopener` navigations preserve whether
+  // they were initiated by a dedicated PDF content process even if that
+  // process exits before a redirect.
+  const bool is_pdf_initiator_;
 };
 
 }  // namespace extensions

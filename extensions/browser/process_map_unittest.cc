@@ -6,12 +6,23 @@
 
 #include "base/memory/ref_counted.h"
 #include "base/values.h"
+#include "components/guest_view/buildflags/buildflags.h"
 #include "content/public/common/child_process_id.h"
+#include "content/public/test/browser_task_environment.h"
+#include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/test_browser_context.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/features/feature.h"
 #include "extensions/common/mojom/context_type.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "extensions/browser/guest_view/web_view/web_view_renderer_state.h"
+#include "extensions/common/extension_id.h"
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 
 namespace extensions {
 namespace {
@@ -181,4 +192,51 @@ TEST(ExtensionProcessMapTest, GetMostLikelyContextType) {
   EXPECT_EQ(extensions::mojom::ContextType::kWebPage,
             map.GetMostLikelyContextType(/*extension=*/nullptr,
                                          content::ChildProcessId(7), &web_url));
+}
+
+TEST(ExtensionProcessMapTest, PdfProcessRejected) {
+  content::BrowserTaskEnvironment task_environment;
+  content::TestBrowserContext browser_context;
+  ProcessMap map(&browser_context);
+
+  content::MockRenderProcessHost rph(&browser_context);
+  const GURL web_url("https://foo.example");
+
+  EXPECT_TRUE(map.CanProcessHostContextType(
+      /*extension=*/nullptr, rph, extensions::mojom::ContextType::kWebPage));
+  EXPECT_EQ(extensions::mojom::ContextType::kWebPage,
+            map.GetMostLikelyContextType(/*extension=*/nullptr, rph.GetID(),
+                                         &web_url));
+
+  rph.SetIsPdf(true);
+  EXPECT_FALSE(map.CanProcessHostContextType(
+      /*extension=*/nullptr, rph, extensions::mojom::ContextType::kWebPage));
+  EXPECT_EQ(extensions::mojom::ContextType::kUnspecified,
+            map.GetMostLikelyContextType(/*extension=*/nullptr, rph.GetID(),
+                                         &web_url));
+
+#if BUILDFLAG(ENABLE_GUEST_VIEW)
+  const extensions::ExtensionId kExtId(32, 'a');
+  extensions::WebViewRendererState::WebViewInfo info;
+  info.embedder_process_id = content::ChildProcessId(99);
+  info.instance_id = 1;
+  info.rules_registry_id = 0;
+  info.partition_id = "p";
+  info.owner_host = kExtId;
+  constexpr int kGuestRoutingId = 1;
+  extensions::WebViewRendererState::GetInstance()->AddGuestForTesting(
+      rph.GetDeprecatedID(), kGuestRoutingId, info);
+  base::ScopedClosureRunner cleanup_guest(base::BindOnce(
+      [](int process_id, int routing_id) {
+        extensions::WebViewRendererState::GetInstance()->RemoveGuestForTesting(
+            process_id, routing_id);
+      },
+      rph.GetDeprecatedID(), kGuestRoutingId));
+
+  rph.SetIsPdf(false);
+  EXPECT_TRUE(map.IsWebViewProcessForExtension(kExtId, rph.GetID()));
+
+  rph.SetIsPdf(true);
+  EXPECT_FALSE(map.IsWebViewProcessForExtension(kExtId, rph.GetID()));
+#endif  // BUILDFLAG(ENABLE_GUEST_VIEW)
 }

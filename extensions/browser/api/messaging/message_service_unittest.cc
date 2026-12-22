@@ -12,6 +12,7 @@
 
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_command_line.h"
 #include "base/unguessable_token.h"
@@ -25,6 +26,7 @@
 #include "content/public/browser/site_instance.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
+#include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
@@ -32,6 +34,7 @@
 #include "extensions/browser/api/messaging/channel_endpoint.h"
 #include "extensions/browser/api/messaging/message_port.h"
 #include "extensions/browser/api/messaging/messaging_delegate.h"
+#include "extensions/browser/bad_message.h"
 #include "extensions/browser/event_router.h"
 #include "extensions/browser/event_router_factory.h"
 #include "extensions/browser/extension_prefs.h"
@@ -57,6 +60,7 @@
 #include "extensions/common/mojom/message_port.mojom.h"
 #include "extensions/common/mojom/view_type.mojom.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -817,6 +821,69 @@ TEST_F(MessageServiceTest, DispatchOnConnectMovesSourceTabDictionary) {
     ASSERT_NE(nullptr, url);
     EXPECT_EQ("https://example.com/tab", *url);
   }
+}
+
+TEST_F(MessageServiceTest, PdfProcessRejectedForMessaging) {
+  class FakeMessagePort : public mojom::MessagePort {
+   public:
+    void DispatchDisconnect(const std::string& error) override {}
+    void DeliverMessage(Message message) override {}
+  };
+
+  scoped_refptr<const Extension> opener_extension =
+      AddSimpleExtension(kOtherExtensionId);
+  scoped_refptr<const Extension> target_extension =
+      AddSimpleExtension(kTargetExtensionId);
+
+  FakeLocalFrame opener_frame;
+  std::unique_ptr<content::WebContents> opener_contents =
+      CreateRegisteredExtensionFrame(opener_extension.get(), &opener_frame);
+  FakeLocalFrame target_frame;
+  std::unique_ptr<content::WebContents> target_contents =
+      CreateRegisteredExtensionFrame(target_extension.get(), &target_frame);
+
+  auto* opener_rph = static_cast<content::MockRenderProcessHost*>(
+      opener_contents->GetPrimaryMainFrame()->GetProcess());
+  const ChannelEndpoint source = MakeFrameEndpoint(opener_contents.get());
+
+  MessageService::ExternalConnectionInfo info;
+  info.source_endpoint =
+      MessagingEndpoint::ForExtension(opener_extension->id());
+  info.target_id = target_extension->id();
+  info.source_url = opener_extension->GetResourceURL("page.html");
+
+  // Positive control: a normal extension process can open a channel without a
+  // bad message.
+  FakeMessagePort fake_port;
+  mojo::AssociatedReceiver<mojom::MessagePort> port_receiver(&fake_port);
+  mojo::AssociatedRemote<mojom::MessagePortHost> port_host;
+  base::HistogramTester histogram_tester;
+  message_service()->OpenChannelToExtension(
+      source, MakeOpenerPortId(1), info, mojom::ChannelType::kConnect,
+      "test_channel", port_receiver.BindNewEndpointAndPassDedicatedRemote(),
+      port_host.BindNewEndpointAndPassDedicatedReceiver());
+  EXPECT_EQ(0, opener_rph->bad_msg_count());
+  EXPECT_EQ(1u, message_service()->GetChannelCountForTest());
+
+  // Dedicated PDF content processes are rejected by both
+  // IsValidMessagingSource() (via OpenChannelToExtension) and
+  // IsValidSourceContext() (via OpenChannelToNativeApp).
+  opener_rph->SetIsPdf(true);
+  message_service()->OpenChannelToExtension(
+      source, MakeOpenerPortId(2), info, mojom::ChannelType::kConnect,
+      "test_channel", mojo::NullAssociatedRemote(),
+      mojo::NullAssociatedReceiver());
+  EXPECT_EQ(1, opener_rph->bad_msg_count());
+  EXPECT_EQ(1u, message_service()->GetChannelCountForTest());
+
+  message_service()->OpenChannelToNativeApp(
+      source, MakeOpenerPortId(3), "native.app", /*android_certificates=*/{},
+      mojo::NullAssociatedRemote(), mojo::NullAssociatedReceiver());
+  EXPECT_EQ(2, opener_rph->bad_msg_count());
+
+  histogram_tester.ExpectBucketCount(
+      "Stability.BadMessageTerminated.Extensions",
+      bad_message::EMF_INVALID_CHANNEL_SOURCE_TYPE, 2);
 }
 
 }  // namespace extensions

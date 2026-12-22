@@ -1937,10 +1937,11 @@ IN_PROC_BROWSER_TEST_P(HostedAppSitePerProcessPDFTest,
             app_frame->GetSiteInstance());
   EXPECT_NE(pdf_document_frame->GetProcess(), app_frame->GetProcess());
 
-  // The current behavior is that the PDF process is also considered to be an
-  // app process, since its URL matched the app's extent. This is probably not
-  // necessary and is something to consider changing in future.
-  EXPECT_TRUE(process_map->Contains(pdf_document_frame->GetProcess()->GetID()));
+  // Dedicated PDF content processes must never be considered app/extension
+  // processes, even when the PDF URL falls within the hosted app's extent.
+  EXPECT_TRUE(pdf_document_frame->GetProcess()->IsPdf());
+  EXPECT_FALSE(
+      process_map->Contains(pdf_document_frame->GetProcess()->GetID()));
 }
 #endif  // BUILDFLAG(ENABLE_PDF)
 
