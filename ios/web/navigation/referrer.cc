@@ -37,13 +37,7 @@ std::ostream& operator<<(std::ostream& stream, ReferrerPolicy policy) {
   }
 }
 
-bool operator==(const Referrer& lhs, const Referrer& rhs) {
-  return lhs.url == rhs.url && lhs.policy == rhs.policy;
-}
-
-bool operator!=(const Referrer& lhs, const Referrer& rhs) {
-  return lhs.url != rhs.url || lhs.policy != rhs.policy;
-}
+bool operator==(const Referrer& lhs, const Referrer& rhs) = default;
 
 std::ostream& operator<<(std::ostream& stream, const Referrer& referrer) {
   return stream << "Referrer{ url = \"" << referrer.url << "\", "

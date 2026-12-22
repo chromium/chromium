@@ -27,13 +27,7 @@ constexpr base::TimeDelta kJustCheckedTimeThreshold = base::Minutes(1);
 namespace password_manager {
 
 bool operator==(const InsecurePasswordCounts& lhs,
-                const InsecurePasswordCounts& rhs) {
-  std::tuple lhs_tuple = std::tie(lhs.compromised_count, lhs.dismissed_count,
-                                  lhs.reused_count, lhs.weak_count);
-  std::tuple rhs_tuple = std::tie(rhs.compromised_count, rhs.dismissed_count,
-                                  rhs.reused_count, rhs.weak_count);
-  return lhs_tuple == rhs_tuple;
-}
+                const InsecurePasswordCounts& rhs) = default;
 
 bool IsCredentialUnmutedCompromised(const CredentialUIEntry& credential) {
   return IsCompromised(credential) && !credential.IsMuted();

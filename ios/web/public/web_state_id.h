@@ -45,9 +45,7 @@ class WebStateID {
   // `valid()` returns false.
   SessionID ToSessionID() const;
 
-  friend constexpr bool operator==(WebStateID lhs, WebStateID rhs) {
-    return lhs.identifier_ == rhs.identifier_;
-  }
+  friend constexpr bool operator==(WebStateID lhs, WebStateID rhs) = default;
 
   friend constexpr auto operator<=>(WebStateID lhs, WebStateID rhs) {
     return lhs.identifier_ <=> rhs.identifier_;

@@ -29,6 +29,9 @@ class SnapshotID {
   // Returns the wrapped value. Use for serialization only.
   constexpr int32_t identifier() const { return identifier_; }
 
+  // Equality comparison function.
+  friend constexpr bool operator==(SnapshotID lhs, SnapshotID rhs) = default;
+
  private:
   int32_t identifier_;
 };
@@ -36,16 +39,6 @@ class SnapshotID {
 // Ordering function used for sorted containers.
 constexpr bool operator<(SnapshotID lhs, SnapshotID rhs) {
   return lhs.identifier() < rhs.identifier();
-}
-
-// Equality comparison function.
-constexpr bool operator==(SnapshotID lhs, SnapshotID rhs) {
-  return lhs.identifier() == rhs.identifier();
-}
-
-// Inequality comparison function.
-constexpr bool operator!=(SnapshotID lhs, SnapshotID rhs) {
-  return lhs.identifier() != rhs.identifier();
 }
 
 #endif  // IOS_CHROME_BROWSER_SNAPSHOTS_MODEL_SNAPSHOT_ID_H_

@@ -45,13 +45,12 @@ class ScheduledFile {
   // Returns a timestamp of the date the file was downloaded.
   const base::Time download_time() const { return download_time_; }
 
+  friend bool operator==(const ScheduledFile& lhs, const ScheduledFile& rhs);
+
  private:
   base::FilePath filepath_;
   base::Time download_time_;
 };
-
-bool operator==(const ScheduledFile& lhs, const ScheduledFile& rhs);
-bool operator!=(const ScheduledFile& lhs, const ScheduledFile& rhs);
 
 }  // namespace auto_deletion
 

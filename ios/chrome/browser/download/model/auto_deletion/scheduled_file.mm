@@ -43,13 +43,5 @@ std::optional<ScheduledFile> ScheduledFile::Deserialize(
   return ScheduledFile(path, timestamp);
 }
 
-bool operator==(const ScheduledFile& lhs, const ScheduledFile& rhs) {
-  return lhs.filepath() == rhs.filepath() &&
-         lhs.download_time() == rhs.download_time();
-}
-
-bool operator!=(const ScheduledFile& lhs, const ScheduledFile& rhs) {
-  return lhs.filepath() != rhs.filepath() ||
-         lhs.download_time() != rhs.download_time();
-}
+bool operator==(const ScheduledFile& lhs, const ScheduledFile& rhs) = default;
 }  // namespace auto_deletion

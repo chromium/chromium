@@ -35,15 +35,14 @@ enum class WarningType {
 // Struct used to obtain the password counts associated with the different
 // insecure types.
 struct InsecurePasswordCounts {
+  friend bool operator==(const InsecurePasswordCounts& lhs,
+                         const InsecurePasswordCounts& rhs);
+
   int compromised_count;
   int dismissed_count;
   int reused_count;
   int weak_count;
 };
-
-// Operator overload for the InsecurePasswordCounts struct.
-bool operator==(const InsecurePasswordCounts& lhs,
-                const InsecurePasswordCounts& rhs);
 
 // Helper function to determine if a credential is compromised but not muted.
 bool IsCredentialUnmutedCompromised(const CredentialUIEntry& credential);

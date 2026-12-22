@@ -34,13 +34,11 @@ struct Referrer {
   Referrer(const GURL& url, ReferrerPolicy policy) : url(url), policy(policy) {}
   Referrer() : policy(ReferrerPolicyDefault) {}
 
+  friend bool operator==(const Referrer& lhs, const Referrer& rhs);
+
   GURL url;
   ReferrerPolicy policy;
 };
-
-// Comparison operators for Referrer.
-bool operator==(const Referrer& lhs, const Referrer& rhs);
-bool operator!=(const Referrer& lhs, const Referrer& rhs);
 
 // For logging use only.
 std::ostream& operator<<(std::ostream& stream, const Referrer& referrer);
