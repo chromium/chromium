@@ -5296,7 +5296,7 @@
 <translation id="6756882635793733911">查詢畫面上的任何內容</translation>
 <translation id="6757615605516049275">請解鎖「<ph name="TOKEN_NAME" />」。</translation>
 <translation id="6760354150216532978">警告：這個網站可以看見你編輯的內容</translation>
-<translation id="6760445870754327294">新分頁的新功能</translation>
+<translation id="6760445870754327294">新分頁，新體驗</translation>
 <translation id="676158322851696513">「<ph name="EXTENSION_NAME" />」</translation>
 <translation id="6761623907967804682">禁止在裝置端儲存網站資料</translation>
 <translation id="6762861159308991328">你可以在「應用程式」設定中變更連結開啟方式</translation>
@@ -5359,7 +5359,7 @@
 <translation id="6815787852028615386">這是欺騙性檔案，可能會造成裝置非預期的變更</translation>
 <translation id="6816637904848970547">使用向上鍵和向下鍵即可瀏覽清單。</translation>
 <translation id="6818198425579322765">要翻譯的網頁語言</translation>
-<translation id="6819620738406509436">如要開始使用這項擴充功能，請開啟工具列中的擴充功能選單，然後按一下這項擴充功能</translation>
+<translation id="6819620738406509436">開啟工具列中的擴充功能選單，並按一下這項擴充功能即可使用</translation>
 <translation id="6820107710950761542">請與管理員聯絡或查看 <ph name="BEGIN_LINK" /><ph name="LINK_TEXT" /><ph name="END_LINK" /> 瞭解詳情</translation>
 <translation id="6821439254917412979">將「<ph name="EXTENSION_NAME" />」取消固定</translation>
 <translation id="6822549133264420850">小型焦點樣式</translation>
@@ -6070,7 +6070,7 @@
 <translation id="7552196109089297786">登出 Microsoft</translation>
 <translation id="7552846755917812628">嘗試按照下列提示操作：</translation>
 <translation id="7554791636758816595">新分頁</translation>
-<translation id="755673540429820145">試試「<ph name="PRESET_NAME" />」預設設定</translation>
+<translation id="755673540429820145">試試「<ph name="PRESET_NAME" />」預設樣式</translation>
 <translation id="7561196759112975576">一律使用</translation>
 <translation id="7563576896417108627">自訂及控制 <ph name="APP_NAME" /> (有可用更新)。</translation>
 <translation id="756445078718366910">開啟瀏覽器視窗</translation>
@@ -7223,7 +7223,7 @@
 <translation id="8805140816472474147">如要開始同步處理，請確認同步處理設定。</translation>
 <translation id="8805255531353778052">節省量：極大</translation>
 <translation id="8805385115381080995">降低網站確認你是否為真人的機率，提供更快速的瀏覽體驗</translation>
-<translation id="8806541647632154365">如要開始使用這項擴充功能，按一下工具列中的圖示，或在擴充功能選單中選取</translation>
+<translation id="8806541647632154365">按一下工具列中的對應圖示，或在擴充功能選單中選取，即可使用這項擴充功能</translation>
 <translation id="8808478386290700967">線上應用程式商店</translation>
 <translation id="8808686172382650546">貓咪</translation>
 <translation id="8809147117840417135">淺藍綠色</translation>

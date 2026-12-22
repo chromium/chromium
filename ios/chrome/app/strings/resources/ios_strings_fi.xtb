@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Hae näytön sisältöä piirtämällä, korostamalla tai napauttamalla</translation>
 <translation id="1678855624321223424">Organisaation käytäntöjen mukaan tiedosto voi sisältää arkaluontoisia tietoja</translation>
 <translation id="1689333818294560261">Lempinimi</translation>
+<translation id="1689639016934054624">Palauta</translation>
 <translation id="169048873465870056">Poistetaanko välilehti ja ryhmä?</translation>
 <translation id="1692115862433274081">Käytä toista tiliä</translation>
 <translation id="1692775886887472370">Tarkista automaattiselauksen paketti</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Osoite poistetaan tältä laitteelta.}other{Nämä osoitteet poistetaan tältä laitteelta.}}</translation>
 <translation id="2297989278479054870">Kun olet kirjautunut ulos, Google-tilisi kirjanmerkit, salasanat ja muut tiedot poistetaan tältä laitteelta.</translation>
 <translation id="2299218006564889602">Salasanat salataan laitteella ennen niiden tallentamista Googlen Salasanojen ylläpitoon.</translation>
+<translation id="2306203494839222173">Palauta tehtävä</translation>
 <translation id="2306265833370324042">Näytä tiedot: <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Sulje välilehti</translation>
 <translation id="2310789833878085574">Tallenna ja täytä automaattisesti</translation>
@@ -1495,6 +1497,7 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="565364728543769472">Kuvaa video</translation>
 <translation id="5656431592348714536">Parannettu kalenteri</translation>
 <translation id="5659593005791499971">Sähköposti</translation>
+<translation id="5662313186118174711">Otat ohjat käsiisi</translation>
 <translation id="5666313630530585305">Kirjaudu sisään verkkosivustolle.</translation>
 <translation id="5669335982068190158">Sinut kirjattiin ulos, kun iPhone nollattiin. Kirjaudu sisään valitsemalla alta "Jatka".</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Handoff täytyy ottaa käyttöön myös Asetusten Yleiset-osiossa. Lisäksi mole
 <translation id="6406506848690869874">Synkronointi</translation>
 <translation id="6410390304316730527">Selaussuoja parantaa suojaustasi, jos hyökkääjä yrittää huijata sinua tekemään jotain vaarallista, kuten asentamaan haittaohjelmia tai paljastamaan henkilötietoja (esimerkiksi salasanoja, puhelinnumeroita tai credit-kortin tietoja). Jos laitat sen pois päältä, ole varovainen tuntemattomilla tai huonomaineisilla sivustoilla.</translation>
 <translation id="6410883413783534063">Avaa välilehtiä, jotta voit selata useita sivuja yhtä aikaa</translation>
+<translation id="6411025555607159333">Jatka tehtävää</translation>
 <translation id="6412195388778525440">Poista välilehti</translation>
 <translation id="6417468503703810114">Oletustoiminta</translation>
 <translation id="6418346271604475326">Valmistellaan</translation>
@@ -2517,6 +2521,7 @@ Voit aloittaa uudelleen milloin tahansa.</translation>
 <translation id="8739546376441802490">Kiinnitetty sivusto on jo olemassa</translation>
 <translation id="8741627442233023406">{count,plural, =1{Tarkista välilehti…}other{Tarkista kaikki välilehdet…}}</translation>
 <translation id="8741995161408053644">Google-tililläsi voi olla muita selaushistoriatietoja osoitteessa <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Vastaus</translation>
 <translation id="8748678031495824833">Avaa sivun tekoälytyökalut</translation>
 <translation id="8750037785291841318">Näet välilehtesi täällä</translation>
 <translation id="8751126814549746156">Historia poistetaan automaattisesti 18 kuukauden kuluttua. Voit muuttaa poistoaikaa asetuksista. Palveluntarjoajien tarkistamat keskustelut erotetaan tilistäsi, ja niitä säilytetään enintään kolme vuotta. Voit <ph name="BEGIN_LINK" />laittaa historia-asetuksen pois päältä<ph name="END_LINK" /> milloin tahansa.</translation>

@@ -108,6 +108,7 @@
 <translation id="1101267749138963680">Tarkistetaan turvallisuutta…</translation>
 <translation id="1103523840287552314">Käännä <ph name="LANGUAGE" /> aina</translation>
 <translation id="1106270460549661906">Peru Geminille jakaminen</translation>
+<translation id="1108473767289845230">Vaihda asettelua esiasetuksilla</translation>
 <translation id="1108600514891325577">Py&amp;säytä</translation>
 <translation id="1108938384783527433">Historian synkronointi</translation>
 <translation id="1109482864356262001">Liike- tai valoantureita edellyttävät ominaisuudet eivät toimi</translation>
@@ -1042,6 +1043,7 @@
 <translation id="2120639962942052471"><ph name="PERMISSION" /> estetty</translation>
 <translation id="2121825465123208577">Muuta kokoa</translation>
 <translation id="2122446694240899610">Taidot tallennetaan Google-tilillesi</translation>
+<translation id="2122889057324699874">Muokkaa widgetejä</translation>
 <translation id="2123766928840368256">Valitse toinen tiedosto</translation>
 <translation id="2124153808069020510">Jos haluat poistaa datan, sulje kaikki eristetyt selainikkunat</translation>
 <translation id="2124930039827422115">{1,plural, =1{Yhden käyttäjän keskimääräinen arvio: <ph name="AVERAGE_RATING" />}other{# käyttäjän keskimääräinen arvio: <ph name="AVERAGE_RATING" />}}</translation>
@@ -2859,6 +2861,7 @@
 <translation id="4018953474106733212">Vain web-kehittäjien tulisi laittaa ominaisuus päälle ja käyttää sitä vain luotettujen sovellusten kanssa.</translation>
 <translation id="4019983356493507433">Muokkaa kirjanmerkkilistaa</translation>
 <translation id="4021279097213088397">–</translation>
+<translation id="4021691507183559445">Kirjaudu sisään, niin näet tiedostosi</translation>
 <translation id="4021941025609472374">Sulje vasemmalla olevat välilehdet</translation>
 <translation id="4022426551683927403">Lisää s&amp;anakirjaan</translation>
 <translation id="4024768890073681126">Vanhempasi hallinnoi selainta</translation>
@@ -3149,6 +3152,7 @@
 <translation id="4352913519324947509">Salasanaasi ei vaihdettu, mutta sinun pitäisi silti päästä sivustolle vanhalla salasanallasi</translation>
 <translation id="4354073718307267720">Kysy aina, kun sivusto pyytää lupaa luoda 3D-kartan ympäristöstäsi tai seurata kameran asentoa</translation>
 <translation id="4354344420232759511">Käyttämäsi sivustot tulevat näkyviin tähän</translation>
+<translation id="4356575964410490946">Kirjaudu sisään, niin näet kokoukset</translation>
 <translation id="4357583358198801992">Näytä välilehtiryhmät</translation>
 <translation id="4358538810087588054">incognito, anonyymi, tilapäinen, jaa, tietokone, kaveri</translation>
 <translation id="4358995225307748864">Valitse avattava sovellus</translation>
@@ -3755,6 +3759,7 @@
 <translation id="4992066212339426712">Poista mykistys</translation>
 <translation id="4994754230098574403">Määritetään</translation>
 <translation id="4995676741161760215">Päällä, laajennus käytössä</translation>
+<translation id="4995737673457583031">Avattu <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Puhelin käyttää eri tiliä, jolla on enemmän tallennettuja tietoja. Voit käyttää kyseistä tiliä myös tällä tietokoneella. Nykyiset välilehdet pysyvät auki.</translation>
 <translation id="4996607983523315798">Vaihda takaisin</translation>
 <translation id="4997086284911172121">Ei internetyhteyttä.</translation>
@@ -4509,6 +4514,7 @@
 <translation id="5865733239029070421">Lähettää automaattisesti käyttötilastoja ja virheraportteja Googlelle</translation>
 <translation id="58659335642601499">Valitse ikkuna, jossa on ääntä</translation>
 <translation id="5866363217037791319">Lopeta tehtävä</translation>
+<translation id="5868034673899417153">Avaamasi tai sinulle jaetut tiedostot näkyvät täällä.</translation>
 <translation id="5868479397518301468">Kirjautuminen aikakatkaistu</translation>
 <translation id="5868822853313956582">Käytä laitteen värejä</translation>
 <translation id="5869029295770560994">Selvä</translation>
@@ -4854,6 +4860,7 @@ Julkinen eksponentti (<ph name="PUBLIC_EXPONENT_NUM_BITS" /> bittiä):
 <translation id="6242605626259978229">Selainta ja profiilia hallitsee</translation>
 <translation id="6243774244933267674">Palvelin ei ole käytettävissä</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{Eristettyä selainikkunaa ei avata uudelleen.}other{# eristettyä selainikkunaa ei avata uudelleen.}}</translation>
+<translation id="6244910240279763912">Uusia ulkoasuja ja kortteja tälle sivulle omassa teemassa.</translation>
 <translation id="6247557882553405851">Googlen Salasanojen ylläpito</translation>
 <translation id="6248988683584659830">Hae asetuksista</translation>
 <translation id="6250186368828697007">Tiedot on piilotettu näytön jakamisen ajaksi</translation>
@@ -5276,6 +5283,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="6710394144992407503">Tarkista kirjoitusvirheet, kun kirjoitat tekstiä verkkosivuilla</translation>
 <translation id="6711236403841768371">Ennen <ph name="END_DATE" /></translation>
 <translation id="6712943853047024245">Olet jo tallentanut tämän käyttäjänimen salasanan täällä: <ph name="WEBSITE" /></translation>
+<translation id="6713435847489206635">Muiden laitteiden välilehdet näkyvät täällä.</translation>
 <translation id="6713668088933662563">Älä koskaan ehdota näiden kielten kääntämistä</translation>
 <translation id="6714871567554212732">Katso lisätietoa tästä: <ph name="GROUP_NAME" /></translation>
 <translation id="671868032356459320">Päivittäjän laajuus: <ph name="OUTCOMES" /></translation>
@@ -5423,6 +5431,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="68601584151169673">&amp;Tallenna ja jaa</translation>
 <translation id="6860427144121307915">Avaa välilehdessä</translation>
 <translation id="6861179941841598556"><ph name="PROFILE_NAME" />: lisää toimintoja</translation>
+<translation id="6861819234201957960">Kirjaudu sisään, niin näet välilehdet</translation>
 <translation id="6863496016067551393">Kaikki laajennukset sallittu</translation>
 <translation id="686366188661646310">Poistetaanko salasana?</translation>
 <translation id="6863925886424789941">Colosseum</translation>
@@ -5453,6 +5462,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="6885771755599377173">Järjestelmätietojen esikatselu</translation>
 <translation id="6886871292305414135">Avaa linkki uudessa &amp;välilehdessä</translation>
 <translation id="689007770043972343">Kokeile vetää muita avoimia välilehtiä ryhmään</translation>
+<translation id="6891979073597283003">Tämän päivän kokoukset ja seuraavat tapahtumat näkyvät täällä.</translation>
 <translation id="6892812721183419409">Avaa linkki käyttäjänä <ph name="USER" /></translation>
 <translation id="6896758677409633944">Kopioi</translation>
 <translation id="6897341342232909480">Siirrä vasemmalle</translation>
@@ -5485,6 +5495,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="6916818963747321523">Laajenna kaikki</translation>
 <translation id="6917873303492266709">Avaa asetukset ja laita Salli Chrome-kirjautuminen päälle, jotta voit jakaa välilehtiryhmiä, liittyä niihin ja yhteiskäyttää niitä</translation>
 <translation id="6918598482167821721">Muiden laitteiden välilehdet</translation>
+<translation id="6919024778564101854">Muokattu <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Yritä kirjautua sivustolle. Lataa tiedosto sitten uudelleen</translation>
 <translation id="6919461818524183254">Valitse pikanäppäinyhdistelmä</translation>
 <translation id="6919952941889172531">Laitetaanko Parannettu selaussuoja päälle tässä Chrome-profiilissa?</translation>
@@ -5612,6 +5623,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7044207729381622209">Sinut kirjataan ulos näiltä sivustoilta, myös avoimilla välilehdillä</translation>
 <translation id="7044211973375150246">Toinen sovellus on asetettu avaamaan samat linkit kuin <ph name="APP_NAME" />. Muutoksen jälkeen <ph name="APP_NAME_2" /> ei enää voi avata tuettuja linkkejä.</translation>
 <translation id="7044606776288350625">Datan synkronointi</translation>
+<translation id="7047373475067132803">Credit- ja debit-kortit</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Salasana tallennettu Google-tilille: <ph name="USER_EMAIL" />}other{Salasanat tallennettu Google-tilille: <ph name="USER_EMAIL" />}}</translation>
 <translation id="7051728324516005763">Tekoäly Chromessa</translation>
 <translation id="7052762602787632571">&amp;Poista selausdata…</translation>
@@ -5662,6 +5674,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="710224247908684995">Laajennus poisti Selaussuojan käytöstä</translation>
 <translation id="7102832101143475489">Pyyntö aikakatkaistiin</translation>
 <translation id="7103944802169726298">PC ja striimauslaite samassa Wi-Fi-verkossa</translation>
+<translation id="7105161681701581385">Chrome-työkalut</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Google-jäsenyys</translation>
 <translation id="7108338896283013870">Piilota</translation>
 <translation id="7108419148561505648">Täytä vähintään yksi kenttä ennen tallentamista</translation>
@@ -5777,6 +5790,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7223027547122518521">Valitse tiedosto, jonka sivusto voi lukea</translation>
 <translation id="7225082563376899794">Käytä Windows Hellota salasanojen täyttämiseen</translation>
 <translation id="7226163413959353072">Tekoälyavustaja, joka esimerkiksi kertoo tärkeät kohdat, selventää käsitteitä ja etsii vastauksia</translation>
+<translation id="7227391850294393931">Poista sivulta</translation>
 <translation id="7227458944009118910">Alla mainitut sovellukset voivat käsitellä myös protokollalinkkejä. Muut sovellukset pyytävät siihen lupaa.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 kirjanmerkki ja muita kohteita tallennetaan vain tälle laitteelle. Jos haluat käyttää niitä muilla laitteilla, tallenna ne Google-tilillesi.}other{{BOOKMARK_COUNT} kirjanmerkkiä ja muita kohteita tallennetaan vain tälle laitteelle. Jos haluat käyttää niitä muilla laitteilla, tallenna ne Google-tilillesi.}}</translation>
 <translation id="723343421145275488">Hae kuvia: <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -5927,6 +5941,7 @@ Sinulla on vielä # vaarantunutta salasanaa. Google Salasanat suosittelee, että
 <translation id="7382085868019811559">Vanhojen selaimien tuki sallii tiettyjen URL-osoitemallien avaamisen vaihtoehtoisessa selaimessa, joka tukee vanhoja ominaisuuksia. Niitä tarvitaan, jotta sivustot toimivat oikein.</translation>
 <translation id="7382980704744807223">Epäilyttävä</translation>
 <translation id="738322632977123193">Ei voi ladata. Käytä jotakin seuraavista kuvamuodoista: .jpg, .gif, .png, .bmp, .tif tai .webp</translation>
+<translation id="7384190315573607569">Vaihda asettelua esiasetuksilla. Voit valita esiasetuksen, kuten Tuottavuus tai Klassinen, käyttämällä Uusi välilehti ‑sivun yläreunassa olevaa Esiasetukset-painiketta.</translation>
 <translation id="7385713560829077068">Kirjaudu sisään käyttäjänä <ph name="EMAIL" />, niin voit käyttää esimerkiksi kirjanmerkkejä kaikilla laitteillasi</translation>
 <translation id="7385854874724088939">Ongelmia tulostuksessa. Tarkista tulostimesi ja yritä uudelleen.</translation>
 <translation id="7385870590821097913">Seuraa toisella laitteella näkyviä ohjeita</translation>
@@ -6965,6 +6980,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8512476990829870887">Lopeta prosessi</translation>
 <translation id="851263357009351303">Salli aina sivuston <ph name="HOST" /> näyttää kuvia</translation>
 <translation id="8513357934662532537">Jos haluat siirtää salasanoja tänne: <ph name="BRAND" /> (<ph name="USER_EMAIL" />), valitse CSV-tiedosto.</translation>
+<translation id="8513941948899979440">Muokkaa työkaluja</translation>
 <translation id="8514746246728959655">Kokeile toista suojausavainta</translation>
 <translation id="8514828975162859845">Kakkutikkari</translation>
 <translation id="8514955299594277296">Älä salli sivustojen tallentaa dataa laitteellesi (ei suositella)</translation>
@@ -7214,6 +7230,7 @@ Tallenna avaintiedosto suojattuun sijaintiin. Tarvitset sitä, jos haluat luoda 
 <translation id="8767731819450513349">Mykistä oikeanpuoleinen sivusto</translation>
 <translation id="8768559850883798245">Laita välilehtien automaattinen laajentaminen päälle</translation>
 <translation id="8770406935328356739">Laajennuksen juurihakemisto</translation>
+<translation id="8770890272694950929">Credit-, debit- ja kanta-asiakaskortit</translation>
 <translation id="8772460977477465365">Seuraava versio: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Linkki kopioitu korostukseen</translation>
 <translation id="8774934320277480003">Yläreuna</translation>
