@@ -58,16 +58,10 @@ config("libsrtp_config") {
     defines += [ "HAVE_WINSOCK2_H" ]
   }
 
-  # cryptex is supported since v2.8.0.
-  defines += [ "LIBSRTP_HAVE_CRYPTEX" ]
-
-  # Supports clients depending on SRTP_RELATIVE_PATH.
-  # TODO(mattdr): Remove SRTP_RELATIVE_PATH and this config.
   include_dirs = [
-    "src",
-    "src/config",
     "src/include",
     "src/crypto/include",
+    "include",
   ]
 }
 
@@ -81,8 +75,12 @@ config("libsrtp_warnings") {
 static_library("libsrtp") {
   configs -= [ "//build/config/compiler:chromium_code" ]
   configs += [ "//build/config/compiler:no_chromium_code" ]
-  configs += [ ":libsrtp_warnings" ]
-  public_configs = [ ":libsrtp_config" ]
+  configs += [
+    ":libsrtp_config",
+    ":libsrtp_warnings",
+  ]
+
+  # Only the files used by WebRTC (OpenSSL/BoringSSL backend).
   sources = [
     # includes
     "src/include/srtp.h",
@@ -129,21 +127,6 @@ static_library("libsrtp") {
     "src/crypto/replay/rdb.c",
     "src/crypto/replay/rdbx.c",
     "src/srtp/srtp.c",
-
-    # TODO(bugs.webrtc.org/11915): The following files are not needed by
-    # WebRTC and they are not part of the build and the checkout.
-    # Adding them to the build, requires the addition of some conditionals
-    # since these files include duplicated symbols and cannot be built
-    # together.
-    #
-    # "src/crypto/include/hmac.h",
-    # "src/crypto/include/sha1.h",
-    # "src/crypto/cipher/aes.c",
-    # "src/crypto/cipher/aes_icm.c",
-    # "src/crypto/hash/hmac.c",
-    # "src/crypto/hash/sha1.c",
-    # "src/crypto/cipher/aes_gcm_nss.c",
-    # "src/crypto/cipher/aes_icm_nss.c",
   ]
 
   deps = []
@@ -157,7 +140,10 @@ static_library("libsrtp") {
 if (build_libsrtp_tests) {
   config("srtp_test_config") {
     include_dirs = [ "src/test" ]
-    configs = [ ":libsrtp_warnings" ]
+    configs = [
+      ":libsrtp_config",
+      ":libsrtp_warnings",
+    ]
   }
 
   template("srtp_test") {
@@ -243,7 +229,7 @@ if (build_libsrtp_tests) {
 
   copy("test_scripts") {
     sources = [
-      "src/run_all_tests.sh",
+      "run_all_tests.sh",
       "src/test/rtpw_test.sh",
       "src/test/rtpw_test_gcm.sh",
     ]

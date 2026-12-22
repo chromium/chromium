@@ -106,6 +106,7 @@ fuzzer_test("libsrtp_fuzzer") {
     "//testing/libfuzzer:libfuzzer_base_wrappers",
     "//third_party/libsrtp",
   ]
+  additional_configs = [ "//third_party/libsrtp:libsrtp_config" ]
   libfuzzer_options = [ "max_len=1500" ]
 }
 
