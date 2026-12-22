@@ -79,8 +79,8 @@ component("snapshot") {
     frameworks = [
       "AppKit.framework",
       "CoreGraphics.framework",
+      "ScreenCaptureKit.framework",
     ]
-    weak_frameworks = [ "ScreenCaptureKit.framework" ]  # macOS 14.4
   }
 }
 
