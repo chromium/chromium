@@ -92,10 +92,10 @@ class CodeNode(Renderable):
         """
 
         def __init__(self):
-            # List of SymbolNodes that are defined at this point of rendering.
+            # Set of SymbolNodes that are defined at this point of rendering.
             # Used to determine whether a certain symbol is already defined by
             # this point of rendering.
-            self.defined_code_symbols = []
+            self.defined_code_symbols = set()
 
             # List of SymbolNodes that are not yet defined at this point of
             # rendering.  SymbolNodes are accumulated in order of their first
@@ -426,17 +426,6 @@ class CodeNode(Renderable):
     def last_render_state(self):
         assert not self._is_rendering
         return self._render_state
-
-    def on_code_symbol_referenced(self, symbol_node, symbol_scope_chain):
-        """Receives a report of use of a symbol node."""
-        assert isinstance(symbol_node, SymbolNode)
-        assert isinstance(symbol_scope_chain, tuple)
-        assert all(
-            isinstance(scope, SymbolScopeNode) for scope in symbol_scope_chain
-        )
-        self.current_render_state.symbol_to_scope_chains.setdefault(
-            symbol_node, set()
-        ).add(symbol_scope_chain)
 
     def capture_caller_for_tracing(self):
         """Captures the caller function information for a debugging purpose."""
@@ -785,9 +774,13 @@ class SymbolScopeNode(SequenceNode):
             if not self.is_code_symbol_defined(symbol_node):
                 self._insert_symbol_definition(symbol_node, last_render_state)
 
-        super(SymbolScopeNode, self)._render(
-            renderer=renderer, last_render_state=last_render_state
-        )
+        renderer.push_scope(self)
+        try:
+            super(SymbolScopeNode, self)._render(
+                renderer=renderer, last_render_state=last_render_state
+            )
+        finally:
+            renderer.pop_scope()
 
         if self.current_render_state.undefined_code_symbols:
             renderer.invalidate_rendering_result()
@@ -916,11 +909,6 @@ class SymbolScopeNode(SequenceNode):
             self.register_code_symbol(symbol_node)
 
     @property
-    def referenced_code_symbols(self):
-        """Returns SymbolNodes that have once been referenced in this scope."""
-        return frozenset(self._referenced_code_symbols)
-
-    @property
     def likeliness(self):
         """
         Returns how much likely that this SymbolScopeNode will be executed in
@@ -951,7 +939,7 @@ class SymbolScopeNode(SequenceNode):
     def on_code_symbol_defined(self, symbol_node):
         """Receives a report that a symbol gets defined."""
         assert isinstance(symbol_node, SymbolNode)
-        self.current_render_state.defined_code_symbols.append(symbol_node)
+        self.current_render_state.defined_code_symbols.add(symbol_node)
 
     def on_undefined_code_symbol_found(self, symbol_node):
         """Receives a report of use of an undefined symbol node."""
@@ -1028,23 +1016,42 @@ class SymbolNode(CodeNode):
         self._request_symbol_definition(self.renderer)
 
     def _request_symbol_definition(self, renderer):
-        symbol_scope_chain = tuple(
-            filter(
-                lambda node: isinstance(node, SymbolScopeNode),
-                renderer.callers_from_first_to_last,
-            )
-        )
+        # Active SymbolScopeNodes from outermost to innermost. Kept as an
+        # immutable tuple so it can be stored directly in the sets below.
+        symbol_scope_chain = renderer.scope_chain
+        assert symbol_scope_chain
+        # The SymbolScopeNode where this symbol is registered (the outermost
+        # scope that may insert its definition).
+        outer = self._outer
 
-        for caller in renderer.callers_from_last_to_first:
-            caller.on_code_symbol_referenced(self, symbol_scope_chain)
-            if caller is self.outer:
+        # Record this reference's scope chain on each active ancestor node up to
+        # |outer| (including non-scope nodes). On the next render pass,
+        # _insert_symbol_definition() inspects these sets on each scope and its
+        # child nodes to choose where to place the definition.
+        for caller in reversed(renderer.caller_stack):
+            chains = caller._render_state.symbol_to_scope_chains
+            scope_set = chains.get(self)
+            if scope_set is None:
+                chains[self] = {symbol_scope_chain}
+            else:
+                scope_set.add(symbol_scope_chain)
+            if caller is outer:
                 break
 
-        if not symbol_scope_chain[-1].is_code_symbol_defined(self):
-            for scope in reversed(symbol_scope_chain):
-                scope.on_undefined_code_symbol_found(self)
-                if scope is self.outer:
-                    break
+        # Do nothing further if this symbol is already defined in an enclosing
+        # scope during this pass. Walk the chain directly to avoid recursive
+        # is_code_symbol_defined() calls.
+        for scope in reversed(symbol_scope_chain):
+            if self in scope._render_state.defined_code_symbols:
+                return
+
+        # Otherwise, mark this symbol as undefined in every enclosing scope up
+        # to |outer| so the next render pass inserts its definition (e.g.,
+        # hoisting it if multiple likely sibling scopes use it).
+        for scope in reversed(symbol_scope_chain):
+            scope.on_undefined_code_symbol_found(self)
+            if scope is outer:
+                break
 
     @property
     def name(self):
@@ -1074,14 +1081,15 @@ class SymbolDefinitionNode(SequenceNode):
         self._symbol_node = symbol_node
 
     def _render(self, renderer, last_render_state):
-        scope = self.outer_scope()
-        if scope.is_code_symbol_defined(self._symbol_node):
-            assert isinstance(self.outer, SequenceNode)
-            self.outer.schedule_to_remove(self)
-            self.outer.skip_separator()
-            return
+        symbol_node = self._symbol_node
+        for scope in reversed(renderer.scope_chain):
+            if symbol_node in scope._render_state.defined_code_symbols:
+                assert isinstance(self._outer, SequenceNode)
+                self._outer.schedule_to_remove(self)
+                self._outer.skip_separator()
+                return
 
-        scope.on_code_symbol_defined(self._symbol_node)
+        renderer.scope_chain[-1].on_code_symbol_defined(symbol_node)
 
         super(SymbolDefinitionNode, self)._render(
             renderer=renderer, last_render_state=last_render_state
@@ -1137,7 +1145,9 @@ class WeakDependencyNode(CodeNode):
         if not self._weak_dep_sym_queue:
             return
 
-        referenced_code_symbols = self.outer_scope().referenced_code_symbols
+        referenced_code_symbols = renderer.scope_chain[
+            -1
+        ]._referenced_code_symbols
         unprocessed_sym_names = []
         for weak_sym_name in self._weak_dep_sym_queue:
             for symbol_node in referenced_code_symbols:
@@ -1224,7 +1234,7 @@ class SymbolSensitiveSelectionNode(CodeNode):
             renderer.pop_caller()
 
     def _render_internal(self, renderer):
-        scope = self.outer_scope()
+        scope = renderer.scope_chain[-1]
 
         for choice in self._choices:
             for name in choice.symbol_names:

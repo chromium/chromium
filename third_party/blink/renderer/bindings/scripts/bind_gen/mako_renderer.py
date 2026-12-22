@@ -128,8 +128,13 @@ class MakoRenderer(object):
     def __init__(self):
         self._text_buffer = None
         self._is_invalidated = False
-        self._caller_stack = []
         self._caller_stack_on_error = []
+        # Public read-only attributes (mutate only via push_*/pop_* and
+        # render()); exposed directly to avoid property overhead on hot paths.
+        # |scope_chain| is an immutable tuple (outermost to innermost) so
+        # callers can store it directly in sets.
+        self.caller_stack = []
+        self.scope_chain = ()
 
     def reset(self):
         """
@@ -143,7 +148,8 @@ class MakoRenderer(object):
         return not (
             self._is_invalidated
             or self._text_buffer is None
-            or self._caller_stack
+            or self.caller_stack
+            or self.scope_chain
         )
 
     def invalidate_rendering_result(self):
@@ -159,8 +165,7 @@ class MakoRenderer(object):
         Renders the template with variable bindings.
 
         It's okay to invoke |render| method recursively and |caller| is pushed
-        onto the call stack, which is accessible via
-        |callers_from_first_to_last| method, etc.
+        onto |caller_stack|.
 
         Args:
             caller: An object to be pushed onto the call stack.
@@ -171,7 +176,7 @@ class MakoRenderer(object):
         assert isinstance(template, MakoTemplate)
         assert isinstance(template_vars, dict)
 
-        self._caller_stack.append(caller)
+        self.caller_stack.append(caller)
         mako_template = None
 
         try:
@@ -207,25 +212,25 @@ class MakoRenderer(object):
             )
             sys.stderr.write(
                 "  * depth: {}, module_id: {}\n".format(
-                    len(self._caller_stack), module_id
+                    len(self.caller_stack), module_id
                 )
             )
             sys.stderr.write("---- template source ----\n")
             sys.stderr.write(source)
 
             # Save the error state at the deepest call.
-            current = self._caller_stack
+            current = self.caller_stack
             on_error = self._caller_stack_on_error
             if len(current) <= len(on_error) and all(
                 current[i] == on_error[i] for i in range(len(current))
             ):
                 pass  # Error happened in a deeper caller.
             else:
-                self._caller_stack_on_error = list(self._caller_stack)
+                self._caller_stack_on_error = list(self.caller_stack)
 
             raise
         finally:
-            self._caller_stack.pop()
+            self.caller_stack.pop()
 
     def render_text(self, text):
         """Renders a plain text as is."""
@@ -233,31 +238,22 @@ class MakoRenderer(object):
         self._text_buffer.write(text)
 
     def push_caller(self, caller):
-        self._caller_stack.append(caller)
+        self.caller_stack.append(caller)
 
     def pop_caller(self):
-        self._caller_stack.pop()
+        self.caller_stack.pop()
 
-    @property
-    def callers_from_first_to_last(self):
-        """
-        Returns the callers of this renderer in the order from the first caller
-        to the last caller.
-        """
-        return iter(self._caller_stack)
+    def push_scope(self, scope):
+        self.scope_chain += (scope,)
 
-    @property
-    def callers_from_last_to_first(self):
-        """
-        Returns the callers of this renderer in the order from the last caller
-        to the first caller.
-        """
-        return reversed(self._caller_stack)
+    def pop_scope(self):
+        assert self.scope_chain
+        self.scope_chain = self.scope_chain[:-1]
 
     @property
     def last_caller(self):
         """Returns the last caller in the call stack of this renderer."""
-        return self._caller_stack[-1]
+        return self.caller_stack[-1]
 
     @property
     def callers_on_error(self):
