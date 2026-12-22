@@ -335,7 +335,7 @@ enum GenericIssueErrorType {
   kResponseWasBlockedByORB,
   kNavigationEntryMarkedSkippable,
   kBackUINavigationWouldSkipAd,
-  kAdScriptMainFrameNavigation,
+  kAdScriptMainFrameNavigationWithoutUserGesture,
   kAutofillAndManualTextPolicyControlledFeaturesInfo,
   kAutofillPolicyControlledFeatureInfo,
   kManualTextPolicyControlledFeatureInfo,

@@ -398,7 +398,7 @@ experimental domain Audits
       ResponseWasBlockedByORB
       NavigationEntryMarkedSkippable
       BackUINavigationWouldSkipAd
-      AdScriptMainFrameNavigation
+      AdScriptMainFrameNavigationWithoutUserGesture
       AutofillAndManualTextPolicyControlledFeaturesInfo
       AutofillPolicyControlledFeatureInfo
       ManualTextPolicyControlledFeatureInfo

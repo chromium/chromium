@@ -35,7 +35,7 @@ BASE_FEATURE(kBlockAdScriptMainFrameNavigationsWithoutUserGesture,
 namespace {
 
 // Identifies the W3C intervention reports sent by this throttle.
-constexpr char kInterventionReportId[] = "AdScriptNavigationIntervention";
+constexpr char kInterventionReportId[] = "GesturelessAdNavigationIntervention";
 
 constexpr char kBlockedReportMessage[] =
     "A main-frame navigation initiated by an ad script without user "
@@ -147,8 +147,8 @@ AdScriptNavigationThrottle::WillProcessResponse() {
           ? initiator_rfh
           : main_rfh;
   auto generic_details = blink::mojom::GenericIssueDetails::New();
-  generic_details->error_type =
-      blink::mojom::GenericIssueErrorType::kAdScriptMainFrameNavigation;
+  generic_details->error_type = blink::mojom::GenericIssueErrorType::
+      kAdScriptMainFrameNavigationWithoutUserGesture;
   generic_details->frame_id = issue_rfh->GetDevToolsFrameToken().ToString();
   const auto& source_location = navigation_handle()->GetSourceLocation();
   if (!source_location.url.empty()) {

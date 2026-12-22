@@ -163,7 +163,8 @@ class AdScriptNavigationThrottleTest : public ChromeRenderViewHostTestHarness {
       int count = 0;
       for (const auto& issue : tester->GetGenericIssues()) {
         if (issue->error_type ==
-            blink::mojom::GenericIssueErrorType::kAdScriptMainFrameNavigation) {
+            blink::mojom::GenericIssueErrorType::
+                kAdScriptMainFrameNavigationWithoutUserGesture) {
           ++count;
         }
       }
@@ -173,9 +174,9 @@ class AdScriptNavigationThrottleTest : public ChromeRenderViewHostTestHarness {
       auto* tester = content::RenderFrameHostTester::For(rfh);
       const auto& issues = tester->GetGenericIssues();
       ASSERT_FALSE(issues.empty());
-      EXPECT_EQ(
-          blink::mojom::GenericIssueErrorType::kAdScriptMainFrameNavigation,
-          issues.back()->error_type);
+      EXPECT_EQ(blink::mojom::GenericIssueErrorType::
+                    kAdScriptMainFrameNavigationWithoutUserGesture,
+                issues.back()->error_type);
       EXPECT_EQ(rfh->GetDevToolsFrameToken().ToString(),
                 issues.back()->frame_id);
       if (expected.source_url) {

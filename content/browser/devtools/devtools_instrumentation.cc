@@ -2642,9 +2642,10 @@ protocol::Audits::GenericIssueErrorType GenericIssueErrorTypeToProtocol(
     case blink::mojom::GenericIssueErrorType::kBackUINavigationWouldSkipAd:
       return protocol::Audits::GenericIssueErrorTypeEnum::
           BackUINavigationWouldSkipAd;
-    case blink::mojom::GenericIssueErrorType::kAdScriptMainFrameNavigation:
+    case blink::mojom::GenericIssueErrorType::
+        kAdScriptMainFrameNavigationWithoutUserGesture:
       return protocol::Audits::GenericIssueErrorTypeEnum::
-          AdScriptMainFrameNavigation;
+          AdScriptMainFrameNavigationWithoutUserGesture;
     case blink::mojom::GenericIssueErrorType::
         kAutofillAndManualTextPolicyControlledFeaturesInfo:
       return protocol::Audits::GenericIssueErrorTypeEnum::
