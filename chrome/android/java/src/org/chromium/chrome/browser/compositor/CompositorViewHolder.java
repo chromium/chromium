@@ -258,16 +258,22 @@ public class CompositorViewHolder extends FrameLayout
     // Tracks the effective WebContents height inset currently applied while keyboard and Android
     // layout transitions are in progress.
     private int mAppliedWebContentsHeightInset;
-    // Deferred update to apply once Android finishes the keyboard-driven layout transition.
-    private @Nullable Runnable mDeferredWebContentsHeightInsetUpdate;
+
+    // Deferred inset value to apply once Android finishes the keyboard-driven layout transition.
+    private @Nullable Integer mDeferredWebContentsHeightInset;
+
     // Last viewport height seen by updateWebContentsSize(). Used to determine whether Android
     // layout has already applied a keyboard transition when insets are delivered.
     private @Nullable Integer mLastViewportHeightForWebContentsSizing;
+
     private @Nullable InsetObserver mInsetObserver;
+
     // The keyboard insets animation that is running, if any, and the view height when it was
     // prepared. See sVirtualKeyboardLiveHeightOnceSettled.
     private @Nullable WindowInsetsAnimationCompat mRunningKeyboardAnimation;
+
     private int mViewportHeightAtKeyboardAnimationStart;
+
     private final InsetObserver.WindowInsetsAnimationListener mKeyboardAnimationListener =
             new InsetObserver.WindowInsetsAnimationListener() {
                 @Override
@@ -401,7 +407,7 @@ public class CompositorViewHolder extends FrameLayout
 
                 @Override
                 public boolean isKeyboardInsetTransitionInProgress() {
-                    return mDeferredWebContentsHeightInsetUpdate != null
+                    return mDeferredWebContentsHeightInset != null
                             || getRawWebContentsHeightInset() != mAppliedWebContentsHeightInset;
                 }
 
@@ -697,7 +703,7 @@ public class CompositorViewHolder extends FrameLayout
         int initialWebContentsInset =
                 mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
         mAppliedWebContentsHeightInset = initialWebContentsInset;
-        mDeferredWebContentsHeightInsetUpdate = null;
+        mDeferredWebContentsHeightInset = null;
         mLastViewportHeightForWebContentsSizing = null;
         for (ForegroundTabHolder holder : mForegroundTabHolders) {
             holder.getVirtualKeyboardState().clearStableWebContentsHeights();
@@ -739,7 +745,7 @@ public class CompositorViewHolder extends FrameLayout
         if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
                 || !VirtualKeyboardState.isOutsetWebContentsMode(mVirtualKeyboardMode)) {
             mAppliedWebContentsHeightInset = newWebContentsHeightInset;
-            mDeferredWebContentsHeightInsetUpdate = null;
+            mDeferredWebContentsHeightInset = null;
             return;
         }
 
@@ -756,14 +762,13 @@ public class CompositorViewHolder extends FrameLayout
                     mLastViewportHeightForWebContentsSizing != null
                             && getViewportSize().y == mLastViewportHeightForWebContentsSizing;
             if (viewportHeightUnchangedSinceLastWebContentsSize) {
-                mDeferredWebContentsHeightInsetUpdate =
-                        () -> mAppliedWebContentsHeightInset = newWebContentsHeightInset;
+                mDeferredWebContentsHeightInset = newWebContentsHeightInset;
                 return;
             }
         }
 
         mAppliedWebContentsHeightInset = newWebContentsHeightInset;
-        mDeferredWebContentsHeightInsetUpdate = null;
+        mDeferredWebContentsHeightInset = null;
     }
 
     private int getEffectiveWebContentsHeightInset() {
@@ -771,17 +776,16 @@ public class CompositorViewHolder extends FrameLayout
         if (!ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()) {
             return mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
         }
-        if (mDeferredWebContentsHeightInsetUpdate != null) {
+        if (mDeferredWebContentsHeightInset != null) {
             return mAppliedWebContentsHeightInset;
         }
         return mApplicationBottomInsetSupplier.getInsets().webContentsHeightInset;
     }
 
     private void commitDeferredWebContentsHeightInsetAfterLayout() {
-        if (mDeferredWebContentsHeightInsetUpdate == null) return;
-        Runnable deferredUpdate = mDeferredWebContentsHeightInsetUpdate;
-        mDeferredWebContentsHeightInsetUpdate = null;
-        deferredUpdate.run();
+        if (mDeferredWebContentsHeightInset == null) return;
+        mAppliedWebContentsHeightInset = mDeferredWebContentsHeightInset;
+        mDeferredWebContentsHeightInset = null;
     }
 
     private static boolean isLiveHeightOnceSettledEnabled() {
@@ -1355,7 +1359,7 @@ public class CompositorViewHolder extends FrameLayout
         int height = viewportSize.y;
 
         if (ChromeFeatureList.sVirtualKeyboardTransientInnerHeightFix.isEnabled()
-                && mDeferredWebContentsHeightInsetUpdate != null
+                && mDeferredWebContentsHeightInset != null
                 && mLastViewportHeightForWebContentsSizing != null
                 && height != mLastViewportHeightForWebContentsSizing) {
             commitDeferredWebContentsHeightInsetAfterLayout();
