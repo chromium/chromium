@@ -9,9 +9,9 @@
 #import "base/apple/foundation_util.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_ui_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
-#import "testing/gtest_mac.h"
 #import "testing/platform_test.h"
 #import "ui/base/l10n/l10n_util_mac.h"
 
@@ -24,22 +24,6 @@ constexpr CGFloat kShortContainerHeight = 229.0;
 
 // Tolerance for vertical centering checks.
 constexpr CGFloat kCenteringTolerance = 1.0;
-
-// Returns the first subview of `view` (or `view` itself) whose accessibility
-// identifier is `identifier`, or nil if there is none.
-UIView* FindViewWithAccessibilityIdentifier(UIView* view,
-                                            NSString* identifier) {
-  if ([view.accessibilityIdentifier isEqualToString:identifier]) {
-    return view;
-  }
-  for (UIView* subview in view.subviews) {
-    UIView* match = FindViewWithAccessibilityIdentifier(subview, identifier);
-    if (match) {
-      return match;
-    }
-  }
-  return nil;
-}
 
 // Returns the nearest enclosing `UIScrollView` ancestor of `view`, or nil if
 // there is none.
@@ -92,10 +76,9 @@ class AssistantAIMHistoryViewControllerTest : public PlatformTest {
 
   // Returns the signed-out zero-state stack view.
   UIStackView* SignedOutStackView() {
-    UIView* view = FindViewWithAccessibilityIdentifier(
+    return chrome_test_util::FindViewById<UIStackView>(
         view_controller_.view,
         kAssistantAIMHistorySignedOutViewAccessibilityIdentifier);
-    return base::apple::ObjCCast<UIStackView>(view);
   }
 
   ScopedKeyWindow scoped_key_window_;
@@ -116,18 +99,15 @@ TEST_F(AssistantAIMHistoryViewControllerTest,
 
   UIStackView* stack_view = SignedOutStackView();
   ASSERT_TRUE(stack_view);
-  ASSERT_EQ(2u, stack_view.arrangedSubviews.count);
+  chrome_test_util::ExpectSubviewCount<UILabel>(stack_view, 2u);
 
-  UILabel* title_label =
-      base::apple::ObjCCast<UILabel>(stack_view.arrangedSubviews[0]);
-  UILabel* subtitle_label =
-      base::apple::ObjCCast<UILabel>(stack_view.arrangedSubviews[1]);
+  UILabel* title_label = chrome_test_util::FindLabelWithText(
+      stack_view, l10n_util::GetNSString(IDS_IOS_AIM_HISTORY_SIGNED_OUT_TITLE));
+  UILabel* subtitle_label = chrome_test_util::FindLabelWithText(
+      stack_view,
+      l10n_util::GetNSString(IDS_IOS_AIM_HISTORY_SIGNED_OUT_SUBTITLE));
   ASSERT_TRUE(title_label);
   ASSERT_TRUE(subtitle_label);
-  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_AIM_HISTORY_SIGNED_OUT_TITLE),
-              title_label.text);
-  EXPECT_NSEQ(l10n_util::GetNSString(IDS_IOS_AIM_HISTORY_SIGNED_OUT_SUBTITLE),
-              subtitle_label.text);
 
   UIScrollView* scroll_view = FindScrollViewAncestor(stack_view);
   ASSERT_TRUE(scroll_view);

@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_header_view.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_history_item.h"
 #import "ios/chrome/browser/cobrowse/ui/assistant_aim_ui_constants.h"
+#import "ios/chrome/test/app/uikit_test_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
@@ -23,22 +24,6 @@ namespace {
 constexpr CGFloat kVerticalSwipeDistance = 20.0;
 constexpr CGFloat kVerticalSwipeVelocity = 200.0;
 constexpr CGFloat kScrolledOffsetY = 50.0;
-
-// Returns the first subview of `view` (or `view` itself) whose accessibility
-// identifier is `identifier`, or nil if there is none.
-UIView* FindViewWithAccessibilityIdentifier(UIView* view,
-                                            NSString* identifier) {
-  if ([view.accessibilityIdentifier isEqualToString:identifier]) {
-    return view;
-  }
-  for (UIView* subview in view.subviews) {
-    UIView* match = FindViewWithAccessibilityIdentifier(subview, identifier);
-    if (match) {
-      return match;
-    }
-  }
-  return nil;
-}
 
 // Returns the closest ancestor `UIScrollView` enclosing `view`, or nil if none.
 UIScrollView* FindEnclosingScrollView(UIView* view) {
@@ -94,7 +79,7 @@ TEST_F(AssistantAIMViewControllerTest,
   [view_controller_ displayHistoryWithItems:{} signedIn:NO];
   [view_controller_.view layoutIfNeeded];
 
-  UIView* signed_out_view = FindViewWithAccessibilityIdentifier(
+  UIView* signed_out_view = chrome_test_util::FindViewById(
       view_controller_.view,
       kAssistantAIMHistorySignedOutViewAccessibilityIdentifier);
   ASSERT_TRUE(signed_out_view);
