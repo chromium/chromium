@@ -453,13 +453,13 @@ bool DelegatedFrameHostAndroid::HasSavedFrame() const {
 
 void DelegatedFrameHostAndroid::WasHidden() {
   OnRendererHidden();
-  CancelSuccessfulPresentationTimeRequest();
   frame_evictor_->SetVisible(false);
   ReleaseCaptureKeepAlive();
 }
 
 void DelegatedFrameHostAndroid::OnRendererHidden() {
   renderer_visible_ = false;
+  CancelSuccessfulPresentationTimeRequest();
   FinishFullscreenResize(FullscreenResizeResult::kHidden);
 }
 
