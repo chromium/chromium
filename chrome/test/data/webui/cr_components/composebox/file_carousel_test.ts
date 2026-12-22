@@ -45,7 +45,7 @@ suite('FileCarouselTest', function() {
     const tabFile: ComposeboxFile = {
       ...createFile(1),
       type: 'tab',
-      url: 'https://example.com' as any,
+      url: 'https://example.com',
       name: 'Example Tab Title',
     };
     fileCarousel.files = [tabFile];
@@ -61,8 +61,8 @@ suite('FileCarouselTest', function() {
   });
 
   test('getThumbnailElementByUuid returns correct element', async () => {
-    const uuid1 = {high: 0n, low: 1n} as any;
-    const uuid2 = {high: 0n, low: 2n} as any;
+    const uuid1 = '1';
+    const uuid2 = '2';
     const files: ComposeboxFile[] = [
       {
         uuid: uuid1,
@@ -98,27 +98,27 @@ suite('FileCarouselTest', function() {
 
     const thumbnail1 = fileCarousel.getThumbnailElementByUuid(uuid1);
     assertTrue(!!thumbnail1);
-    assertEquals(files[0], (thumbnail1 as any).file);
+    assertEquals(files[0], thumbnail1.file);
 
     const thumbnail2 = fileCarousel.getThumbnailElementByUuid(uuid2);
     assertTrue(!!thumbnail2);
-    assertEquals(files[1], (thumbnail2 as any).file);
+    assertEquals(files[1], thumbnail2.file);
 
-    const uuid3 = {high: 0n, low: 3n} as any;
+    const uuid3 = '3';
     const thumbnail3 = fileCarousel.getThumbnailElementByUuid(uuid3);
     assertEquals(null, thumbnail3);
   });
 
   test('elides www from tab chip url', async () => {
     const tabFile: ComposeboxFile = {
-      uuid: {high: 0n, low: 1n} as any,
+      uuid: '1',
       name: 'Example Tab Title',
       dataUrl: null,
       objectUrl: null,
       type: 'tab',
       inputType: InputType.kLensFile,
       status: ContextUploadStatus.kUploadStarted,
-      url: 'https://www.example.com/path' as any,
+      url: 'https://www.example.com/path',
       tabId: 1,
       isDeletable: true,
       iconName: null,

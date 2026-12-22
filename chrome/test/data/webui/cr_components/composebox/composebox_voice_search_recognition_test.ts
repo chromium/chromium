@@ -287,10 +287,10 @@ suite('ComposeboxVoiceSearchRecognition', () => {
 
         const originalAbort = mockSpeechRecognition.abort;
         let onEndCalled = false;
-        let triggerOnEnd: any = null;
+        const deferredOnEnd: {trigger: (() => void)|null} = {trigger: null};
         mockSpeechRecognition.abort = function() {
           this.voiceSearchInProgress = false;
-          triggerOnEnd = () => {
+          deferredOnEnd.trigger = () => {
             onEndCalled = true;
             this.onend!();
           };
@@ -307,8 +307,8 @@ suite('ComposeboxVoiceSearchRecognition', () => {
         assertEquals(mockSpeechRecognition.startCount, 1);
 
         // Manually trigger the deferred onend.
-        assertTrue(!!triggerOnEnd);
-        triggerOnEnd!();
+        assertTrue(!!deferredOnEnd.trigger);
+        deferredOnEnd.trigger();
         await microtasksFinished();
 
         // After onend fires, the queued start should execute, bringing
@@ -540,7 +540,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
     mockSpeechRecognition.onend!();
     await microtasksFinished();
 
-    const voiceSearchElement = getVoiceSearchElement(composeboxElement) as any;
+    const voiceSearchElement = getVoiceSearchElement(composeboxElement);
     // Assert: The onEnd_ fallback routing works.
     assertEquals(
         VoiceSearchError.AUDIO_CAPTURE, voiceSearchElement.detailedError);
@@ -557,7 +557,7 @@ suite('ComposeboxVoiceSearchRecognition', () => {
         'error', {message: '', error: 'network'}));
     await microtasksFinished();
 
-    const voiceSearchElement = getVoiceSearchElement(composeboxElement) as any;
+    const voiceSearchElement = getVoiceSearchElement(composeboxElement);
     // Assert: The component should guard against ABORTED and not record it.
     assertNotEquals(
         VoiceSearchError.ABORTED, voiceSearchElement.detailedError);

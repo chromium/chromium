@@ -10,6 +10,7 @@ import type {UnguessableToken} from '//resources/mojo/mojo/public/mojom/base/ung
 import type {ComposeboxFile} from './common.js';
 import {getCss} from './file_carousel.css.js';
 import {getHtml} from './file_carousel.html.js';
+import type {ComposeboxFileThumbnailElement} from './file_thumbnail.js';
 
 export class ComposeboxFileCarouselElement extends CrLitElement {
   static get is() {
@@ -53,7 +54,8 @@ export class ComposeboxFileCarouselElement extends CrLitElement {
   private mutationObserver_: MutationObserver|null = null;
   private fileCarouselContainer_: HTMLElement|null = null;
 
-  getThumbnailElementByUuid(uuid: UnguessableToken): HTMLElement|null {
+  getThumbnailElementByUuid(uuid: UnguessableToken):
+      ComposeboxFileThumbnailElement|null {
     const thumbnails =
         this.shadowRoot.querySelectorAll('cr-composebox-file-thumbnail');
     for (const thumbnail of thumbnails) {

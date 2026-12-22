@@ -11,7 +11,7 @@ import {PageHandlerRemote} from 'chrome://resources/cr_components/composebox/com
 import {AimButtonMode} from 'chrome://resources/cr_components/composebox/composebox_aim_button.js';
 import type {ComposeboxEmbedderMixinInterface} from 'chrome://resources/cr_components/composebox/composebox_mixin.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
-import type {ComposeboxVoiceSearchElement} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
+import type {ComposeboxVoiceSearchElement, VoicePermissionPromptState} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {ContextualEntrypointButtonElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_button.js';
 import type {ComposeboxFileCarouselElement} from 'chrome://resources/cr_components/composebox/file_carousel.js';
@@ -2486,13 +2486,9 @@ suite('ComposeboxMixinTest', () => {
         element.isListening = true;
         await element.updateComplete;
 
-        let eventFired = false;
-        let eventDetail: any = null;
-        element.addEventListener(
-            'voice-permission-prompt-changed', (e: Event) => {
-              eventFired = true;
-              eventDetail = (e as CustomEvent).detail;
-            });
+        let eventPromise =
+            eventToPromise<CustomEvent<VoicePermissionPromptState>>(
+                'voice-permission-prompt-changed', element);
 
         element.onVoicePermissionChanged(
             new CustomEvent('voice-permission-changed', {
@@ -2502,17 +2498,17 @@ suite('ComposeboxMixinTest', () => {
                 width: 100,
               },
             }));
+        const event = await eventPromise;
         await element.updateComplete;
 
-        assertTrue(eventFired);
-        assertEquals(100, eventDetail.height);
-        assertEquals(100, eventDetail.width);
-        assertTrue(eventDetail.isOpened);
+        assertEquals(100, event.detail.height);
+        assertEquals(100, event.detail.width);
+        assertTrue(event.detail.isOpened);
         assertFalse(element.isListening);
 
         // Reset tracker and test closing event:
-        eventFired = false;
-        eventDetail = null;
+        eventPromise = eventToPromise<CustomEvent<VoicePermissionPromptState>>(
+            'voice-permission-prompt-changed', element);
 
         element.onVoicePermissionChanged(
             new CustomEvent('voice-permission-changed', {
@@ -2522,10 +2518,10 @@ suite('ComposeboxMixinTest', () => {
                 width: 0,
               },
             }));
+        const closeEvent = await eventPromise;
         await element.updateComplete;
 
-        assertTrue(eventFired);
-        assertFalse(eventDetail.isOpened);
+        assertFalse(closeEvent.detail.isOpened);
         assertTrue(element.isListening);
       });
 
@@ -2610,13 +2606,12 @@ suite('ComposeboxMixinTest', () => {
             voiceSearch.style.getPropertyValue(
                 '--cr_composebox_minimum_width'));
 
-        let closeEventDetail: any = null;
-        element.addEventListener(
-            'voice-permission-prompt-changed', (e: Event) => {
-              closeEventDetail = (e as CustomEvent).detail;
-            });
+        const closeEventPromise =
+            eventToPromise<CustomEvent<VoicePermissionPromptState>>(
+                'voice-permission-prompt-changed', element);
 
         element.voiceSearchEndCleanup();
+        const closeEvent = await closeEventPromise;
         await element.updateComplete;
 
         assertFalse(
@@ -2632,8 +2627,7 @@ suite('ComposeboxMixinTest', () => {
             voiceSearch.style.getPropertyValue(
                 '--cr_composebox_minimum_width'));
         assertFalse(voiceSearch.isPermissionPromptOpen);
-        assertTrue(!!closeEventDetail);
-        assertFalse(closeEventDetail.isOpened);
+        assertFalse(closeEvent.detail.isOpened);
       });
 
   test('resetSession clears stuck permission prompt state', async () => {
@@ -2660,12 +2654,12 @@ suite('ComposeboxMixinTest', () => {
         }));
     await element.updateComplete;
 
-    let closeEventDetail: any = null;
-    element.addEventListener('voice-permission-prompt-changed', (e: Event) => {
-      closeEventDetail = (e as CustomEvent).detail;
-    });
+    const closeEventPromise =
+        eventToPromise<CustomEvent<VoicePermissionPromptState>>(
+            'voice-permission-prompt-changed', element);
 
     element.resetSession();
+    const closeEvent = await closeEventPromise;
     await element.updateComplete;
 
     assertFalse(voiceSearch.classList.contains('permission-prompt-showing'));
@@ -2678,8 +2672,7 @@ suite('ComposeboxMixinTest', () => {
         '',
         voiceSearch.style.getPropertyValue('--cr_composebox_minimum_width'));
     assertFalse(voiceSearch.isPermissionPromptOpen);
-    assertTrue(!!closeEventDetail);
-    assertFalse(closeEventDetail.isOpened);
+    assertFalse(closeEvent.detail.isOpened);
   });
 
   test('handleFuseboxAction maps state and preserves hint', async () => {

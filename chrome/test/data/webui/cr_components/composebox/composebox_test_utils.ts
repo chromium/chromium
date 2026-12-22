@@ -115,12 +115,16 @@ import type {WindowProxy} from 'chrome://resources/cr_components/composebox/wind
 export class MockSpeechRecognition {
   voiceSearchInProgress: boolean = false;
   startCount: number = 0;
-  onresult: ((this: MockSpeechRecognition, ev: any) => void)|null = null;
+  onresult:
+      ((this: MockSpeechRecognition,
+        ev: SpeechRecognitionEvent) => void)|null = null;
   onend: (() => void)|null = null;
-  onerror: ((this: MockSpeechRecognition, ev: any) => void)|null = null;
-  onaudiostart: ((this: MockSpeechRecognition, ev: any) => void)|null = null;
-  onspeechstart: ((this: MockSpeechRecognition, ev: any) => void)|null = null;
-  onnomatch: ((this: MockSpeechRecognition, ev: any) => void)|null = null;
+  onerror:
+      ((this: MockSpeechRecognition,
+        ev: SpeechRecognitionErrorEvent) => void)|null = null;
+  onaudiostart: ((this: MockSpeechRecognition, ev: Event) => void)|null = null;
+  onspeechstart: ((this: MockSpeechRecognition, ev: Event) => void)|null = null;
+  onnomatch: ((this: MockSpeechRecognition, ev: Event) => void)|null = null;
   interimResults = true;
   continuous = false;
   constructor() {
