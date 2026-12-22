@@ -15,6 +15,7 @@
 #include "content/public/test/render_view_test.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_local_frame.h"
 
 using blink::WebDocument;
@@ -92,6 +93,31 @@ TEST_F(FormAutofillIssuesTest, FormAriaLabelledByToNonExistingIdError) {
   EXPECT_CALL(emit, Call).Times(AnyNumber());
   EXPECT_CALL(emit, Call(GetDocument(), kFormAriaLabelledByToNonExistingIdError,
                          _, WebString(u"aria-labelledby")));
+  EmitFormIssues(GetDocument(), {}, as_invokable(emit));
+}
+
+TEST_F(FormAutofillIssuesTest, FormAriaLabelledByInShadowDom) {
+  using enum GenericIssueErrorType;
+  LoadHTML(R"(
+      <label id=outer>Outer</label>
+      <div id=host>
+        <template shadowrootmode=open>
+          <label id=inner>Inner</label>
+          <input id=valid aria-labelledby=inner>
+          <input id=invalid aria-labelledby=outer>
+        </template>
+      </div>)");
+  blink::WebElement invalid_input = GetElementById(
+      GetElementById(GetDocument(), "host").OpenOrClosedShadowRoot(),
+      "invalid");
+  MockEmit emit;
+  EXPECT_CALL(emit, Call).Times(AnyNumber());
+  EXPECT_CALL(emit, Call(GetDocument(), kFormAriaLabelledByToNonExistingIdError,
+                         _, _))
+      .Times(0);
+  EXPECT_CALL(emit, Call(GetDocument(), kFormAriaLabelledByToNonExistingIdError,
+                         invalid_input.GetDomNodeId(),
+                         WebString(u"aria-labelledby")));
   EmitFormIssues(GetDocument(), {}, as_invokable(emit));
 }
 

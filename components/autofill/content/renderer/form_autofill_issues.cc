@@ -20,11 +20,13 @@
 #include "third_party/blink/public/platform/web_string.h"
 #include "third_party/blink/public/web/web_autofill_client.h"
 #include "third_party/blink/public/web/web_document.h"
+#include "third_party/blink/public/web/web_element.h"
 #include "third_party/blink/public/web/web_element_collection.h"
 #include "third_party/blink/public/web/web_form_control_element.h"
 #include "third_party/blink/public/web/web_input_element.h"
 #include "third_party/blink/public/web/web_label_element.h"
 #include "third_party/blink/public/web/web_local_frame.h"
+#include "third_party/blink/public/web/web_node.h"
 
 using blink::WebDocument;
 using blink::WebElement;
@@ -33,6 +35,7 @@ using blink::WebFormControlElement;
 using blink::WebFormElement;
 using blink::WebLabelElement;
 using blink::WebLocalFrame;
+using blink::WebNode;
 using blink::WebString;
 using blink::mojom::GenericIssueErrorType;
 
@@ -71,6 +74,37 @@ void EmitLabelWithoutControlDevtoolsIssue(const WebDocument& document,
   }
 }
 
+bool HasElementWithIdInTreeScope(const WebElement& element,
+                                 const WebString& id) {
+  WebElement host = element.OwnerShadowHost();
+  if (!host) {
+    return !element.GetDocument().GetElementById(id).IsNull();
+  }
+  WebNode shadow_root = host.OpenOrClosedShadowRoot();
+  if (!shadow_root) {
+    return false;
+  }
+  // Walk only this shadow root's light tree so nested shadow roots are not
+  // crossed. ShadowRoot::ParentNode() and NextSibling() are null.
+  for (WebNode node = shadow_root.FirstChild(); node;) {
+    if (WebElement el = node.DynamicTo<WebElement>();
+        el && el.GetIdAttribute() == id) {
+      return true;
+    }
+    if (WebNode child = node.FirstChild()) {
+      node = child;
+      continue;
+    }
+    while (node && !node.NextSibling()) {
+      node = node.ParentNode();
+    }
+    if (node) {
+      node = node.NextSibling();
+    }
+  }
+  return false;
+}
+
 void EmitAriaLabelledByDevtoolsIssue(const WebDocument& document,
                                      const WebElement& element,
                                      EmitCallback emit) {
@@ -80,7 +114,7 @@ void EmitAriaLabelledByDevtoolsIssue(const WebDocument& document,
                                  base::kWhitespaceUTF16, base::KEEP_WHITESPACE,
                                  base::SPLIT_WANT_NONEMPTY),
           [&](const auto& id) {
-            return !element.GetDocument().GetElementById(WebString(id));
+            return !HasElementWithIdInTreeScope(element, WebString(id));
           })) {
     emit(document,
          GenericIssueErrorType::kFormAriaLabelledByToNonExistingIdError,
