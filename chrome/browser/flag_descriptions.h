@@ -6895,11 +6895,6 @@ inline constexpr char kHeadlessCaptionEarlyStartName[] =
 inline constexpr char kHeadlessCaptionEarlyStartDescription[] =
     "Start headless captioning as soon as a profile is loaded.";
 
-inline constexpr char kEnableShouldShowPromotionName[] =
-    "Enable Chrome Web Store Promotion Banner";
-inline constexpr char kEnableShouldShowPromotionDescription[] =
-    "Enables showing the promotion banner on chromewebstore page.";
-
 inline constexpr char kReadAnythingOmniboxChipName[] =
     "Reading Mode Omnibox Chip";
 inline constexpr char kReadAnythingOmniboxChipDescription[] =

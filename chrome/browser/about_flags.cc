@@ -12127,13 +12127,6 @@ const FeatureEntry kFeatureEntries[] = {
      FEATURE_VALUE_TYPE(features::kMacAccessibilityTextOperation)},
 #endif
 
-#if !BUILDFLAG(IS_ANDROID)
-    {"cws-promotion-banner-flag",
-     flag_descriptions::kEnableShouldShowPromotionName,
-     flag_descriptions::kEnableShouldShowPromotionDescription, kOsDesktop,
-     FEATURE_VALUE_TYPE(extensions_features::kEnableShouldShowPromotion)},
-#endif
-
 #if BUILDFLAG(IS_ANDROID)
     {"persist-across-reboots", flag_descriptions::kPersistAcrossRebootsName,
      flag_descriptions::kPersistAcrossRebootsDescription, kOsAndroid,

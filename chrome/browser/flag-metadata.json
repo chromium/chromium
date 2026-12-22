@@ -2757,11 +2757,6 @@
     "expiry_milestone": -1
   },
   {
-    "name": "cws-promotion-banner-flag",
-    "owners": ["przybytniowska@google.com"],
-    "expiry_milestone": 186
-  },
-  {
     "name": "cws-review-prompting-native-ui",
     "owners": ["ikabadzhov@google.com", "mikhailh@google.com"],
     "expiry_milestone": 160
