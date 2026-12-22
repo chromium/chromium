@@ -116,6 +116,7 @@ agentic_review {
     rules: "agents/knowledge_base/rules/general/cpp_design_and_testing/compare-optional-to-nullopt-in-gtest-assertions.md"
     rules: "agents/knowledge_base/rules/general/cpp_design_and_testing/document-invalid-condition-in-malformed-data-tests.md"
     rules: "agents/knowledge_base/rules/general/cpp_design_and_testing/document-pass-condition-in-assertion-free-tests.md"
+    rules: "agents/knowledge_base/rules/general/cpp_design_and_testing/document-test-intent-and-non-obvious-steps.md"
     rules: "agents/knowledge_base/rules/general/cpp_design_and_testing/force-jump-table-in-compiler-hardening-tests.md"
     rules: "agents/knowledge_base/rules/general/cpp_design_and_testing/include-duplicates-when-testing-deduplicating-containers.md"
     rules: "agents/knowledge_base/rules/general/cpp_design_and_testing/include-dynamic-state-in-test-failure-messages.md"

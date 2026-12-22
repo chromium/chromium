@@ -65,7 +65,9 @@ per-dimension summaries):
   setup, redundant cases, missed fixture or helper reuse, and brittle assertions
   on internal details. Mismatched test boundaries: heavy integration tests when
   a unit test suffices, or over-mocked unit tests that bypass real collaborators
-  or cross-layer behavior.
+  or cross-layer behavior. Flag bare bug-link test comments that omit verified
+  behavior and opaque multi-step or async tests that lack top-of-test intent or
+  inline phase signposts.
 - **Performance & hygiene:** Unnecessary copies or allocations on hot paths, and
   includes, imports, or build dependencies orphaned by the change.
 - **Docs & comments:** Stale comments or docs describing changed code (including
