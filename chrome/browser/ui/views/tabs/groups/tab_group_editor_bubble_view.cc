@@ -256,8 +256,11 @@ void TabGroupEditorBubbleView::AddedToWidget() {
         color_provider->GetColor(kColorTabGroupDialogIconEnabled);
     const SkColor icon_color = enabled ? enabled_icon_color : text_color;
 
-    const std::optional<ui::ImageModel>& old_image_model =
+    std::optional<ui::ImageModel> old_image_model =
         menu_item->GetImageModel(button_state);
+    if (!old_image_model && button_state == views::Button::STATE_DISABLED) {
+      old_image_model = menu_item->GetImageModel(views::Button::STATE_NORMAL);
+    }
     if (old_image_model.has_value() && !old_image_model->IsEmpty() &&
         old_image_model->IsVectorIcon()) {
       ui::VectorIconModel vector_icon_model = old_image_model->GetVectorIcon();
@@ -752,6 +755,7 @@ TabGroupEditorBubbleView::BuildCopyLinksButton() {
                                          ? vector_icons::kContentCopyIcon
                                          : vector_icons::kContentCopyOldIcon,
                                      ui::kColorMenuIcon, kDefaultIconSize));
+  menu_item->SetEnabled(CanCopyLinks());
   return menu_item;
 }
 
@@ -921,6 +925,23 @@ bool TabGroupEditorBubbleView::CanMoveGroupToNewWindow() {
                                                       ->group_model()
                                                       ->GetTabGroup(group_)
                                                       ->tab_count();
+}
+
+bool TabGroupEditorBubbleView::CanCopyLinks() const {
+  const TabStripModel* const model = browser_->GetTabStripModel();
+  if (!model || !model->group_model() ||
+      !model->group_model()->ContainsTabGroup(group_)) {
+    return false;
+  }
+  const gfx::Range tabs = model->group_model()->GetTabGroup(group_)->ListTabs();
+  for (size_t i = tabs.start(); i < tabs.end(); ++i) {
+    if (tabs::GetURLForTabCopy(
+            model->GetWebContentsAt(base::checked_cast<int>(i)))
+            .is_valid()) {
+      return true;
+    }
+  }
+  return false;
 }
 
 void TabGroupEditorBubbleView::OnBubbleClose() {

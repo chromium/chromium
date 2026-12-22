@@ -140,6 +140,9 @@ class TabGroupEditorBubbleView : public views::BubbleDialogDelegateView,
   // tabstrip contains more than just the tabs in the current group.
   bool CanMoveGroupToNewWindow();
 
+  // Returns whether the group contains at least one tab with a copyable URL.
+  bool CanCopyLinks() const;
+
   void OnBubbleClose();
 
   // Creates the set of tab group colors to display and returns the color that
