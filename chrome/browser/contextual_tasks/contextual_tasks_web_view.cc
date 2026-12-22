@@ -11,7 +11,6 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
-#include "base/logging.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/contextual_search/contextual_search_web_contents_helper.h"
@@ -27,8 +26,6 @@
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sessions/session_tab_helper_factory.h"
-#include "chrome/browser/tab_list/constants.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
@@ -38,7 +35,6 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
 #include "components/browser_apis/ui_controllers/toolbar/toolbar_ui_api_data_model.mojom.h"
-#include "components/contextual_tasks/public/contextual_task.h"
 #include "components/contextual_tasks/public/features.h"
 #include "components/infobars/content/content_infobar_manager.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
@@ -48,7 +44,6 @@
 #include "components/zoom/zoom_controller.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/file_select_listener.h"
-#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
@@ -61,12 +56,10 @@
 #include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
-#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/base_window.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/accessibility/view_accessibility.h"
@@ -748,138 +741,8 @@ content::WebContents* ContextualTasksWebView::OpenURLFromTab(
     const content::OpenURLParams& params,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback) {
-  if (!source || source != web_contents()) {
-    return nullptr;
-  }
-
-  // Allow the side panel's own WebUI (`chrome://contextual-tasks`) to reload or
-  // navigate itself in-place without forwarding to the active browser tab.
-  if (params.disposition == ui::mojom::WindowOpenDisposition::kCurrentTab &&
-      ContextualTasksUiService::IsContextualTasksUrl(params.url)) {
-    content::NavigationController::LoadURLParams load_url_params(params);
-    base::WeakPtr<content::NavigationHandle> navigation_handle =
-        source->GetController().LoadURLWithParams(load_url_params);
-    if (navigation_handle_callback && navigation_handle) {
-      std::move(navigation_handle_callback).Run(*navigation_handle);
-    }
-    return source;
-  }
-
-  if (!browser_window_) {
-    VLOG(1) << "Cannot find browser to open URL from tab.";
-    return nullptr;
-  }
-
-  tabs::TabInterface* active_tab = browser_window_->GetActiveTabInterface();
-  if (!active_tab) {
-    return nullptr;
-  }
-
-  // Resolve the frame that requested this navigation.
-  content::RenderFrameHost* source_rfh = nullptr;
-  if (params.initiator_frame_token.has_value()) {
-    source_rfh = content::RenderFrameHost::FromFrameToken(
-        content::GlobalRenderFrameHostToken(
-            params.initiator_process_id, params.initiator_frame_token.value()));
-  } else {
-    source_rfh = content::RenderFrameHost::FromID(
-        params.source_render_process_id, params.source_render_frame_id);
-  }
-  // Only an initiator that actually lives in this side panel (including an
-  // embedded <webview> guest) may be trusted; treat anything else as an unknown
-  // initiator so that its state (notably user activation) is not attributed to
-  // this side panel.
-  if (source_rfh && content::WebContents::FromRenderFrameHost(source_rfh)
-                            ->GetOutermostWebContents() != web_contents()) {
-    source_rfh = nullptr;
-  }
-
-  // Restrict forwarded navigations to valid HTTP/HTTPS URLs.
-  if (!params.url.is_valid() || !params.url.SchemeIsHTTPOrHTTPS()) {
-    return nullptr;
-  }
-
-  content::OpenURLParams modified_params = params;
-
-  // Sanitize `user_gesture` and `disposition` unless the request was created by
-  // the browser for a context menu command. Note that IPCs sent from the legacy
-  // `chrome://contextual-tasks` WebUI frame have `is_renderer_initiated`
-  // cleared by `Navigator::RequestOpenURL()`, so checking
-  // `!params.started_from_context_menu` ensures those IPCs are still validated.
-  if (params.is_renderer_initiated || !params.started_from_context_menu) {
-    if (modified_params.user_gesture && !ConsumeUserActivation(source_rfh)) {
-      modified_params.user_gesture = false;
-    }
-
-    switch (modified_params.disposition) {
-      case ui::mojom::WindowOpenDisposition::kNewForegroundTab:
-      case ui::mojom::WindowOpenDisposition::kNewBackgroundTab:
-      case ui::mojom::WindowOpenDisposition::kNewPopup:
-      case ui::mojom::WindowOpenDisposition::kNewWindow:
-        break;
-      default:
-        modified_params.disposition =
-            ui::mojom::WindowOpenDisposition::kNewForegroundTab;
-        break;
-    }
-  }
-
-  // Reset frame_tree_node_id to prevent mismatched frame tree lookups in the
-  // target navigation controller.
-  modified_params.frame_tree_node_id = content::FrameTreeNodeId();
-
-  auto* ui_service = ContextualTasksUiServiceFactory::GetForBrowserContext(
-      source->GetBrowserContext());
-  auto* controller = ContextualTasksPanelController::From(browser_window_);
-  std::optional<ContextualTask> current_task =
-      controller ? controller->GetCurrentTask() : std::nullopt;
-
-  // For verified user-activated navigations in the rearchitected side panel
-  // (such as links clicked in subframes or `window.open()` with `noopener`),
-  // route through `ContextualTasksUiService::HandleNavigation` so that side
-  // panel parameter injection, citation handling, active-tab clobbering, and
-  // task association apply consistently. Unactivated requests must continue to
-  // fall through to the active tab's delegate so `PopupBlockerTabHelper` can
-  // block them.
-  if (modified_params.user_gesture && !params.started_from_context_menu &&
-      IsContextualTasksSidePanelRearchitectureEnabled() && ui_service &&
-      ui_service->HandleNavigation(
-          modified_params, source, /*is_from_embedded_page=*/false,
-          /*from_can_create_window=*/false, /*is_same_site_or_from_ui=*/false,
-          /*is_mobile_ua=*/false, modified_params.initiator_origin,
-          source_rfh ? std::make_optional(source_rfh->GetGlobalFrameToken())
-                     : std::nullopt,
-          blink::mojom::WindowFeatures())) {
-    return nullptr;
-  }
-
-  // Pass the active tab's WebContents as the source so the navigation pipeline
-  // has the correct context to evaluate disposition and popup blocking rules.
-  content::WebContents* tab_contents = active_tab->GetContents();
-  if (tab_contents && tab_contents->GetDelegate()) {
-    content::WebContents* new_contents =
-        tab_contents->GetDelegate()->OpenURLFromTab(
-            tab_contents, modified_params,
-            std::move(navigation_handle_callback));
-    if (new_contents && new_contents != tab_contents &&
-        new_contents->GetBrowserContext() == source->GetBrowserContext()) {
-      if (ui_service && current_task) {
-        ui_service->AssociateWebContentsToTask(new_contents,
-                                               current_task->GetTaskId());
-      }
-      TabListInterface* tab_list = TabListInterface::From(browser_window_);
-      tabs::TabInterface* new_tab =
-          tabs::TabInterface::MaybeGetFromContents(new_contents);
-      if (tab_list && new_tab && new_tab != active_tab &&
-          tab_list->GetIndexOfTab(new_tab->GetHandle()) !=
-              ::tab_list::kNoTabIndex) {
-        tab_list->SetOpenerForTab(new_tab->GetHandle(),
-                                  active_tab->GetHandle());
-      }
-    }
-    return new_contents;
-  }
-  return nullptr;
+  return OpenURLFromSidePanel(browser_window_, web_contents(), source, params,
+                              std::move(navigation_handle_callback));
 }
 
 content::WebContents* ContextualTasksWebView::AddNewContents(
@@ -1168,7 +1031,6 @@ bool ContextualTasksWebView::IsMediaAccessAllowed(
          ContextualTasksPermissionController::IsMediaAccessAllowed(
              browser_window_, web_contents);
 }
-
 BEGIN_METADATA(ContextualTasksWebView)
 END_METADATA
 

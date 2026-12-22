@@ -13,13 +13,12 @@
 #include "chrome/browser/context_sharing/tab_bottom_sheet/android/tab_bottom_sheet_client_type.h"
 #include "chrome/browser/contextual_tasks/android/contextual_tasks_toast.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/file_select_helper.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/tab_list/tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/color/chrome_color_id.h"
-#include "chrome/browser/ui/navigator/browser_navigator.h"
-#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/side_panel/android/side_panel_native_view_android.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_key.h"
@@ -30,8 +29,9 @@
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/navigation_handle.h"
+#include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
-#include "content/public/browser/render_process_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
@@ -39,7 +39,6 @@
 #include "ui/android/window_android.h"
 #include "ui/base/base_window.h"
 #include "ui/base/l10n/l10n_util.h"
-#include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "url/origin.h"
 
 using jni_zero::AttachCurrentThread;
@@ -291,33 +290,8 @@ content::WebContents* ContextualTasksPanelHostDesktopAndroid::OpenURLFromTab(
     const content::OpenURLParams& params,
     base::OnceCallback<void(content::NavigationHandle&)>
         navigation_handle_callback) {
-  if (browser_window_) {
-    if (params.disposition ==
-            ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
-        params.disposition ==
-            ui::mojom::WindowOpenDisposition::kNewBackgroundTab) {
-      TabListInterface* tab_list = TabListInterface::From(browser_window_);
-      if (tab_list) {
-        tabs::TabInterface* active_tab = tab_list->GetActiveTab();
-        if (active_tab && active_tab->GetContents()) {
-          NavigateParams nav_params(browser_window_, params.url,
-                                    params.transition);
-          nav_params.FillNavigateParamsFromOpenURLParams(params);
-          nav_params.source_contents = active_tab->GetContents();
-
-          base::WeakPtr<content::NavigationHandle> navigation_handle =
-              Navigate(&nav_params);
-          if (navigation_handle_callback && navigation_handle) {
-            std::move(navigation_handle_callback).Run(*navigation_handle);
-          }
-          return nav_params.navigated_or_inserted_contents;
-        }
-      }
-    }
-    return browser_window_->OpenURL(params,
-                                    std::move(navigation_handle_callback));
-  }
-  return nullptr;
+  return OpenURLFromSidePanel(browser_window_, web_contents_, source, params,
+                              std::move(navigation_handle_callback));
 }
 
 void ContextualTasksPanelHostDesktopAndroid::RunFileChooser(

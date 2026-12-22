@@ -30,11 +30,13 @@ class Profile;
 class BrowserWindowInterface;
 
 namespace base {
+class TimeDelta;
 class Uuid;
 }  // namespace base
 
 namespace content {
 class NavigationHandle;
+struct OpenURLParams;
 class RenderFrameHost;
 class WebContents;
 }  // namespace content
@@ -414,6 +416,26 @@ bool HasUnconsumedUserActivation(content::RenderFrameHost* source_rfh);
 // returns false.
 bool ConsumeUserActivation(content::RenderFrameHost* source_rfh);
 
+// Handles `WebContentsDelegate::OpenURLFromTab()` requests originating from a
+// contextual tasks side panel host (`hosted_web_contents`). Enforces scheme
+// restrictions, user-activation consumption (via `ConsumeUserActivation()` to
+// prevent replay), disposition sanitization, untrusted initiator scrubbing,
+// rearchitecture navigation routing, and task/opener association on the active
+// browser tab.
+//
+// None of the pointer parameters are retained beyond the call:
+// - `source` and `hosted_web_contents` may be null; returns nullptr if `source`
+//   is null or does not match `hosted_web_contents`.
+// - `browser_window` may be null; in-place `kCurrentTab` navigations to a
+//   `chrome://contextual-tasks` URL still proceed, and all other requests
+//   return nullptr.
+content::WebContents* OpenURLFromSidePanel(
+    BrowserWindowInterface* browser_window,
+    content::WebContents* hosted_web_contents,
+    content::WebContents* source,
+    const content::OpenURLParams& params,
+    base::OnceCallback<void(content::NavigationHandle&)>
+        navigation_handle_callback);
 }  // namespace contextual_tasks
 
 #endif  // CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_UTILS_H_

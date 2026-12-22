@@ -14,29 +14,43 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_eligibility_manager.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_panel_host.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_permission_controller.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_service_factory.h"
+#include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
+#include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/mock_side_panel_ui.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry.h"
 #include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
+#include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/content_settings_types.h"
+#include "components/contextual_tasks/public/features.h"
+#include "components/contextual_tasks/public/mock_contextual_tasks_service.h"
 #include "components/input/native_web_keyboard_event.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/permissions/test/permission_test_util.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/file_select_listener.h"
+#include "content/public/browser/frame_tree_node_id.h"
+#include "content/public/browser/global_routing_id.h"
 #include "content/public/browser/media_stream_request.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page_navigator.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/render_process_host.h"
@@ -54,6 +68,7 @@
 #include "third_party/blink/public/common/mediastream/media_stream_request.h"
 #include "third_party/blink/public/mojom/choosers/file_chooser.mojom.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
+#include "third_party/blink/public/mojom/window_features/window_features.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
@@ -481,12 +496,12 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
 }
 
 TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
-       OpenURLFromTabDelegatesToBrowserWindow) {
+       OpenURLFromTabRejectsNullSource) {
   content::OpenURLParams params(
       GURL("https://example.com/"), content::Referrer(),
       ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
       /*is_renderer_initiated=*/false);
-  EXPECT_CALL(*browser_window_, OpenURL(_, _)).WillOnce(Return(nullptr));
+  EXPECT_CALL(*browser_window_, OpenURL(_, _)).Times(0);
 
   EXPECT_EQ(panel_host_->OpenURLFromTab(/*source=*/nullptr, params,
                                         base::NullCallback()),
@@ -641,6 +656,313 @@ TEST_F(ContextualTasksPanelHostDesktopAndroidTest,
   EXPECT_TRUE(listener->canceled());
   EXPECT_EQ(factory.GetLastDialog(), nullptr);
   panel_host_->SetWebContents(nullptr);
+}
+
+class RecordingWebContentsDelegate : public content::WebContentsDelegate {
+ public:
+  content::WebContents* OpenURLFromTab(
+      content::WebContents* source,
+      const content::OpenURLParams& params,
+      base::OnceCallback<void(content::NavigationHandle&)>
+          navigation_handle_callback) override {
+    last_source_ = source;
+    last_params_.emplace(params);
+    ++open_url_call_count_;
+    return nullptr;
+  }
+
+  void Reset() {
+    last_source_ = nullptr;
+    last_params_.reset();
+    open_url_call_count_ = 0;
+  }
+
+  int open_url_call_count() const { return open_url_call_count_; }
+  const content::WebContents* last_source() const { return last_source_; }
+  const std::optional<content::OpenURLParams>& last_params() const {
+    return last_params_;
+  }
+
+ private:
+  int open_url_call_count_ = 0;
+  raw_ptr<content::WebContents> last_source_ = nullptr;
+  std::optional<content::OpenURLParams> last_params_;
+};
+
+class TestContextualTasksUiService : public MockContextualTasksUiService {
+ public:
+  using MockContextualTasksUiService::MockContextualTasksUiService;
+
+  MOCK_METHOD(bool,
+              HandleNavigation,
+              (content::OpenURLParams url_params,
+               content::WebContents* source_contents,
+               bool is_from_embedded_page,
+               bool from_can_create_window,
+               bool is_same_site_or_from_ui,
+               bool is_mobile_ua,
+               const std::optional<url::Origin>& initiator_origin,
+               const std::optional<content::GlobalRenderFrameHostToken>&
+                   initiator_frame_token,
+               const blink::mojom::WindowFeatures& window_features),
+              (override));
+};
+
+std::unique_ptr<KeyedService> BuildMockContextualTasksService(
+    content::BrowserContext* context) {
+  return std::make_unique<NiceMock<MockContextualTasksService>>();
+}
+
+class ContextualTasksPanelHostDesktopAndroidOpenURLTest : public testing::Test {
+ public:
+  void SetUp() override {
+    TestingProfile::Builder profile_builder;
+    profile_builder.AddTestingFactory(
+        ContextualTasksServiceFactory::GetInstance(),
+        base::BindRepeating(&BuildMockContextualTasksService));
+    profile_ = profile_builder.Build();
+
+    auto* contextual_tasks_service =
+        ContextualTasksServiceFactory::GetForProfile(profile_.get());
+    auto ui_service = std::make_unique<NiceMock<TestContextualTasksUiService>>(
+        profile_.get(), contextual_tasks_service,
+        /*identity_manager=*/nullptr,
+        /*aim_eligibility_service=*/nullptr,
+        /*eligibility_manager=*/nullptr,
+        /*cookie_synchronizer=*/nullptr);
+    ui_service_ = ui_service.get();
+    ContextualTasksUiServiceFactory::GetInstance()->SetTestingFactory(
+        profile_.get(),
+        base::BindLambdaForTesting([ui_service = std::move(ui_service)](
+                                       content::BrowserContext*) mutable
+                                       -> std::unique_ptr<KeyedService> {
+          return std::move(ui_service);
+        }));
+
+    ON_CALL(mock_browser_, GetProfile())
+        .WillByDefault(Return(profile_.get()));
+    ON_CALL(mock_browser_, GetUnownedUserDataHost())
+        .WillByDefault(ReturnRef(unowned_user_data_host_));
+    ON_CALL(mock_tab_list_, GetActiveTab()).WillByDefault(Return(nullptr));
+    tab_list_registration_.emplace(unowned_user_data_host_, mock_tab_list_);
+
+    active_tab_contents_ = content::WebContentsTester::CreateTestWebContents(
+        profile_.get(), nullptr);
+    active_tab_contents_->SetDelegate(&active_tab_delegate_);
+    ON_CALL(mock_active_tab_, GetContents())
+        .WillByDefault(Return(active_tab_contents_.get()));
+
+    panel_contents_ = content::WebContentsTester::CreateTestWebContents(
+        profile_.get(), nullptr);
+    host_ =
+        std::make_unique<ContextualTasksPanelHostDesktopAndroid>(&mock_browser_);
+    host_->SetWebContents(panel_contents_.get());
+  }
+
+  void TearDown() override {
+    host_.reset();
+    panel_contents_.reset();
+    active_tab_delegate_.Reset();
+    active_tab_contents_->SetDelegate(nullptr);
+    active_tab_contents_.reset();
+    tab_list_registration_.reset();
+    ui_service_ = nullptr;
+    profile_.reset();
+  }
+
+  void EnableActiveTab() {
+    ON_CALL(mock_tab_list_, GetActiveTab())
+        .WillByDefault(Return(&mock_active_tab_));
+  }
+
+ protected:
+  content::BrowserTaskEnvironment task_environment_;
+  content::RenderViewHostTestEnabler rvh_test_enabler_;
+  std::unique_ptr<TestingProfile> profile_;
+  raw_ptr<TestContextualTasksUiService> ui_service_ = nullptr;
+  ui::UnownedUserDataHost unowned_user_data_host_;
+  NiceMock<MockBrowserWindowInterface> mock_browser_;
+  NiceMock<MockTabListInterface> mock_tab_list_;
+  std::optional<ui::ScopedUnownedUserData<TabListInterface>>
+      tab_list_registration_;
+  tabs::MockTabInterface mock_active_tab_;
+  RecordingWebContentsDelegate active_tab_delegate_;
+  std::unique_ptr<content::WebContents> active_tab_contents_;
+  std::unique_ptr<content::WebContents> panel_contents_;
+  std::unique_ptr<ContextualTasksPanelHostDesktopAndroid> host_;
+};
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_RejectsMismatchedSource) {
+  EnableActiveTab();
+  std::unique_ptr<content::WebContents> other_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  content::OpenURLParams params(
+      GURL("https://example.com"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+
+  EXPECT_EQ(nullptr, host_->OpenURLFromTab(other_contents.get(), params,
+                                           base::NullCallback()));
+  EXPECT_EQ(nullptr,
+            host_->OpenURLFromTab(nullptr, params, base::NullCallback()));
+  EXPECT_EQ(0, active_tab_delegate_.open_url_call_count());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_RejectsInvalidAndNonHttpSchemes) {
+  EnableActiveTab();
+  for (const char* url_str :
+       {"", "javascript:alert(1)", "file:///etc/passwd", "chrome://settings"}) {
+    content::OpenURLParams params(
+        GURL(url_str), content::Referrer(),
+        ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+        ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+    EXPECT_EQ(nullptr, host_->OpenURLFromTab(panel_contents_.get(), params,
+                                             base::NullCallback()));
+  }
+  EXPECT_EQ(0, active_tab_delegate_.open_url_call_count());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_AllowsContextualTasksUrlInCurrentTab) {
+  EnableActiveTab();
+  content::OpenURLParams params(
+      GURL(chrome::kChromeUIContextualTasksURL), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/false);
+
+  EXPECT_EQ(panel_contents_.get(),
+            host_->OpenURLFromTab(panel_contents_.get(), params,
+                                  base::NullCallback()));
+  EXPECT_EQ(0, active_tab_delegate_.open_url_call_count());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_StripsUnactivatedUserGestureAndClampsDisposition) {
+  EnableActiveTab();
+  content::OpenURLParams params(
+      GURL("https://example.com/article"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kCurrentTab, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  params.user_gesture = true;
+  params.frame_tree_node_id = content::FrameTreeNodeId(42);
+
+  host_->OpenURLFromTab(panel_contents_.get(), params, base::NullCallback());
+
+  ASSERT_EQ(1, active_tab_delegate_.open_url_call_count());
+  EXPECT_EQ(active_tab_contents_.get(), active_tab_delegate_.last_source());
+  ASSERT_TRUE(active_tab_delegate_.last_params().has_value());
+  EXPECT_FALSE(active_tab_delegate_.last_params()->user_gesture);
+  EXPECT_EQ(ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+            active_tab_delegate_.last_params()->disposition);
+  EXPECT_FALSE(active_tab_delegate_.last_params()->frame_tree_node_id);
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_RoutesVerifiedUserActivationThroughHandleNavigation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kContextualTasks, kContextualTasksSidePanelRearchitecture}, {});
+  EnableActiveTab();
+
+  // Simulate transient user activation on the side panel's main frame.
+  content::RenderFrameHost* main_frame = panel_contents_->GetPrimaryMainFrame();
+  content::RenderFrameHostTester::For(main_frame)->SimulateUserActivation();
+
+  content::OpenURLParams params(
+      GURL("https://example.com/citation"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  params.user_gesture = true;
+  params.initiator_frame_token = main_frame->GetFrameToken();
+  params.initiator_process_id = main_frame->GetProcess()->GetDeprecatedID();
+
+  EXPECT_CALL(*ui_service_, HandleNavigation(_, panel_contents_.get(), false,
+                                             false, false, false, _, _, _))
+      .WillOnce(Return(true));
+
+  EXPECT_EQ(nullptr, host_->OpenURLFromTab(panel_contents_.get(), params,
+                                           base::NullCallback()));
+  EXPECT_EQ(0, active_tab_delegate_.open_url_call_count());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_RejectsCrossWebContentsInitiatorAndClearsMetadata) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      {kContextualTasks, kContextualTasksSidePanelRearchitecture}, {});
+  EnableActiveTab();
+
+  // Give transient user activation to the active tab's frame, not the panel.
+  content::RenderFrameHost* active_tab_frame =
+      active_tab_contents_->GetPrimaryMainFrame();
+  content::RenderFrameHostTester::For(active_tab_frame)
+      ->SimulateUserActivation();
+
+  content::OpenURLParams params(
+      GURL("https://example.com/spoof"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab,
+      ui::PAGE_TRANSITION_LINK, /*is_renderer_initiated=*/true);
+  params.user_gesture = true;
+  params.initiator_frame_token = active_tab_frame->GetFrameToken();
+  params.initiator_process_id =
+      active_tab_frame->GetProcess()->GetDeprecatedID();
+  params.initiator_origin = url::Origin::Create(GURL("https://evil.example"));
+
+  EXPECT_CALL(*ui_service_, HandleNavigation(_, _, _, _, _, _, _, _, _))
+      .Times(0);
+
+  host_->OpenURLFromTab(panel_contents_.get(), params, base::NullCallback());
+
+  ASSERT_EQ(1, active_tab_delegate_.open_url_call_count());
+  ASSERT_TRUE(active_tab_delegate_.last_params().has_value());
+  EXPECT_FALSE(active_tab_delegate_.last_params()->user_gesture);
+  EXPECT_FALSE(
+      active_tab_delegate_.last_params()->initiator_frame_token.has_value());
+  EXPECT_TRUE(
+      active_tab_delegate_.last_params()->initiator_origin->opaque());
+  // Active tab's activation must not have been consumed.
+  EXPECT_TRUE(active_tab_frame->HasTransientUserActivation());
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_PreservesContextMenuDisposition) {
+  EnableActiveTab();
+  content::OpenURLParams params(
+      GURL("https://example.com/incognito"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kOffTheRecord, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/false);
+  params.started_from_context_menu = true;
+  params.user_gesture = true;
+
+  host_->OpenURLFromTab(panel_contents_.get(), params, base::NullCallback());
+
+  ASSERT_EQ(1, active_tab_delegate_.open_url_call_count());
+  ASSERT_TRUE(active_tab_delegate_.last_params().has_value());
+  EXPECT_EQ(ui::mojom::WindowOpenDisposition::kOffTheRecord,
+            active_tab_delegate_.last_params()->disposition);
+  EXPECT_TRUE(active_tab_delegate_.last_params()->user_gesture);
+}
+
+TEST_F(ContextualTasksPanelHostDesktopAndroidOpenURLTest,
+       OpenURLFromTab_UnactivatedRearchRequestBypassesHandleNavigation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(kContextualTasksSidePanelRearchitecture);
+  EnableActiveTab();
+
+  content::OpenURLParams params(
+      GURL("https://example.com/popup"), content::Referrer(),
+      ui::mojom::WindowOpenDisposition::kNewPopup, ui::PAGE_TRANSITION_LINK,
+      /*is_renderer_initiated=*/true);
+  params.user_gesture = false;
+
+  EXPECT_CALL(*ui_service_, HandleNavigation(_, _, _, _, _, _, _, _, _))
+      .Times(0);
+
+  host_->OpenURLFromTab(panel_contents_.get(), params, base::NullCallback());
+  EXPECT_EQ(1, active_tab_delegate_.open_url_call_count());
 }
 
 }  // namespace
