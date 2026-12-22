@@ -2666,6 +2666,73 @@ TEST_P(DesksTest, EndingDeskShouldNotOccludeStartingDesk) {
   animation_waiter.Wait();
 }
 
+// Regression test for b/590876528: switching to or falling back to a desk with
+// stacked maximized windows must not transiently mark occluded windows as
+// `VISIBLE` before container opacity is restored.
+TEST_P(DesksTest, OccludedMaximizedWindowNotMarkedVisibleOnDeskSwitch) {
+  UpdateDisplay("600x400");
+
+  DesksController* controller = DesksController::Get();
+  NewDesk();
+  ASSERT_EQ(2u, controller->desks().size());
+
+  const Desk* desk1 = controller->GetDeskAtIndex(0);
+  const Desk* desk2 = controller->GetDeskAtIndex(1);
+
+  ActivateDesk(desk2);
+  auto create_maximized_window = [this](const gfx::Rect& bounds) {
+    std::unique_ptr<aura::Window> window =
+        CreateWindowWithAppType(AppType::SYSTEM_APP, bounds);
+    window->TrackOcclusionState();
+    WindowState::Get(window.get())->Maximize();
+    EXPECT_TRUE(window->opaque_regions_for_occlusion().empty());
+    return window;
+  };
+  std::unique_ptr<aura::Window> win_bottom =
+      create_maximized_window(gfx::Rect(20, 20, 200, 200));
+  std::unique_ptr<aura::Window> win_top =
+      create_maximized_window(gfx::Rect(40, 40, 200, 200));
+  wm::ActivateWindow(win_top.get());
+  ASSERT_EQ(win_bottom->GetOcclusionState(),
+            aura::Window::OcclusionState::OCCLUDED);
+  ASSERT_EQ(win_top->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+
+  ActivateDesk(desk1);
+  ASSERT_EQ(win_bottom->GetOcclusionState(),
+            aura::Window::OcclusionState::HIDDEN);
+
+  class NoVisibleOcclusionObserver : public aura::WindowObserver {
+   public:
+    void OnWindowOcclusionChanged(aura::Window* window) override {
+      EXPECT_NE(window->GetOcclusionState(),
+                aura::Window::OcclusionState::VISIBLE);
+    }
+  } observer;
+  base::ScopedObservation<aura::Window, aura::WindowObserver> observation(
+      &observer);
+  observation.Observe(win_bottom.get());
+
+  // Verify `DeskActivationAnimation` (desk switch).
+  {
+    DeskSwitchAnimationWaiter waiter;
+    controller->ActivateDesk(desk2, DesksSwitchSource::kDeskSwitchShortcut);
+    waiter.Wait();
+  }
+  EXPECT_EQ(win_bottom->GetOcclusionState(),
+            aura::Window::OcclusionState::OCCLUDED);
+  EXPECT_EQ(win_top->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+
+  // Verify `DeskRemovalAnimation` (removing the active desk).
+  ActivateDesk(desk1);
+  RemoveDesk(desk1, DeskCloseType::kCloseAllWindows);
+  EXPECT_EQ(win_bottom->GetOcclusionState(),
+            aura::Window::OcclusionState::OCCLUDED);
+  EXPECT_EQ(win_top->GetOcclusionState(),
+            aura::Window::OcclusionState::VISIBLE);
+}
+
 class DesksWithMultiDisplayOverview : public AshTestBase {
  public:
   DesksWithMultiDisplayOverview() = default;
