@@ -6,6 +6,7 @@
 #define DEVICE_BLUETOOTH_ANDROID_OUTCOME_H_
 
 #include "device/bluetooth/bluetooth_export.h"
+#include "device/bluetooth/jni_headers/Outcome_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace device {
@@ -13,7 +14,10 @@ namespace device {
 // Bindings into org.chromium.device.bluetooth.Outcome.
 class Outcome final {
  public:
-  explicit Outcome(jni_zero::ScopedJavaLocalRef<jobject> j_outcome);
+  // Accepts any `JOutcome<T>` (invariant across result types), erasing `T`.
+  template <typename T>
+  explicit Outcome(jni_zero::ScopedJavaLocalRef<JOutcome<T>> j_outcome)
+      : j_outcome_(j_outcome.template As<JOutcome<jobject>>()) {}
 
   Outcome(const Outcome&) = delete;
   Outcome& operator=(const Outcome&) = delete;
@@ -38,7 +42,7 @@ class Outcome final {
   std::string GetExceptionMessage() const;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_outcome_;
+  jni_zero::ScopedJavaGlobalRef<JOutcome<jobject>> j_outcome_;
 };
 
 }  // namespace device

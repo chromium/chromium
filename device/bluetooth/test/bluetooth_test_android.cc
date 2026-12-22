@@ -49,10 +49,10 @@ BluetoothTestAndroid::~BluetoothTestAndroid() {
 
 void BluetoothTestAndroid::SetUp() {
   // Set the permission to true so that we can use the API.
-  Java_Fakes_setLocationServicesState(AttachCurrentThread(),
-                                      true /* isEnabled */);
-  Java_Fakes_initFakeThreadUtilsWrapper(AttachCurrentThread(),
-                                        reinterpret_cast<intptr_t>(this));
+  FakesJni::setLocationServicesState(AttachCurrentThread(),
+                                     true /* isEnabled */);
+  FakesJni::initFakeThreadUtilsWrapper(AttachCurrentThread(),
+                                       reinterpret_cast<intptr_t>(this));
 }
 
 void BluetoothTestAndroid::TearDown() {
@@ -92,7 +92,7 @@ void BluetoothTestAndroid::InitWithoutDefaultAdapter() {
 }
 
 void BluetoothTestAndroid::InitWithFakeAdapter() {
-  j_fake_bluetooth_adapter_.Reset(Java_FakeBluetoothAdapter_create(
+  j_fake_bluetooth_adapter_.Reset(Fakes_FakeBluetoothAdapterJni::create(
       AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 
   // FakeBluetoothAdapter extends BluetoothAdapterWrapper in Java, but JNI
@@ -102,16 +102,15 @@ void BluetoothTestAndroid::InitWithFakeAdapter() {
 }
 
 bool BluetoothTestAndroid::DenyPermission() {
-  Java_FakeBluetoothAdapter_setFakePermission(AttachCurrentThread(),
-                                              j_fake_bluetooth_adapter_, false);
+  j_fake_bluetooth_adapter_->setFakePermission(AttachCurrentThread(), false);
   return true;
 }
 
 BluetoothDevice* BluetoothTestAndroid::SimulateLowEnergyDevice(
     int device_ordinal) {
   TestBluetoothAdapterObserver observer(adapter_);
-  Java_FakeBluetoothAdapter_simulateLowEnergyDevice(
-      AttachCurrentThread(), j_fake_bluetooth_adapter_, device_ordinal);
+  j_fake_bluetooth_adapter_->simulateLowEnergyDevice(AttachCurrentThread(),
+                                                     device_ordinal);
   return observer.last_device();
 }
 
@@ -123,9 +122,8 @@ BluetoothDevice* BluetoothTestAndroid::SimulateClassicDevice() {
 std::string BluetoothTestAndroid::SimulatePairedClassicDevice(
     int device_ordinal,
     bool notify_callback) {
-  std::string address = Java_FakeBluetoothAdapter_simulatePairedClassicDevice(
-      AttachCurrentThread(), j_fake_bluetooth_adapter_, device_ordinal,
-      notify_callback);
+  std::string address = j_fake_bluetooth_adapter_->simulatePairedClassicDevice(
+      AttachCurrentThread(), device_ordinal, notify_callback);
   // BluetoothAdapterAndroid only pulls bonded devices from the system when
   // GetDevices() is called.
   adapter_->GetDevices();
@@ -133,8 +131,7 @@ std::string BluetoothTestAndroid::SimulatePairedClassicDevice(
 }
 
 void BluetoothTestAndroid::UnpairDevice(std::string address) {
-  Java_FakeBluetoothAdapter_unpairDevice(AttachCurrentThread(),
-                                         j_fake_bluetooth_adapter_, address);
+  j_fake_bluetooth_adapter_->unpairDevice(AttachCurrentThread(), address);
 }
 
 void BluetoothTestAndroid::SimulateAclConnectStateChange(
@@ -143,7 +140,7 @@ void BluetoothTestAndroid::SimulateAclConnectStateChange(
     bool connected) {
   BluetoothDeviceAndroid* device_android =
       static_cast<BluetoothDeviceAndroid*>(device);
-  Java_FakeBluetoothDevice_aclConnectionStateChange(
+  Fakes_FakeBluetoothDeviceJni::aclConnectionStateChange(
       AttachCurrentThread(), device_android->GetJavaObject(), transport,
       connected);
 }
@@ -153,36 +150,35 @@ void BluetoothTestAndroid::RememberDeviceForSubsequentAction(
   BluetoothDeviceAndroid* device_android =
       static_cast<BluetoothDeviceAndroid*>(device);
 
-  Java_FakeBluetoothDevice_rememberDeviceForSubsequentAction(
+  Fakes_FakeBluetoothDeviceJni::rememberDeviceForSubsequentAction(
       AttachCurrentThread(), device_android->GetJavaObject());
 }
 
 void BluetoothTestAndroid::SetEnabledDeviceTransport(
     BluetoothTransport transport) {
-  Java_FakeBluetoothAdapter_setEnabledTransport(
-      AttachCurrentThread(), j_fake_bluetooth_adapter_, transport);
+  j_fake_bluetooth_adapter_->setEnabledTransport(AttachCurrentThread(),
+                                                 transport);
 }
 
 void BluetoothTestAndroid::SimulateLocationServicesOff() {
-  Java_Fakes_setLocationServicesState(AttachCurrentThread(),
-                                      false /* isEnabled */);
+  FakesJni::setLocationServicesState(AttachCurrentThread(),
+                                     false /* isEnabled */);
 }
 
 void BluetoothTestAndroid::ForceIllegalStateException() {
-  Java_FakeBluetoothAdapter_forceIllegalStateException(
-      AttachCurrentThread(), j_fake_bluetooth_adapter_);
+  j_fake_bluetooth_adapter_->forceIllegalStateException(AttachCurrentThread());
 }
 
 void BluetoothTestAndroid::FailCurrentLeScan(int error_code) {
-  Java_FakeBluetoothAdapter_failCurrentLeScan(
-      AttachCurrentThread(), j_fake_bluetooth_adapter_, error_code);
+  j_fake_bluetooth_adapter_->failCurrentLeScan(AttachCurrentThread(),
+                                               error_code);
 }
 
 void BluetoothTestAndroid::SimulateGattConnection(BluetoothDevice* device) {
   BluetoothDeviceAndroid* device_android =
       static_cast<BluetoothDeviceAndroid*>(device);
 
-  Java_FakeBluetoothDevice_connectionStateChange(
+  Fakes_FakeBluetoothDeviceJni::connectionStateChange(
       AttachCurrentThread(), device_android->GetJavaObject(),
       0,      // android.bluetooth.BluetoothGatt.GATT_SUCCESS
       true);  // connected
@@ -190,7 +186,7 @@ void BluetoothTestAndroid::SimulateGattConnection(BluetoothDevice* device) {
 
 void BluetoothTestAndroid::FailNextGattConnection(BluetoothDevice* device) {
   auto* device_android = static_cast<BluetoothDeviceAndroid*>(device);
-  Java_FakeBluetoothDevice_failNextGattConnection(
+  Fakes_FakeBluetoothDeviceJni::failNextGattConnection(
       AttachCurrentThread(), device_android->GetJavaObject());
 }
 
@@ -200,7 +196,7 @@ void BluetoothTestAndroid::SimulateGattConnectionError(
   BluetoothDeviceAndroid* device_android =
       static_cast<BluetoothDeviceAndroid*>(device);
 
-  Java_FakeBluetoothDevice_connectionStateChange(
+  Fakes_FakeBluetoothDeviceJni::connectionStateChange(
       AttachCurrentThread(), device_android->GetJavaObject(),
       // TODO(ortuno): Add all types of errors Android can produce. For now we
       // just return a timeout error.
@@ -213,7 +209,7 @@ void BluetoothTestAndroid::SimulateGattDisconnection(BluetoothDevice* device) {
   BluetoothDeviceAndroid* device_android =
       static_cast<BluetoothDeviceAndroid*>(device);
 
-  Java_FakeBluetoothDevice_connectionStateChange(
+  Fakes_FakeBluetoothDeviceJni::connectionStateChange(
       AttachCurrentThread(), device_android->GetJavaObject(),
       0x13,    // Connection terminate by peer user from Bluetooth Spec.
       false);  // disconnected
@@ -235,7 +231,7 @@ void BluetoothTestAndroid::SimulateGattServicesDiscovered(
       uuids, std::ostream_iterator<std::string>(uuids_space_delimited, " "));
 
   JNIEnv* env = AttachCurrentThread();
-  Java_FakeBluetoothDevice_servicesDiscovered(
+  Fakes_FakeBluetoothDeviceJni::servicesDiscovered(
       env, device_android ? device_android->GetJavaObject() : nullptr,
       0,  // android.bluetooth.BluetoothGatt.GATT_SUCCESS
       base::android::ConvertUTF8ToJavaString(env, uuids_space_delimited.str()));
@@ -248,7 +244,7 @@ void BluetoothTestAndroid::SimulateGattServicesDiscoveryError(
     device_android = static_cast<BluetoothDeviceAndroid*>(device);
   }
 
-  Java_FakeBluetoothDevice_servicesDiscovered(
+  Fakes_FakeBluetoothDeviceJni::servicesDiscovered(
       AttachCurrentThread(),
       device_android ? device_android->GetJavaObject() : nullptr,
       0x00000101,  // android.bluetooth.BluetoothGatt.GATT_FAILURE
@@ -263,7 +259,7 @@ void BluetoothTestAndroid::SimulateGattCharacteristic(
       static_cast<BluetoothRemoteGattServiceAndroid*>(service);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattService_addCharacteristic(
+  Fakes_FakeBluetoothGattServiceJni::addCharacteristic(
       env, service_android->GetJavaObject(),
       base::android::ConvertUTF8ToJavaString(env, uuid), properties);
 }
@@ -273,8 +269,9 @@ void BluetoothTestAndroid::RememberCharacteristicForSubsequentAction(
   BluetoothRemoteGattCharacteristicAndroid* characteristic_android =
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
 
-  Java_FakeBluetoothGattCharacteristic_rememberCharacteristicForSubsequentAction(
-      AttachCurrentThread(), characteristic_android->GetJavaObject());
+  Fakes_FakeBluetoothGattCharacteristicJni::
+      rememberCharacteristicForSubsequentAction(
+          AttachCurrentThread(), characteristic_android->GetJavaObject());
 }
 
 void BluetoothTestAndroid::RememberCCCDescriptorForSubsequentAction(
@@ -298,7 +295,7 @@ void BluetoothTestAndroid::SimulateGattNotifySessionStarted(
                                        ClientCharacteristicConfigurationUuid())
             .at(0));
   }
-  Java_FakeBluetoothGattDescriptor_valueWrite(
+  Fakes_FakeBluetoothGattDescriptorJni::valueWrite(
       AttachCurrentThread(),
       descriptor_android ? descriptor_android->GetJavaObject() : nullptr,
       0);  // android.bluetooth.BluetoothGatt.GATT_SUCCESS
@@ -315,7 +312,7 @@ void BluetoothTestAndroid::SimulateGattNotifySessionStartError(
                                        ClientCharacteristicConfigurationUuid())
             .at(0));
   }
-  Java_FakeBluetoothGattDescriptor_valueWrite(
+  Fakes_FakeBluetoothGattDescriptorJni::valueWrite(
       AttachCurrentThread(),
       descriptor_android ? descriptor_android->GetJavaObject() : nullptr,
       BluetoothRemoteGattServiceAndroid::GetAndroidErrorCode(error_code));
@@ -331,7 +328,7 @@ void BluetoothTestAndroid::SimulateGattNotifySessionStopped(
                                        ClientCharacteristicConfigurationUuid())
             .at(0));
   }
-  Java_FakeBluetoothGattDescriptor_valueWrite(
+  Fakes_FakeBluetoothGattDescriptorJni::valueWrite(
       AttachCurrentThread(),
       descriptor_android ? descriptor_android->GetJavaObject() : nullptr,
       0);  // android.bluetooth.BluetoothGatt.GATT_SUCCESS
@@ -348,7 +345,7 @@ void BluetoothTestAndroid::SimulateGattNotifySessionStopError(
                                        ClientCharacteristicConfigurationUuid())
             .at(0));
   }
-  Java_FakeBluetoothGattDescriptor_valueWrite(
+  Fakes_FakeBluetoothGattDescriptorJni::valueWrite(
       AttachCurrentThread(),
       descriptor_android ? descriptor_android->GetJavaObject() : nullptr,
       BluetoothRemoteGattServiceAndroid::GetAndroidErrorCode(error_code));
@@ -361,8 +358,9 @@ void BluetoothTestAndroid::
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattCharacteristic_setCharacteristicNotificationWillFailSynchronouslyOnce(
-      env, characteristic_android->GetJavaObject());
+  Fakes_FakeBluetoothGattCharacteristicJni::
+      setCharacteristicNotificationWillFailSynchronouslyOnce(
+          env, characteristic_android->GetJavaObject());
 }
 
 void BluetoothTestAndroid::SimulateGattCharacteristicChanged(
@@ -372,9 +370,10 @@ void BluetoothTestAndroid::SimulateGattCharacteristicChanged(
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattCharacteristic_valueChanged(
-      env, characteristic_android ? characteristic_android->GetJavaObject()
-                                  : nullptr,
+  Fakes_FakeBluetoothGattCharacteristicJni::valueChanged(
+      env,
+      characteristic_android ? characteristic_android->GetJavaObject()
+                             : nullptr,
       base::android::ToJavaByteArray(env, value));
 }
 
@@ -385,9 +384,10 @@ void BluetoothTestAndroid::SimulateGattCharacteristicRead(
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattCharacteristic_valueRead(
-      env, characteristic_android ? characteristic_android->GetJavaObject()
-                                  : nullptr,
+  Fakes_FakeBluetoothGattCharacteristicJni::valueRead(
+      env,
+      characteristic_android ? characteristic_android->GetJavaObject()
+                             : nullptr,
       0,  // android.bluetooth.BluetoothGatt.GATT_SUCCESS
       base::android::ToJavaByteArray(env, value));
 }
@@ -400,7 +400,7 @@ void BluetoothTestAndroid::SimulateGattCharacteristicReadError(
   JNIEnv* env = AttachCurrentThread();
   std::vector<uint8_t> empty_value;
 
-  Java_FakeBluetoothGattCharacteristic_valueRead(
+  Fakes_FakeBluetoothGattCharacteristicJni::valueRead(
       env, characteristic_android->GetJavaObject(),
       BluetoothRemoteGattServiceAndroid::GetAndroidErrorCode(error_code),
       base::android::ToJavaByteArray(env, empty_value));
@@ -413,15 +413,16 @@ void BluetoothTestAndroid::
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattCharacteristic_setReadCharacteristicWillFailSynchronouslyOnce(
-      env, characteristic_android->GetJavaObject());
+  Fakes_FakeBluetoothGattCharacteristicJni::
+      setReadCharacteristicWillFailSynchronouslyOnce(
+          env, characteristic_android->GetJavaObject());
 }
 
 void BluetoothTestAndroid::SimulateGattCharacteristicWrite(
     BluetoothRemoteGattCharacteristic* characteristic) {
   BluetoothRemoteGattCharacteristicAndroid* characteristic_android =
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
-  Java_FakeBluetoothGattCharacteristic_valueWrite(
+  Fakes_FakeBluetoothGattCharacteristicJni::valueWrite(
       AttachCurrentThread(),
       characteristic_android ? characteristic_android->GetJavaObject()
                              : nullptr,
@@ -433,7 +434,7 @@ void BluetoothTestAndroid::SimulateGattCharacteristicWriteError(
     BluetoothGattService::GattErrorCode error_code) {
   BluetoothRemoteGattCharacteristicAndroid* characteristic_android =
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
-  Java_FakeBluetoothGattCharacteristic_valueWrite(
+  Fakes_FakeBluetoothGattCharacteristicJni::valueWrite(
       AttachCurrentThread(), characteristic_android->GetJavaObject(),
       BluetoothRemoteGattServiceAndroid::GetAndroidErrorCode(error_code));
 }
@@ -443,8 +444,9 @@ void BluetoothTestAndroid::
         BluetoothRemoteGattCharacteristic* characteristic) {
   BluetoothRemoteGattCharacteristicAndroid* characteristic_android =
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
-  Java_FakeBluetoothGattCharacteristic_setWriteCharacteristicWillFailSynchronouslyOnce(
-      AttachCurrentThread(), characteristic_android->GetJavaObject());
+  Fakes_FakeBluetoothGattCharacteristicJni::
+      setWriteCharacteristicWillFailSynchronouslyOnce(
+          AttachCurrentThread(), characteristic_android->GetJavaObject());
 }
 
 void BluetoothTestAndroid::SimulateGattDescriptor(
@@ -454,7 +456,7 @@ void BluetoothTestAndroid::SimulateGattDescriptor(
       static_cast<BluetoothRemoteGattCharacteristicAndroid*>(characteristic);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattCharacteristic_addDescriptor(
+  Fakes_FakeBluetoothGattCharacteristicJni::addDescriptor(
       env, characteristic_android->GetJavaObject(),
       base::android::ConvertUTF8ToJavaString(env, uuid));
 }
@@ -464,7 +466,7 @@ void BluetoothTestAndroid::RememberDescriptorForSubsequentAction(
   BluetoothRemoteGattDescriptorAndroid* descriptor_android =
       static_cast<BluetoothRemoteGattDescriptorAndroid*>(descriptor);
 
-  Java_FakeBluetoothGattDescriptor_rememberDescriptorForSubsequentAction(
+  Fakes_FakeBluetoothGattDescriptorJni::rememberDescriptorForSubsequentAction(
       AttachCurrentThread(), descriptor_android->GetJavaObject());
 }
 
@@ -475,7 +477,7 @@ void BluetoothTestAndroid::SimulateGattDescriptorRead(
       static_cast<BluetoothRemoteGattDescriptorAndroid*>(descriptor);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattDescriptor_valueRead(
+  Fakes_FakeBluetoothGattDescriptorJni::valueRead(
       env, descriptor_android ? descriptor_android->GetJavaObject() : nullptr,
       0,  // android.bluetooth.BluetoothGatt.GATT_SUCCESS
       base::android::ToJavaByteArray(env, value));
@@ -489,7 +491,7 @@ void BluetoothTestAndroid::SimulateGattDescriptorReadError(
   JNIEnv* env = AttachCurrentThread();
   std::vector<uint8_t> empty_value;
 
-  Java_FakeBluetoothGattDescriptor_valueRead(
+  Fakes_FakeBluetoothGattDescriptorJni::valueRead(
       env, descriptor_android->GetJavaObject(),
       BluetoothRemoteGattServiceAndroid::GetAndroidErrorCode(error_code),
       base::android::ToJavaByteArray(env, empty_value));
@@ -501,15 +503,16 @@ void BluetoothTestAndroid::SimulateGattDescriptorReadWillFailSynchronouslyOnce(
       static_cast<BluetoothRemoteGattDescriptorAndroid*>(descriptor);
   JNIEnv* env = AttachCurrentThread();
 
-  Java_FakeBluetoothGattDescriptor_setReadDescriptorWillFailSynchronouslyOnce(
-      env, descriptor_android->GetJavaObject());
+  Fakes_FakeBluetoothGattDescriptorJni::
+      setReadDescriptorWillFailSynchronouslyOnce(
+          env, descriptor_android->GetJavaObject());
 }
 
 void BluetoothTestAndroid::SimulateGattDescriptorWrite(
     BluetoothRemoteGattDescriptor* descriptor) {
   BluetoothRemoteGattDescriptorAndroid* descriptor_android =
       static_cast<BluetoothRemoteGattDescriptorAndroid*>(descriptor);
-  Java_FakeBluetoothGattDescriptor_valueWrite(
+  Fakes_FakeBluetoothGattDescriptorJni::valueWrite(
       AttachCurrentThread(),
       descriptor_android ? descriptor_android->GetJavaObject() : nullptr,
       0);  // android.bluetooth.BluetoothGatt.GATT_SUCCESS
@@ -520,7 +523,7 @@ void BluetoothTestAndroid::SimulateGattDescriptorWriteError(
     BluetoothGattService::GattErrorCode error_code) {
   BluetoothRemoteGattDescriptorAndroid* descriptor_android =
       static_cast<BluetoothRemoteGattDescriptorAndroid*>(descriptor);
-  Java_FakeBluetoothGattDescriptor_valueWrite(
+  Fakes_FakeBluetoothGattDescriptorJni::valueWrite(
       AttachCurrentThread(), descriptor_android->GetJavaObject(),
       BluetoothRemoteGattServiceAndroid::GetAndroidErrorCode(error_code));
 }
@@ -529,8 +532,9 @@ void BluetoothTestAndroid::SimulateGattDescriptorWriteWillFailSynchronouslyOnce(
     BluetoothRemoteGattDescriptor* descriptor) {
   BluetoothRemoteGattDescriptorAndroid* descriptor_android =
       static_cast<BluetoothRemoteGattDescriptorAndroid*>(descriptor);
-  Java_FakeBluetoothGattDescriptor_setWriteDescriptorWillFailSynchronouslyOnce(
-      AttachCurrentThread(), descriptor_android->GetJavaObject());
+  Fakes_FakeBluetoothGattDescriptorJni::
+      setWriteDescriptorWillFailSynchronouslyOnce(
+          AttachCurrentThread(), descriptor_android->GetJavaObject());
 }
 
 void BluetoothTestAndroid::FailNextServiceConnection(
@@ -538,7 +542,7 @@ void BluetoothTestAndroid::FailNextServiceConnection(
     const std::string& error_message) {
   BluetoothDeviceAndroid* device_android =
       static_cast<BluetoothDeviceAndroid*>(device);
-  Java_FakeBluetoothDevice_failNextServiceConnection(
+  Fakes_FakeBluetoothDeviceJni::failNextServiceConnection(
       AttachCurrentThread(), device_android->GetJavaObject(), error_message);
 }
 
@@ -546,9 +550,9 @@ std::vector<uint8_t> BluetoothTestAndroid::GetSentBytes(
     BluetoothSocket* socket) {
   BluetoothSocketAndroid* socket_android =
       static_cast<BluetoothSocketAndroid*>(socket);
-  ScopedJavaLocalRef<jbyteArray> j_sent_bytes =
-      Java_FakeBluetoothSocket_getSentBytes(AttachCurrentThread(),
-                                            socket_android->GetJavaObject());
+  ScopedJavaLocalRef<JArray<int8_t>> j_sent_bytes =
+      Fakes_FakeBluetoothSocketJni::getSentBytes(
+          AttachCurrentThread(), socket_android->GetJavaObject());
   std::vector<uint8_t> sent_bytes;
   base::android::JavaByteArrayToByteVector(AttachCurrentThread(), j_sent_bytes,
                                            &sent_bytes);
@@ -559,9 +563,9 @@ void BluetoothTestAndroid::SetReceivedBytes(BluetoothSocket* socket,
                                             const std::vector<uint8_t>& bytes) {
   BluetoothSocketAndroid* socket_android =
       static_cast<BluetoothSocketAndroid*>(socket);
-  ScopedJavaLocalRef<jbyteArray> j_bytes =
+  ScopedJavaLocalRef<JArray<int8_t>> j_bytes =
       base::android::ToJavaByteArray(AttachCurrentThread(), bytes);
-  Java_FakeBluetoothSocket_setReceivedBytes(
+  Fakes_FakeBluetoothSocketJni::setReceivedBytes(
       AttachCurrentThread(), socket_android->GetJavaObject(), j_bytes);
 }
 
@@ -569,12 +573,11 @@ void BluetoothTestAndroid::FailNextOperation(BluetoothSocket* socket,
                                              const std::string& error_message) {
   BluetoothSocketAndroid* socket_android =
       static_cast<BluetoothSocketAndroid*>(socket);
-  Java_FakeBluetoothSocket_setNextOperationExceptionMessage(
+  Fakes_FakeBluetoothSocketJni::setNextOperationExceptionMessage(
       AttachCurrentThread(), socket_android->GetJavaObject(), error_message);
 }
 
 void BluetoothTestAndroid::OnFakeBluetoothDeviceConnectGattCalled(
-    JNIEnv* env,
     bool created_gatt) {
   if (created_gatt) {
     gatt_open_connections_++;
@@ -582,55 +585,52 @@ void BluetoothTestAndroid::OnFakeBluetoothDeviceConnectGattCalled(
   gatt_connection_attempts_++;
 }
 
-void BluetoothTestAndroid::OnFakeBluetoothGattDisconnect(JNIEnv* env) {
+void BluetoothTestAndroid::OnFakeBluetoothGattDisconnect() {
   gatt_disconnection_attempts_++;
 }
 
-void BluetoothTestAndroid::OnFakeBluetoothGattClose(JNIEnv* env) {
+void BluetoothTestAndroid::OnFakeBluetoothGattClose() {
   gatt_open_connections_--;
 
   // close implies disconnect
   gatt_disconnection_attempts_++;
 }
 
-void BluetoothTestAndroid::OnFakeBluetoothGattDiscoverServices(JNIEnv* env) {
+void BluetoothTestAndroid::OnFakeBluetoothGattDiscoverServices() {
   gatt_discovery_attempts_++;
 }
 
-void BluetoothTestAndroid::OnFakeBluetoothGattSetCharacteristicNotification(
-    JNIEnv* env) {
+void BluetoothTestAndroid::OnFakeBluetoothGattSetCharacteristicNotification() {
   gatt_notify_characteristic_attempts_++;
 }
 
-void BluetoothTestAndroid::OnFakeBluetoothGattReadCharacteristic(JNIEnv* env) {
+void BluetoothTestAndroid::OnFakeBluetoothGattReadCharacteristic() {
   gatt_read_characteristic_attempts_++;
 }
 
 void BluetoothTestAndroid::OnFakeBluetoothGattWriteCharacteristic(
     JNIEnv* env,
-    JavaRef<jbyteArray> value) {
+    JavaRef<JArray<int8_t>> value) {
   gatt_write_characteristic_attempts_++;
   base::android::JavaByteArrayToByteVector(env, value, &last_write_value_);
 }
 
-void BluetoothTestAndroid::OnFakeBluetoothGattReadDescriptor(JNIEnv* env) {
+void BluetoothTestAndroid::OnFakeBluetoothGattReadDescriptor() {
   gatt_read_descriptor_attempts_++;
 }
 
 void BluetoothTestAndroid::OnFakeBluetoothGattWriteDescriptor(
     JNIEnv* env,
-    JavaRef<jbyteArray> value) {
+    JavaRef<JArray<int8_t>> value) {
   gatt_write_descriptor_attempts_++;
   base::android::JavaByteArrayToByteVector(env, value, &last_write_value_);
 }
 
-void BluetoothTestAndroid::OnFakeAdapterStateChanged(
-    JNIEnv* env,
-    const bool powered) {
+void BluetoothTestAndroid::OnFakeAdapterStateChanged(const bool powered) {
   // Delegate to the real implementation if the adapter is still alive.
   if (adapter_) {
     static_cast<BluetoothAdapterAndroid*>(adapter_.get())
-        ->OnAdapterStateChanged(env, powered);
+        ->OnAdapterStateChanged(powered);
   }
 }
 

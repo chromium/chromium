@@ -89,11 +89,10 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
       const std::string& identifier) const override;
 
   // Called when adapter state changes.
-  void OnAdapterStateChanged(JNIEnv* env,
-                             const bool powered);
+  void OnAdapterStateChanged(const bool powered);
 
   // Handles a scan error event by invalidating all discovery sessions.
-  void OnScanFailed(JNIEnv* env);
+  void OnScanFailed();
 
   // Creates or updates device with advertised UUID information when a device is
   // discovered during a scan.
@@ -107,7 +106,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothAdapterAndroid final
       int32_t tx_power,
       jni_zero::JavaRef<JArray<jstring>> service_data_keys,
       const std::vector<std::vector<uint8_t>>& service_data_values,
-      jni_zero::JavaRef<jintArray> manufacturer_data_keys,  // Java Type: int[]
+      jni_zero::JavaRef<JArray<int32_t>> manufacturer_data_keys,
       const std::vector<std::vector<uint8_t>>& manufacturer_data_values,
       int32_t advertisement_flags);
 

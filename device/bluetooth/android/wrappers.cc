@@ -16,7 +16,7 @@ namespace device {
 
 ScopedJavaLocalRef<JBluetoothAdapterWrapper>
 BluetoothAdapterWrapper_CreateWithDefaultAdapter() {
-  return Java_BluetoothAdapterWrapper_createWithDefaultAdapter(
+  return BluetoothAdapterWrapperJni::createWithDefaultAdapter(
       AttachCurrentThread());
 }
 

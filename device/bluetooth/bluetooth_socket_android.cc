@@ -54,15 +54,14 @@ BluetoothSocketAndroid::BluetoothSocketAndroid(
     scoped_refptr<BluetoothSocketThread> socket_thread)
     : ui_task_runner_(ui_task_runner),
       socket_thread_(socket_thread),
-      j_socket_(Java_ChromeBluetoothSocket_create(AttachCurrentThread(),
-                                                  socket_wrapper)) {
+      j_socket_(ChromeBluetoothSocketJni::create(AttachCurrentThread(),
+                                                 socket_wrapper)) {
   CHECK(ui_task_runner_->RunsTasksInCurrentSequence());
   socket_thread_->OnSocketActivate();
 }
 
 BluetoothSocketAndroid::~BluetoothSocketAndroid() {
-  CHECK(!Java_ChromeBluetoothSocket_isConnected(AttachCurrentThread(),
-                                                j_socket_));
+  CHECK(!j_socket_->isConnected(AttachCurrentThread()));
   ui_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&DeactivateSocket, std::move(socket_thread_)));
 }
@@ -95,8 +94,7 @@ void BluetoothSocketAndroid::DoConnect(base::OnceClosure success_callback,
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
 
-  Outcome outcome(
-      Java_ChromeBluetoothSocket_connect(AttachCurrentThread(), j_socket_));
+  Outcome outcome(j_socket_->connect(AttachCurrentThread()));
   if (!outcome) {
     DispatchErrorCallback(std::move(error_callback), outcome);
     return;
@@ -122,7 +120,7 @@ void BluetoothSocketAndroid::Disconnect(base::OnceClosure success_callback) {
 void BluetoothSocketAndroid::DoDisconnect() {
   CHECK(socket_thread_->task_runner()->RunsTasksInCurrentSequence());
 
-  Java_ChromeBluetoothSocket_close(AttachCurrentThread(), j_socket_);
+  j_socket_->close(AttachCurrentThread());
 }
 
 void BluetoothSocketAndroid::PostDisconnect(
@@ -163,7 +161,7 @@ void BluetoothSocketAndroid::DoReceive(
 
   JNIEnv* env = AttachCurrentThread();
 
-  if (!Java_ChromeBluetoothSocket_isConnected(env, j_socket_)) {
+  if (!j_socket_->isConnected(env)) {
     ui_task_runner_->PostTask(
         FROM_HERE, base::BindOnce(std::move(error_callback),
                                   ErrorReason::kDisconnected, "Not connected"));
@@ -174,8 +172,7 @@ void BluetoothSocketAndroid::DoReceive(
   base::android::CheckException(env);
   CHECK(j_buffer.obj());
 
-  Outcome outcome(Java_ChromeBluetoothSocket_receive(
-      env, j_socket_, j_buffer, /*offset=*/0, buffer_size));
+  Outcome outcome(j_socket_->receive(env, j_buffer, /*offset=*/0, buffer_size));
   if (!outcome) {
     DispatchErrorCallback(
         base::BindOnce(std::move(error_callback), ErrorReason::kSystemError),
@@ -216,16 +213,16 @@ void BluetoothSocketAndroid::DoSend(scoped_refptr<net::IOBuffer> buffer,
                                                 base::BlockingType::MAY_BLOCK);
 
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_ChromeBluetoothSocket_isConnected(env, j_socket_)) {
+  if (!j_socket_->isConnected(env)) {
     ui_task_runner_->PostTask(
         FROM_HERE, base::BindOnce(std::move(error_callback), "Not connected"));
     return;
   }
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_buffer =
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_buffer =
       base::android::ToJavaByteArray(env, buffer->span());
-  Outcome outcome(Java_ChromeBluetoothSocket_send(env, j_socket_, j_buffer,
-                                                  /*offset=*/0, buffer_size));
+  Outcome outcome(j_socket_->send(env, j_buffer,
+                                  /*offset=*/0, buffer_size));
   if (!outcome) {
     DispatchErrorCallback(std::move(error_callback), outcome);
     return;

@@ -134,12 +134,12 @@ void GamepadPlatformDataFetcherAndroid::TryShutdownDualRumbleVibrationActuator(
 void GamepadPlatformDataFetcherAndroid::SetVibration(int device_index,
                                                      double strong_magnitude,
                                                      double weak_magnitude) {
-  Java_GamepadList_setVibration(AttachCurrentThread(), device_index,
-                                strong_magnitude, weak_magnitude);
+  GamepadListJni::setVibration(AttachCurrentThread(), device_index,
+                               strong_magnitude, weak_magnitude);
 }
 
 void GamepadPlatformDataFetcherAndroid::SetZeroVibration(int device_index) {
-  Java_GamepadList_setZeroVibration(AttachCurrentThread(), device_index);
+  GamepadListJni::setZeroVibration(AttachCurrentThread(), device_index);
 }
 
 void GamepadPlatformDataFetcherAndroid::GetGamepadData(
@@ -150,7 +150,7 @@ void GamepadPlatformDataFetcherAndroid::GetGamepadData(
   if (!env)
     return;
 
-  Java_GamepadList_updateGamepadData(env, reinterpret_cast<intptr_t>(this));
+  GamepadListJni::updateGamepadData(env, reinterpret_cast<intptr_t>(this));
 }
 
 void GamepadPlatformDataFetcherAndroid::PauseHint(bool paused) {
@@ -158,7 +158,7 @@ void GamepadPlatformDataFetcherAndroid::PauseHint(bool paused) {
   if (!env)
     return;
 
-  Java_GamepadList_setGamepadAPIActive(env, !paused);
+  GamepadListJni::setGamepadAPIActive(env, !paused);
 }
 
 void GamepadPlatformDataFetcherAndroid::PlayEffect(
@@ -206,8 +206,8 @@ static void JNI_GamepadList_SetGamepadData(JNIEnv* env,
                                            int32_t vendor_id,
                                            int32_t product_id,
                                            int64_t timestamp,
-                                           JavaRef<jfloatArray> jaxes,
-                                           JavaRef<jfloatArray> jbuttons,
+                                           JavaRef<JArray<float>> jaxes,
+                                           JavaRef<JArray<float>> jbuttons,
                                            int32_t buttons_length,
                                            bool supports_dual_rumble) {
   DCHECK(data_fetcher);

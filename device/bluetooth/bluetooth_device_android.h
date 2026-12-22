@@ -97,11 +97,11 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
 
   // Callback indicating when GATT client has connected/disconnected.
   // See android.bluetooth.BluetoothGattCallback.onConnectionStateChange.
-  void OnConnectionStateChange(JNIEnv* env, int32_t status, bool connected);
+  void OnConnectionStateChange(int32_t status, bool connected);
 
   // Callback indicating that the ATT MTU has changed.
   // See android.bluetooth.BluetoothGattCallback.onMtuChanged.
-  void OnMtuChanged(JNIEnv* env, int32_t mtu, bool success);
+  void OnMtuChanged(int32_t mtu, bool success);
 
   // BluetoothDevice:
   // Returns the most recent effective ATT MTU reported via onMtuChanged().
@@ -109,7 +109,7 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothDeviceAndroid final
 
   // Callback indicating when all services of the device have been
   // discovered.
-  void OnGattServicesDiscovered(JNIEnv* env);
+  void OnGattServicesDiscovered();
 
   // Creates Bluetooth GATT service objects and adds them to
   // BluetoothDevice::gatt_services_ if they are not already there.

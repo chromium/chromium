@@ -34,7 +34,7 @@ BluetoothRemoteGattDescriptorAndroid::Create(
       new BluetoothRemoteGattDescriptorAndroid(instance_id));
 
   descriptor->j_descriptor_.Reset(
-      Java_ChromeBluetoothRemoteGattDescriptor_create(
+      ChromeBluetoothRemoteGattDescriptorJni::create(
           AttachCurrentThread(), jni_zero::MakeRaw(descriptor.get()),
           bluetooth_gatt_descriptor_wrapper, chrome_bluetooth_device));
 
@@ -42,8 +42,8 @@ BluetoothRemoteGattDescriptorAndroid::Create(
 }
 
 BluetoothRemoteGattDescriptorAndroid::~BluetoothRemoteGattDescriptorAndroid() {
-  Java_ChromeBluetoothRemoteGattDescriptor_onBluetoothRemoteGattDescriptorAndroidDestruction(
-      AttachCurrentThread(), j_descriptor_);
+  j_descriptor_->onBluetoothRemoteGattDescriptorAndroidDestruction(
+      AttachCurrentThread());
 }
 
 jni_zero::ScopedJavaLocalRef<JChromeBluetoothRemoteGattDescriptor>
@@ -57,8 +57,7 @@ std::string BluetoothRemoteGattDescriptorAndroid::GetIdentifier() const {
 }
 
 BluetoothUUID BluetoothRemoteGattDescriptorAndroid::GetUUID() const {
-  return device::BluetoothUUID(Java_ChromeBluetoothRemoteGattDescriptor_getUUID(
-      AttachCurrentThread(), j_descriptor_));
+  return device::BluetoothUUID(j_descriptor_->getUUID(AttachCurrentThread()));
 }
 
 const std::vector<uint8_t>& BluetoothRemoteGattDescriptorAndroid::GetValue()
@@ -89,8 +88,7 @@ void BluetoothRemoteGattDescriptorAndroid::ReadRemoteDescriptor(
     return;
   }
 
-  if (!Java_ChromeBluetoothRemoteGattDescriptor_readRemoteDescriptor(
-          AttachCurrentThread(), j_descriptor_)) {
+  if (!j_descriptor_->readRemoteDescriptor(AttachCurrentThread())) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE, base::BindOnce(std::move(callback),
                                   BluetoothGattService::GattErrorCode::kFailed,
@@ -115,8 +113,8 @@ void BluetoothRemoteGattDescriptorAndroid::WriteRemoteDescriptor(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_ChromeBluetoothRemoteGattDescriptor_writeRemoteDescriptor(
-          env, j_descriptor_, base::android::ToJavaByteArray(env, new_value))) {
+  if (!j_descriptor_->writeRemoteDescriptor(
+          env, base::android::ToJavaByteArray(env, new_value))) {
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(
@@ -130,9 +128,10 @@ void BluetoothRemoteGattDescriptorAndroid::WriteRemoteDescriptor(
   write_error_callback_ = std::move(error_callback);
 }
 
-void BluetoothRemoteGattDescriptorAndroid::OnRead(JNIEnv* env,
-                                                  int32_t status,
-                                                  JavaRef<jbyteArray> value) {
+void BluetoothRemoteGattDescriptorAndroid::OnRead(
+    JNIEnv* env,
+    int32_t status,
+    JavaRef<JArray<int8_t>> value) {
   read_pending_ = false;
 
   // Clear callbacks before calling to avoid reentrancy issues.
@@ -151,8 +150,7 @@ void BluetoothRemoteGattDescriptorAndroid::OnRead(JNIEnv* env,
   }
 }
 
-void BluetoothRemoteGattDescriptorAndroid::OnWrite(JNIEnv* env,
-                                                   int32_t status) {
+void BluetoothRemoteGattDescriptorAndroid::OnWrite(int32_t status) {
   write_pending_ = false;
 
   // Clear callbacks before calling to avoid reentrancy issues.

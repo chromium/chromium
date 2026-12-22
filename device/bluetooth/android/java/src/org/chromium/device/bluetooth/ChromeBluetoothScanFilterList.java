@@ -12,6 +12,7 @@ import org.jni_zero.JNINamespace;
 import org.chromium.build.annotations.NullMarked;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /** Allows for the creation of a Java ArrayList of the ScanFilter object. */
 @JNINamespace("device")
@@ -35,7 +36,7 @@ final class ChromeBluetoothScanFilterList {
     }
 
     @CalledByNative
-    public ArrayList<ScanFilter> getList() {
+    public List<ScanFilter> getList() {
         return mFilters;
     }
 }

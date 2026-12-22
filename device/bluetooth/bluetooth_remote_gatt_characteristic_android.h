@@ -78,14 +78,15 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattCharacteristicAndroid
       ErrorCallback error_callback) override;
 
   // Called when value changed event occurs.
-  void OnChanged(JNIEnv* env, jni_zero::JavaRef<jbyteArray> value);
+  void OnChanged(JNIEnv* env, jni_zero::JavaRef<JArray<int8_t>> value);
 
   // Called when Read operation completes.
-  void OnRead(JNIEnv* env, int32_t status, jni_zero::JavaRef<jbyteArray> value);
+  void OnRead(JNIEnv* env,
+              int32_t status,
+              jni_zero::JavaRef<JArray<int8_t>> value);
 
   // Called when Write operation completes.
-  void OnWrite(JNIEnv* env,
-               int32_t status);
+  void OnWrite(int32_t status);
 
   // Creates a Bluetooth GATT descriptor object and adds it to |descriptors_|,
   // DCHECKing that it has not already been created.

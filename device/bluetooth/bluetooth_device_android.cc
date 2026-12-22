@@ -42,7 +42,7 @@ std::unique_ptr<BluetoothDeviceAndroid> BluetoothDeviceAndroid::Create(
   std::unique_ptr<BluetoothDeviceAndroid> device(
       new BluetoothDeviceAndroid(adapter, task_runner, socket_thread));
 
-  device->j_device_.Reset(Java_ChromeBluetoothDevice_create(
+  device->j_device_.Reset(ChromeBluetoothDeviceJni::create(
       AttachCurrentThread(), jni_zero::MakeRaw(device.get()),
       bluetooth_device_wrapper));
 
@@ -52,8 +52,7 @@ std::unique_ptr<BluetoothDeviceAndroid> BluetoothDeviceAndroid::Create(
 }
 
 BluetoothDeviceAndroid::~BluetoothDeviceAndroid() {
-  Java_ChromeBluetoothDevice_onBluetoothDeviceAndroidDestruction(
-      AttachCurrentThread(), j_device_);
+  j_device_->onBluetoothDeviceAndroidDestruction(AttachCurrentThread());
 }
 
 jni_zero::ScopedJavaLocalRef<JChromeBluetoothDevice>
@@ -74,8 +73,7 @@ void BluetoothDeviceAndroid::LoadInitialCachedMetadata() {
 
 uint32_t BluetoothDeviceAndroid::GetBluetoothClass() const {
   if (adapter_->IsPowered()) {
-    cached_class_ = Java_ChromeBluetoothDevice_getBluetoothClass(
-        AttachCurrentThread(), j_device_);
+    cached_class_ = j_device_->getBluetoothClass(AttachCurrentThread());
   }
   return cached_class_;
 }
@@ -85,14 +83,13 @@ BluetoothTransport BluetoothDeviceAndroid::GetType() const {
     // Device types in Android BluetoothDevice share the same value as
     // BluetoothTransport.
     cached_type_ = static_cast<BluetoothTransport>(
-        Java_ChromeBluetoothDevice_getType(AttachCurrentThread(), j_device_));
+        j_device_->getType(AttachCurrentThread()));
   }
   return cached_type_;
 }
 
 std::string BluetoothDeviceAndroid::GetAddress() const {
-  return ConvertJavaStringToUTF8(
-      Java_ChromeBluetoothDevice_getAddress(AttachCurrentThread(), j_device_));
+  return ConvertJavaStringToUTF8(j_device_->getAddress(AttachCurrentThread()));
 }
 
 BluetoothDevice::AddressType BluetoothDeviceAndroid::GetAddressType() const {
@@ -130,8 +127,7 @@ uint16_t BluetoothDeviceAndroid::GetAppearance() const {
 
 std::optional<std::string> BluetoothDeviceAndroid::GetName() const {
   if (adapter_->IsPowered()) {
-    auto name =
-        Java_ChromeBluetoothDevice_getName(AttachCurrentThread(), j_device_);
+    auto name = j_device_->getName(AttachCurrentThread());
     if (name.is_null()) {
       cached_name_.reset();
     } else {
@@ -143,8 +139,7 @@ std::optional<std::string> BluetoothDeviceAndroid::GetName() const {
 
 bool BluetoothDeviceAndroid::IsPaired() const {
   if (adapter_->IsPowered()) {
-    cached_paired_ =
-        Java_ChromeBluetoothDevice_isPaired(AttachCurrentThread(), j_device_);
+    cached_paired_ = j_device_->isPaired(AttachCurrentThread());
   }
   return cached_paired_;
 }
@@ -176,7 +171,7 @@ BluetoothDevice::UUIDSet BluetoothDeviceAndroid::GetUUIDs() const {
 
   if (adapter_->IsPowered()) {
     std::vector<std::string> sdp_uuids =
-        Java_ChromeBluetoothDevice_getUuids(AttachCurrentThread(), j_device_);
+        j_device_->getUuids(AttachCurrentThread());
     for (std::string& uuid : sdp_uuids) {
       cached_sdp_uuids_.insert(BluetoothUUID(std::move(uuid)));
     }
@@ -259,8 +254,8 @@ void BluetoothDeviceAndroid::ConnectToService(
     const BluetoothUUID& uuid,
     ConnectToServiceCallback callback,
     ConnectToServiceErrorCallback error_callback) {
-  Outcome outcome(Java_ChromeBluetoothDevice_connectToService(
-      AttachCurrentThread(), j_device_, uuid.canonical_value()));
+  Outcome outcome(j_device_->connectToService(AttachCurrentThread(),
+                                              uuid.canonical_value()));
   if (!outcome) {
     std::move(error_callback).Run(outcome.GetExceptionMessage());
     return;
@@ -276,8 +271,8 @@ void BluetoothDeviceAndroid::ConnectToServiceInsecurely(
     const BluetoothUUID& uuid,
     ConnectToServiceCallback callback,
     ConnectToServiceErrorCallback error_callback) {
-  Outcome outcome(Java_ChromeBluetoothDevice_connectToServiceInsecurely(
-      AttachCurrentThread(), j_device_, uuid.canonical_value()));
+  Outcome outcome(j_device_->connectToServiceInsecurely(
+      AttachCurrentThread(), uuid.canonical_value()));
   if (!outcome) {
     std::move(error_callback).Run(outcome.GetExceptionMessage());
     return;
@@ -289,8 +284,7 @@ void BluetoothDeviceAndroid::ConnectToServiceInsecurely(
                   std::move(error_callback));
 }
 
-void BluetoothDeviceAndroid::OnConnectionStateChange(JNIEnv* env,
-                                                     int32_t status,
+void BluetoothDeviceAndroid::OnConnectionStateChange(int32_t status,
                                                      bool connected) {
   gatt_connected_ = connected;
   if (gatt_connected_) {
@@ -314,9 +308,7 @@ std::optional<uint16_t> BluetoothDeviceAndroid::GetMtu() const {
   return mtu_;
 }
 
-void BluetoothDeviceAndroid::OnMtuChanged(JNIEnv* env,
-                                          int32_t mtu,
-                                          bool success) {
+void BluetoothDeviceAndroid::OnMtuChanged(int32_t mtu, bool success) {
   if (!success || mtu < 0 || mtu > std::numeric_limits<uint16_t>::max()) {
     return;
   }
@@ -324,7 +316,7 @@ void BluetoothDeviceAndroid::OnMtuChanged(JNIEnv* env,
   GetAndroidAdapter()->NotifyDeviceMTUChanged(this, *mtu_);
 }
 
-void BluetoothDeviceAndroid::OnGattServicesDiscovered(JNIEnv* env) {
+void BluetoothDeviceAndroid::OnGattServicesDiscovered() {
   device_uuids_.ReplaceServiceUUIDs(gatt_services_);
   SetGattServicesDiscoveryComplete(true);
   adapter_->NotifyGattServicesDiscovered(this);
@@ -360,12 +352,11 @@ BluetoothDeviceAndroid::BluetoothDeviceAndroid(
 
 void BluetoothDeviceAndroid::CreateGattConnectionImpl(
     std::optional<device::BluetoothUUID> service_uuid) {
-  Java_ChromeBluetoothDevice_createGattConnectionImpl(AttachCurrentThread(),
-                                                      j_device_);
+  j_device_->createGattConnectionImpl(AttachCurrentThread());
 }
 
 void BluetoothDeviceAndroid::DisconnectGatt() {
-  Java_ChromeBluetoothDevice_disconnectGatt(AttachCurrentThread(), j_device_);
+  j_device_->disconnectGatt(AttachCurrentThread());
 }
 
 void BluetoothDeviceAndroid::UpdateAclConnectState(uint8_t transport,

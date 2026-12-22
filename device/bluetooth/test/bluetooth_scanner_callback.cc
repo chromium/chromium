@@ -6,11 +6,11 @@
 
 namespace device {
 
-void BluetoothScannerCallback::OnScanFailed(JNIEnv* env, int32_t error_code) {
+void BluetoothScannerCallback::OnScanFailed(int32_t error_code) {
   last_error_code_ = error_code;
 }
 
-void BluetoothScannerCallback::OnScanFinished(JNIEnv* env) {
+void BluetoothScannerCallback::OnScanFinished() {
   ++scan_finish_count_;
 }
 

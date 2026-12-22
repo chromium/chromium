@@ -169,38 +169,39 @@ class BluetoothTestAndroid : public BluetoothTestBase {
                          const std::string& error_message);
 
   // Records that Java FakeBluetoothDevice connectGatt was called.
-  void OnFakeBluetoothDeviceConnectGattCalled(JNIEnv* env, bool created_gatt);
+  void OnFakeBluetoothDeviceConnectGattCalled(bool created_gatt);
 
   // Records that Java FakeBluetoothGatt disconnect was called.
-  void OnFakeBluetoothGattDisconnect(JNIEnv* env);
+  void OnFakeBluetoothGattDisconnect();
 
   // Records that Java FakeBluetoothGatt close was called.
-  void OnFakeBluetoothGattClose(JNIEnv* env);
+  void OnFakeBluetoothGattClose();
 
   // Records that Java FakeBluetoothGatt discoverServices was called.
-  void OnFakeBluetoothGattDiscoverServices(JNIEnv* env);
+  void OnFakeBluetoothGattDiscoverServices();
 
   // Records that Java FakeBluetoothGatt setCharacteristicNotification was
   // called.
-  void OnFakeBluetoothGattSetCharacteristicNotification(JNIEnv* env);
+  void OnFakeBluetoothGattSetCharacteristicNotification();
 
   // Records that Java FakeBluetoothGatt readCharacteristic was called.
-  void OnFakeBluetoothGattReadCharacteristic(JNIEnv* env);
+  void OnFakeBluetoothGattReadCharacteristic();
 
   // Records that Java FakeBluetoothGatt writeCharacteristic was called.
   void OnFakeBluetoothGattWriteCharacteristic(
       JNIEnv* env,
-      jni_zero::JavaRef<jbyteArray> value);
+      jni_zero::JavaRef<JArray<int8_t>> value);
 
   // Records that Java FakeBluetoothGatt readDescriptor was called.
-  void OnFakeBluetoothGattReadDescriptor(JNIEnv* env);
+  void OnFakeBluetoothGattReadDescriptor();
 
   // Records that Java FakeBluetoothGatt writeDescriptor was called.
-  void OnFakeBluetoothGattWriteDescriptor(JNIEnv* env,
-                                          jni_zero::JavaRef<jbyteArray> value);
+  void OnFakeBluetoothGattWriteDescriptor(
+      JNIEnv* env,
+      jni_zero::JavaRef<JArray<int8_t>> value);
 
   // Records that Java FakeBluetoothAdapter onAdapterStateChanged was called.
-  void OnFakeAdapterStateChanged(JNIEnv* env, const bool powered);
+  void OnFakeAdapterStateChanged(const bool powered);
 
   // Posts a task to be run on the current message loop.
   void PostTaskFromJava(base::OnceClosure&& runnable);

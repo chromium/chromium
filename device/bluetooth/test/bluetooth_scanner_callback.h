@@ -5,7 +5,7 @@
 #ifndef DEVICE_BLUETOOTH_TEST_BLUETOOTH_SCANNER_CALLBACK_H_
 #define DEVICE_BLUETOOTH_TEST_BLUETOOTH_SCANNER_CALLBACK_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 namespace device {
 
@@ -15,10 +15,10 @@ namespace device {
 class BluetoothScannerCallback {
  public:
   // Called when a scan failed.
-  void OnScanFailed(JNIEnv* env, int32_t error_code);
+  void OnScanFailed(int32_t error_code);
 
   // Called when a scan finished.
-  void OnScanFinished(JNIEnv* env);
+  void OnScanFinished();
 
   // Get count of |OnScanFinished| calls.
   int GetScanFinishCount();

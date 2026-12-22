@@ -71,8 +71,7 @@ bool IsOpenXrEnabled() {
 
 bool IsXrDevice() {
 #if BUILDFLAG(IS_ANDROID) && BUILDFLAG(ENABLE_OPENXR)
-  return device::Java_XrFeatureStatus_isXrDevice(
-      jni_zero::AttachCurrentThread());
+  return XrFeatureStatusJni::isXrDevice(jni_zero::AttachCurrentThread());
 #else
   return false;
 #endif

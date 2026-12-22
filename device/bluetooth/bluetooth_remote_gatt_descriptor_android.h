@@ -5,6 +5,8 @@
 #ifndef DEVICE_BLUETOOTH_BLUETOOTH_REMOTE_GATT_DESCRIPTOR_ANDROID_H_
 #define DEVICE_BLUETOOTH_BLUETOOTH_REMOTE_GATT_DESCRIPTOR_ANDROID_H_
 
+#include <stdint.h>
+
 #include <memory>
 
 #include "device/bluetooth/bluetooth_remote_gatt_characteristic.h"
@@ -56,11 +58,12 @@ class DEVICE_BLUETOOTH_EXPORT BluetoothRemoteGattDescriptorAndroid
                              ErrorCallback error_callback) override;
 
   // Called when Read operation completes.
-  void OnRead(JNIEnv* env, int32_t status, jni_zero::JavaRef<jbyteArray> value);
+  void OnRead(JNIEnv* env,
+              int32_t status,
+              jni_zero::JavaRef<JArray<int8_t>> value);
 
   // Called when Write operation completes.
-  void OnWrite(JNIEnv* env,
-               int32_t status);
+  void OnWrite(int32_t status);
 
  private:
   BluetoothRemoteGattDescriptorAndroid(const std::string& instanceId);

@@ -59,31 +59,27 @@ class ChromeBluetoothLeScannerTestUtil {
 ChromeBluetoothLeScannerTestUtil::ChromeBluetoothLeScannerTestUtil(
     jni_zero::JavaRef<JBluetoothAdapterWrapper> j_bluetooth_adapter,
     BluetoothScannerCallback* bluetooth_scanner_callback)
-    : j_scanner_test_util_(Java_ChromeBluetoothLeScannerTestUtil_create(
+    : j_scanner_test_util_(ChromeBluetoothLeScannerTestUtilJni::create(
           AttachCurrentThread(),
           j_bluetooth_adapter,
           reinterpret_cast<intptr_t>(bluetooth_scanner_callback))) {}
 
 bool ChromeBluetoothLeScannerTestUtil::IsScanning() {
-  return Java_ChromeBluetoothLeScannerTestUtil_isScanning(AttachCurrentThread(),
-                                                          j_scanner_test_util_);
+  return j_scanner_test_util_->isScanning(AttachCurrentThread());
 }
 
 bool ChromeBluetoothLeScannerTestUtil::StartScan() {
-  return Java_ChromeBluetoothLeScannerTestUtil_startScan(
-      AttachCurrentThread(), j_scanner_test_util_,
-      kScanDuration.InMilliseconds());
+  return j_scanner_test_util_->startScan(AttachCurrentThread(),
+                                         kScanDuration.InMilliseconds());
 }
 
 bool ChromeBluetoothLeScannerTestUtil::ResumeScan() {
-  return Java_ChromeBluetoothLeScannerTestUtil_resumeScan(
-      AttachCurrentThread(), j_scanner_test_util_,
-      kScanDuration.InMicroseconds());
+  return j_scanner_test_util_->resumeScan(AttachCurrentThread(),
+                                          kScanDuration.InMicroseconds());
 }
 
 bool ChromeBluetoothLeScannerTestUtil::StopScan() {
-  return Java_ChromeBluetoothLeScannerTestUtil_stopScan(AttachCurrentThread(),
-                                                        j_scanner_test_util_);
+  return j_scanner_test_util_->stopScan(AttachCurrentThread());
 }
 
 }  // namespace
@@ -146,24 +142,21 @@ TEST_F(BluetoothAdapterAndroidTest, ScanFilterTest) {
   discovery_filter->AddDeviceFilter(device_filter2);
   auto scan_filter_list_java_object =
       android_adapter->CreateAndroidFilter(discovery_filter.get());
-  auto scan_filter_java_object = Java_ChromeBluetoothScanFilter_getFromList(
+  auto scan_filter_java_object = ChromeBluetoothScanFilterJni::getFromList(
       AttachCurrentThread(), scan_filter_list_java_object, /*index=*/0);
-  auto scan_filter_java_object_2 = Java_ChromeBluetoothScanFilter_getFromList(
+  auto scan_filter_java_object_2 = ChromeBluetoothScanFilterJni::getFromList(
       AttachCurrentThread(), scan_filter_list_java_object, /*index=*/1);
   std::string uuid = ConvertJavaStringToUTF8(
       AttachCurrentThread(),
-      Java_ChromeBluetoothScanFilter_getServiceUuid(AttachCurrentThread(),
-                                                    scan_filter_java_object));
+      scan_filter_java_object->getServiceUuid(AttachCurrentThread()));
   EXPECT_EQ(uuid, test_uuid);
   std::string uuid3 = ConvertJavaStringToUTF8(
       AttachCurrentThread(),
-      Java_ChromeBluetoothScanFilter_getServiceUuid(AttachCurrentThread(),
-                                                    scan_filter_java_object_2));
+      scan_filter_java_object_2->getServiceUuid(AttachCurrentThread()));
   EXPECT_EQ(uuid3, test_uuid3);
   std::string name = ConvertJavaStringToUTF8(
       AttachCurrentThread(),
-      Java_ChromeBluetoothScanFilter_getDeviceName(AttachCurrentThread(),
-                                                   scan_filter_java_object_2));
+      scan_filter_java_object_2->getDeviceName(AttachCurrentThread()));
   EXPECT_EQ(name, test_name);
 }
 

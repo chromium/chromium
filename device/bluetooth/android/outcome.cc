@@ -13,13 +13,10 @@
 
 namespace device {
 
-Outcome::Outcome(jni_zero::ScopedJavaLocalRef<jobject> j_outcome)
-    : j_outcome_(j_outcome) {}
-
 Outcome::~Outcome() = default;
 
 bool Outcome::IsSuccessful() const {
-  return Java_Outcome_isSuccessful(jni_zero::AttachCurrentThread(), j_outcome_);
+  return j_outcome_->isSuccessful(jni_zero::AttachCurrentThread());
 }
 
 Outcome::operator bool() const {
@@ -27,16 +24,15 @@ Outcome::operator bool() const {
 }
 
 jni_zero::ScopedJavaLocalRef<jobject> Outcome::GetResult() const {
-  return Java_Outcome_getResult(jni_zero::AttachCurrentThread(), j_outcome_);
+  return j_outcome_->getResult(jni_zero::AttachCurrentThread());
 }
 
 int Outcome::GetIntResult() const {
-  return Java_Outcome_getIntResult(jni_zero::AttachCurrentThread(), j_outcome_);
+  return j_outcome_->getIntResult(jni_zero::AttachCurrentThread());
 }
 
 std::string Outcome::GetExceptionMessage() const {
-  return Java_Outcome_getExceptionMessage(jni_zero::AttachCurrentThread(),
-                                          j_outcome_);
+  return j_outcome_->getExceptionMessage(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace device
