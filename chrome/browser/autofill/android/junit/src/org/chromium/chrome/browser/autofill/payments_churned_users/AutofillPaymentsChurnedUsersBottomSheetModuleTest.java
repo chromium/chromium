@@ -36,7 +36,6 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.autofill.R;
-import org.chromium.components.autofill.AutofillEnableResurrectingPaymentsUsersTreatmentArm;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetObserver;
 import org.chromium.ui.base.TestActivity;
@@ -64,10 +63,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetModuleTest {
         mActivityScenarioRule.getScenario().onActivity(activity -> mActivity = activity);
         mCoordinator =
                 new AutofillPaymentsChurnedUsersBottomSheetCoordinator(
-                        mActivity,
-                        mBottomSheetController,
-                        AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE,
-                        mDelegate);
+                        mActivity, mBottomSheetController, mDelegate);
     }
 
     @Test
@@ -97,72 +93,9 @@ public class AutofillPaymentsChurnedUsersBottomSheetModuleTest {
     }
 
     @Test
-    public void testInitialModelValues_convenienceArm() {
+    public void testInitialModelValues() {
         ImageView headerIconView =
                 mCoordinator
-                        .getContentViewForTesting()
-                        .findViewById(R.id.payments_churned_users_header_icon);
-        assertThat(headerIconView.getDrawable(), notNullValue());
-        assertThat(
-                shadowOf(headerIconView.getDrawable()).getCreatedFromResId(),
-                equalTo(R.drawable.autofill_payments_churned_users_convenience_illustration));
-        assertThat(headerIconView.getVisibility(), equalTo(View.VISIBLE));
-
-        TextView titleView =
-                mCoordinator
-                        .getContentViewForTesting()
-                        .findViewById(R.id.payments_churned_users_title);
-        assertThat(
-                titleView.getText().toString(),
-                equalTo(
-                        mActivity.getString(
-                                R.string.autofill_churned_users_bubble_convenience_title)));
-        TextView descriptionView =
-                mCoordinator
-                        .getContentViewForTesting()
-                        .findViewById(R.id.payments_churned_users_description);
-        assertThat(
-                descriptionView.getText().toString(),
-                equalTo(
-                        mActivity.getString(
-                                R.string.autofill_churned_users_bubble_convenience_description)));
-        ButtonCompat acceptButton =
-                mCoordinator
-                        .getContentViewForTesting()
-                        .findViewById(R.id.payments_churned_users_accept_button);
-        assertThat(
-                acceptButton.getText().toString(),
-                equalTo(
-                        mActivity.getString(
-                                R.string.autofill_churned_users_bubble_accept_button_label)));
-        assertThat(acceptButton.getVisibility(), equalTo(View.VISIBLE));
-        ButtonCompat cancelButton =
-                mCoordinator
-                        .getContentViewForTesting()
-                        .findViewById(R.id.payments_churned_users_cancel_button);
-        assertThat(
-                cancelButton.getText().toString(),
-                equalTo(
-                        mActivity.getString(
-                                R.string.autofill_churned_users_bubble_cancel_button_label)));
-        assertThat(cancelButton.getVisibility(), equalTo(View.VISIBLE));
-        CircularProgressIndicator loadingSpinner =
-                mCoordinator
-                        .getContentViewForTesting()
-                        .findViewById(R.id.payments_churned_users_loading_spinner);
-        assertThat(loadingSpinner.getVisibility(), equalTo(View.GONE));
-    }
-
-    @Test
-    public void testInitialModelValues_securityArm() {
-        AutofillPaymentsChurnedUsersBottomSheetCoordinator securityCoordinator =
-                new AutofillPaymentsChurnedUsersBottomSheetCoordinator(
-                        mActivity,
-                        mBottomSheetController,
-                        AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY,
-                        mDelegate);
-        ImageView headerIconView =
-                securityCoordinator
                         .getContentViewForTesting()
                         .findViewById(R.id.payments_churned_users_header_icon);
         assertThat(headerIconView.getDrawable(), notNullValue());
@@ -171,7 +104,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetModuleTest {
                 equalTo(R.drawable.autofill_payments_churned_users_security_illustration));
         assertThat(headerIconView.getVisibility(), equalTo(View.VISIBLE));
         TextView titleView =
-                securityCoordinator
+                mCoordinator
                         .getContentViewForTesting()
                         .findViewById(R.id.payments_churned_users_title);
         assertThat(
@@ -180,7 +113,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetModuleTest {
                         mActivity.getString(
                                 R.string.autofill_churned_users_bubble_security_title)));
         TextView descriptionView =
-                securityCoordinator
+                mCoordinator
                         .getContentViewForTesting()
                         .findViewById(R.id.payments_churned_users_description);
         assertThat(
@@ -189,7 +122,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetModuleTest {
                         mActivity.getString(
                                 R.string.autofill_churned_users_bubble_security_description)));
         ButtonCompat acceptButton =
-                securityCoordinator
+                mCoordinator
                         .getContentViewForTesting()
                         .findViewById(R.id.payments_churned_users_accept_button);
         assertThat(
@@ -199,7 +132,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetModuleTest {
                                 R.string.autofill_churned_users_bubble_accept_button_label)));
         assertThat(acceptButton.getVisibility(), equalTo(View.VISIBLE));
         ButtonCompat cancelButton =
-                securityCoordinator
+                mCoordinator
                         .getContentViewForTesting()
                         .findViewById(R.id.payments_churned_users_cancel_button);
         assertThat(
@@ -209,11 +142,10 @@ public class AutofillPaymentsChurnedUsersBottomSheetModuleTest {
                                 R.string.autofill_churned_users_bubble_cancel_button_label)));
         assertThat(cancelButton.getVisibility(), equalTo(View.VISIBLE));
         CircularProgressIndicator loadingSpinner =
-                securityCoordinator
+                mCoordinator
                         .getContentViewForTesting()
                         .findViewById(R.id.payments_churned_users_loading_spinner);
         assertThat(loadingSpinner.getVisibility(), equalTo(View.GONE));
-        securityCoordinator.destroy();
     }
 
     @Test

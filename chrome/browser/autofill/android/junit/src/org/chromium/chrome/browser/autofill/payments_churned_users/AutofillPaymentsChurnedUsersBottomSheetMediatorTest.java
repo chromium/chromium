@@ -25,8 +25,7 @@ import org.robolectric.RuntimeEnvironment;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.R;
-import org.chromium.components.autofill.AutofillEnableResurrectingPaymentsUsersTreatmentArm;
+import org.chromium.chrome.browser.autofill.R;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
@@ -55,7 +54,6 @@ public class AutofillPaymentsChurnedUsersBottomSheetMediatorTest {
                         RuntimeEnvironment.getApplication(),
                         mBottomSheetController,
                         mBottomSheetContent,
-                        AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY,
                         mDelegate);
         mModel = mMediator.getModel();
     }
@@ -142,7 +140,6 @@ public class AutofillPaymentsChurnedUsersBottomSheetMediatorTest {
                             RuntimeEnvironment.getApplication(),
                             controller,
                             mBottomSheetContent,
-                            AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY,
                             delegate);
 
             mediator.onSheetClosed(reason);
@@ -325,7 +322,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetMediatorTest {
     }
 
     @Test
-    public void testModel_securityArm() {
+    public void testModel() {
         Context context = RuntimeEnvironment.getApplication();
         assertThat(
                 mModel.get(AutofillPaymentsChurnedUsersBottomSheetProperties.HEADER_ICON),
@@ -345,45 +342,6 @@ public class AutofillPaymentsChurnedUsersBottomSheetMediatorTest {
                                 R.string.autofill_churned_users_bubble_accept_button_label)));
         assertThat(
                 mModel.get(AutofillPaymentsChurnedUsersBottomSheetProperties.CANCEL_BUTTON_LABEL),
-                equalTo(
-                        context.getString(
-                                R.string.autofill_churned_users_bubble_cancel_button_label)));
-    }
-
-    @Test
-    public void testModel_convenienceArm() {
-        Context context = RuntimeEnvironment.getApplication();
-        AutofillPaymentsChurnedUsersBottomSheetMediator mediator =
-                new AutofillPaymentsChurnedUsersBottomSheetMediator(
-                        context,
-                        mBottomSheetController,
-                        mBottomSheetContent,
-                        AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE,
-                        mDelegate);
-        assertThat(
-                mediator.getModel()
-                        .get(AutofillPaymentsChurnedUsersBottomSheetProperties.HEADER_ICON),
-                equalTo(R.drawable.autofill_payments_churned_users_convenience_illustration));
-        assertThat(
-                mediator.getModel().get(AutofillPaymentsChurnedUsersBottomSheetProperties.TITLE),
-                equalTo(
-                        context.getString(
-                                R.string.autofill_churned_users_bubble_convenience_title)));
-        assertThat(
-                mediator.getModel()
-                        .get(AutofillPaymentsChurnedUsersBottomSheetProperties.DESCRIPTION),
-                equalTo(
-                        context.getString(
-                                R.string.autofill_churned_users_bubble_convenience_description)));
-        assertThat(
-                mediator.getModel()
-                        .get(AutofillPaymentsChurnedUsersBottomSheetProperties.ACCEPT_BUTTON_LABEL),
-                equalTo(
-                        context.getString(
-                                R.string.autofill_churned_users_bubble_accept_button_label)));
-        assertThat(
-                mediator.getModel()
-                        .get(AutofillPaymentsChurnedUsersBottomSheetProperties.CANCEL_BUTTON_LABEL),
                 equalTo(
                         context.getString(
                                 R.string.autofill_churned_users_bubble_cancel_button_label)));

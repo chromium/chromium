@@ -16,7 +16,6 @@ import org.jni_zero.NativeMethods;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.components.autofill.AutofillEnableResurrectingPaymentsUsersTreatmentArm;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerProvider;
 import org.chromium.ui.base.WindowAndroid;
@@ -42,8 +41,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridge
     }
 
     @CalledByNative
-    public void requestShowContent(
-            @AutofillEnableResurrectingPaymentsUsersTreatmentArm int treatmentArm) {
+    public void requestShowContent() {
         Context context = mWindowAndroid.getContext().get();
         BottomSheetController bottomSheetController =
                 BottomSheetControllerProvider.from(mWindowAndroid);
@@ -58,7 +56,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridge
 
         mCoordinator =
                 new AutofillPaymentsChurnedUsersBottomSheetCoordinator(
-                        context, bottomSheetController, treatmentArm, this);
+                        context, bottomSheetController, this);
         mCoordinator.requestShowContent();
     }
 

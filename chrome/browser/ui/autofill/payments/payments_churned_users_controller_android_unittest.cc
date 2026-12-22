@@ -5,7 +5,6 @@
 #include "chrome/browser/ui/autofill/payments/payments_churned_users_controller_android.h"
 
 #include <memory>
-#include <string>
 #include <utility>
 
 #include "base/functional/callback_helpers.h"
@@ -13,7 +12,6 @@
 #include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
-#include "base/test/scoped_feature_list.h"
 #include "chrome/browser/ui/android/autofill/autofill_payments_churned_users_bottom_sheet_bridge.h"
 #include "chrome/browser/ui/android/autofill/autofill_payments_churned_users_bottom_sheet_bridge_test_api.h"
 #include "chrome/browser/ui/android/autofill/autofill_snackbar_controller_impl.h"
@@ -22,7 +20,6 @@
 #include "chrome/browser/ui/autofill/chrome_autofill_client_test_api.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/autofill/core/browser/payments/payments_churned_users_metrics.h"
-#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -42,13 +39,11 @@ class MockAutofillPaymentsChurnedUsersBottomSheetBridge
             /*window_android=*/nullptr) {}
   ~MockAutofillPaymentsChurnedUsersBottomSheetBridge() override = default;
 
-  MOCK_METHOD(
-      void,
-      RequestShowContent,
-      (AutofillEnableResurrectingPaymentsUsersTreatmentArm treatment_arm,
-       base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback,
-       base::OnceClosure show_confirmation_callback),
-      (override));
+  MOCK_METHOD(void,
+              RequestShowContent,
+              (base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback,
+               base::OnceClosure show_confirmation_callback),
+              (override));
 };
 
 class MockAutofillSnackbarControllerImpl
@@ -84,24 +79,6 @@ class PaymentsChurnedUsersControllerAndroidTest
   void TearDown() override {
     controller_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
-  }
-
-  void InitFeatureWithTreatmentArm(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm treatment_arm) {
-    std::string treatment_param;
-    switch (treatment_arm) {
-      case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity:
-        treatment_param = "1";
-        break;
-      case AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience:
-        treatment_param = "2";
-        break;
-    }
-    feature_list_.Reset();
-    feature_list_.InitAndEnableFeatureWithParameters(
-        features::kAutofillEnableResurrectingPaymentsUsers,
-        {{features::kAutofillEnableResurrectingPaymentsUsersTreatment.name,
-          treatment_param}});
   }
 
   ChromeAutofillClient* autofill_client() {
@@ -143,44 +120,15 @@ class PaymentsChurnedUsersControllerAndroidTest
   }
 
  private:
-  base::test::ScopedFeatureList feature_list_;
   base::HistogramTester histogram_tester_;
   std::unique_ptr<PaymentsChurnedUsersControllerAndroid> controller_;
 };
 
 TEST_F(PaymentsChurnedUsersControllerAndroidTest,
-       ShowPaymentsChurnedUsersUI_SecurityArm) {
+       ShowPaymentsChurnedUsersUI_ShowsBottomSheet) {
   auto mock_bridge =
       std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-  EXPECT_CALL(
-      *mock_bridge,
-      RequestShowContent(
-          AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity, _,
-          _));
-
-  controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
-      std::move(mock_bridge));
-
-  controller()->ShowPaymentsChurnedUsersUI(
-      AccountInfo(),
-      /*closed_callback=*/base::DoNothing());
-
-  ExpectShowResultRecorded(
-      autofill_metrics::PaymentsChurnedUsersUiShowResult::kShown);
-}
-
-TEST_F(PaymentsChurnedUsersControllerAndroidTest,
-       ShowPaymentsChurnedUsersUI_ConvenienceArm) {
-  InitFeatureWithTreatmentArm(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience);
-
-  auto mock_bridge =
-      std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-  EXPECT_CALL(
-      *mock_bridge,
-      RequestShowContent(
-          AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience, _,
-          _));
+  EXPECT_CALL(*mock_bridge, RequestShowContent(_, _));
 
   controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
       std::move(mock_bridge));
@@ -207,17 +155,13 @@ TEST_F(PaymentsChurnedUsersControllerAndroidTest,
   ExpectResultRecorded(PaymentsUiClosedReason::kUnknown, 0);
 }
 
-TEST_F(
-    PaymentsChurnedUsersControllerAndroidTest,
-    ShowPaymentsChurnedUsersUI_BottomSheetArm_SnackbarCallbackSafeAfterDestruction) {
+TEST_F(PaymentsChurnedUsersControllerAndroidTest,
+       ShowPaymentsChurnedUsersUI_SnackbarCallbackSafeAfterDestruction) {
   base::OnceClosure show_confirmation_callback;
   auto mock_bridge =
       std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-  EXPECT_CALL(
-      *mock_bridge,
-      RequestShowContent(
-          AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity, _, _))
-      .WillOnce(MoveArg<2>(&show_confirmation_callback));
+  EXPECT_CALL(*mock_bridge, RequestShowContent(_, _))
+      .WillOnce(MoveArg<1>(&show_confirmation_callback));
 
   controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
       std::move(mock_bridge));
@@ -244,90 +188,53 @@ TEST_F(
 }
 
 TEST_F(PaymentsChurnedUsersControllerAndroidTest,
-       ShowPaymentsChurnedUsersUI_DefaultArmFallsBackToSecurity) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      features::kAutofillEnableResurrectingPaymentsUsers,
-      {{features::kAutofillEnableResurrectingPaymentsUsersTreatment.name,
-        "0"}});
-
+       ShowPaymentsChurnedUsersUI_AcceptedShowsSnackbar) {
+  base::OnceCallback<void(PaymentsUiClosedReason)> bridge_callback;
+  base::OnceClosure show_confirmation_callback;
   auto mock_bridge =
       std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-  EXPECT_CALL(
-      *mock_bridge,
-      RequestShowContent(
-          AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity, _,
-          _));
+  EXPECT_CALL(*mock_bridge, RequestShowContent(_, _))
+      .WillOnce([&](base::OnceCallback<void(PaymentsUiClosedReason)> closed_cb,
+                    base::OnceClosure show_confirmation_cb) {
+        bridge_callback = std::move(closed_cb);
+        show_confirmation_callback = std::move(show_confirmation_cb);
+      });
 
   controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
       std::move(mock_bridge));
 
-  controller()->ShowPaymentsChurnedUsersUI(
-      AccountInfo(),
-      /*closed_callback=*/base::DoNothing());
+  base::MockCallback<base::OnceCallback<void(PaymentsUiClosedReason)>>
+      closed_callback;
+  controller()->ShowPaymentsChurnedUsersUI(AccountInfo(),
+                                           closed_callback.Get());
+  ASSERT_TRUE(bridge_callback);
+  ASSERT_TRUE(show_confirmation_callback);
+
+  EXPECT_CALL(closed_callback, Run(PaymentsUiClosedReason::kAccepted));
+  EXPECT_CALL(*mock_snackbar_controller(), Show).Times(0);
+  std::move(bridge_callback).Run(PaymentsUiClosedReason::kAccepted);
+  testing::Mock::VerifyAndClearExpectations(mock_snackbar_controller());
+
+  EXPECT_CALL(*mock_snackbar_controller(),
+              Show(AutofillSnackbarType::kResurrectChurnedUsers, _))
+      .WillOnce(RunOnceClosure<1>());
+  std::move(show_confirmation_callback).Run();
+
+  ExpectShowResultRecorded(
+      autofill_metrics::PaymentsChurnedUsersUiShowResult::kShown, 1);
+  ExpectResultRecorded(PaymentsUiClosedReason::kAccepted, 1);
 }
 
 TEST_F(PaymentsChurnedUsersControllerAndroidTest,
-       ShowPaymentsChurnedUsersUI_BottomSheetArm_AcceptedShowsSnackbar) {
-  for (AutofillEnableResurrectingPaymentsUsersTreatmentArm arm :
-       {AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity,
-        AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience}) {
-    InitFeatureWithTreatmentArm(arm);
-
-    base::OnceCallback<void(PaymentsUiClosedReason)> bridge_callback;
-    base::OnceClosure show_confirmation_callback;
-    auto mock_bridge =
-        std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-    EXPECT_CALL(*mock_bridge, RequestShowContent(arm, _, _))
-        .WillOnce([&](AutofillEnableResurrectingPaymentsUsersTreatmentArm,
-                      base::OnceCallback<void(PaymentsUiClosedReason)>
-                          closed_callback,
-                      base::OnceClosure confirmation_callback) {
-          bridge_callback = std::move(closed_callback);
-          show_confirmation_callback = std::move(confirmation_callback);
-        });
-
-    controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
-        std::move(mock_bridge));
-
-    base::MockCallback<base::OnceCallback<void(PaymentsUiClosedReason)>>
-        closed_callback;
-    controller()->ShowPaymentsChurnedUsersUI(AccountInfo(),
-                                             closed_callback.Get());
-    ASSERT_TRUE(bridge_callback);
-    ASSERT_TRUE(show_confirmation_callback);
-
-    EXPECT_CALL(closed_callback, Run(PaymentsUiClosedReason::kAccepted));
-    EXPECT_CALL(*mock_snackbar_controller(), Show).Times(0);
-    std::move(bridge_callback).Run(PaymentsUiClosedReason::kAccepted);
-    testing::Mock::VerifyAndClearExpectations(mock_snackbar_controller());
-
-    EXPECT_CALL(*mock_snackbar_controller(),
-                Show(AutofillSnackbarType::kResurrectChurnedUsers, _))
-        .WillOnce(RunOnceClosure<1>());
-    std::move(show_confirmation_callback).Run();
-  }
-
-  ExpectShowResultRecorded(
-      autofill_metrics::PaymentsChurnedUsersUiShowResult::kShown, 2);
-  ExpectResultRecorded(PaymentsUiClosedReason::kAccepted, 2);
-}
-
-TEST_F(
-    PaymentsChurnedUsersControllerAndroidTest,
-    ShowPaymentsChurnedUsersUI_BottomSheetArm_NonAcceptedDoesNotShowSnackbar) {
+       ShowPaymentsChurnedUsersUI_NonAcceptedDoesNotShowSnackbar) {
   for (PaymentsUiClosedReason reason :
        {PaymentsUiClosedReason::kCancelled,
         PaymentsUiClosedReason::kNotInteracted}) {
     base::OnceCallback<void(PaymentsUiClosedReason)> bridge_callback;
     auto mock_bridge =
         std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-    EXPECT_CALL(
-        *mock_bridge,
-        RequestShowContent(
-            AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity, _,
-            _))
-        .WillOnce(MoveArg<1>(&bridge_callback));
+    EXPECT_CALL(*mock_bridge, RequestShowContent(_, _))
+        .WillOnce(MoveArg<0>(&bridge_callback));
 
     controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
         std::move(mock_bridge));
@@ -351,14 +258,11 @@ TEST_F(
 }
 
 TEST_F(PaymentsChurnedUsersControllerAndroidTest,
-       ShowPaymentsChurnedUsersUI_BottomSheetArm_NotShownDoesNotLogMetrics) {
+       ShowPaymentsChurnedUsersUI_NotShownDoesNotLogMetrics) {
   auto mock_bridge =
       std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-  EXPECT_CALL(
-      *mock_bridge,
-      RequestShowContent(
-          AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity, _, _))
-      .WillOnce(RunOnceCallback<1>(PaymentsUiClosedReason::kUnknown));
+  EXPECT_CALL(*mock_bridge, RequestShowContent(_, _))
+      .WillOnce(RunOnceCallback<0>(PaymentsUiClosedReason::kUnknown));
 
   controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
       std::move(mock_bridge));
@@ -377,22 +281,17 @@ TEST_F(PaymentsChurnedUsersControllerAndroidTest,
 }
 
 TEST_F(PaymentsChurnedUsersControllerAndroidTest,
-       ShowPaymentsChurnedUsersUI_SecurityArm_IgnoresDuplicateWhileShowing) {
+       ShowPaymentsChurnedUsersUI_IgnoresDuplicateWhileShowing) {
   base::OnceCallback<void(PaymentsUiClosedReason)> bridge_callback;
   base::OnceClosure show_confirmation_callback;
   auto mock_bridge =
       std::make_unique<MockAutofillPaymentsChurnedUsersBottomSheetBridge>();
-  EXPECT_CALL(
-      *mock_bridge,
-      RequestShowContent(
-          AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity, _, _))
-      .WillOnce(
-          [&](AutofillEnableResurrectingPaymentsUsersTreatmentArm,
-              base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback,
-              base::OnceClosure confirmation_callback) {
-            bridge_callback = std::move(closed_callback);
-            show_confirmation_callback = std::move(confirmation_callback);
-          });
+  EXPECT_CALL(*mock_bridge, RequestShowContent(_, _))
+      .WillOnce([&](base::OnceCallback<void(PaymentsUiClosedReason)> closed_cb,
+                    base::OnceClosure show_confirmation_cb) {
+        bridge_callback = std::move(closed_cb);
+        show_confirmation_callback = std::move(show_confirmation_cb);
+      });
 
   controller()->SetAutofillPaymentsChurnedUsersBottomSheetBridgeForTesting(
       std::move(mock_bridge));
@@ -491,9 +390,7 @@ TEST(AutofillPaymentsChurnedUsersBottomSheetBridgeTest,
   EXPECT_CALL(callback, Run(PaymentsUiClosedReason::kUnknown));
   EXPECT_CALL(show_confirmation_callback, Run()).Times(0);
 
-  bridge.RequestShowContent(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity,
-      callback.Get(), show_confirmation_callback.Get());
+  bridge.RequestShowContent(callback.Get(), show_confirmation_callback.Get());
 }
 
 }  // namespace autofill

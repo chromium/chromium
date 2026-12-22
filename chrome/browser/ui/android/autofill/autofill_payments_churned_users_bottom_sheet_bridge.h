@@ -8,7 +8,6 @@
 #include <jni.h>
 
 #include "base/functional/callback.h"
-#include "components/autofill/core/browser/ui/payments/payments_churned_users_treatment_arm.h"
 #include "components/autofill/core/browser/ui/payments/payments_ui_closed_reasons.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -31,9 +30,8 @@ class AutofillPaymentsChurnedUsersBottomSheetBridge {
 
   virtual ~AutofillPaymentsChurnedUsersBottomSheetBridge();
 
-  // Requests to show the bottom sheet for the given `treatment_arm`.
+  // Requests to show the bottom sheet.
   virtual void RequestShowContent(
-      AutofillEnableResurrectingPaymentsUsersTreatmentArm treatment_arm,
       base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback,
       base::OnceClosure show_confirmation_callback);
 

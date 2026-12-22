@@ -4973,19 +4973,6 @@ const FeatureEntry::Choice kDictationOnDeviceChoices[] = {
      "OnDeviceWebSpeechPolisherModel,OnDeviceAiDefaultEnabled"}};
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
-const FeatureEntry::FeatureParam
-    kAutofillEnableResurrectingPaymentsUsersSecurity[] = {
-        {"autofill_enable_resurrecting_payments_churned_users_treatment", "1"}};
-const FeatureEntry::FeatureParam
-    kAutofillEnableResurrectingPaymentsUsersConvenience[] = {
-        {"autofill_enable_resurrecting_payments_churned_users_treatment", "2"}};
-const FeatureEntry::FeatureVariation
-    kAutofillEnableResurrectingPaymentsUsersVariations[] = {
-        {"Security", kAutofillEnableResurrectingPaymentsUsersSecurity, nullptr},
-        {"Convenience", kAutofillEnableResurrectingPaymentsUsersConvenience,
-         nullptr},
-};
-
 const FeatureEntry::FeatureParam kAutofillAiWalletPassBranding2026Variant1[] = {
     {"string_variant", "1"}};
 const FeatureEntry::FeatureParam kAutofillAiWalletPassBranding2026Variant2[] = {
@@ -12943,10 +12930,8 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kAutofillEnableResurrectingPaymentsUsersName,
      flag_descriptions::kAutofillEnableResurrectingPaymentsUsersDescription,
      kOsAll,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(
-         autofill::features::kAutofillEnableResurrectingPaymentsUsers,
-         kAutofillEnableResurrectingPaymentsUsersVariations,
-         "AutofillEnableResurrectingPaymentsUsers")},
+     FEATURE_VALUE_TYPE(
+         autofill::features::kAutofillEnableResurrectingPaymentsUsers)},
 
 #if BUILDFLAG(IS_WIN)
     {"antivirus-telemetry-for-downloads",

@@ -38,7 +38,6 @@ AutofillPaymentsChurnedUsersBottomSheetBridge::
 }
 
 void AutofillPaymentsChurnedUsersBottomSheetBridge::RequestShowContent(
-    AutofillEnableResurrectingPaymentsUsersTreatmentArm treatment_arm,
     base::OnceCallback<void(PaymentsUiClosedReason)> closed_callback,
     base::OnceClosure show_confirmation_callback) {
   closed_callback_ = std::move(closed_callback);
@@ -49,7 +48,7 @@ void AutofillPaymentsChurnedUsersBottomSheetBridge::RequestShowContent(
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_AutofillPaymentsChurnedUsersBottomSheetBridge_requestShowContent(
-      env, java_object_, static_cast<int>(treatment_arm));
+      env, java_object_);
 }
 
 void AutofillPaymentsChurnedUsersBottomSheetBridge::OnUiAccepted(JNIEnv* env) {

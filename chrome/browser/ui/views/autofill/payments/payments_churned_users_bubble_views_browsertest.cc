@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "base/run_loop.h"
-#include "base/strings/string_number_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -50,18 +49,11 @@
 
 namespace autofill {
 
-inline constexpr int kSecurityTreatmentId = 1;
-inline constexpr int kConvenienceTreatmentId = 2;
-
-class PaymentsChurnedUsersBubbleViewsBrowserTest
-    : public DialogBrowserTest,
-      public testing::WithParamInterface<int> {
+class PaymentsChurnedUsersBubbleViewsBrowserTest : public DialogBrowserTest {
  public:
   PaymentsChurnedUsersBubbleViewsBrowserTest() {
-    feature_list_.InitAndEnableFeatureWithParameters(
-        features::kAutofillEnableResurrectingPaymentsUsers,
-        {{"autofill_enable_resurrecting_payments_churned_users_treatment",
-          base::NumberToString(GetParam())}});
+    feature_list_.InitAndEnableFeature(
+        features::kAutofillEnableResurrectingPaymentsUsers);
   }
   ~PaymentsChurnedUsersBubbleViewsBrowserTest() override = default;
 
@@ -133,7 +125,7 @@ class PaymentsChurnedUsersBubbleViewsBrowserTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        LogsResultMetrics_Accepted) {
   base::HistogramTester histogram_tester;
 
@@ -164,7 +156,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
                                       PaymentsUiClosedReason::kAccepted, 1);
 }
 
-IN_PROC_BROWSER_TEST_P(
+IN_PROC_BROWSER_TEST_F(
     PaymentsChurnedUsersBubbleViewsBrowserTest,
     LogsResultMetrics_Accepted_NoMetricLoggedOnConfirmationBubbleClose) {
   base::HistogramTester histogram_tester;
@@ -211,7 +203,7 @@ IN_PROC_BROWSER_TEST_P(
                                       PaymentsUiClosedReason::kAccepted, 1);
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        LogsResultMetrics_Cancelled) {
   base::HistogramTester histogram_tester;
 
@@ -227,7 +219,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
                                       PaymentsUiClosedReason::kCancelled, 1);
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        LogsResultMetrics_Closed) {
   base::HistogramTester histogram_tester;
 
@@ -245,7 +237,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
                                       PaymentsUiClosedReason::kClosed, 1);
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        LogsShowResult_Shown) {
   base::HistogramTester histogram_tester;
 
@@ -257,22 +249,17 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
       autofill_metrics::PaymentsChurnedUsersUiShowResult::kShown, 1);
 }
 
-INSTANTIATE_TEST_SUITE_P(,
-                         PaymentsChurnedUsersBubbleViewsBrowserTest,
-                         testing::Values(kSecurityTreatmentId,
-                                         kConvenienceTreatmentId));
-
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest, InvokeUi) {
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest, InvokeUi) {
   ShowAndVerifyUi();
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest, ShowBubble) {
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest, ShowBubble) {
   ShowBubble();
   EXPECT_TRUE(IsIconVisible());
   EXPECT_TRUE(IsBubbleShowing());
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        AcceptCallbackTriggered) {
   base::test::TestFuture<PaymentsUiClosedReason> accept_future;
   ShowBubble(accept_future.GetCallback());
@@ -305,7 +292,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
   EXPECT_TRUE(base::test::RunUntil([&]() { return !IsIconVisible(); }));
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        CancelCallbackTriggered) {
   base::test::TestFuture<PaymentsUiClosedReason> cancel_future;
   ShowBubble(cancel_future.GetCallback());
@@ -318,7 +305,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
   EXPECT_FALSE(IsIconVisible());
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        ClosedCallbackTriggered) {
   base::test::TestFuture<PaymentsUiClosedReason> closed_future;
   ShowBubble(closed_future.GetCallback());
@@ -332,7 +319,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
   EXPECT_TRUE(IsIconVisible());
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        CloseButtonCallbackTriggered) {
   base::test::TestFuture<PaymentsUiClosedReason> closed_future;
   ShowBubble(closed_future.GetCallback());
@@ -346,7 +333,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
   EXPECT_FALSE(IsIconVisible());
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        NavigatingAwayHidesIcon) {
   ShowBubble();
   EXPECT_TRUE(IsIconVisible());
@@ -358,7 +345,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
   EXPECT_FALSE(IsIconVisible());
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        NavigatingAwayHidesIconWhileConfirmationBubbleIsShown) {
   ShowBubble();
 
@@ -385,7 +372,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
 }
 
 // TODO(crbug.com/529904307): Disabled due to flakey test.
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        DISABLED_ReshowBubbleOnIconClick) {
   ShowBubble();
 
@@ -404,7 +391,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
   EXPECT_TRUE(IsBubbleShowing());
 }
 
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        AcceptanceShowsConfirmationBubble) {
   ShowBubble();
 
@@ -432,7 +419,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
 
 // Tests that showing and closing the bubble syncs
 // `ActionItem::GetIsShowingBubble()` across prompt and confirmation views.
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        SyncsActionItemIsShowingBubble) {
   actions::ActionItem* const action_item =
       actions::ActionManager::Get().FindAction(
@@ -468,7 +455,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
 // Tests that the confirmation bubble is queued via `BubbleManager` if the tab
 // becomes inactive during the loading delay, shown when reactivated, and hidden
 // on subsequent tab deactivation.
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        ConfirmationBubbleQueuedWhileTabInactive) {
   actions::ActionItem* const action_item =
       actions::ActionManager::Get().FindAction(
@@ -523,7 +510,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
 
 // Tests that a delayed `ShowConfirmationBubbleView()` call after navigation is
 // a no-op and does not show the confirmation bubble or page action icon.
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        ShowConfirmationAfterNavigationIsNoOp) {
   ShowBubble();
   tabs::TabInterface* const active_tab =
@@ -550,7 +537,7 @@ IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
 
 // Tests that `OnBubbleDiscarded()` hides the page action icon and runs the
 // closed callback with `kNotInteracted`.
-IN_PROC_BROWSER_TEST_P(PaymentsChurnedUsersBubbleViewsBrowserTest,
+IN_PROC_BROWSER_TEST_F(PaymentsChurnedUsersBubbleViewsBrowserTest,
                        OnBubbleDiscarded_HidesPageActionAndRunsCallback) {
   base::test::TestFuture<PaymentsUiClosedReason> closed_future;
   ShowBubble(closed_future.GetCallback());

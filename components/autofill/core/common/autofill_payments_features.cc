@@ -236,9 +236,6 @@ BASE_FEATURE(kAutofillEnableResurrectingPaymentsUsers,
              base::FEATURE_DISABLED_BY_DEFAULT);
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
-const base::FeatureParam<int> kAutofillEnableResurrectingPaymentsUsersTreatment{
-    &kAutofillEnableResurrectingPaymentsUsers,
-    "autofill_enable_resurrecting_payments_churned_users_treatment", 1};
 
 // When enabled, the 'Scan new card' option will be offered even if the user
 // does not have any credit cards saved in Autofill.

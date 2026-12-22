@@ -13,7 +13,6 @@
 #include "chrome/browser/ui/autofill/autofill_bubble_base.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_handler.h"
 #include "components/autofill/core/browser/payments/payments_churned_users_metrics.h"
-#include "components/autofill/core/common/autofill_payments_features.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/tabs/public/tab_interface.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
@@ -98,21 +97,6 @@ void PaymentsChurnedUsersBubbleController::OnBubbleClosed(
 
   if (closed_callback_) {
     std::move(closed_callback_).Run(closed_reason);
-  }
-}
-
-AutofillEnableResurrectingPaymentsUsersTreatmentArm
-PaymentsChurnedUsersBubbleController::
-    GetAutofillEnableResurrectingPaymentsUsersTreatmentArm() const {
-  CHECK(base::FeatureList::IsEnabled(
-      features::kAutofillEnableResurrectingPaymentsUsers));
-  switch (features::kAutofillEnableResurrectingPaymentsUsersTreatment.Get()) {
-    case 1:
-      return AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity;
-    case 2:
-      return AutofillEnableResurrectingPaymentsUsersTreatmentArm::kConvenience;
-    default:
-      return AutofillEnableResurrectingPaymentsUsersTreatmentArm::kSecurity;
   }
 }
 

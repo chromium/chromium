@@ -9,7 +9,6 @@ import android.view.View;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.components.autofill.AutofillEnableResurrectingPaymentsUsersTreatmentArm;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.ui.modelutil.PropertyKey;
 import org.chromium.ui.modelutil.PropertyModel;
@@ -47,10 +46,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetCoordinator {
     }
 
     public AutofillPaymentsChurnedUsersBottomSheetCoordinator(
-            Context context,
-            BottomSheetController bottomSheetController,
-            @AutofillEnableResurrectingPaymentsUsersTreatmentArm int treatmentArm,
-            Delegate delegate) {
+            Context context, BottomSheetController bottomSheetController, Delegate delegate) {
         mView = new AutofillPaymentsChurnedUsersBottomSheetView(context);
 
         AutofillPaymentsChurnedUsersBottomSheetContent content =
@@ -58,7 +54,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetCoordinator {
 
         mMediator =
                 new AutofillPaymentsChurnedUsersBottomSheetMediator(
-                        context, bottomSheetController, content, treatmentArm, delegate);
+                        context, bottomSheetController, content, delegate);
 
         mModelChangeProcessor =
                 PropertyModelChangeProcessor.create(

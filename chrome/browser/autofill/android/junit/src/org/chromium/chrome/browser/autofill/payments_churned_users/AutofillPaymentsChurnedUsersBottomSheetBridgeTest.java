@@ -32,7 +32,6 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.autofill.R;
-import org.chromium.components.autofill.AutofillEnableResurrectingPaymentsUsersTreatmentArm;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetControllerFactory;
 import org.chromium.components.browser_ui.bottomsheet.ManagedBottomSheetController;
@@ -86,7 +85,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridgeTest {
 
     @Test
     public void testRequestShowContent() {
-        mBridge.requestShowContent(AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE);
+        mBridge.requestShowContent();
 
         verify(mBottomSheetController)
                 .requestShowContent(
@@ -97,12 +96,12 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridgeTest {
 
     @Test
     public void testRequestShowContent_calledMultipleTimes_destroysPreviousCoordinator() {
-        mBridge.requestShowContent(AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY);
+        mBridge.requestShowContent();
         AutofillPaymentsChurnedUsersBottomSheetCoordinator firstCoordinator =
                 mBridge.getCoordinatorForTesting();
         assertThat(firstCoordinator, notNullValue());
 
-        mBridge.requestShowContent(AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE);
+        mBridge.requestShowContent();
         AutofillPaymentsChurnedUsersBottomSheetCoordinator secondCoordinator =
                 mBridge.getCoordinatorForTesting();
         assertThat(secondCoordinator, notNullValue());
@@ -129,7 +128,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridgeTest {
                 new AutofillPaymentsChurnedUsersBottomSheetBridge(
                         nativeBridge, windowWithoutController);
 
-        bridge.requestShowContent(AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE);
+        bridge.requestShowContent();
 
         verify(mBridgeNatives).onUiNotShown(nativeBridge);
         assertThat(bridge.getCoordinatorForTesting(), nullValue());
@@ -151,7 +150,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridgeTest {
                 new AutofillPaymentsChurnedUsersBottomSheetBridge(nativeBridge, window);
         window.destroy();
 
-        bridge.requestShowContent(AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE);
+        bridge.requestShowContent();
 
         verify(mBridgeNatives).onUiNotShown(nativeBridge);
         assertThat(bridge.getCoordinatorForTesting(), nullValue());
@@ -160,7 +159,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridgeTest {
 
     @Test
     public void testDestroy() {
-        mBridge.requestShowContent(AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE);
+        mBridge.requestShowContent();
         assertThat(mBridge.getCoordinatorForTesting(), notNullValue());
 
         mBridge.destroy();
@@ -184,7 +183,7 @@ public class AutofillPaymentsChurnedUsersBottomSheetBridgeTest {
 
     @Test
     public void testDestroy_afterAcceptBeforeDelay_cancelsPendingConfirmation() {
-        mBridge.requestShowContent(AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE);
+        mBridge.requestShowContent();
         AutofillPaymentsChurnedUsersBottomSheetCoordinator coordinator =
                 mBridge.getCoordinatorForTesting();
         assertThat(coordinator, notNullValue());

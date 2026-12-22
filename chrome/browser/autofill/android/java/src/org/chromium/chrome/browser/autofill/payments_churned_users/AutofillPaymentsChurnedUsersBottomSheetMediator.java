@@ -8,12 +8,8 @@ import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
 
-import androidx.annotation.DrawableRes;
-import androidx.annotation.StringRes;
-
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.autofill.R;
-import org.chromium.components.autofill.AutofillEnableResurrectingPaymentsUsersTreatmentArm;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetContent;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.SheetState;
@@ -47,7 +43,6 @@ import org.chromium.ui.modelutil.PropertyModel;
             Context context,
             BottomSheetController bottomSheetController,
             BottomSheetContent bottomSheetContent,
-            @AutofillEnableResurrectingPaymentsUsersTreatmentArm int treatmentArm,
             AutofillPaymentsChurnedUsersBottomSheetCoordinator.Delegate delegate) {
         mBottomSheetController = bottomSheetController;
         mBottomSheetContent = bottomSheetContent;
@@ -57,13 +52,16 @@ import org.chromium.ui.modelutil.PropertyModel;
                                 AutofillPaymentsChurnedUsersBottomSheetProperties.ALL_KEYS)
                         .with(
                                 AutofillPaymentsChurnedUsersBottomSheetProperties.HEADER_ICON,
-                                getHeaderIconResId(treatmentArm))
+                                R.drawable.autofill_payments_churned_users_security_illustration)
                         .with(
                                 AutofillPaymentsChurnedUsersBottomSheetProperties.TITLE,
-                                context.getString(getTitleResId(treatmentArm)))
+                                context.getString(
+                                        R.string.autofill_churned_users_bubble_security_title))
                         .with(
                                 AutofillPaymentsChurnedUsersBottomSheetProperties.DESCRIPTION,
-                                context.getString(getDescriptionResId(treatmentArm)))
+                                context.getString(
+                                        R.string
+                                                .autofill_churned_users_bubble_security_description))
                         .with(
                                 AutofillPaymentsChurnedUsersBottomSheetProperties
                                         .ACCEPT_BUTTON_LABEL,
@@ -170,44 +168,5 @@ import org.chromium.ui.modelutil.PropertyModel;
         mBottomSheetController.removeObserver(this);
         mBottomSheetController.hideContent(
                 mBottomSheetContent, /* animate= */ false, StateChangeReason.NONE);
-    }
-
-    private static @DrawableRes int getHeaderIconResId(
-            @AutofillEnableResurrectingPaymentsUsersTreatmentArm int treatmentArm) {
-        switch (treatmentArm) {
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY:
-                return R.drawable.autofill_payments_churned_users_security_illustration;
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE:
-                return R.drawable.autofill_payments_churned_users_convenience_illustration;
-            default:
-                assert false : "Unhandled treatment arm: " + treatmentArm;
-                return R.drawable.autofill_payments_churned_users_security_illustration;
-        }
-    }
-
-    private static @StringRes int getTitleResId(
-            @AutofillEnableResurrectingPaymentsUsersTreatmentArm int treatmentArm) {
-        switch (treatmentArm) {
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY:
-                return R.string.autofill_churned_users_bubble_security_title;
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE:
-                return R.string.autofill_churned_users_bubble_convenience_title;
-            default:
-                assert false : "Unhandled treatment arm: " + treatmentArm;
-                return R.string.autofill_churned_users_bubble_security_title;
-        }
-    }
-
-    private static @StringRes int getDescriptionResId(
-            @AutofillEnableResurrectingPaymentsUsersTreatmentArm int treatmentArm) {
-        switch (treatmentArm) {
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY:
-                return R.string.autofill_churned_users_bubble_security_description;
-            case AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE:
-                return R.string.autofill_churned_users_bubble_convenience_description;
-            default:
-                assert false : "Unhandled treatment arm: " + treatmentArm;
-                return R.string.autofill_churned_users_bubble_security_description;
-        }
     }
 }

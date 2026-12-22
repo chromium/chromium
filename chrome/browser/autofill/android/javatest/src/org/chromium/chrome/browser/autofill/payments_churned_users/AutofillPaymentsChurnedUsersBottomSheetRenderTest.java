@@ -33,7 +33,6 @@ import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
-import org.chromium.components.autofill.AutofillEnableResurrectingPaymentsUsersTreatmentArm;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.ui.test.util.RenderTestRule.Component;
@@ -44,7 +43,7 @@ import java.util.List;
 
 /**
  * Render tests for {@link AutofillPaymentsChurnedUsersBottomSheetView}, checking the Payments
- * Churned Users bottom sheet against gold standards across treatment arms and loading state.
+ * Churned Users bottom sheet against gold standards across default and loading states.
  */
 @DoNotBatch(reason = "The tests can't be batched because they run for different set-ups.")
 @RunWith(ParameterizedRunner.class)
@@ -105,8 +104,8 @@ public class AutofillPaymentsChurnedUsersBottomSheetRenderTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    public void testShowsSecurityArm() throws IOException {
-        showBottomSheet(AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY);
+    public void testShowsBottomSheet() throws IOException {
+        showBottomSheet();
 
         View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
         mRenderTestRule.render(
@@ -116,19 +115,8 @@ public class AutofillPaymentsChurnedUsersBottomSheetRenderTest {
     @Test
     @MediumTest
     @Feature({"RenderTest"})
-    public void testShowsConvenienceArm() throws IOException {
-        showBottomSheet(AutofillEnableResurrectingPaymentsUsersTreatmentArm.CONVENIENCE);
-
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
-        mRenderTestRule.render(
-                bottomSheetView, "autofill_payments_churned_users_bottom_sheet_convenience");
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"RenderTest"})
     public void testShowsLoadingState() throws IOException {
-        showBottomSheet(AutofillEnableResurrectingPaymentsUsersTreatmentArm.SECURITY);
+        showBottomSheet();
 
         View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
         runOnUiThreadBlocking(
@@ -150,15 +138,13 @@ public class AutofillPaymentsChurnedUsersBottomSheetRenderTest {
                 bottomSheetView, "autofill_payments_churned_users_bottom_sheet_loading");
     }
 
-    private void showBottomSheet(
-            @AutofillEnableResurrectingPaymentsUsersTreatmentArm int treatmentArm) {
+    private void showBottomSheet() {
         runOnUiThreadBlocking(
                 () -> {
                     mCoordinator =
                             new AutofillPaymentsChurnedUsersBottomSheetCoordinator(
                                     mActivityTestRule.getActivity(),
                                     mBottomSheetController,
-                                    treatmentArm,
                                     mDelegate);
                     mCoordinator.requestShowContent();
                 });
