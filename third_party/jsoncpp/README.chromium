@@ -1,7 +1,7 @@
 Name: jsoncpp
 URL: https://github.com/open-source-parsers/jsoncpp
 Version: N/A
-Revision: f26aae4c0f311b1e8f33c949691f224732239911
+Revision: 097ccf2d166b98f123149c25cb0596800a4b7dd8
 Update Mechanism: Autoroll
 License: JsonCPP
 License File: src/LICENSE
