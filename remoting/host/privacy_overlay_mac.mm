@@ -1125,7 +1125,8 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 
     NSSize initialSize =
         [self updateFontAndComputeWindowSizeForTextScale:textScale
-                                          maxWindowWidth:0.0];
+                                          maxWindowWidth:0.0
+                                         maxWindowHeight:0.0];
     if (![self applyWindowFrame:NSMakeRect(0, 0, initialSize.width,
                                            initialSize.height)
                    applyCaptureExclusion:NO
@@ -1148,7 +1149,8 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 }
 
 - (NSSize)updateFontAndComputeWindowSizeForTextScale:(CGFloat)textScale
-                                      maxWindowWidth:(CGFloat)maxWindowWidth {
+                                      maxWindowWidth:(CGFloat)maxWindowWidth
+                                     maxWindowHeight:(CGFloat)maxWindowHeight {
   if (!_disconnectButton || !_buttonView) {
     return NSZeroSize;
   }
@@ -1162,6 +1164,8 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
       ![_measuredButtonTitle isEqualToString:currentTitle]) {
     _disconnectButton.font =
         [NSFont systemFontOfSize:ScaleFontSize(kBodyFontSize, clampedScale)];
+    // Measure the natural single-line size.
+    [self setDisconnectButtonWraps:NO];
     [_disconnectButton sizeToFit];
     _naturalButtonSize = _disconnectButton.frame.size;
     _appliedTextScale = clampedScale;
@@ -1175,10 +1179,33 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
   CGFloat buttonHeight =
       std::max(minButtonHeight, std::ceil(_naturalButtonSize.height));
   CGFloat windowWidth = buttonWidth + kButtonMargin * 2.0;
-  if (maxWindowWidth > 0.0 && windowWidth > maxWindowWidth) {
+  const BOOL wraps = maxWindowWidth > 0.0 && windowWidth > maxWindowWidth;
+  [self setDisconnectButtonWraps:wraps];
+  if (wraps) {
+    // Wrap the title onto multiple lines instead of truncating it, and grow the
+    // button height to fit the wrapped cell (matching the Windows overlay).
     windowWidth = maxWindowWidth;
+    const CGFloat clampedButtonWidth =
+        std::max<CGFloat>(1.0, windowWidth - kButtonMargin * 2.0);
+    const NSSize wrappedSize = [_disconnectButton.cell
+        cellSizeForBounds:NSMakeRect(0.0, 0.0, clampedButtonWidth,
+                                     CGFLOAT_MAX)];
+    buttonHeight = std::max(buttonHeight, std::ceil(wrappedSize.height));
   }
-  return NSMakeSize(windowWidth, buttonHeight + kButtonMargin * 2.0);
+
+  CGFloat windowHeight = buttonHeight + kButtonMargin * 2.0;
+  if (maxWindowHeight > 0.0 && windowHeight > maxWindowHeight) {
+    windowHeight = maxWindowHeight;
+  }
+  return NSMakeSize(windowWidth, windowHeight);
+}
+
+- (void)setDisconnectButtonWraps:(BOOL)wraps {
+  _disconnectButton.usesSingleLineMode = !wraps;
+  _disconnectButton.cell.wraps = wraps;
+  _disconnectButton.cell.truncatesLastVisibleLine = wraps;
+  _disconnectButton.lineBreakMode =
+      wraps ? NSLineBreakByWordWrapping : NSLineBreakByTruncatingTail;
 }
 
 - (BOOL)applyWindowFrame:(NSRect)targetFrame
@@ -1688,9 +1715,17 @@ void PrivacyOverlayMac::PositionDisconnectButton(
       (screen_width > kButtonScreenHorizontalMargin * 2.0)
           ? (screen_width - kButtonScreenHorizontalMargin * 2.0)
           : std::max<CGFloat>(1.0, screen_width);
+  // Keep `kVerticalSpacing` above and below the button when the display is tall
+  // enough to fit both margins; otherwise drop the margins so the clamped
+  // button still stays on-screen.
+  const CGFloat vertical_margin =
+      (screen_height > kVerticalSpacing * 2.0) ? kVerticalSpacing : 0.0;
+  CGFloat max_window_height =
+      std::max<CGFloat>(1.0, screen_height - vertical_margin * 2.0);
   NSSize button_size = [button_window_
       updateFontAndComputeWindowSizeForTextScale:cached_text_scale_
-                                  maxWindowWidth:max_window_width];
+                                  maxWindowWidth:max_window_width
+                                 maxWindowHeight:max_window_height];
   if (button_size.width <= 0.0 || button_size.height <= 0.0) {
     LOG(ERROR) << "Invalid Disconnect button window size: " << button_size.width
                << "x" << button_size.height;
@@ -1714,7 +1749,7 @@ void PrivacyOverlayMac::PositionDisconnectButton(
       std::max<CGFloat>((screen_height / 2.0) + kButtonTopOffset,
                         NSMaxY(sharing_rect) + kVerticalSpacing);
   CGFloat max_flipped_button_top = std::max<CGFloat>(
-      kVerticalSpacing, screen_height - button_height - kVerticalSpacing);
+      vertical_margin, screen_height - button_height - vertical_margin);
   CGFloat flipped_button_top =
       std::min(min_flipped_button_top, max_flipped_button_top);
 
@@ -1730,8 +1765,8 @@ void PrivacyOverlayMac::PositionDisconnectButton(
   // before `setFrame:` (which synchronously posts `NSWindowDidMoveNotification`
   // to `OnButtonWindowDidMove()`), then apply both size and centered origin in
   // a single `setFrame:` call. `button_size` and subviews were already
-  // validated by `updateFontAndComputeWindowSizeForTextScale:maxWindowWidth:`
-  // above.
+  // validated by `updateFontAndComputeWindowSizeForTextScale:maxWindowWidth:
+  // maxWindowHeight:` above.
   SetExpectedPosition(static_cast<int>(cocoa_x), static_cast<int>(cocoa_y));
   const BOOL applied = [button_window_
                   applyWindowFrame:NSMakeRect(cocoa_x, cocoa_y, button_width,

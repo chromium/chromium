@@ -177,11 +177,12 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   bool UpdateBackdrops();
 
   // Sizes `button_window_` for `cached_text_scale_` (clamped to the target
-  // display width), positions it horizontally centered and vertically below
-  // the wrapped sharing message (when vertical screen space permits) in a
-  // single `setFrame:` call, and updates best-effort WindowServer capture
-  // exclusion across size growth (or refreshes it unconditionally when
-  // `force_capture_exclusion_refresh` is true).
+  // display width, wrapping the title when clamped, and to the display height),
+  // positions it horizontally centered and vertically below the wrapped sharing
+  // message (when vertical screen space permits) in a single `setFrame:` call,
+  // and updates best-effort WindowServer capture exclusion across size growth
+  // (or refreshes it unconditionally when `force_capture_exclusion_refresh` is
+  // true).
   void PositionDisconnectButton(const std::vector<NSRect>& screen_frames,
                                 NSPoint cocoa_screen_point,
                                 bool force_capture_exclusion_refresh);
@@ -376,10 +377,13 @@ struct BackdropContentLayout {
                                    onRemotePointerPassThrough;
 
 // Updates `_disconnectButton`'s font when `textScale` changes and computes the
-// window size needed to fit the button, clamped horizontally to
-// `maxWindowWidth` when `maxWindowWidth > 0`.
+// window size needed to fit the button. When the natural width exceeds
+// `maxWindowWidth` (if > 0), the window is clamped to it and the button title
+// wraps onto additional lines, growing the height. The height is then clamped
+// to `maxWindowHeight` (if > 0).
 - (NSSize)updateFontAndComputeWindowSizeForTextScale:(CGFloat)textScale
-                                      maxWindowWidth:(CGFloat)maxWindowWidth;
+                                      maxWindowWidth:(CGFloat)maxWindowWidth
+                                     maxWindowHeight:(CGFloat)maxWindowHeight;
 
 // Applies `targetFrame` (origin and size) in a single `setFrame:` call and,
 // when `applyCaptureExclusion` is YES, expands best-effort capture exclusion

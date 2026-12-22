@@ -2935,26 +2935,130 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
   PrivacyOverlayButtonWindow* button_window =
       overlay_->button_window_for_testing();
   const CGFloat unclamped_width = NSWidth(button_window.frame);
+  const CGFloat unclamped_height = NSHeight(button_window.frame);
   ASSERT_GT(unclamped_width, 180.0);
+  EXPECT_EQ(button_window.disconnectButton.lineBreakMode,
+            NSLineBreakByTruncatingTail);
 
   // Transition to a narrow display (180x480) at 2.5x scale and verify
-  // `button_window_` clamps horizontally within the display bounds while
-  // preserving the full VoiceOver `accessibilityLabel`.
+  // `button_window_` clamps horizontally within the display bounds, wraps the
+  // title onto more lines (growing the height) instead of truncating it, and
+  // preserves the full VoiceOver `accessibilityLabel`.
   screen_frames_ = {NSMakeRect(0.0, 0.0, 180.0, 480.0)};
   overlay_->OnScreenParametersChanged();
 
   const NSRect clamped_button_frame = button_window.frame;
+  NSButton* button = button_window.disconnectButton;
   EXPECT_LE(NSWidth(clamped_button_frame), 180.0);
   EXPECT_GE(NSMinX(clamped_button_frame), 0.0);
   EXPECT_LE(NSMaxX(clamped_button_frame), 180.0);
-  EXPECT_GT(button_window.disconnectButton.accessibilityLabel.length, 0u);
-  EXPECT_TRUE([button_window.disconnectButton.accessibilityLabel
-      isEqualToString:button_window.disconnectButton.title]);
+  EXPECT_GT(NSHeight(clamped_button_frame), unclamped_height);
+  const NSSize required_wrapped_size =
+      [button.cell cellSizeForBounds:NSMakeRect(0.0, 0.0, NSWidth(button.frame),
+                                                CGFLOAT_MAX)];
+  EXPECT_LE(required_wrapped_size.height, NSHeight(button.frame));
+  EXPECT_EQ(button.lineBreakMode, NSLineBreakByWordWrapping);
+  EXPECT_FALSE(button.usesSingleLineMode);
+  EXPECT_TRUE(button.cell.wraps);
+  EXPECT_TRUE(button.cell.truncatesLastVisibleLine);
+  EXPECT_GT(button.accessibilityLabel.length, 0u);
+  EXPECT_TRUE([button.accessibilityLabel isEqualToString:button.title]);
 
-  // Returning to the wider display restores the natural unclamped button width.
+  // Returning to the wider display restores the natural unclamped button size
+  // and single-line title.
   screen_frames_ = {NSMakeRect(0.0, 0.0, 1280.0, 720.0)};
   overlay_->OnScreenParametersChanged();
   EXPECT_DOUBLE_EQ(NSWidth(button_window.frame), unclamped_width);
+  EXPECT_DOUBLE_EQ(NSHeight(button_window.frame), unclamped_height);
+  EXPECT_EQ(button.lineBreakMode, NSLineBreakByTruncatingTail);
+  EXPECT_TRUE(button.usesSingleLineMode);
+  EXPECT_FALSE(button.cell.wraps);
+  EXPECT_FALSE(button.cell.truncatesLastVisibleLine);
+}
+
+TEST_F(PrivacyOverlayMacTextScaleTest,
+       RemeasuresSingleLineNaturalWidthWhenScaleChangesWhileWrapped) {
+  constexpr CGFloat kSmallerScale = 1.5;
+  [test_defaults_ setObject:@{
+    @"global" : @"AX5",
+  }
+                     forKey:@"FontSizeCategory"];
+
+  ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  NSButton* button = button_window.disconnectButton;
+
+  // Measure the expected single-line natural size at `kSmallerScale` first.
+  const NSSize expected_smaller_size =
+      [button_window updateFontAndComputeWindowSizeForTextScale:kSmallerScale
+                                                 maxWindowWidth:0.0
+                                                maxWindowHeight:0.0];
+  ASSERT_FALSE(button.cell.wraps);
+
+  // Switch back to 2.5x on a narrow display so the button enters wrapping mode.
+  screen_frames_ = {NSMakeRect(0.0, 0.0, 180.0, 480.0)};
+  overlay_->OnScreenParametersChanged();
+  ASSERT_TRUE(button.cell.wraps);
+  ASSERT_FALSE(button.usesSingleLineMode);
+
+  // Re-measuring at `kSmallerScale` while wrapped must reset single-line mode
+  // before `sizeToFit`, yielding the exact single-line natural size on a wide
+  // display.
+  const NSSize remeasured_size =
+      [button_window updateFontAndComputeWindowSizeForTextScale:kSmallerScale
+                                                 maxWindowWidth:0.0
+                                                maxWindowHeight:0.0];
+  EXPECT_DOUBLE_EQ(remeasured_size.width, expected_smaller_size.width);
+  EXPECT_DOUBLE_EQ(remeasured_size.height, expected_smaller_size.height);
+  EXPECT_EQ(button.lineBreakMode, NSLineBreakByTruncatingTail);
+  EXPECT_TRUE(button.usesSingleLineMode);
+  EXPECT_FALSE(button.cell.wraps);
+}
+
+TEST_F(PrivacyOverlayMacTextScaleTest,
+       ClampsWrappedDisconnectButtonHeightToShortDisplay) {
+  [test_defaults_ setObject:@{
+    @"global" : @"AX5",
+  }
+                     forKey:@"FontSizeCategory"];
+
+  ASSERT_NO_FATAL_FAILURE(StartOverlayAndRevealButton());
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  const CGFloat wide_height = NSHeight(button_window.frame);
+
+  // On a narrow display the wrapped button is taller than on a wide one.
+  screen_frames_ = {NSMakeRect(0.0, 0.0, 180.0, 480.0)};
+  overlay_->OnScreenParametersChanged();
+  const CGFloat wrapped_height = NSHeight(button_window.frame);
+  ASSERT_GT(wrapped_height, wide_height);
+  ASSERT_GT(wrapped_height, 16.0 * 2.0);
+  ASSERT_EQ(button_window.disconnectButton.lineBreakMode,
+            NSLineBreakByWordWrapping);
+  EXPECT_TRUE(button_window.disconnectButton.cell.truncatesLastVisibleLine);
+
+  // On a display that is also short, the height is clamped so the button keeps
+  // 16pt above and below it and stays fully on-screen.
+  const CGFloat short_display_height = wrapped_height;
+  screen_frames_ = {NSMakeRect(0.0, 0.0, 180.0, short_display_height)};
+  overlay_->OnScreenParametersChanged();
+  const NSRect clamped_frame = button_window.frame;
+  EXPECT_DOUBLE_EQ(NSHeight(clamped_frame), short_display_height - 16.0 * 2.0);
+  EXPECT_GT(NSHeight(clamped_frame), 0.0);
+  EXPECT_GE(NSMinY(clamped_frame), 0.0);
+  EXPECT_LE(NSMaxY(clamped_frame), short_display_height);
+  EXPECT_LE(NSWidth(clamped_frame), 180.0);
+
+  // When display height <= 32pt (two 16pt margins), drop vertical margins in
+  // both height clamping and placement so the button still stays on-screen.
+  constexpr CGFloat kTinyDisplayHeight = 32.0;
+  screen_frames_ = {NSMakeRect(0.0, 0.0, 180.0, kTinyDisplayHeight)};
+  overlay_->OnScreenParametersChanged();
+  const NSRect tiny_clamped_frame = button_window.frame;
+  EXPECT_DOUBLE_EQ(NSHeight(tiny_clamped_frame), kTinyDisplayHeight);
+  EXPECT_DOUBLE_EQ(NSMinY(tiny_clamped_frame), 0.0);
+  EXPECT_DOUBLE_EQ(NSMaxY(tiny_clamped_frame), kTinyDisplayHeight);
 }
 
 }  // namespace
