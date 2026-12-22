@@ -40,8 +40,6 @@ example_value:
     level: BLOCK
 - description: Block copying from non-incognito to incognito between profiles or to the OS clipboard
   name: Block copying between profiles
-  destinations:
-    os_clipboard: true
   sources:
     incognito: false
     os_clipboard: false

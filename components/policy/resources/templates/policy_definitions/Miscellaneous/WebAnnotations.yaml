@@ -1,5 +1,4 @@
 caption: Allow detecting plain text entities in web pages.
-default: 0
 desc: |-
   This policy decides if plain text entities are detected on webpages, letting users trigger contextual actions by interacting with them.
   The policy has multiple properties, one for each entity type.
