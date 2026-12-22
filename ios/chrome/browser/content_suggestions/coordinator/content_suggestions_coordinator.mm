@@ -308,6 +308,10 @@ using segmentation_platform::TipIdentifier;
 
   // YES while a Magic Stack Gemini tip tap has an entry flow in progress.
   BOOL _geminiTipFlowInProgress;
+
+  // YES when a mid-flow signed-in `-refresh` already reset the Magic Stack and
+  // marked the Gemini tip interacted, so deferred completion skips removal.
+  BOOL _geminiTipDismissedByRefresh;
 }
 
 - (void)start {
@@ -609,6 +613,7 @@ using segmentation_platform::TipIdentifier;
   _deferredEphemeralCard = std::nullopt;
   _hasRecordedTipInteraction = NO;
   _geminiTipFlowInProgress = NO;
+  _geminiTipDismissedByRefresh = NO;
   _segmentationService = nullptr;
   _authService = nullptr;
   _webState = nullptr;
@@ -710,6 +715,14 @@ using segmentation_platform::TipIdentifier;
   }
   [_safetyCheckMediator reset];
   [_priceTrackingPromoMediator reset];
+  // If a signed-out Gemini tip entry flow is in flight and the user has now
+  // signed in, mark the Gemini card interacted before re-fetching the Magic
+  // Stack ranking so the signed-in refresh does not re-show the Gemini tip.
+  if (_geminiTipFlowInProgress && _authService &&
+      _authService->HasPrimaryIdentity()) {
+    [self notifyTipInteracted:TipIdentifier::kGemini];
+    _geminiTipDismissedByRefresh = YES;
+  }
   [_magicStackRankingModel fetchLatestMagicStackRanking];
   // Fetch after resetting ranking since subscriptions could be returned
   // synchronously.
@@ -1705,28 +1718,50 @@ using segmentation_platform::TipIdentifier;
   registry->NotifyCardInteracted(name.value());
 }
 
-// Routes taps on the Magic Stack Gemini tip through the Gemini entry flow.
+// Routes taps on the Magic Stack Gemini tip through the Gemini entry flow,
+// deferring card dismissal for signed-out users until the flow finishes
+// without sign-in cancellation.
 - (void)handleGeminiTipSelected {
   // Ignore duplicate taps while an entry flow is already in flight.
   if (_geminiTipFlowInProgress) {
     return;
   }
+  _geminiTipDismissedByRefresh = NO;
   [self.customizationDelegate dismissCustomizationMenu];
 
   GeminiStartupState* startupState = [[GeminiStartupState alloc]
       initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
   startupState.targetURL = GetGeminiMagicStackTipTargetURL();
 
-  [self recordTipInteractionIfNeeded:TipIdentifier::kGemini];
+  // `_authService` may be null when sign-in is unavailable.
+  BOOL isSignedIn = _authService && _authService->HasPrimaryIdentity();
+  if (isSignedIn) {
+    [self recordTipInteractionIfNeeded:TipIdentifier::kGemini];
+    _geminiTipFlowInProgress = YES;
+    __weak __typeof(self) weakSelf = self;
+    [_tipsMediator removeModuleWithCompletion:^{
+      [weakSelf startGeminiEntryFlowWithStartupState:startupState
+                                     deferredRemoval:NO];
+    }];
+    return;
+  }
+
+  // For signed-out users, log tap metrics at most once per impression without
+  // marking the card interacted or removing it yet so cancelling sign-in keeps
+  // the tip visible.
+  if (!_hasRecordedTipInteraction) {
+    _hasRecordedTipInteraction = YES;
+    base::UmaHistogramEnumeration(kTipsMagicStackModuleTappedTypeHistogram,
+                                  TipIdentifier::kGemini);
+    [self.NTPActionsDelegate tipsOpened];
+  }
   _geminiTipFlowInProgress = YES;
-  __weak __typeof(self) weakSelf = self;
-  [_tipsMediator removeModuleWithCompletion:^{
-    [weakSelf startGeminiEntryFlowWithStartupState:startupState];
-  }];
+  [self startGeminiEntryFlowWithStartupState:startupState deferredRemoval:YES];
 }
 
 // Invokes `GeminiCommands` to start the Gemini entry flow for `startupState`.
-- (void)startGeminiEntryFlowWithStartupState:(GeminiStartupState*)startupState {
+- (void)startGeminiEntryFlowWithStartupState:(GeminiStartupState*)startupState
+                             deferredRemoval:(BOOL)deferredRemoval {
   // Ignore if the coordinator stopped before module removal completed.
   if (!self.started) {
     return;
@@ -1742,14 +1777,38 @@ using segmentation_platform::TipIdentifier;
                         baseViewController:nil
                   showSnackbarOnCompletion:YES
                                 completion:^(GeminiEntryFlowResult result) {
-                                  [weakSelf handleGeminiEntryFlowResult:result];
+                                  [weakSelf handleGeminiEntryFlowResult:result
+                                                        deferredRemoval:
+                                                            deferredRemoval];
                                 }];
 }
 
 // Handles completion of the Gemini entry flow launched from the Magic Stack
-// Gemini tip.
-- (void)handleGeminiEntryFlowResult:(GeminiEntryFlowResult)result {
+// Gemini tip, finalizing deferred removal when applicable.
+- (void)handleGeminiEntryFlowResult:(GeminiEntryFlowResult)result
+                    deferredRemoval:(BOOL)deferredRemoval {
+  BOOL dismissedByRefresh = _geminiTipDismissedByRefresh;
   _geminiTipFlowInProgress = NO;
+  _geminiTipDismissedByRefresh = NO;
+
+  // Do not access profile services or mediators if the coordinator stopped
+  // while the entry flow was in flight.
+  if (!self.started || !deferredRemoval ||
+      result == kGeminiEntryFlowResultCancelled) {
+    return;
+  }
+
+  [self notifyTipInteracted:TipIdentifier::kGemini];
+  // Skip removal if a mid-flow signed-in `-refresh` already reset the Magic
+  // Stack and marked the card interacted (since `_tipsMediator` keeps
+  // `TipIdentifier::kGemini` when no replacement tip is selected, and calling
+  // `-removeModuleWithCompletion:` would emit a spurious
+  // `kMagicStackModuleDisabledHistogram` sample), or if `_tipsMediator` was
+  // reconfigured to a different tip card.
+  if (!dismissedByRefresh &&
+      _tipsMediator.config.identifier == TipIdentifier::kGemini) {
+    [_tipsMediator removeModuleWithCompletion:nil];
+  }
 }
 
 @end
