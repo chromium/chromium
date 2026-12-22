@@ -956,4 +956,42 @@ public class ModalDialogViewUnitTest {
                         PropertyModelChangeProcessor.create(
                                 missingPositive, mDialogView, viewBinder));
     }
+
+    @Test
+    @Config(qualifiers = "sw600dp")
+    public void measure_WrapCustomViewInScrollable_UnspecifiedAndBoundedHeight() {
+        mDisplayMetrics.widthPixels = 1000;
+        mDisplayMetrics.heightPixels = 800;
+
+        var customView = new FrameLayout(mActivity);
+        customView.setMinimumWidth(360);
+        customView.setMinimumHeight(400);
+        var model =
+                mModelBuilder
+                        .with(ModalDialogProperties.CUSTOM_VIEW, customView)
+                        .with(ModalDialogProperties.WRAP_CUSTOM_VIEW_IN_SCROLLABLE, true)
+                        .build();
+        PropertyModelChangeProcessor.create(model, mDialogView, new ModalDialogViewBinder());
+
+        // Ideal content height pass (e.g. PopupSpecCalculator measuring with UNSPECIFIED height).
+        mDialogView.measure(
+                MeasureSpec.makeMeasureSpec(360, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+        assertTrue(
+                "Wrapped custom view should report its natural height under UNSPECIFIED height.",
+                mDialogView.getMeasuredHeight() >= 400);
+
+        // Constrained pass with parent-supplied AT_MOST height.
+        mDialogView.measure(
+                MeasureSpec.makeMeasureSpec(360, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(250, MeasureSpec.AT_MOST));
+        mDialogView.layout(0, 0, mDialogView.getMeasuredWidth(), mDialogView.getMeasuredHeight());
+
+        assertEquals(360, mDialogView.getMeasuredWidth());
+        assertEquals(250, mDialogView.getMeasuredHeight());
+        View scrollView = mDialogView.findViewById(R.id.modal_dialog_scroll_view);
+        assertTrue(
+                "Scrollable custom view should scroll when clamped by AT_MOST height.",
+                scrollView.canScrollVertically(1));
+    }
 }
