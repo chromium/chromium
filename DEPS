@@ -2178,7 +2178,7 @@ deps = {
     Var('chromium_git') + '/external/github.com/chromium/content_analysis_sdk.git' + '@' + '0a0e7ea516249e786d5a8884552bbd6e163d89cb',
 
   'src/third_party/dav1d/libdav1d':
-    Var('chromium_git') + '/external/github.com/videolan/dav1d.git' + '@' + 'e3303e1b9f545de23b31daedc6431b6dc48f3446',
+    Var('chromium_git') + '/external/github.com/videolan/dav1d.git' + '@' + '2a74ccf7619008b2e6d63c8f597b1c83f8ce0d24',
 
   'src/third_party/dav2d/libdav2d':
     Var('chromium_git') + '/external/code.videolan.org/videolan/dav2d.git' + '@' + '8ea1184362ec46f2861f30133d388f5a7c798a80',
