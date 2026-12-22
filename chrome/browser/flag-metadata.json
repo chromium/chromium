@@ -1900,6 +1900,16 @@
     "expiry_milestone": 180
   },
   {
+    "name": "cast-streaming-disable-hardware-vp8",
+    "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
+    "expiry_milestone": 172
+  },
+  {
+    "name": "cast-streaming-disable-hardware-vp9",
+    "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
+    "expiry_milestone": 172
+  },
+  {
     "name": "cast-streaming-hardware-av1",
     "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
     "expiry_milestone": 160
@@ -1911,16 +1921,6 @@
   },
   {
     "name": "cast-streaming-hardware-hevc",
-    "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
-    "name": "cast-streaming-hardware-vp8",
-    "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
-    "name": "cast-streaming-hardware-vp9",
     "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
     "expiry_milestone": 160
   },
@@ -3757,16 +3757,6 @@
   },
   {
     "name": "enable-cast-streaming-offer-hardware-first",
-    "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
-    "name": "enable-cast-streaming-vp8",
-    "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
-    "expiry_milestone": 160
-  },
-  {
-    "name": "enable-cast-streaming-vp9",
     "owners": [ "jophba@chromium.org", "openscreen-eng@chromium.org" ],
     "expiry_milestone": 160
   },

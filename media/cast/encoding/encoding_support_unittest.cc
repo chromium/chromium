@@ -42,27 +42,14 @@ GetValidProfiles() {
 }  // namespace
 
 TEST(EncodingSupportTest, EnablesVp8HardwareEncoderAlways) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kCastStreamingVp8);
   EXPECT_TRUE(IsHardwareEnabled(VideoCodec::kVP8, GetValidProfiles(), k1080p));
 }
 
 TEST(EncodingSupportTest, DisablesVp8HardwareEncoderWithSwitch) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kCastStreamingVp8);
   base::test::ScopedCommandLine scoped_command_line;
   scoped_command_line.GetProcessCommandLine()->AppendSwitch(
       switches::kCastStreamingForceDisableHardwareVp8);
   EXPECT_FALSE(IsHardwareEnabled(VideoCodec::kVP8, GetValidProfiles(), k1080p));
-}
-
-TEST(EncodingSupportTest, EnablesVp8HardwareEncoderWithForceSwitch) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kCastStreamingVp8);
-  base::test::ScopedCommandLine scoped_command_line;
-  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
-      switches::kCastStreamingForceEnableHardwareVp8);
-  EXPECT_TRUE(IsHardwareEnabled(VideoCodec::kVP8, GetValidProfiles(), k1080p));
 }
 
 TEST(EncodingSupportTest, EnablesAv1HardwareEncoder) {
@@ -90,27 +77,14 @@ TEST(EncodingSupportTest, EnablesAv1HardwareEncoderWithForceSwitch) {
 }
 
 TEST(EncodingSupportTest, EnablesVp9HardwareEncoder) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kCastStreamingVp9);
   EXPECT_TRUE(IsHardwareEnabled(VideoCodec::kVP9, GetValidProfiles(), k1080p));
 }
 
 TEST(EncodingSupportTest, DisablesVp9HardwareEncoderWithSwitch) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kCastStreamingVp9);
   base::test::ScopedCommandLine scoped_command_line;
   scoped_command_line.GetProcessCommandLine()->AppendSwitch(
       switches::kCastStreamingForceDisableHardwareVp9);
   EXPECT_FALSE(IsHardwareEnabled(VideoCodec::kVP9, GetValidProfiles(), k1080p));
-}
-
-TEST(EncodingSupportTest, EnablesVp9HardwareEncoderWithForceSwitch) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndDisableFeature(kCastStreamingVp9);
-  base::test::ScopedCommandLine scoped_command_line;
-  scoped_command_line.GetProcessCommandLine()->AppendSwitch(
-      switches::kCastStreamingForceEnableHardwareVp9);
-  EXPECT_TRUE(IsHardwareEnabled(VideoCodec::kVP9, GetValidProfiles(), k1080p));
 }
 
 TEST(EncodingSupportTest, EnablesHevcHardwareEncoder) {
@@ -139,8 +113,6 @@ TEST(EncodingSupportTest, EnablesHevcHardwareEncoderWithForceSwitch) {
 }
 
 TEST(EncodingSupportTest, DenyListedHardwareEncoderNotOffered) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kCastStreamingVp8);
   EXPECT_TRUE(IsHardwareEnabled(VideoCodec::kVP8, GetValidProfiles(), k1080p));
   EXPECT_FALSE(IsHardwareDenyListed(VideoCodec::kVP8));
   DenyListHardwareCodec(VideoCodec::kVP8);
@@ -172,9 +144,6 @@ TEST(EncodingSupportTest, EnablesH264HardwareEncoderProperly) {
 }
 
 TEST(EncodingSupportTest, ChecksResolutionBoundsAndIgnoresReportedMaxFps) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeature(kCastStreamingVp9);
-
   VideoEncodeAccelerator::SupportedProfile profile(
       media::VP9PROFILE_PROFILE0, k1080p, /*max_framerate_numerator=*/30,
       /*max_framerate_denominator=*/1);

@@ -92,9 +92,7 @@ static const char* kPassthroughSwitches[]{
     switches::kCastStreamingForceDisableHardwareVp9,
     switches::kCastStreamingForceEnableHardwareAv1,
     switches::kCastStreamingForceEnableHardwareH264,
-    switches::kCastStreamingForceEnableHardwareHevc,
-    switches::kCastStreamingForceEnableHardwareVp8,
-    switches::kCastStreamingForceEnableHardwareVp9};
+    switches::kCastStreamingForceEnableHardwareHevc};
 
 // The Audio Service's CreateLoopbackStream() API requires an observer, but
 // CastMirroringServiceHost does not care about any of the events. The Audio

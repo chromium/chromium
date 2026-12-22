@@ -5932,19 +5932,15 @@ const FeatureEntry kFeatureEntries[] = {
          switches::kCastStreamingForceEnableHardwareHevc,
          switches::kCastStreamingForceDisableHardwareHevc)},
 
-    {"cast-streaming-hardware-vp8",
-     flag_descriptions::kCastStreamingHardwareVp8Name,
-     flag_descriptions::kCastStreamingHardwareVp8Description, kOsDesktop,
-     ENABLE_DISABLE_VALUE_TYPE(
-         switches::kCastStreamingForceEnableHardwareVp8,
-         switches::kCastStreamingForceDisableHardwareVp8)},
+    {"cast-streaming-disable-hardware-vp8",
+     flag_descriptions::kCastStreamingDisableHardwareVp8Name,
+     flag_descriptions::kCastStreamingDisableHardwareVp8Description, kOsDesktop,
+     SINGLE_VALUE_TYPE(switches::kCastStreamingForceDisableHardwareVp8)},
 
-    {"cast-streaming-hardware-vp9",
-     flag_descriptions::kCastStreamingHardwareVp9Name,
-     flag_descriptions::kCastStreamingHardwareVp9Description, kOsDesktop,
-     ENABLE_DISABLE_VALUE_TYPE(
-         switches::kCastStreamingForceEnableHardwareVp9,
-         switches::kCastStreamingForceDisableHardwareVp9)},
+    {"cast-streaming-disable-hardware-vp9",
+     flag_descriptions::kCastStreamingDisableHardwareVp9Name,
+     flag_descriptions::kCastStreamingDisableHardwareVp9Description, kOsDesktop,
+     SINGLE_VALUE_TYPE(switches::kCastStreamingForceDisableHardwareVp9)},
 
     {"cast-streaming-performance-overlay",
      flag_descriptions::kCastStreamingPerformanceOverlayName,
@@ -5977,14 +5973,6 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kCastStreamingOfferHardwareFirstName,
      flag_descriptions::kCastStreamingOfferHardwareFirstDescription, kOsDesktop,
      FEATURE_VALUE_TYPE(mirroring::features::kCastStreamingOfferHardwareFirst)},
-
-    {"enable-cast-streaming-vp8", flag_descriptions::kCastStreamingVp8Name,
-     flag_descriptions::kCastStreamingVp8Description, kOsDesktop,
-     FEATURE_VALUE_TYPE(media::kCastStreamingVp8)},
-
-    {"enable-cast-streaming-vp9", flag_descriptions::kCastStreamingVp9Name,
-     flag_descriptions::kCastStreamingVp9Description, kOsDesktop,
-     FEATURE_VALUE_TYPE(media::kCastStreamingVp9)},
 
     {"cast-streaming-max-video-bitrate",
      flag_descriptions::kCastStreamingMaxVideoBitrateName,

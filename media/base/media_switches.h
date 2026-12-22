@@ -53,8 +53,6 @@ MEDIA_EXPORT extern const char kCastStreamingForceDisableHardwareVp9[];
 MEDIA_EXPORT extern const char kCastStreamingForceEnableHardwareAv1[];
 MEDIA_EXPORT extern const char kCastStreamingForceEnableHardwareH264[];
 MEDIA_EXPORT extern const char kCastStreamingForceEnableHardwareHevc[];
-MEDIA_EXPORT extern const char kCastStreamingForceEnableHardwareVp8[];
-MEDIA_EXPORT extern const char kCastStreamingForceEnableHardwareVp9[];
 MEDIA_EXPORT extern const char kClearKeyCdmPathForTesting[];
 MEDIA_EXPORT extern const char kDisableAcceleratedMjpegDecode[];
 MEDIA_EXPORT extern const char kDisableAudioInput[];
@@ -156,8 +154,6 @@ MEDIA_EXPORT BASE_DECLARE_FEATURE(kCastStreamingMaxVideoBitrate);
 MEDIA_EXPORT extern const base::FeatureParam<int>
     kCastStreamingMaxVideoBitrateMbps;
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kCastStreamingPerformanceOverlay);
-MEDIA_EXPORT BASE_DECLARE_FEATURE(kCastStreamingVp8);
-MEDIA_EXPORT BASE_DECLARE_FEATURE(kCastStreamingVp9);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kCastVideoEncoderFrameDrop);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kCdmHostVerification);
 MEDIA_EXPORT BASE_DECLARE_FEATURE(kCdmProcessPriorityElevation);

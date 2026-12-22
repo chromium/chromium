@@ -39,6 +39,8 @@ struct HardwareCodecParameters {
   VideoCodecProfile max_profile;
 
   // Command line switches to force enable/disable hardware encoding.
+  // `force_enable_switch` can be null if hardware encoding is not gated by
+  // `feature`, since it only takes effect when `feature` is disabled.
   const char* force_enable_switch;
   const char* force_disable_switch;
 
@@ -71,14 +73,12 @@ std::optional<HardwareCodecParameters> GetHardwareCodecParameters(
           &media::kCastStreamingHardwareHevc};
     case VideoCodec::kVP8:
       return HardwareCodecParameters{
-          VP8PROFILE_MIN, VP8PROFILE_MAX,
-          switches::kCastStreamingForceEnableHardwareVp8,
-          switches::kCastStreamingForceDisableHardwareVp8, &kCastStreamingVp8};
+          VP8PROFILE_MIN, VP8PROFILE_MAX, nullptr,
+          switches::kCastStreamingForceDisableHardwareVp8, nullptr};
     case VideoCodec::kVP9:
       return HardwareCodecParameters{
-          VP9PROFILE_MIN, VP9PROFILE_MAX,
-          switches::kCastStreamingForceEnableHardwareVp9,
-          switches::kCastStreamingForceDisableHardwareVp9, &kCastStreamingVp9};
+          VP9PROFILE_MIN, VP9PROFILE_MAX, nullptr,
+          switches::kCastStreamingForceDisableHardwareVp9, nullptr};
     case VideoCodec::kAV1:
       return HardwareCodecParameters{
           AV1PROFILE_MIN, AV1PROFILE_MAX,
@@ -189,10 +189,10 @@ constexpr CodecParameterConfig kCodecParameterConfigs[] = {
 bool IsSoftwareEnabled(VideoCodec codec) {
   switch (codec) {
     case VideoCodec::kVP8:
-      return base::FeatureList::IsEnabled(kCastStreamingVp8);
+      return true;
 
     case VideoCodec::kVP9:
-      return base::FeatureList::IsEnabled(kCastStreamingVp9);
+      return true;
 
     case VideoCodec::kAV1:
       return IsCastStreamingAv1Enabled();
@@ -233,7 +233,8 @@ bool IsHardwareEnabled(
   }
 
   if (!feature_enabled &&
-      !command_line.HasSwitch(config->force_enable_switch)) {
+      !(config->force_enable_switch &&
+        command_line.HasSwitch(config->force_enable_switch))) {
     return false;
   }
 

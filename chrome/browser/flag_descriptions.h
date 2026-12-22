@@ -3004,6 +3004,18 @@ inline constexpr char kCastStreamingAv1Description[] =
     "Offers the AV1 video codec when negotiating Cast Streaming, and uses AV1 "
     "if selected for the session.";
 
+inline constexpr char kCastStreamingDisableHardwareVp8Name[] =
+    "Disable hardware accelerated VP8 video encoding for Cast Streaming";
+inline constexpr char kCastStreamingDisableHardwareVp8Description[] =
+    "The default is to allow hardware VP8 encoding when supported by the "
+    "platform. If enabled, hardware VP8 encoding will never be used.";
+
+inline constexpr char kCastStreamingDisableHardwareVp9Name[] =
+    "Disable hardware accelerated VP9 video encoding for Cast Streaming";
+inline constexpr char kCastStreamingDisableHardwareVp9Description[] =
+    "The default is to allow hardware VP9 encoding when supported by the "
+    "platform. If enabled, hardware VP9 encoding will never be used.";
+
 inline constexpr char kCastStreamingHardwareAv1Name[] =
     "Toggle hardware accelerated AV1 video encoding for Cast Streaming";
 inline constexpr char kCastStreamingHardwareAv1Description[] =
@@ -3028,22 +3040,6 @@ inline constexpr char kCastStreamingHardwareHevcDescription[] =
     "supported by the platform. If disabled, hardware HEVC encoding will "
     "never be used.";
 
-inline constexpr char kCastStreamingHardwareVp8Name[] =
-    "Toggle hardware accelerated VP8 video encoding for Cast Streaming";
-inline constexpr char kCastStreamingHardwareVp8Description[] =
-    "The default is to allow hardware VP8 encoding when recommended for the "
-    "platform. If enabled, hardware VP8 encoding will always be allowed when "
-    "supported by the platform (regardless of recommendation). If disabled, "
-    "hardware VP8 encoding will never be used.";
-
-inline constexpr char kCastStreamingHardwareVp9Name[] =
-    "Toggle hardware accelerated VP9 video encoding for Cast Streaming";
-inline constexpr char kCastStreamingHardwareVp9Description[] =
-    "The default is to allow hardware VP9 encoding when recommended for the "
-    "platform. If enabled, hardware VP9 encoding will always be allowed when "
-    "supported by the platform (regardless of recommendation). If disabled, "
-    "hardware VP9 encoding will never be used.";
-
 inline constexpr char kCastStreamingOfferHardwareFirstName[] =
     "Enables Cast Streaming to offer only hardware accelerated codecs first";
 inline constexpr char kCastStreamingOfferHardwareFirstDescription[] =
@@ -3058,22 +3054,6 @@ inline constexpr char kCastStreamingPerformanceOverlayDescription[] =
     "Cast Streaming that includes frame duration, resolution, timestamp, "
     "low latency mode, capture duration, target playout delay, target bitrate, "
     "and encoder utilization.";
-
-inline constexpr char kCastStreamingVp8Name[] =
-    "Enable VP8 video encoding for Cast Streaming";
-inline constexpr char kCastStreamingVp8Description[] =
-    "Offers the VP8 video codec when negotiating Cast Streaming, and uses VP8 "
-    "if selected for the session. If true, software VP8 encoding will be "
-    "offered and hardware VP8 encoding may be offered if enabled and available "
-    "on this platform. If false, software VP8 will not be offered and hardware "
-    "VP8 will only be offered if #cast-streaming-hardware-vp8 is explicitly "
-    "set to true.";
-
-inline constexpr char kCastStreamingVp9Name[] =
-    "Enable VP9 video encoding for Cast Streaming";
-inline constexpr char kCastStreamingVp9Description[] =
-    "Offers the VP9 video codec when negotiating Cast Streaming, and uses VP9 "
-    "if selected for the session.";
 
 inline constexpr char kCastStreamingMaxVideoBitrateName[] =
     "Cast Streaming Max Video Bitrate Limit";

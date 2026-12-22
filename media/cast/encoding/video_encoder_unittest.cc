@@ -83,9 +83,7 @@ struct VideoEncoderTestParam {
 // `TaskEnvironment` and any ThreadPool threads (including the dedicated
 // accelerator thread).
 struct ScopedCastStreamingFeatures {
-  ScopedCastStreamingFeatures()
-      : feature_list_(
-            {kCastStreamingVp8, kCastStreamingVp9, kCastStreamingAv1}) {}
+  ScopedCastStreamingFeatures() : feature_list_({kCastStreamingAv1}) {}
 
   base::test::ScopedFeatureList feature_list_;
 };

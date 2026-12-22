@@ -1882,7 +1882,6 @@ TEST_F(OpenscreenSessionHostTest, RestartRefreshTimerOnInsertVideoFrame) {
 }
 
 TEST_F(OpenscreenSessionHostTest, Vp9CodecEnabledInOffer) {
-  base::test::ScopedFeatureList feature_list(media::kCastStreamingVp9);
   CreateSession(SessionType::VIDEO_ONLY);
   AssertCodecWasOffered(media::VideoCodec::kVP9);
 }
@@ -2226,9 +2225,8 @@ TEST_F(OpenscreenSessionHostTest, GetStatsEnabled) {
 }
 
 TEST_F(OpenscreenSessionHostTest, TwoStageNegotiationFallback) {
-  // 1. Force enable VP9, H264 for this test.
+  // 1. Force enable H264 for this test.
   std::vector<base::test::FeatureRef> features = {
-      media::kCastStreamingVp9,
       mirroring::features::kCastStreamingOfferHardwareFirst};
 #if BUILDFLAG(IS_WIN)
   features.push_back(media::kCastStreamingWinHardwareH264);
@@ -2274,10 +2272,8 @@ TEST_F(OpenscreenSessionHostTest, TwoStageNegotiationFallback) {
 }
 
 TEST_F(OpenscreenSessionHostTest, SingleStageOfferOffersAllSupportedCodecs) {
-  // 1. Force enable VP9, H264 for this test.
-  std::vector<base::test::FeatureRef> features = {
-      media::kCastStreamingVp9,
-  };
+  // 1. Force enable H264 for this test.
+  std::vector<base::test::FeatureRef> features;
 #if BUILDFLAG(IS_WIN)
   features.push_back(media::kCastStreamingWinHardwareH264);
 #endif
@@ -2475,10 +2471,10 @@ TEST_F(OpenscreenSessionHostTest, RemotingNegotiationMismatchedCodec) {
   StopSession();
 }
 
-class OpenscreenSessionHostHardwareH264Only60FpsTest
+class OpenscreenSessionHostHardwareH26460FpsTest
     : public OpenscreenSessionHostTest {
  public:
-  OpenscreenSessionHostHardwareH264Only60FpsTest()
+  OpenscreenSessionHostHardwareH26460FpsTest()
       : OpenscreenSessionHostTest(
             {
                 features::kCastStreaming60fps,
@@ -2488,12 +2484,11 @@ class OpenscreenSessionHostHardwareH264Only60FpsTest
                 media::kCastStreamingWinHardwareH264,
 #endif
             },
-            {media::kCastStreamingVp8, media::kCastStreamingVp9,
-             media::kCastStreamingAv1}) {
+            {media::kCastStreamingAv1}) {
   }
 };
 
-TEST_F(OpenscreenSessionHostHardwareH264Only60FpsTest,
+TEST_F(OpenscreenSessionHostHardwareH26460FpsTest,
        OffersHardwareH264At60FpsWhenProfileReports30Fps) {
   CreateSession(SessionType::AUDIO_AND_VIDEO);
 
@@ -2513,8 +2508,14 @@ TEST_F(OpenscreenSessionHostHardwareH264Only60FpsTest,
                         /*use_hardware_encoder=*/true);
 
   const auto& offer = std::get<Offer>(last_sent_offer().body);
-  ASSERT_EQ(offer.video_streams.size(), 1u);
-  const auto& stream = offer.video_streams[0];
+  // Software VP8 and VP9 are always offered alongside hardware H.264.
+  const auto h264_stream = std::ranges::find_if(
+      offer.video_streams, [](const VideoStream& video_stream) {
+        return video_stream.codec ==
+               media::cast::ToOpenscreenVideoCodec(media::VideoCodec::kH264);
+      });
+  ASSERT_NE(h264_stream, offer.video_streams.end());
+  const auto& stream = *h264_stream;
   EXPECT_EQ(stream.max_frame_rate, (openscreen::SimpleFraction{60, 1}));
 #if BUILDFLAG(IS_MAC)
   EXPECT_EQ(stream.stream.codec_parameter,
@@ -2534,7 +2535,6 @@ class OpenscreenSessionHostHardwareH264AndVp860FpsTest
       : OpenscreenSessionHostTest(
             {
                 features::kCastStreaming60fps,
-                media::kCastStreamingVp8,
 #if BUILDFLAG(IS_MAC)
                 media::kCastStreamingMacHardwareH264,
 #elif BUILDFLAG(IS_WIN)

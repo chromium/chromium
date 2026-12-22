@@ -86,14 +86,12 @@ const char kCastStreamingForceDisableHardwareHevc[] =
     "cast-streaming-force-disable-hardware-hevc";
 
 // If enabled, completely disables use of VP8 hardware encoding for Cast
-// Streaming sessions. Takes precedence over
-// kCastStreamingForceEnableHardwareVp8.
+// Streaming sessions.
 const char kCastStreamingForceDisableHardwareVp8[] =
     "cast-streaming-force-disable-hardware-vp8";
 
 // If enabled, completely disables use of VP9 hardware encoding for Cast
-// Streaming sessions. Takes precedence over
-// kCastStreamingForceEnableHardwareVp9.
+// Streaming sessions.
 const char kCastStreamingForceDisableHardwareVp9[] =
     "cast-streaming-force-disable-hardware-vp9";
 
@@ -117,20 +115,6 @@ const char kCastStreamingForceEnableHardwareH264[] =
 // to take effect.
 const char kCastStreamingForceEnableHardwareHevc[] =
     "cast-streaming-force-enable-hardware-hevc";
-
-// If enabled, allows use of VP8 hardware encoding for Cast Streaming sessions,
-// even on platforms where it is disabled due to performance and reliability
-// issues. kCastStreamingForceDisableHardwareVp8 must be disabled for this flag
-// to take effect.
-const char kCastStreamingForceEnableHardwareVp8[] =
-    "cast-streaming-force-enable-hardware-vp8";
-
-// If enabled, allows use of VP9 hardware encoding for Cast Streaming sessions,
-// even on platforms where it is disabled due to performance and reliability
-// issues. kCastStreamingForceDisableHardwareVp9 must be disabled for this flag
-// to take effect.
-const char kCastStreamingForceEnableHardwareVp9[] =
-    "cast-streaming-force-enable-hardware-vp9";
 
 // Specifies the path to the Clear Key CDM for testing, which is necessary to
 // support External Clear Key key system when library CDM is enabled. Note that
@@ -435,17 +419,6 @@ const base::FeatureParam<int> kCastStreamingMaxVideoBitrateMbps{
 
 BASE_FEATURE(kCastStreamingPerformanceOverlay,
              base::FEATURE_DISABLED_BY_DEFAULT);
-
-// Controls whether mirroring negotiations will include the VP8 codec for video
-// encoding.
-//
-// NOTE: this is the default codec for Cast Streaming. Be careful when
-// disabling.
-BASE_FEATURE(kCastStreamingVp8, base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Controls whether mirroring negotiations will include the VP9 codec for video
-// encoding.
-BASE_FEATURE(kCastStreamingVp9, base::FEATURE_ENABLED_BY_DEFAULT);
 
 // A video encoder is allowed to drop a frame in cast mirroring.
 BASE_FEATURE(kCastVideoEncoderFrameDrop, base::FEATURE_DISABLED_BY_DEFAULT);
