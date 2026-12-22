@@ -3620,6 +3620,57 @@ TEST_F(AccessibilityTest, AriaActionsProhibitedNameRepairKeepsNamingRoot) {
                         ax::mojom::blink::StringAttribute::kDescription));
 }
 
+TEST_F(AccessibilityTest, TermNameFromContentsAllowedInWebUI) {
+  ax_context_.reset();
+  GetDocument().SetURL(KURL("chrome://test/"));
+  ax_context_ =
+      std::make_unique<AXContext>(GetDocument(), ui::kAXModeDefaultForTests);
+  SetBodyInnerHTML(R"HTML(
+    <dl>
+      <dt id="term">Status</dt>
+      <dd>Active</dd>
+    </dl>
+  )HTML");
+
+  const AXObject* term = GetAXObjectByElementId("term");
+  ASSERT_NE(nullptr, term);
+  ASSERT_EQ(ax::mojom::blink::Role::kTerm, term->RoleValue());
+
+  ax::mojom::blink::NameFrom name_from;
+  EXPECT_EQ("Status", term->GetName(name_from, nullptr, nullptr));
+  EXPECT_EQ(ax::mojom::blink::NameFrom::kContents, name_from);
+
+  ScopedAccessibilityProhibitedNamesForTest enable_prohibited_names(true);
+  EXPECT_EQ("Status", term->GetName(name_from, nullptr, nullptr));
+  EXPECT_EQ(ax::mojom::blink::NameFrom::kContents, name_from);
+}
+
+TEST_F(AccessibilityTest, TermAuthorNameStillProhibited) {
+  ScopedAccessibilityProhibitedNamesForTest enable_prohibited_names(true);
+  SetBodyInnerHTML(R"HTML(
+    <dl>
+      <dt id="term" aria-label="Custom label">Status</dt>
+      <dd>Active</dd>
+    </dl>
+  )HTML");
+
+  const AXObject* term = GetAXObjectByElementId("term");
+  ASSERT_NE(nullptr, term);
+  ASSERT_EQ(ax::mojom::blink::Role::kTerm, term->RoleValue());
+
+  ui::AXNodeData node_data;
+  {
+    ScopedFreezeAXCache freeze(GetAXObjectCache());
+    term->Serialize(&node_data, ui::kAXModeComplete);
+  }
+  EXPECT_EQ(ax::mojom::blink::NameFrom::kProhibited, node_data.GetNameFrom());
+  EXPECT_EQ(ax::mojom::blink::DescriptionFrom::kProhibitedNameRepair,
+            node_data.GetDescriptionFrom());
+  EXPECT_EQ("Custom label",
+            node_data.GetStringAttribute(
+                ax::mojom::blink::StringAttribute::kDescription));
+}
+
 TEST_F(AccessibilityTest, AriaActionsDeduplicatesTargetIds) {
   ScopedAriaActionsForTest enable_aria_actions(true);
   SetBodyInnerHTML(R"HTML(

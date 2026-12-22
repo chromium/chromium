@@ -5189,7 +5189,15 @@ String AXObject::SimplifyName(const String& str,
 
   String simplified = str.SimplifyWhiteSpace(IsHTMLSpace<UChar>);
 
-  if (GetElement() && !simplified.empty() && IsNameProhibited()) {
+  // TODO(crbug.com/350528330): Role::kTerm still computes its name from
+  // contents in SupportsNameFromContents(), even though RoleIsNameProhibited()
+  // returns true for it. Do not treat that Blink-generated kContents name as a
+  // prohibited author name until kTerm stops supporting name from contents.
+  const bool is_term_name_from_contents =
+      RoleValue() == ax::mojom::blink::Role::kTerm &&
+      name_from == ax::mojom::blink::NameFrom::kContents;
+  if (GetElement() && !simplified.empty() && IsNameProhibited() &&
+      !is_term_name_from_contents) {
     // Enforce that names cannot occur on prohibited roles in Web UI.
     static bool name_on_prohibited_role_error_shown;
     if (!name_on_prohibited_role_error_shown) {
@@ -9192,8 +9200,10 @@ bool AXObject::SupportsNameFromContents(bool recursive,
       break;
   }
 
-  // TODO(accessibility): The ARIA spec says name from: prohibited on the term
-  // role, but that breaks DumpAccessibilityTreeTest.AccessibilityAriaTerm.
+  // TODO(crbug.com/350528330): The ARIA spec says name from: prohibited on the
+  // term role, but that breaks DumpAccessibilityTreeTest.AccessibilityAriaTerm.
+  // When removing this, also remove the paired kTerm kContents bypass in
+  // SimplifyName().
   if (RoleValue() == ax::mojom::blink::Role::kTerm) {
     return true;
   }
