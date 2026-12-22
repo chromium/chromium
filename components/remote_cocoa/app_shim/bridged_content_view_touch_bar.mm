@@ -2,6 +2,11 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
+
+#include <string>
+
 #include "base/strings/sys_string_conversions.h"
 #import "components/remote_cocoa/app_shim/bridged_content_view.h"
 #import "components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h"
@@ -46,9 +51,7 @@ NSString* const kTouchBarCancelId = @"com.google.chrome-CANCEL";
     }
     if ([items count] == 0)
       return nil;
-    return [NSClassFromString(@"NSGroupTouchBarItem")
-        groupItemWithIdentifier:identifier
-                          items:items];
+    return [NSGroupTouchBarItem groupItemWithIdentifier:identifier items:items];
   }
 
   ui::mojom::DialogButton type = ui::mojom::DialogButton::kNone;
@@ -68,8 +71,8 @@ NSString* const kTouchBarCancelId = @"com.google.chrome-CANCEL";
   if (!buttonExists)
     return nil;
 
-  NSCustomTouchBarItem* item = [[NSClassFromString(@"NSCustomTouchBarItem")
-      alloc] initWithIdentifier:identifier];
+  NSCustomTouchBarItem* item =
+      [[NSCustomTouchBarItem alloc] initWithIdentifier:identifier];
   NSButton* button =
       [NSButton buttonWithTitle:base::SysUTF16ToNSString(buttonLabel)
                          target:self
