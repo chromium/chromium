@@ -527,6 +527,56 @@ IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
   Wait(base::Milliseconds(500));
   EXPECT_TRUE(flyout.IsShowing());
 }
+
+IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,
+                       DelayedHoverSkipsShiftedButtonAndOpensStationaryButton) {
+  AgentService* service =
+      AgentServiceFactory::GetForProfile(browser()->GetProfile());
+  ASSERT_TRUE(service);
+  Agent agent_a(kExtensionId);
+  agent_a.title = u"Test Agent A";
+  agent_a.icon = Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({agent_a});
+  views::test::RunScheduledLayout(browser_view());
+
+  PrefService* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetInteger(
+      prefs::kAgentsHoverBehavior,
+      static_cast<int>(prefs::HoverBehavior::kOpenFlyoutNotPersistent));
+  prefs->SetInteger(prefs::kAgentsHoverDelayMs, 500);
+
+  AgentToolbarButtonsContainer* buttons_container = container();
+  ASSERT_TRUE(buttons_container);
+  AgentToolbarButton* button_a = GetAgentButtons(buttons_container)[0];
+  const gfx::Point hover_point = button_a->GetBoundsInScreen().CenterPoint();
+  ASSERT_NO_FATAL_FAILURE(MovePointerToHover(button_a));
+  ASSERT_TRUE(button_a->IsShowFlyoutTimerRunningForTesting());
+
+  // Appending B in the default right-of-omnibox layout shifts A left out from
+  // under the stationary cursor; expiring the timer must not open A's flyout.
+  Agent agent_b(kSecondExtensionId);
+  agent_b.title = u"Test Agent B";
+  agent_b.icon = Agent::GetPlaceholderIcon();
+  service->SetAgentsForTesting({agent_a, agent_b});
+  views::test::RunScheduledLayout(browser_view());
+  ASSERT_FALSE(button_a->GetBoundsInScreen().Contains(hover_point));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return !button_a->IsShowFlyoutTimerRunningForTesting(); }));
+  AgentFlyoutBubbleController& flyout = buttons_container->flyout_for_testing();
+  EXPECT_FALSE(flyout.IsShowingFor(
+      AgentFlyoutBubbleController::Target::ForAgent(kExtensionId)));
+
+  // Hovering a stationary button with a positive delay still opens its flyout.
+  prefs->SetInteger(prefs::kAgentsHoverDelayMs, 50);
+  AgentToolbarButton* button_b = GetAgentButtons(buttons_container)[1];
+  ASSERT_NO_FATAL_FAILURE(MovePointerToHover(button_b));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    views::Widget* widget = GetBubbleWidget(flyout);
+    return flyout.IsShowingFor(AgentFlyoutBubbleController::Target::ForAgent(
+               kSecondExtensionId)) &&
+           widget && widget->IsVisible();
+  }));
+}
 #endif  // !BUILDFLAG(IS_MAC)
 
 IN_PROC_BROWSER_TEST_F(AgentFlyoutBubbleControllerInteractiveTest,

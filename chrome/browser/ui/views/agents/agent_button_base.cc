@@ -489,7 +489,7 @@ void AgentButtonBase::HandleMouseEntered() {
     return;
   }
   show_flyout_timer_.Start(FROM_HERE, delay, this,
-                           &AgentButtonBase::ShowFlyoutForHover);
+                           &AgentButtonBase::OnHoverTimerFired);
 }
 
 void AgentButtonBase::HandleMouseExited() {
@@ -553,6 +553,16 @@ void AgentButtonBase::HandleButtonPressed(const ui::Event& event) {
 const PrefService* AgentButtonBase::GetPrefs() const {
   Profile* profile = browser_ ? browser_->GetProfile() : nullptr;
   return profile ? profile->GetPrefs() : nullptr;
+}
+
+void AgentButtonBase::OnHoverTimerFired() {
+  // The button may have shifted out from under a still cursor during layout
+  // (e.g. when a sibling agent is added or removed) without Views sending a
+  // mouse-exit event.
+  if (!GetLabelButton()->IsMouseHovered()) {
+    return;
+  }
+  ShowFlyoutForHover();
 }
 
 void AgentButtonBase::ShowFlyoutForHover() {

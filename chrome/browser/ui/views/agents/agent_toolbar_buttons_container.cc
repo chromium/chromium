@@ -5,11 +5,15 @@
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
+#include "base/containers/flat_map.h"
+#include "base/containers/flat_set.h"
 #include "base/functional/bind.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_service.h"
@@ -82,6 +86,7 @@ AgentToolbarButtonsContainer::AgentToolbarButtonsContainer(
 }
 
 AgentToolbarButtonsContainer::~AgentToolbarButtonsContainer() {
+  agent_service_observation_.Reset();
   // Clear the raw pointers before destroying the buttons, since the agent
   // buttons refer to this container.
   buttons_.clear();
@@ -242,31 +247,71 @@ void AgentToolbarButtonsContainer::UpdateButtons() {
     UpdateNotificationCenterButton();
     return;
   }
-  // The flyout may be anchored to a button that is about to be removed. The
-  // all-agents flyout is anchored to the notification center button, which
-  // stays.
-  if (!flyout_.IsShowingFor(AgentFlyoutBubbleController::Target::AllAgents())) {
-    CloseFlyout();
+  const auto active_ids = base::MakeFlatSet<extensions::ExtensionId>(
+      agents, {}, &Agent::extension_id);
+  CHECK_EQ(active_ids.size(), agents.size());
+
+  auto existing_buttons =
+      base::MakeFlatMap<extensions::ExtensionId, AgentButtonBase*>(
+          buttons_, {}, [](AgentButtonBase* button) {
+            return std::make_pair(button->extension_id(), button);
+          });
+  // Drop only removed buttons before teardown so surviving buttons remain
+  // visible to synchronous observers while `raw_ptr` entries never dangle.
+  std::erase_if(buttons_, [&](const AgentButtonBase* button) {
+    return !active_ids.contains(button->extension_id());
+  });
+
+  for (auto it = existing_buttons.begin(); it != existing_buttons.end();) {
+    if (active_ids.contains(it->first)) {
+      ++it;
+      continue;
+    }
+    const extensions::ExtensionId removed_id = it->first;
+    AgentButtonBase* button = it->second;
+    it = existing_buttons.erase(it);
+    button->CancelPendingFlyout();
+    // Close only the removed agent's flyout here so surviving buttons keep
+    // their hover timers; UpdateNotificationCenterButton() handles the
+    // all-agents flyout separately.
+    if (flyout_.IsShowingFor(
+            AgentFlyoutBubbleController::Target::ForAgent(removed_id))) {
+      flyout_.Close();
+    }
+    RemoveChildViewT(button->GetLabelButton());
   }
-  // Remove only the agent buttons, so that the notification center button
-  // stays.
-  for (raw_ptr<AgentButtonBase>& button : std::exchange(buttons_, {})) {
-    RemoveChildViewT(button.ExtractAsDangling()->GetLabelButton());
-  }
-  for (const Agent& agent : agents) {
-    if (style_ == Style::kTabStrip) {
-      auto* button = AddChildView(
-          std::make_unique<AgentTabStripButton>(browser_, agent, *this));
+
+  const size_t child_index_offset =
+      notification_center_button_edge_ == NotificationCenterButtonEdge::kLeading
+          ? 1u
+          : 0u;
+  std::vector<raw_ptr<AgentButtonBase>> new_buttons;
+  new_buttons.reserve(agents.size());
+  for (size_t i = 0; i < agents.size(); ++i) {
+    const Agent& agent = agents[i];
+    const size_t child_index = i + child_index_offset;
+    if (auto it = existing_buttons.find(agent.extension_id);
+        it != existing_buttons.end()) {
+      AgentButtonBase* button = it->second;
+      button->UpdateFromAgent(agent);
+      ReorderChildView(button->GetLabelButton(), child_index);
+      new_buttons.push_back(button);
+    } else if (style_ == Style::kTabStrip) {
+      auto* button = AddChildViewAt(
+          std::make_unique<AgentTabStripButton>(browser_, agent, *this),
+          child_index);
       if (!button_border_insets_.IsEmpty()) {
         button->UpdateButtonBorder(button_border_insets_);
       }
-      buttons_.push_back(button);
+      new_buttons.push_back(button);
     } else {
-      auto* button = AddChildView(
-          std::make_unique<AgentToolbarButton>(browser_, agent, *this));
-      buttons_.push_back(button);
+      auto* button = AddChildViewAt(
+          std::make_unique<AgentToolbarButton>(browser_, agent, *this),
+          child_index);
+      new_buttons.push_back(button);
     }
   }
+  buttons_ = std::move(new_buttons);
   UpdateNotificationCenterButtonPosition();
   UpdateNotificationCenterButton();
   UpdateVisibility();

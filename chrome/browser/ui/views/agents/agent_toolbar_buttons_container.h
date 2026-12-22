@@ -142,8 +142,9 @@ class AgentToolbarButtonsContainer : public views::View,
   // AgentService::Observer:
   void OnAgentsChanged() override;
 
-  // Recreates the buttons if the set of agents changed, and otherwise updates
-  // them in place so that an open flyout isn't disturbed.
+  // Reconciles child buttons with `agent_service_->agents()` in place, keeping
+  // surviving buttons intact while closing a single-agent flyout only when its
+  // owning agent is removed.
   void UpdateButtons();
 
   // Applies `active_side_panel_extension_id_` to all current buttons.

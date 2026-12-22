@@ -72,6 +72,7 @@ using ::testing::_;
 
 constexpr char kExtensionIdA[] = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
 constexpr char kExtensionIdB[] = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+constexpr char kExtensionIdC[] = "cccccccccccccccccccccccccccccccc";
 
 class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
  protected:
@@ -582,8 +583,8 @@ TEST_F(AgentToolbarButtonsContainerTest, ActiveSidePanelSurvivesButtonRebuild) {
   container->SetActiveSidePanelExtensionId(kExtensionIdB);
   ASSERT_TRUE(GetButton(container, 1)->is_side_panel_active());
 
-  // Removing Agent A forces UpdateButtons() to rebuild child views; Agent B
-  // must retain its active side panel highlight.
+  // Removing Agent A updates buttons in place; Agent B must retain its active
+  // side panel highlight.
   std::vector<Agent> agents;
   agents.emplace_back(kExtensionIdB);
   agents.back().title = u"Agent B";
@@ -1270,6 +1271,108 @@ TEST_F(AgentToolbarButtonsContainerTest,
     }
   }
   EXPECT_GT(sibling_layer_count, 0);
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PreservesSurvivingButtonsOnAddAndRemove) {
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  AgentNotificationCenterToolbarButton* notification_center =
+      GetNotificationCenterButton(container);
+  std::vector<AgentToolbarButton*> initial = GetButtons(container);
+  ASSERT_EQ(2u, initial.size());
+  AgentToolbarButton* original_a = initial[0];
+  AgentToolbarButton* original_b = initial[1];
+
+  std::vector<Agent> updated = service_->agents();
+  Agent agent_c(kExtensionIdC);
+  agent_c.title = u"Agent C";
+  updated.push_back(std::move(agent_c));
+  service_->SetAgentsForTesting(std::move(updated));
+
+  std::vector<AgentToolbarButton*> after_add = GetButtons(container);
+  ASSERT_EQ(3u, after_add.size());
+  EXPECT_EQ(original_a, after_add[0]);
+  EXPECT_EQ(original_b, after_add[1]);
+  AgentToolbarButton* original_c = after_add[2];
+  EXPECT_EQ(kExtensionIdC, original_c->extension_id());
+  EXPECT_EQ(u"Agent C", original_c->GetTooltipText());
+  EXPECT_EQ(notification_center, container->children().front());
+
+  updated = service_->agents();
+  std::erase_if(updated, [](const Agent& agent) {
+    return agent.extension_id == kExtensionIdB;
+  });
+  updated[0].title = u"Agent A Updated";
+  service_->SetAgentsForTesting(std::move(updated));
+
+  std::vector<AgentToolbarButton*> after_remove = GetButtons(container);
+  ASSERT_EQ(2u, after_remove.size());
+  EXPECT_EQ(original_a, after_remove[0]);
+  EXPECT_EQ(original_c, after_remove[1]);
+  EXPECT_EQ(u"Agent A Updated", original_a->GetTooltipText());
+
+  // Inserting before an existing agent places it at the sorted index while
+  // keeping the notification center button on the configured edge.
+  using Edge = AgentToolbarButtonsContainer::NotificationCenterButtonEdge;
+  for (const Edge edge : {Edge::kLeading, Edge::kTrailing}) {
+    container->SetNotificationCenterButtonEdge(edge);
+    updated = service_->agents();
+    Agent agent_b(kExtensionIdB);
+    agent_b.title = u"Agent B";
+    updated.push_back(std::move(agent_b));
+    service_->SetAgentsForTesting(std::move(updated));
+
+    std::vector<AgentToolbarButton*> after_insert = GetButtons(container);
+    ASSERT_EQ(3u, after_insert.size());
+    EXPECT_EQ(original_a, after_insert[0]);
+    EXPECT_EQ(kExtensionIdB, after_insert[1]->extension_id());
+    EXPECT_EQ(original_c, after_insert[2]);
+    EXPECT_EQ(notification_center, edge == Edge::kLeading
+                                       ? container->children().front()
+                                       : container->children().back());
+
+    updated = service_->agents();
+    std::erase_if(updated, [](const Agent& agent) {
+      return agent.extension_id == kExtensionIdB;
+    });
+    service_->SetAgentsForTesting(std::move(updated));
+  }
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       PreservesSurvivingHoverTimerOnAddAndRemove) {
+  profile_->GetPrefs()->SetInteger(
+      prefs::kAgentsHoverBehavior,
+      static_cast<int>(prefs::HoverBehavior::kOpenFlyoutNotPersistent));
+  profile_->GetPrefs()->SetInteger(prefs::kAgentsHoverDelayMs, 300);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  if (!widget_->IsActive()) {
+    GTEST_SKIP() << "The test widget isn't active on this platform.";
+  }
+
+  AgentToolbarButton* button_a = GetButtons(container)[0];
+  button_a->OnMouseEntered(ui::MouseEvent(ui::EventType::kMouseEntered,
+                                          gfx::Point(), gfx::Point(),
+                                          ui::EventTimeForNow(), 0, 0));
+  ASSERT_TRUE(button_a->IsShowFlyoutTimerRunningForTesting());
+
+  std::vector<Agent> updated = service_->agents();
+  updated.emplace_back(kExtensionIdC).title = u"Agent C";
+  service_->SetAgentsForTesting(std::move(updated));
+  ASSERT_EQ(3u, GetButtons(container).size());
+  AgentToolbarButton* surviving_a = GetButtons(container)[0];
+  ASSERT_EQ(button_a, surviving_a);
+  EXPECT_TRUE(surviving_a->IsShowFlyoutTimerRunningForTesting());
+
+  updated = service_->agents();
+  std::erase_if(updated, [](const Agent& agent) {
+    return agent.extension_id == kExtensionIdB;
+  });
+  service_->SetAgentsForTesting(std::move(updated));
+  ASSERT_EQ(2u, GetButtons(container).size());
+  surviving_a = GetButtons(container)[0];
+  ASSERT_EQ(button_a, surviving_a);
+  EXPECT_TRUE(surviving_a->IsShowFlyoutTimerRunningForTesting());
 }
 
 }  // namespace

@@ -938,6 +938,44 @@ IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
 }
 
 IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
+                       UnrelatedAgentChangesKeepFlyoutOpen) {
+  using Target = agents::AgentFlyoutBubbleController::Target;
+
+  SetTwoAgents();
+  agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());
+  ASSERT_TRUE(container);
+  std::vector<agents::AgentToolbarButton*> initial =
+      GetAgentToolbarButtons(container);
+  ASSERT_EQ(2u, initial.size());
+  agents::AgentToolbarButton* button_b = initial[1];
+  container->ShowFlyout(button_b);
+  ASSERT_TRUE(container->flyout_for_testing().IsShowingFor(
+      Target::ForAgent(kAgentIdB)));
+
+  // Removing A shifts B from index 1 to 0 while keeping B's flyout open.
+  std::vector<agents::Agent> only_b;
+  only_b.push_back(MakeAgent(kAgentIdB, u"Agent B"));
+  agent_service()->SetAgentsForTesting(std::move(only_b));
+  views::test::RunScheduledLayout(
+      BrowserView::GetBrowserViewForBrowser(browser()));
+  std::vector<agents::AgentToolbarButton*> after_remove =
+      GetAgentToolbarButtons(container);
+  ASSERT_EQ(1u, after_remove.size());
+  EXPECT_EQ(button_b, after_remove[0]);
+  EXPECT_TRUE(container->flyout_for_testing().IsShowingFor(
+      Target::ForAgent(kAgentIdB)));
+
+  // Re-adding A shifts B back to index 1 while keeping B's flyout open.
+  SetTwoAgents();
+  std::vector<agents::AgentToolbarButton*> after_add =
+      GetAgentToolbarButtons(container);
+  ASSERT_EQ(2u, after_add.size());
+  EXPECT_EQ(button_b, after_add[1]);
+  EXPECT_TRUE(container->flyout_for_testing().IsShowingFor(
+      Target::ForAgent(kAgentIdB)));
+}
+
+IN_PROC_BROWSER_TEST_F(ToolbarViewAgentsTest,
                        UpdatingAnAgentKeepsTheFlyoutOpen) {
   SetTwoAgents();
   agents::AgentToolbarButtonsContainer* container = GetAgentButtons(browser());

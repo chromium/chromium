@@ -109,6 +109,7 @@ class AgentButtonBase {
   class StatusOverlayView;
 
   const PrefService* GetPrefs() const;
+  void OnHoverTimerFired();
   void ShowFlyoutForHover();
 
   const raw_ptr<BrowserWindowInterface> browser_;
