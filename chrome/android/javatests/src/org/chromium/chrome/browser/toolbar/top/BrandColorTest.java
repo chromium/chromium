@@ -7,7 +7,6 @@ package org.chromium.chrome.browser.toolbar.top;
 import static org.junit.Assert.assertEquals;
 
 import android.graphics.Color;
-import android.os.Build;
 import android.text.TextUtils;
 
 import androidx.test.filters.SmallTest;
@@ -24,7 +23,6 @@ import org.chromium.base.task.TaskTraits;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisableIf;
 import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
@@ -44,10 +42,6 @@ import org.chromium.ui.base.DeviceFormFactor;
 
 /** Contains tests for the brand color feature. */
 @RunWith(ChromeJUnit4ClassRunner.class)
-// TODO(crbug.com/428281587): Do not read color from system window bars on B+.
-@DisableIf.Build(
-        sdk_is_greater_than = Build.VERSION_CODES.VANILLA_ICE_CREAM,
-        message = "crbug.com/428281587")
 @Batch(Batch.PER_CLASS)
 public class BrandColorTest {
     @Rule
