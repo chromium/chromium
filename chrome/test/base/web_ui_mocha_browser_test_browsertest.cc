@@ -16,7 +16,9 @@
 #include "base/logging.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_run_loop_timeout.h"
 #include "base/threading/thread_restrictions.h"
+#include "base/time/time.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/chrome_test_utils.h"
 #include "chrome/test/base/test_switches.h"
@@ -38,15 +40,13 @@ IN_PROC_BROWSER_TEST_F(WebUIMochaUnitTest, CanonicalizeTestName) {
 IN_PROC_BROWSER_TEST_F(WebUIMochaUnitTest, ProcessMessagesFromJsTest) {
   auto* web_contents = chrome_test_utils::GetActiveWebContents(this);
 
-  bool success;
+  webui::JsTestStatus status = webui::JsTestStatus::kFailure;
   std::vector<SubTestResult> results;
   base::RunLoop run_loop;
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE, base::BindLambdaForTesting([&]() {
-        std::tuple<bool, std::vector<SubTestResult>> t =
+        std::tie(status, results) =
             webui::ProcessMessagesFromJsTest(web_contents);
-        success = std::get<0>(t);
-        results = std::move(std::get<1>(t));
         run_loop.Quit();
       }));
 
@@ -64,10 +64,29 @@ IN_PROC_BROWSER_TEST_F(WebUIMochaUnitTest, ProcessMessagesFromJsTest) {
   )"));
 
   run_loop.Run();
-  EXPECT_EQ(success, true);
+  EXPECT_EQ(status, webui::JsTestStatus::kSuccess);
   EXPECT_EQ(results.size(), 2ul);
   EXPECT_EQ(results[0].name, "test1");
   EXPECT_EQ(results[1].name, "test2");
+}
+
+// Test that ProcessMessagesFromJsTest returns kAborted cleanly instead of
+// hitting NOTREACHED when waiting for messages times out.
+IN_PROC_BROWSER_TEST_F(WebUIMochaUnitTest, ProcessMessagesFromJsTestTimeout) {
+  auto* web_contents = chrome_test_utils::GetActiveWebContents(this);
+  webui::JsTestStatus status = webui::JsTestStatus::kSuccess;
+  std::vector<SubTestResult> results;
+
+  // Suppress stack trace symbolization for the expected timeout failure.
+  base::debug::OverrideStackTraceOutputForTesting suppress_stacks(
+      base::debug::OverrideStackTraceOutputForTesting::Mode::kSuppressOutput);
+  base::test::ScopedRunLoopTimeout timeout(FROM_HERE, base::Milliseconds(10));
+  EXPECT_NONFATAL_FAILURE(std::tie(status, results) =
+                              webui::ProcessMessagesFromJsTest(web_contents),
+                          "RunLoop::Run() timed out.");
+
+  EXPECT_EQ(status, webui::JsTestStatus::kAborted);
+  EXPECT_TRUE(results.empty());
 }
 
 // Test that code coverage metrics are reported from WebUIMochaBrowserTest

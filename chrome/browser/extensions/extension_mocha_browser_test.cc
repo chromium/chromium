@@ -172,7 +172,7 @@ testing::AssertionResult ExtensionMochaBrowserTest::RunMochaTestsInFrame(
   }
 
   // Wait for and process messages from the Mocha reporter.
-  auto [success, sub_test_results] = webui::ProcessMessagesFromJsTest(
+  auto [status, sub_test_results] = webui::ProcessMessagesFromJsTest(
       content::WebContents::FromRenderFrameHost(frame));
 
   // Report each Mocha test, passing or failing, so that it shows up in test
@@ -185,15 +185,25 @@ testing::AssertionResult ExtensionMochaBrowserTest::RunMochaTestsInFrame(
     }
   }
 
-  if (success) {
-    return testing::AssertionSuccess();
-  }
-
-  std::string message = base::StrCat({"Mocha tests in ", module_path,
-                                      " failed, triggered by '", trigger, "'"});
-  if (sub_test_results.empty()) {
-    base::StrAppend(&message, {": No Mocha tests ran. Check that the trigger "
-                               "selects at least one test."});
+  std::string message;
+  switch (status) {
+    case webui::JsTestStatus::kSuccess:
+      return testing::AssertionSuccess();
+    case webui::JsTestStatus::kFailure:
+      message = base::StrCat({"Mocha tests in ", module_path,
+                              " failed, triggered by '", trigger, "'"});
+      if (sub_test_results.empty()) {
+        base::StrAppend(&message,
+                        {": No Mocha tests ran. Check that the trigger "
+                         "selects at least one test."});
+      }
+      break;
+    case webui::JsTestStatus::kAborted:
+      message =
+          base::StrCat({"Stopped waiting for messages from Mocha tests in ",
+                        module_path, ", triggered by '", trigger,
+                        "' (test timed out or renderer crashed)"});
+      break;
   }
   for (const SubTestResult& sub_test_result : sub_test_results) {
     if (sub_test_result.failure_reason.has_value()) {

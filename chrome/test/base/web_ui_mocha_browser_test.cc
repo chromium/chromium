@@ -9,7 +9,7 @@
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/json/json_reader.h"
-#include "base/notreached.h"
+#include "base/logging.h"
 #include "base/path_service.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_util.h"
@@ -69,16 +69,16 @@ void CanonicalizeTestName(std::string* test_name) {
       '_');
 }
 
-std::tuple<bool, std::vector<SubTestResult>> ProcessMessagesFromJsTest(
+std::tuple<JsTestStatus, std::vector<SubTestResult>> ProcessMessagesFromJsTest(
     content::WebContents* web_contents) {
   content::DOMMessageQueue message_queue(web_contents);
   std::vector<SubTestResult> results;
   std::string message;
   while (message_queue.WaitForMessage(&message)) {
     if (message == "\"SUCCESS\"") {
-      return std::make_tuple(true, results);
+      return std::make_tuple(JsTestStatus::kSuccess, std::move(results));
     } else if (message == "\"FAILURE\"") {
-      return std::make_tuple(false, results);
+      return std::make_tuple(JsTestStatus::kFailure, std::move(results));
     }
 
     std::optional<base::Value> msg =
@@ -102,7 +102,10 @@ std::tuple<bool, std::vector<SubTestResult>> ProcessMessagesFromJsTest(
 
     results.push_back(std::move(sub_test_result));
   }
-  NOTREACHED();
+  LOG(ERROR) << "Stopped waiting for messages from JS test before receiving "
+                "\"SUCCESS\" or \"FAILURE\" (test timed out or renderer "
+                "crashed).";
+  return std::make_tuple(JsTestStatus::kAborted, std::move(results));
 }
 
 testing::AssertionResult ReportSubTestResults(
@@ -307,7 +310,7 @@ testing::AssertionResult WebUIMochaBrowserTest::RunTestImpl(
   }
 
   // Receive messages from JS.
-  auto [success, sub_test_results] =
+  auto [status, sub_test_results] =
       webui::ProcessMessagesFromJsTest(web_contents);
 
   // Report individual JS test results if reporting is enabled.
@@ -332,14 +335,23 @@ testing::AssertionResult WebUIMochaBrowserTest::RunTestImpl(
   }
 #endif
 
-  if (!success) {
-    testing::Message msg;
-    msg << "Mocha test failures detected in file: " << file
-        << ", triggered by '" << trigger << "'";
-    return testing::AssertionFailure(msg);
+  switch (status) {
+    case webui::JsTestStatus::kSuccess:
+      return testing::AssertionSuccess();
+    case webui::JsTestStatus::kFailure: {
+      testing::Message msg;
+      msg << "Mocha test failures detected in file: " << file
+          << ", triggered by '" << trigger << "'";
+      return testing::AssertionFailure(msg);
+    }
+    case webui::JsTestStatus::kAborted: {
+      testing::Message msg;
+      msg << "Stopped waiting for messages from Mocha test in file: " << file
+          << ", triggered by '" << trigger
+          << "' (test timed out or renderer crashed)";
+      return testing::AssertionFailure(msg);
+    }
   }
-
-  return testing::AssertionSuccess();
 }
 
 void WebUIMochaBrowserTest::RunTestWithoutTestLoader(
