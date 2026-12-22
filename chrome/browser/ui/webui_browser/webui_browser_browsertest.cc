@@ -1442,3 +1442,72 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
   web_view->SetWebContents(nullptr);
   host_view->RemoveChildViewT(web_view);
 }
+
+IN_PROC_BROWSER_TEST_F(WebUIBrowserTest,
+                       OmniboxUnboundedRespectsWindowCompositing) {
+  auto* window = WebUIBrowserWindow::FromBrowser(browser());
+  ASSERT_TRUE(window);
+
+  content::WebContents* ui_web_contents =
+      window->GetWebUIBrowserUI()->web_ui()->GetWebContents();
+  ASSERT_TRUE(ui_web_contents);
+  ASSERT_TRUE(content::WaitForLoadStop(ui_web_contents));
+
+  ASSERT_TRUE(
+      EvalJs(ui_web_contents, "'showUnboundedElement' in HTMLElement.prototype")
+          .ExtractBool());
+
+  const bool compositing_supported =
+      views::Widget::IsWindowCompositingSupported();
+  EXPECT_EQ(compositing_supported,
+            EvalJs(ui_web_contents, R"(
+              (async () => {
+                const {loadTimeData} =
+                    await import('chrome://resources/js/load_time_data.js');
+                return loadTimeData.getBoolean('windowCompositingSupported');
+              })()
+            )")
+                .ExtractBool());
+
+  const bool has_unbounded_attr =
+      EvalJs(ui_web_contents, R"(
+        (async () => {
+          await customElements.whenDefined('webui-browser-app');
+          await customElements.whenDefined('webui-browser-searchbox');
+          const app = document.querySelector('webui-browser-app');
+          await app.updateComplete;
+          const searchbox =
+              app.shadowRoot.querySelector('webui-browser-searchbox');
+          await searchbox.updateComplete;
+          const inputWrapper =
+              searchbox.shadowRoot.querySelector('#inputWrapper');
+          return inputWrapper.hasAttribute('unbounded');
+        })()
+      )")
+          .ExtractBool();
+  EXPECT_EQ(compositing_supported, has_unbounded_attr);
+
+  const auto check_override = [&](bool window_compositing) {
+    return EvalJs(ui_web_contents, content::JsReplace(R"(
+      (async () => {
+        const {loadTimeData} =
+            await import('chrome://resources/js/load_time_data.js');
+        const original = loadTimeData.getBoolean('windowCompositingSupported');
+        loadTimeData.overrideValues({windowCompositingSupported: $1});
+        const searchbox = document.createElement('webui-browser-searchbox');
+        try {
+          document.body.appendChild(searchbox);
+          await searchbox.updateComplete;
+          return searchbox.shadowRoot.querySelector('#inputWrapper')
+              .hasAttribute('unbounded');
+        } finally {
+          searchbox.remove();
+          loadTimeData.overrideValues({windowCompositingSupported: original});
+        }
+      })()
+    )", window_compositing))
+        .ExtractBool();
+  };
+  EXPECT_FALSE(check_override(false));
+  EXPECT_TRUE(check_override(true));
+}

@@ -53,6 +53,7 @@
 #include "services/network/public/mojom/content_security_policy.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/widget/widget.h"
 #include "ui/webui/tracked_element/tracked_element_handler.h"
 #include "ui/webui/tracked_element/tracked_element_handler_document_singleton.h"
 #include "ui/webui/webui_util.h"
@@ -144,6 +145,11 @@ WebUIBrowserUI::WebUIBrowserUI(content::WebUI* web_ui)
     source->OverrideContentSecurityPolicy(
         network::mojom::CSPDirectiveName::ObjectSrc, "object-src 'self';");
   }
+
+  // Used by chrome://webui-browser to check whether transparent OS popups
+  // (e.g. unbounded elements) can composite cleanly.
+  source->AddBoolean("windowCompositingSupported",
+                     views::Widget::IsWindowCompositingSupported());
 
   // TODO(crbug.com/445510209): Uncomment after installing WebUIOmniboxHandler.
   // source->AddBoolean("reportMetrics", true);

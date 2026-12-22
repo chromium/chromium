@@ -41,10 +41,17 @@ interface UnboundedElement extends HTMLElement {
 }
 
 /**
- * @return Whether the Unbounded Element API is available in this context.
+ * @return Whether the Unbounded Element API is available and usable in this
+ *     context. Unbounded elements render in a separate transparent OS window,
+ *     which requires window compositing; without it (e.g. uncomposited X11),
+ *     the shadow and border-radius margins render as an opaque frame-colored
+ *     box.
+ *     TODO(crbug.com/560662884): Re-enable if unbounded elements gain a
+ *     compositing fallback.
  */
 function isUnboundedSupported(): boolean {
-  return 'showUnboundedElement' in HTMLElement.prototype;
+  return 'showUnboundedElement' in HTMLElement.prototype &&
+      loadTimeData.getBoolean('windowCompositingSupported');
 }
 
 const WebuiBrowserSearchboxElementBase = SearchboxMixin(
