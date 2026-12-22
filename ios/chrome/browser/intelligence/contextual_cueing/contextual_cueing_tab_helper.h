@@ -166,8 +166,8 @@ class ContextualCueingTabHelper
 
   // Records that a contextual cue went away without the user interacting with
   // it (e.g. its infobar banner timed out, or its omnibox chip collapsed or
-  // was hidden). This counts as a dismissal for frequency capping, but is not
-  // recorded as a dismissal interaction.
+  // was hidden). Ends the presentation without notifying the cap tracker of an
+  // explicit dismissal or recording a dismissal interaction.
   void RecordCueTimedOut();
 
   // Records that a contextual cue was clicked by the user.
@@ -175,16 +175,19 @@ class ContextualCueingTabHelper
 
   // Records that the user opened the contextual cue settings sheet from the
   // cue. The cue goes away before the sheet opens, so this ends the cue
-  // presentation the same way as `RecordCueTimedOut()`. Only the metrics state
-  // of the presentation is kept, so that what the user does in the sheet can be
-  // recorded as the interaction of that presentation.
+  // presentation the same way as `RecordCueTimedOut()`. Presentation metadata
+  // is kept so that what the user does in the sheet can be attributed to that
+  // presentation (metrics, and cap-tracker dismissal if the sheet is
+  // dismissed).
   void RecordCueSettingsSheetOpened();
 
   // Records how the user left the contextual cue settings sheet ("Edit prompt",
   // "Manage suggestions", or dismissing the sheet) as the interaction of the
-  // cue presentation the sheet was opened from. These only record metrics, at
-  // most once per sheet. No-op if `RecordCueSettingsSheetOpened()` did not end
-  // a cue presentation.
+  // cue presentation the sheet was opened from, at most once per sheet. No-op
+  // if `RecordCueSettingsSheetOpened()` did not end a cue presentation.
+  // `RecordCueEditPrompt()` and `RecordCueSuggestionsSettings()` only record
+  // metrics; `RecordCueSettingsSheetDismissed()` also notifies the cap tracker
+  // of a dismissal for anchored messages.
   void RecordCueEditPrompt();
   void RecordCueSuggestionsSettings();
   void RecordCueSettingsSheetDismissed();
@@ -352,13 +355,18 @@ class ContextualCueingTabHelper
   // presentation.
   void LogCueClickedToPrivateInsights();
 
+  // Notifies the cap tracker of an explicit dismissal when `state` describes an
+  // anchored message.
+  void RecordCapTrackerDismissal(const ShownCueMetricsState& state);
+
   // Consumes `shown_cue_metrics_state_` and records `interaction` metrics at
   // most once per presentation. No-op if no cue presentation is active.
   void RecordTerminalCueInteraction(ContextualCueingInteraction interaction);
 
-  // Ends the active cue presentation as dismissed, notifying the cap tracker.
-  // Records the dismissal interaction only if `record_interaction` is true.
-  void EndCuePresentationAsDismissed(bool record_interaction);
+  // Ends the active cue presentation by clearing presentation metrics state
+  // (when `cue_` is still active), clearing the Private Insights snapshot, and
+  // dismissing the FET promo.
+  void EndCuePresentation();
 
   // Consumes `settings_sheet_metrics_state_` and records `interaction` for
   // the cue presentation the settings sheet was opened from.
