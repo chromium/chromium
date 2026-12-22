@@ -18,7 +18,6 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/memory/sanitized_object.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
@@ -89,9 +88,6 @@ class NET_EXPORT_PRIVATE TransportClientSocketPool
   };
 
   class NET_EXPORT_PRIVATE Request {
-    // TODO(crbug.com/422046500): Remove this macro once the bug gets fixed.
-    SANITIZED_OBJECT();
-
    public:
     // If |proxy_auth_callback| is null, proxy auth challenges will
     // result in an error.

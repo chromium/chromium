@@ -10,7 +10,6 @@
 
 #include "base/containers/circular_deque.h"
 #include "base/memory/raw_ptr.h"
-#include "base/memory/sanitized_object.h"
 #include "base/memory/weak_ptr.h"
 #include "net/base/io_buffer.h"
 #include "net/base/net_export.h"
@@ -32,10 +31,6 @@ const int kQuicYieldAfterPacketsRead = 32;
 const int kQuicYieldAfterDurationMilliseconds = 2;
 
 class NET_EXPORT_PRIVATE QuicChromiumPacketReader {
-  // TODO(crbug.com/422045782): Remove this macro once we identified the cause
-  // of the bug.
-  SANITIZED_OBJECT();
-
  public:
   class NET_EXPORT_PRIVATE Visitor {
    public:
