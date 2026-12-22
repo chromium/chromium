@@ -206,7 +206,7 @@ export class SearchboxMatchElement extends CrLitElement {
   accessor sideType: SideType = SideType.kDefaultPrimary;
   accessor showThumbnail: boolean = false;
   accessor showEllipsis: boolean = false;
-  accessor virtualFocusEnabled: boolean = false;
+  accessor virtualFocusEnabled: boolean = true;
   accessor resultSequenceId: number = 0;
   private accessor secondaryTextIsUrl_: boolean = false;
   private accessor isTopChromeSearchbox_: boolean =
