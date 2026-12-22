@@ -1535,11 +1535,13 @@ RenderProcessHostImpl::IOThreadHostImpl::IOThreadHostImpl(
     ChildProcessId render_process_id,
     base::WeakPtr<RenderProcessHostImpl> weak_host,
     std::unique_ptr<service_manager::BinderRegistry> binders,
-    mojo::PendingReceiver<mojom::ChildProcessHost> host_receiver)
+    mojo::PendingReceiver<mojom::ChildProcessHost> host_receiver,
+    bool is_off_the_record)
     : render_process_id_(render_process_id),
       weak_host_(std::move(weak_host)),
       binders_(std::move(binders)),
-      receiver_(this, std::move(host_receiver)) {}
+      receiver_(this, std::move(host_receiver)),
+      is_off_the_record_(is_off_the_record) {}
 
 RenderProcessHostImpl::IOThreadHostImpl::~IOThreadHostImpl() = default;
 

@@ -1052,7 +1052,8 @@ class CONTENT_EXPORT RenderProcessHostImpl
         ChildProcessId render_process_id,
         base::WeakPtr<RenderProcessHostImpl> weak_host,
         std::unique_ptr<service_manager::BinderRegistry> binders,
-        mojo::PendingReceiver<mojom::ChildProcessHost> host_receiver);
+        mojo::PendingReceiver<mojom::ChildProcessHost> host_receiver,
+        bool is_off_the_record);
 
     ~IOThreadHostImpl() override;
 
@@ -1080,6 +1081,7 @@ class CONTENT_EXPORT RenderProcessHostImpl
     const base::WeakPtr<RenderProcessHostImpl> weak_host_;
     std::unique_ptr<service_manager::BinderRegistry> binders_;
     mojo::Receiver<mojom::ChildProcessHost> receiver_{this};
+    const bool is_off_the_record_;
 
 #if BUILDFLAG(USE_LINUX_VIDEO_ACCELERATION)
     mojo::Remote<media::mojom::VideoEncodeAcceleratorProviderFactory>

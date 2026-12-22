@@ -47,6 +47,7 @@
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/isolation_info.h"
 #include "net/storage_access_api/status.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
 #include "services/network/public/cpp/constants.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
@@ -391,7 +392,7 @@ class DedicatedWorkerServiceImplTest : public RenderViewHostImplTestHarness {
     return host->isolation_info_;
   }
 
- private:
+ protected:
   std::unique_ptr<TestBrowserContext> browser_context_;
 };
 
@@ -2680,6 +2681,50 @@ TEST_F(DedicatedWorkerServiceImplTest,
   EXPECT_TRUE(periodic_disconnected.Wait());
   EXPECT_FALSE(one_shot_remote.is_connected());
   EXPECT_FALSE(periodic_remote.is_connected());
+}
+
+TEST_F(DedicatedWorkerServiceImplTest, UkmRecorderFactoryNotBoundOffTheRecord) {
+  const GURL kAppUrl("https://example.com/");
+  const GURL kWorkerUrl("https://example.com/worker.js");
+  const url::Origin origin = url::Origin::Create(kAppUrl);
+
+  for (bool is_off_the_record : {false, true}) {
+    browser_context_ = std::make_unique<TestBrowserContext>();
+    browser_context_->set_is_off_the_record(is_off_the_record);
+    ASSERT_EQ(browser_context_->IsOffTheRecord(), is_off_the_record);
+
+    TestDedicatedWorkerServiceObserver observer;
+    base::ScopedObservation<DedicatedWorkerService,
+                            DedicatedWorkerService::Observer>
+        scoped_observation(&observer);
+    scoped_observation.Observe(GetDedicatedWorkerServiceImpl());
+
+    std::unique_ptr<TestWebContents> web_contents = CreateWebContents(kAppUrl);
+    TestRenderFrameHost* rfh = web_contents->GetPrimaryMainFrame();
+
+    auto worker = std::make_unique<MockDedicatedWorker>(
+        rfh->GetProcess()->GetID(), rfh->GetGlobalId(), origin);
+    observer.RunUntilWorkerEvent();
+    ASSERT_EQ(observer.dedicated_worker_infos().size(), 1u);
+    DedicatedWorkerHost* host =
+        GetDedicatedWorkerServiceImpl()->GetDedicatedWorkerHostFromToken(
+            observer.dedicated_worker_infos().begin()->first);
+    ASSERT_TRUE(host);
+
+    DidStartScriptLoad(host, kWorkerUrl, /*response_head=*/nullptr);
+    worker->FlushForTesting();
+    ASSERT_TRUE(worker->browser_interface_broker().is_bound());
+
+    mojo::Remote<ukm::mojom::UkmRecorderFactory> ukm_factory;
+    worker->browser_interface_broker()->GetInterface(
+        ukm_factory.BindNewPipeAndPassReceiver());
+    worker->browser_interface_broker().FlushForTesting();
+    ukm_factory.FlushForTesting();
+    EXPECT_EQ(ukm_factory.is_connected(), !is_off_the_record);
+    // Dropping the receiver for off-the-record must not trigger a bad-message
+    // disconnection of the `BrowserInterfaceBroker`.
+    EXPECT_TRUE(worker->browser_interface_broker().is_connected());
+  }
 }
 
 }  // namespace content

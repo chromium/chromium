@@ -44,11 +44,13 @@
 #include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_utils.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/bindings/self_owned_receiver.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/schemeful_site.h"
 #include "net/cookies/cookie_partition_key.h"
 #include "net/cookies/site_for_cookies.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
 #include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/not_implemented_url_loader_factory.h"
@@ -64,6 +66,7 @@
 #include "third_party/blink/public/common/messaging/message_port_descriptor.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/blob/blob_url_store.mojom.h"
+#include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/locks/lock_manager.mojom.h"
 #include "third_party/blink/public/mojom/worker/shared_worker_exception_details.mojom.h"
 #include "url/origin.h"
@@ -1873,5 +1876,46 @@ TEST_F(SharedWorkerHostTest,
   EXPECT_FALSE(host->GetWorkerStorageKey().origin().opaque());
   EXPECT_TRUE(host->GetWorkerRendererOrigin().opaque());
 }
+
+class SharedWorkerHostUkmRecorderFactoryTest
+    : public SharedWorkerHostTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  SharedWorkerHostUkmRecorderFactoryTest()
+      : SharedWorkerHostTest(base::test::TaskEnvironment::TimeSource::DEFAULT,
+                             /*is_off_the_record=*/GetParam()) {}
+};
+
+TEST_P(SharedWorkerHostUkmRecorderFactoryTest,
+       UkmRecorderFactoryNotBoundOffTheRecord) {
+  const bool is_off_the_record = GetParam();
+  ASSERT_EQ(browser_context_.IsOffTheRecord(), is_off_the_record);
+
+  base::WeakPtr<SharedWorkerHost> host = CreateHost();
+  mojo::PendingRemote<blink::mojom::SharedWorkerFactory> factory;
+  MockSharedWorkerFactory factory_impl(
+      factory.InitWithNewPipeAndPassReceiver());
+  base::RunLoop start_run_loop;
+  factory_impl.SetCreateWorkerCallback(start_run_loop.QuitClosure());
+  StartWorker(host.get(), std::move(factory));
+  start_run_loop.Run();
+
+  mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker(
+      factory_impl.TakeBrowserInterfaceBroker());
+  ASSERT_TRUE(broker.is_bound());
+
+  mojo::Remote<ukm::mojom::UkmRecorderFactory> ukm_factory;
+  broker->GetInterface(ukm_factory.BindNewPipeAndPassReceiver());
+  broker.FlushForTesting();
+  ukm_factory.FlushForTesting();
+  EXPECT_EQ(ukm_factory.is_connected(), !is_off_the_record);
+  // Dropping the receiver for off-the-record must not trigger a bad-message
+  // disconnection of the `BrowserInterfaceBroker`.
+  EXPECT_TRUE(broker.is_connected());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         SharedWorkerHostUkmRecorderFactoryTest,
+                         testing::Bool());
 
 }  // namespace content

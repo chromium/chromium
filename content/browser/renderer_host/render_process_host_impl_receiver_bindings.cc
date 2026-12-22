@@ -30,6 +30,7 @@
 #include "content/common/features.h"
 #include "content/common/memory_coordinator/mojom/memory_coordinator.mojom.h"
 #include "content/common/render_message_filter.mojom.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/device_service.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
@@ -335,7 +336,8 @@ void RenderProcessHostImpl::RegisterMojoInterfaces() {
   CHECK(child_host_pending_receiver_, base::NotFatalUntil::M154);
   io_thread_host_impl_.emplace(
       GetIOThreadTaskRunner({}), GetID(), instance_weak_factory_.GetWeakPtr(),
-      std::move(registry), std::move(child_host_pending_receiver_));
+      std::move(registry), std::move(child_host_pending_receiver_),
+      GetBrowserContext()->IsOffTheRecord());
 }
 
 void RenderProcessHostImpl::IOThreadHostImpl::BindHostReceiver(
@@ -420,8 +422,12 @@ void RenderProcessHostImpl::IOThreadHostImpl::BindHostReceiver(
   }
 
   if (auto r = receiver.As<ukm::mojom::UkmRecorderFactory>()) {
-    metrics::UkmRecorderFactoryImpl::Create(ukm::UkmRecorder::Get(),
-                                            std::move(r));
+    // Do not bind `UkmRecorderFactory` for off-the-record renderer processes.
+    // Silently drop the receiver so callers treat `MojoUkmRecorder` as a no-op.
+    if (!is_off_the_record_) {
+      metrics::UkmRecorderFactoryImpl::Create(ukm::UkmRecorder::Get(),
+                                              std::move(r));
+    }
     return;
   }
 

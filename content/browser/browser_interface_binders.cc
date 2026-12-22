@@ -65,7 +65,9 @@
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/security/cpsp/child_process_security_policy_impl.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
+#include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_host.h"
+#include "content/browser/service_worker/service_worker_version.h"
 #include "content/browser/speech/speech_recognition_dispatcher_host.h"
 #include "content/browser/storage_access/storage_access_handle.h"
 #include "content/browser/tracing/traces_internals/traces_internals.mojom.h"
@@ -80,6 +82,7 @@
 #include "content/browser/xr/service/vr_service_impl.h"
 #include "content/common/features.h"
 #include "content/common/input/input_injector.mojom.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/device_service.h"
@@ -541,6 +544,18 @@ void BindUkmRecorderFactory(
     mojo::PendingReceiver<ukm::mojom::UkmRecorderFactory> receiver) {
   metrics::UkmRecorderFactoryImpl::Create(ukm::UkmRecorder::Get(),
                                           std::move(receiver));
+}
+
+void AddUkmRecorderFactoryBinder(BrowserContext* browser_context,
+                                 mojo::BinderMap* map) {
+  // Do not bind `UkmRecorderFactory` for off-the-record contexts. Keep a
+  // no-op binder registered so `BrowserInterfaceBrokerImpl` drops the
+  // receiver cleanly instead of reporting a bad message.
+  if (!browser_context || browser_context->IsOffTheRecord()) {
+    map->Add<ukm::mojom::UkmRecorderFactory>(base::DoNothing());
+    return;
+  }
+  map->Add<ukm::mojom::UkmRecorderFactory>(&BindUkmRecorderFactory);
 }
 
 void BindColorChooserFactoryForFrame(
@@ -1717,7 +1732,7 @@ void PopulateDedicatedWorkerBinders(DedicatedWorkerHost* host,
   map->Add<shape_detection::mojom::FaceDetectionProvider>(
       &BindFaceDetectionProvider);
   map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
-  map->Add<ukm::mojom::UkmRecorderFactory>(&BindUkmRecorderFactory);
+  AddUkmRecorderFactoryBinder(host->GetProcessHost()->GetBrowserContext(), map);
 
   // worker host binders
   // base::Unretained(host) is safe because the map is owned by
@@ -1887,7 +1902,7 @@ void PopulateSharedWorkerBinders(SharedWorkerHost* host, mojo::BinderMap* map) {
   map->Add<shape_detection::mojom::FaceDetectionProvider>(
       &BindFaceDetectionProvider);
   map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
-  map->Add<ukm::mojom::UkmRecorderFactory>(&BindUkmRecorderFactory);
+  AddUkmRecorderFactoryBinder(host->GetProcessHost()->GetBrowserContext(), map);
 
   // worker host binders
   // base::Unretained(host) is safe because the map is owned by
@@ -2027,7 +2042,8 @@ void PopulateServiceWorkerBinders(ServiceWorkerHost* host,
   map->Add<shape_detection::mojom::FaceDetectionProvider>(
       &BindFaceDetectionProvider);
   map->Add<shape_detection::mojom::TextDetection>(&BindTextDetection);
-  map->Add<ukm::mojom::UkmRecorderFactory>(&BindUkmRecorderFactory);
+  AddUkmRecorderFactoryBinder(
+      host->version()->context()->wrapper()->browser_context(), map);
 
   // worker host binders
   map->Add<blink::mojom::WebSocketConnector>(base::BindRepeating(

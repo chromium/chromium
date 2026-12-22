@@ -45,6 +45,7 @@
 #include "content/browser/renderer_host/render_process_host_impl.h"
 #include "content/browser/renderer_host/render_process_host_internal_observer.h"
 #include "content/browser/web_contents/web_contents_impl.h"
+#include "content/common/child_process.mojom.h"
 #include "content/common/content_navigation_policy.h"
 #include "content/common/features.h"
 #include "content/common/pseudonymization_salt.h"
@@ -88,12 +89,14 @@
 #include "media/base/test_data_util.h"
 #include "media/mojo/buildflags.h"
 #include "media/mojo/mojom/video_decoder.mojom.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
 #include "services/network/public/cpp/document_isolation_policy.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -311,6 +314,23 @@ class RenderProcessHostTestBase : public ContentBrowserTest,
     remote->HasRendererProcessCapability(static_cast<uint32_t>(capability),
                                          future.GetCallback());
     return future.Get();
+  }
+
+  bool CanBindUkmRecorderFactory(RenderProcessHost* process) const {
+    mojo::Remote<ukm::mojom::UkmRecorderFactory> factory;
+    static_cast<RenderProcessHostImpl*>(process)
+        ->io_thread_host_impl_
+        ->AsyncCall(&mojom::ChildProcessHost::BindHostReceiver)
+        .WithArgs(
+            mojo::GenericPendingReceiver(factory.BindNewPipeAndPassReceiver()));
+    factory.FlushForTesting();
+    if (!factory.is_connected()) {
+      return false;
+    }
+    mojo::Remote<ukm::mojom::UkmRecorderInterface> recorder;
+    factory->CreateUkmRecorder(recorder.BindNewPipeAndPassReceiver());
+    recorder.FlushForTesting();
+    return recorder.is_connected();
   }
 
   void SetProcessExitCallback(RenderProcessHost* rph,
@@ -4041,6 +4061,30 @@ IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
   fresh_handle2.RunAndReset();
   EXPECT_FALSE(rph->IsBlocked());
   EXPECT_EQ(block_states, (std::vector<bool>{true, false, true, false}));
+}
+
+IN_PROC_BROWSER_TEST_F(RenderProcessHostTestBase,
+                       BindUkmRecorderFactoryOffTheRecord) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL test_url = embedded_test_server()->GetURL("/simple_page.html");
+
+  ASSERT_TRUE(NavigateToURL(shell(), test_url));
+  RenderProcessHost* regular_rph =
+      shell()->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(regular_rph);
+  ASSERT_FALSE(regular_rph->GetBrowserContext()->IsOffTheRecord());
+  EXPECT_TRUE(CanBindUkmRecorderFactory(regular_rph));
+  EXPECT_TRUE(regular_rph->IsInitializedAndNotDead());
+
+  Shell* otr_shell = CreateOffTheRecordBrowser();
+  ASSERT_TRUE(NavigateToURL(otr_shell, test_url));
+  RenderProcessHost* otr_rph =
+      otr_shell->web_contents()->GetPrimaryMainFrame()->GetProcess();
+  ASSERT_TRUE(otr_rph);
+  EXPECT_NE(regular_rph, otr_rph);
+  ASSERT_TRUE(otr_rph->GetBrowserContext()->IsOffTheRecord());
+  EXPECT_FALSE(CanBindUkmRecorderFactory(otr_rph));
+  EXPECT_TRUE(otr_rph->IsInitializedAndNotDead());
 }
 
 }  // namespace content

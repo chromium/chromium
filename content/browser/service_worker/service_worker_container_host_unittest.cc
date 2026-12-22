@@ -44,19 +44,24 @@
 #include "content/public/common/origin_util.h"
 #include "content/public/test/back_forward_cache_util.h"
 #include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_browser_context.h"
 #include "content/public/test/test_content_browser_client.h"
 #include "content/public/test/test_content_client.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/web_contents_tester.h"
+#include "mojo/public/cpp/bindings/associated_remote.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/functions.h"
 #include "net/cookies/site_for_cookies.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
+#include "third_party/blink/public/mojom/browser_interface_broker.mojom.h"
 #include "third_party/blink/public/mojom/messaging/delegated_capability.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_ancestor_frame_type.mojom.h"
 #include "third_party/blink/public/mojom/service_worker/service_worker_object.mojom.h"
@@ -2531,6 +2536,58 @@ TEST_F(ServiceWorkerContainerHostPopupDelegationTest,
                 blink::mojom::DelegatedCapability::kNone}));
 
   version->FinishRequest(click_request_id, /*was_handled=*/true);
+}
+
+TEST_F(ServiceWorkerContainerHostTest, UkmRecorderFactoryNotBoundOffTheRecord) {
+  auto verify_ukm_binding = [](EmbeddedWorkerTestHelper* helper,
+                               bool expected_connected) {
+    blink::mojom::ServiceWorkerRegistrationOptions options;
+    options.scope = GURL("https://www.example.com/");
+    const blink::StorageKey key =
+        blink::StorageKey::CreateFirstParty(url::Origin::Create(options.scope));
+    auto registration = ServiceWorkerRegistration::Create(
+        options, key, 10L, helper->context()->AsWeakPtr(),
+        blink::mojom::AncestorFrameType::kNormalFrame);
+    auto version = base::MakeRefCounted<ServiceWorkerVersion>(
+        registration.get(), GURL("https://www.example.com/sw.js"),
+        blink::mojom::ScriptType::kClassic, 10L,
+        mojo::PendingRemote<storage::mojom::ServiceWorkerLiveVersionRef>(),
+        helper->context()->AsWeakPtr(), std::nullopt, std::nullopt,
+        PolicyContainerPolicies());
+    registration->SetActiveVersion(version);
+
+    mojo::AssociatedRemote<blink::mojom::ServiceWorkerContainerHost>
+        container_host_remote;
+    auto worker_host = std::make_unique<ServiceWorkerHost>(
+        container_host_remote.BindNewEndpointAndPassDedicatedReceiver(),
+        *version, helper->context()->AsWeakPtr());
+
+    mojo::Remote<blink::mojom::BrowserInterfaceBroker> broker;
+    mojo::PendingReceiver<service_manager::mojom::InterfaceProvider>
+        pending_interface_provider;
+    worker_host->CompleteStartWorkerPreparation(
+        helper->mock_render_process_id(), broker.BindNewPipeAndPassReceiver(),
+        pending_interface_provider.InitWithNewPipeAndPassRemote());
+
+    mojo::Remote<ukm::mojom::UkmRecorderFactory> ukm_factory;
+    broker->GetInterface(ukm_factory.BindNewPipeAndPassReceiver());
+    broker.FlushForTesting();
+    ukm_factory.FlushForTesting();
+    EXPECT_EQ(ukm_factory.is_connected(), expected_connected);
+    // Dropping the receiver for off-the-record must not trigger a bad-message
+    // disconnection of the `BrowserInterfaceBroker`.
+    EXPECT_TRUE(broker.is_connected());
+  };
+
+  ASSERT_FALSE(helper_->browser_context()->IsOffTheRecord());
+  verify_ukm_binding(helper_.get(), /*expected_connected=*/true);
+
+  auto otr_context = std::make_unique<TestBrowserContext>();
+  otr_context->set_is_off_the_record(true);
+  ASSERT_TRUE(otr_context->IsOffTheRecord());
+  auto otr_helper = std::make_unique<EmbeddedWorkerTestHelper>(
+      base::FilePath(), std::move(otr_context));
+  verify_ukm_binding(otr_helper.get(), /*expected_connected=*/false);
 }
 
 }  // namespace content
