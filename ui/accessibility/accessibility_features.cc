@@ -134,6 +134,21 @@ bool ShouldDeprecateDocumentStructureRoleDescriptions() {
                  kAccessibilityDeprecateDocumentStructureRoleDescriptions);
 }
 
+BASE_FEATURE(kAccessibilityMapToNewTextFormattingClassNames,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool IsAccessibilityMapToNewTextFormattingClassNamesEnabled() {
+  return base::FeatureList::IsEnabled(
+      ::features::kAccessibilityMapToNewTextFormattingClassNames);
+}
+
+BASE_FEATURE(kAccessibilityDeprecateTextFormattingRoleDescriptions,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+bool ShouldDeprecateTextFormattingRoleDescriptions() {
+  return IsAccessibilityMapToNewTextFormattingClassNamesEnabled() &&
+         base::FeatureList::IsEnabled(
+             ::features::kAccessibilityDeprecateTextFormattingRoleDescriptions);
+}
+
 BASE_FEATURE(kAccessibilityTreeForViews, base::FEATURE_DISABLED_BY_DEFAULT);
 bool IsAccessibilityTreeForViewsEnabled() {
   return base::FeatureList::IsEnabled(::features::kAccessibilityTreeForViews);

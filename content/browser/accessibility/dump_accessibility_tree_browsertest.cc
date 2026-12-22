@@ -172,6 +172,10 @@ void DumpAccessibilityTreeTest::ChooseFeatures(
       features::kAccessibilityMapToNewEditorialAnnotationsClassNames);
   disabled_features->emplace_back(
       features::kAccessibilityDeprecateEditorialAnnotationsRoleDescriptions);
+  disabled_features->emplace_back(
+      features::kAccessibilityMapToNewTextFormattingClassNames);
+  disabled_features->emplace_back(
+      features::kAccessibilityDeprecateTextFormattingRoleDescriptions);
 #endif  // BUILDFLAG(IS_ANDROID)
   DumpAccessibilityTestBase::ChooseFeatures(enabled_features,
                                             disabled_features);
@@ -287,6 +291,8 @@ class NewClassNamesDumpAccessibilityTreeTest
     feature_enabler.Enable(features::kAccessibilityMapToNewLandmarkClassNames);
     feature_enabler.Enable(
         features::kAccessibilityMapToNewEditorialAnnotationsClassNames);
+    feature_enabler.Enable(
+        features::kAccessibilityMapToNewTextFormattingClassNames);
   }
 };
 #endif  // BUILDFLAG(IS_ANDROID)

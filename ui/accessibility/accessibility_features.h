@@ -125,6 +125,24 @@ AX_BASE_EXPORT BASE_DECLARE_FEATURE(
     kAccessibilityDeprecateDocumentStructureRoleDescriptions);
 AX_BASE_EXPORT bool ShouldDeprecateDocumentStructureRoleDescriptions();
 
+// When enabled, uses new Android API className mappings for text formatting
+// roles while continuing to populate the role string in roleDescription until
+// deprecated.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityMapToNewTextFormattingClassNames);
+AX_BASE_EXPORT bool IsAccessibilityMapToNewTextFormattingClassNamesEnabled();
+
+// When enabled alongside kAccessibilityMapToNewTextFormattingClassNames, stops
+// populating the role string in roleDescription for text formatting roles that
+// use the new Android className mappings (author-specified
+// aria-roledescription is preserved). Use
+// ShouldDeprecateTextFormattingRoleDescriptions() to check whether deprecation
+// is active, as it also requires kAccessibilityMapToNewTextFormattingClassNames
+// to be enabled.
+AX_BASE_EXPORT BASE_DECLARE_FEATURE(
+    kAccessibilityDeprecateTextFormattingRoleDescriptions);
+AX_BASE_EXPORT bool ShouldDeprecateTextFormattingRoleDescriptions();
+
 // Expose the accessibility tree for views via an AXTree of AXNodes.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityTreeForViews);
 AX_BASE_EXPORT bool IsAccessibilityTreeForViewsEnabled();

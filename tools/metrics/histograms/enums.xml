@@ -10132,6 +10132,8 @@ from previous Chrome versions.
   <int value="-1465138299" label="GifRecording:disabled"/>
   <int value="-1464860971" label="BluetoothCoredump:enabled"/>
   <int value="-1464832541" label="EnableFuzzyAppSearch:disabled"/>
+  <int value="-1464121988"
+      label="AccessibilityDeprecateTextFormattingRoleDescriptions:disabled"/>
   <int value="-1463913269" label="ExplicitBrowserSigninUIOnDesktop:disabled"/>
   <int value="-1463489219" label="OfflinePagesCTSuppressNotifications:enabled"/>
   <int value="-1463410070" label="IPH_DemoMode:enabled"/>
@@ -14784,6 +14786,8 @@ from previous Chrome versions.
       label="AutofillEnablePaymentsAndroidBottomSheet:enabled"/>
   <int value="-112459802" label="WebXrRenderPath:enabled"/>
   <int value="-112335255" label="FormControlsRefresh:enabled"/>
+  <int value="-111584507"
+      label="AccessibilityMapToNewTextFormattingClassNames:enabled"/>
   <int value="-111160804" label="ChromeShareLongScreenshot:disabled"/>
   <int value="-110756896"
       label="NTPArticleSuggestionsExpandableHeader:enabled"/>
@@ -15080,6 +15084,8 @@ from previous Chrome versions.
   <int value="-25726674" label="CompressionDictionaryTransport:enabled"/>
   <int value="-25537346" label="WebAuthenticationScreenReaderMode:disabled"/>
   <int value="-25303818" label="CCTResizableSideSheetForThirdParties:disabled"/>
+  <int value="-25176656"
+      label="AccessibilityDeprecateTextFormattingRoleDescriptions:enabled"/>
   <int value="-25025176" label="PerformantSplitViewResizing:enabled"/>
   <int value="-24675114" label="AndroidStartupImprovements:enabled"/>
   <int value="-24570936" label="DestroyProfileOnBrowserClose:disabled"/>
@@ -16022,6 +16028,8 @@ from previous Chrome versions.
   <int value="260330068" label="MaliciousApkDownloadCheck:enabled"/>
   <int value="260374622" label="BiometricAuthenticationForFilling:disabled"/>
   <int value="261245835" label="ContextualSearchLiteralTapSearch:disabled"/>
+  <int value="261308054"
+      label="AccessibilityMapToNewTextFormattingClassNames:disabled"/>
   <int value="261352833" label="EnableOAuthMultiloginCookiesBinding:enabled"/>
   <int value="261903398" label="CertificateTransparency2022Policy:disabled"/>
   <int value="262035701"
