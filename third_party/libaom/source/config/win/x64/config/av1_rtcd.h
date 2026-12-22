@@ -51,6 +51,7 @@ struct search_site_config;
 struct FULLPEL_MOTION_SEARCH_PARAMS;
 struct FULLPEL_MV_STATS;
 struct yv12_buffer_config;
+struct SgrSearchStats;
 #if CONFIG_PYRAMID_ME
 struct PmeMvCost;
 struct MvStats;
