@@ -2180,7 +2180,6 @@ auto AnyBeginFrameArgs() {
       [](base::TimeTicks frame_time, base::TimeTicks deadline,
          base::TimeDelta interval, base::TimeDelta unthrottled_interval,
          BeginFrameId frame_id, int64_t trace_id, base::TimeTicks dispatch_time,
-         base::TimeTicks client_arrival_time,
          BeginFrameArgs::BeginFrameArgsType type, bool on_critical_path,
          bool animate_only, uint64_t frames_throttled_since_last) {
         BeginFrameArgs args;
@@ -2191,7 +2190,6 @@ auto AnyBeginFrameArgs() {
         args.frame_id = frame_id;
         args.trace_id = trace_id;
         args.dispatch_time = dispatch_time;
-        args.client_arrival_time = client_arrival_time;
         args.type = type;
         args.on_critical_path = on_critical_path;
         args.animate_only = animate_only;
@@ -2200,7 +2198,6 @@ auto AnyBeginFrameArgs() {
       },
       AnyTimeTicks(), AnyTimeTicks(), AnyTimeDelta(), AnyTimeDelta(),
       AnyBeginFrameId(), fuzztest::Arbitrary<int64_t>(), AnyTimeTicks(),
-      AnyTimeTicks(),
       fuzztest::ElementOf({BeginFrameArgs::INVALID, BeginFrameArgs::NORMAL,
                            BeginFrameArgs::MISSED}),
       fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<bool>(),
