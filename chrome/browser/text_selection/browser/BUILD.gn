@@ -8,6 +8,7 @@ assert(!is_android)
 
 source_set("browser") {
   public = [
+    "primary_selection_action.h",
     "selection_action_presenter.h",
     "selection_action_provider.h",
     "text_selection_action_tab_helper.h",
@@ -38,6 +39,7 @@ source_set("impl") {
   sources = [
     "convert_for_me_action_provider.cc",
     "convert_for_me_action_provider.h",
+    "primary_selection_action.cc",
     "selection_action_provider.cc",
     "text_selection_action_tab_helper.cc",
     "text_selection_service.cc",
@@ -107,6 +109,7 @@ source_set("unit_tests") {
 
   sources = [
     "convert_for_me_action_provider_unittest.cc",
+    "primary_selection_action_unittest.cc",
     "text_selection_action_tab_helper_unittest.cc",
     "text_selection_service_unittest.cc",
   ]
