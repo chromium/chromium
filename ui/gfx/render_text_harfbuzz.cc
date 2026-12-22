@@ -1074,9 +1074,11 @@ internal::TextRunHarfBuzz::FontParams CreateFontParams(
 
 // On Linux and ChromeOS, GetFallbackFont() already queries FcFontSort() with
 // character coverage, whereas GetFallbackFonts() instantiates and shapes every
-// installed font family on the system when glyphs are missing.
+// installed font family on the system when glyphs are missing. On Windows,
+// GetFallbackFont() uses DirectWrite system fallback, so the legacy FontLink
+// registry fallback in GetFallbackFonts() is no longer needed.
 BASE_FEATURE(kRemoveFontLinkFallbacks,
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_WIN)
              base::FEATURE_ENABLED_BY_DEFAULT
 #else
              base::FEATURE_DISABLED_BY_DEFAULT
