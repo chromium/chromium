@@ -6,8 +6,11 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "base/base64.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/metrics/user_action_tester.h"
 #include "components/autofill/core/browser/autofill_field.h"
@@ -43,6 +46,13 @@ using ::testing::Each;
 using ::testing::ElementsAre;
 
 using UkmFieldTypeValidationType = ukm::builders::Autofill_FieldTypeValidation;
+
+Bucket FieldTypeQualityBucket(FieldType field_type,
+                              FieldTypeQualityMetric metric,
+                              base::HistogramBase::Count32 count) {
+  return Bucket(GetFieldTypeGroupPredictionQualityMetric(field_type, metric),
+                count);
+}
 
 std::string SerializeAndEncode(const AutofillQueryResponse& response) {
   std::string unencoded_response_string;
@@ -387,7 +397,7 @@ TEST_F(QualityMetricsTest, LoggedCorrectlyForRationalizationBad) {
 }
 
 // Test that we log quality metrics appropriately with fields having
-// only_fill_when_focused set to true.
+// `only_fill_when_focused` set to true.
 TEST_F(QualityMetricsTest, LoggedCorrectlyForOnlyFillWhenFocusedField) {
   FormData form = CreateForm(
       {// TRUE_POSITIVE + no rationalization logging
@@ -399,7 +409,8 @@ TEST_F(QualityMetricsTest, LoggedCorrectlyForOnlyFillWhenFocusedField) {
        // TRUE_POSITIVE + no rationalization logging
        CreateTestFormField("Phone", "phone", "2345678901",
                            FormControlType::kInputText),
-       // TRUE_NEGATIVE_EMPTY + RATIONALIZATION_GOOD
+       // Overall: TRUE_NEGATIVE_EMPTY + RATIONALIZATION_GOOD;
+       // Heuristic/Server: FALSE_POSITIVE_EMPTY
        CreateTestFormField("Phone1", "phone1", "", FormControlType::kInputText),
        // TRUE_POSITIVE + RATIONALIZATION_BAD
        CreateTestFormField("Phone2", "phone2", "2345678901",
@@ -434,13 +445,6 @@ TEST_F(QualityMetricsTest, LoggedCorrectlyForOnlyFillWhenFocusedField) {
   base::HistogramTester histogram_tester;
   SubmitForm(form);
 
-  // Auxiliary function for GetAllSamples() expectations.
-  auto b = [](FieldType field_type, FieldTypeQualityMetric metric,
-              base::HistogramBase::Count32 count) {
-    return Bucket(GetFieldTypeGroupPredictionQualityMetric(field_type, metric),
-                  count);
-  };
-
   // Rationalization quality.
   EXPECT_THAT(
       histogram_tester.GetAllSamples(
@@ -448,43 +452,219 @@ TEST_F(QualityMetricsTest, LoggedCorrectlyForOnlyFillWhenFocusedField) {
       BucketsAre(Bucket(RATIONALIZATION_GOOD, 1), Bucket(RATIONALIZATION_OK, 1),
                  Bucket(RATIONALIZATION_BAD, 1)));
 
+  // Heuristic and Server are unaffected by post-prediction
+  // `only_fill_when_focused` rationalization.
+  for (const std::string_view source : {"Heuristic", "Server"}) {
+    SCOPED_TRACE(source);
+    EXPECT_THAT(
+        histogram_tester.GetAllSamples(base::StrCat(
+            {"Autofill.FieldPredictionQuality.Aggregate.", source})),
+        BucketsAre(Bucket(TRUE_POSITIVE, 4), Bucket(FALSE_POSITIVE_EMPTY, 1),
+                   Bucket(FALSE_NEGATIVE_MISMATCH, 1)));
+    EXPECT_THAT(
+        histogram_tester.GetAllSamples(base::StrCat(
+            {"Autofill.FieldPredictionQuality.ByFieldType.", source})),
+        BucketsAre(
+            FieldTypeQualityBucket(NAME_FULL, TRUE_POSITIVE, 1),
+            FieldTypeQualityBucket(NAME_FULL, FALSE_NEGATIVE_MISMATCH, 1),
+            FieldTypeQualityBucket(ADDRESS_HOME_LINE1, TRUE_POSITIVE, 1),
+            FieldTypeQualityBucket(PHONE_HOME_CITY_AND_NUMBER, TRUE_POSITIVE,
+                                   2),
+            FieldTypeQualityBucket(PHONE_HOME_WHOLE_NUMBER,
+                                   FALSE_POSITIVE_MISMATCH, 1),
+            FieldTypeQualityBucket(PHONE_HOME_WHOLE_NUMBER,
+                                   FALSE_POSITIVE_EMPTY, 1)));
+  }
+
+  // Overall treats the empty `only_fill_when_focused` field as a true negative
+  // while logging mismatches according to `FieldTypeQualityMetric` semantics.
   EXPECT_THAT(
       histogram_tester.GetAllSamples(
-          "Autofill.FieldPredictionQuality.Aggregate.Heuristic"),
+          "Autofill.FieldPredictionQuality.Aggregate.Overall"),
       BucketsAre(Bucket(TRUE_POSITIVE, 4), Bucket(TRUE_NEGATIVE_EMPTY, 1),
                  Bucket(FALSE_NEGATIVE_MISMATCH, 1)));
   EXPECT_THAT(
       histogram_tester.GetAllSamples(
-          "Autofill.FieldPredictionQuality.ByFieldType.Heuristic"),
-      BucketsAre(b(NAME_FULL, TRUE_POSITIVE, 1),
-                 b(ADDRESS_HOME_LINE1, TRUE_POSITIVE, 1),
-                 b(PHONE_HOME_CITY_AND_NUMBER, TRUE_POSITIVE, 2),
-                 b(PHONE_HOME_WHOLE_NUMBER, FALSE_NEGATIVE_MISMATCH, 1)));
+          "Autofill.FieldPredictionQuality.ByFieldType.Overall"),
+      BucketsAre(
+          FieldTypeQualityBucket(NAME_FULL, TRUE_POSITIVE, 1),
+          FieldTypeQualityBucket(NAME_FULL, FALSE_NEGATIVE_MISMATCH, 1),
+          FieldTypeQualityBucket(ADDRESS_HOME_LINE1, TRUE_POSITIVE, 1),
+          FieldTypeQualityBucket(PHONE_HOME_CITY_AND_NUMBER, TRUE_POSITIVE, 2),
+          FieldTypeQualityBucket(PHONE_HOME_WHOLE_NUMBER,
+                                 FALSE_POSITIVE_MISMATCH, 1)));
+}
+
+// Tests that when a field has `only_fill_when_focused()` set, a prediction
+// source that predicts `UNKNOWN_TYPE` (or `NO_SERVER_DATA`) for a field filled
+// with a known type logs `FALSE_NEGATIVE_UNKNOWN` for the actual type rather
+// than `FALSE_NEGATIVE_MISMATCH`.
+TEST_F(QualityMetricsTest,
+       OnlyFillWhenFocusedField_UnpredictedSourceLogsFalseNegativeUnknown) {
+  FormData form =
+      CreateForm({CreateTestFormField("Phone", "phone", "2345678901",
+                                      FormControlType::kInputText),
+                  CreateTestFormField("Phone1", "phone1", "Elvis Aaron Presley",
+                                      FormControlType::kInputText),
+                  CreateTestFormField("Phone2", "phone2", "Elvis Aaron Presley",
+                                      FormControlType::kInputText),
+                  CreateTestFormField("Other", "other", "Elvis Aaron Presley",
+                                      FormControlType::kInputText)});
+
+  const std::vector<FieldType> heuristic_types = {
+      PHONE_HOME_CITY_AND_NUMBER, UNKNOWN_TYPE, PHONE_HOME_WHOLE_NUMBER,
+      UNKNOWN_TYPE};
+  const std::vector<FieldType> server_types = {PHONE_HOME_CITY_AND_NUMBER,
+                                               PHONE_HOME_WHOLE_NUMBER,
+                                               NO_SERVER_DATA, NO_SERVER_DATA};
+
+  autofill_manager().AddSeenForm(test::WithoutValues(form), heuristic_types,
+                                 server_types);
+  FormStructure* form_structure =
+      test_api(autofill_manager()).FindCachedFormById(form.global_id());
+  ASSERT_TRUE(form_structure);
+  form_structure->RationalizeAndAssignSections(GeoIpCountryCode(""),
+                                               LanguageCode(""), nullptr);
+  ASSERT_FALSE(form_structure->field(0)->only_fill_when_focused());
+  ASSERT_TRUE(form_structure->field(1)->only_fill_when_focused());
+  ASSERT_TRUE(form_structure->field(2)->only_fill_when_focused());
+  // Also cover `Overall` with `UNKNOWN_TYPE` and `only_fill_when_focused()`.
+  form_structure->field(3)->set_only_fill_when_focused(true);
+
+  base::HistogramTester histogram_tester;
+  SubmitForm(form);
+
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.Rationalization.OnlyFillWhenFocused.Quality"),
+              BucketsAre(Bucket(RATIONALIZATION_OK, 3)));
+
+  for (const std::string_view source : {"Heuristic", "Server"}) {
+    SCOPED_TRACE(source);
+    EXPECT_THAT(
+        histogram_tester.GetAllSamples(base::StrCat(
+            {"Autofill.FieldPredictionQuality.Aggregate.", source})),
+        BucketsAre(Bucket(TRUE_POSITIVE, 1), Bucket(FALSE_NEGATIVE_UNKNOWN, 2),
+                   Bucket(FALSE_NEGATIVE_MISMATCH, 1)));
+    EXPECT_THAT(
+        histogram_tester.GetAllSamples(base::StrCat(
+            {"Autofill.FieldPredictionQuality.ByFieldType.", source})),
+        BucketsAre(
+            FieldTypeQualityBucket(PHONE_HOME_CITY_AND_NUMBER, TRUE_POSITIVE,
+                                   1),
+            FieldTypeQualityBucket(PHONE_HOME_WHOLE_NUMBER,
+                                   FALSE_POSITIVE_MISMATCH, 1),
+            FieldTypeQualityBucket(NAME_FULL, FALSE_NEGATIVE_UNKNOWN, 2),
+            FieldTypeQualityBucket(NAME_FULL, FALSE_NEGATIVE_MISMATCH, 1)));
+  }
 
   EXPECT_THAT(
       histogram_tester.GetAllSamples(
-          "Autofill.FieldPredictionQuality.Aggregate.Server"),
-      BucketsAre(Bucket(TRUE_POSITIVE, 4), Bucket(TRUE_NEGATIVE_EMPTY, 1),
-                 Bucket(FALSE_NEGATIVE_MISMATCH, 1)));
+          "Autofill.FieldPredictionQuality.Aggregate.Overall"),
+      BucketsAre(Bucket(TRUE_POSITIVE, 1), Bucket(FALSE_NEGATIVE_UNKNOWN, 1),
+                 Bucket(FALSE_NEGATIVE_MISMATCH, 2)));
   EXPECT_THAT(
       histogram_tester.GetAllSamples(
-          "Autofill.FieldPredictionQuality.ByFieldType.Server"),
-      BucketsAre(b(NAME_FULL, TRUE_POSITIVE, 1),
-                 b(ADDRESS_HOME_LINE1, TRUE_POSITIVE, 1),
-                 b(PHONE_HOME_CITY_AND_NUMBER, TRUE_POSITIVE, 2),
-                 b(PHONE_HOME_WHOLE_NUMBER, FALSE_NEGATIVE_MISMATCH, 1)));
+          "Autofill.FieldPredictionQuality.ByFieldType.Overall"),
+      BucketsAre(
+          FieldTypeQualityBucket(PHONE_HOME_CITY_AND_NUMBER, TRUE_POSITIVE, 1),
+          FieldTypeQualityBucket(PHONE_HOME_WHOLE_NUMBER,
+                                 FALSE_POSITIVE_MISMATCH, 2),
+          FieldTypeQualityBucket(NAME_FULL, FALSE_NEGATIVE_UNKNOWN, 1),
+          FieldTypeQualityBucket(NAME_FULL, FALSE_NEGATIVE_MISMATCH, 2)));
+}
 
-  // Server overrides heuristic so Overall and Server are the same predictions
-  // (as there were no test fields where server == NO_SERVER_DATA and heuristic
-  // != UNKNOWN_TYPE).
-  EXPECT_EQ(histogram_tester.GetAllSamples(
-                "Autofill.FieldPredictionQuality.Aggregate.Server"),
-            histogram_tester.GetAllSamples(
-                "Autofill.FieldPredictionQuality.Aggregate.Overall"));
-  EXPECT_EQ(histogram_tester.GetAllSamples(
-                "Autofill.FieldPredictionQuality.FieldType.Server"),
-            histogram_tester.GetAllSamples(
-                "Autofill.FieldPredictionQuality.FieldType.Overall"));
+// Tests that for `only_fill_when_focused()` fields filled with unknown or
+// ambiguous values, `Heuristic` and `Server` log `FALSE_POSITIVE_*` while
+// `Overall` logs `TRUE_NEGATIVE_*` and `RATIONALIZATION_OK`.
+TEST_F(QualityMetricsTest,
+       OnlyFillWhenFocusedField_UnknownAndAmbiguousActualTypes) {
+  CreateAmbiguousProfiles();
+  FormData form = CreateForm(
+      {CreateTestFormField("Phone", "phone", "2345678901",
+                           FormControlType::kInputText),
+       // Unknown value.
+       CreateTestFormField("Phone1", "phone1", "nonsense value",
+                           FormControlType::kInputText),
+       // Ambiguous value (matches both company name and middle name).
+       CreateTestFormField("Phone2", "phone2", "Decca",
+                           FormControlType::kInputText)});
+
+  const std::vector<FieldType> field_types = {PHONE_HOME_CITY_AND_NUMBER,
+                                              PHONE_HOME_WHOLE_NUMBER,
+                                              PHONE_HOME_WHOLE_NUMBER};
+
+  autofill_manager().AddSeenForm(test::WithoutValues(form), field_types,
+                                 field_types);
+  FormStructure* form_structure =
+      test_api(autofill_manager()).FindCachedFormById(form.global_id());
+  ASSERT_TRUE(form_structure);
+  form_structure->RationalizeAndAssignSections(GeoIpCountryCode(""),
+                                               LanguageCode(""), nullptr);
+  ASSERT_FALSE(form_structure->field(0)->only_fill_when_focused());
+  ASSERT_TRUE(form_structure->field(1)->only_fill_when_focused());
+  ASSERT_TRUE(form_structure->field(2)->only_fill_when_focused());
+
+  base::HistogramTester histogram_tester;
+  SubmitForm(form);
+
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.Rationalization.OnlyFillWhenFocused.Quality"),
+              BucketsAre(Bucket(RATIONALIZATION_OK, 2)));
+
+  for (const std::string_view source : {"Heuristic", "Server"}) {
+    SCOPED_TRACE(source);
+    EXPECT_THAT(histogram_tester.GetAllSamples(base::StrCat(
+                    {"Autofill.FieldPredictionQuality.Aggregate.", source})),
+                BucketsAre(Bucket(TRUE_POSITIVE, 1),
+                           Bucket(FALSE_POSITIVE_AMBIGUOUS, 1),
+                           Bucket(FALSE_POSITIVE_UNKNOWN, 1)));
+    EXPECT_THAT(histogram_tester.GetAllSamples(base::StrCat(
+                    {"Autofill.FieldPredictionQuality.ByFieldType.", source})),
+                BucketsAre(FieldTypeQualityBucket(PHONE_HOME_CITY_AND_NUMBER,
+                                                  TRUE_POSITIVE, 1),
+                           FieldTypeQualityBucket(PHONE_HOME_WHOLE_NUMBER,
+                                                  FALSE_POSITIVE_AMBIGUOUS, 1),
+                           FieldTypeQualityBucket(PHONE_HOME_WHOLE_NUMBER,
+                                                  FALSE_POSITIVE_UNKNOWN, 1)));
+  }
+
+  EXPECT_THAT(
+      histogram_tester.GetAllSamples(
+          "Autofill.FieldPredictionQuality.Aggregate.Overall"),
+      BucketsAre(Bucket(TRUE_POSITIVE, 1), Bucket(TRUE_NEGATIVE_AMBIGUOUS, 1),
+                 Bucket(TRUE_NEGATIVE_UNKNOWN, 1)));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.FieldPredictionQuality.ByFieldType.Overall"),
+              BucketsAre(FieldTypeQualityBucket(PHONE_HOME_CITY_AND_NUMBER,
+                                                TRUE_POSITIVE, 1)));
+}
+
+// Tests that an empty `only_fill_when_focused()` field with `UNKNOWN_TYPE`
+// overall prediction logs `RATIONALIZATION_OK` (not `RATIONALIZATION_GOOD`),
+// since Autofill would not have filled it without rationalization.
+TEST_F(
+    QualityMetricsTest,
+    OnlyFillWhenFocusedField_EmptyWithUnknownPredictionLogsRationalizationOk) {
+  FormData form = CreateForm(
+      {CreateTestFormField("Other", "other", "", FormControlType::kInputText)});
+  autofill_manager().AddSeenForm(test::WithoutValues(form), {UNKNOWN_TYPE},
+                                 {NO_SERVER_DATA});
+  FormStructure* form_structure =
+      test_api(autofill_manager()).FindCachedFormById(form.global_id());
+  ASSERT_TRUE(form_structure);
+  form_structure->field(0)->set_only_fill_when_focused(true);
+
+  base::HistogramTester histogram_tester;
+  SubmitForm(form);
+
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.Rationalization.OnlyFillWhenFocused.Quality"),
+              BucketsAre(Bucket(RATIONALIZATION_OK, 1)));
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Autofill.FieldPredictionQuality.Aggregate.Overall"),
+              BucketsAre(Bucket(TRUE_NEGATIVE_EMPTY, 1)));
+  histogram_tester.ExpectTotalCount(
+      "Autofill.FieldPredictionQuality.ByFieldType.Overall", 0);
 }
 
 // Tests the true negatives (empty + no prediction and unknown + no prediction)

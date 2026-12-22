@@ -256,73 +256,47 @@ bool DuplicatedFilling(const FormStructure& form, const AutofillField& field) {
   return std::ranges::any_of(form, is_autofilled_with_same_value);
 }
 
-void LogOnlyFillWhenFocusedRationalizationQuality(
-    const std::string& aggregate_histogram,
-    const std::string& type_specific_histogram,
-    FieldType predicted_type,
-    FieldType actual_type,
-    bool is_empty,
-    bool is_ambiguous,
-    bool log_rationalization_metrics,
-    const FormStructure& form,
-    const AutofillField& field) {
-  static constexpr char kRationalizationQualityHistogram[] =
-      "Autofill.Rationalization.OnlyFillWhenFocused.Quality";
-  // If it is filled with values unknown, it is a true negative.
-  if (actual_type == UNKNOWN_TYPE) {
-    // Only log aggregate true negative; do not log type specific metrics
-    // for UNKNOWN/EMPTY.
-    base::UmaHistogramSparse(
-        aggregate_histogram,
-        (is_empty ? TRUE_NEGATIVE_EMPTY
-                  : (is_ambiguous ? TRUE_NEGATIVE_AMBIGUOUS
-                                  : TRUE_NEGATIVE_UNKNOWN)));
-    if (log_rationalization_metrics) {
-      base::UmaHistogramSparse(
-          kRationalizationQualityHistogram,
-          (is_empty ? RATIONALIZATION_GOOD : RATIONALIZATION_OK));
-    }
-    return;
-  }
-
-  // If it is filled with same type as predicted, it is a true positive. We
-  // also log an RATIONALIZATION_BAD by checking if the filled value is filled
-  // already in previous fields, this means autofill could have filled it
-  // automatically if there has been no rationalization.
-  if (predicted_type == actual_type) {
-    base::UmaHistogramSparse(aggregate_histogram, TRUE_POSITIVE);
-    base::UmaHistogramSparse(
-        type_specific_histogram,
-        GetFieldTypeGroupPredictionQualityMetric(actual_type, TRUE_POSITIVE));
-    if (log_rationalization_metrics) {
-      bool duplicated_filling = DuplicatedFilling(form, field);
-      base::UmaHistogramSparse(
-          kRationalizationQualityHistogram,
-          (duplicated_filling ? RATIONALIZATION_BAD : RATIONALIZATION_OK));
-    }
-    return;
-  }
-
-  // Here the prediction is wrong, but user has to provide some value still.
-  // This should be a false negative.
-  base::UmaHistogramSparse(aggregate_histogram, FALSE_NEGATIVE_MISMATCH);
-  // Log FALSE_NEGATIVE_MISMATCH for predicted type if it did predicted
-  // something but actual type is different.
+// Logs whether the `only_fill_when_focused` rationalization had a good, ok, or
+// bad impact on the user.
+// - `predicted_type` is one of `field`'s overall predicted types from
+//   `field.Type().GetTypes()`, with `NO_SERVER_DATA` normalized to
+//   `UNKNOWN_TYPE`.
+// - `actual_type` is the ground-truth type derived from the submitted value via
+//   `GetActualFieldType()`, with `EMPTY_TYPE` and `AMBIGUOUS_TYPE` collapsed to
+//   `UNKNOWN_TYPE` (and `is_empty` indicating `EMPTY_TYPE`).
+void LogOnlyFillWhenFocusedRationalizationQuality(const FormStructure& form,
+                                                  const AutofillField& field,
+                                                  FieldType predicted_type,
+                                                  FieldType actual_type,
+                                                  bool is_empty) {
+  RationalizationQualityMetric metric = RATIONALIZATION_OK;
   if (predicted_type != UNKNOWN_TYPE) {
-    base::UmaHistogramSparse(type_specific_histogram,
-                             GetFieldTypeGroupPredictionQualityMetric(
-                                 predicted_type, FALSE_NEGATIVE_MISMATCH));
+    if (is_empty) {
+      // The user left the rationalized field empty, so suppressing auto-filling
+      // prevented an unwanted fill.
+      metric = RATIONALIZATION_GOOD;
+    } else if (predicted_type == actual_type &&
+               DuplicatedFilling(form, field)) {
+      // The user entered the same value that was already autofilled into
+      // another field, so Autofill could have filled this field automatically
+      // without rationalization.
+      metric = RATIONALIZATION_BAD;
+    }
   }
-  if (log_rationalization_metrics) {
-    // Logging RATIONALIZATION_OK despite of type mismatch here because autofill
-    // would have got it wrong with or without rationalization. Rationalization
-    // here does not help, neither does it do any harm.
-    base::UmaHistogramSparse(kRationalizationQualityHistogram,
-                             RATIONALIZATION_OK);
-  }
+  base::UmaHistogramSparse(
+      "Autofill.Rationalization.OnlyFillWhenFocused.Quality", metric);
 }
 
-void LogPredictionQualityMetricsForCommonFields(
+// Logs aggregate and field-type-specific `FieldTypeQualityMetric` histograms
+// for a single field prediction.
+// - `predicted_type` is the predicted type for the source being evaluated, with
+//   `NO_SERVER_DATA` normalized to `UNKNOWN_TYPE` (and forced to `UNKNOWN_TYPE`
+//   for `only_fill_when_focused` overall predictions with unknown, empty, or
+//   ambiguous actual values so they are logged as true negatives).
+// - `actual_type` is the ground-truth type derived via `GetActualFieldType()`,
+//   with `EMPTY_TYPE` and `AMBIGUOUS_TYPE` collapsed to `UNKNOWN_TYPE` while
+//   `is_empty` and `is_ambiguous` preserve the original classification.
+void LogFieldPredictionQualityMetrics(
     const std::string& aggregate_histogram,
     const std::string& type_specific_histogram,
     FieldType predicted_type,
@@ -393,10 +367,13 @@ void LogPredictionQualityMetricsForCommonFields(
                                predicted_type, FALSE_POSITIVE_MISMATCH));
 }
 
-// Logs field type prediction quality metrics.  The primary histogram name is
-// constructed based on |prediction_source| The field-specific histogram names
-// also incorporates the possible and predicted types for |field|. A suffix may
-// be appended to the metric name, depending on |metric_type|.
+// Logs field type prediction quality metrics. The histogram names are
+// constructed from `prediction_source` and `metric_type`, and incorporate the
+// possible and predicted types for `field`.
+// `predicted_type` is the prediction corresponding to `prediction_source`
+// (i.e., `field.heuristic_type()`, `field.server_type()`, or a single entry
+// from `field.Type().GetTypes()` for `PREDICTION_SOURCE_OVERALL`), rather than
+// always being `field.Type()`.
 void LogPredictionQualityMetrics(
     QualityMetricPredictionSource prediction_source,
     FieldType predicted_type,
@@ -405,7 +382,6 @@ void LogPredictionQualityMetrics(
     const FormStructure& form,
     const AutofillField& field,
     QualityMetricType metric_type,
-    bool log_rationalization_metrics,
     base::TimeTicks now) {
   // Generate histogram names.
   const char* source = GetQualityMetricPredictionSource(prediction_source);
@@ -450,21 +426,24 @@ void LogPredictionQualityMetrics(
     actual_type = UNKNOWN_TYPE;
   }
 
-  // Log metrics for a field that is |only_fill_when_focused|==true. Basically
-  // autofill might have a field prediction but it also thinks it should not
-  // be filled automatically unless user focused on the field. This requires
-  // different metrics logging than normal fields.
-  if (field.only_fill_when_focused()) {
-    LogOnlyFillWhenFocusedRationalizationQuality(
-        aggregate_histogram, type_specific_histogram, predicted_type,
-        actual_type, is_empty, is_ambiguous, log_rationalization_metrics, form,
-        field);
-    return;
+  // `only_fill_when_focused` is a post-prediction rationalization flag that
+  // only affects overall filling behavior, not raw heuristic or server
+  // predictions.
+  if (prediction_source == PREDICTION_SOURCE_OVERALL &&
+      field.only_fill_when_focused()) {
+    LogOnlyFillWhenFocusedRationalizationQuality(form, field, predicted_type,
+                                                 actual_type, is_empty);
+    if (actual_type == UNKNOWN_TYPE) {
+      // Rationalization suppressed automatic filling for this field, so treat
+      // an empty, unknown, or ambiguous submission as a true negative rather
+      // than a false positive.
+      predicted_type = UNKNOWN_TYPE;
+    }
   }
 
-  LogPredictionQualityMetricsForCommonFields(
-      aggregate_histogram, type_specific_histogram, predicted_type, actual_type,
-      is_empty, is_ambiguous);
+  LogFieldPredictionQualityMetrics(aggregate_histogram, type_specific_histogram,
+                                   predicted_type, actual_type, is_empty,
+                                   is_ambiguous);
 }
 
 enum class FieldTypeMetricsStage {
@@ -968,8 +947,7 @@ void LogHeuristicPredictionQualityMetrics(
     base::TimeTicks now) {
   LogPredictionQualityMetrics(
       PREDICTION_SOURCE_HEURISTIC, field.heuristic_type(),
-      form_interactions_ukm_logger, source_id, form, field, metric_type,
-      /*log_rationalization_metrics=*/false, now);
+      form_interactions_ukm_logger, source_id, form, field, metric_type, now);
   if (metric_type == TYPE_SUBMISSION) {
     LogHeuristicPredictionQualityPerLabelSourceMetric(field);
   }
@@ -1007,8 +985,7 @@ void LogServerPredictionQualityMetrics(
     base::TimeTicks now) {
   LogPredictionQualityMetrics(PREDICTION_SOURCE_SERVER, field.server_type(),
                               form_interactions_ukm_logger, source_id, form,
-                              field, metric_type,
-                              /*log_rationalization_metrics=*/false, now);
+                              field, metric_type, now);
 }
 
 void LogOverallPredictionQualityMetrics(
@@ -1021,8 +998,7 @@ void LogOverallPredictionQualityMetrics(
   for (FieldType field_type : field.Type().GetTypes()) {
     LogPredictionQualityMetrics(PREDICTION_SOURCE_OVERALL, field_type,
                                 form_interactions_ukm_logger, source_id, form,
-                                field, metric_type,
-                                /*log_rationalization_metrics=*/true, now);
+                                field, metric_type, now);
   }
 }
 
