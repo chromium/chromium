@@ -181,6 +181,7 @@
 #include "components/password_manager/content/browser/mock_keyboard_replacing_surface_visibility_controller.h"
 #include "components/password_manager/core/browser/leak_detection_dialog_utils.h"
 #include "components/password_manager/core/browser/passkey_credential.h"
+#include "components/password_manager/core/browser/password_manager_constants.h"
 #include "components/ukm/test_ukm_recorder.h"
 #include "components/webauthn/android/cred_man_support.h"
 #include "components/webauthn/android/webauthn_cred_man_delegate.h"
@@ -3256,9 +3257,6 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
        DelaySuggestionsSheetWhenPasskeysPending) {
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
-  base::test::ScopedFeatureList features(
-      password_manager::features::
-          kDelaySuggestionsOnAutofocusWaitingForPasskeys);
   CreateManualFillingController(web_contents());
 
   auto* ttf_controller = MakeMockTouchToFillPasswordManagerController();
@@ -3308,9 +3306,6 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
        DelaySuggestionsSheetWhenPasskeysPendingTimeOut) {
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
-  base::test::ScopedFeatureList features(
-      password_manager::features::
-          kDelaySuggestionsOnAutofocusWaitingForPasskeys);
   CreateManualFillingController(web_contents());
 
   auto* ttf_controller = MakeMockTouchToFillPasswordManagerController();
@@ -3353,7 +3348,8 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
       });
 
   // Simulate a timeout.
-  AdvanceClock(base::Seconds(5));
+  AdvanceClock(password_manager::kDelaySuggestionsOnAutofocusTimeout +
+               base::Seconds(1));
   waiter.Run();
 
   EXPECT_CALL(*ttf_controller, InitData).Times(0);
@@ -3373,9 +3369,6 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
        DelaySuggestionsSheetWhenPasskeysTimerCancelledWhenFocusLost) {
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
-  base::test::ScopedFeatureList features(
-      password_manager::features::
-          kDelaySuggestionsOnAutofocusWaitingForPasskeys);
   CreateManualFillingController(web_contents());
 
   auto* ttf_controller = MakeMockTouchToFillPasswordManagerController();
@@ -3413,7 +3406,8 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
 
   // Simulate a timeout. The timer should be cancelled so TTF methods should not
   // be called.
-  AdvanceClock(base::Seconds(5));
+  AdvanceClock(password_manager::kDelaySuggestionsOnAutofocusTimeout +
+               base::Seconds(1));
   base::RunLoop().RunUntilIdle();
 }
 
@@ -3425,9 +3419,6 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
        DelaySuggestionsSheetPasskeysTimerCancelledByBlurFromUnfocusedFrame) {
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
-  base::test::ScopedFeatureList features(
-      password_manager::features::
-          kDelaySuggestionsOnAutofocusWaitingForPasskeys);
   CreateManualFillingController(web_contents());
 
   auto* ttf_controller = MakeMockTouchToFillPasswordManagerController();
@@ -3473,7 +3464,8 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
 
   // Simulate a timeout. The timer must have been cancelled, so TTF methods
   // must not be called.
-  AdvanceClock(base::Seconds(5));
+  AdvanceClock(password_manager::kDelaySuggestionsOnAutofocusTimeout +
+               base::Seconds(1));
   base::RunLoop().RunUntilIdle();
 }
 
@@ -3531,9 +3523,6 @@ TEST_F(ChromePasswordManagerClientAndroidTest,
        DoNotShowKeyboardReplacingSurfaceWhenCannotBeShownOnDeferredArrival) {
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
-  base::test::ScopedFeatureList features(
-      password_manager::features::
-          kDelaySuggestionsOnAutofocusWaitingForPasskeys);
   CreateManualFillingController(web_contents());
 
   auto visibility_controller = std::make_unique<

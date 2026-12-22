@@ -67,7 +67,6 @@
 #include "components/password_manager/core/browser/password_ui_utils.h"
 #include "components/password_manager/core/browser/ui/saved_passwords_presenter.h"
 #include "components/password_manager/core/browser/webauthn_credentials_delegate.h"
-#include "components/password_manager/core/common/password_manager_features.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/trusted_vault/trusted_vault_client.h"
@@ -710,8 +709,6 @@ bool PasswordAutofillManager::ShouldWaitForPasskeys(
           password_manager_driver_);
   if (field.trigger_source != autofill::AutofillSuggestionTriggerSource::
                                   kPasswordManagerProcessedFocusedField ||
-      !base::FeatureList::IsEnabled(
-          features::kDelaySuggestionsOnAutofocusWaitingForPasskeys) ||
       !field.show_webauthn_credentials || !delegate) {
     return false;  // Delayed passkeys can't be used.
   }
@@ -738,10 +735,8 @@ void PasswordAutofillManager::WaitForPasskeys(
   base::OnceClosure continue_callback =
       base::BindOnce(&PasswordAutofillManager::ContinueShowingSuggestions,
                      GetWeakPtr(), field);
-  wait_for_passkeys_timer_.Start(
-      FROM_HERE,
-      base::Milliseconds(features::kDelaySuggestionsOnAutofocusTimeout.Get()),
-      std::move(continue_callback));
+  wait_for_passkeys_timer_.Start(FROM_HERE, kDelaySuggestionsOnAutofocusTimeout,
+                                 std::move(continue_callback));
 
   delegate->RequestNotificationWhenPasskeysReady(base::BindOnce(
       &PasswordAutofillManager::OnPasskeysReady, GetWeakPtr(), field));

@@ -7,13 +7,6 @@
 #include "base/feature_list.h"
 #include "build/build_config.h"
 
-namespace {
-// This covers the 95th percentile on desktop platforms. See
-// `PasswordManager.PasskeyRetrievalWaitDuration` metric.
-// On Android the target is to get retrieval times under this threshold.
-constexpr int kDefaultDelaySuggestionsTimeout = 4000;
-}  // namespace
-
 namespace password_manager::features {
 // NOTE: It is strongly recommended to use UpperCamelCase style for feature
 //       names, e.g. "MyGreatFeature".
@@ -22,23 +15,6 @@ namespace password_manager::features {
 // input.
 BASE_FEATURE(kActorLoginTreatFillingAsUserInput,
              base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Only relevant when `kShowSuggestionsOnAutofocus` is on. This prevents
-// suggestions from being shown while waiting for passkeys to become available,
-// if the popup was triggered by autofocus without user interaction. It is
-// enabled by default and can be turned off if it is found to cause any
-// problems.
-BASE_FEATURE(kDelaySuggestionsOnAutofocusWaitingForPasskeys,
-             "DelaysSuggestionsOnAutofocusWaitingForPasskeys",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
-// Timeout value used when kDelaySuggestionsOnAutofocusWaitingForPasskeys is
-// enabled.
-BASE_FEATURE_PARAM(int,
-                   kDelaySuggestionsOnAutofocusTimeout,
-                   &kDelaySuggestionsOnAutofocusWaitingForPasskeys,
-                   "timeout_ms",
-                   kDefaultDelaySuggestionsTimeout);
 
 // Enables sorting saved passwords and passkeys by name, date last used, or date
 // created in Password Manager.

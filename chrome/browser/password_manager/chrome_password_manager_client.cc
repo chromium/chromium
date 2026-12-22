@@ -125,7 +125,6 @@
 #include "components/password_manager/core/browser/password_store/password_store_util.h"
 #include "components/password_manager/core/browser/password_string.h"
 #include "components/password_manager/core/browser/password_sync_util.h"
-#include "components/password_manager/core/common/password_manager_features.h"
 #include "components/password_manager/core/common/password_manager_pref_names.h"
 #include "components/policy/core/browser/url_list/url_blocklist_manager.h"
 #include "components/prefs/pref_service.h"
@@ -693,9 +692,7 @@ ChromePasswordManagerClient::GetPasskeyDelayCallback(
               base::SplitOnceCallback(std::move(continue_closure));
 
           client->wait_for_passkeys_timer_.Start(
-              FROM_HERE,
-              base::Milliseconds(password_manager::features::
-                                     kDelaySuggestionsOnAutofocusTimeout.Get()),
+              FROM_HERE, password_manager::kDelaySuggestionsOnAutofocusTimeout,
               std::move(split_closures.first));
 
           // If passkeys become available before the timer expires, this
@@ -738,12 +735,9 @@ void ChromePasswordManagerClient::ShowKeyboardReplacingSurface(
   }
 
   password_manager::CredManController::PasskeyDelayCallback delay_callback;
-  if (base::FeatureList::IsEnabled(
-          password_manager::features::
-              kDelaySuggestionsOnAutofocusWaitingForPasskeys) &&
-      request.field.trigger_source ==
-          autofill::AutofillSuggestionTriggerSource::
-              kPasswordManagerProcessedFocusedField) {
+  if (request.field.trigger_source ==
+      autofill::AutofillSuggestionTriggerSource::
+          kPasswordManagerProcessedFocusedField) {
     // A null PasskeyDelayCallback is bound to `continue_closure` to prevent
     // it from delaying again, even if the passkey list has not yet arrived.
     auto continue_closure = base::BindOnce(

@@ -10,15 +10,12 @@
 // components/password_manager/core/browser/features/password_features.h.
 
 #include "base/feature_list.h"
-#include "base/metrics/field_trial_params.h"
 
 namespace password_manager::features {
 
 // All features in alphabetical order. The features should be documented
 // alongside the definition of their values in the .cc file.
 BASE_DECLARE_FEATURE(kActorLoginTreatFillingAsUserInput);
-BASE_DECLARE_FEATURE(kDelaySuggestionsOnAutofocusWaitingForPasskeys);
-BASE_DECLARE_FEATURE_PARAM(int, kDelaySuggestionsOnAutofocusTimeout);
 BASE_DECLARE_FEATURE(kPasswordManagerListSorting);
 BASE_DECLARE_FEATURE(kShowSuggestionsOnAutofocus);
 

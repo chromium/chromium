@@ -3037,8 +3037,6 @@ TEST_F(PasswordAutofillManagerTest,
 #endif
 
 TEST_F(PasswordAutofillManagerTest, WaitForPasskeysWithAutofocusTrigger) {
-  base::test::ScopedFeatureList wait_for_passkey_feature_list_(
-      features::kDelaySuggestionsOnAutofocusWaitingForPasskeys);
 #if BUILDFLAG(IS_ANDROID)
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
@@ -3089,8 +3087,6 @@ TEST_F(PasswordAutofillManagerTest, WaitForPasskeysWithAutofocusTrigger) {
 
 TEST_F(PasswordAutofillManagerTest,
        WaitForPasskeysOverriddenByNonAutofocusTrigger) {
-  base::test::ScopedFeatureList wait_for_passkey_feature_list_(
-      features::kDelaySuggestionsOnAutofocusWaitingForPasskeys);
 #if BUILDFLAG(IS_ANDROID)
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
@@ -3136,8 +3132,6 @@ TEST_F(PasswordAutofillManagerTest,
 
 TEST_F(PasswordAutofillManagerTest,
        WaitForPasskeysIgnoredWhenWebAuthnRequestAborted) {
-  base::test::ScopedFeatureList wait_for_passkey_feature_list_(
-      features::kDelaySuggestionsOnAutofocusWaitingForPasskeys);
 #if BUILDFLAG(IS_ANDROID)
   webauthn::WebAuthnCredManDelegate::override_cred_man_support_for_testing(
       webauthn::CredManSupport::DISABLED);
