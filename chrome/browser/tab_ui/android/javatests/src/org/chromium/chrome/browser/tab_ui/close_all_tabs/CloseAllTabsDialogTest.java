@@ -16,9 +16,6 @@ import static org.junit.Assert.assertTrue;
 import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.chrome.test.util.ChromeTabUtils.getTabCountOnUiThread;
 
-import android.os.SystemClock;
-import android.view.MotionEvent;
-
 import androidx.test.filters.LargeTest;
 import androidx.test.filters.MediumTest;
 
@@ -45,14 +42,11 @@ import org.chromium.chrome.browser.tabmodel.TabModel;
 import org.chromium.chrome.browser.tabmodel.TabModelSelector;
 import org.chromium.chrome.browser.tabmodel.TabModelUtils;
 import org.chromium.chrome.browser.tasks.tab_management.TabUiTestHelper;
-import org.chromium.chrome.browser.ui.appmenu.AppMenuTestSupport;
 import org.chromium.chrome.browser.ui.messages.snackbar.Snackbar;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.page.WebPageStation;
-import org.chromium.components.browser_ui.util.motion.MotionEventInfo;
-import org.chromium.components.browser_ui.util.motion.MotionEventTestUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 
 import java.util.Arrays;
@@ -220,35 +214,10 @@ public class CloseAllTabsDialogTest {
         int tabCount = getTabCountOnUiThread(selector.getModel(mIsIncognito));
         assertThat(tabCount).isAtLeast(1);
 
-        // Open the AppMenu in the Tab Switcher and ensure it shows.
-        TabUiTestHelper.enterTabSwitcher(mActivityTestRule.getActivity());
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    AppMenuTestSupport.showAppMenu(
-                            mActivityTestRule.getAppMenuCoordinator(), null, false);
-                });
-        waitForView(withId(R.id.app_menu_list));
-
-        // Click close all tabs.
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        AppMenuTestSupport.callOnItemClick(
-                                mActivityTestRule.getAppMenuCoordinator(),
-                                mIsIncognito
-                                        ? R.id.close_all_incognito_tabs_menu_id
-                                        : R.id.close_all_tabs_menu_id,
-                                mClickAppMenuViaMouse
-                                        ? createClickTriggeringMotionFromMouse()
-                                        : null));
-    }
-
-    /**
-     * Creates a {@link MotionEventInfo} that matches one from a mouse and would trigger a click.
-     */
-    private static MotionEventInfo createClickTriggeringMotionFromMouse() {
-        long downTime = SystemClock.uptimeMillis();
-        return MotionEventTestUtils.createMouseMotionInfo(
-                downTime, /* eventTime= */ downTime + 50, MotionEvent.ACTION_UP);
+        // Open the app menu in the tab switcher and click "Close all tabs".
+        TabUiTestHelper.enterTabSwitcher(mActivityTestRule.getActivity())
+                .openAppMenu()
+                .clickCloseAllTabs(/* withMouse= */ mClickAppMenuViaMouse);
     }
 
     /**

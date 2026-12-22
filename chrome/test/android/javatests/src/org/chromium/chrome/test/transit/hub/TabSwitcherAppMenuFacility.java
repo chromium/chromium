@@ -6,10 +6,18 @@ package org.chromium.chrome.test.transit.hub;
 
 import static org.junit.Assert.assertNotNull;
 
+import android.view.InputDevice;
+import android.view.MotionEvent;
+
 import androidx.annotation.Nullable;
+import androidx.test.espresso.action.GeneralLocation;
+import androidx.test.espresso.action.Press;
+import androidx.test.espresso.action.Tap;
 
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.test.transit.Station;
+import org.chromium.base.test.transit.TripBuilder;
+import org.chromium.base.test.util.ForgivingClickAction;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.incognito.IncognitoUtils;
 import org.chromium.chrome.browser.settings.MainSettings;
@@ -140,13 +148,35 @@ public class TabSwitcherAppMenuFacility<HostStationT extends TabSwitcherStation>
 
     /** Select "Close all tabs" from the app menu. */
     public ModalDialogFacility clickCloseAllTabs() {
-        assertNotNull(mCloseAllTabs);
+        return clickCloseAllTabs(/* withMouse= */ false);
+    }
+
+    /**
+     * Select "Close all tabs", or "Close Incognito tabs" in the Incognito tab switcher, from the
+     * app menu.
+     *
+     * @param withMouse Whether to click the item with a mouse instead of tapping it.
+     */
+    public ModalDialogFacility clickCloseAllTabs(boolean withMouse) {
+        Item item = mIsIncognito ? mCloseIncognitoTabs : mCloseAllTabs;
+        assertNotNull(item);
 
         var modalDialogFacility = new ModalDialogFacility();
         modalDialogFacility.declarePositiveButton();
         modalDialogFacility.declareNegativeButton();
 
-        mCloseAllTabs.scrollToAndSelectTo().enterFacility(modalDialogFacility);
+        ItemOnScreenFacility itemOnScreen = item.scrollToItemIfNeeded();
+        TripBuilder selectItem =
+                withMouse
+                        ? itemOnScreen.viewElement.performViewActionTo(
+                                new ForgivingClickAction(
+                                        Tap.SINGLE,
+                                        GeneralLocation.VISIBLE_CENTER,
+                                        Press.FINGER,
+                                        InputDevice.SOURCE_MOUSE,
+                                        MotionEvent.BUTTON_PRIMARY))
+                        : itemOnScreen.selectTo();
+        selectItem.exitFacilityAnd().exitFacilityAnd(this).enterFacility(modalDialogFacility);
         return modalDialogFacility;
     }
 
