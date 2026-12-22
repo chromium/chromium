@@ -10,30 +10,28 @@
 namespace android_webview {
 
 static bool
-JNI_DisableOriginTrialsSafeModeTestUtils_IsNonDeprecationTrialDisabled(
-    JNIEnv* env) {
+JNI_DisableOriginTrialsSafeModeTestUtils_IsNonDeprecationTrialDisabled() {
   const char kFrobulateThirdPartyTrialName[] = "FrobulateThirdParty";
   content::ContentClient* client = content::GetContentClientForTesting();
   blink::OriginTrialPolicy* policy = client->GetOriginTrialPolicy();
   return policy->IsFeatureDisabled(kFrobulateThirdPartyTrialName);
 }
 
-static bool JNI_DisableOriginTrialsSafeModeTestUtils_IsDeprecationTrialDisabled(
-    JNIEnv* env) {
+static bool
+JNI_DisableOriginTrialsSafeModeTestUtils_IsDeprecationTrialDisabled() {
   const char kFrobulateDeprecationTrialName[] = "FrobulateDeprecation";
   content::ContentClient* client = content::GetContentClientForTesting();
   blink::OriginTrialPolicy* policy = client->GetOriginTrialPolicy();
   return policy->IsFeatureDisabled(kFrobulateDeprecationTrialName);
 }
 
-static bool JNI_DisableOriginTrialsSafeModeTestUtils_DoesPolicyExist(
-    JNIEnv* env) {
+static bool JNI_DisableOriginTrialsSafeModeTestUtils_DoesPolicyExist() {
   content::ContentClient* client = content::GetContentClientForTesting();
   blink::OriginTrialPolicy* policy = client->GetOriginTrialPolicy();
   return policy != nullptr;
 }
 
-static bool JNI_DisableOriginTrialsSafeModeTestUtils_IsFlagSet(JNIEnv* env) {
+static bool JNI_DisableOriginTrialsSafeModeTestUtils_IsFlagSet() {
   content::ContentClient* client = content::GetContentClientForTesting();
   auto* policy =
       (embedder_support::OriginTrialPolicyImpl*)client->GetOriginTrialPolicy();

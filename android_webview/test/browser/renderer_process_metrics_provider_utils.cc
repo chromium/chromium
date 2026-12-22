@@ -11,8 +11,7 @@
 namespace android_webview {
 
 // static
-static void JNI_RendererProcessMetricsProviderUtils_ForceRecordHistograms(
-    JNIEnv* env) {
+static void JNI_RendererProcessMetricsProviderUtils_ForceRecordHistograms() {
   RendererProcessMetricsProvider().ProvideCurrentSessionData(nullptr);
 }
 

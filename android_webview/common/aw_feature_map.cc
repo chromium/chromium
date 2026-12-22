@@ -107,7 +107,7 @@ base::android::FeatureMap* GetFeatureMap() {
   return kFeatureMap.get();
 }
 
-static int64_t JNI_AwFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_AwFeatureMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

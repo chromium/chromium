@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <string_view>
 
@@ -325,8 +326,8 @@ std::unique_ptr<HttpResponse> HandleCriticalClientHintsHeaderResponse(
 }  // namespace
 
 // static
-static ScopedJavaLocalRef<jlongArray> JNI_AwEmbeddedTestServerImpl_GetHandlers(
-    JNIEnv* env) {
+static ScopedJavaLocalRef<JArray<int64_t>>
+JNI_AwEmbeddedTestServerImpl_GetHandlers(JNIEnv* env) {
   std::vector<int64_t> handlers = {
       reinterpret_cast<int64_t>(&HandleClickRedirect),
       reinterpret_cast<int64_t>(&HandleEchoHeaderAndSetData),

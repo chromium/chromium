@@ -81,15 +81,15 @@ class ContextManagerGL : public ContextManager {
   ContextManagerGL();
   ~ContextManagerGL() override;
 
-  void ResizeSurface(JNIEnv* env, int width, int height) override {}
-  jni_zero::ScopedJavaLocalRef<jintArray> Draw(
+  void ResizeSurface(int width, int height) override {}
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> Draw(
       JNIEnv* env,
       int width,
       int height,
       int scroll_x,
       int scroll_y,
       bool readback_quadrants) override;
-  void DoCreateContext(JNIEnv* env, int width, int height) override;
+  void DoCreateContext(int width, int height) override;
   void DestroyContext() override;
   void CurrentFunctorChanged() override {}
 
@@ -101,7 +101,7 @@ ContextManagerGL::ContextManagerGL() = default;
 
 ContextManagerGL::~ContextManagerGL() = default;
 
-jni_zero::ScopedJavaLocalRef<jintArray> ContextManagerGL::Draw(
+jni_zero::ScopedJavaLocalRef<JArray<int32_t>> ContextManagerGL::Draw(
     JNIEnv* env,
     int width,
     int height,
@@ -168,7 +168,7 @@ jni_zero::ScopedJavaLocalRef<jintArray> ContextManagerGL::Draw(
                             : nullptr;
 }
 
-void ContextManagerGL::DoCreateContext(JNIEnv* env, int width, int height) {
+void ContextManagerGL::DoCreateContext(int width, int height) {
   fake_hwui_context_.CreateWindowContext(native_window_.a_native_window());
 }
 
@@ -295,15 +295,15 @@ class ContextManagerVulkan : public ContextManager {
   ContextManagerVulkan();
   ~ContextManagerVulkan() override;
 
-  void ResizeSurface(JNIEnv* env, int width, int height) override;
-  jni_zero::ScopedJavaLocalRef<jintArray> Draw(
+  void ResizeSurface(int width, int height) override;
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> Draw(
       JNIEnv* env,
       int width,
       int height,
       int scroll_x,
       int scroll_y,
       bool readback_quadrants) override;
-  void DoCreateContext(JNIEnv* env, int width, int height) override;
+  void DoCreateContext(int width, int height) override;
   void DestroyContext() override;
   void CurrentFunctorChanged() override;
 
@@ -337,7 +337,7 @@ ContextManagerVulkan::~ContextManagerVulkan() {
   DestroyContext();
 }
 
-void ContextManagerVulkan::ResizeSurface(JNIEnv* env, int width, int height) {
+void ContextManagerVulkan::ResizeSurface(int width, int height) {
   DCHECK(vulkan_surface_);
   CHECK(vulkan_surface_->Reshape(
       gfx::Size(width, height), gfx::OverlayTransform::OVERLAY_TRANSFORM_NONE));
@@ -345,7 +345,7 @@ void ContextManagerVulkan::ResizeSurface(JNIEnv* env, int width, int height) {
   sk_surfaces_.resize(vulkan_surface_->swap_chain()->num_images());
 }
 
-jni_zero::ScopedJavaLocalRef<jintArray> ContextManagerVulkan::Draw(
+jni_zero::ScopedJavaLocalRef<JArray<int32_t>> ContextManagerVulkan::Draw(
     JNIEnv* env,
     int width,
     int height,
@@ -456,13 +456,13 @@ jni_zero::ScopedJavaLocalRef<jintArray> ContextManagerVulkan::Draw(
   return readback_quadrants ? base::android::ToJavaIntArray(env, results)
                             : nullptr;
 }
-void ContextManagerVulkan::DoCreateContext(JNIEnv* env, int width, int height) {
+void ContextManagerVulkan::DoCreateContext(int width, int height) {
   vulkan_surface_ = vulkan_implementation_->CreateViewSurface(
       native_window_.a_native_window());
   CHECK(vulkan_surface_);
   CHECK(vulkan_surface_->Initialize(device_queue_.get(),
                                     gpu::VulkanSurface::FORMAT_RGBA_32));
-  ResizeSurface(env, width, height);
+  ResizeSurface(width, height);
 
   skgpu::VulkanBackendContext backend_context;
   backend_context.fInstance = device_queue_->GetVulkanInstance();
@@ -573,15 +573,14 @@ ContextManager::ContextManager() = default;
 
 ContextManager::~ContextManager() = default;
 
-void ContextManager::SetSurface(JNIEnv* env,
-                                jni_zero::JavaRef<JSurface> surface,
+void ContextManager::SetSurface(jni_zero::JavaRef<JSurface> surface,
                                 int width,
                                 int height) {
   if (!java_surface_.IsEmpty()) {
     DestroyContext();
   }
   if (!surface.is_null()) {
-    CreateContext(env, surface, width, height);
+    CreateContext(surface, width, height);
   }
 }
 
@@ -590,7 +589,7 @@ void ContextManager::SetOverlaysSurface(JNIEnv* env,
   overlays_manager_.SetSurface(current_functor_, env, surface);
 }
 
-void ContextManager::Sync(JNIEnv* env, int functor, bool apply_force_dark) {
+void ContextManager::Sync(int functor, bool apply_force_dark) {
   bool functor_changing = current_functor_ != functor;
   if (current_functor_ && functor_changing) {
     FunctorData& data = Allocator::Get()->get(current_functor_);
@@ -608,8 +607,7 @@ void ContextManager::Sync(JNIEnv* env, int functor, bool apply_force_dark) {
     CurrentFunctorChanged();
 }
 
-void ContextManager::CreateContext(JNIEnv* env,
-                                   jni_zero::JavaRef<JSurface> surface,
+void ContextManager::CreateContext(jni_zero::JavaRef<JSurface> surface,
                                    int width,
                                    int height) {
   java_surface_ = gl::ScopedJavaSurface(surface, /*auto_release=*/false);
@@ -620,16 +618,15 @@ void ContextManager::CreateContext(JNIEnv* env,
   native_window_ = gl::ScopedANativeWindow(java_surface_);
   CHECK(native_window_);
 
-  DoCreateContext(env, width, height);
+  DoCreateContext(width, height);
 }
 
-static int64_t JNI_ContextManager_GetDrawFnFunctionTable(JNIEnv* env,
-                                                         bool use_vulkan) {
+static int64_t JNI_ContextManager_GetDrawFnFunctionTable(bool use_vulkan) {
   draw_fn::SetDrawFnUseVulkan(use_vulkan);
   return reinterpret_cast<intptr_t>(draw_fn::GetDrawFnFunctionTable());
 }
 
-static int64_t JNI_ContextManager_Init(JNIEnv* env, bool use_vulkan) {
+static int64_t JNI_ContextManager_Init(bool use_vulkan) {
   ContextManager* manager = nullptr;
   if (use_vulkan) {
     manager = new draw_fn::ContextManagerVulkan;

@@ -29,17 +29,18 @@ JsSandboxIsolateCallback::~JsSandboxIsolateCallback() = default;
 
 void JsSandboxIsolateCallback::ReportResult(const std::string& result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
+  // `callback_` holds either callback type depending on `use_fd`.
   if (use_fd) {
     base::ScopedFD read_fd, write_fd;
     CHECK(base::CreatePipe(&read_fd, &write_fd));
-    Java_JsSandboxIsolateFdCallback_onResult(
-        env, UseCallback(), static_cast<int32_t>(read_fd.release()),
+    UseCallback().As<JJsSandboxIsolateFdCallback>()->onResult(
+        env, static_cast<int32_t>(read_fd.release()),
         static_cast<int32_t>(result.length()));
     // This might return false due to EPIPE if the client closes the fd without
     // reading from it. That is not an error for our use case.
     base::WriteFileDescriptor(write_fd.get(), std::move(result));
   } else {
-    Java_JsSandboxIsolateCallback_onResult(env, UseCallback(), result);
+    UseCallback().As<JJsSandboxIsolateCallback>()->onResult(env, result);
   }
 }
 
@@ -72,19 +73,20 @@ void JsSandboxIsolateCallback::ReportMemoryLimitExceededError(
 void JsSandboxIsolateCallback::ReportError(const ErrorType error_type,
                                            const std::string& error) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
+  // `callback_` holds either callback type depending on `use_fd`.
   if (use_fd) {
     base::ScopedFD read_fd, write_fd;
     CHECK(base::CreatePipe(&read_fd, &write_fd));
-    Java_JsSandboxIsolateFdCallback_onError(
-        env, UseCallback(), static_cast<int32_t>(error_type),
+    UseCallback().As<JJsSandboxIsolateFdCallback>()->onError(
+        env, static_cast<int32_t>(error_type),
         static_cast<int32_t>(read_fd.release()),
         static_cast<int32_t>(error.length()));
     // This might return false due to EPIPE if the client closes the fd without
     // reading from it. That is not an error for our use case.
     base::WriteFileDescriptor(write_fd.get(), std::move(error));
   } else {
-    Java_JsSandboxIsolateCallback_onError(
-        env, UseCallback(), static_cast<int32_t>(error_type), error);
+    UseCallback().As<JJsSandboxIsolateCallback>()->onError(
+        env, static_cast<int32_t>(error_type), error);
   }
 }
 

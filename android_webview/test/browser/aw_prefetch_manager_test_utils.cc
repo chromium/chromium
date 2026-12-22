@@ -15,7 +15,6 @@
 namespace android_webview {
 
 static void JNI_AwPrefetchTestUtil_SetLatestPrefetchInfoForTesting(
-    JNIEnv* env,
     const std::string& origin,
     bool javascript_enabled) {
   static base::NoDestructor<TestingPrefServiceSimple> testing_prefs;
@@ -33,8 +32,7 @@ static void JNI_AwPrefetchTestUtil_SetLatestPrefetchInfoForTesting(
   AwPrefetchManager::SetPrefServiceForTesting(testing_prefs.get());
 }
 
-static void JNI_AwPrefetchTestUtil_ClearLatestPrefetchInfoForTesting(
-    JNIEnv* env) {
+static void JNI_AwPrefetchTestUtil_ClearLatestPrefetchInfoForTesting() {
   AwPrefetchManager::SetPrefServiceForTesting(nullptr);
 }
 

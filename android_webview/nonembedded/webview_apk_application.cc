@@ -12,8 +12,7 @@
 
 namespace android_webview {
 
-static void JNI_WebViewApkApplication_InitializeGlobalsAndResources(
-    JNIEnv* env) {
+static void JNI_WebViewApkApplication_InitializeGlobalsAndResources() {
   InitIcuAndResourceBundleBrowserSide();
   WebViewApkProcess::Init();
 }

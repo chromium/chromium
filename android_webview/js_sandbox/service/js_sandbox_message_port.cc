@@ -88,7 +88,7 @@ JsSandboxMessagePort::JsSandboxMessagePort(
     jni_zero::JavaRef<JMessagePortInternal> j_message_port)
     : js_sandbox_isolate_(js_sandbox_isolate) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  j_js_sandbox_message_port_ = Java_JsSandboxMessagePort_create(
+  j_js_sandbox_message_port_ = JsSandboxMessagePortJni::create(
       env, j_message_port, jni_zero::MakeRaw(this));
 }
 
@@ -96,9 +96,7 @@ JsSandboxMessagePort::~JsSandboxMessagePort() {
   Close();
 }
 
-void JsSandboxMessagePort::HandleString(JNIEnv* env,
-                                        std::string string,
-                                        int64_t size) {
+void JsSandboxMessagePort::HandleString(std::string string, int64_t size) {
   // TODO(crbug.com/450579523): Post tasks via control thread, so that the tasks
   // are cancellable (like evaluateJavaScriptAsync).
   js_sandbox_isolate_->GetIsolateTaskRunner()->PostTask(
@@ -109,10 +107,9 @@ void JsSandboxMessagePort::HandleString(JNIEnv* env,
 }
 
 void JsSandboxMessagePort::HandleArrayBuffer(
-    JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> j_array_buffer,
+    jni_zero::JavaRef<JArray<int8_t>> j_array_buffer,
     int64_t size) {
-  jni_zero::ScopedJavaGlobalRef<jbyteArray> j_array_buffer_global(
+  jni_zero::ScopedJavaGlobalRef<JArray<int8_t>> j_array_buffer_global(
       j_array_buffer);
   // TODO(crbug.com/450579523): Post tasks via control thread, so that the tasks
   // are cancellable (like evaluateJavaScriptAsync).
@@ -145,15 +142,13 @@ void JsSandboxMessagePort::PostMessage(gin::Arguments* args) {
       return;
     }
 
-    android_webview::Java_JsSandboxMessagePort_postString(
-        env, j_js_sandbox_message_port_, string);
+    j_js_sandbox_message_port_->postString(env, string);
   } else if (value->IsArrayBuffer()) {
-    jni_zero::ScopedJavaLocalRef<jbyteArray> j_array_buffer =
+    jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_array_buffer =
         base::android::ToJavaByteArray(
             env, gin::ArrayBuffer(value.As<v8::ArrayBuffer>()).span());
 
-    android_webview::Java_JsSandboxMessagePort_postArrayBuffer(
-        env, j_js_sandbox_message_port_, j_array_buffer);
+    j_js_sandbox_message_port_->postArrayBuffer(env, j_array_buffer);
   } else {
     args->ThrowTypeError("Unsupported message type.");
   }
@@ -187,10 +182,10 @@ void JsSandboxMessagePort::SetOnMessage(gin::Arguments* args) {
 
 void JsSandboxMessagePort::Close() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JsSandboxMessagePort_close(env, j_js_sandbox_message_port_);
+  j_js_sandbox_message_port_->close(env);
 }
 
-bool JsSandboxMessagePort::TryAllocateMemoryBudget(JNIEnv* env, int64_t size) {
+bool JsSandboxMessagePort::TryAllocateMemoryBudget(int64_t size) {
   CHECK_GE(size, 0);
   if (base::as_unsigned(size) > SIZE_MAX) {
     return false;
@@ -250,7 +245,7 @@ void JsSandboxMessagePort::HandleStringOnIsolateThread(std::string string,
 }
 
 void JsSandboxMessagePort::HandleArrayBufferOnIsolateThread(
-    jni_zero::ScopedJavaGlobalRef<jbyteArray> j_array_buffer,
+    jni_zero::ScopedJavaGlobalRef<JArray<int8_t>> j_array_buffer,
     size_t size) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   v8::Isolate* isolate = js_sandbox_isolate_->GetIsolate();

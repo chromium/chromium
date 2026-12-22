@@ -10,8 +10,7 @@
 
 namespace android_webview {
 
-static void JNI_VariationsTestUtils_DisableSignatureVerificationForTesting(
-    JNIEnv* env) {
+static void JNI_VariationsTestUtils_DisableSignatureVerificationForTesting() {
   AwFeatureListCreator::DisableSignatureVerificationForTesting();
 }
 

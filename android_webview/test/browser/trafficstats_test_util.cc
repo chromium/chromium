@@ -9,12 +9,11 @@
 
 namespace android_webview {
 
-static bool JNI_TrafficStatsTestUtil_CanGetTaggedBytes(JNIEnv* env) {
+static bool JNI_TrafficStatsTestUtil_CanGetTaggedBytes() {
   return net::CanGetTaggedBytes();
 }
 
-static int64_t JNI_TrafficStatsTestUtil_GetTaggedBytes(JNIEnv* env,
-                                                       int32_t jexpected_tag) {
+static int64_t JNI_TrafficStatsTestUtil_GetTaggedBytes(int32_t jexpected_tag) {
   return net::GetTaggedBytes(jexpected_tag);
 }
 

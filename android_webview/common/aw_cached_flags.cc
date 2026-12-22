@@ -19,18 +19,17 @@ namespace android_webview {
 
 bool CachedFlags::IsEnabled(const base::Feature& feature) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_WebViewCachedFlags_isFeatureEnabled(env,
-                                                  std::string(feature.name));
+  return WebViewCachedFlagsJni::isFeatureEnabled(env,
+                                                 std::string(feature.name));
 }
 
 bool CachedFlags::IsCachedFeatureOverridden(const base::Feature& feature) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_WebViewCachedFlags_isFeatureOverridden(env,
-                                                     std::string(feature.name));
+  return WebViewCachedFlagsJni::isFeatureOverridden(env,
+                                                    std::string(feature.name));
 }
 
 static std::optional<bool> JNI_WebViewCachedFlags_GetStateIfOverridden(
-    JNIEnv* env,
     const std::string& feature_name) {
   base::android::FeatureMap* feature_map = GetFeatureMap();
   const base::Feature* feature =

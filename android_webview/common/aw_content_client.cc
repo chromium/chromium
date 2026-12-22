@@ -167,7 +167,7 @@ bool IsDisableOriginTrialsSafeModeActionOn() {
   // TODO(crbug.com/393461816) - fix origin trial safemode for renderers.
   if (jni_zero::GetVM() != nullptr) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    return Java_DisableOriginTrialsSafeModeUtils_isDisableOriginTrialsEnabled(
+    return DisableOriginTrialsSafeModeUtilsJni::isDisableOriginTrialsEnabled(
         env);
   } else {
     return false;

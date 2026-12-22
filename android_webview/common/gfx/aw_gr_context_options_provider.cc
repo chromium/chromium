@@ -12,7 +12,7 @@ namespace android_webview {
 void AwGrContextOptionsProvider::SetCustomGrContextOptions(
     GrContextOptions& options) const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_AwGrContextOptionsProvider_shouldEnableTvSmoothing(env)) {
+  if (AwGrContextOptionsProviderJni::shouldEnableTvSmoothing(env)) {
     // crbug.com/364872963
     options.fInternalMultisampleCount = 0;
     options.fSharpenMipmappedTextures = false;

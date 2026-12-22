@@ -301,9 +301,9 @@ class JsSandboxIsolate::InspectorClient final
           StringViewToJavaString(env, trace->toString()->string());
     }
 
-    android_webview::Java_JsSandboxIsolate_consoleMessage(
-        env, isolate_->j_isolate_, static_cast<int32_t>(context_group_id),
-        converted_level, java_string_message, java_string_source,
+    isolate_->j_isolate_->consoleMessage(
+        env, static_cast<int32_t>(context_group_id), converted_level,
+        java_string_message, java_string_source,
         base::saturated_cast<int32_t>(line_number),
         base::saturated_cast<int32_t>(column_number), java_string_trace);
   }
@@ -313,8 +313,8 @@ class JsSandboxIsolate::InspectorClient final
       return;
     }
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    android_webview::Java_JsSandboxIsolate_consoleClear(
-        env, isolate_->j_isolate_, static_cast<int32_t>(context_group_id));
+    isolate_->j_isolate_->consoleClear(env,
+                                       static_cast<int32_t>(context_group_id));
   }
 
   double currentTimeMS() override {
@@ -563,8 +563,7 @@ void JsSandboxIsolate::ReadFileDescriptorOnThread(
 
   // check for error on the client side irrespective of errorCode
   std::string error =
-      android_webview::Java_JsSandboxIsolate_checkStreamingErrorAndClosePfd(
-          env, pfd);
+      JsSandboxIsolateJni::checkStreamingErrorAndClosePfd(env, pfd);
 
   if (!error.empty()) {
     callback->ReportFileDescriptorIOFailedError(
@@ -584,8 +583,7 @@ void JsSandboxIsolate::ReportFileDescriptorIOError(
 
   // check for error on the client side irrespective of errorCode
   std::string error =
-      android_webview::Java_JsSandboxIsolate_checkStreamingErrorAndClosePfd(
-          env, pfd);
+      JsSandboxIsolateJni::checkStreamingErrorAndClosePfd(env, pfd);
 
   if (!error.empty()) {
     errorMessage += base::StrCat({"; Application sent error: ", error});
@@ -929,11 +927,9 @@ void JsSandboxIsolate::ReportOutOfMemory() {
 
   JNIEnv* const env = jni_zero::AttachCurrentThread();
 
-  const bool client_got_termination =
-      android_webview::Java_JsSandboxIsolate_sendTermination(
-          env, j_isolate_,
-          static_cast<int32_t>(TerminationStatus::kMemoryLimitExceeded),
-          details_str);
+  const bool client_got_termination = j_isolate_->sendTermination(
+      env, static_cast<int32_t>(TerminationStatus::kMemoryLimitExceeded),
+      details_str);
   if (client_got_termination) {
     // Don't send any evaluation errors - the client will deal with them itself.
     return;

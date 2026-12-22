@@ -18,7 +18,6 @@
 namespace android_webview {
 
 static bool JNI_AwPerformanceManagerTestUtil_VerifyGraphNodesExist(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const std::string& frame_url,
     const std::string& worker_url) {

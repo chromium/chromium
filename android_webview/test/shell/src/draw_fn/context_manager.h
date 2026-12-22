@@ -6,6 +6,7 @@
 #define ANDROID_WEBVIEW_TEST_SHELL_SRC_DRAW_FN_CONTEXT_MANAGER_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include "android_webview/test/draw_fn_impl_jni_headers/ContextManager_shared_jni.h"
 #include "android_webview/test/shell/src/draw_fn/overlays_manager.h"
@@ -20,14 +21,11 @@ class ContextManager {
   ContextManager();
   virtual ~ContextManager();
 
-  void SetSurface(JNIEnv* env,
-                  jni_zero::JavaRef<JSurface> surface,
-                  int width,
-                  int height);
-  virtual void ResizeSurface(JNIEnv* env, int width, int height) = 0;
+  void SetSurface(jni_zero::JavaRef<JSurface> surface, int width, int height);
+  virtual void ResizeSurface(int width, int height) = 0;
   void SetOverlaysSurface(JNIEnv* env, jni_zero::JavaRef<JSurface> surface);
-  void Sync(JNIEnv* env, int functor, bool apply_force_dark);
-  virtual jni_zero::ScopedJavaLocalRef<jintArray> Draw(
+  void Sync(int functor, bool apply_force_dark);
+  virtual jni_zero::ScopedJavaLocalRef<JArray<int32_t>> Draw(
       JNIEnv* env,
       int width,
       int height,
@@ -36,11 +34,10 @@ class ContextManager {
       bool readback_quadrants) = 0;
 
  protected:
-  void CreateContext(JNIEnv* env,
-                     jni_zero::JavaRef<JSurface> surface,
+  void CreateContext(jni_zero::JavaRef<JSurface> surface,
                      int width,
                      int height);
-  virtual void DoCreateContext(JNIEnv* env, int width, int height) = 0;
+  virtual void DoCreateContext(int width, int height) = 0;
   virtual void DestroyContext() = 0;
   virtual void CurrentFunctorChanged() = 0;
 

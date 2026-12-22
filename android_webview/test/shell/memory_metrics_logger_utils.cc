@@ -15,7 +15,7 @@
 namespace android_webview {
 
 // static
-static bool JNI_MemoryMetricsLoggerUtils_ForceRecordHistograms(JNIEnv* env) {
+static bool JNI_MemoryMetricsLoggerUtils_ForceRecordHistograms() {
   // Note: Using a WaitableEvent instead of a RunLoop because there is no
   // sequenced context. Also can't use a TaskEnvironment because this function
   // is not running on the main thread.

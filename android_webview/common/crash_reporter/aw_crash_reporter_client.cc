@@ -129,7 +129,7 @@ class AwCrashReporterClient : public crash_reporter::CrashReporterClient {
   }
 
   bool JavaExceptionFilter(jni_zero::JavaRef<jthrowable> java_exception) {
-    return Java_AwCrashReporterClient_stackTraceContainsWebViewCode(
+    return AwCrashReporterClientJni::stackTraceContainsWebViewCode(
         AttachCurrentThread(), java_exception);
   }
 
@@ -176,7 +176,6 @@ bool CrashReporterEnabled() {
 }
 
 static void JNI_AwCrashReporterClient_SetProcessNameCrashKey(
-    JNIEnv* env,
     const std::string& process_name) {
   static ::crash_reporter::CrashKeyString<64> crash_key(
       crash_keys::kAppProcessName);
@@ -184,7 +183,6 @@ static void JNI_AwCrashReporterClient_SetProcessNameCrashKey(
 }
 
 static void JNI_AwCrashReporterClient_SetSkippedDataDirLockCrashKey(
-    JNIEnv* env,
     bool skipped) {
   static ::crash_reporter::CrashKeyString<2> crash_key(
       crash_keys::kSkippedDataDirLock);
