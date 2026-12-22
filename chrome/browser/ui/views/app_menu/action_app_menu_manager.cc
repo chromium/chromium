@@ -480,6 +480,7 @@ ActionAppMenuManager::ActionAppMenuManager(
           std::make_unique<ProfileDynamicMenu>(browser_window_interface)) {}
 
 ActionAppMenuManager::~ActionAppMenuManager() {
+  bookmarks_menu_->OnMenuClosed();
   if (actions::ActionItem* root = GetAppMenuRoot()) {
     root->ResetActionList();
   }
@@ -521,6 +522,7 @@ void ActionAppMenuManager::OnMenuClosed() {
         browser_window_interface_->GetProfile(), app_menu_timer_.Elapsed());
     is_showing_safety_hub_notification_ = false;
   }
+  bookmarks_menu_->OnMenuClosed();
   GetAppMenuRoot()->ResetActionList();
 }
 
