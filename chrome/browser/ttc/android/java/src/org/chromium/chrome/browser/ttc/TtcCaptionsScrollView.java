@@ -12,6 +12,7 @@ import android.widget.ScrollView;
 
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
+import org.chromium.ui.base.ViewUtils;
 
 /**
  * The root of the TTC captions. Wraps its content up to a maximum size, beyond which the content
@@ -21,15 +22,21 @@ import org.chromium.build.annotations.Nullable;
 @NullMarked
 public class TtcCaptionsScrollView extends ScrollView {
     private final int mMaxWidth;
-    private final int mMaxHeight;
+    private int mMaxHeight = Integer.MAX_VALUE;
 
     public TtcCaptionsScrollView(Context context, @Nullable AttributeSet attrs) {
         super(context, attrs);
         mMaxWidth = getResources().getDimensionPixelSize(R.dimen.ttc_captions_max_width);
-        mMaxHeight = getResources().getDimensionPixelSize(R.dimen.ttc_captions_max_height);
         // ScrollView makes itself focusable, after reading the attributes.
         setFocusable(false);
         setDescendantFocusability(FOCUS_BLOCK_DESCENDANTS);
+    }
+
+    /** Sets the height beyond which the content scrolls. */
+    void setMaxHeight(int maxHeight) {
+        if (maxHeight == mMaxHeight) return;
+        mMaxHeight = maxHeight;
+        ViewUtils.requestLayout(this, "TtcCaptionsScrollView.setMaxHeight");
     }
 
     @Override

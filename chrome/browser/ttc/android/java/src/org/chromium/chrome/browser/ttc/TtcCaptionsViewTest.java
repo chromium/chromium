@@ -11,10 +11,16 @@ import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.provider.Settings;
 import android.view.InputDevice;
+import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewStub;
+import android.view.accessibility.CaptioningManager.CaptionStyle;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.TextView;
@@ -27,6 +33,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.components.browser_ui.styles.SemanticColorUtils;
 
 /** Unit tests for {@link TtcCaptionsView}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -106,6 +113,80 @@ public class TtcCaptionsViewTest {
         assertEquals(
                 content.getBottom() + mView.getPaddingBottom() - mView.getHeight(),
                 mView.getScrollY());
+    }
+
+    @Test
+    public void testDefaultCaptionStyleIsLightOnDark() {
+        assertEquals(Color.WHITE, mUserText.getCurrentTextColor());
+        // The default style has no typeface, so the captions keep theirs.
+        TextView original =
+                LayoutInflater.from(mActivity)
+                        .inflate(R.layout.ttc_captions, mParent, false)
+                        .findViewById(R.id.ttc_captions_user);
+        assertEquals(original.getTypeface(), mUserText.getTypeface());
+        assertEquals(Color.BLACK, getBackgroundColor());
+        assertEquals(0f, mUserText.getShadowRadius(), 0f);
+    }
+
+    @Test
+    public void testFollowsSystemCaptionStyle() {
+        float defaultTextSize = mUserText.getTextSize();
+        setCustomCaptionStyle(Color.YELLOW);
+
+        assertEquals(Color.YELLOW, mUserText.getCurrentTextColor());
+        assertEquals(Color.YELLOW, mModelText.getCurrentTextColor());
+        assertEquals(2 * defaultTextSize, mUserText.getTextSize(), 0.01f);
+        assertEquals(Color.BLUE, getBackgroundColor());
+        // A drop shadow is offset.
+        assertTrue(mUserText.getShadowRadius() > 0);
+        assertTrue(mUserText.getShadowDx() > 0);
+        // About three lines show at the larger size.
+        mCaptions.setShown(true);
+        mCaptions.setTranscripts("Hello!", "Hey there!\n".repeat(30));
+        layOut();
+        int padding =
+                mActivity
+                        .getResources()
+                        .getDimensionPixelSize(R.dimen.ttc_captions_padding_vertical);
+        int spacing =
+                mActivity.getResources().getDimensionPixelSize(R.dimen.ttc_captions_line_spacing);
+        assertEquals(2 * padding + spacing + 3 * mUserText.getLineHeight(), mView.getHeight());
+
+        // Not once destroyed.
+        mCaptions.destroy();
+        setCustomCaptionStyle(Color.GREEN);
+        assertEquals(Color.YELLOW, mUserText.getCurrentTextColor());
+    }
+
+    @Test
+    public void testTransparentBackgroundFallsBack() {
+        ContentResolver resolver = mActivity.getContentResolver();
+        // A custom style with the background "None".
+        Settings.Secure.putInt(resolver, "accessibility_captioning_preset", -1);
+        Settings.Secure.putInt(resolver, "accessibility_captioning_background_color", 0);
+        Settings.Secure.putInt(resolver, "accessibility_captioning_window_color", Color.DKGRAY);
+        ShadowLooper.idleMainLooper();
+        assertEquals(Color.DKGRAY, getBackgroundColor());
+
+        // Nor a window color.
+        Settings.Secure.putInt(resolver, "accessibility_captioning_window_color", 0);
+        ShadowLooper.idleMainLooper();
+        assertEquals(Color.BLACK, getBackgroundColor());
+    }
+
+    @Test
+    public void testSetByAppLooksLikeLiveCaption() {
+        // "Set by app", which leaves every color to the app.
+        Settings.Secure.putInt(
+                mActivity.getContentResolver(), "accessibility_captioning_preset", 4);
+        ShadowLooper.idleMainLooper();
+
+        assertEquals(
+                SemanticColorUtils.getColorOnSurface(mActivity), mUserText.getCurrentTextColor());
+        assertEquals(
+                SemanticColorUtils.getColorSurfaceContainerHighest(mActivity),
+                getBackgroundColor());
+        assertEquals(0f, mUserText.getShadowRadius(), 0f);
     }
 
     @Test
@@ -190,5 +271,21 @@ public class TtcCaptionsViewTest {
                 View.MeasureSpec.makeMeasureSpec(1000, View.MeasureSpec.EXACTLY),
                 View.MeasureSpec.makeMeasureSpec(800, View.MeasureSpec.EXACTLY));
         mParent.layout(0, 0, 1000, 800);
+    }
+
+    /** Sets a custom system caption style, on blue with a drop shadow, at twice the size. */
+    private void setCustomCaptionStyle(int textColor) {
+        ContentResolver resolver = mActivity.getContentResolver();
+        Settings.Secure.putFloat(resolver, "accessibility_captioning_font_scale", 2f);
+        Settings.Secure.putInt(resolver, "accessibility_captioning_preset", -1);
+        Settings.Secure.putInt(resolver, "accessibility_captioning_foreground_color", textColor);
+        Settings.Secure.putInt(resolver, "accessibility_captioning_background_color", Color.BLUE);
+        Settings.Secure.putInt(
+                resolver, "accessibility_captioning_edge_type", CaptionStyle.EDGE_TYPE_DROP_SHADOW);
+        ShadowLooper.idleMainLooper();
+    }
+
+    private int getBackgroundColor() {
+        return ((GradientDrawable) mView.getBackground()).getColor().getDefaultColor();
     }
 }
