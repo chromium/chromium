@@ -7,7 +7,9 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/containers/flat_map.h"
@@ -36,6 +38,7 @@ class ActorKeyedService;
 class ActuationYieldCoordinator;
 class AutofillSelectionDialogEventHandler;
 class ToolRequest;
+class UserConfirmationYieldHandler;
 struct CredentialSelectionChoice;
 
 // A delegate request that can't be served over the actuation transport yet, so
@@ -130,6 +133,16 @@ class BrowserActuatorActorTaskDelegate final : public ActorTaskDelegate {
                                       CredentialSelectedCallback callback);
   void DeliverDeclineCredentialSelection(TaskId task_id,
                                          CredentialSelectedCallback callback);
+  void PostNoSubscriberUserConfirmation(
+      TaskId task_id,
+      std::string_view reason,
+      UserConfirmationDialogCallback callback);
+  void PostNoSubscriberUserConfirmation(
+      TaskId task_id,
+      std::string_view reason,
+      std::unique_ptr<UserConfirmationYieldHandler> handler);
+  void DeliverNoSubscriberUserConfirmation(
+      std::unique_ptr<UserConfirmationYieldHandler> handler);
   void OnCredentialSelectionPayloadUploaded(
       TaskId task_id,
       uint64_t generation,

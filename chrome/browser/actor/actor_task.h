@@ -641,6 +641,10 @@ class ActorTask : public base::SupportsUserData {
   // `InternalState::Completed`, via `base::AutoReset`.
   std::optional<StoppedReason> stopping_reason_;
 
+  // True only while `PauseInternal()` is cancelling in-flight work before
+  // entering `InternalState::Paused`, via `base::AutoReset`.
+  bool is_pausing_ = false;
+
   const raw_ref<ActorKeyedService> service_;
 
   TaskId id_;

@@ -4378,5 +4378,420 @@ TEST_F(ActorKeyedServiceAdapterYieldScreenshotTest,
   }
 }
 
+class ActorKeyedServiceAdapterUserConfirmationTest
+    : public ActorKeyedServiceAdapterTest {
+ public:
+  explicit ActorKeyedServiceAdapterUserConfirmationTest(
+      base::test::ScopedFeatureList feature_list = MakeEnabledFeatures())
+      : ActorKeyedServiceAdapterTest(
+            base::test::TaskEnvironment::TimeSource::MOCK_TIME,
+            std::move(feature_list),
+            kFlowSessionId) {}
+
+ protected:
+  using Step = browser_actuator::BrowserActuatorFlow::Step;
+
+  static constexpr char kFlowSessionId[] = "user-confirm-flow-session";
+
+  static base::test::ScopedFeatureList MakeEnabledFeatures() {
+    base::test::ScopedFeatureList features;
+    features.InitWithFeatures({kActorTransportUserConfirmationYield,
+                               browser_actuator::kBrowserActuatorFlowLogging},
+                              {});
+    return features;
+  }
+
+  std::string StartLongWaitActAndBeginUserConfirmationYield(
+      TaskId task_id,
+      ActorTaskDelegate::UserConfirmationDialogCallback dialog_callback,
+      base::test::TestFuture<proto::PerformActionsResponse>& act_future,
+      const url::Origin& origin =
+          url::Origin::Create(GURL("https://bank.example.com")),
+      int wait_time_ms = 5000) {
+    proto::PerformActionsRequest request;
+    request.add_actions()->mutable_wait()->set_wait_time_ms(wait_time_ms);
+    request.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    adapter_.Act(task_id, request, act_future.GetCallback());
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+
+    GetTaskDelegate(adapter_)->RequestToShowUserConfirmationDialog(
+        task_id, origin, /*for_blocklisted_origin=*/true,
+        std::move(dialog_callback));
+    EXPECT_TRUE(act_future.Wait());
+    EXPECT_EQ(act_future.Get().status(),
+              proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+    return act_future.Get().user_yield().yield_id();
+  }
+
+  proto::PauseTaskResponse::Status Pause(
+      TaskId task_id,
+      proto::PauseTaskRequest::Reason reason) {
+    proto::PauseTaskRequest request;
+    request.set_reason(reason);
+    base::test::TestFuture<proto::PauseTaskResponse> future;
+    adapter_.PauseTask(task_id, request, future.GetCallback());
+    return future.Get().status();
+  }
+
+  proto::ResumeTaskResponse::Status ResumeWithoutObservations(TaskId task_id) {
+    proto::ResumeTaskRequest request;
+    request.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    base::test::TestFuture<proto::ResumeTaskResponse> future;
+    adapter_.ResumeTask(task_id, request, future.GetCallback());
+    return future.Get().status();
+  }
+
+  bool Stop(TaskId task_id, proto::StopTaskRequest::Reason reason) {
+    proto::StopTaskRequest request;
+    request.set_reason(reason);
+    base::test::TestFuture<bool> future;
+    adapter_.StopTask(task_id, request, future.GetCallback());
+    return future.Get();
+  }
+};
+
+// Verifies that `ResumeTask` is rejected while waiting on a user confirmation
+// yield without clearing the yield or `kWaitingUserNavigationConfirmation`,
+// and that resolving the yield afterward completes the resumed 5s wait action.
+TEST_F(ActorKeyedServiceAdapterUserConfirmationTest,
+       ResumeTaskFailsAndPreservesPendingYield) {
+  TaskId task_id = StartTask();
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  base::test::TestFuture<webui::mojom::UserConfirmationDialogResponsePtr>
+      dialog_future;
+  const std::string yield_id = StartLongWaitActAndBeginUserConfirmationYield(
+      task_id, dialog_future.GetCallback(), act_future);
+  ASSERT_FALSE(yield_id.empty());
+
+  // Calling `ResumeTask` mid-yield must fail and leave the yield intact.
+  EXPECT_EQ(ResumeWithoutObservations(task_id),
+            proto::ResumeTaskResponse::STATUS_FAILED);
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+  EXPECT_EQ(task->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserNavigationConfirmation);
+  EXPECT_FALSE(dialog_future.IsReady());
+
+  // Resolving the pending yield delivers `permission_granted = true` and lets
+  // the 5s wait action finish once mock time advances.
+  proto::ResolveYieldRequest resolve_request;
+  resolve_request.set_yield_id(yield_id);
+  resolve_request.mutable_observation_config()->set_level(
+      proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+  resolve_request.mutable_user_confirmation()->set_permission_granted(true);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  adapter_.ResolveYield(task_id, resolve_request, resolve_future.GetCallback());
+
+  ASSERT_TRUE(dialog_future.IsReady());
+  EXPECT_TRUE(dialog_future.Get()->result->get_permission_granted());
+  task_environment_.FastForwardBy(base::Seconds(5));
+  ASSERT_TRUE(resolve_future.Wait());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_OK);
+  EXPECT_EQ(resolve_future.Get().perform_actions().status(),
+            proto::PerformActionsResponse::STATUS_OK);
+}
+
+class ActorKeyedServiceAdapterUserConfirmationPauseStopTest
+    : public ActorKeyedServiceAdapterUserConfirmationTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  ActorKeyedServiceAdapterUserConfirmationPauseStopTest()
+      : ActorKeyedServiceAdapterUserConfirmationTest(
+            MakeParameterizedFeatures(GetParam())) {}
+
+ private:
+  static base::test::ScopedFeatureList MakeParameterizedFeatures(
+      bool returns_before_state_change) {
+    base::test::ScopedFeatureList features;
+    if (returns_before_state_change) {
+      features.InitWithFeatures({kActorTransportUserConfirmationYield,
+                                 browser_actuator::kBrowserActuatorFlowLogging,
+                                 kGlicPerformActionsReturnsBeforeStateChange},
+                                {});
+    } else {
+      features.InitWithFeatures({kActorTransportUserConfirmationYield,
+                                 browser_actuator::kBrowserActuatorFlowLogging},
+                                {kGlicPerformActionsReturnsBeforeStateChange});
+    }
+    return features;
+  }
+};
+
+// Verifies that `PauseTask(AWAITING_USER_CONFIRMATION)` fails while a yield is
+// pending, whereas `PauseTask(USER_REQUESTED)` transitions to `kPausedByUser`
+// and cancels the pending yield without invoking the dialog callback or
+// spuriously transitioning through `kActing`.
+TEST_P(ActorKeyedServiceAdapterUserConfirmationPauseStopTest,
+       PauseTaskAwaitingConfirmationFailsWhileUserRequestedCancelsYield) {
+  TaskId task_id = StartTask();
+  base::test::TestFuture<proto::PerformActionsResponse> act_future;
+  bool dialog_invoked = false;
+  const std::string yield_id = StartLongWaitActAndBeginUserConfirmationYield(
+      task_id,
+      base::BindLambdaForTesting(
+          [&](webui::mojom::UserConfirmationDialogResponsePtr) {
+            dialog_invoked = true;
+          }),
+      act_future);
+  ASSERT_FALSE(yield_id.empty());
+
+  // `AWAITING_USER_CONFIRMATION` must fail while already waiting on a yield.
+  EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::AWAITING_USER_CONFIRMATION),
+            proto::PauseTaskResponse::STATUS_FAILED);
+  ActorTask* task = actor_service_->GetTask(task_id);
+  ASSERT_TRUE(task);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+  EXPECT_EQ(task->GetInterruptReason(),
+            ActorTask::InterruptReason::kWaitingUserNavigationConfirmation);
+  EXPECT_FALSE(dialog_invoked);
+
+  std::vector<ActorTask::State> observed_states;
+  base::CallbackListSubscription state_sub =
+      actor_service_->AddTaskStateChangedCallback(
+          base::BindLambdaForTesting([&](ActorTask& changed_task) {
+            if (changed_task.id() == task_id) {
+              observed_states.push_back(changed_task.GetState());
+            }
+          }));
+
+  // `USER_REQUESTED` pauses to `kPausedByUser` and invalidates the yield.
+  EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+            proto::PauseTaskResponse::STATUS_OK);
+  EXPECT_EQ(task->GetState(), ActorTask::State::kPausedByUser);
+  EXPECT_FALSE(dialog_invoked);
+  EXPECT_THAT(observed_states, ElementsAre(ActorTask::State::kPausedByUser));
+
+  // Subsequent `ResolveYield` with the invalidated `yield_id` must reject.
+  proto::ResolveYieldRequest stale_resolve;
+  stale_resolve.set_yield_id(yield_id);
+  stale_resolve.mutable_user_confirmation()->set_permission_granted(true);
+  base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+  adapter_.ResolveYield(task_id, stale_resolve, resolve_future.GetCallback());
+  ASSERT_TRUE(resolve_future.IsReady());
+  EXPECT_EQ(resolve_future.Get().status(),
+            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+}
+
+// Verifies that `StopTask()` and destroying `ActorKeyedServiceAdapter`
+// mid-yield unwind cleanly without invoking the dropped dialog callback or
+// spuriously transitioning through `kActing`.
+TEST_P(ActorKeyedServiceAdapterUserConfirmationPauseStopTest,
+       StopTaskAndAdapterDestructionMidYieldUnwindWithoutInvokingCallback) {
+  // 1. StopTask mid-yield.
+  {
+    TaskId task_id = StartTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    bool dialog_invoked = false;
+    const std::string yield_id = StartLongWaitActAndBeginUserConfirmationYield(
+        task_id,
+        base::BindLambdaForTesting(
+            [&](webui::mojom::UserConfirmationDialogResponsePtr) {
+              dialog_invoked = true;
+            }),
+        act_future);
+    ASSERT_FALSE(yield_id.empty());
+
+    std::vector<ActorTask::State> observed_states;
+    base::CallbackListSubscription state_sub =
+        actor_service_->AddTaskStateChangedCallback(
+            base::BindLambdaForTesting([&](ActorTask& changed_task) {
+              if (changed_task.id() == task_id) {
+                observed_states.push_back(changed_task.GetState());
+              }
+            }));
+
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::USER_CANCELLED));
+    EXPECT_FALSE(dialog_invoked);
+    EXPECT_EQ(actor_service_->GetTask(task_id), nullptr);
+    EXPECT_THAT(observed_states, ElementsAre(ActorTask::State::kCancelled));
+
+    proto::ResolveYieldRequest stale_resolve;
+    stale_resolve.set_yield_id(yield_id);
+    stale_resolve.mutable_user_confirmation()->set_permission_granted(true);
+    base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+    adapter_.ResolveYield(task_id, stale_resolve, resolve_future.GetCallback());
+    ASSERT_TRUE(resolve_future.IsReady());
+    EXPECT_EQ(resolve_future.Get().status(),
+              proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
+  }
+
+  // 2. Adapter destruction mid-yield drops the callback and uninterrupts
+  //    without firing a delayed 24h expiry timer.
+  {
+    auto ephemeral_adapter = std::make_unique<ActorKeyedServiceAdapter>(
+        actor_service_, &enterprise_policy_checker_, kTransportSessionId,
+        flow_recorder_.GetSink());
+    base::test::TestFuture<TaskId, proto::StartTaskResponse> start_future;
+    ephemeral_adapter->StartTask(proto::StartTaskRequest(),
+                                 start_future.GetCallback());
+    TaskId task_id = std::get<0>(start_future.Get());
+    ASSERT_TRUE(task_id);
+
+    proto::PerformActionsRequest request;
+    request.add_actions()->mutable_wait()->set_wait_time_ms(5000);
+    request.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    ephemeral_adapter->Act(task_id, request, act_future.GetCallback());
+    task_environment_.FastForwardBy(base::Milliseconds(10));
+
+    bool dialog_invoked = false;
+    GetTaskDelegate(*ephemeral_adapter)
+        ->RequestToShowUserConfirmationDialog(
+            task_id, url::Origin::Create(GURL("https://bank.example.com")),
+            /*for_blocklisted_origin=*/true,
+            base::BindLambdaForTesting(
+                [&](webui::mojom::UserConfirmationDialogResponsePtr) {
+                  dialog_invoked = true;
+                }));
+    ASSERT_TRUE(act_future.Wait());
+    EXPECT_EQ(act_future.Get().status(),
+              proto::PerformActionsResponse::STATUS_YIELDED_TO_USER);
+
+    ActorTask* task = actor_service_->GetTask(task_id);
+    ASSERT_TRUE(task);
+    ASSERT_EQ(task->GetState(), ActorTask::State::kWaitingOnUser);
+
+    // Tear down the adapter and advance past the 24h TTL to ensure no timer
+    // outlives teardown.
+    ephemeral_adapter.reset();
+    task_environment_.FastForwardBy(base::Hours(25));
+
+    EXPECT_FALSE(dialog_invoked);
+    EXPECT_EQ(task->GetState(), ActorTask::State::kReflecting);
+    EXPECT_FALSE(task->GetInterruptReason().has_value());
+    actor_service_->StopTask(task_id, ActorTask::StoppedReason::kTaskComplete);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         ActorKeyedServiceAdapterUserConfirmationPauseStopTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "ReturnsBeforeStateChange"
+                                             : "ReturnsAfterStateChange";
+                         });
+
+TEST_F(ActorKeyedServiceAdapterUserConfirmationTest,
+       FlowLoggerLogsConfirmationOnceOnStartResponseOnResolveAndCancels) {
+  // 1. Yield start logs LogUserConfirmationRequired() once (not doubled by
+  //    ActorTask::Interrupt), and ResolveYield logs LogUserProvidedResponse().
+  {
+    TaskId task_id = StartTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    base::test::TestFuture<webui::mojom::UserConfirmationDialogResponsePtr>
+        dialog_future;
+    const std::string yield_id = StartLongWaitActAndBeginUserConfirmationYield(
+        task_id, dialog_future.GetCallback(), act_future);
+    ASSERT_FALSE(yield_id.empty());
+
+    ActorTask* task = actor_service_->GetTask(task_id);
+    ASSERT_TRUE(task);
+    ASSERT_TRUE(task->flow_logger());
+    EXPECT_TRUE(task->flow_logger()->is_awaiting_user_confirmation());
+    ASSERT_EQ(flow_recorder_.batches().size(), 1u);
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(0)),
+        ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_USER_CONFIRMATION_RESPONSE_RECEIVED));
+
+    proto::ResolveYieldRequest resolve_request;
+    resolve_request.set_yield_id(yield_id);
+    resolve_request.mutable_observation_config()->set_level(
+        proto::ObservationConfig::OBSERVATION_LEVEL_NONE);
+    resolve_request.mutable_user_confirmation()->set_permission_granted(true);
+    base::test::TestFuture<proto::ResolveYieldResponse> resolve_future;
+    adapter_.ResolveYield(task_id, resolve_request,
+                          resolve_future.GetCallback());
+    EXPECT_FALSE(task->flow_logger()->is_awaiting_user_confirmation());
+
+    task_environment_.FastForwardBy(base::Seconds(5));
+    ASSERT_TRUE(resolve_future.Wait());
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+
+    ASSERT_EQ(flow_recorder_.batches().size(), 2u);
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(1)),
+        ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_USER_PROVIDED_RESPONSE,
+                    Step::ACTUATION_TURN_ACTION_EXECUTION_START,
+                    Step::ACTUATION_TURN_ACTION_EXECUTION_END,
+                    Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+  }
+
+  // 2. Expiry calls CancelUserConfirmation() and omits USER_PROVIDED_RESPONSE.
+  {
+    const size_t base_batches = flow_recorder_.batches().size();
+    TaskId task_id = StartTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    base::test::TestFuture<webui::mojom::UserConfirmationDialogResponsePtr>
+        dialog_future;
+    ASSERT_FALSE(StartLongWaitActAndBeginUserConfirmationYield(
+                     task_id, dialog_future.GetCallback(), act_future)
+                     .empty());
+
+    ActorTask* task = actor_service_->GetTask(task_id);
+    ASSERT_TRUE(task);
+    ASSERT_TRUE(task->flow_logger());
+    ASSERT_TRUE(task->flow_logger()->is_awaiting_user_confirmation());
+    ASSERT_EQ(flow_recorder_.batches().size(), base_batches + 1);
+
+    task_environment_.FastForwardBy(base::Hours(24));
+    ASSERT_TRUE(dialog_future.IsReady());
+    EXPECT_FALSE(dialog_future.Get()->result->get_permission_granted());
+    EXPECT_FALSE(task->flow_logger()->is_awaiting_user_confirmation());
+
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+    ASSERT_EQ(flow_recorder_.batches().size(), base_batches + 2);
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(base_batches + 1)),
+        ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+  }
+
+  // 3. User-requested pause calls CancelUserConfirmation() and omits
+  //    USER_PROVIDED_RESPONSE on resume.
+  {
+    const size_t base_batches = flow_recorder_.batches().size();
+    TaskId task_id = StartTask();
+    base::test::TestFuture<proto::PerformActionsResponse> act_future;
+    bool dialog_invoked = false;
+    ASSERT_FALSE(StartLongWaitActAndBeginUserConfirmationYield(
+                     task_id,
+                     base::BindLambdaForTesting(
+                         [&](webui::mojom::UserConfirmationDialogResponsePtr) {
+                           dialog_invoked = true;
+                         }),
+                     act_future)
+                     .empty());
+
+    ActorTask* task = actor_service_->GetTask(task_id);
+    ASSERT_TRUE(task);
+    ASSERT_TRUE(task->flow_logger());
+    ASSERT_TRUE(task->flow_logger()->is_awaiting_user_confirmation());
+
+    EXPECT_EQ(Pause(task_id, proto::PauseTaskRequest::USER_REQUESTED),
+              proto::PauseTaskResponse::STATUS_OK);
+    EXPECT_FALSE(dialog_invoked);
+    EXPECT_FALSE(task->flow_logger()->is_awaiting_user_confirmation());
+
+    EXPECT_EQ(ResumeWithoutObservations(task_id),
+              proto::ResumeTaskResponse::STATUS_OK);
+    EXPECT_TRUE(Stop(task_id, proto::StopTaskRequest::TASK_COMPLETED));
+    ASSERT_EQ(flow_recorder_.batches().size(), base_batches + 3);
+    EXPECT_THAT(
+        StepTypes(flow_recorder_.flow(base_batches + 2)),
+        ElementsAre(Step::ACTUATION_TURN_FLOW_START,
+                    Step::ACTUATION_TURN_TASK_RESUMED_BY_USER,
+                    Step::ACTUATION_TURN_TASK_COMPLETED_RESPONSE_RECEIVED));
+  }
+}
+
 }  // namespace
 }  // namespace actor

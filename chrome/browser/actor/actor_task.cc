@@ -723,6 +723,10 @@ void ActorTask::PauseInternal(bool from_actor, bool taken_over) {
     return;
   }
 
+  // Suppress re-entrant `Uninterrupt()` while `callback_for_act_` and
+  // `CancelOngoingActions()` run, before entering `InternalState::Paused`.
+  base::AutoReset<bool> pausing(&is_pausing_, true);
+
   // Invoke the callback before changing states so that the client sees the Act
   // result before seeing the state transition.
   if (callback_for_act_) {
@@ -825,6 +829,9 @@ void ActorTask::Interrupt(bool retain_user_control,
 }
 
 void ActorTask::Uninterrupt(std::optional<State> new_state) {
+  if (stopping_reason_.has_value() || is_pausing_) {
+    return;
+  }
   const auto* waiting = std::get_if<InternalState::WaitingOnUser>(&task_state_);
   if (!waiting) {
     return;

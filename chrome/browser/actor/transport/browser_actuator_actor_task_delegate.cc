@@ -34,6 +34,7 @@
 #include "chrome/browser/actor/transport/credential_selection_payload.h"
 #include "chrome/browser/actor/transport/credential_selection_yield_handler.h"
 #include "chrome/browser/actor/transport/tab_context_item_uploader.h"
+#include "chrome/browser/actor/transport/user_confirmation_yield_handler.h"
 #include "chrome/common/actor/action_result.h"
 #include "chrome/common/actor_webui.mojom.h"
 #include "components/actor/core/actor_features.h"
@@ -172,19 +173,84 @@ void BrowserActuatorActorTaskDelegate::RequestToShowUserConfirmationDialog(
     const url::Origin& navigation_origin,
     bool for_blocklisted_origin,
     UserConfirmationDialogCallback callback) {
-  // TODO(crbug.com/591851144): Forward user confirmation request over
-  // transport instead of failing the task.
-  // Respond with an error rather than a denied permission: the task isn't
-  // always cancelled by the time the response runs, and an error isn't
-  // recorded as a user decision in `Actor.NavigationGating` metrics.
-  FailTaskForUnsupportedRequest(
-      task_id, UnsupportedTransportDialogRequest::kUserConfirmation,
-      base::BindOnce(
-          std::move(callback),
-          webui::mojom::UserConfirmationDialogResponse::New(
-              webui::mojom::ConfirmationRequestResult::NewErrorReason(
-                  webui::mojom::ConfirmationRequestErrorReason::
-                      kRequestPromiseNoSubscriber))));
+  if (!base::FeatureList::IsEnabled(kActorTransportUserConfirmationYield)) {
+    // Respond with an error rather than a denied permission: the task isn't
+    // always cancelled by the time the response runs, and an error isn't
+    // recorded as a user decision in `Actor.NavigationGating` metrics.
+    FailTaskForUnsupportedRequest(
+        task_id, UnsupportedTransportDialogRequest::kUserConfirmation,
+        base::BindOnce(
+            std::move(callback),
+            UserConfirmationYieldHandler::MakeNoSubscriberResponse()));
+    return;
+  }
+
+  if (!for_blocklisted_origin) {
+    PostNoSubscriberUserConfirmation(task_id, "non_sensitive_origin",
+                                     std::move(callback));
+    return;
+  }
+
+  if (navigation_origin.opaque()) {
+    PostNoSubscriberUserConfirmation(task_id, "opaque_origin",
+                                     std::move(callback));
+    return;
+  }
+
+  std::optional<uint64_t> generation =
+      yield_coordinator_->GetActiveActGeneration(task_id);
+  if (!generation.has_value()) {
+    PostNoSubscriberUserConfirmation(task_id, "no_active_act",
+                                     std::move(callback));
+    return;
+  }
+
+  ActorTask* task = actor_service_->GetTask(task_id);
+  if (!task || task->GetState() != ActorTask::State::kActing) {
+    PostNoSubscriberUserConfirmation(task_id,
+                                     !task ? "missing_task" : "task_not_acting",
+                                     std::move(callback));
+    return;
+  }
+
+  auto split_cb = base::SplitOnceCallback(std::move(callback));
+  base::WeakPtr<BrowserActuatorActorTaskDelegate> weak_self =
+      weak_ptr_factory_.GetWeakPtr();
+  // Construct `handler` before `task->Interrupt()` and `fallback_cb` so
+  // reverse destruction drops `fallback_cb` first and
+  // `~UserConfirmationYieldHandler()` drops the last callback reference before
+  // uninterrupting `task` if a re-entrant observer destroys `this`.
+  auto handler = std::make_unique<UserConfirmationYieldHandler>(
+      task->GetWeakPtr(), std::move(split_cb.first));
+  UserConfirmationDialogCallback fallback_cb = std::move(split_cb.second);
+  task->Interrupt(
+      /*retain_user_control=*/false,
+      ActorTask::InterruptReason::kWaitingUserNavigationConfirmation);
+  if (!weak_self) {
+    return;
+  }
+  ActorTask* post_task = actor_service_->GetTask(task_id);
+  if (!post_task || post_task->GetState() != ActorTask::State::kWaitingOnUser ||
+      post_task->GetInterruptReason() !=
+          ActorTask::InterruptReason::kWaitingUserNavigationConfirmation ||
+      yield_coordinator_->GetActiveActGeneration(task_id) != generation) {
+    PostNoSubscriberUserConfirmation(task_id, "post_interrupt_mismatch",
+                                     std::move(handler));
+    return;
+  }
+
+  proto::UserYield user_yield;
+  user_yield.mutable_user_confirmation()
+      ->mutable_sensitive_site()
+      ->set_navigation_origin(navigation_origin.Serialize());
+
+  static constexpr base::TimeDelta kUserConfirmationYieldTtl = base::Hours(24);
+  if (!yield_coordinator_->BeginYield(
+          task_id, *generation, std::move(user_yield),
+          base::Time::Now() + kUserConfirmationYieldTtl, std::move(handler))) {
+    PostNoSubscriberUserConfirmation(task_id, "begin_yield_failed",
+                                     std::move(fallback_cb));
+  }
 }
 
 void BrowserActuatorActorTaskDelegate::RequestToConfirmNavigation(
@@ -323,6 +389,35 @@ void BrowserActuatorActorTaskDelegate::DeliverDeclineCredentialSelection(
     CredentialSelectedCallback callback) {
   std::move(callback).Run(
       CredentialSelectionYieldHandler::MakeDeclineResponse(task_id));
+}
+
+void BrowserActuatorActorTaskDelegate::PostNoSubscriberUserConfirmation(
+    TaskId task_id,
+    std::string_view reason,
+    UserConfirmationDialogCallback callback) {
+  PostNoSubscriberUserConfirmation(
+      task_id, reason,
+      std::make_unique<UserConfirmationYieldHandler>(/*task=*/nullptr,
+                                                     std::move(callback)));
+}
+
+void BrowserActuatorActorTaskDelegate::PostNoSubscriberUserConfirmation(
+    TaskId task_id,
+    std::string_view reason,
+    std::unique_ptr<UserConfirmationYieldHandler> handler) {
+  actor_service_->GetJournal().Log(
+      GURL(), task_id, "PostNoSubscriberUserConfirmation",
+      JournalDetailsBuilder().Add("reason", reason).Build());
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&BrowserActuatorActorTaskDelegate::
+                         DeliverNoSubscriberUserConfirmation,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(handler)));
+}
+
+void BrowserActuatorActorTaskDelegate::DeliverNoSubscriberUserConfirmation(
+    std::unique_ptr<UserConfirmationYieldHandler> handler) {
+  handler->FailWithNoSubscriber();
 }
 
 void BrowserActuatorActorTaskDelegate::OnCredentialSelectionPayloadUploaded(

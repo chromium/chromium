@@ -304,6 +304,10 @@ BASE_DECLARE_FEATURE(kActorTaskViewerDebugUI);
 // and `kActorTabContextUpload`).
 BASE_DECLARE_FEATURE(kActorTransportCredentialSelectionYield);
 
+// Controls yielding sensitive-site navigation user confirmation dialogs over
+// actuation transport instead of failing the task closed.
+BASE_DECLARE_FEATURE(kActorTransportUserConfirmationYield);
+
 }  // namespace actor
 
 #endif  // COMPONENTS_ACTOR_CORE_ACTOR_FEATURES_H_
