@@ -45,6 +45,9 @@ struct Window {
 // window.
 struct TabStrip {
   NodeId id;
+  // True while closing all tabs in this tab strip (may revert to false if
+  // close-all is canceled).
+  bool is_closing = false;
 };
 
 // PinnedTabs is a TabCollection of all tabs that have been

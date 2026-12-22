@@ -24,8 +24,9 @@ TEST(EventFiltersTest, FilterEvents) {
       std::move(tabs_created_event)));
 
   auto nodes_closed_event = tabs_api::mojom::OnNodesClosedEvent::New();
-  nodes_closed_event->node_ids.push_back(
-      tabs_api::NodeId(tabs_api::NodeId::Type::kContent, "111"));
+  nodes_closed_event->closed_nodes.push_back(tabs_api::mojom::ClosedNode::New(
+      tabs_api::NodeId(tabs_api::NodeId::Type::kContent, "111"),
+      tabs_api::mojom::NodeCloseReason::kClosed));
   events.push_back(tabs_api::mojom::TabsEvent::NewNodesClosedEvent(
       std::move(nodes_closed_event)));
 
@@ -64,7 +65,7 @@ TEST(EventFiltersTest, FilterEvents) {
   EXPECT_EQ(created_tabs[0]->tabs.size(), 2u);
 
   EXPECT_EQ(closed_nodes.size(), 1u);
-  EXPECT_EQ(closed_nodes[0]->node_ids[0].Id(), "111");
+  EXPECT_EQ(closed_nodes[0]->closed_nodes[0]->id.Id(), "111");
 
   EXPECT_EQ(moved_tabs.size(), 1u);
   EXPECT_EQ(moved_tabs[0]->id.Id(), "222");

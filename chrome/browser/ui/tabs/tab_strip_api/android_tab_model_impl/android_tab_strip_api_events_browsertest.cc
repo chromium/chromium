@@ -210,8 +210,9 @@ IN_PROC_BROWSER_TEST_F(AndroidTabStripApiEventsBrowserTest,
   EXPECT_THAT(client.received,
               ::testing::Contains(
                   NodesClosed([&](const mojom::OnNodesClosedEventPtr& event) {
-                    return event->node_ids.size() == 1 &&
-                           event->node_ids[0] == NodeId::FromTabHandle(handle1);
+                    return event->closed_nodes.size() == 1 &&
+                           event->closed_nodes[0]->id ==
+                               NodeId::FromTabHandle(handle1);
                   })));
   EXPECT_THAT(
       client.received,
@@ -331,7 +332,8 @@ IN_PROC_BROWSER_TEST_F(AndroidTabStripApiEventsBrowserTest, EndToEndEvents) {
   ASSERT_EQ(1u, client.received.size());
   EXPECT_THAT(client.received[0],
               NodesClosed([&](const mojom::OnNodesClosedEventPtr& event) {
-                return event->node_ids.size() == 1 && event->node_ids[0] == id1;
+                return event->closed_nodes.size() == 1 &&
+                       event->closed_nodes[0]->id == id1;
               }));
 }
 

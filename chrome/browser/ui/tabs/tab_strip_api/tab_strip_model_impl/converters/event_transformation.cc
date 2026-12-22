@@ -6,7 +6,10 @@
 
 #include <algorithm>
 #include <iterator>
+#include <optional>
+#include <type_traits>
 #include <utility>
+#include <variant>
 
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
@@ -14,6 +17,7 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
 #include "components/browser_apis/tab_strip/types/node_id.h"
+#include "components/browser_apis/tab_strip/types/path.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tabs/public/tab_collection_observer.h"
 
@@ -58,20 +62,22 @@ mojom::OnCollectionCreatedEventPtr ToEvent(
 }
 
 mojom::OnNodesClosedEventPtr ToEvent(
-    const tabs::TabCollectionNodes& removed_handles) {
+    const std::vector<ClosedNodeInfo>& closed_nodes) {
   auto event = mojom::OnNodesClosedEvent::New();
 
-  for (const auto& handle_variant : removed_handles) {
-    if (auto* tab_handle = std::get_if<tabs::TabHandle>(&handle_variant)) {
-      event->node_ids.emplace_back(
-          NodeId::Type::kContent,
-          base::NumberToString(tab_handle->raw_value()));
-    } else if (auto* collection_handle =
-                   std::get_if<tabs::TabCollectionHandle>(&handle_variant)) {
-      event->node_ids.emplace_back(
-          NodeId::Type::kCollection,
-          base::NumberToString(collection_handle->raw_value()));
-    }
+  for (const auto& entry : closed_nodes) {
+    NodeId node_id = std::visit(
+        []<typename T>(const T& handle) {
+          if constexpr (std::is_same_v<T, tabs::TabHandle>) {
+            return NodeId::FromTabHandle(handle);
+          } else {
+            static_assert(std::is_same_v<T, tabs::TabCollectionHandle>);
+            return NodeId::FromTabCollectionHandle(handle);
+          }
+        },
+        entry.handle);
+    event->closed_nodes.push_back(
+        mojom::ClosedNode::New(std::move(node_id), entry.reason));
   }
 
   return event;
@@ -81,7 +87,8 @@ mojom::OnNodeMovedEventPtr ToEvent(
     const tabs::TabCollection::Position& to_position,
     const tabs::TabCollection::Position& from_position,
     const tabs::TabCollection::NodeHandle node_handle,
-    const tabs_api::TabStripModelAdapter& adapter) {
+    const tabs_api::TabStripModelAdapter& adapter,
+    std::optional<Path> from_path_override) {
   enum NodeId::Type node_type;
   std::string handle;
   if (auto* tab_handle = std::get_if<tabs::TabHandle>(&node_handle)) {
@@ -97,7 +104,9 @@ mojom::OnNodeMovedEventPtr ToEvent(
 
   auto from = tabs_api::Position(
       from_position.index,
-      adapter.GetPathForCollection(from_position.parent_handle));
+      from_path_override.has_value()
+          ? std::move(*from_path_override)
+          : adapter.GetPathForCollection(from_position.parent_handle));
   auto to = tabs_api::Position(
       to_position.index,
       adapter.GetPathForCollection(to_position.parent_handle));
@@ -167,6 +176,19 @@ mojom::OnDataChangedEventPtr ToEvent(
           ->get_split_tab()
           .Clone();
   return mojom::OnDataChangedEvent::NewSplitTab(std::move(split_change_record));
+}
+
+mojom::OnDataChangedEventPtr ToTabStripChangedEvent(
+    const tabs_api::TabStripModelAdapter& adapter,
+    bool is_closing) {
+  const tabs::TabCollection* root = adapter.GetRoot();
+  CHECK(root);
+  auto change = mojom::TabStripChange::New();
+  auto data = mojom::TabStrip::New();
+  data->id = NodeId::FromTabCollectionHandle(root->GetHandle());
+  data->is_closing = is_closing;
+  change->data = std::move(data);
+  return mojom::OnDataChangedEvent::NewTabStrip(std::move(change));
 }
 
 std::vector<Event> ToEvent(const TabStripSelectionChange& selection,

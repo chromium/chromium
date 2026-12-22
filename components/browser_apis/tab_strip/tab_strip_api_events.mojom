@@ -12,9 +12,28 @@ struct OnTabsCreatedEvent {
   array<TabCreatedContainer> tabs;
 };
 
+// Indicates why a node was removed from the tab strip.
+enum NodeCloseReason {
+  // Unknown or unspecified reason (default; never emitted by the service).
+  kUnknown,
+  // The node was closed or removed permanently (e.g., a tab closed or a
+  // group/split collection removed).
+  kClosed,
+  // The node was detached for insertion into another tab strip or window.
+  kDetached,
+};
+
+// Per-node removal metadata for OnNodesClosedEvent.
+struct ClosedNode {
+  // The id of the removed node.
+  NodeId id;
+  // Why the node was removed from this tab strip.
+  NodeCloseReason reason = kUnknown;
+};
+
 struct OnNodesClosedEvent {
-  // Node ids of the closed nodes.
-  array<NodeId> node_ids;
+  // Removed nodes and why each was removed.
+  array<ClosedNode> closed_nodes;
 };
 
 // Fired when the data properties of an existing node have changed, but the
@@ -23,6 +42,7 @@ union OnDataChangedEvent {
   TabChange tab;
   TabGroupChange tab_group;
   SplitTabChange split_tab;
+  TabStripChange tab_strip;
 };
 
 struct TabChange {
@@ -40,6 +60,11 @@ struct TabGroupChange {
 struct SplitTabChange {
   // Updated split tab data
   SplitTab data;
+};
+
+struct TabStripChange {
+  // Updated tab strip data.
+  TabStrip data;
 };
 
 struct OnCollectionCreatedEvent {

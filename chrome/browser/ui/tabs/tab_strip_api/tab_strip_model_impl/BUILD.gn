@@ -26,6 +26,7 @@ source_set("tab_strip_model_impl") {
   deps = [
     "converters",
     "tree_builder",
+    "//chrome/browser/tab_list",
     "//chrome/browser/ui:browser_tabstrip",
     "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/browser_window",
@@ -40,6 +41,7 @@ source_set("tab_strip_model_impl") {
     "//components/browser_apis/tab_strip/aggregation",
     "//components/browser_apis/tab_strip/observation",
     "//components/browser_apis/tab_strip/types",
+    "//components/split_tabs",
   ]
 
   # tab_context_menu_adapter_impl.{h,cc} include tab_context_menu_controller.h
@@ -85,6 +87,7 @@ source_set("unit_tests") {
     "//components/tabs:public",
     "//content/test:test_support",
     "//testing/gtest",
+    "//third_party/abseil-cpp:absl",
     "//ui/base",
   ]
 }

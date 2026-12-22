@@ -70,8 +70,8 @@ class TestTabStripClient : public tabs_api::mojom::TabsObserver {
   }
 
   void OnNodesClosed(tabs_api::mojom::OnNodesClosedEventPtr& event) {
-    for (auto& id : event->node_ids) {
-      tabs.erase(std::string(id.Id()));
+    for (const auto& closed_node : event->closed_nodes) {
+      tabs.erase(std::string(closed_node->id.Id()));
     }
     node_closed_events.push_back(event.Clone());
   }
@@ -99,6 +99,7 @@ class TestTabStripClient : public tabs_api::mojom::TabsObserver {
       }
       case tabs_api::mojom::OnDataChangedEvent::Tag::kTabGroup:
       case tabs_api::mojom::OnDataChangedEvent::Tag::kSplitTab:
+      case tabs_api::mojom::OnDataChangedEvent::Tag::kTabStrip:
         // Unimplemented.
         break;
     }
@@ -571,7 +572,7 @@ IN_PROC_BROWSER_TEST_F(TabStripServiceImplBrowserTest, RemoveTabGroup) {
   // Total number of nodes closed (3 tabs + 1 group collection).
   int closed_node_count = 0;
   for (const auto& event : observation->client.node_closed_events) {
-    closed_node_count += event->node_ids.size();
+    closed_node_count += event->closed_nodes.size();
   }
   EXPECT_EQ(closed_node_count, 4);
   EXPECT_EQ(model->count(), 1);

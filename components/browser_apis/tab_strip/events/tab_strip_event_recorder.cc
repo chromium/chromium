@@ -52,8 +52,15 @@ void TabStripEventRecorder::Handle(Event event) {
 }
 
 void TabStripEventRecorder::Handle(std::vector<Event> events) {
-  for (auto& event : events) {
-    Handle(std::move(event));
+  if (events.empty()) {
+    return;
+  }
+  if (mode_ == Mode::kPassthrough) {
+    Notify(events);
+  } else {
+    for (auto& event : events) {
+      recorded_.push(std::move(event));
+    }
   }
 }
 

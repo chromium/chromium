@@ -5,9 +5,13 @@
 #ifndef CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_EVENT_BRIDGE_H_
 #define CHROME_BROWSER_UI_TABS_TAB_STRIP_API_TAB_STRIP_MODEL_IMPL_TAB_STRIP_MODEL_EVENT_BRIDGE_H_
 
+#include <vector>
+
+#include "base/containers/flat_map.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_adapter_impl.h"
 #include "chrome/browser/ui/tabs/tab_strip_model_observer.h"
 #include "components/browser_apis/tab_strip/adapters/event_bridge.h"
+#include "components/browser_apis/tab_strip/types/path.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_collection_observer.h"
 
@@ -35,10 +39,16 @@ class TabStripModelEventBridge : public EventBridge,
       TabStripModel* tab_strip_model,
       const TabStripModelChange& change,
       const TabStripSelectionChange& selection) override;
+  void OnTabWillBeRemoved(tabs::TabHandle tab) override;
   void OnTabChanged(tabs::TabHandle tab, TabChangeType change_type) override;
   void OnTabBlockedStateChanged(tabs::TabHandle tab) override;
   void OnTabGroupChanged(const TabGroupChange& change) override;
   void OnSplitTabChanged(const SplitTabChange& change) override;
+
+  void WillCloseAllTabs(TabStripModel* tab_strip_model) override;
+
+  void CloseAllTabsStopped(TabStripModel* tab_strip_model,
+                           CloseAllStoppedReason reason) override;
 
   // tabs::TabCollectionObserver:
   void OnChildrenAdded(const tabs::TabCollection::Position& position,
@@ -53,11 +63,22 @@ class TabStripModelEventBridge : public EventBridge,
                     const NodeData& node_data) override;
 
  private:
-  void Notify(const events::Event& event) const;
-  void Notify(const std::vector<events::Event>& events) const;
+  void Notify(events::Event event);
+  void Notify(std::vector<events::Event> events);
+  void FlushPendingEvents();
 
   base::ObserverList<events::EventObserver> observers_;
   raw_ref<TabStripModelAdapterImpl> tab_strip_model_adapter_;
+  // 2-tab SplitTab collection handles (and their pre-destruction paths)
+  // currently being unsplit because one of their tabs is being removed.
+  // Cleared when the SplitTab collection is removed or when the corresponding
+  // TabStripModelChange::kRemoved finishes.
+  base::flat_map<tabs::TabCollectionHandle, Path> pending_unsplit_splits_;
+  // When true, buffers emitted events between OnTabWillBeRemoved for a 2-tab
+  // SplitTab and the matching TabStripModelChange::kRemoved so the unsplit
+  // move, split removal, and tab removal arrive in one OnEvents batch.
+  bool batching_unsplit_removal_ = false;
+  std::vector<events::Event> pending_events_;
 };
 
 }  // namespace tabs_api::tab_strip_model

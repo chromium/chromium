@@ -85,9 +85,9 @@ IN_PROC_BROWSER_TEST_F(AndroidTabStripApiBrowserTest, Observation) {
 
   auto& event = client.received.at(3);
   auto& close_event = event->get_nodes_closed_event();
-  ASSERT_EQ(1u, close_event->node_ids.size());
+  ASSERT_EQ(1u, close_event->closed_nodes.size());
   ASSERT_EQ(NodeId::FromTabHandle(target_to_close),
-            close_event->node_ids.at(0));
+            close_event->closed_nodes.at(0)->id);
 
   service_->RemoveObserver(&client);
 }

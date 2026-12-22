@@ -197,8 +197,8 @@ export class TabStripElement extends CrLitElement implements
   }
 
   onNodesClosed(nodesClosedEvent: OnNodesClosedEvent) {
-    nodesClosedEvent.nodeIds.forEach(nodeId => {
-      this.removeItem(nodeId);
+    nodesClosedEvent.closedNodes.forEach(({id}) => {
+      this.removeItem(id);
     });
   }
 
@@ -298,6 +298,8 @@ export class TabStripElement extends CrLitElement implements
         break;
       case OnDataChangedEventFieldTags.SPLIT_TAB:
         throw new Error('unimplemented type: splitTab');
+      case OnDataChangedEventFieldTags.TAB_STRIP:
+        break;
       default:
         assertNotReachedCase(
             tag, `Received unknown OnDataChangedEvent tag: ${tag}`);

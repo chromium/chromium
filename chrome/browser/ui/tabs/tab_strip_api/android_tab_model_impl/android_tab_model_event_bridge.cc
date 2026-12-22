@@ -183,13 +183,17 @@ void AndroidTabModelEventBridge::OnChildMoved(
 
 void AndroidTabModelEventBridge::DidRemoveTabForClosure(TabAndroid* tab) {
   auto event = mojom::OnNodesClosedEvent::New();
-  event->node_ids.push_back(NodeId::FromTabHandle(tab->GetHandle()));
+  event->closed_nodes.push_back(
+      mojom::ClosedNode::New(NodeId::FromTabHandle(tab->GetHandle()),
+                             mojom::NodeCloseReason::kClosed));
   Notify(std::move(event));
 }
 
 void AndroidTabModelEventBridge::TabRemoved(TabAndroid* tab) {
   auto event = mojom::OnNodesClosedEvent::New();
-  event->node_ids.push_back(NodeId::FromTabHandle(tab->GetHandle()));
+  event->closed_nodes.push_back(
+      mojom::ClosedNode::New(NodeId::FromTabHandle(tab->GetHandle()),
+                             mojom::NodeCloseReason::kDetached));
   Notify(std::move(event));
 }
 
@@ -219,7 +223,9 @@ void AndroidTabModelEventBridge::OnTabGroupRemoving(
     tab_groups::TabGroupId group_id) {
   auto event = mojom::OnNodesClosedEvent::New();
   auto collection_handle = adapter_->GetCollectionHandleForTabGroupId(group_id);
-  event->node_ids.push_back(NodeId::FromTabCollectionHandle(collection_handle));
+  event->closed_nodes.push_back(
+      mojom::ClosedNode::New(NodeId::FromTabCollectionHandle(collection_handle),
+                             mojom::NodeCloseReason::kClosed));
   Notify(std::move(event));
 }
 

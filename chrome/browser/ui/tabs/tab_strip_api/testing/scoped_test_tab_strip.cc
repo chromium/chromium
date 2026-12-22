@@ -211,7 +211,8 @@ void ScopedTestTabStrip::CloseTab(tabs::TabHandle handle) {
     toy_tab_strip_.CloseTab(static_cast<size_t>(*index));
   }
   auto closed_event = mojom::OnNodesClosedEvent::New();
-  closed_event->node_ids.push_back(NodeId::FromTabHandle(handle));
+  closed_event->closed_nodes.push_back(mojom::ClosedNode::New(
+      NodeId::FromTabHandle(handle), mojom::NodeCloseReason::kClosed));
   std::vector<events::Event> events;
   events.emplace_back(std::move(closed_event));
   event_bridge_->NotifyEvents(events);

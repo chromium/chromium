@@ -1033,7 +1033,8 @@ void TabSearchPageHandler::OnNodesRemoved(
     const tabs_api::mojom::OnNodesClosedEventPtr& event) {
   std::vector<int> tab_ids;
 
-  for (const auto& node_id : event->node_ids) {
+  for (const auto& closed_node : event->closed_nodes) {
+    const auto& node_id = closed_node->id;
     if (node_id.Type() == tabs_api::NodeId::Type::kContent) {
       int32_t tab_id;
       if (base::StringToInt(node_id.Id(), &tab_id)) {

@@ -114,8 +114,8 @@ void TabStripServiceView::OnNodesClosed(
     return;
   }
   ordered_tabs_.clear();
-  for (const NodeId& id : nodes_closed_event->node_ids) {
-    auto it = nodes_by_id_.find(id);
+  for (const auto& closed_node : nodes_closed_event->closed_nodes) {
+    auto it = nodes_by_id_.find(closed_node->id);
     if (it == nodes_by_id_.end()) {
       continue;
     }
@@ -197,6 +197,15 @@ void TabStripServiceView::OnDataChanged(
       if (change && change->data) {
         if (mojom::Container* node = FindContainer(change->data->id)) {
           node->data = mojom::Data::NewSplitTab(change->data.Clone());
+        }
+      }
+      break;
+    }
+    case mojom::OnDataChangedEvent::Tag::kTabStrip: {
+      const auto& change = data_changed_event->get_tab_strip();
+      if (change && change->data) {
+        if (mojom::Container* node = FindContainer(change->data->id)) {
+          node->data = mojom::Data::NewTabStrip(change->data.Clone());
         }
       }
       break;

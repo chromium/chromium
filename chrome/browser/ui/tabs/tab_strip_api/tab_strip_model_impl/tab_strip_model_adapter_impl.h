@@ -35,6 +35,12 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
   mojom::ContainerPtr GetCollectionSubtree(
       tabs::TabCollection::Handle collection_handle) const;
 
+  // Tracks an in-progress close-all operation so GetTabStripTopology() and
+  // GetCollectionSubtree() report accurate TabStrip.is_closing state (unlike
+  // TabStripModel::closing_all(), which stays true if close-all is canceled).
+  bool IsClosingAll() const { return is_closing_all_; }
+  void SetClosingAll(bool is_closing_all) { is_closing_all_ = is_closing_all; }
+
   // TabStripModelAdapter:
   std::vector<tabs::TabHandle> GetTabs() const override;
   types::TabStates GetTabStates(tabs::TabHandle) const override;
@@ -92,6 +98,7 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
 
   raw_ptr<TabStripModel> tab_strip_model_;
   std::string window_id_;
+  bool is_closing_all_ = false;
 };
 
 }  // namespace tabs_api

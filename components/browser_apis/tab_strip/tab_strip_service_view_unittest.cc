@@ -134,8 +134,8 @@ mojom::ContainerPtr BuildInitialTree() {
       mojom::Window::New(NodeId(NodeId::Type::kWindow, "w1")));
 
   auto strip = mojom::Container::New();
-  strip->data = mojom::Data::NewTabStrip(
-      mojom::TabStrip::New(NodeId(NodeId::Type::kCollection, "s1")));
+  strip->data = mojom::Data::NewTabStrip(mojom::TabStrip::New(
+      NodeId(NodeId::Type::kCollection, "s1"), /*is_closing=*/false));
 
   auto unpinned = mojom::Container::New();
   unpinned->data = mojom::Data::NewUnpinnedTabs(
@@ -261,7 +261,8 @@ TEST(TabStripServiceViewTest, CreateMoveUpdateAndCloseEvents) {
 
   // 4. Close the group collection: removes both the group and nested tab 20.
   auto closed = mojom::OnNodesClosedEvent::New();
-  closed->node_ids.push_back(group_id);
+  closed->closed_nodes.push_back(
+      mojom::ClosedNode::New(group_id, mojom::NodeCloseReason::kClosed));
   service.Emit(mojom::TabsEvent::NewNodesClosedEvent(std::move(closed)));
 
   EXPECT_EQ(view.GetNodeData(group_id), nullptr);
@@ -269,6 +270,27 @@ TEST(TabStripServiceViewTest, CreateMoveUpdateAndCloseEvents) {
   ASSERT_EQ(view.GetTabs().size(), 2u);
   EXPECT_EQ(view.GetTabs()[0]->ToTabHandle().raw_value(), 10);
   EXPECT_EQ(view.GetTabs()[1]->ToTabHandle().raw_value(), 30);
+}
+
+TEST(TabStripServiceViewTest, TabStripChangeUpdatesIsClosing) {
+  FakeTabStripService service(BuildInitialTree());
+  TabStripServiceView view(service);
+
+  const NodeId strip_id(NodeId::Type::kCollection, "s1");
+  ASSERT_NE(view.GetNodeData(strip_id), nullptr);
+  ASSERT_TRUE(view.GetNodeData(strip_id)->is_tab_strip());
+  EXPECT_FALSE(view.GetNodeData(strip_id)->get_tab_strip()->is_closing);
+
+  auto strip_change = mojom::TabStripChange::New();
+  strip_change->data = mojom::TabStrip::New();
+  strip_change->data->id = strip_id;
+  strip_change->data->is_closing = true;
+  service.Emit(mojom::TabsEvent::NewDataChangedEvent(
+      mojom::OnDataChangedEvent::NewTabStrip(std::move(strip_change))));
+
+  ASSERT_NE(view.GetNodeData(strip_id), nullptr);
+  ASSERT_TRUE(view.GetNodeData(strip_id)->is_tab_strip());
+  EXPECT_TRUE(view.GetNodeData(strip_id)->get_tab_strip()->is_closing);
 }
 
 }  // namespace tabs_api

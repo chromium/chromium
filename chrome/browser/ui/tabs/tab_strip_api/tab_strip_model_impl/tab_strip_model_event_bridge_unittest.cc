@@ -14,6 +14,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ref.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
@@ -30,6 +31,7 @@
 #include "components/browser_apis/tab_strip/tab_strip_api_data_model.mojom.h"
 #include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
 #include "components/browser_apis/tab_strip/types/node_id.h"
+#include "components/browser_apis/tab_strip/types/path.h"
 #include "components/favicon/content/content_favicon_driver.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
@@ -42,6 +44,8 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "ui/base/models/list_selection_model.h"
 
 namespace tabs_api {
@@ -53,32 +57,36 @@ class RecordingEventObserver : public events::EventObserver {
   ~RecordingEventObserver() override = default;
 
   void OnEvent(events::Event event) override {
-    if (auto* data_changed =
-            std::get_if<mojom::OnDataChangedEventPtr>(&event)) {
-      if ((*data_changed)->is_tab()) {
-        tab_changes_.push_back((*data_changed)->get_tab().Clone());
-      }
-    } else if (auto* collection_created =
-                   std::get_if<mojom::OnCollectionCreatedEventPtr>(&event)) {
-      collection_created_events_.push_back(std::move(*collection_created));
-    } else if (auto* nodes_closed =
-                   std::get_if<mojom::OnNodesClosedEventPtr>(&event)) {
-      for (const NodeId& id : (*nodes_closed)->node_ids) {
-        closed_node_ids_.push_back(id);
-      }
-    }
+    ++on_event_call_count_;
+    RecordEvent(std::move(event));
   }
 
   void OnEvents(std::vector<events::Event> events) override {
+    ++on_events_call_count_;
+    std::vector<events::Event> batch_copy;
+    batch_copy.reserve(events.size());
     for (auto& event : events) {
-      OnEvent(std::move(event));
+      batch_copy.push_back(std::visit(
+          [](const auto& e) -> events::Event { return e.Clone(); }, event));
+      RecordEvent(std::move(event));
     }
+    event_batches_.push_back(std::move(batch_copy));
   }
 
   void Clear() {
+    on_event_call_count_ = 0;
+    on_events_call_count_ = 0;
+    event_batches_.clear();
     tab_changes_.clear();
+    tab_strip_changes_.clear();
+    tab_strip_change_seqs_.clear();
     collection_created_events_.clear();
     closed_node_ids_.clear();
+    nodes_closed_events_.clear();
+    node_moved_events_.clear();
+    event_seq_ = 0;
+    first_nodes_closed_seq_.reset();
+    last_nodes_closed_seq_.reset();
   }
 
   const mojom::TabChange* FindTabChange(tabs::TabHandle handle) const {
@@ -92,8 +100,25 @@ class RecordingEventObserver : public events::EventObserver {
     return result;
   }
 
+  size_t on_event_call_count() const { return on_event_call_count_; }
+  size_t on_events_call_count() const { return on_events_call_count_; }
+  const std::vector<std::vector<events::Event>>& event_batches() const {
+    return event_batches_;
+  }
   const std::vector<mojom::TabChangePtr>& tab_changes() const {
     return tab_changes_;
+  }
+  const std::vector<mojom::TabStripPtr>& tab_strip_changes() const {
+    return tab_strip_changes_;
+  }
+  const std::vector<size_t>& tab_strip_change_seqs() const {
+    return tab_strip_change_seqs_;
+  }
+  std::optional<size_t> first_nodes_closed_seq() const {
+    return first_nodes_closed_seq_;
+  }
+  std::optional<size_t> last_nodes_closed_seq() const {
+    return last_nodes_closed_seq_;
   }
   const std::vector<mojom::OnCollectionCreatedEventPtr>&
   collection_created_events() const {
@@ -102,16 +127,84 @@ class RecordingEventObserver : public events::EventObserver {
   const std::vector<NodeId>& closed_node_ids() const {
     return closed_node_ids_;
   }
+  const std::vector<mojom::OnNodesClosedEventPtr>& nodes_closed_events() const {
+    return nodes_closed_events_;
+  }
+  const std::vector<mojom::OnNodeMovedEventPtr>& node_moved_events() const {
+    return node_moved_events_;
+  }
 
  private:
+  void RecordEvent(events::Event event) {
+    const size_t seq = event_seq_++;
+    if (auto* data_changed =
+            std::get_if<mojom::OnDataChangedEventPtr>(&event)) {
+      if ((*data_changed)->is_tab()) {
+        tab_changes_.push_back((*data_changed)->get_tab().Clone());
+      } else if ((*data_changed)->is_tab_strip()) {
+        tab_strip_changes_.push_back(
+            (*data_changed)->get_tab_strip()->data.Clone());
+        tab_strip_change_seqs_.push_back(seq);
+      }
+    } else if (auto* collection_created =
+                   std::get_if<mojom::OnCollectionCreatedEventPtr>(&event)) {
+      collection_created_events_.push_back(std::move(*collection_created));
+    } else if (auto* nodes_closed =
+                   std::get_if<mojom::OnNodesClosedEventPtr>(&event)) {
+      if (!first_nodes_closed_seq_.has_value()) {
+        first_nodes_closed_seq_ = seq;
+      }
+      last_nodes_closed_seq_ = seq;
+      for (const auto& closed_node : (*nodes_closed)->closed_nodes) {
+        closed_node_ids_.push_back(closed_node->id);
+      }
+      nodes_closed_events_.push_back(std::move(*nodes_closed));
+    } else if (auto* node_moved =
+                   std::get_if<mojom::OnNodeMovedEventPtr>(&event)) {
+      node_moved_events_.push_back(std::move(*node_moved));
+    }
+  }
+
+  size_t on_event_call_count_ = 0;
+  size_t on_events_call_count_ = 0;
+  size_t event_seq_ = 0;
+  std::optional<size_t> first_nodes_closed_seq_;
+  std::optional<size_t> last_nodes_closed_seq_;
+  std::vector<std::vector<events::Event>> event_batches_;
   std::vector<mojom::TabChangePtr> tab_changes_;
+  std::vector<mojom::TabStripPtr> tab_strip_changes_;
+  std::vector<size_t> tab_strip_change_seqs_;
   std::vector<mojom::OnCollectionCreatedEventPtr> collection_created_events_;
   std::vector<NodeId> closed_node_ids_;
+  std::vector<mojom::OnNodesClosedEventPtr> nodes_closed_events_;
+  std::vector<mojom::OnNodeMovedEventPtr> node_moved_events_;
 };
 
 struct AttachedTabHelpers {
   std::unique_ptr<TabUIHelper> ui_helper;
   std::unique_ptr<tabs::TabAlertController> alert_controller;
+};
+
+// Destroys test tab helpers on kRemoved before TabStripModel destroys TabModel
+// (mirroring TabFeatures teardown so UnownedUserDataHost is empty on dtor).
+class RemovedTabHelperCleaner : public TabStripModelObserver {
+ public:
+  explicit RemovedTabHelperCleaner(
+      std::map<tabs::TabHandle, AttachedTabHelpers>& helpers)
+      : helpers_(helpers) {}
+
+  void OnTabStripModelChanged(TabStripModel*,
+                              const TabStripModelChange& change,
+                              const TabStripSelectionChange&) override {
+    if (change.type() == TabStripModelChange::Type::kRemoved) {
+      for (const auto& contents : change.GetRemove()->contents) {
+        helpers_->erase(contents.tab->GetHandle());
+      }
+    }
+  }
+
+ private:
+  raw_ref<std::map<tabs::TabHandle, AttachedTabHelpers>> helpers_;
 };
 
 class TabStripModelEventBridgeTest : public testing::Test {
@@ -167,6 +260,47 @@ class TabStripModelEventBridgeTest : public testing::Test {
     const tabs::TabHandle handle = model_->GetTabAtIndex(index)->GetHandle();
     tab_helpers_.erase(handle);
     model_->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
+  }
+
+  struct SplitSetup {
+    split_tabs::SplitTabId id;
+    tabs::TabCollectionHandle handle;
+  };
+
+  SplitSetup CreateSplit(TabStripModel* target_model, int other_index) {
+    const split_tabs::SplitTabId split_id = target_model->AddToNewSplit(
+        {other_index}, split_tabs::SplitTabVisualData(),
+        split_tabs::SplitTabCreatedSource::kToolbarButton);
+    return {split_id,
+            target_model->GetSplitData(split_id)->GetCollectionHandle()};
+  }
+
+  SplitSetup CreateSplit(int other_index) {
+    return CreateSplit(model_.get(), other_index);
+  }
+
+  bool IsTabStripClosing() const {
+    auto topology = adapter_->GetTabStripTopology(model_->Root()->GetHandle());
+    return topology->children[0]->data->get_tab_strip()->is_closing;
+  }
+
+  void ExpectClosedNodes(
+      const RecordingEventObserver& observer,
+      const absl::flat_hash_map<NodeId, mojom::NodeCloseReason>& expected) {
+    absl::flat_hash_set<NodeId> seen_ids;
+    for (const auto& event : observer.nodes_closed_events()) {
+      EXPECT_FALSE(event->closed_nodes.empty());
+      for (const auto& node : event->closed_nodes) {
+        auto it = expected.find(node->id);
+        ASSERT_NE(it, expected.end())
+            << "Unexpected closed node " << node->id.Id();
+        EXPECT_EQ(node->reason, it->second)
+            << "Wrong close reason for node " << node->id.Id();
+        EXPECT_TRUE(seen_ids.insert(node->id).second)
+            << "Duplicate close event for node " << node->id.Id();
+      }
+    }
+    EXPECT_EQ(seen_ids.size(), expected.size());
   }
 
   void CloseAllTabsForModel(TabStripModel* target_model) {
@@ -694,6 +828,402 @@ TEST_F(TabStripModelEventBridgeTest, MojoTreeBuilderBuildVsBuildSubtree) {
   EXPECT_FALSE(adapter_group->data->is_window());
   ASSERT_TRUE(adapter_group->data->is_tab_group());
   EXPECT_EQ(adapter_group->children.size(), 2u);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       CloseTabEmitsClosedReasonWithoutEmptyEvents) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  AppendTab(/*foreground=*/false);
+  observer_.Clear();
+
+  CloseTabAt(0);
+
+  ExpectClosedNodes(observer_, {{NodeId::FromTabHandle(t0),
+                                 mojom::NodeCloseReason::kClosed}});
+  EXPECT_TRUE(observer_.tab_strip_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest, DetachTabEmitsDetachedReason) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  observer_.Clear();
+
+  std::unique_ptr<tabs::TabModel> detached =
+      model_->DetachTabAtForInsertion(/*index=*/1);
+  tab_helpers_.erase(t1);
+
+  ExpectClosedNodes(observer_, {{NodeId::FromTabHandle(t1),
+                                 mojom::NodeCloseReason::kDetached}});
+  EXPECT_TRUE(observer_.tab_strip_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       CloseTabGroupEmitsClosedReasonWithoutDuplicatesOrEmptyEvents) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+  AppendTab(/*foreground=*/false);
+  const tab_groups::TabGroupId group_id = model_->AddToNewGroup({0, 1, 2});
+  const tabs::TabCollectionHandle group_handle =
+      model_->group_model()->GetTabGroup(group_id)->GetCollectionHandle();
+  observer_.Clear();
+
+  tab_helpers_.erase(t0);
+  tab_helpers_.erase(t1);
+  tab_helpers_.erase(t2);
+  model_->CloseAllTabsInGroup(group_id);
+
+  ExpectClosedNodes(
+      observer_,
+      {{NodeId::FromTabCollectionHandle(group_handle),
+        mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(t0), mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(t1), mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(t2), mojom::NodeCloseReason::kClosed}});
+  EXPECT_TRUE(observer_.tab_strip_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       DetachTabGroupEmitsDetachedReasonWithoutDuplicates) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle g0 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle g1 = AppendTab(/*foreground=*/false);
+  const tab_groups::TabGroupId group_id = model_->AddToNewGroup({1, 2});
+  const tabs::TabCollectionHandle group_handle =
+      model_->group_model()->GetTabGroup(group_id)->GetCollectionHandle();
+  observer_.Clear();
+
+  std::unique_ptr<DetachedTabCollection> detached =
+      model_->DetachTabGroupForInsertion(group_id);
+  tab_helpers_.erase(g0);
+  tab_helpers_.erase(g1);
+
+  ExpectClosedNodes(
+      observer_,
+      {{NodeId::FromTabCollectionHandle(group_handle),
+        mojom::NodeCloseReason::kDetached},
+       {NodeId::FromTabHandle(g0), mojom::NodeCloseReason::kDetached},
+       {NodeId::FromTabHandle(g1), mojom::NodeCloseReason::kDetached}});
+  EXPECT_TRUE(observer_.tab_strip_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       DetachSplitTabEmitsDetachedReasonAndDoesNotLeakUnsplitTracking) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s1 = AppendTab(/*foreground=*/false);
+  const SplitSetup split = CreateSplit(/*other_index=*/2);
+  observer_.Clear();
+
+  std::unique_ptr<DetachedTabCollection> detached =
+      model_->DetachSplitTabForInsertion(split.id);
+  tab_helpers_.erase(s0);
+  tab_helpers_.erase(s1);
+
+  EXPECT_TRUE(observer_.node_moved_events().empty());
+  ExpectClosedNodes(
+      observer_,
+      {{NodeId::FromTabCollectionHandle(split.handle),
+        mojom::NodeCloseReason::kDetached},
+       {NodeId::FromTabHandle(s0), mojom::NodeCloseReason::kDetached},
+       {NodeId::FromTabHandle(s1), mojom::NodeCloseReason::kDetached}});
+  EXPECT_TRUE(observer_.tab_strip_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest, CloseAllTabsEmitsTabStripClosingState) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+  const tab_groups::TabGroupId group_id = model_->AddToNewGroup({0, 1});
+  const tabs::TabCollectionHandle group_handle =
+      model_->group_model()->GetTabGroup(group_id)->GetCollectionHandle();
+  observer_.Clear();
+
+  CloseAllTabsForModel(model_.get());
+
+  ASSERT_EQ(observer_.tab_strip_changes().size(), 2u);
+  EXPECT_TRUE(observer_.tab_strip_changes()[0]->is_closing);
+  EXPECT_FALSE(observer_.tab_strip_changes()[1]->is_closing);
+  ASSERT_TRUE(observer_.first_nodes_closed_seq().has_value());
+  ASSERT_TRUE(observer_.last_nodes_closed_seq().has_value());
+  EXPECT_LT(observer_.tab_strip_change_seqs()[0],
+            *observer_.first_nodes_closed_seq());
+  EXPECT_GT(observer_.tab_strip_change_seqs()[1],
+            *observer_.last_nodes_closed_seq());
+  EXPECT_FALSE(IsTabStripClosing());
+  ExpectClosedNodes(
+      observer_,
+      {{NodeId::FromTabCollectionHandle(group_handle),
+        mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(t0), mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(t1), mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(t2), mojom::NodeCloseReason::kClosed}});
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       ClosingOneTabOfTwoTabSplitBatchesMoveAndRemovals) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s1 = AppendTab(/*foreground=*/false);
+  const SplitSetup split = CreateSplit(/*other_index=*/2);
+  const Path expected_from_path = adapter_->GetPathForCollection(split.handle);
+  ASSERT_GT(expected_from_path.components().size(), 2u);
+  observer_.Clear();
+
+  CloseTabAt(1);
+
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  ASSERT_EQ(observer_.on_events_call_count(), 1u);
+  ASSERT_EQ(observer_.event_batches().size(), 1u);
+  const auto& batch = observer_.event_batches()[0];
+
+  std::optional<size_t> first_move_index;
+  std::optional<size_t> split_close_index;
+  std::optional<size_t> tab_close_index;
+  bool saw_surviving_tab_unsplit_move = false;
+  for (size_t i = 0; i < batch.size(); ++i) {
+    if (const auto* move = std::get_if<mojom::OnNodeMovedEventPtr>(&batch[i])) {
+      if (!first_move_index) {
+        first_move_index = i;
+      }
+      EXPECT_EQ((*move)->from.path(), expected_from_path);
+      if ((*move)->id == NodeId::FromTabHandle(s1)) {
+        saw_surviving_tab_unsplit_move = true;
+      }
+    } else if (const auto* closed =
+                   std::get_if<mojom::OnNodesClosedEventPtr>(&batch[i])) {
+      for (const auto& node : (*closed)->closed_nodes) {
+        EXPECT_EQ(node->reason, mojom::NodeCloseReason::kClosed);
+        if (node->id == NodeId::FromTabCollectionHandle(split.handle)) {
+          split_close_index = i;
+        } else if (node->id == NodeId::FromTabHandle(s0)) {
+          tab_close_index = i;
+        }
+      }
+    }
+  }
+  EXPECT_TRUE(saw_surviving_tab_unsplit_move);
+  ASSERT_TRUE(first_move_index.has_value());
+  ASSERT_TRUE(split_close_index.has_value());
+  ASSERT_TRUE(tab_close_index.has_value());
+  EXPECT_LT(*first_move_index, *split_close_index);
+  EXPECT_LT(*split_close_index, *tab_close_index);
+
+  // Subsequent regular moves must emit immediately via OnEvent.
+  observer_.Clear();
+  model_->MoveWebContentsAt(/*index=*/1, /*to_position=*/0,
+                            /*select_after_move=*/false);
+  EXPECT_EQ(observer_.on_events_call_count(), 0u);
+  EXPECT_EQ(observer_.on_event_call_count(), 1u);
+  ASSERT_EQ(observer_.node_moved_events().size(), 1u);
+  EXPECT_EQ(observer_.node_moved_events()[0]->id, NodeId::FromTabHandle(s1));
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       DetachingOneTabOfTwoTabSplitBatchesMoveAndDetaches) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s1 = AppendTab(/*foreground=*/false);
+  const SplitSetup split = CreateSplit(/*other_index=*/2);
+  const Path expected_from_path = adapter_->GetPathForCollection(split.handle);
+  observer_.Clear();
+
+  std::unique_ptr<tabs::TabModel> detached = model_->DetachTabAtForInsertion(1);
+  ASSERT_TRUE(detached);
+
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  ASSERT_EQ(observer_.on_events_call_count(), 1u);
+
+  bool saw_surviving_move = false;
+  for (const auto& move_event : observer_.node_moved_events()) {
+    EXPECT_EQ(move_event->from.path(), expected_from_path);
+    if (move_event->id == NodeId::FromTabHandle(s1)) {
+      saw_surviving_move = true;
+    }
+  }
+  EXPECT_TRUE(saw_surviving_move);
+
+  // Detaching one tab removes the 2-tab split collection (kClosed) while the
+  // detached tab itself is marked kDetached.
+  ExpectClosedNodes(observer_, {{NodeId::FromTabCollectionHandle(split.handle),
+                                 mojom::NodeCloseReason::kClosed},
+                                {NodeId::FromTabHandle(s0),
+                                 mojom::NodeCloseReason::kDetached}});
+
+  tab_helpers_.erase(s0);
+  detached.reset();
+
+  // Subsequent regular move must not remain buffered.
+  observer_.Clear();
+  model_->MoveWebContentsAt(/*index=*/1, /*to_position=*/0,
+                            /*select_after_move=*/false);
+  EXPECT_EQ(observer_.on_events_call_count(), 0u);
+  EXPECT_EQ(observer_.on_event_call_count(), 1u);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       ClosingGroupedTwoTabSplitBatchesMoveSplitGroupAndTabs) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s1 = AppendTab(/*foreground=*/false);
+  const tab_groups::TabGroupId group_id = model_->AddToNewGroup({1, 2});
+  const tabs::TabCollectionHandle group_handle =
+      model_->group_model()->GetTabGroup(group_id)->GetCollectionHandle();
+  const SplitSetup split = CreateSplit(/*other_index=*/2);
+  observer_.Clear();
+
+  RemovedTabHelperCleaner cleaner(tab_helpers_);
+  model_->AddObserver(&cleaner);
+  model_->CloseAllTabsInGroup(group_id);
+  model_->RemoveObserver(&cleaner);
+
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  ASSERT_EQ(observer_.on_events_call_count(), 1u);
+  ExpectClosedNodes(
+      observer_,
+      {{NodeId::FromTabCollectionHandle(split.handle),
+        mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabCollectionHandle(group_handle),
+        mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(s0), mojom::NodeCloseReason::kClosed},
+       {NodeId::FromTabHandle(s1), mojom::NodeCloseReason::kClosed}});
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       ClosingOneTabOfSplitInsideGroupPreservesGroupInSingleBatch) {
+  AppendTab(/*foreground=*/true);
+  AppendTab(/*foreground=*/false);
+  const tabs::TabHandle s0 = AppendTab(/*foreground=*/true);
+  AppendTab(/*foreground=*/false);
+  model_->AddToNewGroup({1, 2, 3});
+  const SplitSetup split = CreateSplit(/*other_index=*/3);
+  observer_.Clear();
+
+  CloseTabAt(2);
+
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  ASSERT_EQ(observer_.on_events_call_count(), 1u);
+  ExpectClosedNodes(observer_, {{NodeId::FromTabCollectionHandle(split.handle),
+                                 mojom::NodeCloseReason::kClosed},
+                                {NodeId::FromTabHandle(s0),
+                                 mojom::NodeCloseReason::kClosed}});
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       ExplicitUnsplitEmitsUnbatchedMovesWithoutTabRemoval) {
+  const tabs::TabHandle s0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle s1 = AppendTab(/*foreground=*/false);
+  const SplitSetup split = CreateSplit(/*other_index=*/1);
+  observer_.Clear();
+
+  model_->RemoveSplit(split.id);
+
+  EXPECT_EQ(observer_.on_events_call_count(), 0u);
+  EXPECT_GT(observer_.on_event_call_count(), 0u);
+  ASSERT_EQ(observer_.node_moved_events().size(), 2u);
+  for (const auto& move_event : observer_.node_moved_events()) {
+    EXPECT_TRUE(move_event->id == NodeId::FromTabHandle(s0) ||
+                move_event->id == NodeId::FromTabHandle(s1));
+  }
+  ExpectClosedNodes(observer_, {{NodeId::FromTabCollectionHandle(split.handle),
+                                 mojom::NodeCloseReason::kClosed}});
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       UnloadListenerBlockingCloseDoesNotBufferOrEmitEvents) {
+  class UnloadBlockingDelegate : public TestTabStripModelDelegate {
+   public:
+    void set_block_close(bool block_close) { block_close_ = block_close; }
+    bool RunUnloadListenerBeforeClosing(content::WebContents*) override {
+      return block_close_;
+    }
+
+   private:
+    bool block_close_ = true;
+  };
+
+  UnloadBlockingDelegate blocking_delegate;
+  auto blocking_model =
+      std::make_unique<TabStripModel>(&blocking_delegate, &profile_);
+  auto blocking_adapter =
+      std::make_unique<TabStripModelAdapterImpl>(blocking_model.get(), "2");
+  auto blocking_bridge =
+      std::make_unique<tab_strip_model::TabStripModelEventBridge>(
+          *blocking_adapter);
+  RecordingEventObserver blocking_observer;
+  blocking_bridge->AddObserver(&blocking_observer);
+
+  AppendTab(blocking_model.get(), /*foreground=*/true);
+  AppendTab(blocking_model.get(), /*foreground=*/true);
+  AppendTab(blocking_model.get(), /*foreground=*/false);
+  CreateSplit(blocking_model.get(), /*other_index=*/2);
+  blocking_observer.Clear();
+
+  // Blocked by unload listener: no OnTabWillBeRemoved, no buffered events.
+  blocking_model->CloseWebContentsAt(1, TabCloseTypes::CLOSE_NONE);
+  EXPECT_EQ(blocking_observer.on_event_call_count(), 0u);
+  EXPECT_EQ(blocking_observer.on_events_call_count(), 0u);
+
+  // Subsequent regular move emits immediately via OnEvent.
+  blocking_model->MoveWebContentsAt(/*index=*/0, /*to_position=*/2,
+                                    /*select_after_move=*/false);
+  EXPECT_EQ(blocking_observer.on_events_call_count(), 0u);
+  EXPECT_EQ(blocking_observer.on_event_call_count(), 1u);
+
+  // Clean up remaining tabs with close blocking disabled.
+  blocking_delegate.set_block_close(false);
+  blocking_observer.Clear();
+  RemovedTabHelperCleaner cleaner(tab_helpers_);
+  blocking_model->AddObserver(&cleaner);
+  blocking_model->CloseAllTabs();
+  blocking_model->RemoveObserver(&cleaner);
+  EXPECT_EQ(blocking_observer.on_events_call_count(), 1u);
+  EXPECT_EQ(blocking_model->count(), 0);
+  blocking_bridge->RemoveObserver(&blocking_observer);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       DestroyingBridgeMidSplitRemovalDoesNotEmitBufferedEvents) {
+  AppendTab(/*foreground=*/true);
+  AppendTab(/*foreground=*/true);
+  AppendTab(/*foreground=*/false);
+  CreateSplit(/*other_index=*/2);
+  observer_.Clear();
+
+  // Enter buffered mode, queue an event into `pending_events_`, and destroy
+  // the bridge before kRemoved arrives.
+  bridge_->OnTabWillBeRemoved(model_->GetTabAtIndex(1)->GetHandle());
+  bridge_->OnTabBlockedStateChanged(model_->GetTabAtIndex(0)->GetHandle());
+  bridge_.reset();
+
+  EXPECT_EQ(observer_.on_event_call_count(), 0u);
+  EXPECT_EQ(observer_.on_events_call_count(), 0u);
+
+  // Re-create bridge so TearDown()'s RemoveObserver() succeeds cleanly.
+  bridge_ =
+      std::make_unique<tab_strip_model::TabStripModelEventBridge>(*adapter_);
+  bridge_->AddObserver(&observer_);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       CanceledCloseAllResetsTabStripClosingState) {
+  AppendTab(/*foreground=*/true);
+  AppendTab(/*foreground=*/false);
+  observer_.Clear();
+
+  bridge_->WillCloseAllTabs(model_.get());
+  EXPECT_TRUE(IsTabStripClosing());
+
+  bridge_->CloseAllTabsStopped(model_.get(),
+                               TabStripModelObserver::kCloseAllCanceled);
+  EXPECT_FALSE(IsTabStripClosing());
+  ASSERT_EQ(observer_.tab_strip_changes().size(), 2u);
+  EXPECT_TRUE(observer_.tab_strip_changes()[0]->is_closing);
+  EXPECT_FALSE(observer_.tab_strip_changes()[1]->is_closing);
+
+  observer_.Clear();
+  CloseTabAt(1);
+  EXPECT_TRUE(observer_.tab_strip_changes().empty());
 }
 
 }  // namespace

@@ -54,8 +54,12 @@ void TabStripModelAdapterImpl::RemoveCollectionObserver(
 
 mojom::ContainerPtr TabStripModelAdapterImpl::GetCollectionSubtree(
     tabs::TabCollection::Handle collection_handle) const {
-  return MojoTreeBuilder(tab_strip_model_, window_id_)
-      .BuildSubtree(collection_handle);
+  auto subtree = MojoTreeBuilder(tab_strip_model_, window_id_)
+                     .BuildSubtree(collection_handle);
+  if (subtree && subtree->data && subtree->data->is_tab_strip()) {
+    subtree->data->get_tab_strip()->is_closing = is_closing_all_;
+  }
+  return subtree;
 }
 
 std::vector<tabs::TabHandle> TabStripModelAdapterImpl::GetTabs() const {
@@ -216,7 +220,12 @@ TabStripModelAdapterImpl::MoveCollection(const NodeId& id,
 
 tabs_api::mojom::ContainerPtr TabStripModelAdapterImpl::GetTabStripTopology(
     tabs::TabCollection::Handle root) const {
-  return MojoTreeBuilder(tab_strip_model_, window_id_).Build(root);
+  auto topology = MojoTreeBuilder(tab_strip_model_, window_id_).Build(root);
+  if (topology && !topology->children.empty() && topology->children[0]->data &&
+      topology->children[0]->data->is_tab_strip()) {
+    topology->children[0]->data->get_tab_strip()->is_closing = is_closing_all_;
+  }
+  return topology;
 }
 
 std::optional<const tab_groups::TabGroupId>
