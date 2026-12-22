@@ -4,10 +4,18 @@
 
 #include "chrome/browser/ash/boca/on_task/on_task_locked_session_navigation_throttle.h"
 
+#include <cstddef>
 #include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 #include "ash/shell.h"
 #include "ash/webui/boca_ui/url_constants.h"
+#include "base/base64.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/strings/escape.h"
 #include "chrome/browser/ash/boca/on_task/on_task_locked_session_window_tracker.h"
 #include "chromeos/ash/components/boca/boca_role_util.h"
 #include "chromeos/ash/components/boca/on_task/on_task_blocklist.h"
@@ -30,8 +38,11 @@
 #include "extensions/common/extension_urls.h"
 #include "net/base/url_util.h"
 #include "net/http/http_request_headers.h"
+#include "services/network/public/cpp/data_element.h"
+#include "services/network/public/cpp/resource_request_body.h"
 #include "ui/base/page_transition_types.h"
 #include "url/gurl.h"
+#include "url/third_party/mozilla/url_parse.h"
 
 namespace ash {  // namespace
 namespace {
@@ -53,6 +64,77 @@ bool DoAllQueryParamsExist(const std::set<std::string>& request_params,
   return true;
 }
 
+// Extracts and percent-decodes `target_key` from a URL query string or
+// `application/x-www-form-urlencoded` body. Set `replace_plus_with_space` to
+// false for GET query SAML payloads so unencoded `+` characters in Base64 are
+// preserved.
+std::optional<std::string> ExtractUrlEncodedParam(
+    std::string_view encoded_params,
+    std::string_view target_key,
+    bool replace_plus_with_space) {
+  url::Component query(encoded_params);
+  url::Component key;
+  url::Component value;
+  while (url::ExtractQueryKeyValue(encoded_params, &query, &key, &value)) {
+    if (key.AsViewOn(encoded_params) == target_key) {
+      return base::UnescapeBinaryURLComponent(
+          value.AsViewOn(encoded_params),
+          replace_plus_with_space ? base::UnescapeRule::REPLACE_PLUS_WITH_SPACE
+                                  : base::UnescapeRule::NORMAL);
+    }
+  }
+  return std::nullopt;
+}
+
+// Extracts an `application/x-www-form-urlencoded` parameter from an active POST
+// form submission body.
+std::optional<std::string> ExtractFormPostParam(
+    content::NavigationHandle* navigation_handle,
+    std::string_view key) {
+  if (navigation_handle->GetRequestMethod() !=
+          net::HttpRequestHeaders::kPostMethod ||
+      !navigation_handle->IsFormSubmission()) {
+    return std::nullopt;
+  }
+  scoped_refptr<network::ResourceRequestBody> post_data =
+      navigation_handle->GetPostData();
+  if (!post_data || !post_data->elements()) {
+    return std::nullopt;
+  }
+
+  // Upper bound on POST form body size inspected on the UI thread, leaving
+  // headroom for signed SAML assertions while avoiding stalls on large POSTs.
+  static constexpr size_t kMaxSamlPostBodyBytes = 256 * 1024;
+  std::string body;
+  for (const network::DataElement& element : *post_data->elements()) {
+    if (element.type() != network::DataElement::Tag::kBytes) {
+      return std::nullopt;
+    }
+    const std::string_view data_chunk =
+        element.As<network::DataElementBytes>().AsStringView();
+    if (body.size() + data_chunk.size() > kMaxSamlPostBodyBytes) {
+      return std::nullopt;
+    }
+    body.append(data_chunk);
+  }
+  if (body.empty()) {
+    return std::nullopt;
+  }
+
+  return ExtractUrlEncodedParam(body, key, /*replace_plus_with_space=*/true);
+}
+
+// Validates that `encoded_payload` is a non-trivial Base64 SAML payload.
+bool IsValidSamlPayload(std::string_view encoded_payload) {
+  // Minimum decoded payload size to reject trivial spoofed SAML markers (e.g.,
+  // `?SAMLRequest=1`) while staying well below real SAML 2.0 payloads.
+  static constexpr size_t kMinSamlDecodedPayloadBytes = 32;
+  std::string decoded;
+  return base::Base64Decode(encoded_payload, &decoded,
+                            base::Base64DecodePolicy::kForgiving) &&
+         decoded.size() >= kMinSamlDecodedPayloadBytes;
+}
+
 // Returns whether the url is the start of an Oauth login.
 // TODO(b/541544177): Harden `login_detection_util` to offer all indicators
 // needed to reliably detect an OAuth login start.
@@ -70,6 +152,102 @@ bool IsOauthLoginStart(const GURL& url) {
 bool IsOauthLoginComplete(const GURL& url) {
   return DoAllQueryParamsExist(
       login_detection::GetOAuthLoginCompleteQueryParams(), url);
+}
+
+// Returns whether `url` (or an active form POST on `navigation_handle`, if
+// provided) carries a valid SAML 2.0 `param_name` (`SAMLRequest` or
+// `SAMLResponse`) via SAML's HTTP-Redirect or HTTP-POST binding (including
+// across HTTP 307/308 POST redirects). `url` is passed separately because
+// `MaybeInitTabAuthFlowFromInitialRedirect()` checks historical
+// `NavigationEntry` redirect-chain URLs where no `NavigationHandle` exists.
+bool HasValidSamlParam(const GURL& url,
+                       content::NavigationHandle* navigation_handle,
+                       std::string_view param_name) {
+  if (!url.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
+  if (navigation_handle) {
+    if (std::optional<std::string> post_payload =
+            ExtractFormPostParam(navigation_handle, param_name);
+        post_payload.has_value() && IsValidSamlPayload(*post_payload)) {
+      return true;
+    }
+  }
+  if (!url.has_query()) {
+    return false;
+  }
+  std::optional<std::string> query_payload = ExtractUrlEncodedParam(
+      url.query(), param_name, /*replace_plus_with_space=*/false);
+  return query_payload.has_value() && IsValidSamlPayload(*query_payload);
+}
+
+bool IsAuthLoginStart(const GURL& url,
+                      content::NavigationHandle* navigation_handle = nullptr) {
+  static constexpr char kSamlRequestParam[] = "SAMLRequest";
+  return IsOauthLoginStart(url) ||
+         HasValidSamlParam(url, navigation_handle, kSamlRequestParam);
+}
+
+bool IsAuthLoginStart(content::NavigationHandle* navigation_handle) {
+  return IsAuthLoginStart(navigation_handle->GetURL(), navigation_handle);
+}
+
+bool IsAuthLoginComplete(content::NavigationHandle* navigation_handle) {
+  static constexpr char kSamlResponseParam[] = "SAMLResponse";
+  const GURL& url = navigation_handle->GetURL();
+  return IsOauthLoginComplete(url) ||
+         HasValidSamlParam(url, navigation_handle, kSamlResponseParam);
+}
+
+// Lazily initializes in-tab auth flow tracking if a teacher-pushed parent tab's
+// initial load (started while `can_start_navigation_throttle` is briefly false
+// in `CreateBackgroundTabWithUrl`, so no throttle attached to that first
+// navigation) redirected directly to a SAML/OAuth IdP.
+void MaybeInitTabAuthFlowFromInitialRedirect(
+    content::WebContents* tab,
+    const OnTaskBlocklist* on_task_blocklist,
+    LockedSessionWindowTracker* window_tracker) {
+  if (!tab || window_tracker->HasTabAuthFlow(tab) ||
+      !on_task_blocklist->IsParentTab(tab)) {
+    return;
+  }
+  if (on_task_blocklist->GetRestrictionLevelForTab(tab) ==
+      LockedNavigationOptions::OPEN_NAVIGATION) {
+    return;
+  }
+  content::NavigationEntry* const entry =
+      tab->GetController().GetLastCommittedEntry();
+  if (!entry) {
+    return;
+  }
+  const GURL original_url = on_task_blocklist->GetOriginalURLForTab(tab);
+  if (!original_url.is_valid() ||
+      entry->GetOriginalRequestURL() != original_url) {
+    return;
+  }
+  const GURL committed_url = tab->GetLastCommittedURL();
+  if (!committed_url.SchemeIsHTTPOrHTTPS() ||
+      OnTaskBlocklist::IsURLInDomain(committed_url, original_url)) {
+    return;
+  }
+  std::vector<GURL> initial_participants;
+  bool saw_auth_start = false;
+  for (const GURL& hop : entry->GetRedirectChain()) {
+    if (!saw_auth_start && IsAuthLoginStart(hop)) {
+      saw_auth_start = true;
+    }
+    if (saw_auth_start && hop.SchemeIsHTTPOrHTTPS() &&
+        !OnTaskBlocklist::IsURLInDomain(hop, original_url)) {
+      initial_participants.push_back(hop);
+    }
+  }
+  if (!saw_auth_start && IsAuthLoginStart(committed_url)) {
+    saw_auth_start = true;
+  }
+  if (saw_auth_start) {
+    window_tracker->OnAuthFlowStarted(tab, /*browser=*/nullptr, committed_url,
+                                      initial_participants);
+  }
 }
 
 bool IsChromeWebStoreURL(const GURL& url) {
@@ -345,6 +523,15 @@ OnTaskLockedSessionNavigationThrottle::CheckRestrictions() {
       BrowserController::GetInstance()->GetBrowserForTab(navigating_tab);
 
   if (IsOutsideOnTaskAppNavigation()) {
+    // `Navigate()` starts `LoadURLWithParams()` on a newly created
+    // `WebContents` before inserting it into the target browser's
+    // `TabStripModel` (e.g., `chrome.windows.create({type: "popup", url})`).
+    // Remember if this detached navigation carried auth-start parameters so
+    // `WillRedirectRequest()` / `WillProcessResponse()` can authorize the
+    // `kAppPopup` once the tab is attached.
+    if (!content_browser && IsAuthLoginStart(navigation_handle())) {
+      saw_auth_start_before_attach_ = true;
+    }
     return PROCEED;
   }
 
@@ -354,14 +541,6 @@ OnTaskLockedSessionNavigationThrottle::CheckRestrictions() {
     return CANCEL;
   }
 
-  // Allow redirects triggered as separate navigation requests to go through so
-  // they do not count towards the 1LD quota. We do not extend this to other
-  // navigation restrictions to prevent users from circumventing said
-  // restrictions.
-  if (navigation_handle()->GetRedirectChain().size() > 1 &&
-      on_task_blocklist->IsTabRestrictionOneLevelDeep(navigating_tab)) {
-    return PROCEED;
-  }
   const GURL& url = navigation_handle()->GetURL();
 
   // There is no nav restriction associated with the home tab so the blocklist
@@ -372,39 +551,65 @@ OnTaskLockedSessionNavigationThrottle::CheckRestrictions() {
     return PROCEED;
   }
 
-  // Checks if the query is the end of an OAuth login. Only allow completion
-  // URLs to bypass restrictions when an OAuth login flow is actively tracked.
-  if (window_tracker->oauth_in_progress() && IsOauthLoginComplete(url)) {
-    should_redirects_pass_ = true;
-    return PROCEED;
-  }
-
   const bool is_popup_navigation =
       content_browser && content_browser->GetType() == BrowserType::kAppPopup;
   const bool is_valid_content_tab =
       navigating_tab->GetLastCommittedURL().is_valid() &&
       !IsBocaAppHostURL(navigating_tab->GetLastCommittedURL());
 
-  // Checks if the query is the start of an OAuth login. If so, then we want
-  // to let these pass when triggered in an OAuth popup or an already-committed
+  if (!is_popup_navigation && !window_tracker->HasTabAuthFlow(navigating_tab)) {
+    MaybeInitTabAuthFlowFromInitialRedirect(navigating_tab, on_task_blocklist,
+                                            window_tracker);
+  }
+
+  // Checks if the navigation completes an actively tracked OAuth or SAML login
+  // (in either an auth popup or an active in-tab auth flow). For in-tab flows,
+  // `LockedSessionWindowTracker::UpdateOrClearTabAuthFlowOnCommit` clears the
+  // tracked flow once the tab commits back on its allowed site.
+  if (IsAuthLoginComplete(navigation_handle()) &&
+      window_tracker->TryContinueAuthFlow(navigating_tab, content_browser, url,
+                                          /*is_auth_complete=*/true)) {
+    should_redirects_pass_ = true;
+    return PROCEED;
+  }
+
+  // Checks if the navigation starts an OAuth or SAML login. Allow these to
+  // proceed when triggered in an OAuth/SAML popup or an already-committed
   // content tab.
-  if (IsOauthLoginStart(url) && (is_popup_navigation || is_valid_content_tab)) {
-    if (is_popup_navigation) {
-      window_tracker->set_oauth_in_progress(true, content_browser);
-    }
-    // Set `should_redirects_pass_` to true in case the Oauth login flow happens
-    // in the main tab and not in a popup window. This ensures that we are still
-    // letting Oauth login flows to proceed.
+  if ((IsAuthLoginStart(navigation_handle()) ||
+       (is_popup_navigation && saw_auth_start_before_attach_)) &&
+      (is_popup_navigation || is_valid_content_tab) &&
+      window_tracker->OnAuthFlowStarted(navigating_tab, content_browser, url)) {
+    saw_auth_start_before_attach_ = false;
+    // Set `should_redirects_pass_` to true so redirect chains initiated by
+    // the auth start request can proceed.
     should_redirects_pass_ = true;
     return PROCEED;
   }
 
   // If the navigation is taking place in a popup and isn't recognized as an
-  // OAuth navigation, still give it a chance to finish. If by the end
-  //  of the navigation we haven't determined that it is an OAuth login flow,
-  //  the window_tracker will close the popup.
-  if (content_browser && content_browser->GetType() == BrowserType::kAppPopup &&
-      !window_tracker->CanOpenNewPopup()) {
+  // auth navigation, still give it a chance to finish. If by the end of the
+  // navigation we haven't determined that it is an auth login flow, the
+  // window_tracker will close the popup.
+  if (is_popup_navigation && !window_tracker->CanOpenNewPopup()) {
+    return PROCEED;
+  }
+
+  // Allow follow-up interactions on the active IdP/broker domain (e.g., login
+  // form submit, MFA, broker IdP selection) during an in-tab auth flow, bounded
+  // by the per-tab hop limit.
+  if (window_tracker->TryContinueAuthFlow(navigating_tab, content_browser, url,
+                                          /*is_auth_complete=*/false)) {
+    should_redirects_pass_ = true;
+    return PROCEED;
+  }
+
+  // Allow redirects triggered as separate navigation requests to go through so
+  // they do not count towards the 1LD quota. We do not extend this to other
+  // navigation restrictions to prevent users from circumventing said
+  // restrictions.
+  if (navigation_handle()->GetRedirectChain().size() > 1 &&
+      on_task_blocklist->IsTabRestrictionOneLevelDeep(navigating_tab)) {
     return PROCEED;
   }
 
@@ -569,31 +774,41 @@ OnTaskLockedSessionNavigationThrottle::WillProcessResponse() {
 
 content::NavigationThrottle::ThrottleCheckResult
 OnTaskLockedSessionNavigationThrottle::WillRedirectRequest() {
+  content::WebContents* const navigating_tab =
+      navigation_handle()->GetWebContents();
   BrowserDelegate* const content_browser =
-      BrowserController::GetInstance()->GetBrowserForTab(
-          navigation_handle()->GetWebContents());
+      BrowserController::GetInstance()->GetBrowserForTab(navigating_tab);
   LockedSessionWindowTracker* const window_tracker =
       LockedSessionWindowTrackerFactory::GetForBrowserContext(
-          navigation_handle()->GetWebContents()->GetBrowserContext());
+          navigating_tab->GetBrowserContext());
+  const GURL& url = navigation_handle()->GetURL();
+
+  // Never allow redirects to sensitive URLs (e.g., Chrome Web Store or
+  // non-HTTP(S) schemes) outside an authorized OAuth/SAML popup, even when
+  // `should_redirects_pass_` is set.
+  if (!IsOutsideOnTaskAppNavigation() && !window_tracker->oauth_in_progress() &&
+      ShouldBlockSensitiveUrlNavigation()) {
+    MaybeShowBlockedURLToast();
+    return content::NavigationThrottle::CANCEL;
+  }
+
   if (content_browser && content_browser->GetType() == BrowserType::kAppPopup) {
-    // After the Oauth flow is completed, we let the `OnBrowserClosing`
-    // observer from the `window_tracker` to set `oauth_in_progress` to be false
-    // since a request may have returned with the auth code and marked as
-    // complete, it may take some time for the redirect from oauth login flow to
-    // the landing page to happen. If this is marked as false early, the window
-    // may close before a redirect happens. We should let the `OnBrowserClosing`
-    // call happen first. Similarly, since we aren't setting the bool for OnTask
-    // for the popup browser, it can autoclose, so we can rely on that to reset
-    // our `oauth_in_progress` flag.
-    if (IsOauthLoginComplete(navigation_handle()->GetURL())) {
+    // After the auth flow is completed, we let the `OnBrowserClosed` observer
+    // from the `window_tracker` set `oauth_in_progress` to false since a
+    // request may have returned with the auth code/assertion and marked as
+    // complete, and it may take some time for the redirect to the landing page
+    // to happen.
+    if (IsAuthLoginComplete(navigation_handle())) {
       return PROCEED;
     }
 
-    // Checks to see if the popup window is an OAuth login. If the Oauth login
-    // flow is just started, we tell the window tracker that it is in progress
-    // to avoid closing the OAuth login window before it has been completed.
-    if (IsOauthLoginStart(navigation_handle()->GetURL())) {
-      window_tracker->set_oauth_in_progress(true, content_browser);
+    // Checks to see if the popup window is starting an OAuth or SAML login
+    // (including when the initial auth-start URL began before the popup's
+    // `WebContents` was inserted into the `kAppPopup` tab strip).
+    if (IsAuthLoginStart(navigation_handle()) ||
+        saw_auth_start_before_attach_) {
+      saw_auth_start_before_attach_ = false;
+      window_tracker->OnAuthFlowStarted(navigating_tab, content_browser, url);
       return PROCEED;
     }
     if (window_tracker->oauth_in_progress()) {
@@ -603,7 +818,12 @@ OnTaskLockedSessionNavigationThrottle::WillRedirectRequest() {
     return content::NavigationThrottle::CANCEL;
   }
 
-  if (should_redirects_pass_) {
+  // Only short-circuit non-auth redirects when `should_redirects_pass_` is set.
+  // Redirects carrying auth start/completion markers (e.g., an allowed SP
+  // `/login` page 302-redirecting to an IdP) must still fall through to
+  // `CheckRestrictions()` so in-tab auth tracking is updated.
+  if (should_redirects_pass_ && !IsAuthLoginStart(navigation_handle()) &&
+      !IsAuthLoginComplete(navigation_handle())) {
     return PROCEED;
   }
   // This catch all case is to catch navigations where we identify a case where

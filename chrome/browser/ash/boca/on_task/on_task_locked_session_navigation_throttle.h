@@ -64,6 +64,13 @@ class OnTaskLockedSessionNavigationThrottle
   // fail.
   bool should_redirects_pass_ = false;
 
+  // Tracks whether `WillStartRequest()` observed auth-start parameters before
+  // the newly created `WebContents` was attached to a browser's tab strip
+  // (e.g., `chrome.windows.create({type: "popup", url})`, where `Navigate()`
+  // starts loading before `AddTab()`). Consumed once the tab attaches to a
+  // `kAppPopup` so redirect/response checks can authorize the popup.
+  bool saw_auth_start_before_attach_ = false;
+
   base::WeakPtrFactory<OnTaskLockedSessionNavigationThrottle>
       weak_pointer_factory_{this};
 };

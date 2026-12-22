@@ -5,9 +5,12 @@
 #ifndef CHROME_BROWSER_ASH_BOCA_ON_TASK_ON_TASK_LOCKED_SESSION_WINDOW_TRACKER_H_
 #define CHROME_BROWSER_ASH_BOCA_ON_TASK_ON_TASK_LOCKED_SESSION_WINDOW_TRACKER_H_
 
+#include <cstddef>
 #include <memory>
 
 #include "base/cancelable_callback.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -16,12 +19,14 @@
 #include "chromeos/ash/components/boca/on_task/on_task_notifications_manager.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "components/keyed_service/core/keyed_service.h"
+#include "components/sessions/core/session_id.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "url/gurl.h"
 
 namespace content::webid {
 class IdentityCredentialSource;
@@ -94,6 +99,45 @@ class LockedSessionWindowTracker : public KeyedService,
   bool oauth_in_progress() { return oauth_in_progress_; }
   void set_oauth_in_progress(bool in_progress, ash::BrowserDelegate* browser);
 
+  // Returns whether `tab` currently has an active or exhausted in-tab auth
+  // flow entry. Returns false if `tab` is null or has no valid session ID.
+  bool HasTabAuthFlow(const content::WebContents* tab) const;
+
+  // Records the start (or chained IdP handoff) of an auth flow for `tab` in
+  // `browser` navigating to `auth_provider_url`.
+  // - `browser` may be null, in which case the navigation is treated as an
+  //   in-tab flow. When `browser` is non-null with type
+  //   `ash::BrowserType::kAppPopup`, this marks popup auth in progress and
+  //   retains `browser` in `authorized_oauth_browser_` until the popup closes
+  //   or the tracker is cleaned up (ignoring `tab` and `initial_participants`).
+  // - For non-popup navigations, `tab` may be null (returns false) and is not
+  //   retained. Starts or advances bounded per-tab tracking (never bypassing
+  //   sensitive URL checks) and records `auth_provider_url` plus any HTTP(S)
+  //   `initial_participants` as visited flow participants. Returns false if
+  //   `tab` is null, `auth_provider_url` is not HTTP(S), or the tab's hop
+  //   budget is exhausted.
+  bool OnAuthFlowStarted(content::WebContents* tab,
+                         ash::BrowserDelegate* browser,
+                         const GURL& auth_provider_url,
+                         base::span<const GURL> initial_participants = {});
+
+  // Attempts to allow a follow-up navigation to `url` as part of an active
+  // auth flow for `tab` in `browser`. Neither `tab` nor `browser` is retained;
+  // both may be null.
+  // - When `browser` is non-null with type `ash::BrowserType::kAppPopup`,
+  //   `tab` is ignored and this returns true iff `is_auth_complete` and
+  //   `oauth_in_progress_` are both true.
+  // - Otherwise (including when `browser` is null), returns false if `tab` is
+  //   null, `url` is not HTTP(S), no flow is active for `tab`, or the per-tab
+  //   hop limit is exhausted. When `is_auth_complete` is true, permits `url`
+  //   only if it matches a previously visited flow participant or the tab's
+  //   allowed return target; when false, permits only same-provider-domain
+  //   in-tab hops.
+  bool TryContinueAuthFlow(content::WebContents* tab,
+                           const ash::BrowserDelegate* browser,
+                           const GURL& url,
+                           bool is_auth_complete);
+
   ash::OnTaskPodController* on_task_pod_controller();
   OnTaskBlocklist* on_task_blocklist();
   ash::BrowserDelegate* browser();
@@ -105,6 +149,7 @@ class LockedSessionWindowTracker : public KeyedService,
   void SetIdentityCredentialSourceForTesting(
       content::webid::IdentityCredentialSource* source);
   void TriggerFedCmFederatedLoginCompletionForTesting(bool success);
+  bool IsTabAuthFlowInProgressForTesting(const content::WebContents* tab) const;
 
  private:
   // Observes the active tab's WebContents for title updates and page
@@ -155,6 +200,25 @@ class LockedSessionWindowTracker : public KeyedService,
   content::webid::IdentityCredentialSource* GetIdentityCredentialSource(
       content::Page& page);
 
+  struct TabAuthFlowState {
+    // Active IdP/broker URL currently handling authentication for this tab.
+    GURL auth_provider_url;
+    // Last committed URL on the tab before the auth flow started.
+    GURL initiator_url;
+    // HTTP(S) origin URLs visited during this auth flow (e.g., an intermediate
+    // SSO broker and downstream municipal IdP).
+    base::flat_set<GURL> participant_urls;
+    // Number of follow-up navigations consumed during this auth flow.
+    size_t navigation_count = 0;
+  };
+
+  bool IsAllowedAuthReturnTarget(content::WebContents* tab,
+                                 const TabAuthFlowState& state,
+                                 const GURL& url) const;
+  void ClearTabAuthFlow(const content::WebContents* tab);
+  void UpdateOrClearTabAuthFlowOnCommit(content::WebContents* tab,
+                                        const GURL& committed_url,
+                                        bool was_server_redirect);
   void CleanupWindowTracker();
   void NotifyActiveTabChanged(const std::u16string& title);
 
@@ -179,6 +243,8 @@ class LockedSessionWindowTracker : public KeyedService,
   absl::flat_hash_map<ash::BrowserDelegate*,
                       std::unique_ptr<base::CancelableOnceClosure>>
       pending_close_tasks_;
+  absl::flat_hash_map<SessionID, TabAuthFlowState, SessionID::Hasher>
+      tab_auth_flows_;
   base::ObserverList<ash::boca::BocaWindowObserver> observers_;
   base::WeakPtrFactory<LockedSessionWindowTracker> weak_pointer_factory_{this};
 };

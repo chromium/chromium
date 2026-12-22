@@ -2,14 +2,18 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <set>
+#include <string>
+#include <string_view>
 
 #include "ash/constants/ash_features.h"
 #include "ash/public/cpp/system/toast_data.h"
 #include "ash/webui/boca_ui/url_constants.h"
 #include "ash/wm/window_state.h"
+#include "base/base64.h"
 #include "base/callback_list.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
@@ -17,6 +21,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
+#include "base/strings/escape.h"
+#include "base/strings/string_number_conversions.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -84,6 +90,41 @@ constexpr char kTabUrl2Host[] = "www.company.org";
 constexpr char kTabUrlRedirectHost[] = "redirect-url.com";
 constexpr char kTabGoogleHost[] = "www.google.com";
 constexpr char kTabGoogleDocsHost[] = "docs.google.com";
+
+constexpr char kFakeSamlAuthnRequestXml[] =
+    "<samlp:AuthnRequest xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" "
+    "ID=\"_123456\" Version=\"2.0\" IssueInstant=\"2026-12-11T00:00:00Z\"/>";
+constexpr char kFakeSamlResponseXml[] =
+    "<samlp:Response xmlns:samlp=\"urn:oasis:names:tc:SAML:2.0:protocol\" "
+    "ID=\"_654321\" Version=\"2.0\" IssueInstant=\"2026-12-11T00:00:00Z\"/>";
+
+std::string MakeEncodedSamlQueryPayload() {
+  return base::EscapeQueryParamValue(
+      base::Base64Encode(kFakeSamlAuthnRequestXml), /*use_plus=*/false);
+}
+
+void SubmitPostFormAndWait(content::WebContents* web_contents,
+                           const GURL& action_url,
+                           std::string_view field_name,
+                           std::string_view field_value) {
+  content::TestNavigationObserver nav_observer(web_contents, 1);
+  ASSERT_TRUE(content::ExecJs(web_contents,
+                              content::JsReplace(
+                                  R"(
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = $1;
+            const input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = $2;
+            input.value = $3;
+            form.appendChild(input);
+            document.body.appendChild(form);
+            form.submit();
+          )",
+                                  action_url.spec(), field_name, field_value)));
+  nav_observer.Wait();
+}
 
 // Runs `trigger_close` and waits for `browser` to finish closing, asserting
 // that close was not cancelled (e.g. by a `beforeunload` warning).
@@ -2293,6 +2334,798 @@ IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
   content::RunAllTasksUntilIdle();
   EXPECT_EQ(tab_strip_model->count(), 2);
   EXPECT_FALSE(window_tracker->oauth_in_progress());
+}
+
+IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+                       AllowSamlPopups) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  // Set up window tracker to track the app window.
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+  system_web_app_manager()->SetPinStateForSystemWebAppWindow(/*pinned=*/true,
+                                                             window_id);
+  ASSERT_TRUE(platform_util::IsBrowserLockedFullscreen(boca_app_browser));
+
+  // Spawn tab for testing purposes.
+  const GURL url_1 = embedded_test_server()->GetURL(kTabUrl1Host, "/");
+  CreateBackgroundTabAndWait(window_id, url_1,
+                             ::boca::LockedNavigationOptions::BLOCK_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url.GetHost() == kTabUrlRedirectHost ||
+            params->url_request.url.GetPath() == "/saml/acs") {
+          content::URLLoaderInterceptor::WriteResponse(
+              "chrome/test/data/title2.html", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  const size_t original_browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+  ASSERT_TRUE(window_tracker->CanOpenNewPopup());
+
+  // Spawn an app popup with a SAML HTTP-Redirect AuthnRequest.
+  const GURL saml_start_url = embedded_test_server()->GetURL(
+      kTabUrlRedirectHost, "/sso?SAMLRequest=" + MakeEncodedSamlQueryPayload());
+  NavigateParams navigate_params(boca_app_browser, saml_start_url,
+                                 ui::PAGE_TRANSITION_LINK);
+  navigate_params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+  navigate_params.window_action = NavigateParams::WindowAction::kShowWindow;
+  ui_test_utils::NavigateToURL(&navigate_params);
+  BrowserWindowInterface* const popup_browser = navigate_params.browser;
+
+  ui_test_utils::BrowserActivationWaiter popup_activation_waiter(popup_browser);
+  popup_activation_waiter.WaitForActivation();
+  ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+            original_browser_count + 1);
+  EXPECT_FALSE(popup_browser->IsDeleteScheduled());
+  EXPECT_FALSE(window_tracker->CanOpenNewPopup());
+  ASSERT_TRUE(window_tracker->oauth_in_progress());
+
+  // Submit a SAMLResponse POST form inside the popup to complete auth.
+  const GURL acs_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/saml/acs");
+  content::WebContents* const popup_contents =
+      popup_browser->GetTabStripModel()->GetActiveWebContents();
+  SubmitPostFormAndWait(popup_contents, acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(popup_contents->GetLastCommittedURL(), acs_url);
+
+  // Close the popup and verify tracking state resets.
+  ui_test_utils::BrowserDestroyedObserver popup_closed_observer(popup_browser);
+  popup_browser->GetWindow()->Close();
+  popup_closed_observer.Wait();
+  EXPECT_TRUE(window_tracker->CanOpenNewPopup());
+  EXPECT_FALSE(window_tracker->oauth_in_progress());
+}
+
+IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+                       AllowPopupAuthFlowWhenInitialRequestRedirectsToLogin) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  // Set up window tracker to track the app window.
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+  system_web_app_manager()->SetPinStateForSystemWebAppWindow(/*pinned=*/true,
+                                                             window_id);
+  ASSERT_TRUE(platform_util::IsBrowserLockedFullscreen(boca_app_browser));
+
+  // Spawn tab for testing purposes.
+  const GURL url_1 = embedded_test_server()->GetURL(kTabUrl1Host, "/");
+  CreateBackgroundTabAndWait(window_id, url_1,
+                             ::boca::LockedNavigationOptions::BLOCK_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  // Start a test server whose `/connect/authorize` (OAuth) and `/sso` (SAML)
+  // endpoints immediately 302-redirect to a plain login page without top-level
+  // auth-start parameters (mirroring IdPs opened via `chrome.windows.create`).
+  const GURL login_url =
+      embedded_test_server()->GetURL(kTabUrlRedirectHost, "/title2.html");
+  net::test_server::EmbeddedTestServer idp_redirect_server;
+  idp_redirect_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        const std::string path = request.GetURL().GetPath();
+        if (path == "/connect/authorize" || path == "/sso") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_FOUND);
+          response->AddCustomHeader("Location", login_url.spec());
+          return response;
+        }
+        return nullptr;
+      }));
+  ASSERT_TRUE(idp_redirect_server.Start());
+
+  const size_t original_browser_count =
+      GlobalBrowserCollection::GetInstance()->GetSize();
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+  ASSERT_TRUE(window_tracker->CanOpenNewPopup());
+
+  // 1. OAuth popup initial navigation that 302-redirects to a login page.
+  {
+    const GURL oauth_start_url = idp_redirect_server.GetURL(
+        kTabUrlRedirectHost,
+        "/connect/authorize?response_type=code&client_id=123&"
+        "redirect_uri=https%3A%2F%2Fwww.example.com%2Fcallback");
+    NavigateParams navigate_params(boca_app_browser, oauth_start_url,
+                                   ui::PAGE_TRANSITION_LINK);
+    navigate_params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+    navigate_params.window_action = NavigateParams::WindowAction::kShowWindow;
+    ui_test_utils::NavigateToURL(&navigate_params);
+    BrowserWindowInterface* const popup_browser = navigate_params.browser;
+
+    ui_test_utils::BrowserActivationWaiter popup_activation_waiter(
+        popup_browser);
+    popup_activation_waiter.WaitForActivation();
+    ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+              original_browser_count + 1);
+    EXPECT_FALSE(popup_browser->IsDeleteScheduled());
+    EXPECT_FALSE(window_tracker->CanOpenNewPopup());
+    EXPECT_TRUE(window_tracker->oauth_in_progress());
+    EXPECT_EQ(popup_browser->GetTabStripModel()
+                  ->GetActiveWebContents()
+                  ->GetLastCommittedURL(),
+              login_url);
+
+    ui_test_utils::BrowserDestroyedObserver popup_closed_observer(
+        popup_browser);
+    popup_browser->GetWindow()->Close();
+    popup_closed_observer.Wait();
+    EXPECT_TRUE(window_tracker->CanOpenNewPopup());
+    EXPECT_FALSE(window_tracker->oauth_in_progress());
+  }
+
+  // 2. SAML popup initial navigation that 302-redirects to a login page.
+  {
+    const GURL saml_start_url = idp_redirect_server.GetURL(
+        kTabUrlRedirectHost,
+        "/sso?SAMLRequest=" + MakeEncodedSamlQueryPayload());
+    NavigateParams navigate_params(boca_app_browser, saml_start_url,
+                                   ui::PAGE_TRANSITION_LINK);
+    navigate_params.disposition = ui::mojom::WindowOpenDisposition::kNewPopup;
+    navigate_params.window_action = NavigateParams::WindowAction::kShowWindow;
+    ui_test_utils::NavigateToURL(&navigate_params);
+    BrowserWindowInterface* const popup_browser = navigate_params.browser;
+
+    ui_test_utils::BrowserActivationWaiter popup_activation_waiter(
+        popup_browser);
+    popup_activation_waiter.WaitForActivation();
+    ASSERT_EQ(GlobalBrowserCollection::GetInstance()->GetSize(),
+              original_browser_count + 1);
+    EXPECT_FALSE(popup_browser->IsDeleteScheduled());
+    EXPECT_FALSE(window_tracker->CanOpenNewPopup());
+    EXPECT_TRUE(window_tracker->oauth_in_progress());
+    EXPECT_EQ(popup_browser->GetTabStripModel()
+                  ->GetActiveWebContents()
+                  ->GetLastCommittedURL(),
+              login_url);
+
+    ui_test_utils::BrowserDestroyedObserver popup_closed_observer(
+        popup_browser);
+    popup_browser->GetWindow()->Close();
+    popup_closed_observer.Wait();
+    EXPECT_TRUE(window_tracker->CanOpenNewPopup());
+    EXPECT_FALSE(window_tracker->oauth_in_progress());
+  }
+}
+
+IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+                       AllowInTabSamlFlowThroughCompletion) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+
+  // Spawn a strictly restricted tab (`BLOCK_NAVIGATION`).
+  const GURL sp_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title1.html");
+  CreateBackgroundTabAndWait(window_id, sp_url,
+                             ::boca::LockedNavigationOptions::BLOCK_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  content::WebContents* const active_tab =
+      tab_strip_model->GetActiveWebContents();
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url.GetHost() == kTabUrlRedirectHost) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "chrome/test/data/title2.html", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // Step 1: Start SAML login in-tab via HTTP-Redirect binding.
+  const GURL saml_start_url = embedded_test_server()->GetURL(
+      kTabUrlRedirectHost, "/sso?SAMLRequest=" + MakeEncodedSamlQueryPayload());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, saml_start_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), saml_start_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+  EXPECT_FALSE(window_tracker->oauth_in_progress());
+
+  // Step 2: Submit an interactive credential POST on the same IdP domain.
+  const GURL idp_login_url =
+      embedded_test_server()->GetURL(kTabUrlRedirectHost, "/login");
+  SubmitPostFormAndWait(active_tab, idp_login_url, "username", "student1");
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), idp_login_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Step 3: Unrelated cross-domain navigation during the SAML flow is blocked.
+  const GURL unrelated_url =
+      embedded_test_server()->GetURL(kTabUrl2Host, "/title2.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, unrelated_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), idp_login_url);
+
+  // Step 4: Complete SAML via HTTP-POST `SAMLResponse` to the SP's ACS, which
+  // redirects back to the locked SP URL.
+  const GURL sp_acs_redirect_url = embedded_test_server()->GetURL(
+      kTabUrl1Host, "/server-redirect?" + sp_url.spec());
+  SubmitPostFormAndWait(active_tab, sp_acs_redirect_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+
+  // Step 5: After completion, navigating back to the IdP without a new auth
+  // start is blocked again by `BLOCK_NAVIGATION`.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, idp_login_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_url);
+}
+
+IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+                       AllowInTabBrokeredOidcToSamlFlowThroughCompletion) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+
+  const GURL sp_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title1.html");
+  CreateBackgroundTabAndWait(
+      window_id, sp_url, ::boca::LockedNavigationOptions::DOMAIN_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  content::WebContents* const active_tab =
+      tab_strip_model->GetActiveWebContents();
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+
+  static constexpr char kUniloginBrokerHost[] = "broker.unilogin.test";
+  static constexpr char kMunicipalIdpHost[] = "idp.kommune.test";
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        const GURL& url = params->url_request.url;
+        if (url.GetPath() != "/server-redirect" &&
+            (url.GetHost() == kUniloginBrokerHost ||
+             url.GetHost() == kMunicipalIdpHost ||
+             url.GetPath() == "/saml/acs")) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "chrome/test/data/title2.html", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // Step 1: Allowed SP `/server-redirect` bounces to Unilogin Broker via OIDC.
+  const GURL broker_oidc_url = embedded_test_server()->GetURL(
+      kUniloginBrokerHost, "/auth?client_id=app&response_type=code");
+  const GURL sp_login_redirect = embedded_test_server()->GetURL(
+      kTabUrl1Host, "/server-redirect?" + broker_oidc_url.spec());
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(boca_app_browser, sp_login_redirect));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), broker_oidc_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Step 2: Broker selector redirects to municipal IdP via SAMLRequest.
+  const GURL municipal_saml_url = embedded_test_server()->GetURL(
+      kMunicipalIdpHost,
+      "/adfs/ls?SAMLRequest=" + MakeEncodedSamlQueryPayload());
+  const GURL broker_to_idp_redirect = embedded_test_server()->GetURL(
+      kUniloginBrokerHost, "/server-redirect?" + base::EscapeQueryParamValue(
+                                                     municipal_saml_url.spec(),
+                                                     /*use_plus=*/false));
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(boca_app_browser, broker_to_idp_redirect));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), municipal_saml_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Step 3: Student submits credentials on the municipal IdP.
+  const GURL municipal_login_url =
+      embedded_test_server()->GetURL(kMunicipalIdpHost, "/adfs/ls/login");
+  SubmitPostFormAndWait(active_tab, municipal_login_url, "user", "student1");
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), municipal_login_url);
+
+  // Step 4: Municipal IdP posts SAMLResponse to the intermediate broker ACS.
+  const GURL broker_acs_url =
+      embedded_test_server()->GetURL(kUniloginBrokerHost, "/broker/acs");
+  SubmitPostFormAndWait(active_tab, broker_acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), broker_acs_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Step 5: Broker posts SAMLResponse back to the SP's ACS, completing auth.
+  const GURL sp_acs_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/saml/acs");
+  SubmitPostFormAndWait(active_tab, sp_acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_acs_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+
+  // Step 6: Subsequent navigation to municipal IdP is blocked.
+  ASSERT_TRUE(
+      ui_test_utils::NavigateToURL(boca_app_browser, municipal_login_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_acs_url);
+}
+
+IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+                       AllowInTabSamlHttpPostBindingStart) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+
+  const GURL sp_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title1.html");
+  CreateBackgroundTabAndWait(window_id, sp_url,
+                             ::boca::LockedNavigationOptions::BLOCK_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  content::WebContents* const active_tab =
+      tab_strip_model->GetActiveWebContents();
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        if (params->url_request.url.GetHost() == kTabUrlRedirectHost) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "chrome/test/data/title2.html", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // Start SAML via HTTP-POST binding (`SAMLRequest` in POST form body).
+  const GURL idp_sso_url =
+      embedded_test_server()->GetURL(kTabUrlRedirectHost, "/sso");
+  SubmitPostFormAndWait(active_tab, idp_sso_url, "SAMLRequest",
+                        base::Base64Encode(kFakeSamlAuthnRequestXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), idp_sso_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Complete back to the SP URL.
+  const GURL sp_acs_redirect_url = embedded_test_server()->GetURL(
+      kTabUrl1Host, "/server-redirect?" + sp_url.spec());
+  SubmitPostFormAndWait(active_tab, sp_acs_redirect_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+}
+
+IN_PROC_BROWSER_TEST_P(OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+                       RejectSpoofedAndUnboundedSamlMarkers) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+
+  const GURL sp_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title1.html");
+  CreateBackgroundTabAndWait(window_id, sp_url,
+                             ::boca::LockedNavigationOptions::BLOCK_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  content::WebContents* const active_tab =
+      tab_strip_model->GetActiveWebContents();
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        const GURL& url = params->url_request.url;
+        if (url.GetPath() != "/server-redirect" &&
+            url.GetHost() == kTabUrlRedirectHost) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "chrome/test/data/title2.html", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // 1. Short or non-Base64 SAMLRequest query values must be blocked.
+  const GURL short_saml_url = embedded_test_server()->GetURL(
+      kTabUrl2Host, "/title2.html?SAMLRequest=short");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, short_saml_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+
+  const GURL invalid_b64_url = embedded_test_server()->GetURL(
+      kTabUrl2Host,
+      "/title2.html?SAMLRequest=!!!not-valid-base64-payload-at-all!!!");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, invalid_b64_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+
+  // 2. Stateless SAMLResponse POST without an active auth flow must be blocked.
+  const GURL disallowed_acs_url =
+      embedded_test_server()->GetURL(kTabUrl2Host, "/title2.html");
+  SubmitPostFormAndWait(active_tab, disallowed_acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+
+  // 3. Short or invalid-Base64 SAMLRequest POST body must be blocked.
+  SubmitPostFormAndWait(active_tab, disallowed_acs_url, "SAMLRequest",
+                        base::Base64Encode("too-short"));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+
+  // 4. Extension-spawned uncommitted tab with valid SAMLRequest must be blocked
+  // and closed.
+  const GURL valid_saml_url = embedded_test_server()->GetURL(
+      kTabUrlRedirectHost, "/sso?SAMLRequest=" + MakeEncodedSamlQueryPayload());
+  NavigateParams new_tab_params(boca_app_browser, valid_saml_url,
+                                ui::PAGE_TRANSITION_LINK);
+  new_tab_params.disposition =
+      ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  ui_test_utils::NavigateToURL(&new_tab_params);
+  content::RunAllTasksUntilIdle();
+  EXPECT_EQ(tab_strip_model->count(), 2);
+  EXPECT_FALSE(window_tracker->oauth_in_progress());
+
+  // 5. In-tab auth flow must still block redirects to sensitive URLs (such as
+  // Chrome Web Store) and enforce the hop cap, blocking further IdP hops
+  // (including chained SAMLRequest attempts) once exhausted.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, valid_saml_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), valid_saml_url);
+  ASSERT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  const GURL cws_redirect_url = embedded_test_server()->GetURL(
+      kTabUrlRedirectHost,
+      "/server-redirect?" + extension_urls::GetNewWebstoreLaunchURL().spec());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, cws_redirect_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), valid_saml_url);
+
+  // Auth-completion markers pointing to an arbitrary disallowed non-participant
+  // host must be blocked during an active in-tab flow.
+  const GURL disallowed_saml_query_url = embedded_test_server()->GetURL(
+      kTabUrl2Host,
+      "/title2.html?SAMLResponse=" +
+          base::EscapeQueryParamValue(base::Base64Encode(kFakeSamlResponseXml),
+                                      /*use_plus=*/false));
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser,
+                                           disallowed_saml_query_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), valid_saml_url);
+
+  SubmitPostFormAndWait(active_tab, disallowed_acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), valid_saml_url);
+
+  const GURL disallowed_oauth_complete_url = embedded_test_server()->GetURL(
+      kTabUrl2Host, "/title2.html?code=123&state=456");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser,
+                                           disallowed_oauth_complete_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), valid_saml_url);
+
+  // An unrelated cross-domain 302 from the active IdP (e.g., an external
+  // Help/Privacy redirect) must not promote the unrelated domain to
+  // `auth_provider_url` or `participant_urls`.
+  const GURL cross_domain_redirect_url = embedded_test_server()->GetURL(
+      kTabUrlRedirectHost, "/server-redirect?" + disallowed_acs_url.spec());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser,
+                                           cross_domain_redirect_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), disallowed_acs_url);
+
+  const GURL cross_domain_followup_url =
+      embedded_test_server()->GetURL(kTabUrl2Host, "/title1.html");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser,
+                                           cross_domain_followup_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), disallowed_acs_url);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser,
+                                           disallowed_saml_query_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), disallowed_acs_url);
+
+  GURL last_allowed_url = valid_saml_url;
+  // Exhaust the remaining per-tab hop budget and verify it is strictly bounded.
+  static constexpr size_t kMaxExpectedHops = 20;
+  size_t hops = 0;
+  while (window_tracker->IsTabAuthFlowInProgressForTesting(active_tab)) {
+    ASSERT_LT(hops, kMaxExpectedHops);
+    const GURL hop_url = embedded_test_server()->GetURL(
+        kTabUrlRedirectHost, "/step-" + base::NumberToString(hops++));
+    ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, hop_url));
+    EXPECT_EQ(active_tab->GetLastCommittedURL(), hop_url);
+    last_allowed_url = hop_url;
+  }
+  EXPECT_GT(hops, 0u);
+
+  const GURL over_limit_url =
+      embedded_test_server()->GetURL(kTabUrlRedirectHost, "/over-limit");
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, over_limit_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), last_allowed_url);
+
+  const GURL chained_saml_over_limit_url = embedded_test_server()->GetURL(
+      kTabUrlRedirectHost,
+      "/sso-again?SAMLRequest=" + MakeEncodedSamlQueryPayload());
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser,
+                                           chained_saml_over_limit_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), last_allowed_url);
+}
+
+IN_PROC_BROWSER_TEST_P(
+    OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+    AllowInitialParentTabRedirectToSamlFlowThroughCompletion) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        const GURL& url = params->url_request.url;
+        if (url.GetPath() != "/server-redirect" &&
+            (url.GetHost() == kTabUrlRedirectHost ||
+             url.GetPath() == "/saml/acs")) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "chrome/test/data/title2.html", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // Simulate a teacher-pushed curriculum URL that immediately 302-redirects to
+  // a SAML IdP during initial background tab creation (while the navigation
+  // throttle is temporarily disabled).
+  const GURL saml_idp_url = embedded_test_server()->GetURL(
+      kTabUrlRedirectHost, "/sso?SAMLRequest=" + MakeEncodedSamlQueryPayload());
+  const GURL teacher_pushed_url = embedded_test_server()->GetURL(
+      kTabUrl1Host,
+      "/server-redirect?" + base::EscapeQueryParamValue(saml_idp_url.spec(),
+                                                        /*use_plus=*/false));
+  content::TestNavigationObserver navigation_observer(saml_idp_url);
+  navigation_observer.StartWatchingNewWebContents();
+  system_web_app_manager()->CreateBackgroundTabWithUrl(
+      window_id, teacher_pushed_url,
+      ::boca::LockedNavigationOptions::DOMAIN_NAVIGATION);
+  navigation_observer.Wait();
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  content::WebContents* const active_tab =
+      tab_strip_model->GetActiveWebContents();
+  ASSERT_EQ(active_tab->GetLastCommittedURL(), saml_idp_url);
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+
+  // Submitting credentials on the IdP lazily initializes the tab's auth flow
+  // from the initial redirect chain and proceeds.
+  const GURL idp_login_url =
+      embedded_test_server()->GetURL(kTabUrlRedirectHost, "/login");
+  SubmitPostFormAndWait(active_tab, idp_login_url, "username", "student1");
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), idp_login_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Completing SAML back to the SP clears the auth flow.
+  const GURL sp_acs_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/saml/acs");
+  SubmitPostFormAndWait(active_tab, sp_acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_acs_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
+}
+
+IN_PROC_BROWSER_TEST_P(
+    OnTaskLockedSessionNavigationThrottleInteractiveUITest,
+    AllowInTabAuthFlowWhenStartRedirectsToSiblingSubdomainLogin) {
+  // Launch OnTask SWA.
+  base::test::TestFuture<bool> launch_future;
+  system_web_app_manager()->LaunchSystemWebAppAsync(
+      launch_future.GetCallback());
+  ASSERT_TRUE(launch_future.Get());
+  BrowserWindowInterface* const boca_app_browser =
+      FindBocaSystemWebAppBrowser();
+  ASSERT_THAT(boca_app_browser, NotNull());
+  ASSERT_TRUE(IsLockedForOnTask(boca_app_browser));
+
+  const SessionID window_id = boca_app_browser->GetSessionID();
+  ASSERT_TRUE(window_id.is_valid());
+  system_web_app_manager()->SetWindowTrackerForSystemWebAppWindow(
+      window_id, /*observers=*/{});
+
+  const GURL sp_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/title1.html");
+  CreateBackgroundTabAndWait(window_id, sp_url,
+                             ::boca::LockedNavigationOptions::BLOCK_NAVIGATION);
+  auto* const tab_strip_model = boca_app_browser->GetTabStripModel();
+  ASSERT_EQ(tab_strip_model->count(), 2);
+  tab_strip_model->ActivateTabAt(1);
+  WaitForUrlBlocklistUpdate();
+
+  content::WebContents* const active_tab =
+      tab_strip_model->GetActiveWebContents();
+  auto* const window_tracker =
+      LockedSessionWindowTrackerFactory::GetInstance()->GetForBrowserContext(
+          profile());
+
+  static constexpr char kBrokerHost[] = "broker.unilogin.test";
+  static constexpr char kLoginSubdomainHost[] = "login.unilogin.test";
+
+  const GURL sibling_login_url =
+      embedded_test_server()->GetURL(kLoginSubdomainHost, "/signin");
+  const GURL sibling_submit_url =
+      embedded_test_server()->GetURL(kLoginSubdomainHost, "/authenticate");
+  const GURL sp_acs_url =
+      embedded_test_server()->GetURL(kTabUrl1Host, "/saml/acs");
+
+  // Host a broker `/auth` endpoint that immediately 302-redirects to a plain
+  // sibling-subdomain login page without auth-start query parameters.
+  net::test_server::EmbeddedTestServer broker_redirect_server;
+  broker_redirect_server.RegisterRequestHandler(base::BindLambdaForTesting(
+      [&](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.GetURL().GetPath() == "/auth") {
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_FOUND);
+          response->AddCustomHeader("Location", sibling_login_url.spec());
+          return response;
+        }
+        return nullptr;
+      }));
+  ASSERT_TRUE(broker_redirect_server.Start());
+
+  const GURL broker_auth_url = broker_redirect_server.GetURL(
+      kBrokerHost, "/auth?client_id=app&response_type=code");
+  const GURL broker_acs_url =
+      broker_redirect_server.GetURL(kBrokerHost, "/broker/acs");
+
+  content::URLLoaderInterceptor interceptor(base::BindLambdaForTesting(
+      [&](content::URLLoaderInterceptor::RequestParams* params) {
+        const GURL& url = params->url_request.url;
+        if (url.GetPath() != "/auth" &&
+            (url.GetHost() == kLoginSubdomainHost ||
+             url.GetHost() == kBrokerHost || url.GetPath() == "/saml/acs")) {
+          content::URLLoaderInterceptor::WriteResponse(
+              "chrome/test/data/title2.html", params->client.get());
+          return true;
+        }
+        return false;
+      }));
+
+  // Step 1: In-tab auth starts on `broker.unilogin.test` with OAuth params and
+  // immediately 302-redirects to a sibling subdomain login page without
+  // auth-start query parameters.
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(boca_app_browser, broker_auth_url));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sibling_login_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Step 2: Submitting credentials on the redirected sibling subdomain login
+  // page must proceed.
+  SubmitPostFormAndWait(active_tab, sibling_submit_url, "username", "student1");
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sibling_submit_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Step 3: Returning a SAMLResponse to the previously visited broker
+  // participant must proceed.
+  SubmitPostFormAndWait(active_tab, broker_acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), broker_acs_url);
+  EXPECT_TRUE(window_tracker->IsTabAuthFlowInProgressForTesting(active_tab));
+
+  // Step 4: Completing back to the SP clears the auth flow.
+  SubmitPostFormAndWait(active_tab, sp_acs_url, "SAMLResponse",
+                        base::Base64Encode(kFakeSamlResponseXml));
+  EXPECT_EQ(active_tab->GetLastCommittedURL(), sp_acs_url);
+  EXPECT_FALSE(window_tracker->HasTabAuthFlow(active_tab));
 }
 
 class OnTaskLockedSessionNavigationThrottleWorkspaceNavigationInteractiveUITest

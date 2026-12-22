@@ -42,6 +42,7 @@ static_library("on_task") {
     "//chromeos/ash/components/boca",
     "//chromeos/ash/components/boca/on_task",
     "//chromeos/ash/components/boca/on_task:activity",
+    "//chromeos/ash/components/boca/proto",
     "//chromeos/ash/components/browser_context_helper",
     "//chromeos/ash/components/browser_delegate",
     "//chromeos/ash/components/system_web_apps:system_web_app_type",
@@ -56,6 +57,8 @@ static_library("on_task") {
     "//components/user_manager",
     "//components/user_prefs",
     "//extensions/browser",
+    "//net",
+    "//services/network/public/cpp",
     "//ui/base",
     "//ui/chromeos",
 

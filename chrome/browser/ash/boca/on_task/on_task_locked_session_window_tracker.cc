@@ -5,6 +5,7 @@
 #include "chrome/browser/ash/boca/on_task/on_task_locked_session_window_tracker.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <string>
 #include <utility>
@@ -17,6 +18,8 @@
 #include "ash/webui/boca_ui/url_constants.h"
 #include "ash/wm/screen_pinning_controller.h"
 #include "ash/wm/window_state.h"
+#include "base/containers/flat_set.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/ash/boca/on_task/on_task_locked_controller.h"
@@ -29,11 +32,13 @@
 #include "chromeos/ash/components/boca/boca_window_observer.h"
 #include "chromeos/ash/components/boca/on_task/notification_constants.h"
 #include "chromeos/ash/components/boca/on_task/on_task_notifications_manager.h"
+#include "chromeos/ash/components/boca/proto/bundle.pb.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_helper.h"
 #include "chromeos/ash/components/browser_delegate/browser_controller.h"
 #include "chromeos/ash/components/browser_delegate/browser_delegate.h"
 #include "chromeos/ash/components/system_web_apps/system_web_app_type.h"
 #include "chromeos/resources/grit/chromeos_strings.h"
+#include "components/policy/core/browser/url_list/url_blocklist_manager.h"
 #include "components/sessions/content/session_tab_helper.h"
 #include "components/sessions/core/session_id.h"
 #include "content/public/browser/browser_thread.h"
@@ -42,9 +47,35 @@
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/webid/identity_credential_source.h"
+#include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "ui/aura/window.h"
 #include "ui/aura/window_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "url/gurl.h"
+
+namespace {
+
+// Maximum number of top-level navigations allowed during an in-tab auth flow
+// (e.g., SP -> broker -> municipal IdP -> login/MFA -> broker ACS -> SP ACS)
+// before falling back to normal blocklist enforcement.
+constexpr size_t kMaxInTabAuthFlowNavigations = 8;
+
+void RecordAuthParticipant(base::flat_set<GURL>& participant_urls,
+                           const GURL& url) {
+  if (url.SchemeIsHTTPOrHTTPS()) {
+    participant_urls.insert(url.GetWithEmptyPath());
+  }
+}
+
+bool IsVisitedAuthParticipant(const base::flat_set<GURL>& participant_urls,
+                              const GURL& url) {
+  return std::ranges::any_of(
+      participant_urls, [&url](const GURL& participant_url) {
+        return OnTaskBlocklist::IsURLInDomain(url, participant_url);
+      });
+}
+
+}  // namespace
 
 LockedSessionWindowTracker::LockedSessionWindowTracker(
     std::unique_ptr<OnTaskBlocklist> on_task_blocklist,
@@ -117,6 +148,188 @@ void LockedSessionWindowTracker::set_oauth_in_progress(
   if (in_progress && browser &&
       browser->GetType() == ash::BrowserType::kAppPopup) {
     authorized_oauth_browser_ = browser;
+  }
+}
+
+bool LockedSessionWindowTracker::HasTabAuthFlow(
+    const content::WebContents* tab) const {
+  if (!tab) {
+    return false;
+  }
+  const SessionID tab_id = sessions::SessionTabHelper::IdForTab(tab);
+  return tab_id.is_valid() && tab_auth_flows_.contains(tab_id);
+}
+
+bool LockedSessionWindowTracker::OnAuthFlowStarted(
+    content::WebContents* tab,
+    ash::BrowserDelegate* browser,
+    const GURL& auth_provider_url,
+    base::span<const GURL> initial_participants) {
+  if (browser && browser->GetType() == ash::BrowserType::kAppPopup) {
+    set_oauth_in_progress(true, browser);
+    return true;
+  }
+  if (!tab || !auth_provider_url.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
+  if (on_task_blocklist_->GetRestrictionLevelForTab(tab) ==
+      ::boca::LockedNavigationOptions::OPEN_NAVIGATION) {
+    return true;
+  }
+  const SessionID tab_id = sessions::SessionTabHelper::IdForTab(tab);
+  if (!tab_id.is_valid()) {
+    return false;
+  }
+  auto it = tab_auth_flows_.find(tab_id);
+  if (it == tab_auth_flows_.end()) {
+    const GURL committed_url = tab->GetLastCommittedURL();
+    TabAuthFlowState state;
+    state.auth_provider_url = auth_provider_url;
+    state.initiator_url =
+        committed_url != auth_provider_url ? committed_url : GURL();
+    for (const GURL& participant_url : initial_participants) {
+      RecordAuthParticipant(state.participant_urls, participant_url);
+    }
+    RecordAuthParticipant(state.participant_urls, auth_provider_url);
+    tab_auth_flows_.emplace(tab_id, std::move(state));
+    return true;
+  }
+  if (it->second.navigation_count >= kMaxInTabAuthFlowNavigations) {
+    return false;
+  }
+  ++it->second.navigation_count;
+  it->second.auth_provider_url = auth_provider_url;
+  for (const GURL& participant_url : initial_participants) {
+    RecordAuthParticipant(it->second.participant_urls, participant_url);
+  }
+  RecordAuthParticipant(it->second.participant_urls, auth_provider_url);
+  return true;
+}
+
+bool LockedSessionWindowTracker::TryContinueAuthFlow(
+    content::WebContents* tab,
+    const ash::BrowserDelegate* browser,
+    const GURL& url,
+    bool is_auth_complete) {
+  if (browser && browser->GetType() == ash::BrowserType::kAppPopup) {
+    return is_auth_complete && oauth_in_progress_;
+  }
+  if (!tab || !url.SchemeIsHTTPOrHTTPS()) {
+    return false;
+  }
+  const SessionID tab_id = sessions::SessionTabHelper::IdForTab(tab);
+  if (!tab_id.is_valid()) {
+    return false;
+  }
+  auto it = tab_auth_flows_.find(tab_id);
+  if (it == tab_auth_flows_.end() ||
+      it->second.navigation_count >= kMaxInTabAuthFlowNavigations) {
+    return false;
+  }
+  if (is_auth_complete) {
+    const bool is_return_target =
+        IsAllowedAuthReturnTarget(tab, it->second, url);
+    const bool is_visited_participant =
+        !is_return_target &&
+        IsVisitedAuthParticipant(it->second.participant_urls, url);
+    if (!is_return_target && !is_visited_participant) {
+      return false;
+    }
+    ++it->second.navigation_count;
+    if (is_visited_participant) {
+      it->second.auth_provider_url = url;
+    }
+    return true;
+  }
+  if (!it->second.auth_provider_url.is_valid() ||
+      !OnTaskBlocklist::IsURLInDomain(url, it->second.auth_provider_url)) {
+    return false;
+  }
+  ++it->second.navigation_count;
+  it->second.auth_provider_url = url;
+  RecordAuthParticipant(it->second.participant_urls, url);
+  return true;
+}
+
+bool LockedSessionWindowTracker::IsAllowedAuthReturnTarget(
+    content::WebContents* tab,
+    const TabAuthFlowState& state,
+    const GURL& url) const {
+  if (!tab || !url.is_valid()) {
+    return false;
+  }
+  const GURL original_url = on_task_blocklist_->GetOriginalURLForTab(tab);
+  const GURL& initiator_url = state.initiator_url;
+  if (on_task_blocklist_->IsTabRestrictionOneLevelDeep(tab)) {
+    return (original_url.is_valid() &&
+            OnTaskBlocklist::IsURLInDomain(url, original_url)) ||
+           (initiator_url.is_valid() &&
+            OnTaskBlocklist::IsURLInDomain(url, initiator_url));
+  }
+  if (on_task_blocklist_->GetURLBlocklistState(url, tab) ==
+      policy::URLBlocklist::URLBlocklistState::URL_IN_ALLOWLIST) {
+    return true;
+  }
+  // Under `BLOCK_NAVIGATION`, exact URL matching rejects same-host ACS
+  // endpoints (e.g., `/saml/acs`) even though auth has returned to the SP.
+  const ::boca::LockedNavigationOptions::NavigationType restriction =
+      on_task_blocklist_->GetRestrictionLevelForTab(tab);
+  return (restriction == ::boca::LockedNavigationOptions::BLOCK_NAVIGATION ||
+          restriction ==
+              ::boca::LockedNavigationOptions::NAVIGATION_TYPE_UNKNOWN) &&
+         ((original_url.is_valid() &&
+           url.GetHost() == original_url.GetHost()) ||
+          (initiator_url.is_valid() &&
+           url.GetHost() == initiator_url.GetHost()));
+}
+
+void LockedSessionWindowTracker::ClearTabAuthFlow(
+    const content::WebContents* tab) {
+  if (!tab) {
+    return;
+  }
+  const SessionID tab_id = sessions::SessionTabHelper::IdForTab(tab);
+  if (tab_id.is_valid()) {
+    tab_auth_flows_.erase(tab_id);
+  }
+}
+
+void LockedSessionWindowTracker::UpdateOrClearTabAuthFlowOnCommit(
+    content::WebContents* tab,
+    const GURL& committed_url,
+    bool was_server_redirect) {
+  if (!tab || !committed_url.is_valid()) {
+    return;
+  }
+  const SessionID tab_id = sessions::SessionTabHelper::IdForTab(tab);
+  if (!tab_id.is_valid()) {
+    return;
+  }
+  const auto it = tab_auth_flows_.find(tab_id);
+  if (it == tab_auth_flows_.end()) {
+    return;
+  }
+  if (IsAllowedAuthReturnTarget(tab, it->second, committed_url)) {
+    tab_auth_flows_.erase(it);
+    return;
+  }
+  // Keep `auth_provider_url` and visited participants aligned with the
+  // committed page when an active auth flow server-redirects to another host on
+  // the same registrable domain (e.g., `broker.unilogin.dk/auth` ->
+  // `login.unilogin.dk/signin`), so subsequent form submissions on the
+  // redirected login page can proceed without re-pinning arbitrary cross-domain
+  // redirects.
+  if (was_server_redirect &&
+      it->second.navigation_count < kMaxInTabAuthFlowNavigations &&
+      committed_url.SchemeIsHTTPOrHTTPS() &&
+      it->second.auth_provider_url.is_valid() &&
+      net::registry_controlled_domains::SameDomainOrHost(
+          committed_url, it->second.auth_provider_url,
+          // Treat private hosting suffixes (e.g., appspot.com) as separate
+          // domains so unrelated tenants are not grouped together.
+          net::registry_controlled_domains::INCLUDE_PRIVATE_REGISTRIES)) {
+    it->second.auth_provider_url = committed_url;
+    RecordAuthParticipant(it->second.participant_urls, committed_url);
   }
 }
 
@@ -248,6 +461,7 @@ void LockedSessionWindowTracker::CleanupWindowTracker() {
   can_open_new_popup_ = true;
   oauth_in_progress_ = false;
   authorized_oauth_browser_ = nullptr;
+  tab_auth_flows_.clear();
   identity_credential_source_for_testing_ = nullptr;
 
   for (auto& observer : observers_) {
@@ -295,6 +509,9 @@ void LockedSessionWindowTracker::ActiveTabWebContentsObserver::
       !navigation_handle->HasCommitted()) {
     return;
   }
+  tracker_->UpdateOrClearTabAuthFlowOnCommit(
+      web_contents(), web_contents()->GetLastCommittedURL(),
+      navigation_handle->WasServerRedirect());
   tracker_->RefreshUrlBlocklist();
   if (tracker_->on_task_pod_controller_) {
     tracker_->on_task_pod_controller_->OnPageNavigationContextChanged();
@@ -331,6 +548,20 @@ void LockedSessionWindowTracker::SetIdentityCredentialSourceForTesting(
 void LockedSessionWindowTracker::TriggerFedCmFederatedLoginCompletionForTesting(
     bool success) {
   OnFedCmFederatedLogin(success);
+}
+
+bool LockedSessionWindowTracker::IsTabAuthFlowInProgressForTesting(
+    const content::WebContents* tab) const {
+  if (!tab) {
+    return false;
+  }
+  const SessionID tab_id = sessions::SessionTabHelper::IdForTab(tab);
+  if (!tab_id.is_valid()) {
+    return false;
+  }
+  const auto it = tab_auth_flows_.find(tab_id);
+  return it != tab_auth_flows_.end() &&
+         it->second.navigation_count < kMaxInTabAuthFlowNavigations;
 }
 
 void LockedSessionWindowTracker::OnTabInserted(ash::BrowserDelegate* browser,
@@ -371,6 +602,7 @@ void LockedSessionWindowTracker::OnTabRemoved(ash::BrowserDelegate* browser,
   }
   on_task_blocklist()->RemoveParentFilter(contents);
   on_task_blocklist()->RemoveChildFilter(contents);
+  ClearTabAuthFlow(contents);
   const SessionID tab_id = sessions::SessionTabHelper::IdForTab(contents);
   for (auto& observer : observers_) {
     observer.OnTabRemoved(tab_id);
@@ -481,6 +713,11 @@ void LockedSessionWindowTracker::DidFinishNavigation(
   }
   if (browser == browser_) {
     content::WebContents* const tab = navigation_handle->GetWebContents();
+    if (navigation_handle->IsInPrimaryMainFrame() &&
+        navigation_handle->HasCommitted()) {
+      UpdateOrClearTabAuthFlowOnCommit(tab, tab->GetLastCommittedURL(),
+                                       navigation_handle->WasServerRedirect());
+    }
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&LockedSessionWindowTracker::MaybeCloseWebContents,
