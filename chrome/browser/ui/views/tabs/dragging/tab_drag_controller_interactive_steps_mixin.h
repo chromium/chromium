@@ -186,9 +186,8 @@ class TabDragControllerInteractiveStepsMixin : public T {
     });
   }
 
-  // Returns a drop point in `target` that stays clear of `source`'s window on
-  // small bot screens (see `TODO(crbug.com/571898137)` on
-  // `MoveOverTabStripUntilAttached()`).
+  // Returns a drop point in `target` that stays clear of `source`'s window when
+  // the two windows overlap on screens narrower than two minimum-width windows.
   static base::RepeatingCallback<gfx::Point(ui::TrackedElement*)>
   DropPointInTabStrip(TabStrip* target,
                       TabStrip* source,
@@ -281,11 +280,9 @@ class TabDragControllerInteractiveStepsMixin : public T {
   // for the drag to attach to `target` and for the move loop to exit.
   //
   // `source` is the tab strip the drag came from. Its window can overlap
-  // `target`'s on small bot screens, so the drop point is chosen to its right.
-  // This is the original window for a single-tab drag, or the dragged window
-  // itself when all of its tabs are dragged.
-  // TODO(crbug.com/571898137): Fix the window overlap in
-  // `CreateAnotherBrowserAndResize()` and target `target` directly.
+  // `target`'s on screens narrower than two minimum-width windows, so the drop
+  // point is chosen to its right. This is the original window for a single-tab
+  // drag, or the dragged window itself when all of its tabs are dragged.
   MultiStep MoveOverTabStripUntilAttached(TabStrip* target, TabStrip* source) {
     return MoveOverTabStripUntilAttachedImpl(target, source,
                                              /*at_center=*/false);

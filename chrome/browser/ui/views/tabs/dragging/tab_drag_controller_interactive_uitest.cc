@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <limits>
 #include <memory>
 #include <optional>
@@ -314,6 +315,44 @@ void PostTaskToRunMoveLoop(base::OnceClosure task) {
                      std::move(task)));
 }
 
+// Verifies that a resized window's actual DIP size matches `expected_size`.
+// Integral scale factors check exact equality; fractional scale factors allow
+// up to 2 DIP of DIP <-> pixel enclosing-rect rounding while still catching
+// OS/compositor minimum-size clamping.
+void ExpectWindowSizeMatches(const gfx::Size& actual_size,
+                             const gfx::Size& expected_size,
+                             float device_scale_factor) {
+  if (device_scale_factor == std::floor(device_scale_factor)) {
+    EXPECT_EQ(actual_size, expected_size);
+    return;
+  }
+  constexpr int kFractionalScaleToleranceDip = 2;
+  EXPECT_NEAR(actual_size.width(), expected_size.width(),
+              kFractionalScaleToleranceDip);
+  EXPECT_NEAR(actual_size.height(), expected_size.height(),
+              kFractionalScaleToleranceDip);
+}
+
+// Returns the minimum size of `browser` in `BrowserWindow::GetBounds()` /
+// `SetBounds()` coordinates (and `ResizeUsingMouseEmulation()` coordinates on
+// Wayland).
+gfx::Size GetMinimumBoundsSize(BrowserWindowInterface* browser) {
+  views::Widget* const widget =
+      BrowserView::GetBrowserViewForBrowser(browser)->GetWidget();
+  gfx::Size min_size = widget->GetMinimumSize();
+  // `Widget::GetMinimumSize()` is client-sized on Windows/macOS (matching
+  // `GetClientAreaBoundsInScreen()`), and includes invisible CSD shadow insets
+  // on Linux X11 (which `BrowserWindow::GetBounds()` excludes and `SetBounds()`
+  // re-adds). Adjusting by the delta between `GetBounds()` and
+  // `GetClientAreaBoundsInScreen()` converts `min_size` into the coordinate
+  // space of `BrowserWindow::SetBounds()` (and is a no-op on Wayland/CrOS).
+  const gfx::Size bounds_size = browser->GetWindow()->GetBounds().size();
+  const gfx::Size client_size = widget->GetClientAreaBoundsInScreen().size();
+  min_size.Enlarge(bounds_size.width() - client_size.width(),
+                   bounds_size.height() - client_size.height());
+  return min_size;
+}
+
 }  // namespace
 
 bool IsDragSessionActive(TabStrip* tab_strip) {
@@ -542,6 +581,11 @@ void ResizeUsingMouseEmulation(BrowserWindowInterface* browser,
         ui_controls::MouseButton::LEFT, ui_controls::MouseButtonState::UP,
         window));
     waiter.Wait();
+    const float device_scale_factor = display::Screen::Get()
+                                          ->GetDisplayNearestWindow(window)
+                                          .device_scale_factor();
+    ExpectWindowSizeMatches(window->bounds().size(), target_bounds.size(),
+                            device_scale_factor);
     BrowserView::GetBrowserViewForBrowser(browser)
         ->GetWidget()
         ->LayoutRootViewIfNecessary();
@@ -650,14 +694,29 @@ BrowserWindowInterface* TabDragControllerTest::CreateAnotherBrowserAndResize() {
   // might occlude the first browser's bottom right corner or tab strip grab
   // handle space, preventing us from resizing or moving it.
   const gfx::NativeWindow window = browser()->GetWindow()->GetNativeWindow();
-  gfx::Rect work_area =
-      display::Screen::Get()->GetDisplayNearestWindow(window).work_area();
-  const gfx::Size size(work_area.width() / 3, work_area.height() / 2);
-  gfx::Rect browser_rect(work_area.origin() + gfx::Vector2d(50, 50), size);
+  const Display display =
+      display::Screen::Get()->GetDisplayNearestWindow(window);
+  const gfx::Rect work_area = display.work_area();
+  const float device_scale_factor = display.device_scale_factor();
+  const gfx::Size min_size = test::GetMinimumBoundsSize(browser());
+  gfx::Size size(work_area.width() / 3, work_area.height() / 2);
+  size.SetToMax(min_size);
+
+  // Keep the default (50, 50) offset when both windows fit side by side, but
+  // reduce it on narrower screens (e.g. 1024x768) so `browser2` stays inside
+  // `work_area` instead of getting shifted back over `browser()`.
+  const int x_offset =
+      std::min(50, std::max(0, (work_area.width() - 2 * size.width()) / 2));
+  const int y_offset =
+      std::min(50, std::max(0, work_area.height() - size.height()));
+  gfx::Rect browser_rect(work_area.origin() + gfx::Vector2d(x_offset, y_offset),
+                         size);
 
   if (test::PlatformSupportsScreenCoordinates()) {
     ui_test_utils::SetAndWaitForBounds(*browser(), browser_rect);
-    browser_rect.set_x(browser_rect.right());
+    test::ExpectWindowSizeMatches(browser()->GetWindow()->GetBounds().size(),
+                                  browser_rect.size(), device_scale_factor);
+    browser_rect.set_x(browser()->GetWindow()->GetBounds().right());
   } else {
     test::ResizeUsingMouseEmulation(browser(), browser_rect);
 
@@ -671,14 +730,20 @@ BrowserWindowInterface* TabDragControllerTest::CreateAnotherBrowserAndResize() {
     auto window_decoration_width =
         container_bounds.x() - browser()->GetWindow()->GetBounds().x();
     // We need to correct for the decorations drawn to the right of the first
-    // window and to the left of the second window.
-    browser_rect.set_x(browser_rect.right() - 2 * window_decoration_width);
+    // window and to the left of the second window. On Wayland, `GetBounds()`
+    // has origin (0, 0), so offset from `browser_rect.x()` using the actual
+    // post-resize width.
+    browser_rect.set_x(browser_rect.x() +
+                       browser()->GetWindow()->GetBounds().width() -
+                       2 * window_decoration_width);
   }
 
   BrowserWindowInterface* browser2 = CreateBrowser(browser()->GetProfile());
   ResetIDs(browser2->GetTabStripModel(), 100);
   if (test::PlatformSupportsScreenCoordinates()) {
     ui_test_utils::SetAndWaitForBounds(*browser2, browser_rect);
+    test::ExpectWindowSizeMatches(browser2->GetWindow()->GetBounds().size(),
+                                  browser_rect.size(), device_scale_factor);
   } else {
     test::ResizeUsingMouseEmulation(browser2, browser_rect);
   }
