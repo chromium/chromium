@@ -19,6 +19,8 @@
 #import "ios/web/public/js_messaging/java_script_feature_util.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
+#import "url/gurl.h"
+#import "url/origin.h"
 
 // TODO(crbug.com/458081684): Move away from all autofill dependencies once
 // the migration in ios/web is done for frame registration.
@@ -29,6 +31,10 @@ constexpr char kDetachLogicPlaceholder[] =
     "window.gCrWebPlaceholderPageContextShouldDetach";
 constexpr char kActionableOptimizationPlaceholder[] =
     "window.gCrWebPlaceholderPageContextActionableOptimization";
+constexpr char kShouldDetachPageContextKey[] = "shouldDetachPageContext";
+constexpr char kEligibilityMetaTagsKey[] = "eligibilityMetaTags";
+constexpr char kMetaTagNameKey[] = "name";
+constexpr char kMetaTagContentKey[] = "content";
 
 // Parses the JSON string into a base::Value.
 std::optional<base::Value> ParseJSONExtractionResult(
@@ -36,13 +42,39 @@ std::optional<base::Value> ParseJSONExtractionResult(
   return base::JSONReader::Read(json_string, base::JSON_PARSE_RFC);
 }
 
-// Returns the boolean detach check result from JS, or `std::nullopt` on
+// Returns the `base::ListValue` of `<meta>` tag names requested by the
+// provider for native eligibility checks on `frame`.
+base::ListValue BuildEligibilityMetaTagNamesList(const web::WebFrame* frame) {
+  base::ListValue names;
+  for (const std::string& name :
+       ios::provider::GetPageContextEligibilityMetaTagNames(
+           PageContextExtractorJavaScriptFeature::GetEligibilityUrlForFrame(
+               frame))) {
+    names.Append(name);
+  }
+  return names;
+}
+
+// Returns the structured detach check result from JS, or `std::nullopt` on
 // failure or unexpected return type.
-std::optional<bool> ProcessCheckShouldDetachResult(const base::Value* result) {
-  if (!result || !result->is_bool()) {
+std::optional<PageContextExtractorJavaScriptFeature::DetachCheckResult>
+ProcessCheckShouldDetachResult(const base::Value* result) {
+  if (!result || !result->is_dict()) {
     return std::nullopt;
   }
-  return result->GetBool();
+  const base::DictValue& dict = result->GetDict();
+  std::optional<bool> should_detach =
+      dict.FindBool(kShouldDetachPageContextKey);
+  if (!should_detach.has_value()) {
+    return std::nullopt;
+  }
+  PageContextExtractorJavaScriptFeature::DetachCheckResult parsed;
+  parsed.should_detach = *should_detach;
+  if (!parsed.should_detach) {
+    parsed.meta_tags =
+        PageContextExtractorJavaScriptFeature::ParseEligibilityMetaTags(dict);
+  }
+  return parsed;
 }
 
 // Parses the JSON extraction result asynchronously to avoid blocking the main
@@ -69,6 +101,59 @@ void ProcessJSONExtractionResult(
 }
 
 }  // namespace
+
+PageContextExtractorJavaScriptFeature::DetachCheckResult::DetachCheckResult() =
+    default;
+PageContextExtractorJavaScriptFeature::DetachCheckResult::DetachCheckResult(
+    const DetachCheckResult&) = default;
+PageContextExtractorJavaScriptFeature::DetachCheckResult&
+PageContextExtractorJavaScriptFeature::DetachCheckResult::operator=(
+    const DetachCheckResult&) = default;
+PageContextExtractorJavaScriptFeature::DetachCheckResult::DetachCheckResult(
+    DetachCheckResult&&) noexcept = default;
+PageContextExtractorJavaScriptFeature::DetachCheckResult&
+PageContextExtractorJavaScriptFeature::DetachCheckResult::operator=(
+    DetachCheckResult&&) noexcept = default;
+PageContextExtractorJavaScriptFeature::DetachCheckResult::~DetachCheckResult() =
+    default;
+
+// static
+GURL PageContextExtractorJavaScriptFeature::GetEligibilityUrlForFrame(
+    const web::WebFrame* frame) {
+  if (!frame) {
+    return GURL();
+  }
+  const GURL& frame_url = frame->GetUrl();
+  if (frame_url.SchemeIsHTTPOrHTTPS()) {
+    return frame_url;
+  }
+  return frame->GetSecurityOrigin().GetURL();
+}
+
+// static
+std::vector<ios::provider::PageContextMetaTag>
+PageContextExtractorJavaScriptFeature::ParseEligibilityMetaTags(
+    const base::DictValue& dict) {
+  std::vector<ios::provider::PageContextMetaTag> tags;
+  const base::ListValue* list = dict.FindList(kEligibilityMetaTagsKey);
+  if (!list) {
+    return tags;
+  }
+  tags.reserve(list->size());
+  for (const base::Value& entry : *list) {
+    if (!entry.is_dict()) {
+      continue;
+    }
+    const base::DictValue& entry_dict = entry.GetDict();
+    const std::string* name = entry_dict.FindString(kMetaTagNameKey);
+    const std::string* content = entry_dict.FindString(kMetaTagContentKey);
+    if (!name || !content) {
+      continue;
+    }
+    tags.push_back({*name, *content});
+  }
+  return tags;
+}
 
 PageContextExtractorJavaScriptFeature*
 PageContextExtractorJavaScriptFeature::GetInstance() {
@@ -134,6 +219,7 @@ void PageContextExtractorJavaScriptFeature::ExtractPageContext(
   parameters.Append(extract_autofill_otp_redactions);
   parameters.Append(extract_password_screenshot_redactions);
   parameters.Append(IsPageContextPreserveRenderedWhitespaceEnabled());
+  parameters.Append(BuildEligibilityMetaTagNamesList(frame));
   CallJavaScriptFunction(
       frame, "pageContextExtractor.extractPageContext", parameters,
       base::BindOnce(&ProcessJSONExtractionResult, std::move(callback)),
@@ -143,15 +229,17 @@ void PageContextExtractorJavaScriptFeature::ExtractPageContext(
 void PageContextExtractorJavaScriptFeature::CheckShouldDetach(
     web::WebFrame* frame,
     base::TimeDelta timeout,
-    base::OnceCallback<void(std::optional<bool>)> callback) {
+    base::OnceCallback<void(std::optional<DetachCheckResult>)> callback) {
   if (!frame) {
     std::move(callback).Run(std::nullopt);
     return;
   }
+  base::ListValue parameters;
+  parameters.Append(BuildEligibilityMetaTagNamesList(frame));
   auto [on_called, on_not_called] =
       base::SplitOnceCallback(std::move(callback));
   if (!CallJavaScriptFunction(frame, "pageContextExtractor.checkShouldDetach",
-                              base::ListValue(),
+                              parameters,
                               base::BindOnce(&ProcessCheckShouldDetachResult)
                                   .Then(std::move(on_called)),
                               timeout)) {

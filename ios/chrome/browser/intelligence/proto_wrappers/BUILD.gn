@@ -75,13 +75,14 @@ source_set("page_context_extractor_feature") {
     "page_context_extractor_java_script_feature.h",
     "page_context_extractor_java_script_feature.mm",
   ]
+  public_deps = [ "//ios/public/provider/chrome/browser/intelligence/proto_wrappers:proto_wrappers_api" ]
   deps = [
     ":page_context_extractor_js",
     "//base",
     "//components/autofill/ios/form_util:frame_registration_feature",
     "//ios/chrome/browser/intelligence/features",
-    "//ios/public/provider/chrome/browser/intelligence/proto_wrappers:proto_wrappers_api",
     "//ios/web/public/js_messaging",
+    "//url",
   ]
 }
 
@@ -269,6 +270,7 @@ source_set("unit_tests") {
     "//ios/chrome/browser/snapshots/model:model_swift",
     "//ios/chrome/test:test_support",
     "//ios/chrome/test/providers/intelligence/proto_wrappers",
+    "//ios/public/provider/chrome/browser/intelligence/proto_wrappers:proto_wrappers_api",
     "//ios/testing:embedded_test_server_support",
     "//ios/web/common:features",
     "//ios/web/public/js_messaging",

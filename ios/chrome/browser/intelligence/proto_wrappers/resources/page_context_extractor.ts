@@ -50,6 +50,8 @@ const JSONStringify = JSON.stringify;
 // (e.g. a form control named `querySelectorAll` or `shadowRoot`).
 const shadowRootGetter =
     Object.getOwnPropertyDescriptor(Element.prototype, 'shadowRoot')?.get;
+const documentQuerySelectorAllMethod = Document.prototype.querySelectorAll;
+const elementGetAttributeMethod = Element.prototype.getAttribute;
 const querySelectorAllMethod = Element.prototype.querySelectorAll;
 const documentBodyGetter =
     Object.getOwnPropertyDescriptor(Document.prototype, 'body')?.get;
@@ -127,14 +129,38 @@ interface SameOriginFrameData {
 // or different origin.
 type RemoteFrameData = SameOriginFrameData | CrossOriginFrameData;
 
+// Maximum number of eligibility meta tags collected per extraction.
+const MAX_ELIGIBILITY_META_TAGS = 64;
+
+// A `<meta name="..." content="...">` tag collected for native eligibility
+// checks.
+interface EligibilityMetaTag {
+  name: string;
+  content: string;
+}
+
+// Payload returned when a frame skips content extraction (e.g. non-top-most
+// same-origin frame or body-less document) but still carries eligibility meta
+// tags for native evaluation.
+interface EligibilityMetaTagsOnlyData {
+  eligibilityMetaTagsOnly: true;
+  eligibilityMetaTags: EligibilityMetaTag[];
+}
+
 // Model for when the page context should be detached.
 interface DetachData {
   shouldDetachPageContext: boolean;
 }
 
+// Result of the standalone detach and meta-tag check.
+interface CheckShouldDetachResult {
+  shouldDetachPageContext: boolean;
+  eligibilityMetaTags?: EligibilityMetaTag[];
+}
+
 // The result of the extraction can be one of the following types. `null` is
 // used if extraction failed for some reason.
-type ExtractionResult = DetachData|string|null;
+type ExtractionResult = DetachData|EligibilityMetaTagsOnlyData|string|null;
 
 // Returns the same-origin `contentDocument` for iframe/frame/object elements
 // without using `instanceof` (which fails across realms for nested subframes)
@@ -203,9 +229,75 @@ function collectSameOriginChildDocs(
   return childDocs;
 }
 
+// Builds a normalized set of lowercase meta tag names to collect.
+function buildNormalizedMetaTagNameSet(metaTagNames?: string[]): Set<string> {
+  const nameSet = new Set<string>();
+  if (!metaTagNames) {
+    return nameSet;
+  }
+  for (const name of metaTagNames) {
+    const normalized = name.toLowerCase();
+    if (normalized) {
+      nameSet.add(normalized);
+    }
+  }
+  return nameSet;
+}
+
+// Collects matching `<meta name="..." content="...">` tags from `doc` into
+// `outTags`, deduplicated up to `MAX_ELIGIBILITY_META_TAGS`. Returns true if
+// more than `MAX_ELIGIBILITY_META_TAGS` distinct requested tags are present or
+// if querying/reading `<meta>` attributes throws so callers fail closed.
+function collectEligibilityMetaTagsFromDocument(
+    doc: Document, metaTagNameSet: Set<string>, outTags: EligibilityMetaTag[],
+    seenKeys: Set<string>): boolean {
+  if (metaTagNameSet.size === 0) {
+    return false;
+  }
+  let metas: NodeListOf<Element>;
+  try {
+    metas = documentQuerySelectorAllMethod.call(doc, 'meta[name]');
+  } catch {
+    return true;
+  }
+  for (const meta of metas) {
+    let rawName: string|null = null;
+    let content: string|null = null;
+    try {
+      rawName = elementGetAttributeMethod.call(meta, 'name');
+      content = elementGetAttributeMethod.call(meta, 'content');
+    } catch {
+      return true;
+    }
+    if (!rawName) {
+      continue;
+    }
+    const normalizedName = rawName.toLowerCase();
+    if (!metaTagNameSet.has(normalizedName)) {
+      continue;
+    }
+    const normalizedContent = content ?? '';
+    const key = `${normalizedName}\0${normalizedContent}`;
+    if (seenKeys.has(key)) {
+      continue;
+    }
+    if (outTags.length >= MAX_ELIGIBILITY_META_TAGS) {
+      return true;
+    }
+    seenKeys.add(key);
+    outTags.push({name: normalizedName, content: normalizedContent});
+  }
+  return false;
+}
+
 // Returns true if any same-origin subframe document reachable from `rootDoc`
-// (excluding `rootDoc` itself) signals that PageContext should detach.
-function shouldDetachSameOriginSubframes(rootDoc: Document): boolean {
+// (excluding `rootDoc` itself) signals that PageContext should detach, if
+// distinct requested meta tags exceed `MAX_ELIGIBILITY_META_TAGS`, or if DOM
+// meta-tag queries throw, while collecting any requested eligibility meta tags
+// along the traversal.
+function shouldDetachSameOriginSubframes(
+    rootDoc: Document, metaTagNameSet: Set<string>,
+    outTags: EligibilityMetaTag[], seenKeys: Set<string>): boolean {
   const visitedDocs = new Set<Document>([rootDoc]);
   const pendingDocs = collectSameOriginChildDocs(rootDoc, visitedDocs);
 
@@ -216,7 +308,9 @@ function shouldDetachSameOriginSubframes(rootDoc: Document): boolean {
     }
     visitedDocs.add(doc);
 
-    if (shouldDetachDocument(doc)) {
+    if (shouldDetachDocument(doc) ||
+        collectEligibilityMetaTagsFromDocument(
+            doc, metaTagNameSet, outTags, seenKeys)) {
       return true;
     }
 
@@ -226,13 +320,6 @@ function shouldDetachSameOriginSubframes(rootDoc: Document): boolean {
     }
   }
   return false;
-}
-
-// Returns true if `rootDoc` or any same-origin subframe reachable from its
-// DOM (including open Shadow DOM) signals that PageContext should detach.
-function shouldDetachDocumentOrSameOriginFrames(rootDoc: Document): boolean {
-  return shouldDetachDocument(rootDoc) ||
-      shouldDetachSameOriginSubframes(rootDoc);
 }
 
 // Returns true when running in a child frame whose immediate parent shares a
@@ -406,11 +493,20 @@ function extractPageContextImpl(
     includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
     extractPasswordScreenshotRedactions: boolean,
-    preserveRenderedWhitespace: boolean = true): ExtractionResult {
+    preserveRenderedWhitespace: boolean = true,
+    metaTagNames?: string[]): ExtractionResult {
   // Always check this frame's own document first so frames unreachable from a
   // parent DOM walk (e.g. inside a closed shadow root) still trigger detach
   // before non-top-most same-origin frames exit early.
   if (shouldDetachDocument(document)) {
+    return {shouldDetachPageContext: true} as DetachData;
+  }
+
+  const metaTagNameSet = buildNormalizedMetaTagNameSet(metaTagNames);
+  const metaTags: EligibilityMetaTag[] = [];
+  const seenKeys = new Set<string>();
+  if (collectEligibilityMetaTagsFromDocument(
+          document, metaTagNameSet, metaTags, seenKeys)) {
     return {shouldDetachPageContext: true} as DetachData;
   }
 
@@ -419,10 +515,25 @@ function extractPageContextImpl(
   if (isNonTopMostSameOriginFrame()) {
     // Not the top-most same-origin frame, early exit without re-walking
     // subtrees already reachable from the top-most same-origin ancestor.
+    // Still walk nested same-origin subframes (`about:blank`/`srcdoc`) and
+    // return `eligibilityMetaTagsOnly` whenever metadata inspection was
+    // requested so closed-shadow or path-scoped descendants are covered and
+    // native callers can distinguish "0 matching tags" from `std::nullopt`.
+    if (metaTagNameSet.size > 0) {
+      if (shouldDetachSameOriginSubframes(
+              document, metaTagNameSet, metaTags, seenKeys)) {
+        return {shouldDetachPageContext: true} as DetachData;
+      }
+      return {
+        eligibilityMetaTagsOnly: true,
+        eligibilityMetaTags: metaTags,
+      };
+    }
     return null;
   }
 
-  if (shouldDetachSameOriginSubframes(document)) {
+  if (shouldDetachSameOriginSubframes(
+          document, metaTagNameSet, metaTags, seenKeys)) {
     return {shouldDetachPageContext: true} as DetachData;
   }
 
@@ -436,6 +547,14 @@ function extractPageContextImpl(
         attemptPaidContentJsonFixing, includeSensitivePaymentsForRedaction,
         extractAutofillOtpRedactions, extractPasswordScreenshotRedactions,
         IOS_APC_DELEGATE, preserveRenderedWhitespace);
+    if (apc && metaTags.length > 0) {
+      (apc as any).eligibilityMetaTags = metaTags;
+    } else if (!apc && metaTagNameSet.size > 0) {
+      return {
+        eligibilityMetaTagsOnly: true,
+        eligibilityMetaTags: metaTags,
+      };
+    }
     setApcCrashPhase(ApcCrashPhase.JSON_STRINGIFY);
     return JSONStringify(apc);
   }
@@ -446,6 +565,14 @@ function extractPageContextImpl(
   const innerTextTree = constructInnerTextTree(
       safeDocumentBody(document), window.location.href,
       safeDocumentTitle(document), nonce, keepCrossOriginFrameData);
+  if (innerTextTree && metaTags.length > 0) {
+    (innerTextTree as any).eligibilityMetaTags = metaTags;
+  } else if (!innerTextTree && metaTagNameSet.size > 0) {
+    return {
+      eligibilityMetaTagsOnly: true,
+      eligibilityMetaTags: metaTags,
+    };
+  }
   setApcCrashPhase(ApcCrashPhase.JSON_STRINGIFY);
   return JSONStringify(innerTextTree);
 }
@@ -486,7 +613,8 @@ function extractPageContext(
     includeSensitivePaymentsForRedaction: boolean,
     extractAutofillOtpRedactions: boolean,
     extractPasswordScreenshotRedactions: boolean,
-    preserveRenderedWhitespace: boolean = true): ExtractionResult {
+    preserveRenderedWhitespace: boolean = true,
+    metaTagNames?: string[]): ExtractionResult {
   const config = formatApcCrashConfig(
       keepCrossOriginFrameData, useRichExtraction, actionableMode,
       extractPaidContent, attemptPaidContentJsonFixing,
@@ -498,15 +626,32 @@ function extractPageContext(
           nonce, keepCrossOriginFrameData, useRichExtraction, actionableMode,
           extractPaidContent, attemptPaidContentJsonFixing,
           includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
-          extractPasswordScreenshotRedactions, preserveRenderedWhitespace));
+          extractPasswordScreenshotRedactions, preserveRenderedWhitespace,
+          metaTagNames));
 }
 
 // Evaluates the detach check across the current frame and any same-origin
-// subframes reachable from its DOM.
-function checkShouldDetach(): boolean {
-  return runWithApcCrashKeys(
-      DETACH_ONLY_APC_CRASH_CONFIG,
-      () => shouldDetachDocumentOrSameOriginFrames(document));
+// subframes reachable from its DOM, and collects requested eligibility meta
+// tags.
+function checkShouldDetach(metaTagNames?: string[]): CheckShouldDetachResult {
+  return runWithApcCrashKeys(DETACH_ONLY_APC_CRASH_CONFIG, () => {
+    if (shouldDetachDocument(document)) {
+      return {shouldDetachPageContext: true};
+    }
+    const metaTagNameSet = buildNormalizedMetaTagNameSet(metaTagNames);
+    const metaTags: EligibilityMetaTag[] = [];
+    const seenKeys = new Set<string>();
+    if (collectEligibilityMetaTagsFromDocument(
+            document, metaTagNameSet, metaTags, seenKeys) ||
+        shouldDetachSameOriginSubframes(
+            document, metaTagNameSet, metaTags, seenKeys)) {
+      return {shouldDetachPageContext: true};
+    }
+    if (metaTags.length > 0) {
+      return {shouldDetachPageContext: false, eligibilityMetaTags: metaTags};
+    }
+    return {shouldDetachPageContext: false};
+  });
 }
 
 const pageExtractorApi = new CrWebApi('pageContextExtractor');

@@ -77,6 +77,10 @@ base::TimeDelta kRegistrationTimeout = base::Milliseconds(200);
 // bool.
 constexpr const char kShouldDetachPageContext[] = "shouldDetachPageContext";
 
+// The key for whether a frame returned only eligibility meta tags without
+// extracted page content. The value is a bool.
+constexpr const char kEligibilityMetaTagsOnlyKey[] = "eligibilityMetaTagsOnly";
+
 // The key for the current node's innerText in the JavaScript object. The
 // value is a string.
 constexpr const char kCurrentNodeInnerTextDictKey[] = "currentNodeInnerText";
@@ -668,11 +672,18 @@ void ScaleIframeBoundingBoxFailClosed(
   base::TimeDelta jsTimeout = _timeoutTimer.GetCurrentDelay() * 2;
 
   extractorFeature->CheckShouldDetach(
-      frame, jsTimeout, base::BindOnce(^(std::optional<bool> shouldDetach) {
-                          if (shouldDetach.value_or(false)) {
-                            [weakSelf markForceDetachPageContext];
-                          }
-                        }).Then(std::move(barrier)));
+      frame, jsTimeout,
+      base::BindOnce(
+          [](PageContextWrapper* weakWrapper,
+             std::optional<
+                 PageContextExtractorJavaScriptFeature::DetachCheckResult>
+                 result) {
+            if (result.has_value() && result->should_detach) {
+              [weakWrapper markForceDetachPageContext];
+            }
+          },
+          weakSelf)
+          .Then(std::move(barrier)));
 }
 
 // Evaluates detach signals across all WebFrames when APC/InnerText extraction
@@ -1501,6 +1512,12 @@ void ScaleIframeBoundingBoxFailClosed(
       valueAsDict.FindBool(kShouldDetachPageContext);
   if (shouldDetachPageContext.has_value() && shouldDetachPageContext.value()) {
     [self markForceDetachPageContext];
+    return;
+  }
+
+  // Frames returning only eligibility meta tags carry no page content to
+  // aggregate into the PageContext proto.
+  if (valueAsDict.FindBool(kEligibilityMetaTagsOnlyKey).value_or(false)) {
     return;
   }
 

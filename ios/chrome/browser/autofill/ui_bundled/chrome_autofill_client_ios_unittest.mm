@@ -862,9 +862,10 @@ TEST_F(ChromeAutofillClientIOSTest, GetAiPageContent_Default) {
   // - `extract_autofill_otp_redactions`: false
   // - `extract_password_screenshot_redactions`: true
   // - `preserve_rendered_whitespace`: true
+  // - `eligibility_meta_tag_names`: []
   EXPECT_THAT(base::UTF16ToUTF8(main_frame_ptr->GetLastJavaScriptCall()),
               HasSubstr(", true, true, false, true, false, false, false, true, "
-                        "true]);"));
+                        "true, []]);"));
   ASSERT_EQ(result->root_node().children_nodes_size(), 1);
   const optimization_guide::proto::ContentNode& form_node =
       result->root_node().children_nodes(0);
@@ -965,9 +966,10 @@ TEST_F(ChromeAutofillClientIOSTest, GetAiPageContent_Actionable) {
   // - `extract_autofill_otp_redactions`: false
   // - `extract_password_screenshot_redactions`: true
   // - `preserve_rendered_whitespace`: true
+  // - `eligibility_meta_tag_names`: []
   EXPECT_THAT(base::UTF16ToUTF8(main_frame_ptr->GetLastJavaScriptCall()),
               HasSubstr(", true, true, true, true, false, false, false, true, "
-                        "true]);"));
+                        "true, []]);"));
   ASSERT_EQ(result->root_node().children_nodes_size(), 1);
   const optimization_guide::proto::ContentNode& form_node =
       result->root_node().children_nodes(0);

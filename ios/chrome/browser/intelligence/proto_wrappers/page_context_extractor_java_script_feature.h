@@ -7,9 +7,17 @@
 
 #import <optional>
 #import <string>
+#import <vector>
 
 #import "base/no_destructor.h"
+#import "ios/public/provider/chrome/browser/intelligence/proto_wrappers/page_context_wrapper_api.h"
 #import "ios/web/public/js_messaging/java_script_feature.h"
+
+class GURL;
+
+namespace base {
+class DictValue;
+}  // namespace base
 
 namespace web {
 class WebFrame;
@@ -21,7 +29,35 @@ class WebFrame;
 // page content.
 class PageContextExtractorJavaScriptFeature : public web::JavaScriptFeature {
  public:
+  // Result of `CheckShouldDetach()` containing the boolean detach signal and
+  // any provider-requested `<meta>` tags extracted from the frame tree.
+  struct DetachCheckResult {
+    DetachCheckResult();
+    DetachCheckResult(const DetachCheckResult&);
+    DetachCheckResult& operator=(const DetachCheckResult&);
+    DetachCheckResult(DetachCheckResult&&) noexcept;
+    DetachCheckResult& operator=(DetachCheckResult&&) noexcept;
+    ~DetachCheckResult();
+
+    // True if the JS detach check requested detaching the PageContext.
+    bool should_detach = false;
+    // Provider-requested `<meta>` tags extracted from the frame tree; left
+    // empty when `should_detach` is true.
+    std::vector<ios::provider::PageContextMetaTag> meta_tags;
+  };
+
   static PageContextExtractorJavaScriptFeature* GetInstance();
+
+  // Returns `frame->GetUrl()` for HTTP(S) frames, falling back to the frame's
+  // security origin URL for inherited-origin frames (e.g. `about:blank`,
+  // `about:srcdoc`, `blob:`).
+  static GURL GetEligibilityUrlForFrame(const web::WebFrame* frame);
+
+  // Parses any provider-requested eligibility `<meta>` tags from `dict`
+  // returned by `pageContextExtractor.extractPageContext` or
+  // `pageContextExtractor.checkShouldDetach`.
+  static std::vector<ios::provider::PageContextMetaTag>
+  ParseEligibilityMetaTags(const base::DictValue& dict);
 
   // Extracts the page context from the `frame` content. Calls `callback` when
   // done with the page context represented by a base::Value object or
@@ -38,13 +74,16 @@ class PageContextExtractorJavaScriptFeature : public web::JavaScriptFeature {
   // if the PageContext should be detached, or the frame is not the top-most
   // same-origin frame.
   //
-  // The extraction results returned via the `callback` can be in 2 formats
+  // The extraction results returned via the `callback` can be in 3 formats
   // depending on the extraction outcome: `FrameData` if the context could be
-  // extracted or `DetachData` if it was detached, see
-  // `resources/page_context_extractor.ts` for more details. Expects the
-  // JavaScript to return a serialized JSON string of the page context (which is
-  // parsed into an optional `base::Value`), or a native dict from WebKit
-  // serialization in the case where `DetachData` is returned.
+  // extracted, `DetachData` if it was detached, or
+  // `EligibilityMetaTagsOnlyData` when content extraction is skipped on an
+  // eligibility-gated frame (e.g., non-top-most same-origin or body-less
+  // frame); see `resources/page_context_extractor.ts` for more details.
+  // Expects the JavaScript to return a serialized JSON string of the page
+  // context (which is parsed into an optional `base::Value`), or a native dict
+  // from WebKit serialization for `DetachData` or
+  // `EligibilityMetaTagsOnlyData`.
   void ExtractPageContext(
       web::WebFrame* frame,
       bool include_cross_origin_frame_content,
@@ -60,14 +99,15 @@ class PageContextExtractorJavaScriptFeature : public web::JavaScriptFeature {
       base::OnceCallback<void(std::optional<base::Value>)> callback);
 
   // Evaluates whether the page context should be detached for `frame` or any
-  // same-origin subframe reachable from its DOM (including open Shadow DOM).
-  // Calls `callback` with the boolean result, or `std::nullopt` if `frame` is
+  // same-origin subframe reachable from its DOM (including open Shadow DOM),
+  // and collects any provider-requested `<meta>` tags for native eligibility
+  // checks. Calls `callback` with the result, or `std::nullopt` if `frame` is
   // null, the JS call cannot be executed, returns an unexpected value, or
   // times out.
   void CheckShouldDetach(
       web::WebFrame* frame,
       base::TimeDelta timeout,
-      base::OnceCallback<void(std::optional<bool>)> callback);
+      base::OnceCallback<void(std::optional<DetachCheckResult>)> callback);
 
  private:
   friend class base::NoDestructor<PageContextExtractorJavaScriptFeature>;
