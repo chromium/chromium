@@ -10,6 +10,7 @@
 
 #include "base/callback_list.h"
 #include "base/feature_list.h"
+#include "base/files/file_path.h"
 #include "base/functional/callback_forward.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/token.h"
@@ -34,7 +35,6 @@ class OnDeviceModelMojomImpl;
 }  // namespace on_device_model
 
 namespace base {
-class FilePath;
 class SequencedTaskRunner;
 }  // namespace base
 
@@ -131,7 +131,7 @@ class ModelBrokerAndroid final : public OnDeviceCapability,
 
   void OnDownloadProgressUpdated(int64_t downloaded_bytes, int64_t total_bytes);
 
-  void OnManifestReady(base::FilePath directory);
+  void OnManifestReady(std::optional<base::FilePath> directory);
   void OnComponentManifestLoaded(
       base::expected<AndroidManifest, AndroidManifest::LoadResult> manifest);
 

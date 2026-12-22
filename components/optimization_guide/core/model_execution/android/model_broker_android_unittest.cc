@@ -64,11 +64,13 @@ class FakeManifestProvider : public ManifestProvider {
       ReadyCallback callback) override {
     return callbacks_.Add(std::move(callback));
   }
-  void Notify(const base::FilePath& directory) { callbacks_.Notify(directory); }
+  void Notify(std::optional<base::FilePath> directory) {
+    callbacks_.Notify(std::move(directory));
+  }
   bool HasSubscribers() const { return !callbacks_.empty(); }
 
  private:
-  base::RepeatingCallbackList<void(base::FilePath)> callbacks_;
+  base::RepeatingCallbackList<void(std::optional<base::FilePath>)> callbacks_;
 };
 
 proto::OnDeviceModelExecutionFeatureConfig UnsafeFeatureConfig(

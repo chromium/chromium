@@ -7,6 +7,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "base/files/file.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
@@ -33,6 +35,7 @@
 #include "components/component_updater/component_updater_paths.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/component_updater/mock_component_updater_service.h"
+#include "components/optimization_guide/core/model_execution/manifest_broker/manifest.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_asset_manager_delegate.h"
 #include "components/optimization_guide/core/model_execution/manifest_provider.h"
 #include "components/update_client/crx_update_item.h"
@@ -773,6 +776,119 @@ TEST_F(OptimizationGuideOnDeviceModelInstallerTest,
       -base::File::FILE_ERROR_ACCESS_DENIED, 1);
 }
 #endif  // BUILDFLAG(IS_POSIX)
+
+void WriteManifestComponent(const base::FilePath& dir,
+                            std::string_view version,
+                            std::string_view manifest) {
+  ASSERT_TRUE(base::CreateDirectory(dir));
+  ASSERT_TRUE(
+      base::WriteFile(dir.AppendASCII("manifest.json"),
+                      base::StrCat({R"({"version":")", version, R"("})"})));
+  ASSERT_TRUE(base::WriteFile(dir.Append(optimization_guide::kManifestFileName),
+                              manifest));
+}
+
+update_client::CrxInstaller::Result InstallManifest(
+    const ComponentRegistration& registration,
+    std::string_view version,
+    std::string_view manifest) {
+  base::ScopedTempDir unpack_dir;
+  EXPECT_TRUE(unpack_dir.CreateUniqueTempDir());
+  WriteManifestComponent(unpack_dir.GetPath(), version, manifest);
+  base::test::TestFuture<const update_client::CrxInstaller::Result&> result;
+  registration.installer->Install(unpack_dir.Take(), /*public_key=*/"",
+                                  /*install_params=*/nullptr, base::DoNothing(),
+                                  result.GetCallback());
+  return result.Get();
+}
+
+class ManifestInstallerTest
+    : public OptimizationGuideOnDeviceModelInstallerTest {
+ protected:
+  void SetUp() override {
+    auto cus =
+        std::make_unique<testing::NiceMock<MockComponentUpdateService>>();
+    ON_CALL(*cus, GetOnDemandUpdater())
+        .WillByDefault(ReturnRef(on_demand_updater_));
+    EXPECT_CALL(*cus, RegisterComponent(_))
+        .WillOnce([this](const ComponentRegistration& component) {
+          registration_ = component;
+          return true;
+        });
+    EXPECT_CALL(on_demand_updater_,
+                OnDemandUpdate(_, OnDemandUpdater::Priority::FOREGROUND, _))
+        .WillOnce([this](const std::string&, OnDemandUpdater::Priority,
+                         Callback callback) {
+          on_demand_callback_.SetValue(std::move(callback));
+        });
+    TestingBrowserProcess::GetGlobal()->SetComponentUpdater(std::move(cus));
+  }
+
+  base::FilePath ManifestBaseDir() const {
+    return base::PathService::CheckedGet(DIR_COMPONENT_USER)
+        .AppendASCII("OptimizationGuideModelsManifest");
+  }
+
+  base::ScopedPathOverride user_override_{DIR_COMPONENT_USER};
+  base::ScopedPathOverride preinstalled_override_{DIR_COMPONENT_PREINSTALLED};
+  MockOnDemandUpdater on_demand_updater_;
+  std::optional<ComponentRegistration> registration_;
+  base::test::TestFuture<Callback> on_demand_callback_;
+};
+
+class ManifestAssetManagerDelegateManifestReadyTest
+    : public ManifestInstallerTest,
+      public testing::WithParamInterface<bool> {};
+
+// Verifies initial foreground install failure notifies `std::nullopt` only
+// when no manifest is already installed, replays that result to late
+// subscribers, and recovers if a manifest is installed later.
+TEST_P(ManifestAssetManagerDelegateManifestReadyTest,
+       NotifiesAfterInitialInstallFailure) {
+  const bool has_preinstalled_manifest = GetParam();
+  std::optional<base::FilePath> expected_dir;
+  if (has_preinstalled_manifest) {
+    expected_dir = ManifestBaseDir().AppendASCII("1.2.3.4");
+    ASSERT_NO_FATAL_FAILURE(
+        WriteManifestComponent(*expected_dir, "1.2.3.4", ""));
+  }
+
+  std::unique_ptr<optimization_guide::ManifestAssetManagerDelegate> delegate =
+      CreateManifestAssetManagerDelegate();
+  base::test::TestFuture<std::optional<base::FilePath>> ready;
+  base::CallbackListSubscription ready_sub =
+      delegate->ListenForManifestReady(ready.GetRepeatingCallback());
+
+  // Fail the initial foreground install and verify notification and replay.
+  Callback initial_install_done = on_demand_callback_.Take();
+  EXPECT_EQ(ready.IsReady(), has_preinstalled_manifest);
+  std::move(initial_install_done).Run(update_client::Error::UPDATE_DISABLED);
+  EXPECT_EQ(ready.Take(), expected_dir);
+
+  base::test::TestFuture<std::optional<base::FilePath>> late_ready;
+  base::CallbackListSubscription late_sub =
+      delegate->ListenForManifestReady(late_ready.GetRepeatingCallback());
+  EXPECT_EQ(late_ready.Take(), expected_dir);
+
+  if (!has_preinstalled_manifest) {
+    // A later manifest install recovers existing, late, and new subscribers.
+    ASSERT_TRUE(registration_);
+    EXPECT_EQ(InstallManifest(*registration_, "2.0.0.0", "").result.category,
+              update_client::ErrorCategory::kNone);
+    const base::FilePath recovered_dir =
+        ManifestBaseDir().AppendASCII("2.0.0.0");
+    EXPECT_EQ(ready.Take(), recovered_dir);
+    EXPECT_EQ(late_ready.Take(), recovered_dir);
+
+    late_sub =
+        delegate->ListenForManifestReady(late_ready.GetRepeatingCallback());
+    EXPECT_EQ(late_ready.Take(), recovered_dir);
+  }
+}
+
+INSTANTIATE_TEST_SUITE_P(,
+                         ManifestAssetManagerDelegateManifestReadyTest,
+                         testing::Bool());
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 class ManifestProviderInstallationTest : public testing::TestWithParam<bool> {};
@@ -815,7 +931,7 @@ TEST_P(ManifestProviderInstallationTest, VerifiesRequiredConfigFile) {
     TestingBrowserProcess::GetGlobal()->SetComponentUpdater(nullptr);
   }));
   auto provider = CreateManifestProvider(required_file, allow_metered);
-  base::test::TestFuture<base::FilePath> ready;
+  base::test::TestFuture<std::optional<base::FilePath>> ready;
   base::CallbackListSubscription subscription =
       provider->ListenForManifestReady(ready.GetRepeatingCallback());
 
@@ -826,7 +942,7 @@ TEST_P(ManifestProviderInstallationTest, VerifiesRequiredConfigFile) {
     EXPECT_EQ(ready.Get(), install_dir);
   } else {
     EXPECT_EQ(*registered_version, base::Version("0.0.0.0"));
-    EXPECT_FALSE(ready.IsReady());
+    EXPECT_EQ(ready.Get(), std::nullopt);
   }
 }
 

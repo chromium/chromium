@@ -1369,4 +1369,90 @@ TEST_F(ManifestBrokerStateTest,
       mojom::OnDeviceFeature::kTest, &obs);
 }
 
+// Queued availability and config requests resolve when the initial manifest
+// check yields no manifest, and recover once a valid manifest later arrives.
+TEST_F(ManifestBrokerStateTest,
+       AvailabilityResolvesWhenManifestMissingAndRecovers) {
+  base::HistogramTester histogram_tester;
+  fake_.Startup();
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> availability_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   availability_future.GetCallback());
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>> config_future;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kTest,
+                           config_future.GetCallback());
+
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return fake_.state().performance_classifier().IsPerformanceClassAvailable();
+  }));
+  EXPECT_FALSE(availability_future.IsReady());
+  EXPECT_FALSE(config_future.IsReady());
+
+  // Pass `nullptr` to report the initial manifest check yielded no manifest.
+  fake_.component_state().UpdateManifest(nullptr);
+  EXPECT_EQ(
+      availability_future.Get(),
+      mojom::ModelUnavailableInfo::New(
+          mojom::ModelUnavailableReason::kNotSupported,
+          mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled));
+  EXPECT_EQ(config_future.Get(), std::nullopt);
+  histogram_tester.ExpectTotalCount(
+      "OptimizationGuide.OnDeviceModel.ManifestLoadOutcome", 0);
+
+  // Installing a valid manifest later brings features online.
+  ScenarioBuilder(fake_.component_state())
+      .AddBaseModel("model_A")
+      .AddUnsafeSolution("test", "model_A")
+      .SetFeatureConfig("test", proto::Any())
+      .Finish();
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return fake_.state().GetOnDeviceModelEligibility(
+               mojom::OnDeviceFeature::kTest) ==
+           OnDeviceModelEligibilityReason::kNoOnDeviceFeatureUsed;
+  }));
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> recovered_availability;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   recovered_availability.GetCallback());
+  EXPECT_EQ(recovered_availability.Get(),
+            mojom::ModelUnavailableInfo::New(
+                mojom::ModelUnavailableReason::kPendingUsage, std::nullopt));
+  base::test::TestFuture<std::optional<mojo_base::ProtoWrapper>>
+      recovered_config;
+  fake_.client().GetConfig(mojom::OnDeviceFeature::kTest,
+                           recovered_config.GetCallback());
+  EXPECT_TRUE(recovered_config.Get().has_value());
+}
+
+// Starting up without an installed manifest leaves previously downloaded models
+// on disk until a policy or user setting explicitly disallows them.
+TEST_F(ManifestBrokerStateTest,
+       MissingManifestPreservesInstalledModelsUntilDisallowed) {
+  ScenarioBuilder::MinimalTestScenario(fake_.component_state());
+  ASSERT_TRUE(fake_.WarmupPrefsAndAssets());
+  fake_.SimulateShutdown();
+
+  // Pass `nullptr` to clear the manifest so startup reports it missing.
+  fake_.component_state().UpdateManifest(nullptr);
+  fake_.Startup();
+
+  base::test::TestFuture<mojom::ModelUnavailableInfoPtr> availability_future;
+  fake_.client().CheckAvailability(mojom::OnDeviceFeature::kTest, {},
+                                   availability_future.GetCallback());
+  EXPECT_EQ(
+      availability_future.Get(),
+      mojom::ModelUnavailableInfo::New(
+          mojom::ModelUnavailableReason::kNotSupported,
+          mojom::ModelNotSupportedDetailedReason::kFeatureExecutionNotEnabled));
+  task_environment_.FastForwardBy(base::Seconds(11));
+  EXPECT_FALSE(fake_.component_state().WasUninstallRequested("model_A_key"));
+
+  // Disabling the user setting still uninstalls the preserved model.
+  fake_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  EXPECT_TRUE(fake_.component_state().WaitForUninstall("model_A_key"));
+}
+
 }  // namespace optimization_guide

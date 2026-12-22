@@ -609,9 +609,13 @@ ModelBrokerAndroid::~ModelBrokerAndroid() = default;
 
 // TODO(crbug.com/585296921): Move manifest loading, fallback selection, and
 // policy handling into an AndroidManifestMonitor.
-void ModelBrokerAndroid::OnManifestReady(base::FilePath directory) {
+void ModelBrokerAndroid::OnManifestReady(
+    std::optional<base::FilePath> directory) {
+  if (!directory) {
+    return;
+  }
   AndroidManifest::Load(
-      *manifest_task_runner_, directory,
+      *manifest_task_runner_, *directory,
       base::BindOnce(&ModelBrokerAndroid::OnComponentManifestLoaded,
                      weak_ptr_factory_.GetWeakPtr()));
 }

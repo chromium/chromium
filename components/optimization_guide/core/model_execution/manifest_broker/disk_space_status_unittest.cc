@@ -10,7 +10,6 @@
 #include <vector>
 
 #include "base/byte_size.h"
-#include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "base/test/bind.h"
 #include "base/test/scoped_feature_list.h"
@@ -25,7 +24,7 @@ namespace {
 class FakeManifestMonitorDelegate : public ManifestMonitorDelegate {
  public:
   base::CallbackListSubscription ListenForManifestReady(
-      base::RepeatingCallback<void(base::FilePath)> on_ready) override {
+      ReadyCallback on_ready) override {
     return base::CallbackListSubscription();
   }
 

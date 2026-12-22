@@ -59,9 +59,8 @@ OverrideManifestAssetManagerDelegate::~OverrideManifestAssetManagerDelegate() =
 base::CallbackListSubscription
 OverrideManifestAssetManagerDelegate::ListenForManifestReady(
     ReadyCallback on_ready) {
-  if (!manifest_path_.empty()) {
-    on_ready.Run(manifest_path_);
-  }
+  on_ready.Run(manifest_path_.empty() ? std::nullopt
+                                      : std::make_optional(manifest_path_));
   return base::CallbackListSubscription();
 }
 

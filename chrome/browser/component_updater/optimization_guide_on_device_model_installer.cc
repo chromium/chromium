@@ -339,7 +339,7 @@ class ManifestAssetInstallerPolicy final : public ComponentInstallerPolicy {
 
 // Installer policy for the component that contains the model manifest config.
 class ManifestConfigInstallerPolicy final : public ComponentInstallerPolicy {
-  using ReadyCallback = optimization_guide::ManifestProvider::ReadyCallback;
+  using ReadyCallback = base::RepeatingCallback<void(base::FilePath)>;
 
  public:
   ManifestConfigInstallerPolicy(ReadyCallback on_ready_callback,
@@ -408,8 +408,7 @@ class ManifestConfigInstallerPolicy final : public ComponentInstallerPolicy {
   void ComponentReady(const base::Version& version,
                       const base::FilePath& install_dir,
                       base::DictValue manifest) override {
-    content::GetUIThreadTaskRunner({})->PostTask(
-        FROM_HERE, base::BindOnce(on_ready_callback_, install_dir));
+    on_ready_callback_.Run(install_dir);
   }
 
   ReadyCallback on_ready_callback_;
@@ -437,6 +436,8 @@ class ManifestProviderImpl final : public optimization_guide::ManifestProvider {
     CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M161);
     if (!manifest_dir_.empty()) {
       on_ready.Run(manifest_dir_);
+    } else if (initial_check_completed_) {
+      on_ready.Run(std::nullopt);
     }
     auto subscription = manifest_ready_callbacks_.Add(std::move(on_ready));
     MaybeRegisterManifestComponent();
@@ -462,20 +463,39 @@ class ManifestProviderImpl final : public optimization_guide::ManifestProvider {
             required_file_name_, allow_updates_on_metered_connections_),
         /*action_handler=*/nullptr, task_priority_);
     installer->Register(
-        cus, base::BindOnce(
-                 [](std::optional<OnDemandUpdater::Priority> priority) {
-                   if (priority && g_browser_process &&
-                       g_browser_process->component_updater()) {
-                     OnDeviceModelUpdater::OnDemandInstall(
-                         crx_file::id_util::GenerateIdFromHash(
-                             kManifestPublicKeySHA256),
-                         *priority);
-                   }
-                 },
-                 on_demand_priority_));
+        cus,
+        base::BindOnce(&ManifestProviderImpl::OnManifestRegistrationComplete,
+                       weak_ptr_factory_.GetWeakPtr()));
+  }
+
+  void OnManifestRegistrationComplete() {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    if (!on_demand_priority_) {
+      OnInitialCheckComplete();
+      return;
+    }
+    if (!g_browser_process || !g_browser_process->component_updater()) {
+      return;
+    }
+    OnDeviceModelUpdater::OnDemandInstall(
+        crx_file::id_util::GenerateIdFromHash(kManifestPublicKeySHA256),
+        *on_demand_priority_,
+        base::IgnoreArgs<update_client::Error>(
+            base::BindOnce(&ManifestProviderImpl::OnInitialCheckComplete,
+                           weak_ptr_factory_.GetWeakPtr())));
+  }
+
+  void OnInitialCheckComplete() {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI);
+    initial_check_completed_ = true;
+    // ComponentInstaller invokes ComponentReady() before completion callbacks.
+    if (manifest_dir_.empty()) {
+      manifest_ready_callbacks_.Notify(std::nullopt);
+    }
   }
 
   void OnManifestReady(base::FilePath install_dir) {
+    CHECK_CURRENTLY_ON(content::BrowserThread::UI);
     manifest_dir_ = std::move(install_dir);
     manifest_ready_callbacks_.Notify(manifest_dir_);
   }
@@ -485,8 +505,10 @@ class ManifestProviderImpl final : public optimization_guide::ManifestProvider {
   const base::TaskPriority task_priority_;
   const std::optional<OnDemandUpdater::Priority> on_demand_priority_;
   bool manifest_registered_ = false;
+  bool initial_check_completed_ = false;
   base::FilePath manifest_dir_;
-  base::RepeatingCallbackList<void(base::FilePath)> manifest_ready_callbacks_;
+  base::RepeatingCallbackList<void(std::optional<base::FilePath>)>
+      manifest_ready_callbacks_;
   base::WeakPtrFactory<ManifestProviderImpl> weak_ptr_factory_{this};
 };
 

@@ -36,8 +36,8 @@ namespace optimization_guide {
 // Notifies an observer when the manifest changes.
 class ManifestMonitor {
  public:
-  using ManifestCallback = base::RepeatingCallback<void(
-      base::expected<Manifest, Manifest::ParseError>)>;
+  using ManifestCallback =
+      base::RepeatingCallback<void(std::optional<Manifest>)>;
 
   // Outcome of loading and validating the on-device model manifest file.
   // These values are persisted to logs. Entries should not be renumbered and
@@ -61,7 +61,7 @@ class ManifestMonitor {
                   ManifestMonitorDelegate& delegate);
   ~ManifestMonitor();
 
-  // Sets the callback to be called when the manifest or load error changes.
+  // Sets the callback to be called when the manifest changes or is unavailable.
   // This is called once the ManifestBrokerState is fully constructed.
   void SetCallback(ManifestCallback on_manifest_changed);
 
@@ -83,8 +83,8 @@ class ManifestMonitor {
   void OnDiskSpaceEvaluated(std::optional<base::ByteSize> free_space);
   void OnStagingDiskSpaceEvaluated(std::optional<base::ByteSize> free_space);
 
-  // Called when the manifest component is ready / updated.
-  void OnManifestReady(base::FilePath manifest_dir);
+  // Called when the manifest is ready, updated, or missing (`std::nullopt`).
+  void OnManifestReady(std::optional<base::FilePath> manifest_dir);
 
   // Called when any input is changed, to determine if the manifest should be
   // changed.
@@ -102,6 +102,7 @@ class ManifestMonitor {
   const raw_ref<PrefService> local_state_;
   std::optional<base::ByteSize> free_space_;
   std::optional<base::FilePath> manifest_dir_;
+  bool notify_manifest_missing_ = false;
 
   // Outputs:
   std::optional<Manifest> manifest_;

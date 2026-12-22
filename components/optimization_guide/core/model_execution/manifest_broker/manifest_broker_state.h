@@ -19,7 +19,6 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/timer/elapsed_timer.h"
-#include "base/types/expected.h"
 #include "components/component_updater/component_updater_service.h"
 #include "components/optimization_guide/core/model_execution/broker_init.h"
 #include "components/optimization_guide/core/model_execution/manifest_broker/asset_ledger.h"
@@ -131,9 +130,8 @@ class ManifestBrokerState final : public OnDeviceCapability,
   void EnsureConsumerInitialization(BrokerInit::TaskCallback callback);
   // Called when `disk_space_status_` refreshes free disk space.
   void OnDiskSpaceEvaluated();
-  // Called by ManifestMonitor whenever the manifest or load error is updated.
-  void OnManifestUpdated(
-      base::expected<Manifest, Manifest::ParseError> manifest);
+  // Called by ManifestMonitor when the manifest changes or is unavailable.
+  void OnManifestUpdated(std::optional<Manifest> manifest);
   // Clears initialization disk-check priority and resolves queued init tasks.
   void FinishManifestInitialization();
   // Called whenever a PerManifestState's solution factory finishes loading its

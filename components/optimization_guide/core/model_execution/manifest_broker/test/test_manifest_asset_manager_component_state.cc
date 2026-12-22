@@ -72,8 +72,8 @@ class TestManifestAssetManagerComponentState::DelegateImpl final
   base::CallbackListSubscription ListenForManifestReady(
       ReadyCallback on_ready) override {
     if (state_) {
-      if (state_->manifest_path_) {
-        on_ready.Run(*state_->manifest_path_);
+      if (state_->manifest_install_completed_) {
+        on_ready.Run(state_->manifest_path_);
       }
       return state_->manifest_ready_callbacks_.Add(std::move(on_ready));
     }
@@ -427,9 +427,14 @@ void TestManifestAssetManagerComponentState::UpdateManifest(
   // registered. However, we usually call this Update when "shutdown" to
   // simulate starting up with a new manifest after getting the new manifest but
   // not applying it yet.
-  manifest_path_ = manifest_dir->path();
-  manifest_ready_callbacks_.Notify(*manifest_path_);
-  manifest_assets_.push_back(std::move(manifest_dir));
+  manifest_install_completed_ = true;
+  if (manifest_dir) {
+    manifest_path_ = manifest_dir->path();
+    manifest_assets_.push_back(std::move(manifest_dir));
+  } else {
+    manifest_path_.reset();
+  }
+  manifest_ready_callbacks_.Notify(manifest_path_);
 }
 
 void TestManifestAssetManagerComponentState::UpdateBaseModel(

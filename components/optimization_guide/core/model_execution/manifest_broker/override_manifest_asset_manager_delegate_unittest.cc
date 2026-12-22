@@ -85,7 +85,7 @@ TEST_F(OverrideManifestAssetManagerDelegateTest, ParsesConfigAndNotifies) {
   OverrideManifestAssetManagerDelegate delegate(config_path);
 
   // Verify ListenForManifestReady
-  base::test::TestFuture<base::FilePath> manifest_future;
+  base::test::TestFuture<std::optional<base::FilePath>> manifest_future;
   auto subscription =
       delegate.ListenForManifestReady(manifest_future.GetRepeatingCallback());
   EXPECT_EQ(manifest_future.Get(),
@@ -142,6 +142,19 @@ TEST_F(OverrideManifestAssetManagerDelegateTest,
   });
   delegate.RegisterOnDemandComponent("key2", "2.0.0.0", "component2");
   ASSERT_TRUE(unoverridden_registered.Wait());
+}
+
+TEST_F(OverrideManifestAssetManagerDelegateTest,
+       NotifiesNulloptWhenManifestPathMissing) {
+  ASSERT_TRUE(temp_dir_.CreateUniqueTempDir());
+  base::FilePath config_path = temp_dir_.GetPath().AppendASCII("config.json");
+  ASSERT_TRUE(base::WriteFile(config_path, "{}"));
+
+  OverrideManifestAssetManagerDelegate delegate(config_path);
+  base::test::TestFuture<std::optional<base::FilePath>> manifest_future;
+  auto subscription =
+      delegate.ListenForManifestReady(manifest_future.GetRepeatingCallback());
+  EXPECT_EQ(manifest_future.Get(), std::nullopt);
 }
 
 }  // namespace

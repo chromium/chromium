@@ -4,6 +4,7 @@
 
 #include "components/optimization_guide/core/model_execution/manifest_broker/manifest_monitor.h"
 
+#include <optional>
 #include <utility>
 
 #include "base/byte_size.h"
@@ -170,10 +171,19 @@ void ManifestMonitor::OnStagingDiskSpaceEvaluated(
   }
 }
 
-void ManifestMonitor::OnManifestReady(base::FilePath manifest_dir) {
+void ManifestMonitor::OnManifestReady(
+    std::optional<base::FilePath> manifest_dir) {
   TRACE_EVENT("optimization_guide", "ManifestMonitor::OnManifestReady",
               perfetto::Flow::FromPointer(this));
-  manifest_dir_ = manifest_dir;
+  if (!manifest_dir) {
+    if (manifest_dir_) {
+      return;
+    }
+    notify_manifest_missing_ = true;
+  } else {
+    manifest_dir_ = std::move(manifest_dir);
+    notify_manifest_missing_ = false;
+  }
   OnInputsChanged();
 }
 
@@ -202,7 +212,13 @@ void ManifestMonitor::OnInputsChanged() {
     UseUninstallManifest(Manifest::UninstallReason::kInsufficientDisk);
     return;
   }
-  if (!manifest_dir_ || !free_space_.has_value()) {
+  if (!manifest_dir_) {
+    if (std::exchange(notify_manifest_missing_, false) && !manifest_) {
+      on_manifest_changed_.Run(std::nullopt);
+    }
+    return;
+  }
+  if (!free_space_.has_value()) {
     // We are not ready to load the manifest yet.
     return;
   }
@@ -242,7 +258,7 @@ void ManifestMonitor::OnManifestLoaded(
     // the last valid manifest stays on disk and features also work after
     // restarts.
     if (!manifest_) {
-      on_manifest_changed_.Run(base::unexpected(manifest.error()));
+      on_manifest_changed_.Run(std::nullopt);
     }
     return;
   }

@@ -8,6 +8,7 @@
 #include <stddef.h>
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -164,6 +165,7 @@ class TestManifestAssetManagerComponentState final {
   // Methods for making components installable.
   // These will also cause installations to complete based on the download
   // scenario and active registrations.
+  // Pass `nullptr` to clear any manifest and report it missing.
   void UpdateManifest(std::unique_ptr<ManifestComponentDirectory> manifest_dir);
   void UpdateBaseModel(const std::string& public_key,
                        std::unique_ptr<FakeBaseModelAsset> asset);
@@ -271,6 +273,8 @@ class TestManifestAssetManagerComponentState final {
   absl::flat_hash_map<std::string, InstallableComponent> installed_components_;
   // The path for the installed manifest.
   std::optional<base::FilePath> manifest_path_;
+  // True once `UpdateManifest()` runs, so new subscribers get the latest state.
+  bool manifest_install_completed_ = false;
 
   // Whether to defer calling OnInstallerRegistered/OnAssetUninstalled.
   bool defer_registration_callbacks_ = false;
@@ -282,7 +286,8 @@ class TestManifestAssetManagerComponentState final {
   base::WeakPtr<ManifestAssetManagerDelegate::AssetManager> manager_;
 
   // All registrations for the Manifest component.
-  base::RepeatingCallbackList<void(base::FilePath)> manifest_ready_callbacks_;
+  base::RepeatingCallbackList<void(std::optional<base::FilePath>)>
+      manifest_ready_callbacks_;
 
   // Owned assets for simulations.
   std::vector<std::unique_ptr<ManifestComponentDirectory>> manifest_assets_;

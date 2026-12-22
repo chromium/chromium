@@ -268,13 +268,13 @@ void ManifestBrokerState::EnsureConsumerInitialization(
   broker_init_.QueueConsumerTask(std::move(callback));
 }
 
-void ManifestBrokerState::OnManifestUpdated(
-    base::expected<Manifest, Manifest::ParseError> manifest) {
+void ManifestBrokerState::OnManifestUpdated(std::optional<Manifest> manifest) {
   TRACE_EVENT("optimization_guide", "ManifestBrokerState::OnManifestUpdated");
   manifest_initialization_complete_ = false;
   if (!manifest.has_value()) {
-    // Errors only arrive before any manifest is selected, so finish init with
-    // features unavailable and leave installed models alone.
+    // `std::nullopt` only arrives before any manifest is selected (when no
+    // manifest is installed or loading fails), so finish init with features
+    // unavailable and leave installed models alone.
     CHECK(!asset_manager_);
     model_broker_impl_.SetFeatureConfigs({});
     for (mojom::OnDeviceFeature feature : OnDeviceFeatureSet::All()) {
