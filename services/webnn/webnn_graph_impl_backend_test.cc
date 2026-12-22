@@ -4286,7 +4286,13 @@ TEST_P(WebNNGraphImplBackendTest, DequantizeLinearAliasedConstantInput) {
 
     // Also cover scalar `pad`, which elides to an identity on rank-0 tensors
     // (`pad` supports uint8 rather than int8).
-    {
+    //
+    // TODO: https://crbug.com/598004676 - Run this on ONNX Runtime too once its
+    // WebGPU EP can compile it. ONNX Runtime replaces the dequantizeLinear ->
+    // quantizeLinear pair with a uint8 Identity, and the WebGPU EP has no uint8
+    // Identity or Pad kernel.
+    const bool skip_scalar_pad = !use_cpu && compiler_context().is_bound();
+    if (!skip_scalar_pad) {
       SCOPED_TRACE("scalar_pad");
       constexpr uint8_t kUint8ZeroPoint = 1;
       constexpr uint8_t kScalarWeight = 42;
