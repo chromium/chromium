@@ -25,11 +25,13 @@
 
 #include "third_party/blink/renderer/core/html/parser/html_meta_charset_parser.h"
 
+#include "third_party/blink/renderer/core/html/parser/foreign_content_tracker.h"
 #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 #include "third_party/blink/renderer/core/html/parser/html_parser_options.h"
 #include "third_party/blink/renderer/core/html/parser/html_tokenizer.h"
 #include "third_party/blink/renderer/core/html_element_lookup_trie.h"
 #include "third_party/blink/renderer/core/html_names.h"
+#include "third_party/blink/renderer/platform/runtime_enabled_features.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding_registry.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
@@ -85,9 +87,17 @@ bool HTMLMetaCharsetParser::CheckForMetaCharset(base::span<const char> data) {
 
   input_.Append(SegmentedString(assumed_codec_->Decode(base::as_bytes(data))));
 
+  const bool allow_foreign_content_cdata =
+      RuntimeEnabledFeatures::HTMLMetaCharsetParserForeignContentCDATAEnabled();
+
   while (HTMLToken* token = tokenizer_->NextToken(input_)) {
     bool end = token->GetType() == HTMLToken::kEndTag;
     if (end || token->GetType() == HTMLToken::kStartTag) {
+      if (allow_foreign_content_cdata) {
+        foreign_content_tracker_.ProcessToken(*token);
+        tokenizer_->SetShouldAllowCDATA(
+            foreign_content_tracker_.IsInForeignContent());
+      }
       const html_names::HTMLTag tag = token->GetName().IsEmpty()
                                           ? html_names::HTMLTag::kUnknown
                                           : LookupHtmlTag(token->GetName());

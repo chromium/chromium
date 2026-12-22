@@ -29,6 +29,7 @@
 #include <memory>
 
 #include "base/memory/ptr_util.h"
+#include "third_party/blink/renderer/core/html/parser/foreign_content_tracker.h"
 #include "third_party/blink/renderer/platform/text/segmented_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_codec.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_encoding.h"
@@ -70,6 +71,7 @@ class HTMLMetaCharsetParser {
   std::unique_ptr<TextCodec> assumed_codec_;
   SegmentedString input_;
   bool in_head_section_;
+  ForeignContentTracker foreign_content_tracker_;
 
   bool done_checking_;
   TextEncoding encoding_;

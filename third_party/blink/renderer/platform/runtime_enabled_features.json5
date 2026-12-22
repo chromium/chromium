@@ -4170,6 +4170,12 @@
       status: "stable",
     },
     {
+      // Killswitch for crbug.com/595873313: enable CDATA tokenization inside
+      // <svg> and <math> in HTMLMetaCharsetParser.
+      name: "HTMLMetaCharsetParserForeignContentCDATA",
+      status: "stable",
+    },
+    {
       // Uses a parser-scoped direct-mapped cache for repeated attribute values
       // (17..64 chars) and unknown attribute QualifiedNames in AtomicHTMLToken.
       // https://crbug.com/592597065

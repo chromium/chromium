@@ -42,6 +42,7 @@
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/html/parser/background_html_scanner.h"
 #include "third_party/blink/renderer/core/html/parser/css_preload_scanner.h"
+#include "third_party/blink/renderer/core/html/parser/foreign_content_tracker.h"
 #include "third_party/blink/renderer/core/html/parser/html_token.h"
 #include "third_party/blink/renderer/core/html/parser/preload_request.h"
 #include "third_party/blink/renderer/core/lcp_critical_path_predictor/element_locator.h"
@@ -195,11 +196,7 @@ class TokenPreloadScanner {
   // template elements on the "stack" are DSD.
   size_t template_count_ = 0;
   size_t dsd_count_ = 0;
-  enum class ForeignContentType { kSvg, kMath };
-  // Stack of open <svg>/<math> subtrees, i.e. SVG/MathML foreign content.
-  // Foreign-content-dependent preload behavior (such as the <image>-to-<img>
-  // rewrite, which only applies in the HTML namespace) is gated on it.
-  Vector<ForeignContentType> foreign_content_stack_;
+  ForeignContentTracker foreign_content_tracker_;
   std::unique_ptr<CachedDocumentParameters> document_parameters_;
   std::unique_ptr<MediaValuesCached::MediaValuesCachedData>
       media_values_cached_data_;

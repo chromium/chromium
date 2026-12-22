@@ -66,12 +66,11 @@
 #include "third_party/blink/renderer/core/html/link_rel_attribute.h"
 #include "third_party/blink/renderer/core/html/loading_attribute.h"
 #include "third_party/blink/renderer/core/html/parser/background_html_scanner.h"
+#include "third_party/blink/renderer/core/html/parser/foreign_content_tracker.h"
 #include "third_party/blink/renderer/core/html/parser/html_document_parser.h"
 #include "third_party/blink/renderer/core/html/parser/html_parser_idioms.h"
 #include "third_party/blink/renderer/core/html/parser/html_srcset_parser.h"
 #include "third_party/blink/renderer/core/html/parser/html_tokenizer.h"
-#include "third_party/blink/renderer/core/html/parser/html_tree_builder.h"
-#include "third_party/blink/renderer/core/html_element_lookup_trie.h"
 #include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/input_type_names.h"
 #include "third_party/blink/renderer/core/lcp_critical_path_predictor/lcp_critical_path_predictor.h"
@@ -79,11 +78,9 @@
 #include "third_party/blink/renderer/core/loader/fetch_priority_attribute.h"
 #include "third_party/blink/renderer/core/loader/preload_helper.h"
 #include "third_party/blink/renderer/core/loader/web_bundle/script_web_bundle_rule.h"
-#include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/probe/core_probes.h"
 #include "third_party/blink/renderer/core/script/script_loader.h"
 #include "third_party/blink/renderer/core/script_type_names.h"
-#include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/platform/instrumentation/tracing/trace_event.h"
 #include "third_party/blink/renderer/platform/loader/fetch/client_hints_preferences.h"
 #include "third_party/blink/renderer/platform/loader/fetch/fetch_initiator_type_names.h"
@@ -439,7 +436,7 @@ class TokenPreloadScanner::StartTagScanner {
       TokenPreloadScanner::ScannerType scanner_type,
       const HashSet<String>* disabled_image_types,
       features::LcppPreloadLazyLoadImageType preload_lazy_load_image_type,
-      std::optional<TokenPreloadScanner::ForeignContentType> foreign_content)
+      std::optional<ForeignContentTracker::Type> foreign_content)
       : tag_impl_(tag_impl),
         media_values_(media_values),
         scanner_type_(scanner_type),
@@ -458,7 +455,7 @@ class TokenPreloadScanner::StartTagScanner {
     // LINT.IfChange(StartTagScannerTags)
     // SVG <image> loads via href/xlink:href, not src. Handle it like <img>,
     // with the attribute mapping done in ProcessSVGHrefAttribute().
-    if (foreign_content == TokenPreloadScanner::ForeignContentType::kSvg &&
+    if (foreign_content == ForeignContentTracker::Type::kSvg &&
         Match(tag_impl_, html_names::kImageTag)) {
       is_svg_image_ = true;
       tag_impl_ = html_names::kImgTag.LocalName().Impl();
@@ -466,11 +463,10 @@ class TokenPreloadScanner::StartTagScanner {
     if (RuntimeEnabledFeatures::PreloadScannerImprovementsEnabled()) {
       // SVG <script> also loads via href/xlink:href. In MathML, script is an
       // unknown element and loads nothing.
-      if (foreign_content == TokenPreloadScanner::ForeignContentType::kSvg &&
+      if (foreign_content == ForeignContentTracker::Type::kSvg &&
           Match(tag_impl_, html_names::kScriptTag)) {
         is_svg_script_ = true;
-      } else if (foreign_content ==
-                     TokenPreloadScanner::ForeignContentType::kMath &&
+      } else if (foreign_content == ForeignContentTracker::Type::kMath &&
                  Match(tag_impl_, html_names::kScriptTag)) {
         tag_impl_ = nullptr;
       }
@@ -1297,13 +1293,8 @@ void TokenPreloadScanner::Scan(const HTMLToken& token,
       if (template_count_) {
         return;
       }
-      if (Match(tag_impl, svg_names::kSVGTag) ||
-          Match(tag_impl, mathml_names::kMathTag)) {
-        if (!foreign_content_stack_.empty()) {
-          foreign_content_stack_.pop_back();
-        }
-        return;
-      }
+      foreign_content_tracker_.ProcessToken(
+          token, RuntimeEnabledFeatures::PreloadScannerImprovementsEnabled());
       if (Match(tag_impl, html_names::kStyleTag)) {
         if (in_style_)
           css_scanner_.Reset();
@@ -1353,25 +1344,13 @@ void TokenPreloadScanner::Scan(const HTMLToken& token,
       if (template_count_) {
         return;
       }
-      if (RuntimeEnabledFeatures::PreloadScannerImprovementsEnabled() &&
-          !foreign_content_stack_.empty() &&
-          HTMLTreeBuilder::IsForeignContentBreakoutStartTag(
-              LookupHtmlTag(token.GetName()), token)) {
-        foreign_content_stack_.clear();
-      }
+      foreign_content_tracker_.ProcessToken(
+          token, RuntimeEnabledFeatures::PreloadScannerImprovementsEnabled());
       // The tree builder rewrites a bare <image> start tag to <img>, but not
-      // inside SVG/MathML foreign content, so gate the rewrite on the stack.
+      // inside SVG/MathML foreign content, so gate the rewrite on the tracker.
       // https://html.spec.whatwg.org/multipage/parsing.html#parsing-main-inbody
-      if (Match(tag_impl, svg_names::kSVGTag)) {
-        if (!token.SelfClosing()) {
-          foreign_content_stack_.push_back(ForeignContentType::kSvg);
-        }
-      } else if (Match(tag_impl, mathml_names::kMathTag)) {
-        if (!token.SelfClosing()) {
-          foreign_content_stack_.push_back(ForeignContentType::kMath);
-        }
-      } else if (foreign_content_stack_.empty() &&
-                 Match(tag_impl, html_names::kImageTag)) {
+      if (!foreign_content_tracker_.IsInForeignContent() &&
+          Match(tag_impl, html_names::kImageTag)) {
         tag_impl = html_names::kImgTag.LocalName().Impl();
       }
       // Don't early return, because the StartTagScanner needs to look at these
@@ -1468,14 +1447,11 @@ void TokenPreloadScanner::Scan(const HTMLToken& token,
       }
 
       MediaValuesCached* media_values = EnsureMediaValues();
-      std::optional<ForeignContentType> foreign_content;
-      if (!foreign_content_stack_.empty()) {
-        foreign_content = foreign_content_stack_.back();
-      }
       StartTagScanner scanner(
           tag_impl, media_values, scanner_type_,
           &document_parameters_->disabled_image_types,
-          document_parameters_->preload_lazy_load_image_type, foreign_content);
+          document_parameters_->preload_lazy_load_image_type,
+          foreign_content_tracker_.CurrentType());
       scanner.ProcessAttributes(token.Attributes());
 
       if (in_picture_ && media_values->Width()) {
@@ -1605,7 +1581,7 @@ void TokenPreloadScanner::MaybeSkipInertMarkup(const HTMLTokenizer& tokenizer,
   DCHECK(RuntimeEnabledFeatures::HTMLPreloadScannerSkipInertMarkupEnabled());
   if (!document_parameters_->do_html_preload_scanning ||
       lcp_element_matcher_.HasLocators() || in_style_ || in_script_ ||
-      in_picture_ || !foreign_content_stack_.empty() ||
+      in_picture_ || foreign_content_tracker_.IsInForeignContent() ||
       !tokenizer.IsAtCleanDataStateBoundary()) {
     return;
   }
