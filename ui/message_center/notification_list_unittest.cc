@@ -835,4 +835,14 @@ TEST_F(NotificationListTest, TestHasNotificationOfType) {
       id, NOTIFICATION_TYPE_PROGRESS));
 }
 
+TEST_F(NotificationListTest, RemoveNonExistentNotification) {
+  const std::string id = AddNotification();
+  EXPECT_EQ(1u, notification_list_->NotificationCount(blockers_));
+
+  notification_list_->RemoveNotification("missing_id");
+
+  EXPECT_EQ(1u, notification_list_->NotificationCount(blockers_));
+  EXPECT_NE(nullptr, notification_list_->GetNotificationById(id));
+}
+
 }  // namespace message_center

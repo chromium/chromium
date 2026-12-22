@@ -9,17 +9,21 @@
 #include <utility>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "build/build_config.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/size.h"
@@ -28,6 +32,7 @@
 #include "ui/message_center/message_center_types.h"
 #include "ui/message_center/notification_blocker.h"
 #include "ui/message_center/public/cpp/message_center_constants.h"
+#include "ui/message_center/public/cpp/notification_delegate.h"
 #include "ui/message_center/public/cpp/notification_types.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
 
@@ -163,6 +168,61 @@ class DeleteOnCloseDelegate : public NotificationDelegate {
   std::string notification_id_;
 };
 
+// Runs `callback_` from `Close()`, `DisableNotification()`, `SettingsClick()`,
+// and `SnoozeButtonClicked()`, allowing a test to re-enter `MessageCenter` from
+// any of those hooks.
+class ReentrantDelegate : public NotificationDelegate {
+ public:
+  explicit ReentrantDelegate(base::RepeatingClosure callback)
+      : callback_(std::move(callback)) {}
+  ReentrantDelegate(const ReentrantDelegate&) = delete;
+  ReentrantDelegate& operator=(const ReentrantDelegate&) = delete;
+
+  void Close(bool by_user) override { RunCallback(); }
+  void DisableNotification() override { RunCallback(); }
+  void SettingsClick() override { RunCallback(); }
+  void SnoozeButtonClicked() override { RunCallback(); }
+
+ private:
+  ~ReentrantDelegate() override = default;
+
+  void RunCallback() {
+    callback_.Run();
+    // Mutate a member after `callback_` returns so the test exercises delegate
+    // lifetime through the end of the call.
+    ++completed_callbacks_;
+  }
+
+  base::RepeatingClosure callback_;
+  int completed_callbacks_ = 0;
+};
+
+class MockMessageCenterObserver : public MessageCenterObserver {
+ public:
+  explicit MockMessageCenterObserver(MessageCenter* message_center) {
+    observation_.Observe(message_center);
+  }
+  ~MockMessageCenterObserver() override = default;
+
+  MOCK_METHOD(void,
+              OnNotificationRemoved,
+              (const std::string& notification_id, bool by_user),
+              (override));
+  MOCK_METHOD(void,
+              OnNotificationUpdated,
+              (const std::string& notification_id),
+              (override));
+  MOCK_METHOD(void,
+              OnNotificationPopupShown,
+              (const std::string& notification_id,
+               bool mark_notification_as_read),
+              (override));
+
+ private:
+  base::ScopedObservation<MessageCenter, MessageCenterObserver> observation_{
+      this};
+};
+
 // The default app id used to create simple notifications.
 const char kDefaultAppId[] = "app1";
 
@@ -257,6 +317,19 @@ class MessageCenterImplTest : public testing::Test {
         std::u16string() /* display_source */, GURL(),
         NotifierId(NotifierType::APPLICATION, notifier_id), optional_fields,
         delegate);
+  }
+
+  void AddSimpleNotification(
+      const std::string& id,
+      const std::string& notifier_id = kDefaultAppId,
+      scoped_refptr<NotificationDelegate> delegate = nullptr,
+      const RichNotificationData& optional_fields = RichNotificationData()) {
+    message_center()->AddNotification(
+        CreateNotificationWithNotifierIdAndDelegate(
+            id, notifier_id, NOTIFICATION_TYPE_SIMPLE,
+            delegate ? std::move(delegate)
+                     : base::MakeRefCounted<TestDelegate>(),
+            optional_fields));
   }
 
   TestDelegate* GetDelegate(const std::string& id) const {
@@ -1683,6 +1756,252 @@ TEST_F(MessageCenterImplTest,
   EXPECT_EQ("ReplyButtonClick_1_REPLYTEXT_", GetDelegate(id)->log());
   EXPECT_FALSE(lock_screen_controller()->HasPendingCallback());
   EXPECT_TRUE(lock_screen_controller()->IsScreenLocked());
+}
+
+TEST_F(MessageCenterImplTest,
+       RemoveNotificationsForNotifierIdCascadingObserverRemoval) {
+  // Use IDs longer than the small-string buffer so the copies owned by
+  // `NotificationList` are heap-allocated.
+  static constexpr char kId1[] = "grouped_notification_alpha_identifier_0001";
+  static constexpr char kId2[] = "grouped_notification_beta_identifier_0002";
+  static constexpr char kId3[] = "grouped_notification_gamma_identifier_0003";
+  static constexpr char kId4[] = "grouped_notification_delta_identifier_0004";
+  static constexpr char kOtherId[] = "unrelated_notifier_bystander_id_0005";
+
+  AddSimpleNotification(kId1, kDefaultAppId);
+  AddSimpleNotification(kId2, kDefaultAppId);
+  AddSimpleNotification(kId3, kDefaultAppId);
+  AddSimpleNotification(kId4, kDefaultAppId);
+  AddSimpleNotification(kOtherId, "app2");
+
+  // `NotificationList` iterates newest-first (`kId4` -> `kId3` -> `kId2` ->
+  // `kId1`). Pass a `NotifierId` reference owned by `kId4` (destroyed first)
+  // and have `kId3` synchronously remove `kId2` and `kId1`.
+  testing::NiceMock<MockMessageCenterObserver> observer(message_center());
+  EXPECT_CALL(observer, OnNotificationRemoved(kId4, false));
+  EXPECT_CALL(observer, OnNotificationRemoved(kId3, false))
+      .WillOnce([this](const std::string&, bool by_user) {
+        message_center()->RemoveNotification(kId2, by_user);
+        message_center()->RemoveNotification(kId1, by_user);
+      });
+  EXPECT_CALL(observer, OnNotificationRemoved(kId2, false));
+  EXPECT_CALL(observer, OnNotificationRemoved(kId1, false));
+
+  Notification* newest = message_center()->FindNotificationById(kId4);
+  ASSERT_TRUE(newest);
+  message_center()->RemoveNotificationsForNotifierId(newest->notifier_id());
+
+  EXPECT_EQ(1u, message_center()->NotificationCount());
+  EXPECT_FALSE(message_center()->FindNotificationById(kId1));
+  EXPECT_FALSE(message_center()->FindNotificationById(kId2));
+  EXPECT_FALSE(message_center()->FindNotificationById(kId3));
+  EXPECT_FALSE(message_center()->FindNotificationById(kId4));
+  EXPECT_TRUE(message_center()->FindVisibleNotificationById(kOtherId));
+}
+
+TEST_F(MessageCenterImplTest, DisableNotificationReentrantlyRemovesSelf) {
+  static constexpr char kId1[] = "disable_reentrancy_notification_primary_001";
+  static constexpr char kId2[] = "disable_reentrancy_notification_sibling_002";
+  static constexpr char kId3[] = "disable_reentrancy_notification_sibling_003";
+  static constexpr char kOtherId[] =
+      "disable_reentrancy_unrelated_notifier_004";
+  static constexpr char kNotifierId[] =
+      "app1_long_notifier_identifier_value_0001";
+
+  bool disable_called = false;
+  AddSimpleNotification(kId1, kNotifierId,
+                        base::MakeRefCounted<ReentrantDelegate>(
+                            base::BindLambdaForTesting([this, &disable_called] {
+                              disable_called = true;
+                              message_center()->RemoveNotification(
+                                  kId1, /*by_user=*/false);
+                            })));
+  AddSimpleNotification(kId2, kNotifierId);
+  AddSimpleNotification(kId3, kNotifierId);
+  AddSimpleNotification(kOtherId, "app2");
+
+  // After `DisableNotification()` removes `kId1`, removing `kId3` cascades
+  // removal of `kId2`.
+  testing::NiceMock<MockMessageCenterObserver> observer(message_center());
+  EXPECT_CALL(observer, OnNotificationRemoved(kId1, false));
+  EXPECT_CALL(observer, OnNotificationRemoved(kId3, false))
+      .WillOnce([this](const std::string&, bool by_user) {
+        message_center()->RemoveNotification(kId2, by_user);
+      });
+  EXPECT_CALL(observer, OnNotificationRemoved(kId2, false));
+
+  message_center()->DisableNotification(kId1);
+
+  EXPECT_TRUE(disable_called);
+  EXPECT_EQ(1u, message_center()->NotificationCount());
+  EXPECT_FALSE(message_center()->FindNotificationById(kId1));
+  EXPECT_FALSE(message_center()->FindNotificationById(kId2));
+  EXPECT_FALSE(message_center()->FindNotificationById(kId3));
+  EXPECT_TRUE(message_center()->FindVisibleNotificationById(kOtherId));
+}
+
+TEST_F(MessageCenterImplTest,
+       RemoveNotificationRefreshesVisibleNotificationsBeforeClose) {
+  // Initialized opposite to expected so the test fails if `Close()` never runs.
+  bool saw_removed_in_visible = true;
+  bool saw_remaining_in_visible = false;
+  AddSimpleNotification(
+      "id1", kDefaultAppId,
+      base::MakeRefCounted<ReentrantDelegate>(base::BindLambdaForTesting([&] {
+        const NotificationList::Notifications& visible =
+            message_center()->GetVisibleNotifications();
+        saw_removed_in_visible = NotificationsContain(visible, "id1");
+        saw_remaining_in_visible = NotificationsContain(visible, "id2");
+      })));
+  AddSimpleNotification("id2");
+
+  message_center()->RemoveNotification("id1", /*by_user=*/true);
+
+  EXPECT_FALSE(saw_removed_in_visible);
+  EXPECT_TRUE(saw_remaining_in_visible);
+  EXPECT_FALSE(message_center()->FindNotificationById("id1"));
+  EXPECT_TRUE(message_center()->FindVisibleNotificationById("id2"));
+}
+
+TEST_F(MessageCenterImplTest, RemoveAllNotificationsReentrantlyRemovesSibling) {
+  // Verify that the pre-`Close()` `visible_notifications_` refresh still
+  // respects active blockers.
+  NotifierId allowed_notifier(NotifierType::APPLICATION, kDefaultAppId);
+  NearTotalNotificationBlocker blocker(message_center(), allowed_notifier);
+  blocker.Init();
+  blocker.SetNotificationsEnabled(false);
+
+  auto delegate1 = base::MakeRefCounted<TestDelegate>();
+  AddSimpleNotification("id1", kDefaultAppId, delegate1);
+
+  // Initialized opposite to expected so the test fails if `Close()` never runs.
+  bool saw_id2_visible_in_close = true;
+  bool saw_id1_visible_in_close = false;
+  AddSimpleNotification(
+      "id2", kDefaultAppId,
+      base::MakeRefCounted<ReentrantDelegate>(base::BindLambdaForTesting([&] {
+        const NotificationList::Notifications& visible =
+            message_center()->GetVisibleNotifications();
+        saw_id2_visible_in_close = NotificationsContain(visible, "id2");
+        saw_id1_visible_in_close = NotificationsContain(visible, "id1");
+        message_center()->RemoveNotification("id1", /*by_user=*/false);
+      })));
+  AddSimpleNotification("blocked", "app2");
+
+  // Verify `id1` is notified as removed once (by the re-entrant removal, not a
+  // second time by `RemoveAllNotifications()`) and `id2` once by the user.
+  testing::NiceMock<MockMessageCenterObserver> observer(message_center());
+  EXPECT_CALL(observer, OnNotificationRemoved("id1", /*by_user=*/false))
+      .Times(1);
+  EXPECT_CALL(observer, OnNotificationRemoved("id2", /*by_user=*/true))
+      .Times(1);
+
+  message_center()->RemoveAllNotifications(
+      /*by_user=*/true, MessageCenter::RemoveType::NON_PINNED);
+
+  EXPECT_FALSE(saw_id2_visible_in_close);
+  EXPECT_TRUE(saw_id1_visible_in_close);
+  // Verify `id1` was closed once by the re-entrant removal and not closed a
+  // second time by the `RemoveAllNotifications()` loop.
+  EXPECT_EQ("Close_programmatically_", delegate1->log());
+  EXPECT_EQ(0u, message_center()->NotificationCount());
+  EXPECT_FALSE(message_center()->FindNotificationById("id1"));
+  EXPECT_FALSE(message_center()->FindNotificationById("id2"));
+  blocker.SetNotificationsEnabled(true);
+  EXPECT_TRUE(message_center()->FindVisibleNotificationById("blocked"));
+}
+
+TEST_F(MessageCenterImplTest, SetVisibilityReentrantlyRemovesPopup) {
+  AddSimpleNotification("id1");
+  AddSimpleNotification("id2");
+
+  // Re-arm popups cleared by `SetNotificationsShown()` so `SetVisibility()`
+  // enters its `GetPopupNotifications()` loop, then remove `id1` mid-loop.
+  testing::NiceMock<MockMessageCenterObserver> observer(message_center());
+  EXPECT_CALL(observer, OnNotificationUpdated(testing::_))
+      .Times(testing::AnyNumber());
+  EXPECT_CALL(observer, OnNotificationUpdated("id1"))
+      .WillOnce([this] {
+        message_center()->ResetSinglePopup("id1");
+        message_center()->ResetSinglePopup("id2");
+      })
+      .WillRepeatedly(testing::Return());
+  EXPECT_CALL(observer, OnNotificationPopupShown("id2", false))
+      .WillOnce([this] {
+        message_center()->RemoveNotification("id1", /*by_user=*/false);
+      });
+
+  message_center()->SetVisibility(VISIBILITY_MESSAGE_CENTER);
+
+  EXPECT_FALSE(message_center()->FindNotificationById("id1"));
+  EXPECT_TRUE(message_center()->FindVisibleNotificationById("id2"));
+}
+
+TEST_F(MessageCenterImplTest, ClickOnNotificationWithAliasedId) {
+  static constexpr char kId[] = "aliased_click_notification_identifier_001";
+  // Force the synchronous `ClickOnNotificationUnlocked()` path so the aliased
+  // `id` reference is forwarded instead of copied by `BindOnce`.
+  lock_screen_controller()->set_is_notification_allowed_on_lock_screen(true);
+  AddSimpleNotification(kId, kDefaultAppId,
+                        base::MakeRefCounted<HandleNotificationClickDelegate>(
+                            base::BindLambdaForTesting([this] {
+                              message_center()->RemoveNotification(
+                                  kId, /*by_user=*/false);
+                            })));
+  AddSimpleNotification("other");
+
+  Notification* existing = message_center()->FindNotificationById(kId);
+  ASSERT_TRUE(existing);
+  message_center()->ClickOnNotification(existing->id());
+
+  EXPECT_FALSE(message_center()->FindNotificationById(kId));
+  EXPECT_TRUE(message_center()->FindVisibleNotificationById("other"));
+}
+
+TEST_F(MessageCenterImplTest, MarkSinglePopupAsShownWithAliasedId) {
+  static constexpr char kId[] = "aliased_popup_notification_identifier_001";
+  AddSimpleNotification(kId);
+  Notification* existing = message_center()->FindNotificationById(kId);
+  ASSERT_TRUE(existing);
+
+  testing::NiceMock<MockMessageCenterObserver> observer(message_center());
+  EXPECT_CALL(observer, OnNotificationUpdated(kId)).WillOnce([this] {
+    message_center()->RemoveNotification(kId, /*by_user=*/false);
+  });
+  EXPECT_CALL(observer, OnNotificationPopupShown(kId, false));
+
+  message_center()->MarkSinglePopupAsShown(existing->id(), false);
+
+  EXPECT_FALSE(message_center()->FindNotificationById(kId));
+}
+
+TEST_F(MessageCenterImplTest, ClickOnSettingsButtonKeepsDelegateAlive) {
+  RichNotificationData settings_data;
+  settings_data.settings_button_handler = SettingsButtonHandler::DELEGATE;
+  AddSimpleNotification("settings_id", kDefaultAppId,
+                        base::MakeRefCounted<ReentrantDelegate>(
+                            base::BindLambdaForTesting([this] {
+                              message_center()->RemoveNotification(
+                                  "settings_id", /*by_user=*/false);
+                            })),
+                        settings_data);
+
+  message_center()->ClickOnSettingsButton("settings_id");
+
+  EXPECT_FALSE(message_center()->FindNotificationById("settings_id"));
+}
+
+TEST_F(MessageCenterImplTest, ClickOnSnoozeButtonKeepsDelegateAlive) {
+  AddSimpleNotification("snooze_id", kDefaultAppId,
+                        base::MakeRefCounted<ReentrantDelegate>(
+                            base::BindLambdaForTesting([this] {
+                              message_center()->RemoveNotification(
+                                  "snooze_id", /*by_user=*/false);
+                            })));
+
+  message_center()->ClickOnSnoozeButton("snooze_id");
+
+  EXPECT_FALSE(message_center()->FindNotificationById("snooze_id"));
 }
 
 }  // namespace internal

@@ -172,7 +172,11 @@ void NotificationList::UpdateNotificationMessage(
 }
 
 void NotificationList::RemoveNotification(const std::string& id) {
-  EraseNotification(GetNotification(id));
+  auto iter = GetNotification(id);
+  if (iter == notifications_.end()) {
+    return;
+  }
+  EraseNotification(iter);
 }
 
 NotificationList::Notifications NotificationList::GetNotifications() const {
