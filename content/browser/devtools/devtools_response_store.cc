@@ -100,6 +100,32 @@ void DevToolsResponseStore::AddUrlAlias(std::string_view request_id,
   url_aliases_.Put(std::move(key), target_digest);
 }
 
+void DevToolsResponseStore::Remove(std::string_view request_id,
+                                   const GURL& url) {
+  if (!IsValidKey(request_id, url)) {
+    return;
+  }
+  Key key(std::string(request_id), DigestUrlWithoutRef(url));
+  if (auto it = records_.Peek(key); it != records_.end()) {
+    records_.Erase(it);
+  }
+  if (!url_aliases_.empty()) {
+    for (auto it = url_aliases_.begin(); it != url_aliases_.end();) {
+      if (it->first == key ||
+          (it->first.first == request_id && it->second == key.second)) {
+        it = url_aliases_.Erase(it);
+      } else {
+        ++it;
+      }
+    }
+  }
+  if (!missed_lookups_.empty()) {
+    if (auto it = missed_lookups_.Peek(key); it != missed_lookups_.end()) {
+      missed_lookups_.Erase(it);
+    }
+  }
+}
+
 const DevToolsResponseStore::Record* DevToolsResponseStore::Find(
     std::string_view request_id,
     const GURL& url) {

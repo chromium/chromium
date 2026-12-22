@@ -115,6 +115,12 @@ class CONTENT_EXPORT DevToolsResponseStore {
                    const GURL& alias_url,
                    const GURL& target_url);
 
+  // Removes any stored record, URL alias, and missed-lookup entry for
+  // `(request_id, url)`. Used when a browser-side Fetch.fulfillRequest
+  // replaces a network response so the synthetic response does not inherit
+  // the replaced load's metadata.
+  void Remove(std::string_view request_id, const GURL& url);
+
   // Returns the record of the response of `request_id` from `url`, or null
   // when the store has none. The comparison ignores the fragment of the URL.
   // Returns null when Add() does not keep a record for `request_id` and

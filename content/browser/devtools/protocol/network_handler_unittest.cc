@@ -2226,5 +2226,97 @@ TEST_F(NetworkHandlerRendererReportTest,
   EXPECT_FALSE(sw_result->contains("protocol"));
 }
 
+// Removing a response record (as Fetch.fulfillRequest does at the response
+// stage) prevents the synthetic response from inheriting the replaced load's
+// connection and security metadata.
+TEST_F(NetworkHandlerRendererReportTest,
+       RemoveResponseRecordDropsReplacedNetworkMetadata) {
+  const GURL url("https://a.test/fulfilled");
+  AddRecord("req-fulfill", url.spec(), *MakeRecord());
+  NetworkHandler::RemoveResponseRecord(main_test_rfh()->GetProcess()->GetID(),
+                                       "req-fulfill", url);
+
+  Report(MakeResponseReceived("req-fulfill", MakeRendererResponse(url.spec())));
+  base::DictValue event = TakeOneEvent();
+  const base::DictValue* result = event.FindDictByDottedPath("params.response");
+  ASSERT_TRUE(result);
+  EXPECT_EQ("unknown", result->FindStr("securityState"));
+  EXPECT_FALSE(result->contains("securityDetails"));
+  EXPECT_FALSE(result->contains("remoteIPAddress"));
+  EXPECT_FALSE(result->contains("remotePort"));
+  EXPECT_FALSE(result->contains("protocol"));
+}
+
+// In a service worker static routing race, fetch-event and cache winners skip
+// response record lookup so they do not inherit a losing network load's
+// metadata, while a network winner still uses its record.
+TEST_F(NetworkHandlerRendererReportTest,
+       ServiceWorkerStaticRoutingRaceSkipsLookupWhenNonNetworkWins) {
+  const GURL url("https://a.test/sw-race");
+  AddRecord("req-race", url.spec(), *MakeRecord());
+
+  auto make_routed_response =
+      [&](network::mojom::ServiceWorkerRouterSourceType actual_source) {
+        auto response = MakeRendererResponse(url.spec());
+        response->service_worker_response_source =
+            network::mojom::FetchResponseSource::kUnspecified;
+        response->service_worker_router_info =
+            network::mojom::ServiceWorkerRouterInfo::New();
+        response->service_worker_router_info->matched_source_type = network::
+            mojom::ServiceWorkerRouterSourceType::kRaceNetworkAndFetchEvent;
+        response->service_worker_router_info->actual_source_type =
+            actual_source;
+        return response;
+      };
+
+  // Fetch handler wins: skips the losing network record.
+  Report(MakeResponseReceived(
+      "req-race",
+      make_routed_response(
+          network::mojom::ServiceWorkerRouterSourceType::kFetchEvent)));
+  {
+    base::DictValue event = TakeOneEvent();
+    const base::DictValue* result =
+        event.FindDictByDottedPath("params.response");
+    ASSERT_TRUE(result);
+    EXPECT_EQ("unknown", result->FindStr("securityState"));
+    EXPECT_FALSE(result->contains("securityDetails"));
+    EXPECT_FALSE(result->contains("remoteIPAddress"));
+    EXPECT_FALSE(result->contains("protocol"));
+  }
+
+  // Cache wins: skips the losing network record.
+  Report(MakeResponseReceived(
+      "req-race", make_routed_response(
+                      network::mojom::ServiceWorkerRouterSourceType::kCache)));
+  {
+    base::DictValue event = TakeOneEvent();
+    const base::DictValue* result =
+        event.FindDictByDottedPath("params.response");
+    ASSERT_TRUE(result);
+    EXPECT_EQ("unknown", result->FindStr("securityState"));
+    EXPECT_FALSE(result->contains("securityDetails"));
+    EXPECT_FALSE(result->contains("remoteIPAddress"));
+    EXPECT_FALSE(result->contains("protocol"));
+  }
+
+  // Network wins: keeps full connection and security metadata from the record.
+  Report(MakeResponseReceived(
+      "req-race",
+      make_routed_response(
+          network::mojom::ServiceWorkerRouterSourceType::kNetwork)));
+  {
+    base::DictValue event = TakeOneEvent();
+    const base::DictValue* result =
+        event.FindDictByDottedPath("params.response");
+    ASSERT_TRUE(result);
+    EXPECT_EQ("secure", result->FindStr("securityState"));
+    EXPECT_TRUE(result->FindDict("securityDetails"));
+    EXPECT_EQ("1.2.3.4", result->FindStr("remoteIPAddress"));
+    EXPECT_EQ(443, result->FindInt("remotePort"));
+    EXPECT_EQ("h2", result->FindStr("protocol"));
+  }
+}
+
 }  // namespace
 }  // namespace content::protocol

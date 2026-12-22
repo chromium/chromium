@@ -1738,6 +1738,18 @@ Response InterceptionJob::ProcessResponseOverride(
     size_t response_body_offset) {
   CancelRequest();
 
+  // If a network response was already recorded for this request (for example
+  // Fetch.fulfillRequest at the response stage), remove it from the response
+  // store so the synthetic response does not inherit the replaced load's
+  // connection and security metadata.
+  const network::ResourceRequest& request = create_loader_params_->request;
+  if (global_req_id_.child_id && !global_req_id_.child_id.is_browser() &&
+      request.devtools_request_id.has_value()) {
+    protocol::NetworkHandler::RemoveResponseRecord(
+        ToChildProcessId(global_req_id_.child_id.renderer_process_id()),
+        *request.devtools_request_id, request.url);
+  }
+
   CHECK_LE(response_body_offset, body ? body->size() : 0,
            base::NotFatalUntil::M159);
   size_t body_size = body ? body->size() - response_body_offset : 0;

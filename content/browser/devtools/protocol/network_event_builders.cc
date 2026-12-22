@@ -1009,6 +1009,17 @@ const DevToolsResponseStore::Record* FindResponseRecord(
     DevToolsResponseStore* fallback_response_records,
     const std::string& request_id,
     const blink::mojom::DevToolsRendererResponse& response) {
+  // In a service worker static routing race, a losing racing network load may
+  // have recorded connection and security metadata under this request ID. Skip
+  // lookup when the fetch handler or cache supplied the winning response.
+  if (response.service_worker_router_info &&
+      response.service_worker_router_info->actual_source_type &&
+      (*response.service_worker_router_info->actual_source_type ==
+           network::mojom::ServiceWorkerRouterSourceType::kFetchEvent ||
+       *response.service_worker_router_info->actual_source_type ==
+           network::mojom::ServiceWorkerRouterSourceType::kCache)) {
+    return nullptr;
+  }
   // When the memory cache served the response, use the record of the request
   // that loaded it. Skip UMA recording because memory cache hits do not start
   // a network-service load and cannot race on DevToolsResponseRecordSink.

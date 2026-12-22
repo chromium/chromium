@@ -331,4 +331,28 @@ TEST(DevToolsResponseStoreTest, UrlAliasAndRecordClearStaleEntriesOnWrite) {
   EXPECT_EQ("h3", found->protocol);
 }
 
+TEST(DevToolsResponseStoreTest, RemoveErasesRecordAliasAndMissedLookup) {
+  DevToolsResponseStore store;
+  store.Add("1", GURL("https://a.test/1#frag"), MakeRecord());
+  store.AddUrlAlias("1", GURL("https://a.test/orig"), GURL("https://a.test/1"));
+  store.RecordMissedLookup("1", GURL("https://a.test/1"));
+
+  store.Remove("1", GURL("https://a.test/1"));
+  EXPECT_EQ(0u, store.size());
+  EXPECT_FALSE(store.Find("1", GURL("https://a.test/1")));
+  EXPECT_FALSE(store.Find("1", GURL("https://a.test/orig")));
+  // Missed-lookup entry was also removed, and the alias pointing to the
+  // removed target URL was erased so a later load of the target URL does not
+  // match the old alias.
+  EXPECT_FALSE(store.Add("1", GURL("https://a.test/1"), MakeRecord()));
+  EXPECT_FALSE(store.Find("1", GURL("https://a.test/orig")));
+
+  // Removing an alias source URL clears the alias itself.
+  store.AddUrlAlias("1", GURL("https://a.test/orig2"),
+                    GURL("https://a.test/1"));
+  store.Remove("1", GURL("https://a.test/orig2"));
+  EXPECT_FALSE(store.Find("1", GURL("https://a.test/orig2")));
+  EXPECT_TRUE(store.Find("1", GURL("https://a.test/1")));
+}
+
 }  // namespace content

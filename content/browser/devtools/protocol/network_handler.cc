@@ -1424,6 +1424,15 @@ class DevToolsResponseRecordRegistry
     }
   }
 
+  void RemoveResponseRecord(ChildProcessId process_id,
+                            const std::string& request_id,
+                            const GURL& url) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (auto* store = GetStore(process_id)) {
+      store->Remove(request_id, url);
+    }
+  }
+
   // network::mojom::DevToolsResponseRecordSink:
   void OnResponseRecord(
       network::RendererProcessId process_id,
@@ -1759,6 +1768,14 @@ void NetworkHandler::RecordUrlOverride(ChildProcessId process_id,
                                        const GURL& overridden_url) {
   DevToolsResponseRecordRegistry::GetInstance().AddUrlOverride(
       process_id, request_id, original_url, overridden_url);
+}
+
+// static
+void NetworkHandler::RemoveResponseRecord(ChildProcessId process_id,
+                                          const std::string& request_id,
+                                          const GURL& url) {
+  DevToolsResponseRecordRegistry::GetInstance().RemoveResponseRecord(
+      process_id, request_id, url);
 }
 
 // static

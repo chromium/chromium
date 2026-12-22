@@ -9,10 +9,10 @@ protocol: undefined
 responseStatusCode of the paused request: undefined
 --- fulfilled at the response stage (after the network load)
 status: 200, mimeType: text/plain
-securityState: secure
-has securityDetails: true
-remoteIPAddress: 127.0.0.1
-remotePort: 8443
-protocol: http/1.1
+securityState: unknown
+has securityDetails: false
+remoteIPAddress: undefined
+remotePort: undefined
+protocol: undefined
 responseStatusCode of the paused request: 200
 

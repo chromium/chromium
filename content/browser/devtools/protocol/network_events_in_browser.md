@@ -331,10 +331,10 @@ connection values.
 | Service worker `respondWith()` response | Only `protocol` present | All fields omitted | [Follow-up](#follow-ups) (`protocol` fallback) |
 | Service worker static routing race that the network wins | All fields present | All fields present | Keep |
 | Service worker static routing race that the fetch handler wins, network response not yet received | Only `protocol` present | All fields omitted | [Follow-up](#follow-ups) (`protocol` fallback) |
-| Service worker static routing race that the fetch handler or the cache wins, after the Network Record of the network load arrived † | Only `protocol` present | All fields present (copied from the network load that lost) | [Condition 2](#conditions-for-default-on) (must fix) |
+| Service worker static routing race that the fetch handler or the cache wins, after the Network Record of the network load arrived | Only `protocol` present | All fields omitted | [Follow-up](#follow-ups) (`protocol` fallback) |
 | `Fetch.fulfillRequest` at the request stage | Only `protocol` present | All fields omitted | [Follow-up](#follow-ups) (`protocol` fallback) |
-| `Fetch.fulfillRequest` at the response stage | Only `protocol` present | All fields present (copied from the replaced network response) | [Condition 2](#conditions-for-default-on) (must fix) |
-| Request whose URL a `Fetch` client changed (`Fetch.continueRequest`) | All fields present | All fields omitted | [Condition 2](#conditions-for-default-on) (must fix) |
+| `Fetch.fulfillRequest` at the response stage | Only `protocol` present | All fields omitted | [Follow-up](#follow-ups) (`protocol` fallback) |
+| Request whose URL a `Fetch` client changed (`Fetch.continueRequest`) | All fields present | All fields present | Keep |
 | Response created by a non-`Fetch` browser-side proxy without a network load † | Fields set by the proxy | All fields omitted | Accepted |
 | Response from the `NetworkContext` prefetch cache † | Fields of the stored response | All fields omitted | Accepted |
 | Hit in the renderer-accessible HTTP cache (`kRendererAccessibleHttpCache`) † | Fields of the stored response | All fields omitted | Accepted |
@@ -346,11 +346,6 @@ Rows marked † come from reading the code and have no test.
 
 Notes on the rows marked †:
 
-*   **Static routing race, wrong metadata:** This needs the Network Record
-    of the losing load to arrive before the Renderer Report of the winning
-    response. The renderer cancels the losing load, so the time window is
-    small, and a test cannot make it reliably. The "Today" value is the
-    value of the tested fetch handler row.
 *   **`NetworkContext` prefetch cache:** `NetworkContext::Prefetch()` loads
     the response with `kBrowserProcessId` and without a DevTools request ID.
     The cache then serves the response without a new `URLLoader`. This is
@@ -418,14 +413,19 @@ One more case is not verified:
     and the wait that it makes possible. After that, a Renderer Report that
     arrives before its Network Record does not lose network-service
     metadata.
-2.  **Metadata of the wrong load:** An event must not get the
-    network-service metadata of a load that did not supply its response. The
-    known cases are `Fetch.fulfillRequest` at the response stage, and a
-    service worker static routing race that the fetch handler or the cache
-    wins. The sequence number fixes these cases. Also,
-    `Fetch.continueRequest` with a changed URL must keep the metadata of the
-    loaded response. The sequence number does not fix that case, because the
-    URL check stays.
+2.  **Metadata of the wrong load (done):** `InterceptionJob::ProcessResponseOverride()`
+    removes the replaced load's record when `Fetch.fulfillRequest` fulfills a
+    response. Because `DevToolsResponseRecordSink::OnResponseRecord` and
+    `URLLoaderClient::OnReceiveResponse` use separate Mojo pipes, a late
+    `OnResponseRecord` that arrives after `RemoveResponseRecord()` can still
+    re-insert the replaced record or log a false-positive `LateRecordArrived`
+    sample; the DevTools client round-trip makes this race unlikely, and
+    Condition 1's sequence number closes it completely if needed.
+    `FindResponseRecord()` skips lookup when a service worker static routing
+    rule reports `actual_source_type` of `fetch-event` or `cache`.
+    `Fetch.continueRequest` with a changed URL records a URL alias in
+    `DevToolsResponseStore` so the response keeps the loaded response's
+    metadata.
 3.  **Request ID check (not needed):** `DevToolsResponseRecordRegistry`
     partitions Network Records by browser-controlled `ChildProcessId`, and
     `worker_main_script_records_` requires `request_id` to match
@@ -446,7 +446,8 @@ One more case is not verified:
 
 ### Sequence number of a Network Record
 
-This mechanism is not in this change. Conditions 1 and 2 require it.
+This mechanism is not in this change. Condition 1 requires it (and it would
+also close the unlikely cross-pipe race on `Fetch.fulfillRequest`).
 
 *   **Number:** The network service gives each Network Record a sequence
     number. The numbers increase on the one record pipe, and 0 means "no

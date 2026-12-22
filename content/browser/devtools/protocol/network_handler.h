@@ -318,6 +318,13 @@ class NetworkHandler : public DevToolsDomainHandler,
                                                const GURL& original_url,
                                                const GURL& overridden_url);
 
+  // Removes any stored response record for `(process_id, request_id, url)`.
+  // Called when Fetch.fulfillRequest replaces a network response so the
+  // synthetic response does not inherit the replaced load's metadata.
+  CONTENT_EXPORT static void RemoveResponseRecord(ChildProcessId process_id,
+                                                  const std::string& request_id,
+                                                  const GURL& url);
+
   // Handles `record` as a record that the network service sent for the
   // response of `request_id` from `url` to the renderer process `process_id`.
   CONTENT_EXPORT static void OnResponseRecordForTesting(
