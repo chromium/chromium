@@ -194,6 +194,27 @@ source_set("utils") {
   ]
 }
 
+source_set("page_context_eligibility_utils") {
+  sources = [
+    "page_context_eligibility_utils.h",
+    "page_context_eligibility_utils.mm",
+  ]
+  public_deps = [
+    "//base",
+    "//url",
+  ]
+  deps = [
+    ":page_context_extractor_feature",
+    "//components/signin/public/base",
+    "//components/signin/public/identity_manager",
+    "//ios/chrome/browser/shared/model/profile",
+    "//ios/chrome/browser/signin/model",
+    "//ios/public/provider/chrome/browser/intelligence/proto_wrappers:proto_wrappers_api",
+    "//ios/web/public",
+    "//ios/web/public/js_messaging",
+  ]
+}
+
 source_set("page_context_wrapper_test_utils") {
   testonly = true
   sources = [
@@ -229,6 +250,7 @@ source_set("unit_tests") {
     "dom_node_ids_js_unittest.mm",
     "frame_grafter_unittest.mm",
     "ios_smart_tab_grouping_request_wrapper_unittest.mm",
+    "page_context_eligibility_utils_unittest.mm",
     "page_context_extractor_java_script_feature_unittest.mm",
     "page_context_utils_unittest.mm",
     "page_context_wrapper_config_unittest.mm",
@@ -240,6 +262,7 @@ source_set("unit_tests") {
     ":dom_node_ids_test_ts",
     ":ios_smart_tab_grouping_proto_wrapper",
     ":metrics_constants",
+    ":page_context_eligibility_utils",
     ":page_context_extractor_feature",
     ":page_context_metrics",
     ":page_context_wrapper_test_feature",
