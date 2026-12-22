@@ -11,6 +11,7 @@
 #import "components/autofill/ios/browser/test_autofill_client_ios.h"
 #import "components/autofill/ios/form_util/form_activity_params.h"
 #import "ios/chrome/browser/autofill/model/bottom_sheet/autofill_bottom_sheet_java_script_feature.h"
+#import "ios/chrome/browser/autofill/model/form_suggestion_tab_helper.h"
 #import "ios/chrome/browser/autofill/scan_save_and_fill/ui/payments_scan_save_and_fill_offer_bottom_sheet_delegate.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
@@ -19,6 +20,7 @@
 #import "ios/chrome/browser/shared/public/commands/command_dispatcher.h"
 #import "ios/chrome/browser/tabs/model/tab_helper_util.h"
 #import "ios/chrome/test/scoped_key_window.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
 #import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/web_state.h"
@@ -40,10 +42,13 @@ class PaymentsScanSaveAndFillOfferBottomSheetCoordinatorTest
 
     auto fake_web_state = std::make_unique<web::FakeWebState>();
     fake_web_state->SetBrowserState(profile_.get());
+    auto frames_manager = std::make_unique<web::FakeWebFramesManager>();
+    frames_manager->AddWebFrame(web::FakeWebFrame::CreateMainWebFrame());
     fake_web_state->SetWebFramesManager(
         AutofillBottomSheetJavaScriptFeature::GetInstance()
             ->GetSupportedContentWorld(),
-        std::make_unique<web::FakeWebFramesManager>());
+        std::move(frames_manager));
+    FormSuggestionTabHelper::CreateForWebState(fake_web_state.get(), @[]);
     int web_state_index =
         browser_->GetWebStateList()->InsertWebState(std::move(fake_web_state));
     browser_->GetWebStateList()->ActivateWebStateAt(web_state_index);
@@ -60,6 +65,7 @@ class PaymentsScanSaveAndFillOfferBottomSheetCoordinatorTest
     [scoped_key_window_.Get() setRootViewController:base_view_controller_];
 
     autofill::FormActivityParams formActivityParams;
+    formActivityParams.frame_id = web::kMainFakeFrameId;
     coordinator_ = [[PaymentsScanSaveAndFillOfferBottomSheetCoordinator alloc]
         initWithBaseViewController:base_view_controller_
                            browser:browser_.get()

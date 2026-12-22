@@ -27,12 +27,16 @@
 #import "components/autofill/core/common/signatures.h"
 #import "components/autofill/core/common/unique_ids.h"
 #import "components/autofill/ios/common/features.h"
+#import "components/autofill/ios/common/javascript_feature_util.h"
 #import "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
 #import "components/safe_browsing/ios/browser/safe_browsing_url_allow_list.h"
+#import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/navigation/navigation_item.h"
 #import "ios/web/public/security/security_style.h"
 #import "ios/web/public/security/ssl_status.h"
 #import "ios/web/public/test/fakes/fake_navigation_manager.h"
+#import "ios/web/public/test/fakes/fake_web_frame.h"
+#import "ios/web/public/test/fakes/fake_web_frames_manager.h"
 #import "ios/web/public/test/fakes/fake_web_state.h"
 #import "net/cert/cert_status_flags.h"
 #import "net/cert/x509_certificate.h"
@@ -586,6 +590,86 @@ TEST_F(IsContextSecureForWebStateTest, UsesCommittedItemOverVisibleItem) {
 TEST_F(IsContextSecureForWebStateTest, MissingNavigationManagerReturnsFalse) {
   const web::FakeWebState web_state_without_nav_manager;
   EXPECT_FALSE(IsContextSecureForWebState(&web_state_without_nav_manager));
+}
+
+// `FakeWebState` subclass that lets tests simulate `IsBeingDestroyed()` and
+// asserts `GetWebFramesManager()` is not queried while crashed or destroying.
+class GuardedFakeWebState : public web::FakeWebState {
+ public:
+  bool IsBeingDestroyed() const override { return is_being_destroyed_; }
+
+  web::WebFramesManager* GetWebFramesManager(web::ContentWorld world) override {
+    EXPECT_FALSE(is_being_destroyed_);
+    EXPECT_FALSE(IsCrashed());
+    return web::FakeWebState::GetWebFramesManager(world);
+  }
+
+  void set_is_being_destroyed(bool is_being_destroyed) {
+    is_being_destroyed_ = is_being_destroyed;
+  }
+
+ private:
+  bool is_being_destroyed_ = false;
+};
+
+// Tests that `GetWebFramesManagerForAutofillFrame()` handles null `WebState`,
+// empty frame IDs, wrong content worlds, and missing vs. live frames.
+TEST_F(AutofillUtilTest, GetWebFramesManagerForAutofillFrame) {
+  EXPECT_EQ(nullptr, GetWebFramesManagerForAutofillFrame(
+                         nullptr, web::kMainFakeFrameId));
+
+  web::FakeWebState web_state;
+  const web::ContentWorld autofill_world =
+      ContentWorldForAutofillJavascriptFeatures();
+  const web::ContentWorld other_world =
+      autofill_world == web::ContentWorld::kIsolatedWorld
+          ? web::ContentWorld::kPageContentWorld
+          : web::ContentWorld::kIsolatedWorld;
+
+  // Frame exists only in a non-Autofill content world and Autofill has no
+  // `WebFramesManager`.
+  auto other_manager = std::make_unique<web::FakeWebFramesManager>();
+  other_manager->AddWebFrame(web::FakeWebFrame::CreateMainWebFrame());
+  other_manager->AddWebFrame(web::FakeWebFrame::CreateChildWebFrame());
+  web_state.SetWebFramesManager(other_world, std::move(other_manager));
+  EXPECT_EQ(nullptr, GetWebFramesManagerForAutofillFrame(
+                         &web_state, web::kMainFakeFrameId));
+
+  // Install Autofill's `WebFramesManager` with only the main frame.
+  auto autofill_manager = std::make_unique<web::FakeWebFramesManager>();
+  web::FakeWebFramesManager* autofill_manager_ptr = autofill_manager.get();
+  autofill_manager->AddWebFrame(web::FakeWebFrame::CreateMainWebFrame());
+  web_state.SetWebFramesManager(autofill_world, std::move(autofill_manager));
+
+  EXPECT_EQ(nullptr, GetWebFramesManagerForAutofillFrame(&web_state, ""));
+  // Missing from Autofill's world even though present in `other_world`.
+  EXPECT_EQ(nullptr, GetWebFramesManagerForAutofillFrame(
+                         &web_state, web::kChildFakeFrameId));
+  EXPECT_EQ(autofill_manager_ptr, GetWebFramesManagerForAutofillFrame(
+                                      &web_state, web::kMainFakeFrameId));
+}
+
+// Tests that `GetWebFramesManagerForAutofillFrame()` returns `nullptr` without
+// querying `GetWebFramesManager()` when `WebState` is crashed or destroying.
+TEST_F(AutofillUtilTest,
+       GetWebFramesManagerForAutofillFrameSkipsCrashedOrDestroyingWebState) {
+  GuardedFakeWebState web_state;
+  auto autofill_manager = std::make_unique<web::FakeWebFramesManager>();
+  web::FakeWebFramesManager* autofill_manager_ptr = autofill_manager.get();
+  autofill_manager->AddWebFrame(web::FakeWebFrame::CreateMainWebFrame());
+  web_state.SetWebFramesManager(ContentWorldForAutofillJavascriptFeatures(),
+                                std::move(autofill_manager));
+
+  web_state.SetIsCrashed(true);
+  EXPECT_EQ(nullptr, GetWebFramesManagerForAutofillFrame(
+                         &web_state, web::kMainFakeFrameId));
+  web_state.SetIsCrashed(false);
+  EXPECT_EQ(autofill_manager_ptr, GetWebFramesManagerForAutofillFrame(
+                                      &web_state, web::kMainFakeFrameId));
+
+  web_state.set_is_being_destroyed(true);
+  EXPECT_EQ(nullptr, GetWebFramesManagerForAutofillFrame(
+                         &web_state, web::kMainFakeFrameId));
 }
 
 }  // namespace

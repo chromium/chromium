@@ -570,6 +570,21 @@ web::WebFramesManager* GetWebFramesManagerForAutofill(
       ContentWorldForAutofillJavascriptFeatures());
 }
 
+web::WebFramesManager* GetWebFramesManagerForAutofillFrame(
+    web::WebState* web_state,
+    const std::string& frame_id) {
+  if (!web_state || web_state->IsBeingDestroyed() || web_state->IsCrashed() ||
+      frame_id.empty()) {
+    return nullptr;
+  }
+  web::WebFramesManager* frames_manager =
+      GetWebFramesManagerForAutofill(web_state);
+  if (!frames_manager || !frames_manager->GetFrameWithId(frame_id)) {
+    return nullptr;
+  }
+  return frames_manager;
+}
+
 std::vector<FrameTokenWithPredecessor> ExtractChildFramesForTest(  // IN-TEST
     const base::DictValue& form,
     size_t num_fields) {

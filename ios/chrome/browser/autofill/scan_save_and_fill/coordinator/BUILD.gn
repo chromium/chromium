@@ -13,6 +13,7 @@ source_set("coordinator") {
     "//base",
     "//components/autofill/core/browser",
     "//components/autofill/ios/browser",
+    "//components/autofill/ios/browser:util",
     "//components/autofill/ios/form_util",
     "//components/infobars/core",
     "//ios/chrome/browser/autofill/model",
@@ -23,6 +24,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/commands",
     "//ios/web/public",
+    "//ios/web/public/js_messaging",
     "//ui/base",
   ]
 }

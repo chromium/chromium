@@ -175,6 +175,14 @@ bool ExtractFillingResults(NSString* json_string,
 // works.
 web::WebFramesManager* GetWebFramesManagerForAutofill(web::WebState* web_state);
 
+// Returns the `WebFramesManager` for Autofill's content world if `web_state` is
+// non-null, neither being destroyed nor crashed, `frame_id` is non-empty, and
+// `frame_id` is currently available in that manager; otherwise returns
+// `nullptr`.
+web::WebFramesManager* GetWebFramesManagerForAutofillFrame(
+    web::WebState* web_state,
+    const std::string& frame_id);
+
 std::vector<FrameTokenWithPredecessor> ExtractChildFramesForTest(
     const base::DictValue& form,
     size_t num_fields);

@@ -10,11 +10,12 @@
 #import "base/ios/block_types.h"
 #import "ios/chrome/browser/autofill/model/form_input_suggestions_provider.h"
 
+@protocol PaymentsScanSaveAndFillOfferBottomSheetConsumer;
+@class PaymentsScanSaveAndFillOfferBottomSheetMediator;
+
 namespace autofill {
 struct FormActivityParams;
 }  // namespace autofill
-
-class WebStateList;
 
 // LINT.IfChange(ScanCardSuggestionBottomSheetExitReason)
 enum class ScanCardSuggestionBottomSheetExitReason {
@@ -32,36 +33,60 @@ namespace web {
 class WebState;
 }  // namespace web
 
-@protocol PaymentsScanSaveAndFillOfferBottomSheetConsumer;
+// Delegate for handling mediator lifecycle actions, such as requesting
+// dismissal.
+@protocol PaymentsScanSaveAndFillOfferBottomSheetMediatorDelegate <NSObject>
+
+// Called when the originating frame, document, or `WebState` context is
+// invalidated and the coordinator should dismiss the bottom sheet and tear
+// down.
+- (void)paymentsScanSaveAndFillOfferBottomSheetMediatorDidRequestDismissal:
+    (PaymentsScanSaveAndFillOfferBottomSheetMediator*)mediator;
+
+@end
 
 @interface PaymentsScanSaveAndFillOfferBottomSheetMediator : NSObject
-// Designated initializer. `webStateList` must not be nil.
+
+@property(nonatomic, weak) id<PaymentsScanSaveAndFillOfferBottomSheetConsumer>
+    consumer;
+
+// Delegate notified when the fill context is invalidated and the bottom sheet
+// should be dismissed.
+@property(nonatomic, weak)
+    id<PaymentsScanSaveAndFillOfferBottomSheetMediatorDelegate>
+        delegate;
+
+// Designated initializer.
 - (instancetype)initWithParams:(autofill::FormActivityParams)params
                       webState:(web::WebState*)webState
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;
 
-@property(nonatomic, weak) id<PaymentsScanSaveAndFillOfferBottomSheetConsumer>
-    consumer;
-
-// Performs all operations that should happen when the scan card suggestion is
-// accepted before dismissal.
+// Performs tap-time operations when the scan card suggestion is accepted
+// (such as recording selection latency). No-op if the fill context has been
+// invalidated.
 - (void)didAcceptScanCardSuggestion;
 
-// Returns a block to be executed after the bottom sheet is dismissed.
+// Returns a block to be executed after the bottom sheet is dismissed. Returns
+// nil if the fill context has been invalidated; the returned block also aborts
+// without mutating importer state or dispatching if the originating `WebState`
+// or frame is no longer available when invoked.
 - (ProceduralBlock)postDismissBlock;
 
+// Handles explicit cancellation of the scan card suggestion. No-op if the fill
+// context has been invalidated.
 - (void)didCancelScanCardSuggestion;
 
-// Disconnects the mediator.
+// Disconnects the mediator and clears all observations.
 - (void)disconnect;
 
-// Replaces the object in charge of providing suggestions.
+// Replaces the object in charge of providing suggestions. Ignored after the
+// fill context has been invalidated.
 - (void)setProvider:(id<FormInputSuggestionsProvider>)provider;
 
 // Refocuses the field that was blurred to show the bottom sheet, if deemed
-// needed.
+// needed. No-op if the fill context has been invalidated.
 - (void)refocus;
 
 // Called when the view appeared.
