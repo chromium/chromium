@@ -701,43 +701,64 @@ void ContextualCueingController::InitiateModelExecutionRequest(
     request.mutable_client_capabilities()->set_supports_personal_context(true);
   }
 
-  if (include_active_tab_script_tools && page_content_extraction_service_) {
-    std::optional<page_content_annotations::ExtractedPageContentResult>
-        extracted_result =
-            page_content_extraction_service_
-                ->GetExtractedPageContentAndEligibilityForPage(
-                    active_web_contents->GetPrimaryPage());
-    if (extracted_result && extracted_result->is_eligible_for_server_upload &&
-        extracted_result->page_content) {
-      const int max_tools = std::max(0, kMaxNumScriptTools.Get());
-      const int max_name_len = std::max(0, kMaxScriptToolNameLength.Get());
-      const int max_desc_len =
-          std::max(0, kMaxScriptToolDescriptionLength.Get());
-      if (max_tools > 0 && max_name_len > 0) {
-        for (const auto& tool : extracted_result->page_content->data
-                                    .main_frame_data()
-                                    .script_tools()) {
-          if (request.active_tab_script_tools_size() >= max_tools) {
-            break;
-          }
-          std::string_view truncated_name =
-              base::TruncateUTF8ToByteSize(tool.name(), max_name_len);
-          if (truncated_name.empty()) {
-            continue;
-          }
-          auto* out_tool = request.add_active_tab_script_tools();
-          out_tool->set_name(truncated_name);
-          if (max_desc_len > 0) {
-            std::string_view truncated_desc =
-                base::TruncateUTF8ToByteSize(tool.description(), max_desc_len);
-            if (!truncated_desc.empty()) {
-              out_tool->set_description(truncated_desc);
+  if (include_active_tab_script_tools) {
+    if (!page_content_extraction_service_) {
+      CUEING_LOG(
+          "Skipping active-tab WebMCP script tools: no page content "
+          "extraction service.");
+    } else {
+      std::optional<page_content_annotations::ExtractedPageContentResult>
+          extracted_result = page_content_extraction_service_
+                                 ->GetExtractedPageContentAndEligibilityForPage(
+                                     active_web_contents->GetPrimaryPage());
+      if (!extracted_result) {
+        CUEING_LOG(
+            "Skipping active-tab WebMCP script tools: no cached extracted "
+            "page content.");
+      } else if (!extracted_result->is_eligible_for_server_upload) {
+        CUEING_LOG(
+            "Skipping active-tab WebMCP script tools: page not eligible for "
+            "server upload.");
+      } else if (!extracted_result->page_content) {
+        CUEING_LOG(
+            "Skipping active-tab WebMCP script tools: no extracted page "
+            "content.");
+      } else {
+        const int max_tools = std::max(0, kMaxNumScriptTools.Get());
+        const int max_name_len = std::max(0, kMaxScriptToolNameLength.Get());
+        const int max_desc_len =
+            std::max(0, kMaxScriptToolDescriptionLength.Get());
+        if (max_tools > 0 && max_name_len > 0) {
+          for (const auto& tool :
+               extracted_result->page_content->data.main_frame_data()
+                   .script_tools()) {
+            if (request.active_tab_script_tools_size() >= max_tools) {
+              break;
+            }
+            std::string_view truncated_name =
+                base::TruncateUTF8ToByteSize(tool.name(), max_name_len);
+            if (truncated_name.empty()) {
+              continue;
+            }
+            auto* out_tool = request.add_active_tab_script_tools();
+            out_tool->set_name(truncated_name);
+            if (max_desc_len > 0) {
+              std::string_view truncated_desc = base::TruncateUTF8ToByteSize(
+                  tool.description(), max_desc_len);
+              if (!truncated_desc.empty()) {
+                out_tool->set_description(truncated_desc);
+              }
             }
           }
         }
       }
     }
   }
+  CUEING_LOG(base::StringPrintf(
+      "MES request: supports_personal_context=%d, "
+      "include_active_tab_script_tools=%d, active_tab_script_tools=%d.",
+      request.client_capabilities().supports_personal_context(),
+      include_active_tab_script_tools, request.active_tab_script_tools_size()));
 
   optimization_guide::proto::Tab active_tab =
       GetTabProtoFromWebContents(active_web_contents);

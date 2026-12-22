@@ -283,25 +283,66 @@ GlicCueTarget::GetMatchedUcbTargetKeys(
 
 bool GlicCueTarget::ShouldIncludeActiveTabScriptTools() const {
   content::WebContents* web_contents = tab_->GetContents();
-  return web_contents &&
-         base::FeatureList::IsEnabled(features::kGlicContextualCuesWebMcp) &&
-         base::FeatureList::IsEnabled(::features::kGlicActor) &&
-         glic_keyed_service_->HasActorPolicyChecker() &&
-         glic_keyed_service_->actor_policy_checker().GlicApiCanActOnWeb() &&
-         glic_keyed_service_->actor_policy_checker().Evaluate(
-             web_contents->GetLastCommittedURL()) !=
-             GlicActorPolicyChecker::UrlBlockReason::kExplicitlyBlocked;
+  if (!web_contents) {
+    CUEING_LOG(
+        "GlicCueTarget::ShouldIncludeActiveTabScriptTools: false (no "
+        "WebContents).");
+    return false;
+  }
+  if (!base::FeatureList::IsEnabled(features::kGlicContextualCuesWebMcp)) {
+    CUEING_LOG(
+        "GlicCueTarget::ShouldIncludeActiveTabScriptTools: false "
+        "(kGlicContextualCuesWebMcp disabled).");
+    return false;
+  }
+  if (!base::FeatureList::IsEnabled(::features::kGlicActor)) {
+    CUEING_LOG(
+        "GlicCueTarget::ShouldIncludeActiveTabScriptTools: false (kGlicActor "
+        "disabled).");
+    return false;
+  }
+  if (!glic_keyed_service_->HasActorPolicyChecker()) {
+    CUEING_LOG(
+        "GlicCueTarget::ShouldIncludeActiveTabScriptTools: false (no actor "
+        "policy checker).");
+    return false;
+  }
+  if (!glic_keyed_service_->actor_policy_checker().GlicApiCanActOnWeb()) {
+    CUEING_LOG(
+        "GlicCueTarget::ShouldIncludeActiveTabScriptTools: false "
+        "(GlicApiCanActOnWeb is false).");
+    return false;
+  }
+  if (glic_keyed_service_->actor_policy_checker().Evaluate(
+          web_contents->GetLastCommittedURL()) ==
+      GlicActorPolicyChecker::UrlBlockReason::kExplicitlyBlocked) {
+    CUEING_LOG(
+        "GlicCueTarget::ShouldIncludeActiveTabScriptTools: false (URL "
+        "explicitly blocked by actor policy).");
+    return false;
+  }
+  return true;
 }
 
 bool GlicCueTarget::SupportsPersonalContext() const {
   Profile* profile = tab_->GetProfile();
-  if (!profile || !GetGlicProviderSpec(profile).SupportsFeature(
-                      GlicFeature::kPersonalContext)) {
+  if (!profile) {
+    CUEING_LOG("GlicCueTarget::SupportsPersonalContext: false (no profile).");
+    return false;
+  }
+  if (!GetGlicProviderSpec(profile).SupportsFeature(
+          GlicFeature::kPersonalContext)) {
+    CUEING_LOG(
+        "GlicCueTarget::SupportsPersonalContext: false (provider does not "
+        "support personal context).");
     return false;
   }
   account_settings::AccountSettingService* account_setting_service =
       AccountSettingServiceFactory::GetForProfile(profile);
   if (!account_setting_service) {
+    CUEING_LOG(
+        "GlicCueTarget::SupportsPersonalContext: false (no "
+        "AccountSettingService).");
     return false;
   }
   static constexpr std::array<const account_settings::AccountSetting*, 4>
@@ -311,12 +352,18 @@ bool GlicCueTarget::SupportsPersonalContext() const {
           &account_settings::kAccountSettingContextSearch,
           &account_settings::kAccountSettingContextYoutube,
       };
-  return std::ranges::any_of(
+  const bool has_enabled_setting = std::ranges::any_of(
       kPersonalContextSettings,
       [account_setting_service](
           const account_settings::AccountSetting* setting) {
         return account_setting_service->GetBoolean(*setting).value_or(false);
       });
+  if (!has_enabled_setting) {
+    CUEING_LOG(
+        "GlicCueTarget::SupportsPersonalContext: false (no personal context "
+        "account settings enabled).");
+  }
+  return has_enabled_setting;
 }
 
 bool GlicCueTarget::IsEligible() const {

@@ -230,8 +230,11 @@ void GlicCueTabState::PostEligibilityResult(
       eligible && target && target->ShouldIncludeActiveTabScriptTools();
   const bool supports_personal_context =
       eligible && target && target->SupportsPersonalContext();
-  CUEING_LOG(base::StringPrintf("GlicCueTabState::%s: eligible=%d", source,
-                                eligible));
+  CUEING_LOG(base::StringPrintf(
+      "GlicCueTabState::%s: eligible=%d, include_active_tab_script_tools=%d, "
+      "supports_personal_context=%d",
+      source, eligible, include_active_tab_script_tools,
+      supports_personal_context));
 
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
