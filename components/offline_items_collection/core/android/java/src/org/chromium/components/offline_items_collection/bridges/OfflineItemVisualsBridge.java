@@ -10,6 +10,7 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.offline_items_collection.OfflineItemVisuals;
 
 /**
@@ -25,10 +26,11 @@ public final class OfflineItemVisualsBridge {
 
     /**
      * This is a helper method to allow C++ to create an {@link OfflineItemVisuals} object.
+     *
      * @return The newly created {@link OfflineItemVisuals} based on the input parameters.
      */
     @CalledByNative
-    private static OfflineItemVisuals createOfflineItemVisuals(Bitmap icon) {
+    private static OfflineItemVisuals createOfflineItemVisuals(@Nullable Bitmap icon) {
         OfflineItemVisuals visuals = new OfflineItemVisuals();
         visuals.icon = icon;
         return visuals;

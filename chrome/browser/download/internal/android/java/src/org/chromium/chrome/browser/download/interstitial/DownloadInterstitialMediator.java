@@ -323,7 +323,7 @@ class DownloadInterstitialMediator {
             public void onItemRemoved(ContentId id) {}
 
             @Override
-            public void onItemUpdated(OfflineItem item, UpdateDelta updateDelta) {
+            public void onItemUpdated(OfflineItem item, @Nullable UpdateDelta updateDelta) {
                 if (mModel.get(DOWNLOAD_ITEM) == null) {
                     if (item.originalUrl == null
                             || !TextUtils.equals(mDownloadUrl, item.originalUrl.getSpec())) {

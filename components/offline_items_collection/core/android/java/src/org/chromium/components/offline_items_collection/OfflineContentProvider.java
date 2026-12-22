@@ -6,6 +6,7 @@ package org.chromium.components.offline_items_collection;
 
 import org.chromium.base.Callback;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 
 import java.util.List;
 
@@ -27,7 +28,7 @@ public interface OfflineContentProvider {
         void onItemRemoved(ContentId id);
 
         /** See OfflineContentProvider::Observer::OnItemUpdated(...). */
-        void onItemUpdated(OfflineItem item, UpdateDelta updateDelta);
+        void onItemUpdated(OfflineItem item, @Nullable UpdateDelta updateDelta);
     }
 
     /** See OfflineContentProvider::OpenItem(...). */

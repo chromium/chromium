@@ -92,7 +92,7 @@ public class OfflineContentAvailabilityStatusProvider implements OfflineContentP
     }
 
     @Override
-    public void onItemUpdated(OfflineItem item, UpdateDelta updateDelta) {}
+    public void onItemUpdated(OfflineItem item, @Nullable UpdateDelta updateDelta) {}
 
     private void updateSharedPrefs() {
         ChromeSharedPreferences.getInstance()

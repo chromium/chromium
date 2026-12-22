@@ -151,7 +151,7 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
     }
 
     @CalledByNative
-    private void onItemUpdated(OfflineItem item, UpdateDelta updateDelta) {
+    private void onItemUpdated(OfflineItem item, @Nullable UpdateDelta updateDelta) {
         for (Observer observer : mObservers) {
             observer.onItemUpdated(item, updateDelta);
         }
@@ -159,13 +159,19 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
 
     @CalledByNative
     private static void onVisualsAvailable(
-            VisualsCallback callback, String nameSpace, String id, OfflineItemVisuals visuals) {
+            VisualsCallback callback,
+            String nameSpace,
+            String id,
+            @Nullable OfflineItemVisuals visuals) {
         callback.onVisualsAvailable(new ContentId(nameSpace, id), visuals);
     }
 
     @CalledByNative
     private static void onShareInfoAvailable(
-            ShareCallback callback, String nameSpace, String id, OfflineItemShareInfo shareInfo) {
+            ShareCallback callback,
+            String nameSpace,
+            String id,
+            @Nullable OfflineItemShareInfo shareInfo) {
         callback.onShareInfoAvailable(new ContentId(nameSpace, id), shareInfo);
     }
 

@@ -10,6 +10,7 @@ import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.components.download.DownloadDangerType;
 import org.chromium.components.offline_items_collection.FailState;
 import org.chromium.components.offline_items_collection.OfflineItem;
@@ -54,7 +55,7 @@ public final class OfflineItemBridge {
      */
     @CalledByNative
     private static OfflineItem createOfflineItemAndMaybeAddToList(
-            List<OfflineItem> list,
+            @Nullable List<OfflineItem> list,
             String nameSpace,
             String id,
             String title,

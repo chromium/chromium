@@ -92,7 +92,7 @@ public class OfflineContentAggregatorNotificationBridgeUi
     }
 
     @Override
-    public void onItemUpdated(OfflineItem item, UpdateDelta updateDelta) {
+    public void onItemUpdated(OfflineItem item, @Nullable UpdateDelta updateDelta) {
         getVisualsAndUpdateItem(item, updateDelta);
     }
 
