@@ -1171,6 +1171,7 @@ if (_is_default_toolchain) {
       "//chrome/browser/android/customtabs/branding:junit",
       "//chrome/browser/android/httpclient:junit_tests",
       "//chrome/browser/android/intents:junit",
+      "//chrome/browser/android/screenshot_protection:junit",
       "//chrome/browser/autofill/android:junit",
       "//chrome/browser/auxiliary_search:junit",
       "//chrome/browser/back_press/android:junit",

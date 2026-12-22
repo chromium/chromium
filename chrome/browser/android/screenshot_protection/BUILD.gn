@@ -24,7 +24,7 @@ if (is_android) {
     ]
   }
 
-  robolectric_binary("junit") {
+  robolectric_library("junit") {
     testonly = true
     sources = [ "java/src/org/chromium/chrome/browser/screenshot_protection/ScreenshotProtectionControllerTest.java" ]
     deps = [
