@@ -239,7 +239,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="1227260640693522019">Zamek</translation>
 <translation id="1227660082540388410">Edytuj klucz</translation>
 <translation id="1227993798763400520">Nie udało się przesłać. Spróbuj ponownie.</translation>
-<translation id="123061949293974774">Przełącz z powrotem na <ph name="PRESET_NAME" /></translation>
+<translation id="123061949293974774">Przełącz z powrotem na układ <ph name="PRESET_NAME" /></translation>
 <translation id="1230961867057865279">Strona nie jest w języku: <ph name="LANGUAGE" /></translation>
 <translation id="1231489110997683307">Strona nie jest w języku: <ph name="LANGUAGE" /></translation>
 <translation id="1231572247662419826">Strony mogą prosić o zgodę na rejestrowanie i używanie sygnałów myszy</translation>
@@ -3300,7 +3300,7 @@ Twoje hasła przechowuje <ph name="GOOGLE_PASSWORD_MANAGER" />. Możesz je spraw
 <translation id="4531451811601110068">Możesz spróbować jeszcze raz lub poprosić o pomoc administratora</translation>
 <translation id="4532183705767666195">{COUNT,plural, =1{1 klucz dostępu}few{{COUNT} klucze dostępu}many{{COUNT} kluczy dostępu}other{{COUNT} klucza dostępu}}</translation>
 <translation id="4532646538815530781">Ta strona używa czujników ruchu.</translation>
-<translation id="4533776209722472459">Zachowaj <ph name="PRESET_NAME" /></translation>
+<translation id="4533776209722472459">Zachowaj układ <ph name="PRESET_NAME" /></translation>
 <translation id="4533985347672295764">Czas pracy procesora</translation>
 <translation id="4535127706710932914">Profil domyślny</translation>
 <translation id="4538417792467843292">Usuń słowo</translation>
@@ -6098,7 +6098,7 @@ Masz jeszcze # przejętego hasła. Menedżer haseł Google zaleca, aby jak najs
 <translation id="7552196109089297786">Wyloguj się z konta Microsoft</translation>
 <translation id="7552846755917812628">Skorzystaj z tych wskazówek:</translation>
 <translation id="7554791636758816595">Nowa karta</translation>
-<translation id="755673540429820145">Wypróbuj gotowe ustawienia <ph name="PRESET_NAME" /></translation>
+<translation id="755673540429820145">Wypróbuj układ <ph name="PRESET_NAME" /></translation>
 <translation id="7561196759112975576">Zawsze</translation>
 <translation id="7563576896417108627">Ustawienia aplikacji <ph name="APP_NAME" />. Dostępna jest aktualizacja.</translation>
 <translation id="756445078718366910">Otwórz okno przeglądarki</translation>

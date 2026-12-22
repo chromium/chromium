@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Vizato, thekso ose trokit te çdo gjë në ekranin tënd për të kërkuar</translation>
 <translation id="1678855624321223424">Bazuar në politikat e organizatës sate, ky skedar mund të përmbajë informacione delikate</translation>
 <translation id="1689333818294560261">Pseudonimi</translation>
+<translation id="1689639016934054624">Ktheje mbrapsht</translation>
 <translation id="169048873465870056">Të hiqet skeda dhe të fshihet grupi?</translation>
 <translation id="1692115862433274081">Përdor një llogari tjetër</translation>
 <translation id="1692775886887472370">Rishiko planin e shfletimit automatik</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Kjo adresë do të fshihet nga kjo pajisje.}other{Këto adresa do të fshihen nga kjo pajisje.}}</translation>
 <translation id="2297989278479054870">Pasi të dalësh, faqeshënuesit, fjalëkalimet etj. në "Llogarinë tënde të Google" do të hiqen nga kjo pajisje.</translation>
 <translation id="2299218006564889602">Fjalëkalimet enkriptohen në pajisjen tënde para se të ruhen në "Menaxherin e fjalëkalimeve të Google".</translation>
+<translation id="2306203494839222173">Kthe detyrën</translation>
 <translation id="2306265833370324042">Shfaq detajet për <ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Mbylle skedën</translation>
 <translation id="2310789833878085574">Ruaj dhe plotëso automatikisht</translation>
@@ -1495,6 +1497,7 @@ Handoff duhet gjithashtu të jetë i aktivizuar në seksionin "Të përgjithshme
 <translation id="565364728543769472">Nxirr një video</translation>
 <translation id="5656431592348714536">Kalendari i përmirësuar</translation>
 <translation id="5659593005791499971">Mail-i</translation>
+<translation id="5662313186118174711">Po merr kontrollin</translation>
 <translation id="5666313630530585305">Identifikohu te një uebsajt.</translation>
 <translation id="5669335982068190158">Ke dalë si pjesë e rivendosjes së iPhone. Trokit te "Vazhdo" më poshtë për t'u identifikuar.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ Handoff duhet gjithashtu të jetë i aktivizuar në seksionin "Të përgjithshme
 <translation id="6406506848690869874">Sinkronizo</translation>
 <translation id="6410390304316730527">"Shfletimi i sigurt" të mbron kundër sulmuesve që mund të të mashtrojnë që të bësh diçka të rrezikshme si instalimi i softuerëve keqdashës ose të zbulosh informacion personal si fjalëkalime, numra telefoni ose karta krediti. Nëse e çaktivizon, ki kujdes kur shfleton sajte të panjohura ose pa reputacion.</translation>
 <translation id="6410883413783534063">Hap skedat për të vizituar faqe të ndryshme njëkohësisht</translation>
+<translation id="6411025555607159333">Vazhdo detyrën</translation>
 <translation id="6412195388778525440">Hiq skedën</translation>
 <translation id="6417468503703810114">Sjellja e parazgjedhur</translation>
 <translation id="6418346271604475326">Po përgatit PDF</translation>
@@ -2517,6 +2521,7 @@ Mund ta rinisësh në çdo kohë.</translation>
 <translation id="8739546376441802490">Sajti i gozhduar ekziston tashmë</translation>
 <translation id="8741627442233023406">{count,plural, =1{Rishiko skedën…}other{Rishiko të gjitha skedat…}}</translation>
 <translation id="8741995161408053644">Llogaria jote e Google mund të ketë forma të tjera të historikut të shfletimit në <ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Përgjigju</translation>
 <translation id="8748678031495824833">Hap veglat me IA në faqe</translation>
 <translation id="8750037785291841318">Këtu do të gjesh skedat e tua</translation>
 <translation id="8751126814549746156">Historiku yt fshihet automatikisht pas 18 muajsh. Mund ta ndryshosh këtë periudhë kohore te "Cilësimet". Bisedat e shqyrtuara nga ofruesit e shërbimit ndahen nga llogaria jote dhe mbahen për deri në 3 vjet. Mund ta <ph name="BEGIN_LINK" />çaktivizosh<ph name="END_LINK" /> cilësimin e "Historikut" në çdo kohë.</translation>

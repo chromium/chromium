@@ -257,6 +257,11 @@ Politika, Etkin değerine ayarlanırsa kullanıcıların, <ph name="CHALLENGE_US
 <translation id="1149841949061115313">LTC kanalı</translation>
 <translation id="1150742937785306405">Kullanıcıların, cihazlarında <ph name="PRIVACY_SANDBOX_NAME" /> site tarafından önerilen reklam ayarını etkinleştirmesine veya devre dışı bırakmasına izin ver.</translation>
 <translation id="1151353063931113432">Bu sitelerdeki resimlere izin ver</translation>
+<translation id="1151555469379944357">Engellenebilir (ör. etkin) karma içeriği (ör. HTTPS sitelerindeki HTTP içeriği) görüntülemesine izin verilen sitelerin belirtildiği ve isteğe bağlı olarak engellenebilir karma içerik yükseltmelerinin devre dışı bırakılacağı bir URL kalıpları listesini ayarlamanıza olanak tanır.
+
+          Bu politika ayarlanmadan bırakılırsa engellenebilir karma içerik engellenir ve isteğe bağlı olarak engellenebilir karma içerik yükseltilir. Ayrıca masaüstü platformlardaki kullanıcıların belirli sitelerde buna izin vermek üzere istisnalar ayarlamasına izin verilir.
+
+          Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterprise.google/policies/url-patterns adresine bakabilirsiniz. Joker karakterlere (<ph name="WILDCARD_VALUE" />) izin verilir.</translation>
 <translation id="1151987132434751822">Politika kimlik bilgilerinin uygulanabileceği kimlik doğrulama şemaları. Şunlardan biri olabilir:
             * basic
             * digest
@@ -731,6 +736,15 @@ Sürüm sabitleme (<ph name="DEVICE_TARGET_VERSION_PREFIX_POLICY" />), güncelle
 
       Politika ayarlanmadan bırakılırsa, varsayılan değer kurumsal olarak yönetilen kullanıcılar için "MultiProfileUserBehaviorMustBePrimary" ve yönetilmeyen kullanıcılar için "MultiProfileUserBehaviorUnrestricted" olur.</translation>
 <translation id="1465619815762735808">Tıklandığında oynat</translation>
+<translation id="1466701484007313081">İçerik menüsünde bir varsayılan arama sağlayıcısının kullanılabilmesini sağlar.
+
+          Bu politikayı devre dışı değerine ayarlarsanız varsayılan arama sağlayıcınıza dayanan arama içerik menüsü öğesi kullanılamaz.
+
+          Bu politika etkin değerine ayarlanırsa veya ayarlanmadan bırakılırsa varsayılan arama içerik sağlayıcınız için olan içerik menüsü öğesi kullanılabilir.
+
+          Politika değeri yalnızca <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> politikası etkin olduğunda uygulanır ve bunun dışında uygulanmaz.
+
+          <ph name="ANDROID_NAME" /> üzerinde bu politika, metin seçimi menüsündeki web araması öğesini kontrol eder ve <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> etkin olsa da olmasa da geçerlidir.</translation>
 <translation id="1467633031685836974">Bu özellik, köprülerin ve URL'lerin web sayfasındaki belirli bir metni hedeflemesine olanak tanıyarak, yüklenmesi tamamlandığında web sayfasını hedeflenen konuma kaydırır.
 
 Bu politikayı etkinleştirir veya yapılandırmazsanız web sayfasını URL yoluyla belirli metin parçalarına kaydırma işlevi etkinleştirilir.
@@ -11566,6 +11580,19 @@ Politika ayarlanırsa kullanıcılar bunu <ph name="PRODUCT_NAME" /> ürününde
 
       Bu politika Etkin değerine ayarlanırsa kullanıcı <ph name="LACROS_NAME" /> tarayıcıyı kullanabilir.</translation>
 <translation id="8016036090567963459">Chrome'un medyayı otomatik oynatmasına izin verme</translation>
+<translation id="8016154596000279074">Sekme Karşılaştırma özelliği M147 sürümünde kaldırıldığı ve politika artık geçerli olmadığı için bu politikanın desteği sonlandırıldı.
+
+Sekme Karşılaştırma, kullanıcının sekmelerindeki bilgileri karşılaştırmak için kullanılan yapay zeka destekli bir araçtır. Bu özellik, örneğin benzer kategorideki ürünlerin bulunduğu birden fazla sekme açıkken kullanıcıya sunulabilir.
+
+0 = Özelliğin kullanılmasına izin verirken Google'ın yapay zeka modellerini iyileştirmek için ilgili verileri kullanmasına izin verir. İlgili veriler arasında özelliğe bağlı olarak istemler, girişler, çıkışlar, kaynak materyaller ve yazılı geri bildirimler yer alabilir. Bu bilgiler, gerçek kişiler tarafından da yapay zeka modellerini iyileştirmek için incelenebilir. Aşağıdaki değerler belirtilmediği sürece varsayılan değer 0'dır.
+
+1 = Özelliğin kullanılmasına izin verir ancak Google'ın kullanıcıların içeriklerini (istemler, girişler, çıkışlar, kaynak materyaller ve yazılı geri bildirimler dahil) kullanarak modelleri iyileştirmesine izin vermez. <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" /> tarafından yönetilen kurumsal kullanıcılar ve <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> tarafından yönetilen eğitim hesapları için varsayılan değer 1'dir.
+
+2 = Özelliğe izin vermez.
+
+Politika ayarlanmadan bırakılırsa davranışı <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" /> politikasına göre belirlenir.
+
+Üretken yapay zeka özelliklerinde verilerin nasıl işlendiği hakkında daha fazla bilgi için lütfen https://support.google.com/chrome/a?p=generative_ai_settings adresine göz atın.</translation>
 <translation id="802147957407376460">Ekranı 0 derece döndür</translation>
 <translation id="8021777486638359878">Ses çalarken kullanıcıyı işlem yapmıyor olarak değerlendir</translation>
 <translation id="8022597231371051452">Web sitesi telemetri raporlaması izin verilenler listesi</translation>
@@ -11858,6 +11885,11 @@ Daha fazla bilgi için lütfen https://support.google.com/chrome/a?p=gemini_in_c
 <translation id="8202566089100454374">Google Haritalar (135 sürümünden itibaren desteklenir)</translation>
 <translation id="8202834945144737726">Giriş ekranında URL listesi için <ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" /> onay akışını etkinleştir</translation>
 <translation id="8204634641358373241">Raftaki giriş seçeneklerini gizle</translation>
+<translation id="8213451086496657736">Engellenebilir (ör. etkin) karma içeriği (ör. HTTPS sitelerindeki HTTP içeriği) görüntülemelerine izin verilmeyen sitelerin belirtildiği ve isteğe bağlı olarak engellenebilir (ör. pasif) karma içeriğin yükseltileceği bir URL kalıpları listesini ayarlamanıza olanak tanır.
+
+          Bu politika ayarlanmadan bırakılırsa engellenebilir karma içerik engellenir ve isteğe bağlı olarak engellenebilir karma içerik yükseltilir, ancak masaüstü platformlardaki kullanıcıların belirli sitelerde buna izin vermek üzere istisnalar ayarlamasına izin verilir.
+
+          Geçerli URL kalıpları hakkında ayrıntılı bilgi için https://chromeenterprise.google/policies/url-patterns adresine bakabilirsiniz. Joker karakterlere (<ph name="WILDCARD_VALUE" />) izin verilir.</translation>
 <translation id="8213770777756919897">Bu politikanın artık kullanılmadığını ve <ph name="PRODUCT_OS_NAME" /> sürüm 85'te kaldırılacağını unutmayın. Lütfen bunun yerine <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" /> politikasını kullanın.
 
           Bu politika ayarlandığında, kullanıcı boşta kalma gecikmesiyle belirtilen süre (ayrı olarak yapılandırılabilir) boyunca boşta kaldığında, <ph name="PRODUCT_OS_NAME" /> tarafından uygulanacak işlemi belirtir.
@@ -13333,6 +13365,13 @@ Bu politika yalnızca <ph name="FULL_RESTORE_ENABLED_NAME" /> politikası doğru
       Bu politika, M69 sürümünde kullanımdan kaldırılmış ve yerine OverrideSecurityRestrictionsOnInsecureOrigin kullanılması tavsiye edilmiştir. Her iki politika da mevcutsa, OverrideSecurityRestrictionsOnInsecureOrigin bu politikayı geçersiz kılar.
 
       Güvenli içerikler hakkında daha fazla bilgi için https://www.w3.org/TR/secure-contexts/ adresine bakın.</translation>
+<translation id="9140568385854791765">Yönetilen profil kullanıcıları artık profil oluşturma veya profil açma sırasında, ayrı bir gezinme onayı iletişim kutusu yerine cihaz sinyalleri sorumluluk reddi beyanını gördüğünden bu politikanın desteği sonlandırıldı ve M162 sürümünden itibaren geçerli olmayacak.
+
+Politikayı Etkin (Doğru) olarak ayarlamak <ph name="PRODUCT_NAME" />'nun, erişim elde etmek için yönetilmeyen cihazlarda cihaz sinyallerini paylaşmadan önce yönetilen kullanıcı hesaplarının iznini istemesine olanak tanır.
+
+Politika, Devre Dışı (Yanlış) değerine ayarlanır veya ayarlanmadan bırakılırsa <ph name="PRODUCT_NAME" />, cihaz sinyallerini toplayamaz.
+
+Cihaz sinyalleri arasında örneğin işletim sistemi bilgileri, kayıt defteri, dosya durumu gibi cihaz sinyalleri bulunur.</translation>
 <translation id="9142561920976791097">Devre dışı bırakılan form kontrollerinde yeni etkinlik gönderme davranışı kullanılacak.</translation>
 <translation id="91459503271584213">Yürütülebilir yerel mesajlaşma ana makinelerini doğrudan Windows'da başlat</translation>
 <translation id="9146808643918146928">Kullanıcıların chrome://extensions sayfasında geliştirici modunu açıp açamayacağını kontrol eder.

@@ -1,7 +1,7 @@
 <?xml version="1.0" ?>
 <!DOCTYPE translationbundle>
 <translationbundle lang="pt-PT">
-<translation id="1569387923882100876">Dispositivo ligado</translation>
+<translation id="1569387923882100876">Dispositivo associado</translation>
 <translation id="1612196535745283361">O Chrome precisa de acesso à localização para procurar dispositivos. O acesso à localização está <ph name="BEGIN_LINK" />desativado para este dispositivo<ph name="END_LINK" />.</translation>
 <translation id="1769234867324334094">A app <ph name="APP_NAME" /> precisa de autorização de acesso à câmara para este site.</translation>
 <translation id="1993768208584545658"><ph name="SITE" /> quer sincronizar</translation>

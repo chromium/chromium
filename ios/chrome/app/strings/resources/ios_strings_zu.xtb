@@ -247,6 +247,7 @@
 <translation id="1676102443145105381">Dweba, gqamisa, noma uthephe zonke izikrinini zakho ukuze useshe</translation>
 <translation id="1678855624321223424">Ngokusekelwe ezinqubwenimgomo zenhlangano yakho, leli fayela lingase libe nemininingwane ebucayi</translation>
 <translation id="1689333818294560261">Isiteketiso</translation>
+<translation id="1689639016934054624">Buyisela emuva</translation>
 <translation id="169048873465870056">Susa ithebhu bese usule iqembu?</translation>
 <translation id="1692115862433274081">Sebenzisa enye i-akhawunti</translation>
 <translation id="1692775886887472370">Buyekeza uhlelo lokubhrawuza ngokuzenzekela</translation>
@@ -442,6 +443,7 @@
 <translation id="2287614783861766820">{count,plural, =1{Leli kheli lizosulwa kule divayisi}one{Lamakheli azosulwa kule divayisi.}other{Lamakheli azosulwa kule divayisi.}}</translation>
 <translation id="2297989278479054870">Ngemva kokuphuma, amabhukhimakhi, amaphasiwedi, kanye nokuningi ku-Google Account yakho kuzosuswa kule divayisi.</translation>
 <translation id="2299218006564889602">Amaphasiwedi akho abethelwa kudivayisi yakho ngaphambi kokuba agcinwe ku-Google Password Manager.</translation>
+<translation id="2306203494839222173">Buyisela emuva umsebenzi</translation>
 <translation id="2306265833370324042">Bonisa imininingwane ye-<ph name="SEARCH_ENGINE_NAME" /></translation>
 <translation id="2309265394777270359">Vala Ithebhu</translation>
 <translation id="2310789833878085574">Londoloza futhi ugcwalise ngokuzenzakalelayo</translation>
@@ -1495,6 +1497,7 @@ I-Handoff futhi kufanele inikwe amandla esigabeni sokuvamile zezilungiselelo, fu
 <translation id="565364728543769472">Thatha Ividiyo</translation>
 <translation id="5656431592348714536">Ikhalenda Elithuthukisiwe</translation>
 <translation id="5659593005791499971">I-imeyili</translation>
+<translation id="5662313186118174711">Uyathatha</translation>
 <translation id="5666313630530585305">Ngena ngemvume kuwebhusayithi.</translation>
 <translation id="5669335982068190158">Uphume ngemvume njengengxenye yokusetha kabusha i-iPhone yakho. Thepha okuthi qhubeka ngezansi ukuze ungene ngemvume.</translation>
 <translation id="5669528293118408608">www</translation>
@@ -1739,6 +1742,7 @@ I-Handoff futhi kufanele inikwe amandla esigabeni sokuvamile zezilungiselelo, fu
 <translation id="6406506848690869874">Vumelanisa</translation>
 <translation id="6410390304316730527">Ukuphequlula ngokuphephile kukuvikela kubahlaseli abangase bakukhohlise ukwenza okuthile okuyingozi njengokufaka isofthiwe enonya noma ukuveza ulwazi lomuntu siqu njengamaphasiwedi, izinombolo zefoni, noma amakhadi esikweletu. Uma ukuvala, qaphela lapho uphequlula kumasayithi ongawajwayele noma angathenjwa.</translation>
 <translation id="6410883413783534063">Vula amathebhu ukuvakashela amakhasi ahlukile ngesikhathi esisodwa</translation>
+<translation id="6411025555607159333">Qhubeka nomsebenzi</translation>
 <translation id="6412195388778525440">Susa ithebhu</translation>
 <translation id="6417468503703810114">Ukuziphatha okuzenzakalelayo</translation>
 <translation id="6418346271604475326">Ilungisela i-PDF</translation>
@@ -2517,6 +2521,7 @@ Ungaqala kabusha noma nini.</translation>
 <translation id="8739546376441802490">Isayithi eliphiniwe selikhona kakade</translation>
 <translation id="8741627442233023406">{count,plural, =1{Buyekeza ithebhu…}one{Buyekeza wonke amathebhu…}other{Buyekeza wonke amathebhu…}}</translation>
 <translation id="8741995161408053644">I-akhawunti yakho ye-Google ingahle ibe namanye amafomu omlando wokuphequlula ku-<ph name="BEGIN_LINK" />history.google.com<ph name="END_LINK" />.</translation>
+<translation id="8745049112258139560">Phendula</translation>
 <translation id="8748678031495824833">Vula amathuluzi e-AI asekhasini</translation>
 <translation id="8750037785291841318">Uzothola amathebhu wakho lapha</translation>
 <translation id="8751126814549746156">Umlando wakho usulwa ngokuzenzekelayo ngemva kwezinyanga eziyi-18. Ungashintsha lesi sikhathi Kumasethingi. Izingxoxo ezibuyekezwe abahlinzeki besevisi zihlukaniswa ne-akhawunti yakho futhi zigcinwa iminyaka efika kwemi-3. <ph name="BEGIN_LINK" />Ungavala<ph name="END_LINK" /> isethingi yakho Yomlando noma nini.</translation>

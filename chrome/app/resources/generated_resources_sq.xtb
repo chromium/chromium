@@ -108,6 +108,7 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="1101267749138963680">Po kontrollohet për sigurinë...</translation>
 <translation id="1103523840287552314">Përkthe gjithmonë nga <ph name="LANGUAGE" /></translation>
 <translation id="1106270460549661906">Anulo ndarjen me Gemini</translation>
+<translation id="1108473767289845230">Ndërro strukturën me paravendosjet</translation>
 <translation id="1108600514891325577">&amp;Ndalo</translation>
 <translation id="1108938384783527433">Sinkronizimi i historikut</translation>
 <translation id="1109482864356262001">Veçoritë që kanë nevojë për sensorët e lëvizjes ose të dritës nuk do të funksionojnë</translation>
@@ -1032,6 +1033,7 @@ Kontrolloji fjalëkalimet e tua në çdo kohë te <ph name="GOOGLE_PASSWORD_MANA
 <translation id="2120639962942052471"><ph name="PERMISSION" /> është bllokuar</translation>
 <translation id="2121825465123208577">Ndrysho madhësinë</translation>
 <translation id="2122446694240899610">Aftësitë e tua ruhen në "Llogarinë tënde të Google",</translation>
+<translation id="2122889057324699874">Personalizo miniaplikacionet</translation>
 <translation id="2123766928840368256">Zgjidh një skedar tjetër</translation>
 <translation id="2124153808069020510">Për të fshirë të dhënat, mbylli të gjitha "Ditaret e izoluara"</translation>
 <translation id="2124930039827422115">{1,plural, =1{Vlerësuar me <ph name="AVERAGE_RATING" /> nga një përdorues.}other{Vlerësuar me <ph name="AVERAGE_RATING" /> nga # përdorues.}}</translation>
@@ -2850,6 +2852,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4018953474106733212">Kjo veçori duhet të aktivizohet vetëm nga zhvilluesit e uebit dhe duhet të përdoret vetëm me aplikacione të besuara.</translation>
 <translation id="4019983356493507433">Modifiko listën e faqeshënuesve</translation>
 <translation id="4021279097213088397">–</translation>
+<translation id="4021691507183559445">Identifikohu për të parë skedarët e tu</translation>
 <translation id="4021941025609472374">Mbyll skedat në të majtë</translation>
 <translation id="4022426551683927403">&amp;Shto në fjalor</translation>
 <translation id="4024768890073681126">Shfletuesi yt menaxhohet nga prindi yt</translation>
@@ -3140,6 +3143,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4352913519324947509">Fjalëkalimi yt nuk është ndryshuar, por mund të jesh ende në gjendje të qasesh te sajti me fjalëkalimin tënd aktual</translation>
 <translation id="4354073718307267720">Pyet kur një sajt kërkon të krijojë një hartë 3D të ambientit tënd rrethues ose të gjurmojë pozicionin e kamerës</translation>
 <translation id="4354344420232759511">Sajtet që viziton do të shfaqen këtu</translation>
+<translation id="4356575964410490946">Identifikohu për të parë takimet e tua</translation>
 <translation id="4357583358198801992">Shfaq grupet e skedave</translation>
 <translation id="4358538810087588054">i fshehtë, anonim, i përkohshëm, ndaj, kompjuteri, miku</translation>
 <translation id="4358995225307748864">Zgjidh një aplikacion për ta hapur</translation>
@@ -3745,6 +3749,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4992066212339426712">Aktivizo zërin</translation>
 <translation id="4994754230098574403">Po konfiguron</translation>
 <translation id="4995676741161760215">Aktive, shtesa e aktivizuar</translation>
+<translation id="4995737673457583031">Hapur: <ph name="DATE" /></translation>
 <translation id="4996127101220660414">Telefoni yt përdor një llogari tjetër me më shumë informacione të ruajtura. Mund ta përdorësh atë llogari edhe në këtë kompjuter. Skedat e tua aktuale qëndrojnë të hapura.</translation>
 <translation id="4996607983523315798">Kthehu përsëri</translation>
 <translation id="4997086284911172121">Nuk ka lidhje me internetin.</translation>
@@ -4498,6 +4503,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="5865733239029070421">Dërgon automatikisht te Google statistika të përdorimit dhe raportet e ndërprerjeve aksidentale</translation>
 <translation id="58659335642601499">Zgjidh një dritare me audio</translation>
 <translation id="5866363217037791319">Përfundo detyrën</translation>
+<translation id="5868034673899417153">Skedarët që hap ose që ndahen me ty shfaqen këtu.</translation>
 <translation id="5868479397518301468">Identifikimi skadoi</translation>
 <translation id="5868822853313956582">Ndiq ngjyrat e pajisjes</translation>
 <translation id="5869029295770560994">Në rregull, kuptova</translation>
@@ -4843,6 +4849,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="6242605626259978229">Shfletuesi dhe profili yt janë të menaxhuar</translation>
 <translation id="6243774244933267674">Serveri është jashtë shërbimit</translation>
 <translation id="6244558433635108262">{COUNT,plural, =1{"Dritarja jote e izoluar" nuk do të rihapet.}other{# "Dritaret e tua të izoluara" nuk do të rihapen.}}</translation>
+<translation id="6244910240279763912">Pamjet dhe kartat e reja për këtë faqe, në temën tënde.</translation>
 <translation id="6247557882553405851">Menaxheri i fjalëkalimeve i Google</translation>
 <translation id="6248988683584659830">Cilësimet e kërkimit</translation>
 <translation id="6250186368828697007">Detajet janë të fshehura ndërkohë që ndan ekranin tënd</translation>
@@ -5265,6 +5272,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="6710394144992407503">Kontrollo për gabime drejtshkrimore kur shkruan tekste në faqe uebi</translation>
 <translation id="6711236403841768371">Përpara datës <ph name="END_DATE" /></translation>
 <translation id="6712943853047024245">Ke ruajtur tashmë një fjalëkalim me këtë emër përdoruesi për <ph name="WEBSITE" /></translation>
+<translation id="6713435847489206635">Skedat në pajisjet e tua të tjera shfaqen këtu.</translation>
 <translation id="6713668088933662563">Mos ofro asnjëherë përkthimin nga këto gjuhë</translation>
 <translation id="6714871567554212732">Shiko më shumë detaje rreth "<ph name="GROUP_NAME" />"</translation>
 <translation id="671868032356459320">Objektivi i përditësuesit: <ph name="OUTCOMES" /></translation>
@@ -5412,6 +5420,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="68601584151169673">&amp;Ruaj dhe ndaj</translation>
 <translation id="6860427144121307915">Hap në një skedë</translation>
 <translation id="6861179941841598556">Më shumë veprime për "<ph name="PROFILE_NAME" />"</translation>
+<translation id="6861819234201957960">Identifikohu për të parë skedat</translation>
 <translation id="6863496016067551393">Lejohen të gjitha shtesat</translation>
 <translation id="686366188661646310">Të fshihet fjalëkalimi?</translation>
 <translation id="6863925886424789941">Koloseu</translation>
@@ -5442,6 +5451,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="6885771755599377173">Pamja paraprake e informacioneve të sistemit</translation>
 <translation id="6886871292305414135">Hape lidhjen në një skedë të re</translation>
 <translation id="689007770043972343">Provo të zvarritësh skeda të tjera të hapura në grupin tënd</translation>
+<translation id="6891979073597283003">Takimet e sotme dhe çfarë ka më pas shfaqen këtu.</translation>
 <translation id="6892812721183419409">Hape lidhjen si <ph name="USER" /></translation>
 <translation id="6896758677409633944">Kopjo</translation>
 <translation id="6897341342232909480">Lëviz majtas</translation>
@@ -5474,6 +5484,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="6916818963747321523">Zgjero të gjitha</translation>
 <translation id="6917873303492266709">Për të ndarë, për t'u bashkuar dhe për të bashkëpunuar në grupet e skedave, hap cilësimet dhe aktivizo "Lejo identifikimin në Chrome"</translation>
 <translation id="6918598482167821721">Skedat e pajisjeve të tjera</translation>
+<translation id="6919024778564101854">Modifikuar: <ph name="DATE" /></translation>
 <translation id="6919354101107095996">Provo të identifikohesh në sajt. Më pas, shkarkoje përsëri</translation>
 <translation id="6919461818524183254">Zgjidh shkurtoren</translation>
 <translation id="6919952941889172531">Të aktivizohet gjithashtu "Shfletim i sigurt i përmirësuar" për këtë profil të Chrome?</translation>
@@ -5600,6 +5611,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7044207729381622209">Do të dalësh nga këto sajte, duke përfshirë edhe në skedat e hapura</translation>
 <translation id="7044211973375150246">Një aplikacion është caktuar për të hapur të njëjtat lidhje si <ph name="APP_NAME" />. Kjo do të çaktivizojë hapjen e lidhjeve të mbështetura nga <ph name="APP_NAME_2" />.</translation>
 <translation id="7044606776288350625">Sinkronizo të dhënat</translation>
+<translation id="7047373475067132803">Kartat e kreditit dhe të debitit</translation>
 <translation id="7051222203795962489">{COUNT,plural, =1{Fjalëkalimi u ruajt në "Llogarinë tënde të Google", <ph name="USER_EMAIL" />}other{Fjalëkalimet u ruajtën në "Llogarinë tënde të Google", <ph name="USER_EMAIL" />}}</translation>
 <translation id="7051728324516005763">IA-ja në Chrome</translation>
 <translation id="7052762602787632571">&amp;Fshi të dhënat e shfletimit...</translation>
@@ -5650,6 +5662,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="710224247908684995">Një shtesë e ka çaktivizuar "Shfletimin e sigurt"</translation>
 <translation id="7102832101143475489">Kërkesa skadoi</translation>
 <translation id="7103944802169726298">Kompjuteri dhe pajisja e transmetimit në të njëjtin rrjet Wi-Fi</translation>
+<translation id="7105161681701581385">Veglat e Chrome</translation>
 <translation id="7105387152460258846"><ph name="PROFILE_NAME" />. Anëtarësimi në Google</translation>
 <translation id="7108338896283013870">Fshih</translation>
 <translation id="7108419148561505648">Plotëso të paktën një fushë para se ta ruash</translation>
@@ -5765,6 +5778,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7223027547122518521">Zgjidh një skedar që mund ta lexojë ky sajt</translation>
 <translation id="7225082563376899794">Përdor Windows Hello kur plotëson fjalëkalimet</translation>
 <translation id="7226163413959353072">Asistenti me IA që jep pikat kryesore, sqaron konceptet, gjen përgjigje dhe më shumë</translation>
+<translation id="7227391850294393931">Hiq nga faqja</translation>
 <translation id="7227458944009118910">Aplikacionet e listuara më poshtë mund të trajtojnë edhe lidhjet e protokollit. Aplikacionet e tjera do të kërkojnë leje.</translation>
 <translation id="7232962679391151113">{BOOKMARK_COUNT,plural, =1{1 faqeshënues dhe artikuj të tjerë janë ruajtur vetëm në këtë pajisje. Për t'i përdorur në pajisjet e tua të tjera, ruaji në "Llogarinë tënde të Google".}other{{BOOKMARK_COUNT} faqeshënues dhe artikuj të tjerë janë ruajtur vetëm në këtë pajisje. Për t'i përdorur në pajisjet e tua të tjera, ruaji në "Llogarinë tënde të Google".}}</translation>
 <translation id="723343421145275488">Kërko imazhe me <ph name="VISUAL_SEARCH_PROVIDER" /></translation>
@@ -5915,6 +5929,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7382085868019811559">Mbështetja e shfletuesit të trashëgimisë (LBS) lejon motive specifike të URL-ve të hapen në një shfletues alternativ që mbështet veçoritë e trashëgimisë që kërkohen për të ekzekutuar këto sajte siç duhet.</translation>
 <translation id="7382980704744807223">I dyshimtë</translation>
 <translation id="738322632977123193">Nuk mund të ngarkohet. Përdor një imazh në një nga këto formate: .jpg, .gif, .png, .bmp, .tif ose .webp</translation>
+<translation id="7384190315573607569">Ndërro strukturën me paravendosjet. Për të zgjedhur një paravendosje, si p.sh. "Produktiviteti" ose "Klasike", përdor butonin "Paravendosjet" në krye të faqes së "Skedës së re".</translation>
 <translation id="7385713560829077068">Për t'i marrë faqeshënuesit etj. në të gjitha pajisjet e tua, identifikohu si <ph name="EMAIL" /></translation>
 <translation id="7385854874724088939">Ndodhi një gabim gjatë përpjekjes për të printuar. Kontrollo printerin dhe provo përsëri.</translation>
 <translation id="7385870590821097913">Ndiq hapat në pajisjen tjetër</translation>
@@ -6953,6 +6968,7 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="8512476990829870887">Përfundo procesin</translation>
 <translation id="851263357009351303">Lejo gjithmonë që <ph name="HOST" /> të shfaqë imazhet</translation>
 <translation id="8513357934662532537">Për të importuar fjalëkalimet te "<ph name="BRAND" />" për <ph name="USER_EMAIL" />, zgjidh një skedar CSV.</translation>
+<translation id="8513941948899979440">Modifiko veglat</translation>
 <translation id="8514746246728959655">Provo një çelës tjetër sigurie</translation>
 <translation id="8514828975162859845">Kek në formë lëpirëseje</translation>
 <translation id="8514955299594277296">Mos lejo që sajtet të ruajnë të dhëna në pajisjen tënde (nuk rekomandohet)</translation>
@@ -7202,6 +7218,7 @@ Mbaje skedarin e çelësit tënd në një vend të sigurt. Do të të duhet për
 <translation id="8767731819450513349">Hiq zërin e sajtit djathtas</translation>
 <translation id="8768559850883798245">Aktivizo zgjerimin automatik të skedave</translation>
 <translation id="8770406935328356739">Direktoria rrënjë e shtesës</translation>
+<translation id="8770890272694950929">Kartat e kreditit, të debitit dhe të besnikërisë</translation>
 <translation id="8772460977477465365">Versioni tjetër: <ph name="VERSION" /></translation>
 <translation id="8773535891252326047">Lidhja u kopjua për te teksti i theksuar</translation>
 <translation id="8774934320277480003">Kufiri i sipërm</translation>
