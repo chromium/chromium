@@ -374,14 +374,20 @@ void BubbleManagerImpl::OnBubbleHiddenByController(
     }
   } else {
     // The hidden bubble was not the active one, so remove it from the queue.
-    for (auto it = pending_bubbles_queue_.begin();
-         it != pending_bubbles_queue_.end(); ++it) {
-      if (it->controller.get() == controller_weak_ptr.get()) {
-        pending_bubbles_queue_.erase(it);
-        break;
-      }
-    }
+    RemovePendingBubble(controller_to_hide);
   }
+}
+
+void BubbleManagerImpl::RemovePendingBubble(BubbleControllerBase& controller) {
+  base::WeakPtr<BubbleControllerBase> controller_weak_ptr =
+      controller.GetBubbleControllerBaseWeakPtr();
+  if (!controller_weak_ptr) {
+    return;
+  }
+  std::erase_if(pending_bubbles_queue_,
+                [&controller_weak_ptr](const PendingRequest& request) {
+                  return request.controller.get() == controller_weak_ptr.get();
+                });
 }
 
 bool BubbleManagerImpl::HasPendingBubbleOfSameType(

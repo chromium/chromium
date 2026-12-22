@@ -130,6 +130,10 @@ class AutofillBubbleControllerBase : public BubbleControllerBase,
   // Resets the `bubble_view` and informs the bubble manager about it.
   void ResetBubbleViewAndInformBubbleManager();
 
+  // Removes this controller from `BubbleManager`'s pending queue if it is
+  // currently queued.
+  void RemovePendingBubble();
+
   AutofillBubbleBase* bubble_view() const { return bubble_view_; }
 
   tabs::TabInterface* GetTabInterface();

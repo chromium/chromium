@@ -200,6 +200,15 @@ void AutofillBubbleControllerBase::ResetBubbleViewAndInformBubbleManager() {
 #endif  // !BUILDFLAG(IS_ANDROID)
 }
 
+void AutofillBubbleControllerBase::RemovePendingBubble() {
+#if !BUILDFLAG(IS_ANDROID)
+  if (BubbleManager* const manager =
+          BubbleManager::GetForTab(GetTabInterface())) {
+    manager->RemovePendingBubble(*this);
+  }
+#endif  // !BUILDFLAG(IS_ANDROID)
+}
+
 tabs::TabInterface* AutofillBubbleControllerBase::GetTabInterface() {
   if (tab_interface_) {
     return tab_interface_.get();

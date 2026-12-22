@@ -1128,6 +1128,53 @@ TEST_F(BubbleManagerImplTest,
       BubbleType::kSaveUpdateAddress));
 }
 
+TEST_F(BubbleManagerImplTest,
+       RemovePendingBubble_RemovesQueuedBubbleWithoutHidingActive) {
+  std::unique_ptr<MockBubbleController> card_controller =
+      CreateController(BubbleType::kSaveUpdateCard);
+  std::unique_ptr<MockBubbleController> address_controller =
+      CreateController(BubbleType::kSaveUpdateAddress);
+
+  EXPECT_CALL(*card_controller, ShowBubble());
+  bubble_manager().RequestShowController(*card_controller,
+                                         /*force_show=*/false);
+  bubble_manager().RequestShowController(*address_controller,
+                                         /*force_show=*/false);
+  ASSERT_TRUE(card_controller->IsShowingBubble());
+  ASSERT_TRUE(bubble_manager().HasPendingBubbleOfSameType(
+      BubbleType::kSaveUpdateAddress));
+
+  EXPECT_CALL(*card_controller, HideBubble).Times(0);
+  EXPECT_CALL(*address_controller, OnBubbleDiscarded).Times(0);
+  bubble_manager().RemovePendingBubble(*address_controller);
+
+  EXPECT_TRUE(card_controller->IsShowingBubble());
+  EXPECT_FALSE(bubble_manager().HasPendingBubbleOfSameType(
+      BubbleType::kSaveUpdateAddress));
+
+  // Closing the active bubble must not show the removed bubble.
+  EXPECT_CALL(*address_controller, ShowBubble).Times(0);
+  bubble_manager().OnBubbleHiddenByController(*card_controller,
+                                              /*show_next_bubble=*/true);
+  EXPECT_FALSE(address_controller->IsShowingBubble());
+}
+
+TEST_F(BubbleManagerImplTest, RemovePendingBubble_DoesNotAffectActiveBubble) {
+  std::unique_ptr<MockBubbleController> card_controller =
+      CreateController(BubbleType::kSaveUpdateCard);
+
+  EXPECT_CALL(*card_controller, ShowBubble());
+  bubble_manager().RequestShowController(*card_controller,
+                                         /*force_show=*/false);
+  ASSERT_TRUE(card_controller->IsShowingBubble());
+
+  EXPECT_CALL(*card_controller, HideBubble).Times(0);
+  EXPECT_CALL(*card_controller, OnBubbleDiscarded).Times(0);
+  bubble_manager().RemovePendingBubble(*card_controller);
+
+  EXPECT_TRUE(card_controller->IsShowingBubble());
+}
+
 struct BubblePriorityTestCase {
   std::string test_name;
   bool prioritize_payments_over_autofill_ai;
