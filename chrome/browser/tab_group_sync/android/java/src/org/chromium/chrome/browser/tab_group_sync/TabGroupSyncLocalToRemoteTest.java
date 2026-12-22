@@ -15,7 +15,6 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
 
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.Restriction;
@@ -69,7 +68,6 @@ public class TabGroupSyncLocalToRemoteTest {
     @Test
     @MediumTest
     @Feature({"Sync"})
-    @DisabledTest(message = "crbug.com/353952795")
     @SuppressWarnings("unchecked") // clickSelectTabs() returns raw TabSwitcherListEditorFacility.
     public void testCreateTabGroup() {
         WebPageStation firstPage = mFirstPage;
