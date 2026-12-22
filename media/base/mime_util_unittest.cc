@@ -517,12 +517,17 @@ TEST(IsCodecSupportedOnAndroidTest, EncryptedCodecBehavior) {
             EXPECT_FALSE(result);
             break;
 
+          // Encrypted xHE-AAC is disabled while extended bitstream validation
+          // is enabled.
+          case MimeUtil::MPEG4_XHE_AAC:
+            EXPECT_FALSE(result);
+            break;
+
           // These codecs are always available with platform decoder support.
           case MimeUtil::PCM:
           case MimeUtil::MP3:
           case MimeUtil::MPEG2_AAC:
           case MimeUtil::MPEG4_AAC:
-          case MimeUtil::MPEG4_XHE_AAC:
           case MimeUtil::VORBIS:
           case MimeUtil::FLAC:
           case MimeUtil::H264:
@@ -679,6 +684,35 @@ TEST(IsCodecSupportedOnAndroidTest,
   }
 }
 #endif  // BUILDFLAG(ENABLE_IAMF_TOOLS)
+
+TEST(IsCodecSupportedOnAndroidTest, EncryptedXheAacTracksBitstreamValidation) {
+  const MimeUtil::PlatformInfo platform_info;
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndEnableFeature(kExtendedAudioBitstreamValidation);
+
+    EXPECT_TRUE(MimeUtil::IsCodecSupportedOnAndroid(
+        MimeUtil::MPEG4_XHE_AAC, kTestMimeType, /*is_encrypted=*/false,
+        VIDEO_CODEC_PROFILE_UNKNOWN, platform_info));
+    EXPECT_FALSE(MimeUtil::IsCodecSupportedOnAndroid(
+        MimeUtil::MPEG4_XHE_AAC, kTestMimeType, /*is_encrypted=*/true,
+        VIDEO_CODEC_PROFILE_UNKNOWN, platform_info));
+  }
+
+  {
+    base::test::ScopedFeatureList scoped_feature_list;
+    scoped_feature_list.InitAndDisableFeature(
+        kExtendedAudioBitstreamValidation);
+
+    EXPECT_TRUE(MimeUtil::IsCodecSupportedOnAndroid(
+        MimeUtil::MPEG4_XHE_AAC, kTestMimeType, /*is_encrypted=*/false,
+        VIDEO_CODEC_PROFILE_UNKNOWN, platform_info));
+    EXPECT_TRUE(MimeUtil::IsCodecSupportedOnAndroid(
+        MimeUtil::MPEG4_XHE_AAC, kTestMimeType, /*is_encrypted=*/true,
+        VIDEO_CODEC_PROFILE_UNKNOWN, platform_info));
+  }
+}
 
 TEST(IsCodecSupportedOnAndroidTest, OpusOggSupport) {
   // Vary all parameters; thus use default initial state.

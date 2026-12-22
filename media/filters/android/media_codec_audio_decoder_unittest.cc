@@ -191,12 +191,6 @@ TEST_F(MediaCodecAudioDecoderUsacTest, RejectsInvalidUsacExtraData) {
     EXPECT_EQ(InitializeDecoder(CreateXheAacConfig(extra_data)),
               DecoderStatus::Codes::kFailedToCreateDecoder);
   }
-
-  // Initial USAC extradata is cleartext even for encrypted streams and should
-  // be rejected before requesting a CDM.
-  EXPECT_EQ(InitializeDecoder(
-                CreateXheAacConfig(kInvalidUniDrcAsc, EncryptionScheme::kCenc)),
-            DecoderStatus::Codes::kFailedToCreateDecoder);
 }
 
 TEST_F(MediaCodecAudioDecoderUsacTest,
@@ -225,16 +219,6 @@ TEST_F(MediaCodecAudioDecoderUsacTest,
     EXPECT_EQ(InitializeDecoder(clear_config),
               DecoderStatus::Codes::kFailedToCreateDecoder);
   }
-
-  // Encrypted AAC configs carrying USAC extradata without kXHE_AAC are also
-  // rejected before requesting a CDM.
-  AudioDecoderConfig encrypted_config(
-      AudioCodec::kAAC, kSampleFormatS16, ChannelLayoutConfig::Stereo(),
-      kSampleRate,
-      std::vector<uint8_t>(kXheAacExtraData.begin(), kXheAacExtraData.end()),
-      EncryptionScheme::kCenc);
-  EXPECT_EQ(InitializeDecoder(encrypted_config),
-            DecoderStatus::Codes::kFailedToCreateDecoder);
 
   // Non-USAC AAC extradata with kUnknown profile remains accepted.
   AudioDecoderConfig aac_lc_config(
@@ -317,29 +301,47 @@ TEST_F(MediaCodecAudioDecoderUsacTest, AcceptsValidInBandConfigSwitchAndReset) {
             DecoderStatus::Codes::kPlatformDecodeFailure);
 }
 
-TEST_F(MediaCodecAudioDecoderUsacTest,
-       SkipsInBandValidationForEncryptedBuffers) {
-  auto* bridge = InstallMockBridge(
-      CreateXheAacConfig(kXheAacExtraData, EncryptionScheme::kCenc));
+TEST_F(MediaCodecAudioDecoderUsacTest, RejectsEncryptedXheAac) {
+  // Encrypted xHE-AAC configs are rejected during Initialize().
+  EXPECT_EQ(InitializeDecoder(
+                CreateXheAacConfig(kXheAacExtraData, EncryptionScheme::kCenc)),
+            DecoderStatus::Codes::kUnsupportedEncryptionMode);
 
-  // Encrypted access unit carrying bytes that would fail clear AudioPreRoll
-  // inspection must not be parsed as cleartext.
+  // Encrypted AAC configs carrying USAC (AOT 42) extradata are also rejected
+  // even if the profile was not explicitly marked kXHE_AAC.
+  AudioDecoderConfig unknown_profile_usac_config(
+      AudioCodec::kAAC, kSampleFormatS16, ChannelLayoutConfig::Stereo(),
+      kSampleRate,
+      std::vector<uint8_t>(kXheAacExtraData.begin(), kXheAacExtraData.end()),
+      EncryptionScheme::kCenc);
+  EXPECT_EQ(InitializeDecoder(unknown_profile_usac_config),
+            DecoderStatus::Codes::kUnsupportedEncryptionMode);
+
+  // InitializeForTesting() rejects encrypted xHE-AAC and destroys the bridge.
+  auto rejected_bridge =
+      std::make_unique<testing::NiceMock<MockMediaCodecBridge>>();
+  auto destruction_observer = rejected_bridge->CreateDestructionObserver();
+  destruction_observer->ExpectDestruction();
+  EXPECT_FALSE(decoder_->InitializeForTesting(
+      CreateXheAacConfig(kXheAacExtraData, EncryptionScheme::kCenc),
+      base::DoNothing(), base::DoNothing(), std::move(rejected_bridge)));
+  EXPECT_TRUE(destruction_observer->destructed());
+
+  // Encrypted access units on a clear-initialized xHE-AAC decoder are rejected
+  // without touching the bridge.
+  auto* bridge = InstallMockBridge();
   auto encrypted_buffer = CreateTestBuffer(0, kBadPreRollAu);
   encrypted_buffer->set_decrypt_config(DecryptConfig::CreateCencConfig(
       "0123456789abcdef", "0123456789abcdef", {}));
 
-  EXPECT_CALL(*bridge, DequeueInputBuffer(_, _))
-      .WillOnce(DoAll(SetArgPointee<1>(kInputBufferIndex), Return(OkStatus())));
-  EXPECT_CALL(*bridge, QueueSecureInputBuffer(kInputBufferIndex, _, _, _))
-      .WillOnce(Return(OkStatus()));
-  EXPECT_TRUE(DecodeBuffer(std::move(encrypted_buffer)).is_ok());
-  testing::Mock::VerifyAndClearExpectations(bridge);
-
-  // Clear buffers on an encrypted stream (e.g. clear lead) are still validated.
   EXPECT_CALL(*bridge, DequeueInputBuffer(_, _)).Times(0);
   EXPECT_CALL(*bridge, QueueInputBuffer(_, _, _)).Times(0);
   EXPECT_CALL(*bridge, QueueSecureInputBuffer(_, _, _, _)).Times(0);
-  EXPECT_EQ(DecodeBuffer(CreateTestBuffer(20, kBadPreRollAu)),
+  EXPECT_EQ(DecodeBuffer(std::move(encrypted_buffer)),
+            DecoderStatus::Codes::kUnsupportedEncryptionMode);
+
+  // Subsequent Decode() must fail in STATE_ERROR without touching the bridge.
+  EXPECT_EQ(DecodeBuffer(CreateTestBuffer(20)),
             DecoderStatus::Codes::kPlatformDecodeFailure);
 }
 
@@ -350,6 +352,21 @@ TEST_F(MediaCodecAudioDecoderUsacTest, KillSwitchDisablesUsacValidation) {
   auto* bridge = InstallMockBridge(CreateXheAacConfig(kInvalidUniDrcAsc));
   ExpectQueuedClearInput(bridge);
   EXPECT_TRUE(DecodeBuffer(CreateTestBuffer(0, kBadPreRollAu)).is_ok());
+  testing::Mock::VerifyAndClearExpectations(bridge);
+
+  // Disabling the kill switch also re-enables encrypted xHE-AAC decoding.
+  auto* encrypted_bridge = InstallMockBridge(
+      CreateXheAacConfig(kXheAacExtraData, EncryptionScheme::kCenc));
+  auto encrypted_buffer = CreateTestBuffer(20, kBadPreRollAu);
+  encrypted_buffer->set_decrypt_config(DecryptConfig::CreateCencConfig(
+      "0123456789abcdef", "0123456789abcdef", {}));
+
+  EXPECT_CALL(*encrypted_bridge, DequeueInputBuffer(_, _))
+      .WillOnce(DoAll(SetArgPointee<1>(kInputBufferIndex), Return(OkStatus())));
+  EXPECT_CALL(*encrypted_bridge,
+              QueueSecureInputBuffer(kInputBufferIndex, _, _, _))
+      .WillOnce(Return(OkStatus()));
+  EXPECT_TRUE(DecodeBuffer(std::move(encrypted_buffer)).is_ok());
 }
 
 }  // namespace

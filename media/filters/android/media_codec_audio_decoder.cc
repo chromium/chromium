@@ -55,6 +55,12 @@ bool IsUsacAudioSpecificConfig(base::span<const uint8_t> extra_data) {
          (((extra_data[0] & 0x07) << 3) | (extra_data[1] >> 5)) == 10;
 }
 
+bool IsXheAacConfig(const AudioDecoderConfig& config) {
+  return config.codec() == AudioCodec::kAAC &&
+         (config.profile() == AudioCodecProfile::kXHE_AAC ||
+          IsUsacAudioSpecificConfig(config.extra_data()));
+}
+
 }  // namespace
 
 MediaCodecAudioDecoder::MediaCodecAudioDecoder(
@@ -185,6 +191,17 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
     return;
   }
 
+  // TODO(crbug.com/595797848): Reject encrypted xHE-AAC while USAC bitstream
+  // validation is enabled, because encrypted access units cannot be inspected
+  // before passing them to Android's MediaCodec decoder.
+  if (IsXheAacConfig(config) && config.is_encrypted() &&
+      base::FeatureList::IsEnabled(kExtendedAudioBitstreamValidation)) {
+    DVLOG(1) << "Encrypted xHE-AAC is not supported by MediaCodecAudioDecoder.";
+    std::move(bound_init_cb)
+        .Run(DecoderStatus::Codes::kUnsupportedEncryptionMode);
+    return;
+  }
+
   config_ = config;
 
   if (!ValidateUsacConfig()) {
@@ -279,6 +296,10 @@ bool MediaCodecAudioDecoder::ValidateUsacConfig() {
     }
     return true;
   }
+  if (config_.is_encrypted()) {
+    DLOG(ERROR) << "Encrypted xHE-AAC is not supported.";
+    return false;
+  }
 
   mp4::UsacConfig parsed;
   if (!mp4::parse_usac_config(base::SpanToRustSlice(config_.extra_data()),
@@ -366,21 +387,30 @@ void MediaCodecAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
 
   // TODO(crbug.com/595797848): Remove USAC bitstream validation once the
   // Android MediaCodec xHE-AAC decoder safely rejects malformed
-  // configurations. Encrypted access units cannot be inspected client-side.
-  if (!buffer->end_of_stream() && !buffer->is_encrypted() && usac_config_ &&
-      usac_config_->has_audio_preroll) {
-    mp4::UsacConfig new_config;
-    const mp4::UsacPreRollStatus status = mp4::check_usac_config_change(
-        *usac_config_, base::SpanToRustSlice(base::span(*buffer)), new_config);
-    if (status == mp4::UsacPreRollStatus::Invalid) {
-      DLOG(ERROR) << "Failed to parse USAC AudioPreRoll header.";
+  // configurations.
+  if (!buffer->end_of_stream() && usac_config_) {
+    if (buffer->is_encrypted()) {
+      DLOG(ERROR) << "Encrypted xHE-AAC buffers are not supported.";
       SetState(STATE_ERROR);
       std::move(bound_decode_cb)
-          .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
+          .Run(DecoderStatus::Codes::kUnsupportedEncryptionMode);
       return;
     }
-    if (status == mp4::UsacPreRollStatus::ConfigChanged) {
-      usac_config_ = std::move(new_config);
+    if (usac_config_->has_audio_preroll) {
+      mp4::UsacConfig new_config;
+      const mp4::UsacPreRollStatus status = mp4::check_usac_config_change(
+          *usac_config_, base::SpanToRustSlice(base::span(*buffer)),
+          new_config);
+      if (status == mp4::UsacPreRollStatus::Invalid) {
+        DLOG(ERROR) << "Failed to parse USAC AudioPreRoll header.";
+        SetState(STATE_ERROR);
+        std::move(bound_decode_cb)
+            .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
+        return;
+      }
+      if (status == mp4::UsacPreRollStatus::ConfigChanged) {
+        usac_config_ = std::move(new_config);
+      }
     }
   }
 

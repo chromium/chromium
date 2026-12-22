@@ -625,7 +625,11 @@ bool MimeUtil::IsCodecSupportedOnAndroid(Codec codec,
       return true;
 
     case MPEG4_XHE_AAC:
-      return true;
+      // TODO(crbug.com/595797848): Encrypted xHE-AAC is disabled on Android
+      // while USAC bitstream validation is enabled, because encrypted access
+      // units cannot be validated client-side before MediaCodec decoding.
+      return !is_encrypted ||
+             !base::FeatureList::IsEnabled(kExtendedAudioBitstreamValidation);
 
     case MPEG_H_AUDIO:
       return false;
