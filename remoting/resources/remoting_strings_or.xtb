@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="or">
 <translation id="1002108253973310084">ଏକ ଅସଙ୍ଗତ ପ୍ରୋଟୋକଲ୍ ସଂସ୍କରଣ ଚିହ୍ନଟ କରଯାଇଥିଲା। ଦୟାକରି ଆପଣ ସଫ୍ଟୱେର୍‌ର ନବୀନତମ ସଂସ୍କରଣ ଉଭୟ କମ୍ପ୍ୟୁଟର୍‌ରେ ଅପ୍‌ଡେଟ୍ କରିଥିବା ସୁନିଶ୍ଚିତ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।</translation>
-<translation id="1008557486741366299">ଏବେ ନୁହେଁ</translation>
 <translation id="1201402288615127009">ପରବର୍ତ୍ତୀ</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" />କୁ ସଂଯୋଗ କରିବାରେ ତ୍ରୁଟି</translation>
 <translation id="1450760146488584666">ଅନୁରୋଧ କରାଯାଇଥିବା ଅବ୍‌ଜେକ୍ଟଟି ବିଦ୍ୟମାନ ନାହିଁ।</translation>
@@ -27,7 +26,6 @@
 <translation id="2329392777730037872">କ୍ଲାଏଣ୍ଟରେ <ph name="URL" /> ଖୋଲିବା ବିଫଳ ହୋଇଛି।</translation>
 <translation id="2359808026110333948">ଜାରି ରଖନ୍ତୁ</translation>
 <translation id="2366718077645204424">ହୋଷ୍ଟ ପାଖରେ ପହଞ୍ଚି ପାରିଲା ନାହିଁ। ଏହା ସମ୍ଭବତଃ ଆପଣ ବ୍ୟବହାର କରୁଥିବା ନେଟ୍‍ୱାର୍କର କନଫିଗ୍‌ରେସନ୍ କାରଣରୁ ହୋଇଛି।</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" />କୁ ’ଆକ୍ସେସିବିଲିଟୀ’ ଅନୁମତି ଦିଅନ୍ତୁ</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" /> ସହ ସଂଯୁକ୍ତ ଅଛି</translation>
 <translation id="2540992418118313681">ଆପଣ ଦେଖିବା ଏବଂ ନିୟନ୍ତ୍ରଣ କରିବା ପାଇଁ ଏହି କମ୍ପ୍ୟୁଟରକୁ ଅନ୍ୟ ଜଣେ ୟୁଜର ସହ ସେୟାର କରିବାକୁ ଚାହିଁବେ?</translation>
 <translation id="2579271889603567289">ହୋଷ୍ଟ କ୍ରାସ୍ ହୋଇଛି କିମ୍ୱା ଆରମ୍ଭ ହୋଇପାରିଲା ନାହିଁ।</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">ଆପଣଙ୍କର ରିମୋଟ୍‍ ଡିଭାଇସ୍‌ ସହିତ ଆପଣ ସଂଯୋଜିତ ଅଛନ୍ତି। ମେନୁ ଖୋଲିବାକୁ ଦୟାକରି ଚାରଟି ଆଙ୍ଗୁଠିରେ ସ୍କ୍ରିନ୍‌କୁ ଟାପ୍‌ କରନ୍ତୁ।</translation>
 <translation id="9126115402994542723">ଏହି ଡିଭାଇସ୍‍ରୁ ଏହି ହୋଷ୍ଟ ସହ ସଂଯୋଗ କରିବା ସମୟରେ ପୁଣି PIN ପଚାରନ୍ତୁ ନାହିଁ।</translation>
 <translation id="916856682307586697">ଡିଫଲ୍ଟ XSession ଲଞ୍ଚ କରନ୍ତୁ</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" />କୁ ’ସ୍କ୍ରିନ୍ ରେକର୍ଡିଂ’ ଅନୁମତି ଦିଅନ୍ତୁ</translation>
 <translation id="9213184081240281106">ଅବୈଧ ହୋଷ୍ଟ କନ୍‌ଫିଗ୍‌ରେସନ୍।</translation>
 <translation id="981121421437150478">ଅଫ୍‍ଲାଇନ୍</translation>
 <translation id="985602178874221306">Chromium ଲେଖକ</translation>

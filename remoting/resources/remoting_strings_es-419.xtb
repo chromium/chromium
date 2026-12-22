@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="es-419">
 <translation id="1002108253973310084">Se detectó una versión de protocolo incompatible. Asegúrate de que tienes instalada la última versión del software en ambas computadoras y vuelve a intentarlo.</translation>
-<translation id="1008557486741366299">Ahora no</translation>
 <translation id="1201402288615127009">Siguiente</translation>
 <translation id="1297009705180977556">Se produjo un error al conectarse a <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">El objeto solicitado no existe.</translation>
@@ -28,7 +27,6 @@ Si ya está marcada la casilla "<ph name="SERVICE_SCRIPT_NAME" />", desmárcala 
 <translation id="2329392777730037872">No se pudo abrir <ph name="URL" /> en el cliente.</translation>
 <translation id="2359808026110333948">Continuar</translation>
 <translation id="2366718077645204424">No se puede establecer la conexión con el host. Probablemente esto se deba a la configuración de la red que usas.</translation>
-<translation id="2504109125669302160">Otorga permiso de "Accesibilidad" a <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Conectado a <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">¿Quieres compartir esta computadora con otro usuario para que la vea y la controle?</translation>
 <translation id="2579271889603567289">El host se bloqueó o no pudo iniciarse.</translation>
@@ -192,7 +190,6 @@ Si ya está marcada la casilla "<ph name="SERVICE_SCRIPT_NAME" />", desmárcala 
 <translation id="9111855907838866522">Te conectaste a tu dispositivo remoto. Para abrir el menú, presiona la pantalla con cuatro dedos.</translation>
 <translation id="9126115402994542723">No volver a pedir un PIN al conectarse a este host desde este dispositivo</translation>
 <translation id="916856682307586697">Iniciar la sesión predeterminada de Xsession</translation>
-<translation id="9187628920394877737">Otorga el permiso de "Grabación de pantalla" a <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Configuración del host no válida</translation>
 <translation id="981121421437150478">Sin conexión</translation>
 <translation id="985602178874221306">Los creadores de Chromium</translation>

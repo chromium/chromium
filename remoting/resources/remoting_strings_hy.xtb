@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="hy">
 <translation id="1002108253973310084">Պրոտոկոլի տարբերակը համատեղելի չէ: Համոզվեք, որ երկու համակարգիչների վրա ծրագրակազմը թարմացված է վերջին տարբերակով և նորից փորձեք:</translation>
-<translation id="1008557486741366299">Հիմա չէ</translation>
 <translation id="1201402288615127009">Հաջորդ</translation>
 <translation id="1297009705180977556">Չհաջողվեց միանալ <ph name="HOSTNAME" /> խնամորդին</translation>
 <translation id="1450760146488584666">Հարցված օբյեկտը գոյություն չունի:</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">Չհաջողվեց բացել <ph name="URL" /> հղումը սպասառու սարքում։</translation>
 <translation id="2359808026110333948">Շարունակել</translation>
 <translation id="2366718077645204424">Հնարավոր չէ կապ հաստատել խնամորդի հետ: Հավանաբար, սա ձեր ցանցի կազմաձևումների պատճառով է:</translation>
-<translation id="2504109125669302160">Տրամադրեք հատուկ գործառույթների թույլտվություն <ph name="PRODUCT_NAME" />ին</translation>
 <translation id="2509394361235492552">Միացած է <ph name="HOSTNAME" /> խնամորդին</translation>
 <translation id="2540992418118313681">Ցանկանո՞ւմ եք համօգտագործել այս համակարգիչը մեկ այլ օգտատիրոջ հետ:</translation>
 <translation id="2579271889603567289">Խնամորդը խափանվել է, կամ դրա գործարկման ժամանակ սխալ է առաջացել:</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">Դուք միացել եք ձեր հեռակա սարքին։ Ընտրացանկը բացելու համար հպեք էկրանին։</translation>
 <translation id="9126115402994542723">Այս սարքից այս խնամորդին կապակցվելիս PIN կոդը կրկին չհարցնել:</translation>
 <translation id="916856682307586697">Գործարկել կանխադրված XSession-ը</translation>
-<translation id="9187628920394877737">Տրամադրեք «Էկրանի տեսագրման» թույլտվություն <ph name="PRODUCT_NAME" />ին</translation>
 <translation id="9213184081240281106">Հանգույցի կազմաձևումն անվավեր է:</translation>
 <translation id="981121421437150478">Անցանց</translation>
 <translation id="985602178874221306">Chromium Authors</translation>

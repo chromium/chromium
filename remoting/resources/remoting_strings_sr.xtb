@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sr">
 <translation id="1002108253973310084">Откривена је некомпатибилна верзија протокола. Проверите да ли је на оба рачунара инсталирана најновија верзија софтвера и покушајте поново.</translation>
-<translation id="1008557486741366299">Не сада</translation>
 <translation id="1201402288615127009">Даље</translation>
 <translation id="1297009705180977556">Грешка при повезивању са <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Захтевани објекат не постоји.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">Отварање <ph name="URL" /> на клијенту није успело.</translation>
 <translation id="2359808026110333948">Настави</translation>
 <translation id="2366718077645204424">Није могуће успоставити везу са хостом. До овога је вероватно дошло због конфигурације мреже коју користите.</translation>
-<translation id="2504109125669302160">Дајте дозволу за „Приступачност“ производу <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Повезани сте са <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Желите ли да делите овај рачунар да би други корисник могао да га види и контролише?</translation>
 <translation id="2579271889603567289">Хост је отказао или није успео да се покрене.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">Повезани сте са удаљеним уређајем. Да бисте отворили мени, додирните екран са четири прста.</translation>
 <translation id="9126115402994542723">Не тражи поново PIN при повезивању са овим хостом са овог уређаја.</translation>
 <translation id="916856682307586697">Покрените подразумевану сесију XSession</translation>
-<translation id="9187628920394877737">Дајте дозволу за „Снимање екрана“ производу <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Конфигурација хоста је неважећа.</translation>
 <translation id="981121421437150478">Офлајн</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

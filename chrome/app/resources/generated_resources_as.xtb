@@ -92,7 +92,6 @@
 <translation id="1084824384139382525">লিংকৰ ঠি&amp;কনা প্ৰতিলিপি কৰক</translation>
 <translation id="1085064499066015002">সদায় আটাইবোৰ ছাইটত</translation>
 <translation id="1085340215550339505">সময়মতে পাছৱৰ্ড সলনি কৰাৰ পৰামৰ্শ দিবলৈ, আপুনি চোৱা পৃষ্ঠাৰ সমল আৰু URLসমূহ ক্লাউডত এটা ব্যক্তিগত স্থানত প্ৰক্ৰিয়াকৰণ কৰিব পাৰি</translation>
-<translation id="1085558727130096638"><ph name="OWNER_FIRST_NAME" /> আৰু আন <ph name="NUM_OTHER_MEMBERS" /> গৰাকীৰ সৈতে টেবৰ গোটত যোগদান কৰক</translation>
 <translation id="1086486568852410168">Google Lensৰে সন্ধান কৰক</translation>
 <translation id="1090126737595388931">নেপথ্যত কোনো এপ্ চলি থকা নাই</translation>
 <translation id="109038914521989341">অনুগ্ৰহ কৰি এই ডেটাখিনি প্ৰতিলিপি কৰাৰ এটা কাৰণ দিয়ক:</translation>
@@ -145,7 +144,6 @@
 <translation id="1137673463384776352">লিংকটো <ph name="APP" />ত খোলক</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{নতুন জাননী}one{# টা নতুন জাননী}other{# টা নতুন জাননী}}</translation>
 <translation id="1138691154716715755">এই মাহটোৰ আৰম্ভণিতে</translation>
-<translation id="1140317858355046628">যদি আপুনি এইটো মচে, সকলোৱে লগে লগে "<ph name="GROUP_NAME" />" টেবৰ গোটটোৰ এক্সেছ হেৰুৱাব আৰু এইটো আটাইবোৰ ডিভাইচৰ পৰা মচা হ’ব।</translation>
 <translation id="1140351953533677694">আপোনাৰ ব্লুটুথ আৰু ছিৰিয়েল ডিভাইচসমূহত এক্সেছ পায়</translation>
 <translation id="1142713751288681188">কাগজৰ প্ৰকাৰ</translation>
 <translation id="1145593918056169051">প্ৰিণ্টাৰটো বন্ধ হৈছে</translation>
@@ -217,7 +215,6 @@
 <translation id="1201402288615127009">পৰৱৰ্তী</translation>
 <translation id="1202116106683864634">আপুনি এই পাছকীটো মচিবলৈ বিচাৰে বুলি নিশ্চিতনে?</translation>
 <translation id="1202892408424955784">ট্ৰেক কৰা প্ৰ’ডাক্ট</translation>
-<translation id="1203247227716551969">আপোনাৰ একাউণ্ট সত্যাপন কৰক</translation>
 <translation id="1206832039833782423">আপোনাৰ সুৰক্ষাৰ ক’ডটো আপোনাৰ কাৰ্ডখনৰ পিছফালে আছে</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{গোট মচক}one{গোটসমূহ মচক}other{গোটসমূহ মচক}}</translation>
 <translation id="1210376751550516429">এটা অডিঅ’ আউটপুট ডিভাইচ বাছনি কৰক</translation>
@@ -287,7 +284,6 @@
 <translation id="1277738741297162935">Google Password Managerত চাওক</translation>
 <translation id="1279024913354609713">অনুমতি নিদিব</translation>
 <translation id="1282311502488501110">ছাইন ইন নকৰিব</translation>
-<translation id="1282436639288565079">টেবৰ গোটৰ সবিশেষ</translation>
 <translation id="1282577885428483870">ছাইট আৰু একাউণ্ট</translation>
 <translation id="1282689009629709205">দক্ষতাৰ গেলাৰী</translation>
 <translation id="1284277788676816155">ডেটা ছেভ কৰিবলৈ অনুমতি নিদিব</translation>
@@ -330,7 +326,6 @@
 <translation id="1327794256477341646">এটা অৱস্থান আৱশ্যক হোৱা সুবিধাসমূহে কাম নকৰিব</translation>
 <translation id="1328041566565643371">উলম্ব টেবৰ ষ্ট্ৰিপৰ আকাৰ সলনি কৰা হেণ্ডেল (টানি আনি এৰিব পৰা)</translation>
 <translation id="1328364753167940710"><ph name="NUM_HR" /> ঘণ্টাত</translation>
-<translation id="1331065030686329928">“<ph name="GROUP_NAME" />” টেবৰ গোটটো পৰিচালনা কৰক</translation>
 <translation id="1331977651797684645">এয়া ময়েই আছিলোঁ।</translation>
 <translation id="1333489022424033687">অন্য ছাইটসমূহে আপোনাৰ ডিভাইচত ষ্ট’ৰ কৰা ডেটা আপুনি নমচালৈকে <ph name="ORIGIN" />ত কিছুমান সুবিধাই কাম নকৰিবও পাৰে</translation>
 <translation id="1333965224356556482">ছাইটক আপোনাৰ অৱস্থান চোৱাৰ অনুমতি নিদিব</translation>
@@ -338,7 +333,6 @@
 <translation id="133660899895084533">ব্লুটুথৰ পৰিধীয় তথ্য আৰু ডেটা পঢ়ক</translation>
 <translation id="1336902454946927954">আপোনাৰ ফিংগাৰপ্ৰিণ্ট চিনাক্ত কৰিব পৰা নগ’ল বাবে আপোনাৰ সুৰক্ষা সম্পর্কীয় চাবিটো লক কৰা হৈছে। এইটো আনলক কৰিবলৈ, আপোনাৰ পিনটো দিয়ক।</translation>
 <translation id="1338802252451106843"><ph name="ORIGIN" />এ এই এপ্লিকেশ্বনটো খুলিবলৈ বিচাৰে।</translation>
-<translation id="1340839264183302272">গোটৰ পৰা বাহিৰ হওক</translation>
 <translation id="1341701348342335220">সুন্দৰকৈ কৰা হৈছে!</translation>
 <translation id="1342886103232377846">হেক কৰা পাছৱৰ্ড পৰীক্ষা কৰিবলৈ, Google Password Managerলৈ যাওক</translation>
 <translation id="1343920184519992513">আপুনি য’ত এৰিছিল তাৰ পৰা অব্যাহত ৰাখক আৰু পৃষ্ঠাৰ এটা নিৰ্দিষ্ট ছেট খোলক</translation>
@@ -596,7 +590,6 @@
 <translation id="1634783886312010422">আপুনি <ph name="WEBSITE" />ত ইতিমধ্যে এই পাছৱৰ্ডটো সলনি কৰিছে নেকি?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{টেবটো আঁতৰাই গোটটো মচিবনে?}=1{টেবসমূহ আঁতৰাই গোটটো মচিবনে?}one{টেবসমূহ আঁতৰাই গোটসমূহ মচিবনে?}other{টেবসমূহ আঁতৰাই গোটসমূহ মচিবনে?}}</translation>
 <translation id="1637765355341780467">আপোনাৰ প্ৰ'ফাইলটো খোলাৰ সময়ত কিবা ভুল হ'ল। কিছুমান সুবিধা নাথাকিব পাৰে।</translation>
-<translation id="1639239467298939599">ল'ড কৰি থকা হৈছে</translation>
 <translation id="1640672724030957280">ডাউনল’ড হৈ আছে...</translation>
 <translation id="1641113438599504367">সুৰক্ষিত ব্ৰাউজিং</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{সঠিককৈ ফৰ্মেট নোহোৱাৰ কাৰণে ১ টা অন্য পাছৱৰ্ড আমদানি কৰা হোৱা নাছিল}one{সঠিককৈ ফৰ্মেট নোহোৱাৰ কাৰণে {NUM_PASSWORDS} টা অন্য পাছৱৰ্ড আমদানি কৰা হোৱা নাছিল}other{সঠিককৈ ফৰ্মেট নোহোৱাৰ কাৰণে {NUM_PASSWORDS} টা অন্য পাছৱৰ্ড আমদানি কৰা হোৱা নাছিল}}</translation>
@@ -703,7 +696,6 @@
 <translation id="1749733017156547309">এটা পাছৱৰ্ডৰ প্ৰয়োজন</translation>
 <translation id="1750172676754093297">এই সুৰক্ষাৰ চাবিটোৱে ফিংগাৰপ্ৰিণ্টবোৰ ষ্ট'ৰ কৰিব নোৱাৰে</translation>
 <translation id="1750238553597293878">আপোনাৰ Google একাউণ্টত পাছৱৰ্ডসমূহ ব্যৱহাৰ কৰি থাকক</translation>
-<translation id="175081537116822146">ছাইন ইন কৰা আৰু ছিংক কৰাৰ আৱশ্যক</translation>
 <translation id="1751262127955453661">আপুনি এই ছাইটটোৰ বাবে সকলো টেব বন্ধ নকৰা পর্যন্ত <ph name="ORIGIN" />এ <ph name="FOLDERNAME" />ত ফাইলসমূহ সম্পাদনা কৰিব পাৰিব</translation>
 <translation id="17513872634828108">খুলি ৰখা টেবসমূহ</translation>
 <translation id="175196451752279553">বন্ধ কৰা টেব পু&amp;নৰ খোলক</translation>
@@ -865,7 +857,6 @@
 <translation id="19147273405311768">টুলবাৰ ডিফ’ল্ট ছেটিঙলৈ আপডে’ট কৰক</translation>
 <translation id="1915307458270490472">কল শেষ কৰক</translation>
 <translation id="1916770123977586577">আপোনাৰ আপডে’ট কৰা ছেটিংসমূহ এই ছাইটটোত প্ৰয়োগ কৰিবলৈ এই পৃষ্ঠাটো পুনৰ ল’ড কৰক</translation>
-<translation id="1917766536967060661">আপুনি লগে লগে “<ph name="GROUP_NAME" />” টেবৰ গোটৰ এক্সেছ হেৰুৱাব আৰু <ph name="BLOCKED_MEMBER_FULL_NAME" /> (<ph name="BLOCKED_MEMBER_EMAIL" />)এ আৰু Google সেৱাসমূহত আপোনাৰ সৈতে ভাব বিনিময় কৰিব নোৱাৰিব।</translation>
 <translation id="1918141783557917887">&amp;সৰু</translation>
 <translation id="1918761619391445601"><ph name="EXTENSION_NAME" /> পিন কৰা হৈছে। অধিক বিকল্প চাওক।</translation>
 <translation id="1921544956190977703">বিপজ্জনক ৱেবছাইট, ডাউনল’ড আৰু এক্সটেনশ্বনসমূহৰ পৰা সুৰক্ষিত হৈ থাকিবলৈ আপোনাৰ ওচৰত Chromeৰ আটাইতকৈ শক্তিশালী সুৰক্ষা ব্যৱস্থাটো আছে</translation>
@@ -931,7 +922,6 @@
 <translation id="1980168597243156">মহাকাশ ষ্টেচন</translation>
 <translation id="1981434377190976112">আটাইবোৰ ৱেবছাইটত আপোনাৰ ডেটা পঢ়িব পাৰে</translation>
 <translation id="1982445813182156480">ছকেট ব্যৱহাৰ কৰি ব্লুটুথ ডিভাইচলৈ বাৰ্তা পঠিয়াওক আৰু ডিভাইচৰ পৰা বাৰ্তা লাভ কৰক।</translation>
-<translation id="1982851102516626421">আপুনি ছাইন আউট হৈ আছে</translation>
 <translation id="1983612835086592681">আপুনি যোৱা সপ্তাহটোত খুলিছে</translation>
 <translation id="1984087999855033707">ফ’ন নম্বৰ</translation>
 <translation id="1984417487208496350">কোনো সুৰক্ষা নাই (চুপাৰিছ কৰা নহয়)</translation>
@@ -1052,7 +1042,6 @@
 <translation id="2126167708562367080">আপোনাৰ প্ৰশাসকে ছিংক অক্ষম কৰিছে।</translation>
 <translation id="212962875239908767">হালধীয়া ঘাঁহনিৰ মাজত চিন্তাত নিমজ্জিত এগৰাকী বুদ্ধিজীৱীক চিত্ৰিত কৰা এখন মননশীল তৈলচিত্ৰ।</translation>
 <translation id="2130235198799290727">এক্সটেনশ্বনৰ পৰা</translation>
-<translation id="2131548114076786395">টেবৰ গোটসমূহ শ্বেয়াৰ কৰিবলৈ, সেইবোৰত যোগদান কৰিবলৈ আৰু সেইবোৰৰ জৰিয়তে সহযোগিতা কৰিবলৈ, এয়া আপুনিয়েই বুলি সত্যাপন কৰক</translation>
 <translation id="2131863825246488194">অনলাইনত সুৰক্ষিত হওক</translation>
 <translation id="2133857665503360653"><ph name="FILE_NAME" /> পুনৰ চেষ্টা কৰক</translation>
 <translation id="2134044938347520790">পঢ়াৰ ম’ডৰ সমস্যা বা সুবিধাৰ অনুৰোধ শ্বেয়াৰ কৰক</translation>
@@ -1107,7 +1096,6 @@
 <translation id="2186539124645132614">Geminiৰ সৈতে নতুন চাট আৰম্ভ কৰক</translation>
 <translation id="2187906491731510095">এক্সটেনশ্বন আপডে'ট কৰা হৈছে</translation>
 <translation id="2188881192257509750"><ph name="APPLICATION" /> খোলক</translation>
-<translation id="2188919919468240749">টেবৰ গোটটো মচিবনে?</translation>
 <translation id="2190355936436201913">(খালী)</translation>
 <translation id="2190967441465539539">কেমেৰা আৰু মাইক্ৰ’ফ’ন এক্সেছ কৰিব পৰা নাই</translation>
 <translation id="2192505247865591433">পৰা:</translation>
@@ -1208,7 +1196,6 @@
 <translation id="2286840900796601828">১০ ছেকেণ্ড ৰিৱাইণ্ড কৰক</translation>
 <translation id="2287617382468007324">প্ৰিণ্ট কৰাৰ IPP ঠিকনা</translation>
 <translation id="2289567621059034186">তলত নতুন টেব</translation>
-<translation id="2292590498047171967">টেবসমূহ শ্বেয়াৰ কৰি অন্য লোকৰ সৈতে সহযোগিতা কৰিবলৈ আপোনাৰ ইতিহাস আৰু টেব <ph name="EMAIL" />ত ছিংক কৰক</translation>
 <translation id="2292848386125228270">সাধাৰণ ব্যৱহাৰকাৰী হিচাপে <ph name="PRODUCT_NAME" />ৰ ব্যৱহাৰ আৰম্ভ কৰক। যদি আপুনি বিকাশৰ ৰুট হিচাপে চালব লগা হয় তেন্তে --no-sandbox ফ্লেগৰ জৰিয়তে পুনৰ চলাওক।</translation>
 <translation id="2292862094862078674">আপোনাৰ ইণ্টাৰনেট পৰীক্ষা কৰক আৰু পুনৰ চেষ্টা কৰক। আপুনি এতিয়াও তলত পূৰ্বতে সৃষ্টি কৰা থীমসমূহৰ এটাৰ পৰা বাছনি কৰিব পাৰে।</translation>
 <translation id="2294358108254308676">আপুনি <ph name="PRODUCT_NAME" /> ইনষ্টল কৰিব বিচাৰে নেকি?</translation>
@@ -1235,7 +1222,6 @@
 <translation id="2326906096734221931">এপৰ ছেটিং খোলক</translation>
 <translation id="2326931316514688470">এপ্ &amp;পুনৰ ল’ড কৰক</translation>
 <translation id="2327920026543055248"><ph name="TOTAL" /> টাৰ <ph name="CHARACTER" /> নম্বৰ বৰ্ণটো দিয়ক</translation>
-<translation id="2328474416100889417">সকলোৱে লগে লগে <ph name="GROUP_NAME" /> টেবৰ গোটৰ এক্সেছ হেৰুৱাব আৰু আটাইবোৰ আমন্ত্ৰণৰ লিংক অফ কৰা হ’ব</translation>
 <translation id="2328773543844041445">হ’ভাৰ কৰিলে টেব স্বয়ংক্ৰিয়ভাৱে বিস্তাৰ কৰক</translation>
 <translation id="232936259653692697">আপুনি ব্ৰাউজ কৰাৰ সময়ত Geminiক যিকোনো কথা সোধক আৰু আপোনাৰ সমগ্ৰ প্ৰতিষ্ঠানৰ ফাইল আৰু সেৱাসমূহত ভিত্তি কৰি উত্তৰ লাভ কৰক, আটাইবোৰ এণ্টাৰপ্ৰাইজ-স্তৰৰ সুৰক্ষাৰ সৈতে</translation>
 <translation id="2330182457402792918">এই ছাইটটোৱে পঢ়িব পৰা ফাইলসমূহ বাছনি কৰক</translation>
@@ -1328,7 +1314,6 @@
 <translation id="2435457462613246316">পাছৱৰ্ড দেখুৱাওক</translation>
 <translation id="2435670725585845785">টেবত কৰা সন্ধান পিন কৰক</translation>
 <translation id="2436385001956947090">লিংক প্ৰতিলিপি কৰক</translation>
-<translation id="2437561292559037753">ডেটা শ্বেয়াৰিং</translation>
 <translation id="243878895369688216">কালি খুলিছিল</translation>
 <translation id="2438853563451647815">প্ৰিণ্টাৰৰ সৈতে সংযুক্ত হৈ থকা নাই</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> ল’ড কৰি থকা হৈছে</translation>
@@ -1362,7 +1347,6 @@
         <ph name="BREAK" />
         আপুনি কাৰ্ড মেনুৰ পৰা ছেটিং পৰিচালনা কৰিব পাৰে বা Chrome কাষ্টমাইজ কৰকত অধিক বিকল্প চাব পাৰে।</translation>
 <translation id="2464079411014186876">আইচক্ৰীম</translation>
-<translation id="2467933879189426525"><ph name="OWNER_FIRST_NAME" /> আৰু আন <ph name="NUM_OTHER_MEMBERS" /> গৰাকীৰ সৈতে টেবৰ গোটত যোগদান কৰক</translation>
 <translation id="2468205691404969808">আপুনি সেই পৃষ্ঠাবোৰলৈ নগ'লেও আপোনাৰ পচন্দসমূহ মনত ৰাখিবলৈ কুকি ব্যৱহাৰ কৰে</translation>
 <translation id="2468402215065996499">Tamagotchi</translation>
 <translation id="2468470085922875120">আপুনি অনুমান কৰিবলৈ টান পাছৱৰ্ড ব্যৱহাৰ কৰি আছে</translation>
@@ -1453,10 +1437,8 @@
 <translation id="2564520396658920462">AppleScriptৰ জৰিয়তে JavaScript কার্যকৰী কৰা সুবিধাটো অফ কৰা হৈছে। এই সুবিধা অন কৰিবলৈ Apple Eventsৰ মেনু বাৰৰ পৰা চাওক &gt; বিকাশকর্তা &gt; JavaScriptৰ অনুমতি দিয়ক-লৈ যাওক। অধিক তথ্যৰ বাবে ইয়াত চাওক: https://support.google.com/chrome/?p=applescript</translation>
 <translation id="2564653188463346023">বানান পৰীক্ষা কৰা সুবিধাটো উন্নত কৰা হৈছে</translation>
 <translation id="256481480019204378">Google একাউণ্টৰ আইডি</translation>
-<translation id="2566146433999774844"><ph name="OWNER_FIRST_NAME" /> আৰু আন <ph name="NUM_OTHER_MEMBERS" /> গৰাকীৰ সৈতে টেবৰ গোটত যোগদান কৰক</translation>
 <translation id="2568774940984945469">ইনফ’বাৰ কণ্টেইনাৰ</translation>
 <translation id="257088987046510401">থীম</translation>
-<translation id="2573147659521059501"><ph name="NUM" /> টা টেব</translation>
 <translation id="2573276323521243649">অৱতাৰ বাছনি কৰা পৃষ্ঠাৰ পৰা উভতি যাওক</translation>
 <translation id="2574037773163798130">{NUM_TABS,plural, =1{Geminiৰ সৈতে টেব শ্বেয়াৰ কৰক}one{Geminiৰ সৈতে # টা টেব শ্বেয়াৰ কৰক}other{Geminiৰ সৈতে # টা টেব শ্বেয়াৰ কৰক}}</translation>
 <translation id="2575247648642144396">এক্সটেনশ্বনটোৱে বর্তমানৰ পৃষ্ঠাটোত কার্য কৰিব পাৰিলে এই আইকনটো দেখা পোৱা যাব। আইকনটোত ক্লিক কৰি বা <ph name="EXTENSION_SHORTCUT" />ত টিপি এই এক্সটেনশ্বনটো ব্যৱহাৰ কৰক।</translation>
@@ -1464,7 +1446,6 @@
 <translation id="2575441894380764255">অননুমোদিত অথবা বিভ্ৰান্তিকৰ বিজ্ঞাপন দেখুওৱাৰ অনুমতি নাই</translation>
 <translation id="2575502321843437554">পৰ্যাপ্তৰূপে অংশগ্ৰহণমূলক নহয়</translation>
 <translation id="2575713839157415345">{YEARS,plural, =1{এই ডিভাইচটো ১ বছৰৰ বাবে ছেভ কৰি থোৱা হ’ব আৰু আপুনি কোনো ক’ডৰ অবিহনেই পৰৱৰ্তী সময়ত সংযোগ কৰিব পাৰিব। এইটো আপোনাৰ প্ৰশাসকে ছেট কৰে।}one{এই ডিভাইচটো {YEARS} বছৰৰ বাবে ছেভ কৰি থোৱা হ’ব আৰু আপুনি কোনো ক’ডৰ অবিহনেই পৰৱৰ্তী সময়ত সংযোগ কৰিব পাৰিব। এইটো আপোনাৰ প্ৰশাসকে ছেট কৰে।}other{এই ডিভাইচটো {YEARS} বছৰৰ বাবে ছেভ কৰি থোৱা হ’ব আৰু আপুনি কোনো ক’ডৰ অবিহনেই পৰৱৰ্তী সময়ত সংযোগ কৰিব পাৰিব। এইটো আপোনাৰ প্ৰশাসকে ছেট কৰে।}}</translation>
-<translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />)এ লগে লগে “<ph name="GROUP_NAME" />” টেবৰ গোটৰ এক্সেছ হেৰুৱাব আৰু তেওঁ সমগ্ৰ Google সেৱাত আপোনাৰ সৈতে ভাব বিনিময় কৰিব নোৱাৰিব।</translation>
 <translation id="2579341115189727508">ছাইটসমূহক সাৰাংশ প্ৰস্তুত কৰা, খচৰা শুধৰণি কৰা, কেপশ্বন দিয়া আৰু অধিক কাৰ্যত সহায় কৰে</translation>
 <translation id="2580889980133367162"><ph name="HOST" />ক সদায় একাধিক ফাইল ডাউনল’ড কৰিবলৈ অনুমতি দিয়ক</translation>
 <translation id="2583877283803564049">টুলবাৰত পিন কৰক</translation>
@@ -1611,7 +1592,6 @@
 <translation id="2738030019664645674">ছাইটক আপোনাৰ ডিভাইচত ইনষ্টল হৈ থকা ফণ্ট ব্যৱহাৰ কৰিবলৈ নিদিব</translation>
 <translation id="2739191690716947896">ডিবাগ</translation>
 <translation id="2739240477418971307">আপোনাৰ সাধ্য সুবিধাৰ ছেটিং সলনি কৰক</translation>
-<translation id="2739887572830526131">পাছত টেবসমূহ যোগ দিবলৈ এই গোটটো ৰাখক বা যদি আপোনাক এইটো আৰু নালাগে তেন্তে এইটো মচক।</translation>
 <translation id="2739917034504760471">কোনো বিষয়বস্তুৰ সংজ্ঞা পাওক বা সেইটোৰ বিষয়ে অধিক জানক</translation>
 <translation id="274029851662193272">পোটোকা পৰা</translation>
 <translation id="2740531572673183784">ঠিক আছে</translation>
@@ -1628,7 +1608,6 @@
 <translation id="2751320815618312249">আৰু <ph name="NUM" /> টা</translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" />এ সুৰক্ষা সম্পৰ্কীয় চাবিৰ আইডি নম্বৰ জানিব বিচাৰে। আপুনি কোনটো সুৰক্ষা সম্পৰ্কীয় চাবি ব্যৱহাৰ কৰি আছে সেয়া ছাইটটোৱে সঠিককৈ জানিব।</translation>
 <translation id="2755367719610958252">সাধ্য সুবিধাসমূহ পৰিচালনা কৰক</translation>
-<translation id="2756754491396884324">অৱৰোধ কৰিব আৰু গোটৰ পৰা বাহিৰ ওলাবনে?</translation>
 <translation id="2756936198272359372">JavaScript ব্যৱহাৰ কৰাৰ অনুমতি দিয়া নহয়</translation>
 <translation id="2757292392033317957">সোঁফালৰ ছাইটটো আনমিউট কৰক</translation>
 <translation id="2757338480560142065">আপুনি ছেভ কৰিবলৈ লোৱা পাছৱৰ্ডটো যাতে আপোনাৰ <ph name="WEBSITE" />ৰ পাছৱৰ্ডটোৰ সৈতে মিলে সেয়া নিশ্চিত কৰক</translation>
@@ -1764,7 +1743,6 @@
 <translation id="2903764741244499151">ছাইটসমূহ স্বয়ংক্ৰিয়ভাৱে picture-in-picture ম’ডলৈ যাব পাৰে। ইয়াৰ জৰিয়তে আপুনি স্ক্ৰীনখন অন্য কামৰ বাবে ব্যৱহাৰ কৰাৰ লগতে ভিডিঅ’ও চাই থাকিব পাৰে।</translation>
 <translation id="2903882649406874750"><ph name="HOST" />এ ছেন্সৰ এক্সেছ কৰাটো সদায়েই অৱৰোধ কৰক</translation>
 <translation id="290415756080113152">ছাইটসমূহে আপোনাৰ ডিভাইচৰ পৰা এক্সেছ কৰিব পৰা প্ৰিণ্টাৰ বিচাৰিব বা ব্যৱহাৰ কৰিব নোৱাৰে</translation>
-<translation id="2904506722835398619">ছাইন ইন কৰা আৰু ছিংক কৰাৰ আৱশ্যক</translation>
 <translation id="2907619724991574506">আৰম্ভণিতে খোল খোৱা URL</translation>
 <translation id="2909334296570021569">টেবৰ গোট খোলক</translation>
 <translation id="2909487040556589351">আপোনাৰ ম’বাইল ডিভাইচত Chrome লাভ কৰক</translation>
@@ -1822,10 +1800,8 @@
 <translation id="2972581237482394796">&amp;ৰিডু কৰক</translation>
 <translation id="2973324205039581528">ছাইট মিউট কৰক</translation>
 <translation id="2975761176769946178">এটা URLৰ প্ৰয়োজন</translation>
-<translation id="2975845084271617886">যোগদান কৰক আৰু খোলক</translation>
 <translation id="2976547701881428815">সঁজুলি আৰু কাৰ্য</translation>
 <translation id="2977480621796371840">গোটৰ পৰা আঁতৰাওক</translation>
-<translation id="2978697251742938065">অন্য লোকৰ সৈতে সহযোগিতা কৰক</translation>
 <translation id="2979639724566107830">নতুন ৱিণ্ড'ত খোলক</translation>
 <translation id="2979893796619951531">ছাইট বহিৰ্ভূত কৰক</translation>
 <translation id="2981728693230031897">Geminiৰ জৰিয়তে এই পৃষ্ঠাখনৰ সাৰাংশ প্ৰস্তুত কৰক</translation>
@@ -1893,7 +1869,6 @@
 <translation id="3037193115779933814">বৰ্ণ আৰু সংখ্যা</translation>
 <translation id="303955801043931176">টেবটো বন্ধ কৰা হ’ল</translation>
 <translation id="3040435070100611531">আপোনাৰ Google Walletৰ পাছসমূহ</translation>
-<translation id="304169924727249890"><ph name="OWNER_FIRST_NAME" />ৰ সৈতে টেবৰ গোটত যোগদান কৰক</translation>
 <translation id="3043016484125065343">আপোনাৰ বুকমাৰ্কসমূহ চাবলৈ ছাইন ইন কৰক</translation>
 <translation id="3043581297103810752"><ph name="ORIGIN" />ৰ পৰা</translation>
 <translation id="3043977478651331629"><ph name="SECTION_NAME" />ৰ বিকল্পসমূূূহ</translation>
@@ -1998,10 +1973,8 @@
 <translation id="3155163173539279776">Chromium পুনৰ লঞ্চ কৰক</translation>
 <translation id="3155394504825881014">টেবৰ গোটক বুকমাৰ্কৰ ফ’ল্ডাৰলৈ ৰূপান্তৰ কৰক</translation>
 <translation id="3156511682997763015">১০ ছেকেণ্ড ফৰৱাৰ্ড কৰক</translation>
-<translation id="3157330780336267229">টেবৰ গোটসমূহ শ্বেয়াৰ কৰিবলৈ বা সেইবোৰত যোগদান কৰিবলৈ, আপুনি ছিংক অন কৰিব লাগিব</translation>
 <translation id="3157931365184549694">পুনঃস্থাপন কৰক</translation>
 <translation id="3158203338449343164">টেবত কৰা সন্ধান আনপিন কৰক</translation>
-<translation id="3159335509547415276">অৱৰোধ কৰা একাউণ্টৰ বিষয়ে জানক</translation>
 <translation id="3159493096109238499">মুগা-চানেকীয়া</translation>
 <translation id="3163085718713826852">প্ৰমাণপত্ৰৰ পাছৱৰ্ড দিয়ক</translation>
 <translation id="3163123168164085995">Chromeত Gemini Enterprise এতিয়া উপলব্ধ</translation>
@@ -2160,7 +2133,6 @@
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{টেবসমূহ এই ডিভাইচটোত খোলা থাকিব কিন্তু গোটটো স্থায়ীভাৱে মচি পেলোৱা হ’ব।}one{টেবসমূহ এই ডিভাইচটোত খোলা থাকিব কিন্তু গোটসমূহ স্থায়ীভাৱে মচি পেলোৱা হ’ব।}other{টেবসমূহ এই ডিভাইচটোত খোলা থাকিব কিন্তু গোটসমূহ স্থায়ীভাৱে মচি পেলোৱা হ’ব।}}</translation>
 <translation id="3309124184713871355">গাঁথনি</translation>
 <translation id="3309330461362844500">প্ৰমাণপত্ৰৰ প্ৰ’ফাইলৰ আইডি</translation>
-<translation id="3310379801837527592"><ph name="OWNER_FIRST_NAME" /> আৰু আন <ph name="NUM_OTHER_MEMBERS" /> গৰাকীৰ সৈতে টেবৰ গোটত যোগদান কৰক</translation>
 <translation id="331080746368555063">ব্যক্তিগত ছাইটসমূহে আপোনাৰ কোম্পানীৰ ইণ্ট্ৰানেটৰ দৰে বস্তুবোৰ অন্তৰ্ভুক্ত কৰিব পাৰে</translation>
 <translation id="3311007761540106761">ছিষ্টেম ডিফ’ল্ট</translation>
 <translation id="3312300514034250578">বৰ্ধিত সুৰক্ষিত ব্ৰাউজিং</translation>
@@ -2208,7 +2180,6 @@
 <translation id="3362915550009543917">হালধীয়া ৰঙীন ঘাঁহনি প্ৰদৰ্শন কৰা এখন আকৰ্ষণীয় তৈল চিত্ৰ, যি প্ৰশান্তি আৰু বৌদ্ধিক প্ৰতিফলনৰ অনুভূতি সৃষ্টি কৰে।</translation>
 <translation id="3363202073972776113">এই নতুন প্ৰ’ফাইলটো আপোনাৰ প্ৰতিষ্ঠানে পৰিচালনা কৰিব। <ph name="BEGIN_LINK" />অধিক জানক<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">হয় Ctrl নহয় Alt ব্যৱহাৰ কৰক</translation>
-<translation id="3365651640097487828">টেবসমূহ শ্বেয়াৰ কৰি অন্য লোকৰ সৈতে সহযোগিতা কৰিবলৈ এয়া আপুনিয়ে বুলি সত্যাপন কৰক আৰু আপোনাৰ ইতিহাস আৰু টেব ছিংক কৰক</translation>
 <translation id="3368662179834713970">ঘৰ</translation>
 <translation id="3369624026883419694">হ'ষ্টৰ সমস্যা সমাধান কৰি থকা হৈছে...</translation>
 <translation id="3372602033006349389">অন্য ডিভাইচত</translation>
@@ -2345,7 +2316,6 @@
 <translation id="3511358375261756531"><ph name="HEADER" /> বিস্তাৰ কৰক</translation>
 <translation id="351152300840026870">নিৰ্দিষ্ট-প্ৰস্থৰ ফণ্ট</translation>
 <translation id="3512465804715993309">অভিযোজিত হাইলাইট সৃষ্টি</translation>
-<translation id="3513019849832307207">যোগদান কৰক আৰু খোলক</translation>
 <translation id="3513563267917474897"><ph name="MIN_VALUE" />ৰ পৰা <ph name="MAX_VALUE" />লৈ ৰঙৰ শ্লাইডাৰ</translation>
 <translation id="3514647716686280777">আপুনি উন্নত সুৰক্ষা ব্যৱস্থাটোৰ দ্বাৰা সুৰক্ষা পাই আছে। বিপজ্জনক ৱেবছাইট, ডাউনল’ড আৰু এক্সটেনশ্বনসমূহৰ পৰা অধিক সুৰক্ষিত হৈ থাকিবলৈ Chromeৰ ছেটিঙত বৰ্ধিত সুৰক্ষিত ব্ৰাউজিং অন কৰক।</translation>
 <translation id="3514681096978190000">এই আৰ্কাইভ কৰা ফাইলটোত অন্য ফাইল আছে, যিবোৰে মালৱেৰ লুকুৱাই ৰাখিব পাৰে</translation>
@@ -2407,7 +2377,6 @@
 <translation id="3576324189521867626">সফলতাৰে ইনষ্টল কৰা হ’ল</translation>
 <translation id="3577036603268648505">অনলাইনত সুৰক্ষিত হওক</translation>
 <translation id="3577178956237526436">বাওঁফালৰ ছাইটটো আনমিউট কৰক</translation>
-<translation id="3577473026931028326">কিবা ভুল হ’ল। পুনৰ চেষ্টা কৰক।</translation>
 <translation id="3578100826941720337">অধিক সন্ধানৰ ইঞ্জিন</translation>
 <translation id="3578230582111850125">Geminiক সুধিবলৈ পাঠ বাছনি কৰক</translation>
 <translation id="3581861561942370740">ডাউনল’ডৰ ইতিহাস সন্ধান কৰক</translation>
@@ -2676,7 +2645,6 @@
 <translation id="3812525830114410218">বেয়া প্ৰমাণপত্ৰ</translation>
 <translation id="3813296892522778813">আপুনি বিচাৰি থকা সমল পোৱা নাই যদি <ph name="BEGIN_LINK_CHROMIUM" />Google Chromeৰ সহায়<ph name="END_LINK_CHROMIUM" />লৈ যাওক</translation>
 <translation id="3815509884387832993">ৰীডিং ম’ডৰ টুলবাৰত AI প্লে’বেকৰ বুটামটো অন কৰক ব্যৱহাৰ কৰি এই পৃষ্ঠাখন AI প্লে’বেকৰ জৰিয়তে প’ডকাষ্টৰ দৰে শুনক</translation>
-<translation id="3815668647912194650">পাছত টেবসমূহ যোগ দিবলৈ এই গোটটো ৰাখক বা যদি আপুনি এইটো আৰু এক্সেছ কৰিব নিবিচাৰে তেন্তে ইয়াৰ পৰা বাহিৰ হওক।</translation>
 <translation id="3816118180265633665">Chrome Colors</translation>
 <translation id="3817524650114746564">আপোনাৰ কম্পিউটাৰৰ প্ৰ’ক্সি ছেটিংসমূহ খোলক</translation>
 <translation id="3817879349291136992">এটা কুটীৰৰ ওপৰত নিশাৰ অৰ’ৰা ব’ৰেলিছৰ দৃশ্য।</translation>
@@ -2721,7 +2689,6 @@
 <translation id="3856902135796972992">এই ছাইটটোৰ বাবে এটা অতিৰিক্ত কাৰ্যৰ প্ৰয়োজন। পৃষ্ঠাখনত এইটো সম্পূৰ্ণ কৰক যাতে পাছৱৰ্ড সলনি কৰাটো সম্পূৰ্ণ কৰিব পৰা যায়।</translation>
 <translation id="3858860766373142691">নাম</translation>
 <translation id="385939467708172187">বিশ্বস্ত পাছৱৰ্ড ব্যৱহাৰ কৰক</translation>
-<translation id="386009056910366930">“<ph name="GROUP_NAME" />” টেবৰ গোটটো পৰিচালনা কৰক</translation>
 <translation id="3861977424605124250">আৰম্ভ হওঁতে দেখুৱাওক</translation>
 <translation id="3863215163880213672">আমদানি কৰক আৰু <ph name="CERT_GROUP" />ৰ সৈতে সংযুক্ত কৰক</translation>
 <translation id="3864481028928394786">আপুনি এই ছাইটসমূহলৈ গৈছে আৰু সেইসমূহে এটা শ্বৰ্টকাট হ’বলৈ অনুৰোধ কৰিছে। আপুনি সেইসমূহ অন কৰিবলৈ বাছনি কৰিব পাৰে।</translation>
@@ -2733,7 +2700,6 @@
 <translation id="3869917919960562512">ভুল সূচক।</translation>
 <translation id="3870626286046977643">ছিষ্টেমৰ অডিঅ’ও শ্বেয়াৰ কৰক</translation>
 <translation id="3870688298003434214"><ph name="BOOKMARK_TITLE" /> বাছনিৰ পৰা আঁতৰাওক</translation>
-<translation id="3870908470613821006">সকলোৱে লগে লগে <ph name="GROUP_NAME" /> টেবৰ গোটৰ এক্সেছ হেৰুৱাব আৰু আটাইবোৰ ডিভাইচৰ পৰা এইটো মচা হ’ব</translation>
 <translation id="3870931306085184145"><ph name="DOMAIN" />ৰ কাৰণে ছেভ কৰি থোৱা কোনো পাছৱৰ্ড নাই</translation>
 <translation id="3871311639805275356">{NUM_TABS,plural, =1{<ph name="GROUP_TITLE" /> (১ টা টেব)}one{<ph name="GROUP_TITLE" /> (# টা টেব)}other{<ph name="GROUP_TITLE" /> (# টা টেব)}}</translation>
 <translation id="3872216204881482120">তৰাযুক্ত</translation>
@@ -2753,7 +2719,6 @@
 <translation id="3894427358181296146">ফ’ল্ডাৰ যোগ কৰক</translation>
 <translation id="389521680295183045">ছাইটে আপুনি নিজৰ ডিভাইচটো কেতিয়া সক্ৰিয়ভাৱে ব্যৱহাৰ কৰি থাকে সেয়া জানিবলৈ বিচাৰিব পাৰে</translation>
 <translation id="3898327728850887246"><ph name="SITE_NAME" />এ এইকেইটা অনুমতি বিচাৰে: <ph name="FIRST_PERMISSION" /> আৰু <ph name="SECOND_PERMISSION" /></translation>
-<translation id="3898498281932368596">অৱৰোধ কৰক আৰু বাহিৰ হওক</translation>
 <translation id="3898743717925399322">আপোনাৰ <ph name="WEBSITE" />ৰ পাছৱৰ্ডটো এই ডিভাইচটোত আৰু আপোনাৰ Google একাউণ্টত ছেভ কৰা হয়। আপুনি কোনটো মচিব বিচাৰে?</translation>
 <translation id="3898768766145818464">ভিডিঅ’ প্লে’ অথবা পজ কৰক</translation>
 <translation id="3899457911440165602">প্ৰমাণপত্ৰ মচোঁতে আসোঁৱাহ হৈছে</translation>
@@ -2817,7 +2782,6 @@
 <translation id="3958088479270651626">বুকমার্ক আৰু ছেটিংসমূহ আমদানি কৰক</translation>
 <translation id="3958110062351175311">টুলবাৰত অনুৰোধ দেখুৱাবলৈ অনুমতি আছে</translation>
 <translation id="3958821725268247062"><ph name="APP_NAME" /> ইতিমধ্যে ইনষ্টল হৈ আছে</translation>
-<translation id="3959969108528118741">গৰাকী</translation>
 <translation id="3961005895395968120"><ph name="IBAN_DESCRIPTION" />ৰ বাবে আৰু অধিক কাৰ্য</translation>
 <translation id="3961823084595287812">সুৰক্ষিত সমল প্লে’ কৰিবলৈ <ph name="HOST" />ক সদায় চিনাক্তকাৰী ব্যৱহাৰ কৰাৰ অনুমতি দিয়ক</translation>
 <translation id="3965467402665811906">ছাইটসমূহে আপোনাৰ বিষয়ে ছেভ কৰা তথ্য ব্যৱহাৰ কৰিবলৈ অনুমতি বিচাৰিব পাৰে</translation>
@@ -2839,7 +2803,6 @@
 <translation id="3984135167056005094">ইমেইল ঠিকনা অন্তৰ্ভুক্ত নকৰিব</translation>
 <translation id="398477389655464998">হাইলাইটৰ লিংকৰ প্ৰতিলিপি কৰক</translation>
 <translation id="3986813315215454677">ChromeOS ব্লুটুথ</translation>
-<translation id="3987307536043958493">অৱৰোধ কৰক আৰু বাহিৰ হওক</translation>
 <translation id="3987544746655539083">এই ছাইটটোৱে আপোনাৰ অৱস্থান এক্সেছ কৰাটো অৱৰোধ কৰাটো অব্যাহত ৰাখক</translation>
 <translation id="3987993985790029246">লিংক প্ৰতিলিপি কৰক</translation>
 <translation id="3988124842897276887">এই টেবটো এটা USB ডিভাইচৰ সৈতে সংযোগ কৰা হৈছে</translation>
@@ -2954,7 +2917,6 @@
 <translation id="4131283654370308898">এই ছাইটটোত <ph name="EXTENSION_NAME" />ৰ অনুমতি দিয়ক</translation>
 <translation id="4131410914670010031">ক’লা আৰু বগা</translation>
 <translation id="4132108564882155194"><ph name="DEVICE" />ৰ পৰা আপোনাৰ পঢ়াৰ সূচী আৰু অধিক পাবলৈ, <ph name="EMAIL" /> হিচাপে ছাইন ইন কৰক</translation>
-<translation id="4132137475637520539">লিংকটো থকা যিকোনো লোকক যোগদান কৰিবলৈ দিয়ক</translation>
 <translation id="4132969033912447558"><ph name="FILE_NAME" /> পুনৰ আৰম্ভ কৰক</translation>
 <translation id="4133076602192971179">আপোনাৰ পাছৱৰ্ড সলনি কৰিবলৈ এপ্‌টো খোলক</translation>
 <translation id="4134838386867070505">৪ টা পদক্ষেপৰ ১ নম্বৰটো: সমস্যাটোৰ বিষয়ে বৰ্ণনা কৰক</translation>
@@ -3095,7 +3057,6 @@
 <translation id="4289540628985791613">ৰূপৰেখা</translation>
 <translation id="428963538941819373">এই ছাইটসমূহে আপুনি <ph name="HOST" /> ব্ৰাউজ কৰাৰ সময়ত আপোনাৰ বিষয়ে ছেভ কৰা তথ্য ব্যৱহাৰ কৰিব পাৰে</translation>
 <translation id="4290791284969893584">এখন পৃষ্ঠা বন্ধ কৰাৰ পাছত আপুনি আৰম্ভ কৰা কাৰ্যসমূহ সম্পূৰ্ণ নহ'বও পাৰে</translation>
-<translation id="4290826901752066702"><ph name="NUM" /> গৰাকী সদস্য</translation>
 <translation id="429312253194641664">ছাইটটোৱে মিডিয়া প্লে’ কৰি আছে</translation>
 <translation id="4293154608148215505">আপোনাৰ ফ’ন</translation>
 <translation id="429344752071832554">গোটৰ পৰা ফ’কাছ আঁতৰাওক</translation>
@@ -3321,7 +3282,6 @@
 <translation id="4538417792467843292">শব্দ মচক</translation>
 <translation id="4538792345715658285">এণ্টাৰপ্ৰাইজৰ নীতিয়ে ইনষ্টল কৰিছে।</translation>
 <translation id="4540409690203718935">Google Password Managerৰ সৈতে সংযোগ কৰিব পৰা নাই। কেইমিনিটমানৰ পাছত পুনৰ চেষ্টা কৰক</translation>
-<translation id="4540780316273593836">কিবা ভুল হ’ল</translation>
 <translation id="4541396589393395475">আপোনাৰ প্ৰতিষ্ঠানে এই সুবিধাটো অক্ষম কৰিছে</translation>
 <translation id="4542520061254486227">আপোনাৰ ডেটা <ph name="WEBSITE_1" /> আৰু <ph name="WEBSITE_2" />ত পঢ়ক</translation>
 <translation id="4545028762441890696">এইটো পুনৰ সক্ষম কৰিবলৈ নতুন অনুমতিবোৰ গ্ৰহণ কৰক:</translation>
@@ -3410,7 +3370,6 @@
 <translation id="4632655012900268062">কাৰ্ড কাষ্টমাইজ কৰক</translation>
 <translation id="4635398712689569051">অতিথি ব্যৱহাৰকাৰীৰ বাবে <ph name="PAGE_NAME" /> উপলব্ধ নহয়।</translation>
 <translation id="4635975718422788482">{FILE_LIMIT,plural, =1{আপোনাৰ প্ৰশ্নৰ সৈতে ব্যৱহাৰ কৰিবলৈ ১ খন প্ৰতিচ্ছবি আপল’ড কৰক}one{আপোনাৰ প্ৰশ্নৰ সৈতে ব্যৱহাৰ কৰিবলৈ # খনলৈকে প্ৰতিচ্ছবি আপল’ড কৰক}other{আপোনাৰ প্ৰশ্নৰ সৈতে ব্যৱহাৰ কৰিবলৈ # খনলৈকে প্ৰতিচ্ছবি আপল’ড কৰক}}</translation>
-<translation id="4638568775382459156">শ্বেয়াৰ কৰা টেবৰ গোটৰ কাৰ্যকলাপ</translation>
 <translation id="4643612240819915418">ভিডিঅ’ নতুন টেবত &amp;খোলক</translation>
 <translation id="4644205769234414680">ইনক’গনিট’ ম’ডত সক্ষম কৰিবলৈ অনুমতি প্ৰদান কৰক</translation>
 <translation id="4645322559577140968">{GROUP_COUNT,plural, =1{টেবৰ গোট মচিবনে?}one{টেবৰ গোট মচিবনে?}other{টেবৰ গোট মচিবনে?}}</translation>
@@ -3541,13 +3500,11 @@
 <translation id="4769632191812288342">আপুনি মানক সুৰক্ষা পাই আছে</translation>
 <translation id="4770119228883592393">অনুমতিৰ বাবে অনুৰোধ জনোৱা হৈছে, সঁহাৰি জনাবলৈ ⌘ + অপশ্বন + ডাউন এৰ’ত টিপক</translation>
 <translation id="4772914216048388646">সুশৃংখল</translation>
-<translation id="4773122030389014189">“<ph name="GROUP_NAME" />” টেবৰ গোটটো শ্বেয়াৰ কৰক</translation>
 <translation id="4773299976671772492">বন্ধ হৈছে</translation>
 <translation id="477548766361111120">এক্সটেনশ্বনসমূহক এই ছাইটটো পঢ়িবলৈ আৰু ইয়াত সালসলনি কৰিবলৈ অনুমতি দিয়ক</translation>
 <translation id="4775646243557794597"><ph name="TIME_PERIOD" /> মচা হ’ল</translation>
 <translation id="4776594120007763294">পাছত পঢ়িবৰ বাবে কোনো পৃষ্ঠা যোগ দিবলৈ বুটামটোত ক্লিক কৰক</translation>
 <translation id="4777813841994368231">অন আছে • এই এক্সটেনশ্বনটো ইয়াৰ বিকাশকৰ্তাই অপ্ৰকাশিত কৰিছে</translation>
-<translation id="4777866634702576038">টেবৰ গোটটো মচিবনে?</translation>
 <translation id="4778630024246633221">প্ৰমাণপত্ৰৰ পৰিচালক</translation>
 <translation id="4778653490315793244">এতিয়ালৈকে দেখুৱাবৰ বাবে একো নাই</translation>
 <translation id="4778654838507641640">আপোনাৰ আনটো কম্পিউটাৰত থকা একাউণ্টটোলৈ সলনি কৰক</translation>
@@ -3726,7 +3683,6 @@
 <translation id="4952628481830269193">বুকমাৰ্কৰ বাৰ দেখুৱাওক</translation>
 <translation id="4954652437333037880">ফাইল</translation>
 <translation id="4954831709600868883"><ph name="TEXT" />ৰ বিষয়ে সোধক</translation>
-<translation id="4956593309300508411">শ্বেয়াৰ কৰাটো বন্ধ কৰিবনে?</translation>
 <translation id="4957834029862932650">আপোনাৰ আনটো কম্পিউটাৰে অধিক ছেভ কৰা তথ্যৰ সৈতে এটা বেলেগ একাউণ্ট ব্যৱহাৰ কৰে। সেই একাউণ্টটো এই কম্পিউটাৰটোলৈ আনিবলৈ, এখন নতুন ৱিণ্ড’ত এটা প্ৰ’ফাইল সৃষ্টি কৰক। আপোনাৰ বৰ্তমানৰ টেবসমূহ খোলা থাকিব।</translation>
 <translation id="4958009531430054995">কেৱল এই ডিভাইচটোৰ এটা ফ’ল্ডাৰত ছেভ কৰিবনে?</translation>
 <translation id="4958931830785526368">একেবাৰে তলৰ ছাইটটো মিউট কৰক</translation>
@@ -3751,7 +3707,6 @@
 <translation id="4977942889532008999">এক্সেছ নিশ্চিত কৰক</translation>
 <translation id="4980805016576257426">এই এক্সটেনশ্বনটোত মালৱেৰ আছে</translation>
 <translation id="4983159853748980742">আপোনাৰ পাছৱৰ্ড শ্বেয়াৰ কৰা হোৱা নাই। আপোনাৰ ইণ্টাৰনেট সংযোগ পৰীক্ষা কৰক আৰু আপুনি Chromeত ছাইন ইন হৈ থকাটো নিশ্চিত কৰক। তাৰ পাছত পুনৰ চেষ্টা কৰক।</translation>
-<translation id="498624032394115435">এই লিংকটো থকা যিকোনো লোকে আটাইবোৰ টেব সম্পাদনা কৰিব পাৰে।</translation>
 <translation id="4986728572522335985">এই কাৰ্যই সুৰক্ষা চাবিটোত ষ্ট’ৰ হৈ থকা ইয়াৰ পিনকে ধৰি সকলো ডেটা মচিব</translation>
 <translation id="4988526792673242964">পৃষ্ঠা</translation>
 <translation id="49896407730300355">ঘড়ীৰ কাঁটাৰ বি&amp;পৰীত দিশত ঘূৰাওক</translation>
@@ -3782,7 +3737,6 @@
 <translation id="5018207570537526145">এক্সটেনশ্বনৰ ৱেবছাইটটো খোলক</translation>
 <translation id="5020008942039547742">অন্য এখন ৱিণ্ড’ বাছনি কৰক</translation>
 <translation id="5020146655450187658">আপুনি অফলাইন হৈ আছে। Geminiএ আপোনাক ছাইন ইন কৰাব পৰা ছাইটসমূহ পৰিচালনা কৰিবলৈ আপোনাৰ ইণ্টাৰনেট সংযোগ পৰীক্ষা কৰক।</translation>
-<translation id="5021500396464456616">এই লিংকটো পঠিওৱা ব্যক্তিগৰাকীৰ সৈতে যোগাযোগ কৰক</translation>
 <translation id="5022002733221273941">পৃষ্ঠাৰ সমল</translation>
 <translation id="5024511550058813796">আপোনাৰ আটাইবোৰ ছিংক কৰা ডিভাইচত আপোনাৰ ইতিহাস থাকিব যাতে আপুনি কৰি থকা কামটো অব্যাহত ৰাখিব পাৰে</translation>
 <translation id="5024992827689317672">ডেটা মচা হ’ল</translation>
@@ -4087,7 +4041,6 @@
 <translation id="536882527576164740">{0,plural, =1{ইনক’গনিট’}one{ইনক’গনিট’ (#)}other{ইনক’গনিট’ (#)}}</translation>
 <translation id="5370819323174483825">&amp;পুনৰ ল’ড কৰক</translation>
 <translation id="5372632722660566343">কোনো একাউণ্টৰ অবিহনে অব্যাহত ৰাখক</translation>
-<translation id="5375374982898812658">আপুনি লগে লগে "<ph name="GROUP_NAME" />" টেবৰ গোটটোৰ এক্সেছ হেৰুৱাব আৰু এইটো আপোনাৰ আটাইবোৰ ডিভাইচৰ পৰা মচা হ’ব</translation>
 <translation id="5375517140689139594">পঢ়াৰ ম’ড (<ph name="READING_MODE_SHORTCUT" />)</translation>
 <translation id="5375577102295339548">ছাইটসমূহে আপুনি ব’ট নহয় বুলি সত্যাপন কৰাত সহায় কৰিব পাৰে</translation>
 <translation id="5376094717770783089">অনুৰোধৰ এক্সেছ</translation>
@@ -4117,7 +4070,6 @@
 <translation id="5407167491482639988">বুজিব পাব নোৱৰা</translation>
 <translation id="5408750356094797285">জুম: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">আপোনাৰ Google একাউণ্টৰ পৰা</translation>
-<translation id="5410300144953132176"><ph name="OWNER_FULL_NAME" /> (<ph name="OWNER_EMAIL" />)এ আপুনি এটা টেবৰ গোটত যোগদান কৰাটো বিচাৰে। লিংকটো থকা সকলোৱে আটাইবোৰ টেব সম্পাদনা কৰিব পাৰে, গতিকে সাৱধানে যোগদান কৰক। লিংকটোৰ ম্যাদ ৪৮ ঘণ্টাত উকলিব।</translation>
 <translation id="5410889048775606433">ফিউশ্বা</translation>
 <translation id="5414566801737831689">আপুনি ব্যৱহাৰ কৰা ৱেবছাইটৰ আইকন পঢ়ক</translation>
 <translation id="5414836363063783498">সত্যাপন কৰি থকা হৈছে…</translation>
@@ -4127,7 +4079,6 @@
 <translation id="5417293056300086453">এই ছাইটটোৱে সুৰক্ষিত সমল প্লে’ কৰিবলৈ চিনাক্তকাৰী ব্যৱহাৰ কৰিব পাৰে।</translation>
 <translation id="5417312524372586921">ব্ৰাউজাৰৰ থীম</translation>
 <translation id="541822678830750798">এই ছাইটটো পঢ়িবলৈ আৰু সলনি কৰিবলৈ অনুৰোধ জনাই থকা হৈছে</translation>
-<translation id="542073632571549028"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />)এ লগে লগে “<ph name="GROUP_NAME" />” টেবৰ গোটৰ এক্সেছ হেৰুৱাব</translation>
 <translation id="542237158771780634">অন থাকিলে, আপোনাৰ Google একাউণ্টত ডেটাখিনি ছেভ কৰা হয় আৰু আপোনাৰ আটাইবোৰ ডিভাইচত ব্যৱহাৰ কৰিব পাৰি। অফ থাকিলে, ডেটা কেৱল এই ডিভাইচটোত ছেভ কৰা হয়।</translation>
 <translation id="5423600335480706727">আপুনি পৰৱৰ্তীবাৰ <ph name="SITE" /> চোৱাৰ সময়ত এইটোৱে ডিফ’ল্ট অনুমতিসমূহ ব্যৱহাৰ কৰিব</translation>
 <translation id="5423829801105537712">সাধাৰণ বানান পৰীক্ষা</translation>
@@ -4269,7 +4220,6 @@
 <translation id="5563234215388768762">Googleত সন্ধান কৰক বা এটা URL টাইপ কৰক</translation>
 <translation id="5563460629751333413">আমি ছাৰ্ভাৰৰ সৈতে সংযোগ কৰাত সমস্যাৰ সন্মুখীন হৈছোঁ। অনুগ্ৰহ কৰি পাছত পুনৰ চেষ্টা কৰক।</translation>
 <translation id="5563698194918415761">নেটৱৰ্কৰ নীতি বা প্ৰক্সী ছাৰ্ভাৰে আপডে’টটো অৱৰোধ কৰিছে।</translation>
-<translation id="5563824734298958390">টেবৰ গোটৰ পৰা বাহিৰ হ’বনে?</translation>
 <translation id="5565606467367006469">আপোনাৰ ফ’ন বা আপুনি ছাইন ইন কৰি থোৱা অন্য যিকোনো ডিভাইচলৈ দ্ৰুতভাৱে লিংক পঠিয়াওক</translation>
 <translation id="5568069709869097550">ছাইন ইন কৰিব নোৱাৰি</translation>
 <translation id="5568525251731145240"><ph name="SITE_NAME" /> আৰু ইয়াৰ অন্তৰ্গত আটাইবোৰ ছাইটৰ আৰু ইনষ্টল কৰি থোৱা এপ্‌সমূহৰ বাবে ছাইটৰ ডেটা আৰু অনুমতিসমূহ মচিবনে?</translation>
@@ -4312,7 +4262,6 @@
 <translation id="561698261642843490">Firefox বন্ধ কৰক</translation>
 <translation id="5616991717083739666">গোটটোক বুকমাৰ্কৰ বাৰত পিন কৰক</translation>
 <translation id="5617102698820048861">কিছুমান এক্সটেনশ্বনক আশা কৰা ধৰণে কাম কৰিবলৈ স্থায়ী এক্সেছৰ প্ৰয়োজন হ’ব পাৰে। আপুনি যিকোনো সময়তে এইটো সলনি কৰিব পাৰে।</translation>
-<translation id="561748693926762192">আপোনাৰ টেবৰ গোটসমূহ ছিংক কৰক</translation>
 <translation id="5620163320393916465">ছেভ কৰা কোনো পাছৱৰ্ড নাই</translation>
 <translation id="5620540760831960151">এই সূচীখনত <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
           , <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" />
@@ -4374,7 +4323,6 @@
 <translation id="5693255400847650006">মাইক্ৰ’ফ’ন ব্যৱহাৰ হৈ আছে</translation>
 <translation id="5693806089748511108">আপোনাৰ দক্ষতা</translation>
 <translation id="5694689722959820210">টেবৰ গোট সৃষ্টি কৰক</translation>
-<translation id="5695046252726616755">অধিক বিকল্পৰ বাবে এণ্টাৰ বা স্পে’চ কী টিপক।</translation>
 <translation id="5696143504434933566">"<ph name="EXTENSION_NAME" />" সম্পর্কীয় দুৰ্ব্যৱহাৰৰ অভিযোগ দিয়ক</translation>
 <translation id="5697664819730124632">এখন প্ৰতিচ্ছবি যোগ দিয়ক আৰু সেইখনৰ নতুন ৰূপ দিয়ক</translation>
 <translation id="5697832193891326782">ইম’জী বাছনি কৰোঁতা</translation>
@@ -4414,7 +4362,6 @@
 <translation id="5747809636523347288">পে&amp;ষ্ট কৰি <ph name="URL" />লৈ যাওক</translation>
 <translation id="5747876413503288066">বহা কোঠা</translation>
 <translation id="5748344957796317869">আটাইবোৰ ফিল্টাৰ মচক</translation>
-<translation id="574845902699630049"><ph name="OWNER_FULL_NAME" /> হিচাপে শ্বেয়াৰ কৰক</translation>
 <translation id="5753570386948603678">ইতিহাসৰ পৰা মচক</translation>
 <translation id="5755101376452091923">আপুনি আপোনাৰ <ph name="BEGIN_LINK" />Google একাউণ্ট<ph name="END_LINK" /> <ph name="USERNAME" />ত আপোনাৰ নামটো সম্পাদনা কৰিব পাৰে</translation>
 <translation id="5756163054456765343">&amp;সহায় কেন্দ্ৰ</translation>
@@ -4468,7 +4415,6 @@
 <translation id="5806447147478173900">প্ৰদৰ্শিত ছাইটসমূহে ব্যৱহাৰ কৰা মুঠ ষ্ট’ৰেজ: <ph name="TOTAL_USAGE" /></translation>
 <translation id="5809835394668218762"><ph name="WEBSITE" />ৰ বাবে অধিক কাৰ্য</translation>
 <translation id="5812674658566766066">আটাইখিনি সম্প্ৰসাৰণ কৰক</translation>
-<translation id="5814776875237242830">টেবৰ গোট শ্বেয়াৰ কৰিবলৈ, সেইবোৰত যোগদান কৰিবলৈ আৰু সেইবোৰৰ জৰিয়তে সহযোগিতা কৰিবলৈ, ছেটিঙত আপোনাৰ টেবৰ গোটসমূহ ছিংক কৰক</translation>
 <translation id="5815332505145266563">আপোনাৰ কাৰ্যৰ ওপৰত কাম কৰি থকা হৈছে…</translation>
 <translation id="5817963443108180228">পুনৰ স্বাগতম, <ph name="PROFILE_NAME" /></translation>
 <translation id="5818161931099046557">Google একাউণ্টত সম্পাদনা কৰক</translation>
@@ -4499,7 +4445,6 @@
 <translation id="5846504156837627898">ছাইটৰ অনুমতি পৰিচালনা কৰক</translation>
 <translation id="5848319660029558352">Read Aloud আৰু পাঠৰ ফৰ্মেটিং</translation>
 <translation id="5849212445710944278">ইতিমধ্যে যোগ কৰা হৈছে</translation>
-<translation id="5849288995120328556">শ্বেয়াৰ কৰাটো বন্ধ কৰিবনে?</translation>
 <translation id="584945105664698226">কণ্ঠস্বৰৰ গতি</translation>
 <translation id="5851868085455377790">প্ৰদানকাৰী</translation>
 <translation id="5853487241227591972">৪ টা পদক্ষেপৰ ৪ নম্বৰটো: ডায়গন’ষ্টিক ডেটা ৰপ্তানি কৰা হৈছে</translation>
@@ -4703,7 +4648,6 @@
 <translation id="6086350918562605938">প্ৰতিটো ছিষ্টেম অনুসৰি আপডে’ট কৰোঁতা</translation>
 <translation id="6086418630711763366">আপুনি পাঠৰ এটা কাৰ্ছৰৰ জৰিয়তে পৃষ্ঠাসমূহ নেভিগে’ট কৰিব পাৰে। অফ কৰিবলৈ Ctrl + <ph name="KEY" /> টিপক।</translation>
 <translation id="6086846494333236931">আপোনাৰ প্ৰশাসকে ইনষ্টল কৰিছে</translation>
-<translation id="6087286598828478206">অৱৰোধ কৰিব আৰু গোটৰ পৰা বাহিৰ ওলাবনে?</translation>
 <translation id="608819668983150122">এই ডিভাইচটোত আপোনাৰ পাছকীসমূহ ছেভ আৰু ব্যৱহাৰ কৰিবলৈ এয়া আপুনিয়েই বুলি সত্যাপন কৰক</translation>
 <translation id="6088475950266477163">ছে&amp;টিং</translation>
 <translation id="608912389580139775">এই পৃষ্ঠাখন আপোনাৰ পঢ়াৰ সূচীখনত যোগ দিবলৈ, বুকমাৰ্ক চিহ্নটোত ক্লিক কৰক</translation>
@@ -4740,7 +4684,6 @@
 <translation id="6122831415929794347">সুৰক্ষিত ব্ৰাউজিং অফ কৰিবনে?</translation>
 <translation id="6124650939968185064">তলত উল্লেখ কৰা এক্সটেনশ্বনসমূহে এই এক্সটেনশ্বনৰ ওপৰত নির্ভৰ কৰে :</translation>
 <translation id="6124698108608891449">এই ছাইটটোৰ বাবে অধিক অনুমতিৰ আৱশ্যক।</translation>
-<translation id="6125202119952209826"><ph name="OWNER_FIRST_NAME" />ৰ সৈতে টেবৰ গোটত যোগদান কৰক</translation>
 <translation id="6125639926370653692">চন্দ্ৰ</translation>
 <translation id="6125649408655762488">গোটত ফ’কাছ কৰক</translation>
 <translation id="6126601353087978360">অনুগ্ৰহ কৰি ইয়াত আপোনাৰ মতামত দিয়ক:</translation>
@@ -4768,7 +4711,6 @@
 <translation id="6149061208933997199">পাছৱৰ্ড ব্যৱহাৰ কৰক</translation>
 <translation id="6150116777338468525">অডিঅ’ৰ গুণগত মান</translation>
 <translation id="6150961653851236686">পৃষ্ঠাসমূহ অনুবাদ কৰি থাকোঁতে এই ভাষাটো ব্যৱহাৰ কৰা হয়</translation>
-<translation id="6151128161396960693">এই আমন্ত্ৰণটো পঠিওৱা ব্যক্তিগৰাকীক আপুনি বিশ্বাস কৰাটো নিশ্চিত কৰক</translation>
 <translation id="6151771661215463137">ফাইলটো ইতিমধ্যে আপোনাৰ ডাউনল’ড ফ’ল্ডাৰটোত আছেই।</translation>
 <translation id="6152918902620844577">পৰৱৰ্তী অপাৰেশ্বনৰ বাবে অপেক্ষা কৰি থকা হৈছে</translation>
 <translation id="6152929108650354050">আপুনি এই টেবটো Geminiৰ সৈতে শ্বেয়াৰ কৰি আছে</translation>
@@ -4820,7 +4762,6 @@
 <translation id="6200047250927636406">ফাইল বাতিল কৰক</translation>
 <translation id="6200151268994853226">এক্সটেনশ্বন পৰিচালনা কৰক</translation>
 <translation id="6200780647297916498">টেবৰ স্থান</translation>
-<translation id="6201345951596836663">লিংকটোৰ প্ৰতিলিপি কৰা হ’ল</translation>
 <translation id="6203247599828309566">আপুনি এই ছাইটত এটা পাছৱৰ্ডৰ বাবে এটা টোকা ছেভ কৰিছে। এইটো চাবলৈ চাবিৰ চিহ্নটোত ক্লিক কৰক।</translation>
 <translation id="6205807433466016885">আপুনি টেবৰ ষ্ট্ৰিপত ৰাইট-ক্লিক কৰি আৰু “টেবসমূহ উলম্বভাৱে দেখুৱাওক” বাছনি কৰি আপোনাৰ টেবসমূহ পুনৰ কাষলৈ স্থানান্তৰ কৰিব পাৰে</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - মাইক্ৰ’ফ’নৰ ৰেকৰ্ডিং</translation>
@@ -4981,7 +4922,6 @@
 <translation id="6384275966486438344">আপোনাৰ সন্ধানৰ ছেটিংসমূহ ইয়ালৈ সলনি কৰক: <ph name="SEARCH_HOST" /></translation>
 <translation id="6385382178401976503">কাৰ্ড: <ph name="CARD" /></translation>
 <translation id="6385994920693662133">সকীয়নি - সবিশেষ লগিং সক্ষম কৰা হৈছে; তলত দিয়া লগসমূহত URL অথবা অন্য সংবেদনশীল তথ্য থাকিব পাৰে। এই তথ্যখিনি দাখিল কৰাক লৈ আপোনাৰ একো অসুবিধা নথকাটো অনুগ্ৰহ কৰি পৰ্যালোচনা কৰি নিশ্চিত কৰক।</translation>
-<translation id="6388152137132427505">সদায় ভাবি-চিন্তি শ্বেয়াৰ কৰক। লিংকৰ ম্যাদ ৪৮ ঘণ্টাত উকলিব।</translation>
 <translation id="6388429472088318283">ভাষাসমূহ ফিল্টাৰ কৰক</translation>
 <translation id="6390020764191254941">টেবটো নতুন ৱিণ্ড’লৈ স্থানান্তৰ কৰক</translation>
 <translation id="6390046581187330789">{COUNT,plural, =0{একো নাই}=1{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> আৰু আন ১ টাৰ বাবে}one{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> আৰু আন {COUNT} টাৰ বাবে}other{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> আৰু আন {COUNT} টাৰ বাবে}}</translation>
@@ -5040,7 +4980,6 @@
 <translation id="6450876761651513209">আপোনাৰ গোপনীয়তা সম্পর্কীয় ছেটিংসমূহ সলনি কৰক</translation>
 <translation id="6451591602925140504">{NUM_PAGES,plural, =0{<ph name="PAGE_TITLE" />}=1{<ph name="PAGE_TITLE" /> আৰু অন্য ১ টা টেব}one{<ph name="PAGE_TITLE" /> আৰু অন্য # টা টেব}other{<ph name="PAGE_TITLE" /> আৰু অন্য # টা টেব}}</translation>
 <translation id="6451689256222386810">আপুনি যদি নিজৰ পাছফ্রেজটো পাহৰিছে বা এই ছেটিংটো সলনি কৰিব বিচাৰিছে, <ph name="BEGIN_LINK" />ছিংক কৰাটো ৰিছেট কৰক<ph name="END_LINK" />।</translation>
-<translation id="6451861213630784801">আপুনি ছাইন আউট হৈ আছে</translation>
 <translation id="6453191633103419909">টেব/স্ক্ৰীন প্ৰজেকশ্বনৰ গুণগত মান</translation>
 <translation id="6453306703004115497"><ph name="LANGUAGE" />লৈ অনুবাদ কৰা হৈছে</translation>
 <translation id="6454212815056355439">অন-ডিভাইচ AI-ৰ জৰিয়তে সন্ধান কৰক</translation>
@@ -5063,7 +5002,6 @@
 <translation id="6467327465309816244">সাৱধানে আৰু <ph name="BEGIN_LINK1" />সুৰক্ষিতভাৱে<ph name="LINK_END1" /> Gemini ব্যৱহাৰ কৰক। ই ভুল কৰিব পাৰে আৰু ক্ৰয়ৰ দৰে <ph name="BEGIN_LINK2" />অপ্ৰত্যাশিত ফলাফল<ph name="LINK_END2" /> দিব পাৰে।</translation>
 <translation id="6468485451923838994">ফ’ণ্ট</translation>
 <translation id="6469702164109431067">পাছৱৰ্ড আৰু পাছকী</translation>
-<translation id="6470499912143282503">টেবসমূহ শ্বেয়াৰ কৰি অন্য লোকৰ সৈতে সহযোগিতা কৰিবলৈ Chromeত ছাইন ইন কৰক আৰু আপোনাৰ ইতিহাস আৰু টেব ছিংক কৰক। আপুনি লগতে আপোনাৰ আটাইবোৰ ডিভাইচত পাছৱৰ্ড আৰু অধিক লাভ কৰিব।</translation>
 <translation id="6472893788822429178">গৃহপৃষ্ঠালৈ যোৱা বুটামটো দেখুৱাওক</translation>
 <translation id="6473315466413288899">এটা বিকল্প বাছনি কৰক</translation>
 <translation id="6474021817475285003">Google Calendarত অধিক চাওক</translation>
@@ -5194,7 +5132,6 @@
 <translation id="6608725880745776452"><ph name="DEVICE" />ৰ পৰা আপোনাৰ পাছৱৰ্ড আৰু অধিক লাভ কৰক</translation>
 <translation id="6609478180749378879">আপুনি ইনক’গনিট’ ম’ডৰ পৰা বাহিৰ ওলোৱাৰ পাছত এই ডিভাইচটোত ছাইন-ইনৰ ডেটা ষ্ট’ৰ কৰা হ’ব। আপুনি নিজৰ ডিভাইচটোৰ জৰিয়তে এই ৱেবছাইটটোত পাছত পুনৰ ছাইন ইন কৰিব পাৰিব।</translation>
 <translation id="6610002944194042868">অনুবাদৰ বিকল্প</translation>
-<translation id="6611432349566876829"><ph name="NUM" /> টা টেব</translation>
 <translation id="661266467055912436">আপোনাৰ লগতে ৱেবত থকা প্ৰত্যেকজনৰ বাবে সুৰক্ষা উন্নত কৰে।</translation>
 <translation id="6613231539539868591">বৰ্তি থকা ডেটা</translation>
 <translation id="6613267708691765962">মালৱেৰৰ বাবে স্কেন কৰি থকা হৈছে...</translation>
@@ -5290,7 +5227,6 @@
 <translation id="6712943853047024245">আপুনি ইতিমধ্যে <ph name="WEBSITE" />ৰ বাবে এই ব্যৱহাৰকাৰীৰ নামটোৰ সৈতে এটা পাছৱৰ্ড ছেভ কৰিছে</translation>
 <translation id="6713435847489206635">আপোনাৰ অন্য ডিভাইচত থকা টেবসমূহ ইয়াত দেখা পোৱা যায়।</translation>
 <translation id="6713668088933662563">এই ভাষাসমূহত কেতিয়াও অনুবাদ কৰাৰ সুবিধা প্ৰদান নকৰিব</translation>
-<translation id="6714871567554212732"><ph name="GROUP_NAME" />ৰ বিষয়ে অধিক সবিশেষ চাওক</translation>
 <translation id="671868032356459320">আপডে’ট কৰোঁতাৰ পৰিসৰ: <ph name="OUTCOMES" /></translation>
 <translation id="6718728708077839052">মূল এপ্‌টোৰ বাবে অনুমতি পৰিচালনা কৰক</translation>
 <translation id="6719839880830057298">ফাইল আপল’ড কৰাটো সম্পূৰ্ণ হৈছে</translation>
@@ -5308,7 +5244,6 @@
 <translation id="6728528977475057549"><ph name="LAST_FOUR_DIGITS" />ত সমাপ্ত হোৱা IBAN</translation>
 <translation id="6729192290958770680">আপোনাৰ ব্যৱহাৰকাৰীৰ নামটো দিয়ক</translation>
 <translation id="6729280095610283088">এখন অৰণ্যৰ ওপৰত থকা অৰ’ৰা ব’ৰেলিছৰ উজ্জ্বল নিজৰা</translation>
-<translation id="6729493062119577923">শ্বেয়াৰ কৰা টেবৰ গোটৰ কাৰ্যকলাপ</translation>
 <translation id="6730744976532805323">আনকি আপুনি টেব সলনি কৰাৰ সময়তো বৰ্তমানৰ টেবটো Geminiৰ সৈতে শ্বেয়াৰ কৰে</translation>
 <translation id="6731848763586448407">ষ্টেক কৰা স্প্লিট ভিউ ব্যৱহাৰ কৰি চাওক</translation>
 <translation id="6732655176147074089">স্ক্ৰীনৰ পৰা বাছনি কৰিবলৈ মাউছৰ কাৰ্ছৰডাল ক্ষিপ্ৰতাৰে আগলৈ-পিছলৈ লৰচৰ কৰক</translation>
@@ -5498,7 +5433,6 @@
 <translation id="6916630302999048499">Geminiৰ কাৰ্য চলি আছে</translation>
 <translation id="6916676294509106572">Outlookৰ কেলেণ্ডাৰ লুকুওৱা হৈছে</translation>
 <translation id="6916818963747321523">আটাইবোৰ বিস্তাৰ কৰক</translation>
-<translation id="6917873303492266709">টেবৰ গোটসমূহ শ্বেয়াৰ কৰিবলৈ, সেইবোৰত যোগদান কৰিবলৈ আৰু সেইবোৰৰ জৰিয়তে সহযোগিতা কৰিবলৈ, ছেটিং খোলক আৰু Chromeত ছাইন ইন কৰাৰ অনুমতি দিয়ক অন কৰক</translation>
 <translation id="6918598482167821721">অন্য ডিভাইচৰ টেব</translation>
 <translation id="6919024778564101854"><ph name="DATE" /> তাৰিখে সম্পাদনা কৰা হৈছে</translation>
 <translation id="6919354101107095996">ছাইটটোত ছাইন ইন কৰি চাওক। তাৰ পাছত, পুনৰ ডাউনল’ড কৰক</translation>
@@ -5508,7 +5442,6 @@
 <translation id="692114467174262153"><ph name="ALTERNATIVE_BROWSER_NAME" /> খুলিব পৰা নগ’ল</translation>
 <translation id="6922745772873733498">প্ৰিণ্ট কৰিবলৈ পিন এটা দিয়ক</translation>
 <translation id="6922763095098248079">আপোনাৰ ডিভাইচটো আপোনাৰ প্ৰতিষ্ঠানে পৰিচালনা কৰে। প্ৰশাসকে এই ডিভাইচটোত থকা যিকোনো প্ৰ’ফাইলত ডেটা এক্সেছ কৰিব পাৰে।</translation>
-<translation id="6924109527536857168">ছিংক কৰাৰ আৱশ্যক</translation>
 <translation id="6924940560840297548">কাৰ্ডসমূহ আঁতৰোৱা হৈছে কাৰণ আপুনি সেইসমূহ শেহতীয়াকৈ ব্যৱহাৰ কৰা নাই</translation>
 <translation id="6928650056523249512">অব্যৱহৃত ছাইটসমূহৰ পৰা অনুমতিসমূহ স্বয়ংক্ৰিয়ভাৱে আঁতৰাওক</translation>
 <translation id="6929639755025587400">এপ্‌টো ইনষ্টল কৰি থকা হৈছে…</translation>
@@ -5689,7 +5622,6 @@
 <translation id="7113502843173351041">আপোনাৰ ইমেইল ঠিকনা জানক</translation>
 <translation id="7117228822971127758">অনুগ্ৰহ কৰি পাছত পুনৰ চেষ্টা কৰক</translation>
 <translation id="711840821796638741">পৰিচালিত বুকমাৰ্কবোৰ দেখুৱাওক</translation>
-<translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> হিচাপে যোগদান কৰক</translation>
 <translation id="7121728544325372695">স্মাৰ্ট ডেশ্বসমূহ</translation>
 <translation id="7123030151043029868">স্বয়ংক্ৰিয়ভাৱে একাধিক ফাইল ডাউনল’ড কৰাৰ অনুমতি আছে</translation>
 <translation id="7123552243137865079">আজি আৰু কাইলৈৰ মিটিংসমূহ ইয়াত দেখুওৱা হয়</translation>
@@ -5751,7 +5683,6 @@
 <translation id="7188508872042490670">ডিভাইচত থকা ছাইটৰ ডেটা</translation>
 <translation id="7188755083797868960">এটা শ্বৰ্টকাটৰ জৰিয়তে দ্ৰুততাৰে ৰীডিং ম’ড খোলক। ৰীডিং ম’ড ট’গল কৰিবলৈ Alt + Shift + R টিপক।</translation>
 <translation id="7189234443051076392">আপোনাৰ ডিভাইচত পর্যাপ্ত পৰিমাণে খালী ঠাই থকাটো নিশ্চিত কৰক</translation>
-<translation id="7190921792980745354"><ph name="MEMBER_FULL_NAME" /> অৱৰোধ কৰিবনে?</translation>
 <translation id="7191063546666816478"><ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> আৰু অন্য <ph name="NUMBER_OF_OTHER_APPS" /> টা এপত কিছুমান সমৰ্থিত লিংক তথাপিও খুলিব।</translation>
 <translation id="7191631508323321927">কৰিড’ৰ</translation>
 <translation id="7191632649590906354">আপোনাৰ পৰিয়ালৰ সদস্যসকলে Google Password Manager ব্যৱহাৰ কৰাৰ সময়ত তেওঁলোকে আপোনাৰ ব্যৱহাৰকাৰীৰ নাম আৰু পাছৱৰ্ড এতিয়া ব্যৱহাৰ কৰিব পাৰিব। ছাইন ইন কৰিবলৈ তেওঁলোকক <ph name="WEBSITE" />লৈ যাবলৈ কওক।</translation>
@@ -5876,8 +5807,6 @@
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{১ টা অনুষ্ঠানৰ তাৰিখ নিৰ্ধাৰণ কৰিব পৰা নগ’ল আৰু সেইটো দেখুওৱা হোৱা নাই}one{# টা অনুষ্ঠানৰ তাৰিখ নিৰ্ধাৰণ কৰিব পৰা নগ’ল আৰু সেইসমূহ দেখুওৱা হোৱা নাই}other{# টা অনুষ্ঠানৰ তাৰিখ নিৰ্ধাৰণ কৰিব পৰা নগ’ল আৰু সেইসমূহ দেখুওৱা হোৱা নাই}}</translation>
 <translation id="7314814439604294185">Gemini Enterpriseএ ইয়াৰ পদক্ষেপসমূহ দেখুৱায় আৰু সংবেদনশীল পদক্ষেপ লোৱাৰ আগতে সেয়া নিশ্চিত কৰিবলৈ চেষ্টা কৰে। আপুনি যিকোনো সময়তে বন্ধ কৰিব বা নিয়ন্ত্ৰণ নিজৰ হাতলৈ আনিব পাৰে।</translation>
 <translation id="7314989823816739632">ৰোমাণ্টিক</translation>
-<translation id="7317342082064136423">আপোনাৰ একাউণ্ট সত্যাপন কৰক</translation>
-<translation id="7319983568955948908">শ্বেয়াৰ কৰা বন্ধ কৰক</translation>
 <translation id="7321545336522791733">ছাৰ্ভাৰৰ লগত সংযোগ কৰিব পৰা নাই</translation>
 <translation id="7321838786611890851">Geminiৰ সৈতে আপোনাৰ ভাব-বিনিময়ত <ph name="DOMAIN" />এ ছেট আপ কৰা সুৰক্ষা নাথাকিব পাৰে আৰু ডেটা বিষয়ক গোপনীয়তাৰ বিভিন্ন চৰ্তাৱলী প্ৰযোজ্য হ’ব পাৰে</translation>
 <translation id="7322515217754205362">ছাইটৰ অনুমতি</translation>
@@ -5906,7 +5835,6 @@
 <translation id="7346909386216857016">ঠিক আছে, বুজি পালোঁ</translation>
 <translation id="7347751611463936647">এই এক্সটেনশ্বনটো ব্যৱহাৰ কৰিবলৈ, "<ph name="EXTENSION_KEYWORD" />", তাৰপিছত টিপক আৰু তাৰপিছত আপোনাৰ নিৰ্দেশ বা সন্ধান টাইপ কৰক।</translation>
 <translation id="7347943691222276892"><ph name="SUBPAGE_TITLE" />ৰ পৰা বেলেগলৈ যাবলৈ ক্লিক কৰক।</translation>
-<translation id="734813941605705678">ছিংক কৰাৰ আৱশ্যক</translation>
 <translation id="7348920948593871738">Macৰ ছিষ্টেমৰ ছেটিঙত কেমেৰা অফ কৰা আছে</translation>
 <translation id="7349010927677336670">ভিডিঅ'ৰ মসৃণতা</translation>
 <translation id="7350327333026851413">{COUNT,plural, =1{{COUNT} টা পাছৱৰ্ড কেৱল এই ডিভাইচটোত ছেভ কৰা হৈছে}one{{COUNT} টা পাছৱৰ্ড কেৱল এই ডিভাইচটোত ছেভ কৰা হৈছে}other{{COUNT} টা পাছৱৰ্ড কেৱল এই ডিভাইচটোত ছেভ কৰা হৈছে}}</translation>
@@ -5989,7 +5917,6 @@
 <translation id="7419142833919893307">কোনো ব্যৱহাৰকাৰীৰ নাম যোগ দিয়া হোৱা নাই</translation>
 <translation id="7419426517282923105">{NUM_ATTEMPTS,plural, =1{ভুল পিন। ১ টা প্ৰয়াস বাকী আছে।}one{ভুল পিন। # টা প্ৰয়াস বাকী আছে।}other{ভুল পিন। # টা প্ৰয়াস বাকী আছে।}}</translation>
 <translation id="7419565702166471774">সদায় সুৰক্ষিত সংযোগ ব্যৱহাৰ কৰক</translation>
-<translation id="7421293530411019405">টেবৰ গোট এৰিবনে?</translation>
 <translation id="7421925624202799674">পৃষ্ঠাৰ উৎস &amp;চাওক</translation>
 <translation id="7422192691352527311">অগ্ৰাধিকাৰসমূহ...</translation>
 <translation id="7425037327577270384">মোক লিখাত সহায় কৰক</translation>
@@ -6024,7 +5951,6 @@
 <translation id="7466431077154602932">সংক্ষিপ্ত ভিউ</translation>
 <translation id="7467547999067230412">টেব, ফাইল বা এটা এআই সঁজুলিৰ জৰিয়তে আপোনাৰ সন্ধান উন্নত কৰক</translation>
 <translation id="746861123368584540">এক্সটেনশ্বন ল’ড কৰা হ’ল</translation>
-<translation id="7470274830728993952">টেবৰ গোটত যোগদান কৰক</translation>
 <translation id="7470284766345262333">এই একাউণ্টটো Googleৰ সৈতে জড়িত নহয়, গতিকে Chrome ছিংক কৰাৰ দৰে সুবিধাসমূহ উপলব্ধ নহয়</translation>
 <translation id="7470424110735398630">আপোনাৰ ক্লিপব’ৰ্ড চোৱাৰ অনুমতি আছে</translation>
 <translation id="747114903913869239">আসোঁৱাহ: এক্সটেনশ্বন ডিক’ড কৰিব পৰা নগ’ল</translation>
@@ -6096,14 +6022,12 @@
 <translation id="7542113656240799536">EAP নেটৱৰ্কৰ বিশ্বাসযোগ্যতা প্ৰমাণীকৰণৰ তথ্য</translation>
 <translation id="754225194829660954"><ph name="DISPLAY_INITIATOR_ORIGIN" />ৰ পৰা</translation>
 <translation id="7542619176101025604"><ph name="ACTION_NAME" /> - পিন কৰা হৈছে</translation>
-<translation id="7545347190366646170">এক্সেছ থকা লোকসকল</translation>
 <translation id="7547317915858803630">সর্তকবার্তা: আপোনাৰ <ph name="PRODUCT_NAME" /> ছেটিংসমূহ কোনো নেটৱর্কৰ ড্ৰাইভত ষ্ট’ৰ কৰা হৈছে। ইয়াৰ ফলত আপোনাৰ কার্য লেহেমীয়া হ’ব পাৰে, ক্ৰেশ্ব হ’ব পাৰে বা আপুনি ডেটা হেৰুৱাব পাৰে।</translation>
 <translation id="754836352246153944">এই ছাইটটোত এক্সটেনশ্বনসমূহৰ অনুমতি দিয়া নহয়। মেনুখন খুলিবলৈ বাছনি কৰক</translation>
 <translation id="7548856833046333824">লেম’নেড</translation>
 <translation id="7549250950481368089">ছেভ কৰি থোৱা পাছৱৰ্ডসমূহ ইয়াত ওলাব। <ph name="BRAND" />লৈ <ph name="BEGIN_LINK" />পাছৱৰ্ডসমূহ আমদানি কৰক<ph name="END_LINK" />।</translation>
 <translation id="7550830279652415241">বুকমাৰ্ক_<ph name="DATESTAMP" />.html</translation>
 <translation id="7551643184018910560">শ্বেল্‌ফত পিন কৰক</translation>
-<translation id="7552191410769096467">টেবৰ গোটসমূহ শ্বেয়াৰ কৰিবলৈ বা সেইবোৰত যোগদান কৰিবলৈ, আপুনি ছাইন ইন কৰিব লাগিব আৰু ছিংক অন কৰিব লাগিব</translation>
 <translation id="7552196109089297786">Microsoftৰ পৰা ছাইন আউট কৰক</translation>
 <translation id="7552846755917812628">এই পৰামর্শসমূহ অনুসৰণ কৰি চাওক:</translation>
 <translation id="7554791636758816595">নতুন টেব</translation>
@@ -6113,7 +6037,6 @@
 <translation id="756445078718366910">ব্ৰাউজাৰ ৱিণ্ড’ খোলক</translation>
 <translation id="7564847347806291057">প্ৰক্ৰিয়া সমাপ্ত কৰক</translation>
 <translation id="7567100268516475532">টেবটো বিভাজিত ভিউলৈ স্থানান্তৰ কৰক</translation>
-<translation id="7568014768212280234">আপোনাৰ টেবৰ গোটটো ভৰি পৰিছে, নতুন সদস্যসকলে লিংকটোৰ জৰিয়তে যোগদান কৰিব নোৱাৰে</translation>
 <translation id="756876171895853918">অৱতাৰ কাষ্টমাইজ কৰক</translation>
 <translation id="7568790562536448087">আপডে’ট কৰি থকা হৈছে</translation>
 <translation id="7569074589409043705">মতামত লিখক</translation>
@@ -6356,7 +6279,6 @@
 <translation id="7837994938322273689">ৱিণ্ড’ৰ নাম দিয়ক...</translation>
 <translation id="7839871177690823984">শ্ল’ট কেনিয়ন</translation>
 <translation id="7843778027750163580">সন্ধান, চাওক, পৃষ্ঠা, পাঠ, ষ্ট্ৰিং, সলনি কৰক, সম্পাদক, বিচাৰি উলিয়াওক</translation>
-<translation id="7846161022626028328">কিবা আসোঁৱাহ হৈছে। পুনৰ চেষ্টা কৰক।</translation>
 <translation id="7846296061357476882">Google সেৱাসমূহ</translation>
 <translation id="784652447248278262">বৰ্তমানৰ ৱিণ্ড’</translation>
 <translation id="7848244988854036372">নতুন টেবৰ গোটত আটাইবোৰ (<ph name="URL_COUNT" /> টা) খোলক</translation>
@@ -6612,7 +6534,6 @@
 <translation id="8104778744208707085">আপুনি গুৰুত্ব দিয়াৰ দৰকাৰ</translation>
 <translation id="8105273883928376822">অব্যাহত ৰাখিবলৈ অনুগ্ৰহ কৰি ছাইন ইন কৰক।</translation>
 <translation id="8106045200081704138">মোৰ লগত শ্বেয়াৰ কৰা ফাইল</translation>
-<translation id="8108161424633979910"><ph name="NUM" /> গৰাকী সদস্য</translation>
 <translation id="8108853197309181986">আপুনি এখন আইচ’লেটেড ৱিণ্ড’ত আছে</translation>
 <translation id="8109109153262930486">ডিফ’ল্ট অৱতাৰ</translation>
 <translation id="8109991406044913868">AIএ সৃষ্টি কৰা থীম</translation>
@@ -6901,14 +6822,12 @@
 <translation id="8429928917752180743"><ph name="EXTENSION_NAME" />ৰ বাবে অধিক বিকল্প</translation>
 <translation id="8430438016498244645">আইছ’লে’টেড ছেশ্বন</translation>
 <translation id="8434109185104929038">কিতাপেৰে ভৰি থকা ঠাই</translation>
-<translation id="8434837876193928924">টেবৰ গোটৰ সবিশেষ</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{এই টেবটো সমাধান কৰক}one{এই টেবসমূহ সমাধান কৰক}other{এই টেবসমূহ সমাধান কৰক}}</translation>
 <translation id="8436800506934625875">Google Password Managerৰ বাবে আপোনাৰ গণিতৰ আখৰ আৰু সংখ্যাৰ মিশ্ৰণ পিন এটা সৃষ্টি কৰক</translation>
 <translation id="8438518537545182071">আপোনাৰ অভিভাৱকৰ পছন্দসমূহে এতিয়া আপোনাক অনলাইনত সুৰক্ষিত কৰি ৰাখিব</translation>
 <translation id="8438566539970814960">সন্ধান আৰু ব্ৰাউজিং উন্নত কৰক</translation>
 <translation id="8439351243086395033">কম শক্তি ব্যৱহাৰ কৰি ব্লুটুথ ডিভাইচলৈ বাৰ্তা পঠিয়াওক আৰু ডিভাইচৰ পৰা বাৰ্তা লাভ কৰক।</translation>
 <translation id="8440004142066757254">আপোনাৰ ডিভাইচৰ পৰা অন্য এখন স্ক্ৰীনত ভিডিঅ’ ফাইল কাষ্ট কৰাটো আৰম্ভ কৰক</translation>
-<translation id="844059392176531372">“<ph name="GROUP_NAME" />” টেবৰ গোটটো শ্বেয়াৰ কৰক</translation>
 <translation id="844063558976952706">এই ছাইটটোত সদায়</translation>
 <translation id="8442599250002885105">{COUNT,plural, =1{ইনক’গনিট’ বা আইচ’লেটেড ৱিণ্ড’ খোলা আছে। এইটো পুনৰ নোখোলে।}one{সমগ্ৰ প্ৰ’ফাইলত # টা ইনক’গনিট’ আৰু আইচ’লেটেড ৱিণ্ড’ খোলা আছে। সেইসমূহ পুনৰ নোখোলে।}other{সমগ্ৰ প্ৰ’ফাইলত # টা ইনক’গনিট’ আৰু আইচ’লেটেড ৱিণ্ড’ খোলা আছে। সেইসমূহ পুনৰ নোখোলে।}}</translation>
 <translation id="84426883520448311">থীম, ৰং, পৃষ্ঠভূমি, ৱালপেপাৰ, পাতল, গাঢ়, ম’ড, উজ্জ্বল ম’ড, গাঢ় ম’ড, ব্যক্তিগত, শৈলী, নান্দনিক</translation>
@@ -7030,7 +6949,6 @@
 <translation id="8563898784671745643">একেবাৰে তলৰ ছাইটটো মিউট কৰক</translation>
 <translation id="8564220755011656606">মাইক্ৰ’ফ’ন এক্সেছ কৰিব পৰা নাই</translation>
 <translation id="8564894539416715395">নতুন টেবযুক্ত পৃষ্ঠা</translation>
-<translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME" />ক আঁতৰাবনে?</translation>
 <translation id="8566916288687510520">নতুন পাছৱৰ্ড লাভ কৰা হৈছে</translation>
 <translation id="8567071953506976243">ৱিজেট ব্ৰাউজ কৰক</translation>
 <translation id="8569682776816196752">কোনো গন্তব্যস্থান নাই</translation>
@@ -7066,7 +6984,6 @@
 <translation id="860907040896565281">কীব’ৰ্ডৰ শ্বৰ্টকাট কাষ্টমাইজ কৰক...</translation>
 <translation id="8609384931113445781">আপোনাৰ চাটৰ ইতিহাস স্থানান্তৰ কৰা নহ’ব, কিন্তু আপুনি তথাপি <ph name="GEMINI_URL" />ত সেয়া বিচাৰি পাব পাৰে। আপুনি যিকোনো সময়তে ছেটিঙত আপোনাৰ Google একাউণ্টৰ সৈতে মৌলিকভাৱে জড়িত Geminiলৈ উভতি যাব পাৰে।</translation>
 <translation id="8609465669617005112">ওপৰলৈ নিয়ক</translation>
-<translation id="8611922158252451755">লিংকটো থকা যিকোনো লোকে আটাইবোৰ টেব সম্পাদনা কৰিব পাৰে, সেয়েহে চালি-জাৰি চাই শ্বেয়াৰ কৰিব। লিংকটোৰ ম্যাদ ৪৮ ঘণ্টাত উকলিব।</translation>
 <translation id="8612252270453580753"><ph name="VISUAL_SEARCH_PROVIDER" />ৰ জৰিয়তে ভিডিঅ’ৰ ফ্ৰে’ম সন্ধান কৰক</translation>
 <translation id="8613504115484579584">ছাইন ইন কৰা পদ্ধতি</translation>
 <translation id="8613645710357126807">এক্সটেনশ্বন ব্যৱহাৰ কৰাৰ অনুমতি নাই</translation>
@@ -7092,7 +7009,6 @@
 <translation id="8633979878370972178">২০২২ চনৰ ডিচেম্বৰৰ পাছত Linux ডিভাইচসমূহত Chrome এপৰ পুৰণি সংস্কৰণসমূহ খোল নাখাব। নতুন সংস্কৰণ উপলব্ধ আছে নে নাই সেয়া আপুনি চাব পাৰে।</translation>
 <translation id="8634348081024879304">আপুনি আপোনাৰ ভাৰ্চুৱেল কাৰ্ডখন Google Payৰ জৰিয়তে আৰু ব্যৱহাৰ কৰিব নোৱাৰিব। <ph name="BEGIN_LINK" />ভাৰ্চুৱেল কাৰ্ডৰ বিষয়ে জানক<ph name="END_LINK" /></translation>
 <translation id="8634703204743010992">ChromeOS ভাৰ্শ্বুৱল কীব’ৰ্ড</translation>
-<translation id="8635399646025169806">টেবৰ গোটটো ৰাখিবনে?</translation>
 <translation id="8635628933471165173">পুনৰ ল’ড কৰি থকা হৈছে...</translation>
 <translation id="8636323803535540285">দ্ৰুততাৰে ইয়ালৈ আহিবলৈ, <ph name="BRAND" />লৈ এটা শ্বৰ্টকাট যোগ দিয়ক</translation>
 <translation id="8636500887554457830">ছাইটক পপ-আপ পঠিওৱাৰ অথবা ৰিডাইৰেক্ট ব্যৱহাৰ কৰাৰ অনুমতি নিদিব</translation>
@@ -7245,7 +7161,6 @@
 <translation id="8781834595282316166">গোটটোত নতুন টেব</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" />, শ্বৰ্টকাটটো স্থানান্তৰ কৰিবলৈ বাওঁমুৱা আৰু সোঁমুৱা কাঁড়চিহ্নৰ কী ব্যৱহাৰ কৰক। সম্পূৰ্ণ কৰিবলৈ এণ্টাৰ বা এস্কে’প টিপক।</translation>
 <translation id="8783171585655659524">স্ক্ৰীনশ্বট অন্তৰ্ভুক্ত কৰক</translation>
-<translation id="878862491037637275">এই টেবৰ গোটটো ভৰি পৰিছে</translation>
 <translation id="8791157330927639737">আপডে’ট কৰাৰ বিষয়ে অধিক জানক</translation>
 <translation id="8791534160414513928">আপোনাৰ ব্ৰাউজিং ট্ৰেফিকৰ জৰিয়তে "Do Not Track" বুলি অনুৰোধ পঠিয়াওক</translation>
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" /> (আইচ’লেটেড)</translation>
@@ -7257,7 +7172,6 @@
 <translation id="8800034312320686233">ছাইটটোৱে কাম কৰা নাই নেকি?</translation>
 <translation id="8803526663383843427">অন কৰা থাকিলে</translation>
 <translation id="8804419452060773146">ইয়াত খোল খায়</translation>
-<translation id="8804742093141782941">গোটটো ৰাখক</translation>
 <translation id="8804999695258552249">{NUM_TABS,plural, =1{টেবটো অন্য এখন ৱিণ্ড’লৈ স্থানান্তৰ কৰক}one{টেবসমূহ অন্য এখন ৱিণ্ড’লৈ স্থানান্তৰ কৰক}other{টেবসমূহ অন্য এখন ৱিণ্ড’লৈ স্থানান্তৰ কৰক}}</translation>
 <translation id="8805140816472474147">ছিংক আৰম্ভ কৰিবলৈ ছিংক ছেটিংসমূহ নিশ্চিত কৰক।</translation>
 <translation id="8805255531353778052">বহুত বেছি ৰাহি</translation>
@@ -7487,7 +7401,6 @@
 <translation id="9055842392047502565">কাৰ্যকলাপৰ প্ৰকাৰ</translation>
 <translation id="9056788090206401048">এটা বেলেগ ডিভাইচত আপোনাৰ পাছকী ব্যৱহাৰ কৰিবলৈ ব্লুটুথ অন থাকিবই লাগিব। আপুনি যিকোনো সময়তে ছেটিঙত এইটো পৰিচালনা কৰিব পাৰে।</translation>
 <translation id="9056810968620647706">মিল থকা একো বিচাৰি পোৱা নগ’ল।</translation>
-<translation id="9057030985451135243">শ্বেয়াৰ কৰা টেবৰ গোটৰ বিষয়ে জানক</translation>
 <translation id="9059919860767635617">উভতি যাওক</translation>
 <translation id="9061521313218438086">যদি Chromeএ আপোনাৰ কোনো পাছৱৰ্ড ৰাজহুৱা ডেটা উলংঘনত পায়, তেন্তে আপুনি ছাইন ইন হৈ থাকিলে Google Password Managerএ আপোনাৰ পাছৱৰ্ড সলনি কৰিবলৈ ক’ব পাৰে।</translation>
 <translation id="9062873887761404531">নেভিগেশ্বনৰ শ্বৰ্টকাট মচক</translation>
@@ -7667,7 +7580,6 @@
 <translation id="970047733946999531">{NUM_TABS,plural, =1{১টা টেব}one{#টা টেব}other{#টা টেব}}</translation>
 <translation id="971774202801778802">URL বুকমার্ক কৰক</translation>
 <translation id="973473557718930265">বাহিৰ হওক</translation>
-<translation id="973788791897303708">এই টেবৰ গোটটো ভৰি পৰিছে</translation>
 <translation id="97381968209917373">প্ৰমাণপত্ৰ <ph name="CERT_NAME" /> মচক</translation>
 <translation id="97570902379088759">আপোনাৰ প্ৰতিষ্ঠানে <ph name="TAB_NAME" />ৰ স্ক্ৰীন শ্বেয়াৰ কৰাটো অৱৰোধ কৰে</translation>
 <translation id="975893173032473675">যি ভাষালৈ অনুবাদ কৰিব লাগে সেই ভাষা</translation>
@@ -7692,7 +7604,6 @@
 <translation id="995755448277384931">IBANটো যোগ দিয়ক</translation>
 <translation id="996250603853062861">সুৰক্ষিত সংযোগ স্থাপন কৰি থকা হৈছে...</translation>
 <translation id="997143476478634194">আপুনি কোনো ছাইট খুলিলে সেইটোৱে এই ছেটিংটো স্বয়ংক্ৰিয়ভাৱে মানি চলে। ছাইটসমূহে সাধাৰণতে আপোনাক শেহতীয়া প্ৰধান বাতৰি অথবা চাট বাৰ্তাৰ বিষয়ে জনাবলৈ জাননী পঠিয়ায়।</translation>
-<translation id="998347228911661591">আপোনাৰ টেবৰ গোটসমূহ ছিংক কৰক</translation>
 <translation id="998747458861718449">প&amp;ৰীক্ষা কৰক</translation>
 <translation id="998852291477823323">কনফিগাৰ কৰা নীতিসমূহে কাৰ্যটোৰ অনুমতি দিয়া নাই।</translation>
 </translationbundle>

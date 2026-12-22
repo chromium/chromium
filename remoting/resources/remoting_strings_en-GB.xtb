@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="en-GB">
 <translation id="1002108253973310084">An incompatible protocol version was detected. Please make sure that you have the latest version of the software installed on both computers and try again.</translation>
-<translation id="1008557486741366299">Not Now</translation>
 <translation id="1201402288615127009">Next</translation>
 <translation id="1297009705180977556">Error connecting to <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">The requested object does not exist.</translation>
@@ -28,7 +27,6 @@ If '<ph name="SERVICE_SCRIPT_NAME" />' is already ticked, untick it and then tic
 <translation id="2329392777730037872">Failed to open <ph name="URL" /> on the client.</translation>
 <translation id="2359808026110333948">Continue</translation>
 <translation id="2366718077645204424">Unable to reach the host. This is probably due to the configuration of the network you are using.</translation>
-<translation id="2504109125669302160">Grant 'Accessibility' permission to <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Connected to <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Would you like to share this computer for another user to see and control?</translation>
 <translation id="2579271889603567289">Host crashed or failed to start.</translation>
@@ -192,7 +190,6 @@ If '<ph name="SERVICE_SCRIPT_NAME" />' is already ticked, untick it and then tic
 <translation id="9111855907838866522">You are connected to your remote device. To open the menu, please tap the screen with four fingers.</translation>
 <translation id="9126115402994542723">Don't ask for a PIN again when connecting to this host from this device.</translation>
 <translation id="916856682307586697">Launch the default XSession</translation>
-<translation id="9187628920394877737">Grant 'Screen Recording' permission to <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Invalid host configuration.</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

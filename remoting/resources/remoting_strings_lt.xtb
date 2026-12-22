@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="lt">
 <translation id="1002108253973310084">Aptikta nesuderinama protokolo versija. Įsitikinkite, kad įdiegėte naujausios versijos programinę įrangą abiejuose kompiuteriuose ir bandykite dar kartą.</translation>
-<translation id="1008557486741366299">Ne dabar</translation>
 <translation id="1201402288615127009">Kitas</translation>
 <translation id="1297009705180977556">Klaida prisijungiant prie „<ph name="HOSTNAME" />“</translation>
 <translation id="1450760146488584666">Prašomas objektas neegzistuoja.</translation>
@@ -28,7 +27,6 @@ Jei parinktis „<ph name="SERVICE_SCRIPT_NAME" />“ jau pažymėta, atžymėki
 <translation id="2329392777730037872">Nepavyko atidaryti <ph name="URL" /> kliento programoje.</translation>
 <translation id="2359808026110333948">Tęskite</translation>
 <translation id="2366718077645204424">Neįmanoma pasiekti prieglobos. Taip greičiausiai nutiko dėl naudojamo tinklo konfigūracijos.</translation>
-<translation id="2504109125669302160">Pritaikomumo leidimo suteikimas produktui „<ph name="PRODUCT_NAME" />“</translation>
 <translation id="2509394361235492552">Prisijungta prie „<ph name="HOSTNAME" />“</translation>
 <translation id="2540992418118313681">Ar norite bendrinti šį kompiuterį su kitu naudotoju, kuris galės matyti ir tvarkyti jo turinį?</translation>
 <translation id="2579271889603567289">Priegloba užstrigo arba jos nepavyko paleisti.</translation>
@@ -192,7 +190,6 @@ Jei parinktis „<ph name="SERVICE_SCRIPT_NAME" />“ jau pažymėta, atžymėki
 <translation id="9111855907838866522">Esate prisijungę prie nuotolinio įrenginio. Kad atidarytumėte meniu, palieskite ekraną keturiais pirštais.</translation>
 <translation id="9126115402994542723">Neprašyti įvesti PIN kodą dar kartą, kai šiuo įrenginiu bus jungiamasi prie šio prieglobos kompiuterio.</translation>
 <translation id="916856682307586697">Paleisti numatytąją „XSession“ sesiją</translation>
-<translation id="9187628920394877737">Ekrano įrašymo leidimo suteikimas produktui „<ph name="PRODUCT_NAME" />“</translation>
 <translation id="9213184081240281106">Netinkama prieglobos konfigūracija.</translation>
 <translation id="981121421437150478">Neprisijungus</translation>
 <translation id="985602178874221306">„Chromium“ autoriai</translation>

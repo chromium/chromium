@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="zh-CN">
 <translation id="1002108253973310084">检测到不兼容的协议版本。请确保两台计算机上都已安装该软件的最新版本，然后重试。</translation>
-<translation id="1008557486741366299">以后再说</translation>
 <translation id="1201402288615127009">下一步</translation>
 <translation id="1297009705180977556">连接到“<ph name="HOSTNAME" />”时出错</translation>
 <translation id="1450760146488584666">请求的对象不存在。</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">未能在客户端上打开 <ph name="URL" />。</translation>
 <translation id="2359808026110333948">继续</translation>
 <translation id="2366718077645204424">无法连接到主机，这可能是由您所使用网络的配置导致的。</translation>
-<translation id="2504109125669302160">向 <ph name="PRODUCT_NAME" />授予“无障碍”权限</translation>
 <translation id="2509394361235492552">已连接到“<ph name="HOSTNAME" />”</translation>
 <translation id="2540992418118313681">您要与其他用户共享此计算机的查看和控制权限吗？</translation>
 <translation id="2579271889603567289">主机已崩溃或未能顺利启动。</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">您已连接到远程设备。要打开菜单，请用四根手指点按屏幕。</translation>
 <translation id="9126115402994542723">从这台设备连接到此主机时不再要求输入PIN码。</translation>
 <translation id="916856682307586697">启动默认的 XSession</translation>
-<translation id="9187628920394877737">向 <ph name="PRODUCT_NAME" />授予“屏幕录制”权限</translation>
 <translation id="9213184081240281106">主机配置无效。</translation>
 <translation id="981121421437150478">离线</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

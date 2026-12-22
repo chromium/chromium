@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sw">
 <translation id="1002108253973310084">Toleo lisilooana la itifaki liligunduliwa. Tafadhali hakikisha kuwa umesakinisha toleo jipya la programu kwenye kompyuta zote mbili na ujaribu tena.</translation>
-<translation id="1008557486741366299">Si Sasa</translation>
 <translation id="1201402288615127009">Endelea</translation>
 <translation id="1297009705180977556">Hitilafu imetokea wakati wa kuunganisha kwenye <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Kipengele kilichoombwa hakipo.</translation>
@@ -28,7 +27,6 @@ Ikiwa '<ph name="SERVICE_SCRIPT_NAME" />' tayari imechaguliwa, batilisha uteuzi 
 <translation id="2329392777730037872">Imeshindwa kufungua <ph name="URL" /> kwenye kiteja.</translation>
 <translation id="2359808026110333948">Endelea</translation>
 <translation id="2366718077645204424">Haiwezi kufikia seva pangishi. Labda hii ni kwa sababu ya usanidi wa mtandao unaotumia.</translation>
-<translation id="2504109125669302160">Idhinisha 'Ufikivu' kwenye <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Imeunganisha kwenye <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Ungependa kushiriki kompyuta hii kwa mtumiaji mwingine ili kuangalia na kudhibiti?</translation>
 <translation id="2579271889603567289">Kompyuta pangishi imeacha kufanya kazi au imeshindwa kufunguka.</translation>
@@ -192,7 +190,6 @@ Ikiwa '<ph name="SERVICE_SCRIPT_NAME" />' tayari imechaguliwa, batilisha uteuzi 
 <translation id="9111855907838866522">Umeunganishwa kwenye kifaa cha mbali. Ili ufungue menyu, tafadhali gusa skrini ukitumia vidole vinne.</translation>
 <translation id="9126115402994542723">Usiulize PIN tena unapounganisha kwenye seva pangishi kutoka kwenye kifaa hiki.</translation>
 <translation id="916856682307586697">Anzisha XSession chaguomsingi</translation>
-<translation id="9187628920394877737">Ipe <ph name="PRODUCT_NAME" /> idhinisha ya 'Kurekodi Skrini'</translation>
 <translation id="9213184081240281106">Usanidi wa seva pangishi si sahihi.</translation>
 <translation id="981121421437150478">Nje ya mtandao</translation>
 <translation id="985602178874221306">Waandishi wa Chromium</translation>

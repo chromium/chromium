@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="de">
 <translation id="1002108253973310084">Eine inkompatible Protokollversion wurde erkannt. Überprüfe, ob die neueste Version der Software auf beiden Computern installiert ist, und versuche es erneut.</translation>
-<translation id="1008557486741366299">Jetzt nicht</translation>
 <translation id="1201402288615127009">Weiter</translation>
 <translation id="1297009705180977556">Fehler beim Herstellen der Verbindung mit <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Das angeforderte Objekt ist nicht vorhanden.</translation>
@@ -28,7 +27,6 @@ Falls neben "<ph name="SERVICE_SCRIPT_NAME" />" schon ein Haken gesetzt ist, ent
 <translation id="2329392777730037872"><ph name="URL" /> konnte auf dem Client nicht geöffnet werden.</translation>
 <translation id="2359808026110333948">Weiter</translation>
 <translation id="2366718077645204424">Die Verbindung zum Host kann nicht hergestellt werden. Das von dir verwendete Netzwerk ist möglicherweise nicht korrekt konfiguriert.</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" /> Berechtigung für die Bedienungshilfen erteilen</translation>
 <translation id="2509394361235492552">Verbunden mit <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Möchtest du diesen Computer für einen anderen Nutzer zur Ansicht und Steuerung freigeben?</translation>
 <translation id="2579271889603567289">Der Host ist abgestürzt oder konnte nicht gestartet werden.</translation>
@@ -191,7 +189,6 @@ Falls neben "<ph name="SERVICE_SCRIPT_NAME" />" schon ein Haken gesetzt ist, ent
 <translation id="9111855907838866522">Du bist mit deinem Remote-Gerät verbunden. Tippe zum Öffnen des Menüs mit vier Fingern auf den Bildschirm.</translation>
 <translation id="9126115402994542723">Beim Verbinden des Geräts mit diesem Host nicht mehr nach der PIN fragen</translation>
 <translation id="916856682307586697">Standard-XSession starten</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" /> die Berechtigung zur Bildschirmaufzeichnung erteilen</translation>
 <translation id="9213184081240281106">Ungültige Hostkonfiguration</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">Die Chromium-Autoren</translation>

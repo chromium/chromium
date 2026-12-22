@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="et">
 <translation id="1002108253973310084">Leiti protokolli ühildumatu versioon. Veenduge, et mõlemas arvutis oleks installitud tarkvara uusim versioon, ja proovige uuesti.</translation>
-<translation id="1008557486741366299">Mitte praegu</translation>
 <translation id="1201402288615127009">Järgmine</translation>
 <translation id="1297009705180977556">Viga hostiga <ph name="HOSTNAME" /> ühendamisel</translation>
 <translation id="1450760146488584666">Nõutavat objekti ei ole.</translation>
@@ -28,7 +27,6 @@ Kui ruut teenuse „<ph name="SERVICE_SCRIPT_NAME" />” juures on juba märgitu
 <translation id="2329392777730037872">URL-i <ph name="URL" /> avamine kliendis ei õnnestunud.</translation>
 <translation id="2359808026110333948">Jätka</translation>
 <translation id="2366718077645204424">Hostiga ei saa ühendust. Seda põhjustab ilmselt kasutatava võrgu konfiguratsioon.</translation>
-<translation id="2504109125669302160">Andke teenusele <ph name="PRODUCT_NAME" /> luba „Juurdepääsufunktsioonid”</translation>
 <translation id="2509394361235492552">Ühendatud hostiga <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Kas soovite jagada seda arvutit teise kasutajaga, nii et ta saab seda kasutada ja juhtida?</translation>
 <translation id="2579271889603567289">Host jooksis kokku või selle käivitamine ebaõnnestus.</translation>
@@ -192,7 +190,6 @@ Kui ruut teenuse „<ph name="SERVICE_SCRIPT_NAME" />” juures on juba märgitu
 <translation id="9111855907838866522">Olete kaugseadmega ühendatud. Menüü avamiseks puudutage ekraani nelja sõrmega.</translation>
 <translation id="9126115402994542723">Ära küsi PIN-koodi uuesti, kui sellest seadmest selle hostiga ühendus luuakse.</translation>
 <translation id="916856682307586697">XSession-vaikeseansi käivitamine</translation>
-<translation id="9187628920394877737">Andke teenusele <ph name="PRODUCT_NAME" /> luba „Ekraanikuva salvestamine”</translation>
 <translation id="9213184081240281106">Sobimatu hosti seadistus.</translation>
 <translation id="981121421437150478">Võrguühenduseta</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

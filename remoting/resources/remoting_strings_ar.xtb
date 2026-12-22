@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ar">
 <translation id="1002108253973310084">تم اكتشاف إصدار غير متوافق من البروتوكول. يُرجى التأكد من تثبيت أحدث إصدار من البرنامج المُثبت على كلا الجهازين، وإعادة المحاولة.</translation>
-<translation id="1008557486741366299">ليس الآن</translation>
 <translation id="1201402288615127009">التالي</translation>
 <translation id="1297009705180977556">حدث خطأ أثناء الاتصال بـ <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">العنصر المطلوب غير موجود.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">تعذّر فتح <ph name="URL" /> على الجهاز العميل.</translation>
 <translation id="2359808026110333948">متابعة</translation>
 <translation id="2366718077645204424">يتعذر الوصول إلى المضيف. ربما يرجع ذلك إلى إعداد الشبكة التي تستخدمها.</translation>
-<translation id="2504109125669302160">منح إذن "أدوات تمكين الوصول" إلى <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">متصل بـ <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">هل ترغب في مشاركة هذا الكمبيوتر مع مستخدم آخر للمشاهدة والتحكم؟</translation>
 <translation id="2579271889603567289">تعطّل المضيف أو تعذّر بدء تشغيله.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">أنت متصل بجهازك البعيد. ولفتح القائمة، يُرجى النقر على الشاشة باستخدام أربعة أصابع.</translation>
 <translation id="9126115402994542723">عدم المطالبة برقم التعريف الشخصي مرة أخرى عند الاتصال بهذا المضيف من هذا الجهاز.</translation>
 <translation id="916856682307586697">‏إطلاق جلسة Xsession التلقائية</translation>
-<translation id="9187628920394877737">منح إذن "تسجيل الشاشة" إلى <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">إعداد المضيف غير صالح.</translation>
 <translation id="981121421437150478">بلا اتصال</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

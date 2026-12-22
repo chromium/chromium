@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sk">
 <translation id="1002108253973310084">Bola zistená nekompatibilná verzia protokolu. Uistite sa, že máte na oboch počítačoch nainštalovanú najnovšiu verziu príslušného softvéru a skúste to znova.</translation>
-<translation id="1008557486741366299">Teraz nie</translation>
 <translation id="1201402288615127009">Ďalej</translation>
 <translation id="1297009705180977556">Pri pripájaní k zariadeniu <ph name="HOSTNAME" /> sa vyskytla chyba</translation>
 <translation id="1450760146488584666">Požadovaný objekt neexistuje</translation>
@@ -28,7 +27,6 @@ Ak je políčko <ph name="SERVICE_SCRIPT_NAME" /> už začiarknuté, začiarknut
 <translation id="2329392777730037872"><ph name="URL" /> sa nepodarilo v klientovi otvoriť.</translation>
 <translation id="2359808026110333948">Pokračovať</translation>
 <translation id="2366718077645204424">Hostiteľa sa nepodarilo nájsť. Pravdepodobne je to spôsobené konfiguráciou siete, ktorú používate.</translation>
-<translation id="2504109125669302160">Povolenie prístupu službe <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Pripojené k zariadeniu <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Chcete tento počítač zdieľať s ďalším používateľom, aby ho mohol zobraziť a ovládať?</translation>
 <translation id="2579271889603567289">Hostiteľ zlyhal alebo sa ho nepodarilo spustiť.</translation>
@@ -192,7 +190,6 @@ Ak je políčko <ph name="SERVICE_SCRIPT_NAME" /> už začiarknuté, začiarknut
 <translation id="9111855907838866522">Pripojili ste sa k vzdialenému zariadeniu. Ak chcete otvoriť ponuku, klepnite na obrazovku štyrmi prstami.</translation>
 <translation id="9126115402994542723">Pri pripojení k tomuto hostiteľovi z tohto zariadenia nepožadovať znova kód PIN.</translation>
 <translation id="916856682307586697">Spustenie predvolenej relácie XSession</translation>
-<translation id="9187628920394877737">Povolenie nahrávania obrazovky službe <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Neplatná konfigurácia hostiteľa</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">Autori prehliadača Chromium</translation>

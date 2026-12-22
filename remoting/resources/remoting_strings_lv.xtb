@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="lv">
 <translation id="1002108253973310084">Tika konstatēta nesaderīga protokola versija. Lūdzu, pārbaudiet, vai abos datoros ir instalēta programmatūras jaunākā versija, un mēģiniet vēlreiz.</translation>
-<translation id="1008557486741366299">Vēlāk</translation>
 <translation id="1201402288615127009">Tālāk</translation>
 <translation id="1297009705180977556">Kļūda, veidojot savienojumu ar “<ph name="HOSTNAME" />”</translation>
 <translation id="1450760146488584666">Pieprasītais objekts nepastāv.</translation>
@@ -28,7 +27,6 @@ Ja kastīte “<ph name="SERVICE_SCRIPT_NAME" />” jau ir atzīmēta, noņemiet
 <translation id="2329392777730037872">Neizdevās atvērt vietni <ph name="URL" /> klientā</translation>
 <translation id="2359808026110333948">Turpināt</translation>
 <translation id="2366718077645204424">Nevar sasniegt saimniekdatoru. Iespējamais iemesls var būt tīkla konfigurācija, kuru izmantojat.</translation>
-<translation id="2504109125669302160">“Pieejamības” atļaujas piešķiršana pakalpojumam <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Izveidots savienojums ar “<ph name="HOSTNAME" />”</translation>
 <translation id="2540992418118313681">Vai vēlaties koplietot šo datoru ar citu lietotāju, lai viņš varētu skatīt un pārvaldīt tajā esošo saturu?</translation>
 <translation id="2579271889603567289">Saimniekdators avarēja, vai neizdevās to palaist.</translation>
@@ -192,7 +190,6 @@ Ja izvēles rūtiņa “<ph name="SERVICE_SCRIPT_NAME" />” jau ir atzīmēta, 
 <translation id="9111855907838866522">Ir izveidots savienojums ar jūsu attālo ierīci. Lai atvērtu izvēlni, pieskarieties pie ekrāna ar četriem pirkstiem.</translation>
 <translation id="9126115402994542723">Nepieprasīt PIN kodu vēlreiz, kad no šīs ierīces izveidoju savienojumu ar šo saimniekdatoru.</translation>
 <translation id="916856682307586697">Uzsākt noklusējuma XSession</translation>
-<translation id="9187628920394877737">Izsniegt “Ekrāna ierakstīšanas” atļauju pakalpojumam <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Saimniekdatora konfigurācija nav derīga.</translation>
 <translation id="981121421437150478">Bezsaistē</translation>
 <translation id="985602178874221306">Chromium autori</translation>

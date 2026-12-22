@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="lo">
 <translation id="1002108253973310084">ກວດພົບລຸ້ນໂປ​ຣ​ໂຕ​ໂຄ​ລທີ່ບໍ່ເຂົ້າກັນໄດ້ແລ້ວ. ກະລຸນາເບິ່ງໃຫ້ແນ່ໃຈວ່າ ທ່ານມີ​ຊອບ​ແວຣລຸ້ນຫຼ້າສຸດຕິດ​ຕັ້ງຢູ່ໃນຄອມພິວເຕີທັງສອງແລ້ວ ແລະລອງໃໝ່ອີກ.</translation>
-<translation id="1008557486741366299">ບໍ່ແມ່ນດຽວນີ້</translation>
 <translation id="1201402288615127009">ຕໍ່ໄປ</translation>
 <translation id="1297009705180977556">ເກີດຜິດພາດໃນການເຊື່ອມຕໍ່ກັບ <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">ບໍ່​ມີ​ວັດ​ຖຸ​ທີ່ຮ້ອງ​ຂໍ​ເອົາ.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">ເປີດ <ph name="URL" /> ຢູ່ລູກຂ່າຍບໍ່ສຳເລັດ.</translation>
 <translation id="2359808026110333948">ສືບຕໍ່</translation>
 <translation id="2366718077645204424">ບໍ່ສາມາດເຂົ້າຫາແມ່ຂ່າຍໄດ້. ອັນນີ້ອາດຈະເນື່ອງຈາກການປັບຕັ້ງຄ່າເຄືອຂ່າຍທີ່ທ່ານກໍາລັງໃຊ້.</translation>
-<translation id="2504109125669302160">ໃຫ້ການອະນຸຍາດ 'ການຊ່ວຍເຂົ້າເຖິງ' ແກ່ <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">ເຊື່ອມຕໍ່ກັບ <ph name="HOSTNAME" /> ແລ້ວ</translation>
 <translation id="2540992418118313681">ທ່ານ​ຢາກ​ຈະ​ແບ່ງ​ປັນ​ຄອມ​ພິວ​ເຕີ​ນີ້ ເພື່ອ​ໃຫ້​ຜູ້​ໃຊ້​ຄົນ​ອື່ນ​ເຫັນ ແລະ​ຄວບ​ຄຸມ​ບໍ?</translation>
 <translation id="2579271889603567289">ໂຮ​ສຂັດຂ້ອງ ຫຼື ເລີ່ມບໍ່ສຳເລັດ.</translation>
@@ -193,7 +191,6 @@ Desktop</translation>
 <translation id="9111855907838866522">ພວກເຮົາເຊື່ອມຕໍ່ກັບອຸປະກອນທາງໄກຂອງທ່ານ. ເພື່ອເປີດເມນູ, ກະລຸນາແຕະໜ້າຈໍດ້ວຍສີ່ນິ້ວມື.</translation>
 <translation id="9126115402994542723">ຢ່າຖາມຫາ PIN ອີກ ເມື່ອເຊື່ອມຕໍ່ກັບແມ່ຂ່າຍນີ້ຈາກອຸປະກອນນີ້.</translation>
 <translation id="916856682307586697">ເປີດໃຊ້ XSession ເລີ່ມຕົ້ນ</translation>
-<translation id="9187628920394877737">ໃຫ້ການອະນຸຍາດ 'ການບັນທຶກໜ້າຈໍ' ແກ່ <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">ການ​ກຳ​ນົດ​ຄ່າ​ແມ່​ຂ່າຍ​ໃຊ້​ບໍ່​ໄດ້.</translation>
 <translation id="981121421437150478">ອອຟລາຍນ໌</translation>
 <translation id="985602178874221306">ຜູ້ຂຽນ Chromium</translation>

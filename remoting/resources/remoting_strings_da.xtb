@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="da">
 <translation id="1002108253973310084">Der er registreret en inkompatibel version af protokollen. Kontrollér, at du har den nyeste version af softwaren installeret på begge computere, og prøv igen.</translation>
-<translation id="1008557486741366299">Ikke nu</translation>
 <translation id="1201402288615127009">Næste</translation>
 <translation id="1297009705180977556">Der opstod en fejl under forsøget på at oprette forbindelse til <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Det ønskede objekt findes ikke.</translation>
@@ -28,7 +27,6 @@ Hvis "<ph name="SERVICE_SCRIPT_NAME" />" allerede er markeret, skal du fjerne ma
 <translation id="2329392777730037872"><ph name="URL" /> kunne ikke åbnes i klienten.</translation>
 <translation id="2359808026110333948">Fortsæt</translation>
 <translation id="2366718077645204424">Værten kunne ikke nås. Dette skyldes sandsynligvis konfigurationen af det netværk, du bruger.</translation>
-<translation id="2504109125669302160">Giv tilladelsen "Tilgængelighed" til <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Der er oprettet forbindelse til <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Vil du dele denne computer, så en anden bruger kan se og styre den?</translation>
 <translation id="2579271889603567289">Hosten gik ned eller kunne ikke starte.</translation>
@@ -192,7 +190,6 @@ Hvis "<ph name="SERVICE_SCRIPT_NAME" />" allerede er markeret, skal du fjerne ma
 <translation id="9111855907838866522">Du har forbindelse til din fjernenhed. Åbn menuen ved at trykke på skærmen med fire fingre.</translation>
 <translation id="9126115402994542723">Bed ikke om en pinkode igen, når der oprettes forbindelse til denne host fra denne enhed.</translation>
 <translation id="916856682307586697">Start XSessions standardsession</translation>
-<translation id="9187628920394877737">Giv <ph name="PRODUCT_NAME" /> tilladelsen "Skærmoptagelse"</translation>
 <translation id="9213184081240281106">Ugyldig hostkonfiguration.</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">Forfatterne til Chromium</translation>

@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ko">
 <translation id="1002108253973310084">호환되지 않는 프로토콜 버전이 감지되었습니다. 양쪽 컴퓨터 모두에서 소프트웨어가 최신 버전인지 확인한 뒤 다시 시도해 주세요.</translation>
-<translation id="1008557486741366299">나중에 하기</translation>
 <translation id="1201402288615127009">다음</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" /> 연결 중 오류가 발생했습니다</translation>
 <translation id="1450760146488584666">요청한 개체가 없습니다.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">클라이언트 기기에서 <ph name="URL" /> 페이지를 열지 못했습니다.</translation>
 <translation id="2359808026110333948">계속</translation>
 <translation id="2366718077645204424">호스트에 연결할 수 없습니다. 사용 중인 네트워크의 구성 때문일 수 있습니다.</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" />에 '접근성' 권한 부여</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" />에 연결되었습니다</translation>
 <translation id="2540992418118313681">이 컴퓨터를 다른 사용자가 보고 제어하도록 공유하시겠습니까?</translation>
 <translation id="2579271889603567289">호스트가 다운되었거나 시작되지 못했습니다.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">원격 기기에 연결되었습니다. 메뉴를 열려면 네 손가락으로 화면을 탭하세요.</translation>
 <translation id="9126115402994542723">이 기기에서 이 호스트로 연결할 때 PIN을 다시 요청하지 않습니다.</translation>
 <translation id="916856682307586697">기본 XSession 실행</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" />에 '화면 녹화' 권한 부여</translation>
 <translation id="9213184081240281106">호스트 구성이 잘못되었습니다.</translation>
 <translation id="981121421437150478">오프라인</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

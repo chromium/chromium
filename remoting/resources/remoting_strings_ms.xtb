@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ms">
 <translation id="1002108253973310084">Versi protokol yang tidak serasi telah dikesan. Sila pastikan bahawa anda telah memasang versi terkini perisian pada kedua-dua komputer dan cuba lagi.</translation>
-<translation id="1008557486741366299">Bukan Sekarang</translation>
 <translation id="1201402288615127009">Seterusnya</translation>
 <translation id="1297009705180977556">Ralat menyambung ke <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Objek yang diminta tidak wujud.</translation>
@@ -28,7 +27,6 @@ Jika '<ph name="SERVICE_SCRIPT_NAME" />' telah pun ditandai, nyahtandai dan tand
 <translation id="2329392777730037872">Gagal membuka <ph name="URL" /> pada klien.</translation>
 <translation id="2359808026110333948">Teruskan</translation>
 <translation id="2366718077645204424">Tidak dapat mencapai hos. Hal ini mungkin disebabkan oleh konfigurasi rangkaian yang anda gunakan.</translation>
-<translation id="2504109125669302160">Berikan kebenaran 'Kebolehaksesan' kepada <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Disambungkan ke <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Adakah anda ingin berkongsi komputer ini untuk dilihat dan dikawal oleh pengguna lain?</translation>
 <translation id="2579271889603567289">Hos mengalami ranap sistem atau gagal bermula.</translation>
@@ -192,7 +190,6 @@ Jika '<ph name="SERVICE_SCRIPT_NAME" />' telah pun ditandai, nyahtandai dan tand
 <translation id="9111855907838866522">Anda dihubungkan ke peranti jauh anda. Untuk membuka menu, sila ketik skrin menggunakan empat jari.</translation>
 <translation id="9126115402994542723">Jangan meminta PIN lagi apabila bersambung ke hos ini dari peranti ini.</translation>
 <translation id="916856682307586697">Lancarkan XSession lalai</translation>
-<translation id="9187628920394877737">Berikan kebenaran 'Perakaman Skrin' kepada <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Konfigurasi hos tidak sah.</translation>
 <translation id="981121421437150478">Luar talian</translation>
 <translation id="985602178874221306">Pengarang Chromium</translation>

@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="zh-TW">
 <translation id="1002108253973310084">偵測到不相容的通訊協定版本。請確認兩台電腦都安裝了最新版本的軟體，然後再試一次。</translation>
-<translation id="1008557486741366299">現在不要</translation>
 <translation id="1201402288615127009">繼續</translation>
 <translation id="1297009705180977556">連線至「<ph name="HOSTNAME" />」時發生錯誤</translation>
 <translation id="1450760146488584666">要求的物件不存在。</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">無法在用戶端上開啟 <ph name="URL" />。</translation>
 <translation id="2359808026110333948">繼續</translation>
 <translation id="2366718077645204424">無法連線到主機，原因可能與你使用的網路設定有關。</translation>
-<translation id="2504109125669302160">將「無障礙功能」權限授予 <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">已連線至「<ph name="HOSTNAME" />」</translation>
 <translation id="2540992418118313681">您要與其他使用者分享這台電腦的瀏覽及控制權限嗎？</translation>
 <translation id="2579271889603567289">主機當機或無法啟動。</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">你已連上遠端裝置，使用四指輕觸螢幕即可開啟選單。</translation>
 <translation id="9126115402994542723">此裝置連線至這個主機時，不必再次詢問 PIN。</translation>
 <translation id="916856682307586697">啟動預設的 XSession</translation>
-<translation id="9187628920394877737">將「螢幕畫面錄製」權限授予 <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">主機設定無效。</translation>
 <translation id="981121421437150478">離線</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

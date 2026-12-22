@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="hu">
 <translation id="1002108253973310084">A rendszer nem kompatibilis protokollverziót észlelt. Győződjön meg róla, hogy a szoftver legfrissebb verziója van telepítve mindkét számítógépen, majd próbálja újra.</translation>
-<translation id="1008557486741366299">Ne most</translation>
 <translation id="1201402288615127009">Tovább</translation>
 <translation id="1297009705180977556">Hiba a következőhöz való csatlakozáskor: <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">A kért objektum nem létezik.</translation>
@@ -28,7 +27,6 @@ Ha már be van jelölve az „<ph name="SERVICE_SCRIPT_NAME" />” melletti nég
 <translation id="2329392777730037872">Nem sikerült megnyitni a következő URL-t az ügyfélnél: <ph name="URL" />.</translation>
 <translation id="2359808026110333948">Tovább</translation>
 <translation id="2366718077645204424">A gazdagép nem érhető el. Ez valószínűleg az Ön által használt hálózat konfigurációja miatt van.</translation>
-<translation id="2504109125669302160">Az „Accessibility” (Kisegítő lehetőségek) engedély megadása a következőnek: <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Csatlakozva a következőhöz: <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Meg szeretné osztani a számítógép megtekintését és vezérlését egy másik felhasználóval?</translation>
 <translation id="2579271889603567289">A gazdagép rendszere összeomlott vagy nem tudott elindulni.</translation>
@@ -192,7 +190,6 @@ Ha már be van jelölve a(z) „<ph name="SERVICE_SCRIPT_NAME" />” melletti n�
 <translation id="9111855907838866522">Csatlakozott a távoli eszközhöz. A menü megnyitásához koppintson négy ujjal a képernyőre.</translation>
 <translation id="9126115402994542723">Ne kérje újra a PIN kódot, amikor erről az eszközről csatlakozom a szerverhez.</translation>
 <translation id="916856682307586697">Az alapértelmezett XSession indítása</translation>
-<translation id="9187628920394877737">A „Screen Recording” (Képernyőrögzítés) engedély megadása a következőnek: <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">A gazdagép beállítása érvénytelen.</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">A Chromium szerzői</translation>

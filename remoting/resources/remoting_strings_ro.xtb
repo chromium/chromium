@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ro">
 <translation id="1002108253973310084">A fost detectată o versiune de protocol incompatibilă. Asigură-te că ai cea mai recentă versiune de software pe ambele computere și încearcă din nou.</translation>
-<translation id="1008557486741366299">Nu acum</translation>
 <translation id="1201402288615127009">Înainte</translation>
 <translation id="1297009705180977556">Eroare la conectarea la <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Obiectul solicitat nu există.</translation>
@@ -28,7 +27,6 @@ Dacă opțiunea „<ph name="SERVICE_SCRIPT_NAME" />” este deja bifată, debif
 <translation id="2329392777730037872">Nu s-a putut deschide <ph name="URL" /> pe client.</translation>
 <translation id="2359808026110333948">Continuă</translation>
 <translation id="2366718077645204424">Gazda nu poate fi accesată. Acest lucru este cauzat, probabil, de configurația rețelei pe care o utilizați.</translation>
-<translation id="2504109125669302160">Acordă permisiunea „Accesibilitate” pentru <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Conectat la <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Dorești să permiți accesul la acest computer altui utilizator, pentru ca acesta să îl poată vedea și controla?</translation>
 <translation id="2579271889603567289">Gazda s-a blocat sau nu a pornit.</translation>
@@ -192,7 +190,6 @@ Dacă opțiunea „<ph name="SERVICE_SCRIPT_NAME" />” este deja bifată, debif
 <translation id="9111855907838866522">Te-ai conectat la dispozitivul la distanță. Pentru a deschide meniul, atinge ecranul cu patru degete.</translation>
 <translation id="9126115402994542723">Nu mai solicita un cod PIN când mă conectez la această gazdă de pe acest dispozitiv.</translation>
 <translation id="916856682307586697">Lansează sesiunea XSession prestabilită</translation>
-<translation id="9187628920394877737">Acordă permisiunea „Înregistrarea ecranului” pentru <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Configurație nevalidă a gazdei.</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

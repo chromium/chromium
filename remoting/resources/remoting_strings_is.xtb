@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="is">
 <translation id="1002108253973310084">Ósamhæf útgáfa samskiptareglu fannst. Gakktu úr skugga um að nýjustu útgáfur af hugbúnaðinum séu uppsettar í báðum tölvum og reyndu aftur.</translation>
-<translation id="1008557486741366299">Ekki núna</translation>
 <translation id="1201402288615127009">Áfram</translation>
 <translation id="1297009705180977556">Villa við að tengjast við <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Umbeðinn hlutur er ekki til.</translation>
@@ -28,7 +27,6 @@ Ef þegar er hakað við „<ph name="SERVICE_SCRIPT_NAME" />“ skaltu fjarlæg
 <translation id="2329392777730037872">Ekki tókst að opna <ph name="URL" /> í biðlaranum.</translation>
 <translation id="2359808026110333948">Halda áfram</translation>
 <translation id="2366718077645204424">Ekki næst í hýsilinn. Þetta er líklega vegna grunnstillingar á netkerfinu sem þú notar.</translation>
-<translation id="2504109125669302160">Veittu <ph name="PRODUCT_NAME" /> heimildina „Aðgengi“</translation>
 <translation id="2509394361235492552">Tengt við <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Viltu deila þessari tölvu þannig að annar notandi hafi aðgang og stjórn á henni?</translation>
 <translation id="2579271889603567289">Hýsill hrundi eða ekki tókst að ræsa hann.</translation>
@@ -192,7 +190,6 @@ Ef þegar er merkt í „<ph name="SERVICE_SCRIPT_NAME" />“ skaltu fjarlægja 
 <translation id="9111855907838866522">Þú ert tengd(ur) við fjartengda tækið. Ýttu á skjáinn með fjórum fingrum til að opna valmyndina.</translation>
 <translation id="9126115402994542723">Ekki biðja aftur um PIN-númer þegar tengst er við þennan þjón úr þessu tæki.</translation>
 <translation id="916856682307586697">Ræsa sjálfgefið XSession</translation>
-<translation id="9187628920394877737">Veittu <ph name="PRODUCT_NAME" /> heimildina „Skjáupptaka“</translation>
 <translation id="9213184081240281106">Ógild grunnstilling hýsils.</translation>
 <translation id="981121421437150478">Ónettengt</translation>
 <translation id="985602178874221306">Höfundar Chromium</translation>

@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="si">
 <translation id="1002108253973310084">ප්‍රොටෝකෝලයේ නොගැළපෙන අනුවාදයක් අනාවරණය කර ගන්නා ලදි. කරුණාකර පරිගණක දෙකෙහිම මෘදුකාංගයේ නවතම අනුවාද ඇති බවට තහවුරු කර ගෙන නැවත උත්සාහ කරන්න.</translation>
-<translation id="1008557486741366299">දැන් නොවේ</translation>
 <translation id="1201402288615127009">ඊළඟ</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" /> වෙත සබැඳීමේ දෝෂයකි</translation>
 <translation id="1450760146488584666">ඉල්ලා සිටි වස්තුව නොපවති.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">සේවාලාභියා මත <ph name="URL" /> විවෘත කිරීම අසාර්ථක විය.</translation>
 <translation id="2359808026110333948">කරගෙන යන්න</translation>
 <translation id="2366718077645204424">අනුග්‍රාහක වෙත ළඟා විය නොහැකි විය. මීට හේතු විය හැක්කේ ඔබ භාවිතා කරන ජාලයේ වින්‍යාසකරණය වේ.</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" /> ට 'ප්‍රවේශ්‍යතා' අවසර දෙන්න</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" /> වෙත සම්බන්ධ විය</translation>
 <translation id="2540992418118313681">මෙම පරිගණකය බැලීමට හා පාලනයට වෙනත් පරිශීලකයකු හා බෙදාගැනීමට කැමතිද?</translation>
 <translation id="2579271889603567289">සත්කාරක බිඳ වැටුණි හෝ ඇරඹීමට අසමත් විය.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">ඔබ ඔබේ දුරස්ථ උපාංගයට සම්බන්ධ වී ඇත. මෙනුව විවෘත කිරීම සඳහා, ඇඟිලි හතරකින් තිරය තට්ටු කරන්න.</translation>
 <translation id="9126115402994542723">මෙම ධාරකය සඳහා මෙම උපාංගය සබඳ වීමේදී මින්පසු PIN අංකය නොවිමසන්න.</translation>
 <translation id="916856682307586697">පෙරනිමි XSession දියත් කරන්න</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" /> හට 'තිර පටිගත කිරීමේ' අවසර දෙන්න</translation>
 <translation id="9213184081240281106">අවලංගු සත්කාරක වින්‍යාසකරණය.</translation>
 <translation id="981121421437150478">ඕෆ්ලයින්</translation>
 <translation id="985602178874221306">Chromium කර්තෘවරුන්</translation>

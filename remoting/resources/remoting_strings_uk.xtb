@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="uk">
 <translation id="1002108253973310084">Виявлено несумісну версію протоколу. Переконайтеся, що на обох комп’ютерах установлено найновішу версію програмного забезпечення, і повторіть спробу.</translation>
-<translation id="1008557486741366299">Не зараз</translation>
 <translation id="1201402288615127009">Далі</translation>
 <translation id="1297009705180977556">Не вдалося з’єднатися з хостом <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Такого об’єкта немає.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">Не вдалося відкрити сторінку <ph name="URL" /> на пристрої клієнта.</translation>
 <translation id="2359808026110333948">Продовжити</translation>
 <translation id="2366718077645204424">Не вдається зв’язатися з хостом. Можливо, це пов’язано з конфігурацією мережі, яку ви використовуєте.</translation>
-<translation id="2504109125669302160">Надайте сервісу <ph name="PRODUCT_NAME" /> доступ до спеціальних можливостей</translation>
 <translation id="2509394361235492552">З’єднано з хостом <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Дозволити цьому користувачеві бачити цей комп’ютер і керувати ним?</translation>
 <translation id="2579271889603567289">Хост не запустився або аварійно завершив роботу.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">Ви підключені до віддаленого пристрою. Щоб відкрити меню, торкніться екрана чотирма пальцями.</translation>
 <translation id="9126115402994542723">Не запитувати PIN-код знову під час під’єднання до цього хосту з цього пристрою.</translation>
 <translation id="916856682307586697">Запустити сеанс XSession за умовчанням</translation>
-<translation id="9187628920394877737">Надайте сервісу <ph name="PRODUCT_NAME" /> дозвіл на запис екрана</translation>
 <translation id="9213184081240281106">Недійсна конфігурація хосту.</translation>
 <translation id="981121421437150478">Офлайн</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

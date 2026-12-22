@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="az">
 <translation id="1002108253973310084">Uyğun gəlməyən protokol versiyası aşkarlanmışdı. Hər iki kompüterdə quraşdırılmış proqram təminatının ən son versiyasına malik olduğunuza əmin olun.</translation>
-<translation id="1008557486741366299">İndi yox</translation>
 <translation id="1201402288615127009">Növbəti</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" /> hostuna qoşularkən xəta baş verdi</translation>
 <translation id="1450760146488584666">Tələb olunan obyekt yoxdur.</translation>
@@ -28,7 +27,6 @@ Bu icazəni vermək üçün aşağıda "<ph name="BUTTON_NAME" />" düyməsinə 
 <translation id="2329392777730037872"><ph name="URL" /> keçidini müştəri cihazında açmaq alınmadı</translation>
 <translation id="2359808026110333948">Davam edin</translation>
 <translation id="2366718077645204424">Hosta çatmaq olmur. İşlətdiyiniz şəbəkənin sazlanmasına görə ola bilər.</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" /> üçün "Giriş" icazəsi verin</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" /> hostuna qoşuldu</translation>
 <translation id="2540992418118313681">Bu komputeri digər istifadəçi ilə paylaşmaq istəyirsiniz ki, o da görsün və kontrol etsin?</translation>
 <translation id="2579271889603567289">Hostda qəza oldu və ya başlaya bilmədi.</translation>
@@ -192,7 +190,6 @@ Bu icazəni vermək üçün aşağıda "<ph name="BUTTON_NAME" />" düyməsinə 
 <translation id="9111855907838866522">Uzaqdan idarə edilən cihaza qoşulmusunuz. Menyunu açmaq üçün 4 barmağınıza ekrana toxunun.</translation>
 <translation id="9126115402994542723">Bu cihazdan bu hosta qoşulan zaman PIN istənilməsin.</translation>
 <translation id="916856682307586697">Defolt XSession'ı başladın</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" /> üçün "Ekran Yazma" icazəsi verin</translation>
 <translation id="9213184081240281106">Etibarsız host sazlaması.</translation>
 <translation id="981121421437150478">Oflayn</translation>
 <translation id="985602178874221306">Chromium Müəllifləri</translation>

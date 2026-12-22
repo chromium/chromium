@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="no">
 <translation id="1002108253973310084">Det ble oppdaget en ikke-kompatibel protokollversjon. Kontroller at du har nyeste programvareversjon installert på begge datamaskinene, og prøv igjen.</translation>
-<translation id="1008557486741366299">Ikke nå</translation>
 <translation id="1201402288615127009">Neste</translation>
 <translation id="1297009705180977556">Det oppsto en feil ved tilkobling til <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Det forespurte elementet finnes ikke.</translation>
@@ -28,7 +27,6 @@ Hvis det allerede er merket av for «<ph name="SERVICE_SCRIPT_NAME" />», fjerne
 <translation id="2329392777730037872">Kunne ikke åpne <ph name="URL" /> på klienten.</translation>
 <translation id="2359808026110333948">Fortsett</translation>
 <translation id="2366718077645204424">Kunne ikke nå verten. Dette er sannsynligvis på grunn av innstillingene for nettverket du bruker.</translation>
-<translation id="2504109125669302160">Gi «Tilgjengelighet»-tillatelsen til <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Koblet til <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Har du lyst til å dele denne datamaskinen slik at en annen bruker kan se og kontrollere den?</translation>
 <translation id="2579271889603567289">Verten krasjet eller kunne ikke starte.</translation>
@@ -192,7 +190,6 @@ Hvis det allerede er merket av for «<ph name="SERVICE_SCRIPT_NAME" />», fjerne
 <translation id="9111855907838866522">Du er koblet til den eksterne enheten. For å åpne menyen, trykk på skjermen med fire fingre.</translation>
 <translation id="9126115402994542723">Ikke be om PIN-kode igjen når du kobler til denne verten fra denne enheten.</translation>
 <translation id="916856682307586697">Start standard XSession</translation>
-<translation id="9187628920394877737">Gi «Skjermopptak»-tillatelsen til <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Ugyldig vertskonfigurasjon.</translation>
 <translation id="981121421437150478">Uten nett</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

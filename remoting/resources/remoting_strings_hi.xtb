@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="hi">
 <translation id="1002108253973310084">असंगत प्रोटोकॉल वर्शन का पता लगा था. कृपया सुनिश्‍चित करें कि आपके पास दोनों कंप्‍यूटरों पर सॉफ़्टवेयर का नवीनतम वर्शन इंस्‍टॉल किया हुआ है और फिर से प्रयास करें.</translation>
-<translation id="1008557486741366299">अभी नहीं</translation>
 <translation id="1201402288615127009">अगला</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" /> से कनेक्ट करने में गड़बड़ी</translation>
 <translation id="1450760146488584666">अनुरोधित ऑब्‍जेक्‍ट मौजूद नहीं है.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">क्लाइंट के डिवाइस पर <ph name="URL" /> नहीं खोला जा सका.</translation>
 <translation id="2359808026110333948">जारी रखें</translation>
 <translation id="2366718077645204424">होस्‍ट तक पहुंचने में असमर्थ. यह संभवत:   उपयोग किए जाने वाले नेटवर्क के कॉन्फ़िगरेशन के कारण है.</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" /> को 'सुलभता' अनुमति दें</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" /> से कनेक्‍ट है</translation>
 <translation id="2540992418118313681">क्या आप इस कंप्यूटर को किसी दूसरे उपयोगकर्ता से शेयर करना चाहते हैं ताकि वह इसे देख और नियंत्रित कर सके?</translation>
 <translation id="2579271889603567289">होस्ट बंद हो गया या चालू नहीं हो पाया.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">आप कहीं और मौजूद अपने डिवाइस से जुड़े हुए हैं. मेन्यू खोलने के लिए, कृपया स्क्रीन पर चार अंगुलियों से टैप करें.</translation>
 <translation id="9126115402994542723">इस डिवाइस से इस होस्ट को कनेक्ट करते समय दोबारा पिन न मांगें.</translation>
 <translation id="916856682307586697">डिफ़ॉल्ट XSession को लॉन्च करें</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" /> को स्क्रीन रिकॉर्डिंग की अनुमति दें</translation>
 <translation id="9213184081240281106">अमान्‍य होस्‍ट कॉन्‍फ़िगरेशन.</translation>
 <translation id="981121421437150478">ऑफ़लाइन</translation>
 <translation id="985602178874221306">क्रोमियम लेखक</translation>

@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="gu">
 <translation id="1002108253973310084">અસંગત પ્રોટોકોલ વર્ઝન મળ્યું હતું. કૃપા કરીને ખાતરી કરો કે તમારી પાસે બંને કમ્પ્યુટર પર સૉફ્ટવેરનું નવીનતમ વર્ઝન ઇન્સ્ટૉલ કરેલ છે અને ફરી પ્રયાસ કરો.</translation>
-<translation id="1008557486741366299">હમણાં નહીં</translation>
 <translation id="1201402288615127009">આગલું</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" /> સાથે કનેક્ટ કરવામાં ભૂલ</translation>
 <translation id="1450760146488584666">વિનંતિ કરેલો ઑબ્જેક્ટ અસ્તિત્વમાં નથી.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">ગ્રાહકના ડિવાઇસ પર <ph name="URL" /> ખોલવામાં નિષ્ફળ રહ્યાં.</translation>
 <translation id="2359808026110333948">આગળ વધો</translation>
 <translation id="2366718077645204424">હોસ્ટ સુધી પહોંચવામાં અક્ષમ. આ કદાચ તમે ઉપયોગ કરી રહ્યાં છો એ નેટવર્કની ગોઠવણીનાં કારણે છે.</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" />ને 'ઍક્સેસિબિલિટી'ની પરવાનગી આપો</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" /> સાથે કનેક્ટ કર્યું</translation>
 <translation id="2540992418118313681">શું તમે આ કમ્પ્યુટર બીજા વપરાશકર્તા માટે જોવા અને નિયંત્રિત કરવા માટે શેર કરવા માંગો છો?</translation>
 <translation id="2579271889603567289">હોસ્ટ ક્રૅશ થયું અથવા શરૂ કરવામાં નિષ્ફળ થયું.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">તમે તમારા રિમોટ ઉપકરણ સાથે કનેક્ટ થયેલા છો. મેનૂ ખોલવા માટે, કૃપા કરીને ચાર આંગળીઓ વડે સ્ક્રીન પર ટૅપ કરો.</translation>
 <translation id="9126115402994542723">આ ઉપકરણથી આ હોસ્ટ સાથે કનેક્ટ કરતી વખતે ફરીથી PIN માટે પૂછશો નહીં.</translation>
 <translation id="916856682307586697">ડિફૉલ્ટ XSessionને લૉન્ચ કરો</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" />ને 'સ્ક્રીન રેકોર્ડિંગ'ની પરવાનગી આપો</translation>
 <translation id="9213184081240281106">અમાન્ય હોસ્ટ ગોઠવણી.</translation>
 <translation id="981121421437150478">ઑફલાઇન</translation>
 <translation id="985602178874221306">Chromium લેખકો</translation>

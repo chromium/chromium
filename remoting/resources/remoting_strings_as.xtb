@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="as">
 <translation id="1002108253973310084">কোনো অমিল প্ৰ'ট'কলৰ সংস্কৰণ চিনাক্ত কৰা হৈছিল। অনুগ্ৰহ কৰি নিশ্চিত কৰক যে আপোনাৰ দুয়োটা কম্পিউটাৰতে ছফৱেৰটোৰ শেহতীয়া সংস্কৰণ ইনষ্টল কৰা আছে আৰু আকৌ চেষ্টা কৰক।</translation>
-<translation id="1008557486741366299">এতিয়া নহয়</translation>
 <translation id="1201402288615127009">পৰৱৰ্তী</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" />লৈ সংযোগ কৰাত কিবা আসোঁৱাহ হৈছে</translation>
 <translation id="1450760146488584666">আপুনি অনুৰোধ কৰা বস্তুটো নাই।</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">ক্লায়েণ্টৰ ডিভাইচটোত <ph name="URL" /> খুলিব পৰা নগ’ল।</translation>
 <translation id="2359808026110333948">অব্যাহত ৰাখক</translation>
 <translation id="2366718077645204424">হ‘ষ্টৰ সৈতে সংযোগ কৰিব পৰা নগ‘ল। এইটো সম্ভৱতঃ আপুনি ব্যৱহাৰ কৰি থকা নেটৱৰ্কটোৰ কনফিগাৰেশ্বনৰ কাৰণে হৈছে।</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" />ক সাধ্য সুবিধাসমূহৰ অনুমতি দিয়ক</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" />ৰ সৈতে সংযোজিত</translation>
 <translation id="2540992418118313681">আপুনি এই কম্পিউটাৰটো আন ব্যৱহাৰকাৰীয়ে ব্যৱহাৰ কৰিবলৈ বা চাবলৈ শ্বেয়াৰ কৰিবনে?</translation>
 <translation id="2579271889603567289">হ’ষ্ট ক্ৰেশ্ব হৈছে বা আৰম্ভ কৰাত বিফল হৈছে।</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">আপুনি নিজৰ ৰিম’ট ডিভাইচৰ সৈতে সংযোজিত হৈ আছে। মেনু খুলিবলৈ স্ক্ৰীনত চাৰিটা আঙুলিৰে টিপক।</translation>
 <translation id="9126115402994542723">এই ডিভাইচটোৰ পৰা এই হ'ষ্টটোৰ সৈতে সংযোগ কৰোঁতে পুনৰ পিন নিবিচাৰিব।</translation>
 <translation id="916856682307586697">ডিফ’ল্ট XSessionটো লঞ্চ কৰক</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" />ক 'স্ক্রীণ ৰেকৰ্ডিঙ'ৰ অনুমতি দিয়ক</translation>
 <translation id="9213184081240281106">অমান্য হ’ষ্টৰ কনফিগাৰেশ্বন৷</translation>
 <translation id="981121421437150478">অফলাইন</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

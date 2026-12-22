@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="cy">
 <translation id="1002108253973310084">Canfuwyd fersiwn protocol anghydnaws. Gwnewch yn siŵr bod gennych fersiwn diweddaraf y feddalwedd wedi'i osod ar y ddau gyfrifiadur a rhowch gynnig arall arni.</translation>
-<translation id="1008557486741366299">Nid Nawr</translation>
 <translation id="1201402288615127009">Nesaf</translation>
 <translation id="1297009705180977556">Bu gwall wrth gysylltu â <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Nid yw'r gwrthrych y gofynnwyd amdano yn bodoli.</translation>
@@ -28,7 +27,6 @@ Os yw '<ph name="SERVICE_SCRIPT_NAME" />' eisoes wedi'i dicio, dad-diciwch ef a 
 <translation id="2329392777730037872">Nid oedd modd agor <ph name="URL" /> ar y cleient.</translation>
 <translation id="2359808026110333948">Parhau</translation>
 <translation id="2366718077645204424">Methu â chyrraedd y gwesteiwr. Mae'n debyg bod hyn oherwydd ffurfweddiad y rhwydwaith rydych yn ei ddefnyddio.</translation>
-<translation id="2504109125669302160">Rhoi caniatâd 'Hygyrchedd' i <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Wedi cysylltu â <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Hoffech chi rannu'r cyfrifiadur hwn er mwyn i ddefnyddiwr arall ei weld a'i reoli?</translation>
 <translation id="2579271889603567289">Gwnaeth y gwesteiwr dorri neu fethu â dechrau.</translation>
@@ -192,7 +190,6 @@ Os yw '<ph name="SERVICE_SCRIPT_NAME" />' eisoes wedi'i dicio, dad-diciwch ef a 
 <translation id="9111855907838866522">Rydych wedi'ch cysylltu â'ch dyfais o bell. I agor y ddewislen, tapiwch y sgrîn gyda phedwar bys.</translation>
 <translation id="9126115402994542723">Peidio â gofyn am PIN eto wrth gysylltu â'r gwesteiwr hwn o'r ddyfais hon.</translation>
 <translation id="916856682307586697">Lansio'r XSession diofyn</translation>
-<translation id="9187628920394877737">Rhoi caniatâd 'Recordio'r Sgrîn' i <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Ffurfweddiad gwesteiwr annilys.</translation>
 <translation id="981121421437150478">All-lein</translation>
 <translation id="985602178874221306">Awduron Chromium</translation>

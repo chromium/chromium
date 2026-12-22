@@ -92,7 +92,6 @@
 <translation id="1084824384139382525">લિંક સર&amp;નામાંની કૉપિ કરો</translation>
 <translation id="1085064499066015002">હંમેશાં બધી સાઇટ માટે પરવાનગી આપો</translation>
 <translation id="1085340215550339505">સમયસર પાસવર્ડ બદલવાના સૂચનો આપવા માટે, તમે મુલાકાત લો છો તે પેજના કન્ટેન્ટ અને URLs પર ક્લાઉડમાં ખાનગી સ્પેસમાં પ્રક્રિયા થઈ શકે છે</translation>
-<translation id="1085558727130096638"><ph name="OWNER_FIRST_NAME" /> અને અન્ય <ph name="NUM_OTHER_MEMBERS" /> વ્યક્તિ સાથે ટૅબના ગ્રૂપમાં જોડાઓ</translation>
 <translation id="1086486568852410168">Google Lens વડે શોધો</translation>
 <translation id="1090126737595388931">કોઈપણ બૅકગ્રાઉન્ડ ઍપ ચાલી રહી નથી</translation>
 <translation id="109038914521989341">કૃપા કરીને આ ડેટા કૉપિ કરવાનું કારણ દાખલ કરો:</translation>
@@ -145,7 +144,6 @@
 <translation id="1137673463384776352"><ph name="APP" />માં લિંક ખોલો</translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{નવી નોટિફિકેશન}one{# નવી નોટિફિકેશન}other{# નવી નોટિફિકેશન}}</translation>
 <translation id="1138691154716715755">આ મહિનાની શરૂઆતમાં</translation>
-<translation id="1140317858355046628">જો તમે તેને ડિલીટ કરશો, તો દરેક વ્યક્તિ તરત જ "<ph name="GROUP_NAME" />" ટૅબના ગ્રૂપનો ઍક્સેસ ગુમાવશે અને તેને બધા ડિવાઇસમાંથી ડિલીટ કરવામાં આવશે.</translation>
 <translation id="1140351953533677694">તમારા Bluetooth અને સીરિયલ ડિવાઇસને ઍક્સેસ કરો</translation>
 <translation id="1142713751288681188">પેપરનો પ્રકાર</translation>
 <translation id="1145593918056169051">પ્રિન્ટર બંધ થઈ ગયું છે</translation>
@@ -217,7 +215,6 @@
 <translation id="1201402288615127009">આગલું</translation>
 <translation id="1202116106683864634">શું તમે ખરેખર આ પાસકી ડિલીટ કરવા માગો છો?</translation>
 <translation id="1202892408424955784">ટ્રૅક કરેલી પ્રોડક્ટ</translation>
-<translation id="1203247227716551969">તમારું એકાઉન્ટ ચકાસો</translation>
 <translation id="1206832039833782423">તમારો સિક્યુરિટી કોડ તમારા કાર્ડની પાછળના ભાગ પર હોય છે</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{ગ્રૂપ ડિલીટ કરો}one{ગ્રૂપ ડિલીટ કરો}other{ગ્રૂપ ડિલીટ કરો}}</translation>
 <translation id="1210376751550516429">કોઈ ઑડિયો આઉટપુટ ડિવાઇસ પસંદ કરો</translation>
@@ -287,7 +284,6 @@
 <translation id="1277738741297162935">Google Password Managerમાં જુઓ</translation>
 <translation id="1279024913354609713">મંજૂરી આપશો નહીં</translation>
 <translation id="1282311502488501110">સાઇન ઇન કરશો નહીં</translation>
-<translation id="1282436639288565079">ટૅબના ગ્રૂપની વિગતો</translation>
 <translation id="1282577885428483870">સાઇટ અને એકાઉન્ટ</translation>
 <translation id="1282689009629709205">કૌશલ્યોની ગૅલરી</translation>
 <translation id="1284277788676816155">ડેટા સાચવવાની મંજૂરી આપશો નહીં</translation>
@@ -330,7 +326,6 @@
 <translation id="1327794256477341646">તમારા સ્થાનની આવશ્યકતા હોય તેવી સુવિધાઓ કાર્ય નહીં કરે</translation>
 <translation id="1328041566565643371">વર્ટિકલ ટૅબ સ્ટ્રિપનું કદ બદલવાનું હેન્ડલ (ખેંચી શકાય તેવું)</translation>
 <translation id="1328364753167940710"><ph name="NUM_HR" /> કલાકમાં</translation>
-<translation id="1331065030686329928">“<ph name="GROUP_NAME" />” ટૅબનું ગ્રૂપ મેનેજ કરો</translation>
 <translation id="1331977651797684645">આ હું હતો/હતી.</translation>
 <translation id="1333489022424033687">તમારા ડિવાઇસ પર અન્ય સાઇટે સ્ટોર કરેલો ડેટા જ્યાં સુધી સાફ કરવામાં ન આવે ત્યાં સુધી <ph name="ORIGIN" /> પરની કેટલીક સુવિધાઓ કામ ન પણ કરે</translation>
 <translation id="1333965224356556482">સાઇટને તમારું સ્થાન જોવાની મંજૂરી આપશો નહીં</translation>
@@ -338,7 +333,6 @@
 <translation id="133660899895084533">બ્લૂટૂથ પેરિફેરલની માહિતી અને ડેટા વાંચી શકે છે</translation>
 <translation id="1336902454946927954">તમારી સિક્યુરિટી કી લૉક કરેલી હોવાને કારણે તમારી ફિંગરપ્રિન્ટ ઓળખી શક્યાં નહીં. તેને અનલૉક કરવા માટે, તમારો પિન દાખલ કરો.</translation>
 <translation id="1338802252451106843"><ph name="ORIGIN" /> આ ઍપ્લિકેશન ખોલવા માગે છે.</translation>
-<translation id="1340839264183302272">ગ્રૂપ છોડો</translation>
 <translation id="1341701348342335220">સરસ રીતે પૂર્ણ કર્યું!</translation>
 <translation id="1342886103232377846">ચેડાં કરાયેલા પાસવર્ડ ચેક કરવા માટે, Google Password Manager પર જાઓ</translation>
 <translation id="1343920184519992513">તમે જ્યાંથી છોડ્યું હોય, ત્યાંથી ફરી શરૂ કરો અને કોઈ ચોક્કસ પેજ ખોલો</translation>
@@ -595,7 +589,6 @@
 <translation id="1634783886312010422">શું તમે પહેલેથી <ph name="WEBSITE" /> પર પાસવર્ડ બદલી નાખ્યો હતો?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{શું ટૅબ કાઢી નાખીને ગ્રૂપ ડિલીટ કરીએ?}=1{શું ટૅબ કાઢી નાખીને ગ્રૂપ ડિલીટ કરીએ?}one{શું ટૅબ કાઢી નાખીને ગ્રૂપ ડિલીટ કરીએ?}other{શું ટૅબ કાઢી નાખીને ગ્રૂપ ડિલીટ કરીએ?}}</translation>
 <translation id="1637765355341780467">તમારી પ્રોફાઇલ ખોલતી વખતે કંઈક ખોટું થયું. કેટલીક સુવિધાઓ અનુપલબ્ધ હોઈ શકે છે.</translation>
-<translation id="1639239467298939599">લોડ થઇ રહી છે</translation>
 <translation id="1640672724030957280">ડાઉનલોડ કરી રહ્યું છે...</translation>
 <translation id="1641113438599504367">સલામત બ્રાઉઝિંગ</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{અન્ય 1 પાસવર્ડ આયાત કરવામાં આવ્યો ન હતો કારણ કે તેને અયોગ્ય રીતે ફૉર્મેટ કરવામાં આવ્યો હતો}one{અન્ય {NUM_PASSWORDS} પાસવર્ડ આયાત કરવામાં આવ્યો ન હતો કારણ કે તેને અયોગ્ય રીતે ફૉર્મેટ કરવામાં આવ્યો હતો}other{અન્ય {NUM_PASSWORDS} પાસવર્ડ આયાત કરવામાં આવ્યા ન હતા કારણ કે તેમને અયોગ્ય રીતે ફૉર્મેટ કરવામાં આવ્યા હતા}}</translation>
@@ -694,7 +687,6 @@
 <translation id="1749733017156547309">પાસવર્ડ જરૂરી છે</translation>
 <translation id="1750172676754093297">તમારી સુરક્ષા કી કોઈ ફિંગરપ્રિન્ટને સ્ટોર કરી શકતી નથી</translation>
 <translation id="1750238553597293878">તમારા Google એકાઉન્ટમાં પાસવર્ડનો ઉપયોગ કરવાનું ચાલુ રાખો</translation>
-<translation id="175081537116822146">સાઇન ઇન કરીને સિંક કરવું જરૂરી છે</translation>
 <translation id="1751262127955453661">આ સાઇટ માટે, જ્યાં સુધી તમે બધી ટૅબ બંધ નહીં કરો ત્યાં સુધી <ph name="ORIGIN" />, <ph name="FOLDERNAME" />માંની ફાઇલોમાં ફેરફાર કરી શકશે</translation>
 <translation id="17513872634828108">ટેબ્સ ખોલો</translation>
 <translation id="175196451752279553">બંધ કરેલું ટેબ ફરિથી ખોલો</translation>
@@ -855,7 +847,6 @@
 <translation id="19147273405311768">ટૂલબારને ડિફૉલ્ટ સેટિંગ પર રીસેટ કરો</translation>
 <translation id="1915307458270490472">સમાપ્ત કરો</translation>
 <translation id="1916770123977586577">આ સાઇટ પર તમારા અપડેટ કરેલા સેટિંગ લાગુ પાડવા માટે, આ પેજને ફરીથી લોડ કરો</translation>
-<translation id="1917766536967060661">તમે તરત જ “<ph name="GROUP_NAME" />” ટૅબના ગ્રૂપનો ઍક્સેસ ગુમાવશો અને <ph name="BLOCKED_MEMBER_FULL_NAME" /> (<ph name="BLOCKED_MEMBER_EMAIL" />) Googleની બધી સેવાઓમાં તમારી સાથે ક્રિયાપ્રતિક્રિયા કરી શકશે નહીં.</translation>
 <translation id="1918141783557917887">&amp;નાનું</translation>
 <translation id="1918761619391445601"><ph name="EXTENSION_NAME" /> પિન કરેલું છે. વધુ વિકલ્પો જુઓ.</translation>
 <translation id="1921544956190977703">જોખમી વેબસાઇટ, ડાઉનલોડ અને એક્સ્ટેન્શન સામે તમે Chromeની સૌથી સશક્ત સુરક્ષા ધરાવો છો</translation>
@@ -921,7 +912,6 @@
 <translation id="1980168597243156">સ્પેસ સ્ટેશન</translation>
 <translation id="1981434377190976112">બધી વેબસાઇટ પર તમારો બધો ડેટા વાંચો</translation>
 <translation id="1982445813182156480">સૉકેટનો ઉપયોગ કરીને બ્લૂટૂથ ડિવાઇસ પર મેસેજ મોકલો અને તેનાથી મેસેજ મેળવો.</translation>
-<translation id="1982851102516626421">તમે સાઇન આઉટ થઈ ગયા છો</translation>
 <translation id="1983612835086592681">તમે ગયા અઠવાડિયે ખોલ્યો હતો</translation>
 <translation id="1984087999855033707">ફોન નંબર</translation>
 <translation id="1984417487208496350">કોઈ સંરક્ષણ નથી (સુઝાવ આપતા નથી)</translation>
@@ -1042,7 +1032,6 @@
 <translation id="2126167708562367080">સમન્વયન, તમારા વ્યવસ્થાપક દ્વારા અક્ષમ કરવામાં આવ્યું છે.</translation>
 <translation id="212962875239908767">પીળા રંગથી રંગાયેલા મેદાનમાં ગહન વિચારમાં ડૂબેલા કોઈ બૌદ્ધિક બતાવતું કોઈ ઑઇલ પેઇન્ટિંગ.</translation>
 <translation id="2130235198799290727">એક્સ્ટેન્શનમાંથી</translation>
-<translation id="2131548114076786395">ટૅબના ગ્રૂપ શેર કરવા, તેમાં જોડાવા અથવા તેમાં સહયોગ કરવા માટે, ચકાસણી કરો કે આ તમે જ છો</translation>
 <translation id="2131863825246488194">ઑનલાઇન વધુ સલામત રહો</translation>
 <translation id="2133857665503360653"><ph name="FILE_NAME" /> માટે ફરી પ્રયાસ કરો</translation>
 <translation id="2134044938347520790">વાંચન મોડની સમસ્યાઓ અથવા સુવિધા માટેની વિનંતીઓ શેર કરો</translation>
@@ -1097,7 +1086,6 @@
 <translation id="2186539124645132614">Gemini સાથે નવી ચૅટ શરૂ કરો</translation>
 <translation id="2187906491731510095">એક્સ્ટેંશન અપડેટ કર્યા</translation>
 <translation id="2188881192257509750"><ph name="APPLICATION" /> ખોલો</translation>
-<translation id="2188919919468240749">શું ટૅબના ગ્રૂપને ડિલીટ કરીએ?</translation>
 <translation id="2190355936436201913">(ખાલી)</translation>
 <translation id="2190967441465539539">કૅમેરા અને માઇક્રોફોન ઍક્સેસ કરી શકતા નથી</translation>
 <translation id="2192505247865591433">તરફથી:</translation>
@@ -1196,7 +1184,6 @@
 <translation id="2286840900796601828">10 સેકન્ડ રિવાઇન્ડ કરો</translation>
 <translation id="2287617382468007324">પ્રિન્ટિંગ IPP સરનામું</translation>
 <translation id="2289567621059034186">નીચે નવું ટૅબ</translation>
-<translation id="2292590498047171967">અન્ય લોકો સાથે ટૅબ શેર કરવા અને સહયોગ કરવા માટે, <ph name="EMAIL" /> સાથે તમારો ઇતિહાસ અને ટૅબ સિંક કરો</translation>
 <translation id="2292848386125228270">કૃપા કરીને એક સામાન્ય વપરાશકર્તા તરીકે <ph name="PRODUCT_NAME" /> શરૂ કરો. જો તમને ડેવલપમેન્ટ માટે રૂટ તરીકે ચલાવવાની જરૂર હોય, તો --no-sandbox ચિહ્ન સાથે ફરીથી ચલાવો.</translation>
 <translation id="2292862094862078674">તમારું ઇન્ટરનેટ ચેક કરો અને ફરી પ્રયાસ કરો. તમે નીચેનામાંથી અગાઉ જનરેટ કરેલી થીમમાંથી કોઈ એક હજી પણ પસંદ કરી શકો છો.</translation>
 <translation id="2294358108254308676">શું તમે <ph name="PRODUCT_NAME" /> ઇન્સ્ટોલ કરવા માંગો છો?</translation>
@@ -1223,7 +1210,6 @@
 <translation id="2326906096734221931">ઍપ સેટિંગ ખોલો</translation>
 <translation id="2326931316514688470">ઍપ્લિકેશન &amp;ફરીથી લોડ કરો</translation>
 <translation id="2327920026543055248"><ph name="TOTAL" />માંથી <ph name="CHARACTER" /> અક્ષર દાખલ કરો</translation>
-<translation id="2328474416100889417">દરેક વ્યક્તિ તરત જ “<ph name="GROUP_NAME" />” ટૅબના ગ્રૂપનો ઍક્સેસ ગુમાવશે અને આમંત્રણની બધી લિંક બંધ થઈ જશે</translation>
 <translation id="2328773543844041445">ટૅબ પર માઉસ લઈ જવાથી ઑટોમૅટિક રીતે મોટા થાય છે</translation>
 <translation id="232936259653692697">તમે બ્રાઉઝ કરો ત્યારે Geminiને કંઈપણ પૂછો અને તમારી સંસ્થામાં ફાઇલો અને સેવાઓમાં આધારિત જવાબો મેળવો, આ બધું એન્ટરપ્રાઇઝ-લેવલના સંરક્ષણો સાથે</translation>
 <translation id="2330182457402792918">આ સાઇટ વાંચી શકે એવી ફાઇલો ખોલો</translation>
@@ -1316,7 +1302,6 @@
 <translation id="2435457462613246316">પાસવર્ડ બતાવો</translation>
 <translation id="2435670725585845785">ટૅબની શોધને પિન કરો</translation>
 <translation id="2436385001956947090">&amp;લિંક કૉપિ કરો</translation>
-<translation id="2437561292559037753">ડેટા શેરિંગ</translation>
 <translation id="243878895369688216">ગઈકાલે ખોલેલી</translation>
 <translation id="2438853563451647815">પ્રિન્ટર સાથે કનેક્ટેડ નથી</translation>
 <translation id="2439626940657133600"><ph name="WINDOW_TITLE" /> લોડ કરી રહ્યાં છીએ</translation>
@@ -1350,7 +1335,6 @@
         <ph name="BREAK" />
         તમે કાર્ડ મેનૂમાં જઈને સેટિંગ મેનેજ કરી શકો છો અથવા 'Chromeને કસ્ટમાઇઝ કરો'માં વધુ વિકલ્પો જોઈ શકો છો.</translation>
 <translation id="2464079411014186876">આઈસ્ક્રીમ</translation>
-<translation id="2467933879189426525"><ph name="OWNER_FIRST_NAME" /> અને અન્ય <ph name="NUM_OTHER_MEMBERS" /> વ્યક્તિ સાથે ટૅબના ગ્રૂપમાં જોડાઓ</translation>
 <translation id="2468205691404969808">તમારી પસંદગીઓ યાદ રાખવા માટે કુકીનો ઉપયોગ કરે છે, પછી ભલે તમે તે પેજની મુલાકાત ન પણ લો</translation>
 <translation id="2468402215065996499">ટેમાગોચી</translation>
 <translation id="2468470085922875120">તમે એવા પાસવર્ડનો ઉપયોગ કરી રહ્યાં છો જેનું અનુમાન લગાવવું મુશ્કેલ છે</translation>
@@ -1441,10 +1425,8 @@
 <translation id="2564520396658920462">Executing JavaScript through AppleScript is turned off. To turn it on, from the menu bar, go to View &gt; Developer &gt; Allow JavaScript from Apple Events. For more information: https://support.google.com/chrome/?p=applescript</translation>
 <translation id="2564653188463346023">વધારેલ જોડણીની તપાસ</translation>
 <translation id="256481480019204378">Google એકાઉન્ટનું ID</translation>
-<translation id="2566146433999774844"><ph name="OWNER_FIRST_NAME" /> અને અન્ય <ph name="NUM_OTHER_MEMBERS" /> વ્યક્તિ સાથે ટૅબના ગ્રૂપમાં જોડાઓ</translation>
 <translation id="2568774940984945469">માહિતી બાર સંગ્રહક</translation>
 <translation id="257088987046510401">થીમ્સ</translation>
-<translation id="2573147659521059501"><ph name="NUM" /> ટૅબ</translation>
 <translation id="2573276323521243649">અવતાર પસંદ કરવાના પેજ પરથી પાછા</translation>
 <translation id="2574037773163798130">{NUM_TABS,plural, =1{Gemini સાથે ટૅબ શેર કરો}one{Gemini સાથે # ટૅબ શેર કરો}other{Gemini સાથે # ટૅબ શેર કરો}}</translation>
 <translation id="2575247648642144396">જ્યારે એક્સ્ટેન્શન વર્તમાન પેજ પર કામ કરી શકે ત્યારે આ આઇકન દેખાશે. આઇકન પર ક્લિક કરીને અથવા <ph name="EXTENSION_SHORTCUT" /> દબાવીને આ એક્સ્ટેન્શનનો ઉપયોગ કરો.</translation>
@@ -1452,7 +1434,6 @@
 <translation id="2575441894380764255">ઘૃણાસ્પદ અથવા ભ્રામક જાહેરાતો બતાવવાની મંજૂરી નથી</translation>
 <translation id="2575502321843437554">પૂરતા પ્રમાણમાં આકર્ષક નથી</translation>
 <translation id="2575713839157415345">{YEARS,plural, =1{આ ડિવાઇસ 1 વર્ષ માટે સચવાશે અને તમે આગલી વખતે કોડ વિના કનેક્ટ કરી શકશો. આ તમારા ઍડમિનિસ્ટ્રેટર દ્વારા સેટ કરાય છે.}one{આ ડિવાઇસ {YEARS} વર્ષ માટે સચવાશે અને તમે આગલી વખતે કોડ વિના કનેક્ટ કરી શકશો. આ તમારા ઍડમિનિસ્ટ્રેટર દ્વારા સેટ કરાય છે.}other{આ ડિવાઇસ {YEARS} વર્ષ માટે સચવાશે અને તમે આગલી વખતે કોડ વિના કનેક્ટ કરી શકશો. આ તમારા ઍડમિનિસ્ટ્રેટર દ્વારા સેટ કરાય છે.}}</translation>
-<translation id="2577981599306533385"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) તરત જ “<ph name="GROUP_NAME" />” ટૅબના ગ્રૂપનો ઍક્સેસ ગુમાવશે અને તેઓ Googleની બધી સેવાઓમાં તમારી સાથે ક્રિયાપ્રતિક્રિયા કરી શકશે નહીં.</translation>
 <translation id="2579341115189727508">સાઇટને સારાંશ આપવા, પ્રૂફરીડ કરવા, કૅપ્શન આપવા વગેરેમાં મદદ કરે છે</translation>
 <translation id="2580889980133367162">એકથી વધુ ફાઇલો ડાઉનલોડ કરવા માટે હંમેશાં <ph name="HOST" />ને મંજૂરી આપો</translation>
 <translation id="2583877283803564049">ટૂલબાર પર પિન કરો</translation>
@@ -1599,7 +1580,6 @@
 <translation id="2738030019664645674">સાઇટને તમારા ડિવાઇસ પર ઇન્સ્ટૉલ કરેલા ફૉન્ટનો ઉપયોગ કરવાની મંજૂરી આપશો નહીં</translation>
 <translation id="2739191690716947896">ડીબગ કરો</translation>
 <translation id="2739240477418971307">તમારા ઍક્સેસિબિલિટી સેટિંગ બદલો</translation>
-<translation id="2739887572830526131">પછીથી ટૅબ ઉમેરવા માટે આ ગ્રૂપ રાખો અથવા જો તમને હવે તેની જરૂર ન હોય, તો તેને ડિલીટ કરો.</translation>
 <translation id="2739917034504760471">કોઈ વિષયની વ્યાખ્યા મેળવો અથવા તેના વિશે વધુ જાણો</translation>
 <translation id="274029851662193272">દબાવેલા</translation>
 <translation id="2740531572673183784">બરાબર, સમજાઇ ગયું</translation>
@@ -1616,7 +1596,6 @@
 <translation id="2751320815618312249">+ વધુ <ph name="NUM" /></translation>
 <translation id="2751883373055093745"><ph name="WEBSITE" /> તમારી સિક્યુરિટી કીનો ID નંબર જાણવા માગે છે. તમે કઈ સિક્યુરિટી કીનો ઉપયોગ કરો છો, તેની સાઇટને બરાબર જાણ થશે.</translation>
 <translation id="2755367719610958252">ઍક્સેસિબિલિટી સુવિધાઓ મેનેજ કરો</translation>
-<translation id="2756754491396884324">ગ્રૂપને બ્લૉક કરીને છોડી દઈએ?</translation>
 <translation id="2756936198272359372">JavaScriptનો ઉપયોગ કરવાની મંજૂરી નથી</translation>
 <translation id="2757292392033317957">જમણી બાજુની સાઇટને અનમ્યૂટ કરો</translation>
 <translation id="2757338480560142065"><ph name="WEBSITE" /> માટેના તમારા પાસવર્ડ સાથે, તમે સાચવી રહ્યાં છો તે પાસવર્ડ મેળ ખાતો હોવાની ખાતરી કરો</translation>
@@ -1752,7 +1731,6 @@
 <translation id="2903764741244499151">સાઇટ ચિત્ર-માં-ચિત્ર મોડમાં ઑટોમૅટિક રીતે દાખલ થઈ શકે છે. આ તમને અન્ય કાર્યો માટે તમારી સ્ક્રીન ખાલી રાખવાની સાથે, વીડિયો જોવાનું ચાલુ રાખવા દે છે.</translation>
 <translation id="2903882649406874750"><ph name="HOST" />ને હંમેશાં સેન્સરને ઍક્સેસ કરવાથી બ્લૉક કરો</translation>
 <translation id="290415756080113152">સાઇટ તમારા ડિવાઇસ માટે ઍક્સેસિબલ હોય તેવા પ્રિન્ટરને શોધી અથવા તેનો ઉપયોગ કરી શકશે નહીં</translation>
-<translation id="2904506722835398619">સાઇન ઇન કરીને સિંક કરવું જરૂરી છે</translation>
 <translation id="2907619724991574506">સ્ટાર્ટઅપ URL</translation>
 <translation id="2909334296570021569">ટૅબનું ગ્રૂપ ખોલો</translation>
 <translation id="2909487040556589351">તમારા મોબાઇલ ડિવાઇસ પર Chrome મેળવો</translation>
@@ -1810,10 +1788,8 @@
 <translation id="2972581237482394796">&amp;ફરી કરો</translation>
 <translation id="2973324205039581528">સાઇટને મ્યૂટ કરો</translation>
 <translation id="2975761176769946178">URL જરૂરી છે</translation>
-<translation id="2975845084271617886">જોડાઓ અને ખોલો</translation>
 <translation id="2976547701881428815">ટૂલ અને ક્રિયાઓ</translation>
 <translation id="2977480621796371840">ગ્રૂપમાંથી દૂર કરો</translation>
-<translation id="2978697251742938065">અન્ય લોકો સાથે સહયોગ કરો</translation>
 <translation id="2979639724566107830">નવી વિંડોમાં ખોલો</translation>
 <translation id="2979893796619951531">સાઇટને બાકાત રાખો</translation>
 <translation id="2981728693230031897">Gemini વડે આ પેજનો સારાંશ આપો</translation>
@@ -1881,7 +1857,6 @@
 <translation id="3037193115779933814">અક્ષરો અને અંકો</translation>
 <translation id="303955801043931176">ટેબ બંધ કર્યું છે</translation>
 <translation id="3040435070100611531">Google Walletમાંના તમારા પાસ</translation>
-<translation id="304169924727249890"><ph name="OWNER_FIRST_NAME" /> સાથે ટૅબના ગ્રૂપમાં જોડાઓ</translation>
 <translation id="3043016484125065343">તમારા બુકમાર્ક જોવા માટે સાઇન ઇન કરો</translation>
 <translation id="3043581297103810752"><ph name="ORIGIN" />માંથી</translation>
 <translation id="3043977478651331629"><ph name="SECTION_NAME" /> માટેના વિકલ્પો</translation>
@@ -1986,10 +1961,8 @@
 <translation id="3155163173539279776">Chromium ને ફરીથી લોંચ કરો</translation>
 <translation id="3155394504825881014">ટૅબના ગ્રૂપને બુકમાર્ક ફોલ્ડરમાં બદલો</translation>
 <translation id="3156511682997763015">10 સેકન્ડ ફૉરવર્ડ કરો</translation>
-<translation id="3157330780336267229">ટૅબના ગ્રૂપ શેર કરવા અથવા તેમાં જોડાવા માટે, તમારે સિંક કરવાની સુવિધા ચાલુ કરવી જરૂરી છે</translation>
 <translation id="3157931365184549694">રિસ્ટોર કરો</translation>
 <translation id="3158203338449343164">ટૅબની શોધને અનપિન કરો</translation>
-<translation id="3159335509547415276">બ્લૉક કરેલા એકાઉન્ટ વિશે જાણો</translation>
 <translation id="3159493096109238499">બૈઝ</translation>
 <translation id="3163085718713826852">સર્ટિફિકેટનો પાસવર્ડ દાખલ કરો</translation>
 <translation id="3163123168164085995">Chromeમાં Gemini Enterprise હવે ઉપલબ્ધ છે</translation>
@@ -2148,7 +2121,6 @@
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{આ ડિવાઇસ પર આ ટૅબ ખુલ્લા રહેશે, પરંતુ ગ્રૂપ કાયમ માટે ડિલીટ કરવામાં આવશે.}one{આ ડિવાઇસ પર આ ટૅબ ખુલ્લા રહેશે, પરંતુ ગ્રૂપ કાયમ માટે ડિલીટ કરવામાં આવશે.}other{આ ડિવાઇસ પર આ ટૅબ ખુલ્લા રહેશે, પરંતુ ગ્રૂપ કાયમ માટે ડિલીટ કરવામાં આવશે.}}</translation>
 <translation id="3309124184713871355">સંરચનાઓ</translation>
 <translation id="3309330461362844500">પ્રમાણપત્ર પ્રોફાઇલનું ID</translation>
-<translation id="3310379801837527592"><ph name="OWNER_FIRST_NAME" /> અને અન્ય <ph name="NUM_OTHER_MEMBERS" /> વ્યક્તિ સાથે ટૅબના ગ્રૂપમાં જોડાઓ</translation>
 <translation id="331080746368555063">ખાનગી સાઇટમાં તમારી કંપનીના ઇન્ટ્રાનેટ જેવી વસ્તુઓ શામેલ હોઈ શકે છે</translation>
 <translation id="3311007761540106761">સિસ્ટમ ડિફૉલ્ટ</translation>
 <translation id="3312300514034250578">Safe Browsingમાં વધારેલી સુરક્ષા</translation>
@@ -2196,7 +2168,6 @@
 <translation id="3362915550009543917">શાંત પીળાશ પડતા રંગમાં દેખાતું કોઈ ઑઇલ પેઇન્ટિંગ, જે શાંતતા અને બૌદ્ધિકતાનું પ્રતીક હોય.</translation>
 <translation id="3363202073972776113">આ નવી પ્રોફાઇલ તમારી સંસ્થા દ્વારા મેનેજ કરવામાં આવશે. <ph name="BEGIN_LINK" />વધુ જાણો<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Ctrl અથવા Altનો ઉપયોગ કરો</translation>
-<translation id="3365651640097487828">અન્ય લોકો સાથે ટૅબ શેર કરવા અને સહયોગ કરવા માટે, આ તમે જ છો તેની ચકાસણી કરો તથા તમારો ઇતિહાસ અને ટૅબ સિંક કરો</translation>
 <translation id="3368662179834713970">મકાન</translation>
 <translation id="3369624026883419694">હોસ્ટને રીસોલ્વ કરી રહ્યું છે...</translation>
 <translation id="3372602033006349389">અન્ય ડિવાઇસ પર</translation>
@@ -2333,7 +2304,6 @@
 <translation id="3511358375261756531"><ph name="HEADER" />ને મોટી કરો</translation>
 <translation id="351152300840026870">નિશ્ચિત-પહોળાઇ ફૉન્ટ</translation>
 <translation id="3512465804715993309">અડૅપ્ટિવ હાઇલાઇટિંગ</translation>
-<translation id="3513019849832307207">જોડાઓ અને ખોલો</translation>
 <translation id="3513563267917474897"><ph name="MIN_VALUE" />થી <ph name="MAX_VALUE" /> સુધીનું રંગ છટાનું સ્લાઇડર</translation>
 <translation id="3514647716686280777">તમે માનક સુરક્ષા સંરક્ષણ મેળવી રહ્યાં છો. જોખમી વેબસાઇટ, ડાઉનલોડ અને એક્સ્ટેન્શન સામે વધુ સંરક્ષણ મેળવવા માટે, Chrome સેટિંગમાં Safe Browsingમાં વધારેલી સુરક્ષા ચાલુ કરો.</translation>
 <translation id="3514681096978190000">આ આર્કાઇવ ફાઇલમાં એવી અન્ય ફાઇલો છે જે કદાચ માલવેર છુપાવી શકે</translation>
@@ -2395,7 +2365,6 @@
 <translation id="3576324189521867626">સફળતાપૂર્વક ઇન્સ્ટૉલ કરી</translation>
 <translation id="3577036603268648505">ઑનલાઇન વધુ સલામત રહો</translation>
 <translation id="3577178956237526436">ડાબી બાજુની સાઇટને અનમ્યૂટ કરો</translation>
-<translation id="3577473026931028326">કંઈક ખોટું થયું. ફરી પ્રયાસ કરો.</translation>
 <translation id="3578100826941720337">વધુ શોધ એન્જિન</translation>
 <translation id="3578230582111850125">Geminiને પૂછવા માટે ટેક્સ્ટ પસંદ કરો</translation>
 <translation id="3581861561942370740">ડાઉનલોડના ઇતિહાસમાં શોધો</translation>
@@ -2664,7 +2633,6 @@
 <translation id="3812525830114410218">ખોટું પ્રમાણપત્ર</translation>
 <translation id="3813296892522778813">જો તમે શોધી રહ્યાં છો તે શોધી શકતાં ન હોવ તો <ph name="BEGIN_LINK_CHROMIUM" />Google Chrome સહાય<ph name="END_LINK_CHROMIUM" /> પર જાઓ</translation>
 <translation id="3815509884387832993">વાંચન મોડ ટૂલબારમાં AI પ્લેબૅક ચાલુ કરો બટનનો ઉપયોગ કરીને AI પ્લેબૅક વડે આ પેજને પૉડકાસ્ટની જેમ સાંભળો</translation>
-<translation id="3815668647912194650">પછીથી ટૅબ ઉમેરવા માટે આ ગ્રૂપ રાખો અથવા જો તમને હવે તેનો ઍક્સેસ ન જોઈતો હોય તો તેને છોડી દો.</translation>
 <translation id="3816118180265633665">Chrome રંગો</translation>
 <translation id="3817524650114746564">તમારા કમ્પ્યુટરનાં પ્રૉક્સી સેટિંગ ખોલો</translation>
 <translation id="3817879349291136992">કોઈ નાનકડા કૉટેજ પર ધ્રુવીય અરુણપ્રકાશની રેલાતી રાત્રિ રોશની.</translation>
@@ -2709,7 +2677,6 @@
 <translation id="3856902135796972992">આ સાઇટ માટે વધારાની ઍક્શન લેવી જરૂરી છે. પેજ પર જઈને તેને પૂર્ણ કરો જેથી પાસવર્ડ બદલવાનું પૂર્ણ થઈ શકે.</translation>
 <translation id="3858860766373142691">નામ</translation>
 <translation id="385939467708172187">સશક્ત પાસવર્ડનો ઉપયોગ કરો</translation>
-<translation id="386009056910366930">“<ph name="GROUP_NAME" />” ટૅબનું ગ્રૂપ મેનેજ કરો</translation>
 <translation id="3861977424605124250">સ્ટાર્ટઅપ કરતી વખતે બતાવો</translation>
 <translation id="3863215163880213672">આયાત કરો અને <ph name="CERT_GROUP" /> સાથે બાઇન્ડ કરો</translation>
 <translation id="3864481028928394786">તમે આ સાઇટની મુલાકાત લીધી છે અને તેમણે શૉર્ટકટ બનાવવાની વિનંતી કરી છે. તમે તેને ચાલુ કરવાનું પસંદ કરી શકો છો.</translation>
@@ -2721,7 +2688,6 @@
 <translation id="3869917919960562512">ખોટી અનુક્રમણિકા</translation>
 <translation id="3870626286046977643">સિસ્ટમનો ઑડિયો પણ શેર કરો</translation>
 <translation id="3870688298003434214"><ph name="BOOKMARK_TITLE" />ને નાપસંદ કરો</translation>
-<translation id="3870908470613821006">દરેક જણ તાત્કાલિક “<ph name="GROUP_NAME" />” ટૅબના ગ્રૂપનો ઍક્સેસ ગુમાવશે અને તેને બધા ડિવાઇસમાંથી ડિલીટ કરવામાં આવશે</translation>
 <translation id="3870931306085184145"><ph name="DOMAIN" /> માટે કોઈ પાસવર્ડ સાચવેેેેલ નથી</translation>
 <translation id="3871311639805275356">{NUM_TABS,plural, =1{<ph name="GROUP_TITLE" /> (1 ટૅબ)}one{<ph name="GROUP_TITLE" /> (# ટૅબ)}other{<ph name="GROUP_TITLE" /> (# ટૅબ)}}</translation>
 <translation id="3872216204881482120">સ્ટાર આપેલી</translation>
@@ -2741,7 +2707,6 @@
 <translation id="3894427358181296146">ફોલ્ડર ઉમેરો</translation>
 <translation id="389521680295183045">તમે સક્રિય રીતે તમારા ડિવાઇસનો ઉપયોગ ક્યારે કરો છો, તે જાણકારી મેળવવા માટે સાઇટ પૂછી શકે છે</translation>
 <translation id="3898327728850887246"><ph name="SITE_NAME" />ની પરવાનગી માગે છે: <ph name="FIRST_PERMISSION" /> અને <ph name="SECOND_PERMISSION" /></translation>
-<translation id="3898498281932368596">બ્લૉક કરો અને છોડી દો</translation>
 <translation id="3898743717925399322"><ph name="WEBSITE" /> માટેનો તમારો પાસવર્ડ આ ડિવાઇસમાં અને તમારા Google એકાઉન્ટમાં સાચવવામાં આવ્યો છે. આમાંથી કયો પાસવર્ડ તમે ડિલીટ કરવા માગો છો?</translation>
 <translation id="3898768766145818464">વીડિયો ચલાવો અથવા થોભાવો</translation>
 <translation id="3899457911440165602">સર્ટિફિકેટ ડિલીટ કરવામાં ભૂલ આવી</translation>
@@ -2806,7 +2771,6 @@
 <translation id="3958088479270651626">બુકમાર્ક અને સેટિંગ આયાત કરો</translation>
 <translation id="3958110062351175311">ટૂલબારમાં વિંનંતીઓ બતાવવાની મંજૂરી આપી છે</translation>
 <translation id="3958821725268247062"><ph name="APP_NAME" /> પહેલેથી ઇન્સ્ટૉલ કરેલી છે</translation>
-<translation id="3959969108528118741">માલિક</translation>
 <translation id="3961005895395968120"><ph name="IBAN_DESCRIPTION" /> માટે વધુ ક્રિયાઓ</translation>
 <translation id="3961823084595287812"><ph name="HOST" />ને સંરક્ષિત કન્ટેન્ટ ચલાવવા માટે ઓળખકર્તાઓનો ઉપયોગ કરવાની હંમેશાં માટે મંજૂરી આપો</translation>
 <translation id="3965467402665811906">આ સાઇટ, તેમણે તમારા વિશે સાચવેલી માહિતીનો ઉપયોગ કરવા માટે પૂછી શકે છે</translation>
@@ -2828,7 +2792,6 @@
 <translation id="3984135167056005094">ઇમેઇલ ઍડ્રેસનો સમાવેશ કરશો નહીં</translation>
 <translation id="398477389655464998">હાઇલાઇટ કરેલી ટેક્સ્ટની લિંક કૉપિ કરો</translation>
 <translation id="3986813315215454677">ChromeOS બ્લૂટૂથ</translation>
-<translation id="3987307536043958493">બ્લૉક કરો અને છોડી દો</translation>
 <translation id="3987544746655539083">આ સાઇટને તમારા સ્થાનને ઍક્સેસ કરવાથી બ્લૉક કરવાનું ચાલુ રાખો</translation>
 <translation id="3987993985790029246">લિંક કૉપિ કરો</translation>
 <translation id="3988124842897276887">આ ટૅબ કોઈ USB ડિવાઇસ સાથે કનેક્ટ કરેલું છે</translation>
@@ -2943,7 +2906,6 @@
 <translation id="4131283654370308898">આ સાઇટ પર <ph name="EXTENSION_NAME" />ને મંજૂરી આપો</translation>
 <translation id="4131410914670010031">કાળો અને સફેદ</translation>
 <translation id="4132108564882155194"><ph name="DEVICE" />માંથી તમારી વાંચન સૂચિ અને બીજું ઘણું મેળવવા માટે, <ph name="EMAIL" /> તરીકે સાઇન ઇન કરો</translation>
-<translation id="4132137475637520539">લિંક ધરાવતી કોઈપણ વ્યક્તિને જોડાવા દો</translation>
 <translation id="4132969033912447558"><ph name="FILE_NAME" /> ફરી શરૂ કરો</translation>
 <translation id="4133076602192971179">તમારો પાસવર્ડ બદલવા માટે ઍપ ખોલો</translation>
 <translation id="4134838386867070505">4માંથી પગલું 1: સમસ્યાનું વર્ણન કરો</translation>
@@ -3084,7 +3046,6 @@
 <translation id="4289540628985791613">ઓવરવ્યૂ</translation>
 <translation id="428963538941819373">આ સાઇટ, તમે જેમ જેમ <ph name="HOST" /> બ્રાઉઝ કરો તેમ તેમ તમારા વિશે તેમણે સાચવેલી માહિતીનો ઉપયોગ કરી શકે છે</translation>
 <translation id="4290791284969893584">કોઈ પેજ બંધ કર્યા પછી, તમે શરૂ કરેલા કાર્ય કદાચ પૂર્ણ થઈ શકશે નહીં</translation>
-<translation id="4290826901752066702"><ph name="NUM" /> સભ્ય</translation>
 <translation id="429312253194641664">સાઇટ મીડિયા ચલાવી રહી છે</translation>
 <translation id="4293154608148215505">તમારો ફોન</translation>
 <translation id="429344752071832554">અનફોકસ ગ્રૂપ</translation>
@@ -3310,7 +3271,6 @@
 <translation id="4538417792467843292">શબ્દ ડિલીટ કરો</translation>
 <translation id="4538792345715658285">એન્ટરપ્રાઇઝ પૉલિસી દ્વારા ઇન્સ્ટોલ થયેલું છે.</translation>
 <translation id="4540409690203718935">Google Password Managerનો સંપર્ક કરી શકતા નથી. થોડી મિનિટમાં ફરી પ્રયાસ કરો</translation>
-<translation id="4540780316273593836">કંઈક ખોટું થયું હતું</translation>
 <translation id="4541396589393395475">આ સુવિધા તમારી સંસ્થા દ્વારા બંધ કરવામાં આવી છે</translation>
 <translation id="4542520061254486227"><ph name="WEBSITE_1" /> અને <ph name="WEBSITE_2" /> પર તમારો ડેટા વાંચી શકે છે</translation>
 <translation id="4545028762441890696">તેને ફરીથી ચાલુ કરવા માટે, આના તરફથી નવી પરવાનગીઓ સ્વીકારો:</translation>
@@ -3399,7 +3359,6 @@
 <translation id="4632655012900268062">કાર્ડ કસ્ટમાઇઝ કરો</translation>
 <translation id="4635398712689569051">અતિથિ વપરાશકર્તાઓ માટે <ph name="PAGE_NAME" /> ઉપલબ્ધ નથી.</translation>
 <translation id="4635975718422788482">{FILE_LIMIT,plural, =1{તમારા પ્રશ્ન સાથે ઉપયોગમાં લેવા માટે 1 છબી અપલોડ કરો}one{તમારા પ્રશ્ન સાથે ઉપયોગમાં લેવા માટે વધુમાં વધુ # છબી અપલોડ કરો}other{તમારા પ્રશ્ન સાથે ઉપયોગમાં લેવા માટે વધુમાં વધુ # છબી અપલોડ કરો}}</translation>
-<translation id="4638568775382459156">શેર કરેલા ટૅબના ગ્રૂપની ઍક્ટિવિટી</translation>
 <translation id="4643612240819915418">નવા ટૅબમાં વીડિયો &amp;ખોલો</translation>
 <translation id="4644205769234414680">છૂપા મોડમાં મંજૂરી આપો</translation>
 <translation id="4645322559577140968">{GROUP_COUNT,plural, =1{શું ટૅબનું ગ્રૂપ ડિલીટ કરીએ?}one{શું ટૅબનું ગ્રૂપ ડિલીટ કરીએ?}other{શું ટૅબના ગ્રૂપ ડિલીટ કરીએ?}}</translation>
@@ -3530,13 +3489,11 @@
 <translation id="4769632191812288342">તમે માનક સંરક્ષણ મેળવી રહ્યાં છો</translation>
 <translation id="4770119228883592393">પરવાનગીની વિનંતી કરવામાં આવી, જવાબ આપવા માટે ⌘ + Option + નીચેનો ઍરો દબાવો</translation>
 <translation id="4772914216048388646">ક્રમબદ્ધ</translation>
-<translation id="4773122030389014189">“<ph name="GROUP_NAME" />” ટૅબનું ગ્રૂપ શેર કરો</translation>
 <translation id="4773299976671772492">રોક્યું</translation>
 <translation id="477548766361111120">એક્સ્ટેન્શનને આ સાઇટ વાંચવાની અને બદલવાની મંજૂરી આપો</translation>
 <translation id="4775646243557794597"><ph name="TIME_PERIOD" />નો ડેટા ડિલીટ કર્યો</translation>
 <translation id="4776594120007763294">થોડા સમય પછી વાંચી શકવા કોઈ પેજને ઉમેરવા માટે, આ બટન ક્લિક કરો</translation>
 <translation id="4777813841994368231">ચાલુ • આ એક્સ્ટેન્શન તેના ડેવલપર દ્વારા અનપબ્લિશ કરવામાં આવ્યું હતું</translation>
-<translation id="4777866634702576038">શું ટૅબનું ગ્રૂપ ડિલીટ કરીએ?</translation>
 <translation id="4778630024246633221">પ્રમાણપત્ર મેનેજર</translation>
 <translation id="4778653490315793244">હજી સુધી બતાવવા માટે કંઈ નથી</translation>
 <translation id="4778654838507641640">તમારા અન્ય કમ્પ્યૂટર પરના એકાઉન્ટમાં ફેરફાર કરો</translation>
@@ -3715,7 +3672,6 @@
 <translation id="4952628481830269193">બુકમાર્ક બાર બતાવો</translation>
 <translation id="4954652437333037880">ફાઇલ</translation>
 <translation id="4954831709600868883"><ph name="TEXT" /> વિશે પૂછો</translation>
-<translation id="4956593309300508411">શેર કરવાનું રોકીએ?</translation>
 <translation id="4957834029862932650">તમારું બીજું કમ્પ્યૂટર વધુ સાચવેલી માહિતી ધરાવતા અલગ એકાઉન્ટનો ઉપયોગ કરે છે. તે એકાઉન્ટને આ કમ્પ્યૂટર પર લાવવા માટે, નવી વિન્ડોમાં પ્રોફાઇલ બનાવો. તમારા વર્તમાન ટૅબ ખુલ્લા રહે છે.</translation>
 <translation id="4958009531430054995">શું તેને માત્ર આ ડિવાઇસ પર કોઈ ફોલ્ડરમાં સાચવીએ?</translation>
 <translation id="4958931830785526368">સૌથી નીચેની સાઇટને મ્યૂટ કરો</translation>
@@ -3740,7 +3696,6 @@
 <translation id="4977942889532008999">ઍક્સેસની પુષ્ટિ કરો</translation>
 <translation id="4980805016576257426">આ એક્સટેન્શનમાં માલવેર છે.</translation>
 <translation id="4983159853748980742">તમારો પાસવર્ડ શેર કર્યો નહોતો. તમારું ઇન્ટરનેટ કનેક્શન ચેક કરો અને ખાતરી કરો કે તમે Chrome પર સાઇન કર્યું છે. પછી, ફરી પ્રયાસ કરો.</translation>
-<translation id="498624032394115435">લિંક ધરાવતી કોઈપણ વ્યક્તિ બધા ટૅબમાં ફેરફારો કરી શકે છે.</translation>
 <translation id="4986728572522335985">સિક્યુરિટી કીના પિન સહિત, તેના પરના બધા ડેટાને આ ડિલીટ કરશે</translation>
 <translation id="4988526792673242964">પેજ</translation>
 <translation id="49896407730300355">ઘ&amp;ડિયાળની વિપરિત દિશામાં ફેરવો</translation>
@@ -3771,7 +3726,6 @@
 <translation id="5018207570537526145">એક્સ્ટેંશન વેબસાઇટ ખોલો</translation>
 <translation id="5020008942039547742">કોઈ અન્ય વિન્ડો પસંદ કરો</translation>
 <translation id="5020146655450187658">તમે ઑફલાઇન છો. Gemini તમને સાઇન ઇન કરાવી શકે તેવી સાઇટ મેનેજ કરવા માટે તમારું ઇન્ટરનેટ કનેક્શન ચેક કરો.</translation>
-<translation id="5021500396464456616">આ લિંક મોકલનારી વ્યક્તિનો સંપર્ક કરો</translation>
 <translation id="5022002733221273941">પેજનું કન્ટેન્ટ</translation>
 <translation id="5024511550058813796">તમને તમારા સિંક કરેલા તમામ ડિવાઇસ પર તમારો ઇતિહાસ મળશે, જેથી તમે જે કરતા હતા તે ચાલુ રાખી શકો</translation>
 <translation id="5024992827689317672">ડેટા ડિલીટ કરવામાં આવ્યો</translation>
@@ -4076,7 +4030,6 @@
 <translation id="536882527576164740">{0,plural, =1{છૂપો મોડ}one{છૂપો મોડ (#)}other{છૂપો મોડ (#)}}</translation>
 <translation id="5370819323174483825">&amp;ફરીથી લોડ કરો</translation>
 <translation id="5372632722660566343">એકાઉન્ટ વગર ચાલુ રાખો</translation>
-<translation id="5375374982898812658">તમે તરત જ “<ph name="GROUP_NAME" />” ટૅબના ગ્રૂપનો ઍક્સેસ ગુમાવશો અને તમારા બધા ડિવાઇસમાંથી તે ડિલીટ કરવામાં આવશે</translation>
 <translation id="5375517140689139594">વાંચન મોડ (<ph name="READING_MODE_SHORTCUT" />)</translation>
 <translation id="5375577102295339548">તમે બૉટ નથી તેની ચકાસણી કરવામાં સહાય કરી શકે એવી સાઇટ</translation>
 <translation id="5376094717770783089">ઍક્સેસની વિનંતી કરે છે</translation>
@@ -4106,7 +4059,6 @@
 <translation id="5407167491482639988">અસ્પષ્ટ</translation>
 <translation id="5408750356094797285">ઝૂમ કરો: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">તમારા Google એકાઉન્ટમાંથી</translation>
-<translation id="5410300144953132176"><ph name="OWNER_FULL_NAME" /> (<ph name="OWNER_EMAIL" />) ઇચ્છે છે કે તમે ટૅબના ગ્રૂપમાં જોડાઓ. લિંક ધરાવતી કોઈપણ વ્યક્તિ બધા ટૅબમાં ફેરફાર કરી શકે છે, તેથી સચેત રહીને જોડાઓ. લિંકની સમયસીમા 48 કલાકમાં સમાપ્ત થાય છે.</translation>
 <translation id="5410889048775606433">ફ્યૂશૅ</translation>
 <translation id="5414566801737831689">તમે મુલાકાત લો છો તે વેબસાઇટ્સના આયકન્સ વાંચો</translation>
 <translation id="5414836363063783498">ચકાસી રહ્યું છે...</translation>
@@ -4116,7 +4068,6 @@
 <translation id="5417293056300086453">આ સાઇટ સંરક્ષિત કન્ટેન્ટ ચલાવવા માટે ઓળખકર્તાઓનો ઉપયોગ કરી શકે છે.</translation>
 <translation id="5417312524372586921">બ્રાઉઝરની થીમ</translation>
 <translation id="541822678830750798">આ સાઇટ વાંચવા અને તેમાં ફેરફાર કરવાની વિનંતી કરવામાં આવી રહી છે</translation>
-<translation id="542073632571549028"><ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) તરત જ “<ph name="GROUP_NAME" />” ટૅબના ગ્રૂપનો ઍક્સેસ ગુમાવશે</translation>
 <translation id="542237158771780634">ચાલુ હોય, ત્યારે ડેટા તમારા Google એકાઉન્ટમાં સાચવવામાં આવે છે અને તમારા બધા ડિવાઇસ પર તેનો ઉપયોગ કરી શકાય છે. બંધ હોય ત્યારે, ડેટા ફક્ત આ ડિવાઇસ પર સાચવવામાં આવે છે.</translation>
 <translation id="5423600335480706727">તમારી આગલી મુલાકાત વખતે, <ph name="SITE" /> ડિફૉલ્ટ પરવાનગીઓનો ઉપયોગ કરશે</translation>
 <translation id="5423829801105537712">જોડણીની મૂળભૂત તપાસ</translation>
@@ -4258,7 +4209,6 @@
 <translation id="5563234215388768762">Google પર શોધો અથવા URL લખો</translation>
 <translation id="5563460629751333413">અમને સર્વર સાથે કનેક્ટ કરવામાં સમસ્યા આવી રહી છે. કૃપા કરીને થોડા સમય પછી ફરી પ્રયાસ કરો.</translation>
 <translation id="5563698194918415761">નેટવર્ક પૉલિસી અનુસાર અથવા પ્રોક્સી સર્વર દ્વારા અપડેટ બ્લૉક કરવામાં આવી હતી.</translation>
-<translation id="5563824734298958390">ટૅબનું ગ્રૂપ છોડી દઈએ?</translation>
 <translation id="5565606467367006469">તમારા ફોન અથવા તમે સાઇન ઇન કર્યું હોય તેવા અન્ય કોઈપણ ડિવાઇસ પર ઝડપથી લિંક મોકલો</translation>
 <translation id="5568069709869097550">સાઇન ઇન કરી શકાતું નથી</translation>
 <translation id="5568525251731145240"><ph name="SITE_NAME" />, તેની હેઠળ આવતી બધી સાઇટ અને ઇન્સ્ટૉલ કરેલી તમામ સાઇટ માટે સાઇટનો ડેટા તેમજ પરવાનગીઓ ડિલીટ કરીએ?</translation>
@@ -4301,7 +4251,6 @@
 <translation id="561698261642843490">Firefox બંધ કરો</translation>
 <translation id="5616991717083739666">બુકમાર્ક બાર પર ગ્રૂપ પિન કરો</translation>
 <translation id="5617102698820048861">કેટલાક એક્સ્ટેન્શનને અપેક્ષા મુજબ કામ કરવા માટે કાયમી ઍક્સેસની જરૂર પડી શકે છે. તમે આને ગમે ત્યારે બદલી શકો છો.</translation>
-<translation id="561748693926762192">તમારા ટૅબના ગ્રૂપ સિંક કરવા</translation>
 <translation id="5620163320393916465">કોઈ સાચવેલો પાસવર્ડ નથી</translation>
 <translation id="5620540760831960151">આ સૂચિ <ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
           , <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" />
@@ -4364,7 +4313,6 @@
 <translation id="5693255400847650006">માઇક્રોફોન ઉપયોગમાં છે</translation>
 <translation id="5693806089748511108">તમારા કૌશલ્યો</translation>
 <translation id="5694689722959820210">ટૅબનું ગ્રૂપ બનાવો</translation>
-<translation id="5695046252726616755">વધુ વિકલ્પો માટે Enter અથવા Space દબાવો.</translation>
 <translation id="5696143504434933566">"<ph name="EXTENSION_NAME" />" તરફથી દુરુપયોગની જાણ કરો</translation>
 <translation id="5697664819730124632">છબી ઉમેરો અને તેની ફરીથી કલ્પના કરો</translation>
 <translation id="5697832193891326782">ઇમોજી પિકર</translation>
@@ -4404,7 +4352,6 @@
 <translation id="5747809636523347288">પેસ્ટ કરો અને <ph name="URL" /> પર જાઓ</translation>
 <translation id="5747876413503288066">લિવિંગ રૂમ</translation>
 <translation id="5748344957796317869">બધા ફિલ્ટર સાફ કરો</translation>
-<translation id="574845902699630049"><ph name="OWNER_FULL_NAME" /> તરીકે શેર કરો</translation>
 <translation id="5753570386948603678">ઇતિહાસમાંથી ડિલીટ કરો</translation>
 <translation id="5755101376452091923">તમે તમારા <ph name="BEGIN_LINK" />Google એકાઉન્ટ<ph name="END_LINK" /> <ph name="USERNAME" />માં જઈને તમારા નામમાં ફેરફાર કરી શકો છો</translation>
 <translation id="5756163054456765343">સ&amp;હાય કેન્દ્ર</translation>
@@ -4458,7 +4405,6 @@
 <translation id="5806447147478173900">પ્રદર્શિત થયેલી સાઇટ દ્વારા કરવામાં આવેલો સ્ટોરેજનો કુલ વપરાશ: <ph name="TOTAL_USAGE" /></translation>
 <translation id="5809835394668218762"><ph name="WEBSITE" /> માટે વધુ ક્રિયાઓ</translation>
 <translation id="5812674658566766066">વધુ જુઓ</translation>
-<translation id="5814776875237242830">ટૅબના ગ્રૂપ શેર કરવા, તેમાં જોડાવા અથવા તેમાં સહયોગ કરવા માટે, સેટિંગમાં તમારા ટૅબના ગ્રૂપ સિંક કરો</translation>
 <translation id="5815332505145266563">તમારા કાર્ય પર કામ કરી રહ્યાં છીએ...</translation>
 <translation id="5817963443108180228">આપનું ફરી સ્વાગત છે, <ph name="PROFILE_NAME" /></translation>
 <translation id="5818161931099046557">Google એકાઉન્ટમાં ફેરફાર કરો</translation>
@@ -4489,7 +4435,6 @@
 <translation id="5846504156837627898">સાઇટની પરવાનગીઓ મેનેજ કરો</translation>
 <translation id="5848319660029558352">મોટેથી વાંચો અને ટેક્સ્ટ ફૉર્મેટિંગ</translation>
 <translation id="5849212445710944278">પહેલેથી ઉમેરેલ છે</translation>
-<translation id="5849288995120328556">શેર કરવાનું રોકીએ?</translation>
 <translation id="584945105664698226">વૉઇસની સ્પીડ</translation>
 <translation id="5851868085455377790">રજૂકર્તા </translation>
 <translation id="5853487241227591972">4માંથી પગલું 4: ડાયગ્નોસ્ટિક્સ ડેટાની નિકાસ કરવામાં આવી છે</translation>
@@ -4693,7 +4638,6 @@
 <translation id="6086350918562605938">સિસ્ટમ દીઠ અપડેટર</translation>
 <translation id="6086418630711763366">તમે ટેક્સ્ટ કર્સર વડે કોઈપણ પેજ પર નૅવિગેટ કરી શકશો. બંધ કરવા માટે Ctrl + <ph name="KEY" /> દબાવો.</translation>
 <translation id="6086846494333236931">તમારા વ્યવસ્થાપક દ્વારા ઇન્સ્ટોલ કરાયું</translation>
-<translation id="6087286598828478206">ગ્રૂપને બ્લૉક કરીને છોડી દઈએ?</translation>
 <translation id="608819668983150122">આ ડિવાઇસ પર તમારી પાસકી સાચવવા અને તેનો ઉપયોગ કરવા માટે, આ તમે જ હોવાની ચકાસણી કરો</translation>
 <translation id="6088475950266477163">સેટિં&amp;ગ</translation>
 <translation id="608912389580139775">આ પેજને તમારી વાંચન સૂચિમાં ઉમેરવા માટે, બુકમાર્ક આઇકન પર ક્લિક કરો</translation>
@@ -4730,7 +4674,6 @@
 <translation id="6122831415929794347">Safe Browsing બંધ કરીએ?</translation>
 <translation id="6124650939968185064">નીચેના એક્સ્ટેન્શન્સ આ એક્સ્ટેન્શન પર નિર્ભર કરે છે:</translation>
 <translation id="6124698108608891449">આ સાઇટ માટે વધુ પરવાનગીઓની જરૂર છે.</translation>
-<translation id="6125202119952209826"><ph name="OWNER_FIRST_NAME" /> સાથે ટૅબના ગ્રૂપમાં જોડાઓ</translation>
 <translation id="6125639926370653692">ચંદ્ર</translation>
 <translation id="6125649408655762488">ગ્રૂપ પર ફોકસ કરો</translation>
 <translation id="6126601353087978360">કૃપા કરીને અહીં તમારો પ્રતિસાદ દાખલ કરો:</translation>
@@ -4758,7 +4701,6 @@
 <translation id="6149061208933997199">પાસવર્ડનો ઉપયોગ કરો</translation>
 <translation id="6150116777338468525">ઑડિયોની ક્વૉલિટી</translation>
 <translation id="6150961653851236686">પેજનો અનુવાદ કરતી વખતે આ ભાષાનો ઉપયોગ થાય છે</translation>
-<translation id="6151128161396960693">ખાતરી કરો કે તમે આ આમંત્રણ મોકલનારી વ્યક્તિ પર વિશ્વાસ કરો છો</translation>
 <translation id="6151771661215463137">આ ફાઇલ પહેલેથી જ તમારા ડાઉનલોડ ફોલ્ડરમાં છે.</translation>
 <translation id="6152918902620844577">આગળની કામગીરીની રાહ જોઈ રહ્યાં છીએ</translation>
 <translation id="6152929108650354050">તમે આ ટૅબ Gemini સાથે શેર કરી રહ્યાં છો</translation>
@@ -4810,7 +4752,6 @@
 <translation id="6200047250927636406">ફાઇલ કાઢી નાખો</translation>
 <translation id="6200151268994853226">એક્સ્ટેન્શન મેનેજ કરો</translation>
 <translation id="6200780647297916498">ટૅબની સ્થિતિ</translation>
-<translation id="6201345951596836663">લિંક કૉપિ કરી</translation>
 <translation id="6203247599828309566">આ સાઇટ પર તમે પાસવર્ડ માટેની એક નોંધ સાચવી છે. તેને જોવા માટે, કી આઇકન પર ક્લિક કરો.</translation>
 <translation id="6205807433466016885">તમે ટૅબ સ્ટ્રિપ પર રાઇટ ક્લિક કરીને અને “ટૅબને ઊભી રીતે બતાવો” પસંદ કરીને તમારા ટૅબને પાછા બાજુમાં ખસેડી શકો છો</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - માઇક્રોફોન રેકોર્ડિંગ</translation>
@@ -4971,7 +4912,6 @@
 <translation id="6384275966486438344">આના પર તમારા શોધ સેટિંગ બદલો: <ph name="SEARCH_HOST" /></translation>
 <translation id="6385382178401976503">કાર્ડ: <ph name="CARD" /></translation>
 <translation id="6385994920693662133">ચેતવણી - વિગતવાર લૉગિંગ ચાલુ છે; નીચેના લૉગમાં URL અથવા અન્ય સંવેદનશીલ માહિતી શામેલ હોઈ શકે છે. કૃપા કરીને રિવ્યૂ કરી અને ખાતરી કરો કે તમે આ માહિતી સબમિટ કરવામાં તમને કોઈ મુશ્કેલી નથી.</translation>
-<translation id="6388152137132427505">હંમેશાં સમજદારીપૂર્વક શેર કરો. લિંકની સમયસીમા 48 કલાકમાં સમાપ્ત થાય છે.</translation>
 <translation id="6388429472088318283">ભાષાઓ શોધો</translation>
 <translation id="6390020764191254941">ટૅબને નવી વિંડોમાં ખસેડો</translation>
 <translation id="6390046581187330789">{COUNT,plural, =0{એકપણ નહીં}=1{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> અને વધુ 1 માટે}one{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> અને વધુ {COUNT} માટે}other{<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" /> અને વધુ {COUNT} માટે}}</translation>
@@ -5030,7 +4970,6 @@
 <translation id="6450876761651513209">તમારા પ્રાઇવસી સંબંધિત સેટિંગ બદલો</translation>
 <translation id="6451591602925140504">{NUM_PAGES,plural, =0{<ph name="PAGE_TITLE" />}=1{<ph name="PAGE_TITLE" /> અને અન્ય 1 ટૅબ}one{<ph name="PAGE_TITLE" /> અને અન્ય # ટૅબ}other{<ph name="PAGE_TITLE" /> અને અન્ય # ટૅબ}}</translation>
 <translation id="6451689256222386810">જો તમે તમારો પાસફ્રેઝ ભૂલી ગયાં હોવ અથવા આ સેટિંગ બદલવા માગતા હોવ, તો <ph name="BEGIN_LINK" />સમન્વયનને ફરીથી સેટ કરો<ph name="END_LINK" />.</translation>
-<translation id="6451861213630784801">તમે સાઇન આઉટ થઈ ગયા છો</translation>
 <translation id="6453191633103419909">ટૅબ/સ્ક્રીન પ્રોજેક્શન ક્વૉલિટી</translation>
 <translation id="6453306703004115497"><ph name="LANGUAGE" />માં અનુવાદ કર્યો</translation>
 <translation id="6454212815056355439">ડિવાઇસ પર AI શોધો</translation>
@@ -5053,7 +4992,6 @@
 <translation id="6467327465309816244">Geminiનો કાળજીપૂર્વક અને <ph name="BEGIN_LINK1" />સલામત રીતે<ph name="LINK_END1" /> ઉપયોગ કરો. તે ભૂલો કરી શકે છે અને ખરીદીઓ જેવા <ph name="BEGIN_LINK2" />અણધાર્યા પરિણામો<ph name="LINK_END2" /> આપી શકે છે.</translation>
 <translation id="6468485451923838994">ફૉન્ટ</translation>
 <translation id="6469702164109431067">પાસવર્ડ અને પાસકી</translation>
-<translation id="6470499912143282503">અન્ય લોકો સાથે ટૅબ શેર કરવા અને સહયોગ કરવા માટે, Chromeમાં સાઇન ઇન કરો તથા તમારો ઇતિહાસ અને ટૅબ સિંક કરો. તમને તમારા બધા ડિવાઇસ પર તમારા પાસવર્ડ તેમજ બીજું ઘણું મળશે.</translation>
 <translation id="6472893788822429178">હોમ બટન બતાવો</translation>
 <translation id="6473315466413288899">વિકલ્પ પસંદ કરો</translation>
 <translation id="6474021817475285003">Google Calendarમાં વધુ જુઓ</translation>
@@ -5184,7 +5122,6 @@
 <translation id="6608725880745776452"><ph name="DEVICE" />માંથી તમારા પાસવર્ડ અને બીજું ઘણું મેળવો</translation>
 <translation id="6609478180749378879">તમે 'છૂપા મોડ'થી બહાર નીકળો, તે પછી સાઇન-ઇન ડેટા આ ડિવાઇસ પર સ્ટોર કરવામાં આવશે. તમે તમારા ડિવાઇસ વડે આ વેબસાઇટમાં થોડા સમય પછી સાઇન ઇન કરી શકશો.</translation>
 <translation id="6610002944194042868">અનુવાદ માટેના વિકલ્પો</translation>
-<translation id="6611432349566876829"><ph name="NUM" /> ટૅબ</translation>
 <translation id="661266467055912436">વેબ પર તમારા માટે તેમજ પ્રત્યેક માટે સુરક્ષાને બહેતર બનાવે છે.</translation>
 <translation id="6613231539539868591">નિરંતર ડેટા</translation>
 <translation id="6613267708691765962">માલવેર માટે સ્કૅન કરી રહ્યાં છીએ...</translation>
@@ -5280,7 +5217,6 @@
 <translation id="6712943853047024245">તમે પહેલાંથી આ વપરાશકર્તાના નામ માટે <ph name="WEBSITE" />નો પાસવર્ડ સાચવ્યો છે</translation>
 <translation id="6713435847489206635">તમારા અન્ય ડિવાઇસ પરના ટૅબ અહીં દેખાય છે.</translation>
 <translation id="6713668088933662563">આ ભાષાઓનો અનુવાદ કરવાની ક્યારેય ઑફર કરશો નહીં</translation>
-<translation id="6714871567554212732"><ph name="GROUP_NAME" /> વિશે વધુ વિગતો જુઓ</translation>
 <translation id="671868032356459320">અપડેટકર્તાનું કાર્યક્ષેત્ર: <ph name="OUTCOMES" /></translation>
 <translation id="6718728708077839052">માતાપિતાની ઍપ માટે પરવાનગીઓ મેનેજ કરો</translation>
 <translation id="6719839880830057298">ફાઇલ અપલોડ કરવાનું પૂર્ણ થયું</translation>
@@ -5298,7 +5234,6 @@
 <translation id="6728528977475057549"><ph name="LAST_FOUR_DIGITS" />થી અંત થતા IBAN નંબર</translation>
 <translation id="6729192290958770680">તમારું વપરાશકર્તાનું નામ દાખલ કરો</translation>
 <translation id="6729280095610283088">કોઈ જંગલની ઉપર ધ્રુવીય અરુણપ્રકાશના રંગની વિવિધ છટા.</translation>
-<translation id="6729493062119577923">શેર કરેલા ટૅબના ગ્રૂપની ઍક્ટિવિટી</translation>
 <translation id="6730744976532805323">તમે ટૅબ સ્વિચ કરો, છતાં વર્તમાન ટૅબને Gemini સાથે શેર કરે છે</translation>
 <translation id="6731848763586448407">સ્ટૅક કરેલો વિભાજિત વ્યૂ અજમાવો</translation>
 <translation id="6732655176147074089">સ્ક્રીન પરથી પસંદ કરવા માટે માઉસ કર્સરને ઝડપથી આગળ-પાછળ હલાવો</translation>
@@ -5488,7 +5423,6 @@
 <translation id="6916630302999048499">Gemini ટાસ્ક ચાલી રહ્યો છે</translation>
 <translation id="6916676294509106572">Outlook Calendar છુપાવ્યું</translation>
 <translation id="6916818963747321523">તમામ મોટી કરો</translation>
-<translation id="6917873303492266709">ટૅબના ગ્રૂપ શેર કરવા, તેમાં જોડાવા અથવા તેમાં સહયોગ કરવા માટે, સેટિંગ ખોલો અને "Chrome સાઇન ઇન"ને મંજૂરી આપો વિકલ્પ ચાલુ કરો</translation>
 <translation id="6918598482167821721">અન્ય ડિવાઇસના ટૅબ</translation>
 <translation id="6919024778564101854"><ph name="DATE" />ના રોજ ફેરફાર કર્યો</translation>
 <translation id="6919354101107095996">સાઇટમાં સાઇન ઇન કરવાનો પ્રયાસ કરો. પછી, ફરીથી ડાઉનલોડ કરો</translation>
@@ -5498,7 +5432,6 @@
 <translation id="692114467174262153"><ph name="ALTERNATIVE_BROWSER_NAME" /> ખોલી શકાયું નથી</translation>
 <translation id="6922745772873733498">પ્રિન્ટ કરવા માટે પિન દાખલ કરો</translation>
 <translation id="6922763095098248079">આ ડિવાઇસ તમારી સંસ્થા દ્વારા મેનેજ કરવામાં આવે છે. વ્યવસ્થાપકો આ ડિવાઇસ પર કોઈપણ પ્રોફાઇલમાંનો ડેટા ઍક્સેસ કરી શકે છે.</translation>
-<translation id="6924109527536857168">સિંક કરવું જરૂરી છે</translation>
 <translation id="6924940560840297548">તમે તાજેતરમાં ઉપયોગમાં ન લીધા હોવાથી કાર્ડ કાઢી નાખવામાં આવ્યા છે</translation>
 <translation id="6928650056523249512">ઉપયોગ ન કરી હોય તેવી સાઇટની પરવાનગીઓ ઑટોમૅટિક રીતે કાઢી નાખો</translation>
 <translation id="6929639755025587400">ઍપ ઇન્સ્ટૉલ કરી રહ્યાં છીએ…</translation>
@@ -5680,7 +5613,6 @@
 <translation id="7113502843173351041">તમારું ઇમેઇલ ઍડ્રેસ જાણો</translation>
 <translation id="7117228822971127758">કૃપા કરીને થોડા સમય પછી ફરી પ્રયાસ કરો</translation>
 <translation id="711840821796638741">મેનેજ કરેલા બુકમાર્ક બતાવો</translation>
-<translation id="71200494435060621"><ph name="OWNER_FULL_NAME" /> તરીકે જોડાઓ</translation>
 <translation id="7121728544325372695">સ્માર્ટ ડૅશ</translation>
 <translation id="7123030151043029868">એકથી વધારે ફાઇલો ઑટોમૅટિક રીતે ડાઉનલોડ કરવાની મંજૂરી છે</translation>
 <translation id="7123552243137865079">આજની અને આવતીકાલની મીટિંગ અહીં દેખાય છે</translation>
@@ -5742,7 +5674,6 @@
 <translation id="7188508872042490670">ડિવાઇસ પર સાઇટનો ડેટા</translation>
 <translation id="7188755083797868960">શૉર્ટકટ વડે વાંચન મોડ વધુ ઝડપથી ખોલો. વાંચન મોડ ટૉગલ કરવા માટે Alt + Shift + R દબાવો.</translation>
 <translation id="7189234443051076392">ખાતરી કરો કે તમારા ઉપકરણ પર પૂરતી સ્પેસ છે</translation>
-<translation id="7190921792980745354"><ph name="MEMBER_FULL_NAME" />ને બ્લૉક કરીએ?</translation>
 <translation id="7191063546666816478">અમુક સપોર્ટેડ લિંક હજી પણ <ph name="APP_NAME" />, <ph name="APP_NAME_2" />, <ph name="APP_NAME_3" /> અને અન્ય <ph name="NUMBER_OF_OTHER_APPS" /> ઍપમાં ખૂલશે.</translation>
 <translation id="7191631508323321927">હોલવે</translation>
 <translation id="7191632649590906354">જ્યારે તમારા કુટુંબના સભ્યો Google Password Managerનો ઉપયોગ કરે, ત્યારે તેઓ હવે તમારા વપરાશકર્તાના નામ અને પાસવર્ડનો ઉપયોગ કરી શકે છે. તેમને સાઇન ઇન કરવા માટે <ph name="WEBSITE" /> પર જવા માટે કહો.</translation>
@@ -5867,8 +5798,6 @@
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{1 ઇવેન્ટની તારીખ નક્કી કરી શકાઈ નથી અને તે બતાવવામાં આવી નથી}one{# ઇવેન્ટની તારીખ નક્કી કરી શકાઈ નથી અને તે બતાવવામાં આવી નથી}other{# ઇવેન્ટની તારીખ નક્કી કરી શકાઈ નથી અને તે બતાવવામાં આવી નથી}}</translation>
 <translation id="7314814439604294185">Gemini Enterprise તેના પગલાં બતાવે છે અને સંવેદનશીલ પગલાં લેતા પહેલાં કન્ફર્મ કરવાનો પ્રયાસ કરે છે. તમે કોઈપણ સમયે રોકી શકો છો અથવા નિયંત્રણ લઈ શકો છો.</translation>
 <translation id="7314989823816739632">રોમાંટિક</translation>
-<translation id="7317342082064136423">તમારું એકાઉન્ટ ચકાસો</translation>
-<translation id="7319983568955948908">શેર કરવાનું રોકો</translation>
 <translation id="7321545336522791733">સર્વર પહોંચની બહાર છે</translation>
 <translation id="7321838786611890851">Gemini સાથેની તમારી ક્રિયાપ્રતિક્રિયાઓમાં <ph name="DOMAIN" /> દ્વારા સેટઅપ કરવામાં આવેલા સંરક્ષણો ન હોય એવું બની શકે છે અને ડેટા પ્રાઇવસીની અલગ શરતો લાગુ થઈ શકે છે</translation>
 <translation id="7322515217754205362">સાઇટની પરવાનગીઓ</translation>
@@ -5897,7 +5826,6 @@
 <translation id="7346909386216857016">બરાબર, સમજાઇ ગયું</translation>
 <translation id="7347751611463936647">આ એક્સ્ટેન્શનનો ઉપયોગ કરવા, "<ph name="EXTENSION_KEYWORD" />" ટાઇપ કરો, તે પછી TAB, તે પછી તમારો આદેશ અથવા શોધો.</translation>
 <translation id="7347943691222276892"><ph name="SUBPAGE_TITLE" />થી દૂર નૅવિગેટ કરવા માટે ક્લિક કરો.</translation>
-<translation id="734813941605705678">સિંક કરવું જરૂરી છે</translation>
 <translation id="7348920948593871738">Mac સિસ્ટમ સેટિંગમાં કૅમેરા બંધ કરેલો છે</translation>
 <translation id="7349010927677336670">વીડિયોની સુગમતા</translation>
 <translation id="7350327333026851413">{COUNT,plural, =1{{COUNT} પાસવર્ડને માત્ર આ ડિવાઇસ પર સાચવેલો છે}one{{COUNT} પાસવર્ડને માત્ર આ ડિવાઇસ પર સાચવેલો છે}other{{COUNT} પાસવર્ડને માત્ર આ ડિવાઇસ પર સાચવેલા છે}}</translation>
@@ -5980,7 +5908,6 @@
 <translation id="7419142833919893307">કોઈ વપરાશકર્તાનું નામ ઉમેરવામાં આવ્યું નથી</translation>
 <translation id="7419426517282923105">{NUM_ATTEMPTS,plural, =1{ખોટો પિન. 1 પ્રયાસ બાકી.}one{ખોટો પિન. # પ્રયાસ બાકી.}other{ખોટો પિન. # પ્રયાસ બાકી.}}</translation>
 <translation id="7419565702166471774">હંમેશાં સુરક્ષિત કનેક્શનનો ઉપયોગ કરો</translation>
-<translation id="7421293530411019405">ટૅબનું ગ્રૂપ છોડી દઈએ?</translation>
 <translation id="7421925624202799674">પેજ સૉર્સ &amp;જુઓ</translation>
 <translation id="7422192691352527311">પસંદગીઓ...</translation>
 <translation id="7425037327577270384">લખવામાં મારી સહાય કરો</translation>
@@ -6015,7 +5942,6 @@
 <translation id="7466431077154602932">કૉમ્પેક્ટ વ્યૂ</translation>
 <translation id="7467547999067230412">ટૅબ, ફાઇલો અથવા AI ટૂલ વડે તમારી શોધને બહેતર બનાવો</translation>
 <translation id="746861123368584540">એક્સ્ટેન્શન લોડ કર્યું</translation>
-<translation id="7470274830728993952">ટૅબના ગ્રૂપમાં જોડાઓ</translation>
 <translation id="7470284766345262333">આ એકાઉન્ટ Google સાથે સંકળાયેલું નથી, તેથી Chrome સિંક જેવી સુવિધાઓ ઉપલબ્ધ નથી</translation>
 <translation id="7470424110735398630">તમારું ક્લિપબોર્ડ જોવાની મંજૂરી છે</translation>
 <translation id="747114903913869239">ભૂલ: એક્સટેન્શનને ડિકોડ કરવામાં અક્ષમ</translation>
@@ -6087,14 +6013,12 @@
 <translation id="7542113656240799536">EAP નેટવર્ક પ્રમાણીકરણ સંબંધિત માહિતી</translation>
 <translation id="754225194829660954"><ph name="DISPLAY_INITIATOR_ORIGIN" /> તરફથી</translation>
 <translation id="7542619176101025604"><ph name="ACTION_NAME" /> - પિન કરેલું</translation>
-<translation id="7545347190366646170">ઍક્સેસ ધરાવતા લોકો</translation>
 <translation id="7547317915858803630">ચેતવણી: <ph name="PRODUCT_NAME" /> સેટિંગ નેટવર્ક ડ્રાઇવ પર સ્ટોર કર્યું છે. આનું પરિણામ ધીમી ગતિ, ક્રૅશ અથવા ડેટાનું નુકસાન પણ હોઈ શકે છે.</translation>
 <translation id="754836352246153944">આ સાઇટ પર એક્સ્ટેન્શનની મંજૂરી નથી. મેનૂ ખોલવા માટે પસંદ કરો</translation>
 <translation id="7548856833046333824">લેમોનેડ</translation>
 <translation id="7549250950481368089">સાચવેલા પાસવર્ડ અહીં દેખાશે. <ph name="BRAND" />માં <ph name="BEGIN_LINK" /> પાસવર્ડ આયાત કરો<ph name="END_LINK" />.</translation>
 <translation id="7550830279652415241">bookmarks_<ph name="DATESTAMP" />.html</translation>
 <translation id="7551643184018910560">શેલ્ફ પર પિન કરો</translation>
-<translation id="7552191410769096467">ટૅબના ગ્રૂપ શેર કરવા અથવા તેમાં જોડાવા માટે, તમારે સાઇન ઇન કરીને સિંક કરવાની જરૂર છે</translation>
 <translation id="7552196109089297786">Microsoftમાંથી સાઇન આઉટ કરો</translation>
 <translation id="7552846755917812628">નીચેની ટિપને અજમાવો:</translation>
 <translation id="7554791636758816595">નવું ટૅબ</translation>
@@ -6104,7 +6028,6 @@
 <translation id="756445078718366910">બ્રાઉઝર વિંડો ખોલો</translation>
 <translation id="7564847347806291057">પ્રક્રિયાનો અંત કરો</translation>
 <translation id="7567100268516475532">વિભાજિત વ્યૂમાં ટૅબને ખસેડો</translation>
-<translation id="7568014768212280234">તમારું ટૅબનું ગ્રૂપ ભરાઈ ગયું છે, નવા સભ્યો લિંક વડે જોડાઈ શકતા નથી</translation>
 <translation id="756876171895853918">અવતારને કસ્ટમાઇઝ કરો</translation>
 <translation id="7568790562536448087">અપડેટ થઈ રહ્યું છે</translation>
 <translation id="7569074589409043705">પ્રતિસાદ લખો</translation>
@@ -6347,7 +6270,6 @@
 <translation id="7837994938322273689">વિન્ડોને કોઈ નામ આપો...</translation>
 <translation id="7839871177690823984">સ્લૉટ કૅન્યન</translation>
 <translation id="7843778027750163580">શોધો, જુઓ, પેજ, ટેક્સ્ટ, સ્ટ્રિંગ, બદલો, એડિટર, લોકેટ કરો</translation>
-<translation id="7846161022626028328">કોઈ ભૂલ આવી હતી. ફરી પ્રયાસ કરો.</translation>
 <translation id="7846296061357476882">Googleની સેવાઓ</translation>
 <translation id="784652447248278262">હાલની વિન્ડો</translation>
 <translation id="7848244988854036372">બધા (<ph name="URL_COUNT" />)ને નવા ટૅબના ગ્રૂપમાં ખોલો</translation>
@@ -6598,7 +6520,6 @@
 <translation id="8104778744208707085">તમારે આના પર ધ્યાન આપવું જરૂરી છે</translation>
 <translation id="8105273883928376822">ચાલુ રાખવા માટે, કૃપા કરીને સાઇન ઇન કરો.</translation>
 <translation id="8106045200081704138">મારી સાથે શેર કરેલા</translation>
-<translation id="8108161424633979910"><ph name="NUM" /> સભ્ય</translation>
 <translation id="8108853197309181986">તમે આઇસોલેટેડ વિન્ડોમાં છો</translation>
 <translation id="8109109153262930486">ડિફૉલ્ટ અવતાર</translation>
 <translation id="8109991406044913868">AI વડે બનાવેલી થીમ</translation>
@@ -6887,14 +6808,12 @@
 <translation id="8429928917752180743"><ph name="EXTENSION_NAME" /> માટે વધુ વિકલ્પો</translation>
 <translation id="8430438016498244645">આઇસોલેટેડ સત્ર</translation>
 <translation id="8434109185104929038">વાંચન માટે ખૂણાનું સ્થાન</translation>
-<translation id="8434837876193928924">ટૅબના ગ્રૂપની વિગતો</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{આ ટૅબ સંબંધિત સમસ્યાનું નિરાકરણ કરો}one{આ ટૅબ સંબંધિત સમસ્યાનું નિરાકરણ કરો}other{આ ટૅબ સંબંધિત સમસ્યાનું નિરાકરણ કરો}}</translation>
 <translation id="8436800506934625875">Google Password Manager માટે આલ્ફાન્યૂમેરિક રિકવરી પિન બનાવો</translation>
 <translation id="8438518537545182071">તમારા માતાપિતાની પસંદગીઓ હવે તમે ઑનલાઇન વધુ સલામત રાખશે</translation>
 <translation id="8438566539970814960">શોધ અને બ્રાઉઝિંગ વધુ સારું બનાવો</translation>
 <translation id="8439351243086395033">ઓછી એનર્જીનો ઉપયોગ કરીને બ્લૂટૂથ ડિવાઇસ પર મેસેજ મોકલો અને તેનાથી મેસેજ મેળવો.</translation>
 <translation id="8440004142066757254">તમારા ડિવાઇસમાંથી વીડિયો ફાઇલોને બીજી સ્ક્રીન પર કાસ્ટ કરવાનું શરૂ કરો</translation>
-<translation id="844059392176531372">“<ph name="GROUP_NAME" />” ટૅબનું ગ્રૂપ શેર કરો</translation>
 <translation id="844063558976952706">હંમેશા આ સાઇટ પર</translation>
 <translation id="8442599250002885105">{COUNT,plural, =1{છૂપી અથવા આઇસોલેટેડ વિન્ડો ખુલ્લી છે. તે ફરીથી ખુલશે નહીં.}one{તમામ પ્રોફાઇલમાં # છૂપી અને આઇસોલેટેડ વિન્ડો ખુલ્લી છે. તે ફરીથી ખુલશે નહીં.}other{તમામ પ્રોફાઇલમાં # છૂપી અને આઇસોલેટેડ વિન્ડો ખુલ્લી છે. તે ફરીથી ખુલશે નહીં.}}</translation>
 <translation id="84426883520448311">થીમ, રંગ, બૅકગ્રાઉન્ડ, વૉલપેપર, લાઇટ, ડાર્ક, મોડ, લાઇટ મોડ, ડાર્ક મોડ, વ્યક્તિગત, સ્ટાઇલ, સૌંદર્યલક્ષી</translation>
@@ -7016,7 +6935,6 @@
 <translation id="8563898784671745643">સૌથી નીચેની સાઇટને મ્યૂટ કરો</translation>
 <translation id="8564220755011656606">માઇક્રોફોન ઍક્સેસ કરી શકતા નથી</translation>
 <translation id="8564894539416715395">નવું ટૅબ પેજ</translation>
-<translation id="8565021320663436446"><ph name="MEMBER_FULL_NAME" />ને કાઢી નાખીએ?</translation>
 <translation id="8566916288687510520">નવો પાસવર્ડ મેળવ્યો</translation>
 <translation id="8567071953506976243">વિજેટ બ્રાઉઝ કરો</translation>
 <translation id="8569682776816196752">કોઈ ગંતવ્યો મળ્યાં નથી</translation>
@@ -7052,7 +6970,6 @@
 <translation id="860907040896565281">કીબોર્ડ શૉર્ટકટને કસ્ટમાઇઝ કરો...</translation>
 <translation id="8609384931113445781">તમારો ચૅટ ઇતિહાસ ટ્રાન્સફર કરવામાં આવશે નહીં, પરંતુ તમે હજી પણ તેને <ph name="GEMINI_URL" /> પર શોધી શકો છો. તમે સેટિંગમાં જઈને કોઈપણ સમયે મૂળ રીતે તમારા Google એકાઉન્ટ સાથે સંકળાયેલા Gemini પર પાછા સ્વિચ પણ કરી શકો છો.</translation>
 <translation id="8609465669617005112">ઉપર ખસેડો</translation>
-<translation id="8611922158252451755">લિંક ધરાવતી કોઈપણ વ્યક્તિ બધા ટૅબમાં ફેરફાર કરી શકે છે, તેથી સમજદારીપૂર્વક શેર કરો. લિંકની સમયસીમા 48 કલાકમાં સમાપ્ત થાય છે.</translation>
 <translation id="8612252270453580753"><ph name="VISUAL_SEARCH_PROVIDER" /> વડે વીડિયો ફ્રેમ શોધો</translation>
 <translation id="8613504115484579584">સાઇન ઇન કરવાની રીતો</translation>
 <translation id="8613645710357126807">એક્સ્ટેન્શનનો ઉપયોગ કરવાની મંજૂરી નથી</translation>
@@ -7078,7 +6995,6 @@
 <translation id="8633979878370972178">ડિસેમ્બર 2022 પછી Linux ડિવાઇસ પર Chrome ઍપના જૂના વર્ઝન ખૂલશે નહીં. નવું વર્ઝન ઉપલબ્ધ છે કે નહીં તે તમે ચેક કરી શકો છો.</translation>
 <translation id="8634348081024879304">હવેથી તમે Google Pay સાથે તમારા વર્ચ્યુઅલ કાર્ડનો ઉપયોગ કરી શકશો નહીં. <ph name="BEGIN_LINK" />વર્ચ્યુઅલ કાર્ડ વિશે જાણો<ph name="END_LINK" /></translation>
 <translation id="8634703204743010992">ChromeOS વર્ચ્યુઅલ કીબોર્ડ</translation>
-<translation id="8635399646025169806">ટૅબનું ગ્રૂપ રાખીએ?</translation>
 <translation id="8635628933471165173">ફરીથી લોડ થઇ રહ્યું છે…</translation>
 <translation id="8636323803535540285">અહીં ઝડપથી પહોંચવા માટે, <ph name="BRAND" />માં કોઈ શૉર્ટકટ ઉમેરો</translation>
 <translation id="8636500887554457830">સાઇટને પૉપ-અપ મોકલવાની કે રીડાયરેક્ટનો ઉપયોગ કરવાની મંજૂરી આપશો નહીં</translation>
@@ -7231,7 +7147,6 @@
 <translation id="8781834595282316166">ગ્રૂપમાં નવું ટૅબ</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" />, શૉર્ટકટ ખસેડવા માટે ડાબી અને જમણી ઍરો કીનો ઉપયોગ કરો. સમાપ્ત કરવા માટે Enter અથવા Escape દબાવો.</translation>
 <translation id="8783171585655659524">સ્ક્રીનશોટ શામેલ કરો</translation>
-<translation id="878862491037637275">આ ટૅબનું ગ્રૂપ ભરાઈ ગયું છે</translation>
 <translation id="8791157330927639737">અપડેટ કરવા વિશે વધુ જાણો</translation>
 <translation id="8791534160414513928">તમારા બ્રાઉઝિંગ ટ્રાફિક સાથે એક ‘Do Not Track’ વિનંતી મોકલો</translation>
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" /> (આઇસોલેટેડ)</translation>
@@ -7243,7 +7158,6 @@
 <translation id="8800034312320686233">સાઇટ કામ નથી કરતી?</translation>
 <translation id="8803526663383843427">જ્યારે ચાલુ હોય</translation>
 <translation id="8804419452060773146">આમાં ખુલે છે</translation>
-<translation id="8804742093141782941">ગ્રૂપ રાખો</translation>
 <translation id="8804999695258552249">{NUM_TABS,plural, =1{ટૅબને બીજી વિંડોમાં ખસેડો}one{ટૅબને બીજી વિંડોમાં ખસેડો}other{ટૅબને બીજી વિંડોમાં ખસેડો}}</translation>
 <translation id="8805140816472474147">સિંક શરૂ કરવા સિંક સેટિંગ કન્ફર્મ કરો.</translation>
 <translation id="8805255531353778052">વધુ પ્રમાણમાં મેમરી બચત</translation>
@@ -7473,7 +7387,6 @@
 <translation id="9055842392047502565">ઇવેન્ટનો પ્રકાર</translation>
 <translation id="9056788090206401048">કોઈ અન્ય ડિવાઇસ પર તમારી પાસકીનો ઉપયોગ કરવા માટે, બ્લૂટૂથ ચાલુ હોવું આવશ્યક છે. તમે હંમેશાં સેટિંગમાં જઈને આમાં ફેરફાર કરી શકો છો.</translation>
 <translation id="9056810968620647706">કોઈ મેળ મળ્યાં નથી.</translation>
-<translation id="9057030985451135243">શેર કરેલા ટૅબના ગ્રૂપ વિશે જાણો</translation>
 <translation id="9059919860767635617">પાછળ</translation>
 <translation id="9061521313218438086">જો Chromeને તમારો કોઈ પાસવર્ડ સાર્વજનિક ડેટા ઉલ્લંઘનમાં જોવા મળે, તો જો તમે સાઇન ઇન કર્યું હોય, તો Google Password Manager તમારા માટે તમારો પાસવર્ડ બદલવાની ઑફર કરી શકે છે.</translation>
 <translation id="9062873887761404531">નૅવિગેશન શૉર્ટકટ સાફ કરો</translation>
@@ -7653,7 +7566,6 @@
 <translation id="970047733946999531">{NUM_TABS,plural, =1{1 ટેબ}one{# ટેબ્સ}other{# ટેબ્સ}}</translation>
 <translation id="971774202801778802">URL ને બુકમાર્ક કરો</translation>
 <translation id="973473557718930265">છોડી દો</translation>
-<translation id="973788791897303708">આ ટૅબનું ગ્રૂપ ભરાઈ ગયું છે</translation>
 <translation id="97381968209917373"><ph name="CERT_NAME" />નું સર્ટિફિકેટ ડિલીટ કરો</translation>
 <translation id="97570902379088759">તમારી સંસ્થા <ph name="TAB_NAME" />ની સ્ક્રીન શેરિંગને બ્લૉક કરે છે</translation>
 <translation id="975893173032473675">જેમાં અનુવાદ કરવો છે તે ભાષા</translation>
@@ -7678,7 +7590,6 @@
 <translation id="995755448277384931">IBAN ઉમેરો</translation>
 <translation id="996250603853062861">સુરક્ષિત કનેક્શન સ્થાપિત કરી રહ્યું છે...</translation>
 <translation id="997143476478634194">જ્યારે તમે સાઇટની મુલાકાત લો, ત્યારે તે ઑટોમૅટિક રીતે આ સેટિંગને અનુસરે છે. તમને બ્રેકિંગ ન્યૂઝ અથવા ચૅટ મેસેજ વિશે જાણ કરવા માટે સામાન્ય રીતે સાઇટ નોટિફિકેશન મોકલે છે.</translation>
-<translation id="998347228911661591">તમારા ટૅબના ગ્રૂપ સિંક કરવા</translation>
 <translation id="998747458861718449">ત&amp;પાસ કરો</translation>
 <translation id="998852291477823323">ગોઠવેલી પૉલિસીઓ દ્વારા આ ઍક્શનને મંજૂરી આપવામાં આવી ન હતી.</translation>
 </translationbundle>

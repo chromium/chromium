@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="nl">
 <translation id="1002108253973310084">Er is een incompatibele versie gedetecteerd. Controleer of de nieuwste versie van de software is geïnstalleerd op beide computers en probeer het opnieuw.</translation>
-<translation id="1008557486741366299">Niet nu</translation>
 <translation id="1201402288615127009">Volgende</translation>
 <translation id="1297009705180977556">Fout bij maken van verbinding met <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Het gevraagde object bestaat niet.</translation>
@@ -28,7 +27,6 @@ Als <ph name="SERVICE_SCRIPT_NAME" /> al is aangevinkt, vink je dit eerst uit en
 <translation id="2329392777730037872">Kan <ph name="URL" /> niet openen op de client.</translation>
 <translation id="2359808026110333948">Doorgaan</translation>
 <translation id="2366718077645204424">Kan de host niet bereiken. Dit komt waarschijnlijk door de configuratie van het netwerk dat je gebruikt.</translation>
-<translation id="2504109125669302160">Toegangsrechten verlenen aan <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Verbonden met <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Wil je deze computer delen zodat een andere gebruiker deze kan bekijken en bedienen?</translation>
 <translation id="2579271889603567289">De host is gecrasht of kan niet worden gestart.</translation>
@@ -192,7 +190,6 @@ Als '<ph name="SERVICE_SCRIPT_NAME" />' al is aangevinkt, moet je dit uitvinken 
 <translation id="9111855907838866522">Je bent verbonden met je externe apparaat. Tik met vier vingers op het scherm om het menu te openen.</translation>
 <translation id="9126115402994542723">Niet meer vragen naar een pincode bij het aansluiten van dit apparaat op deze host.</translation>
 <translation id="916856682307586697">De standaard XSession starten</translation>
-<translation id="9187628920394877737">Schermopnamerechten verlenen aan <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Ongeldige hostconfiguratie.</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">De auteurs van Chromium</translation>

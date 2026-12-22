@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="hr">
 <translation id="1002108253973310084">Otkrivena je nekompatibilna verzija protokola. Provjerite je li na oba računala instalirana najnovija verzija softvera pa pokušajte ponovo.</translation>
-<translation id="1008557486741366299">Ne sada</translation>
 <translation id="1201402288615127009">Dalje</translation>
 <translation id="1297009705180977556">Pogreška pri povezivanju s računalom <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Traženi objekt ne postoji.</translation>
@@ -28,7 +27,6 @@ Ako je okvir "<ph name="SERVICE_SCRIPT_NAME" />" već potvrđen, uklonite kvači
 <translation id="2329392777730037872">Otvaranje URL-a <ph name="URL" /> na klijentu nije uspjelo.</translation>
 <translation id="2359808026110333948">Nastavi</translation>
 <translation id="2366718077645204424">Nije moguće pristupiti hostu. To je vjerojatno zbog konfiguracije mreže koju upotrebljavate.</translation>
-<translation id="2504109125669302160">Dodijeli usluzi <ph name="PRODUCT_NAME" /> dopuštenje za "Pristupačnost"</translation>
 <translation id="2509394361235492552">Povezano s računalom <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Želite li dijeliti ovo računalo tako da ga neki drugi korisnik može vidjeti i upravljati njime?</translation>
 <translation id="2579271889603567289">Host se srušio ili se nije pokrenuo.</translation>
@@ -192,7 +190,6 @@ Ako je okvir stavke "<ph name="SERVICE_SCRIPT_NAME" />" već potvrđen, poništi
 <translation id="9111855907838866522">Povezani ste s udaljenim uređajem. Da biste otvorili izbornik, prstima dodirnite zaslon.</translation>
 <translation id="9126115402994542723">Nemoj ponovo tražiti PIN prilikom povezivanja s tim hostom s ovog uređaja.</translation>
 <translation id="916856682307586697">Pokrenite zadanu Xsesiju</translation>
-<translation id="9187628920394877737">Dodijelite usluzi <ph name="PRODUCT_NAME" /> dopuštenje za "Snimanje zaslona"</translation>
 <translation id="9213184081240281106">Nevažeća konfiguracija hosta.</translation>
 <translation id="981121421437150478">Izvanmrežno</translation>
 <translation id="985602178874221306">Autori Chromiuma</translation>

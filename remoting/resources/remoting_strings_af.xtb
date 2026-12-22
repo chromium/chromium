@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="af">
 <translation id="1002108253973310084">'n Onversoenbare protokolweergawe is bespeur. Maak seker dat die jongste weergawe van die sagteware op albei rekenaars geïnstalleer is en probeer weer.</translation>
-<translation id="1008557486741366299">Nie nou nie</translation>
 <translation id="1201402288615127009">Volgende</translation>
 <translation id="1297009705180977556">Kon nie aan <ph name="HOSTNAME" /> koppel nie</translation>
 <translation id="1450760146488584666">Die voorwerp wat versoek is, bestaan nie.</translation>
@@ -28,7 +27,6 @@ As "<ph name="SERVICE_SCRIPT_NAME" />" reeds gemerk is, moet jy dit ontmerk en d
 <translation id="2329392777730037872">Kon nie <ph name="URL" /> op die kliënt se toestel oopmaak nie.</translation>
 <translation id="2359808026110333948">Gaan voort</translation>
 <translation id="2366718077645204424">Kan nie die gasheer bereik nie. Dit is waarskynlik weens die opstelling van die netwerk wat jy gebruik.</translation>
-<translation id="2504109125669302160">Verleen "Toeganklikheid"-toestemming aan <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Gekoppel aan <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Wil jy hierdie rekenaar deel sodat 'n ander gebruiker dit kan sien en beheer?</translation>
 <translation id="2579271889603567289">Gasheer het omgeval of kon nie begin nie.</translation>
@@ -192,7 +190,6 @@ As "<ph name="SERVICE_SCRIPT_NAME" />" reeds gemerk is, moet jy dit ontmerk en d
 <translation id="9111855907838866522">Jy is aan jou afstandtoestel gekoppel. Tik met vier vingers op die skerm om die kieslys oop te maak.</translation>
 <translation id="9126115402994542723">Moenie weer vir 'n PIN vra wanneer jy van hierdie toestel af aan hierdie gasheer koppel nie.</translation>
 <translation id="916856682307586697">Begin die verstek-XSession</translation>
-<translation id="9187628920394877737">Verleen "Skermopname"-toestemming aan <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Ongeldige gasheeropstelling.</translation>
 <translation id="981121421437150478">Vanlyn</translation>
 <translation id="985602178874221306">Die Chromium-outeurs</translation>

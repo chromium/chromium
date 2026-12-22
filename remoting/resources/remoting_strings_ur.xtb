@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ur">
 <translation id="1002108253973310084">ایک غیر مطابقت پذیر پروٹوکول ورژن کا پتہ چلا تھا۔ براہ کرم یقینی بنائیں کہ آپ کے پاس دونوں کمپیوٹرز پر سافٹ ویئر کا تازہ ترین ورژن انسٹال ہے اور دوبارہ کوشش کریں۔</translation>
-<translation id="1008557486741366299">ابھی نہیں</translation>
 <translation id="1201402288615127009">اگلا</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" /> سے منسلک ہونے میں خرابی</translation>
 <translation id="1450760146488584666">درخواست کردہ آبجیکٹ موجود نہیں ہے۔</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">کلائنٹ پر <ph name="URL" /> کو کھولنے سے قاصر۔</translation>
 <translation id="2359808026110333948">جاری رکھیں</translation>
 <translation id="2366718077645204424">میزبان تک پہنچنے سے قاصر۔ یہ شاید نیٹ ورک کے اس کنفیگریشن کی وجہ سے ہے جو آپ استعمال کر رہے ہیں۔</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" /> کو 'ایکسیسبیلٹی' کی اجازت دیں</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" /> سے منسلک ہے</translation>
 <translation id="2540992418118313681">کیا آپ دوسرے صارف کے دیکھنے اور کنٹرول کرنے کیلئے اس کمپیوٹر کا اشتراک کرنا چاہیں گے؟</translation>
 <translation id="2579271889603567289">میزبان کریش ہو گیا یا آغاز نہیں ہو سکا۔</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">آپ اپنے ریموٹ آلہ سے منسلک ہیں۔ مینیو کھولنے کیلئے، براہ کرم چار انگلیوں سے اسکرین پر تھپتھپائیں۔</translation>
 <translation id="9126115402994542723">‏اس آلہ سے اس میزبان سے منسلک ہوتے وقت دوبارہ PIN طلب نہ کریں۔</translation>
 <translation id="916856682307586697">‏ڈیفالٹ XSession شروع کریں</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" /> کو 'اسکرین ریکارڈنگ' کی اجازت دیں</translation>
 <translation id="9213184081240281106">غلط میزبان کنفیگریشن۔</translation>
 <translation id="981121421437150478">آف لائن</translation>
 <translation id="985602178874221306">‏Chromium مصنّفین</translation>

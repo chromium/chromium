@@ -92,7 +92,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1084824384139382525">Kopisha ikheli lesixhumanisi</translation>
 <translation id="1085064499066015002">Njalo kuwo wonke amasayithi</translation>
 <translation id="1085340215550339505">Ukuze wenze iziphakamiso zokushintsha iphasiwedi ngesikhathi, ikhontenti nama-URL amakhasi owavakashelayo kungacutshungulwa endaweni engasese kucloud</translation>
-<translation id="1085558727130096638">Joyina iqembu lethebhu no-<ph name="OWNER_FIRST_NAME" /> kanye Nomunye ongu-<ph name="NUM_OTHER_MEMBERS" /></translation>
 <translation id="1086486568852410168">Sesha ngama-Google Lens</translation>
 <translation id="1090126737595388931">Azikho izinhlelo zokusebenza ezingemuva ezisebenzayo</translation>
 <translation id="109038914521989341">Sicela ufake isizathu sokukopisha le datha:</translation>
@@ -145,7 +144,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1137673463384776352">Vula isixhumanisi ku-<ph name="APP" /></translation>
 <translation id="1138686548582345331">{MUTED_NOTIFICATIONS_COUNT,plural, =1{Isaziso Esisha}one{Izaziso Ezintsha ezingu-#}other{Izaziso Ezintsha ezingu-#}}</translation>
 <translation id="1138691154716715755">Ngaphambilini kule nyanga</translation>
-<translation id="1140317858355046628">Uma ulisula, wonke umuntu ngokushesha uzolahlekelwa ukufinyelela eqenjini lethebhu elithi "<ph name="GROUP_NAME" />" futhi lizosuswa kuwo wonke amadivayisi.</translation>
 <translation id="1140351953533677694">Finyelela amadivayisi wakho we-Bluetooth nawomkhiqizo</translation>
 <translation id="1142713751288681188">Uhlobo lwephepha</translation>
 <translation id="1145593918056169051">Iphrinta imile</translation>
@@ -217,7 +215,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1201402288615127009">Okulandelayo</translation>
 <translation id="1202116106683864634">Ingabe uqinisekile ukuthi ufuna ukusula lo khiye wokudlula?</translation>
 <translation id="1202892408424955784">Imikhiqizo elandelelwe</translation>
-<translation id="1203247227716551969">Qinisekisa I-akhawunti Yakho</translation>
 <translation id="1206832039833782423">Ikhodi yakho yokuphepha ingemuva ekhadini lakho</translation>
 <translation id="1208339823324516598">{GROUP_COUNT,plural, =1{Sula iqembu}one{Sula amaqembu}other{Sula amaqembu}}</translation>
 <translation id="1210376751550516429">Khetha idivayisi yokukhishwa komsindo</translation>
@@ -287,7 +284,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1277738741297162935">Buka Kumphathi Wephasiwedi yeGoogle</translation>
 <translation id="1279024913354609713">Ungavumeli</translation>
 <translation id="1282311502488501110">Ungangeni ngemvume</translation>
-<translation id="1282436639288565079">Imininingwane Yeqembu Lethebhu</translation>
 <translation id="1282577885428483870">Amasayithi nama-akhawunti</translation>
 <translation id="1282689009629709205">Igalari Yamakhono</translation>
 <translation id="1284277788676816155">Ungavumeli ukulondoloza idatha</translation>
@@ -330,7 +326,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1327794256477341646">Izici ezidinga indawo yakho ngeke zize zisebenze</translation>
 <translation id="1328041566565643371">Isibambi Sokushintsha Usayizi Somugqa Wethebhu Oqondile (Okuhudulekayo)</translation>
 <translation id="1328364753167940710">Ehoreni elingu-<ph name="NUM_HR" /></translation>
-<translation id="1331065030686329928">Phatha iqembu lethebhu elithi "<ph name="GROUP_NAME" />"</translation>
 <translation id="1331977651797684645">Lo kwakuyimina.</translation>
 <translation id="1333489022424033687">Ezinye izici ku-<ph name="ORIGIN" /> kungenzeka zingasebenzi uze usule idatha amanye amasayithi ayigcine kudivayisi yakho</translation>
 <translation id="1333965224356556482">Ungavumeli amasayithi abone indawo yakho</translation>
@@ -338,7 +333,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="133660899895084533">Funda imininingwane yama-Bluetooth axhumile kukhompyutha kanye nedatha</translation>
 <translation id="1336902454946927954">Ukhiye wakho wokuqinisekisa ubunikazi ukhiyiwe ngoba isigxivizo somunwe asaziwanga. Ukuze uwuvule, faka iphinikhodi yakho.</translation>
 <translation id="1338802252451106843">I-<ph name="ORIGIN" /> ifuna ukuvula lolu hlelo lokusebenza.</translation>
-<translation id="1340839264183302272">Shiya iqembu</translation>
 <translation id="1341701348342335220">Kwenziwe kahle!</translation>
 <translation id="1342886103232377846">Ukuze uhlole amaphasiwedi onakalisiwe, iya Kumphathi Wephasiwedi Ye-Google</translation>
 <translation id="1343920184519992513">Qhubeka lapho ugcine khona futhi uvule isethi ethile yamakhasi</translation>
@@ -596,7 +590,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1634783886312010422">Ingabe usuyishintshile kakade le phasiwedi ku-<ph name="WEBSITE" />?</translation>
 <translation id="1634946671922651819">{MULTI_GROUP_TAB_COUNT,plural, =0{Susa ithebhu bese usule iqembu?}=1{Susa amathebhu bese usule iqembu?}one{Susa amathebhu bese usule amaqembu?}other{Susa amathebhu bese usule amaqembu?}}</translation>
 <translation id="1637765355341780467">Kukhona okungahambanga kahle ngenkathi kuvulwa iphrofayela yakho. Ezinye izici kungenzeka zingatholakali.</translation>
-<translation id="1639239467298939599">Iyalayisha</translation>
 <translation id="1640672724030957280">Iyadawuniloda...</translation>
 <translation id="1641113438599504367">Ukuphequlula okuphephile</translation>
 <translation id="1641884605525735390">{NUM_PASSWORDS,plural, =1{Enye iphasiwedi e-1 ayizange ingeniswe ngoba ayifomethiwe kahle}one{Amanye amaphasiwedi angu-{NUM_PASSWORDS} awazange angeniswe ngoba awafomethwanga kahle}other{Amanye amaphasiwedi angu-{NUM_PASSWORDS} awazange angeniswe ngoba awafomethwanga kahle}}</translation>
@@ -703,7 +696,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1749733017156547309">Kudingeka iphasiwedi</translation>
 <translation id="1750172676754093297">Ukhiye wakho wokufakazela ubuqiniso awukwazi ukugcina izigxivizo zeminwe</translation>
 <translation id="1750238553597293878">Qhubeka usebenzisa amaphasiwedi ku-Google Account yakho</translation>
-<translation id="175081537116822146">Ukungena ngemvume nokuvumelanisa kuyadingeka</translation>
 <translation id="1751262127955453661">I-<ph name="ORIGIN" /> izokwazi ukuhlela amafayela ku-<ph name="FOLDERNAME" /> kuze kube yilapho uvala wonke amathebhu wale sayithi</translation>
 <translation id="17513872634828108">Vula amathebhu</translation>
 <translation id="175196451752279553">Phinda uvule ithebhu evaliwe</translation>
@@ -864,7 +856,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="19147273405311768">Setha kabusha ibha yamathuluzi ngamasethingi okuzenzekelayo</translation>
 <translation id="1915307458270490472">Vala ikholi</translation>
 <translation id="1916770123977586577">Ukuze usebenzise izilungiselelo zakho ezithuthukisiwe kuleli sayithi, layisha kabusha leli khasi</translation>
-<translation id="1917766536967060661">Uzolahlekelwa ukufinyelela eqenjini lethebhu ethi "<ph name="GROUP_NAME" />" ngokushesha, futhi u-<ph name="BLOCKED_MEMBER_FULL_NAME" /> (<ph name="BLOCKED_MEMBER_EMAIL" />) ngeke esakwazi ukuxhumana nawe kuwo wonke amasevisi eGoogle.</translation>
 <translation id="1918141783557917887">Ncane</translation>
 <translation id="1918761619391445601">I-<ph name="EXTENSION_NAME" /> iphiniwe. Bona okwengeziwe okungakhethwa.</translation>
 <translation id="1921544956190977703">Unokuvikeleka okuqine kakhulu kwe-Chrome kumawebhusayithi ayingozi, okudawunilodiwe nezandiso</translation>
@@ -930,7 +921,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="1980168597243156">Isiteshi sasemkhathini</translation>
 <translation id="1981434377190976112">Funda yonke idatha yakho kuwo wonke amawebhusayithi</translation>
 <translation id="1982445813182156480">Thumela imiyalezo futhi wamukele imiyalezo kusuka kumadivayisi eBluetooth usebenzisa amasokhethi.</translation>
-<translation id="1982851102516626421">Uphume ngemvume</translation>
 <translation id="1983612835086592681">Okuvule evikini elidlule</translation>
 <translation id="1984087999855033707">inombolo yefoni</translation>
 <translation id="1984417487208496350">Asikho Isivikelo (akunconywa)</translation>
@@ -1051,7 +1041,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2126167708562367080">Ukuvumelanisa kukhutshazwe umlawuli wakho.</translation>
 <translation id="212962875239908767">Umdwebo wamafutha wokuzindla obonisa ingqondo ecwiliswe emcabangweni phakathi kwedlelo eliphuzi.</translation>
 <translation id="2130235198799290727">Ezithathwe ezandisweni</translation>
-<translation id="2131548114076786395">Ukuze wabelane, ujoyine, futhi uhlanganyele emaqenjini amathebhu, qinisekisa ukuthi nguwe</translation>
 <translation id="2131863825246488194">Vikeleka ku-inthanethi</translation>
 <translation id="2133857665503360653">Phinda uzame i-<ph name="FILE_NAME" /></translation>
 <translation id="2134044938347520790">Yabelana ngezinkinga zemodi yokufunda noma izicelo zesakhi</translation>
@@ -1106,7 +1095,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2186539124645132614">Qala ingxoxo entsha ngeGemini</translation>
 <translation id="2187906491731510095">Izandiso zubuyekeziwe</translation>
 <translation id="2188881192257509750">Vula i-<ph name="APPLICATION" /></translation>
-<translation id="2188919919468240749">Sula Iqembu Lethebhu?</translation>
 <translation id="2190355936436201913">(lutho)</translation>
 <translation id="2190967441465539539">Ayikwazi ukufinyelela ikhamera nemakrofoni</translation>
 <translation id="2192505247865591433">Kusuka ku-:</translation>
@@ -1207,7 +1195,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2286840900796601828">Buyisela emuva ngamasekhondi ayi-10</translation>
 <translation id="2287617382468007324">Ikheli le-IPP lokuphrinta</translation>
 <translation id="2289567621059034186">Ithebhu entsha ngezansi</translation>
-<translation id="2292590498047171967">Ukuze wabelane ngamathebhu futhi uhlanganyele nabanye, vumelanisa umlando wakho namathebhu ku-<ph name="EMAIL" /></translation>
 <translation id="2292848386125228270">Sicela uqale i-<ph name="PRODUCT_NAME" /> njengomsebenzisi ojwayelekile. Uma kumele uqalise njengempande yokuthuthukiswa, phinda uqalise ngefulegi le---no-sandbox.</translation>
 <translation id="2292862094862078674">Hlola i-inthanethi yakho bese uzama futhi. Usengakhetha kumatimu akhiqizwe ngaphambilini angenzansi.</translation>
 <translation id="2294358108254308676">Ingabe ufuna ukufaka i-<ph name="PRODUCT_NAME" />?</translation>
@@ -1234,7 +1221,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2326906096734221931">Vula amasethingi e-app</translation>
 <translation id="2326931316514688470">&amp;Phinda ulayishe uhlelo lokusebenza</translation>
 <translation id="2327920026543055248">Faka uhlamvu olungu-<ph name="CHARACTER" /> kwezingu-<ph name="TOTAL" /></translation>
-<translation id="2328474416100889417">Wonke umuntu uzolahlekelwa ukufinyelela eqenjini lethebhu ethi "<ph name="GROUP_NAME" />" ngokushesha, futhi wonke amalinki ezimemo azovalwa</translation>
 <translation id="2328773543844041445">Nweba ngokuzenzakalelayo amathebhu lapho uhambisa phezulu</translation>
 <translation id="232936259653692697">Buza iGemini noma yini njengoba ubhrawuza, futhi uthole izimpendulo ezisekelwe kumafayela namasevisi kuyo yonke inhlangano yakho, konke ngokuvikelwa kwezinga lebhizinisi</translation>
 <translation id="2330182457402792918">Khetha amafayela le sayithi engawafunda</translation>
@@ -1327,7 +1313,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2435457462613246316">Bonisa iphasiwedi</translation>
 <translation id="2435670725585845785">Phina ithebhu yokusesha</translation>
 <translation id="2436385001956947090">Kopisha &amp;ilinki</translation>
-<translation id="2437561292559037753">Ukwabelana Ngedatha</translation>
 <translation id="243878895369688216">Kuvulwe izolo</translation>
 <translation id="2438853563451647815">Ayixhunyiwe kuphrinta</translation>
 <translation id="2439626940657133600">Ilayisha i-<ph name="WINDOW_TITLE" /></translation>
@@ -1361,7 +1346,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
         <ph name="BREAK" />
         Ungalawula amasethingi ukusuka kumenyu yekhadi noma ubone okungakhethwa kukho okuningi Ekuqambeni Ngokwabahlinzekelwayo iChrome.</translation>
 <translation id="2464079411014186876">U-Ayisikhilimu</translation>
-<translation id="2467933879189426525">Joyina iqembu lethebhu no-<ph name="OWNER_FIRST_NAME" /> kanye Nabanye abangu-<ph name="NUM_OTHER_MEMBERS" /></translation>
 <translation id="2468205691404969808">Isebenzisa amakhukhi ukuze ikhumbule okuncamelayo, nanoma ungawavakasheli lawo makhasi.</translation>
 <translation id="2468402215065996499">I-Tamagotchi</translation>
 <translation id="2468470085922875120">Usebenzisa amaphasiwedi okunzima ukuwaqagela</translation>
@@ -1452,10 +1436,8 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2564520396658920462">Ukwenza kusebenze i-JavaScript nge-AppleScript kuvaliwe. Ukuze ukuvule, kusukela kubha yemenyu, hamba kokuthi Buka &gt; Unjiniyela &gt; Vumela i-JavaScript kusukela kumicimbi ye-Apple. Ukuze uthole olunye ulwazi: https://support.google.com/chrome/?p=applescript</translation>
 <translation id="2564653188463346023">Ukuhlola ukupela okuthuthukisiwe</translation>
 <translation id="256481480019204378">I-ID ye-Google Account</translation>
-<translation id="2566146433999774844">Joyina iqembu lethebhu no-<ph name="OWNER_FIRST_NAME" /> kanye nabanye abangu-<ph name="NUM_OTHER_MEMBERS" /></translation>
 <translation id="2568774940984945469">Isiqukathi sebha yolwazi</translation>
 <translation id="257088987046510401">Amatimu</translation>
-<translation id="2573147659521059501">Amathebhu angu-<ph name="NUM" /></translation>
 <translation id="2573276323521243649">Emuva ukusuka ekhasini lokukhetha isithombe</translation>
 <translation id="2574037773163798130">{NUM_TABS,plural, =1{Yabelana Ngethebhu neGemini}one{Yabelana Ngamathebhu angu-# neGemini}other{Yabelana Ngamathebhu angu-# neGemini}}</translation>
 <translation id="2575247648642144396">Lesi sithonjana sizobonakala uma isandiso singenza okuthile kukhasi lamanje. Sebenzisa lesi sandiso ngokuchofoza kusithonjana noma ngokucindezela ku-<ph name="EXTENSION_SHORTCUT" />.</translation>
@@ -1463,7 +1445,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2575441894380764255">Ayivumelekile ukubonisa izikhangiso ezisongelayo noma ezidukisayo</translation>
 <translation id="2575502321843437554">Ukungazibandakanyi ngokwanele</translation>
 <translation id="2575713839157415345">{YEARS,plural, =1{Le divayisi izolondolozwa unyaka o-1 futhi ungakwazi ukuxhuma ngaphandle kwekhodi esikhathini esizayo. Lokhu kusetshwa ngumlawuli wakho.}one{Le divayisi izolondolozwa iminyaka engu-{YEARS} futhi ungakwazi ukuxhuma ngaphandle kwekhodi esikhathini esizayo. Lokhu kusetshwa ngumlawuli wakho.}other{Le divayisi izolondolozwa iminyaka engu-{YEARS} futhi ungakwazi ukuxhuma ngaphandle kwekhodi esikhathini esizayo. Lokhu kusetshwa ngumlawuli wakho.}}</translation>
-<translation id="2577981599306533385">U-<ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) uzolahlekelwa ukufinyelela eqenjini lethebhu ethi <ph name="GROUP_NAME" /> ngokushesha, futhi ngeke esakwazi ukuxhumana nawe kuwo wonke amasevisi eGoogle.</translation>
 <translation id="2579341115189727508">Isiza amasayithi ukuba afinyeze, alungise amaphutha okubhala, enze amagama-ncazo, nokuningi</translation>
 <translation id="2580889980133367162">Vumela njalo i-<ph name="HOST" /> ukuthi ilande amafayela amaningi</translation>
 <translation id="2583877283803564049">Phina kubha yamathuluzi</translation>
@@ -1610,7 +1591,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2738030019664645674">Ungavumeli amasayithi ukuthi asebenzise amafonti afakwe kudivayisi yakho</translation>
 <translation id="2739191690716947896">Lungisa isiphazamisi</translation>
 <translation id="2739240477418971307">Shintsha amasethingi akho okufinyelela</translation>
-<translation id="2739887572830526131">Gcina leli qembu ukuze wengeze amathebhu kamuva, noma lisule uma ungasalidingi.</translation>
 <translation id="2739917034504760471">Thola incazelo noma ufunde kabanzi ngesihloko</translation>
 <translation id="274029851662193272">Icindezelwe phansi</translation>
 <translation id="2740531572673183784">Ok</translation>
@@ -1627,7 +1607,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2751320815618312249">+ <ph name="NUM" /> okwengeziwe</translation>
 <translation id="2751883373055093745">I-<ph name="WEBSITE" /> ifuna ukufunda inombolo ye-ID yokhiye wakho wokuqinisekisa ubunikazi. Isayithi lizokwazi ngokuqondile ukuthi yimuphi ukhiye wokuqinisekisa ubunikazi owusebenzisayo.</translation>
 <translation id="2755367719610958252">Phatha izici zokufinyeleleka</translation>
-<translation id="2756754491396884324">Vimba bese Ushiya Iqembu?</translation>
 <translation id="2756936198272359372">Ayivumelekile ukusebenzisa i-JavaScript</translation>
 <translation id="2757292392033317957">Susa Ukuthula Kusayithi Elingakwesokudla</translation>
 <translation id="2757338480560142065">Yenza isiqinisekiso sokuthi iphasiwedi oyilondolozayo ifana nephasiwedi ye-<ph name="WEBSITE" /></translation>
@@ -1763,7 +1742,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2903764741244499151">Amasayithi angafaka isithombe-esithombeni ngokuzenzekelayo. Lokhu kukuvumela ukuthi uqhubeke nokubuka ividiyo, kuyilapho ukhulula isikrini sakho ukuze wenze eminye imisebenzi.</translation>
 <translation id="2903882649406874750">Hlala uvimbela i-<ph name="HOST" /> kusukela ekufinyeleleni kuzinzwa</translation>
 <translation id="290415756080113152">Amasayithi awakwazi ukubuka noma ukusebenzisa amaphrinta afinyelelwa idivayisi yakho</translation>
-<translation id="2904506722835398619">Ukungena ngemvume Nokuvumelanisa Kuyadingeka</translation>
 <translation id="2907619724991574506">Ama-URL wokuqala</translation>
 <translation id="2909334296570021569">Vula iqembu lethebhu</translation>
 <translation id="2909487040556589351">Thola iChrome edivayisini yakho yeselula</translation>
@@ -1821,10 +1799,8 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="2972581237482394796">&amp;Yenza futhi</translation>
 <translation id="2973324205039581528">Thulisa isayithi</translation>
 <translation id="2975761176769946178">I-URL iyadingeka</translation>
-<translation id="2975845084271617886">Joyina futhi Vula</translation>
 <translation id="2976547701881428815">Amathuluzi nezenzo</translation>
 <translation id="2977480621796371840">Susa kusukela kuqembu</translation>
-<translation id="2978697251742938065">Hlanganyela nabanye</translation>
 <translation id="2979639724566107830">Vula ewindini elisha</translation>
 <translation id="2979893796619951531">Khipha isayithi</translation>
 <translation id="2981728693230031897">Finyeza leli khasi ngeGemini</translation>
@@ -1892,7 +1868,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3037193115779933814">Izinhlamvu Nezinombolo</translation>
 <translation id="303955801043931176">Ithebhu ivaliwe</translation>
 <translation id="3040435070100611531">Izimvume zakho zeGoogle Wallet</translation>
-<translation id="304169924727249890">Joyina Iqembu Lethebhu no-<ph name="OWNER_FIRST_NAME" /></translation>
 <translation id="3043016484125065343">Ngena ngemvume ukuze ubone amabhukhimakhi akho</translation>
 <translation id="3043581297103810752">Kusuka ku-<ph name="ORIGIN" /></translation>
 <translation id="3043977478651331629">Okungakhethwa kukho kwe-<ph name="SECTION_NAME" /></translation>
@@ -1997,10 +1972,8 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3155163173539279776">Phinda uqalise i-Chromium</translation>
 <translation id="3155394504825881014">Guqula Iqembu Lamathebhu libe Ifolda Yamabhukhimakhi</translation>
 <translation id="3156511682997763015">Dlulisela phambili imizuzwana engu-10</translation>
-<translation id="3157330780336267229">Ukuze wabelane noma ujoyine amaqembu amathebhu, udinga ukuvula ukuvumelanisa</translation>
 <translation id="3157931365184549694">Buyisela</translation>
 <translation id="3158203338449343164">Susa ukuphina Ithebhu Yokusesha</translation>
-<translation id="3159335509547415276">Funda mayelana nama-akhawunti avinjiwe</translation>
 <translation id="3159493096109238499">I-Beige</translation>
 <translation id="3163085718713826852">Faka iphasiwedi yesitifiketi</translation>
 <translation id="3163123168164085995">IGemini Enterprise kuChrome manje isiyatholakala</translation>
@@ -2159,7 +2132,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3308604065765626613">{GROUP_COUNT,plural, =1{Amathebhu azohlala evuliwe kule divayisi kodwa iqembu lizosulwa unomphela.}one{Amathebhu azohlala evuliwe kule divayisi kodwa amaqembu azosulwa unomphela.}other{Amathebhu azohlala evuliwe kule divayisi kodwa amaqembu azosulwa unomphela.}}</translation>
 <translation id="3309124184713871355">Ukwakheka</translation>
 <translation id="3309330461362844500">I-ID yephrofayela yesitifiketi</translation>
-<translation id="3310379801837527592">Joyina iqembu lethebhu no-<ph name="OWNER_FIRST_NAME" /> kanye nomunye ongu-<ph name="NUM_OTHER_MEMBERS" /></translation>
 <translation id="331080746368555063">Amasayithi ayimfihlo angase ahlanganise izinto ezinjenge-intanethi yangaphakathi yenkampani yakho</translation>
 <translation id="3311007761540106761">Okuzenzakalelayo kwesistimu</translation>
 <translation id="3312300514034250578">Ukuphequlula Ngokuphepha Okugqamile</translation>
@@ -2207,7 +2179,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3362915550009543917">Umdwebo wamafutha we-serene obonisa idlelo eliphuzi, uvusa umuzwa wokuthula nokucabangisisa kwengqondo.</translation>
 <translation id="3363202073972776113">Le phrofayela entsha izophathwa inhlangano yakho. <ph name="BEGIN_LINK" />Funda kabanzi<ph name="END_LINK" /></translation>
 <translation id="3365598184818502391">Sebenzisa noma u-Ctrl noma u-Alt</translation>
-<translation id="3365651640097487828">Ukuze wabelane ngamathebhu futhi uhlanganyele nabanye, qinisekisa ukuthi nguwe futhi uvumelanise umlando wakho namathebhu</translation>
 <translation id="3368662179834713970">Indlu</translation>
 <translation id="3369624026883419694">Ixazulula umsingathi...</translation>
 <translation id="3372602033006349389">Kwamanye amadivayisi</translation>
@@ -2344,7 +2315,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3511358375261756531">Nweba i-<ph name="HEADER" /></translation>
 <translation id="351152300840026870">Ifonti yobubanzi obugxilisiwe</translation>
 <translation id="3512465804715993309">Ukugqamisa okuguquguqukayo</translation>
-<translation id="3513019849832307207">Joyina futhi vula</translation>
 <translation id="3513563267917474897">Islayida sehue esisuka ku-<ph name="MIN_VALUE" /> ukuya ku-<ph name="MAX_VALUE" /></translation>
 <translation id="3514647716686280777">Uthola ukuvikeleka okujwayelekile. Ukuze uthole ukuvikeleka okwengeziwe kumawebhusayithi ayingozi, okudawunilodiwe, nezandiso, vula Ukuphequlula Ngokuphepha Okugqamile kumasethingi e-Chrome.</translation>
 <translation id="3514681096978190000">Leli fayela lengobo yomlando lihlanganisa namanye amafayela angase afihle uhlelo olungayilungele ikhompuyutha</translation>
@@ -2406,7 +2376,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3576324189521867626">Ifakwe ngempumelelo</translation>
 <translation id="3577036603268648505">Vikeleka Ku-inthanethi</translation>
 <translation id="3577178956237526436">Susa ukuthula esayithini elingakwesokunxele</translation>
-<translation id="3577473026931028326">Kunento engahambanga kahle. Zama futhi.</translation>
 <translation id="3578100826941720337">Izinjini zokusesha ezengeziwe</translation>
 <translation id="3578230582111850125">khetha umbhalo ukuze ubuze iGemini</translation>
 <translation id="3581861561942370740">Sesha umlando wokudawuniloda</translation>
@@ -2675,7 +2644,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3812525830114410218">Isitifiketi esingalungile</translation>
 <translation id="3813296892522778813">Iya kokuthi <ph name="BEGIN_LINK_CHROMIUM" />usizo lwe-Google Chrome<ph name="END_LINK_CHROMIUM" /> uma ungakwazi ukuthola okufunayo.</translation>
 <translation id="3815509884387832993">Lalela leli khasi njengokungathi yi-podcast nge-playback ye-AI usebenzisa inkinobho ethi Vula iPlayback ye-AI kubha yamathuluzi yemodi yokufunda</translation>
-<translation id="3815668647912194650">Gcina leli qembu ukuze ufake amathebhu kamuva, noma ulishiye uma ungasafuni ukufinyelela kulo.</translation>
 <translation id="3816118180265633665">Imibala ye-Chrome</translation>
 <translation id="3817524650114746564">Vula izilungiselelo ze-proxy zekhompyutha yakho</translation>
 <translation id="3817879349291136992">I-Aurora Borealis ebusuku, phezu kwendlu encane yekhotheshi.</translation>
@@ -2720,7 +2688,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3856902135796972992">Le sayithi idinga isenzo esengeziwe. Yiphothule ekhasini ukuze ushintsho lwephasiwedi luqedwe.</translation>
 <translation id="3858860766373142691">Igama</translation>
 <translation id="385939467708172187">Sebenzisa iphasiwedi eqinile</translation>
-<translation id="386009056910366930">Phatha iqembu lethebhu elithi "<ph name="GROUP_NAME" />"</translation>
 <translation id="3861977424605124250">Bonisa ekuqaleni</translation>
 <translation id="3863215163880213672">Ngenisa futhi Ubophezele ku-<ph name="CERT_GROUP" /></translation>
 <translation id="3864481028928394786">Uvakashele lawa masayithi, futhi acele ukuba abe isinqamuleli. Ungakhetha ukuwavula.</translation>
@@ -2732,7 +2699,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3869917919960562512">Inkomba engalungile.</translation>
 <translation id="3870626286046977643">Yabelana futhi ngomsindo wesistimu</translation>
 <translation id="3870688298003434214">Susa ukukhetha i-<ph name="BOOKMARK_TITLE" /></translation>
-<translation id="3870908470613821006">Wonke umuntu uzolahlekelwa ukufinyelela ngokushesha iqembu lethebhu "<ph name="GROUP_NAME" />" futhi lizosuswa kuwo wonke amadivayisi</translation>
 <translation id="3870931306085184145">Awekho amaphasiwedi alondolozelwe i-<ph name="DOMAIN" /></translation>
 <translation id="3871311639805275356">{NUM_TABS,plural, =1{<ph name="GROUP_TITLE" /> (Ithebhu e-1)}one{<ph name="GROUP_TITLE" /> (Amathebhu angu-#)}other{<ph name="GROUP_TITLE" /> (Amathebhu angu-#)}}</translation>
 <translation id="3872216204881482120">Okunenkanyezi</translation>
@@ -2752,7 +2718,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3894427358181296146">Engeza ifolda</translation>
 <translation id="389521680295183045">Amasayithi angabuza ukuze azi ukuthi uyisebenzisa nini idivayisi yakho</translation>
 <translation id="3898327728850887246">I-<ph name="SITE_NAME" /> ifuna: <ph name="FIRST_PERMISSION" /> ne-<ph name="SECOND_PERMISSION" /></translation>
-<translation id="3898498281932368596">Vimba bese uyashiya</translation>
 <translation id="3898743717925399322">Iphasiwedi yakho ye-<ph name="WEBSITE" /> ilondolozwe kule divayisi naku-Google Account yakho. Iyiphi ofuna ukuyisula?</translation>
 <translation id="3898768766145818464">Dlala noma misa kancane ividiyo</translation>
 <translation id="3899457911440165602">Iphutha lokusula isitifiketi</translation>
@@ -2816,7 +2781,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3958088479270651626">Ngenisa amabhukhimakhi nezilungiselelo</translation>
 <translation id="3958110062351175311">Ivunyelwe ukubonisa izicelo kubha yamathuluzi</translation>
 <translation id="3958821725268247062">I-<ph name="APP_NAME" /> isivele ifakiwe</translation>
-<translation id="3959969108528118741">Umnikazi</translation>
 <translation id="3961005895395968120">Izenzo ezengeziwe ze-<ph name="IBAN_DESCRIPTION" /></translation>
 <translation id="3961823084595287812">Njalo vumela u-<ph name="HOST" /> ukuba asebenzise izinkomba ukudlala ikhontenti evikelekile</translation>
 <translation id="3965467402665811906">Amasayithi angacela ukusebenzisa ulwazi alulondolozile ngawe</translation>
@@ -2838,7 +2802,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="3984135167056005094">Ungafaki ikheli le-imeyili</translation>
 <translation id="398477389655464998">Kopisha Isixhumanisi Kokokugqamisa</translation>
 <translation id="3986813315215454677">I-ChromeOS Bluetooth</translation>
-<translation id="3987307536043958493">Vimba bese Uyashiya</translation>
 <translation id="3987544746655539083">Qhubeka nokuvimba leli sayithi ekufinyeleleni indawo yakho</translation>
 <translation id="3987993985790029246">Kopisha isixhumanisi</translation>
 <translation id="3988124842897276887">Le thebhu ixhunywe kudivayisi ye-USB</translation>
@@ -2953,7 +2916,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="4131283654370308898">Vumela i-<ph name="EXTENSION_NAME" /> kuleli sayithi</translation>
 <translation id="4131410914670010031">Okumnyama nokumhlophe</translation>
 <translation id="4132108564882155194">Ukuze uthole uhlu lwakho lokufunda nokuningi ku-<ph name="DEVICE" />, ngena ngemvume njengo-<ph name="EMAIL" /></translation>
-<translation id="4132137475637520539">Vumela noma ubani onelinki ukujoyina</translation>
 <translation id="4132969033912447558">Qala kabusha i-<ph name="FILE_NAME" /></translation>
 <translation id="4133076602192971179">Vula uhlelo lokusebenza ukushintsha iphasiwedi yakho</translation>
 <translation id="4134838386867070505">Isinyathelo soku-1 kwezi-4: Chaza inkinga</translation>
@@ -3094,7 +3056,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="4289540628985791613">Ukubuka konke</translation>
 <translation id="428963538941819373">La masayithi angasebenzisa imininingwane ayilondolozile ngawe njengoba ubhrawuza <ph name="HOST" /></translation>
 <translation id="4290791284969893584">Ngemuva kokuvala ikhasi, imisebenzi oyiqalile kungenzeka ingaqedi</translation>
-<translation id="4290826901752066702">Ilungu elingu-<ph name="NUM" /></translation>
 <translation id="429312253194641664">Isayithi lidlala imidiya</translation>
 <translation id="4293154608148215505">ifoni yakho</translation>
 <translation id="429344752071832554">Susa Ukugxilisa Iqembu</translation>
@@ -3320,7 +3281,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="4538417792467843292">Susa igama</translation>
 <translation id="4538792345715658285">Kufakwe ngenqubomgomo yebhizinisi.</translation>
 <translation id="4540409690203718935">Ayikwazi ukufinyelela Umphathi Wephasiwedi Ye-Google. Zama futhi emizuzwini embalwa</translation>
-<translation id="4540780316273593836">Kukhona Okungahambanga Kahle</translation>
 <translation id="4541396589393395475">Lesi sakhi sivaliwe enhlanganweni yakho</translation>
 <translation id="4542520061254486227">Funda idatha yakho ku-<ph name="WEBSITE_1" /> naku-<ph name="WEBSITE_2" /></translation>
 <translation id="4545028762441890696">Ukuze uyinike amandla kabusha, yamukela izimvume ezintsha:</translation>
@@ -3409,7 +3369,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="4632655012900268062">Yenza ngokwezifiso amakhadi</translation>
 <translation id="4635398712689569051">I-<ph name="PAGE_NAME" /> ayitholakali kubasebenzisi abayisihambeli.</translation>
 <translation id="4635975718422788482">{FILE_LIMIT,plural, =1{Layisha isithombe esi-1 ukuze ulisebenzise nombuzo wakho}one{Layisha izithombe ezifika kwezingu-# ukuze uzisebenzise nombuzo wakho}other{Layisha izithombe ezifika kwezingu-# ukuze uzisebenzise nombuzo wakho}}</translation>
-<translation id="4638568775382459156">Wabelane Ngomsebenzi Weqembu Lethebhu</translation>
 <translation id="4643612240819915418">Vula ividiyo kuthebhu entsha</translation>
 <translation id="4644205769234414680">Vumela ku-incognito</translation>
 <translation id="4645322559577140968">{GROUP_COUNT,plural, =1{Sula Iqembu Lethebhu?}one{Sula Amaqembu Ethebhu?}other{Sula Amaqembu Ethebhu?}}</translation>
@@ -3540,13 +3499,11 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="4769632191812288342">Uthola ukuvikelwa okujwayelekile</translation>
 <translation id="4770119228883592393">Imvume iceliwe, cindezela u-⌘ + Option + Umcibisholo waphansi ukuze uphendule</translation>
 <translation id="4772914216048388646">Kuhlelekile</translation>
-<translation id="4773122030389014189">Yabelana ngeqembu lethebhu elithi "<ph name="GROUP_NAME" />"</translation>
 <translation id="4773299976671772492">Imisiwe</translation>
 <translation id="477548766361111120">Vumela isandiso ukuthi sifunde futhi siguqule leli sayithi</translation>
 <translation id="4775646243557794597"><ph name="TIME_PERIOD" /> kususiwe</translation>
 <translation id="4776594120007763294">Ukwengeza ikhasi ukuze ulifunde ngemuva kwesikhathi, chofoza inkinobho</translation>
 <translation id="4777813841994368231">Kuvuliwe • Lesi sandiso asishicilelwe unjiniyela waso</translation>
-<translation id="4777866634702576038">Sula iqembu lethebhu?</translation>
 <translation id="4778630024246633221">Umphathi Wesitifiketi</translation>
 <translation id="4778653490315793244">Akukho okuzoboniswa okwamanje</translation>
 <translation id="4778654838507641640">Shintshela ku-akhawunti ekwenye ikhompyutha yakho</translation>
@@ -3725,7 +3682,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="4952628481830269193">Veza ibha yebhukhimakhi</translation>
 <translation id="4954652437333037880">Ifayela</translation>
 <translation id="4954831709600868883">Buza nge-<ph name="TEXT" /></translation>
-<translation id="4956593309300508411">Misa Ukwabelana?</translation>
 <translation id="4957834029862932650">Enye ikhompyutha yakho isebenzisa i-akhawunti ehlukile enolwazi olulondoloziwe oluningi. Ukuze ulethe leyo akhawunti kule khompyutha, yakha iphrofayela ewindini elisha. Amathebhu akho amanje ahlala evuliwe.</translation>
 <translation id="4958009531430054995">Londoloza kufolda ekule divayisi kuphela?</translation>
 <translation id="4958931830785526368">Thulisa isayithi elingezansi</translation>
@@ -3750,7 +3706,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="4977942889532008999">Qinisekisa ukufinyelela</translation>
 <translation id="4980805016576257426">Lesi sandiso siqukethe uhlelo olungayilungele ikhompuyutha.</translation>
 <translation id="4983159853748980742">Iphasiwedi yakho ayizange yabiwe. Hlola ukuxhumeka kwakho kwe-inthanethi futhi wenze isiqiniseko sokuthi ungene ngemvume ku-Chrome. Bese uzame futhi.</translation>
-<translation id="498624032394115435">Noma ngubani onelinki angahlela wonke amathebhu.</translation>
 <translation id="4986728572522335985">Lokhu kuzosusa yonke idatha kukhiye wokuqinisekisa ubunikazi, efaka IPHINIKHODI yayo</translation>
 <translation id="4988526792673242964">Amakhasi</translation>
 <translation id="49896407730300355">Jikisa n&amp;gokuphikisana newashi</translation>
@@ -3781,7 +3736,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="5018207570537526145">Vula isandiso sewebhusayithi</translation>
 <translation id="5020008942039547742">Khetha iwindi elehlukile</translation>
 <translation id="5020146655450187658">Awuxhunyiwe ku-inthanethi. Hlola ukuxhumeka kwakho kwe-inthanethi ukuze ulawule amasayithi iGemini engakungenisa ngemvume kuwo.</translation>
-<translation id="5021500396464456616">Xhumana nomuntu othumele le linki</translation>
 <translation id="5022002733221273941">Ikhasi lekhontenti</translation>
 <translation id="5024511550058813796">Uzoba nomlando wakho kuwo wonke amadivayisi akho avunyelanisiwe ukuze uqhubeke nalokho ubukwenza</translation>
 <translation id="5024992827689317672">Idatha isuliwe</translation>
@@ -4086,7 +4040,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="536882527576164740">{0,plural, =1{I-Incognito}one{I-Incognito (#)}other{I-Incognito (#)}}</translation>
 <translation id="5370819323174483825">Ph&amp;inda ulayishe</translation>
 <translation id="5372632722660566343">Qhubeka ngaphandle kwe-akhawunti</translation>
-<translation id="5375374982898812658">Ngokushesha uzolahlekelwa ukufinyelela eqenjini lethebhu ethi "<ph name="GROUP_NAME" />", futhi lizosuswa kuwo wonke amadivayisi akho</translation>
 <translation id="5375517140689139594">Imodi yokufunda (<ph name="READING_MODE_SHORTCUT" />)</translation>
 <translation id="5375577102295339548">Amasayithi angasiza ukuqinisekisa ukuthi awuyona i-bot</translation>
 <translation id="5376094717770783089">Ucela ukufinyelela</translation>
@@ -4116,7 +4069,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="5407167491482639988">Akufanelekile</translation>
 <translation id="5408750356094797285">Sondeza: <ph name="PERCENT" /></translation>
 <translation id="5409044712155737325">Kusukela ku-akhawunti yakho ye-Google</translation>
-<translation id="5410300144953132176"><ph name="OWNER_FULL_NAME" /> (<ph name="OWNER_EMAIL" />) ufuna ukuthi ujoyine iqembu lethebhu. Noma ubani onelinki angahlela onke amathebhu, ngakho joyina ngokuqapha. Ilinki iphelelwa isikhathi emahoreni angama-48.</translation>
 <translation id="5410889048775606433">I-Fuchsia</translation>
 <translation id="5414566801737831689">Funda izithonjana zamawebhusayithi owavakashelayo</translation>
 <translation id="5414836363063783498">Iyaqinisekisa…</translation>
@@ -4126,7 +4078,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="5417293056300086453">Le sayithi ingasebenzisa izinkomba ukudlala ikhontenti evikelekile.</translation>
 <translation id="5417312524372586921">Amatimu esiphequluli</translation>
 <translation id="541822678830750798">Icela ukufunda nokushintsha leli sayithi</translation>
-<translation id="542073632571549028">U-<ph name="MEMBER_FULL_NAME" /> (<ph name="EMAIL" />) uzolahlekelwa ukufinyelela ngokushesha eqenjini lethebhu ethi "<ph name="GROUP_NAME" />"</translation>
 <translation id="542237158771780634">Uma ivuliwe, idatha ilondolozwa kwiGoogle Account futhi ingasetshenziswa kuwo wonke amadivayisi akho. Uma ivaliwe, idatha ilondolozwa kuphela kule divayisi.</translation>
 <translation id="5423600335480706727">Uma uvakasha ngesikhathi esizayo, i-<ph name="SITE" /> izosebenzisa izimvume ezizenzekelayo</translation>
 <translation id="5423829801105537712">Ukuhlola isipele okuvamile</translation>
@@ -4268,7 +4219,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="5563234215388768762">Sesha i-Google noma thayipha i-URL</translation>
 <translation id="5563460629751333413">Sinenkinga yokuxhumeka kunethiwekhi. Sicela uzame futhi kamuva.</translation>
 <translation id="5563698194918415761">Isibuyekezo sivinjwe yinqubomgomo yenethiwekhi noma iseva elibamba.</translation>
-<translation id="5563824734298958390">Shiya Iqembu Lethebhu?</translation>
 <translation id="5565606467367006469">Thumela ngokushesha amalinki efonini yakho noma kunoma iyiphi enye idivayisi lapho ungene khona ngemvume</translation>
 <translation id="5568069709869097550">Ayikwazi ukungena ngemvume</translation>
 <translation id="5568525251731145240">Sula idatha yesayithi nezimvume ze-<ph name="SITE_NAME" />, wonke amasayithi angaphansi kwayo, nama-app afakiwe?</translation>
@@ -4311,7 +4261,6 @@ Hlola amaphasiwedi wakho noma kunini ku-<ph name="GOOGLE_PASSWORD_MANAGER" />.</
 <translation id="561698261642843490">Vala i-Firefox</translation>
 <translation id="5616991717083739666">Phina iqembu kubha yamabhukhimakhi</translation>
 <translation id="5617102698820048861">Ezinye izandiso zingase zidinge ukufinyelela unomphela ukuze zisebenze njengoba kulindelekile. Ungashintsha lokhu noma kunini.</translation>
-<translation id="561748693926762192">Vumelanisa Amaqembu Akho Amathebhu</translation>
 <translation id="5620163320393916465">Awekho amaphasiwedi alondoloziwe</translation>
 <translation id="5620540760831960151">Lolu hlu luthonywa i-<ph name="BEGIN_LINK1" />{BrowserSwitcherUrlList}<ph name="END_LINK1" />
           , <ph name="BEGIN_LINK2" />{BrowserSwitcherExternalSitelistUrl}<ph name="END_LINK2" />
@@ -4374,7 +4323,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="5693255400847650006">Imakrofoni iyasebenza</translation>
 <translation id="5693806089748511108">Amakhono akho</translation>
 <translation id="5694689722959820210">Vula iqembu lethebhu</translation>
-<translation id="5695046252726616755">Cindezela u-enter noma isikhala ukuze uthole okunye okungakhethwa kukho.</translation>
 <translation id="5696143504434933566">Bika ukuhlukumeza kusuka ku-"<ph name="EXTENSION_NAME" />"</translation>
 <translation id="5697664819730124632">Engeza isithombe bese usibuka kabusha</translation>
 <translation id="5697832193891326782">Isikhi se-Emoji</translation>
@@ -4414,7 +4362,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="5747809636523347288">Nama&amp;thisela bese uye ku-<ph name="URL" /></translation>
 <translation id="5747876413503288066">Igumbi lokuhlala</translation>
 <translation id="5748344957796317869">Sula zonke izihlungi</translation>
-<translation id="574845902699630049">Yaba njengo-<ph name="OWNER_FULL_NAME" /></translation>
 <translation id="5753570386948603678">Sula emlandweni</translation>
 <translation id="5755101376452091923">Ungahlela igama lakho <ph name="BEGIN_LINK" />kuGoogle Account<ph name="END_LINK" /> yakho <ph name="USERNAME" /></translation>
 <translation id="5756163054456765343">Isikhungo sosizo</translation>
@@ -4468,7 +4415,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="5806447147478173900">Ingqikithi yesitoreji esisetshenziswe amasayithi abonisiwe: <ph name="TOTAL_USAGE" /></translation>
 <translation id="5809835394668218762">Izenzo ezengeziwe ze-<ph name="WEBSITE" /></translation>
 <translation id="5812674658566766066">Nweba konke</translation>
-<translation id="5814776875237242830">Ukuze wabelane, ujoyine, futhi uhlanganyele emaqenjini amathebhu, vumelanisa amaqembu akho amathebhu Kumasethingi</translation>
 <translation id="5815332505145266563">Isebenza emsebenzini wakho...</translation>
 <translation id="5817963443108180228">Siyakwamukela futhi, <ph name="PROFILE_NAME" /></translation>
 <translation id="5818161931099046557">Hlela kuGoogle Account</translation>
@@ -4499,7 +4445,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="5846504156837627898">Phatha Izimvume Zesayithi</translation>
 <translation id="5848319660029558352">Funda Uphimise Nokufometha kombhalo</translation>
 <translation id="5849212445710944278">Sekuvele kungeziwe</translation>
-<translation id="5849288995120328556">Misa ukwabelana?</translation>
 <translation id="584945105664698226">Isivinini sezwi</translation>
 <translation id="5851868085455377790">Isikhiphi</translation>
 <translation id="5853487241227591972">Isinyathelo sesi-4 kwezi-4: Idatha yokuxilonga iyathunyelwa</translation>
@@ -4703,7 +4648,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="6086350918562605938">Isibuyekezi sesistimu ngayinye</translation>
 <translation id="6086418630711763366">Ungazulazula emakhasini nge-cursor yombhalo. Cindezela okuthi Ctrl + <ph name="KEY" /> ukuze uvale.</translation>
 <translation id="6086846494333236931">Kufakwe umqondisi wakho</translation>
-<translation id="6087286598828478206">Vimba bese ushiya iqembu?</translation>
 <translation id="608819668983150122">Qinisekisa ukuthi nguwe ukuze ulondoloze futhi usebenzise okhiye bakho bokudlula kule divayisi</translation>
 <translation id="6088475950266477163">Amasethingi</translation>
 <translation id="608912389580139775">Ukwengeza leli khasi kuhlu lwakho lokufunda, chofoza isithonjana sebhukhimakhi</translation>
@@ -4740,7 +4684,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="6122831415929794347">Vala ukuphequlula ngokuphephile?</translation>
 <translation id="6124650939968185064">Izandiso ezilandelayo zincike kulesi sandiso:</translation>
 <translation id="6124698108608891449">Leli sayithi lidinga izimvume eziningi.</translation>
-<translation id="6125202119952209826">Joyina iqembu lethebhu no-<ph name="OWNER_FIRST_NAME" /></translation>
 <translation id="6125639926370653692">Inyanga</translation>
 <translation id="6125649408655762488">Gxila Eqenjini</translation>
 <translation id="6126601353087978360">Sicela ufake impendulo yakho lapha:</translation>
@@ -4768,7 +4711,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="6149061208933997199">Sebenzisa iphasiwedi</translation>
 <translation id="6150116777338468525">Ikhwalithi yomsindo</translation>
 <translation id="6150961653851236686">Lolu limi lusetshenziswa uma kuhumushwa amakhasi</translation>
-<translation id="6151128161396960693">Qinisekisa ukuthi uyamethemba umuntu othumele lesi simemo</translation>
 <translation id="6151771661215463137">Ifayela selivele likhona kufolda yakho yokulanda.</translation>
 <translation id="6152918902620844577">Ilinde uhlelo olulandelayo</translation>
 <translation id="6152929108650354050">Wabelana ngale thebhu neGemini</translation>
@@ -4820,7 +4762,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="6200047250927636406">Lahla ifayela</translation>
 <translation id="6200151268994853226">Phatha Isandiso</translation>
 <translation id="6200780647297916498">Indawo yethebhu</translation>
-<translation id="6201345951596836663">Isixhumanisi sikopishiwe</translation>
 <translation id="6203247599828309566">Ulondoloze inothi lephasiwedi kuleli sayithi. Ukuze uyibuke, chofoza isithonjana sokhiye.</translation>
 <translation id="6205807433466016885">Ungabuyisela amathebhu akho eceleni ngokuchofoza kwesokudla umugqa wethebhu bese ukhetha okuthi “Bonisa Amathebhu Ngokuvundlile”</translation>
 <translation id="6205993460077903908"><ph name="WINDOW_TITLE" /> - Okurekhodiwe kwemakrofoni</translation>
@@ -4981,7 +4922,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="6384275966486438344">Guqula izilungiselelo zakho zosesho: <ph name="SEARCH_HOST" /></translation>
 <translation id="6385382178401976503">Ikhadi: <ph name="CARD" /></translation>
 <translation id="6385994920693662133">Isexwayiso - ukuloga okunemininingwane kunikwe amandla, amalogu angafaka ama-URL noma olunye ulwazi olubucayi. Sicela ubuyekeze uphinde uqinisekise ukuthi ukhululekile ukuthumela lolu lwazi.</translation>
-<translation id="6388152137132427505">Hlala wabelana ngokuhlakanipha. Amalinki aphelelwa isikhathi emahoreni angu-48.</translation>
 <translation id="6388429472088318283">Sesha izilimi</translation>
 <translation id="6390020764191254941">Hambisa ithebhu kuwindi elisha</translation>
 <translation id="6390046581187330789">{COUNT,plural, =0{Lutho}=1{Okwe-<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" />, nokukodwa okwengeziwe}one{Okwe-<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" />, nokungu-{COUNT} okwengeziwe}other{Okwe-<ph name="EXAMPLE_DOMAIN_1" />, <ph name="EXAMPLE_DOMAIN_2" />, nokungu-{COUNT} okwengeziwe}}</translation>
@@ -5040,7 +4980,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="6450876761651513209">Shintsha amasethingi akho aphathelene nokwemfihlo</translation>
 <translation id="6451591602925140504">{NUM_PAGES,plural, =0{<ph name="PAGE_TITLE" />}=1{<ph name="PAGE_TITLE" /> nenye ithebhu engu-1}one{<ph name="PAGE_TITLE" /> namanye amathebhu angu-#}other{<ph name="PAGE_TITLE" /> namanye amathebhu angu-#}}</translation>
 <translation id="6451689256222386810">Uma ukhohlwa umushwana wakho wokungena noma ufuna ukushintsha lesi silungiselelo, <ph name="BEGIN_LINK" />setha kabusha ukuvumelanisa<ph name="END_LINK" /></translation>
-<translation id="6451861213630784801">Uphume Ngemvume</translation>
 <translation id="6453191633103419909">Ikhwalithi Yethebhu/Yokubonisa Kwesikrini</translation>
 <translation id="6453306703004115497">Kuhunyushelwe kokuthi <ph name="LANGUAGE" /></translation>
 <translation id="6454212815056355439">Sesha i-AI ekudivayisi</translation>
@@ -5063,7 +5002,6 @@ Qiniseka ukuthi awuvezi noma yiluphi ulwazi olubucayi.</translation>
 <translation id="6467327465309816244">Sebenzisa iGemini ngokucophelela futhi <ph name="BEGIN_LINK1" />ngokuphepha<ph name="LINK_END1" />. Ingenza amaphutha futhi ikhiqize <ph name="BEGIN_LINK2" />imiphumela engalindelekile<ph name="LINK_END2" /> njengokuthenga.</translation>
 <translation id="6468485451923838994">Amafonti</translation>
 <translation id="6469702164109431067">Amaphasiwedi kanye nokhiye bokudlula</translation>
-<translation id="6470499912143282503">Ukuze wabelane ngamathebhu futhi uhlanganyele nabanye, ngena ngemvume kuChrome bese uvumelanisa umlando wakho namathebhu. Uzothola futhi amaphasiwedi akho nokunye kuwo wonke amadivayisi akho.</translation>
 <translation id="6472893788822429178">Bonisa inkinobho yasekhaya</translation>
 <translation id="6473315466413288899">Khetha okungakhethwa kukho</translation>
 <translation id="6474021817475285003">Bona okwengeziwe kuGoogle Calendar</translation>
@@ -5194,7 +5132,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="6608725880745776452">Thola amaphasiwedi akho nokuningi ku-<ph name="DEVICE" /></translation>
 <translation id="6609478180749378879">Idatha yokungena ngemvume izolondolozwa kule divayisi ngemuva kokuphuma kumodi ye-Incognito. Uzokwazi ukungena ngemvume kule webhusayithi ngedivayisi yakho futhi kamuva.</translation>
 <translation id="6610002944194042868">Izinketho zokuhumusha</translation>
-<translation id="6611432349566876829">Ithebhu engu-<ph name="NUM" /></translation>
 <translation id="661266467055912436">Kuthuthukisa ukuvikeleka kwakho nawo wonke umuntu okuwebhu.</translation>
 <translation id="6613231539539868591">Idatha Eqhubekayo</translation>
 <translation id="6613267708691765962">Iskenela uhlelo olungayilungele ikhompuyutha...</translation>
@@ -5290,7 +5227,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="6712943853047024245">Usuyilondolozile kakade iphasiwedi enaleli gama lomsebenzisi ku-<ph name="WEBSITE" /></translation>
 <translation id="6713435847489206635">Amathebhu akwamanye amadivayisi akho abonakala lapha.</translation>
 <translation id="6713668088933662563">Ungalokothi unikeze ukuhumusha lezi zilimi</translation>
-<translation id="6714871567554212732">Buka imininingwane eminingi mayelana ne-<ph name="GROUP_NAME" /></translation>
 <translation id="671868032356459320">Uhlelo Lwesibuyekezi: <ph name="OUTCOMES" /></translation>
 <translation id="6718728708077839052">Lawula izimvume ze-app yomzali</translation>
 <translation id="6719839880830057298">Ukulayishwa kwefayela kuqedile</translation>
@@ -5308,7 +5244,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="6728528977475057549">I-IBAN egcina ngo-<ph name="LAST_FOUR_DIGITS" /></translation>
 <translation id="6729192290958770680">Faka igama lakho lomsebenzisi</translation>
 <translation id="6729280095610283088">Imifudlana ekhanyayo ye-Aurora Borealis, ngaphezu kwehlathi.</translation>
-<translation id="6729493062119577923">Umsebenzi weqembu lethebhu owabiwe</translation>
 <translation id="6730744976532805323">Wabelana ngethebhu yamanje neGemini, njengoba ushintsha amathebhu</translation>
 <translation id="6731848763586448407">Zama ukuhlukana kokubuka okustakiwe</translation>
 <translation id="6732655176147074089">Nyakazisa ngokushesha imawusi emuva naphambili ukuze ukhethe esikrinini</translation>
@@ -5498,7 +5433,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="6916630302999048499">Umsebenzi weGemini uyaqhubeka</translation>
 <translation id="6916676294509106572">Ikhalenda le-Outlook lifihliwe</translation>
 <translation id="6916818963747321523">Nweba Konke</translation>
-<translation id="6917873303492266709">Ukuze wabelane, ujoyine, futhi uhlanganyele emaqenjini amathebhu, vula amasethingi bese uvula okuthi Vumela ukungena ngemvume kweChrome</translation>
 <translation id="6918598482167821721">Amanye amathebhu edivayisi</translation>
 <translation id="6919024778564101854">Ihlelwe ngomhla ka-<ph name="DATE" /></translation>
 <translation id="6919354101107095996">Zama ukungena ngemvume kusayithi. Bese, dawuniloda futhi</translation>
@@ -5508,7 +5442,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="692114467174262153">I-<ph name="ALTERNATIVE_BROWSER_NAME" /> ayikwazanga ukuvulwa</translation>
 <translation id="6922745772873733498">Faka iphinikhodi ukuze uphrinte</translation>
 <translation id="6922763095098248079">Idivayisi yakho iphethwe inhlangano yakho. Abalawuli bangafinyelela idatha kunoma iyiphi iphrofayela kule divayisi.</translation>
-<translation id="6924109527536857168">Ukuvumelanisa kuyadingeka</translation>
 <translation id="6924940560840297548">Amakhadi asusiwe ngoba awukawasebenzisi muva nje</translation>
 <translation id="6928650056523249512">Susa izimvume ngokuzenzakalelayo kumasayithi angasetshenzisiwe</translation>
 <translation id="6929639755025587400">Ifaka i-app…</translation>
@@ -5689,7 +5622,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7113502843173351041">Yazi ikheli lakho le-imeyili</translation>
 <translation id="7117228822971127758">Uyacelwa uphinde uzame futhi ekuhambeni kwesikhathi</translation>
 <translation id="711840821796638741">Bonisa amabhukhimakhi aphethwe</translation>
-<translation id="71200494435060621">Joyina njengo-<ph name="OWNER_FULL_NAME" /></translation>
 <translation id="7121728544325372695">Ama-Smart Dash</translation>
 <translation id="7123030151043029868">Ivumelekile ukulanda amafayela amaningi ngokuzenzekelayo</translation>
 <translation id="7123552243137865079">Imihlangano yanamuhla neyakusasa ivela lapha</translation>
@@ -5751,7 +5683,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7188508872042490670">Idatha yesayithi ekudivayisi</translation>
 <translation id="7188755083797868960">Vula imodi yokufunda ngokushesha ngesinqamuleli. Cindezela u-Alt + Shift + R ukuze uguqule imodi yokufunda.</translation>
 <translation id="7189234443051076392">Yenza isiqinisekiso sokuthi kukhona isikhala esanele kudivayisi yakho</translation>
-<translation id="7190921792980745354">Vimba u-<ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="7191063546666816478">Amanye amalinki asekelwayo asazovuleka ku-<ph name="APP_NAME" />, ku-<ph name="APP_NAME_2" />, ku-<ph name="APP_NAME_3" /> nakwamanye ama-app angu-<ph name="NUMBER_OF_OTHER_APPS" />.</translation>
 <translation id="7191631508323321927">Iphasiji</translation>
 <translation id="7191632649590906354">Amalungu omndeni wakho manje angasebenzisa igama lomsebenzisi kanye nephasiwedi lapho esebenzisa Umphathi Wephasiwedi Ye-Google. Batshele ukuthi bangene ku-<ph name="WEBSITE" /> ukuze bangene ngemvume.</translation>
@@ -5876,8 +5807,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7314722166530073269">{NUM_EVENTS,plural, =1{Umcimbi o-1 awukwazanga ukufakwa usuku futhi awuboniswanga}one{Imicimbi engu-# ayikwazanga ukufakwa usuku futhi ayiboniswanga}other{Imicimbi engu-# ayikwazanga ukufakwa usuku futhi ayiboniswanga}}</translation>
 <translation id="7314814439604294185">IGemini Enterprise ibonisa izinyathelo zayo futhi izama ukuqinisekisa ngaphambi kokuthatha ezibucayi. Ungamisa noma uthathe noma nini.</translation>
 <translation id="7314989823816739632">Kwezithandani</translation>
-<translation id="7317342082064136423">Qinisekisa i-akhawunti yakho</translation>
-<translation id="7319983568955948908">Misa ukwabelana</translation>
 <translation id="7321545336522791733">Iseva ayitholakali</translation>
 <translation id="7321838786611890851">Ukuxhumana kwakho neGemini kungase kungabi nazo izivikelo ezisethwe yi-<ph name="DOMAIN" />, futhi kungase kusebenze imigomo ehlukile yobumfihlo bedatha</translation>
 <translation id="7322515217754205362">Izimvume Zesayithi</translation>
@@ -5906,7 +5835,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7346909386216857016">Ok, ngiyezwa</translation>
 <translation id="7347751611463936647">Ukuze usebenzise lesi sandiso, thayipha i-"<ph name="EXTENSION_KEYWORD" />", bese ku-TAB, bese umyalo wakho noma usesho.</translation>
 <translation id="7347943691222276892">Chofoza ukuze uzulazulele ekudeni ne-<ph name="SUBPAGE_TITLE" />.</translation>
-<translation id="734813941605705678">Ukuvumelanisa Kuyadingeka</translation>
 <translation id="7348920948593871738">Ikhamera ivaliwe Kumasethingi Esistimu ye-Mac</translation>
 <translation id="7349010927677336670">Ubushelelezi bevidiyo</translation>
 <translation id="7350327333026851413">{COUNT,plural, =1{Iphasiwedi engu-{COUNT} ilondolozwe kule divayisi kuphela}one{Amaphasiwedi angu-{COUNT} alondolozwe kule divayisi kuphela}other{Amaphasiwedi angu-{COUNT} alondolozwe kule divayisi kuphela}}</translation>
@@ -5989,7 +5917,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7419142833919893307">Alikho igama lomsebenzisi elengeziwe</translation>
 <translation id="7419426517282923105">{NUM_ATTEMPTS,plural, =1{Iphinikhodi okungeyona. Umzamo ongu-1 osele.}one{Iphinikhodi okungeyona. Imizamo engu-# esele}other{Iphinikhodi okungeyona. Imizamo engu-# esele}}</translation>
 <translation id="7419565702166471774">Sebenzisa njalo uxhumano oluvikelekile</translation>
-<translation id="7421293530411019405">Shiya iqembu lethebhu?</translation>
 <translation id="7421925624202799674">&amp;Buka umthombo wekhasi</translation>
 <translation id="7422192691352527311">Okuncamelayo...</translation>
 <translation id="7425037327577270384">Ngisize ngibhale</translation>
@@ -6024,7 +5951,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7466431077154602932">Ukubuka okuhlangene</translation>
 <translation id="7467547999067230412">Thuthukisa usesho lwakho ngamathebhu, amafayela, noma ithuluzi le-AI</translation>
 <translation id="746861123368584540">Isandiso silayishiwe</translation>
-<translation id="7470274830728993952">Joyina iqembu lethebhu</translation>
 <translation id="7470284766345262333">Le akhawunti ayihlotshaniswa neGoogle ngakho izakhi ezifana nokuvumelanisa kweChrome azitholakali</translation>
 <translation id="7470424110735398630">Ivumelekile ukubona ibhodi lakho lokunamathisela</translation>
 <translation id="747114903913869239">Iphutha: Ayikwazi ukukhipha isandiso sekhodi</translation>
@@ -6096,14 +6022,12 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7542113656240799536">Ulwazi Lokuqinisekisa Inethiwekhi ye-EAP</translation>
 <translation id="754225194829660954">Kusukela ku-<ph name="DISPLAY_INITIATOR_ORIGIN" /></translation>
 <translation id="7542619176101025604">I-<ph name="ACTION_NAME" /> - iphiniwe</translation>
-<translation id="7545347190366646170">Abantu abanokufinyelela</translation>
 <translation id="7547317915858803630">Isexwayiso: izilungiselelo zakho ze-<ph name="PRODUCT_NAME" /> zigcinwa kudrayivu yenethiwekhi. Lokhu kungaholela ekuhambeni kancane, ukuphahlazeka, noma nokulahlekelwa yidatha.</translation>
 <translation id="754836352246153944">Izandiso azivunyelwe kuleli sayithi. Khetha ukuze uvule imenyu</translation>
 <translation id="7548856833046333824">Ilamula</translation>
 <translation id="7549250950481368089">Amaphasiwedi alondoloziwe azovela lapha. <ph name="BEGIN_LINK" /> Ngenisa amaphasiwedi<ph name="END_LINK" /> ku-<ph name="BRAND" /></translation>
 <translation id="7550830279652415241">amabhukhimakhi_<ph name="DATESTAMP" />.html</translation>
 <translation id="7551643184018910560">Phina kushelufu</translation>
-<translation id="7552191410769096467">Ukuze wabelane noma ujoyine amaqembu amathebhu, udinga ukungena ngemvume futhi uvule ukuvumelanisa</translation>
 <translation id="7552196109089297786">Phuma ngemvume kuMicrosoft</translation>
 <translation id="7552846755917812628">Zama amathiphu alandelayo:</translation>
 <translation id="7554791636758816595">Ithebhu entsha</translation>
@@ -6113,7 +6037,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="756445078718366910">Vula iwindi lesiphequluli</translation>
 <translation id="7564847347806291057">Qeda inqubo</translation>
 <translation id="7567100268516475532">Hambisa Ithebhu Ekubukeni Okuhlukanisiwe</translation>
-<translation id="7568014768212280234">Iqembu lethebhu yakho ligcwele, amalungu amasha awakwazi ukujoyina ngelinki</translation>
 <translation id="756876171895853918">Yenza ngokwezifiso isithombe</translation>
 <translation id="7568790562536448087">Iyabuyekeza</translation>
 <translation id="7569074589409043705">Bhala impendulo</translation>
@@ -6356,7 +6279,6 @@ Unamaphasiwedi onakalisiwe angu-# ngokwengeziwe. Umphathi Wephasiwedi Ye-Google 
 <translation id="7837994938322273689">Qamba Iwindi...</translation>
 <translation id="7839871177690823984">Umhosha wesikhala</translation>
 <translation id="7843778027750163580">sesha, bheka, ikhasi, umbhalo, iyunithi yezinhlamvu, faka esikhundleni, umhleli, thola</translation>
-<translation id="7846161022626028328">Kube nephutha. Zama futhi.</translation>
 <translation id="7846296061357476882">Amasevisi we-Google</translation>
 <translation id="784652447248278262">Iwindi elisebenzayo manje</translation>
 <translation id="7848244988854036372">Vula konke (<ph name="URL_COUNT" />) kwiqembu lethebhu entsha</translation>
@@ -6612,7 +6534,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="8104778744208707085">Idinga ukuba uyinake</translation>
 <translation id="8105273883928376822">Sicela ungene ngemvume ukuze uqhubeke.</translation>
 <translation id="8106045200081704138">Kwabiwe nami</translation>
-<translation id="8108161424633979910">Amalungu angu-<ph name="NUM" /></translation>
 <translation id="8108853197309181986">Usefasiteleni Elizimele</translation>
 <translation id="8109109153262930486">Isithombe esizenzakalelayo</translation>
 <translation id="8109991406044913868">Itimu esingulwe nge-AI</translation>
@@ -6901,14 +6822,12 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="8429928917752180743">Okwengeziwe ongakhetha kukho kwe-<ph name="EXTENSION_NAME" /></translation>
 <translation id="8430438016498244645">Iseshini ebekwe yodwa</translation>
 <translation id="8434109185104929038">Indawo yokufunda</translation>
-<translation id="8434837876193928924">Imininingwane yeqembu lethebhu</translation>
 <translation id="8435951291982398331">{NUM_TABS,plural, =1{Lungisa le thebhu}one{Lungisa lawa mathebhu}other{Lungisa lawa mathebhu}}</translation>
 <translation id="8436800506934625875">Sungula Iphinikhodi yokuthola ye-alphanumeric Yomphathi Wephasiwedi YeGoogle</translation>
 <translation id="8438518537545182071">Okukhethwa umzali wakho manje kuzokugcina uphephile ku-inthanethi</translation>
 <translation id="8438566539970814960">Yenza usesho nokuphequlula kube ngcono</translation>
 <translation id="8439351243086395033">Thumela imilayezo futhi wamukele imilayezo kusuka kumadivayisi eBluetooth usebenzisa Amandla Aphansi.</translation>
 <translation id="8440004142066757254">Qalisa ukusakaza kwamafayela evidiyo kusuka kudivayisi yakho kuya kwesinye isikrini</translation>
-<translation id="844059392176531372">Yabelana Ngeqembu Lethebhu elithi "<ph name="GROUP_NAME" />"</translation>
 <translation id="844063558976952706">Ihlala ivuliwe kuleli sayithi</translation>
 <translation id="8442599250002885105">{COUNT,plural, =1{Kukhona iwindi le-Incognito noma Elizimele elivuliwe. Ngeke livuleke.}one{Kunamawindi e-Incognito Nazimele angu-# avuliwe kumaphrofayela. Ngeke avuleke kabusha.}other{Kunamawindi e-Incognito Nazimele angu-# avuliwe kumaphrofayela. Ngeke avuleke kabusha.}}</translation>
 <translation id="84426883520448311">itimu, umbala, ingemuva, isithombe sangemuva, ukukhanya, okumnyama, imodi, imodi yokukhanya, imodi emnyama, okomuntu siqu, isitayela, ubuhle</translation>
@@ -7030,7 +6949,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="8563898784671745643">Thulisa Isayithi Elingezansi</translation>
 <translation id="8564220755011656606">Ayikwazi ukufinyelela imakrofoni</translation>
 <translation id="8564894539416715395">Ikhasi lethebhu entsha</translation>
-<translation id="8565021320663436446">Susa i-<ph name="MEMBER_FULL_NAME" />?</translation>
 <translation id="8566916288687510520">Kutholwe iphasiwedi entsha</translation>
 <translation id="8567071953506976243">Bhrawuza amawijethi</translation>
 <translation id="8569682776816196752">Azikho izindawo ezitholiwe</translation>
@@ -7066,7 +6984,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="860907040896565281">Qamba Ngokwabahlinzekelwayo Isinqamuleli Sekhibhodi...</translation>
 <translation id="8609384931113445781">Umlando wakho wengxoxo ngeke udluliselwe, kodwa usengawuthola ku-<ph name="GEMINI_URL" />. Ungaphinda ushintshele emuva kuGemini ekuqaleni ehlotshaniswa neGoogle Account yakho noma nini kumasethingi.</translation>
 <translation id="8609465669617005112">Hambisa phezulu</translation>
-<translation id="8611922158252451755">Noma ngubani onelinki angahlela wonke amathebhu, ngakho yabelana ngawo ngokuhlakanipha. Ilinki iphelelwa yisikhathi emahoreni angama-48.</translation>
 <translation id="8612252270453580753">&amp;Sesha Uhlaka Lwevidiyo nge-<ph name="VISUAL_SEARCH_PROVIDER" /></translation>
 <translation id="8613504115484579584">Izindlela zokungena ngemvume</translation>
 <translation id="8613645710357126807">Akuvunyelwe ukusetshenziswa izandiso</translation>
@@ -7092,7 +7009,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="8633979878370972178">Izinhlobo ezindala zezinhlelo zokusebenza ze-Chrome ngeke zivulwe kumadivayisi e-Linux ngemva kukaDisemba 2022. Ungahlola ukuthi lukhona yini uhlobo olusha olutholakalayo.</translation>
 <translation id="8634348081024879304">Ngeke usakwazi ukusebenzisa ikhadi lakho le-virtual nge-Google Pay. <ph name="BEGIN_LINK" />Funda mayelana namakhadi we-virtual<ph name="END_LINK" /></translation>
 <translation id="8634703204743010992">Ikhibhodi Ebonakalayo ye-ChromeOS</translation>
-<translation id="8635399646025169806">Gcina iqembu lethebhu?</translation>
 <translation id="8635628933471165173">Ilayisha kabusha...</translation>
 <translation id="8636323803535540285">Ukuze ufike lapha ngokushesha, engeza isinqamuleli ku-<ph name="BRAND" /></translation>
 <translation id="8636500887554457830">Ungavumeli amasayithi athumele okwesikhashana noma asebenzise ukuqondisa kabusha</translation>
@@ -7245,7 +7161,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="8781834595282316166">Ithebhu entsha kuqembu</translation>
 <translation id="878190123554258638"><ph name="SHORTCUT_TITLE" />, sebenzisa okhiye bomcibisholo Wangakwesokunxele Nowangakwesokudla ukuze uhambise isinqamuleli. Cindezela u-Enter noma u-Escape ukuze uqedelele.</translation>
 <translation id="8783171585655659524">Faka phakathi isithombe-skrini</translation>
-<translation id="878862491037637275">Leli qembu Lethebhu Ligcwele</translation>
 <translation id="8791157330927639737">Funda kabanzi mayelana nezidingo zesistimu</translation>
 <translation id="8791534160414513928">Thumela isicelo "Do Not track" nethrafikhi yakho yokundlulisa amehlo</translation>
 <translation id="879230900046110068"><ph name="WINDOW_TITLE" /> (Okuhlukanisiwe)</translation>
@@ -7257,7 +7172,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="8800034312320686233">Isayithi alisebenzi?</translation>
 <translation id="8803526663383843427">Lapho kuvuliwe</translation>
 <translation id="8804419452060773146">Ivula ngomhla ku-</translation>
-<translation id="8804742093141782941">Gcina iqembu</translation>
 <translation id="8804999695258552249">{NUM_TABS,plural, =1{Hambisa Ithebhu Kwelinye Iwindi}one{Hambisa Amathebhu Kwelinye Iwindi}other{Hambisa Amathebhu Kwelinye Iwindi}}</translation>
 <translation id="8805140816472474147">Qinisekisa izilungiselelo zokuvumelanisa ukuze uqale ukuvumelanisa.</translation>
 <translation id="8805255531353778052">Ukulondoloza okukhulu</translation>
@@ -7487,7 +7401,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="9055842392047502565">Uhlobo Lomcimbi</translation>
 <translation id="9056788090206401048">I-Bluetooth kufanele ivulwe ukuze usebenzise ukhiye wakho wokudlula kudivayisi ehlukile. Ungakwazi njalo ukuphatha lokhu kumasethingi.</translation>
 <translation id="9056810968620647706">Akukho ukufana okutholiwe.</translation>
-<translation id="9057030985451135243">Funda mayelana namaqembu ethebhu eyabiwe</translation>
 <translation id="9059919860767635617">Emuva</translation>
 <translation id="9061521313218438086">Uma iChrome ithola ukuthi enye yamaphasiwedi akho yephula isivumelwano sedatha yasesidlangalaleni, Umphathi Wephasiwedi YeGoogle angacela ukukushintshela iphasiwedi yakho uma ungene ngemvume.</translation>
 <translation id="9062873887761404531">Sula isinqamuleli sokufuna</translation>
@@ -7667,7 +7580,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="970047733946999531">{NUM_TABS,plural, =1{1 Ithebhu}one{# Amathebhu}other{# Amathebhu}}</translation>
 <translation id="971774202801778802">I-URL yebhukhimakhi</translation>
 <translation id="973473557718930265">Yeka</translation>
-<translation id="973788791897303708">Leli qembu lethebhu ligcwele</translation>
 <translation id="97381968209917373">Susa isitifiketi <ph name="CERT_NAME" /></translation>
 <translation id="97570902379088759">Inhlangano yakho ivimba ukwabelana ngesikrini kwe-<ph name="TAB_NAME" /></translation>
 <translation id="975893173032473675">Ulimi ongahumushela kulo</translation>
@@ -7692,7 +7604,6 @@ Gcina ifayela lakho elingukhiye endaweni evikelekile. Uzolidinga ukuze udale izi
 <translation id="995755448277384931">Engeza i-IBAN</translation>
 <translation id="996250603853062861">Isungula ukuxhumeka okuvikelekile...</translation>
 <translation id="997143476478634194">Amasayithi alandela le sethingi ngokuzenzekelayo lapho uwavakashela. Ngokuvamile amasayithi athumela izaziso ukukwazisa ngezindaba eziphambili noma ngemiyalezo yengxoxo</translation>
-<translation id="998347228911661591">Vumelanisa amaqembu akho amathebhu</translation>
 <translation id="998747458861718449">H&amp;lola</translation>
 <translation id="998852291477823323">Isenzo asivunyelwanga yizinqubomgomo ezilungiselelwe.</translation>
 </translationbundle>

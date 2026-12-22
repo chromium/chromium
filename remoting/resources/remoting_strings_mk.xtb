@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="mk">
 <translation id="1002108253973310084">Откривме некомпатибилна верзија на протоколот. Проверете дали ја имате инсталирано најновата верзија на софтверот на двата компјутера и обидете се повторно.</translation>
-<translation id="1008557486741366299">Не сега</translation>
 <translation id="1201402288615127009">Следно</translation>
 <translation id="1297009705180977556">Грешка при поврзување со <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Бараниот објект не постои.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">Не успеа да отвори <ph name="URL" /> на клиентот.</translation>
 <translation id="2359808026110333948">Продолжи</translation>
 <translation id="2366718077645204424">Не може да се добие домаќинот. Тоа е веројатно поради конфигурацијата на мрежата што ја користите.</translation>
-<translation id="2504109125669302160">Одобрете дозвола за „Пристапност“ на <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Поврзано со <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Дали би сакале да го споделите овој компјутер за друг корисник да го гледа и контролира?</translation>
 <translation id="2579271889603567289">Хостот падна или не успеа да се стартува.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">Поврзани сте со вашиот уред од далечина. За да го отворите менито, допрете го екранот со четири прсти.</translation>
 <translation id="9126115402994542723">Не барај PIN повторно кога се поврзуваш со овој домаќин од овој уред.</translation>
 <translation id="916856682307586697">Стартувајте ја стандардната XSession</translation>
-<translation id="9187628920394877737">Одобрете дозвола за „Снимање на екранот“ на <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Неважечка конфигурација на домаќинот.</translation>
 <translation id="981121421437150478">Без мрежа</translation>
 <translation id="985602178874221306">Автори на Chromium</translation>

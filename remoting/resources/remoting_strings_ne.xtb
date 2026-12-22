@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="ne">
 <translation id="1002108253973310084">एउटा नमिल्दो प्रोटोकल संस्करण पत्ता लाग्यो। कृपया दुवै कम्प्युटरहरूमा तपाईँसँग नयाँ संस्करण भएको निश्चित गर्नुहोस् र पुन: प्रयास गर्नुहोस्।</translation>
-<translation id="1008557486741366299">अहिले होइन</translation>
 <translation id="1201402288615127009">अर्को</translation>
 <translation id="1297009705180977556"><ph name="HOSTNAME" /> मा जडान गर्ने क्रममा त्रुटि</translation>
 <translation id="1450760146488584666">अनुरोध गरिएको वस्तु छैन।</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">क्लाइन्टमा <ph name="URL" /> खोल्न सकिएन।</translation>
 <translation id="2359808026110333948">जारी राख्नुहोस्</translation>
 <translation id="2366718077645204424">होस्टसम्म पुग्न असफल। यसको कारण तपाइँले प्रयोग गरिरहनुभएको सञ्जालको विन्यास हुन सक्छ।</translation>
-<translation id="2504109125669302160"><ph name="PRODUCT_NAME" /> लाई 'पहुँच' सम्बन्धी अनुमति दिनुहोस्</translation>
 <translation id="2509394361235492552"><ph name="HOSTNAME" /> मा कनेक्ट गरियो</translation>
 <translation id="2540992418118313681">तपाईं अर्को प्रयोगकर्तालाई हेर्न र नियन्त्रणको लागि यस कम्प्युटर साझेदारी गर्न चाहनुहुन्छ?</translation>
 <translation id="2579271889603567289">या त होस्ट क्र्यास भयो वा सुरु हुन सकेन।</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">तपाईं आफ्नो रिमोट यन्त्रसँग जोडिनुभएको छ। मेनु खोल्नका लागि कृपया चार औंलाहरूले स्क्रिनमा ट्याप गर्नुहोस्।</translation>
 <translation id="9126115402994542723">यस उपकरणबाट यो होस्टमा जडान गर्दै गर्दा फेरि PIN को लागि नसोध्नुहोस्।</translation>
 <translation id="916856682307586697">डिफल्ट XSession सुरु गर्नुहोस्</translation>
-<translation id="9187628920394877737"><ph name="PRODUCT_NAME" /> लाई 'स्क्रिन रेकर्ड गर्ने' अनुमति दिनुहोस्</translation>
 <translation id="9213184081240281106">अमान्य होस्ट कन्फिगुरेसन।</translation>
 <translation id="981121421437150478">अफलाइन</translation>
 <translation id="985602178874221306">Chromium लेखकहरू</translation>

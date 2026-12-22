@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="bg">
 <translation id="1002108253973310084">Открита е несъвместима версия на протокол. Моля, уверете се, че най-новата версия на софтуера е инсталирана и на двата компютъра, и опитайте отново.</translation>
-<translation id="1008557486741366299">Не сега</translation>
 <translation id="1201402288615127009">Напред</translation>
 <translation id="1297009705180977556">Грешка при свързването с хоста „<ph name="HOSTNAME" />“</translation>
 <translation id="1450760146488584666">Заявеният обект не съществува.</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872"><ph name="URL" /> не се отвори на устройството клиент.</translation>
 <translation id="2359808026110333948">Напред</translation>
 <translation id="2366718077645204424">Не можем да се свържем с хоста. Това вероятно се дължи на конфигурацията на използваната от вас мрежа.</translation>
-<translation id="2504109125669302160">Предоставяне на разрешение за достъпност на <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Установена е връзка с хоста „<ph name="HOSTNAME" />“</translation>
 <translation id="2540992418118313681">Искате ли да споделите компютъра с друг потребител, така че да вижда какво се случва и да управлява?</translation>
 <translation id="2579271889603567289">Хостът претърпя срив или не се стартира успешно.</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">Свързахте се с отдалеченото устройство. За да отворите менюто, докоснете екрана с четири пръста.</translation>
 <translation id="9126115402994542723">Без извеждане на повторно запитване за ПИН код при свързване с този хост от това устройство.</translation>
 <translation id="916856682307586697">Стартиране на XSession по подразбиране</translation>
-<translation id="9187628920394877737">Предоставяне на разрешение за записване на екрана на <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Невалидна конфигурация на хоста.</translation>
 <translation id="981121421437150478">Офлайн</translation>
 <translation id="985602178874221306">Авторите на Chromium</translation>

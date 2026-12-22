@@ -240,6 +240,11 @@
 <translation id="1149841949061115313">LTC 版本</translation>
 <translation id="1150742937785306405">允許使用者在裝置上開啟或關閉 <ph name="PRIVACY_SANDBOX_NAME" /> 網站建議廣告設定。</translation>
 <translation id="1151353063931113432">允許這些網站的圖片</translation>
+<translation id="1151555469379944357">你可以設定網址模式清單，指定哪些網站能夠顯示可封鎖的 (即主動) 複合型內容 (亦即 HTTPS 網站上的 HTTP 內容)，並禁止這些網站升級可選擇性封鎖的複合型內容。
+
+         如果未設定這項政策，系統會禁止顯示可封鎖的複合型內容，並升級可選擇性封鎖的複合型內容。此外，電腦平台使用者可以設定例外狀況清單，允許特定網站顯示這類內容。
+
+          如要進一步瞭解有效的網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。</translation>
 <translation id="1151987132434751822">能夠套用政策憑證的驗證機制。可設為下列其中一個值：
             * basic
             * digest
@@ -687,6 +692,15 @@ Chrome 政策的優先順序高於這項政策，例如擴充功能是否列在 
 
       如未設定這項政策，系統將會對受企業管理的使用者套用預設值「MultiProfileUserBehaviorMustBePrimary」，並對不屬於管理化環境的使用者使用「MultiProfileUserBehaviorUnrestricted」。</translation>
 <translation id="1465619815762735808">點擊執行</translation>
+<translation id="1466701484007313081">允許透過內容選單使用預設搜尋引擎。
+
+          如果將這項政策設為停用，內容選單上將不會出現搭配預設搜尋引擎的搜尋項目。
+
+          如果將這項政策設為啟用或不設定，內容選單上將出現預設搜尋引擎項目。
+
+          這項政策的值僅在 <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> 政策啟用時才會生效，否則不適用。
+
+          在 <ph name="ANDROID_NAME" /> 上，這項政策可用於控管文字選取選單中的網頁搜尋項目；無論 <ph name="DEFAULT_SEARCH_PROVIDER_ENABLED_POLICY_NAME" /> 是否啟用，此政策皆適用。</translation>
 <translation id="1467633031685836974">這項功能可讓超連結和網址列的網址導覽功能鎖定網頁中的特定文字。當網頁載入完成後，系統會將頁面捲動至該文字的顯示位置。
 
 如果啟用或不設定這項政策，系統會啟用透過網址將網頁捲動至特定文字片段的功能。
@@ -11047,6 +11061,19 @@ Topics API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NAME" /> 144 �
 
           如果將這項政策設為 Enabled，使用者可以使用 <ph name="LACROS_NAME" /> 瀏覽器。</translation>
 <translation id="8016036090567963459">不允許 Chrome 自動播放媒體</translation>
+<translation id="8016154596000279074">由於分頁比較功能已在 M147 移除，這項政策已淘汰且不再具有任何效力。
+
+「分頁比較」是 AI 輔助工具，可用於比較不同分頁的資訊。舉例來說，當使用者開啟多個分頁，且分頁中的產品屬於相似類別時，系統就能向使用者提供這項功能。
+
+0 = 允許使用這項功能，並允許 Google 運用相關資料改善 AI 模型。相關資料可能包括提示詞、輸入內容、生成結果、來源資料和文字意見回饋 (視功能而定)。這些資料也可能會送交專人審查，以改良 AI 模型。預設值為 0，但以下註明的情形除外。
+
+1 = 允許使用這項功能，但不允許 Google 運用使用者的內容 (包括提示詞、輸入內容、生成結果、來源資料和文字意見回饋) 改良模型。如果是 <ph name="GOOGLE_ADMIN_CONSOLE_PRODUCT_NAME" />管理的企業版使用者，以及 <ph name="GOOGLE_WORKSPACE_PRODUCT_NAME" /> 管理的教育版帳戶，預設值為 1。
+
+2 = 不允許使用這項功能。
+
+如果未設定這項政策，系統會根據 <ph name="GEN_AI_DEFAULT_SETTINGS_POLICY_NAME" /> 政策決定其行為。
+
+如要進一步瞭解生成式 AI 功能的資料處理方式，請前往 https://support.google.com/chrome/a?p=generative_ai_settings。</translation>
 <translation id="802147957407376460">將畫面旋轉 0 度</translation>
 <translation id="8021777486638359878">在音訊播放時將使用者狀態視為閒置</translation>
 <translation id="8022597231371051452">網站遙測資料回報許可清單</translation>
@@ -11323,6 +11350,11 @@ Topics API 已淘汰，因此這項政策已在 <ph name="PRODUCT_NAME" /> 144 �
 <translation id="8202566089100454374">Google 地圖 (自 135 版開始支援)</translation>
 <translation id="8202834945144737726">在登入畫面上針對清單中的網址啟用「<ph name="CHROME_ENTERPRISE_DEVICE_TRUST_CONNECTOR" />」認證流程</translation>
 <translation id="8204634641358373241">隱藏檔案櫃的輸入選項</translation>
+<translation id="8213451086496657736">你可以設定網址模式清單，指定哪些網站不得顯示可封鎖的 (即主動) 複合型內容 (亦即 HTTPS 網站上的 HTTP 內容)，並允許這些網站升級可選擇性封鎖的 (即被動) 複合型內容。
+
+         如果未設定這項政策，系統會禁止顯示可封鎖的複合型內容，並升級可選擇性封鎖的複合型內容。不過，電腦平台使用者可以設定例外狀況清單，允許特定網站顯示這類內容。
+
+          如要進一步瞭解有效的網址模式，請參閱 https://chromeenterprise.google/policies/url-patterns。指定時可使用萬用字元 (<ph name="WILDCARD_VALUE" />)。</translation>
 <translation id="8213770777756919897">請注意，這項政策已遭淘汰，並將在 <ph name="PRODUCT_OS_NAME" />第 85 版中移除。請改用 <ph name="POWER_MANAGEMENT_IDLE_SETTINGS_POLICY_NAME" />。
 
           如果設定這項政策，當使用者的閒置時間已達閒置延遲時間指定的長度 (可另行設定)，<ph name="PRODUCT_OS_NAME" />會採取這項政策指定的動作。
@@ -12749,6 +12781,13 @@ Proxy 可讓瀏覽器將網址的部分雜湊傳送給 Google，而不必連結�
 這項政策自 M69 起已淘汰，由 OverrideSecurityRestrictionsOnInsecureOrigin 取代。如果兩項政策同時存在，OverrideSecurityRestrictionsOnInsecureOrigin 將會覆寫這項政策。
 
 如要進一步瞭解安全內容，請參閱 https://www.w3.org/TR/secure-contexts/</translation>
+<translation id="9140568385854791765">這項政策已淘汰，且自 M162 起不再具有任何效力。這是因為受管理設定檔使用者現在會在建立或開啟設定檔時，看到裝置信號免責事項，取代了原本獨立的導覽同意聲明對話方塊。
+
+將這項政策設為啟用 (True) 後，若受管理使用者要在非受管裝置上取得存取權，<ph name="PRODUCT_NAME" /> 會先徵求使用者同意，才分享裝置信號。
+
+如果將這項政策設為停用 (False) 或不設定，<ph name="PRODUCT_NAME" /> 就無法收集裝置信號。
+
+裝置信號的範例包括但不限於 OS 資訊、註冊資料庫、以及檔案是否存在。</translation>
 <translation id="9142561920976791097">系統將使用在已停用表單控制項上傳送事件的新行為。</translation>
 <translation id="91459503271584213">直接在 Windows 上啟動可執行的內建訊息傳遞主機</translation>
 <translation id="9146808643918146928">控管使用者能否在 chrome://extensions 頁面開啟開發人員模式。

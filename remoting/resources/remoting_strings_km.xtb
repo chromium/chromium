@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="km">
 <translation id="1002108253973310084">កំណែពិធីការមិនត្រូវគ្នាត្រូវបានរកឃើញ។ សូមប្រាកដថាអ្នកបានដំឡើងកំណែកម្មវិធីចុងក្រោយបំផុតលើកុំព្យូទ័រទាំងពីរ ហើយព្យាយាមម្តងទៀត។</translation>
-<translation id="1008557486741366299">មិនមែនឥឡូវនេះទេ</translation>
 <translation id="1201402288615127009">បន្ទាប់</translation>
 <translation id="1297009705180977556">មានបញ្ហាក្នុងការភា្ជប់ទៅ <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">របស់ដែលបានស្នើមិនមានទេ។</translation>
@@ -28,7 +27,6 @@
 <translation id="2329392777730037872">មិនអាចបើក <ph name="URL" /> នៅលើ​កម្មវិធីភ្ញៀវបានទេ។</translation>
 <translation id="2359808026110333948">បន្ត</translation>
 <translation id="2366718077645204424">មិនអាចទៅកាន់ឧបករណ៍ចែករំលែកបណ្តាញ។ វាអាចមកពីការតំឡើងបណ្តាញដែលអ្នកកំពុងប្រើប្រាស់។</translation>
-<translation id="2504109125669302160">ផ្ដល់​ការអនុញ្ញាត 'ភាពងាយស្រួល' ឱ្យ <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">បានភ្ជាប់ទៅ <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">តើអ្នកចង់ចែករំលែកកុំព្យូទ័រនេះដើម្បីឲ្យអ្នកប្រើផ្សេងទៀតអាចមើលឃើញ និងគ្រប់គ្រងបានទេ?</translation>
 <translation id="2579271889603567289">ម៉ាស៊ីន​បានគាំង ឬ​មិនអាច​ចាប់ផ្តើម​បានទេ។</translation>
@@ -192,7 +190,6 @@
 <translation id="9111855907838866522">អ្នក​បាន​ភ្ជាប់​ទៅ​ឧបករណ៍​ពីចម្ងាយរបស់អ្នក។ ដើម្បីបើក​ម៉ឺនុយ សូមចុច​អេក្រង់​ដោយប្រើ​ម្រាមដៃបួន។</translation>
 <translation id="9126115402994542723">កុំសួររកលេខសម្គាល់ម្តងទៀត នៅពេលភ្ជាប់ទៅឧបករណ៍ចែករំលែកបណ្តាញពីឧបករណ៍នេះ។</translation>
 <translation id="916856682307586697">ចាប់ផ្ដើម​ XSession លំនាំដើម</translation>
-<translation id="9187628920394877737">ផ្ដល់​ការអនុញ្ញាត 'ការថតអេក្រង់' ឱ្យ <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">ការកំណត់រចនាសម្ព័ន្ធម៉ាស៊ីនចែករំលែកគ្មានសុពលភាព។</translation>
 <translation id="981121421437150478">ក្រៅបណ្តាញ</translation>
 <translation id="985602178874221306">ផលិតករ Chromium</translation>

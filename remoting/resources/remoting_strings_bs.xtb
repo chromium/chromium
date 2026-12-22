@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="bs">
 <translation id="1002108253973310084">Otkrivena je nekompatibilna verzija protokola. Provjerite je li na oba računara instalirana najnovija verzija softvera i pokušajte ponovo.</translation>
-<translation id="1008557486741366299">Ne sada</translation>
 <translation id="1201402288615127009">Naprijed</translation>
 <translation id="1297009705180977556">Greška prilikom povezivanja s host računarom <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Traženi objekat ne postoji.</translation>
@@ -28,7 +27,6 @@ Ako je skripta "<ph name="SERVICE_SCRIPT_NAME" />" već označena, uklonite ozna
 <translation id="2329392777730037872">Otvaranje URL-a <ph name="URL" /> na uređaju klijenta nije uspjelo.</translation>
 <translation id="2359808026110333948">Nastavi</translation>
 <translation id="2366718077645204424">Nije moguće povezati se s host računarom. Uzrok je vjerovatno konfiguracija mreže koju koristite.</translation>
-<translation id="2504109125669302160">Dajte odobrenje za "Pristupačnost" za <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Povezano s host računarom <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Želite li dijeliti ovaj računar da ga drugi korisnik može vidjeti ili kontrolirati?</translation>
 <translation id="2579271889603567289">Host računar je otkazao ili njegovo pokretanje nije uspjelo.</translation>
@@ -192,7 +190,6 @@ Ako je stavka "<ph name="SERVICE_SCRIPT_NAME" />" već označena, uklonite oznak
 <translation id="9111855907838866522">Povezani ste s udaljenim uređajem. Da otvorite meni, dodirnite ekran s četiri prsta.</translation>
 <translation id="9126115402994542723">Nemoj ponovo tražiti PIN prilikom povezivanja na host računar s ovog uređaja.</translation>
 <translation id="916856682307586697">Pokreni zadani XSession</translation>
-<translation id="9187628920394877737">Dajte odobrenje za "Snimanje ekrana" za <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Nevažeća konfiguracija host računara.</translation>
 <translation id="981121421437150478">Van mreže</translation>
 <translation id="985602178874221306">Autori Chromiuma</translation>

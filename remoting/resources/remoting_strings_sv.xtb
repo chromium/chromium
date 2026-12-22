@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="sv">
 <translation id="1002108253973310084">En inkompatibel version av protokollet upptäcktes. Kontrollera att du har den senaste versionen av mjukvaran på båda datorerna och försök igen.</translation>
-<translation id="1008557486741366299">Inte nu</translation>
 <translation id="1201402288615127009">Nästa</translation>
 <translation id="1297009705180977556">Det gick inte att ansluta till <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Det begärda objektet finns inte.</translation>
@@ -28,7 +27,6 @@ Om <ph name="SERVICE_SCRIPT_NAME" /> redan har markerats avmarkerar du rutan och
 <translation id="2329392777730037872">Det gick inte att öppna <ph name="URL" /> på klientenheten.</translation>
 <translation id="2359808026110333948">Fortsätt</translation>
 <translation id="2366718077645204424">Det går inte att nå värden. Detta beror troligen på konfigurationen av nätverket som du använder.</translation>
-<translation id="2504109125669302160">Ge behörigheten Tillgänglighet till <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Ansluten till <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Vill du dela den här datorn så att en annan användare kan visa och styra den?</translation>
 <translation id="2579271889603567289">Värden kraschade eller gick inte att starta.</translation>
@@ -192,7 +190,6 @@ Om <ph name="SERVICE_SCRIPT_NAME" /> redan har markerats avmarkerar du rutan och
 <translation id="9111855907838866522">Du är ansluten till fjärrenheten. Tryck på skärmen med fyra fingrar om du vill öppna menyn.</translation>
 <translation id="9126115402994542723">Be inte om en pinkod igen när du ansluter till den här värden från den här enheten.</translation>
 <translation id="916856682307586697">Starta XSession med standardinställningar</translation>
-<translation id="9187628920394877737">Ge <ph name="PRODUCT_NAME" /> behörigheten Skärminspelning</translation>
 <translation id="9213184081240281106">Ogiltig värdkonfiguration.</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">The Chromium Authors</translation>

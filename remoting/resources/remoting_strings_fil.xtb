@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="fil">
 <translation id="1002108253973310084">Nakakita ng hindi tugmang bersyon ng protocol. Pakitiyak na na-install mo ang pinakabagong bersyon ng software sa parehong computer at subukan ulit.</translation>
-<translation id="1008557486741366299">Hindi Ngayon</translation>
 <translation id="1201402288615127009">Susunod</translation>
 <translation id="1297009705180977556">Nagkaroon ng error sa pagkonekta sa <ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Hindi umiiral ang hiniling na bagay.</translation>
@@ -28,7 +27,6 @@ Kung mayroon nang check ang '<ph name="SERVICE_SCRIPT_NAME" />,' i-uncheck ito a
 <translation id="2329392777730037872">Hindi nabuksan ang <ph name="URL" /> sa client.</translation>
 <translation id="2359808026110333948">Magpatuloy</translation>
 <translation id="2366718077645204424">Hindi maabot ang host. Malamang na dahil ito sa configuration ng network na iyong ginagamit.</translation>
-<translation id="2504109125669302160">Magbigay ng pahintulot sa 'Accessibility' sa <ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Nakakonekta sa <ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Gusto mo bang ibahagi ang computer na ito upang makita at makontrol ng ibang user?</translation>
 <translation id="2579271889603567289">Nag-crash o hindi nagsimula ang host.</translation>
@@ -192,7 +190,6 @@ Kung mayroon nang check ang '<ph name="SERVICE_SCRIPT_NAME" />,' i-uncheck ito a
 <translation id="9111855907838866522">Nakakonekta ka sa iyong remote device. Upang buksan ang menu, paki-tap ang screen gamit ang apat na daliri.</translation>
 <translation id="9126115402994542723">Huwag muling humingi ng PIN kapag kumokonekta sa host na ito mula sa device na ito.</translation>
 <translation id="916856682307586697">Ilunsad ang default na XSession</translation>
-<translation id="9187628920394877737">Magbigay ng pahintulot sa 'Pag-record ng Screen' sa <ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Di-wastong configuration ng host.</translation>
 <translation id="981121421437150478">Offline</translation>
 <translation id="985602178874221306">Ang Mga May-akda ng Chromium</translation>

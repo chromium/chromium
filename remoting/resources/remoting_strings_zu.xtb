@@ -2,7 +2,6 @@
 <!DOCTYPE translationbundle>
 <translationbundle lang="zu">
 <translation id="1002108253973310084">Inguqulo yephrothokholi engahambisani iye yatholwa. Sicela wenze isiqiniseko sokuthi unenguqulo yakamuva yesofthiwe efakiwe kuwo womabili amakhompyutha uphinde uzame futhi.</translation>
-<translation id="1008557486741366299">Hhayi manje</translation>
 <translation id="1201402288615127009">Okulandelayo</translation>
 <translation id="1297009705180977556">Iphutha ukuxhuma ku-<ph name="HOSTNAME" /></translation>
 <translation id="1450760146488584666">Into eceliwe ayikho.</translation>
@@ -28,7 +27,6 @@ Uma i-'<ph name="SERVICE_SCRIPT_NAME" />' isivele ithikhiwe, yekisa ukuyithikha 
 <translation id="2329392777730037872">Yenqabile ukuvula i-<ph name="URL" /> kwiklayenti.</translation>
 <translation id="2359808026110333948">Qhubeka</translation>
 <translation id="2366718077645204424">Ayikwazi ukufinyelela kumsingathi. Lokhu kungenzeka kubangelwe ukulungiselelwa kwenethiwekhi oyisebenzisayo.</translation>
-<translation id="2504109125669302160">Nikeza imvume 'yokufinyeleleka' ku-<ph name="PRODUCT_NAME" /></translation>
 <translation id="2509394361235492552">Ixhumeke ku-<ph name="HOSTNAME" /></translation>
 <translation id="2540992418118313681">Ungathanda ukwabelana ngale khompyutha komunye umsebenzisi ukuthi abone futhi alawule?</translation>
 <translation id="2579271889603567289">Umsingathi ukhubazekile noma uhluleke ukuqala.</translation>
@@ -192,7 +190,6 @@ Uma i-'<ph name="SERVICE_SCRIPT_NAME" />' isivele ithikhiwe, susa ukuyithikha be
 <translation id="9111855907838866522">Uxhumeke kudivayisi yakho yesilawuli kude. Ukuze uvule imenyu, sicela uthephe isikrini ngeminwe emine.</translation>
 <translation id="9126115402994542723">Ungabuzi iphinikhodi futhi uma uxhumeka kulo msingathi kusuka kule divayisi.</translation>
 <translation id="916856682307586697">Qalisa i-XSession ezenzakalelayo</translation>
-<translation id="9187628920394877737">Nikeza imvume 'yokurekhoda kwesikrini' ku-<ph name="PRODUCT_NAME" /></translation>
 <translation id="9213184081240281106">Ukulungiswa kosokhaya okungavumelekile.</translation>
 <translation id="981121421437150478">Ayixhunyiwe ku-inthanethi</translation>
 <translation id="985602178874221306">Ababhali be-Chromium</translation>
