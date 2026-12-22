@@ -7,7 +7,7 @@
 import 'chrome://new-tab-page/lazy_load.js';
 
 import type {IframeElement} from 'chrome://new-tab-page/lazy_load.js';
-import {LhsClientAction} from 'chrome://new-tab-page/lazy_load.js';
+import {LhsClientAction, LhsItemPlacement} from 'chrome://new-tab-page/lazy_load.js';
 import type {Doodle, LeftHandSideElement, LhsBrandmarkElement, LhsExpandedHeaderElement} from 'chrome://new-tab-page/new_tab_page.js';
 import {COLOR_PROVIDER_CHANGED, ColorChangeUpdater, NtpLhsMessageType, ThreadsRailAction, ThreadsRailExpandedAction, ThreadsRailLoadError, TooltipPosition, WindowProxy} from 'chrome://new-tab-page/new_tab_page.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -145,6 +145,7 @@ suite('NewTabPageLeftHandSideTest', () => {
     windowProxy.setResultFor('onLine', true);
     // Prevents the iframe from actually loading the LHS page.
     windowProxy.setResultFor('createIframeSrc', '');
+    windowProxy.setResultFor('matchMedia', {matches: true});
   });
 
   teardown(() => {
@@ -2824,4 +2825,95 @@ suite('NewTabPageLeftHandSideTest', () => {
         lhsExpandedRtlRect.right - 20, wordmarkRtlRect.right,
         LAYOUT_TOLERANCE_PX);
   });
+
+  test(
+      'expands from brandmark BRANDMARK_HOVER button without flashing Doodle ' +
+          'Super G',
+      async () => {
+        const lazyLoadResolver = new PromiseResolver<void>();
+        windowProxy.setResultFor('ensureLazyLoaded', lazyLoadResolver.promise);
+        loadTimeData.overrideValues({
+          enableThreadsRailBrandmarkOverlay: true,
+          googleBaseUrl: 'https://www.google.com/',
+          lhsRailConfig: {
+            items: [
+              {
+                iconSvg: '<svg></svg>',
+                name: 'Open sidebar',
+                clientAction: LhsClientAction.EXPAND_RAIL,
+                placement: LhsItemPlacement.BRANDMARK_HOVER,
+              },
+              {
+                iconSvg: '<svg></svg>',
+                name: 'New thread',
+                clientAction: LhsClientAction.FOCUS_REALBOX_AIM,
+                placement: LhsItemPlacement.RAIL,
+              },
+            ],
+          },
+        });
+        await createLeftHandSide();
+        leftHandSide.doodle = {
+          image: null,
+          description: 'Celebrating Earth Day',
+          superGUrl: 'https://www.google.com/logos/light_super_g.png',
+          darkSuperGUrl: null,
+          smallDoodle: {
+            imageUrl: 'https://www.google.com/logos/light_small.png',
+            width: 120,
+            height: 44,
+          },
+          darkSmallDoodle: null,
+        };
+        leftHandSide.isDark = false;
+        await microtasksFinished();
+
+        const folded = leftHandSide.$.folded;
+        const brandmark = getBrandmark();
+        const hoverButton =
+            brandmark.shadowRoot.querySelector<HTMLButtonElement>(
+                '#hoverButton')!;
+        assertTrue(!!hoverButton);
+        const railButtons = folded.shadowRoot.querySelectorAll<HTMLElement>(
+            '#iconsContainer cr-icon-button');
+        assertEquals(1, railButtons.length);
+        assertEquals('New thread', railButtons[0]!.getAttribute('title'));
+
+        // Hovering hides Doodle Super G; clicking expands immediately into the
+        // ghost loader without navigating or flashing Doodle Super G while lazy
+        // loading is pending.
+        hoverButton.dispatchEvent(
+            new PointerEvent('pointerenter', {pointerType: 'mouse'}));
+        await microtasksFinished();
+        assertEquals('0', getComputedStyle(brandmark.$.logoButton).opacity);
+
+        hoverButton.click();
+        await microtasksFinished();
+        assertTrue(brandmark.expanded);
+        assertTrue(hoverButton.inert);
+        assertEquals('0', getComputedStyle(brandmark.$.logoButton).opacity);
+        assertEquals(0, windowProxy.getCallCount('navigate'));
+        assertFalse(!!getExpandedIframe());
+
+        lazyLoadResolver.resolve();
+        await microtasksFinished();
+        assertTrue(!!getExpandedIframe());
+        assertTrue(brandmark.$.wordmark.hasAttribute('data-is-doodle'));
+
+        // Closing restores Doodle Super G and suppresses pointer hover until
+        // pointermove.
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+        await microtasksFinished();
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        await microtasksFinished();
+        assertFalse(brandmark.expanded);
+        assertFalse(hoverButton.inert);
+        assertEquals('1', getComputedStyle(brandmark.$.logoButton).opacity);
+        assertEquals('0', getComputedStyle(hoverButton).opacity);
+        assertEquals('none', getComputedStyle(hoverButton).pointerEvents);
+
+        window.dispatchEvent(new PointerEvent('pointermove'));
+        await microtasksFinished();
+        assertEquals('auto', getComputedStyle(hoverButton).pointerEvents);
+      });
 });

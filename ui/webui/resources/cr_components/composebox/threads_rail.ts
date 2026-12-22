@@ -195,8 +195,17 @@ export class ThreadsRailElement extends ThreadsRailElementBase {
         ?.focus();
   }
 
+  // When `hideLogo` is set, the persistent brandmark overlay owns the first
+  // `BRANDMARK_HOVER` item so omit it from `#iconsContainer`.
   protected getItems_(): LhsRailItem[] {
-    return this.config_.items ?? [];
+    const items = this.config_.items ?? [];
+    if (!this.hideLogo) {
+      return items;
+    }
+    const hoverIndex = items.findIndex(
+        item => item.placement === LhsItemPlacement.BRANDMARK_HOVER);
+    return hoverIndex >= 0 ? items.filter((_, index) => index !== hoverIndex) :
+                             items;
   }
 
   protected isMulticolorItem_(item: LhsRailItem): boolean {
