@@ -46,6 +46,10 @@ class ReadAnythingImmersiveWebView : public views::WebView,
           navigation_handle_callback) override;
   web_modal::WebContentsModalDialogHost* GetWebContentsModalDialogHost(
       content::WebContents* web_contents) override;
+  // Returns keyboard focus to IRM when its last tab-modal dialog (e.g. Print
+  // Preview) closes.
+  void SetWebContentsBlocked(content::WebContents* web_contents,
+                             bool blocked) override;
 
  private:
   base::OnceClosure on_show_ui_callback_;

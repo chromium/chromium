@@ -95,6 +95,10 @@ WebUIContentsWrapper::Host::GetWebContentsModalDialogHost(
   return nullptr;
 }
 
+void WebUIContentsWrapper::Host::SetWebContentsBlocked(
+    content::WebContents* web_contents,
+    bool blocked) {}
+
 WebUIContentsWrapper::WebUIContentsWrapper(const GURL& webui_url,
                                            Profile* profile,
                                            int task_manager_string_id,
@@ -265,6 +269,14 @@ web_modal::WebContentsModalDialogHost*
 WebUIContentsWrapper::GetWebContentsModalDialogHost(
     content::WebContents* web_contents) {
   return host_ ? host_->GetWebContentsModalDialogHost(web_contents) : nullptr;
+}
+
+void WebUIContentsWrapper::SetWebContentsBlocked(
+    content::WebContents* web_contents,
+    bool blocked) {
+  if (host_) {
+    host_->SetWebContentsBlocked(web_contents, blocked);
+  }
 }
 
 void WebUIContentsWrapper::PrimaryPageChanged(content::Page& page) {

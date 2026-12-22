@@ -11,6 +11,7 @@
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "components/input/native_web_keyboard_event.h"
 #include "components/tabs/public/tab_interface.h"
+#include "components/web_modal/web_contents_modal_dialog_host.h"
 #include "components/web_modal/web_contents_modal_dialog_manager.h"
 #include "content/public/browser/context_menu_params.h"
 #include "content/public/browser/web_contents.h"
@@ -56,10 +57,17 @@ content::WebContents* ReadAnythingImmersiveWebView::OpenURLFromTab(
 bool ReadAnythingImmersiveWebView::HandleKeyboardEvent(
     content::WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
-  auto* glue = ReadAnythingControllerGlue::FromWebContents(web_contents());
-  if (glue && glue->controller() &&
-      glue->controller()->HandleEscapeKey(event)) {
-    return true;
+  // While a tab-modal dialog (e.g. Print Preview) is open, the keys that reach
+  // here were forwarded from it. Skip fullscreen Esc handling for them, so that
+  // Esc only closes the dialog.
+  auto* manager =
+      web_modal::WebContentsModalDialogManager::FromWebContents(web_contents());
+  if (!manager || !manager->IsDialogActive()) {
+    auto* glue = ReadAnythingControllerGlue::FromWebContents(web_contents());
+    if (glue && glue->controller() &&
+        glue->controller()->HandleEscapeKey(event)) {
+      return true;
+    }
   }
   return WebView::HandleKeyboardEvent(source, event);
 }
@@ -113,6 +121,31 @@ ReadAnythingImmersiveWebView::GetWebContentsModalDialogHost(
   BrowserWindowInterface* browser =
       tab ? tab->GetBrowserWindowInterface() : nullptr;
   return browser ? browser->GetWebContentsModalDialogHostForTab(tab) : nullptr;
+}
+
+// web_modal calls this with `blocked` true when the first tab-modal dialog
+// (e.g. Print Preview) opens on Reading Mode's WebContents, and false when the
+// last one closes. On close, return keyboard focus to IRM. Tabs get this from
+// BrowserWindowModalDialogDelegate, which only handles WebContents in the tab
+// strip.
+void ReadAnythingImmersiveWebView::SetWebContentsBlocked(
+    content::WebContents* web_contents,
+    bool blocked) {
+  // Closing IRM removes this view from the overlay and then closes its dialogs,
+  // which calls this. Don't focus a view that is going away.
+  if (blocked || !IsDrawn()) {
+    return;
+  }
+  tabs::TabInterface* tab = webui::GetTabInterface(web_contents);
+  if (!tab || !tab->IsActivated()) {
+    return;
+  }
+  // ShouldActivateDialog() is false when the browser window is inactive.
+  web_modal::WebContentsModalDialogHost* host =
+      GetWebContentsModalDialogHost(web_contents);
+  if (host && host->ShouldActivateDialog()) {
+    RequestFocus();
+  }
 }
 
 BEGIN_METADATA(ReadAnythingImmersiveWebView)

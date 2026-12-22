@@ -88,6 +88,10 @@ class WebUIContentsWrapper
         bool* was_blocked);
     virtual web_modal::WebContentsModalDialogHost*
     GetWebContentsModalDialogHost(content::WebContents* web_contents);
+    // Called with `blocked` true when the first web-modal dialog opens on
+    // `web_contents`, and false when the last one closes.
+    virtual void SetWebContentsBlocked(content::WebContents* web_contents,
+                                       bool blocked);
   };
 
   // `profile` is the profile of the window that shows the WebUI. The
@@ -145,6 +149,8 @@ class WebUIContentsWrapper
   // web_modal::WebContentsModalDialogManagerDelegate:
   web_modal::WebContentsModalDialogHost* GetWebContentsModalDialogHost(
       content::WebContents* web_contents) override;
+  void SetWebContentsBlocked(content::WebContents* web_contents,
+                             bool blocked) override;
 
   // content::WebContentsObserver:
   void PrimaryPageChanged(content::Page& page) override;

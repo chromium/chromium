@@ -293,6 +293,15 @@ source_set("interactive_ui_tests") {
     "//ui/views:test_support",
     "//ui/views/controls/webview",
   ]
+
+  if (enable_print_preview) {
+    sources += [ "read_anything_printing_interactive_uitest.cc" ]
+    deps += [
+      "//chrome/browser/printing",
+      "//chrome/browser/printing:test_support",
+      "//chrome/browser/ui/exclusive_access",
+    ]
+  }
 }
 
 source_set("unit_tests") {

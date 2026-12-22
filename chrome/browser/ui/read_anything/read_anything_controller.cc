@@ -825,9 +825,8 @@ bool ReadAnythingController::HandleEscapeKey(
     const input::NativeWebKeyboardEvent& event) {
   if (event.windows_key_code == ui::VKEY_ESCAPE && tab_ &&
       tab_->GetBrowserWindowInterface()) {
-    ExclusiveAccessManager::From(tab_->GetBrowserWindowInterface())
+    return ExclusiveAccessManager::From(tab_->GetBrowserWindowInterface())
         ->HandleUserKeyEvent(event);
-    return true;
   }
   return false;
 }
