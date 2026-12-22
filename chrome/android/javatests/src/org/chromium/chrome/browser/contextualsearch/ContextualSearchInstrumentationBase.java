@@ -39,7 +39,6 @@ import org.mockito.junit.MockitoRule;
 
 import org.chromium.base.ContextUtils;
 import org.chromium.base.ThreadUtils;
-import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.Criteria;
 import org.chromium.base.test.util.CriteriaHelper;
 import org.chromium.base.test.util.PackageManagerWrapper;
@@ -674,7 +673,13 @@ public class ContextualSearchInstrumentationBase {
      * @param nodeId A string containing the node ID.
      */
     public void clickNode(String nodeId) throws TimeoutException {
-        DOMUtils.clickNode(mActivityTestRule.getWebContents(), nodeId);
+        WebContents webContents = mActivityTestRule.getWebContents();
+        waitForPageHitTestReady(webContents, nodeId);
+        DOMUtils.clickNode(
+                webContents,
+                nodeId,
+                /* goThroughRootAndroidView= */ true,
+                /* shouldScrollIntoView= */ false);
     }
 
     /**
@@ -926,7 +931,6 @@ public class ContextualSearchInstrumentationBase {
     protected void clickWordNode(String nodeId) throws TimeoutException {
         int lastPeekSequence =
                 ThreadUtils.runOnUiThreadBlocking(() -> mPanel.getLastPeekSequence());
-        waitForPageHitTestReady(mActivityTestRule.getWebContents(), nodeId);
         clickNode(nodeId);
         waitForPanelToFreshlyPeek(lastPeekSequence);
     }
@@ -948,13 +952,7 @@ public class ContextualSearchInstrumentationBase {
                 DEFAULT_POLLING_INTERVAL);
         DOMUtils.waitForNonZeroNodeBounds(webContents, nodeId);
         DOMUtils.scrollNodeIntoView(webContents, nodeId);
-        CallbackHelper framePresented = new CallbackHelper();
-        ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        webContents
-                                .getMainFrame()
-                                .insertVisualStateCallback(r -> framePresented.notifyCalled()));
-        framePresented.waitForNext();
+        WebContentsUtils.waitForCopyableViewInWebContents(webContents);
     }
 
     /**
