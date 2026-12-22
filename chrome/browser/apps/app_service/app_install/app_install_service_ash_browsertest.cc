@@ -4,17 +4,20 @@
 
 #include "chrome/browser/apps/app_service/app_install/app_install_service_ash.h"
 
+#include <memory>
 #include <optional>
 
 #include "ash/constants/ash_switches.h"
 #include "ash/constants/webui_url_constants.h"
 #include "base/run_loop.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/apps/app_service/app_install/app_install.pb.h"
 #include "chrome/browser/apps/app_service/app_install/test_app_install_server.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
+#include "chrome/browser/ui/browser_window.h"
 #include "chrome/browser/ui/webui/ash/app_install/app_install_dialog_test_helpers.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/common/chrome_switches.h"
@@ -22,8 +25,16 @@
 #include "components/services/app_service/public/cpp/package_id.h"
 #include "components/user_manager/user_names.h"
 #include "content/public/test/browser_test.h"
+#include "content/public/test/browser_test_utils.h"
 #include "content/public/test/test_navigation_observer.h"
+#include "net/http/http_status_code.h"
 #include "testing/gmock/include/gmock/gmock.h"
+#include "ui/aura/window.h"
+#include "ui/aura/window_tracker.h"
+#include "ui/gfx/geometry/rect.h"
+#include "ui/views/widget/widget.h"
+#include "ui/wm/core/transient_window_manager.h"
+#include "ui/wm/core/window_util.h"
 
 namespace apps {
 
@@ -179,6 +190,201 @@ IN_PROC_BROWSER_TEST_F(AppInstallServiceAshBrowserTest,
   // "shortcut".
   EXPECT_EQ(ash::app_install::GetDialogTitle(web_contents),
             "App is already installed");
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AppInstallServiceAshBrowserTest,
+    ConnectionErrorRetryAfterAnchorWindowDestroyedBeforeDialog) {
+  auto [app_id, package_id] = app_install_server()->SetUpWebAppResponse();
+  app_install_server()->SetUpResponseCode(package_id,
+                                          net::HTTP_INTERNAL_SERVER_ERROR);
+
+  auto anchor_widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  params.context = browser()->GetWindow()->GetNativeWindow();
+  params.bounds = gfx::Rect(100, 100, 400, 300);
+  anchor_widget->Init(std::move(params));
+  anchor_widget->Show();
+
+  base::test::TestFuture<void> completion_future;
+  content::TestNavigationObserver error_dialog_observer(
+      (GURL(ash::kChromeUIAppInstallDialogURL)));
+  error_dialog_observer.StartWatchingNewWebContents();
+
+  aura::WindowTracker anchor_window_tracker({anchor_widget->GetNativeWindow()});
+
+  AppServiceProxyFactory::GetForProfile(browser()->GetProfile())
+      ->AppInstallService()
+      .InstallApp(AppInstallSurface::kAppInstallUriUnknown, package_id,
+                  anchor_widget->GetNativeWindow(),
+                  completion_future.GetCallback());
+
+  // Synchronously destroy the anchor window while the Almanac request is still
+  // in flight.
+  anchor_widget->CloseNow();
+  anchor_widget.reset();
+  ASSERT_TRUE(anchor_window_tracker.windows().empty());
+
+  error_dialog_observer.Wait();
+  ASSERT_TRUE(completion_future.Wait());
+  content::WebContents* error_contents =
+      ash::app_install::GetWebContentsFromDialog();
+  ASSERT_TRUE(error_contents);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return ash::app_install::GetDialogActionButton(error_contents) ==
+           "Try again";
+  }));
+  EXPECT_EQ(ash::app_install::GetDialogTitle(error_contents),
+            "Can't install app");
+
+  // Re-arm a valid Almanac response and click "Try again". This must not
+  // dereference the destroyed anchor window.
+  app_install_server()->SetUpWebAppResponse();
+  content::WebContentsDestroyedWatcher error_dialog_destroyed(error_contents);
+  content::TestNavigationObserver retry_dialog_observer(
+      (GURL(ash::kChromeUIAppInstallDialogURL)));
+  retry_dialog_observer.StartWatchingNewWebContents();
+
+  EXPECT_TRUE(ash::app_install::ClickDialogActionButton(error_contents));
+
+  error_dialog_destroyed.Wait();
+  retry_dialog_observer.Wait();
+  content::WebContents* retry_contents =
+      ash::app_install::GetWebContentsFromDialog();
+  ASSERT_TRUE(retry_contents);
+  EXPECT_THAT(ash::app_install::GetDialogTitle(retry_contents),
+              testing::StartsWith("Install app"));
+  EXPECT_EQ(wm::GetTransientParent(retry_contents->GetTopLevelNativeWindow()),
+            nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    AppInstallServiceAshBrowserTest,
+    ConnectionErrorRetryAfterAnchorWindowDestroyedWhileDialogOpen) {
+  auto [app_id, package_id] = app_install_server()->SetUpWebAppResponse();
+  app_install_server()->SetUpResponseCode(package_id,
+                                          net::HTTP_INTERNAL_SERVER_ERROR);
+
+  auto anchor_widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  params.context = browser()->GetWindow()->GetNativeWindow();
+  params.bounds = gfx::Rect(100, 100, 400, 300);
+  anchor_widget->Init(std::move(params));
+  anchor_widget->Show();
+
+  base::test::TestFuture<void> completion_future;
+  content::TestNavigationObserver error_dialog_observer(
+      (GURL(ash::kChromeUIAppInstallDialogURL)));
+  error_dialog_observer.StartWatchingNewWebContents();
+
+  AppServiceProxyFactory::GetForProfile(browser()->GetProfile())
+      ->AppInstallService()
+      .InstallApp(AppInstallSurface::kAppInstallUriUnknown, package_id,
+                  anchor_widget->GetNativeWindow(),
+                  completion_future.GetCallback());
+
+  error_dialog_observer.Wait();
+  ASSERT_TRUE(completion_future.Wait());
+  content::WebContents* error_contents =
+      ash::app_install::GetWebContentsFromDialog();
+  ASSERT_TRUE(error_contents);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return ash::app_install::GetDialogActionButton(error_contents) ==
+           "Try again";
+  }));
+
+  aura::Window* error_dialog_window = error_contents->GetTopLevelNativeWindow();
+  ASSERT_EQ(wm::GetTransientParent(error_dialog_window),
+            anchor_widget->GetNativeWindow());
+
+  // Decouple transient lifetime so the dialog remains open when the anchor
+  // window is destroyed, then synchronously destroy the anchor window before
+  // retrying.
+  aura::WindowTracker anchor_window_tracker({anchor_widget->GetNativeWindow()});
+  wm::TransientWindowManager::GetOrCreate(error_dialog_window)
+      ->set_parent_controls_lifetime(false);
+  anchor_widget->CloseNow();
+  anchor_widget.reset();
+  ASSERT_TRUE(anchor_window_tracker.windows().empty());
+
+  app_install_server()->SetUpWebAppResponse();
+  content::WebContentsDestroyedWatcher error_dialog_destroyed(error_contents);
+  content::TestNavigationObserver retry_dialog_observer(
+      (GURL(ash::kChromeUIAppInstallDialogURL)));
+  retry_dialog_observer.StartWatchingNewWebContents();
+
+  EXPECT_TRUE(ash::app_install::ClickDialogActionButton(error_contents));
+
+  error_dialog_destroyed.Wait();
+  retry_dialog_observer.Wait();
+  content::WebContents* retry_contents =
+      ash::app_install::GetWebContentsFromDialog();
+  ASSERT_TRUE(retry_contents);
+  EXPECT_THAT(ash::app_install::GetDialogTitle(retry_contents),
+              testing::StartsWith("Install app"));
+  EXPECT_EQ(wm::GetTransientParent(retry_contents->GetTopLevelNativeWindow()),
+            nullptr);
+}
+
+IN_PROC_BROWSER_TEST_F(AppInstallServiceAshBrowserTest,
+                       ConnectionErrorRetryPreservesLiveAnchorWindow) {
+  auto [app_id, package_id] = app_install_server()->SetUpWebAppResponse();
+  app_install_server()->SetUpResponseCode(package_id,
+                                          net::HTTP_INTERNAL_SERVER_ERROR);
+
+  auto anchor_widget = std::make_unique<views::Widget>();
+  views::Widget::InitParams params(
+      views::Widget::InitParams::CLIENT_OWNS_WIDGET,
+      views::Widget::InitParams::TYPE_WINDOW_FRAMELESS);
+  params.context = browser()->GetWindow()->GetNativeWindow();
+  params.bounds = gfx::Rect(100, 100, 400, 300);
+  anchor_widget->Init(std::move(params));
+  anchor_widget->Show();
+
+  base::test::TestFuture<void> completion_future;
+  content::TestNavigationObserver error_dialog_observer(
+      (GURL(ash::kChromeUIAppInstallDialogURL)));
+  error_dialog_observer.StartWatchingNewWebContents();
+
+  AppServiceProxyFactory::GetForProfile(browser()->GetProfile())
+      ->AppInstallService()
+      .InstallApp(AppInstallSurface::kAppInstallUriUnknown, package_id,
+                  anchor_widget->GetNativeWindow(),
+                  completion_future.GetCallback());
+
+  error_dialog_observer.Wait();
+  ASSERT_TRUE(completion_future.Wait());
+  content::WebContents* error_contents =
+      ash::app_install::GetWebContentsFromDialog();
+  ASSERT_TRUE(error_contents);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return ash::app_install::GetDialogActionButton(error_contents) ==
+           "Try again";
+  }));
+  EXPECT_EQ(wm::GetTransientParent(error_contents->GetTopLevelNativeWindow()),
+            anchor_widget->GetNativeWindow());
+
+  app_install_server()->SetUpWebAppResponse();
+  content::WebContentsDestroyedWatcher error_dialog_destroyed(error_contents);
+  content::TestNavigationObserver retry_dialog_observer(
+      (GURL(ash::kChromeUIAppInstallDialogURL)));
+  retry_dialog_observer.StartWatchingNewWebContents();
+
+  EXPECT_TRUE(ash::app_install::ClickDialogActionButton(error_contents));
+
+  error_dialog_destroyed.Wait();
+  retry_dialog_observer.Wait();
+  content::WebContents* retry_contents =
+      ash::app_install::GetWebContentsFromDialog();
+  ASSERT_TRUE(retry_contents);
+  EXPECT_THAT(ash::app_install::GetDialogTitle(retry_contents),
+              testing::StartsWith("Install app"));
+  EXPECT_EQ(wm::GetTransientParent(retry_contents->GetTopLevelNativeWindow()),
+            anchor_widget->GetNativeWindow());
 }
 
 class AppInstallServiceAshGuestBrowserTest

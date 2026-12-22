@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_ASH_APP_INSTALL_APP_INSTALL_DIALOG_H_
 #define CHROME_BROWSER_UI_WEBUI_ASH_APP_INSTALL_APP_INSTALL_DIALOG_H_
 
+#include <memory>
 #include <optional>
 
 #include "chrome/browser/apps/almanac_api_client/almanac_icon_cache.h"
@@ -15,10 +16,13 @@
 #include "chrome/browser/ui/webui/ash/system_web_dialog/system_web_dialog_delegate.h"
 #include "components/services/app_service/public/cpp/icon_types.h"
 #include "components/services/app_service/public/cpp/package_id.h"
-#include "ui/native_window_tracker/native_window_tracker.h"
 
 namespace apps {
 class AlmanacAppIconLoader;
+}
+
+namespace aura {
+class WindowTracker;
 }
 
 namespace ash::app_install {
@@ -72,7 +76,9 @@ class AppInstallDialog : public SystemWebDialogDelegate {
   AppInstallDialog();
   ~AppInstallDialog() override;
 
-  void OnAppIconLoaded(apps::IconValuePtr icon_value);
+  void OnAppIconLoaded(
+      std::unique_ptr<aura::WindowTracker> parent_window_tracker,
+      apps::IconValuePtr icon_value);
 
   void Show(gfx::NativeWindow parent, AppInstallDialogArgs dialog_args);
 
@@ -84,8 +90,6 @@ class AppInstallDialog : public SystemWebDialogDelegate {
 
   // Temporary variables for ShowApp().
   base::WeakPtr<Profile> profile_;
-  gfx::NativeWindow parent_;
-  std::unique_ptr<ui::NativeWindowTracker> parent_window_tracker_;
   AppInfoArgs app_info_args_;
   std::unique_ptr<apps::AlmanacAppIconLoader> icon_loader_;
 

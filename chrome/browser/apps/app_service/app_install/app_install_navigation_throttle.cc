@@ -66,7 +66,10 @@ AppInstallSurface SourceParamToAppInstallSurface(std::string_view source) {
 std::optional<AppInstallService::WindowIdentifier> GetAnchorWindow(
     content::WebContents* web_contents,
     AppServiceProxy* proxy) {
-  return web_contents->GetTopLevelNativeWindow();
+  if (gfx::NativeWindow window = web_contents->GetTopLevelNativeWindow()) {
+    return window;
+  }
+  return std::nullopt;
 }
 
 bool IsNavigationUserInitiated(content::NavigationThrottleRegistry& registry) {

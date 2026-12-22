@@ -69,7 +69,7 @@ source_set("implementation") {
     "//components/webapps/browser",
     "//components/webapps/common",
     "//services/network/public/cpp",
-    "//ui/native_window_tracker",
+    "//ui/aura",
   ]
 
   # Outside of //chrome/browser only tests should be depending on this target.
@@ -154,10 +154,12 @@ source_set("browser_tests") {
     ":proto",
     ":test_support",
     "//base",
+    "//base/test:test_support",
     "//chrome/browser/apps/almanac_api_client/proto",
     "//chrome/browser/apps/app_service",
     "//chrome/browser/apps/app_service:app_registry_cache_waiter",
     "//chrome/browser/apps/link_capturing:test_support",
+    "//chrome/browser/ui:browser_window_header",
     "//chrome/browser/ui/navigator",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/web_applications",
@@ -174,6 +176,9 @@ source_set("browser_tests") {
     "//net:test_support",
     "//services/network:test_support",
     "//testing/gtest",
+    "//ui/aura",
+    "//ui/views",
+    "//ui/wm",
   ]
 }
 

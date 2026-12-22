@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_APPS_APP_SERVICE_APP_INSTALL_APP_INSTALL_SERVICE_ASH_H_
 
 #include <iosfwd>
+#include <memory>
 #include <optional>
 
 #include "base/functional/callback_forward.h"
@@ -18,12 +19,15 @@
 #include "chrome/browser/apps/app_service/app_install/arc_app_installer.h"
 #include "chrome/browser/apps/app_service/app_install/web_app_installer.h"
 #include "ui/gfx/native_ui_types.h"
-#include "ui/native_window_tracker/native_window_tracker.h"
 
 static_assert(BUILDFLAG(IS_CHROMEOS));
 
 namespace ash::app_install {
 class AppInstallDialog;
+}
+
+namespace aura {
+class WindowTracker;
 }
 
 namespace apps {
@@ -90,11 +94,15 @@ class AppInstallServiceAsh : public AppInstallService {
                               base::OnceCallback<void(bool success)> callback,
                               base::expected<AppInstallData, QueryError> data);
 
+  void RetryInstallApp(
+      AppInstallSurface surface,
+      PackageId package_id,
+      std::unique_ptr<aura::WindowTracker> anchor_window_tracker);
+
   void ShowDialogAndInstall(
       AppInstallSurface surface,
       PackageId expected_package_id,
-      std::optional<gfx::NativeWindow> anchor_window,
-      std::unique_ptr<ui::NativeWindowTracker> anchor_window_tracker,
+      std::unique_ptr<aura::WindowTracker> anchor_window_tracker,
       base::OnceCallback<void(AppInstallResult)> callback,
       base::expected<AppInstallData, QueryError> data);
   void InstallIfDialogAccepted(

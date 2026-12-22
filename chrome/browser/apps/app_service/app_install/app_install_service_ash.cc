@@ -5,6 +5,7 @@
 #include "chrome/browser/apps/app_service/app_install/app_install_service_ash.h"
 
 #include <algorithm>
+#include <memory>
 #include <variant>
 
 #include "ash/constants/ash_features.h"
@@ -33,6 +34,7 @@
 #include "components/user_manager/user_manager.h"
 #include "net/base/url_util.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
+#include "ui/aura/window_tracker.h"
 #include "ui/gfx/native_ui_types.h"
 
 namespace apps {
@@ -142,16 +144,16 @@ void AppInstallServiceAsh::InstallApp(
     case PackageType::kWeb:
     case PackageType::kWebsite: {
       // Observe for `anchor_window` being destroyed during async work.
-      std::unique_ptr<ui::NativeWindowTracker> anchor_window_tracker;
-      if (anchor_window) {
-        anchor_window_tracker = ui::NativeWindowTracker::Create(*anchor_window);
+      auto anchor_window_tracker = std::make_unique<aura::WindowTracker>();
+      if (anchor_window.has_value() && *anchor_window) {
+        anchor_window_tracker->Add(*anchor_window);
       }
 
       FetchAppInstallData(
           package_id,
           base::BindOnce(&AppInstallServiceAsh::ShowDialogAndInstall,
                          weak_ptr_factory_.GetWeakPtr(), surface, package_id,
-                         anchor_window, std::move(anchor_window_tracker),
+                         std::move(anchor_window_tracker),
                          std::move(result_callback)));
       return;
     }
@@ -228,18 +230,27 @@ void AppInstallServiceAsh::PerformInstallHeadless(
   PerformInstall(surface, *data, std::move(callback));
 }
 
+void AppInstallServiceAsh::RetryInstallApp(
+    AppInstallSurface surface,
+    PackageId package_id,
+    std::unique_ptr<aura::WindowTracker> anchor_window_tracker) {
+  std::optional<gfx::NativeWindow> anchor_window =
+      anchor_window_tracker->windows().empty()
+          ? std::nullopt
+          : std::optional<gfx::NativeWindow>(anchor_window_tracker->Pop());
+  InstallApp(surface, std::move(package_id), anchor_window, base::DoNothing());
+}
+
 void AppInstallServiceAsh::ShowDialogAndInstall(
     AppInstallSurface surface,
     PackageId expected_package_id,
-    std::optional<gfx::NativeWindow> anchor_window,
-    std::unique_ptr<ui::NativeWindowTracker> anchor_window_tracker,
+    std::unique_ptr<aura::WindowTracker> anchor_window_tracker,
     base::OnceCallback<void(AppInstallResult)> callback,
     base::expected<AppInstallData, QueryError> data) {
   gfx::NativeWindow parent =
-      anchor_window.has_value() &&
-              !anchor_window_tracker->WasNativeWindowDestroyed()
-          ? anchor_window.value()
-          : nullptr;
+      anchor_window_tracker->windows().empty()
+          ? nullptr
+          : anchor_window_tracker->windows().front().get();
 
   if (std::optional<QueryError::Type> query_error =
           VerifyAppInstallData(data, expected_package_id)) {
@@ -248,10 +259,11 @@ void AppInstallServiceAsh::ShowDialogAndInstall(
     switch (query_error.value()) {
       case QueryError::kConnectionError:
         dialog->ShowConnectionError(
-            parent, base::BindOnce(&AppInstallServiceAsh::InstallApp,
-                                   weak_ptr_factory_.GetWeakPtr(), surface,
-                                   expected_package_id, anchor_window,
-                                   base::DoNothing()));
+            parent,
+            base::BindOnce(&AppInstallServiceAsh::RetryInstallApp,
+                           weak_ptr_factory_.GetWeakPtr(), surface,
+                           expected_package_id,
+                           std::move(anchor_window_tracker)));
         break;
       case QueryError::kBadRequest:
       case QueryError::kBadResponse:

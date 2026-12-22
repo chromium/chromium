@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/ash/app_install/app_install_dialog.h"
 
 #include <cmath>
+#include <memory>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -22,6 +23,7 @@
 #include "components/webapps/common/constants.h"
 #include "content/public/browser/navigation_controller.h"
 #include "ui/aura/window.h"
+#include "ui/aura/window_tracker.h"
 #include "ui/base/mojom/ui_base_types.mojom-shared.h"
 #include "ui/base/webui/web_ui_util.h"
 #include "ui/gfx/font_list.h"
@@ -102,11 +104,6 @@ void AppInstallDialog::ShowApp(
     base::OnceCallback<void(bool accepted)> dialog_accepted_callback) {
   profile_ = profile->GetWeakPtr();
 
-  if (parent) {
-    parent_window_tracker_ = ui::NativeWindowTracker::Create(parent);
-  }
-  parent_ = std::move(parent);
-
   app_info_args_.package_id = std::move(package_id);
   app_info_args_.data = ash::app_install::mojom::AppInfoData::New();
   app_info_args_.data->url = std::move(app_url);
@@ -134,10 +131,16 @@ void AppInstallDialog::ShowApp(
     return;
   }
 
+  auto parent_window_tracker = std::make_unique<aura::WindowTracker>();
+  if (parent) {
+    parent_window_tracker->Add(parent);
+  }
+
   icon_loader_ = std::make_unique<apps::AlmanacAppIconLoader>(*profile_.get());
   icon_loader_->GetAppIcon(icon->url, icon->mime_type, icon->is_masking_allowed,
                            base::BindOnce(&AppInstallDialog::OnAppIconLoaded,
-                                          weak_factory_.GetWeakPtr()));
+                                          weak_factory_.GetWeakPtr(),
+                                          std::move(parent_window_tracker)));
 }
 
 void AppInstallDialog::ShowNoAppError(gfx::NativeWindow parent) {
@@ -194,7 +197,9 @@ AppInstallDialog::AppInstallDialog()
 
 AppInstallDialog::~AppInstallDialog() = default;
 
-void AppInstallDialog::OnAppIconLoaded(apps::IconValuePtr icon_value) {
+void AppInstallDialog::OnAppIconLoaded(
+    std::unique_ptr<aura::WindowTracker> parent_window_tracker,
+    apps::IconValuePtr icon_value) {
   icon_loader_.reset();
 
   if (icon_value) {
@@ -202,11 +207,9 @@ void AppInstallDialog::OnAppIconLoaded(apps::IconValuePtr icon_value) {
         GURL(webui::GetBitmapDataUrl(*icon_value->uncompressed.bitmap()));
   }
 
-  gfx::NativeWindow parent =
-      (parent_window_tracker_ &&
-       parent_window_tracker_->WasNativeWindowDestroyed())
-          ? nullptr
-          : parent_;
+  gfx::NativeWindow parent = parent_window_tracker->windows().empty()
+                                 ? nullptr
+                                 : parent_window_tracker->Pop();
   Show(parent, std::move(app_info_args_));
 }
 
