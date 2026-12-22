@@ -2349,7 +2349,15 @@ export class OmniboxPopupSearchboxElement extends
     // Ctrl may be released while the omnibox doesn't have focus, so forget
     // it was pressed.
     this.controlKeyState = ControlKeyState.UP;
+    const lastInput = this.getInputElement().lastInput();
+    if (lastInput.inline) {
+      const fullText = lastInput.text + lastInput.inline;
+      this.getInputElement().setInput({text: fullText, inline: ''});
+      this.lastInputText_ = fullText;
+      this.textfieldModel_.commitCurrentEdit();
+    }
     this.getInputElement().setSelectionRange(0, 0);
+    this.lastInputSelection_ = {start: 0, end: 0};
     this.getInputElement().blur();
     // Show the start of the text, so that the #mirror elides its end. Blink
     // scrolls an <input> back to its start on blur, but only fires blur (from
@@ -2982,20 +2990,27 @@ export class OmniboxPopupSearchboxElement extends
     //   saw in the input before their current edit.
     const typed = this.lastQueriedInput;
 
-    // Return false if there was no auto-populated 'javascript:'.
+    // Return false if there was no auto-populated 'javascript:'. `typed` is
+    // null if the matches were cleared, e.g. on blur or Escape; then the match
+    // below decides.
     const hasJavascriptScheme = (text: string) =>
         stripJavascriptSchemas(text) !== text;
-    if (typed === null || !hasJavascriptScheme(prev) ||
-        hasJavascriptScheme(typed)) {
+    if (!hasJavascriptScheme(prev) ||
+        (typed !== null && hasJavascriptScheme(typed))) {
       return false;
     }
 
+    // After blur or Escape, this is the last selected match that populated
+    // the input.
+    const match = this.computeSelectedMatchForInput_();
+
     // Check if the auto-populated 'javascript:' is allowed; i.e. if it's from
-    // the actual URL, not from a search query or page title.
-    const match = this.selectedMatch;
-    return !(
-        match && prev === match.fillIntoEdit &&
-        match.destinationUrl.startsWith('javascript:'));
+    // the actual URL, not from a search query or page title. This will
+    // incorrectly strip 'javascript:', e.g., in cases where the user typed
+    // 'javascript:query', got a default search suggestion, and then blurred &
+    // refocused the omnibox. That's an acceptably rare edge case.
+    return !match || prev !== match.fillIntoEdit ||
+        !match.destinationUrl.startsWith('javascript:');
   }
 
   override async handleKeyNavigation(e: KeyboardEvent) {

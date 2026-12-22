@@ -6348,6 +6348,90 @@ suite('OmniboxPopupSearchboxAdditionalTextAndEntrypointTest', function() {
    assertEquals('javascript:alert(1);', getLastQueriedText());
  });
 
+ // Closes the dropdown with Escape, which clears the matches and what the user
+ // typed, but keeps the text.
+ async function closeDropdownWithEscape(
+     inputEl: HTMLInputElement|HTMLTextAreaElement) {
+   const text = inputEl.value;
+   dispatchKeydown({key: 'Escape'});
+   await microtasksFinished();
+   assertFalse(searchbox.dropdownIsVisible);
+   assertEquals(null, searchbox.lastQueriedInput);
+   assertEquals(text, inputEl.value);
+ }
+
+ // After the matches are cleared, e.g. by Escape or blur, editing still strips
+ // a "javascript:" scheme the user didn't type...
+ test(
+     'EditingJavascriptInlineAutocompletionAfterEscapeStripsScheme',
+     async () => {
+       const inputEl = await showJavascriptResults(
+           {inlineAutocompletion: 'ascript:alert(1)'});
+       await acceptInlineAutocompletion(inputEl);
+       await closeDropdownWithEscape(inputEl);
+       await typeIntoInput(';', {append: true});
+       assertEquals('alert(1);', inputEl.value);
+     });
+
+ // ...but keeps a bookmarklet's.
+ test('EditingBookmarkletAfterEscapeKeepsScheme', async () => {
+   const inputEl = await showJavascriptResults({
+     inlineAutocompletion: 'ascript:alert(1)',
+     destinationUrl: 'javascript:alert(1)',
+   });
+   await acceptInlineAutocompletion(inputEl);
+   await closeDropdownWithEscape(inputEl);
+   await typeIntoInput(';', {append: true});
+   assertEquals('javascript:alert(1);', inputEl.value);
+ });
+
+ // Blurs and refocuses the searchbox via Mojo IPC, which clears the matches
+ // and what the user typed, while keeping the displayed text.
+ async function blurAndRefocus(inputEl: HTMLInputElement|HTMLTextAreaElement) {
+   const text = inputEl.value;
+   callbackRouter.setFocus(
+       false, /*queryZps=*/ false, /*selectAll=*/ false,
+       /*showFullUrl=*/ false);
+   await microtasksFinished();
+   assertFalse(searchbox.dropdownIsVisible);
+   assertEquals(null, searchbox.lastQueriedInput);
+   assertEquals(text, inputEl.value);
+
+   callbackRouter.setFocus(
+       true, /*queryZps=*/ false, /*selectAll=*/ false,
+       /*showFullUrl=*/ false);
+   await microtasksFinished();
+ }
+
+ // Blurring with unaccepted inline autocompletion folds the inline text before
+ // blurring, so refocusing and prepending whitespace still strips
+ // 'javascript:'.
+ test(
+     'EditingUnacceptedJavascriptInlineAutocompletionAfterBlurStripsScheme',
+     async () => {
+       const inputEl = await showJavascriptResults(
+           {inlineAutocompletion: 'ascript:alert(1)'});
+       await blurAndRefocus(inputEl);
+       inputEl.value = ' ' + inputEl.value;
+       inputEl.setSelectionRange(1, 1);
+       inputEl.dispatchEvent(
+           new InputEvent('input', {bubbles: true, composed: true}));
+       await microtasksFinished();
+       assertEquals('alert(1)', inputEl.value);
+     });
+
+ // ...but keeps a bookmarklet's after blur.
+ test('EditingBookmarkletAfterBlurKeepsScheme', async () => {
+   const inputEl = await showJavascriptResults({
+     inlineAutocompletion: 'ascript:alert(1)',
+     destinationUrl: 'javascript:alert(1)',
+   });
+   await blurAndRefocus(inputEl);
+   await typeIntoInput(';', {append: true});
+   assertEquals('javascript:alert(1);', inputEl.value);
+ });
+
+
  suite('ContextEntrypoint', () => {
    test('CurrentTabChipShown', async () => {
      loadTimeData.overrideValues({
