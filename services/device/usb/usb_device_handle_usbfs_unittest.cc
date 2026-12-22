@@ -14,22 +14,20 @@
 #include "base/memory/ref_counted_memory.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/synchronization/waitable_event.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/threading/thread_restrictions.h"
 #include "build/build_config.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/usb/mock_usb_device.h"
 #include "services/device/usb/usb_descriptors.h"
 #include "services/device/usb/usb_device.h"
 #include "services/device/usb/usb_service.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
-
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
-#include "base/test/scoped_feature_list.h"
-#include "services/device/public/cpp/device_features.h"
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
 namespace device {
 
@@ -45,9 +43,11 @@ class MockBlockingTaskRunnerHelper
               device_handle_ = std::move(device_handle);
               task_runner_ = std::move(task_runner);
             });
+    ON_CALL(*this, SetConfiguration).WillByDefault(testing::Return(true));
     ON_CALL(*this, ClaimInterface).WillByDefault(testing::Return(true));
     ON_CALL(*this, ReleaseInterface).WillByDefault(testing::Return(true));
     ON_CALL(*this, SetInterface).WillByDefault(testing::Return(true));
+    ON_CALL(*this, ResetDevice).WillByDefault(testing::Return(true));
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
     ON_CALL(*this, DetachInterface).WillByDefault(testing::Return(true));
     ON_CALL(*this, ReattachInterface).WillByDefault(testing::Return(true));
@@ -71,9 +71,11 @@ class MockBlockingTaskRunnerHelper
                base::WeakPtr<UsbDeviceHandleUsbfs>,
                scoped_refptr<base::SequencedTaskRunner>),
               (override));
+  MOCK_METHOD(bool, SetConfiguration, (int), (override));
   MOCK_METHOD(bool, ClaimInterface, (int), (override));
   MOCK_METHOD(bool, ReleaseInterface, (int), (override));
   MOCK_METHOD(bool, SetInterface, (int, int), (override));
+  MOCK_METHOD(bool, ResetDevice, (), (override));
   MOCK_METHOD(void, DiscardUrb, (UsbDeviceHandleUsbfs::Transfer*), (override));
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
   MOCK_METHOD(bool,
@@ -83,6 +85,7 @@ class MockBlockingTaskRunnerHelper
                bool allow_unrestricted_detach),
               (override));
   MOCK_METHOD(bool, ReattachInterface, (int), (override));
+  MOCK_METHOD(void, ClearDetachedInterfaces, (), (override));
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
  private:
@@ -151,8 +154,16 @@ class TestAndroidUsbDeviceHandleUsbfs : public TestUsbDeviceHandleUsbfs {
 
 class UsbDeviceHandleUsbfsTest : public ::testing::Test {
  protected:
-  UsbDeviceHandleUsbfsTest()
-      : usb_device_(base::MakeRefCounted<MockUsbDevice>(/*bus_number=*/0,
+  explicit UsbDeviceHandleUsbfsTest(
+      const std::vector<base::test::FeatureRef>& disabled_features = {})
+      : scoped_feature_list_(
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+            {features::kAutomaticUsbDetach},
+#else
+            {},
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+            disabled_features),
+        usb_device_(base::MakeRefCounted<MockUsbDevice>(/*bus_number=*/0,
                                                         /*port_number=*/0)) {
     mojom::UsbConfigurationInfoPtr config = BuildUsbConfigurationInfoPtr(
         /*configuration_value=*/0, /*self_powered=*/false,
@@ -178,12 +189,14 @@ class UsbDeviceHandleUsbfsTest : public ::testing::Test {
   static scoped_refptr<UsbDeviceHandleUsbfs> CreateHandle(
       scoped_refptr<UsbDevice> usb_device,
       std::unique_ptr<MockBlockingTaskRunnerHelper> helper =
-          std::make_unique<MockBlockingTaskRunnerHelper>()) {
+          std::make_unique<MockBlockingTaskRunnerHelper>(),
+      scoped_refptr<base::SequencedTaskRunner> blocking_task_runner =
+          UsbService::CreateBlockingTaskRunner()) {
     scoped_refptr<UsbDeviceHandleUsbfs> handle =
         base::MakeRefCounted<UsbDeviceHandleUsbfs>(
             usb_device, /*fd=*/base::ScopedFD(),
             /*lifeline_fd=*/base::ScopedFD(),
-            /*client_id=*/"", UsbService::CreateBlockingTaskRunner(),
+            /*client_id=*/"", std::move(blocking_task_runner),
             std::move(helper));
     usb_device->handles().push_back(handle.get());
     return handle;
@@ -218,10 +231,7 @@ class UsbDeviceHandleUsbfsTest : public ::testing::Test {
   }
 #endif  // BUILDFLAG(IS_ANDROID)
 
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
-  base::test::ScopedFeatureList scoped_feature_list_{
-      features::kAutomaticUsbDetach};
-#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+  base::test::ScopedFeatureList scoped_feature_list_;
   base::test::TaskEnvironment task_environment_;
   scoped_refptr<MockUsbDevice> usb_device_;
   scoped_refptr<UsbDeviceHandleUsbfs> handle1_;
@@ -358,6 +368,414 @@ TEST_F(UsbDeviceHandleUsbfsTest, SetInterfaceAlternateSettingUnclaimed) {
   handle1_->SetInterfaceAlternateSetting(1, 0,
                                          set_interface_future2.GetCallback());
   ASSERT_TRUE(set_interface_future2.Get());
+}
+
+// Regression test for crbug.com/580840741: after USBDEVFS_RESET unbinds usbfs
+// in the kernel, a subsequent SetConfiguration() can succeed. Stale interface
+// claims must be cleared instead of rebound into the new configuration.
+TEST_F(UsbDeviceHandleUsbfsTest, SetConfigurationAfterResetClearsStaleClaims) {
+  mojom::UsbConfigurationInfoPtr config1 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/1, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface1 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0xFF, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface1->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config1->interfaces.push_back(std::move(iface1));
+  usb_device_->AddMockConfig(std::move(config1));
+
+  mojom::UsbConfigurationInfoPtr config2 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/2, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface2 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0x0B, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface2->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  iface2->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x82, /*attributes=*/0x03, /*maximum_packet_size=*/8,
+      /*polling_interval=*/1));
+  config2->interfaces.push_back(std::move(iface2));
+  usb_device_->AddMockConfig(std::move(config2));
+
+  usb_device_->ActiveConfigurationChanged(1);
+
+  TestFuture<bool> claim_future;
+  handle1_->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+  ASSERT_NE(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+
+  // Resetting preserves config 1 in Chromium (matching usb_reset_device()).
+  TestFuture<bool> reset_future;
+  handle1_->ResetDevice(reset_future.GetCallback());
+  ASSERT_TRUE(reset_future.Get());
+  EXPECT_EQ(usb_device_->device_info().active_configuration, 1);
+
+  // Switching to configuration 2 clears stale claims and endpoints rather than
+  // rebinding interface 0 to the Smart Card (0x0B) interface.
+  TestFuture<bool> set_config_future;
+  handle1_->SetConfiguration(2, set_config_future.GetCallback());
+  ASSERT_TRUE(set_config_future.Get());
+  EXPECT_EQ(usb_device_->device_info().active_configuration, 2);
+  EXPECT_EQ(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+  EXPECT_EQ(handle1_->FindInterfaceByEndpoint(0x82), nullptr);
+
+  TestFuture<bool> set_alt_future;
+  handle1_->SetInterfaceAlternateSetting(0, 0, set_alt_future.GetCallback());
+  EXPECT_FALSE(set_alt_future.Get());
+
+  TestFuture<mojom::UsbTransferStatus, scoped_refptr<base::RefCountedBytes>,
+             size_t>
+      transfer_future;
+  auto buffer = base::MakeRefCounted<base::RefCountedBytes>(64);
+  handle1_->GenericTransfer(mojom::UsbTransferDirection::INBOUND,
+                            /*endpoint_number=*/1, std::move(buffer),
+                            /*timeout=*/0, transfer_future.GetCallback());
+  EXPECT_EQ(transfer_future.Get<0>(), mojom::UsbTransferStatus::TRANSFER_ERROR);
+}
+
+// Verify `SetConfiguration()` on one handle clears stale claims, endpoint maps,
+// and detached interface records across all open handles on the same
+// `UsbDevice` (crbug.com/580840741).
+TEST_F(UsbDeviceHandleUsbfsTest, SetConfigurationClearsClaimsAcrossAllHandles) {
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+  TestFuture<void> sibling_detached_cleared;
+  auto main_task_runner = base::SequencedTaskRunner::GetCurrentDefault();
+  auto sibling_helper = std::make_unique<MockBlockingTaskRunnerHelper>();
+  EXPECT_CALL(*sibling_helper, ClearDetachedInterfaces())
+      .WillOnce([main_task_runner,
+                 cb = sibling_detached_cleared.GetCallback()]() mutable {
+        main_task_runner->PostTask(FROM_HERE, std::move(cb));
+      });
+  scoped_refptr<UsbDeviceHandleUsbfs> sibling_handle =
+      CreateHandle(usb_device_, std::move(sibling_helper));
+  base::ScopedClosureRunner close_sibling(
+      base::BindOnce(&UsbDeviceHandleUsbfs::Close, sibling_handle));
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+
+  mojom::UsbConfigurationInfoPtr config1 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/1, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface1 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0xFF, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface1->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config1->interfaces.push_back(std::move(iface1));
+  usb_device_->AddMockConfig(std::move(config1));
+
+  mojom::UsbConfigurationInfoPtr config2 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/2, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface2 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0x0B, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface2->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config2->interfaces.push_back(std::move(iface2));
+  usb_device_->AddMockConfig(std::move(config2));
+
+  usb_device_->ActiveConfigurationChanged(1);
+
+  TestFuture<bool> claim_future;
+  handle1_->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+  ASSERT_NE(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+
+  TestFuture<bool> reset_future;
+  handle2_->ResetDevice(reset_future.GetCallback());
+  ASSERT_TRUE(reset_future.Get());
+
+  TestFuture<bool> set_config_future;
+  handle2_->SetConfiguration(2, set_config_future.GetCallback());
+  ASSERT_TRUE(set_config_future.Get());
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+  EXPECT_TRUE(sibling_detached_cleared.Wait());
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+
+  EXPECT_EQ(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+  TestFuture<bool> set_alt_future;
+  handle1_->SetInterfaceAlternateSetting(0, 0, set_alt_future.GetCallback());
+  EXPECT_FALSE(set_alt_future.Get());
+}
+
+// Verify switching to a configuration that lacks a previously claimed interface
+// clears stale claims instead of crashing (crbug.com/580840741).
+TEST_F(UsbDeviceHandleUsbfsTest,
+       SetConfigurationToMissingInterfaceDoesNotCrash) {
+  mojom::UsbConfigurationInfoPtr config1 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/1, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface0 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0xFF, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface0->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config1->interfaces.push_back(std::move(iface0));
+  usb_device_->AddMockConfig(std::move(config1));
+
+  mojom::UsbConfigurationInfoPtr config2 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/2, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  config2->interfaces.push_back(CreateInterface(1));
+  usb_device_->AddMockConfig(std::move(config2));
+
+  usb_device_->ActiveConfigurationChanged(1);
+
+  TestFuture<bool> claim_future;
+  handle1_->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+
+  TestFuture<bool> reset_future;
+  handle1_->ResetDevice(reset_future.GetCallback());
+  ASSERT_TRUE(reset_future.Get());
+
+  TestFuture<bool> set_config_future;
+  handle1_->SetConfiguration(2, set_config_future.GetCallback());
+  ASSERT_TRUE(set_config_future.Get());
+  EXPECT_EQ(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+}
+
+// Verify a failed SetConfiguration() (e.g., kernel -EBUSY) preserves existing
+// active configuration and claimed interface state.
+TEST_F(UsbDeviceHandleUsbfsTest, SetConfigurationFailurePreservesClaims) {
+  auto helper = std::make_unique<MockBlockingTaskRunnerHelper>();
+  ON_CALL(*helper, SetConfiguration).WillByDefault(testing::Return(false));
+  scoped_refptr<UsbDeviceHandleUsbfs> handle =
+      CreateHandle(usb_device_, std::move(helper));
+
+  mojom::UsbConfigurationInfoPtr config1 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/1, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface0 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0xFF, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface0->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config1->interfaces.push_back(std::move(iface0));
+  usb_device_->AddMockConfig(std::move(config1));
+
+  usb_device_->ActiveConfigurationChanged(1);
+
+  TestFuture<bool> claim_future;
+  handle->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+  ASSERT_NE(handle->FindInterfaceByEndpoint(0x81), nullptr);
+
+  TestFuture<bool> set_config_future;
+  handle->SetConfiguration(2, set_config_future.GetCallback());
+  ASSERT_FALSE(set_config_future.Get());
+  EXPECT_EQ(usb_device_->device_info().active_configuration, 1);
+  EXPECT_NE(handle->FindInterfaceByEndpoint(0x81), nullptr);
+
+  handle->Close();
+}
+
+// Verify ReleaseInterface() completing after a sibling handle's
+// SetConfiguration() cleared interfaces_ does not crash or reattach a driver on
+// the new configuration.
+TEST_F(UsbDeviceHandleUsbfsTest,
+       ReleaseInterfaceCompletingAfterSetConfigurationDoesNotCrash) {
+  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner =
+      UsbService::CreateBlockingTaskRunner();
+  auto helper = std::make_unique<MockBlockingTaskRunnerHelper>();
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+  EXPECT_CALL(*helper, ReattachInterface).Times(0);
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+  scoped_refptr<UsbDeviceHandleUsbfs> handle =
+      CreateHandle(usb_device_, std::move(helper), blocking_task_runner);
+
+  mojom::UsbConfigurationInfoPtr config1 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/1, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  config1->interfaces.push_back(CreateInterface(0));
+  usb_device_->AddMockConfig(std::move(config1));
+
+  mojom::UsbConfigurationInfoPtr config2 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/2, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  config2->interfaces.push_back(CreateInterface(0));
+  usb_device_->AddMockConfig(std::move(config2));
+
+  usb_device_->ActiveConfigurationChanged(1);
+
+  TestFuture<bool> claim_future;
+  handle->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+
+  // Hold `handle`'s blocking sequence so `handle2_->SetConfiguration(2)`
+  // completes before `ReleaseInterfaceComplete()` runs on the main sequence.
+  base::WaitableEvent unblock_release;
+  blocking_task_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&unblock_release]() {
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_release.Wait();
+      }));
+
+  TestFuture<bool> release_future;
+  handle->ReleaseInterface(0, release_future.GetCallback());
+
+  TestFuture<bool> set_config_future;
+  handle2_->SetConfiguration(2, set_config_future.GetCallback());
+  const bool set_config_succeeded = set_config_future.Get();
+  unblock_release.Signal();
+  EXPECT_TRUE(set_config_succeeded);
+  EXPECT_TRUE(release_future.Get());
+
+  handle->Close();
+}
+
+// Verify closing the initiating handle while SetConfiguration() is queued on
+// its FIFO blocking sequence still updates active_configuration and clears
+// stale claims across remaining open handles (crbug.com/580840741).
+TEST_F(UsbDeviceHandleUsbfsTest,
+       SetConfigurationFollowedByCloseUpdatesDeviceAndClearsOtherHandles) {
+  scoped_refptr<base::SequencedTaskRunner> blocking_task_runner =
+      UsbService::CreateBlockingTaskRunner();
+  scoped_refptr<UsbDeviceHandleUsbfs> closing_handle = CreateHandle(
+      usb_device_, std::make_unique<MockBlockingTaskRunnerHelper>(),
+      blocking_task_runner);
+
+  mojom::UsbConfigurationInfoPtr config1 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/1, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface1 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0xFF, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface1->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config1->interfaces.push_back(std::move(iface1));
+  usb_device_->AddMockConfig(std::move(config1));
+
+  mojom::UsbConfigurationInfoPtr config2 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/2, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface2 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0x0B, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface2->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config2->interfaces.push_back(std::move(iface2));
+  usb_device_->AddMockConfig(std::move(config2));
+
+  usb_device_->ActiveConfigurationChanged(1);
+
+  TestFuture<bool> claim_future;
+  handle1_->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+  ASSERT_NE(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+
+  TestFuture<bool> reset_future;
+  closing_handle->ResetDevice(reset_future.GetCallback());
+  ASSERT_TRUE(reset_future.Get());
+
+  // Hold `closing_handle`'s blocking sequence so `Close()` runs before
+  // `SetConfiguration(2)` completes on the blocking sequence.
+  base::WaitableEvent unblock_set_config;
+  blocking_task_runner->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&unblock_set_config]() {
+        base::ScopedAllowBaseSyncPrimitivesForTesting allow_wait;
+        unblock_set_config.Wait();
+      }));
+
+  TestFuture<bool> set_config_future;
+  closing_handle->SetConfiguration(2, set_config_future.GetCallback());
+  closing_handle->Close();
+  closing_handle.reset();
+
+  unblock_set_config.Signal();
+  ASSERT_TRUE(set_config_future.Get());
+
+  EXPECT_EQ(usb_device_->device_info().active_configuration, 2);
+  EXPECT_EQ(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+  TestFuture<bool> set_alt_future;
+  handle1_->SetInterfaceAlternateSetting(0, 0, set_alt_future.GetCallback());
+  EXPECT_FALSE(set_alt_future.Get());
+}
+
+class UsbDeviceHandleUsbfsClearClaimsDisabledTest
+    : public UsbDeviceHandleUsbfsTest {
+ protected:
+  UsbDeviceHandleUsbfsClearClaimsDisabledTest()
+      : UsbDeviceHandleUsbfsTest(/*disabled_features=*/{
+            features::kWebUsbClearClaimsOnSetConfiguration}) {}
+};
+
+// Verify disabling the kWebUsbClearClaimsOnSetConfiguration kill switch
+// restores legacy RefreshEndpointInfo() behavior while keeping the
+// !interface.IsValid() crash guard active.
+TEST_F(UsbDeviceHandleUsbfsClearClaimsDisabledTest,
+       SetConfigurationKillSwitchDisabledRefreshesWithoutCrashing) {
+  mojom::UsbConfigurationInfoPtr config1 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/1, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface1 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0xFF, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface1->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config1->interfaces.push_back(std::move(iface1));
+  usb_device_->AddMockConfig(std::move(config1));
+
+  mojom::UsbConfigurationInfoPtr config2 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/2, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  mojom::UsbInterfaceInfoPtr iface2 = BuildUsbInterfaceInfoPtr(
+      /*interface_number=*/0, /*alternate_setting=*/0,
+      /*interface_class=*/0x0B, /*interface_subclass=*/0,
+      /*interface_protocol=*/0);
+  iface2->alternates[0]->endpoints.push_back(BuildUsbEndpointInfoPtr(
+      /*address=*/0x81, /*attributes=*/0x02, /*maximum_packet_size=*/64,
+      /*polling_interval=*/0));
+  config2->interfaces.push_back(std::move(iface2));
+  usb_device_->AddMockConfig(std::move(config2));
+
+  mojom::UsbConfigurationInfoPtr config3 = BuildUsbConfigurationInfoPtr(
+      /*configuration_value=*/3, /*self_powered=*/false,
+      /*remote_wakeup=*/false, /*maximum_power=*/0);
+  config3->interfaces.push_back(CreateInterface(1));
+  usb_device_->AddMockConfig(std::move(config3));
+
+  usb_device_->ActiveConfigurationChanged(1);
+
+  TestFuture<bool> claim_future;
+  handle1_->ClaimInterface(0, claim_future.GetCallback());
+  ASSERT_TRUE(claim_future.Get());
+
+  TestFuture<bool> reset_future;
+  handle1_->ResetDevice(reset_future.GetCallback());
+  ASSERT_TRUE(reset_future.Get());
+
+  // Legacy path rebinds interface 0 in config 2.
+  TestFuture<bool> set_config2_future;
+  handle1_->SetConfiguration(2, set_config2_future.GetCallback());
+  ASSERT_TRUE(set_config2_future.Get());
+  EXPECT_NE(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
+
+  // Missing interface 0 in config 3 still does not crash RefreshEndpointInfo().
+  TestFuture<bool> set_config3_future;
+  handle1_->SetConfiguration(3, set_config3_future.GetCallback());
+  ASSERT_TRUE(set_config3_future.Get());
+  EXPECT_EQ(handle1_->FindInterfaceByEndpoint(0x81), nullptr);
 }
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)

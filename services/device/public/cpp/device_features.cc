@@ -82,6 +82,14 @@ BASE_FEATURE(kWebUsbEnforceStandardRequestAllowlist,
 // See crbug.com/513167952.
 BASE_FEATURE(kWebUsbHardenEndpointAliasing, base::FEATURE_ENABLED_BY_DEFAULT);
 
+// When enabled, UsbDeviceHandleUsbfs clears cached interface claims, endpoint
+// mappings, and detached interface records on successful SetConfiguration()
+// (even if the initiating handle closes while the ioctl is in flight), and
+// DeviceImpl verifies that endpoints belong to an unblocked interface in the
+// active configuration. See crbug.com/580840741.
+BASE_FEATURE(kWebUsbClearClaimsOnSetConfiguration,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 // When enabled, accessing the navigator.hid attribute does not prevent the
 // frame from entering the back forward cache.
 BASE_FEATURE(kWebHidAttributeAllowsBackForwardCache,

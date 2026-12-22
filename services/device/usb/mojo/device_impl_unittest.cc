@@ -824,6 +824,212 @@ TEST_F(USBDeviceImplTest, Reset) {
   EXPECT_CALL(mock_handle(), Close());
 }
 
+// Defense-in-depth test for crbug.com/580840741: refuse non-control transfers
+// and `ClearHalt()` if `FindInterfaceByEndpoint()` resolves to a protected
+// interface class or a stale interface pointer from an inactive configuration.
+TEST_F(USBDeviceImplTest, TransfersBlockedForProtectedOrStaleInterface) {
+  constexpr uint8_t kSmartCardClass = 0x0B;
+  mojo::Remote<mojom::UsbDevice> device =
+      GetMockDeviceProxyWithBlockedInterfaces(
+          base::span_from_ref(kSmartCardClass));
+
+  EXPECT_CALL(mock_device(), OpenInternal(_));
+  {
+    base::test::TestFuture<mojom::UsbOpenDeviceResultPtr> future;
+    device->Open(future.GetCallback());
+    EXPECT_TRUE(future.Get()->is_success());
+  }
+
+  AddMockConfig(ConfigBuilder(/*configuration_value=*/1)
+                    .AddInterface(/*interface_number=*/0,
+                                  /*alternate_setting=*/0,
+                                  /*class_code=*/0xFF, /*subclass_code=*/0,
+                                  /*protocol_code=*/0)
+                    .AddEndpoint(/*interface_number=*/0,
+                                 /*alternate_setting=*/0,
+                                 /*endpoint_address=*/0x81,
+                                 /*attributes=*/0x02,
+                                 /*maximum_packet_size=*/64,
+                                 /*polling_interval=*/0)
+                    .Build());
+  AddMockConfig(ConfigBuilder(/*configuration_value=*/2)
+                    .AddInterface(/*interface_number=*/0,
+                                  /*alternate_setting=*/0,
+                                  /*class_code=*/kSmartCardClass,
+                                  /*subclass_code=*/0, /*protocol_code=*/0)
+                    .AddEndpoint(/*interface_number=*/0,
+                                 /*alternate_setting=*/0,
+                                 /*endpoint_address=*/0x81,
+                                 /*attributes=*/0x02,
+                                 /*maximum_packet_size=*/64,
+                                 /*polling_interval=*/0)
+                    .AddEndpoint(/*interface_number=*/0,
+                                 /*alternate_setting=*/0,
+                                 /*endpoint_address=*/0x01,
+                                 /*attributes=*/0x02,
+                                 /*maximum_packet_size=*/64,
+                                 /*polling_interval=*/0)
+                    .Build());
+
+  EXPECT_CALL(mock_handle(), SetConfigurationInternal(2, _));
+  {
+    base::test::TestFuture<bool> future;
+    device->SetConfiguration(/*value=*/2, future.GetCallback());
+    EXPECT_TRUE(future.Get());
+  }
+
+  const mojom::UsbInterfaceInfo* config1_vendor_iface =
+      mock_device().configurations()[0]->interfaces[0].get();
+  const mojom::UsbInterfaceInfo* config2_ccid_iface =
+      mock_device().configurations()[1]->interfaces[0].get();
+
+  // Case 1: endpoint resolves to the active configuration's protected CCID
+  // interface (simulating a stale interface-number rebind).
+  ON_CALL(mock_handle(), FindInterfaceByEndpoint(_))
+      .WillByDefault(testing::Return(config2_ccid_iface));
+  EXPECT_CALL(mock_handle(), GenericTransferInternal(_, _, _, _, _)).Times(0);
+  EXPECT_CALL(mock_handle(), IsochronousTransferInInternal(_, _, _, _))
+      .Times(0);
+  EXPECT_CALL(mock_handle(), IsochronousTransferOutInternal(_, _, _, _, _))
+      .Times(0);
+  EXPECT_CALL(mock_handle(), ClearHaltInternal(_, _, _)).Times(0);
+
+  {
+    base::test::TestFuture<mojom::UsbTransferStatus> future;
+    device->GenericTransferIn(
+        /*endpoint_number=*/1, /*length=*/64, /*timeout=*/0,
+        base::BindOnce(
+            [](base::OnceCallback<void(mojom::UsbTransferStatus)> cb,
+               mojom::UsbTransferStatus status,
+               base::span<const uint8_t> /*data*/) {
+              std::move(cb).Run(status);
+            },
+            future.GetCallback()));
+    EXPECT_EQ(future.Get(), mojom::UsbTransferStatus::PERMISSION_DENIED);
+  }
+  {
+    base::test::TestFuture<mojom::UsbTransferStatus> future;
+    device->GenericTransferOut(/*endpoint_number=*/1,
+                               std::vector<uint8_t>{1, 2, 3}, /*timeout=*/0,
+                               future.GetCallback());
+    EXPECT_EQ(future.Get(), mojom::UsbTransferStatus::PERMISSION_DENIED);
+  }
+  {
+    base::test::TestFuture<std::vector<UsbIsochronousPacketPtr>> future;
+    device->IsochronousTransferIn(
+        /*endpoint_number=*/1, /*packet_lengths=*/{8}, /*timeout=*/0,
+        base::BindOnce(
+            [](base::OnceCallback<void(std::vector<UsbIsochronousPacketPtr>)>
+                   cb,
+               base::span<const uint8_t> /*data*/,
+               std::vector<UsbIsochronousPacketPtr> packets) {
+              std::move(cb).Run(std::move(packets));
+            },
+            future.GetCallback()));
+    ASSERT_EQ(future.Get().size(), 1u);
+    EXPECT_EQ(future.Get()[0]->status,
+              mojom::UsbTransferStatus::PERMISSION_DENIED);
+  }
+  {
+    base::test::TestFuture<std::vector<UsbIsochronousPacketPtr>> future;
+    device->IsochronousTransferOut(
+        /*endpoint_number=*/1, std::vector<uint8_t>(8),
+        /*packet_lengths=*/{8}, /*timeout=*/0, future.GetCallback());
+    ASSERT_EQ(future.Get().size(), 1u);
+    EXPECT_EQ(future.Get()[0]->status,
+              mojom::UsbTransferStatus::PERMISSION_DENIED);
+  }
+  {
+    base::test::TestFuture<bool> future;
+    device->ClearHalt(UsbTransferDirection::INBOUND, /*endpoint_number=*/1,
+                      future.GetCallback());
+    EXPECT_FALSE(future.Get());
+  }
+
+  // Case 2: endpoint resolves to a stale vendor interface pointer from
+  // inactive configuration 1 while configuration 2 is active.
+  ON_CALL(mock_handle(), FindInterfaceByEndpoint(_))
+      .WillByDefault(testing::Return(config1_vendor_iface));
+  {
+    base::test::TestFuture<mojom::UsbTransferStatus> future;
+    device->GenericTransferIn(
+        /*endpoint_number=*/1, /*length=*/64, /*timeout=*/0,
+        base::BindOnce(
+            [](base::OnceCallback<void(mojom::UsbTransferStatus)> cb,
+               mojom::UsbTransferStatus status,
+               base::span<const uint8_t> /*data*/) {
+              std::move(cb).Run(status);
+            },
+            future.GetCallback()));
+    EXPECT_EQ(future.Get(), mojom::UsbTransferStatus::PERMISSION_DENIED);
+  }
+  {
+    base::test::TestFuture<bool> future;
+    device->ClearHalt(UsbTransferDirection::INBOUND, /*endpoint_number=*/1,
+                      future.GetCallback());
+    EXPECT_FALSE(future.Get());
+  }
+
+  EXPECT_CALL(mock_handle(), Close());
+}
+
+TEST_F(USBDeviceImplTest, TransfersAllowStaleInterfaceWhenKillSwitchDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(
+      features::kWebUsbClearClaimsOnSetConfiguration);
+
+  constexpr uint8_t kSmartCardClass = 0x0B;
+  mojo::Remote<mojom::UsbDevice> device =
+      GetMockDeviceProxyWithBlockedInterfaces(
+          base::span_from_ref(kSmartCardClass));
+
+  EXPECT_CALL(mock_device(), OpenInternal(_));
+  {
+    base::test::TestFuture<mojom::UsbOpenDeviceResultPtr> future;
+    device->Open(future.GetCallback());
+    EXPECT_TRUE(future.Get()->is_success());
+  }
+
+  AddMockConfig(ConfigBuilder(/*configuration_value=*/2)
+                    .AddInterface(/*interface_number=*/0,
+                                  /*alternate_setting=*/0,
+                                  /*class_code=*/kSmartCardClass,
+                                  /*subclass_code=*/0, /*protocol_code=*/0)
+                    .AddEndpoint(/*interface_number=*/0,
+                                 /*alternate_setting=*/0,
+                                 /*endpoint_address=*/0x81,
+                                 /*attributes=*/0x02,
+                                 /*maximum_packet_size=*/64,
+                                 /*polling_interval=*/0)
+                    .Build());
+
+  EXPECT_CALL(mock_handle(), SetConfigurationInternal(2, _));
+  {
+    base::test::TestFuture<bool> future;
+    device->SetConfiguration(/*value=*/2, future.GetCallback());
+    EXPECT_TRUE(future.Get());
+  }
+
+  const mojom::UsbInterfaceInfo* config2_ccid_iface =
+      mock_device().configurations()[0]->interfaces[0].get();
+  ON_CALL(mock_handle(), FindInterfaceByEndpoint(_))
+      .WillByDefault(testing::Return(config2_ccid_iface));
+
+  EXPECT_CALL(mock_handle(), ClearHaltInternal(_, _, _))
+      .WillOnce([](UsbTransferDirection, uint8_t,
+                   UsbDeviceHandle::ResultCallback& callback) {
+        std::move(callback).Run(true);
+      });
+  {
+    base::test::TestFuture<bool> future;
+    device->ClearHalt(UsbTransferDirection::INBOUND, /*endpoint_number=*/1,
+                      future.GetCallback());
+    EXPECT_TRUE(future.Get());
+  }
+
+  EXPECT_CALL(mock_handle(), Close());
+}
+
 TEST_F(USBDeviceImplTest, ClaimAndReleaseInterface) {
   mojo::Remote<mojom::UsbDevice> device = GetMockDeviceProxy();
 

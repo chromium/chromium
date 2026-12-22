@@ -136,7 +136,8 @@ class UsbDeviceHandleUsbfs : public UsbDeviceHandle {
   // closing |fd_| on the blocking task runner.
   void FinishCloseComplete();
 
-  void SetConfigurationComplete(int configuration_value,
+  void SetConfigurationComplete(scoped_refptr<UsbDevice> device,
+                                int configuration_value,
                                 ResultCallback callback,
                                 bool success);
   void SetAlternateInterfaceSettingComplete(int interface_number,
@@ -229,11 +230,11 @@ class UsbDeviceHandleUsbfs::BlockingTaskRunnerHelper {
   // ChromeOS where Chromium owns and must close the file descriptors.
   void CloseFileDescriptor();
 
-  bool SetConfiguration(int configuration_value);
+  virtual bool SetConfiguration(int configuration_value);
   virtual bool ClaimInterface(int interface_number);
   virtual bool ReleaseInterface(int interface_number);
   virtual bool SetInterface(int interface_number, int alternate_setting);
-  bool ResetDevice();
+  virtual bool ResetDevice();
   bool ClearHalt(uint8_t endpoint_address);
   virtual void DiscardUrb(Transfer* transfer);
 
@@ -245,6 +246,9 @@ class UsbDeviceHandleUsbfs::BlockingTaskRunnerHelper {
 
   // Reattach the interface to a kernel driver after ReleaseInterface
   virtual bool ReattachInterface(int interface_number);
+
+  // Clears cached detached interface numbers after a configuration switch.
+  virtual void ClearDetachedInterfaces();
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
  private:

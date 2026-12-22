@@ -16,6 +16,7 @@
 #include "base/cancelable_callback.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/feature_list.h"
 #include "base/files/file_descriptor_watcher_posix.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -27,6 +28,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "components/device_event_log/device_event_log.h"
+#include "services/device/public/cpp/device_features.h"
 #include "services/device/public/cpp/usb/usb_utils.h"
 #include "services/device/usb/usb_device_linux.h"
 
@@ -36,7 +38,6 @@
 
 #if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 #include "base/metrics/histogram_macros.h"
-#include "services/device/public/cpp/device_features.h"
 #include "services/device/usb/usb_interface_detach_allowlist.h"
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
@@ -287,6 +288,15 @@ bool UsbDeviceHandleUsbfs::BlockingTaskRunnerHelper::SetConfiguration(
     return false;
   }
 
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+  if (base::FeatureList::IsEnabled(
+          features::kWebUsbClearClaimsOnSetConfiguration)) {
+    // Switching configurations replaces the device's interfaces, so any
+    // previously detached interface numbers no longer apply.
+    detached_interfaces_.clear();
+  }
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+
   return true;
 }
 
@@ -400,6 +410,11 @@ bool UsbDeviceHandleUsbfs::BlockingTaskRunnerHelper::ReattachInterface(
   }
   return true;
 }
+
+void UsbDeviceHandleUsbfs::BlockingTaskRunnerHelper::ClearDetachedInterfaces() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  detached_interfaces_.clear();
+}
 #endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 
 bool UsbDeviceHandleUsbfs::BlockingTaskRunnerHelper::SetInterface(
@@ -428,9 +443,9 @@ bool UsbDeviceHandleUsbfs::BlockingTaskRunnerHelper::ResetDevice() {
 
   base::ScopedBlockingCall scoped_blocking_call(FROM_HERE,
                                                 base::BlockingType::MAY_BLOCK);
-  // TODO(reillyg): libusb releases interfaces before and then reclaims
-  // interfaces after a reset. We should probably do this too or document that
-  // callers have to call ClaimInterface as well.
+  // TODO(crbug.com/593552515): Decide whether `reset()` should clear interface
+  // claims across browser/Blink (while keeping `device.configuration` non-null)
+  // or release and re-claim interfaces around `USBDEVFS_RESET` like libusb.
   int rc = HANDLE_EINTR(ioctl(fd_.get(), USBDEVFS_RESET, nullptr));
   if (rc) {
     USB_PLOG(DEBUG) << "Failed to reset the device";
@@ -636,7 +651,8 @@ void UsbDeviceHandleUsbfs::SetConfiguration(int configuration_value,
   helper_.AsyncCall(&BlockingTaskRunnerHelper::SetConfiguration)
       .WithArgs(configuration_value)
       .Then(base::BindOnce(&UsbDeviceHandleUsbfs::SetConfigurationComplete,
-                           this, configuration_value, std::move(callback)));
+                           this, device_, configuration_value,
+                           std::move(callback)));
 }
 
 void UsbDeviceHandleUsbfs::ClaimInterface(int interface_number,
@@ -966,14 +982,51 @@ void UsbDeviceHandleUsbfs::FinishCloseComplete() {
   transfers_.clear();
 }
 
-void UsbDeviceHandleUsbfs::SetConfigurationComplete(int configuration_value,
-                                                    ResultCallback callback,
-                                                    bool success) {
+void UsbDeviceHandleUsbfs::SetConfigurationComplete(
+    scoped_refptr<UsbDevice> device,
+    int configuration_value,
+    ResultCallback callback,
+    bool success) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  if (success && device_) {
+  if (base::FeatureList::IsEnabled(
+          features::kWebUsbClearClaimsOnSetConfiguration)) {
+    if (success) {
+      // Update `device` even if `Close()` cleared `device_` while the blocking
+      // ioctl was already queued on `helper_`'s FIFO sequence.
+      device->ActiveConfigurationChanged(configuration_value);
+      // `USBDEVFS_SETCONFIGURATION` only succeeds when no interface is claimed
+      // in the kernel (otherwise `proc_setconfig()` fails with `-EBUSY`). Clear
+      // stale interface claims and endpoint mappings across every open handle
+      // (e.g., claims dropped by the kernel during a prior `USBDEVFS_RESET`) so
+      // they cannot be rebound into the new configuration without re-checking
+      // `blocked_interface_classes_` or dereferencing a missing alternate in
+      // `RefreshEndpointInfo()`. Clearing here (rather than on `ResetDevice()`)
+      // keeps same-configuration claim state aligned with Blink's `USBDevice`.
+      // See crbug.com/580840741.
+      // TODO(crbug.com/593552515): Align post-reset interface claim semantics
+      // across browser backends and Blink.
+      // Clear `this` explicitly in case `Close()` removed it from `handles()`.
+      interfaces_.clear();
+      endpoints_.clear();
+      for (UsbDeviceHandle* h : device->handles()) {
+        // All handles are of the same type depending on the platform.
+        auto* handle = static_cast<UsbDeviceHandleUsbfs*>(h);
+        if (handle) {
+          handle->interfaces_.clear();
+          handle->endpoints_.clear();
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+          if (handle != this) {
+            // `Close()` removes `handle` from `device->handles()` before
+            // resetting `helper_`, so `helper_` is guaranteed active here.
+            handle->helper_.AsyncCall(
+                &BlockingTaskRunnerHelper::ClearDetachedInterfaces);
+          }
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
+        }
+      }
+    }
+  } else if (success && device_) {
     device_->ActiveConfigurationChanged(configuration_value);
-    // TODO(reillyg): If all interfaces are unclaimed before a new configuration
-    // is set then this will do nothing. Investigate.
     RefreshEndpointInfo();
   }
   std::move(callback).Run(success);
@@ -1038,7 +1091,13 @@ void UsbDeviceHandleUsbfs::ReleaseInterfaceComplete(int interface_number,
   }
 
   auto it = interfaces_.find(interface_number);
-  CHECK(it != interfaces_.end());
+  if (it == interfaces_.end()) {
+    // Already cleared by a concurrent `SetConfiguration()` on another handle.
+    // Return early so we do not reattach a kernel driver on the new
+    // configuration's interface.
+    std::move(callback).Run(true);
+    return;
+  }
   interfaces_.erase(it);
   if (device_) {
     // Only refresh endpoints if a device is still attached.
@@ -1190,7 +1249,16 @@ void UsbDeviceHandleUsbfs::RefreshEndpointInfo() {
     CombinedInterfaceInfo interface = FindInterfaceInfoFromConfig(
         config, entry.first, entry.second.alternate_setting);
 
-    DCHECK(interface.IsValid());
+    // A cached (interface, alternate) can be missing from the active
+    // configuration if a concurrent `SetConfiguration()` switches configs while
+    // `ClaimInterface()` is in flight, or if the
+    // `kWebUsbClearClaimsOnSetConfiguration` kill switch is disabled after a
+    // `USBDEVFS_RESET`. Skip invalid entries unconditionally rather than
+    // `DCHECK`ing so release builds cannot null-dereference
+    // `interface.alternate` below. See crbug.com/580840741.
+    if (!interface.IsValid()) {
+      continue;
+    }
 
     for (const auto& endpoint : interface.alternate->endpoints) {
       EndpointInfo& info =

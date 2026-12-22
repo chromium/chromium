@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/ptr_util.h"
@@ -877,10 +878,29 @@ bool DeviceImpl::IsEndpointReadyForTransfer(
     const mojom::UsbInterfaceInfo* interface =
         device_handle_->FindInterfaceByEndpoint(endpoint_address);
     if (interface) {
-      interface_number = interface->interface_number;
-      interface_not_claimed = false;
-      interface_in_progress =
-          IsInterfaceStateChangeInProgress(interface->interface_number);
+      bool interface_valid = true;
+      if (base::FeatureList::IsEnabled(
+              features::kWebUsbClearClaimsOnSetConfiguration)) {
+        const mojom::UsbConfigurationInfo* config =
+            device_->GetActiveConfiguration();
+        // Defense-in-depth: ensure the endpoint's cached interface belongs to
+        // the currently active configuration and does not implement any blocked
+        // class. See crbug.com/580840741.
+        interface_valid =
+            config &&
+            FindInterface(config, interface->interface_number) == interface &&
+            std::ranges::none_of(interface->alternates,
+                                 [this](const auto& alternate) {
+                                   return blocked_interface_classes_.contains(
+                                       alternate->class_code);
+                                 });
+      }
+      if (interface_valid) {
+        interface_number = interface->interface_number;
+        interface_not_claimed = false;
+        interface_in_progress =
+            IsInterfaceStateChangeInProgress(interface->interface_number);
+      }
     }
   }
 
