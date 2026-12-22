@@ -1756,7 +1756,7 @@ TEST_F(ModelContextToolResultTest, ExecuteToolResolvesWithString) {
 
 // The results that `Tool.execute()` can get from the browser but that no web
 // test can produce. The web-observable cases are covered by
-// external/wpt/webmcp/tool-source/tool-execute-json-result.tentative.https.html.
+// external/wpt/webmcp/tool-source/tool-execute-json-result.https.html.
 TEST_F(ModelContextToolResultTest, ToolExecuteResolvesWithJSONValue) {
   ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
   LoadPage("<!DOCTYPE html>");
