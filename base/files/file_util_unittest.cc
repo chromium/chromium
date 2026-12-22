@@ -12,6 +12,7 @@
 #include <array>
 #include <fstream>
 #include <initializer_list>
+#include <limits>
 #include <memory>
 #include <optional>
 #include <set>
@@ -34,6 +35,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/logging.h"
+#include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/rand_util.h"
 #include "base/scoped_environment_variable_override.h"
@@ -3638,7 +3640,24 @@ TEST_F(FileUtilTest, GetShmemTempDirTest) {
   EXPECT_TRUE(DirectoryExists(dir));
 }
 
-TEST_F(FileUtilTest, AllocateFileRegionTest_ZeroOffset) {
+class AllocateFileRegionTest : public FileUtilTest,
+                               public testing::WithParamInterface<bool> {
+ protected:
+  void SetUp() override {
+    FileUtilTest::SetUp();
+#if BUILDFLAG(IS_ANDROID)
+    scoped_feature_list_.InitWithFeatureState(
+        features::kAllocateFileRegionUseFallocate, GetParam());
+#endif
+  }
+
+ private:
+#if BUILDFLAG(IS_ANDROID)
+  test::ScopedFeatureList scoped_feature_list_;
+#endif
+};
+
+TEST_P(AllocateFileRegionTest, ZeroOffset) {
   std::string_view test_data = "test_data";
   FilePath file_path = temp_dir_.GetPath().Append(
       FILE_PATH_LITERAL("allocate_file_region_test_zero_offset"));
@@ -3663,7 +3682,7 @@ TEST_F(FileUtilTest, AllocateFileRegionTest_ZeroOffset) {
   EXPECT_THAT(back, testing::Each('\0'));
 }
 
-TEST_F(FileUtilTest, AllocateFileRegionTest_NonZeroOffset) {
+TEST_P(AllocateFileRegionTest, NonZeroOffset) {
   std::string_view test_data = "test_data";
   FilePath file_path = temp_dir_.GetPath().Append(
       FILE_PATH_LITERAL("allocate_file_region_test_non_zero_offset"));
@@ -3690,7 +3709,7 @@ TEST_F(FileUtilTest, AllocateFileRegionTest_NonZeroOffset) {
   EXPECT_THAT(back, testing::Each('\0'));
 }
 
-TEST_F(FileUtilTest, AllocateFileRegionTest_DontTruncate) {
+TEST_P(AllocateFileRegionTest, DontTruncate) {
   std::string_view test_data = "test_data";
   FilePath file_path = temp_dir_.GetPath().Append(
       FILE_PATH_LITERAL("allocate_file_region_test_dont_truncate"));
@@ -3707,6 +3726,99 @@ TEST_F(FileUtilTest, AllocateFileRegionTest_DontTruncate) {
   ASSERT_GE(file.GetLength(), 0);
   EXPECT_EQ(checked_cast<size_t>(file.GetLength()), test_data.size());
 }
+
+TEST_P(AllocateFileRegionTest, NegativeOffsetAndZeroSize) {
+  std::string_view test_data = "test_data";
+  FilePath file_path = temp_dir_.GetPath().Append(
+      FILE_PATH_LITERAL("allocate_file_region_test_neg_and_zero"));
+  ASSERT_TRUE(WriteFile(file_path, test_data));
+
+  File file(file_path, File::FLAG_OPEN | File::FLAG_READ | File::FLAG_WRITE);
+  ASSERT_TRUE(file.IsValid());
+  EXPECT_FALSE(AllocateFileRegion(&file, -1, 10));
+  EXPECT_FALSE(AllocateFileRegion(&file, -1, 0));
+  EXPECT_FALSE(
+      AllocateFileRegion(&file, std::numeric_limits<int64_t>::min(), 0));
+  EXPECT_FALSE(AllocateFileRegion(&file, std::numeric_limits<off_t>::max(), 1));
+  EXPECT_FALSE(
+      AllocateFileRegion(&file, std::numeric_limits<int64_t>::max(), 1));
+  if constexpr (sizeof(size_t) >= sizeof(off_t)) {
+    EXPECT_FALSE(AllocateFileRegion(
+        &file, 1, static_cast<size_t>(std::numeric_limits<off_t>::max())));
+    EXPECT_FALSE(AllocateFileRegion(
+        &file, 0, static_cast<size_t>(std::numeric_limits<off_t>::max()) + 1));
+  }
+  EXPECT_EQ(file.GetLength(), static_cast<int64_t>(test_data.size()));
+  EXPECT_TRUE(AllocateFileRegion(&file, 0, 0));
+  EXPECT_EQ(file.GetLength(), static_cast<int64_t>(test_data.size()));
+}
+
+#if BUILDFLAG(IS_ANDROID)
+INSTANTIATE_TEST_SUITE_P(All,
+                         AllocateFileRegionTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "FallocateEnabled"
+                                             : "FallocateDisabled";
+                         });
+#else
+// Parameter is ignored on non-Android platforms.
+INSTANTIATE_TEST_SUITE_P(All, AllocateFileRegionTest, testing::Values(false));
+#endif
+
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+// Verifies that `fallocate(2)` materializes an interior sparse hole created by
+// `SetLength()`, which the manual fallback loop skips.
+TEST_F(FileUtilTest, AllocateFileRegionTest_MaterializesSparseHole) {
+#if BUILDFLAG(IS_ANDROID)
+  test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitAndEnableFeature(
+      features::kAllocateFileRegionUseFallocate);
+#endif
+  FilePath file_path = temp_dir_.GetPath().Append(
+      FILE_PATH_LITERAL("allocate_file_region_test_sparse_hole"));
+  File file(file_path,
+            File::FLAG_CREATE_ALWAYS | File::FLAG_READ | File::FLAG_WRITE);
+  ASSERT_TRUE(file.IsValid());
+
+  constexpr size_t kHoleSize = 16384;
+  ASSERT_TRUE(file.SetLength(kHoleSize));
+  ASSERT_TRUE(AllocateFileRegion(&file, 0, kHoleSize));
+
+  stat_wrapper_t st = {};
+  ASSERT_EQ(File::Fstat(file.GetPlatformFile(), &st), 0);
+  EXPECT_GE(checked_cast<uint64_t>(st.st_blocks) * 512u, kHoleSize);
+}
+#endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) ||
+        // BUILDFLAG(IS_ANDROID)
+
+#if BUILDFLAG(IS_ANDROID)
+TEST_F(FileUtilTest, AllocateFileRegionTest_WithoutFeatureList) {
+  std::unique_ptr<FeatureList> original_feature_list =
+      FeatureList::ClearInstanceForTesting();
+
+  ScopedClosureRunner restore_feature_list(BindOnce(
+      [](std::unique_ptr<FeatureList> feature_list) {
+        FeatureList::ClearInstanceForTesting();
+        if (feature_list) {
+          FeatureList::RestoreInstanceForTesting(std::move(feature_list));
+        }
+      },
+      std::move(original_feature_list)));
+
+  FilePath file_path = temp_dir_.GetPath().Append(
+      FILE_PATH_LITERAL("allocate_file_region_test_no_feature_list"));
+  File file(file_path,
+            File::FLAG_CREATE_ALWAYS | File::FLAG_READ | File::FLAG_WRITE);
+  ASSERT_TRUE(file.IsValid());
+  // `EarlyFeatureAccessTracker::Fail()` is a no-op on Android and
+  // `FailOnFeatureAccessWithoutFeatureList()` skips recording `feature_`, so
+  // inspect the recorded early access directly after the call.
+  ASSERT_TRUE(AllocateFileRegion(&file, 0, 8192));
+  EXPECT_EQ(FeatureList::GetEarlyAccessedFeatureForTesting(), nullptr);
+  EXPECT_EQ(file.GetLength(), 8192);
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 #endif
 
 TEST_F(FileUtilTest, GetHomeDirTest) {

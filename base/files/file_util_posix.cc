@@ -40,6 +40,7 @@
 #include "base/logging.h"
 #include "base/memory/singleton.h"
 #include "base/notreached.h"
+#include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/path_service.h"
 #include "base/posix/eintr_wrapper.h"
@@ -68,6 +69,8 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/content_uri_utils.h"
 #include "base/android/virtual_document_path.h"
+#include "base/feature_list.h"
+#include "base/features.h"
 #endif
 
 #if !BUILDFLAG(IS_IOS)
@@ -1579,13 +1582,13 @@ bool AllocateFileRegion(File* file, int64_t offset, size_t size) {
 
   // Increase the actual length of the file, if necessary. This can fail if
   // the disk is full and the OS doesn't support sparse files.
-  const int64_t new_file_len = offset + static_cast<int64_t>(size);
-  // If the first condition fails, the cast on the previous line was invalid
-  // (though not UB).
-  if (!IsValueInRangeForNumericType<int64_t>(size) ||
-      !IsValueInRangeForNumericType<off_t>(size) ||
-      !IsValueInRangeForNumericType<off_t>(new_file_len) ||
-      !file->SetLength(std::max(original_file_len, new_file_len))) {
+  off_t new_file_len_off = 0;
+  if (offset < 0 || !CheckAdd(offset, size).AssignIfValid(&new_file_len_off)) {
+    DLOG(ERROR) << "Invalid file region bounds";
+    return false;
+  }
+  const int64_t new_file_len = new_file_len_off;
+  if (!file->SetLength(std::max(original_file_len, new_file_len))) {
     DPLOG(ERROR) << "ftruncate " << file->GetPlatformFile();
     return false;
   }
@@ -1595,15 +1598,37 @@ bool AllocateFileRegion(File* file, int64_t offset, size_t size) {
   // fail if the disk is full and the file is sparse.
 
   // First try the more effective platform-specific way of allocating the disk
-  // space. It can fail because the filesystem doesn't support it. In that case,
-  // use the manual method below.
+  // space. If the filesystem, kernel, or sandbox does not allow it, fall back
+  // to the manual method below.
 
-#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
-  if (HANDLE_EINTR(fallocate(file->GetPlatformFile(), 0, offset,
-                             static_cast<off_t>(size))) != -1) {
-    return true;
+#if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID)
+  bool try_fallocate = size > 0;
+#if BUILDFLAG(IS_ANDROID)
+  // `AllocateFileRegion()` can run before `FeatureList` initialization during
+  // first-run startup (before the variations seed is fetched) and in tests.
+  try_fallocate =
+      try_fallocate && FeatureList::GetInstance() &&
+      FeatureList::IsEnabled(features::kAllocateFileRegionUseFallocate);
+#endif
+  if (try_fallocate) {
+    if (HANDLE_EINTR(fallocate(file->GetPlatformFile(), 0,
+                               static_cast<off_t>(offset),
+                               static_cast<off_t>(size))) != -1) {
+      return true;
+    }
+    const int err = errno;
+    // Fail immediately on insufficient space, quota, or file-size limits so we
+    // do not write additional blocks in the manual fallback loop.
+    if (err == ENOSPC || err == EDQUOT || err == EFBIG) {
+      DPLOG(ERROR) << "fallocate";
+      return false;
+    }
+    // The syscall might be blocked by seccomp-bpf or not be supported by the OS
+    // or filesystem; skip logging in those "expected" error cases.
+    if (err != EPERM && err != EOPNOTSUPP && err != ENOSYS) {
+      DPLOG(ERROR) << "fallocate";
+    }
   }
-  DPLOG(ERROR) << "fallocate";
 #elif BUILDFLAG(IS_APPLE)
   // MacOS doesn't support fallocate even though their new APFS filesystem
   // does support sparse files. It does, however, have the functionality
