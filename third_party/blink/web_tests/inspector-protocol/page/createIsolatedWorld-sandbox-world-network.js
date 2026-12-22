@@ -47,19 +47,41 @@
     } else {
       text = JSON.stringify(result.result.result.value);
     }
-    testRunner.log(`${expression.replace(baseUrl, '<base>/')} => ${text}`);
+    testRunner.log(`${expression.replaceAll(baseUrl, '<base>/')} => ${text}`);
   }
 
   testRunner.log('\nThe sandbox world has no API that sends a request:');
   const names = [
-    'fetch',        'XMLHttpRequest', 'WebSocket',         'WebSocketStream',
-    'EventSource',  'WebTransport',   'RTCPeerConnection', 'Worker',
-    'SharedWorker', 'importScripts',  'navigator',         'Image',
-    'Audio',        'Request',        'Response',          'BroadcastChannel',
-    'WebAssembly',  'open',           'location',          'Option',
-    'FontFace',     'Notification',   'PaymentRequest',    'ReportingObserver'
+    'fetch',
+    'XMLHttpRequest',
+    'WebSocket',
+    'WebSocketStream',
+    'EventSource',
+    'WebTransport',
+    'RTCPeerConnection',
+    'Worker',
+    'SharedWorker',
+    'importScripts',
+    'navigator',
+    'Image',
+    'Audio',
+    'Request',
+    'Response',
+    'BroadcastChannel',
+    'WebAssembly',
+    'open',
+    'Option',
+    'FontFace',
+    'Notification',
+    'PaymentRequest',
+    'ReportingObserver'
   ];
   await log(`${JSON.stringify(names)}.filter(name => name in globalThis)`);
+  await log(`['assign', 'replace', 'reload'].filter(name => name in location)`);
+  await log(`(() => { const before = location.href; location.href = '${
+      baseUrl}empty.js?from-location'; location = '${
+      baseUrl}empty.js?from-location-assign'; window.location = '${
+      baseUrl}empty.js?from-window-location-assign'; return location.href === before && Object.isFrozen(location); })()`);
 
   testRunner.log('\nDynamic import rejects and sends no request:');
   const rejected = `.then(() => 'imported', e => e.message)`;

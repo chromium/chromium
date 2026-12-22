@@ -12,22 +12,26 @@
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
+#include "third_party/blink/renderer/core/frame/dom_visual_viewport.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/inspector/main_thread_debugger.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
+#include "third_party/blink/renderer/core/url/url_utils_read_only.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/bindings/v8_throw_exception.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
 #include "third_party/blink/renderer/platform/supplementable.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-function.h"
 #include "v8/include/v8-microtask-queue.h"
 #include "v8/include/v8-object.h"
+#include "v8/include/v8-primitive.h"
 #include "v8/include/v8-proxy.h"
 
 namespace blink {
@@ -156,6 +160,188 @@ void GetComputedStyleCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
   }
 }
 
+LocalDOMWindow* GetAliveWindowOrThrow(
+    const v8::FunctionCallbackInfo<v8::Value>& info,
+    ScriptState** out_script_state = nullptr,
+    SandboxWorldContext** out_context = nullptr) {
+  ScriptState* script_state = ScriptState::ForCurrentRealm(info);
+  SandboxWorldContext* context = SandboxWorldContext::From(script_state);
+  if (!context || !context->IsAlive() || !context->DomWindow()) {
+    V8ThrowException::ThrowTypeError(
+        info.GetIsolate(), SandboxWorldContext::kDestroyedWorldMessage);
+    return nullptr;
+  }
+  if (out_script_state) {
+    *out_script_state = script_state;
+  }
+  if (out_context) {
+    *out_context = context;
+  }
+  return context->DomWindow();
+}
+
+void LocationGetterCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* script_state = nullptr;
+  SandboxWorldContext* context = nullptr;
+  if (!GetAliveWindowOrThrow(info, &script_state, &context)) {
+    return;
+  }
+  v8::Local<v8::Object> location_obj;
+  if (context->CreateLocationObject(script_state).ToLocal(&location_obj)) {
+    info.GetReturnValue().Set(location_obj);
+  }
+}
+
+void UpdateLayoutForInspector(LocalDOMWindow* window) {
+  if (Document* doc = window->document()) {
+    doc->UpdateStyleAndLayout(DocumentUpdateReason::kInspector);
+  }
+}
+
+void InnerWidthGetterCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (LocalDOMWindow* window = GetAliveWindowOrThrow(info)) {
+    UpdateLayoutForInspector(window);
+    info.GetReturnValue().Set(window->innerWidth());
+  }
+}
+
+void InnerHeightGetterCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (LocalDOMWindow* window = GetAliveWindowOrThrow(info)) {
+    UpdateLayoutForInspector(window);
+    info.GetReturnValue().Set(window->innerHeight());
+  }
+}
+
+void ScrollXGetterCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (LocalDOMWindow* window = GetAliveWindowOrThrow(info)) {
+    UpdateLayoutForInspector(window);
+    info.GetReturnValue().Set(window->scrollX());
+  }
+}
+
+void ScrollYGetterCallback(const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (LocalDOMWindow* window = GetAliveWindowOrThrow(info)) {
+    UpdateLayoutForInspector(window);
+    info.GetReturnValue().Set(window->scrollY());
+  }
+}
+
+void DevicePixelRatioGetterCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (LocalDOMWindow* window = GetAliveWindowOrThrow(info)) {
+    info.GetReturnValue().Set(window->devicePixelRatio());
+  }
+}
+
+// Returns a fresh frozen snapshot of the visual viewport on each access
+// (`visualViewport !== visualViewport`).
+void VisualViewportGetterCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* script_state = nullptr;
+  LocalDOMWindow* window = GetAliveWindowOrThrow(info, &script_state);
+  if (!window) {
+    return;
+  }
+  DOMVisualViewport* viewport = window->visualViewport();
+  if (!viewport) {
+    info.GetReturnValue().SetNull();
+    return;
+  }
+  UpdateLayoutForInspector(window);
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = script_state->GetContext();
+  v8::Local<v8::Object> obj = v8::Object::New(isolate);
+  auto set_num = [&](const char* name, double val) -> bool {
+    return obj
+        ->CreateDataProperty(ctx, V8AtomicString(isolate, name),
+                             v8::Number::New(isolate, val))
+        .FromMaybe(false);
+  };
+  if (!set_num("offsetLeft", viewport->offsetLeft()) ||
+      !set_num("offsetTop", viewport->offsetTop()) ||
+      !set_num("pageLeft", viewport->pageLeft()) ||
+      !set_num("pageTop", viewport->pageTop()) ||
+      !set_num("width", viewport->width()) ||
+      !set_num("height", viewport->height()) ||
+      !set_num("scale", viewport->scale())) {
+    return;
+  }
+  if (!obj->SetIntegrityLevel(ctx, v8::IntegrityLevel::kFrozen)
+           .FromMaybe(false)) {
+    return;
+  }
+  info.GetReturnValue().Set(obj);
+}
+
+void DefineReadOnlyGlobalGetter(v8::Isolate* isolate,
+                                v8::Local<v8::Context> context,
+                                v8::Local<v8::Object> global,
+                                const char* name,
+                                v8::FunctionCallback callback) {
+  v8::Local<v8::Function> getter =
+      v8::Function::New(context, callback, v8::Local<v8::Value>(), 0,
+                        v8::ConstructorBehavior::kThrow,
+                        v8::SideEffectType::kHasNoSideEffect)
+          .ToLocalChecked();
+  global->SetAccessorProperty(V8AtomicString(isolate, name), getter,
+                              v8::Local<v8::Function>(), v8::DontDelete);
+}
+
+void DefineReadOnlyGlobalFunction(v8::Isolate* isolate,
+                                  v8::Local<v8::Context> context,
+                                  v8::Local<v8::Object> global,
+                                  const char* name,
+                                  v8::FunctionCallback callback,
+                                  int length) {
+  v8::Local<v8::Function> fn =
+      v8::Function::New(context, callback, v8::Local<v8::Value>(), length,
+                        v8::ConstructorBehavior::kThrow,
+                        v8::SideEffectType::kHasNoSideEffect)
+          .ToLocalChecked();
+  CHECK(global
+            ->DefineOwnProperty(context, V8AtomicString(isolate, name), fn,
+                                static_cast<v8::PropertyAttribute>(
+                                    v8::ReadOnly | v8::DontDelete))
+            .FromMaybe(false));
+}
+
+void InstallSandboxGlobalBindings(v8::Isolate* isolate,
+                                  v8::Local<v8::Context> context,
+                                  v8::Local<v8::Object> global) {
+  DefineReadOnlyGlobalGetter(isolate, context, global, "document",
+                             DocumentGetterCallback);
+  v8::Local<v8::Function> window_getter =
+      v8::Function::New(
+          context, WindowAliasGetterCallback, v8::Local<v8::Value>(), 0,
+          v8::ConstructorBehavior::kThrow, v8::SideEffectType::kHasNoSideEffect)
+          .ToLocalChecked();
+  global->SetAccessorProperty(V8AtomicString(isolate, "window"), window_getter,
+                              v8::Local<v8::Function>(), v8::DontDelete);
+  global->SetAccessorProperty(V8AtomicString(isolate, "self"), window_getter,
+                              v8::Local<v8::Function>(), v8::DontDelete);
+  DefineReadOnlyGlobalFunction(isolate, context, global, "getComputedStyle",
+                               GetComputedStyleCallback, 1);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "location",
+                             LocationGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "innerWidth",
+                             InnerWidthGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "innerHeight",
+                             InnerHeightGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "scrollX",
+                             ScrollXGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "scrollY",
+                             ScrollYGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "pageXOffset",
+                             ScrollXGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "pageYOffset",
+                             ScrollYGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "devicePixelRatio",
+                             DevicePixelRatioGetterCallback);
+  DefineReadOnlyGlobalGetter(isolate, context, global, "visualViewport",
+                             VisualViewportGetterCallback);
+}
+
 }  // namespace
 
 const char SandboxWorldContext::kDestroyedWorldMessage[] =
@@ -218,39 +404,7 @@ SandboxWorldContext* SandboxWorldContext::Create(LocalFrame& frame,
     // this world.
     CHECK(global->Delete(context, V8AtomicString(isolate, "WebAssembly"))
               .FromMaybe(false));
-    v8::Local<v8::Function> document_getter =
-        v8::Function::New(context, DocumentGetterCallback,
-                          v8::Local<v8::Value>(), 0,
-                          v8::ConstructorBehavior::kThrow,
-                          v8::SideEffectType::kHasNoSideEffect)
-            .ToLocalChecked();
-    global->SetAccessorProperty(V8AtomicString(isolate, "document"),
-                                document_getter, v8::Local<v8::Function>(),
-                                v8::DontDelete);
-    v8::Local<v8::Function> window_getter =
-        v8::Function::New(context, WindowAliasGetterCallback,
-                          v8::Local<v8::Value>(), 0,
-                          v8::ConstructorBehavior::kThrow,
-                          v8::SideEffectType::kHasNoSideEffect)
-            .ToLocalChecked();
-    global->SetAccessorProperty(V8AtomicString(isolate, "window"),
-                                window_getter, v8::Local<v8::Function>(),
-                                v8::DontDelete);
-    global->SetAccessorProperty(V8AtomicString(isolate, "self"), window_getter,
-                                v8::Local<v8::Function>(), v8::DontDelete);
-    v8::Local<v8::Function> get_computed_style_fn =
-        v8::Function::New(context, GetComputedStyleCallback,
-                          v8::Local<v8::Value>(), 1,
-                          v8::ConstructorBehavior::kThrow,
-                          v8::SideEffectType::kHasNoSideEffect)
-            .ToLocalChecked();
-    CHECK(global
-              ->DefineOwnProperty(context,
-                                  V8AtomicString(isolate, "getComputedStyle"),
-                                  get_computed_style_fn,
-                                  static_cast<v8::PropertyAttribute>(
-                                      v8::ReadOnly | v8::DontDelete))
-              .FromMaybe(false));
+    InstallSandboxGlobalBindings(isolate, context, global);
   }
 
   MainThreadDebugger::Instance(isolate)->ContextCreated(
@@ -315,6 +469,41 @@ SandboxWorldNode* SandboxWorldContext::Wrap(Node* node) {
 SandboxWorldNode* SandboxWorldContext::WrapDocument() {
   LocalDOMWindow* window = DomWindow();
   return window ? Wrap(window->document()) : nullptr;
+}
+
+v8::MaybeLocal<v8::Object> SandboxWorldContext::CreateLocationObject(
+    ScriptState* script_state) const {
+  LocalDOMWindow* window = DomWindow();
+  CHECK(IsAlive() && window);
+  CHECK(script_state);
+  v8::Isolate* isolate = script_state->GetIsolate();
+  v8::Local<v8::Context> ctx = script_state->GetContext();
+  v8::Context::Scope context_scope(ctx);
+  const KURL& raw_url = window->Url();
+  const KURL& url = raw_url.IsValid() ? raw_url : BlankUrl();
+  v8::Local<v8::Object> obj = v8::Object::New(isolate);
+  auto set_str = [&](const char* name, const String& value) -> bool {
+    return obj
+        ->CreateDataProperty(ctx, V8AtomicString(isolate, name),
+                             V8String(isolate, value))
+        .FromMaybe(false);
+  };
+  if (!set_str("href", url.StrippedForUseAsHref()) ||
+      !set_str("origin", UrlUtilsReadOnly::origin(url)) ||
+      !set_str("protocol", UrlUtilsReadOnly::protocol(url)) ||
+      !set_str("host", UrlUtilsReadOnly::host(url)) ||
+      !set_str("hostname", UrlUtilsReadOnly::hostname(url)) ||
+      !set_str("port", UrlUtilsReadOnly::port(url)) ||
+      !set_str("pathname", UrlUtilsReadOnly::pathname(url)) ||
+      !set_str("search", UrlUtilsReadOnly::search(url)) ||
+      !set_str("hash", UrlUtilsReadOnly::hash(url))) {
+    return v8::MaybeLocal<v8::Object>();
+  }
+  if (!obj->SetIntegrityLevel(ctx, v8::IntegrityLevel::kFrozen)
+           .FromMaybe(false)) {
+    return v8::MaybeLocal<v8::Object>();
+  }
+  return obj;
 }
 
 v8::Local<v8::Context> SandboxWorldContext::GetMainWorldContextIfInitialized()

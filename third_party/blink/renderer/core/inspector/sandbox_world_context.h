@@ -94,6 +94,14 @@ class CORE_EXPORT SandboxWorldContext final
   // Returns the read-only view of the current Document of the window.
   SandboxWorldNode* WrapDocument();
 
+  // Creates a fresh frozen plain object snapshot of the owning window's current
+  // URL with standard Location read-only properties (each call returns a new
+  // object, so `location !== location`). Must be called while IsAlive() is true
+  // and DomWindow() is non-null. `script_state` must be non-null and is not
+  // retained.
+  v8::MaybeLocal<v8::Object> CreateLocationObject(
+      ScriptState* script_state) const;
+
   // Returns the main-world v8::Context of the owning window if it has already
   // been initialized, or an empty handle otherwise. Never initializes a new
   // main-world context.

@@ -22,6 +22,7 @@
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
 #include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
+#include "third_party/blink/renderer/platform/wtf/text/strcat.h"
 #include "v8/include/v8.h"
 
 namespace blink {
@@ -180,6 +181,24 @@ TEST_F(SandboxWorldContextTest, MembersThrowAfterWorldIsDestroyed) {
             Run(context, "try { window; 'no error' } catch (e) { e }"));
   EXPECT_EQ("TypeError: The sandbox world is destroyed.",
             Run(context, "try { self; 'no error' } catch (e) { e }"));
+  for (const char* expr : {
+           "location",
+           "innerWidth",
+           "innerHeight",
+           "scrollX",
+           "scrollY",
+           "pageXOffset",
+           "pageYOffset",
+           "devicePixelRatio",
+           "visualViewport",
+       }) {
+    EXPECT_EQ(
+        "TypeError: The sandbox world is destroyed.",
+        Run(context, StrCat({"try { ", expr, "; 'no error' } catch (e) { e }"})
+                         .Utf8()
+                         .c_str()))
+        << expr;
+  }
   EXPECT_EQ(
       "TypeError: Failed to read a named property 'unresolvedGlobal' from "
       "'Object': The sandbox world is destroyed.",
@@ -205,9 +224,18 @@ TEST_F(SandboxWorldContextTest, GlobalsMatchPlainV8Context) {
   ASSERT_NE(expected.end(), web_assembly);
   expected.erase(web_assembly);
   ASSERT_EQ(expected.end(), std::ranges::find(expected, "document"));
+  expected.push_back("devicePixelRatio");
   expected.push_back("document");
   expected.push_back("getComputedStyle");
+  expected.push_back("innerHeight");
+  expected.push_back("innerWidth");
+  expected.push_back("location");
+  expected.push_back("pageXOffset");
+  expected.push_back("pageYOffset");
+  expected.push_back("scrollX");
+  expected.push_back("scrollY");
   expected.push_back("self");
+  expected.push_back("visualViewport");
   expected.push_back("window");
   std::sort(expected.begin(), expected.end());
 
@@ -445,6 +473,123 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeBodyAndDatasetReadOnly) {
   // Removing <body> makes document.body return null.
   EXPECT_EQ("removed", Run(main_context, "document.body.remove(); 'removed';"));
   EXPECT_EQ("true", Run(context, "String(document.body === null)"));
+}
+
+TEST_F(SandboxWorldContextTest, SandboxWorldGlobalLocationAndViewport) {
+  NavigateTo(
+      KURL("https://user:secret@example.test:8443/path/to/page?a=1&b=2#sec"));
+  SetBodyInnerHTML("<div style='width: 2000px; height: 2000px'></div>");
+  UpdateAllLifecyclePhasesForTest();
+
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("scrolled", Run(main_context, R"JS(
+    window.scrollTo(40, 80);
+    'scrolled';
+  )JS"));
+  UpdateAllLifecyclePhasesForTest();
+
+  String main_metrics = Run(main_context, R"JS(
+    [
+      window.innerWidth,
+      window.innerHeight,
+      window.scrollX,
+      window.scrollY,
+      window.pageXOffset,
+      window.pageYOffset,
+      window.devicePixelRatio,
+      window.visualViewport.offsetLeft,
+      window.visualViewport.offsetTop,
+      window.visualViewport.pageLeft,
+      window.visualViewport.pageTop,
+      window.visualViewport.width,
+      window.visualViewport.height,
+      window.visualViewport.scale,
+    ].join(':')
+  )JS");
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const throwsTypeError = fn => {
+        try { fn(); return false; } catch (e) { return e.name === 'TypeError'; }
+      };
+      const loc = window.location;
+      const vv = window.visualViewport;
+      const checks = [
+        ['locFrozen', Object.isFrozen(loc)],
+        ['locProto', Object.getPrototypeOf(loc) === Object.prototype],
+        ['locFresh', window.location !== loc],
+        ['href', loc.href === 'https://example.test:8443/path/to/page?a=1&b=2#sec'],
+        ['origin', loc.origin === 'https://example.test:8443'],
+        ['protocol', loc.protocol === 'https:'],
+        ['host', loc.host === 'example.test:8443'],
+        ['hostname', loc.hostname === 'example.test'],
+        ['port', loc.port === '8443'],
+        ['pathname', loc.pathname === '/path/to/page'],
+        ['search', loc.search === '?a=1&b=2'],
+        ['hash', loc.hash === '#sec'],
+        ['locHrefWrite', throwsTypeError(() => { loc.href = 'https://evil.test/'; })],
+        ['windowLocWrite', throwsTypeError(() => { window.location = 'https://evil.test/'; })],
+        ['scrollNonZero', window.scrollX === 40 && window.scrollY === 80],
+        ['pageOffsets', window.pageXOffset === window.scrollX &&
+                        window.pageYOffset === window.scrollY],
+        ['dprPositive', window.devicePixelRatio > 0],
+        ['vvNotNull', vv !== null],
+        ['vvFrozen', Object.isFrozen(vv)],
+        ['vvProto', Object.getPrototypeOf(vv) === Object.prototype],
+        ['vvFresh', window.visualViewport !== vv],
+        ['vvWrite', throwsTypeError(() => { vv.scale = 2; })],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+
+  EXPECT_EQ(main_metrics, Run(context, R"JS(
+    [
+      window.innerWidth,
+      window.innerHeight,
+      window.scrollX,
+      window.scrollY,
+      window.pageXOffset,
+      window.pageYOffset,
+      window.devicePixelRatio,
+      window.visualViewport.offsetLeft,
+      window.visualViewport.offsetTop,
+      window.visualViewport.pageLeft,
+      window.visualViewport.pageTop,
+      window.visualViewport.width,
+      window.visualViewport.height,
+      window.visualViewport.scale,
+    ].join(':')
+  )JS"));
+
+  // Same-document URL updates (pushState / hash) are reflected on next read.
+  EXPECT_EQ("pushed", Run(main_context, R"JS(
+    history.pushState(null, '', '/next?x=9#end');
+    'pushed';
+  )JS"));
+  EXPECT_EQ("https://example.test:8443/next?x=9#end:/next:?x=9:#end",
+            Run(context,
+                "location.href + ':' + location.pathname + ':' + "
+                "location.search + ':' + location.hash"));
+
+  // Default port omits the port string.
+  NavigateTo(KURL("https://example.test/default-port"));
+  Persistent<SandboxWorldContext> default_port_context =
+      SandboxWorldContext::Create(GetFrame(), "default port");
+  ASSERT_TRUE(default_port_context);
+  EXPECT_EQ("https://example.test/default-port:example.test:",
+            Run(default_port_context->GetScriptState()->GetContext(),
+                "location.href + ':' + location.host + ':' + location.port"));
 }
 
 }  // namespace blink

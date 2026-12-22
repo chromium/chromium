@@ -6,7 +6,9 @@ Requests: [
 ]
 
 The sandbox world has no API that sends a request:
-["fetch","XMLHttpRequest","WebSocket","WebSocketStream","EventSource","WebTransport","RTCPeerConnection","Worker","SharedWorker","importScripts","navigator","Image","Audio","Request","Response","BroadcastChannel","WebAssembly","open","location","Option","FontFace","Notification","PaymentRequest","ReportingObserver"].filter(name => name in globalThis) => []
+["fetch","XMLHttpRequest","WebSocket","WebSocketStream","EventSource","WebTransport","RTCPeerConnection","Worker","SharedWorker","importScripts","navigator","Image","Audio","Request","Response","BroadcastChannel","WebAssembly","open","Option","FontFace","Notification","PaymentRequest","ReportingObserver"].filter(name => name in globalThis) => []
+['assign', 'replace', 'reload'].filter(name => name in location) => []
+(() => { const before = location.href; location.href = '<base>/empty.js?from-location'; location = '<base>/empty.js?from-location-assign'; window.location = '<base>/empty.js?from-window-location-assign'; return location.href === before && Object.isFrozen(location); })() => true
 
 Dynamic import rejects and sends no request:
 import('<base>/empty.js?from-sandbox-world').then(() => 'imported', e => e.message) => "Cannot import module in an inspector sandbox world."

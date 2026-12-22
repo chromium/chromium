@@ -117,6 +117,15 @@
       await session.evaluate(
           `document.querySelector('#target').textContent`)}`);
 
+  testRunner.log('\nThe sandbox world reads read-only window state:');
+  await log(
+      `Object.isFrozen(location) && Object.getPrototypeOf(location) === Object.prototype`);
+  await log(`location.protocol`);
+  await log(
+      `typeof innerWidth + ':' + typeof innerHeight + ':' + typeof scrollX + ':' + typeof scrollY + ':' + (pageXOffset === scrollX) + ':' + (pageYOffset === scrollY) + ':' + (devicePixelRatio > 0)`);
+  await log(
+      `Object.isFrozen(visualViewport) && typeof visualViewport.width === 'number' && typeof visualViewport.scale === 'number'`);
+
   testRunner.log('\nThe sandbox world follows main world changes:');
   await session.evaluate(
       `document.querySelector('#target').setAttribute('data-x', '43')`);

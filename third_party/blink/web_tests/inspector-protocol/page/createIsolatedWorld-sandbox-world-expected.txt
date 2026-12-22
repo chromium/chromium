@@ -12,7 +12,7 @@ Parameters that a sandbox world does not support:
 {"grantUniveralAccess":false}: created
 
 Real bindings are absent:
-["window","self","top","parent","frames","location","navigator","Window","Node","Element","Document","HTMLElement","EventTarget","Event","DOMException","MutationObserver","XMLHttpRequest","fetch","setTimeout","queueMicrotask","postMessage","localStorage","URL","SandboxWorldNode","WebAssembly"].filter(name => name in globalThis) => ["window","self"]
+["window","self","top","parent","frames","location","navigator","Window","Node","Element","Document","HTMLElement","EventTarget","Event","DOMException","MutationObserver","XMLHttpRequest","fetch","setTimeout","queueMicrotask","postMessage","localStorage","URL","SandboxWorldNode","WebAssembly"].filter(name => name in globalThis) => ["window","self","location"]
 Object.getPrototypeOf(Object.getPrototypeOf(globalThis)) === Object.prototype => true
 Object.getOwnPropertyNames(Object.getPrototypeOf(globalThis)) => ["constructor"]
 Object.getPrototypeOf(Object.getPrototypeOf(document)) === Object.prototype => true
@@ -51,6 +51,12 @@ Object.getOwnPropertyDescriptor(globalThis, 'document').set => undefined
 ['appendChild', 'removeChild', 'setAttribute', 'remove', 'addEventListener', 'innerHTML', 'ownerDocument', 'defaultView'].filter(name => name in document) => []
 document.querySelector('#target').getChildNodes().length = 0, document.querySelector('#target').getChildNodes().length => 2
 Main world textContent: hello world
+
+The sandbox world reads read-only window state:
+Object.isFrozen(location) && Object.getPrototypeOf(location) === Object.prototype => true
+location.protocol => "file:"
+typeof innerWidth + ':' + typeof innerHeight + ':' + typeof scrollX + ':' + typeof scrollY + ':' + (pageXOffset === scrollX) + ':' + (pageYOffset === scrollY) + ':' + (devicePixelRatio > 0) => "number:number:number:number:true:true:true"
+Object.isFrozen(visualViewport) && typeof visualViewport.width === 'number' && typeof visualViewport.scale === 'number' => true
 
 The sandbox world follows main world changes:
 document.querySelector('#target').getAttribute('data-x') => "43"
