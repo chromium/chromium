@@ -1044,5 +1044,304 @@ TEST_P(GeolocationServiceTest,
       inner_guest->IsCapabilityActive(WebContentsCapabilityType::kGeolocation));
 }
 
+// Verifies that entering BackForwardCache detaches active GeolocationProxy
+// instances from the Device Service and clears tab activity state immediately
+// without racing a renderer disconnect, and that restoring from
+// BackForwardCache closes any retained pre-BFCache pipe while allowing fresh
+// connections.
+TEST_P(GeolocationServiceTest,
+       BackForwardCacheEntryDetachesActiveProxyAndStopsUpdates) {
+  GrantGeolocationPermission();
+
+  mojo::Remote<GeolocationService> main_service_remote;
+  GeolocationServiceImpl::GetOrCreateForCurrentDocument(main_rfh())
+      ->Bind(main_service_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  main_service_remote->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  ASSERT_EQ(PermissionStatus::GRANTED, status_future.Get());
+  ASSERT_NE(nullptr, permission_manager()->last_subscription());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  EXPECT_TRUE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+
+  TestFuture<GeopositionResultPtr> initial_position;
+  geolocation->QueryNextPosition(initial_position.GetCallback());
+  ASSERT_TRUE(initial_position.Get()->is_position());
+  EXPECT_DOUBLE_EQ(kMockLatitude,
+                   initial_position.Get()->get_position()->latitude);
+  EXPECT_EQ(1u, geolocation_overrider()->GetGeolocationInstanceCount());
+
+  // Queue an in-flight QueryNextPosition before entering BackForwardCache.
+  geolocation_overrider()->Pause();
+  geolocation->QueryNextPosition(base::BindOnce([](GeopositionResultPtr) {
+    ADD_FAILURE() << "Position updated unexpectedly while in BFCache";
+  }));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetQueryNextPositionCount() == 2u;
+  }));
+
+  TestFuture<void> disconnect_future;
+  geolocation.set_disconnect_handler(disconnect_future.GetCallback());
+
+  auto* main_rfh_impl = static_cast<RenderFrameHostImpl*>(main_rfh());
+  main_rfh_impl->SetLifecycleState(
+      RenderFrameHostImpl::LifecycleStateImpl::kInBackForwardCache);
+
+  // Entering BFCache must immediately stop backend tracking and clear the
+  // capability state without racing a disconnect against Blink's
+  // PageVisibilityChanged().
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+  EXPECT_EQ(nullptr, permission_manager()->last_subscription());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 0u;
+  }));
+  EXPECT_FALSE(disconnect_future.IsReady());
+
+  // Location updates while in BFCache must not reach the retained pipe.
+  geolocation_overrider()->Resume();
+  geolocation_overrider()->UpdateLocation(20.0, 30.0);
+  geolocation->SetHighAccuracyHint(true);
+  geolocation.FlushForTesting();
+  EXPECT_FALSE(disconnect_future.IsReady());
+  EXPECT_EQ(0u, geolocation_overrider()->GetGeolocationInstanceCount());
+
+  // Restoring from BFCache closes any surviving pre-BFCache pipe.
+  main_rfh_impl->SetLifecycleState(
+      RenderFrameHostImpl::LifecycleStateImpl::kActive);
+  EXPECT_TRUE(disconnect_future.Wait());
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+
+  // Creating a fresh Geolocation connection after restore works normally.
+  mojo::Remote<Geolocation> fresh_geolocation;
+  TestFuture<PermissionStatus> fresh_status_future;
+  main_service_remote->CreateGeolocation(
+      fresh_geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise,
+      fresh_status_future.GetCallback());
+  ASSERT_EQ(PermissionStatus::GRANTED, fresh_status_future.Get());
+  EXPECT_NE(nullptr, permission_manager()->last_subscription());
+  EXPECT_TRUE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+
+  TestFuture<GeopositionResultPtr> restored_position;
+  fresh_geolocation->QueryNextPosition(restored_position.GetCallback());
+  ASSERT_TRUE(restored_position.Get()->is_position());
+  EXPECT_DOUBLE_EQ(20.0, restored_position.Get()->get_position()->latitude);
+  EXPECT_DOUBLE_EQ(30.0, restored_position.Get()->get_position()->longitude);
+}
+
+// Verifies that QueryNextPosition() calls sent on a detached pipe while in
+// BackForwardCache receive no updates, and that an overlapped second
+// QueryNextPosition() disconnects the pipe.
+TEST_P(GeolocationServiceTest,
+       BackForwardCacheQueryWhileDetachedIgnoredAndOverlappedDisconnects) {
+  GrantGeolocationPermission();
+
+  mojo::Remote<GeolocationService> main_service_remote;
+  GeolocationServiceImpl::GetOrCreateForCurrentDocument(main_rfh())
+      ->Bind(main_service_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  main_service_remote->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  ASSERT_EQ(PermissionStatus::GRANTED, status_future.Get());
+
+  TestFuture<GeopositionResultPtr> initial_position;
+  geolocation->QueryNextPosition(initial_position.GetCallback());
+  ASSERT_TRUE(initial_position.Get()->is_position());
+
+  static_cast<RenderFrameHostImpl*>(main_rfh())
+      ->SetLifecycleState(
+          RenderFrameHostImpl::LifecycleStateImpl::kInBackForwardCache);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 0u;
+  }));
+
+  TestFuture<void> disconnect_future;
+  geolocation.set_disconnect_handler(disconnect_future.GetCallback());
+
+  // A single QueryNextPosition() while detached is held silently (avoiding a
+  // disconnect race with honest Blink's PageVisibilityChanged()) and must not
+  // receive updates.
+  geolocation->QueryNextPosition(base::BindOnce([](GeopositionResultPtr) {
+    ADD_FAILURE() << "Position updated unexpectedly while in BFCache";
+  }));
+  geolocation_overrider()->UpdateLocation(40.0, 50.0);
+  geolocation.FlushForTesting();
+  EXPECT_FALSE(disconnect_future.IsReady());
+  EXPECT_EQ(0u, geolocation_overrider()->GetGeolocationInstanceCount());
+
+  // An overlapped QueryNextPosition while detached still disconnects the pipe.
+  geolocation->QueryNextPosition(base::BindOnce([](GeopositionResultPtr) {
+    ADD_FAILURE() << "Position updated unexpectedly on overlapped query";
+  }));
+  EXPECT_TRUE(disconnect_future.Wait());
+}
+
+// Verifies that evicting a BFCached document closes any surviving detached
+// Geolocation pipe.
+TEST_P(GeolocationServiceTest, BackForwardCacheEvictionClosesDetachedProxy) {
+  GrantGeolocationPermission();
+
+  mojo::Remote<GeolocationService> main_service_remote;
+  GeolocationServiceImpl::GetOrCreateForCurrentDocument(main_rfh())
+      ->Bind(main_service_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  main_service_remote->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  ASSERT_EQ(PermissionStatus::GRANTED, status_future.Get());
+
+  TestFuture<void> disconnect_future;
+  geolocation.set_disconnect_handler(disconnect_future.GetCallback());
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 1u;
+  }));
+
+  auto* main_rfh_impl = static_cast<RenderFrameHostImpl*>(main_rfh());
+  main_rfh_impl->SetLifecycleState(
+      RenderFrameHostImpl::LifecycleStateImpl::kInBackForwardCache);
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 0u;
+  }));
+
+  main_rfh_impl->SetLifecycleState(
+      RenderFrameHostImpl::LifecycleStateImpl::kReadyToBeDeleted);
+  EXPECT_TRUE(disconnect_future.Wait());
+}
+
+// Verifies that transitioning a document to pending deletion (unload handlers)
+// immediately detaches active proxies, clears tab activity, and blocks updates.
+TEST_P(GeolocationServiceTest, PendingDeletionDetachesActiveProxy) {
+  GrantGeolocationPermission();
+
+  mojo::Remote<GeolocationService> main_service_remote;
+  GeolocationServiceImpl::GetOrCreateForCurrentDocument(main_rfh())
+      ->Bind(main_service_remote.BindNewPipeAndPassReceiver());
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  main_service_remote->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  ASSERT_EQ(PermissionStatus::GRANTED, status_future.Get());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  EXPECT_TRUE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 1u;
+  }));
+
+  static_cast<RenderFrameHostImpl*>(main_rfh())
+      ->SetLifecycleState(
+          RenderFrameHostImpl::LifecycleStateImpl::kRunningUnloadHandlers);
+
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 0u;
+  }));
+
+  geolocation->QueryNextPosition(base::BindOnce([](GeopositionResultPtr) {
+    ADD_FAILURE() << "Position updated unexpectedly while pending deletion";
+  }));
+  geolocation_overrider()->UpdateLocation(25.0, 35.0);
+  geolocation.FlushForTesting();
+}
+
+// Verifies that a subframe entering BackForwardCache detaches its active proxy
+// and that a subsequent renderer disconnect cleans up without double-decrement.
+TEST_P(GeolocationServiceTest,
+       SubframeEnteringBackForwardCacheDetachesActiveProxy) {
+  CreateEmbeddedFrameAndGeolocationService(
+      /*allow_via_permissions_policy=*/true);
+  GrantGeolocationPermission();
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  service_remote()->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  ASSERT_EQ(PermissionStatus::GRANTED, status_future.Get());
+
+  auto* web_contents_impl = static_cast<WebContentsImpl*>(web_contents());
+  EXPECT_TRUE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 1u;
+  }));
+
+  static_cast<RenderFrameHostImpl*>(embedded_rfh())
+      ->SetLifecycleState(
+          RenderFrameHostImpl::LifecycleStateImpl::kInBackForwardCache);
+
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+  ASSERT_TRUE(base::test::RunUntil([&] {
+    return geolocation_overrider()->GetGeolocationInstanceCount() == 0u;
+  }));
+
+  auto* service = GeolocationServiceImpl::GetForCurrentDocument(embedded_rfh());
+  ASSERT_TRUE(service);
+  EXPECT_EQ(1u, service->GetDetachedProxyCountForTesting());
+
+  // Client disconnecting a detached proxy (as honest Blink does on
+  // PageVisibilityChanged) must clean up without double-decrementing activity.
+  geolocation.reset();
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return service->GetDetachedProxyCountForTesting() == 0u; }));
+  EXPECT_FALSE(web_contents_impl->IsCapabilityActive(
+      WebContentsCapabilityType::kGeolocation));
+}
+
+// Verifies that an in-flight CreateGeolocation() permission request resolving
+// as granted after the frame becomes inactive is denied without binding a proxy
+// or incrementing tab activity.
+TEST_P(GeolocationServiceTest,
+       InFlightPermissionRequestDeniedWhenFrameBecomesInactive) {
+  mojo::Remote<GeolocationService> main_service_remote;
+  GeolocationServiceImpl::GetOrCreateForCurrentDocument(main_rfh())
+      ->Bind(main_service_remote.BindNewPipeAndPassReceiver());
+
+  TestFuture<PermissionCallback> pending_permission_future;
+  permission_manager()->SetRequestCallback(
+      pending_permission_future.GetRepeatingCallback());
+
+  mojo::Remote<Geolocation> geolocation;
+  TestFuture<PermissionStatus> status_future;
+  main_service_remote->CreateGeolocation(
+      geolocation.BindNewPipeAndPassReceiver(), /*user_gesture=*/true,
+      blink::mojom::GeolocationAccuracy::kPrecise, status_future.GetCallback());
+  TestFuture<void> disconnect_future;
+  geolocation.set_disconnect_handler(disconnect_future.GetCallback());
+
+  PermissionCallback pending_callback = pending_permission_future.Take();
+
+  static_cast<RenderFrameHostImpl*>(main_rfh())
+      ->SetLifecycleState(
+          RenderFrameHostImpl::LifecycleStateImpl::kInBackForwardCache);
+
+  std::move(pending_callback).Run({MakePreciseGrantedPermissionResult()});
+
+  EXPECT_EQ(PermissionStatus::DENIED, status_future.Get());
+  EXPECT_TRUE(disconnect_future.Wait());
+  EXPECT_EQ(0u, geolocation_overrider()->GetGeolocationInstanceCount());
+  EXPECT_FALSE(
+      static_cast<WebContentsImpl*>(web_contents())
+          ->IsCapabilityActive(WebContentsCapabilityType::kGeolocation));
+}
+
 }  // namespace
 }  // namespace content

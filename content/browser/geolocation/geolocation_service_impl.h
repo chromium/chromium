@@ -5,11 +5,17 @@
 #ifndef CONTENT_BROWSER_GEOLOCATION_GEOLOCATION_SERVICE_IMPL_H_
 #define CONTENT_BROWSER_GEOLOCATION_GEOLOCATION_SERVICE_IMPL_H_
 
+#include <cstddef>
+#include <memory>
+#include <vector>
+
 #include "base/memory/weak_ptr.h"
 #include "content/common/content_export.h"
 #include "content/public/browser/document_user_data.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver_set.h"
 #include "services/device/public/mojom/geolocation.mojom.h"
@@ -24,7 +30,6 @@ enum class PermissionStatus;
 }  // namespace blink
 
 namespace content {
-class RenderFrameHost;
 
 class GeolocationServiceImplContext {
  public:
@@ -52,7 +57,8 @@ class GeolocationServiceImplContext {
 
 class CONTENT_EXPORT GeolocationServiceImpl
     : public blink::mojom::GeolocationService,
-      public DocumentUserData<GeolocationServiceImpl> {
+      public DocumentUserData<GeolocationServiceImpl>,
+      public WebContentsObserver {
  public:
   GeolocationServiceImpl(const GeolocationServiceImpl&) = delete;
   GeolocationServiceImpl& operator=(const GeolocationServiceImpl&) = delete;
@@ -72,6 +78,14 @@ class CONTENT_EXPORT GeolocationServiceImpl
       CreateGeolocationCallback callback) override;
 
   void HandlePermissionResultChange(PermissionResult permission_result);
+
+  // WebContentsObserver:
+  void RenderFrameHostStateChanged(
+      RenderFrameHost* render_frame_host,
+      RenderFrameHost::LifecycleState old_state,
+      RenderFrameHost::LifecycleState new_state) override;
+
+  size_t GetDetachedProxyCountForTesting() const;
 
  private:
   explicit GeolocationServiceImpl(RenderFrameHost* render_frame_host);
@@ -93,6 +107,7 @@ class CONTENT_EXPORT GeolocationServiceImpl
 
   device::mojom::GeolocationContext* GetGeolocationContext();
 
+  void DetachActiveProxies();
   void OnProxyDisconnected(GeolocationProxy* proxy);
 
   // Used to subscribe to permission status changes. Assigning a new
@@ -115,6 +130,12 @@ class CONTENT_EXPORT GeolocationServiceImpl
   // GeolocationImpl. When non-empty, this service is counted as active on the
   // owning `WebContentsImpl`.
   std::vector<std::unique_ptr<GeolocationProxy>> active_proxies_;
+
+  // Proxies whose backing GeolocationImpl remote has been closed because the
+  // document became inactive. Kept until the renderer disconnects or the
+  // document is restored, evicted, or destroyed so an honest renderer does not
+  // race a disconnect against PageBroadcast::SetPageLifecycleState.
+  std::vector<std::unique_ptr<GeolocationProxy>> detached_proxies_;
 
   base::WeakPtrFactory<GeolocationServiceImpl> weak_factory_{this};
 };

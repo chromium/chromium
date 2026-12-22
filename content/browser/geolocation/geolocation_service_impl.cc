@@ -4,12 +4,16 @@
 
 #include "content/browser/geolocation/geolocation_service_impl.h"
 
+#include <cstddef>
+#include <memory>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/check_op.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/content_settings/core/common/features.h"
 #include "content/browser/permissions/permission_controller_impl.h"
@@ -25,6 +29,8 @@
 #include "content/public/browser/render_process_host.h"
 #include "content/public/browser/security_principal.h"
 #include "content/public/browser/site_instance.h"
+#include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "mojo/public/cpp/bindings/callback_helpers.h"
 #include "services/device/public/mojom/geoposition.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
@@ -59,22 +65,68 @@ class GeolocationServiceImpl::GeolocationProxy
         &GeolocationProxy::OnDisconnect, base::Unretained(this)));
   }
 
+  ~GeolocationProxy() override {
+    // Unbind `renderer_receiver_` before `pending_position_callback_` is
+    // destroyed so dropping an unanswered callback does not trigger a Mojo
+    // responder DCHECK.
+    renderer_receiver_.reset();
+  }
+
+  // Closes the backing Device Service connection so no further queries or
+  // position updates can flow while the owning document is inactive, without
+  // immediately disconnecting `renderer_receiver_`.
+  void DetachFromBackend() {
+    weak_factory_.InvalidateWeakPtrs();
+    geolocation_impl_remote_.reset();
+  }
+
   // device::mojom::Geolocation:
   void SetHighAccuracyHint(bool high_accuracy) override {
+    if (!geolocation_impl_remote_.is_bound() ||
+        !service_impl_->render_frame_host().IsActive()) {
+      return;
+    }
     geolocation_impl_remote_->SetHighAccuracyHint(high_accuracy);
   }
   void QueryNextPosition(QueryNextPositionCallback callback) override {
-    geolocation_impl_remote_->QueryNextPosition(std::move(callback));
+    if (!pending_position_callback_.is_null()) {
+      // Overlapped QueryNextPosition calls are a connection error; mirror
+      // GeolocationImpl's contract even when detached from the backend.
+      OnDisconnect();
+      return;
+    }
+    pending_position_callback_ = std::move(callback);
+    if (!geolocation_impl_remote_.is_bound() ||
+        !service_impl_->render_frame_host().IsActive()) {
+      // Hold `pending_position_callback_` silently while inactive rather than
+      // disconnecting immediately (which could race Blink's BFCache teardown);
+      // it is cleaned up on client disconnect, restore, eviction, or teardown.
+      return;
+    }
+    geolocation_impl_remote_->QueryNextPosition(base::BindOnce(
+        &GeolocationProxy::OnPositionResult, weak_factory_.GetWeakPtr()));
   }
 
  private:
+  void OnPositionResult(device::mojom::GeopositionResultPtr result) {
+    if (!service_impl_->render_frame_host().IsActive()) {
+      return;
+    }
+    CHECK(!pending_position_callback_.is_null());
+    std::move(pending_position_callback_).Run(std::move(result));
+  }
+
   void OnDisconnect() { service_impl_->OnProxyDisconnected(this); }
 
-  // `GeolocationServiceImpl` owns `this` (via `active_proxies_`), so
-  // `service_impl_` is guaranteed to outlive `this`.
+  // `GeolocationServiceImpl` owns `this` (via `active_proxies_` or
+  // `detached_proxies_`), so `service_impl_` is guaranteed to outlive `this`.
   const raw_ptr<GeolocationServiceImpl> service_impl_;
+  // Declared before `renderer_receiver_` so `renderer_receiver_` is destroyed
+  // before any unanswered `pending_position_callback_`.
+  QueryNextPositionCallback pending_position_callback_;
   mojo::Remote<device::mojom::Geolocation> geolocation_impl_remote_;
   mojo::Receiver<device::mojom::Geolocation> renderer_receiver_;
+  base::WeakPtrFactory<GeolocationProxy> weak_factory_{this};
 };
 
 namespace {
@@ -176,10 +228,17 @@ void GeolocationServiceImplContext::HandlePermissionResult(
 
 GeolocationServiceImpl::GeolocationServiceImpl(
     RenderFrameHost* render_frame_host)
-    : DocumentUserData<GeolocationServiceImpl>(render_frame_host) {}
+    : DocumentUserData<GeolocationServiceImpl>(render_frame_host),
+      WebContentsObserver(WebContents::FromRenderFrameHost(render_frame_host)) {
+}
 
 GeolocationServiceImpl::~GeolocationServiceImpl() {
+  // Unregister before notifying WebContents observers via
+  // `DecrementActivityCount()` so teardown cannot re-enter
+  // `RenderFrameHostStateChanged()` and double-decrement.
+  Observe(nullptr);
   if (!active_proxies_.empty()) {
+    active_proxies_.clear();
     DecrementActivityCount();
   }
 }
@@ -236,7 +295,8 @@ void GeolocationServiceImpl::CreateGeolocationWithPermissionResult(
       GetPermissionObservingFrameHost(&render_frame_host());
   device::mojom::GeolocationContext* geolocation_context =
       GetGeolocationContext();
-  if (permission_level == GeolocationPermissionLevel::kDenied ||
+  if (!render_frame_host().IsActive() ||
+      permission_level == GeolocationPermissionLevel::kDenied ||
       !geolocation_context || !permission_rfh) {
     std::move(callback).Run(blink::mojom::PermissionStatus::DENIED);
     return;
@@ -300,13 +360,62 @@ void GeolocationServiceImpl::HandlePermissionResultChange(
                                            permission_level);
 }
 
-void GeolocationServiceImpl::OnProxyDisconnected(GeolocationProxy* proxy) {
-  std::erase_if(active_proxies_, [proxy](const auto& active_proxy) {
-    return active_proxy.get() == proxy;
-  });
-  if (active_proxies_.empty()) {
-    DecrementActivityCount();
+void GeolocationServiceImpl::RenderFrameHostStateChanged(
+    RenderFrameHost* render_frame_host,
+    RenderFrameHost::LifecycleState old_state,
+    RenderFrameHost::LifecycleState new_state) {
+  if (render_frame_host != &this->render_frame_host()) {
+    return;
   }
+
+  if (new_state == RenderFrameHost::LifecycleState::kActive) {
+    // Any detached proxies predate the document becoming inactive. An honest
+    // renderer already closed its Geolocation pipe on PageVisibilityChanged()
+    // before acknowledging BFCache entry, so close any surviving pipes now.
+    detached_proxies_.clear();
+    return;
+  }
+
+  if (old_state == RenderFrameHost::LifecycleState::kInBackForwardCache) {
+    detached_proxies_.clear();
+  }
+  DetachActiveProxies();
+}
+
+size_t GeolocationServiceImpl::GetDetachedProxyCountForTesting() const {
+  return detached_proxies_.size();
+}
+
+void GeolocationServiceImpl::DetachActiveProxies() {
+  permission_subscription_.reset();
+  if (active_proxies_.empty()) {
+    return;
+  }
+
+  std::vector<std::unique_ptr<GeolocationProxy>> proxies =
+      std::exchange(active_proxies_, {});
+  for (auto& proxy : proxies) {
+    proxy->DetachFromBackend();
+    detached_proxies_.push_back(std::move(proxy));
+  }
+  DecrementActivityCount();
+}
+
+void GeolocationServiceImpl::OnProxyDisconnected(GeolocationProxy* proxy) {
+  const size_t erased_active =
+      std::erase_if(active_proxies_, [proxy](const auto& active_proxy) {
+        return active_proxy.get() == proxy;
+      });
+  if (erased_active > 0) {
+    if (active_proxies_.empty()) {
+      DecrementActivityCount();
+    }
+    return;
+  }
+
+  std::erase_if(detached_proxies_, [proxy](const auto& detached_proxy) {
+    return detached_proxy.get() == proxy;
+  });
 }
 
 void GeolocationServiceImpl::IncrementActivityCount() {
