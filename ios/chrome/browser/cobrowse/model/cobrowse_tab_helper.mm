@@ -7,7 +7,6 @@
 #import "base/functional/bind.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/task/sequenced_task_runner.h"
-#import "components/search_engines/template_url_service.h"
 #import "components/search_engines/util.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
 #import "ios/chrome/browser/cobrowse/shared/metrics/assistant_aim_metrics_constants.h"
@@ -17,9 +16,7 @@
 #import "ios/web/public/navigation/navigation_context.h"
 #import "ios/web/public/web_state.h"
 
-CobrowseTabHelper::CobrowseTabHelper(web::WebState* web_state,
-                                     TemplateURLService* template_url_service)
-    : template_url_service_(template_url_service) {
+CobrowseTabHelper::CobrowseTabHelper(web::WebState* web_state) {
   CHECK(IsAimCobrowseEnabled());
   observation_.Observe(web_state);
 }

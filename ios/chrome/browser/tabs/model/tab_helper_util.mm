@@ -114,7 +114,6 @@
 #import "ios/chrome/browser/safe_browsing/model/tailored_security/tailored_security_service_factory.h"
 #import "ios/chrome/browser/safe_browsing/model/tailored_security/tailored_security_tab_helper.h"
 #import "ios/chrome/browser/search_engines/model/search_engine_tab_helper.h"
-#import "ios/chrome/browser/search_engines/model/template_url_service_factory.h"
 #import "ios/chrome/browser/send_tab_to_self/model/send_tab_to_self_tab_helper.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
@@ -426,9 +425,7 @@ void AttachTabHelpers(web::WebState* web_state, TabHelperFilter filter_flags) {
                                         attacher.IsNotInTabHelperFilter());
 
   if (IsAimCobrowseEnabled()) {
-    attacher.CreateWhen<CobrowseTabHelper>(
-        attacher.IsNotInTabHelperFilter(),
-        ios::TemplateURLServiceFactory::GetForProfile(profile));
+    attacher.CreateWhen<CobrowseTabHelper>(attacher.IsNotInTabHelperFilter());
     attacher
         .CreateDeferredWhen<AssistantAimTabHelper>(attacher.IsForAssistantAim())
         .With(

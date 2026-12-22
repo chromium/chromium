@@ -15,7 +15,6 @@ enum class AssistantAimDismissalReason;
 enum class AssistantAimEphemeralPreservedEvent;
 @class CobrowseContext;
 @protocol SceneCommands;
-class TemplateURLService;
 
 // Tab helper that listens for new tabs to triggers or not the cobrowse view.
 class CobrowseTabHelper : public web::WebStateObserver,
@@ -75,8 +74,7 @@ class CobrowseTabHelper : public web::WebStateObserver,
  private:
   friend class web::WebStateUserData<CobrowseTabHelper>;
 
-  explicit CobrowseTabHelper(web::WebState* web_state,
-                             TemplateURLService* template_url_service);
+  explicit CobrowseTabHelper(web::WebState* web_state);
 
   // Returns whether the assistant should be hidden for `url`.
   bool ShouldHideAssistant(web::WebState* web_state, const GURL& url);
@@ -86,9 +84,6 @@ class CobrowseTabHelper : public web::WebStateObserver,
 
   // The delegate for this tab helper.
   raw_ptr<Delegate> delegate_ = nullptr;
-
-  // The template URL service used to check for search URLs.
-  raw_ptr<TemplateURLService> template_url_service_;
 
   // The handler for scene commands.
   __weak id<SceneCommands> scene_handler_ = nil;

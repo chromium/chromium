@@ -13,7 +13,6 @@
 #import "base/values.h"
 #import "components/omnibox/browser/mock_aim_eligibility_service.h"
 #import "components/prefs/pref_service.h"
-#import "components/search_engines/template_url_service.h"
 #import "ios/chrome/browser/aim/model/ios_chrome_aim_eligibility_service_factory.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_browser_agent.h"
 #import "ios/chrome/browser/cobrowse/model/cobrowse_context.h"
@@ -67,17 +66,6 @@ class CobrowseTabHelperTest : public PlatformTest {
           return service;
         }));
     profile_ = std::move(builder).Build();
-
-    TemplateURLService* template_url_service =
-        ios::TemplateURLServiceFactory::GetForProfile(profile_.get());
-    template_url_service->Load();
-
-    // Add default search provider
-    TemplateURLData data;
-    data.SetURL("https://www.google.com/search?q={searchTerms}");
-    TemplateURL* template_url =
-        template_url_service->Add(std::make_unique<TemplateURL>(data));
-    template_url_service->SetUserSelectedDefaultSearchProvider(template_url);
 
     scene_state_ = [[FakeSceneState alloc] initWithProfile:profile_.get()];
     scene_state_.sceneSessionID = "FakeScene";
@@ -151,9 +139,7 @@ class CobrowseTabHelperTest : public PlatformTest {
         std::make_unique<web::FakeNavigationManager>());
     web_state->SetCurrentURL(url);
 
-    CobrowseTabHelper::CreateForWebState(
-        web_state.get(),
-        ios::TemplateURLServiceFactory::GetForProfile(browser->GetProfile()));
+    CobrowseTabHelper::CreateForWebState(web_state.get());
 
     WebStateList* web_state_list = browser->GetWebStateList();
     auto insertion_params = WebStateList::InsertionParams::Automatic();
