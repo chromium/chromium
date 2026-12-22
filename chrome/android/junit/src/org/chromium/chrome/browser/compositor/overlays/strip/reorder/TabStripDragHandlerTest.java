@@ -30,6 +30,7 @@ import android.content.ClipData.Item;
 import android.content.ClipDescription;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.ApplicationInfo;
 import android.content.res.Resources;
 import android.graphics.Point;
 import android.graphics.PointF;
@@ -37,6 +38,7 @@ import android.net.Uri;
 import android.os.Build.VERSION_CODES;
 import android.text.format.DateUtils;
 import android.view.DragEvent;
+import android.view.View;
 import android.view.View.DragShadowBuilder;
 import android.view.ViewGroup;
 import android.view.ViewGroup.MarginLayoutParams;
@@ -380,8 +382,40 @@ public class TabStripDragHandlerTest {
                 "Global state tabBeingDragged not set.",
                 mTabBeingDragged,
                 ((ChromeTabDropDataAndroid) DragDropGlobalState.getForTesting().getData()).tab);
-        assertNotNull(
-                "Shadow view is unexpectedly null.", mSourceInstance.getShadowViewForTesting());
+        View shadowView = mSourceInstance.getShadowViewForTesting();
+        assertNotNull("Shadow view is unexpectedly null.", shadowView);
+        assertNull("Shadow view should be inflated off-tree.", shadowView.getParent());
+        assertEquals(
+                "Root view should not have shadow view attached.",
+                0,
+                mTabsToolbarView.getChildCount());
+    }
+
+    @Test
+    public void test_startTabDragAction_propagatesRtlLayoutDirectionAndClearsOnDestroy() {
+        int originalFlags = mActivity.getApplicationInfo().flags;
+        mActivity.getApplicationInfo().flags |= ApplicationInfo.FLAG_SUPPORTS_RTL;
+        try {
+            mTabsToolbarView.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+            assertEquals(View.LAYOUT_DIRECTION_RTL, mTabsToolbarView.getLayoutDirection());
+            assertTrue(
+                    mSourceInstance.startTabDragAction(
+                            mTabsToolbarView,
+                            mTabBeingDragged,
+                            DRAG_START_POINT,
+                            TAB_POSITION_X,
+                            VIEW_WIDTH));
+            StripDragShadowView shadowView =
+                    (StripDragShadowView) mSourceInstance.getShadowViewForTesting();
+            assertNotNull(shadowView);
+            assertEquals(View.LAYOUT_DIRECTION_RTL, shadowView.getLayoutDirection());
+            assertEquals(mTabBeingDragged, shadowView.getTabForTesting());
+
+            mSourceInstance.destroy();
+            assertNull(shadowView.getTabForTesting());
+        } finally {
+            mActivity.getApplicationInfo().flags = originalFlags;
+        }
     }
 
     @Test

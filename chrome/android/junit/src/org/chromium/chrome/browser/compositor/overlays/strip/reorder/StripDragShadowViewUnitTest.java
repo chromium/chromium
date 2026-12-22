@@ -5,6 +5,7 @@
 package org.chromium.chrome.browser.compositor.overlays.strip.reorder;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNotSame;
@@ -17,6 +18,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -234,7 +236,77 @@ public class StripDragShadowViewUnitTest {
         LayoutParams layoutParams = mStripDragShadowView.getLayoutParams();
         assertEquals("Unexpected view width.", expectedWidth, layoutParams.width);
         assertEquals("Unexpected view height.", expectedHeight, layoutParams.height);
+        assertEquals("Unexpected measured width.", expectedWidth, mStripDragShadowView.getWidth());
+        assertEquals(
+                "Unexpected measured height.", expectedHeight, mStripDragShadowView.getHeight());
         assertNotNull("Should be animating.", mStripDragShadowView.getRunningAnimatorForTesting());
+        verify(mMockShadowUpdateHost, never()).requestUpdate();
+    }
+
+    @Test
+    public void testExpand_Unattached_MeasuresLaysOutAndRequestsUpdate() {
+        StripDragShadowView unattachedShadowView =
+                (StripDragShadowView)
+                        LayoutInflater.from(mActivity)
+                                .inflate(R.layout.strip_drag_shadow_view, null);
+        unattachedShadowView.initialize(
+                mMockBrowserControlsStateProvider,
+                mMockMultiThumbnailCardProvider,
+                mMockTabContentManager,
+                mMockTabModelSelector,
+                mMockShadowUpdateHost,
+                /* dataProvider= */ null);
+
+        int sourceWidthPx = 120;
+        unattachedShadowView.prepareForTabDrag(mMockTab, sourceWidthPx);
+        unattachedShadowView.expand();
+
+        Resources resources = mActivity.getResources();
+        int expectedHeight =
+                resources.getDimensionPixelSize(R.dimen.tab_grid_card_header_height)
+                        + (2 * resources.getDimensionPixelSize(R.dimen.tab_grid_card_margin));
+        assertNull("Shadow view should remain unattached.", unattachedShadowView.getParent());
+        assertEquals("Unexpected width.", sourceWidthPx, unattachedShadowView.getWidth());
+        assertEquals("Unexpected height.", expectedHeight, unattachedShadowView.getHeight());
+        verify(mMockShadowUpdateHost, times(1)).requestUpdate();
+    }
+
+    @Test
+    public void testUpdate_HistoryFavicon_UnattachedReMeasuresAndLaysOut() {
+        StripDragShadowView unattachedShadowView =
+                (StripDragShadowView)
+                        LayoutInflater.from(mActivity)
+                                .inflate(R.layout.strip_drag_shadow_view, null);
+        unattachedShadowView.initialize(
+                mMockBrowserControlsStateProvider,
+                mMockMultiThumbnailCardProvider,
+                mMockTabContentManager,
+                mMockTabModelSelector,
+                mMockShadowUpdateHost,
+                /* dataProvider= */ null);
+        ImageView faviconView = unattachedShadowView.findViewById(R.id.tab_favicon);
+        assertNull("Shadow view should remain unattached.", unattachedShadowView.getParent());
+
+        TabFavicon.setInstanceForTesting(mMockTabFavicon);
+        Promise<Bitmap> faviconPromise = new Promise<>();
+        when(mMockTabFavicon.getFaviconOrFallback()).thenReturn(faviconPromise);
+        when(mMockTab.getUrl()).thenReturn(null);
+
+        unattachedShadowView.prepareForTabDrag(mMockTab, /* sourceWidthPx= */ 120);
+        assertFalse(unattachedShadowView.isLayoutRequested());
+
+        Bitmap fetchedBitmap = Bitmap.createBitmap(48, 16, Bitmap.Config.ARGB_8888);
+        faviconPromise.fulfill(fetchedBitmap);
+        ShadowLooper.idleMainLooper();
+
+        assertNull("Shadow view should remain unattached.", unattachedShadowView.getParent());
+        assertFalse(
+                "Off-tree shadow view should clear pending layout request after async fetch.",
+                unattachedShadowView.isLayoutRequested());
+        assertFalse(
+                "Off-tree favicon view should clear pending layout request after async fetch.",
+                faviconView.isLayoutRequested());
+        verify(mMockShadowUpdateHost, times(1)).requestUpdate();
     }
 
     @Test

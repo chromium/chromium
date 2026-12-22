@@ -16,9 +16,9 @@ import android.graphics.PointF;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.DragEvent;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.View.DragShadowBuilder;
-import android.view.ViewGroup;
 
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.Log;
@@ -264,13 +264,14 @@ public class TabStripDragHandler extends TabDragHandlerBase {
         mMultiThumbnailCardProvider.initWithNative(
                 assumeNonNull(getTabModelSelector().getModel(/* incognito= */ false).getProfile()));
 
-        // Inflate/attach the shadow view. Initialize with the required dependencies.
-        View rootView =
-                View.inflate(
-                        dragSourceView.getContext(),
-                        R.layout.strip_drag_shadow_view,
-                        (ViewGroup) dragSourceView.getRootView());
-        mShadowView = rootView.findViewById(R.id.strip_drag_shadow_view);
+        // Inflate off-tree so drag shadow expand animations do not relayout the activity DecorView.
+        mShadowView =
+                (StripDragShadowView)
+                        LayoutInflater.from(dragSourceView.getContext())
+                                .inflate(R.layout.strip_drag_shadow_view, /* root= */ null);
+        // Off-tree views cannot inherit layout direction from DecorView, so propagate it from the
+        // drag source view explicitly.
+        mShadowView.setLayoutDirection(dragSourceView.getLayoutDirection());
         mShadowView.initialize(
                 mBrowserControlStateProvider,
                 mMultiThumbnailCardProvider,
@@ -317,6 +318,9 @@ public class TabStripDragHandler extends TabDragHandlerBase {
         super.destroy();
         mHandler.removeCallbacks(mOnDragExitRunnable);
         mHandler.removeCallbacks(mOnDragEndRunnable);
+        if (mShadowView != null) {
+            mShadowView.clear();
+        }
         if (mMultiThumbnailCardProvider != null) {
             mMultiThumbnailCardProvider.destroy();
             mMultiThumbnailCardProvider = null;
