@@ -10,7 +10,10 @@
 #include "chrome/common/chrome_paths.h"
 #include "content/public/common/content_features.h"
 #include "content/public/test/browser_test.h"
+#include "extensions/browser/browsertest_util.h"
 #include "extensions/common/utils/content_script_utils.h"
+#include "extensions/test/extension_test_message_listener.h"
+#include "extensions/test/result_catcher.h"
 #include "net/base/filename_util.h"
 #include "net/dns/mock_host_resolver.h"
 #include "third_party/blink/public/common/features.h"
@@ -128,6 +131,21 @@ IN_PROC_BROWSER_TEST_P(ExecuteScriptApiTest, ExecuteScriptRemoveCSS) {
 }
 
 IN_PROC_BROWSER_TEST_P(ExecuteScriptApiTest, UserGesture) {
+  if (GetParam() == ContextType::kPersistentBackground) {
+    ResultCatcher catcher;
+    ExtensionTestMessageListener ready_listener("ready",
+                                                ReplyBehavior::kWillReply);
+    const Extension* extension =
+        LoadExtension(test_data_dir_.AppendASCII("executescript/user_gesture"));
+    ASSERT_TRUE(extension);
+    ASSERT_TRUE(ready_listener.WaitUntilSatisfied());
+    ready_listener.Reply("wait");
+    ASSERT_TRUE(ExecuteScriptInBackgroundPageNoWait(
+        extension->id(), "runExecuteScript();",
+        browsertest_util::ScriptUserActivation::kActivate));
+    ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
+    return;
+  }
   ASSERT_TRUE(RunExtensionTest("executescript/user_gesture")) << message_;
 }
 

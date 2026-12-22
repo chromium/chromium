@@ -3,6 +3,7 @@
 // found in the LICENSE file.
 
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -259,21 +260,36 @@ class InstallReplacementWebAppApiTest : public ExtensionManagementApiTest {
   void RunTest(std::string manifest,
                std::string_view web_app_path,
                std::string_view background_script,
-               bool from_webstore) {
+               bool from_webstore,
+               bool activate_background_page = false) {
     extensions::TestExtensionDir extension_dir;
     base::ReplaceFirstSubstringAfterOffset(
         &manifest, 0, "%s", https_test_server_.GetURL(web_app_path).spec());
     extension_dir.WriteManifest(manifest);
     extension_dir.WriteFile(FILE_PATH_LITERAL("background.js"),
-                            background_script);
+                            activate_background_page
+                                ? "chrome.test.sendMessage('ready');"
+                                : background_script);
     extensions::ResultCatcher catcher;
+    std::optional<ExtensionTestMessageListener> ready_listener;
+    if (activate_background_page) {
+      ready_listener.emplace("ready");
+    }
+    const extensions::Extension* extension = nullptr;
     if (from_webstore) {
       // |expected_change| is the expected change in the number of installed
       // extensions.
-      ASSERT_TRUE(InstallExtensionFromWebstore(extension_dir.UnpackedPath(),
-                                               1 /* expected_change */));
+      extension = InstallExtensionFromWebstore(extension_dir.UnpackedPath(),
+                                               1 /* expected_change */);
     } else {
-      ASSERT_TRUE(LoadExtension(extension_dir.UnpackedPath()));
+      extension = LoadExtension(extension_dir.UnpackedPath());
+    }
+    ASSERT_TRUE(extension);
+    if (activate_background_page) {
+      ASSERT_TRUE(ready_listener->WaitUntilSatisfied());
+      ASSERT_TRUE(ExecuteScriptInBackgroundPageNoWait(
+          extension->id(), std::string(background_script),
+          extensions::browsertest_util::ScriptUserActivation::kActivate));
     }
 
     ASSERT_TRUE(catcher.GetNextResult()) << catcher.message();
@@ -281,14 +297,27 @@ class InstallReplacementWebAppApiTest : public ExtensionManagementApiTest {
 
   void RunInstallableWebAppTest(std::string manifest,
                                 std::string_view web_app_url,
-                                std::string_view web_app_start_url) {
-    static constexpr char kInstallReplacementWebApp[] =
+                                std::string_view web_app_start_url,
+                                bool activate_background_page = false) {
+    static constexpr char kInstallReplacementWebAppWithGesture[] =
         R"(chrome.test.runWithUserGesture(function() {
              chrome.management.installReplacementWebApp(function() {
                chrome.test.assertNoLastError();
                chrome.test.notifyPass();
              });
            });)";
+    static constexpr char kInstallReplacementWebApp[] =
+        R"(if (!chrome.test.isProcessingUserGesture()) {
+             chrome.test.notifyFail('Error: expected user gesture');
+           } else {
+             chrome.management.installReplacementWebApp(function() {
+               chrome.test.assertNoLastError();
+               chrome.test.notifyPass();
+             });
+           })";
+    const std::string_view background_script =
+        activate_background_page ? kInstallReplacementWebApp
+                                 : kInstallReplacementWebAppWithGesture;
 
     base::AutoReset<web_app::InstallDialogTestResponse> auto_accept_pwa =
         web_app::SetPwaInstallationAutoRespondForTesting(
@@ -302,8 +331,8 @@ class InstallReplacementWebAppApiTest : public ExtensionManagementApiTest {
     EXPECT_EQ(0, static_cast<int>(
                      provider->ui_manager().GetNumWindowsForApp(web_app_id)));
 
-    RunTest(manifest, web_app_url, kInstallReplacementWebApp,
-            true /* from_webstore */);
+    RunTest(manifest, web_app_url, background_script, true /* from_webstore */,
+            activate_background_page);
     EXPECT_TRUE(provider->registrar_unsafe().AppMatches(
         web_app_id,
         web_app::WebAppFilter::InstalledInOperatingSystemForTesting()));
@@ -311,8 +340,8 @@ class InstallReplacementWebAppApiTest : public ExtensionManagementApiTest {
                      provider->ui_manager().GetNumWindowsForApp(web_app_id)));
 
     // Call API again. It should launch the app.
-    RunTest(std::move(manifest), web_app_url, kInstallReplacementWebApp,
-            true /* from_webstore */);
+    RunTest(std::move(manifest), web_app_url, background_script,
+            true /* from_webstore */, activate_background_page);
     EXPECT_TRUE(provider->registrar_unsafe().AppMatches(
         web_app_id,
         web_app::WebAppFilter::InstalledInOperatingSystemForTesting()));
@@ -404,7 +433,8 @@ IN_PROC_BROWSER_TEST_F(InstallReplacementWebAppApiTest,
   static constexpr char kGoodWebAppURL[] =
       "/management/install_replacement_web_app/acceptable_web_app/index.html";
 
-  RunInstallableWebAppTest(kAppManifest, kGoodWebAppURL, kGoodWebAppURL);
+  RunInstallableWebAppTest(kAppManifest, kGoodWebAppURL, kGoodWebAppURL,
+                           /*activate_background_page=*/true);
 }
 
 IN_PROC_BROWSER_TEST_F(InstallReplacementWebAppApiTest, CapturedNavigation) {

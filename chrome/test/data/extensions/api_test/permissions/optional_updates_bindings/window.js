@@ -3,4 +3,4 @@
 // found in the LICENSE file.
 
 // Background page runs the test after we've loaded.
-chrome.extension.getBackgroundPage().runTest(window);
+chrome.extension.getBackgroundPage().setOtherWindow(window);

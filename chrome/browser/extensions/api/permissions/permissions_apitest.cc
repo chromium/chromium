@@ -17,6 +17,7 @@
 #include "components/policy/core/common/mock_configuration_policy_provider.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/api/permissions/permissions_api.h"
+#include "extensions/browser/browsertest_util.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/renderer_startup_helper.h"
 #include "extensions/buildflags/buildflags.h"
@@ -67,6 +68,30 @@ class PermissionsApiTest : public ExtensionApiTest {
   void SetUpOnMainThread() override {
     ExtensionApiTest::SetUpOnMainThread();
     host_resolver()->AddRule("*", "127.0.0.1");
+  }
+
+ protected:
+  bool RunBackgroundActivatedExtensionTest(const char* extension_name) {
+    ResultCatcher catcher;
+    ExtensionTestMessageListener ready_listener("ready");
+    const Extension* extension =
+        LoadExtension(test_data_dir_.AppendASCII(extension_name));
+    if (!extension) {
+      return false;
+    }
+    if (!ready_listener.WaitUntilSatisfied()) {
+      return false;
+    }
+    if (!ExecuteScriptInBackgroundPageNoWait(
+            extension->id(), "runTest();",
+            browsertest_util::ScriptUserActivation::kActivate)) {
+      return false;
+    }
+    if (!catcher.GetNextResult()) {
+      message_ = catcher.message();
+      return false;
+    }
+    return true;
   }
 };
 
@@ -184,7 +209,8 @@ IN_PROC_BROWSER_TEST_F(PermissionsApiTest, OptionalPermissionsRetainGesture) {
           PermissionsRequestFunction::DialogAction::kAutoConfirm);
   PermissionsRequestFunction::SetIgnoreUserGestureForTests(false);
   ASSERT_TRUE(StartEmbeddedTestServer());
-  EXPECT_TRUE(RunExtensionTest("permissions/optional_retain_gesture"))
+  EXPECT_TRUE(RunBackgroundActivatedExtensionTest(
+      "permissions/optional_retain_gesture"))
       << message_;
 }
 
@@ -294,7 +320,8 @@ IN_PROC_BROWSER_TEST_F(PermissionsApiTest, HostSubsets) {
 // involves a different page reaching into the background page to call a
 // function, which isn't directly supported in SWs.
 IN_PROC_BROWSER_TEST_F(PermissionsApiTest, OptionalPermissionsUpdatesBindings) {
-  ASSERT_TRUE(RunExtensionTest("permissions/optional_updates_bindings"))
+  ASSERT_TRUE(RunBackgroundActivatedExtensionTest(
+      "permissions/optional_updates_bindings"))
       << message_;
 }
 #endif  // !BUILDFLAG(IS_ANDROID)
