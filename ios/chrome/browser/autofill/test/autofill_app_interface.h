@@ -201,8 +201,14 @@ enum CreditCardSaveManagerObserverEvent : int {
 // Removes the entity with the given `uuid`.
 + (void)removeEntityWithUUID:(NSString*)uuid;
 
-// Deletes all entities modified since the given `time`.
+// Deletes all entities modified since the given `time` and waits for the
+// resulting `EntityDataManager` reload to finish.
 + (void)removeEntityModifiedSince:(NSDate*)time;
+
+// Waits until `EntityDataManager` contains a single passport entity whose
+// country matches `country`. Returns YES if the condition is met before the
+// timeout.
++ (BOOL)waitForPassportEntityWithCountry:(NSString*)country [[nodiscard]];
 
 // Saves a Passport entity with test data. Returns YES if the entity was saved.
 + (BOOL)savePassportEntity;

@@ -5,17 +5,21 @@
 #import "ios/chrome/browser/autofill/test/autofill_app_interface.h"
 
 #import <algorithm>
+#import <string>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
 #import "base/check.h"
 #import "base/containers/span.h"
 #import "base/functional/callback_helpers.h"
+#import "base/i18n/language_tag.h"
+#import "base/memory/weak_ptr.h"
 #import "base/no_destructor.h"
 #import "base/strings/sys_string_conversions.h"
 #import "base/strings/utf_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/time/time.h"
+#import "base/types/optional_ref.h"
 #import "base/uuid.h"
 #import "components/application_locale_storage/application_locale_storage.h"
 #import "components/autofill/core/browser/data_manager/addresses/address_data_manager.h"
@@ -803,6 +807,47 @@ class FakeCreditCardServer : public CreditCardSaveManager::ObserverForTest {
   }
   entityDataManager->RemoveEntityInstancesModifiedBetween(
       base::Time::FromNSDate(time), base::Time::Max());
+  base::WeakPtr<autofill::EntityDataManager> weakManager =
+      entityDataManager->GetWeakPtr();
+  CHECK(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForActionTimeout, ^bool {
+        return !weakManager || !weakManager->HasPendingQueries();
+      }));
+}
+
++ (BOOL)waitForPassportEntityWithCountry:(NSString*)country {
+  if (!country) {
+    return NO;
+  }
+  autofill::EntityDataManager* entityDataManager = [self entityDataManager];
+  if (!entityDataManager) {
+    return NO;
+  }
+
+  base::WeakPtr<autofill::EntityDataManager> weakManager =
+      entityDataManager->GetWeakPtr();
+  const std::u16string expectedCountry = base::SysNSStringToUTF16(country);
+  const autofill::AttributeType countryType(
+      autofill::AttributeTypeName::kPassportCountry);
+  const base::i18n::LanguageTag appLocale =
+      GetApplicationContext()->GetApplicationLocaleStorage()->GetTag();
+
+  return base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForActionTimeout, ^bool {
+        if (!weakManager) {
+          return false;
+        }
+        base::span<const autofill::EntityInstance> entities =
+            weakManager->GetEntityInstances();
+        if (entities.size() != 1 ||
+            entities[0].type().name() != autofill::EntityTypeName::kPassport) {
+          return false;
+        }
+        base::optional_ref<const autofill::AttributeInstance> attr =
+            entities[0].attribute(countryType);
+        return attr.has_value() &&
+               attr->GetCompleteInfo(appLocale) == expectedCountry;
+      });
 }
 
 + (BOOL)savePassportEntity {

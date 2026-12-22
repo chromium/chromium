@@ -3,6 +3,8 @@
 // found in the LICENSE file.
 
 #import "base/strings/sys_string_conversions.h"
+#import "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
+#import "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #import "components/autofill/core/browser/filling/field_filling_util.h"
 #import "components/autofill/core/common/autofill_debug_features.h"
 #import "components/autofill/core/common/autofill_features.h"
@@ -10,9 +12,11 @@
 #import "components/strings/grit/components_strings.h"
 #import "ios/chrome/browser/authentication/test/signin_earl_grey.h"
 #import "ios/chrome/browser/autofill/autofill_ai/public/autofill_ai_constants.h"
+#import "ios/chrome/browser/autofill/autofill_ai/public/autofill_ai_ui_util.h"
 #import "ios/chrome/browser/autofill/test/autofill_app_interface.h"
 #import "ios/chrome/browser/infobars/ui_bundled/banners/infobar_banner_constants.h"
 #import "ios/chrome/browser/infobars/ui_bundled/infobar_earl_grey_ui_test_util.h"
+#import "ios/chrome/browser/settings/autofill/autofill_ai/public/autofill_ai_settings_constants.h"
 #import "ios/chrome/browser/settings/autofill/autofill_ai/test/autofill_ai_settings_test_util.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/grit/ios_strings.h"
@@ -31,6 +35,11 @@ NSString* const kRedressNumber = @"1234567";
 NSString* const kPassportOwnerName = @"Pippi Långstrump";
 NSString* const kPassportNumber = @"LR1234567";
 NSString* const kPassportEntityType = @"Passport";
+NSString* const kPassportCountry = @"Sweden";
+NSString* const kPassportUpdatedCountry = @"Canada";
+
+constexpr int kNewSection = 0;
+constexpr int kOldSection = 1;
 
 NSString* PassportSuggestionAccessibilityLabel() {
   std::u16string obfuscated_number =
@@ -60,41 +69,68 @@ constexpr std::string_view kPassportOverrideParam =
 // helper processes before adding the web view to the hierarchy.
 constexpr base::TimeDelta kInitialPageLoadTimeout = base::Seconds(30);
 
+// Vertical scroll distance when searching for a field in the update sheet.
+constexpr CGFloat kUpdateSheetScrollDistance = 200;
+
 // Save button on the infobar.
-id<GREYMatcher> infoBarSaveButton() {
+id<GREYMatcher> InfoBarSaveButton() {
   return chrome_test_util::ButtonWithAccessibilityLabel(
       l10n_util::GetNSString(IDS_AUTOFILL_SAVE_ADDRESS_PROMPT_OK_BUTTON_LABEL));
 }
 
 // UITableView to show the new entity and the old entity if there is one.
-id<GREYMatcher> entitiesView() {
+id<GREYMatcher> EntitiesView() {
   return grey_accessibilityID(kAutofillAISaveEntityTableViewId);
 }
 
 // Save button on the save entity view controller.
-id<GREYMatcher> saveEntityButton() {
+id<GREYMatcher> SaveEntityButton() {
   return chrome_test_util::ButtonWithAccessibilityLabel(
       l10n_util::GetNSString(IDS_AUTOFILL_SAVE_ADDRESS_PROMPT_OK_BUTTON_LABEL));
 }
 
+// Matcher for a value within a field in the old or new section of the Update
+// Autofill AI sheet.
+id<GREYMatcher> GetCellMatcherForFieldWithValue(int section,
+                                                NSString* value,
+                                                NSString* field_label) {
+  return grey_allOf(grey_kindOfClass([UITextField class]), grey_text(value),
+                    grey_ancestor(grey_accessibilityID([NSString
+                        stringWithFormat:@"%d_%@", section, field_label])),
+                    grey_sufficientlyVisible(), nil);
+}
+
+// Verifies that a field cell in `section` with `field_label` displays `value`,
+// scrolling the entities table view down if needed on smaller screens.
+void VerifyFieldInUpdateSheet(int section,
+                              NSString* value,
+                              NSString* field_label) {
+  [[[EarlGrey selectElementWithMatcher:GetCellMatcherForFieldWithValue(
+                                           section, value, field_label)]
+         usingSearchAction:grey_scrollInDirection(kGREYDirectionDown,
+                                                  kUpdateSheetScrollDistance)
+      onElementWithMatcher:EntitiesView()]
+      assertWithMatcher:grey_sufficientlyVisible()];
+}
+
 // Taps the infobar save button.
 void TapInfoBarSaveButton() {
-  [[EarlGrey selectElementWithMatcher:infoBarSaveButton()]
+  [[EarlGrey selectElementWithMatcher:InfoBarSaveButton()]
       performAction:grey_tap()];
 }
 
 // Taps the save entity button.
 void TapSaveEntityButton() {
-  [[EarlGrey selectElementWithMatcher:saveEntityButton()]
+  [[EarlGrey selectElementWithMatcher:SaveEntityButton()]
       performAction:grey_tap()];
 }
 
 // Verifies if the view to show the entity is visible.
 void VerifyEntityVisibility(bool is_visible) {
   if (is_visible) {
-    [ChromeEarlGrey waitForUIElementToAppearWithMatcher:entitiesView()];
+    [ChromeEarlGrey waitForUIElementToAppearWithMatcher:EntitiesView()];
   } else {
-    [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:entitiesView()];
+    [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:EntitiesView()];
   }
 }
 
@@ -131,6 +167,7 @@ void VerifySaveNewEntityFlow() {
 
   if ([self isRunningTest:@selector(testSubmitRedressForm)] ||
       [self isRunningTest:@selector(testSavePassportForm)] ||
+      [self isRunningTest:@selector(testUpdatePassportForm)] ||
       isPrivatePassCapabilityTest) {
     config.features_enabled.push_back(
         autofill::features::debug::kAutofillAiForceOptIn);
@@ -203,6 +240,12 @@ void VerifySaveNewEntityFlow() {
   }
 }
 
+- (void)tearDownHelper {
+  [AutofillAppInterface
+      removeEntityModifiedSince:[NSDate dateWithTimeIntervalSince1970:0]];
+  [super tearDownHelper];
+}
+
 #pragma mark - Helper methods
 
 // Returns whether the running test is a private pass capability test.
@@ -245,6 +288,41 @@ void VerifySaveNewEntityFlow() {
   // assigned asynchronously from `kAutofillOverridePredictions`.
   GREYAssertTrue([AutofillAppInterface waitForServerPredictionsInMainFrame],
                  @"Server predictions were not applied to cached forms.");
+}
+
+// Loads the passport page, fills it using `fillButtonID`, submits it, verifies
+// the infobar banner title matches `titleID`, taps `infobarButton`, waits for
+// banner dismissal, and waits for the entity sheet and its navigation bar title
+// to appear.
+- (void)openPassportSheetWithFillButtonID:(NSString*)fillButtonID
+                          expectedTitleID:(int)titleID
+                            infobarButton:(id<GREYMatcher>)infobarButton {
+  [self loadPassportPage];
+  [ChromeEarlGrey tapWebStateElementWithID:fillButtonID];
+  [ChromeEarlGrey tapWebStateElementWithID:@"submit-button"];
+
+  [InfobarEarlGreyUI waitUntilInfobarBannerVisibleOrTimeout:YES];
+
+  NSString* expectedTitle = l10n_util::GetNSString(titleID);
+  [[EarlGrey selectElementWithMatcher:grey_text(expectedTitle)]
+      assertWithMatcher:grey_sufficientlyVisible()];
+
+  [[EarlGrey selectElementWithMatcher:infobarButton] performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:grey_accessibilityID(
+                                                 kInfobarBannerViewIdentifier)];
+
+  VerifyEntityVisibility(true);
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:grey_allOf(
+                                                       grey_text(expectedTitle),
+                                                       grey_ancestor(
+                                                           grey_kindOfClass(
+                                                               [UINavigationBar
+                                                                   class])),
+                                                       nil)];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      grey_accessibilityID(kAutofillAISaveEntitySaveButtonId)];
 }
 
 #pragma mark - Tests
@@ -316,38 +394,16 @@ void VerifySaveNewEntityFlow() {
 // Tests saving a new passport from a web form, verifying that it appears in
 // Settings and then deleting it.
 - (void)testSavePassportForm {
-  [self loadPassportPage];
+  [self
+      openPassportSheetWithFillButtonID:@"fill_passport_form"
+                        expectedTitleID:
+                            IDS_IOS_AUTOFILL_AI_SAVE_PASSPORT_ENTITY_DIALOG_TITLE
+                          infobarButton:InfoBarSaveButton()];
 
-  // Tap on fill button.
-  [ChromeEarlGrey tapWebStateElementWithID:@"fill_passport_form"];
-
-  // Tap submit button.
-  [ChromeEarlGrey tapWebStateElementWithID:@"submit-button"];
-
-  // Wait for the infobar banner to appear.
-  [InfobarEarlGreyUI waitUntilInfobarBannerVisibleOrTimeout:YES];
-
-  // Verify it is a passport infobar.
-  [[EarlGrey selectElementWithMatcher:
-                 grey_text(l10n_util::GetNSString(
-                     IDS_IOS_AUTOFILL_AI_SAVE_PASSPORT_ENTITY_DIALOG_TITLE))]
-      assertWithMatcher:grey_sufficientlyVisible()];
-
-  // Tap the infobar save button to open the detailed UI.
-  TapInfoBarSaveButton();
-
-  // Save new passport. (Wait for and tap the save button).
-  id<GREYMatcher> saveButton =
-      grey_accessibilityID(kAutofillAISaveEntitySaveButtonId);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:saveButton];
-
-  // Verify it is a passport sheet.
-  [[EarlGrey selectElementWithMatcher:
-                 grey_text(l10n_util::GetNSString(
-                     IDS_IOS_AUTOFILL_AI_SAVE_PASSPORT_ENTITY_DIALOG_TITLE))]
-      assertWithMatcher:grey_sufficientlyVisible()];
-
-  [[EarlGrey selectElementWithMatcher:saveButton] performAction:grey_tap()];
+  // Save new passport.
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kAutofillAISaveEntitySaveButtonId)]
+      performAction:grey_tap()];
 
   // Navigate to Settings -> "Autofill and passwords" -> "Identity docs".
   [AutofillAISettingsTestUtil openIdentityDocsSettings];
@@ -385,6 +441,80 @@ void VerifySaveNewEntityFlow() {
 
   // Ensure it's deleted.
   [AutofillAISettingsTestUtil entityWithLabel:kOwnerName isVisible:NO];
+}
+
+// Tests saving a new passport from a web form, updating a field, and verifying
+// the update persists in Settings.
+- (void)testUpdatePassportForm {
+  [self
+      openPassportSheetWithFillButtonID:@"fill_passport_form"
+                        expectedTitleID:
+                            IDS_IOS_AUTOFILL_AI_SAVE_PASSPORT_ENTITY_DIALOG_TITLE
+                          infobarButton:InfoBarSaveButton()];
+
+  // Save new passport and wait for the sheet to dismiss.
+  id<GREYMatcher> saveButton =
+      grey_accessibilityID(kAutofillAISaveEntitySaveButtonId);
+  [[EarlGrey selectElementWithMatcher:saveButton] performAction:grey_tap()];
+  VerifyEntityVisibility(false);
+  [ChromeEarlGrey waitForWebStateVisible];
+  GREYAssertTrue(
+      [AutofillAppInterface waitForPassportEntityWithCountry:kPassportCountry],
+      @"Timed out waiting for saved passport entity.");
+
+  // Submit the updated passport form and open the update sheet.
+  id<GREYMatcher> infoBarUpdateButton =
+      chrome_test_util::ButtonWithAccessibilityLabel(l10n_util::GetNSString(
+          IDS_AUTOFILL_UPDATE_ADDRESS_PROMPT_OK_BUTTON_LABEL));
+  [self
+      openPassportSheetWithFillButtonID:@"fill_passport_update_form"
+                        expectedTitleID:
+                            IDS_IOS_AUTOFILL_AI_UPDATE_PASSPORT_ENTITY_DIALOG_TITLE
+                          infobarButton:infoBarUpdateButton];
+
+  NSString* passportNameLabel = autofill::DisplayNameForAutofillAiAttributeType(
+      autofill::AttributeType(autofill::AttributeTypeName::kPassportName));
+  NSString* passportCountryLabel =
+      autofill::DisplayNameForAutofillAiAttributeType(autofill::AttributeType(
+          autofill::AttributeTypeName::kPassportCountry));
+  NSString* passportNumberLabel =
+      autofill::DisplayNameForAutofillAiAttributeType(autofill::AttributeType(
+          autofill::AttributeTypeName::kPassportNumber));
+
+  // Verify the name, country, and number fields in the new section first (at
+  // the top of the table), then the old section (scrolling down if needed on
+  // smaller screens).
+  VerifyFieldInUpdateSheet(kNewSection, kOwnerName, passportNameLabel);
+  VerifyFieldInUpdateSheet(kNewSection, kPassportUpdatedCountry,
+                           passportCountryLabel);
+  VerifyFieldInUpdateSheet(kNewSection, kPassportNumber, passportNumberLabel);
+
+  VerifyFieldInUpdateSheet(kOldSection, kOwnerName, passportNameLabel);
+  VerifyFieldInUpdateSheet(kOldSection, kPassportCountry, passportCountryLabel);
+  VerifyFieldInUpdateSheet(kOldSection, kPassportNumber, passportNumberLabel);
+
+  // Confirm the update and wait for the sheet to dismiss.
+  [[EarlGrey selectElementWithMatcher:saveButton] performAction:grey_tap()];
+  VerifyEntityVisibility(false);
+  [ChromeEarlGrey waitForWebStateVisible];
+
+  // Verify the updated passport persisted without creating a duplicate.
+  GREYAssertTrue([AutofillAppInterface
+                     waitForPassportEntityWithCountry:kPassportUpdatedCountry],
+                 @"Timed out waiting for updated passport entity.");
+  [AutofillAISettingsTestUtil openIdentityDocsSettings];
+  [AutofillAISettingsTestUtil entityWithLabel:kOwnerName isVisible:YES];
+  [AutofillAISettingsTestUtil tapEntityWithLabel:kOwnerName];
+  [AutofillAISettingsTestUtil entityEditViewIsVisible:YES];
+  id<GREYMatcher> editTableView =
+      grey_ancestor(grey_accessibilityID(kAutofillAIEntityEditTableViewId));
+  [[EarlGrey
+      selectElementWithMatcher:grey_allOf(grey_text(kPassportUpdatedCountry),
+                                          editTableView, nil)]
+      assertWithMatcher:grey_sufficientlyVisible()];
+  [[EarlGrey selectElementWithMatcher:grey_allOf(grey_text(kPassportCountry),
+                                                 editTableView, nil)]
+      assertWithMatcher:grey_nil()];
 }
 
 // Tests that a wallet failure shows an error dialog when attempting to fill.

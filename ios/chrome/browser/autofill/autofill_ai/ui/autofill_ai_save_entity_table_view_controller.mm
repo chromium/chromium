@@ -166,6 +166,11 @@ TableViewTextHeaderFooterView* GetHeaderView(UITableView* table_view,
              [cell setIcon:textEditItem.hideIcon
                                ? TableViewTextEditItemIconTypeNone
                                : TableViewTextEditItemIconTypeEdit];
+
+             cell.accessibilityIdentifier =
+                 [NSString stringWithFormat:@"%ld_%@", (long)indexPath.section,
+                                            textEditItem.fieldNameLabelText];
+
              return cell;
            }];
 

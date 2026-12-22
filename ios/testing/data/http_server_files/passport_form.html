@@ -25,5 +25,14 @@
       form['passportExpirationDate'].value = '2019-08-30';
     }
   </script>
+  <button type="button" onclick="FillPassportUpdateForm()" id="fill_passport_update_form">
+    Fill Update Form (Passport)
+  </button>
+  <script>
+    var FillPassportUpdateForm = function() {
+      FillPassportForm();
+      document.forms['passport_form']['passportCountryCode'].value = 'Canada';
+    }
+  </script>
 </body>
 </html>

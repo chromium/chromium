@@ -17,6 +17,7 @@ source_set("eg2_tests") {
     "//ios/chrome/browser/autofill/test:eg_test_support+eg2",
     "//ios/chrome/browser/infobars/ui_bundled:eg_test_support+eg2",
     "//ios/chrome/browser/infobars/ui_bundled/banners:public",
+    "//ios/chrome/browser/settings/autofill/autofill_ai/public",
     "//ios/chrome/browser/settings/autofill/autofill_ai/test:test_support",
     "//ios/chrome/browser/signin/model:fake_system_identity",
     "//ios/chrome/test/earl_grey:eg_test_support+eg2",
