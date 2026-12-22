@@ -6,9 +6,7 @@
 #define CHROMEOS_ASH_COMPONENTS_SYNC_WIFI_PENDING_NETWORK_CONFIGURATION_TRACKER_IMPL_H_
 
 #include "base/memory/raw_ptr.h"
-#include "base/values.h"
 #include "chromeos/ash/components/sync_wifi/pending_network_configuration_tracker.h"
-#include "components/prefs/pref_service.h"
 
 class PrefRegistrySimple;
 class PrefService;
@@ -48,7 +46,6 @@ class PendingNetworkConfigurationTrackerImpl
 
  private:
   raw_ptr<PrefService> pref_service_;
-  base::DictValue dict_;
 };
 
 }  // namespace ash::sync_wifi

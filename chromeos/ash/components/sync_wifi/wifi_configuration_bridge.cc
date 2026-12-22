@@ -5,6 +5,7 @@
 #include "chromeos/ash/components/sync_wifi/wifi_configuration_bridge.h"
 
 #include <algorithm>
+#include <map>
 #include <optional>
 
 #include "ash/constants/ash_features.h"
@@ -131,9 +132,9 @@ void WifiConfigurationBridge::OnGetAllSyncableNetworksResult(
 
   NET_LOG(EVENT) << "Merging " << local_network_list.size() << " local and "
                  << change_list.size() << " synced networks.";
-  base::flat_map<NetworkIdentifier, sync_pb::WifiConfigurationSpecifics>
+  std::map<NetworkIdentifier, sync_pb::WifiConfigurationSpecifics>
       sync_networks;
-  base::flat_map<NetworkIdentifier, sync_pb::WifiConfigurationSpecifics>
+  std::map<NetworkIdentifier, sync_pb::WifiConfigurationSpecifics>
       local_networks;
 
   // Iterate through incoming changes from sync and populate the sync_networks

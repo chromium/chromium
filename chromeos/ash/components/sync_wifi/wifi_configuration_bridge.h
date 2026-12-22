@@ -147,7 +147,7 @@ class WifiConfigurationBridge : public syncer::DataTypeSyncBridge,
   // This gets updated when changes are received from the server and after local
   // changes have been committed.  On initialization of this class, it is
   // populated with the contents of |store_|.
-  base::flat_map<std::string, sync_pb::WifiConfigurationSpecifics> entries_;
+  std::map<std::string, sync_pb::WifiConfigurationSpecifics> entries_;
 
   // Map of network |guid| to |storage_key|.  After a network is deleted, we
   // no longer have access to its metadata so this stores the necessary

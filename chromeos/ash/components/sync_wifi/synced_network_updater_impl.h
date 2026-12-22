@@ -5,6 +5,8 @@
 #ifndef CHROMEOS_ASH_COMPONENTS_SYNC_WIFI_SYNCED_NETWORK_UPDATER_IMPL_H_
 #define CHROMEOS_ASH_COMPONENTS_SYNC_WIFI_SYNCED_NETWORK_UPDATER_IMPL_H_
 
+#include <map>
+
 #include "base/memory/raw_ptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/timer/timer.h"
@@ -91,9 +93,9 @@ class SyncedNetworkUpdaterImpl
   std::vector<chromeos::network_config::mojom::NetworkStatePropertiesPtr>
       networks_;
   raw_ptr<ash::timer_factory::TimerFactory> timer_factory_;
-  base::flat_map<std::string, std::unique_ptr<base::OneShotTimer>>
+  std::map<std::string, std::unique_ptr<base::OneShotTimer>>
       change_guid_to_timer_map_;
-  base::flat_map<std::string, int> network_guid_to_updates_counter_;
+  std::map<std::string, int> network_guid_to_updates_counter_;
   raw_ptr<SyncedNetworkMetricsLogger> metrics_logger_;
 
   base::WeakPtrFactory<SyncedNetworkUpdaterImpl> weak_ptr_factory_{this};

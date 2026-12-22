@@ -5,13 +5,17 @@
 #include "chromeos/ash/components/sync_wifi/pending_network_configuration_tracker_impl.h"
 
 #include <optional>
+#include <string>
+#include <string_view>
+#include <utility>
 
 #include "base/base64url.h"
-#include "base/strings/stringprintf.h"
 #include "base/uuid.h"
+#include "base/values.h"
 #include "chromeos/ash/components/sync_wifi/network_identifier.h"
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/pref_service.h"
+#include "components/prefs/scoped_user_pref_update.h"
 
 namespace ash::sync_wifi {
 
@@ -23,18 +27,29 @@ const char kChangeGuidKey[] = "ChangeGuid";
 const char kCompletedAttemptsKey[] = "CompletedAttempts";
 const char kSpecificsKey[] = "Specifics";
 
-std::string GeneratePath(const NetworkIdentifier& id,
-                         const std::string& subkey) {
-  return base::StringPrintf("%s.%s", id.SerializeToString().c_str(),
-                            subkey.c_str());
+const base::DictValue* FindMatchingPendingUpdateDict(
+    const base::DictValue& dict,
+    std::string_view serialized_id,
+    std::string_view change_guid) {
+  const base::DictValue* pending_update = dict.FindDict(serialized_id);
+  if (!pending_update) {
+    return nullptr;
+  }
+  std::optional<std::string_view> found_id =
+      pending_update->FindStr(kChangeGuidKey);
+  if (!found_id || *found_id != change_guid) {
+    return nullptr;
+  }
+  return pending_update;
 }
 
 PendingNetworkConfigurationUpdate ConvertToPendingUpdate(
-    base::DictValue* dict,
+    const base::DictValue& dict,
     const NetworkIdentifier& id) {
-  std::string* change_guid = dict->FindString(kChangeGuidKey);
+  std::optional<std::string_view> change_guid = dict.FindStr(kChangeGuidKey);
   std::optional<sync_pb::WifiConfigurationSpecifics> specifics;
-  std::string* encoded_specifics_string = dict->FindString(kSpecificsKey);
+  std::optional<std::string_view> encoded_specifics_string =
+      dict.FindStr(kSpecificsKey);
   std::string specifics_string;
   if (encoded_specifics_string &&
       base::Base64UrlDecode(*encoded_specifics_string,
@@ -45,13 +60,13 @@ PendingNetworkConfigurationUpdate ConvertToPendingUpdate(
     data.ParseFromString(specifics_string);
     specifics = data;
   }
-  std::optional<int> completed_attempts = dict->FindInt(kCompletedAttemptsKey);
+  std::optional<int> completed_attempts = dict.FindInt(kCompletedAttemptsKey);
 
   DCHECK(change_guid);
   DCHECK(completed_attempts);
 
-  return PendingNetworkConfigurationUpdate(id, *change_guid, specifics,
-                                           completed_attempts.value());
+  return PendingNetworkConfigurationUpdate(
+      id, std::string(*change_guid), specifics, completed_attempts.value());
 }
 
 }  // namespace
@@ -64,9 +79,7 @@ void PendingNetworkConfigurationTrackerImpl::RegisterProfilePrefs(
 
 PendingNetworkConfigurationTrackerImpl::PendingNetworkConfigurationTrackerImpl(
     PrefService* pref_service)
-    : pref_service_(pref_service),
-      dict_(pref_service_->GetDict(kPendingNetworkConfigurationsPref).Clone()) {
-}
+    : pref_service_(pref_service) {}
 
 PendingNetworkConfigurationTrackerImpl::
     ~PendingNetworkConfigurationTrackerImpl() = default;
@@ -75,21 +88,23 @@ std::string PendingNetworkConfigurationTrackerImpl::TrackPendingUpdate(
     const NetworkIdentifier& id,
     const std::optional<sync_pb::WifiConfigurationSpecifics>& specifics) {
   std::string serialized_specifics;
-  if (!specifics)
-    serialized_specifics = std::string();
-  else
+  if (specifics) {
     CHECK(specifics->SerializeToString(&serialized_specifics));
+  }
 
   std::string change_guid = base::Uuid::GenerateRandomV4().AsLowercaseString();
 
-  dict_.SetByDottedPath(GeneratePath(id, kChangeGuidKey), change_guid);
+  base::DictValue pending_update;
+  pending_update.Set(kChangeGuidKey, change_guid);
   // base::Value only allows UTF8 encoded strings.
-  dict_.SetByDottedPath(
-      GeneratePath(id, kSpecificsKey),
+  pending_update.Set(
+      kSpecificsKey,
       base::Base64UrlEncode(serialized_specifics,
                             base::Base64UrlEncodePolicy::INCLUDE_PADDING));
-  dict_.SetByDottedPath(GeneratePath(id, kCompletedAttemptsKey), 0);
-  pref_service_->SetDict(kPendingNetworkConfigurationsPref, dict_.Clone());
+  pending_update.Set(kCompletedAttemptsKey, 0);
+
+  ScopedDictPrefUpdate update(pref_service_, kPendingNetworkConfigurationsPref);
+  update->Set(id.SerializeToString(), std::move(pending_update));
 
   return change_guid;
 }
@@ -97,41 +112,62 @@ std::string PendingNetworkConfigurationTrackerImpl::TrackPendingUpdate(
 void PendingNetworkConfigurationTrackerImpl::MarkComplete(
     const std::string& change_guid,
     const NetworkIdentifier& id) {
-  if (!GetPendingUpdate(change_guid, id))
+  const std::string serialized_id = id.SerializeToString();
+  if (!FindMatchingPendingUpdateDict(
+          pref_service_->GetDict(kPendingNetworkConfigurationsPref),
+          serialized_id, change_guid)) {
     return;
+  }
 
-  dict_.Remove(id.SerializeToString());
-  pref_service_->SetDict(kPendingNetworkConfigurationsPref, dict_.Clone());
+  ScopedDictPrefUpdate update(pref_service_, kPendingNetworkConfigurationsPref);
+  update->Remove(serialized_id);
 }
 
 void PendingNetworkConfigurationTrackerImpl::IncrementCompletedAttempts(
     const std::string& change_guid,
     const NetworkIdentifier& id) {
-  std::string path = GeneratePath(id, kCompletedAttemptsKey);
-  int completed_attempts = dict_.FindIntByDottedPath(path).value_or(0);
-  dict_.SetByDottedPath(path, completed_attempts + 1);
+  const std::string serialized_id = id.SerializeToString();
+  if (!FindMatchingPendingUpdateDict(
+          pref_service_->GetDict(kPendingNetworkConfigurationsPref),
+          serialized_id, change_guid)) {
+    return;
+  }
+
+  ScopedDictPrefUpdate update(pref_service_, kPendingNetworkConfigurationsPref);
+  base::DictValue* pending_update = update->FindDict(serialized_id);
+  if (!pending_update) {
+    return;
+  }
+  int completed_attempts =
+      pending_update->FindInt(kCompletedAttemptsKey).value_or(0);
+  pending_update->Set(kCompletedAttemptsKey, completed_attempts + 1);
 }
 
 std::vector<PendingNetworkConfigurationUpdate>
 PendingNetworkConfigurationTrackerImpl::GetPendingUpdates() {
+  const base::DictValue& dict =
+      pref_service_->GetDict(kPendingNetworkConfigurationsPref);
   std::vector<PendingNetworkConfigurationUpdate> list;
-  for (const auto [key, value] : dict_) {
+  list.reserve(dict.size());
+  for (const auto [key, value] : dict) {
     list.push_back(ConvertToPendingUpdate(
-        /*dict=*/&value.GetDict(),
-        NetworkIdentifier::DeserializeFromString(key)));
+        value.GetDict(), NetworkIdentifier::DeserializeFromString(key)));
   }
   return list;
 }
+
 std::optional<PendingNetworkConfigurationUpdate>
 PendingNetworkConfigurationTrackerImpl::GetPendingUpdate(
     const std::string& change_guid,
     const NetworkIdentifier& id) {
-  std::string* found_id =
-      dict_.FindStringByDottedPath(GeneratePath(id, kChangeGuidKey));
-  if (!found_id || *found_id != change_guid)
+  const base::DictValue* pending_update = FindMatchingPendingUpdateDict(
+      pref_service_->GetDict(kPendingNetworkConfigurationsPref),
+      id.SerializeToString(), change_guid);
+  if (!pending_update) {
     return std::nullopt;
+  }
 
-  return ConvertToPendingUpdate(dict_.FindDict(id.SerializeToString()), id);
+  return ConvertToPendingUpdate(*pending_update, id);
 }
 
 }  // namespace ash::sync_wifi
