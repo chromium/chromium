@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/feature_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -76,6 +77,15 @@ using blink::mojom::MediaStreamType;
 using AudioSourceErrorCode = media::AudioCapturerSource::ErrorCode;
 
 namespace {
+
+// Kill switch for crbug.com/598051360. When enabled, a disconnect of the
+// dispatcher host after the current document has started to unload abandons
+// the request and leaves the sources running. When disabled, the request fails
+// and the sources are stopped, as on any other disconnect.
+// TODO(crbug.com/598051360): Remove once the change has reached stable.
+BASE_FEATURE(kUserMediaAbandonRequestOnDisconnectAfterUnload,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
 void LogCameraCaptureCapability(CameraCaptureCapability capability) {
   base::UmaHistogramEnumeration(
       "Media.MediaDevices.GetUserMedia.CameraCaptureCapability", capability);
@@ -798,8 +808,9 @@ UserMediaProcessor::~UserMediaProcessor() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 
   // Ensure StopAllProcessing() has been called by UserMediaClient.
-  DCHECK(!current_request_info_ && !request_completed_cb_ &&
-         !local_sources_.size());
+  DCHECK(!current_request_info_ && !abandoned_request_info_ &&
+         !request_completed_cb_ && local_sources_.empty() &&
+         pending_local_sources_.empty());
 }
 
 UserMediaRequest* UserMediaProcessor::CurrentRequest() {
@@ -1844,6 +1855,7 @@ void UserMediaProcessor::Trace(Visitor* visitor) const {
   visitor->Trace(dispatcher_host_document_);
   visitor->Trace(frame_);
   visitor->Trace(current_request_info_);
+  visitor->Trace(abandoned_request_info_);
   visitor->Trace(local_sources_);
   visitor->Trace(pending_local_sources_);
 }
@@ -2392,6 +2404,14 @@ void UserMediaProcessor::DelayedGetUserMediaRequestFailed(
     MediaStreamRequestResult result,
     const String& constraint_name) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  // `ResetDispatcherHost()` can abandon a request after this task was posted
+  // for it. `StopAllProcessing()` finishes an abandoned request, so failing it
+  // here as well would reject its promise in the unloaded document, and would
+  // fail the request twice.
+  if (abandoned_request_info_ &&
+      abandoned_request_info_->request() == user_media_request) {
+    return;
+  }
   UpdateRequestResult(user_media_request, result);
   SendLogMessage(base::StringPrintf(
       "DelayedGetUserMediaRequestFailed({request_id=%d}, {result=%s})",
@@ -2561,6 +2581,13 @@ void UserMediaProcessor::DeleteUserMediaRequest(
 
 void UserMediaProcessor::StopAllProcessing() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+  // An abandoned request is finished in the same way as the current one. No
+  // other request can be the current one at this point: the callback that lets
+  // the next request start is not run when a request is abandoned.
+  if (abandoned_request_info_) {
+    CHECK(!current_request_info_);
+    current_request_info_ = abandoned_request_info_.Release();
+  }
   if (current_request_info_) {
     auto result = MediaStreamRequestResult::
         FAILED_DUE_TO_SHUTDOWN_USER_MEDIA_PROCESSOR_STOP_ALL_PROCESSING;
@@ -2591,6 +2618,14 @@ void UserMediaProcessor::StopAllProcessing() {
   while (it != local_sources_.end()) {
     StopLocalSource(*it, true);
     it = local_sources_.erase(it);
+  }
+  // Stop the sources that are still starting as well. Such a source would
+  // otherwise become a live local source when it reports that it has started,
+  // or be destroyed with its stop callback still set.
+  it = pending_local_sources_.begin();
+  while (it != pending_local_sources_.end()) {
+    StopLocalSource(*it, true);
+    it = pending_local_sources_.erase(it);
   }
 }
 
@@ -2694,6 +2729,34 @@ void UserMediaProcessor::ResetDispatcherHost() {
   SendLogMessage("ResetDispatcherHost()");
   dispatcher_host_.reset();
   dispatcher_host_document_ = nullptr;
+
+  // The browser also closes the connection when it tears down a document that
+  // has already been unloaded, for example when its page is closed. Stopping
+  // the sources or failing the request would then end tracks or reject a
+  // promise in the unloaded document, so do neither. The request is abandoned
+  // rather than left as the current request, because a source that is still
+  // starting would otherwise complete it. `request_completed_cb_` is not run,
+  // so no queued request is started. `StopAllProcessing()` cleans up when the
+  // context is destroyed.
+  //
+  // This checks the current document, not the one that made the request. A
+  // window that is reused for a new document must still have the request of
+  // the replaced document failed, although that document was unloaded.
+  //
+  // A document can also be torn down before it has started to unload: a page
+  // that is closed before its load event, a document that is navigated away
+  // from in another RenderFrameHost, and a subframe of a page that is being
+  // closed. Those cannot be told apart here from a document that stays, so
+  // their tracks end and their request fails.
+  const Document* const document = CurrentDocument();
+  if (document && document->UnloadStarted() &&
+      base::FeatureList::IsEnabled(
+          kUserMediaAbandonRequestOnDisconnectAfterUnload)) {
+    if (current_request_info_) {
+      abandoned_request_info_ = current_request_info_.Release();
+    }
+    return;
+  }
 
   // The browser has closed the devices behind the sources. Stopping a source
   // ends its tracks. A source that is still starting is stopped as well, as it

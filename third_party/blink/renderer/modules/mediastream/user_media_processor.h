@@ -98,9 +98,10 @@ class MODULES_EXPORT UserMediaProcessor
   // no action and returns false.
   bool CancelRequest(UserMediaRequest* user_media_request);
 
-  // Stops processing the current request, if any, and stops all sources
-  // currently being tracked, effectively stopping all tracks associated with
-  // those sources.
+  // Stops processing the current request, if any, finishes a request that
+  // `ResetDispatcherHost()` abandoned, and stops all sources currently being
+  // tracked, including those that are still starting, effectively stopping all
+  // tracks associated with those sources.
   void StopAllProcessing();
 
   bool HasActiveSources() const;
@@ -167,6 +168,10 @@ class MODULES_EXPORT UserMediaProcessor
 
   void SetMediaStreamDeviceObserverForTesting(
       WebMediaStreamDeviceObserver* media_stream_device_observer);
+
+  bool IsDispatcherHostBoundForTesting() const {
+    return dispatcher_host_.is_bound();
+  }
 
  private:
   FRIEND_TEST_ALL_PREFIXES(UserMediaClientTest,
@@ -304,6 +309,10 @@ class MODULES_EXPORT UserMediaProcessor
   // waiting for a reply fails, and the local sources are stopped, which ends
   // their tracks. The next request binds a new connection.
   //
+  // If the current document has started to unload, the request is abandoned
+  // and the sources are left running instead, because failing the request or
+  // ending the tracks would run script in that document.
+  //
   // The browser scopes the other end to one document. It closes the connection,
   // and the devices that were opened over it, when that document goes away.
   // This object is scoped to a window, which can outlive its initial empty
@@ -369,6 +378,12 @@ class MODULES_EXPORT UserMediaProcessor
   // UserMedia requests are processed sequentially. |current_request_info_|
   // contains the request currently being processed.
   Member<RequestInfo> current_request_info_;
+  // The request that `ResetDispatcherHost()` abandoned, if any. Nothing
+  // completes it, because it is no longer the current request. It is kept
+  // until `StopAllProcessing()` finishes it, because the resolver of its
+  // promise must not be destroyed while the promise is pending and the context
+  // is alive.
+  Member<RequestInfo> abandoned_request_info_;
   MediaDevicesDispatcherCallback media_devices_dispatcher_cb_;
   base::OnceClosure request_completed_cb_;
 
