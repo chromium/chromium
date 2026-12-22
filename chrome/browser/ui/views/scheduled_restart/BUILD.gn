@@ -63,7 +63,10 @@ if (is_win || is_mac || is_linux) {
   source_set("unit_tests") {
     testonly = true
 
-    sources = [ "scheduled_restart_bubble_controller_unittest.cc" ]
+    sources = [
+      "scheduled_restart_bubble_controller_unittest.cc",
+      "scheduled_restart_hats_unittest.cc",
+    ]
 
     deps = [
       ":scheduled_restart",
@@ -71,11 +74,13 @@ if (is_win || is_mac || is_linux) {
       "//base/test:test_support",
       "//build/config/linux/dbus:buildflags",
       "//chrome/browser",
+      "//chrome/browser/lifetime",
       "//chrome/browser/lifetime:test_support",
       "//chrome/browser/search",
       "//chrome/browser/ui/browser_window/test:test_support",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/views/relaunch_notification",
+      "//chrome/common:chrome_features",
       "//chrome/common:constants",
       "//chrome/test:test_support",
       "//chrome/test/base:testing_browser_process",

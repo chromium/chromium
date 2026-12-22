@@ -63,6 +63,63 @@ struct BrowserStats {
   bool incognito_present = false;
 };
 
+struct ParsedPendingHatsSurvey {
+  SurveyBitsData bits_data;
+  SurveyStringData string_data;
+};
+
+// Validates and parses a pending post-relaunch HaTS survey dictionary without
+// mutating `pending`. Shared by MaybeLaunchPendingHatsSurvey() and
+// HasActivePendingHatsSurvey() so schema/TTL checks cannot diverge.
+std::optional<ParsedPendingHatsSurvey> ParsePendingHatsSurvey(
+    const base::DictValue& pending) {
+  // Check emptiness before evaluating feature flags so startups with no
+  // pending survey do not activate the Scheduled Restart HaTS field trials.
+  if (pending.empty()) {
+    return std::nullopt;
+  }
+  if (!base::FeatureList::IsEnabled(features::kScheduledRestart) ||
+      !base::FeatureList::IsEnabled(
+          features::kHappinessTrackingSurveysForDesktopScheduledRestart)) {
+    return std::nullopt;
+  }
+
+  std::optional<base::Time> timestamp =
+      base::ValueToTime(pending.Find(kHatsScheduledRestartPendingTimestampKey));
+  if (!timestamp) {
+    return std::nullopt;
+  }
+  const base::TimeDelta age = base::Time::Now() - *timestamp;
+  if (age.is_negative() || age > kPendingHatsSurveyMaxAge) {
+    return std::nullopt;
+  }
+
+  const base::DictValue* string_dict =
+      pending.FindDict(kHatsScheduledRestartPendingStringDataKey);
+  if (!string_dict) {
+    return std::nullopt;
+  }
+
+  // Reconstruct string_data from the expected registered fields rather than
+  // iterating raw dictionary keys so that any schema change across a Chrome
+  // version upgrade cannot trigger a CHECK failure in HatsServiceDesktop.
+  ParsedPendingHatsSurvey parsed;
+  for (std::string_view field : kHatsScheduledRestartStringFields) {
+    std::optional<std::string_view> val = string_dict->FindStr(field);
+    if (!val) {
+      return std::nullopt;
+    }
+    parsed.string_data.emplace(field, *val);
+  }
+
+  parsed.bits_data = {
+      {kHatsScheduledRestartIncognitoPresentBit,
+       pending.FindBool(kHatsScheduledRestartPendingIncognitoKey)
+           .value_or(false)},
+  };
+  return parsed;
+}
+
 // Counts open tabs and windows across all non-OTR normal browser windows so
 // DevTools, popups, app windows, and Incognito/Guest windows do not inflate the
 // regular tab load. Also checks whether any incognito browser window is open
@@ -252,63 +309,35 @@ void MaybeLaunchPendingHatsSurvey(Profile* profile) {
     return;
   }
 
-  const base::DictValue& pending_ref =
+  const base::DictValue& pending =
       local_state->GetDict(prefs::kScheduledRestartHatsPendingSurvey);
-  if (pending_ref.empty()) {
+  if (pending.empty()) {
     return;
   }
 
-  // Clone and clear the pref immediately so the survey is attempted at most
-  // once (delivering to whichever regular profile completes session restore
-  // first).
-  base::DictValue pending = pending_ref.Clone();
+  // Parse into owned data first because clearing the pref invalidates
+  // `pending`. The pref is cleared whether or not parsing succeeds so the
+  // survey is attempted at most once (delivering to whichever regular profile
+  // completes session restore first).
+  std::optional<ParsedPendingHatsSurvey> parsed =
+      ParsePendingHatsSurvey(pending);
   local_state->ClearPref(prefs::kScheduledRestartHatsPendingSurvey);
-
-  if (!base::FeatureList::IsEnabled(
-          features::kHappinessTrackingSurveysForDesktopScheduledRestart)) {
+  if (!parsed) {
     return;
   }
-
-  std::optional<base::Time> timestamp =
-      base::ValueToTime(pending.Find(kHatsScheduledRestartPendingTimestampKey));
-  if (!timestamp) {
-    return;
-  }
-  const base::TimeDelta age = base::Time::Now() - *timestamp;
-  if (age.is_negative() || age > kPendingHatsSurveyMaxAge) {
-    return;
-  }
-
-  const base::DictValue* string_dict =
-      pending.FindDict(kHatsScheduledRestartPendingStringDataKey);
-  if (!string_dict) {
-    return;
-  }
-
-  // Reconstruct string_data from the expected registered fields rather than
-  // iterating raw dictionary keys so that any schema change across a Chrome
-  // version upgrade cannot trigger a CHECK failure in HatsServiceDesktop.
-  SurveyStringData string_data;
-  for (std::string_view field : kHatsScheduledRestartStringFields) {
-    const std::string* val = string_dict->FindString(field);
-    if (!val) {
-      return;
-    }
-    string_data.emplace(field, *val);
-  }
-
-  SurveyBitsData bits_data = {
-      {kHatsScheduledRestartIncognitoPresentBit,
-       pending.FindBool(kHatsScheduledRestartPendingIncognitoKey)
-           .value_or(false)},
-  };
 
   BrowserWindowInterface* browser = nullptr;
   if (auto* collection = ProfileBrowserCollection::GetForProfile(profile)) {
     browser = collection->GetLastActiveBrowser();
   }
 
-  LaunchHatsSurvey(profile, browser, bits_data, string_data);
+  LaunchHatsSurvey(profile, browser, parsed->bits_data, parsed->string_data);
+}
+
+bool HasActivePendingHatsSurvey(const PrefService& local_state) {
+  return ParsePendingHatsSurvey(
+             local_state.GetDict(prefs::kScheduledRestartHatsPendingSurvey))
+      .has_value();
 }
 
 }  // namespace scheduled_restart

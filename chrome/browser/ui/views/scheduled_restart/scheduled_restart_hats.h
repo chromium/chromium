@@ -12,6 +12,7 @@
 #include "chrome/browser/ui/views/scheduled_restart/scheduled_restart_bubble_view.h"
 
 class BrowserWindowInterface;
+class PrefService;
 class Profile;
 
 namespace scheduled_restart {
@@ -72,6 +73,14 @@ void MaybeLaunchHatsSurvey(
 // Consumes and launches any pending post-relaunch HaTS survey for `profile`
 // following session restoration.
 void MaybeLaunchPendingHatsSurvey(Profile* profile);
+
+// Returns true if `local_state` holds a pending post-relaunch Scheduled Restart
+// HaTS survey that MaybeLaunchPendingHatsSurvey() would still launch: both
+// features::kScheduledRestart and
+// features::kHappinessTrackingSurveysForDesktopScheduledRestart are enabled,
+// and the persisted survey is unexpired with a complete payload. Read-only:
+// does not consume or clear the pref.
+bool HasActivePendingHatsSurvey(const PrefService& local_state);
 
 }  // namespace scheduled_restart
 
