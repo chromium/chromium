@@ -1992,12 +1992,17 @@
     {
         "name": "kotlin-parcelize-runtime",
         "group": "org.jetbrains.kotlin",
-        "version": "2.5.0"
+        "version": "2.5.20-Beta1"
+    },
+    {
+        "name": "kotlin-parcelize-runtime-android",
+        "group": "org.jetbrains.kotlin",
+        "version": "2.5.20-Beta1"
     },
     {
         "name": "kotlin-stdlib",
         "group": "org.jetbrains.kotlin",
-        "version": "2.5.0"
+        "version": "2.5.20-Beta1"
     },
     {
         "name": "kotlin-stdlib-jdk7",

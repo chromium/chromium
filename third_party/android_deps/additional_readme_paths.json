@@ -112,7 +112,7 @@
     "cipd/libs/org_commonmark_commonmark_ext_gfm_tables",
     "cipd/libs/org_conscrypt_conscrypt_openjdk_uber",
     "cipd/libs/org_jetbrains_annotations",
-    "cipd/libs/org_jetbrains_kotlin_kotlin_parcelize_runtime",
+    "cipd/libs/org_jetbrains_kotlin_kotlin_parcelize_runtime_android",
     "cipd/libs/org_jetbrains_kotlin_kotlin_stdlib",
     "cipd/libs/org_jetbrains_kotlinx_atomicfu_jvm",
     "cipd/libs/org_jetbrains_kotlinx_kotlinx_coroutines_android",
