@@ -63,6 +63,9 @@ const GUEST_URL_PRESET_OPTIONS: Array<{value: GuestUrlPreset, label: string}> =
       {value: GuestUrlPreset.kProd, label: 'Prod'},
     ];
 
+const GUEST_URL_PRESET_JSON_KEYS =
+    new Set(['autopush', 'staging', 'preprod', 'prod']);
+
 function getEnumEntries<E extends Record<string, unknown>>(enumObj: E):
     Array<{name: string, value: number}> {
   return Object.entries(enumObj)
@@ -133,6 +136,10 @@ export class GlicInternalsAppElement extends CrLitElement {
       prodGuestUrlInput_: {type: String},
       guestUrlPresetError_: {type: Boolean},
       guestUrlPresetRestartDismissed_: {type: Boolean},
+      updatePresetsJsonDialogOpen_: {type: Boolean},
+      presetsJsonInput_: {type: String},
+      presetsJsonError_: {type: String},
+      copyPresetsJsonButtonText_: {type: String},
     };
   }
 
@@ -148,7 +155,12 @@ export class GlicInternalsAppElement extends CrLitElement {
   protected accessor prodGuestUrlInput_: string = '';
   protected accessor guestUrlPresetError_: boolean = false;
   private accessor guestUrlPresetRestartDismissed_: boolean = false;
+  protected accessor updatePresetsJsonDialogOpen_: boolean = false;
+  protected accessor presetsJsonInput_: string = '';
+  protected accessor presetsJsonError_: string = '';
+  protected accessor copyPresetsJsonButtonText_: string = 'Copy JSON';
   private copyResetTimeoutId_: number|null = null;
+  private copyPresetsJsonResetTimeoutId_: number|null = null;
   private eventTracker_: EventTracker = new EventTracker();
   private highlightTimeoutId_: number|null = null;
   private currentHighlightedElement_: HTMLElement|null = null;
@@ -216,6 +228,10 @@ export class GlicInternalsAppElement extends CrLitElement {
     if (this.copyResetTimeoutId_ !== null) {
       window.clearTimeout(this.copyResetTimeoutId_);
       this.copyResetTimeoutId_ = null;
+    }
+    if (this.copyPresetsJsonResetTimeoutId_ !== null) {
+      window.clearTimeout(this.copyPresetsJsonResetTimeoutId_);
+      this.copyPresetsJsonResetTimeoutId_ = null;
     }
     if (this.highlightTimeoutId_ !== null) {
       window.clearTimeout(this.highlightTimeoutId_);
@@ -765,6 +781,170 @@ export class GlicInternalsAppElement extends CrLitElement {
         autopush, staging, preprod, prod);
     await this.fetchInternalsData_();
     this.guestUrlPresetRestartDismissed_ = false;
+  }
+
+  private getCurrentPresetsJson_(): string {
+    const config = this.data_?.config;
+    return JSON.stringify(
+        {
+          autopush: config?.autopushGuestUrl ?? '',
+          staging: config?.stagingGuestUrl ?? '',
+          preprod: config?.preprodGuestUrl ?? '',
+          prod: config?.prodGuestUrl ?? '',
+        },
+        null, 2);
+  }
+
+  protected async onOpenUpdatePresetsJsonClick_() {
+    this.presetsJsonInput_ = this.getCurrentPresetsJson_();
+    this.presetsJsonError_ = '';
+    this.copyPresetsJsonButtonText_ = 'Copy JSON';
+    this.updatePresetsJsonDialogOpen_ = true;
+    await this.updateComplete;
+    const dialog = this.shadowRoot.querySelector<HTMLDialogElement>(
+        '#updatePresetsJsonDialog');
+    if (this.updatePresetsJsonDialogOpen_ && dialog && !dialog.open) {
+      dialog.showModal();
+    }
+  }
+
+  private closeUpdatePresetsJsonDialog_() {
+    const dialog = this.shadowRoot.querySelector<HTMLDialogElement>(
+        '#updatePresetsJsonDialog');
+    if (dialog?.open) {
+      dialog.close();
+    }
+    this.updatePresetsJsonDialogOpen_ = false;
+    this.presetsJsonError_ = '';
+    if (this.copyPresetsJsonResetTimeoutId_ !== null) {
+      window.clearTimeout(this.copyPresetsJsonResetTimeoutId_);
+      this.copyPresetsJsonResetTimeoutId_ = null;
+    }
+    this.copyPresetsJsonButtonText_ = 'Copy JSON';
+  }
+
+  protected onUpdatePresetsJsonDialogClose_(e: Event) {
+    if (e.target !==
+        this.shadowRoot.querySelector('#updatePresetsJsonDialog')) {
+      return;
+    }
+    this.closeUpdatePresetsJsonDialog_();
+  }
+
+  protected onCancelPresetsJsonClick_() {
+    this.closeUpdatePresetsJsonDialog_();
+  }
+
+  protected onPresetsJsonInput_(e: Event) {
+    this.presetsJsonInput_ = (e.target as HTMLTextAreaElement).value;
+    this.presetsJsonError_ = '';
+  }
+
+  protected async onCopyPresetsJsonClick_() {
+    try {
+      await navigator.clipboard.writeText(this.presetsJsonInput_);
+      if (!this.isConnected) {
+        return;
+      }
+      if (this.copyPresetsJsonResetTimeoutId_ !== null) {
+        window.clearTimeout(this.copyPresetsJsonResetTimeoutId_);
+      }
+      this.copyPresetsJsonButtonText_ = 'Copied!';
+      this.copyPresetsJsonResetTimeoutId_ = window.setTimeout(() => {
+        this.copyPresetsJsonButtonText_ = 'Copy JSON';
+        this.copyPresetsJsonResetTimeoutId_ = null;
+      }, 2000);
+    } catch (err) {
+      console.error('Failed to copy presets JSON to clipboard:', err);
+    }
+  }
+
+  protected async onApplyPresetsJsonClick_() {
+    const raw = this.presetsJsonInput_.trim();
+    let autopush = '';
+    let staging = '';
+    let preprod = '';
+    let prod = '';
+
+    if (raw !== '') {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        this.presetsJsonError_ =
+            'Invalid JSON: paste a JSON object with preset keys, or leave ' +
+            'empty to clear all presets.';
+        return;
+      }
+
+      if (parsed !== '') {
+        if (typeof parsed !== 'object' || parsed === null ||
+            Array.isArray(parsed)) {
+          this.presetsJsonError_ =
+              'JSON root must be an object (e.g. {"autopush": "https://..."})' +
+              ', or leave empty to clear all presets.';
+          return;
+        }
+
+        const entries = Object.entries(parsed as Record<string, unknown>);
+        if (entries.length > 0) {
+          const updates: Partial<Record<string, string>> = {};
+          for (const [key, value] of entries) {
+            if (!GUEST_URL_PRESET_JSON_KEYS.has(key)) {
+              this.presetsJsonError_ = `Unknown preset key "${key}". ` +
+                  'Allowed keys: autopush, staging, preprod, prod.';
+              return;
+            }
+            if (typeof value !== 'string') {
+              this.presetsJsonError_ =
+                  `Value for "${key}" must be a string (use "" to clear).`;
+              return;
+            }
+            const trimmed = value.trim();
+            if (trimmed && !this.isValidGuestUrlPreset_(trimmed)) {
+              this.presetsJsonError_ =
+                  `Invalid URL for "${key}" (must be empty or an http/https ` +
+                  'URL).';
+              return;
+            }
+            updates[key] = trimmed;
+          }
+
+          const config = this.data_?.config;
+          autopush =
+              updates['autopush'] ?? (config?.autopushGuestUrl ?? '').trim();
+          staging =
+              updates['staging'] ?? (config?.stagingGuestUrl ?? '').trim();
+          preprod =
+              updates['preprod'] ?? (config?.preprodGuestUrl ?? '').trim();
+          prod = updates['prod'] ?? (config?.prodGuestUrl ?? '').trim();
+
+          const mergedEntries: Array<[string, string]> = [
+            ['autopush', autopush],
+            ['staging', staging],
+            ['preprod', preprod],
+            ['prod', prod],
+          ];
+          for (const [key, url] of mergedEntries) {
+            if (url && !this.isValidGuestUrlPreset_(url)) {
+              this.presetsJsonError_ = `Existing "${key}" preset has an ` +
+                  `invalid URL; include "${key}" in the JSON to update or ` +
+                  'clear it (must be empty or an http/https URL).';
+              return;
+            }
+          }
+        }
+      }
+    }
+
+    this.presetsJsonError_ = '';
+    this.guestUrlPresetError_ = false;
+    await this.browserProxy_.handler.setGuestUrlPresets(
+        autopush, staging, preprod, prod);
+    await this.fetchInternalsData_();
+    this.guestUrlPresetRestartDismissed_ = false;
+    this.presetsJsonInput_ = '';
+    this.closeUpdatePresetsJsonDialog_();
   }
 
   protected onGuestUrlQueryParamsInputChange(e: Event) {

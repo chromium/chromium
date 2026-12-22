@@ -1080,11 +1080,18 @@ export function getHtml(this: GlicInternalsAppElement) {
             http/https URL)
           </div>
         ` : ''}
-        <cr-button id="saveGuestUrlPresetsButton"
-            ?disabled="${!this.supportsGuestUrlPresets_()}"
-            @click="${this.onSavePresetsClick_}">
-          Save
-        </cr-button>
+        <div class="preset-actions">
+          <cr-button id="saveGuestUrlPresetsButton"
+              ?disabled="${!this.supportsGuestUrlPresets_()}"
+              @click="${this.onSavePresetsClick_}">
+            Save
+          </cr-button>
+          <cr-button id="openUpdatePresetsJsonButton"
+              ?disabled="${!this.supportsGuestUrlPresets_()}"
+              @click="${this.onOpenUpdatePresetsJsonClick_}">
+            Update Presets (JSON)
+          </cr-button>
+        </div>
         <label for="guestUrlQueryParamsInput">
           Guest URL Query Params (e.g. param=abc&amp;foo=bar)
         </label>
@@ -1095,6 +1102,57 @@ export function getHtml(this: GlicInternalsAppElement) {
           Save Query Params
         </cr-button>
       </div>
+      ${this.updatePresetsJsonDialogOpen_ ? html`
+        <dialog id="updatePresetsJsonDialog" class="json-presets-dialog"
+            aria-labelledby="updatePresetsJsonDialogTitle"
+            @close="${this.onUpdatePresetsJsonDialogClose_}">
+          <div class="json-presets-dialog-header">
+            <div id="updatePresetsJsonDialogTitle"
+                class="json-presets-dialog-title">
+              Update Guest URL Presets (JSON)
+            </div>
+            <button id="closePresetsJsonButton" class="banner-dismiss-button"
+                type="button" aria-label="Close"
+                @click="${this.onCancelPresetsJsonClick_}">
+              &times;
+            </button>
+          </div>
+          <div class="json-presets-dialog-body">
+            <p class="json-presets-hint">
+              Edit or paste a JSON object with any subset of "autopush",
+              "staging", "preprod", and "prod". Provided keys overwrite their
+              slot (empty string clears); omitted keys stay unchanged. Leave
+              empty or enter {} to clear all four presets.
+            </p>
+            <textarea id="presetsJsonTextarea" class="json-presets-textarea"
+                rows="8" spellcheck="false" autofocus
+                aria-label="Guest URL presets JSON"
+                .value="${this.presetsJsonInput_}"
+                placeholder="Leave empty to clear all presets."
+                @input="${this.onPresetsJsonInput_}"></textarea>
+            ${this.presetsJsonError_ ? html`
+              <div id="presetsJsonErrorMsg" role="alert" class="error-msg">
+                ${this.presetsJsonError_}
+              </div>
+            ` : ''}
+          </div>
+          <div class="json-presets-button-container">
+            <cr-button id="copyPresetsJsonButton"
+                @click="${this.onCopyPresetsJsonClick_}">
+              ${this.copyPresetsJsonButtonText_}
+            </cr-button>
+            <div class="json-presets-button-spacer"></div>
+            <cr-button id="cancelPresetsJsonButton"
+                @click="${this.onCancelPresetsJsonClick_}">
+              Cancel
+            </cr-button>
+            <cr-button id="applyPresetsJsonButton" class="action-button"
+                @click="${this.onApplyPresetsJsonClick_}">
+              Apply
+            </cr-button>
+          </div>
+        </dialog>
+      ` : ''}
     ` : html`
       <h3 id="loadingMsg">Loading...</h3>
     `}

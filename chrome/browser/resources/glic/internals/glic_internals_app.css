@@ -375,6 +375,83 @@ td.property-name {
   font-size: 12px;
 }
 
+.preset-actions {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.json-presets-dialog {
+  background-color: var(--cr-fallback-color-surface);
+  border: 1px solid var(--cr-fallback-color-outline);
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  box-sizing: border-box;
+  color: var(--cr-fallback-color-on-surface);
+  max-width: 600px;
+  padding: 20px;
+  width: 90vw;
+}
+
+.json-presets-dialog::backdrop {
+  background-color: rgba(0, 0, 0, 0.5);
+}
+
+.json-presets-dialog-header {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 12px;
+}
+
+.json-presets-dialog-title {
+  font-size: 16px;
+  font-weight: 500;
+}
+
+.json-presets-dialog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.json-presets-hint {
+  color: var(--cr-secondary-text-color, #5f6368);
+  font-size: 12px;
+  margin: 0;
+}
+
+.json-presets-textarea {
+  background-color: var(--cr-fallback-color-surface);
+  border: 1px solid var(--cr-fallback-color-outline);
+  border-radius: 4px;
+  box-sizing: border-box;
+  color: var(--cr-fallback-color-on-surface);
+  font-family: monospace;
+  font-size: 12px;
+  min-height: 150px;
+  padding: 8px;
+  resize: vertical;
+  width: 100%;
+}
+
+.json-presets-textarea::placeholder {
+  color: var(--cr-secondary-text-color, #5f6368);
+  opacity: 0.85;
+}
+
+.json-presets-button-container {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.json-presets-button-spacer {
+  flex: 1;
+}
+
 .log-container {
   background-color: var(--cr-fallback-color-surface-variant);
   border: 1px solid var(--cr-fallback-color-divider, #ccc);
