@@ -43,9 +43,12 @@ class TrustedVaultAccessTokenFetcher {
       const TrustedVaultAccessTokenFetcher& other) = delete;
   virtual ~TrustedVaultAccessTokenFetcher() = default;
 
-  // Asynchronously fetches vault service access token for |account_id|. May be
-  // called from arbitrary sequence that owns |this|. |callback| will be called
-  // on the caller sequence.
+  // Asynchronously fetches vault service access token for `account_id`. May be
+  // called from arbitrary sequence that owns `this`. `callback` is guaranteed
+  // to be invoked asynchronously on the caller sequence (never synchronously
+  // during `FetchAccessToken()`). Destroying `this` does not guarantee
+  // cancelling `callback`, so callers must guard their own lifetime (e.g., via
+  // `base::WeakPtr`).
   virtual void FetchAccessToken(const CoreAccountId& account_id,
                                 TokenCallback callback) = 0;
 

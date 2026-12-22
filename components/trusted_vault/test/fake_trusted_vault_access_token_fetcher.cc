@@ -4,6 +4,12 @@
 
 #include "components/trusted_vault/test/fake_trusted_vault_access_token_fetcher.h"
 
+#include <utility>
+
+#include "base/functional/bind.h"
+#include "base/location.h"
+#include "base/task/sequenced_task_runner.h"
+
 namespace trusted_vault {
 
 FakeTrustedVaultAccessTokenFetcher::FakeTrustedVaultAccessTokenFetcher(
@@ -16,7 +22,9 @@ FakeTrustedVaultAccessTokenFetcher::~FakeTrustedVaultAccessTokenFetcher() =
 void FakeTrustedVaultAccessTokenFetcher::FetchAccessToken(
     const CoreAccountId& account_id,
     TokenCallback callback) {
-  std::move(callback).Run(access_token_info_or_error_);
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(std::move(callback), access_token_info_or_error_));
 }
 
 std::unique_ptr<TrustedVaultAccessTokenFetcher>

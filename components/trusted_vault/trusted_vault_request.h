@@ -84,8 +84,10 @@ class TrustedVaultRequest : public TrustedVaultConnection::Request {
   ~TrustedVaultRequest() override;
 
   // Attempts to fetch access token and sends the request if fetch was
-  // successful or populates error into ResultCallback otherwise. Should be
-  // called at most once.
+  // successful or populates error into `callback` otherwise. `callback` is
+  // guaranteed to be invoked asynchronously (never synchronously during
+  // `FetchAccessTokenAndSendRequest()`), and will not be invoked if `this` is
+  // destroyed first. Should be called at most once.
   void FetchAccessTokenAndSendRequest(CompletionCallback callback);
 
  private:

@@ -39,10 +39,13 @@ class TrustedVaultAccessTokenFetcherFrontend
   // Returns WeakPtr to |this|, pointer will be invalidated inside dtor.
   base::WeakPtr<TrustedVaultAccessTokenFetcherFrontend> GetWeakPtr();
 
-  // Asynchronously fetches an access token for |account_id|. If |account_id|
-  // doesn't represent current primary account, |callback| is called immediately
-  // with std::nullopt. If primary account changes before access token fetched,
-  // |callback| is called with std::nullopt.
+  // Asynchronously fetches an access token for `account_id`. `callback` is
+  // guaranteed to be invoked asynchronously on the UI thread (never
+  // synchronously during `FetchAccessToken()`). Destroying `this` does not
+  // guarantee cancelling `callback`, so callers must guard their own lifetime
+  // (e.g., via `base::WeakPtr`). If `account_id` does not represent the current
+  // primary account, or if the primary account changes before the fetch
+  // completes, `callback` is invoked with `FetchingError::kNotPrimaryAccount`.
   void FetchAccessToken(const CoreAccountId& account_id,
                         TrustedVaultAccessTokenFetcher::TokenCallback callback);
 
@@ -61,13 +64,13 @@ class TrustedVaultAccessTokenFetcherFrontend
   // calling this method.
   void StartAccessTokenFetch();
 
-  // Handles access token fetch completion. Runs |pending_requests_| with
-  // |access_token_info| on success and with std::nullopt otherwise.
+  // Handles access token fetch completion. Fulfills `pending_requests_` with
+  // `access_token_info` on success and with a `FetchingError` otherwise.
   void OnAccessTokenFetchCompleted(GoogleServiceAuthError error,
                                    signin::AccessTokenInfo access_token_info);
 
-  // Helper method to run and clear |pending_requests_|.
-  void FulfillPendingRequestsAndMaybeDestroySelf(
+  // Helper method to asynchronously fulfill and clear `pending_requests_`.
+  void FulfillPendingRequests(
       TrustedVaultAccessTokenFetcher::AccessTokenInfoOrError
           access_token_info_or_error);
 

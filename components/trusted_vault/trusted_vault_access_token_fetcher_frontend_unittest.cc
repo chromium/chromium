@@ -6,8 +6,11 @@
 
 #include <string>
 
+#include "base/run_loop.h"
+#include "base/test/gmock_callback_support.h"
 #include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
+#include "base/test/test_future.h"
 #include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/trusted_vault/trusted_vault_access_token_fetcher.h"
@@ -22,6 +25,9 @@ namespace {
 
 using testing::Eq;
 using testing::Ne;
+
+using TokenFuture = base::test::TestFuture<
+    TrustedVaultAccessTokenFetcher::AccessTokenInfoOrError>;
 
 MATCHER_P(HasExpectedToken, token, "") {
   const TrustedVaultAccessTokenFetcher::AccessTokenInfoOrError&
@@ -62,14 +68,17 @@ TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
           .GetAccountId();
   const std::string kAccessToken = "access_token";
 
-  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback;
-  frontend()->FetchAccessToken(kAccountId, token_callback.Get());
+  TokenFuture future;
+  frontend()->FetchAccessToken(kAccountId, future.GetCallback());
 
-  // Callback should be called upon fetching access token from the server.
-  EXPECT_CALL(token_callback, Run(HasExpectedToken(kAccessToken)));
+  // Callback should be posted asynchronously upon fetching access token from
+  // the server (not invoked synchronously inside
+  // `OnAccessTokenFetchCompleted()`).
   identity_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
       kAccountId, kAccessToken, base::Time::Now() + base::Hours(1));
+  EXPECT_FALSE(future.IsReady());
+
+  EXPECT_THAT(future.Get(), HasExpectedToken(kAccessToken));
 }
 
 TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
@@ -81,14 +90,17 @@ TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
           .GetAccountId();
   const std::string kAccessToken = "access_token";
 
-  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback;
-  frontend()->FetchAccessToken(kAccountId, token_callback.Get());
+  TokenFuture future;
+  frontend()->FetchAccessToken(kAccountId, future.GetCallback());
 
-  // Callback should be called upon fetching access token from the server.
-  EXPECT_CALL(token_callback, Run(HasExpectedToken(kAccessToken)));
+  // Callback should be posted asynchronously upon fetching access token from
+  // the server (not invoked synchronously inside
+  // `OnAccessTokenFetchCompleted()`).
   identity_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
       kAccountId, kAccessToken, base::Time::Now() + base::Hours(1));
+  EXPECT_FALSE(future.IsReady());
+
+  EXPECT_THAT(future.Get(), HasExpectedToken(kAccessToken));
 }
 
 TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
@@ -98,14 +110,16 @@ TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
   const CoreAccountId kSecondaryAccountId =
       identity_env()->MakeAccountAvailable("test2@gmail.com").GetAccountId();
 
-  // Fetch should be rejected immediately.
-  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback;
-  EXPECT_CALL(
-      token_callback,
-      Run(HasUnexpectedError(
-          TrustedVaultAccessTokenFetcher::FetchingError::kNotPrimaryAccount)));
-  frontend()->FetchAccessToken(kSecondaryAccountId, token_callback.Get());
+  // Fetch should be rejected asynchronously (never synchronously inside
+  // `FetchAccessToken()`).
+  TokenFuture future;
+  frontend()->FetchAccessToken(kSecondaryAccountId, future.GetCallback());
+  EXPECT_FALSE(future.IsReady());
+
+  EXPECT_THAT(
+      future.Get(),
+      HasUnexpectedError(
+          TrustedVaultAccessTokenFetcher::FetchingError::kNotPrimaryAccount));
 }
 
 TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
@@ -116,17 +130,19 @@ TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
                                         signin::ConsentLevel::kSignin)
           .GetAccountId();
 
-  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback;
-  frontend()->FetchAccessToken(kAccountId, token_callback.Get());
+  TokenFuture future;
+  frontend()->FetchAccessToken(kAccountId, future.GetCallback());
 
-  // Callback should be called upon unsuccessful token fetching attempt.
-  EXPECT_CALL(
-      token_callback,
-      Run(HasUnexpectedError(
-          TrustedVaultAccessTokenFetcher::FetchingError::kTransientAuthError)));
+  // Callback should be called asynchronously upon unsuccessful token fetching
+  // attempt.
   identity_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
       GoogleServiceAuthError::FromConnectionError(net::ERR_FAILED));
+  EXPECT_FALSE(future.IsReady());
+
+  EXPECT_THAT(
+      future.Get(),
+      HasUnexpectedError(
+          TrustedVaultAccessTokenFetcher::FetchingError::kTransientAuthError));
 }
 
 TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
@@ -137,16 +153,19 @@ TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
                                         signin::ConsentLevel::kSignin)
           .GetAccountId();
 
-  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback;
-  frontend()->FetchAccessToken(kAccountId, token_callback.Get());
+  TokenFuture future;
+  frontend()->FetchAccessToken(kAccountId, future.GetCallback());
 
-  // Callback should be called upon unsuccessful token fetching attempt.
-  EXPECT_CALL(token_callback,
-              Run(HasUnexpectedError(TrustedVaultAccessTokenFetcher::
-                                         FetchingError::kPersistentAuthError)));
+  // Callback should be called asynchronously upon unsuccessful token fetching
+  // attempt.
   identity_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
       GoogleServiceAuthError::FromUnexpectedServiceResponse("error"));
+  EXPECT_FALSE(future.IsReady());
+
+  EXPECT_THAT(
+      future.Get(),
+      HasUnexpectedError(
+          TrustedVaultAccessTokenFetcher::FetchingError::kPersistentAuthError));
 }
 
 TEST_F(TrustedVaultAccessTokenFetcherFrontendTest, ShouldAllowMultipleFetches) {
@@ -157,48 +176,72 @@ TEST_F(TrustedVaultAccessTokenFetcherFrontendTest, ShouldAllowMultipleFetches) {
           .GetAccountId();
   const std::string kAccessToken = "access_token";
 
-  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback1;
-  frontend()->FetchAccessToken(kAccountId, token_callback1.Get());
+  TokenFuture future1;
+  frontend()->FetchAccessToken(kAccountId, future1.GetCallback());
 
   // Start second fetch before the first one completes.
-  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback2;
-  frontend()->FetchAccessToken(kAccountId, token_callback2.Get());
+  TokenFuture future2;
+  frontend()->FetchAccessToken(kAccountId, future2.GetCallback());
 
-  // Both token callbacks should be called upon fetching access token from the
-  // server.
-  EXPECT_CALL(token_callback1, Run(HasExpectedToken(kAccessToken)));
-  EXPECT_CALL(token_callback2, Run(HasExpectedToken(kAccessToken)));
+  // Both token callbacks should be called asynchronously upon fetching access
+  // token from the server.
   identity_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
       kAccountId, kAccessToken, base::Time::Now() + base::Hours(1));
+  EXPECT_FALSE(future1.IsReady());
+  EXPECT_FALSE(future2.IsReady());
+  EXPECT_THAT(future1.Get(), HasExpectedToken(kAccessToken));
+  EXPECT_THAT(future2.Get(), HasExpectedToken(kAccessToken));
 }
 
-// Regression test for crbug.com/427316421.
+// Verifies that pending callbacks are delivered asynchronously on error and
+// that destroying the frontend inside the first callback neither causes UAF nor
+// prevents remaining callbacks from running (regression test for
+// crbug.com/427316421).
 TEST_F(TrustedVaultAccessTokenFetcherFrontendTest,
        ShouldHandleDestructionWhenFulfillingPendingRequests) {
   std::unique_ptr<TrustedVaultAccessTokenFetcherFrontend> frontend =
       std::make_unique<TrustedVaultAccessTokenFetcherFrontend>(
           identity_env()->identity_manager());
 
-  identity_env()->MakePrimaryAccountAvailable("test1@gmail.com",
-                                              signin::ConsentLevel::kSignin);
-  const CoreAccountId kSecondaryAccountId =
-      identity_env()->MakeAccountAvailable("test2@gmail.com").GetAccountId();
+  const CoreAccountId kAccountId =
+      identity_env()
+          ->MakePrimaryAccountAvailable("test1@gmail.com",
+                                        signin::ConsentLevel::kSignin)
+          .GetAccountId();
 
   base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
-      token_callback;
+      token_callback1;
+  base::MockCallback<TrustedVaultAccessTokenFetcher::TokenCallback>
+      token_callback2;
+  frontend->FetchAccessToken(kAccountId, token_callback1.Get());
+  frontend->FetchAccessToken(kAccountId, token_callback2.Get());
+
+  // Neither callback should be invoked synchronously inside
+  // `OnAccessTokenFetchCompleted()`.
+  EXPECT_CALL(token_callback1, Run).Times(0);
+  EXPECT_CALL(token_callback2, Run).Times(0);
+  identity_env()->WaitForAccessTokenRequestIfNecessaryAndRespondWithError(
+      GoogleServiceAuthError::FromUnexpectedServiceResponse("error"));
+  testing::Mock::VerifyAndClearExpectations(&token_callback1);
+  testing::Mock::VerifyAndClearExpectations(&token_callback2);
+
+  base::RunLoop run_loop;
   EXPECT_CALL(
-      token_callback,
+      token_callback1,
       Run(HasUnexpectedError(
-          TrustedVaultAccessTokenFetcher::FetchingError::kNotPrimaryAccount)))
+          TrustedVaultAccessTokenFetcher::FetchingError::kPersistentAuthError)))
       .WillOnce(
           [&frontend](TrustedVaultAccessTokenFetcher::AccessTokenInfoOrError) {
-            // This is actually the main part of the test: there should be no
-            // crash/UAF when the frontend is destroyed inside the callback.
+            // Destroying the frontend inside the first callback must not cause
+            // UAF or prevent remaining callbacks from running.
             frontend.reset();
           });
-  frontend->FetchAccessToken(kSecondaryAccountId, token_callback.Get());
+  EXPECT_CALL(
+      token_callback2,
+      Run(HasUnexpectedError(
+          TrustedVaultAccessTokenFetcher::FetchingError::kPersistentAuthError)))
+      .WillOnce(base::test::RunOnceClosure(run_loop.QuitClosure()));
+  run_loop.Run();
 }
 
 }  // namespace
