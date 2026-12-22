@@ -40,7 +40,7 @@ dictionary DisplayMediaStreamOptions {
         WindowAudioPreferenceEnum windowAudio;
     SurfaceSwitchingPreferenceEnum surfaceSwitching;
     MonitorTypeSurfacesEnum monitorTypeSurfaces;
-    [RuntimeEnabled=GetDisplayMediaAudioSelection] AudioSelectionPreferenceEnum audioSelection;
+    AudioSelectionPreferenceEnum audioSelection;
 };
 
 // This dictionnary is used internally to hold all members from
@@ -59,7 +59,7 @@ dictionary MediaStreamConstraints {
         WindowAudioPreferenceEnum windowAudio;
     SurfaceSwitchingPreferenceEnum surfaceSwitching;
     MonitorTypeSurfacesEnum monitorTypeSurfaces;
-    [RuntimeEnabled=GetDisplayMediaAudioSelection] AudioSelectionPreferenceEnum audioSelection;
+    AudioSelectionPreferenceEnum audioSelection;
 };
 
 dictionary AudioOutputOptions {

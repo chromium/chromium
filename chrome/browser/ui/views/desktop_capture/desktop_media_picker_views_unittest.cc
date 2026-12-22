@@ -39,7 +39,6 @@
 #include "content/public/test/browser_task_environment.h"
 #include "media/base/media_switches.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -295,8 +294,7 @@ class DesktopMediaPickerViewsTestBase
 class DesktopMediaPickerViewsTest : public DesktopMediaPickerViewsTestBase {};
 
 class DesktopMediaPickerDefaultAudioOnTest
-    : public DesktopMediaPickerViewsTestBase,
-      public ::testing::WithParamInterface<bool> {
+    : public DesktopMediaPickerViewsTestBase {
  public:
   void TearDown() override {
     DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(
@@ -309,16 +307,9 @@ class DesktopMediaPickerDefaultAudioOnTest
   }
 
  protected:
-  void InitFeatures(bool is_system_audio_capture_supported = true) {
+  void SetSystemAudioCaptureSupported(bool supported = true) {
     DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(
-        is_system_audio_capture_supported);
-
-    std::vector<base::test::FeatureRef> enabled_features, disabled_features;
-
-    (GetParam() ? enabled_features : disabled_features)
-        .push_back(blink::features::kGetDisplayMediaAudioSelection);
-
-    feature_list_.InitWithFeatures(enabled_features, disabled_features);
+        supported);
   }
 
   void CreatePickerViewsForGetDisplayMedia(bool audio_selection_preferred) {
@@ -342,20 +333,10 @@ class DesktopMediaPickerDefaultAudioOnTest
     }
     EXPECT_EQ(test_api_.IsAudioSharingApprovedByUser(), audio_toggle_on);
 
-    int expected_label_id;
-    if (base::FeatureList::IsEnabled(
-            blink::features::kGetDisplayMediaAudioSelection)) {
-      expected_label_id =
-          (type == DesktopMediaList::Type::kWebContents)
-              ? IDS_DISPLAY_MEDIA_PICKER_SHARE_TAB_AUDIO_CHECKBOX
-              : IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX;
-    } else {
-      expected_label_id =
-          (type == DesktopMediaList::Type::kWebContents)
-              ? IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_TAB_AUDIO
-              : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
-    }
-
+    const int expected_label_id =
+        (type == DesktopMediaList::Type::kWebContents)
+            ? IDS_DISPLAY_MEDIA_PICKER_SHARE_TAB_AUDIO_CHECKBOX
+            : IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX;
     EXPECT_EQ(test_api_.GetAudioLabelText(),
               l10n_util::GetStringUTF16(expected_label_id));
     EXPECT_FALSE(test_api_.IsAudioRecommendationVisible());
@@ -394,14 +375,11 @@ class DesktopMediaPickerDefaultAudioOnTest
               l10n_util::GetStringUTF16(IDS_DESKTOP_MEDIA_PICKER_SHARE));
     EXPECT_TRUE(test_api_.IsOkButtonEnabled());
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-TEST_P(DesktopMediaPickerDefaultAudioOnTest,
+TEST_F(DesktopMediaPickerDefaultAudioOnTest,
        DefaultAudioStateWithoutAudioSelection) {
-  InitFeatures();
+  SetSystemAudioCaptureSupported();
 
   CreatePickerViewsForGetDisplayMedia(/*audio_selection_preferred=*/false);
 
@@ -415,38 +393,33 @@ TEST_P(DesktopMediaPickerDefaultAudioOnTest,
                              /*audio_toggle_on=*/true);
 }
 
-TEST_P(DesktopMediaPickerDefaultAudioOnTest,
+TEST_F(DesktopMediaPickerDefaultAudioOnTest,
        DefaultAudioStateWithAudioSelectionPreferred) {
-  const bool audio_toggle_on = GetParam();
-  InitFeatures();
+  SetSystemAudioCaptureSupported();
 
   CreatePickerViewsForGetDisplayMedia(/*audio_selection_preferred=*/true);
 
-  VerifySourceTypeAudioState(DesktopMediaList::Type::kScreen, audio_toggle_on);
-  VerifySourceTypeAudioState(DesktopMediaList::Type::kWindow, audio_toggle_on);
+  VerifySourceTypeAudioState(DesktopMediaList::Type::kScreen,
+                             /*audio_toggle_on=*/true);
+  VerifySourceTypeAudioState(DesktopMediaList::Type::kWindow,
+                             /*audio_toggle_on=*/true);
   VerifySourceTypeAudioState(DesktopMediaList::Type::kWebContents,
                              /*audio_toggle_on=*/true);
 
-  if (audio_toggle_on) {
-    VerifyAudioShareToggledState(DesktopMediaList::Type::kScreen);
-    VerifyAudioShareToggledState(DesktopMediaList::Type::kWindow);
-    VerifyAudioShareToggledState(DesktopMediaList::Type::kWebContents);
-  }
+  VerifyAudioShareToggledState(DesktopMediaList::Type::kScreen);
+  VerifyAudioShareToggledState(DesktopMediaList::Type::kWindow);
+  VerifyAudioShareToggledState(DesktopMediaList::Type::kWebContents);
 }
 
-TEST_P(DesktopMediaPickerDefaultAudioOnTest,
+TEST_F(DesktopMediaPickerDefaultAudioOnTest,
        LabelHintShownWhenAudioNotSupported) {
-  const bool audio_toggle_on = GetParam();
-  InitFeatures(/*is_system_audio_capture_supported=*/false);
+  SetSystemAudioCaptureSupported(false);
 
   CreatePickerViewsForGetDisplayMedia(/*audio_selection_preferred=*/true);
 
-  VerifySourceTypeAudioState(DesktopMediaList::Type::kScreen, audio_toggle_on);
+  VerifySourceTypeAudioState(DesktopMediaList::Type::kScreen,
+                             /*audio_toggle_on=*/false);
 }
-
-INSTANTIATE_TEST_SUITE_P(All,
-                         DesktopMediaPickerDefaultAudioOnTest,
-                         /*system_audio_on_by_default=*/testing::Bool());
 
 namespace {
 
@@ -471,12 +444,8 @@ class DesktopMediaPickerSystemAudioLabelTest
   void MaybeCreatePickerViews() override {}
 
  protected:
-  void VerifyLabel(bool audio_selection_enabled,
-                   DesktopMediaPicker::Params::RequestSource request_source,
+  void VerifyLabel(DesktopMediaPicker::Params::RequestSource request_source,
                    int expected_label_id) {
-    feature_list_.InitWithFeatureState(
-        blink::features::kGetDisplayMediaAudioSelection,
-        audio_selection_enabled);
     DesktopMediaPickerController::SetSystemAudioCaptureSupportedForTesting(
         true);
     const SystemAudioLabelTestCase& test_case = GetParam();
@@ -495,29 +464,17 @@ class DesktopMediaPickerSystemAudioLabelTest
     test_api_.SelectTabForSourceType(DesktopMediaList::Type::kWindow);
     EXPECT_EQ(test_api_.GetAudioLabelText(), expected);
   }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-TEST_P(DesktopMediaPickerSystemAudioLabelTest, FeatureOff) {
-  VerifyLabel(/*audio_selection_enabled=*/false,
-              DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia,
-              GetParam().expected_legacy_label_id);
-}
-
-TEST_P(DesktopMediaPickerSystemAudioLabelTest, FeatureOn) {
-  VerifyLabel(/*audio_selection_enabled=*/true,
-              DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia,
+TEST_P(DesktopMediaPickerSystemAudioLabelTest, GetDisplayMedia) {
+  VerifyLabel(DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia,
               GetParam().expected_audio_selection_label_id);
 }
 
 // Non-getDisplayMedia callers (e.g. `chrome.desktopCapture`, which also sets
-// `suppress_local_audio_playback`) keep legacy labels even when the feature is
-// enabled.
-TEST_P(DesktopMediaPickerSystemAudioLabelTest, ExtensionAlwaysUsesLegacyLabel) {
-  VerifyLabel(/*audio_selection_enabled=*/true,
-              DesktopMediaPicker::Params::RequestSource::kExtension,
+// `suppress_local_audio_playback`) keep the legacy labels.
+TEST_P(DesktopMediaPickerSystemAudioLabelTest, ExtensionUsesLegacyLabel) {
+  VerifyLabel(DesktopMediaPicker::Params::RequestSource::kExtension,
               GetParam().expected_legacy_label_id);
 }
 
@@ -2121,13 +2078,7 @@ class DelegatedSourceListAudioTest : public views::DelegatedSourceListTest {
     }
   }
 
-  void SetupAudioSelectionTest(bool audio_selection_preferred,
-                               bool enable_feature = true) {
-    std::vector<base::test::FeatureRef> enabled_features, disabled_features;
-    (enable_feature ? enabled_features : disabled_features)
-        .push_back(blink::features::kGetDisplayMediaAudioSelection);
-    feature_list_.InitWithFeatures(enabled_features, disabled_features);
-
+  void SetupAudioSelectionTest(bool audio_selection_preferred) {
     CreatePickerViews(
         /*request_audio=*/true, /*screen_exclude_system_audio=*/false,
         blink::mojom::WindowAudioPreference::kSystem,
@@ -2135,47 +2086,34 @@ class DelegatedSourceListAudioTest : public views::DelegatedSourceListTest {
         DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia,
         audio_selection_preferred);
   }
-
- protected:
-  base::test::ScopedFeatureList feature_list_;
 };
 
-TEST_F(DelegatedSourceListAudioTest, AudioLabelsWithFeatureDisabled) {
-  SetupAudioSelectionTest(/*audio_selection_preferred=*/false,
-                          /*enable_feature=*/false);
+// Non-getDisplayMedia callers keep static delegated button text when audio is
+// toggled.
+TEST_F(DelegatedSourceListAudioTest, ExtensionUsesStaticButtonText) {
+  CreatePickerViews(
+      /*request_audio=*/true, /*screen_exclude_system_audio=*/false,
+      blink::mojom::WindowAudioPreference::kSystem,
+      blink::mojom::PreferredDisplaySurface::NO_PREFERENCE,
+      DesktopMediaPicker::Params::RequestSource::kExtension,
+      /*audio_selection_preferred=*/false);
 
-  // Screen delegated button text when feature is disabled
   if (test_api_.AudioSupported(DesktopMediaList::Type::kScreen)) {
     test_api_.SelectTabForSourceType(DesktopMediaList::Type::kScreen);
     EXPECT_FALSE(test_api_.IsAudioSharingApprovedByUser());
-    EXPECT_EQ(
-        test_api_.GetDelegatedButtonText(),
-        l10n_util::GetStringUTF16(
-            IDS_DESKTOP_MEDIA_PICKER_DELEGATED_SOURCE_LIST_SCREEN_BUTTON));
-
     test_api_.SetAudioSharingApprovedByUser(true);
     EXPECT_TRUE(test_api_.IsAudioSharingApprovedByUser());
-    // Since the feature is disabled, the button label is not updated
-    // dynamically.
     EXPECT_EQ(
         test_api_.GetDelegatedButtonText(),
         l10n_util::GetStringUTF16(
             IDS_DESKTOP_MEDIA_PICKER_DELEGATED_SOURCE_LIST_SCREEN_BUTTON));
   }
 
-  // Window delegated button text when feature is disabled
   if (test_api_.AudioSupported(DesktopMediaList::Type::kWindow)) {
     test_api_.SelectTabForSourceType(DesktopMediaList::Type::kWindow);
     EXPECT_FALSE(test_api_.IsAudioSharingApprovedByUser());
-    EXPECT_EQ(
-        test_api_.GetDelegatedButtonText(),
-        l10n_util::GetStringUTF16(
-            IDS_DESKTOP_MEDIA_PICKER_DELEGATED_SOURCE_LIST_WINDOW_BUTTON));
-
     test_api_.SetAudioSharingApprovedByUser(true);
     EXPECT_TRUE(test_api_.IsAudioSharingApprovedByUser());
-    // Since the feature is disabled, the button label is not updated
-    // dynamically.
     EXPECT_EQ(
         test_api_.GetDelegatedButtonText(),
         l10n_util::GetStringUTF16(

@@ -48,7 +48,6 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "media/base/media_switches.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
@@ -401,13 +400,6 @@ bool DesktopMediaPickerDialogView::AudioSupported(
   NOTREACHED();
 }
 
-bool DesktopMediaPickerDialogView::IsAudioSelectionFeatureEnabled() const {
-  return base::FeatureList::IsEnabled(
-             blink::features::kGetDisplayMediaAudioSelection) &&
-         request_source_ ==
-             DesktopMediaPicker::Params::RequestSource::kGetDisplayMedia;
-}
-
 bool DesktopMediaPickerDialogView::AudioRequestedForType(
     DesktopMediaList::Type type) const {
   // TODO(crbug.com/397167331): Instead of special-casing kScreen, iterate
@@ -537,7 +529,7 @@ DesktopMediaPickerDialogView::DesktopMediaPickerDialogView(
   const bool system_audio_capture_default_checked =
       base::CommandLine::ForCurrentProcess()->HasSwitch(
           switches::kSystemAudioCaptureDefaultChecked) ||
-      (IsAudioSelectionFeatureEnabled() && params.audio_selection_preferred);
+      params.audio_selection_preferred;
 
   for (auto& source_list : source_lists) {
     switch (source_list->GetMediaListType()) {
@@ -807,7 +799,7 @@ void DesktopMediaPickerDialogView::ConfigureUIForNewPane(int index) {
 
   if (category.pane->AudioOffered()) {
     category.pane->SetAudioSharingApprovedByUser(category.audio_checked);
-    if (IsAudioSelectionFeatureEnabled()) {
+    if (request_source_ == RequestSource::kGetDisplayMedia) {
       category.controller->OnAudioShareToggled(category.audio_checked);
     }
   }
@@ -876,16 +868,18 @@ int DesktopMediaPickerDialogView::GetLabelForShareSystemAudioToggle() const {
     return IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_ALL_AUDIO_OUTPUT;
   }
 #endif
-  const bool audio_selection = IsAudioSelectionFeatureEnabled();
+  const bool is_get_display_media =
+      request_source_ == RequestSource::kGetDisplayMedia;
   if (suppress_local_audio_playback_) {
-    return audio_selection
+    return is_get_display_media
                ? IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_WITH_MUTE_WARNING_CHECKBOX
                : IDS_DESKTOP_MEDIA_PICKER_AUDIO_SHARE_SCREEN_WITH_MUTE_WARNING;
   }
   // Default string: `suppress_local_audio_playback_` is false, and
   // `restrict_own_audio_` is either false or not on Windows.
-  return audio_selection ? IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX
-                         : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
+  return is_get_display_media
+             ? IDS_DISPLAY_MEDIA_PICKER_SHARE_SYSTEM_AUDIO_CHECKBOX
+             : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_SYSTEM_AUDIO;
 }
 
 int DesktopMediaPickerDialogView::GetLabelForWindowPaneAudioToggle() const {
@@ -922,7 +916,7 @@ std::u16string DesktopMediaPickerDialogView::GetLabelForAudioToggle(
       return l10n_util::GetStringUTF16(GetLabelForWindowPaneAudioToggle());
     case DesktopMediaList::Type::kWebContents:
       return l10n_util::GetStringUTF16(
-          IsAudioSelectionFeatureEnabled()
+          (request_source_ == RequestSource::kGetDisplayMedia)
               ? IDS_DISPLAY_MEDIA_PICKER_SHARE_TAB_AUDIO_CHECKBOX
               : IDS_DESKTOP_MEDIA_PICKER_ALSO_SHARE_TAB_AUDIO);
     case DesktopMediaList::Type::kNone:
@@ -954,7 +948,7 @@ std::unique_ptr<views::View> DesktopMediaPickerDialogView::SetupPane(
   }
 #endif
 
-  if (IsAudioSelectionFeatureEnabled()) {
+  if (request_source_ == RequestSource::kGetDisplayMedia) {
     if (trigger_audio_permission_check.is_null()) {
       trigger_audio_permission_check = base::BindRepeating(
           &DesktopMediaPickerDialogView::OnAudioShareToggled,
@@ -976,12 +970,12 @@ std::unique_ptr<views::View> DesktopMediaPickerDialogView::SetupPane(
 
   const bool show_audio_toggle = audio_requested_ && !force_audio_on_;
   const bool show_audio_recommendation =
-      show_audio_toggle && IsAudioSelectionFeatureEnabled() &&
-      audio_selection_preferred_ && audio_offered;
+      show_audio_toggle && audio_selection_preferred_ && audio_offered;
 
   const AudioSharingToggleStyle style_audio_toggle =
-      IsAudioSelectionFeatureEnabled() ? AudioSharingToggleStyle::kBoxed
-                                       : AudioSharingToggleStyle::kDefault;
+      (request_source_ == RequestSource::kGetDisplayMedia)
+          ? AudioSharingToggleStyle::kBoxed
+          : AudioSharingToggleStyle::kDefault;
 
   auto share_audio_view =
       show_audio_toggle
@@ -1041,7 +1035,7 @@ bool DesktopMediaPickerDialogView::IsAudioSharingApprovedByUser() const {
 }
 
 void DesktopMediaPickerDialogView::UpdateOkButtonLabel() {
-  if (!IsAudioSelectionFeatureEnabled()) {
+  if (request_source_ != RequestSource::kGetDisplayMedia) {
     return;
   }
   bool audio_shared = IsAudioSharingApprovedByUser();
@@ -1064,13 +1058,10 @@ void DesktopMediaPickerDialogView::OnAudioShareToggled() {
   }
 
   bool approved = category.pane->IsAudioSharingApprovedByUser();
-  bool show_recommendation = IsAudioSelectionFeatureEnabled() &&
-                             audio_selection_preferred_ &&
-                             category.audio_offered && !approved;
+  bool show_recommendation =
+      audio_selection_preferred_ && category.audio_offered && !approved;
   category.pane->SetAudioRecommendationVisible(show_recommendation);
-  if (IsAudioSelectionFeatureEnabled()) {
-    category.controller->OnAudioShareToggled(approved);
-  }
+  category.controller->OnAudioShareToggled(approved);
 }
 
 void DesktopMediaPickerDialogView::RecordSourceCountsUma() {

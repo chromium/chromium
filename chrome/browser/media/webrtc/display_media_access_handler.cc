@@ -8,7 +8,6 @@
 #include <utility>
 #include <vector>
 
-#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
@@ -37,7 +36,6 @@
 #include "content/public/common/bindings_policy.h"
 #include "content/public/common/url_constants.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
-#include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/mojom/mediastream/media_stream.mojom.h"
 #include "url/origin.h"
 
@@ -582,8 +580,6 @@ void DisplayMediaAccessHandler::ProcessQueuedPickerRequest(
   picker_params.preferred_display_surface =
       pending_request.request.preferred_display_surface;
   picker_params.audio_selection_preferred =
-      base::FeatureList::IsEnabled(
-          blink::features::kGetDisplayMediaAudioSelection) &&
       pending_request.request.audio_selection_preferred;
 #if BUILDFLAG(IS_ANDROID)
   picker_params.capture_this_tab =

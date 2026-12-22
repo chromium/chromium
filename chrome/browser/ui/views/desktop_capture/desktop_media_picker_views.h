@@ -110,10 +110,6 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
   // Whether audio-capture is supported for display surfaces of type `type`.
   bool AudioSupported(DesktopMediaList::Type type) const;
 
-  // Returns true if the GetDisplayMediaAudioSelection feature is enabled and
-  // the request source is getDisplayMedia.
-  bool IsAudioSelectionFeatureEnabled() const;
-
   // Whether audio-capture is requested for display surfaces of type `type`.
   //
   // While getDisplayMedia({audio: true}) would normally ask for audio for
@@ -191,7 +187,7 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
 
   // Updates the OK (Share) button label based on whether audio sharing is
   // currently approved by the user (e.g. "Share" vs "Share with Audio").
-  // Only applies if GetDisplayMediaAudioSelection feature is enabled.
+  // Only applies to getDisplayMedia requests.
   void UpdateOkButtonLabel();
 
 #if BUILDFLAG(IS_MAC)
@@ -210,6 +206,9 @@ class DesktopMediaPickerDialogView : public views::DialogDelegateView,
   const raw_ptr<content::WebContents, AcrossTasksDanglingUntriaged>
       web_contents_;
   const DesktopMediaPicker::Params::RequestSource request_source_;
+  // True if getDisplayMedia() was called with `audioSelection: "preferred"`.
+  // If so, the system audio toggle defaults to on, and the picker recommends
+  // sharing audio while the toggle is off.
   const bool audio_selection_preferred_;
   const bool audio_requested_;
   const bool force_audio_on_;
