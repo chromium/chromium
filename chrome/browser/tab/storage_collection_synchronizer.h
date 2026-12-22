@@ -5,6 +5,8 @@
 #ifndef CHROME_BROWSER_TAB_STORAGE_COLLECTION_SYNCHRONIZER_H_
 #define CHROME_BROWSER_TAB_STORAGE_COLLECTION_SYNCHRONIZER_H_
 
+#include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <vector>
 
@@ -45,7 +47,10 @@ class StorageCollectionSynchronizer {
       const StorageCollectionSynchronizer&) = delete;
 
   // Saves an authoritative structural snapshot of the collection tree.
-  // Coalesces rapid mutations via a 0ms PostTask.
+  // Coalesces rapid mutations via a 0ms PostTask. `callback` is invoked only
+  // when the snapshot is successfully committed to storage; it is dropped on
+  // write failure, missing observer, `CancelRestore()`, synchronizer
+  // destruction, or service destruction.
   void SaveStructureSnapshot(bool clear_unused_nodes,
                              base::OnceClosure callback = base::NullCallback());
 
@@ -65,6 +70,10 @@ class StorageCollectionSynchronizer {
   void FlushPendingStructureSnapshot();
 
  private:
+  void OnSnapshotWriteComplete(uint64_t snapshot_id,
+                               std::vector<base::OnceClosure> callbacks,
+                               bool success);
+
   raw_ptr<TabStripCollection> collection_;
   raw_ptr<TabStateStorageService> service_;
   NodeHashCache hash_cache_;
@@ -73,6 +82,9 @@ class StorageCollectionSynchronizer {
   bool is_snapshot_scheduled_ = false;
   bool pending_clear_unused_nodes_ = false;
   std::vector<base::OnceClosure> pending_callbacks_;
+  size_t in_flight_snapshots_ = 0;
+  // Monotonic 1-based IDs for flushed snapshots; 0 means none yet.
+  uint64_t latest_snapshot_id_ = 0;
   base::WeakPtrFactory<StorageCollectionSynchronizer> weak_ptr_factory_{this};
 };
 

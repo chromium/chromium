@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -50,6 +52,14 @@ StorageId GetOrCreateStorageId(
   StorageId storage_id = StorageId::Create();
   handle_map[handle_id] = storage_id;
   return storage_id;
+}
+
+void RunCompletionCallbacks(
+    std::vector<base::OnceCallback<void(bool)>> callbacks,
+    bool success) {
+  for (auto& callback : callbacks) {
+    std::move(callback).Run(success);
+  }
 }
 
 }  // namespace
@@ -157,6 +167,14 @@ ScopedBatch& ScopedBatch::operator=(ScopedBatch&& other) {
 void ScopedBatch::AddCallback(base::OnceClosure callback) {
   if (service_ && service_->open_batches_) {
     service_->open_batches_->builder.AddCallback(std::move(callback));
+  }
+}
+
+void ScopedBatch::AddCompletionCallback(
+    base::OnceCallback<void(bool)> callback) {
+  if (service_ && service_->open_batches_ && !callback.is_null()) {
+    service_->open_batches_->completion_callbacks.push_back(
+        std::move(callback));
   }
 }
 
@@ -273,7 +291,12 @@ void TabStateStorageService::CommitCurrentBatch() {
 
   std::vector<base::OnceClosure> pending_idle_callbacks =
       std::move(open_batches_->pending_idle_callbacks);
-  tab_backend_.Update(open_batches_->builder.Build());
+  base::OnceCallback<void(bool)> on_write;
+  if (!open_batches_->completion_callbacks.empty()) {
+    on_write = base::BindOnce(&RunCompletionCallbacks,
+                              std::move(open_batches_->completion_callbacks));
+  }
+  tab_backend_.Update(open_batches_->builder.Build(), std::move(on_write));
   open_batches_.reset();
   for (base::OnceClosure& callback : pending_idle_callbacks) {
     tab_backend_.WaitForAllPendingOperations(std::move(callback));
@@ -286,7 +309,7 @@ void TabStateStorageService::ApplyUpdate(UpdateOperation operation) {
   } else {
     TabStateStorageUpdaterBuilder builder(*this, packager_.get());
     operation(builder);
-    tab_backend_.Update(builder.Build());
+    tab_backend_.Update(builder.Build(), base::NullCallback());
   }
 }
 

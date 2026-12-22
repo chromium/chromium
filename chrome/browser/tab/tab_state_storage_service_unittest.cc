@@ -14,6 +14,7 @@
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
@@ -238,6 +239,48 @@ LoadedWindowNodes LoadAllNodes(TabStateStorageService& service,
   return result;
 }
 
+void FlushServiceOperations(TabStateStorageService& service) {
+  base::RunLoop loop;
+  service.WaitForAllPendingOperations(loop.QuitClosure());
+  loop.Run();
+}
+
+std::unique_ptr<TabStateStorageService> CreateInitializedOtrService(
+    base::ScopedTempDir& temp_dir) {
+  if (!temp_dir.CreateUniqueTempDir()) {
+    ADD_FAILURE() << "Failed to create temporary directory.";
+    return nullptr;
+  }
+  auto packager = std::make_unique<TestTabStoragePackager>();
+  packager->set_is_off_the_record(true);
+  auto service = std::make_unique<TabStateStorageService>(
+      temp_dir.GetPath(), /*support_off_the_record_data=*/true,
+      std::move(packager), CreateTestTrackerFactory());
+  FlushServiceOperations(*service);
+  return service;
+}
+
+std::unique_ptr<StorageCollectionSynchronizer> CreateObservedSynchronizer(
+    TabStripCollection& tab_strip,
+    TabStateStorageService& service) {
+  auto synchronizer =
+      std::make_unique<StorageCollectionSynchronizer>(&tab_strip, &service);
+  synchronizer->SetCollectionObserver(
+      std::make_unique<CollectionStorageObserver>(&tab_strip, &service));
+  return synchronizer;
+}
+
+void FlushStructureSnapshot(StorageCollectionSynchronizer& synchronizer,
+                            bool* callback_executed = nullptr) {
+  synchronizer.SaveStructureSnapshot(
+      /*clear_unused_nodes=*/true,
+      callback_executed
+          ? base::BindOnce([](bool* executed) { *executed = true; },
+                           callback_executed)
+          : base::NullCallback());
+  synchronizer.FlushPendingStructureSnapshot();
+}
+
 class TabStateStorageServiceTest : public ::testing::Test {
  public:
   TabStateStorageServiceTest() = default;
@@ -257,11 +300,7 @@ class TabStateStorageServiceTest : public ::testing::Test {
   TabStateStorageService* service() { return service_.get(); }
   TestTabStoragePackager* packager() { return packager_; }
 
-  void FlushOperations() {
-    base::RunLoop run_loop;
-    service_->WaitForAllPendingOperations(run_loop.QuitClosure());
-    run_loop.Run();
-  }
+  void FlushOperations() { FlushServiceOperations(*service_); }
 
   void DestroyService() {
     packager_ = nullptr;
@@ -329,8 +368,12 @@ TEST_F(TabStateStorageServiceTest, ScopedBatchOutlivesService_DoesNotCrash) {
   bool callback_executed = false;
   batch.AddCallback(base::BindOnce([](bool* executed) { *executed = true; },
                                    &callback_executed));
+  bool completion_executed = false;
+  batch.AddCompletionCallback(base::BindOnce(
+      [](bool* executed, bool) { *executed = true; }, &completion_executed));
   batch = TabStateStorageService::ScopedBatch();
   EXPECT_FALSE(callback_executed);
+  EXPECT_FALSE(completion_executed);
 }
 
 // Tests that move-assigning, move-constructing, and self-moving ScopedBatches
@@ -645,6 +688,16 @@ TEST_F(TabStateStorageServiceTest,
   FlushOperations();
   EXPECT_TRUE(batched_callback_executed);
   EXPECT_EQ(1, packager()->package_tab_strip_count());
+
+  // Verify a subsequent snapshot with unused-node clearing disabled preserves
+  // `hash_cache_` once the prior snapshot has finished.
+  StorageId synthetic_id = StorageId::Create();
+  synchronizer.hash_cache().SetNodeHashes(synthetic_id, NodeHashes{123u, 456u});
+  synchronizer.SaveStructureSnapshot(/*clear_unused_nodes=*/false);
+  synchronizer.FlushPendingStructureSnapshot();
+  EXPECT_TRUE(synchronizer.hash_cache().HasNode(synthetic_id));
+  FlushOperations();
+  EXPECT_TRUE(synchronizer.hash_cache().HasNode(synthetic_id));
 }
 
 TEST_F(TabStateStorageServiceTest, LoadAllNodes_RunsBackgroundTransform) {
@@ -1784,6 +1837,442 @@ TEST_F(TabStateStorageServiceTest,
       UnitType::kSaveChildren, 1);
   histogram_tester.ExpectTotalCount(
       "Tabs.TabStateStore.OperationsLostOnDestroy.UnitType", 4);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       ScopedBatch_AddCompletionCallback_LifecycleAndNullCallback) {
+  std::optional<bool> nested_result;
+  {
+    TabStateStorageService::ScopedBatch outer = service()->CreateScopedBatch();
+    outer.AddCompletionCallback(base::NullCallback());
+    {
+      TabStateStorageService::ScopedBatch inner =
+          service()->CreateScopedBatch();
+      inner.AddCompletionCallback(base::BindLambdaForTesting(
+          [&](bool success) { nested_result = success; }));
+    }
+    task_environment_.RunUntilIdle();
+    EXPECT_FALSE(nested_result.has_value());
+  }
+  FlushOperations();
+  EXPECT_EQ(nested_result, std::optional<bool>(true));
+}
+
+TEST_F(
+    TabStateStorageServiceTest,
+    ScopedBatch_ServiceDestroyedWhileUpdateInFlight_DropsCompletionCallback) {
+  TabStripCollection collection;
+  bool callback_executed = false;
+  {
+    TabStateStorageService::ScopedBatch batch = service()->CreateScopedBatch();
+    service()->Save(&collection);
+    batch.AddCompletionCallback(
+        base::BindLambdaForTesting([&](bool) { callback_executed = true; }));
+  }
+  DestroyService();
+  task_environment_.RunUntilIdle();
+  EXPECT_FALSE(callback_executed);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       SaveStructureSnapshot_FailedDbInitialize_SkipsCallbackAndClearsCache) {
+  // Create a file at "Tabs" so creating the TabDB directory fails.
+  base::ScopedTempDir blocking_dir;
+  ASSERT_TRUE(blocking_dir.CreateUniqueTempDir());
+  ASSERT_TRUE(
+      base::WriteFile(blocking_dir.GetPath().Append(FILE_PATH_LITERAL("Tabs")),
+                      "blocking file"));
+
+  TabStateStorageService failing_service(
+      blocking_dir.GetPath(), /*support_off_the_record_data=*/false,
+      std::make_unique<TestTabStoragePackager>(), CreateTestTrackerFactory());
+
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, failing_service);
+
+  // Flushing populates `hash_cache_` synchronously before the DB write runs.
+  bool callback_executed = false;
+  {
+    TabStateStorageService::ScopedBatch batch =
+        failing_service.CreateScopedBatch();
+    FlushStructureSnapshot(*synchronizer, &callback_executed);
+    EXPECT_FALSE(callback_executed);
+  }
+  EXPECT_FALSE(synchronizer->hash_cache().empty());
+
+  // Once the failed DB write replies, drop the callback and clear the cache.
+  FlushServiceOperations(failing_service);
+  EXPECT_FALSE(callback_executed);
+  EXPECT_TRUE(synchronizer->hash_cache().empty());
+  failing_service.Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       SaveStructureSnapshot_WriteFailureDoesNotPoisonSubsequentBatch) {
+  base::ScopedTempDir otr_temp_dir;
+  std::unique_ptr<TabStateStorageService> otr_service =
+      CreateInitializedOtrService(otr_temp_dir);
+  ASSERT_NE(otr_service, nullptr);
+
+  TabStripCollection tab_strip;
+  tab_strip.unpinned_collection()->AddTab(std::make_unique<FakeTabInterface>(),
+                                          0);
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *otr_service);
+
+  // Missing encryption key causes Seal() to fail inside the batch transaction.
+  bool failed_callback_executed = false;
+  {
+    TabStateStorageService::ScopedBatch batch =
+        otr_service->CreateScopedBatch();
+    FlushStructureSnapshot(*synchronizer, &failed_callback_executed);
+  }
+  FlushServiceOperations(*otr_service);
+  EXPECT_FALSE(failed_callback_executed);
+  EXPECT_TRUE(synchronizer->hash_cache().empty());
+
+  // Providing the key allows the next batch to succeed without being poisoned,
+  // and clearing `hash_cache_` ensures all collection rows are persisted.
+  otr_service->GenerateKey("test_window");
+  bool ok_callback_executed = false;
+  {
+    TabStateStorageService::ScopedBatch batch =
+        otr_service->CreateScopedBatch();
+    FlushStructureSnapshot(*synchronizer, &ok_callback_executed);
+  }
+  FlushServiceOperations(*otr_service);
+  EXPECT_TRUE(ok_callback_executed);
+
+  LoadedWindowNodes loaded =
+      LoadAllNodes(*otr_service, "test_window", /*is_off_the_record=*/true);
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_EQ(loaded.tracker()->registered_collection_count(), 3u);
+  otr_service->Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       SaveStructureSnapshot_EmptyCallbackFailureClearsHashCache) {
+  base::ScopedTempDir otr_temp_dir;
+  std::unique_ptr<TabStateStorageService> otr_service =
+      CreateInitializedOtrService(otr_temp_dir);
+  ASSERT_NE(otr_service, nullptr);
+
+  TabStripCollection tab_strip;
+  tab_strip.unpinned_collection()->AddTab(std::make_unique<FakeTabInterface>(),
+                                          0);
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *otr_service);
+
+  // Missing encryption key causes the write to fail even when no caller
+  // callback is provided.
+  FlushStructureSnapshot(*synchronizer);
+  EXPECT_FALSE(synchronizer->hash_cache().empty());
+  FlushServiceOperations(*otr_service);
+  EXPECT_TRUE(synchronizer->hash_cache().empty());
+
+  // Providing the key allows a subsequent snapshot to persist all 3
+  // collections rather than skipping cached hashes.
+  otr_service->GenerateKey("test_window");
+  FlushStructureSnapshot(*synchronizer);
+  FlushServiceOperations(*otr_service);
+
+  LoadedWindowNodes loaded =
+      LoadAllNodes(*otr_service, "test_window", /*is_off_the_record=*/true);
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_EQ(loaded.tracker()->registered_collection_count(), 3u);
+  otr_service->Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       SaveStructureSnapshot_CorruptIndexRecovery_FailsSnapshotAndClearsCache) {
+  base::ScopedTempDir db_dir;
+  ASSERT_TRUE(db_dir.CreateUniqueTempDir());
+  {
+    std::unique_ptr<TabStateStorageDatabase> db =
+        CreateInitializedDatabase(db_dir.GetPath());
+    ASSERT_NE(db, nullptr);
+    SeedSingleTabTree(*db, "test_window", 42);
+  }
+  // Corrupt `nodes_window_index` so the first write triggers salvage recovery.
+  ASSERT_TRUE(sql::test::CorruptIndexRootPage(GetTabDbPath(db_dir.GetPath()),
+                                              "nodes_window_index"));
+
+  TabStateStorageService recovered_service(
+      db_dir.GetPath(), /*support_off_the_record_data=*/false,
+      std::make_unique<TestTabStoragePackager>(), CreateTestTrackerFactory());
+  RecordingServiceObserver observer;
+  base::ScopedObservation<TabStateStorageService,
+                          TabStateStorageService::Observer>
+      observation{&observer};
+  observation.Observe(&recovered_service);
+
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, recovered_service);
+
+  // The first snapshot fails on the corrupted index, skips its callback,
+  // clears `hash_cache_`, and notifies observers of salvage recovery.
+  bool failed_callback_executed = false;
+  FlushStructureSnapshot(*synchronizer, &failed_callback_executed);
+  FlushServiceOperations(recovered_service);
+
+  EXPECT_FALSE(failed_callback_executed);
+  EXPECT_TRUE(synchronizer->hash_cache().empty());
+  EXPECT_EQ(observer.recovered_count(), 1);
+  EXPECT_EQ(observer.razed_count(), 0);
+
+  // Re-running the snapshot succeeds against the recovered database and
+  // persists all collection rows.
+  bool retry_callback_executed = false;
+  FlushStructureSnapshot(*synchronizer, &retry_callback_executed);
+  FlushServiceOperations(recovered_service);
+
+  EXPECT_TRUE(retry_callback_executed);
+  LoadedWindowNodes loaded = LoadAllNodes(recovered_service, "test_window");
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_EQ(loaded.tracker()->registered_collection_count(), 3u);
+
+  recovered_service.Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       StorageCollectionSynchronizer_CancelRestore_DropsCallbacks) {
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *service());
+
+  bool cancelled_executed = false;
+  synchronizer->SaveStructureSnapshot(
+      /*clear_unused_nodes=*/true,
+      base::BindLambdaForTesting([&]() { cancelled_executed = true; }));
+  synchronizer->CancelRestore();
+  FlushOperations();
+  EXPECT_FALSE(cancelled_executed);
+
+  // Subsequent snapshot with no observer also drops the callback.
+  bool no_observer_executed = false;
+  FlushStructureSnapshot(*synchronizer, &no_observer_executed);
+  FlushOperations();
+  EXPECT_FALSE(no_observer_executed);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       StorageCollectionSynchronizer_CancelRestore_DropsInFlightCallback) {
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *service());
+
+  bool in_flight_executed = false;
+  {
+    TabStateStorageService::ScopedBatch outer_batch =
+        service()->CreateScopedBatch();
+    FlushStructureSnapshot(*synchronizer, &in_flight_executed);
+    synchronizer->CancelRestore();
+  }
+  FlushOperations();
+  EXPECT_FALSE(in_flight_executed);
+}
+
+TEST_F(
+    TabStateStorageServiceTest,
+    StorageCollectionSynchronizer_CancelRestoreThenDestroy_DropsInFlightCallback) {
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *service());
+
+  bool in_flight_executed = false;
+  FlushStructureSnapshot(*synchronizer, &in_flight_executed);
+  synchronizer->CancelRestore();
+  synchronizer.reset();
+
+  FlushOperations();
+  EXPECT_FALSE(in_flight_executed);
+}
+
+TEST_F(
+    TabStateStorageServiceTest,
+    StorageCollectionSynchronizer_CancelRestore_ResetsInFlightStateForNextSnapshot) {
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *service());
+
+  bool cancelled_executed = false;
+  FlushStructureSnapshot(*synchronizer, &cancelled_executed);
+  synchronizer->CancelRestore();
+
+  synchronizer->SetCollectionObserver(
+      std::make_unique<CollectionStorageObserver>(&tab_strip, service()));
+  bool subsequent_executed = false;
+  FlushStructureSnapshot(*synchronizer, &subsequent_executed);
+
+  FlushOperations();
+  EXPECT_FALSE(cancelled_executed);
+  EXPECT_TRUE(subsequent_executed);
+
+  // Verify `in_flight_snapshots_` was reset so a follow-up snapshot with
+  // unused-node clearing disabled preserves existing `hash_cache_` entries.
+  StorageId synthetic_id = StorageId::Create();
+  synchronizer->hash_cache().SetNodeHashes(synthetic_id,
+                                           NodeHashes{123u, 456u});
+  bool preserved_cache_executed = false;
+  synchronizer->SaveStructureSnapshot(
+      /*clear_unused_nodes=*/false,
+      base::BindLambdaForTesting([&]() { preserved_cache_executed = true; }));
+  synchronizer->FlushPendingStructureSnapshot();
+  FlushOperations();
+  EXPECT_TRUE(preserved_cache_executed);
+  EXPECT_TRUE(synchronizer->hash_cache().HasNode(synthetic_id));
+}
+
+TEST_F(
+    TabStateStorageServiceTest,
+    StorageCollectionSynchronizer_DestroyedWhileFailingSnapshot_DropsCallback) {
+  base::ScopedTempDir otr_temp_dir;
+  std::unique_ptr<TabStateStorageService> otr_service =
+      CreateInitializedOtrService(otr_temp_dir);
+  ASSERT_NE(otr_service, nullptr);
+
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *otr_service);
+
+  bool callback_executed = false;
+  FlushStructureSnapshot(*synchronizer, &callback_executed);
+  synchronizer.reset();
+
+  FlushServiceOperations(*otr_service);
+  EXPECT_FALSE(callback_executed);
+  otr_service->Shutdown();
+}
+
+TEST_F(
+    TabStateStorageServiceTest,
+    StorageCollectionSynchronizer_DestroyedWhileSucceedingSnapshot_DropsCallback) {
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *service());
+
+  bool callback_executed = false;
+  FlushStructureSnapshot(*synchronizer, &callback_executed);
+  synchronizer.reset();
+
+  FlushOperations();
+  EXPECT_FALSE(callback_executed);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       StorageCollectionSynchronizer_OverlappingSnapshots_LateFailureIgnored) {
+  base::ScopedTempDir otr_temp_dir;
+  std::unique_ptr<TabStateStorageService> otr_service =
+      CreateInitializedOtrService(otr_temp_dir);
+  ASSERT_NE(otr_service, nullptr);
+
+  TabStripCollection tab_strip;
+  tab_strip.unpinned_collection()->AddTab(std::make_unique<FakeTabInterface>(),
+                                          0);
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *otr_service);
+
+  // Snapshot #1 fails in flight (missing encryption key) while Snapshot #2 is
+  // queued before Snapshot #1's failure reply reaches the UI thread.
+  bool snapshot1_executed = false;
+  FlushStructureSnapshot(*synchronizer, &snapshot1_executed);
+  EXPECT_EQ(synchronizer->hash_cache().size(), 3u);
+
+  otr_service->GenerateKey("test_window");
+  bool snapshot2_executed = false;
+  FlushStructureSnapshot(*synchronizer, &snapshot2_executed);
+  EXPECT_EQ(synchronizer->hash_cache().size(), 3u);
+
+  FlushServiceOperations(*otr_service);
+  EXPECT_FALSE(snapshot1_executed);
+  EXPECT_TRUE(snapshot2_executed);
+  EXPECT_EQ(synchronizer->hash_cache().size(), 3u);
+
+  LoadedWindowNodes loaded =
+      LoadAllNodes(*otr_service, "test_window", /*is_off_the_record=*/true);
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_EQ(loaded.tracker()->registered_collection_count(), 3u);
+  otr_service->Shutdown();
+}
+
+TEST_F(
+    TabStateStorageServiceTest,
+    StorageCollectionSynchronizer_OverlappingSnapshots_SecondFailureClearsCache) {
+  base::ScopedTempDir otr_temp_dir;
+  std::unique_ptr<TabStateStorageService> otr_service =
+      CreateInitializedOtrService(otr_temp_dir);
+  ASSERT_NE(otr_service, nullptr);
+  otr_service->GenerateKey("test_window");
+
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *otr_service);
+
+  bool snapshot1_executed = false;
+  FlushStructureSnapshot(*synchronizer, &snapshot1_executed);
+
+  // Snapshot #2 overlaps while Snapshot #1 is in flight and fails Seal() after
+  // removing the encryption key.
+  auto split = std::make_unique<SplitTabCollection>(
+      split_tabs::SplitTabId::GenerateNew(),
+      split_tabs::SplitTabVisualData(split_tabs::SplitTabLayout::kSideBySide,
+                                     0.5));
+  tab_strip.unpinned_collection()->AddCollection(std::move(split), 0);
+  otr_service->RemoveKey("test_window");
+  bool snapshot2_executed = false;
+  FlushStructureSnapshot(*synchronizer, &snapshot2_executed);
+
+  FlushServiceOperations(*otr_service);
+  EXPECT_TRUE(snapshot1_executed);
+  EXPECT_FALSE(snapshot2_executed);
+  EXPECT_TRUE(synchronizer->hash_cache().empty());
+
+  // Restoring the key allows Snapshot #3 to persist all 4 collections cleanly.
+  otr_service->GenerateKey("test_window");
+  bool snapshot3_executed = false;
+  FlushStructureSnapshot(*synchronizer, &snapshot3_executed);
+  FlushServiceOperations(*otr_service);
+  EXPECT_TRUE(snapshot3_executed);
+
+  LoadedWindowNodes loaded =
+      LoadAllNodes(*otr_service, "test_window", /*is_off_the_record=*/true);
+  ASSERT_NE(loaded.data, nullptr);
+  EXPECT_EQ(loaded.tracker()->registered_collection_count(), 4u);
+  otr_service->Shutdown();
+}
+
+TEST_F(TabStateStorageServiceTest,
+       StorageCollectionSynchronizer_ReentrantCancel_DropsRemainingCallbacks) {
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *service());
+
+  bool first_executed = false;
+  bool second_executed = false;
+  synchronizer->SaveStructureSnapshot(
+      /*clear_unused_nodes=*/true, base::BindLambdaForTesting([&]() {
+        first_executed = true;
+        synchronizer->CancelRestore();
+      }));
+  synchronizer->SaveStructureSnapshot(
+      /*clear_unused_nodes=*/true,
+      base::BindLambdaForTesting([&]() { second_executed = true; }));
+  synchronizer->FlushPendingStructureSnapshot();
+
+  FlushOperations();
+  EXPECT_TRUE(first_executed);
+  EXPECT_FALSE(second_executed);
+}
+
+TEST_F(TabStateStorageServiceTest,
+       StorageCollectionSynchronizer_ReentrantDestroy_DropsRemainingCallbacks) {
+  TabStripCollection tab_strip;
+  auto synchronizer = CreateObservedSynchronizer(tab_strip, *service());
+
+  bool first_executed = false;
+  bool second_executed = false;
+  synchronizer->SaveStructureSnapshot(
+      /*clear_unused_nodes=*/true, base::BindLambdaForTesting([&]() {
+        first_executed = true;
+        synchronizer.reset();
+      }));
+  synchronizer->SaveStructureSnapshot(
+      /*clear_unused_nodes=*/true,
+      base::BindLambdaForTesting([&]() { second_executed = true; }));
+  synchronizer->FlushPendingStructureSnapshot();
+
+  FlushOperations();
+  EXPECT_TRUE(first_executed);
+  EXPECT_FALSE(second_executed);
 }
 
 }  // namespace

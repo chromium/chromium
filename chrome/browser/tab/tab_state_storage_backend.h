@@ -42,8 +42,10 @@ class TabStateStorageBackend {
 
   void WaitForAllPendingOperations(base::OnceClosure on_idle);
 
-  // Performs an atomic database update.
-  void Update(std::unique_ptr<TabStateStorageUpdater> updater);
+  // Performs an atomic database update and invokes `on_write` on the calling
+  // sequence with whether the transaction succeeded.
+  void Update(std::unique_ptr<TabStateStorageUpdater> updater,
+              base::OnceCallback<void(bool)> on_write);
 
   // Invoked on the background DB sequence with the loaded data, returning a
   // closure to run on the UI sequence once the load finishes.
@@ -80,7 +82,7 @@ class TabStateStorageBackend {
 
  private:
   void OnDBReady(bool success);
-  void OnWrite(bool success);
+  void OnWrite(base::OnceCallback<void(bool)> on_write, bool success);
 
   void IncrementBoostCounter();
   void DecrementBoostCounter();

@@ -69,9 +69,16 @@ class TabStateStorageService : public KeyedService,
     ScopedBatch(const ScopedBatch&) = delete;
     ScopedBatch& operator=(const ScopedBatch&) = delete;
 
-    // Registers a callback to be invoked upon the changes in this ScopedBatch
-    // being committed.
+    // Registers a callback to be invoked on the background DB sequence upon
+    // the changes in this ScopedBatch being committed (not invoked on failure;
+    // prefer `AddCompletionCallback()` for calling-sequence callbacks).
     void AddCallback(base::OnceClosure callback);
+
+    // Registers a callback to be invoked on the calling sequence after the
+    // enclosing batch transaction is attempted, receiving whether it succeeded.
+    // Null callbacks are ignored; callbacks are dropped if the service is
+    // destroyed before the reply runs.
+    void AddCompletionCallback(base::OnceCallback<void(bool)> callback);
 
    private:
     friend class TabStateStorageService;
@@ -199,6 +206,7 @@ class TabStateStorageService : public KeyedService,
     TabStateStorageUpdaterBuilder builder;
     int batch_cnt = 0;
     std::vector<base::OnceClosure> pending_idle_callbacks;
+    std::vector<base::OnceCallback<void(bool)>> completion_callbacks;
   };
 
   void OnTabCreated(StorageId storage_id, const TabInterface* tab);

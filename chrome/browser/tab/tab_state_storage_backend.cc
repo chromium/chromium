@@ -93,13 +93,14 @@ void TabStateStorageBackend::WaitForAllPendingOperations(
 }
 
 void TabStateStorageBackend::Update(
-    std::unique_ptr<TabStateStorageUpdater> updater) {
+    std::unique_ptr<TabStateStorageUpdater> updater,
+    base::OnceCallback<void(bool)> on_write) {
   db_task_runner_->PostTaskAndReplyWithResult(
       FROM_HERE,
       base::BindOnce(&TabStateStorageUpdater::Execute, std::move(updater),
                      base::Unretained(database_.get())),
       base::BindOnce(&TabStateStorageBackend::OnWrite,
-                     weak_ptr_factory_.GetWeakPtr()));
+                     weak_ptr_factory_.GetWeakPtr(), std::move(on_write)));
 }
 
 void TabStateStorageBackend::LoadAllNodes(
@@ -192,7 +193,12 @@ void TabStateStorageBackend::PrintAll() {
 
 void TabStateStorageBackend::OnDBReady(bool success) {}
 
-void TabStateStorageBackend::OnWrite(bool success) {}
+void TabStateStorageBackend::OnWrite(base::OnceCallback<void(bool)> on_write,
+                                     bool success) {
+  if (on_write) {
+    std::move(on_write).Run(success);
+  }
+}
 
 void TabStateStorageBackend::IncrementBoostCounter() {
   boosted_priority_count_++;
