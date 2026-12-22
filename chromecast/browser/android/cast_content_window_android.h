@@ -5,8 +5,7 @@
 #ifndef CHROMECAST_BROWSER_ANDROID_CAST_CONTENT_WINDOW_ANDROID_H_
 #define CHROMECAST_BROWSER_ANDROID_CAST_CONTENT_WINDOW_ANDROID_H_
 
-#include <jni.h>
-
+#include "chromecast/browser/android/jni_headers/CastContentWindowAndroid_shared_jni.h"
 #include "chromecast/browser/cast_content_window.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -34,13 +33,12 @@ class CastContentWindowAndroid : public CastContentWindow {
   bool HandlesBackPress() const override;
 
   // Called through JNI.
-  void OnActivityStopped(JNIEnv* env);
-  void OnVisibilityChange(JNIEnv* env,
-                          int visibility_type);
+  void OnActivityStopped();
+  void OnVisibilityChange(int visibility_type);
 
  private:
   bool web_contents_attached_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_window_;
+  jni_zero::ScopedJavaGlobalRef<JCastContentWindowAndroid> java_window_;
 };
 
 }  // namespace chromecast

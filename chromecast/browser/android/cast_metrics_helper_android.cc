@@ -10,11 +10,11 @@
 namespace chromecast {
 namespace shell {
 
-static void JNI_CastMetricsHelper_LogMediaPlay(JNIEnv* env) {
+static void JNI_CastMetricsHelper_LogMediaPlay() {
   metrics::CastMetricsHelper::GetInstance()->LogMediaPlay();
 }
 
-static void JNI_CastMetricsHelper_LogMediaPause(JNIEnv* env) {
+static void JNI_CastMetricsHelper_LogMediaPause() {
   metrics::CastMetricsHelper::GetInstance()->LogMediaPause();
 }
 

@@ -299,8 +299,8 @@ cast_source_set("browser") {
       "android/cast_metrics_helper_android.cc",
       "android/cast_web_service_android.cc",
     ]
+    public_deps += [ "//chromecast/browser/android:jni_headers" ]
     deps += [
-      "//chromecast/browser/android:jni_headers",
       "//components/android_autofill/browser:android",
       "//components/embedder_support/android:view",
       "//components/variations:variations_associated_data",

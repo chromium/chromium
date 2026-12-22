@@ -54,7 +54,7 @@ namespace media {
 int64_t AudioSinkAndroidAudioTrackImpl::GetMinimumBufferedTime(
     int num_channels,
     int samples_per_second) {
-  return Java_AudioSinkAudioTrackImpl_getMinimumBufferedTime(
+  return AudioSinkAudioTrackImplJni::getMinimumBufferedTime(
       jni_zero::AttachCurrentThread(), num_channels, samples_per_second);
 }
 
@@ -113,7 +113,7 @@ AudioSinkAndroidAudioTrackImpl::~AudioSinkAndroidAudioTrackImpl() {
 
 bool AudioSinkAndroidAudioTrackImpl::Initialize(int audio_track_session_id,
                                                 bool is_apk_audio) {
-  j_audio_sink_audiotrack_impl_ = Java_AudioSinkAudioTrackImpl_create(
+  j_audio_sink_audiotrack_impl_ = AudioSinkAudioTrackImplJni::create(
       jni_zero::AttachCurrentThread(), jni_zero::MakeRaw(this),
       static_cast<int>(content_type_), num_channels_, input_samples_per_second_,
       kDirectBufferSize, audio_track_session_id, is_apk_audio, use_hw_av_sync_);
@@ -159,8 +159,8 @@ MediaPipelineBackendAndroid::AudioTrackTimestamp
 AudioSinkAndroidAudioTrackImpl::GetAudioTrackTimestamp() {
   // TODO(ziyangch): Add a rate limiter to avoid calling AudioTrack.getTimestamp
   // too frequent.
-  Java_AudioSinkAudioTrackImpl_getAudioTrackTimestamp(
-      jni_zero::AttachCurrentThread(), j_audio_sink_audiotrack_impl_);
+  j_audio_sink_audiotrack_impl_->getAudioTrackTimestamp(
+      jni_zero::AttachCurrentThread());
   return MediaPipelineBackendAndroid::AudioTrackTimestamp(
       direct_audio_track_timestamp_address_[0],
       UNSAFE_TODO(direct_audio_track_timestamp_address_[1]),
@@ -168,8 +168,8 @@ AudioSinkAndroidAudioTrackImpl::GetAudioTrackTimestamp() {
 }
 
 int AudioSinkAndroidAudioTrackImpl::GetStartThresholdInFrames() {
-  return Java_AudioSinkAudioTrackImpl_getStartThresholdInFrames(
-      jni_zero::AttachCurrentThread(), j_audio_sink_audiotrack_impl_);
+  return j_audio_sink_audiotrack_impl_->getStartThresholdInFrames(
+      jni_zero::AttachCurrentThread());
 }
 
 void AudioSinkAndroidAudioTrackImpl::FinalizeOnFeederThread() {
@@ -180,8 +180,7 @@ void AudioSinkAndroidAudioTrackImpl::FinalizeOnFeederThread() {
   pending_data_bytes_already_fed_ = 0;
 
   if (j_audio_sink_audiotrack_impl_) {
-    Java_AudioSinkAudioTrackImpl_close(jni_zero::AttachCurrentThread(),
-                                       j_audio_sink_audiotrack_impl_);
+    j_audio_sink_audiotrack_impl_->close(jni_zero::AttachCurrentThread());
   }
 }
 
@@ -193,9 +192,9 @@ void AudioSinkAndroidAudioTrackImpl::PreventDelegateCalls() {
 
 void AudioSinkAndroidAudioTrackImpl::CacheDirectBufferAddress(
     JNIEnv* env,
-    JavaRef<jobject> pcm_byte_buffer,
-    JavaRef<jobject> rendering_delay_byte_buffer,
-    JavaRef<jobject> audio_track_timestamp_byte_buffer) {
+    JavaRef<JByteBuffer> pcm_byte_buffer,
+    JavaRef<JByteBuffer> rendering_delay_byte_buffer,
+    JavaRef<JByteBuffer> audio_track_timestamp_byte_buffer) {
   direct_pcm_buffer_address_ =
       static_cast<uint8_t*>(env->GetDirectBufferAddress(pcm_byte_buffer.obj()));
   direct_rendering_delay_address_ = static_cast<uint64_t*>(
@@ -238,9 +237,8 @@ void AudioSinkAndroidAudioTrackImpl::FeedData(
            << " [" << pending_data_bytes_after_reformat_ << "]"
            << " @ts=" << pending_data_->timestamp();
 
-  int written = Java_AudioSinkAudioTrackImpl_writePcm(
-      jni_zero::AttachCurrentThread(), j_audio_sink_audiotrack_impl_,
-      pending_data_bytes_after_reformat_,
+  int written = j_audio_sink_audiotrack_impl_->writePcm(
+      jni_zero::AttachCurrentThread(), pending_data_bytes_after_reformat_,
       (pending_data_->timestamp() == INT64_MIN)
           ? pending_data_->timestamp()
           : pending_data_->timestamp() *
@@ -282,8 +280,8 @@ void AudioSinkAndroidAudioTrackImpl::ScheduleWaitForEosTask() {
         base::NotFatalUntil::M163);
 
   int64_t playout_time_left_us =
-      Java_AudioSinkAudioTrackImpl_prepareForShutdown(
-          jni_zero::AttachCurrentThread(), j_audio_sink_audiotrack_impl_);
+      j_audio_sink_audiotrack_impl_->prepareForShutdown(
+          jni_zero::AttachCurrentThread());
   LOG(INFO) << __func__ << "(" << this << "): Hit EOS, playout time left is "
             << playout_time_left_us << "us";
   wait_for_eos_task_.Reset(base::BindOnce(
@@ -388,9 +386,8 @@ void AudioSinkAndroidAudioTrackImpl::FeedDataContinue() {
                     base::Time::kNanosecondsPerMicrosecond +
                 fed_frames * base::Time::kNanosecondsPerSecond /
                     input_samples_per_second_;
-  int written = Java_AudioSinkAudioTrackImpl_writePcm(
-      jni_zero::AttachCurrentThread(), j_audio_sink_audiotrack_impl_,
-      left_to_send, timestamp_ns_new);
+  int written = j_audio_sink_audiotrack_impl_->writePcm(
+      jni_zero::AttachCurrentThread(), left_to_send, timestamp_ns_new);
 
   if (written < 0) {
     LOG(ERROR) << __func__ << "(" << this << "): Cannot write PCM via JNI!";
@@ -454,14 +451,12 @@ void AudioSinkAndroidAudioTrackImpl::SetPaused(bool paused) {
   if (paused) {
     LOG(INFO) << __func__ << "(" << this << "): Pausing";
     state_ = kStatePaused;
-    Java_AudioSinkAudioTrackImpl_pause(jni_zero::AttachCurrentThread(),
-                                       j_audio_sink_audiotrack_impl_);
+    j_audio_sink_audiotrack_impl_->pause(jni_zero::AttachCurrentThread());
   } else {
     LOG(INFO) << __func__ << "(" << this << "): Unpausing";
     sink_rendering_delay_ = MediaPipelineBackendAndroid::RenderingDelay();
     state_ = kStateNormalPlayback;
-    Java_AudioSinkAudioTrackImpl_play(jni_zero::AttachCurrentThread(),
-                                      j_audio_sink_audiotrack_impl_);
+    j_audio_sink_audiotrack_impl_->play(jni_zero::AttachCurrentThread());
     if (pending_data_ && pending_data_bytes_after_reformat_ > 0) {
       // The last data buffer was partially fed, complete it now.
       FeedDataContinue();
@@ -472,9 +467,8 @@ void AudioSinkAndroidAudioTrackImpl::SetPaused(bool paused) {
 void AudioSinkAndroidAudioTrackImpl::UpdateVolume() {
   CHECK(feeder_task_runner_->BelongsToCurrentThread(),
         base::NotFatalUntil::M163);
-  Java_AudioSinkAudioTrackImpl_setVolume(jni_zero::AttachCurrentThread(),
-                                         j_audio_sink_audiotrack_impl_,
-                                         EffectiveVolume());
+  j_audio_sink_audiotrack_impl_->setVolume(jni_zero::AttachCurrentThread(),
+                                           EffectiveVolume());
 }
 
 void AudioSinkAndroidAudioTrackImpl::SetStreamVolumeMultiplier(

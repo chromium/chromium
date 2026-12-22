@@ -28,9 +28,10 @@ cast_source_set("cast_media_android") {
     "volume_control_android.h",
   ]
 
+  public_deps = [ ":audio_track_jni_headers" ]
+
   deps = [
     ":audio_track_java",
-    ":audio_track_jni_headers",
     "//base",
     "//chromecast:chromecast_buildflags",
     "//chromecast/base",

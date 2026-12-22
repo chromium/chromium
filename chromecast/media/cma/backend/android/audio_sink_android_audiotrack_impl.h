@@ -16,6 +16,7 @@
 #include "base/threading/thread.h"
 #include "base/time/time.h"
 #include "chromecast/media/cma/backend/android/audio_sink_android.h"
+#include "chromecast/media/cma/backend/android/audio_track_jni_headers/AudioSinkAudioTrackImpl_shared_jni.h"
 #include "chromecast/media/cma/backend/android/media_pipeline_backend_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -66,9 +67,9 @@ class AudioSinkAndroidAudioTrackImpl : public AudioSinkAndroid {
   // byte_buffers.
   void CacheDirectBufferAddress(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> pcm_byte_buffer,
-      jni_zero::JavaRef<jobject> rendering_delay_byte_buffer,
-      jni_zero::JavaRef<jobject> audio_track_timestamp_byte_buffer);
+      jni_zero::JavaRef<JByteBuffer> pcm_byte_buffer,
+      jni_zero::JavaRef<JByteBuffer> rendering_delay_byte_buffer,
+      jni_zero::JavaRef<JByteBuffer> audio_track_timestamp_byte_buffer);
 
   // AudioSinkAndroid implementation:
   void WritePcm(scoped_refptr<DecoderBufferBase> data) override;
@@ -143,7 +144,8 @@ class AudioSinkAndroidAudioTrackImpl : public AudioSinkAndroid {
   uint64_t* direct_audio_track_timestamp_address_;
 
   // Java AudioSinkAudioTrackImpl instance.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_audio_sink_audiotrack_impl_;
+  jni_zero::ScopedJavaGlobalRef<JAudioSinkAudioTrackImpl>
+      j_audio_sink_audiotrack_impl_;
 
   // Thread that feeds audio data into the Java instance though JNI,
   // potentially blocking. When in Play mode the Java AudioTrack blocks as it

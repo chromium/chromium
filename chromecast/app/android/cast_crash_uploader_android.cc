@@ -95,15 +95,15 @@ void CastCrashUploaderAndroid::UploadDumps(
   // dev crash uploading to prod server works fine (b/113130776)
 
   if (can_send_usage_stats) {
-    Java_CastCrashHandler_uploadOnce(env, crash_dump_path_java,
-                                     reports_path_java, uuid_java,
-                                     application_feedback_java,
-                                     /* uploadCrashToStaging = */ false);
+    CastCrashHandlerJni::uploadOnce(env, crash_dump_path_java,
+                                    reports_path_java, uuid_java,
+                                    application_feedback_java,
+                                    /* uploadCrashToStaging = */ false);
   } else {
-    Java_CastCrashHandler_removeCrashDumps(env, crash_dump_path_java,
-                                           reports_path_java, uuid_java,
-                                           application_feedback_java,
-                                           /* uploadCrashToStaging = */ false);
+    CastCrashHandlerJni::removeCrashDumps(env, crash_dump_path_java,
+                                          reports_path_java, uuid_java,
+                                          application_feedback_java,
+                                          /* uploadCrashToStaging = */ false);
   }
 }
 

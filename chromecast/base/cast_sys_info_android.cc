@@ -34,7 +34,7 @@ CastSysInfo::BuildType CastSysInfoAndroid::GetBuildType() {
 std::string CastSysInfoAndroid::GetSerialNumber() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::android::ConvertJavaStringToUTF8(
-      Java_CastSysInfoAndroid_getSerialNumber(env));
+      CastSysInfoAndroidJni::getSerialNumber(env));
 }
 
 std::string CastSysInfoAndroid::GetProductName() {
@@ -60,7 +60,7 @@ std::string CastSysInfoAndroid::GetSystemReleaseChannel() {
 std::string CastSysInfoAndroid::GetBoardName() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return base::android::ConvertJavaStringToUTF8(
-      Java_CastSysInfoAndroid_getBoard(env));
+      CastSysInfoAndroidJni::getBoard(env));
 }
 
 std::string CastSysInfoAndroid::GetBoardRevision() {

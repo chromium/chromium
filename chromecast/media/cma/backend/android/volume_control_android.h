@@ -13,6 +13,7 @@
 #include "base/synchronization/waitable_event.h"
 #include "base/threading/thread.h"
 #include "chromecast/media/cma/backend/android/audio_sink_manager.h"
+#include "chromecast/media/cma/backend/android/audio_track_jni_headers/VolumeControl_shared_jni.h"
 #include "chromecast/media/cma/backend/android/volume_cache.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -39,8 +40,8 @@ class VolumeControlAndroid : SystemVolumeTableAccessApi {
   float DbFSToVolumeCached(AudioContentType type, float db);
 
   // Called from java to signal a change volume.
-  void OnVolumeChange(JNIEnv* env, int32_t type, float level);
-  void OnMuteChange(JNIEnv* env, int32_t type, bool muted);
+  void OnVolumeChange(int32_t type, float level);
+  void OnMuteChange(int32_t type, bool muted);
 
   // SystemVolumeTableAccessApi implementation.
   int GetMaxVolumeIndex(AudioContentType type) override;
@@ -68,7 +69,7 @@ class VolumeControlAndroid : SystemVolumeTableAccessApi {
                                           float level);
 
   const bool is_single_volume_;
-  jni_zero::ScopedJavaGlobalRef<jobject> j_volume_control_;
+  jni_zero::ScopedJavaGlobalRef<JVolumeControl> j_volume_control_;
 
   std::map<AudioContentType, std::unique_ptr<VolumeCache>> volume_cache_;
 
