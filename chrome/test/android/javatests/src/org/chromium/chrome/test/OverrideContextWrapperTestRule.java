@@ -37,16 +37,18 @@ public class OverrideContextWrapperTestRule implements TestRule {
         }
 
         public void setIsAutomotive(boolean isAutomotive) {
+            // Override DeviceInfo first so any lazy base snapshot reads the unmodified context.
+            DeviceInfo.setIsAutomotiveForTesting(isAutomotive);
             this.mIsAutomotive = isAutomotive;
-            DeviceInfo.resetInstanceForTesting();
         }
 
         public void setIsDesktop(boolean isDesktop) {
+            // Override DeviceInfo first so any lazy base snapshot reads the unmodified context.
+            DeviceInfo.setIsDesktopForTesting(isDesktop);
             this.mIsDesktop = isDesktop;
             // (TODO: crbug.com/430983585) Clean up this flag once the desktop
             // build is fully functional.
             BuildConfig.IS_DESKTOP_ANDROID = isDesktop;
-            DeviceInfo.resetInstanceForTesting();
         }
 
         @Override
@@ -125,7 +127,6 @@ public class OverrideContextWrapperTestRule implements TestRule {
                 boolean isDesktopToRestore = BuildConfig.IS_DESKTOP_ANDROID;
                 mContext = new OverrideTestContext(contextToRestore);
                 ContextUtils.initApplicationContextForTests(mContext);
-                DeviceInfo.resetInstanceForTesting();
 
                 try {
                     base.evaluate();
@@ -138,7 +139,9 @@ public class OverrideContextWrapperTestRule implements TestRule {
                     }
                     // Also reset IS_DESKTOP_ANDROID to its original value.
                     BuildConfig.IS_DESKTOP_ANDROID = isDesktopToRestore; // nocheck
-                    DeviceInfo.resetInstanceForTesting();
+                    if (mContext.mIsAutomotive != null || mContext.mIsDesktop != null) {
+                        DeviceInfo.resetInstanceForTesting();
+                    }
                 }
             }
         };

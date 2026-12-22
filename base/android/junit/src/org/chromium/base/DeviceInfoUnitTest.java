@@ -9,6 +9,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.robolectric.Shadows.shadowOf;
@@ -25,8 +26,14 @@ import android.provider.Settings;
 
 import org.junit.After;
 import org.junit.Before;
+import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.InOrder;
+import org.mockito.Mock;
+import org.mockito.junit.MockitoJUnit;
+import org.mockito.junit.MockitoRule;
+import org.mockito.quality.Strictness;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
 import org.robolectric.shadows.SensorBuilder;
@@ -38,6 +45,10 @@ import org.chromium.base.test.BaseRobolectricTestRunner;
 @RunWith(BaseRobolectricTestRunner.class)
 public class DeviceInfoUnitTest {
     private static final String GMS_PACKAGE_NAME = "com.google.android.gms";
+
+    @Rule public MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
+
+    @Mock private DeviceInfo.Natives mNatives;
 
     @Before
     public void setUp() {
@@ -245,8 +256,10 @@ public class DeviceInfoUnitTest {
         // Cached instance should still return false until resetInstanceForTesting() is called.
         assertFalse(DeviceInfo.isAutomotive());
 
+        DeviceInfo.setIsDesktopForTesting(true);
         DeviceInfo.resetInstanceForTesting();
         assertTrue(DeviceInfo.isAutomotive());
+        assertFalse(DeviceInfo.isDesktop());
     }
 
     @Test
@@ -261,6 +274,66 @@ public class DeviceInfoUnitTest {
             assertTrue(DeviceInfo.isDesktop());
         } finally {
             CommandLine.getInstance().removeSwitch(BaseSwitches.FORCE_DESKTOP_ANDROID);
+        }
+    }
+
+    @Test
+    public void testFormFactorOverridesDoNotPoisonSiblings() {
+        shadowOf(ContextUtils.getApplicationContext().getPackageManager())
+                .setSystemFeature(PackageManager.FEATURE_AUTOMOTIVE, true);
+        assertTrue(DeviceInfo.isAutomotive());
+
+        DeviceInfo.setIsFoldableForTesting(true);
+        DeviceInfo.setGmsVersionCodeForTest("67890");
+        DeviceInfo.setIsDesktopForTesting(true);
+        assertTrue(DeviceInfo.isDesktop());
+        assertFalse(DeviceInfo.isAutomotive());
+        assertFalse(DeviceInfo.isFoldable());
+        assertEquals("67890", DeviceInfo.getGmsVersionCode());
+
+        DeviceInfo.resetIsDesktopForTesting();
+        assertFalse(DeviceInfo.isDesktop());
+        assertTrue(DeviceInfo.isAutomotive());
+    }
+
+    @Test
+    public void testOverridesSyncToNativeWhenCached() {
+        DeviceInfoJni.setInstanceForTesting(mNatives);
+        try {
+            shadowOf(ContextUtils.getApplicationContext().getPackageManager())
+                    .setSystemFeature(PackageManager.FEATURE_AUTOMOTIVE, true);
+            IDeviceInfo baseInfo = DeviceInfo.getAidlInfo();
+            DeviceInfo.sendToNative(baseInfo);
+
+            InOrder order = inOrder(mNatives);
+            DeviceInfo.setGmsVersionCodeForTest("67890");
+            order.verify(mNatives).setGmsVersionCode("67890");
+
+            DeviceInfo.setIsXrForTesting(true);
+            order.verify(mNatives)
+                    .fillFields(
+                            /* isTV= */ false,
+                            /* isAutomotive= */ false,
+                            /* isFoldable= */ baseInfo.isFoldable,
+                            /* isDesktop= */ false,
+                            /* vulkanDeqpLevel= */ baseInfo.vulkanDeqpLevel,
+                            /* isXr= */ true,
+                            /* wasLaunchedOnLargeDisplay= */ baseInfo.wasLaunchedOnLargeDisplay);
+            order.verify(mNatives).setGmsVersionCode("67890");
+
+            DeviceInfo.resetIsXrForTesting();
+            order.verify(mNatives)
+                    .fillFields(
+                            /* isTV= */ false,
+                            /* isAutomotive= */ true,
+                            /* isFoldable= */ baseInfo.isFoldable,
+                            /* isDesktop= */ false,
+                            /* vulkanDeqpLevel= */ baseInfo.vulkanDeqpLevel,
+                            /* isXr= */ false,
+                            /* wasLaunchedOnLargeDisplay= */ baseInfo.wasLaunchedOnLargeDisplay);
+            order.verify(mNatives).setGmsVersionCode(baseInfo.gmsVersionCode);
+        } finally {
+            DeviceInfo.sIsNativeCachedForTesting = false;
         }
     }
 

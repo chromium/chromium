@@ -102,6 +102,8 @@ static void JNI_DeviceInfo_FillFields(bool isTV,
                   .vulkanDeqpLevel = vulkanDeqpLevel,
                   .isXr = isXr,
                   .wasLaunchedOnLargeDisplay = wasLaunchedOnLargeDisplay});
+  g_retail_demo_mode_state.store(RetailDemoModeState::kUnknown,
+                                 std::memory_order_relaxed);
 }
 
 const std::string& gms_version_code() {
@@ -131,7 +133,6 @@ static bool JNI_DeviceInfo_IsFoldable() {
 void set_gms_version_code_for_test(const std::string& gms_version_code) {
   DeviceInfoJni::setGmsVersionCodeForTest(  // IN-TEST
       AttachCurrentThread(), gms_version_code);
-  JNI_DeviceInfo_SetGmsVersionCode(gms_version_code);
 }
 
 bool is_tv() {
@@ -191,11 +192,6 @@ bool is_retail_demo_mode() {
   return state == RetailDemoModeState::kEnabled;
 }
 
-static void JNI_DeviceInfo_ClearRetailDemoModeCacheForTesting() {
-  g_retail_demo_mode_state.store(RetailDemoModeState::kUnknown,
-                                 std::memory_order_relaxed);
-}
-
 void set_is_retail_demo_mode_for_testing(bool is_retail_demo_mode) {
   // The Java setter clears the native cache.
   DeviceInfoJni::setIsRetailDemoModeForTesting(  // IN-TEST
@@ -210,46 +206,38 @@ void reset_is_retail_demo_mode_for_testing() {
 
 void set_is_xr_for_testing() {
   DeviceInfoJni::setIsXrForTesting(AttachCurrentThread(), true);  // IN-TEST
-  get_holder().reset();
 }
 
 void reset_is_xr_for_testing() {
   DeviceInfoJni::resetIsXrForTesting(AttachCurrentThread());  // IN-TEST
-  get_holder().reset();
 }
 
 void set_is_desktop_for_testing(bool is_desktop) {
   DeviceInfoJni::setIsDesktopForTesting(AttachCurrentThread(),  // IN-TEST
                                         is_desktop);
-  get_holder().reset();
 }
 
 void reset_is_desktop_for_testing() {
   DeviceInfoJni::resetIsDesktopForTesting(AttachCurrentThread());  // IN-TEST
-  get_holder().reset();
 }
 
 void set_is_automotive_for_testing(bool is_automotive) {
   DeviceInfoJni::setIsAutomotiveForTesting(AttachCurrentThread(),  // IN-TEST
                                            is_automotive);
-  get_holder().reset();
 }
 
 void reset_is_automotive_for_testing() {
   DeviceInfoJni::resetIsAutomotiveForTesting(  // IN-TEST
       AttachCurrentThread());
-  get_holder().reset();
 }
 
 void set_is_foldable_for_testing(bool is_foldable) {
   DeviceInfoJni::setIsFoldableForTesting(AttachCurrentThread(),  // IN-TEST
                                          is_foldable);
-  get_holder().reset();
 }
 
 void reset_is_foldable_for_testing() {
   DeviceInfoJni::resetIsFoldableForTesting(AttachCurrentThread());  // IN-TEST
-  get_holder().reset();
 }
 
 std::optional<std::string> set_device_name_for_testing(

@@ -51,18 +51,13 @@ public final class DeviceInfo {
     @VisibleForTesting
     static final String XR_OPENXR_FEATURE_NAME = "android.software.xr.api.openxr";
 
-    @GuardedBy("GMS_INFO_LOCK")
-    private static @Nullable String sGmsVersionCodeForTesting;
-
-    private static @Nullable Boolean sIsAutomotiveForTesting;
-    private static @Nullable Boolean sIsTVForTesting;
     private static boolean sInitialized;
-    private static @Nullable Boolean sIsXrForTesting;
-    private static @Nullable Boolean sIsRetailDemoModeForTesting;
-    private static @Nullable Boolean sIsDesktopForTesting;
-    private static @Nullable Boolean sIsFoldableForTesting;
     // Test override for Settings.Global.DEVICE_NAME used by native and Robolectric unit tests.
     private static @Nullable String sDeviceNameForTesting;
+    // Volatile because overrides are written on the test or UI thread and read without a lock from
+    // any thread (also safely publishing snapshot fields). Never written in production so R8 can
+    // strip it and all override checks.
+    private static volatile @Nullable DeviceInfo sInstanceForTesting;
     private final IDeviceInfo mIDeviceInfo;
     // Test builds only: value of --force-desktop-android when this instance was created, used
     // to detect switches added after creation (see getInstance()). Always false otherwise.
@@ -91,9 +86,10 @@ public final class DeviceInfo {
         int XR = 3;
     }
 
-    private static boolean sIsNativeLoaded;
-    private static volatile boolean sIsGmsVersionNativeLoaded;
-    private static volatile boolean sIsRetailDemoModeNativeLoaded;
+    // Set once native has cached any DeviceInfo field. Volatile because native can populate its
+    // cache on any thread while test overrides read this on the test or UI thread. Only read by
+    // test override helpers so R8 strips it in production.
+    static volatile boolean sIsNativeCachedForTesting;
 
     private static final class GmsInfo {
         final String mVersionCode;
@@ -157,7 +153,6 @@ public final class DeviceInfo {
     @CalledByNative
     private static void nativeReadyForFields() {
         sendToNative(getInstance().mIDeviceInfo);
-        sIsNativeLoaded = true;
     }
 
     public static void sendToNative(IDeviceInfo info) {
@@ -165,20 +160,17 @@ public final class DeviceInfo {
                 .fillFields(
                         /* isTV= */ info.isTv,
                         /* isAutomotive= */ info.isAutomotive,
-                        /* isFoldable= */ (sIsFoldableForTesting != null)
-                                ? sIsFoldableForTesting
-                                : info.isFoldable,
-                        /* isDesktop= */ (sIsDesktopForTesting != null)
-                                ? sIsDesktopForTesting
-                                : info.isDesktop,
+                        /* isFoldable= */ info.isFoldable,
+                        /* isDesktop= */ info.isDesktop,
                         /* vulkanDeqpLevel= */ info.vulkanDeqpLevel,
-                        /* isXr= */ (sIsXrForTesting != null) ? sIsXrForTesting : info.isXr,
+                        /* isXr= */ info.isXr,
                         /* wasLaunchedOnLargeDisplay= */ info.wasLaunchedOnLargeDisplay);
         // Child processes receive GMS through AIDL. The browser's early capability snapshot leaves
         // this null so that initializing the other fields does not trigger the package query.
         if (info.gmsVersionCode != null) {
             DeviceInfoJni.get().setGmsVersionCode(info.gmsVersionCode);
         }
+        sIsNativeCachedForTesting = true;
     }
 
     public static IDeviceInfo getAidlInfo() {
@@ -190,16 +182,18 @@ public final class DeviceInfo {
     }
 
     public static String getGmsVersionCode() {
+        DeviceInfo override = sInstanceForTesting;
+        if (override != null && override.mIDeviceInfo.gmsVersionCode != null) {
+            return override.mIDeviceInfo.gmsVersionCode;
+        }
         synchronized (GMS_INFO_LOCK) {
-            return sGmsVersionCodeForTesting != null
-                    ? sGmsVersionCodeForTesting
-                    : getGmsInfoLocked().mVersionCode;
+            return getGmsInfoLocked().mVersionCode;
         }
     }
 
     @CalledByNative
     private static @JniType("std::string") String getGmsVersionCodeForNative() {
-        sIsGmsVersionNativeLoaded = true;
+        sIsNativeCachedForTesting = true;
         return getGmsVersionCode();
     }
 
@@ -211,60 +205,24 @@ public final class DeviceInfo {
 
     @CalledByNativeForTesting
     public static void setGmsVersionCodeForTest(@JniType("std::string") String gmsVersionCode) {
-        synchronized (GMS_INFO_LOCK) {
-            sGmsVersionCodeForTesting = gmsVersionCode;
-        }
-        ResettersForTesting.register(
-                () -> {
-                    synchronized (GMS_INFO_LOCK) {
-                        sGmsVersionCodeForTesting = null;
-                    }
-                });
-        if (sIsNativeLoaded || sIsGmsVersionNativeLoaded) {
-            DeviceInfoJni.get().setGmsVersionCode(gmsVersionCode);
-        }
+        DeviceInfo next = new DeviceInfo(getInstance());
+        next.mIDeviceInfo.gmsVersionCode = gmsVersionCode;
+        DeviceInfo prev = swapInstance(next);
+        ResettersForTesting.register(() -> swapInstance(prev));
     }
 
     @CalledByNativeForTesting
     public static void setIsAutomotiveForTesting(boolean isAutomotive) {
-        sIsAutomotiveForTesting = isAutomotive;
-        ResettersForTesting.register(
-                () -> {
-                    sIsAutomotiveForTesting = null;
-                    resetInstance();
-                });
-        if (isAutomotive) {
-            setExclusiveFormFactorForTesting(FormFactor.AUTOMOTIVE);
-        }
-        resetInstance();
-        if (sIsNativeLoaded) {
-            sendToNative(getInstance().mIDeviceInfo);
-        }
+        setFormFactor(FormFactor.AUTOMOTIVE, isAutomotive);
     }
 
     @CalledByNativeForTesting
     public static void resetIsAutomotiveForTesting() {
-        sIsAutomotiveForTesting = null;
-        resetInstance();
-        if (sIsNativeLoaded) {
-            sendToNative(getInstance().mIDeviceInfo);
-        }
+        swapInstance(null);
     }
 
     public static void setIsTVForTesting(boolean isTV) {
-        sIsTVForTesting = isTV;
-        ResettersForTesting.register(
-                () -> {
-                    sIsTVForTesting = null;
-                    resetInstance();
-                });
-        if (isTV) {
-            setExclusiveFormFactorForTesting(FormFactor.TV);
-        }
-        resetInstance();
-        if (sIsNativeLoaded) {
-            sendToNative(getInstance().mIDeviceInfo);
-        }
+        setFormFactor(FormFactor.TV, isTV);
     }
 
     public static boolean isTV() {
@@ -293,15 +251,11 @@ public final class DeviceInfo {
      *     {@code false} otherwise (including on legacy Samsung foldables).
      */
     public static boolean isFoldable() {
-        return (sIsFoldableForTesting != null)
-                ? sIsFoldableForTesting
-                : getInstance().mIDeviceInfo.isFoldable;
+        return getInstance().mIDeviceInfo.isFoldable;
     }
 
     public static boolean isDesktop() {
-        return (sIsDesktopForTesting != null)
-                ? sIsDesktopForTesting
-                : getInstance().mIDeviceInfo.isDesktop;
+        return getInstance().mIDeviceInfo.isDesktop;
     }
 
     public static int getVulkanDeqpLevel() {
@@ -309,33 +263,27 @@ public final class DeviceInfo {
     }
 
     public static boolean isXr() {
-        return (sIsXrForTesting != null) ? sIsXrForTesting : getInstance().mIDeviceInfo.isXr;
+        return getInstance().mIDeviceInfo.isXr;
     }
 
     public static boolean isRetailDemoMode() {
-        if (sIsRetailDemoModeForTesting != null) {
-            return sIsRetailDemoModeForTesting;
+        DeviceInfo instance = getInstance();
+        if (instance.mIsRetailDemoMode != null) {
+            return instance.mIsRetailDemoMode;
         }
         // Always assume false for tests, unless specifically overridden by a test.
         if (BuildConfig.IS_FOR_TEST) {
             return false;
         }
-        DeviceInfo instance = getInstance();
-        boolean ret;
-        if (instance.mIsRetailDemoMode != null) {
-            ret = instance.mIsRetailDemoMode;
-        } else {
-            ContentResolver resolver = ContextUtils.getApplicationContext().getContentResolver();
-            // Android demo mode (Settings.Global.DEVICE_DEMO_MODE is @hide).
-            ret = Settings.Global.getInt(resolver, "device_demo_mode", 0) != 0;
-            instance.mIsRetailDemoMode = ret;
-        }
-        return ret;
+        ContentResolver resolver = ContextUtils.getApplicationContext().getContentResolver();
+        // Android demo mode (Settings.Global.DEVICE_DEMO_MODE is @hide).
+        instance.mIsRetailDemoMode = Settings.Global.getInt(resolver, "device_demo_mode", 0) != 0;
+        return instance.mIsRetailDemoMode;
     }
 
     @CalledByNative
     private static boolean isRetailDemoModeForNative() {
-        sIsRetailDemoModeNativeLoaded = true;
+        sIsNativeCachedForTesting = true;
         return isRetailDemoMode();
     }
 
@@ -401,105 +349,90 @@ public final class DeviceInfo {
     static void resetGmsInfoForTesting() {
         synchronized (GMS_INFO_LOCK) {
             sGmsInfo = null;
-            sGmsVersionCodeForTesting = null;
         }
-        sIsGmsVersionNativeLoaded = false;
+        resetInstanceForTesting(); // IN-TEST
     }
 
     @CalledByNativeForTesting
     public static void setIsXrForTesting(boolean value) {
-        sIsXrForTesting = value;
-        ResettersForTesting.register(
-                () -> {
-                    sIsXrForTesting = null;
-                    resetInstance();
-                });
-        if (value) {
-            setExclusiveFormFactorForTesting(FormFactor.XR);
-        }
-        resetInstance();
-        if (sIsNativeLoaded) {
-            sendToNative(getInstance().mIDeviceInfo);
-        }
+        setFormFactor(FormFactor.XR, value);
     }
 
     @CalledByNativeForTesting
     public static void resetIsXrForTesting() {
-        sIsXrForTesting = null;
-        resetInstance();
+        swapInstance(null);
     }
 
     @CalledByNativeForTesting
     public static void setIsRetailDemoModeForTesting(boolean value) {
-        sIsRetailDemoModeForTesting = value;
-        ResettersForTesting.register(DeviceInfo::resetIsRetailDemoModeForTesting);
-        resetInstance();
-        clearNativeRetailDemoModeCache();
+        DeviceInfo next = new DeviceInfo(getInstance());
+        next.mIsRetailDemoMode = value;
+        DeviceInfo prev = swapInstance(next);
+        ResettersForTesting.register(() -> swapInstance(prev));
     }
 
     @CalledByNativeForTesting
     static void resetIsRetailDemoModeForTesting() {
-        sIsRetailDemoModeForTesting = null;
-        resetInstance();
-        clearNativeRetailDemoModeCache();
-    }
-
-    private static void clearNativeRetailDemoModeCache() {
-        // Native caches the value only after its first read, which also means the library is
-        // loaded.
-        if (sIsRetailDemoModeNativeLoaded) {
-            DeviceInfoJni.get().clearRetailDemoModeCacheForTesting(); // IN-TEST
-        }
+        swapInstance(null);
     }
 
     @CalledByNativeForTesting
     public static void setIsDesktopForTesting(boolean isDesktop) {
-        sIsDesktopForTesting = isDesktop;
-        ResettersForTesting.register(
-                () -> {
-                    sIsDesktopForTesting = null;
-                    resetInstance();
-                });
-        if (isDesktop) {
-            setExclusiveFormFactorForTesting(FormFactor.DESKTOP);
-        }
-        resetInstance();
-        if (sIsNativeLoaded) {
-            sendToNative(getInstance().mIDeviceInfo);
-        }
+        setFormFactor(FormFactor.DESKTOP, isDesktop);
     }
 
     @CalledByNativeForTesting
     public static void resetIsDesktopForTesting() {
-        sIsDesktopForTesting = null;
-        resetInstance();
-        if (sIsNativeLoaded) {
-            sendToNative(getInstance().mIDeviceInfo);
-        }
+        swapInstance(null);
     }
 
     @CalledByNativeForTesting
     public static void setIsFoldableForTesting(boolean value) {
-        sIsFoldableForTesting = value;
-        ResettersForTesting.register(
-                () -> {
-                    sIsFoldableForTesting = null;
-                    resetInstance();
-                });
-        resetInstance();
-        if (sIsNativeLoaded) {
-            sendToNative(getInstance().mIDeviceInfo);
-        }
+        DeviceInfo next = new DeviceInfo(getInstance());
+        next.mIDeviceInfo.isFoldable = value;
+        DeviceInfo prev = swapInstance(next);
+        ResettersForTesting.register(() -> swapInstance(prev));
     }
 
     @CalledByNativeForTesting
     public static void resetIsFoldableForTesting() {
-        sIsFoldableForTesting = null;
-        resetInstance();
+        swapInstance(null);
     }
 
     public static void resetInstanceForTesting() {
         resetInstance();
+        sInstanceForTesting = null;
+        if (sIsNativeCachedForTesting) {
+            sendToNative(getInstance().mIDeviceInfo);
+        }
+    }
+
+    // Does not register a ResettersForTesting callback so it is safe to call while resetting.
+    private static @Nullable DeviceInfo swapInstance(@Nullable DeviceInfo next) {
+        DeviceInfo prev = sInstanceForTesting;
+        if (prev == next) {
+            return prev;
+        }
+        sInstanceForTesting = next;
+        if (sIsNativeCachedForTesting) {
+            sendToNative(getInstance().mIDeviceInfo);
+        }
+        return prev;
+    }
+
+    private static void setFormFactor(@FormFactor int formFactor, boolean value) {
+        DeviceInfo next = new DeviceInfo(getInstance());
+        IDeviceInfo info = next.mIDeviceInfo;
+        info.isTv = formFactor == FormFactor.TV ? value : (!value && info.isTv);
+        info.isAutomotive =
+                formFactor == FormFactor.AUTOMOTIVE ? value : (!value && info.isAutomotive);
+        info.isDesktop = formFactor == FormFactor.DESKTOP ? value : (!value && info.isDesktop);
+        info.isXr = formFactor == FormFactor.XR ? value : (!value && info.isXr);
+        if (info.isDesktop) {
+            info.isFoldable = false;
+        }
+        DeviceInfo prev = swapInstance(next);
+        ResettersForTesting.register(() -> swapInstance(prev));
     }
 
     private static void resetInstance() {
@@ -513,9 +446,12 @@ public final class DeviceInfo {
     }
 
     private static DeviceInfo getInstance() {
+        DeviceInfo override = sInstanceForTesting;
+        if (override != null) {
+            return override;
+        }
         // Tests that mock out things DeviceInfo is based on must call resetInstanceForTesting()
-        // so that cached values are invalidated. The *ForTesting setters in this class do this
-        // automatically.
+        // so that cached values are invalidated.
         synchronized (CREATION_LOCK) {
             // In test builds, --force-desktop-android can be added after the instance was created
             // (e.g. native browser tests read flags from a command-line file after the Java
@@ -613,6 +549,20 @@ public final class DeviceInfo {
                 && sensorManager.getDefaultSensor(Sensor.TYPE_HINGE_ANGLE) != null;
     }
 
+    private DeviceInfo(DeviceInfo other) {
+        mIDeviceInfo = new IDeviceInfo();
+        mIDeviceInfo.gmsVersionCode = other.mIDeviceInfo.gmsVersionCode;
+        mIDeviceInfo.isAutomotive = other.mIDeviceInfo.isAutomotive;
+        mIDeviceInfo.isDesktop = other.mIDeviceInfo.isDesktop;
+        mIDeviceInfo.isFoldable = other.mIDeviceInfo.isFoldable;
+        mIDeviceInfo.isTv = other.mIDeviceInfo.isTv;
+        mIDeviceInfo.vulkanDeqpLevel = other.mIDeviceInfo.vulkanDeqpLevel;
+        mIDeviceInfo.isXr = other.mIDeviceInfo.isXr;
+        mIDeviceInfo.wasLaunchedOnLargeDisplay = other.mIDeviceInfo.wasLaunchedOnLargeDisplay;
+        mForceDesktopSwitchForTesting = other.mForceDesktopSwitchForTesting;
+        mIsRetailDemoMode = other.mIsRetailDemoMode;
+    }
+
     private DeviceInfo() {
         mIDeviceInfo = new IDeviceInfo();
         sInitialized = true;
@@ -622,9 +572,6 @@ public final class DeviceInfo {
         int uiMode = appContext.getResources().getConfiguration().uiMode;
         mIDeviceInfo.isTv =
                 (uiMode & Configuration.UI_MODE_TYPE_MASK) == Configuration.UI_MODE_TYPE_TELEVISION;
-        if (sIsTVForTesting != null) {
-            mIDeviceInfo.isTv = sIsTVForTesting;
-        }
 
         // On Android T+, reuse the feature list that is already needed for the Vulkan deQP level
         // rather than making separate PackageManager calls for each form-factor feature.
@@ -650,21 +597,14 @@ public final class DeviceInfo {
         }
         mIDeviceInfo.isAutomotive = isAutomotive;
 
-        if (sIsAutomotiveForTesting != null) {
-            mIDeviceInfo.isAutomotive = sIsAutomotiveForTesting;
-        }
-
         mForceDesktopSwitchForTesting = BuildConfig.IS_FOR_TEST && hasForceDesktopSwitch();
         mIDeviceInfo.isDesktop =
-                (sIsDesktopForTesting != null)
-                        ? sIsDesktopForTesting
-                        : (BuildConfig.IS_DESKTOP_ANDROID
-                                        && (systemFeatures != null
-                                                ? systemFeatures.mHasPc
-                                                : pm.hasSystemFeature(
-                                                        PackageManager.FEATURE_PC))) // nocheck
-                                || CommandLine.getInstance()
-                                        .hasSwitch(BaseSwitches.FORCE_DESKTOP_ANDROID);
+                (BuildConfig.IS_DESKTOP_ANDROID
+                                && (systemFeatures != null
+                                        ? systemFeatures.mHasPc
+                                        : pm.hasSystemFeature(
+                                                PackageManager.FEATURE_PC))) // nocheck
+                        || CommandLine.getInstance().hasSwitch(BaseSwitches.FORCE_DESKTOP_ANDROID);
 
         if (Process.isIsolated()) {
             // TODO(crbug.com/583357788): All java DeviceInfo in child process should be populated
@@ -688,9 +628,6 @@ public final class DeviceInfo {
                                             PackageManager.FEATURE_SENSOR_HINGE_ANGLE))
                             && hasHingeAngleSensor(appContext);
         }
-        if (sIsFoldableForTesting != null) {
-            mIDeviceInfo.isFoldable = sIsFoldableForTesting;
-        }
 
         mIDeviceInfo.vulkanDeqpLevel = systemFeatures == null ? 0 : systemFeatures.mVulkanDeqpLevel;
 
@@ -701,45 +638,6 @@ public final class DeviceInfo {
                 systemFeatures != null
                         ? systemFeatures.mHasXr
                         : pm.hasSystemFeature(XR_OPENXR_FEATURE_NAME);
-        if (sIsXrForTesting != null) {
-            mIDeviceInfo.isXr = sIsXrForTesting;
-        }
-    }
-
-    private static void setExclusiveFormFactorForTesting(@FormFactor int activeFormFactor) {
-        if (activeFormFactor != FormFactor.TV) {
-            sIsTVForTesting = false;
-            ResettersForTesting.register(
-                    () -> {
-                        sIsTVForTesting = null;
-                        resetInstance();
-                    });
-        }
-        if (activeFormFactor != FormFactor.AUTOMOTIVE) {
-            sIsAutomotiveForTesting = false;
-            ResettersForTesting.register(
-                    () -> {
-                        sIsAutomotiveForTesting = null;
-                        resetInstance();
-                    });
-        }
-        if (activeFormFactor != FormFactor.DESKTOP) {
-            sIsDesktopForTesting = false;
-            ResettersForTesting.register(
-                    () -> {
-                        sIsDesktopForTesting = null;
-                        resetInstance();
-                    });
-        }
-        if (activeFormFactor != FormFactor.XR) {
-            sIsXrForTesting = false;
-            ResettersForTesting.register(
-                    () -> {
-                        sIsXrForTesting = null;
-                        resetInstance();
-                    });
-        }
-        resetInstance();
     }
 
     @NativeMethods
@@ -756,7 +654,5 @@ public final class DeviceInfo {
         void setGmsVersionCode(@JniType("std::string") String gmsVersionCode);
 
         boolean isFoldable();
-
-        void clearRetailDemoModeCacheForTesting(); // IN-TEST
     }
 }

@@ -56,4 +56,45 @@ TEST(DeviceInfoTest, RetailDemoModeOverrideUpdatesCachedValue) {
   EXPECT_FALSE(is_retail_demo_mode());
 }
 
+TEST(DeviceInfoTest, FormFactorOverridesSyncAndDoNotPoisonSiblings) {
+  const bool initial_tv = is_tv();
+  const bool initial_automotive = is_automotive();
+  const bool initial_desktop = is_desktop();
+  const bool initial_xr = is_xr();
+  const bool initial_foldable = is_foldable();
+
+  auto expect_initial = [&]() {
+    EXPECT_EQ(initial_tv, is_tv());
+    EXPECT_EQ(initial_automotive, is_automotive());
+    EXPECT_EQ(initial_desktop, is_desktop());
+    EXPECT_EQ(initial_xr, is_xr());
+    EXPECT_EQ(initial_foldable, is_foldable());
+  };
+
+  set_is_desktop_for_testing(true);
+  EXPECT_TRUE(is_desktop());
+  EXPECT_FALSE(is_automotive());
+  EXPECT_FALSE(is_xr());
+  EXPECT_FALSE(is_foldable());
+  reset_is_desktop_for_testing();
+  expect_initial();
+
+  set_is_automotive_for_testing(true);
+  EXPECT_TRUE(is_automotive());
+  EXPECT_FALSE(is_desktop());
+  reset_is_automotive_for_testing();
+  expect_initial();
+
+  set_is_xr_for_testing();
+  EXPECT_TRUE(is_xr());
+  EXPECT_FALSE(is_automotive());
+  reset_is_xr_for_testing();
+  expect_initial();
+
+  set_is_foldable_for_testing(!initial_foldable);
+  EXPECT_EQ(!initial_foldable, is_foldable());
+  reset_is_foldable_for_testing();
+  expect_initial();
+}
+
 }  // namespace base::android::device_info
