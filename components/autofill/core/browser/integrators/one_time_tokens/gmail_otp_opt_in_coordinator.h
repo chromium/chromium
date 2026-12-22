@@ -6,12 +6,14 @@
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_INTEGRATORS_ONE_TIME_TOKENS_GMAIL_OTP_OPT_IN_COORDINATOR_H_
 
 #include "base/callback_list.h"
+#include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/time/time.h"
 #include "components/autofill/core/browser/integrators/one_time_tokens/gmail_otp_opt_in_result.h"
 #include "components/one_time_tokens/core/browser/util/expiring_subscription.h"
+#include "components/prefs/pref_change_registrar.h"
 
 namespace base {
 class SupportsUserData;
@@ -80,6 +82,7 @@ class GmailOtpOptInCoordinator {
  private:
   void OnOtpFieldsDetected();
   void OnTickleReceived();
+  void OnGmailOtpFillingEnabledPrefChanged();
   GmailOtpOptInState GetOptInState(const PrefService& prefs) const;
   void OnOptInBubbleClosed(GmailOtpOptInResult result);
 
@@ -87,6 +90,7 @@ class GmailOtpOptInCoordinator {
   const raw_ptr<one_time_tokens::GmailOtpBackend> gmail_otp_backend_;
   const raw_ref<base::SupportsUserData> session_user_data_;
 
+  PrefChangeRegistrar pref_change_registrar_;
   base::CallbackListSubscription otp_fields_detected_subscription_;
   one_time_tokens::ExpiringSubscription tickle_subscription_;
 
@@ -99,6 +103,9 @@ class GmailOtpOptInCoordinator {
   // `OnTickleReceived()` can be invoked synchronously inside
   // `SubscribeToTickles()` before `tickle_subscription_` is assigned.
   bool is_bubble_showing_ = false;
+  // Cancels the in-flight opt-in bubble request returned by
+  // `AutofillClient::ShowGmailOtpOptInBubble()`.
+  base::OnceClosure cancel_bubble_callback_;
 
   base::WeakPtrFactory<GmailOtpOptInCoordinator> weak_ptr_factory_{this};
 };

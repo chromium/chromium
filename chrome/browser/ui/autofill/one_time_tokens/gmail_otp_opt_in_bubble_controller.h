@@ -49,9 +49,14 @@ class GmailOtpOptInBubbleController : public AutofillBubbleControllerBase {
   static GmailOtpOptInBubbleController* From(tabs::TabInterface& tab);
 
   // Configures the bubble with `account_email` and `callback`, and requests
-  // `BubbleManager` to show or queue it with `force_show = false`.
-  void SetUpAndShowBubble(const std::u16string& account_email,
-                          ResultCallback callback);
+  // `BubbleManager` to show or queue it with `force_show = false`. Returns a
+  // closure that cancels this request (hiding the bubble if showing or
+  // removing it from `BubbleManager`'s pending queue, and running `callback`
+  // with `GmailOtpOptInResult::kDiscarded`), or a null closure if the request
+  // was immediately discarded. Running the returned closure after the request
+  // has already completed is a no-op.
+  base::OnceClosure SetUpAndShowBubble(const std::u16string& account_email,
+                                       ResultCallback callback);
 
   // Called by the bubble view when its widget is closing.
   void OnBubbleClosed(GmailOtpOptInResult result);
@@ -81,6 +86,11 @@ class GmailOtpOptInBubbleController : public AutofillBubbleControllerBase {
   // AutofillBubbleControllerBase:
   AutofillBubbleBase* DoShowBubble() override;
 
+  // Cancels the in-flight bubble request, hiding the bubble if showing or
+  // removing it from `BubbleManager`'s pending queue, and running `callback_`
+  // with `GmailOtpOptInResult::kDiscarded`.
+  void CancelBubbleRequest();
+
   ui::ScopedUnownedUserData<GmailOtpOptInBubbleController>
       scoped_unowned_user_data_;
 
@@ -88,6 +98,10 @@ class GmailOtpOptInBubbleController : public AutofillBubbleControllerBase {
   ResultCallback callback_;
   BubbleViewFactory bubble_view_factory_;
 
+  // Invalidated whenever the in-flight bubble request finishes so stale
+  // cancellation closures returned by `SetUpAndShowBubble()` become no-ops.
+  base::WeakPtrFactory<GmailOtpOptInBubbleController> cancel_weak_ptr_factory_{
+      this};
   base::WeakPtrFactory<GmailOtpOptInBubbleController> weak_ptr_factory_{this};
 };
 

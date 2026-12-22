@@ -336,7 +336,7 @@ class ChromeAutofillClient : public ContentAutofillClient {
   void ShowEmailVerificationLoadingToast(
       base::OnceClosure cancel_callback) final;
   void ShowEmailVerificationErrorToast() final;
-  void ShowGmailOtpOptInBubble(
+  base::OnceClosure ShowGmailOtpOptInBubble(
       const std::u16string& account_email,
       base::OnceCallback<void(GmailOtpOptInResult)> callback) final;
 

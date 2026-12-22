@@ -1623,7 +1623,9 @@ TEST_F(ChromeAutofillClientTest, OpenGmailForOtps) {
 TEST_F(ChromeAutofillClientTest,
        ShowGmailOtpOptInBubble_WithoutTabInterface_RunsCallbackWithDiscarded) {
   base::test::TestFuture<GmailOtpOptInResult> future;
-  client()->ShowGmailOtpOptInBubble(u"user@gmail.com", future.GetCallback());
+  base::OnceClosure cancel_callback = client()->ShowGmailOtpOptInBubble(
+      u"user@gmail.com", future.GetCallback());
+  EXPECT_TRUE(cancel_callback.is_null());
   EXPECT_FALSE(future.IsReady());
   EXPECT_EQ(future.Get(), GmailOtpOptInResult::kDiscarded);
 }

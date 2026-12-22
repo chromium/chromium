@@ -1053,8 +1053,11 @@ class AutofillClient {
 
   // Shows the bubble asking the user to opt in to fetching one-time
   // verification codes from Gmail for `account_email`, invoking `callback` with
-  // the user's decision.
-  virtual void ShowGmailOtpOptInBubble(
+  // the user's decision. Returns a closure that cancels the active or queued
+  // bubble (running `callback` with `GmailOtpOptInResult::kDiscarded` if it has
+  // not yet completed; otherwise a no-op), or a null closure if the bubble
+  // could not be shown or queued.
+  virtual base::OnceClosure ShowGmailOtpOptInBubble(
       const std::u16string& account_email,
       base::OnceCallback<void(GmailOtpOptInResult)> callback);
 

@@ -97,8 +97,8 @@ class GmailOtpOptInBubbleInteractiveUiTest : public InteractiveBrowserTest {
         CheckResult([this]() { return controller()->IsShowingBubble(); },
                     false),
         Do([this, callback = std::move(callback)]() mutable {
-          autofill_client()->ShowGmailOtpOptInBubble(std::u16string(kTestEmail),
-                                                     std::move(callback));
+          cancel_bubble_ = autofill_client()->ShowGmailOtpOptInBubble(
+              std::u16string(kTestEmail), std::move(callback));
         }),
         CheckResult([this]() { return controller()->IsShowingBubble(); }, true),
         CheckState(kOptInResultState, std::nullopt));
@@ -110,6 +110,8 @@ class GmailOtpOptInBubbleInteractiveUiTest : public InteractiveBrowserTest {
         CheckResult([this]() { return controller()->IsShowingBubble(); },
                     false));
   }
+
+  base::OnceClosure cancel_bubble_;
 
  private:
   base::test::ScopedFeatureList feature_list_{
@@ -251,6 +253,60 @@ IN_PROC_BROWSER_TEST_F(GmailOtpOptInBubbleInteractiveUiTest,
       WaitForHide(GmailOtpOptInBubbleView::kTurnOnButtonId),
       WaitForState(kOptInResultState, std::optional<GmailOtpOptInResult>(
                                           GmailOtpOptInResult::kDiscarded)));
+}
+
+IN_PROC_BROWSER_TEST_F(GmailOtpOptInBubbleInteractiveUiTest,
+                       CancelCallbackClosesVisibleBubble) {
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(ShowBubble(),
+                  WaitForShow(GmailOtpOptInBubbleView::kTurnOnButtonId),
+                  Do([this]() {
+                    ASSERT_TRUE(cancel_bubble_);
+                    std::move(cancel_bubble_).Run();
+                  }),
+                  WaitForHide(GmailOtpOptInBubbleView::kTurnOnButtonId),
+                  EnsureClosedWithResult(GmailOtpOptInResult::kDiscarded),
+                  Do([&histogram_tester]() {
+                    histogram_tester.ExpectUniqueSample(
+                        "OneTimeTokens.Gmail.OptIn.BubbleResult",
+                        GmailOtpOptInResult::kDiscarded, 1);
+                  }));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    GmailOtpOptInBubbleInteractiveUiTest,
+    LearnMoreLinkThenCancelCallbackDoesNotReshowOnTabSwitch) {
+  auto is_showing_bubble = [initial_controller = controller()]() {
+    return initial_controller->IsShowingBubble();
+  };
+  base::HistogramTester histogram_tester;
+
+  RunTestSequence(
+      ShowBubble(), WaitForShow(GmailOtpOptInBubbleView::kDescriptionLabelId),
+      InstrumentNextTab(kSettingsTabId),
+      NameChildViewByType<views::Link>(
+          GmailOtpOptInBubbleView::kDescriptionLabelId, kLearnMoreLinkName),
+      DoDefaultAction(kLearnMoreLinkName),
+      WaitForHide(GmailOtpOptInBubbleView::kTurnOnButtonId),
+      WaitForWebContentsReady(
+          kSettingsTabId, chrome::GetSettingsUrl(chrome::kContactInfoSubPage)),
+      CheckResult(is_showing_bubble, false),
+      CheckState(kOptInResultState, std::nullopt), Do([this]() {
+        ASSERT_TRUE(cancel_bubble_);
+        std::move(cancel_bubble_).Run();
+      }),
+      WaitForState(kOptInResultState, std::optional<GmailOtpOptInResult>(
+                                          GmailOtpOptInResult::kDiscarded)),
+      SelectTab(kTabStripElementId, 0), CheckResult(is_showing_bubble, false),
+      EnsureNotPresent(GmailOtpOptInBubbleView::kTurnOnButtonId),
+      Do([&histogram_tester]() {
+        histogram_tester.ExpectUniqueSample(
+            "OneTimeTokens.Gmail.OptIn.LearnMoreClicked", true, 1);
+        histogram_tester.ExpectUniqueSample(
+            "OneTimeTokens.Gmail.OptIn.BubbleResult",
+            GmailOtpOptInResult::kDiscarded, 1);
+      }));
 }
 
 }  // namespace

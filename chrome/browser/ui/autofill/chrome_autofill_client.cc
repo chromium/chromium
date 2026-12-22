@@ -1552,20 +1552,20 @@ void ChromeAutofillClient::ShowEmailVerificationErrorToast() {
       EmailVerificationController::CompletionStatus::kError);
 }
 
-void ChromeAutofillClient::ShowGmailOtpOptInBubble(
+base::OnceClosure ChromeAutofillClient::ShowGmailOtpOptInBubble(
     const std::u16string& account_email,
     base::OnceCallback<void(GmailOtpOptInResult)> callback) {
 #if !BUILDFLAG(IS_ANDROID)
   tabs::TabInterface* tab = GetTabInterface();
   if (auto* controller =
           tab ? GmailOtpOptInBubbleController::From(*tab) : nullptr) {
-    controller->SetUpAndShowBubble(account_email, std::move(callback));
-    return;
+    return controller->SetUpAndShowBubble(account_email, std::move(callback));
   }
 #endif
   base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
       FROM_HERE,
       base::BindOnce(std::move(callback), GmailOtpOptInResult::kDiscarded));
+  return base::NullCallback();
 }
 
 void ChromeAutofillClient::ShowAutofillSuggestionsImpl(

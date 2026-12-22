@@ -53,6 +53,14 @@ GmailOtpOptInCoordinator::GmailOtpOptInCoordinator(
     : client_(client),
       gmail_otp_backend_(gmail_otp_backend),
       session_user_data_(session_user_data) {
+  if (PrefService* prefs = client_->GetPrefs()) {
+    pref_change_registrar_.Init(prefs);
+    pref_change_registrar_.Add(
+        prefs::kAutofillGmailOtpFillingEnabled,
+        base::BindRepeating(
+            &GmailOtpOptInCoordinator::OnGmailOtpFillingEnabledPrefChanged,
+            weak_ptr_factory_.GetWeakPtr()));
+  }
   if (OtpFieldDetector* detector = client_->GetOtpFieldDetector()) {
     otp_fields_detected_subscription_ =
         detector->RegisterOtpFieldsDetectedCallback(
@@ -97,10 +105,20 @@ void GmailOtpOptInCoordinator::OnTickleReceived() {
   }
 
   is_bubble_showing_ = true;
-  client_->ShowGmailOtpOptInBubble(
+  base::OnceClosure cancel_bubble_callback = client_->ShowGmailOtpOptInBubble(
       base::UTF8ToUTF16(*email),
       base::BindOnce(&GmailOtpOptInCoordinator::OnOptInBubbleClosed,
                      weak_ptr_factory_.GetWeakPtr()));
+  if (is_bubble_showing_) {
+    cancel_bubble_callback_ = std::move(cancel_bubble_callback);
+  }
+}
+
+void GmailOtpOptInCoordinator::OnGmailOtpFillingEnabledPrefChanged() {
+  if (is_bubble_showing_ && cancel_bubble_callback_ &&
+      prefs::IsAutofillGmailOtpFillingEnabled(pref_change_registrar_.prefs())) {
+    std::move(cancel_bubble_callback_).Run();
+  }
 }
 
 GmailOtpOptInState GmailOtpOptInCoordinator::GetOptInState(
@@ -125,6 +143,7 @@ GmailOtpOptInState GmailOtpOptInCoordinator::GetOptInState(
 
 void GmailOtpOptInCoordinator::OnOptInBubbleClosed(GmailOtpOptInResult result) {
   is_bubble_showing_ = false;
+  cancel_bubble_callback_.Reset();
   switch (result) {
     case GmailOtpOptInResult::kAccepted:
       if (PrefService* prefs = client_->GetPrefs()) {

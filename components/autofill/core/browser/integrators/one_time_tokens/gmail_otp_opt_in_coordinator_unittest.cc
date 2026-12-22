@@ -8,8 +8,10 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/supports_user_data.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/mock_callback.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
 #include "components/autofill/core/browser/foundations/test_autofill_client.h"
@@ -48,7 +50,7 @@ class MockOptInAutofillClient : public TestAutofillClient {
   MockOptInAutofillClient() = default;
   ~MockOptInAutofillClient() override = default;
 
-  MOCK_METHOD(void,
+  MOCK_METHOD(base::OnceClosure,
               ShowGmailOtpOptInBubble,
               (const std::u16string& account_email,
                base::OnceCallback<void(GmailOtpOptInResult)> callback),
@@ -266,6 +268,7 @@ TEST_F(GmailOtpOptInCoordinatorTest, DoesNotTriggerWhileBubbleAlreadyShowing) {
       .WillOnce([&](const std::u16string&,
                     base::OnceCallback<void(GmailOtpOptInResult)> callback) {
         bubble_callback = std::move(callback);
+        return base::NullCallback();
       });
   SimulateTickleReceived();
   Mock::VerifyAndClearExpectations(&client_);
@@ -336,6 +339,7 @@ TEST_F(GmailOtpOptInCoordinatorTest,
       .WillOnce([&](const std::u16string&,
                     base::OnceCallback<void(GmailOtpOptInResult)> cb) {
         captured_callback = std::move(cb);
+        return base::NullCallback();
       });
 
   SimulateOtpFieldDetected();
@@ -367,6 +371,7 @@ TEST_F(GmailOtpOptInCoordinatorTest,
       .WillOnce([&](const std::u16string&,
                     base::OnceCallback<void(GmailOtpOptInResult)> cb) {
         captured_callback = std::move(cb);
+        return base::NullCallback();
       });
 
   SimulateOtpFieldDetected();
@@ -400,6 +405,7 @@ TEST_F(GmailOtpOptInCoordinatorTest,
       .WillOnce([&](const std::u16string&,
                     base::OnceCallback<void(GmailOtpOptInResult)> cb) {
         captured_callback = std::move(cb);
+        return base::NullCallback();
       });
 
   SimulateOtpFieldDetected();
@@ -444,6 +450,7 @@ TEST_F(GmailOtpOptInCoordinatorTest,
         .WillOnce([&](const std::u16string&,
                       base::OnceCallback<void(GmailOtpOptInResult)> cb) {
           captured_callback = std::move(cb);
+          return base::NullCallback();
         });
 
     SimulateTickleReceived();
@@ -456,6 +463,133 @@ TEST_F(GmailOtpOptInCoordinatorTest,
                     client_.GetPrefs())
                     .is_null());
   }
+}
+
+// Verifies that enabling `kAutofillGmailOtpFillingEnabled` externally while the
+// opt-in bubble is showing cancels the bubble and clears `is_bubble_showing_`
+// so subsequent tickles report `kOptedIn` rather than `kBubbleAlreadyShowing`.
+TEST_F(GmailOtpOptInCoordinatorTest,
+       ExternalOptInWhileBubbleShowing_CancelsBubbleAndClearsShowingState) {
+  SignIn();
+  GmailOtpOptInCoordinator coordinator(client_, &gmail_otp_backend_,
+                                       session_user_data_);
+
+  base::OnceCallback<void(GmailOtpOptInResult)> captured_callback;
+  base::MockOnceClosure cancel_bubble;
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble)
+      .WillOnce([&](const std::u16string&,
+                    base::OnceCallback<void(GmailOtpOptInResult)> cb) {
+        captured_callback = std::move(cb);
+        return cancel_bubble.Get();
+      });
+
+  SimulateOtpFieldDetected();
+  SimulateTickleReceived();
+  ASSERT_TRUE(captured_callback);
+  Mock::VerifyAndClearExpectations(&client_);
+
+  EXPECT_CALL(cancel_bubble, Run).WillOnce([&]() {
+    std::move(captured_callback).Run(GmailOtpOptInResult::kDiscarded);
+  });
+  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
+  Mock::VerifyAndClearExpectations(&cancel_bubble);
+
+  EXPECT_TRUE(prefs::GetAutofillGmailOtpFillingActivationDismissalTimestamp(
+                  client_.GetPrefs())
+                  .is_null());
+
+  base::HistogramTester histogram_tester;
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble).Times(0);
+  SimulateTickleReceived();
+  histogram_tester.ExpectUniqueSample(kOptInStateHistogram,
+                                      GmailOtpOptInState::kOptedIn, 1);
+}
+
+// Verifies that programmatic cancellation after an external opt-in does not
+// record a dismissal timestamp or session cool-off, allowing the bubble to show
+// again if the user later disables the pref.
+TEST_F(GmailOtpOptInCoordinatorTest,
+       ExternalOptInWhileBubbleShowing_AllowsFutureTriggerAfterOptOut) {
+  SignIn();
+  GmailOtpOptInCoordinator coordinator(client_, &gmail_otp_backend_,
+                                       session_user_data_);
+
+  base::OnceCallback<void(GmailOtpOptInResult)> captured_callback;
+  base::MockOnceClosure cancel_bubble;
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble)
+      .WillOnce([&](const std::u16string&,
+                    base::OnceCallback<void(GmailOtpOptInResult)> cb) {
+        captured_callback = std::move(cb);
+        return cancel_bubble.Get();
+      });
+
+  SimulateOtpFieldDetected();
+  SimulateTickleReceived();
+  ASSERT_TRUE(captured_callback);
+  Mock::VerifyAndClearExpectations(&client_);
+
+  EXPECT_CALL(cancel_bubble, Run).WillOnce([&]() {
+    std::move(captured_callback).Run(GmailOtpOptInResult::kDiscarded);
+  });
+  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
+  Mock::VerifyAndClearExpectations(&cancel_bubble);
+
+  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), false);
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble).Times(1);
+  SimulateTickleReceived();
+}
+
+// Verifies that accepting the bubble itself does not invoke the cancellation
+// callback when the coordinator enables the pref.
+TEST_F(GmailOtpOptInCoordinatorTest,
+       OutcomeAccepted_DoesNotInvokeCancelCallback) {
+  SignIn();
+  GmailOtpOptInCoordinator coordinator(client_, &gmail_otp_backend_,
+                                       session_user_data_);
+
+  base::OnceCallback<void(GmailOtpOptInResult)> captured_callback;
+  base::MockOnceClosure cancel_bubble;
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble)
+      .WillOnce([&](const std::u16string&,
+                    base::OnceCallback<void(GmailOtpOptInResult)> cb) {
+        captured_callback = std::move(cb);
+        return cancel_bubble.Get();
+      });
+
+  SimulateOtpFieldDetected();
+  SimulateTickleReceived();
+  ASSERT_TRUE(captured_callback);
+  Mock::VerifyAndClearExpectations(&client_);
+
+  EXPECT_CALL(cancel_bubble, Run).Times(0);
+  std::move(captured_callback).Run(GmailOtpOptInResult::kAccepted);
+}
+
+// Verifies that enabling `kAutofillGmailOtpFillingEnabled` after the bubble has
+// already closed does not invoke the previously returned cancellation callback.
+TEST_F(GmailOtpOptInCoordinatorTest,
+       ExternalOptInAfterBubbleClosed_DoesNotInvokeCancelCallback) {
+  SignIn();
+  GmailOtpOptInCoordinator coordinator(client_, &gmail_otp_backend_,
+                                       session_user_data_);
+
+  base::OnceCallback<void(GmailOtpOptInResult)> captured_callback;
+  base::MockOnceClosure cancel_bubble;
+  EXPECT_CALL(client_, ShowGmailOtpOptInBubble)
+      .WillOnce([&](const std::u16string&,
+                    base::OnceCallback<void(GmailOtpOptInResult)> cb) {
+        captured_callback = std::move(cb);
+        return cancel_bubble.Get();
+      });
+
+  SimulateOtpFieldDetected();
+  SimulateTickleReceived();
+  ASSERT_TRUE(captured_callback);
+
+  std::move(captured_callback).Run(GmailOtpOptInResult::kLostFocus);
+
+  EXPECT_CALL(cancel_bubble, Run).Times(0);
+  prefs::SetAutofillGmailOtpFillingEnabled(client_.GetPrefs(), true);
 }
 
 }  // namespace

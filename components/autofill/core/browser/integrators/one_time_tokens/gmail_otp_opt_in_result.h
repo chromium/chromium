@@ -24,9 +24,9 @@ enum class GmailOtpOptInResult {
   kClosed = 3,
   // The bubble closed because it lost focus (e.g., clicking outside).
   kLostFocus = 4,
-  // The pending request in `BubbleManager` was dropped from the queue without
-  // finishing (e.g., timed out, preempted/replaced, or torn down on tab
-  // closure).
+  // The opt-in bubble or its pending request in `BubbleManager` was dropped
+  // without finishing (e.g., timed out, preempted/replaced, torn down on tab
+  // closure, or dismissed programmatically after the user opted in externally).
   kDiscarded = 5,
   kMaxValue = kDiscarded,
 };

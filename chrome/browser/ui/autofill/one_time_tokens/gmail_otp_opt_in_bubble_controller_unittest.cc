@@ -252,9 +252,10 @@ TEST_F(GmailOtpOptInBubbleControllerTest,
   ASSERT_TRUE(controller()->IsShowingBubble());
 
   base::test::TestFuture<GmailOtpOptInResult> second_future;
-  controller()->SetUpAndShowBubble(u"second@gmail.com",
-                                   second_future.GetCallback());
+  base::OnceClosure second_cancel = controller()->SetUpAndShowBubble(
+      u"second@gmail.com", second_future.GetCallback());
 
+  EXPECT_TRUE(second_cancel.is_null());
   EXPECT_EQ(second_future.Get(), GmailOtpOptInResult::kDiscarded);
   EXPECT_FALSE(first_future.IsReady());
   EXPECT_EQ(controller()->account_email(), u"first@gmail.com");
@@ -523,6 +524,138 @@ TEST_F(GmailOtpOptInBubbleControllerTest,
   EXPECT_EQ(future.Get(), GmailOtpOptInResult::kDiscarded);
   histogram_tester.ExpectUniqueSample("OneTimeTokens.Gmail.OptIn.BubbleResult",
                                       GmailOtpOptInResult::kDiscarded, 1);
+}
+
+TEST_F(
+    GmailOtpOptInBubbleControllerTest,
+    CancelCallback_WhenShowing_HidesBubbleShowsNextQueuedAndReportsDiscarded) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<GmailOtpOptInResult> future;
+  base::OnceClosure cancel_bubble =
+      controller()->SetUpAndShowBubble(u"user@gmail.com", future.GetCallback());
+  ASSERT_TRUE(cancel_bubble);
+  ASSERT_TRUE(controller()->IsShowingBubble());
+
+  // Queue a lower-priority bubble while the Gmail OTP opt-in bubble is active.
+  NiceMock<MockOtherBubbleController> wallet_controller(
+      BubbleType::kWalletablePassConsent);
+  bubble_manager()->RequestShowController(wallet_controller,
+                                          /*force_show=*/false);
+  ASSERT_FALSE(wallet_controller.IsShowingBubble());
+
+  EXPECT_CALL(mock_bubble_, Hide());
+  EXPECT_CALL(page_action_controller(), Hide(kActionGmailOtpOptIn));
+  EXPECT_CALL(wallet_controller, ShowBubble());
+  std::move(cancel_bubble).Run();
+
+  EXPECT_FALSE(controller()->IsShowingBubble());
+  EXPECT_TRUE(wallet_controller.IsShowingBubble());
+  EXPECT_EQ(future.Get(), GmailOtpOptInResult::kDiscarded);
+  histogram_tester.ExpectUniqueSample("OneTimeTokens.Gmail.OptIn.BubbleResult",
+                                      GmailOtpOptInResult::kDiscarded, 1);
+}
+
+TEST_F(
+    GmailOtpOptInBubbleControllerTest,
+    CancelCallback_WhenQueuedInBackgroundTab_RemovesFromQueueAndDoesNotReshow) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<GmailOtpOptInResult> future;
+  base::OnceClosure cancel_bubble =
+      controller()->SetUpAndShowBubble(u"user@gmail.com", future.GetCallback());
+  ASSERT_TRUE(cancel_bubble);
+  ASSERT_TRUE(controller()->IsShowingBubble());
+
+  // Deactivate the tab so the bubble is re-queued in BubbleManager.
+  EXPECT_CALL(mock_bubble_, Hide());
+  tab_interface()->Deactivate();
+  testing::Mock::VerifyAndClearExpectations(&mock_bubble_);
+  ASSERT_FALSE(controller()->IsShowingBubble());
+  ASSERT_TRUE(
+      bubble_manager()->HasPendingBubbleOfSameType(BubbleType::kGmailOtpOptIn));
+  ASSERT_FALSE(future.IsReady());
+
+  std::move(cancel_bubble).Run();
+
+  EXPECT_FALSE(
+      bubble_manager()->HasPendingBubbleOfSameType(BubbleType::kGmailOtpOptIn));
+  EXPECT_EQ(future.Get(), GmailOtpOptInResult::kDiscarded);
+  histogram_tester.ExpectUniqueSample("OneTimeTokens.Gmail.OptIn.BubbleResult",
+                                      GmailOtpOptInResult::kDiscarded, 1);
+
+  // Reactivating the tab must not reshow the canceled bubble.
+  tab_interface()->Activate();
+  EXPECT_FALSE(controller()->IsShowingBubble());
+}
+
+TEST_F(
+    GmailOtpOptInBubbleControllerTest,
+    CancelCallback_WhenPreemptedByHigherPriorityBubble_RemovesFromQueueOnly) {
+  base::HistogramTester histogram_tester;
+  base::test::TestFuture<GmailOtpOptInResult> future;
+  base::OnceClosure cancel_bubble =
+      controller()->SetUpAndShowBubble(u"user@gmail.com", future.GetCallback());
+  ASSERT_TRUE(cancel_bubble);
+  ASSERT_TRUE(controller()->IsShowingBubble());
+
+  // A higher-priority save-card bubble preempts the Gmail OTP opt-in bubble.
+  NiceMock<MockOtherBubbleController> card_controller(
+      BubbleType::kSaveUpdateCard);
+  EXPECT_CALL(mock_bubble_, Hide());
+  EXPECT_CALL(card_controller, ShowBubble());
+  bubble_manager()->RequestShowController(card_controller,
+                                          /*force_show=*/false);
+  testing::Mock::VerifyAndClearExpectations(&mock_bubble_);
+  ASSERT_FALSE(controller()->IsShowingBubble());
+  ASSERT_TRUE(card_controller.IsShowingBubble());
+
+  EXPECT_CALL(card_controller, HideBubble).Times(0);
+  std::move(cancel_bubble).Run();
+
+  EXPECT_TRUE(card_controller.IsShowingBubble());
+  EXPECT_FALSE(
+      bubble_manager()->HasPendingBubbleOfSameType(BubbleType::kGmailOtpOptIn));
+  EXPECT_EQ(future.Get(), GmailOtpOptInResult::kDiscarded);
+  histogram_tester.ExpectUniqueSample("OneTimeTokens.Gmail.OptIn.BubbleResult",
+                                      GmailOtpOptInResult::kDiscarded, 1);
+
+  // Closing the save-card bubble must not reshow the canceled opt-in bubble.
+  bubble_manager()->OnBubbleHiddenByController(card_controller,
+                                               /*show_next_bubble=*/true);
+  EXPECT_FALSE(controller()->IsShowingBubble());
+}
+
+TEST_F(GmailOtpOptInBubbleControllerTest,
+       StaleCancelCallback_DoesNotCancelSubsequentBubble) {
+  base::test::TestFuture<GmailOtpOptInResult> first_future;
+  base::OnceClosure first_cancel = controller()->SetUpAndShowBubble(
+      u"first@gmail.com", first_future.GetCallback());
+  ASSERT_TRUE(first_cancel);
+  ASSERT_TRUE(controller()->IsShowingBubble());
+
+  controller()->OnBubbleClosed(GmailOtpOptInResult::kLostFocus);
+  ASSERT_EQ(first_future.Get(), GmailOtpOptInResult::kLostFocus);
+  ASSERT_FALSE(controller()->IsShowingBubble());
+
+  // Start a second bubble request, then invoke the stale closure from the first
+  // request; the second bubble must remain visible and untouched.
+  base::test::TestFuture<GmailOtpOptInResult> second_future;
+  base::OnceClosure second_cancel = controller()->SetUpAndShowBubble(
+      u"second@gmail.com", second_future.GetCallback());
+  ASSERT_TRUE(second_cancel);
+  ASSERT_TRUE(controller()->IsShowingBubble());
+
+  EXPECT_CALL(mock_bubble_, Hide()).Times(0);
+  std::move(first_cancel).Run();
+  testing::Mock::VerifyAndClearExpectations(&mock_bubble_);
+
+  EXPECT_TRUE(controller()->IsShowingBubble());
+  EXPECT_FALSE(second_future.IsReady());
+
+  // The second request's own cancellation closure still works.
+  EXPECT_CALL(mock_bubble_, Hide());
+  std::move(second_cancel).Run();
+  EXPECT_FALSE(controller()->IsShowingBubble());
+  EXPECT_EQ(second_future.Get(), GmailOtpOptInResult::kDiscarded);
 }
 
 }  // namespace

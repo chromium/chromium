@@ -9,6 +9,7 @@
 
 #include "base/check_deref.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
 #include "chrome/browser/ui/autofill/autofill_bubble_base.h"
@@ -77,6 +78,7 @@ GmailOtpOptInBubbleController::GmailOtpOptInBubbleController(
           base::BindRepeating(&CreateGmailOtpOptInBubbleView)) {}
 
 GmailOtpOptInBubbleController::~GmailOtpOptInBubbleController() {
+  cancel_weak_ptr_factory_.InvalidateWeakPtrs();
   FinishWithResult(std::move(callback_), GmailOtpOptInResult::kDiscarded);
   if (IsShowingBubble()) {
     DoNotShowNextQueuedBubbleGuard guard = DoNotShowNextQueuedBubble();
@@ -90,16 +92,21 @@ GmailOtpOptInBubbleController* GmailOtpOptInBubbleController::From(
   return Get(tab.GetUnownedUserDataHost());
 }
 
-void GmailOtpOptInBubbleController::SetUpAndShowBubble(
+base::OnceClosure GmailOtpOptInBubbleController::SetUpAndShowBubble(
     const std::u16string& account_email,
     ResultCallback callback) {
   if (!IsBubbleManagerEnabled() || IsShowingBubble() || !MaySetUpBubble()) {
     FinishWithResult(std::move(callback), GmailOtpOptInResult::kDiscarded);
-    return;
+    return base::NullCallback();
   }
+  cancel_weak_ptr_factory_.InvalidateWeakPtrs();
   account_email_ = account_email;
   callback_ = std::move(callback);
+  base::OnceClosure cancel_callback =
+      base::BindOnce(&GmailOtpOptInBubbleController::CancelBubbleRequest,
+                     cancel_weak_ptr_factory_.GetWeakPtr());
   QueueOrShowBubble(/*force_show=*/false);
+  return cancel_callback;
 }
 
 void GmailOtpOptInBubbleController::OnBubbleClosed(GmailOtpOptInResult result) {
@@ -113,6 +120,7 @@ void GmailOtpOptInBubbleController::OnBubbleClosed(GmailOtpOptInResult result) {
     return;
   }
 
+  cancel_weak_ptr_factory_.InvalidateWeakPtrs();
   FinishWithResult(std::move(callback_), result);
 }
 
@@ -136,6 +144,7 @@ GmailOtpOptInBubbleController::GetWeakPtr() {
 }
 
 void GmailOtpOptInBubbleController::OnBubbleDiscarded() {
+  cancel_weak_ptr_factory_.InvalidateWeakPtrs();
   FinishWithResult(std::move(callback_), GmailOtpOptInResult::kDiscarded);
 }
 
@@ -157,6 +166,17 @@ GmailOtpOptInBubbleController::GetBubbleControllerBaseWeakPtr() {
 
 AutofillBubbleBase* GmailOtpOptInBubbleController::DoShowBubble() {
   return bubble_view_factory_.Run(web_contents(), this);
+}
+
+void GmailOtpOptInBubbleController::CancelBubbleRequest() {
+  cancel_weak_ptr_factory_.InvalidateWeakPtrs();
+  ResultCallback callback = std::move(callback_);
+  if (IsShowingBubble()) {
+    HideBubble(/*initiated_by_bubble_manager=*/false);
+  } else {
+    RemovePendingBubble();
+  }
+  FinishWithResult(std::move(callback), GmailOtpOptInResult::kDiscarded);
 }
 
 }  // namespace autofill
