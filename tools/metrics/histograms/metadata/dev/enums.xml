@@ -1363,6 +1363,20 @@ Called by update_protocol_commands_enum.py.-->
       label="ElementAccessibilityIssue::InteractiveContentMenuDescendant"/>
   <int value="121" label="ElementAccessibilityIssue::TextMenuDescendant"/>
   <int value="122" label="GenericIssue::InterestForOnPopoverInvoker"/>
+  <int value="123" label="BuiltInAIIssue::UnsupportedLanguage"/>
+  <int value="124" label="BuiltInAIIssue::UnsupportedDevice"/>
+  <int value="125" label="BuiltInAIIssue::DisallowedByPolicy"/>
+  <int value="126" label="BuiltInAIIssue::InvalidStoragePartition"/>
+  <int value="127" label="BuiltInAIIssue::Offline"/>
+  <int value="128" label="BuiltInAIIssue::DataSaverEnabled"/>
+  <int value="129" label="BuiltInAIIssue::MeteredConnectionBlocked"/>
+  <int value="130" label="BuiltInAIIssue::DownloadFailed"/>
+  <int value="131" label="BuiltInAIIssue::InsufficientDiskSpace"/>
+  <int value="132" label="BuiltInAIIssue::LanguagePackLimitExceeded"/>
+  <int value="133" label="BuiltInAIIssue::ServiceLimitExceeded"/>
+  <int value="134" label="BuiltInAIIssue::InitializationFailed"/>
+  <int value="135" label="BuiltInAIIssue::DisabledByUserSetting"/>
+  <int value="136" label="BuiltInAIIssue::ModelNotAvailable"/>
 </enum>
 
 <enum name="DevToolsIssuesPanelIssueExpanded">
