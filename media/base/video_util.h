@@ -58,25 +58,6 @@ MEDIA_EXPORT void FillYUVA(VideoFrame* frame,
 MEDIA_EXPORT void LetterboxVideoFrame(VideoFrame* frame,
                                       const gfx::Rect& view_area);
 
-// Rotates |src| plane by |rotation| degree with possible flipping vertically
-// and horizontally.
-// |rotation| is limited to {0, 90, 180, 270}.
-// |width| and |height| are expected to be even numbers.
-// Both |src| and |dest| planes are packed and have same |width| and |height|.
-// When |width| != |height| and rotated by 90/270, only the maximum square
-// portion located in the center is rotated. For example, for width=640 and
-// height=480, the rotated area is 480x480 located from row 0 through 479 and
-// from column 80 through 559. The leftmost and rightmost 80 columns are
-// ignored for both |src| and |dest|.
-// The caller is responsible for blanking out the margin area.
-MEDIA_EXPORT void RotatePlaneByPixels(const uint8_t* src,
-                                      uint8_t* dest,
-                                      int width,
-                                      int height,
-                                      int rotation,  // Clockwise.
-                                      bool flip_vert,
-                                      bool flip_horiz);
-
 // Copies the visible pixels of `src_frame` into `dest_frame`, rotated
 // clockwise by `rotation`. No scaling is applied, so the visible size of
 // `dest_frame` must be the rotated visible size of `src_frame`.
