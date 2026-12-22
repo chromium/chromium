@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "remoting/host/input_injector.h"
+#include "remoting/host/input_injector_win.h"
 
 #include <windows.h>
 
@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "base/compiler_specific.h"
+#include "base/containers/span.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/logging.h"
@@ -40,34 +41,13 @@ using protocol::MouseEvent;
 using protocol::TextEvent;
 using protocol::TouchEvent;
 
-// Helper used to call SendInput() API.
-void SendKeyboardInput(uint32_t flags,
-                       uint16_t scancode,
-                       uint16_t virtual_key) {
-  // Populate a Windows INPUT structure for the event.
-  INPUT input = {};
-  input.type = INPUT_KEYBOARD;
-  input.ki.time = 0;
-  input.ki.dwFlags = flags;
-  input.ki.wScan = scancode;
-  input.ki.wVk = virtual_key;
-  input.ki.dwExtraInfo = kCrdInputExtraInfo;
+UINT DefaultSendInput(base::span<INPUT> inputs) {
+  return ::SendInput(static_cast<UINT>(inputs.size()), inputs.data(),
+                     sizeof(INPUT));
+}
 
-  if ((flags & KEYEVENTF_UNICODE) == 0) {
-    // Windows scancodes are only 8-bit, so store the low-order byte into the
-    // event and set the extended flag if any high-order bits are set. The only
-    // high-order values we should see are 0xE0 or 0xE1. The extended bit
-    // usually distinguishes keys with the same meaning, e.g. left & right
-    // shift.
-    input.ki.wScan &= 0xFF;
-    if ((scancode & 0xFF00) != 0x0000) {
-      input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
-    }
-  }
-
-  if (SendInput(1, &input, sizeof(INPUT)) == 0) {
-    PLOG(ERROR) << "Failed to inject a key event";
-  }
+SHORT DefaultGetKeyState(int virtual_key) {
+  return ::GetKeyState(virtual_key);
 }
 
 // Parse move related operations from the input MouseEvent, and insert the
@@ -170,97 +150,58 @@ bool IsLockKey(int scancode) {
   return virtual_key == VK_CAPITAL || virtual_key == VK_NUMLOCK;
 }
 
-// Sets the keyboard lock states to those provided.
-void SetLockStates(std::optional<bool> caps_lock,
-                   std::optional<bool> num_lock) {
-  if (caps_lock) {
-    bool client_capslock_state = *caps_lock;
-    bool host_capslock_state = (GetKeyState(VK_CAPITAL) & 1) != 0;
-    if (client_capslock_state != host_capslock_state) {
-      SendKeyboardInput(0, 0, VK_CAPITAL);
-      SendKeyboardInput(KEYEVENTF_KEYUP, 0, VK_CAPITAL);
-    }
-  }
+}  // namespace
 
-  // Sets the keyboard lock states to those provided.
-  if (num_lock) {
-    bool client_numlock_state = *num_lock;
-    bool host_numlock_state = (GetKeyState(VK_NUMLOCK) & 1) != 0;
-    if (client_numlock_state != host_numlock_state) {
-      SendKeyboardInput(0, 0, VK_NUMLOCK);
-      SendKeyboardInput(KEYEVENTF_KEYUP, 0, VK_NUMLOCK);
-    }
-  }
-}
-
-// A class to generate events on Windows.
-class InputInjectorWin : public InputInjector {
+// The actual implementation resides in InputInjectorWin::Core class.
+class InputInjectorWin::Core : public base::RefCountedThreadSafe<Core> {
  public:
-  InputInjectorWin(scoped_refptr<base::SingleThreadTaskRunner> main_task_runner,
-                   scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner);
+  Core(scoped_refptr<base::SingleThreadTaskRunner> main_task_runner,
+       scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner);
 
-  InputInjectorWin(const InputInjectorWin&) = delete;
-  InputInjectorWin& operator=(const InputInjectorWin&) = delete;
+  Core(const Core&) = delete;
+  Core& operator=(const Core&) = delete;
 
-  ~InputInjectorWin() override;
+  // Mirrors the ClipboardStub interface.
+  void InjectClipboardEvent(const ClipboardEvent& event);
 
-  // ClipboardStub interface.
-  void InjectClipboardEvent(const ClipboardEvent& event) override;
+  // Mirrors the InputStub interface.
+  void InjectKeyEvent(const KeyEvent& event);
+  void InjectTextEvent(const TextEvent& event);
+  void InjectMouseEvent(const MouseEvent& event);
+  void InjectTouchEvent(const TouchEvent& event);
 
-  // InputStub interface.
-  void InjectKeyEvent(const KeyEvent& event) override;
-  void InjectTextEvent(const TextEvent& event) override;
-  void InjectMouseEvent(const MouseEvent& event) override;
-  void InjectTouchEvent(const TouchEvent& event) override;
+  // Mirrors the InputInjector interface.
+  void Start(std::unique_ptr<protocol::ClipboardStub> client_clipboard);
 
-  // InputInjector interface.
-  void Start(
-      std::unique_ptr<protocol::ClipboardStub> client_clipboard) override;
+  void Stop();
+
+  void SetSendInputCallbackForTesting(SendInputCallback callback);
+  void SetGetKeyStateCallbackForTesting(GetKeyStateCallback callback);
 
  private:
-  // The actual implementation resides in InputInjectorWin::Core class.
-  class Core : public base::RefCountedThreadSafe<Core> {
-   public:
-    Core(scoped_refptr<base::SingleThreadTaskRunner> main_task_runner,
-         scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner);
+  friend class base::RefCountedThreadSafe<Core>;
+  virtual ~Core();
 
-    Core(const Core&) = delete;
-    Core& operator=(const Core&) = delete;
+  void SendKeyboardInput(uint32_t flags,
+                         uint16_t scancode,
+                         uint16_t virtual_key);
+  void SetLockStates(std::optional<bool> caps_lock,
+                     std::optional<bool> num_lock);
 
-    // Mirrors the ClipboardStub interface.
-    void InjectClipboardEvent(const ClipboardEvent& event);
+  void HandleKey(const KeyEvent& event);
+  void HandleText(const TextEvent& event);
+  void HandleMouse(const MouseEvent& event);
+  void HandleTouch(const TouchEvent& event);
 
-    // Mirrors the InputStub interface.
-    void InjectKeyEvent(const KeyEvent& event);
-    void InjectTextEvent(const TextEvent& event);
-    void InjectMouseEvent(const MouseEvent& event);
-    void InjectTouchEvent(const TouchEvent& event);
+  void StartTouchInjector();
+  void StopTouchInjector();
 
-    // Mirrors the InputInjector interface.
-    void Start(std::unique_ptr<protocol::ClipboardStub> client_clipboard);
-
-    void Stop();
-
-   private:
-    friend class base::RefCountedThreadSafe<Core>;
-    virtual ~Core();
-
-    void HandleKey(const KeyEvent& event);
-    void HandleText(const TextEvent& event);
-    void HandleMouse(const MouseEvent& event);
-    void HandleTouch(const TouchEvent& event);
-
-    void StartTouchInjector();
-    void StopTouchInjector();
-
-    scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
-    scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner_;
-    std::unique_ptr<Clipboard> clipboard_;
-    std::unique_ptr<TouchInjectorWin, base::OnTaskRunnerDeleter>
-        touch_injector_;
-  };
-
-  scoped_refptr<Core> core_;
+  scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
+  scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner_;
+  std::unique_ptr<Clipboard> clipboard_;
+  std::unique_ptr<TouchInjectorWin, base::OnTaskRunnerDeleter> touch_injector_;
+  SendInputCallback send_input_callback_;
+  GetKeyStateCallback get_key_state_callback_;
 };
 
 InputInjectorWin::InputInjectorWin(
@@ -298,13 +239,25 @@ void InputInjectorWin::Start(
   core_->Start(std::move(client_clipboard));
 }
 
+void InputInjectorWin::SetSendInputCallbackForTesting(
+    SendInputCallback callback) {
+  core_->SetSendInputCallbackForTesting(std::move(callback));  // IN-TEST
+}
+
+void InputInjectorWin::SetGetKeyStateCallbackForTesting(
+    GetKeyStateCallback callback) {
+  core_->SetGetKeyStateCallbackForTesting(std::move(callback));  // IN-TEST
+}
+
 InputInjectorWin::Core::Core(
     scoped_refptr<base::SingleThreadTaskRunner> main_task_runner,
     scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner)
     : main_task_runner_(main_task_runner),
       ui_task_runner_(ui_task_runner),
       clipboard_(Clipboard::Create()),
-      touch_injector_(nullptr, base::OnTaskRunnerDeleter(main_task_runner)) {}
+      touch_injector_(nullptr, base::OnTaskRunnerDeleter(main_task_runner)),
+      send_input_callback_(base::BindRepeating(&DefaultSendInput)),
+      get_key_state_callback_(base::BindRepeating(&DefaultGetKeyState)) {}
 
 void InputInjectorWin::Core::InjectClipboardEvent(const ClipboardEvent& event) {
   if (!ui_task_runner_->BelongsToCurrentThread()) {
@@ -397,7 +350,73 @@ void InputInjectorWin::Core::StopTouchInjector() {
   }
 }
 
+void InputInjectorWin::Core::SetSendInputCallbackForTesting(
+    SendInputCallback callback) {
+  DCHECK(main_task_runner_->BelongsToCurrentThread());
+  DCHECK(callback);
+  send_input_callback_ = std::move(callback);
+}
+
+void InputInjectorWin::Core::SetGetKeyStateCallbackForTesting(
+    GetKeyStateCallback callback) {
+  DCHECK(main_task_runner_->BelongsToCurrentThread());
+  DCHECK(callback);
+  get_key_state_callback_ = std::move(callback);
+}
+
 InputInjectorWin::Core::~Core() {}
+
+void InputInjectorWin::Core::SendKeyboardInput(uint32_t flags,
+                                               uint16_t scancode,
+                                               uint16_t virtual_key) {
+  // Populate a Windows INPUT structure for the event.
+  INPUT input = {};
+  input.type = INPUT_KEYBOARD;
+  input.ki.time = 0;
+  input.ki.dwFlags = flags;
+  input.ki.wScan = scancode;
+  input.ki.wVk = virtual_key;
+  input.ki.dwExtraInfo = kCrdInputExtraInfo;
+
+  if ((flags & KEYEVENTF_UNICODE) == 0) {
+    // Windows scancodes are only 8-bit, so store the low-order byte into the
+    // event and set the extended flag if any high-order bits are set. The only
+    // high-order values we should see are 0xE0 or 0xE1. The extended bit
+    // usually distinguishes keys with the same meaning, e.g. left & right
+    // shift.
+    input.ki.wScan &= 0xFF;
+    if ((scancode & 0xFF00) != 0x0000) {
+      input.ki.dwFlags |= KEYEVENTF_EXTENDEDKEY;
+    }
+  }
+
+  if (send_input_callback_.Run(base::span_from_ref(input)) == 0) {
+    PLOG(ERROR) << "Failed to inject a key event";
+  }
+}
+
+void InputInjectorWin::Core::SetLockStates(std::optional<bool> caps_lock,
+                                           std::optional<bool> num_lock) {
+  if (caps_lock) {
+    bool client_capslock_state = *caps_lock;
+    bool host_capslock_state =
+        (get_key_state_callback_.Run(VK_CAPITAL) & 1) != 0;
+    if (client_capslock_state != host_capslock_state) {
+      SendKeyboardInput(0, 0, VK_CAPITAL);
+      SendKeyboardInput(KEYEVENTF_KEYUP, 0, VK_CAPITAL);
+    }
+  }
+
+  if (num_lock) {
+    bool client_numlock_state = *num_lock;
+    bool host_numlock_state =
+        (get_key_state_callback_.Run(VK_NUMLOCK) & 1) != 0;
+    if (client_numlock_state != host_numlock_state) {
+      SendKeyboardInput(0, 0, VK_NUMLOCK);
+      SendKeyboardInput(KEYEVENTF_KEYUP, 0, VK_NUMLOCK);
+    }
+  }
+}
 
 void InputInjectorWin::Core::HandleKey(const KeyEvent& event) {
   // HostEventDispatcher should filter events missing the pressed field.
@@ -475,8 +494,7 @@ void InputInjectorWin::Core::HandleMouse(const MouseEvent& event) {
   }
 
   if (!inputs.empty()) {
-    if (SendInput(inputs.size(), inputs.data(), sizeof(INPUT)) !=
-        inputs.size()) {
+    if (send_input_callback_.Run(inputs) != inputs.size()) {
       PLOG(ERROR) << "Failed to inject a mouse event";
     }
   }
@@ -487,8 +505,6 @@ void InputInjectorWin::Core::HandleTouch(const TouchEvent& event) {
     touch_injector_->InjectTouchEvent(event);
   }
 }
-
-}  // namespace
 
 // static
 std::unique_ptr<InputInjector> InputInjector::Create(
