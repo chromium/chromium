@@ -172,7 +172,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallDialogBrowserTest, AlreadyInstalled) {
   proxy->AppInstallService().InstallApp(
       apps::AppInstallSurface::kAppInstallUriUnknown,
       apps::PackageId(apps::PackageType::kWeb, kAppUrl),
-      /*anchor_window=*/std::nullopt,
+      /*anchor_window=*/nullptr,
       /*callback=*/base::DoNothing());
 
   navigation_observer_dialog.Wait();
@@ -254,7 +254,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallDialogBrowserTest, NoAppError) {
       apps::AppServiceProxyFactory::GetForProfile(browser()->GetProfile());
   proxy->AppInstallService().InstallApp(
       apps::AppInstallSurface::kAppInstallUriUnknown, package_id,
-      /*anchor_window=*/std::nullopt,
+      /*anchor_window=*/nullptr,
       /*callback=*/base::DoNothing());
 
   navigation_observer_dialog.Wait();
@@ -279,7 +279,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallDialogBrowserTest, ConnectionError) {
       apps::AppServiceProxyFactory::GetForProfile(browser()->GetProfile());
   proxy->AppInstallService().InstallApp(
       apps::AppInstallSurface::kAppInstallUriUnknown, package_id,
-      /*anchor_window=*/std::nullopt,
+      /*anchor_window=*/nullptr,
       /*callback=*/base::DoNothing());
 
   navigation_observer_dialog.Wait();

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <memory>
+#include <optional>
 #include <variant>
 
 #include "ash/constants/ash_features.h"
@@ -81,6 +82,12 @@ void RecordInstallResult(base::OnceClosure callback,
   std::move(callback).Run();
 }
 
+gfx::NativeWindow MaybeFront(const aura::WindowTracker& window_tracker) {
+  return window_tracker.windows().empty()
+             ? nullptr
+             : window_tracker.windows().front().get();
+}
+
 }  // namespace
 
 base::OnceCallback<void(PackageId)>&
@@ -99,7 +106,7 @@ AppInstallServiceAsh::~AppInstallServiceAsh() = default;
 void AppInstallServiceAsh::InstallAppWithFallback(
     AppInstallSurface surface,
     std::string serialized_package_id,
-    std::optional<WindowIdentifier> anchor_window,
+    gfx::NativeWindow anchor_window,
     base::OnceClosure callback) {
   if (std::optional<PackageId> package_id =
           PackageId::FromString(serialized_package_id)) {
@@ -118,11 +125,10 @@ void AppInstallServiceAsh::InstallAppWithFallback(
                      std::move(result_callback)));
 }
 
-void AppInstallServiceAsh::InstallApp(
-    AppInstallSurface surface,
-    PackageId package_id,
-    std::optional<gfx::NativeWindow> anchor_window,
-    base::OnceClosure callback) {
+void AppInstallServiceAsh::InstallApp(AppInstallSurface surface,
+                                      PackageId package_id,
+                                      gfx::NativeWindow anchor_window,
+                                      base::OnceClosure callback) {
   if (InstallAppCallbackForTesting()) {
     std::move(InstallAppCallbackForTesting()).Run(package_id);
   }
@@ -145,8 +151,8 @@ void AppInstallServiceAsh::InstallApp(
     case PackageType::kWebsite: {
       // Observe for `anchor_window` being destroyed during async work.
       auto anchor_window_tracker = std::make_unique<aura::WindowTracker>();
-      if (anchor_window.has_value() && *anchor_window) {
-        anchor_window_tracker->Add(*anchor_window);
+      if (anchor_window) {
+        anchor_window_tracker->Add(anchor_window);
       }
 
       FetchAppInstallData(
@@ -234,11 +240,8 @@ void AppInstallServiceAsh::RetryInstallApp(
     AppInstallSurface surface,
     PackageId package_id,
     std::unique_ptr<aura::WindowTracker> anchor_window_tracker) {
-  std::optional<gfx::NativeWindow> anchor_window =
-      anchor_window_tracker->windows().empty()
-          ? std::nullopt
-          : std::optional<gfx::NativeWindow>(anchor_window_tracker->Pop());
-  InstallApp(surface, std::move(package_id), anchor_window, base::DoNothing());
+  InstallApp(surface, std::move(package_id), MaybeFront(*anchor_window_tracker),
+             base::DoNothing());
 }
 
 void AppInstallServiceAsh::ShowDialogAndInstall(
@@ -247,10 +250,7 @@ void AppInstallServiceAsh::ShowDialogAndInstall(
     std::unique_ptr<aura::WindowTracker> anchor_window_tracker,
     base::OnceCallback<void(AppInstallResult)> callback,
     base::expected<AppInstallData, QueryError> data) {
-  gfx::NativeWindow parent =
-      anchor_window_tracker->windows().empty()
-          ? nullptr
-          : anchor_window_tracker->windows().front().get();
+  gfx::NativeWindow parent = MaybeFront(*anchor_window_tracker);
 
   if (std::optional<QueryError::Type> query_error =
           VerifyAppInstallData(data, expected_package_id)) {
@@ -259,11 +259,10 @@ void AppInstallServiceAsh::ShowDialogAndInstall(
     switch (query_error.value()) {
       case QueryError::kConnectionError:
         dialog->ShowConnectionError(
-            parent,
-            base::BindOnce(&AppInstallServiceAsh::RetryInstallApp,
-                           weak_ptr_factory_.GetWeakPtr(), surface,
-                           expected_package_id,
-                           std::move(anchor_window_tracker)));
+            parent, base::BindOnce(&AppInstallServiceAsh::RetryInstallApp,
+                                   weak_ptr_factory_.GetWeakPtr(), surface,
+                                   expected_package_id,
+                                   std::move(anchor_window_tracker)));
         break;
       case QueryError::kBadRequest:
       case QueryError::kBadResponse:

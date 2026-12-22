@@ -62,16 +62,6 @@ AppInstallSurface SourceParamToAppInstallSurface(std::string_view source) {
   return AppInstallSurface::kAppInstallUriUnknown;
 }
 
-// Retrieves an identifier to the window we are anchoring to.
-std::optional<AppInstallService::WindowIdentifier> GetAnchorWindow(
-    content::WebContents* web_contents,
-    AppServiceProxy* proxy) {
-  if (gfx::NativeWindow window = web_contents->GetTopLevelNativeWindow()) {
-    return window;
-  }
-  return std::nullopt;
-}
-
 bool IsNavigationUserInitiated(content::NavigationThrottleRegistry& registry) {
   content::NavigationHandle& handle = registry.GetNavigationHandle();
   if (!handle.IsRendererInitiated()) {
@@ -195,12 +185,10 @@ ThrottleCheckResult AppInstallNavigationThrottle::HandleRequest() {
       Profile::FromBrowserContext(web_contents->GetBrowserContext());
   auto* proxy = AppServiceProxyFactory::GetForProfile(profile);
 
-  std::optional<AppInstallService::WindowIdentifier> anchor_window =
-      GetAnchorWindow(web_contents, proxy);
-
   proxy->AppInstallService().InstallAppWithFallback(
       query_params.source,
-      std::move(query_params.serialized_package_id).value(), anchor_window,
+      std::move(query_params.serialized_package_id).value(),
+      /*anchor_window=*/web_contents->GetTopLevelNativeWindow(),
       base::DoNothing());
 
   if (!web_contents->GetLastCommittedURL().is_valid()) {

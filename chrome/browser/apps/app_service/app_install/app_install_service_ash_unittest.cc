@@ -5,7 +5,6 @@
 #include "chrome/browser/apps/app_service/app_install/app_install_service_ash.h"
 
 #include <memory>
-#include <optional>
 
 #include "base/test/test_future.h"
 #include "chrome/browser/apps/app_service/app_install/app_install.pb.h"
@@ -30,7 +29,6 @@
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "ui/gfx/native_ui_types.h"
 
 namespace apps {
 
@@ -124,32 +122,13 @@ TEST_F(AppInstallServiceAshTest, LaunchPlayStoreForArcInstallRequest) {
   AppServiceProxyFactory::GetForProfile(profile())
       ->AppInstallService()
       .InstallApp(AppInstallSurface::kAppInstallUriUnknown, install_package_id,
-                  /*anchor_window=*/std::nullopt,
-                  complete_future.GetCallback());
+                  /*anchor_window=*/nullptr, complete_future.GetCallback());
 
   ASSERT_TRUE(complete_future.Wait());
   ASSERT_EQ(intent_helper_instance()->handled_intents().size(), 1ul);
   ASSERT_EQ(
       intent_helper_instance()->handled_intents()[0].activity->package_name,
       arc::kPlayStorePackage);
-}
-
-TEST_F(AppInstallServiceAshTest, InstallAppWithNullAnchorWindow) {
-  InstallPlayStore();
-  PackageId install_package_id(PackageType::kArc, "com.android.chrome");
-  GURL install_url =
-      GURL("https://play.google.com/store/apps/details?id=com.android.chrome");
-  SetInstallUrlResponse(install_package_id, install_url);
-
-  base::test::TestFuture<void> complete_future;
-  AppServiceProxyFactory::GetForProfile(profile())
-      ->AppInstallService()
-      .InstallApp(AppInstallSurface::kAppInstallUriUnknown, install_package_id,
-                  /*anchor_window=*/std::optional<gfx::NativeWindow>(nullptr),
-                  complete_future.GetCallback());
-
-  ASSERT_TRUE(complete_future.Wait());
-  ASSERT_EQ(intent_helper_instance()->handled_intents().size(), 1ul);
 }
 
 }  // namespace apps

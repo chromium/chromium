@@ -7,7 +7,7 @@
 
 #include <iosfwd>
 #include <memory>
-#include <optional>
+#include <string>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/raw_ref.h"
@@ -64,12 +64,12 @@ class AppInstallServiceAsh : public AppInstallService {
   // AppInstallService:
   void InstallAppWithFallback(AppInstallSurface surface,
                               std::string serialized_package_id,
-                              std::optional<WindowIdentifier> anchor_window,
+                              gfx::NativeWindow anchor_window,
                               base::OnceClosure callback) override;
 
   void InstallApp(AppInstallSurface surface,
                   PackageId package_id,
-                  std::optional<gfx::NativeWindow> anchor_window,
+                  gfx::NativeWindow anchor_window,
                   base::OnceClosure callback) override;
 
   void InstallAppHeadless(

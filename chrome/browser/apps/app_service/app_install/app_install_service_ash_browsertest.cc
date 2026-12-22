@@ -5,7 +5,6 @@
 #include "chrome/browser/apps/app_service/app_install/app_install_service_ash.h"
 
 #include <memory>
-#include <optional>
 
 #include "ash/constants/ash_switches.h"
 #include "ash/constants/webui_url_constants.h"
@@ -68,7 +67,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallServiceAshBrowserTest,
       ->AppInstallService()
       .InstallApp(AppInstallSurface::kAppInstallUriUnknown,
                   PackageId(PackageType::kArc, "com.android.chrome"),
-                  /*anchor_window=*/std::nullopt, base::DoNothing());
+                  /*anchor_window=*/nullptr, base::DoNothing());
 
   navigation_observer.Wait();
 
@@ -94,7 +93,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallServiceAshBrowserTest, InstallGfnAppOpensGfn) {
       ->AppInstallService()
       .InstallApp(AppInstallSurface::kAppInstallUriUnknown,
                   PackageId(PackageType::kGeForceNow, "test"),
-                  /*anchor_window=*/std::nullopt, base::DoNothing());
+                  /*anchor_window=*/nullptr, base::DoNothing());
 
   navigation_observer.Wait();
 
@@ -130,8 +129,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallServiceAshBrowserTest,
       ->AppInstallService()
       .InstallApp(AppInstallSurface::kAppInstallUriUnknown,
                   PackageId::FromString(test_package_id).value(),
-                  /*anchor_window=*/std::nullopt,
-                  completion_future.GetCallback());
+                  /*anchor_window=*/nullptr, completion_future.GetCallback());
 
   navigation_observer_dialog.Wait();
   content::WebContents* contents = ash::app_install::GetWebContentsFromDialog();
@@ -155,7 +153,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallServiceAshBrowserTest,
   AppServiceProxyFactory::GetForProfile(browser()->GetProfile())
       ->AppInstallService()
       .InstallApp(AppInstallSurface::kAppInstallUriMall, package_id,
-                  /*anchor_window=*/std::nullopt, base::DoNothing());
+                  /*anchor_window=*/nullptr, base::DoNothing());
 
   navigation_observer.Wait();
 
@@ -178,7 +176,7 @@ IN_PROC_BROWSER_TEST_F(AppInstallServiceAshBrowserTest,
   AppServiceProxyFactory::GetForProfile(browser()->GetProfile())
       ->AppInstallService()
       .InstallApp(AppInstallSurface::kAppInstallUriMall, package_id,
-                  /*anchor_window=*/std::nullopt, base::DoNothing());
+                  /*anchor_window=*/nullptr, base::DoNothing());
 
   navigation_observer.Wait();
 
@@ -424,7 +422,7 @@ IN_PROC_BROWSER_TEST_P(AppInstallServiceAshGuestBrowserTest, InstallApp) {
       ->AppInstallService()
       .InstallApp(AppInstallSurface::kAppInstallUriUnknown,
                   PackageId(PackageType::kWeb, "test"),
-                  /*anchor_window=*/std::nullopt, run_loop.QuitClosure());
+                  /*anchor_window=*/nullptr, run_loop.QuitClosure());
   run_loop.Run();
 
   AppInstallResult expected_result =
