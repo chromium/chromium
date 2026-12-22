@@ -39,6 +39,12 @@ class SendTabToSelfDynamicMenu {
   // submenu rows. Rows built by a previous call do nothing once invoked.
   void BuildSendTabToSelfActions(actions::BaseAction* parent_item);
 
+  // Records target device count metrics when the submenu is about to be shown.
+  void OnSubmenuWillShow();
+
+  // Releases the active submenu controller when the app menu closes.
+  void OnMenuClosed();
+
  private:
   std::unique_ptr<send_tab_to_self::SendTabToSelfSubMenuController>
   CreateController() const;

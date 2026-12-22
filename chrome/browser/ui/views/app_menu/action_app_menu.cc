@@ -608,6 +608,7 @@ void ActionAppMenu::WillShowMenu(views::MenuItemView* menu) {
 
   actions::BaseAction* base_action = GetActionForMenuItem(menu);
   metrics_.OnWillShowSubMenu(base_action);
+  menu_manager_->OnWillShowSubMenu(base_action);
 
   if (!menu->GetSubmenu()->GetMenuItems().empty()) {
     return;

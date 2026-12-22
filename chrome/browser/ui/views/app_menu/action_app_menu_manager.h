@@ -44,6 +44,9 @@ class ActionAppMenuManager {
   // Populates the menu action hierarchy under the app menu root.
   void CreateMenuHierarchy();
 
+  // Notifies dynamic submenus when a submenu is about to be shown.
+  void OnWillShowSubMenu(actions::BaseAction* base_action);
+
   // Cleans up the menu action hierarchy and records any menu close
   // notifications when the menu is closed.
   void OnMenuClosed();

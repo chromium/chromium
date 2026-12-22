@@ -37,6 +37,7 @@
 #include "chrome/browser/defaults.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/sessions/tab_restore_service_factory.h"
+#include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
 #include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/ui/actions/actions_util.h"
 #include "chrome/browser/ui/actions/chrome_action_id.h"
@@ -91,14 +92,22 @@
 #include "components/bookmarks/common/bookmark_bar_visibility_state.h"
 #include "components/bookmarks/common/bookmark_pref_names.h"
 #include "components/favicon/core/test/mock_favicon_service.h"
+#include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_service.h"
 #include "components/saved_tab_groups/public/saved_tab_group.h"
 #include "components/saved_tab_groups/public/saved_tab_group_tab.h"
 #include "components/saved_tab_groups/public/types.h"
 #include "components/saved_tab_groups/test_support/fake_tab_group_sync_service.h"
 #include "components/search/ntp_features.h"
+#include "components/send_tab_to_self/entry_point_display_reason.h"
+#include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
+#include "components/send_tab_to_self/features.h"
+#include "components/send_tab_to_self/metrics_util.h"
+#include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/sessions/core/session_id.h"
 #include "components/strings/grit/components_strings.h"
+#include "components/sync_device_info/device_info.h"
+#include "components/sync_device_info/remote_device_info.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/user_education/common/tutorial/tutorial_description.h"
 #include "components/vector_icons/vector_icons.h"
@@ -183,6 +192,7 @@ namespace {
 BASE_FEATURE(kTestNewBadgeFeature, base::FEATURE_DISABLED_BY_DEFAULT);
 
 using ::testing::_;
+using ::testing::Return;
 // Adds `action` to `app_menu_root` just above the footer section, so the
 // pinned footer stays the last row of the menu like it is in production.
 actions::BaseAction* AddChildBeforeFooter(
@@ -4169,6 +4179,8 @@ TEST_F(ActionAppMenuWithSearchTest, FlatHeadersKeepDefaultMargin) {
   menu.CloseMenu();
 }
 
+// Verifies that clicking dynamically generated submenu rows from app menu
+// search results records the matching menu action and time-to-action metrics.
 TEST_F(ActionAppMenuWithSearchTest, DynamicSearchResultClickLogsMetrics) {
   RecentTabsDynamicMenu recent_tabs_menu(&mock_window_interface_,
                                          &mock_drag_and_drop_host_);
@@ -4311,6 +4323,23 @@ TEST_F(ActionAppMenuWithSearchTest, DynamicSearchResultClickLogsMetrics) {
     EXPECT_EQ(user_action_tester.GetActionCount(
                   "TabGroups_SavedTabGroups_OpenedFromAppMenu"),
               1);
+    histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
+  }
+
+  // Target device under kActionSendTabToSelf.
+  {
+    base::HistogramTester histogram_tester;
+    run_search_and_click(
+        kActionSendTabToSelf,
+        [](actions::BaseAction* submenu) {
+          submenu->AddChild(
+              actions::ActionItem::Builder().SetText(u"Work Laptop").Build());
+        },
+        u"Work Laptop");
+    histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                       MENU_ACTION_SEND_TO_DEVICES, 1);
+    histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction.SendToDevices",
+                                      1);
     histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
   }
 }
@@ -6096,6 +6125,86 @@ TEST_F(ActionAppMenuTest, TabsFromOtherDevicesAndSendTabToSelfMetrics) {
           .Build();
   metrics.LogMenuAction(tabs_from_other_devices.get());
   histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
+}
+
+// Verifies that opening the Send Tab to Self submenu in ActionAppMenu records
+// the target device count on submenu display (not on menu creation) and that
+// executing a dynamic device row logs the SendToDevices app menu metrics.
+TEST_F(ActionAppMenuTest, SendTabToSelfSubmenuShowsAndExecutesLogsMetrics) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  base::test::ScopedFeatureList scoped_feature_list(
+      send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2);
+
+  auto* sync_service =
+      static_cast<send_tab_to_self::StubSendTabToSelfSyncService*>(
+          SendTabToSelfSyncServiceFactory::GetInstance()
+              ->SetTestingFactoryAndUse(
+                  profile_.get(),
+                  base::BindRepeating([](content::BrowserContext*)
+                                          -> std::unique_ptr<KeyedService> {
+                    return std::make_unique<
+                        send_tab_to_self::StubSendTabToSelfSyncService>();
+                  })));
+  sync_service->SetEntryPointDisplayReason(
+      send_tab_to_self::EntryPointDisplayReason::kOfferFeature);
+  sync_service->GetFakeSendTabToSelfModel()->SetTargetDeviceInfoSortedList(
+      {syncer::RemoteDeviceInfo(
+           "My Phone", "guid1", syncer::DeviceInfo::FormFactor::kPhone,
+           syncer::DeviceInfo::OsType::kAndroid, base::Time::Now(),
+           /*has_high_precision_timestamp=*/false),
+       syncer::RemoteDeviceInfo(
+           "Work Laptop", "guid2", syncer::DeviceInfo::FormFactor::kDesktop,
+           syncer::DeviceInfo::OsType::kLinux, base::Time::Now(),
+           /*has_high_precision_timestamp=*/false)});
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com"));
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(web_contents.get()));
+  ON_CALL(mock_window_interface_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  base::HistogramTester histogram_tester;
+  base::MockCallback<base::RepeatingClosure> on_menu_closed;
+  ActionAppMenu menu(&mock_window_interface_, on_menu_closed.Get());
+  menu.RunMenu(button_->button_controller(), views::MenuRunner::NO_FLAGS);
+  ASSERT_TRUE(menu.IsShowing());
+
+  // Target device count is not logged until the submenu itself is shown.
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 0);
+
+  views::MenuItemView* root = menu.root_menu_item_for_testing();
+  ASSERT_NE(root, nullptr);
+  views::MenuItemView* stts_item = root->GetMenuItemByID(kActionSendTabToSelf);
+  ASSERT_NE(stts_item, nullptr);
+  ASSERT_TRUE(stts_item->HasSubmenu());
+
+  menu.WillShowMenu(stts_item);
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.TargetDeviceCount",
+      send_tab_to_self::SendTabToSelfDeviceCount::kTwoDevices, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu",
+      send_tab_to_self::SendTabToSelfDeviceCount::kTwoDevices, 1);
+
+  const auto& stts_items = stts_item->GetSubmenu()->GetMenuItems();
+  ASSERT_GE(stts_items.size(), 2u);
+  menu.ExecuteCommand(stts_items[0]->GetCommand(), /*mouse_event_flags=*/0);
+
+  histogram_tester.ExpectBucketCount("WrenchMenu.MenuAction",
+                                     MENU_ACTION_SEND_TO_DEVICES, 1);
+  histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction.SendToDevices", 1);
+  histogram_tester.ExpectTotalCount("WrenchMenu.TimeToAction", 1);
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.InvokedEntryPoint",
+      send_tab_to_self::ShareEntryPoint::kShareMenu, 1);
+
+  EXPECT_CALL(on_menu_closed, Run()).Times(1);
+  menu.CloseMenu();
 }
 
 class MockAppMenuDragAndDropDelegate : public AppMenuDragAndDropDelegate {

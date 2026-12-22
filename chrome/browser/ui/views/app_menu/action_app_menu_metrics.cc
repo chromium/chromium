@@ -115,6 +115,10 @@ void ActionAppMenuMetrics::LogMenuAction(actions::BaseAction* base_action,
         LogMenuActionWithId(kActionOpenOtherDeviceTab);
         return true;
       }
+      if (parent_id == kActionSendTabToSelf) {
+        LogMenuActionWithId(kActionSendTabToSelf);
+        return true;
+      }
       if (parent_id == kActionProfileSubmenu) {
         RecordAction(MENU_ACTION_SWITCH_TO_ANOTHER_PROFILE,
                      "SwitchToAnotherProfile");

@@ -56,6 +56,7 @@ namespace {
 
 using send_tab_to_self::EntryPointDisplayReason;
 using send_tab_to_self::FakeSendTabToSelfModel;
+using send_tab_to_self::SendTabToSelfDeviceCount;
 using send_tab_to_self::SendTabToSelfEntry;
 using send_tab_to_self::ShareEntryPoint;
 using send_tab_to_self::StubSendTabToSelfSyncService;
@@ -324,6 +325,60 @@ TEST_F(SendTabToSelfDynamicMenuTest, ShouldShowSubmenuIsFalseWithoutActiveTab) {
   EXPECT_FALSE(menu.ShouldShowSubmenu());
 }
 
+// Tests that building actions eagerly does not log target device count, while
+// `OnSubmenuWillShow()` logs the uncapped target device count.
+TEST_F(SendTabToSelfDynamicMenuTest,
+       OnSubmenuWillShowRecordsUncappedTargetDeviceCount) {
+  model()->SetTargetDeviceInfoSortedList(
+      {CreateDevice("Device 1"), CreateDevice("Device 2"),
+       CreateDevice("Device 3"), CreateDevice("Device 4"),
+       CreateDevice("Device 5"), CreateDevice("Device 6")});
+  SendTabToSelfDynamicMenu menu(&mock_window_interface_);
+  std::unique_ptr<actions::ActionItem> parent = CreateParentItem();
+  base::HistogramTester histogram_tester;
+
+  menu.BuildSendTabToSelfActions(parent.get());
+  histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.TargetDeviceCount",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 0);
+
+  menu.OnSubmenuWillShow();
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.TargetDeviceCount",
+      SendTabToSelfDeviceCount::kMoreThanFiveDevices, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu",
+      SendTabToSelfDeviceCount::kMoreThanFiveDevices, 1);
+}
+
+// Tests that `OnSubmenuWillShow()` is a no-op before building actions and after
+// `OnMenuClosed()` clears the controller, and that stale rows do not send after
+// `OnMenuClosed()`.
+TEST_F(SendTabToSelfDynamicMenuTest,
+       OnSubmenuWillShowIsNoOpBeforeBuildAndAfterMenuClosed) {
+  model()->SetTargetDeviceInfoSortedList({CreateDevice("Laptop")});
+  SendTabToSelfDynamicMenu menu(&mock_window_interface_);
+  base::HistogramTester histogram_tester;
+
+  menu.OnSubmenuWillShow();
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 0);
+
+  std::unique_ptr<actions::ActionItem> parent = CreateParentItem();
+  menu.BuildSendTabToSelfActions(parent.get());
+  ASSERT_THAT(parent->GetChildren().children(), SizeIs(3));
+  menu.OnMenuClosed();
+
+  menu.OnSubmenuWillShow();
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 0);
+
+  GetChildAt(parent.get(), 0)->InvokeAction();
+  histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.InvokedEntryPoint",
+                                    0);
+}
+
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 // Tests that a signed out user gets a header and a sign-in row with an icon
 // and without device synonyms.
@@ -345,6 +400,27 @@ TEST_F(SendTabToSelfDynamicMenuTest, BuildShowsSignInPromo) {
                     IDS_SEND_TAB_TO_SELF_SIGN_IN_PROMO_BUTTON_LABEL)),
                 GetMenuIcon(kAccountCircleFilledIcon))));
   EXPECT_THAT(GetChildAt(parent.get(), 1)->GetSynonyms(), IsEmpty());
+}
+
+// Tests that `OnSubmenuWillShow()` does not record target device count when the
+// submenu is showing a sign-in promo instead of target devices.
+TEST_F(SendTabToSelfDynamicMenuTest,
+       OnSubmenuWillShowDoesNotRecordTargetDeviceCountInPromoMode) {
+  base::test::ScopedFeatureList feature_list(
+      switches::kCrossDeviceSigninFromDesktopFollowup);
+  sync_service()->SetEntryPointDisplayReason(
+      EntryPointDisplayReason::kOfferSignIn);
+  SendTabToSelfDynamicMenu menu(&mock_window_interface_);
+  std::unique_ptr<actions::ActionItem> parent = CreateParentItem();
+  base::HistogramTester histogram_tester;
+
+  menu.BuildSendTabToSelfActions(parent.get());
+  menu.OnSubmenuWillShow();
+
+  histogram_tester.ExpectTotalCount("Sharing.SendTabToSelf.TargetDeviceCount",
+                                    0);
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 0);
 }
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 

@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/functional/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
@@ -44,6 +45,7 @@
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 #include "components/send_tab_to_self/fake_send_tab_to_self_model.h"
 #include "components/send_tab_to_self/features.h"
+#include "components/send_tab_to_self/metrics_util.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
@@ -1175,6 +1177,79 @@ TEST_F(ActionAppMenuManagerTest,
     EXPECT_THAT(stts_action->GetChildren().children(), IsEmpty());
   }
 }
+
+// Verifies that `OnWillShowSubMenu()` records Send Tab to Self target device
+// count only for `kActionSendTabToSelf` while the menu is open, and that
+// `OnMenuClosed()` clears the submenu controller.
+TEST_F(ActionAppMenuManagerTest,
+       OnWillShowSubMenuRecordsSendTabToSelfTargetDeviceCount) {
+  content::RenderViewHostTestEnabler rvh_test_enabler;
+  base::test::ScopedFeatureList scoped_feature_list(
+      send_tab_to_self::kSendTabToSelfEnhancedDesktopUIv2);
+
+  send_tab_to_self::StubSendTabToSelfSyncService* sync_service =
+      InstallStubSendTabToSelfSyncService(profile_.get());
+  sync_service->SetEntryPointDisplayReason(
+      send_tab_to_self::EntryPointDisplayReason::kOfferFeature);
+  sync_service->GetFakeSendTabToSelfModel()->SetTargetDeviceInfoSortedList(
+      {syncer::RemoteDeviceInfo(
+           "My Phone", "guid1", syncer::DeviceInfo::FormFactor::kPhone,
+           syncer::DeviceInfo::OsType::kAndroid, base::Time::Now(),
+           /*has_high_precision_timestamp=*/false),
+       syncer::RemoteDeviceInfo(
+           "Work Laptop", "guid2", syncer::DeviceInfo::FormFactor::kDesktop,
+           syncer::DeviceInfo::OsType::kLinux, base::Time::Now(),
+           /*has_high_precision_timestamp=*/false)});
+
+  std::unique_ptr<content::WebContents> web_contents =
+      content::WebContentsTester::CreateTestWebContents(profile_.get(),
+                                                        nullptr);
+  content::WebContentsTester::For(web_contents.get())
+      ->NavigateAndCommit(GURL("https://example.com"));
+  tabs::MockTabInterface mock_tab;
+  ON_CALL(mock_tab, GetContents()).WillByDefault(Return(web_contents.get()));
+  ON_CALL(mock_window_interface_, GetActiveTabInterface())
+      .WillByDefault(Return(&mock_tab));
+
+  ActionAppMenuManager menu_manager(&mock_window_interface_,
+                                    &mock_drag_and_drop_host_);
+  base::HistogramTester histogram_tester;
+  menu_manager.CreateMenuHierarchy();
+
+  actions::ActionItem* root = menu_manager.GetAppMenuRoot();
+  ASSERT_NE(root, nullptr);
+  actions::BaseAction* stts_action = FindSendTabToSelfAction(root);
+  ASSERT_NE(stts_action, nullptr);
+
+  // Building the menu hierarchy eagerly does not log the device count.
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 0);
+
+  // Null and non-SendTabToSelf submenus are ignored.
+  menu_manager.OnWillShowSubMenu(nullptr);
+  menu_manager.OnWillShowSubMenu(
+      FindBaseAction(root, kActionSaveAndShareSubmenu));
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 0);
+
+  menu_manager.OnWillShowSubMenu(stts_action);
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.TargetDeviceCount",
+      send_tab_to_self::SendTabToSelfDeviceCount::kTwoDevices, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu",
+      send_tab_to_self::SendTabToSelfDeviceCount::kTwoDevices, 1);
+
+  // Closing the menu clears the active controller so subsequent notifications
+  // do not log stale counts.
+  menu_manager.OnMenuClosed();
+  std::unique_ptr<actions::ActionItem> placeholder =
+      actions::ActionItem::Builder().SetActionId(kActionSendTabToSelf).Build();
+  menu_manager.OnWillShowSubMenu(placeholder.get());
+  histogram_tester.ExpectTotalCount(
+      "Sharing.SendTabToSelf.TargetDeviceCount.ShareMenu", 1);
+}
+
 TEST_F(ActionAppMenuManagerTest, OtherDeviceTabsSubmenuPlacement) {
   base::test::ScopedFeatureList feature_list(syncer::kCrossDeviceTabsInAppMenu);
   SignIn();

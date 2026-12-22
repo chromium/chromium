@@ -131,6 +131,16 @@ void SendTabToSelfDynamicMenu::BuildSendTabToSelfActions(
   }
 }
 
+void SendTabToSelfDynamicMenu::OnSubmenuWillShow() {
+  if (controller_) {
+    controller_->OnSubmenuWillShow();
+  }
+}
+
+void SendTabToSelfDynamicMenu::OnMenuClosed() {
+  controller_.reset();
+}
+
 std::unique_ptr<SendTabToSelfSubMenuController>
 SendTabToSelfDynamicMenu::CreateController() const {
   return SendTabToSelfSubMenuController::MaybeCreateForTab(

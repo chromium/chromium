@@ -512,6 +512,15 @@ void ActionAppMenuManager::CreateMenuHierarchy() {
   }
 }
 
+void ActionAppMenuManager::OnWillShowSubMenu(actions::BaseAction* base_action) {
+  if (!base_action) {
+    return;
+  }
+  if (base_action->GetActionItem()->GetActionId() == kActionSendTabToSelf) {
+    send_tab_to_self_menu_->OnSubmenuWillShow();
+  }
+}
+
 void ActionAppMenuManager::OnMenuClosed() {
   promo_handle_.Release();
   highlighted_menu_identifier_ = ui::ElementIdentifier();
@@ -521,6 +530,7 @@ void ActionAppMenuManager::OnMenuClosed() {
     is_showing_safety_hub_notification_ = false;
   }
   bookmarks_menu_->OnMenuClosed();
+  send_tab_to_self_menu_->OnMenuClosed();
   GetAppMenuRoot()->ResetActionList();
 }
 
