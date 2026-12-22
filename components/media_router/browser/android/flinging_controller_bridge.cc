@@ -4,6 +4,8 @@
 
 #include "components/media_router/browser/android/flinging_controller_bridge.h"
 
+#include <cstdint>
+
 #include "base/android/jni_string.h"
 #include "base/time/time.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -129,7 +131,7 @@ void FlingingControllerBridge::OnMediaStatusUpdated(
 
 base::TimeDelta FlingingControllerBridge::GetApproximateCurrentTime() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  long time_in_ms =
+  int64_t time_in_ms =
       j_flinging_controller_bridge_->getApproximateCurrentTime(env);
 
   return base::Milliseconds(time_in_ms);
