@@ -345,7 +345,7 @@ class ThreadedInputConnection extends BaseInputConnection implements ChromiumBas
         return updateComposingText(text, newCursorPosition, false, isTextSuggestionSelected);
     }
 
-    /** Sends composing update to the InputMethodManager. */
+    /** Sends composing update to native via ImeAdapter. */
     @VisibleForTesting
     public boolean updateComposingText(
             final CharSequence text,
@@ -783,7 +783,8 @@ class ThreadedInputConnection extends BaseInputConnection implements ChromiumBas
     public boolean reportFullscreenMode(boolean enabled) {
         if (DEBUG_LOGS) Log.i(TAG, "reportFullscreenMode [%b]", enabled);
         // We ignore fullscreen mode for now. That's why we set
-        // EditorInfo.IME_FLAG_NO_FULLSCREEN in constructor.
+        // EditorInfo.IME_FLAG_NO_FULLSCREEN in ImeAdapterImpl#onCreateInputConnection()
+        // by default.
         // Note that this may be called on UI thread.
         return false;
     }
