@@ -1,6 +1,6 @@
 [package]
 name = "ahash"
-version = "0.8.15"
+version = "0.8.16"
 authors = ["Tom Kaitchuck <Tom.Kaitchuck@gmail.com>"]
 license = "MIT OR Apache-2.0"
 description = "A non-cryptographic hash function using AES-NI for high performance"
@@ -11,8 +11,8 @@ categories = ["algorithms", "data-structures", "no-std"]
 edition = "2018"
 readme = "README.md"
 build = "./build.rs"
-exclude = ["/smhasher", "/benchmark_tools"]
-rust-version = "1.60.0"
+exclude = ["/smhasher", "/benchmark_tools", "/.github"]
+rust-version = "1.63.0"
 
 [lib]
 name = "ahash"

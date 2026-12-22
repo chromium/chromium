@@ -354,7 +354,9 @@ impl RandomState {
     /// implementation of [`Hash`].  The way to create a combined hash of
     /// multiple values is to call [`Hash::hash`] multiple times using the same
     /// [`Hasher`], not to call this method repeatedly and combine the results.
-    #[inline]
+    // Always inlined: LLVM's cost limit would otherwise decide, at each map lookup, whether the hash is a call.
+    // `inline_check/check.py` tests this.
+    #[inline(always)]
     pub fn hash_one<T: Hash>(&self, x: T) -> u64
     where
         Self: Sized,
@@ -415,7 +417,7 @@ impl BuildHasher for RandomState {
     /// [Hasher]: std::hash::Hasher
     /// [BuildHasher]: std::hash::BuildHasher
     /// [HashMap]: std::collections::HashMap
-    #[inline]
+    #[inline(always)]
     fn build_hasher(&self) -> AHasher {
         AHasher::from_random_state(self)
     }
@@ -462,7 +464,8 @@ impl BuildHasher for RandomState {
     // This is overridden wherever the compiler has the method (it was added in Rust 1.71), not only with
     // specialization. Generic code, such as a `HashMap`, calls this one and not `RandomState::hash_one`.
     #[cfg(build_hasher_hash_one)]
-    #[inline]
+    // Always inlined, like the inherent method it forwards to.
+    #[inline(always)]
     fn hash_one<T: Hash>(&self, x: T) -> u64 {
         RandomState::hash_one(self, x)
     }

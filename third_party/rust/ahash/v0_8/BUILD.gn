@@ -36,7 +36,7 @@ cargo_crate("lib") {
   cargo_pkg_description =
       "A non-cryptographic hash function using AES-NI for high performance"
   cargo_pkg_repository = "https://github.com/tkaitchuck/ahash"
-  cargo_pkg_version = "0.8.15"
+  cargo_pkg_version = "0.8.16"
 
   allow_unsafe = true
 

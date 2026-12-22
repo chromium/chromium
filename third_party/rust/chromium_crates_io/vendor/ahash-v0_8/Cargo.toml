@@ -11,14 +11,15 @@
 
 [package]
 edition = "2018"
-rust-version = "1.60.0"
+rust-version = "1.63.0"
 name = "ahash"
-version = "0.8.15"
+version = "0.8.16"
 authors = ["Tom Kaitchuck <Tom.Kaitchuck@gmail.com>"]
 build = "build.rs"
 exclude = [
     "/smhasher",
     "/benchmark_tools",
+    "/.github",
 ]
 autolib = false
 autobins = false

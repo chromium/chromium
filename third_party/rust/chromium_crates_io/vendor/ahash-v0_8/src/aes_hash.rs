@@ -24,6 +24,9 @@ pub struct AHasher {
     sum: u128,
     /// Takes each value as it arrives.
     chain: u128,
+    /// The lengths of the `write`s (see [Self::add_length]). Kept out of the vector state until `finish`, so a
+    /// `write`'s rounds do not wait on its length.
+    lengths: u64,
 }
 
 impl AHasher {
@@ -59,6 +62,7 @@ impl AHasher {
             echo: key1,
             sum: add_by_64s(key1, key2),
             chain: key2,
+            lengths: (key1 >> 64) as u64,
         }
     }
 
@@ -68,10 +72,11 @@ impl AHasher {
             echo: key1,
             sum: add_by_64s(key1, key2),
             chain: key2,
+            lengths: (key1 >> 64) as u64,
         }
     }
 
-    #[inline]
+    #[inline(always)]
     pub(crate) fn from_random_state(rand_state: &RandomState) -> Self {
         let key1 = [rand_state.k0, rand_state.k1].convert();
         let key2 = [rand_state.k2, rand_state.k3].convert();
@@ -79,6 +84,43 @@ impl AHasher {
             echo: key1,
             sum: add_by_64s(key1, key2),
             chain: key2,
+            lengths: rand_state.k1,
+        }
+    }
+
+    /// The length step of `write`. A slice hashes as its length and then its contents, so the length is kept apart
+    /// from the values, where it could cancel a copy of itself. The update must be keyed and nonlinear: With a linear
+    /// one, such as `(lengths + length) * MULTIPLE`, small length differences can cancel for every key, and strings
+    /// of one repeated byte (whose blocks within a path do not depend on the length) then collide.
+    #[inline(always)]
+    pub(crate) fn add_length(&mut self, length: usize) {
+        self.lengths = folded_multiply(self.lengths ^ length as u64, MULTIPLE);
+    }
+
+    /// The data step of `write`: The bytes, whose length [Self::add_length] has taken.
+    #[inline(always)]
+    pub(crate) fn write_data(&mut self, data: &[u8]) {
+        // 17 to 128 bytes share one path, which keeps `write` small enough to inline.
+        if data.len() <= 8 {
+            self.hash_in(read_small(data).convert());
+        } else if data.len() <= 16 {
+            let value: [u64; 2] = [data.read_u64().0, data.read_last_u64()];
+            self.hash_in(value.convert());
+        } else if data.len() <= 128 {
+            // Up to 32 bytes, the second value is the last 16.
+            self.hash_in_first_2(data.read_u128().0, data[..data.len().min(32)].read_last_u128());
+            if data.len() > 32 {
+                if data.len() > 64 {
+                    let (middle, _) = data[32..].read_u128x2();
+                    let (before_last, _) = data[data.len() - 64..].read_u128x2();
+                    self.hash_in_2(middle[0], middle[1]);
+                    self.hash_in_2(before_last[0], before_last[1]);
+                }
+                let last = data.read_last_u128x2();
+                self.hash_in_2(last[0], last[1]);
+            }
+        } else {
+            self.hash_in_long(data);
         }
     }
 
@@ -94,22 +136,13 @@ impl AHasher {
         self.sum = aesenc(echo, sum);
     }
 
-    /// [Self::hash_in] for the first value of a `write`, with `sum_with_length` keying the round of the new `sum`.
+    /// [Self::hash_in] twice, for the first values of a `write`, which are usually ready after the state.
     #[inline(always)]
-    fn hash_in_first(&mut self, new_value: u128, sum_with_length: u128) {
-        let (echo, sum, chain) = (self.echo, self.sum, self.chain);
-        self.chain = aesenc_late(chain, new_value);
-        self.echo = aesenc_late(sum, self.chain);
-        self.sum = aesenc_late(echo, sum_with_length);
-    }
-
-    /// [Self::hash_in_first] followed by [Self::hash_in].
-    #[inline(always)]
-    fn hash_in_first_2(&mut self, v1: u128, v2: u128, sum_with_length: u128) {
+    fn hash_in_first_2(&mut self, v1: u128, v2: u128) {
         let (echo, sum, chain) = (self.echo, self.sum, self.chain);
         let chain1 = aesenc_late(chain, v1);
         let echo1 = aesenc_late(sum, chain1);
-        let sum1 = aesenc_late(echo, sum_with_length);
+        let sum1 = aesenc(echo, sum);
         self.chain = aesenc(chain1, v2);
         self.echo = aesenc_late(sum1, self.chain);
         self.sum = aesenc(echo1, sum1);
@@ -134,13 +167,12 @@ impl AHasher {
     /// next, so every byte reaches two lanes at different positions and no part of the input can cancel the next.
     /// (Inlined like the rest of `write`: a call would pass the state through memory.)
     #[inline(always)]
-    fn hash_in_long(&mut self, data: &[u8], sum_with_length: u128) {
+    fn hash_in_long(&mut self, data: &[u8]) {
         debug_assert!(data.len() > 128);
         let (echo, sum, chain) = (self.echo, self.sum, self.chain);
         // Each pair has its own secrets or operation, so no two lanes are related even on the same data.
-        // `first_pairs[1]` carries the length.
-        let first_pairs = [chain, aesenc_late(echo, sum_with_length)];
-        let last_pairs = [echo, sum];
+        let first_pairs = pair(chain, aesenc(echo, sum));
+        let last_pairs = pair(echo, sum);
         // The last 128 bytes are read first, so the loop needs no special case for the end.
         let tail = &data[data.len() - 128..];
         let last = tail.read_last_u128x2();
@@ -268,63 +300,22 @@ impl Hasher for AHasher {
 
     // (Always inlined: a call would pass the state through memory, which costs more than the hashing.)
     #[inline(always)]
-    #[allow(clippy::collapsible_if)]
     fn write(&mut self, input: &[u8]) {
-        let data = input;
-        let length = data.len();
-        // The length goes only into the key of the next `sum`, the state never holding a value as supplied. (A slice
-        // hashes as its length, then its contents, so elsewhere the length could cancel a copy of itself.) The product
-        // makes two lengths differ in all eight bytes, so cancelling takes eight S-boxes, and no two lengths collide.
-        let mut sum_with_length = self.sum;
-        add_in_length(&mut sum_with_length, (length as u64).wrapping_mul(MULTIPLE));
-
-        // A binary search on the length keeps the comparisons few.
-        if data.len() <= 8 {
-            let value = read_small(data);
-            self.hash_in_first(value.convert(), sum_with_length);
-        } else {
-            if data.len() > 32 {
-                if data.len() > 64 {
-                    if data.len() > 128 {
-                        self.hash_in_long(data, sum_with_length);
-                    } else {
-                        //len 65-128
-                        let (head, _) = data.read_u128x4();
-                        let tail = data.read_last_u128x4();
-                        self.hash_in_first_2(head[0], head[1], sum_with_length);
-                        self.hash_in_2(head[2], head[3]);
-                        self.hash_in_2(tail[0], tail[1]);
-                        self.hash_in_2(tail[2], tail[3]);
-                    }
-                } else {
-                    //len 33-64
-                    let (head, _) = data.read_u128x2();
-                    let tail = data.read_last_u128x2();
-                    self.hash_in_first_2(head[0], head[1], sum_with_length);
-                    self.hash_in_2(tail[0], tail[1]);
-                }
-            } else {
-                if data.len() > 16 {
-                    //len 17-32
-                    self.hash_in_first_2(data.read_u128().0, data.read_last_u128(), sum_with_length);
-                } else {
-                    //len 9-16
-                    let value: [u64; 2] = [data.read_u64().0, data.read_last_u64()];
-                    self.hash_in_first(value.convert(), sum_with_length);
-                }
-            }
-        }
+        self.add_length(input.len());
+        self.write_data(input);
     }
-    #[inline]
+    #[inline(always)]
     fn finish(&self) -> u64 {
         // Two stacks of three rounds from `chain`, so each 32 bits of output depend on eight last-round S-boxes.
         // (With one, the output difference for a fixed input difference is measurably non-uniform.) One decrypts, so
-        // they share no S-box and differ as functions; otherwise `v ^ k` would collide with `v`. `sum`, with the
-        // length, enters after `a`'s first round; `echo`'s older content, `chain ^ echo`, after `b`'s, two rounds
-        // before the output (one round before, a difference there could cancel through only ten S-boxes).
+        // they share no S-box and differ as functions; otherwise `v ^ k` would collide with `v`. `sum` enters after
+        // `a`'s first round; `echo`'s older content, `chain ^ echo`, after `b`'s, two rounds before the output (one
+        // round before, a difference there could cancel through only ten S-boxes). The lengths key `b`'s first round:
+        // as many rounds as `sum`, and no round waits for them. (A constant beside them in that key costs more
+        // instructions than the round.)
         let a = aesenc(self.chain, self.sum);
-        let b = aesdec(self.chain, PI_U128X2[0]);
-        let a = aesenc(aesenc(a, PI_U128X2[1]), 0);
+        let b = aesdec(self.chain, [self.lengths, 0].convert());
+        let a = aesenc(aesenc(a, PI_U128X2[0]), 0);
         let b = aesdec(aesdec(b, xor(self.chain, self.echo)), 0);
         let result: [u64; 2] = add_by_64s(a, b).convert();
         result[0]

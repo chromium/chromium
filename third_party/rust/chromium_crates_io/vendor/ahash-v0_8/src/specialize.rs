@@ -17,6 +17,8 @@ use alloc::vec::Vec;
 /// Rather than using a Hasher generically which can hash any value, this provides a way to get a specialized hash
 /// for a specific type. So this may be faster for primitive types.
 pub(crate) trait CallHasher {
+    // Every impl is `#[inline(always)]`, so that no call stays between a map lookup and the hash
+    // (`inline_check/check.py` tests this).
     fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64;
 }
 
@@ -25,7 +27,7 @@ impl<T> CallHasher for T
 where
     T: Hash + ?Sized,
 {
-    #[inline]
+    #[inline(always)]
     fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
         let mut hasher = random_state.build_hasher();
         value.hash(&mut hasher);
@@ -38,7 +40,7 @@ impl<T> CallHasher for T
 where
     T: Hash + ?Sized,
 {
-    #[inline]
+    #[inline(always)]
     default fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
         let mut hasher = random_state.build_hasher();
         value.hash(&mut hasher);
@@ -50,7 +52,7 @@ macro_rules! call_hasher_impl_u64 {
     ($typ:ty) => {
         #[cfg(specialize)]
         impl CallHasher for $typ {
-            #[inline]
+            #[inline(always)]
             fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
                 random_state.hash_as_u64(value)
             }
@@ -78,7 +80,7 @@ macro_rules! call_hasher_impl_fixed_length {
     ($typ:ty) => {
         #[cfg(specialize)]
         impl CallHasher for $typ {
-            #[inline]
+            #[inline(always)]
             fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
                 random_state.hash_as_fixed_length(value)
             }
@@ -97,7 +99,7 @@ call_hasher_impl_fixed_length!(&isize);
 
 #[cfg(specialize)]
 impl CallHasher for [u8] {
-    #[inline]
+    #[inline(always)]
     fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
         random_state.hash_as_str(value)
     }
@@ -105,7 +107,7 @@ impl CallHasher for [u8] {
 
 #[cfg(specialize)]
 impl CallHasher for Vec<u8> {
-    #[inline]
+    #[inline(always)]
     fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
         random_state.hash_as_str(value)
     }
@@ -113,7 +115,7 @@ impl CallHasher for Vec<u8> {
 
 #[cfg(specialize)]
 impl CallHasher for str {
-    #[inline]
+    #[inline(always)]
     fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
         random_state.hash_as_str(value)
     }
@@ -121,7 +123,7 @@ impl CallHasher for str {
 
 #[cfg(all(specialize))]
 impl CallHasher for String {
-    #[inline]
+    #[inline(always)]
     fn get_hash<H: Hash + ?Sized>(value: &H, random_state: &RandomState) -> u64 {
         random_state.hash_as_str(value)
     }

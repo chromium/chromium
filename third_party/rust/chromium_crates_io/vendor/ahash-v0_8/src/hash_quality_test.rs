@@ -2,33 +2,36 @@ use core::hash::{Hash, Hasher};
 use std::collections::HashMap;
 
 fn assert_sufficiently_different(a: u64, b: u64, tolerance: i32) {
+    if let Err(problem) = check_sufficiently_different(a, b, tolerance) {
+        panic!("{}", problem);
+    }
+}
+
+/// `Err` says how `a` and `b` are more alike than two random values are likely to be.
+fn check_sufficiently_different(a: u64, b: u64, tolerance: i32) -> Result<(), String> {
     let (same_byte_count, same_nibble_count) = count_same_bytes_and_nibbles(a, b);
-    assert!(same_byte_count <= tolerance, "{:x} vs {:x}: {:}", a, b, same_byte_count);
-    assert!(
-        same_nibble_count <= tolerance * 3,
-        "{:x} vs {:x}: {:}",
-        a,
-        b,
-        same_nibble_count
-    );
+    if same_byte_count > tolerance {
+        return Err(format!("{:x} vs {:x}: {} equal bytes", a, b, same_byte_count));
+    }
+    if same_nibble_count > tolerance * 3 {
+        return Err(format!("{:x} vs {:x}: {} equal nibbles", a, b, same_nibble_count));
+    }
     let flipped_bits = (a ^ b).count_ones();
-    assert!(
-        flipped_bits > 12 && flipped_bits < 52,
-        "{:x} and {:x}: {:}",
-        a,
-        b,
-        flipped_bits
-    );
+    if flipped_bits <= 12 || flipped_bits >= 52 {
+        return Err(format!("{:x} and {:x}: {} bits differ", a, b, flipped_bits));
+    }
     for rotate in 0..64 {
         let flipped_bits2 = (a ^ (b.rotate_left(rotate))).count_ones();
-        assert!(
-            flipped_bits2 > 10 && flipped_bits2 < 54,
-            "{:x} and {:x}: {:}",
-            a,
-            b.rotate_left(rotate),
-            flipped_bits2
-        );
+        if flipped_bits2 <= 10 || flipped_bits2 >= 54 {
+            return Err(format!(
+                "{:x} and {:x}: {} bits differ",
+                a,
+                b.rotate_left(rotate),
+                flipped_bits2
+            ));
+        }
     }
+    Ok(())
 }
 
 fn count_same_bytes_and_nibbles(a: u64, b: u64) -> (i32, i32) {
@@ -167,35 +170,40 @@ fn test_finish_is_consistent<T: Hasher>(constructor: impl Fn(u128, u128) -> T) {
     assert_eq!(a, b);
 }
 
+/// Flipping any one bit of either key changes the hash of each input as if to a new random value.
 fn test_single_key_bit_flip<T: Hasher>(constructor: impl Fn(u128, u128) -> T) {
+    // Lengths for every path of `write`.
+    const LENGTHS: [usize; 32] = [
+        0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 15, 16, 17, 20, 31, 32, 33, 40, 63, 64, 65, 90, 127, 128, 129, 150, 200, 255,
+        256, 300, 500, 1000,
+    ];
+    let inputs: Vec<String> = LENGTHS
+        .iter()
+        .map(|&len| {
+            (0..len)
+                .map(|i| char::from(b'a' + ((i * 7 + len) % 26) as u8))
+                .collect()
+        })
+        .collect();
     for bit in 0..128 {
-        let mut a = constructor(0, 0);
-        let mut b = constructor(0, 1 << bit);
-        let mut c = constructor(1 << bit, 0);
-        "1234".hash(&mut a);
-        "1234".hash(&mut b);
-        "1234".hash(&mut c);
-        assert_sufficiently_different(a.finish(), b.finish(), 2);
-        assert_sufficiently_different(a.finish(), c.finish(), 2);
-        assert_sufficiently_different(b.finish(), c.finish(), 2);
-        let mut a = constructor(0, 0);
-        let mut b = constructor(0, 1 << bit);
-        let mut c = constructor(1 << bit, 0);
-        "12345678".hash(&mut a);
-        "12345678".hash(&mut b);
-        "12345678".hash(&mut c);
-        assert_sufficiently_different(a.finish(), b.finish(), 2);
-        assert_sufficiently_different(a.finish(), c.finish(), 2);
-        assert_sufficiently_different(b.finish(), c.finish(), 2);
-        let mut a = constructor(0, 0);
-        let mut b = constructor(0, 1 << bit);
-        let mut c = constructor(1 << bit, 0);
-        "1234567812345678".hash(&mut a);
-        "1234567812345678".hash(&mut b);
-        "1234567812345678".hash(&mut c);
-        assert_sufficiently_different(a.finish(), b.finish(), 2);
-        assert_sufficiently_different(a.finish(), c.finish(), 2);
-        assert_sufficiently_different(b.finish(), c.finish(), 2);
+        let mut failures = Vec::new();
+        for input in &inputs {
+            let hash = |key1, key2| {
+                let mut hasher = constructor(key1, key2);
+                input.hash(&mut hasher);
+                hasher.finish()
+            };
+            let (a, b, c) = (hash(0, 0), hash(0, 1 << bit), hash(1 << bit, 0));
+            for (x, y) in [(a, b), (a, c), (b, c)] {
+                if let Err(problem) = check_sufficiently_different(x, y, 2) {
+                    failures.push(format!("{} bytes: {}", input.len(), problem));
+                }
+            }
+        }
+        // For two random values a check fails about 3e-5 of the time. So more than two failures among a bit's 96
+        // comparisons happen by chance once in about 2e8 bits, or 2e6 runs of this test. (Some comparison fails in
+        // about a third of runs, so allowing none would fail by chance after most changes to the hash.)
+        assert!(failures.len() <= 2, "key bit {}: {:?}", bit, failures);
     }
 }
 

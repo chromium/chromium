@@ -193,12 +193,30 @@ cfg_if::cfg_if! {
     }
 }
 
+/// Returns `[a, b]`. (Under VAES built as one vector from the two: As an array of `u128`s, LLVM would hold a hasher
+/// field that went into it in general registers wherever the paths of `write` join.)
+#[allow(unused)]
+#[inline(always)]
+pub(crate) fn pair(a: u128, b: u128) -> [u128; 2] {
+    cfg_if::cfg_if! {
+        if #[cfg(vaes)] {
+            unsafe { transmute!(_mm256_set_m128i(transmute!(b), transmute!(a))) }
+        } else {
+            [a, b]
+        }
+    }
+}
+
 /// Returns the last 15 bytes of `value` followed by the first byte of `next`.
 #[allow(unused)]
 #[inline(always)]
 pub(crate) fn shift_in_byte(value: u128, next: u128) -> u128 {
     cfg_if::cfg_if! {
-        if #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2", not(miri)))] {
+        if #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "ssse3", not(miri)))] {
+            // (One shuffle in the IR, where the shifts and `or` below are three: LLVM emits one `palignr` for
+            // either, but counts each IR instruction when it decides whether to inline.)
+            unsafe { transmute!(_mm_alignr_epi8(transmute!(next), transmute!(value), 1)) }
+        } else if #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2", not(miri)))] {
             unsafe {
                 transmute!(_mm_or_si128(
                     _mm_srli_si128(transmute!(value), 1),
@@ -261,6 +279,26 @@ pub(crate) fn spread_low64(x: u128) -> u64 {
                 let spread: [u64; 2] = transmute!(_mm_shuffle_epi8(transmute!(x), order));
                 spread[0]
             }
+        }
+    }
+}
+
+/// Returns a copy of `words` which was stored as one 16 byte value. (So that a 16 byte load of it is forwarded the
+/// store: Stored a word at a time, as the compiler would store words it holds in general registers, it would stall.)
+#[allow(unused)]
+#[inline(always)]
+pub(crate) fn stored_whole(words: [u64; 2]) -> [u64; 2] {
+    cfg_if::cfg_if! {
+        if #[cfg(all(any(target_arch = "x86", target_arch = "x86_64"), target_feature = "sse2", not(miri)))] {
+            let mut copy = [0; 2];
+            unsafe { _mm_storeu_si128(copy.as_mut_ptr().cast(), _mm_set_epi64x(words[1] as i64, words[0] as i64)) };
+            copy
+        } else if #[cfg(all(target_arch = "aarch64", target_feature = "neon", not(miri)))] {
+            let mut copy = [0; 2];
+            unsafe { vst1q_u64(copy.as_mut_ptr(), vcombine_u64(vcreate_u64(words[0]), vcreate_u64(words[1]))) };
+            copy
+        } else {
+            words
         }
     }
 }
