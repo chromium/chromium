@@ -77,6 +77,14 @@
 #endif
 
 namespace ui {
+namespace {
+
+// Kill switch for enabling partial raster in ui::Compositor when zero-copy is
+// enabled (default on Apple).
+BASE_FEATURE(kUiCompositorPartialRasterWithZeroCopy,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+
+}  // namespace
 
 scoped_refptr<base::SingleThreadTaskRunner>
 ContextFactory::GetCompositorTaskRunner() {
@@ -180,9 +188,11 @@ Compositor::Compositor(const viz::FrameSinkId& frame_sink_id,
 
   settings.use_zero_copy = IsUIZeroCopyEnabled();
 
-  // UI compositor always uses partial raster if not using zero-copy. Zero copy
-  // doesn't currently support partial raster.
-  settings.use_partial_raster = !settings.use_zero_copy;
+  // Both GPU and zero-copy raster buffer providers support partial raster;
+  // gate enabling it with zero-copy behind a kill switch.
+  settings.use_partial_raster =
+      !settings.use_zero_copy ||
+      base::FeatureList::IsEnabled(kUiCompositorPartialRasterWithZeroCopy);
 
   settings.prefer_rgba_4444 =
       command_line->HasSwitch(switches::kUIEnableRGBA4444Textures);
