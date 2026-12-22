@@ -294,9 +294,9 @@ bool HasSingleBigCore(base::span<const uint64_t> max_frequencies) {
 }
 
 // Keeps the dedicated in-process NetworkService thread off the big core cluster
-// during visible or focused page loads on Android devices with three or more
-// CPU clusters and a single big core, restoring all cores when loading
-// finishes.
+// during visible or focused page loads after browser startup completes on
+// Android devices with three or more CPU clusters and a single big core,
+// restoring all cores when loading finishes.
 class NetworkServiceBigCoreAffinityController
     : public performance_scenarios::MatchingScenarioObserver {
  public:
@@ -354,17 +354,21 @@ class NetworkServiceBigCoreAffinityController
     }
 
     observer_list_ = std::move(observer_list);
-    observation_.Observe(observer_list_.get());
 
-    if (performance_scenarios::CurrentScenariosMatch(
-            performance_scenarios::ScenarioScope::kGlobal,
-            scenario_pattern())) {
-      ApplyCanRunOnBigCore(/*can_run=*/false);
-    }
+    // Defer affinity exclusion until after startup completes so we do not
+    // conflict with `kNetworkServiceIncreasedPriorityDuringStartup` on the
+    // cold-startup critical path. `WeakPtr` cancels any pending callback if
+    // `Shutdown()` runs before startup finishes.
+    GetContentClient()->browser()->PostAfterStartupTask(
+        FROM_HERE, base::SequencedTaskRunner::GetCurrentDefault(),
+        base::BindOnce(
+            &NetworkServiceBigCoreAffinityController::OnStartupComplete,
+            weak_ptr_factory_.GetWeakPtr()));
   }
 
   void Shutdown() {
     DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    weak_ptr_factory_.InvalidateWeakPtrs();
     initialized_ = false;
     if (big_core_excluded_) {
       ApplyCanRunOnBigCore(/*can_run=*/true);
@@ -396,6 +400,17 @@ class NetworkServiceBigCoreAffinityController
               },
       };
 
+  void OnStartupComplete() {
+    DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+    observation_.Observe(observer_list_.get());
+
+    if (performance_scenarios::CurrentScenariosMatch(
+            performance_scenarios::ScenarioScope::kGlobal,
+            scenario_pattern())) {
+      ApplyCanRunOnBigCore(/*can_run=*/false);
+    }
+  }
+
   void ApplyCanRunOnBigCore(bool can_run) {
     big_core_excluded_ = !can_run;
     TRACE_EVENT_INSTANT("loading", "NetworkServiceBigCoreAffinity",
@@ -414,6 +429,8 @@ class NetworkServiceBigCoreAffinityController
       observation_{this};
   bool initialized_ = false;
   bool big_core_excluded_ = false;
+  base::WeakPtrFactory<NetworkServiceBigCoreAffinityController>
+      weak_ptr_factory_{this};
 };
 #endif  // BUILDFLAG(IS_ANDROID)
 

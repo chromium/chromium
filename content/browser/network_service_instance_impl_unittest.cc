@@ -39,18 +39,22 @@
 
 #if BUILDFLAG(IS_ANDROID)
 #include <memory>
+#include <utility>
 #include <vector>
 
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/threading/platform_thread.h"
 #include "components/performance_manager/scenario_api/performance_scenario_test_support.h"
 #include "components/performance_manager/scenario_api/performance_scenarios.h"
+#include "content/public/test/test_utils.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 namespace content {
@@ -430,6 +434,34 @@ TEST_F(NetworkServiceHttpCacheEarlyInitTest, EarlyInitEnabledCheckDiskFalse) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
+namespace {
+
+class DeferredStartupContentBrowserClient : public TestContentBrowserClient {
+ public:
+  void PostAfterStartupTask(
+      const base::Location& from_here,
+      const scoped_refptr<base::SequencedTaskRunner>& task_runner,
+      base::OnceClosure task) override {
+    pending_from_here_ = from_here;
+    pending_task_runner_ = task_runner;
+    pending_task_ = std::move(task);
+  }
+
+  void CompleteStartup() {
+    ASSERT_TRUE(pending_task_);
+    pending_task_runner_->PostTask(pending_from_here_,
+                                   std::move(pending_task_));
+    pending_task_runner_.reset();
+  }
+
+ private:
+  base::Location pending_from_here_;
+  scoped_refptr<base::SequencedTaskRunner> pending_task_runner_;
+  base::OnceClosure pending_task_;
+};
+
+}  // namespace
+
 class NetworkServiceBigCoreAffinityTest : public testing::Test {
  protected:
   void SetUp() override {
@@ -557,6 +589,7 @@ TEST_F(NetworkServiceBigCoreAffinityTest,
       kNetworkServiceExcludeBigCoreAffinity, {});
   ASSERT_FALSE(IsExcludeBigCoreAffinityTrialActive());
   base::ScopedClosureRunner controller = CreateController();
+  FlushNotifications();
 
   scenario_helper_->SetLoadingScenario(
       performance_scenarios::ScenarioScope::kGlobal,
@@ -588,7 +621,7 @@ TEST_F(NetworkServiceBigCoreAffinityTest,
 }
 
 TEST_F(NetworkServiceBigCoreAffinityTest,
-       LoadScopedAppliesImmediatelyWhenAlreadyLoading) {
+       LoadScopedAppliesWhenAlreadyLoadingAfterStartup) {
   base::test::ScopedFeatureList feature_list(
       kNetworkServiceExcludeBigCoreAffinity);
   scenario_helper_->SetLoadingScenario(
@@ -596,12 +629,87 @@ TEST_F(NetworkServiceBigCoreAffinityTest,
       performance_scenarios::LoadingScenario::kFocusedPageLoading);
 
   base::ScopedClosureRunner controller = CreateController();
+  FlushNotifications();
   scenario_helper_->SetLoadingScenario(
       performance_scenarios::ScenarioScope::kGlobal,
       performance_scenarios::LoadingScenario::kNoPageLoading);
   FlushNotifications();
 
   EXPECT_EQ((std::vector<bool>{false, true}), affinity_calls_);
+}
+
+// Verifies that initialization still activates the field trial, pre-startup
+// loading transitions leave affinity untouched, and startup completion applies
+// exclusion to an ongoing load and restores it once loading ends.
+TEST_F(NetworkServiceBigCoreAffinityTest, DefersObservationUntilAfterStartup) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeatureWithParameters(
+      kNetworkServiceExcludeBigCoreAffinity, {});
+  ASSERT_FALSE(IsExcludeBigCoreAffinityTrialActive());
+  DeferredStartupContentBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  base::ScopedClosureRunner controller = CreateController();
+  FlushNotifications();
+  // Cycle loading states before startup completes; leave a load active so
+  // startup completion exercises the initial-state exclusion check.
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+  // Trial enrollment still happens at init, while affinity changes stay
+  // deferred until after startup.
+  ASSERT_TRUE(IsExcludeBigCoreAffinityTrialActive());
+  ASSERT_TRUE(affinity_calls_.empty());
+
+  // Completing startup begins observing, excludes the active load, and
+  // restores big-core affinity when loading finishes.
+  browser_client.CompleteStartup();
+  FlushNotifications();
+  ASSERT_EQ((std::vector<bool>{false}), affinity_calls_);
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  FlushNotifications();
+
+  EXPECT_EQ((std::vector<bool>{false, true}), affinity_calls_);
+}
+
+// Verifies that shutting down before startup finishes cancels the pending
+// after-startup callback so later loads never modify affinity.
+TEST_F(NetworkServiceBigCoreAffinityTest,
+       ShutdownBeforeStartupCompleteCancelsObservation) {
+  base::test::ScopedFeatureList feature_list(
+      kNetworkServiceExcludeBigCoreAffinity);
+  DeferredStartupContentBrowserClient browser_client;
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  base::ScopedClosureRunner controller = CreateController();
+  FlushNotifications();
+
+  // Shut down before startup finishes, then fire the deferred callback and
+  // subsequent loading transitions to confirm observation was never attached.
+  controller.RunAndReset();
+  browser_client.CompleteStartup();
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kNoPageLoading);
+  FlushNotifications();
+  scenario_helper_->SetLoadingScenario(
+      performance_scenarios::ScenarioScope::kGlobal,
+      performance_scenarios::LoadingScenario::kFocusedPageLoading);
+  FlushNotifications();
+
+  EXPECT_TRUE(affinity_calls_.empty());
 }
 
 TEST_F(NetworkServiceBigCoreAffinityTest,
@@ -612,6 +720,7 @@ TEST_F(NetworkServiceBigCoreAffinityTest,
       performance_scenarios::ScenarioScope::kGlobal,
       performance_scenarios::LoadingScenario::kFocusedPageLoading);
   base::ScopedClosureRunner controller = CreateController();
+  FlushNotifications();
   ASSERT_EQ((std::vector<bool>{false}), affinity_calls_);
 
   controller.RunAndReset();
