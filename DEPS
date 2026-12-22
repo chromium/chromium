@@ -2557,7 +2557,7 @@ deps = {
 
   'src/third_party/jsoncpp/src':
     Var('chromium_git') + '/external/github.com/open-source-parsers/jsoncpp.git'
-      + '@' + '14b86b1ee917672e7434a60068d1f4ba392ca329',
+      + '@' + '7e64aba1702f4e49035fc98eb9b24625e1e10db5',
 
   'src/third_party/junit/src': {
       'url': Var('chromium_git') + '/external/junit.git' + '@' + '890f3c972647de378f25e7271d8fbbd9d3456b79',
