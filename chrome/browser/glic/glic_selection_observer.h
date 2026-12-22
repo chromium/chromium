@@ -18,6 +18,7 @@
 #include "chrome/browser/glic/public/glic_side_panel_coordinator.h"
 #include "chrome/browser/glic/selection/shake_trigger.h"
 #include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "ui/gfx/geometry/rect.h"
@@ -86,6 +87,12 @@ class GlicSelectionObserver
   // Virtual for testing.
   virtual void DismissUI(DismissReason reason);
 
+  // Closes any visible selection affordance and cancels any pending deferred
+  // show or bounds retry without recording a dismissal metric, used when a
+  // higher-priority text-entity action pill takes ownership of the current
+  // selection.
+  void SuppressAffordanceForEntityAction();
+
   bool IsShowingWidgetForTesting() const;
 
  protected:
@@ -148,6 +155,9 @@ class GlicSelectionObserver
 
   void ResetSelectionState();
   bool IsQuickAnswersEligible() const;
+  void OnEntityClassificationComplete(
+      const std::u16string& selected_text,
+      content::WeakDocumentPtr selected_document);
 
   const raw_ref<tabs::TabInterface> tab_;
 
@@ -193,6 +203,7 @@ class GlicSelectionObserver
   base::CallbackListSubscription panel_state_subscription_;
   base::CallbackListSubscription side_panel_state_subscription_;
   base::CallbackListSubscription discard_contents_subscription_;
+  base::CallbackListSubscription entity_classification_subscription_;
 
   // Invalidated on `WillDiscardContents()` to cancel stale WebContents tasks.
   base::WeakPtrFactory<GlicSelectionObserver> weak_ptr_factory_{this};

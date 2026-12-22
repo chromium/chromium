@@ -2262,7 +2262,15 @@ void TabFeatures::CreateTextSelectionActionTabHelper(
   text_selection_action_tab_helper_ =
       GetUserDataFactory()
           .CreateInstance<text_selection::TextSelectionActionTabHelper>(
-              tab, tab, web_contents, base::RepeatingClosure());
+              tab, tab, web_contents,
+              base::BindRepeating(&TabFeatures::DismissGlicSelectionAffordance,
+                                  weak_factory_.GetWeakPtr()));
+}
+
+void TabFeatures::DismissGlicSelectionAffordance() {
+  if (glic_selection_observer_) {
+    glic_selection_observer_->SuppressAffordanceForEntityAction();
+  }
 }
 
 }  // namespace tabs

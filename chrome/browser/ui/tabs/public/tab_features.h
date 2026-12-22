@@ -473,6 +473,7 @@ class TabFeatures {
 #if !BUILDFLAG(IS_ANDROID)
   void CreateTextSelectionActionTabHelper(tabs::TabInterface& tab,
                                           content::WebContents* web_contents);
+  void DismissGlicSelectionAffordance();
 #endif  // !BUILDFLAG(IS_ANDROID)
   std::unique_ptr<TabUIHelper> tab_ui_helper_;
 

@@ -4,15 +4,24 @@
 
 #include "chrome/browser/glic/glic_selection_observer.h"
 
+#include <cstdint>
+#include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "base/callback_list.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/test/gmock_callback_support.h"
 #include "base/test/gmock_move_support.h"
+#include "base/test/icu_test_util.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -41,6 +50,10 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "chrome/browser/signin/identity_test_environment_profile_adaptor.h"
+#include "chrome/browser/text_selection/browser/manual_surrounding_text_local_frame.h"
+#include "chrome/browser/text_selection/browser/selection_action_presenter.h"
+#include "chrome/browser/text_selection/browser/text_selection_action_tab_helper.h"
+#include "chrome/browser/text_selection/features.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
 #include "chrome/browser/ui/tabs/page_context_eligibility_helper.h"
 #include "chrome/common/glic_enums.mojom-shared.h"
@@ -55,13 +68,18 @@
 #include "components/signin/public/identity_manager/identity_test_environment.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_widget_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "third_party/blink/public/common/input/web_input_event.h"
 #include "third_party/blink/public/common/input/web_keyboard_event.h"
 #include "third_party/blink/public/common/input/web_mouse_event.h"
+#include "third_party/blink/public/common/input/web_pointer_properties.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/events/keycodes/keyboard_codes.h"
 
@@ -123,6 +141,7 @@ class TestGlicSelectionObserver : public GlicSelectionObserver {
     dismiss_ui_called_ = false;
     dismiss_ui_reason_ = std::nullopt;
     call_base_update_selection_state_ = false;
+    call_base_show_selection_affordance_ = false;
     show_selection_affordance_called_ = false;
     close_selection_affordance_count_ = 0;
     last_affordance_text_.reset();
@@ -132,11 +151,16 @@ class TestGlicSelectionObserver : public GlicSelectionObserver {
   // Expose methods for testing.
   using GlicSelectionObserver::IsSidePanelOpen;
   using GlicSelectionObserver::OnInputEvent;
+  using GlicSelectionObserver::OnVisibilityChanged;
   using GlicSelectionObserver::RenderFrameCreated;
   using GlicSelectionObserver::RenderFrameDeleted;
 
   void set_call_base_update_selection_state(bool value) {
     call_base_update_selection_state_ = value;
+  }
+
+  void set_call_base_show_selection_affordance(bool value) {
+    call_base_show_selection_affordance_ = value;
   }
 
   bool BaseIsSidePanelOpen() const {
@@ -165,6 +189,9 @@ class TestGlicSelectionObserver : public GlicSelectionObserver {
   void ShowSelectionAffordance(const std::u16string& selected_text) override {
     show_selection_affordance_called_ = true;
     last_affordance_text_ = selected_text;
+    if (call_base_show_selection_affordance_) {
+      GlicSelectionObserver::ShowSelectionAffordance(selected_text);
+    }
   }
 
   void CloseSelectionAffordance() override {
@@ -181,6 +208,7 @@ class TestGlicSelectionObserver : public GlicSelectionObserver {
   std::optional<DismissReason> dismiss_ui_reason_;
 
   bool call_base_update_selection_state_ = false;
+  bool call_base_show_selection_affordance_ = false;
   bool mock_side_panel_open_ = true;
   bool show_selection_affordance_called_ = false;
   int close_selection_affordance_count_ = 0;
@@ -338,6 +366,15 @@ class GlicSelectionObserverTest : public ChromeRenderViewHostTestHarness {
     observer_.reset();
     observer_ = std::make_unique<TestGlicSelectionObserver>(mock_tab_);
     task_environment()->RunUntilIdle();
+  }
+
+  static bool HasEntityClassificationSubscription(
+      const GlicSelectionObserver& observer) {
+    return static_cast<bool>(observer.entity_classification_subscription_);
+  }
+
+  static int GetBoundsRetryCount(const GlicSelectionObserver& observer) {
+    return observer.bounds_retry_count_;
   }
 
  protected:
@@ -2019,6 +2056,392 @@ TEST_F(GlicSelectionObserverQuickAnswersTest,
   EXPECT_TRUE(observer->show_selection_affordance_called());
   ASSERT_TRUE(observer->last_affordance_text().has_value());
   EXPECT_EQ(u"Selected Text", *observer->last_affordance_text());
+}
+
+namespace {
+
+class StubSelectionActionPresenter
+    : public text_selection::SelectionActionPresenter {
+ public:
+  void Show(tabs::TabInterface& tab,
+            content::RenderFrameHost& source_frame,
+            const gfx::Rect& anchor_rect_in_screen,
+            const text_selection::SelectionAction& primary_action,
+            const text_selection::ClassifiedSelection& selection) override {}
+  void Hide() override {}
+};
+
+}  // namespace
+
+// Initialized before `GlicSelectionObserverTest` constructs
+// `content::BrowserTaskEnvironment` (and destroyed after it) to avoid TSan
+// races with ThreadPool reads of `base::FeatureList` or the ICU timezone.
+class ScopedEntityActionTestState {
+ protected:
+  ScopedEntityActionTestState() {
+    scoped_feature_list_.InitWithFeatures(
+        {text_selection::features::kTextSelectionActions,
+         features::kGlicSelectionPrompt},
+        {features::kQuickAnswersSelectionSuggestions,
+         features::kSmartSelectionInlineCue});
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+  base::test::ScopedRestoreDefaultTimezone scoped_tz_{"America/Los_Angeles"};
+};
+
+class GlicSelectionObserverEntityActionTest
+    : private ScopedEntityActionTestState,
+      public GlicSelectionObserverTest {
+ public:
+  void SetUp() override {
+    GlicSelectionObserverTest::SetUp();
+    identity_test_env()->MakePrimaryAccountAvailable(
+        "user@example.com", signin::ConsentLevel::kSignin);
+    NavigateAndCommit(GURL("https://example.com/"));
+    FocusWebContentsOnMainFrame();
+    AttachFakeLocalFrame(main_rfh());
+    helper_ = std::make_unique<text_selection::TextSelectionActionTabHelper>(
+        mock_tab(), web_contents(), base::DoNothing(),
+        std::make_unique<StubSelectionActionPresenter>());
+    // Mirror `TabFeatures::Init()` ordering: helper before observer.
+    RecreateObserver();
+    ResetObserverSpy();
+  }
+
+  void TearDown() override {
+    observer_.reset();
+    helper_.reset();
+    // Reply to any unanswered surrounding-text callbacks before tearing down
+    // the Mojo pipes and fake receivers while `BrowserTaskEnvironment` is still
+    // alive so `dcheck_always_on=true` builds see zero dropped responders.
+    for (auto& fake_frame : fake_frames_) {
+      while (fake_frame->has_pending_callback()) {
+        fake_frame->Reply(u"", 0, 0);
+      }
+    }
+    DeleteContents();
+    fake_frames_.clear();
+    GlicSelectionObserverTest::TearDown();
+  }
+
+  void NotifyWillDiscardContents(content::WebContents* old_contents,
+                                 content::WebContents* new_contents) {
+    will_discard_contents_callbacks_.Notify(&mock_tab(), old_contents,
+                                            new_contents);
+  }
+
+ protected:
+  text_selection::ManualSurroundingTextLocalFrame& AttachFakeLocalFrame(
+      content::RenderFrameHost* rfh) {
+    content::RenderFrameHostTester::For(rfh)->ResetLocalFrame();
+    fake_frames_.push_back(
+        std::make_unique<text_selection::ManualSurroundingTextLocalFrame>());
+    fake_frames_.back()->Init(rfh->GetRemoteAssociatedInterfaces());
+    return *fake_frames_.back();
+  }
+
+  text_selection::ManualSurroundingTextLocalFrame& main_fake_frame() {
+    return *fake_frames_.front();
+  }
+
+  void ResetObserverSpy() {
+    GetObserver()->Reset();
+    GetObserver()->set_call_base_update_selection_state(true);
+    GetObserver()->set_call_base_show_selection_affordance(true);
+  }
+
+  void NotifyHelperSelection(content::RenderFrameHost* rfh,
+                             std::u16string_view text) {
+    static_cast<content::WebContentsObserver*>(helper_.get())
+        ->OnTextSelectionChanged(rfh, text);
+  }
+
+  void StartDeferredSelection(
+      content::RenderFrameHost* rfh,
+      text_selection::ManualSurroundingTextLocalFrame& fake_frame,
+      const std::u16string& text) {
+    ResetObserverSpy();
+    NotifyHelperSelection(rfh, text);
+    ASSERT_TRUE(helper_->IsClassificationInFlightForSelection(text));
+    ASSERT_TRUE(base::test::RunUntil(
+        [&]() { return fake_frame.has_pending_callback(); }));
+    GetObserver()->OnTextSelectionChanged(rfh, text);
+    ASSERT_TRUE(HasEntityClassificationSubscription(*GetObserver()));
+    ASSERT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+    ResetObserverSpy();
+  }
+
+  void WaitForClassificationComplete(base::FunctionRef<void()> trigger) {
+    base::RunLoop run_loop;
+    base::CallbackListSubscription sub =
+        helper_->RegisterClassificationCompleteCallback(run_loop.QuitClosure());
+    trigger();
+    // Quit right after the completion task finishes so `MOCK_TIME` does not
+    // advance through delayed 100 ms `kNoBounds` retries before assertions run.
+    run_loop.Run();
+  }
+
+  void CompleteClassification(const std::u16string& selected_text,
+                              const std::u16string& surrounding_text,
+                              uint32_t start,
+                              uint32_t end) {
+    ASSERT_TRUE(helper_->IsClassificationInFlightForSelection(selected_text));
+    WaitForClassificationComplete(
+        [&]() { main_fake_frame().Reply(surrounding_text, start, end); });
+    ASSERT_FALSE(helper_->IsClassificationInFlightForSelection(selected_text));
+  }
+
+  std::unique_ptr<text_selection::TextSelectionActionTabHelper> helper_;
+  std::vector<std::unique_ptr<text_selection::ManualSurroundingTextLocalFrame>>
+      fake_frames_;
+};
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       SuppressAffordanceClosesWithoutDismissalAndCancelsRetry) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"hello world"));
+
+  GetObserver()->SuppressAffordanceForEntityAction();
+  EXPECT_EQ(1, GetObserver()->close_selection_affordance_count());
+  EXPECT_FALSE(GetObserver()->dismiss_ui_called());
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+
+  // A pending 100 ms `kNoBounds` retry is also canceled and does not re-enter
+  // `UpdateSelectionState()` after suppression.
+  helper_->SetPresenterForTesting(nullptr);
+  ResetObserverSpy();
+  GetObserver()->OnTextSelectionChanged(main_rfh(), u"hello world");
+  ASSERT_EQ(1, GetBoundsRetryCount(*GetObserver()));
+  const int updates_before = GetObserver()->update_count();
+
+  GetObserver()->SuppressAffordanceForEntityAction();
+  EXPECT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+  task_environment()->FastForwardBy(base::Milliseconds(200));
+  EXPECT_EQ(updates_before, GetObserver()->update_count());
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       DefersNonEntityUntilClassificationCompletesAndResumes) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"hello world"));
+
+  // Restarting classification for the same text posts a completion notification
+  // for the superseded sequence while the new request is still in flight; the
+  // observer must retain its subscription until the active sequence finishes.
+  WaitForClassificationComplete(
+      [&]() { NotifyHelperSelection(main_rfh(), u"hello world"); });
+  EXPECT_TRUE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+  EXPECT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+
+  // Drain the superseded reply, then complete the active non-entity lookup.
+  main_fake_frame().Reply(u"hello world", 0, 11);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return main_fake_frame().has_pending_callback(); }));
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"hello world", u"hello world", 0, 11));
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_TRUE(GetObserver()->show_selection_affordance_called());
+  EXPECT_EQ(u"hello world", GetObserver()->last_affordance_text());
+  EXPECT_EQ(1, GetBoundsRetryCount(*GetObserver()));
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       AsyncResumeRespectsWindowTypeGate) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"popup text"));
+  ON_CALL(mock_bwi(), GetType())
+      .WillByDefault(Return(BrowserWindowInterface::TYPE_POPUP));
+
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"popup text", u"popup text", 0, 10));
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+  EXPECT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       EntityMatchSuppressesAndUsesCachedMatchFastPath) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"3:00 PM CET"));
+
+  ASSERT_NO_FATAL_FAILURE(CompleteClassification(
+      u"3:00 PM CET", u"Join at 3:00 PM CET tomorrow.", 8, 19));
+  EXPECT_TRUE(helper_->HasActiveEntityForSelection(u"3:00 PM CET"));
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+  EXPECT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+
+  // Cached-match fast path suppresses Glic immediately without subscribing or
+  // calling `widget_controller_->Show()`.
+  GetObserver()->OnTextSelectionChanged(main_rfh(), u"3:00 PM CET");
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       DismissingInputCancelsDeferredShowBeforeCompletion) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"3:00 PM CET"));
+
+  // Dispatch in `TabFeatures` order: `helper_` resets to idle and posts
+  // `NotifyClassificationComplete()` before `observer_` posts
+  // `ProcessInputEvent()`.
+  content::RenderWidgetHost* rwh = GetRenderWidgetHost();
+  blink::WebMouseEvent mouse_down(
+      blink::WebInputEvent::Type::kMouseDown,
+      blink::WebInputEvent::kNoModifiers,
+      blink::WebInputEvent::GetStaticTimeStampForTests());
+  mouse_down.button = blink::WebPointerProperties::Button::kLeft;
+  const auto source =
+      content::RenderWidgetHost::InputEventObserver::InputEventSource::kUnknown;
+  bool classification_notified = false;
+  base::CallbackListSubscription sub =
+      helper_->RegisterClassificationCompleteCallback(
+          base::BindRepeating([](bool* notified) { *notified = true; },
+                              base::Unretained(&classification_notified)));
+  static_cast<content::RenderWidgetHost::InputEventObserver*>(helper_.get())
+      ->OnInputEvent(*rwh, mouse_down, source);
+  GetObserver()->OnInputEvent(*rwh, mouse_down, source);
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return classification_notified && GetObserver()->dismiss_ui_called();
+  }));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+  EXPECT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       VisibilityHideAndOccludeCancelDeferredShow) {
+  for (content::Visibility visibility :
+       {content::Visibility::HIDDEN, content::Visibility::OCCLUDED}) {
+    ASSERT_NO_FATAL_FAILURE(
+        StartDeferredSelection(main_rfh(), main_fake_frame(), u"plain text"));
+    GetObserver()->OnVisibilityChanged(visibility);
+    EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+
+    ASSERT_NO_FATAL_FAILURE(
+        CompleteClassification(u"plain text", u"plain text", 0, 10));
+    EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+    GetObserver()->OnVisibilityChanged(content::Visibility::VISIBLE);
+  }
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       DismissUIContextMenuAndSelectionClearCancelDeferredShow) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"dismiss text"));
+  GetObserver()->DismissUI(GlicSelectionObserver::DismissReason::kExternal);
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"dismiss text", u"dismiss text", 0, 12));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"menu text"));
+  GetObserver()->UpdateSelectionStateFromContextMenu(
+      main_rfh(), u"menu text",
+      GlicSelectionObserver::SelectionSource::kContextMenu);
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"menu text", u"menu text", 0, 9));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"clear text"));
+  GetObserver()->OnTextSelectionChanged(main_rfh(), u"");
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"clear text", u"clear text", 0, 10));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       SubframeNavigationAndEditableFocusCancelDeferredShow) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"editable text"));
+  content::RenderFrameHostTester::For(main_rfh())
+      ->SimulateFocusedElementChanged(/*is_editable_element=*/true,
+                                      /*is_richly_editable_element=*/false);
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"editable text", u"editable text", 0, 13));
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+  content::RenderFrameHostTester::For(main_rfh())
+      ->SimulateFocusedElementChanged(/*is_editable_element=*/false,
+                                      /*is_richly_editable_element=*/false);
+
+  content::RenderFrameHost* subframe =
+      content::NavigationSimulator::NavigateAndCommitFromDocument(
+          GURL("https://example.com/frame1"),
+          content::RenderFrameHostTester::For(main_rfh())
+              ->AppendChild("child"));
+  ASSERT_NE(subframe, nullptr);
+  FocusWebContentsOnFrame(subframe);
+  text_selection::ManualSurroundingTextLocalFrame& sub_fake_frame =
+      AttachFakeLocalFrame(subframe);
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(subframe, sub_fake_frame, u"subframe text"));
+
+  // A same-site subframe navigation does not trigger `PrimaryPageChanged()`, so
+  // `OnEntityClassificationComplete()` must reject the stale document.
+  WaitForClassificationComplete([&]() {
+    EXPECT_NE(content::NavigationSimulator::NavigateAndCommitFromDocument(
+                  GURL("https://example.com/frame2"), subframe),
+              nullptr);
+  });
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+  EXPECT_EQ(0, GetBoundsRetryCount(*GetObserver()));
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       WillDiscardContentsCancelsDeferredShow) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"discard text"));
+
+  content::WebContents* old_contents = web_contents();
+  std::unique_ptr<content::WebContents> new_contents = CreateTestWebContents();
+  base::ScopedClosureRunner restore_contents(base::BindOnce(
+      [](GlicSelectionObserverEntityActionTest* test,
+         content::WebContents* new_wc, content::WebContents* old_wc) {
+        test->NotifyWillDiscardContents(new_wc, old_wc);
+        ON_CALL(test->mock_tab(), GetContents()).WillByDefault(Return(old_wc));
+      },
+      base::Unretained(this), new_contents.get(), old_contents));
+  NotifyWillDiscardContents(old_contents, new_contents.get());
+  ON_CALL(mock_tab(), GetContents()).WillByDefault(Return(new_contents.get()));
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"discard text", u"discard text", 0, 12));
+  EXPECT_FALSE(GetObserver()->show_selection_affordance_called());
+}
+
+TEST_F(GlicSelectionObserverEntityActionTest,
+       NoPresenterSkipsDeferralAndDetachingPresenterResumes) {
+  ASSERT_NO_FATAL_FAILURE(
+      StartDeferredSelection(main_rfh(), main_fake_frame(), u"3:00 PM CET"));
+  helper_->SetPresenterForTesting(nullptr);
+  ASSERT_NO_FATAL_FAILURE(
+      CompleteClassification(u"3:00 PM CET", u"Meet 3:00 PM CET", 5, 16));
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_TRUE(GetObserver()->show_selection_affordance_called());
+  EXPECT_EQ(1, GetBoundsRetryCount(*GetObserver()));
+
+  // Without a presenter attached, a new selection proceeds directly into
+  // `widget_controller_->Show()` without subscribing.
+  ResetObserverSpy();
+  NotifyHelperSelection(main_rfh(), u"other text");
+  ASSERT_TRUE(helper_->IsClassificationInFlightForSelection(u"other text"));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return main_fake_frame().has_pending_callback(); }));
+  GetObserver()->OnTextSelectionChanged(main_rfh(), u"other text");
+  EXPECT_FALSE(HasEntityClassificationSubscription(*GetObserver()));
+  EXPECT_EQ(1, GetBoundsRetryCount(*GetObserver()));
 }
 
 }  // namespace glic

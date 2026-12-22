@@ -31,9 +31,11 @@
 #include "chrome/browser/glic/selection/shake_trigger.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
+#include "chrome/browser/text_selection/browser/text_selection_action_tab_helper.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/page.h"
 #include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "third_party/blink/public/common/input/web_input_event.h"
@@ -66,12 +68,27 @@ bool HasMinSelectionLength(std::u16string_view text) {
   return false;
 }
 
-bool IsListenedToInputEvent(blink::WebInputEvent::Type type) {
+bool DismissesSelectionAffordance(blink::WebInputEvent::Type type) {
   switch (type) {
     case blink::WebInputEvent::Type::kMouseDown:
     case blink::WebInputEvent::Type::kPointerDown:
     case blink::WebInputEvent::Type::kGestureTapDown:
     case blink::WebInputEvent::Type::kTouchStart:
+    case blink::WebInputEvent::Type::kRawKeyDown:
+    case blink::WebInputEvent::Type::kKeyDown:
+    case blink::WebInputEvent::Type::kGestureScrollBegin:
+    case blink::WebInputEvent::Type::kMouseWheel:
+      return true;
+    default:
+      return false;
+  }
+}
+
+bool IsListenedToInputEvent(blink::WebInputEvent::Type type) {
+  if (DismissesSelectionAffordance(type)) {
+    return true;
+  }
+  switch (type) {
     case blink::WebInputEvent::Type::kMouseUp:
     case blink::WebInputEvent::Type::kPointerUp:
     case blink::WebInputEvent::Type::kPointerCancel:
@@ -79,10 +96,6 @@ bool IsListenedToInputEvent(blink::WebInputEvent::Type type) {
     case blink::WebInputEvent::Type::kTouchCancel:
     case blink::WebInputEvent::Type::kGestureTapCancel:
     case blink::WebInputEvent::Type::kKeyUp:
-    case blink::WebInputEvent::Type::kRawKeyDown:
-    case blink::WebInputEvent::Type::kKeyDown:
-    case blink::WebInputEvent::Type::kGestureScrollBegin:
-    case blink::WebInputEvent::Type::kMouseWheel:
     case blink::WebInputEvent::Type::kMouseMove:
       return true;
     default:
@@ -166,6 +179,7 @@ void GlicSelectionObserver::WillDiscardContents(
     content::WebContents* old_contents,
     content::WebContents* new_contents) {
   weak_ptr_factory_.InvalidateWeakPtrs();
+  entity_classification_subscription_ = {};
   widget_controller_.reset();
   shake_trigger_.reset();
   DetachInputEventObservers();
@@ -263,6 +277,7 @@ void GlicSelectionObserver::UpdateSelectionStateFromContextMenu(
     const std::u16string& selected_text,
     SelectionSource source) {
   bounds_retry_count_ = 0;
+  entity_classification_subscription_ = {};
   ResetPendingSelection();
   if (render_frame_host && !selected_text.empty()) {
     last_selection_.frame_token = render_frame_host->GetGlobalFrameToken();
@@ -299,8 +314,15 @@ void GlicSelectionObserver::OnGlobalPanelShowHide() {
 
 void GlicSelectionObserver::DismissUI(DismissReason reason) {
   bounds_retry_count_ = 0;
+  entity_classification_subscription_ = {};
   ResetPendingSelection();
   widget_controller_->Dismiss(reason);
+}
+
+void GlicSelectionObserver::SuppressAffordanceForEntityAction() {
+  bounds_retry_count_ = 0;
+  ResetPendingSelection();
+  CloseSelectionAffordance();
 }
 
 bool GlicSelectionObserver::IsShowingWidgetForTesting() const {
@@ -368,6 +390,9 @@ void GlicSelectionObserver::RenderFrameDeleted(
 
 void GlicSelectionObserver::OnVisibilityChanged(
     content::Visibility visibility) {
+  if (visibility != content::Visibility::VISIBLE) {
+    entity_classification_subscription_ = {};
+  }
   if (visibility == content::Visibility::HIDDEN) {
     widget_controller_->Close();
   }
@@ -413,6 +438,14 @@ void GlicSelectionObserver::OnInputEvent(
       !shake_trigger_->ShouldObserveMouseMoves()) {
     return;
   }
+  if (DismissesSelectionAffordance(event.GetType())) {
+    // Cancel synchronously before posting `ProcessInputEvent()`:
+    // `TextSelectionActionTabHelper` observes `RenderWidgetHost` input events
+    // earlier and may already have posted a classification-completion
+    // notification on pointer down (or an IPC reply may already be queued) that
+    // would otherwise show and immediately dismiss the chip.
+    entity_classification_subscription_ = {};
+  }
   // If text selection context was previously sent to the panel (e.g. via the
   // "Ask Gemini" context menu), we must still process input events even on
   // unshareable pages (such as chrome:// URLs) so that clicking away can clear
@@ -430,6 +463,7 @@ void GlicSelectionObserver::UpdateSelectionState(
     bool is_pending_selection,
     SelectionSource source) {
   last_selection_.text = selected_text;
+  entity_classification_subscription_ = {};
 
   auto* sender = GetSelectionContextSender();
   if (source == SelectionSource::kContextMenu) {
@@ -486,6 +520,32 @@ bool GlicSelectionObserver::IsInlineCueEnabled() const {
 
 void GlicSelectionObserver::ShowSelectionAffordance(
     const std::u16string& selected_text) {
+  entity_classification_subscription_ = {};
+  if (auto* helper = text_selection::TextSelectionActionTabHelper::From(&*tab_);
+      helper && helper->HasPresenter() && web_contents() &&
+      !web_contents()->IsShowingContextMenu()) {
+    if (helper->HasActiveEntityForSelection(selected_text)) {
+      widget_controller_->Close();
+      return;
+    }
+    if (helper->IsClassificationInFlightForSelection(selected_text)) {
+      content::RenderFrameHost* selected_frame = GetSelectedFrame();
+      if (selected_frame && selected_frame->IsActive() &&
+          selected_frame->IsRenderFrameLive()) {
+        // Defer showing Glic's chip until on-device entity classification
+        // finishes so the chip does not flicker or skew shown/dismissed UMA.
+        // Subscribe before `Close()` so any synchronous visibility change
+        // during hide clears the subscription.
+        entity_classification_subscription_ =
+            helper->RegisterClassificationCompleteCallback(base::BindRepeating(
+                &GlicSelectionObserver::OnEntityClassificationComplete,
+                weak_ptr_factory_.GetWeakPtr(), selected_text,
+                selected_frame->GetWeakDocumentPtr()));
+      }
+      widget_controller_->Close();
+      return;
+    }
+  }
   GlicSelectionWidgetController::ShowResult result =
       widget_controller_->Show(selected_text);
   if (result == GlicSelectionWidgetController::ShowResult::kNoBounds &&
@@ -504,6 +564,7 @@ void GlicSelectionObserver::ShowSelectionAffordance(
 }
 
 void GlicSelectionObserver::CloseSelectionAffordance() {
+  entity_classification_subscription_ = {};
   widget_controller_->Close();
 }
 
@@ -699,6 +760,43 @@ bool GlicSelectionObserver::IsQuickAnswersEligible() const {
   }
   auto* tool = QuickAnswersTool::From(&*tab_);
   return tool && tool->IsEligible();
+}
+
+void GlicSelectionObserver::OnEntityClassificationComplete(
+    const std::u16string& selected_text,
+    content::WeakDocumentPtr selected_document) {
+  content::RenderFrameHost* selected_frame =
+      selected_document.AsRenderFrameHostIfValid();
+  if (!web_contents() || web_contents()->IsBeingDestroyed() ||
+      web_contents()->GetVisibility() != content::Visibility::VISIBLE ||
+      web_contents()->IsFocusedElementEditable() ||
+      !IsTabValidForSharing(web_contents()) ||
+      selected_text != last_selection_.text || !selected_frame ||
+      selected_frame != GetSelectedFrame() || !selected_frame->IsActive() ||
+      !selected_frame->IsRenderFrameLive() ||
+      !selected_frame->GetPage().IsPrimary() ||
+      content::WebContents::FromRenderFrameHost(selected_frame) !=
+          web_contents()) {
+    entity_classification_subscription_ = {};
+    return;
+  }
+  if (auto* helper = text_selection::TextSelectionActionTabHelper::From(&*tab_);
+      helper && helper->HasPresenter()) {
+    if (helper->IsClassificationInFlightForSelection(selected_text)) {
+      return;
+    }
+    if (helper->HasActiveEntityForSelection(selected_text)) {
+      entity_classification_subscription_ = {};
+      return;
+    }
+  }
+  // Copy before clearing the subscription so `selected_text` does not rely on
+  // callback- or `last_selection_.text`-owned storage across
+  // `UpdateSelectionState()`.
+  const std::u16string text = selected_text;
+  entity_classification_subscription_ = {};
+  UpdateSelectionState(text, /*is_pending_selection=*/true,
+                       SelectionSource::kAutomatic);
 }
 
 }  // namespace glic
