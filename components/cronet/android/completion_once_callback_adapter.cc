@@ -4,6 +4,8 @@
 
 #include "components/cronet/android/completion_once_callback_adapter.h"
 
+#include <jni.h>
+
 #include <memory>
 
 #include "base/android/jni_string.h"
@@ -22,11 +24,12 @@
 
 namespace cronet {
 
-jni_zero::ScopedJavaLocalRef<jobject> CompletionOnceCallbackAdapter::Create(
+jni_zero::ScopedJavaLocalRef<JCompletionOnceCallback>
+CompletionOnceCallbackAdapter::Create(
     scoped_refptr<base::SingleThreadTaskRunner> task_runner,
     net::CompletionOnceCallback callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_CompletionOnceCallback_Constructor(
+  return CompletionOnceCallbackJni::New(
       env, reinterpret_cast<long>(new CompletionOnceCallbackAdapter(
                task_runner, std::move(callback))));
 }
@@ -38,7 +41,7 @@ CompletionOnceCallbackAdapter::CompletionOnceCallbackAdapter(
 
 CompletionOnceCallbackAdapter::~CompletionOnceCallbackAdapter() = default;
 
-void CompletionOnceCallbackAdapter::Run(JNIEnv* env, net::Error result) {
+void CompletionOnceCallbackAdapter::Run(net::Error result) {
   task_runner_->PostTask(FROM_HERE,
                          base::BindOnce(std::move(callback_), result));
   delete this;

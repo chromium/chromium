@@ -65,8 +65,7 @@ SampledMetric ParseAllowlistToken(std::string_view token) {
 }
 }  // namespace
 
-static void JNI_CronetUmaRecorder_InitNative(JNIEnv* env,
-                                             const std::string& allowlist) {
+static void JNI_CronetUmaRecorder_InitNative(const std::string& allowlist) {
   // Eagerly initialize the singleton at startup to parse the allowlist and
   // set up the background sequenced runner. Doing this now prevents the
   // overhead of lazy initialization and allowlist parsing from happening on a
@@ -76,7 +75,6 @@ static void JNI_CronetUmaRecorder_InitNative(JNIEnv* env,
 }
 
 static void JNI_CronetUmaRecorder_TriggerUmaHistogramForTesting(
-    JNIEnv* env,
     const std::string& histogram_name,
     int32_t value) {
   base::UmaHistogramExactLinear(histogram_name, value, 100);
@@ -173,7 +171,7 @@ void CronetUmaRecorder::ProcessQueue() {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   for (const auto& sample : samples_to_process) {
-    Java_CronetUmaRecorder_logCronetUmaHistogram(
+    CronetUmaRecorderJni::logCronetUmaHistogram(
         env, static_cast<int64_t>(sample.hash), sample.value);
   }
 

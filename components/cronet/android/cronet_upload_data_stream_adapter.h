@@ -5,10 +5,9 @@
 #ifndef COMPONENTS_CRONET_ANDROID_CRONET_UPLOAD_DATA_STREAM_ADAPTER_H_
 #define COMPONENTS_CRONET_ANDROID_CRONET_UPLOAD_DATA_STREAM_ADAPTER_H_
 
-#include <jni.h>
-
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
+#include "components/cronet/android/cronet_jni_headers/CronetUploadDataStream_shared_jni.h"
 #include "components/cronet/cronet_upload_data_stream.h"
 #include "net/base/io_buffer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -34,8 +33,8 @@ class ByteBufferWithIOBuffer;
 // object, since normally reads aren't allowed to fail during an upload.
 class CronetUploadDataStreamAdapter : public CronetUploadDataStream::Delegate {
  public:
-  CronetUploadDataStreamAdapter(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> jupload_data_stream);
+  explicit CronetUploadDataStreamAdapter(
+      jni_zero::JavaRef<JCronetUploadDataStream> jupload_data_stream);
 
   CronetUploadDataStreamAdapter(const CronetUploadDataStreamAdapter&) = delete;
   CronetUploadDataStreamAdapter& operator=(
@@ -51,18 +50,16 @@ class CronetUploadDataStreamAdapter : public CronetUploadDataStream::Delegate {
   void OnUploadDataStreamDestroyed() override;
 
   // Callbacks from Java, called on some Java thread.
-  void OnReadSucceeded(JNIEnv* env,
-                       int bytes_read,
-                       bool final_chunk);
-  void OnRewindSucceeded(JNIEnv* env);
+  void OnReadSucceeded(int bytes_read, bool final_chunk);
+  void OnRewindSucceeded();
 
   // Destroys |this|. Can be called from any thread, but needs to be protected
   // by the adapter lock.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
  private:
   // Initialized on construction, effectively constant.
-  jni_zero::ScopedJavaGlobalRef<jobject> jupload_data_stream_;
+  jni_zero::ScopedJavaGlobalRef<JCronetUploadDataStream> jupload_data_stream_;
 
   // These are initialized in InitializeOnNetworkThread, so are safe to access
   // during Java callbacks, which all happen after initialization.

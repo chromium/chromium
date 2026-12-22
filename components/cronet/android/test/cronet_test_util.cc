@@ -41,20 +41,18 @@ SequenceManager* g_sequence_manager = nullptr;
 }  // namespace
 
 static int32_t JNI_CronetTestUtil_GetLoadFlags(
-    JNIEnv* env,
     const int64_t jurl_request_adapter) {
   return TestUtil::GetURLRequest(jurl_request_adapter)->load_flags();
 }
 
 static bool JNI_CronetTestUtil_URLRequestContextExistsForTesting(
-    JNIEnv* env,
     int64_t jcontext_adapter,
     int64_t jnetwork_handle) {
   return TestUtil::GetURLRequestContexts(jcontext_adapter)
       ->contains(jnetwork_handle);
 }
 
-static jni_zero::ScopedJavaLocalRef<jobjectArray>
+static jni_zero::ScopedJavaLocalRef<JArray<jstring>>
 JNI_CronetTestUtil_GetClientConnectionOptions(JNIEnv* env,
                                               int64_t jcontext_adapter) {
   std::vector<std::string> quic_tags;
@@ -65,7 +63,7 @@ JNI_CronetTestUtil_GetClientConnectionOptions(JNIEnv* env,
   return base::android::ToJavaArrayOfStrings(env, std::move(quic_tags));
 }
 
-static jni_zero::ScopedJavaLocalRef<jobjectArray>
+static jni_zero::ScopedJavaLocalRef<JArray<jstring>>
 JNI_CronetTestUtil_GetConnectionOptions(JNIEnv* env, int64_t jcontext_adapter) {
   std::vector<std::string> quic_tags;
   for (auto tag : TestUtil::GetDefaultURLRequestQuicParams(jcontext_adapter)
@@ -169,8 +167,7 @@ static void PrepareNetworkThreadOnNetworkThread(int64_t jcontext_adapter) {
 // the corresponding static tables in libcronet_test.so.  Fix this by
 // initializing a MessageLoop and SingleThreadTaskRunner in libcronet_test.so
 // for these threads.  Called from Java CronetTestUtil class.
-static void JNI_CronetTestUtil_PrepareNetworkThread(JNIEnv* env,
-                                                    int64_t jcontext_adapter) {
+static void JNI_CronetTestUtil_PrepareNetworkThread(int64_t jcontext_adapter) {
   TestUtil::GetTaskRunner(jcontext_adapter)
       ->PostTask(FROM_HERE, base::BindOnce(&PrepareNetworkThreadOnNetworkThread,
                                            jcontext_adapter));
@@ -183,18 +180,16 @@ static void CleanupNetworkThreadOnNetworkThread() {
 }
 
 // Called from Java CronetTestUtil class.
-static void JNI_CronetTestUtil_CleanupNetworkThread(JNIEnv* env,
-                                                    int64_t jcontext_adapter) {
+static void JNI_CronetTestUtil_CleanupNetworkThread(int64_t jcontext_adapter) {
   TestUtil::RunAfterContextInit(
       jcontext_adapter, base::BindOnce(&CleanupNetworkThreadOnNetworkThread));
 }
 
-static bool JNI_CronetTestUtil_CanGetTaggedBytes(JNIEnv* env) {
+static bool JNI_CronetTestUtil_CanGetTaggedBytes() {
   return net::CanGetTaggedBytes();
 }
 
-static int64_t JNI_CronetTestUtil_GetTaggedBytes(JNIEnv* env,
-                                                 int32_t jexpected_tag) {
+static int64_t JNI_CronetTestUtil_GetTaggedBytes(int32_t jexpected_tag) {
   return net::GetTaggedBytes(jexpected_tag);
 }
 

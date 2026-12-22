@@ -4,6 +4,8 @@
 
 #include "components/cronet/android/shared_dictionary_with_byte_buffer.h"
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/check_op.h"
@@ -15,7 +17,7 @@ namespace {
 
 net::SHA256HashValue ByteArrayToSHA256(
     JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> jdictionary_sha256_hash) {
+    jni_zero::JavaRef<JArray<int8_t>> jdictionary_sha256_hash) {
   net::SHA256HashValue dictionary_sha256_hash;
   CHECK_EQ(
       base::android::JavaByteArrayToByteSpan(
@@ -30,7 +32,7 @@ net::SHA256HashValue ByteArrayToSHA256(
 scoped_refptr<SharedDictionaryWithByteBuffer>
 SharedDictionaryWithByteBuffer::MaybeCreate(
     JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
+    jni_zero::JavaRef<JArray<int8_t>> dictionary_sha256_hash,
     jni_zero::JavaRef<JByteBuffer> dictionary_content_byte_buffer,
     int32_t dictionary_content_position,
     int32_t dictionary_content_limit,
@@ -46,7 +48,7 @@ SharedDictionaryWithByteBuffer::MaybeCreate(
 
 SharedDictionaryWithByteBuffer::SharedDictionaryWithByteBuffer(
     JNIEnv* env,
-    jni_zero::JavaRef<jbyteArray> dictionary_sha256_hash,
+    jni_zero::JavaRef<JArray<int8_t>> dictionary_sha256_hash,
     jni_zero::JavaRef<JByteBuffer> dictionary_content_byte_buffer,
     int32_t dictionary_content_position,
     int32_t dictionary_content_limit,

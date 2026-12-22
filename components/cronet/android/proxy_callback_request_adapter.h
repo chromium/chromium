@@ -5,11 +5,10 @@
 #ifndef COMPONENTS_CRONET_ANDROID_PROXY_CALLBACK_REQUEST_ADAPTER_H_
 #define COMPONENTS_CRONET_ANDROID_PROXY_CALLBACK_REQUEST_ADAPTER_H_
 
-#include <jni.h>
-
 #include <vector>
 
 #include "base/task/single_thread_task_runner.h"
+#include "components/cronet/android/cronet_jni_headers/ProxyCallbackRequestImpl_shared_jni.h"
 #include "net/base/proxy_delegate.h"
 #include "net/http/http_request_headers.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -26,13 +25,14 @@ class ProxyCallbackRequestAdapter final {
   // ProxyCallbackRequestImpl. Ownership is then passed to Cronet's embedder.
   // This will be cleaned up only after Cronet's embedder calls
   // ProxyCallbackRequestImpl#{proceed, close}.
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateProxyCallbackRequest(
+  static jni_zero::ScopedJavaLocalRef<JProxyCallbackRequestImpl>
+  CreateProxyCallbackRequest(
       net::ProxyDelegate::OnBeforeTunnelRequestCallback callback);
 
   // Object will self-destroy on return.
-  bool Proceed(JNIEnv* env, std::vector<std::string> extra_headers);
+  bool Proceed(std::vector<std::string> extra_headers);
   // Object will self-destroy on return.
-  void Cancel(JNIEnv* env);
+  void Cancel();
 
  private:
   // Don't expose: creating a C++ ProxyCallbackRequestAdapter, without a Java

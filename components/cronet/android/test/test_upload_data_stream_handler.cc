@@ -4,6 +4,7 @@
 
 #include "components/cronet/android/test/test_upload_data_stream_handler.h"
 
+#include <jni.h>
 #include <stddef.h>
 
 #include <string>
@@ -27,22 +28,20 @@ static const size_t kReadBufferSize = 32768;
 
 TestUploadDataStreamHandler::TestUploadDataStreamHandler(
     std::unique_ptr<net::UploadDataStream> upload_data_stream,
-    JNIEnv* env,
-    JavaRef<jobject> jtest_upload_data_stream_handler,
+    JavaRef<JTestUploadDataStreamHandler> jtest_upload_data_stream_handler,
     int64_t jcontext_adapter)
     : init_callback_invoked_(false),
       read_callback_invoked_(false),
       bytes_read_(0),
       network_thread_(TestUtil::GetTaskRunner(jcontext_adapter)) {
   upload_data_stream_ = std::move(upload_data_stream);
-  jtest_upload_data_stream_handler_.Reset(env,
-                                          jtest_upload_data_stream_handler);
+  jtest_upload_data_stream_handler_.Reset(jtest_upload_data_stream_handler);
 }
 
 TestUploadDataStreamHandler::~TestUploadDataStreamHandler() {
 }
 
-void TestUploadDataStreamHandler::Destroy(JNIEnv* env) {
+void TestUploadDataStreamHandler::Destroy() {
   DCHECK(!network_thread_->BelongsToCurrentThread());
   network_thread_->DeleteSoon(FROM_HERE, this);
 }
@@ -51,8 +50,7 @@ void TestUploadDataStreamHandler::OnInitCompleted(int res) {
   DCHECK(network_thread_->BelongsToCurrentThread());
   init_callback_invoked_ = true;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_TestUploadDataStreamHandler_onInitCompleted(
-      env, jtest_upload_data_stream_handler_, res);
+  jtest_upload_data_stream_handler_->onInitCompleted(env, res);
 }
 
 void TestUploadDataStreamHandler::OnReadCompleted(int res) {
@@ -62,7 +60,7 @@ void TestUploadDataStreamHandler::OnReadCompleted(int res) {
   NotifyJavaReadCompleted();
 }
 
-void TestUploadDataStreamHandler::Init(JNIEnv* env) {
+void TestUploadDataStreamHandler::Init() {
   DCHECK(!network_thread_->BelongsToCurrentThread());
   network_thread_->PostTask(
       FROM_HERE,
@@ -70,7 +68,7 @@ void TestUploadDataStreamHandler::Init(JNIEnv* env) {
                      base::Unretained(this)));
 }
 
-void TestUploadDataStreamHandler::Read(JNIEnv* env) {
+void TestUploadDataStreamHandler::Read() {
   DCHECK(!network_thread_->BelongsToCurrentThread());
   network_thread_->PostTask(
       FROM_HERE,
@@ -78,7 +76,7 @@ void TestUploadDataStreamHandler::Read(JNIEnv* env) {
                      base::Unretained(this)));
 }
 
-void TestUploadDataStreamHandler::Reset(JNIEnv* env) {
+void TestUploadDataStreamHandler::Reset() {
   DCHECK(!network_thread_->BelongsToCurrentThread());
   network_thread_->PostTask(
       FROM_HERE,
@@ -86,7 +84,7 @@ void TestUploadDataStreamHandler::Reset(JNIEnv* env) {
                      base::Unretained(this)));
 }
 
-void TestUploadDataStreamHandler::CheckInitCallbackNotInvoked(JNIEnv* env) {
+void TestUploadDataStreamHandler::CheckInitCallbackNotInvoked() {
   DCHECK(!network_thread_->BelongsToCurrentThread());
   network_thread_->PostTask(
       FROM_HERE, base::BindOnce(&TestUploadDataStreamHandler::
@@ -94,7 +92,7 @@ void TestUploadDataStreamHandler::CheckInitCallbackNotInvoked(JNIEnv* env) {
                                 base::Unretained(this)));
 }
 
-void TestUploadDataStreamHandler::CheckReadCallbackNotInvoked(JNIEnv* env) {
+void TestUploadDataStreamHandler::CheckReadCallbackNotInvoked() {
   DCHECK(!network_thread_->BelongsToCurrentThread());
   network_thread_->PostTask(
       FROM_HERE, base::BindOnce(&TestUploadDataStreamHandler::
@@ -112,12 +110,10 @@ void TestUploadDataStreamHandler::InitOnNetworkThread() {
                      base::Unretained(this)),
       net::NetLogWithSource());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_TestUploadDataStreamHandler_onInitCalled(
-      env, jtest_upload_data_stream_handler_, res);
+  jtest_upload_data_stream_handler_->onInitCalled(env, res);
 
   if (res == net::OK) {
-    cronet::Java_TestUploadDataStreamHandler_onInitCompleted(
-        env, jtest_upload_data_stream_handler_, res);
+    jtest_upload_data_stream_handler_->onInitCompleted(env, res);
   }
 }
 
@@ -143,22 +139,21 @@ void TestUploadDataStreamHandler::ResetOnNetworkThread() {
   bytes_read_ = 0;
   upload_data_stream_->Reset();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_TestUploadDataStreamHandler_onResetCompleted(
-      env, jtest_upload_data_stream_handler_);
+  jtest_upload_data_stream_handler_->onResetCompleted(env);
 }
 
 void TestUploadDataStreamHandler::CheckInitCallbackNotInvokedOnNetworkThread() {
   DCHECK(network_thread_->BelongsToCurrentThread());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_TestUploadDataStreamHandler_onCheckInitCallbackNotInvoked(
-      env, jtest_upload_data_stream_handler_, !init_callback_invoked_);
+  jtest_upload_data_stream_handler_->onCheckInitCallbackNotInvoked(
+      env, !init_callback_invoked_);
 }
 
 void TestUploadDataStreamHandler::CheckReadCallbackNotInvokedOnNetworkThread() {
   DCHECK(network_thread_->BelongsToCurrentThread());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_TestUploadDataStreamHandler_onCheckReadCallbackNotInvoked(
-      env, jtest_upload_data_stream_handler_, !read_callback_invoked_);
+  jtest_upload_data_stream_handler_->onCheckReadCallbackNotInvoked(
+      env, !read_callback_invoked_);
 }
 
 void TestUploadDataStreamHandler::NotifyJavaReadCompleted() {
@@ -167,21 +162,19 @@ void TestUploadDataStreamHandler::NotifyJavaReadCompleted() {
   std::string data_read = "";
   if (read_buffer_.get() && bytes_read_ > 0)
     data_read = std::string(read_buffer_->data(), bytes_read_);
-  cronet::Java_TestUploadDataStreamHandler_onReadCompleted(
-      env, jtest_upload_data_stream_handler_, bytes_read_,
-      base::android::ConvertUTF8ToJavaString(env, data_read));
+  jtest_upload_data_stream_handler_->onReadCompleted(
+      env, bytes_read_, base::android::ConvertUTF8ToJavaString(env, data_read));
 }
 
 static int64_t
 JNI_TestUploadDataStreamHandler_CreateTestUploadDataStreamHandler(
-    JNIEnv* env,
-    JavaRef<jobject> jtest_upload_data_stream_handler,
+    JavaRef<JTestUploadDataStreamHandler> jtest_upload_data_stream_handler,
     int64_t jupload_data_stream,
     int64_t jcontext_adapter) {
   std::unique_ptr<net::UploadDataStream> upload_data_stream(
       reinterpret_cast<net::UploadDataStream*>(jupload_data_stream));
   TestUploadDataStreamHandler* handler = new TestUploadDataStreamHandler(
-      std::move(upload_data_stream), env, jtest_upload_data_stream_handler,
+      std::move(upload_data_stream), jtest_upload_data_stream_handler,
       jcontext_adapter);
   return reinterpret_cast<int64_t>(handler);
 }

@@ -15,6 +15,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/time/time.h"
+#include "components/cronet/android/cronet_jni_headers/CronetUrlRequest_shared_jni.h"
 #include "components/cronet/cronet_url_request.h"
 #include "net/third_party/quiche/src/quiche/quic/core/quic_types.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -46,7 +47,7 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   CronetURLRequestAdapter(
       CronetContextAdapter* context,
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> jurl_request,
+      jni_zero::JavaRef<JCronetUrlRequest> jurl_request,
       const GURL& url,
       net::RequestPriority priority,
       bool jdisable_cache,
@@ -78,12 +79,14 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   void SetUpload(std::unique_ptr<net::UploadDataStream> upload);
 
   // Starts the request.
-  void Start(JNIEnv* env);
+  void Start();
 
-  void GetStatus(JNIEnv* env, jni_zero::JavaRef<jobject> jstatus_listener);
+  void GetStatus(
+      jni_zero::JavaRef<JVersionSafeCallbacks_UrlRequestStatusListener>
+          jstatus_listener);
 
   // Follows redirect.
-  void FollowDeferredRedirect(JNIEnv* env);
+  void FollowDeferredRedirect();
 
   // Reads more data.
   bool ReadData(JNIEnv* env,
@@ -94,7 +97,7 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   // Releases all resources for the request and deletes the object itself.
   // |jsend_on_canceled| indicates if Java onCanceled callback should be
   // issued to indicate when no more callbacks will be issued.
-  void Destroy(JNIEnv* env, bool jsend_on_canceled);
+  void Destroy(bool jsend_on_canceled);
 
   // CronetURLRequest::Callback implementations:
   void OnReceivedRedirect(const std::string& new_location,
@@ -145,7 +148,8 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
                           bool quic_connection_migration_successful) override;
 
   void OnStatus(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& status_listener_ref,
+      const jni_zero::ScopedJavaGlobalRef<
+          JVersionSafeCallbacks_UrlRequestStatusListener>& status_listener_ref,
       net::LoadState load_status);
 
  private:
@@ -155,7 +159,7 @@ class CronetURLRequestAdapter : public CronetURLRequest::Callback {
   raw_ptr<CronetURLRequest> request_;
 
   // Java object that owns this CronetContextAdapter.
-  jni_zero::ScopedJavaGlobalRef<jobject> owner_;
+  jni_zero::ScopedJavaGlobalRef<JCronetUrlRequest> owner_;
 };
 
 }  // namespace cronet

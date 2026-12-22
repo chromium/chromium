@@ -5,12 +5,13 @@
 #ifndef COMPONENTS_CRONET_ANDROID_TEST_TEST_UPLOAD_DATA_STREAM_HANDLER_H_
 #define COMPONENTS_CRONET_ANDROID_TEST_TEST_UPLOAD_DATA_STREAM_HANDLER_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 
 #include "base/memory/scoped_refptr.h"
 #include "base/task/single_thread_task_runner.h"
+#include "components/cronet/android/cronet_test_apk_jni/TestUploadDataStreamHandler_shared_jni.h"
 #include "net/base/io_buffer.h"
 #include "net/base/upload_data_stream.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -25,8 +26,8 @@ class TestUploadDataStreamHandler {
  public:
   TestUploadDataStreamHandler(
       std::unique_ptr<net::UploadDataStream> upload_data_stream,
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> jtest_upload_data_stream_handler,
+      jni_zero::JavaRef<JTestUploadDataStreamHandler>
+          jtest_upload_data_stream_handler,
       int64_t jcontext_adapter);
 
   TestUploadDataStreamHandler(const TestUploadDataStreamHandler&) = delete;
@@ -36,23 +37,23 @@ class TestUploadDataStreamHandler {
   ~TestUploadDataStreamHandler();
 
   // Destroys |network_thread_| created by this class.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // Posts a task to |network_thread_| to call the corresponding method of
   // net::UploadDataStream on |upload_data_stream_|.
 
-  void Init(JNIEnv* env);
-  void Read(JNIEnv* env);
-  void Reset(JNIEnv* env);
+  void Init();
+  void Read();
+  void Reset();
 
   // Posts a task to |network_thread_| to check whether init complete callback
   // has been invoked by net::UploadDataStream asynchronously, and notifies the
   // Java side of the result.
-  void CheckInitCallbackNotInvoked(JNIEnv* env);
+  void CheckInitCallbackNotInvoked();
   // Posts a task to |network_thread_| to check whether read complete callback
   // has been invoked by net::UploadDataStream asynchronously, and notifies the
   // Java side of the result.
-  void CheckReadCallbackNotInvoked(JNIEnv* env);
+  void CheckReadCallbackNotInvoked();
 
  private:
   // Complete callbacks that are passed to the |upload_data_stream_|.
@@ -92,7 +93,8 @@ class TestUploadDataStreamHandler {
   scoped_refptr<net::IOBufferWithSize> read_buffer_;
   // A Java reference pointer for calling methods on the Java
   // TestUploadDataStreamHandler object. Initialized during construction.
-  jni_zero::ScopedJavaGlobalRef<jobject> jtest_upload_data_stream_handler_;
+  jni_zero::ScopedJavaGlobalRef<JTestUploadDataStreamHandler>
+      jtest_upload_data_stream_handler_;
 };
 
 }  // namespace cronet

@@ -14,6 +14,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/threading/thread.h"
+#include "components/cronet/android/cronet_jni_headers/CronetUrlRequestContext_shared_jni.h"
 #include "components/cronet/cronet_context.h"
 #include "components/prefs/json_pref_store.h"
 #include "net/base/completion_once_callback.h"
@@ -49,12 +50,12 @@ class CronetContextAdapter : public CronetContext::Callback {
   ~CronetContextAdapter() override;
 
   // Called on init Java thread to initialize URLRequestContext.
-  void InitRequestContextOnInitThread(JNIEnv* env,
-                                      jni_zero::JavaRef<jobject> jcaller);
+  void InitRequestContextOnInitThread(
+      jni_zero::JavaRef<JCronetUrlRequestContext> jcaller);
 
   // Releases all resources for the request context and deletes the object.
   // Blocks until network thread is destroyed after running all pending tasks.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // Posts a task that might depend on the context being initialized
   // to the network thread.
@@ -84,9 +85,9 @@ class CronetContextAdapter : public CronetContext::Callback {
 
   // Stops NetLog logging to file. This can be called on any thread. This will
   // flush any remaining writes to disk.
-  void StopNetLog(JNIEnv* env);
+  void StopNetLog();
 
-  void FlushWritePropertiesForTesting(JNIEnv* env);
+  void FlushWritePropertiesForTesting();
 
   // Default net::LOAD flags used to create requests.
   int default_load_flags() const;
@@ -99,8 +100,7 @@ class CronetContextAdapter : public CronetContext::Callback {
   // device offline checks when computing the effective connection type or when
   // writing the prefs. This should only be used for testing. This can be
   // called only after the network quality estimator has been enabled.
-  void ConfigureNetworkQualityEstimatorForTesting(JNIEnv* env,
-                                                  bool use_local_host_requests,
+  void ConfigureNetworkQualityEstimatorForTesting(bool use_local_host_requests,
                                                   bool use_smaller_responses,
                                                   bool disable_offline_check);
 
@@ -108,8 +108,8 @@ class CronetContextAdapter : public CronetContext::Callback {
 
   // Request that RTT and/or throughput observations should or should not be
   // provided by the network quality estimator.
-  void ProvideRTTObservations(JNIEnv* env, bool should);
-  void ProvideThroughputObservations(JNIEnv* env, bool should);
+  void ProvideRTTObservations(bool should);
+  void ProvideThroughputObservations(bool should);
 
   CronetContext* cronet_url_request_context() const { return context_; }
 
@@ -144,7 +144,8 @@ class CronetContextAdapter : public CronetContext::Callback {
   raw_ptr<CronetContext> context_;
 
   // Java object that owns this CronetContextAdapter.
-  jni_zero::ScopedJavaGlobalRef<jobject> jcronet_url_request_context_;
+  jni_zero::ScopedJavaGlobalRef<JCronetUrlRequestContext>
+      jcronet_url_request_context_;
 };
 
 }  // namespace cronet

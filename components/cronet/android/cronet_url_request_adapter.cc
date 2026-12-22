@@ -4,6 +4,8 @@
 
 #include "components/cronet/android/cronet_url_request_adapter.h"
 
+#include <stdint.h>
+
 #include <limits>
 #include <utility>
 #include <vector>
@@ -43,7 +45,7 @@ using jni_zero::JavaRef;
 namespace cronet {
 namespace {
 
-jni_zero::ScopedJavaLocalRef<jobjectArray> ConvertResponseHeadersToJava(
+jni_zero::ScopedJavaLocalRef<JArray<jstring>> ConvertResponseHeadersToJava(
     JNIEnv* env,
     const net::HttpResponseHeaders* headers) {
   std::vector<std::string> response_headers;
@@ -64,7 +66,7 @@ jni_zero::ScopedJavaLocalRef<jobjectArray> ConvertResponseHeadersToJava(
 
 static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
     JNIEnv* env,
-    JavaRef<jobject> jurl_request,
+    JavaRef<JCronetUrlRequest> jurl_request,
     int64_t jurl_request_context_adapter,
     JavaRef<jstring> jurl_string,
     int32_t jpriority,
@@ -75,7 +77,7 @@ static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
     bool jtraffic_stats_uid_set,
     int32_t jtraffic_stats_uid,
     int32_t jidempotency,
-    JavaRef<jbyteArray> jdictionary_sha256_hash,
+    JavaRef<JArray<int8_t>> jdictionary_sha256_hash,
     JavaRef<JByteBuffer> jdictionary_byte_buffer,
     int32_t jdictionary_position,
     int32_t jdictionary_limit,
@@ -112,7 +114,7 @@ static int64_t JNI_CronetUrlRequest_CreateRequestAdapter(
 CronetURLRequestAdapter::CronetURLRequestAdapter(
     CronetContextAdapter* context,
     JNIEnv* env,
-    JavaRef<jobject> jurl_request,
+    JavaRef<JCronetUrlRequest> jurl_request,
     const GURL& url,
     net::RequestPriority priority,
     bool jdisable_cache,
@@ -162,20 +164,19 @@ void CronetURLRequestAdapter::SetUpload(
   request_->SetUpload(std::move(upload));
 }
 
-void CronetURLRequestAdapter::Start(JNIEnv* env) {
+void CronetURLRequestAdapter::Start() {
   request_->Start();
 }
 
-void CronetURLRequestAdapter::GetStatus(JNIEnv* env,
-                                        JavaRef<jobject> jstatus_listener) {
-  jni_zero::ScopedJavaGlobalRef<jobject> status_listener_ref;
-  status_listener_ref.Reset(env, jstatus_listener);
-  request_->GetStatus(base::BindOnce(&CronetURLRequestAdapter::OnStatus,
-                                     base::Unretained(this),
-                                     status_listener_ref));
+void CronetURLRequestAdapter::GetStatus(
+    JavaRef<JVersionSafeCallbacks_UrlRequestStatusListener> jstatus_listener) {
+  request_->GetStatus(base::BindOnce(
+      &CronetURLRequestAdapter::OnStatus, base::Unretained(this),
+      jni_zero::ScopedJavaGlobalRef<
+          JVersionSafeCallbacks_UrlRequestStatusListener>(jstatus_listener)));
 }
 
-void CronetURLRequestAdapter::FollowDeferredRedirect(JNIEnv* env) {
+void CronetURLRequestAdapter::FollowDeferredRedirect() {
   request_->FollowDeferredRedirect();
 }
 
@@ -193,7 +194,7 @@ bool CronetURLRequestAdapter::ReadData(JNIEnv* env,
   return JNI_TRUE;
 }
 
-void CronetURLRequestAdapter::Destroy(JNIEnv* env, bool jsend_on_canceled) {
+void CronetURLRequestAdapter::Destroy(bool jsend_on_canceled) {
   // Destroy could be called from any thread, including network thread (if
   // posting task to executor throws an exception), but is posted, so |this|
   // is valid until calling task is complete. Destroy() is always called from
@@ -212,8 +213,8 @@ void CronetURLRequestAdapter::OnReceivedRedirect(
     const std::string& proxy_server,
     int64_t received_byte_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onRedirectReceived(
-      env, owner_, ConvertUTF8ToJavaString(env, new_location), http_status_code,
+  owner_->onRedirectReceived(
+      env, ConvertUTF8ToJavaString(env, new_location), http_status_code,
       ConvertUTF8ToJavaString(env, http_status_text),
       ConvertResponseHeadersToJava(env, headers),
       was_cached ? JNI_TRUE : JNI_FALSE,
@@ -231,14 +232,13 @@ void CronetURLRequestAdapter::OnResponseStarted(
     int64_t received_byte_count,
     bool is_proxied) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onResponseStarted(
-      env, owner_, http_status_code,
-      ConvertUTF8ToJavaString(env, http_status_text),
-      ConvertResponseHeadersToJava(env, headers),
-      was_cached ? JNI_TRUE : JNI_FALSE,
-      ConvertUTF8ToJavaString(env, negotiated_protocol),
-      ConvertUTF8ToJavaString(env, proxy_server), received_byte_count,
-      is_proxied);
+  owner_->onResponseStarted(env, http_status_code,
+                            ConvertUTF8ToJavaString(env, http_status_text),
+                            ConvertResponseHeadersToJava(env, headers),
+                            was_cached ? JNI_TRUE : JNI_FALSE,
+                            ConvertUTF8ToJavaString(env, negotiated_protocol),
+                            ConvertUTF8ToJavaString(env, proxy_server),
+                            received_byte_count, is_proxied);
 }
 
 void CronetURLRequestAdapter::OnReadCompleted(
@@ -248,15 +248,14 @@ void CronetURLRequestAdapter::OnReadCompleted(
   IOBufferWithByteBuffer* read_buffer =
       reinterpret_cast<IOBufferWithByteBuffer*>(buffer.get());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onReadCompleted(
-      env, owner_, read_buffer->byte_buffer(), bytes_read,
-      read_buffer->initial_position(), read_buffer->initial_limit(),
-      received_byte_count);
+  owner_->onReadCompleted(env, read_buffer->byte_buffer(), bytes_read,
+                          read_buffer->initial_position(),
+                          read_buffer->initial_limit(), received_byte_count);
 }
 
 void CronetURLRequestAdapter::OnSucceeded(int64_t received_byte_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onSucceeded(env, owner_, received_byte_count);
+  owner_->onSucceeded(env, received_byte_count);
 }
 
 void CronetURLRequestAdapter::OnError(int net_error,
@@ -265,29 +264,29 @@ void CronetURLRequestAdapter::OnError(int net_error,
                                       const std::string& error_string,
                                       int64_t received_byte_count) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onError(
-      env, owner_, NetErrorToUrlRequestError(net_error), net_error, quic_error,
-      (int)NetSourceToJavaSource(source),
-      ConvertUTF8ToJavaString(env, error_string), received_byte_count);
+  owner_->onError(env, NetErrorToUrlRequestError(net_error), net_error,
+                  quic_error, (int)NetSourceToJavaSource(source),
+                  ConvertUTF8ToJavaString(env, error_string),
+                  received_byte_count);
 }
 
 void CronetURLRequestAdapter::OnCanceled() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onCanceled(env, owner_);
+  owner_->onCanceled(env);
 }
 
 void CronetURLRequestAdapter::OnDestroyed() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onNativeAdapterDestroyed(env, owner_);
+  owner_->onNativeAdapterDestroyed(env);
   // |this| adapter will be destroyed by the owner after return from this call.
 }
 
 void CronetURLRequestAdapter::OnStatus(
-    const jni_zero::ScopedJavaGlobalRef<jobject>& status_listener_ref,
+    const jni_zero::ScopedJavaGlobalRef<
+        JVersionSafeCallbacks_UrlRequestStatusListener>& status_listener_ref,
     net::LoadState load_status) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  cronet::Java_CronetUrlRequest_onStatus(env, owner_, status_listener_ref,
-                                         load_status);
+  owner_->onStatus(env, status_listener_ref, load_status);
 }
 
 void CronetURLRequestAdapter::OnMetricsCollected(
@@ -311,9 +310,8 @@ void CronetURLRequestAdapter::OnMetricsCollected(
     bool quic_connection_migration_attempted,
     bool quic_connection_migration_successful) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CronetUrlRequest_onMetricsCollected(
-      env, owner_,
-      metrics_util::ConvertTime(start_ticks, start_ticks, start_time),
+  owner_->onMetricsCollected(
+      env, metrics_util::ConvertTime(start_ticks, start_ticks, start_time),
       metrics_util::ConvertTime(dns_start, start_ticks, start_time),
       metrics_util::ConvertTime(dns_end, start_ticks, start_time),
       metrics_util::ConvertTime(connect_start, start_ticks, start_time),

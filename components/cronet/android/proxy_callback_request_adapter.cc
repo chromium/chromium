@@ -4,6 +4,8 @@
 
 #include "components/cronet/android/proxy_callback_request_adapter.h"
 
+#include <jni.h>
+
 #include <memory>
 
 #include "base/android/jni_string.h"
@@ -21,11 +23,11 @@
 
 namespace cronet {
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JProxyCallbackRequestImpl>
 ProxyCallbackRequestAdapter::CreateProxyCallbackRequest(
     net::ProxyDelegate::OnBeforeTunnelRequestCallback callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ProxyCallbackRequestImpl_Constructor(
+  return ProxyCallbackRequestImplJni::New(
       env, reinterpret_cast<long>(
                new ProxyCallbackRequestAdapter(std::move(callback))));
 }
@@ -38,7 +40,6 @@ ProxyCallbackRequestAdapter::ProxyCallbackRequestAdapter(
 ProxyCallbackRequestAdapter::~ProxyCallbackRequestAdapter() = default;
 
 bool ProxyCallbackRequestAdapter::Proceed(
-    JNIEnv* env,
     std::vector<std::string> jextra_headers) {
   net::HttpRequestHeaders extra_headers;
   for (size_t i = 0; i < jextra_headers.size(); i += 2) {
@@ -58,7 +59,7 @@ bool ProxyCallbackRequestAdapter::Proceed(
   return true;
 }
 
-void ProxyCallbackRequestAdapter::Cancel(JNIEnv* env) {
+void ProxyCallbackRequestAdapter::Cancel() {
   network_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(

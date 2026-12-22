@@ -4,6 +4,8 @@
 
 #include "components/cronet/android/test/test_server/embedded_test_server_adapter.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <string_view>
 #include <utility>
@@ -23,7 +25,6 @@
 #include "base/strings/stringprintf.h"
 #include "base/synchronization/lock.h"
 #include "base/test/test_support_android.h"
-#include "components/cronet/android/cronet_test_apk_jni/NativeTestServer_shared_jni.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_status_code.h"
 #include "net/socket/socket_test_util.h"
@@ -52,14 +53,15 @@ struct NativeTestServerRawHttpResponse final {
 class NativeTestServerHandleRequestCallback final {
  public:
   explicit NativeTestServerHandleRequestCallback(
-      jni_zero::JavaRef<jobject> java_callback)
+      jni_zero::JavaRef<JNativeTestServer_HandleRequestCallback> java_callback)
       : java_callback_(java_callback) {}
 
   std::unique_ptr<net::test_server::HttpResponse> operator()(
       const net::test_server::HttpRequest& http_request) const;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_callback_;
+  jni_zero::ScopedJavaGlobalRef<JNativeTestServer_HandleRequestCallback>
+      java_callback_;
 };
 
 struct NativeTestServerOCSPConfig final {
@@ -76,9 +78,11 @@ struct NativeTestServerServerCertificateConfig final {
 // client sees an open connection that never answers.
 class CallbackStreamSocket final : public net::WrappedStreamSocket {
  public:
-  CallbackStreamSocket(std::unique_ptr<net::StreamSocket> transport,
-                       jni_zero::ScopedJavaGlobalRef<jobject> java_callback,
-                       int connection_index)
+  CallbackStreamSocket(
+      std::unique_ptr<net::StreamSocket> transport,
+      jni_zero::ScopedJavaGlobalRef<JNativeTestServer_ConnectionCallback>
+          java_callback,
+      int connection_index)
       : WrappedStreamSocket(std::move(transport)),
         java_callback_(std::move(java_callback)),
         connection_index_(connection_index) {}
@@ -101,7 +105,8 @@ class CallbackStreamSocket final : public net::WrappedStreamSocket {
       const net::NetworkTrafficAnnotationTag& traffic_annotation) override;
 
  private:
-  const jni_zero::ScopedJavaGlobalRef<jobject> java_callback_;
+  const jni_zero::ScopedJavaGlobalRef<JNativeTestServer_ConnectionCallback>
+      java_callback_;
   const int connection_index_;
 };
 
@@ -110,7 +115,8 @@ class CallbackConnectionListener final
  public:
   // Called on the test thread while the server's IO thread may be accepting
   // connections.
-  void SetCallback(jni_zero::JavaRef<jobject> java_callback) {
+  void SetCallback(
+      jni_zero::JavaRef<JNativeTestServer_ConnectionCallback> java_callback) {
     base::AutoLock lock(lock_);
     java_callback_ = java_callback;
   }
@@ -118,7 +124,8 @@ class CallbackConnectionListener final
   std::unique_ptr<net::StreamSocket> AcceptedSocket(
       std::unique_ptr<net::StreamSocket> socket) override {
     int connection_index = next_connection_index_++;
-    jni_zero::ScopedJavaGlobalRef<jobject> java_callback;
+    jni_zero::ScopedJavaGlobalRef<JNativeTestServer_ConnectionCallback>
+        java_callback;
     {
       base::AutoLock lock(lock_);
       java_callback = java_callback_;
@@ -134,7 +141,8 @@ class CallbackConnectionListener final
 
  private:
   base::Lock lock_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_callback_ GUARDED_BY(lock_);
+  jni_zero::ScopedJavaGlobalRef<JNativeTestServer_ConnectionCallback>
+      java_callback_ GUARDED_BY(lock_);
   // Only used on the server's IO thread.
   int next_connection_index_ = 0;
 };
@@ -180,7 +188,7 @@ ToJniTrait<JNativeTestServer_HttpRequest, cronet::NativeTestServerHttpRequest>::
             const cronet::NativeTestServerHttpRequest&
                 native_test_server_http_request) {
   const auto& http_request = native_test_server_http_request.http_request;
-  return cronet::Java_NativeTestServer_createHttpRequest(
+  return NativeTestServerJni::createHttpRequest(
       env, http_request.relative_url, http_request.headers,
       http_request.method_string, http_request.all_headers,
       http_request.content);
@@ -193,9 +201,9 @@ FromJniTrait<cronet::NativeTestServerRawHttpResponse,
             JavaRef<JNativeTestServer_RawHttpResponse> java_raw_http_response) {
   return {.raw_http_response =
               std::make_unique<net::test_server::RawHttpResponse>(
-                  cronet::Java_NativeTestServer_getRawHttpResponseHeaders(
+                  NativeTestServerJni::getRawHttpResponseHeaders(
                       env, java_raw_http_response),
-                  cronet::Java_NativeTestServer_getRawHttpResponseContents(
+                  NativeTestServerJni::getRawHttpResponseContents(
                       env, java_raw_http_response))};
 }
 
@@ -216,8 +224,7 @@ FromJniTrait<cronet::NativeTestServerOCSPConfig, JNativeTestServer_OCSPConfig>::
     Convert(JNIEnv* env,
             JavaRef<JNativeTestServer_OCSPConfig> java_ocsp_config) {
   const auto response_type =
-      cronet::Java_NativeTestServer_getOCSPConfigResponseType(env,
-                                                              java_ocsp_config);
+      NativeTestServerJni::getOCSPConfigResponseType(env, java_ocsp_config);
   cronet::NativeTestServerOCSPConfig ocsp_config = {
       .ocsp_config =
           net::test_server::EmbeddedTestServer::OCSPConfig(response_type)};
@@ -238,10 +245,9 @@ struct FromJniTrait<cronet::NativeTestServerServerCertificateConfig,
           java_server_certificate_config) {
     cronet::NativeTestServerServerCertificateConfig server_certificate_config;
     server_certificate_config.server_certificate_config.stapled_ocsp_config =
-        cronet::
-            Java_NativeTestServer_getServerCertificateConfigStapledOCSPConfig(
-                env, java_server_certificate_config)
-                .ocsp_config;
+        NativeTestServerJni::getServerCertificateConfigStapledOCSPConfig(
+            env, java_server_certificate_config)
+            .ocsp_config;
     return server_certificate_config;
   }
 };
@@ -253,17 +259,17 @@ namespace cronet {
 std::unique_ptr<net::test_server::HttpResponse>
 NativeTestServerHandleRequestCallback::operator()(
     const net::test_server::HttpRequest& http_request) const {
-  return cronet::Java_NativeTestServer_handleRequest(
-             jni_zero::AttachCurrentThread(), java_callback_,
-             {.http_request = http_request})
+  return NativeTestServerJni::handleRequest(jni_zero::AttachCurrentThread(),
+                                            java_callback_,
+                                            {.http_request = http_request})
       .raw_http_response;
 }
 
 int CallbackStreamSocket::Read(net::IOBuffer* buf,
                                int buf_len,
                                net::CompletionOnceCallback callback) {
-  if (!Java_NativeTestServer_shouldRead(jni_zero::AttachCurrentThread(),
-                                        java_callback_, connection_index_)) {
+  if (!NativeTestServerJni::shouldRead(jni_zero::AttachCurrentThread(),
+                                       java_callback_, connection_index_)) {
     return net::ERR_IO_PENDING;
   }
   return transport_->Read(buf, buf_len, std::move(callback));
@@ -274,8 +280,8 @@ int CallbackStreamSocket::Write(
     int buf_len,
     net::CompletionOnceCallback callback,
     const net::NetworkTrafficAnnotationTag& traffic_annotation) {
-  if (!Java_NativeTestServer_shouldWrite(jni_zero::AttachCurrentThread(),
-                                         java_callback_, connection_index_)) {
+  if (!NativeTestServerJni::shouldWrite(jni_zero::AttachCurrentThread(),
+                                        java_callback_, connection_index_)) {
     return net::ERR_IO_PENDING;
   }
   return transport_->Write(buf, buf_len, std::move(callback),
@@ -497,7 +503,6 @@ CronetTestStreamingRequestHandler(
 namespace cronet {
 
 static long JNI_NativeTestServer_Create(
-    JNIEnv* env,
     const std::string& test_files_root,
     const std::string& test_data_dir,
     net::EmbeddedTestServer::Type type,
@@ -525,13 +530,11 @@ EmbeddedTestServerAdapter::EmbeddedTestServerAdapter(
 }
 
 void EmbeddedTestServerAdapter::SetSSLConfigWithServerCertificate(
-    JNIEnv* env,
     net::EmbeddedTestServer::ServerCertificate server_certificate) {
   test_server.SetSSLConfig(server_certificate);
 }
 
 void EmbeddedTestServerAdapter::SetSSLConfigWithServerCertificateConfig(
-    JNIEnv* env,
     const NativeTestServerServerCertificateConfig& server_certificate_config) {
   test_server.SetSSLConfig(server_certificate_config.server_certificate_config);
 }
@@ -539,7 +542,6 @@ void EmbeddedTestServerAdapter::SetSSLConfigWithServerCertificateConfig(
 EmbeddedTestServerAdapter::~EmbeddedTestServerAdapter() = default;
 
 void EmbeddedTestServerAdapter::EnableConnectProxy(
-    JNIEnv* env,
     const std::vector<std::string>& urls) {
   std::vector<net::HostPortPair> destinations;
   for (auto& url : urls) {
@@ -549,85 +551,79 @@ void EmbeddedTestServerAdapter::EnableConnectProxy(
 }
 
 void EmbeddedTestServerAdapter::SetConnectionCallback(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> callback) {
+    jni_zero::JavaRef<JNativeTestServer_ConnectionCallback> callback) {
   connection_listener_->SetCallback(callback);
 }
 
-void EmbeddedTestServerAdapter::Destroy(JNIEnv* env) {
+void EmbeddedTestServerAdapter::Destroy() {
   delete this;
 }
 
-bool EmbeddedTestServerAdapter::Start(JNIEnv* env) {
+bool EmbeddedTestServerAdapter::Start() {
   return test_server.Start();
 }
 
-int EmbeddedTestServerAdapter::GetPort(JNIEnv* env) {
+int EmbeddedTestServerAdapter::GetPort() {
   return test_server.port();
 }
 
-std::string EmbeddedTestServerAdapter::GetHostPort(JNIEnv* env) {
+std::string EmbeddedTestServerAdapter::GetHostPort() {
   return net::HostPortPair::FromURL(test_server.base_url()).ToString();
 }
 
-std::string EmbeddedTestServerAdapter::GetSimpleURL(JNIEnv* env) {
-  return GetFileURL(env, kSimplePath);
+std::string EmbeddedTestServerAdapter::GetSimpleURL() {
+  return GetFileURL(kSimplePath);
 }
 
-std::string EmbeddedTestServerAdapter::GetEchoMethodURL(JNIEnv* env) {
-  return GetFileURL(env, kEchoMethodPath);
+std::string EmbeddedTestServerAdapter::GetEchoMethodURL() {
+  return GetFileURL(kEchoMethodPath);
 }
 
 std::string EmbeddedTestServerAdapter::GetEchoHeaderURL(
-    JNIEnv* env,
     const std::string& header_name) {
-  return GetFileURL(env, kEchoHeaderPath + header_name);
+  return GetFileURL(kEchoHeaderPath + header_name);
 }
 
 std::string EmbeddedTestServerAdapter::GetUseEncodingURL(
-    JNIEnv* env,
     const std::string& encoding_name) {
-  return GetFileURL(env, kUseEncodingPath + encoding_name);
+  return GetFileURL(kUseEncodingPath + encoding_name);
 }
 
 std::string EmbeddedTestServerAdapter::GetSetCookieURL(
-    JNIEnv* env,
     const std::string& cookie_line) {
-  return GetFileURL(env, kSetCookiePath + cookie_line);
+  return GetFileURL(kSetCookiePath + cookie_line);
 }
 
-std::string EmbeddedTestServerAdapter::GetEchoAllHeadersURL(JNIEnv* env) {
-  return GetFileURL(env, kEchoAllHeadersPath);
+std::string EmbeddedTestServerAdapter::GetEchoAllHeadersURL() {
+  return GetFileURL(kEchoAllHeadersPath);
 }
 
-std::string EmbeddedTestServerAdapter::GetEchoBodyURL(JNIEnv* env) {
-  return GetFileURL(env, kEchoBodyPath);
+std::string EmbeddedTestServerAdapter::GetEchoBodyURL() {
+  return GetFileURL(kEchoBodyPath);
 }
 
-std::string EmbeddedTestServerAdapter::GetEchoStreamURL(JNIEnv* env) {
-  return GetFileURL(env, kEchoStreamPath);
+std::string EmbeddedTestServerAdapter::GetEchoStreamURL() {
+  return GetFileURL(kEchoStreamPath);
 }
 
-std::string EmbeddedTestServerAdapter::GetEchoTrailersURL(JNIEnv* env) {
-  return GetFileURL(env, kEchoTrailersPath);
+std::string EmbeddedTestServerAdapter::GetEchoTrailersURL() {
+  return GetFileURL(kEchoTrailersPath);
 }
 
-std::string EmbeddedTestServerAdapter::GetRedirectToEchoBodyURL(JNIEnv* env) {
-  return GetFileURL(env, kRedirectToEchoBodyPath);
+std::string EmbeddedTestServerAdapter::GetRedirectToEchoBodyURL() {
+  return GetFileURL(kRedirectToEchoBodyPath);
 }
 
-std::string EmbeddedTestServerAdapter::GetExabyteResponseURL(JNIEnv* env) {
-  return GetFileURL(env, "/exabyte_response");
+std::string EmbeddedTestServerAdapter::GetExabyteResponseURL() {
+  return GetFileURL("/exabyte_response");
 }
 
 std::string EmbeddedTestServerAdapter::GetFileURL(
-    JNIEnv* env,
     const std::string& file_path) {
   return test_server.GetURL(file_path).spec();
 }
 
 void EmbeddedTestServerAdapter::RegisterRequestHandler(
-    JNIEnv* env,
     std::unique_ptr<NativeTestServerHandleRequestCallback>&& callback) {
   test_server.RegisterRequestHandler(
       base::BindRepeating(&NativeTestServerHandleRequestCallback::operator(),

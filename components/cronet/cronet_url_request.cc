@@ -224,8 +224,7 @@ void CronetURLRequest::NetworkTasks::OnReceivedRedirect(
       request->GetTotalReceivedBytes().InBytes();
   {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    cronet::Java_CronetPccAuditLogger_maybeWrite(env,
-                                                 redirect_info.new_url.spec());
+    CronetPccAuditLoggerJni::maybeWrite(env, redirect_info.new_url.spec());
   }
   callback_->OnReceivedRedirect(
       redirect_info.new_url.spec(), redirect_info.status_code,
@@ -365,7 +364,7 @@ void CronetURLRequest::NetworkTasks::Start(
   }
   {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    cronet::Java_CronetPccAuditLogger_maybeWrite(env, initial_url_.spec());
+    CronetPccAuditLoggerJni::maybeWrite(env, initial_url_.spec());
   }
   url_request_->Start();
 }

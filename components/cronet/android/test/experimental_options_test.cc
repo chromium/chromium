@@ -66,8 +66,7 @@ static void JNI_ExperimentalOptionsTest_WriteToHostCache(
 }
 
 static bool
-JNI_ExperimentalOptionsTest_ExperimentalOptionsParsingIsAllowedToFail(
-    JNIEnv* env) {
+JNI_ExperimentalOptionsTest_ExperimentalOptionsParsingIsAllowedToFail() {
   return URLRequestContextConfig::ExperimentalOptionsParsingIsAllowedToFail();
 }
 

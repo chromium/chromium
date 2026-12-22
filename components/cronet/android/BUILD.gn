@@ -197,12 +197,12 @@ generate_expired_histograms_array("cronet_expired_histograms_array") {
 }
 
 source_set("cronet_static") {
+  public_deps = [ ":cronet_jni_headers" ]
   deps = [
     ":base_feature_overrides_proto",
     ":cronet_base_feature",
     ":cronet_expired_histograms_array",
     ":cronet_final_jni_source_set",
-    ":cronet_jni_headers",
     "//base",
     "//components/cronet:cronet_common",
     "//components/cronet:cronet_version_header",

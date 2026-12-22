@@ -4,6 +4,8 @@
 
 #include "components/cronet/android/cronet_upload_data_stream_adapter.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <string>
 #include <utility>
@@ -24,8 +26,7 @@ using jni_zero::JavaRef;
 namespace cronet {
 
 CronetUploadDataStreamAdapter::CronetUploadDataStreamAdapter(
-    JNIEnv* env,
-    JavaRef<jobject> jupload_data_stream) {
+    JavaRef<JCronetUploadDataStream> jupload_data_stream) {
   jupload_data_stream_.Reset(jupload_data_stream);
 }
 
@@ -57,8 +58,7 @@ void CronetUploadDataStreamAdapter::Read(scoped_refptr<net::IOBuffer> buffer,
     buffer_ = std::make_unique<ByteBufferWithIOBuffer>(env, std::move(buffer),
                                                        buf_len);
   }
-  Java_CronetUploadDataStream_readData(env, jupload_data_stream_,
-                                       buffer_->byte_buffer());
+  jupload_data_stream_->readData(env, buffer_->byte_buffer());
 }
 
 void CronetUploadDataStreamAdapter::Rewind() {
@@ -66,7 +66,7 @@ void CronetUploadDataStreamAdapter::Rewind() {
   DCHECK(network_task_runner_->BelongsToCurrentThread());
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CronetUploadDataStream_rewind(env, jupload_data_stream_);
+  jupload_data_stream_->rewind(env);
 }
 
 void CronetUploadDataStreamAdapter::OnUploadDataStreamDestroyed() {
@@ -76,13 +76,11 @@ void CronetUploadDataStreamAdapter::OnUploadDataStreamDestroyed() {
          network_task_runner_->BelongsToCurrentThread());
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CronetUploadDataStream_onUploadDataStreamDestroyed(env,
-                                                          jupload_data_stream_);
+  jupload_data_stream_->onUploadDataStreamDestroyed(env);
   // |this| is invalid here since the Java call above effectively destroys it.
 }
 
-void CronetUploadDataStreamAdapter::OnReadSucceeded(JNIEnv* env,
-                                                    int bytes_read,
+void CronetUploadDataStreamAdapter::OnReadSucceeded(int bytes_read,
                                                     bool final_chunk) {
   DCHECK(bytes_read > 0 || (final_chunk && bytes_read == 0));
 
@@ -91,19 +89,18 @@ void CronetUploadDataStreamAdapter::OnReadSucceeded(JNIEnv* env,
                                 upload_data_stream_, bytes_read, final_chunk));
 }
 
-void CronetUploadDataStreamAdapter::OnRewindSucceeded(JNIEnv* env) {
+void CronetUploadDataStreamAdapter::OnRewindSucceeded() {
   network_task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&CronetUploadDataStream::OnRewindSuccess,
                                 upload_data_stream_));
 }
 
-void CronetUploadDataStreamAdapter::Destroy(JNIEnv* env) {
+void CronetUploadDataStreamAdapter::Destroy() {
   delete this;
 }
 
 static int64_t JNI_CronetUploadDataStream_AttachUploadDataToRequest(
-    JNIEnv* env,
-    JavaRef<jobject> jupload_data_stream,
+    JavaRef<JCronetUploadDataStream> jupload_data_stream,
     int64_t jcronet_url_request_adapter,
     int64_t jlength) {
   CronetURLRequestAdapter* request_adapter =
@@ -111,7 +108,7 @@ static int64_t JNI_CronetUploadDataStream_AttachUploadDataToRequest(
   DCHECK(request_adapter != nullptr);
 
   CronetUploadDataStreamAdapter* adapter =
-      new CronetUploadDataStreamAdapter(env, jupload_data_stream);
+      new CronetUploadDataStreamAdapter(jupload_data_stream);
 
   std::unique_ptr<CronetUploadDataStream> upload_data_stream(
       new CronetUploadDataStream(adapter, jlength));
@@ -122,16 +119,14 @@ static int64_t JNI_CronetUploadDataStream_AttachUploadDataToRequest(
 }
 
 static int64_t JNI_CronetUploadDataStream_CreateAdapterForTesting(
-    JNIEnv* env,
-    JavaRef<jobject> jupload_data_stream) {
+    JavaRef<JCronetUploadDataStream> jupload_data_stream) {
   CronetUploadDataStreamAdapter* adapter =
-      new CronetUploadDataStreamAdapter(env, jupload_data_stream);
+      new CronetUploadDataStreamAdapter(jupload_data_stream);
   return reinterpret_cast<int64_t>(adapter);
 }
 
 static int64_t JNI_CronetUploadDataStream_CreateUploadDataStreamForTesting(
-    JNIEnv* env,
-    JavaRef<jobject> jupload_data_stream,
+    JavaRef<JCronetUploadDataStream> jupload_data_stream,
     int64_t jlength,
     int64_t jadapter) {
   CronetUploadDataStreamAdapter* adapter =

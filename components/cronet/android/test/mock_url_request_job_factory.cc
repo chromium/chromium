@@ -81,7 +81,6 @@ class UrlInterceptorJobFactoryHandle {
 // libcronet.so by installing a URLRequestInterceptingJobFactory
 // that calls into libcronet_tests.so's URLRequestFilter.
 static int64_t JNI_MockUrlRequestJobFactory_AddUrlInterceptors(
-    JNIEnv* env,
     int64_t jcontext_adapter) {
   net::URLRequestMockDataJob::AddUrlHandler();
   net::URLRequestFailedJob::AddUrlHandler();
@@ -93,7 +92,6 @@ static int64_t JNI_MockUrlRequestJobFactory_AddUrlInterceptors(
 
 // Put back the old URLRequestJobFactory into the URLRequestContext.
 static void JNI_MockUrlRequestJobFactory_RemoveUrlInterceptorJobFactory(
-    JNIEnv* env,
     int64_t jinterceptor_handle) {
   reinterpret_cast<UrlInterceptorJobFactoryHandle*>(jinterceptor_handle)
       ->ShutDown();

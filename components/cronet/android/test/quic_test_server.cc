@@ -148,13 +148,13 @@ static ScopedJavaLocalRef<jstring> JNI_QuicTestServer_GetConnectionClosePath(
   return base::android::ConvertUTF8ToJavaString(env, kConnectionClosePath);
 }
 
-static void JNI_QuicTestServer_ShutdownQuicTestServer(JNIEnv* env) {
+static void JNI_QuicTestServer_ShutdownQuicTestServer() {
   CHECK(!g_quic_server_thread->task_runner()->BelongsToCurrentThread());
   ExecuteSynchronouslyOnServerThread(base::BindOnce(&ShutdownOnServerThread));
   g_quic_server_thread.reset();
 }
 
-static int JNI_QuicTestServer_GetServerPort(JNIEnv* env) {
+static int JNI_QuicTestServer_GetServerPort() {
   return kServerPort;
 }
 
@@ -168,7 +168,7 @@ static void JNI_QuicTestServer_DelayResponse(JNIEnv* env,
       base::BindOnce(&SetResponseDelayOnServerThread, path, delay));
 }
 
-static int JNI_QuicTestServer_NumSessions(JNIEnv* env) {
+static int JNI_QuicTestServer_NumSessions() {
   CHECK(g_quic_server);
   return g_quic_server->NumSessions();
 }

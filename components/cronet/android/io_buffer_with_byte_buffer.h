@@ -59,13 +59,13 @@ class ByteBufferWithIOBuffer {
   const net::IOBuffer* io_buffer() const { return io_buffer_.get(); }
   int io_buffer_len() const { return io_buffer_len_; }
 
-  const jni_zero::JavaRef<jobject>& byte_buffer() const { return byte_buffer_; }
+  jni_zero::JavaRef<JByteBuffer> byte_buffer() const { return byte_buffer_; }
 
  private:
   scoped_refptr<net::IOBuffer> io_buffer_;
   int io_buffer_len_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> byte_buffer_;
+  jni_zero::ScopedJavaGlobalRef<JByteBuffer> byte_buffer_;
 };
 
 }  // namespace cronet

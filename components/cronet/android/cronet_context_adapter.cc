@@ -91,14 +91,12 @@ CronetContextAdapter::CronetContextAdapter(
 CronetContextAdapter::~CronetContextAdapter() = default;
 
 void CronetContextAdapter::InitRequestContextOnInitThread(
-    JNIEnv* env,
-    JavaRef<jobject> jcaller) {
-  jcronet_url_request_context_.Reset(env, jcaller);
+    JavaRef<JCronetUrlRequestContext> jcaller) {
+  jcronet_url_request_context_.Reset(jcaller);
   context_->InitRequestContextOnInitThread();
 }
 
 void CronetContextAdapter::ConfigureNetworkQualityEstimatorForTesting(
-    JNIEnv* env,
     bool use_local_host_requests,
     bool use_smaller_responses,
     bool disable_offline_check) {
@@ -112,19 +110,17 @@ bool CronetContextAdapter::URLRequestContextExistsForTesting(
   return context_->URLRequestContextExistsForTesting(network);  // IN-TEST
 }
 
-void CronetContextAdapter::ProvideRTTObservations(JNIEnv* env, bool should) {
+void CronetContextAdapter::ProvideRTTObservations(bool should) {
   context_->ProvideRTTObservations(should == JNI_TRUE);
 }
 
-void CronetContextAdapter::ProvideThroughputObservations(JNIEnv* env,
-                                                         bool should) {
+void CronetContextAdapter::ProvideThroughputObservations(bool should) {
   context_->ProvideThroughputObservations(should == JNI_TRUE);
 }
 
 void CronetContextAdapter::OnInitNetworkThread() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CronetUrlRequestContext_initNetworkThread(env,
-                                                 jcronet_url_request_context_);
+  jcronet_url_request_context_->initNetworkThread(env);
 }
 
 void CronetContextAdapter::OnDestroyNetworkThread() {
@@ -134,49 +130,46 @@ void CronetContextAdapter::OnDestroyNetworkThread() {
 
 void CronetContextAdapter::OnEffectiveConnectionTypeChanged(
     net::EffectiveConnectionType effective_connection_type) {
-  Java_CronetUrlRequestContext_onEffectiveConnectionTypeChanged(
-      jni_zero::AttachCurrentThread(), jcronet_url_request_context_,
-      effective_connection_type);
+  jcronet_url_request_context_->onEffectiveConnectionTypeChanged(
+      jni_zero::AttachCurrentThread(), effective_connection_type);
 }
 
 void CronetContextAdapter::OnRTTOrThroughputEstimatesComputed(
     int32_t http_rtt_ms,
     int32_t transport_rtt_ms,
     int32_t downstream_throughput_kbps) {
-  Java_CronetUrlRequestContext_onRTTOrThroughputEstimatesComputed(
-      jni_zero::AttachCurrentThread(), jcronet_url_request_context_,
-      http_rtt_ms, transport_rtt_ms, downstream_throughput_kbps);
+  jcronet_url_request_context_->onRTTOrThroughputEstimatesComputed(
+      jni_zero::AttachCurrentThread(), http_rtt_ms, transport_rtt_ms,
+      downstream_throughput_kbps);
 }
 
 void CronetContextAdapter::OnRTTObservation(
     int32_t rtt_ms,
     int32_t timestamp_ms,
     net::NetworkQualityObservationSource source) {
-  Java_CronetUrlRequestContext_onRttObservation(jni_zero::AttachCurrentThread(),
-                                                jcronet_url_request_context_,
-                                                rtt_ms, timestamp_ms, source);
+  jcronet_url_request_context_->onRttObservation(
+      jni_zero::AttachCurrentThread(), rtt_ms, timestamp_ms, source);
 }
 
 void CronetContextAdapter::OnThroughputObservation(
     int32_t throughput_kbps,
     int32_t timestamp_ms,
     net::NetworkQualityObservationSource source) {
-  Java_CronetUrlRequestContext_onThroughputObservation(
-      jni_zero::AttachCurrentThread(), jcronet_url_request_context_,
-      throughput_kbps, timestamp_ms, source);
+  jcronet_url_request_context_->onThroughputObservation(
+      jni_zero::AttachCurrentThread(), throughput_kbps, timestamp_ms, source);
 }
 
 void CronetContextAdapter::OnStopNetLogCompleted() {
-  Java_CronetUrlRequestContext_stopNetLogCompleted(
-      jni_zero::AttachCurrentThread(), jcronet_url_request_context_);
+  jcronet_url_request_context_->stopNetLogCompleted(
+      jni_zero::AttachCurrentThread());
 }
 
 void CronetContextAdapter::OnBeforeTunnelRequest(
     int chain_id,
     net::ProxyDelegate::OnBeforeTunnelRequestCallback callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CronetUrlRequestContext_onBeforeTunnelRequest(
-      env, jcronet_url_request_context_, chain_id,
+  jcronet_url_request_context_->onBeforeTunnelRequest(
+      env, chain_id,
       ProxyCallbackRequestAdapter::CreateProxyCallbackRequest(
           std::move(callback)));
 }
@@ -186,16 +179,15 @@ void CronetContextAdapter::OnTunnelHeadersReceived(
     const net::HttpResponseHeaders& response_headers,
     net::CompletionOnceCallback callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_CronetUrlRequestContext_onTunnelHeadersReceived(
-      env, jcronet_url_request_context_, chain_id,
-      ConvertHttpResponseHeadersToVector(response_headers),
+  return jcronet_url_request_context_->onTunnelHeadersReceived(
+      env, chain_id, ConvertHttpResponseHeadersToVector(response_headers),
       response_headers.response_code(),
       CompletionOnceCallbackAdapter::Create(
           base::SingleThreadTaskRunner::GetCurrentDefault(),
           std::move(callback)));
 }
 
-void CronetContextAdapter::Destroy(JNIEnv* env) {
+void CronetContextAdapter::Destroy() {
   // Deleting |context_| on client thread will post cleanup onto network thread,
   // which will in turn delete |this| on network thread.
   delete context_;
@@ -232,11 +224,11 @@ void CronetContextAdapter::StartNetLogToDisk(JNIEnv* env,
   context_->StartNetLogToDisk(dir_name, jlog_all == JNI_TRUE, jmax_size);
 }
 
-void CronetContextAdapter::StopNetLog(JNIEnv* env) {
+void CronetContextAdapter::StopNetLog() {
   context_->StopNetLog();
 }
 
-void CronetContextAdapter::FlushWritePropertiesForTesting(JNIEnv* env) {
+void CronetContextAdapter::FlushWritePropertiesForTesting() {
   context_->FlushWritePropertiesForTesting();  // IN-TEST
 }
 
@@ -247,7 +239,7 @@ int CronetContextAdapter::default_load_flags() const {
 // Create a URLRequestContextConfig from the given parameters.
 static int64_t JNI_CronetUrlRequestContext_CreateRequestContextConfig(
     JNIEnv* env,
-    JavaRef<jbyteArray> javaSerializedProto) {
+    JavaRef<JArray<int8_t>> javaSerializedProto) {
   const int serializedProtoLength =
       env->GetArrayLength(javaSerializedProto.obj());
   cronet::proto::RequestContextConfigOptions configOptions;
@@ -351,7 +343,6 @@ static void JNI_CronetUrlRequestContext_AddPkp(
 // Creates RequestContextAdater if config is valid URLRequestContextConfig,
 // returns 0 otherwise.
 static int64_t JNI_CronetUrlRequestContext_CreateRequestContextAdapter(
-    JNIEnv* env,
     int64_t jconfig) {
   std::unique_ptr<URLRequestContextConfig> context_config(
       reinterpret_cast<URLRequestContextConfig*>(jconfig));

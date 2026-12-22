@@ -6,6 +6,7 @@
 #define COMPONENTS_CRONET_ANDROID_CRONET_BIDIRECTIONAL_STREAM_ADAPTER_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 
@@ -13,6 +14,7 @@
 #include "base/android/jni_string.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "components/cronet/android/cronet_jni_headers/CronetBidirectionalStream_shared_jni.h"
 #include "net/base/network_handle.h"
 #include "net/http/bidirectional_stream.h"
 #include "net/third_party/quiche/src/quiche/common/http/http_header_block.h"
@@ -33,8 +35,7 @@ struct CronetMetrics final {
   // We can use a local reference here because in all uses of this struct the
   // ref is short-lived - the reference is passed to Java shortly after
   // construction and does not escape the stack.
-  // org.chromium.net.impl.CronetMetrics
-  jni_zero::ScopedJavaLocalRef<jobject> cronet_metrics;
+  jni_zero::ScopedJavaLocalRef<JCronetMetrics> cronet_metrics;
   bool quic_connection_migration_attempted;
   bool quic_connection_migration_successful;
   // This is not ideal as it's preventing us from using designated initializers,
@@ -49,10 +50,9 @@ struct CronetMetrics final {
 // Convenient wrapper to hold Java references and data to represent the pending
 // data to be written.
 struct PendingWriteData {
-  PendingWriteData(JNIEnv* env,
-                   jni_zero::JavaRef<jobjectArray> jwrite_buffer_list,
-                   jni_zero::JavaRef<jintArray> jwrite_buffer_pos_list,
-                   jni_zero::JavaRef<jintArray> jwrite_buffer_limit_list,
+  PendingWriteData(jni_zero::JavaRef<JArray<JByteBuffer>> jwrite_buffer_list,
+                   jni_zero::JavaRef<JArray<int32_t>> jwrite_buffer_pos_list,
+                   jni_zero::JavaRef<JArray<int32_t>> jwrite_buffer_limit_list,
                    bool jwrite_end_of_stream);
 
   PendingWriteData(const PendingWriteData&) = delete;
@@ -62,9 +62,9 @@ struct PendingWriteData {
 
   // Arguments passed in from Java. Retain a global ref so they won't get GC-ed
   // until the corresponding onWriteCompleted is invoked.
-  jni_zero::ScopedJavaGlobalRef<jobjectArray> jwrite_buffer_list;
-  jni_zero::ScopedJavaGlobalRef<jintArray> jwrite_buffer_pos_list;
-  jni_zero::ScopedJavaGlobalRef<jintArray> jwrite_buffer_limit_list;
+  jni_zero::ScopedJavaGlobalRef<JArray<JByteBuffer>> jwrite_buffer_list;
+  jni_zero::ScopedJavaGlobalRef<JArray<int32_t>> jwrite_buffer_pos_list;
+  jni_zero::ScopedJavaGlobalRef<JArray<int32_t>> jwrite_buffer_limit_list;
   // A copy of the end of stream flag passed in from Java.
   bool jwrite_end_of_stream;
   // Every IOBuffer in |write_buffer_list| points to the memory owned by the
@@ -85,15 +85,15 @@ struct PendingWriteData {
 class CronetBidirectionalStreamAdapter
     : public net::BidirectionalStream::Delegate {
  public:
-  CronetBidirectionalStreamAdapter(CronetContextAdapter* context,
-                                   JNIEnv* env,
-                                   jni_zero::JavaRef<jobject> jbidi_stream,
-                                   bool jsend_request_headers_automatically,
-                                   bool traffic_stats_tag_set,
-                                   int32_t traffic_stats_tag,
-                                   bool traffic_stats_uid_set,
-                                   int32_t traffic_stats_uid,
-                                   net::handles::NetworkHandle network);
+  CronetBidirectionalStreamAdapter(
+      CronetContextAdapter* context,
+      jni_zero::JavaRef<JCronetBidirectionalStream> jbidi_stream,
+      bool jsend_request_headers_automatically,
+      bool traffic_stats_tag_set,
+      int32_t traffic_stats_tag,
+      bool traffic_stats_uid_set,
+      int32_t traffic_stats_uid,
+      net::handles::NetworkHandle network);
 
   CronetBidirectionalStreamAdapter(const CronetBidirectionalStreamAdapter&) =
       delete;
@@ -126,7 +126,7 @@ class CronetBidirectionalStreamAdapter
   // true nor when OnStreamReady() is invoked with request_headers_sent = true,
   // since headers have been sent by the stream when stream is negotiated
   // successfully.)
-  void SendRequestHeaders(JNIEnv* env);
+  void SendRequestHeaders();
 
   // Reads more data into |jbyte_buffer| starting at |jposition| and not
   // exceeding |jlimit|. Arguments are preserved to ensure that |jbyte_buffer|
@@ -143,15 +143,15 @@ class CronetBidirectionalStreamAdapter
   // is not modified by the application during write. The |jend_of_stream| is
   // passed to remote to indicate end of stream.
   bool WritevData(JNIEnv* env,
-                  jni_zero::JavaRef<jobjectArray> jbyte_buffers,
-                  jni_zero::JavaRef<jintArray> jpositions,
-                  jni_zero::JavaRef<jintArray> jlimits,
+                  jni_zero::JavaRef<JArray<JByteBuffer>> jbyte_buffers,
+                  jni_zero::JavaRef<JArray<int32_t>> jpositions,
+                  jni_zero::JavaRef<JArray<int32_t>> jlimits,
                   bool jend_of_stream);
 
   // Releases all resources for the request and deletes the object itself.
   // Responsible for collecting the metrics before destroying the object and
   // calling back into the java layer.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
  private:
   // net::BidirectionalStream::Delegate implementations:
@@ -173,7 +173,7 @@ class CronetBidirectionalStreamAdapter
       std::unique_ptr<PendingWriteData> pending_write_data);
   void DestroyOnNetworkThreadThenCallback();
   // Gets headers as a Java array.
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetHeadersArray(
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> GetHeadersArray(
       JNIEnv* env,
       const quiche::HttpHeaderBlock& header_block);
   // Passes metrics to the Java layer if the stream existed (didn't fail to
@@ -182,7 +182,7 @@ class CronetBidirectionalStreamAdapter
   const raw_ptr<CronetContextAdapter> context_;
 
   // Java object that owns this CronetBidirectionalStreamAdapter.
-  jni_zero::ScopedJavaGlobalRef<jobject> owner_;
+  jni_zero::ScopedJavaGlobalRef<JCronetBidirectionalStream> owner_;
   const bool send_request_headers_automatically_;
   // Whether |traffic_stats_tag_| should be applied.
   const bool traffic_stats_tag_set_;

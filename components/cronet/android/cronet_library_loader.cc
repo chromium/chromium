@@ -96,7 +96,7 @@ std::optional<net::NetLogCaptureMode> g_trace_net_log_capture_mode;
 ::org::chromium::net::httpflags::BaseFeatureOverrides GetBaseFeatureOverrides(
     JNIEnv* env) {
   const auto serializedProto =
-      cronet::Java_CronetLibraryLoader_getBaseFeatureOverrides(env);
+      CronetLibraryLoaderJni::getBaseFeatureOverrides(env);
   CHECK(serializedProto);
 
   ::org::chromium::net::httpflags::BaseFeatureOverrides overrides;
@@ -169,7 +169,6 @@ void InitializePerfetto() {
 }  // namespace
 
 static void JNI_CronetLibraryLoader_ExecuteSelfTests(
-    JNIEnv* env,
     bool prewarm_mldsa_and_deterministic_mlkem) {
   // This function performs various cryptographic operations to trigger
   // BoringSSL's self-tests.
@@ -828,7 +827,6 @@ void CronetOnUnLoad(JavaVM* jvm, void* reserved) {
 }
 
 static void JNI_CronetLibraryLoader_CronetInitOnInitThread(
-    JNIEnv* env,
     net::NetLogCaptureMode trace_net_log_capture_mode) {
   // Initialize SingleThreadTaskExecutor for init thread.
   DCHECK(!base::CurrentThread::IsSet());
@@ -870,7 +868,7 @@ static void JNI_CronetLibraryLoader_CronetInitOnInitThread(
 }
 
 static net::NetLogCaptureMode
-JNI_CronetLibraryLoader_GetTraceNetLogCaptureModeForTesting(JNIEnv* env) {
+JNI_CronetLibraryLoader_GetTraceNetLogCaptureModeForTesting() {
   return g_trace_net_log_capture_mode.value();
 }
 
@@ -879,8 +877,7 @@ static ScopedJavaLocalRef<jstring> JNI_CronetLibraryLoader_GetCronetVersion(
   return base::android::ConvertUTF8ToJavaString(env, CRONET_VERSION);
 }
 
-static void JNI_CronetLibraryLoader_SetMinLogLevel(JNIEnv* env,
-                                                   int32_t jlog_level) {
+static void JNI_CronetLibraryLoader_SetMinLogLevel(int32_t jlog_level) {
   logging::SetMinLogLevel(jlog_level);
 }
 
@@ -904,7 +901,7 @@ void EnsureInitialized() {
     RunOnce() {
       JNIEnv* env = jni_zero::AttachCurrentThread();
       // Ensure initialized from Java side to properly create Init thread.
-      cronet::Java_CronetLibraryLoader_ensureInitializedFromNative(env);
+      CronetLibraryLoaderJni::ensureInitializedFromNative(env);
     }
   } s_run_once;
 }
@@ -947,7 +944,7 @@ std::string CreateDefaultUserAgent(const std::string& partial_user_agent) {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::string user_agent = base::android::ConvertJavaStringToUTF8(
-      cronet::Java_CronetLibraryLoader_getDefaultUserAgent(env));
+      CronetLibraryLoaderJni::getDefaultUserAgent(env));
   if (!partial_user_agent.empty())
     user_agent.insert(user_agent.size() - 1, "; " + partial_user_agent);
   return user_agent;
@@ -959,7 +956,7 @@ void SetNetworkThreadPriorityOnNetworkThread(double priority) {
   DCHECK_GE(priority_int, -20);
   if (priority_int >= -20 && priority_int <= 19) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    cronet::Java_CronetLibraryLoader_setNetworkThreadPriorityOnNetworkThread(
+    CronetLibraryLoaderJni::setNetworkThreadPriorityOnNetworkThread(
         env, priority_int);
   }
 }
