@@ -70,7 +70,6 @@ android_resources("java_resources") {
     "java/res/animator/shared_x_axis_open_exit.xml",
     "java/res/color-night/bottom_sheet_bg_color.xml",
     "java/res/color-night/dialog_bg_color.xml",
-    "java/res/color-night/divider_color.xml",
     "java/res/color-night/fake_search_box_base_color.xml",
     "java/res/color-night/interactable_chip_bg_color.xml",
     "java/res/color/bottom_sheet_bg_color.xml",
@@ -110,7 +109,6 @@ android_resources("java_resources") {
     "java/res/color/default_text_color_secondary_list.xml",
     "java/res/color/dialog_bg_color.xml",
     "java/res/color/dialog_selected_item_bg_color_list.xml",
-    "java/res/color/divider_color.xml",
     "java/res/color/fake_search_box_base_color.xml",
     "java/res/color/filled_button_bg_dynamic_list.xml",
     "java/res/color/icon_animated_faded_color_list.xml",
@@ -325,7 +323,6 @@ android_resources("java_resources") {
     "java/res/values/colors.xml",
     "java/res/values/dimens.xml",
     "java/res/values/drawables.xml",
-    "java/res/values/semantic_colors_dynamic.xml",
     "java/res/values/styles.xml",
     "java/res/values/themes.xml",
     "java/res/values/values.xml",
@@ -344,9 +341,27 @@ android_resources("java_resources") {
   }
 
   deps = [
+    ":color_macros_resources",
+
+    # Temporary dependency during icon migration so existing callers keep
+    # resolving icons without an upfront repo-wide BUILD.gn update.
+    "//components/browser_ui/icons/android:java_resources",
     "//third_party/android_deps:material_design_java",
     "//ui/android:ui_java_resources",
   ]
+}
+
+# Leaf resource target containing dynamic color macros (and divider_color
+# referenced by semantic_colors_dynamic.xml) without pulling in
+# ui_java_resources or style drawables, so //components/browser_ui/icons/android
+# can depend on it cleanly.
+android_resources("color_macros_resources") {
+  sources = [
+    "java/res_color_macros/color-night/divider_color.xml",
+    "java/res_color_macros/color/divider_color.xml",
+    "java/res_color_macros/values/semantic_colors_dynamic.xml",
+  ]
+  deps = [ "//third_party/android_deps:material_design_java" ]
 }
 
 # Overrides icon / name defined in chrome_app_java_resources.

@@ -1,0 +1,4 @@
+# Restrict additions so icons follow the naming, tinting, and deduplication
+# guidelines in README.md.
+set noparent
+file://ui/android/java/res/LAYOUT_OWNERS

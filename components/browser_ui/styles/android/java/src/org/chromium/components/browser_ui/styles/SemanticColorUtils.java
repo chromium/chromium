@@ -201,7 +201,7 @@ public class SemanticColorUtils {
         return getColorSurfaceContainer(context);
     }
 
-    // LINT.ThenChange(//components/browser_ui/styles/android/java/res/values/semantic_colors_dynamic.xml)
+    // LINT.ThenChange(//components/browser_ui/styles/android/java/res_color_macros/values/semantic_colors_dynamic.xml)
 
     /** Returns the semantic color value that corresponds to interactable_chip_bg_color. */
     public static @ColorInt int getInteractableChipBgColor(Context context) {

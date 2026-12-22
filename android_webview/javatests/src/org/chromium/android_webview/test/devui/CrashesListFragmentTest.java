@@ -230,6 +230,10 @@ public class CrashesListFragmentTest {
             @Override
             public boolean matchesSafely(View view) {
                 Drawable expectedDrawable = view.getContext().getDrawable(expectedId);
+                if (expectedDrawable != null) {
+                    expectedDrawable = expectedDrawable.mutate();
+                    expectedDrawable.setState(view.getDrawableState());
+                }
                 return withDrawable(expectedDrawable).matches(view);
             }
 

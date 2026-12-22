@@ -1,0 +1,4 @@
+# This restriction is in place to keep the frozen WebView/UI-shared icon set
+# limited and prevent Chrome-only icons from being added to ui/android.
+set noparent
+file://ui/android/java/res/LAYOUT_OWNERS

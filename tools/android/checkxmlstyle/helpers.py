@@ -65,10 +65,14 @@ DYNAMIC_COLOR_SUPPORTING_DIRS = {'components', 'chrome'}
 COLOR_STATE_LIST_DIRS = {
   # Generated with the command below. When color state lists in new folders
   # are added, re-run this command and update.
-  # find chrome/ components/ -name *\.xml | grep "/res/color" | xargs grep "<selector" | cut -d: -f1 | xargs dirname | sort | uniq | sed "s/^/'/" | sed "s/$/\/',/"
+  # find chrome/ components/ -name *\.xml | grep "/res.*/color" | xargs grep "<selector" | cut -d: -f1 | xargs dirname | sort | uniq | sed "s/^/'/" | sed "s/$/\/',/"
   normpath('chrome/browser/feed/android/java/res/color/'),
   normpath('components/browser_ui/styles/android/java/res/color/'),
   normpath('components/browser_ui/styles/android/java/res/color-night/'),
+  normpath('components/browser_ui/styles/android/java/res_color_macros/color/'),
+  normpath(
+    'components/browser_ui/styles/android/java/res_color_macros/color-night/'
+  ),
   normpath('components/browser_ui/widget/android/java/res/color/'),
   normpath('components/permissions/android/res/color/'),
 }

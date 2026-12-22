@@ -1,0 +1,13 @@
+# Copyright 2026 The Chromium Authors
+# Use of this source code is governed by a BSD-style license that can be
+# found in the LICENSE file.
+
+import("//build/config/android/rules.gni")
+
+# Canonical shared icon drawables for Chrome on Android.
+# See README.md for naming, tinting, and metadata conventions.
+android_resources("java_resources") {
+  sources = []
+
+  deps = [ "//components/browser_ui/styles/android:color_macros_resources" ]
+}
