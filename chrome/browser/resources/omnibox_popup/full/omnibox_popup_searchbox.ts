@@ -642,6 +642,14 @@ export class OmniboxPopupSearchboxElement extends
         document, 'selectionchange', this.onSelectionChanged_.bind(this));
     this.eventTracker_.add(
         document, 'visibilitychange', this.onVisibilityChange_.bind(this));
+    // `latencyJourneyRecorder_` follows the document's focus with these events
+    // rather than `document.hasFocus()` (see its `documentFocused_`).
+    this.eventTracker_.add(
+        window, 'focus',
+        () => this.latencyJourneyRecorder_.onDocumentFocusChanged(true));
+    this.eventTracker_.add(
+        window, 'blur',
+        () => this.latencyJourneyRecorder_.onDocumentFocusChanged(false));
     this.eventTracker_.add(
         this.$.input, 'beforeinput', this.onBeforeInput_.bind(this));
     // TODO(b/522957982): Establish closer IME parity with the native Views
@@ -2176,10 +2184,10 @@ export class OmniboxPopupSearchboxElement extends
         state.matchesUpdate === MatchesUpdate.kQueryZps && state.isFocused &&
         !this.dropdownIsVisible && (this.zpsPending_ || !wasLogicallyFocused));
 
-    // Record the latency journey that ends when the frame showing the new
-    // text, selection and focus is presented (or, if focusing is deferred, the
-    // first frame after the document becomes visible). Done last, still in this
-    // task, so that it can't affect the state handling.
+    // Record the latency journey, which ends when the frame showing the new
+    // text, selection and focus is presented once the document is visible and
+    // has focus (see `LatencyJourneyRecorder`). Done last, still in this task,
+    // so that it can't affect the state handling.
     this.latencyJourneyRecorder_.onInputStateApplied(state);
   }
 
@@ -2262,8 +2270,8 @@ export class OmniboxPopupSearchboxElement extends
     } else {
       this.deferredFocusAction_ = null;
       this.handleFocusLost_();
-      // The input no longer shows the focus that a journey waiting for the
-      // document to become visible ends on.
+      // The input no longer shows the focus that a latency journey ends on,
+      // whether the journey still waits for the document or for its frame.
       this.latencyJourneyRecorder_.onInputStateReplaced();
     }
   }
@@ -2277,8 +2285,8 @@ export class OmniboxPopupSearchboxElement extends
             KeywordModeEntryMethod.KEYBOARD_SHORTCUT)) {
       return;
     }
-    // The input no longer shows the state that a journey waiting for the
-    // document to become visible ends on.
+    // The input no longer shows the state that a latency journey ends on,
+    // whether the journey still waits for the document or for its frame.
     this.latencyJourneyRecorder_.onInputStateReplaced();
 
     if (!this.userInputInProgress_) {
@@ -2569,11 +2577,12 @@ export class OmniboxPopupSearchboxElement extends
    * Re-applies the unbounded window state and executes deferred focus (`FOCUS`
    * / `FOCUS_AND_SELECT`) once the tab transitions from hidden to visible
    * (`document.visibilityState === 'visible'`), then lets
-   * `latencyJourneyRecorder_` report the latency journey that waited for it
-   * with the first frame of the show.
+   * `latencyJourneyRecorder_` report a latency journey that waited for it.
+   * Also tells `latencyJourneyRecorder_` when the tab is hidden.
    */
   private onVisibilityChange_() {
     if (document.visibilityState !== 'visible') {
+      this.latencyJourneyRecorder_.onDocumentHidden();
       return;
     }
     // Re-apply the dropdown state that was skipped while hidden.
