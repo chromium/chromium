@@ -1415,8 +1415,7 @@ ChromeAutofillClient::ChromeAutofillClient(content::WebContents* web_contents)
   // when requested by other Autofill classes.
   GetStrikeDatabase();
   if (base::FeatureList::IsEnabled(features::kAutofillAiWithDataSchema)) {
-    autofill_ai_manager_ = std::make_unique<AutofillAiManager>(
-        this, StrikeDatabaseFactory::GetForProfile(GetProfile()));
+    autofill_ai_manager_ = std::make_unique<AutofillAiManager>(this);
   }
   // When AutofillCustomFormControlExtraction is enabled,
   // `AutofillManager::OnFormsSeen()` loads the script instead.

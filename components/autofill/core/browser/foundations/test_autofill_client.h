@@ -910,9 +910,7 @@ class TestAutofillClientTemplate : public T {
           testing::NiceMock<MockAutofillOptimizationGuideDecider>>();
   std::unique_ptr<::testing::NiceMock<MockAutofillAiManager>>
       mock_autofill_ai_delegate_ =
-          std::make_unique<testing::NiceMock<MockAutofillAiManager>>(
-              this,
-              /*strike_database=*/nullptr);
+          std::make_unique<testing::NiceMock<MockAutofillAiManager>>(this);
   ::testing::NiceMock<MockAutocompleteHistoryManager>
       mock_autocomplete_history_manager_;
   std::unique_ptr<one_time_tokens::SmsOtpService> injected_sms_otp_service_;

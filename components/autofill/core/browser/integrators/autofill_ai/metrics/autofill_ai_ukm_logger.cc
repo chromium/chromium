@@ -222,7 +222,7 @@ void AutofillAiUkmLogger::LogKeyMetrics(ukm::SourceId ukm_source_id,
     }
   }
 
-  if (!CanLogUkm(ukm_source_id)) {
+  if (!CanLogUkm(*client_, ukm_source_id)) {
     return;
   }
 
@@ -246,7 +246,9 @@ void AutofillAiUkmLogger::LogKeyMetrics(ukm::SourceId ukm_source_id,
   builder.Record(client_->GetUkmRecorder());
 }
 
+// static
 void AutofillAiUkmLogger::LogImportPromptResult(
+    AutofillClient& client,
     const FormData& form,
     AutofillClient::AutofillAiImportPromptType prompt_type,
     EntityType entity_type,
@@ -256,9 +258,9 @@ void AutofillAiUkmLogger::LogImportPromptResult(
   uint64_t form_session_id =
       autofill_metrics::FormGlobalIdToHash64Bit(form.global_id());
   if (optimization_guide::ModelQualityLogsUploaderService* uploader_ =
-          client_->GetMqlsUploadService();
+          client.GetMqlsUploadService();
       uploader_ &&
-      MayPerformAutofillAiAction(*client_, AutofillAiAction::kLogToMqls)) {
+      MayPerformAutofillAiAction(client, AutofillAiAction::kLogToMqls)) {
     const std::string domain =
         net::registry_controlled_domains::GetDomainAndRegistry(
             form.main_frame_origin(),
@@ -268,7 +270,7 @@ void AutofillAiUkmLogger::LogImportPromptResult(
     // necessary to check if the user is opted in because it is assumed that all
     // field event types can only occur if the user is opted in for Autofill AI.
     optimization_guide::ModelQualityLogEntry log_entry(
-        client_->GetMqlsUploadService()->GetWeakPtr());
+        client.GetMqlsUploadService()->GetWeakPtr());
 
     optimization_guide::proto::AutofillAiUserPromptMetrics*
         mqls_user_prompt_event = log_entry.log_ai_data_request()
@@ -286,7 +288,7 @@ void AutofillAiUkmLogger::LogImportPromptResult(
     mqls_user_prompt_event->set_result(GetUserDecision(result));
   }
 
-  if (!CanLogUkm(ukm_source_id)) {
+  if (!CanLogUkm(client, ukm_source_id)) {
     return;
   }
   ukm::builders::AutofillAi_UserPromptMetrics(ukm_source_id)
@@ -296,7 +298,7 @@ void AutofillAiUkmLogger::LogImportPromptResult(
       .SetStorageType(GetStorageType(record_type))
       .SetPromptType(GetPromptType(prompt_type))
       .SetResult(GetUserDecision(result))
-      .Record(client_->GetUkmRecorder());
+      .Record(client.GetUkmRecorder());
 }
 
 void AutofillAiUkmLogger::LogFieldEvent(ukm::SourceId ukm_source_id,
@@ -362,7 +364,7 @@ void AutofillAiUkmLogger::LogFieldEvent(ukm::SourceId ukm_source_id,
     mqls_field_event->set_storage_type(GetStorageType(record_type));
   }
 
-  if (!CanLogUkm(ukm_source_id)) {
+  if (!CanLogUkm(*client_, ukm_source_id)) {
     return;
   }
 
@@ -402,8 +404,10 @@ void AutofillAiUkmLogger::LogFieldEvent(ukm::SourceId ukm_source_id,
   e.Record(client_->GetUkmRecorder());
 }
 
-bool AutofillAiUkmLogger::CanLogUkm(ukm::SourceId ukm_source_id) const {
-  return client_->GetUkmRecorder() != nullptr &&
+// static
+bool AutofillAiUkmLogger::CanLogUkm(AutofillClient& client,
+                                    ukm::SourceId ukm_source_id) {
+  return client.GetUkmRecorder() != nullptr &&
          ukm_source_id != ukm::kInvalidSourceId;
 }
 

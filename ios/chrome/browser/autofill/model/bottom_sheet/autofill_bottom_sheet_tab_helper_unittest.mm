@@ -43,7 +43,6 @@
 #import "ios/chrome/browser/autofill/model/form_suggestion_tab_helper.h"
 #import "ios/chrome/browser/autofill/model/ios_autofill_entity_data_manager_factory.h"
 #import "ios/chrome/browser/autofill/model/personal_data_manager_factory.h"
-#import "ios/chrome/browser/autofill/model/strike_database_factory.h"
 #import "ios/chrome/browser/autofill/ui_bundled/chrome_autofill_client_ios.h"
 #import "ios/chrome/browser/history/model/history_service_factory.h"
 #import "ios/chrome/browser/infobars/model/infobar_manager_impl.h"
@@ -533,8 +532,7 @@ class AutofillBottomSheetTabHelperTest : public PlatformTest {
     // activities but not relevant to testing the bottom sheet trigger.
     mock_ai_manager_ =
         std::make_unique<NiceMock<autofill::MockAutofillAiManager>>(
-            autofill_client_.get(),
-            autofill::StrikeDatabaseFactory::GetForProfile(profile_.get()));
+            autofill_client_.get());
     static_cast<TestChromeAutofillClientIOS*>(autofill_client_.get())
         ->SetMockAiManager(mock_ai_manager_.get());
 

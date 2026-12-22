@@ -21,17 +21,16 @@ namespace autofill {
 
 class MockAutofillAiManager : public AutofillAiManager {
  public:
-  MockAutofillAiManager(AutofillClient* client,
-                        strike_database::StrikeDatabaseBase* strike_database);
+  explicit MockAutofillAiManager(AutofillClient* client);
   ~MockAutofillAiManager() override;
 
   MOCK_METHOD(std::vector<Suggestion>,
               GetSuggestions,
               (const FormStructure&, const FormFieldData&),
               (override));
-  MOCK_METHOD(bool,
+  MOCK_METHOD(void,
               OnFormSubmitted,
-              (const FormStructure&, ukm::SourceId, bool),
+              (const FormStructure&, ukm::SourceId),
               (override));
   MOCK_METHOD(bool,
               MaybeShowWalletReminderNotice,

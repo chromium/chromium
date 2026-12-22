@@ -346,7 +346,7 @@ class AutofillAiSuggestionGeneratorTest : public testing::Test {
 
   std::vector<Suggestion> CreateAutofillAiFillingSuggestions(
       const AutofillField& field) {
-    AutofillAiManager manager(&autofill_client_, nullptr);
+    AutofillAiManager manager(&autofill_client_);
     std::vector<Suggestion> suggestions =
         manager.GetSuggestions(form_structure(), field);
     return suggestions;

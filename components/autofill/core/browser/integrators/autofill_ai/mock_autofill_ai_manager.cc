@@ -8,10 +8,8 @@
 
 namespace autofill {
 
-MockAutofillAiManager::MockAutofillAiManager(
-    AutofillClient* client,
-    strike_database::StrikeDatabaseBase* strike_database)
-    : AutofillAiManager(client, strike_database) {}
+MockAutofillAiManager::MockAutofillAiManager(AutofillClient* client)
+    : AutofillAiManager(client) {}
 
 MockAutofillAiManager::~MockAutofillAiManager() = default;
 

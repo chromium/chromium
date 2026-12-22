@@ -176,8 +176,7 @@ ChromeAutofillClientIOS::ChromeAutofillClientIOS(
     infobar_manager_observation_.Observe(infobar_manager_);
   }
   if (base::FeatureList::IsEnabled(features::kAutofillAiWithDataSchema)) {
-    autofill_ai_manager_ = std::make_unique<AutofillAiManager>(
-        this, StrikeDatabaseFactory::GetForProfile(profile));
+    autofill_ai_manager_ = std::make_unique<AutofillAiManager>(this);
   }
   // TODO(crbug.com/449708427): Remove once `AccountInfo` supports full_name on
   // IOS.

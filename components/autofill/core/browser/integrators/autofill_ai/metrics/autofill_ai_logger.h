@@ -64,14 +64,6 @@ class AutofillAiLogger {
                       const EntityInstance& entity_filled,
                       ukm::SourceId ukm_source_id);
 
-  void OnImportPromptResult(
-      const FormData& form,
-      AutofillClient::AutofillAiImportPromptType prompt_type,
-      EntityType entity_type,
-      EntityInstance::RecordType record_type,
-      AutofillClient::AutofillAiBubbleResult result,
-      ukm::SourceId ukm_source_id);
-
   // Function that records the contents of `form_states` for `form` into
   // appropriate metrics. `submission_state` denotes whether the form was
   // submitted or abandoned. Also logs form-related UKM metrics.

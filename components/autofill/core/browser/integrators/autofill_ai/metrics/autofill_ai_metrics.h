@@ -14,10 +14,12 @@
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 
 namespace autofill {
 
 class EntityType;
+class FormData;
 
 // Funnel events for fetching and displaying the Google Wallet public pass
 // legal disclosure notice during the save prompt.
@@ -138,6 +140,16 @@ void LogPromptSuppressionMetrics(
     AutofillClient::AutofillAiImportPromptType prompt_type,
     EntityType entity_type,
     AutofillAiPromptSuppressionCause cause);
+
+// Logs UMA, UKM, and MQLS metrics for the outcome of an entity import prompt.
+void LogImportPromptResult(
+    AutofillClient& client,
+    const FormData& form,
+    AutofillClient::AutofillAiImportPromptType prompt_type,
+    EntityType entity_type,
+    EntityInstance::RecordType record_type,
+    AutofillClient::AutofillAiBubbleResult result,
+    ukm::SourceId ukm_source_id);
 
 }  // namespace autofill
 

@@ -37,7 +37,8 @@ class AutofillAiUkmLogger {
                      bool suggestion_filled,
                      bool edited_autofilled_field,
                      bool opt_in_status);
-  void LogImportPromptResult(
+  static void LogImportPromptResult(
+      AutofillClient& client,
       const FormData& form,
       AutofillClient::AutofillAiImportPromptType prompt_type,
       EntityType entity_type,
@@ -65,7 +66,7 @@ class AutofillAiUkmLogger {
                      EventType event_type);
 
  private:
-  bool CanLogUkm(ukm::SourceId ukm_source_id) const;
+  static bool CanLogUkm(AutofillClient& client, ukm::SourceId ukm_source_id);
 
   // Stores the number of FieldEvent's that were logged for each processed form.
   std::map<FormGlobalId, size_t> field_event_count_per_form_;

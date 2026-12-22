@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_FORM_IMPORT_FORM_DATA_IMPORTER_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_FORM_IMPORT_FORM_DATA_IMPORTER_H_
 
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -26,14 +27,15 @@ class HistoryService;
 
 namespace autofill {
 
+class AutofillAiFormDataImporter;
 class AutofillClient;
 class PaymentsDataManager;
 class SourceId;
 
-// Manages logic for importing address profiles and payment methods from web
-// forms into the user's Autofill data via the `AddressDataManager` and
-// `PaymentsDataManager`, and coordinates post-submission import prompts with
-// `AutofillAiManager`. Owned by `AutofillClient` implementations.
+// Manages logic for importing address profiles, payment methods, and Autofill
+// AI entities from web forms into the user's Autofill data via
+// `AddressDataManager`, `PaymentsDataManager`, and `EntityDataManager`. Owned
+// by `AutofillClient` implementations.
 class FormDataImporter : public history::HistoryServiceObserver {
  public:
   // The parameters should outlive the FormDataImporter.
@@ -51,7 +53,11 @@ class FormDataImporter : public history::HistoryServiceObserver {
   // profiles. If a new credit card was detected and
   // `payment_methods_autofill_enabled` is set to `true`, also begins the
   // process to offer local or upload credit card save.
-  void ImportAndProcessFormData(const FormStructure& submitted_form,
+  //
+  // Returns true if a UI prompt was initiated (potentially shown) for this
+  // submission, e.g., a save/update/migration prompt or the Payments Wallet
+  // reminder notice (not Autofill AI's separate Wallet reminder notice).
+  bool ImportAndProcessFormData(const FormStructure& submitted_form,
                                 bool profile_autofill_enabled,
                                 bool payment_methods_autofill_enabled,
                                 ukm::SourceId ukm_source_id);
@@ -68,6 +74,9 @@ class FormDataImporter : public history::HistoryServiceObserver {
 
   // Gets the AddressFormDataImporter owned by `this`.
   AddressFormDataImporter& GetAddressFormDataImporter();
+
+  // Gets the AutofillAiFormDataImporter owned by `this`.
+  AutofillAiFormDataImporter& GetAutofillAiFormDataImporter();
 
   // Gets the payments::PaymentsFormDataImporter owned by `this`.
   payments::PaymentsFormDataImporter& GetPaymentsFormDataImporter();
@@ -116,6 +125,11 @@ class FormDataImporter : public history::HistoryServiceObserver {
 
   // FormDataImporter to handle address-related functionality.
   AddressFormDataImporter address_form_data_importer_;
+
+  // FormDataImporter to handle Autofill AI entity import functionality. Stored
+  // in a `std::unique_ptr` so tests can inject a mock via
+  // `FormDataImporterTestApi`.
+  std::unique_ptr<AutofillAiFormDataImporter> autofill_ai_form_data_importer_;
 
   // FormDataImporter to handle payments-related functionality.
   payments::PaymentsFormDataImporter payments_form_data_importer_;

@@ -5,9 +5,6 @@
 #ifndef COMPONENTS_AUTOFILL_CORE_BROWSER_INTEGRATORS_AUTOFILL_AI_AUTOFILL_AI_MANAGER_H_
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_INTEGRATORS_AUTOFILL_AI_AUTOFILL_AI_MANAGER_H_
 
-#include <stddef.h>
-
-#include <memory>
 #include <optional>
 #include <vector>
 
@@ -16,31 +13,19 @@
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
-#include "base/types/expected.h"
-#include "components/autofill/core/browser/data_model/autofill_ai/entity_instance.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
-#include "components/autofill/core/browser/foundations/autofill_client.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/browser/foundations/scoped_autofill_managers_observation.h"
-#include "components/autofill/core/browser/integrators/autofill_ai/autofill_ai_wallet_util.h"
 #include "components/autofill/core/browser/integrators/autofill_ai/metrics/autofill_ai_logger.h"
 #include "components/autofill/core/browser/network/autofill_ai/autofill_ai_personal_context_access_manager.h"
-#include "components/autofill/core/browser/network/autofill_ai/wallet_pass_access_manager.h"
-#include "components/autofill/core/browser/payments/wallet_reminder_notice_manager.h"
-#include "components/autofill/core/browser/strike_databases/autofill_ai/autofill_ai_save_strike_database_by_attribute.h"
-#include "components/autofill/core/browser/strike_databases/autofill_ai/autofill_ai_save_strike_database_by_host.h"
-#include "components/autofill/core/browser/strike_databases/autofill_ai/autofill_ai_update_strike_database.h"
 #include "components/autofill/core/browser/studies/hats_surveys_util.h"
 #include "components/autofill/core/browser/ui/autofill_suggestion_delegate.h"
-#include "components/autofill/core/common/dense_set.h"
-#include "components/autofill/core/common/form_data.h"
 #include "components/autofill/core/common/unique_ids.h"
-#include "components/strike_database/strike_database_base.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
-#include "url/gurl.h"
 
 namespace autofill {
 
+class AutofillClient;
 class AutofillField;
 class EntityInstance;
 class FormFieldData;
@@ -56,8 +41,7 @@ class AutofillAiManager
   using UpdateSuggestionsCallback =
       base::RepeatingCallback<void(std::vector<Suggestion>)>;
 
-  AutofillAiManager(AutofillClient* client,
-                    strike_database::StrikeDatabaseBase* strike_database);
+  explicit AutofillAiManager(AutofillClient* client);
   AutofillAiManager(const AutofillAiManager&) = delete;
   AutofillAiManager& operator=(const AutofillAiManager&) = delete;
   ~AutofillAiManager() override;
@@ -67,18 +51,9 @@ class AutofillAiManager
       const FormStructure& form,
       const FormFieldData& trigger_field);
 
-  // Records submission metrics for `form`. If `allow_prompt` is true and
-  // Autofill AI is interested in `form`, attempts to display an import
-  // (save/update/migration) bubble. If `allow_prompt` is false, eligible
-  // candidates are still evaluated to record prompt suppression metrics
-  // (`Autofill.Ai.PromptSuppression.*` and
-  // `Autofill.Ai.PromptSuppressionWithCause.*`) as suppressed without
-  // displaying any bubble or fetching Wallet upsert details. Returns true if
-  // displaying an import bubble was initiated (either synchronously or
-  // asynchronously after fetching Wallet upsert details).
-  virtual bool OnFormSubmitted(const FormStructure& form,
-                               ukm::SourceId ukm_source_id,
-                               bool allow_prompt);
+  // Records submission metrics for `form`.
+  virtual void OnFormSubmitted(const FormStructure& form,
+                               ukm::SourceId ukm_source_id);
 
   // Displays a `kWalletPass` Wallet reminder notice if the last accepted
   // suggestion on `form` was for an eligible saved Wallet pass. Returns true if
@@ -136,148 +111,6 @@ class AutofillAiManager
  private:
   friend class AutofillAiManagerTestApi;
 
-  // Strike database related methods:
-  void AddOrClearImportPromptStrikes(
-      AutofillClient::AutofillAiImportPromptType prompt_type,
-      AutofillClient::AutofillAiBubbleResult result,
-      const GURL& url,
-      const EntityInstance& entity);
-  void AddStrikeForSaveAttempt(const GURL& url, const EntityInstance& entity);
-  void AddStrikeForUpdateAttempt(const EntityInstance::EntityId& entity_uuid);
-  void ClearStrikesForSave(const GURL& url, const EntityInstance& entity);
-  void ClearStrikesForUpdate(const EntityInstance::EntityId& entity_uuid);
-  bool IsSaveBlockedByStrikeDatabase(const GURL& url,
-                                     const EntityInstance& entity) const;
-  bool IsUpdateBlockedByStrikeDatabase(
-      const EntityInstance::EntityId& entity_uuid) const;
-
-  struct EntityImportPromptCandidate {
-    EntityImportPromptCandidate() = delete;
-    EntityImportPromptCandidate(
-        AutofillClient::AutofillAiImportPromptType prompt_type,
-        const EntityInstance& candidate_entity);
-    EntityImportPromptCandidate(const EntityImportPromptCandidate&);
-    EntityImportPromptCandidate(EntityImportPromptCandidate&&);
-    EntityImportPromptCandidate& operator=(const EntityImportPromptCandidate&);
-    EntityImportPromptCandidate& operator=(EntityImportPromptCandidate&&);
-    ~EntityImportPromptCandidate();
-
-    // The type of prompt that this candidate is meant for.
-    AutofillClient::AutofillAiImportPromptType prompt_type;
-    // The entity that the user would get if they accept the possibly shown
-    // save/update/migrate prompt.
-    EntityInstance candidate_entity;
-  };
-
-  // Given `form` that is observed at submission, returns candidates for showing
-  // either save or update prompts. The function returns a map keyed by the type
-  // of prompt to be shown and where the value is a list of candidates that
-  // qualifies for showing a prompt of the corresponding type. The candidates
-  // are ordered in decreasing priority of the corresponding prompt being shown.
-  std::vector<EntityImportPromptCandidate> GetEntityPromptCandidates(
-      const FormStructure& form);
-
-  // Finds the entities for which AutofillAi should offer a save prompt.
-  // - `observed_entities` are the EntityInstances that were extracted from
-  //   `form` at form submission.
-  // - `saved_entities` are the EntityInstance's already stored for the user.
-  // - For each pair (observed_entity[i], saved_entity[j]),
-  //   `entity_mergeabilities[i][j]` contains the `EntityMergeability`
-  //   information for that pair if the two entities share the same
-  //   `EntityType`, and std::nullopt otherwise.
-  std::vector<EntityImportPromptCandidate> GetSavePromptCandidates(
-      base::span<const EntityInstance> observed_entities,
-      base::span<const EntityInstance> saved_entities,
-      const FormStructure& form,
-      const std::vector<
-          std::vector<std::optional<EntityInstance::EntityMergeability>>>&
-          entities_mergeabilities) const;
-
-  // Finds the entities for which AutofillAi should offer an update prompt. An
-  // update candidate consists of the new entity that would be stored after
-  // update, as well as the ID of the old entity to be updated.
-  // - `observed_entities` are the EntityInstances extracted at form submission.
-  // - `saved_entities` are the EntityInstances already stored for the user.
-  // - For each pair (observed_entity[i], saved_entity[j]),
-  //   `entity_mergeabilities[i][j]` contains the `EntityMergeability`
-  //   information for that pair if the two entities share the same
-  //   `EntityType`, and std::nullopt otherwise.
-  std::vector<EntityImportPromptCandidate> GetUpdatePromptCandidates(
-      base::span<const EntityInstance> observed_entities,
-      base::span<const EntityInstance> saved_entities,
-      const std::vector<
-          std::vector<std::optional<EntityInstance::EntityMergeability>>>&
-          entities_mergeabilities) const;
-
-  // Finds the entities for which AutofillAi should offer a migration prompt.
-  // A migration candidate consists of the new entity that would be stored after
-  // migration, as well as the ID of the old entity to be migrated.
-  // - `observed_entities` are the EntityInstances extracted at form submission.
-  // - `saved_entities` are the EntityInstance's already stored for the user.
-  std::vector<EntityImportPromptCandidate> GetMigratePromptCandidates(
-      base::span<const EntityInstance> observed_entities,
-      base::span<const EntityInstance> saved_entities,
-      const FormStructure& form) const;
-
-  // Evaluates import candidates for `form` and records prompt suppression
-  // metrics (`Autofill.Ai.PromptSuppression.*` and
-  // `Autofill.Ai.PromptSuppressionWithCause.*`). If `allow_prompt` is true and
-  // Autofill AI is interested in `form`, attempts to display an import bubble.
-  // Returns true if displaying an import bubble was initiated (either
-  // synchronously or asynchronously after fetching Wallet upsert details).
-  bool MaybeImportForm(const FormStructure& form,
-                       ukm::SourceId ukm_source_id,
-                       bool allow_prompt);
-
-  // Handles the logic that needs to run when an import prompt is closed.
-  void HandlePromptResult(
-      const FormData& form,
-      EntityInstance entity,
-      ukm::SourceId ukm_source_id,
-      AutofillClient::AutofillAiImportPromptType prompt_type,
-      AutofillClient::AutofillAiBubbleResult result,
-      std::optional<EntityInstance> edited_entity,
-      const AutofillClient::EntityImportUIContext& ui_context,
-      std::optional<std::string> legal_message_token);
-
-  // Handles the response of `GetDetailsForUpsertPass`. If the request
-  // succeeded, `ShowEntityImportBubble` is called with the retrieved legal
-  // disclosure details and `legal_message_token`. If the request failed, the
-  // entity falls back to a local save (`EntityInstance::RecordType::kLocal`)
-  // and `ShowEntityImportBubble` is called without details.
-  void OnGetDetailsForUpsertPassResponse(
-      const FormData& form,
-      ukm::SourceId ukm_source_id,
-      AutofillClient::AutofillAiImportPromptType prompt_type,
-      EntityInstance new_entity,
-      std::optional<EntityInstance> old_entity,
-      bool is_save_synchronous,
-      base::expected<WalletPassAccessManager::GetDetailsForUpsertPassResponse,
-                     wallet::WalletHttpClient::WalletRequestError> response);
-
-  // Displays the entity import bubble on `client_`. If `public_passes_notice`
-  // is present, its legal disclosure messages will be shown in the prompt.
-  // `legal_message_token` is forwarded to `HandlePromptResult` upon acceptance.
-  void ShowEntityImportBubble(
-      const FormData& form,
-      ukm::SourceId ukm_source_id,
-      AutofillClient::AutofillAiImportPromptType prompt_type,
-      EntityInstance new_entity,
-      std::optional<EntityInstance> old_entity,
-      bool is_save_synchronous,
-      LegalMessageLines public_passes_notice,
-      std::optional<std::string> legal_message_token);
-
-  // Handles the fallback UI and storage logic when a Wallet save is
-  // accepted but the user is no longer eligible. This can happen if eligibility
-  // changes between the time the prompt is shown and when the user accepts it
-  // (e.g., if the user disables Payments Sync in another window).
-  void HandleIneligibleWalletFallback(
-      AutofillClient::AutofillAiImportPromptType prompt_type,
-      EntityInstance entity);
-
-  LogManager* GetCurrentLogManager();
-
   void GenerateAndUpdateSuggestions(FormGlobalId form_id,
                                     FieldGlobalId field_id,
                                     UpdateSuggestionsCallback callback);
@@ -294,18 +127,6 @@ class AutofillAiManager
 
   // Logger that records various Autofill AI metrics.
   AutofillAiLogger logger_{&*client_};
-
-  // A strike database for save prompts keyed by (entity_type_name, host).
-  std::unique_ptr<AutofillAiSaveStrikeDatabaseByHost> save_strike_db_by_host_;
-
-  // A strike database for save prompts keyed by (entity_type_name,
-  // attribute_type_name_1, attribute_value_1, ...).
-  std::unique_ptr<AutofillAiSaveStrikeDatabaseByAttribute>
-      save_strike_db_by_attribute_;
-
-  // A strike database for update prompts keyed by the guid of the entity that
-  // is to be updated.
-  std::unique_ptr<AutofillAiUpdateStrikeDatabase> update_strike_db_;
 
   RecentUserAutofillAiInteractionsForHats
       user_suggestion_interactions_per_form_;

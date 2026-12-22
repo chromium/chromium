@@ -21,7 +21,9 @@
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_client.h"
+#include "components/autofill/core/browser/integrators/autofill_ai/metrics/autofill_ai_ukm_logger.h"
 #include "components/autofill/core/common/dense_set.h"
+#include "services/metrics/public/cpp/ukm_source_id.h"
 
 namespace autofill {
 namespace {
@@ -284,6 +286,35 @@ void LogPromptSuppressionMetrics(
       base::StrCat({"Autofill.Ai.PromptSuppressionWithCause.", prompt_str,
                     ".AllEntities"}),
       cause);
+}
+
+void LogImportPromptResult(
+    AutofillClient& client,
+    const FormData& form,
+    AutofillClient::AutofillAiImportPromptType prompt_type,
+    EntityType entity_type,
+    EntityInstance::RecordType record_type,
+    AutofillClient::AutofillAiBubbleResult result,
+    ukm::SourceId ukm_source_id) {
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Autofill.Ai.",
+                    EntityPromptTypeToMetricsString(prompt_type), ".",
+                    EntityTypeToMetricsString(entity_type), ".",
+                    EntityRecordTypeToMetricsString(record_type)}),
+      result);
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Autofill.Ai.",
+                    EntityPromptTypeToMetricsString(prompt_type), ".",
+                    EntityTypeToMetricsString(entity_type)}),
+      result);
+  base::UmaHistogramEnumeration(
+      base::StrCat({"Autofill.Ai.",
+                    EntityPromptTypeToMetricsString(prompt_type),
+                    ".AllEntities"}),
+      result);
+  AutofillAiUkmLogger::LogImportPromptResult(client, form, prompt_type,
+                                             entity_type, record_type, result,
+                                             ukm_source_id);
 }
 
 }  // namespace autofill

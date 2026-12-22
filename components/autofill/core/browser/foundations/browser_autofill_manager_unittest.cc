@@ -71,6 +71,7 @@
 #include "components/autofill/core/browser/data_quality/validation.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/filling/filling_product.h"
+#include "components/autofill/core/browser/form_import/autofill_ai/mock_autofill_ai_form_data_importer.h"
 #include "components/autofill/core/browser/form_import/form_data_importer_test_api.h"
 #include "components/autofill/core/browser/form_import/payments/payments_form_data_importer.h"
 #include "components/autofill/core/browser/form_import/payments/payments_form_data_importer_test_api.h"
@@ -6245,9 +6246,7 @@ class BrowserAutofillManagerTest_AutofillAi
     autofill_client().SetUpPrefsAndIdentityForAutofillAi();
     autofill_client().set_personal_context_access_manager(&pcontext_manager_);
 
-    ai_manager_ =
-        std::make_unique<AutofillAiManager>(&autofill_client(),
-                                            /*strike_database=*/nullptr);
+    ai_manager_ = std::make_unique<AutofillAiManager>(&autofill_client());
     ON_CALL(autofill_client(), GetAutofillAiManager)
         .WillByDefault(Return(ai_manager_.get()));
   }
@@ -6397,11 +6396,14 @@ class BrowserAutofillManagerTest_MockAutofillAi
     webdata_helper_.WaitUntilIdle();
     autofill_client().SetUpPrefsAndIdentityForAutofillAi();
 
-    mock_ai_manager_ = std::make_unique<NiceMock<MockAutofillAiManager>>(
-        &autofill_client(),
-        /*strike_database=*/nullptr);
+    mock_ai_manager_ =
+        std::make_unique<NiceMock<MockAutofillAiManager>>(&autofill_client());
     ON_CALL(autofill_client(), GetAutofillAiManager)
         .WillByDefault(Return(mock_ai_manager_.get()));
+    test_api(*autofill_client().GetFormDataImporter())
+        .set_autofill_ai_form_data_importer(
+            std::make_unique<NiceMock<MockAutofillAiFormDataImporter>>(
+                &autofill_client()));
 
     GenerateNewPassportForm(/*autocomplete_unrecognized=*/false);
   }
@@ -6479,6 +6481,12 @@ class BrowserAutofillManagerTest_MockAutofillAi
   }
 
   MockAutofillAiManager& mock_ai_manager() { return *mock_ai_manager_.get(); }
+  MockAutofillAiFormDataImporter& mock_ai_importer() {
+    return *static_cast<MockAutofillAiFormDataImporter*>(
+        &autofill_client()
+             .GetFormDataImporter()
+             ->GetAutofillAiFormDataImporter());
+  }
   AutofillWebDataServiceTestHelper& webdata_helper() { return webdata_helper_; }
 
  private:
@@ -6609,7 +6617,8 @@ TEST_P(BrowserAutofillManagerTest_MockAutofillAi_ImportPriority,
   // prediction improvements.
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
-  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _, /*allow_prompt=*/true))
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _));
+  EXPECT_CALL(mock_ai_importer(), MaybeImportForm(_, _, /*allow_prompt=*/true))
       .WillOnce(Return(true));
   EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
   FormSubmitted(response_data);
@@ -6635,7 +6644,8 @@ TEST_P(BrowserAutofillManagerTest_MockAutofillAi_ImportPriority,
   // that the profile is imported again.
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
-  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _, /*allow_prompt=*/true))
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _));
+  EXPECT_CALL(mock_ai_importer(), MaybeImportForm(_, _, /*allow_prompt=*/true))
       .WillOnce(Return(false));
   if (prioritize_payments_over_autofill_ai()) {
     // With the flag on, the address prompt suppresses Autofill AI's Wallet
@@ -6651,7 +6661,24 @@ TEST_P(BrowserAutofillManagerTest_MockAutofillAi_ImportPriority,
   EXPECT_FALSE(adm.GetProfiles().empty());
 }
 
-// Tests that an Autofill profile is not imported when `OnFormSubmitted()`
+// Tests that when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled
+// and no save/update prompt or Payments Wallet reminder notice applies,
+// `AutofillAiManager::MaybeShowWalletReminderNotice()` is invoked.
+TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
+       NoSavePrompts_ShowsAutofillAiWalletReminderNotice) {
+  base::test::ScopedFeatureList feature_list{
+      features::kAutofillPrioritizePaymentsSaveOverAutofillAi};
+  FormsSeen({passport_form()});
+
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _));
+  EXPECT_CALL(mock_ai_importer(), MaybeImportForm(_, _, /*allow_prompt=*/true))
+      .WillOnce(Return(false));
+  EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice)
+      .WillOnce(Return(true));
+  FormSubmitted(passport_form());
+}
+
+// Tests that an Autofill profile is not imported when `MaybeImportForm()`
 // returns false but `MaybeShowWalletReminderNotice()` shows a Wallet reminder
 // notice.
 TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
@@ -6669,7 +6696,8 @@ TEST_F(BrowserAutofillManagerTest_MockAutofillAi,
 
   adm.ClearProfiles();
   ASSERT_TRUE(adm.GetProfiles().empty());
-  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _, /*allow_prompt=*/true))
+  EXPECT_CALL(mock_ai_manager(), OnFormSubmitted(_, _));
+  EXPECT_CALL(mock_ai_importer(), MaybeImportForm(_, _, /*allow_prompt=*/true))
       .WillOnce(Return(false));
   EXPECT_CALL(mock_ai_manager(), MaybeShowWalletReminderNotice)
       .WillOnce(Return(true));
