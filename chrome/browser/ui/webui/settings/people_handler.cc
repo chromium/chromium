@@ -24,7 +24,6 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/lifetime/application_lifetime.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
@@ -1180,17 +1179,9 @@ base::DictValue PeopleHandler::GetSyncStatusDictionary() const {
   auto* identity_manager = IdentityManagerFactory::GetForProfile(profile_);
   CHECK(identity_manager, base::NotFatalUntil::M162);
 
-  if (identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin)) {
-    CoreAccountInfo primary_account_info =
-        identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
-
-    // If there is no one logged in or if the profile name is empty then the
-    // domain name is empty. This happens in browser tests.
-    if (enterprise_util::UserAcceptedAccountManagement(profile_) &&
-        !primary_account_info.email.empty()) {
-      sync_status.Set("domain",
-                      gaia::ExtractDomainName(primary_account_info.email));
-    }
+  if (std::optional<std::string> domain =
+          settings_utils::GetManagedAccountDomain(profile_)) {
+    sync_status.Set("domain", std::move(*domain));
   }
 
   // This is intentionally not using GetSyncService(), in order to access more
@@ -1304,18 +1295,14 @@ void PeopleHandler::PushSyncPrefs() {
   args.Set("customPassphraseAllowed",
            sync_user_settings->IsCustomPassphraseAllowed());
 
-  // We call IsPassphraseRequired() here, instead of calling
-  // IsPassphraseRequiredForPreferredDataTypes(), because we want to show the
-  // passphrase UI even if no encrypted data types are enabled.
-  // IsInitialSyncFeatureSetupComplete()==false is special-cased to avoid that
-  // the user enters the custom passphrase before confirming they want to
-  // complete the sync setup flow.
-  args.Set("passphraseRequired",
-           sync_user_settings->IsPassphraseRequired() &&
-               sync_user_settings->IsInitialSyncFeatureSetupComplete());
+  args.Set(
+      "passphraseRequired",
+      settings_utils::IsSyncPassphraseRequiredForSettings(sync_user_settings));
 
-  // Same as above, we call IsTrustedVaultKeyRequired() here instead of.
-  // IsTrustedVaultKeyRequiredForPreferredDataTypes().
+  // Call IsTrustedVaultKeyRequired() instead of
+  // IsTrustedVaultKeyRequiredForPreferredDataTypes() so the UI shows even when
+  // no encrypted data types are enabled (matching
+  // IsSyncPassphraseRequiredForSettings()).
   args.Set("trustedVaultKeysRequired",
            sync_user_settings->IsTrustedVaultKeyRequired());
 
@@ -1404,14 +1391,8 @@ bool PeopleHandler::IsProfileAuthNeededOrHasErrors() {
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 base::DictValue PeopleHandler::GetChromeSigninUserChoiceInfo() {
-  signin::IdentityManager* identity_manager =
-      IdentityManagerFactory::GetForProfile(profile_);
-  // Gets the Chrome signed in account or the first signed in account in the
-  // cooke jar, refresh token should be available too.
-  AccountInfo account = signin::GetSingleAccountForPromos(
-      identity_manager,
-      AccountPreviewDataServiceFactory::GetForProfile(profile_),
-      g_browser_process->local_state());
+  AccountInfo account =
+      settings_utils::GetChromeSigninUserChoiceAccount(profile_);
 
   bool should_show_settings = !account.IsEmpty();
 

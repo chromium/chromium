@@ -512,15 +512,8 @@ SettingsUI::SettingsUI(content::WebUI* web_ui)
   html_source->AddBoolean(
       "emailVerificationProtocolEnabled",
       base::FeatureList::IsEnabled(features::kEmailVerificationProtocol));
-  // The Gmail OTP filling opt-in is shared by Actor OTP filling and Autofill
-  // Gmail OTP suggestions. Show it when either feature is enabled so that the
-  // two features don't depend on each other for launch.
-  html_source->AddBoolean(
-      "autofillGmailOtpFillingEnabled",
-      base::FeatureList::IsEnabled(
-          features::kGlicActorAutofillOneTimePassword) ||
-          base::FeatureList::IsEnabled(
-              autofill::features::kAutofillShowGmailOtpSuggestions));
+  html_source->AddBoolean("autofillGmailOtpFillingEnabled",
+                          settings_utils::IsAutofillGmailOtpFillingEnabled());
 
   html_source->AddBoolean(
       "autofillEnableGradientGoogleLogos",

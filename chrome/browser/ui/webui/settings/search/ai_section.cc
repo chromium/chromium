@@ -352,8 +352,7 @@ void AiSection::UpdateGeminiDynamicItems(bool disallowed_by_admin) {
              IDS_SETTINGS_GLIC_CLOSED_CAPTIONING);
   }
   // Mirrors loadTimeData "showGlicShakeTrigger".
-  if (base::FeatureList::IsEnabled(features::kGlicShakeTrigger) &&
-      features::kGlicShakeTriggerShouldTrigger.Get()) {
+  if (settings_utils::ShouldShowGlicShakeTrigger()) {
     add_item(SettingId::kGeminiShakeTrigger,
              IDS_SETTINGS_GLIC_SHAKE_TRIGGER_TOGGLE);
   }

@@ -40,15 +40,12 @@
 #include "chromeos/constants/pref_names.h"
 #else
 #include "chrome/browser/browser_process.h"
-#include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/profiles/profile_manager.h"
-#include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_pref_names.h"
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-#include "chrome/browser/signin/account_preview_data_service_factory.h"
-#include "components/signin/core/browser/account_list_utils.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #endif
 
 #if BUILDFLAG(GOOGLE_CHROME_BRANDING)
@@ -229,7 +226,6 @@ SettingsSection::Page PeopleSection::GoogleServicesPage() {
 }
 
 struct PeopleSection::SignInSyncState {
-  raw_ptr<signin::IdentityManager> identity_manager = nullptr;
   signin::SignedInState signed_in_state = signin::SignedInState::kSignedOut;
   bool is_signed_in = false;
   bool is_syncing = false;
@@ -256,9 +252,10 @@ void PeopleSection::AddTrackedLink(Page& page,
 
 PeopleSection::SignInSyncState PeopleSection::ComputeSignInSyncState() const {
   SignInSyncState state;
-  state.identity_manager = IdentityManagerFactory::GetForProfile(profile_);
-  state.signed_in_state = state.identity_manager
-                              ? signin::GetSignedInState(state.identity_manager)
+  const signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile_);
+  state.signed_in_state = identity_manager
+                              ? signin::GetSignedInState(identity_manager)
                               : signin::SignedInState::kSignedOut;
   state.is_signed_in =
       state.signed_in_state == signin::SignedInState::kSignedIn;
@@ -367,12 +364,8 @@ void PeopleSection::RegisterAccountItems(const SignInSyncState& state) {
   AddTrackedItem(account, SettingId::kManageDeviceAccounts,
                  IDS_ACCOUNT_CHROMEOS_DEVICE_ACCOUNTS);
 #else
-  const bool has_domain =
-      enterprise_util::UserAcceptedAccountManagement(profile_) &&
-      !state.identity_manager
-           ->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin)
-           .email.empty();
-  if (state.status_action == SyncStatusActionType::kNoAction && !has_domain) {
+  if (state.status_action == SyncStatusActionType::kNoAction &&
+      !settings_utils::GetManagedAccountDomain(profile_)) {
     AddTrackedItem(account, SettingId::kSignOut, IDS_SETTINGS_SIGN_OUT,
                    IDS_SETTINGS_TAG_SIGN_OUT);
   }
@@ -486,8 +479,8 @@ void PeopleSection::RegisterSyncControlsItems(const SignInSyncState& state) {
     }
     const bool passphrase_required =
         sync_prefs_available &&
-        sync_service->GetUserSettings()->IsPassphraseRequired() &&
-        sync_service->GetUserSettings()->IsInitialSyncFeatureSetupComplete();
+        settings_utils::IsSyncPassphraseRequiredForSettings(
+            sync_service->GetUserSettings());
     if (!passphrase_required) {
       AddTrackedItem(account_or_sync, SettingId::kEncryptionOptions,
                      IDS_SETTINGS_ENCRYPTION_OPTIONS);
@@ -500,12 +493,7 @@ void PeopleSection::RegisterGoogleServicesItems(const SignInSyncState& state) {
   // `/syncSetup` (Non-personalized services) while syncing.
   Page google_services = GoogleServicesPage();
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
-  if (state.identity_manager &&
-      !signin::GetSingleAccountForPromos(
-           state.identity_manager,
-           AccountPreviewDataServiceFactory::GetForProfile(profile_),
-           g_browser_process->local_state())
-           .IsEmpty()) {
+  if (!settings_utils::GetChromeSigninUserChoiceAccount(profile_).IsEmpty()) {
     AddTrackedItem(google_services, SettingId::kChromeSigninUserChoice,
                    IDS_SETTINGS_SIGNIN_CHROME_SIGNIN_OPTIONS_TITLE);
   }

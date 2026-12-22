@@ -1387,10 +1387,8 @@ void AddGlicStrings(content::WebUIDataSource* html_source, Profile* profile) {
   html_source->AddBoolean(
       "showGlicExperimentalTriggering",
       GlicHandler::ShouldShowExperimentalTriggeringToggle(profile));
-  html_source->AddBoolean(
-      "showGlicShakeTrigger",
-      base::FeatureList::IsEnabled(features::kGlicShakeTrigger) &&
-          features::kGlicShakeTriggerShouldTrigger.Get());
+  html_source->AddBoolean("showGlicShakeTrigger",
+                          settings_utils::ShouldShowGlicShakeTrigger());
 }
 
 void AddHomeStrings(content::WebUIDataSource* html_source) {

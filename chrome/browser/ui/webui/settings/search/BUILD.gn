@@ -74,7 +74,6 @@ source_set("search") {
     "//components/prefs",
     "//components/regional_capabilities",
     "//components/search",
-    "//components/signin/core/browser",
     "//components/signin/public/base",
     "//components/spellcheck/browser",
     "//components/strings",
@@ -101,7 +100,6 @@ source_set("search") {
     deps += [
       "//chrome/browser:browser_features",
       "//chrome/browser:browser_process",
-      "//chrome/browser/enterprise",
       "//chrome/browser/net",
     ]
   }

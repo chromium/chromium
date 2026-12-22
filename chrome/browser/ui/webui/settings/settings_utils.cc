@@ -20,7 +20,9 @@
 #include "chrome/browser/dictation/dictation_keyed_service.h"
 #include "chrome/browser/dictation/features.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
+#include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/extensions/extension_tab_util.h"
+#include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/metrics/critical_user_journeys/features.h"
@@ -54,11 +56,13 @@
 #include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/strings/grit/components_strings.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
 #include "components/subscription_eligibility/subscription_eligibility_service.h"
 #include "components/sync/service/sync_service.h"
+#include "components/sync/service/sync_user_settings.h"
 #include "components/universal_optout/features.h"
 #include "components/universal_optout/prefs.h"
 #include "components/universal_optout/universal_optout_service.h"
@@ -88,6 +92,8 @@
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
+#include "chrome/browser/signin/account_preview_data_service_factory.h"
+#include "components/signin/core/browser/account_list_utils.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -281,6 +287,53 @@ SyncStatusLabels GetSyncStatusLabelsForPeopleSettings(Profile* profile) {
   return status_labels;
 }
 
+std::optional<std::string> GetManagedAccountDomain(Profile* profile) {
+  CHECK(profile);
+  const signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager ||
+      !identity_manager->HasPrimaryAccount(signin::ConsentLevel::kSignin) ||
+      !enterprise_util::UserAcceptedAccountManagement(profile)) {
+    return std::nullopt;
+  }
+  const CoreAccountInfo primary_account_info =
+      identity_manager->GetPrimaryAccountInfo(signin::ConsentLevel::kSignin);
+  std::string domain =
+      enterprise_util::GetDomainFromEmail(primary_account_info.email);
+  if (domain.empty()) {
+    return std::nullopt;
+  }
+  return domain;
+}
+
+bool IsSyncPassphraseRequiredForSettings(
+    const syncer::SyncUserSettings* sync_user_settings) {
+  CHECK(sync_user_settings);
+  // Use IsPassphraseRequired() rather than
+  // IsPassphraseRequiredForPreferredDataTypes() so the passphrase UI shows
+  // even when no encrypted data types are enabled. Special-case incomplete
+  // initial sync setup so the user isn't prompted before confirming setup.
+  return sync_user_settings->IsPassphraseRequired() &&
+         sync_user_settings->IsInitialSyncFeatureSetupComplete();
+}
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+AccountInfo GetChromeSigninUserChoiceAccount(Profile* profile) {
+  CHECK(profile);
+  signin::IdentityManager* identity_manager =
+      IdentityManagerFactory::GetForProfile(profile);
+  if (!identity_manager) {
+    return AccountInfo();
+  }
+  // Gets the Chrome signed-in account or the first signed-in account in the
+  // cookie jar (with an available refresh token).
+  return signin::GetSingleAccountForPromos(
+      identity_manager,
+      AccountPreviewDataServiceFactory::GetForProfile(profile),
+      g_browser_process->local_state());
+}
+#endif
+
 #if !BUILDFLAG(IS_CHROMEOS)
 bool IsProfileShortcutSettingVisible(const Profile* profile) {
   CHECK(profile);
@@ -435,12 +488,27 @@ bool ShouldShowGeminiInstructionsLink(Profile* profile) {
   return base::FeatureList::IsEnabled(features::kGlicGeminiInstructions);
 }
 
+bool ShouldShowGlicShakeTrigger() {
+  return base::FeatureList::IsEnabled(features::kGlicShakeTrigger) &&
+         features::kGlicShakeTriggerShouldTrigger.Get();
+}
+
 std::u16string GetGeicDeviceManagerDomain() {
   std::optional<std::string> device_manager = GetDeviceManagerIdentity();
   if (device_manager && !device_manager->empty()) {
     return base::UTF8ToUTF16(*device_manager);
   }
   return l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN);
+}
+
+bool IsAutofillGmailOtpFillingEnabled() {
+  // The Gmail OTP filling opt-in is shared by Actor OTP filling and Autofill
+  // Gmail OTP suggestions so the two features don't depend on each other for
+  // launch.
+  return base::FeatureList::IsEnabled(
+             features::kGlicActorAutofillOneTimePassword) ||
+         base::FeatureList::IsEnabled(
+             autofill::features::kAutofillShowGmailOtpSuggestions);
 }
 
 bool IsShoppingIntegrationEnabled() {

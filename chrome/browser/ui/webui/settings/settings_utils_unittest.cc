@@ -5,6 +5,7 @@
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 
 #include "base/command_line.h"
@@ -17,6 +18,7 @@
 #include "chrome/browser/autofill/personal_data_manager_factory.h"
 #include "chrome/browser/contextual_cueing/features.h"
 #include "chrome/browser/enterprise/browser_management/management_identity.h"
+#include "chrome/browser/enterprise/util/managed_browser_utils.h"
 #include "chrome/browser/glic/public/features.h"
 #include "chrome/browser/glic/public/glic_provider.h"
 #include "chrome/browser/glic/public/provider_features.h"
@@ -31,6 +33,7 @@
 #include "chrome/grit/branded_strings.h"
 #include "chrome/test/base/testing_browser_process.h"
 #include "chrome/test/base/testing_profile.h"
+#include "chrome/test/base/testing_profile_manager.h"
 #include "components/autofill/core/browser/data_manager/payments/test_payments_data_manager.h"
 #include "components/autofill/core/browser/data_manager/test_personal_data_manager.h"
 #include "components/autofill/core/browser/test_utils/autofill_test_util.h"
@@ -78,12 +81,12 @@
 #if !BUILDFLAG(IS_CHROMEOS)
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_shortcut_manager.h"
-#include "chrome/test/base/testing_profile_manager.h"
 #endif
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
+#include "components/signin/public/identity_manager/account_info.h"
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
@@ -563,6 +566,76 @@ TEST(SettingsUtilsTest, GetSyncStatusLabelsForPeopleSettings) {
             GetSyncStatusLabelsForPeopleSettings(profile.get()).action_type);
 }
 
+TEST(SettingsUtilsTest, GetManagedAccountDomain) {
+  content::BrowserTaskEnvironment task_environment;
+  TestingProfileManager profile_manager(TestingBrowserProcess::GetGlobal());
+  ASSERT_TRUE(profile_manager.SetUp());
+  TestingProfile* profile = profile_manager.CreateTestingProfile(
+      "p1", IdentityTestEnvironmentProfileAdaptor::
+                GetIdentityTestEnvironmentFactories());
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile);
+
+  // Signed out: no domain.
+  EXPECT_EQ(std::nullopt, GetManagedAccountDomain(profile));
+
+  // Signed in without accepting account management: no domain.
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  EXPECT_EQ(std::nullopt, GetManagedAccountDomain(profile));
+
+  // Accepting account management exposes the account's domain.
+  enterprise_util::SetUserAcceptedAccountManagement(profile, true);
+  EXPECT_EQ(std::optional<std::string>("example.com"),
+            GetManagedAccountDomain(profile));
+
+  enterprise_util::SetUserAcceptedAccountManagement(profile, false);
+  EXPECT_EQ(std::nullopt, GetManagedAccountDomain(profile));
+
+  // Off-the-record profiles have no IdentityManager.
+  Profile* otr_profile =
+      profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  EXPECT_EQ(std::nullopt, GetManagedAccountDomain(otr_profile));
+}
+
+TEST(SettingsUtilsTest, IsSyncPassphraseRequiredForSettings) {
+  syncer::TestSyncService sync_service;
+  syncer::TestSyncUserSettings* user_settings = sync_service.GetUserSettings();
+
+  EXPECT_FALSE(IsSyncPassphraseRequiredForSettings(user_settings));
+
+  // Passphrase required before initial sync setup completes stays false.
+  user_settings->SetPassphraseRequired();
+  user_settings->ClearInitialSyncFeatureSetupComplete();
+  EXPECT_FALSE(IsSyncPassphraseRequiredForSettings(user_settings));
+
+  // Once initial sync setup is complete, passphrase is required.
+  user_settings->SetInitialSyncFeatureSetupComplete();
+  EXPECT_TRUE(IsSyncPassphraseRequiredForSettings(user_settings));
+}
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+TEST(SettingsUtilsTest, GetChromeSigninUserChoiceAccount) {
+  content::BrowserTaskEnvironment task_environment;
+  std::unique_ptr<TestingProfile> profile =
+      IdentityTestEnvironmentProfileAdaptor::
+          CreateProfileForIdentityTestEnvironment();
+  IdentityTestEnvironmentProfileAdaptor identity_adaptor(profile.get());
+
+  EXPECT_TRUE(GetChromeSigninUserChoiceAccount(profile.get()).IsEmpty());
+
+  identity_adaptor.identity_test_env()->MakePrimaryAccountAvailable(
+      "user@example.com", signin::ConsentLevel::kSignin);
+  const AccountInfo account = GetChromeSigninUserChoiceAccount(profile.get());
+  EXPECT_FALSE(account.IsEmpty());
+  EXPECT_EQ("user@example.com", account.GetEmail());
+
+  // Off-the-record profiles have no IdentityManager.
+  Profile* otr_profile =
+      profile->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  EXPECT_TRUE(GetChromeSigninUserChoiceAccount(otr_profile).IsEmpty());
+}
+#endif
+
 #if !BUILDFLAG(IS_CHROMEOS)
 namespace {
 
@@ -882,6 +955,30 @@ TEST(SettingsUtilsTest,
   EXPECT_FALSE(ShouldShowGeminiInstructionsLink(&profile));
 }
 
+TEST(SettingsUtilsTest, ShouldShowGlicShakeTrigger) {
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(features::kGlicShakeTrigger);
+    EXPECT_FALSE(ShouldShowGlicShakeTrigger());
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{features::kGlicShakeTrigger,
+          {{features::kGlicShakeTriggerShouldTrigger.name, "false"}}}},
+        {});
+    EXPECT_FALSE(ShouldShowGlicShakeTrigger());
+  }
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeaturesAndParameters(
+        {{features::kGlicShakeTrigger,
+          {{features::kGlicShakeTriggerShouldTrigger.name, "true"}}}},
+        {});
+    EXPECT_TRUE(ShouldShowGlicShakeTrigger());
+  }
+}
+
 TEST(SettingsUtilsTest, GetGeicDeviceManagerDomain) {
   {
     ScopedDeviceManagerForTesting device_manager("example.com");
@@ -893,6 +990,27 @@ TEST(SettingsUtilsTest, GetGeicDeviceManagerDomain) {
         l10n_util::GetStringUTF16(IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN),
         GetGeicDeviceManagerDomain());
   }
+}
+
+TEST(SettingsUtilsTest, IsAutofillGmailOtpFillingDisabled) {
+  base::test::ScopedFeatureList feature_list(
+      {}, {features::kGlicActorAutofillOneTimePassword,
+           autofill::features::kAutofillShowGmailOtpSuggestions});
+  EXPECT_FALSE(IsAutofillGmailOtpFillingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsAutofillGmailOtpFillingEnabledWithActorFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {features::kGlicActorAutofillOneTimePassword},
+      {autofill::features::kAutofillShowGmailOtpSuggestions});
+  EXPECT_TRUE(IsAutofillGmailOtpFillingEnabled());
+}
+
+TEST(SettingsUtilsTest, IsAutofillGmailOtpFillingEnabledWithAutofillFeature) {
+  base::test::ScopedFeatureList feature_list(
+      {autofill::features::kAutofillShowGmailOtpSuggestions},
+      {features::kGlicActorAutofillOneTimePassword});
+  EXPECT_TRUE(IsAutofillGmailOtpFillingEnabled());
 }
 
 TEST(SettingsUtilsTest, IsShoppingIntegrationDisabled) {

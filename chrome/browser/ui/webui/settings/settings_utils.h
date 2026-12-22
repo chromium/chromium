@@ -5,14 +5,17 @@
 #ifndef CHROME_BROWSER_UI_WEBUI_SETTINGS_SETTINGS_UTILS_H_
 #define CHROME_BROWSER_UI_WEBUI_SETTINGS_SETTINGS_UTILS_H_
 
+#include <optional>
 #include <string>
 #include <string_view>
 
 #include "build/branding_buildflags.h"
 #include "build/build_config.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "third_party/blink/public/public_buildflags.h"
 #include "ui/base/interaction/element_tracker.h"
 
+class AccountInfo;
 class GURL;
 class PrefService;
 class Profile;
@@ -21,6 +24,10 @@ struct SyncStatusLabels;
 namespace content {
 class WebContents;
 class WebUI;
+}
+
+namespace syncer {
+class SyncUserSettings;
 }
 
 // Chrome settings utility methods.
@@ -110,6 +117,27 @@ bool ShouldShowSearchAggregatorSuggest(Profile* profile);
 // `kSignInNeedsUpdate` when the user has not consented to Sync.
 SyncStatusLabels GetSyncStatusLabelsForPeopleSettings(Profile* profile);
 
+// Returns the managed account's non-empty domain when `profile` (which must
+// not be null) has a signed-in primary account with a non-empty email and has
+// accepted account management, or std::nullopt otherwise (including when
+// `profile` has no `IdentityManager` or `g_browser_process->profile_manager()`
+// is absent).
+std::optional<std::string> GetManagedAccountDomain(Profile* profile);
+
+// Returns whether Settings treats a sync passphrase as required for
+// `sync_user_settings` (which must not be null). Requires initial sync setup
+// to be complete so the prompt does not appear before setup is confirmed.
+bool IsSyncPassphraseRequiredForSettings(
+    const syncer::SyncUserSettings* sync_user_settings);
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+// Returns the account for the "Chrome sign-in" user choice setting in
+// `profile` (which must not be null), or an empty `AccountInfo` when the
+// setting should be hidden or `profile` has no `IdentityManager`. Reads
+// `g_browser_process->local_state()`.
+AccountInfo GetChromeSigninUserChoiceAccount(Profile* profile);
+#endif
+
 #if !BUILDFLAG(IS_CHROMEOS)
 // Returns whether Settings shows the "Create desktop shortcut" toggle to
 // `profile`.
@@ -171,11 +199,17 @@ bool ShouldShowGeminiPersonalContextLink(Profile* profile);
 // Gemini subpage to `profile`, which must not be null.
 bool ShouldShowGeminiInstructionsLink(Profile* profile);
 
+// Returns whether Settings shows the Glic shake-trigger toggle.
+bool ShouldShowGlicShakeTrigger();
+
 // Returns the device manager domain used to format Gemini / Gemini Enterprise
 // provider-switcher strings, falling back to
 // `IDS_SETTINGS_GEIC_DEFAULT_MANAGEMENT_DOMAIN` when unmanaged or when the
 // manager identity is empty/unavailable.
 std::u16string GetGeicDeviceManagerDomain();
+
+// Returns whether Settings shows the Gmail OTP filling toggle.
+bool IsAutofillGmailOtpFillingEnabled();
 
 // Returns whether Settings shows the Shopping autofill subpage.
 bool IsShoppingIntegrationEnabled();

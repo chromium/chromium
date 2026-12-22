@@ -14,7 +14,6 @@
 #include "chrome/browser/ui/webui/settings/search/settings_search_registry.h"
 #include "chrome/browser/ui/webui/settings/search/settings_section.h"
 #include "chrome/browser/ui/webui/settings/settings_utils.h"
-#include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/grit/branded_strings.h"
 #include "chrome/grit/generated_resources.h"
@@ -147,10 +146,7 @@ void AutofillSection::RegisterSearchItems(Profile* profile) {
   // computeShowGmailOtpFillingToggle_() (`accountInfo_`) in
   // contact_info_page.ts, and AddressDataManager::GetPrimaryAccountInfo()
   // (`ConsentLevel::kSignin`).
-  if (base::FeatureList::IsEnabled(
-          features::kGlicActorAutofillOneTimePassword) ||
-      base::FeatureList::IsEnabled(
-          autofill::features::kAutofillShowGmailOtpSuggestions)) {
+  if (settings_utils::IsAutofillGmailOtpFillingEnabled()) {
     signin::IdentityManager* identity_manager =
         IdentityManagerFactory::GetForProfile(profile->GetOriginalProfile());
     CHECK(identity_manager);
