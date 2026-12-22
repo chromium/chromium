@@ -58,15 +58,13 @@ class MediaSessionAndroid final
       const std::optional<media_session::MediaPosition>& position) override;
 
   // MediaSession method wrappers.
-  void Resume(JNIEnv* env,
-              media_session::mojom::MediaSession::SuspendType suspend_type);
-  void Suspend(JNIEnv* env,
-               media_session::mojom::MediaSession::SuspendType suspend_type);
-  void Stop(JNIEnv* env);
-  void Seek(JNIEnv* env, const int64_t millis);
-  void SeekTo(JNIEnv* env, const int64_t millis);
-  void DidReceiveAction(JNIEnv* env, int32_t action);
-  void RequestSystemAudioFocus(JNIEnv* env);
+  void Resume(media_session::mojom::MediaSession::SuspendType suspend_type);
+  void Suspend(media_session::mojom::MediaSession::SuspendType suspend_type);
+  void Stop();
+  void Seek(const int64_t millis);
+  void SeekTo(const int64_t millis);
+  void DidReceiveAction(int32_t action);
+  void RequestSystemAudioFocus();
   void GetMediaImageBitmap(JNIEnv* env,
                            jni_zero::JavaRef<JMediaImage> j_media_image,
                            int minimum_size_px,

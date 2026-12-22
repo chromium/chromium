@@ -57,7 +57,7 @@ void StopChildProcess(base::ProcessHandle handle) {
   CHECK(CurrentlyOnProcessLauncherTaskRunner(), base::NotFatalUntil::M159);
   JNIEnv* env = AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M159);
-  Java_ChildProcessLauncherHelperImpl_stop(env, handle);
+  ChildProcessLauncherHelperImplJni::stop(env, handle);
 }
 
 }  // namespace
@@ -133,7 +133,7 @@ ChildProcessLauncherHelper::LaunchProcessOnLauncherThread(
   CHECK(env, base::NotFatalUntil::M159);
 
   // Create the Command line String[]
-  ScopedJavaLocalRef<jobjectArray> j_argv =
+  ScopedJavaLocalRef<JArray<jstring>> j_argv =
       ToJavaArrayOfStrings(env, command_line()->argv());
 
   size_t file_count = files_to_register->GetMappingSize();
@@ -159,13 +159,13 @@ ChildProcessLauncherHelper::LaunchProcessOnLauncherThread(
     auto_closes[i] = auto_close;
   }
 
-  ScopedJavaLocalRef<jobjectArray> j_file_infos =
-      Java_ChildProcessLauncherHelperImpl_makeFdInfos(
-          env, ids, fds, auto_closes, offsets, sizes);
+  ScopedJavaLocalRef<JArray<JIFileDescriptorInfo>> j_file_infos =
+      ChildProcessLauncherHelperImplJni::makeFdInfos(env, ids, fds, auto_closes,
+                                                     offsets, sizes);
   CHECK(j_file_infos.obj());
 
   AddRef();  // Balanced by OnChildProcessStarted.
-  java_peer_.Reset(Java_ChildProcessLauncherHelperImpl_createAndStart(
+  java_peer_.Reset(ChildProcessLauncherHelperImplJni::createAndStart(
       env, reinterpret_cast<intptr_t>(this), j_argv, j_file_infos,
       can_use_warm_up_connection, is_spare_renderer,
       is_for_outermost_main_frame));
@@ -194,8 +194,10 @@ ChildProcessTerminationInfo ChildProcessLauncherHelper::GetTerminationInfo(
     return info;
   }
 
-  Java_ChildProcessLauncherHelperImpl_getTerminationInfoAndStop(
-      AttachCurrentThread(), java_peer_, reinterpret_cast<intptr_t>(&info));
+  // `java_peer_` stays untyped in child_process_launcher_helper.h to avoid
+  // exposing content_jni_headers in //content/browser's public_deps.
+  java_peer_.As<JChildProcessLauncherHelperImpl>()->getTerminationInfoAndStop(
+      AttachCurrentThread(), reinterpret_cast<intptr_t>(&info));
 
   base::android::ApplicationState app_state =
       base::android::ApplicationStatusListener::GetState();
@@ -218,7 +220,6 @@ ChildProcessTerminationInfo ChildProcessLauncherHelper::GetTerminationInfo(
 }
 
 static void JNI_ChildProcessLauncherHelperImpl_SetTerminationInfo(
-    JNIEnv* env,
     int64_t termination_info_ptr,
     int32_t binding_state,
     bool killed_by_us,
@@ -235,8 +236,7 @@ static void JNI_ChildProcessLauncherHelperImpl_SetTerminationInfo(
   info->is_spare_renderer = is_spare_renderer;
 }
 
-static bool JNI_ChildProcessLauncherHelperImpl_ServiceGroupImportanceEnabled(
-    JNIEnv* env) {
+static bool JNI_ChildProcessLauncherHelperImpl_ServiceGroupImportanceEnabled() {
   // Not this is called on the launcher thread, not UI thread.
   //
   // Note that service grouping is mandatory for site isolation on pre-U devices
@@ -253,8 +253,7 @@ static bool JNI_ChildProcessLauncherHelperImpl_ServiceGroupImportanceEnabled(
           base::FeatureList::IsEnabled(kServiceGroupImportance));
 }
 
-static bool JNI_ChildProcessLauncherHelperImpl_IsSandboxedGpuProcessEnabled(
-    JNIEnv* env) {
+static bool JNI_ChildProcessLauncherHelperImpl_IsSandboxedGpuProcessEnabled() {
   return features::IsAndroidSandboxedGpuProcessEnabled();
 }
 
@@ -285,8 +284,8 @@ ChildProcessLauncherHelper::GetEffectiveChildBindingState() {
   JNIEnv* env = AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M159);
   return static_cast<base::android::ChildBindingState>(
-      Java_ChildProcessLauncherHelperImpl_getEffectiveChildBindingState(
-          env, java_peer_));
+      java_peer_.As<JChildProcessLauncherHelperImpl>()
+          ->getEffectiveChildBindingState(env));
 }
 
 bool ChildProcessLauncherHelper::HasIsolatedUid() const {
@@ -297,7 +296,7 @@ bool ChildProcessLauncherHelper::HasIsolatedUid() const {
   }
   JNIEnv* env = AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
-  return Java_ChildProcessLauncherHelperImpl_hasIsolatedUid(env, java_peer_);
+  return java_peer_.As<JChildProcessLauncherHelperImpl>()->hasIsolatedUid(env);
 }
 
 void ChildProcessLauncherHelper::DumpProcessStack() {
@@ -306,8 +305,8 @@ void ChildProcessLauncherHelper::DumpProcessStack() {
   }
   JNIEnv* env = AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M159);
-  return Java_ChildProcessLauncherHelperImpl_dumpProcessStack(
-      env, java_peer_, child_process_.Handle());
+  java_peer_.As<JChildProcessLauncherHelperImpl>()->dumpProcessStack(
+      env, child_process_.Handle());
 }
 
 void ChildProcessLauncherHelper::SetRenderProcessPriorityOnLauncherThread(
@@ -322,13 +321,12 @@ void ChildProcessLauncherHelper::SetRenderProcessPriorityOnLauncherThread(
       "pid", child_process_.Handle());
   JNIEnv* env = AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M159);
-  Java_ChildProcessLauncherHelperImpl_setPriority(
-      env, java_peer_, child_process_.Handle(), priority.visible,
-      priority.has_media_stream, priority.has_immersive_xr_session,
-      priority.has_foreground_service_worker, priority.frame_depth,
-      priority.intersects_viewport, priority.boost_for_pending_views,
-      priority.boost_for_loading, priority.is_spare_renderer,
-      static_cast<int32_t>(priority.importance));
+  java_peer_.As<JChildProcessLauncherHelperImpl>()->setPriority(
+      env, child_process_.Handle(), priority.visible, priority.has_media_stream,
+      priority.has_immersive_xr_session, priority.has_foreground_service_worker,
+      priority.frame_depth, priority.intersects_viewport,
+      priority.boost_for_pending_views, priority.boost_for_loading,
+      priority.is_spare_renderer, static_cast<int32_t>(priority.importance));
   base::UmaHistogramMicrosecondsTimes(
       "Android.ChildProcessBinding.SetPriorityLatency",
       base::TimeTicks::Now() - post_from_ui_thread_time);
@@ -337,8 +335,7 @@ void ChildProcessLauncherHelper::SetRenderProcessPriorityOnLauncherThread(
 // Called from ChildProcessLauncher.java when the ChildProcess was started.
 // |handle| is the processID of the child process as originated in Java, 0 if
 // the ChildProcess could not be created.
-void ChildProcessLauncherHelper::OnChildProcessStarted(JNIEnv*,
-                                                       int32_t handle) {
+void ChildProcessLauncherHelper::OnChildProcessStarted(int32_t handle) {
   CHECK(CurrentlyOnProcessLauncherTaskRunner(), base::NotFatalUntil::M159);
   scoped_refptr<ChildProcessLauncherHelper> ref(this);
   Release();  // Balances with LaunchProcessOnLauncherThread.

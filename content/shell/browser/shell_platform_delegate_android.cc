@@ -58,7 +58,7 @@ void ShellPlatformDelegate::CleanUp(Shell* shell) {
   RemoveShellView(shell_data.java_object);
 
   if (!shell_data.java_object.is_null())
-    Java_Shell_onNativeDestroyed(env, shell_data.java_object);
+    shell_data.java_object->onNativeDestroyed(env);
 
   shell_data_map_.erase(shell);
 }
@@ -68,8 +68,8 @@ void ShellPlatformDelegate::SetContents(Shell* shell) {
   DCHECK(shell_data_map_.contains(shell));
   ShellData& shell_data = shell_data_map_[shell];
 
-  Java_Shell_initFromNativeTabContents(
-      env, shell_data.java_object, shell->web_contents()->GetJavaWebContents());
+  shell_data.java_object->initFromNativeTabContents(
+      env, shell->web_contents()->GetJavaWebContents());
 }
 
 void ShellPlatformDelegate::ResizeWebContent(Shell* shell,
@@ -86,7 +86,7 @@ void ShellPlatformDelegate::EnableUIControl(Shell* shell,
 
   if (shell_data.java_object.is_null())
     return;
-  Java_Shell_enableUiControl(env, shell_data.java_object, control, is_enabled);
+  shell_data.java_object->enableUiControl(env, control, is_enabled);
 }
 
 void ShellPlatformDelegate::SetAddressBarURL(Shell* shell, const GURL& url) {
@@ -95,7 +95,7 @@ void ShellPlatformDelegate::SetAddressBarURL(Shell* shell, const GURL& url) {
   ShellData& shell_data = shell_data_map_[shell];
 
   ScopedJavaLocalRef<jstring> j_url = ConvertUTF8ToJavaString(env, url.spec());
-  Java_Shell_onUpdateUrl(env, shell_data.java_object, j_url);
+  shell_data.java_object->onUpdateUrl(env, j_url);
 }
 
 void ShellPlatformDelegate::SetIsLoading(Shell* shell, bool loading) {
@@ -103,7 +103,7 @@ void ShellPlatformDelegate::SetIsLoading(Shell* shell, bool loading) {
   DCHECK(shell_data_map_.contains(shell));
   ShellData& shell_data = shell_data_map_[shell];
 
-  Java_Shell_setIsLoading(env, shell_data.java_object, loading);
+  shell_data.java_object->setIsLoading(env, loading);
 }
 
 void ShellPlatformDelegate::SetTitle(Shell* shell,
@@ -124,8 +124,7 @@ void ShellPlatformDelegate::ToggleFullscreenModeForTab(
   DCHECK(shell_data_map_.contains(shell));
   ShellData& shell_data = shell_data_map_[shell];
 
-  Java_Shell_toggleFullscreenModeForTab(env, shell_data.java_object,
-                                        enter_fullscreen);
+  shell_data.java_object->toggleFullscreenModeForTab(env, enter_fullscreen);
 }
 
 bool ShellPlatformDelegate::IsFullscreenForTabOrPending(
@@ -135,7 +134,7 @@ bool ShellPlatformDelegate::IsFullscreenForTabOrPending(
   DCHECK(shell_data_map_.contains(shell));
   const ShellData& shell_data = shell_data_map_.find(shell)->second;
 
-  return Java_Shell_isFullscreenForTabOrPending(env, shell_data.java_object);
+  return shell_data.java_object->isFullscreenForTabOrPending(env);
 }
 
 void ShellPlatformDelegate::SetOverlayMode(Shell* shell,
@@ -144,8 +143,7 @@ void ShellPlatformDelegate::SetOverlayMode(Shell* shell,
   DCHECK(shell_data_map_.contains(shell));
   ShellData& shell_data = shell_data_map_[shell];
 
-  return Java_Shell_setOverlayMode(env, shell_data.java_object,
-                                   use_overlay_mode);
+  shell_data.java_object->setOverlayMode(env, use_overlay_mode);
 }
 
 void ShellPlatformDelegate::LoadProgressChanged(Shell* shell, double progress) {
@@ -153,11 +151,11 @@ void ShellPlatformDelegate::LoadProgressChanged(Shell* shell, double progress) {
   DCHECK(shell_data_map_.contains(shell));
   ShellData& shell_data = shell_data_map_[shell];
 
-  Java_Shell_onLoadProgressChanged(env, shell_data.java_object, progress);
+  shell_data.java_object->onLoadProgressChanged(env, progress);
 }
 
 // static
-static void JNI_Shell_CloseShell(JNIEnv* env, Shell* shellPtr) {
+static void JNI_Shell_CloseShell(Shell* shellPtr) {
   shellPtr->Close();
 }
 

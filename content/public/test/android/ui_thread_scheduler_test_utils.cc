@@ -11,7 +11,6 @@
 namespace content {
 
 static void JNI_UiThreadSchedulerTestUtils_PostBrowserMainLoopStartupTasks(
-    JNIEnv* env,
     bool enabled) {
   BrowserMainLoop::EnableStartupTasks(enabled);
 }

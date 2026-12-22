@@ -99,8 +99,7 @@ class CONTENT_EXPORT DesktopCapturerAndroid final
                             int32_t unchecked_crop_right,
                             int32_t unchecked_crop_bottom);
 
-  void OnI420FrameAvailable(JNIEnv* env,
-                            jni_zero::JavaRef<JRunnable> release_cb,
+  void OnI420FrameAvailable(jni_zero::JavaRef<JRunnable> release_cb,
                             int64_t timestamp_ns,
                             jni_zero::JavaRef<JByteBuffer> y_buf,
                             int32_t y_unchecked_pixel_stride,
@@ -116,7 +115,7 @@ class CONTENT_EXPORT DesktopCapturerAndroid final
                             int32_t unchecked_crop_right,
                             int32_t unchecked_crop_bottom);
 
-  void OnStop(JNIEnv* env);
+  void OnStop();
 
  private:
   // `PlaneInfo` stores all info needed to process buffers received from

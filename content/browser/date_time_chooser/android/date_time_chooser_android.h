@@ -24,10 +24,10 @@ class CONTENT_EXPORT DateTimeChooserAndroid : public DateTimeChooser {
   DateTimeChooserAndroid& operator=(const DateTimeChooserAndroid&) = delete;
 
   // Replaces the current value.
-  void ReplaceDateTime(JNIEnv* env, double value);
+  void ReplaceDateTime(double value);
 
   // Closes the dialog without propagating any changes.
-  void CancelDialog(JNIEnv* env);
+  void CancelDialog();
 
  protected:
   // DateTimeChooser:

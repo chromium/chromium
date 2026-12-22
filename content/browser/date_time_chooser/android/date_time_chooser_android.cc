@@ -72,9 +72,9 @@ void DateTimeChooserAndroid::OpenPlatformDialog(
 
   open_date_time_response_callback_ = std::move(callback);
 
-  ScopedJavaLocalRef<jobjectArray> suggestions_array;
+  ScopedJavaLocalRef<JArray<JDateTimeSuggestion>> suggestions_array;
   if (value->suggestions.size() > 0) {
-    suggestions_array = Java_DateTimeChooserAndroid_createSuggestionsArray(
+    suggestions_array = DateTimeChooserAndroidJni::createSuggestionsArray(
         env, value->suggestions.size());
     for (size_t i = 0; i < value->suggestions.size(); ++i) {
       const blink::mojom::DateTimeSuggestionPtr suggestion =
@@ -83,7 +83,7 @@ void DateTimeChooserAndroid::OpenPlatformDialog(
           env, SanitizeSuggestionString(suggestion->localized_value));
       ScopedJavaLocalRef<jstring> label = ConvertUTF16ToJavaString(
           env, SanitizeSuggestionString(suggestion->label));
-      Java_DateTimeChooserAndroid_setDateTimeSuggestionAt(
+      DateTimeChooserAndroidJni::setDateTimeSuggestionAt(
           env, suggestions_array, i, suggestion->value, localized_value, label);
     }
   }
@@ -92,12 +92,11 @@ void DateTimeChooserAndroid::OpenPlatformDialog(
 
   DismissAndDestroyJavaObject();
   if (native_window && !(native_window->GetJavaObject()).is_null()) {
-    j_date_time_chooser_.Reset(
-        Java_DateTimeChooserAndroid_createDateTimeChooser(
-            env, GetWebContents().GetJavaWebContents(),
-            native_window->GetJavaObject(), jni_zero::MakeRaw(this),
-            value->dialog_type, value->dialog_value, value->minimum,
-            value->maximum, value->step, suggestions_array));
+    j_date_time_chooser_.Reset(DateTimeChooserAndroidJni::createDateTimeChooser(
+        env, GetWebContents().GetJavaWebContents(),
+        native_window->GetJavaObject(), jni_zero::MakeRaw(this),
+        value->dialog_type, value->dialog_value, value->minimum, value->maximum,
+        value->step, suggestions_array));
   }
   if (j_date_time_chooser_.is_null()) {
     std::move(open_date_time_response_callback_).Run(true, value->dialog_value);
@@ -111,18 +110,18 @@ void DateTimeChooserAndroid::ClosePlatformDialog() {
 void DateTimeChooserAndroid::DismissAndDestroyJavaObject() {
   if (j_date_time_chooser_) {
     JNIEnv* env = AttachCurrentThread();
-    Java_DateTimeChooserAndroid_dismissAndDestroy(env, j_date_time_chooser_);
+    j_date_time_chooser_->dismissAndDestroy(env);
     j_date_time_chooser_.Reset();
   }
 }
 
-void DateTimeChooserAndroid::ReplaceDateTime(JNIEnv* env, double value) {
+void DateTimeChooserAndroid::ReplaceDateTime(double value) {
   std::move(open_date_time_response_callback_).Run(true, value);
   // The dialog is done, so don't keep holding on to its Activity.
   DismissAndDestroyJavaObject();
 }
 
-void DateTimeChooserAndroid::CancelDialog(JNIEnv* env) {
+void DateTimeChooserAndroid::CancelDialog() {
   std::move(open_date_time_response_callback_).Run(false, 0.0);
   DismissAndDestroyJavaObject();
 }

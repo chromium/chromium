@@ -31,10 +31,10 @@ bool ScreenOrientationDelegateAndroid::Lock(
     WebContents* web_contents,
     device::mojom::ScreenOrientationLockType lock_orientation) {
   jni_zero::ScopedJavaLocalRef<JScreenOrientationProviderImpl> java_instance =
-      Java_ScreenOrientationProviderImpl_getInstance(
+      ScreenOrientationProviderImplJni::getInstance(
           jni_zero::AttachCurrentThread());
-  Java_ScreenOrientationProviderImpl_lockOrientationForWebContents(
-      jni_zero::AttachCurrentThread(), java_instance,
+  java_instance->lockOrientationForWebContents(
+      jni_zero::AttachCurrentThread(),
       static_cast<WebContentsImpl*>(web_contents)->GetJavaWebContents(),
       static_cast<int8_t>(lock_orientation));
   return true;
@@ -58,18 +58,18 @@ bool ScreenOrientationDelegateAndroid::ScreenOrientationProviderSupported(
   // function, so reported error messages can differentiate between the device
   // never supporting orientation or currently not support orientation.
   jni_zero::ScopedJavaLocalRef<JScreenOrientationProviderImpl> java_instance =
-      Java_ScreenOrientationProviderImpl_getInstance(
+      ScreenOrientationProviderImplJni::getInstance(
           jni_zero::AttachCurrentThread());
-  return Java_ScreenOrientationProviderImpl_isOrientationLockEnabled(
-      jni_zero::AttachCurrentThread(), java_instance);
+  return java_instance->isOrientationLockEnabled(
+      jni_zero::AttachCurrentThread());
 }
 
 void ScreenOrientationDelegateAndroid::Unlock(WebContents* web_contents) {
   jni_zero::ScopedJavaLocalRef<JScreenOrientationProviderImpl> java_instance =
-      Java_ScreenOrientationProviderImpl_getInstance(
+      ScreenOrientationProviderImplJni::getInstance(
           jni_zero::AttachCurrentThread());
-  Java_ScreenOrientationProviderImpl_unlockOrientationForWebContents(
-      jni_zero::AttachCurrentThread(), java_instance,
+  java_instance->unlockOrientationForWebContents(
+      jni_zero::AttachCurrentThread(),
       static_cast<WebContentsImpl*>(web_contents)->GetJavaWebContents());
 }
 

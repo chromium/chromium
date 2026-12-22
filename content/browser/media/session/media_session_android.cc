@@ -40,20 +40,19 @@ MediaSessionAndroid::MediaSessionAndroid(MediaSessionImpl* session)
   CHECK(media_session_, base::NotFatalUntil::M160);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  j_media_session_ = Java_MediaSessionImpl_create(env, jni_zero::MakeRaw(this));
+  j_media_session_ = MediaSessionImplJni::create(env, jni_zero::MakeRaw(this));
 
   session->AddObserver(observer_receiver_.BindNewPipeAndPassRemote());
 }
 
 MediaSessionAndroid::~MediaSessionAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MediaSessionImpl_mediaSessionDestroyed(env, j_media_session_);
+  j_media_session_->mediaSessionDestroyed(env);
 }
 
 // static
 static ScopedJavaLocalRef<JMediaSessionImpl>
 JNI_MediaSessionImpl_GetMediaSessionFromWebContents(
-    JNIEnv* env,
     JavaRef<JWebContents> j_contents_android) {
   WebContents* contents = WebContents::FromJavaWebContents(j_contents_android);
   if (!contents)
@@ -87,8 +86,8 @@ void MediaSessionAndroid::MediaSessionInfoChanged(
   is_controllable_ = session_info->is_controllable;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MediaSessionImpl_mediaSessionStateChanged(
-      env, j_local_session, session_info->is_controllable, is_paused);
+  j_local_session->mediaSessionStateChanged(env, session_info->is_controllable,
+                                            is_paused);
 }
 
 void MediaSessionAndroid::MediaSessionMetadataChanged(
@@ -102,8 +101,7 @@ void MediaSessionAndroid::MediaSessionMetadataChanged(
   ScopedJavaLocalRef<JMediaMetadata> j_metadata;
   if (metadata.has_value())
     j_metadata = metadata.value().CreateJavaObject(env);
-  Java_MediaSessionImpl_mediaSessionMetadataChanged(env, j_local_session,
-                                                    j_metadata);
+  j_local_session->mediaSessionMetadataChanged(env, j_metadata);
 }
 
 void MediaSessionAndroid::MediaSessionActionsChanged(
@@ -117,8 +115,8 @@ void MediaSessionAndroid::MediaSessionActionsChanged(
     actions_vec.push_back(static_cast<int>(action));
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MediaSessionImpl_mediaSessionActionsChanged(
-      env, j_local_session, base::android::ToJavaIntArray(env, actions_vec));
+  j_local_session->mediaSessionActionsChanged(
+      env, base::android::ToJavaIntArray(env, actions_vec));
 }
 
 void MediaSessionAndroid::MediaSessionImagesChanged(
@@ -135,9 +133,8 @@ void MediaSessionAndroid::MediaSessionImagesChanged(
   if (it == images.end())
     return;
 
-  Java_MediaSessionImpl_mediaSessionArtworkChanged(
-      env, j_local_session,
-      media_session::MediaImage::ToJavaArray(env, it->second));
+  j_local_session->mediaSessionArtworkChanged(
+      env, media_session::MediaImage::ToJavaArray(env, it->second));
 }
 
 void MediaSessionAndroid::MediaSessionPositionChanged(
@@ -149,52 +146,49 @@ void MediaSessionAndroid::MediaSessionPositionChanged(
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   if (position) {
-    Java_MediaSessionImpl_mediaSessionPositionChanged(
-        env, j_local_session, position->CreateJavaObject(env));
+    j_local_session->mediaSessionPositionChanged(
+        env, position->CreateJavaObject(env));
   } else {
-    Java_MediaSessionImpl_mediaSessionPositionChanged(env, j_local_session,
-                                                      nullptr);
+    j_local_session->mediaSessionPositionChanged(env, nullptr);
   }
 }
 
 void MediaSessionAndroid::Resume(
-    JNIEnv* env,
     media_session::mojom::MediaSession::SuspendType suspend_type) {
   CHECK(media_session_, base::NotFatalUntil::M160);
   media_session_->Resume(suspend_type);
 }
 
 void MediaSessionAndroid::Suspend(
-    JNIEnv* env,
     media_session::mojom::MediaSession::SuspendType suspend_type) {
   CHECK(media_session_, base::NotFatalUntil::M160);
   media_session_->Suspend(suspend_type);
 }
 
-void MediaSessionAndroid::Stop(JNIEnv* env) {
+void MediaSessionAndroid::Stop() {
   CHECK(media_session_, base::NotFatalUntil::M160);
   media_session_->Stop(MediaSession::SuspendType::kUI);
 }
 
-void MediaSessionAndroid::Seek(JNIEnv* env, const int64_t millis) {
+void MediaSessionAndroid::Seek(const int64_t millis) {
   CHECK(media_session_, base::NotFatalUntil::M160);
   DCHECK_NE(millis, 0)
       << "Attempted to seek by a missing number of milliseconds";
   media_session_->Seek(base::Milliseconds(millis));
 }
 
-void MediaSessionAndroid::SeekTo(JNIEnv* env, const int64_t millis) {
+void MediaSessionAndroid::SeekTo(const int64_t millis) {
   CHECK(media_session_, base::NotFatalUntil::M160);
   DCHECK_GE(millis, 0) << "Attempted to seek to a negative position";
   media_session_->SeekTo(base::Milliseconds(millis));
 }
 
-void MediaSessionAndroid::DidReceiveAction(JNIEnv* env, int action) {
+void MediaSessionAndroid::DidReceiveAction(int action) {
   media_session_->DidReceiveAction(
       static_cast<media_session::mojom::MediaSessionAction>(action));
 }
 
-void MediaSessionAndroid::RequestSystemAudioFocus(JNIEnv* env) {
+void MediaSessionAndroid::RequestSystemAudioFocus() {
   CHECK(media_session_, base::NotFatalUntil::M160);
   media_session_->RequestSystemAudioFocus(
       media_session::mojom::AudioFocusType::kGain);

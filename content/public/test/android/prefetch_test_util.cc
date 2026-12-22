@@ -16,7 +16,6 @@
 namespace content {
 
 static void JNI_PrefetchTestUtil_WaitUntilPrefetchResponseCompleted(
-    JNIEnv* env,
     const GURL& url,
     jni_zero::JavaRef<JRunnable> callback) {
   PrefetchContainer::SetPrefetchResponseCompletedCallbackForTesting(

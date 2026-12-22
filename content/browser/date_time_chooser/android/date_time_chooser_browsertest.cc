@@ -14,7 +14,6 @@
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/shell/browser/shell.h"
 #include "third_party/blink/public/mojom/choosers/date_time_chooser.mojom.h"
-#include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ime/mojom/ime_types.mojom.h"
 #include "url/gurl.h"
 
@@ -97,14 +96,13 @@ IN_PROC_BROWSER_TEST_F(DateTimeChooserBrowserTest, ReleaseDialogOnceDone) {
   mojo::Remote<blink::mojom::DateTimeChooser> date_time_chooser_remote;
   date_time_chooser->OnDateTimeChooserReceiver(
       date_time_chooser_remote.BindNewPipeAndPassReceiver());
-  JNIEnv* env = jni_zero::AttachCurrentThread();
 
   // Choosing a value releases the dialog, which holds on to the Activity.
   base::test::TestFuture<bool, double> replace_future;
   date_time_chooser->OpenDateTimeDialog(CreateDummyDateTimeDialogValue(),
                                         replace_future.GetCallback());
   EXPECT_TRUE(date_time_chooser->j_date_time_chooser_);
-  date_time_chooser->ReplaceDateTime(env, 1.0);
+  date_time_chooser->ReplaceDateTime(1.0);
   EXPECT_TRUE(replace_future.Get<0>());
   EXPECT_FALSE(date_time_chooser->j_date_time_chooser_);
 
@@ -113,7 +111,7 @@ IN_PROC_BROWSER_TEST_F(DateTimeChooserBrowserTest, ReleaseDialogOnceDone) {
   date_time_chooser->OpenDateTimeDialog(CreateDummyDateTimeDialogValue(),
                                         cancel_future.GetCallback());
   EXPECT_TRUE(date_time_chooser->j_date_time_chooser_);
-  date_time_chooser->CancelDialog(env);
+  date_time_chooser->CancelDialog();
   EXPECT_FALSE(cancel_future.Get<0>());
   EXPECT_FALSE(date_time_chooser->j_date_time_chooser_);
 }

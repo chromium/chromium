@@ -30,14 +30,14 @@ class DesktopCapturerAndroidJni : public DesktopCapturerAndroidJniInterface {
   jni_zero::ScopedJavaLocalRef<JScreenCapture> Create(
       JNIEnv* env,
       DesktopCapturerAndroid* native_ptr) override {
-    return Java_ScreenCapture_create(env, jni_zero::MakeRaw(native_ptr));
+    return ScreenCaptureJni::create(env, jni_zero::MakeRaw(native_ptr));
   }
   bool StartCapture(JNIEnv* env,
                     jni_zero::JavaRef<JScreenCapture> obj) override {
-    return Java_ScreenCapture_startCapture(env, obj);
+    return obj->startCapture(env);
   }
   void Destroy(JNIEnv* env, jni_zero::JavaRef<JScreenCapture> obj) override {
-    Java_ScreenCapture_destroy(env, obj);
+    obj->destroy(env);
   }
 };
 
@@ -199,7 +199,6 @@ void DesktopCapturerAndroid::OnRgbaFrameAvailable(
 }
 
 void DesktopCapturerAndroid::OnI420FrameAvailable(
-    JNIEnv* env,
     jni_zero::JavaRef<JRunnable> release_cb,
     int64_t timestamp_ns,
     jni_zero::JavaRef<JByteBuffer> y_buf,
@@ -219,7 +218,7 @@ void DesktopCapturerAndroid::OnI420FrameAvailable(
   NOTREACHED();
 }
 
-void DesktopCapturerAndroid::OnStop(JNIEnv* env) {
+void DesktopCapturerAndroid::OnStop() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   Shutdown();
 }

@@ -17,8 +17,7 @@ FromJniTrait<content::ChildProcessId, JChildProcessId>::Convert(
   if (!j_object) {
     return content::ChildProcessId();
   }
-  return content::ChildProcessId(
-      content::Java_ChildProcessId_getProcessIdForSerialization(env, j_object));
+  return content::ChildProcessId(j_object->getProcessIdForSerialization(env));
 }
 
 // static
@@ -31,7 +30,7 @@ ToJniTrait<JChildProcessId, content::ChildProcessId>::Convert(
   if (process_id) {
     value = process_id.value();
   }
-  return content::Java_ChildProcessId_Constructor(env, value);
+  return ChildProcessIdJni::New(env, value);
 }
 
 }  // namespace jni_zero

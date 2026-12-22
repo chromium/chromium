@@ -26,14 +26,14 @@ AudioFocusDelegateAndroid::AudioFocusDelegateAndroid(
 AudioFocusDelegateAndroid::~AudioFocusDelegateAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
-  Java_AudioFocusDelegate_tearDown(env, j_media_session_delegate_);
+  j_media_session_delegate_->tearDown(env);
 }
 
 void AudioFocusDelegateAndroid::Initialize() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
   j_media_session_delegate_.Reset(
-      Java_AudioFocusDelegate_create(env, jni_zero::MakeRaw(this)));
+      AudioFocusDelegateJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 AudioFocusDelegate::AudioFocusResult
@@ -55,10 +55,9 @@ AudioFocusDelegateAndroid::RequestAudioFocus(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
-  bool success = Java_AudioFocusDelegate_requestAudioFocus(
-      env, j_media_session_delegate_,
-      audio_focus_type ==
-          media_session::mojom::AudioFocusType::kGainTransientMayDuck);
+  bool success = j_media_session_delegate_->requestAudioFocus(
+      env, audio_focus_type ==
+               media_session::mojom::AudioFocusType::kGainTransientMayDuck);
   return success ? AudioFocusDelegate::AudioFocusResult::kSuccess
                  : AudioFocusDelegate::AudioFocusResult::kFailed;
 }
@@ -67,15 +66,14 @@ void AudioFocusDelegateAndroid::AbandonAudioFocus() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
   is_deferred_gain_pending_ = false;
-  Java_AudioFocusDelegate_abandonAudioFocus(env, j_media_session_delegate_);
+  j_media_session_delegate_->abandonAudioFocus(env);
 }
 
 std::optional<media_session::mojom::AudioFocusType>
 AudioFocusDelegateAndroid::GetCurrentFocusType() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   CHECK(env, base::NotFatalUntil::M160);
-  return Java_AudioFocusDelegate_isFocusTransient(env,
-                                                  j_media_session_delegate_)
+  return j_media_session_delegate_->isFocusTransient(env)
              ? media_session::mojom::AudioFocusType::kGainTransientMayDuck
              : media_session::mojom::AudioFocusType::kGain;
 }
@@ -84,7 +82,7 @@ const base::UnguessableToken& AudioFocusDelegateAndroid::request_id() const {
   return base::UnguessableToken::Null();
 }
 
-void AudioFocusDelegateAndroid::OnSuspend(JNIEnv*) {
+void AudioFocusDelegateAndroid::OnSuspend() {
   if (!media_session_->IsActive()) {
     return;
   }
@@ -93,7 +91,7 @@ void AudioFocusDelegateAndroid::OnSuspend(JNIEnv*) {
   suspended_for_focus_loss_ = media_session_->IsSuspended();
 }
 
-void AudioFocusDelegateAndroid::OnResume(JNIEnv*) {
+void AudioFocusDelegateAndroid::OnResume() {
   if (!media_session_->IsSuspended()) {
     return;
   }
@@ -117,11 +115,11 @@ void AudioFocusDelegateAndroid::MediaSessionInfoChanged(
   }
 }
 
-void AudioFocusDelegateAndroid::OnStartDucking(JNIEnv*) {
+void AudioFocusDelegateAndroid::OnStartDucking() {
   media_session_->StartDucking();
 }
 
-void AudioFocusDelegateAndroid::OnStopDucking(JNIEnv*) {
+void AudioFocusDelegateAndroid::OnStopDucking() {
   media_session_->StopDucking();
 }
 

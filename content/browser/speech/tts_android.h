@@ -34,10 +34,10 @@ class TtsPlatformImplAndroid : public TtsPlatformImpl {
   void GetVoices(std::vector<VoiceData>* out_voices) override;
 
   // Methods called from Java via JNI.
-  void VoicesChanged(JNIEnv* env);
-  void OnEndEvent(JNIEnv* env, int32_t utterance_id);
-  void OnErrorEvent(JNIEnv* env, int32_t utterance_id);
-  void OnStartEvent(JNIEnv* env, int32_t utterance_id);
+  void VoicesChanged();
+  void OnEndEvent(int32_t utterance_id);
+  void OnErrorEvent(int32_t utterance_id);
+  void OnStartEvent(int32_t utterance_id);
 
   // Static functions.
   static TtsPlatformImplAndroid* GetInstance();

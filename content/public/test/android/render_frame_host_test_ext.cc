@@ -40,7 +40,6 @@ void OnExecuteJavaScriptResult(JavaRef<JCallback<jstring>> jcallback,
 }  // namespace
 
 static int64_t JNI_RenderFrameHostTestExt_Init(
-    JNIEnv* env,
     int64_t render_frame_host_android_ptr) {
   RenderFrameHostAndroid* rfha =
       reinterpret_cast<RenderFrameHostAndroid*>(render_frame_host_android_ptr);
@@ -74,16 +73,14 @@ void RenderFrameHostTestExt::ExecuteJavaScript(
 }
 
 void RenderFrameHostTestExt::UpdateVisualState(
-    JNIEnv* env,
     JavaRef<JCallback<JBoolean>> jcallback) {
   auto result_callback = base::BindOnce(
       &base::android::RunBooleanCallbackAndroid,
-      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(env, jcallback));
+      jni_zero::ScopedJavaGlobalRef<JCallback<JBoolean>>(jcallback));
   render_frame_host_->InsertVisualStateCallback(std::move(result_callback));
 }
 
-void RenderFrameHostTestExt::NotifyVirtualKeyboardOverlayRect(JNIEnv* env,
-                                                              int32_t x,
+void RenderFrameHostTestExt::NotifyVirtualKeyboardOverlayRect(int32_t x,
                                                               int32_t y,
                                                               int32_t width,
                                                               int32_t height) {

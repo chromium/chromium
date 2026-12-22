@@ -113,7 +113,7 @@ void NestedMessagePumpAndroid::RunJavaSystemMessageHandler() {
   // Dispatch the first available Java message and one or more C++ messages as
   // a side effect. If there are no Java messages available, this call will
   // block until one becomes available (while continuing to process C++ work).
-  bool ret = Java_NestedSystemMessageHandler_dispatchOneMessage(env);
+  bool ret = NestedSystemMessageHandlerJni::dispatchOneMessage(env);
   CHECK(ret) << "Error running java message loop, tests will likely fail.";
   quit_message_handler_ = false;
 }
@@ -126,7 +126,7 @@ void NestedMessagePumpAndroid::QuitJavaSystemMessageHandler() {
 
   // Wake up the Java message dispatcher to exit dispatchOneMessage().
   auto* env = jni_zero::AttachCurrentThread();
-  Java_NestedSystemMessageHandler_postQuitMessage(env);
+  NestedSystemMessageHandlerJni::postQuitMessage(env);
 }
 
 }  // namespace content

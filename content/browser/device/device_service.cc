@@ -115,7 +115,7 @@ void BindDeviceServiceReceiver(
 
 #if BUILDFLAG(IS_ANDROID)
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  params->java_nfc_delegate = Java_ContentNfcDelegate_create(env);
+  params->java_nfc_delegate = ContentNfcDelegateJni::create(env);
   CHECK(!params->java_nfc_delegate.is_null(), base::NotFatalUntil::M159);
 
   params->wake_lock_context_callback =

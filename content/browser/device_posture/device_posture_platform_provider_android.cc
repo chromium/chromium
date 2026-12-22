@@ -22,24 +22,21 @@ DevicePosturePlatformProviderAndroid::DevicePosturePlatformProviderAndroid(
   WebContentsAndroid* web_contents_android =
       static_cast<WebContentsImpl*>(web_contents)->GetWebContentsAndroid();
   java_device_posture_provider_.Reset(
-      Java_DevicePosturePlatformProviderAndroid_create(
+      DevicePosturePlatformProviderAndroidJni::create(
           AttachCurrentThread(), jni_zero::MakeRaw(this),
           web_contents_android->GetJavaObject()));
 }
 
 DevicePosturePlatformProviderAndroid::~DevicePosturePlatformProviderAndroid() {
-  Java_DevicePosturePlatformProviderAndroid_destroy(
-      AttachCurrentThread(), java_device_posture_provider_);
+  java_device_posture_provider_->destroy(AttachCurrentThread());
 }
 
 void DevicePosturePlatformProviderAndroid::StartListening() {
-  Java_DevicePosturePlatformProviderAndroid_startListening(
-      AttachCurrentThread(), java_device_posture_provider_);
+  java_device_posture_provider_->startListening(AttachCurrentThread());
 }
 
 void DevicePosturePlatformProviderAndroid::StopListening() {
-  Java_DevicePosturePlatformProviderAndroid_stopListening(
-      AttachCurrentThread(), java_device_posture_provider_);
+  java_device_posture_provider_->stopListening(AttachCurrentThread());
 }
 
 void DevicePosturePlatformProviderAndroid::NotifyDevicePostureChangeIfNeeded(
@@ -65,7 +62,6 @@ void DevicePosturePlatformProviderAndroid::NotifyDisplayFeatureChangeIfNeeded(
 }
 
 void DevicePosturePlatformProviderAndroid::UpdateDisplayFeature(
-    JNIEnv* env,
     bool is_folded,
     int display_feature_bounds_left,
     int display_feature_bounds_top,

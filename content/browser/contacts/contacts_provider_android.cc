@@ -39,14 +39,14 @@ ContactsProviderAndroid::ContactsProviderAndroid(
       render_frame_host->GetLastCommittedOrigin().GetURL(),
       url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC);
 
-  dialog_.Reset(Java_ContactsDialogHost_create(
+  dialog_.Reset(ContactsDialogHostJni::create(
       env, web_contents->GetJavaWebContents(), jni_zero::MakeRaw(this)));
   CHECK(!dialog_.is_null(), base::NotFatalUntil::M159);
 }
 
 ContactsProviderAndroid::~ContactsProviderAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContactsDialogHost_destroy(env, dialog_);
+  dialog_->destroy(env);
 }
 
 void ContactsProviderAndroid::Select(bool multiple,
@@ -65,8 +65,8 @@ void ContactsProviderAndroid::Select(bool multiple,
   callback_ = std::move(callback);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ContactsDialogHost_showDialog(
-      env, dialog_, multiple, include_names, include_emails, include_tel,
+  dialog_->showDialog(
+      env, multiple, include_names, include_emails, include_tel,
       include_addresses, include_icons,
       base::android::ConvertUTF16ToJavaString(env, formatted_origin_));
 }
@@ -147,8 +147,7 @@ void ContactsProviderAndroid::AddContact(
   contacts_.push_back(std::move(contact));
 }
 
-void ContactsProviderAndroid::EndContactsList(JNIEnv* env,
-                                              int32_t percentage_shared,
+void ContactsProviderAndroid::EndContactsList(int32_t percentage_shared,
                                               int32_t properties_requested) {
   CHECK(callback_, base::NotFatalUntil::M159);
   ContactsPickerProperties properties =
@@ -156,7 +155,7 @@ void ContactsProviderAndroid::EndContactsList(JNIEnv* env,
   std::move(callback_).Run(std::move(contacts_), percentage_shared, properties);
 }
 
-void ContactsProviderAndroid::EndWithPermissionDenied(JNIEnv* env) {
+void ContactsProviderAndroid::EndWithPermissionDenied() {
   CHECK(callback_, base::NotFatalUntil::M159);
   std::move(callback_).Run(std::nullopt, /*percentage_shared=*/-1,
                            PROPERTIES_NONE);

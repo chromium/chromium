@@ -30,7 +30,7 @@ class NestedMessagePumpAndroid : public base::MessagePumpAndroid {
   // Returns true if the work should be deferred.
   bool ShouldDeferWork() const { return inside_run_message_handler_; }
 
-  // Calls Java_NestedSystemMessageHandler_dispatchOneMessage() to service the
+  // Calls NestedSystemMessageHandlerJni::dispatchOneMessage() to service the
   // native looper, dispatch a pending Java message, or wait until a Java
   // message or looper event arrives.
   void RunJavaSystemMessageHandler();

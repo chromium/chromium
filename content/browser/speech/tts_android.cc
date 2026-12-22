@@ -34,12 +34,12 @@ TtsPlatformImplAndroid::TtsPlatformImplAndroid() : utterance_id_(0) {
       &TtsPlatformImplAndroid::OnCanSpeakNowChanged, base::Unretained(this)));
   JNIEnv* env = AttachCurrentThread();
   java_ref_.Reset(
-      Java_TtsPlatformImpl_create(env, reinterpret_cast<intptr_t>(this)));
+      TtsPlatformImplJni::create(env, reinterpret_cast<intptr_t>(this)));
 }
 
 TtsPlatformImplAndroid::~TtsPlatformImplAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtsPlatformImpl_destroy(env, java_ref_);
+  java_ref_->destroy(env);
 }
 
 bool TtsPlatformImplAndroid::PlatformImplSupported() {
@@ -87,8 +87,8 @@ bool TtsPlatformImplAndroid::StartSpeakingNow(
     return false;
 
   JNIEnv* env = AttachCurrentThread();
-  const bool did_start = Java_TtsPlatformImpl_speak(
-      env, java_ref_, utterance_id,
+  const bool did_start = java_ref_->speak(
+      env, utterance_id,
       base::android::ConvertUTF8ToJavaString(env, parsed_utterance),
       base::android::ConvertUTF8ToJavaString(env, lang),
       base::android::ConvertUTF8ToJavaString(env, engine_id), params.rate,
@@ -103,7 +103,7 @@ bool TtsPlatformImplAndroid::StartSpeakingNow(
 
 bool TtsPlatformImplAndroid::StopSpeaking() {
   JNIEnv* env = AttachCurrentThread();
-  Java_TtsPlatformImpl_stop(env, java_ref_);
+  java_ref_->stop(env);
   utterance_id_ = 0;
   utterance_.clear();
   return true;
@@ -121,38 +121,39 @@ bool TtsPlatformImplAndroid::IsSpeaking() {
 
 void TtsPlatformImplAndroid::GetVoices(std::vector<VoiceData>* out_voices) {
   JNIEnv* env = AttachCurrentThread();
-  if (!Java_TtsPlatformImpl_isInitialized(env, java_ref_))
+  if (!java_ref_->isInitialized(env)) {
     return;
+  }
 
-  int count = Java_TtsPlatformImpl_getVoiceCount(env, java_ref_);
+  int count = java_ref_->getVoiceCount(env);
   for (int i = 0; i < count; ++i) {
     out_voices->push_back(VoiceData());
     VoiceData& data = out_voices->back();
     data.native = true;
-    data.name = base::android::ConvertJavaStringToUTF8(
-        Java_TtsPlatformImpl_getVoiceName(env, java_ref_, i));
+    data.name =
+        base::android::ConvertJavaStringToUTF8(java_ref_->getVoiceName(env, i));
     data.lang = base::android::ConvertJavaStringToUTF8(
-        Java_TtsPlatformImpl_getVoiceLanguage(env, java_ref_, i));
+        java_ref_->getVoiceLanguage(env, i));
     data.events.insert(TTS_EVENT_START);
     data.events.insert(TTS_EVENT_END);
     data.events.insert(TTS_EVENT_ERROR);
   }
 }
 
-void TtsPlatformImplAndroid::VoicesChanged(JNIEnv* env) {
+void TtsPlatformImplAndroid::VoicesChanged() {
   TtsController::GetInstance()->VoicesChanged();
 }
 
-void TtsPlatformImplAndroid::OnEndEvent(JNIEnv* env, int32_t utterance_id) {
+void TtsPlatformImplAndroid::OnEndEvent(int32_t utterance_id) {
   SendFinalTtsEvent(utterance_id, TTS_EVENT_END,
                     static_cast<int>(utterance_.size()));
 }
 
-void TtsPlatformImplAndroid::OnErrorEvent(JNIEnv* env, int32_t utterance_id) {
+void TtsPlatformImplAndroid::OnErrorEvent(int32_t utterance_id) {
   SendFinalTtsEvent(utterance_id, TTS_EVENT_ERROR, 0);
 }
 
-void TtsPlatformImplAndroid::OnStartEvent(JNIEnv* env, int32_t utterance_id) {
+void TtsPlatformImplAndroid::OnStartEvent(int32_t utterance_id) {
   if (utterance_id != utterance_id_)
     return;
 

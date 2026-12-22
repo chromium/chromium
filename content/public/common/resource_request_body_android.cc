@@ -5,6 +5,7 @@
 #include "content/public/common/resource_request_body_android.h"
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <string>
 
@@ -23,7 +24,7 @@ namespace content {
 
 namespace {
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
 JNI_ResourceRequestBody_ConvertResourceRequestBodyToJavaArray(
     JNIEnv* env,
     const network::ResourceRequestBody& body) {
@@ -33,13 +34,13 @@ JNI_ResourceRequestBody_ConvertResourceRequestBodyToJavaArray(
 
 }  // namespace
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
 JNI_ResourceRequestBody_CreateResourceRequestBodyFromBytes(
     JNIEnv* env,
-    JavaRef<jbyteArray> j_post_data) {
-  jni_zero::ScopedJavaLocalRef<jbyteArray> result;
-  if (!j_post_data)
-    return result;
+    JavaRef<JArray<int8_t>> j_post_data) {
+  if (!j_post_data) {
+    return nullptr;
+  }
 
   std::vector<uint8_t> post_data;
   base::android::JavaByteArrayToByteVector(env, j_post_data, &post_data);
@@ -59,10 +60,10 @@ ConvertResourceRequestBodyToJavaObject(
 
   // TODO(lukasza): Avoid repeatedly copying the bytes.
   // See also https://goo.gl/ITiLGI.
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_encoded =
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_encoded =
       JNI_ResourceRequestBody_ConvertResourceRequestBodyToJavaArray(env, *body);
 
-  return Java_ResourceRequestBody_createFromEncodedNativeForm(env, j_encoded);
+  return ResourceRequestBodyJni::createFromEncodedNativeForm(env, j_encoded);
 }
 
 scoped_refptr<network::ResourceRequestBody>
@@ -71,8 +72,8 @@ ExtractResourceRequestBodyFromJavaObject(JNIEnv* env,
   if (!j_body)
     return nullptr;
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_encoded =
-      Java_ResourceRequestBody_getEncodedNativeForm(env, j_body);
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_encoded =
+      j_body->getEncodedNativeForm(env);
   if (j_encoded.is_null())
     return nullptr;
 

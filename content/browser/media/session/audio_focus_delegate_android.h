@@ -5,8 +5,6 @@
 #ifndef CONTENT_BROWSER_MEDIA_SESSION_AUDIO_FOCUS_DELEGATE_ANDROID_H_
 #define CONTENT_BROWSER_MEDIA_SESSION_AUDIO_FOCUS_DELEGATE_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/raw_ptr.h"
 #include "content/browser/media/session/audio_focus_delegate.h"
 #include "content/common/content_export.h"
@@ -47,19 +45,19 @@ class CONTENT_EXPORT AudioFocusDelegateAndroid : public AudioFocusDelegate,
 
   // Called when the Android system requests the MediaSession to be suspended.
   // Called by Java through JNI.
-  void OnSuspend(JNIEnv* env);
+  void OnSuspend();
 
   // Called when the Android system requests the MediaSession to be resumed.
   // Called by Java through JNI.
-  void OnResume(JNIEnv* env);
+  void OnResume();
 
   // Called when the Android system requests the MediaSession to start ducking.
   // Called by Java through JNI.
-  void OnStartDucking(JNIEnv* env);
+  void OnStartDucking();
 
   // Called when the Android system requests the MediaSession to stop ducking.
   // Called by Java through JNI.
-  void OnStopDucking(JNIEnv* env);
+  void OnStopDucking();
 
   void MediaSessionInfoChanged(
       const media_session::mojom::MediaSessionInfoPtr& session_info) override;

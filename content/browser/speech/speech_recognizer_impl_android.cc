@@ -59,8 +59,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
   ~UiPeer() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     if (!j_recognition_.is_null()) {
-      Java_SpeechRecognitionImpl_onNativeDestroyed(AttachCurrentThread(),
-                                                   j_recognition_);
+      j_recognition_->onNativeDestroyed(AttachCurrentThread());
     }
   }
 
@@ -70,36 +69,34 @@ class SpeechRecognizerImplAndroid::UiPeer {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     JNIEnv* env = AttachCurrentThread();
     if (!j_recognition_.is_null()) {
-      Java_SpeechRecognitionImpl_onNativeDestroyed(env, j_recognition_);
+      j_recognition_->onNativeDestroyed(env);
     }
-    j_recognition_.Reset(Java_SpeechRecognitionImpl_createSpeechRecognition(
+    j_recognition_.Reset(SpeechRecognitionImplJni::createSpeechRecognition(
         env, jni_zero::MakeRaw(this)));
-    Java_SpeechRecognitionImpl_startRecognition(
-        env, j_recognition_, ConvertUTF8ToJavaString(env, language), continuous,
-        interim_results);
+    j_recognition_->startRecognition(env,
+                                     ConvertUTF8ToJavaString(env, language),
+                                     continuous, interim_results);
   }
 
   void AbortRecognition() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     if (!j_recognition_.is_null()) {
-      Java_SpeechRecognitionImpl_abortRecognition(AttachCurrentThread(),
-                                                  j_recognition_);
+      j_recognition_->abortRecognition(AttachCurrentThread());
       return;
     }
-    OnRecognitionEnd(nullptr);
+    OnRecognitionEnd();
   }
 
   void StopAudioCapture() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     if (!j_recognition_.is_null()) {
-      Java_SpeechRecognitionImpl_stopRecognition(AttachCurrentThread(),
-                                                 j_recognition_);
+      j_recognition_->stopRecognition(AttachCurrentThread());
       return;
     }
-    OnRecognitionEnd(nullptr);
+    OnRecognitionEnd();
   }
 
-  void OnAudioStart(JNIEnv* env) {
+  void OnAudioStart() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
@@ -107,7 +104,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
                        recognizer_));
   }
 
-  void OnSoundStart(JNIEnv* env) {
+  void OnSoundStart() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
@@ -115,7 +112,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
                        recognizer_));
   }
 
-  void OnSoundEnd(JNIEnv* env) {
+  void OnSoundEnd() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
@@ -123,7 +120,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
                        recognizer_));
   }
 
-  void OnAudioEnd(JNIEnv* env) {
+  void OnAudioEnd() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
@@ -133,7 +130,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
 
   void OnRecognitionResults(JNIEnv* env,
                             JavaRef<JArray<jstring>> strings,
-                            JavaRef<jfloatArray> floats,
+                            JavaRef<JArray<float>> floats,
                             bool provisional) {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     std::vector<std::u16string> options;
@@ -159,7 +156,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
             recognizer_, std::move(results)));
   }
 
-  void OnRecognitionError(JNIEnv* env, int32_t error) {
+  void OnRecognitionError(int32_t error) {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
@@ -168,7 +165,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
             recognizer_, error));
   }
 
-  void OnRecognitionEnd(JNIEnv* env) {
+  void OnRecognitionEnd() {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,
@@ -176,7 +173,7 @@ class SpeechRecognizerImplAndroid::UiPeer {
                        recognizer_));
   }
 
-  void OnRmsChanged(JNIEnv* env, float rms) {
+  void OnRmsChanged(float rms) {
     CHECK_CURRENTLY_ON(BrowserThread::UI);
     GetIOThreadTaskRunner({})->PostTask(
         FROM_HERE,

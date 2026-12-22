@@ -231,7 +231,7 @@ TEST_F(DesktopCapturerAndroidTest, OnRgbaFrameAvailable) {
 
 TEST_F(DesktopCapturerAndroidTest, OnStopBehavior) {
   StartCapturer(/*start_success=*/true);
-  capturer_->OnStop(env_);
+  capturer_->OnStop();
 
   // Should return PERMANENT error because we are stopping.
   const auto& [result0, frame0] = CaptureFrame();
@@ -253,7 +253,7 @@ TEST_F(DesktopCapturerAndroidTest, FrameArrivesThenOnStopReleasesFrame) {
   const RunnableFlag& release_flag = PushRgbaFrame();
 
   // Stop the capturer before the frame is consumed.
-  capturer_->OnStop(env_);
+  capturer_->OnStop();
   EXPECT_TRUE(release_flag.WasRun());
 
   // Subsequent captures should fail permanently.
@@ -264,8 +264,8 @@ TEST_F(DesktopCapturerAndroidTest, FrameArrivesThenOnStopReleasesFrame) {
 
 TEST_F(DesktopCapturerAndroidTest, OnStopCalledTwiceDeathTest) {
   StartCapturer(/*start_success=*/true);
-  capturer_->OnStop(env_);
-  EXPECT_DEATH(capturer_->OnStop(env_), "");
+  capturer_->OnStop();
+  EXPECT_DEATH(capturer_->OnStop(), "");
 }
 
 TEST_F(DesktopCapturerAndroidTest, CaptureAndTemporaryError) {

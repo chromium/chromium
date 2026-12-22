@@ -261,7 +261,7 @@ class ChildProcessLauncherHelper
 #endif
 
 #if BUILDFLAG(IS_ANDROID)
-  void OnChildProcessStarted(JNIEnv* env, int32_t handle);
+  void OnChildProcessStarted(int32_t handle);
 
   base::android::ChildBindingState GetEffectiveChildBindingState();
 

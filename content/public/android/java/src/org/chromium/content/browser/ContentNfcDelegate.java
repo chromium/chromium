@@ -21,7 +21,7 @@ import org.chromium.device.nfc.NfcDelegate;
 @NullMarked
 public class ContentNfcDelegate implements NfcDelegate {
     @CalledByNative
-    private static ContentNfcDelegate create() {
+    private static NfcDelegate create() {
         return new ContentNfcDelegate();
     }
 

@@ -57,8 +57,7 @@ class ChildProcessSurfaceManager : public gpu::GpuSurfaceLookup,
   gpu::SurfaceRecord AcquireJavaSurface(int surface_id) override {
     JNIEnv* env = AttachCurrentThread();
     jni_zero::ScopedJavaLocalRef<JSurfaceWrapper> surface_wrapper =
-        content::Java_ContentChildProcessServiceDelegate_getViewSurface(
-            env, service_impl_, surface_id);
+        service_impl_->getViewSurface(env, surface_id);
     if (!surface_wrapper)
       return gpu::SurfaceRecord(gl::ScopedJavaSurface(),
                                 /*can_be_used_with_surface_control=*/false);
@@ -90,8 +89,7 @@ class ChildProcessSurfaceManager : public gpu::GpuSurfaceLookup,
       int surface_id,
       JavaRef<JInputTransferToken> viz_input_token) override {
     JNIEnv* env = AttachCurrentThread();
-    content::Java_ContentChildProcessServiceDelegate_forwardInputTransferToken(
-        env, service_impl_, surface_id, viz_input_token);
+    service_impl_->forwardInputTransferToken(env, surface_id, viz_input_token);
   }
 
  private:
@@ -108,7 +106,6 @@ ChildProcessSurfaceManager* GetChildProcessSurfaceManager() {
 // Chrome actually uses the renderer code path for all of its child
 // processes such as renderers, plugins, etc.
 static void JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
-    JNIEnv* env,
     JavaRef<JContentChildProcessServiceDelegate> service_impl,
     int32_t cpu_count,
     int64_t cpu_features) {
@@ -123,12 +120,11 @@ static void JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
 }  // namespace
 
 static void JNI_ContentChildProcessServiceDelegate_InitChildProcess(
-    JNIEnv* env,
     JavaRef<JContentChildProcessServiceDelegate> obj,
     int32_t cpu_count,
     int64_t cpu_features) {
   JNI_ContentChildProcessServiceDelegate_InternalInitChildProcess(
-      env, obj, cpu_count, cpu_features);
+      obj, cpu_count, cpu_features);
 }
 
 static void JNI_ContentChildProcessServiceDelegate_InitMemoryPressureListener(
@@ -158,8 +154,8 @@ JNI_ContentChildProcessServiceDelegate_RetrieveFileDescriptorsIdsToKeys(
     }
   }
 
-  Java_ContentChildProcessServiceDelegate_setFileDescriptorsIdsToKeys(
-      env, obj, base::android::ToJavaIntArray(env, ids),
+  obj->setFileDescriptorsIdsToKeys(
+      env, base::android::ToJavaIntArray(env, ids),
       base::android::ToJavaArrayOfStrings(env, keys));
 }
 

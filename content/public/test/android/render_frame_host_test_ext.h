@@ -26,11 +26,9 @@ class RenderFrameHostTestExt : public base::SupportsUserData::Data {
                          bool with_user_gesture);
   // This calls InsertVisualStateCallback(). See it for details on the return
   // value.
-  void UpdateVisualState(JNIEnv* env,
-                         jni_zero::JavaRef<JCallback<JBoolean>> jcallback);
+  void UpdateVisualState(jni_zero::JavaRef<JCallback<JBoolean>> jcallback);
 
-  void NotifyVirtualKeyboardOverlayRect(JNIEnv* env,
-                                        int32_t x,
+  void NotifyVirtualKeyboardOverlayRect(int32_t x,
                                         int32_t y,
                                         int32_t width,
                                         int32_t height);

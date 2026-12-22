@@ -21,8 +21,6 @@
 #include "content/public/browser/host_zoom_map.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include <jni.h>
-
 #include "content/public/android/content_jni_headers/HostZoomMapImpl_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
@@ -106,7 +104,6 @@ class CONTENT_EXPORT HostZoomMapImpl : public HostZoomMap {
   void NotifyJniObservers(const ZoomLevelChange& change);
   // Manages the lifecycle of JNI observers.
   int64_t AddJniZoomLevelObserver(
-      JNIEnv* env,
       jni_zero::JavaRef<JCallback<JSiteZoomInfo>> j_callback);
   void RemoveJniZoomLevelObserver(int64_t subscription_key);
 #endif

@@ -36,9 +36,9 @@ class CONTENT_EXPORT SmsProviderGms : public SmsProvider {
   // Implementation of corresponding JNI methods in SmsProviderGms.Natives.*
 
   void OnReceive(JNIEnv*, jni_zero::JavaRef<jstring> message, int32_t backend);
-  void OnTimeout(JNIEnv* env);
-  void OnCancel(JNIEnv* env);
-  void OnNotAvailable(JNIEnv* env);
+  void OnTimeout();
+  void OnCancel();
+  void OnNotAvailable();
 
   void SetClientAndWindowForTesting(
       jni_zero::JavaRef<JWrappers_SmsRetrieverClientWrapper> j_fake_client,

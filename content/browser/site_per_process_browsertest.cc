@@ -9381,10 +9381,9 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
   ui::MotionEventAndroid::Pointer pointer0(0, x, y, 0, 0, 0, 0, 0, 0);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto event = ui::MotionEventAndroidFactory::CreateFromJava(
       env, obj,
       /*pix_to_dip=*/1.f / root_view->GetDipScale(),
@@ -9840,10 +9839,9 @@ class TouchSelectionControllerClientAndroidSiteIsolationTest
     auto down_time_ms =
         base::TimeTicks::FromUptimeMillis(event_time.ToUptimeMillis());
 
-    jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-        JNI_MotionEvent::Java_MotionEvent_obtain(
-            env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0,
-            /*y=*/0, /*metaState=*/0);
+    jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+        env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0,
+        /*y=*/0, /*metaState=*/0);
     auto touch = ui::MotionEventAndroidFactory::CreateFromJava(
         env, obj,
         /*pix_to_dip=*/1.f,

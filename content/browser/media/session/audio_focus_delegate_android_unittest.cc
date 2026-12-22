@@ -66,11 +66,11 @@ class AudioFocusDelegateAndroidKillSwitchTest
 TEST_F(AudioFocusDelegateAndroidTest, FocusGainResumesFocusLossPause) {
   StartPlayback();
 
-  delegate_->OnSuspend(nullptr);
+  delegate_->OnSuspend();
   ASSERT_TRUE(media_session_->IsSuspended());
   ASSERT_FALSE(IsPlaying());
 
-  delegate_->OnResume(nullptr);
+  delegate_->OnResume();
   ASSERT_TRUE(media_session_->IsActive());
   ASSERT_TRUE(IsPlaying());
 
@@ -79,7 +79,7 @@ TEST_F(AudioFocusDelegateAndroidTest, FocusGainResumesFocusLossPause) {
   media_session_->Suspend(MediaSession::SuspendType::kSystem);
   ASSERT_FALSE(IsPlaying());
 
-  delegate_->OnResume(nullptr);
+  delegate_->OnResume();
   EXPECT_TRUE(media_session_->IsSuspended());
   EXPECT_FALSE(IsPlaying());
 }
@@ -92,8 +92,8 @@ TEST_F(AudioFocusDelegateAndroidTest, FocusGainDoesNotResumeOtherSystemPause) {
   ASSERT_FALSE(IsPlaying());
 
   // Another app takes transient focus, then releases it.
-  delegate_->OnSuspend(nullptr);
-  delegate_->OnResume(nullptr);
+  delegate_->OnSuspend();
+  delegate_->OnResume();
   EXPECT_TRUE(media_session_->IsSuspended());
   EXPECT_FALSE(IsPlaying());
 }
@@ -103,14 +103,14 @@ TEST_F(AudioFocusDelegateAndroidTest,
   StartPlayback();
 
   // A focus loss pause, then the user resumes before the focus gain arrives.
-  delegate_->OnSuspend(nullptr);
+  delegate_->OnSuspend();
   media_session_->Resume(MediaSession::SuspendType::kUI);
   ASSERT_TRUE(IsPlaying());
 
   media_session_->Suspend(MediaSession::SuspendType::kSystem);
   ASSERT_FALSE(IsPlaying());
 
-  delegate_->OnResume(nullptr);
+  delegate_->OnResume();
   EXPECT_TRUE(media_session_->IsSuspended());
   EXPECT_FALSE(IsPlaying());
 }
@@ -120,7 +120,7 @@ TEST_F(AudioFocusDelegateAndroidTest,
   StartPlayback();
 
   // Something other than a focus gain resumes a focus loss pause.
-  delegate_->OnSuspend(nullptr);
+  delegate_->OnSuspend();
   media_session_->Resume(MediaSession::SuspendType::kSystem);
   ASSERT_TRUE(IsPlaying());
 
@@ -128,8 +128,8 @@ TEST_F(AudioFocusDelegateAndroidTest,
   // focus and releases it.
   media_session_->Suspend(MediaSession::SuspendType::kSystem);
   ASSERT_FALSE(IsPlaying());
-  delegate_->OnSuspend(nullptr);
-  delegate_->OnResume(nullptr);
+  delegate_->OnSuspend();
+  delegate_->OnResume();
   EXPECT_TRUE(media_session_->IsSuspended());
   EXPECT_FALSE(IsPlaying());
 }
@@ -141,8 +141,8 @@ TEST_F(AudioFocusDelegateAndroidKillSwitchTest,
   media_session_->Suspend(MediaSession::SuspendType::kSystem);
   ASSERT_FALSE(IsPlaying());
 
-  delegate_->OnSuspend(nullptr);
-  delegate_->OnResume(nullptr);
+  delegate_->OnSuspend();
+  delegate_->OnResume();
   EXPECT_TRUE(media_session_->IsActive());
   EXPECT_TRUE(IsPlaying());
 }
