@@ -4,14 +4,18 @@
 
 #include "chrome/browser/ui/webui/settings/agents_handler.h"
 
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
 #include <vector>
 
+#include "base/memory/scoped_refptr.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/values.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_capabilities.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
@@ -20,6 +24,11 @@
 #include "chrome/test/base/testing_profile.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_web_ui.h"
+#include "extensions/browser/extension_prefs.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_builder.h"
+#include "extensions/common/extension_features.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -42,7 +51,9 @@ namespace {
 using ::testing::AtLeast;
 using ::testing::ElementsAre;
 using ::testing::IsEmpty;
+using ::testing::Pair;
 using ::testing::StartsWith;
+using ::testing::UnorderedElementsAre;
 
 class MockAgentsPage : public settings_agents::mojom::AgentsPage {
  public:
@@ -77,7 +88,10 @@ agents::Agent CreateTestAgent(const std::string& id,
 
 class AgentsHandlerTest : public testing::Test {
  public:
-  AgentsHandlerTest() { feature_list_.InitAndEnableFeature(features::kAgents); }
+  AgentsHandlerTest() {
+    feature_list_.InitWithFeatures(
+        {features::kAgents, extensions_features::kApiAgent}, {});
+  }
 
   void SetUp() override {
     profile_ = std::make_unique<TestingProfile>();
@@ -91,6 +105,33 @@ class AgentsHandlerTest : public testing::Test {
         future;
     handler_remote_->GetAgents(future.GetCallback());
     return future.Take();
+  }
+
+  void SetTabAccessAllowed(const std::string& agent_id, bool allowed) {
+    base::test::TestFuture<void> future;
+    handler_remote_->SetTabAccessAllowed(agent_id, allowed,
+                                         future.GetCallback());
+    ASSERT_TRUE(future.Wait());
+  }
+
+  bool HasTabAccess(const std::string& extension_id) {
+    return agents::HasCapability(profile_.get(), extension_id,
+                                 agents::Capability::kTabs);
+  }
+
+  // Loads an extension, which `AgentService` picks up if it's an agent.
+  scoped_refptr<const extensions::Extension> LoadExtension(
+      const std::string& name,
+      bool is_agent) {
+    extensions::ExtensionBuilder builder(name);
+    if (is_agent) {
+      builder.SetManifestKey("agent", base::DictValue());
+    }
+    scoped_refptr<const extensions::Extension> extension = builder.Build();
+    auto* registry = extensions::ExtensionRegistry::Get(profile_.get());
+    registry->AddEnabled(extension);
+    registry->TriggerOnLoaded(extension.get());
+    return extension;
   }
 
   settings_agents::mojom::OriginListsPtr GetOriginLists() {
@@ -256,6 +297,73 @@ TEST_F(AgentsHandlerTest, GetAgentsUsesDeviceScaleFactorForIcon) {
   std::vector<settings_agents::mojom::AgentInfoPtr> result = future.Take();
   ASSERT_EQ(result.size(), 1U);
   EXPECT_EQ(result[0]->icon_url, GURL(webui::GetBitmapDataUrl(bitmap_2x)));
+}
+
+TEST_F(AgentsHandlerTest, SetTabAccessAllowedOnlyAffectsThatAgent) {
+  EXPECT_CALL(mock_page(), OnAgentsChanged()).Times(2);
+  const std::string agent_id = LoadExtension("Alpha", /*is_agent=*/true)->id();
+  const std::string other_id = LoadExtension("Beta", /*is_agent=*/true)->id();
+  mock_page().FlushForTesting();
+
+  auto get_tab_access = [this] {
+    std::map<std::string, bool> tab_access;
+    for (const auto& agent : GetAgents()) {
+      tab_access[agent->id] = agent->tab_access_allowed;
+    }
+    return tab_access;
+  };
+  EXPECT_THAT(get_tab_access(),
+              UnorderedElementsAre(Pair(agent_id, true), Pair(other_id, true)));
+
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  SetTabAccessAllowed(agent_id, false);
+  mock_page().FlushForTesting();
+  EXPECT_FALSE(HasTabAccess(agent_id));
+  EXPECT_TRUE(HasTabAccess(other_id));
+  EXPECT_THAT(get_tab_access(), UnorderedElementsAre(Pair(agent_id, false),
+                                                     Pair(other_id, true)));
+
+  // Setting the same value again doesn't notify the page.
+  SetTabAccessAllowed(agent_id, false);
+  mock_page().FlushForTesting();
+
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  SetTabAccessAllowed(agent_id, true);
+  mock_page().FlushForTesting();
+  EXPECT_THAT(get_tab_access(),
+              UnorderedElementsAre(Pair(agent_id, true), Pair(other_id, true)));
+}
+
+// The page can send the ID of an agent that was just removed.
+TEST_F(AgentsHandlerTest, SetTabAccessAllowedIgnoresIdsThatAreNotAgents) {
+  EXPECT_THAT(GetAgents(), IsEmpty());
+  const std::string extension_id =
+      LoadExtension("Extension", /*is_agent=*/false)->id();
+
+  SetTabAccessAllowed(extension_id, false);
+  SetTabAccessAllowed("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", false);
+  SetTabAccessAllowed("not an ID", false);
+
+  EXPECT_TRUE(HasTabAccess(extension_id));
+  EXPECT_TRUE(HasTabAccess("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
+}
+
+// Tab access can change outside this page, such as in another settings tab.
+TEST_F(AgentsHandlerTest, TabAccessChangedElsewhereNotifiesPage) {
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  const std::string agent_id = LoadExtension("Alpha", /*is_agent=*/true)->id();
+  mock_page().FlushForTesting();
+  ASSERT_EQ(GetAgents().size(), 1U);
+
+  EXPECT_CALL(mock_page(), OnAgentsChanged());
+  agents::SetCapability(profile_.get(), agent_id, agents::Capability::kTabs,
+                        false);
+  mock_page().FlushForTesting();
+
+  // Other extension prefs don't notify the page.
+  extensions::ExtensionPrefs::Get(profile_.get())
+      ->UpdateExtensionPref(agent_id, "unrelated", base::Value(true));
+  mock_page().FlushForTesting();
 }
 
 TEST_F(AgentsHandlerTest, DisconnectHandlerRunsWhenRemoteDisconnects) {

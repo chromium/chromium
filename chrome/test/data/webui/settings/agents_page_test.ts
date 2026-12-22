@@ -6,7 +6,7 @@ import 'chrome://settings/lazy_load.js';
 
 import type {AgentInfo, AgentsPageRemote, CrButtonElement, CrIconButtonElement, CrInputElement, Origin, SettingsAgentsPageElement} from 'chrome://settings/lazy_load.js';
 import {agentsBrowserProxyFactory} from 'chrome://settings/lazy_load.js';
-import type {CrLinkRowElement} from 'chrome://settings/settings.js';
+import type {CrLinkRowElement, SettingsToggleButtonElement} from 'chrome://settings/settings.js';
 import {OpenWindowProxyImpl, PrefsBrowserProxy, PrefService} from 'chrome://settings/settings.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestOpenWindowProxy} from 'chrome://webui-test/test_open_window_proxy.js';
@@ -138,11 +138,13 @@ suite('AgentsPage', function() {
         id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         title: 'Alpha',
         iconUrl: TEST_ICON_DATA_URL,
+        tabAccessAllowed: true,
       },
       {
         id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
         title: 'Beta',
         iconUrl: null,
+        tabAccessAllowed: true,
       },
     ];
     agentsBrowserProxy.setAgents(agents);
@@ -178,6 +180,7 @@ suite('AgentsPage', function() {
         id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         title: 'Alpha',
         iconUrl: null,
+        tabAccessAllowed: true,
       },
     ]);
     await createPage();
@@ -204,6 +207,7 @@ suite('AgentsPage', function() {
         id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
         title: 'Alpha',
         iconUrl: null,
+        tabAccessAllowed: true,
       },
     ]);
     agentsBrowserProxy.resetResolver('getAgents');
@@ -227,6 +231,85 @@ suite('AgentsPage', function() {
 
     assertTrue(!!subpage.shadowRoot.querySelector('#noAgents'));
     assertFalse(!!subpage.shadowRoot.querySelector('#agentsList'));
+  });
+
+  test('tabAccessTogglesArePerAgent', async () => {
+    agentsBrowserProxy.setAgents([
+      {
+        id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+        title: 'Alpha',
+        iconUrl: null,
+        tabAccessAllowed: true,
+      },
+      {
+        id: 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb',
+        title: 'Beta',
+        iconUrl: null,
+        tabAccessAllowed: false,
+      },
+    ]);
+    await createPage();
+
+    const toggles =
+        subpage.shadowRoot.querySelectorAll<SettingsToggleButtonElement>(
+            '.tab-access-toggle');
+    assertEquals(2, toggles.length);
+    const [alpha, beta] = toggles;
+    assertTrue(alpha!.checked);
+    assertFalse(beta!.checked);
+    // The accessible labels tell the toggles apart.
+    assertTrue(alpha!.ariaLabel.includes('Alpha'));
+    assertTrue(beta!.ariaLabel.includes('Beta'));
+
+    alpha!.click();
+    assertDeepEquals(
+        ['aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', false],
+        await agentsBrowserProxy.whenCalled('setTabAccessAllowed'));
+    await microtasksFinished();
+    assertFalse(alpha!.checked);
+    assertFalse(beta!.checked);
+
+    agentsBrowserProxy.resetResolver('setTabAccessAllowed');
+    beta!.click();
+    assertDeepEquals(
+        ['bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb', true],
+        await agentsBrowserProxy.whenCalled('setTabAccessAllowed'));
+    await microtasksFinished();
+    assertFalse(alpha!.checked);
+    assertTrue(beta!.checked);
+
+    // The toggles don't trigger the agent's link row.
+    assertEquals(0, openWindowProxy.getCallCount('openUrl'));
+  });
+
+  test('tabAccessToggleUpdatesFromOnAgentsChanged', async () => {
+    const agent: AgentInfo = {
+      id: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+      title: 'Alpha',
+      iconUrl: null,
+      tabAccessAllowed: true,
+    };
+    agentsBrowserProxy.setAgents([agent]);
+    await createPage();
+
+    const toggle =
+        subpage.shadowRoot.querySelector<SettingsToggleButtonElement>(
+            '.tab-access-toggle');
+    assertTrue(!!toggle);
+    assertTrue(toggle.checked);
+
+    for (const tabAccessAllowed of [false, true]) {
+      agentsBrowserProxy.setAgents([{...agent, tabAccessAllowed}]);
+      agentsBrowserProxy.resetResolver('getAgents');
+      agentsPageRemote.onAgentsChanged();
+      await agentsPageRemote.$.flushForTesting();
+      await agentsBrowserProxy.whenCalled('getAgents');
+      await microtasksFinished();
+      assertEquals(tabAccessAllowed, toggle.checked);
+    }
+
+    // Updates from the browser aren't sent back to it.
+    assertEquals(0, agentsBrowserProxy.getCallCount('setTabAccessAllowed'));
   });
 
   test('rendersAndUpdatesOriginLists', async () => {

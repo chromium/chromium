@@ -22,6 +22,8 @@ struct AgentInfo {
   // Browser-generated PNG data URL for the agent's icon, or null if no bitmap
   // icon is loaded yet.
   url.mojom.Url? icon_url;
+  // Whether the user lets the agent list and manage tabs and windows.
+  bool tab_access_allowed;
 };
 
 // Used by chrome://settings (renderer) to bootstrap two-way communication with
@@ -50,6 +52,11 @@ interface AgentsHandler {
   // Returns the profile's currently enabled agents.
   GetAgents() => (array<AgentInfo> agents);
 
+  // Sets whether the agent with extension ID `agent_id` may list and manage
+  // tabs and windows. Does nothing if `agent_id` isn't an enabled agent, which
+  // can happen if the agent is removed while the page is open.
+  SetTabAccessAllowed(string agent_id, bool allowed) => ();
+
   // Returns the profile's always-allowed and always-disallowed origins.
   GetOriginLists() => (OriginLists lists);
 
@@ -75,8 +82,9 @@ interface AgentsHandler {
 // WebUI-side receiver for change notifications pushed from the browser-side
 // AgentsHandler (browser -> renderer). Scoped 1:1 with SettingsUI.
 interface AgentsPage {
-  // Notifies the page that the list of enabled agents or their displayed
-  // metadata has changed and it should re-fetch via `AgentsHandler.GetAgents`.
+  // Notifies the page that the list of enabled agents, their displayed
+  // metadata, or their tab access has changed and it should re-fetch via
+  // `AgentsHandler.GetAgents`.
   OnAgentsChanged();
 
   // Notifies the page that the profile's always-allowed or always-disallowed

@@ -140,6 +140,12 @@ export class SettingsAgentsPageElement extends SettingsAgentsPageElementBase {
         `chrome://extensions/?id=${encodeURIComponent(id)}`);
   }
 
+  protected onTabAccessToggleChange_(e: CustomEvent<boolean>) {
+    const id = (e.currentTarget as HTMLElement).dataset['agentId'];
+    assert(id);
+    void this.agentsBrowserProxy_.handler.setTabAccessAllowed(id, e.detail);
+  }
+
   protected onAllowedOriginValueChanged_(e: CustomEvent<{value: string}>) {
     this.allowedOriginInput_ = e.detail.value;
     this.allowedOriginInvalid_ = false;

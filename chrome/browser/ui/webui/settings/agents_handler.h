@@ -15,6 +15,9 @@
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/webui/settings/agents/mojom/agents.mojom.h"
 #include "components/prefs/pref_change_registrar.h"
+#include "extensions/browser/extension_prefs.h"
+#include "extensions/browser/extension_prefs_observer.h"
+#include "extensions/common/extension_id.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
@@ -31,9 +34,10 @@ namespace settings {
 
 // Mojo handler for the `chrome://settings/ai/agents` subpage. Exposes the
 // profile's enabled agents from `AgentService` and notifies the page when
-// agents are added, removed, or their displayed metadata changes.
+// agents are added, removed, or their displayed metadata or tab access changes.
 class AgentsHandler : public settings_agents::mojom::AgentsHandler,
-                      public agents::AgentService::Observer {
+                      public agents::AgentService::Observer,
+                      public extensions::ExtensionPrefsObserver {
  public:
   // `profile` and `web_ui` must be non-null and must outlive this
   // `AgentsHandler`.
@@ -51,6 +55,9 @@ class AgentsHandler : public settings_agents::mojom::AgentsHandler,
 
   // settings_agents::mojom::AgentsHandler:
   void GetAgents(GetAgentsCallback callback) override;
+  void SetTabAccessAllowed(const std::string& agent_id,
+                           bool allowed,
+                           SetTabAccessAllowedCallback callback) override;
   void GetOriginLists(GetOriginListsCallback callback) override;
   void AddAlwaysAllowedOrigin(const std::string& origin,
                               AddAlwaysAllowedOriginCallback callback) override;
@@ -66,6 +73,12 @@ class AgentsHandler : public settings_agents::mojom::AgentsHandler,
 
   // agents::AgentService::Observer:
   void OnAgentsChanged() override;
+
+  // extensions::ExtensionPrefsObserver:
+  void OnExtensionPrefsUpdated(
+      const extensions::ExtensionId& extension_id) override;
+  void OnExtensionPrefsWillBeDestroyed(
+      extensions::ExtensionPrefs* prefs) override;
 
  private:
   struct AgentDisplayKey;
@@ -89,6 +102,9 @@ class AgentsHandler : public settings_agents::mojom::AgentsHandler,
   PrefChangeRegistrar pref_change_registrar_;
   base::ScopedObservation<agents::AgentService, agents::AgentService::Observer>
       agent_service_observation_{this};
+  base::ScopedObservation<extensions::ExtensionPrefs,
+                          extensions::ExtensionPrefsObserver>
+      extension_prefs_observation_{this};
 };
 
 }  // namespace settings

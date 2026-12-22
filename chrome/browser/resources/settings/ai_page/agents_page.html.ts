@@ -24,20 +24,29 @@ export function getHtml(this: SettingsAgentsPageElement) {
         <div id="agentsList" role="list"
             aria-labelledby="installedAgentsHeader">
           ${repeat(this.agents_, item => item.id, (item, index) => html`
-            <cr-link-row class="${index > 0 ? 'agent-row hr' : 'agent-row'}"
-                role="listitem" external using-slotted-label
-                data-agent-id="${item.id}" @click="${this.onAgentRowClick_}">
-              <div slot="label" class="agent-row-label">
-                ${item.iconUrl ? html`
-                  <img class="agent-icon" src="${item.iconUrl}" alt="">
-                ` : html`
-                  <cr-icon class="agent-icon" icon="settings:chrome-extension"
-                      aria-hidden="true">
-                  </cr-icon>
-                `}
-                <span class="agent-title">${item.title}</span>
-              </div>
-            </cr-link-row>
+            <div role="listitem">
+              <cr-link-row class="${index > 0 ? 'agent-row hr' : 'agent-row'}"
+                  external using-slotted-label data-agent-id="${item.id}"
+                  @click="${this.onAgentRowClick_}">
+                <div slot="label" class="agent-row-label">
+                  ${item.iconUrl ? html`
+                    <img class="agent-icon" src="${item.iconUrl}" alt="">
+                  ` : html`
+                    <cr-icon class="agent-icon" icon="settings:chrome-extension"
+                        aria-hidden="true">
+                    </cr-icon>
+                  `}
+                  <span class="agent-title">${item.title}</span>
+                </div>
+              </cr-link-row>
+              <settings-toggle-button class="tab-access-toggle"
+                  label="$i18n{agentsTabAccessLabel}"
+                  sub-label="$i18n{agentsTabAccessSublabel}" .ariaLabel="${
+                      this.i18n('agentsTabAccessAriaLabel', item.title)}"
+                  data-agent-id="${item.id}" ?checked="${item.tabAccessAllowed}"
+                  @change="${this.onTabAccessToggleChange_}">
+              </settings-toggle-button>
+            </div>
           `)}
         </div>
       ` : html`

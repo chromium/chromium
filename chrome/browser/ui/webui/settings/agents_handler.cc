@@ -15,12 +15,17 @@
 #include "base/functional/callback.h"
 #include "base/strings/utf_string_conversions.h"
 #include "chrome/browser/agents/agent.h"
+#include "chrome/browser/agents/agent_capabilities.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
+#include "chrome/common/extensions/api/agent/agent_info.h"
 #include "components/prefs/pref_service.h"
 #include "content/public/browser/web_ui.h"
+#include "extensions/browser/extension_registry.h"
+#include "extensions/common/extension.h"
+#include "extensions/common/extension_set.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/webui/web_ui_util.h"
@@ -36,9 +41,10 @@ struct AgentsHandler::AgentDisplayKey {
   std::string id;
   std::u16string title;
   uint32_t icon_generation_id = 0;
+  bool tab_access_allowed = true;
 
-  // Two keys are equal when the agent's extension ID, displayed title, and
-  // loaded icon bitmap generation all match.
+  // Two keys are equal when the agent's extension ID, displayed title, loaded
+  // icon bitmap generation, and tab access all match.
   friend bool operator==(const AgentDisplayKey&,
                          const AgentDisplayKey&) = default;
 };
@@ -71,6 +77,8 @@ AgentsHandler::AgentsHandler(
           agents::AgentServiceFactory::GetForProfile(&profile_.get())) {
     agent_service_observation_.Observe(service);
   }
+  extension_prefs_observation_.Observe(
+      extensions::ExtensionPrefs::Get(&profile_.get()));
   pref_change_registrar_.Init(profile_->GetPrefs());
   auto on_change = base::BindRepeating(&AgentsHandler::OnOriginListsPrefChanged,
                                        base::Unretained(this));
@@ -101,10 +109,13 @@ void AgentsHandler::GetAgents(GetAgentsCallback callback) {
       SkBitmap bitmap = GetAgentIconBitmap(agent, device_scale_factor);
       const uint32_t icon_generation_id =
           bitmap.drawsNothing() ? 0 : bitmap.getGenerationID();
+      const bool tab_access_allowed = agents::HasCapability(
+          &profile_.get(), agent.extension_id, agents::Capability::kTabs);
       snapshot.push_back(AgentDisplayKey{
           .id = agent.extension_id,
           .title = agent.title,
           .icon_generation_id = icon_generation_id,
+          .tab_access_allowed = tab_access_allowed,
       });
       std::optional<GURL> icon_url;
       if (!bitmap.drawsNothing()) {
@@ -112,11 +123,27 @@ void AgentsHandler::GetAgents(GetAgentsCallback callback) {
       }
       agents_list.push_back(settings_agents::mojom::AgentInfo::New(
           agent.extension_id, base::UTF16ToUTF8(agent.title),
-          std::move(icon_url)));
+          std::move(icon_url), tab_access_allowed));
     }
   }
   last_notified_agents_ = std::move(snapshot);
   std::move(callback).Run(std::move(agents_list));
+}
+
+void AgentsHandler::SetTabAccessAllowed(const std::string& agent_id,
+                                        bool allowed,
+                                        SetTabAccessAllowedCallback callback) {
+  // `SetCapability()` CHECKs for an installed agent, but the agent may have
+  // been removed since the page last fetched the list.
+  const extensions::Extension* extension =
+      extensions::ExtensionRegistry::Get(&profile_.get())
+          ->enabled_extensions()
+          .GetByID(agent_id);
+  if (extension && extensions::AgentInfo::IsAgent(*extension)) {
+    agents::SetCapability(&profile_.get(), agent_id, agents::Capability::kTabs,
+                          allowed);
+  }
+  std::move(callback).Run();
 }
 
 void AgentsHandler::GetOriginLists(GetOriginListsCallback callback) {
@@ -170,6 +197,18 @@ void AgentsHandler::OnAgentsChanged() {
   page_->OnAgentsChanged();
 }
 
+void AgentsHandler::OnExtensionPrefsUpdated(
+    const extensions::ExtensionId& extension_id) {
+  // This runs for every pref of every extension. `OnAgentsChanged()` only
+  // notifies the page if something it displays changed.
+  OnAgentsChanged();
+}
+
+void AgentsHandler::OnExtensionPrefsWillBeDestroyed(
+    extensions::ExtensionPrefs* prefs) {
+  extension_prefs_observation_.Reset();
+}
+
 std::vector<AgentsHandler::AgentDisplayKey>
 AgentsHandler::BuildDisplaySnapshot() const {
   std::vector<AgentDisplayKey> snapshot;
@@ -185,6 +224,8 @@ AgentsHandler::BuildDisplaySnapshot() const {
           .id = agent.extension_id,
           .title = agent.title,
           .icon_generation_id = icon_generation_id,
+          .tab_access_allowed = agents::HasCapability(
+              &profile_.get(), agent.extension_id, agents::Capability::kTabs),
       });
     }
   }

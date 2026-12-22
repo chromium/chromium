@@ -4285,6 +4285,15 @@
   <message name="IDS_SETTINGS_AGENTS_NO_AGENTS_INSTALLED" translateable="false" desc="Empty state message shown when no agents are installed.">
     No agents installed
   </message>
+  <message name="IDS_SETTINGS_AGENTS_TAB_ACCESS_LABEL" translateable="false" desc="Label for the toggle, shown under each installed agent, that controls whether that agent can list and manage tabs and windows.">
+    Allow tab and window access
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_TAB_ACCESS_SUBLABEL" translateable="false" desc="Sublabel for the toggle that controls whether an agent can list and manage tabs and windows. Tabs that the user approved for one of the agent's tasks are controlled separately.">
+    Let this agent list and manage your tabs and windows. Turning this off doesn't affect tabs approved for a task.
+  </message>
+  <message name="IDS_SETTINGS_AGENTS_TAB_ACCESS_ARIA_LABEL" translateable="false" desc="Accessible label for the toggle that controls whether an agent can list and manage tabs and windows. Includes the agent's name, because each installed agent has its own toggle.">
+    Allow tab and window access for <ph name="AGENT_NAME">$1<ex>My Agent</ex></ph>
+  </message>
   <message name="IDS_SETTINGS_AGENTS_ALWAYS_ALLOWED_ORIGINS_HEADER" translateable="false" desc="Header for the list of origins agents are always allowed to navigate to.">
     Always allowed origins
   </message>
