@@ -6,9 +6,10 @@
 
 #include <stddef.h>
 
-#include <memory>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/i18n/rtl.h"
 #include "base/strings/strcat.h"
 #include "base/strings/stringprintf.h"
 #include "base/strings/utf_string_conversions.h"
@@ -18,14 +19,16 @@
 #include "ui/gfx/color_palette.h"
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/render_text.h"
-#include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/examples_window.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/layout/table_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
@@ -44,100 +47,101 @@ TextfieldExample::~TextfieldExample() {
 }
 
 void TextfieldExample::CreateExampleView(View* container) {
-  TableLayout* layout =
-      container->SetLayoutManager(std::make_unique<views::TableLayout>());
-  layout
-      ->AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch, 0.2f,
-                  TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 0.8f,
-                 TableLayout::ColumnSize::kUsePreferred, 0, 0);
+  // Returns a textfield named like the label next to it.
+  auto textfield = [](int label_id, raw_ptr<Textfield>* address) {
+    return Builder<Textfield>().CopyAddressTo(address).SetAccessibleName(
+        GetStringUTF16(label_id));
+  };
+  auto label = [](int label_id) {
+    return Builder<Label>().SetText(GetStringUTF16(label_id));
+  };
+  auto button = [](int label_id, Button::PressedCallback callback) {
+    return Builder<LabelButton>()
+        .SetText(GetStringUTF16(label_id))
+        .SetCallback(std::move(callback));
+  };
+
+  Builder<TableLayoutView> table =
+      Builder<TableLayoutView>()
+          .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch, 0.2f,
+                     TableLayout::ColumnSize::kUsePreferred, 0, 0)
+          .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 0.8f,
+                     TableLayout::ColumnSize::kUsePreferred, 0, 0);
   for (int i = 0; i < 12; ++i) {
-    layout->AddPaddingRow(TableLayout::kFixedSize, 5)
-        .AddRows(1, TableLayout::kFixedSize);
+    if (i > 0) {
+      table.AddPaddingRow(TableLayout::kFixedSize, 5);
+    }
+    table.AddRows(1, TableLayout::kFixedSize, 0);
   }
 
-  container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_TEXTFIELD_NAME_LABEL)));
-  name_ = container->AddChildView(std::make_unique<Textfield>());
-  name_->set_controller(this);
-  name_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_TEXTFIELD_NAME_LABEL));
+  // Textfields in different states, each next to its label.
+  table.AddChildren(
+      label(IDS_TEXTFIELD_NAME_LABEL),
+      textfield(IDS_TEXTFIELD_NAME_LABEL, &name_).SetController(this),
+      label(IDS_TEXTFIELD_PASSWORD_LABEL),
+      textfield(IDS_TEXTFIELD_PASSWORD_LABEL, &password_)
+          .SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD)
+          .SetPlaceholderText(
+              GetStringUTF16(IDS_TEXTFIELD_PASSWORD_PLACEHOLDER))
+          .SetController(this),
+      label(IDS_TEXTFIELD_DISABLED_LABEL),
+      textfield(IDS_TEXTFIELD_DISABLED_LABEL, &disabled_)
+          .SetEnabled(false)
+          .SetText(GetStringUTF16(IDS_TEXTFIELD_DISABLED_PLACEHOLDER)),
+      label(IDS_TEXTFIELD_READ_ONLY_LABEL),
+      textfield(IDS_TEXTFIELD_READ_ONLY_LABEL, &read_only_)
+          .SetReadOnly(true)
+          .SetText(GetStringUTF16(IDS_TEXTFIELD_READ_ONLY_PLACEHOLDER)),
+      label(IDS_TEXTFIELD_INVALID_LABEL),
+      textfield(IDS_TEXTFIELD_INVALID_LABEL, &invalid_)
+          .SetInvalid(true)
+          .SetPlaceholderText(
+              GetStringUTF16(IDS_TEXTFIELD_INVALID_PLACEHOLDER)),
+      label(IDS_TEXTFIELD_RTL_LABEL),
+      textfield(IDS_TEXTFIELD_RTL_LABEL, &rtl_)
+          .CustomConfigure(base::BindOnce([](Textfield* textfield) {
+            textfield->ChangeTextDirectionAndLayoutAlignment(
+                base::i18n::RIGHT_TO_LEFT);
+          })));
 
-  container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_TEXTFIELD_PASSWORD_LABEL)));
-  password_ = container->AddChildView(std::make_unique<Textfield>());
-  password_->SetTextInputType(ui::TEXT_INPUT_TYPE_PASSWORD);
-  password_->SetPlaceholderText(
-      GetStringUTF16(IDS_TEXTFIELD_PASSWORD_PLACEHOLDER));
-  password_->set_controller(this);
-  password_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_TEXTFIELD_PASSWORD_LABEL));
+  // Buttons that act on the textfields, in the first column.
+  table.AddChildren(
+      button(
+          IDS_TEXTFIELD_SHOW_PASSWORD_LABEL,
+          base::BindRepeating(
+              [](TextfieldExample* example) {
+                PrintStatus(base::StrCat(
+                    {"Password [",
+                     base::UTF16ToUTF8(example->password_->GetText()), "]"}));
+              },
+              base::Unretained(this))),
+      Builder<View>(),
+      button(IDS_TEXTFIELD_BACKGROUND_LABEL,
+             base::BindRepeating(
+                 [](TextfieldExample* example) {
+                   example->password_->SetBackgroundColor(gfx::kGoogleRed300);
+                 },
+                 base::Unretained(this))),
+      Builder<View>(),
+      button(IDS_TEXTFIELD_CLEAR_LABEL,
+             base::BindRepeating(&TextfieldExample::ClearAllButtonPressed,
+                                 base::Unretained(this))),
+      Builder<View>(),
+      button(IDS_TEXTFIELD_APPEND_LABEL,
+             base::BindRepeating(&TextfieldExample::AppendButtonPressed,
+                                 base::Unretained(this))),
+      Builder<View>(),
+      button(IDS_TEXTFIELD_SET_LABEL,
+             base::BindRepeating(&TextfieldExample::SetButtonPressed,
+                                 base::Unretained(this))),
+      Builder<View>(),
+      button(IDS_TEXTFIELD_SET_STYLE_LABEL,
+             base::BindRepeating(&TextfieldExample::SetStyleButtonPressed,
+                                 base::Unretained(this))));
 
-  container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_TEXTFIELD_DISABLED_LABEL)));
-  disabled_ = container->AddChildView(std::make_unique<Textfield>());
-  disabled_->SetEnabled(false);
-  disabled_->SetText(GetStringUTF16(IDS_TEXTFIELD_DISABLED_PLACEHOLDER));
-  disabled_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_TEXTFIELD_DISABLED_LABEL));
-
-  container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_TEXTFIELD_READ_ONLY_LABEL)));
-  read_only_ = container->AddChildView(std::make_unique<Textfield>());
-  read_only_->SetReadOnly(true);
-  read_only_->SetText(GetStringUTF16(IDS_TEXTFIELD_READ_ONLY_PLACEHOLDER));
-  read_only_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_TEXTFIELD_READ_ONLY_LABEL));
-
-  container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_TEXTFIELD_INVALID_LABEL)));
-  invalid_ = container->AddChildView(std::make_unique<Textfield>());
-  invalid_->SetInvalid(true);
-  invalid_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_TEXTFIELD_INVALID_LABEL));
-  invalid_->SetPlaceholderText(
-      l10n_util::GetStringUTF16(IDS_TEXTFIELD_INVALID_PLACEHOLDER));
-  container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_TEXTFIELD_RTL_LABEL)));
-  rtl_ = container->AddChildView(std::make_unique<Textfield>());
-  rtl_->ChangeTextDirectionAndLayoutAlignment(base::i18n::RIGHT_TO_LEFT);
-  rtl_->GetViewAccessibility().SetName(
-      l10n_util::GetStringUTF16(IDS_TEXTFIELD_RTL_LABEL));
-
-  show_password_ = container->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(
-          [](TextfieldExample* example) {
-            PrintStatus(base::StrCat(
-                {"Password [", base::UTF16ToUTF8(example->password_->GetText()),
-                 "]"}));
-          },
-          base::Unretained(this)),
-      GetStringUTF16(IDS_TEXTFIELD_SHOW_PASSWORD_LABEL)));
-  container->AddChildView(std::make_unique<View>());
-  set_background_ = container->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&Textfield::SetBackgroundColor,
-                          base::Unretained(password_), gfx::kGoogleRed300),
-      GetStringUTF16(IDS_TEXTFIELD_BACKGROUND_LABEL)));
-  container->AddChildView(std::make_unique<View>());
-  clear_all_ = container->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TextfieldExample::ClearAllButtonPressed,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_TEXTFIELD_CLEAR_LABEL)));
-  container->AddChildView(std::make_unique<View>());
-  append_ = container->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TextfieldExample::AppendButtonPressed,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_TEXTFIELD_APPEND_LABEL)));
-  container->AddChildView(std::make_unique<View>());
-  set_ = container->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TextfieldExample::SetButtonPressed,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_TEXTFIELD_SET_LABEL)));
-  container->AddChildView(std::make_unique<View>());
-  set_style_ = container->AddChildView(std::make_unique<LabelButton>(
-      base::BindRepeating(&TextfieldExample::SetStyleButtonPressed,
-                          base::Unretained(this)),
-      GetStringUTF16(IDS_TEXTFIELD_SET_STYLE_LABEL)));
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChild(std::move(table)))
+      .BuildChildren();
 }
 
 bool TextfieldExample::HandleKeyEvent(Textfield* sender,

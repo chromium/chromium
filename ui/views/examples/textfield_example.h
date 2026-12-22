@@ -10,9 +10,6 @@
 #include "ui/views/examples/example_base.h"
 
 namespace views {
-
-class LabelButton;
-
 namespace examples {
 
 // TextfieldExample mimics login screen.
@@ -48,14 +45,6 @@ class VIEWS_EXAMPLES_EXPORT TextfieldExample : public ExampleBase,
   raw_ptr<Textfield> read_only_ = nullptr;
   raw_ptr<Textfield> invalid_ = nullptr;
   raw_ptr<Textfield> rtl_ = nullptr;
-
-  // Various buttons to control textfield.
-  raw_ptr<LabelButton> show_password_ = nullptr;
-  raw_ptr<LabelButton> set_background_ = nullptr;
-  raw_ptr<LabelButton> clear_all_ = nullptr;
-  raw_ptr<LabelButton> append_ = nullptr;
-  raw_ptr<LabelButton> set_ = nullptr;
-  raw_ptr<LabelButton> set_style_ = nullptr;
 };
 
 }  // namespace examples

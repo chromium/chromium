@@ -11,22 +11,23 @@
 #include <string>
 #include <utility>
 
-#include "third_party/skia/include/core/SkColor.h"
+#include "base/functional/bind.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/events/event.h"
 #include "ui/gfx/range/range.h"
 #include "ui/gfx/render_text.h"
 #include "ui/views/accessibility/view_accessibility.h"
-#include "ui/views/background.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/layout/table_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 
 using l10n_util::GetStringUTF16;
@@ -173,57 +174,73 @@ MultilineExample::~MultilineExample() {
 }
 
 void MultilineExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<views::TableLayout>())
-      ->AddColumn(LayoutAlignment::kStart, LayoutAlignment::kCenter,
-                  TableLayout::kFixedSize,
-                  TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 1.0f,
-                 TableLayout::ColumnSize::kFixed, 0, 0)
-      .AddRows(4, TableLayout::kFixedSize);
-
   const std::u16string kTestString = u"qwertyالرئيسيةasdfgh";
 
-  container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_MULTILINE_RENDER_TEXT_LABEL)));
-  render_text_view_ =
-      container->AddChildView(std::make_unique<RenderTextView>());
-  render_text_view_->SetText(kTestString);
+  auto render_text_view = std::make_unique<RenderTextView>();
+  render_text_view_ = render_text_view.get();
+  render_text_view->SetText(kTestString);
 
-  label_checkbox_ = container->AddChildView(std::make_unique<Checkbox>(
-      GetStringUTF16(IDS_MULTILINE_LABEL),
-      base::BindRepeating(
-          [](MultilineExample* example) {
-            example->label_->SetText(example->label_checkbox_->GetChecked()
-                                         ? example->textfield_->GetText()
-                                         : std::u16string());
-          },
-          base::Unretained(this))));
-  label_checkbox_->SetChecked(true);
-  label_checkbox_->SetRequestFocusOnPress(false);
-  label_ = container->AddChildView(std::make_unique<PreferredSizeLabel>());
-  label_->SetText(kTestString);
-  label_->SetMultiLine(true);
-  label_->SetBorder(CreateSolidBorder(
-      2, ExamplesColorIds::kColorMultilineExampleLabelBorder));
+  Label* sample_text_label = nullptr;
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChild(
+          Builder<TableLayoutView>()
+              .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kCenter,
+                         TableLayout::kFixedSize,
+                         TableLayout::ColumnSize::kUsePreferred, 0, 0)
+              .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch,
+                         1.0f, TableLayout::ColumnSize::kFixed, 0, 0)
+              .AddRows(4, TableLayout::kFixedSize, 0)
+              .AddChildren(
+                  // Row 1: text drawn by a RenderText.
+                  Builder<Label>().SetText(
+                      GetStringUTF16(IDS_MULTILINE_RENDER_TEXT_LABEL)),
+                  Builder<View>(std::move(render_text_view)),
+                  // Row 2: the same text in a multiline Label.
+                  Builder<Checkbox>()
+                      .CopyAddressTo(&label_checkbox_)
+                      .SetText(GetStringUTF16(IDS_MULTILINE_LABEL))
+                      .SetCallback(base::BindRepeating(
+                          [](MultilineExample* example) {
+                            example->label_->SetText(
+                                example->label_checkbox_->GetChecked()
+                                    ? example->textfield_->GetText()
+                                    : std::u16string());
+                          },
+                          base::Unretained(this)))
+                      .SetChecked(true)
+                      .SetRequestFocusOnPress(false),
+                  Builder<Label>(std::make_unique<PreferredSizeLabel>())
+                      .CopyAddressTo(&label_)
+                      .SetText(kTestString)
+                      .SetMultiLine(true)
+                      .SetBorder(CreateSolidBorder(
+                          2,
+                          ExamplesColorIds::kColorMultilineExampleLabelBorder)),
+                  // Row 3: toggles eliding the RenderText after 3 lines.
+                  Builder<Checkbox>()
+                      .CopyAddressTo(&elision_checkbox_)
+                      .SetText(GetStringUTF16(IDS_MULTILINE_ELIDE_LABEL))
+                      .SetCallback(base::BindRepeating(
+                          [](MultilineExample* example) {
+                            example->render_text_view_->SetMaxLines(
+                                example->elision_checkbox_->GetChecked() ? 3
+                                                                         : 0);
+                          },
+                          base::Unretained(this)))
+                      .SetChecked(false)
+                      .SetRequestFocusOnPress(false),
+                  Builder<View>(),
+                  // Row 4: the text to show in the rows above.
+                  Builder<Label>()
+                      .CopyAddressTo(&sample_text_label)
+                      .SetText(GetStringUTF16(IDS_MULTILINE_SAMPLE_TEXT_LABEL)),
+                  Builder<Textfield>()
+                      .CopyAddressTo(&textfield_)
+                      .SetController(this)
+                      .SetText(kTestString))))
+      .BuildChildren();
 
-  elision_checkbox_ = container->AddChildView(std::make_unique<Checkbox>(
-      GetStringUTF16(IDS_MULTILINE_ELIDE_LABEL),
-      base::BindRepeating(
-          [](MultilineExample* example) {
-            example->render_text_view_->SetMaxLines(
-                example->elision_checkbox_->GetChecked() ? 3 : 0);
-          },
-          base::Unretained(this))));
-  elision_checkbox_->SetChecked(false);
-  elision_checkbox_->SetRequestFocusOnPress(false);
-  container->AddChildView(std::make_unique<View>());
-
-  auto* label = container->AddChildView(
-      std::make_unique<Label>(GetStringUTF16(IDS_MULTILINE_SAMPLE_TEXT_LABEL)));
-  textfield_ = container->AddChildView(std::make_unique<Textfield>());
-  textfield_->set_controller(this);
-  textfield_->SetText(kTestString);
-  textfield_->GetViewAccessibility().SetName(*label);
+  textfield_->GetViewAccessibility().SetName(*sample_text_label);
 }
 
 void MultilineExample::ContentsChanged(Textfield* sender,
