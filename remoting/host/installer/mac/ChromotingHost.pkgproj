@@ -621,7 +621,7 @@
 						<key>IC_REQUIREMENT_OS_DISTRIBUTION_TYPE</key>
 						<integer>0</integer>
 						<key>IC_REQUIREMENT_OS_MINIMUM_VERSION</key>
-						<integer>101300</integer>
+						<integer>130000</integer>
 					</dict>
 					<key>IC_REQUIREMENT_CHECK_TYPE</key>
 					<integer>1</integer>
@@ -633,7 +633,7 @@
 							<key>LANGUAGE</key>
 							<string>English</string>
 							<key>VALUE</key>
-							<string>@@HOST_NAME@@ requires 10.15 or newer.</string>
+							<string>@@HOST_NAME@@ requires 13.0 or newer.</string>
 						</dict>
 					</array>
 					<key>NAME</key>
