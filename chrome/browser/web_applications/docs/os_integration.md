@@ -148,7 +148,12 @@ the following steps:
      this, `update-desktop-database` is executed on the user's applications
      directory. This cache update is necessary for file managers (like Nautilus
      or Nemo) to recognize any file handler associations declared in the
-     `.desktop` file.
+     `.desktop` file. The file passed to `xdg-desktop-menu` has no `MimeType`
+     key, and the full file is written over the installed copy afterwards: some
+     `xdg-desktop-menu` versions make a newly installed entry the default
+     application for each of its MIME types that has no default in a
+     `defaults.list` file, and installing an app must not change the user's
+     default applications.
 
 ### DynamicLauncher Portal
 

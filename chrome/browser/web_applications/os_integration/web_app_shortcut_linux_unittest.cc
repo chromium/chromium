@@ -647,25 +647,14 @@ TEST_P(WebAppShortcutLinuxTest, CreateDesktopShortcutWithProtocols) {
         ValidateCreateDesktopShortcutLaunchXdgUtility(
             argv, exit_code, GetApplicationsPath(), invoke_count);
 
-        // Validate protocols were added to contents correctly
+        // xdg-desktop-menu must not see the MimeType key, so that it doesn't
+        // make the app the default handler for its protocols.
         if (invoke_count == 2) {
-          std::string expected_contents =
-              shell_integration_linux::GetDesktopFileContents(
-                  shell_integration_linux::internal::GetChromeExePath(),
-                  GenerateApplicationNameFromInfo(*shortcut_info),
-                  shortcut_info->url, shortcut_info->app_id,
-                  shortcut_info->title, GetExpectedIconPath(),
-                  shortcut_info->profile_path, "",
-                  "x-scheme-handler/mailto;x-scheme-handler/web+testing", false,
-                  "", shortcut_info->actions);
-
-          base::FilePath application_shortcut_path(argv[5]);
-          EXPECT_TRUE(base::PathExists(application_shortcut_path));
-
           std::string actual_contents;
-          EXPECT_TRUE(base::ReadFileToString(application_shortcut_path,
+          EXPECT_TRUE(base::ReadFileToString(base::FilePath(argv[5]),
                                              &actual_contents));
-          EXPECT_EQ(expected_contents, actual_contents);
+          EXPECT_THAT(actual_contents,
+                      testing::Not(testing::HasSubstr("MimeType=")));
         }
         invoke_count++;
 
@@ -680,11 +669,25 @@ TEST_P(WebAppShortcutLinuxTest, CreateDesktopShortcutWithProtocols) {
   EXPECT_TRUE(CreateDesktopShortcutForTest(*shortcut_info, locations));
   EXPECT_EQ(invoke_count, 4);
 
-  // At this point, we've already validated creation in the Application menu
-  // because of the hook into XdgUtilityForTesting.
-  // Validate the shortcut was created, and the contents are what we expect
-  // them to be.
+  // The installed applications menu entry has the protocols.
+  {
+    std::string expected_contents =
+        shell_integration_linux::GetDesktopFileContents(
+            shell_integration_linux::internal::GetChromeExePath(),
+            GenerateApplicationNameFromInfo(*shortcut_info), shortcut_info->url,
+            shortcut_info->app_id, shortcut_info->title, GetExpectedIconPath(),
+            shortcut_info->profile_path, "",
+            "x-scheme-handler/mailto;x-scheme-handler/web+testing", false, "",
+            shortcut_info->actions);
 
+    std::string actual_contents;
+    ASSERT_TRUE(base::ReadFileToString(
+        GetApplicationsPath().Append(GetTemplateFilename()), &actual_contents));
+    EXPECT_EQ(expected_contents, actual_contents);
+  }
+
+  // Validate the other shortcuts were created, and the contents are what
+  // they're expected to be.
   {
     std::string expected_contents =
         shell_integration_linux::GetDesktopFileContents(
@@ -756,44 +759,14 @@ TEST_P(WebAppShortcutLinuxTest,
         ValidateCreateDesktopShortcutLaunchXdgUtility(
             argv, exit_code, GetApplicationsPath(), invoke_count);
 
-        // Validate MIME types were added to contents correctly:
-        // - "image/png" and "text/plain" from file_handler_mime_types are kept.
-        // - "x-scheme-handler/web+testing" is added from protocol_handlers.
-        // - "x-scheme-handler/mailto" from file_handler_mime_types is filtered
-        //   out and must NOT appear in the .desktop file.
-        // Each of these expectations is explicitly asserted below.
+        // xdg-desktop-menu must not see the MimeType key, so that it doesn't
+        // make the app the default handler for its types.
         if (invoke_count == 2) {
-          std::string expected_contents =
-              shell_integration_linux::GetDesktopFileContents(
-                  shell_integration_linux::internal::GetChromeExePath(),
-                  GenerateApplicationNameFromInfo(*shortcut_info),
-                  shortcut_info->url, shortcut_info->app_id,
-                  shortcut_info->title, GetExpectedIconPath(),
-                  shortcut_info->profile_path, "",
-                  "image/png;text/plain;x-scheme-handler/web+testing", false,
-                  "", shortcut_info->actions);
-
-          base::FilePath application_shortcut_path(argv[5]);
-          EXPECT_TRUE(base::PathExists(application_shortcut_path));
-
           std::string actual_contents;
-          EXPECT_TRUE(base::ReadFileToString(application_shortcut_path,
+          EXPECT_TRUE(base::ReadFileToString(base::FilePath(argv[5]),
                                              &actual_contents));
-          EXPECT_EQ(expected_contents, actual_contents);
-
-          // Explicitly verify protocol handler is present in .desktop file.
           EXPECT_THAT(actual_contents,
-                      testing::HasSubstr("x-scheme-handler/web+testing"));
-
-          // Explicitly verify valid file handler MIME types are present.
-          EXPECT_THAT(actual_contents, testing::HasSubstr("image/png"));
-          EXPECT_THAT(actual_contents, testing::HasSubstr("text/plain"));
-
-          // Explicitly verify x-scheme-handler/mailto from file handlers was
-          // filtered out and does not exist in the .desktop file.
-          EXPECT_THAT(
-              actual_contents,
-              testing::Not(testing::HasSubstr("x-scheme-handler/mailto")));
+                      testing::Not(testing::HasSubstr("MimeType=")));
         }
         invoke_count++;
 
@@ -807,6 +780,26 @@ TEST_P(WebAppShortcutLinuxTest,
 
   EXPECT_TRUE(CreateDesktopShortcutForTest(*shortcut_info, locations));
   EXPECT_EQ(invoke_count, 4);
+
+  // Validate MIME types were added to the installed entry correctly:
+  // - "image/png" and "text/plain" from file_handler_mime_types are kept.
+  // - "x-scheme-handler/web+testing" is added from protocol_handlers.
+  // - "x-scheme-handler/mailto" from file_handler_mime_types is filtered
+  //   out and must NOT appear in the .desktop file.
+  std::string expected_contents =
+      shell_integration_linux::GetDesktopFileContents(
+          shell_integration_linux::internal::GetChromeExePath(),
+          GenerateApplicationNameFromInfo(*shortcut_info), shortcut_info->url,
+          shortcut_info->app_id, shortcut_info->title, GetExpectedIconPath(),
+          shortcut_info->profile_path, "",
+          "image/png;text/plain;x-scheme-handler/web+testing", false, "",
+          shortcut_info->actions);
+  std::string actual_contents;
+  ASSERT_TRUE(base::ReadFileToString(
+      GetApplicationsPath().Append(GetTemplateFilename()), &actual_contents));
+  EXPECT_EQ(expected_contents, actual_contents);
+  EXPECT_THAT(actual_contents,
+              testing::Not(testing::HasSubstr("x-scheme-handler/mailto")));
 }
 
 TEST_P(WebAppShortcutLinuxTest,

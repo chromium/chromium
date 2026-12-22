@@ -21,6 +21,7 @@
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
+#include "base/files/important_file_writer.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -194,6 +195,16 @@ base::FilePath GetDirectoryFilenameForDesktopName(
 base::FilePath GetDirectoryFilename(base::Environment* env) {
   return GetDirectoryFilenameForDesktopName(
       version_info::nix::GetDesktopName(*env));
+}
+
+// Returns `contents` without its MimeType key. xdg-desktop-menu matches
+// "MimeType=" anywhere in a line, so drop every line that contains it.
+std::string RemoveMimeTypeKey(std::string_view contents) {
+  std::vector<std::string_view> lines = base::SplitStringPiece(
+      contents, "\n", base::KEEP_WHITESPACE, base::SPLIT_WANT_ALL);
+  std::erase_if(
+      lines, [](std::string_view line) { return line.contains("MimeType="); });
+  return base::JoinString(lines, "\n");
 }
 
 }  // namespace
@@ -621,8 +632,14 @@ bool CreateShortcutInApplicationsMenuLegacy(
     }
   }
 
+  // xdg-desktop-menu install (xdg-utils 1.1.3, and later versions when the
+  // user's defaults.list exists) makes the entry the default application for
+  // every type in its MimeType key that has no default in a defaults.list
+  // file. Installing an app must not change the user's defaults, so install
+  // the entry without that key and write the full entry over it afterwards.
+  const std::string install_contents = RemoveMimeTypeKey(contents);
   base::FilePath temp_file_path = temp_dir.GetPath().Append(shortcut_filename);
-  if (!base::WriteFile(temp_file_path, contents)) {
+  if (!base::WriteFile(temp_file_path, install_contents)) {
     RecordCreateShortcut(
         CreateShortcutResult::kCorruptApplicationsMenuShortcut);
     return false;
@@ -647,6 +664,18 @@ bool CreateShortcutInApplicationsMenuLegacy(
 
   if (exit_code != 0) {
     RecordCreateShortcut(CreateShortcutResult::kFailToInstallShortcut);
+    return false;
+  }
+
+  // Replace the installed copy atomically, so a failed write leaves it intact.
+  if (install_contents != contents &&
+      !base::ImportantFileWriter::WriteFileAtomically(
+          shell_integration_linux::GetHostXDGDataWriteLocation(env)
+              .Append("applications")
+              .Append(shortcut_filename),
+          contents)) {
+    RecordCreateShortcut(
+        CreateShortcutResult::kCorruptApplicationsMenuShortcut);
     return false;
   }
 
