@@ -1877,9 +1877,6 @@ NavigationCapturingProcess::GetEffectiveClientModeAndBrowser(
       // existing browser. So never return a browser in this case.
       break;
     case blink::mojom::DisplayMode::kTabbed: {
-      // TODO(crbug.com/403587716): Add tests for this case. Test should mimic
-      // opening two app windows and prioritizing the one that gets passed in
-      // NavigateParams.
       if (CanReparentWebContentsIntoBrowser(navigation_params_browser_.get()) &&
           AppBrowserController::IsForWebApp(navigation_params_browser_.get(),
                                             app_id)) {

@@ -4,6 +4,7 @@
 
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "base/strings/strcat.h"
@@ -27,6 +28,7 @@
 #include "chrome/browser/ui/navigator/browser_navigator_params_utils.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
+#include "chrome/browser/ui/web_applications/app_browser_controller.h"
 #include "chrome/browser/ui/web_applications/navigation_capturing_process.h"
 #include "chrome/browser/ui/web_applications/test/web_app_browsertest_util.h"
 #include "chrome/browser/ui/web_applications/web_app_browser_controller.h"
@@ -36,6 +38,7 @@
 #include "chrome/browser/web_applications/navigation_capturing_metrics.h"
 #include "chrome/browser/web_applications/test/web_app_install_test_utils.h"
 #include "chrome/browser/web_applications/web_app_command_scheduler.h"
+#include "chrome/browser/web_applications/web_app_install_info.h"
 #include "chrome/browser/web_applications/web_app_provider.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
@@ -52,6 +55,7 @@
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-shared.h"
 #include "third_party/blink/public/common/features_generated.h"
+#include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/display_mode.mojom-shared.h"
 #include "third_party/blink/public/mojom/manifest/manifest_launch_handler.mojom-shared.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -362,6 +366,58 @@ IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
 
   int index = new_browser->tab_strip_model()->GetIndexOfWebContents(new_tab2);
   EXPECT_NE(index, TabStripModel::kNoTab);
+}
+
+IN_PROC_BROWSER_TEST_F(NavigationCapturingBrowserNavigatorBrowserTest,
+                       NavigateBrowserUsedForNavigateNewTabbedApp) {
+  const GURL start_url = GetAppNoManifestUrl();
+  auto app_info = WebAppInstallInfo::CreateWithStartUrlForTesting(start_url);
+  app_info->scope = start_url.GetWithoutFilename();
+  app_info->display_mode = blink::mojom::DisplayMode::kTabbed;
+  app_info->user_display_mode = mojom::UserDisplayMode::kStandalone;
+  app_info->launch_handler = blink::Manifest::LaunchHandler(
+      blink::mojom::ManifestLaunchHandler_ClientMode::kNavigateNew);
+  const webapps::AppId app_id =
+      test::InstallWebApp(profile(), std::move(app_info));
+  ASSERT_EQ(apps::test::EnableLinkCapturingByUser(profile(), app_id),
+            base::ok());
+
+  auto [first, second] = GetTwoDistinctBrowsersForSameApp(app_id, start_url);
+  ASSERT_TRUE(first);
+  ASSERT_TRUE(second);
+  ASSERT_NE(first, second);
+  ASSERT_TRUE(AppBrowserController::IsForWebApp(first, app_id));
+  ASSERT_TRUE(AppBrowserController::IsForWebApp(second, app_id));
+
+  // Target the window that the fallback lookup would not choose.
+  BrowserWindowInterface* fallback =
+      AppBrowserController::FindForWebApp(*profile(), app_id);
+  ASSERT_TRUE(fallback == first || fallback == second);
+  BrowserWindowInterface* target = fallback == first ? second : first;
+  const size_t window_count = GlobalBrowserCollection::GetInstance()->GetSize();
+  const int target_count = target->GetTabStripModel()->count();
+  const int fallback_count = fallback->GetTabStripModel()->count();
+
+  base::HistogramTester histograms;
+  ui_test_utils::UrlLoadObserver observer(GetFinalPage());
+  NavigateParams params(target, GetFinalPage(), ui::PAGE_TRANSITION_LINK);
+  params.disposition = ui::mojom::WindowOpenDisposition::kNewForegroundTab;
+  // A same-app source would override the launch handler with navigate-new.
+  params.source_contents =
+      browser()->GetTabStripModel()->GetActiveWebContents();
+  ASSERT_TRUE(params.source_contents);
+  Navigate(&params);
+  observer.Wait();
+
+  histograms.ExpectUniqueSample("Webapp.NavigationCapturing.Result",
+                                NavigationCapturingInitialResult::kNewAppWindow,
+                                1);
+  EXPECT_EQ(window_count, GlobalBrowserCollection::GetInstance()->GetSize());
+  EXPECT_EQ(target_count + 1, target->GetTabStripModel()->count());
+  EXPECT_EQ(fallback_count, fallback->GetTabStripModel()->count());
+  EXPECT_EQ(observer.web_contents(),
+            target->GetTabStripModel()->GetActiveWebContents());
+  EXPECT_EQ(GetFinalPage(), observer.web_contents()->GetLastCommittedURL());
 }
 
 // Test that the browser provided in NavigateParams is used when finding an app
