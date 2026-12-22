@@ -73,6 +73,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/prefs/pref_service.h"
 #include "components/web_package/signed_web_bundles/signed_web_bundle_id.h"
+#include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/isolated_web_apps/key_distribution/iwa_runtime_data_provider.h"
 #include "components/webapps/isolated_web_apps/test_support/signing_keys.h"
 #include "components/webapps/isolated_web_apps/types/isolated_web_app_policy_constants.h"
@@ -1693,7 +1694,11 @@ class UpdateInstallPageProcessObserver {
         return;
       }
 
-      EXPECT_EQ(web_contents()->IsPrivileged(),
+      // The untrusted install page is never privileged. With isolation on,
+      // the persistent navigation policy blocks its popups instead.
+      EXPECT_FALSE(web_contents()->IsPrivileged());
+      EXPECT_EQ(webapps::WebAppUrlLoader::HasPersistentNavigationPolicy(
+                    web_contents()),
                 base::FeatureList::IsEnabled(
                     kIsolatedWebAppIsolateInstallPageProcess));
       content::RenderFrameHost* rfh = navigation_handle->GetRenderFrameHost();

@@ -204,11 +204,13 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
     int32_t feature_id = 0;
 
     // When true, documents and dedicated workers in this WebContents are never
-    // controlled by a service worker.
+    // controlled by a service worker. Non-privileged equivalent:
+    // CreateParams::disallow_service_worker_control.
     bool disallow_service_worker_control = false;
 
     // When true, frames in this WebContents may not create or connect to
-    // shared workers.
+    // shared workers. Non-privileged equivalent:
+    // CreateParams::disallow_shared_workers.
     bool disallow_shared_workers = false;
   };
 
@@ -377,6 +379,13 @@ class WebContents : public PageNavigator, public base::SupportsUserData {
 
     // See PrivilegedParams. Unset for ordinary WebContents.
     std::optional<PrivilegedParams> privileged_params;
+
+    // Same as the PrivilegedParams fields, but don't make the WebContents
+    // privileged. Use these for untrusted content. They apply only to this
+    // WebContents, not to popups it opens, so callers hosting untrusted
+    // content should also block window creation if needed.
+    bool disallow_service_worker_control = false;
+    bool disallow_shared_workers = false;
 
     // True if the `WebContents` is created for one specific initial WebUI (see
     // `WebUIConfig::IsInitialWebUI()` and

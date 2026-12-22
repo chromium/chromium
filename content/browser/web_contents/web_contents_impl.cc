@@ -4618,6 +4618,13 @@ void WebContentsImpl::Init(const WebContents::CreateParams& params,
   is_never_composited_ = params.is_never_composited;
 
   privileged_params_ = params.privileged_params;
+  disallow_service_worker_control_ = params.disallow_service_worker_control;
+  disallow_shared_workers_ = params.disallow_shared_workers;
+  if (privileged_params_) {
+    disallow_service_worker_control_ |=
+        privileged_params_->disallow_service_worker_control;
+    disallow_shared_workers_ |= privileged_params_->disallow_shared_workers;
+  }
 
   is_for_initial_webui_ = params.is_for_initial_webui;
 
@@ -11832,12 +11839,11 @@ void WebContentsImpl::BoostBackgroundExecution() {
 }
 
 bool WebContentsImpl::DoesWebContentsDisallowServiceWorkerControl() {
-  return privileged_params_ &&
-         privileged_params_->disallow_service_worker_control;
+  return disallow_service_worker_control_;
 }
 
 bool WebContentsImpl::DoesWebContentsDisallowSharedWorkers() {
-  return privileged_params_ && privileged_params_->disallow_shared_workers;
+  return disallow_shared_workers_;
 }
 
 WebContents* WebContentsImpl::GetDocumentPictureInPictureOpener() {

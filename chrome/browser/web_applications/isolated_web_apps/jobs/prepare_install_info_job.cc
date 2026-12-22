@@ -78,17 +78,23 @@ PrepareInstallInfoJob::PrepareInstallInfoJob(
       url_info_(std::move(url_info)),
       data_retriever_(std::move(data_retriever)) {
   profile_observation_.Observe(&profile);
+  const bool isolate_install_page =
+      base::FeatureList::IsEnabled(kIsolatedWebAppIsolateInstallPageProcess);
+
+  // The install page hosts untrusted content, so lock it down without making
+  // it privileged:
+  // - No service worker may control it (e.g. a root-scoped worker calling
+  //   `clients.claim()` could intercept its manifest and icon fetches).
+  // - No shared workers.
+  // - No popups or stray main-frame navigations.
   content::WebContents::CreateParams create_params(&profile);
-  if (base::FeatureList::IsEnabled(kIsolatedWebAppIsolateInstallPageProcess)) {
-    // Prevent any service worker (such as a root-scoped worker in the IWA's
-    // StoragePartition calling `clients.claim()`) from controlling the hidden
-    // install page and intercepting its manifest or icon subresource fetches.
-    content::WebContents::PrivilegedParams privileged_params;
-    privileged_params.disallow_service_worker_control = true;
-    privileged_params.disallow_shared_workers = true;
-    create_params.privileged_params = privileged_params;
-  }
+  create_params.disallow_service_worker_control = isolate_install_page;
+  create_params.disallow_shared_workers = isolate_install_page;
   web_contents_ = content::WebContents::Create(create_params);
+  if (isolate_install_page) {
+    webapps::WebAppUrlLoader::EnablePersistentNavigationPolicy(
+        web_contents_.get());
+  }
   webapps::InstallableManager::CreateForWebContents(web_contents_.get());
 }
 

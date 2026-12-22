@@ -284,15 +284,12 @@ void SharedWorkerServiceImpl::ConnectToWorker(
     return;
   }
 
-  // A WebContents created with PrivilegedParams may forbid shared workers.
-  // Shared worker matching ignores SiteInstance, so a shared instance would
-  // bridge the privileged/ordinary process boundary; disallow it when the
-  // requesting frame's WebContents opts out.
+  // Shared worker matching ignores SiteInstance, so a shared instance could
+  // bridge a process boundary. Refuse it if the frame's WebContents disallows
+  // shared workers.
   if (WebContentsImpl* web_contents =
           WebContentsImpl::FromRenderFrameHostImpl(render_frame_host)) {
-    const std::optional<WebContents::PrivilegedParams>& privileged_params =
-        web_contents->privileged_params();
-    if (privileged_params && privileged_params->disallow_shared_workers) {
+    if (web_contents->DoesWebContentsDisallowSharedWorkers()) {
       ScriptLoadFailed(std::move(client), /*error_message=*/"");
       return;
     }

@@ -6535,6 +6535,7 @@ void NavigationRequest::OnStartChecksComplete(
   CHECK(partition);
 
   // A WebContents that disallows service worker control (see
+  // WebContents::CreateParams::disallow_service_worker_control and
   // WebContents::PrivilegedParams) skips the service worker for the main
   // resource of every navigation it hosts -- across all frame trees, and for
   // both renderer-initiated and browser-initiated navigations -- so no document
