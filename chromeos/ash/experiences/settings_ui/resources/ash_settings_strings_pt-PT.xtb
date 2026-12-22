@@ -344,7 +344,7 @@
 <translation id="2091523941449737894">Os movimentos mais rápidos no touchpad movem o cursor mais longe</translation>
 <translation id="2091887806945687916">Som</translation>
 <translation id="2097950021134740304">Cancelar esquecimento da subscrição</translation>
-<translation id="2104166991923847969">Desativar a zona Wi-Fi automaticamente</translation>
+<translation id="2104166991923847969">Desativar zona Wi-Fi automaticamente</translation>
 <translation id="2106831557840787829">A criação do ChromeOS Flex foi possível devido a <ph name="BEGIN_LINK_CROS_OSS" />software de código aberto<ph name="END_LINK_CROS_OSS" /> adicional, como o <ph name="BEGIN_LINK_LINUX_OSS" />ambiente de programação Linux<ph name="END_LINK_LINUX_OSS" />.</translation>
 <translation id="2114995631896158695">Nenhum cartão SIM inserido</translation>
 <translation id="2121825465123208577">Redimensionar</translation>
@@ -2346,7 +2346,7 @@ Prima uma tecla ou um interruptor atribuído para remover a atribuição.</trans
 <translation id="8788008845761123079">Selecione um gesto para <ph name="SELECTED_ACTION" /></translation>
 <translation id="879413103056696865">Enquanto a zona Wi-Fi estiver ativada, o <ph name="PHONE_NAME" /> irá:</translation>
 <translation id="8798099450830957504">Predefinição</translation>
-<translation id="8807588541160250261">Quando não existem dispositivos ligados</translation>
+<translation id="8807588541160250261">Quando não existem dispositivos associados</translation>
 <translation id="8807632654848257479">Estável</translation>
 <translation id="8811862054141704416">Acesso ao microfone do Crostini</translation>
 <translation id="8814190375133053267">Wi-Fi</translation>
