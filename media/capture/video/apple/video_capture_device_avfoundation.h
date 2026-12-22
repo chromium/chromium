@@ -41,7 +41,9 @@ CAPTURE_EXPORT
 // initializes the instance and the underlying capture session and registers the
 // frame receiver.
 - (instancetype)initWithFrameReceiver:
-    (media::VideoCaptureDeviceAVFoundationFrameReceiver*)frameReceiver;
+    (media::VideoCaptureDeviceAVFoundationFrameReceiver*)frameReceiver
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Frame receiver registration or removal can also happen via explicit call
 // to -setFrameReceiver:. Re-registrations are safe and allowed, even during

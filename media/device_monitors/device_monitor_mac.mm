@@ -6,6 +6,7 @@
 
 #include <AVFoundation/AVFoundation.h>
 #include <CoreFoundation/CoreFoundation.h>
+#import <Foundation/Foundation.h>
 
 #include <algorithm>
 #include <set>
@@ -72,7 +73,8 @@ class SuspendObserverDelegate;
 }
 
 - (instancetype)initWithOnChangedCallback:
-    (const base::RepeatingClosure&)callback;
+    (const base::RepeatingClosure&)callback NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)startObserving:(AVCaptureDevice*)device;
 - (void)stopObserving:(AVCaptureDevice*)device;
 - (void)clearOnDeviceChangedCallback;

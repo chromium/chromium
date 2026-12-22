@@ -17,7 +17,9 @@
   Float64 _maxFrameRate;
 }
 - (instancetype)initWithMinFrameRate:(Float64)minFrameRate
-                        maxFrameRate:(Float64)maxFrameRate;
+                        maxFrameRate:(Float64)maxFrameRate
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 // Create a subclass of AVCaptureDeviceFormat because there is no API to
@@ -27,7 +29,8 @@
 - (instancetype)initWithWidth:(int)width
                        height:(int)height
                        fourCC:(FourCharCode)fourCC
-                    frameRate:(Float64)frameRate;
+                    frameRate:(Float64)frameRate NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)setSecondFrameRate:(Float64)frameRate;
 @end
 

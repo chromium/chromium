@@ -4,6 +4,7 @@
 
 #include "media/audio/mac/audio_loopback_input_mac_impl.h"
 
+#import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include <memory>
@@ -209,7 +210,8 @@ class SharedHelper : public base::RefCountedThreadSafe<SharedHelper> {
 }
 
 - (instancetype)initWithSharedHelper:
-    (scoped_refptr<media::SharedHelper>)sharedHelper;
+    (scoped_refptr<media::SharedHelper>)sharedHelper NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)stream:(SCStream*)stream didStopWithError:(NSError*)error;
 - (void)stream:(SCStream*)stream
     didOutputSampleBuffer:(CMSampleBufferRef)sampleBuffer

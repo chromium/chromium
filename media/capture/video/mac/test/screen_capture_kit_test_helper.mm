@@ -45,6 +45,15 @@
   }
   return self;
 }
+
+- (instancetype)init {
+  return [self initWithID:0
+                    title:nil
+        owningApplication:nil
+              windowLayer:0
+                    frame:CGRectZero
+                 onScreen:NO];
+}
 @end
 
 @implementation FakeSCDisplay
