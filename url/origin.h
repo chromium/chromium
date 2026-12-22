@@ -379,8 +379,6 @@ class CRUBIT_UNSAFE_BITWISE_RELOCATABLE COMPONENT_EXPORT(URL) Origin {
   friend struct mojo::UrlOriginAdapter;
   friend struct mojo::StructTraits<url::mojom::OriginDataView, url::Origin>;
   friend IPC::ParamTraits<url::Origin>;
-  friend COMPONENT_EXPORT(URL) std::ostream& operator<<(std::ostream& out,
-                                                        const Origin& origin);
   friend class blink::StorageKeyTest;
   friend class optimization_guide::SecurityOriginSerializer;
 
@@ -435,14 +433,12 @@ class CRUBIT_UNSAFE_BITWISE_RELOCATABLE COMPONENT_EXPORT(URL) Origin {
     }
 
    private:
-    friend class OriginTest;
-
     // mutable to support lazy generation.
     mutable base::UnguessableToken token_;
   };
 
-  // This needs to be friended within Origin as well, since Nonce is a private
-  // nested class of Origin.
+  // This needs to be friended within Origin, since Nonce is a private nested
+  // class of Origin.
   friend COMPONENT_EXPORT(URL) std::ostream& operator<<(std::ostream& out,
                                                         const Nonce& nonce);
 

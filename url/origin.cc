@@ -374,20 +374,13 @@ std::optional<Origin> Origin::Deserialize(std::string_view value) {
 
   std::optional<base::UnguessableToken> nonce_token =
       base::UnguessableToken::Deserialize(nonce_high, nonce_low);
-
-  // Legacy serialized origins with an uninitialized (0, 0) nonce are still
-  // accepted as an uninitialized `Origin::Nonce`.
-  //
-  // TODO(https://crbug.com/599491030): Simplify this code by rejecting `(0, 0)`
-  // nonces instead of special-casing them.
-  Origin::Nonce nonce;
-  if (nonce_token.has_value()) {
-    nonce = Origin::Nonce(nonce_token.value());
+  if (!nonce_token.has_value()) {
+    // Reject empty `(0, 0)` nonces, because `Origin::SerializeWithNonce()`
+    // always initializes nonces before serializing.
+    return std::nullopt;
   }
-  Origin origin;
-  origin.nonce_ = std::move(nonce);
-  origin.tuple_ = std::move(tuple);
-  return origin;
+
+  return Origin(Origin::Nonce(*nonce_token), std::move(tuple));
 }
 
 void Origin::WriteIntoTrace(perfetto::TracedValue context) const {
