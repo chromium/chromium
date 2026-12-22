@@ -29,8 +29,9 @@ class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
   ~AndroidAutofillProviderBridgeImpl() override;
 
   // AndroidAutofillProviderBridge:
-  void AttachToJavaAutofillProvider(JNIEnv* env,
-                                    jni_zero::JavaRef<jobject> obj) override;
+  void AttachToJavaAutofillProvider(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAutofillProvider> obj) override;
   void SendPrefillRequest(FormDataAndroid& form) override;
   void StartAutofillSession(FormDataAndroid& form,
                             const FieldInfo& field,
@@ -55,24 +56,23 @@ class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
   // WebContents associated with the Java `AutofillProvider` is changed or the
   // Java `AutofillProvider` is destroyed. It indicates that the Java Peer is
   // about to be destroyed.
-  void DetachFromJavaAutofillProvider(JNIEnv* env);
+  void DetachFromJavaAutofillProvider();
 
   // Asks the `Delegate` whether passkeys options are available.
-  bool HasPasskeyRequest(JNIEnv* env);
+  bool HasPasskeyRequest();
 
   // Informs the `Delegate` that the linked form should be sent to the renderer
   // for filling. Invoked when the user has accepted Autofill.
-  void OnAutofillAvailable(JNIEnv* env);
+  void OnAutofillAvailable();
 
   // Informs the `Delegate` that the datalist `value` should be accepted in the
   // renderer. Invoked when the user has accepted a datalist entry.
-  void OnAcceptDataListSuggestion(JNIEnv* env, std::u16string value);
+  void OnAcceptDataListSuggestion(std::u16string value);
 
   // Informs the `Delegate` that the `WebContents`' native view should set the
   // anchor rect for `anchor_view` to the specified bounds. Invoked when opening
   // a datalist popup.
-  void SetAnchorViewRect(JNIEnv* env,
-                         jni_zero::JavaRef<JView> anchor_view,
+  void SetAnchorViewRect(jni_zero::JavaRef<JView> anchor_view,
                          float x,
                          float y,
                          float width,
@@ -82,19 +82,17 @@ class AndroidAutofillProviderBridgeImpl : public AndroidAutofillProviderBridge {
   // `is_shown` indicates whether the bottom sheet was shown and
   // `provided_autofill_structure` describes whether an Autofill ViewStructure
   // was provided to the Autofill framework prior to showing the bottom sheet.
-  void OnShowBottomSheetResult(JNIEnv* env,
-                               bool is_shown,
-                               bool provided_autofill_structure);
+  void OnShowBottomSheetResult(bool is_shown, bool provided_autofill_structure);
 
   // Informs the `Delegate` that the platform Autofill input UI (e.g., dropdown
   // or keyboard inline suggestions) was displayed for the active session.
-  void OnDidShowSuggestions(JNIEnv* env);
+  void OnDidShowSuggestions();
 
   // Informs the `Delegate` that the user explicitly requested passkeys options.
-  void OnTriggerPasskeyRequest(JNIEnv* env);
+  void OnTriggerPasskeyRequest();
 
   // Informs the `Delegate` that the context switch ended the session.
-  void OnSessionEndedByContextSwitch(JNIEnv* env);
+  void OnSessionEndedByContextSwitch();
 
  private:
   // The delegate of the bridge.

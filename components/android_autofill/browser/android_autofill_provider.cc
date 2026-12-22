@@ -158,7 +158,7 @@ AndroidAutofillProvider::~AndroidAutofillProvider() = default;
 
 void AndroidAutofillProvider::AttachToJavaAutofillProvider(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj) {
+    jni_zero::JavaRef<JAutofillProvider> obj) {
   bridge_->AttachToJavaAutofillProvider(env, obj);
 }
 

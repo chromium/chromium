@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/memory/raw_ref.h"
+#include "components/android_autofill/browser/jni_headers/FormFieldData_shared_jni.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/form_field_data.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -60,7 +61,7 @@ class FormFieldDataAndroid {
 
   virtual ~FormFieldDataAndroid();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaPeer();
+  jni_zero::ScopedJavaLocalRef<JFormFieldData> GetJavaPeer();
   void UpdateFromJava();
   void OnFormFieldDidChange(std::u16string_view value);
 

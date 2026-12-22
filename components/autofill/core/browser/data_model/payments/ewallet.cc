@@ -78,26 +78,26 @@ jni_zero::ScopedJavaLocalRef<JEwallet> CreateJavaEwalletFromNative(
                        return std::to_underlying(rail);
                      });
 
-  return Java_Ewallet_create(env, ewallet.payment_instrument().instrument_id(),
-                             ewallet.payment_instrument().nickname(),
-                             ewallet.payment_instrument().display_icon_url(),
-                             supported_payment_rails_array,
-                             ewallet.payment_instrument().is_fido_enrolled(),
-                             ewallet.ewallet_name(),
-                             ewallet.account_display_name());
+  return EwalletJni::create(env, ewallet.payment_instrument().instrument_id(),
+                            ewallet.payment_instrument().nickname(),
+                            ewallet.payment_instrument().display_icon_url(),
+                            supported_payment_rails_array,
+                            ewallet.payment_instrument().is_fido_enrolled(),
+                            ewallet.ewallet_name(),
+                            ewallet.account_display_name());
 }
 
 Ewallet CreateNativeEwalletFromJava(JNIEnv* env,
                                     jni_zero::JavaRef<JEwallet> jewallet) {
-  int64_t instrument_id = Java_PaymentInstrument_getInstrumentId(env, jewallet);
-  std::u16string nickname = Java_PaymentInstrument_getNickname(env, jewallet);
-  GURL display_icon_url =
-      Java_PaymentInstrument_getDisplayIconUrl(env, jewallet);
-  bool is_fido_enrolled =
-      Java_PaymentInstrument_getIsFidoEnrolled(env, jewallet);
-  std::u16string ewallet_name = Java_Ewallet_getEwalletName(env, jewallet);
-  std::u16string account_display_name =
-      Java_Ewallet_getAccountDisplayName(env, jewallet);
+  // Ewallet extends PaymentInstrument, and generated mirror types are flat.
+  jni_zero::JavaRef<JPaymentInstrument> jpayment_instrument =
+      jewallet.As<JPaymentInstrument>();
+  int64_t instrument_id = jpayment_instrument->getInstrumentId(env);
+  std::u16string nickname = jpayment_instrument->getNickname(env);
+  GURL display_icon_url = jpayment_instrument->getDisplayIconUrl(env);
+  bool is_fido_enrolled = jpayment_instrument->getIsFidoEnrolled(env);
+  std::u16string ewallet_name = jewallet->getEwalletName(env);
+  std::u16string account_display_name = jewallet->getAccountDisplayName(env);
   return Ewallet(instrument_id, nickname, display_icon_url, ewallet_name,
                  account_display_name, /*supported_payment_link_uris=*/{},
                  is_fido_enrolled);

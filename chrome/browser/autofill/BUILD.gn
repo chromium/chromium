@@ -158,6 +158,7 @@ static_library("autofill") {
       "//components/autofill/android:main_autofill_jni_headers",
       "//components/autofill/android:payments_jni_headers",
       "//components/messages/android",
+      "//components/one_time_tokens/android/backend/sms:backend",
       "//third_party/jni_zero",
     ]
     deps += [
@@ -174,7 +175,6 @@ static_library("autofill") {
       "//components/autofill/core/common/mojom:mojo_types",
       "//components/consent_auditor",
       "//components/messages/android:feature_flags",
-      "//components/one_time_tokens/android/backend/sms:backend",
       "//components/password_manager/core/browser",
       "//components/personal_context/core",
       "//components/personal_context/core:features",

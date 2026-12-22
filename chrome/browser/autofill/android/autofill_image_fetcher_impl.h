@@ -32,7 +32,10 @@ class AutofillImageFetcherImpl : public AutofillImageFetcherBase,
   void FetchValuableImagesForURLs(base::span<const GURL> image_urls) override;
   const gfx::Image* GetCachedImageForUrl(const GURL& image_url,
                                          ImageType image_type) const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaImageFetcher() override;
+
+  // Returns the owned AutofillImageFetcher Java object, creating it if it
+  // doesn't already exist.
+  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaImageFetcher();
 
  private:
   raw_ptr<ProfileKey> key_;

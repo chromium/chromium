@@ -22,8 +22,7 @@ struct ToJniTrait<JSelectOption, autofill::SelectOption> {
   static ScopedJavaLocalRef<JSelectOption> Convert(
       JNIEnv* env,
       const autofill::SelectOption& option) {
-    return autofill::Java_SelectOption_Constructor(env, option.value,
-                                                   option.text);
+    return SelectOptionJni::New(env, option.value, option.text);
   }
 };
 

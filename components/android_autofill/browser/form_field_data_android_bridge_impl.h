@@ -9,6 +9,7 @@
 
 #include "components/android_autofill/browser/form_field_data_android.h"
 #include "components/android_autofill/browser/form_field_data_android_bridge.h"
+#include "components/android_autofill/browser/jni_headers/FormFieldData_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace autofill {
@@ -23,7 +24,7 @@ class FormFieldDataAndroidBridgeImpl : public FormFieldDataAndroidBridge {
   ~FormFieldDataAndroidBridgeImpl() override;
 
   // FormFieldDataAndroidBridge:
-  jni_zero::ScopedJavaLocalRef<jobject> GetOrCreateJavaPeer(
+  jni_zero::ScopedJavaLocalRef<JFormFieldData> GetOrCreateJavaPeer(
       const FormFieldData& field,
       const FormFieldDataAndroid::FieldTypes& field_types) override;
   void UpdateFieldFromJava(FormFieldData& field) override;

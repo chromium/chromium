@@ -100,16 +100,16 @@ std::unique_ptr<AddressValidator> CreateAddressValidator(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-void OnAddressNormalized(jni_zero::ScopedJavaGlobalRef<jobject> jdelegate,
-                         bool success,
-                         const AutofillProfile& profile) {
+void OnAddressNormalized(
+    jni_zero::ScopedJavaGlobalRef<
+        JAddressNormalizer_NormalizedAddressRequestDelegate> jdelegate,
+    bool success,
+    const AutofillProfile& profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   if (success) {
-    Java_NormalizedAddressRequestDelegate_onAddressNormalized(
-        env, jdelegate, profile.CreateJavaObject());
+    jdelegate->onAddressNormalized(env, profile.CreateJavaObject());
   } else {
-    Java_NormalizedAddressRequestDelegate_onCouldNotNormalize(
-        env, jdelegate, profile.CreateJavaObject());
+    jdelegate->onCouldNotNormalize(env, profile.CreateJavaObject());
   }
 }
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -278,7 +278,7 @@ bool AddressNormalizerImpl::NormalizeAddressSync(AutofillProfile* profile) {
 jni_zero::ScopedJavaLocalRef<JAddressNormalizer>
 AddressNormalizerImpl::GetJavaObject() {
   if (!java_ref_) {
-    java_ref_.Reset(Java_AddressNormalizer_Constructor(
+    java_ref_.Reset(AddressNormalizerJni::New(
         jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
   }
   return jni_zero::ScopedJavaLocalRef<JAddressNormalizer>(java_ref_);
@@ -301,8 +301,10 @@ void AddressNormalizerImpl::StartAddressNormalization(
   // Start the normalization.
   NormalizeAddressAsync(
       profile, jtimeout_seconds,
-      base::BindOnce(&OnAddressNormalized,
-                     jni_zero::ScopedJavaGlobalRef<jobject>(jdelegate)));
+      base::BindOnce(
+          &OnAddressNormalized,
+          jni_zero::ScopedJavaGlobalRef<
+              JAddressNormalizer_NormalizedAddressRequestDelegate>(jdelegate)));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

@@ -77,11 +77,11 @@ class JniDelegateImpl : public JniDelegate {
       federations_array.push_back(
           url::GURLAndroid::FromNativeGURL(env, federation));
     }
-    Java_ThirdPartyCredentialManagerBridge_get(
-        env, GetOrCreateBridge(), web_contents.GetJavaWebContents(),
-        is_auto_select_allowed, include_passwords, federations_array,
+    GetOrCreateBridge()->get(
+        env, web_contents.GetJavaWebContents(), is_auto_select_allowed,
+        include_passwords, federations_array,
         base::android::ConvertUTF8ToJavaString(env, origin),
-        base::android::ToJniCallback<JPasswordCredentialResponse>(
+        jni_zero::ToJniType<JCallback<JPasswordCredentialResponse>>(
             std::move(completion_callback)));
   }
 
@@ -91,12 +91,13 @@ class JniDelegateImpl : public JniDelegate {
              const std::string& origin,
              base::OnceCallback<void(bool)> completion_callback) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_ThirdPartyCredentialManagerBridge_store(
-        env, GetOrCreateBridge(), web_contents.GetJavaWebContents(),
+    GetOrCreateBridge()->store(
+        env, web_contents.GetJavaWebContents(),
         base::android::ConvertUTF16ToJavaString(env, username),
         base::android::ConvertUTF16ToJavaString(env, password),
         base::android::ConvertUTF8ToJavaString(env, origin),
-        base::android::ToJniCallback<JBoolean>(std::move(completion_callback)));
+        jni_zero::ToJniType<JCallback<JBoolean>>(
+            std::move(completion_callback)));
   }
 
   void Cancel() override {
@@ -104,20 +105,22 @@ class JniDelegateImpl : public JniDelegate {
       return;
     }
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_ThirdPartyCredentialManagerBridge_cancel(env, java_bridge_);
+    java_bridge_->cancel(env);
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> GetOrCreateBridge() {
+  jni_zero::ScopedJavaGlobalRef<JThirdPartyCredentialManagerBridge>
+  GetOrCreateBridge() {
     if (!java_bridge_) {
-      java_bridge_.Reset(Java_ThirdPartyCredentialManagerBridge_Constructor(
+      java_bridge_.Reset(ThirdPartyCredentialManagerBridgeJni::New(
           jni_zero::AttachCurrentThread()));
     }
     return java_bridge_;
   }
 
   // The corresponding Java ThirdPartyCredentialManagerBridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JThirdPartyCredentialManagerBridge>
+      java_bridge_;
 };
 
 ThirdPartyCredentialManagerBridge::ThirdPartyCredentialManagerBridge()

@@ -28,7 +28,7 @@ using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
 static void JNI_AutofillProvider_Init(JNIEnv* env,
-                                      JavaRef<jobject> jcaller,
+                                      JavaRef<JAutofillProvider> jcaller,
                                       JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   DCHECK(web_contents);
@@ -44,33 +44,33 @@ AndroidAutofillProviderBridgeImpl::AndroidAutofillProviderBridgeImpl(
 
 AndroidAutofillProviderBridgeImpl::~AndroidAutofillProviderBridgeImpl() {
   JNIEnv* env = AttachCurrentThread();
-  if (ScopedJavaLocalRef<jobject> obj = java_ref_.get(env); !obj.is_null()) {
-    Java_AutofillProvider_setNativeAutofillProvider(env, obj, 0);
+  if (ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
+      !obj.is_null()) {
+    obj->setNativeAutofillProvider(env, 0);
   }
 }
 
 void AndroidAutofillProviderBridgeImpl::AttachToJavaAutofillProvider(
     JNIEnv* env,
-    JavaRef<jobject> jcaller) {
+    JavaRef<JAutofillProvider> jcaller) {
   DCHECK(java_ref_.get(env).is_null());
   java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, jcaller);
 
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_AutofillProvider_setNativeAutofillProvider(
-      env, obj, reinterpret_cast<intptr_t>(this));
+  obj->setNativeAutofillProvider(env, reinterpret_cast<intptr_t>(this));
 }
 
 void AndroidAutofillProviderBridgeImpl::SendPrefillRequest(
     FormDataAndroid& form) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_AutofillProvider_sendPrefillRequest(env, obj, form.GetJavaPeer());
+  obj->sendPrefillRequest(env, form.GetJavaPeer());
 }
 
 void AndroidAutofillProviderBridgeImpl::StartAutofillSession(
@@ -78,40 +78,38 @@ void AndroidAutofillProviderBridgeImpl::StartAutofillSession(
     const FieldInfo& field,
     bool has_server_predictions) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_AutofillProvider_startAutofillSession(
-      env, obj, form.GetJavaPeer(), field.index, field.bounds.x(),
-      field.bounds.y(), field.bounds.width(), field.bounds.height(),
-      has_server_predictions);
+  obj->startAutofillSession(
+      env, form.GetJavaPeer(), field.index, field.bounds.x(), field.bounds.y(),
+      field.bounds.width(), field.bounds.height(), has_server_predictions);
 }
 
 void AndroidAutofillProviderBridgeImpl::OnServerPredictionsAvailable() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
-  Java_AutofillProvider_onServerPredictionsAvailable(env, obj);
+  obj->onServerPredictionsAvailable(env);
 }
 
 void AndroidAutofillProviderBridgeImpl::OnFocusChanged(
     const std::optional<FieldInfo>& field) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
   if (field) {
-    Java_AutofillProvider_onFocusChanged(
-        env, obj, /*focusOnForm=*/true, field->index, field->bounds.x(),
-        field->bounds.y(), field->bounds.width(), field->bounds.height());
+    obj->onFocusChanged(env, /*focusOnForm=*/true, field->index,
+                        field->bounds.x(), field->bounds.y(),
+                        field->bounds.width(), field->bounds.height());
   } else {
-    Java_AutofillProvider_onFocusChanged(env, obj, /*focusOnForm=*/false, 0, 0,
-                                         0, 0, 0);
+    obj->onFocusChanged(env, /*focusOnForm=*/false, 0, 0, 0, 0, 0);
   }
 }
 
@@ -120,7 +118,7 @@ void AndroidAutofillProviderBridgeImpl::ShowDatalistPopup(
     const gfx::RectF& bounds,
     bool is_rtl) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -134,120 +132,114 @@ void AndroidAutofillProviderBridgeImpl::ShowDatalistPopup(
     labels.push_back(option.text);
   }
 
-  Java_AutofillProvider_showDatalistPopup(
-      env, obj, ToJavaArrayOfStrings(env, values),
-      ToJavaArrayOfStrings(env, labels), bounds.x(), bounds.y(), bounds.width(),
-      bounds.height(), is_rtl);
+  obj->showDatalistPopup(env, ToJavaArrayOfStrings(env, values),
+                         ToJavaArrayOfStrings(env, labels), bounds.x(),
+                         bounds.y(), bounds.width(), bounds.height(), is_rtl);
 }
 
 void AndroidAutofillProviderBridgeImpl::HideDatalistPopup() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_AutofillProvider_hideDatalistPopup(env, obj);
+  obj->hideDatalistPopup(env);
 }
 
 void AndroidAutofillProviderBridgeImpl::OnFormFieldDidChange(
     const FieldInfo& field) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_AutofillProvider_onFormFieldDidChange(
-      env, obj, field.index, field.bounds.x(), field.bounds.y(),
-      field.bounds.width(), field.bounds.height());
+  obj->onFormFieldDidChange(env, field.index, field.bounds.x(),
+                            field.bounds.y(), field.bounds.width(),
+                            field.bounds.height());
 }
 
 void AndroidAutofillProviderBridgeImpl::OnFormFieldVisibilitiesDidChange(
     base::span<const int> indices) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_AutofillProvider_onFormFieldVisibilitiesDidChange(
-      env, obj, ToJavaIntArray(env, indices));
+  obj->onFormFieldVisibilitiesDidChange(env, ToJavaIntArray(env, indices));
 }
 
 void AndroidAutofillProviderBridgeImpl::OnFormSubmitted(
     mojom::SubmissionSource submission_source) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_AutofillProvider_onFormSubmitted(env, obj,
-                                        static_cast<int>(submission_source));
+  obj->onFormSubmitted(env, static_cast<int>(submission_source));
 }
 
 void AndroidAutofillProviderBridgeImpl::OnDidAutofillForm() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_AutofillProvider_onDidAutofillForm(env, obj);
+  obj->onDidAutofillForm(env);
 }
 
 void AndroidAutofillProviderBridgeImpl::CancelSession() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_AutofillProvider_cancelSession(env, obj);
+  obj->cancelSession(env);
 }
 
 void AndroidAutofillProviderBridgeImpl::Reset() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_AutofillProvider_reset(env, obj);
+  obj->reset(env);
 }
 
 bool AndroidAutofillProviderBridgeImpl::IsAutofillDisabled() const {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JAutofillProvider> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return true;
   }
 
-  return Java_AutofillProvider_isAutofillDisabled(env, obj);
+  return obj->isAutofillDisabled(env);
 }
 
-void AndroidAutofillProviderBridgeImpl::DetachFromJavaAutofillProvider(
-    JNIEnv* env) {
+void AndroidAutofillProviderBridgeImpl::DetachFromJavaAutofillProvider() {
   java_ref_.reset();
 }
 
-bool AndroidAutofillProviderBridgeImpl::HasPasskeyRequest(JNIEnv* env) {
+bool AndroidAutofillProviderBridgeImpl::HasPasskeyRequest() {
   return delegate_->HasPasskeyRequest();
 }
 
-void AndroidAutofillProviderBridgeImpl::OnAutofillAvailable(JNIEnv* env) {
+void AndroidAutofillProviderBridgeImpl::OnAutofillAvailable() {
   delegate_->OnAutofillAvailable();
 }
 
 void AndroidAutofillProviderBridgeImpl::OnAcceptDataListSuggestion(
-    JNIEnv* env,
     std::u16string value) {
   delegate_->OnAcceptDatalistSuggestion(value);
 }
 
 void AndroidAutofillProviderBridgeImpl::SetAnchorViewRect(
-    JNIEnv* env,
     JavaRef<JView> anchor_view,
     float x,
     float y,
@@ -257,22 +249,20 @@ void AndroidAutofillProviderBridgeImpl::SetAnchorViewRect(
 }
 
 void AndroidAutofillProviderBridgeImpl::OnShowBottomSheetResult(
-    JNIEnv* env,
     bool is_shown,
     bool provided_autofill_structure) {
   delegate_->OnShowBottomSheetResult(is_shown, provided_autofill_structure);
 }
 
-void AndroidAutofillProviderBridgeImpl::OnDidShowSuggestions(JNIEnv* env) {
+void AndroidAutofillProviderBridgeImpl::OnDidShowSuggestions() {
   delegate_->OnDidShowSuggestions();
 }
 
-void AndroidAutofillProviderBridgeImpl::OnTriggerPasskeyRequest(JNIEnv* env) {
+void AndroidAutofillProviderBridgeImpl::OnTriggerPasskeyRequest() {
   delegate_->OnTriggerPasskeyRequest();
 }
 
-void AndroidAutofillProviderBridgeImpl::OnSessionEndedByContextSwitch(
-    JNIEnv* env) {
+void AndroidAutofillProviderBridgeImpl::OnSessionEndedByContextSwitch() {
   delegate_->OnSessionEndedByContextSwitch();
 }
 

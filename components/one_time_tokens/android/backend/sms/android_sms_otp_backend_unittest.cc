@@ -28,7 +28,7 @@ using testing::StrictMock;
 class MockAndroidSmsOtpFetchReceiverBridge
     : public AndroidSmsOtpFetchReceiverBridgeInterface {
  public:
-  MOCK_METHOD(jni_zero::ScopedJavaGlobalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaGlobalRef<JAndroidSmsOtpFetchReceiverBridge>,
               GetJavaBridge,
               (),
               (const));
@@ -38,7 +38,11 @@ class MockAndroidSmsOtpFetchReceiverBridge
 class MockAndroidSmsOtpFetchDispatcherBridge
     : public AndroidSmsOtpFetchDispatcherBridgeInterface {
  public:
-  MOCK_METHOD(bool, Init, (jni_zero::ScopedJavaGlobalRef<jobject>), ());
+  MOCK_METHOD(
+      bool,
+      Init,
+      (jni_zero::ScopedJavaGlobalRef<JAndroidSmsOtpFetchReceiverBridge>),
+      ());
   MOCK_METHOD(void, RetrieveSmsOtp, (), ());
 };
 
@@ -63,7 +67,8 @@ class AndroidSmsOtpBackendTest : public testing::Test {
     auto dispatcher_bridge = CreateMockDispatcherBridge();
     EXPECT_CALL(*receiver_bridge, SetConsumer);
     EXPECT_CALL(*receiver_bridge, GetJavaBridge)
-        .WillOnce(Return(jni_zero::ScopedJavaGlobalRef<jobject>()));
+        .WillOnce(Return(jni_zero::ScopedJavaGlobalRef<
+                         JAndroidSmsOtpFetchReceiverBridge>()));
     EXPECT_CALL(*dispatcher_bridge, Init).WillOnce(Return(init_success));
     EXPECT_CALL(*dispatcher_bridge, RetrieveSmsOtp)
         .Times(expected_retrieve_calls);

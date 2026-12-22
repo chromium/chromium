@@ -37,18 +37,17 @@ jni_zero::ScopedJavaLocalRef<JAutofillAddressEditorUiInfo>
 AutofillAddressEditorUiInfoAndroid::Create(
     JNIEnv* env,
     const AutofillAddressEditorUiInfoAndroid& editor_info) {
-  return Java_AutofillAddressEditorUiInfo_Constructor(
-      env, editor_info.best_language_tag, editor_info.components);
+  return AutofillAddressEditorUiInfoJni::New(env, editor_info.best_language_tag,
+                                             editor_info.components);
 }
 
 AutofillAddressEditorUiInfoAndroid
 AutofillAddressEditorUiInfoAndroid::FromJavaAutofillAddressEditorUIInfo(
     JNIEnv* env,
     jni_zero::JavaRef<JAutofillAddressEditorUiInfo> j_editor_info) {
-  std::string best_language_code =
-      Java_AutofillAddressEditorUiInfo_getBestLanguageTag(env, j_editor_info);
+  std::string best_language_code = j_editor_info->getBestLanguageTag(env);
   std::vector<AutofillAddressUiComponentAndroid> ui_components =
-      Java_AutofillAddressEditorUiInfo_getComponents(env, j_editor_info);
+      j_editor_info->getComponents(env);
   return AutofillAddressEditorUiInfoAndroid(std::move(best_language_code),
                                             std::move(ui_components));
 }

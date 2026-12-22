@@ -2554,18 +2554,16 @@ TEST_F(AutofillProfileTest, JavaObjectConversion_getInfo) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   const AutofillProfile profile =
       test::GetFullProfile(AddressCountryCode("DE"));
-  const jni_zero::ScopedJavaLocalRef<jobject> jprofile =
+  const jni_zero::ScopedJavaLocalRef<JAutofillProfile> jprofile =
       profile.CreateJavaObject();
   ASSERT_TRUE(jprofile);
 
   // In Java, `getInfo(NAME_FULL)` returns `GetRawInfo(NAME_FULL)`.
-  EXPECT_EQ(Java_AutofillProfile_getInfo(env, jprofile, NAME_FULL),
-            profile.GetRawInfo(NAME_FULL));
+  EXPECT_EQ(jprofile->getInfo(env, NAME_FULL), profile.GetRawInfo(NAME_FULL));
   // In Java, `getInfo(ADDRESS_HOME_COUNTRY)` returns
   // `GetRawInfo(ADDRESS_HOME_COUNTRY)` (e.g. "DE"), not the localized country
   // name.
-  EXPECT_EQ(Java_AutofillProfile_getInfo(env, jprofile, ADDRESS_HOME_COUNTRY),
-            u"DE");
+  EXPECT_EQ(jprofile->getInfo(env, ADDRESS_HOME_COUNTRY), u"DE");
 }
 
 TEST_F(AutofillProfileTest,
@@ -2578,16 +2576,13 @@ TEST_F(AutofillProfileTest,
   ASSERT_TRUE(jprofile);
 
   // Modify some fields in Java.
-  Java_AutofillProfile_setInfo(
-      env, jprofile, static_cast<int32_t>(ADDRESS_HOME_COUNTRY), u"US",
-      std::to_underlying(VerificationStatus::kUserVerified));
-  Java_AutofillProfile_setInfo(
-      env, jprofile, static_cast<int32_t>(NAME_FULL), u"Something Else",
-      std::to_underlying(VerificationStatus::kUserVerified));
-  Java_AutofillProfile_setInfo(
-      env, jprofile, static_cast<int32_t>(EMAIL_ADDRESS),
-      profile.GetRawInfo(EMAIL_ADDRESS),
-      std::to_underlying(VerificationStatus::kNoStatus));
+  jprofile->setInfo(env, static_cast<int32_t>(ADDRESS_HOME_COUNTRY), u"US",
+                    std::to_underlying(VerificationStatus::kUserVerified));
+  jprofile->setInfo(env, static_cast<int32_t>(NAME_FULL), u"Something Else",
+                    std::to_underlying(VerificationStatus::kUserVerified));
+  jprofile->setInfo(env, static_cast<int32_t>(EMAIL_ADDRESS),
+                    profile.GetRawInfo(EMAIL_ADDRESS),
+                    std::to_underlying(VerificationStatus::kNoStatus));
 
   AutofillProfile modified_profile = AutofillProfile::CreateFromJavaObject(
       jprofile, &profile, base::i18n::GetKnownLanguageTag("en-US"));

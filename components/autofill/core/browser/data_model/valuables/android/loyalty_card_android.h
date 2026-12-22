@@ -23,21 +23,16 @@ template <>
 struct FromJniTrait<autofill::LoyaltyCard, JLoyaltyCard> {
   static autofill::LoyaltyCard Convert(JNIEnv* env,
                                        JavaRef<JLoyaltyCard> j_object) {
-    autofill::ValuableId loyalty_card_id = autofill::ValuableId(
-        autofill::Java_LoyaltyCard_getLoyaltyCardId(env, j_object));
-    std::string merchant_name =
-        autofill::Java_LoyaltyCard_getMerchantName(env, j_object);
-    std::string program_name =
-        autofill::Java_LoyaltyCard_getProgramName(env, j_object);
-    GURL program_logo =
-        autofill::Java_LoyaltyCard_getProgramLogo(env, j_object);
-    std::string loyalty_card_number =
-        autofill::Java_LoyaltyCard_getLoyaltyCardNumber(env, j_object);
-    std::vector<GURL> merchant_domains =
-        autofill::Java_LoyaltyCard_getMerchantDomains(env, j_object);
-    base::Time use_date = base::Time::FromMillisecondsSinceUnixEpoch(
-        autofill::Java_LoyaltyCard_getUseDate(env, j_object));
-    int64_t use_count = autofill::Java_LoyaltyCard_getUseCount(env, j_object);
+    autofill::ValuableId loyalty_card_id =
+        autofill::ValuableId(j_object->getLoyaltyCardId(env));
+    std::string merchant_name = j_object->getMerchantName(env);
+    std::string program_name = j_object->getProgramName(env);
+    GURL program_logo = j_object->getProgramLogo(env);
+    std::string loyalty_card_number = j_object->getLoyaltyCardNumber(env);
+    std::vector<GURL> merchant_domains = j_object->getMerchantDomains(env);
+    base::Time use_date =
+        base::Time::FromMillisecondsSinceUnixEpoch(j_object->getUseDate(env));
+    int64_t use_count = j_object->getUseCount(env);
     return autofill::LoyaltyCard(
         std::move(loyalty_card_id), std::move(merchant_name),
         std::move(program_name), std::move(program_logo),
@@ -51,7 +46,7 @@ struct ToJniTrait<JLoyaltyCard, autofill::LoyaltyCard> {
   static ScopedJavaLocalRef<JLoyaltyCard> Convert(
       JNIEnv* env,
       const autofill::LoyaltyCard& loyalty_card) {
-    return autofill::Java_LoyaltyCard_Constructor(
+    return LoyaltyCardJni::New(
         env, *loyalty_card.id(), loyalty_card.merchant_name(),
         loyalty_card.program_name(), loyalty_card.program_logo(),
         loyalty_card.loyalty_card_number(), loyalty_card.merchant_domains(),

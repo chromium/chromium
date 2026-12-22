@@ -23,16 +23,16 @@ struct ToJniTrait<JIban, autofill::Iban> {
                                            const autofill::Iban& iban) {
     switch (iban.record_type()) {
       case autofill::Iban::kLocalIban:
-        return autofill::Java_Iban_createLocal(
+        return IbanJni::createLocal(
             env, iban.guid(), iban.GetIdentifierStringForAutofillDisplay(),
             iban.nickname(), iban.value());
       case autofill::Iban::kServerIban:
-        return autofill::Java_Iban_createServer(
+        return IbanJni::createServer(
             env, iban.instrument_id(),
             iban.GetIdentifierStringForAutofillDisplay(), iban.nickname(),
             iban.value());
       case autofill::Iban::kUnknown:
-        return autofill::Java_Iban_createEphemeral(
+        return IbanJni::createEphemeral(
             env, iban.GetIdentifierStringForAutofillDisplay(), iban.nickname(),
             iban.value());
     }

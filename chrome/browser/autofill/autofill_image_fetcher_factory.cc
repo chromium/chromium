@@ -62,7 +62,8 @@ AutofillImageFetcherFactory::BuildServiceInstanceForBrowserContext(
 static jni_zero::ScopedJavaLocalRef<jobject>
 JNI_AutofillImageFetcherFactory_GetForProfile(JNIEnv* env, Profile* profile) {
   CHECK(profile);
-  return AutofillImageFetcherFactory::GetForProfile(profile)
+  return static_cast<AutofillImageFetcherImpl*>(
+             AutofillImageFetcherFactory::GetForProfile(profile))
       ->GetOrCreateJavaImageFetcher();
 }
 #endif

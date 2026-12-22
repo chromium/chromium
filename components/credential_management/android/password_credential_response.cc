@@ -19,21 +19,21 @@ PasswordCredentialResponse::PasswordCredentialResponse(bool success,
       username(std::move(username)),
       password(std::move(password)) {}
 
-jni_zero::ScopedJavaLocalRef<jobject> PasswordCredentialResponse::Create(
+jni_zero::ScopedJavaLocalRef<JPasswordCredentialResponse>
+PasswordCredentialResponse::Create(
     JNIEnv* env,
     const PasswordCredentialResponse& credential) {
-  return Java_PasswordCredentialResponse_Constructor(
+  return PasswordCredentialResponseJni::New(
       env, credential.success, credential.username, credential.password);
 }
 
 PasswordCredentialResponse
 PasswordCredentialResponse::FromJavaPasswordCredentialResponse(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> response) {
-  return PasswordCredentialResponse(
-      Java_PasswordCredentialResponse_getSuccess(env, response),
-      Java_PasswordCredentialResponse_getUsername(env, response),
-      Java_PasswordCredentialResponse_getPassword(env, response));
+    jni_zero::JavaRef<JPasswordCredentialResponse> response) {
+  return PasswordCredentialResponse(response->getSuccess(env),
+                                    response->getUsername(env),
+                                    response->getPassword(env));
 }
 
 }  // namespace credential_management

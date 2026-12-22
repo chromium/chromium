@@ -11,6 +11,7 @@
 #include "base/sequence_checker.h"
 #include "base/thread_annotations.h"
 #include "components/one_time_tokens/android/backend/sms/android_sms_otp_fetch_receiver_bridge_interface.h"
+#include "components/one_time_tokens/android/backend/sms/jni_headers/AndroidSmsOtpFetchReceiverBridge_shared_jni.h"
 #include "components/one_time_tokens/android/backend/sms/sms_otp_retrieval_api_errors.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -27,7 +28,8 @@ class AndroidSmsOtpFetchReceiverBridge
   ~AndroidSmsOtpFetchReceiverBridge() override;
 
   // Returns reference to the Java JNI bridge object.
-  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaBridge() const override;
+  jni_zero::ScopedJavaGlobalRef<JAndroidSmsOtpFetchReceiverBridge>
+  GetJavaBridge() const override;
 
   // Sets the consumer to be notified when an OTP fetching request finishes.
   void SetConsumer(base::WeakPtr<Consumer> consumer) override;
@@ -36,7 +38,7 @@ class AndroidSmsOtpFetchReceiverBridge
   void OnOtpValueRetrieved(JNIEnv* env, jni_zero::JavaRef<jstring> otp_value);
 
   // Called via JNI on the UI thread when OTP retrieval fails.
-  void OnOtpValueRetrievalError(JNIEnv* env, int32_t api_error_code);
+  void OnOtpValueRetrievalError(int32_t api_error_code);
 
  private:
   AndroidSmsOtpFetchReceiverBridge();
@@ -45,7 +47,7 @@ class AndroidSmsOtpFetchReceiverBridge
   base::WeakPtr<Consumer> consumer_ GUARDED_BY_CONTEXT(main_sequence_checker_);
 
   // The Java counterpart to this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_
+  jni_zero::ScopedJavaGlobalRef<JAndroidSmsOtpFetchReceiverBridge> java_object_
       GUARDED_BY_CONTEXT(main_sequence_checker_);
 
   // To check that all calls are executed on the default UI sequence.

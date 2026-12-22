@@ -92,12 +92,13 @@ class SubKeyRequest : public SubKeyRequester::Request {
 };
 
 #if BUILDFLAG(IS_ANDROID)
-void OnSubKeysReceived(jni_zero::ScopedJavaGlobalRef<jobject> jdelegate,
-                       const std::vector<std::string>& subkeys_codes,
-                       const std::vector<std::string>& subkeys_names) {
+void OnSubKeysReceived(
+    jni_zero::ScopedJavaGlobalRef<JSubKeyRequester_GetSubKeysRequestDelegate>
+        jdelegate,
+    const std::vector<std::string>& subkeys_codes,
+    const std::vector<std::string>& subkeys_names) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_GetSubKeysRequestDelegate_onSubKeysReceived(
-      env, jdelegate, subkeys_codes, subkeys_names);
+  jdelegate->onSubKeysReceived(env, subkeys_codes, subkeys_names);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -166,8 +167,8 @@ void SubKeyRequester::CancelPendingGetSubKeys() {
 jni_zero::ScopedJavaLocalRef<JSubKeyRequester>
 SubKeyRequester::GetJavaObject() {
   if (!java_ref_) {
-    java_ref_.Reset(Java_SubKeyRequester_Constructor(
-        jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
+    java_ref_.Reset(SubKeyRequesterJni::New(jni_zero::AttachCurrentThread(),
+                                            reinterpret_cast<intptr_t>(this)));
   }
   return jni_zero::ScopedJavaLocalRef<JSubKeyRequester>(java_ref_);
 }
@@ -181,7 +182,9 @@ void SubKeyRequester::StartRegionSubKeysRequest(
     int32_t jtimeout_seconds,
     jni_zero::JavaRef<JSubKeyRequester_GetSubKeysRequestDelegate> jdelegate) {
   SubKeyReceiverCallback cb = base::BindOnce(
-      &OnSubKeysReceived, jni_zero::ScopedJavaGlobalRef<jobject>(jdelegate));
+      &OnSubKeysReceived,
+      jni_zero::ScopedJavaGlobalRef<JSubKeyRequester_GetSubKeysRequestDelegate>(
+          jdelegate));
 
   StartRegionSubKeysRequest(region_code, jtimeout_seconds, std::move(cb));
 }

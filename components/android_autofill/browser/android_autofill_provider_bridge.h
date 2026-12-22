@@ -64,8 +64,9 @@ class AndroidAutofillProviderBridge {
   };
 
   // Attaches the bridge to its Java counterpart.
-  virtual void AttachToJavaAutofillProvider(JNIEnv* env,
-                                            jni_zero::JavaRef<jobject> obj) = 0;
+  virtual void AttachToJavaAutofillProvider(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAutofillProvider> obj) = 0;
 
   // Sends a prefill request to the Android Autofill framework.
   virtual void SendPrefillRequest(FormDataAndroid& form) = 0;

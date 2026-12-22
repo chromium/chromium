@@ -84,7 +84,7 @@ FormFieldDataAndroid::FormFieldDataAndroid(FormFieldData* field)
 
 FormFieldDataAndroid::~FormFieldDataAndroid() = default;
 
-ScopedJavaLocalRef<jobject> FormFieldDataAndroid::GetJavaPeer() {
+ScopedJavaLocalRef<JFormFieldData> FormFieldDataAndroid::GetJavaPeer() {
   return bridge_->GetOrCreateJavaPeer(*field_, field_types_);
 }
 

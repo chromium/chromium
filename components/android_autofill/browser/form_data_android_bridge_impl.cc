@@ -28,12 +28,12 @@ FormDataAndroidBridgeImpl::FormDataAndroidBridgeImpl() = default;
 
 FormDataAndroidBridgeImpl::~FormDataAndroidBridgeImpl() = default;
 
-ScopedJavaLocalRef<jobject> FormDataAndroidBridgeImpl::GetOrCreateJavaPeer(
+ScopedJavaLocalRef<JFormData> FormDataAndroidBridgeImpl::GetOrCreateJavaPeer(
     const FormData& form,
     SessionId session_id,
     base::span<const std::unique_ptr<FormFieldDataAndroid>> fields_android) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (ScopedJavaLocalRef<jobject> obj = java_ref_.get(env); !obj.is_null()) {
+  if (ScopedJavaLocalRef<JFormData> obj = java_ref_.get(env); !obj.is_null()) {
     return obj;
   }
 
@@ -43,7 +43,7 @@ ScopedJavaLocalRef<jobject> FormDataAndroidBridgeImpl::GetOrCreateJavaPeer(
     android_objects.push_back(field->GetJavaPeer());
   }
 
-  ScopedJavaLocalRef<jobject> obj = Java_FormData_createFormData(
+  ScopedJavaLocalRef<JFormData> obj = FormDataJni::createFormData(
       env, session_id.value(), form.name(),
       /*origin=*/
       form.url().DeprecatedGetOriginAsURL().spec(), android_objects);

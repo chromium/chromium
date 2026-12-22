@@ -19,13 +19,13 @@ namespace credential_management {
 // Management API.
 struct COMPONENT_EXPORT(CREDENTIAL_MANAGEMENT) PasswordCredentialResponse {
  public:
-  static jni_zero::ScopedJavaLocalRef<jobject> Create(
+  static jni_zero::ScopedJavaLocalRef<JPasswordCredentialResponse> Create(
       JNIEnv* env,
       const PasswordCredentialResponse& credential);
 
   static PasswordCredentialResponse FromJavaPasswordCredentialResponse(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_credential);
+      jni_zero::JavaRef<JPasswordCredentialResponse> j_credential);
 
   PasswordCredentialResponse(bool success,
                              std::u16string username,

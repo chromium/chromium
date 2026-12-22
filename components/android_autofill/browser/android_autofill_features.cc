@@ -4,7 +4,7 @@
 
 #include "components/android_autofill/browser/android_autofill_features.h"
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <array>
 
@@ -103,8 +103,7 @@ BASE_FEATURE(kAndroidAutofillFetchServiceInfoAsync,
 BASE_FEATURE(kAndroidAutofillBlockOnCertificateError,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-static int64_t JNI_AndroidAutofillFeatures_GetFeature(JNIEnv* env,
-                                                      int32_t ordinal) {
+static int64_t JNI_AndroidAutofillFeatures_GetFeature(int32_t ordinal) {
   return reinterpret_cast<int64_t>(kFeaturesExposedToJava[ordinal]);
 }
 

@@ -31,7 +31,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 // Converts the `FieldType`s to strings and returns a Java array of strings.
 // Returns `nullptr` instead if `server_predictions` is empty.
-ScopedJavaLocalRef<jobjectArray> ToJavaArrayOfPredictionStrings(
+ScopedJavaLocalRef<JArray<jstring>> ToJavaArrayOfPredictionStrings(
     JNIEnv* env,
     const std::vector<FieldType>& server_predictions) {
   if (!server_predictions.empty()) {
@@ -51,38 +51,42 @@ FormFieldDataAndroidBridgeImpl::FormFieldDataAndroidBridgeImpl() = default;
 
 FormFieldDataAndroidBridgeImpl::~FormFieldDataAndroidBridgeImpl() = default;
 
-ScopedJavaLocalRef<jobject> FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
+ScopedJavaLocalRef<JFormFieldData>
+FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
     const FormFieldData& field,
     const FormFieldDataAndroid::FieldTypes& field_types) {
   JNIEnv* env = AttachCurrentThread();
-  if (ScopedJavaLocalRef<jobject> obj = java_ref_.get(env); !obj.is_null()) {
+  if (ScopedJavaLocalRef<JFormFieldData> obj = java_ref_.get(env);
+      !obj.is_null()) {
     return obj;
   }
 
-  ScopedJavaLocalRef<jobject> obj = Java_FormFieldData_createFormFieldData(
-      env, ConvertUTF16ToJavaString(env, field.name()),
-      ConvertUTF16ToJavaString(env, field.label()),
-      ConvertUTF16ToJavaString(env, field.value()),
-      ConvertUTF8ToJavaString(env, field.autocomplete_attribute()),
-      field.should_autocomplete(),
-      ConvertUTF16ToJavaString(env, field.placeholder()),
-      ConvertUTF8ToJavaString(
-          env, FormControlTypeToString(field.form_control_type())),
-      ConvertUTF16ToJavaString(env, field.id_attribute()), field.options(),
-      field.max_length(),
-      /*heuristicType=*/field_types.heuristic_type == UNKNOWN_TYPE
-          ? nullptr
-          : ConvertUTF8ToJavaString(
-                env, FieldTypeToStringView(field_types.heuristic_type)),
-      ConvertUTF8ToJavaString(env,
-                              FieldTypeToStringView(field_types.server_type)),
-      ConvertUTF8ToJavaString(env, field_types.overall_type),
-      ToJavaArrayOfPredictionStrings(env, field_types.server_predictions),
-      field.bounds().x(), field.bounds().y(), field.bounds().right(),
-      field.bounds().bottom(), field.datalist_options(), field.is_focusable(),
-      field.is_visible(), field.is_autofilled_according_to_renderer(),
-      FormFieldDataAndroid::IsStateOrCountryField(field, field_types),
-      ConvertUTF8ToJavaString(env, field.origin().Serialize()));
+  ScopedJavaLocalRef<JFormFieldData> obj =
+      FormFieldDataJni::createFormFieldData(
+          env, ConvertUTF16ToJavaString(env, field.name()),
+          ConvertUTF16ToJavaString(env, field.label()),
+          ConvertUTF16ToJavaString(env, field.value()),
+          ConvertUTF8ToJavaString(env, field.autocomplete_attribute()),
+          field.should_autocomplete(),
+          ConvertUTF16ToJavaString(env, field.placeholder()),
+          ConvertUTF8ToJavaString(
+              env, FormControlTypeToString(field.form_control_type())),
+          ConvertUTF16ToJavaString(env, field.id_attribute()), field.options(),
+          field.max_length(),
+          /*heuristicType=*/field_types.heuristic_type == UNKNOWN_TYPE
+              ? nullptr
+              : ConvertUTF8ToJavaString(
+                    env, FieldTypeToStringView(field_types.heuristic_type)),
+          ConvertUTF8ToJavaString(
+              env, FieldTypeToStringView(field_types.server_type)),
+          ConvertUTF8ToJavaString(env, field_types.overall_type),
+          ToJavaArrayOfPredictionStrings(env, field_types.server_predictions),
+          field.bounds().x(), field.bounds().y(), field.bounds().right(),
+          field.bounds().bottom(), field.datalist_options(),
+          field.is_focusable(), field.is_visible(),
+          field.is_autofilled_according_to_renderer(),
+          FormFieldDataAndroid::IsStateOrCountryField(field, field_types),
+          ConvertUTF8ToJavaString(env, field.origin().Serialize()));
   java_ref_ = jni_zero::ScopedJavaGlobalWeakRef(env, obj);
   return obj;
 }
@@ -90,7 +94,7 @@ ScopedJavaLocalRef<jobject> FormFieldDataAndroidBridgeImpl::GetOrCreateJavaPeer(
 void FormFieldDataAndroidBridgeImpl::UpdateFieldFromJava(FormFieldData& field) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JFormFieldData> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
@@ -98,10 +102,8 @@ void FormFieldDataAndroidBridgeImpl::UpdateFieldFromJava(FormFieldData& field) {
   // This is an abuse of naming. `is_autofilled_according_to_renderer` is being
   // set here so that the form is sent to the renderer and the renderer is able
   // to fill them and update the background accordingly.
-  field.set_is_autofilled_according_to_renderer(
-      Java_FormFieldData_isAutofilled(env, obj));
-  if (ScopedJavaLocalRef<jstring> jvalue =
-          Java_FormFieldData_getValue(env, obj);
+  field.set_is_autofilled_according_to_renderer(obj->isAutofilled(env));
+  if (ScopedJavaLocalRef<jstring> jvalue = obj->getValue(env);
       !jvalue.is_null()) {
     field.set_value(ConvertJavaStringToUTF16(env, jvalue));
   }
@@ -111,13 +113,13 @@ void FormFieldDataAndroidBridgeImpl::UpdateFieldTypes(
     const FormFieldDataAndroid::FieldTypes& field_types) {
   // TODO(crbug.com/40929724): Investigate why heuristic type is not updated.
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JFormFieldData> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_FormFieldData_updateFieldTypes(
-      env, obj,
+  obj->updateFieldTypes(
+      env,
       ConvertUTF8ToJavaString(env,
                               FieldTypeToStringView(field_types.server_type)),
       ConvertUTF8ToJavaString(env, field_types.overall_type),
@@ -126,23 +128,22 @@ void FormFieldDataAndroidBridgeImpl::UpdateFieldTypes(
 
 void FormFieldDataAndroidBridgeImpl::UpdateValue(std::u16string_view value) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JFormFieldData> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_FormFieldData_updateValue(env, obj,
-                                 ConvertUTF16ToJavaString(env, value));
+  obj->updateValue(env, ConvertUTF16ToJavaString(env, value));
 }
 
 void FormFieldDataAndroidBridgeImpl::UpdateFocusable(bool visible) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = java_ref_.get(env);
+  ScopedJavaLocalRef<JFormFieldData> obj = java_ref_.get(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_FormFieldData_updateFocusable(env, obj, visible);
+  obj->updateFocusable(env, visible);
 }
 
 }  // namespace autofill

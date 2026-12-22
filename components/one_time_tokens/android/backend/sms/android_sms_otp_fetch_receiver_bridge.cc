@@ -50,17 +50,16 @@ AndroidSmsOtpFetchReceiverBridge::Create() {
 
 AndroidSmsOtpFetchReceiverBridge::AndroidSmsOtpFetchReceiverBridge() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
-  java_object_ = Java_AndroidSmsOtpFetchReceiverBridge_create(
+  java_object_ = AndroidSmsOtpFetchReceiverBridgeJni::create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this));
 }
 
 AndroidSmsOtpFetchReceiverBridge::~AndroidSmsOtpFetchReceiverBridge() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
-  Java_AndroidSmsOtpFetchReceiverBridge_destroy(jni_zero::AttachCurrentThread(),
-                                                java_object_);
+  java_object_->destroy(jni_zero::AttachCurrentThread());
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JAndroidSmsOtpFetchReceiverBridge>
 AndroidSmsOtpFetchReceiverBridge::GetJavaBridge() const {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
   return java_object_;
@@ -85,7 +84,6 @@ void AndroidSmsOtpFetchReceiverBridge::OnOtpValueRetrieved(
 }
 
 void AndroidSmsOtpFetchReceiverBridge::OnOtpValueRetrievalError(
-    JNIEnv* env,
     int32_t api_error_code) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(main_sequence_checker_);
 

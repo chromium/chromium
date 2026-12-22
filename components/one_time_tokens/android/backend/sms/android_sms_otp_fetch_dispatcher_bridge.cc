@@ -31,9 +31,10 @@ AndroidSmsOtpFetchDispatcherBridge::~AndroidSmsOtpFetchDispatcherBridge() {
 }
 
 bool AndroidSmsOtpFetchDispatcherBridge::Init(
-    jni_zero::ScopedJavaGlobalRef<jobject> receiver_bridge) {
+    jni_zero::ScopedJavaGlobalRef<JAndroidSmsOtpFetchReceiverBridge>
+        receiver_bridge) {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-  java_object_ = Java_AndroidSmsOtpFetchDispatcherBridge_create(
+  java_object_ = AndroidSmsOtpFetchDispatcherBridgeJni::create(
       jni_zero::AttachCurrentThread(), receiver_bridge);
   return !java_object_.is_null();
 }
@@ -41,8 +42,7 @@ bool AndroidSmsOtpFetchDispatcherBridge::Init(
 void AndroidSmsOtpFetchDispatcherBridge::RetrieveSmsOtp() {
   DCHECK_CALLED_ON_VALID_THREAD(thread_checker_);
   CHECK(!java_object_.is_null());
-  Java_AndroidSmsOtpFetchDispatcherBridge_retrieveSmsOtp(
-      jni_zero::AttachCurrentThread(), java_object_);
+  java_object_->retrieveSmsOtp(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace one_time_tokens

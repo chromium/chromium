@@ -15,16 +15,16 @@ ScopedJavaLocalRef<JLegalMessageLine_Link>
 ToJniTrait<JLegalMessageLine_Link, autofill::LegalMessageLine::Link>::Convert(
     JNIEnv* env,
     const autofill::LegalMessageLine::Link& link) {
-  return autofill::Java_Link_Constructor(env, link.range.start(),
-                                         link.range.end(), link.url.spec());
+  return LegalMessageLine_LinkJni::New(env, link.range.start(),
+                                       link.range.end(), link.url.spec());
 }
 
 ScopedJavaLocalRef<JLegalMessageLine>
 ToJniTrait<JLegalMessageLine, autofill::LegalMessageLine>::Convert(
     JNIEnv* env,
     const autofill::LegalMessageLine& legal_message_line) {
-  return autofill::Java_LegalMessageLine_Constructor(
-      env, legal_message_line.text(), legal_message_line.links());
+  return LegalMessageLineJni::New(env, legal_message_line.text(),
+                                  legal_message_line.links());
 }
 
 }  // namespace jni_zero

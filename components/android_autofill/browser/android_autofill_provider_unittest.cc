@@ -202,7 +202,7 @@ class MockAndroidAutofillProviderBridge : public AndroidAutofillProviderBridge {
 
   MOCK_METHOD(void,
               AttachToJavaAutofillProvider,
-              (JNIEnv*, jni_zero::JavaRef<jobject>),
+              (JNIEnv*, jni_zero::JavaRef<JAutofillProvider>),
               (override));
   MOCK_METHOD(void, SendPrefillRequest, (FormDataAndroid&), (override));
   MOCK_METHOD(void,

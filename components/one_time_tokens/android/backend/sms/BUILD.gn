@@ -20,8 +20,9 @@ source_set("backend") {
     "sms_otp_to_one_time_token_retrieval_error_converter.h",
   ]
 
+  public_deps = [ ":jni_headers" ]
+
   deps = [
-    ":jni_headers",
     "//base",
     "//components/keyed_service/core",
     "//components/one_time_tokens/core/browser",

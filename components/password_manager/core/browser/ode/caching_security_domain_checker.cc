@@ -64,7 +64,7 @@ void QueryIsSecurityDomainEmpty(
   // TODO(crbug.com/597660361): Remove the Android JNI fallback and
   // `CheckIsSecurityDomainEmptyCallback` test override once
   // `TrustedVaultClient::IsEnrolled()` is implemented on Android.
-  Java_PasskeySecurityDomainChecker_getIsSecurityDomainEmpty(
+  PasskeySecurityDomainCheckerJni::getIsSecurityDomainEmpty(
       jni_zero::AttachCurrentThread(), account_info, std::move(callback));
 #else
   trusted_vault_client->IsEnrolled(

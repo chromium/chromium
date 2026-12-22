@@ -10,6 +10,7 @@
 #include "components/android_autofill/browser/android_autofill_provider_bridge.h"
 #include "components/android_autofill/browser/autofill_provider.h"
 #include "components/android_autofill/browser/form_data_android.h"
+#include "components/android_autofill/browser/jni_headers/AutofillProvider_shared_jni.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/autofill/core/common/unique_ids.h"
@@ -78,8 +79,9 @@ class AndroidAutofillProvider : public AutofillProvider,
   ~AndroidAutofillProvider() override;
 
   // Attach this detached object to `jcaller`.
-  void AttachToJavaAutofillProvider(JNIEnv* env,
-                                    jni_zero::JavaRef<jobject> jcaller);
+  void AttachToJavaAutofillProvider(
+      JNIEnv* env,
+      jni_zero::JavaRef<JAutofillProvider> jcaller);
 
   // AutofillProvider:
   void OnAskForValuesToFill(

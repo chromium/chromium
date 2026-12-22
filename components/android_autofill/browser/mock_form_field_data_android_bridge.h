@@ -9,6 +9,7 @@
 
 #include "components/android_autofill/browser/form_field_data_android.h"
 #include "components/android_autofill/browser/form_field_data_android_bridge.h"
+#include "components/android_autofill/browser/jni_headers/FormFieldData_shared_jni.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -19,7 +20,7 @@ class MockFormFieldDataAndroidBridge : public FormFieldDataAndroidBridge {
   MockFormFieldDataAndroidBridge();
   ~MockFormFieldDataAndroidBridge() override;
 
-  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<JFormFieldData>,
               GetOrCreateJavaPeer,
               (const FormFieldData&, const FormFieldDataAndroid::FieldTypes&),
               (override));

@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/types/strong_alias.h"
+#include "components/android_autofill/browser/jni_headers/FormData_shared_jni.h"
 #include "components/autofill/core/browser/autofill_type.h"
 #include "components/autofill/core/browser/field_types.h"
 #include "components/autofill/core/common/form_data.h"
@@ -34,7 +35,7 @@ class FormDataAndroid {
 
   virtual ~FormDataAndroid();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaPeer();
+  jni_zero::ScopedJavaLocalRef<JFormData> GetJavaPeer();
 
   // Updates `form_` with state from Java side.
   void UpdateFromJava();

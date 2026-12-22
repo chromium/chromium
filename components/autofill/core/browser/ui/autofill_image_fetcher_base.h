@@ -6,10 +6,6 @@
 #define COMPONENTS_AUTOFILL_CORE_BROWSER_UI_AUTOFILL_IMAGE_FETCHER_BASE_H_
 
 #include "base/containers/span.h"
-#include "build/buildflag.h"
-#if BUILDFLAG(IS_ANDROID)
-#include "third_party/jni_zero/jni_zero.h"
-#endif
 
 class GURL;
 
@@ -91,13 +87,6 @@ class AutofillImageFetcherBase {
   virtual const gfx::Image* GetCachedImageForUrl(
       const GURL& image_url,
       ImageType image_type) const = 0;
-
-#if BUILDFLAG(IS_ANDROID)
-  // Return the owned AutofillImageFetcher Java object. It is created if it
-  // doesn't already exist.
-  virtual jni_zero::ScopedJavaLocalRef<jobject>
-  GetOrCreateJavaImageFetcher() = 0;
-#endif
 };
 
 }  // namespace autofill

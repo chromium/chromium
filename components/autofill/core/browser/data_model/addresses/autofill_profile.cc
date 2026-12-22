@@ -190,15 +190,15 @@ void GetFieldsForDistinguishingProfiles(
 // foundation. In case that the `existing_profile` is invalid, an empty profile
 // with a unique identifier (GUID) corresponding to the Java profile
 // (`jprofile`) is initialized.
-AutofillProfile CreateStarterProfile(jni_zero::JavaRef<jobject> jprofile,
-                                     JNIEnv* env,
-                                     const AutofillProfile* existing_profile) {
-  std::string guid = Java_AutofillProfile_getGUID(env, jprofile);
+AutofillProfile CreateStarterProfile(
+    jni_zero::JavaRef<JAutofillProfile> jprofile,
+    JNIEnv* env,
+    const AutofillProfile* existing_profile) {
+  std::string guid = jprofile->getGUID(env);
   if (!existing_profile) {
-    AutofillProfile::RecordType record_type =
-        Java_AutofillProfile_getRecordType(env, jprofile);
+    AutofillProfile::RecordType record_type = jprofile->getRecordType(env);
     AddressCountryCode country_code =
-        AddressCountryCode(Java_AutofillProfile_getCountryCode(env, jprofile));
+        AddressCountryCode(jprofile->getCountryCode(env));
     AutofillProfile profile = AutofillProfile(record_type, country_code);
     // Only set the guid if CreateStartProfile is called on an existing profile
     // (java guid not empty). Otherwise, keep the generated one.
@@ -304,13 +304,13 @@ jni_zero::ScopedJavaLocalRef<JAutofillProfile>
 AutofillProfile::CreateJavaObject() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JAutofillProfile> jprofile =
-      Java_AutofillProfile_Constructor(
-          env, guid(), std::to_underlying(record_type()), language_code());
+      AutofillProfileJni::New(env, guid(), std::to_underlying(record_type()),
+                              language_code());
 
   for (FieldType type : AutofillProfile::kDatabaseStoredTypes) {
     auto status = std::to_underlying(GetVerificationStatus(type));
-    Java_AutofillProfile_setInfo(env, jprofile, static_cast<int32_t>(type),
-                                 GetRawInfo(type), status);
+    jprofile->setInfo(env, static_cast<int32_t>(type), GetRawInfo(type),
+                      status);
   }
   return jprofile;
 }
@@ -324,8 +324,7 @@ AutofillProfile AutofillProfile::CreateFromJavaObject(
   AutofillProfile profile =
       CreateStarterProfile(jprofile, env, existing_profile);
 
-  std::vector<int> field_types =
-      Java_AutofillProfile_getFieldTypes(env, jprofile);
+  std::vector<int> field_types = jprofile->getFieldTypes(env);
 
   std::vector<std::tuple<FieldType, std::u16string, VerificationStatus>>
       modified_fields;
@@ -333,10 +332,8 @@ AutofillProfile AutofillProfile::CreateFromJavaObject(
     FieldType field_type =
         ToSafeFieldType(int_field_type).value_or(NO_SERVER_DATA);
     CHECK(field_type != NO_SERVER_DATA);
-    VerificationStatus status =
-        Java_AutofillProfile_getInfoStatus(env, jprofile, field_type);
-    std::u16string value =
-        Java_AutofillProfile_getInfo(env, jprofile, field_type);
+    VerificationStatus status = jprofile->getInfoStatus(env, field_type);
+    std::u16string value = jprofile->getInfo(env, field_type);
 
     if (value != profile.GetRawInfo(field_type) ||
         status != profile.GetVerificationStatus(field_type)) {
@@ -356,8 +353,7 @@ AutofillProfile AutofillProfile::CreateFromJavaObject(
     }
   }
 
-  profile.set_language_code(
-      Java_AutofillProfile_getLanguageCode(env, jprofile));
+  profile.set_language_code(jprofile->getLanguageCode(env));
   profile.FinalizeAfterImport();
 
   return profile;
