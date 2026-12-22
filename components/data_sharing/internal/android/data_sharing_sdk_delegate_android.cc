@@ -4,6 +4,8 @@
 
 #include "components/data_sharing/internal/android/data_sharing_sdk_delegate_android.h"
 
+#include <stdint.h>
+
 #include <vector>
 
 #include "base/android/callback_android.h"
@@ -42,8 +44,7 @@ DataSharingSDKDelegateAndroid::~DataSharingSDKDelegateAndroid() {
   if (!java_obj_) {
     return;
   }
-  Java_DataSharingSDKDelegateBridge_clearNativePtr(AttachCurrentThread(),
-                                                   java_obj_);
+  java_obj_->clearNativePtr(AttachCurrentThread());
 }
 
 void DataSharingSDKDelegateAndroid::LazyInitializeIfNeeded() {
@@ -52,16 +53,19 @@ void DataSharingSDKDelegateAndroid::LazyInitializeIfNeeded() {
   }
   auto sdk_delegate = std::move(sdk_delegate_callback_).Run();
   JNIEnv* env = AttachCurrentThread();
-  java_obj_.Reset(env, Java_DataSharingSDKDelegateBridge_create(
+  java_obj_.Reset(env, DataSharingSDKDelegateBridgeJni::create(
                            env, reinterpret_cast<int64_t>(this), sdk_delegate));
   CHECK(network_loader_);
-  Java_DataSharingSDKDelegateBridge_initialize(
-      env, java_obj_, network_loader_->GetJavaObject());
+  // DataSharingNetworkLoaderImpl implements DataSharingNetworkLoader, and
+  // generated mirror types are flat.
+  java_obj_->initialize(
+      env, network_loader_->GetJavaObject().As<JDataSharingNetworkLoader>());
 }
 
-ScopedJavaLocalRef<jobject> DataSharingSDKDelegateAndroid::GetJavaObject() {
+ScopedJavaLocalRef<JDataSharingSDKDelegateBridge>
+DataSharingSDKDelegateAndroid::GetJavaObject() {
   LazyInitializeIfNeeded();
-  return ScopedJavaLocalRef<jobject>(java_obj_);
+  return ScopedJavaLocalRef<JDataSharingSDKDelegateBridge>(java_obj_);
 }
 
 void DataSharingSDKDelegateAndroid::Initialize(
@@ -91,8 +95,8 @@ void DataSharingSDKDelegateAndroid::CreateGroup(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_createGroup(
-      env, java_obj_, ToJavaByteArray(env, create_group_params), j_native_ptr);
+  java_obj_->createGroup(env, ToJavaByteArray(env, create_group_params),
+                         j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunCreateGroupCallback.
   wrapped_callback.release();
@@ -111,8 +115,8 @@ void DataSharingSDKDelegateAndroid::ReadGroups(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_readGroups(
-      env, java_obj_, ToJavaByteArray(env, read_groups_params), j_native_ptr);
+  java_obj_->readGroups(env, ToJavaByteArray(env, read_groups_params),
+                        j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunReadGroupsCallback.
   wrapped_callback.release();
@@ -133,9 +137,8 @@ void DataSharingSDKDelegateAndroid::ReadGroupWithToken(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_readGroupWithToken(
-      env, java_obj_, ToJavaByteArray(env, read_group_with_token_params),
-      j_native_ptr);
+  java_obj_->readGroupWithToken(
+      env, ToJavaByteArray(env, read_group_with_token_params), j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunReadGroupsCallback.
   wrapped_callback.release();
@@ -154,8 +157,8 @@ void DataSharingSDKDelegateAndroid::AddMember(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_addMember(
-      env, java_obj_, ToJavaByteArray(env, add_member_params), j_native_ptr);
+  java_obj_->addMember(env, ToJavaByteArray(env, add_member_params),
+                       j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunAddMemberCallback.
   wrapped_callback.release();
@@ -174,8 +177,8 @@ void DataSharingSDKDelegateAndroid::RemoveMember(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_removeMember(
-      env, java_obj_, ToJavaByteArray(env, remove_member_params), j_native_ptr);
+  java_obj_->removeMember(env, ToJavaByteArray(env, remove_member_params),
+                          j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunRemoveMemberCallback.
   wrapped_callback.release();
@@ -194,8 +197,8 @@ void DataSharingSDKDelegateAndroid::LeaveGroup(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_leaveGroup(
-      env, java_obj_, ToJavaByteArray(env, leave_group_params), j_native_ptr);
+  java_obj_->leaveGroup(env, ToJavaByteArray(env, leave_group_params),
+                        j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunDeleteGroupCallback.
   wrapped_callback.release();
@@ -214,8 +217,8 @@ void DataSharingSDKDelegateAndroid::DeleteGroup(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_deleteGroup(
-      env, java_obj_, ToJavaByteArray(env, delete_group_params), j_native_ptr);
+  java_obj_->deleteGroup(env, ToJavaByteArray(env, delete_group_params),
+                         j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunDeleteGroupCallback.
   wrapped_callback.release();
@@ -234,9 +237,8 @@ void DataSharingSDKDelegateAndroid::LookupGaiaIdByEmail(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_lookupGaiaIdByEmail(
-      env, java_obj_, ToJavaByteArray(env, lookup_gaid_id_params),
-      j_native_ptr);
+  java_obj_->lookupGaiaIdByEmail(
+      env, ToJavaByteArray(env, lookup_gaid_id_params), j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunLookupGaiaIdByEmailCallback.
   wrapped_callback.release();
@@ -255,9 +257,8 @@ void DataSharingSDKDelegateAndroid::AddAccessToken(
                              std::move(callback)));
   CHECK(wrapped_callback.get());
   int64_t j_native_ptr = reinterpret_cast<int64_t>(wrapped_callback.get());
-  Java_DataSharingSDKDelegateBridge_addAccessToken(
-      env, java_obj_, ToJavaByteArray(env, add_access_token_params),
-      j_native_ptr);
+  java_obj_->addAccessToken(env, ToJavaByteArray(env, add_access_token_params),
+                            j_native_ptr);
   // We expect Java to always call us back through
   // JNI_DataSharingSDKDelegateBridge_RunAddAccessTokenCallback.
   wrapped_callback.release();
@@ -266,7 +267,7 @@ void DataSharingSDKDelegateAndroid::AddAccessToken(
 static void JNI_DataSharingSDKDelegateBridge_RunCreateGroupCallback(
     JNIEnv* env,
     int64_t callback,
-    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
+    jni_zero::JavaRef<JArray<int8_t>> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::CreateGroupCallback>
       callback_ptr(
@@ -285,7 +286,7 @@ static void JNI_DataSharingSDKDelegateBridge_RunCreateGroupCallback(
 static void JNI_DataSharingSDKDelegateBridge_RunReadGroupsCallback(
     JNIEnv* env,
     int64_t callback,
-    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
+    jni_zero::JavaRef<JArray<int8_t>> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::ReadGroupsCallback>
       callback_ptr(
@@ -302,7 +303,6 @@ static void JNI_DataSharingSDKDelegateBridge_RunReadGroupsCallback(
 }
 
 static void JNI_DataSharingSDKDelegateBridge_RunGetStatusCallback(
-    JNIEnv* env,
     int64_t callback,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::GetStatusCallback>
@@ -317,7 +317,7 @@ static void JNI_DataSharingSDKDelegateBridge_RunGetStatusCallback(
 static void JNI_DataSharingSDKDelegateBridge_RunLookupGaiaIdByEmailCallback(
     JNIEnv* env,
     int64_t callback,
-    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
+    jni_zero::JavaRef<JArray<int8_t>> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::LookupGaiaIdByEmailCallback>
       callback_ptr(reinterpret_cast<
@@ -336,7 +336,7 @@ static void JNI_DataSharingSDKDelegateBridge_RunLookupGaiaIdByEmailCallback(
 static void JNI_DataSharingSDKDelegateBridge_RunAddAccessTokenCallback(
     JNIEnv* env,
     int64_t callback,
-    jni_zero::JavaRef<jbyteArray> j_serlialized_proto,
+    jni_zero::JavaRef<JArray<int8_t>> j_serlialized_proto,
     int32_t j_status) {
   std::unique_ptr<DataSharingSDKDelegateAndroid::AddAccessTokenCallback>
       callback_ptr(reinterpret_cast<

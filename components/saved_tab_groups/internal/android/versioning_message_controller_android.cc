@@ -20,18 +20,18 @@ VersioningMessageControllerAndroid::VersioningMessageControllerAndroid(
     VersioningMessageController* versioning_message_controller)
     : versioning_message_controller_(versioning_message_controller) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_.Reset(env, Java_VersioningMessageControllerImpl_create(
+  java_obj_.Reset(env, VersioningMessageControllerImplJni::create(
                            env, reinterpret_cast<int64_t>(this)));
 }
 
 VersioningMessageControllerAndroid::~VersioningMessageControllerAndroid() {
-  Java_VersioningMessageControllerImpl_clearNativePtr(
-      jni_zero::AttachCurrentThread(), java_obj_);
+  java_obj_->clearNativePtr(jni_zero::AttachCurrentThread());
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
-VersioningMessageControllerAndroid::GetJavaObject(JNIEnv* env) {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+jni_zero::ScopedJavaLocalRef<JVersioningMessageControllerImpl>
+VersioningMessageControllerAndroid::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<JVersioningMessageControllerImpl>(
+      java_obj_);
 }
 
 bool VersioningMessageControllerAndroid::IsInitialized() {

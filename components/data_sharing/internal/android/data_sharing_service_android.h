@@ -7,9 +7,9 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "components/data_sharing/internal/jni_headers/DataSharingServiceImpl_shared_jni.h"
 #include "components/data_sharing/public/data_sharing_service.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "url/url_jni_headers/GURL_shared_jni.h"
 
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaGlobalRef;
@@ -27,50 +27,58 @@ class DataSharingServiceAndroid : public base::SupportsUserData::Data {
   ~DataSharingServiceAndroid() override;
 
   // DataSharingService Java API methods, implemented by native service:
-  void ReadGroup(const std::string& group_id, JavaRef<jobject> j_callback);
-  void CreateGroup(const std::string& group_name, JavaRef<jobject> j_callback);
+  void ReadGroup(
+      const std::string& group_id,
+      JavaRef<JCallback<JDataSharingService_GroupDataOrFailureOutcome>>
+          j_callback);
+  void CreateGroup(
+      const std::string& group_name,
+      JavaRef<JCallback<JDataSharingService_GroupDataOrFailureOutcome>>
+          j_callback);
   void InviteMember(const std::string& group_id,
                     const std::string& invitee_email,
-                    JavaRef<jobject> j_callback);
+                    JavaRef<JCallback<JInteger>> j_callback);
   void AddMember(const std::string& group_id,
                  const std::string& access_token,
-                 JavaRef<jobject> j_callback);
+                 JavaRef<JCallback<JInteger>> j_callback);
   void RemoveMember(const std::string& group_id,
                     const std::string& member_email,
-                    JavaRef<jobject> j_callback);
+                    JavaRef<JCallback<JInteger>> j_callback);
   bool IsEmptyService();
-  ScopedJavaLocalRef<jobject> GetNetworkLoader();
-  ScopedJavaLocalRef<jobject> GetDataSharingUrl(
+  ScopedJavaLocalRef<JDataSharingNetworkLoader> GetNetworkLoader();
+  ScopedJavaLocalRef<JGURL> GetDataSharingUrl(JNIEnv* env,
+                                              const std::string& group_id,
+                                              const std::string& access_token);
+  ScopedJavaLocalRef<JDataSharingService_ParseUrlResult> ParseDataSharingUrl(
       JNIEnv* env,
+      JavaRef<JGURL> j_url);
+  void EnsureGroupVisibility(
       const std::string& group_id,
-      const std::string& access_token);
-  ScopedJavaLocalRef<jobject> ParseDataSharingUrl(JNIEnv* env,
-                                                  JavaRef<JGURL> j_url);
-  void EnsureGroupVisibility(const std::string& group_id,
-                             JavaRef<jobject> j_callback);
-  void GetSharedEntitiesPreview(const std::string& group_id,
-                                const std::string& access_token,
-                                JavaRef<jobject> j_callback);
-  ScopedJavaLocalRef<jobject> GetUiDelegate();
+      JavaRef<JCallback<JDataSharingService_GroupDataOrFailureOutcome>>
+          j_callback);
+  void GetSharedEntitiesPreview(
+      const std::string& group_id,
+      const std::string& access_token,
+      JavaRef<JCallback<JDataSharingService_SharedDataPreviewOrFailureOutcome>>
+          j_callback);
+  ScopedJavaLocalRef<JDataSharingUIDelegate> GetUiDelegate();
   void Log(/*logger_common::mojom::LogSource*/ int32_t source,
            const std::string& message);
 
   void SetSharedEntitiesPreviewForTesting(const std::string& group_id);
 
   // Returns the DataSharingServiceImpl java object.
-  ScopedJavaLocalRef<jobject> GetJavaObject();
+  ScopedJavaLocalRef<JDataSharingServiceImpl> GetJavaObject();
 
-  // Returns the observer that routes the notifications to Java observers. The
-  // returned object is of type:
-  // org.chromium.components.data_sharing.ObserverBridge.
-  ScopedJavaLocalRef<jobject> GetJavaObserverBridge();
+  // Returns the observer that routes the notifications to Java observers.
+  ScopedJavaLocalRef<JObserverBridge> GetJavaObserverBridge();
 
  private:
   class GroupDataObserverBridge;
 
   // A reference to the Java counterpart of this class.  See
   // DataSharingServiceImpl.java.
-  ScopedJavaGlobalRef<jobject> java_obj_;
+  ScopedJavaGlobalRef<JDataSharingServiceImpl> java_obj_;
 
   // Not owned.
   raw_ptr<DataSharingService> data_sharing_service_;

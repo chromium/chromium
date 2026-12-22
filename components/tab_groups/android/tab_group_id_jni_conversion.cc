@@ -17,15 +17,16 @@ tab_groups::TabGroupId
 FromJniTrait<tab_groups::TabGroupId, JTabGroupId>::Convert(
     JNIEnv* env,
     JavaRef<JTabGroupId> j_object) {
+  // TabGroupId extends TokenId, and generated mirror types are flat.
   return tab_groups::TabGroupId::FromRawToken(
-      tab_groups::Java_TokenId_getToken(env, j_object));
+      j_object.As<JTokenId>()->getToken(env));
 }
 
 ScopedJavaLocalRef<JTabGroupId>
 ToJniTrait<JTabGroupId, tab_groups::TabGroupId>::Convert(
     JNIEnv* env,
     const tab_groups::TabGroupId& tab_group_id) {
-  return tab_groups::Java_TabGroupId_fromRawToken(env, tab_group_id.token());
+  return TabGroupIdJni::fromRawToken(env, tab_group_id.token());
 }
 
 }  // namespace jni_zero

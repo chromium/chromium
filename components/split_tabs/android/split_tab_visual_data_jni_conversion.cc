@@ -13,10 +13,8 @@ split_tabs::SplitTabVisualData
 FromJniTrait<split_tabs::SplitTabVisualData, JSplitTabVisualData>::Convert(
     JNIEnv* env,
     JavaRef<JSplitTabVisualData> j_object) {
-  split_tabs::SplitTabLayout split_layout =
-      split_tabs::Java_SplitTabVisualData_getSplitLayout(env, j_object);
-  double split_ratio =
-      split_tabs::Java_SplitTabVisualData_getSplitRatio(env, j_object);
+  split_tabs::SplitTabLayout split_layout = j_object->getSplitLayout(env);
+  double split_ratio = j_object->getSplitRatio(env);
   return split_tabs::SplitTabVisualData(split_layout, split_ratio);
 }
 
@@ -24,8 +22,8 @@ ScopedJavaLocalRef<JSplitTabVisualData>
 ToJniTrait<JSplitTabVisualData, split_tabs::SplitTabVisualData>::Convert(
     JNIEnv* env,
     const split_tabs::SplitTabVisualData& visual_data) {
-  return split_tabs::Java_SplitTabVisualData_Constructor(
-      env, visual_data.split_layout(), visual_data.split_ratio());
+  return SplitTabVisualDataJni::New(env, visual_data.split_layout(),
+                                    visual_data.split_ratio());
 }
 
 }  // namespace jni_zero

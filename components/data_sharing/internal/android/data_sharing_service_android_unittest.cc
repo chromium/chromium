@@ -21,6 +21,15 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace data_sharing {
+// Forward-declared for TestServiceObserver_jni.h's JniRawPtr parameter; the
+// definition stays below so it can reference JTestServiceObserver.
+class TestJavaObserver;
+}  // namespace data_sharing
+
+// Must come after all headers that specialize FromJniType() / ToJniType().
+#include "components/data_sharing/internal/test_jni_headers/TestServiceObserver_jni.h"
+
+namespace data_sharing {
 
 // Java observer for testing, counter part of TestServiceObserver.
 // On each observation increments a counter and runs the callback.
@@ -35,56 +44,46 @@ class TestJavaObserver {
 
   void ResetCallback(base::OnceClosure callback);
 
-  void OnObserverNotify(JNIEnv* env);
+  void OnObserverNotify();
 
  private:
-  jni_zero::ScopedJavaLocalRef<jobject> service_;
-  jni_zero::ScopedJavaLocalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaLocalRef<JDataSharingService> service_;
+  jni_zero::ScopedJavaLocalRef<JTestServiceObserver> java_obj_;
 
   base::OnceClosure callback_;
 };
-
-}  // namespace data_sharing
-
-// Must come after all headers that specialize FromJniType() / ToJniType().
-#include "components/data_sharing/internal/test_jni_headers/TestServiceObserver_jni.h"
-
-namespace data_sharing {
 
 using ::jni_zero::AttachCurrentThread;
 
 TestJavaObserver::TestJavaObserver(DataSharingService* service,
                                    base::OnceClosure callback)
     : service_(DataSharingService::GetJavaObject(service)),
-      java_obj_(Java_TestServiceObserver_createAndAdd(AttachCurrentThread(),
-                                                      service_,
-                                                      jni_zero::MakeRaw(this))),
+      java_obj_(TestServiceObserverJni::createAndAdd(AttachCurrentThread(),
+                                                     service_,
+                                                     jni_zero::MakeRaw(this))),
       callback_(std::move(callback)) {}
 
 TestJavaObserver::~TestJavaObserver() {
-  Java_TestServiceObserver_destroy(AttachCurrentThread(), java_obj_, service_);
+  java_obj_->destroy(AttachCurrentThread(), service_);
 }
 
 int TestJavaObserver::GetGroupChangeCount() {
-  return Java_TestServiceObserver_getOnGroupChangeCount(AttachCurrentThread(),
-                                                        java_obj_);
+  return java_obj_->getOnGroupChangeCount(AttachCurrentThread());
 }
 
 int TestJavaObserver::GetGroupAddedCount() {
-  return Java_TestServiceObserver_getOnGroupAddedCount(AttachCurrentThread(),
-                                                       java_obj_);
+  return java_obj_->getOnGroupAddedCount(AttachCurrentThread());
 }
 
 int TestJavaObserver::GetGroupRemovedCount() {
-  return Java_TestServiceObserver_getOnGroupRemovedCount(AttachCurrentThread(),
-                                                         java_obj_);
+  return java_obj_->getOnGroupRemovedCount(AttachCurrentThread());
 }
 
 void TestJavaObserver::ResetCallback(base::OnceClosure callback) {
   callback_ = std::move(callback);
 }
 
-void TestJavaObserver::OnObserverNotify(JNIEnv* env) {
+void TestJavaObserver::OnObserverNotify() {
   std::move(callback_).Run();
 }
 

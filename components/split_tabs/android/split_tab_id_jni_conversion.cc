@@ -17,15 +17,16 @@ split_tabs::SplitTabId
 FromJniTrait<split_tabs::SplitTabId, JSplitTabId>::Convert(
     JNIEnv* env,
     JavaRef<JSplitTabId> j_object) {
+  // SplitTabId extends TokenId, and generated mirror types are flat.
   return split_tabs::SplitTabId::FromRawToken(
-      tab_groups::Java_TokenId_getToken(env, j_object));
+      j_object.As<JTokenId>()->getToken(env));
 }
 
 ScopedJavaLocalRef<JSplitTabId>
 ToJniTrait<JSplitTabId, split_tabs::SplitTabId>::Convert(
     JNIEnv* env,
     const split_tabs::SplitTabId& split_tab_id) {
-  return split_tabs::Java_SplitTabId_fromRawToken(env, split_tab_id.token());
+  return SplitTabIdJni::fromRawToken(env, split_tab_id.token());
 }
 
 }  // namespace jni_zero

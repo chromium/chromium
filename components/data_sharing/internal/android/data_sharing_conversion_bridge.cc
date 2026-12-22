@@ -16,16 +16,15 @@
 
 using base::android::ConvertUTF8ToJavaString;
 using base::android::ToTypedJavaArrayOfObjects;
-using jni_zero::AttachCurrentThread;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace data_sharing {
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JDataSharingService_GroupDataOrFailureOutcome>
 DataSharingConversionBridge::CreateGroupDataOrFailureOutcome(
     JNIEnv* env,
     const DataSharingService::GroupDataOrFailureOutcome& data) {
-  ScopedJavaLocalRef<jobject> j_group_data;
+  ScopedJavaLocalRef<JGroupData> j_group_data;
   DataSharingService::PeopleGroupActionFailure failure =
       DataSharingService::PeopleGroupActionFailure::kUnknown;
   if (data.has_value()) {
@@ -33,42 +32,41 @@ DataSharingConversionBridge::CreateGroupDataOrFailureOutcome(
   } else {
     failure = data.error();
   }
-  return Java_DataSharingConversionBridge_createGroupDataOrFailureOutcome(
+  return DataSharingConversionBridgeJni::createGroupDataOrFailureOutcome(
       env, j_group_data, static_cast<int>(failure));
 }
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JDataSharingService_GroupsDataSetOrFailureOutcome>
 DataSharingConversionBridge::CreateGroupDataSetOrFailureOutcome(
     JNIEnv* env,
     const DataSharingService::GroupsDataSetOrFailureOutcome& data) {
-  std::vector<ScopedJavaLocalRef<jobject>> j_groups_data;
   DataSharingService::PeopleGroupActionFailure failure =
       DataSharingService::PeopleGroupActionFailure::kUnknown;
 
-  ScopedJavaLocalRef<jobjectArray> j_group_array;
+  ScopedJavaLocalRef<JArray<JGroupData>> j_group_array;
   if (data.has_value()) {
     j_group_array = conversion::CreateGroupedDataArray(env, data.value());
   } else {
     failure = data.error();
   }
-  return Java_DataSharingConversionBridge_createGroupDataSetOrFailureOutcome(
+  return DataSharingConversionBridgeJni::createGroupDataSetOrFailureOutcome(
       env, j_group_array, static_cast<int>(failure));
 }
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JInteger>
 DataSharingConversionBridge::CreatePeopleGroupActionOutcome(JNIEnv* env,
                                                             int value) {
-  return Java_DataSharingConversionBridge_createPeopleGroupActionOutcome(
-      AttachCurrentThread(), value);
+  return DataSharingConversionBridgeJni::createPeopleGroupActionOutcome(env,
+                                                                        value);
 }
 
 // static
-ScopedJavaLocalRef<jobject> DataSharingConversionBridge::CreateParseUrlResult(
-    JNIEnv* env,
-    const ParseUrlResult& data) {
-  ScopedJavaLocalRef<jobject> j_group_data;
+ScopedJavaLocalRef<JDataSharingService_ParseUrlResult>
+DataSharingConversionBridge::CreateParseUrlResult(JNIEnv* env,
+                                                  const ParseUrlResult& data) {
+  ScopedJavaLocalRef<JGroupToken> j_group_data;
   ParseUrlStatus status = ParseUrlStatus::kUnknown;
   if (data.has_value()) {
     j_group_data = conversion::CreateJavaGroupToken(env, data.value());
@@ -76,19 +74,19 @@ ScopedJavaLocalRef<jobject> DataSharingConversionBridge::CreateParseUrlResult(
   } else {
     status = data.error();
   }
-  return Java_DataSharingConversionBridge_createParseUrlResult(
+  return DataSharingConversionBridgeJni::createParseUrlResult(
       env, j_group_data, static_cast<int>(status));
 }
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JDataSharingService_SharedDataPreviewOrFailureOutcome>
 DataSharingConversionBridge::CreateSharedDataPreviewOrFailureOutcome(
     JNIEnv* env,
     const DataSharingService::SharedDataPreviewOrFailureOutcome& data) {
   DataSharingService::DataPreviewActionFailure failure =
       DataSharingService::DataPreviewActionFailure::kUnknown;
 
-  ScopedJavaLocalRef<jobject> j_preview;
+  ScopedJavaLocalRef<JSharedTabGroupPreview> j_preview;
   if (data.has_value() && data.value().shared_tab_group_preview) {
     j_preview = conversion::CreateJavaSharedTabGroupPreview(
         env, data.value().shared_tab_group_preview.value());
@@ -97,8 +95,9 @@ DataSharingConversionBridge::CreateSharedDataPreviewOrFailureOutcome(
     failure = data.error();
   }
 
-  return Java_DataSharingConversionBridge_createSharedDataPreviewOrFailureOutcome(
-      env, j_preview, static_cast<int>(failure));
+  return DataSharingConversionBridgeJni::
+      createSharedDataPreviewOrFailureOutcome(env, j_preview,
+                                              static_cast<int>(failure));
 }
 }  // namespace data_sharing
 

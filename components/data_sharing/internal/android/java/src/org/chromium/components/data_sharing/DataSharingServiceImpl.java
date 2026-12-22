@@ -184,12 +184,12 @@ public class DataSharingServiceImpl implements DataSharingService {
         void readGroup(
                 long nativeDataSharingServiceAndroid,
                 @JniType("std::string") String groupId,
-                Callback<GroupDataOrFailureOutcome> callback);
+                Callback<DataSharingService.GroupDataOrFailureOutcome> callback);
 
         void createGroup(
                 long nativeDataSharingServiceAndroid,
                 @JniType("std::string") String groupName,
-                Callback<GroupDataOrFailureOutcome> callback);
+                Callback<DataSharingService.GroupDataOrFailureOutcome> callback);
 
         void inviteMember(
                 long nativeDataSharingServiceAndroid,
@@ -224,13 +224,13 @@ public class DataSharingServiceImpl implements DataSharingService {
         void ensureGroupVisibility(
                 long nativeDataSharingServiceAndroid,
                 @JniType("std::string") String groupId,
-                Callback<GroupDataOrFailureOutcome> callback);
+                Callback<DataSharingService.GroupDataOrFailureOutcome> callback);
 
         void getSharedEntitiesPreview(
                 long nativeDataSharingServiceAndroid,
                 @JniType("std::string") String groupId,
                 @JniType("std::string") String accessToken,
-                Callback<SharedDataPreviewOrFailureOutcome> callback);
+                Callback<DataSharingService.SharedDataPreviewOrFailureOutcome> callback);
 
         DataSharingUIDelegate getUiDelegate(long nativeDataSharingServiceAndroid);
 

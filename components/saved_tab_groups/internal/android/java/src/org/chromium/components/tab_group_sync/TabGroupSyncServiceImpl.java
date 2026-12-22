@@ -390,7 +390,7 @@ public class TabGroupSyncServiceImpl implements TabGroupSyncService {
 
         int getArchivedGroupCount(long nativeTabGroupSyncServiceAndroid);
 
-        @JniType("std::vector<ScopedJavaLocalRef<jobject>>")
+        @JniType("std::vector")
         List<LocalTabGroupId> getDeletedGroupIds(long nativeTabGroupSyncServiceAndroid);
 
         void updateLocalTabGroupMapping(

@@ -68,7 +68,7 @@ class TabGroupSyncServiceAndroidTest : public testing::Test {
     EXPECT_CALL(tab_group_sync_service_, AddObserver(_));
     bridge_ =
         std::make_unique<TabGroupSyncServiceAndroid>(&tab_group_sync_service_);
-    j_service_ = bridge_->GetJavaObject().As<JTabGroupSyncService>();
+    j_service_ = bridge_->GetJavaObject();
   }
 
   void SetUpJavaTestObserver() {
