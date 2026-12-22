@@ -4,6 +4,8 @@ desc: |-
 
   This policy allows you to define filters based on client certificate attributes, such as the ISSUER and/or SUBJECT distinguished names. <ph name="PRODUCT_NAME">$1<ex>Google Chrome</ex></ph> will only include certificates in the signal reports if they match at least one of the filters specified.
 
+  Each selector supports <ph name="ISSUER_STRING_VALUE">"ISSUER"</ph> and <ph name="SUBJECT_STRING_VALUE">"SUBJECT"</ph> sections with non-empty <ph name="FILTER_STRING_COMMON_NAME">"CN"</ph>, <ph name="FILTER_STRING_LOCALITY">"L"</ph>, <ph name="FILTER_STRING_ORGANIZATION">"O"</ph>, or <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT">"OU"</ph> string values. Selectors with keys but no usable <ph name="ISSUER_STRING_VALUE">"ISSUER"</ph> or <ph name="SUBJECT_STRING_VALUE">"SUBJECT"</ph> value (such as only unknown keys, or only empty or non-string values) are ignored.
+
        Examples for the usage of the <ph name="SELECTOR_PLACEHOLDER">$SELECTOR</ph> section:
 
         * When <ph name="SELECTOR_PLACEHOLDER">$SELECTOR</ph> is set to <ph name="SECURITY_SIGNALS_CLIENT_CERTIFICATE_SELECTORS_FILTER_EXAMPLE">{ "ISSUER": { "CN": "$ISSUER_CN" } }</ph>, only client certificates issued by a certificate with the CommonName <ph name="ISSUER_CN_PLACEHOLDER">$ISSUER_CN</ph> are selected.
@@ -14,9 +16,9 @@ desc: |-
 
         * When <ph name="SELECTOR_PLACEHOLDER">$SELECTOR</ph> contains a <ph name="SUBJECT_STRING_VALUE">"SUBJECT"</ph> section with a <ph name="FILTER_STRING_ORGANIZATIONAL_UNIT">"OU"</ph> value, a certificate needs at least one organizational unit matching the specified value to be selected.
 
-        * When <ph name="SELECTOR_PLACEHOLDER">$SELECTOR</ph> is set to <ph name="EMPTY_DICTIONARY">{}</ph>, empty details are ignored for this policy.
+        * When <ph name="SELECTOR_PLACEHOLDER">$SELECTOR</ph> is set to <ph name="EMPTY_DICTIONARY">{}</ph>, the selection of client certificates is not additionally restricted, so every client certificate is selected.
 
-        Leaving the policy unset means there's no selection of client certificates during signal reporting.
+        Leaving the policy unset means there's no selection of client certificates during signal reporting. Setting the policy to an empty list also selects no client certificates.
 
   *Important:* This policy only takes effect if the <ph name="USER_SECURITY_SIGNALS_REPORTING_POLICY_NAME">UserSecuritySignalsReporting</ph> policy is enabled, which controls the overall feature for sending security signals from Chrome.
 example_value:
