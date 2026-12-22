@@ -35,6 +35,8 @@ const base::Feature* GetFeatureOfRegexFeature(RegexFeature feature) {
       return &features::kAutofillStricterPhoneExtensionRegex;
     case RegexFeature::kAutofillImproveZipCodeRegexPrecision:
       return &features::kAutofillImproveZipCodeRegexPrecision;
+    case RegexFeature::kAutofillUseCOAddressModel:
+      return &features::kAutofillUseCOAddressModel;
   }
   NOTREACHED();
 }

@@ -91,7 +91,8 @@ enum class RegexFeature : uint8_t {
   kAutofillEnableExpandIbanRegexPattern = 6,
   kAutofillStricterPhoneExtensionRegex = 7,
   kAutofillImproveZipCodeRegexPrecision = 8,
-  kMaxValue = kAutofillImproveZipCodeRegexPrecision,
+  kAutofillUseCOAddressModel = 9,
+  kMaxValue = kAutofillUseCOAddressModel,
 };
 
 // Returns a `DenseSet` containing all `RegexFeature`s whose corresponding
