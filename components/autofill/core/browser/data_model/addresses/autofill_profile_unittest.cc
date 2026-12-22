@@ -2072,8 +2072,9 @@ TEST_F(AutofillProfileTest, Compare) {
 // value and the status.
 // TODO(crbug.com/40275657): Extend this test to cover i18n profiles.
 TEST_F(AutofillProfileTest, Compare_StructuredTypes) {
-  base::test::ScopedFeatureList feature_list{
-      features::kAutofillUseINAddressModel};
+  base::test::ScopedFeatureList feature_list(
+      {features::kAutofillUseCOAddressModel,
+       features::kAutofillUseINAddressModel});
   // Those types do store a verification status.
   FieldTypeSet structured_types{
       NAME_FULL,
@@ -2085,6 +2086,7 @@ TEST_F(AutofillProfileTest, Compare_StructuredTypes) {
       NAME_LAST_CONJUNCTION,
       ADDRESS_HOME_STREET_ADDRESS,
       ADDRESS_HOME_DEPENDENT_LOCALITY,
+      ADDRESS_HOME_DEPENDENT_SUB_LOCALITY,
       ADDRESS_HOME_CITY,
       ADDRESS_HOME_STATE,
       ADDRESS_HOME_ZIP,
@@ -2333,8 +2335,9 @@ TEST_F(AutofillProfileTest, ConvertToLocalOrSyncableProfile) {
 }
 
 TEST_F(AutofillProfileTest, RemoveInaccessibleProfileValues) {
-  base::test::ScopedFeatureList feature_list{
-      features::kAutofillUseINAddressModel};
+  base::test::ScopedFeatureList feature_list(
+      {features::kAutofillUseCOAddressModel,
+       features::kAutofillUseINAddressModel});
   // Returns true if at least one field was removed.
   auto RemoveInaccessibleProfileValues = [](AutofillProfile& profile) {
     const FieldTypeSet inaccessible_fields =

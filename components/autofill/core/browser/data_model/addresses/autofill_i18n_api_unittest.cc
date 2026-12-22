@@ -50,7 +50,8 @@ class AutofillI18nApiTest : public testing::Test {
 
  private:
   base::test::ScopedFeatureList feature_list_{
-      features::kAutofillUseINAddressModel};
+      {features::kAutofillUseCOAddressModel,
+       features::kAutofillUseINAddressModel}};
 };
 
 TEST_F(AutofillI18nApiTest, GetAddressComponentModel_ReturnsNonEmptyModel) {

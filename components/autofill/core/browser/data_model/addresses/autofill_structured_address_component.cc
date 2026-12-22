@@ -18,7 +18,6 @@
 
 #include "base/check.h"
 #include "base/check_op.h"
-#include "base/containers/fixed_flat_set.h"
 #include "base/containers/span.h"
 #include "base/containers/to_vector.h"
 #include "base/feature_list.h"
@@ -40,9 +39,20 @@
 namespace autofill {
 
 namespace {
-// The list of countries where the fallback parsing is not supported.
-static constexpr auto countries_not_supporting_fallback_parsing =
-    base::MakeFixedFlatSet<AddressCountryCode>({AddressCountryCode("IN")});
+// Returns whether fallback space-splitting parsing is supported for
+// `country_code`. Countries where naive token splitting produces invalid
+// subcomponents are excluded behind their feature flags.
+bool SupportsFallbackParsing(const AddressCountryCode& country_code) {
+  if (country_code == AddressCountryCode("CO") &&
+      base::FeatureList::IsEnabled(features::kAutofillUseCOAddressModel)) {
+    return false;
+  }
+  if (country_code == AddressCountryCode("IN") &&
+      base::FeatureList::IsEnabled(features::kAutofillUseINAddressModel)) {
+    return false;
+  }
+  return true;
+}
 }  // namespace
 
 std::string_view VerificationStatusToStringView(VerificationStatus status) {
@@ -515,10 +525,9 @@ void AddressComponent::ParseValueAndAssignSubcomponents() {
   }
 
   // As a final fallback, parse using the fallback method.
-  // In some countries (e.g. India), the parsing cannot be reliably implemented
-  // and the fallback method does more harm than good.
-  if (!countries_not_supporting_fallback_parsing.contains(GetCountryCode()) ||
-      !base::FeatureList::IsEnabled(features::kAutofillUseINAddressModel)) {
+  // In some countries (e.g. India, Colombia), the fallback method does more
+  // harm than good.
+  if (SupportsFallbackParsing(GetCountryCode())) {
     ParseValueAndAssignSubcomponentsByFallbackMethod();
   }
 }

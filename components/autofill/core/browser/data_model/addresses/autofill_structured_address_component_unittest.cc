@@ -211,7 +211,9 @@ class AutofillStructuredAddressAddressComponent : public testing::Test {
   AutofillStructuredAddressAddressComponent() = default;
 
  private:
-  base::test::ScopedFeatureList features_{features::kAutofillUseINAddressModel};
+  base::test::ScopedFeatureList features_{
+      {features::kAutofillUseCOAddressModel,
+       features::kAutofillUseINAddressModel}};
 };
 
 // Tests that the destructor does not crash
@@ -1022,6 +1024,104 @@ TEST_F(AutofillStructuredAddressAddressComponent,
   EXPECT_TRUE(root->GetValueForType(ADDRESS_HOME_DEPENDENT_LOCALITY).empty());
   EXPECT_TRUE(root->GetValueForType(ADDRESS_HOME_LANDMARK).empty());
 }
+
+struct FallbackParsingTestCase {
+  std::string country_code;
+  FieldType parent_type;
+  std::u16string input;
+  FieldType first_child;
+  std::u16string expected_first;
+  FieldType second_child;
+  std::u16string expected_second;
+};
+
+class FallbackParsingCountrySupportTest
+    : public AutofillStructuredAddressAddressComponent,
+      public testing::WithParamInterface<FallbackParsingTestCase> {};
+
+// Tests that fallback space-splitting parsing is skipped for disallowed
+// countries (CO, IN) and applied for other countries when parsing rules do not
+// match.
+TEST_P(FallbackParsingCountrySupportTest,
+       ParseValueAndAssignSubcomponentsByFallbackMethod) {
+  const FallbackParsingTestCase& test_case = GetParam();
+  AddressComponentsStore store =
+      i18n_model_definition::CreateAddressComponentModel(
+          AddressCountryCode(test_case.country_code));
+  AddressComponent* root = store.Root();
+  root->SetValueForType(ADDRESS_HOME_COUNTRY,
+                        UTF8ToUTF16(test_case.country_code),
+                        VerificationStatus::kUserVerified);
+  root->SetValueForType(test_case.parent_type, test_case.input,
+                        VerificationStatus::kUserVerified);
+
+  test_api(*root)
+      .GetNodeForType(test_case.parent_type)
+      ->ParseValueAndAssignSubcomponents();
+
+  EXPECT_EQ(root->GetValueForType(test_case.parent_type), test_case.input);
+  EXPECT_EQ(root->GetValueForType(test_case.first_child),
+            test_case.expected_first);
+  EXPECT_EQ(root->GetValueForType(test_case.second_child),
+            test_case.expected_second);
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    AutofillStructuredAddressAddressComponent,
+    FallbackParsingCountrySupportTest,
+    testing::Values(
+        // Disallowed countries: children remain empty when parsing rules fail.
+        FallbackParsingTestCase{.country_code = "CO",
+                                .parent_type = ADDRESS_HOME_STREET_LOCATION,
+                                .input = u"Km 5 Vía a Suba",
+                                .first_child = ADDRESS_HOME_STREET_NAME,
+                                .expected_first = u"",
+                                .second_child = ADDRESS_HOME_HOUSE_NUMBER,
+                                .expected_second = u""},
+        FallbackParsingTestCase{.country_code = "CO",
+                                .parent_type = ADDRESS_HOME_SUBPREMISE,
+                                .input = u"Piso B",
+                                .first_child = ADDRESS_HOME_FLOOR,
+                                .expected_first = u"",
+                                .second_child = ADDRESS_HOME_APT_NUM,
+                                .expected_second = u""},
+        FallbackParsingTestCase{
+            .country_code = "IN",
+            .parent_type = ADDRESS_HOME_STREET_LOCATION_AND_LOCALITY,
+            .input = u"Block B",
+            .first_child = ADDRESS_HOME_STREET_LOCATION,
+            .expected_first = u"",
+            .second_child = ADDRESS_HOME_DEPENDENT_LOCALITY,
+            .expected_second = u""},
+        // Allowed countries: unmatched values fall back to space splitting.
+        FallbackParsingTestCase{.country_code = "BR",
+                                .parent_type = ADDRESS_HOME_STREET_LOCATION,
+                                .input = u"Paulista Alpha",
+                                .first_child = ADDRESS_HOME_STREET_NAME,
+                                .expected_first = u"Paulista",
+                                .second_child = ADDRESS_HOME_HOUSE_NUMBER,
+                                .expected_second = u"Alpha"},
+        FallbackParsingTestCase{.country_code = "DE",
+                                .parent_type = ADDRESS_HOME_STREET_LOCATION,
+                                .input = u"Musterstraße Alpha",
+                                .first_child = ADDRESS_HOME_STREET_NAME,
+                                .expected_first = u"Musterstraße",
+                                .second_child = ADDRESS_HOME_HOUSE_NUMBER,
+                                .expected_second = u"Alpha"},
+        FallbackParsingTestCase{.country_code = "MX",
+                                .parent_type = ADDRESS_HOME_STREET_LOCATION,
+                                .input = u"Reforma Alpha",
+                                .first_child = ADDRESS_HOME_STREET_NAME,
+                                .expected_first = u"Reforma",
+                                .second_child = ADDRESS_HOME_HOUSE_NUMBER,
+                                .expected_second = u"Alpha"},
+        FallbackParsingTestCase{.country_code = "GB",
+                                .parent_type = ADDRESS_HOME_STREET_LOCATION,
+                                .input = u"Baker Alpha",
+                                .first_child = ADDRESS_HOME_STREET_NAME,
+                                .expected_first = u"Baker",
+                                .second_child = ADDRESS_HOME_HOUSE_NUMBER,
+                                .expected_second = u"Alpha"}));
 
 // Tests that a tree is regarded completable if and only if there if the
 // maximum number of assigned nodes on a path from the root node to a leaf is

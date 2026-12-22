@@ -38,6 +38,12 @@ inline constexpr FieldType kFieldTypeChildren_BR_ADDRESS_HOME_ADDRESS[] = {ADDRE
 // Field types for country CA.
 inline constexpr FieldType kFieldTypeChildren_CA_ADDRESS_HOME_ZIP[] = {ADDRESS_HOME_ZIP_PREFIX, ADDRESS_HOME_ZIP_SUFFIX};
 inline constexpr FieldType kFieldTypeChildren_CA_ADDRESS_HOME_ADDRESS[] = {ADDRESS_HOME_STREET_ADDRESS, ADDRESS_HOME_CITY, ADDRESS_HOME_STATE, ADDRESS_HOME_ZIP, ADDRESS_HOME_COUNTRY};
+// Field types for country CO.
+inline constexpr FieldType kFieldTypeChildren_CO_ADDRESS_HOME_STREET_LOCATION[] = {ADDRESS_HOME_STREET_NAME, ADDRESS_HOME_HOUSE_NUMBER};
+inline constexpr FieldType kFieldTypeChildren_CO_ADDRESS_HOME_BETWEEN_STREETS[] = {ADDRESS_HOME_BETWEEN_STREETS_1, ADDRESS_HOME_BETWEEN_STREETS_2};
+inline constexpr FieldType kFieldTypeChildren_CO_ADDRESS_HOME_SUBPREMISE[] = {ADDRESS_HOME_FLOOR, ADDRESS_HOME_APT_NUM};
+inline constexpr FieldType kFieldTypeChildren_CO_ADDRESS_HOME_STREET_ADDRESS[] = {ADDRESS_HOME_STREET_LOCATION, ADDRESS_HOME_BETWEEN_STREETS, ADDRESS_HOME_LANDMARK, ADDRESS_HOME_SUBPREMISE};
+inline constexpr FieldType kFieldTypeChildren_CO_ADDRESS_HOME_ADDRESS[] = {ADDRESS_HOME_STREET_ADDRESS, ADDRESS_HOME_DEPENDENT_SUB_LOCALITY, ADDRESS_HOME_DEPENDENT_LOCALITY, ADDRESS_HOME_CITY, ADDRESS_HOME_STATE, ADDRESS_HOME_ZIP, ADDRESS_HOME_COUNTRY};
 // Field types for country DE.
 inline constexpr FieldType kFieldTypeChildren_DE_ADDRESS_HOME_STREET_LOCATION[] = {ADDRESS_HOME_STREET_NAME, ADDRESS_HOME_HOUSE_NUMBER};
 inline constexpr FieldType kFieldTypeChildren_DE_ADDRESS_HOME_STREET_ADDRESS[] = {ADDRESS_HOME_STREET_LOCATION, ADDRESS_HOME_OVERFLOW};
@@ -124,6 +130,13 @@ inline constexpr FieldTypeDescription kModel_BR[] = {
 inline constexpr FieldTypeDescription kModel_CA[] = {
     FieldTypeDescription{.field_type = ADDRESS_HOME_ZIP, .children = kFieldTypeChildren_CA_ADDRESS_HOME_ZIP},
     FieldTypeDescription{.field_type = ADDRESS_HOME_ADDRESS, .children = kFieldTypeChildren_CA_ADDRESS_HOME_ADDRESS}};
+// Node properties for country CO.
+inline constexpr FieldTypeDescription kModel_CO[] = {
+    FieldTypeDescription{.field_type = ADDRESS_HOME_STREET_LOCATION, .children = kFieldTypeChildren_CO_ADDRESS_HOME_STREET_LOCATION},
+    FieldTypeDescription{.field_type = ADDRESS_HOME_BETWEEN_STREETS, .children = kFieldTypeChildren_CO_ADDRESS_HOME_BETWEEN_STREETS},
+    FieldTypeDescription{.field_type = ADDRESS_HOME_SUBPREMISE, .children = kFieldTypeChildren_CO_ADDRESS_HOME_SUBPREMISE},
+    FieldTypeDescription{.field_type = ADDRESS_HOME_STREET_ADDRESS, .children = kFieldTypeChildren_CO_ADDRESS_HOME_STREET_ADDRESS},
+    FieldTypeDescription{.field_type = ADDRESS_HOME_ADDRESS, .children = kFieldTypeChildren_CO_ADDRESS_HOME_ADDRESS}};
 // Node properties for country DE.
 inline constexpr FieldTypeDescription kModel_DE[] = {
     FieldTypeDescription{.field_type = ADDRESS_HOME_STREET_LOCATION, .children = kFieldTypeChildren_DE_ADDRESS_HOME_STREET_LOCATION},
@@ -198,6 +211,7 @@ inline constexpr auto kAutofillModelRules =
       {"AU", kModel_AU},
       {"BR", kModel_BR},
       {"CA", kModel_CA},
+      {"CO", kModel_CO},
       {"DE", kModel_DE},
       {"FR", kModel_FR},
       {"IN", kModel_IN},

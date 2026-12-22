@@ -34,7 +34,9 @@ using ::base::ASCIIToUTF16;
 
 class AddressTest : public testing::Test {
  private:
-  base::test::ScopedFeatureList features_{features::kAutofillUseINAddressModel};
+  base::test::ScopedFeatureList features_{
+      {features::kAutofillUseCOAddressModel,
+       features::kAutofillUseINAddressModel}};
 };
 
 // Test that country data can be properly returned as either a country code or a
