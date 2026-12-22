@@ -40,10 +40,12 @@ import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxy.StatusBarNotificationProxy;
 import org.chromium.components.browser_ui.notifications.BaseNotificationManagerProxyFactory;
 import org.chromium.components.browser_ui.notifications.MockNotificationManagerProxy;
+import org.chromium.components.browser_ui.notifications.NotificationWrapper;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.content_public.browser.test.NativeLibraryTestUtils;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
@@ -193,6 +195,39 @@ public class NotificationPlatformBridgeUnitTest {
     }
 
     /**
+     * Verifies that device connection channel IDs map to their matching SystemNotificationType, and
+     * unrecognized or null channel IDs fall back to UNKNOWN.
+     */
+    @Feature({"Browser", "Notifications"})
+    @SmallTest
+    @Test
+    public void testGetDeviceConnectionSystemNotificationType() {
+        assertEquals(
+                NotificationUmaTracker.SystemNotificationType.HID,
+                NotificationPlatformBridge.getDeviceConnectionSystemNotificationType(
+                        ChromeChannelDefinitions.ChannelId.HID));
+        assertEquals(
+                NotificationUmaTracker.SystemNotificationType.USB,
+                NotificationPlatformBridge.getDeviceConnectionSystemNotificationType(
+                        ChromeChannelDefinitions.ChannelId.USB));
+        assertEquals(
+                NotificationUmaTracker.SystemNotificationType.SERIAL,
+                NotificationPlatformBridge.getDeviceConnectionSystemNotificationType(
+                        ChromeChannelDefinitions.ChannelId.SERIAL));
+        assertEquals(
+                NotificationUmaTracker.SystemNotificationType.BLUETOOTH,
+                NotificationPlatformBridge.getDeviceConnectionSystemNotificationType(
+                        ChromeChannelDefinitions.ChannelId.BLUETOOTH));
+        assertEquals(
+                NotificationUmaTracker.SystemNotificationType.UNKNOWN,
+                NotificationPlatformBridge.getDeviceConnectionSystemNotificationType(
+                        ChromeChannelDefinitions.ChannelId.BROWSER));
+        assertEquals(
+                NotificationUmaTracker.SystemNotificationType.UNKNOWN,
+                NotificationPlatformBridge.getDeviceConnectionSystemNotificationType(null));
+    }
+
+    /**
      * Verifies that creating NotificationPlatformBridge cancels stale device indicator
      * notifications left over from a previous browser process while preserving other notifications.
      */
@@ -274,21 +309,26 @@ public class NotificationPlatformBridgeUnitTest {
     }
 
     /**
-     * Verifies that a device connection notification completes both async UI hops and posts to the
-     * matching device channel when neither closed nor destroyed.
+     * Verifies that a device connection notification completes both async UI hops and posts with
+     * the matching device channel and SystemNotificationType when neither closed nor destroyed.
      */
     @Feature({"Browser", "Notifications"})
     @SmallTest
     @Test
     public void testDeviceConnectionNotificationDisplayedWithMatchingChannel() throws Exception {
         final String notificationId = "chrome://device_indicator/hid/Default";
-        MockNotificationManagerProxy mockProxy =
+        CapturingNotificationManagerProxy mockProxy =
                 runDisplayWithSecondHopAction(notificationId, null);
         List<MockNotificationManagerProxy.NotificationEntry> entries = mockProxy.getNotifications();
         assertEquals(1, entries.size());
         assertEquals(notificationId, entries.get(0).tag);
         assertEquals(
                 ChromeChannelDefinitions.ChannelId.HID, entries.get(0).notification.getChannelId());
+        List<NotificationWrapper> wrappers = mockProxy.getNotificationWrappers();
+        assertEquals(1, wrappers.size());
+        assertEquals(
+                NotificationUmaTracker.SystemNotificationType.HID,
+                wrappers.get(0).getMetadata().type);
     }
 
     /**
@@ -329,10 +369,24 @@ public class NotificationPlatformBridgeUnitTest {
         assertEquals(0, mockProxy.getNotifications().size());
     }
 
-    private MockNotificationManagerProxy runDisplayWithSecondHopAction(
+    private static class CapturingNotificationManagerProxy extends MockNotificationManagerProxy {
+        private final List<NotificationWrapper> mNotificationWrappers = new ArrayList<>();
+
+        @Override
+        public void notify(NotificationWrapper notification) {
+            mNotificationWrappers.add(notification);
+            super.notify(notification);
+        }
+
+        List<NotificationWrapper> getNotificationWrappers() {
+            return mNotificationWrappers;
+        }
+    }
+
+    private CapturingNotificationManagerProxy runDisplayWithSecondHopAction(
             String notificationId, Callback<NotificationPlatformBridge> beforeSecondHopAction)
             throws Exception {
-        MockNotificationManagerProxy mockProxy = new MockNotificationManagerProxy();
+        CapturingNotificationManagerProxy mockProxy = new CapturingNotificationManagerProxy();
         BaseNotificationManagerProxyFactory.setInstanceForTesting(mockProxy);
 
         UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);

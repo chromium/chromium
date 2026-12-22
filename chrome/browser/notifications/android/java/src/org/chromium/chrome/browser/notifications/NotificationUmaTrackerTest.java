@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.notifications;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.content.Context;
@@ -84,6 +85,53 @@ public class NotificationUmaTrackerTest {
                 SystemNotificationType.SITES, SystemNotificationLifecycleEvent.DISMISSED);
         mUmaTracker.recordLifecycleEvent(
                 SystemNotificationType.BROWSER_ACTIONS, SystemNotificationLifecycleEvent.SHOWN);
+
+        watcher.assertExpected();
+    }
+
+    @Test
+    public void testHidNotificationMetrics() {
+        NotificationChannel hidChannel =
+                new NotificationChannel(
+                        ChromeChannelDefinitions.ChannelId.HID,
+                        "HID",
+                        NotificationManager.IMPORTANCE_LOW);
+        mNotificationManagerProxy.createNotificationChannel(hidChannel);
+        mShadowNotificationManager.setNotificationsEnabled(true);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+        Notification notification =
+                new Notification.Builder(
+                                RuntimeEnvironment.getApplication(),
+                                ChromeChannelDefinitions.ChannelId.HID)
+                        .build();
+
+        var watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Mobile.SystemNotification.Shown2", SystemNotificationType.HID)
+                        .expectIntRecord(
+                                "Mobile.SystemNotification.Content.Click2",
+                                SystemNotificationType.HID)
+                        .expectIntRecord(
+                                "Mobile.SystemNotification.Dismiss2", SystemNotificationType.HID)
+                        .expectIntRecord(
+                                "Mobile.SystemNotification.Lifecycle.Hid",
+                                SystemNotificationLifecycleEvent.SHOWN)
+                        .expectIntRecord(
+                                "Mobile.SystemNotification.Lifecycle.Hid",
+                                SystemNotificationLifecycleEvent.CLICKED)
+                        .expectIntRecord(
+                                "Mobile.SystemNotification.Lifecycle.Hid",
+                                SystemNotificationLifecycleEvent.DISMISSED)
+                        .build();
+
+        mUmaTracker.onNotificationShown(SystemNotificationType.HID, notification);
+        Shadows.shadowOf(Looper.getMainLooper()).idle();
+        mUmaTracker.onNotificationContentClick(
+                SystemNotificationType.HID, NotificationIntentInterceptor.INVALID_CREATE_TIME);
+        mUmaTracker.onNotificationDismiss(
+                SystemNotificationType.HID, NotificationIntentInterceptor.INVALID_CREATE_TIME);
 
         watcher.assertExpected();
     }

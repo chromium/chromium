@@ -625,6 +625,7 @@ chromium-metrics-reviews@google.com.
   <int value="44" label="Safety Check Revoked Notification Permissions"/>
   <int value="45" label="Actor"/>
   <int value="46" label="Chrome Finds"/>
+  <int value="47" label="HID"/>
 </enum>
 
 <!-- LINT.ThenChange(//chrome/browser/notifications/android/java/src/org/chromium/chrome/browser/notifications/NotificationUmaTracker.java:SystemNotificationType) -->

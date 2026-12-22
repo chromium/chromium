@@ -125,6 +125,7 @@ chromium-metrics-reviews@google.com.
   <variant name="DataSharing"/>
   <variant name="DownloadFiles"/>
   <variant name="DownloadPages"/>
+  <variant name="Hid"/>
   <variant name="Media"/>
   <variant name="MediaCapture"/>
   <variant name="OfflineContentSuggestion"/>

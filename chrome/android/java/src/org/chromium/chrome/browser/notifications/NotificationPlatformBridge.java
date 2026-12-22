@@ -905,6 +905,26 @@ public class NotificationPlatformBridge {
         return ChromeChannelDefinitions.ChannelId.BROWSER;
     }
 
+    @VisibleForTesting
+    @SystemNotificationType
+    static int getDeviceConnectionSystemNotificationType(@Nullable String channelId) {
+        if (channelId == null) {
+            return SystemNotificationType.UNKNOWN;
+        }
+        switch (channelId) {
+            case ChromeChannelDefinitions.ChannelId.HID:
+                return SystemNotificationType.HID;
+            case ChromeChannelDefinitions.ChannelId.USB:
+                return SystemNotificationType.USB;
+            case ChromeChannelDefinitions.ChannelId.SERIAL:
+                return SystemNotificationType.SERIAL;
+            case ChromeChannelDefinitions.ChannelId.BLUETOOTH:
+                return SystemNotificationType.BLUETOOTH;
+            default:
+                return SystemNotificationType.UNKNOWN;
+        }
+    }
+
     /** Called after querying whether the browser backs the given WebAPK. */
     private void displayNotificationInternal(
             NotificationIdentifyingAttributes identifyingAttributes,
@@ -1025,10 +1045,7 @@ public class NotificationPlatformBridge {
         }
 
         NotificationWrapper notification =
-                buildNotificationWrapper(
-                        notificationBuilder,
-                        identifyingAttributes.notificationType,
-                        identifyingAttributes.notificationId);
+                buildNotificationWrapper(notificationBuilder, identifyingAttributes);
 
         // Either display the notification right away; or, if this kind of notification is currently
         // under suspension, store the notification's resources back into the NotificationDatabase.
@@ -1088,13 +1105,10 @@ public class NotificationPlatformBridge {
                                 } else {
                                     mNotificationManager.notify(notification);
                                 }
-                                if (identifyingAttributes.notificationType
-                                        != NotificationType.DEVICE_CONNECTION) {
-                                    NotificationUmaTracker.getInstance()
-                                            .onNotificationShown(
-                                                    SystemNotificationType.SITES,
-                                                    notification.getNotification());
-                                }
+                                NotificationUmaTracker.getInstance()
+                                        .onNotificationShown(
+                                                notification.getMetadata().type,
+                                                notification.getNotification());
                             } catch (RuntimeException e) {
                                 Log.e(
                                         TAG,
@@ -1313,10 +1327,7 @@ public class NotificationPlatformBridge {
         }
 
         NotificationWrapper notification =
-                buildNotificationWrapper(
-                        notificationBuilder,
-                        identifyingAttributes.notificationType,
-                        identifyingAttributes.notificationId);
+                buildNotificationWrapper(notificationBuilder, identifyingAttributes);
 
         BaseNotificationManagerProxy notificationManager =
                 BaseNotificationManagerProxyFactory.create();
@@ -1438,19 +1449,16 @@ public class NotificationPlatformBridge {
 
     private static NotificationWrapper buildNotificationWrapper(
             NotificationBuilderBase notificationBuilder,
-            @NotificationType int notificationType,
-            String notificationId) {
-        // TODO(crbug.com/571950293): Add a new SystemNotificationType logging enum for device
-        // connection notifications instead of skipping logging for DEVICE_CONNECTION.
+            NotificationIdentifyingAttributes identifyingAttributes) {
         @SystemNotificationType
         int systemNotificationType =
-                notificationType == NotificationType.DEVICE_CONNECTION
-                        ? SystemNotificationType.UNKNOWN
+                identifyingAttributes.notificationType == NotificationType.DEVICE_CONNECTION
+                        ? getDeviceConnectionSystemNotificationType(identifyingAttributes.channelId)
                         : SystemNotificationType.SITES;
         return notificationBuilder.build(
                 new NotificationMetadata(
                         systemNotificationType,
-                        /* notificationTag= */ notificationId,
+                        /* notificationTag= */ identifyingAttributes.notificationId,
                         /* notificationId= */ PLATFORM_ID));
     }
 

@@ -96,6 +96,7 @@ public class NotificationUmaTracker {
         SystemNotificationType.SAFETY_HUB_UNSUBSCRIBED_NOTIFICATIONS,
         SystemNotificationType.ACTOR,
         SystemNotificationType.CHROME_FINDS,
+        SystemNotificationType.HID,
     })
     @Retention(RetentionPolicy.SOURCE)
     public @interface SystemNotificationType {
@@ -146,8 +147,9 @@ public class NotificationUmaTracker {
         int SAFETY_HUB_UNSUBSCRIBED_NOTIFICATIONS = 44;
         int ACTOR = 45;
         int CHROME_FINDS = 46;
+        int HID = 47;
 
-        int NUM_ENTRIES = 47;
+        int NUM_ENTRIES = 48;
     }
 
     // clang-format off
@@ -1171,6 +1173,8 @@ public class NotificationUmaTracker {
                 return "Actor";
             case SystemNotificationType.CHROME_FINDS:
                 return "ChromeFinds";
+            case SystemNotificationType.HID:
+                return "Hid";
             default:
                 return null;
         }
