@@ -147,12 +147,6 @@ constexpr CGFloat kZeroStateVerticalPadding = 16.0;
   [_dataSource applySnapshot:snapshot animatingDifferences:NO];
 }
 
-#pragma mark - Actions
-
-- (void)didTapDismiss {
-  [self.delegate assistantAIMHistoryViewControllerDidTapDismiss:self];
-}
-
 #pragma mark - UICollectionViewDelegate
 
 - (void)collectionView:(UICollectionView*)collectionView

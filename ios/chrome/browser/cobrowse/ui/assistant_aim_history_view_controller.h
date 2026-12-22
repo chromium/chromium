@@ -16,10 +16,6 @@
 // Protocol to handle interactions from the AssistantAIMHistoryViewController.
 @protocol AssistantAIMHistoryViewControllerDelegate <NSObject>
 
-// Called when the user taps the close (X) button or back button.
-- (void)assistantAIMHistoryViewControllerDidTapDismiss:
-    (AssistantAIMHistoryViewController*)viewController;
-
 // Called when the user selects a specific history task.
 - (void)assistantAIMHistoryViewController:
             (AssistantAIMHistoryViewController*)viewController

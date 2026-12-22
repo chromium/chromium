@@ -488,11 +488,6 @@ constexpr CGFloat kThresholdForCompleteVisibility = 0.3;
 
 #pragma mark - AssistantAIMHistoryViewControllerDelegate
 
-- (void)assistantAIMHistoryViewControllerDidTapDismiss:
-    (AssistantAIMHistoryViewController*)viewController {
-  [self hideHistory];
-}
-
 - (void)assistantAIMHistoryViewController:
             (AssistantAIMHistoryViewController*)viewController
                       didSelectTaskWithId:(NSString*)taskId {
