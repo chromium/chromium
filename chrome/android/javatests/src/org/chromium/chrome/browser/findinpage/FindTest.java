@@ -58,7 +58,6 @@ import org.chromium.chrome.test.transit.page.CtaPageStation;
 import org.chromium.chrome.test.transit.page.FindToolbarFacility;
 import org.chromium.chrome.test.util.FullscreenTestUtils;
 import org.chromium.content_public.browser.test.util.TouchCommon;
-import org.chromium.content_public.browser.test.util.UiUtils;
 import org.chromium.ui.base.DeviceFormFactor;
 
 /** Find in page tests. */
@@ -550,27 +549,29 @@ public class FindTest {
     @Test
     @MediumTest
     @Feature({"FindInPage"})
-    public void testFipTextNotRestoredIncognitoTab() throws InterruptedException {
+    public void testFipTextNotRestoredIncognitoTab() {
         mPage = mPage.openNewIncognitoTabOrWindowFast();
         var incognitoActivity = mPage.getActivity();
         var prevActivity = mActivityTestRule.getActivity();
         // TODO(crbug.com/439491767): Remove this workaround in favor of accessing the activity
         // through the page.
         mActivityTestRule.getActivityTestRule().setActivity(incognitoActivity);
-        loadTestAndVerifyFindInPage("pitts", "1/7");
-        mFindToolbar.close();
+        try {
+            loadTestAndVerifyFindInPage("pitts", "1/7");
+            mFindToolbar.close();
 
-        // Reopen and check the text.
-        findInPageFromMenu();
-        UiUtils.settleDownUI(InstrumentationRegistry.getInstrumentation());
-        // Verify the text content.
-        final EditText e = getFindQueryText();
-        String myText = e.getText().toString();
-        Assert.assertTrue("expected empty string : " + myText, myText.isEmpty());
-
-        if (incognitoActivity != prevActivity) {
-            ApplicationTestUtils.finishActivity(incognitoActivity);
-            mActivityTestRule.getActivityTestRule().setActivity(prevActivity);
+            // Reopen and check the text.
+            findInPageFromMenu();
+            // Verify the text content.
+            String myText =
+                    ThreadUtils.runOnUiThreadBlocking(
+                            () -> getFindQueryText().getText().toString());
+            Assert.assertTrue("expected empty string : " + myText, myText.isEmpty());
+        } finally {
+            if (incognitoActivity != prevActivity) {
+                ApplicationTestUtils.finishActivity(incognitoActivity);
+                mActivityTestRule.getActivityTestRule().setActivity(prevActivity);
+            }
         }
     }
 
