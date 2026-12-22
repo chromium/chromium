@@ -3397,13 +3397,12 @@ class ContextHubPageHandlerGlicTest : public ChromeRenderViewHostTestHarness {
   }
 
   void ExpectMesSkillResponse(std::string_view response_text) {
-    optimization_guide::proto::ContextHubResponse response;
-    response.mutable_memory_bank_chat_response()->set_text_response(
-        response_text);
+    optimization_guide::proto::RecordReplayResponse response;
+    response.mutable_compiled_skill()->set_skill_markdown(response_text);
 
     EXPECT_CALL(
         *GetMockOptimizationGuideService(),
-        ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kContextHub,
+        ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kRecordReplay,
                      _, _, _))
         .WillOnce(RunOnceCallback<3>(
             optimization_guide::OptimizationGuideModelExecutionResult(
@@ -3414,11 +3413,6 @@ class ContextHubPageHandlerGlicTest : public ChromeRenderViewHostTestHarness {
   std::string RunDedicatedMesSkillGeneration(
       const optimization_guide::proto::RecordReplayResponse& response,
       std::string_view expected_skill_markdown) {
-    base::test::ScopedFeatureList dedicated_mes_features;
-    dedicated_mes_features.InitAndEnableFeatureWithParameters(
-        browser::context_hub::mojom::kRecordReplay,
-        {{context_hub::features::kRecordReplayUseDedicatedMes.name, "true"}});
-
     AttachWebContentsToTab();
     ExpectInvokeCapturingOptions();
     RecordSampleAction();
@@ -4403,7 +4397,7 @@ TEST_F(ContextHubPageHandlerTest, StartAndStopSkillRecording) {
   EXPECT_THAT(
       session_data->compiled_prompt_preview,
       AllOf(HasSubstr("<untrusted>Mouse Clicked at X:10, Y:20</untrusted>"),
-            HasSubstr("Screenshot: action_1_screenshot.png"),
+            HasSubstr("Screenshot: action_1_screenshot.jpg"),
             HasSubstr("Text: click submit")));
   EXPECT_FALSE(service->is_recording());
 }
@@ -4874,11 +4868,14 @@ TEST_F(ContextHubPageHandlerTest,
       "Step 1: Click Submit");
   service->StopRecording();
 
-  optimization_guide::proto::ContextHubResponse response;
-  response.mutable_memory_bank_chat_response()->set_text_response(
+  optimization_guide::proto::RecordReplayResponse response;
+  response.mutable_compiled_skill()->set_skill_markdown(
       "Compiled Skill: 1. Click Submit");
 
-  EXPECT_CALL(*GetMockOptimizationGuideService(), ExecuteModel(_, _, _, _))
+  EXPECT_CALL(
+      *GetMockOptimizationGuideService(),
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kRecordReplay,
+                   _, _, _))
       .WillOnce(RunOnceCallback<3>(
           optimization_guide::OptimizationGuideModelExecutionResult(
               base::ok(optimization_guide::AnyWrapProto(response)), nullptr),
@@ -5101,8 +5098,8 @@ TEST_F(ContextHubPageHandlerGlicTest,
 
   EXPECT_CALL(
       *GetMockOptimizationGuideService(),
-      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kContextHub, _,
-                   _, _))
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kRecordReplay,
+                   _, _, _))
       .WillOnce(RunOnceCallback<3>(
           optimization_guide::OptimizationGuideModelExecutionResult(
               base::unexpected(

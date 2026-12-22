@@ -21,9 +21,6 @@ namespace optimization_guide {
 class ModelQualityLogEntry;
 class RemoteModelExecutor;
 struct OptimizationGuideModelExecutionResult;
-namespace proto {
-class ContextHubRequest;
-}  // namespace proto
 }  // namespace optimization_guide
 
 namespace context_hub {
@@ -69,13 +66,12 @@ class RecordReplayMesClient {
   static constexpr size_t kMaxFollowupQuestionBytes = 300;
   static constexpr size_t kMaxFollowupOptionBytes = 150;
 
-  // Builds a text preview of the prompt sent to MES for `artifacts` using the
-  // same event ordering, text/URL sanitization, and spotlighting as
-  // `GenerateSkillFromRecording()`, without transcoding screenshot bytes.
-  // Note: because screenshots are not decoded/transcoded here, this preview
-  // caps attachments at `kMaxAttachedScreenshots` and does not reflect the
-  // 10 MiB total PNG byte budget or decode/encode failures enforced during
-  // actual MES request construction.
+  // Builds a text preview of the recorded `artifacts` using the same event
+  // ordering and text/URL sanitization as `GenerateSkillFromRecording()`.
+  // Note: this preview uses a local summary header rather than the server-side
+  // `kRecordReplay` MES prompt template, caps screenshot labels at
+  // `kMaxAttachedScreenshots`, and does not reflect the 10 MiB total JPEG byte
+  // budget enforced during actual MES request construction.
   // Returns an empty string if `artifacts` has no recordable actions or
   // non-empty sanitized transcripts.
   static std::string BuildPromptPreview(const RecordingArtifacts& artifacts);
@@ -104,11 +100,7 @@ class RecordReplayMesClient {
   void CancelPendingRequest();
 
  private:
-  void OnContextHubRequestBuilt(
-      std::optional<optimization_guide::proto::ContextHubRequest> request);
-
   void OnModelExecutionComplete(
-      bool use_dedicated_mes,
       optimization_guide::OptimizationGuideModelExecutionResult result,
       std::unique_ptr<optimization_guide::ModelQualityLogEntry> log_entry);
 

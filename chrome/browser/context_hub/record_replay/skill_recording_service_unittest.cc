@@ -16,6 +16,7 @@
 
 #include "base/callback_list.h"
 #include "base/check_deref.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
@@ -47,7 +48,7 @@
 #include "components/optimization_guide/core/model_execution/test/mock_remote_model_executor.h"
 #include "components/optimization_guide/core/model_quality/model_quality_log_entry.h"
 #include "components/optimization_guide/core/optimization_guide_proto_util.h"
-#include "components/optimization_guide/proto/features/context_hub.pb.h"
+#include "components/optimization_guide/proto/features/record_replay.pb.h"
 #include "components/page_content_annotations/content/page_context_fetcher.h"
 #include "components/page_content_annotations/content/page_context_fetcher_manager.h"
 #include "content/public/browser/browser_accessibility_state.h"
@@ -97,7 +98,6 @@ using ::testing::HasSubstr;
 using ::testing::IsEmpty;
 using ::testing::Matcher;
 using ::testing::NiceMock;
-using ::testing::Not;
 using ::testing::WithArg;
 
 Matcher<const RecordedAction&> ActionIs(SkillRecordingActionType type,
@@ -137,9 +137,8 @@ CreateFailedFetchResult() {
 
 optimization_guide::OptimizationGuideModelExecutionResult
 CreateSkillGenerationMesResult(std::string_view skill_instructions) {
-  optimization_guide::proto::ContextHubResponse response;
-  response.mutable_memory_bank_chat_response()->set_text_response(
-      skill_instructions);
+  optimization_guide::proto::RecordReplayResponse response;
+  response.mutable_compiled_skill()->set_skill_markdown(skill_instructions);
   return optimization_guide::OptimizationGuideModelExecutionResult(
       base::ok(optimization_guide::AnyWrapProto(response)), nullptr);
 }
@@ -409,14 +408,16 @@ class SkillRecordingServiceTest : public testing::Test {
         ->ForwardMouseEvent(mouse_event);
   }
 
-  void ExpectExecuteModel(Matcher<std::string> user_command_matcher,
-                          std::string_view response_text) {
+  void ExpectExecuteModel(
+      base::OnceCallback<
+          void(const optimization_guide::proto::RecordReplayRequest&)> verify,
+      std::string_view response_text) {
     std::string response_str(response_text);
     EXPECT_CALL(
         mock_model_executor_,
-        ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kContextHub,
+        ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kRecordReplay,
                      _, _, _))
-        .WillOnce([user_command_matcher = std::move(user_command_matcher),
+        .WillOnce([verify = std::move(verify),
                    response_str = std::move(response_str)](
                       optimization_guide::ModelBasedCapabilityKey feature,
                       const google::protobuf::MessageLite& request_metadata,
@@ -424,10 +425,10 @@ class SkillRecordingServiceTest : public testing::Test {
                       optimization_guide::
                           OptimizationGuideModelExecutionResultCallback
                               callback) mutable {
-          const auto& request =
-              static_cast<const optimization_guide::proto::ContextHubRequest&>(
-                  request_metadata);
-          EXPECT_THAT(request.user_command(), user_command_matcher);
+          const auto& request = static_cast<
+              const optimization_guide::proto::RecordReplayRequest&>(
+              request_metadata);
+          std::move(verify).Run(request);
           std::move(callback).Run(CreateSkillGenerationMesResult(response_str),
                                   nullptr);
         });
@@ -1158,8 +1159,15 @@ TEST_F(SkillRecordingServiceTest,
                          "Mouse Clicked at X:10, Y:20");
   service_.StopRecording();
 
-  ExpectExecuteModel(HasSubstr("Mouse Clicked at X:10, Y:20"),
-                     "1. Click at (10, 20)");
+  ExpectExecuteModel(
+      base::BindOnce(
+          [](const optimization_guide::proto::RecordReplayRequest& request) {
+            ASSERT_EQ(request.events_size(), 1);
+            ASSERT_TRUE(request.events(0).has_action());
+            EXPECT_EQ(request.events(0).action().action_description(),
+                      "Mouse Clicked at X:10, Y:20");
+          }),
+      "1. Click at (10, 20)");
 
   TestFuture<std::optional<GeneratedSkill>> action_session_future;
   service_.GenerateSkillFromRecording(action_session_future.GetCallback());
@@ -1174,9 +1182,14 @@ TEST_F(SkillRecordingServiceTest,
                                         /*is_final=*/true);
   service_.StopRecording();
 
-  ExpectExecuteModel(AllOf(HasSubstr("Open settings"),
-                           Not(HasSubstr("Mouse Clicked at X:10, Y:20"))),
-                     "1. Open settings");
+  ExpectExecuteModel(
+      base::BindOnce(
+          [](const optimization_guide::proto::RecordReplayRequest& request) {
+            ASSERT_EQ(request.events_size(), 1);
+            ASSERT_TRUE(request.events(0).has_transcript());
+            EXPECT_EQ(request.events(0).transcript().text(), "Open settings");
+          }),
+      "1. Open settings");
 
   TestFuture<std::optional<GeneratedSkill>> transcript_session_future;
   service_.GenerateSkillFromRecording(transcript_session_future.GetCallback());
@@ -1192,8 +1205,7 @@ TEST_F(SkillRecordingServiceTest,
   service_.StopRecording();
 
   // Capture the `ExecuteModel()` completion callback without invoking it to
-  // keep the MES request suspended in flight after the `ThreadPool`
-  // request-building task finishes.
+  // keep the MES request suspended in flight.
   TestFuture<optimization_guide::OptimizationGuideModelExecutionResultCallback>
       execute_called_future;
   EXPECT_CALL(mock_model_executor_, ExecuteModel(_, _, _, _))
@@ -1241,8 +1253,7 @@ TEST_F(SkillRecordingServiceTest, ShutdownCancelsInFlightSkillGeneration) {
   service_.StopRecording();
 
   // Capture the `ExecuteModel()` completion callback without invoking it to
-  // keep the MES request suspended in flight after the `ThreadPool`
-  // request-building task finishes.
+  // keep the MES request suspended in flight.
   TestFuture<optimization_guide::OptimizationGuideModelExecutionResultCallback>
       execute_called_future;
   EXPECT_CALL(mock_model_executor_, ExecuteModel(_, _, _, _))
