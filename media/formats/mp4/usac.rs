@@ -3,11 +3,13 @@
 // found in the LICENSE file.
 
 //! ISO/IEC 23003-3 (MPEG-D USAC / xHE-AAC) configuration and AudioPreRoll
-//! inspection for tracking in-band configuration updates.
+//! inspection for validating xHE-AAC bitstreams and tracking in-band
+//! configuration updates.
 //!
-//! TODO(crbug.com/594097835): Currently only used by AudioToolboxAudioDecoder
-//! for in-band USAC AudioPreRoll configuration updates (see also
-//! crbug.com/596877252); remove if that workaround is no longer needed.
+//! TODO(crbug.com/594097835): Used by AudioToolboxAudioDecoder and
+//! MediaFoundationAudioDecoder for USAC configuration validation and in-band
+//! AudioPreRoll updates (see also crbug.com/596877252 and crbug.com/593622758);
+//! remove if those workarounds are no longer needed.
 
 chromium::import! {
     "//media/formats:safe_mpeg_audio_parsers";

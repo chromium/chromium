@@ -316,6 +316,7 @@ source_set("filters") {
       "win/media_foundation_audio_decoder.h",
     ]
     deps += [ "//media/base/win:media_foundation_util" ]
+    public_deps = [ "//media/formats:usac_parser" ]
     if (enable_platform_dts_audio) {
       ldflags = [
         "/DELAYLOAD:packages/Microsoft.VCRTForwarders.140.1.0.6/runtimes/win10-x64/native/release/concrt140_app.dll",

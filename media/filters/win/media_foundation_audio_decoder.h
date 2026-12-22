@@ -9,6 +9,7 @@
 #include <wrl/client.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/callback.h"
 #include "base/sequence_checker.h"
@@ -19,6 +20,7 @@
 #include "media/base/demuxer_stream.h"
 #include "media/base/media_export.h"
 #include "media/base/media_log.h"
+#include "media/formats/mp4/usac.rs.h"
 
 namespace media {
 class AudioBufferMemoryPool;
@@ -79,6 +81,7 @@ class MEDIA_EXPORT MediaFoundationAudioDecoder : public AudioDecoder {
   //     to kError if recreation fails.
   enum class DecoderState { kUninitialized, kNormal, kDecodeFinished, kError };
 
+  bool ValidateUsacConfig();
   HRESULT CreateDecoder();
   HRESULT ConfigureOutput();
 
@@ -93,6 +96,9 @@ class MEDIA_EXPORT MediaFoundationAudioDecoder : public AudioDecoder {
 
   // Cached decoder config.
   AudioDecoderConfig config_;
+
+  // Active USAC configuration for xHE-AAC streams.
+  std::optional<mp4::UsacConfig> usac_config_;
 
   Microsoft::WRL::ComPtr<IMFTransform> decoder_;
 

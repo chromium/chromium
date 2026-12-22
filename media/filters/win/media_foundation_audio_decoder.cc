@@ -15,6 +15,8 @@
 #include "base/check_op.h"
 #include "base/compiler_specific.h"
 #include "base/containers/span.h"
+#include "base/containers/span_rust.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
 #include "base/notreached.h"
@@ -25,6 +27,7 @@
 #include "media/base/audio_discard_helper.h"
 #include "media/base/audio_sample_types.h"
 #include "media/base/limits.h"
+#include "media/base/media_switches.h"
 #include "media/base/status.h"
 #include "media/base/timestamp_constants.h"
 #include "media/base/win/hresults.h"
@@ -206,6 +209,7 @@ void MediaFoundationAudioDecoder::Initialize(const AudioDecoderConfig& config,
   if (FAILED(hr)) {
     decoder_.Reset();
     output_sample_.Reset();
+    usac_config_.reset();
     base::BindPostTaskToCurrentDefault(std::move(init_cb))
         .Run(DecoderStatus(DecoderStatus::Codes::kUnsupportedCodec));
     return;
@@ -251,6 +255,7 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
           state_ = DecoderState::kDecodeFinished;
           decoder_.Reset();
           output_sample_.Reset();
+          usac_config_.reset();
           std::move(decode_cb_bound).Run(DecoderStatus::Codes::kOk);
         }
         return;
@@ -287,6 +292,25 @@ void MediaFoundationAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
         AudioDiscardHelper::TimeInfo::FromBuffer(*buffer), nullptr);
     std::move(decode_cb_bound).Run(OkStatus());
     return;
+  }
+
+  // TODO(crbug.com/593622758): Remove USAC bitstream validation once the
+  // Windows Media Foundation xHE-AAC decoder safely rejects malformed
+  // configurations.
+  if (usac_config_ && usac_config_->has_audio_preroll) {
+    mp4::UsacConfig new_config;
+    const mp4::UsacPreRollStatus status = mp4::check_usac_config_change(
+        *usac_config_, base::SpanToRustSlice(base::span(*buffer)), new_config);
+    if (status == mp4::UsacPreRollStatus::Invalid) {
+      DLOG(ERROR) << "Failed to parse USAC AudioPreRoll header.";
+      TransitionToError();
+      std::move(decode_cb_bound)
+          .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
+      return;
+    }
+    if (status == mp4::UsacPreRollStatus::ConfigChanged) {
+      usac_config_ = std::move(new_config);
+    }
   }
 
   auto sample = CreateEmptySampleWithBuffer(buffer->size(), 0);
@@ -395,10 +419,11 @@ bool MediaFoundationAudioDecoder::InitializeForTesting(
   output_cb_ = output_cb;
   decoder_ = std::move(decoder);
   output_sample_.Reset();
+  usac_config_.reset();
   channel_count_ = 0u;
   channel_layout_ = CHANNEL_LAYOUT_UNSUPPORTED;
   sample_rate_ = 0u;
-  if (FAILED(ConfigureOutput())) {
+  if (!ValidateUsacConfig() || FAILED(ConfigureOutput())) {
     TransitionToError();
     return false;
   }
@@ -406,9 +431,31 @@ bool MediaFoundationAudioDecoder::InitializeForTesting(
   return true;
 }
 
+bool MediaFoundationAudioDecoder::ValidateUsacConfig() {
+  usac_config_.reset();
+  if (config_.codec() != AudioCodec::kAAC ||
+      config_.profile() != AudioCodecProfile::kXHE_AAC ||
+      !base::FeatureList::IsEnabled(kExtendedAudioBitstreamValidation)) {
+    return true;
+  }
+
+  // TODO(crbug.com/593622758): Remove USAC bitstream validation once the
+  // Windows Media Foundation xHE-AAC decoder safely rejects malformed
+  // configurations.
+  mp4::UsacConfig parsed;
+  if (!mp4::parse_usac_config(base::SpanToRustSlice(config_.extra_data()),
+                              parsed)) {
+    DLOG(ERROR) << "Failed to parse USAC config.";
+    return false;
+  }
+  usac_config_ = std::move(parsed);
+  return true;
+}
+
 HRESULT MediaFoundationAudioDecoder::CreateDecoder() {
   decoder_.Reset();
   output_sample_.Reset();
+  usac_config_.reset();
   channel_count_ = 0u;
   channel_layout_ = CHANNEL_LAYOUT_UNSUPPORTED;
   sample_rate_ = 0u;
@@ -416,6 +463,10 @@ HRESULT MediaFoundationAudioDecoder::CreateDecoder() {
   auto type_info = GetTypeInfo(config_);
   if (!type_info) {
     return E_NOTIMPL;
+  }
+
+  if (!ValidateUsacConfig()) {
+    return MF_E_INVALIDMEDIATYPE;
   }
 
   // This shouldn't be possible outside of tests since production code will use
@@ -693,6 +744,7 @@ void MediaFoundationAudioDecoder::TransitionToError() {
   state_ = DecoderState::kError;
   decoder_.Reset();
   output_sample_.Reset();
+  usac_config_.reset();
 }
 
 }  // namespace media

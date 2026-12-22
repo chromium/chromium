@@ -5,10 +5,10 @@
 //! Validates ISO/IEC 23003-4 (MPEG-D DRC) `uniDrcConfig()` payloads carried in
 //! USAC `ID_EXT_ELE_UNI_DRC` configuration blocks.
 //!
-//! TODO(crbug.com/597012545): Currently used by USAC config parsing for
-//! AudioToolboxAudioDecoder (see also crbug.com/594096100,
-//! crbug.com/594098355, and crbug.com/593622758); remove if those workarounds
-//! are no longer needed.
+//! TODO(crbug.com/597012545): Used by USAC config parsing for
+//! AudioToolboxAudioDecoder and MediaFoundationAudioDecoder (see also
+//! crbug.com/594096100, crbug.com/594098355, and crbug.com/593622758); remove
+//! if those workarounds are no longer needed.
 
 #![forbid(unsafe_code)]
 

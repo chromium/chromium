@@ -24,6 +24,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/time/time.h"
@@ -35,6 +36,7 @@
 #include "media/base/decoder_buffer.h"
 #include "media/base/decoder_status.h"
 #include "media/base/encryption_scheme.h"
+#include "media/base/media_switches.h"
 #include "media/base/sample_format.h"
 #include "media/base/timestamp_constants.h"
 #include "media/base/win/mf_initializer.h"
@@ -51,6 +53,53 @@ constexpr uint32_t kOutputFrames = 1024;
 constexpr auto kXheAacExtraData = std::to_array<uint8_t>(
     {0xf9, 0x46, 0x43, 0x22, 0x2c, 0xc0, 0x4c, 0x00, 0x85, 0xa0, 0x01, 0x13,
      0x84, 0x00, 0x20, 0x00, 0x02, 0x50, 0x01, 0x19, 0x72, 0xc0, 0x00});
+
+// AAC-LC (AOT 2) AudioSpecificConfig (not valid USAC).
+constexpr auto kAacLcAsc = std::to_array<uint8_t>({0x12, 0x10});
+
+// 48kHz stereo USAC ASC with ID_EXT_ELE_AUDIOPREROLL placed at element index 1.
+constexpr auto kPreRollAtIndex1Asc = std::to_array<uint8_t>({
+    0xf9, 0x46, 0x43, 0x62, 0x24, 0x1f, 0x93, 0xcc, 0xc0,
+    0xc0, 0x08, 0x5a, 0x00, 0x11, 0x38, 0x40, 0x02, 0x00,
+    0x00, 0x27, 0xe4, 0x11, 0x9b, 0x2c, 0x00,
+});
+
+// Non-SBR 48kHz stereo USAC ASC carrying a 6-band ID_EXT_ELE_UNI_DRC block.
+constexpr auto kInvalidUniDrcAsc = std::to_array<uint8_t>({
+    0xf9, 0x46, 0x43, 0x22, 0x2c, 0xc0, 0xd3, 0x80, 0x01, 0x00, 0x10, 0x40,
+    0x80, 0xd0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x04, 0x00,
+});
+
+// Malformed AudioPreRoll access unit: independency=1, extPayloadPresent=1,
+// useDefaultLength=1 (invalid).
+constexpr auto kBadPreRollAu = std::to_array<uint8_t>({0xe0, 0x00});
+
+// USAC access unit with an in-band AudioPreRoll switching to a different valid
+// 48kHz stereo UsacConfig (from media/test/data/noise-xhe-aac.mp4).
+constexpr auto kInBandValid48kHzSwitchAu = std::to_array<uint8_t>({
+    0xc3, 0x1e, 0xe3, 0x62, 0x2c, 0xc0, 0x41, 0xf9, 0x3c,
+    0xc0, 0x08, 0x5a, 0x00, 0x11, 0x38, 0x40, 0x02, 0x00,
+    0x00, 0x27, 0xe4, 0x11, 0x9b, 0x2c, 0x00, 0x00,
+});
+
+// USAC access unit with an in-band AudioPreRoll switching to 48kHz mono.
+constexpr auto kInBandMono48kHzSwitchAu =
+    std::to_array<uint8_t>({0xc0, 0xca, 0x32, 0x11, 0xcc, 0x00, 0x00, 0x00});
+
+// USAC access unit with an in-band AudioPreRoll switching to 44.1kHz stereo.
+constexpr auto kInBandRate44kHzSwitchAu = std::to_array<uint8_t>({
+    0xc3, 0xbf, 0x84, 0x62, 0x2c, 0xc0, 0x51, 0x54, 0x28, 0x66, 0xc0,
+    0x0a, 0xe4, 0x00, 0x04, 0x5a, 0x00, 0x11, 0x38, 0x40, 0x02, 0x00,
+    0x00, 0x28, 0x12, 0x11, 0x9b, 0x2c, 0x00, 0x00, 0x00,
+});
+
+// USAC access unit with an in-band AudioPreRoll carrying kInvalidUniDrcAsc's
+// invalid 6-band non-SBR uniDrcConfig.
+constexpr auto kInBandInvalidUniDrcSwitchAu = std::to_array<uint8_t>({
+    0xc2, 0xfe, 0xc3, 0x22, 0x2c, 0xc0, 0xd3, 0x80, 0x01,
+    0x00, 0x10, 0x40, 0x80, 0xd0, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x04, 0x00, 0x00, 0x00,
+});
 
 class FakeAudioMFTransform
     : public Microsoft::WRL::RuntimeClass<
@@ -269,11 +318,11 @@ class FakeAudioMFTransform
   raw_ptr<bool> destroyed_flag_ = nullptr;
 };
 
-AudioDecoderConfig CreateXheAacConfig() {
+AudioDecoderConfig CreateXheAacConfig(
+    base::span<const uint8_t> extra_data = kXheAacExtraData) {
   AudioDecoderConfig config(
       AudioCodec::kAAC, kSampleFormatF32, ChannelLayoutConfig::Stereo(),
-      kSampleRate,
-      std::vector<uint8_t>(kXheAacExtraData.begin(), kXheAacExtraData.end()),
+      kSampleRate, std::vector<uint8_t>(extra_data.begin(), extra_data.end()),
       EncryptionScheme::kUnencrypted);
   config.set_profile(AudioCodecProfile::kXHE_AAC);
   return config;
@@ -289,12 +338,19 @@ AudioDecoderConfig CreateNonXheAacConfig() {
       EncryptionScheme::kUnencrypted);
 }
 
-scoped_refptr<DecoderBuffer> CreateTestBuffer(int timestamp_ms) {
-  static constexpr uint8_t kPayload[] = {0xDE, 0xAD, 0xBE, 0xEF};
-  auto buffer = DecoderBuffer::CopyFrom(kPayload);
+scoped_refptr<DecoderBuffer> CreateTestBuffer(int timestamp_ms,
+                                              base::span<const uint8_t> data) {
+  auto buffer = DecoderBuffer::CopyFrom(data);
   buffer->set_timestamp(base::Milliseconds(timestamp_ms));
   buffer->set_duration(base::Milliseconds(20));
   return buffer;
+}
+
+scoped_refptr<DecoderBuffer> CreateTestBuffer(int timestamp_ms) {
+  // Leading 0x00 has usacIndependencyFlag=0 and usacExtElementPresent=0 so it
+  // represents a regular USAC access unit without an AudioPreRoll payload.
+  static constexpr uint8_t kPayload[] = {0x00, 0xAD, 0xBE, 0xEF};
+  return CreateTestBuffer(timestamp_ms, kPayload);
 }
 
 class MediaFoundationAudioDecoderTest : public testing::Test {
@@ -564,6 +620,103 @@ TEST_F(MediaFoundationAudioDecoderTest, ResetAfterErrorRecreatesRealMFT) {
 
   ResetDecoder();
   EXPECT_TRUE(decoder_->has_decoder_for_testing());
+}
+
+TEST_F(MediaFoundationAudioDecoderTest, RejectsInvalidUsacExtraData) {
+  const std::array<base::span<const uint8_t>, 4> invalid_configs = {
+      base::span<const uint8_t>(),
+      kAacLcAsc,
+      kPreRollAtIndex1Asc,
+      kInvalidUniDrcAsc,
+  };
+
+  for (const auto& extra_data : invalid_configs) {
+    transform_destroyed_ = false;
+    auto mft =
+        Microsoft::WRL::Make<FakeAudioMFTransform>(&transform_destroyed_);
+    EXPECT_FALSE(decoder_->InitializeForTesting(CreateXheAacConfig(extra_data),
+                                                base::DoNothing(), mft));
+    EXPECT_EQ(mft->set_output_type_count, 0);
+    EXPECT_FALSE(decoder_->has_decoder_for_testing());
+    mft.Reset();
+    EXPECT_TRUE(transform_destroyed_);
+
+    EXPECT_EQ(InitializeDecoder(CreateXheAacConfig(extra_data)),
+              DecoderStatus::Codes::kUnsupportedCodec);
+    EXPECT_FALSE(decoder_->has_decoder_for_testing());
+  }
+}
+
+TEST_F(MediaFoundationAudioDecoderTest, RejectsMalformedInBandAudioPreRoll) {
+  auto mft = InstallFakeTransform();
+
+  EXPECT_EQ(DecodeBuffer(CreateTestBuffer(0, kBadPreRollAu)),
+            DecoderStatus::Codes::kPlatformDecodeFailure);
+  EXPECT_EQ(mft->process_input_count, 0);
+  EXPECT_FALSE(decoder_->has_decoder_for_testing());
+
+  mft.Reset();
+  EXPECT_TRUE(transform_destroyed_);
+
+  // Subsequent Decode() must fail in kError without touching any MFT.
+  EXPECT_FALSE(DecodeBuffer(CreateTestBuffer(20)).is_ok());
+}
+
+TEST_F(MediaFoundationAudioDecoderTest, RejectsInvalidInBandConfigSwitches) {
+  const std::array<base::span<const uint8_t>, 3> invalid_switches = {
+      kInBandMono48kHzSwitchAu,
+      kInBandRate44kHzSwitchAu,
+      kInBandInvalidUniDrcSwitchAu,
+  };
+
+  for (const auto& access_unit : invalid_switches) {
+    auto mft = InstallFakeTransform();
+    EXPECT_EQ(DecodeBuffer(CreateTestBuffer(0, access_unit)),
+              DecoderStatus::Codes::kPlatformDecodeFailure);
+    EXPECT_EQ(mft->process_input_count, 0);
+    EXPECT_FALSE(decoder_->has_decoder_for_testing());
+    mft.Reset();
+    EXPECT_TRUE(transform_destroyed_);
+  }
+}
+
+TEST_F(MediaFoundationAudioDecoderTest, AcceptsValidInBandConfigSwitch) {
+  auto mft = InstallFakeTransform();
+
+  // Valid 48kHz stereo in-band switch passes through without recreating MFT.
+  EXPECT_TRUE(
+      DecodeBuffer(CreateTestBuffer(0, kInBandValid48kHzSwitchAu)).is_ok());
+  EXPECT_EQ(mft->process_input_count, 1);
+  EXPECT_TRUE(decoder_->has_decoder_for_testing());
+
+  // Repeating the same config hits the unchanged fast path.
+  EXPECT_TRUE(
+      DecodeBuffer(CreateTestBuffer(20, kInBandValid48kHzSwitchAu)).is_ok());
+  EXPECT_EQ(mft->process_input_count, 2);
+
+  // Reset flushes in place and keeps USAC validation active.
+  ResetDecoder();
+  EXPECT_EQ(mft->flush_count, 1);
+  EXPECT_TRUE(DecodeBuffer(CreateTestBuffer(40)).is_ok());
+  EXPECT_EQ(mft->process_input_count, 3);
+
+  // Subsequent invalid in-band switch is still rejected before ProcessInput().
+  EXPECT_EQ(DecodeBuffer(CreateTestBuffer(60, kInBandInvalidUniDrcSwitchAu)),
+            DecoderStatus::Codes::kPlatformDecodeFailure);
+  EXPECT_EQ(mft->process_input_count, 3);
+  EXPECT_FALSE(decoder_->has_decoder_for_testing());
+}
+
+TEST_F(MediaFoundationAudioDecoderTest, KillSwitchDisablesUsacValidation) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kExtendedAudioBitstreamValidation);
+
+  auto mft = InstallFakeTransform(CreateXheAacConfig(kInvalidUniDrcAsc));
+  EXPECT_EQ(mft->set_output_type_count, 1);
+  EXPECT_TRUE(decoder_->has_decoder_for_testing());
+
+  EXPECT_TRUE(DecodeBuffer(CreateTestBuffer(0, kBadPreRollAu)).is_ok());
+  EXPECT_EQ(mft->process_input_count, 1);
 }
 
 }  // namespace
