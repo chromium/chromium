@@ -8,13 +8,7 @@
 
 <link rel=expect href="#first" blocking="render">
 <script>
-async_test((t) => {
-  requestAnimationFrame(() => {
-    t.step(() => assert_true(!!document.getElementById("wasfirst")));
-    t.step(() => assert_false(!!document.getElementById("last")));
-    t.done();
-  });
-}, "removing id after it was renderer keeps render block satisfied");
+const t = async_test("removing id after it was renderer keeps render block satisfied");
 </script>
 </head>
 <body>
@@ -26,6 +20,11 @@ async_test((t) => {
   </div>
   <script>
     first.id = "wasfirst";
+    requestAnimationFrame(() => {
+      t.step(() => assert_true(!!document.getElementById("wasfirst")));
+      t.step(() => assert_false(!!document.getElementById("last")));
+      t.done();
+    });
     generateParserDelay();
   </script>
   <div id="second">
