@@ -2217,15 +2217,15 @@ bool Program::GetUniformBlocks(CommonDecoder::Bucket* bucket) const {
 
     blocks[ii].name_offset = size.ValueOrDefault(0);
     param = 0;
-    glGetActiveUniformBlockiv(
-        program, ii, GL_UNIFORM_BLOCK_NAME_LENGTH, &param);
+    glGetActiveUniformBlockiv(program, ii, GL_UNIFORM_BLOCK_NAME_LENGTH,
+                              &param);
     DCHECK_GE(max_name_length, param);
-    UNSAFE_TODO(memset(&buffer[0], 0, param));
+    std::ranges::fill(base::span(buffer).first(static_cast<size_t>(param)), 0);
     length = 0;
-    glGetActiveUniformBlockName(
-        program, ii, static_cast<GLsizei>(param), &length, &buffer[0]);
+    glGetActiveUniformBlockName(program, ii, static_cast<GLsizei>(param),
+                                &length, buffer.data());
     DCHECK_EQ(param, length + 1);
-    names[ii] = std::string(&buffer[0], length);
+    names[ii] = std::string(buffer.data(), length);
     size_t pos = names[ii].find_first_of('[');
     const sh::InterfaceBlock* interface_block = nullptr;
     std::string array_index_str = "";
