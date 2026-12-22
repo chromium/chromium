@@ -631,26 +631,41 @@ void TapShareButtonAndWaitForSpinnerToDisappear() {
   [SigninEarlGrey signinWithFakeIdentity:[FakeSystemIdentity fakeIdentity1]];
   [self saveExamplePasswordToProfileStoreAndOpenDetails];
 
-  TapShareButtonAndWaitForSpinnerToDisappear();
+  // The first run view is presented directly, without a spinner, so wait for
+  // it rather than for the share button it covers.
+  [[EarlGrey selectElementWithMatcher:PasswordDetailsShareButtonMatcher()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      PasswordSharingFirstRunMatcher()];
 
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::ButtonStackPrimaryButton()]
       performAction:grey_tap()];
 
   // Check that the current view is the family picker view.
-  [[EarlGrey selectElementWithMatcher:FamilyPickerTableViewMatcher()]
-      assertWithMatcher:grey_notNil()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:FamilyPickerTableViewMatcher()
+                                  timeout:kWaitForActionTimeout];
 
-  // Tap the cancel button.
+  // Tap the cancel button and wait for the family picker to be dismissed before
+  // starting the next share flow.
   [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
                                           kFamilyPickerCancelButtonID)]
       performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:FamilyPickerTableViewMatcher()];
 
   // Tap the share button in password details view and verify that the first run
-  // view will not be displayed anymore since it was acknowledged.
-  TapShareButtonAndWaitForSpinnerToDisappear();
-  [[EarlGrey selectElementWithMatcher:FamilyPickerTableViewMatcher()]
-      assertWithMatcher:grey_notNil()];
+  // view will not be displayed anymore since it was acknowledged. Wait for the
+  // family picker itself rather than for the share button, which stays covered
+  // by the presented sheet.
+  [[EarlGrey selectElementWithMatcher:PasswordDetailsShareButtonMatcher()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToAppearWithMatcher:FamilyPickerTableViewMatcher()
+                                  timeout:kWaitForActionTimeout];
+  [[EarlGrey selectElementWithMatcher:PasswordSharingFirstRunMatcher()]
+      assertWithMatcher:grey_nil()];
 }
 
 - (void)testFirstRunExperienceViewDismissedForAuthentication {
