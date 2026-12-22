@@ -485,18 +485,6 @@ constexpr FeatureEntry::FeatureVariation
         {"Arm 5", kAppSwitcherPromoExperimentArm5, nullptr},
 };
 
-constexpr FeatureEntry::FeatureParam kSettingsDefaultBrowserCardParam[] = {
-    {kIOSSettingsDefaultBrowserPromoTypeParam, "0"}};
-constexpr FeatureEntry::FeatureParam kSettingsDefaultBrowserCellParam[] = {
-    {kIOSSettingsDefaultBrowserPromoTypeParam, "1"}};
-constexpr FeatureEntry::FeatureVariation
-    kIOSSettingsDefaultBrowserPromoV2Variations[] = {
-        {"SettingsDefaultBrowserCard", kSettingsDefaultBrowserCardParam,
-         nullptr},
-        {"SettingsDefaultBrowserCell", kSettingsDefaultBrowserCellParam,
-         nullptr},
-};
-
 constexpr FeatureEntry::FeatureParam kDefaultBrowserPromoDestinationParam[] = {
     {kDefaultBrowserPromoOverflowMenuTypeParam, "0"}};
 constexpr FeatureEntry::FeatureParam kDefaultBrowserPromoShortcutsParam[] = {
@@ -2059,13 +2047,6 @@ constexpr auto kFeatureEntries = std::to_array<flags_ui::FeatureEntry>({
      flag_descriptions::kIOSDefaultBrowserContextualPromoName,
      flag_descriptions::kIOSDefaultBrowserContextualPromoDescription,
      flags_ui::kOsIos, FEATURE_VALUE_TYPE(kIOSDefaultBrowserContextualPromo)},
-    {"ios-settings-default-browser-promo-v2",
-     flag_descriptions::kIOSSettingsDefaultBrowserPromoV2Name,
-     flag_descriptions::kIOSSettingsDefaultBrowserPromoV2Description,
-     flags_ui::kOsIos,
-     FEATURE_WITH_PARAMS_VALUE_TYPE(kIOSSettingsDefaultBrowserPromoV2,
-                                    kIOSSettingsDefaultBrowserPromoV2Variations,
-                                    "IOSSettingsDefaultBrowserPromoV2")},
     {"default-browser-promo-overflow-menu",
      flag_descriptions::kDefaultBrowserPromoOverflowMenuName,
      flag_descriptions::kDefaultBrowserPromoOverflowMenuDescription,

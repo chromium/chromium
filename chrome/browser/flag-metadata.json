@@ -6440,14 +6440,6 @@
     "expiry_milestone": 160
   },
   {
-    "name": "ios-settings-default-browser-promo-v2",
-    "owners": [
-      "cheickcisse@google.com",
-      "bling-mony-pod@google.com"
-    ],
-    "expiry_milestone": 162
-  },
-  {
     "name": "ios-soft-lock",
     "owners": [
       "alimariam@google.com",
