@@ -8283,6 +8283,62 @@ suite('NewTabPageAppTest', () => {
         });
 
     test(
+        'browse widgets width aligns with onboarding banner when no modules ' +
+            'are shown',
+        async () => {
+          // Disable shortcuts so <cr-most-visited> (which sizes against
+          // window.matchMedia while enableThreadsRail is off, e.g. Android's
+          // default PopularSites tiles) does not keep #rhsContent wider than
+          // the resized #rhsWrapper.
+          await createOnboardingApp({
+            browserPromosEnabled: false,
+            shortcutsEnabled: false,
+          });
+          await pushWidgetPlatformState('classic', /*previewing=*/ true);
+          await dispatchModulesLoaded(0);
+
+          const banner = getOnboardingBanner();
+          const modules = app.shadowRoot.querySelector<HTMLElement>('#modules');
+          const browseWidgets =
+              app.shadowRoot.querySelector<BrowseWidgetsElement>(
+                  'ntp-browse-widgets');
+          const rhsWrapper = $$<HTMLElement>(app, '#rhsWrapper');
+          assertTrue(!!banner && !!modules && !!browseWidgets && !!rhsWrapper);
+          assertTrue(isOnboardingBannerShown());
+
+          async function setWidth(width: number) {
+            rhsWrapper!.style.flex = 'none';
+            rhsWrapper!.style.width = `${width}px`;
+            for (let i = 0; i < 2; i++) {
+              await new Promise(resolve => requestAnimationFrame(resolve));
+            }
+            await microtasksFinished();
+          }
+
+          await setWidth(1600);
+          let bannerRect = banner.getBoundingClientRect();
+          let browseRect = browseWidgets.getBoundingClientRect();
+          assertNear(916, bannerRect.width, LAYOUT_TOLERANCE_PX);
+          assertNear(bannerRect.width, browseRect.width, LAYOUT_TOLERANCE_PX);
+          assertNear(bannerRect.left, browseRect.left, LAYOUT_TOLERANCE_PX);
+
+          await setWidth(800);
+          bannerRect = banner.getBoundingClientRect();
+          browseRect = browseWidgets.getBoundingClientRect();
+          assertNear(bannerRect.width, browseRect.width, LAYOUT_TOLERANCE_PX);
+          assertNear(bannerRect.left, browseRect.left, LAYOUT_TOLERANCE_PX);
+          assertLE(browseRect.width, 800 - 48 + LAYOUT_TOLERANCE_PX);
+
+          await setWidth(1600);
+          assertFalse(modules.hasAttribute('modules-shown-to-user'));
+          modules.dispatchEvent(new CustomEvent(
+              'modules-shown-to-user-changed', {detail: {value: true}}));
+          await microtasksFinished();
+          assertTrue(modules.hasAttribute('modules-shown-to-user'));
+          assertNotStyle(modules, 'width', '916px');
+        });
+
+    test(
         'onboarding banner waits for lazy render before mounting', async () => {
           const lazyRenderResolver = new PromiseResolver<void>();
           windowProxy.setResultFor(

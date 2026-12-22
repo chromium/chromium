@@ -286,8 +286,10 @@ ntp-action-chips,
 }
 
 /* Cap at 916px with 24px inline gutters; width: 100% plus margin-inline
- * would exceed 100% and overflow #rhsContent. */
-#onboardingBanner {
+ * would exceed 100% and overflow #rhsContent. Match #modules when no widgets
+ * are shown so #browseWidgets aligns with the banner. */
+#onboardingBanner,
+:host([widget-platform-enabled]) #modules:not([modules-shown-to-user]) {
   width: min(916px, calc(100% - 48px));
 }
 

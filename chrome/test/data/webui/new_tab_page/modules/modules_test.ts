@@ -2029,6 +2029,8 @@ suite('NewTabPageModulesModulesV2Test', () => {
           handler.setResultFor('getModulesIdNames', {data: []});
           moduleRegistry.setResultFor('initializeWidgetPlatformModules', []);
           const modulesElement = document.createElement('ntp-modules');
+          modulesElement.style.display = 'block';
+          modulesElement.style.width = '916px';
           document.body.style.width = `${SAMPLE_SCREEN_WIDTH}px`;
           document.body.appendChild(modulesElement);
           widgetPlatformCallbackRouterRemote.setWidgetPlatformState({
@@ -2048,7 +2050,7 @@ suite('NewTabPageModulesModulesV2Test', () => {
           assertFalse(modulesElement.modulesShownToUser);
           assertEquals(WIDE_WIDTH.name, slotted.getAttribute('format'));
           assertEquals('span 3', slotted.style.gridColumn);
-          assertEquals(952, slotted.clientWidth);
+          assertEquals(916, slotted.clientWidth);
         });
 
     test(

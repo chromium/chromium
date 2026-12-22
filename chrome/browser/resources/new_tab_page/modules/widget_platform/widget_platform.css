@@ -35,6 +35,14 @@
   position: relative;
 }
 
+/* When no module cards are rendered, fill the host instead of sizing
+ * fixed-width tracks so the parent controls the width of standalone trailing
+ * slotted elements (e.g. aligning #browseWidgets with #onboardingBanner). */
+#grid:not(:has(.grid-item)) {
+  grid-template-columns: repeat(var(--ntp-grid-cols, 1), minmax(0, 1fr));
+  width: 100%;
+}
+
 /* Leave room below the grid to grow a widget while it is being resized. */
 #grid:has(ntp-module-wrapper[resizing]) {
   padding-bottom: 100px;

@@ -1701,16 +1701,44 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
     }
   });
 
-  test('slotted element alone spans all columns at wide width', async () => {
-    const grid = await createGrid([], 1280);
+  test('slotted element alone fills host width across columns', async () => {
+    const grid = await createGrid([], 1600);
+    grid.style.width = '916px';
     const slotted = createElement();
     grid.appendChild(slotted);
     await microtasksFinished();
 
-    assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
-    assertEquals('span 3', slotted.style.gridColumn);
+    assertEquals('4', grid.style.getPropertyValue('--ntp-grid-cols'));
+    assertEquals('span 4', slotted.style.gridColumn);
     assertEquals('wide', slotted.getAttribute('format'));
-    assertEquals(952, slotted.clientWidth);
+    assertEquals(916, slotted.clientWidth);
+
+    // Narrower host width also governs the standalone slotted element.
+    grid.containerWidth = 800;
+    grid.style.width = '752px';
+    await microtasksFinished();
+
+    assertEquals('2', grid.style.getPropertyValue('--ntp-grid-cols'));
+    assertEquals('span 2', slotted.style.gridColumn);
+    assertEquals('wide', slotted.getAttribute('format'));
+    assertEquals(752, slotted.clientWidth);
+
+    // Once modules are shown again, fixed-width tracks resume and the slotted
+    // element spans the remaining columns in its row.
+    grid.containerWidth = 1600;
+    grid.style.width = '';
+    grid.moduleInstances = [
+      createInstance('a'),
+      createInstance('b'),
+      createInstance('c'),
+      createInstance('d'),
+    ];
+    await microtasksFinished();
+
+    assertEquals('4', grid.style.getPropertyValue('--ntp-grid-cols'));
+    assertEquals('span 4', slotted.style.gridColumn);
+    assertEquals('wide', slotted.getAttribute('format'));
+    assertEquals(1272, slotted.clientWidth);
   });
 
   test(
@@ -1719,6 +1747,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       async () => {
         const grid = document.createElement('ntp-widget-platform');
         grid.containerWidth = 1280;
+        grid.style.width = '916px';
         grid.disabledModules = {all: false, ids: []};
         grid.moduleInstances = [];
         const slotted = createElement();
@@ -1729,7 +1758,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
         assertEquals('3', grid.style.getPropertyValue('--ntp-grid-cols'));
         assertEquals('span 3', slotted.style.gridColumn);
         assertEquals('wide', slotted.getAttribute('format'));
-        assertEquals(952, slotted.clientWidth);
+        assertEquals(916, slotted.clientWidth);
       });
 
   test(
