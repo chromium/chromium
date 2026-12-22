@@ -220,8 +220,6 @@ TEST_F(AutofillPopupControllerImplTest,
 // Tests that updating datalist values resets the accept threshold.
 TEST_F(AutofillPopupControllerImplTest,
        AcceptSuggestionTimeoutIsUpdatedOnDataListUpdate) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      features::kAutofillResetAcceptanceBarrierOnDataListUpdate};
   MockFunction<void()> check;
   {
     InSequence s;

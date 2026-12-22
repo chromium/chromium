@@ -248,8 +248,6 @@ TEST_F(AutofillKeyboardAccessoryControllerImplTest,
 // Tests that updating datalist values resets the accept threshold.
 TEST_F(AutofillKeyboardAccessoryControllerImplTest,
        AcceptSuggestionTimeoutIsUpdatedOnDataListUpdate) {
-  base::test::ScopedFeatureList scoped_feature_list{
-      features::kAutofillResetAcceptanceBarrierOnDataListUpdate};
   MockFunction<void()> check;
   {
     InSequence s;

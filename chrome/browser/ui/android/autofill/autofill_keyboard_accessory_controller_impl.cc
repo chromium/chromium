@@ -914,11 +914,8 @@ void AutofillKeyboardAccessoryControllerImpl::UpdateDataListValues(
       UpdateSuggestionsFromDataList(options, std::move(suggestions_));
   OrderSuggestionsAndCreateLabels();
   if (HasSuggestions()) {
-    if (base::FeatureList::IsEnabled(
-            features::kAutofillResetAcceptanceBarrierOnDataListUpdate)) {
-      barrier_for_accepting_ = NextIdleBarrier::CreateNextIdleBarrierWithDelay(
-          kIgnoreEarlyClicksOnSuggestionsDuration);
-    }
+    barrier_for_accepting_ = NextIdleBarrier::CreateNextIdleBarrierWithDelay(
+        kIgnoreEarlyClicksOnSuggestionsDuration);
     OnSuggestionsChanged();
   } else {
     Hide(SuggestionHidingReason::kNoSuggestions);

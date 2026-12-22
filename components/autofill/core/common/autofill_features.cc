@@ -1086,13 +1086,6 @@ BASE_FEATURE(kAutofillRequireFocusInFrameForSuggestions,
 // elements by renderer ID or extracting/finding forms).
 BASE_FEATURE(kAutofillRequireSameDocument, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// Kill switch: If enabled, `AutofillPopupControllerImpl` and
-// `AutofillKeyboardAccessoryControllerImpl` reset `barrier_for_accepting_` when
-// datalist values are updated via `UpdateDataListValues()`.
-// TODO(crbug.com/514074839): Clean up after Nov 3, 2026.
-BASE_FEATURE(kAutofillResetAcceptanceBarrierOnDataListUpdate,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Kill switch: When enabled, `FormFiller::RefillOptions::may_refill()` applies
 // field-type sensitivity rules to address, phone, and name refills rather than
 // allowing any field in an initially filled `FieldTypeGroup`.
