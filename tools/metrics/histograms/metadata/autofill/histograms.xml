@@ -1013,7 +1013,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram name="Autocomplete.KeyMetrics.FillingAcceptance.ByFieldType"
-    enum="FillingAcceptanceByFieldType" expires_after="2027-04-18">
+    enum="FillingAcceptanceByFieldType" expires_after="2027-06-20">
   <owner>vidhanj@google.com</owner>
   <owner>chrome-autofill-alerts@google.com</owner>
   <summary>
@@ -1580,7 +1580,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <histogram name="Autofill.AddressProfileImportCountrySpecificFieldRequirements"
     enum="AutofillAddressProfileImportCountrySpecificFieldRequirement"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>koerber@google.com</owner>
   <owner>battre@chromium.org</owner>
   <summary>
@@ -1591,7 +1591,7 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 </histogram>
 
 <histogram name="Autofill.AddressProfileImportRequirements"
-    enum="AutofillAddressProfileImportRequirement" expires_after="2027-04-18">
+    enum="AutofillAddressProfileImportRequirement" expires_after="2027-06-20">
   <owner>koerber@google.com</owner>
   <owner>battre@chromium.org</owner>
   <summary>

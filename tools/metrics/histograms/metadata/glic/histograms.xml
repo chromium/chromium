@@ -2732,7 +2732,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Instance.InputModesUsed"
-    enum="GlicInputModesUsed" expires_after="2027-04-18">
+    enum="GlicInputModesUsed" expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>

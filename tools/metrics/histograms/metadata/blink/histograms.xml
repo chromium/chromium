@@ -238,7 +238,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Blink.Animation.CompositedAnimationFailureReason"
-    enum="CompositorAnimationsFailureReason" expires_after="2027-04-18">
+    enum="CompositorAnimationsFailureReason" expires_after="2027-06-20">
   <owner>smcgruer@chromium.org</owner>
   <owner>blink-interactions-team@google.com</owner>
   <summary>

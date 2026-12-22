@@ -127,7 +127,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="UMA.AntiVirusMetricsProvider.Latency" units="ms"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>yawfrempong@google.com</owner>
   <owner>src/base/metrics/OWNERS</owner>
   <summary>

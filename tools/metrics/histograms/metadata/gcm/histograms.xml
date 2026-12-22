@@ -22,7 +22,7 @@ chromium-metrics-reviews@google.com.
 
 <histograms>
 
-<histogram name="GCM.ClientStartDelay" units="ms" expires_after="2027-04-19">
+<histogram name="GCM.ClientStartDelay" units="ms" expires_after="2027-06-20">
   <owner>rushans@google.com</owner>
   <owner>peter@chromium.org</owner>
   <summary>
