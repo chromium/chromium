@@ -5502,7 +5502,7 @@ Keep consistent with active providers. Doesn't need to include every provider in
     units="count" expires_after="2027-10-01">
   <owner>dgn@google.com</owner>
   <owner>ender@google.com</owner>
-  <owner>chrome-regionalcapabiltiies@google.com</owner>
+  <owner>chrome-regionalcapabilities@google.com</owner>
   <summary>
     At the beginning of the process of merging prepopulated engines into the
     keywords database, records the number of entries that match the current
@@ -5521,7 +5521,7 @@ Keep consistent with active providers. Doesn't need to include every provider in
     enum="EntryPreservationReason" expires_after="2027-10-01">
   <owner>dgn@google.com</owner>
   <owner>ender@google.com</owner>
-  <owner>chrome-regionalcapabiltiies@google.com</owner>
+  <owner>chrome-regionalcapabilities@google.com</owner>
   <summary>
     During the process of merging prepopulated engines into the keywords
     database, records a reason why an existing entry might be preserved after it
@@ -5545,7 +5545,7 @@ Keep consistent with active providers. Doesn't need to include every provider in
 </histogram>
 
 <histogram name="Omnibox.TemplateUrl.DBRefresh.MigrationMatch"
-    enum="MigrationMatch" expires_after="2026-12-31">
+    enum="MigrationMatch" expires_after="2027-07-04">
   <owner>dgn@google.com</owner>
   <owner>chrome-regionalcapabilities@google.com</owner>
   <summary>
@@ -5580,7 +5580,7 @@ Keep consistent with active providers. Doesn't need to include every provider in
 </histogram>
 
 <histogram name="Omnibox.TemplateUrl.DBRefresh.TotalDuplicates" units="units"
-    expires_after="2026-12-31">
+    expires_after="2027-05-30">
   <owner>dgn@google.com</owner>
   <owner>chrome-regionalcapabilities@google.com</owner>
   <summary>
@@ -5593,7 +5593,7 @@ Keep consistent with active providers. Doesn't need to include every provider in
     units="count" expires_after="2027-10-01">
   <owner>dgn@google.com</owner>
   <owner>ender@google.com</owner>
-  <owner>chrome-regionalcapabiltiies@google.com</owner>
+  <owner>chrome-regionalcapabilities@google.com</owner>
   <summary>
     At the end of the process of merging prepopulated engines into the keywords
     database, records the number of entries that match the current default
@@ -5607,9 +5607,9 @@ Keep consistent with active providers. Doesn't need to include every provider in
 </histogram>
 
 <histogram name="Omnibox.TemplateUrl.DseReconciler.MigrationMatch"
-    enum="MigrationMatch" expires_after="2026-12-31">
+    enum="MigrationMatch" expires_after="2027-07-04">
   <owner>dgn@google.com</owner>
-  <owner>chrome-reg-cap@google.com</owner>
+  <owner>chrome-regionalcapabilities@google.com</owner>
   <summary>
     The type of match found during prepopulated engine migration in the DSE
     reconciler. Recorded for each engine under migration that matches an
