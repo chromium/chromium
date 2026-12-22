@@ -4,7 +4,6 @@
 
 // TODO(crbug.com/537846895): Migrate this test suite to GlicBrowserTest.
 
-#include "build/build_config.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/glic/actor/glic_actor_interactive_uitest_common.h"
 #include "components/optimization_guide/proto/features/actions_data.pb.h"
@@ -65,13 +64,7 @@ IN_PROC_BROWSER_TEST_F(GlicActorUiTest, ClickActionWithCoordinatesSucceeds) {
 
 // A click on a button in a web component should work, but a click on another
 // element in the component should not.
-// TODO(b/497283367): Flaky on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ClickActionInWebComponent DISABLED_ClickActionInWebComponent
-#else
-#define MAYBE_ClickActionInWebComponent ClickActionInWebComponent
-#endif
-IN_PROC_BROWSER_TEST_F(GlicActorUiTest, MAYBE_ClickActionInWebComponent) {
+IN_PROC_BROWSER_TEST_F(GlicActorUiTest, ClickActionInWebComponent) {
   DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewActorTabId);
   const GURL task_url = embedded_https_test_server().GetURL(
       "example.com", "/actor/page_with_web_component_button.html");
