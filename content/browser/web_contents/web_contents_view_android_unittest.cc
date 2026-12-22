@@ -300,7 +300,7 @@ struct DragEventParams {
   jni_zero::ScopedJavaLocalRef<jstring> custom_data;
   jni_zero::ScopedJavaLocalRef<jstring> effect_allowed;
   jni_zero::ScopedJavaLocalRef<jstring> drag_id;
-  jni_zero::ScopedJavaLocalRef<jbyteArray> image_bytes;
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> image_bytes;
   jni_zero::ScopedJavaLocalRef<jstring> image_extension;
   jni_zero::ScopedJavaLocalRef<jstring> image_filename;
 };

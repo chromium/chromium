@@ -1085,22 +1085,17 @@ jni_zero::ScopedJavaLocalRef<JRenderWidgetHostViewImpl>
 RenderWidgetHostViewAndroid::GetJavaObject() {
   if (!obj_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    obj_.Reset(env, Java_RenderWidgetHostViewImpl_create(
+    obj_.Reset(env, RenderWidgetHostViewImplJni::create(
                         env, reinterpret_cast<intptr_t>(this)));
   }
   return jni_zero::ScopedJavaLocalRef<JRenderWidgetHostViewImpl>(obj_);
 }
 
-bool RenderWidgetHostViewAndroid::IsReady(JNIEnv* env) {
+bool RenderWidgetHostViewAndroid::IsReady() {
   return HasValidFrame();
 }
 
-void RenderWidgetHostViewAndroid::DismissTextHandles(JNIEnv* env) {
-  DismissTextHandles();
-}
-
 void RenderWidgetHostViewAndroid::SetIsGestureNavigationMode(
-    JNIEnv* env,
     bool is_gesture_navigation_mode) {
   if (overscroll_controller_) {
     overscroll_controller_->SetIsGestureNavigationMode(
@@ -1116,8 +1111,7 @@ int32_t RenderWidgetHostViewAndroid::GetBackgroundColor(JNIEnv* env) {
   return *color;
 }
 
-void RenderWidgetHostViewAndroid::ShowContextMenuAtTouchHandle(JNIEnv* env,
-                                                               int32_t x,
+void RenderWidgetHostViewAndroid::ShowContextMenuAtTouchHandle(int32_t x,
                                                                int32_t y) {
   if (destroy_pending()) {
     return;
@@ -1128,7 +1122,7 @@ void RenderWidgetHostViewAndroid::ShowContextMenuAtTouchHandle(JNIEnv* env,
   }
 }
 
-void RenderWidgetHostViewAndroid::OnViewportInsetBottomChanged(JNIEnv* env) {
+void RenderWidgetHostViewAndroid::OnViewportInsetBottomChanged() {
   if (destroy_pending()) {
     return;
   }
@@ -1153,7 +1147,7 @@ void RenderWidgetHostViewAndroid::WriteContentBitmapToDiskAsync(
                   std::move(result_callback));
 }
 
-void RenderWidgetHostViewAndroid::OnResume(JNIEnv* env) {
+void RenderWidgetHostViewAndroid::OnResume() {
   if (destroy_pending()) {
     return;
   }
@@ -2008,8 +2002,7 @@ void RenderWidgetHostViewAndroid::ShutdownAndDisconnect() {
   }
 
   if (obj_) {
-    Java_RenderWidgetHostViewImpl_clearNativePtr(
-        jni_zero::AttachCurrentThread(), obj_);
+    obj_->clearNativePtr(jni_zero::AttachCurrentThread());
     obj_.Reset();
   }
 }
@@ -2600,7 +2593,6 @@ void RenderWidgetHostViewAndroid::OnFinishGetContentBitmap(
     jni_zero::JavaRef<JCallback<jstring>> callback,
     const std::string& path,
     const content::CopyFromSurfaceResult& result) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
   if (result.has_value()) {
     auto task_runner = base::ThreadPool::CreateSequencedTaskRunner(
         {base::MayBlock(), base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
@@ -2608,7 +2600,7 @@ void RenderWidgetHostViewAndroid::OnFinishGetContentBitmap(
         FROM_HERE, base::BindOnce(&CompressAndSaveBitmap, path, result->bitmap),
         base::BindOnce(
             &base::android::RunStringCallbackAndroid,
-            jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(env, callback)));
+            jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(callback)));
     return;
   }
   // If readback failed, call empty callback

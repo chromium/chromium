@@ -59,14 +59,14 @@ BackForwardTransitionAnimationManagerAndroid::
   }
   if (!java_object_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_BackForwardTransitionAnimationManagerImpl_destroy(env, java_object_);
+    java_object_->destroy(env);
   }
 }
 
 jni_zero::ScopedJavaLocalRef<JBackForwardTransitionAnimationManager>
 BackForwardTransitionAnimationManagerAndroid::GetJavaObject(JNIEnv* env) {
   if (java_object_.is_null()) {
-    java_object_.Reset(Java_BackForwardTransitionAnimationManagerImpl_create(
+    java_object_.Reset(BackForwardTransitionAnimationManagerImplJni::create(
         env, reinterpret_cast<intptr_t>(this)));
   }
   // JNI mirror types have a flat hierarchy, and
@@ -343,7 +343,6 @@ void BackForwardTransitionAnimationManagerAndroid::DestroyAnimator() {
 
 // JNI entry points for the Java peer.
 void BackForwardTransitionAnimationManagerAndroid::OnGestureStarted(
-    JNIEnv* env,
     float progress,
     ui::BackGestureEventSwipeEdge edge,
     bool forward) {
@@ -357,14 +356,12 @@ void BackForwardTransitionAnimationManagerAndroid::OnGestureStarted(
 }
 
 void BackForwardTransitionAnimationManagerAndroid::OnGestureProgressed(
-    JNIEnv* env,
     float progress) {
   OnGestureProgressed(ui::BackGestureEvent(std::clamp(progress, 0.f, 1.f)));
 }
 
 static bool
 JNI_BackForwardTransitionAnimationManagerImpl_ShouldAnimateNavigationTransition(
-    JNIEnv* env,
     bool forward,
     ui::BackGestureEventSwipeEdge edge) {
   return BackForwardTransitionAnimationManager::
@@ -375,8 +372,7 @@ JNI_BackForwardTransitionAnimationManagerImpl_ShouldAnimateNavigationTransition(
 }
 
 static bool
-JNI_BackForwardTransitionAnimationManagerImpl_ShouldAnimateBackForwardTransitions(
-    JNIEnv* env) {
+JNI_BackForwardTransitionAnimationManagerImpl_ShouldAnimateBackForwardTransitions() {
   return BackForwardTransitionAnimationManager::
       ShouldAnimateBackForwardTransitions();
 }

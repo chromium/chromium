@@ -31,13 +31,13 @@ class JniDelegateImpl : public InputTransferHandlerAndroid::JniDelegate {
 
   int MaybeTransferInputToViz(int surface_id,
                               bool has_active_unbounded_surface) override {
-    return Java_InputTransferHandler_maybeTransferInputToViz(
+    return InputTransferHandlerJni::maybeTransferInputToViz(
         jni_zero::AttachCurrentThread(), surface_id,
         has_active_unbounded_surface);
   }
 
   int TransferInputToViz(int surface_id) override {
-    return Java_InputTransferHandler_transferInputToViz(
+    return InputTransferHandlerJni::transferInputToViz(
         jni_zero::AttachCurrentThread(), surface_id);
   }
 };

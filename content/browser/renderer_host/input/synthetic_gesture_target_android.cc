@@ -34,7 +34,7 @@ SyntheticGestureTargetAndroid::SyntheticGestureTargetAndroid(
     : SyntheticGestureTargetBase(host), view_(view) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_ref_.Reset(
-      Java_SyntheticGestureTarget_create(env, view->GetContainerView()));
+      SyntheticGestureTargetJni::create(env, view->GetContainerView()));
 
   ui::WindowAndroid* window = view_->GetWindowAndroid();
   if (!window) {
@@ -61,8 +61,7 @@ void SyntheticGestureTargetAndroid::TouchSetPointer(int index,
   TRACE_EVENT0("input", "SyntheticGestureTargetAndroid::TouchSetPointer");
   JNIEnv* env = jni_zero::AttachCurrentThread();
   float scale_factor = view_->GetDipScale();
-  Java_SyntheticGestureTarget_setPointer(
-      env, java_ref_, index, x * scale_factor, y * scale_factor, id);
+  java_ref_->setPointer(env, index, x * scale_factor, y * scale_factor, id);
 }
 
 void SyntheticGestureTargetAndroid::TouchSetScrollDeltas(float x,
@@ -81,7 +80,7 @@ void SyntheticGestureTargetAndroid::TouchSetScrollDeltas(float x,
     dy /= wheel_ticks_multiplier;
   }
 
-  Java_SyntheticGestureTarget_setScrollDeltas(env, java_ref_, x, y, dx, dy);
+  java_ref_->setScrollDeltas(env, x, y, dx, dy);
 }
 
 void SyntheticGestureTargetAndroid::TouchInject(MotionEventAction action,
@@ -90,9 +89,8 @@ void SyntheticGestureTargetAndroid::TouchInject(MotionEventAction action,
                                                 base::TimeTicks time) {
   TRACE_EVENT0("input", "SyntheticGestureTargetAndroid::TouchInject");
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SyntheticGestureTarget_inject(env, java_ref_, action, pointer_count,
-                                     pointer_index,
-                                     time.since_origin().InMilliseconds());
+  java_ref_->inject(env, action, pointer_count, pointer_index,
+                    time.since_origin().InMilliseconds());
 }
 
 void SyntheticGestureTargetAndroid::DispatchWebTouchEventToPlatform(

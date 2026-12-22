@@ -79,7 +79,7 @@ void JavaScriptResultCallback(
   JNIEnv* env = AttachCurrentThread();
   std::string json = base::WriteJson(result).value_or("");
   ScopedJavaLocalRef<jstring> j_json = ConvertUTF8ToJavaString(env, json);
-  Java_WebContentsImpl_onEvaluateJavaScriptResult(env, j_json, callback);
+  WebContentsImplJni::onEvaluateJavaScriptResult(env, j_json, callback);
 }
 
 void SmartClipCallback(
@@ -90,7 +90,7 @@ void SmartClipCallback(
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> j_text = ConvertUTF16ToJavaString(env, text);
   ScopedJavaLocalRef<jstring> j_html = ConvertUTF16ToJavaString(env, html);
-  Java_WebContentsImpl_onSmartClipDataExtracted(
+  WebContentsImplJni::onSmartClipDataExtracted(
       env, j_text, j_html, clip_rect.x(), clip_rect.y(), clip_rect.right(),
       clip_rect.bottom(), callback);
 }
@@ -168,7 +168,7 @@ void AddTreeLevelDataToViewStructure(
     return;
   }
 
-  ScopedJavaLocalRef<jobjectArray> j_metadata_strings =
+  ScopedJavaLocalRef<JArray<jstring>> j_metadata_strings =
       ToJavaArrayOfStrings(env, *metadata_strings);
   ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
       env, view_structure_builder, view_structure_root, j_metadata_strings);
@@ -183,10 +183,11 @@ WebContents* WebContents::FromJavaWebContents(
   if (jweb_contents_android.is_null())
     return NULL;
 
+  // WebContentsImpl is the concrete WebContents implementation.
   WebContentsAndroid* web_contents_android =
       reinterpret_cast<WebContentsAndroid*>(
-          Java_WebContentsImpl_getNativePointer(AttachCurrentThread(),
-                                                jweb_contents_android));
+          jweb_contents_android.As<JWebContentsImpl>()->getNativePointer(
+              AttachCurrentThread()));
   if (!web_contents_android)
     return NULL;
   return web_contents_android->web_contents();
@@ -194,7 +195,6 @@ WebContents* WebContents::FromJavaWebContents(
 
 // static
 static void JNI_WebContentsImpl_DestroyWebContents(
-    JNIEnv* env,
     int64_t jweb_contents_android_ptr) {
   WebContentsAndroid* web_contents_android =
       reinterpret_cast<WebContentsAndroid*>(jweb_contents_android_ptr);
@@ -212,7 +212,7 @@ WebContentsAndroid::WebContentsAndroid(WebContentsImpl* web_contents)
     : web_contents_(web_contents),
       navigation_controller_(&(web_contents->GetController())) {
   JNIEnv* env = AttachCurrentThread();
-  java_peer_id_ = Java_WebContentsImpl_createAndGetPeerId(
+  java_peer_id_ = WebContentsImplJni::createAndGetPeerId(
       env, reinterpret_cast<intptr_t>(this),
       navigation_controller_.CreateJavaObject(env));
 }
@@ -225,22 +225,21 @@ WebContentsAndroid::~WebContentsAndroid() {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JWebContentsImpl> java_obj = GetJavaObject();
   CHECK(!java_obj.is_null());
-  Java_WebContentsImpl_clearNativePtr(env, java_obj);
+  java_obj->clearNativePtr(env);
 }
 
 ScopedJavaLocalRef<JWebContentsImpl> WebContentsAndroid::GetJavaObject() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_WebContentsImpl_getJavaObject(env, java_peer_id_);
+  return WebContentsImplJni::getJavaObject(env, java_peer_id_);
 }
 
 void WebContentsAndroid::CaptureContentAsBitmapForTesting(
-    JNIEnv* env,
     JavaRef<JCallback<JBitmap>> jcallback) {
   ui::GrabViewSnapshot(
       web_contents_->GetNativeView(), gfx::Rect(web_contents_->GetSize()),
       base::BindOnce(&WebContentsAndroid::OnFinishGetContentBitmapForTesting,
                      weak_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<JCallback<JBitmap>>(env, jcallback)));
+                     ScopedJavaGlobalRef<JCallback<JBitmap>>(jcallback)));
 }
 
 void WebContentsAndroid::OnFinishGetContentBitmapForTesting(
@@ -250,8 +249,8 @@ void WebContentsAndroid::OnFinishGetContentBitmapForTesting(
   CHECK(!bitmap.isNull());
   CHECK(!bitmap.empty());
   base::android::RunObjectCallbackAndroid(
-      callback, ScopedJavaLocalRef<JBitmap>(gfx::ConvertToJavaBitmap(
-                    bitmap, gfx::OomBehavior::kReturnNullOnOom)));
+      callback,
+      gfx::ConvertToJavaBitmap(bitmap, gfx::OomBehavior::kReturnNullOnOom));
 }
 
 void WebContentsAndroid::Init() {
@@ -259,7 +258,7 @@ void WebContentsAndroid::Init() {
   offset_tag_mediator_->Initialize();
 }
 
-void WebContentsAndroid::ClearNativeReference(JNIEnv* env) {
+void WebContentsAndroid::ClearNativeReference() {
   return web_contents_->ClearWebContentsAndroid();
 }
 
@@ -278,12 +277,12 @@ void WebContentsAndroid::ReportDanglingPtrToBrowserContext(
     WebContents* web_contents) {
   if (ScopedJavaLocalRef<jthrowable> java_creator =
           web_contents->GetJavaCreatorLocation()) {
-    Java_WebContentsImpl_reportDanglingPtrToBrowserContext(env, java_creator);
+    WebContentsImplJni::reportDanglingPtrToBrowserContext(env, java_creator);
   }
 }
 
-ScopedJavaLocalRef<JWindowAndroid> WebContentsAndroid::GetTopLevelNativeWindow(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JWindowAndroid>
+WebContentsAndroid::GetTopLevelNativeWindow() {
   ui::WindowAndroid* window_android = web_contents_->GetTopLevelNativeWindow();
   if (!window_android)
     return nullptr;
@@ -291,7 +290,6 @@ ScopedJavaLocalRef<JWindowAndroid> WebContentsAndroid::GetTopLevelNativeWindow(
 }
 
 void WebContentsAndroid::SetTopLevelNativeWindow(
-    JNIEnv* env,
     JavaRef<JWindowAndroid> jwindow_android) {
   ui::WindowAndroid* window =
       ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
@@ -307,32 +305,29 @@ void WebContentsAndroid::SetTopLevelNativeWindow(
 }
 
 void WebContentsAndroid::SetViewAndroidDelegate(
-    JNIEnv* env,
     JavaRef<JViewAndroidDelegate> jview_delegate) {
   ui::ViewAndroid* view_android = web_contents_->GetView()->GetNativeView();
   view_android->SetDelegate(jview_delegate);
 }
 
-ScopedJavaLocalRef<JRenderFrameHost> WebContentsAndroid::GetMainFrame(
-    JNIEnv* env) const {
+ScopedJavaLocalRef<JRenderFrameHost> WebContentsAndroid::GetMainFrame() const {
   return web_contents_->GetPrimaryMainFrame()->GetJavaRenderFrameHost();
 }
 
-ScopedJavaLocalRef<JRenderFrameHost> WebContentsAndroid::GetFocusedFrame(
-    JNIEnv* env) const {
+ScopedJavaLocalRef<JRenderFrameHost> WebContentsAndroid::GetFocusedFrame()
+    const {
   RenderFrameHostImpl* rfh = web_contents_->GetFocusedFrame();
   if (!rfh)
     return nullptr;
   return rfh->GetJavaRenderFrameHost();
 }
 
-bool WebContentsAndroid::IsFocusedElementEditable(JNIEnv* env) {
+bool WebContentsAndroid::IsFocusedElementEditable() {
   return web_contents_->IsFocusedElementEditable();
 }
 
 ScopedJavaLocalRef<JRenderFrameHost>
-WebContentsAndroid::GetRenderFrameHostFromId(JNIEnv* env,
-                                             int32_t render_process_id,
+WebContentsAndroid::GetRenderFrameHostFromId(int32_t render_process_id,
                                              int32_t render_frame_id) const {
   RenderFrameHost* rfh =
       RenderFrameHost::FromID(render_process_id, render_frame_id);
@@ -341,15 +336,15 @@ WebContentsAndroid::GetRenderFrameHostFromId(JNIEnv* env,
   return rfh->GetJavaRenderFrameHost();
 }
 
-ScopedJavaLocalRef<jobjectArray> WebContentsAndroid::GetAllRenderFrameHosts(
-    JNIEnv* env) const {
+ScopedJavaLocalRef<JArray<JRenderFrameHost>>
+WebContentsAndroid::GetAllRenderFrameHosts(JNIEnv* env) const {
   std::vector<RenderFrameHost*> frames;
   web_contents_->ForEachRenderFrameHostImpl(
       [&frames](RenderFrameHostImpl* rfh) { frames.push_back(rfh); });
-  ScopedJavaLocalRef<jobjectArray> jframes =
-      Java_WebContentsImpl_createRenderFrameHostArray(env, frames.size());
+  ScopedJavaLocalRef<JArray<JRenderFrameHost>> jframes =
+      WebContentsImplJni::createRenderFrameHostArray(env, frames.size());
   for (size_t i = 0; i < frames.size(); i++) {
-    Java_WebContentsImpl_addRenderFrameHostToArray(
+    WebContentsImplJni::addRenderFrameHostToArray(
         env, jframes, i, frames[i]->GetJavaRenderFrameHost());
   }
   return jframes;
@@ -364,44 +359,43 @@ ScopedJavaLocalRef<JGURL> WebContentsAndroid::GetVisibleURL(JNIEnv* env) const {
   return url::GURLAndroid::FromNativeGURL(env, web_contents_->GetVisibleURL());
 }
 
-int32_t WebContentsAndroid::GetVirtualKeyboardMode(JNIEnv* env) const {
+int32_t WebContentsAndroid::GetVirtualKeyboardMode() const {
   return static_cast<int32_t>(web_contents_->GetVirtualKeyboardMode());
 }
 
-bool WebContentsAndroid::IsLoading(JNIEnv* env) const {
+bool WebContentsAndroid::IsLoading() const {
   return web_contents_->IsLoading();
 }
 
-bool WebContentsAndroid::ShouldShowLoadingUI(JNIEnv* env) const {
+bool WebContentsAndroid::ShouldShowLoadingUI() const {
   return web_contents_->ShouldShowLoadingUI();
 }
 
-bool WebContentsAndroid::HasUncommittedNavigationInPrimaryMainFrame(
-    JNIEnv* env) const {
+bool WebContentsAndroid::HasUncommittedNavigationInPrimaryMainFrame() const {
   return web_contents_->HasUncommittedNavigationInPrimaryMainFrame();
 }
 
-void WebContentsAndroid::DispatchBeforeUnload(JNIEnv* env, bool auto_cancel) {
+void WebContentsAndroid::DispatchBeforeUnload(bool auto_cancel) {
   web_contents_->DispatchBeforeUnload(auto_cancel);
 }
 
-void WebContentsAndroid::Stop(JNIEnv* env) {
+void WebContentsAndroid::Stop() {
   web_contents_->Stop();
 }
 
-void WebContentsAndroid::Cut(JNIEnv* env) {
+void WebContentsAndroid::Cut() {
   web_contents_->Cut();
 }
 
-void WebContentsAndroid::Copy(JNIEnv* env) {
+void WebContentsAndroid::Copy() {
   web_contents_->Copy();
 }
 
-void WebContentsAndroid::Paste(JNIEnv* env) {
+void WebContentsAndroid::Paste() {
   web_contents_->Paste();
 }
 
-void WebContentsAndroid::PasteAsPlainText(JNIEnv* env) {
+void WebContentsAndroid::PasteAsPlainText() {
   // Paste as if user typed the characters, which should match current style of
   // the caret location.
   web_contents_->PasteAndMatchStyle();
@@ -411,28 +405,27 @@ void WebContentsAndroid::Replace(JNIEnv* env, JavaRef<jstring> jstr) {
   web_contents_->Replace(base::android::ConvertJavaStringToUTF16(env, jstr));
 }
 
-void WebContentsAndroid::SelectAll(JNIEnv* env) {
+void WebContentsAndroid::SelectAll() {
   web_contents_->SelectAll();
 }
 
-void WebContentsAndroid::CollapseSelection(JNIEnv* env) {
+void WebContentsAndroid::CollapseSelection() {
   web_contents_->CollapseSelection();
 }
 
 ScopedJavaLocalRef<JRenderWidgetHostViewImpl>
-WebContentsAndroid::GetRenderWidgetHostView(JNIEnv* env) {
+WebContentsAndroid::GetRenderWidgetHostView() {
   RenderWidgetHostViewAndroid* rwhva = GetRenderWidgetHostViewAndroid();
   if (!rwhva)
     return nullptr;
   return rwhva->GetJavaObject();
 }
 
-int32_t WebContentsAndroid::GetVisibility(JNIEnv* env) {
+int32_t WebContentsAndroid::GetVisibility() {
   return static_cast<int32_t>(web_contents_->GetVisibility());
 }
 
-void WebContentsAndroid::UpdateWebContentsVisibility(JNIEnv* env,
-                                                     int32_t visibility) {
+void WebContentsAndroid::UpdateWebContentsVisibility(int32_t visibility) {
   web_contents_->UpdateWebContentsVisibility(
       static_cast<Visibility>(visibility));
 }
@@ -444,7 +437,7 @@ RenderWidgetHostViewAndroid*
   return static_cast<RenderWidgetHostViewAndroid*>(rwhv);
 }
 
-int32_t WebContentsAndroid::GetBackgroundColor(JNIEnv* env) {
+int32_t WebContentsAndroid::GetBackgroundColor() {
   return web_contents_->GetBackgroundColor().value_or(SK_ColorTRANSPARENT);
 }
 
@@ -454,47 +447,46 @@ ScopedJavaLocalRef<JGURL> WebContentsAndroid::GetLastCommittedURL(
                                           web_contents_->GetLastCommittedURL());
 }
 
-bool WebContentsAndroid::IsIncognito(JNIEnv* env) {
+bool WebContentsAndroid::IsIncognito() {
   return web_contents_->GetBrowserContext()->IsOffTheRecord();
 }
 
-void WebContentsAndroid::ResumeLoadingCreatedWebContents(JNIEnv* env) {
+void WebContentsAndroid::ResumeLoadingCreatedWebContents() {
   web_contents_->ResumeLoadingCreatedWebContents();
 }
 
-void WebContentsAndroid::SetPrimaryPageImportance(JNIEnv* env,
-                                                  int32_t main_frame_importance,
+void WebContentsAndroid::SetPrimaryPageImportance(int32_t main_frame_importance,
                                                   int32_t subframe_importance) {
   web_contents_->SetPrimaryPageImportance(
       static_cast<ChildProcessImportance>(main_frame_importance),
       static_cast<ChildProcessImportance>(subframe_importance));
 }
 
-void WebContentsAndroid::SuspendAllMediaPlayers(JNIEnv* env) {
+void WebContentsAndroid::SuspendAllMediaPlayers() {
   web_contents_->media_web_contents_observer()->SuspendAllMediaPlayers();
 }
 
-void WebContentsAndroid::SetAudioMuted(JNIEnv* env, bool mute) {
+void WebContentsAndroid::SetAudioMuted(bool mute) {
   web_contents_->SetAudioMuted(mute);
 }
 
-bool WebContentsAndroid::IsAudioMuted(JNIEnv* env) {
+bool WebContentsAndroid::IsAudioMuted() {
   return web_contents_->IsAudioMuted();
 }
 
-bool WebContentsAndroid::FocusLocationBarByDefault(JNIEnv* env) {
+bool WebContentsAndroid::FocusLocationBarByDefault() {
   return web_contents_->FocusLocationBarByDefault();
 }
 
-bool WebContentsAndroid::IsFullscreenForCurrentTab(JNIEnv* env) {
+bool WebContentsAndroid::IsFullscreenForCurrentTab() {
   return web_contents_->IsFullscreen();
 }
 
-void WebContentsAndroid::ExitFullscreen(JNIEnv* env) {
+void WebContentsAndroid::ExitFullscreen() {
   web_contents_->ExitFullscreen(/*will_cause_resize=*/false);
 }
 
-void WebContentsAndroid::ScrollFocusedEditableNodeIntoView(JNIEnv* env) {
+void WebContentsAndroid::ScrollFocusedEditableNodeIntoView() {
   auto* input_handler = web_contents_->GetFocusedFrameWidgetInputHandler();
   if (!input_handler)
     return;
@@ -522,8 +514,7 @@ void WebContentsAndroid::SelectAroundCaretAck(
   }
 }
 
-void WebContentsAndroid::SelectAroundCaret(JNIEnv* env,
-                                           int32_t granularity,
+void WebContentsAndroid::SelectAroundCaret(int32_t granularity,
                                            bool should_show_handle,
                                            bool should_show_context_menu,
                                            int32_t startOffset,
@@ -541,7 +532,6 @@ void WebContentsAndroid::SelectAroundCaret(JNIEnv* env,
 }
 
 void WebContentsAndroid::AdjustSelectionByCharacterOffset(
-    JNIEnv* env,
     int32_t start_adjust,
     int32_t end_adjust,
     bool show_selection_menu) {
@@ -639,12 +629,12 @@ void WebContentsAndroid::PostMessageToMainFrame(
       jmessage, jports);
 }
 
-bool WebContentsAndroid::HasAccessedInitialDocument(JNIEnv* env) {
+bool WebContentsAndroid::HasAccessedInitialDocument() {
   return static_cast<WebContentsImpl*>(web_contents_)->
       HasAccessedInitialDocument();
 }
 
-bool WebContentsAndroid::HasViewTransitionOptIn(JNIEnv* env) {
+bool WebContentsAndroid::HasViewTransitionOptIn() {
   auto* opt_in_state = ViewTransitionOptInState::GetForCurrentDocument(
       web_contents_->GetPrimaryMainFrame());
   return opt_in_state &&
@@ -652,16 +642,15 @@ bool WebContentsAndroid::HasViewTransitionOptIn(JNIEnv* env) {
              blink::mojom::ViewTransitionSameOriginOptIn::kEnabled;
 }
 
-int32_t WebContentsAndroid::GetThemeColor(JNIEnv* env) {
+int32_t WebContentsAndroid::GetThemeColor() {
   return web_contents_->GetThemeColor().value_or(SK_ColorTRANSPARENT);
 }
 
-float WebContentsAndroid::GetLoadProgress(JNIEnv* env) {
+float WebContentsAndroid::GetLoadProgress() {
   return web_contents_->GetLoadProgress();
 }
 
 void WebContentsAndroid::RequestSmartClipExtract(
-    JNIEnv* env,
     JavaRef<JWebContentsImpl_SmartClipCallback> callback,
     int32_t x,
     int32_t y,
@@ -669,11 +658,10 @@ void WebContentsAndroid::RequestSmartClipExtract(
     int32_t height) {
   // Secure the Java callback in a scoped object and give ownership of it to the
   // base::OnceCallback below.
-  ScopedJavaGlobalRef<JWebContentsImpl_SmartClipCallback> j_callback;
-  j_callback.Reset(env, callback);
-
   web_contents_->GetPrimaryMainFrame()->RequestSmartClipExtract(
-      base::BindOnce(&SmartClipCallback, j_callback),
+      base::BindOnce(
+          &SmartClipCallback,
+          ScopedJavaGlobalRef<JWebContentsImpl_SmartClipCallback>(callback)),
       gfx::Rect(x, y, width, height));
 }
 
@@ -696,16 +684,15 @@ void WebContentsAndroid::AXTreeSnapshotCallback(
 }
 
 void WebContentsAndroid::RequestAccessibilitySnapshot(
-    JNIEnv* env,
     JavaRef<JViewStructure> view_structure_root,
     JavaRef<JViewStructureBuilder> view_structure_builder,
     base::OnceClosure&& callback) {
   // Secure the Java objects in scoped objects and give ownership of them to the
   // base::OnceCallback below.
   ScopedJavaGlobalRef<JViewStructure> j_view_structure_root(
-      env, view_structure_root);
+      view_structure_root);
   ScopedJavaGlobalRef<JViewStructureBuilder> j_view_structure_builder(
-      env, view_structure_builder);
+      view_structure_builder);
 
   // Set a timeout of 2.0 seconds to compute the snapshot of the
   // accessibility tree because Google Assistant ignores results that
@@ -734,7 +721,6 @@ void WebContentsAndroid::Discard(base::OnceClosure&& on_discarded) {
 }
 
 void WebContentsAndroid::SetOverscrollRefreshHandler(
-    JNIEnv* env,
     JavaRef<JOverscrollRefreshHandler> overscroll_refresh_handler) {
   WebContentsViewAndroid* view =
       static_cast<WebContentsViewAndroid*>(web_contents_->GetView());
@@ -745,13 +731,11 @@ void WebContentsAndroid::SetOverscrollRefreshHandler(
                 overscroll_refresh_handler));
 }
 
-void WebContentsAndroid::SetSpatialNavigationDisabled(JNIEnv* env,
-                                                      bool disabled) {
+void WebContentsAndroid::SetSpatialNavigationDisabled(bool disabled) {
   web_contents_->SetSpatialNavigationDisabled(disabled);
 }
 
-void WebContentsAndroid::SetStylusHandwritingEnabled(JNIEnv* env,
-                                                     bool enabled) {
+void WebContentsAndroid::SetStylusHandwritingEnabled(bool enabled) {
   web_contents_->SetStylusHandwritingEnabled(enabled);
 }
 
@@ -772,16 +756,15 @@ int WebContentsAndroid::DownloadImage(
           ScopedJavaGlobalRef<JImageDownloadCallback>(env, jcallback)));
 }
 
-void WebContentsAndroid::SetHasPersistentVideo(JNIEnv* env, bool value) {
+void WebContentsAndroid::SetHasPersistentVideo(bool value) {
   web_contents_->SetHasPersistentVideo(value);
 }
 
-bool WebContentsAndroid::HasActiveEffectivelyFullscreenVideo(JNIEnv* env) {
+bool WebContentsAndroid::HasActiveEffectivelyFullscreenVideo() {
   return web_contents_->HasActiveEffectivelyFullscreenVideo();
 }
 
-bool WebContentsAndroid::IsPictureInPictureAllowedForFullscreenVideo(
-    JNIEnv* env) {
+bool WebContentsAndroid::IsPictureInPictureAllowedForFullscreenVideo() {
   return web_contents_->IsPictureInPictureAllowedForFullscreenVideo();
 }
 
@@ -791,27 +774,27 @@ ScopedJavaLocalRef<JRect> WebContentsAndroid::GetFullscreenVideoSize(
     return nullptr;
 
   gfx::Size size = web_contents_->GetFullscreenVideoSize().value();
-  return Java_WebContentsImpl_createSize(env, size.width(), size.height());
+  return WebContentsImplJni::createSize(env, size.width(), size.height());
 }
 
-void WebContentsAndroid::SetSize(JNIEnv* env, int32_t width, int32_t height) {
+void WebContentsAndroid::SetSize(int32_t width, int32_t height) {
   web_contents_->GetNativeView()->OnSizeChanged(width, height);
 }
 
-int WebContentsAndroid::GetWidth(JNIEnv* env) {
+int WebContentsAndroid::GetWidth() {
   return web_contents_->GetNativeView()->GetSizeDIPs().width();
 }
 
-bool WebContentsAndroid::IsBeingCaptured(JNIEnv* env) {
+bool WebContentsAndroid::IsBeingCaptured() {
   return web_contents_->IsBeingCaptured();
 }
 
-int WebContentsAndroid::GetHeight(JNIEnv* env) {
+int WebContentsAndroid::GetHeight() {
   return web_contents_->GetNativeView()->GetSizeDIPs().height();
 }
 
 ScopedJavaLocalRef<JEventForwarder>
-WebContentsAndroid::GetOrCreateEventForwarder(JNIEnv* env) {
+WebContentsAndroid::GetOrCreateEventForwarder() {
   gfx::NativeView native_view = web_contents_->GetView()->GetNativeView();
   return native_view->GetEventForwarder();
 }
@@ -825,9 +808,9 @@ void WebContentsAndroid::OnFinishDownloadImage(
     const std::vector<gfx::Size>& sizes) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JList<JBitmap>> jbitmaps =
-      Java_WebContentsImpl_createBitmapList(env);
+      WebContentsImplJni::createBitmapList(env);
   ScopedJavaLocalRef<JList<JRect>> jsizes =
-      Java_WebContentsImpl_createSizeList(env);
+      WebContentsImplJni::createSizeList(env);
   ScopedJavaLocalRef<JGURL> jurl = url::GURLAndroid::FromNativeGURL(env, url);
 
   for (const SkBitmap& bitmap : bitmaps) {
@@ -835,19 +818,17 @@ void WebContentsAndroid::OnFinishDownloadImage(
     // allocations, which increases the chance of OOMs if DownloadImage() is
     // misused.
     ScopedJavaLocalRef<JBitmap> jbitmap = gfx::ConvertToJavaBitmap(bitmap);
-    Java_WebContentsImpl_addToBitmapList(env, jbitmaps, jbitmap);
+    WebContentsImplJni::addToBitmapList(env, jbitmaps, jbitmap);
   }
   for (const gfx::Size& size : sizes) {
-    Java_WebContentsImpl_createSizeAndAddToList(env, jsizes, size.width(),
-                                                size.height());
+    WebContentsImplJni::createSizeAndAddToList(env, jsizes, size.width(),
+                                               size.height());
   }
-  Java_WebContentsImpl_onDownloadImageFinished(env, GetJavaObject(), callback,
-                                               id, http_status_code, jurl,
-                                               jbitmaps, jsizes);
+  GetJavaObject()->onDownloadImageFinished(env, callback, id, http_status_code,
+                                           jurl, jbitmaps, jsizes);
 }
 
-void WebContentsAndroid::SendOrientationChangeEvent(JNIEnv* env,
-                                                    int32_t orientation) {
+void WebContentsAndroid::SendOrientationChangeEvent(int32_t orientation) {
   base::RecordAction(base::UserMetricsAction("ScreenOrientationChange"));
   WebContentsViewAndroid* view =
       static_cast<WebContentsViewAndroid*>(web_contents_->GetView());
@@ -859,7 +840,7 @@ void WebContentsAndroid::SendOrientationChangeEvent(JNIEnv* env,
   web_contents_->OnScreenOrientationChange();
 }
 
-void WebContentsAndroid::OnScaleFactorChanged(JNIEnv* env) {
+void WebContentsAndroid::OnScaleFactorChanged() {
   RenderWidgetHostViewAndroid* rwhva = GetRenderWidgetHostViewAndroid();
   if (rwhva) {
     rwhva->UpdateScreenInfo();
@@ -870,22 +851,21 @@ void WebContentsAndroid::OnScaleFactorChanged(JNIEnv* env) {
   }
 }
 
-void WebContentsAndroid::SetFocus(JNIEnv* env, bool focused) {
+void WebContentsAndroid::SetFocus(bool focused) {
   WebContentsViewAndroid* view =
       static_cast<WebContentsViewAndroid*>(web_contents_->GetView());
   view->SetFocus(focused);
 }
 
-void WebContentsAndroid::ClearFocusedElement(JNIEnv* env) {
+void WebContentsAndroid::ClearFocusedElement() {
   web_contents_->ClearFocusedElement();
 }
 
-bool WebContentsAndroid::IsBeingDestroyed(JNIEnv* env) {
+bool WebContentsAndroid::IsBeingDestroyed() {
   return web_contents_->IsBeingDestroyed();
 }
 
-void WebContentsAndroid::SetDisplayCutoutSafeArea(JNIEnv* env,
-                                                  int top,
+void WebContentsAndroid::SetDisplayCutoutSafeArea(int top,
                                                   int left,
                                                   int bottom,
                                                   int right) {
@@ -893,19 +873,19 @@ void WebContentsAndroid::SetDisplayCutoutSafeArea(JNIEnv* env,
       gfx::Insets::TLBR(top, left, bottom, right));
 }
 
-void WebContentsAndroid::NotifyRendererPreferenceUpdate(JNIEnv* env) {
+void WebContentsAndroid::NotifyRendererPreferenceUpdate() {
   web_contents_->OnWebPreferencesChanged();
 }
 
-void WebContentsAndroid::NotifyBrowserControlsHeightChanged(JNIEnv* env) {
+void WebContentsAndroid::NotifyBrowserControlsHeightChanged() {
   web_contents_->GetNativeView()->OnBrowserControlsHeightChanged();
 }
 
-bool WebContentsAndroid::NeedToFireBeforeUnloadOrUnloadEvents(JNIEnv* env) {
+bool WebContentsAndroid::NeedToFireBeforeUnloadOrUnloadEvents() {
   return web_contents_->NeedToFireBeforeUnloadOrUnloadEvents();
 }
 
-bool WebContentsAndroid::NeedToFireBeforeUnload(JNIEnv* env) {
+bool WebContentsAndroid::NeedToFireBeforeUnload() {
   return web_contents_->NeedToFireBeforeUnload();
 }
 
@@ -918,34 +898,32 @@ WebContentsAndroid::GetBackForwardTransitionAnimationManager() {
       web_contents_->GetBackForwardTransitionAnimationManager());
 }
 
-void WebContentsAndroid::SetLongPressLinkSelectText(JNIEnv* env, bool enabled) {
+void WebContentsAndroid::SetLongPressLinkSelectText(bool enabled) {
   web_contents_->SetLongPressLinkSelectText((bool)enabled);
 }
 
-void WebContentsAndroid::SetCanAcceptLoadDrops(JNIEnv* env, bool enabled) {
+void WebContentsAndroid::SetCanAcceptLoadDrops(bool enabled) {
   web_contents_->SetCanAcceptLoadDrops((bool)enabled);
 }
 
-bool WebContentsAndroid::GetCanAcceptLoadDropsForTesting(JNIEnv* env) {
+bool WebContentsAndroid::GetCanAcceptLoadDropsForTesting() {
   return web_contents_->GetCanAcceptLoadDropsForTesting();  // IN-TEST
 }
 
-void WebContentsAndroid::SetSupportsForwardTransitionAnimation(JNIEnv* env,
-                                                               bool supports) {
+void WebContentsAndroid::SetSupportsForwardTransitionAnimation(bool supports) {
   web_contents_->SetSupportsForwardTransitionAnimation(supports);
 }
 
-int32_t WebContentsAndroid::GetOriginalWindowOpenDisposition(JNIEnv* env) {
+int32_t WebContentsAndroid::GetOriginalWindowOpenDisposition() {
   return static_cast<int32_t>(
       web_contents_->GetOriginalWindowOpenDisposition());
 }
 
-bool WebContentsAndroid::HasOpener(JNIEnv* env) {
+bool WebContentsAndroid::HasOpener() {
   return static_cast<bool>(web_contents_->HasOpener());
 }
 
-void WebContentsAndroid::UpdateWindowControlsOverlay(JNIEnv* env,
-                                                     int32_t left,
+void WebContentsAndroid::UpdateWindowControlsOverlay(int32_t left,
                                                      int32_t top,
                                                      int32_t right,
                                                      int32_t bottom) {
@@ -960,7 +938,6 @@ void WebContentsAndroid::UpdateWindowControlsOverlay(JNIEnv* env,
 }
 
 void WebContentsAndroid::SetSupportsDraggableRegions(
-    JNIEnv* env,
     bool supports_draggable_regions) {
   web_contents_->SetSupportsDraggableRegions(supports_draggable_regions);
 }
@@ -1007,7 +984,7 @@ void WebContentsAndroid::BrowserControlsOffsetTagMediator::
 }
 
 ScopedJavaLocalRef<JWebContents>
-WebContentsAndroid::GetDocumentPictureInPictureOpener(JNIEnv* env) {
+WebContentsAndroid::GetDocumentPictureInPictureOpener() {
   WebContents* web_contents =
       web_contents_->GetDocumentPictureInPictureOpener();
   if (!web_contents) {

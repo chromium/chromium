@@ -57,70 +57,61 @@ class CONTENT_EXPORT WebContentsAndroid {
   bool InitializeRenderFrameForJavaScript();
 
   // Methods called from Java
-  void ClearNativeReference(JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<JWindowAndroid> GetTopLevelNativeWindow(
-      JNIEnv* env);
+  void ClearNativeReference();
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> GetTopLevelNativeWindow();
   void SetTopLevelNativeWindow(
-      JNIEnv* env,
       jni_zero::JavaRef<JWindowAndroid> jwindow_android);
   void SetViewAndroidDelegate(
-      JNIEnv* env,
       jni_zero::JavaRef<JViewAndroidDelegate> jview_delegate);
-  jni_zero::ScopedJavaLocalRef<JRenderFrameHost> GetMainFrame(
-      JNIEnv* env) const;
-  jni_zero::ScopedJavaLocalRef<JRenderFrameHost> GetFocusedFrame(
-      JNIEnv* env) const;
-  bool IsFocusedElementEditable(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JRenderFrameHost> GetMainFrame() const;
+  jni_zero::ScopedJavaLocalRef<JRenderFrameHost> GetFocusedFrame() const;
+  bool IsFocusedElementEditable();
   jni_zero::ScopedJavaLocalRef<JRenderFrameHost> GetRenderFrameHostFromId(
-      JNIEnv* env,
       int32_t render_process_id,
       int32_t render_frame_id) const;
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetAllRenderFrameHosts(
+  jni_zero::ScopedJavaLocalRef<JArray<JRenderFrameHost>> GetAllRenderFrameHosts(
       JNIEnv* env) const;
   jni_zero::ScopedJavaLocalRef<jstring> GetTitle(JNIEnv* env) const;
   jni_zero::ScopedJavaLocalRef<JGURL> GetVisibleURL(JNIEnv* env) const;
-  int32_t GetVirtualKeyboardMode(JNIEnv* env) const;
+  int32_t GetVirtualKeyboardMode() const;
 
-  bool IsLoading(JNIEnv* env) const;
-  bool ShouldShowLoadingUI(JNIEnv* env) const;
-  bool HasUncommittedNavigationInPrimaryMainFrame(JNIEnv* env) const;
+  bool IsLoading() const;
+  bool ShouldShowLoadingUI() const;
+  bool HasUncommittedNavigationInPrimaryMainFrame() const;
 
-  void DispatchBeforeUnload(JNIEnv* env, bool auto_cancel);
+  void DispatchBeforeUnload(bool auto_cancel);
 
-  void Stop(JNIEnv* env);
-  void Cut(JNIEnv* env);
-  void Copy(JNIEnv* env);
-  void Paste(JNIEnv* env);
-  void PasteAsPlainText(JNIEnv* env);
+  void Stop();
+  void Cut();
+  void Copy();
+  void Paste();
+  void PasteAsPlainText();
   void Replace(JNIEnv* env, jni_zero::JavaRef<jstring> jstr);
-  void SelectAll(JNIEnv* env);
-  void CollapseSelection(JNIEnv* env);
-  int32_t GetBackgroundColor(JNIEnv* env);
+  void SelectAll();
+  void CollapseSelection();
+  int32_t GetBackgroundColor();
   jni_zero::ScopedJavaLocalRef<JGURL> GetLastCommittedURL(JNIEnv* env) const;
-  bool IsIncognito(JNIEnv* env);
+  bool IsIncognito();
 
-  void ResumeLoadingCreatedWebContents(JNIEnv* env);
+  void ResumeLoadingCreatedWebContents();
 
-  void SetPrimaryPageImportance(JNIEnv* env,
-                                int32_t main_frame_importance,
+  void SetPrimaryPageImportance(int32_t main_frame_importance,
                                 int32_t subframe_importance);
-  void SuspendAllMediaPlayers(JNIEnv* env);
-  void SetAudioMuted(JNIEnv* env, bool mute);
-  bool IsAudioMuted(JNIEnv* env);
+  void SuspendAllMediaPlayers();
+  void SetAudioMuted(bool mute);
+  bool IsAudioMuted();
 
-  bool FocusLocationBarByDefault(JNIEnv* env);
-  bool IsFullscreenForCurrentTab(JNIEnv* env);
-  void ExitFullscreen(JNIEnv* env);
-  void ScrollFocusedEditableNodeIntoView(JNIEnv* env);
-  void SelectAroundCaret(JNIEnv* env,
-                         int32_t granularity,
+  bool FocusLocationBarByDefault();
+  bool IsFullscreenForCurrentTab();
+  void ExitFullscreen();
+  void ScrollFocusedEditableNodeIntoView();
+  void SelectAroundCaret(int32_t granularity,
                          bool should_show_handle,
                          bool should_show_context_menu,
                          int32_t startOffset,
                          int32_t endOffset,
                          int32_t surroundingTextLength);
-  void AdjustSelectionByCharacterOffset(JNIEnv* env,
-                                        int32_t start_adjust,
+  void AdjustSelectionByCharacterOffset(int32_t start_adjust,
                                         int32_t end_adjust,
                                         bool show_selection_menu);
   void EvaluateJavaScript(JNIEnv* env,
@@ -141,17 +132,16 @@ class CONTENT_EXPORT WebContentsAndroid {
                               jni_zero::JavaRef<jstring> jtarget_origin,
                               jni_zero::JavaRef<JArray<JMessagePort>> jports);
 
-  bool HasAccessedInitialDocument(JNIEnv* env);
+  bool HasAccessedInitialDocument();
 
-  bool HasViewTransitionOptIn(JNIEnv* env);
+  bool HasViewTransitionOptIn();
 
   // No theme color is represented by SK_ColorTRANSPARENT.
-  int32_t GetThemeColor(JNIEnv* env);
+  int32_t GetThemeColor();
 
-  float GetLoadProgress(JNIEnv* env);
+  float GetLoadProgress();
 
   void RequestSmartClipExtract(
-      JNIEnv* env,
       jni_zero::JavaRef<JWebContentsImpl_SmartClipCallback> callback,
       int32_t x,
       int32_t y,
@@ -159,7 +149,6 @@ class CONTENT_EXPORT WebContentsAndroid {
       int32_t height);
 
   void RequestAccessibilitySnapshot(
-      JNIEnv* env,
       jni_zero::JavaRef<JViewStructure> view_structure_root,
       jni_zero::JavaRef<JViewStructureBuilder> view_structure_builder,
       base::OnceClosure&& callback);
@@ -169,12 +158,11 @@ class CONTENT_EXPORT WebContentsAndroid {
   void Discard(base::OnceClosure&& on_discarded);
 
   void SetOverscrollRefreshHandler(
-      JNIEnv* env,
       jni_zero::JavaRef<JOverscrollRefreshHandler> overscroll_refresh_handler);
 
-  void SetSpatialNavigationDisabled(JNIEnv* env, bool disabled);
+  void SetSpatialNavigationDisabled(bool disabled);
 
-  void SetStylusHandwritingEnabled(JNIEnv* env, bool enabled);
+  void SetStylusHandwritingEnabled(bool enabled);
 
   int DownloadImage(JNIEnv* env,
                     jni_zero::JavaRef<JGURL> url,
@@ -182,47 +170,42 @@ class CONTENT_EXPORT WebContentsAndroid {
                     int32_t max_bitmap_size,
                     bool bypass_cache,
                     jni_zero::JavaRef<JImageDownloadCallback> jcallback);
-  void SetHasPersistentVideo(JNIEnv* env, bool value);
-  bool HasActiveEffectivelyFullscreenVideo(JNIEnv* env);
-  bool IsPictureInPictureAllowedForFullscreenVideo(JNIEnv* env);
+  void SetHasPersistentVideo(bool value);
+  bool HasActiveEffectivelyFullscreenVideo();
+  bool IsPictureInPictureAllowedForFullscreenVideo();
 
   // Qualified to avoid colliding with org.chromium.gfx.mojom.Rect.
   jni_zero::ScopedJavaLocalRef<::JNI::android::graphics::JRect>
   GetFullscreenVideoSize(JNIEnv* env);
-  void SetSize(JNIEnv* env, int32_t width, int32_t height);
-  int GetWidth(JNIEnv* env);
-  int GetHeight(JNIEnv* env);
-  bool IsBeingCaptured(JNIEnv* env);
+  void SetSize(int32_t width, int32_t height);
+  int GetWidth();
+  int GetHeight();
+  bool IsBeingCaptured();
 
-  jni_zero::ScopedJavaLocalRef<JEventForwarder> GetOrCreateEventForwarder(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JEventForwarder> GetOrCreateEventForwarder();
 
-  void SendOrientationChangeEvent(JNIEnv* env, int32_t orientation);
+  void SendOrientationChangeEvent(int32_t orientation);
 
-  void OnScaleFactorChanged(JNIEnv* env);
-  void SetFocus(JNIEnv* env, bool focused);
-  void ClearFocusedElement(JNIEnv* env);
-  bool IsBeingDestroyed(JNIEnv* env);
+  void OnScaleFactorChanged();
+  void SetFocus(bool focused);
+  void ClearFocusedElement();
+  bool IsBeingDestroyed();
 
-  void SetDisplayCutoutSafeArea(JNIEnv* env,
-                                int top,
-                                int left,
-                                int bottom,
-                                int right);
+  void SetDisplayCutoutSafeArea(int top, int left, int bottom, int right);
 
-  void NotifyRendererPreferenceUpdate(JNIEnv* env);
+  void NotifyRendererPreferenceUpdate();
 
-  void NotifyBrowserControlsHeightChanged(JNIEnv* env);
+  void NotifyBrowserControlsHeightChanged();
 
-  bool NeedToFireBeforeUnloadOrUnloadEvents(JNIEnv* env);
-  bool NeedToFireBeforeUnload(JNIEnv* env);
+  bool NeedToFireBeforeUnloadOrUnloadEvents();
+  bool NeedToFireBeforeUnload();
 
   jni_zero::ScopedJavaLocalRef<JRenderWidgetHostViewImpl>
-  GetRenderWidgetHostView(JNIEnv* env);
+  GetRenderWidgetHostView();
 
-  int32_t GetVisibility(JNIEnv* env);
+  int32_t GetVisibility();
 
-  void UpdateWebContentsVisibility(JNIEnv* env, int32_t visibility);
+  void UpdateWebContentsVisibility(int32_t visibility);
 
   void UpdateOffsetTagDefinitions(
       JNIEnv* env,
@@ -245,32 +228,29 @@ class CONTENT_EXPORT WebContentsAndroid {
   GetBackForwardTransitionAnimationManager();
 
   void CaptureContentAsBitmapForTesting(
-      JNIEnv* env,
       jni_zero::JavaRef<JCallback<JBitmap>> jcallback);
   void OnFinishGetContentBitmapForTesting(
       jni_zero::JavaRef<JCallback<JBitmap>> callback,
       gfx::Image snapshot);
 
-  void SetLongPressLinkSelectText(JNIEnv* env, bool enabled);
+  void SetLongPressLinkSelectText(bool enabled);
 
-  void SetCanAcceptLoadDrops(JNIEnv* env, bool enabled);
+  void SetCanAcceptLoadDrops(bool enabled);
 
-  bool GetCanAcceptLoadDropsForTesting(JNIEnv* env);
+  bool GetCanAcceptLoadDropsForTesting();
 
-  void SetSupportsForwardTransitionAnimation(JNIEnv* env, bool enabled);
+  void SetSupportsForwardTransitionAnimation(bool enabled);
 
-  bool HasOpener(JNIEnv* env);
+  bool HasOpener();
 
-  int32_t GetOriginalWindowOpenDisposition(JNIEnv* env);
+  int32_t GetOriginalWindowOpenDisposition();
 
-  void UpdateWindowControlsOverlay(JNIEnv* env,
-                                   int32_t left,
+  void UpdateWindowControlsOverlay(int32_t left,
                                    int32_t top,
                                    int32_t right,
                                    int32_t bottom);
 
-  void SetSupportsDraggableRegions(JNIEnv* env,
-                                   bool supports_draggable_regions);
+  void SetSupportsDraggableRegions(bool supports_draggable_regions);
 
   // Adds a crash report, like DumpWithoutCrashing(), including the Java stack
   // trace from which `web_contents` was created. This is meant to help debug
@@ -278,8 +258,8 @@ class CONTENT_EXPORT WebContentsAndroid {
   static void ReportDanglingPtrToBrowserContext(JNIEnv* env,
                                                 WebContents* web_contents);
 
-  jni_zero::ScopedJavaLocalRef<JWebContents> GetDocumentPictureInPictureOpener(
-      JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JWebContents>
+  GetDocumentPictureInPictureOpener();
 
  private:
   void OnFinishDownloadImage(jni_zero::JavaRef<JImageDownloadCallback> callback,

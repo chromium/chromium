@@ -97,10 +97,9 @@ IN_PROC_BROWSER_TEST_F(InputOnVizBrowserTest, TransfersStateOnTouchDown) {
       base::TimeTicks::FromUptimeMillis(event_time.ToUptimeMillis());
   auto action = ui::MotionEvent::Action::DOWN;
 
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto touch = ui::MotionEventAndroidFactory::CreateFromJava(
       env, obj,
       /*pix_to_dip=*/1.f,

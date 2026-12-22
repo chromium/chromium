@@ -54,11 +54,10 @@ class CONTENT_EXPORT BackForwardTransitionAnimationManagerAndroid
 
   // JNI adapters validate and convert Android input before calling the native
   // interface, which is also used by C++ callers.
-  void OnGestureStarted(JNIEnv* env,
-                        float progress,
+  void OnGestureStarted(float progress,
                         ui::BackGestureEventSwipeEdge edge,
                         bool forward);
-  void OnGestureProgressed(JNIEnv* env, float progress);
+  void OnGestureProgressed(float progress);
 
   // `BackForwardTransitionAnimationManager`:
   void OnGestureStarted(const ui::BackGestureEvent& gesture,

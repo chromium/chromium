@@ -3269,7 +3269,6 @@ IN_PROC_BROWSER_TEST_F(BackForwardTransitionAnimationManagerBrowserTest,
   ASSERT_TRUE(back_nav_to_red.WaitForNavigationFinished());
 
   web_contents()->GetWebContentsAndroid()->SetTopLevelNativeWindow(
-      /*env=*/nullptr,
       /*jwindow_android=*/nullptr);
   ASSERT_TRUE(destroyed.Wait());
   EXPECT_STATE_EQ(kAnimationAborted, destroyed.Get());

@@ -41,21 +41,21 @@ class CONTENT_EXPORT NavigationControllerAndroid {
   jni_zero::ScopedJavaLocalRef<JNavigationControllerImpl> CreateJavaObject(
       JNIEnv* env);
 
-  bool CanGoBack(JNIEnv* env);
-  bool CanGoForward(JNIEnv* env);
-  bool CanGoToOffset(JNIEnv* env, int32_t offset);
-  void GoBack(JNIEnv* env);
-  void GoForward(JNIEnv* env);
-  void GoToOffset(JNIEnv* env, int32_t offset);
-  bool IsInitialNavigation(JNIEnv* env);
-  void LoadIfNecessary(JNIEnv* env);
-  void ContinuePendingReload(JNIEnv* env);
-  void Reload(JNIEnv* env, bool check_for_repost);
-  void ReloadBypassingCache(JNIEnv* env, bool check_for_repost);
-  bool NeedsReload(JNIEnv* env);
-  void SetNeedsReload(JNIEnv* env);
-  void CancelPendingReload(JNIEnv* env);
-  void GoToNavigationIndex(JNIEnv* env, int32_t index);
+  bool CanGoBack();
+  bool CanGoForward();
+  bool CanGoToOffset(int32_t offset);
+  void GoBack();
+  void GoForward();
+  void GoToOffset(int32_t offset);
+  bool IsInitialNavigation();
+  void LoadIfNecessary();
+  void ContinuePendingReload();
+  void Reload(bool check_for_repost);
+  void ReloadBypassingCache(bool check_for_repost);
+  bool NeedsReload();
+  void SetNeedsReload();
+  void CancelPendingReload();
+  void GoToNavigationIndex(int32_t index);
   jni_zero::ScopedJavaLocalRef<JNavigationResult> LoadUrl(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> url,
@@ -82,10 +82,9 @@ class CONTENT_EXPORT NavigationControllerAndroid {
       bool is_pdf,
       bool remove_extra_headers_on_cross_origin_redirect,
       jni_zero::JavaRef<jstring> internal_scroll_to_text_fragment);
-  void ClearSslPreferences(JNIEnv* env);
-  bool GetUseDesktopUserAgent(JNIEnv* env);
-  void SetUseDesktopUserAgent(JNIEnv* env,
-                              bool state,
+  void ClearSslPreferences();
+  bool GetUseDesktopUserAgent();
+  void SetUseDesktopUserAgent(bool state,
                               bool reload_on_state_change,
                               bool skip_on_initial_navigation);
   jni_zero::ScopedJavaLocalRef<JNavigationEntry> GetEntryAtIndex(JNIEnv* env,
@@ -98,11 +97,11 @@ class CONTENT_EXPORT NavigationControllerAndroid {
       jni_zero::JavaRef<JNavigationHistory> history,
       bool is_forward,
       int32_t max_entries);
-  void ClearHistory(JNIEnv* env);
-  int GetLastCommittedEntryIndex(JNIEnv* env);
-  bool CanViewSource(JNIEnv* env);
-  bool RemoveEntryAtIndex(JNIEnv* env, int32_t index);
-  void PruneForwardEntries(JNIEnv* env);
+  void ClearHistory();
+  int GetLastCommittedEntryIndex();
+  bool CanViewSource();
+  bool RemoveEntryAtIndex(int32_t index);
+  void PruneForwardEntries();
   jni_zero::ScopedJavaLocalRef<jstring> GetEntryExtraData(
       JNIEnv* env,
       int32_t index,
@@ -111,8 +110,7 @@ class CONTENT_EXPORT NavigationControllerAndroid {
                          int32_t index,
                          jni_zero::JavaRef<jstring> jkey,
                          jni_zero::JavaRef<jstring> jvalue);
-  void CopyStateFrom(JNIEnv* env,
-                     int64_t source_navigation_controller_ptr,
+  void CopyStateFrom(int64_t source_navigation_controller_ptr,
                      bool needs_reload);
 
  private:

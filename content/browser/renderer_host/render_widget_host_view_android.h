@@ -470,20 +470,18 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   bool HasActiveUnboundedSurface() const override;
 
   // Methods called from Java
-  bool IsReady(JNIEnv* env);
+  bool IsReady();
 
-  void DismissTextHandles(JNIEnv* env);
-
-  void SetIsGestureNavigationMode(JNIEnv* env, bool is_gesture_navigation_mode);
+  void SetIsGestureNavigationMode(bool is_gesture_navigation_mode);
 
   // Returns an int equivalent to an Optional<SKColor>, with a value of 0
   // indicating SKTransparent for not set.
   int32_t GetBackgroundColor(JNIEnv* env);
 
-  void ShowContextMenuAtTouchHandle(JNIEnv* env, int32_t x, int32_t y);
+  void ShowContextMenuAtTouchHandle(int32_t x, int32_t y);
 
   // Notifies that the Visual Viewport's inset bottom has changed.
-  void OnViewportInsetBottomChanged(JNIEnv* env);
+  void OnViewportInsetBottomChanged();
 
   void WriteContentBitmapToDiskAsync(
       JNIEnv* env,
@@ -493,7 +491,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
       jni_zero::JavaRef<JCallback<jstring>> jcallback);
 
   // Notifies that the parent activity has moved into the foreground.
-  void OnResume(JNIEnv* env);
+  void OnResume();
 
   ui::DelegatedFrameHostAndroid* delegated_frame_host_for_testing() {
     return delegated_frame_host_.get();

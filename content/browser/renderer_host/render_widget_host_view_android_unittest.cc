@@ -464,20 +464,18 @@ TEST_F(RenderWidgetHostViewAndroidTest, InsetVisualViewport) {
   test_view_android_delegate.SetupTestDelegate(rwhva->GetNativeView());
   EXPECT_EQ(0, rwhva->GetNativeView()->GetViewportInsetBottom());
 
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
   // Now inset the bottom and make sure the surface changes, and the inset is
   // known to our ViewAndroid.
   test_view_android_delegate.InsetViewportBottom(100);
   EXPECT_EQ(100, rwhva->GetNativeView()->GetViewportInsetBottom());
-  rwhva->OnViewportInsetBottomChanged(env);
+  rwhva->OnViewportInsetBottomChanged();
   viz::LocalSurfaceId inset_surface = rwhva->GetLocalSurfaceId();
   EXPECT_TRUE(inset_surface.IsNewerThan(original_local_surface_id));
 
   // Reset the bottom; should go back to the original inset and have a new
   // surface.
   test_view_android_delegate.InsetViewportBottom(0);
-  rwhva->OnViewportInsetBottomChanged(env);
+  rwhva->OnViewportInsetBottomChanged();
   EXPECT_EQ(0, rwhva->GetNativeView()->GetViewportInsetBottom());
   EXPECT_TRUE(rwhva->GetLocalSurfaceId().IsNewerThan(inset_surface));
 }
@@ -611,10 +609,9 @@ TEST_F(RenderWidgetHostViewAndroidTest,
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto touch_down = ui::MotionEventAndroidFactory::CreateFromJava(
       env, obj,
       /*pix_to_dip=*/1.f,
@@ -660,11 +657,10 @@ TEST_F(RenderWidgetHostViewAndroidTest, ResetGestureDetectionGeneratesCancel) {
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/time_ns / 1000000, /*eventTime=*/0, /*action=*/0,
-          /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/time_ns / 1000000, /*eventTime=*/0, /*action=*/0,
+      /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto touch_down = ui::MotionEventAndroidFactory::CreateFromJava(
       env, obj,
       /*pix_to_dip=*/1.f,
@@ -748,10 +744,9 @@ TEST_F(RenderWidgetHostViewAndroidTest, StopFlingingOnViz) {
   auto time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
   auto action = ui::MotionEvent::Action::DOWN;
 
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj1 =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj1 = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto touch_down1 = ui::MotionEventAndroidFactory::CreateFromJava(
       env, obj1,
       /*pix_to_dip=*/1.f,
@@ -777,10 +772,9 @@ TEST_F(RenderWidgetHostViewAndroidTest, StopFlingingOnViz) {
 
   time_ns = (ui::EventTimeForNow() - base::TimeTicks()).InNanoseconds();
 
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj2 =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj2 = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto touch_down2 = ui::MotionEventAndroidFactory::CreateFromJava(
       env, obj2,
       /*pix_to_dip=*/1.f,

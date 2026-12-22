@@ -63,7 +63,7 @@ void ViewStructureBuilder_setViewStructureNodeHtmlMetadata(
     JNIEnv* env,
     jni_zero::JavaRef<JViewStructureBuilder> obj,
     jni_zero::JavaRef<JViewStructure> node,
-    jni_zero::JavaRef<jobjectArray> metadata_strings);
+    jni_zero::JavaRef<JArray<jstring>> metadata_strings);
 
 void ViewStructureBuilder_commitViewStructureNode(
     JNIEnv* env,
