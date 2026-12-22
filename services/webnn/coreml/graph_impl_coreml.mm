@@ -47,6 +47,10 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 @interface WebNNMLFeatureProvider : NSObject <MLFeatureProvider>
+- (instancetype)initWithFeatures:(NSSet<NSString*>*)feature_names
+                   featureValues:(NSDictionary*)feature_values
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (MLFeatureValue*)featureValueForName:(NSString*)featureName;
 @property(readonly, nonatomic) NSSet<NSString*>* featureNames;
 @property(readonly, nonatomic) NSDictionary* featureValues;

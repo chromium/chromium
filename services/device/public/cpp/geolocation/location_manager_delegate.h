@@ -23,7 +23,9 @@ class SystemGeolocationSourceApple;
 }
 
 - (instancetype)initWithManager:
-    (base::WeakPtr<device::SystemGeolocationSourceApple>)manager;
+    (base::WeakPtr<device::SystemGeolocationSourceApple>)manager
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // CLLocationManagerDelegate.
 - (void)locationManager:(CLLocationManager*)manager
