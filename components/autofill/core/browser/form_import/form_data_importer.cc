@@ -7,6 +7,7 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -176,28 +177,45 @@ void FormDataImporter::ImportAndProcessFormData(
               !autofill_ai_prompt_potentially_shown,
           ukm_source_id);
 
-  // Trigger the Wallet reminder notice (Payments > Autofill AI). Autofill AI
-  // prompts suppress a `kChromeDownstream` notice, and Autofill AI notices are
-  // only shown when `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled
-  // and no higher-priority prompt or Payments notice applies.
+  // When `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled, trigger
+  // the lowest-priority Wallet reminder notice (Payments > Autofill AI) only if
+  // no higher-priority save/update/migrate prompt was initiated for this
+  // submission.
+  using ShowResult = autofill_metrics::WalletReminderNoticeShowResult;
+  const auto get_wallet_reminder_notice_suppression_reason =
+      [&]() -> std::optional<ShowResult> {
+    if (iban_prompt_potentially_shown) {
+      return ShowResult::kNotShownDueToIbanSave;
+    }
+    if (autofill_ai_prompt_potentially_shown) {
+      return ShowResult::kNotShownDueToAutofillAi;
+    }
+    if (address_prompt_shown) {
+      return ShowResult::kNotShownDueToAddressSave;
+    }
+    return std::nullopt;
+  };
+
   if (credit_card_outcome ==
       CreditCardImportOutcome::kWalletReminderNoticeEligible) {
-    if (autofill_ai_prompt_potentially_shown) {
-      // `autofill_ai_prompt_potentially_shown` can only be true when
-      // `prioritize_payments_over_autofill_ai` is true.
-      autofill_metrics::LogWalletReminderNoticeShowResult(
-          autofill_metrics::WalletReminderNoticeShowResult::
-              kNotShownDueToAutofillAi,
-          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream);
-    } else {
-      GetPaymentsFormDataImporter().ShowWalletReminderNotice();
+    if (prioritize_payments_over_autofill_ai) {
+      if (std::optional<ShowResult> suppression_reason =
+              get_wallet_reminder_notice_suppression_reason()) {
+        autofill_metrics::LogWalletReminderNoticeShowResult(
+            *suppression_reason,
+            payments::WalletReminderNoticeManager::FlowType::kChromeDownstream);
+        return;
+      }
     }
-  } else if (prioritize_payments_over_autofill_ai && ai_manager &&
-             !payments_prompt_potentially_shown &&
-             !iban_prompt_potentially_shown &&
-             !autofill_ai_prompt_potentially_shown && !address_prompt_shown) {
-    // Only show a Wallet reminder if no other save or update prompts have
-    // triggered (and no Payments Wallet reminder was eligible).
+    GetPaymentsFormDataImporter().ShowWalletReminderNotice();
+    return;
+  }
+
+  // Only show an Autofill AI Wallet reminder if no higher-priority save/update
+  // prompt was shown and no Payments Wallet reminder was eligible.
+  if (prioritize_payments_over_autofill_ai && ai_manager &&
+      !payments_prompt_potentially_shown &&
+      !get_wallet_reminder_notice_suppression_reason()) {
     ai_manager->MaybeShowWalletReminderNotice(submitted_form);
   }
 }

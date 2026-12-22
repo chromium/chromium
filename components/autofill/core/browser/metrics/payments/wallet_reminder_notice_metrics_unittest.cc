@@ -91,6 +91,8 @@ TEST_P(WalletReminderNoticeShowResultMetricsTest,
       WalletReminderNoticeShowResult::kNotShownDueToCardOrCvcSave,
       WalletReminderNoticeShowResult::kNotShownDueToCardholderNameUpdate,
       WalletReminderNoticeShowResult::kNotShownDueToAutofillAi,
+      WalletReminderNoticeShowResult::kNotShownDueToIbanSave,
+      WalletReminderNoticeShowResult::kNotShownDueToAddressSave,
   });
   static_assert(kAllResults.size() ==
                 static_cast<size_t>(WalletReminderNoticeShowResult::kMaxValue) +

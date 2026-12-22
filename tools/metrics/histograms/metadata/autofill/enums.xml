@@ -4854,6 +4854,8 @@ Called by update_autofill_enums.py.-->
   <int value="6" label="Not shown: preempted by card or CVC save"/>
   <int value="7" label="Not shown: preempted by cardholder name update"/>
   <int value="8" label="Not shown: preempted by Autofill AI"/>
+  <int value="9" label="Not shown: preempted by IBAN save"/>
+  <int value="10" label="Not shown: preempted by address save"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/autofill/core/browser/metrics/payments/wallet_reminder_notice_metrics.h:WalletReminderNoticeShowResult) -->

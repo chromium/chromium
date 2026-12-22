@@ -698,15 +698,37 @@ TEST_F(
           /*payment_methods_autofill_enabled=*/true, ukm_source_id());
 }
 
-#if !BUILDFLAG(IS_IOS)
-// Tests that submitting a new IBAN alongside an eligible masked server card
-// triggers the `kChromeDownstream` Wallet reminder notice even when an IBAN
-// save prompt is offered.
-TEST_F(FormDataImporterTest,
-       ImportAndProcessFormData_IbanPrompt_ShowsWalletReminderNotice) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEnableWalletReminderNotice);
+class FormDataImporterWalletReminderNoticeTest
+    : public FormDataImporterTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  FormDataImporterWalletReminderNoticeTest() {
+    feature_list_.InitWithFeatureStates({
+        {features::kAutofillEnableWalletReminderNotice, true},
+        {features::kAutofillPrioritizePaymentsSaveOverAutofillAi,
+         prioritize_payments_over_autofill_ai()},
+    });
+  }
 
+  bool prioritize_payments_over_autofill_ai() const { return GetParam(); }
+
+ private:
+  base::test::ScopedFeatureList feature_list_;
+};
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         FormDataImporterWalletReminderNoticeTest,
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "PrioritizePayments" : "Default";
+                         });
+#if !BUILDFLAG(IS_IOS)
+// Tests that an IBAN save prompt suppresses a deferred `kChromeDownstream`
+// Wallet reminder notice (and logs `kNotShownDueToIbanSave`) when
+// `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled, while preserving
+// legacy showing behavior when the flag is disabled.
+TEST_P(FormDataImporterWalletReminderNoticeTest,
+       ImportAndProcessFormData_IbanPrompt_WalletReminderNotice) {
   // Add a matching masked server card so the submitted card qualifies for a
   // `kChromeDownstream` Wallet reminder notice.
   CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
@@ -721,30 +743,49 @@ TEST_F(FormDataImporterTest,
       ConstructFormStructureFromFormData(form);
 
   // Decline credit card save so the notice is not suppressed by a card save
-  // prompt.
+  // prompt, isolating IBAN-prompt handling.
   EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
       .WillOnce(Return(false));
-  EXPECT_CALL(
-      wallet_reminder_notice_manager(),
-      ShowWalletReminderNotice(
-          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream));
+  if (prioritize_payments_over_autofill_ai()) {
+    EXPECT_CALL(autofill_ai_manager(),
+                OnFormSubmitted(_, _, /*allow_prompt=*/false))
+        .WillOnce(Return(false));
+    EXPECT_CALL(wallet_reminder_notice_manager(), ShowWalletReminderNotice)
+        .Times(0);
+    EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+  } else {
+    EXPECT_CALL(autofill_ai_manager(), OnFormSubmitted).Times(0);
+    EXPECT_CALL(wallet_reminder_notice_manager(),
+                ShowWalletReminderNotice(payments::WalletReminderNoticeManager::
+                                             FlowType::kChromeDownstream));
+  }
 
+  base::HistogramTester histogram_tester;
   test_api(form_data_importer())
       .ImportAndProcessFormData(
           *form_structure, /*profile_autofill_enabled=*/true,
           /*payment_methods_autofill_enabled=*/true, ukm_source_id());
   EXPECT_TRUE(payments_client().ConfirmSaveIbanLocallyWasCalled());
+
+  if (prioritize_payments_over_autofill_ai()) {
+    histogram_tester.ExpectUniqueSample(
+        "Autofill.WalletReminderNotice.ShowResult.ChromeDownstream",
+        autofill_metrics::WalletReminderNoticeShowResult::
+            kNotShownDueToIbanSave,
+        1);
+  } else {
+    histogram_tester.ExpectTotalCount(
+        "Autofill.WalletReminderNotice.ShowResult.ChromeDownstream", 0);
+  }
 }
 #endif  // !BUILDFLAG(IS_IOS)
 
-// Tests that submitting a new address alongside an eligible masked server card
-// triggers the `kChromeDownstream` Wallet reminder notice even when an address
-// save prompt is offered.
-TEST_F(FormDataImporterTest,
-       ImportAndProcessFormData_AddressPrompt_ShowsWalletReminderNotice) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEnableWalletReminderNotice);
-
+// Tests that an address save prompt suppresses a deferred `kChromeDownstream`
+// Wallet reminder notice (and logs `kNotShownDueToAddressSave`) when
+// `kAutofillPrioritizePaymentsSaveOverAutofillAi` is enabled, while preserving
+// legacy showing behavior when the flag is disabled.
+TEST_P(FormDataImporterWalletReminderNoticeTest,
+       ImportAndProcessFormData_AddressPrompt_WalletReminderNotice) {
   // Add a matching masked server card so the submitted card qualifies for a
   // `kChromeDownstream` Wallet reminder notice.
   CreditCard masked_card(CreditCard::RecordType::kMaskedServerCard, "server");
@@ -759,30 +800,49 @@ TEST_F(FormDataImporterTest,
   std::unique_ptr<FormStructure> form_structure =
       ConstructFormStructureFromFormData(form);
 
-  // Decline credit card save so the notice is not suppressed by a card save
-  // prompt.
+  // Decline credit card save (and Autofill AI when the flag is enabled) so the
+  // notice is not suppressed by earlier prompts, isolating address handling.
   EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
       .WillOnce(Return(false));
-  EXPECT_CALL(
-      wallet_reminder_notice_manager(),
-      ShowWalletReminderNotice(
-          payments::WalletReminderNoticeManager::FlowType::kChromeDownstream));
+  if (prioritize_payments_over_autofill_ai()) {
+    EXPECT_CALL(autofill_ai_manager(),
+                OnFormSubmitted(_, _, /*allow_prompt=*/true))
+        .WillOnce(Return(false));
+    EXPECT_CALL(wallet_reminder_notice_manager(), ShowWalletReminderNotice)
+        .Times(0);
+    EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+  } else {
+    EXPECT_CALL(autofill_ai_manager(), OnFormSubmitted).Times(0);
+    EXPECT_CALL(wallet_reminder_notice_manager(),
+                ShowWalletReminderNotice(payments::WalletReminderNoticeManager::
+                                             FlowType::kChromeDownstream));
+  }
 
+  base::HistogramTester histogram_tester;
   test_api(form_data_importer())
       .ImportAndProcessFormData(
           *form_structure, /*profile_autofill_enabled=*/true,
           /*payment_methods_autofill_enabled=*/true, ukm_source_id());
   EXPECT_EQ(address_data_manager().GetProfiles().size(), 1u);
+
+  if (prioritize_payments_over_autofill_ai()) {
+    histogram_tester.ExpectUniqueSample(
+        "Autofill.WalletReminderNotice.ShowResult.ChromeDownstream",
+        autofill_metrics::WalletReminderNoticeShowResult::
+            kNotShownDueToAddressSave,
+        1);
+  } else {
+    histogram_tester.ExpectTotalCount(
+        "Autofill.WalletReminderNotice.ShowResult.ChromeDownstream", 0);
+  }
 }
 
 // Tests that submitting a duplicate (already-saved) address profile alongside
 // an eligible masked server card triggers the `kChromeDownstream` Wallet
-// reminder notice.
-TEST_F(FormDataImporterTest,
+// reminder notice regardless of `kAutofillPrioritizePaymentsSaveOverAutofillAi`
+// because the duplicate address does not trigger a user prompt.
+TEST_P(FormDataImporterWalletReminderNoticeTest,
        ImportAndProcessFormData_DuplicateAddress_ShowsWalletReminderNotice) {
-  base::test::ScopedFeatureList feature_list(
-      features::kAutofillEnableWalletReminderNotice);
-
   // Save the address first via the normal import path so re-submitting the
   // same address below is a duplicate import (`requires_user_prompt() ==
   // false`) rather than a migration or update prompt.
@@ -807,10 +867,16 @@ TEST_F(FormDataImporterTest,
   std::unique_ptr<FormStructure> form_structure =
       ConstructFormStructureFromFormData(form);
 
-  // Decline credit card save; since the duplicate address also triggers no
-  // prompt, the Wallet reminder notice must be shown.
+  // Decline credit card save (and Autofill AI when enabled); since the
+  // duplicate address triggers no prompt, the Wallet reminder notice is shown.
   EXPECT_CALL(credit_card_save_manager(), ProceedWithSavingIfApplicable)
       .WillOnce(Return(false));
+  if (prioritize_payments_over_autofill_ai()) {
+    EXPECT_CALL(autofill_ai_manager(),
+                OnFormSubmitted(_, _, /*allow_prompt=*/true))
+        .WillOnce(Return(false));
+    EXPECT_CALL(autofill_ai_manager(), MaybeShowWalletReminderNotice).Times(0);
+  }
   EXPECT_CALL(
       wallet_reminder_notice_manager(),
       ShowWalletReminderNotice(

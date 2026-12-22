@@ -54,7 +54,11 @@ enum class WalletReminderNoticeShowResult {
   kNotShownDueToCardholderNameUpdate = 7,
   // Not shown due to Autofill AI save/update/migration prompt.
   kNotShownDueToAutofillAi = 8,
-  kMaxValue = kNotShownDueToAutofillAi,
+  // Not shown due to IBAN save.
+  kNotShownDueToIbanSave = 9,
+  // Not shown due to address save/update/migration prompt.
+  kNotShownDueToAddressSave = 10,
+  kMaxValue = kNotShownDueToAddressSave,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/autofill/enums.xml:AutofillWalletReminderNoticeShowResult)
 
