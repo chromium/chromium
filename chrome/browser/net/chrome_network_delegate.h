@@ -6,6 +6,17 @@
 #define CHROME_BROWSER_NET_CHROME_NETWORK_DELEGATE_H_
 
 #include "base/files/file_path.h"
+#include "build/build_config.h"
+
+#if BUILDFLAG(IS_CHROMEOS)
+#include "base/feature_list.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
+
+#if BUILDFLAG(IS_CHROMEOS)
+// Kill switch for restricting ChromeOS `/media` file URL access to
+// `/media/removable` plus per-profile `ProfileMountRegistry` entries.
+BASE_DECLARE_FEATURE(kScopeChromeOSMediaFileUrlAllowlist);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 // TODO(jam): rename this class.
 class ChromeNetworkDelegate {

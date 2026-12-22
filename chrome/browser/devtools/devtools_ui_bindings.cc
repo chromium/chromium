@@ -1458,8 +1458,7 @@ void DevToolsUIBindings::LoadNetworkResource(DispatchCallback callback,
 
     mojo::PendingRemote<network::mojom::URLLoaderFactory> pending_remote =
         content::CreateFileURLLoaderFactory(
-            base::FilePath() /* profile_path */,
-            nullptr /* shared_cors_origin_access_list */);
+            profile_->GetPath(), nullptr /* shared_cors_origin_access_list */);
     url_loader_factory = network::SharedURLLoaderFactory::Create(
         std::make_unique<network::WrapperPendingSharedURLLoaderFactory>(
             std::move(pending_remote)));

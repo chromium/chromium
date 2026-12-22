@@ -11,11 +11,15 @@
 #include "testing/gtest/include/gtest/gtest.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/system/sys_info.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/scoped_running_on_chromeos.h"
 #include "base/time/time.h"
 #include "chrome/common/chrome_paths.h"
-#endif
+#include "chromeos/ash/components/file_manager/profile_mount_registry.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/base_paths_android.h"
@@ -57,7 +61,8 @@ TEST(ChromeNetworkDelegateStaticTest, IsAccessAllowed) {
   EXPECT_TRUE(
       IsAccessAllowed("/home/chronos/user/google-assistant-library/log", ""));
   EXPECT_TRUE(IsAccessAllowed("/home/chronos/user/log", ""));
-  EXPECT_TRUE(IsAccessAllowed("/media", ""));
+  EXPECT_TRUE(IsAccessAllowed("/media/removable", ""));
+  EXPECT_TRUE(IsAccessAllowed("/media/removable/usb/file.txt", ""));
   EXPECT_TRUE(IsAccessAllowed("/opt/oem", ""));
   EXPECT_TRUE(IsAccessAllowed("/usr/share/chromeos-assets", ""));
   EXPECT_TRUE(IsAccessAllowed(temp_dir.AsUTF8Unsafe(), ""));
@@ -77,6 +82,57 @@ TEST(ChromeNetworkDelegateStaticTest, IsAccessAllowed) {
   EXPECT_FALSE(
       IsAccessAllowed("/home/chronos/user/lacros/subdir/lacros.log", ""));
   EXPECT_FALSE(IsAccessAllowed("/home/chronos/user/lacros/lacros.log", ""));
+
+  // Top-level `/media`, `/media/fuse`, and `/media/archive` are not allowed.
+  static constexpr char kPrimaryProfile[] = "/home/chronos/u-primary";
+  static constexpr char kSecondaryProfile[] = "/home/chronos/u-secondary";
+  EXPECT_FALSE(IsAccessAllowed("/media", ""));
+  EXPECT_FALSE(IsAccessAllowed("/media", kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/fuse", kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/fuse/", kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/archive", kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/archive/", kPrimaryProfile));
+
+  // Per-profile `/media/fuse` and `/media/archive` mounts are scoped to their
+  // owning profile.
+  auto& registry = file_manager::ProfileMountRegistry::GetInstance();
+  base::ScopedClosureRunner cleanup_mounts(base::BindOnce([]() {
+    auto& reg = file_manager::ProfileMountRegistry::GetInstance();
+    reg.ClearAllowedMountPaths(base::FilePath(kPrimaryProfile));
+    reg.ClearAllowedMountPaths(base::FilePath(kSecondaryProfile));
+  }));
+  registry.SetAllowedMountPaths(base::FilePath(kPrimaryProfile),
+                                {base::FilePath("/media/fuse/drivefs-primary"),
+                                 base::FilePath("/media/archive/primary.zip"),
+                                 base::FilePath("/media/fuse")});
+  registry.SetAllowedMountPaths(
+      base::FilePath(kSecondaryProfile),
+      {base::FilePath("/media/fuse/drivefs-secondary")});
+
+  EXPECT_TRUE(IsAccessAllowed("/media/fuse/drivefs-primary/root/a.txt",
+                              kPrimaryProfile));
+  EXPECT_TRUE(
+      IsAccessAllowed("/media/archive/primary.zip/a.txt", kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/fuse", kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/fuse/drivefs-secondary/root/b.txt",
+                               kPrimaryProfile));
+  EXPECT_FALSE(
+      IsAccessAllowed("/media/fuse/drivefs-primary/../drivefs-secondary/b.txt",
+                      kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed(
+      "/media/removable/../fuse/drivefs-primary/root/a.txt", kPrimaryProfile));
+
+  EXPECT_TRUE(IsAccessAllowed("/media/fuse/drivefs-secondary/root/b.txt",
+                              kSecondaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/fuse/drivefs-primary/root/a.txt",
+                               kSecondaryProfile));
+  EXPECT_FALSE(
+      IsAccessAllowed("/media/archive/primary.zip/a.txt", kSecondaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/fuse/drivefs-primary/root/a.txt", ""));
+
+  registry.ClearAllowedMountPaths(base::FilePath(kPrimaryProfile));
+  EXPECT_FALSE(IsAccessAllowed("/media/fuse/drivefs-primary/root/a.txt",
+                               kPrimaryProfile));
 
   // If profile path is given, the following additional paths are allowed.
   EXPECT_TRUE(IsAccessAllowed("/profile/MyFiles/Downloads", "/profile"));
@@ -128,3 +184,20 @@ TEST(ChromeNetworkDelegateStaticTest, IsAccessAllowed) {
   EXPECT_FALSE(IsAccessAllowed(external_storage_path.AsUTF8Unsafe(), ""));
 #endif
 }
+
+#if BUILDFLAG(IS_CHROMEOS)
+TEST(ChromeNetworkDelegateStaticTest, MediaAllowlistKillSwitch) {
+  static constexpr char kPrimaryProfile[] = "/home/chronos/u-primary";
+  static constexpr char kSecondaryProfile[] = "/home/chronos/u-secondary";
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(kScopeChromeOSMediaFileUrlAllowlist);
+
+  // Disabling the kill switch restores the broad `/media` allowlist entry.
+  for (const char* profile : {"", kPrimaryProfile, kSecondaryProfile}) {
+    EXPECT_TRUE(IsAccessAllowed("/media", profile));
+    EXPECT_TRUE(
+        IsAccessAllowed("/media/fuse/drivefs-primary/root/a.txt", profile));
+    EXPECT_TRUE(IsAccessAllowed("/media/archive/primary.zip/a.txt", profile));
+  }
+}
+#endif  // BUILDFLAG(IS_CHROMEOS)

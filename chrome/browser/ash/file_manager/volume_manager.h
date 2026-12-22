@@ -392,6 +392,11 @@ class VolumeManager
   std::optional<policy::DeviceId> GetDeviceIdFromDevicePath(
       std::string_view device_path);
 
+  // Publishes this profile's mounted `/media/fuse` and `/media/archive` paths
+  // to `ProfileMountRegistry` for `file://` URL access checks. Call after every
+  // `mounted_volumes_` mutation.
+  void UpdateAllowedMountPaths();
+
   static int counter_;
   const int id_ = ++counter_;  // Only used in log traces
 

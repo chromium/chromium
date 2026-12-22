@@ -11,14 +11,21 @@
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ash/constants/ambient_time_of_day_constants.h"
+#include "base/feature_list.h"
 #include "base/system/sys_info.h"
 #include "chrome/common/chrome_paths.h"
-#endif
+#include "chromeos/ash/components/file_manager/profile_mount_registry.h"
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/android_info.h"
 #include "base/android/path_utils.h"
 #endif
+
+#if BUILDFLAG(IS_CHROMEOS)
+BASE_FEATURE(kScopeChromeOSMediaFileUrlAllowlist,
+             base::FEATURE_ENABLED_BY_DEFAULT);
+#endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
 
@@ -40,9 +47,13 @@ bool IsPathOnAllowlist(const base::FilePath& path,
 #endif
 
 #if BUILDFLAG(IS_CHROMEOS)
-// Returns true if access is allowed for |path| for a user with |profile_path).
+// Returns true if access is allowed for `path` for a user with `profile_path`.
 bool IsAccessAllowedChromeOS(const base::FilePath& path,
                              const base::FilePath& profile_path) {
+  if (path.ReferencesParent()) {
+    return false;
+  }
+
   // Allow access to DriveFS logs. These reside in
   // $PROFILE_PATH/GCache/v2/<opaque id>/Logs.
   base::FilePath path_within_gcache_v2;
@@ -54,23 +65,34 @@ bool IsAccessAllowedChromeOS(const base::FilePath& path,
     }
   }
 
+  const bool scope_media =
+      base::FeatureList::IsEnabled(kScopeChromeOSMediaFileUrlAllowlist);
+  // Allow access to `/media/fuse` and `/media/archive` mounts owned by
+  // `profile_path`.
+  if (scope_media &&
+      file_manager::ProfileMountRegistry::GetInstance().IsMountPathAllowed(
+          profile_path, path)) {
+    return true;
+  }
+
   // Use an allowlist to only allow access to files residing in the list of
   // directories below.
-  static const base::FilePath::CharType* const kLocalAccessAllowList[] = {
+  static constexpr const base::FilePath::CharType* kLocalAccessAllowList[] = {
       "/home/chronos/user/MyFiles",
       "/home/chronos/user/WebRTC Logs",
       "/home/chronos/user/google-assistant-library/log",
       "/home/chronos/user/log",
       "/home/chronos/user/crostini.icons",
-      "/media",
       "/opt/oem",
       "/run/arc/sdcard/write/emulated/0",
       "/usr/share/chromeos-assets",
       "/var/log",
   };
   std::vector<base::FilePath> allowlist;
-  for (const auto* allowlisted_path : kLocalAccessAllowList)
+  allowlist.emplace_back(scope_media ? "/media/removable" : "/media");
+  for (const auto* allowlisted_path : kLocalAccessAllowList) {
     allowlist.emplace_back(allowlisted_path);
+  }
 
   base::FilePath temp_dir;
   if (base::PathService::Get(base::DIR_TEMP, &temp_dir))

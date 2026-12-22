@@ -48,6 +48,7 @@
 #include "chromeos/ash/components/disks/disk.h"
 #include "chromeos/ash/components/disks/disk_mount_manager.h"
 #include "chromeos/ash/components/disks/fake_disk_mount_manager.h"
+#include "chromeos/ash/components/file_manager/profile_mount_registry.h"
 #include "chromeos/ash/experiences/arc/arc_prefs.h"
 #include "chromeos/ash/experiences/arc/session/arc_bridge_service.h"
 #include "chromeos/ash/experiences/arc/session/arc_service_manager.h"
@@ -1534,6 +1535,81 @@ TEST_F(VolumeManagerLocalUserFilesTest, DisableEnable) {
   SetLocalUserFilesPolicy(/*allowed=*/true);
   EXPECT_TRUE(ContainsDownloads());
   EXPECT_TRUE(ContainsPlayFiles());
+}
+
+TEST_F(VolumeManagerTest, RegistersAndClearsProfileMountPaths) {
+  const base::FilePath primary_path = profile()->GetPath();
+  const base::FilePath primary_drive("/media/fuse/drivefs-primary");
+  const base::FilePath secondary_drive("/media/fuse/drivefs-secondary");
+  const base::FilePath primary_archive("/media/archive/primary.zip");
+  const DiskMountManager::MountPoint primary_archive_mount{
+      primary_path.AppendASCII("MyFiles/primary.zip").value(),
+      primary_archive.value(), ash::MountType::kArchive};
+
+  auto& registry = ProfileMountRegistry::GetInstance();
+  base::FilePath secondary_path;
+
+  {
+    ProfileEnvironment secondary_profile(AddLoggedInUser(kSecondaryAccountId),
+                                         disk_mount_manager_.get());
+    secondary_path = secondary_profile.profile()->GetPath();
+
+    volume_manager()->AddVolumeForTesting(
+        primary_drive, VOLUME_TYPE_GOOGLE_DRIVE, ash::DeviceType::kUnknown,
+        /*read_only=*/false);
+    volume_manager()->OnMountEvent(DiskMountManager::MOUNTING,
+                                   ash::MountError::kSuccess,
+                                   primary_archive_mount);
+    // Deliver the same mount event to `secondary_profile` as `DiskMountManager`
+    // broadcasts to all observers, verifying its source filter keeps the
+    // archive out of `secondary_profile`'s registry entry.
+    secondary_profile.volume_manager()->OnMountEvent(DiskMountManager::MOUNTING,
+                                                     ash::MountError::kSuccess,
+                                                     primary_archive_mount);
+    secondary_profile.volume_manager()->AddVolumeForTesting(
+        secondary_drive, VOLUME_TYPE_GOOGLE_DRIVE, ash::DeviceType::kUnknown,
+        /*read_only=*/false);
+
+    EXPECT_TRUE(registry.IsMountPathAllowed(
+        primary_path, primary_drive.AppendASCII("root/doc.pdf")));
+    EXPECT_TRUE(registry.IsMountPathAllowed(
+        primary_path, primary_archive.AppendASCII("entry.txt")));
+    EXPECT_FALSE(registry.IsMountPathAllowed(
+        primary_path, secondary_drive.AppendASCII("root/doc.pdf")));
+
+    EXPECT_TRUE(registry.IsMountPathAllowed(
+        secondary_path, secondary_drive.AppendASCII("root/doc.pdf")));
+    EXPECT_FALSE(registry.IsMountPathAllowed(
+        secondary_path, primary_drive.AppendASCII("root/doc.pdf")));
+    EXPECT_FALSE(registry.IsMountPathAllowed(
+        secondary_path, primary_archive.AppendASCII("entry.txt")));
+    EXPECT_FALSE(registry.IsMountPathAllowed(primary_path,
+                                             base::FilePath("/media/fuse")));
+    EXPECT_FALSE(registry.IsMountPathAllowed(primary_path,
+                                             base::FilePath("/media/archive")));
+
+    volume_manager()->RemoveVolumeForTesting(
+        primary_drive, VOLUME_TYPE_GOOGLE_DRIVE, ash::DeviceType::kUnknown,
+        /*read_only=*/false);
+    EXPECT_FALSE(registry.IsMountPathAllowed(
+        primary_path, primary_drive.AppendASCII("root/doc.pdf")));
+    EXPECT_TRUE(registry.IsMountPathAllowed(
+        primary_path, primary_archive.AppendASCII("entry.txt")));
+  }
+
+  // `~ProfileEnvironment()` calls `Shutdown()` on `secondary_profile`'s
+  // `VolumeManager`, clearing its registered mount paths.
+  EXPECT_FALSE(registry.IsMountPathAllowed(
+      secondary_path, secondary_drive.AppendASCII("root/doc.pdf")));
+  EXPECT_TRUE(registry.IsMountPathAllowed(
+      primary_path, primary_archive.AppendASCII("entry.txt")));
+
+  // Unmounting the last managed volume erases `primary_path`'s registry entry.
+  volume_manager()->OnMountEvent(DiskMountManager::UNMOUNTING,
+                                 ash::MountError::kSuccess,
+                                 primary_archive_mount);
+  EXPECT_FALSE(registry.IsMountPathAllowed(
+      primary_path, primary_archive.AppendASCII("entry.txt")));
 }
 
 }  // namespace file_manager

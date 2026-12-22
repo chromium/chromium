@@ -11,6 +11,8 @@ component("file_manager") {
   deps = [ "//base" ]
 
   sources = [
+    "profile_mount_registry.cc",
+    "profile_mount_registry.h",
     "speedometer.cc",
     "speedometer.h",
   ]

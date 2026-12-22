@@ -262,6 +262,7 @@ source_set("impl") {
       "//chrome/browser/profiles:profile_manager",
       "//chrome/browser/ui/ash/network",
       "//chrome/browser/ui/ash/system_web_apps",
+      "//chromeos/ash/components/file_manager",
       "//chromeos/ash/components/network",
       "//chromeos/ash/components/settings",
       "//chromeos/components/kiosk",
@@ -496,6 +497,7 @@ source_set("unit_tests") {
     deps += [
       "//chrome/browser/ash/login/test:test_support",
       "//chrome/browser/prefs",
+      "//chromeos/ash/components/file_manager",
       "//chromeos/dbus/regmon",
       "//components/account_id:test_support",
       "//components/session_manager/test:test_support",

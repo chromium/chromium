@@ -43,6 +43,7 @@
 #include "chrome/browser/ash/smb_client/smb_service_factory.h"
 #include "chrome/browser/media_galleries/fileapi/mtp_device_map_service.h"
 #include "chromeos/ash/components/browser_context_helper/browser_context_types.h"
+#include "chromeos/ash/components/file_manager/profile_mount_registry.h"
 #include "chromeos/ash/components/policy/external_storage/device_id.h"
 #include "chromeos/ash/components/policy/external_storage/external_storage_policy_controller.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
@@ -406,6 +407,9 @@ void VolumeManager::Initialize() {
 
 void VolumeManager::Shutdown() {
   VLOG(1) << *this << "::Shutdown";
+
+  ProfileMountRegistry::GetInstance().ClearAllowedMountPaths(
+      profile_->GetPath());
 
   for (auto& observer : observers_) {
     observer.OnShutdownStart(this);
@@ -1582,6 +1586,7 @@ bool VolumeManager::DoMountEvent(std::unique_ptr<Volume> volume_ptr,
     }
 
     CHECK_EQ(&volume, it->get(), base::NotFatalUntil::M160);
+    UpdateAllowedMountPaths();
   }
 
   for (auto& observer : observers_) {
@@ -1601,6 +1606,7 @@ void VolumeManager::DoUnmountEvent(Volumes::const_iterator it,
   Volumes::node_type node_to_delete;
   if (error == ash::MountError::kSuccess) {
     node_to_delete = mounted_volumes_.extract(std::move(it));
+    UpdateAllowedMountPaths();
   }
 
   VLOG_IF(1, node_to_delete) << "Removed volume '" << volume.volume_id() << "'";
@@ -1804,6 +1810,22 @@ std::optional<policy::DeviceId> VolumeManager::GetDeviceIdFromDevicePath(
   const ash::disks::Disk* disk =
       disk_mount_manager_->FindDiskBySourcePath(device_path);
   return policy::DeviceId::FromDisk(disk);
+}
+
+void VolumeManager::UpdateAllowedMountPaths() {
+  // Guest sessions create separate `VolumeManager` instances for the original
+  // and off-the-record profiles that share `profile_->GetPath()`; both observe
+  // the same underlying services and shut down together at exit.
+  std::vector<base::FilePath> mount_paths;
+  mount_paths.reserve(mounted_volumes_.size());
+  for (const auto& volume : mounted_volumes_) {
+    if (volume->mount_condition() == ash::MountError::kSuccess &&
+        !volume->mount_path().empty()) {
+      mount_paths.push_back(volume->mount_path());
+    }
+  }
+  ProfileMountRegistry::GetInstance().SetAllowedMountPaths(profile_->GetPath(),
+                                                           mount_paths);
 }
 
 }  // namespace file_manager
