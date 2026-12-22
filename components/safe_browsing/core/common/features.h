@@ -217,8 +217,6 @@ extern const base::FeatureParam<bool>
 #if BUILDFLAG(IS_IOS)
 // Controls whether scam detection via the server-side model is enabled on iOS.
 BASE_DECLARE_FEATURE(kClientSideDetectionServerModelForScamDetectionIos);
-extern const base::FeatureParam<int>
-    kClientSideDetectionServerModelMaxScansPerDayIos;
 #endif
 
 // Controls whether screenshots are captured and sent to the server-side model

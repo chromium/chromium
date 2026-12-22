@@ -7,8 +7,6 @@
 #import <string_view>
 
 #import "base/functional/callback_helpers.h"
-#import "base/json/values_util.h"
-#import "base/strings/string_number_conversions.h"
 #import "base/test/gmock_callback_support.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/protobuf_matchers.h"
@@ -16,7 +14,6 @@
 #import "base/test/task_environment.h"
 #import "base/test/test_future.h"
 #import "base/time/time.h"
-#import "base/values.h"
 #import "components/optimization_guide/core/feature_registry/feature_keys.h"
 #import "components/optimization_guide/core/model_execution/optimization_guide_model_execution_error.h"
 #import "components/optimization_guide/core/model_execution/remote_model_executor.h"
@@ -93,9 +90,6 @@ class ClientSideDetectionIntelligentScanDelegateIOSTest
     feature_list_.InitWithFeaturesAndParameters(
         {{kClientSideDetectionImageEmbeddingMatch,
           {{"CsdImageEmbeddingMatchWithIntelligentScan", "true"}}},
-         {kClientSideDetectionServerModelForScamDetectionIos,
-          {{"MaxIntelligentScansPerDayIos",
-            base::NumberToString(kMaxScansPerDay)}}},
          {kClientSideDetectionScamDetectionRequestWithUrl, {}}},
         /*disabled_features=*/{kClientSideDetectionKillswitch});
   }
@@ -299,7 +293,7 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
   EXPECT_EQ(result.model_type, ModelType::kServerSide);
   EXPECT_EQ(result.no_info_reason,
             IntelligentScanInfo::NO_INFO_REASON_UNSPECIFIED);
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0);
 
   histogram_tester_.ExpectUniqueSample(
       "SBClientPhishing.ServerSideModelExecutionSuccess", true, 1);
@@ -419,7 +413,7 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
   EXPECT_EQ(result.model_type, ModelType::kServerSide);
   EXPECT_EQ(result.no_info_reason,
             IntelligentScanInfo::SERVER_SIDE_MODEL_OUTPUT_MISSING);
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0);
 
   histogram_tester_.ExpectUniqueSample(
       "SBClientPhishing.ServerSideModelExecutionSuccess", false, 1);
@@ -461,7 +455,7 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
   EXPECT_EQ(result.model_type, ModelType::kServerSide);
   EXPECT_EQ(result.no_info_reason,
             IntelligentScanInfo::SERVER_SIDE_MODEL_OUTPUT_MISSING);
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0);
 }
 
 // Tests that disabling Enhanced Protection cancels in-flight inquiries.
@@ -486,12 +480,12 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
       std::string(kTestRenderedText), std::string(kTestUrl), std::nullopt,
       future.GetCallback());
   ASSERT_TRUE(token.has_value());
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 1u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 1);
 
   // Disable Enhanced Protection.
   SetSafeBrowsingState(&pref_service_, SafeBrowsingState::STANDARD_PROTECTION);
 
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0);
 }
 
 // Tests StartIntelligentScan when the model is unavailable (e.g. after
@@ -526,7 +520,7 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
   ASSERT_TRUE(token.has_value());
 
   EXPECT_TRUE(delegate_->CancelIntelligentScan(*token));
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0);
 
   // Cancelling an unknown token returns false.
   EXPECT_FALSE(
@@ -556,11 +550,11 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
       std::string(kTestRenderedText), std::string(kTestUrl), std::nullopt,
       future.GetCallback());
   ASSERT_TRUE(token.has_value());
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 1u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 1);
   ASSERT_TRUE(saved_callback);
 
   EXPECT_TRUE(delegate_->CancelIntelligentScan(*token));
-  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0u);
+  EXPECT_EQ(delegate_->GetAliveInquiryCountForTesting(), 0);
 
   optimization_guide::proto::ScamDetectionResponse returned_response;
   returned_response.set_brand(kTestBrand);
@@ -682,19 +676,6 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
   EXPECT_TRUE(delegate_->IsAtIntelligentScanQuota());
   task_environment_.FastForwardBy(base::Days(2));
   EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
-}
-
-// Tests that `IsAtIntelligentScanQuota()` returns true immediately when the
-// configured daily scan limit is zero.
-TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
-       IsAtIntelligentScanQuota_ZeroLimit) {
-  base::test::ScopedFeatureList zero_limit_feature_list;
-  zero_limit_feature_list.InitAndEnableFeatureWithParameters(
-      kClientSideDetectionServerModelForScamDetectionIos,
-      {{"MaxIntelligentScansPerDayIos", "0"}});
-
-  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
-  EXPECT_TRUE(delegate_->IsAtIntelligentScanQuota());
 }
 
 // Tests that failed model executions still consume quota.
@@ -837,60 +818,6 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
   }
 }
 
-// Tests that RefundIntelligentScanQuota is a no-op when the server-side model
-// is disabled, leaving existing quota timestamps intact and emitting no
-// histograms.
-TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
-       RefundIntelligentScanQuota_NoOpWhenServerModelDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      kClientSideDetectionServerModelForScamDetectionIos);
-  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
-
-  // Seed an existing timestamp to verify the pref list is not modified when the
-  // server-side model is disabled.
-  base::ListValue timestamps;
-  timestamps.Append(base::TimeToValue(base::Time::Now()));
-  pref_service_.SetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps,
-                        std::move(timestamps));
-
-  delegate_->RefundIntelligentScanQuota();
-  EXPECT_EQ(
-      pref_service_.GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
-          .size(),
-      1u);
-  histogram_tester_.ExpectTotalCount(
-      "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown", 0);
-  histogram_tester_.ExpectTotalCount(
-      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota", 0);
-}
-
-// Tests that OnScamWarningShown is a no-op when the server-side model is
-// disabled, ensuring neither the warning-shown quota histogram nor a pref
-// mutation occurs.
-TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
-       OnScamWarningShown_NoOpWhenServerModelDisabled) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndDisableFeature(
-      kClientSideDetectionServerModelForScamDetectionIos);
-  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
-
-  base::ListValue timestamps;
-  timestamps.Append(base::TimeToValue(base::Time::Now()));
-  pref_service_.SetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps,
-                        std::move(timestamps));
-
-  delegate_->OnScamWarningShown();
-  EXPECT_EQ(
-      pref_service_.GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
-          .size(),
-      1u);
-  histogram_tester_.ExpectTotalCount(
-      "SBClientPhishing.ServerSideModelQuotaCountOnScamWarningShown", 0);
-  histogram_tester_.ExpectTotalCount(
-      "SBClientPhishing.ServerSideModelPrefEmptyWhenRemovingQuota", 0);
-}
-
 // Tests that the billing verdict does not show a warning when
 // kClientSideDetectionTrickToBill is disabled.
 TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
@@ -951,9 +878,6 @@ class ClientSideDetectionIntelligentScanDelegateIOSRolloutTest
     feature_list_.InitWithFeaturesAndParameters(
         {{kClientSideDetectionImageEmbeddingMatch,
           {{"CsdImageEmbeddingMatchWithIntelligentScan", "true"}}},
-         {kClientSideDetectionServerModelForScamDetectionIos,
-          {{"MaxIntelligentScansPerDayIos",
-            base::NumberToString(kMaxScansPerDay)}}},
          {kClientSideDetectionServerModelRolloutIos,
           {{"ModelVersion", "2000"}}},
          {kClientSideDetectionScamDetectionRequestWithUrl, {}}},
@@ -997,35 +921,6 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSRolloutTest,
   EXPECT_TRUE(result.execution_success);
   EXPECT_EQ(result.model_version, 2000);
   EXPECT_FALSE(result.scam_score.has_value());
-}
-
-class ClientSideDetectionIntelligentScanDelegateIOSServerModelDisabledTest
-    : public ClientSideDetectionIntelligentScanDelegateIOSTestBase {
- protected:
-  ClientSideDetectionIntelligentScanDelegateIOSServerModelDisabledTest() {
-    feature_list_.InitWithFeatures(
-        /*enabled_features=*/{},
-        /*disabled_features=*/{
-            kClientSideDetectionKillswitch,
-            kClientSideDetectionServerModelForScamDetectionIos});
-  }
-};
-
-// Tests delegate behavior when server model flag is disabled.
-TEST_F(ClientSideDetectionIntelligentScanDelegateIOSServerModelDisabledTest,
-       GetIntelligentScanModelType_ServerModelDisabled) {
-  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
-  EXPECT_EQ(delegate_->GetIntelligentScanModelType(
-                /*log_failed_eligibility_reason=*/false),
-            ModelType::kNotSupportedOnDevice);
-}
-
-// Tests that `IsAtIntelligentScanQuota()` returns false when the server model
-// feature is disabled.
-TEST_F(ClientSideDetectionIntelligentScanDelegateIOSServerModelDisabledTest,
-       IsAtIntelligentScanQuota_ServerModelDisabled) {
-  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
-  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
 }
 
 }  // namespace safe_browsing

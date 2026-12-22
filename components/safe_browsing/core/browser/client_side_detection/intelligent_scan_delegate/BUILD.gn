@@ -8,10 +8,11 @@ source_set("intelligent_scan_delegate") {
     "intelligent_scan_delegate.h",
   ]
 
+  public_deps = [ "//components/safe_browsing/core/common/proto:csd_proto" ]
+
   deps = [
     "//base",
     "//components/keyed_service/core",
-    "//components/safe_browsing/core/common/proto:csd_proto",
   ]
 }
 

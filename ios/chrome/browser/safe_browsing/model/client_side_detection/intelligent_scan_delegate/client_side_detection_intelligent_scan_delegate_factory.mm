@@ -45,6 +45,14 @@ ClientSideDetectionIntelligentScanDelegateFactory::BuildServiceInstanceFor(
     return nullptr;
   }
 
+  // Checked after `opt_guide` (which uses `kCreateWithProfile`, so the lookup
+  // above is cached) to avoid activating a future Finch trial on profiles that
+  // cannot execute the model.
+  if (!base::FeatureList::IsEnabled(
+          safe_browsing::kClientSideDetectionServerModelForScamDetectionIos)) {
+    return nullptr;
+  }
+
   PrefService* prefs = profile.GetPrefs();
   CHECK(prefs);
   return std::make_unique<

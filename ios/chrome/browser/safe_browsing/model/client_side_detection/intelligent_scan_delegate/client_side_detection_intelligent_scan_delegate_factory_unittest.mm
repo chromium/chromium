@@ -35,21 +35,45 @@ class ClientSideDetectionIntelligentScanDelegateFactoryTest
   std::unique_ptr<ProfileIOS> profile_;
 };
 
-// Tests that the factory creates an `IntelligentScanDelegate` when CSD is
-// enabled.
+// Tests that the factory creates an `IntelligentScanDelegate` when both CSD and
+// the server-side scam detection model are enabled.
 TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest, FeatureEnabled) {
-  scoped_feature_list_.InitAndEnableFeature(
-      safe_browsing::kClientSideDetectionEnabledIos);
+  scoped_feature_list_.InitWithFeatures(
+      /*enabled_features=*/
+      {safe_browsing::kClientSideDetectionEnabledIos,
+       safe_browsing::kClientSideDetectionServerModelForScamDetectionIos},
+      /*disabled_features=*/{});
 
   EXPECT_THAT(ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(
                   profile_.get()),
               testing::NotNull());
 }
 
-// Tests that the factory returns `nullptr` when CSD is disabled.
+// Tests that the factory returns `nullptr` when CSD is disabled, even if the
+// server-side scam detection model feature is enabled.
 TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest, FeatureDisabled) {
-  scoped_feature_list_.InitAndDisableFeature(
-      safe_browsing::kClientSideDetectionEnabledIos);
+  scoped_feature_list_.InitWithFeatures(
+      /*enabled_features=*/
+      {safe_browsing::kClientSideDetectionServerModelForScamDetectionIos},
+      /*disabled_features=*/{safe_browsing::kClientSideDetectionEnabledIos});
+
+  EXPECT_THAT(ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(
+                  profile_.get()),
+              testing::IsNull());
+}
+
+// Tests that the factory returns `nullptr` when the server-side scam detection
+// model is disabled, even if CSD is enabled.
+TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest,
+       ServerModelFeatureDisabled) {
+  scoped_feature_list_.InitWithFeatures(
+      /*enabled_features=*/{safe_browsing::kClientSideDetectionEnabledIos},
+      /*disabled_features=*/
+      {safe_browsing::kClientSideDetectionServerModelForScamDetectionIos});
+  // Confirm `OptimizationGuideService` is present so this tests the server-side
+  // model flag rather than returning early on a null `opt_guide`.
+  ASSERT_THAT(OptimizationGuideServiceFactory::GetForProfile(profile_.get()),
+              testing::NotNull());
 
   EXPECT_THAT(ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(
                   profile_.get()),
@@ -63,7 +87,9 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest,
   // Disabling `kOptimizationHints` prevents an `OptimizationGuideService`
   // instance from being created when the profile is built.
   scoped_feature_list_.InitWithFeatures(
-      /*enabled_features=*/{safe_browsing::kClientSideDetectionEnabledIos},
+      /*enabled_features=*/
+      {safe_browsing::kClientSideDetectionEnabledIos,
+       safe_browsing::kClientSideDetectionServerModelForScamDetectionIos},
       /*disabled_features=*/{optimization_guide::features::kOptimizationHints});
 
   TestProfileIOS::Builder builder;
@@ -84,8 +110,11 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest,
 // Tests that the factory returns `nullptr` for off-the-record profiles.
 TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest,
        OffTheRecordReturnsNull) {
-  scoped_feature_list_.InitAndEnableFeature(
-      safe_browsing::kClientSideDetectionEnabledIos);
+  scoped_feature_list_.InitWithFeatures(
+      /*enabled_features=*/
+      {safe_browsing::kClientSideDetectionEnabledIos,
+       safe_browsing::kClientSideDetectionServerModelForScamDetectionIos},
+      /*disabled_features=*/{});
 
   EXPECT_THAT(ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(
                   profile_->GetOffTheRecordProfile()),
@@ -95,8 +124,11 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest,
 // Tests that the factory returns the same service instance across calls.
 TEST_F(ClientSideDetectionIntelligentScanDelegateFactoryTest,
        ReturnsSameInstance) {
-  scoped_feature_list_.InitAndEnableFeature(
-      safe_browsing::kClientSideDetectionEnabledIos);
+  scoped_feature_list_.InitWithFeatures(
+      /*enabled_features=*/
+      {safe_browsing::kClientSideDetectionEnabledIos,
+       safe_browsing::kClientSideDetectionServerModelForScamDetectionIos},
+      /*disabled_features=*/{});
 
   safe_browsing::IntelligentScanDelegate* first_instance =
       ClientSideDetectionIntelligentScanDelegateFactory::GetForProfile(

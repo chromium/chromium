@@ -5548,11 +5548,10 @@ TEST_F(ClientSideDetectionHostIOSTest,
 TEST_F(ClientSideDetectionHostIOSTest,
        IntelligentScanAtQuotaSkipsPageContextAndScreenshotCapture) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{safe_browsing::kClientSideDetectionServerModelForScamDetectionIos,
-        {{"MaxIntelligentScansPerDayIos", "5"}}},
-       {safe_browsing::kClientSideDetectionServerModelMultimodal, {}}},
-      {safe_browsing::kClientSideDetectionKillswitch});
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{safe_browsing::
+                                kClientSideDetectionServerModelMultimodal},
+      /*disabled_features=*/{safe_browsing::kClientSideDetectionKillswitch});
   safe_browsing::SetSafeBrowsingState(
       profile_->GetPrefs(),
       safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION);
@@ -5640,10 +5639,8 @@ TEST_F(ClientSideDetectionHostIOSTest,
 TEST_F(ClientSideDetectionHostIOSTest,
        IntelligentScanConcurrentQuotaExhaustionEnforcesCap) {
   base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeaturesAndParameters(
-      {{safe_browsing::kClientSideDetectionServerModelForScamDetectionIos,
-        {{"MaxIntelligentScansPerDayIos", "5"}}}},
-      {safe_browsing::kClientSideDetectionKillswitch});
+  feature_list.InitAndDisableFeature(
+      safe_browsing::kClientSideDetectionKillswitch);
   safe_browsing::SetSafeBrowsingState(
       profile_->GetPrefs(),
       safe_browsing::SafeBrowsingState::ENHANCED_PROTECTION);
