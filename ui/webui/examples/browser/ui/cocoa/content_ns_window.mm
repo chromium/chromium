@@ -4,6 +4,8 @@
 
 #import "ui/webui/examples/browser/ui/cocoa/content_ns_window.h"
 
+#import <Cocoa/Cocoa.h>
+
 #include "base/memory/raw_ptr.h"
 #include "base/strings/sys_string_conversions.h"
 #include "content/public/browser/web_contents.h"
@@ -16,30 +18,31 @@
 - (void)onWillClose;
 @end
 
-@implementation NSWindowCloseObserver
-
-NSWindow* __strong _window;
-raw_ptr<webui_examples::ContentNSWindow> _content_ns_window;
+@implementation NSWindowCloseObserver {
+  raw_ptr<webui_examples::ContentNSWindow> _content_ns_window;
+}
 
 - (instancetype)initWithNSWindow:(NSWindow*)window
                  contentNSWindow:
                      (webui_examples::ContentNSWindow*)content_ns_window {
-  _window = window;
-  _content_ns_window = content_ns_window;
-  [[NSNotificationCenter defaultCenter]
-      addObserver:self
-         selector:@selector(onWillClose)
-             name:NSWindowWillCloseNotification
-           object:_window];
+  if ((self = [super init])) {
+    _content_ns_window = content_ns_window;
+    [[NSNotificationCenter defaultCenter]
+        addObserver:self
+           selector:@selector(onWillClose)
+               name:NSWindowWillCloseNotification
+             object:window];
+  }
   return self;
 }
 
+- (void)dealloc {
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+}
+
 - (void)onWillClose {
-  [[NSNotificationCenter defaultCenter]
-      removeObserver:self
-                name:NSWindowWillCloseNotification
-              object:_window];
-  _content_ns_window->OnWindowWillClose();
+  [[NSNotificationCenter defaultCenter] removeObserver:self];
+  _content_ns_window.ExtractAsDangling()->OnWindowWillClose();
 }
 
 @end
