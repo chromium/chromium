@@ -7,22 +7,25 @@
 #include <memory>
 #include <utility>
 
-#include "base/strings/utf_string_conversions.h"
+#include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/font_list.h"
-#include "ui/views/accessibility/view_accessibility.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/views/border.h"
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/combobox/combobox.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/examples/example_combobox_model.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/layout/fill_layout.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/layout/table_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 
@@ -118,72 +121,34 @@ TextExample::TextExample() = default;
 
 TextExample::~TextExample() = default;
 
-Checkbox* TextExample::AddCheckbox(View* parent, const char* name) {
-  return parent->AddChildView(std::make_unique<Checkbox>(
-      base::ASCIIToUTF16(name),
-      base::BindRepeating(&TextExample::UpdateStyle, base::Unretained(this))));
-}
-
-Combobox* TextExample::AddCombobox(View* parent,
-                                   std::u16string name,
-                                   base::span<const char* const> items,
-                                   void (TextExample::*combobox_callback)()) {
-  parent->AddChildView(std::make_unique<Label>(name));
-  auto* combobox = parent->AddChildView(std::make_unique<Combobox>(
-      std::make_unique<ExampleComboboxModel>(items)));
-  combobox->SetProperty(kTableColAndRowSpanKey, gfx::Size(kNumColumns - 1, 1));
-  combobox->SetCallback(
-      base::BindRepeating(combobox_callback, base::Unretained(this)));
-  combobox->GetViewAccessibility().SetName(name);
-  return combobox;
-}
-
 void TextExample::CreateExampleView(View* container) {
-  auto* box_layout = container->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kVertical, gfx::Insets(8), 20, false));
-  auto* table_container = container->AddChildView(std::make_unique<View>());
-  TableLayout* layout =
-      table_container->SetLayoutManager(std::make_unique<TableLayout>());
-  layout->AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch, 0.1f,
-                    TableLayout::ColumnSize::kUsePreferred, 0, 0);
-  for (int i = 0; i < kNumColumns - 1; i++) {
-    layout->AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch,
-                      0.1f, TableLayout::ColumnSize::kUsePreferred, 0, 0);
-  }
-  layout->AddRows(6, TableLayout::kFixedSize);
+  auto checkbox = [this](const std::u16string& name,
+                         raw_ptr<Checkbox>* address) {
+    return Builder<Checkbox>().CopyAddressTo(address).SetText(name).SetCallback(
+        base::BindRepeating(&TextExample::UpdateStyle, base::Unretained(this)));
+  };
 
-  constexpr auto kHorizontalAligments = std::to_array<const char* const>({
-      "Default",
-      "Left",
-      "Center",
-      "Right",
-  });
-  h_align_cb_ = AddCombobox(table_container, u"H-Align", kHorizontalAligments,
-                            &TextExample::AlignComboboxChanged);
-
-  constexpr auto kElideBehaviors =
+  static constexpr auto kHorizontalAligments =
+      std::to_array<const char* const>({
+          "Default",
+          "Left",
+          "Center",
+          "Right",
+      });
+  static constexpr auto kElideBehaviors =
       std::to_array<const char* const>({"Elide", "No Elide"});
-  eliding_cb_ = AddCombobox(table_container, u"Eliding", kElideBehaviors,
-                            &TextExample::ElideComboboxChanged);
-
-  constexpr auto kPrefixOptions = std::to_array<const char* const>({
+  static constexpr auto kPrefixOptions = std::to_array<const char* const>({
       "Default",
       "Show",
       "Hide",
   });
-  prefix_cb_ = AddCombobox(table_container, u"Prefix", kPrefixOptions,
-                           &TextExample::PrefixComboboxChanged);
-
-  constexpr auto kTextExamples = std::to_array<const char* const>({
+  static constexpr auto kTextExamples = std::to_array<const char* const>({
       "Short",
       "Long",
       "Ampersands",
       "RTL Hebrew",
   });
-  text_cb_ = AddCombobox(table_container, u"Example Text", kTextExamples,
-                         &TextExample::TextComboboxChanged);
-
-  constexpr auto kWeightLabels = std::to_array<const char* const>({
+  static constexpr auto kWeightLabels = std::to_array<const char* const>({
       "Thin",
       "Extra Light",
       "Light",
@@ -194,24 +159,58 @@ void TextExample::CreateExampleView(View* container) {
       "Extra Bold",
       "Black",
   });
-  weight_cb_ = AddCombobox(table_container, u"Font Weight", kWeightLabels,
-                           &TextExample::WeightComboboxChanged);
+
+  Builder<TableLayoutView> table = Builder<TableLayoutView>().AddColumn(
+      LayoutAlignment::kStart, LayoutAlignment::kStretch, 0.1f,
+      TableLayout::ColumnSize::kUsePreferred, 0, 0);
+  for (int i = 0; i < kNumColumns - 1; i++) {
+    table.AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 0.1f,
+                    TableLayout::ColumnSize::kUsePreferred, 0, 0);
+  }
+  auto add_combobox_row = [this, &table](const std::u16string& name,
+                                         base::span<const char* const> items,
+                                         void (TextExample::*callback)(),
+                                         raw_ptr<Combobox>* address) {
+    table.AddChildren(
+        Builder<Label>().SetText(name),
+        Builder<Combobox>()
+            .CopyAddressTo(address)
+            .SetOwnedModel(std::make_unique<ExampleComboboxModel>(items))
+            .SetProperty(kTableColAndRowSpanKey, gfx::Size(kNumColumns - 1, 1))
+            .SetCallback(base::BindRepeating(callback, base::Unretained(this)))
+            .SetAccessibleName(name));
+  };
+  table.AddRows(6, TableLayout::kFixedSize, 0);
+  add_combobox_row(u"H-Align", kHorizontalAligments,
+                   &TextExample::AlignComboboxChanged, &h_align_cb_);
+  add_combobox_row(u"Eliding", kElideBehaviors,
+                   &TextExample::ElideComboboxChanged, &eliding_cb_);
+  add_combobox_row(u"Prefix", kPrefixOptions,
+                   &TextExample::PrefixComboboxChanged, &prefix_cb_);
+  add_combobox_row(u"Example Text", kTextExamples,
+                   &TextExample::TextComboboxChanged, &text_cb_);
+  add_combobox_row(u"Font Weight", kWeightLabels,
+                   &TextExample::WeightComboboxChanged, &weight_cb_);
+  table.AddChildren(checkbox(u"Multiline", &multiline_checkbox_),
+                    checkbox(u"Character Break", &break_checkbox_),
+                    checkbox(u"Italic", &italic_checkbox_),
+                    checkbox(u"Underline", &underline_checkbox_),
+                    checkbox(u"Strike", &strike_checkbox_));
+
+  auto text_view = std::make_unique<TextExampleView>();
+  text_view_ = text_view.get();
+
+  Builder<View>(container)
+      .AddChild(
+          CreateFillingExampleLayout().SetBetweenChildSpacing(20).AddChildren(
+              std::move(table),
+              Builder<View>(std::move(text_view))
+                  .SetProperty(kMarginsKey, gfx::Insets::VH(0, 8))
+                  .SetProperty(kBoxLayoutFlexKey,
+                               BoxLayoutFlexSpecification())))
+      .BuildChildren();
+
   weight_cb_->SelectValue(u"Normal");
-
-  multiline_checkbox_ = AddCheckbox(table_container, "Multiline");
-  break_checkbox_ = AddCheckbox(table_container, "Character Break");
-  italic_checkbox_ = AddCheckbox(table_container, "Italic");
-  underline_checkbox_ = AddCheckbox(table_container, "Underline");
-  strike_checkbox_ = AddCheckbox(table_container, "Strike");
-
-  auto* fill_container = container->AddChildView(std::make_unique<View>());
-  box_layout->SetFlexForView(fill_container, 1);
-  fill_container->SetLayoutManager(std::make_unique<FillLayout>());
-  fill_container->SetBorder(CreateEmptyBorder(gfx::Insets::VH(0, 8)));
-
-  text_view_ =
-      fill_container->AddChildView(std::make_unique<TextExampleView>());
-
   TextComboboxChanged();  // Sets initial text content.
 }
 

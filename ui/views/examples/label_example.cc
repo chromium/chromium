@@ -7,11 +7,10 @@
 #include <memory>
 #include <utility>
 
-#include "base/memory/ptr_util.h"
-#include "base/strings/utf_string_conversions.h"
+#include "base/containers/span.h"
+#include "base/functional/bind.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
-#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/text_constants.h"
 #include "ui/views/accessibility/view_accessibility.h"
@@ -22,13 +21,14 @@
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/examples/example_combobox_model.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/layout/box_layout.h"
 #include "ui/views/layout/box_layout_view.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/layout/table_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
-
-using base::ASCIIToUTF16;
 
 namespace views::examples {
 
@@ -81,61 +81,127 @@ LabelExample::~LabelExample() {
 
 void LabelExample::CreateExampleView(View* container) {
   observer_.Observe(container);
-  // A very simple label example, followed by additional helpful examples.
-  container->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kVertical, gfx::Insets(), 10));
-  container->AddChildView(std::make_unique<Label>(u"Hello world!"));
 
-  const char16_t hello_world_hebrew[] =
+  constexpr char16_t kHelloWorldHebrew[] =
       u"\x5e9\x5dc\x5d5\x5dd \x5d4\x5e2\x5d5\x5dc\x5dd!";
-  auto label = std::make_unique<Label>(hello_world_hebrew);
-  label->SetHorizontalAlignment(gfx::ALIGN_RIGHT);
-  container->AddChildView(std::move(label));
+  constexpr char16_t kCustomLabelText[] =
+      u"Use the provided controls to configure the content and presentation of "
+      u"this custom label.";
 
-  label = std::make_unique<Label>(u"A UTF16 surrogate pair: \x5d0\x5b0");
-  label->SetHorizontalAlignment(gfx::ALIGN_RIGHT);
-  container->AddChildView(std::move(label));
+  auto combobox =
+      [this](const std::u16string& name, base::span<const char* const> items,
+             void (LabelExample::*function)(), raw_ptr<Combobox>* address) {
+        return Builder<Combobox>()
+            .CopyAddressTo(address)
+            .SetOwnedModel(std::make_unique<ExampleComboboxModel>(items))
+            .SetSelectedIndex(0)
+            .SetAccessibleName(name)
+            .SetCallback(base::BindRepeating(function, base::Unretained(this)));
+      };
+  auto checkbox = [this](const std::u16string& text,
+                         void (LabelExample::*function)(),
+                         raw_ptr<Checkbox>* address) {
+    return Builder<Checkbox>().CopyAddressTo(address).SetText(text).SetCallback(
+        base::BindRepeating(function, base::Unretained(this)));
+  };
 
-  auto themed_label = std::make_unique<Label>();
-  themed_label->SetText(u"A left-aligned blue label.");
-  themed_label->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-  themed_label->SetEnabledColor(ExamplesColorIds::kColorLabelExampleBlueLabel);
-  container->AddChildView(std::move(themed_label));
+  // A customizable label and various controls to modify its presentation.
+  Label* content_label = nullptr;
+  Builder<BoxLayoutView> custom_label_controls =
+      Builder<BoxLayoutView>()
+          .SetOrientation(BoxLayout::Orientation::kVertical)
+          .SetBorder(CreateSolidBorder(
+              2, ExamplesColorIds::kColorLabelExampleCustomBorder))
+          .SetBackground(CreateSolidBackground(
+              ExamplesColorIds::kColorLabelExampleCustomBackground))
+          .AddChildren(
+              Builder<TableLayoutView>()
+                  .AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,
+                             TableLayout::kFixedSize,
+                             TableLayout::ColumnSize::kUsePreferred, 0, 0)
+                  .AddColumn(LayoutAlignment::kStretch,
+                             LayoutAlignment::kStretch, 1.0f,
+                             TableLayout::ColumnSize::kUsePreferred, 0, 0)
+                  .AddRows(3, TableLayout::kFixedSize, 0)
+                  .AddChildren(
+                      Builder<Label>()
+                          .CopyAddressTo(&content_label)
+                          .SetText(u"Content: "),
+                      Builder<Textfield>()
+                          .CopyAddressTo(&textfield_)
+                          .SetText(kCustomLabelText)
+                          .SetController(this)
+                          .SetSelectedRange(gfx::Range()),
+                      Builder<Label>().SetText(u"Alignment: "),
+                      combobox(u"Alignment: ", kAlignments,
+                               &LabelExample::AlignmentChanged, &alignment_),
+                      Builder<Label>().SetText(u"Elide Behavior: "),
+                      combobox(u"Elide Behavior: ", kElideBehaviors,
+                               &LabelExample::ElidingChanged,
+                               &elide_behavior_)),
+              Builder<BoxLayoutView>().AddChildren(
+                  checkbox(u"Multiline",
+                           &LabelExample::MultilineCheckboxPressed,
+                           &multiline_),
+                  checkbox(u"Shadows", &LabelExample::ShadowsCheckboxPressed,
+                           &shadows_),
+                  checkbox(u"Selectable",
+                           &LabelExample::SelectableCheckboxPressed,
+                           &selectable_)),
+              Builder<View>().SetPreferredSize(gfx::Size(1, 8)),
+              Builder<Label>(std::make_unique<ExamplePreferredSizeLabel>())
+                  .CopyAddressTo(&custom_label_)
+                  .SetHorizontalAlignment(gfx::ALIGN_LEFT)
+                  .SetElideBehavior(gfx::NO_ELIDE)
+                  .SetText(kCustomLabelText));
 
-  label = std::make_unique<Label>(u"Password!");
-  label->SetObscured(true);
-  container->AddChildView(std::move(label));
+  // A very simple label example, followed by additional helpful examples.
+  Builder<View>(container)
+      .AddChild(
+          CreateFillingExampleLayout().SetBetweenChildSpacing(10).AddChildren(
+              Builder<Label>().SetText(u"Hello world!"),
+              Builder<Label>()
+                  .SetText(kHelloWorldHebrew)
+                  .SetHorizontalAlignment(gfx::ALIGN_RIGHT),
+              Builder<Label>()
+                  .SetText(u"A UTF16 surrogate pair: \x5d0\x5b0")
+                  .SetHorizontalAlignment(gfx::ALIGN_RIGHT),
+              Builder<Label>()
+                  .SetText(u"A left-aligned blue label.")
+                  .SetHorizontalAlignment(gfx::ALIGN_LEFT)
+                  .SetEnabledColor(
+                      ExamplesColorIds::kColorLabelExampleBlueLabel),
+              Builder<Label>().SetText(u"Password!").SetObscured(true),
+              Builder<Label>()
+                  .CopyAddressTo(&label_)
+                  .SetText(u"A Courier-18 label with shadows.")
+                  .SetFontList(gfx::FontList("Courier, 18px")),
+              Builder<Label>(std::make_unique<ExamplePreferredSizeLabel>())
+                  .SetText(u"A long label will elide toward its logical end "
+                           u"if the text's width exceeds the label's "
+                           u"available width."),
+              Builder<Label>(std::make_unique<ExamplePreferredSizeLabel>())
+                  .SetText(u"A multi-line label will wrap onto subsequent "
+                           u"lines if the text's width exceeds the label's "
+                           u"available width, which is helpful for extemely "
+                           u"long text used to demonstrate line wrapping.")
+                  .SetMultiLine(true),
+              Builder<Label>()
+                  .SetText(u"Label with thick border")
+                  .SetBorder(CreateSolidBorder(
+                      20, ExamplesColorIds::kColorLabelExampleThickBorder)),
+              Builder<Label>()
+                  .SetText(u"A multiline label...\n\n...which supports text "
+                           u"selection")
+                  .SetSelectable(true)
+                  .SetMultiLine(true),
+              std::move(custom_label_controls)))
+      .BuildChildren();
 
-  label = std::make_unique<Label>(u"A Courier-18 label with shadows.");
-  label->SetFontList(gfx::FontList("Courier, 18px"));
-  label_ = container->AddChildView(std::move(label));
-
-  label = std::make_unique<ExamplePreferredSizeLabel>();
-  label->SetText(
-      u"A long label will elide toward its logical end if the text's width "
-      u"exceeds the label's available width.");
-  container->AddChildView(std::move(label));
-
-  label = std::make_unique<ExamplePreferredSizeLabel>();
-  label->SetText(
-      u"A multi-line label will wrap onto subsequent lines if the text's width "
-      u"exceeds the label's available width, which is helpful for extemely "
-      u"long text used to demonstrate line wrapping.");
-  label->SetMultiLine(true);
-  container->AddChildView(std::move(label));
-
-  label = std::make_unique<Label>(u"Label with thick border");
-  label->SetBorder(
-      CreateSolidBorder(20, ExamplesColorIds::kColorLabelExampleThickBorder));
-  container->AddChildView(std::move(label));
-
-  label = std::make_unique<Label>(
-      u"A multiline label...\n\n...which supports text selection");
-  label->SetSelectable(true);
-  label->SetMultiLine(true);
-  container->AddChildView(std::move(label));
-
-  AddCustomLabel(container);
+  textfield_->GetViewAccessibility().SetName(*content_label);
+  // Disable the text selection checkbox if |custom_label_| does not support
+  // text selection.
+  selectable_->SetEnabled(custom_label_->IsSelectionSupported());
 }
 
 void LabelExample::MultilineCheckboxPressed() {
@@ -164,82 +230,6 @@ void LabelExample::SelectableCheckboxPressed() {
 void LabelExample::ContentsChanged(Textfield* sender,
                                    const std::u16string& new_contents) {
   custom_label_->SetText(new_contents);
-  custom_label_->parent()->parent()->InvalidateLayout();
-}
-
-void LabelExample::AddCustomLabel(View* container) {
-  std::unique_ptr<View> control_container = std::make_unique<View>();
-  control_container->SetBorder(
-      CreateSolidBorder(2, ExamplesColorIds::kColorLabelExampleCustomBorder));
-  control_container->SetBackground(CreateSolidBackground(
-      ExamplesColorIds::kColorLabelExampleCustomBackground));
-  control_container->SetLayoutManager(
-      std::make_unique<BoxLayout>(BoxLayout::Orientation::kVertical));
-
-  auto* table = control_container->AddChildView(std::make_unique<View>());
-  table->SetLayoutManager(std::make_unique<TableLayout>())
-      ->AddColumn(LayoutAlignment::kStart, LayoutAlignment::kStretch,
-                  TableLayout::kFixedSize,
-                  TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddColumn(LayoutAlignment::kStretch, LayoutAlignment::kStretch, 1.0f,
-                 TableLayout::ColumnSize::kUsePreferred, 0, 0)
-      .AddRows(3, TableLayout::kFixedSize);
-
-  Label* content_label =
-      table->AddChildView(std::make_unique<Label>(u"Content: "));
-  textfield_ = table->AddChildView(std::make_unique<Textfield>());
-  textfield_->SetText(
-      u"Use the provided controls to configure the content and presentation of "
-      u"this custom label.");
-  textfield_->SetEditableSelectionRange(gfx::Range());
-  textfield_->set_controller(this);
-  textfield_->GetViewAccessibility().SetName(*content_label);
-
-  alignment_ = AddCombobox(table, u"Alignment: ", kAlignments,
-                           &LabelExample::AlignmentChanged);
-  elide_behavior_ = AddCombobox(table, u"Elide Behavior: ", kElideBehaviors,
-                                &LabelExample::ElidingChanged);
-
-  auto* checkboxes =
-      control_container->AddChildView(std::make_unique<BoxLayoutView>());
-  multiline_ = checkboxes->AddChildView(std::make_unique<Checkbox>(
-      u"Multiline", base::BindRepeating(&LabelExample::MultilineCheckboxPressed,
-                                        base::Unretained(this))));
-  shadows_ = checkboxes->AddChildView(std::make_unique<Checkbox>(
-      u"Shadows", base::BindRepeating(&LabelExample::ShadowsCheckboxPressed,
-                                      base::Unretained(this))));
-  selectable_ = checkboxes->AddChildView(std::make_unique<Checkbox>(
-      u"Selectable",
-      base::BindRepeating(&LabelExample::SelectableCheckboxPressed,
-                          base::Unretained(this))));
-
-  control_container->AddChildView(std::make_unique<View>())
-      ->SetPreferredSize(gfx::Size(1, 8));
-
-  custom_label_ = control_container->AddChildView(
-      std::make_unique<ExamplePreferredSizeLabel>());
-  custom_label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
-  custom_label_->SetElideBehavior(gfx::NO_ELIDE);
-  custom_label_->SetText(textfield_->GetText());
-
-  // Disable the text selection checkbox if |custom_label_| does not support
-  // text selection.
-  selectable_->SetEnabled(custom_label_->IsSelectionSupported());
-
-  container->AddChildView(std::move(control_container));
-}
-
-Combobox* LabelExample::AddCombobox(View* parent,
-                                    std::u16string name,
-                                    base::span<const char* const> items,
-                                    void (LabelExample::*function)()) {
-  parent->AddChildView(std::make_unique<Label>(name));
-  auto* combobox = parent->AddChildView(std::make_unique<Combobox>(
-      std::make_unique<ExampleComboboxModel>(items)));
-  combobox->SetSelectedIndex(0);
-  combobox->GetViewAccessibility().SetName(name);
-  combobox->SetCallback(base::BindRepeating(function, base::Unretained(this)));
-  return parent->AddChildViewRaw(std::move(combobox));
 }
 
 void LabelExample::AlignmentChanged() {

@@ -5,7 +5,6 @@
 #ifndef UI_VIEWS_EXAMPLES_TEXT_EXAMPLE_H_
 #define UI_VIEWS_EXAMPLES_TEXT_EXAMPLE_H_
 
-#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "ui/views/examples/example_base.h"
 
@@ -30,16 +29,6 @@ class VIEWS_EXAMPLES_EXPORT TextExample : public ExampleBase {
 
  private:
   class TextExampleView;
-
-  // Creates and adds a check box to the layout.
-  Checkbox* AddCheckbox(View* parent, const char* name);
-
-  // Creates and adds a combobox to the layout. Sets |this|' instance of
-  // |combobox_callback| as the callback for the created combobox.
-  Combobox* AddCombobox(View* parent,
-                        std::u16string name,
-                        base::span<const char* const> items,
-                        void (TextExample::*combobox_callback)());
 
   void AlignComboboxChanged();
   void TextComboboxChanged();

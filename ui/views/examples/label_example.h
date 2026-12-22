@@ -5,7 +5,6 @@
 #ifndef UI_VIEWS_EXAMPLES_LABEL_EXAMPLE_H_
 #define UI_VIEWS_EXAMPLES_LABEL_EXAMPLE_H_
 
-#include "base/containers/span.h"
 #include "base/memory/raw_ptr.h"
 #include "base/scoped_observation.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
@@ -49,15 +48,6 @@ class VIEWS_EXAMPLES_EXPORT LabelExample : public ExampleBase,
 
  private:
   friend class LabelExampleTest;
-
-  // Add a customizable label and various controls to modify its presentation.
-  void AddCustomLabel(View* container);
-
-  // Creates and adds a combobox to the layout.
-  Combobox* AddCombobox(View* parent,
-                        std::u16string name,
-                        base::span<const char* const> items,
-                        void (LabelExample::*function)());
 
   void AlignmentChanged();
   void ElidingChanged();
