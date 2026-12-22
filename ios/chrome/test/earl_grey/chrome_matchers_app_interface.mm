@@ -918,15 +918,11 @@ UIWindow* WindowWithAccessibilityIdentifier(NSString* accessibility_id) {
       SubviewWithAccessibilityIdentifier(
           kManagedProfileCreationNavigationBarAccessibilityIdentifier,
           GetAnyKeyWindow()));
-  NSString* buttonTitle = navBar.backItem.title;
-  return grey_allOf(
-      grey_anyOf(grey_accessibilityLabel(buttonTitle),
-                 grey_accessibilityLabel(@"Back"), grey_buttonTitle(@"Back"),
-                 grey_descendant(grey_buttonTitle(buttonTitle)), nil),
-      grey_accessibilityID(@"BackButton"),
-      grey_kindOfClassName(@"_UIButtonBarButton"),
-      grey_accessibilityID(@"BackButton"),
-      grey_ancestor(grey_kindOfClass([UINavigationBar class])), nil);
+  // `settingsMenuBackButton:` also matches the back button when UIKit's
+  // floating vertical bar (iPhone Duo folded layout, 27.1+ SDK) hosts it
+  // outside of the UINavigationBar.
+  return
+      [ChromeMatchersAppInterface settingsMenuBackButton:navBar.backItem.title];
 }
 
 + (id<GREYMatcher>)addAccountButton {

@@ -18,6 +18,9 @@ extern NSString* const kDownloadManagerCloseButtonAccessibilityIdentifier;
 extern NSString* const
     kDownloadManagerDownloadReplacingOverlayAccessibilityIdentifier;
 
+// Accessibility identifier of the sheet presenting a downloaded vCard.
+extern NSString* const kVcardSheetAccessibilityIdentifier;
+
 // Duration for all animations used in Download Manager.
 extern const NSTimeInterval kDownloadManagerAnimationDuration;
 

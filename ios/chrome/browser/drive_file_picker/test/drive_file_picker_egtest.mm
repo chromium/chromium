@@ -476,11 +476,21 @@ constexpr CGFloat kSecondHistoryMenuRowVerticalOffset = 45.0;
   XCUIApplication* app = [[XCUIApplication alloc] init];
   XCUIElement* picker =
       app.otherElements[kDriveFilePickerAccessibilityIdentifier];
-  XCUIElement* backButton = picker.navigationBars.buttons[@"BackButton"];
-  if (!backButton.exists) {
-    backButton = picker.navigationBars.buttons.firstMatch;
-  }
+  // Not scoped to `navigationBars`: UIKit's floating vertical bar (iPhone Duo
+  // folded layout, 27.1+ SDK) hosts the back button outside of the navigation
+  // bar.
+  XCUIElement* backButton = picker.buttons[@"BackButton"];
   GREYAssertTrue(backButton.exists, @"Expected navigation bar back button.");
+
+  if ([ChromeEarlGrey isDuoFoldedLayout]) {
+    // The skip is intentionally after the navigation above (not at the top of
+    // the test), so folded Duo still covers drilling into folders and finding
+    // the back button outside of the navigation bar.
+    // TODO(crbug.com/585252907): Support the history menu drag on iPhone Duo.
+    EARL_GREY_TEST_SKIPPED(@"The back button history menu is anchored to the "
+                           @"floating vertical bar on iPhone Duo, so the "
+                           @"menu row offset below doesn't apply.");
+  }
 
   // Drag straight down from the back button to the second menu row (root).
   // Releasing without dragging activates row 0 ("My Drive") because the menu

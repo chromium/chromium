@@ -147,11 +147,16 @@ id<GREYMatcher> ManagedProfileCreationDataMigrationDisabledSubtitleMatcher() {
 
   // Note: The profile switch happens here.
 
-  // History sync screen: Decline the promo (irrelevant here).
+  // History sync screen: Decline the promo (irrelevant here), then dismiss the
+  // signed-in snackbar shown after it. The snackbar can otherwise cover the
+  // account menu's Sign out row (e.g. on folded iPhone Duo, where no App Bar
+  // lifts it).
   [ChromeEarlGrey waitForMatcher:HistoryScreenMatcher()];
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
       performAction:grey_tap()];
+  [SigninEarlGreyUI dismissSigninConfirmationSnackbarForIdentity:managedIdentity
+                                                   assertVisible:YES];
 
   [SigninEarlGrey verifySignedInWithFakeIdentity:managedIdentity];
 
@@ -237,8 +242,12 @@ id<GREYMatcher> ManagedProfileCreationDataMigrationDisabledSubtitleMatcher() {
 
   // Note: The profile switch happens here.
 
-  // History sync screen: Decline the promo (irrelevant here).
+  // History sync screen: Dismiss the signed-in snackbar, then decline the
+  // promo (irrelevant here). The snackbar can otherwise cover the promo's
+  // buttons (e.g. on folded iPhone Duo, where no App Bar lifts it).
   [ChromeEarlGrey waitForMatcher:HistoryScreenMatcher()];
+  [SigninEarlGreyUI dismissSigninConfirmationSnackbarForIdentity:managedIdentity
+                                                   assertVisible:YES];
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
       performAction:grey_tap()];
@@ -318,11 +327,16 @@ id<GREYMatcher> ManagedProfileCreationDataMigrationDisabledSubtitleMatcher() {
 
   // Note: The profile switch happens here.
 
-  // History sync screen: Decline the promo (irrelevant here).
+  // History sync screen: Decline the promo (irrelevant here), then dismiss the
+  // signed-in snackbar shown after it. The snackbar can otherwise cover the
+  // account menu's Sign out row (e.g. on folded iPhone Duo, where no App Bar
+  // lifts it).
   [ChromeEarlGrey waitForMatcher:HistoryScreenMatcher()];
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
       performAction:grey_tap()];
+  [SigninEarlGreyUI dismissSigninConfirmationSnackbarForIdentity:managedIdentity
+                                                   assertVisible:YES];
 
   [SigninEarlGrey verifySignedInWithFakeIdentity:managedIdentity];
 
@@ -456,8 +470,12 @@ id<GREYMatcher> ManagedProfileCreationDataMigrationDisabledSubtitleMatcher() {
 
   // Note: The profile switch happens here.
 
-  // History sync screen: Decline the promo (irrelevant here).
+  // History sync screen: Dismiss the signed-in snackbar, then decline the
+  // promo (irrelevant here). The snackbar can otherwise cover the promo's
+  // buttons (e.g. on folded iPhone Duo, where no App Bar lifts it).
   [ChromeEarlGrey waitForMatcher:HistoryScreenMatcher()];
+  [SigninEarlGreyUI dismissSigninConfirmationSnackbarForIdentity:managedIdentity
+                                                   assertVisible:YES];
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::ButtonStackSecondaryButton()]
       performAction:grey_tap()];

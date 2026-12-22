@@ -9,6 +9,7 @@
 #import "base/test/ios/wait_util.h"
 #import "ios/chrome/browser/download/model/download_mimetype_util.h"
 #import "ios/chrome/browser/download/model/download_test_util.h"
+#import "ios/chrome/browser/download/ui/download_manager_constants.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/browser/shared/model/utils/mime_type_util.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -218,13 +219,14 @@ void WaitForVcardDoneButton() {
   [ChromeEarlGrey tapWebStateElementWithID:@"vcard"];
   WaitForVcardDoneButton();
 
-  // Swipe down on the presented sheet's navigation bar to trigger interactive
-  // dismissal.
-  id<GREYMatcher> vcardNavBar = grey_allOf(
-      grey_kindOfClass([UINavigationBar class]),
-      grey_descendant(chrome_test_util::NavigationBarDoneButton()), nil);
-  [[EarlGrey selectElementWithMatcher:vcardNavBar]
-      performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
+  // Swipe down from the top of the presented sheet to trigger interactive
+  // dismissal. The sheet is used instead of its navigation bar because UIKit's
+  // floating vertical bar (iPhone Duo folded layout, 27.1+ SDK) collapses the
+  // navigation bar and moves the Done button out of it.
+  [[EarlGrey selectElementWithMatcher:grey_accessibilityID(
+                                          kVcardSheetAccessibilityIdentifier)]
+      performAction:grey_swipeFastInDirectionWithStartPoint(kGREYDirectionDown,
+                                                            0.5, 0.05)];
   [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
                       chrome_test_util::NavigationBarDoneButton()];
   [ChromeEarlGreyUI waitForAppToIdle];

@@ -23,5 +23,7 @@ NSString* const kDownloadManagerCloseButtonAccessibilityIdentifier =
 NSString* const
     kDownloadManagerDownloadReplacingOverlayAccessibilityIdentifier =
         @"kDownloadManagerDownloadReplacingOverlayAccessibilityIdentifier";
+NSString* const kVcardSheetAccessibilityIdentifier =
+    @"VcardSheetAccessibilityIdentifier";
 
 const NSTimeInterval kDownloadManagerAnimationDuration = 0.2;

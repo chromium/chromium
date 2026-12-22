@@ -12,6 +12,7 @@
 #import "ios/chrome/browser/download/coordinator/vcard_mediator_delegate.h"
 #import "ios/chrome/browser/download/model/vcard_tab_helper.h"
 #import "ios/chrome/browser/download/model/vcard_tab_helper_delegate.h"
+#import "ios/chrome/browser/download/ui/download_manager_constants.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/tabs/model/tabs_dependency_installer_bridge.h"
@@ -209,6 +210,8 @@ void DidFinishPresentingVcard(
   UINavigationController* navigationViewController =
       [[UINavigationController alloc]
           initWithRootViewController:contactViewController];
+  navigationViewController.view.accessibilityIdentifier =
+      kVcardSheetAccessibilityIdentifier;
   navigationViewController.presentationController.delegate = self;
   _navigationViewController = navigationViewController;
   _presentedWebState = webState->GetWeakPtr();
