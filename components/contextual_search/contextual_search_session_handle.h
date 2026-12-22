@@ -126,16 +126,15 @@ struct TabContextState {
   // Returns whether `tab_id` is present in either `attached` or `restored`.
   bool ContainsTab(SessionID tab_id) const;
 
-  // Tabs attached in this session, in the order they were attached. Kept in
-  // sync by `StartTabContextUploadFlow()`, `AttachTabPendingUpload()`,
-  // `AddPendingDelayedTab()`, `DeleteFile()` and
-  // `RemoveUploadedContextToken()`. If `submitted=false` in `ClearFiles()`,
-  // all attached tabs should be cleared; otherwise, no change. Delayed tabs
-  // are attached with `uploaded` false before their upload starts, and are
-  // changed to true once uploaded. Does not include restored tabs, only
-  // tabs manually attached in the current session. Frontend or page will
-  // combine them/reverse order as needed based on current product
-  // requirements. At most one entry per tab ID.
+  // Effective snapshot of tabs attached in this session (active submitted tabs
+  // overlaid with uncommitted current-turn attachments), in attach order.
+  // Rebuilt by `RebuildAttachedTabSnapshot()` when pending or submitted tabs
+  // change. `ClearFiles(/*query_submitted=*/false)` drops only uncommitted
+  // current-turn attachments and restores any shadowed submitted tabs;
+  // `ClearFiles(/*query_submitted=*/true)` promotes uploaded tabs to
+  // `submitted`. Delayed tabs are attached with `uploaded` false before their
+  // upload starts, and are changed to true once uploaded. Does not include
+  // restored tabs. At most one entry per tab ID.
   std::vector<TabInfo> attached;
 
   // Tabs carried from past history in this thread from the server, in the
@@ -419,8 +418,9 @@ class ContextualSearchSessionHandle {
   // Clear all context controller files from this particular instance of the
   // session handle. This does not clear the internal state of the context
   // controller, which may be shared with other session handles.
-  // Marks uploaded tabs in `tab_context_.attached` as 'submitted' if
-  // `query_submitted` is true.
+  // Promotes uploaded tabs into `submitted_tabs_` if `query_submitted` is true;
+  // otherwise drops pending current-turn attachments (restoring any shadowed
+  // active submitted tab).
   void ClearFiles(bool query_submitted = false);
 
   // Returns the search url for a new query for opening. If the request info
@@ -451,9 +451,9 @@ class ContextualSearchSessionHandle {
   std::vector<lens::LensOverlayRequestId> TakeRemovedContexts();
 
   // Records that a query was submitted with `file_tokens` plus any uploaded
-  // context tokens not already in `file_tokens`. Moves submitted tabs in
-  // `tab_context_.attached` as 'submitted', clears `uploaded_context_tokens_`,
-  // appends to the submitted context tokens, and records query metrics when
+  // context tokens not already in `file_tokens`. Promotes submitted tabs into
+  // `submitted_tabs_`, clears `uploaded_context_tokens_`, appends to the
+  // submitted context tokens, and records query metrics when
   // `query_text_length` is provided. Returns the full list of submitted
   // tokens in upload order. Callers that submit queries outside of
   // `CreateClientToAimRequest()` must call this on every submission.
@@ -492,8 +492,9 @@ class ContextualSearchSessionHandle {
   // confirmation that they are available on the server.
   std::vector<base::UnguessableToken> GetSubmittedContextTokens() const;
 
-  // Returns `submitted_context_tokens_` combined with any non-deselected
-  // persisted submitted tab tokens in `tab_context_.attached` (deduplicated).
+  // Returns `submitted_context_tokens_` combined with any active,
+  // non-deselected persisted submitted tab tokens in `submitted_tabs_` not
+  // shadowed by a pending attachment (deduplicated).
   std::vector<base::UnguessableToken> GetActiveSubmittedContextTokens() const;
 
   // Returns true if any context tokens were submitted in any query in this
@@ -528,8 +529,7 @@ class ContextualSearchSessionHandle {
       std::map<SessionID,
                std::pair<base::UnguessableToken, lens::LensOverlayRequestId>>;
 
-  // Returns the tabs submitted in previous turns of this session, i.e. the
-  // entries of `tab_context_.attached` with `submitted` set.
+  // Returns the active tabs submitted in previous turns of this session.
   PersistedTabsMap GetPersistedTabs() const;
 
   // Delete all tabs that have persisted across submissions.
@@ -656,9 +656,9 @@ class ContextualSearchSessionHandle {
   // Removes attached, uploaded, submitted, or restored context for
   // `tab_session_id` when the tab is closed (`current_url` is `std::nullopt`)
   // or navigates to a non-equivalent URL (`current_url` is present). Submitted
-  // tabs are retained in `displaced_submitted_tabs_` so `TakeRemovedContexts()`
-  // reports their `request_id` on the next query submission. Returns the
-  // context tokens that were removed, if any.
+  // tabs are marked pending removal in `submitted_tabs_` so
+  // `TakeRemovedContexts()` reports their `request_id` on the next query
+  // submission. Returns the context tokens that were removed, if any.
   virtual std::vector<base::UnguessableToken> OnTabClosedOrNavigated(
       SessionID tab_session_id,
       std::optional<GURL> current_url,
@@ -690,21 +690,69 @@ class ContextualSearchSessionHandle {
       const SessionId& session_id,
       std::optional<lens::LensOverlayInvocationSource> invocation_source);
 
+  enum class SubmittedTabState {
+    // Submitted in a query and visible in `tab_context_.attached` (unless
+    // shadowed by a pending attachment for the same `tab_id` in
+    // `pending_attached_tabs_`).
+    kActive,
+    // Removed from active session context (by tab closure, navigation, or
+    // deletion) and retained until the next query submission for
+    // `TakeRemovedContexts()`, `IsTabDisplaced()`, and `IsContextDisplaced()`.
+    kPendingRemoval,
+  };
+
+  struct SubmittedTabEntry {
+    TabInfo info;
+    SubmittedTabState state = SubmittedTabState::kActive;
+
+    bool is_active() const { return state == SubmittedTabState::kActive; }
+    bool is_pending_removal() const {
+      return state != SubmittedTabState::kActive;
+    }
+  };
+
   // Notifies tab context subscribers of the current `tab_context_`.
   void NotifyTabContextSubscribers();
 
-  // Adds `tab` to the attached tabs. `tab.tab_id` must be set. If a tab with
-  // the same ID is already attached, it is updated in place so it keeps its
-  // position; otherwise it is appended. `restored_from_aim` is forced to
-  // false. Notifies tab context subscribers if the attached tabs changed.
-  // Called by normal session handle workflow via `StartTabContextUploadFlow()`
-  // and `AttachTabPendingUpload()`.
+  // Recomputes `tab_context_.attached` from active `submitted_tabs_` entries
+  // overlaid with `pending_attached_tabs_`, preserving attach order. Returns
+  // true if `tab_context_.attached` changed.
+  bool RebuildAttachedTabSnapshot();
+
+  // Erases any `tab_context_.restored` entries for `tab_id` when `tab_id` is no
+  // longer present in `tab_context_.attached`. Returns true if any entries were
+  // removed.
+  bool PruneRestoredTabIfDetached(SessionID tab_id);
+
+  // Adds `tab` to `pending_attached_tabs_`. `tab.tab_id` must be set and
+  // `tab.submitted` must be false. If a pending entry with the same ID already
+  // exists, it is updated in place; otherwise it is appended. Submitted entries
+  // for the same tab remain intact in `submitted_tabs_` and are shadowed in the
+  // effective `tab_context_.attached` snapshot until submitted or cancelled.
+  // `restored_from_aim` is forced to false. Notifies tab context subscribers if
+  // the effective attached snapshot changed.
   void AddAttachedTab(TabInfo tab);
 
-  // Removes attached tabs whose `context_token` is `file_token`, moving any
-  // submitted entries to `displaced_submitted_tabs_`. Notifies tab context
-  // subscribers if any tabs were removed.
+  // Removes pending tabs matching `file_token` and marks any matching active
+  // submitted tab as pending removal. Restores any shadowed active submitted
+  // tab when a pending entry is removed, and prunes `tab_context_.restored` and
+  // notifies subscribers if the snapshot changed.
   void RemoveAttachedTabForToken(const base::UnguessableToken& file_token);
+
+  // Returns true if `submitted_tabs_` contains an entry with
+  // `context_token == token`. When `active_only` is true, only `kActive`
+  // entries match.
+  bool IsTokenInSubmittedTabs(const base::UnguessableToken& token,
+                              bool active_only) const;
+
+  // Returns true if `token` is still referenced in any active session tracking
+  // container (`uploaded_context_tokens_`, `submitted_context_tokens_`,
+  // `pending_attached_tabs_`, or active `submitted_tabs_`).
+  bool IsTokenTracked(const base::UnguessableToken& token) const;
+
+  // Returns true if `entry` is pending removal or shadowed by a different
+  // pending attachment for the same `tab_id`.
+  bool IsSubmittedEntryDisplaced(const SubmittedTabEntry& entry) const;
 
   // Notifies tab context subscribers if tab context has been updated
   // (`tab_context_dirty_` is set to `true`). Clears the dirty flag.
@@ -723,9 +771,8 @@ class ContextualSearchSessionHandle {
   // or an empty token if not found.
   base::UnguessableToken GetActiveTokenForTab(SessionID tab_session_id) const;
 
-  // Marks the tab for `token` in `tab_context_.attached` as `submitted`
-  // if it is not already done so. O(n) search to find duplicates is okay
-  // since tab number is small.
+  // Promotes the tab for `token` into `submitted_tabs_` as `kActive` if it is a
+  // valid, non-superseded tab upload, and rebuilds `tab_context_.attached`.
   void MarkTabAckByServer(const base::UnguessableToken& token);
 
   // Returns true if the token corresponds to a tab context.
@@ -759,17 +806,24 @@ class ContextualSearchSessionHandle {
   // the tab after that. Erased by `DeleteFile()` with the token.
   base::flat_map<base::UnguessableToken, SessionID> delayed_tab_token_ids_;
 
-  // Current snapshot of attached, restored, and deselected tabs. Entries in
-  // `attached` with `submitted` are persistent tabs that are still tracked
-  // for the purpose of deleting them from server if manually removed by user.
-  TabContextState tab_context_;
+  // Uncommitted tab attachments for the current turn, in attach order. At most
+  // one entry per `tab_id`. Entries here do not overwrite `submitted_tabs_`;
+  // instead they shadow active submitted entries for the same `tab_id` in the
+  // computed `tab_context_.attached` snapshot until submitted or cancelled.
+  std::vector<TabInfo> pending_attached_tabs_;
 
-  // Submitted tabs that were removed or replaced in `tab_context_.attached`
-  // and are awaiting server-side removal inspection in `TakeRemovedContexts()`.
-  // TODO(crbug.com/563055721): Consolidate persisted and submitted tab
-  // tracking out of `tab_context_.attached` into a unified submitted
-  // list and remove `displaced_submitted_tabs_`.
-  std::vector<TabInfo> displaced_submitted_tabs_;
+  // Tabs submitted in prior turns of this session (plus restored/submitted tabs
+  // pending server-side removal reporting), in attach order for `kActive`
+  // entries. At most one `kActive` entry per `tab_id`. Non-active entries stay
+  // here until cleared by `TakeRemovedContexts()`, `CreateSearchUrl()`, or
+  // `ClearAllPersistedTabs()`.
+  std::vector<SubmittedTabEntry> submitted_tabs_;
+
+  // Effective snapshot of attached, restored, and deselected tabs exposed to
+  // `GetTabContextState()` and `SubscribeTabContext()`. `attached` is computed
+  // from `submitted_tabs_` (`kActive`) overlaid with `pending_attached_tabs_`
+  // by `RebuildAttachedTabSnapshot()`.
+  TabContextState tab_context_;
 
   // Subscribers to changes in the tab context state.
   base::RepeatingCallbackList<void(const TabContextState&)>

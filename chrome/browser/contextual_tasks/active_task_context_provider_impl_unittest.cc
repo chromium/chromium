@@ -796,7 +796,7 @@ TEST_F(ActiveTaskContextProviderImplTest,
   content::WebContentsTester::For(tab1->GetContents())->NavigateAndCommit(url2);
   EXPECT_TRUE(dummy_handle_.GetTabContextState().attached.empty());
 
-  // Even after `TakeRemovedContexts()` drains `displaced_submitted_tabs_`,
+  // Even after `TakeRemovedContexts()` drains pending-removal submitted tabs,
   // navigating `tab1` back to `url1` must not restore the backend underline.
   dummy_handle_.TakeRemovedContexts();
   EXPECT_CALL(observer_, OnContextTabsChanged(std::set<tabs::TabHandle>()))

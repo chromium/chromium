@@ -174,16 +174,6 @@ bool IsSessionForPrimaryAccount(signin::IdentityManager* identity_manager,
   return primary_account.gaia == accounts[auth_user_index].gaia_id;
 }
 
-// Returns whether `token` is present in `list`. If `must_be_submitted` is true,
-// the entry must also have `submitted == true`.
-bool IsTokenInTabList(const std::vector<TabInfo>& list,
-                      const base::UnguessableToken& token,
-                      bool must_be_submitted) {
-  return std::ranges::any_of(list, [&](const TabInfo& tab) {
-    return tab.context_token == token && (!must_be_submitted || tab.submitted);
-  });
-}
-
 // Returns whether explicit tab deselection is enabled for composebox or
 // Contextual Tasks rearchitecture sessions.
 bool IsTabDeselectionEnabled() {
@@ -660,15 +650,11 @@ bool ContextualSearchSessionHandle::DeleteFile(
   bool is_tab_and_deselection_enabled = IsTabDeselectionEnabled() && is_tab;
 
   // Check whether `file_token` was already sent to the server in a previous
-  // query (either still in `submitted_context_tokens_`, or persisted as a
-  // submitted tab in `tab_context_.attached` or `displaced_submitted_tabs_`
-  // after `ClearSubmittedContextTokens()` ran).
+  // query (either still in `submitted_context_tokens_` or tracked in
+  // `submitted_tabs_` after `ClearSubmittedContextTokens()` ran).
   bool was_sent_to_server =
       std::ranges::contains(submitted_context_tokens_, file_token) ||
-      IsTokenInTabList(tab_context_.attached, file_token,
-                       /*must_be_submitted=*/true) ||
-      IsTokenInTabList(displaced_submitted_tabs_, file_token,
-                       /*must_be_submitted=*/false);
+      IsTokenInSubmittedTabs(file_token, /*active_only=*/false);
 
   if (was_sent_to_server && !is_tab_and_deselection_enabled) {
     // If the file was already sent to the server and deselection is not
@@ -722,8 +708,8 @@ bool ContextualSearchSessionHandle::DeleteFile(
   }
 
   // Remove the attached tab if its current token was deleted. If the entry was
-  // already submitted, `RemoveAttachedTabForToken()` moves it into
-  // `displaced_submitted_tabs_` so `TakeRemovedContexts()` can report its
+  // already submitted, `RemoveAttachedTabForToken()` marks it pending removal
+  // in `submitted_tabs_` so `TakeRemovedContexts()` can report its
   // `request_id` on the next query submission.
   if (success) {
     RemoveAttachedTabForToken(file_token);
@@ -760,9 +746,14 @@ bool ContextualSearchSessionHandle::DeleteFile(
       for (const auto& token : submitted_context_tokens_) {
         maybe_add_other_token(token);
       }
-      for (const TabInfo& tab : tab_context_.attached) {
+      for (const TabInfo& tab : pending_attached_tabs_) {
         if (tab.tab_id == session_id) {
           maybe_add_other_token(tab.context_token);
+        }
+      }
+      for (const SubmittedTabEntry& entry : submitted_tabs_) {
+        if (entry.is_active() && entry.info.tab_id == session_id) {
+          maybe_add_other_token(entry.info.context_token);
         }
       }
     }
@@ -784,34 +775,35 @@ bool ContextualSearchSessionHandle::RemoveUploadedContextToken(
 void ContextualSearchSessionHandle::ClearFiles(bool query_submitted) {
   CancelAllPendingTabContextCaptures();
   if (query_submitted) {
-    // When submitting query, always track tab tokens as 'persisted tabs'
-    // in `tab_context_.attached` before clearing them from
-    // `uploaded_context_tokens_`.
+    // Promote uploaded tab tokens into `submitted_tabs_` before clearing them
+    // from `uploaded_context_tokens_`.
     for (const auto& token : uploaded_context_tokens_) {
       MarkTabAckByServer(token);
     }
   } else {
-    // On cancel, drop attached tabs that were never submitted: tabs whose
-    // token is still pending and delayed tabs pending upload. Submitted tabs
-    // stay attached.
+    // On cancel, drop pending current-turn tabs that were never submitted:
+    // tabs whose token is still in `uploaded_context_tokens_` and delayed tabs
+    // pending upload. Committed `submitted_tabs_` remain intact and any
+    // shadowed active submitted tab is restored.
     const base::flat_set<base::UnguessableToken> pending(
         uploaded_context_tokens_.begin(), uploaded_context_tokens_.end());
-
-    if (std::erase_if(tab_context_.attached, [&](const TabInfo& tab) {
-          if (!tab.pending_delayed_upload &&
-              !pending.contains(tab.context_token)) {
-            return false;
-          }
-          if (tab.pending_delayed_upload) {
-            delayed_tab_token_ids_.erase(tab.context_token);
-          }
-          return true;
-        }) > 0) {
-      NotifyTabContextSubscribers();
+    if (std::erase_if(pending_attached_tabs_,
+                      [&](const TabInfo& tab) {
+                        if (!tab.pending_delayed_upload &&
+                            !pending.contains(tab.context_token)) {
+                          return false;
+                        }
+                        if (tab.pending_delayed_upload) {
+                          delayed_tab_token_ids_.erase(tab.context_token);
+                        }
+                        return true;
+                      }) > 0 &&
+        RebuildAttachedTabSnapshot()) {
+      tab_context_dirty_ = true;
     }
   }
   // `uploaded_context_tokens_` is always cleared upon query submission or
-  // cancel since they are only for 1 round of submissions:
+  // cancel since they are only for one round of submissions.
   uploaded_context_tokens_.clear();
   MaybeNotifyTabContextSubscribers();
 }
@@ -871,7 +863,9 @@ void ContextualSearchSessionHandle::CreateSearchUrl(
     MarkTabAckByServer(token);
   }
 
-  displaced_submitted_tabs_.clear();
+  std::erase_if(submitted_tabs_, [](const SubmittedTabEntry& entry) {
+    return entry.is_pending_removal();
+  });
   sts_toggled_removed_contexts_.clear();
   smart_tab_sharing_toggled_since_last_turn_ = false;
 
@@ -913,12 +907,13 @@ void ContextualSearchSessionHandle::OnSmartTabSharingToggled(bool active) {
       // Collect request IDs and add to `tab_context_.deselected` so
       // GetTabsFromContext in ActiveTaskContextProviderImpl filters out
       // submitted task attachments.
-      for (const TabInfo& tab : tab_context_.attached) {
-        if (!tab.submitted) {
-          continue;
-        }
+      for (const SubmittedTabEntry& entry : submitted_tabs_) {
+        const TabInfo& tab = entry.info;
         if (tab.request_id.has_value()) {
           sts_toggled_removed_contexts_.push_back(tab.request_id.value());
+        }
+        if (!entry.is_active()) {
+          continue;
         }
         if (const auto* file_info =
                 context_controller
@@ -929,11 +924,6 @@ void ContextualSearchSessionHandle::OnSmartTabSharingToggled(bool active) {
                 std::make_pair(file_info->tab_url.value_or(GURL()),
                                file_info->tab_title.value_or(""));
           }
-        }
-      }
-      for (const TabInfo& tab : displaced_submitted_tabs_) {
-        if (tab.request_id.has_value()) {
-          sts_toggled_removed_contexts_.push_back(tab.request_id.value());
         }
       }
 
@@ -990,9 +980,11 @@ void ContextualSearchSessionHandle::OnSmartTabSharingToggled(bool active) {
             return true;
           };
 
-      bool did_delete_tab =
-          std::erase_if(tab_context_.attached, [&](const TabInfo& tab) {
-            if (!tab.submitted || is_smart_or_implicit_tab(tab.context_token)) {
+      const bool did_delete_tab =
+          std::erase_if(submitted_tabs_, [&](const SubmittedTabEntry& entry) {
+            const TabInfo& tab = entry.info;
+            if (!entry.is_active() ||
+                is_smart_or_implicit_tab(tab.context_token)) {
               return false;
             }
             if (tab.request_id.has_value()) {
@@ -1009,8 +1001,8 @@ void ContextualSearchSessionHandle::OnSmartTabSharingToggled(bool active) {
               }
             }
             return true;
-          });
-      if (did_delete_tab) {
+          }) > 0;
+      if (did_delete_tab && RebuildAttachedTabSnapshot()) {
         tab_context_dirty_ = true;
       }
 
@@ -1060,12 +1052,14 @@ ContextualSearchSessionHandle::TakeRemovedContexts() {
   bool signal_browser_tab_deletions = base::FeatureList::IsEnabled(
       lens::features::kLensDeleteContextOnPageNavigation);
 
-  auto maybe_remove_persisted_tab = [&](const TabInfo& tab, bool is_displaced) {
-    if (!tab.submitted || !tab.tab_id.has_value()) {
-      return false;
+  auto should_erase_submitted_entry = [&](const SubmittedTabEntry& entry) {
+    const TabInfo& tab = entry.info;
+    if (!tab.tab_id.has_value()) {
+      return entry.is_pending_removal();
     }
     const SessionID session_id = *tab.tab_id;
     const base::UnguessableToken& persisted_token = tab.context_token;
+    const bool is_displaced = IsSubmittedEntryDisplaced(entry);
     base::UnguessableToken token_to_validate;
     bool should_remove_from_server = false;
 
@@ -1122,13 +1116,11 @@ ContextualSearchSessionHandle::TakeRemovedContexts() {
       }
     }
 
-    // Entries in `displaced_submitted_tabs_` were moved out of `attached` or
-    // `restored` either by same-page recontextualization in `AddAttachedTab()`
-    // (`is_superceded == true`, or replaced in `attached` by an equivalent
-    // URL) or by reactive tab closure / cross-URL navigation in
-    // `OnTabClosedOrNavigated()` (where `tab_validator` may not be wired up).
-    // Report non-superseded displaced entries as removed when the tab is no
-    // longer attached or is now attached at a non-equivalent URL.
+    // Displaced submitted entries were either marked pending removal (by tab
+    // closure, navigation, or deletion) or shadowed by a pending attachment
+    // for the same tab (where `tab_validator` may not be wired up). Report
+    // non-superseded displaced entries as removed when the tab is no longer
+    // attached or is now attached at a non-equivalent URL.
     if (!should_remove_from_server && is_displaced &&
         signal_browser_tab_deletions) {
       const auto* persisted_file_info =
@@ -1148,14 +1140,20 @@ ContextualSearchSessionHandle::TakeRemovedContexts() {
                    !AreUrlsEquivalent(tab.url, tab.title, attached_it->url,
                                       attached_it->title)) {
           should_remove_from_server = true;
-        } else if (attached_it->context_token != persisted_token) {
+        } else if (attached_it->context_token != persisted_token &&
+                   !attached_it->pending_delayed_upload &&
+                   context_controller->GetFileInfo(
+                       attached_it->context_token) != nullptr) {
           context_controller->MarkFileSuperceded(persisted_token);
         }
       }
     }
 
     if (!should_remove_from_server) {
-      return false;
+      // Pending-removal entries are only inspected once; active entries stay
+      // in place so same-page pending uploads inherit attach order and
+      // `uploaded` state when promoted by `MarkTabAckByServer()`.
+      return entry.is_pending_removal();
     }
 
     // Add tab `request_id` to server for tab removal on the server.
@@ -1235,19 +1233,35 @@ ContextualSearchSessionHandle::TakeRemovedContexts() {
     return true;
   };
 
-  // Entries in `displaced_submitted_tabs_` may have been displaced in
-  // `AddAttachedTab()` by same-page recontextualization (`is_superceded ==
-  // true`, not added to `removed_contexts`) or by cross-URL navigation /
-  // `DeleteFile()` (added to `removed_contexts`). `maybe_remove_persisted_tab`
-  // handles both the check and the shared controller/token cleanup.
-  for (const TabInfo& tab : displaced_submitted_tabs_) {
-    maybe_remove_persisted_tab(tab, /*is_displaced=*/true);
+  // Evaluate entries without mutating `submitted_tabs_` mid-loop because
+  // `GetActiveTokenForTab()` scans `submitted_tabs_`. Inspect pending-removal
+  // entries before active entries so a stale entry for a tab still sees any
+  // newer active entry for the same tab.
+  std::vector<bool> erase_flags(submitted_tabs_.size(), false);
+  for (size_t i = 0; i < submitted_tabs_.size(); ++i) {
+    if (submitted_tabs_[i].is_pending_removal()) {
+      erase_flags[i] = should_erase_submitted_entry(submitted_tabs_[i]);
+    }
   }
-  displaced_submitted_tabs_.clear();
+  bool erased_active = false;
+  for (size_t i = 0; i < submitted_tabs_.size(); ++i) {
+    if (submitted_tabs_[i].is_active()) {
+      erase_flags[i] = should_erase_submitted_entry(submitted_tabs_[i]);
+      erased_active |= erase_flags[i];
+    }
+  }
+  size_t write_index = 0;
+  for (size_t i = 0; i < submitted_tabs_.size(); ++i) {
+    if (!erase_flags[i]) {
+      if (write_index != i) {
+        submitted_tabs_[write_index] = std::move(submitted_tabs_[i]);
+      }
+      ++write_index;
+    }
+  }
+  submitted_tabs_.resize(write_index);
 
-  if (std::erase_if(tab_context_.attached, [&](const TabInfo& tab) {
-        return maybe_remove_persisted_tab(tab, /*is_displaced=*/false);
-      }) > 0) {
+  if (erased_active && RebuildAttachedTabSnapshot()) {
     tab_context_dirty_ = true;
   }
   MaybeNotifyTabContextSubscribers();
@@ -1269,8 +1283,8 @@ ContextualSearchSessionHandle::MarkQuerySubmitted(
       file_tokens.push_back(token);
     }
   }
-  // Keep tabs but clear the files. Move any tab tokens in current
-  // turn/submission into `tab_context_.attached`.
+  // Keep tabs but clear the files. Promote any tab tokens in the current
+  // turn/submission into `submitted_tabs_`.
   ClearFiles(/*query_submitted=*/true);
 
   // Record the total number of persisted tabs attached to the session for this
@@ -1337,9 +1351,11 @@ ContextualSearchSessionHandle::GetSubmittedContextTokens() const {
 std::vector<base::UnguessableToken>
 ContextualSearchSessionHandle::GetActiveSubmittedContextTokens() const {
   std::vector<base::UnguessableToken> tokens = submitted_context_tokens_;
-  for (const TabInfo& tab : tab_context_.attached) {
-    if (!tab.submitted || !tab.tab_id.has_value() ||
-        tab_context_.deselected.contains(*tab.tab_id)) {
+  for (const SubmittedTabEntry& entry : submitted_tabs_) {
+    const TabInfo& tab = entry.info;
+    if (!entry.is_active() || !tab.tab_id.has_value() ||
+        tab_context_.deselected.contains(*tab.tab_id) ||
+        IsSubmittedEntryDisplaced(entry)) {
       continue;
     }
     if (!std::ranges::contains(tokens, tab.context_token)) {
@@ -1394,8 +1410,9 @@ void ContextualSearchSessionHandle::SetSubmittedContextTokens(
 ContextualSearchSessionHandle::PersistedTabsMap
 ContextualSearchSessionHandle::GetPersistedTabs() const {
   PersistedTabsMap persisted;
-  for (const TabInfo& tab : tab_context_.attached) {
-    if (!tab.submitted || !tab.tab_id.has_value() ||
+  for (const SubmittedTabEntry& entry : submitted_tabs_) {
+    const TabInfo& tab = entry.info;
+    if (!entry.is_active() || !tab.tab_id.has_value() ||
         !tab.request_id.has_value()) {
       continue;
     }
@@ -1406,25 +1423,43 @@ ContextualSearchSessionHandle::GetPersistedTabs() const {
 }
 
 void ContextualSearchSessionHandle::ClearAllPersistedTabs() {
-  displaced_submitted_tabs_.clear();
-  if (std::erase_if(tab_context_.attached,
-                    [](const TabInfo& tab) { return tab.submitted; }) > 0) {
+  if (submitted_tabs_.empty()) {
+    return;
+  }
+  submitted_tabs_.clear();
+  if (RebuildAttachedTabSnapshot()) {
     tab_context_dirty_ = true;
   }
 }
 
 void ContextualSearchSessionHandle::SetPersistedTabs(
     PersistedTabsMap new_persisted_tabs) {
+  if (submitted_tabs_.empty() && new_persisted_tabs.empty()) {
+    return;
+  }
   base::flat_map<SessionID, std::pair<GURL, std::string>> existing_tab_metadata;
-  for (const TabInfo& tab : tab_context_.attached) {
-    if (tab.tab_id.has_value() && (!tab.url.is_empty() || !tab.title.empty())) {
-      existing_tab_metadata[*tab.tab_id] = {tab.url, tab.title};
+  if (!new_persisted_tabs.empty()) {
+    auto record_metadata = [&](const TabInfo& tab) {
+      if (tab.tab_id.has_value() &&
+          (!tab.url.is_empty() || !tab.title.empty())) {
+        existing_tab_metadata[*tab.tab_id] = {tab.url, tab.title};
+      }
+    };
+    for (const SubmittedTabEntry& entry : submitted_tabs_) {
+      if (entry.is_active()) {
+        record_metadata(entry.info);
+      }
+    }
+    for (const TabInfo& tab : pending_attached_tabs_) {
+      record_metadata(tab);
     }
   }
-  ClearAllPersistedTabs();
+  // Clear directly instead of calling `ClearAllPersistedTabs()` so the
+  // snapshot is rebuilt only once with the final persisted set.
+  submitted_tabs_.clear();
   auto* controller = GetController();
   for (auto& [session_id, token_and_req] : new_persisted_tabs) {
-    TabInfo& tab = tab_context_.attached.emplace_back();
+    TabInfo tab;
     tab.tab_id = session_id;
     tab.context_token = token_and_req.first;
     tab.request_id = std::move(token_and_req.second);
@@ -1449,6 +1484,10 @@ void ContextualSearchSessionHandle::SetPersistedTabs(
     }
     tab.uploaded = true;
     tab.submitted = true;
+    submitted_tabs_.push_back(
+        {.info = std::move(tab), .state = SubmittedTabState::kActive});
+  }
+  if (RebuildAttachedTabSnapshot()) {
     tab_context_dirty_ = true;
   }
   MaybeNotifyTabContextSubscribers();
@@ -1565,7 +1604,7 @@ base::UnguessableToken ContextualSearchSessionHandle::AddPendingDelayedTab(
 std::vector<SessionID> ContextualSearchSessionHandle::GetPendingDelayedTabIds()
     const {
   std::vector<SessionID> tab_ids;
-  for (const auto& tab : tab_context_.attached) {
+  for (const auto& tab : pending_attached_tabs_) {
     if (tab.pending_delayed_upload && tab.tab_id.has_value()) {
       tab_ids.push_back(*tab.tab_id);
     }
@@ -1577,7 +1616,7 @@ std::optional<SessionID> ContextualSearchSessionHandle::RemovePendingDelayedTab(
     const base::UnguessableToken& token) {
   std::optional<SessionID> removed_tab_id;
   const bool attached_removed =
-      std::erase_if(tab_context_.attached, [&](const TabInfo& tab) {
+      std::erase_if(pending_attached_tabs_, [&](const TabInfo& tab) {
         if (!tab.pending_delayed_upload || tab.context_token != token) {
           return false;
         }
@@ -1594,7 +1633,9 @@ std::optional<SessionID> ContextualSearchSessionHandle::RemovePendingDelayedTab(
     }
     delayed_tab_token_ids_.erase(it);
   }
-  NotifyTabContextSubscribers();
+  if (RebuildAttachedTabSnapshot()) {
+    NotifyTabContextSubscribers();
+  }
   return removed_tab_id;
 }
 
@@ -1644,10 +1685,7 @@ std::optional<SessionID> ContextualSearchSessionHandle::DeleteTabContext(
        std::ranges::contains(submitted_context_tokens_, current_token))) {
     delete_token(current_token);
   }
-  if (tab_id.has_value() &&
-      std::erase_if(tab_context_.restored, [&](const TabInfo& tab) {
-        return tab.tab_id == tab_id;
-      }) > 0) {
+  if (tab_id.has_value() && PruneRestoredTabIfDetached(*tab_id)) {
     NotifyTabContextSubscribers();
   }
   return tab_id;
@@ -1682,16 +1720,23 @@ ContextualSearchSessionHandle::DeleteTabContext(
 
   bool was_submitted_or_restored = in_restored;
   add_unique_valid_token(GetTokenForTab(session_id));
-  for (const auto& attached_tab : tab_context_.attached) {
-    if (attached_tab.tab_id == session_id) {
-      add_unique_valid_token(attached_tab.context_token);
-      if (!tab_url.is_valid() && attached_tab.url.is_valid()) {
-        tab_url = attached_tab.url;
-        tab_title = attached_tab.title;
+  for (const auto& pending_tab : pending_attached_tabs_) {
+    if (pending_tab.tab_id == session_id) {
+      add_unique_valid_token(pending_tab.context_token);
+      if (!tab_url.is_valid() && pending_tab.url.is_valid()) {
+        tab_url = pending_tab.url;
+        tab_title = pending_tab.title;
       }
-      if (attached_tab.submitted) {
-        was_submitted_or_restored = true;
+    }
+  }
+  for (const auto& entry : submitted_tabs_) {
+    if (entry.is_active() && entry.info.tab_id == session_id) {
+      add_unique_valid_token(entry.info.context_token);
+      if (!tab_url.is_valid() && entry.info.url.is_valid()) {
+        tab_url = entry.info.url;
+        tab_title = entry.info.title;
       }
+      was_submitted_or_restored = true;
     }
   }
   for (const auto& restored_tab : tab_context_.restored) {
@@ -1734,11 +1779,7 @@ ContextualSearchSessionHandle::DeleteTabContext(
     // associated with the same `session_id`. Skip tokens that were already
     // removed by a prior cascade so submitted tokens are not deleted a second
     // time from `context_controller`.
-    if (!std::ranges::contains(uploaded_context_tokens_, token) &&
-        !std::ranges::contains(submitted_context_tokens_, token) &&
-        !IsTokenInTabList(tab_context_.attached, token,
-                          /*must_be_submitted=*/false) &&
-        !delayed_tab_token_ids_.contains(token)) {
+    if (!IsTokenTracked(token) && !delayed_tab_token_ids_.contains(token)) {
       continue;
     }
     if (!DeleteFile(token)) {
@@ -1753,10 +1794,12 @@ ContextualSearchSessionHandle::DeleteTabContext(
 
   if (deselection_enabled && was_submitted_or_restored) {
     const bool already_displaced = std::ranges::any_of(
-        displaced_submitted_tabs_,
-        [session_id](const TabInfo& tab) { return tab.tab_id == session_id; });
+        submitted_tabs_, [session_id](const SubmittedTabEntry& entry) {
+          return entry.is_pending_removal() && entry.info.tab_id == session_id;
+        });
     if (!already_displaced && submitted_restored_tab.has_value()) {
-      displaced_submitted_tabs_.push_back(std::move(*submitted_restored_tab));
+      submitted_tabs_.push_back({.info = std::move(*submitted_restored_tab),
+                                 .state = SubmittedTabState::kPendingRemoval});
     }
     std::erase_if(submitted_context_tokens_,
                   [&](const base::UnguessableToken& token) {
@@ -1807,53 +1850,89 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
 
   bool tab_context_changed = false;
 
-  // 1. Inspect `tab_context_.attached`.
-  if (std::erase_if(tab_context_.attached, [&](TabInfo& tab) {
+  auto prepare_eviction = [&](TabInfo& tab, bool backfill_metadata,
+                              const FileInfo** out_info) -> bool {
+    if (!tab.url.is_empty() &&
+        should_keep_for_current_url(tab.url, tab.title)) {
+      return false;
+    }
+    const FileInfo* info =
+        (context_controller && !tab.context_token.is_empty())
+            ? context_controller->GetFileInfo(tab.context_token)
+            : nullptr;
+    GURL tab_url = tab.url;
+    std::string tab_title = tab.title;
+    if (tab_url.is_empty() && info && info->tab_url.has_value()) {
+      tab_url = *info->tab_url;
+      tab_title = info->tab_title.value_or("");
+    }
+    if (tab.url.is_empty() && should_keep_for_current_url(tab_url, tab_title)) {
+      return false;
+    }
+    append_unique_token(tab.context_token);
+    delayed_tab_token_ids_.erase(tab.context_token);
+    std::erase(uploaded_context_tokens_, tab.context_token);
+    if (backfill_metadata) {
+      if (!tab.request_id.has_value() && info && info->request_id.has_value()) {
+        tab.request_id = info->request_id;
+      }
+      if (tab.url.is_empty()) {
+        tab.url = std::move(tab_url);
+        tab.title = std::move(tab_title);
+      }
+    }
+    *out_info = info;
+    return true;
+  };
+
+  // Inspect pending current-turn attachments.
+  std::vector<base::UnguessableToken> pending_to_delete;
+  bool attached_sources_changed =
+      std::erase_if(pending_attached_tabs_, [&](TabInfo& tab) {
         if (tab.tab_id != tab_session_id) {
           return false;
         }
-        GURL tab_url = tab.url;
-        std::string tab_title = tab.title;
-        const FileInfo* info =
-            (context_controller && !tab.context_token.is_empty())
-                ? context_controller->GetFileInfo(tab.context_token)
-                : nullptr;
-        if (tab_url.is_empty() && info && info->tab_url.has_value()) {
-          tab_url = *info->tab_url;
-          tab_title = info->tab_title.value_or("");
-        }
-        if (should_keep_for_current_url(tab_url, tab_title)) {
+        const bool was_submitted =
+            std::ranges::contains(submitted_context_tokens_, tab.context_token);
+        const FileInfo* info = nullptr;
+        if (!prepare_eviction(tab, /*backfill_metadata=*/was_submitted,
+                              &info)) {
           return false;
         }
-
-        append_unique_token(tab.context_token);
-        delayed_tab_token_ids_.erase(tab.context_token);
-        std::erase(uploaded_context_tokens_, tab.context_token);
-        const bool was_submitted =
-            tab.submitted ||
-            std::ranges::contains(submitted_context_tokens_, tab.context_token);
         std::erase(submitted_context_tokens_, tab.context_token);
         if (was_submitted) {
-          tab.submitted = true;
-          if (!tab.request_id.has_value() && info &&
-              info->request_id.has_value()) {
-            tab.request_id = info->request_id;
+          if (!IsTokenInSubmittedTabs(tab.context_token,
+                                      /*active_only=*/false)) {
+            tab.submitted = true;
+            submitted_tabs_.push_back(
+                {.info = std::move(tab),
+                 .state = SubmittedTabState::kPendingRemoval});
           }
-          if (tab.url.is_empty()) {
-            tab.url = tab_url;
-            tab.title = tab_title;
-          }
-          displaced_submitted_tabs_.push_back(std::move(tab));
         } else if (info) {
-          context_controller->DeleteFile(tab.context_token);
+          pending_to_delete.push_back(tab.context_token);
         }
         return true;
-      }) > 0) {
-    tab_context_changed = true;
+      }) > 0;
+  for (const auto& token : pending_to_delete) {
+    context_controller->DeleteFile(token);
   }
 
-  // 2. Clean up any remaining uploaded or submitted tokens for this tab in the
-  // controller (e.g., if tokens were added without `tab_context_.attached`).
+  // Inspect active submitted tabs.
+  for (SubmittedTabEntry& entry : submitted_tabs_) {
+    if (!entry.is_active() || entry.info.tab_id != tab_session_id) {
+      continue;
+    }
+    const FileInfo* info = nullptr;
+    if (!prepare_eviction(entry.info, /*backfill_metadata=*/true, &info)) {
+      continue;
+    }
+    std::erase(submitted_context_tokens_, entry.info.context_token);
+    entry.state = SubmittedTabState::kPendingRemoval;
+    attached_sources_changed = true;
+  }
+
+  // Clean up any remaining uploaded or submitted tokens for this tab in the
+  // controller (e.g., if tokens were added without `AddAttachedTab()`).
   if (context_controller) {
     std::vector<base::UnguessableToken> uploaded_to_delete;
     std::erase_if(uploaded_context_tokens_, [&](const auto& token) {
@@ -1867,8 +1946,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
       }
       append_unique_token(token);
       if (!std::ranges::contains(submitted_context_tokens_, token) &&
-          !IsTokenInTabList(displaced_submitted_tabs_, token,
-                            /*must_be_submitted=*/false)) {
+          !IsTokenInSubmittedTabs(token, /*active_only=*/false)) {
         uploaded_to_delete.push_back(token);
       }
       return true;
@@ -1887,8 +1965,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
         return false;
       }
       append_unique_token(token);
-      if (!IsTokenInTabList(displaced_submitted_tabs_, token,
-                            /*must_be_submitted=*/false)) {
+      if (!IsTokenInSubmittedTabs(token, /*active_only=*/false)) {
         TabInfo displaced;
         displaced.tab_id = tab_session_id;
         displaced.context_token = token;
@@ -1896,13 +1973,19 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
         displaced.url = info->tab_url.value_or(GURL());
         displaced.title = info->tab_title.value_or("");
         displaced.submitted = true;
-        displaced_submitted_tabs_.push_back(std::move(displaced));
+        submitted_tabs_.push_back(
+            {.info = std::move(displaced),
+             .state = SubmittedTabState::kPendingRemoval});
       }
       return true;
     });
   }
 
-  // 3. Clean up any orphaned `delayed_tab_token_ids_` for this tab.
+  if (attached_sources_changed && RebuildAttachedTabSnapshot()) {
+    tab_context_changed = true;
+  }
+
+  // Clean up any orphaned `delayed_tab_token_ids_` for this tab.
   const bool tab_still_attached = std::ranges::any_of(
       tab_context_.attached, [&](const TabInfo& attached_tab) {
         return attached_tab.tab_id == tab_session_id;
@@ -1917,7 +2000,7 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
     });
   }
 
-  // 4. Inspect `tab_context_.restored`.
+  // Inspect `tab_context_.restored`.
   if (std::erase_if(tab_context_.restored, [&](TabInfo& tab) {
         if (tab.tab_id != tab_session_id) {
           return false;
@@ -1925,20 +2008,23 @@ ContextualSearchSessionHandle::OnTabClosedOrNavigated(
         if (should_keep_for_current_url(tab.url, tab.title)) {
           return false;
         }
-        const bool already_displaced = std::ranges::any_of(
-            displaced_submitted_tabs_, [&](const TabInfo& displaced) {
-              return displaced.tab_id == tab_session_id;
+        const bool already_pending_removal = std::ranges::any_of(
+            submitted_tabs_, [&](const SubmittedTabEntry& entry) {
+              return entry.is_pending_removal() &&
+                     entry.info.tab_id == tab_session_id;
             });
-        if (!already_displaced) {
+        if (!already_pending_removal) {
           tab.submitted = true;
-          displaced_submitted_tabs_.push_back(std::move(tab));
+          submitted_tabs_.push_back(
+              {.info = std::move(tab),
+               .state = SubmittedTabState::kPendingRemoval});
         }
         return true;
       }) > 0) {
     tab_context_changed = true;
   }
 
-  // 5. Clear stale deselection entry if the tab closed or navigated away.
+  // Clear stale deselection entry if the tab closed or navigated away.
   if (auto it = tab_context_.deselected.find(tab_session_id);
       it != tab_context_.deselected.end()) {
     if (tab_was_closed ||
@@ -1968,8 +2054,10 @@ bool ContextualSearchSessionHandle::IsTabDisplaced(
            AreUrlsEquivalent(url, title, other_url, other_title);
   };
   const bool in_displaced =
-      std::ranges::any_of(displaced_submitted_tabs_, [&](const TabInfo& tab) {
-        return tab.tab_id == tab_session_id && matches_url(tab.url, tab.title);
+      std::ranges::any_of(submitted_tabs_, [&](const SubmittedTabEntry& entry) {
+        return entry.info.tab_id == tab_session_id &&
+               IsSubmittedEntryDisplaced(entry) &&
+               matches_url(entry.info.url, entry.info.title);
       });
   if (!in_displaced) {
     return false;
@@ -1997,9 +2085,11 @@ bool ContextualSearchSessionHandle::IsTabDisplaced(
 bool ContextualSearchSessionHandle::IsContextDisplaced(
     int64_t context_id) const {
   return std::ranges::any_of(
-      displaced_submitted_tabs_, [&](const TabInfo& tab) {
+      submitted_tabs_, [&](const SubmittedTabEntry& entry) {
+        const TabInfo& tab = entry.info;
         if (!tab.request_id.has_value() || !tab.request_id->has_context_id() ||
-            tab.request_id->context_id() != context_id) {
+            tab.request_id->context_id() != context_id ||
+            !IsSubmittedEntryDisplaced(entry)) {
           return false;
         }
         // A tab that was recontextualized or re-attached at the same page
@@ -2009,50 +2099,154 @@ bool ContextualSearchSessionHandle::IsContextDisplaced(
       });
 }
 
+bool ContextualSearchSessionHandle::RebuildAttachedTabSnapshot() {
+  std::vector<TabInfo> rebuilt;
+  rebuilt.reserve(submitted_tabs_.size() + pending_attached_tabs_.size());
+  base::flat_set<SessionID> shadowed_tab_ids;
+
+  for (const SubmittedTabEntry& entry : submitted_tabs_) {
+    if (!entry.is_active()) {
+      continue;
+    }
+    if (entry.info.tab_id.has_value()) {
+      auto pending_it = std::ranges::find(pending_attached_tabs_,
+                                          entry.info.tab_id, &TabInfo::tab_id);
+      if (pending_it != pending_attached_tabs_.end()) {
+        TabInfo effective = *pending_it;
+        // Preserve `uploaded` while an implicit or delayed re-attachment
+        // shadows an equivalent submitted page so chip state stays stable
+        // before and after submit.
+        const bool is_same_page =
+            effective.url.is_empty() || entry.info.url.is_empty() ||
+            AreUrlsEquivalent(entry.info.url, entry.info.title, effective.url,
+                              effective.title);
+        if (is_same_page) {
+          effective.uploaded = effective.uploaded || entry.info.uploaded;
+        }
+        rebuilt.push_back(std::move(effective));
+        shadowed_tab_ids.insert(*entry.info.tab_id);
+        continue;
+      }
+    }
+    rebuilt.push_back(entry.info);
+  }
+
+  for (const TabInfo& tab : pending_attached_tabs_) {
+    if (tab.tab_id.has_value() && shadowed_tab_ids.contains(*tab.tab_id)) {
+      continue;
+    }
+    rebuilt.push_back(tab);
+  }
+
+  if (rebuilt == tab_context_.attached) {
+    return false;
+  }
+  tab_context_.attached = std::move(rebuilt);
+  return true;
+}
+
+bool ContextualSearchSessionHandle::PruneRestoredTabIfDetached(
+    SessionID tab_id) {
+  if (std::ranges::contains(tab_context_.attached, tab_id, &TabInfo::tab_id)) {
+    return false;
+  }
+  return std::erase_if(tab_context_.restored, [&](const TabInfo& tab) {
+           return tab.tab_id == tab_id;
+         }) > 0;
+}
+
 void ContextualSearchSessionHandle::AddAttachedTab(TabInfo tab) {
   CHECK(tab.tab_id.has_value());
+  CHECK(!tab.submitted);
   tab.restored_from_aim = false;
   auto it =
-      std::ranges::find(tab_context_.attached, tab.tab_id, &TabInfo::tab_id);
-  // De-duplicate tabs.
-  if (it == tab_context_.attached.end()) {
-    tab_context_.attached.push_back(std::move(tab));
+      std::ranges::find(pending_attached_tabs_, tab.tab_id, &TabInfo::tab_id);
+  if (it == pending_attached_tabs_.end()) {
+    pending_attached_tabs_.push_back(std::move(tab));
   } else if (*it == tab) {
     return;
   } else {
-    if (it->submitted) {
-      tab.uploaded = tab.uploaded || it->uploaded;
-    }
-    if (it->submitted && it->context_token != tab.context_token) {
-      displaced_submitted_tabs_.push_back(std::move(*it));
-    }
     *it = std::move(tab);
   }
-  NotifyTabContextSubscribers();
+  if (RebuildAttachedTabSnapshot()) {
+    NotifyTabContextSubscribers();
+  }
 }
 
 void ContextualSearchSessionHandle::RemoveAttachedTabForToken(
     const base::UnguessableToken& file_token) {
   std::optional<SessionID> removed_tab_id;
-  bool changed = std::erase_if(tab_context_.attached, [&](TabInfo& tab) {
-                   if (tab.context_token != file_token) {
-                     return false;
-                   }
-                   removed_tab_id = tab.tab_id;
-                   if (tab.submitted && tab.request_id.has_value()) {
-                     displaced_submitted_tabs_.push_back(std::move(tab));
-                   }
-                   return true;
-                 }) > 0;
+  bool removed_pending = false;
+  bool removed_active_submitted = false;
+
+  std::erase_if(pending_attached_tabs_, [&](const TabInfo& tab) {
+    if (tab.context_token != file_token) {
+      return false;
+    }
+    removed_tab_id = tab.tab_id;
+    removed_pending = true;
+    return true;
+  });
+
+  std::erase_if(submitted_tabs_, [&](SubmittedTabEntry& entry) {
+    if (entry.info.context_token != file_token) {
+      return false;
+    }
+    if (entry.is_active()) {
+      removed_tab_id = entry.info.tab_id;
+      removed_active_submitted = true;
+    }
+    if (entry.info.request_id.has_value()) {
+      entry.state = SubmittedTabState::kPendingRemoval;
+      return false;
+    }
+    return true;
+  });
+
+  if (!removed_pending && !removed_active_submitted) {
+    return;
+  }
+
+  bool changed = RebuildAttachedTabSnapshot();
   if (removed_tab_id.has_value()) {
-    changed |= std::erase_if(tab_context_.restored, [&](const TabInfo& tab) {
-                 return tab.tab_id == *removed_tab_id;
-               }) > 0;
+    changed |= PruneRestoredTabIfDetached(*removed_tab_id);
   }
   if (!changed) {
     return;
   }
   NotifyTabContextSubscribers();
+}
+
+bool ContextualSearchSessionHandle::IsTokenInSubmittedTabs(
+    const base::UnguessableToken& token,
+    bool active_only) const {
+  return std::ranges::any_of(submitted_tabs_,
+                             [&](const SubmittedTabEntry& entry) {
+                               return entry.info.context_token == token &&
+                                      (!active_only || entry.is_active());
+                             });
+}
+
+bool ContextualSearchSessionHandle::IsSubmittedEntryDisplaced(
+    const SubmittedTabEntry& entry) const {
+  if (entry.is_pending_removal()) {
+    return true;
+  }
+  if (!entry.info.tab_id.has_value()) {
+    return false;
+  }
+  return std::ranges::any_of(pending_attached_tabs_, [&](const TabInfo& tab) {
+    return tab.tab_id == entry.info.tab_id &&
+           tab.context_token != entry.info.context_token;
+  });
+}
+
+bool ContextualSearchSessionHandle::IsTokenTracked(
+    const base::UnguessableToken& token) const {
+  return std::ranges::contains(uploaded_context_tokens_, token) ||
+         std::ranges::contains(submitted_context_tokens_, token) ||
+         TabInfo::ContainsToken(pending_attached_tabs_, token) ||
+         IsTokenInSubmittedTabs(token, /*active_only=*/true);
 }
 
 void ContextualSearchSessionHandle::NotifyTabContextSubscribers() {
@@ -2139,11 +2333,15 @@ base::UnguessableToken ContextualSearchSessionHandle::GetActiveTokenForTab(
     }
   }
   if (base::FeatureList::IsEnabled(omnibox::kContextManagementInComposebox)) {
+    // Skip active submitted entries shadowed by a pending attachment (such as
+    // a delayed tab absent from `uploaded_context_tokens_`).
     auto it = std::ranges::find_if(
-        tab_context_.attached,
-        [&](const TabInfo& tab) { return tab.tab_id == tab_session_id; });
-    if (it != tab_context_.attached.end() && it->submitted) {
-      return it->context_token;
+        submitted_tabs_, [&](const SubmittedTabEntry& entry) {
+          return entry.is_active() && entry.info.tab_id == tab_session_id &&
+                 !IsSubmittedEntryDisplaced(entry);
+        });
+    if (it != submitted_tabs_.end()) {
+      return it->info.context_token;
     }
   }
 
@@ -2166,26 +2364,53 @@ void ContextualSearchSessionHandle::MarkTabAckByServer(
   // Request ID must exist, as the tab was already submitted to server.
   CHECK(file_info->request_id.has_value());
   const SessionID tab_id = *file_info->tab_session_id;
-  auto tab = std::ranges::find_if(
-      tab_context_.attached,
+
+  TabInfo promoted;
+  auto pending_it = std::ranges::find_if(
+      pending_attached_tabs_,
       [&](const TabInfo& info) { return info.tab_id == tab_id; });
-  if (tab == tab_context_.attached.end()) {
-    tab = tab_context_.attached.emplace(tab_context_.attached.end());
-    tab->tab_id = tab_id;
+  if (pending_it != pending_attached_tabs_.end() &&
+      pending_it->context_token == token) {
+    promoted = std::move(*pending_it);
+    pending_attached_tabs_.erase(pending_it);
   }
-  // The token may be newer than the one previously marked, e.g. after
-  // recontextualization.
-  tab->context_token = token;
-  tab->request_id = file_info->request_id;
+  promoted.tab_id = tab_id;
+  promoted.context_token = token;
+  promoted.request_id = file_info->request_id;
   if (file_info->tab_url.has_value()) {
-    tab->url = *file_info->tab_url;
+    promoted.url = *file_info->tab_url;
   }
   if (file_info->tab_title.has_value()) {
-    tab->title = *file_info->tab_title;
+    promoted.title = *file_info->tab_title;
   }
-  tab->uploaded = tab->uploaded || !file_info->is_implicit_upload;
-  tab->submitted = true;
-  tab_context_dirty_ = true;
+  promoted.restored_from_aim = false;
+  promoted.pending_delayed_upload = false;
+  promoted.submitted = true;
+
+  auto submitted_it = std::ranges::find_if(
+      submitted_tabs_, [&](const SubmittedTabEntry& entry) {
+        return entry.is_active() && entry.info.tab_id == tab_id;
+      });
+  if (submitted_it == submitted_tabs_.end()) {
+    promoted.uploaded = promoted.uploaded || !file_info->is_implicit_upload;
+    submitted_tabs_.push_back(
+        {.info = std::move(promoted), .state = SubmittedTabState::kActive});
+  } else {
+    TabInfo previous = std::move(submitted_it->info);
+    if (promoted.url.is_empty()) {
+      promoted.url = previous.url;
+    }
+    if (promoted.title.empty()) {
+      promoted.title = previous.title;
+    }
+    promoted.uploaded = previous.uploaded || promoted.uploaded ||
+                        !file_info->is_implicit_upload;
+    submitted_it->info = std::move(promoted);
+  }
+
+  if (RebuildAttachedTabSnapshot()) {
+    tab_context_dirty_ = true;
+  }
 }
 
 void ContextualSearchSessionHandle::NotifyQuerySubmittedSessionState(
@@ -2230,11 +2455,15 @@ base::UnguessableToken ContextualSearchSessionHandle::GetTokenForTab(
   if (!active_token.is_empty()) {
     return active_token;
   }
+  // Skip active submitted entries shadowed by a pending attachment (such as a
+  // delayed tab absent from `uploaded_context_tokens_`).
   auto it = std::ranges::find_if(
-      tab_context_.attached,
-      [&](const TabInfo& tab) { return tab.tab_id == tab_session_id; });
-  if (it != tab_context_.attached.end() && it->submitted) {
-    return it->context_token;
+      submitted_tabs_, [&](const SubmittedTabEntry& entry) {
+        return entry.is_active() && entry.info.tab_id == tab_session_id &&
+               !IsSubmittedEntryDisplaced(entry);
+      });
+  if (it != submitted_tabs_.end()) {
+    return it->info.context_token;
   }
   return base::UnguessableToken();
 }
