@@ -162,6 +162,9 @@ PERFETTO_DEFINE_CATEGORIES_IN_NAMESPACE_WITH_ATTRS(
     perfetto::Category("identity"),
     perfetto::Category("ime"),
     perfetto::Category("IndexedDB"),
+    perfetto::Category("initial_webui").SetDescription(
+        "Includes events related to InitialWebUI and its metrics, as "
+        "described in //chrome/browser/ui/initial_webui."),
     perfetto::Category("input").SetTags("input"),
     perfetto::Category("input.scrolling").SetTags("input"),
     perfetto::Category("io"),
@@ -295,9 +298,6 @@ PERFETTO_DEFINE_CATEGORIES_IN_NAMESPACE_WITH_ATTRS(
     perfetto::Category("viz").SetTags("rendering"),
     perfetto::Category("vk"),
     perfetto::Category("wakeup.flow").SetTags("scheduling"),
-    perfetto::Category("waap").SetDescription(
-      "Includes events related to WaaP (Webium-as-a-Product) UI experiments as "
-      "described in //chrome/browser/waap."),
     perfetto::Category("wayland"),
     perfetto::Category("wayland.debug").SetTags("debug"),
     perfetto::Category("webaudio").SetTags("audio"),

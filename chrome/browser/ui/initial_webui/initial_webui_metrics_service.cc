@@ -106,9 +106,9 @@ void EmitHistogramWithTraceEvent(const char* event_name,
   if (perfetto::Tracing::IsInitialized()) {
     base::TrackEvent::SetTrackDescriptor(track, track.Serialize());
   }
-  TRACE_EVENT_BEGIN("waap", perfetto::DynamicString(event_name), track,
+  TRACE_EVENT_BEGIN("initial_webui", perfetto::DynamicString(event_name), track,
                     start_ticks);
-  TRACE_EVENT_END("waap", track, end_ticks);
+  TRACE_EVENT_END("initial_webui", track, end_ticks);
 
   const base::TimeDelta delta = end_ticks - start_ticks;
   base::UmaHistogramLongTimes100(event_name, delta);

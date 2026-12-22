@@ -186,7 +186,8 @@ void InitialWebUIProfileService::Shutdown() {
 
 std::unique_ptr<content::WebContents>
 InitialWebUIProfileService::TakeToolbarContents(Profile& window_profile) {
-  TRACE_EVENT("waap", "InitialWebUIProfileService::TakeToolbarContents",
+  TRACE_EVENT("initial_webui",
+              "InitialWebUIProfileService::TakeToolbarContents",
               "has_prewarmed_contents",
               toolbar_prerenderer_ ? toolbar_prerenderer_->has_spare()
                                    : toolbar_web_contents_ != nullptr);
@@ -195,7 +196,7 @@ InitialWebUIProfileService::TakeToolbarContents(Profile& window_profile) {
   }
 
   WebUIContentsPrerenderer::TakeOutcome outcome = toolbar_prerenderer_->Take();
-  TRACE_EVENT_INSTANT("waap", "InitialWebUIProfileService::TakeResult",
+  TRACE_EVENT_INSTANT("initial_webui", "InitialWebUIProfileService::TakeResult",
                       "result", static_cast<int>(outcome.result));
   base::UmaHistogramEnumeration(
       "InitialWebUI.Toolbar.ProfilePrewarmTakeResult2", outcome.result);
@@ -266,7 +267,7 @@ InitialWebUIProfileService::CreateSpare() {
       (!startup_template_profile_ && !HasNormalBrowser())) {
     return nullptr;
   }
-  TRACE_EVENT("waap", "InitialWebUIProfileService::CreateSpare");
+  TRACE_EVENT("initial_webui", "InitialWebUIProfileService::CreateSpare");
   // A window may take the toolbar long after it navigates, so
   // `IsSpareCurrent()` checks that these have not changed.
   spare_inputs_ = GetToolbarInputs();

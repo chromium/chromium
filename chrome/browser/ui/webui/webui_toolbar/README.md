@@ -895,19 +895,18 @@ Disabling `WebiumMetricsMapping` turns off both. See
 ### Perfetto Tracing Category
 
 To aid in debugging startup latency and rendering performance, Chrome utilizes a
-dedicated Perfetto tracing category named `"waap"` (defined in
-`base/trace_event/builtin_categories.h`). This category is specifically
-allocated for instrumentation and performance tracing of InitialWebUI
-experiments ("waap", Webium-as-a-Product, was its former codename), including
-the WebUI reload button.
+dedicated Perfetto tracing category named `"initial_webui"` (defined in
+`base/trace_event/builtin_categories.h`, formerly `"waap"`). This category is
+specifically allocated for instrumentation and performance tracing of
+InitialWebUI experiments, including the WebUI reload button.
 
 The `InitialWebUIMetricsService::EmitHistogramWithTraceEvent()` method leverages this
 category to bracket the logging of key UMA metrics within named Perfetto trace
-slices. By inserting `TRACE_EVENT_BEGIN("waap", ...)` and
-`TRACE_EVENT_END("waap", ...)` around metric registration and execution events,
-developers can visually correlate these UMA metric events with broader browser
-startup phases and Viz display compositor timelines when analyzing Perfetto
-trace files.
+slices. By inserting `TRACE_EVENT_BEGIN("initial_webui", ...)` and
+`TRACE_EVENT_END("initial_webui", ...)` around metric registration and
+execution events, developers can visually correlate these UMA metric events
+with broader browser startup phases and Viz display compositor timelines when
+analyzing Perfetto trace files.
 
 --------------------------------------------------------------------------------
 

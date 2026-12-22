@@ -181,16 +181,18 @@ void WebUIContentsPrerenderer::Refill() {
   if (memory_limit() <= params_.skip_memory_limit ||
       (params_.evict_memory_limit &&
        memory_limit() <= *params_.evict_memory_limit)) {
-    TRACE_EVENT_INSTANT("waap", "WebUIContentsPrerenderer::RefillSkipped",
-                        "reason", "memory_pressure");
+    TRACE_EVENT_INSTANT("initial_webui",
+                        "WebUIContentsPrerenderer::RefillSkipped", "reason",
+                        "memory_pressure");
     idle_reason_ = IdleReason::kSkippedMemoryPressure;
     return;
   }
   if (std::unique_ptr<content::WebContents> spare = delegate_->CreateSpare()) {
     spare_ = std::move(spare);
   } else {
-    TRACE_EVENT_INSTANT("waap", "WebUIContentsPrerenderer::RefillSkipped",
-                        "reason", "create_returned_null");
+    TRACE_EVENT_INSTANT("initial_webui",
+                        "WebUIContentsPrerenderer::RefillSkipped", "reason",
+                        "create_returned_null");
     idle_reason_ = IdleReason::kCreateReturnedNull;
   }
 }

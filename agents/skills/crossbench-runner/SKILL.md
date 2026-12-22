@@ -230,7 +230,8 @@ flags:
   `CrBrowserMain`'s `BrowserCrApplication::sendEvent` can shift CPU `FirstPaint`
   by `~25-30 ms` between bimodal clusters while actual screen presentation
   shifts by `<0.5 VSync`. Always cross-check these `probe.hjson` guardrail UMA
-  histograms (the legacy `"waap"` category enables matching async slices; check
+  histograms (the `"initial_webui"` category, formerly `"waap"`, enables
+  matching async slices; check
   `SubmitCompositorFrameToPresentationCompositorFrame` separately via viz
   traces):
   - `InitialWebUI.Startup.BrowserWindow.FirstPaint`
