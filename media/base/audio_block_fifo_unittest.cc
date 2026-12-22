@@ -7,6 +7,7 @@
 #include <stdint.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -116,8 +117,8 @@ TEST_F(AudioBlockFifoTest, SampleFormatPush) {
   constexpr int kMaxFrames = kFrames * kBlocks;
   AudioBlockFifo fifo(kChannels, kFrames, kBlocks);
 
-  SampleFormat arr[] = {kSampleFormatF32, kSampleFormatS32, kSampleFormatS16,
-                        kSampleFormatU8};
+  constexpr auto arr = std::to_array<SampleFormat>(
+      {kSampleFormatF32, kSampleFormatS32, kSampleFormatS16, kSampleFormatU8});
 
   for (SampleFormat format : arr) {
     // Push frames / 2 of data until FIFO is full.

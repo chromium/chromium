@@ -215,7 +215,7 @@ TEST(AudioBufferTest, CopyFromSpanInterleaved) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr int kChannelCount = 2;
   constexpr int kFrameCount = 4;
-  constexpr uint8_t kTestData[] = {0, 1, 2, 3, 4, 5, 6, 7};
+  constexpr auto kTestData = std::to_array<uint8_t>({0, 1, 2, 3, 4, 5, 6, 7});
   const base::TimeDelta kTimestamp = base::Microseconds(1337);
   const std::array<base::span<const uint8_t>, 1> data = {
       base::span<const uint8_t>(kTestData)};
@@ -229,7 +229,7 @@ TEST(AudioBufferTest, CopyFromSpanInterleaved) {
   EXPECT_EQ(kSampleRate, buffer->sample_rate());
   EXPECT_EQ(kFrameCount, buffer->frame_count());
   EXPECT_EQ(kTimestamp, buffer->timestamp());
-  EXPECT_EQ(sizeof(kTestData), buffer->data_size());
+  EXPECT_EQ(kTestData.size(), buffer->data_size());
   EXPECT_FALSE(buffer->end_of_stream());
 
   EXPECT_EQ(buffer->interleaved_data(), base::span(kTestData));
@@ -239,8 +239,8 @@ TEST(AudioBufferTest, CopyFromSpanPlanar) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr int kChannelCount = 2;
   constexpr int kFrameCount = 4;
-  constexpr uint8_t kChannel0Data[] = {0, 1, 2, 3};
-  constexpr uint8_t kChannel1Data[] = {4, 5, 6, 7};
+  constexpr auto kChannel0Data = std::to_array<uint8_t>({0, 1, 2, 3});
+  constexpr auto kChannel1Data = std::to_array<uint8_t>({4, 5, 6, 7});
   const base::TimeDelta kTimestamp = base::Microseconds(1337);
   const std::array<base::span<const uint8_t>, kChannelCount> data = {
       base::span<const uint8_t>(kChannel0Data),
@@ -300,9 +300,9 @@ TEST(AudioBufferTest, CopyBitstreamFrom) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr int kChannelCount = 2;
   constexpr int kFrameCount = 128;
-  constexpr uint8_t kTestData[] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                                   11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-                                   22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+  constexpr auto kTestData = std::to_array<uint8_t>(
+      {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+       16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31});
   const base::TimeDelta kTimestamp = base::Microseconds(1337);
 
   scoped_refptr<AudioBuffer> buffer = AudioBuffer::CopyBitstreamFrom(
@@ -314,7 +314,7 @@ TEST(AudioBufferTest, CopyBitstreamFrom) {
   EXPECT_EQ(kSampleRate, buffer->sample_rate());
   EXPECT_EQ(kFrameCount, buffer->frame_count());
   EXPECT_EQ(kTimestamp, buffer->timestamp());
-  EXPECT_EQ(sizeof(kTestData), buffer->data_size());
+  EXPECT_EQ(kTestData.size(), buffer->data_size());
   EXPECT_TRUE(buffer->IsBitstreamFormat());
   EXPECT_FALSE(buffer->end_of_stream());
 }
@@ -342,9 +342,9 @@ TEST(AudioBufferTest, CopyBitstreamFromIECDts) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr int kChannelCount = 2;
   constexpr int kFrameCount = 512;
-  constexpr uint8_t kTestData[] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                                   11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-                                   22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+  constexpr auto kTestData = std::to_array<uint8_t>(
+      {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+       16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31});
   constexpr size_t kExpectedDataSize =
       kFrameCount * kChannelCount * sizeof(float);
   const base::TimeDelta kTimestamp = base::Microseconds(1337);
@@ -367,9 +367,9 @@ TEST(AudioBufferTest, CopyBitstreamFromDtse) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr int kChannelCount = 2;
   constexpr int kFrameCount = 128;
-  constexpr uint8_t kTestData[] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                                   11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-                                   22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+  constexpr auto kTestData = std::to_array<uint8_t>(
+      {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+       16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31});
   const base::TimeDelta kTimestamp = base::Microseconds(1337);
 
   scoped_refptr<AudioBuffer> buffer = AudioBuffer::CopyBitstreamFrom(
@@ -381,7 +381,7 @@ TEST(AudioBufferTest, CopyBitstreamFromDtse) {
   EXPECT_EQ(kSampleRate, buffer->sample_rate());
   EXPECT_EQ(kFrameCount, buffer->frame_count());
   EXPECT_EQ(kTimestamp, buffer->timestamp());
-  EXPECT_EQ(sizeof(kTestData), buffer->data_size());
+  EXPECT_EQ(kTestData.size(), buffer->data_size());
   EXPECT_TRUE(buffer->IsBitstreamFormat());
   EXPECT_FALSE(buffer->end_of_stream());
 }
@@ -532,9 +532,9 @@ TEST(AudioBufferTest, CreateEOSBuffer) {
 }
 
 TEST(AudioBufferTest, FrameSize) {
-  const uint8_t kTestData[] = {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10,
-                               11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21,
-                               22, 23, 24, 25, 26, 27, 28, 29, 30, 31};
+  constexpr auto kTestData = std::to_array<uint8_t>(
+      {0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 13, 14, 15,
+       16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31});
   const base::TimeDelta kTimestamp = base::Microseconds(1337);
 
   const std::array<base::span<const uint8_t>, 1> data = {
@@ -1130,21 +1130,21 @@ TEST(AudioBufferTest, WrapOrCopyToAudioBus_BitstreamDecoupledFrameCount) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr int kChannelCount = 2;
   constexpr int kFrameCount = 100000;
-  constexpr uint8_t kTinyData[] = {0x42};
+  constexpr auto kTinyData = std::to_array<uint8_t>({0x42});
 
   scoped_refptr<AudioBuffer> buffer = AudioBuffer::CopyBitstreamFrom(
       kSampleFormatAc3, kChannelLayout, kChannelCount, kSampleRate, kFrameCount,
       kTinyData, base::Microseconds(1));
   ASSERT_TRUE(buffer);
   EXPECT_EQ(kFrameCount, buffer->frame_count());
-  EXPECT_EQ(sizeof(kTinyData), buffer->data_size());
+  EXPECT_EQ(kTinyData.size(), buffer->data_size());
   EXPECT_TRUE(buffer->IsBitstreamFormat());
 
   std::unique_ptr<AudioBus> bus = AudioBuffer::WrapOrCopyToAudioBus(buffer);
   ASSERT_TRUE(bus);
   EXPECT_TRUE(bus->is_bitstream_format());
   EXPECT_EQ(static_cast<size_t>(kFrameCount), bus->frames());
-  EXPECT_EQ(sizeof(kTinyData), bus->bitstream_data().size());
+  EXPECT_EQ(kTinyData.size(), bus->bitstream_data().size());
   EXPECT_EQ(kFrameCount, bus->GetBitstreamFrames());
 
   auto dest = AudioBus::Create(kChannelCount, kFrameCount);
@@ -1360,7 +1360,8 @@ TEST(AudioBufferTest, TrimBitstreamBuffer) {
   constexpr int kFrames = kSampleRate / 10;
   constexpr int kTrimFrames = kSampleRate / 100;
   constexpr base::TimeDelta kTimestamp = base::Milliseconds(25);
-  constexpr uint8_t kBitstreamData[] = {0x0b, 0x77, 0x01, 0x02};
+  constexpr auto kBitstreamData =
+      std::to_array<uint8_t>({0x0b, 0x77, 0x01, 0x02});
 
   scoped_refptr<AudioBuffer> bitstream = AudioBuffer::CopyBitstreamFrom(
       kSampleFormatAc3, kStereoChannelLayout, kStereoChannels, kSampleRate,
@@ -1428,14 +1429,14 @@ TEST(AudioBufferTest, BitstreamAccessors) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr int kChannels = 2;
   constexpr int kFrames = 100;
-  constexpr uint8_t kData[] = {0x01, 0x02, 0x03, 0x04};
+  constexpr auto kData = std::to_array<uint8_t>({0x01, 0x02, 0x03, 0x04});
   scoped_refptr<AudioBuffer> buffer = AudioBuffer::CopyBitstreamFrom(
       kSampleFormatAc3, kChannelLayout, kChannels, kSampleRate, kFrames, kData,
       base::Microseconds(1));
 
   base::span<uint8_t> bitstream = buffer->bitstream_data();
-  EXPECT_EQ(sizeof(kData), bitstream.size());
-  EXPECT_EQ(sizeof(kData), buffer->data_size());
+  EXPECT_EQ(kData.size(), bitstream.size());
+  EXPECT_EQ(kData.size(), buffer->data_size());
   EXPECT_EQ(bitstream, base::span(kData));
 }
 
@@ -1479,7 +1480,7 @@ TEST(AudioBufferDeathTest, IncompatibleAccessors) {
   constexpr ChannelLayout kChannelLayout = CHANNEL_LAYOUT_STEREO;
   constexpr size_t kChannels = 2;
   constexpr int kFrames = 100;
-  constexpr uint8_t kData[] = {0x01, 0x02, 0x03, 0x04};
+  constexpr auto kData = std::to_array<uint8_t>({0x01, 0x02, 0x03, 0x04});
 
   // Planar buffer should disallow interleaved and bitstream accessors, and
   // planar_channel with out-of-bounds index.

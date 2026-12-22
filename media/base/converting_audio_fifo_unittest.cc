@@ -5,6 +5,7 @@
 #include "media/base/converting_audio_fifo.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 #include "media/base/audio_bus.h"
@@ -32,9 +33,9 @@ const AudioParameters kDefaultParams =
 // The combination of these values should cover all combinationso of up/down
 // sampling/buffering/mixing, relative to a steady input of |kDefaultParams|.
 // This does result in 27 combinations.
-constexpr int kTestChannels[] = {1, 2, 3};
-constexpr int kTestSampleRates[] = {8000, 48000, 647744};
-constexpr int kTestOutputFrames[] = {395, 480, 512};
+constexpr auto kTestChannels = std::to_array<int>({1, 2, 3});
+constexpr auto kTestSampleRates = std::to_array<int>({8000, 48000, 647744});
+constexpr auto kTestOutputFrames = std::to_array<int>({395, 480, 512});
 
 class ConvertingAudioFifoTest
     : public ::testing::TestWithParam<std::tuple<int, int, int>> {
@@ -291,7 +292,7 @@ TEST_P(ConvertingAudioFifoTest, Push_VaryingFrames) {
   CreateFifo(TestOutputParams());
 
   int base_frame_count = min_number_input_frames_needed() / 4;
-  constexpr int kFrameVariations[] = {-3, 13, -10, 18};
+  constexpr auto kFrameVariations = std::to_array<int>({-3, 13, -10, 18});
 
   // Push a varying amount of frames into |fifo_|.
   for (const int& variation : kFrameVariations) {
@@ -309,7 +310,8 @@ TEST_P(ConvertingAudioFifoTest, Push_VaryingChannels) {
 
   // Superpermutation of {1, 2, 3}, covering all transitions between upmixing,
   // downmixing and not mixing.
-  const int kChannelCountSequence[] = {1, 2, 3, 1, 2, 2, 1, 3, 2, 1};
+  constexpr auto kChannelCountSequence =
+      std::to_array<int>({1, 2, 3, 1, 2, 2, 1, 3, 2, 1});
 
   // Push frames with variable channels into |fifo_|.
   for (const int& channels : kChannelCountSequence) {

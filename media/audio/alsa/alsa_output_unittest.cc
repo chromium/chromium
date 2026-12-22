@@ -6,6 +6,7 @@
 
 #include <stdint.h>
 
+#include <array>
 #include <memory>
 
 #include "base/containers/span.h"
@@ -630,9 +631,9 @@ constexpr const char kSurround71[] = "surround71:CARD=foo,DEV=0";
 constexpr const char kGenericSurround50[] = "surround50";
 
 void** GetFakeHints() {
-  static const char* kFakeHints[] = {kSurround40, kSurround41, kSurround50,
-                                     kSurround51, kSurround70, kSurround71,
-                                     nullptr};
+  static auto kFakeHints = std::to_array<const char*>(
+      {kSurround40, kSurround41, kSurround50, kSurround51, kSurround70,
+       kSurround71, nullptr});
   return const_cast<void**>(
       reinterpret_cast<const void** const>(std::data(kFakeHints)));
 }

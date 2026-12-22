@@ -53,10 +53,10 @@ constexpr uint32_t kFmtChunkSize = 16;
 constexpr uint32_t kChunkHeaderSize = 8;
 constexpr uint16_t kWavFormatPcm = 1;
 
-constexpr uint8_t kRiff[] = {'R', 'I', 'F', 'F'};
-constexpr uint8_t kWave[] = {'W', 'A', 'V', 'E'};
-constexpr uint8_t kFmt[] = {'f', 'm', 't', ' '};
-constexpr uint8_t kData[] = {'d', 'a', 't', 'a'};
+constexpr auto kRiff = std::to_array<uint8_t>({'R', 'I', 'F', 'F'});
+constexpr auto kWave = std::to_array<uint8_t>({'W', 'A', 'V', 'E'});
+constexpr auto kFmt = std::to_array<uint8_t>({'f', 'm', 't', ' '});
+constexpr auto kData = std::to_array<uint8_t>({'d', 'a', 't', 'a'});
 
 using WavHeaderBuffer = std::array<char, kWavHeaderSize>;
 

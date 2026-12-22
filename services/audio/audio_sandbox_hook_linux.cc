@@ -7,6 +7,7 @@
 #include <dlfcn.h>
 #include <unistd.h>
 
+#include <array>
 #include <optional>
 #include <string>
 #include <vector>
@@ -33,9 +34,9 @@ void AddAlsaFilePermissions(std::vector<BrokerFilePermission>* permissions) {
   base::PathService::Get(base::DIR_HOME, &home_dir);
   const base::FilePath asoundrc =
       home_dir.Append(FILE_PATH_LITERAL(".asoundrc"));
-  const std::string read_only_filenames[]{"/etc/asound.conf", "/proc/cpuinfo",
-                                          "/etc/group", "/etc/nsswitch.conf",
-                                          asoundrc.value()};
+  const auto read_only_filenames = std::to_array<std::string>(
+      {"/etc/asound.conf", "/proc/cpuinfo", "/etc/group", "/etc/nsswitch.conf",
+       asoundrc.value()});
   for (const auto& filename : read_only_filenames)
     permissions->push_back(BrokerFilePermission::ReadOnly(filename));
 
@@ -89,10 +90,11 @@ void AddPulseAudioFilePermissions(
 
   // Calling read() system call on /proc/self/exe returns broker process' path,
   // and it's used by pulse audio for creating a new context.
-  const std::string read_only_filenames[]{
-      "/etc/machine-id", "/proc/self/exe",
-      "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache",
-      "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules", xauthority_path.value()};
+  const auto read_only_filenames = std::to_array<std::string>(
+      {"/etc/machine-id", "/proc/self/exe",
+       "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules.cache",
+       "/usr/lib/x86_64-linux-gnu/gconv/gconv-modules",
+       xauthority_path.value()});
   for (const auto& filename : read_only_filenames)
     permissions->push_back(BrokerFilePermission::ReadOnly(filename));
 
@@ -106,7 +108,8 @@ void AddPulseAudioFilePermissions(
   // At times, Pulse tries to create the directory even if the directory already
   // exists and fails if the mkdir() operation returns anything other than
   // "success" or "exists".
-  const char* pulse_home_dirs[] = {".pulse", ".config/pulse"};
+  constexpr auto pulse_home_dirs =
+      std::to_array<const char*>({".pulse", ".config/pulse"});
   for (const char* pulse_home_dir : pulse_home_dirs) {
     const base::FilePath pulse_home_path = home_dir.Append(pulse_home_dir);
     permissions->push_back(
@@ -118,22 +121,23 @@ void AddPulseAudioFilePermissions(
   // "/tmp/pulse-<random string>".
   permissions->push_back(
       BrokerFilePermission::ReadWriteCreateRecursive("/tmp/"));
-  static constexpr base::cstring_view env_tmp_paths[] = {"TMPDIR", "TMP",
-                                                         "TEMP", "TEMPDIR"};
+  static constexpr auto env_tmp_paths =
+      std::to_array<base::cstring_view>({"TMPDIR", "TMP", "TEMP", "TEMPDIR"});
   for (base::cstring_view env_tmp_path : env_tmp_paths) {
     AllowAccessToEnvSpecifiedPath(env_tmp_path, permissions,
                                   /*recursive_only=*/true);
   }
   // Read up the Pulse paths specified via environment variable and allow for
   // read/write/create recursively on the directory.
-  static constexpr base::cstring_view env_pulse_paths[] = {
-      "PULSE_CONFIG_PATH", "PULSE_RUNTIME_PATH", "PULSE_STATE_PATH"};
+  static constexpr auto env_pulse_paths = std::to_array<base::cstring_view>(
+      {"PULSE_CONFIG_PATH", "PULSE_RUNTIME_PATH", "PULSE_STATE_PATH"});
   for (base::cstring_view env_pulse_path : env_pulse_paths) {
     AllowAccessToEnvSpecifiedPath(env_pulse_path, permissions,
                                   /*recursive_only=*/false);
   }
 
-  const char* run_user_paths[] = {"/run/user", "/var/run/user"};
+  constexpr auto run_user_paths =
+      std::to_array<const char*>({"/run/user", "/var/run/user"});
   for (const char* run_user_path : run_user_paths) {
     const std::string path =
         base::StringPrintf("%s/%d", run_user_path, getuid());
@@ -164,9 +168,10 @@ std::vector<BrokerFilePermission> GetAudioFilePermissions() {
 }
 
 void LoadAudioLibraries() {
-  const std::string libraries[]{"libasound.so.2", "libpulse.so.0",
-                                "libnss_files.so.2", "libnss_compat.so.2"};
-  for (const auto& library_name : libraries) {
+  static constexpr auto libraries = std::to_array<base::cstring_view>(
+      {"libasound.so.2", "libpulse.so.0", "libnss_files.so.2",
+       "libnss_compat.so.2"});
+  for (base::cstring_view library_name : libraries) {
     if (nullptr ==
         dlopen(library_name.c_str(), RTLD_NOW | RTLD_GLOBAL | RTLD_NODELETE)) {
       LOG(WARNING) << "dlopen: failed to open " << library_name

@@ -5,6 +5,7 @@
 #include "media/base/channel_mixer.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <ranges>
 
@@ -157,11 +158,13 @@ TEST_P(ChannelMixerTest, Mixing) {
   }
 }
 
-static float kStereoToMonoValues[] = { 0.5f, 0.75f };
-static float kMonoToStereoValues[] = { 0.5f };
+static constexpr auto kStereoToMonoValues = std::to_array<float>({0.5f, 0.75f});
+static constexpr auto kMonoToStereoValues = std::to_array<float>({0.5f});
 // Zero the center channel since it will be mixed at scale 1 vs 1/sqrt(2).
-static float kFiveOneToMonoValues[] = { 0.1f, 0.2f, 0.0f, 0.4f, 0.5f, 0.6f };
-static float kFiveDiscreteValues[] = { 0.1f, 0.2f, 0.3f, 0.4f, 0.5f };
+static constexpr auto kFiveOneToMonoValues =
+    std::to_array<float>({0.1f, 0.2f, 0.0f, 0.4f, 0.5f, 0.6f});
+static constexpr auto kFiveDiscreteValues =
+    std::to_array<float>({0.1f, 0.2f, 0.3f, 0.4f, 0.5f});
 
 // Run through basic sanity tests for some common conversions.
 INSTANTIATE_TEST_SUITE_P(

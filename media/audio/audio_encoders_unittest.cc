@@ -772,9 +772,10 @@ TEST_P(AudioOpusEncoderTest, FullCycleEncodeDecode) {
 
 // Tests we can configure the AudioOpusEncoder's bitrate mode.
 TEST_P(AudioOpusEncoderTest, FullCycleEncodeDecode_BitrateMode) {
-  constexpr AudioEncoder::BitrateMode kTestOpusBitrateMode[] = {
-      AudioEncoder::BitrateMode::kConstant,
-      AudioEncoder::BitrateMode::kVariable};
+  constexpr auto kTestOpusBitrateMode =
+      std::to_array<AudioEncoder::BitrateMode>(
+          {AudioEncoder::BitrateMode::kConstant,
+           AudioEncoder::BitrateMode::kVariable});
 
   for (const AudioEncoder::BitrateMode& bitrate_mode : kTestOpusBitrateMode) {
     constexpr int kOpusDecoderSampleRate = 48000;
@@ -823,62 +824,63 @@ TEST_P(AudioOpusEncoderTest, FullCycleEncodeDecode_BitrateMode) {
 
 // Tests we can configure the AudioOpusEncoder's extra options.
 TEST_P(AudioOpusEncoderTest, FullCycleEncodeDecode_OpusOptions) {
-  constexpr media::AudioEncoder::OpusOptions kTestOpusOptions[] = {
-      // Base case
-      {.frame_duration = base::Milliseconds(20),
-       .complexity = 10,
-       .packet_loss_perc = 0,
-       .use_in_band_fec = false,
-       .use_dtx = false},
+  constexpr auto kTestOpusOptions =
+      std::to_array<media::AudioEncoder::OpusOptions>({
+          // Base case
+          {.frame_duration = base::Milliseconds(20),
+           .complexity = 10,
+           .packet_loss_perc = 0,
+           .use_in_band_fec = false,
+           .use_dtx = false},
 
-      // Test Repacketizer by using valid non-standard durations
-      {.frame_duration = base::Milliseconds(30),
-       .complexity = 10,
-       .packet_loss_perc = 0,
-       .use_in_band_fec = false,
-       .use_dtx = false},
-      {.frame_duration = base::Microseconds(117500),
-       .complexity = 10,
-       .packet_loss_perc = 0,
-       .use_in_band_fec = false,
-       .use_dtx = false},
-      {.frame_duration = base::Microseconds(7500),
-       .complexity = 10,
-       .packet_loss_perc = 0,
-       .use_in_band_fec = false,
-       .use_dtx = false},
-      {.frame_duration = base::Milliseconds(80),
-       .complexity = 10,
-       .packet_loss_perc = 0,
-       .use_in_band_fec = false,
-       .use_dtx = false},
-      {.frame_duration = base::Milliseconds(120),
-       .complexity = 10,
-       .packet_loss_perc = 0,
-       .use_in_band_fec = false,
-       .use_dtx = false},
+          // Test Repacketizer by using valid non-standard durations
+          {.frame_duration = base::Milliseconds(30),
+           .complexity = 10,
+           .packet_loss_perc = 0,
+           .use_in_band_fec = false,
+           .use_dtx = false},
+          {.frame_duration = base::Microseconds(117500),
+           .complexity = 10,
+           .packet_loss_perc = 0,
+           .use_in_band_fec = false,
+           .use_dtx = false},
+          {.frame_duration = base::Microseconds(7500),
+           .complexity = 10,
+           .packet_loss_perc = 0,
+           .use_in_band_fec = false,
+           .use_dtx = false},
+          {.frame_duration = base::Milliseconds(80),
+           .complexity = 10,
+           .packet_loss_perc = 0,
+           .use_in_band_fec = false,
+           .use_dtx = false},
+          {.frame_duration = base::Milliseconds(120),
+           .complexity = 10,
+           .packet_loss_perc = 0,
+           .use_in_band_fec = false,
+           .use_dtx = false},
 
-      // Use inband-FEC
-      {.frame_duration = base::Microseconds(2500),
-       .complexity = 0,
-       .packet_loss_perc = 10,
-       .use_in_band_fec = true,
-       .use_dtx = false},
+          // Use inband-FEC
+          {.frame_duration = base::Microseconds(2500),
+           .complexity = 0,
+           .packet_loss_perc = 10,
+           .use_in_band_fec = true,
+           .use_dtx = false},
 
-      // Use DTX
-      {.frame_duration = base::Milliseconds(60),
-       .complexity = 5,
-       .packet_loss_perc = 0,
-       .use_in_band_fec = false,
-       .use_dtx = true},
+          // Use DTX
+          {.frame_duration = base::Milliseconds(60),
+           .complexity = 5,
+           .packet_loss_perc = 0,
+           .use_in_band_fec = false,
+           .use_dtx = true},
 
-      // Use inband-FEC and DTX
-      {.frame_duration = base::Milliseconds(5),
-       .complexity = 5,
-       .packet_loss_perc = 20,
-       .use_in_band_fec = true,
-       .use_dtx = true},
-  };
+          // Use inband-FEC and DTX
+          {.frame_duration = base::Milliseconds(5),
+           .complexity = 5,
+           .packet_loss_perc = 20,
+           .use_in_band_fec = true,
+           .use_dtx = true},
+      });
 
   for (const AudioEncoder::OpusOptions& opus_options : kTestOpusOptions) {
     const int kOpusDecoderSampleRate = 48000;
@@ -1028,7 +1030,8 @@ TEST_P(AudioOpusEncoderTest, VariableChannelCounts) {
 
   // Superpermutation of {1, 2, 3}, covering all transitions between upmixing,
   // downmixing and not mixing.
-  const int kChannelCountSequence[] = {1, 2, 3, 1, 2, 2, 1, 3, 2, 1};
+  constexpr auto kChannelCountSequence =
+      std::to_array<int>({1, 2, 3, 1, 2, 2, 1, 3, 2, 1});
 
   // Override |GetParam().channels|, to ensure that we can both upmix and
   // downmix.
@@ -1148,9 +1151,9 @@ TEST_P(AACAudioEncoderTest, FullCycleEncodeDecode) {
 }
 
 TEST_P(AACAudioEncoderTest, FullCycleEncodeDecode_BitrateMode) {
-  constexpr AudioEncoder::BitrateMode kTestAacBitrateMode[] = {
-      AudioEncoder::BitrateMode::kConstant,
-      AudioEncoder::BitrateMode::kVariable};
+  constexpr auto kTestAacBitrateMode = std::to_array<AudioEncoder::BitrateMode>(
+      {AudioEncoder::BitrateMode::kConstant,
+       AudioEncoder::BitrateMode::kVariable});
 
   for (const AudioEncoder::BitrateMode& bitrate_mode : kTestAacBitrateMode) {
     decoder_output_callback_count = 0;
@@ -1192,8 +1195,10 @@ TEST_P(AACAudioEncoderTest, FullCycleEncodeDecode_BitrateMode) {
 // Makes sure we get extradata on the first output when we are using AAC output
 // format, and no extradata when we are using ADTS output format.
 TEST_P(AACAudioEncoderTest, AacOutputFormat) {
-  constexpr AudioEncoder::AacOutputFormat kTestAacOutputFormat[] = {
-      AudioEncoder::AacOutputFormat::AAC, AudioEncoder::AacOutputFormat::ADTS};
+  constexpr auto kTestAacOutputFormat =
+      std::to_array<AudioEncoder::AacOutputFormat>(
+          {AudioEncoder::AacOutputFormat::AAC,
+           AudioEncoder::AacOutputFormat::ADTS});
 
   for (const auto& output_format : kTestAacOutputFormat) {
     options_.aac = {output_format};

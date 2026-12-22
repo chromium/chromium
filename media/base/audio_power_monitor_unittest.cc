@@ -4,6 +4,7 @@
 
 #include "media/base/audio_power_monitor.h"
 
+#include <array>
 #include <limits>
 #include <memory>
 #include <ranges>
@@ -211,39 +212,56 @@ TEST_P(AudioPowerMonitorTest, MeasuresPowerOfSignal) {
                                       AudioPowerMonitor::zero_power(), false);
 }
 
-static constexpr float kMonoSilentNoise[] = {0.01f, -0.01f};
+static constexpr auto kMonoSilentNoise = std::to_array<float>({0.01f, -0.01f});
 
-static constexpr float kMonoMaxAmplitude[] = {1.0f};
+static constexpr auto kMonoMaxAmplitude = std::to_array<float>({1.0f});
 
-static constexpr float kMonoMaxAmplitude2[] = {-1.0f, 1.0f};
+static constexpr auto kMonoMaxAmplitude2 = std::to_array<float>({-1.0f, 1.0f});
 
-static constexpr float kMonoHalfMaxAmplitude[] = {0.5f, -0.5f, 0.5f, -0.5f};
+static constexpr auto kMonoHalfMaxAmplitude =
+    std::to_array<float>({0.5f, -0.5f, 0.5f, -0.5f});
 
-static constexpr float kMonoAmplitudeClipped[] = {2.0f, -2.0f};
+static constexpr auto kMonoAmplitudeClipped =
+    std::to_array<float>({2.0f, -2.0f});
 
-static constexpr float kMonoMaxAmplitudeWithClip[] = {2.0f, 0.0, 0.0f, 0.0f};
+static constexpr auto kMonoMaxAmplitudeWithClip =
+    std::to_array<float>({2.0f, 0.0, 0.0f, 0.0f});
 
-static constexpr float kMonoMaxAmplitudeWithClip2[] = {4.0f, 0.0, 0.0f, 0.0f};
+static constexpr auto kMonoMaxAmplitudeWithClip2 =
+    std::to_array<float>({4.0f, 0.0, 0.0f, 0.0f});
 
-static constexpr float kStereoSilentNoise[] = {
+static constexpr auto kStereoSilentNoise = std::to_array<float>({
     // left channel
-    0.005f, -0.005f,
+    0.005f,
+    -0.005f,
     // right channel
-    0.005f, -0.005f};
+    0.005f,
+    -0.005f,
+});
 
-static constexpr float kStereoMaxAmplitude[] = {
+static constexpr auto kStereoMaxAmplitude = std::to_array<float>({
     // left channel
-    1.0f, -1.0f,
+    1.0f,
+    -1.0f,
     // right channel
-    -1.0f, 1.0f};
+    -1.0f,
+    1.0f,
+});
 
-static constexpr float kRightChannelMaxAmplitude[] = {
+static constexpr auto kRightChannelMaxAmplitude = std::to_array<float>({
     // left channel
-    0.0f, 0.0f, 0.0f, 0.0f,
+    0.0f,
+    0.0f,
+    0.0f,
+    0.0f,
     // right channel
-    -1.0f, 1.0f, -1.0f, 1.0f};
+    -1.0f,
+    1.0f,
+    -1.0f,
+    1.0f,
+});
 
-static constexpr float kLeftChannelHalfMaxAmplitude[] = {
+static constexpr auto kLeftChannelHalfMaxAmplitude = std::to_array<float>({
     // left channel
     0.5f,
     -0.5f,
@@ -254,19 +272,41 @@ static constexpr float kLeftChannelHalfMaxAmplitude[] = {
     0.0f,
     0.0f,
     0.0f,
-};
+});
 
-static constexpr float kStereoMixed[] = {
+static constexpr auto kStereoMixed = std::to_array<float>({
     // left channel
-    0.5f, -0.5f, 0.5f, -0.5f,
+    0.5f,
+    -0.5f,
+    0.5f,
+    -0.5f,
     // right channel
-    -1.0f, 1.0f, -1.0f, 1.0f};
+    -1.0f,
+    1.0f,
+    -1.0f,
+    1.0f,
+});
 
-static constexpr float kStereoMixed2[] = {
+static constexpr auto kStereoMixed2 = std::to_array<float>({
     // left channel
-    1.0f, -1.0f, 0.75f, -0.75f, 0.5f, -0.5f, 0.25f, -0.25f,
+    1.0f,
+    -1.0f,
+    0.75f,
+    -0.75f,
+    0.5f,
+    -0.5f,
+    0.25f,
+    -0.25f,
     // right channel
-    0.25f, -0.25f, 0.5f, -0.5f, 0.75f, -0.75f, 1.0f, -1.0f};
+    0.25f,
+    -0.25f,
+    0.5f,
+    -0.5f,
+    0.75f,
+    -0.75f,
+    1.0f,
+    -1.0f,
+});
 
 INSTANTIATE_TEST_SUITE_P(
     Scenarios,

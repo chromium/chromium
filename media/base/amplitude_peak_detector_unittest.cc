@@ -5,6 +5,7 @@
 
 #include "media/base/amplitude_peak_detector.h"
 
+#include <array>
 #include <string_view>
 
 #include "base/containers/span.h"
@@ -78,14 +79,14 @@ class AmplitudePeakDetectorTest : public testing::TestWithParam<int> {
   void RunSimpleDetectionTest(float value,
                               bool expect_peak,
                               std::string_view message) {
-    const SampleLocation kTestSampleLocations[] = {
+    constexpr auto kTestSampleLocations = std::to_array<SampleLocation>({
         {0, 0},
         {0, kFrames / 2},
         {0, kFrames - 1},
         {kChannels - 1, 0},
         {kChannels - 1, kFrames / 2},
         {kChannels - 1, kFrames - 1},
-    };
+    });
 
     for (const auto& location : kTestSampleLocations) {
       CreateDetector(

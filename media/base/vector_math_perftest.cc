@@ -6,6 +6,7 @@
 #include "media/base/vector_math.h"
 
 #include <algorithm>
+#include <array>
 #include <memory>
 
 #include "base/containers/span_writer.h"
@@ -120,8 +121,8 @@ class VectorMathPerfTest : public testing::Test {
  private:
   // Fills `input_vector_` with repeating values, some of which are unclamped.
   void FillInputWithUnclampedData() {
-    static constexpr float kUnclampedInput[] = {-2.0, -1.0, -0.5, 0.0,
-                                                0.5,  1.0,  2.0};
+    static constexpr auto kUnclampedInput =
+        std::to_array<float>({-2.0, -1.0, -0.5, 0.0, 0.5, 1.0, 2.0});
     auto input_span = base::span(kUnclampedInput);
     auto writer = base::SpanWriter(base::span(input_vector_));
 

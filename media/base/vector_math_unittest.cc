@@ -5,6 +5,7 @@
 #include "media/base/vector_math.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <limits>
 #include <memory>
@@ -29,7 +30,7 @@ static constexpr float kOutputFillValue = 3.0;
 static constexpr int kVectorSize = 8192;
 
 // List of unclamped values that are out of bounds and within bounds.
-static constexpr float kUnclampedInputValues[] = {
+static constexpr auto kUnclampedInputValues = std::to_array<float>({
     std::numeric_limits<float>::quiet_NaN(),
     std::numeric_limits<float>::signaling_NaN(),
     -std::numeric_limits<float>::infinity(),
@@ -41,14 +42,13 @@ static constexpr float kUnclampedInputValues[] = {
     0.5,
     1.0,
     2.0,
-};
+});
 
 // Expected result of clamping `kUnclampedInputValues`.
-static constexpr float kClampedOutputValues[] = {
-    0, 0, -1.0, 1.0, -1.0, -1.0, -0.5, 0.0, 0.5, 1.0, 1.0};
+static constexpr auto kClampedOutputValues = std::to_array<float>(
+    {0, 0, -1.0, 1.0, -1.0, -1.0, -0.5, 0.0, 0.5, 1.0, 1.0});
 
-static_assert(std::size(kUnclampedInputValues) ==
-              std::size(kClampedOutputValues));
+static_assert(kUnclampedInputValues.size() == kClampedOutputValues.size());
 
 class VectorMathTest : public testing::Test {
  public:
@@ -437,21 +437,25 @@ TEST_P(VectorMathEWMAAndMaxPowerTest, Correctness) {
   GetParam().RunTest();
 }
 
-static constexpr float kZeros[] = {  // 32 zeros
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
-    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
+static constexpr auto kZeros =
+    std::to_array<float>({// 32 zeros
+                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+                          0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0});
 
-static constexpr float kOnes[] = {  // 32 ones
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
-    1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1};
+static constexpr auto kOnes =
+    std::to_array<float>({// 32 ones
+                          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+                          1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1});
 
-static constexpr float kCheckerboard[] = {  // 32 alternating 0, 1
-    0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1,
-    0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1};
+static constexpr auto kCheckerboard =
+    std::to_array<float>({// 32 alternating 0, 1
+                          0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1,
+                          0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1});
 
-static constexpr float kInverseCheckerboard[] = {  // 32 alternating 1, 0
-    1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0,
-    1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0};
+static constexpr auto kInverseCheckerboard =
+    std::to_array<float>({// 32 alternating 1, 0
+                          1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0,
+                          1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0});
 
 INSTANTIATE_TEST_SUITE_P(
     Scenarios,
