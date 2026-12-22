@@ -6,9 +6,12 @@
 import {webUIListenerCallback} from 'chrome://resources/js/cr.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
 import type {ProfileHeaderElement, ProfileInfo} from 'chrome://settings/settings.js';
-import {ProfileInfoBrowserProxyImpl} from 'chrome://settings/settings.js';
+import {loadTimeData, ProfileInfoBrowserProxyImpl, SignedInState, StatusAction, SyncBrowserProxyImpl} from 'chrome://settings/settings.js';
 // <if expr="is_chromeos">
-import {AccountManagerBrowserProxyImpl, loadTimeData} from 'chrome://settings/settings.js';
+import {AccountManagerBrowserProxyImpl} from 'chrome://settings/settings.js';
+// </if>
+// <if expr="not is_chromeos">
+import {resetRouterForTesting, Router, routes} from 'chrome://settings/settings.js';
 // </if>
 import {assertEquals, assertFalse, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
@@ -17,6 +20,7 @@ import {isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 import {TestAccountManagerBrowserProxy} from './test_account_manager_browser_proxy.js';
 // </if>
 import {TestProfileInfoBrowserProxy} from './test_profile_info_browser_proxy.js';
+import {TestSyncBrowserProxy} from './test_sync_browser_proxy.js';
 // clang-format on
 
 suite('ProfileHeader', function() {
@@ -24,14 +28,22 @@ suite('ProfileHeader', function() {
   const initialIsAccountManagerEnabled =
       loadTimeData.getBoolean('isAccountManagerEnabled');
   // </if>
+  // <if expr="not is_chromeos">
+  const initialReplaceManageProfileWithDialog =
+      loadTimeData.getBoolean('replaceManageProfileWithDialog');
+  // </if>
   let profileHeader: ProfileHeaderElement;
   let profileInfoBrowserProxy: TestProfileInfoBrowserProxy;
   let profileInfoResolver: PromiseResolver<ProfileInfo>;
+  let syncBrowserProxy: TestSyncBrowserProxy;
 
-  setup(function() {
+  setup(async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     // <if expr="is_chromeos">
     loadTimeData.overrideValues({isAccountManagerEnabled: false});
+    // </if>
+    // <if expr="not is_chromeos">
+    resetRouterForTesting();
     // </if>
 
     profileInfoBrowserProxy = new TestProfileInfoBrowserProxy();
@@ -39,18 +51,33 @@ suite('ProfileHeader', function() {
     profileInfoBrowserProxy.getProfileInfo = () => profileInfoResolver.promise;
     ProfileInfoBrowserProxyImpl.setInstance(profileInfoBrowserProxy);
 
+    syncBrowserProxy = new TestSyncBrowserProxy();
+    syncBrowserProxy.testSyncStatus = {
+      signedInState: SignedInState.SIGNED_OUT,
+      statusAction: StatusAction.NO_ACTION,
+    };
+    SyncBrowserProxyImpl.setInstance(syncBrowserProxy);
+
     profileHeader = document.createElement('profile-header');
     document.body.appendChild(profileHeader);
-    return microtasksFinished();
+
+    await syncBrowserProxy.whenCalled('getSyncStatus');
+    await microtasksFinished();
   });
 
-  // <if expr="is_chromeos">
   teardown(function() {
+    // <if expr="is_chromeos">
     loadTimeData.overrideValues({
       isAccountManagerEnabled: initialIsAccountManagerEnabled,
     });
+    // </if>
+    // <if expr="not is_chromeos">
+    loadTimeData.overrideValues({
+      replaceManageProfileWithDialog: initialReplaceManageProfileWithDialog,
+    });
+    resetRouterForTesting();
+    // </if>
   });
-  // </if>
 
   test('RendersProfileInfoAndUpdates', async function() {
     assertFalse(isVisible(profileHeader.$.avatar));
@@ -60,6 +87,7 @@ suite('ProfileHeader', function() {
         profileHeader.shadowRoot.querySelector<HTMLElement>('#accountInfo')!
             .getBoundingClientRect()
             .height >= 45);
+    assertFalse(!!profileHeader.shadowRoot.querySelector('#email'));
 
     profileInfoResolver.resolve(profileInfoBrowserProxy.fakeProfileInfo);
     await microtasksFinished();
@@ -108,18 +136,106 @@ suite('ProfileHeader', function() {
         profileHeader.$.avatar.getAttribute('src'));
   });
 
+  test('RendersEmailWhenSignedIn', async function() {
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SIGNED_IN,
+      signedInUsername: 'camille.c.walsh@gmail.com',
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+
+    const emailEl =
+        profileHeader.shadowRoot.querySelector<HTMLElement>('#email');
+    assertTrue(!!emailEl);
+    assertTrue(isVisible(emailEl));
+    assertEquals('camille.c.walsh@gmail.com', emailEl.textContent.trim());
+
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SIGNED_OUT,
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+    assertFalse(!!profileHeader.shadowRoot.querySelector('#email'));
+
+    for (const signedInState
+             of [SignedInState.SYNCING, SignedInState.SIGNED_IN_PAUSED]) {
+      webUIListenerCallback('sync-status-changed', {
+        signedInState,
+        signedInUsername: 'camille.c.walsh@gmail.com',
+        statusAction: StatusAction.NO_ACTION,
+      });
+      await microtasksFinished();
+      const activeEmailEl =
+          profileHeader.shadowRoot.querySelector<HTMLElement>('#email');
+      assertTrue(!!activeEmailEl);
+      assertEquals(
+          'camille.c.walsh@gmail.com', activeEmailEl.textContent.trim());
+    }
+
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.WEB_ONLY_SIGNED_IN,
+      signedInUsername: 'webonly@example.com',
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+    assertFalse(!!profileHeader.shadowRoot.querySelector('#email'));
+
+    webUIListenerCallback('sync-status-changed', {
+      signedInUsername: 'undefined@example.com',
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+    assertFalse(!!profileHeader.shadowRoot.querySelector('#email'));
+
+    webUIListenerCallback('sync-status-changed', {
+      signedInState: SignedInState.SIGNED_IN,
+      signedInUsername: '',
+      statusAction: StatusAction.NO_ACTION,
+    });
+    await microtasksFinished();
+    assertFalse(!!profileHeader.shadowRoot.querySelector('#email'));
+  });
+
+  // <if expr="not is_chromeos">
+  test('EditProfileButtonOpensDialog', async function() {
+    loadTimeData.overrideValues({replaceManageProfileWithDialog: true});
+    assertTrue(isVisible(profileHeader.$.editButton));
+
+    profileHeader.$.editButton.click();
+    await profileInfoBrowserProxy.whenCalled('openEditProfile');
+  });
+
+  test('EditProfileButtonNavigatesWhenDialogDisabled', async function() {
+    loadTimeData.overrideValues({replaceManageProfileWithDialog: false});
+    resetRouterForTesting();
+
+    profileHeader.$.editButton.click();
+    await microtasksFinished();
+
+    assertEquals(0, profileInfoBrowserProxy.getCallCount('openEditProfile'));
+    assertEquals(routes.MANAGE_PROFILE, Router.getInstance().getCurrentRoute());
+  });
+  // </if>
+
   // <if expr="is_chromeos">
   test('RendersChromeOsAccountManagerInfo', async function() {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
     loadTimeData.overrideValues({isAccountManagerEnabled: true});
     const freshProfileInfoProxy = new TestProfileInfoBrowserProxy();
     ProfileInfoBrowserProxyImpl.setInstance(freshProfileInfoProxy);
+    const freshSyncProxy = new TestSyncBrowserProxy();
+    freshSyncProxy.testSyncStatus = {
+      signedInState: SignedInState.SIGNED_IN,
+      statusAction: StatusAction.NO_ACTION,
+    };
+    SyncBrowserProxyImpl.setInstance(freshSyncProxy);
     const accountManagerBrowserProxy = new TestAccountManagerBrowserProxy();
     AccountManagerBrowserProxyImpl.setInstance(accountManagerBrowserProxy);
 
     const header = document.createElement('profile-header');
     document.body.appendChild(header);
     await accountManagerBrowserProxy.whenCalled('getAccounts');
+    await freshSyncProxy.whenCalled('getSyncStatus');
     await microtasksFinished();
 
     assertEquals(0, freshProfileInfoProxy.getCallCount('getProfileInfo'));
@@ -140,6 +256,9 @@ suite('ProfileHeader', function() {
     assertEquals(
         'data:image/png;base64,primaryAccountPicData',
         header.$.avatar.getAttribute('src'));
+    let emailEl = header.shadowRoot.querySelector<HTMLElement>('#email');
+    assertTrue(!!emailEl);
+    assertEquals('primary@example.com', emailEl.textContent.trim());
 
     accountManagerBrowserProxy.resetResolver('getAccounts');
     accountManagerBrowserProxy.setAccounts([{
@@ -160,6 +279,9 @@ suite('ProfileHeader', function() {
     assertEquals(
         'data:image/png;base64,updatedAccountPicData',
         header.$.avatar.getAttribute('src'));
+    emailEl = header.shadowRoot.querySelector<HTMLElement>('#email');
+    assertTrue(!!emailEl);
+    assertEquals('updated@example.com', emailEl.textContent.trim());
   });
 
   test('HandlesEmptyChromeOsAccounts', async function() {

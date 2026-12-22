@@ -11,10 +11,19 @@ export function getHtml(this: ProfileHeaderElement) {
 <div id="header">
   <img id="avatar" alt="" ?hidden="${!this.profileInfo_}"
       src="${this.getAvatarUrl_()}">
+<if expr="not is_chromeos">
+  <cr-icon-button id="editButton" class="icon-edit no-overlap"
+      aria-label="$i18n{editPerson}" title="$i18n{editPerson}"
+      @click="${this.onEditClick_}">
+  </cr-icon-button>
+</if>
 </div>
 
 <div id="accountInfo">
   <h2 id="name" ?hidden="${!this.getName_()}">${this.getName_()}</h2>
+  ${this.getEmail_() ? html`
+    <div id="email">${this.getEmail_()}</div>
+  ` : ''}
 </div>
 <!--_html_template_end_-->`;
 }
