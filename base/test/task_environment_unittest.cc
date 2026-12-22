@@ -33,6 +33,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/mock_log.h"
 #include "base/test/power_monitor_test.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_timeouts.h"
 #include "base/test/test_waitable_event.h"
@@ -1316,6 +1317,117 @@ TEST_F(TaskEnvironmentTest, MainThreadCanContributeWhileFlushingPool) {
                        }));
 
   run_loop.Run();
+}
+
+// Regression test verifying that calling `base::test::RunUntil()` (which uses
+// `RegisterOnNextIdleCallback` + a nested `RunLoop`) from inside a posted
+// main-thread task still fires idle callbacks and, under `MOCK_TIME`, neither
+// spins nor advances mock time when other immediate or delayed main-thread
+// tasks are queued.
+TEST_F(TaskEnvironmentTest, RunUntilInsideTaskWithPendingWork) {
+  for (TaskEnvironment::TimeSource time_source :
+       {TaskEnvironment::TimeSource::SYSTEM_TIME,
+        TaskEnvironment::TimeSource::MOCK_TIME}) {
+    TaskEnvironment task_environment(time_source);
+    const std::optional<TimeTicks> start_mock_time =
+        time_source == TaskEnvironment::TimeSource::MOCK_TIME
+            ? std::optional<TimeTicks>(task_environment.NowTicks())
+            : std::nullopt;
+
+    bool first_task_finished = false;
+    bool second_task_ran = false;
+    RunLoop outer_loop;
+
+    SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+        FROM_HERE,
+        BindOnce([] { ADD_FAILURE() << "Delayed task ran prematurely"; }),
+        Days(1));
+
+    SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, BindLambdaForTesting([&] {
+          EXPECT_TRUE(RunUntil([] { return true; }));
+          EXPECT_FALSE(second_task_ran);
+          if (start_mock_time) {
+            EXPECT_EQ(task_environment.NowTicks(), *start_mock_time);
+          }
+          first_task_finished = true;
+        }));
+
+    SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, BindLambdaForTesting([&] {
+          EXPECT_TRUE(first_task_finished);
+          second_task_ran = true;
+          outer_loop.Quit();
+        }));
+
+    outer_loop.Run();
+    EXPECT_TRUE(first_task_finished);
+    EXPECT_TRUE(second_task_ran);
+    if (start_mock_time) {
+      EXPECT_EQ(task_environment.NowTicks(), *start_mock_time);
+    }
+  }
+}
+
+// Regression test verifying that while main-thread application tasks are
+// disallowed (e.g. `base::test::RunUntil()` inside a posted main-thread task),
+// `MockTimeDomain` still advances mock time for delayed `ThreadPool` tasks
+// while continuing to ignore pending immediate and delayed main-thread tasks
+// (including ones scheduled earlier than the `ThreadPool` task).
+TEST_F(TaskEnvironmentTest, RunUntilInsideTaskResolvedByDelayedThreadPoolTask) {
+  TaskEnvironment task_environment(TaskEnvironment::TimeSource::MOCK_TIME);
+  const TimeTicks start_time = task_environment.NowTicks();
+
+  bool first_task_finished = false;
+  bool earlier_delayed_task_ran = false;
+  bool second_task_ran = false;
+  std::atomic_bool pool_task_ran{false};
+  RunLoop outer_loop;
+
+  SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, BindLambdaForTesting([&] {
+        EXPECT_TRUE(first_task_finished);
+        earlier_delayed_task_ran = true;
+        if (second_task_ran) {
+          outer_loop.Quit();
+        }
+      }),
+      Milliseconds(1));
+
+  SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE,
+      BindOnce([] { ADD_FAILURE() << "Delayed task ran prematurely"; }),
+      Days(1));
+
+  SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, BindLambdaForTesting([&] {
+        ThreadPool::PostDelayedTask(FROM_HERE, BindLambdaForTesting([&] {
+                                      pool_task_ran.store(
+                                          true, std::memory_order_release);
+                                    }),
+                                    Milliseconds(10));
+        EXPECT_TRUE(RunUntil(
+            [&] { return pool_task_ran.load(std::memory_order_acquire); }));
+        EXPECT_FALSE(earlier_delayed_task_ran);
+        EXPECT_FALSE(second_task_ran);
+        EXPECT_EQ(task_environment.NowTicks(), start_time + Milliseconds(10));
+        first_task_finished = true;
+      }));
+
+  SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, BindLambdaForTesting([&] {
+        EXPECT_TRUE(first_task_finished);
+        second_task_ran = true;
+        if (earlier_delayed_task_ran) {
+          outer_loop.Quit();
+        }
+      }));
+
+  outer_loop.Run();
+  EXPECT_TRUE(first_task_finished);
+  EXPECT_TRUE(earlier_delayed_task_ran);
+  EXPECT_TRUE(second_task_ran);
+  EXPECT_EQ(task_environment.NowTicks(), start_time + Milliseconds(10));
 }
 
 TEST_F(TaskEnvironmentTest, CancelPendingTask) {

@@ -338,7 +338,11 @@ class TaskEnvironment::MockTimeDomain : public sequence_manager::TimeDomain {
 
   // This method is called when the underlying message pump has run out of
   // non-delayed work. Advances time to the next task unless
-  // |quit_when_idle_requested| or TaskEnvironment controls mock time.
+  // |quit_when_idle_requested| or TaskEnvironment controls mock time. When
+  // main-thread application tasks are disallowed (e.g. inside a nested
+  // RunLoop), main-thread work is ignored so we don't spin OnIdle() ->
+  // ScheduleWork() -> DoWork() -> DoIdleWork() while starving
+  // |on_next_idle_callbacks|, while delayed ThreadPool tasks can still advance.
   bool MaybeFastForwardToWakeUp(
       std::optional<sequence_manager::WakeUp> next_wake_up,
       bool quit_when_idle_requested) override {
@@ -466,10 +470,11 @@ class TaskEnvironment::MockTimeDomain : public sequence_manager::TimeDomain {
     now_ticks_ = next_now;
   }
 
-  // Advances time to the first of : next main thread delayed task, next thread
-  // pool task, or |fast_forward_cap| (if it's not Max()). Ignores immediate
-  // tasks, expected to be called after being just idle, racily scheduling
-  // immediate tasks doesn't affect the outcome of this call.
+  // Advances time to the first of : next main thread delayed task (if
+  // main-thread tasks are allowed), next thread pool task, or
+  // |fast_forward_cap| (if it's not Max()). Ignores immediate tasks, expected
+  // to be called after being just idle, racily scheduling immediate tasks
+  // doesn't affect the outcome of this call.
   // If `advance_live_ticks` is true, the mock `LiveTicks` will also be advanced
   // by the same amount. If false, `LiveTicks` won't be advanced (behaving as if
   // the system was suspended).
@@ -478,6 +483,11 @@ class TaskEnvironment::MockTimeDomain : public sequence_manager::TimeDomain {
       TimeTicks fast_forward_cap,
       bool advance_live_ticks) {
     DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+
+    // Consider main-thread tasks iff they're allowed to run.
+    if (!sequence_manager_->IsTaskExecutionAllowedInNativeNestedLoop()) {
+      next_main_thread_wake_up.reset();
+    }
 
     // Consider the next thread pool tasks iff they're running.
     std::optional<TimeTicks> next_thread_pool_task_time;
