@@ -68,43 +68,42 @@ void SetExperimentIds(const base::ListValue& list) {
 //    All Cast Platform Features should be declared in a common file with other
 //    Cast Platform Features (ex. chromecast/base/cast_features.h). When
 //    defining your feature, you will need to assign a default value. This is
-//    the value that the feature will hold until overriden by the server or the
-//    command line. Here's an exmaple:
+//    the value that the feature will hold until overridden by the server or the
+//    command line. Prefer the 2-argument BASE_FEATURE macro:
 //
-//      BASE_FEATURE(kSuperSecretSauce ,
+//      BASE_FEATURE(kSuperSecretSauce,
 //                   base::FEATURE_DISABLED_BY_DEFAULT);
 //
 //    IMPORTANT NOTE:
-//    The first parameter that you pass in the definition is the feature's name.
-//    This MUST match the DCS experiment key for this feature.
-//
-//    While Features elsewhere in Chromium alternatively use dashed-case or
-//    PascalCase for their names, Chromecast features should use snake_case
-//    (lowercase letters separated by underscores). This will ensure that DCS
-//    configs, which are passed around as JSON, remain conformant and readable.
+//    The 2-argument BASE_FEATURE macro derives the feature's string name by
+//    stripping the leading "k" from the C++ identifier ("SuperSecretSauce" in
+//    the example above). This string name MUST match the DCS experiment key
+//    and --enable-features / --disable-features name for this feature. (Legacy
+//    features below retain the 3-argument macro only to preserve existing
+//    snake_case DCS keys; Chromium presubmit discourages adding new 3-argument
+//    BASE_FEATURE definitions.)
 //
 // 2) Using the feature in client code.
 //    Using these features in your code is easy. Here's an example:
 //
-//      #include “base/feature_list.h”
-//      #include “chromecast/base/chromecast_switches.h”
+//      #include "chromecast/base/cast_features.h"
 //
 //      std::unique_ptr<Foo> CreateFoo() {
-//        if (base::FeatureList::IsEnabled(kSuperSecretSauce))
+//        if (chromecast::IsFeatureEnabled(kSuperSecretSauce))
 //          return std::make_unique<SuperSecretFoo>();
 //        return std::make_unique<BoringOldFoo>();
 //      }
 //
-//    base::FeatureList can be called from any thread, in any process, at any
-//    time after PreCreateThreads(). It will return whether the feature is
-//    enabled.
+//    chromecast::IsFeatureEnabled() (or base::FeatureList::IsEnabled()) can be
+//    called from any thread, in any process, at any time after
+//    PreCreateThreads(). It will return whether the feature is enabled.
 //
 // 3) Overriding the default value from the server.
 //    For devices in the field, DCS will issue different configs to different
 //    groups of devices, allowing us to run experiments on features. These
 //    feature settings will manifest on the next boot of cast_shell. In the
 //    example, if the latest config for a particular device set the value of
-//    kSuperSecretSauce to true, the appropriate code path would be taken.
+//    "SuperSecretSauce" to true, the appropriate code path would be taken.
 //    Otherwise, the default value, false, would be used. For more details on
 //    setting up experiments, see go/dcs-launch.
 //
@@ -112,15 +111,15 @@ void SetExperimentIds(const base::ListValue& list) {
 //    While the server value trumps the default values, the command line trumps
 //    both. Enable features by passing this command line arg to cast_shell:
 //
-//      --enable-features=enable_foo,enable_super_secret_sauce
+//      --enable-features=Foo,SuperSecretSauce
 //
 //    Features are separated by commas. Disable features by passing:
 //
-//      --disable-features=enable_foo,enable_bar
+//      --disable-features=Foo,Bar
 //
-// 5) If you add a new feature to the system you must include it in kFeatures
-//    This is because the system relies on knowing all of the features so
-//    it can properly iterate over all features to detect changes.
+// 5) If you add a new feature to the system you must include it in kFeatures.
+//    InitializeFeatureList() only applies DCS overrides to features registered
+//    in kFeatures, and chromecast::IsFeatureEnabled() DCHECKs membership.
 //
 
 // Begin Chromecast Feature definitions.
