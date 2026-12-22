@@ -12,6 +12,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
+#include "build/build_config.h"
 #include "components/viz/common/resources/shared_image_format_utils.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
 #include "gpu/command_buffer/common/shared_image_usage.h"
@@ -45,6 +46,21 @@
 namespace gpu {
 
 namespace {
+
+BackingAccessTracker::Mode GetAccessTrackerMode() {
+  if (!base::FeatureList::IsEnabled(
+          features::kWrappedSkiaBackingExclusiveAccess)) {
+    return BackingAccessTracker::Mode::kDisabled;
+  }
+
+#if BUILDFLAG(IS_ANDROID)
+  // TODO(crbug.com/590714284): There is a known concurrent read-write hazard
+  // on WebView. Once that is fixed we can change this to kExclusiveWrite.
+  return BackingAccessTracker::Mode::kAllowConcurrentReadWrite;
+#else
+  return BackingAccessTracker::Mode::kExclusiveWrite;
+#endif
+}
 
 // Given a debug label string from the client, construct a string we can pass to
 // debugging tools.
@@ -261,10 +277,7 @@ WrappedSkImageBacking::WrappedSkImageBacking(
           si_info.format.EstimatedSizeInBytes(si_info.size),
           thread_safe),
       context_state_(std::move(context_state)),
-      access_tracker_(base::FeatureList::IsEnabled(
-                          features::kWrappedSkiaBackingExclusiveAccess)
-                          ? BackingAccessTracker::Mode::kExclusiveWrite
-                          : BackingAccessTracker::Mode::kDisabled) {
+      access_tracker_(GetAccessTrackerMode()) {
   DCHECK(!!context_state_);
 
   // If the backing is meant to be thread safe, then grab the task runner to

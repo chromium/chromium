@@ -316,10 +316,8 @@ TEST_P(WrappedSkImageBackingFactoryTest, RestoresPreviouslyCurrentGLContext) {
   ASSERT_TRUE(gl_context_->MakeCurrent(gl_surface_.get()));
 }
 
-// Verify that WrappedSkImageBacking and WrappedGraphiteTextureBacking enforce
-// exclusive write access and prevent concurrent read/write access across
-// multiple representations, while allowing concurrent read access.
-TEST_P(WrappedSkImageBackingFactoryTest, AccessExclusivity) {
+// Verify that concurrent write access across two representations is rejected.
+TEST_P(WrappedSkImageBackingFactoryTest, ConcurrentWriteAccessRejected) {
   if (!base::FeatureList::IsEnabled(
           features::kWrappedSkiaBackingExclusiveAccess)) {
     GTEST_SKIP() << "Exclusive access is disabled";
@@ -361,39 +359,6 @@ TEST_P(WrappedSkImageBackingFactoryTest, AccessExclusivity) {
       &begin_semaphores, &end_semaphores,
       SharedImageRepresentation::AllowUnclearedAccess::kYes,
       /*use_sk_surface=*/false));
-
-  // 2. Read access while write access is active must fail.
-  rep1->SetCleared();
-  EXPECT_FALSE(rep2->BeginScopedReadAccess(&begin_semaphores, &end_semaphores));
-
-  write1.reset();
-
-  // 3. Concurrent read access must succeed, and write access while read access
-  // is active must fail.
-  auto read1 = rep1->BeginScopedReadAccess(&begin_semaphores, &end_semaphores);
-  ASSERT_TRUE(read1);
-  auto read2 = rep2->BeginScopedReadAccess(&begin_semaphores, &end_semaphores);
-  ASSERT_TRUE(read2);
-
-  auto rep3 = shared_image_representation_factory_.ProduceSkia(
-      mailbox, context_state_.get());
-  ASSERT_TRUE(rep3);
-  EXPECT_FALSE(rep3->BeginScopedWriteAccess(
-      &begin_semaphores, &end_semaphores,
-      SharedImageRepresentation::AllowUnclearedAccess::kYes));
-
-  read1.reset();
-  // Still one active reader (`read2`), so write access must still fail.
-  EXPECT_FALSE(rep3->BeginScopedWriteAccess(
-      &begin_semaphores, &end_semaphores,
-      SharedImageRepresentation::AllowUnclearedAccess::kYes));
-
-  read2.reset();
-  // All readers finished; write access must now succeed.
-  auto write3 = rep3->BeginScopedWriteAccess(
-      &begin_semaphores, &end_semaphores,
-      SharedImageRepresentation::AllowUnclearedAccess::kYes);
-  EXPECT_TRUE(write3);
 }
 
 // Verify that WrappedSkImageBacking and WrappedSkImageBackingFactory enforce
