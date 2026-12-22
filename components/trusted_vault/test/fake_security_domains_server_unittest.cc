@@ -433,17 +433,28 @@ TEST_F(FakeSecurityDomainsServerTest,
           .status,
       net::HTTP_BAD_REQUEST);
 
-  // Duplicate member returns `HTTP_CONFLICT`.
+  // Duplicate member returns `HTTP_CONFLICT` with `already_exists_response`
+  // carrying the current security domain epoch.
+  const ExtractedResponse duplicate_response = JoinDomain(
+      SecurityDomainId::kChromeSync,
+      MakeJoinRequest(
+          SecurityDomainId::kChromeSync, member1->public_key(),
+          trusted_vault_pb::SecurityDomainMember::MEMBER_TYPE_PHYSICAL_DEVICE,
+          {{TrustedVaultKeyAndVersion(GetConstantTrustedVaultKey(),
+                                      kUnknownConstantKeyVersion)}}));
+  ASSERT_EQ(duplicate_response.status, net::HTTP_CONFLICT);
+  trusted_vault_pb::RPCStatus rpc_status;
+  ASSERT_TRUE(rpc_status.ParseFromString(duplicate_response.content));
+  ASSERT_EQ(rpc_status.details_size(), 1);
+  EXPECT_EQ(rpc_status.details(0).type_url(),
+            kJoinSecurityDomainsErrorDetailTypeURL);
+  trusted_vault_pb::JoinSecurityDomainsErrorDetail error_detail;
+  ASSERT_TRUE(error_detail.ParseFromString(rpc_status.details(0).value()));
+  EXPECT_EQ(error_detail.already_exists_response().security_domain().name(),
+            GetSecurityDomainPath(SecurityDomainId::kChromeSync));
   EXPECT_EQ(
-      JoinDomain(SecurityDomainId::kChromeSync,
-                 MakeJoinRequest(
-                     SecurityDomainId::kChromeSync, member1->public_key(),
-                     trusted_vault_pb::SecurityDomainMember::
-                         MEMBER_TYPE_PHYSICAL_DEVICE,
-                     {{TrustedVaultKeyAndVersion(GetConstantTrustedVaultKey(),
-                                                 kUnknownConstantKeyVersion)}}))
-          .status,
-      net::HTTP_CONFLICT);
+      error_detail.already_exists_response().security_domain().current_epoch(),
+      pre_enrolled_epoch);
   EXPECT_FALSE(server_.ReceivedInvalidRequest());
 }
 
