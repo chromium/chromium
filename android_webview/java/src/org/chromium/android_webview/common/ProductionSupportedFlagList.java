@@ -1396,6 +1396,9 @@ public final class ProductionSupportedFlagList {
         Flag.baseFeature("V8Flag_sqrt_allocation_limits"),
         Flag.baseFeature("V8Flag_turbofan"),
         Flag.baseFeature("V8Flag_turbolev"),
+        Flag.baseFeature(
+                "V8Flag_use_icu4x_normalizer",
+                "Enables using the ICU4X normalizer in V8 instead of ICU4C."),
         Flag.baseFeature("V8Flag_verify_bytecode_light"),
         Flag.baseFeature("V8FlushBaselineCode"),
         Flag.baseFeature("V8FlushCodeBasedOnTabVisibility"),
