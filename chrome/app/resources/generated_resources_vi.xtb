@@ -344,6 +344,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1343920184519992513">Tiếp tục từ nơi bạn đang xem dở và mở một nhóm trang cụ thể</translation>
 <translation id="1344216785734288669">Mật khẩu Apple</translation>
 <translation id="1346748346194534595">Phải</translation>
+<translation id="1348450173527248695">Để tiếp tục dùng Gemini trong Chrome, hãy nhấp vào đây</translation>
 <translation id="1352834119074414157">Gói này có thể đã bị lỗi hoặc bị xâm phạm. Vui lòng đóng cửa sổ này rồi tải lại gói xuống</translation>
 <translation id="1354045473509304750">Tiếp tục cho phép <ph name="HOST" /> sử dụng và di chuyển máy ảnh của bạn</translation>
 <translation id="1354148503392558902">Đang thay đổi mật khẩu...</translation>
@@ -901,6 +902,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="1949980990364952348">Tên ứng dụng</translation>
 <translation id="1950875465199125152">Bạn có thể chuyển các thẻ trở lại vị trí bên cạnh bằng cách nhấp chuột phải vào dải thẻ rồi chọn "Hiện các thẻ theo chiều dọc"</translation>
 <translation id="1951823516285577843">Tìm giải pháp thay thế</translation>
+<translation id="1953584308438464864">Cửa sổ đang mở</translation>
 <translation id="1953626242273481999">Cho phép gỡ lỗi từ xa?</translation>
 <translation id="1953796913175502363">Thiết lập hồ sơ công việc</translation>
 <translation id="1954597385941141174">Các trang web có thể yêu cầu kết nối với thiết bị USB</translation>
@@ -1553,6 +1555,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="2671451824761031126">Dấu trang và các cài đặt của bạn đã sẵn sàng</translation>
 <translation id="267276224968585180">Chrome đang tải các cờ từ một tệp dòng lệnh. Tính ổn định và độ bảo mật có thể bị ảnh hưởng.</translation>
 <translation id="2673135533890720193">Đọc nhật ký duyệt web của bạn</translation>
+<translation id="2673647146397140906">Để tiếp tục dùng Gemini trong Chrome, hãy chọn nút Gemini ở đầu cửa sổ hoặc nhấn <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">Tạm dừng hiệu ứng</translation>
 <translation id="2675160405921703214">Giới thiệu Gemini trên Chrome</translation>
 <translation id="2676084251379299915">Tiện ích này đã bị chính sách doanh nghiệp vô hiệu hoá vì không còn phát hành trên Cửa hàng Chrome trực tuyến.</translation>
@@ -2226,6 +2229,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="3389326266972418853">Xem thêm thông tin về tính năng thay đổi mật khẩu tự động</translation>
 <translation id="3390442085511866400">Lưu khung &amp;video làm...</translation>
 <translation id="3390530051434634135">Lưu ý: <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">Mở lại Gemini trong Chrome bất cứ lúc nào bằng nút Gemini ở đầu cửa sổ</translation>
 <translation id="3393554941209044235">Phân tích tài liệu Chrome</translation>
 <translation id="3394072120086516913">Máy tính dùng mạng có dây còn thiết bị truyền dùng Wi-Fi</translation>
 <translation id="3394850431319394743">Được phép dùng giá trị nhận dạng để phát nội dung được bảo vệ</translation>
@@ -3181,6 +3185,7 @@ Bạn có thể kiểm tra mật khẩu bất cứ lúc nào trong <ph name="GOO
 <translation id="4387890294700445764">Mật khẩu bị lộ</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Mật khẩu cho <ph name="URL" />}other{Mật khẩu cho <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Vô hiệu hóa</translation>
+<translation id="4394980935660306080">Đầu tuần này</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> đến <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Mở tất cả}=1{&amp;Mở dấu trang}other{&amp;Mở tất cả ({COUNT})}}</translation>
 <translation id="4397372003838952832">Bạn không cần nhớ mật khẩu này. Mật khẩu này sẽ được lưu vào <ph name="GOOGLE_PASSWORD_MANAGER" /> của <ph name="EMAIL" /></translation>
@@ -5528,6 +5533,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="6970861306198150268">Hãy đảm bảo rằng bạn đang lưu mật khẩu hiện tại cho trang web này.</translation>
 <translation id="6971184043765343932">Hình ảnh bạn đã tải lên</translation>
 <translation id="6971570759801670426">Chỉnh sửa <ph name="CREDENTIAL_TYPE" /> cho tên người dùng: <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">Không thể di chuyển thẻ giữa các cửa sổ có hồ sơ hoặc chế độ khác nhau.</translation>
 <translation id="697312151395002334">Được phép gửi cửa sổ bật lên và dùng lệnh chuyển hướng</translation>
 <translation id="69739764870135975">Nếu cũng đặt Google là công cụ tìm kiếm mặc định, thì bạn sẽ nhận được nội dung đề xuất phù hợp và có liên quan đến ngữ cảnh hơn</translation>
 <translation id="6975703659587052829">bản cập nhật bảo mật quan trọng</translation>
@@ -5544,6 +5550,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="698428203349952091">Thêm trang web vào danh sách không được phép</translation>
 <translation id="6985235333261347343">Tác nhân Phục hồi Khoá của Microsoft</translation>
 <translation id="698524779381350301">Tự động cho phép truy cập trên các trang web sau đây</translation>
+<translation id="6985734337846842170">Không thể di chuyển thẻ.</translation>
 <translation id="6986887242592019603">Hãy thử thu gọn dải thẻ để có thêm khoảng trống</translation>
 <translation id="6988403677482707277">Đã di chuyển thẻ sang đầu dải thẻ</translation>
 <translation id="6988572888918530647">Quản lý Tài khoản Google của bạn</translation>
@@ -5837,6 +5844,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> – Đã yêu cầu quyền. Hãy nhấn F6 để phản hồi</translation>
 <translation id="7290005709287747471">Huỷ kích hoạt</translation>
 <translation id="7290139233643258082">Áp dụng giao diện</translation>
+<translation id="7290439797519280788">Mở lại Gemini trong Chrome bất cứ lúc nào</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />Trình duyệt của bạn<ph name="END_LINK" /> do tổ chức bạn quản lý, còn <ph name="BEGIN_LINK" />hồ sơ của bạn<ph name="END_LINK" /> do <ph name="PROFILE_DOMAIN" /> quản lý</translation>
 <translation id="7293774463163321848">Bạn có thể xoá nhật ký tìm kiếm, nhật ký hoạt động trên Gemini và mật khẩu trong phần cài đặt quản lý tương ứng</translation>
 <translation id="7296503797589217366">Chọn thư mục <ph name="FOLDER_TITLE" /></translation>
@@ -6112,6 +6120,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7586498138629385861">Chrome sẽ tiếp tục chạy khi ứng dụng Chrome đang mở.</translation>
 <translation id="7587297195142686341">Gemini có thể đăng nhập thay bạn</translation>
 <translation id="7589448773774086276">Màn hình chia đôi mới với thẻ hiện tại</translation>
+<translation id="7590653189062281777">Để tiếp tục dùng Gemini trong Chrome, hãy nhấp vào đây hoặc nhấn <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">Không có tiện ích nào</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (mã lỗi <ph name="ERROR_CODE" />).</translation>
 <translation id="7597816893408026784">Mở từ thanh trình đơn của máy Mac</translation>
@@ -6181,6 +6190,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7664442418269614729">Sử dụng thẻ này trên iPhone</translation>
 <translation id="7665445336029073980">Toàn bộ nhật ký tải xuống</translation>
 <translation id="766635563210446220">Không nhập được mật khẩu. Hãy kiểm tra <ph name="FILENAME" /> để đảm bảo tệp này có định dạng chính xác. <ph name="BEGIN_LINK" />Tìm hiểu thêm<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">Để tiếp tục dùng Gemini trong Chrome, hãy chọn nút Gemini ở đầu cửa sổ</translation>
 <translation id="7668423670802040666">Cập nhật mật khẩu của <ph name="ACCOUNT" /> trong Trình quản lý mật khẩu của Google</translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{Mã PIN không chính xác. Bạn còn một lần thử.}other{Mã PIN không chính xác. Bạn còn # lần thử.}}</translation>
 <translation id="7671130400130574146">Sử dụng thanh tiêu đề và đường viền của hệ thống</translation>
@@ -6278,6 +6288,7 @@ Bạn còn # mật khẩu bị lộ nữa. Trình quản lý mật khẩu của 
 <translation id="7777624210360383048">Lối tắt <ph name="SHORTCUT" /> cho <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Mở trình quản lý dấu trang</translation>
 <translation id="7780992949171378848">Gửi yêu cầu không sử dụng dữ liệu của bạn đến các trang web</translation>
+<translation id="7781829728241885113">Hôm qua</translation>
 <translation id="7782102568078991263">Không có đề xuất nào khác từ Google</translation>
 <translation id="7782717250816686129">Lưu trữ dữ liệu liên tục trên màn hình đăng nhập và đưa thông tin xác thực vào phiên.</translation>
 <translation id="7782885970382585765">Đăng nhập để sử dụng danh sách đọc và nhiều nội dung khác trên mọi thiết bị của bạn</translation>

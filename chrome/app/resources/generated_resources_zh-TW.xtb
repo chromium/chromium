@@ -9,7 +9,7 @@
 <translation id="1005230401424685968">YYYY</translation>
 <translation id="1005274289863221750">使用你的麥克風和相機</translation>
 <translation id="1005671386794704751">玫瑰粉</translation>
-<translation id="1005692418949452963">移除焦點</translation>
+<translation id="1005692418949452963">取消聚焦</translation>
 <translation id="1005919400326853998">在新對話方塊中查看「<ph name="CERT_NAME" />」的憑證詳細資料</translation>
 <translation id="1006873397406093306">這項擴充功能可讀取及變更已造訪網站的相關資料。你可以設定擴充功能可存取的網站。</translation>
 <translation id="1008186147501209563">匯出書籤</translation>
@@ -1562,7 +1562,7 @@
 <translation id="2699911226086014512">PIN 碼作業失敗，錯誤代碼為 <ph name="RETRIES" />。</translation>
 <translation id="2701960282717219666">網路 MAC 位址</translation>
 <translation id="2702801445560668637">閱讀清單</translation>
-<translation id="2703151507515080771">{NUM_TABS,plural, =1{取消聚焦分頁}other{取消聚焦分頁}}</translation>
+<translation id="2703151507515080771">{NUM_TABS,plural, =1{取消分頁聚焦}other{取消分頁聚焦}}</translation>
 <translation id="2704184184447774363">Microsoft 文件簽署</translation>
 <translation id="270903766506716172">匯出 LBS 政策</translation>
 <translation id="271033894570825754">全新</translation>
@@ -2349,7 +2349,7 @@
 <translation id="3527740693434122323">信用卡、簽帳金融卡、IBAN 和會員卡</translation>
 <translation id="3528498924003805721">捷徑目標</translation>
 <translation id="35296112145429559">固定捲動按鈕</translation>
-<translation id="3530919970074558307">將焦點移出群組</translation>
+<translation id="3530919970074558307">取消群組聚焦</translation>
 <translation id="3531883061432162622">前往「書籤」和「清單」查看閱讀清單和書籤</translation>
 <translation id="353316712352074340"><ph name="WINDOW_TITLE" /> - 靜音</translation>
 <translation id="3539537154248488260">是否要顯示建議</translation>
@@ -3080,7 +3080,7 @@
 <translation id="4290826901752066702"><ph name="NUM" /> 位成員</translation>
 <translation id="429312253194641664">一個網站正在播放媒體內容</translation>
 <translation id="4293154608148215505">手機</translation>
-<translation id="429344752071832554">將焦點移出群組</translation>
+<translation id="429344752071832554">取消群組聚焦</translation>
 <translation id="4294392694389031609">已從下載記錄中刪除「<ph name="FILE_NAME" />」，但這個檔案仍保存在你的裝置上</translation>
 <translation id="429530814437327574">堆疊顯示</translation>
 <translation id="4296632172536745000">原本在這個網站使用的密碼已在公開的資料侵害事件中外洩。你曾在 <ph name="DATE" />要求 <ph name="BRAND" />自動變更密碼。</translation>
@@ -3173,6 +3173,7 @@
 <translation id="4387890294700445764">遭外洩的密碼</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> 的密碼}other{<ph name="URL" /> 的密碼 ({COUNT} 組)}}</translation>
 <translation id="4394049700291259645">停用</translation>
+<translation id="4394980935660306080">本週稍早</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> 至 <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{開啟所有網址(&amp;O)}=1{開啟書籤(&amp;O)}other{開啟所有 ({COUNT} 個) 網址(&amp;O)}}</translation>
 <translation id="4397372003838952832">你不需要記住這組密碼，系統會將這組密碼儲存至 <ph name="EMAIL" /> 的 <ph name="GOOGLE_PASSWORD_MANAGER" />中。</translation>
@@ -3185,7 +3186,7 @@
 <translation id="4406308048672435032">你可以將這個分頁設為閒置，或重新整理以便再次查看完整清單</translation>
 <translation id="4406883609789734330">即時字幕</translation>
 <translation id="4406963243402726564">資料未儲存</translation>
-<translation id="4408595563209996725">{NUM_TABS,plural, =1{取消聚焦分頁}other{取消聚焦分頁}}</translation>
+<translation id="4408595563209996725">{NUM_TABS,plural, =1{取消分頁聚焦}other{取消分頁聚焦}}</translation>
 <translation id="4408599188496843485">說明(&amp;E)</translation>
 <translation id="4409697491990005945">邊界</translation>
 <translation id="4409779593816003679">密碼和自動填入 (&amp;A)</translation>
@@ -4963,7 +4964,7 @@
 <translation id="6398765197997659313">退出全螢幕模式</translation>
 <translation id="639880411171387127">你的 Google 智慧鏡頭選取項目。按下 Enter 或 Backspace 鍵即可刪除 Google 智慧鏡頭選取項目</translation>
 <translation id="6400360390396538896">一律在 <ph name="ORIGIN" /> 上執行</translation>
-<translation id="6400714103322134861">將焦點移出分頁群組</translation>
+<translation id="6400714103322134861">取消分頁群組聚焦</translation>
 <translation id="6401522392962817913">選擇繼續即表示同意《Google Payments 服務條款》。請參閱《隱私權聲明》，瞭解我們如何處理你的資料。你的卡片會儲存至 Google 帳戶 (<ph name="ACCOUNT" />)。</translation>
 <translation id="6402042774506839496">如要瞭解原因，請與應用程式開發人員聯絡</translation>
 <translation id="6402921224457714577">網站可以要求控制 MIDI 裝置及重設程式</translation>
@@ -6260,6 +6261,7 @@
 <translation id="7777624210360383048">「<ph name="EXTENSION_NAME" />」的快速鍵 <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">開啟書籤管理員(&amp;O)</translation>
 <translation id="7780992949171378848">針對使用你資料的方式，向網站傳送「選擇停用」要求</translation>
+<translation id="7781829728241885113">昨天</translation>
 <translation id="7782102568078991263">沒有更多來自 Google 的建議</translation>
 <translation id="7782717250816686129">儲存登入畫面中的永久資料，並在工作階段中置入憑證。</translation>
 <translation id="7782885970382585765">在任何裝置上登入帳戶，都能存取閱讀清單和其他資料</translation>

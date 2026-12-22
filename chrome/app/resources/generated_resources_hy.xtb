@@ -3172,6 +3172,7 @@
 <translation id="4387890294700445764">Բացահայտված գաղտնաբառեր</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Գաղտնաբառ <ph name="URL" />-ի համար}one{Գաղտնաբառ <ph name="URL" />-ի համար ({COUNT})}other{Գաղտնաբառեր <ph name="URL" />-ի համար ({COUNT})}}</translation>
 <translation id="4394049700291259645">Անջատել</translation>
+<translation id="4394980935660306080">Այս շաբաթվա սկզբին</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" />-ից <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Բացել բոլորը}=1{&amp;Բացել էջանիշը}one{&amp;Բացել բոլորը ({COUNT})}other{&amp;Բացել բոլորը ({COUNT})}}</translation>
 <translation id="4397372003838952832">Այս գաղտնաբառը հիշելու կարիք չկա։ Այն <ph name="EMAIL" /> հաշվի համար կպահվի <ph name="GOOGLE_PASSWORD_MANAGER" />ում։</translation>
@@ -6264,6 +6265,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> ընդլայնման <ph name="SHORTCUT" /> դյուրանցումը</translation>
 <translation id="777852709704682967">&amp;Բացել էջանիշների կառավարիչը</translation>
 <translation id="7780992949171378848">Ձեր տվյալների օգտագործումից հրաժարվելու հարցում ուղարկել կայքերին</translation>
+<translation id="7781829728241885113">Երեկ</translation>
 <translation id="7782102568078991263">Google-ից առաջարկներ այլևս չկան:</translation>
 <translation id="7782717250816686129">Պահել հաստատուն տվյալները մուտքի էկրանին և ներմուծել հաշվի տվյալները աշխատաշրջանում:</translation>
 <translation id="7782885970382585765">Մուտք գործեք՝ ձեր ընթերցանության ցանկը և մյուս տվյալները ձեր բոլոր սարքերում օգտագործելու համար</translation>

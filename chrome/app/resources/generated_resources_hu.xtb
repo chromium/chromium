@@ -3186,6 +3186,7 @@ Elindítja a következőt: <ph name="CONTROL_PANEL_APPLET_NAME" />?</translation
 <translation id="4387890294700445764">Jelszavak, amelyekhez illetéktelenül hozzáfértek</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{A(z) <ph name="URL" /> webhelyhez tartozó jelszó}other{A(z) <ph name="URL" /> webhelyhez tartozó jelszavak ({COUNT})}}</translation>
 <translation id="4394049700291259645">Kikapcsolás</translation>
+<translation id="4394980935660306080">Korábban ezen a héten</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" />–<ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Összes megnyitása}=1{&amp;Könyvjelző megnyitása}other{&amp;Összes ({COUNT}) megnyitása}}</translation>
 <translation id="4397372003838952832">Nem kell emlékeznie erre a jelszóra. A következő fiókhoz társított <ph name="GOOGLE_PASSWORD_MANAGER" /> alkalmazásba menti a rendszer: <ph name="EMAIL" />.</translation>
@@ -6282,6 +6283,7 @@ Győződjön meg arról, hogy nem ad ki bizalmas adatokat.</translation>
 <translation id="7777624210360383048">A(z) <ph name="EXTENSION_NAME" /> billentyűparancsa: <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">&amp;Könyvjelzőkezelő megnyitása</translation>
 <translation id="7780992949171378848">Leiratkozási kérelem küldése a webhelyeknek az Ön adatainak felhasználásával kapcsolatban</translation>
+<translation id="7781829728241885113">Tegnap</translation>
 <translation id="7782102568078991263">Nincs több javaslat a Google-tól</translation>
 <translation id="7782717250816686129">Állandó adatok tárolása a bejelentkezési képernyőn, és hitelesítő adatok beillesztése a munkamenetbe.</translation>
 <translation id="7782885970382585765">A bejelentkezéssel valamennyi eszközén hozzáférhet az olvasólistájához és egyebekhez.</translation>

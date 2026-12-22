@@ -3179,6 +3179,7 @@ Parollarni istalgan vaqtda <ph name="GOOGLE_PASSWORD_MANAGER" /> orqali tekshiri
 <translation id="4387890294700445764">Oshkor etilgan parollar</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> uchun parol}other{<ph name="URL" /> uchun parollar ({COUNT})}}</translation>
 <translation id="4394049700291259645">Faolsizlantirish</translation>
+<translation id="4394980935660306080">Shu hafta boshi</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> - <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{Barchasini &amp;ochish}=1{Bukmarkni &amp;ochish}other{Barchasini ({COUNT}) &amp;ochish}}</translation>
 <translation id="4397372003838952832">Bu parolni eslab qolishingiz shart emas. <ph name="EMAIL" /> hisobining paroli <ph name="GOOGLE_PASSWORD_MANAGER" />ga saqlanadi</translation>
@@ -6272,6 +6273,7 @@ Yana # ta oshkor qilingan parollaringiz bor. Google Parollar menejeri ularni hoz
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> uchun <ph name="SHORTCUT" /> tezkor tugmasi</translation>
 <translation id="777852709704682967">Bukmarklar boshqaruvini ochish</translation>
 <translation id="7780992949171378848">Saytlarga maʼlumotlaringizdan foydalanishni bekor qilish soʻrovini yuboring</translation>
+<translation id="7781829728241885113">Kecha</translation>
 <translation id="7782102568078991263">Google‘dan boshqa takliflar yo‘q</translation>
 <translation id="7782717250816686129">Doimiy maʼlumotlarni kirish ekranida saqlash va hisob maʼlumotlarini seansga kiritish.</translation>
 <translation id="7782885970382585765">Saqlangan sahifalar va boshqa maʼlumotlaringizdan barcha qurilmalarda foydalanish uchun hisobingizga kiring</translation>

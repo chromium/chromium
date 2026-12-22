@@ -3187,6 +3187,7 @@
 <translation id="4387890294700445764">유출된 비밀번호</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" />의 비밀번호}other{<ph name="URL" />의 비밀번호({COUNT}개)}}</translation>
 <translation id="4394049700291259645">사용 중지</translation>
+<translation id="4394980935660306080">이번 주 초</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> - <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{모두 열기(O)}=1{북마크 열기(O)}other{{COUNT}개 모두 열기(O)}}</translation>
 <translation id="4397372003838952832">비밀번호를 기억하지 않아도 됩니다. 비밀번호는 <ph name="EMAIL" />의 <ph name="GOOGLE_PASSWORD_MANAGER" />에 저장됩니다.</translation>
@@ -6282,6 +6283,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" />의 <ph name="SHORTCUT" /> 단축키</translation>
 <translation id="777852709704682967">북마크 관리자 열기(&amp;O)</translation>
 <translation id="7780992949171378848">사이트에 내 데이터 사용에 관한 거부 요청 보내기</translation>
+<translation id="7781829728241885113">어제</translation>
 <translation id="7782102568078991263">Google의 추천 단어 없음</translation>
 <translation id="7782717250816686129">로그인 화면의 지속 데이터를 저장하고 세션에 사용자 인증 정보를 삽입합니다.</translation>
 <translation id="7782885970382585765">모든 기기에서 내 읽기 목록 등을 사용하려면 로그인하세요</translation>

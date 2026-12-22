@@ -3174,6 +3174,7 @@ Möchtest du <ph name="CONTROL_PANEL_APPLET_NAME" /> starten?</translation>
 <translation id="4387890294700445764">Kompromittierte Passwörter</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Passwort für <ph name="URL" />}other{Passwörter für <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Deaktivieren</translation>
+<translation id="4394980935660306080">Früher in dieser Woche</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> bis <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{Alle &amp;öffnen}=1{Lesezeichen &amp;öffnen}other{Alle ({COUNT}) &amp;öffnen}}</translation>
 <translation id="4397372003838952832">Du musst dir dieses Passwort nicht merken. Es wird für <ph name="EMAIL" /> im <ph name="GOOGLE_PASSWORD_MANAGER" /> gespeichert.</translation>
@@ -6264,6 +6265,7 @@ Du hast # weitere kompromittierte Passwörter. Der Google Passwortmanager empfi
 <translation id="7777624210360383048">Tastenkombination <ph name="SHORTCUT" /> für <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Lesezeichenmanager öffnen</translation>
 <translation id="7780992949171378848">Anfrage zur Ablehnung der Datennutzung an Websites senden</translation>
+<translation id="7781829728241885113">Gestern</translation>
 <translation id="7782102568078991263">Keine weiteren Vorschläge von Google</translation>
 <translation id="7782717250816686129">Vom Nutzer auf dem Anmeldebildschirm angegebene Daten speichern und mit anderen Erweiterungen in der Nutzersitzung teilen.</translation>
 <translation id="7782885970382585765">Melde dich an, damit du deine Leseliste und andere Daten auf allen deinen Geräten abrufen kannst</translation>

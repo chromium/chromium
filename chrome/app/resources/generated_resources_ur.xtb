@@ -3174,6 +3174,7 @@
 <translation id="4387890294700445764">متاثرہ پاس ورڈز</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> کے لیے پاس ورڈ}other{<ph name="URL" /> ({COUNT}) کیلئے پاس ورڈز}}</translation>
 <translation id="4394049700291259645">غیر فعال کریں</translation>
+<translation id="4394980935660306080">اس ہفتہ کے شروع میں</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> تا <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{سبھی کو &amp;کھولیں}=1{بُک مارک &amp;کھولیں}other{سبھی ({COUNT}) کو &amp;کھولیں}}</translation>
 <translation id="4397372003838952832">آپ کو یہ پاس ورڈ یاد رکھنے کی ضرورت نہیں ہوگی۔ اسے <ph name="EMAIL" /> کے لیے <ph name="GOOGLE_PASSWORD_MANAGER" /> میں محفوظ کیا جائے گا۔</translation>
@@ -6266,6 +6267,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> کے لیے شارٹ کٹ <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">&amp;بک مارک مینیجر کھولیں</translation>
 <translation id="7780992949171378848">اپنے ڈیٹا کے استعمال کے حوالے سے سائٹس کو آپٹ آؤٹ کی درخواست بھیجیں</translation>
+<translation id="7781829728241885113">گزشتہ کل</translation>
 <translation id="7782102568078991263">‏Google کی جانب سے مزید کوئی مشورے نہیں ہیں</translation>
 <translation id="7782717250816686129">لاگ ان اسکرین پر مستقل ڈیٹا اسٹور کریں اور سیشن میں اسناد داخل کریں۔</translation>
 <translation id="7782885970382585765">اپنے سبھی آلات پر اپنی پڑھنے کی فہرست اور مزید حاصل کرنے کے لیے سائن ان کریں</translation>

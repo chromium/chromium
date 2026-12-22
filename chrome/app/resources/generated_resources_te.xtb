@@ -3187,6 +3187,7 @@
 <translation id="4387890294700445764">చోరీకి గురైన పాస్‌వర్డ్‌లు</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> కోసం పాస్‌వర్డ్}other{<ph name="URL" /> కోసం పాస్‌వర్డ్‌లు ({COUNT})}}</translation>
 <translation id="4394049700291259645">నిలిపివేయి</translation>
+<translation id="4394980935660306080">ఈ వారం ప్రారంభంలో</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> నుండి <ph name="END_DATE" /> వరకు</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{అన్నింటినీ &amp;తెరువు}=1{బుక్‌మార్క్‌ను &amp;తెరువు}other{అన్నింటినీ ({COUNT}) &amp;తెరువు}}</translation>
 <translation id="4397372003838952832">మీరు ఈ పాస్‌వర్డ్‌ను గుర్తుపెట్టుకోవాల్సిన అవసరం లేదు. ఇది <ph name="EMAIL" /> కోసం <ph name="GOOGLE_PASSWORD_MANAGER" />‌కు సేవ్ చేయబడుతుంది.</translation>
@@ -6281,6 +6282,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> కోసం <ph name="SHORTCUT" /> షార్ట్‌కట్</translation>
 <translation id="777852709704682967">&amp;బుక్‌మార్క్ మేనేజర్‌ను తెరవండి</translation>
 <translation id="7780992949171378848">మీ డేటా వినియోగానికి సంబంధించి సైట్‌లకు సమ్మతి నిలిపివేత రిక్వెస్ట్‌ను పంపండి</translation>
+<translation id="7781829728241885113">నిన్న</translation>
 <translation id="7782102568078991263">ఇక Google నుండి సూచనలు లేవు</translation>
 <translation id="7782717250816686129">లాగిన్ స్క్రీన్‌లో డేటాను నిరంతరం సేవ్ చేయండి, సెషన్‌లోకి ఆధారాలను ఇంజెక్ట్ చేయండి.</translation>
 <translation id="7782885970382585765">సైన్ ఇన్ చేసి, మీ చదవాల్సిన లిస్ట్‌ను, మరిన్నింటిని మీ డివైజ్‌లన్నింటిలో పొందండి</translation>

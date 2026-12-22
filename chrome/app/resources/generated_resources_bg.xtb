@@ -3188,6 +3188,7 @@
 <translation id="4387890294700445764">Компрометирани пароли</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Парола за <ph name="URL" />}other{Пароли за <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Деактивиране</translation>
+<translation id="4394980935660306080">По-рано тази седмица</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> до <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Отваряне на всички}=1{&amp;Отваряне на отметката}other{&amp;Отваряне на всички ({COUNT})}}</translation>
 <translation id="4397372003838952832">Няма да е нужно да помните тази парола. Тя ще бъде запазена в <ph name="GOOGLE_PASSWORD_MANAGER" /> за <ph name="EMAIL" />.</translation>
@@ -6284,6 +6285,7 @@ Chrome Root Program има доверие, и постоянно се подла
 <translation id="7777624210360383048">Пряк път <ph name="SHORTCUT" /> за <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Отваряне на диспечера на отметките</translation>
 <translation id="7780992949171378848">Изпращане на заявка за отказ до сайтовете относно използването на данните ви</translation>
+<translation id="7781829728241885113">Вчера</translation>
 <translation id="7782102568078991263">Няма повече предложения от Google</translation>
 <translation id="7782717250816686129">Съхраняване на устойчивите данни на екрана за вход и инжектиране на идентификационните данни в сесията.</translation>
 <translation id="7782885970382585765">Влезте в профила си, за да получите достъп до списъка си за четене и др. на всичките си устройства</translation>

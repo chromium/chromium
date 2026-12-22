@@ -3179,6 +3179,7 @@
 <translation id="4387890294700445764">ಅಪಾಯಕ್ಕೀಡಾಗಿರುವ ಪಾಸ್‌ವರ್ಡ್‌ಗಳು</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> ನ ಪಾಸ್‌ವರ್ಡ್}one{<ph name="URL" /> ({COUNT}) ನ ಪಾಸ್‌ವರ್ಡ್}other{<ph name="URL" /> ({COUNT}) ನ ಪಾಸ್‌ವರ್ಡ್}}</translation>
 <translation id="4394049700291259645">ನಿಷ್ಕ್ರಿಯಗೊಳಿಸಿ</translation>
+<translation id="4394980935660306080">ಈ ವಾರದ ಆರಂಭದಲ್ಲಿ</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> ನಿಂದ <ph name="END_DATE" /> ವರೆಗೆ</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{ಎಲ್ಲವನ್ನೂ &amp;ತೆರೆಯಿರಿ}=1{ಬುಕ್‌ಮಾರ್ಕ್ &amp;ತರೆಯಿರಿ}one{ಎಲ್ಲಾ ({COUNT}) ಗಳನ್ನು &amp;ತೆರೆಯಿರಿ}other{ಎಲ್ಲಾ ({COUNT}) ಗಳನ್ನು &amp;ತೆರೆಯಿರಿ}}</translation>
 <translation id="4397372003838952832">ನೀವು ಈ ಪಾಸ್‌ವರ್ಡ್ ನೆನಪಿಟ್ಟುಕೊಳ್ಳುವ ಅಗತ್ಯವಿಲ್ಲ. ಇದನ್ನು <ph name="EMAIL" /> ಗಾಗಿ <ph name="GOOGLE_PASSWORD_MANAGER" /> ನಲ್ಲಿ ಉಳಿಸಲಾಗುತ್ತದೆ.</translation>
@@ -6276,6 +6277,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> ಗೆ ಸಂಬಂಧಿಸಿದ ಶಾರ್ಟ್‌ಕಟ್ <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">&amp;ಬುಕ್‌ಮಾರ್ಕ್ ನಿರ್ವಾಹಕವನ್ನು ತೆರೆಯಿರಿ</translation>
 <translation id="7780992949171378848">ನಿಮ್ಮ ಡೇಟಾದ ಬಳಕೆಗೆ ಸಂಬಂಧಿಸಿದಂತೆ ಸೈಟ್‌ಗಳಿಗೆ ಹೊರಗುಳಿಯುವ ವಿನಂತಿಯನ್ನು ಕಳುಹಿಸಿ</translation>
+<translation id="7781829728241885113">ನಿನ್ನೆ</translation>
 <translation id="7782102568078991263">Google ನಿಂದ ಇನ್ಯಾವುದೇ ಸಲಹೆಗಳಿಲ್ಲ</translation>
 <translation id="7782717250816686129">ಲಾಗಿನ್ ಸ್ಕ್ರೀನ್‌ನಲ್ಲಿ ನಿರಂತರ ಡೇಟಾವನ್ನು ಸಂಗ್ರಹಿಸುತ್ತದೆ ಮತ್ತು ರುಜುವಾತುಗಳನ್ನು ಸೆಶನ್‌ಗೆ ಸೇರಿಸುತ್ತದೆ.</translation>
 <translation id="7782885970382585765">ನಿಮ್ಮ ಎಲ್ಲಾ ಸಾಧನಗಳಲ್ಲಿ ನಿಮ್ಮ ಓದುವ ಪಟ್ಟಿ ಮತ್ತು ಇತ್ಯಾದಿಗಳನ್ನು ಪಡೆಯಲು ಸೈನ್ ಇನ್ ಮಾಡಿ</translation>

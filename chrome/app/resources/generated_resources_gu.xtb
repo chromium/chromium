@@ -3181,6 +3181,7 @@
 <translation id="4387890294700445764">ચેડાં કરાયેલા પાસવર્ડ</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> માટેનો પાસવર્ડ}one{<ph name="URL" /> માટેનો પાસવર્ડ ({COUNT})}other{<ph name="URL" /> માટેના પાસવર્ડ ({COUNT})}}</translation>
 <translation id="4394049700291259645">બંધ કરો</translation>
+<translation id="4394980935660306080">આ અઠવાડિયાની શરૂઆતમાં</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> થી <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{તમામ URLને &amp;ખોલો}=1{બુકમાર્ક &amp;ખોલો}one{તમામ ({COUNT}) URLને &amp;ખોલો}other{તમામ ({COUNT}) URLને &amp;ખોલો}}</translation>
 <translation id="4397372003838952832">તમારે આ પાસવર્ડ યાદ રાખવાની જરૂર રહેશે નહીં. તેને <ph name="EMAIL" /> માટે <ph name="GOOGLE_PASSWORD_MANAGER" />માં સાચવવામાં આવશે.</translation>
@@ -6290,6 +6291,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> માટે <ph name="SHORTCUT" /> શૉર્ટકટ</translation>
 <translation id="777852709704682967">&amp;બુકમાર્ક મેનેજર ખોલો</translation>
 <translation id="7780992949171378848">તમારા ડેટાના ઉપયોગ સંબંધિત સાઇટને નાપસંદ કરવાની વિનંતી મોકલો</translation>
+<translation id="7781829728241885113">ગઈ કાલે</translation>
 <translation id="7782102568078991263">Google દ્વારા કોઈ વધુ સૂચનો</translation>
 <translation id="7782717250816686129">નિરંતર ડેટાને લૉગ ઇન સ્ક્રીન પર સ્ટોર કરો અને સત્રમાં લૉગ ઇન વિગતો ભરો.</translation>
 <translation id="7782885970382585765">તમારા બધા ડિવાઇસ પર તમારી વાંચન સૂચિ અને બીજું ઘણું મેળવવા માટે સાઇન ઇન કરો</translation>

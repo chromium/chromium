@@ -3180,6 +3180,7 @@
 <translation id="4387890294700445764">გატეხილი პაროლები</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" />-ის პაროლი}other{<ph name="URL" />-ის პაროლი ({COUNT})}}</translation>
 <translation id="4394049700291259645">გამორთვა</translation>
+<translation id="4394980935660306080">ამ კვირის დასაწყისში</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> დან <ph name="END_DATE" /> მდე</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{ყველას &amp;გახსნა}=1{სანიშნეს &amp;გახსნა}other{{COUNT}-ვეს &amp;გახსნა}}</translation>
 <translation id="4397372003838952832">ამ პაროლის დამახსოვრება არ დაგჭირდებათ. მას შეინახავს <ph name="GOOGLE_PASSWORD_MANAGER" /> <ph name="EMAIL" />-ისთვის.</translation>
@@ -6285,6 +6286,7 @@
 <translation id="7777624210360383048">მალსახმობი <ph name="SHORTCUT" /> გაფართოებისთვის <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">სანიშნეების მმართველის &amp;გახსნა</translation>
 <translation id="7780992949171378848">გაუგზავნეთ საიტებს უარის თქმის მოთხოვნა თქვენი მონაცემების გამოყენებასთან დაკავშირებით</translation>
+<translation id="7781829728241885113">გუშინ</translation>
 <translation id="7782102568078991263">Google-ის სხვა შემოთავაზება აღარ არის</translation>
 <translation id="7782717250816686129">შესვლის ეკრანზე მონაცემების ხანგრძლივად შენახვა და ავტორიზაციის მონაცემების შეტანა სესიაში.</translation>
 <translation id="7782885970382585765">გაიარეთ ავტორიზაცია, რომ მიიღოთ თქვენი საკითხავი სია და სხვა მონაცემები თქვენს ყველა მოწყობილობაზე</translation>

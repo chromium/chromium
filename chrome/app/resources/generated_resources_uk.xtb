@@ -3189,6 +3189,7 @@
 <translation id="4387890294700445764">Зламані паролі</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Пароль для сайту <ph name="URL" />}one{{COUNT} пароль для сайту <ph name="URL" />}few{{COUNT} паролі для сайту <ph name="URL" />}many{{COUNT} паролів для сайту <ph name="URL" />}other{{COUNT} пароля для сайту <ph name="URL" />}}</translation>
 <translation id="4394049700291259645">Вимкнути</translation>
+<translation id="4394980935660306080">Раніше цього тижня</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> – <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Відкрити всі}=1{&amp;Відкрити закладку}one{&amp;Відкрити всі ({COUNT})}few{&amp;Відкрити всі ({COUNT})}many{&amp;Відкрити всі ({COUNT})}other{&amp;Відкрити всі ({COUNT})}}</translation>
 <translation id="4397372003838952832">Пароль не потрібно запам’ятовувати. Його буде збережено в сервісі <ph name="GOOGLE_PASSWORD_MANAGER" /> для адреси <ph name="EMAIL" />.</translation>
@@ -6285,6 +6286,7 @@
 <translation id="7777624210360383048">Комбінація клавіш <ph name="SHORTCUT" /> для розширення <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Відкрити диспетчер закладок</translation>
 <translation id="7780992949171378848">Надсилати сайтам запити на відмову від використання ваших даних</translation>
+<translation id="7781829728241885113">Учора</translation>
 <translation id="7782102568078991263">Більше немає пропозицій від Google</translation>
 <translation id="7782717250816686129">Зберігати постійні дані на екрані входу та вводити облікові дані для сеансу.</translation>
 <translation id="7782885970382585765">Увійдіть, щоб отримати доступ до списку читання й інших даних на всіх пристроях</translation>

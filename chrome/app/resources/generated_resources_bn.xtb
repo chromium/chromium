@@ -3200,6 +3200,7 @@
 <translation id="4387890294700445764">যে পাসওয়ার্ডগুলি চুরি হয়েছে</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" />-এর জন্য পাসওয়ার্ড}one{<ph name="URL" />-এর জন্য পাসওয়ার্ড ({COUNT}টি)}other{<ph name="URL" />-এর জন্য পাসওয়ার্ড ({COUNT}টি)}}</translation>
 <translation id="4394049700291259645">বন্ধ</translation>
+<translation id="4394980935660306080">এই সপ্তাহের শুরুর দিকে</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> থেকে <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{সবকটি &amp;খুলুন}=1{বুকমার্ক &amp;খুলুন}one{সবকটি ({COUNT}টি) &amp;খুলুন}other{সবকটি ({COUNT}টি) &amp;খুলুন}}</translation>
 <translation id="4397372003838952832">আপনার এই পাসওয়ার্ড মনে রাখার দরকার নেই। <ph name="EMAIL" />-এর জন্য <ph name="GOOGLE_PASSWORD_MANAGER" />-এ এটি সেভ করা হবে।</translation>
@@ -6315,6 +6316,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" />-এর জন্য শর্টকাট <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">&amp;বুকমার্ক পরিচালক খুলুন</translation>
 <translation id="7780992949171378848">আপনার ডেটা ব্যবহার সম্পর্কে সাইটগুলিতে অপ্ট-আউট করার অনুরোধ পাঠান</translation>
+<translation id="7781829728241885113">গতকাল</translation>
 <translation id="7782102568078991263">Google থেকে আর কোনো পরামর্শ নেই</translation>
 <translation id="7782717250816686129">লগ-ইন স্ক্রিনে বারবার ব্যবহার করা ডেটা স্টোর করুন এবং সেশনে ক্রেডেনশিয়াল যোগ করুন।</translation>
 <translation id="7782885970382585765">আপনার সব ডিভাইসে পড়ার তালিকা ও আরও অনেক কিছু পেতে সাইন-ইন করুন</translation>

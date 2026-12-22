@@ -3165,6 +3165,7 @@ Podes xestionar a configuración desde o menú da tarxeta ou ver máis opcións 
 <translation id="4387890294700445764">Contrasinais vulnerados</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Contrasinal de <ph name="URL" />}other{Contrasinais de <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Desactivar</translation>
+<translation id="4394980935660306080">Esta semana</translation>
 <translation id="4395129973926795186">Do <ph name="START_DATE" /> ao <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Abrir todos}=1{&amp;Abrir marcador}other{&amp;Abrir todos ({COUNT})}}</translation>
 <translation id="4397372003838952832">Non terás que lembrar este contrasinal. Gardarase no <ph name="GOOGLE_PASSWORD_MANAGER" /> para <ph name="EMAIL" />.</translation>
@@ -6240,6 +6241,7 @@ Quédanche # máis. O xestor de contrasinais de Google recomenda que comprobes e
 <translation id="7777624210360383048">Atallo <ph name="SHORTCUT" /> para <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Abrir xestor de marcadores</translation>
 <translation id="7780992949171378848">Envía unha solicitude aos sitios para rexeitar o uso dos teus datos</translation>
+<translation id="7781829728241885113">Onte</translation>
 <translation id="7782102568078991263">Non hai máis suxestións de Google</translation>
 <translation id="7782717250816686129">Almacenar os datos persistentes na pantalla de inicio de sesión e inserir as credenciais na sesión.</translation>
 <translation id="7782885970382585765">Inicia sesión para poder acceder á lista de lectura e máis cousas de todos os teus dispositivos</translation>

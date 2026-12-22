@@ -3173,6 +3173,7 @@
 <translation id="4387890294700445764">不正使用されたパスワード</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> のパスワード}other{<ph name="URL" /> のパスワード（{COUNT} 件）}}</translation>
 <translation id="4394049700291259645">無効にする</translation>
+<translation id="4394980935660306080">今週</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" />～<ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{すべてを開く(&amp;O)}=1{ブックマークを開く(&amp;O)}other{すべて（{COUNT} 個）を開く(&amp;O)}}</translation>
 <translation id="4397372003838952832">このパスワードを覚えておく必要はありません。<ph name="EMAIL" /> の <ph name="GOOGLE_PASSWORD_MANAGER" /> に保存されます。</translation>
@@ -6265,6 +6266,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> のショートカット <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">ブックマーク マネージャーを開く(&amp;O)</translation>
 <translation id="7780992949171378848">データの使用に関するオプトアウト リクエストをサイトに送信する</translation>
+<translation id="7781829728241885113">昨日</translation>
 <translation id="7782102568078991263">候補は以上です</translation>
 <translation id="7782717250816686129">ログイン画面での永続データの保存とセッションへの認証情報の入力。</translation>
 <translation id="7782885970382585765">ログインすると、すべてのデバイスで同じリーディング リストなどを使用できます</translation>

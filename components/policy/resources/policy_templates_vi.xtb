@@ -3008,6 +3008,17 @@ Thao tác đặt "command_line" sẽ chặn hoạt động tải tiện ích t�
 
       Nếu bạn không chặn bộ nhớ ngoài và đặt chính sách ExternalStorageReadOnly thành False hoặc không đặt chính sách này, thì người dùng có thể tạo hoặc sửa đổi tệp của thiết bị lưu trữ bên ngoài, có thể ghi được. (Bạn có thể chặn bộ nhớ ngoài bằng cách đặt chính sách ExternalStorageDisable thành True.)</translation>
 <translation id="2789742777235177478">Giới hạn thời gian mà người dùng xác thực qua GAIA nhưng không sử dụng SAML có thể đăng nhập ở chế độ ngoại tuyến trên màn hình khóa</translation>
+<translation id="279048546458017868">Danh sách những loại tệp tự động mở khi tải xuống. Bạn không được thêm dấu phân cách phía trước khi liệt kê loại tệp. Do đó, hãy dùng "txt" thay cho ".txt".
+
+Những tệp thuộc loại tự động mở sẽ vẫn phải trải qua các bước kiểm tra trong chế độ duyệt web an toàn mà người dùng đã bật. Các tệp này sẽ không mở nếu không vượt qua các bước kiểm tra đó.
+
+Nếu bạn không đặt chính sách này, chỉ những loại tệp mà người dùng đã chỉ định là tự động mở mới tự động mở khi tải xuống.
+
+Trên Android, tính năng quét nội dung tải xuống của Chế độ duyệt web an toàn chỉ áp dụng cho các tệp .apk (không áp dụng cho các loại tệp không nguy hiểm khác). Những tệp tải xuống phù hợp có loại MIME nhất quán với đuôi tệp sẽ mở trong ứng dụng mặc định hoặc mở bên trong <ph name="PRODUCT_NAME" /> (chẳng hạn như tệp PDF hoặc các loại nội dung nghe nhìn được hỗ trợ) sau khi hoàn tất, tuỳ thuộc vào các hạn chế khởi chạy hoạt động ở chế độ nền (background-activity-launch restrictions) của hệ điều hành Android; các tệp tải xuống trong chế độ thu gọn (reduced-mode), tệp tải xuống qua DownloadManager của hệ thống hoặc qua OMA sẽ không bị ảnh hưởng.
+
+Trên <ph name="MS_WIN_NAME" />, chính sách này chỉ có trên các phiên bản đã liên kết với một miền <ph name="MS_AD_NAME" />, <ph name="MS_AAD_NAME" /> hoặc đã đăng ký <ph name="CHROME_ENTERPRISE_CORE_NAME" />.
+
+Trên <ph name="MAC_OS_NAME" />, chính sách này chỉ có trên các phiên bản được quản lý qua MDM (Quản lý thiết bị di động), đã liên kết với một miền qua MCX hoặc đã đăng ký <ph name="CHROME_ENTERPRISE_CORE_NAME" />.</translation>
 <translation id="2794180170614133361">Bật bàn phím ảo cảm ứng dựa trên suy đoán mặc định của hệ thống trên màn hình đăng nhập</translation>
 <translation id="2795923835422513629">Nếu bạn đặt chính sách này thành 1, thì các trang web có thể hiển thị cửa sổ bật lên. Nếu bạn đặt chính sách này thành 2, thì các trang web không thể hiển thị cửa sổ bật lên.
 
@@ -6058,6 +6069,11 @@ Chính sách này chỉ có hiệu lực khi người dùng có giấy phép <ph
 <translation id="4674542060943819878">Bật chế độ đóng cảnh báo mật khẩu bị lộ</translation>
 <translation id="4674871290487541952">Cho phép thuật toán không an toàn trong quá trình kiểm tra tính toàn vẹn đối với các bản cập nhật và cài đặt tiện ích</translation>
 <translation id="4680961954980851756">Bật Tự động điền</translation>
+<translation id="4683649855646206165">Chính sách này cho phép quản trị viên thiết lập thứ tự của ngôn ngữ ưu tiên trong phần cài đặt của <ph name="PRODUCT_NAME" />.
+
+      Trên các nền tảng dành cho máy tính, thứ tự của các ngôn ngữ trong danh sách này sẽ giống với thứ tự trong phần "Sắp xếp ngôn ngữ dựa trên lựa chọn ưu tiên của bạn" trong chrome://settings/languages; trên Android, cài đặt này áp dụng trong phần cài đặt Ngôn ngữ của Chrome. Người dùng sẽ không thể xoá hoặc sắp xếp lại thứ tự của những ngôn ngữ đã được đặt theo chính sách này, nhưng có thể thêm ngôn ngữ ở bên dưới những ngôn ngữ đó. Người dùng cũng sẽ có toàn quyền kiểm soát đối với các chế độ cài đặt về kiểm tra lỗi chính tả/bản dịch cũng như ngôn ngữ trên giao diện người dùng của trình duyệt, trừ phi các chế độ đó được thực thi bằng các chính sách khác.
+
+      Nếu bạn không đặt chính sách này, thì người dùng có thể thao tác trên toàn bộ danh sách gồm các ngôn ngữ ưu tiên.</translation>
 <translation id="46845898956959634">Cho phép tính năng Giúp tôi viết và tham gia cải tiến mô hình AI.</translation>
 <translation id="4685721728282448265">Đã cho phép dùng thuật toán CECPQ2 của thỏa thuận về khóa hậu lượng tử cho TLS</translation>
 <translation id="468822697351680932">Sử dụng chính sách SiteList của Internet Explorer làm nguồn quy tắc</translation>

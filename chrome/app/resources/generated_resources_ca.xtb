@@ -3173,6 +3173,7 @@ Comprova les contrasenyes sempre que vulguis al <ph name="GOOGLE_PASSWORD_MANAGE
 <translation id="4387890294700445764">Contrasenyes en perill</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Contrasenya per a <ph name="URL" />}other{Contrasenyes per a <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Desactiva</translation>
+<translation id="4394980935660306080">Aquesta setmana</translation>
 <translation id="4395129973926795186">Del dia <ph name="START_DATE" /> al dia <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Obre-les totes}=1{&amp;Obre l'adreça d'interès}other{&amp;Obre-les totes ({COUNT})}}</translation>
 <translation id="4397372003838952832">No caldrà que recordis aquesta contrasenya. Es desarà a <ph name="GOOGLE_PASSWORD_MANAGER" /> per a <ph name="EMAIL" />.</translation>
@@ -6265,6 +6266,7 @@ Tens # contrasenyes més en perill. El gestor de contrasenyes de Google recomana
 <translation id="7777624210360383048">Drecera <ph name="SHORTCUT" /> per a <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Obre el gestor d'adreces d'interès</translation>
 <translation id="7780992949171378848">Envia una sol·licitud de desactivació als llocs web pel que fa a l'ús de les meves dades</translation>
+<translation id="7781829728241885113">Ahir</translation>
 <translation id="7782102568078991263">Cap suggeriment més de Google</translation>
 <translation id="7782717250816686129">Emmagatzema les dades permanents a la pàgina d'inici de sessió i insereix les credencials per iniciar la sessió.</translation>
 <translation id="7782885970382585765">Inicia la sessió per obtenir la llista de lectura i altres dades en tots els teus dispositius</translation>

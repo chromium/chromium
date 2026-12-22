@@ -3173,6 +3173,7 @@
 <translation id="4387890294700445764">已泄露的密码</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{用于 <ph name="URL" /> 的密码}other{用于 <ph name="URL" /> 的密码（{COUNT} 个）}}</translation>
 <translation id="4394049700291259645">停用</translation>
+<translation id="4394980935660306080">本周早些时候</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" />至 <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{打开全部书签(&amp;O)}=1{打开书签(&amp;O)}other{打开全部（{COUNT} 个）书签(&amp;O)}}</translation>
 <translation id="4397372003838952832">您不需要记住此密码。系统会将它保存到 <ph name="EMAIL" /> 的 <ph name="GOOGLE_PASSWORD_MANAGER" />中。</translation>
@@ -6263,6 +6264,7 @@
 <translation id="7777624210360383048">“<ph name="EXTENSION_NAME" />”的快捷方式 <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">打开书签管理器(&amp;O)</translation>
 <translation id="7780992949171378848">向网站发送选择拒绝请求，以限制其使用您的数据</translation>
+<translation id="7781829728241885113">昨天</translation>
 <translation id="7782102568078991263">Google 无法提供其他任何建议</translation>
 <translation id="7782717250816686129">存储登录屏幕上的持久性数据，并将凭据插入到会话中。</translation>
 <translation id="7782885970382585765">登录即可在所有设备上获取阅读清单等内容</translation>

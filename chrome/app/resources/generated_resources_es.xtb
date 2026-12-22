@@ -3176,6 +3176,7 @@ Comprueba tus contraseñas en cualquier momento en el <ph name="GOOGLE_PASSWORD_
 <translation id="4387890294700445764">Contraseñas vulneradas</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Contraseña de <ph name="URL" />}other{Contraseñas de <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Inhabilitar</translation>
+<translation id="4394980935660306080">Esta semana</translation>
 <translation id="4395129973926795186">Del <ph name="START_DATE" /> al <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Abrir todas}=1{&amp;Abrir marcador}other{&amp;Abrir todas ({COUNT})}}</translation>
 <translation id="4397372003838952832">No tendrás que recordar esta contraseña. Se guardará en el <ph name="GOOGLE_PASSWORD_MANAGER" /> de <ph name="EMAIL" />.</translation>
@@ -6269,6 +6270,7 @@ Tienes # contraseñas vulneradas más. El Gestor de contraseñas de Google te re
 <translation id="7777624210360383048">Acceso directo <ph name="SHORTCUT" /> para <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Abrir administrador de marcadores</translation>
 <translation id="7780992949171378848">Enviar una solicitud de exclusión a los sitios en relación con el uso de tus datos</translation>
+<translation id="7781829728241885113">Ayer</translation>
 <translation id="7782102568078991263">No hay más sugerencias de Google.</translation>
 <translation id="7782717250816686129">Almacenar los datos persistentes en la pantalla de inicio de sesión e introducir las credenciales en la sesión.</translation>
 <translation id="7782885970382585765">Inicia sesión para acceder a tu lista de lectura y otra información en todos tus dispositivos</translation>

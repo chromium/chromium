@@ -3189,6 +3189,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4387890294700445764">Aðgangsorð í hættu</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Aðgangsorð fyrir <ph name="URL" />}one{Aðgangsorð fyrir <ph name="URL" /> ({COUNT})}other{Aðgangsorð fyrir <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Slökkva</translation>
+<translation id="4394980935660306080">Fyrr í þessari viku</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> til <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Opna allt}=1{&amp;Opna bókamerki}one{&amp;Opna allt ({COUNT})}other{&amp;Opna allt ({COUNT})}}</translation>
 <translation id="4397372003838952832">Þú þarft ekki að muna þetta aðgangsorð. Það verður vistað í <ph name="GOOGLE_PASSWORD_MANAGER" /> fyrir <ph name="EMAIL" /></translation>
@@ -6285,6 +6286,7 @@ Athugaðu aðgangsorðin þín hvenær sem er í <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="7777624210360383048">Flýtileiðin <ph name="SHORTCUT" /> fyrir <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Opna bókamerkjastjórnun</translation>
 <translation id="7780992949171378848">Senda beiðni um afþökkun til vefsvæða varðandi notkun á gögnunum þínum</translation>
+<translation id="7781829728241885113">Í gær</translation>
 <translation id="7782102568078991263">Ekki fleiri tillögur frá Google</translation>
 <translation id="7782717250816686129">Geymdu varanleg gögn á innskráningarskjánum og gefðu upp skilríki til að hefja lotu.</translation>
 <translation id="7782885970382585765">Skráðu þig inn til að fá leslistann þinn og fleira í öllum tækjunum þínum</translation>

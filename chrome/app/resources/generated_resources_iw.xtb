@@ -3180,6 +3180,7 @@
 <translation id="4387890294700445764">סיסמאות שנחשפו</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{סיסמה לאתר <ph name="URL" />}one{סיסמאות לאתר <ph name="URL" /> ‏({COUNT})}two{שתי סיסמאות לאתר <ph name="URL" />‏ ({COUNT})}other{סיסמאות לאתר <ph name="URL" />‏ ({COUNT})}}</translation>
 <translation id="4394049700291259645">השבתה</translation>
+<translation id="4394980935660306080">מוקדם יותר השבוע</translation>
 <translation id="4395129973926795186">מ-<ph name="START_DATE" /> עד <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;פתיחת כל הכתובות}=1{&amp;פתיחת הסימנייה}one{&amp;פתיחת כל הכתובות ({COUNT})}two{&amp;פתיחת כל הכתובות ({COUNT})}other{&amp;פתיחת כל הכתובות ({COUNT})}}</translation>
 <translation id="4397372003838952832">לא צריך לזכור את הסיסמה הזו. היא תישמר ב<ph name="GOOGLE_PASSWORD_MANAGER" /> עבור <ph name="EMAIL" />.</translation>
@@ -6282,6 +6283,7 @@
 <translation id="7777624210360383048">קיצור דרך <ph name="SHORTCUT" /> עבור <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;פתיחת ניהול הסימניות</translation>
 <translation id="7780992949171378848">דרישה שאתרים לא ישתמשו בנתונים האישיים שלך</translation>
+<translation id="7781829728241885113">אתמול</translation>
 <translation id="7782102568078991263">‏אין יותר הצעות מ-Google</translation>
 <translation id="7782717250816686129">אחסון נתונים קבועים במסך ההתחברות והזנה אוטומטית של פרטי הכניסה בסשן.</translation>
 <translation id="7782885970382585765">כדי לקבל את רשימת הקריאה ופריטים נוספים בכל המכשירים, אפשר להיכנס לחשבון</translation>

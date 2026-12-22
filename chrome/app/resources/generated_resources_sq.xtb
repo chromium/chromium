@@ -3176,6 +3176,7 @@ Për ndihmë lidhur me zgjidhjen e problemeve të transmetimit, drejtohu te <ph 
 <translation id="4387890294700445764">Fjalëkalimet e komprometuara</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Fjalëkalimi për "<ph name="URL" />"}other{Fjalëkalimet për "<ph name="URL" />" ({COUNT})}}</translation>
 <translation id="4394049700291259645">Çaktivizo</translation>
+<translation id="4394980935660306080">Më herët këtë javë</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> deri në <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Hapi të gjitha}=1{&amp;Hap faqeshënuesin}other{&amp;Hapi të gjitha ({COUNT})}}</translation>
 <translation id="4397372003838952832">Nuk është nevoja ta kujtosh këtë fjalëkalim. Ai do të ruhet te <ph name="GOOGLE_PASSWORD_MANAGER" /> për <ph name="EMAIL" /></translation>
@@ -6268,6 +6269,7 @@ Ke edhe # fjalëkalime të tjera të komprometuara. "Menaxheri i fjalëkalimeve 
 <translation id="7777624210360383048">Shkurtorja <ph name="SHORTCUT" /> për <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Hap "Menaxherin e faqeshënuesve"</translation>
 <translation id="7780992949171378848">Dërgo një kërkesë për tërheqje te sajtet në lidhje me përdorimin e të dhënave të tua</translation>
+<translation id="7781829728241885113">Dje</translation>
 <translation id="7782102568078991263">Nuk ka më sugjerime nga Google</translation>
 <translation id="7782717250816686129">Ruaj të dhënat e përhershme në ekranin e identifikimit dhe injekto kredencialet në sesion.</translation>
 <translation id="7782885970382585765">Identifikohu për të marrë listën tënde të leximit etj. në të gjitha pajisjet e tua</translation>

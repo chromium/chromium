@@ -3175,6 +3175,7 @@ Verifică parolele oricând în <ph name="GOOGLE_PASSWORD_MANAGER" />.</translat
 <translation id="4387890294700445764">Parole compromise</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Parola pentru <ph name="URL" />}few{Parolele pentru <ph name="URL" /> ({COUNT})}other{Parolele pentru <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Dezactivează</translation>
+<translation id="4394980935660306080">Mai devreme în decursul acestei săptămâni</translation>
 <translation id="4395129973926795186">Între <ph name="START_DATE" /> și <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Deschide-le pe toate}=1{&amp;Deschide marcajul}few{&amp;Deschide-le pe toate ({COUNT})}other{&amp;Deschide-le pe toate ({COUNT})}}</translation>
 <translation id="4397372003838952832">Nu va trebui să reții această parolă. Ea se va salva în <ph name="GOOGLE_PASSWORD_MANAGER" /> pentru <ph name="EMAIL" />.</translation>
@@ -6270,6 +6271,7 @@ Mai ai # de parole compromise. Managerul de parole Google recomandă să verific
 <translation id="7777624210360383048">Comanda rapidă <ph name="SHORTCUT" /> pentru <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Deschide managerul de marcaje</translation>
 <translation id="7780992949171378848">Trimite o solicitare de renunțare la site-uri privind folosirea datelor tale</translation>
+<translation id="7781829728241885113">Ieri</translation>
 <translation id="7782102568078991263">Nu mai există sugestii de la Google</translation>
 <translation id="7782717250816686129">Stochează datele persistente pe ecranul de conectare și introdu datele de conectare în sesiune.</translation>
 <translation id="7782885970382585765">Conectează-te pentru a-ți accesa lista de lecturi și altele de pe toate dispozitivele</translation>

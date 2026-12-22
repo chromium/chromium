@@ -3189,6 +3189,7 @@ Ar norite paleisti „<ph name="CONTROL_PANEL_APPLET_NAME" />“?</translation>
 <translation id="4387890294700445764">Pažeisti slaptažodžiai</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> slaptažodis}one{<ph name="URL" /> slaptažodžiai ({COUNT})}few{<ph name="URL" /> slaptažodžiai ({COUNT})}many{<ph name="URL" /> slaptažodžiai ({COUNT})}other{<ph name="URL" /> slaptažodžiai ({COUNT})}}</translation>
 <translation id="4394049700291259645">Neleisti</translation>
+<translation id="4394980935660306080">Anksčiau šią savaitę</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" />–<ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Atidaryti viską}=1{&amp;Atidaryti žymę}one{&amp;Atidaryti viską ({COUNT})}few{&amp;Atidaryti viską ({COUNT})}many{&amp;Atidaryti viską ({COUNT})}other{&amp;Atidaryti viską ({COUNT})}}</translation>
 <translation id="4397372003838952832">Jums nereikia prisiminti šio slaptažodžio. Jį išsaugos <ph name="GOOGLE_PASSWORD_MANAGER" /> kaip priskirtą el. pašto adresui <ph name="EMAIL" /></translation>
@@ -6291,6 +6292,7 @@ Turite dar # pažeistų slaptažodžių. „Google“ slaptažodžių tvarkyklė
 <translation id="7777624210360383048">„<ph name="EXTENSION_NAME" />“ spartusis klavišas <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">&amp;Atidaryti žymių tvarkytuvę</translation>
 <translation id="7780992949171378848">Siųsti atsisakymo užklausą svetainėms dėl jūsų duomenų naudojimo</translation>
+<translation id="7781829728241885113">Vakar</translation>
 <translation id="7782102568078991263">Daugiau „Google“ pasiūlymų nėra</translation>
 <translation id="7782717250816686129">Išsaugoti nuolatinius duomenis prisijungimo ekrane ir įvesti prisijungimo pradedant seansą.</translation>
 <translation id="7782885970382585765">Prisijunkite, kad visuose įrenginiuose gautumėte skaitymo sąrašą ir kitus duomenis</translation>

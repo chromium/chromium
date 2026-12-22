@@ -3181,6 +3181,7 @@ Parollarınızı istənilən vaxt <ph name="GOOGLE_PASSWORD_MANAGER" /> bölməs
 <translation id="4387890294700445764">Oğurlanmış parol</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> üçün parol}other{<ph name="URL" /> üçün parol ({COUNT})}}</translation>
 <translation id="4394049700291259645">Deaktiv edin</translation>
+<translation id="4394980935660306080">Bu həftənin əvvəlində</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> tarixindən <ph name="END_DATE" /> tarixinədək</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Hamısını açın}=1{&amp;Əlfəcini açın}other{&amp;Hamısını açın ({COUNT})}}</translation>
 <translation id="4397372003838952832">Bu parolu yadda saxlamağa ehtiyac yoxdur. <ph name="EMAIL" /> üçün burada saxlanılacaq: <ph name="GOOGLE_PASSWORD_MANAGER" />.</translation>
@@ -6286,6 +6287,7 @@ Daha # oğurlanmış parolunuz var. Google Parol Meneceri bu parolları indi yox
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> üçün <ph name="SHORTCUT" /> qısayolu</translation>
 <translation id="777852709704682967">&amp;Əlfəcin Menecerini açın</translation>
 <translation id="7780992949171378848">Datanızın istifadəsi ilə bağlı saytlara imtina sorğusu göndərin</translation>
+<translation id="7781829728241885113">Dünən</translation>
 <translation id="7782102568078991263">Google'dan daha təklif yoxdur</translation>
 <translation id="7782717250816686129">Daimi datanı giriş ekranında saxlayıb kredensialları sessiyaya daxil edin.</translation>
 <translation id="7782885970382585765">Daxil olaraq bütün cihazlarda oxu siyahısı və daha çoxunu əldə edin</translation>

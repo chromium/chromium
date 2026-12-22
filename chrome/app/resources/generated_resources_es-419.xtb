@@ -3176,6 +3176,7 @@ Puedes revisar las contraseñas en cualquier momento, en <ph name="GOOGLE_PASSWO
 <translation id="4387890294700445764">Contraseñas hackeadas</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Contraseña de <ph name="URL" />}other{Contraseñas de <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Inhabilitar</translation>
+<translation id="4394980935660306080">A principios de esta semana</translation>
 <translation id="4395129973926795186">desde <ph name="START_DATE" /> hasta <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Abrir todo}=1{&amp;Abrir favorito}other{&amp;Abrir todo ({COUNT})}}</translation>
 <translation id="4397372003838952832">No es necesario que recuerdes esta contraseña. Se guardará en <ph name="GOOGLE_PASSWORD_MANAGER" /> para <ph name="EMAIL" />.</translation>
@@ -6271,6 +6272,7 @@ Tienes # contraseñas hackeadas más. El Administrador de contraseñas de Go
 <translation id="7777624210360383048">Acceso directo <ph name="SHORTCUT" /> para <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Abrir el Administrador de favoritos</translation>
 <translation id="7780992949171378848">Enviar una solicitud de rechazo a los sitios con respecto al uso de tus datos</translation>
+<translation id="7781829728241885113">Ayer</translation>
 <translation id="7782102568078991263">No hay más sugerencias de Google.</translation>
 <translation id="7782717250816686129">Almacena los datos persistentes en la pantalla de acceso para que en el inicio de sesión se completen las credenciales automáticamente.</translation>
 <translation id="7782885970382585765">Accede para obtener tu lista de lectura y más en todos tus dispositivos</translation>

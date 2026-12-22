@@ -3173,6 +3173,7 @@ Hesla můžete kdykoli zobrazit v nástroji <ph name="GOOGLE_PASSWORD_MANAGER" 
 <translation id="4387890294700445764">Prolomená hesla</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Heslo pro web <ph name="URL" />}few{Hesla pro web <ph name="URL" /> ({COUNT})}many{Hesla pro web <ph name="URL" /> ({COUNT})}other{Hesla pro web <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Deaktivovat</translation>
+<translation id="4394980935660306080">Dříve tento týden</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> – <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Otevřít vše}=1{&amp;Otevřít záložku}few{&amp;Otevřít vše ({COUNT})}many{&amp;Otevřít vše ({COUNT})}other{&amp;Otevřít vše ({COUNT})}}</translation>
 <translation id="4397372003838952832">Toto heslo si nebudete muset pamatovat. Uloží se do správce hesel <ph name="GOOGLE_PASSWORD_MANAGER" /> pro <ph name="EMAIL" /></translation>
@@ -6267,6 +6268,7 @@ Máte # dalších prolomených hesel. Správce hesel Google doporučuje ihned ta
 <translation id="7777624210360383048">Zkratka <ph name="SHORTCUT" /> pro rozšíření <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Otevřít správce záložek</translation>
 <translation id="7780992949171378848">Odeslat webům žádost o odhlášení z používání vašich dat</translation>
+<translation id="7781829728241885113">Včera</translation>
 <translation id="7782102568078991263">Žádné další návrhy z Googlu</translation>
 <translation id="7782717250816686129">Uchovávání trvalých dat na obrazovce přihlášení a vkládání identifikačních údajů do relace.</translation>
 <translation id="7782885970382585765">Přihlaste se, ať máte seznam četby a další obsah na všech svých zařízeních</translation>

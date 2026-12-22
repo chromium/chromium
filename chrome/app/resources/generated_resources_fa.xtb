@@ -3188,6 +3188,7 @@
 <translation id="4387890294700445764">گذرواژه‌های لورفته</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{گذرواژه برای <ph name="URL" />}one{گذرواژه‌ برای <ph name="URL" /> ({COUNT})}other{گذرواژه‌ برای <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">غیر فعال کردن</translation>
+<translation id="4394980935660306080">اوایل این هفته</translation>
 <translation id="4395129973926795186">‫<ph name="START_DATE" /> تا <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{باز کردن همه}=1{باز کردن نشانک}one{باز کردن همه ({COUNT})}other{باز کردن همه ({COUNT})}}</translation>
 <translation id="4397372003838952832">لازم نیست این گذرواژه را به‌خاطر بسپارید. این گذرواژه در <ph name="GOOGLE_PASSWORD_MANAGER" /> برای <ph name="EMAIL" /> ذخیره خواهد شد.</translation>
@@ -6285,6 +6286,7 @@
 <translation id="7777624210360383048">میان‌بر <ph name="SHORTCUT" /> برای <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;باز کردن «مدیر نشانک‌ها»</translation>
 <translation id="7780992949171378848">ارسال کردن درخواست انصراف به سایت‌ها درباره استفاده از داده‌های شما</translation>
+<translation id="7781829728241885113">دیروز</translation>
 <translation id="7782102568078991263">‏پیشنهاد دیگری از Google وجود ندارد</translation>
 <translation id="7782717250816686129">داده‌های دائمی در صفحه ورود به سیستم ذخیره شود و اطلاعات کاربری در جلسه تزریق شود.</translation>
 <translation id="7782885970382585765">برای دریافت فهرست خواندن و سایر موارد در همه دستگاه‌هایتان، به سیستم وارد شوید</translation>

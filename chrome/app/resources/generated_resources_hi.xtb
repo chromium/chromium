@@ -3188,6 +3188,7 @@
 <translation id="4387890294700445764">चोरी या हैक हुए पासवर्ड</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> के लिए पासवर्ड}one{<ph name="URL" /> के लिए ({COUNT}) पासवर्ड}other{<ph name="URL" /> के लिए ({COUNT}) पासवर्ड}}</translation>
 <translation id="4394049700291259645">बंद करें</translation>
+<translation id="4394980935660306080">इस हफ़्ते की शुरुआत में</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> से <ph name="END_DATE" /> तक</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{सभी यूआरएल &amp;खोलें}=1{बुकमार्क &amp;खोलें}one{दिया गया ({COUNT}) यूआरएल &amp;खोलें}other{सभी ({COUNT}) यूआरएल &amp;खोलें}}</translation>
 <translation id="4397372003838952832">आपको यह पासवर्ड याद नहीं रखना पड़ेगा. <ph name="EMAIL" /> के लिए, इस पासवर्ड को <ph name="GOOGLE_PASSWORD_MANAGER" /> में सेव किया जाएगा.</translation>
@@ -6283,6 +6284,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> के लिए शॉर्टकट <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">बुकमार्क मैनेजर खोलें</translation>
 <translation id="7780992949171378848">अपने डेटा के इस्तेमाल को बंद या सीमित करने के लिए साइटों को अनुरोध भेजें</translation>
+<translation id="7781829728241885113">बीता कल</translation>
 <translation id="7782102568078991263">Google की ओर से कोई और सुझाव नहीं</translation>
 <translation id="7782717250816686129">लॉगिन स्क्रीन पर लगातार दिख रहे डेटा को स्टोर करें और सेशन में क्रेडेंशियल डालें.</translation>
 <translation id="7782885970382585765">अपने सभी डिवाइसों पर रीडिंग लिस्ट वगैरह का ऐक्सेस पाने के लिए साइन इन करें</translation>

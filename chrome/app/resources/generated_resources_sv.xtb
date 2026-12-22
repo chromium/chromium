@@ -3189,6 +3189,7 @@ Du kan kontrollera dina lösenord när du vill i <ph name="GOOGLE_PASSWORD_MANAG
 <translation id="4387890294700445764">Utsatta lösenord</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Lösenord för <ph name="URL" />}other{Lösenord för <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Inaktivera</translation>
+<translation id="4394980935660306080">Tidigare den här veckan</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> till <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Öppna alla}=1{&amp;Öppna bokmärke}other{&amp;Öppna alla ({COUNT})}}</translation>
 <translation id="4397372003838952832">Du behöver inte komma ihåg det här lösenordet. Det sparas i <ph name="GOOGLE_PASSWORD_MANAGER" /> för <ph name="EMAIL" />.</translation>
@@ -6284,6 +6285,7 @@ Det finns # utsatta lösenord till. Du rekommenderas av Google Lösenordshanteri
 <translation id="7777624210360383048">Genväg <ph name="SHORTCUT" /> för <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Öppna bokmärkeshanteraren</translation>
 <translation id="7780992949171378848">Skicka en begäran om att välja bort användning av din data till webbplatser</translation>
+<translation id="7781829728241885113">Igår</translation>
 <translation id="7782102568078991263">Inga fler förslag från Google</translation>
 <translation id="7782717250816686129">Spara beständig data på inloggningsskärmen och injicera användaruppgifterna i sessionen.</translation>
 <translation id="7782885970382585765">Logga in om du vill ha läslistan med mera på alla dina enheter</translation>

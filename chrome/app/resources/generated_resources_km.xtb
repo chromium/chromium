@@ -3187,6 +3187,7 @@
 <translation id="4387890294700445764">ពាក្យសម្ងាត់ដែល​រងការលុកលុយ</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{ពាក្យសម្ងាត់សម្រាប់ <ph name="URL" />}other{ពាក្យសម្ងាត់សម្រាប់ <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">បិទដំណើរការ</translation>
+<translation id="4394980935660306080">ដើម​សប្ដាហ៍​នេះ</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> ទៅ <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;បើកទាំងអស់}=1{&amp;បើកចំណាំ}other{&amp;បើកទាំងអស់ ({COUNT})}}</translation>
 <translation id="4397372003838952832">អ្នកនឹង​មិនចាំបាច់​ចងចាំ​ពាក្យសម្ងាត់​នេះទេ។ ពាក្យសម្ងាត់នេះ​នឹងត្រូវបាន​រក្សាទុកទៅ​ក្នុង <ph name="GOOGLE_PASSWORD_MANAGER" /> សម្រាប់ <ph name="EMAIL" />។</translation>
@@ -6280,6 +6281,7 @@
 <translation id="7777624210360383048">ផ្លូវកាត់ <ph name="SHORTCUT" /> សម្រាប់ <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;បើក​ឧបករណ៍គ្រប់គ្រងចំណាំ</translation>
 <translation id="7780992949171378848">ផ្ញើសំណើសុំផ្ដាច់ចេញទៅគេហទំព័រទាក់ទងនឹងការប្រើប្រាស់ទិន្នន័យរបស់អ្នក</translation>
+<translation id="7781829728241885113">ម្សិលមិញ</translation>
 <translation id="7782102568078991263">គ្មានការផ្តល់យោបល់ផ្សេងទៀតពី Google ទេ</translation>
 <translation id="7782717250816686129">រក្សាទុក​ទិន្នន័យអចិន្ត្រៃយ៍នៅលើ​អេក្រង់ចូល រួច​បញ្ចូល​ព័ត៌មានផ្ទៀងផ្ទាត់​នៅពេលចូលប្រើ។</translation>
 <translation id="7782885970382585765">ចូលគណនី ដើម្បី​ទទួលបាន​បញ្ជីអាន​របស់អ្នក និងអ្វីៗជាច្រើនទៀត​នៅលើ​ឧបករណ៍​ទាំងអស់​របស់អ្នក</translation>

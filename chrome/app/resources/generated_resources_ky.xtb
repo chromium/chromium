@@ -3189,6 +3189,7 @@
 <translation id="4387890294700445764">Билинип калган сырсөздөр</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> дарегинин сырсөзү}other{<ph name="URL" /> дарегинин сырсөзү ({COUNT})}}</translation>
 <translation id="4394049700291259645">Ө</translation>
+<translation id="4394980935660306080">Мурунураак, ушул аптада</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> баштап <ph name="END_DATE" /> чейин</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Баарын ачуу}=1{&amp;Кыстарманы ачуу}other{&amp;Баарын ачуу ({COUNT})}}</translation>
 <translation id="4397372003838952832">Бул сырсөздү эстеп калуунун кереги жок. Ал <ph name="EMAIL" /> аккаунту үчүн <ph name="GOOGLE_PASSWORD_MANAGER" /> бөлүмүнө сакталат.</translation>
@@ -6283,6 +6284,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> ыкчам баскычы: <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">&amp;Кыстарма башкаргычты ачуу</translation>
 <translation id="7780992949171378848">Маалыматыңызды колдонуу боюнча сайттарга баш тартуу өтүнүчүн жөнөтүңүз</translation>
+<translation id="7781829728241885113">Кечээ</translation>
 <translation id="7782102568078991263">Google'дан башка сунуш жок</translation>
 <translation id="7782717250816686129">Туруктуу дайындар кирүү экранында сакталып, сеанс башталганда эсептик дайындар киргизилсин.</translation>
 <translation id="7782885970382585765">Окуу тизмеңизди жана башка нерселерди бардык түзмөктөрүңүздө көрүү үчүн аккаунтуңузга кириңиз</translation>

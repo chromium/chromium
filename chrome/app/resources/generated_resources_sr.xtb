@@ -3176,6 +3176,7 @@
 <translation id="4387890294700445764">Угрожене лозинке</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{Лозинка за <ph name="URL" />}one{Лозинке за <ph name="URL" /> ({COUNT})}few{Лозинке за <ph name="URL" /> ({COUNT})}other{Лозинке за <ph name="URL" /> ({COUNT})}}</translation>
 <translation id="4394049700291259645">Онемогући</translation>
+<translation id="4394980935660306080">Раније ове недеље</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> – <ph name="END_DATE" /></translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;Отвори све}=1{&amp;Отвори обележивач}one{&amp;Отвори све ({COUNT})}few{&amp;Отвори све ({COUNT})}other{&amp;Отвори све ({COUNT})}}</translation>
 <translation id="4397372003838952832">Не морате да запамтите ову лозинку. Биће сачувана у алатки <ph name="GOOGLE_PASSWORD_MANAGER" /> за <ph name="EMAIL" />.</translation>
@@ -6275,6 +6276,7 @@
 <translation id="7777624210360383048">Пречица <ph name="SHORTCUT" /> за: <ph name="EXTENSION_NAME" /></translation>
 <translation id="777852709704682967">&amp;Отвори менаџер обележивача</translation>
 <translation id="7780992949171378848">Пошаљите сајтовима захтев за онемогућавање у вези са коришћењем ваших података</translation>
+<translation id="7781829728241885113">Јуче</translation>
 <translation id="7782102568078991263">Нема више предлога са Google-а</translation>
 <translation id="7782717250816686129">Чува податке који се понављају на екрану за пријављивање и умеће акредитиве у сесију.</translation>
 <translation id="7782885970382585765">Пријавите се да бисте преузели листу за читање и друго на свим уређајима</translation>

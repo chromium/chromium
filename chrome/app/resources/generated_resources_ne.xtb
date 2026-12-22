@@ -3173,6 +3173,7 @@
 <translation id="4387890294700445764">अरूले देखेका पासवर्डहरू</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> को पासवर्ड}other{<ph name="URL" /> का पासवर्डहरू ({COUNT})}}</translation>
 <translation id="4394049700291259645">असक्षम गर्नुहोस्</translation>
+<translation id="4394980935660306080">यो हप्ताको सुरुवातमा</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> देखि <ph name="END_DATE" /> सम्म</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;सबै खोल्नुहोस्}=1{&amp;पुस्तक चिन्ह लगाइएको साइट खोल्नुहोस्}other{&amp;सबै खोल्नुहोस् ({COUNT})}}</translation>
 <translation id="4397372003838952832">तपाईंले यो पासवर्ड याद गरिराख्नु पर्दैन। यो पासवर्ड <ph name="EMAIL" /> को <ph name="GOOGLE_PASSWORD_MANAGER" /> मा सेभ गरिने छ।</translation>
@@ -6265,6 +6266,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> का लागि सर्टकट <ph name="SHORTCUT" /></translation>
 <translation id="777852709704682967">&amp;बुकमार्क म्यानेजर खोल्नुहोस्</translation>
 <translation id="7780992949171378848">तपाईंको डेटाको प्रयोगका सम्बन्धमा साइटहरूलाई अप्ट-आउट गर्ने अनुरोध पठाउनुहोस्</translation>
+<translation id="7781829728241885113">हिजो</translation>
 <translation id="7782102568078991263">गुगलबाट कुनै थप सुझाव छैन</translation>
 <translation id="7782717250816686129">लग इन स्क्रिनमा निरन्तर डेटा भण्डारण गर्नुहोस् र सत्रमा प्रमाणपत्रहरू प्रविष्टि होस्।</translation>
 <translation id="7782885970382585765">आफ्ना सबै डिभाइसमा आफ्नो रिडिङ लिस्ट र अन्य कुराहरू प्राप्त गर्न साइन इन गर्नुहोस्</translation>

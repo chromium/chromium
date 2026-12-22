@@ -3178,6 +3178,7 @@
 <translation id="4387890294700445764">അപഹരിക്കപ്പെട്ട പാസ്‌വേഡുകൾ</translation>
 <translation id="4388700905120039425">{COUNT,plural, =1{<ph name="URL" /> എന്നതിനായുള്ള പാസ്‌വേഡ്}other{<ph name="URL" /> എന്നതിനുള്ള പാസ്‌വേഡുകൾ ({COUNT})}}</translation>
 <translation id="4394049700291259645">അപ്രാപ്‌തമാക്കുക</translation>
+<translation id="4394980935660306080">ഈ ആഴ്‌ചയുടെ ആദ്യം</translation>
 <translation id="4395129973926795186"><ph name="START_DATE" /> മുതൽ <ph name="END_DATE" /> വരെ</translation>
 <translation id="4396956294839002702">{COUNT,plural, =0{&amp;എല്ലാം തുറക്കുക}=1{&amp;ബുക്ക്‌മാർക്ക് തുറക്കുക}other{({COUNT}) &amp;എല്ലാം തുറക്കുക}}</translation>
 <translation id="4397372003838952832">നിങ്ങൾ ഈ പാസ്‌വേഡ് ഓർമ്മിക്കേണ്ടതില്ല. അത് <ph name="EMAIL" /> എന്ന അക്കൗണ്ടിനുള്ള <ph name="GOOGLE_PASSWORD_MANAGER" /> എന്നതിൽ സംരക്ഷിക്കും.</translation>
@@ -6284,6 +6285,7 @@
 <translation id="7777624210360383048"><ph name="EXTENSION_NAME" /> എന്നതിനുള്ള <ph name="SHORTCUT" /> കുറുക്കുവഴി</translation>
 <translation id="777852709704682967">&amp;ബുക്ക്‌മാർക്ക് മാനേജർ തുറക്കുക</translation>
 <translation id="7780992949171378848">നിങ്ങളുടെ ഡാറ്റ ഉപയോഗിക്കുന്നത് സംബന്ധിച്ച് സൈറ്റുകളിലേക്ക് ഓപ്റ്റ് ഔട്ട് അഭ്യർത്ഥന അയയ്ക്കുക</translation>
+<translation id="7781829728241885113">ഇന്നലെ</translation>
 <translation id="7782102568078991263">Google-ൽ നിന്നും കൂടുതൽ നിർദ്ദേശങ്ങൾ ഒന്നുമില്ല</translation>
 <translation id="7782717250816686129">ലോഗിൻ സ്ക്രീനിൽ നിരന്തരമായി ഉപയോഗിക്കുന്ന ഡാറ്റ സംഭരിച്ച് സെഷനിലേക്ക് ക്രെഡൻഷ്യലുകൾ നൽകുക.</translation>
 <translation id="7782885970382585765">വായിക്കാനുള്ളവയുടെ ലിസ്‌റ്റും മറ്റും നിങ്ങളുടെ എല്ലാ ഉപകരണങ്ങളിലും ലഭ്യമാക്കാൻ സെെൻ ഇൻ ചെയ്യുക</translation>
