@@ -43,7 +43,8 @@ using local_discovery::ServiceDescription;
                            callback:(ServiceWatcher::UpdatedCallback)callback
                      callbackRunner:
                          (scoped_refptr<base::SingleThreadTaskRunner>)
-                             callbackRunner;
+                             callbackRunner NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Creates a new NSNetServiceBrowser and starts listening for discovery
 // notifications.
@@ -60,7 +61,9 @@ using local_discovery::ServiceDescription;
     initWithServiceName:(const std::string&)name
        resolvedCallback:(ServiceResolver::ResolveCompleteCallback)callback
          callbackRunner:
-             (scoped_refptr<base::SingleThreadTaskRunner>)callbackRunner;
+             (scoped_refptr<base::SingleThreadTaskRunner>)callbackRunner
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Begins a resolve request for the service.
 - (void)resolveService;

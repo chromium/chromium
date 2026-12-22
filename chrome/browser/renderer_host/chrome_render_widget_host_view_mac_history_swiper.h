@@ -184,8 +184,9 @@ enum RecognitionState {
 - (void)touchesCancelledWithEvent:(NSEvent*)event;
 - (void)touchesEndedWithEvent:(NSEvent*)event;
 
-// Designated initializer.
-- (instancetype)initWithDelegate:(id<HistorySwiperDelegate>)delegate;
+- (instancetype)initWithDelegate:(id<HistorySwiperDelegate>)delegate
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @property(nonatomic, weak) id<HistorySwiperDelegate> delegate;
 

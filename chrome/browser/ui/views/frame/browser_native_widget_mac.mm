@@ -4,6 +4,8 @@
 
 #import "chrome/browser/ui/views/frame/browser_native_widget_mac.h"
 
+#import <Foundation/Foundation.h>
+
 #include <array>
 
 #import "base/apple/foundation_util.h"
@@ -188,6 +190,10 @@ API_AVAILABLE(macos(26.0))
 // BrowserWindowTouchBarController.
 @interface BrowserWindowTouchBarViewsDelegate
     : NSObject <WindowTouchBarDelegate>
+
+- (instancetype)initWithBrowser:(BrowserWindowInterface*)browser
+                         window:(NSWindow*)window NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 - (BrowserWindowTouchBarController*)touchBarController;
 

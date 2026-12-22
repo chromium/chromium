@@ -94,6 +94,9 @@ using AuthSessionBrowserTest = InProcessBrowserTest;
 
 // Utilities:
 
+- (instancetype)initWithInitialURL:(NSURL*)initialURL NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+
 @property(readonly, nonatomic) NSURL* callbackURL;
 @property(readonly, nonatomic) NSError* cancellationError;
 

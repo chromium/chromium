@@ -24,7 +24,8 @@
   raw_ptr<ChromeNativeAppWindowViewsMac> _nativeAppWindow;
 }
 - (instancetype)initForNativeAppWindow:
-    (ChromeNativeAppWindowViewsMac*)nativeAppWindow;
+    (ChromeNativeAppWindowViewsMac*)nativeAppWindow NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)onWindowWillStartLiveResize:(NSNotification*)notification;
 - (void)onWindowWillExitFullScreen:(NSNotification*)notification;
 - (void)onWindowDidExitFullScreen:(NSNotification*)notification;

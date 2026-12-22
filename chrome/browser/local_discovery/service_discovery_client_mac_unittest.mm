@@ -28,14 +28,21 @@
   NSData* __strong _data;
   NSArray* __strong _addresses;
 }
-- (instancetype)initWithData:(NSData*)data;
+- (instancetype)initWithData:(NSData*)data NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithDomain:(NSString*)domain
+                          type:(NSString*)type
+                          name:(NSString*)name
+                          port:(int)port NS_UNAVAILABLE;
 - (void)setAddresses:(NSArray*)addresses;
 @end
 
 @implementation TestNSNetService
 
 - (instancetype)initWithData:(NSData*)data {
-  if ((self = [super initWithDomain:@"" type:@"_tcp." name:@"Test.123"])) {
+  if ((self = [super initWithDomain:@""
+                               type:@"_tcp."
+                               name:@"Test.123"
+                               port:-1])) {
     _data = data;
   }
   return self;

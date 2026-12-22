@@ -17,7 +17,8 @@ class RenderWidgetHost;
     : NSObject <RenderWidgetHostViewMacDelegate>
 
 - (instancetype)initWithRenderWidgetHost:
-    (content::RenderWidgetHost*)renderWidgetHost;
+    (content::RenderWidgetHost*)renderWidgetHost NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 - (BOOL)handleEvent:(NSEvent*)event;
 - (BOOL)validateUserInterfaceItem:(id<NSValidatedUserInterfaceItem>)item

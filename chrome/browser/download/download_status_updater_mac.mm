@@ -15,7 +15,9 @@
 #import "net/base/apple/url_conversions.h"
 
 @interface CrDownloadCanceller : NSObject
-- (instancetype)initWithDownloadItem:(download::DownloadItem*)download;
+- (instancetype)initWithDownloadItem:(download::DownloadItem*)download
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)cancel;
 - (void)invalidate;
 @end
