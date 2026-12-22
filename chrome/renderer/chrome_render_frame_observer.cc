@@ -47,7 +47,6 @@
 #include "components/no_state_prefetch/renderer/no_state_prefetch_helper.h"
 #include "components/no_state_prefetch/renderer/no_state_prefetch_utils.h"
 #include "components/offline_pages/buildflags/buildflags.h"
-#include "components/optimization_guide/content/renderer/page_text_agent.h"
 #include "components/page_content_annotations/content/renderer/page_stability_monitor.h"
 #include "components/translate/content/renderer/translate_agent.h"
 #include "components/translate/core/common/translate_util.h"
@@ -224,7 +223,6 @@ ChromeRenderFrameObserver::ChromeRenderFrameObserver(
     : content::RenderFrameObserver(render_frame),
       blink::WebLocalFrameObserver(render_frame->GetWebFrame()),
       translate_agent_(nullptr),
-      page_text_agent_(new optimization_guide::PageTextAgent(render_frame)),
       actor_journal_(std::make_unique<actor::Journal>()),
       web_cache_impl_(web_cache_impl) {
   render_frame->GetAssociatedInterfaceRegistry()
@@ -858,19 +856,9 @@ bool ChromeRenderFrameObserver::ShouldCapturePageTextForTranslateOrPhishing(
 
 void ChromeRenderFrameObserver::CapturePageText(
     blink::WebMeaningfulLayout layout_type) {
-  bool capture_for_translate_phishing =
-      ShouldCapturePageTextForTranslateOrPhishing(layout_type);
-
-  uint32_t capture_max_size =
-      capture_for_translate_phishing ? kMaxIndexChars : 0;
-  auto text_callback = page_text_agent_->MaybeRequestTextDumpOnLayoutEvent(
-      layout_type, &capture_max_size);
-  bool capture_for_opt_guide = !!text_callback;
-
-  if (!capture_for_translate_phishing && !capture_for_opt_guide) {
+  if (!ShouldCapturePageTextForTranslateOrPhishing(layout_type)) {
     return;
   }
-  DCHECK_GT(capture_max_size, 0U);
 
   scoped_refptr<const base::RefCountedString16> contents;
 
@@ -878,7 +866,7 @@ void ChromeRenderFrameObserver::CapturePageText(
     TRACE_EVENT0("renderer", "ChromeRenderFrameObserver::CapturePageText");
     contents = base::MakeRefCounted<const base::RefCountedString16>(
         WebFrameContentDumper::DumpFrameTreeAsText(
-            render_frame()->GetWebFrame(), capture_max_size)
+            render_frame()->GetWebFrame(), kMaxIndexChars)
             .Utf16());
   }
 
@@ -887,10 +875,6 @@ void ChromeRenderFrameObserver::CapturePageText(
   if (translate_agent_ &&
       (layout_type == blink::WebMeaningfulLayout::kFinishedParsing)) {
     translate_agent_->PageCaptured(contents);
-  }
-
-  if (text_callback) {
-    std::move(text_callback).Run(contents);
   }
 
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)

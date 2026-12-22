@@ -146,7 +146,6 @@ browser_exposed_mojom_targets = [
   "//components/notebooks/internals/webui:mojo_bindings",
   "//components/omnibox/browser:mojo_bindings",
   "//components/omnibox/composebox:mojo_bindings",
-  "//components/optimization_guide/content/mojom:mojo_interfaces",
   "//components/optimization_guide/core:interfaces",
   "//components/optimization_guide/optimization_guide_internals/webui:mojo_bindings",
   "//components/optimization_guide/public/mojom:mojom",

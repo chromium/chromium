@@ -50,12 +50,6 @@ BASE_FEATURE(kOptimizationHints, base::FEATURE_ENABLED_BY_DEFAULT);
 // Enables the prediction of optimization targets.
 BASE_FEATURE(kOptimizationTargetPrediction, base::FEATURE_ENABLED_BY_DEFAULT);
 
-// This feature flag does not turn off any behavior, it is only used for
-// experiment parameters.
-BASE_FEATURE(kPageTextExtraction,
-             "OptimizationGuidePageContentExtraction",
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kPreventLongRunningPredictionModels,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
@@ -142,13 +136,6 @@ const base::FeatureParam<base::TimeDelta>
     kGetAIPageContentGetImageBytesTimeoutParam{
         &kGetAIPageContentGetImageBytesTimeoutEnabled, "timeout",
         base::Seconds(10)};
-
-// The default value here is a bit of a guess.
-// TODO(crbug.com/40163041): This should be tuned once metrics are available.
-base::TimeDelta PageTextExtractionOutstandingRequestsGracePeriod() {
-  return base::Milliseconds(GetFieldTrialParamByFeatureAsInt(
-      kPageTextExtraction, "outstanding_requests_grace_period_ms", 1000));
-}
 
 size_t MaxResultsForSRPFetch() {
   static int max_urls = GetFieldTrialParamByFeatureAsInt(

@@ -262,7 +262,6 @@ if (is_android) {
       "page_content_annotations_service_browsertest.cc",
       "page_content_cache_browsertest.cc",
       "page_settled_monitor_chrome_browsertest.cc",
-      "page_text_observer_browsertest.cc",
     ]
     deps = [
       ":extraction_service",
@@ -289,7 +288,6 @@ if (is_android) {
       "//components/network_session_configurator/common",
       "//components/optimization_guide/content/browser",
       "//components/optimization_guide/content/browser:test_support",
-      "//components/optimization_guide/content/mojom:mojo_interfaces",
       "//components/optimization_guide/core",
       "//components/optimization_guide/core:test_support",
       "//components/optimization_guide/proto:optimization_guide_proto",

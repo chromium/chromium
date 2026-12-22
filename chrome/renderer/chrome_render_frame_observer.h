@@ -36,10 +36,6 @@ namespace gfx {
 class Size;
 }
 
-namespace optimization_guide {
-class PageTextAgent;
-}
-
 namespace page_content_annotations {
 class PageStabilityMonitor;
 }
@@ -211,7 +207,6 @@ class ChromeRenderFrameObserver : public content::RenderFrameObserver,
 
   // Have the same lifetime as us.
   raw_ptr<translate::TranslateAgent> translate_agent_;
-  raw_ptr<optimization_guide::PageTextAgent> page_text_agent_;
 #if BUILDFLAG(SAFE_BROWSING_AVAILABLE)
   raw_ptr<safe_browsing::ContentPhishingClassifierDelegate>
       phishing_classifier_ = nullptr;

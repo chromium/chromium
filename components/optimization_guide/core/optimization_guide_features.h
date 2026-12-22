@@ -49,8 +49,6 @@ BASE_DECLARE_FEATURE(kOptimizationGuideFetchingForSRP);
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
 BASE_DECLARE_FEATURE(kOptimizationTargetPrediction);
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
-BASE_DECLARE_FEATURE(kPageTextExtraction);
-COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
 BASE_DECLARE_FEATURE(kPreventLongRunningPredictionModels);
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
 BASE_DECLARE_FEATURE(kOverrideNumThreadsForModelExecution);
@@ -109,11 +107,6 @@ typedef base::EnumSet<proto::OptimizationType,
                       proto::OptimizationType_MIN,
                       proto::OptimizationType_MAX>
     OptimizationTypeSet;
-
-// The grace period duration for how long to give outstanding page text dump
-// requests to respond after DidFinishLoad.
-COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)
-base::TimeDelta PageTextExtractionOutstandingRequestsGracePeriod();
 
 // Whether hints fetching for search results is enabled.
 COMPONENT_EXPORT(OPTIMIZATION_GUIDE_FEATURES)

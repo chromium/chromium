@@ -703,11 +703,6 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//depot/chromium/components/page_content_annotations/content/page_embeddings_service.cc:PageEmbeddingsUsageMode) -->
 
-<variants name="PageTextDumpEvent">
-  <variant name="FinishedLoad" summary="finished load"/>
-  <variant name="FirstLayout" summary="first layout"/>
-</variants>
-
 <variants name="RequestContext">
   <variant name="BatchUpdateActiveTabs"
       summary="Batch update of hints for active tabs"/>
