@@ -111,7 +111,7 @@ static_library("core") {
       "web_distiller_service_android.cc",
       "web_distiller_service_android.h",
     ]
-    deps += [ "//components/web_distiller/core/android:jni_headers" ]
+    public_deps += [ "//components/web_distiller/core/android:jni_headers" ]
   }
 }
 

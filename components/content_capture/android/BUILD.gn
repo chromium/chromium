@@ -12,9 +12,8 @@ source_set("android") {
     "onscreen_content_provider_android.cc",
     "onscreen_content_provider_android.h",
   ]
-  public_deps = [ "//content/public/android:content_public_browser_jni" ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//components/content_capture/browser",
     "//third_party/re2",
   ]

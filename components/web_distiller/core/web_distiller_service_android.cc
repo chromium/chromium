@@ -4,6 +4,8 @@
 
 #include "components/web_distiller/core/web_distiller_service_android.h"
 
+#include <jni.h>
+
 #include "base/android/jni_string.h"
 #include "components/web_distiller/core/distilled_page_prefs.h"
 #include "components/web_distiller/core/distilled_page_prefs_android.h"
@@ -23,23 +25,24 @@ WebDistillerServiceAndroid::WebDistillerServiceAndroid(
     WebDistillerService* service)
     : service_(service) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> local_java_ref =
-      Java_WebDistillerService_create(env, reinterpret_cast<intptr_t>(this));
+  ScopedJavaLocalRef<JWebDistillerService> local_java_ref =
+      WebDistillerServiceJni::create(env, reinterpret_cast<intptr_t>(this));
   java_ref_.Reset(env, local_java_ref);
 }
 
 WebDistillerServiceAndroid::~WebDistillerServiceAndroid() = default;
 
-void WebDistillerServiceAndroid::Destroy(JNIEnv* env) {
+void WebDistillerServiceAndroid::Destroy() {
   delete this;
 }
 
-int64_t WebDistillerServiceAndroid::GetDistilledPagePrefsPtr(JNIEnv* env) {
+int64_t WebDistillerServiceAndroid::GetDistilledPagePrefsPtr() {
   return reinterpret_cast<intptr_t>(service_->GetDistilledPagePrefs());
 }
 
-ScopedJavaLocalRef<jobject> WebDistillerServiceAndroid::GetJavaObject() const {
-  return ScopedJavaLocalRef<jobject>(java_ref_);
+ScopedJavaLocalRef<JWebDistillerService>
+WebDistillerServiceAndroid::GetJavaObject() const {
+  return ScopedJavaLocalRef<JWebDistillerService>(java_ref_);
 }
 
 }  // namespace android

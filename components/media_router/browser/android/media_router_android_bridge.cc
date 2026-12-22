@@ -16,7 +16,6 @@
 #include "components/media_router/browser/android/jni_headers/BrowserMediaRouter_jni.h"
 
 using jni_zero::AttachCurrentThread;
-using jni_zero::ScopedJavaGlobalRef;
 using jni_zero::ScopedJavaLocalRef;
 
 namespace media_router {
@@ -25,7 +24,7 @@ MediaRouterAndroidBridge::MediaRouterAndroidBridge(MediaRouterAndroid* router)
     : native_media_router_(router) {
   JNIEnv* env = AttachCurrentThread();
   java_media_router_.Reset(
-      Java_BrowserMediaRouter_create(env, reinterpret_cast<int64_t>(this)));
+      BrowserMediaRouterJni::create(env, reinterpret_cast<int64_t>(this)));
 }
 
 MediaRouterAndroidBridge::~MediaRouterAndroidBridge() {
@@ -34,7 +33,7 @@ MediaRouterAndroidBridge::~MediaRouterAndroidBridge() {
   // side, that are keeping the Java object alive. These runnables might try to
   // call back to the native side when executed. We need to signal to the Java
   // counterpart that it can't call back into native anymore.
-  Java_BrowserMediaRouter_teardown(env, java_media_router_);
+  java_media_router_->teardown(env);
 }
 
 void MediaRouterAndroidBridge::CreateRoute(const MediaSource::Id& source_id,
@@ -44,14 +43,14 @@ void MediaRouterAndroidBridge::CreateRoute(const MediaSource::Id& source_id,
                                            content::WebContents* web_contents,
                                            int route_request_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_web_contents;
+  ScopedJavaLocalRef<JWebContents> java_web_contents;
   if (web_contents) {
     java_web_contents = web_contents->GetJavaWebContents();
   }
 
-  Java_BrowserMediaRouter_createRoute(
-      env, java_media_router_, source_id, sink_id, presentation_id,
-      origin.GetURL().spec(), java_web_contents, route_request_id);
+  java_media_router_->createRoute(env, source_id, sink_id, presentation_id,
+                                  origin.GetURL().spec(), java_web_contents,
+                                  route_request_id);
 }
 
 void MediaRouterAndroidBridge::JoinRoute(const MediaSource::Id& source_id,
@@ -60,46 +59,44 @@ void MediaRouterAndroidBridge::JoinRoute(const MediaSource::Id& source_id,
                                          content::WebContents* web_contents,
                                          int route_request_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_web_contents;
+  ScopedJavaLocalRef<JWebContents> java_web_contents;
   if (web_contents) {
     java_web_contents = web_contents->GetJavaWebContents();
   }
 
-  Java_BrowserMediaRouter_joinRoute(env, java_media_router_, source_id,
-                                    presentation_id, origin.GetURL().spec(),
-                                    java_web_contents, route_request_id);
+  java_media_router_->joinRoute(env, source_id, presentation_id,
+                                origin.GetURL().spec(), java_web_contents,
+                                route_request_id);
 }
 
 void MediaRouterAndroidBridge::TerminateRoute(const MediaRoute::Id& route_id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_BrowserMediaRouter_closeRoute(env, java_media_router_, route_id);
+  java_media_router_->closeRoute(env, route_id);
 }
 
 void MediaRouterAndroidBridge::SendRouteMessage(const MediaRoute::Id& route_id,
                                                 const std::string& message) {
   JNIEnv* env = AttachCurrentThread();
-  Java_BrowserMediaRouter_sendStringMessage(env, java_media_router_, route_id,
-                                            message);
+  java_media_router_->sendStringMessage(env, route_id, message);
 }
 
 void MediaRouterAndroidBridge::DetachRoute(const MediaRoute::Id& route_id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_BrowserMediaRouter_detachRoute(env, java_media_router_, route_id);
+  java_media_router_->detachRoute(env, route_id);
 }
 
 bool MediaRouterAndroidBridge::StartObservingMediaSinks(
     const MediaSource::Id& source_id,
     const url::Origin& origin) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_BrowserMediaRouter_startObservingMediaSinks(
-      env, java_media_router_, source_id, origin.GetURL().spec());
+  return java_media_router_->startObservingMediaSinks(env, source_id,
+                                                      origin.GetURL().spec());
 }
 
 void MediaRouterAndroidBridge::StopObservingMediaSinks(
     const MediaSource::Id& source_id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_BrowserMediaRouter_stopObservingMediaSinks(env, java_media_router_,
-                                                  source_id);
+  java_media_router_->stopObservingMediaSinks(env, source_id);
 }
 
 std::unique_ptr<media::FlingingController>
@@ -107,10 +104,8 @@ MediaRouterAndroidBridge::GetFlingingController(
     const MediaRoute::Id& route_id) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaGlobalRef<jobject> flinging_controller;
-
-  flinging_controller.Reset(Java_BrowserMediaRouter_getFlingingControllerBridge(
-      env, java_media_router_, route_id));
+  ScopedJavaLocalRef<JFlingingControllerBridge> flinging_controller =
+      java_media_router_->getFlingingControllerBridge(env, route_id);
 
   if (flinging_controller.is_null()) {
     return nullptr;
@@ -126,17 +121,14 @@ void MediaRouterAndroidBridge::OnSinksReceived(JNIEnv* env,
   sinks_converted.reserve(count);
   for (int i = 0; i < count; ++i) {
     sinks_converted.push_back(MediaSink(
-        Java_BrowserMediaRouter_getSinkUrn(env, java_media_router_, source_urn,
-                                           i),
-        Java_BrowserMediaRouter_getSinkName(env, java_media_router_, source_urn,
-                                            i),
+        java_media_router_->getSinkUrn(env, source_urn, i),
+        java_media_router_->getSinkName(env, source_urn, i),
         SinkIconType::GENERIC, mojom::MediaRouteProviderId::ANDROID_CAF));
   }
   native_media_router_->OnSinksReceived(source_urn, sinks_converted);
 }
 
-void MediaRouterAndroidBridge::OnRouteCreated(JNIEnv* env,
-                                              const std::string& media_route_id,
+void MediaRouterAndroidBridge::OnRouteCreated(const std::string& media_route_id,
                                               const std::string& sink_id,
                                               int32_t route_request_id,
                                               bool is_local) {
@@ -145,7 +137,6 @@ void MediaRouterAndroidBridge::OnRouteCreated(JNIEnv* env,
 }
 
 void MediaRouterAndroidBridge::OnRouteMediaSourceUpdated(
-    JNIEnv* env,
     const std::string& media_route_id,
     const std::string& media_source_id) {
   native_media_router_->OnRouteMediaSourceUpdated(media_route_id,
@@ -153,34 +144,29 @@ void MediaRouterAndroidBridge::OnRouteMediaSourceUpdated(
 }
 
 void MediaRouterAndroidBridge::OnCreateRouteRequestError(
-    JNIEnv* env,
     const std::string& error_text,
     int32_t route_request_id) {
   native_media_router_->OnCreateRouteRequestError(error_text, route_request_id);
 }
 
 void MediaRouterAndroidBridge::OnJoinRouteRequestError(
-    JNIEnv* env,
     const std::string& error_text,
     int32_t route_request_id) {
   native_media_router_->OnJoinRouteRequestError(error_text, route_request_id);
 }
 
 void MediaRouterAndroidBridge::OnRouteTerminated(
-    JNIEnv* env,
     const std::string& media_route_id) {
   native_media_router_->OnRouteTerminated(media_route_id);
 }
 
 void MediaRouterAndroidBridge::OnRouteClosed(
-    JNIEnv* env,
     const std::string& media_route_id,
     const std::optional<std::string>& error) {
   native_media_router_->OnRouteClosed(media_route_id, error);
 }
 
-void MediaRouterAndroidBridge::OnMessage(JNIEnv* env,
-                                         const std::string& media_route_id,
+void MediaRouterAndroidBridge::OnMessage(const std::string& media_route_id,
                                          const std::string& message) {
   native_media_router_->OnMessage(media_route_id, message);
 }

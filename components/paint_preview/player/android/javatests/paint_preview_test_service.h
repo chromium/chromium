@@ -5,11 +5,14 @@
 #ifndef COMPONENTS_PAINT_PREVIEW_PLAYER_ANDROID_JAVATESTS_PAINT_PREVIEW_TEST_SERVICE_H_
 #define COMPONENTS_PAINT_PREVIEW_PLAYER_ANDROID_JAVATESTS_PAINT_PREVIEW_TEST_SERVICE_H_
 
+#include <stdint.h>
+
 #include "base/containers/flat_map.h"
 #include "base/files/file_path.h"
 #include "components/paint_preview/browser/paint_preview_base_service.h"
 #include "components/paint_preview/common/proto/paint_preview.pb.h"
 #include "components/paint_preview/common/serial_utils.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkPicture.h"
 #include "third_party/skia/include/core/SkRefCnt.h"
 
@@ -24,16 +27,16 @@ class PaintPreviewTestService : public PaintPreviewBaseService {
   PaintPreviewTestService(const PaintPreviewTestService&) = delete;
   PaintPreviewTestService& operator=(const PaintPreviewTestService&) = delete;
 
-  int64_t GetBaseService(JNIEnv* env);
+  int64_t GetBaseService();
 
-  jni_zero::ScopedJavaLocalRef<jintArray> CreateSingleSkp(
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> CreateSingleSkp(
       JNIEnv* env,
       int32_t j_id,
       int32_t j_width,
       int32_t j_height,
-      jni_zero::JavaRef<jintArray> j_link_rects,
+      jni_zero::JavaRef<JArray<int32_t>> j_link_rects,
       jni_zero::JavaRef<JArray<jstring>> j_link_urls,
-      jni_zero::JavaRef<jintArray> j_child_rects);
+      jni_zero::JavaRef<JArray<int32_t>> j_child_rects);
 
   bool SerializeFrames(JNIEnv* env,
                        jni_zero::JavaRef<jstring> j_key,

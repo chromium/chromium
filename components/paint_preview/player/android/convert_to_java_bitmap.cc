@@ -13,7 +13,7 @@ namespace paint_preview {
 JavaBitmapResult::JavaBitmapResult(
     mojom::PaintPreviewCompositor::BitmapStatus status,
     size_t bytes,
-    jni_zero::ScopedJavaGlobalRef<jobject> java_bitmap)
+    jni_zero::JavaRef<JBitmap> java_bitmap)
     : status(status), bytes(bytes), java_bitmap(java_bitmap) {}
 
 JavaBitmapResult::~JavaBitmapResult() = default;
@@ -43,8 +43,7 @@ void ConvertToJavaBitmap(base::OnceCallback<void(JavaBitmapResult)> callback,
 
   std::move(callback).Run(JavaBitmapResult(
       status, sk_bitmap.computeByteSize(),
-      jni_zero::ScopedJavaGlobalRef<jobject>(gfx::ConvertToJavaBitmap(
-          sk_bitmap, gfx::OomBehavior::kReturnNullOnOom))));
+      gfx::ConvertToJavaBitmap(sk_bitmap, gfx::OomBehavior::kReturnNullOnOom)));
 }
 
 }  // namespace paint_preview

@@ -9,6 +9,7 @@
 #include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "components/media_router/browser/android/jni_headers/BrowserMediaRouter_shared_jni.h"
 #include "components/media_router/common/media_route.h"
 #include "components/media_router/common/media_sink.h"
 #include "components/media_router/common/media_source.h"
@@ -61,31 +62,24 @@ class MediaRouterAndroidBridge {
   void OnSinksReceived(JNIEnv* env,
                        const std::string& source_urn,
                        int32_t count);
-  void OnRouteCreated(JNIEnv* env,
-                      const std::string& media_route_id,
+  void OnRouteCreated(const std::string& media_route_id,
                       const std::string& media_sink_id,
                       int32_t route_request_id,
                       bool is_local);
-  void OnCreateRouteRequestError(JNIEnv* env,
-                                 const std::string& error_text,
+  void OnCreateRouteRequestError(const std::string& error_text,
                                  int32_t route_request_id);
-  void OnJoinRouteRequestError(JNIEnv* env,
-                               const std::string& error_text,
+  void OnJoinRouteRequestError(const std::string& error_text,
                                int32_t route_request_id);
-  void OnRouteTerminated(JNIEnv* env, const std::string& media_route_id);
-  void OnRouteClosed(JNIEnv* env,
-                     const std::string& media_route_id,
+  void OnRouteTerminated(const std::string& media_route_id);
+  void OnRouteClosed(const std::string& media_route_id,
                      const std::optional<std::string>& error);
-  void OnMessage(JNIEnv* env,
-                 const std::string& media_route_id,
-                 const std::string& message);
-  void OnRouteMediaSourceUpdated(JNIEnv* env,
-                                 const std::string& media_route_id,
+  void OnMessage(const std::string& media_route_id, const std::string& message);
+  void OnRouteMediaSourceUpdated(const std::string& media_route_id,
                                  const std::string& media_source_id);
 
  private:
   raw_ptr<MediaRouterAndroid> native_media_router_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_media_router_;
+  jni_zero::ScopedJavaGlobalRef<JBrowserMediaRouter> java_media_router_;
 };
 
 }  // namespace media_router

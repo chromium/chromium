@@ -6,7 +6,6 @@
 
 #include <utility>
 
-#include "base/android/jni_android.h"
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/content_capture/common/content_capture_features.h"
@@ -29,15 +28,18 @@ namespace content_capture {
 
 namespace {
 
-ScopedJavaLocalRef<jobject> ToJavaObjectOfContentCaptureData(
+// `parent` stays `jobject` because
+// `ContentCaptureData.createContentCaptureData` accepts `Object` (either a
+// `ContentCaptureData` or a `ContentCaptureFrame`).
+ScopedJavaLocalRef<JContentCaptureData> ToJavaObjectOfContentCaptureData(
     JNIEnv* env,
     const ContentCaptureData& data,
     JavaRef<jobject> parent,
     int content_offset_top) {
   ScopedJavaLocalRef<jstring> jvalue =
       ConvertUTF16ToJavaString(env, data.value);
-  ScopedJavaLocalRef<jobject> jdata =
-      Java_ContentCaptureData_createContentCaptureData(
+  ScopedJavaLocalRef<JContentCaptureData> jdata =
+      ContentCaptureDataJni::createContentCaptureData(
           env, parent, data.id, jvalue, data.bounds.x(),
           data.bounds.y() + content_offset_top, data.bounds.width(),
           data.bounds.height());
@@ -49,7 +51,7 @@ ScopedJavaLocalRef<jobject> ToJavaObjectOfContentCaptureData(
   return jdata;
 }
 
-ScopedJavaLocalRef<jobject> ToJavaObjectOfContentCaptureFrame(
+ScopedJavaLocalRef<JContentCaptureFrame> ToJavaObjectOfContentCaptureFrame(
     JNIEnv* env,
     const ContentCaptureFrame& data,
     int content_offset_top) {
@@ -62,8 +64,8 @@ ScopedJavaLocalRef<jobject> ToJavaObjectOfContentCaptureFrame(
   if (!data.favicon.empty())
     jfavicon = ConvertUTF8ToJavaString(env, data.favicon);
 
-  ScopedJavaLocalRef<jobject> jdata =
-      Java_ContentCaptureFrame_createContentCaptureFrame(
+  ScopedJavaLocalRef<JContentCaptureFrame> jdata =
+      ContentCaptureFrameJni::createContentCaptureFrame(
           env, data.id, jurl, data.bounds.x(),
           data.bounds.y() + content_offset_top, data.bounds.width(),
           data.bounds.height(), jtitle, jfavicon);
@@ -75,39 +77,37 @@ ScopedJavaLocalRef<jobject> ToJavaObjectOfContentCaptureFrame(
   return jdata;
 }
 
-ScopedJavaLocalRef<jobjectArray> ToJavaArrayOfContentCaptureFrame(
+// `OnscreenContentProvider`'s `@CalledByNative` methods take `Object[]`.
+ScopedJavaLocalRef<JArray<jobject>> ToJavaArrayOfContentCaptureFrame(
     JNIEnv* env,
     const ContentCaptureSession& session,
     int content_offset_top) {
-  jobjectArray joa =
-      env->NewObjectArray(session.size(), jni_zero::g_object_class, nullptr);
-  base::android::CheckException(env);
+  ScopedJavaLocalRef<JArray<jobject>> joa =
+      jni_zero::NewObjectArray(env, session.size());
 
   for (size_t i = 0; i < session.size(); ++i) {
-    ScopedJavaLocalRef<jobject> item =
+    ScopedJavaLocalRef<JContentCaptureFrame> item =
         ToJavaObjectOfContentCaptureFrame(env, session[i], content_offset_top);
-    env->SetObjectArrayElement(joa, i, item.obj());
+    joa.Set(env, i, item);
   }
-  return jni_zero::AdoptRef(env, joa);
+  return joa;
 }
 
 }  // namespace
 
 static jni_zero::JniUniquePtr<OnscreenContentProviderAndroid>
-JNI_OnscreenContentProvider_Init(JNIEnv* env,
-                                 JavaRef<jobject> obj,
+JNI_OnscreenContentProvider_Init(JavaRef<JOnscreenContentProvider> obj,
                                  JavaRef<JWebContents> jweb_contents) {
   auto* web_contents = content::WebContents::FromJavaWebContents(jweb_contents);
   DCHECK(web_contents);
   return jni_zero::MakeUnique<content_capture::OnscreenContentProviderAndroid>(
-      env, obj, web_contents);
+      obj, web_contents);
 }
 
 OnscreenContentProviderAndroid::OnscreenContentProviderAndroid(
-    JNIEnv* env,
-    JavaRef<jobject> jobject,
+    JavaRef<JOnscreenContentProvider> obj,
     content::WebContents* web_contents)
-    : java_ref_(jobject) {
+    : java_ref_(obj) {
   AttachToWebContents(web_contents);
 }
 
@@ -124,15 +124,14 @@ void OnscreenContentProviderAndroid::FlushCaptureContent(
   auto* web_contents = GetWebContents();
   DCHECK(web_contents);
   const int content_offset_top =
-      Java_OnscreenContentProvider_getContentOffsetTop(
-          env, java_ref_, web_contents->GetJavaWebContents());
-  ScopedJavaLocalRef<jobject> jdata =
+      java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
+  ScopedJavaLocalRef<JContentCaptureFrame> jdata =
       ToJavaObjectOfContentCaptureFrame(env, data, content_offset_top);
   if (jdata.is_null()) {
     return;
   }
-  Java_OnscreenContentProvider_flushCaptureContent(
-      env, java_ref_,
+  java_ref_->flushCaptureContent(
+      env,
       ToJavaArrayOfContentCaptureFrame(env, parent_session, content_offset_top),
       jdata);
 }
@@ -146,14 +145,13 @@ void OnscreenContentProviderAndroid::DidCaptureContent(
   auto* web_contents = GetWebContents();
   DCHECK(web_contents);
   const int content_offset_top =
-      Java_OnscreenContentProvider_getContentOffsetTop(
-          env, java_ref_, web_contents->GetJavaWebContents());
-  ScopedJavaLocalRef<jobject> jdata =
+      java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
+  ScopedJavaLocalRef<JContentCaptureFrame> jdata =
       ToJavaObjectOfContentCaptureFrame(env, data, content_offset_top);
   if (jdata.is_null())
     return;
-  Java_OnscreenContentProvider_didCaptureContent(
-      env, java_ref_,
+  java_ref_->didCaptureContent(
+      env,
       ToJavaArrayOfContentCaptureFrame(env, parent_session, content_offset_top),
       jdata);
 }
@@ -167,14 +165,13 @@ void OnscreenContentProviderAndroid::DidUpdateContent(
   auto* web_contents = GetWebContents();
   DCHECK(web_contents);
   const int content_offset_top =
-      Java_OnscreenContentProvider_getContentOffsetTop(
-          env, java_ref_, web_contents->GetJavaWebContents());
-  ScopedJavaLocalRef<jobject> jdata =
+      java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
+  ScopedJavaLocalRef<JContentCaptureFrame> jdata =
       ToJavaObjectOfContentCaptureFrame(env, data, content_offset_top);
   if (jdata.is_null())
     return;
-  Java_OnscreenContentProvider_didUpdateContent(
-      env, java_ref_,
+  java_ref_->didUpdateContent(
+      env,
       ToJavaArrayOfContentCaptureFrame(env, parent_session, content_offset_top),
       jdata);
 }
@@ -188,11 +185,9 @@ void OnscreenContentProviderAndroid::DidRemoveContent(
   auto* web_contents = GetWebContents();
   DCHECK(web_contents);
   const int content_offset_top =
-      Java_OnscreenContentProvider_getContentOffsetTop(
-          env, java_ref_, web_contents->GetJavaWebContents());
-  Java_OnscreenContentProvider_didRemoveContent(
-      env, java_ref_,
-      ToJavaArrayOfContentCaptureFrame(env, session, content_offset_top),
+      java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
+  java_ref_->didRemoveContent(
+      env, ToJavaArrayOfContentCaptureFrame(env, session, content_offset_top),
       ToJavaLongArray(env, data));
 }
 
@@ -204,11 +199,9 @@ void OnscreenContentProviderAndroid::DidRemoveSession(
   auto* web_contents = GetWebContents();
   DCHECK(web_contents);
   const int content_offset_top =
-      Java_OnscreenContentProvider_getContentOffsetTop(
-          env, java_ref_, web_contents->GetJavaWebContents());
-  Java_OnscreenContentProvider_didRemoveSession(
-      env, java_ref_,
-      ToJavaArrayOfContentCaptureFrame(env, session, content_offset_top));
+      java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
+  java_ref_->didRemoveSession(
+      env, ToJavaArrayOfContentCaptureFrame(env, session, content_offset_top));
 }
 
 void OnscreenContentProviderAndroid::DidUpdateTitle(
@@ -219,13 +212,12 @@ void OnscreenContentProviderAndroid::DidUpdateTitle(
   auto* web_contents = GetWebContents();
   DCHECK(web_contents);
   const int content_offset_top =
-      Java_OnscreenContentProvider_getContentOffsetTop(
-          env, java_ref_, web_contents->GetJavaWebContents());
-  ScopedJavaLocalRef<jobject> jdata =
+      java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
+  ScopedJavaLocalRef<JContentCaptureFrame> jdata =
       ToJavaObjectOfContentCaptureFrame(env, main_frame, content_offset_top);
   if (jdata.is_null())
     return;
-  Java_OnscreenContentProvider_didUpdateTitle(env, java_ref_, jdata);
+  java_ref_->didUpdateTitle(env, jdata);
 }
 
 void OnscreenContentProviderAndroid::DidUpdateFavicon(
@@ -236,13 +228,12 @@ void OnscreenContentProviderAndroid::DidUpdateFavicon(
   auto* web_contents = GetWebContents();
   DCHECK(web_contents);
   const int content_offset_top =
-      Java_OnscreenContentProvider_getContentOffsetTop(
-          env, java_ref_, web_contents->GetJavaWebContents());
-  ScopedJavaLocalRef<jobject> jdata =
+      java_ref_->getContentOffsetTop(env, web_contents->GetJavaWebContents());
+  ScopedJavaLocalRef<JContentCaptureFrame> jdata =
       ToJavaObjectOfContentCaptureFrame(env, main_frame, content_offset_top);
   if (jdata.is_null())
     return;
-  Java_OnscreenContentProvider_didUpdateFavicon(env, java_ref_, jdata);
+  java_ref_->didUpdateFavicon(env, jdata);
 }
 
 void OnscreenContentProviderAndroid::DidUpdateSensitivityScore(
@@ -251,9 +242,9 @@ void OnscreenContentProviderAndroid::DidUpdateSensitivityScore(
   JNIEnv* env = AttachCurrentThread();
   DCHECK(java_ref_.obj());
 
-  Java_OnscreenContentProvider_didUpdateSensitivityScore(
-      env, java_ref_, ConvertUTF8ToJavaString(env, url.spec()),
-      static_cast<float>(sensitivity_score));
+  java_ref_->didUpdateSensitivityScore(env,
+                                       ConvertUTF8ToJavaString(env, url.spec()),
+                                       static_cast<float>(sensitivity_score));
 }
 
 void OnscreenContentProviderAndroid::DidUpdateLanguageDetails(
@@ -265,8 +256,8 @@ void OnscreenContentProviderAndroid::DidUpdateLanguageDetails(
     return;
   }
 
-  Java_OnscreenContentProvider_didUpdateLanguageDetails(
-      env, java_ref_, base::android::ConvertUTF8ToJavaString(env, url.spec()),
+  java_ref_->didUpdateLanguageDetails(
+      env, base::android::ConvertUTF8ToJavaString(env, url.spec()),
       base::android::ConvertUTF8ToJavaString(env, detected_language),
       static_cast<float>(language_confidence));
 }
@@ -277,21 +268,21 @@ void OnscreenContentProviderAndroid::ClearContentCaptureMetadata() {
     return;
   }
 
-  Java_OnscreenContentProvider_clearContentCaptureMetadata(env, java_ref_);
+  java_ref_->clearContentCaptureMetadata(env);
 }
 
 bool OnscreenContentProviderAndroid::ShouldCapture(const GURL& url) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_OnscreenContentProvider_shouldCapture(
-      env, java_ref_, ConvertUTF8ToJavaString(env, url.spec()));
+  return java_ref_->shouldCapture(env,
+                                  ConvertUTF8ToJavaString(env, url.spec()));
 }
 
-ScopedJavaLocalRef<jobject> OnscreenContentProviderAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_ref_);
+ScopedJavaLocalRef<JOnscreenContentProvider>
+OnscreenContentProviderAndroid::GetJavaObject() {
+  return ScopedJavaLocalRef<JOnscreenContentProvider>(java_ref_);
 }
 
 void OnscreenContentProviderAndroid::OnWebContentsChanged(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);

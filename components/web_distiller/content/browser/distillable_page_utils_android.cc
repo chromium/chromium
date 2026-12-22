@@ -33,18 +33,21 @@ class JniDistillabilityObserverWrapper
   JniDistillabilityObserverWrapper& operator=(
       const JniDistillabilityObserverWrapper&) = delete;
 
-  void SetDelegate(JNIEnv* env, JavaRef<jobject> delegate) {
+  void SetDelegate(
+      JNIEnv* env,
+      JavaRef<JDistillablePageUtils_PageDistillableDelegate> delegate) {
     delegate_ = delegate ? jni_zero::ScopedJavaGlobalWeakRef(env, delegate)
                          : jni_zero::ScopedJavaGlobalWeakRef();
   }
 
   void OnResult(const DistillabilityResult& result) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    ScopedJavaLocalRef<jobject> delegate = delegate_.get(env);
+    ScopedJavaLocalRef<JDistillablePageUtils_PageDistillableDelegate> delegate =
+        delegate_.get(env);
     if (!delegate) {
       return;
     }
-    Java_DistillablePageUtils_callOnIsPageDistillableUpdate(
+    DistillablePageUtilsJni::callOnIsPageDistillableUpdate(
         env, delegate, result.url, result.is_distillable, result.is_last,
         result.is_long_article, result.is_mobile_friendly);
   }
@@ -64,7 +67,7 @@ class JniDistillabilityObserverWrapper
 static void JNI_DistillablePageUtils_SetDelegate(
     JNIEnv* env,
     content::WebContents* web_contents,
-    JavaRef<jobject> callback) {
+    JavaRef<JDistillablePageUtils_PageDistillableDelegate> callback) {
   if (!web_contents) {
     return;
   }

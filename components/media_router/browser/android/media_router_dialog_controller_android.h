@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_MEDIA_ROUTER_BROWSER_ANDROID_MEDIA_ROUTER_DIALOG_CONTROLLER_ANDROID_H_
 #define COMPONENTS_MEDIA_ROUTER_BROWSER_ANDROID_MEDIA_ROUTER_DIALOG_CONTROLLER_ANDROID_H_
 
+#include "components/media_router/browser/android/jni_headers/BrowserMediaRouterDialogController_shared_jni.h"
 #include "components/media_router/browser/media_router_dialog_controller.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -34,10 +35,10 @@ class MediaRouterDialogControllerAndroid
   void OnRouteClosed(JNIEnv* env, jni_zero::JavaRef<jstring> jmedia_route_id);
   // Notifies the controller that the dialog has been closed without the user
   // taking any action (e.g. closing the route or selecting a sink).
-  void OnDialogCancelled(JNIEnv* env);
+  void OnDialogCancelled();
   // Notifies the controller the media source URN is not supported so it could
   // properly reject the request.
-  void OnMediaSourceNotSupported(JNIEnv* env);
+  void OnMediaSourceNotSupported();
 
  private:
   friend class content::WebContentsUserData<MediaRouterDialogControllerAndroid>;
@@ -55,7 +56,8 @@ class MediaRouterDialogControllerAndroid
 
   void CancelPresentationRequest();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_controller_;
+  jni_zero::ScopedJavaGlobalRef<JBrowserMediaRouterDialogController>
+      java_dialog_controller_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

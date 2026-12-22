@@ -43,7 +43,7 @@ JNI_WebDistillerUrlUtils_GetDistillerViewUrlFromUrl(JNIEnv* env,
   return base::android::ConvertUTF8ToJavaString(env, view_url.spec());
 }
 
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JGURL>
 JNI_WebDistillerUrlUtils_GetOriginalUrlFromDistillerUrl(
     JNIEnv* env,
     JavaRef<jstring> j_url) {

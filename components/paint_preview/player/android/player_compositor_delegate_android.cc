@@ -49,13 +49,13 @@ constexpr size_t kMaxParallelBitmapRequestsLowMemory = 2;
 static jni_zero::JniUniquePtr<PlayerCompositorDelegateAndroid>
 JNI_PlayerCompositorDelegateImpl_Initialize(
     JNIEnv* env,
-    JavaRef<jobject> j_object,
+    JavaRef<JPlayerCompositorDelegateImpl> j_object,
     int64_t paint_preview_service,
     int64_t j_capture_result_ptr,
     JavaRef<jstring> j_url_spec,
     JavaRef<jstring> j_directory_key,
     bool j_main_frame_mode,
-    JavaRef<jobject> j_compositor_error_callback,
+    JavaRef<JCallback<JInteger>> j_compositor_error_callback,
     bool j_is_low_mem) {
   TRACE_EVENT0("paint_preview", "JNI_PlayerCompositorDelegateImpl_Initialize");
   return jni_zero::MakeUnique<PlayerCompositorDelegateAndroid>(
@@ -67,13 +67,13 @@ JNI_PlayerCompositorDelegateImpl_Initialize(
 
 PlayerCompositorDelegateAndroid::PlayerCompositorDelegateAndroid(
     JNIEnv* env,
-    JavaRef<jobject> j_object,
+    JavaRef<JPlayerCompositorDelegateImpl> j_object,
     PaintPreviewBaseService* paint_preview_service,
     int64_t j_capture_result_ptr,
     JavaRef<jstring> j_url_spec,
     JavaRef<jstring> j_directory_key,
     bool j_main_frame_mode,
-    JavaRef<jobject> j_compositor_error_callback,
+    JavaRef<JCallback<JInteger>> j_compositor_error_callback,
     bool j_is_low_mem)
     : PlayerCompositorDelegate(),
       request_id_(0),
@@ -152,16 +152,16 @@ void PlayerCompositorDelegateAndroid::OnCompositorReady(
     root_frame_guid = base::UnguessableToken::Create();
   }
 
-  Java_PlayerCompositorDelegateImpl_onCompositorReady(
-      env, java_ref_, root_frame_guid, all_guids, scroll_extents,
-      scroll_offsets, subframe_count, subframe_ids, subframe_rects,
-      page_scale_factor, jni_zero::MakeUnique(std::move(ax_tree)));
+  java_ref_->onCompositorReady(env, root_frame_guid, all_guids, scroll_extents,
+                               scroll_offsets, subframe_count, subframe_ids,
+                               subframe_rects, page_scale_factor,
+                               jni_zero::MakeUnique(std::move(ax_tree)));
 }
 
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 PlayerCompositorDelegateAndroid::GetRootFrameOffsets(JNIEnv* env) {
   auto offsets = PlayerCompositorDelegate::GetRootFrameOffsets();
-  ScopedJavaLocalRef<jintArray> j_offsets = base::android::ToJavaIntArray(
+  ScopedJavaLocalRef<JArray<int32_t>> j_offsets = base::android::ToJavaIntArray(
       env, std::vector<int>({offsets.x(), offsets.y()}));
   return j_offsets;
 }
@@ -203,9 +203,8 @@ void PlayerCompositorDelegateAndroid::CompositeResponseFramesToVectors(
 }
 
 int32_t PlayerCompositorDelegateAndroid::RequestBitmap(
-    JNIEnv* env,
     const std::optional<base::UnguessableToken>& frame_guid,
-    JavaRef<jobject> j_bitmap_callback,
+    JavaRef<JCallback<JBitmap>> j_bitmap_callback,
     base::OnceClosure&& error_callback,
     float j_scale_factor,
     int32_t j_clip_x,
@@ -235,17 +234,6 @@ int32_t PlayerCompositorDelegateAndroid::RequestBitmap(
       /*run_callback_on_default_task_runner=*/false);
 }
 
-bool PlayerCompositorDelegateAndroid::CancelBitmapRequest(
-    JNIEnv* env,
-    int32_t j_request_id) {
-  return static_cast<bool>(
-      PlayerCompositorDelegate::CancelBitmapRequest(j_request_id));
-}
-
-void PlayerCompositorDelegateAndroid::CancelAllBitmapRequests(JNIEnv* env) {
-  PlayerCompositorDelegate::CancelAllBitmapRequests();
-}
-
 void PlayerCompositorDelegateAndroid::OnJavaBitmapCallback(
     const ScopedJavaGlobalRef<JCallback<JBitmap>>& j_bitmap_callback,
     base::OnceClosure&& error_callback,
@@ -269,10 +257,8 @@ void PlayerCompositorDelegateAndroid::OnJavaBitmapCallback(
     return;
   }
 
-  // JavaBitmapResult::java_bitmap is still an untyped global ref; borrow it as
-  // JBitmap to avoid allocating an extra global ref.
   base::android::RunObjectCallbackAndroid(j_bitmap_callback,
-                                          result.java_bitmap.As<JBitmap>());
+                                          result.java_bitmap);
 
   if (request_id == 0) {
     auto delta = base::TimeTicks::Now() - startup_timestamp_;
@@ -301,12 +287,6 @@ ScopedJavaLocalRef<jstring> PlayerCompositorDelegateAndroid::OnClick(
   // TODO(crbug.com/40122441): Resolve cases where there are multiple links.
   // For now just return the first in the list.
   return base::android::ConvertUTF8ToJavaString(env, res[0]->spec());
-}
-
-void PlayerCompositorDelegateAndroid::SetCompressOnClose(
-    JNIEnv* env,
-    bool compress_on_close) {
-  PlayerCompositorDelegate::SetCompressOnClose(compress_on_close);
 }
 
 PlayerCompositorDelegateAndroid::~PlayerCompositorDelegateAndroid() = default;

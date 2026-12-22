@@ -71,7 +71,7 @@ class MockMediaRouterAndroidBridge : public MediaRouterAndroidBridge {
 class MediaRouterAndroidTest : public testing::Test {
  public:
   void SetUp() override {
-    Java_TestMediaRouterClient_initialize(jni_zero::AttachCurrentThread());
+    TestMediaRouterClientJni::initialize(jni_zero::AttachCurrentThread());
     mock_bridge_ = new MockMediaRouterAndroidBridge();
     router_ = base::WrapUnique(new MediaRouterAndroid());
     router_->SetMediaRouterBridgeForTest(mock_bridge_);

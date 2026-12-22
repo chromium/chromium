@@ -24,43 +24,39 @@ const int PLAYER_STATE_BUFFERING = 4;
 const int IDLE_REASON_FINISHED = 1;
 
 FlingingControllerBridge::FlingingControllerBridge(
-    jni_zero::ScopedJavaGlobalRef<jobject> controller)
+    jni_zero::JavaRef<JFlingingControllerBridge> controller)
     : j_flinging_controller_bridge_(controller) {}
 
 FlingingControllerBridge::~FlingingControllerBridge() {
   if (observer_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_FlingingControllerBridge_clearNativeFlingingController(
-        env, j_flinging_controller_bridge_);
+    j_flinging_controller_bridge_->clearNativeFlingingController(env);
   }
 }
 
 void FlingingControllerBridge::Play() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FlingingControllerBridge_play(env, j_flinging_controller_bridge_);
+  j_flinging_controller_bridge_->play(env);
 }
 
 void FlingingControllerBridge::Pause() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FlingingControllerBridge_pause(env, j_flinging_controller_bridge_);
+  j_flinging_controller_bridge_->pause(env);
 }
 
 void FlingingControllerBridge::SetMute(bool mute) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FlingingControllerBridge_setMute(env, j_flinging_controller_bridge_,
-                                        mute);
+  j_flinging_controller_bridge_->setMute(env, mute);
 }
 
 void FlingingControllerBridge::SetVolume(float volume) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FlingingControllerBridge_setVolume(env, j_flinging_controller_bridge_,
-                                          volume);
+  j_flinging_controller_bridge_->setVolume(env, volume);
 }
 
 void FlingingControllerBridge::Seek(base::TimeDelta time) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FlingingControllerBridge_seek(env, j_flinging_controller_bridge_,
-                                     time.InMilliseconds());
+  j_flinging_controller_bridge_->seek(env, time.InMilliseconds());
 }
 
 media::MediaController* FlingingControllerBridge::GetMediaController() {
@@ -73,8 +69,8 @@ void FlingingControllerBridge::AddMediaStatusObserver(
   observer_ = observer;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FlingingControllerBridge_addNativeFlingingController(
-      env, j_flinging_controller_bridge_, jni_zero::MakeRaw(this));
+  j_flinging_controller_bridge_->addNativeFlingingController(
+      env, jni_zero::MakeRaw(this));
 }
 
 void FlingingControllerBridge::RemoveMediaStatusObserver(
@@ -83,20 +79,19 @@ void FlingingControllerBridge::RemoveMediaStatusObserver(
   observer_ = nullptr;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_FlingingControllerBridge_clearNativeFlingingController(
-      env, j_flinging_controller_bridge_);
+  j_flinging_controller_bridge_->clearNativeFlingingController(env);
 }
 
 void FlingingControllerBridge::OnMediaStatusUpdated(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_status) {
+    jni_zero::JavaRef<JMediaStatusBridge> j_status) {
   if (!observer_) {
     return;
   }
 
   media::MediaStatus status;
 
-  int player_state = Java_MediaStatusBridge_playerState(env, j_status);
+  int player_state = j_status->playerState(env);
 
   switch (player_state) {
     case PLAYER_STATE_UNKOWN:
@@ -113,31 +108,29 @@ void FlingingControllerBridge::OnMediaStatusUpdated(
       break;
     case PLAYER_STATE_IDLE:
       status.state = media::MediaStatus::State::kStopped;
-      int idle_reason = Java_MediaStatusBridge_idleReason(env, j_status);
+      int idle_reason = j_status->idleReason(env);
       status.reached_end_of_stream = (idle_reason == IDLE_REASON_FINISHED);
       break;
   }
 
-  status.title = base::android::ConvertJavaStringToUTF8(
-      env, Java_MediaStatusBridge_title(env, j_status));
-  status.can_play_pause = Java_MediaStatusBridge_canPlayPause(env, j_status);
-  status.can_mute = Java_MediaStatusBridge_canMute(env, j_status);
-  status.can_set_volume = Java_MediaStatusBridge_canSetVolume(env, j_status);
-  status.can_seek = Java_MediaStatusBridge_canSeek(env, j_status);
-  status.is_muted = Java_MediaStatusBridge_isMuted(env, j_status);
-  status.volume = Java_MediaStatusBridge_volume(env, j_status);
-  status.duration =
-      base::Milliseconds(Java_MediaStatusBridge_duration(env, j_status));
-  status.current_time =
-      base::Milliseconds(Java_MediaStatusBridge_currentTime(env, j_status));
+  status.title =
+      base::android::ConvertJavaStringToUTF8(env, j_status->title(env));
+  status.can_play_pause = j_status->canPlayPause(env);
+  status.can_mute = j_status->canMute(env);
+  status.can_set_volume = j_status->canSetVolume(env);
+  status.can_seek = j_status->canSeek(env);
+  status.is_muted = j_status->isMuted(env);
+  status.volume = j_status->volume(env);
+  status.duration = base::Milliseconds(j_status->duration(env));
+  status.current_time = base::Milliseconds(j_status->currentTime(env));
 
   observer_->OnMediaStatusUpdated(status);
 }
 
 base::TimeDelta FlingingControllerBridge::GetApproximateCurrentTime() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  long time_in_ms = Java_FlingingControllerBridge_getApproximateCurrentTime(
-      env, j_flinging_controller_bridge_);
+  long time_in_ms =
+      j_flinging_controller_bridge_->getApproximateCurrentTime(env);
 
   return base::Milliseconds(time_in_ms);
 }

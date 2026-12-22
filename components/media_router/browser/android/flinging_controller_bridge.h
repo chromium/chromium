@@ -7,6 +7,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/time/time.h"
+#include "components/media_router/browser/android/jni_headers/FlingingControllerBridge_shared_jni.h"
 #include "media/base/flinging_controller.h"
 #include "media/base/media_controller.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -18,7 +19,7 @@ class FlingingControllerBridge : public media::FlingingController,
                                  public media::MediaController {
  public:
   explicit FlingingControllerBridge(
-      jni_zero::ScopedJavaGlobalRef<jobject> controller);
+      jni_zero::JavaRef<JFlingingControllerBridge> controller);
 
   FlingingControllerBridge(const FlingingControllerBridge&) = delete;
   FlingingControllerBridge& operator=(const FlingingControllerBridge&) = delete;
@@ -39,11 +40,13 @@ class FlingingControllerBridge : public media::FlingingController,
   void Seek(base::TimeDelta time) override;
 
   // Called by the Java side on status updates.
-  void OnMediaStatusUpdated(JNIEnv* env, jni_zero::JavaRef<jobject> j_status);
+  void OnMediaStatusUpdated(JNIEnv* env,
+                            jni_zero::JavaRef<JMediaStatusBridge> j_status);
 
  private:
   // Java MediaControllerBridge instance.
-  jni_zero::ScopedJavaGlobalRef<jobject> j_flinging_controller_bridge_;
+  jni_zero::ScopedJavaGlobalRef<JFlingingControllerBridge>
+      j_flinging_controller_bridge_;
 
   // Observer to be notified of media status changes from the Java side.
   // NOTE: We don't manage a collection of observers because FlingingRenderer is

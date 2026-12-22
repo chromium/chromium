@@ -35,8 +35,7 @@ blink::mojom::FaviconIconType ToType(std::string_view type) {
 
 }  // namespace
 
-static void JNI_ContentCaptureTestSupport_DisableGetFaviconFromWebContents(
-    JNIEnv* env) {
+static void JNI_ContentCaptureTestSupport_DisableGetFaviconFromWebContents() {
   ContentCaptureReceiver::DisableGetFaviconFromWebContentsForTesting();
 }
 

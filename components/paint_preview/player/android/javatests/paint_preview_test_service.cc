@@ -122,19 +122,20 @@ PaintPreviewTestService::PaintPreviewTestService(const base::FilePath& path)
 
 PaintPreviewTestService::~PaintPreviewTestService() = default;
 
-int64_t PaintPreviewTestService::GetBaseService(JNIEnv* env) {
+int64_t PaintPreviewTestService::GetBaseService() {
   return reinterpret_cast<intptr_t>(
       static_cast<PaintPreviewBaseService*>(this));
 }
 
-jni_zero::ScopedJavaLocalRef<jintArray>
-PaintPreviewTestService::CreateSingleSkp(JNIEnv* env,
-                                         int32_t j_id,
-                                         int32_t j_width,
-                                         int32_t j_height,
-                                         JavaRef<jintArray> j_link_rects,
-                                         JavaRef<JArray<jstring>> j_link_urls,
-                                         JavaRef<jintArray> j_child_rects) {
+jni_zero::ScopedJavaLocalRef<JArray<int32_t>>
+PaintPreviewTestService::CreateSingleSkp(
+    JNIEnv* env,
+    int32_t j_id,
+    int32_t j_width,
+    int32_t j_height,
+    JavaRef<JArray<int32_t>> j_link_rects,
+    JavaRef<JArray<jstring>> j_link_urls,
+    JavaRef<JArray<int32_t>> j_child_rects) {
   const int id = static_cast<int>(j_id);
   uint32_t width = static_cast<uint32_t>(j_width);
   uint32_t height = static_cast<uint32_t>(j_height);

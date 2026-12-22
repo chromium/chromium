@@ -94,12 +94,11 @@ void MediaRouterDialogControllerAndroid::OnRouteClosed(
       MediaRouterAndroidDialogAction::kTerminateRoute);
 }
 
-void MediaRouterDialogControllerAndroid::OnDialogCancelled(JNIEnv* env) {
+void MediaRouterDialogControllerAndroid::OnDialogCancelled() {
   CancelPresentationRequest();
 }
 
-void MediaRouterDialogControllerAndroid::OnMediaSourceNotSupported(
-    JNIEnv* env) {
+void MediaRouterDialogControllerAndroid::OnMediaSourceNotSupported() {
   auto request = std::move(start_presentation_context_);
   if (!request) {
     return;
@@ -127,15 +126,14 @@ MediaRouterDialogControllerAndroid::MediaRouterDialogControllerAndroid(
           *web_contents),
       MediaRouterDialogController(web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_dialog_controller_.Reset(Java_BrowserMediaRouterDialogController_create(
+  java_dialog_controller_.Reset(BrowserMediaRouterDialogControllerJni::create(
       env, jni_zero::MakeRaw(this), web_contents->GetJavaWebContents()));
 }
 
 MediaRouterDialogControllerAndroid::~MediaRouterDialogControllerAndroid() {
   if (java_dialog_controller_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_BrowserMediaRouterDialogController_onNativeDestroyed(
-        env, java_dialog_controller_);
+    java_dialog_controller_->onNativeDestroyed(env);
   }
 }
 
@@ -171,8 +169,8 @@ void MediaRouterDialogControllerAndroid::CreateMediaRouterDialog(
         base::android::ConvertUTF8ToJavaString(
             env, matching_route->media_route_id());
 
-    Java_BrowserMediaRouterDialogController_openRouteControllerDialog(
-        env, java_dialog_controller_, jsource_id, jmedia_route_id);
+    java_dialog_controller_->openRouteControllerDialog(env, jsource_id,
+                                                       jmedia_route_id);
     MediaRouterMetrics::RecordMediaRouterAndroidDialogType(
         MediaRouterAndroidDialogType::kRouteController);
     return;
@@ -183,10 +181,9 @@ void MediaRouterDialogControllerAndroid::CreateMediaRouterDialog(
   for (const auto& source : sources) {
     source_ids.push_back(base::UTF8ToUTF16(source.id()));
   }
-  ScopedJavaLocalRef<jobjectArray> jsource_ids =
+  ScopedJavaLocalRef<JArray<jstring>> jsource_ids =
       base::android::ToJavaArrayOfStrings(env, source_ids);
-  Java_BrowserMediaRouterDialogController_openRouteChooserDialog(
-      env, java_dialog_controller_, jsource_ids);
+  java_dialog_controller_->openRouteChooserDialog(env, jsource_ids);
   MediaRouterMetrics::RecordMediaRouterAndroidDialogType(
       MediaRouterAndroidDialogType::kRouteChooser);
 }
@@ -194,14 +191,12 @@ void MediaRouterDialogControllerAndroid::CreateMediaRouterDialog(
 void MediaRouterDialogControllerAndroid::CloseMediaRouterDialog() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_BrowserMediaRouterDialogController_closeDialog(env,
-                                                      java_dialog_controller_);
+  java_dialog_controller_->closeDialog(env);
 }
 
 bool MediaRouterDialogControllerAndroid::IsShowingMediaRouterDialog() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserMediaRouterDialogController_isShowingDialog(
-      env, java_dialog_controller_);
+  return java_dialog_controller_->isShowingDialog(env);
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(MediaRouterDialogControllerAndroid);

@@ -18,7 +18,6 @@ source_set("android") {
   ]
 
   deps = [
-    "//base",
     "//components/paint_preview/browser",
     "//components/paint_preview/player",
     "//ui/accessibility:ax_assistant",
@@ -29,6 +28,7 @@ source_set("android") {
 
   public_deps = [
     ":jni_headers",
+    "//base",
     "//components/services/paint_preview_compositor/public/mojom",
   ]
 }
