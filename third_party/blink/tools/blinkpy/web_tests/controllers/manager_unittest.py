@@ -108,6 +108,14 @@ class ManagerTest(unittest.TestCase):
         manager = get_manager()
         self.assertTrue(manager._needs_servers(['http/tests/misc']))
 
+        manager = get_manager()
+        with mock.patch.object(
+            manager._port, 'requires_http_server', return_value=True
+        ):
+            self.assertTrue(manager._needs_servers(['fast/html']))
+            self.assertFalse(manager._needs_servers(['external/wpt/foo.html']))
+            self.assertFalse(manager._needs_servers([]))
+
     def test_servers_started(self):
         def get_manager(port):
             manager = Manager(
@@ -166,6 +174,41 @@ class ManagerTest(unittest.TestCase):
         manager._stop_servers()
         self.assertEqual(self.http_stopped, False)
         self.assertEqual(self.websocket_stopped, False)
+
+    def test_servers_started_when_port_requires_http_server(self):
+        host = MockHost()
+        port = host.port_factory.get('test-mac-mac10.10')
+        port.requires_http_server = lambda: True
+        port.start_http_server = mock.Mock()
+        port.stop_http_server = mock.Mock()
+        port.start_wptserve = mock.Mock()
+        port.stop_wptserve = mock.Mock()
+        manager = Manager(
+            port,
+            options=optparse.Values({'http': True, 'max_locked_shards': 1}),
+            printer=FakePrinter(),
+        )
+
+        manager._start_servers(['fast/html/foo.html'])
+        port.start_http_server.assert_called_once()
+        port.start_wptserve.assert_not_called()
+        manager._stop_servers()
+        port.stop_http_server.assert_called_once()
+
+        port.start_http_server.reset_mock()
+        port.stop_http_server.reset_mock()
+        manager._start_servers(['external/wpt/foo.html'])
+        port.start_http_server.assert_not_called()
+        port.start_wptserve.assert_called_once()
+        manager._stop_servers()
+        port.stop_wptserve.assert_called_once()
+        port.stop_http_server.assert_not_called()
+
+        port.start_wptserve.reset_mock()
+        manager._start_servers([])
+        port.start_http_server.assert_not_called()
+        port.start_wptserve.assert_not_called()
+        manager._stop_servers()
 
     def test_look_for_new_crash_logs(self):
         def get_manager():

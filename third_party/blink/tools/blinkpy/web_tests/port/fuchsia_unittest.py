@@ -2,6 +2,7 @@
 # Use of this source code is governed by a BSD-style license that can be
 # found in the LICENSE file.
 
+import optparse
 import subprocess
 import unittest
 from unittest import mock
@@ -21,6 +22,24 @@ class _MockPort:
 
     def results_directory(self):
         return '/mock-results'
+
+
+class FuchsiaPortTest(unittest.TestCase):
+    def test_requires_http_server(self):
+        host = MockSystemHost(os_name='linux', os_version='linux')
+        with (
+            mock.patch.object(fuchsia, '_import_fuchsia_runner'),
+            mock.patch.object(
+                fuchsia, 'get_host_arch', return_value='x64', create=True
+            ),
+        ):
+            port = fuchsia.FuchsiaPort(host, 'fuchsia')
+            self.assertTrue(port.requires_http_server())
+
+            wpt_only_port = fuchsia.FuchsiaPort(
+                host, 'fuchsia', options=optparse.Values({'wpt_only': True})
+            )
+            self.assertFalse(wpt_only_port.requires_http_server())
 
 
 class FuchsiaServerProcessTest(unittest.TestCase):

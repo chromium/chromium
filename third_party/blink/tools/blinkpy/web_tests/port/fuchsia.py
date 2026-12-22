@@ -231,6 +231,14 @@ class FuchsiaPort(base.Port):
         # platforms.
         return 20000
 
+    def requires_http_server(self):
+        # Non-WPT local tests are rewritten to http://127.0.0.1:8000/... in
+        # ChromiumFuchsiaDriver._command_from_driver_input to avoid copying test
+        # files to the device. WPT-only runs (--wpt-only, e.g. blink_wpt_tests)
+        # serve all tests via wptserve and do not include web_tests/http/tests
+        # in their isolate.
+        return not self.get_option('wpt_only')
+
     def start_http_server(self, additional_dirs, number_of_drivers):
         additional_dirs['/third_party/blink/PerformanceTests'] = (
             self._perf_tests_dir()

@@ -455,7 +455,11 @@ class Manager(object):
         return is_slow_test or self._port.is_slow_wpt_test(test_file)
 
     def _needs_servers(self, test_names):
-        return any(self._is_http_test(test_name) for test_name in test_names)
+        if self._port.requires_http_server() and not all(
+            map(self._port.is_wpt_test, test_names)
+        ):
+            return True
+        return any(map(self._is_http_test, test_names))
 
     def _set_up_run(self, test_names):
         self._printer.write_update('Checking build ...')
@@ -524,9 +528,7 @@ class Manager(object):
             self._port.start_wptserve()
             self._wptserve_started = True
 
-        if self._port.requires_http_server() or any(
-            self._is_http_test(test) for test in tests_to_run
-        ):
+        if self._needs_servers(tests_to_run):
             self._printer.write_update('Starting HTTP server ...')
             self._port.start_http_server(
                 additional_dirs={},
