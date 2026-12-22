@@ -114,6 +114,23 @@ constexpr FuzzerTestCase kFuzzerTestCases[] = {
     },
 #endif
 
+// Native FuzzTest Wrappers, Centipede only
+//
+// FuzzTest's soft stack limit is only enforced under Centipede.
+#if BUILDFLAG(USE_CENTIPEDE) && BUILDFLAG(USE_FUZZTEST_WRAPPER) && \
+    (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))
+    {
+        .fuzzer =
+            "fuzztest_deep_stack_fuzzer_FuzzTestDeepStack_UsesDeepStack_fuzzer",
+        .expectation = FuzzExpectation::kSuccess,
+    },
+    {
+        .fuzzer = "fuzztest_deep_stack_with_limit_fuzzer_FuzzTestDeepStack_"
+                  "UsesDeepStack_fuzzer",
+        .expectation = FuzzExpectation::kCrash,
+    },
+#endif
+
 // Wrapped LLVM Fuzzers
 #if BUILDFLAG(USE_CENTIPEDE) && BUILDFLAG(USE_FUZZTEST_WRAPPER) && \
     (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_WIN))

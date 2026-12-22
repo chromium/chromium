@@ -207,6 +207,16 @@ reproducing crashes and cut short coverage runs.
   non-zero limit in `BUILD.gn` overrides that default and can trigger false
   out-of-memory aborts.
 
+### Stack limits
+
+In Centipede builds, FuzzTest's `--stack_limit_kb` flag defaults to 128, so it
+aborts any input that uses more than 128 KiB of stack. libFuzzer has no such
+limit. The generated `*_fuzzer` wrappers for FuzzTests pass
+`--stack_limit_kb=0` to disable it (a target can opt back in through
+`fuzztest_additional_args`). Running the underlying test executable directly
+(without its `*_fuzzer` wrapper) still enforces the default, so pass
+`--stack_limit_kb=0` yourself to match how ClusterFuzz runs the fuzz test.
+
 [libFuzzer options]: http://llvm.org/docs/LibFuzzer.html#options
 [Centipede flags]: https://github.com/google/fuzztest/blob/main/centipede/centipede_flags.inc
 [Address Sanitizer]: http://clang.llvm.org/docs/AddressSanitizer.html

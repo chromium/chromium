@@ -70,6 +70,8 @@ test("fuzzing_unittests") {
       ]
       if (use_centipede) {
         data_deps += [
+          ":fuzztest_deep_stack_fuzzer_FuzzTestDeepStack_UsesDeepStack_fuzzer__generate",
+          ":fuzztest_deep_stack_with_limit_fuzzer_FuzzTestDeepStack_UsesDeepStack_fuzzer__generate",
           ":test_config_only_LLVMFuzzer_TestOneInput_fuzzer__generate",
           ":wrapped_llvm_asan_service_crashing_fuzzer_LLVMFuzzer_TestOneInput_fuzzer__generate",
           ":wrapped_llvm_asan_service_stub_fuzzer_LLVMFuzzer_TestOneInput_fuzzer__generate",
@@ -289,6 +291,33 @@ test("fuzztest_proto_crashing_fuzzer") {
 }
 
 if (use_centipede) {
+  # FuzzTest's soft stack limit is only enforced under Centipede.
+  test("fuzztest_deep_stack_fuzzer") {
+    sources = [ "fuzztest_deep_stack_fuzzer.cc" ]
+    fuzztests = [ "FuzzTestDeepStack.UsesDeepStack" ]
+    deps = [
+      "//base",
+      "//third_party/fuzztest:fuzztest_gtest_main",
+    ]
+    deps += _test_fuzzer_extra_deps
+    configs += [ "//testing/libfuzzer:no_clusterfuzz" ]
+  }
+
+  # Control target that restores FuzzTest's 128 KiB limit and expects a crash.
+  # Without this, fuzztest_deep_stack_fuzzer could pass vacuously if the test
+  # stopped using enough stack.
+  test("fuzztest_deep_stack_with_limit_fuzzer") {
+    sources = [ "fuzztest_deep_stack_fuzzer.cc" ]
+    fuzztests = [ "FuzzTestDeepStack.UsesDeepStack" ]
+    fuzztest_additional_args = [ "--stack_limit_kb=128" ]
+    deps = [
+      "//base",
+      "//third_party/fuzztest:fuzztest_gtest_main",
+    ]
+    deps += _test_fuzzer_extra_deps
+    configs += [ "//testing/libfuzzer:no_clusterfuzz" ]
+  }
+
   test("wrapped_llvm_stub_fuzzer") {
     sources = [ "llvm_stub_fuzzer.cc" ]
     fuzztests = [ "LLVMFuzzer.TestOneInput" ]

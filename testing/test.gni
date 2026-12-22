@@ -229,7 +229,14 @@ template("mixed_test") {
 
     # Additional command-line arguments passed to fuzzer executables, common to
     # all fuzz tests in this executable.
-    _common_fuzzer_args = [ "--corpus_database=" ]
+    #
+    # FuzzTest enforces a 128 KiB stack limit under Centipede, whereas
+    # libFuzzer has none. Disable it in the wrappers; targets can opt back in
+    # via `fuzztest_additional_args` since later flags win.
+    _common_fuzzer_args = [
+      "--corpus_database=",
+      "--stack_limit_kb=0",
+    ]
 
     if (defined(invoker.fuzztest_additional_args)) {
       _common_fuzzer_args += invoker.fuzztest_additional_args
@@ -424,7 +431,9 @@ template("mixed_test") {
 #      fuzzing infrastructure can find and run such tests.
 #      This should be a list of the test names, for example
 #      fuzztests = [ "MyTestClass.MyTestName" ]
-#   fuzztest_additional_args: additional arguments to be forwarded to fuzztest.
+#   fuzztest_additional_args: additional arguments passed by the generated
+#      `*_fuzzer` wrappers to the test executable. Ignored when running the test
+#      executable directly.
 template("test") {
   # Ensures a test filter file exists and if not, creates a dummy file.
   # The Regression Test Selection (rts) flag is passed in mb.py and used
