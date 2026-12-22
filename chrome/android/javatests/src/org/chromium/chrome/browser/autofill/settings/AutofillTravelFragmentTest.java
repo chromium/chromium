@@ -28,6 +28,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import static org.chromium.base.test.transit.ViewFinder.waitForView;
 import static org.chromium.components.autofill.autofill_ai.utils.TestUtils.buildMercedezVehicleWithLabels;
 
 import androidx.preference.Preference;
@@ -160,8 +161,7 @@ public class AutofillTravelFragmentTest {
         Assume.assumeTrue(!SettingsInTab.shouldOpenSettingsInTab());
 
         mSettingsTestRule.startSettingsActivity();
-
-        onView(withId(R.id.menu_id_targeted_help)).perform(click());
+        waitForView(withId(R.id.menu_id_targeted_help)).click();
 
         verify(mHelpAndFeedbackLauncher)
                 .show(
