@@ -141,7 +141,7 @@ class ListSecurityDomainMembersRequest
             recovery_factor_filter_, next_page_token, force_strong_read_),
         /*serialized_request_proto=*/std::nullopt, max_retry_duration_,
         url_loader_factory_, access_token_fetcher_->Clone(),
-        record_fetch_status_callback_);
+        record_fetch_status_callback_, /*retry_on_network_change=*/true);
 
     // Unretained: this object owns `request_`. When `request_` is deleted, so
     // is the `SimpleURLLoader` and thus any callback is canceled.
@@ -235,7 +235,8 @@ SecurityDomainServiceClientImpl::JoinSecurityDomains(
       GetJoinSecurityDomainURL(trusted_vault_service_url_, security_domain),
       /*serialized_request_proto=*/request.SerializeAsString(),
       max_retry_duration, GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback));
+      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/false);
 
   http_request->FetchAccessTokenAndSendRequest(
       base::BindOnce(&ProcessJoinSecurityDomainsResponse, std::move(callback)));
@@ -256,7 +257,8 @@ SecurityDomainServiceClientImpl::GetSecurityDomainMember(
                                     public_key_bytes),
       /*serialized_request_proto=*/std::nullopt,
       /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback));
+      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/true);
 
   http_request->FetchAccessTokenAndSendRequest(base::BindOnce(
       &ProcessProtoResponse<trusted_vault_pb::SecurityDomainMember>,
@@ -277,7 +279,8 @@ SecurityDomainServiceClientImpl::GetSecurityDomain(
       GetGetSecurityDomainURL(trusted_vault_service_url_, security_domain),
       /*serialized_request_proto=*/std::nullopt,
       /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback));
+      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/true);
 
   http_request->FetchAccessTokenAndSendRequest(
       base::BindOnce(&ProcessProtoResponse<trusted_vault_pb::SecurityDomain>,
@@ -320,7 +323,8 @@ SecurityDomainServiceClientImpl::GetCurrentGaiaPasswordEncryptionKeyData(
       GetDownloadGaiaPasswordPublicKeyURL(trusted_vault_service_url_),
       /*serialized_request_proto=*/std::nullopt,
       /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback));
+      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/true);
 
   http_request->FetchAccessTokenAndSendRequest(base::BindOnce(
       &ProcessProtoResponse<
@@ -345,7 +349,8 @@ SecurityDomainServiceClientImpl::RotateSharedKey(
       GetRotateSharedKeyURL(trusted_vault_service_url_, security_domain),
       /*serialized_request_proto=*/request.SerializeAsString(),
       max_retry_duration, GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback));
+      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/false);
 
   http_request->FetchAccessTokenAndSendRequest(base::BindOnce(
       &ProcessProtoResponse<trusted_vault_pb::RotateSharedKeyResponse>,

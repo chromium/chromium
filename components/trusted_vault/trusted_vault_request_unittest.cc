@@ -5,6 +5,7 @@
 #include "components/trusted_vault/trusted_vault_request.h"
 
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -25,6 +26,7 @@
 #include "components/trusted_vault/test/fake_trusted_vault_access_token_fetcher.h"
 #include "components/trusted_vault/trusted_vault_access_token_fetcher.h"
 #include "google_apis/gaia/core_account_id.h"
+#include "net/base/net_errors.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
@@ -78,7 +80,8 @@ class TrustedVaultRequestTest : public testing::Test {
       TrustedVaultRequest::HttpMethod http_method,
       const std::optional<std::string>& request_body,
       base::TimeDelta max_retry_duration,
-      TrustedVaultRequest::CompletionCallback completion_callback) {
+      TrustedVaultRequest::CompletionCallback completion_callback,
+      bool retry_on_network_change = true) {
     const CoreAccountId account_id =
         CoreAccountId::FromGaiaId(GaiaId("user_id"));
     FakeTrustedVaultAccessTokenFetcher access_token_fetcher(
@@ -89,7 +92,8 @@ class TrustedVaultRequestTest : public testing::Test {
         max_retry_duration, shared_url_loader_factory_,
         std::make_unique<FakeTrustedVaultAccessTokenFetcher>(
             MakeAccessTokenInfo(access_token)),
-        /*record_fetch_status_callback=*/base::DoNothing());
+        /*record_fetch_status_callback=*/base::DoNothing(),
+        retry_on_network_change);
     request->FetchAccessTokenAndSendRequest(std::move(completion_callback));
     return request;
   }
@@ -117,7 +121,8 @@ class TrustedVaultRequestTest : public testing::Test {
         /*max_retry_duration=*/base::Seconds(0), shared_url_loader_factory_,
         std::make_unique<FakeTrustedVaultAccessTokenFetcher>(
             base::unexpected{error}),
-        /*record_fetch_status_callback=*/base::DoNothing());
+        /*record_fetch_status_callback=*/base::DoNothing(),
+        /*retry_on_network_change=*/true);
     request->FetchAccessTokenAndSendRequest(std::move(completion_callback));
     return request;
   }
@@ -144,6 +149,8 @@ class TrustedVaultRequestTest : public testing::Test {
         GURL(kRequestUrlWithAlternateOutputProto));
     return test_url_loader_factory_.GetPendingRequest(/*index=*/0);
   }
+
+  int NumPendingRequests() { return test_url_loader_factory_.NumPending(); }
 
   base::test::SingleThreadTaskEnvironment& task_environment() {
     return task_environment_;
@@ -355,6 +362,23 @@ TEST_F(TrustedVaultRequestTest, ShouldRetryUponNetworkChange) {
   EXPECT_CALL(completion_callback,
               Run(TrustedVaultRequest::HttpStatus::kSuccess, kResponseBody));
   EXPECT_TRUE(RespondToHttpRequest(net::OK, net::HTTP_OK, kResponseBody));
+}
+
+TEST_F(TrustedVaultRequestTest, ShouldNotRetryUponNetworkChangeWhenDisabled) {
+  base::MockCallback<TrustedVaultRequest::CompletionCallback>
+      completion_callback;
+  std::unique_ptr<TrustedVaultRequest> request =
+      StartNewRequestWithAccessTokenAndRetriesDuration(
+          kAccessToken, TrustedVaultRequest::HttpMethod::kPost,
+          /*request_body=*/std::string("payload"),
+          /*max_retry_duration=*/base::Seconds(0), completion_callback.Get(),
+          /*retry_on_network_change=*/false);
+
+  EXPECT_CALL(completion_callback,
+              Run(TrustedVaultRequest::HttpStatus::kNetworkError, _));
+  EXPECT_TRUE(RespondToHttpRequest(net::ERR_NETWORK_CHANGED, std::nullopt,
+                                   /*response_body=*/""));
+  EXPECT_EQ(NumPendingRequests(), 0);
 }
 
 TEST_F(TrustedVaultRequestTest, ShouldRetryUponTransientErrorAndHandleSuccess) {

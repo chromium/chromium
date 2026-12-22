@@ -70,7 +70,8 @@ class ListVaultsRequest : public VaultServiceClient::Request {
                         : request_url,
         /*serialized_request_proto=*/std::nullopt,
         /*max_retry_duration=*/base::Seconds(0), url_loader_factory_,
-        access_token_fetcher_->Clone(), record_fetch_status_callback_);
+        access_token_fetcher_->Clone(), record_fetch_status_callback_,
+        /*retry_on_network_change=*/true);
 
     // Unretained: this object owns `request_`. When `request_` is deleted, so
     // is the `SimpleURLLoader` and thus any callback is canceled.
@@ -142,7 +143,8 @@ VaultServiceClientImpl::UpdateVault(
       account_id, TrustedVaultRequest::HttpMethod::kPatch,
       GURL(kUpdateVaultUrl), vault.SerializeAsString(),
       /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
-      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback));
+      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/false);
   request->FetchAccessTokenAndSendRequest(
       base::BindOnce(&ProcessUpdateVaultResponse, std::move(callback)));
   return request;

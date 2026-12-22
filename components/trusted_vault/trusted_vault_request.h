@@ -69,7 +69,9 @@ class TrustedVaultRequest : public TrustedVaultConnection::Request {
   // `max_retry_duration` specifies for how long the request can be retried in
   // case of transient errors. There will be no retries when it is set to zero.
   // `record_fetch_status_callback` may be used to record fetch outcomes in a
-  // histogram metric.
+  // histogram metric. `retry_on_network_change` controls whether
+  // `SimpleURLLoader` automatically retries on `net::ERR_NETWORK_CHANGED`; set
+  // to `false` for non-idempotent requests.
   TrustedVaultRequest(
       const CoreAccountId& account_id,
       HttpMethod http_method,
@@ -78,7 +80,8 @@ class TrustedVaultRequest : public TrustedVaultConnection::Request {
       base::TimeDelta max_retry_duration,
       scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory,
       std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher,
-      RecordFetchStatusCallback record_fetch_status_callback);
+      RecordFetchStatusCallback record_fetch_status_callback,
+      bool retry_on_network_change);
   TrustedVaultRequest(const TrustedVaultRequest& other) = delete;
   TrustedVaultRequest& operator=(const TrustedVaultRequest& other) = delete;
   ~TrustedVaultRequest() override;
@@ -117,6 +120,7 @@ class TrustedVaultRequest : public TrustedVaultConnection::Request {
   const std::unique_ptr<TrustedVaultAccessTokenFetcher> access_token_fetcher_;
   const RecordFetchStatusCallback record_fetch_status_callback_;
   const base::TimeTicks max_retry_time_;
+  const bool retry_on_network_change_;
 
   net::BackoffEntry backoff_entry_;
 

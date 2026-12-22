@@ -159,9 +159,10 @@ class SecurityDomainServiceClientImplTest
         ResponseMatchFlags::kWaitForRequest);
   }
 
-  bool SimulateNetworkError(const GURL& request_url) {
+  bool SimulateNetworkError(const GURL& request_url,
+                            net::Error net_error = net::ERR_FAILED) {
     return test_url_loader_factory_.SimulateResponseForPendingRequest(
-        request_url, network::URLLoaderCompletionStatus(net::ERR_FAILED),
+        request_url, network::URLLoaderCompletionStatus(net_error),
         /*response_head=*/network::mojom::URLResponseHead::New(),
         /*content=*/std::string(), ResponseMatchFlags::kWaitForRequest);
   }
@@ -394,19 +395,22 @@ TEST_P(SecurityDomainServiceClientImplTest, JoinSecurityDomainsRetries) {
   EXPECT_THAT(retry_future.Get()->response.security_domain().current_epoch(),
               Eq(7));
 
-  // `max_retry_duration = 0` disables retries so a network error fails
-  // immediately.
-  JoinSecurityDomainsFuture no_retry_future;
-  request = client().JoinSecurityDomains(
-      CoreAccountId(), security_domain(),
-      trusted_vault_pb::JoinSecurityDomainsRequest(),
-      /*max_retry_duration=*/base::Seconds(0), base::DoNothing(),
-      no_retry_future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-  ASSERT_TRUE(SimulateNetworkError(join_url));
-  ASSERT_FALSE(no_retry_future.Get().has_value());
-  EXPECT_THAT(no_retry_future.Get().error(),
-              Eq(TrustedVaultRequest::HttpStatus::kNetworkError));
+  // `max_retry_duration = 0` disables retries so transient network errors
+  // (including `net::ERR_NETWORK_CHANGED`) fail immediately.
+  for (net::Error net_error : {net::ERR_FAILED, net::ERR_NETWORK_CHANGED}) {
+    JoinSecurityDomainsFuture no_retry_future;
+    request = client().JoinSecurityDomains(
+        CoreAccountId(), security_domain(),
+        trusted_vault_pb::JoinSecurityDomainsRequest(),
+        /*max_retry_duration=*/base::Seconds(0), base::DoNothing(),
+        no_retry_future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+    ASSERT_TRUE(SimulateNetworkError(join_url, net_error));
+    ASSERT_FALSE(no_retry_future.Get().has_value());
+    EXPECT_THAT(no_retry_future.Get().error(),
+                Eq(TrustedVaultRequest::HttpStatus::kNetworkError));
+    EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
+  }
 }
 
 TEST_P(SecurityDomainServiceClientImplTest,
@@ -917,6 +921,18 @@ TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKeyErrors) {
   ASSERT_FALSE(corrupt_future.Get().has_value());
   EXPECT_THAT(corrupt_future.Get().error(),
               Eq(TrustedVaultRequest::HttpStatus::kOtherError));
+
+  // `net::ERR_NETWORK_CHANGED` does not trigger automatic retries when
+  // `max_retry_duration = 0`.
+  RotateSharedKeyFuture network_change_future;
+  request = client().RotateSharedKey(
+      CoreAccountId(), security_domain(), request_proto, base::Seconds(0),
+      base::DoNothing(), network_change_future.GetCallback());
+  ASSERT_TRUE(SimulateNetworkError(rotate_url, net::ERR_NETWORK_CHANGED));
+  ASSERT_FALSE(network_change_future.Get().has_value());
+  EXPECT_THAT(network_change_future.Get().error(),
+              Eq(TrustedVaultRequest::HttpStatus::kNetworkError));
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 
 }  // namespace

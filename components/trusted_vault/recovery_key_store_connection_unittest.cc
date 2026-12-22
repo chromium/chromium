@@ -217,15 +217,19 @@ TEST_F(RecoveryKeyStoreConnectionImplTest,
 
 TEST_F(RecoveryKeyStoreConnectionImplTest,
        ShouldHandleNetworkErrorDuringUpdateRecoveryKeyStore) {
-  base::MockCallback<RecoveryKeyStoreConnection::UpdateRecoveryKeyStoreCallback>
-      callback;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->UpdateRecoveryKeyStore(CoreAccountInfo(), MakeRequest(),
-                                           callback.Get());
-  ASSERT_THAT(request, NotNull());
+  for (net::Error net_error : {net::ERR_FAILED, net::ERR_NETWORK_CHANGED}) {
+    base::MockCallback<
+        RecoveryKeyStoreConnection::UpdateRecoveryKeyStoreCallback>
+        callback;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->UpdateRecoveryKeyStore(CoreAccountInfo(), MakeRequest(),
+                                             callback.Get());
+    ASSERT_THAT(request, NotNull());
 
-  EXPECT_CALL(callback, Run(Eq(RecoveryKeyStoreStatus::kNetworkError)));
-  SimulateNetworkError(kUpdateVaultUrl, net::ERR_FAILED);
+    EXPECT_CALL(callback, Run(Eq(RecoveryKeyStoreStatus::kNetworkError)));
+    SimulateNetworkError(kUpdateVaultUrl, net_error);
+    EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+  }
 }
 
 TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldListVaults) {
