@@ -272,6 +272,11 @@ public class SearchActivityUtils {
             intent.putExtra(IntentHandler.EXTRA_POST_DATA_TYPE, postDataType)
                     .putExtra(IntentHandler.EXTRA_POST_DATA, params.postData);
         }
+        if (params.navigationInitiator != null) {
+            intent.putExtra(
+                    IntentHandler.EXTRA_NAVIGATION_INITIATOR,
+                    params.navigationInitiator.intValue());
+        }
 
         return intent;
     }

@@ -36,8 +36,10 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityExtras.IntentOrigin;
@@ -471,6 +473,32 @@ public class SearchActivityClientImplUnitTest {
         assertEquals("https://abc.xyz/", result.getUrl());
         assertEquals("Content-Type: data", result.getVerbatimHeaders());
         assertArrayEquals(new byte[] {1, 2}, result.getPostData().getEncodedNativeForm());
+        assertNull(result.getNavigationUIDataSupplier());
+    }
+
+    @Test
+    public void getOmniboxResult_successfulResolution_withNavigationInitiator() {
+        var activity = Shadows.shadowOf(mActivity);
+        activity.setCallingActivity(
+                new ComponentName(ContextUtils.getApplicationContext(), TestActivity.class));
+        var params =
+                getLoadUrlParamsBuilder()
+                        .setNavigationInitiator(
+                                ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE)
+                        .build();
+        SearchActivityUtils.resolveOmniboxRequestForResult(mActivity, params);
+
+        var intent = Shadows.shadowOf(mActivity).getResultIntent();
+        LoadUrlParams result =
+                mClient.getOmniboxResult(
+                        mClient.getClientUniqueRequestCode(), Activity.RESULT_OK, intent);
+
+        assertEquals("https://abc.xyz/", result.getUrl());
+        assertTrue(result.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        var uiData = (ChromeNavigationUiData) result.getNavigationUIDataSupplier();
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE),
+                uiData.getNavigationInitiatorForTesting());
     }
 
     @Test

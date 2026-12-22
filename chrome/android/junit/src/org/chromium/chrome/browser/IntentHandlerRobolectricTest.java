@@ -76,9 +76,11 @@ import org.chromium.chrome.browser.glic.GlicIntentConstants;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteController;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactory;
 import org.chromium.chrome.browser.search_engines.TemplateUrlServiceFactoryJni;
 import org.chromium.chrome.browser.tab.Tab;
@@ -1000,6 +1002,66 @@ public class IntentHandlerRobolectricTest {
 
         LoadUrlParams params = IntentHandler.createLoadUrlParamsForIntent(GOOGLE_URL, intent, 0);
         Assert.assertNull(params.getInternalScrollToTextFragment());
+    }
+
+    @Test
+    public void testNavigationInitiator_Trusted() {
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse(GOOGLE_URL));
+        intent.putExtra(
+                IntentHandler.EXTRA_NAVIGATION_INITIATOR,
+                ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE);
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
+
+        LoadUrlParams params = IntentHandler.createLoadUrlParamsForIntent(GOOGLE_URL, intent, 0);
+        assertTrue(params.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        var uiData = (ChromeNavigationUiData) params.getNavigationUIDataSupplier();
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE),
+                uiData.getNavigationInitiatorForTesting());
+    }
+
+    @Test
+    public void testNavigationInitiator_TrustedAimMode() {
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse(GOOGLE_URL));
+        intent.putExtra(
+                IntentHandler.EXTRA_NAVIGATION_INITIATOR,
+                ChromeNavigationInitiator.OMNIBOX_AI_MODE);
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
+
+        LoadUrlParams params = IntentHandler.createLoadUrlParamsForIntent(GOOGLE_URL, intent, 0);
+        assertTrue(params.getNavigationUIDataSupplier() instanceof ChromeNavigationUiData);
+        var uiData = (ChromeNavigationUiData) params.getNavigationUIDataSupplier();
+        assertEquals(
+                Integer.valueOf(ChromeNavigationInitiator.OMNIBOX_AI_MODE),
+                uiData.getNavigationInitiatorForTesting());
+    }
+
+    @Test
+    public void testNavigationInitiator_UntrustedIgnored() {
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse(GOOGLE_URL));
+        intent.putExtra(
+                IntentHandler.EXTRA_NAVIGATION_INITIATOR,
+                ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE);
+
+        LoadUrlParams params = IntentHandler.createLoadUrlParamsForIntent(GOOGLE_URL, intent, 0);
+        assertNull(params.getNavigationUIDataSupplier());
+    }
+
+    @Test
+    public void testNavigationInitiator_UnknownValueIgnored() {
+        Intent intent = new Intent(Intent.ACTION_VIEW);
+        intent.setData(Uri.parse(GOOGLE_URL));
+        intent.putExtra(IntentHandler.EXTRA_NAVIGATION_INITIATOR, 999);
+        intent.setPackage(ContextUtils.getApplicationContext().getPackageName());
+        IntentUtils.addTrustedIntentExtras(intent);
+
+        LoadUrlParams params = IntentHandler.createLoadUrlParamsForIntent(GOOGLE_URL, intent, 0);
+        assertNull(params.getNavigationUIDataSupplier());
     }
 
     @Test

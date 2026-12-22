@@ -43,6 +43,7 @@ import org.chromium.chrome.browser.document.ChromeLauncherActivity;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.multiwindow.MultiWindowUtils;
 import org.chromium.chrome.browser.omnibox.suggestions.OmniboxLoadUrlParams;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.TestProfile;
@@ -599,6 +600,23 @@ public class SearchActivityUtilsUnitTest {
         assertEquals(COMPONENT_TRUSTED.getClassName(), intent.getComponent().getClassName());
         assertNull(intent.getStringExtra(IntentHandler.EXTRA_POST_DATA_TYPE));
         assertNull(intent.getByteArrayExtra(IntentHandler.EXTRA_POST_DATA));
+        assertFalse(intent.hasExtra(IntentHandler.EXTRA_NAVIGATION_INITIATOR));
+        assertTrue(intent.hasExtra(IntentUtils.TRUSTED_APPLICATION_CODE_EXTRA));
+    }
+
+    @Test
+    public void createLoadUrlIntent_paramsWithNavigationInitiator() {
+        var params =
+                getLoadUrlParamsBuilder()
+                        .setNavigationInitiator(
+                                ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE)
+                        .build();
+        Intent intent = SearchActivityUtils.createLoadUrlIntent(COMPONENT_TRUSTED, params);
+        assertNotNull(intent);
+
+        assertEquals(
+                ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE,
+                intent.getIntExtra(IntentHandler.EXTRA_NAVIGATION_INITIATOR, -1));
         assertTrue(intent.hasExtra(IntentUtils.TRUSTED_APPLICATION_CODE_EXTRA));
     }
 

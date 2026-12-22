@@ -64,6 +64,7 @@ import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils.TabOpenType;
 import org.chromium.chrome.browser.notifications.NotificationConstants;
 import org.chromium.chrome.browser.omnibox.suggestions.AutocompleteCoordinator;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.pdf.PdfUtils;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileManager;
@@ -118,6 +119,13 @@ public class IntentHandler {
 
     /** The pinned state of the tab to be created. */
     private static final String EXTRA_PINNED_STATE = "com.android.chrome.pinned_state";
+
+    /**
+     * Navigation initiator is only set internally by Chrome and requires trusted self-intent
+     * extras. Carries a {@link ChromeNavigationInitiator} value.
+     */
+    public static final String EXTRA_NAVIGATION_INITIATOR =
+            "com.google.chrome.navigation_initiator";
 
     /** An extra to indicate that the intent was created by Send Tab To Self. */
     public static final String EXTRA_FROM_SEND_TAB_TO_SELF =
@@ -1537,6 +1545,36 @@ public class IntentHandler {
     }
 
     /**
+     * Returns the {@link ChromeNavigationInitiator} carried by a trusted self-intent, or {@code
+     * null} if the intent is untrusted, does not specify one, or carries an unrecognized value.
+     */
+    public static @Nullable @ChromeNavigationInitiator Integer getNavigationInitiatorFromIntent(
+            Intent intent) {
+        if (!IntentUtils.isTrustedIntentFromSelf(intent)) return null;
+        if (!IntentUtils.safeHasExtra(intent, EXTRA_NAVIGATION_INITIATOR)) return null;
+        int rawInitiator = IntentUtils.safeGetIntExtra(intent, EXTRA_NAVIGATION_INITIATOR, -1);
+        return switch (rawInitiator) {
+            case ChromeNavigationInitiator.BOOKMARK_BAR -> ChromeNavigationInitiator.BOOKMARK_BAR;
+            case ChromeNavigationInitiator.NEW_TAB_PAGE -> ChromeNavigationInitiator.NEW_TAB_PAGE;
+            case ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT ->
+                    ChromeNavigationInitiator.OMNIBOX_DIRECT_URL_INPUT;
+            case ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE ->
+                    ChromeNavigationInitiator.OMNIBOX_DEFAULT_SEARCH_ENGINE;
+            case ChromeNavigationInitiator.CONTEXT_MENU_SEARCH ->
+                    ChromeNavigationInitiator.CONTEXT_MENU_SEARCH;
+            case ChromeNavigationInitiator.CONTEXT_MENU_OPEN_LINK ->
+                    ChromeNavigationInitiator.CONTEXT_MENU_OPEN_LINK;
+            case ChromeNavigationInitiator.NEW_TAB_PAGE_REALBOX ->
+                    ChromeNavigationInitiator.NEW_TAB_PAGE_REALBOX;
+            case ChromeNavigationInitiator.OMNIBOX_AI_MODE ->
+                    ChromeNavigationInitiator.OMNIBOX_AI_MODE;
+            case ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE ->
+                    ChromeNavigationInitiator.NEW_TAB_PAGE_AI_MODE;
+            default -> null;
+        };
+    }
+
+    /**
      * Sets the launch type in a tab creation intent.
      *
      * @param intent The Intent to be set.
@@ -2049,6 +2087,13 @@ public class IntentHandler {
                     ChromeNavigationUiData.getOrCreate(loadUrlParams)
                             .setBookmarkId(bookmarkId.getId());
                 }
+            }
+
+            @ChromeNavigationInitiator
+            Integer navigationInitiator = getNavigationInitiatorFromIntent(intent);
+            if (navigationInitiator != null) {
+                ChromeNavigationUiData.getOrCreate(loadUrlParams)
+                        .setNavigationInitiator(navigationInitiator);
             }
         } else {
             // Intent is not coming from Chrome, the sender can't be trusted.

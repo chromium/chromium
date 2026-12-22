@@ -21,8 +21,10 @@ import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
+import org.chromium.chrome.browser.page_load_metrics.ChromeNavigationInitiator;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.profiles.ProfileTokenUtils;
+import org.chromium.chrome.browser.renderer_host.ChromeNavigationUiData;
 import org.chromium.chrome.browser.tabwindow.TabWindowManager;
 import org.chromium.chrome.browser.tabwindow.WindowId;
 import org.chromium.chrome.browser.ui.searchactivityutils.SearchActivityClient;
@@ -253,6 +255,11 @@ public class SearchActivityClientImpl implements SearchActivityClient {
         if (!TextUtils.isEmpty(postDataType) && postData != null && postData.length > 0) {
             params.setVerbatimHeaders("Content-Type: " + postDataType);
             params.setPostData(ResourceRequestBody.createFromBytes(postData));
+        }
+        @ChromeNavigationInitiator
+        Integer navigationInitiator = IntentHandler.getNavigationInitiatorFromIntent(intent);
+        if (navigationInitiator != null) {
+            ChromeNavigationUiData.getOrCreate(params).setNavigationInitiator(navigationInitiator);
         }
         return params;
     }
