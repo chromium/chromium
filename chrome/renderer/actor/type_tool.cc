@@ -649,6 +649,18 @@ void TypeTool::OnFocusingClickComplete(ToolFinishedCallback callback,
     if (!weak_this) {
       return;
     }
+    if (action_->follow_by_enter) {
+      mojom::ActionResultPtr result = SimulateKeyPress(GetEnterKeyParams());
+      if (!weak_this) {
+        return;
+      }
+      if (!IsOk(*result)) {
+        // The initial click and paste may have changed the page.
+        result->requires_page_stabilization = true;
+      }
+      std::move(callback).Run(std::move(result));
+      return;
+    }
     std::move(callback).Run(MakeOkResult());
   } else {
     std::move(callback).Run(MakeResult(

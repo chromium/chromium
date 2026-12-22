@@ -1867,10 +1867,7 @@ void ToolController::Type(const base::DictValue& arguments,
 
     if (!effective_follow_by_enter) {
       // Only report `submitted: false` when policy strips a requested
-      // `follow_by_enter = true`. Omit `submitted` when
-      // `effective_follow_by_enter` is true because `TypeTool`'s `PasteText`
-      // fallback (for emojis, non-Latin scripts, or long text) succeeds without
-      // pressing Enter and does not report that back in `ActionResult`.
+      // `follow_by_enter = true`.
       // TODO(b/586630950): Post-MVP, consider gating non-qualifying
       // `follow_by_enter` requests on HOTL confirmation instead of failing
       // closed with `submitted: false`.

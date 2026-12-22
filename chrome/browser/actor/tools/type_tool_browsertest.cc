@@ -176,6 +176,32 @@ IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTest,
 
   EXPECT_EQ(typed_string,
             EvalJs(web_contents(), "document.getElementById('input').value"));
+  EXPECT_EQ("input,keydown,click,keyup",
+            EvalJs(web_contents(), "getStableEventLog()"));
+}
+
+// Ensure the PasteText fallback does not press Enter when follow_by_enter is
+// false.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTest,
+                       TypeTool_TextInputAnyCharacterNoFollowByEnter) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  std::string typed_string = "你好🐈";
+  std::optional<int> input_id = GetDOMNodeId(*main_frame(), "#input");
+  ASSERT_TRUE(input_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), input_id.value(), typed_string,
+                      /*follow_by_enter=*/false);
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(typed_string,
+            EvalJs(web_contents(), "document.getElementById('input').value"));
+  EXPECT_EQ("input", EvalJs(web_contents(), "getStableEventLog()"));
 }
 
 // Tests that it is possible to type an empty string when the existing field
@@ -1000,6 +1026,33 @@ IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTestWithLongDelay,
 
   EXPECT_EQ(typed_string,
             EvalJs(web_contents(), "document.getElementById('input').value"));
+}
+
+// Ensure the long-text PasteText fallback also presses Enter when
+// follow_by_enter is true.
+IN_PROC_BROWSER_TEST_F(ActorTypeToolBrowserTestWithLongDelay,
+                       TypeTool_IncrementalTypingLongTextPasteFollowByEnter) {
+  const GURL url =
+      embedded_https_test_server().GetURL("example.com", "/actor/input.html");
+  ASSERT_TRUE(content::NavigateToURL(web_contents(), url));
+
+  const std::string typed_string(
+      features::kGlicActorIncrementalTypingLongTextPasteThreshold.Get() + 1ul,
+      'a');
+  std::optional<int> input_id = GetDOMNodeId(*main_frame(), "#input");
+  ASSERT_TRUE(input_id);
+  std::unique_ptr<ToolRequest> action =
+      MakeTypeRequest(*main_frame(), input_id.value(), typed_string,
+                      /*follow_by_enter=*/true);
+
+  ActResultFuture result;
+  actor_task().Act(ToRequestList(action), result.GetCallback());
+  ExpectOkResult(result);
+
+  EXPECT_EQ(typed_string,
+            EvalJs(web_contents(), "document.getElementById('input').value"));
+  EXPECT_EQ("input,keydown,click,keyup",
+            EvalJs(web_contents(), "getStableEventLog()"));
 }
 
 // Ensure the type tool delays the final enter key by the expected amount.
