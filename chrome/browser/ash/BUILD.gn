@@ -156,6 +156,7 @@ source_set("unit_tests") {
     "//chrome/browser/ash/policy/reporting/metrics_reporting:unit_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/apps:unit_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/audio:unit_tests",
+    "//chrome/browser/ash/policy/reporting/metrics_reporting/class_tools:unit_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/device_activity:unit_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/external_display:unit_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/fatal_crash:unit_tests",
