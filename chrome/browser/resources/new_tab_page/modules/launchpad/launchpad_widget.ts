@@ -40,47 +40,52 @@ const INITIAL_LOAD_SHIMMER_DELAY_MS = 400;
 const RELATIVE_TIME_UPDATE_INTERVAL_MS = 60_000;
 
 // Sample tasks displayed with disabled controls when the user clicks
-// "Show sample to-dos" in the empty state.
+// "Show sample to-dos".
 // TODO(b/585642638): Localize sample task strings once UX copy is finalized.
 const SAMPLE_TASKS: LaunchpadTask[] = [
   {
     id: 'sample-1',
-    title: 'Review Q2 launch readiness doc',
-    description: 'Comment on open action items before Friday’s sync',
+    title: 'RSVP to dinner',
+    description: 'Jamie’s birthday dinner at Nopa, reply by Thursday',
     status: TaskStatus.kActive,
     score: 0.9,
     sourceReferences: [],
     actions: [{
-      label: 'Open doc',
-      payload: {humanAction: {targetUrl: 'https://docs.google.com/'}},
+      label: 'RSVP',
+      payload: {
+        browserTaskAction: {
+          targetUrl: 'https://www.google.com/',
+          actionPrompt: 'RSVP to dinner',
+        },
+      },
     }],
-    deadlineLabel: '',
+    deadlineLabel: 'Sat at 7pm',
   },
   {
     id: 'sample-2',
-    title: 'Reply to Alex’s design feedback',
-    description: 'From Gmail · 2 unread replies on the mockups thread',
+    title: 'Pay electricity bill',
+    description: 'PG&E statement for $86.42, autopay is off',
     status: TaskStatus.kActive,
     score: 0.8,
     sourceReferences: [],
     actions: [{
-      label: 'Open thread',
-      payload: {humanAction: {targetUrl: 'https://mail.google.com/'}},
+      label: 'Pay bill',
+      payload: {humanAction: {targetUrl: 'https://www.google.com/'}},
     }],
-    deadlineLabel: '',
+    deadlineLabel: 'Due Friday',
   },
   {
     id: 'sample-3',
-    title: 'Check in for tomorrow’s flight',
-    description: 'Online check-in is open for your morning departure',
+    title: 'Return your order',
+    description: 'Wool sweater from Everlane, free returns end soon',
     status: TaskStatus.kActive,
     score: 0.7,
     sourceReferences: [],
     actions: [{
-      label: 'Check in',
+      label: 'Start return',
       payload: {humanAction: {targetUrl: 'https://www.google.com/'}},
     }],
-    deadlineLabel: '',
+    deadlineLabel: '5 days left',
   },
 ];
 // Converts a Mojo `Time` (microseconds since the Windows epoch)
@@ -140,6 +145,8 @@ export interface LaunchpadWidgetElement {
     emptyStateCard: HTMLElement,
     emptyStateDescription: HTMLElement,
     emptyStateTitle: HTMLElement,
+    errorStateCard: HTMLElement,
+    errorStateRefreshButton: CrButtonElement,
     errorStatus: HTMLElement,
     feedbackLink: HTMLAnchorElement,
     generatingCard: HTMLElement,
@@ -153,8 +160,10 @@ export interface LaunchpadWidgetElement {
     refreshSpinner: HTMLElement,
     refreshingStatus: HTMLElement,
     refreshingText: HTMLElement,
+    sampleBackLink: HTMLButtonElement,
     seeMore: HTMLElement,
     seeMoreLink: HTMLAnchorElement,
+    seeSampleTodosLink: HTMLButtonElement,
     showSampleTodosButton: CrButtonElement,
     taskList: LaunchpadTaskListElement,
     updatedText: HTMLElement,
@@ -193,7 +202,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     };
   }
 
-  protected accessor hasError_: boolean = false;
+  private accessor hasError_: boolean = false;
   private accessor isAwaitingInitialLoad_: boolean = false;
   // In-place refresh shows a compact header spinner while keeping the current
   // greeting and task list or empty state visible.
@@ -203,7 +212,7 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   protected accessor isRunningInitialGeneration_: boolean = false;
   protected accessor lastUpdatedText_: string = '';
   private accessor showSampleTasks_: boolean = false;
-  protected accessor totalActiveTaskCount_: number = 0;
+  private accessor totalActiveTaskCount_: number = 0;
   private accessor visibleTasks_: LaunchpadTask[] = [];
   protected readonly debuggingDocUrl_: string =
       getValidatedLaunchpadHttpsUrl('launchpadDebuggingDocUrl');
@@ -243,10 +252,13 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   // before `onTasksGenerationStateChanged(false)` does not flash modes or emit
   // a duplicate announcement.
   private activeGenerationMode_: 'none'|'initial'|'refresh' = 'none';
-  // Tracks whether `#refreshButton` had focus when activated so focus can be
+  // Tracks which refresh button had focus when activated so focus can be
   // restored after the button is re-enabled/shown, unless the user focused
   // another element while generation was in progress.
-  private restoreRefreshFocus_: boolean = false;
+  private restoreRefreshTarget_: 'header'|'error-card'|null = null;
+  // Invalidates pending sample-mode `updateComplete` focus callbacks across
+  // disconnects, refreshes, and rapid mode switches.
+  private sampleFocusEpoch_: number = 0;
 
   // Subscribes to live task and generation state push updates, resumes the
   // relative-timestamp timer if needed, and triggers the initial `getTasks()`
@@ -285,11 +297,12 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.loadEpoch_++;
     this.generateEpoch_++;
     this.generationStateEpoch_++;
+    this.sampleFocusEpoch_++;
     this.finishInitialLoad_();
     this.clearRelativeTimeTimer_();
     this.generationState_ = 'idle';
     this.hasGenerationError_ = false;
-    this.restoreRefreshFocus_ = false;
+    this.restoreRefreshTarget_ = null;
     this.showSampleTasks_ = false;
     this.syncGenerationState_();
     if (this.listenerIds_.length > 0) {
@@ -300,8 +313,9 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   }
 
   // Announces initial-generation, in-place refresh, and error transitions to
-  // screen readers, and restores keyboard focus to `#refreshButton` once a
-  // user-initiated refresh finishes if focus was dropped to `document.body`.
+  // screen readers, and restores keyboard focus to `#refreshButton` or
+  // `#errorStateRefreshButton` once a user-initiated refresh finishes if focus
+  // was dropped to `document.body`.
   override updated(changedProperties: PropertyValues<this>) {
     super.updated(changedProperties);
     if (!this.isConnected) {
@@ -318,15 +332,24 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
         changedPrivateProperties.has('isRefreshing_') && this.isRefreshing_ &&
         !this.isRunningInitialGeneration_) {
       getAnnouncerInstance().announce('Refreshing to-dos');
-    } else if (changedPrivateProperties.has('hasError_') && this.hasError_) {
+    } else if (
+        (changedPrivateProperties.has('hasError_') ||
+         (changedPrivateProperties.has('isRefreshing_') &&
+          !this.isRefreshing_ && !this.isRunningInitialGeneration_)) &&
+        this.hasError_) {
       getAnnouncerInstance().announce('Failed to update to-dos');
     }
 
-    if (this.restoreRefreshFocus_ && !this.isGenerating_() &&
+    if (this.restoreRefreshTarget_ && !this.isGenerating_() &&
         !this.isBodyHidden_()) {
-      this.restoreRefreshFocus_ = false;
+      const target = this.restoreRefreshTarget_;
+      this.restoreRefreshTarget_ = null;
       if (!document.activeElement || document.activeElement === document.body) {
-        this.$.refreshButton.focus({preventScroll: true});
+        const button = target === 'error-card' && this.hasError_ &&
+                this.getDisplayedTasks_().length === 0 ?
+            this.$.errorStateRefreshButton :
+            this.$.refreshButton;
+        button.focus({preventScroll: true});
       }
     }
   }
@@ -339,6 +362,36 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
 
   protected isShowingSampleTasks_(): boolean {
     return this.visibleTasks_.length === 0 && this.showSampleTasks_;
+  }
+
+  protected isErrorStatusHidden_(): boolean {
+    return !this.hasError_ || this.getDisplayedTasks_().length === 0 ||
+        this.isShowingSampleTasks_();
+  }
+
+  protected isEmptyStateHidden_(): boolean {
+    return this.isBodyHidden_() || this.getDisplayedTasks_().length > 0 ||
+        this.hasError_;
+  }
+
+  protected isErrorStateHidden_(): boolean {
+    return this.isBodyHidden_() || this.getDisplayedTasks_().length > 0 ||
+        !this.hasError_;
+  }
+
+  protected isSeeMoreHidden_(): boolean {
+    return this.isBodyHidden_() ||
+        (this.getDisplayedTasks_().length === 0 && !this.hasError_ &&
+         !this.feedbackFormUrl_);
+  }
+
+  protected isSeeMoreLinkHidden_(): boolean {
+    return this.getDisplayedTasks_().length === 0 ||
+        this.isShowingSampleTasks_();
+  }
+
+  protected isSeeSampleTodosLinkHidden_(): boolean {
+    return this.getDisplayedTasks_().length > 0 || !this.hasError_;
   }
 
   protected getDisplayedTasks_(): LaunchpadTask[] {
@@ -382,15 +435,32 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     recordLaunchpadUserAction(LaunchpadUserAction.SHOW_MORE_CLICKED);
   }
 
+  protected onSampleBackClick_() {
+    this.fire('usage');
+    this.showSampleTasks_ = false;
+    const epoch = ++this.sampleFocusEpoch_;
+    void this.updateComplete.then(() => {
+      if (this.isConnected && epoch === this.sampleFocusEpoch_ &&
+          !this.isBodyHidden_() && !this.isGenerating_() &&
+          this.getDisplayedTasks_().length === 0) {
+        const target = this.hasError_ ? this.$.seeSampleTodosLink :
+                                        this.$.showSampleTodosButton;
+        target.focus({preventScroll: true});
+      }
+    });
+  }
+
   protected onShowSampleTodosClick_() {
     this.fire('usage');
     this.showSampleTasks_ = true;
     // TODO(b/585642638): Localize status announcement once UX copy is
     // finalized.
     getAnnouncerInstance().announce('Showing sample to-dos');
+    const epoch = ++this.sampleFocusEpoch_;
     void this.updateComplete.then(() => {
-      if (this.isConnected && this.isShowingSampleTasks_()) {
-        this.$.seeMoreLink.focus({preventScroll: true});
+      if (this.isConnected && epoch === this.sampleFocusEpoch_ &&
+          !this.isBodyHidden_() && this.isShowingSampleTasks_()) {
+        this.$.sampleBackLink.focus({preventScroll: true});
       }
     });
   }
@@ -411,9 +481,16 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     if (!this.isConnected || this.isGenerating_()) {
       return;
     }
-    this.restoreRefreshFocus_ =
-        this.shadowRoot.activeElement === this.$.refreshButton;
+    if (this.shadowRoot.activeElement === this.$.refreshButton) {
+      this.restoreRefreshTarget_ = 'header';
+    } else if (
+        this.shadowRoot.activeElement === this.$.errorStateRefreshButton) {
+      this.restoreRefreshTarget_ = 'error-card';
+    } else {
+      this.restoreRefreshTarget_ = null;
+    }
     const generateEpoch = ++this.generateEpoch_;
+    this.sampleFocusEpoch_++;
     this.finishInitialLoad_();
     this.showSampleTasks_ = false;
     this.generationState_ = 'local-pending';
@@ -510,7 +587,13 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
   // Applies browser generation metadata, advancing `generationState_`, managing
   // the 60s timestamp timer, and syncing loading and error presentation state.
   private applyMetadata_(metadata: TasksGenerationMetadata) {
-    this.hasGenerationError_ = metadata.hasError;
+    // Preserve `hasGenerationError_` while `isGenerating` is true so an
+    // in-place refresh from `#errorStateCard` does not flash `#emptyStateCard`
+    // before the refresh completes; `syncGenerationState_()` still suppresses
+    // `hasError_` during initial generation or when tasks are visible.
+    if (!metadata.isGenerating || metadata.hasError) {
+      this.hasGenerationError_ = metadata.hasError;
+    }
     if (metadata.isGenerating) {
       this.generationState_ = this.generationState_ === 'local-pending' ||
               this.generationState_ === 'local-started' ?
@@ -556,7 +639,8 @@ export class LaunchpadWidgetElement extends LaunchpadWidgetElementBase {
     this.isRefreshing_ = !this.isAwaitingInitialLoad_ &&
         !this.isRunningInitialGeneration_ &&
         this.activeGenerationMode_ === 'refresh';
-    this.hasError_ = this.isBodyHidden_() || this.isRefreshing_ ?
+    this.hasError_ = this.isBodyHidden_() ||
+            (this.isRefreshing_ && this.visibleTasks_.length > 0) ?
         false :
         this.hasGenerationError_;
   }

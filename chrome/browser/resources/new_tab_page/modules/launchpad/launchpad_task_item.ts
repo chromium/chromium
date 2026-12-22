@@ -170,6 +170,11 @@ export class LaunchpadTaskItemElement extends CrLitElement {
         this.resetInFlightState_();
       }
       this.updateActions_();
+    } else if (changedProperties.has('controlsDisabled')) {
+      // `updateActions_()` gates `browserTaskAction` visibility on
+      // `controlsDisabled` (to preview disabled autobrowse buttons in sample
+      // mode), so recompute actions when it toggles without a `task` change.
+      this.updateActions_();
     }
     if (this.isStatusMutationDisabled_() || taskIdChanged) {
       this.isMenuOpen_ = false;
@@ -548,7 +553,7 @@ export class LaunchpadTaskItemElement extends CrLitElement {
             label: label || 'Open tab',
             url,
           };
-          if (canActOnWeb()) {
+          if (canActOnWeb() || this.controlsDisabled) {
             browserTaskPrompt = prompt;
           }
         }

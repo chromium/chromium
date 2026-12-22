@@ -25,18 +25,21 @@
 
 :host-context([widget-platform-enabled]) #generatingCard,
 :host-context([widget-platform-enabled]) #emptyStateCard,
+:host-context([widget-platform-enabled]) #errorStateCard,
 :host-context([widget-platform-enabled]) #taskList {
   flex: 1 1 auto;
   min-height: 0;
 }
 
 :host-context([widget-platform-enabled]) #generatingCard,
-:host-context([widget-platform-enabled]) #emptyStateCard {
+:host-context([widget-platform-enabled]) #emptyStateCard,
+:host-context([widget-platform-enabled]) #errorStateCard {
   overflow-y: auto;
   scrollbar-width: thin;
 }
 
-:host-context([widget-platform-enabled]) #emptyStateCard {
+:host-context([widget-platform-enabled]) #emptyStateCard,
+:host-context([widget-platform-enabled]) #errorStateCard {
   justify-content: safe center;
 }
 
@@ -184,6 +187,7 @@ ntp-module-header {
 @container not style(--cr-animations-disabled: 1) {
   :host(:not([suppress-entry-animation])) #greetingRow:not([hidden]),
   :host(:not([suppress-entry-animation])) #emptyStateCard:not([hidden]),
+  :host(:not([suppress-entry-animation])) #errorStateCard:not([hidden]),
   :host(:not([suppress-entry-animation])) #taskList:not([hidden]),
   :host(:not([suppress-entry-animation])) #seeMore:not([hidden]) {
     animation: launchpad-card-in 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -242,7 +246,8 @@ ntp-module-header {
   }
 }
 
-#emptyStateCard {
+#emptyStateCard,
+#errorStateCard {
   align-items: center;
   background-color: var(--color-new-tab-page-module-item-background);
   border-radius: var(--ntp-module-item-border-radius, 12px);
@@ -253,6 +258,10 @@ ntp-module-header {
   margin: 0 8px 8px;
   padding: 14px 24px;
   text-align: center;
+}
+
+#errorStateCard {
+  gap: 16px;
 }
 
 #emptyStateIconContainer {
@@ -279,7 +288,8 @@ ntp-module-header {
   position: relative;
 }
 
-#emptyStateTitle {
+#emptyStateTitle,
+#errorStateTitle {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: 16px;
   font-weight: 500;
@@ -287,7 +297,8 @@ ntp-module-header {
   margin: 0;
 }
 
-#emptyStateDescription {
+#emptyStateDescription,
+#errorStateDescription {
   color: var(--color-new-tab-page-secondary-foreground);
   font-size: var(--ntp-module-text-size, 13px);
   font-weight: 400;
@@ -310,6 +321,46 @@ ntp-module-header {
   line-height: var(--ntp-module-line-height, 20px);
 }
 
+#errorStateIconContainer {
+  align-items: center;
+  background-color: var(--color-new-tab-page-module-background);
+  border-radius: 9999px;
+  display: flex;
+  flex-shrink: 0;
+  height: 40px;
+  justify-content: center;
+  width: 40px;
+}
+
+#errorStateIcon {
+  --iron-icon-height: 22px;
+  --iron-icon-width: 22px;
+  color: var(--color-new-tab-page-primary-foreground);
+}
+
+#errorStateText {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+#errorStateRefreshButton {
+  font-size: 12px;
+  gap: 6px;
+  height: 28px;
+  line-height: 16px;
+  padding: 0 12px;
+}
+
+#errorStateRefreshIcon {
+  --cr-icon-color: currentColor;
+  --cr-icon-size: 16px;
+  display: block;
+  height: 16px;
+  margin: 0;
+  width: 16px;
+}
+
 #taskList {
   display: flex;
   flex: 0 1 auto;
@@ -328,14 +379,19 @@ ntp-module-header {
   margin: 0 20px 12px;
 }
 
-#seeMore a {
+#seeMore a,
+#seeMore .footer-link {
   align-items: center;
+  appearance: none;
+  background: transparent;
+  border: none;
   border-radius: 9999px;
   box-sizing: border-box;
   color: var(--color-new-tab-page-link);
   cursor: pointer;
   display: inline-flex;
   flex-shrink: 0;
+  font-family: inherit;
   font-size: 12px;
   height: 24px;
   justify-content: center;
@@ -345,7 +401,9 @@ ntp-module-header {
   white-space: nowrap;
 }
 
-#seeMoreLink {
+#seeMoreLink,
+#sampleBackLink,
+#seeSampleTodosLink {
   font-weight: var(--ntp-module-see-more-font-weight, 500);
   margin-inline-start: -8px;
 }
@@ -357,12 +415,15 @@ ntp-module-header {
   margin-inline-start: auto;
 }
 
-#seeMore a:hover {
+#seeMore a:hover,
+#seeMore .footer-link:hover {
   text-decoration: underline;
 }
 
 :host-context(.focus-outline-visible) #seeMore a:focus,
-#seeMore a:focus-visible {
+#seeMore a:focus-visible,
+:host-context(.focus-outline-visible) #seeMore .footer-link:focus,
+#seeMore .footer-link:focus-visible {
   box-shadow: var(--ntp-focus-shadow, 0 0 0 2px var(--cr-focus-outline-color));
   outline: none;
 }
@@ -383,7 +444,9 @@ ntp-module-header {
 
 @media (forced-colors: active) {
   :host-context(.focus-outline-visible) #seeMore a:focus,
-  #seeMore a:focus-visible {
+  #seeMore a:focus-visible,
+  :host-context(.focus-outline-visible) #seeMore .footer-link:focus,
+  #seeMore .footer-link:focus-visible {
     outline: var(--cr-focus-outline-hcm);
   }
 
@@ -393,6 +456,7 @@ ntp-module-header {
   }
 
   #emptyStateCard,
+  #errorStateCard,
   #generatingCard {
     outline: var(--cr-border-hcm);
     outline-offset: -2px;
@@ -406,7 +470,8 @@ ntp-module-header {
     display: none;
   }
 
-  #emptyStateIcon {
+  #emptyStateIcon,
+  #errorStateIcon {
     color: CanvasText;
   }
 }
@@ -414,6 +479,7 @@ ntp-module-header {
 :host-context([widget-platform-enabled]) ntp-module-header,
 :host-context([widget-platform-enabled]) #generatingCard,
 :host-context([widget-platform-enabled]) #emptyStateCard,
+:host-context([widget-platform-enabled]) #errorStateCard,
 :host-context([widget-platform-enabled]) #taskList {
   margin: 0;
 }

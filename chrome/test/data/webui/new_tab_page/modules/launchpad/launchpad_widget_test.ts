@@ -842,15 +842,52 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await microtasksFinished();
         assertTrue(isVisible(module.$.headerActions));
         assertFalse(isVisible(module.$.greeting));
-        assertTrue(isVisible(module.$.emptyStateCard));
+        assertFalse(isVisible(module.$.emptyStateCard));
+        assertTrue(isVisible(module.$.errorStateCard));
+        assertEquals(
+            'cr:error',
+            module.shadowRoot.querySelector('#errorStateIcon')!.getAttribute(
+                'icon'));
+        const errorTitle =
+            module.shadowRoot.querySelector<HTMLElement>('#errorStateTitle')!;
+        assertEquals('Couldn’t load your to-dos', normalizeText(errorTitle));
+        assertEquals(
+            'Check your connection or try refreshing again in a moment.',
+            normalizeText(
+                module.shadowRoot.querySelector('#errorStateDescription')!));
+        assertEquals(
+            'Refresh', normalizeText(module.$.errorStateRefreshButton));
         assertFalse(isVisible(module.$.generatingCard));
-        assertTrue(isVisible(module.$.errorStatus));
-        assertEquals('Failed to update', normalizeText(module.$.errorStatus));
+        assertFalse(isVisible(module.$.errorStatus));
         assertFalse(isVisible(module.$.updatedText));
+        assertTrue(isVisible(module.$.seeMore));
+        assertTrue(isVisible(module.$.seeSampleTodosLink));
+        assertFalse(isVisible(module.$.seeMoreLink));
         await assertAnnounced(errorAnnounced, ['Failed to update to-dos']);
         module.style.width = '312px';
-        assertTrue(isVisible(module.$.errorStatus));
+        assertTrue(isVisible(module.$.errorStateCard));
         assertFalse(isVisible(module.$.updatedText));
+
+        // Clicking "See sample to-dos" from the error state shows sample tasks,
+        // and clicking "Back" returns to the error state.
+        module.$.seeSampleTodosLink.click();
+        await microtasksFinished();
+        assertFalse(isVisible(module.$.errorStateCard));
+        assertFalse(isVisible(module.$.errorStatus));
+        assertTrue(isVisible(module.$.greeting));
+        assertTrue(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.sampleBackLink));
+        assertFalse(isVisible(module.$.seeMoreLink));
+        assertFalse(isVisible(module.$.seeSampleTodosLink));
+
+        module.$.sampleBackLink.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.errorStateCard));
+        assertFalse(isVisible(module.$.taskList));
+        assertTrue(isVisible(module.$.seeSampleTodosLink));
+        assertFalse(isVisible(module.$.sampleBackLink));
+        assertEquals(
+            module.$.seeSampleTodosLink, module.shadowRoot.activeElement);
 
         // Stale getTasks() rejection after newer observer metadata arrives
         // finishes initial load without clobbering the observer status.
@@ -1650,14 +1687,102 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await microtasksFinished();
         assertFalse(isVisible(emptyModule.$.generatingCard));
         assertTrue(isVisible(emptyModule.$.headerActions));
-        assertTrue(isVisible(emptyModule.$.emptyStateCard));
-        assertTrue(isVisible(emptyModule.$.errorStatus));
-        assertEquals(
-            'Failed to update', normalizeText(emptyModule.$.errorStatus));
+        assertFalse(isVisible(emptyModule.$.emptyStateCard));
+        assertTrue(isVisible(emptyModule.$.errorStateCard));
+        assertFalse(isVisible(emptyModule.$.errorStatus));
+        assertTrue(isVisible(emptyModule.$.errorStateRefreshButton));
+        const errorRefreshIcon =
+            emptyModule.shadowRoot.querySelector<HTMLElement>(
+                '#errorStateRefreshIcon')!;
+        assertTrue(isVisible(errorRefreshIcon));
+        const errorRefreshRect = errorRefreshIcon.getBoundingClientRect();
+        assertTrue(Math.abs(errorRefreshRect.width - 16) < 0.1);
+        assertTrue(Math.abs(errorRefreshRect.height - 16) < 0.1);
+        assertTrue(isVisible(emptyModule.$.seeSampleTodosLink));
         assertFalse(emptyModule.$.refreshButton.disabled);
         assertEquals(
             emptyModule.$.refreshButton, emptyModule.shadowRoot.activeElement);
         await assertAnnounced(emptyErrorAnnounced, ['Failed to update to-dos']);
+
+        // Clicking the error card's Refresh button triggers generateTasks and
+        // restores focus to it when generation fails again.
+        const cardRetryGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', cardRetryGen.promise);
+        emptyModule.$.errorStateRefreshButton.focus();
+        emptyModule.$.errorStateRefreshButton.click();
+        await microtasksFinished();
+        assertTrue(isVisible(emptyModule.$.generatingCard));
+        assertTrue(emptyModule.$.errorStateRefreshButton.disabled);
+        cardRetryGen.resolve({success: false});
+        await microtasksFinished();
+        assertTrue(isVisible(emptyModule.$.errorStateCard));
+        assertFalse(emptyModule.$.errorStateRefreshButton.disabled);
+        assertEquals(
+            emptyModule.$.errorStateRefreshButton,
+            emptyModule.shadowRoot.activeElement);
+
+        // In-place refresh from the error card (when `lastGenerationTime` is
+        // non-null) keeps `#errorStateCard` visible without flashing
+        // `#emptyStateCard`, and restores focus to `#refreshButton` when
+        // tasks load.
+        await pushMetadata({
+          hasError: true,
+          lastGenerationTime: {internalValue: BigInt(1)},
+        });
+        const inPlaceRetryGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', inPlaceRetryGen.promise);
+        emptyModule.$.errorStateRefreshButton.focus();
+        emptyModule.$.errorStateRefreshButton.click();
+        await pushMetadata({
+          isGenerating: true,
+          hasError: false,
+          lastGenerationTime: {internalValue: BigInt(1)},
+        });
+        assertTrue(isVisible(emptyModule.$.errorStateCard));
+        assertFalse(isVisible(emptyModule.$.emptyStateCard));
+        assertFalse(isVisible(emptyModule.$.errorStatus));
+        assertTrue(emptyModule.$.errorStateRefreshButton.disabled);
+        inPlaceRetryGen.resolve({success: true});
+        await pushTasks([createTask({id: 'recovered-1'})]);
+        await pushMetadata({
+          isGenerating: false,
+          hasError: false,
+          lastGenerationTime: {internalValue: BigInt(2)},
+        });
+        assertTrue(isVisible(emptyModule.$.taskList));
+        assertFalse(isVisible(emptyModule.$.errorStateCard));
+        assertEquals(
+            emptyModule.$.refreshButton, emptyModule.shadowRoot.activeElement);
+
+        // In-place refresh from the error card resolving to 0 tasks with no
+        // error transitions to `#emptyStateCard` and restores focus to
+        // `#refreshButton`.
+        await pushTasks([]);
+        await pushMetadata({
+          hasError: true,
+          lastGenerationTime: {internalValue: BigInt(1)},
+        });
+        const zeroTaskRetryGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', zeroTaskRetryGen.promise);
+        emptyModule.$.errorStateRefreshButton.focus();
+        emptyModule.$.errorStateRefreshButton.click();
+        await pushMetadata({
+          isGenerating: true,
+          hasError: false,
+          lastGenerationTime: {internalValue: BigInt(1)},
+        });
+        assertTrue(isVisible(emptyModule.$.errorStateCard));
+        assertFalse(isVisible(emptyModule.$.emptyStateCard));
+        zeroTaskRetryGen.resolve({success: true});
+        await pushMetadata({
+          isGenerating: false,
+          hasError: false,
+          lastGenerationTime: {internalValue: BigInt(2)},
+        });
+        assertTrue(isVisible(emptyModule.$.emptyStateCard));
+        assertFalse(isVisible(emptyModule.$.errorStateCard));
+        assertEquals(
+            emptyModule.$.refreshButton, emptyModule.shadowRoot.activeElement);
       });
 
   test('renders structured action labels and autobrowse gating', async () => {
@@ -3047,15 +3172,39 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         await microtasksFinished();
 
         assertFalse(isVisible(module.$.emptyStateCard));
+        assertTrue(isVisible(module.$.greetingRow));
+        assertEquals(
+            'Here’s what your to-dos could look like',
+            normalizeText(module.$.greeting));
         assertTrue(isVisible(module.$.taskList));
         assertTrue(isVisible(module.$.seeMore));
+        assertTrue(isVisible(module.$.sampleBackLink));
+        assertEquals('Back', normalizeText(module.$.sampleBackLink));
+        assertFalse(isVisible(module.$.seeMoreLink));
 
-        const items = module.$.taskList.shadowRoot.querySelectorAll(
-            'ntp-launchpad-task-item');
+        const items = Array.from(module.$.taskList.shadowRoot.querySelectorAll(
+            'ntp-launchpad-task-item'));
         assertEquals(3, items.length);
+        assertDeepEquals(
+            ['RSVP to dinner', 'Pay electricity bill', 'Return your order'],
+            items.map(item => normalizeText(item.$.title)));
+        assertDeepEquals(
+            ['Sat at 7pm', 'Due Friday', '5 days left'], items.map(item => {
+              return normalizeText(
+                  item.shadowRoot.querySelector('#deadlineChip')!);
+            }));
 
         const firstItem = items[0]!;
         assertTrue(firstItem.controlsDisabled);
+        const firstAutoBrowseButton =
+            firstItem.shadowRoot.querySelector<CrButtonElement>(
+                '#autoBrowseButton');
+        assertTrue(isVisible(firstAutoBrowseButton));
+        assertTrue(firstAutoBrowseButton!.disabled);
+        assertEquals(
+            null, items[1]!.shadowRoot.querySelector('#autoBrowseButton'));
+        assertEquals(
+            null, items[2]!.shadowRoot.querySelector('#autoBrowseButton'));
         assertTrue(firstItem.$.completeButton.disabled);
         assertTrue(firstItem.$.ctaButton.disabled);
         assertTrue(firstItem.$.moreActionsButton.disabled);
@@ -3069,11 +3218,26 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertEquals(0, windowProxy.getCallCount('open'));
         assertFalse(firstItem.$.menu.open);
 
-        // Receiving real active tasks exits sample mode and re-enables
-        // controls.
+        // Clicking Back exits sample mode back to the empty state and restores
+        // focus to the Show sample to-dos button.
+        module.$.sampleBackLink.focus();
+        module.$.sampleBackLink.click();
+        await microtasksFinished();
+        assertTrue(isVisible(module.$.emptyStateCard));
+        assertFalse(isVisible(module.$.taskList));
+        assertFalse(isVisible(module.$.sampleBackLink));
+        assertEquals(
+            module.$.showSampleTodosButton, module.shadowRoot.activeElement);
+
+        // Re-enter sample mode, then receiving real active tasks exits sample
+        // mode and re-enables controls.
+        module.$.showSampleTodosButton.click();
+        await microtasksFinished();
         await pushTasks([createTask({id: 'real-1'})]);
         assertTrue(isVisible(module.$.taskList));
         assertTrue(isVisible(module.$.seeMore));
+        assertTrue(isVisible(module.$.seeMoreLink));
+        assertFalse(isVisible(module.$.sampleBackLink));
         const realItems = module.$.taskList.shadowRoot.querySelectorAll(
             'ntp-launchpad-task-item');
         assertEquals(1, realItems.length);
@@ -3121,6 +3285,40 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertEquals(0, handler.getCallCount('runTask'));
         assertEquals(0, handler.getCallCount('updateTaskStatus'));
         assertEquals(0, windowProxy.getCallCount('open'));
+
+        // Toggling `controlsDisabled` on an existing item with a
+        // `browserTaskAction` when `launchpadCanActOnWeb` is false shows a
+        // disabled `#autoBrowseButton` and hides it again when re-enabled.
+        loadTimeData.overrideValues({launchpadCanActOnWeb: false});
+        handler.setResultFor('getTasks', Promise.resolve({
+          tasks: [createTask({
+            id: 'task-toggle-disabled',
+            actions: [createBrowserTaskAction(
+                'https://example.com', 'Do the thing')],
+          })],
+          metadata: createMetadata(),
+        }));
+        const nonActuationModule = await createLaunchpadWidget();
+        const nonActuationItem =
+            nonActuationModule.$.taskList.shadowRoot.querySelector(
+                'ntp-launchpad-task-item')!;
+        assertEquals(
+            null,
+            nonActuationItem.shadowRoot.querySelector('#autoBrowseButton'));
+
+        nonActuationItem.controlsDisabled = true;
+        await microtasksFinished();
+        const disabledAutoBrowseButton =
+            nonActuationItem.shadowRoot.querySelector<CrButtonElement>(
+                '#autoBrowseButton');
+        assertTrue(isVisible(disabledAutoBrowseButton));
+        assertTrue(disabledAutoBrowseButton!.disabled);
+
+        nonActuationItem.controlsDisabled = false;
+        await microtasksFinished();
+        assertEquals(
+            null,
+            nonActuationItem.shadowRoot.querySelector('#autoBrowseButton'));
       });
 
   test(
@@ -3135,7 +3333,7 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         const event: CrA11yAnnouncerMessagesSentEvent = await announced;
         assertTrue(event.detail.messages.includes('Showing sample to-dos'));
         await microtasksFinished();
-        assertEquals(module.$.seeMoreLink, module.shadowRoot.activeElement);
+        assertEquals(module.$.sampleBackLink, module.shadowRoot.activeElement);
 
         // Reconnecting resets sample mode back to the empty state.
         module.remove();
@@ -3169,19 +3367,53 @@ suite('NewTabPageModulesLaunchpadWidgetTest', () => {
         assertFalse(isVisible(module.$.taskList));
 
         // Exiting sample mode before `updateComplete` settles does not focus
-        // `#seeMoreLink`.
+        // `#sampleBackLink`.
         module.$.showSampleTodosButton.click();
         module.$.refreshButton.click();
         await handler.whenCalled('generateTasks');
         await pushMetadata({isGenerating: false});
-        assertNotEquals(module.$.seeMoreLink, module.shadowRoot.activeElement);
+        assertNotEquals(
+            module.$.sampleBackLink, module.shadowRoot.activeElement);
 
         // Disconnecting before `updateComplete` settles does not focus
-        // `#seeMoreLink`.
+        // `#sampleBackLink`.
         module.$.showSampleTodosButton.click();
         module.remove();
         await microtasksFinished();
-        assertNotEquals(module.$.seeMoreLink, module.shadowRoot.activeElement);
+        assertNotEquals(
+            module.$.sampleBackLink, module.shadowRoot.activeElement);
+
+        // Refreshing before `onSampleBackClick_()` `updateComplete` settles
+        // does not steal focus onto `#showSampleTodosButton`.
+        const backModule = await createLaunchpadWidget();
+        await pushMetadata({
+          hasError: false,
+          lastGenerationTime: {internalValue: BigInt(1)},
+        });
+        backModule.$.showSampleTodosButton.click();
+        await microtasksFinished();
+        const backRefreshGen = new PromiseResolver<{success: boolean}>();
+        handler.setResultFor('generateTasks', backRefreshGen.promise);
+        backModule.$.sampleBackLink.click();
+        backModule.$.refreshButton.focus();
+        backModule.$.refreshButton.click();
+        await handler.whenCalled('generateTasks');
+        assertNotEquals(
+            backModule.$.showSampleTodosButton,
+            backModule.shadowRoot.activeElement);
+        backRefreshGen.resolve({success: true});
+        await microtasksFinished();
+
+        // Disconnecting before `onSampleBackClick_()` `updateComplete` settles
+        // does not focus `#showSampleTodosButton`.
+        backModule.$.showSampleTodosButton.click();
+        await microtasksFinished();
+        backModule.$.sampleBackLink.click();
+        backModule.remove();
+        await microtasksFinished();
+        assertNotEquals(
+            backModule.$.showSampleTodosButton,
+            backModule.shadowRoot.activeElement);
       });
 
   test(
