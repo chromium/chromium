@@ -161,6 +161,93 @@ if (true) {
 """,
         )
 
+    def test_symbol_hoisting_across_sibling_branches(self):
+        root = SymbolScopeNode()
+        root.register_code_symbols(
+            [
+                SymbolNode("v_hoist", "int ${v_hoist} = 1;"),
+                SymbolNode("v_unhoisted", "int ${v_unhoisted} = 2;"),
+                SymbolNode(
+                    "v_nested_unlikely", "int ${v_nested_unlikely} = 3;"
+                ),
+                SymbolNode("v_mixed_nested", "int ${v_mixed_nested} = 4;"),
+            ]
+        )
+        root.extend(
+            [
+                CxxUnlikelyIfNode(
+                    cond=TextNode("a"),
+                    attribute=None,
+                    body=[
+                        TextNode("${v_hoist};"),
+                        TextNode("${v_unhoisted};"),
+                    ],
+                ),
+                CxxLikelyIfNode(
+                    cond=TextNode("b"),
+                    attribute=None,
+                    body=[
+                        TextNode("${v_hoist};"),
+                        TextNode("${v_unhoisted};"),
+                        CxxUnlikelyIfNode(
+                            cond=TextNode("b1"),
+                            attribute=None,
+                            body=[
+                                TextNode("${v_nested_unlikely};"),
+                                TextNode("${v_mixed_nested};"),
+                            ],
+                        ),
+                        CxxLikelyIfNode(
+                            cond=TextNode("b2"),
+                            attribute=None,
+                            body=[TextNode("${v_mixed_nested};")],
+                        ),
+                    ],
+                ),
+                CxxLikelyIfNode(
+                    cond=TextNode("c"),
+                    attribute=None,
+                    body=[
+                        TextNode("${v_hoist};"),
+                        TextNode("${v_nested_unlikely};"),
+                        TextNode("${v_mixed_nested};"),
+                    ],
+                ),
+            ]
+        )
+        self.assertRenderResult(
+            root,
+            """\
+if (a) {
+  int v_hoist = 1;
+  v_hoist;
+  int v_unhoisted = 2;
+  v_unhoisted;
+}
+int v_hoist = 1;
+int v_mixed_nested = 4;
+if (b) {
+  v_hoist;
+  int v_unhoisted = 2;
+  v_unhoisted;
+  if (b1) {
+    int v_nested_unlikely = 3;
+    v_nested_unlikely;
+    v_mixed_nested;
+  }
+  if (b2) {
+    v_mixed_nested;
+  }
+}
+if (c) {
+  v_hoist;
+  int v_nested_unlikely = 3;
+  v_nested_unlikely;
+  v_mixed_nested;
+}\
+""",
+        )
+
     def test_function_definition_minimum(self):
         root = CxxFuncDefNode(
             name="blink::bindings::func", arg_decls=[], return_type="void"

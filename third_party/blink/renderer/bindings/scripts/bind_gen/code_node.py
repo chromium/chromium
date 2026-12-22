@@ -746,6 +746,13 @@ class SequenceNode(ListNode):
         self._to_be_removed.append(node)
 
 
+def _chain_likeliness(scope_chain, start_index):
+    # Returns the likeliness of reaching the end of |scope_chain| starting from
+    # |start_index|. Each scope's likeliness is relative to its parent, so a
+    # nested chain is only as likely as its least likely scope.
+    return min(scope.likeliness for scope in scope_chain[start_index:])
+
+
 class SymbolScopeNode(SequenceNode):
     """
     Represents a scope of generated code.
@@ -785,87 +792,98 @@ class SymbolScopeNode(SequenceNode):
         if self.current_render_state.undefined_code_symbols:
             renderer.invalidate_rendering_result()
 
-    def _insert_symbol_definition(self, symbol_node, last_render_state):
-        DIRECT_USES = "u"
-        DIRECT_CHILD_SCOPES = "s"
-        ANALYSIS_RESULT_KEYS = (
-            # Number of direct uses in this scope
-            DIRECT_USES,
-            # Number of direct child scopes
-            DIRECT_CHILD_SCOPES,
-            # Number of direct child scopes per likeliness
-            Likeliness.ALWAYS,
-            Likeliness.LIKELY,
-            Likeliness.UNLIKELY,
-        )
-
-        def analyze_symbol_usage(render_state):
-            counts = dict.fromkeys(ANALYSIS_RESULT_KEYS, 0)
-
-            scope_chains = render_state.symbol_to_scope_chains.get(symbol_node)
-            if not scope_chains:
-                return counts
-
-            self_index = next(iter(scope_chains)).index(self)
-            scope_chains = map(
-                lambda scope_chain: scope_chain[self_index + 1 :], scope_chains
-            )
-            scope_to_likeliness = {}
-            for scope_chain in scope_chains:
-                if not scope_chain:
-                    counts[DIRECT_USES] += 1
-                else:
-                    likeliness = min(
-                        map(lambda scope: scope.likeliness, scope_chain)
-                    )
-                    scope = scope_chain[0]
-                    scope_to_likeliness[scope] = max(
-                        likeliness, scope_to_likeliness.get(scope, likeliness)
-                    )
-            for likeliness in scope_to_likeliness.values():
-                counts[DIRECT_CHILD_SCOPES] += 1
-                counts[likeliness] += 1
-            return counts
-
-        def likeliness_at(render_state):
-            counts = analyze_symbol_usage(render_state)
-            if counts[DIRECT_USES] >= 1:
-                return Likeliness.ALWAYS
-            for likeliness in (
-                Likeliness.ALWAYS,
-                Likeliness.LIKELY,
-                Likeliness.UNLIKELY,
-            ):
-                if counts[likeliness] > 0:
-                    return likeliness
+    def _likeliness_at(self, symbol_node, render_state):
+        # Returns the highest likeliness with which |symbol_node| was used
+        # inside the node owning |render_state|, relative to |self|.
+        scope_chains = render_state.symbol_to_scope_chains.get(symbol_node)
+        if not scope_chains:
             return Likeliness.NEVER
 
-        def insert_before_threshold(sequence_node, threshold):
-            for index, node in enumerate(sequence_node):
-                if isinstance(node, SequenceNode) and not isinstance(
-                    node, SymbolScopeNode
-                ):
-                    did_insert = insert_before_threshold(node, threshold)
-                    if did_insert:
-                        return True
-                elif likeliness_at(node.last_render_state) >= threshold:
-                    sequence_node.insert(
-                        index, symbol_node.create_definition_node()
-                    )
-                    return True
-            return False
+        # Every chain recorded under |self| shares the same prefix up to |self|.
+        self_index = next(iter(scope_chains)).index(self)
+        max_likeliness = Likeliness.NEVER
+        for scope_chain in scope_chains:
+            # A chain ending at |self| is a direct use in this scope.
+            if len(scope_chain) == self_index + 1:
+                return Likeliness.ALWAYS
+            chain_likeliness = _chain_likeliness(scope_chain, self_index + 1)
+            if chain_likeliness > max_likeliness:
+                max_likeliness = chain_likeliness
+                if max_likeliness == Likeliness.ALWAYS:
+                    return Likeliness.ALWAYS
+        return max_likeliness
 
-        counts = analyze_symbol_usage(last_render_state)
-        if counts[DIRECT_USES] >= 1:
-            did_insert = insert_before_threshold(self, Likeliness.UNLIKELY)
+    def _insert_before_threshold(self, sequence_node, symbol_node, threshold):
+        # Inserts |symbol_node|'s definition immediately before the first node
+        # in |sequence_node| whose usage likeliness reaches |threshold|.
+        for index, node in enumerate(sequence_node):
+            # Recurse into non-scope SequenceNodes because they share |self|'s
+            # scope, but stop at nested SymbolScopeNodes so the definition stays
+            # in |self|.
+            if isinstance(node, SequenceNode) and not isinstance(
+                node, SymbolScopeNode
+            ):
+                if self._insert_before_threshold(node, symbol_node, threshold):
+                    return True
+            elif (
+                self._likeliness_at(symbol_node, node.last_render_state)
+                >= threshold
+            ):
+                sequence_node.insert(
+                    index, symbol_node.create_definition_node()
+                )
+                return True
+        return False
+
+    def _insert_symbol_definition(self, symbol_node, last_render_state):
+        scope_chains = last_render_state.symbol_to_scope_chains.get(symbol_node)
+        if not scope_chains:
+            return
+
+        # Decide whether to define |symbol_node| in |self| or defer to
+        # descendant scopes:
+        #   - Direct use in |self|: insert before the first use with likeliness
+        #     >= UNLIKELY so earlier branches can reuse it too.
+        #   - Used with likeliness >= LIKELY in at least two distinct direct
+        #     child scopes: hoist before the first such use (>= LIKELY); earlier
+        #     UNLIKELY branches define it locally if needed.
+        #   - Otherwise (at most one likely direct child scope): leave it to
+        #     descendant SymbolScopeNodes.
+        # Every chain recorded under |self| shares the same prefix up to |self|.
+        self_index = next(iter(scope_chains)).index(self)
+        # Count distinct direct child scopes with likeliness >= LIKELY up to 2
+        # without allocating a set.
+        first_likely_scope = None
+        has_multiple_likely_scopes = False
+        for scope_chain in scope_chains:
+            if len(scope_chain) == self_index + 1:
+                # Direct use takes precedence over hoisting, so insert and
+                # return immediately.
+                did_insert = self._insert_before_threshold(
+                    self, symbol_node, Likeliness.UNLIKELY
+                )
+                assert did_insert
+                return
+            # Keep scanning even after |has_multiple_likely_scopes| is True in
+            # case a later chain is a direct use, which lowers the threshold to
+            # UNLIKELY.
+            if not has_multiple_likely_scopes:
+                child_scope = scope_chain[self_index + 1]
+                if (
+                    child_scope is not first_likely_scope
+                    and _chain_likeliness(scope_chain, self_index + 1)
+                    >= Likeliness.LIKELY
+                ):
+                    if first_likely_scope is None:
+                        first_likely_scope = child_scope
+                    else:
+                        has_multiple_likely_scopes = True
+
+        if has_multiple_likely_scopes:
+            did_insert = self._insert_before_threshold(
+                self, symbol_node, Likeliness.LIKELY
+            )
             assert did_insert
-        elif counts[DIRECT_CHILD_SCOPES] == 1:
-            pass  # Let the child SymbolScopeNode do the work.
-        elif counts[Likeliness.ALWAYS] + counts[Likeliness.LIKELY] >= 2:
-            did_insert = insert_before_threshold(self, Likeliness.LIKELY)
-            assert did_insert
-        else:
-            pass  # Let descendant SymbolScopeNodes do the work.
 
     def is_code_symbol_registered(self, symbol_node):
         """
