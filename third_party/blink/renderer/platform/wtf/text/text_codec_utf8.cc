@@ -52,7 +52,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/string_buffer.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_impl.h"
 #include "third_party/blink/renderer/platform/wtf/text/text_codec_ascii_fast_path.h"
-#include "third_party/simdutf/simdutf.h"
+#include "third_party/simdutf/src/simdutf.h"
 
 namespace blink {
 

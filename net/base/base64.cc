@@ -16,7 +16,7 @@
 #include "base/feature_list.h"
 #include "base/strings/string_util.h"
 #include "net/base/features.h"
-#include "third_party/simdutf/simdutf.h"
+#include "third_party/simdutf/src/simdutf.h"
 
 namespace net {
 

@@ -17,7 +17,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "net/base/features.h"
 #include "testing/gtest/include/gtest/gtest.h"
-#include "third_party/simdutf/simdutf.h"
+#include "third_party/simdutf/src/simdutf.h"
 
 namespace net {
 

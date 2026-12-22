@@ -4,12 +4,22 @@
 
 import("//build/config/avx512.gni")
 
+# V8 includes "simdutf.h" directly.
+config("simdutf_include") {
+  include_dirs = [ "src" ]
+}
+
 source_set("header") {
-  sources = [ "simdutf.h" ]
+  sources = [
+    # Forwarding header for PDFium; see the TODO in it.
+    "simdutf.h",
+    "src/simdutf.h",
+  ]
+  public_configs = [ ":simdutf_include" ]
 }
 
 source_set("simdutf") {
-  sources = [ "simdutf.cpp" ]
+  sources = [ "src/simdutf.cpp" ]
   public_deps = [ ":header" ]
   cflags_cc = [
     "-Wno-unused-const-variable",

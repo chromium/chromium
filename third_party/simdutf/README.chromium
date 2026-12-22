@@ -26,4 +26,4 @@ a memory-safe alternative should be used.
 
 Note: This is using the single header version of the library. To update it,
 download the single-header file from their released page, and replace the
-files in this directory.
+files in src/.

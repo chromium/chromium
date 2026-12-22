@@ -6,6 +6,12 @@ import("//build/config/linux/pkg_config.gni")
 import("//build/shim_headers.gni")
 
 shim_headers("header") {
+  root_path = "src"
+  headers = [ "simdutf.h" ]
+}
+
+# The forwarding header at the old path, for PDFium.
+shim_headers("forwarding_header") {
   root_path = "."
   headers = [ "simdutf.h" ]
 }
@@ -16,5 +22,8 @@ pkg_config("system_simdutf") {
 
 source_set("simdutf") {
   public_configs = [ ":system_simdutf" ]
-  public_deps = [ ":header" ]
+  public_deps = [
+    ":forwarding_header",
+    ":header",
+  ]
 }
