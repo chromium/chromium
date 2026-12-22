@@ -1067,7 +1067,10 @@ TEST_F(CaptionBubbleTest, NonClientHitTest) {
   views::BubbleFrameView* frame_view = bubble_->GetBubbleFrameView();
   ASSERT_TRUE(frame_view);
   EXPECT_EQ(views::BubbleBorder::FLOAT, frame_view->GetArrow());
-  EXPECT_EQ(gfx::RoundedCornersF(kCornerRadiusDip),
+  EXPECT_EQ(kCornerRadiusDip, bubble_->corner_radius());
+  const int expected_corner_radius =
+      views::Widget::IsWindowCompositingSupported() ? kCornerRadiusDip : 0;
+  EXPECT_EQ(gfx::RoundedCornersF(expected_corner_radius),
             frame_view->GetRoundedCorners());
 
   gfx::Point label_point =
