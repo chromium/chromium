@@ -2660,6 +2660,14 @@
     "expiry_milestone": 165
   },
   {
+    "name": "cross-device-tabs-in-app-menu-naming",
+    "owners": [
+      "ankushkush@google.com",
+      "chrome-sync-dev@google.com"
+    ],
+    "expiry_milestone": 170
+  },
+  {
     "name": "cross-device-task-handoff",
     "owners": [ "zheliooo@google.com", "clank-large-form-factors@google.com" ],
     "expiry_milestone": 165

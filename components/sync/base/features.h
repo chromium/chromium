@@ -186,6 +186,28 @@ BASE_DECLARE_FEATURE(kDeviceTabVisibilitySettings);
 // tabs from the user's other devices, and removes them from the History
 // submenu.
 BASE_DECLARE_FEATURE(kCrossDeviceTabsInAppMenu);
+
+// Customizes the top-level label and icon of the desktop app menu's
+// cross-device tabs entry when exactly one remote device is visible.
+BASE_DECLARE_FEATURE(kCrossDeviceTabsInAppMenuNaming);
+
+// Label variant for `kCrossDeviceTabsInAppMenuNaming`.
+enum class CrossDeviceTabsInAppMenuNamingVariant {
+  kFormFactor,
+  kDeviceModel,
+};
+
+inline constexpr base::FeatureParam<CrossDeviceTabsInAppMenuNamingVariant>::
+    Option kCrossDeviceTabsInAppMenuNamingVariantOptions[] = {
+        {CrossDeviceTabsInAppMenuNamingVariant::kFormFactor, "form_factor"},
+        {CrossDeviceTabsInAppMenuNamingVariant::kDeviceModel, "device_model"},
+};
+
+inline constexpr base::FeatureParam<CrossDeviceTabsInAppMenuNamingVariant>
+    kCrossDeviceTabsInAppMenuNamingVariant{
+        &kCrossDeviceTabsInAppMenuNaming, "variant",
+        CrossDeviceTabsInAppMenuNamingVariant::kFormFactor,
+        &kCrossDeviceTabsInAppMenuNamingVariantOptions};
 #endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 // If enabled, tracks metrics about the user's storage of data on other devices.

@@ -7809,6 +7809,7 @@ from previous Chrome versions.
       label="ImprovedCookieControlsForThirdPartyCookieBlocking:disabled"/>
   <int value="-2122048316"
       label="DisplayPersistenceToggleInPermissionPrompts:enabled"/>
+  <int value="-2122041066" label="CrossDeviceTabsInAppMenuNaming:enabled"/>
   <int value="-2122006577" label="Sparky:enabled"/>
   <int value="-2121736203" label="OmniboxFuseboxUserEdTabPickerHeader:enabled"/>
   <int value="-2121708425"
@@ -8963,6 +8964,7 @@ from previous Chrome versions.
   <int value="-1804411756" label="ClipboardSuggestionContentHidden:enabled"/>
   <int value="-1804027916"
       label="PrivateNetworkAccessForWorkersWarningOnly:disabled"/>
+  <int value="-1803783560" label="CrossDeviceTabsInAppMenuNaming:disabled"/>
   <int value="-1802905985" label="OmniboxExpandedStateSuggestIcons:enabled"/>
   <int value="-1802559277" label="RunTasksByBatches:disabled"/>
   <int value="-1802502753" label="enable-manual-password-generation:enabled"/>

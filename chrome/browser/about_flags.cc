@@ -4022,6 +4022,19 @@ constexpr char kTabsFromOtherDevicesEnhancementFeatures[] =
     "TabsFromOtherDevicesSidePanel";
 
 #if !BUILDFLAG(IS_ANDROID)
+constexpr FeatureEntry::FeatureParam
+    kCrossDeviceTabsInAppMenuNamingFormFactorParams[] = {
+        {"variant", "form_factor"}};
+constexpr FeatureEntry::FeatureParam
+    kCrossDeviceTabsInAppMenuNamingDeviceModelParams[] = {
+        {"variant", "device_model"}};
+constexpr FeatureEntry::FeatureVariation
+    kCrossDeviceTabsInAppMenuNamingVariations[] = {
+        {"Form factor", kCrossDeviceTabsInAppMenuNamingFormFactorParams,
+         nullptr},
+        {"Device model", kCrossDeviceTabsInAppMenuNamingDeviceModelParams,
+         nullptr}};
+
 constexpr char kAgentsFeaturesWithoutPermissionElement[] =
     "Agents,ApiAgent,ChromeDriverExtensionApi,FeaturedAgentExtensionSearch";
 #endif  // !BUILDFLAG(IS_ANDROID)
@@ -13953,6 +13966,15 @@ const FeatureEntry kFeatureEntries[] = {
          autofill::features::
              kAutofillEnableRemoveBillingAddressEditFromPaymentsSettings)},
 #endif  // BUILDFLAG(IS_ANDROID)
+
+#if !BUILDFLAG(IS_ANDROID)
+    {"cross-device-tabs-in-app-menu-naming",
+     flag_descriptions::kCrossDeviceTabsInAppMenuNamingName,
+     flag_descriptions::kCrossDeviceTabsInAppMenuNamingDescription, kOsDesktop,
+     FEATURE_WITH_PARAMS_VALUE_TYPE(syncer::kCrossDeviceTabsInAppMenuNaming,
+                                    kCrossDeviceTabsInAppMenuNamingVariations,
+                                    "CrossDeviceTabsInAppMenuNaming")},
+#endif  // !BUILDFLAG(IS_ANDROID)
 
     // Add new entries above this line.
     // NOTE: Adding a new flag requires adding a corresponding entry to enum

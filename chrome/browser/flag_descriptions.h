@@ -6866,6 +6866,13 @@ inline constexpr char
         "Enables the sign-in promo for the Google Drive option in the "
         "Composebox context menu.";
 
+inline constexpr char kCrossDeviceTabsInAppMenuNamingName[] =
+    "Cross-device tabs in app menu naming";
+inline constexpr char kCrossDeviceTabsInAppMenuNamingDescription[] =
+    "Customizes the label and icon of the desktop app menu's cross-device tabs "
+    "entry when exactly one other device is visible. Requires "
+    "#tabs-from-other-devices-enhancement to also be enabled.";
+
 inline constexpr char kEnableHeadlessLiveCaptionName[] =
     "Headless Live Captions";
 inline constexpr char kEnableHeadlessLiveCaptionDescription[] =
