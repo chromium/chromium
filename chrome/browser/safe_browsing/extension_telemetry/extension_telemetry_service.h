@@ -13,6 +13,7 @@
 #include "base/files/file_path.h"
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/threading/sequence_bound.h"
 #include "base/time/time.h"
@@ -28,6 +29,10 @@ struct AutocompleteMatch;
 
 class Profile;
 class PrefService;
+
+namespace base {
+class SequencedTaskRunner;
+}  // namespace base
 
 namespace content {
 class BrowserContext;
@@ -177,7 +182,7 @@ class ExtensionTelemetryService : public KeyedService {
       extensions::ExtensionId,
       std::unique_ptr<ExtensionTelemetryReportRequest_ExtensionInfo>>;
 
-  // Called when the pref that affects ESB telemetry reporting is changed.
+  // Called when a pref that affects ESB telemetry reporting is changed.
   void OnESBPrefChanged();
 
   // Called when the policy that affects enterprise telemetry reporting is
@@ -385,6 +390,10 @@ class ExtensionTelemetryService : public KeyedService {
   base::RepeatingTimer timer_;
   base::TimeDelta current_reporting_interval_;
 
+  // Shared task runner for `persister_` so ClearPersistedFiles() on disable
+  // and PersisterInit() on re-enable stay strictly serialized.
+  scoped_refptr<base::SequencedTaskRunner> persister_task_runner_;
+
   // The persister object is bound to the threadpool. This prevents the
   // the read/write operations the `persister_` runs from blocking
   // the UI thread. It also allows the `persister_` object to be
@@ -403,7 +412,7 @@ class ExtensionTelemetryService : public KeyedService {
   // Unowned object used for getting preference settings.
   raw_ptr<PrefService> pref_service_;
 
-  // Observes changes to kSafeBrowsingEnhanced.
+  // Observes changes to kSafeBrowsingEnhanced and kSafeBrowsingEnabled.
   PrefChangeRegistrar pref_change_registrar_;
 
   // Specifies the number of times(N) the telemetry service checks if a
@@ -458,6 +467,10 @@ class ExtensionTelemetryService : public KeyedService {
   // other callbacks bound to `weak_factory_`.
   base::WeakPtrFactory<ExtensionTelemetryService>
       offstore_file_data_collection_weak_factory_{this};
+  // Invalidated when ESB reporting is disabled or during shutdown so that
+  // in-flight ESB callbacks are dropped without affecting enterprise policy
+  // observation bound to `weak_factory_`.
+  base::WeakPtrFactory<ExtensionTelemetryService> esb_weak_factory_{this};
   base::WeakPtrFactory<ExtensionTelemetryService> weak_factory_{this};
 };
 

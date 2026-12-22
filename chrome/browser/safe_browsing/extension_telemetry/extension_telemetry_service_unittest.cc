@@ -14,6 +14,8 @@
 #include "base/json/values_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/strings/strcat.h"
+#include "base/strings/string_number_conversions.h"
+#include "base/task/execution_fence.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -67,6 +69,7 @@
 #include "extensions/common/extension_features.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/switches.h"
+#include "net/http/http_status_code.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -144,6 +147,7 @@ class ExtensionTelemetryServiceTest : public ::testing::Test {
   void UnregisterExtensionWithExtensionService(const ExtensionId& extension_id);
   void PrimeTelemetryServiceWithSignal();
   void SetDefaultSearchProvider(const std::string& url);
+  base::FilePath PersistReportsAndStartPendingUpload(int count);
 
   bool IsTelemetryServiceEnabled() {
     return IsTelemetryServiceEnabledForESB() ||
@@ -168,9 +172,11 @@ class ExtensionTelemetryServiceTest : public ::testing::Test {
     return telemetry_service_->extension_store_.empty();
   }
 
-  bool IsObservingEsbPref() {
+  bool IsObservingAnyEsbPref() {
     return telemetry_service_->pref_change_registrar_.IsObserved(
-        prefs::kSafeBrowsingEnhanced);
+               prefs::kSafeBrowsingEnhanced) ||
+           telemetry_service_->pref_change_registrar_.IsObserved(
+               prefs::kSafeBrowsingEnabled);
   }
 
   bool IsEnterpriseExtensionStoreEmpty() {
@@ -215,6 +221,8 @@ class ExtensionTelemetryServiceTest : public ::testing::Test {
   void TriggerOffstoreFileDataCollection() {
     telemetry_service_->StartOffstoreFileDataCollection();
   }
+
+  void CreateAndUploadReport() { telemetry_service_->CreateAndUploadReport(); }
 
   void SetEnterpriseReportingConfig(
       bool enabled,
@@ -410,6 +418,31 @@ void ExtensionTelemetryServiceTest::SetDefaultSearchProvider(
   turl_service->SetUserSelectedDefaultSearchProvider(template_url);
 }
 
+base::FilePath
+ExtensionTelemetryServiceTest::PersistReportsAndStartPendingUpload(int count) {
+  // Let PersisterInit() run on the thread pool.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  base::TimeDelta interval = telemetry_service_->current_reporting_interval();
+  prefs()->SetTime(prefs::kExtensionTelemetryLastUploadTime, base::Time::Now());
+
+  // Persist `count` reports to disk via failed uploads.
+  test_url_loader_factory_.AddResponse(
+      ExtensionTelemetryUploader::GetUploadURLForTest(), "Dummy",
+      net::HTTP_BAD_REQUEST);
+  base::FilePath persisted_dir = profile_.GetPath().AppendASCII("CRXTelemetry");
+  for (int i = 0; i < count; ++i) {
+    task_environment_.FastForwardBy(interval);
+    EXPECT_TRUE(base::PathExists(persisted_dir.AppendASCII(
+        base::StrCat({"CRXTelemetry_", base::NumberToString(i)}))));
+  }
+
+  // Start the next upload and keep it pending.
+  test_url_loader_factory_.ClearResponses();
+  task_environment_.FastForwardBy(interval);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 1);
+  return persisted_dir;
+}
+
 TEST_F(ExtensionTelemetryServiceTest, CheckEnableConditionsForESB) {
   // Test fixture enables ESB and creates telemetry service.
   // Verify that service is enabled for ESB users.
@@ -426,6 +459,32 @@ TEST_F(ExtensionTelemetryServiceTest, CheckEnableConditionsForESB) {
 
   // Re-enable ESB. Verify that ESB reporting is enabled.
   prefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
+  EXPECT_TRUE(IsTelemetryServiceEnabledForESB());
+}
+
+TEST_F(ExtensionTelemetryServiceTest,
+       DisablesESBWhenSafeBrowsingEnabledPrefChanges) {
+  ASSERT_TRUE(IsTelemetryServiceEnabledForESB());
+  base::TimeDelta interval = telemetry_service_->current_reporting_interval();
+  prefs()->SetTime(prefs::kExtensionTelemetryLastUploadTime, base::Time::Now());
+  test_url_loader_factory_.AddResponse(
+      ExtensionTelemetryUploader::GetUploadURLForTest(), "Dummy", net::HTTP_OK);
+
+  // Disable Safe Browsing without toggling kSafeBrowsingEnhanced (for example,
+  // when kSafeBrowsingEnabled is synced from another device). This makes
+  // IsEnhancedProtectionEnabled() false.
+  prefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
+  ASSERT_FALSE(IsEnhancedProtectionEnabled(*prefs()));
+  EXPECT_FALSE(IsTelemetryServiceEnabledForESB());
+
+  // Advancing past the reporting interval must not attempt an ESB upload.
+  task_environment_.FastForwardBy(interval);
+  EXPECT_FALSE(IsTelemetryServiceEnabledForESB());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 0u);
+
+  // Re-enabling kSafeBrowsingEnabled while kSafeBrowsingEnhanced is true
+  // re-enables ESB telemetry reporting.
+  prefs()->SetBoolean(prefs::kSafeBrowsingEnabled, true);
   EXPECT_TRUE(IsTelemetryServiceEnabledForESB());
 }
 
@@ -2000,11 +2059,15 @@ TEST_F(ExtensionTelemetryServiceIsolatedModeTest, IsNeverEnabledForESB) {
   // Mode profile inherits.
   ASSERT_TRUE(IsEnhancedProtectionEnabled(*isolated_profile_->GetPrefs()));
   EXPECT_FALSE(IsTelemetryServiceEnabledForESB());
-  EXPECT_FALSE(IsObservingEsbPref());
+  EXPECT_FALSE(IsObservingAnyEsbPref());
 
-  // Toggling the ESB pref does not enable ESB reporting.
+  // Toggling either Safe Browsing pref does not enable ESB reporting.
   prefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, false);
   prefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
+  EXPECT_FALSE(IsTelemetryServiceEnabledForESB());
+
+  prefs()->SetBoolean(prefs::kSafeBrowsingEnabled, false);
+  prefs()->SetBoolean(prefs::kSafeBrowsingEnabled, true);
   EXPECT_FALSE(IsTelemetryServiceEnabledForESB());
 
   // Explicitly enabling ESB reporting has no effect either.
@@ -2200,6 +2263,134 @@ TEST_F(ExtensionTelemetryServiceIsolatedModeTest,
   EXPECT_FALSE(
       activity_log->IsTelemetryLoggingActiveForContext(isolated_profile_));
   EXPECT_TRUE(activity_log->IsTelemetryLoggingActiveForContext(&profile_));
+}
+
+TEST_F(ExtensionTelemetryServiceTest,
+       DoesNotUploadPersistedReportAfterESBDisabled) {
+  const std::string upload_url =
+      ExtensionTelemetryUploader::GetUploadURLForTest();
+  base::FilePath persisted_dir =
+      PersistReportsAndStartPendingUpload(/*count=*/1);
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    // Completing the upload on the UI thread queues Persister::ReadReport on
+    // the thread pool without running it yet.
+    ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+        upload_url, "Dummy", net::HTTP_OK));
+    ASSERT_TRUE(base::PathExists(persisted_dir.AppendASCII("CRXTelemetry_0")));
+
+    // Disable ESB before ReadReport finishes and delivers
+    // UploadPersistedFile().
+    prefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, false);
+    ASSERT_FALSE(IsEnhancedProtectionEnabled(*prefs()));
+  }
+
+  // Flush the thread pool (ReadReport -> dropped UploadPersistedFile, then
+  // ClearPersistedFiles). The persisted report must not be uploaded.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_FALSE(IsTelemetryServiceEnabledForESB());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 2u);
+  EXPECT_FALSE(base::PathExists(persisted_dir));
+}
+
+TEST_F(ExtensionTelemetryServiceTest,
+       DoesNotUploadStalePersistedReportAfterESBDisabledAndReenabled) {
+  // Persist two reports to disk so one remains on disk even after ReadReport()
+  // pops the latest file.
+  const std::string upload_url =
+      ExtensionTelemetryUploader::GetUploadURLForTest();
+  base::FilePath persisted_dir =
+      PersistReportsAndStartPendingUpload(/*count=*/2);
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    // Completing the upload on the UI thread queues Persister::ReadReport on
+    // the thread pool without running it yet.
+    ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+        upload_url, "Dummy", net::HTTP_OK));
+    ASSERT_TRUE(base::PathExists(persisted_dir.AppendASCII("CRXTelemetry_1")));
+
+    // Rapidly disable and re-enable ESB before ReadReport finishes. Disabling
+    // must invalidate the in-flight UploadPersistedFile() callback, and the
+    // shared persister task runner must serialize ClearPersistedFiles() before
+    // the re-enabled persister's PersisterInit().
+    prefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, false);
+    ASSERT_FALSE(IsTelemetryServiceEnabledForESB());
+    prefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, true);
+    ASSERT_TRUE(IsTelemetryServiceEnabledForESB());
+  }
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_TRUE(IsTelemetryServiceEnabledForESB());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 3u);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+  EXPECT_TRUE(base::DirectoryExists(persisted_dir));
+  EXPECT_TRUE(base::IsDirectoryEmpty(persisted_dir));
+}
+
+TEST_F(ExtensionTelemetryServiceTest, CancelsInFlightUploadWhenESBDisabled) {
+  task_environment_.FastForwardBy(base::TimeDelta());
+  base::TimeDelta interval = telemetry_service_->current_reporting_interval();
+  base::Time initial_upload_time = base::Time::Now();
+  prefs()->SetTime(prefs::kExtensionTelemetryLastUploadTime,
+                   initial_upload_time);
+
+  // Trigger an ESB upload and keep it pending in flight.
+  task_environment_.FastForwardBy(interval);
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  ASSERT_EQ(test_url_loader_factory_.total_requests(), 1u);
+
+  // Disabling ESB cancels the in-flight upload immediately without updating
+  // last upload time or persisting the cancelled report.
+  prefs()->SetBoolean(prefs::kSafeBrowsingEnhanced, false);
+  EXPECT_FALSE(IsTelemetryServiceEnabledForESB());
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+  EXPECT_FALSE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      ExtensionTelemetryUploader::GetUploadURLForTest(), "Dummy",
+      net::HTTP_OK));
+
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 1u);
+  EXPECT_EQ(prefs()->GetTime(prefs::kExtensionTelemetryLastUploadTime),
+            initial_upload_time);
+  EXPECT_FALSE(
+      base::PathExists(profile_.GetPath().AppendASCII("CRXTelemetry")));
+}
+
+TEST_F(ExtensionTelemetryServiceTest,
+       CancelsInFlightUploadAndPersistedReadOnShutdown) {
+  const std::string upload_url =
+      ExtensionTelemetryUploader::GetUploadURLForTest();
+  base::FilePath persisted_dir =
+      PersistReportsAndStartPendingUpload(/*count=*/1);
+
+  {
+    base::ScopedThreadPoolExecutionFence fence;
+    // Completing the upload queues Persister::ReadReport on the thread pool
+    // without running it yet.
+    ASSERT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+        upload_url, "Dummy", net::HTTP_OK));
+    ASSERT_TRUE(base::PathExists(persisted_dir.AppendASCII("CRXTelemetry_0")));
+
+    // Start another upload so both an upload and a persisted read are in flight
+    // when Shutdown() runs.
+    CreateAndUploadReport();
+    ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+    ASSERT_EQ(test_url_loader_factory_.total_requests(), 3u);
+
+    telemetry_service_->Shutdown();
+    EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+    EXPECT_FALSE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+        upload_url, "Dummy", net::HTTP_OK));
+  }
+
+  // Flush the thread pool so ReadReport completes; its UploadPersistedFile
+  // reply must be dropped without starting a new upload.
+  task_environment_.FastForwardBy(base::TimeDelta());
+  EXPECT_EQ(test_url_loader_factory_.total_requests(), 3u);
+  EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+  EXPECT_FALSE(base::PathExists(persisted_dir.AppendASCII("CRXTelemetry_0")));
 }
 
 }  // namespace safe_browsing

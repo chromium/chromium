@@ -13,11 +13,13 @@
 #include "base/command_line.h"
 #include "base/containers/flat_set.h"
 #include "base/files/file_util.h"
+#include "base/functional/bind.h"
 #include "base/i18n/time_formatting.h"
 #include "base/json/values_util.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/not_fatal_until.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_tokenizer.h"
 #include "base/strings/utf_string_conversions.h"
@@ -527,10 +529,11 @@ ExtensionTelemetryService::ExtensionTelemetryService(
   pref_change_registrar_.Init(pref_service_);
   // Register for SB preference change notifications. Off-The-Record profiles
   // never enter the ESB state (see `SetEnabledForESB()`), so they don't
-  // observe the ESB pref, which they inherit from the parent profile.
+  // observe the Safe Browsing prefs, which they inherit from the parent
+  // profile.
   if (!profile_->IsOffTheRecord()) {
-    pref_change_registrar_.Add(
-        prefs::kSafeBrowsingEnhanced,
+    pref_change_registrar_.AddMultiple(
+        {prefs::kSafeBrowsingEnhanced, prefs::kSafeBrowsingEnabled},
         base::BindRepeating(&ExtensionTelemetryService::OnESBPrefChanged,
                             base::Unretained(this)));
     // Set initial enable/disable state for ESB.
@@ -628,7 +631,7 @@ void ExtensionTelemetryService::SetEnabledForESB(bool enable) {
         base::BindOnce(CollectCommandLineExtensionInfo),
         base::BindOnce(
             &ExtensionTelemetryService::OnCommandLineExtensionsInfoCollected,
-            weak_factory_.GetWeakPtr()));
+            esb_weak_factory_.GetWeakPtr()));
 
     // Telemetry Configuration
     if (base::FeatureList::IsEnabled(kExtensionTelemetryConfiguration)) {
@@ -650,11 +653,13 @@ void ExtensionTelemetryService::SetEnabledForESB(bool enable) {
           std::min(checks_per_interval + 3, max_files_supported);
       // Instantiate persister which is used to read/write telemetry reports to
       // disk and start timer for sending periodic telemetry reports.
-      persister_ = base::SequenceBound<ExtensionTelemetryPersister>(
-          base::ThreadPool::CreateSequencedTaskRunner(
-              {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
-               base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN}),
-          max_reports_to_persist, profile_->GetPath());
+      if (!persister_task_runner_) {
+        persister_task_runner_ = base::ThreadPool::CreateSequencedTaskRunner(
+            {base::MayBlock(), base::TaskPriority::BEST_EFFORT,
+             base::TaskShutdownBehavior::CONTINUE_ON_SHUTDOWN});
+      }
+      persister_.emplace(persister_task_runner_, max_reports_to_persist,
+                         profile_->GetPath());
       persister_.AsyncCall(&ExtensionTelemetryPersister::PersisterInit);
       timer_.Start(FROM_HERE, current_reporting_interval_ / checks_per_interval,
                    this, &ExtensionTelemetryService::PersistOrUploadData);
@@ -664,11 +669,15 @@ void ExtensionTelemetryService::SetEnabledForESB(bool enable) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE,
         base::BindOnce(&ExtensionTelemetryService::StartUploadCheck,
-                       weak_factory_.GetWeakPtr()),
+                       esb_weak_factory_.GetWeakPtr()),
         kStartupUploadCheckDelaySeconds);
   } else {
     // Stop timer for periodic telemetry reports.
     timer_.Stop();
+    // Invalidate in-flight ESB callbacks and cancel any active upload.
+    esb_weak_factory_.InvalidateWeakPtrs();
+    active_uploader_.reset();
+    active_report_.reset();
     // Clear all data stored by the service.
     extension_store_.clear();
     // Destruct signal subscribers.
@@ -734,15 +743,19 @@ void ExtensionTelemetryService::Shutdown() {
   is_shutdown_ = true;
   if (esb_enabled_ && SignalDataPresent() && !persister_.is_null()) {
     // Saving data to disk.
-    active_report_ = CreateReport();
+    std::unique_ptr<ExtensionTelemetryReportRequest> shutdown_report =
+        CreateReport();
     std::string write_string;
-    active_report_->SerializeToString(&write_string);
+    shutdown_report->SerializeToString(&write_string);
     persister_.AsyncCall(&ExtensionTelemetryPersister::WriteReport)
         .WithArgs(std::move(write_string),
                   ExtensionTelemetryPersister::WriteReportTrigger::kAtShutdown);
 
     RecordWhenFileWasPersisted(/*persisted_at_write_interval=*/false);
   }
+  esb_weak_factory_.InvalidateWeakPtrs();
+  active_uploader_.reset();
+  active_report_.reset();
   timer_.Stop();
   enterprise_timer_.Stop();
   pref_change_registrar_.RemoveAll();
@@ -908,13 +921,15 @@ void ExtensionTelemetryService::OnUploadComplete(
       ProcessOffstoreExtensionVerdicts(response);
     }
   }
+  // Re-check state since ProcessOffstoreExtensionVerdicts() can synchronously
+  // trigger extension-controlled pref changes.
   if (esb_enabled_ && !persister_.is_null()) {
     // Upload saved report(s) if there are any.
     if (success) {
       // Bind the callback to our current thread.
       auto read_callback =
           base::BindOnce(&ExtensionTelemetryService::UploadPersistedFile,
-                         weak_factory_.GetWeakPtr());
+                         esb_weak_factory_.GetWeakPtr());
       persister_.AsyncCall(&ExtensionTelemetryPersister::ReadReport)
           .Then(std::move(read_callback));
     } else {
@@ -928,8 +943,8 @@ void ExtensionTelemetryService::OnUploadComplete(
       RecordWhenFileWasPersisted(/*persisted_at_write_interval=*/true);
     }
   }
-  active_report_.reset();
   active_uploader_.reset();
+  active_report_.reset();
 }
 
 void ExtensionTelemetryService::UploadPersistedFile(std::string report) {
@@ -945,7 +960,7 @@ void ExtensionTelemetryService::UploadPersistedFile(std::string report) {
       active_report_.reset();
       auto read_callback =
           base::BindOnce(&ExtensionTelemetryService::UploadPersistedFile,
-                         weak_factory_.GetWeakPtr());
+                         esb_weak_factory_.GetWeakPtr());
       persister_.AsyncCall(&ExtensionTelemetryPersister::ReadReport)
           .Then(std::move(read_callback));
     }
@@ -955,7 +970,7 @@ void ExtensionTelemetryService::UploadPersistedFile(std::string report) {
 void ExtensionTelemetryService::UploadReport(
     std::unique_ptr<std::string> report) {
   auto callback = base::BindOnce(&ExtensionTelemetryService::OnUploadComplete,
-                                 weak_factory_.GetWeakPtr());
+                                 esb_weak_factory_.GetWeakPtr());
   active_uploader_ = std::make_unique<ExtensionTelemetryUploader>(
       std::move(callback), url_loader_factory_, std::move(report),
       GetTokenFetcher());
@@ -1126,10 +1141,8 @@ ExtensionTelemetryService::CreateReportForEnterprise() {
 
 std::unique_ptr<SafeBrowsingTokenFetcher>
 ExtensionTelemetryService::GetTokenFetcher() {
-  // TODO(crbug.com/577280434): CHECK-exclusion: Convert to a CHECK once we are
-  // confident it won't be triggered.
-  DCHECK(!profile_->IsOffTheRecord() &&
-         IsEnhancedProtectionEnabled(*profile_->GetPrefs()));
+  CHECK(!profile_->IsOffTheRecord(), base::NotFatalUntil::M165);
+  CHECK(IsEnhancedProtectionEnabled(*pref_service_), base::NotFatalUntil::M165);
   signin::IdentityManager* identity_manager =
       IdentityManagerFactory::GetForProfile(profile_);
   if (identity_manager &&

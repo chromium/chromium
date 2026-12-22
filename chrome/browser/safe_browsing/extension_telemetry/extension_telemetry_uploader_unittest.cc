@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "base/memory/weak_ptr.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/types/optional_ref.h"
@@ -84,6 +85,50 @@ TEST_F(ExtensionTelemetryUploaderTest, FetchAccessTokenForReport) {
   // Expects token fetcher to be called.
   EXPECT_EQ(raw_token_fetcher->WasStartCalled(), true);
   raw_token_fetcher->RunAccessTokenCallback(access_token);
+}
+
+TEST_F(ExtensionTelemetryUploaderTest, CancelsDuringAccessTokenFetch) {
+  auto token_fetcher = std::make_unique<TestSafeBrowsingTokenFetcher>();
+  base::WeakPtr<TestSafeBrowsingTokenFetcher> weak_token_fetcher =
+      token_fetcher->AsWeakPtr();
+  bool callback_called = false;
+  network::TestURLLoaderFactory test_url_loader_factory;
+  test_url_loader_factory.SetInterceptor(
+      base::BindLambdaForTesting([](const network::ResourceRequest& request) {
+        ADD_FAILURE() << "Unexpected network request after cancellation";
+      }));
+  test_url_loader_factory.AddResponse(
+      ExtensionTelemetryUploader::GetUploadURLForTest(), upload_data_,
+      net::HTTP_OK);
+
+  auto sign_in_uploader = std::make_unique<ExtensionTelemetryUploader>(
+      base::BindLambdaForTesting(
+          [&](bool success, base::optional_ref<std::string> response_data) {
+            callback_called = true;
+          }),
+      test_url_loader_factory.GetSafeWeakWrapper(),
+      std::make_unique<std::string>(upload_data_), std::move(token_fetcher));
+  sign_in_uploader->Start();
+  task_environment_.FastForwardUntilNoTasksRemain();
+  ASSERT_TRUE(weak_token_fetcher);
+  EXPECT_TRUE(weak_token_fetcher->WasStartCalled());
+  EXPECT_EQ(test_url_loader_factory.total_requests(), 0u);
+
+  // Destroying the uploader while an access token fetch is in flight
+  // invalidates the weak callback before destroying `token_fetcher_` (whose
+  // destructor runs the pending token callback with an empty token), so no
+  // network request or completion callback is triggered.
+  sign_in_uploader.reset();
+  task_environment_.FastForwardUntilNoTasksRemain();
+
+  EXPECT_FALSE(weak_token_fetcher);
+  EXPECT_EQ(test_url_loader_factory.total_requests(), 0u);
+  EXPECT_EQ(test_url_loader_factory.NumPending(), 0);
+  EXPECT_FALSE(callback_called);
+  histograms_.ExpectTotalCount(
+      "SafeBrowsing.ExtensionTelemetry.NetworkRequestResponseCodeOrError", 0);
+  histograms_.ExpectTotalCount("SafeBrowsing.ExtensionTelemetry.UploadSuccess",
+                               0);
 }
 
 TEST_F(ExtensionTelemetryUploaderTest, AttachZwiebackCookieForReport) {
