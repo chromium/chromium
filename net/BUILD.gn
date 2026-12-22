@@ -2309,7 +2309,6 @@ source_set("net_public_deps") {
     "//net/base:sockaddr_util",
     "//net/base/module",
     "//net/third_party/quiche",
-    "//net/third_party/quiche:net_quic_test_tools_proto",
     "//net/third_party/uri_template",
     "//net/traffic_annotation",
     "//third_party/boringssl",

@@ -115,16 +115,10 @@ proto_library("net_quic_proto") {
 }
 
 proto_library("net_quic_test_tools_proto") {
-  visibility = [ "//net:net_public_deps" ]
+  testonly = true
+  visibility = [ ":quiche_test_support" ]
 
   sources = [ "src/quiche/quic/test_tools/send_algorithm_test_result.proto" ]
-  cc_generator_options = "dllexport_decl=NET_EXPORT_PRIVATE:"
-  cc_include = "net/base/net_export.h"
-  component_build_force_source_set = true
-
-  link_deps = [ "//net/base:net_export_header" ]
-
-  defines = [ "NET_IMPLEMENTATION" ]
 }
 
 if (build_epoll_based_tools) {
@@ -305,6 +299,8 @@ static_library("quiche_test_support") {
 
   configs += [ ":quiche_internal_config" ]
   public_configs = [ ":quiche_config" ]
+
+  public_deps = [ ":net_quic_test_tools_proto" ]
 
   deps = [
     ":quiche",
