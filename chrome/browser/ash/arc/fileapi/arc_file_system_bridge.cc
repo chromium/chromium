@@ -39,6 +39,7 @@
 #include "chromeos/ash/components/dbus/vm_concierge/concierge_service.pb.h"
 #include "chromeos/ash/experiences/arc/arc_browser_context_keyed_service_factory_base.h"
 #include "chromeos/ash/experiences/arc/arc_util.h"
+#include "chromeos/ash/experiences/arc/mojom/file_system.mojom.h"
 #include "chromeos/ash/experiences/arc/session/arc_bridge_service.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -168,15 +169,95 @@ class ArcFileSystemBridgeFactory
 
 }  // namespace
 
+// Forwards mojom::FileSystemHost IPCs to ArcFileSystemBridge so
+// arc_file_system_bridge.h does not have to include file_system.mojom.h.
+// TODO(jamescook): Move the mojom::FileSystemHost method implementations into
+// this class instead of forwarding back to ArcFileSystemBridge.
+class ArcFileSystemBridge::FileSystemHostImpl final
+    : public mojom::FileSystemHost {
+ public:
+  explicit FileSystemHostImpl(ArcFileSystemBridge* bridge) : bridge_(bridge) {
+    CHECK(bridge_);
+  }
+  FileSystemHostImpl(const FileSystemHostImpl&) = delete;
+  FileSystemHostImpl& operator=(const FileSystemHostImpl&) = delete;
+  ~FileSystemHostImpl() override = default;
+
+  // mojom::FileSystemHost:
+  void GetFileName(const std::string& url,
+                   GetFileNameCallback callback) override {
+    bridge_->GetFileName(url, std::move(callback));
+  }
+  void GetFileSize(const std::string& url,
+                   GetFileSizeCallback callback) override {
+    bridge_->GetFileSize(url, std::move(callback));
+  }
+  void GetLastModified(const GURL& url,
+                       GetLastModifiedCallback callback) override {
+    bridge_->GetLastModified(url, std::move(callback));
+  }
+  void GetFileType(const std::string& url,
+                   GetFileTypeCallback callback) override {
+    bridge_->GetFileType(url, std::move(callback));
+  }
+  void OnDocumentChanged(int64_t watcher_id,
+                         storage::WatcherManager::ChangeType type) override {
+    bridge_->OnDocumentChanged(watcher_id, type);
+  }
+  void OnRootsChanged() override { bridge_->OnRootsChanged(); }
+  void GetVirtualFileId(const std::string& url,
+                        GetVirtualFileIdCallback callback) override {
+    bridge_->GetVirtualFileId(url, std::move(callback));
+  }
+  void HandleIdReleased(const std::string& id,
+                        HandleIdReleasedCallback callback) override {
+    bridge_->HandleIdReleased(id, std::move(callback));
+  }
+  void OpenFileToRead(const std::string& url,
+                      OpenFileToReadCallback callback) override {
+    bridge_->OpenFileToRead(url, std::move(callback));
+  }
+  void SelectFiles(mojom::SelectFilesRequestPtr request,
+                   SelectFilesCallback callback) override {
+    bridge_->SelectFiles(std::move(request), std::move(callback));
+  }
+  void OnFileSelectorEvent(mojom::FileSelectorEventPtr event,
+                           OnFileSelectorEventCallback callback) override {
+    bridge_->OnFileSelectorEvent(std::move(event), std::move(callback));
+  }
+  void GetFileSelectorElements(
+      mojom::GetFileSelectorElementsRequestPtr request,
+      GetFileSelectorElementsCallback callback) override {
+    bridge_->GetFileSelectorElements(std::move(request), std::move(callback));
+  }
+  void OnMediaStoreUriAdded(const GURL& uri,
+                            mojom::MediaStoreMetadataPtr metadata) override {
+    bridge_->OnMediaStoreUriAdded(uri, std::move(metadata));
+  }
+  void CreateMoniker(const GURL& content_uri,
+                     bool read_only,
+                     CreateMonikerCallback callback) override {
+    bridge_->CreateMoniker(content_uri, read_only, std::move(callback));
+  }
+  void DestroyMoniker(const fusebox::Moniker& moniker,
+                      DestroyMonikerCallback callback) override {
+    bridge_->DestroyMoniker(moniker, std::move(callback));
+  }
+
+ private:
+  const raw_ptr<ArcFileSystemBridge> bridge_;
+};
+
 ArcFileSystemBridge::ArcFileSystemBridge(content::BrowserContext* context,
                                          ArcBridgeService* bridge_service)
     : profile_(Profile::FromBrowserContext(context)),
       bridge_service_(bridge_service),
       max_number_of_shared_monikers_(kMaxNumberOfSharedMonikers),
       select_files_handlers_manager_(
-          std::make_unique<ArcSelectFilesHandlersManager>(context)) {
+          std::make_unique<ArcSelectFilesHandlersManager>(context)),
+      file_system_host_(std::make_unique<FileSystemHostImpl>(this)) {
   CHECK_CURRENTLY_ON(content::BrowserThread::UI, base::NotFatalUntil::M160);
-  bridge_service_->file_system()->SetHost(this);
+  bridge_service_->file_system()->SetHost(file_system_host_.get());
   bridge_service_->file_system()->AddObserver(this);
 }
 

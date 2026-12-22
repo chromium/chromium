@@ -12,6 +12,7 @@
 #include "chrome/browser/ash/fileapi/file_system_backend.h"
 #include "chromeos/ash/experiences/extensions/common/api/file_manager_private_internal.h"
 #include "content/public/browser/child_process_security_policy.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/storage_partition.h"
 #include "content/public/common/child_process_id.h"
 
