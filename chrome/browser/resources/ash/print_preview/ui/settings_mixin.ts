@@ -4,7 +4,7 @@
 import type {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 import {dedupingMixin} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
-import type {Setting, Settings} from '../data/model.js';
+import type {Settings} from '../data/model.js';
 import {getInstance} from '../data/model.js';
 
 type Constructor<T> = new (...args: any[]) => T;
@@ -21,22 +21,23 @@ export const SettingsMixin = dedupingMixin(
 
         declare settings: Settings;
 
-        getSetting(settingName: keyof Settings): Setting {
+        getSetting<K extends keyof Settings>(settingName: K): Settings[K] {
           return getInstance().getSetting(settingName);
         }
 
-        getSettingValue(settingName: keyof Settings): any {
+        getSettingValue<K extends keyof Settings>(settingName: K):
+            Settings[K]['value'] {
           return getInstance().getSettingValue(settingName);
         }
 
-        setSetting(
-            settingName: keyof Settings, value: any, noSticky?: boolean) {
+        setSetting<K extends keyof Settings>(
+            settingName: K, value: Settings[K]['value'], noSticky?: boolean) {
           getInstance().setSetting(settingName, value, noSticky);
         }
 
         setSettingSplice(
             settingName: keyof Settings, start: number, end: number,
-            newValue: any, noSticky?: boolean) {
+            newValue: unknown, noSticky?: boolean) {
           getInstance().setSettingSplice(
               settingName, start, end, newValue, noSticky);
         }
@@ -56,13 +57,14 @@ export interface SettingsMixinInterface {
    * @param settingName Name of the setting to get.
    * @return The setting object.
    */
-  getSetting(settingName: keyof Settings): Setting;
+  getSetting<K extends keyof Settings>(settingName: K): Settings[K];
 
   /**
    * @param settingName Name of the setting to get the value for.
    * @return The value of the setting, accounting for availability.
    */
-  getSettingValue(settingName: keyof Settings): any;
+  getSettingValue<K extends keyof Settings>(settingName: K):
+      Settings[K]['value'];
 
   /**
    * Sets settings.settingName.value to |value|, unless updating the setting is
@@ -73,7 +75,8 @@ export interface SettingsMixinInterface {
    * @param value The value to set the setting to.
    * @param noSticky Whether to avoid stickying the setting. Defaults to false.
    */
-  setSetting(settingName: keyof Settings, value: any, noSticky?: boolean): void;
+  setSetting<K extends keyof Settings>(
+      settingName: K, value: Settings[K]['value'], noSticky?: boolean): void;
 
   /**
    * @param settingName Name of the setting to set
@@ -81,8 +84,8 @@ export interface SettingsMixinInterface {
    * @param noSticky Whether to avoid stickying the setting. Defaults to false.
    */
   setSettingSplice(
-      settingName: keyof Settings, start: number, end: number, newValue: any,
-      noSticky?: boolean): void;
+      settingName: keyof Settings, start: number, end: number,
+      newValue: unknown, noSticky?: boolean): void;
 
   /**
    * Sets the validity of |settingName| to |valid|. If the validity is changed,

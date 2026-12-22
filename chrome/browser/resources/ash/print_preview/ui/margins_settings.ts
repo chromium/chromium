@@ -99,7 +99,7 @@ export class PrintPreviewMarginsSettingsElement extends
 
   private updateMarginsDisabled_() {
     this.marginsDisabled_ =
-        (this.getSettingValue('pagesPerSheet') as number) > 1 || this.disabled;
+        this.getSettingValue('pagesPerSheet') > 1 || this.disabled;
   }
 }
 

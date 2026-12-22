@@ -208,7 +208,7 @@ export class PrintPreviewDestinationDialogCrosElement extends
 
     this.addEventListener('keydown', e => this.onKeydown_(e));
     this.printServerStore_ = new PrintServerStore(
-        (eventName: string, callback: (p: any) => void) =>
+        (eventName: string, callback: Function) =>
             this.addWebUiListener(eventName, callback));
     this.tracker_.add(
         this.printServerStore_, PrintServerStoreEventType.PRINT_SERVERS_CHANGED,

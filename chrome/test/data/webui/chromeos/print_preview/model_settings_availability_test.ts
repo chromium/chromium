@@ -181,7 +181,7 @@ suite('ModelSettingsAvailabilityTest', function() {
       assertFalse(model.settings.color.available);
       assertEquals(
           capabilityAndValue.expectedValue,
-          model.settings.color.unavailableValue as boolean);
+          model.settings.color.unavailableValue);
     });
 
     // Each of these settings should make the setting available, with the

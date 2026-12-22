@@ -440,7 +440,7 @@ export function selectOption(
 
 // Fake MediaQueryList used in mocking response of |window.matchMedia|.
 export class FakeMediaQueryList extends EventTarget implements MediaQueryList {
-  private listener_: ((e: MediaQueryListEvent) => any)|null = null;
+  private listener_: ((e: MediaQueryListEvent) => void)|null = null;
   private matches_: boolean = false;
   private media_: string;
 
@@ -449,11 +449,11 @@ export class FakeMediaQueryList extends EventTarget implements MediaQueryList {
     this.media_ = media;
   }
 
-  addListener(listener: (e: MediaQueryListEvent) => any) {
+  addListener(listener: (e: MediaQueryListEvent) => void) {
     this.listener_ = listener;
   }
 
-  removeListener(listener: (e: MediaQueryListEvent) => any) {
+  removeListener(listener: (e: MediaQueryListEvent) => void) {
     assertEquals(listener, this.listener_);
     this.listener_ = null;
   }

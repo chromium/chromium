@@ -26,7 +26,7 @@ suite('CustomMarginsTest', function() {
   const defaultMarginPts: number = 36;  // 0.5 inch
 
   // Keys for the custom margins setting, in order.
-  const keys: string[] =
+  const keys: Array<keyof MarginsSetting> =
       ['marginTop', 'marginRight', 'marginBottom', 'marginLeft'];
 
   setup(function() {
@@ -90,7 +90,7 @@ suite('CustomMarginsTest', function() {
    *     for all of the controls.
    */
   function getAllTransitions(controls: PrintPreviewMarginControlElement[]):
-      Promise<any[]> {
+      Promise<Event[]> {
     return Promise.all(
         controls.map(control => eventToPromise('transitionend', control)));
   }
@@ -156,7 +156,7 @@ suite('CustomMarginsTest', function() {
    * @return Promise that resolves when the test is complete.
    */
   function testControlTextbox(
-      control: PrintPreviewMarginControlElement, key: string,
+      control: PrintPreviewMarginControlElement, key: keyof MarginsSetting,
       currentValuePts: number, input: string, invalid: boolean,
       newValuePts?: number): Promise<void> {
     if (newValuePts === undefined) {
@@ -211,8 +211,8 @@ suite('CustomMarginsTest', function() {
    * @param newValue The value to set the setting to.
    * @return Promise that resolves when the check is complete.
    */
-  function validateMarginsClearedForSetting(
-      settingName: keyof Settings, newValue: any) {
+  function validateMarginsClearedForSetting<K extends keyof Settings>(
+      settingName: K, newValue: Settings[K]['value']) {
     const marginValues = setupCustomMargins();
     return finishSetup().then(() => {
       // Simulate setting custom margins.

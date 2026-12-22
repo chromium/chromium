@@ -18,7 +18,7 @@ suite('PrintServerStoreTest', function() {
 
   let listeners: WebUiListener[];
 
-  function addListener(eventName: string, callback: (p: any) => void) {
+  function addListener(eventName: string, callback: Function) {
     listeners.push(addWebUiListener(eventName, callback));
   }
 

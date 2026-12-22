@@ -194,11 +194,11 @@ export class PrintPreviewSidebarElement extends PrintPreviewSidebarElementBase {
    * @return The number of sheets that will be printed.
    */
   private computeSheetCount_(): number {
-    let sheets = (this.getSettingValue('pages') as number[]).length;
+    let sheets = this.getSettingValue('pages').length;
     if (this.getSettingValue('duplex')) {
       sheets = Math.ceil(sheets / 2);
     }
-    return sheets * (this.getSettingValue('copies') as number);
+    return sheets * this.getSettingValue('copies');
   }
 
   /**

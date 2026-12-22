@@ -128,11 +128,11 @@ export class PrintPreviewPinSettingsElement extends
    * Updates the checkbox state when the setting has been initialized.
    */
   private onSettingsChanged_() {
-    const pinEnabled = this.getSetting('pin').value as boolean;
+    const pinEnabled = this.getSetting('pin').value;
     this.$.pin.checked = pinEnabled;
     this.pinEnabled_ = pinEnabled;
     const pinValue = this.getSetting('pinValue');
-    this.inputString_ = pinValue.value as string;
+    this.inputString_ = pinValue.value;
     this.resetString();
   }
 

@@ -9,6 +9,7 @@ import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bu
 
 import type {Policies} from '../native_layer.js';
 import {BackgroundGraphicsModeRestriction, ColorModeRestriction, DuplexModeRestriction, PinModeRestriction} from '../native_layer.js';
+import type {Range} from '../print_preview_utils.js';
 
 import type {CapabilityWithReset, Cdd, CddCapabilities, ColorOption, DpiOption, DuplexOption, MediaSizeOption, MediaTypeOption} from './cdd.js';
 import {DuplexType} from './cdd.js';
@@ -27,9 +28,9 @@ import type {Size} from './size.js';
  * setting, or an empty string if the setting should not be saved in the
  * serialized state.
  */
-export interface Setting {
-  value: any;
-  unavailableValue: any;
+export interface Setting<T = unknown> {
+  value: T;
+  unavailableValue: T;
   valid: boolean;
   available: boolean;
   // This property is set to true when this setting has a single value allowed
@@ -43,39 +44,39 @@ export interface Setting {
   // The property is set to false otherwise.
   setByDestinationPolicy: boolean;
   setFromUi: boolean;
-  key: string;
+  key: keyof SerializedSettings|'';
   updatesPreview: boolean;
-  policyDefaultValue?: any;
+  policyDefaultValue?: T;
 }
 
 export interface Settings {
-  pages: Setting;
-  copies: Setting;
-  collate: Setting;
-  layout: Setting;
-  color: Setting;
-  customMargins: Setting;
-  mediaSize: Setting;
-  borderless: Setting;
-  mediaType: Setting;
-  margins: Setting;
-  dpi: Setting;
-  scaling: Setting;
-  scalingType: Setting;
-  scalingTypePdf: Setting;
-  duplex: Setting;
-  duplexShortEdge: Setting;
-  cssBackground: Setting;
-  selectionOnly: Setting;
-  headerFooter: Setting;
-  rasterize: Setting;
-  vendorItems: Setting;
-  otherOptions: Setting;
-  ranges: Setting;
-  pagesPerSheet: Setting;
-  pin: Setting;
-  pinValue: Setting;
-  recentDestinations: Setting;
+  pages: Setting<number[]>;
+  copies: Setting<number>;
+  collate: Setting<boolean>;
+  layout: Setting<boolean>;
+  color: Setting<boolean>;
+  customMargins: Setting<Partial<MarginsSetting>>;
+  mediaSize: Setting<Partial<MediaSizeOption>>;
+  borderless: Setting<boolean>;
+  mediaType: Setting<Partial<MediaTypeOption>>;
+  margins: Setting<MarginsType>;
+  dpi: Setting<Partial<DpiOption>>;
+  scaling: Setting<string>;
+  scalingType: Setting<ScalingType>;
+  scalingTypePdf: Setting<ScalingType>;
+  duplex: Setting<boolean>;
+  duplexShortEdge: Setting<boolean>;
+  cssBackground: Setting<boolean>;
+  selectionOnly: Setting<boolean>;
+  headerFooter: Setting<boolean>;
+  rasterize: Setting<boolean>;
+  vendorItems: Setting<Record<string, string|number|boolean>>;
+  otherOptions: Setting<null>;
+  ranges: Setting<Range[]>;
+  pagesPerSheet: Setting<number>;
+  pin: Setting<boolean>;
+  pinValue: Setting<string>;
+  recentDestinations: Setting<RecentDestination[]>;
 }
 
 export interface SerializedSettings {
@@ -97,33 +98,33 @@ export interface SerializedSettings {
   scaling?: string;
   scalingType?: ScalingType;
   scalingTypePdf?: ScalingType;
-  vendorOptions?: object;
+  vendorOptions?: Record<string, string|number|boolean>;
   isPinEnabled?: boolean;
   pinValue?: string;
 }
 
-export interface PolicyEntry {
-  value: any;
+export interface PolicyEntry<T = unknown> {
+  value: T;
   managed: boolean;
   applyOnDestinationUpdate: boolean;
 }
 
 export interface PolicyObjectEntry {
-  defaultMode?: any;
-  allowedMode?: any;
+  defaultMode?: unknown;
+  allowedMode?: unknown;
   value?: number;
 }
 
 export interface PolicySettings {
-  headerFooter?: PolicyEntry;
-  cssBackground?: PolicyEntry;
-  mediaSize?: PolicyEntry;
-  sheets?: PolicyEntry;
-  color?: PolicyEntry;
-  duplex?: PolicyEntry;
-  pin?: PolicyEntry;
-  printPdfAsImageAvailability?: PolicyEntry;
-  printPdfAsImage?: PolicyEntry;
+  headerFooter?: PolicyEntry<boolean>;
+  cssBackground?: PolicyEntry<boolean>;
+  mediaSize?: PolicyEntry<{width: number, height: number}>;
+  sheets?: PolicyEntry<number>;
+  color?: PolicyEntry<ColorModeRestriction>;
+  duplex?: PolicyEntry<DuplexModeRestriction>;
+  pin?: PolicyEntry<PinModeRestriction>;
+  printPdfAsImageAvailability?: PolicyEntry<boolean>;
+  printPdfAsImage?: PolicyEntry<boolean>;
 }
 
 interface CloudJobTicketPrint {
@@ -366,8 +367,8 @@ function createSettings(): Settings {
       updatesPreview: true,
     },
     mediaType: {
-      value: '',
-      unavailableValue: '',
+      value: {},
+      unavailableValue: {},
       valid: true,
       available: false,
       setByGlobalPolicy: false,
@@ -681,13 +682,13 @@ export class PrintPreviewModelElement extends PolymerElement {
     whenReadyResolver = new PromiseResolver();
   }
 
-  private fire_(eventName: string, detail?: any) {
+  private fire_(eventName: string, detail?: unknown) {
     this.dispatchEvent(
         new CustomEvent(eventName, {bubbles: true, composed: true, detail}));
   }
 
-  getSetting(settingName: keyof Settings): Setting {
-    const setting = (this.get(settingName, this.settings) as Setting);
+  getSetting<K extends keyof Settings>(settingName: K): Settings[K] {
+    const setting = this.get(settingName, this.settings) as Settings[K];
     assert(setting, 'Setting is missing: ' + settingName);
     return setting;
   }
@@ -696,7 +697,8 @@ export class PrintPreviewModelElement extends PolymerElement {
    * @param settingName Name of the setting to get the value for.
    * @return The value of the setting, accounting for availability.
    */
-  getSettingValue(settingName: keyof Settings): any {
+  getSettingValue<K extends keyof Settings>(settingName: K):
+      Settings[K]['value'] {
     const setting = this.getSetting(settingName);
     return setting.available ? setting.value : setting.unavailableValue;
   }
@@ -706,7 +708,7 @@ export class PrintPreviewModelElement extends PolymerElement {
    * event if the modification results in a change to the value returned by
    * getSettingValue().
    */
-  private setSettingPath_(settingPath: string, value: any) {
+  private setSettingPath_(settingPath: string, value: unknown) {
     const settingName = settingPath.split('.')[0] as keyof Settings;
     const setting = this.getSetting(settingName);
     const oldValue = this.getSettingValue(settingName);
@@ -726,7 +728,8 @@ export class PrintPreviewModelElement extends PolymerElement {
    * @param value The value to set the setting to.
    * @param noSticky Whether to avoid stickying the setting. Defaults to false.
    */
-  setSetting(settingName: keyof Settings, value: any, noSticky?: boolean) {
+  setSetting<K extends keyof Settings>(
+      settingName: K, value: Settings[K]['value'], noSticky?: boolean) {
     const setting = this.getSetting(settingName);
     if (setting.setByGlobalPolicy) {
       return;
@@ -749,8 +752,8 @@ export class PrintPreviewModelElement extends PolymerElement {
    * @param noSticky Whether to avoid stickying the setting. Defaults to false.
    */
   setSettingSplice(
-      settingName: keyof Settings, start: number, end: number, newValue: any,
-      noSticky?: boolean) {
+      settingName: keyof Settings, start: number, end: number,
+      newValue: unknown, noSticky?: boolean) {
     const setting = this.getSetting(settingName);
     if (setting.setByGlobalPolicy) {
       return;
@@ -980,12 +983,12 @@ export class PrintPreviewModelElement extends PolymerElement {
     const microns = this.getSettingValue('layout') ?
         this.getSettingValue('mediaSize').width_microns :
         this.getSettingValue('mediaSize').height_microns;
-    if (microns < MINIMUM_HEIGHT_MICRONS) {
+    if (microns !== undefined && microns < MINIMUM_HEIGHT_MICRONS) {
       return false;
     }
 
     // Otherwise, availability depends on the margins.
-    const marginsType = this.getSettingValue('margins') as MarginsType;
+    const marginsType = this.getSettingValue('margins');
     if (marginsType === MarginsType.NO_MARGINS) {
       return false;
     }
@@ -1079,8 +1082,11 @@ export class PrintPreviewModelElement extends PolymerElement {
       // case the user doesn't have sticky settings.
       if (this.settings.mediaSize.setFromUi) {
         const currentMediaSize = this.getSettingValue('mediaSize');
-        matchingOption = this.destination.getMediaSize(
-            currentMediaSize.width_microns, currentMediaSize.height_microns);
+        if (currentMediaSize.width_microns !== undefined &&
+            currentMediaSize.height_microns !== undefined) {
+          matchingOption = this.destination.getMediaSize(
+              currentMediaSize.width_microns, currentMediaSize.height_microns);
+        }
       }
       this.setSetting('mediaSize', matchingOption || defaultOption, true);
     }
@@ -1098,8 +1104,10 @@ export class PrintPreviewModelElement extends PolymerElement {
           caps.media_type!.option[0];
       let matchingOption = null;
       if (this.settings.mediaType.setFromUi) {
-        matchingOption = this.destination.getMediaType(
-            this.getSettingValue('mediaType').vendor_id);
+        const currentVendorId = this.getSettingValue('mediaType').vendor_id;
+        if (currentVendorId !== undefined) {
+          matchingOption = this.destination.getMediaType(currentVendorId);
+        }
       }
       this.setSetting('mediaType', matchingOption || defaultOption, true);
     } else if (
@@ -1117,8 +1125,11 @@ export class PrintPreviewModelElement extends PolymerElement {
       let matchingOption = null;
       if (this.settings.dpi.setFromUi) {
         const currentDpi = this.getSettingValue('dpi');
-        matchingOption = this.destination.getDpi(
-            currentDpi.horizontal_dpi, currentDpi.vertical_dpi);
+        if (currentDpi.horizontal_dpi !== undefined &&
+            currentDpi.vertical_dpi !== undefined) {
+          matchingOption = this.destination.getDpi(
+              currentDpi.horizontal_dpi, currentDpi.vertical_dpi);
+        }
       }
       this.setSetting('dpi', matchingOption || defaultOption, true);
     } else if (caps.dpi && caps.dpi.option && caps.dpi.option.length > 0) {
@@ -1213,7 +1224,7 @@ export class PrintPreviewModelElement extends PolymerElement {
     }
 
     if (this.settings.vendorItems.available) {
-      const vendorSettings: {[key: string]: any} = {};
+      const vendorSettings: Record<string, string|number|boolean> = {};
       for (const item of caps.vendor_capability!) {
         let defaultValue = null;
         if (item.type === 'SELECT' && item.select_cap &&
@@ -1328,7 +1339,7 @@ export class PrintPreviewModelElement extends PolymerElement {
    *     should be applied on every destination update.
    */
   private setPolicySetting_(
-      settingName: string, value: any, managed: boolean,
+      settingName: string, value: unknown, managed: boolean,
       applyOnDestinationUpdate: boolean) {
     if (!this.policySettings_) {
       this.policySettings_ = {};
@@ -1345,7 +1356,7 @@ export class PrintPreviewModelElement extends PolymerElement {
    * of the setting according to allowed and default modes.
    */
   private configurePolicySetting_(
-      settingName: string, allowedMode: any, defaultMode: any) {
+      settingName: string, allowedMode: unknown, defaultMode: unknown) {
     switch (settingName) {
       case 'headerFooter': {
         const value = allowedMode !== undefined ? allowedMode : defaultMode;
@@ -1383,7 +1394,9 @@ export class PrintPreviewModelElement extends PolymerElement {
         break;
       }
       case 'duplex': {
-        const value = getDuplexDefaultValue(allowedMode, defaultMode);
+        const value = getDuplexDefaultValue(
+            allowedMode as DuplexModeRestriction | undefined,
+            defaultMode as DuplexModeRestriction | undefined);
         if (value !== undefined) {
           this.setPolicySetting_(
               settingName, value, !!allowedMode,
@@ -1430,7 +1443,8 @@ export class PrintPreviewModelElement extends PolymerElement {
       const allowedMode = policiesObject[settingName].allowedMode;
       this.configurePolicySetting_(settingName, allowedMode, defaultMode);
     });
-    if (policiesObject['sheets']) {
+    if (policiesObject['sheets'] &&
+        policiesObject['sheets'].value !== undefined) {
       if (!this.policySettings_) {
         this.policySettings_ = {};
       }
@@ -1463,7 +1477,7 @@ export class PrintPreviewModelElement extends PolymerElement {
       STICKY_SETTING_NAMES.forEach(settingName => {
         const setting = this.get(settingName, this.settings) as Setting;
         const value =
-            (this.stickySettings_ as {[key: string]: any})[setting.key];
+            setting.key ? this.stickySettings_![setting.key] : undefined;
         if (value !== undefined) {
           if (settingName === 'scalingTypePdf') {
             // If the flag "alignPdfDefaultPrintSettingsWithHTML" is off,
@@ -1476,7 +1490,8 @@ export class PrintPreviewModelElement extends PolymerElement {
               return;
             }
           }
-          this.setSetting(settingName, value);
+          this.setSetting(
+              settingName, value as Settings[typeof settingName]['value']);
         } else {
           this.applyScalingStickySettings_(settingName);
         }
@@ -1525,7 +1540,7 @@ export class PrintPreviewModelElement extends PolymerElement {
                this.policySettings_)) {
         const policyEntry = policy as PolicyEntry;
         if (settingName === 'sheets') {
-          this.maxSheets = policyEntry.value;
+          this.maxSheets = policyEntry.value as number;
           continue;
         }
         if (settingName === 'color') {
@@ -1574,7 +1589,7 @@ export class PrintPreviewModelElement extends PolymerElement {
         }
         if (settingName === 'printPdfAsImage') {
           if (policyEntry.value) {
-            this.setSetting('rasterize', policyEntry.value, true);
+            this.setSetting('rasterize', policyEntry.value as boolean, true);
           }
           continue;
         }
@@ -1767,7 +1782,7 @@ export class PrintPreviewModelElement extends PolymerElement {
           printQualityCapability?.select_cap?.option?.find(o => {
             return o.value === qualityIppValue;
           });
-      if (hasCorrespondingQualityOption) {
+      if (qualityIppValue && hasCorrespondingQualityOption) {
         const advancedSettings = this.getSettingValue('vendorItems');
         advancedSettings[IPP_PRINT_QUALITY] = qualityIppValue;
         this.setSetting('vendorItems', advancedSettings, /*noSticky=*/ true);
@@ -1899,7 +1914,7 @@ export class PrintPreviewModelElement extends PolymerElement {
   }
 
   private getStickySettings_(): string {
-    const serialization: {[key: string]: any} = {};
+    const serialization: Record<string, unknown> = {};
     serialization['version'] = 2;
 
     STICKY_SETTING_NAMES.forEach(settingName => {
@@ -1954,8 +1969,7 @@ export class PrintPreviewModelElement extends PolymerElement {
       mediaType: this.getSettingValue('mediaType')?.vendor_id,
       pageCount: this.getSettingValue('pages').length,
       landscape: this.getSettingValue('layout'),
-      color: destination.getNativeColorModel(
-          this.getSettingValue('color') as boolean),
+      color: destination.getNativeColorModel(this.getSettingValue('color')),
       headerFooterEnabled: false,  // only used in print preview
       marginsType: this.getSettingValue('margins'),
       duplex: this.getDuplexMode_(),
@@ -1989,7 +2003,8 @@ export class PrintPreviewModelElement extends PolymerElement {
     }
 
     if (this.getSettingValue('margins') === MarginsType.CUSTOM) {
-      ticket['marginsCustom'] = this.getSettingValue('customMargins');
+      ticket['marginsCustom'] =
+          this.getSettingValue('customMargins') as MarginsSetting;
     }
 
     if (destination.isExtension) {
@@ -2032,8 +2047,7 @@ export class PrintPreviewModelElement extends PolymerElement {
       cjt.print.collate = {collate: this.settings.collate.value};
     }
     if (this.settings.color.available) {
-      const selectedOption =
-          destination.getColor(this.settings.color.value as boolean);
+      const selectedOption = destination.getColor(this.settings.color.value);
       if (!selectedOption) {
         console.warn('Could not find correct color option');
       } else {

@@ -12,7 +12,7 @@ import type {PrinterStatus} from './printer_status_cros.js';
 import type {ManagedPrintOptions} from './managed_print_options_cros.ts';
 
 interface ObjectMap {
-  [k: string]: any;
+  [k: string]: string;
 }
 
 export interface LocalDestinationInfo {

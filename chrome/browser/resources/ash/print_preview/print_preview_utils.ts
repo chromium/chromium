@@ -62,7 +62,7 @@ export function getStringForCurrentLocale(localizedStrings: LocalizedString[]):
  * @param args The arguments for the observer.
  * @return Whether all arguments are defined.
  */
-export function observerDepsDefined(args: any[]): boolean {
+export function observerDepsDefined(args: unknown[]): boolean {
   return args.every(arg => arg !== undefined);
 }
 

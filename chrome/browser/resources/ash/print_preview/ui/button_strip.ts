@@ -88,7 +88,7 @@ export class PrintPreviewButtonStripElement extends PolymerElement {
 
   private lastState_: State = State.NOT_READY;
 
-  private fire_(eventName: string, detail?: any) {
+  private fire_(eventName: string, detail?: unknown) {
     this.dispatchEvent(
         new CustomEvent(eventName, {bubbles: true, composed: true, detail}));
   }

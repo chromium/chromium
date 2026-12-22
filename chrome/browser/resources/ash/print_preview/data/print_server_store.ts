@@ -35,8 +35,7 @@ export class PrintServerStore extends EventTarget {
    *     PrintServerStore constructor.
    */
   constructor(
-      addListenerCallback:
-          (eventName: string, listener: (p: any) => void) => void) {
+      addListenerCallback: (eventName: string, listener: Function) => void) {
     super();
 
     addListenerCallback(

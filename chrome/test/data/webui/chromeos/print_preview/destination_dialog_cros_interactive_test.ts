@@ -40,7 +40,7 @@ suite('DestinationDialogInteractiveTest', function() {
     const model = document.querySelector('print-preview-model')!;
     const destinationSettings =
         document.createElement('print-preview-destination-settings');
-    destinationSettings.settings = (model as any).settings;
+    destinationSettings.settings = model.settings;
     destinationSettings.state = State.READY;
     destinationSettings.disabled = false;
     fakeDataBind(model, destinationSettings, 'settings');

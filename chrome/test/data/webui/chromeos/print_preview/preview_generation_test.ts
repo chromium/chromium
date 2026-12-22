@@ -2,13 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {NativeInitialSettings, PreviewTicket, PrintPreviewAppElement, PrintPreviewDestinationSettingsElement, Range, Settings} from 'chrome://print/print_preview.js';
+import type {NativeInitialSettings, PreviewTicket, PrintPreviewAppElement, PrintPreviewDestinationSettingsElement, Settings} from 'chrome://print/print_preview.js';
 import {ColorMode, CustomMarginsOrientation, Destination, DestinationOrigin, DestinationState, Margins, MarginsType, NativeLayerImpl, PluginProxyImpl, ScalingType} from 'chrome://print/print_preview.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 
 import {setNativeLayerCrosInstance} from './native_layer_cros_stub.js';
-
 import {NativeLayerStub} from './native_layer_stub.js';
 import {getCddTemplate, getDefaultInitialSettings} from './print_preview_test_utils.js';
 import {TestPluginProxy} from './test_plugin_proxy.js';
@@ -85,16 +84,14 @@ suite('PreviewGenerationTest', function() {
    */
   function testSimpleSetting(
       settingName: keyof Settings, initialSettingValue: SimpleSettingType,
-      updatedSettingValue: SimpleSettingType, ticketKey: string,
+      updatedSettingValue: SimpleSettingType, ticketKey: keyof PreviewTicket,
       initialTicketValue: SimpleSettingType,
       updatedTicketValue: SimpleSettingType): Promise<void> {
     return initialize()
         .then(function(args) {
           const originalTicket: PreviewTicket = JSON.parse(args.printTicket);
           assertEquals(0, originalTicket.requestID);
-          assertEquals(
-              initialTicketValue,
-              (originalTicket as {[key: string]: any})[ticketKey]);
+          assertEquals(initialTicketValue, originalTicket[ticketKey]);
           nativeLayer.resetResolver('getPreview');
           assertEquals(initialSettingValue, page.getSettingValue(settingName));
           page.setSetting(settingName, updatedSettingValue);
@@ -103,8 +100,7 @@ suite('PreviewGenerationTest', function() {
         .then(function(args) {
           assertEquals(updatedSettingValue, page.getSettingValue(settingName));
           const ticket: PreviewTicket = JSON.parse(args.printTicket);
-          assertEquals(
-              updatedTicketValue, (ticket as {[key: string]: any})[ticketKey]);
+          assertEquals(updatedTicketValue, ticket[ticketKey]);
           assertEquals(1, ticket.requestID);
         });
   }
@@ -309,7 +305,7 @@ suite('PreviewGenerationTest', function() {
           return nativeLayer.whenCalled('getPreview');
         })
         .then(function(args) {
-          const setting = page.getSettingValue('ranges') as Range[];
+          const setting = page.getSettingValue('ranges');
           assertEquals(1, setting.length);
           assertEquals(1, setting[0]!.from);
           assertEquals(2, setting[0]!.to);
@@ -768,10 +764,8 @@ suite('PreviewGenerationTest', function() {
         // so they should be enabled again.
         ticket = JSON.parse(previewArgs.printTicket);
         assertMarginsFooter(ticket, 2, MarginsType.MINIMUM, true);
-        assertEquals(
-            MarginsType.MINIMUM,
-            page.getSettingValue('margins') as MarginsType);
-        assertTrue(page.getSettingValue('headerFooter') as boolean);
+        assertEquals(MarginsType.MINIMUM, page.getSettingValue('margins'));
+        assertTrue(page.getSettingValue('headerFooter'));
         nativeLayer.resetResolver('getPreview');
         page.setSetting('margins', MarginsType.DEFAULT);
         previewArgs = await nativeLayer.whenCalled('getPreview');
@@ -781,7 +775,7 @@ suite('PreviewGenerationTest', function() {
         ticket = JSON.parse(previewArgs.printTicket);
         assertMarginsFooter(ticket, 3, MarginsType.DEFAULT, false);
         assertEquals(MarginsType.DEFAULT, page.getSettingValue('margins'));
-        assertEquals(false, page.getSettingValue('headerFooter'));
+        assertFalse(page.getSettingValue('headerFooter'));
       });
 
   /**

@@ -21,8 +21,8 @@ import {TestPluginProxy} from './test_plugin_proxy.js';
 interface AllowedDefaultModePolicySetup {
   settingName: string;
   serializedSettingName?: string;
-  allowedMode: any;
-  defaultMode: any;
+  allowedMode: unknown;
+  defaultMode: unknown;
 }
 
 class PolicyTestPluralStringProxy extends TestPluralStringProxy {
@@ -81,7 +81,7 @@ suite('PolicyTest', function() {
       policies: AllowedDefaultModePolicySetup[],
       isPdf: boolean = false): Promise<void> {
     const initialSettings = getDefaultInitialSettings(isPdf);
-    const appState: SerializedSettings = {version: 2};
+    const appState: Record<string, unknown> = {version: 2};
     let setSerializedAppState = false;
 
     initialSettings.policies = {};
@@ -95,14 +95,13 @@ suite('PolicyTest', function() {
         if (setup.defaultMode !== undefined) {
           policy.defaultMode = setup.defaultMode;
         }
-        (initialSettings.policies as {[key: string]: any})[setup.settingName] =
-            policy;
+        (initialSettings.policies as
+         Record<string, PolicyObjectEntry>)[setup.settingName] = policy;
       }
       if (setup.defaultMode !== undefined &&
           setup.serializedSettingName !== undefined) {
         // We want to make sure sticky settings get overridden.
-        (appState as {[key: string]: any})[setup.serializedSettingName] =
-            !setup.defaultMode;
+        appState[setup.serializedSettingName] = !setup.defaultMode;
         setSerializedAppState = true;
       }
     });
@@ -120,7 +119,8 @@ suite('PolicyTest', function() {
    * @param value The value to set for the policy.
    * @return A Promise that resolves once initial settings are done loading.
    */
-  function doValuePolicySetup(settingName: string, value: any): Promise<void> {
+  function doValuePolicySetup(
+      settingName: string, value: number|undefined): Promise<void> {
     const initialSettings = getDefaultInitialSettings();
     if (value !== undefined) {
       const policy: PolicyObjectEntry = {value: value};
@@ -651,7 +651,10 @@ suite('PolicyTest', function() {
 
       if (subtestParams.allowedMode !== undefined ||
           subtestParams.defaultMode !== undefined) {
-        const policy: PolicyObjectEntry = {};
+        const policy: {
+          allowedMode?: PinModeRestriction,
+          defaultMode?: PinModeRestriction,
+        } = {};
         if (subtestParams.allowedMode !== undefined) {
           policy.allowedMode = subtestParams.allowedMode;
         }

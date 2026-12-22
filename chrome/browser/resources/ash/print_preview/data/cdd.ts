@@ -124,6 +124,7 @@ export type MediaSizeOption = {
   imageable_area_right_microns?: number,
   imageable_area_top_microns?: number,
   has_borderless_variant?: boolean,
+  is_continuous_feed?: boolean,
 }&SelectOption;
 
 export type MediaSizeCapability = {

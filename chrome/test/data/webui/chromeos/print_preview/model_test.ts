@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import type {ColorOption, DpiOption, DuplexOption, PrintPreviewModelElement, PrintTicket, RecentDestination, Settings} from 'chrome://print/print_preview.js';
+import type {ColorOption, DpiOption, DuplexOption, PrintPreviewModelElement, PrintTicket, SerializedSettings, Settings} from 'chrome://print/print_preview.js';
 import {ColorModeRestriction, Destination, DestinationOrigin, DuplexMode, DuplexModeRestriction, GooglePromotedDestinationId, makeRecentDestination, MarginsType, PinModeRestriction, PrinterStatusReason, PrinterType, ScalingType, Size} from 'chrome://print/print_preview.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -35,7 +35,7 @@ suite('ModelTest', function() {
    */
   test('SetStickySettings', function() {
     // Default state of the model.
-    const stickySettingsDefault: {[key: string]: any} = {
+    const stickySettingsDefault: Record<string, unknown> = {
       version: 2,
       recentDestinations: [],
       dpi: {},
@@ -57,7 +57,7 @@ suite('ModelTest', function() {
     };
 
     // Non-default state
-    const stickySettingsChange: {[key: string]: any} = {
+    const stickySettingsChange: Record<string, unknown> = {
       version: 2,
       recentDestinations: [],
       dpi: {horizontal_dpi: 1000, vertical_dpi: 500},
@@ -95,7 +95,9 @@ suite('ModelTest', function() {
         setting: keyof Settings, field: string): Promise<void> {
       const promise =
           eventToPromise<CustomEvent<string>>('sticky-setting-changed', model);
-      model.setSetting(setting, stickySettingsChange[field]);
+      model.setSetting(
+          setting,
+          stickySettingsChange[field] as Settings[typeof setting]['value']);
       settingsSet.push(field);
       return promise.then(
           /**
@@ -115,7 +117,10 @@ suite('ModelTest', function() {
             });
             const restorePromise = eventToPromise<CustomEvent<string>>(
                 'sticky-setting-changed', model);
-            model.setSetting(setting, stickySettingsDefault[field]);
+            model.setSetting(
+                setting,
+                stickySettingsDefault[field] as
+                    Settings[typeof setting]['value']);
             return restorePromise.then(() => {});
           });
     };
@@ -153,7 +158,7 @@ suite('ModelTest', function() {
    */
   test('SetPolicySettings', function() {
     model.setSetting('headerFooter', false);
-    assertFalse(model.settings.headerFooter.value as boolean);
+    assertFalse(model.settings.headerFooter.value);
 
     // Sets to true, but doesn't mark as controlled by a policy.
     model.setPolicySettings({headerFooter: {defaultMode: true}});
@@ -162,22 +167,22 @@ suite('ModelTest', function() {
       headerFooter: false,
     }));
     model.applyStickySettings();
-    assertTrue(model.settings.headerFooter.value as boolean);
+    assertTrue(model.settings.headerFooter.value);
     model.setSetting('headerFooter', false);
-    assertFalse(model.settings.headerFooter.value as boolean);
+    assertFalse(model.settings.headerFooter.value);
 
     model.setPolicySettings({headerFooter: {allowedMode: true}});
     model.applyStickySettings();
-    assertTrue(model.settings.headerFooter.value as boolean);
+    assertTrue(model.settings.headerFooter.value);
 
     model.setSetting('headerFooter', false);
     // The value didn't change after setSetting(), because the policy takes
     // priority.
-    assertTrue(model.settings.headerFooter.value as boolean);
+    assertTrue(model.settings.headerFooter.value);
   });
 
   function toggleSettings(testDestination: Destination) {
-    const settingsChange: {[key: string]: any} = {
+    const settingsChange: Record<string, unknown> = {
       pages: [2],
       copies: 2,
       collate: false,
@@ -433,7 +438,7 @@ suite('ModelTest', function() {
         new Destination('CloudDevice', DestinationOrigin.COOKIES, 'CloudName');
     const supportedLocal =
         new Destination('FooDevice', DestinationOrigin.LOCAL, 'FooName');
-    const stickySettings: {[key: string]: any} = {
+    const stickySettings: SerializedSettings = {
       version: 2,
       recentDestinations: [
         makeRecentDestination(unsupportedPrivet),
@@ -446,8 +451,7 @@ suite('ModelTest', function() {
     model.setStickySettings(JSON.stringify(stickySettings));
 
     // Make sure recent destinations are filtered correctly.
-    let recentDestinations =
-        model.getSettingValue('recentDestinations') as RecentDestination[];
+    let recentDestinations = model.getSettingValue('recentDestinations');
     assertEquals(1, recentDestinations.length);
     assertEquals('FooDevice', recentDestinations[0]!.id);
 
@@ -458,8 +462,7 @@ suite('ModelTest', function() {
     model.applyDestinationSpecificPolicies();
 
     // Make sure nothing changed.
-    recentDestinations =
-        model.getSettingValue('recentDestinations') as RecentDestination[];
+    recentDestinations = model.getSettingValue('recentDestinations');
     assertEquals(1, recentDestinations.length);
     assertEquals('FooDevice', recentDestinations[0]!.id);
   });
@@ -488,10 +491,10 @@ suite('ModelTest', function() {
     model.applyStickySettings();
 
     // Confirm some defaults.
-    assertEquals(false, model.getSettingValue('color'));
+    assertFalse(model.getSettingValue('color'));
     assertEquals('NA_LETTER', model.getSettingValue('mediaSize').name);
     assertEquals(200, model.getSettingValue('dpi').horizontal_dpi);
-    assertEquals(false, model.getSettingValue('duplex'));
+    assertFalse(model.getSettingValue('duplex'));
 
     // Toggle some printer specified settings.
     model.setSetting('duplex', true);
@@ -503,10 +506,10 @@ suite('ModelTest', function() {
         'dpi', testDestination.capabilities!.printer.dpi!.option[1]!);
 
     // Confirm toggles.
-    assertEquals(true, model.getSettingValue('color'));
+    assertTrue(model.getSettingValue('color'));
     assertEquals('CUSTOM', model.getSettingValue('mediaSize').name);
     assertEquals(100, model.getSettingValue('dpi').horizontal_dpi);
-    assertEquals(true, model.getSettingValue('duplex'));
+    assertTrue(model.getSettingValue('duplex'));
 
     // Set to a new destination with the same capabilities. Confirm that
     // everything stays the same.
@@ -556,10 +559,10 @@ suite('ModelTest', function() {
     // Verify things changed.
     const updatedSettings = JSON.stringify(model.settings);
     assertNotEquals(oldSettings, updatedSettings);
-    assertEquals(false, model.getSettingValue('color'));
+    assertFalse(model.getSettingValue('color'));
     assertEquals('ISO_A4', model.getSettingValue('mediaSize').name);
     assertEquals(400, model.getSettingValue('dpi').horizontal_dpi);
-    assertEquals(false, model.getSettingValue('duplex'));
+    assertFalse(model.getSettingValue('duplex'));
   });
 
   /**
@@ -874,13 +877,13 @@ suite('ModelTest', function() {
     model.applyStickySettings();
 
     // Check that the initial settings correspond to defaults set by policies.
-    assertEquals(model.getSettingValue('duplex'), true);
-    assertEquals(model.getSettingValue('duplexShortEdge'), false);
+    assertTrue(model.getSettingValue('duplex'));
+    assertFalse(model.getSettingValue('duplexShortEdge'));
 
     // Check that changing the printing destination doesn't change the settings.
     model.destination = testDestination2;
-    assertEquals(model.getSettingValue('duplex'), true);
-    assertEquals(model.getSettingValue('duplexShortEdge'), false);
+    assertTrue(model.getSettingValue('duplex'));
+    assertFalse(model.getSettingValue('duplexShortEdge'));
   });
 
   test('UserSelectedOptionsOverridePolicyDefaults', function() {
@@ -925,8 +928,8 @@ suite('ModelTest', function() {
 
     // Check that user selected values override policy defaults.
     model.destination = testDestination2;
-    assertEquals(model.getSettingValue('color'), true);
-    assertEquals(model.getSettingValue('duplex'), false);
-    assertEquals(model.getSettingValue('pin'), false);
+    assertTrue(model.getSettingValue('color'));
+    assertFalse(model.getSettingValue('duplex'));
+    assertFalse(model.getSettingValue('pin'));
   });
 });

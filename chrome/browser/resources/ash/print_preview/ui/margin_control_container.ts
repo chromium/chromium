@@ -150,8 +150,7 @@ export class PrintPreviewMarginControlContainerElement extends
 
   private computeAvailable_(): boolean {
     return this.previewLoaded && !!this.clipSize_ &&
-        ((this.getSettingValue('margins') as MarginsType) ===
-         MarginsType.CUSTOM) &&
+        (this.getSettingValue('margins') === MarginsType.CUSTOM) &&
         !!this.pageSize;
   }
 

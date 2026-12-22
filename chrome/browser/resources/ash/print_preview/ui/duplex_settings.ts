@@ -99,7 +99,7 @@ export class PrintPreviewDuplexSettingsElement extends
    * @return Whether to expand the collapse for the dropdown.
    */
   private getOpenCollapse_(): boolean {
-    if (this.getSettingValue('duplex') as boolean) {
+    if (this.getSettingValue('duplex')) {
       return this.allowedValuesApplied ||
           this.getSetting('duplexShortEdge').available;
     }

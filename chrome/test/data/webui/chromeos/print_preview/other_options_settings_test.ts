@@ -63,7 +63,9 @@ suite('OtherOptionsSettingsTest', function() {
   });
 
   test('set with checkbox', async () => {
-    function testOptionCheckbox(settingName: keyof Settings): Promise<void> {
+    function testOptionCheckbox(
+        settingName: 'headerFooter'|'cssBackground'|'rasterize'|
+        'selectionOnly'): Promise<void> {
       const element =
           otherOptionsSection.shadowRoot!.querySelector<CrCheckboxElement>(
               `#${settingName}`)!;
