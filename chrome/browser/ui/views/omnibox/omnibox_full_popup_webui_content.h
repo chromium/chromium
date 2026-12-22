@@ -61,8 +61,10 @@ class OmniboxFullPopupWebUIContent
   // WebUIContentsWrapper::Host:
   void ShowUI() override;
 
+  // OmniboxPopupWebUIBaseContent:
   void Clear() override;
   bool CanReleaseContentsWrapper() override;
+  std::string_view GetMetricPrefix() const override;
 
   // Requests the WebUI searchbox context menu at `screen_point`, shown once
   // the popup widget is active and the `<input>` is focused.
@@ -101,10 +103,6 @@ class OmniboxFullPopupWebUIContent
   bool IsContextMenuTextEditingCommandEnabled(int command_id) const override;
   views::Widget* GetWidgetForTextServices() override;
 
- protected:
-  std::string_view GetMetricPrefix() const override;
-
- private:
   // WebUIContentsWrapper::Host:
   bool HandleContextMenu(content::RenderFrameHost& render_frame_host,
                          const content::ContextMenuParams& params) override;

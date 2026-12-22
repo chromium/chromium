@@ -68,6 +68,7 @@ class OmniboxAimPopupWebUIContent : public OmniboxPopupWebUIBaseContent {
   void Clear() override;
   void OnContextMenuClosed() override;
   bool CanReleaseContentsWrapper() override;
+  std::string_view GetMetricPrefix() const override;
 
   // Hands `input` to the omnibox, replacing its text. Under Full WebUI this
   // also restores focus by reopening the full popup, unless `query_submitted`
@@ -84,9 +85,6 @@ class OmniboxAimPopupWebUIContent : public OmniboxPopupWebUIBaseContent {
   // If the popup is shown, sends the current show to `handler`, with the
   // pending searchbox context.
   void SendShow(OmniboxPopupAimHandler& handler);
-
- protected:
-  std::string_view GetMetricPrefix() const override;
 
  private:
   // Saves the input to the background tab's state.

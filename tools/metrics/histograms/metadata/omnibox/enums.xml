@@ -616,6 +616,19 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//chrome/browser/page_load_metrics/observers/omnibox_suggestion_used_page_load_metrics_observer.h:OmniboxOutgoingPageDisposal) -->
 
+<!-- LINT.IfChange(OmniboxPopupParkedOutcome) -->
+
+<enum name="OmniboxPopupParkedOutcome">
+  <int value="0" label="Adopted"/>
+  <int value="1" label="Dropped on hide"/>
+  <int value="2" label="Dropped on last window close"/>
+  <int value="3" label="Dropped on memory pressure"/>
+  <int value="4" label="Dropped on process exit"/>
+  <int value="5" label="Dropped on shutdown"/>
+</enum>
+
+<!-- LINT.ThenChange(//chrome/browser/ui/views/omnibox/omnibox_popup_webui_pool.h:OmniboxPopupParkedOutcome) -->
+
 <!-- LINT.IfChange(OmniboxPopupResultToContentReadyEarlyExitReason) -->
 
 <enum name="OmniboxPopupResultToContentReadyEarlyExitReason">

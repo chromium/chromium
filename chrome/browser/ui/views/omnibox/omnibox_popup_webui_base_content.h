@@ -177,6 +177,8 @@ class OmniboxPopupWebUIBaseContent : public views::WebView,
   void ExecuteContextMenuAction(
       omnibox_popup::mojom::ContextMenuActionPtr action);
 
+  virtual std::string_view GetMetricPrefix() const = 0;
+
  protected:
   // Callback for cleaning up the `context_menu_` field.
   void OnMenuClosed();
@@ -190,8 +192,6 @@ class OmniboxPopupWebUIBaseContent : public views::WebView,
   // Set up the WebUI content page and hook up the Omnibox handlers. Adopts the
   // WebContents passed to the constructor, if any, instead of loading `url`.
   void SetContentURL(std::string_view url);
-
-  virtual std::string_view GetMetricPrefix() const = 0;
 
   OmniboxController* controller() {
     return const_cast<OmniboxController*>(std::as_const(*this).controller());

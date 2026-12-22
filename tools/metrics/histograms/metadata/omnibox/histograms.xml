@@ -4471,6 +4471,20 @@ Keep consistent with active providers. Doesn't need to include every provider in
   <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
 </histogram>
 
+<histogram name="Omnibox.Popup.{WebUIType}.Shared.ParkedOutcome"
+    enum="OmniboxPopupParkedOutcome" expires_after="2027-05-02">
+  <owner>achuith@chromium.org</owner>
+  <owner>avivkiss@google.com</owner>
+  <owner>chrome-desktop-search@google.com</owner>
+  <summary>
+    Records what happened to a {WebUIType} popup parked in OmniboxPopupWebUIPool
+    with OmniboxWebUIPopupShareAcrossWindows: adopted by another window, or
+    dropped unused on another window's hide, last window close, memory pressure,
+    renderer process exit, or shutdown.
+  </summary>
+  <token key="WebUIType" variants="OmniboxPopupWebUIType"/>
+</histogram>
+
 <histogram name="Omnibox.Popup.{WebUIType}.ShowToPaint.Duration" units="ms"
     expires_after="2027-05-23">
   <owner>mahmadi@chromium.org</owner>

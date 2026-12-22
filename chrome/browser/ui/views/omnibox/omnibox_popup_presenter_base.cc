@@ -562,8 +562,12 @@ OmniboxPopupPresenterBase::ReleaseWebUIContents() {
   OmniboxPopupWebUIBaseContent* content = GetWebUIContent();
   CHECK(content);
   CHECK(!IsShown());
+  // Read the prefix from `content` instead of pure-virtual
+  // `GetPopupMetricPrefix()`: `OmniboxPopupWebUIPool::RemoveHost()` can call
+  // `ReleaseWebUIContents()` from `~OmniboxPopupPresenterBase()` after derived
+  // destructors have already run.
   TRACE_EVENT("omnibox", "OmniboxPopupPresenterBase::ReleaseWebUIContents",
-              "prefix", GetPopupMetricPrefix());
+              "prefix", content->GetMetricPrefix());
   Observe(nullptr);
   permission_observation_.Reset();
   std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents =

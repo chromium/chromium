@@ -42,11 +42,17 @@ class OmniboxPopupWebUIPoolHost {
   virtual OmniboxPopupWebUIBaseContent* GetWebUIContent() = 0;
 
   // Returns whether `ReleaseWebUIContents()` may move the popup to another
-  // browser window now.
+  // browser window now. `OmniboxPopupWebUIPool::RemoveHost()` may call this
+  // while the host is running its base destructor (when its
+  // `OmniboxPopupWebUIPoolClient` is destroyed), so implementations must not
+  // rely on derived-class overrides that are already torn down.
   virtual bool CanReleaseWebUIContents() = 0;
 
   // Releases the popup's WebContents, so that the host in another browser
   // window of the profile can adopt it with `AdoptWebUIContents()`.
+  // `OmniboxPopupWebUIPool::RemoveHost()` may call this while the host is
+  // running its base destructor, so implementations must avoid pure-virtual or
+  // derived-only dispatch during teardown.
   virtual std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>>
   ReleaseWebUIContents() = 0;
 
