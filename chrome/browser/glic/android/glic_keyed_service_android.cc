@@ -7,8 +7,8 @@
 #include <vector>
 
 #include "base/android/jni_string.h"
+#include "base/check.h"
 #include "base/functional/bind.h"
-#include "base/logging.h"
 #include "base/time/time.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
@@ -21,9 +21,7 @@
 #include "chrome/browser/glic/public/glic_provider_metrics.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/tab_list/tab_list_interface.h"
 #include "components/tabs/public/tab_interface.h"
-#include "content/public/browser/android/browser_context_handle.h"
 #include "content/public/browser/render_frame_host.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "url/android/gurl_android.h"
@@ -33,12 +31,24 @@
 #include "chrome/browser/glic/android/jni_headers/GlicKeyedServiceImpl_jni.h"
 
 using jni_zero::AttachCurrentThread;
-
 using jni_zero::ScopedJavaLocalRef;
 
 namespace glic {
 namespace {
 const char kGlicKeyedServiceAndroidKey[] = "glic_keyed_service_android";
+
+// Returns the handles of the non-null tabs in `tabs`.
+std::vector<tabs::TabHandle> ToTabHandles(
+    const std::vector<TabAndroid*>& tabs) {
+  std::vector<tabs::TabHandle> tab_handles;
+  tab_handles.reserve(tabs.size());
+  for (TabAndroid* tab : tabs) {
+    if (tab) {
+      tab_handles.push_back(tab->GetHandle());
+    }
+  }
+  return tab_handles;
+}
 }  // namespace
 
 // static
@@ -217,13 +227,7 @@ void GlicKeyedServiceAndroid::ShareTabs(JNIEnv* env,
           : GlicInvokeOptions(Target(*target_tab, InstanceId(instance_id)),
                               invocation_source);
 
-  std::vector<tabs::TabHandle> tab_handles;
-  tab_handles.reserve(tabs.size());
-  for (TabAndroid* tab : tabs) {
-    if (tab) {
-      tab_handles.push_back(tab->GetHandle());
-    }
-  }
+  std::vector<tabs::TabHandle> tab_handles = ToTabHandles(tabs);
 
   GlicMetricReporter metric_reporter(service_->profile());
   if (new_conversation) {
@@ -241,13 +245,7 @@ void GlicKeyedServiceAndroid::ShareTabs(JNIEnv* env,
 
 void GlicKeyedServiceAndroid::UnshareTabs(JNIEnv* env,
                                           std::vector<TabAndroid*> tabs) {
-  std::vector<tabs::TabHandle> tab_handles;
-  tab_handles.reserve(tabs.size());
-  for (TabAndroid* tab : tabs) {
-    if (tab) {
-      tab_handles.push_back(tab->GetHandle());
-    }
-  }
+  std::vector<tabs::TabHandle> tab_handles = ToTabHandles(tabs);
   if (tab_handles.empty()) {
     return;
   }
