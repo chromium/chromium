@@ -8920,6 +8920,102 @@ public class PdfCoordinatorUnitTest {
         verify(onReady).run();
     }
 
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnApplyEditsSuccess_NullContext_NotifiesSaveFailed() throws Exception {
+        PdfActionsDelegate mockDelegate = Mockito.mock(PdfActionsDelegate.class);
+        when(mockDelegate.getSaveGeneration()).thenReturn(7);
+        TestChromePdfViewerFragment fragment = new TestChromePdfViewerFragment(mockDelegate);
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+
+        fragment.onApplyEditsSuccess(fakeHandle);
+
+        verify(mockDelegate).onPdfEditsSaveFailed(7);
+        assertTrue(fakeHandle.mClosed);
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnApplyEditsSuccess_AfterPerformReload_DetachedFragmentDoesNotNotifySaveFailed()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        PdfCoordinator.ChromePdfViewerFragment oldFragment =
+                mPdfCoordinator.mChromePdfViewerFragment;
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(oldFragment, "test_pdf_tag")
+                .commitNow();
+
+        mPdfCoordinator.reload();
+        assertNull(oldFragment.getDelegate());
+
+        // Start a new save on the replacement fragment to confirm a stale callback does not reset
+        // its pending print state or show a spurious toast.
+        PdfCoordinator.ChromePdfViewerFragment newFragment =
+                mPdfCoordinator.mChromePdfViewerFragment;
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(newFragment, "test_pdf_tag_reloaded")
+                .commitNow();
+        ShadowEditablePdfViewerFragment newShadowFragment = Shadow.extract(newFragment);
+        newShadowFragment.setHasUnsavedChanges(true);
+        Runnable onReady = Mockito.mock(Runnable.class);
+        assertTrue(mPdfCoordinator.onStartingPrint(onReady));
+        assertTrue(newShadowFragment.wasApplyDraftEditsCalled());
+        verify(onReady, never()).run();
+
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+        oldFragment.onApplyEditsSuccess(fakeHandle);
+
+        assertTrue(fakeHandle.mClosed);
+        assertNull(ShadowToast.getLatestToast());
+
+        File tempFile = File.createTempFile("test_reload_new_save", ".pdf");
+        tempFile.deleteOnExit();
+        mPdfCoordinator.onPdfEditsSaved(
+                tempFile, /* pfd= */ null, mPdfCoordinator.getSaveGeneration(), () -> {});
+        ShadowLooper.idleMainLooper();
+
+        verify(onReady).run();
+    }
+
+    @Test
+    @EnableFeatures(ChromeFeatureList.INLINE_PDF_V2)
+    @Config(shadows = {ShadowEditablePdfViewerFragment.class})
+    public void testOnApplyEditsSuccess_AfterDestroy_DetachedFragmentDoesNotNotifySaveFailed()
+            throws Exception {
+        createPdfCoordinator();
+        mPdfCoordinator.onDownloadComplete(mFilePath, PDF_TITLE);
+
+        PdfCoordinator.ChromePdfViewerFragment fragment = mPdfCoordinator.mChromePdfViewerFragment;
+        mActivity
+                .getSupportFragmentManager()
+                .beginTransaction()
+                .add(fragment, "test_pdf_tag")
+                .commitNow();
+
+        ShadowToast.reset();
+        ToastManager.resetForTesting();
+
+        mPdfCoordinator.destroy();
+        assertNull(fragment.getDelegate());
+
+        FakePdfWriteHandle fakeHandle = new FakePdfWriteHandle();
+        fragment.onApplyEditsSuccess(fakeHandle);
+
+        assertTrue(fakeHandle.mClosed);
+        assertNull(ShadowToast.getLatestToast());
+    }
+
     public static class FakePdfWriteHandle implements PdfWriteHandle {
         public boolean mClosed;
         public boolean mWriteToCalled;

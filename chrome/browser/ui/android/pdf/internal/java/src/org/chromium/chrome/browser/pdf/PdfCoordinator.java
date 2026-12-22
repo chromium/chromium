@@ -957,7 +957,7 @@ public class PdfCoordinator
             return mDelegate;
         }
 
-        public void setDelegate(PdfActionsDelegate delegate) {
+        public void setDelegate(@Nullable PdfActionsDelegate delegate) {
             if (mDelegate != delegate) {
                 mDelegate = delegate;
                 if (mPendingSaveDelegate != delegate) {
@@ -965,15 +965,17 @@ public class PdfCoordinator
                 }
                 mDeferredSaveGeneration = NO_SAVE_GENERATION;
                 mDeferredSaveDelegate = null;
-                maybeSetupPdfView();
-                if (PdfUtils.isInlinePdfV2Enabled()) {
-                    if (mIsEditModeFromToolbar) {
-                        if (mPdfView != null) {
-                            setTextSearchActive(false);
+                if (delegate != null) {
+                    maybeSetupPdfView();
+                    if (PdfUtils.isInlinePdfV2Enabled()) {
+                        if (mIsEditModeFromToolbar) {
+                            if (mPdfView != null) {
+                                setTextSearchActive(false);
+                            }
+                            delegate.onEditModeChanged(true);
+                        } else {
+                            setToolBoxViewVisibility(delegate.shouldShowToolBoxView());
                         }
-                        mDelegate.onEditModeChanged(true);
-                    } else {
-                        setToolBoxViewVisibility(mDelegate.shouldShowToolBoxView());
                     }
                 }
             }
@@ -2190,13 +2192,16 @@ public class PdfCoordinator
 
         // Record abort when there is paired pdf load but no load success or error.
         recordAbortIfLoadInProgress();
-        if (!mFragmentManager.isDestroyed() && mChromePdfViewerFragment.getDelegate() == this) {
-            FragmentTransaction transaction =
-                    mFragmentManager.beginTransaction().remove(mChromePdfViewerFragment);
-            if (PdfUtils.isReuseFragmentEnabled()) {
-                transaction.commitNowAllowingStateLoss();
-            } else {
-                transaction.commitAllowingStateLoss();
+        if (mChromePdfViewerFragment.getDelegate() == this) {
+            mChromePdfViewerFragment.setDelegate(null);
+            if (!mFragmentManager.isDestroyed()) {
+                FragmentTransaction transaction =
+                        mFragmentManager.beginTransaction().remove(mChromePdfViewerFragment);
+                if (PdfUtils.isReuseFragmentEnabled()) {
+                    transaction.commitNowAllowingStateLoss();
+                } else {
+                    transaction.commitAllowingStateLoss();
+                }
             }
         }
         mChromePdfViewerFragment = null;
@@ -2692,11 +2697,16 @@ public class PdfCoordinator
         mIsPdfLoaded = false;
         resetPendingSaveState();
         // Remove current fragment.
-        mFragmentManager
-                .beginTransaction()
-                .remove(mChromePdfViewerFragment)
-                .commitAllowingStateLoss();
-        mFragmentManager.executePendingTransactions();
+        if (mChromePdfViewerFragment != null) {
+            if (mChromePdfViewerFragment.getDelegate() == this) {
+                mChromePdfViewerFragment.setDelegate(null);
+            }
+            mFragmentManager
+                    .beginTransaction()
+                    .remove(mChromePdfViewerFragment)
+                    .commitAllowingStateLoss();
+            mFragmentManager.executePendingTransactions();
+        }
 
         // Create new fragment.
         mChromePdfViewerFragment = new ChromePdfViewerFragment(this);
