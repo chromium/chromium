@@ -10,6 +10,7 @@ import androidx.annotation.Nullable;
 
 import org.jni_zero.CalledByNative;
 import org.jni_zero.JNINamespace;
+import org.jni_zero.JniType;
 import org.jni_zero.NativeMethods;
 
 import org.chromium.base.TerminationStatus;
@@ -27,6 +28,7 @@ import org.chromium.content_public.browser.WebContents;
 import org.chromium.content_public.browser.WebContentsObserver;
 import org.chromium.content_public.browser.selection.SelectionPopupController;
 
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /** Collection of test-only WebContents utilities. */
@@ -56,6 +58,7 @@ public class WebContentsUtils {
 
     /**
      * Gets the currently focused {@link RenderFrameHost} instance for a given {@link WebContents}.
+     *
      * @param webContents The WebContents in use.
      */
     public static RenderFrameHost getFocusedFrame(final WebContents webContents) {
@@ -140,8 +143,8 @@ public class WebContentsUtils {
      * Create and initialize a new {@link SelectionPopupController} instance for testing.
      *
      * @param webContents {@link WebContents} object.
-     * @return {@link SelectionPopupController} object used for the give WebContents.
-     *         Creates one if not present.
+     * @return {@link SelectionPopupController} object used for the give WebContents. Creates one if
+     *     not present.
      */
     public static SelectionPopupController createSelectionPopupController(WebContents webContents) {
         return SelectionPopupControllerImpl.createForTesting(webContents);
@@ -149,8 +152,9 @@ public class WebContentsUtils {
 
     /**
      * Checks if the given WebContents has a valid {@link ActionMode.Callback} set in place.
-     * @return {@code true} if WebContents (its SelectionPopupController) has a valid
-     *         action mode callback object.
+     *
+     * @return {@code true} if WebContents (its SelectionPopupController) has a valid action mode
+     *     callback object.
      */
     public static boolean isActionModeSupported(WebContents webContents) {
         SelectionPopupControllerImpl controller =
@@ -206,17 +210,64 @@ public class WebContentsUtils {
      */
     public static void waitForCopyableViewInWebContents(final WebContents webContents)
             throws TimeoutException {
+        waitForCopyableViewInWebContents(
+                webContents, CallbackHelper.WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Blocks the current execution until the primary main frame is in a steady state so the caller
+     * can issue an `viz::CopyOutputRequest` against it.
+     *
+     * <p>See also, WaitForCopyableViewInFrame in content_browser_test_utils_internal.h.
+     *
+     * @param webContents The WebContents whose main frame we wish to wait on.
+     * @param timeout The maximum time to wait.
+     * @param unit The time unit of the {@code timeout} argument.
+     */
+    public static void waitForCopyableViewInWebContents(
+            final WebContents webContents, long timeout, TimeUnit unit) throws TimeoutException {
         CallbackHelper callbackHelper = new CallbackHelper();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     WebContentsUtilsJni.get()
                             .notifyCopyableViewInWebContents(
-                                    webContents,
-                                    () -> {
-                                        callbackHelper.notifyCalled();
-                                    });
+                                    webContents, callbackHelper::notifyCalled);
                 });
-        callbackHelper.waitForOnly();
+        callbackHelper.waitForOnly(timeout, unit);
+    }
+
+    /**
+     * Blocks the current execution until the primary main frame is ready to receive input events
+     * (i.e. paint-holding has ended and the input router is active).
+     *
+     * <p>See also, ReadyForInputObserver in content/public/test/browser_test_utils.h.
+     *
+     * @param webContents The WebContents whose main frame we wish to wait on.
+     */
+    public static void waitForReadyForInput(final WebContents webContents) throws TimeoutException {
+        waitForReadyForInput(webContents, CallbackHelper.WAIT_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+    }
+
+    /**
+     * Blocks the current execution until the primary main frame is ready to receive input events
+     * (i.e. paint-holding has ended and the input router is active).
+     *
+     * <p>See also, ReadyForInputObserver in content/public/test/browser_test_utils.h.
+     *
+     * @param webContents The WebContents whose main frame we wish to wait on.
+     * @param timeout The maximum time to wait.
+     * @param unit The time unit of the {@code timeout} argument.
+     */
+    public static void waitForReadyForInput(
+            final WebContents webContents, long timeout, TimeUnit unit) throws TimeoutException {
+        CallbackHelper callbackHelper = new CallbackHelper();
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    WebContentsUtilsJni.get()
+                            .notifyReadyForInputInWebContents(
+                                    webContents, callbackHelper::notifyCalled);
+                });
+        callbackHelper.waitForOnly(timeout, unit);
     }
 
     @NativeMethods
@@ -231,6 +282,10 @@ public class WebContentsUtils {
         void crashTab(WebContents webContents);
 
         void notifyCopyableViewInWebContents(WebContents webContents, Runnable doneCallback);
+
+        void notifyReadyForInputInWebContents(
+                @JniType("content::WebContents*") WebContents webContents,
+                @JniType("base::OnceClosure") Runnable doneCallback);
 
         void simulateEndOfPaintHolding(WebContents webContents);
     }

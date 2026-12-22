@@ -46,6 +46,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 /** Integration tests for text input for Android L (or above) features. */
@@ -168,7 +169,12 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
                     getActivity().getActiveShell().loadUrl(url);
                 });
         waitForActiveShellToBeDoneLoading();
-        done.waitForCallback(currentCallCount);
+        done.waitForCallback(
+                currentCallCount, 1, WAIT_PAGE_LOADING_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        WebContentsUtils.waitForCopyableViewInWebContents(
+                getWebContents(), WAIT_PAGE_LOADING_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        WebContentsUtils.waitForReadyForInput(
+                getWebContents(), WAIT_PAGE_LOADING_TIMEOUT_SECONDS, TimeUnit.SECONDS);
     }
 
     void clearEventLogs() throws Exception {
@@ -718,15 +724,18 @@ class ImeActivityTestRule extends ContentShellActivityTestRule {
     }
 
     /**
-     * Waits for layout bounds, simulates the end of paint holding, and clicks the node.
+     * Waits for layout bounds, compositor surface readiness, and input readiness, then clicks the
+     * node.
      *
      * @param id ID of the element to click.
      */
     void clickNode(final String id) throws TimeoutException {
         WebContentsImpl webContents = (WebContentsImpl) getWebContents();
         DOMUtils.waitForNonZeroNodeBounds(webContents, id);
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> WebContentsUtils.simulateEndOfPaintHolding(webContents));
+        WebContentsUtils.waitForCopyableViewInWebContents(
+                webContents, WAIT_PAGE_LOADING_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+        WebContentsUtils.waitForReadyForInput(
+                webContents, WAIT_PAGE_LOADING_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         Assert.assertTrue("Failed to dispatch touch event.", DOMUtils.clickNode(webContents, id));
     }
 

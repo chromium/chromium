@@ -16,11 +16,9 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CommandLineFlags;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.Feature;
 import org.chromium.base.test.util.UrlUtils;
 import org.chromium.content_public.browser.test.ContentJUnit4ClassRunner;
-import org.chromium.content_public.browser.test.util.DOMUtils;
 import org.chromium.content_public.browser.test.util.JavaScriptUtils;
 
 /** IME (input method editor) and text input tests for VK policy and show/hide APIs. */
@@ -52,7 +50,7 @@ public class ImeInputVKApiTest {
         mRule.assertWaitForKeyboardStatus(false);
 
         // Show keyboard when manual policy element has focus and show API is called.
-        DOMUtils.clickNode(mRule.getWebContents(), "txt1");
+        mRule.clickNode("txt1");
         mRule.assertWaitForKeyboardStatus(true);
 
         // Hide keyboard once keyboard shows up and hide API is called.
@@ -72,12 +70,12 @@ public class ImeInputVKApiTest {
         mRule.assertWaitForKeyboardStatus(false);
 
         // Show keyboard when auto policy element has focus.
-        DOMUtils.clickNode(mRule.getWebContents(), "input_text");
+        mRule.clickNode("input_text");
         mRule.assertWaitForKeyboardStatus(true);
 
         // Don't change the state of the keyboard when policy is manual.
         // Show the keyboard as the state was shown.
-        DOMUtils.clickNode(mRule.getWebContents(), "txt2");
+        mRule.clickNode("txt2");
         mRule.assertWaitForKeyboardStatus(true);
     }
 
@@ -93,7 +91,7 @@ public class ImeInputVKApiTest {
 
         // Don't change the state of the keyboard when policy is manual.
         // Hide since the original state was hidden.
-        DOMUtils.clickNode(mRule.getWebContents(), "txt2");
+        mRule.clickNode("txt2");
         mRule.assertWaitForKeyboardStatus(false);
     }
 
@@ -109,14 +107,13 @@ public class ImeInputVKApiTest {
 
         // Don't change the state of the keyboard when policy is manual and
         // script switches focus to another manual element.
-        DOMUtils.clickNode(mRule.getWebContents(), "txt3");
+        mRule.clickNode("txt3");
         mRule.assertWaitForKeyboardStatus(false);
     }
 
     @Test
     @MediumTest
     @Feature({"VKGeometryChange", "Main"})
-    @DisabledTest(message = "https://crbug.com/580803463")
     public void testKeyboardGeometryChangeEventWithInsertText() throws Throwable {
         mRule.assertWaitForKeyboardStatus(true);
 
@@ -125,7 +122,7 @@ public class ImeInputVKApiTest {
         mRule.assertWaitForKeyboardStatus(false);
 
         // Show keyboard when manual policy element has focus and show API is called.
-        DOMUtils.clickNode(mRule.getWebContents(), "txt1");
+        mRule.clickNode("txt1");
         mRule.assertWaitForKeyboardStatus(true);
 
         // Now that the keyboard has been raised, we notify about the bounding rectangle.
