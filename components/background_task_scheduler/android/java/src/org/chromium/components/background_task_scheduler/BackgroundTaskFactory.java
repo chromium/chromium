@@ -14,8 +14,17 @@ import org.chromium.build.annotations.NullMarked;
 public interface BackgroundTaskFactory {
     /**
      * Creates a BackgroundTask class instance for a given task id.
+     *
      * @param taskId the task id for which to create a BackgroundTask class instance.
      * @return an instance of the corresponding BackgroundTask class or null if task id is unknown.
      */
     BackgroundTask getBackgroundTaskFromTaskId(int taskId);
+
+    /**
+     * Returns whether the app has visible UI. Used to schedule IPCs on background threads in order
+     * to avoid jank.
+     */
+    default boolean hasVisibleActivities() {
+        return false;
+    }
 }

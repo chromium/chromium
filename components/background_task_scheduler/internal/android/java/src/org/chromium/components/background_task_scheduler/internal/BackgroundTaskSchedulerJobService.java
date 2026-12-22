@@ -16,7 +16,6 @@ import androidx.core.os.BuildCompat;
 
 import org.chromium.base.Log;
 import org.chromium.base.ResettersForTesting;
-import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.components.background_task_scheduler.TaskInfo;
 import org.chromium.components.background_task_scheduler.TaskParameters;
@@ -211,10 +210,10 @@ class BackgroundTaskSchedulerJobService implements BackgroundTaskSchedulerDelega
         return networkType;
     }
 
+    // May run on either the UI thread or BackgroundTaskSchedulerImpl's serial background sequence;
+    // JobScheduler IPC and createJobInfoFromTaskInfo() are thread-safe.
     @Override
     public boolean schedule(Context context, TaskInfo taskInfo) {
-        ThreadUtils.assertOnUiThread();
-
         JobInfo jobInfo = createJobInfoFromTaskInfo(context, taskInfo);
 
         JobScheduler jobScheduler =
@@ -234,9 +233,9 @@ class BackgroundTaskSchedulerJobService implements BackgroundTaskSchedulerDelega
         }
     }
 
+    // May also run on BackgroundTaskSchedulerImpl's serial background sequence.
     @Override
     public void cancel(Context context, int taskId) {
-        ThreadUtils.assertOnUiThread();
         JobScheduler jobScheduler =
                 (JobScheduler) context.getSystemService(Context.JOB_SCHEDULER_SERVICE);
         try {

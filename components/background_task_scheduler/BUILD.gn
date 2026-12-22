@@ -5,6 +5,7 @@
 if (is_android) {
   import("//build/config/android/config.gni")
   import("//build/config/android/rules.gni")
+  import("//third_party/jni_zero/jni_zero.gni")
 }
 
 if (is_android) {
@@ -28,6 +29,8 @@ static_library("public") {
   sources = [
     "background_task.h",
     "background_task_scheduler.h",
+    "features.cc",
+    "features.h",
     "task_ids.h",
     "task_info.cc",
     "task_info.h",
@@ -39,6 +42,11 @@ static_library("public") {
     "//base",
     "//components/keyed_service/core",
   ]
+
+  if (is_android) {
+    sources += [ "android/background_task_scheduler_feature_map.cc" ]
+    deps = [ ":feature_map_jni_headers" ]
+  }
 }
 
 static_library("factory") {
@@ -69,12 +77,19 @@ if (is_android) {
     sources = [ "task_ids.h" ]
   }
 
+  generate_jni("feature_map_jni_headers") {
+    visibility = [ ":*" ]
+    sources = [ "android/java/src/org/chromium/components/background_task_scheduler/BackgroundTaskSchedulerFeatureMap.java" ]
+  }
+
   android_library("public_java") {
+    srcjar_deps = [ ":feature_map_jni_headers" ]
     sources = [
       "android/java/src/org/chromium/components/background_task_scheduler/BackgroundTask.java",
       "android/java/src/org/chromium/components/background_task_scheduler/BackgroundTaskFactory.java",
       "android/java/src/org/chromium/components/background_task_scheduler/BackgroundTaskScheduler.java",
       "android/java/src/org/chromium/components/background_task_scheduler/BackgroundTaskSchedulerExternalUma.java",
+      "android/java/src/org/chromium/components/background_task_scheduler/BackgroundTaskSchedulerFeatureMap.java",
       "android/java/src/org/chromium/components/background_task_scheduler/NativeBackgroundTask.java",
       "android/java/src/org/chromium/components/background_task_scheduler/NativeBackgroundTaskDelegate.java",
       "android/java/src/org/chromium/components/background_task_scheduler/TaskInfo.java",
@@ -86,6 +101,7 @@ if (is_android) {
       "//base:base_java",
       "//content/public/android:content_main_dex_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
+      "//third_party/jni_zero:jni_zero_java",
     ]
   }
 

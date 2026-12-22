@@ -8,6 +8,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 
 import org.jni_zero.CalledByNativeForTesting;
 
+import org.chromium.base.ApplicationStatus;
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.chrome.browser.auxiliary_search.AuxiliarySearchBackgroundTask;
@@ -61,6 +62,11 @@ public class ChromeBackgroundTaskFactory implements BackgroundTaskFactory {
         }
 
         return backgroundTask;
+    }
+
+    @Override
+    public boolean hasVisibleActivities() {
+        return ApplicationStatus.isInitialized() && ApplicationStatus.hasVisibleActivities();
     }
 
     private BackgroundTask createBackgroundTaskFromTaskId(int taskId) {

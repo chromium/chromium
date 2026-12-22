@@ -581,9 +581,10 @@ public class TaskInfo {
 
         /**
          * Set the optional extra values necessary for this task. Must only ever contain simple
-         * values supported by {@link android.os.BaseBundle}. All other values are thrown away.
-         * If the extras for this builder are not set, or set to null, the resulting
-         * {@link TaskInfo} will have an empty bundle (i.e. not null).
+         * values supported by {@link android.os.BaseBundle}. All other values are thrown away. If
+         * the extras for this builder are not set, or set to null, the resulting {@link TaskInfo}
+         * will have an empty bundle (i.e. not null). Callers must not mutate {@code bundle} after
+         * passing it here, as scheduling may read it on a background thread.
          *
          * @param bundle the bundle of extra values necessary for this task.
          * @return this {@link Builder}.

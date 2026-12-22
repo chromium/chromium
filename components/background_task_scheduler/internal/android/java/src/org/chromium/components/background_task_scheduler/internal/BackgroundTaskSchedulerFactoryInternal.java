@@ -51,6 +51,10 @@ public final class BackgroundTaskSchedulerFactoryInternal {
         sBackgroundTaskFactory = backgroundTaskFactory;
     }
 
+    static boolean hasVisibleActivities() {
+        return sBackgroundTaskFactory != null && sBackgroundTaskFactory.hasVisibleActivities();
+    }
+
     // Do not instantiate.
     private BackgroundTaskSchedulerFactoryInternal() {}
 }
