@@ -75,6 +75,7 @@ class FakeSandboxSupport final : public WebSandboxSupport {
     // `FontCache::CreateTypeface()` loads `filepath` directly from disk rather
     // than through `SkFontConfigInterface`.
     *armed_ = false;
+    requested_characters_.push_back(character);
     requested_locales_.push_back(String::FromUtf8(
         std::string_view(preferred_locale ? preferred_locale : "")));
     if (next_font_index_ >= font_paths_.size()) {
@@ -100,11 +101,15 @@ class FakeSandboxSupport final : public WebSandboxSupport {
                                       WebFontRenderStyle*) override {}
 
   const Vector<String>& RequestedLocales() const { return requested_locales_; }
+  const Vector<UChar32>& RequestedCharacters() const {
+    return requested_characters_;
+  }
 
  private:
   Vector<String> font_paths_;
   wtf_size_t next_font_index_ = 0;
   Vector<String> requested_locales_;
+  Vector<UChar32> requested_characters_;
   raw_ptr<bool> armed_;
 };
 
@@ -140,12 +145,17 @@ class FallbackRecordingPlatformSupport final : public TestingPlatformSupport {
     return sandbox_.RequestedLocales();
   }
 
+  const Vector<UChar32>& RequestedCharacters() const {
+    return sandbox_.RequestedCharacters();
+  }
+
  private:
   bool armed_ = false;
   FakeSandboxSupport sandbox_;
 };
 
 class FontFallbackIteratorPriorityTest : public FontTestBase {};
+class FontFallbackIteratorSystemFallbackTest : public FontTestBase {};
 
 }  // namespace
 
@@ -216,6 +226,50 @@ TEST_F(FontFallbackIteratorPriorityTest,
                   ->HasFontData());
   ASSERT_EQ(2u, platform->RequestedLocales().size());
   EXPECT_NE("und-Zsye", platform->RequestedLocales()[1]);
+}
+
+// Regression test for https://crbug.com/485397141: system fallback may return
+// a font that covers the first character of a cluster but not the rest, e.g.
+// Noto Sans Grantha covers TAMIL LETTER PA (U+0BAA) but not TAMIL VOWEL SIGN U
+// (U+0BC1). When the shaper comes back with a run that starts with the same
+// character, `FontFallbackIterator` must ask system fallback for the other
+// unshaped characters rather than giving up with the last resort font.
+TEST_F(FontFallbackIteratorSystemFallbackTest, RetriesWithOtherHintChars) {
+  ScopedTestingPlatformSupport<FallbackRecordingPlatformSupport> platform;
+
+  Font* test_font = CreateTestFont(AtomicString("TestFont"),
+                                   test::PlatformTestDataPath("Ahem.woff"), 16);
+  FontFallbackIterator iterator =
+      test_font->CreateFontFallbackIterator(FontFallbackPriority::kText);
+
+  // 1. Primary CSS font (`Ahem.woff`).
+  ASSERT_TRUE(platform->NextWithArmedSandbox(iterator, {})->HasFontData());
+  EXPECT_TRUE(platform->RequestedCharacters().empty());
+  EXPECT_FALSE(iterator.NeedsHintList());
+
+  // 2. System fallback for the first character of the run.
+  FontDataForRangeSet* first_fallback =
+      platform->NextWithArmedSandbox(iterator, {0x0BAA});
+  ASSERT_TRUE(first_fallback->HasFontData());
+  EXPECT_EQ(Vector<UChar32>({0x0BAA}), platform->RequestedCharacters());
+
+  // 3. The run still starts with U+0BAA, so a full hint list is needed to
+  // find another character to ask system fallback for.
+  EXPECT_TRUE(iterator.NeedsHintList());
+  FontDataForRangeSet* second_fallback =
+      platform->NextWithArmedSandbox(iterator, {0x0BAA, 0x0BC1, 0x0BA4});
+  ASSERT_TRUE(second_fallback->HasFontData());
+  EXPECT_NE(first_fallback->FontData(), second_fallback->FontData());
+  EXPECT_EQ(Vector<UChar32>({0x0BAA, 0x0BC1}), platform->RequestedCharacters());
+
+  // 4. If the chosen hint character was already asked for, other unshaped
+  // characters are tried.
+  FontDataForRangeSet* third_fallback =
+      platform->NextWithArmedSandbox(iterator, {0x0BAA, 0x0BC1, 0x0BA4});
+  ASSERT_TRUE(third_fallback->HasFontData());
+  EXPECT_NE(second_fallback->FontData(), third_fallback->FontData());
+  EXPECT_EQ(Vector<UChar32>({0x0BAA, 0x0BC1, 0x0BA4}),
+            platform->RequestedCharacters());
 }
 #endif  // BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 

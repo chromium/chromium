@@ -40,7 +40,8 @@ class PLATFORM_EXPORT FontFallbackIterator {
   // HarfBuzzShaper to avoid spending too much time and resources collecting a
   // full hint character list. Returns true when the next font in line is a
   // segmented font, i.e. one that requires the hint list to work out which
-  // unicode range segment should be used.
+  // unicode range segment should be used, or when system fallback needs to
+  // look for unshaped characters other than one it was already asked for.
   bool NeedsHintList() const;
   static wtf_size_t ChooseHintIndex(const FontFallbackIterator::HintCharList&);
 
@@ -65,6 +66,8 @@ class PLATFORM_EXPORT FontFallbackIterator {
       const HintCharList& hint_list);
   const SimpleFontData* UniqueSystemFontForHintList(
       const HintCharList& hint_list);
+  // Whether `font_data`'s typeface was already returned from Next().
+  bool WasFontReturned(const SimpleFontData* font_data) const;
 
   const FontDescription& font_description_;
   FontFallbackList* font_fallback_list_;

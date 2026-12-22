@@ -105,6 +105,16 @@ bool FontFallbackIterator::NeedsHintList() const {
   if (fallback_stage_ == kSegmentedFace)
     return true;
 
+  // Once system fallback has been asked for a character, the shaper may come
+  // back with a run that starts with the same character, e.g. when the
+  // fallback font covers a base letter but not its combining marks. A full
+  // hint list is needed then to ask for the other unshaped characters.
+  if ((fallback_stage_ == kSystemFonts ||
+       fallback_stage_ == kFallbackPriorityFonts) &&
+      !previously_asked_for_hint_.empty()) {
+    return true;
+  }
+
   if (fallback_stage_ != kFontGroupFonts)
     return false;
 
@@ -307,24 +317,52 @@ wtf_size_t FontFallbackIterator::ChooseHintIndex(
 
 const SimpleFontData* FontFallbackIterator::UniqueSystemFontForHintList(
     const HintCharList& hint_list) {
-  // When we're asked for a fallback for the same characters again, we give up
-  // because the shaper must have previously tried shaping with the font
-  // already.
   if (!hint_list.size())
     return nullptr;
 
   FontCache& font_cache = FontCache::Get();
+  const SimpleFontData* primary_font =
+      font_fallback_list_->PrimarySimpleFontDataWithSpace(font_description_);
   UChar32 hint = hint_list[ChooseHintIndex(hint_list)];
 
-  if (!hint || previously_asked_for_hint_.Contains(hint))
-    return nullptr;
-  previously_asked_for_hint_.insert(hint);
+  if (hint && !previously_asked_for_hint_.Contains(hint)) {
+    previously_asked_for_hint_.insert(hint);
+    return font_cache.FallbackFontForCharacter(font_description_, hint,
+                                               primary_font);
+  }
 
-  const SimpleFontData* font_data = font_cache.FallbackFontForCharacter(
-      font_description_, hint,
-      font_fallback_list_->PrimarySimpleFontDataWithSpace(font_description_));
+  // The shaper has already tried the font returned for `hint`, but some
+  // characters still failed to shape. This happens when the fallback font only
+  // partially covers a script, e.g. Noto Sans Grantha covers a few Tamil
+  // letters but none of the Tamil vowel signs (crbug.com/485397141). Ask for
+  // the other unshaped characters instead of giving up. Limit the number of
+  // lookups, as each may be a round trip to the browser process.
+  constexpr int kMaxAdditionalHintLookups = 8;
+  int lookups = 0;
+  for (UChar32 hint_char : hint_list) {
+    if (lookups >= kMaxAdditionalHintLookups) {
+      break;
+    }
+    if (!hint_char || !unicode::HasLikelyScript(hint_char) ||
+        previously_asked_for_hint_.Contains(hint_char)) {
+      continue;
+    }
+    previously_asked_for_hint_.insert(hint_char);
+    ++lookups;
+    const SimpleFontData* font_data = font_cache.FallbackFontForCharacter(
+        font_description_, hint_char, primary_font);
+    if (font_data && !WasFontReturned(font_data)) {
+      return font_data;
+    }
+  }
+  return nullptr;
+}
 
-  return font_data;
+bool FontFallbackIterator::WasFontReturned(
+    const SimpleFontData* font_data) const {
+  const SkTypeface* typeface = font_data->PlatformData().Typeface();
+  return typeface && unique_font_data_for_range_sets_returned_.Contains(
+                         typeface->uniqueID());
 }
 
 bool FontFallbackIterator::operator==(const FontFallbackIterator& other) const {
