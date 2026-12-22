@@ -27,6 +27,7 @@ import android.view.Window;
 import android.view.WindowManager.LayoutParams;
 
 import androidx.core.graphics.Insets;
+import androidx.core.view.DisplayCutoutCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import org.junit.Assert;
@@ -586,6 +587,77 @@ public class DisplayCutoutControllerTest {
         clearInvocations(mDelegate);
         controller.setViewportFit(ViewportFit.AUTO);
         verify(mDelegate).setEdgeToEdgeState(false);
+    }
+
+    @Test
+    public void testFullscreenCoverExcludesHiddenSystemBarsFromSafeArea() {
+        WindowInsetsCompat insetsWithCutout =
+                mockStableBarInsets(INITIAL_STATUS_BAR_INSETS, INITIAL_NAV_BAR_INSETS);
+        DisplayCutoutCompat cutout =
+                new DisplayCutoutCompat(new Rect(0, 24, 0, 0), /* boundingRects= */ null);
+        when(insetsWithCutout.getDisplayCutout()).thenReturn(cutout);
+
+        DisplayCutoutController controller = createShortEdgesController(insetsWithCutout);
+        when(mDelegate.getDisplayMode()).thenReturn(DisplayMode.FULLSCREEN);
+
+        clearInvocations(mWebContents);
+        controller.setViewportFit(ViewportFit.COVER);
+
+        ArgumentCaptor<Rect> safeAreaCaptor = ArgumentCaptor.forClass(Rect.class);
+        verify(mWebContents).setDisplayCutoutSafeArea(safeAreaCaptor.capture());
+        Assert.assertEquals(new Rect(0, 24, 0, 0), safeAreaCaptor.getValue());
+    }
+
+    @Test
+    public void testFullscreenCoverWithoutCutoutHasEmptySafeArea() {
+        WindowInsetsCompat insetsWithoutCutout =
+                mockStableBarInsets(INITIAL_STATUS_BAR_INSETS, INITIAL_NAV_BAR_INSETS);
+
+        DisplayCutoutController controller = createShortEdgesController(insetsWithoutCutout);
+        when(mDelegate.getDisplayMode()).thenReturn(DisplayMode.FULLSCREEN);
+
+        clearInvocations(mWebContents);
+        controller.setViewportFit(ViewportFit.COVER);
+
+        ArgumentCaptor<Rect> safeAreaCaptor = ArgumentCaptor.forClass(Rect.class);
+        verify(mWebContents).setDisplayCutoutSafeArea(safeAreaCaptor.capture());
+        Assert.assertEquals(new Rect(), safeAreaCaptor.getValue());
+    }
+
+    @Test
+    public void testStandaloneCoverHtmlFullscreenExcludesHiddenSystemBars() {
+        WindowInsetsCompat barOnlyInsets =
+                mockStableBarInsets(INITIAL_STATUS_BAR_INSETS, INITIAL_NAV_BAR_INSETS);
+        DisplayCutoutController controller = createShortEdgesController(barOnlyInsets);
+
+        clearInvocations(mWebContents);
+        controller.setViewportFit(ViewportFit.COVER);
+
+        ArgumentCaptor<Rect> safeAreaCaptor = ArgumentCaptor.forClass(Rect.class);
+        verify(mWebContents).setDisplayCutoutSafeArea(safeAreaCaptor.capture());
+        Assert.assertEquals(INITIAL_EXPECTED_SAFE_AREA, safeAreaCaptor.getValue());
+
+        // Entering HTML fullscreen hides system bars and clears the cached bar safe area.
+        clearInvocations(mWebContents);
+        when(mWebContents.isFullscreenForCurrentTab()).thenReturn(true);
+        controller
+                .getWebContentObserverForTesting()
+                .didToggleFullscreenModeForTab(
+                        /* enteredFullscreen= */ true, /* willCauseResize= */ true);
+
+        verify(mWebContents).setDisplayCutoutSafeArea(safeAreaCaptor.capture());
+        Assert.assertEquals(new Rect(), safeAreaCaptor.getValue());
+
+        // Exiting HTML fullscreen restores the visible system bar safe area.
+        clearInvocations(mWebContents);
+        when(mWebContents.isFullscreenForCurrentTab()).thenReturn(false);
+        controller
+                .getWebContentObserverForTesting()
+                .didToggleFullscreenModeForTab(
+                        /* enteredFullscreen= */ false, /* willCauseResize= */ true);
+
+        verify(mWebContents).setDisplayCutoutSafeArea(safeAreaCaptor.capture());
+        Assert.assertEquals(INITIAL_EXPECTED_SAFE_AREA, safeAreaCaptor.getValue());
     }
 
     @Test

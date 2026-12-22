@@ -198,6 +198,8 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
         @Override
         public void didToggleFullscreenModeForTab(
                 boolean enteredFullscreen, boolean willCauseResize) {
+            mCachedBrowserSafeAreaInsets = EMPTY_RECT;
+            mCachedBrowserSafeAreaInsetsRotation = INVALID_DISPLAY_ROTATION;
             maybeUpdateLayout();
         }
     }
@@ -496,13 +498,20 @@ public class DisplayCutoutController implements InsetObserver.WindowInsetObserve
         WindowInsetsCompat windowInsets = mInsetObserver.getLastRawWindowInsets();
         if (windowInsets == null) return new Rect();
 
+        WebContents webContents = mDelegate.getWebContents();
+        boolean isFullscreen =
+                mDelegate.getDisplayMode() == DisplayMode.FULLSCREEN
+                        || (webContents != null && webContents.isFullscreenForCurrentTab());
         Rect barInsets;
-        if (mDelegate.isShortEdgesCutoutModeEnabled()) {
+        if (isFullscreen) {
+            // Immersive / fullscreen mode hides system bars as transient overlays, so only the
+            // physical display cutout obstructs the viewport.
+            barInsets = new Rect();
+        } else if (mDelegate.isShortEdgesCutoutModeEnabled()) {
             // Use stable bar geometry so reload / pull-to-refresh does not transiently zero
             // CSS env(safe-area-inset-*) when bars are momentarily reported as not visible.
             Insets statusBarInsets = windowInsets.getInsetsIgnoringVisibility(statusBars());
             Insets navigationBarInsets = windowInsets.getInsetsIgnoringVisibility(navigationBars());
-            WebContents webContents = mDelegate.getWebContents();
             if (windowInsets.isVisible(ime())
                     && webContents != null
                     && shouldExcludeImeFromSafeArea(webContents.getVirtualKeyboardMode())) {
