@@ -377,9 +377,10 @@ class ContextualSearchSessionHandle {
   const DeselectedTabsMap& deselected_tabs_urls() const {
     return tab_context_.deselected;
   }
-  void set_deselected_tabs_urls(DeselectedTabsMap deselected_tabs_urls) {
-    tab_context_.deselected = std::move(deselected_tabs_urls);
-  }
+  // Replaces the deselected-tab map and downgrades any
+  // `kPendingRemovalDeselected` entries in `submitted_tabs_` whose tab ID is
+  // absent from `deselected_tabs_urls` to `kPendingRemoval`.
+  void set_deselected_tabs_urls(DeselectedTabsMap deselected_tabs_urls);
 
   // Returns the token for the tab session ID, searching both uploaded and
   // submitted tokens.
@@ -412,7 +413,11 @@ class ContextualSearchSessionHandle {
                         const GURL& url,
                         const std::string& title);
 
-  // Removes a tab from the deselected list (e.g. when it is re-selected).
+  // Removes a tab from `tab_context_.deselected` (e.g. when it is re-selected
+  // for an uncommitted attachment). Any `kPendingRemovalDeselected` entry in
+  // `submitted_tabs_` is intentionally preserved until a replacement is
+  // submitted, the tab closes or navigates away, or
+  // `set_deselected_tabs_urls()` replaces the map.
   void RemoveDeselectedTab(SessionID tab_session_id);
 
   // Clear all context controller files from this particular instance of the
@@ -420,7 +425,7 @@ class ContextualSearchSessionHandle {
   // controller, which may be shared with other session handles.
   // Promotes uploaded tabs into `submitted_tabs_` if `query_submitted` is true;
   // otherwise drops pending current-turn attachments (restoring any shadowed
-  // active submitted tab).
+  // active submitted tab or deselected state).
   void ClearFiles(bool query_submitted = false);
 
   // Returns the search url for a new query for opening. If the request info
@@ -696,9 +701,14 @@ class ContextualSearchSessionHandle {
     // `pending_attached_tabs_`).
     kActive,
     // Removed from active session context (by tab closure, navigation, or
-    // deletion) and retained until the next query submission for
-    // `TakeRemovedContexts()`, `IsTabDisplaced()`, and `IsContextDisplaced()`.
+    // deletion without deselection) and retained until the next query
+    // submission for `TakeRemovedContexts()`, `IsTabDisplaced()`, and
+    // `IsContextDisplaced()`.
     kPendingRemoval,
+    // Same as `kPendingRemoval`, but removed by explicit user deselection so
+    // cancelling an uncommitted same-page re-attachment restores deselection
+    // and `TakeRemovedContexts()` logs `kUserDeselected`.
+    kPendingRemovalDeselected,
   };
 
   struct SubmittedTabEntry {
@@ -713,7 +723,7 @@ class ContextualSearchSessionHandle {
 
   // Notifies tab context subscribers of the current `tab_context_` and clears
   // `tab_context_dirty_` (unless notifications are currently deferred via
-  // `defer_tab_context_notifications_`, in which case `tab_context_dirty_` is
+  // `DeferTabContextNotifications()`, in which case `tab_context_dirty_` is
   // set so the outermost scope notifies once).
   void NotifyTabContextSubscribers();
 
@@ -736,12 +746,29 @@ class ContextualSearchSessionHandle {
   // the effective attached snapshot changed.
   void AddAttachedTab(TabInfo tab);
 
+  enum class TabRemovalDeselectionMode {
+    // Restore any matching `kPendingRemovalDeselected` entry when removing a
+    // pending attachment; mark removed active submitted tabs `kPendingRemoval`.
+    kRestorePendingDeselection,
+    // Mark removed submitted tabs `kPendingRemovalDeselected` and do not
+    // restore prior deselection when removing a pending attachment.
+    kMarkDeselected,
+    // Mark removed active submitted tabs `kPendingRemoval` and do not restore
+    // prior deselection (for example, when the tab navigated away or closed).
+    kNone,
+  };
+
   // Removes pending tabs matching `file_token` and marks any matching active
-  // submitted tab as pending removal. Restores any shadowed active submitted
-  // tab when a pending entry is removed, and prunes `tab_context_.restored` and
-  // notifies subscribers unless notifications are deferred via
-  // `defer_tab_context_notifications_`.
-  void RemoveAttachedTabForToken(const base::UnguessableToken& file_token);
+  // submitted tab as pending removal (or deselected pending removal when
+  // `deselection_mode` is `kMarkDeselected`). Restores any shadowed active
+  // submitted tab, and restores prior deselection when a pending entry is
+  // removed under `kRestorePendingDeselection`. Prunes `tab_context_.restored`
+  // unless `defer_restored_tab_pruning_` is set, and notifies subscribers
+  // unless notifications are deferred via `DeferTabContextNotifications()`.
+  void RemoveAttachedTabForToken(
+      const base::UnguessableToken& file_token,
+      TabRemovalDeselectionMode deselection_mode =
+          TabRemovalDeselectionMode::kRestorePendingDeselection);
 
   // Returns true if `submitted_tabs_` contains an entry with
   // `context_token == token`. When `active_only` is true, only `kActive`
@@ -757,6 +784,13 @@ class ContextualSearchSessionHandle {
   // Returns true if `entry` is pending removal or shadowed by a different
   // pending attachment for the same `tab_id`.
   bool IsSubmittedEntryDisplaced(const SubmittedTabEntry& entry) const;
+
+  // If `tab_session_id` has no remaining pending or active submitted entry and
+  // has a `kPendingRemovalDeselected` entry matching `cancelled_url` (when both
+  // URLs are valid), restores its entry in `tab_context_.deselected`.
+  void RestoreDeselectionIfPendingRemoval(SessionID tab_session_id,
+                                          const GURL& cancelled_url,
+                                          const std::string& cancelled_title);
 
   // Notifies tab context subscribers if tab context has been updated
   // (`tab_context_dirty_` is set to `true`). Clears the dirty flag via

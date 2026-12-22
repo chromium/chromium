@@ -7626,8 +7626,10 @@ IN_PROC_BROWSER_TEST_F(
 IN_PROC_BROWSER_TEST_F(
     ContextualTasksExtensionHandlerBrowserTest,
     DeleteTabContext_RemovesRestoredTabAndAllowsReselection) {
+  ASSERT_TRUE(embedded_test_server()->Start());
+  const GURL restored_url = embedded_test_server()->GetURL("/title1.html");
   ASSERT_TRUE(ui_test_utils::NavigateToURLWithDisposition(
-      browser(), GURL("https://www.google.com/restored_page"),
+      browser(), restored_url,
       ui::mojom::WindowOpenDisposition::kNewForegroundTab,
       ui_test_utils::BROWSER_TEST_WAIT_FOR_LOAD_STOP));
   tabs::TabInterface* tab = TabListInterface::From(browser())->GetActiveTab();
@@ -7646,7 +7648,7 @@ IN_PROC_BROWSER_TEST_F(
   contextual_search::FileInfo submitted_file_info;
   submitted_file_info.file_token = submitted_token;
   submitted_file_info.tab_session_id = session_id;
-  submitted_file_info.tab_url = GURL("https://www.google.com/restored_page");
+  submitted_file_info.tab_url = restored_url;
   submitted_file_info.tab_title = "Restored Page";
   submitted_file_info.request_id = req_id;
   submitted_file_info.upload_status =
@@ -7658,7 +7660,7 @@ IN_PROC_BROWSER_TEST_F(
 
   contextual_search::TabInfo restored_tab;
   restored_tab.tab_id = session_id;
-  restored_tab.url = GURL("https://www.google.com/restored_page");
+  restored_tab.url = restored_url;
   restored_tab.title = "Restored Page";
   {
     base::RunLoop restore_loop;
@@ -7701,6 +7703,9 @@ IN_PROC_BROWSER_TEST_F(
   // report the re-selected tab as removed.
   {
     base::RunLoop reselect_notify_loop;
+    base::RunLoop upload_loop;
+    EXPECT_CALL(*mock_session_handle_, StartTabContextUploadFlow(_, _, _))
+        .WillOnce([&upload_loop](auto, auto, auto) { upload_loop.Quit(); });
     EXPECT_CALL(mock_page_, OnTabContextUpdated(_, _, _))
         .WillOnce([&reselect_notify_loop, tab_handle_id](
                       std::vector<searchbox::mojom::TabInfoPtr> tabs,
@@ -7725,6 +7730,7 @@ IN_PROC_BROWSER_TEST_F(
             }));
     add_loop.Run();
     reselect_notify_loop.Run();
+    upload_loop.Run();
     testing::Mock::VerifyAndClearExpectations(&mock_page_);
   }
   EXPECT_TRUE(mock_session_handle_->TakeRemovedContexts().empty());
