@@ -161,6 +161,7 @@ source_set("unit_tests") {
       "trusted_vault_request_unittest.cc",
       "trusted_vault_server_constants_unittest.cc",
       "trusted_vault_throttling_connection_impl_unittest.cc",
+      "vault_service_client_impl_unittest.cc",
     ]
 
     configs += [ "//build/config:precompiled_headers" ]
@@ -234,6 +235,8 @@ static_library("test_support") {
       "test/mock_security_domain_service_client.h",
       "test/mock_trusted_vault_throttling_connection.cc",
       "test/mock_trusted_vault_throttling_connection.h",
+      "test/mock_vault_service_client.cc",
+      "test/mock_vault_service_client.h",
     ]
 
     deps += [ "//services/network:test_support" ]

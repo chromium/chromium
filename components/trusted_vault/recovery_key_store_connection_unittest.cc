@@ -5,12 +5,13 @@
 #include "components/trusted_vault/recovery_key_store_connection.h"
 
 #include <memory>
-#include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
+#include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
-#include "base/metrics/histogram.h"
-#include "base/run_loop.h"
+#include "base/test/gmock_move_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/mock_callback.h"
 #include "base/test/protobuf_matchers.h"
@@ -18,36 +19,35 @@
 #include "base/test/task_environment.h"
 #include "base/test/test_future.h"
 #include "base/types/expected.h"
-#include "components/signin/public/identity_manager/access_token_info.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/trusted_vault/proto/recovery_key_store.pb.h"
 #include "components/trusted_vault/proto_string_bytes_conversion.h"
 #include "components/trusted_vault/recovery_key_store_connection_impl.h"
-#include "components/trusted_vault/securebox.h"
-#include "components/trusted_vault/test/fake_trusted_vault_access_token_fetcher.h"
+#include "components/trusted_vault/test/mock_vault_service_client.h"
 #include "components/trusted_vault/test/recovery_key_store_certificate_test_util.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
+#include "components/trusted_vault/trusted_vault_request.h"
+#include "components/trusted_vault/vault_service_client.h"
+#include "google_apis/gaia/core_account_id.h"
+#include "google_apis/gaia/gaia_id.h"
 #include "net/base/net_errors.h"
 #include "net/http/http_status_code.h"
-#include "services/network/public/cpp/resource_request.h"
+#include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
-#include "services/network/test/test_utils.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace trusted_vault {
 
 namespace {
 
 using base::test::EqualsProto;
+using testing::_;
 using testing::Eq;
-using testing::HasSubstr;
-using testing::IsNull;
-using testing::Not;
 using testing::NotNull;
-using testing::UnorderedElementsAre;
 using ResponseMatchFlags = network::TestURLLoaderFactory::ResponseMatchFlags;
 
 using UpdateRecoveryKeyStoreFuture =
@@ -60,20 +60,40 @@ using FetchCertFuture = base::test::TestFuture<
     base::expected<RecoveryKeyStoreCertificate,
                    RecoveryKeyStoreCertificateFetchStatus>>;
 
-constexpr char kPasskeysApplicationKeyName[] =
-    "security_domain_member_key_encrypted_locally";
+struct HttpStatusErrorCase {
+  TrustedVaultRequest::HttpStatus http_status;
+  RecoveryKeyStoreStatus expected_status;
+};
 
-constexpr std::string_view kBackendPublicKey1 = "backend-public-key-1";
-constexpr std::string_view kVaultHandle1 = "vault-handle-1";
-constexpr std::string_view kBackendPublicKey2 = "backend-public-key-2";
-constexpr std::string_view kVaultHandle2 = "vault-handle-2";
+constexpr HttpStatusErrorCase kHttpStatusErrorCases[] = {
+    {TrustedVaultRequest::HttpStatus::kBadRequest,
+     RecoveryKeyStoreStatus::kOtherError},
+    {TrustedVaultRequest::HttpStatus::kNotFound,
+     RecoveryKeyStoreStatus::kOtherError},
+    {TrustedVaultRequest::HttpStatus::kConflict,
+     RecoveryKeyStoreStatus::kOtherError},
+    {TrustedVaultRequest::HttpStatus::kOtherError,
+     RecoveryKeyStoreStatus::kOtherError},
+    {TrustedVaultRequest::HttpStatus::kNetworkError,
+     RecoveryKeyStoreStatus::kNetworkError},
+    {TrustedVaultRequest::HttpStatus::kPersistentAccessTokenFetchError,
+     RecoveryKeyStoreStatus::kPersistentAccessTokenFetchError},
+    {TrustedVaultRequest::HttpStatus::kTransientAccessTokenFetchError,
+     RecoveryKeyStoreStatus::kTransientAccessTokenFetchError},
+    {TrustedVaultRequest::HttpStatus::
+         kPrimaryAccountChangeAccessTokenFetchError,
+     RecoveryKeyStoreStatus::kPrimaryAccountChangeAccessTokenFetchError},
+};
+
+CoreAccountInfo MakeAccountInfo() {
+  CoreAccountInfo account_info;
+  account_info.gaia = GaiaId("test-gaia-id");
+  account_info.account_id = CoreAccountId::FromGaiaId(account_info.gaia);
+  return account_info;
+}
 
 class RecoveryKeyStoreConnectionImplTest : public testing::Test {
  protected:
-  static constexpr char kUpdateVaultUrl[] =
-      "https://cryptauthvault.googleapis.com/v1/vaults/0?alt=proto";
-  static constexpr char kListVaultsUrl[] =
-      "https://cryptauthvault.googleapis.com/v1/vaults";
   static constexpr char kRecoveryKeyStoreCertFileUrl[] =
       "https://www.gstatic.com/cryptauthvault/v0/cert.xml";
   static constexpr char kRecoveryKeyStoreSigFileUrl[] =
@@ -81,20 +101,24 @@ class RecoveryKeyStoreConnectionImplTest : public testing::Test {
 
   RecoveryKeyStoreConnectionImplTest() {
     clock_.SetNow(test_certs::kValidCertificateDate);
+    auto mock_vault_client =
+        std::make_unique<testing::StrictMock<MockVaultServiceClient>>();
+    mock_vault_service_client_ = mock_vault_client.get();
+    connection_ = std::make_unique<RecoveryKeyStoreConnectionImpl>(
+        test_url_loader_factory_.GetSafeWeakWrapper()->Clone(),
+        std::move(mock_vault_client));
   }
   ~RecoveryKeyStoreConnectionImplTest() override = default;
 
   RecoveryKeyStoreConnection* connection() { return connection_.get(); }
 
-  std::unique_ptr<RecoveryKeyStoreConnection::Request> UpdateRecoveryKeyStore(
-      const CoreAccountInfo& account_info,
-      const trusted_vault_pb::Vault& request,
-      RecoveryKeyStoreConnection::UpdateRecoveryKeyStoreCallback callback) {
-    return connection()->UpdateRecoveryKeyStore(account_info, request,
-                                                std::move(callback));
+  MockVaultServiceClient& mock_vault_service_client() {
+    return *mock_vault_service_client_;
   }
 
   trusted_vault_pb::Vault MakeRequest() {
+    static constexpr char kPasskeysApplicationKeyName[] =
+        "security_domain_member_key_encrypted_locally";
     trusted_vault_pb::Vault vault;
     vault.add_application_keys()->set_key_name(kPasskeysApplicationKeyName);
     vault.mutable_chrome_os_metadata()->set_device_id("test device id");
@@ -119,228 +143,128 @@ class RecoveryKeyStoreConnectionImplTest : public testing::Test {
                                         ResponseMatchFlags::kWaitForRequest));
   }
 
-  network::TestURLLoaderFactory::PendingRequest* GetPendingHTTPRequest() {
-    test_url_loader_factory_.WaitForRequest(
-        GURL(""), ResponseMatchFlags::kUrlMatchPrefix);
-    CHECK_EQ(test_url_loader_factory_.pending_requests()->size(), 1u);
-    return test_url_loader_factory_.GetPendingRequest(/*index=*/0);
-  }
-
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
 
   network::TestURLLoaderFactory test_url_loader_factory_;
 
-  std::unique_ptr<RecoveryKeyStoreConnection> connection_ =
-      std::make_unique<RecoveryKeyStoreConnectionImpl>(
-          base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-              &test_url_loader_factory_)
-              ->Clone(),
-          std::make_unique<FakeTrustedVaultAccessTokenFetcher>(
-              signin::AccessTokenInfo(
-                  "test access token",
-                  /*expiration_time_param=*/base::Time::Max(),
-                  /*id_token=*/"")));
+  std::unique_ptr<RecoveryKeyStoreConnection> connection_;
+  raw_ptr<MockVaultServiceClient> mock_vault_service_client_ = nullptr;
 
   base::SimpleTestClock clock_;
 };
 
 TEST_F(RecoveryKeyStoreConnectionImplTest,
        ShouldUpdateRecoveryKeyStoreAndHandleSuccess) {
+  const CoreAccountInfo account_info = MakeAccountInfo();
   const trusted_vault_pb::Vault request_proto = MakeRequest();
 
-  base::MockCallback<RecoveryKeyStoreConnection::UpdateRecoveryKeyStoreCallback>
-      callback;
-
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      UpdateRecoveryKeyStore(CoreAccountInfo(), request_proto, callback.Get());
-  EXPECT_THAT(request, NotNull());
-
-  const network::TestURLLoaderFactory::PendingRequest* pending_request =
-      GetPendingHTTPRequest();
-  ASSERT_THAT(pending_request, NotNull());
-  const network::ResourceRequest& resource_request = pending_request->request;
-  EXPECT_THAT(resource_request.method, Eq("PATCH"));
-  EXPECT_THAT(resource_request.url, Eq(kUpdateVaultUrl));
-
-  trusted_vault_pb::Vault deserialized_body;
-  EXPECT_TRUE(deserialized_body.ParseFromString(
-      network::GetUploadData(resource_request)));
-  EXPECT_THAT(network::GetUploadData(resource_request),
-              Eq(request_proto.SerializeAsString()));
-
-  EXPECT_CALL(callback, Run(Eq(RecoveryKeyStoreStatus::kSuccess)));
-  SimulateResponse(kUpdateVaultUrl, net::HttpStatusCode::HTTP_OK);
-}
-
-TEST_F(RecoveryKeyStoreConnectionImplTest,
-       ShouldHandleAccessTokenFetchFailureDuringUpdateRecoveryKeyStore) {
-  // Simulate a persistent failure during access token fetching when making an
-  // RecoveryKeyStoreConnection requests.
-  auto connection = std::make_unique<RecoveryKeyStoreConnectionImpl>(
-      base::MakeRefCounted<network::WeakWrapperSharedURLLoaderFactory>(
-          &test_url_loader_factory_)
-          ->Clone(),
-      std::make_unique<FakeTrustedVaultAccessTokenFetcher>(
-          base::unexpected(TrustedVaultAccessTokenFetcher::FetchingError::
-                               kPersistentAuthError)));
+  VaultServiceClient::UpdateVaultCallback vault_callback;
+  EXPECT_CALL(mock_vault_service_client(),
+              UpdateVault(Eq(account_info.account_id),
+                          EqualsProto(request_proto), _, _))
+      .WillOnce(MoveArgAndReturn<3>(
+          &vault_callback, std::make_unique<VaultServiceClient::Request>()));
 
   UpdateRecoveryKeyStoreFuture future;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection->UpdateRecoveryKeyStore(CoreAccountInfo(), MakeRequest(),
-                                         future.GetCallback());
+  std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
+      connection()->UpdateRecoveryKeyStore(account_info, request_proto,
+                                           future.GetCallback());
   ASSERT_THAT(request, NotNull());
-  EXPECT_EQ(future.Get(),
-            RecoveryKeyStoreStatus::kPersistentAccessTokenFetchError);
+  ASSERT_FALSE(future.IsReady());
+  ASSERT_TRUE(vault_callback);
 
-  // No network requests should be made.
-  EXPECT_EQ(test_url_loader_factory_.total_requests(), 0u);
+  std::move(vault_callback).Run(TrustedVaultRequest::HttpStatus::kSuccess);
+  EXPECT_EQ(future.Get(), RecoveryKeyStoreStatus::kSuccess);
 }
 
 TEST_F(RecoveryKeyStoreConnectionImplTest,
-       ShouldHandleFailedUpdateRecoveryKeyStoreRequest) {
-  for (const net::HttpStatusCode http_status :
-       {net::HTTP_BAD_REQUEST, net::HTTP_NOT_FOUND, net::HTTP_CONFLICT,
-        net::HTTP_INTERNAL_SERVER_ERROR}) {
-    base::MockCallback<
-        RecoveryKeyStoreConnection::UpdateRecoveryKeyStoreCallback>
-        callback;
-    std::unique_ptr<TrustedVaultConnection::Request> request =
-        connection()->UpdateRecoveryKeyStore(CoreAccountInfo(), MakeRequest(),
-                                             callback.Get());
+       ShouldHandleErrorsDuringUpdateRecoveryKeyStore) {
+  for (const HttpStatusErrorCase& error_case : kHttpStatusErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    VaultServiceClient::UpdateVaultCallback vault_callback;
+    EXPECT_CALL(mock_vault_service_client(), UpdateVault)
+        .WillOnce(MoveArgAndReturn<3>(
+            &vault_callback, std::make_unique<VaultServiceClient::Request>()));
+
+    UpdateRecoveryKeyStoreFuture future;
+    std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
+        connection()->UpdateRecoveryKeyStore(MakeAccountInfo(), MakeRequest(),
+                                             future.GetCallback());
     ASSERT_THAT(request, NotNull());
+    ASSERT_TRUE(vault_callback);
 
-    EXPECT_CALL(callback, Run(Eq(RecoveryKeyStoreStatus::kOtherError)));
-    SimulateResponse(kUpdateVaultUrl, http_status);
-  }
-}
-
-TEST_F(RecoveryKeyStoreConnectionImplTest,
-       ShouldHandleNetworkErrorDuringUpdateRecoveryKeyStore) {
-  for (net::Error net_error : {net::ERR_FAILED, net::ERR_NETWORK_CHANGED}) {
-    base::MockCallback<
-        RecoveryKeyStoreConnection::UpdateRecoveryKeyStoreCallback>
-        callback;
-    std::unique_ptr<TrustedVaultConnection::Request> request =
-        connection()->UpdateRecoveryKeyStore(CoreAccountInfo(), MakeRequest(),
-                                             callback.Get());
-    ASSERT_THAT(request, NotNull());
-
-    EXPECT_CALL(callback, Run(Eq(RecoveryKeyStoreStatus::kNetworkError)));
-    SimulateNetworkError(kUpdateVaultUrl, net_error);
-    EXPECT_EQ(test_url_loader_factory_.NumPending(), 0);
+    std::move(vault_callback).Run(error_case.http_status);
+    EXPECT_EQ(future.Get(), error_case.expected_status);
+    testing::Mock::VerifyAndClearExpectations(&mock_vault_service_client());
   }
 }
 
 TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldListVaults) {
+  static constexpr char kBackendPublicKey1[] = "backend-public-key-1";
+  static constexpr char kVaultHandle1[] = "vault-handle-1";
+  static constexpr char kBackendPublicKey2[] = "backend-public-key-2";
+  static constexpr char kVaultHandle2[] = "vault-handle-2";
+
+  const CoreAccountInfo account_info = MakeAccountInfo();
+  VaultServiceClient::ListVaultsCallback vault_callback;
+  EXPECT_CALL(mock_vault_service_client(),
+              ListVaults(Eq(account_info.account_id), _, _))
+      .WillOnce(MoveArgAndReturn<2>(
+          &vault_callback, std::make_unique<VaultServiceClient::Request>()));
+
   ListVaultsFuture future;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->ListRecoveryKeyStores(CoreAccountInfo(),
-                                          future.GetCallback());
+  std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
+      connection()->ListRecoveryKeyStores(account_info, future.GetCallback());
   ASSERT_THAT(request, NotNull());
+  ASSERT_FALSE(future.IsReady());
+  ASSERT_TRUE(vault_callback);
 
-  trusted_vault_pb::ListVaultsResponse response;
-  trusted_vault_pb::Vault* vault = response.add_vaults();
-  vault->mutable_vault_parameters()->set_backend_public_key(kBackendPublicKey1);
-  vault->mutable_vault_parameters()->set_vault_handle(kVaultHandle1);
-  const network::ResourceRequest& url_request =
-      GetPendingHTTPRequest()->request;
-  EXPECT_EQ(url_request.method, "GET");
-  EXPECT_THAT(url_request.url.GetQuery(), Not(HasSubstr("page_token")));
-  EXPECT_THAT(url_request.url.GetQuery(), HasSubstr("use_case=13"));
-  EXPECT_THAT(url_request.url.GetQuery(),
-              HasSubstr("challenge_not_required=1"));
-  SimulateResponse(kListVaultsUrl, net::HTTP_OK, response.SerializeAsString());
+  trusted_vault_pb::Vault vault1;
+  vault1.mutable_vault_parameters()->set_backend_public_key(kBackendPublicKey1);
+  vault1.mutable_vault_parameters()->set_vault_handle(kVaultHandle1);
 
-  auto result = future.Take();
+  trusted_vault_pb::Vault vault2;
+  vault2.mutable_vault_parameters()->set_backend_public_key(kBackendPublicKey2);
+  vault2.mutable_vault_parameters()->set_vault_handle(kVaultHandle2);
+
+  std::move(vault_callback)
+      .Run(std::vector<trusted_vault_pb::Vault>{vault1, vault2});
+
+  base::expected<std::vector<RecoveryKeyStoreEntry>, RecoveryKeyStoreStatus>
+      result = future.Take();
   ASSERT_TRUE(result.has_value());
-  EXPECT_EQ(result.value().size(), 1u);
-  EXPECT_EQ(result.value().at(0).backend_public_key,
+  ASSERT_EQ(result->size(), 2u);
+  EXPECT_EQ(result->at(0).backend_public_key,
             ProtoStringToBytes(kBackendPublicKey1));
-  EXPECT_EQ(result.value().at(0).vault_handle,
-            ProtoStringToBytes(kVaultHandle1));
-}
-
-TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldListVaultsWithPagination) {
-  ListVaultsFuture future;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->ListRecoveryKeyStores(CoreAccountInfo(),
-                                          future.GetCallback());
-  ASSERT_THAT(request, NotNull());
-  {
-    trusted_vault_pb::ListVaultsResponse response;
-    trusted_vault_pb::Vault* vault = response.add_vaults();
-    vault->mutable_vault_parameters()->set_backend_public_key(
-        kBackendPublicKey1);
-    vault->mutable_vault_parameters()->set_vault_handle(kVaultHandle1);
-    response.set_next_page_token("next-page-token");
-    EXPECT_THAT(GetPendingHTTPRequest()->request.url.GetQuery(),
-                Not(HasSubstr("page_token")));
-    SimulateResponse(kListVaultsUrl, net::HTTP_OK,
-                     response.SerializeAsString());
-    ASSERT_FALSE(future.IsReady());
-  }
-  {
-    trusted_vault_pb::ListVaultsResponse response;
-    trusted_vault_pb::Vault* vault = response.add_vaults();
-    vault->mutable_vault_parameters()->set_backend_public_key(
-        kBackendPublicKey2);
-    vault->mutable_vault_parameters()->set_vault_handle(kVaultHandle2);
-    EXPECT_THAT(GetPendingHTTPRequest()->request.url.GetQuery(),
-                HasSubstr("page_token=next-page-token"));
-    SimulateResponse(kListVaultsUrl, net::HTTP_OK,
-                     response.SerializeAsString());
-  }
-  auto result = future.Take();
-  ASSERT_TRUE(result.has_value());
-  EXPECT_EQ(result.value().size(), 2u);
-  EXPECT_EQ(result.value().at(0).backend_public_key,
-            ProtoStringToBytes(kBackendPublicKey1));
-  EXPECT_EQ(result.value().at(0).vault_handle,
-            ProtoStringToBytes(kVaultHandle1));
-  EXPECT_EQ(result.value().at(1).backend_public_key,
+  EXPECT_EQ(result->at(0).vault_handle, ProtoStringToBytes(kVaultHandle1));
+  EXPECT_EQ(result->at(1).backend_public_key,
             ProtoStringToBytes(kBackendPublicKey2));
-  EXPECT_EQ(result.value().at(1).vault_handle,
-            ProtoStringToBytes(kVaultHandle2));
+  EXPECT_EQ(result->at(1).vault_handle, ProtoStringToBytes(kVaultHandle2));
 }
 
-TEST_F(RecoveryKeyStoreConnectionImplTest,
-       ShouldHandleHttpErrorDuringListVaults) {
-  base::MockCallback<RecoveryKeyStoreConnection::ListRecoveryKeyStoresCallback>
-      callback;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->ListRecoveryKeyStores(CoreAccountInfo(), callback.Get());
-  ASSERT_THAT(request, NotNull());
+TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldHandleErrorsDuringListVaults) {
+  for (const HttpStatusErrorCase& error_case : kHttpStatusErrorCases) {
+    SCOPED_TRACE(testing::Message()
+                 << "http_status=" << static_cast<int>(error_case.http_status));
+    VaultServiceClient::ListVaultsCallback vault_callback;
+    EXPECT_CALL(mock_vault_service_client(), ListVaults)
+        .WillOnce(MoveArgAndReturn<2>(
+            &vault_callback, std::make_unique<VaultServiceClient::Request>()));
 
-  EXPECT_CALL(callback,
-              Run(Eq(base::unexpected(RecoveryKeyStoreStatus::kOtherError))));
-  SimulateResponse(kListVaultsUrl, net::HTTP_BAD_REQUEST);
-}
+    ListVaultsFuture future;
+    std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
+        connection()->ListRecoveryKeyStores(MakeAccountInfo(),
+                                            future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+    ASSERT_TRUE(vault_callback);
 
-TEST_F(RecoveryKeyStoreConnectionImplTest,
-       ShouldHandleNetworkErrorDuringListVaults) {
-  base::MockCallback<RecoveryKeyStoreConnection::ListRecoveryKeyStoresCallback>
-      callback;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->ListRecoveryKeyStores(CoreAccountInfo(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback,
-              Run(Eq(base::unexpected(RecoveryKeyStoreStatus::kNetworkError))));
-  SimulateNetworkError(kListVaultsUrl, net::ERR_FAILED);
-}
-
-TEST_F(RecoveryKeyStoreConnectionImplTest,
-       ShouldHandleBadProtoResponseDuringListVaults) {
-  base::MockCallback<RecoveryKeyStoreConnection::ListRecoveryKeyStoresCallback>
-      callback;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
-      connection()->ListRecoveryKeyStores(CoreAccountInfo(), callback.Get());
-  ASSERT_THAT(request, NotNull());
-
-  EXPECT_CALL(callback,
-              Run(Eq(base::unexpected(RecoveryKeyStoreStatus::kOtherError))));
-  SimulateResponse(kListVaultsUrl, net::HTTP_OK, "This is not a proto");
+    std::move(vault_callback).Run(base::unexpected(error_case.http_status));
+    ASSERT_FALSE(future.Get().has_value());
+    EXPECT_EQ(future.Get().error(), error_case.expected_status);
+    testing::Mock::VerifyAndClearExpectations(&mock_vault_service_client());
+  }
 }
 
 TEST_F(RecoveryKeyStoreConnectionImplTest,
@@ -349,7 +273,7 @@ TEST_F(RecoveryKeyStoreConnectionImplTest,
        {kRecoveryKeyStoreSigFileUrl, kRecoveryKeyStoreCertFileUrl}) {
     base::HistogramTester histogram_tester;
     FetchCertCallback callback;
-    std::unique_ptr<TrustedVaultConnection::Request> request =
+    std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
         connection()->FetchRecoveryKeyStoreCertificates(&clock_,
                                                         callback.Get());
     ASSERT_THAT(request, NotNull());
@@ -367,7 +291,7 @@ TEST_F(RecoveryKeyStoreConnectionImplTest,
        ShouldHandleParseErrorDuringFetchCerts) {
   base::HistogramTester histogram_tester;
   FetchCertCallback callback;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
+  std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
       connection()->FetchRecoveryKeyStoreCertificates(&clock_, callback.Get());
   ASSERT_THAT(request, NotNull());
   EXPECT_CALL(callback,
@@ -385,7 +309,7 @@ TEST_F(RecoveryKeyStoreConnectionImplTest,
 TEST_F(RecoveryKeyStoreConnectionImplTest, ShouldFetchAndParseCertificates) {
   base::HistogramTester histogram_tester;
   FetchCertFuture future;
-  std::unique_ptr<TrustedVaultConnection::Request> request =
+  std::unique_ptr<RecoveryKeyStoreConnection::Request> request =
       connection()->FetchRecoveryKeyStoreCertificates(&clock_,
                                                       future.GetCallback());
   SimulateResponse(kRecoveryKeyStoreCertFileUrl, net::HTTP_OK,
