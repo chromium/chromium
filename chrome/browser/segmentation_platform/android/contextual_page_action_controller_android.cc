@@ -63,7 +63,7 @@ void RunGetClassificationResultCallback(
 static void JNI_ContextualPageActionController_ComputeContextualPageAction(
     JNIEnv* env,
     Profile* profile,
-    jni_zero::JavaRef<jobject> j_input_context,
+    jni_zero::JavaRef<JInputContext> j_input_context,
     jni_zero::JavaRef<JCallback<JInteger>> j_callback) {
   if (!profile) {
     RunGetClassificationResultCallback(

@@ -29,32 +29,32 @@ class SegmentationPlatformServiceAndroid : public base::SupportsUserData::Data {
       SegmentationPlatformService* service);
   ~SegmentationPlatformServiceAndroid() override;
 
-  void GetSelectedSegment(JNIEnv* env,
-                          const std::string& segmentation_key,
-                          JavaRef<jobject> j_callback);
+  void GetSelectedSegment(
+      const std::string& segmentation_key,
+      JavaRef<JCallback<JSegmentSelectionResult>> j_callback);
 
-  void GetClassificationResult(JNIEnv* env,
-                               const std::string& segmentation_key,
-                               JavaRef<jobject> j_prediction_options,
-                               JavaRef<jobject> j_input_context,
-                               JavaRef<jobject> j_callback);
+  void GetClassificationResult(
+      JNIEnv* env,
+      const std::string& segmentation_key,
+      JavaRef<JPredictionOptions> j_prediction_options,
+      JavaRef<JInputContext> j_input_context,
+      JavaRef<JCallback<JClassificationResult>> j_callback);
 
-  ScopedJavaLocalRef<jobject> GetCachedSegmentResult(
+  ScopedJavaLocalRef<JSegmentSelectionResult> GetCachedSegmentResult(
       JNIEnv* env,
       const std::string& segmentation_key);
 
-  void GetInputKeysForModel(JNIEnv* env,
-                            const std::string& segmentation_key,
-                            JavaRef<jobject> j_callback);
+  void GetInputKeysForModel(const std::string& segmentation_key,
+                            JavaRef<JCallback<JArray<jstring>>> j_callback);
 
   void CollectTrainingData(JNIEnv* env,
                            int32_t j_segment_id,
                            int64_t j_request_id,
                            int64_t j_ukm_source_id,
-                           JavaRef<jobject> j_param,
-                           JavaRef<jobject> j_callback);
+                           JavaRef<JTrainingLabels> j_param,
+                           JavaRef<JCallback<JBoolean>> j_callback);
 
-  ScopedJavaLocalRef<jobject> GetJavaObject();
+  ScopedJavaLocalRef<JSegmentationPlatformServiceImpl> GetJavaObject();
 
  private:
   // A reference to the Java counterpart of this class.  See

@@ -16,7 +16,7 @@
 namespace {
 
 std::unique_ptr<KeyedService> CreateWrapperTrackerFactory(
-    jni_zero::ScopedJavaGlobalRef<jobject> jtracker,
+    jni_zero::ScopedJavaGlobalRef<JCppWrappedTestTracker> jtracker,
     content::BrowserContext* context) {
   return base::WrapUnique(
       new feature_engagement::WrappingTestTracker(jtracker));
@@ -24,8 +24,8 @@ std::unique_ptr<KeyedService> CreateWrapperTrackerFactory(
 
 }  // namespace
 
-static jni_zero::ScopedJavaLocalRef<jobject>
-JNI_TrackerFactory_GetTrackerForProfile(JNIEnv* env, Profile* profile) {
+static jni_zero::ScopedJavaLocalRef<JTracker>
+JNI_TrackerFactory_GetTrackerForProfile(Profile* profile) {
   CHECK(profile, base::NotFatalUntil::M161);
   return feature_engagement::Tracker::GetJavaObject(
       feature_engagement::TrackerFactory::GetInstance()->GetForBrowserContext(
@@ -33,15 +33,17 @@ JNI_TrackerFactory_GetTrackerForProfile(JNIEnv* env, Profile* profile) {
 }
 
 static void JNI_TrackerFactory_SetTestingFactory(
-    JNIEnv* env,
     Profile* profile,
-    jni_zero::JavaRef<jobject> jtracker) {
+    jni_zero::JavaRef<JTracker> jtracker) {
   CHECK(profile, base::NotFatalUntil::M161);
 
+  // `TrackerFactory.setTestingFactory` declares `Tracker`, while
+  // `WrappingTestTracker` invokes `CppWrappedTestTracker` methods on it.
   feature_engagement::TrackerFactory::GetInstance()->SetTestingFactory(
       profile,
       base::BindRepeating(&CreateWrapperTrackerFactory,
-                          jni_zero::ScopedJavaGlobalRef<jobject>(jtracker)));
+                          jni_zero::ScopedJavaGlobalRef<JCppWrappedTestTracker>(
+                              jtracker.As<JCppWrappedTestTracker>())));
 }
 
 DEFINE_JNI(TrackerFactory)

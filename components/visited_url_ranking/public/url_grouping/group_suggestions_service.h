@@ -13,6 +13,7 @@
 #include "components/visited_url_ranking/public/url_grouping/tab_event_tracker.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/visited_url_ranking/public/jni_headers/GroupSuggestionsService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -25,7 +26,7 @@ class GroupSuggestionsService : public KeyedService,
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type GroupSuggestionService for the given
   // GroupSuggestionService.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<JGroupSuggestionsService> GetJavaObject(
       GroupSuggestionsService* group_suggestion_service);
 #endif  // BUILDFLAG(IS_ANDROID)
 

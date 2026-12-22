@@ -16,7 +16,8 @@
 
 namespace feature_engagement {
 
-WrappingTestTracker::WrappingTestTracker(jni_zero::JavaRef<jobject> jtracker)
+WrappingTestTracker::WrappingTestTracker(
+    jni_zero::JavaRef<JCppWrappedTestTracker> jtracker)
     : java_tracker_(jtracker) {}
 WrappingTestTracker::~WrappingTestTracker() = default;
 
@@ -24,16 +25,14 @@ void WrappingTestTracker::NotifyEvent(const std::string& event) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> jevent(
       base::android::ConvertUTF8ToJavaString(env, event.c_str()));
-  Java_CppWrappedTestTracker_notifyEvent(jni_zero::AttachCurrentThread(),
-                                         java_tracker_, jevent);
+  java_tracker_->notifyEvent(env, jevent);
 }
 
 bool WrappingTestTracker::ShouldTriggerHelpUI(const base::Feature& feature) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> jfeature(
       base::android::ConvertUTF8ToJavaString(env, feature.name));
-  return Java_CppWrappedTestTracker_shouldTriggerHelpUi(
-      jni_zero::AttachCurrentThread(), java_tracker_, jfeature);
+  return java_tracker_->shouldTriggerHelpUi(env, jfeature);
 }
 
 Tracker::TriggerDetails WrappingTestTracker::ShouldTriggerHelpUIWithSnooze(
@@ -46,8 +45,7 @@ bool WrappingTestTracker::WouldTriggerHelpUI(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> jfeature(
       base::android::ConvertUTF8ToJavaString(env, feature.name));
-  return Java_CppWrappedTestTracker_wouldTriggerHelpUi(
-      jni_zero::AttachCurrentThread(), java_tracker_, jfeature);
+  return java_tracker_->wouldTriggerHelpUi(env, jfeature);
 }
 
 bool WrappingTestTracker::HasEverTriggered(const base::Feature& feature,
@@ -55,16 +53,14 @@ bool WrappingTestTracker::HasEverTriggered(const base::Feature& feature,
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> jfeature(
       base::android::ConvertUTF8ToJavaString(env, feature.name));
-  return Java_CppWrappedTestTracker_hasEverTriggered(
-      jni_zero::AttachCurrentThread(), java_tracker_, jfeature, from_window);
+  return java_tracker_->hasEverTriggered(env, jfeature, from_window);
 }
 
 void WrappingTestTracker::Dismissed(const base::Feature& feature) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> jfeature(
       base::android::ConvertUTF8ToJavaString(env, feature.name));
-  Java_CppWrappedTestTracker_dismissed(jni_zero::AttachCurrentThread(),
-                                       java_tracker_, jfeature);
+  java_tracker_->dismissed(env, jfeature);
 }
 
 void WrappingTestTracker::DismissedWithSnooze(
@@ -73,9 +69,8 @@ void WrappingTestTracker::DismissedWithSnooze(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> jfeature(
       base::android::ConvertUTF8ToJavaString(env, feature.name));
-  Java_CppWrappedTestTracker_dismissedWithSnooze(
-      jni_zero::AttachCurrentThread(), java_tracker_, jfeature,
-      static_cast<int>(snooze_action.value()));
+  java_tracker_->dismissedWithSnooze(env, jfeature,
+                                     static_cast<int>(snooze_action.value()));
 }
 
 std::unique_ptr<DisplayLockHandle> WrappingTestTracker::AcquireDisplayLock() {
@@ -98,8 +93,7 @@ void WrappingTestTracker::UnregisterPriorityNotificationHandler(
     const base::Feature& feature) {}
 
 bool WrappingTestTracker::IsInitialized() const {
-  return Java_CppWrappedTestTracker_isInitialized(
-      jni_zero::AttachCurrentThread(), java_tracker_);
+  return java_tracker_->isInitialized(jni_zero::AttachCurrentThread());
 }
 
 void WrappingTestTracker::AddOnInitializedCallback(

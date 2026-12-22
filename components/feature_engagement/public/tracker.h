@@ -25,6 +25,7 @@
 #include "components/keyed_service/core/keyed_service.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/feature_engagement/public/jni_headers/Tracker_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -141,7 +142,7 @@ class Tracker : public KeyedService, public base::SupportsUserData {
 
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type Tracker for the given Tracker.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
+  static jni_zero::ScopedJavaLocalRef<JTracker> GetJavaObject(
       Tracker* feature_engagement);
 #endif  // BUILDFLAG(IS_ANDROID)
 

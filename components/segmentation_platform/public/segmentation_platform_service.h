@@ -22,6 +22,7 @@
 #include "services/metrics/public/cpp/ukm_source_id.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/segmentation_platform/public/jni_headers/SegmentationPlatformService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -58,8 +59,8 @@ class SegmentationPlatformService : public KeyedService,
 #if BUILDFLAG(IS_ANDROID)
   // Returns a Java object of the type SegmentationPlatformService for the given
   // SegmentationPlatformService.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject(
-      SegmentationPlatformService* segmentation_platform_service);
+  static jni_zero::ScopedJavaLocalRef<JSegmentationPlatformService>
+  GetJavaObject(SegmentationPlatformService* segmentation_platform_service);
 #endif  // BUILDFLAG(IS_ANDROID)
   using SuccessCallback = base::OnceCallback<void(bool)>;
 

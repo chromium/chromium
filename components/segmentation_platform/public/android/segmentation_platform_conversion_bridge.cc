@@ -16,24 +16,24 @@
 namespace segmentation_platform {
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JSegmentSelectionResult>
 SegmentationPlatformConversionBridge::CreateJavaSegmentSelectionResult(
     JNIEnv* env,
     const SegmentSelectionResult& result) {
   int selected_segment = result.segment.has_value()
                              ? result.segment.value()
                              : proto::SegmentId::OPTIMIZATION_TARGET_UNKNOWN;
-  return Java_SegmentationPlatformConversionBridge_createSegmentSelectionResult(
+  return SegmentationPlatformConversionBridgeJni::createSegmentSelectionResult(
       env, result.is_ready, selected_segment, result.rank.has_value(),
       result.rank.has_value() ? *result.rank : 0);
 }
 
 // static
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JClassificationResult>
 SegmentationPlatformConversionBridge::CreateJavaClassificationResult(
     JNIEnv* env,
     const ClassificationResult& result) {
-  return Java_SegmentationPlatformConversionBridge_createClassificationResult(
+  return SegmentationPlatformConversionBridgeJni::createClassificationResult(
       env, static_cast<int>(result.status),
       base::android::ToJavaArrayOfStrings(env, result.ordered_labels),
       static_cast<int>(result.request_id.value()));

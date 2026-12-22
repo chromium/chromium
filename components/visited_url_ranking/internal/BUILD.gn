@@ -95,11 +95,11 @@ static_library("internal_url_grouping") {
     ]
 
     public_deps = [
+      ":jni_headers",
       "//components/visited_url_ranking/public:jni_headers",
-      "//url",
     ]
 
-    deps += [ ":jni_headers" ]
+    deps += [ "//url" ]
   }
 }
 

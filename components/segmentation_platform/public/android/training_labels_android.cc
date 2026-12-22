@@ -16,12 +16,11 @@ namespace segmentation_platform {
 // static
 TrainingLabels TrainingLabelsAndroid::ToNativeTrainingLabels(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_training_labels) {
+    jni_zero::JavaRef<JTrainingLabels> j_training_labels) {
   segmentation_platform::TrainingLabels training_labels;
-  std::string output_metric_name =
-      Java_TrainingLabels_getOutputMetricName(env, j_training_labels);
+  std::string output_metric_name = j_training_labels->getOutputMetricName(env);
   base::HistogramBase::Sample32 output_metric_sample =
-      Java_TrainingLabels_getOutputMetricSample(env, j_training_labels);
+      j_training_labels->getOutputMetricSample(env);
   training_labels.output_metric =
       std::make_pair(output_metric_name, output_metric_sample);
 

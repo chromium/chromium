@@ -17,17 +17,15 @@ namespace segmentation_platform {
 // static
 PredictionOptions PredictionOptionsAndroid::ToNativePredictionOptions(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> j_prediction_options) {
+    jni_zero::JavaRef<JPredictionOptions> j_prediction_options) {
   PredictionOptions prediction_options;
-  Java_PredictionOptions_fillNativePredictionOptions(
-      env, j_prediction_options,
-      reinterpret_cast<intptr_t>(&prediction_options));
+  j_prediction_options->fillNativePredictionOptions(
+      env, reinterpret_cast<intptr_t>(&prediction_options));
 
   return prediction_options;
 }
 
 void PredictionOptionsAndroid::FromJavaParams(
-    JNIEnv* env,
     const int64_t target,
     const bool on_demand_execution,
     const bool can_update_cache_for_future_requests,
@@ -42,13 +40,12 @@ void PredictionOptionsAndroid::FromJavaParams(
 }
 
 static void JNI_PredictionOptions_FillNative(
-    JNIEnv* env,
     const int64_t prediction_options_ptr,
     const bool on_demand_execution,
     const bool can_update_cache_for_future_requests,
     const bool fallback_allowed) {
   segmentation_platform::PredictionOptionsAndroid::FromJavaParams(
-      env, prediction_options_ptr, on_demand_execution,
+      prediction_options_ptr, on_demand_execution,
       can_update_cache_for_future_requests, fallback_allowed);
 }
 

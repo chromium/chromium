@@ -78,7 +78,7 @@ static_library("public") {
       "android/wrapping_test_tracker.h",
     ]
 
-    deps += [ "//components/feature_engagement/public:jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 
   if (is_ios) {
@@ -142,7 +142,10 @@ if (is_android) {
   }
 
   generate_jni("jni_headers") {
-    sources = [ "android/java/src/org/chromium/components/feature_engagement/CppWrappedTestTracker.java" ]
+    sources = [
+      "android/java/src/org/chromium/components/feature_engagement/CppWrappedTestTracker.java",
+      "android/java/src/org/chromium/components/feature_engagement/Tracker.java",
+    ]
   }
 }
 

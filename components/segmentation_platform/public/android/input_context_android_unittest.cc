@@ -34,7 +34,7 @@ TEST_F(InputContextAndroidTest, FromJavaParams) {
   base::Time time = base::Time::Now();
 
   const GURL test_url = GURL("https://example.com");
-  const jni_zero::ScopedJavaLocalRef<jobject> java_gurl =
+  const jni_zero::ScopedJavaLocalRef<JGURL> java_gurl =
       url::GURLAndroid::FromNativeGURL(jni_env, test_url);
 
   jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_bool_keys =
@@ -76,8 +76,10 @@ TEST_F(InputContextAndroidTest, FromJavaParams) {
 
   jni_zero::ScopedJavaLocalRef<JArray<jstring>> java_url_keys =
       jni_zero::NewStringArray(jni_env, {"url_argument"});
-  jni_zero::ScopedJavaLocalRef<JArray<jobject>> java_url_values =
-      jni_zero::NewObjectArray(jni_env, {java_gurl});
+  jni_zero::ScopedJavaLocalRef<jclass> gurl_class =
+      jni_zero::AdoptRef(jni_env, jni_env->GetObjectClass(java_gurl.obj()));
+  jni_zero::ScopedJavaLocalRef<JArray<JGURL>> java_url_values =
+      jni_zero::NewArray(jni_env, {java_gurl}, gurl_class.obj());
 
   segmentation_platform::InputContextAndroid::FromJavaParams(
       jni_env, reinterpret_cast<intptr_t>(native_input_context.get()),

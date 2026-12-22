@@ -7,10 +7,10 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "components/visited_url_ranking/internal/jni_headers/GroupSuggestionsServiceImpl_shared_jni.h"
 #include "components/visited_url_ranking/public/jni_headers/UserResponseMetadata_shared_jni.h"
 #include "components/visited_url_ranking/public/url_grouping/group_suggestions_service.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "url/url_jni_headers/GURL_shared_jni.h"
 
 namespace visited_url_ranking {
 
@@ -21,7 +21,7 @@ class GroupSuggestionsServiceAndroid : public base::SupportsUserData::Data {
   explicit GroupSuggestionsServiceAndroid(GroupSuggestionsService* service);
   ~GroupSuggestionsServiceAndroid() override;
 
-  void DidAddTab(JNIEnv* env, int tab_id, int tab_launch_type);
+  void DidAddTab(int tab_id, int tab_launch_type);
 
   void DidSelectTab(JNIEnv* env,
                     int tab_id,
@@ -29,32 +29,33 @@ class GroupSuggestionsServiceAndroid : public base::SupportsUserData::Data {
                     int tab_selection_type,
                     int last_id);
 
-  void WillCloseTab(JNIEnv* env, int tab_id);
+  void WillCloseTab(int tab_id);
 
-  void TabClosureUndone(JNIEnv* env, int tab_id);
+  void TabClosureUndone(int tab_id);
 
-  void TabClosureCommitted(JNIEnv* env, int tab_id);
+  void TabClosureCommitted(int tab_id);
 
-  void OnDidFinishNavigation(JNIEnv* env, int tab_id, int page_transition);
+  void OnDidFinishNavigation(int tab_id, int page_transition);
 
-  void DidEnterTabSwitcher(JNIEnv* env);
+  void DidEnterTabSwitcher();
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetCachedSuggestions(JNIEnv* env,
-                                                             int32_t window_id);
+  jni_zero::ScopedJavaLocalRef<JCachedSuggestions> GetCachedSuggestions(
+      JNIEnv* env,
+      int32_t window_id);
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JGroupSuggestionsServiceImpl> GetJavaObject();
 
   // Returns the delegate that routes the events to Java delegates. The
   // returned object is of type:
   // org.chromium.components.visited_url_ranking.url_grouping.DelegateBridge.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaDelegateBridge();
+  jni_zero::ScopedJavaLocalRef<JDelegateBridge> GetJavaDelegateBridge();
 
  private:
   class SuggestionDelegateBridge;
 
   // A reference to the Java counterpart of this class. See
   // GroupSuggestionsServiceImpl.java.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JGroupSuggestionsServiceImpl> java_obj_;
 
   // Not owned.
   raw_ptr<GroupSuggestionsService> group_suggestions_service_;

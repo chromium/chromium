@@ -223,7 +223,7 @@ static_library("internal") {
       "android/segmentation_platform_service_android.h",
     ]
 
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 }
 

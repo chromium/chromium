@@ -32,10 +32,8 @@ void RunGetClassificationResultCallback(
     const segmentation_platform::ClassificationResult& result) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      j_callback,
-      jni_zero::ScopedJavaLocalRef<JClassificationResult>(
-          segmentation_platform::SegmentationPlatformConversionBridge::
-              CreateJavaClassificationResult(env, result)));
+      j_callback, segmentation_platform::SegmentationPlatformConversionBridge::
+                      CreateJavaClassificationResult(env, result));
 }
 
 }  // namespace
@@ -43,8 +41,8 @@ void RunGetClassificationResultCallback(
 static void JNI_HomeModulesRankingHelper_GetClassificationResult(
     JNIEnv* env,
     Profile* profile,
-    jni_zero::JavaRef<jobject> prediction_options,
-    jni_zero::JavaRef<jobject> input_context,
+    jni_zero::JavaRef<JPredictionOptions> prediction_options,
+    jni_zero::JavaRef<JInputContext> input_context,
     jni_zero::JavaRef<JCallback<JClassificationResult>> callback) {
   segmentation_platform::SegmentationPlatformService* service =
       segmentation_platform::SegmentationPlatformServiceFactory::GetForProfile(

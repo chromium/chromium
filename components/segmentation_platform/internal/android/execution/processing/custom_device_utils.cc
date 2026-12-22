@@ -14,7 +14,7 @@ namespace segmentation_platform::processing {
 // static
 int CustomDeviceUtils::GetDevicePPI() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_CustomDeviceUtils_getDevicePPI(env);
+  return CustomDeviceUtilsJni::getDevicePPI(env);
 }
 
 }  // namespace segmentation_platform::processing

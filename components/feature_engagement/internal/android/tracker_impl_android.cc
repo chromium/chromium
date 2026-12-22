@@ -53,17 +53,18 @@ TrackerImplAndroid* FromTracker(Tracker* tracker) {
 // static
 TrackerImplAndroid* TrackerImplAndroid::FromJavaObject(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jobj) {
-  return reinterpret_cast<TrackerImplAndroid*>(
-      Java_TrackerImpl_getNativePtr(env, jobj));
+    jni_zero::JavaRef<JTrackerImpl> jobj) {
+  return reinterpret_cast<TrackerImplAndroid*>(jobj->getNativePtr(env));
 }
 
 // This function is declared in //components/feature_engagement/public/tracker.h
 // and should be linked in to any binary using Tracker::GetJavaObject.
 // static
-jni_zero::ScopedJavaLocalRef<jobject> Tracker::GetJavaObject(
+jni_zero::ScopedJavaLocalRef<JTracker> Tracker::GetJavaObject(
     Tracker* feature_engagement) {
-  return FromTracker(feature_engagement)->GetJavaObject();
+  // `TrackerImpl` implements `Tracker`, but JNI mirror types have a flat
+  // hierarchy.
+  return FromTracker(feature_engagement)->GetJavaObject().As<JTracker>();
 }
 
 TrackerImplAndroid::TrackerImplAndroid(Tracker* tracker, FeatureVector features)
@@ -71,15 +72,15 @@ TrackerImplAndroid::TrackerImplAndroid(Tracker* tracker, FeatureVector features)
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
   java_obj_.Reset(
-      env, Java_TrackerImpl_create(env, reinterpret_cast<intptr_t>(this)));
+      env, TrackerImplJni::create(env, reinterpret_cast<intptr_t>(this)));
 }
 
 TrackerImplAndroid::~TrackerImplAndroid() {
-  Java_TrackerImpl_clearNativePtr(jni_zero::AttachCurrentThread(), java_obj_);
+  java_obj_->clearNativePtr(jni_zero::AttachCurrentThread());
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> TrackerImplAndroid::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_obj_);
+jni_zero::ScopedJavaLocalRef<JTrackerImpl> TrackerImplAndroid::GetJavaObject() {
+  return jni_zero::ScopedJavaLocalRef<JTrackerImpl>(java_obj_);
 }
 
 void TrackerImplAndroid::NotifyEvent(JNIEnv* env,
@@ -97,7 +98,7 @@ bool TrackerImplAndroid::ShouldTriggerHelpUi(
   return tracker_->ShouldTriggerHelpUI(*features_[feature]);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JTriggerDetails>
 TrackerImplAndroid::ShouldTriggerHelpUiWithSnooze(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> jfeature) {
@@ -106,7 +107,7 @@ TrackerImplAndroid::ShouldTriggerHelpUiWithSnooze(
 
   Tracker::TriggerDetails triggerDetails =
       tracker_->ShouldTriggerHelpUIWithSnooze(*features_[feature]);
-  return Java_TrackerImpl_createTriggerDetails(
+  return TrackerImplJni::createTriggerDetails(
       env, triggerDetails.ShouldShowIph(), triggerDetails.ShouldShowSnooze());
 }
 
@@ -148,15 +149,15 @@ void TrackerImplAndroid::DismissedWithSnooze(
       std::make_optional(static_cast<Tracker::SnoozeAction>(snooze_action)));
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> TrackerImplAndroid::AcquireDisplayLock(
-    JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<JTrackerImpl_DisplayLockHandleAndroid>
+TrackerImplAndroid::AcquireDisplayLock(JNIEnv* env) {
   std::unique_ptr<DisplayLockHandle> lock_handle =
       tracker_->AcquireDisplayLock();
   if (!lock_handle) {
     return nullptr;
   }
 
-  return Java_DisplayLockHandleAndroid_create(
+  return TrackerImpl_DisplayLockHandleAndroidJni::create(
       env, jni_zero::MakeUnique(std::move(lock_handle)));
 }
 
@@ -196,7 +197,7 @@ void TrackerImplAndroid::UnregisterPriorityNotificationHandler(
   return tracker_->UnregisterPriorityNotificationHandler(*features_[feature]);
 }
 
-bool TrackerImplAndroid::IsInitialized(JNIEnv* env) {
+bool TrackerImplAndroid::IsInitialized() {
   return tracker_->IsInitialized();
 }
 

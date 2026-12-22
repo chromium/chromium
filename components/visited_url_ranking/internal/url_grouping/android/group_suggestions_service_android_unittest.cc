@@ -33,37 +33,31 @@ class TestJavaDelegate {
   TestJavaDelegate(GroupSuggestionsService* service, base::OnceClosure callback)
       : service_(GroupSuggestionsService::GetJavaObject(service)),
         java_obj_(
-            Java_TestServiceDelegate_createAndAdd(AttachCurrentThread(),
-                                                  service_,
-                                                  jni_zero::MakeRaw(this))),
+            TestServiceDelegateJni::createAndAdd(AttachCurrentThread(),
+                                                 service_,
+                                                 jni_zero::MakeRaw(this))),
         callback_(std::move(callback)) {}
 
-  ~TestJavaDelegate() {
-    Java_TestServiceDelegate_destroy(AttachCurrentThread(), java_obj_,
-                                     service_);
-  }
+  ~TestJavaDelegate() { java_obj_->destroy(AttachCurrentThread(), service_); }
 
   int GetShowSuggestionCount() {
-    return Java_TestServiceDelegate_getShowSuggestionCount(
-        AttachCurrentThread(), java_obj_);
+    return java_obj_->getShowSuggestionCount(AttachCurrentThread());
   }
   int GetOnDumpStateForFeedbackCount() {
-    return Java_TestServiceDelegate_getOnDumpStateForFeedbackCount(
-        AttachCurrentThread(), java_obj_);
+    return java_obj_->getOnDumpStateForFeedbackCount(AttachCurrentThread());
   }
 
   void OnDelegateNotify() { std::move(callback_).Run(); }
 
  private:
-  ScopedJavaLocalRef<jobject> service_;
-  ScopedJavaLocalRef<jobject> java_obj_;
+  ScopedJavaLocalRef<JGroupSuggestionsService> service_;
+  ScopedJavaLocalRef<JTestServiceDelegate> java_obj_;
 
   base::OnceClosure callback_;
 };
 
 // Implements TestServiceObserver.onDelegateNotify static method.
 static void JNI_TestServiceDelegate_OnDelegateNotify(
-    JNIEnv* env,
     TestJavaDelegate* delegate_ptr) {
   if (delegate_ptr) {
     delegate_ptr->OnDelegateNotify();

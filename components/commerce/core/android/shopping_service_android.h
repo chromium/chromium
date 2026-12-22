@@ -9,10 +9,10 @@
 #include "base/memory/weak_ptr.h"
 #include "base/scoped_observation.h"
 #include "base/supports_user_data.h"
+#include "components/commerce/core/android/core_jni/ShoppingService_shared_jni.h"
 #include "components/commerce/core/shopping_service.h"
 #include "components/commerce/core/subscriptions/subscriptions_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "url/url_jni_headers/GURL_shared_jni.h"
 
 class GURL;
 
@@ -32,29 +32,33 @@ class ShoppingServiceAndroid : public base::SupportsUserData::Data,
 
   ShoppingService* GetShoppingService();
 
-  void GetProductInfoForUrl(JNIEnv* env,
-                            jni_zero::JavaRef<JGURL> j_gurl,
-                            jni_zero::JavaRef<jobject> j_callback);
-
-  jni_zero::ScopedJavaLocalRef<jobject> GetAvailableProductInfoForUrl(
+  void GetProductInfoForUrl(
       JNIEnv* env,
-      jni_zero::JavaRef<JGURL> j_gurl);
+      jni_zero::JavaRef<JGURL> j_gurl,
+      jni_zero::JavaRef<JShoppingService_ProductInfoCallback> j_callback);
 
-  void GetMerchantInfoForUrl(JNIEnv* env,
-                             jni_zero::JavaRef<JGURL> j_gurl,
-                             jni_zero::JavaRef<jobject> j_callback);
+  jni_zero::ScopedJavaLocalRef<JShoppingService_ProductInfo>
+  GetAvailableProductInfoForUrl(JNIEnv* env, jni_zero::JavaRef<JGURL> j_gurl);
 
-  void GetPriceInsightsInfoForUrl(JNIEnv* env,
-                                  jni_zero::JavaRef<JGURL> j_gurl,
-                                  jni_zero::JavaRef<jobject> j_callback);
+  void GetMerchantInfoForUrl(
+      JNIEnv* env,
+      jni_zero::JavaRef<JGURL> j_gurl,
+      jni_zero::JavaRef<JShoppingService_MerchantInfoCallback> j_callback);
 
-  void GetDiscountInfoForUrl(JNIEnv* env,
-                             jni_zero::JavaRef<JGURL> j_gurl,
-                             jni_zero::JavaRef<jobject> j_callback);
+  void GetPriceInsightsInfoForUrl(
+      JNIEnv* env,
+      jni_zero::JavaRef<JGURL> j_gurl,
+      jni_zero::JavaRef<JShoppingService_PriceInsightsInfoCallback> j_callback);
 
-  void GetAvailableDiscountInfoForUrl(JNIEnv* env,
-                                      jni_zero::JavaRef<JGURL> j_gurl,
-                                      jni_zero::JavaRef<jobject> j_callback);
+  void GetDiscountInfoForUrl(
+      JNIEnv* env,
+      jni_zero::JavaRef<JGURL> j_gurl,
+      jni_zero::JavaRef<JShoppingService_DiscountInfoCallback> j_callback);
+
+  void GetAvailableDiscountInfoForUrl(
+      JNIEnv* env,
+      jni_zero::JavaRef<JGURL> j_gurl,
+      jni_zero::JavaRef<JShoppingService_DiscountInfoCallback> j_callback);
 
   void FetchPriceEmailPref();
 
@@ -68,26 +72,27 @@ class ShoppingServiceAndroid : public base::SupportsUserData::Data,
                  int64_t seen_price,
                  const std::string& seen_country,
                  const std::string& seen_locale,
-                 jni_zero::JavaRef<jobject> j_callback);
+                 jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   void Unsubscribe(int32_t j_type,
                    int32_t j_id_type,
                    int32_t j_management_type,
                    const std::string& id,
-                   jni_zero::JavaRef<jobject> j_callback);
+                   jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   void IsSubscribed(int32_t j_type,
                     int32_t j_id_type,
                     int32_t j_management_type,
                     const std::string& id,
-                    jni_zero::JavaRef<jobject> j_callback);
+                    jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   bool IsSubscribedFromCache(int32_t j_type,
                              int32_t j_id_type,
                              int32_t j_management_type,
                              const std::string& j_id);
 
-  void GetAllPriceTrackedBookmarks(jni_zero::JavaRef<jobject> j_callback);
+  void GetAllPriceTrackedBookmarks(
+      jni_zero::JavaRef<JCallback<JList<JBookmarkId>>> j_callback);
 
   bool IsShoppingListEligible();
 
@@ -97,26 +102,32 @@ class ShoppingServiceAndroid : public base::SupportsUserData::Data,
 
   bool IsDiscountEligibleToShowOnNavigation();
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref() { return java_ref_; }
+  jni_zero::ScopedJavaGlobalRef<JShoppingService> java_ref() {
+    return java_ref_;
+  }
 
  private:
   void HandleProductInfoCallback(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<JShoppingService_ProductInfoCallback>&
+          callback,
       const GURL& url,
       const std::optional<const ProductInfo>& info);
 
   void HandleMerchantInfoCallback(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<
+          JShoppingService_MerchantInfoCallback>& callback,
       const GURL& url,
       std::optional<MerchantInfo> info);
 
   void HandlePriceInsightsInfoCallback(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<
+          JShoppingService_PriceInsightsInfoCallback>& callback,
       const GURL& url,
       const std::optional<PriceInsightsInfo>& info);
 
   void HandleDiscountInfoCallback(
-      const jni_zero::ScopedJavaGlobalRef<jobject>& callback,
+      const jni_zero::ScopedJavaGlobalRef<
+          JShoppingService_DiscountInfoCallback>& callback,
       const GURL& url,
       const std::vector<DiscountInfo> info);
 
@@ -129,7 +140,7 @@ class ShoppingServiceAndroid : public base::SupportsUserData::Data,
   raw_ptr<ShoppingService> shopping_service_;
 
   // A handle to the java side of this object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JShoppingService> java_ref_;
 
   base::ScopedObservation<ShoppingService, SubscriptionsObserver>
       scoped_subscriptions_observer_{this};

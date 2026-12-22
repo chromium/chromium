@@ -14,6 +14,7 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
 #include "base/supports_user_data.h"
+#include "components/feature_engagement/internal/jni_headers/TrackerImpl_shared_jni.h"
 #include "components/feature_engagement/internal/tracker_impl.h"
 #include "components/feature_engagement/public/feature_list.h"
 #include "components/feature_engagement/public/tracker.h"
@@ -26,8 +27,9 @@ namespace feature_engagement {
 class TrackerImplAndroid : public base::SupportsUserData::Data {
  public:
   using FeatureMap = std::unordered_map<std::string, const base::Feature*>;
-  static TrackerImplAndroid* FromJavaObject(JNIEnv* env,
-                                            jni_zero::JavaRef<jobject> jobj);
+  static TrackerImplAndroid* FromJavaObject(
+      JNIEnv* env,
+      jni_zero::JavaRef<JTrackerImpl> jobj);
 
   TrackerImplAndroid(Tracker* tracker, FeatureVector features);
 
@@ -36,7 +38,7 @@ class TrackerImplAndroid : public base::SupportsUserData::Data {
 
   ~TrackerImplAndroid() override;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JTrackerImpl> GetJavaObject();
 
   Tracker* tracker() { return tracker_; }
 
@@ -44,9 +46,9 @@ class TrackerImplAndroid : public base::SupportsUserData::Data {
   virtual void NotifyEvent(JNIEnv* env, jni_zero::JavaRef<jstring> jevent);
   virtual bool ShouldTriggerHelpUi(JNIEnv* env,
                                    jni_zero::JavaRef<jstring> jfeature);
-  virtual jni_zero::ScopedJavaLocalRef<jobject> ShouldTriggerHelpUiWithSnooze(
-      JNIEnv* env,
-      jni_zero::JavaRef<jstring> jfeature);
+  virtual jni_zero::ScopedJavaLocalRef<JTriggerDetails>
+  ShouldTriggerHelpUiWithSnooze(JNIEnv* env,
+                                jni_zero::JavaRef<jstring> jfeature);
   virtual bool WouldTriggerHelpUi(JNIEnv* env,
                                   jni_zero::JavaRef<jstring> jfeature);
   virtual bool HasEverTriggered(JNIEnv* env,
@@ -56,7 +58,8 @@ class TrackerImplAndroid : public base::SupportsUserData::Data {
   virtual void DismissedWithSnooze(JNIEnv* env,
                                    jni_zero::JavaRef<jstring> jfeature,
                                    const int32_t snooze_action);
-  virtual jni_zero::ScopedJavaLocalRef<jobject> AcquireDisplayLock(JNIEnv* env);
+  virtual jni_zero::ScopedJavaLocalRef<JTrackerImpl_DisplayLockHandleAndroid>
+  AcquireDisplayLock(JNIEnv* env);
   virtual void SetPriorityNotification(JNIEnv* env,
                                        jni_zero::JavaRef<jstring> jfeature);
   virtual jni_zero::ScopedJavaLocalRef<jstring> GetPendingPriorityNotification(
@@ -67,7 +70,7 @@ class TrackerImplAndroid : public base::SupportsUserData::Data {
   virtual void UnregisterPriorityNotificationHandler(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> jfeature);
-  virtual bool IsInitialized(JNIEnv* env);
+  virtual bool IsInitialized();
   virtual void AddOnInitializedCallback(
       base::OnceCallback<void(bool)> callback);
 
@@ -81,7 +84,7 @@ class TrackerImplAndroid : public base::SupportsUserData::Data {
   raw_ptr<Tracker> tracker_;
 
   // The Java-side of this JNI bridge.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JTrackerImpl> java_obj_;
 };
 
 }  // namespace feature_engagement

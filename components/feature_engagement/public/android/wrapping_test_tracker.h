@@ -10,6 +10,7 @@
 #include <string>
 
 #include "base/functional/callback.h"
+#include "components/feature_engagement/public/jni_headers/CppWrappedTestTracker_shared_jni.h"
 #include "components/feature_engagement/public/tracker.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -21,7 +22,8 @@ namespace feature_engagement {
 // This class wraps a Tracker from Java and forwards to it all calls received.
 class WrappingTestTracker : public Tracker {
  public:
-  explicit WrappingTestTracker(jni_zero::JavaRef<jobject> jtracker);
+  explicit WrappingTestTracker(
+      jni_zero::JavaRef<JCppWrappedTestTracker> jtracker);
 
   WrappingTestTracker(const WrappingTestTracker&) = delete;
   WrappingTestTracker& operator=(const WrappingTestTracker&) = delete;
@@ -55,7 +57,7 @@ class WrappingTestTracker : public Tracker {
   bool IsInFeatureTestMode() const override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_tracker_;
+  jni_zero::ScopedJavaGlobalRef<JCppWrappedTestTracker> java_tracker_;
 };
 
 }  // namespace feature_engagement

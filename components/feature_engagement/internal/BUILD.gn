@@ -101,7 +101,7 @@ static_library("internal") {
       "android/tracker_impl_android.h",
     ]
 
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 }
 

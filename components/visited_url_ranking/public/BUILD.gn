@@ -50,6 +50,10 @@ source_set("public") {
     "//ui/base",
     "//url",
   ]
+
+  if (is_android) {
+    public_deps = [ ":jni_headers" ]
+  }
 }
 
 source_set("unit_tests") {
@@ -118,6 +122,7 @@ if (is_android) {
       "url_grouping/android/java/src/org/chromium/components/visited_url_ranking/url_grouping/CachedSuggestions.java",
       "url_grouping/android/java/src/org/chromium/components/visited_url_ranking/url_grouping/GroupSuggestion.java",
       "url_grouping/android/java/src/org/chromium/components/visited_url_ranking/url_grouping/GroupSuggestions.java",
+      "url_grouping/android/java/src/org/chromium/components/visited_url_ranking/url_grouping/GroupSuggestionsService.java",
       "url_grouping/android/java/src/org/chromium/components/visited_url_ranking/url_grouping/UserResponseMetadata.java",
     ]
   }
