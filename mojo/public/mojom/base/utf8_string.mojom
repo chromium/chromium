@@ -1,0 +1,15 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module mojo_base.mojom;
+
+// A string guaranteed on deserialization to contain valid UTF-8, allowing
+// Unicode noncharacters (matching `base::IsStringUTF8AllowingNoncharacters()`
+// and Rust's `String`). Corresponds to `std::string` in C++ and
+// `blink::String` in Blink. Senders must supply valid UTF-8 in C++ and a
+// `blink::String` without unpaired UTF-16 surrogates in Blink (checked via
+// `DCHECK()` when `DCHECK_IS_ON()` is enabled).
+struct Utf8String {
+  string data;
+};

@@ -70,6 +70,8 @@ component("typemap_traits") {
     "text_direction_mojom_traits.h",
     "thread_type_mojom_traits.cc",
     "thread_type_mojom_traits.h",
+    "utf8_string_mojom_traits.cc",
+    "utf8_string_mojom_traits.h",
   ]
 
   if (is_android) {
@@ -214,6 +216,7 @@ source_set("tests") {
     "time_unittest.cc",
     "token_unittest.cc",
     "unguessable_token_unittest.cc",
+    "utf8_string_unittest.cc",
     "uuid_unittest.cc",
     "values_unittest.cc",
     "version_unittest.cc",

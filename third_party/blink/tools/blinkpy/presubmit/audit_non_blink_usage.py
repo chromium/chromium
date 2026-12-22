@@ -2407,6 +2407,17 @@ _CONFIG = [
     },
     {
         'paths': [
+            'third_party/blink/renderer/platform/mojo/utf8_string_mojom_traits.cc',
+            'third_party/blink/renderer/platform/mojo/utf8_string_mojom_traits.h',
+        ],
+        'allowed': [
+            # Shared Mojo DataView types used by StructTraits have no
+            # mojom::blink equivalent.
+            'mojo_base::mojom::Utf8StringDataView',
+        ],
+    },
+    {
+        'paths': [
             'third_party/blink/renderer/platform/webrtc/rtc_logging_mojom_traits.h'
         ],
         'allowed': ['blink::mojom::RTCMetadataDataView'],

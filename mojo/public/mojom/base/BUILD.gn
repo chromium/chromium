@@ -45,6 +45,7 @@ mojom_component("base") {
     "time.mojom",
     "token.mojom",
     "unguessable_token.mojom",
+    "utf8_string.mojom",
     "uuid.mojom",
     "values.mojom",
     "version.mojom",
@@ -577,6 +578,19 @@ mojom_component("base") {
     {
       types = [
         {
+          mojom = "mojo_base.mojom.Utf8String"
+          cpp = "::std::string"
+        },
+      ]
+      traits_headers = [ "//mojo/public/cpp/base/utf8_string_mojom_traits.h" ]
+      traits_public_deps = [
+        "//base",
+        "//mojo/public/cpp/base:typemap_traits",
+      ]
+    },
+    {
+      types = [
+        {
           mojom = "mojo_base.mojom.BatteryPowerStatus"
           cpp = "::base::PowerStateObserver::BatteryPowerStatus"
         },
@@ -728,6 +742,18 @@ mojom_component("base") {
       ]
       traits_headers = [
         "//third_party/blink/renderer/platform/mojo/string16_mojom_traits.h",
+      ]
+    },
+    {
+      types = [
+        {
+          mojom = "mojo_base.mojom.Utf8String"
+          cpp = "::blink::String"
+          nullable_is_same_type = true
+        },
+      ]
+      traits_headers = [
+        "//third_party/blink/renderer/platform/mojo/utf8_string_mojom_traits.h",
       ]
     },
 
