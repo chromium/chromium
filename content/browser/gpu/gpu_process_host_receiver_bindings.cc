@@ -11,6 +11,9 @@
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/common/content_client.h"
 #include "mojo/public/cpp/bindings/generic_pending_receiver.h"
+#include "services/metrics/public/cpp/ukm_recorder.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
+#include "services/metrics/ukm_recorder_factory_impl.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
 #include "services/webnn/public/mojom/webnn_browser_host.mojom.h"
 
@@ -42,6 +45,12 @@ void GpuProcessHost::BindHostReceiver(
     mojo::GenericPendingReceiver generic_receiver) {
   if (auto r = generic_receiver.As<webnn::mojom::WebNNBrowserHost>()) {
     WebNNBrowserHostImpl::Create(std::move(r));
+    return;
+  }
+
+  if (auto r = generic_receiver.As<ukm::mojom::UkmRecorderFactory>()) {
+    metrics::UkmRecorderFactoryImpl::Create(ukm::UkmRecorder::Get(),
+                                            std::move(r));
     return;
   }
 

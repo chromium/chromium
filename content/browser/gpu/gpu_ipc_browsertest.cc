@@ -8,21 +8,30 @@
 #include "build/build_config.h"
 #include "components/viz/common/gpu/raster_context_provider.h"
 #include "components/viz/test/gpu_host_impl_test_api.h"
+#include "content/browser/browser_child_process_host_impl.h"
 #include "content/browser/browser_main_loop.h"
 #include "content/browser/compositor/image_transport_factory.h"
 #include "content/browser/gpu/gpu_process_host.h"
+#include "content/public/browser/browser_child_process_host.h"
+#include "content/public/browser/browser_child_process_host_iterator.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/child_process_data.h"
 #include "content/public/browser/gpu_data_manager.h"
 #include "content/public/browser/gpu_utils.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/common/gpu_stream_constants.h"
+#include "content/public/common/process_type.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/test/gpu_browsertest_helpers.h"
 #include "gpu/ipc/client/command_buffer_proxy_impl.h"
 #include "gpu/ipc/client/gpu_channel_host.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
 #include "services/viz/privileged/mojom/gl/gpu_service.mojom.h"
 #include "services/viz/public/cpp/gpu/context_provider_command_buffer.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/gl/gl_switches.h"
 
 namespace {
@@ -298,5 +307,53 @@ IN_PROC_BROWSER_TEST_F(BrowserGpuChannelHostFactoryTest,
   // Expect that the callback has been called.
   EXPECT_TRUE(event);
 }
+
+class GpuProcessHostUkmRecorderFactoryBrowserTest
+    : public ContentBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    if (GetParam()) {
+      command_line->AppendSwitch(switches::kInProcessGPU);
+    }
+    ContentBrowserTest::SetUpCommandLine(command_line);
+  }
+};
+
+IN_PROC_BROWSER_TEST_P(GpuProcessHostUkmRecorderFactoryBrowserTest,
+                       BindUkmRecorderFactoryAllowed) {
+  // Wait for the GPU channel to finish initializing so the test does not tear
+  // down mid-startup on slower platforms (e.g., Android emulators).
+  ASSERT_TRUE(GpuBrowsertestEstablishGpuChannelSyncRunLoop());
+
+  GpuProcessHost* gpu_host = GpuProcessHost::Get();
+  ASSERT_TRUE(gpu_host);
+
+  BrowserChildProcessHostImpl* gpu_process_host = nullptr;
+  for (BrowserChildProcessHostIterator iter(PROCESS_TYPE_GPU); !iter.Done();
+       ++iter) {
+    if (iter.GetDelegate() == gpu_host) {
+      gpu_process_host = static_cast<BrowserChildProcessHostImpl*>(
+          BrowserChildProcessHost::FromID(iter.GetData().GetChildProcessId()));
+      break;
+    }
+  }
+  ASSERT_TRUE(gpu_process_host);
+
+  mojo::Remote<ukm::mojom::UkmRecorderFactory> factory;
+  gpu_process_host->BindHostReceiver(
+      mojo::GenericPendingReceiver(factory.BindNewPipeAndPassReceiver()));
+  factory.FlushForTesting();
+  ASSERT_TRUE(factory.is_connected());
+
+  mojo::Remote<ukm::mojom::UkmRecorderInterface> recorder;
+  factory->CreateUkmRecorder(recorder.BindNewPipeAndPassReceiver());
+  recorder.FlushForTesting();
+  EXPECT_TRUE(recorder.is_connected());
+}
+
+INSTANTIATE_TEST_SUITE_P(All,
+                         GpuProcessHostUkmRecorderFactoryBrowserTest,
+                         testing::Bool());
 
 }  // namespace content

@@ -22,9 +22,12 @@
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
+#include "content/browser/browser_child_process_host_impl.h"
 #include "content/browser/child_process_launcher.h"
 #include "content/browser/service_host/utility_sandbox_delegate.h"
 #include "content/common/features.h"
+#include "content/public/browser/browser_child_process_host.h"
+#include "content/public/browser/browser_child_process_host_iterator.h"
 #include "content/public/browser/browser_child_process_observer.h"
 #include "content/public/browser/browser_task_traits.h"
 #include "content/public/browser/browser_thread.h"
@@ -33,12 +36,15 @@
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_features.h"
 #include "content/public/common/content_switches.h"
+#include "content/public/common/process_type.h"
 #include "content/public/common/zygote/zygote_buildflags.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/content_browser_test.h"
 #include "content/public/test/content_browser_test_utils.h"
 #include "content/public/test/test_service.mojom.h"
+#include "mojo/public/cpp/bindings/generic_pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
+#include "services/metrics/public/mojom/ukm_interface.mojom.h"
 
 #if BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
 #include <sys/wait.h>
@@ -193,6 +199,31 @@ class UtilityProcessHostBrowserTest : public BrowserChildProcessObserver,
     service_->IsSkiaInitialized(
         base::BindOnce(&UtilityProcessHostBrowserTest::OnSkiaInitializedChecked,
                        base::Unretained(this)));
+  }
+
+  void RunUkmRecorderFactoryNotBoundTest() {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    BrowserChildProcessHostImpl* utility_process_host = nullptr;
+    for (BrowserChildProcessHostIterator iter(PROCESS_TYPE_UTILITY);
+         !iter.Done(); ++iter) {
+      if (iter.GetData().metrics_name == kTestProcessName) {
+        utility_process_host = static_cast<BrowserChildProcessHostImpl*>(
+            BrowserChildProcessHost::FromID(
+                iter.GetData().GetChildProcessId()));
+        break;
+      }
+    }
+    ASSERT_TRUE(utility_process_host);
+
+    mojo::Remote<ukm::mojom::UkmRecorderFactory> factory;
+    utility_process_host->BindHostReceiver(
+        mojo::GenericPendingReceiver(factory.BindNewPipeAndPassReceiver()));
+    factory.FlushForTesting();
+    EXPECT_FALSE(factory.is_connected());
+
+    // Confirm the utility process remains alive and responsive after the
+    // `UkmRecorderFactory` receiver is dropped.
+    RunBasicPingPongTest();
   }
 
  protected:
@@ -548,5 +579,14 @@ IN_PROC_BROWSER_TEST_F(UtilityProcessHostBrowserTest,
                                    base::Unretained(this)));
 }
 #endif
+
+IN_PROC_BROWSER_TEST_F(UtilityProcessHostBrowserTest,
+                       UkmRecorderFactoryNotBound) {
+  RunUtilityProcess(
+      DefaultOptions().Pass(),
+      base::BindOnce(
+          &UtilityProcessHostBrowserTest::RunUkmRecorderFactoryNotBoundTest,
+          base::Unretained(this)));
+}
 
 }  // namespace content

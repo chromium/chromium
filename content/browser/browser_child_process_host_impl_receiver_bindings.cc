@@ -21,9 +21,6 @@
 #include "content/public/common/content_features.h"
 #include "mojo/public/cpp/bindings/binder_map.h"
 #include "services/device/public/mojom/power_monitor.mojom.h"
-#include "services/metrics/public/cpp/ukm_recorder.h"
-#include "services/metrics/public/mojom/ukm_interface.mojom.h"
-#include "services/metrics/ukm_recorder_factory_impl.h"
 
 #if BUILDFLAG(IS_MAC)
 #include "content/browser/sandbox_support_impl.h"
@@ -152,12 +149,6 @@ void BrowserChildProcessHostImpl::BindHostReceiver(
 
   if (auto r = receiver.As<device::mojom::PowerMonitor>()) {
     GetDeviceService().BindPowerMonitor(std::move(r));
-    return;
-  }
-
-  if (auto r = receiver.As<ukm::mojom::UkmRecorderFactory>()) {
-    metrics::UkmRecorderFactoryImpl::Create(ukm::UkmRecorder::Get(),
-                                            std::move(r));
     return;
   }
 
