@@ -309,14 +309,25 @@
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+#include "base/memory/scoped_refptr.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
+#include "content/public/test/test_utils.h"
 #include "extensions/browser/extension_config_map.h"
 #include "extensions/browser/extension_config_map_factory.h"
+#include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
 #include "extensions/browser/process_map.h"
 #include "extensions/browser/script_injection_tracker.h"
+#include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
 #include "extensions/common/mojom/context_type.mojom.h"
+#include "mojo/public/cpp/bindings/remote.h"
+#include "net/base/filename_util.h"
+#include "net/base/net_errors.h"
+#include "net/traffic_annotation/network_traffic_annotation_test_helper.h"
+#include "services/network/public/mojom/url_loader.mojom.h"
+#include "services/network/public/mojom/url_loader_factory.mojom.h"
+#include "services/network/test/test_url_loader_client.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -5244,3 +5255,73 @@ TEST_F(ChromeContentBrowserClientPasteTest, UsesPasteAllowedRequest) {
 
 }  // namespace
 #endif  // BUILDFLAG(ENTERPRISE_DATA_CONTROLS)
+
+#if BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+namespace {
+
+class ProfilePathCheckingContentBrowserClient
+    : public content::ContentBrowserClient {
+ public:
+  explicit ProfilePathCheckingContentBrowserClient(
+      base::FilePath expected_profile)
+      : expected_profile_(std::move(expected_profile)) {}
+
+  bool IsFileAccessAllowed(const base::FilePath& path,
+                           const base::FilePath& absolute_path,
+                           const base::FilePath& profile_path) override {
+    return profile_path == expected_profile_;
+  }
+
+ private:
+  const base::FilePath expected_profile_;
+};
+
+using ChromeContentBrowserClientExtensionFileFactoryTest =
+    ChromeRenderViewHostTestHarness;
+
+TEST_F(ChromeContentBrowserClientExtensionFileFactoryTest,
+       SpecialAccessFileFactoryPassesProfilePathForDirectoryListing) {
+  ASSERT_FALSE(profile()->GetPath().empty());
+
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ExtensionBuilder("Test").Build();
+  extensions::ExtensionRegistry::Get(profile())->AddEnabled(extension);
+  extensions::ExtensionPrefs::Get(profile())->SetAllowFileAccess(
+      extension->id(), true);
+
+  const int process_id = main_rfh()->GetProcess()->GetDeprecatedID();
+  content::ChildProcessSecurityPolicy::GetInstance()->GrantRequestScheme(
+      process_id, url::kFileScheme);
+
+  ProfilePathCheckingContentBrowserClient checking_client(profile()->GetPath());
+  content::ScopedContentBrowserClientSetting browser_client_setting(
+      &checking_client);
+
+  ChromeContentBrowserClient client;
+  content::ContentBrowserClient::NonNetworkURLLoaderFactoryMap factories;
+  client.RegisterNonNetworkSubresourceURLLoaderFactories(
+      process_id, main_rfh()->GetRoutingID(), extension->origin(), &factories);
+  auto it = factories.find(url::kFileScheme);
+  ASSERT_NE(it, factories.end());
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  mojo::Remote<network::mojom::URLLoaderFactory> factory(std::move(it->second));
+  network::ResourceRequest request;
+  request.url = net::FilePathToFileURL(temp_dir.GetPath());
+  mojo::Remote<network::mojom::URLLoader> loader_remote;
+  network::TestURLLoaderClient loader_client;
+  factory->CreateLoaderAndStart(
+      loader_remote.BindNewPipeAndPassReceiver(), /*request_id=*/0,
+      network::mojom::kURLLoadOptionNone, request, loader_client.CreateRemote(),
+      net::MutableNetworkTrafficAnnotationTag(TRAFFIC_ANNOTATION_FOR_TESTS));
+  loader_client.RunUntilRedirectReceived();
+  ASSERT_TRUE(loader_client.has_received_redirect());
+  loader_remote->FollowRedirect({}, std::nullopt);
+  loader_client.RunUntilComplete();
+  EXPECT_EQ(net::OK, loader_client.completion_status().error_code);
+}
+
+}  // namespace
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)

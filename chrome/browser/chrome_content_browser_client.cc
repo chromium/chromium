@@ -6880,24 +6880,28 @@ class SpecialAccessFileURLLoaderFactory
   // associated with the returned mojo::PendingRemote and the receivers bound by
   // the Clone method).
   static mojo::PendingRemote<network::mojom::URLLoaderFactory> Create(
-      int child_id) {
+      int child_id,
+      base::FilePath profile_path) {
     mojo::PendingRemote<network::mojom::URLLoaderFactory> pending_remote;
 
     // The SpecialAccessFileURLLoaderFactory will delete itself when there are
     // no more receivers - see the
     // network::SelfDeletingURLLoaderFactory::OnDisconnect method.
     base::MakeSelfDeleting<SpecialAccessFileURLLoaderFactory>(
-        child_id, pending_remote.InitWithNewPipeAndPassReceiver());
+        child_id, std::move(profile_path),
+        pending_remote.InitWithNewPipeAndPassReceiver());
 
     return pending_remote;
   }
 
   SpecialAccessFileURLLoaderFactory(
       int child_id,
+      base::FilePath profile_path,
       mojo::PendingReceiver<network::mojom::URLLoaderFactory> factory_receiver,
       base::SelfDeletingPassKey key)
       : network::SelfDeletingURLLoaderFactory(std::move(factory_receiver), key),
-        child_id_(child_id) {}
+        child_id_(child_id),
+        profile_path_(std::move(profile_path)) {}
   SpecialAccessFileURLLoaderFactory(const SpecialAccessFileURLLoaderFactory&) =
       delete;
   SpecialAccessFileURLLoaderFactory& operator=(
@@ -6925,10 +6929,12 @@ class SpecialAccessFileURLLoaderFactory
     content::CreateFileURLLoaderBypassingSecurityChecks(
         request, std::move(loader), std::move(client),
         /*observer=*/nullptr,
-        /* allow_directory_listing */ true);
+        /*allow_directory_listing=*/true,
+        /*extra_response_headers=*/nullptr, profile_path_);
   }
 
   int child_id_;
+  const base::FilePath profile_path_;
 };
 
 // The former host of chrome://omnibox-internals. HandleWebUI() rewrites it to
@@ -7029,9 +7035,9 @@ void InitializeFileURLLoaderFactoryForExtension(
   if ((type == Manifest::Type::kExtension ||
        type == Manifest::Type::kLegacyPackagedApp) &&
       extensions::util::AllowFileAccess(extension->id(), browser_context)) {
-    factories->emplace(
-        url::kFileScheme,
-        SpecialAccessFileURLLoaderFactory::Create(render_process_id));
+    factories->emplace(url::kFileScheme,
+                       SpecialAccessFileURLLoaderFactory::Create(
+                           render_process_id, browser_context->GetPath()));
   }
 }
 

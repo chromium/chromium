@@ -7,6 +7,7 @@
 
 #include <memory>
 
+#include "base/files/file_path.h"
 #include "base/memory/scoped_refptr.h"
 #include "content/common/content_export.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
@@ -38,18 +39,20 @@ class CONTENT_EXPORT FileURLLoaderObserver
   virtual void OnSeekComplete(int64_t result) {}
 };
 
-// Helper to create a self-owned URLLoader instance which fulfills |request|
-// using the contents of the file at |path|. The URL in |request| must be a
-// file:// URL. The *optionally* supplied |observer| will be called to report
+// Helper to create a self-owned URLLoader instance which fulfills `request`
+// using the contents of the requested file. The URL in `request` must be a
+// file:// URL. The *optionally* supplied `observer` will be called to report
 // progress during the file loading.
 //
-// Note that this does not restrict filesystem access *in any way*, so if the
-// file at |path| is accessible to the browser, it will be loaded and used to
-// the request.
+// For regular files, this skips `ContentBrowserClient::IsFileAccessAllowed()`,
+// so any file accessible to the browser (subject to `ScopedFileAccess`) will
+// be loaded.
 //
 // The URLLoader created by this function does *not* automatically follow
-// filesytem links (e.g. Windows shortcuts) or support directory listing.
-// A directory path will always yield a FILE_NOT_FOUND network error.
+// filesystem links (e.g. Windows shortcuts). When `allow_directory_listing` is
+// false, a directory path yields `net::ERR_FILE_NOT_FOUND`; when true,
+// directory requests redirect to a directory listing checked via
+// `ContentBrowserClient::IsFileAccessAllowed()` using `profile_path`.
 //
 // Must be called on the UI thread.
 //
@@ -65,7 +68,8 @@ CONTENT_EXPORT void CreateFileURLLoaderBypassingSecurityChecks(
     mojo::PendingRemote<network::mojom::URLLoaderClient> client,
     std::unique_ptr<FileURLLoaderObserver> observer,
     bool allow_directory_listing,
-    scoped_refptr<net::HttpResponseHeaders> extra_response_headers = nullptr);
+    scoped_refptr<net::HttpResponseHeaders> extra_response_headers = nullptr,
+    const base::FilePath& profile_path = base::FilePath());
 
 // Helper to create a FileURLLoaderFactory. This exposes the ability to load
 // file:// URLs through SimpleURLLoader to non-content classes.

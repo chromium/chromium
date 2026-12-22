@@ -5,9 +5,12 @@
 #include "content/browser/loader/file_url_loader_factory.h"
 
 #include <memory>
+#include <optional>
 #include <string>
+#include <utility>
 
 #include "base/containers/span.h"
+#include "base/files/file_path.h"
 #include "base/files/file_util.h"
 #include "base/files/scoped_temp_dir.h"
 #include "base/memory/raw_ptr.h"
@@ -20,13 +23,16 @@
 #include "base/time/time.h"
 #include "components/file_access/scoped_file_access.h"
 #include "components/file_access/test/mock_scoped_file_access_delegate.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/file_url_loader.h"
 #include "content/public/browser/shared_cors_origin_access_list.h"
 #include "content/public/common/content_paths.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/simple_url_loader_test_helper.h"
+#include "content/public/test/test_utils.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/receiver.h"
+#include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe_producer.h"
 #include "net/base/filename_util.h"
 #include "net/base/net_errors.h"
@@ -415,7 +421,53 @@ TEST_F(FileURLLoaderFactoryTest, FileShareDelete) {
   EXPECT_TRUE(client.has_received_response());
 }
 
+class ProfilePathCheckingBrowserClient : public ContentBrowserClient {
+ public:
+  explicit ProfilePathCheckingBrowserClient(base::FilePath expected_profile)
+      : expected_profile_(std::move(expected_profile)) {}
+
+  bool IsFileAccessAllowed(const base::FilePath& path,
+                           const base::FilePath& absolute_path,
+                           const base::FilePath& profile_path) override {
+    return profile_path == expected_profile_;
+  }
+
+ private:
+  const base::FilePath expected_profile_;
+};
+
 }  // namespace
+
+TEST_F(FileURLLoaderFactoryTest,
+       DirectoryListingBypassingSecurityChecksPassesProfilePath) {
+  const base::FilePath expected_profile(
+      FILE_PATH_LITERAL("/home/chronos/u-primary"));
+  ProfilePathCheckingBrowserClient browser_client(expected_profile);
+  ScopedContentBrowserClientSetting browser_client_setting(&browser_client);
+
+  base::ScopedTempDir temp_dir;
+  ASSERT_TRUE(temp_dir.CreateUniqueTempDir());
+
+  auto run_directory_listing = [&temp_dir](const base::FilePath& profile_path) {
+    network::ResourceRequest request;
+    request.url = net::FilePathToFileURL(temp_dir.GetPath());
+    mojo::Remote<network::mojom::URLLoader> loader_remote;
+    network::TestURLLoaderClient client;
+    CreateFileURLLoaderBypassingSecurityChecks(
+        request, loader_remote.BindNewPipeAndPassReceiver(),
+        client.CreateRemote(), /*observer=*/nullptr,
+        /*allow_directory_listing=*/true,
+        /*extra_response_headers=*/nullptr, profile_path);
+    client.RunUntilRedirectReceived();
+    EXPECT_TRUE(client.has_received_redirect());
+    loader_remote->FollowRedirect({}, std::nullopt);
+    client.RunUntilComplete();
+    return client.completion_status().error_code;
+  };
+
+  EXPECT_EQ(net::OK, run_directory_listing(expected_profile));
+  EXPECT_EQ(net::ERR_ACCESS_DENIED, run_directory_listing(base::FilePath()));
+}
 
 TEST_F(FileURLLoaderFactoryTest, DlpInitiatorAllow) {
   file_access::MockScopedFileAccessDelegate file_access_delegate;

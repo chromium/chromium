@@ -985,7 +985,8 @@ void CreateFileURLLoaderBypassingSecurityChecks(
     mojo::PendingRemote<network::mojom::URLLoaderClient> client,
     std::unique_ptr<FileURLLoaderObserver> observer,
     bool allow_directory_listing,
-    scoped_refptr<net::HttpResponseHeaders> extra_response_headers) {
+    scoped_refptr<net::HttpResponseHeaders> extra_response_headers,
+    const base::FilePath& profile_path) {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
 
   // TODO(crbug.com/41436919): Re-evaluate how TaskPriority is set here and in
@@ -998,8 +999,8 @@ void CreateFileURLLoaderBypassingSecurityChecks(
          base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN});
     auto create_and_start_cb = base::BindPostTask(
         task_runner,
-        base::BindOnce(&FileURLLoader::CreateAndStart, base::FilePath(),
-                       request, network::mojom::FetchResponseType::kBasic,
+        base::BindOnce(&FileURLLoader::CreateAndStart, profile_path, request,
+                       network::mojom::FetchResponseType::kBasic,
                        std::move(loader), std::move(client),
                        allow_directory_listing
                            ? DirectoryLoadingPolicy::kRespondWithListing
