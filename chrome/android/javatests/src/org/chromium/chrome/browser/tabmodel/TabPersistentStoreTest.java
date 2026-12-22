@@ -78,6 +78,9 @@ import org.chromium.chrome.browser.tab.TabState;
 import org.chromium.chrome.browser.tab.TabStateAttributes;
 import org.chromium.chrome.browser.tab.TabStateAttributesRegistry;
 import org.chromium.chrome.browser.tab.TabStateExtractor;
+import org.chromium.chrome.browser.tab.TabStateStorageFlagHelper;
+import org.chromium.chrome.browser.tab.TabStateStorageService;
+import org.chromium.chrome.browser.tab.TabStateStorageServiceFactory;
 import org.chromium.chrome.browser.tab.WebContentsState;
 import org.chromium.chrome.browser.tab.state.ShoppingPersistedTabData;
 import org.chromium.chrome.browser.tab_ui.TabContentManager;
@@ -1515,17 +1518,39 @@ public class TabPersistentStoreTest {
         return selector;
     }
 
+    private static void drainTabStateStorageQueue(Profile profile, String windowTag)
+            throws TimeoutException {
+        CallbackHelper helper = new CallbackHelper();
+        boolean enqueued =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            if (!TabStateStorageFlagHelper.isTabStorageEnabled()) return false;
+                            TabStateStorageService service =
+                                    TabStateStorageServiceFactory.getForProfile(profile);
+                            if (service == null) return false;
+                            service.countTabsForWindow(
+                                    windowTag,
+                                    /* isOffTheRecord= */ false,
+                                    count -> helper.notifyCalled());
+                            return true;
+                        });
+        if (enqueued) helper.waitForOnly();
+    }
+
     @Test
     @SmallTest
     @Feature({"TabPersistentStore"})
     public void testHeadlessTabModelOrchestratorInitialization() throws Exception {
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    Profile profile = ProfileManager.getLastUsedRegularProfile();
-                    HeadlessTabModelOrchestrator orchestrator =
-                            new HeadlessTabModelOrchestrator(0, profile);
-                    orchestrator.destroy();
-                });
+        Profile profile =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            Profile regularProfile = ProfileManager.getLastUsedRegularProfile();
+                            HeadlessTabModelOrchestrator orchestrator =
+                                    new HeadlessTabModelOrchestrator(0, regularProfile);
+                            orchestrator.destroy();
+                            return regularProfile;
+                        });
+        drainTabStateStorageQueue(profile, /* windowTag= */ "0");
     }
 
     @Test
