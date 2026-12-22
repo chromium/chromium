@@ -4,6 +4,7 @@
 
 #include "media/gpu/mac/video_toolbox_decompression_session_manager.h"
 
+#include <CoreVideo/CoreVideo.h>
 #include <Foundation/Foundation.h>
 
 #include <memory>
@@ -283,26 +284,24 @@ bool VideoToolboxDecompressionSessionManager::CreateSession(
 
   // Prefer compressed pixel formats, if available.
   // https://crbug.com/500766607
-  if (@available(macOS 12.0, iOS 15.0, *)) {
-    if (base::FeatureList::IsEnabled(kVideoToolboxCompressedPixelFormats)) {
-      constexpr auto kFormatMap = base::MakeFixedFlatMap<uint32_t, uint32_t>(
-          {{kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
-            kCVPixelFormatType_Lossless_420YpCbCr8BiPlanarVideoRange},
-           {kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange,
-            kCVPixelFormatType_Lossless_420YpCbCr10PackedBiPlanarVideoRange},
-           {kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange,
-            kCVPixelFormatType_Lossless_422YpCbCr10PackedBiPlanarVideoRange},
-           // Only 4:2:0 has full-range counterparts.
-           {kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
-            kCVPixelFormatType_Lossless_420YpCbCr8BiPlanarFullRange},
-           {kCVPixelFormatType_420YpCbCr10BiPlanarFullRange,
-            kCVPixelFormatType_Lossless_420YpCbCr10PackedBiPlanarFullRange}});
-      const auto found = kFormatMap.find(pixel_format);
-      if (found != kFormatMap.end()) {
-        const auto compressed_format = found->second;
-        if (CVIsCompressedPixelFormatAvailable(compressed_format)) {
-          pixel_format = compressed_format;
-        }
+  if (base::FeatureList::IsEnabled(kVideoToolboxCompressedPixelFormats)) {
+    constexpr auto kFormatMap = base::MakeFixedFlatMap<uint32_t, uint32_t>(
+        {{kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange,
+          kCVPixelFormatType_Lossless_420YpCbCr8BiPlanarVideoRange},
+         {kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange,
+          kCVPixelFormatType_Lossless_420YpCbCr10PackedBiPlanarVideoRange},
+         {kCVPixelFormatType_422YpCbCr10BiPlanarVideoRange,
+          kCVPixelFormatType_Lossless_422YpCbCr10PackedBiPlanarVideoRange},
+         // Only 4:2:0 has full-range counterparts.
+         {kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
+          kCVPixelFormatType_Lossless_420YpCbCr8BiPlanarFullRange},
+         {kCVPixelFormatType_420YpCbCr10BiPlanarFullRange,
+          kCVPixelFormatType_Lossless_420YpCbCr10PackedBiPlanarFullRange}});
+    const auto found = kFormatMap.find(pixel_format);
+    if (found != kFormatMap.end()) {
+      const auto compressed_format = found->second;
+      if (CVIsCompressedPixelFormatAvailable(compressed_format)) {
+        pixel_format = compressed_format;
       }
     }
   }

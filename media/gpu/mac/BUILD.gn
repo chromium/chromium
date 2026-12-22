@@ -57,6 +57,7 @@ source_set("mac") {
   frameworks = [
     "CoreFoundation.framework",
     "CoreMedia.framework",
+    "CoreVideo.framework",
     "Foundation.framework",
     "IOSurface.framework",
     "QuartzCore.framework",

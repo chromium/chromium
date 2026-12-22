@@ -13,5 +13,5 @@ source_set("test_support") {
     "screen_capture_kit_test_helper.mm",
   ]
 
-  weak_frameworks = [ "ScreenCaptureKit.framework" ]
+  frameworks = [ "ScreenCaptureKit.framework" ]
 }
