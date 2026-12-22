@@ -278,6 +278,10 @@ source_set("browser_tests") {
     deps += [ "//chrome/browser/ui/immersive:immersive_mode_controller" ]
   }
 
+  if (is_mac) {
+    deps += [ "//ui/base:test_support" ]
+  }
+
   if (use_ozone) {
     deps += [ "//ui/ozone" ]
   }

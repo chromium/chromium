@@ -82,6 +82,10 @@
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #endif
 
+#if BUILDFLAG(IS_MAC)
+#include "ui/base/test/scoped_fake_nswindow_fullscreen.h"
+#endif
+
 class HorizontalTabStripViewLayoutBrowserTest : public InProcessBrowserTest {
  public:
   HorizontalTabStripViewLayoutBrowserTest()
@@ -213,6 +217,20 @@ class HorizontalTabStripViewLayoutBrowserTest : public InProcessBrowserTest {
       bool condensed,
       const char* phase) {
     views::Widget* const widget = scroll_buttons->GetWidget();
+    TabStripView* const tab_strip_view = GetTabStripView();
+    ASSERT_NE(tab_strip_view, nullptr);
+    int expected_top_inset = 0;
+#if BUILDFLAG(IS_MAC)
+    // In macOS tabbed immersive fullscreen, ImmersiveModeControllerMac
+    // reparents `region_view` into `tab_overlay_view` with a 1 DIP top border
+    // inset, shifting TabStripView and its laid-out siblings down by 1 DIP.
+    const views::View* const tab_overlay_view =
+        BrowserView::GetBrowserViewForBrowser(browser())->tab_overlay_view();
+    if (tab_overlay_view && region_view->parent() == tab_overlay_view) {
+      expected_top_inset = 1;
+    }
+#endif
+    EXPECT_EQ(region_view->GetInsets().top(), expected_top_inset);
     for (TabStripControlButton* button : {start_button, end_button}) {
       SCOPED_TRACE(testing::Message()
                    << phase << ": "
@@ -227,7 +245,9 @@ class HorizontalTabStripViewLayoutBrowserTest : public InProcessBrowserTest {
       const gfx::Point bottom_center(button->width() / 2, button->height() - 1);
 
       EXPECT_EQ(button->y(), 0);
-      EXPECT_EQ(ConvertPoint(button, region_view, gfx::Point(0, 0)).y(), 0);
+      EXPECT_EQ(ConvertPoint(button, tab_strip_view, gfx::Point(0, 0)).y(), 0);
+      EXPECT_EQ(ConvertPoint(button, region_view, gfx::Point(0, 0)).y(),
+                expected_top_inset);
       EXPECT_EQ(button->height(), region_view->height());
       EXPECT_FALSE(button->HitTestPoint(bottom_center));
       EXPECT_EQ(button->HitTestPoint(top_in_button), condensed);
@@ -272,6 +292,11 @@ class HorizontalTabStripViewLayoutBrowserTest : public InProcessBrowserTest {
   static constexpr int kMaxTabsToAdd = 100;
 
  private:
+#if BUILDFLAG(IS_MAC)
+  // Fake macOS fullscreen transitions to avoid flaky real AppKit Space
+  // transitions in parallel browser_tests.
+  ui::test::ScopedFakeNSWindowFullscreen fake_fullscreen_;
+#endif
   std::unique_ptr<base::AutoReset<gfx::Animation::RichAnimationRenderMode>>
       animation_mode_reset_;
   base::test::ScopedFeatureList feature_list_;
@@ -1340,16 +1365,8 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
 // through to the window caption when restored, extend hit-testing to y=0 for
 // Fitts's law (including click-to-scroll in both directions) when maximized or
 // fullscreen, and mirror properly under RTL (https://crbug.com/584340829).
-// TODO(crbug.com/584340829): Failing on Mac.
-#if BUILDFLAG(IS_MAC)
-#define MAYBE_ScrollButtonsTopEdgeHitTestFittsLaw \
-  DISABLED_ScrollButtonsTopEdgeHitTestFittsLaw
-#else
-#define MAYBE_ScrollButtonsTopEdgeHitTestFittsLaw \
-  ScrollButtonsTopEdgeHitTestFittsLaw
-#endif
 IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
-                       MAYBE_ScrollButtonsTopEdgeHitTestFittsLaw) {
+                       ScrollButtonsTopEdgeHitTestFittsLaw) {
 #if BUILDFLAG(IS_LINUX)
   // System titlebars on Linux make IsFrameCondensed() true even when restored.
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUseCustomChromeFrame,
