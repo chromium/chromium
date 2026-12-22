@@ -30,7 +30,6 @@ import org.junit.runner.RunWith;
 import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.util.CommandLineFlags;
 import org.chromium.base.test.util.CriteriaHelper;
-import org.chromium.base.test.util.DisabledTest;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Restriction;
@@ -109,10 +108,6 @@ public class AccountBookmarkTest {
     @Test
     @MediumTest
     @Restriction({DeviceFormFactor.PHONE})
-    @DisabledTest(
-            message =
-                    "Enable this test when reading list is available w/o restart"
-                        + " crbug.com/41483140")
     public void testOpenFromReadingListAndNavigateBack() throws Exception {
         CriteriaHelper.pollUiThread(() -> mBookmarkModel.getAccountReadingListFolder() != null);
         RecyclerViewTestUtils.waitForStableMvcRecyclerView(
