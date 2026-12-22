@@ -36,11 +36,11 @@ Agent::Status GetDisplayStateForSummary(
   if (summary.unseen_failed_count > 0) {
     return Agent::Status::kFailed;
   }
-  if (summary.unseen_finished_count > 0) {
-    return Agent::Status::kUnseenCompleted;
-  }
   if (summary.ongoing_count > 0) {
     return Agent::Status::kOngoing;
+  }
+  if (summary.unseen_finished_count > 0) {
+    return Agent::Status::kUnseenCompleted;
   }
   return Agent::Status::kIdle;
 }

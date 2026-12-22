@@ -139,10 +139,10 @@ TEST_F(AgentNotificationCenterButtonTest,
   EXPECT_EQ(u"Something went wrong", button_->GetText());
 }
 
-TEST_F(AgentNotificationCenterButtonTest, FinishedTakesPriorityOverWorking) {
+TEST_F(AgentNotificationCenterButtonTest, WorkingTakesPriorityOverFinished) {
   button_->UpdateFromSummary({.unseen_finished_count = 1, .ongoing_count = 1});
 
-  EXPECT_EQ(u"1 done", button_->GetText());
+  EXPECT_EQ(u"1 working", button_->GetText());
 }
 
 TEST_F(AgentNotificationCenterButtonTest,
