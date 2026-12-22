@@ -825,7 +825,16 @@ TEST_F(PushMessagingServiceTest, StoredSubscriptionCountsBySubscriptionType) {
   histograms.ExpectUniqueSample(kStoredLegacyCountHistogram, 1, 1);
 }
 
-TEST_F(PushMessagingServiceTest, RecordsDeliveryStatusBySubscriptionType) {
+// TODO(crbug.com/599568565): Flaky under TSan due to ScopedCommandLine race.
+#if defined(THREAD_SANITIZER)
+#define MAYBE_RecordsDeliveryStatusBySubscriptionType \
+  DISABLED_RecordsDeliveryStatusBySubscriptionType
+#else
+#define MAYBE_RecordsDeliveryStatusBySubscriptionType \
+  RecordsDeliveryStatusBySubscriptionType
+#endif
+TEST_F(PushMessagingServiceTest,
+       MAYBE_RecordsDeliveryStatusBySubscriptionType) {
   base::test::ScopedCommandLine scoped_command_line;
   scoped_command_line.GetProcessCommandLine()->AppendSwitch(
       switches::kAllowSilentPush);
