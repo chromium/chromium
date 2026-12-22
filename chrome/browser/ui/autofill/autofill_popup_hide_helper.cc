@@ -118,6 +118,18 @@ void AutofillPopupHideHelper::RenderFrameDeleted(
   }
 }
 
+void AutofillPopupHideHelper::DidFinishNavigation(
+    content::NavigationHandle* navigation_handle) {
+  // Same-RFH navigations do not trigger RenderFrameHostStateChanged() or
+  // RenderFrameDeleted().
+  if (navigation_handle->HasCommitted() &&
+      !navigation_handle->IsSameDocument() &&
+      navigation_handle->GetRenderFrameHost() &&
+      navigation_handle->GetRenderFrameHost()->GetGlobalId() == rfh_id_) {
+    hiding_callback_.Run(SuggestionHidingReason::kRendererEvent);
+  }
+}
+
 #if !BUILDFLAG(IS_ANDROID)
 void AutofillPopupHideHelper::OnZoomControllerDestroyed(
     zoom::ZoomController* source) {

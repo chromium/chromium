@@ -33,6 +33,7 @@
 #include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/unique_ids.h"
 #include "content/public/browser/weak_document_ptr.h"
+#include "content/public/test/mock_navigation_handle.h"
 #include "content/public/test/mock_render_process_host.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_utils.h"
@@ -1053,6 +1054,97 @@ TEST_F(AutofillPopupControllerImplTest,
 
   EXPECT_CALL(*client().popup_view(), Hide);
   observer.PrimaryMainFrameWasResized(/*width_changed=*/true);
+
+  Mock::VerifyAndClearExpectations(client().popup_view());
+}
+
+// Tests that a committed cross-document navigation in the anchored frame hides
+// the popup.
+TEST_F(AutofillPopupControllerImplTest,
+       DidFinishNavigationHidesPopupOnSameRfhNavigation) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+
+  AutofillPopupHideHelper* hide_helper =
+      test_api(client().suggestion_controller(manager())).popup_hide_helper();
+  ASSERT_TRUE(hide_helper);
+  content::WebContentsObserver& observer = *hide_helper;
+
+  content::MockNavigationHandle nav_handle(GURL("https://foo.com/next"),
+                                           main_frame());
+  nav_handle.set_has_committed(true);
+  nav_handle.set_is_same_document(false);
+
+  EXPECT_CALL(*client().popup_view(), Hide);
+  observer.DidFinishNavigation(&nav_handle);
+
+  Mock::VerifyAndClearExpectations(client().popup_view());
+}
+
+// Tests that a same-document navigation in the anchored frame does not hide
+// the popup.
+TEST_F(AutofillPopupControllerImplTest,
+       DidFinishNavigationIgnoredForSameDocument) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+
+  AutofillPopupHideHelper* hide_helper =
+      test_api(client().suggestion_controller(manager())).popup_hide_helper();
+  ASSERT_TRUE(hide_helper);
+  content::WebContentsObserver& observer = *hide_helper;
+
+  content::MockNavigationHandle nav_handle(GURL("https://foo.com/#section"),
+                                           main_frame());
+  nav_handle.set_has_committed(true);
+  nav_handle.set_is_same_document(true);
+
+  EXPECT_CALL(*client().popup_view(), Hide).Times(0);
+  observer.DidFinishNavigation(&nav_handle);
+
+  Mock::VerifyAndClearExpectations(client().popup_view());
+}
+
+// Tests that an uncommitted navigation in the anchored frame does not hide the
+// popup.
+TEST_F(AutofillPopupControllerImplTest,
+       DidFinishNavigationIgnoredWhenNotCommitted) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+
+  AutofillPopupHideHelper* hide_helper =
+      test_api(client().suggestion_controller(manager())).popup_hide_helper();
+  ASSERT_TRUE(hide_helper);
+  content::WebContentsObserver& observer = *hide_helper;
+
+  content::MockNavigationHandle nav_handle(GURL("https://foo.com/next"),
+                                           main_frame());
+  nav_handle.set_has_committed(false);
+  nav_handle.set_is_same_document(false);
+
+  EXPECT_CALL(*client().popup_view(), Hide).Times(0);
+  observer.DidFinishNavigation(&nav_handle);
+
+  Mock::VerifyAndClearExpectations(client().popup_view());
+}
+
+// Tests that a committed navigation in a frame other than the anchored frame
+// does not hide the popup.
+TEST_F(AutofillPopupControllerImplTest,
+       DidFinishNavigationIgnoredForOtherFrame) {
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry});
+
+  content::RenderFrameHost* child_rfh = CreateAndNavigateChildFrame(
+      main_frame(), GURL("https://bar.com"), "child");
+
+  AutofillPopupHideHelper* hide_helper =
+      test_api(client().suggestion_controller(manager())).popup_hide_helper();
+  ASSERT_TRUE(hide_helper);
+  content::WebContentsObserver& observer = *hide_helper;
+
+  content::MockNavigationHandle nav_handle(GURL("https://bar.com/next"),
+                                           child_rfh);
+  nav_handle.set_has_committed(true);
+  nav_handle.set_is_same_document(false);
+
+  EXPECT_CALL(*client().popup_view(), Hide).Times(0);
+  observer.DidFinishNavigation(&nav_handle);
 
   Mock::VerifyAndClearExpectations(client().popup_view());
 }

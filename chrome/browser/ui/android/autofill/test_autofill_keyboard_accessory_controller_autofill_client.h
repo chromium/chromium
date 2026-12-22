@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/autofill/autofill_suggestion_controller.h"
 #include "chrome/browser/ui/autofill/autofill_suggestion_controller_test_base.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
+#include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/autofill_manager.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -36,17 +37,34 @@ class TestAutofillKeyboardAccessoryControllerAutofillClient
   // Returns the current controller. Controllers are specific to the `manager`'s
   // AutofillExternalDelegate. Therefore, when there are two consecutive
   // `suggestion_controller(x)` and `suggestion_controller(y)`, the second call
-  // hides the old and creates new controller iff `x` and `y` are distinct.
-  Controller& suggestion_controller(
-      BrowserAutofillManagerForPopupTest& manager) {
-    if (manager_of_last_controller_.get() != &manager) {
+  // hides the old and creates a new controller iff `x` and `y` are distinct.
+  Controller& suggestion_controller(BrowserAutofillManagerForPopupTest& manager,
+                                    AutofillDriver* anchor_driver = nullptr) {
+    if (!anchor_driver) {
+      anchor_driver = &manager.driver();
+    }
+    // In production code, `anchor_driver` must be identical to or a descendant
+    // of `manager`'s driver. This CHECK validates that tests are realistic.
+    CHECK([&] {
+      for (AutofillDriver* ancestor = anchor_driver; ancestor;
+           ancestor = ancestor->GetParent()) {
+        if (ancestor == &manager.driver()) {
+          return true;
+        }
+      }
+      return false;
+    }());
+    if (manager_of_last_controller_.get() != &manager ||
+        (suggestion_controller_ &&
+         suggestion_controller_->GetAnchorFrameToken() !=
+             anchor_driver->GetFrameToken())) {
       DoHide();
       CHECK(!suggestion_controller_);
     }
     if (!suggestion_controller_) {
       suggestion_controller_ =
           (new Controller(manager.external_delegate().GetWeakPtrForTest(),
-                          &GetWebContents(), manager.driver().GetFrameToken(),
+                          &GetWebContents(), anchor_driver->GetFrameToken(),
                           gfx::RectF()))
               ->GetWeakPtr();
       test_api(cast_suggestion_controller())

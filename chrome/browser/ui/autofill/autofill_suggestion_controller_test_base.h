@@ -20,6 +20,7 @@
 #include "components/autofill/content/browser/test_autofill_driver_injector.h"
 #include "components/autofill/content/browser/test_autofill_manager_injector.h"
 #include "components/autofill/content/browser/test_content_autofill_client.h"
+#include "components/autofill/core/browser/foundations/autofill_driver.h"
 #include "components/autofill/core/browser/foundations/browser_autofill_manager.h"
 #include "components/autofill/core/browser/suggestions/suggestion_hiding_reason.h"
 #include "components/autofill/core/browser/ui/autofill_external_delegate.h"
@@ -168,14 +169,23 @@ class AutofillSuggestionControllerTestBase
       AutofillSuggestionTriggerSource trigger_source =
           AutofillSuggestionTriggerSource::kFormControlElementClicked,
       AutofillSuggestionsIgnoreFocusLoss ignore_focus_loss =
-          AutofillSuggestionsIgnoreFocusLoss(false)) {
+          AutofillSuggestionsIgnoreFocusLoss(false),
+      AutofillDriver* anchor_driver = nullptr) {
     std::vector<Suggestion> suggestions;
     suggestions.reserve(types.size());
     for (SuggestionType type : types) {
       suggestions.emplace_back(u"", type);
     }
     ShowSuggestions(manager, std::move(suggestions), trigger_source,
-                    ignore_focus_loss);
+                    ignore_focus_loss, anchor_driver);
+  }
+
+  void ShowSuggestions(Manager& manager,
+                       const std::vector<SuggestionType>& types,
+                       AutofillDriver* anchor_driver) {
+    ShowSuggestions(manager, types,
+                    AutofillSuggestionTriggerSource::kFormControlElementClicked,
+                    AutofillSuggestionsIgnoreFocusLoss(false), anchor_driver);
   }
 
   void ShowSuggestions(
@@ -184,14 +194,17 @@ class AutofillSuggestionControllerTestBase
       AutofillSuggestionTriggerSource trigger_source =
           AutofillSuggestionTriggerSource::kFormControlElementClicked,
       AutofillSuggestionsIgnoreFocusLoss ignore_focus_loss =
-          AutofillSuggestionsIgnoreFocusLoss(false)) {
+          AutofillSuggestionsIgnoreFocusLoss(false),
+      AutofillDriver* anchor_driver = nullptr) {
     FocusWebContentsOnFrame(
-        static_cast<ContentAutofillDriver&>(manager.driver())
+        static_cast<ContentAutofillDriver&>(anchor_driver ? *anchor_driver
+                                                          : manager.driver())
             .render_frame_host());
-    client().suggestion_controller(manager).Show(
-        AutofillSuggestionController::GenerateSuggestionUiSessionId(),
-        std::move(suggestions), trigger_source,
-        AutoselectFirstSuggestion(false), ignore_focus_loss);
+    client()
+        .suggestion_controller(manager, anchor_driver)
+        .Show(AutofillSuggestionController::GenerateSuggestionUiSessionId(),
+              std::move(suggestions), trigger_source,
+              AutoselectFirstSuggestion(false), ignore_focus_loss);
   }
 
   input::NativeWebKeyboardEvent CreateKeyPressEvent(

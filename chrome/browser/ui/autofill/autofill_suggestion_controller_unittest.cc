@@ -51,6 +51,7 @@
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/navigation_simulator.h"
+#include "net/base/net_errors.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/page_transition_types.h"
@@ -85,7 +86,6 @@ using TestAutofillSuggestionControllerAutofillClient =
 #else
     TestAutofillPopupControllerAutofillClient<>;
 #endif
-
 
 content::RenderFrameHost* NavigateAndCommitFrame(content::RenderFrameHost* rfh,
                                                  const GURL& url) {
@@ -524,6 +524,62 @@ TEST_F(AutofillSuggestionControllerTestHidingLogic,
               Hide(SuggestionHidingReason::kRendererEvent));
   NavigateAndCommitFrame(sub_frame(), GURL("https://bar.com/"));
   // Verify and clear before TearDown() closes the popup.
+  Mock::VerifyAndClearExpectations(
+      &client().suggestion_controller(sub_manager()));
+}
+
+// Tests that if a popup is displayed by an ancestor frame for a field on an
+// iframe and a same-RFH navigation commits in that iframe, the popup hides.
+TEST_F(AutofillSuggestionControllerTestHidingLogic,
+       HideInAncestorFrameOnSameRfhSubFrameNavigation) {
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(main_frame())
+          ->AppendChild("uncommitted_sub_frame");
+  ContentAutofillDriver* child_driver =
+      test_api(client().GetAutofillDriverFactory()).DriverForFrame(child_rfh);
+  ASSERT_TRUE(child_driver);
+
+  ShowSuggestions(manager(), {SuggestionType::kAddressEntry}, child_driver);
+  EXPECT_CALL(client().suggestion_controller(manager(), child_driver),
+              Hide(SuggestionHidingReason::kRendererEvent));
+  content::RenderFrameHost* final_rfh =
+      NavigateAndCommitFrame(child_rfh, GURL("https://foo.com/other"));
+  ASSERT_EQ(final_rfh, child_rfh);
+}
+
+// Tests that a same-document navigation in the anchored frame does not hide
+// the popup.
+TEST_F(AutofillSuggestionControllerTestHidingLogic,
+       KeepOpenOnSameDocumentNavigation) {
+  ShowSuggestions(sub_manager(), {SuggestionType::kAddressEntry});
+  test::GenerateTestAutofillPopup(&sub_manager().external_delegate());
+  EXPECT_CALL(client().suggestion_controller(sub_manager()), Hide).Times(0);
+  std::unique_ptr<content::NavigationSimulator> simulator =
+      content::NavigationSimulator::CreateRendererInitiated(
+          GURL("https://bar.com/#frag"), sub_frame());
+  simulator->CommitSameDocument();
+  Mock::VerifyAndClearExpectations(
+      &client().suggestion_controller(sub_manager()));
+}
+
+// Tests that an uncommitted navigation in the anchored frame does not hide the
+// popup, whether aborted before or after receiving a response.
+TEST_F(AutofillSuggestionControllerTestHidingLogic,
+       KeepOpenOnAbortedNavigation) {
+  ShowSuggestions(sub_manager(), {SuggestionType::kAddressEntry});
+  test::GenerateTestAutofillPopup(&sub_manager().external_delegate());
+  EXPECT_CALL(client().suggestion_controller(sub_manager()), Hide).Times(0);
+
+  std::unique_ptr<content::NavigationSimulator> pre_response_abort =
+      content::NavigationSimulator::CreateRendererInitiated(
+          GURL("https://baz.com/"), sub_frame());
+  pre_response_abort->Fail(net::ERR_ABORTED);
+
+  std::unique_ptr<content::NavigationSimulator> commit_abort =
+      content::NavigationSimulator::CreateRendererInitiated(
+          GURL("https://baz.com/"), sub_frame());
+  commit_abort->AbortCommit();
+
   Mock::VerifyAndClearExpectations(
       &client().suggestion_controller(sub_manager()));
 }
