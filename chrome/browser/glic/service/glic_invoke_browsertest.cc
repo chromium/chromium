@@ -115,6 +115,9 @@
 #include "chrome/browser/glic/test_support/fake_glic_side_panel_coordinator.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/tabs/public/tab_features.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #endif
@@ -1681,23 +1684,22 @@ IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
 }
 
 #if !BUILDFLAG(IS_ANDROID)
-// TODO(crbug.com/597382783): Fails with dangling pointer crashes on teardown
-// (ChromeOS ASan and win-rel browser_tests_no_field_trial) because destroying
-// detached_tab directly bypasses TabStripModel deletion notifications.
 IN_PROC_BROWSER_TEST_F(GlicInvokeNeverReadyClientBrowserTest,
-                       DISABLED_InvokeFailsOnDetachedTabDestroyed) {
-  tabs::TabInterface* tab = GetTabListInterface()->OpenTab(
-      GURL("about:blank"), -1, /*foreground=*/false);
-  ASSERT_TRUE(tab);
-  ASSERT_TRUE(content::WaitForLoadStop(tab->GetContents()));
-  BrowserWindowInterface* browser = tab->GetBrowserWindowInterface();
-  ASSERT_TRUE(browser);
-  int tab_index = browser->GetTabStripModel()->GetIndexOfTab(tab);
-  ASSERT_GE(tab_index, 0);
+                       InvokeFailsOnDetachedTabDestroyed) {
+  TestTabStripModelDelegate delegate;
+  delegate.SetBrowserWindowInterface(
+      GetTabListInterface()->GetActiveTab()->GetBrowserWindowInterface());
+  TabStripModel tab_strip_model(&delegate, GetProfile());
+
+  tab_strip_model.AppendWebContents(
+      content::WebContents::Create(
+          content::WebContents::CreateParams(GetProfile())),
+      /*foreground=*/false);
 
   std::unique_ptr<tabs::TabModel> detached_tab =
-      browser->GetTabStripModel()->DetachTabAtForInsertion(tab_index);
+      tab_strip_model.DetachTabAtForInsertion(0);
   ASSERT_TRUE(detached_tab);
+  ASSERT_EQ(detached_tab->GetBrowserWindowInterface(), nullptr);
 
   base::test::TestFuture<GlicInvokeError> error_future;
   Target target;
