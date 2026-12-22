@@ -490,7 +490,10 @@
   min-width: 0;
   outline: none;
   padding-inline-start: var(--critical-action-row-padding-start);
-  padding-inline-end: 16px;
+  /* Align the 20px cr-icon (no negative ripple margin) with #expand-button
+   * (32px wide, -8px end margin inside #icons' 12px end padding -> 20px from
+   * the inline-end edge). */
+  padding-inline-end: 10px;
   transition: background-color 150ms ease-in-out;
   user-select: none;
 }
@@ -545,6 +548,7 @@
   --iron-icon-fill-color: var(--cr-secondary-text-color);
   --iron-icon-height: 18px;
   --iron-icon-width: 18px;
+  flex-shrink: 0;
   padding: 1px;
 }
 

@@ -11,12 +11,7 @@ import {assertDeepEquals, assertEquals, assertFalse, assertNotEquals, assertTrue
 import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {TestHistoryBrowserProxy} from './test_browser_proxy.js';
-import {createHistoryEntry, createSearchEntry} from './test_util.js';
-// <if expr="is_android">
-// clang-format off
-import {assertPx} from './test_util.js';
-// clang-format on
-// </if>
+import {assertPx, createHistoryEntry, createSearchEntry} from './test_util.js';
 
 const TEST_HISTORY_RESULTS = [
   createHistoryEntry('2016-03-16 10:00', 'http://www.google.com'),
@@ -1116,6 +1111,49 @@ suite('<history-item> integration test', function() {
           await clickExpandButton(item);
           assertTrue(isVisible(item.$.timeAccessed));
           assertEquals(iconLeft, item.$.icon.getBoundingClientRect().left);
+        });
+  });
+
+  ['ltr', 'rtl'].forEach(direction => {
+    test(
+        `critical action linkout icons align with expand button (${direction})`,
+        async function() {
+          const previousDir = document.documentElement.dir;
+          document.documentElement.dir = direction;
+          try {
+            const item = await showCriticalActions(/*isSearch=*/ false, [
+              createCriticalAction({id: 'a1', label: 'Signed in with account'}),
+              createCriticalAction({
+                id: 'a2',
+                label: 'A very long critical action label '.repeat(8),
+                isFirstInVisit: false,
+              }),
+            ]);
+            await clickExpandButton(item);
+
+            const expandBtn =
+                item.shadowRoot.querySelector<HTMLElement>('#expand-button')!;
+            const expandRect = expandBtn.getBoundingClientRect();
+            assertTrue(expandRect.width > 0);
+            const expandCenter = (expandRect.left + expandRect.right) / 2;
+
+            const linkoutIcons =
+                Array.from(item.shadowRoot.querySelectorAll<HTMLElement>(
+                    '.critical-action-button'));
+            assertEquals(2, linkoutIcons.length);
+            for (const icon of linkoutIcons) {
+              const rect = icon.getBoundingClientRect();
+              const rowRect =
+                  icon.closest('.critical-action-row')!.getBoundingClientRect();
+              assertTrue(rect.width > 0);
+              assertPx(expandCenter, (rect.left + rect.right) / 2, icon.id);
+              assertPx(
+                  (rowRect.top + rowRect.bottom) / 2,
+                  (rect.top + rect.bottom) / 2, icon.id);
+            }
+          } finally {
+            document.documentElement.dir = previousDir;
+          }
         });
   });
 
