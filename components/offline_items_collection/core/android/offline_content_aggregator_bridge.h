@@ -6,6 +6,7 @@
 #define COMPONENTS_OFFLINE_ITEMS_COLLECTION_CORE_ANDROID_OFFLINE_CONTENT_AGGREGATOR_BRIDGE_H_
 
 #include "base/supports_user_data.h"
+#include "components/offline_items_collection/core/jni_headers/OfflineContentAggregatorBridge_shared_jni.h"
 #include "components/offline_items_collection/core/offline_content_aggregator.h"
 #include "components/offline_items_collection/core/offline_content_provider.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -30,7 +31,7 @@ class OfflineContentAggregatorBridge : public OfflineContentProvider::Observer,
  public:
   // Returns a Java OfflineContentAggregatorBridge for |aggregator|.  There will
   // be only one bridge per OfflineContentAggregator.
-  static jni_zero::ScopedJavaLocalRef<jobject>
+  static jni_zero::ScopedJavaLocalRef<JOfflineContentAggregatorBridge>
   GetBridgeForOfflineContentAggregator(OfflineContentAggregator* aggregator);
 
   OfflineContentAggregatorBridge(const OfflineContentAggregatorBridge&) =
@@ -64,21 +65,22 @@ class OfflineContentAggregatorBridge : public OfflineContentProvider::Observer,
   void GetItemById(JNIEnv* env,
                    jni_zero::JavaRef<jstring> j_namespace,
                    jni_zero::JavaRef<jstring> j_id,
-                   jni_zero::JavaRef<jobject> jcallback);
-  void GetAllItems(JNIEnv* env, jni_zero::JavaRef<jobject> jcallback);
+                   jni_zero::JavaRef<JCallback<JOfflineItem>> jcallback);
+  void GetAllItems(
+      jni_zero::JavaRef<JCallback<JArrayList<JOfflineItem>>> jcallback);
   void GetVisualsForItem(JNIEnv* env,
                          jni_zero::JavaRef<jstring> j_namespace,
                          jni_zero::JavaRef<jstring> j_id,
-                         jni_zero::JavaRef<jobject> j_callback);
+                         jni_zero::JavaRef<JVisualsCallback> j_callback);
   void GetShareInfoForItem(JNIEnv* env,
                            jni_zero::JavaRef<jstring> j_namespace,
                            jni_zero::JavaRef<jstring> j_id,
-                           jni_zero::JavaRef<jobject> j_callback);
+                           jni_zero::JavaRef<JShareCallback> j_callback);
   void RenameItem(JNIEnv* env,
                   jni_zero::JavaRef<jstring> j_namespace,
                   jni_zero::JavaRef<jstring> j_id,
                   jni_zero::JavaRef<jstring> j_name,
-                  jni_zero::JavaRef<jobject> j_callback);
+                  jni_zero::JavaRef<JCallback<JInteger>> j_callback);
 
  private:
   OfflineContentAggregatorBridge(OfflineContentAggregator* aggregator);
@@ -93,7 +95,7 @@ class OfflineContentAggregatorBridge : public OfflineContentProvider::Observer,
 
   // A reference to the Java counterpart of this class.  See
   // OfflineContentAggregatorBridge.java.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JOfflineContentAggregatorBridge> java_ref_;
 
   std::unique_ptr<ThrottledOfflineContentProvider> provider_;
 };

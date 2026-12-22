@@ -17,7 +17,6 @@ NetworkStatusListenerAndroid::NetworkStatusListenerAndroid() = default;
 NetworkStatusListenerAndroid::~NetworkStatusListenerAndroid() = default;
 
 void NetworkStatusListenerAndroid::OnNetworkStatusReady(
-    JNIEnv* env,
     int32_t connectionType) {
   DCHECK(observer_);
   using ConnectionType = net::NetworkChangeNotifier::ConnectionType;
@@ -25,8 +24,7 @@ void NetworkStatusListenerAndroid::OnNetworkStatusReady(
   observer_->OnNetworkStatusReady(connection_type);
 }
 
-void NetworkStatusListenerAndroid::NotifyNetworkChange(JNIEnv* env,
-                                                       int32_t connectionType) {
+void NetworkStatusListenerAndroid::NotifyNetworkChange(int32_t connectionType) {
   DCHECK(observer_);
   using ConnectionType = net::NetworkChangeNotifier::ConnectionType;
   ConnectionType connection_type = static_cast<ConnectionType>(connectionType);
@@ -39,21 +37,19 @@ void NetworkStatusListenerAndroid::Start(
 
   NetworkStatusListener::Start(observer);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_.Reset(env, Java_NetworkStatusListenerAndroid_create(
+  java_obj_.Reset(env, NetworkStatusListenerAndroidJni::create(
                            env, reinterpret_cast<intptr_t>(this)));
 }
 
 void NetworkStatusListenerAndroid::Stop() {
   NetworkStatusListener::Stop();
-  Java_NetworkStatusListenerAndroid_clearNativePtr(
-      jni_zero::AttachCurrentThread(), java_obj_);
+  java_obj_->clearNativePtr(jni_zero::AttachCurrentThread());
 }
 
 net::NetworkChangeNotifier::ConnectionType
 NetworkStatusListenerAndroid::GetConnectionType() {
   int connection_type =
-      Java_NetworkStatusListenerAndroid_getCurrentConnectionType(
-          jni_zero::AttachCurrentThread(), java_obj_);
+      java_obj_->getCurrentConnectionType(jni_zero::AttachCurrentThread());
   return static_cast<net::NetworkChangeNotifier::ConnectionType>(
       connection_type);
 }

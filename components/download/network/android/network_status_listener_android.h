@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_DOWNLOAD_NETWORK_ANDROID_NETWORK_STATUS_LISTENER_ANDROID_H_
 #define COMPONENTS_DOWNLOAD_NETWORK_ANDROID_NETWORK_STATUS_LISTENER_ANDROID_H_
 
+#include "components/download/network/jni_headers/NetworkStatusListenerAndroid_shared_jni.h"
 #include "components/download/network/network_status_listener.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -30,13 +31,13 @@ class NetworkStatusListenerAndroid : public NetworkStatusListener {
   void Stop() override;
   net::NetworkChangeNotifier::ConnectionType GetConnectionType() override;
 
-  void OnNetworkStatusReady(JNIEnv* env, int32_t connectionType);
+  void OnNetworkStatusReady(int32_t connectionType);
 
-  void NotifyNetworkChange(JNIEnv* env, int32_t connectionType);
+  void NotifyNetworkChange(int32_t connectionType);
 
  private:
   // The Java side object owned by this class.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_obj_;
+  jni_zero::ScopedJavaGlobalRef<JNetworkStatusListenerAndroid> java_obj_;
 };
 
 }  // namespace download

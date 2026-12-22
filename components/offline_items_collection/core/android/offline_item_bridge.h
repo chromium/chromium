@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "base/containers/span.h"
+#include "components/offline_items_collection/core/jni_headers/OfflineItemBridge_shared_jni.h"
 #include "components/offline_items_collection/core/offline_item.h"
 #include "components/offline_items_collection/core/update_delta.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -21,17 +22,16 @@ namespace android {
 class OfflineItemBridge {
  public:
   // Creates a Java OfflineItem from |item|.
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateOfflineItem(
+  static jni_zero::ScopedJavaLocalRef<JOfflineItem> CreateOfflineItem(
       JNIEnv* env,
       const OfflineItem& item);
 
   // Creates an Java ArrayList<OfflineItem> from |items|.
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
-      JNIEnv* env,
-      const std::vector<OfflineItem>& items);
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateOfflineItemList(
-      JNIEnv* env,
-      base::span<const OfflineItem* const> items);
+  static jni_zero::ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+  CreateOfflineItemList(JNIEnv* env, const std::vector<OfflineItem>& items);
+  static jni_zero::ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+  CreateOfflineItemList(JNIEnv* env,
+                        base::span<const OfflineItem* const> items);
 
   // Returns pointers to at most |max_items| of |items|, in their original
   // order when nothing is dropped. Otherwise keeps active downloads first,
@@ -41,7 +41,7 @@ class OfflineItemBridge {
       size_t max_items);
 
   // Creates a Java UpdateDelta from |update_delta|.
-  static jni_zero::ScopedJavaLocalRef<jobject> CreateUpdateDelta(
+  static jni_zero::ScopedJavaLocalRef<JUpdateDelta> CreateUpdateDelta(
       JNIEnv* env,
       const std::optional<UpdateDelta>& update_delta);
 

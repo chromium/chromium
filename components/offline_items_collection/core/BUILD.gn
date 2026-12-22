@@ -58,7 +58,7 @@ static_library("core") {
       "android/offline_item_visuals_bridge.h",
     ]
 
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 }
 

@@ -21,7 +21,7 @@ BatteryStatusListenerAndroid::~BatteryStatusListenerAndroid() = default;
 int BatteryStatusListenerAndroid::GetBatteryPercentageInternal() {
   TRACE_EVENT0("download_service",
                "BatteryStatusListenerAndroid.GetBatteryPercentageInternal");
-  return Java_BatteryStatusListenerAndroid_getBatteryPercentage(
+  return BatteryStatusListenerAndroidJni::getBatteryPercentage(
       jni_zero::AttachCurrentThread());
 }
 

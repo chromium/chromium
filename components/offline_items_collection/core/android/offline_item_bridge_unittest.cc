@@ -37,8 +37,7 @@ class OfflineItemBridgeUnitTest : public ::testing::Test {
 TEST_F(OfflineItemBridgeUnitTest, CreateOfflineItem) {
   OfflineItem item;
   auto* env = AttachCurrentThread();
-  auto j_offline_item =
-      OfflineItemBridge::CreateOfflineItem(env, item).As<JOfflineItem>();
+  auto j_offline_item = OfflineItemBridge::CreateOfflineItem(env, item);
   j_test()->testCreateDefaultOfflineItem(env, j_offline_item);
 }
 

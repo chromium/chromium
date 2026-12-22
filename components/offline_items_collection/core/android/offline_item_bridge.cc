@@ -42,16 +42,16 @@ void TruncatedDataUrlIfNeeded(GURL* url) {
 // - If |jlist| is specified (an ArrayList<OfflineItem>), the item is added to
 //   that list.  |jlist| can also be null, in which case the item isn't added to
 //   anything.
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JOfflineItem>
 JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(
     JNIEnv* env,
-    ScopedJavaLocalRef<jobject> jlist,
+    jni_zero::JavaRef<JArrayList<JOfflineItem>> jlist,
     const OfflineItem& item) {
   GURL url = item.url;
   TruncatedDataUrlIfNeeded(&url);
   GURL original_url = item.original_url;
   TruncatedDataUrlIfNeeded(&original_url);
-  return Java_OfflineItemBridge_createOfflineItemAndMaybeAddToList(
+  return OfflineItemBridgeJni::createOfflineItemAndMaybeAddToList(
       env, jlist, ConvertUTF8ToJavaString(env, item.id.name_space),
       ConvertUTF8ToJavaString(env, item.id.id),
       ConvertUTF8ToJavaString(env, item.title),
@@ -80,7 +80,7 @@ JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(
 }  // namespace
 
 // static
-ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateOfflineItem(
+ScopedJavaLocalRef<JOfflineItem> OfflineItemBridge::CreateOfflineItem(
     JNIEnv* env,
     const OfflineItem& item) {
   return JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, nullptr,
@@ -88,11 +88,12 @@ ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateOfflineItem(
 }
 
 // static
-ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateOfflineItemList(
+ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+OfflineItemBridge::CreateOfflineItemList(
     JNIEnv* env,
     const std::vector<OfflineItem>& items) {
-  ScopedJavaLocalRef<jobject> jlist =
-      Java_OfflineItemBridge_createArrayList(env);
+  ScopedJavaLocalRef<JArrayList<JOfflineItem>> jlist =
+      OfflineItemBridgeJni::createArrayList(env);
   for (const auto& item : items) {
     JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, jlist, item);
   }
@@ -100,11 +101,12 @@ ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateOfflineItemList(
 }
 
 // static
-ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateOfflineItemList(
+ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+OfflineItemBridge::CreateOfflineItemList(
     JNIEnv* env,
     base::span<const OfflineItem* const> items) {
-  ScopedJavaLocalRef<jobject> jlist =
-      Java_OfflineItemBridge_createArrayList(env);
+  ScopedJavaLocalRef<JArrayList<JOfflineItem>> jlist =
+      OfflineItemBridgeJni::createArrayList(env);
   for (const OfflineItem* item : items) {
     JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, jlist, *item);
   }
@@ -148,13 +150,13 @@ std::vector<const OfflineItem*> OfflineItemBridge::SelectItemsForJava(
 }
 
 // static
-ScopedJavaLocalRef<jobject> OfflineItemBridge::CreateUpdateDelta(
+ScopedJavaLocalRef<JUpdateDelta> OfflineItemBridge::CreateUpdateDelta(
     JNIEnv* env,
     const std::optional<UpdateDelta>& update_delta) {
   if (!update_delta.has_value())
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
 
-  return Java_OfflineItemBridge_createUpdateDelta(
+  return OfflineItemBridgeJni::createUpdateDelta(
       env, update_delta.value().state_changed,
       update_delta.value().visuals_changed);
 }

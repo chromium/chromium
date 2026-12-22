@@ -17,18 +17,19 @@ namespace offline_items_collection {
 namespace android {
 
 // static
-ScopedJavaLocalRef<jobject> OfflineItemVisualsBridge::CreateOfflineItemVisuals(
+ScopedJavaLocalRef<JOfflineItemVisuals>
+OfflineItemVisualsBridge::CreateOfflineItemVisuals(
     JNIEnv* env,
     std::unique_ptr<OfflineItemVisuals> const visuals) {
   if (!visuals)
     return nullptr;
 
-  ScopedJavaLocalRef<jobject> j_icon;
+  ScopedJavaLocalRef<JBitmap> j_icon;
 
   if (!visuals->icon.IsEmpty())
     j_icon = gfx::ConvertToJavaBitmap(*visuals->icon.ToSkBitmap());
 
-  return Java_OfflineItemVisualsBridge_createOfflineItemVisuals(env, j_icon);
+  return OfflineItemVisualsBridgeJni::createOfflineItemVisuals(env, j_icon);
 }
 
 }  // namespace android

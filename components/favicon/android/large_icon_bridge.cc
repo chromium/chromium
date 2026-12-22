@@ -35,10 +35,11 @@ BASE_FEATURE(kDontCacheNullFavicons, base::FEATURE_ENABLED_BY_DEFAULT);
 
 namespace {
 
-void OnLargeIconAvailable(JavaRef<jobject> j_callback,
-                          favicon_base::LargeIconResult result) {
+void OnLargeIconAvailable(
+    JavaRef<JLargeIconBridge_LargeIconCallback> j_callback,
+    favicon_base::LargeIconResult result) {
   // Convert the result to a Java Bitmap.
-  ScopedJavaLocalRef<jobject> j_bitmap;
+  ScopedJavaLocalRef<JBitmap> j_bitmap;
   if (result.bitmap.is_valid()) {
     SkBitmap bitmap = gfx::PNGCodec::Decode(*result.bitmap.bitmap_data);
     if (!bitmap.isNull()) {
@@ -51,26 +52,25 @@ void OnLargeIconAvailable(JavaRef<jobject> j_callback,
     fallback = *result.fallback_icon_style;
 
   JNIEnv* env = AttachCurrentThread();
-  Java_LargeIconCallback_onLargeIconAvailable(
-      env, j_callback, j_bitmap, fallback.background_color,
-      fallback.is_default_background_color,
-      static_cast<int>(result.bitmap.icon_type));
+  j_callback->onLargeIconAvailable(env, j_bitmap, fallback.background_color,
+                                   fallback.is_default_background_color,
+                                   static_cast<int>(result.bitmap.icon_type));
 }
 
 }  // namespace
 
-static bool JNI_LargeIconBridge_IsDontCacheNullFaviconsEnabled(JNIEnv* env) {
+static bool JNI_LargeIconBridge_IsDontCacheNullFaviconsEnabled() {
   return base::FeatureList::IsEnabled(kDontCacheNullFavicons);
 }
 
-static int64_t JNI_LargeIconBridge_Init(JNIEnv* env) {
+static int64_t JNI_LargeIconBridge_Init() {
   return reinterpret_cast<intptr_t>(new LargeIconBridge());
 }
 
 LargeIconBridge::LargeIconBridge() = default;
 LargeIconBridge::~LargeIconBridge() = default;
 
-void LargeIconBridge::Destroy(JNIEnv* env) {
+void LargeIconBridge::Destroy() {
   delete this;
 }
 
@@ -80,7 +80,7 @@ bool LargeIconBridge::GetLargeIconForURL(
     JavaRef<JGURL> j_page_url,
     int32_t min_source_size_px,
     int32_t desired_source_size_px,
-    JavaRef<jobject> j_callback) {
+    JavaRef<JLargeIconBridge_LargeIconCallback> j_callback) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(j_browser_context);
   if (!browser_context)
@@ -92,7 +92,8 @@ bool LargeIconBridge::GetLargeIconForURL(
   }
 
   favicon_base::LargeIconCallback callback_runner = base::BindOnce(
-      &OnLargeIconAvailable, ScopedJavaGlobalRef<jobject>(env, j_callback));
+      &OnLargeIconAvailable,
+      ScopedJavaGlobalRef<JLargeIconBridge_LargeIconCallback>(env, j_callback));
 
   GURL url = url::GURLAndroid::ToNativeGURL(env, j_page_url);
 
@@ -112,7 +113,7 @@ void LargeIconBridge::
         JavaRef<JGURL> j_page_url,
         bool should_trim_page_url_path,
         int32_t j_network_annotation_hash_code,
-        JavaRef<jobject> j_callback) {
+        JavaRef<JLargeIconBridge_GoogleFaviconServerCallback> j_callback) {
   content::BrowserContext* browser_context =
       content::BrowserContextFromJavaHandle(j_browser_context);
   if (!browser_context) {
@@ -125,10 +126,11 @@ void LargeIconBridge::
   }
 
   GURL page_url = url::GURLAndroid::ToNativeGURL(env, j_page_url);
-  favicon_base::GoogleFaviconServerCallback callback =
-      base::BindOnce(&LargeIconBridge::OnGoogleFaviconServerResponse,
-                     weak_factory_.GetWeakPtr(),
-                     ScopedJavaGlobalRef<jobject>(env, j_callback));
+  favicon_base::GoogleFaviconServerCallback callback = base::BindOnce(
+      &LargeIconBridge::OnGoogleFaviconServerResponse,
+      weak_factory_.GetWeakPtr(),
+      ScopedJavaGlobalRef<JLargeIconBridge_GoogleFaviconServerCallback>(
+          env, j_callback));
   large_icon_service
       ->GetLargeIconOrFallbackStyleFromGoogleServerSkippingLocalCache(
           page_url, should_trim_page_url_path,
@@ -157,11 +159,10 @@ void LargeIconBridge::TouchIconFromGoogleServer(
 }
 
 void LargeIconBridge::OnGoogleFaviconServerResponse(
-    JavaRef<jobject> j_callback,
+    JavaRef<JLargeIconBridge_GoogleFaviconServerCallback> j_callback,
     favicon_base::GoogleFaviconServerRequestStatus status) const {
   JNIEnv* env = AttachCurrentThread();
-  Java_GoogleFaviconServerCallback_onRequestComplete(env, j_callback,
-                                                     static_cast<int>(status));
+  j_callback->onRequestComplete(env, static_cast<int>(status));
 }
 
 }  // namespace favicon

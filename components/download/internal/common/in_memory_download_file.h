@@ -8,9 +8,11 @@
 #include "base/files/file_path.h"
 #include "base/memory/weak_ptr.h"
 #include "base/task/single_thread_task_runner.h"
+#include "components/download/internal/common/jni_headers/InMemoryDownloadFile_shared_jni.h"
 #include "components/download/public/common/download_file.h"
 #include "components/download/public/common/download_save_info.h"
 #include "components/download/public/common/rate_estimator.h"
+#include "third_party/jni_zero/jni_zero.h"
 
 namespace download {
 class DownloadDestinationObserver;
@@ -69,7 +71,7 @@ class COMPONENTS_DOWNLOAD_EXPORT InMemoryDownloadFile : public DownloadFile {
   scoped_refptr<base::SingleThreadTaskRunner> main_task_runner_;
 
   // Reference to the Java object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JInMemoryDownloadFile> java_ref_;
 
   RateEstimator rate_estimator_;
 

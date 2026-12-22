@@ -1036,7 +1036,7 @@ TEST_F(BookmarkBridgeClipboardTest, JniCanPasteFiltersNonNormalAndNull) {
       AddURL(bar, /*index=*/0, u"Source", GURL("https://jni.example/"));
   bookmark_bridge()->CopyToClipboardImpl(node, /*is_off_the_record=*/false);
 
-  auto can_paste_jni = [&](jni_zero::JavaRef<jobject> parent_id) {
+  auto can_paste_jni = [&](jni_zero::JavaRef<JBookmarkId> parent_id) {
     base::test::TestFuture<bool> future;
     bookmark_bridge()->CanPasteFromClipboard(env, parent_id,
                                              future.GetCallback());
@@ -1047,7 +1047,7 @@ TEST_F(BookmarkBridgeClipboardTest, JniCanPasteFiltersNonNormalAndNull) {
       local_or_syncable_reading_list_manager()->GetRoot();
   EXPECT_FALSE(can_paste_jni(JavaBookmarkIdCreateBookmarkId(
       env, reading_list_root->id(), bookmarks::BOOKMARK_TYPE_READING_LIST)));
-  EXPECT_FALSE(can_paste_jni(jni_zero::ScopedJavaLocalRef<jobject>()));
+  EXPECT_FALSE(can_paste_jni(/*parent_id=*/nullptr));
   EXPECT_TRUE(can_paste_jni(JavaBookmarkIdCreateBookmarkId(
       env, bar->id(), bookmarks::BOOKMARK_TYPE_NORMAL)));
 }
@@ -1141,8 +1141,8 @@ TEST_F(BookmarkBridgeClipboardTest, JniPasteFiltersNonNormalAndNull) {
 
   const BookmarkNode* reading_list_root =
       local_or_syncable_reading_list_manager()->GetRoot();
-  bookmark_bridge()->PasteFromClipboard(
-      env, jni_zero::ScopedJavaLocalRef<jobject>(), /*index=*/0);
+  bookmark_bridge()->PasteFromClipboard(env, /*j_parent_id_obj=*/nullptr,
+                                        /*index=*/0);
   bookmark_bridge()->PasteFromClipboard(
       env,
       JavaBookmarkIdCreateBookmarkId(env, reading_list_root->id(),

@@ -30,7 +30,7 @@ static_library("network") {
       "android/network_status_listener_android.h",
     ]
 
-    deps += [ ":jni_headers" ]
+    public_deps = [ ":jni_headers" ]
   }
 }
 

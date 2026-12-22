@@ -112,7 +112,7 @@ source_set("internal") {
       "in_memory_download_file.h",
     ]
 
-    deps += [ ":jni_headers" ]
+    public_deps += [ ":jni_headers" ]
   }
 
   if (is_win) {

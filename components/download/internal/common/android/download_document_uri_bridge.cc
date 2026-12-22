@@ -26,7 +26,7 @@ bool DownloadDocumentUriBridge::IsDocumentUri(const base::FilePath& uri) {
   if (!uri.IsContentUri()) {
     return false;
   }
-  return Java_DownloadDocumentUriBridge_isDocumentUri(
+  return DownloadDocumentUriBridgeJni::isDocumentUri(
       jni_zero::AttachCurrentThread(), uri.value());
 }
 
@@ -89,7 +89,7 @@ bool DownloadDocumentUriBridge::RenameDocumentUri(
     const base::FilePath& document_uri,
     const base::FilePath& new_display_name) {
   DCHECK(document_uri.IsContentUri());
-  return Java_DownloadDocumentUriBridge_renameDocumentUri(
+  return DownloadDocumentUriBridgeJni::renameDocumentUri(
       jni_zero::AttachCurrentThread(), document_uri.value(),
       new_display_name.value());
 }

@@ -35,13 +35,9 @@ source_set("android") {
     "large_icon_bridge.h",
   ]
 
-  public_deps = [
-    "//content/public/android:content_public_browser_jni",
-    "//url",
-  ]
+  public_deps = [ ":jni_headers" ]
 
   deps = [
-    ":jni_headers",
     "//base",
     "//components/favicon/content",
     "//components/favicon/core",
@@ -49,5 +45,6 @@ source_set("android") {
     "//content/public/browser",
     "//skia",
     "//ui/gfx",
+    "//url",
   ]
 }

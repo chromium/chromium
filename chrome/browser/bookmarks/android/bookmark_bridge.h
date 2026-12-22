@@ -27,6 +27,7 @@
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/scoped_group_bookmark_actions.h"
 #include "components/bookmarks/common/android/bookmark_id.h"
+#include "components/bookmarks/common/android/bookmarks_jni_headers/BookmarkId_shared_jni.h"
 #include "components/bookmarks/managed/managed_bookmark_service.h"
 #include "components/power_bookmarks/core/power_bookmark_utils.h"
 #include "components/prefs/pref_change_registrar.h"
@@ -137,7 +138,7 @@ class BookmarkBridge : public ProfileObserver,
   jni_zero::ScopedJavaLocalRef<jobject> GetAccountOtherFolderId(JNIEnv* env);
   jni_zero::ScopedJavaLocalRef<jobject> GetAccountDesktopFolderId(JNIEnv* env);
   jni_zero::ScopedJavaLocalRef<jobject> GetPartnerFolderId(JNIEnv* env);
-  jni_zero::ScopedJavaLocalRef<jobject> GetLocalOrSyncableReadingListFolder(
+  jni_zero::ScopedJavaLocalRef<JBookmarkId> GetLocalOrSyncableReadingListFolder(
       JNIEnv* env);
   jni_zero::ScopedJavaLocalRef<jobject> GetAccountReadingListFolder(
       JNIEnv* env);
@@ -164,7 +165,7 @@ class BookmarkBridge : public ProfileObserver,
                                                    int32_t index);
 
   void ReorderChildren(JNIEnv* env,
-                       jni_zero::JavaRef<jobject> j_bookmark_id_obj,
+                       jni_zero::JavaRef<JBookmarkId> j_bookmark_id_obj,
                        jni_zero::JavaRef<jlongArray> arr);
 
   // Get the number of bookmarks in the sub tree of the specified bookmark node.
@@ -209,24 +210,24 @@ class BookmarkBridge : public ProfileObserver,
 
   jni_zero::ScopedJavaLocalRef<jobject> AddFolder(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_parent_id_obj,
+      jni_zero::JavaRef<JBookmarkId> j_parent_id_obj,
       int32_t index,
       const std::u16string& title);
 
   void DeleteBookmark(JNIEnv* env,
-                      jni_zero::JavaRef<jobject> j_bookmark_id_obj);
+                      jni_zero::JavaRef<JBookmarkId> j_bookmark_id_obj);
 
   void DeleteBookmarkImpl(const bookmarks::BookmarkNode* node, int type);
 
   void CopyToClipboard(JNIEnv* env,
-                       jni_zero::JavaRef<jobject> j_bookmark_id_obj,
+                       jni_zero::JavaRef<JBookmarkId> j_bookmark_id_obj,
                        bool is_off_the_record);
 
   void CopyToClipboardImpl(const bookmarks::BookmarkNode* node,
                            bool is_off_the_record);
 
   void CutToClipboard(JNIEnv* env,
-                      jni_zero::JavaRef<jobject> j_bookmark_id_obj,
+                      jni_zero::JavaRef<JBookmarkId> j_bookmark_id_obj,
                       bool is_off_the_record);
 
   void CutToClipboardImpl(const bookmarks::BookmarkNode* node,
@@ -238,7 +239,7 @@ class BookmarkBridge : public ProfileObserver,
   // unloaded), and otherwise runs `callback` synchronously or asynchronously
   // with the probe result (dropped if `BookmarkBridge` is destroyed first).
   void CanPasteFromClipboard(JNIEnv* env,
-                             jni_zero::JavaRef<jobject> j_parent_id_obj,
+                             jni_zero::JavaRef<JBookmarkId> j_parent_id_obj,
                              base::OnceCallback<void(bool)> callback);
 
   // Checks whether clipboard metadata contains pasteable bookmark/URL formats
@@ -253,7 +254,7 @@ class BookmarkBridge : public ProfileObserver,
   // `index` (negative appends; out-of-range clamps to the end). No-ops if the
   // target is invalid or non-writable.
   void PasteFromClipboard(JNIEnv* env,
-                          jni_zero::JavaRef<jobject> j_parent_id_obj,
+                          jni_zero::JavaRef<JBookmarkId> j_parent_id_obj,
                           int32_t index);
 
   // Pastes bookmark or URL data from the clipboard into `parent` at `index`
@@ -265,8 +266,8 @@ class BookmarkBridge : public ProfileObserver,
   void RemoveAllUserBookmarks(JNIEnv* env);
 
   void MoveBookmark(JNIEnv* env,
-                    jni_zero::JavaRef<jobject> j_bookmark_id_obj,
-                    jni_zero::JavaRef<jobject> j_parent_id_obj,
+                    jni_zero::JavaRef<JBookmarkId> j_bookmark_id_obj,
+                    jni_zero::JavaRef<JBookmarkId> j_parent_id_obj,
                     int32_t j_index);
 
   void MoveBookmarkImpl(const bookmarks::BookmarkNode* node,
@@ -277,23 +278,25 @@ class BookmarkBridge : public ProfileObserver,
 
   jni_zero::ScopedJavaLocalRef<jobject> AddBookmark(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_parent_id_obj,
+      jni_zero::JavaRef<JBookmarkId> j_parent_id_obj,
       int32_t index,
       const std::u16string& title,
       const GURL& url);
 
   jni_zero::ScopedJavaLocalRef<jobject> AddToReadingList(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_parent_id_obj,
+      jni_zero::JavaRef<JBookmarkId> j_parent_id_obj,
       const std::string& title,
       const GURL& url);
 
-  void SetReadStatus(JNIEnv* env, jni_zero::JavaRef<jobject> j_id, bool j_read);
+  void SetReadStatus(JNIEnv* env,
+                     jni_zero::JavaRef<JBookmarkId> j_id,
+                     bool j_read);
   void SetReadStatusImpl(const GURL& url, bool read);
 
-  int32_t GetUnreadCount(JNIEnv* env, jni_zero::JavaRef<jobject> j_id);
+  int32_t GetUnreadCount(JNIEnv* env, jni_zero::JavaRef<JBookmarkId> j_id);
 
-  bool IsAccountBookmark(JNIEnv* env, jni_zero::JavaRef<jobject> j_id);
+  bool IsAccountBookmark(JNIEnv* env, jni_zero::JavaRef<JBookmarkId> j_id);
   bool IsAccountBookmarkImpl(const bookmarks::BookmarkNode* node);
 
   void Undo(JNIEnv* env);
@@ -337,7 +340,7 @@ class BookmarkBridge : public ProfileObserver,
   // model is not loaded or the ID is null, non-normal, or missing.
   const bookmarks::BookmarkNode* GetNormalBookmarkNode(
       JNIEnv* env,
-      jni_zero::JavaRef<jobject> j_bookmark_id_obj) const;
+      jni_zero::JavaRef<JBookmarkId> j_bookmark_id_obj) const;
   // Returns whether bookmarks can be pasted into `parent`. `parent` may be
   // null, in which case this returns `false`.
   bool CanPasteIntoParent(const bookmarks::BookmarkNode* parent) const;

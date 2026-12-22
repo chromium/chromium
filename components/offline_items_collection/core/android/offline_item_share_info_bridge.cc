@@ -17,14 +17,14 @@ namespace offline_items_collection {
 namespace android {
 
 // static
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JOfflineItemShareInfo>
 OfflineItemShareInfoBridge::CreateOfflineItemShareInfo(
     JNIEnv* env,
     std::unique_ptr<OfflineItemShareInfo> const share_info) {
   if (!share_info)
     return nullptr;
 
-  return Java_OfflineItemShareInfoBridge_createOfflineItemShareInfo(
+  return OfflineItemShareInfoBridgeJni::createOfflineItemShareInfo(
       env, ConvertUTF8ToJavaString(env, share_info->uri.value()));
 }
 

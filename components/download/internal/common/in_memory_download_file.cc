@@ -49,7 +49,7 @@ void InMemoryDownloadFile::Initialize(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   base::FilePath filename = save_info_->file_path.BaseName();
 
-  java_ref_ = Java_InMemoryDownloadFile_createFile(
+  java_ref_ = InMemoryDownloadFileJni::createFile(
       env, filename.empty() ? kDefaultFileName : filename.value());
   if (!java_ref_) {
     main_task_runner_->PostTask(
@@ -59,7 +59,7 @@ void InMemoryDownloadFile::Initialize(
     return;
   }
 
-  int fd = Java_InMemoryDownloadFile_getFd(env, java_ref_);
+  int fd = java_ref_->getFd(env);
   memory_file_path_ = base::FilePath(base::StringPrintf(
       "/proc/%d/fd/%d", static_cast<int>(base::GetCurrentProcId()), fd));
 
@@ -108,7 +108,7 @@ void InMemoryDownloadFile::Cancel() {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_InMemoryDownloadFile_destroy(env, java_ref_);
+  java_ref_->destroy(env);
   java_ref_.Reset();
 }
 
@@ -147,11 +147,10 @@ void InMemoryDownloadFile::StreamActive(MojoResult result) {
       case InputStream::EMPTY:
         break;
       case InputStream::HAS_DATA:
-        Java_InMemoryDownloadFile_writeData(
-            env, java_ref_,
-            std::vector<unsigned char>(
-                incoming_data->data(),
-                UNSAFE_TODO(incoming_data->data() + incoming_data_size)));
+        java_ref_->writeData(
+            env, std::vector<unsigned char>(
+                     incoming_data->data(),
+                     UNSAFE_TODO(incoming_data->data() + incoming_data_size)));
         total_bytes_ += incoming_data_size;
         rate_estimator_.Increment(incoming_data_size);
         break;
@@ -195,7 +194,7 @@ void InMemoryDownloadFile::OnStreamCompleted() {
   weak_factory_.InvalidateWeakPtrs();
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_InMemoryDownloadFile_finish(env, java_ref_);
+  java_ref_->finish(env);
   main_task_runner_->PostTask(
       FROM_HERE,
       base::BindOnce(&DownloadDestinationObserver::DestinationCompleted,

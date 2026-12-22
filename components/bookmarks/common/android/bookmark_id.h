@@ -7,19 +7,20 @@
 
 #include <jni.h>
 
+#include "components/bookmarks/common/android/bookmarks_jni_headers/BookmarkId_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace bookmarks {
 namespace android {
 
 // See BookmarkId#getId
-long JavaBookmarkIdGetId(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+long JavaBookmarkIdGetId(JNIEnv* env, jni_zero::JavaRef<JBookmarkId> obj);
 
 // See BookmarkId#getType
-int JavaBookmarkIdGetType(JNIEnv* env, jni_zero::JavaRef<jobject> obj);
+int JavaBookmarkIdGetType(JNIEnv* env, jni_zero::JavaRef<JBookmarkId> obj);
 
 // See BookmarkId#createBookmarkId
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JBookmarkId>
 JavaBookmarkIdCreateBookmarkId(JNIEnv* env, int64_t id, int32_t type);
 
 }  // namespace android

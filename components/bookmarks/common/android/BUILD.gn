@@ -11,10 +11,8 @@ source_set("android") {
     "bookmark_id.h",
     "bookmark_type.h",
   ]
-  deps = [
-    ":bookmarks_jni_headers",
-    "//base",
-  ]
+  public_deps = [ ":bookmarks_jni_headers" ]
+  deps = [ "//base" ]
 }
 
 android_library("bookmarks_java") {

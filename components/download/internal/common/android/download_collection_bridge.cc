@@ -33,7 +33,7 @@ base::FilePath DownloadCollectionBridge::CreateIntermediateUriForPublish(
     const base::FilePath& file_name,
     const std::string& mime_type) {
   std::string content_uri =
-      Java_DownloadCollectionBridge_createIntermediateUriForPublish(
+      DownloadCollectionBridgeJni::createIntermediateUriForPublish(
           jni_zero::AttachCurrentThread(), file_name.value(), mime_type,
           original_url.spec(), referrer_url.spec());
   return base::FilePath(content_uri);
@@ -45,7 +45,7 @@ bool DownloadCollectionBridge::ShouldPublishDownload(
   if (file_path.IsContentUri()) {
     return true;
   }
-  return Java_DownloadCollectionBridge_shouldPublishDownload(
+  return DownloadCollectionBridgeJni::shouldPublishDownload(
       jni_zero::AttachCurrentThread(), file_path.value());
 }
 
@@ -61,7 +61,7 @@ DownloadInterruptReason DownloadCollectionBridge::MoveFileToIntermediateUri(
                                                             destination_uri);
   }
 
-  bool success = Java_DownloadCollectionBridge_copyFileToIntermediateUri(
+  bool success = DownloadCollectionBridgeJni::copyFileToIntermediateUri(
       jni_zero::AttachCurrentThread(), source_path.value(),
       destination_uri.value());
   base::DeleteFile(source_path);
@@ -76,7 +76,7 @@ void DownloadCollectionBridge::DeleteIntermediateUri(
     DownloadDocumentUriBridge::DeleteDocumentUri(intermediate_uri);
     return;
   }
-  Java_DownloadCollectionBridge_deleteIntermediateUri(
+  DownloadCollectionBridgeJni::deleteIntermediateUri(
       jni_zero::AttachCurrentThread(), intermediate_uri.value());
 }
 
@@ -86,7 +86,7 @@ base::FilePath DownloadCollectionBridge::PublishDownload(
   if (DownloadDocumentUriBridge::IsDocumentUri(intermediate_uri)) {
     return DownloadDocumentUriBridge::PublishDownload(intermediate_uri);
   }
-  std::string final_uri = Java_DownloadCollectionBridge_publishDownload(
+  std::string final_uri = DownloadCollectionBridgeJni::publishDownload(
       jni_zero::AttachCurrentThread(), intermediate_uri.value());
   return base::FilePath(final_uri);
 }
@@ -97,7 +97,7 @@ base::File DownloadCollectionBridge::OpenIntermediateUri(
   if (DownloadDocumentUriBridge::IsDocumentUri(intermediate_uri)) {
     return DownloadDocumentUriBridge::OpenDocumentUri(intermediate_uri);
   }
-  int fd = Java_DownloadCollectionBridge_openIntermediateUri(
+  int fd = DownloadCollectionBridgeJni::openIntermediateUri(
       jni_zero::AttachCurrentThread(), intermediate_uri.value());
   if (fd < 0)
     return base::File();
@@ -110,7 +110,7 @@ bool DownloadCollectionBridge::FileNameExists(const base::FilePath& file_name) {
     return g_existing_file_names->find(file_name) !=
            g_existing_file_names->end();
   }
-  return Java_DownloadCollectionBridge_fileNameExists(
+  return DownloadCollectionBridgeJni::fileNameExists(
       jni_zero::AttachCurrentThread(), file_name.value());
 }
 
@@ -122,7 +122,7 @@ bool DownloadCollectionBridge::RenameDownloadUri(
     return DownloadDocumentUriBridge::RenameDocumentUri(download_uri,
                                                         new_display_name);
   }
-  return Java_DownloadCollectionBridge_renameDownloadUri(
+  return DownloadCollectionBridgeJni::renameDownloadUri(
       jni_zero::AttachCurrentThread(), download_uri.value(),
       new_display_name.value());
 }
@@ -130,13 +130,12 @@ bool DownloadCollectionBridge::RenameDownloadUri(
 // static
 base::FilePath DownloadCollectionBridge::GetDisplayName(
     const base::FilePath& download_uri) {
-  std::string display_name = Java_DownloadCollectionBridge_getDisplayName(
+  std::string display_name = DownloadCollectionBridgeJni::getDisplayName(
       jni_zero::AttachCurrentThread(), download_uri.value());
   return base::FilePath(display_name);
 }
 
-static int32_t JNI_DownloadCollectionBridge_GetExpirationDurationInDays(
-    JNIEnv* env) {
+static int32_t JNI_DownloadCollectionBridge_GetExpirationDurationInDays() {
   return kDefaultExpirationDurationInDays;
 }
 
