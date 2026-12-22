@@ -732,14 +732,21 @@ template("proto_library") {
     # it. To prevent having massive side-effects to build files on changes, this
     # simply adds the input and import_dir for descriptor.proto to all targets.
     #
-    # Protos can also import cpp_features.proto in order to provide C++ specific
-    # options for code generation.
+    # Protos can also import cpp_features.proto and java_features.proto in order
+    # to provide C++- and Java-specific options for code generation. While
+    # java_features.proto is not used for C++ codegen, shared protos can import
+    # it via `import option` (Edition 2024+), and upstream places it under
+    # java/core/src/main/resources rather than src/. Neither
+    # google/protobuf/java_features.pb.h nor
+    # google/protobuf/java_features_pb2.py is built, so C++ and Python targets
+    # must use `import option` rather than a regular import.
     #
     # The import_dirs modification can be removed if http://crbug.com/691451 is
     # fixed.
     inputs += [
       "//third_party/protobuf/src/google/protobuf/descriptor.proto",
       "//third_party/protobuf/src/google/protobuf/cpp_features.proto",
+      "//third_party/protobuf/java/core/src/main/resources/google/protobuf/java_features.proto",
     ]
 
     # Note: the order of import dirs is kept the same as the order of include
@@ -748,7 +755,10 @@ template("proto_library") {
     if (defined(invoker.import_dirs)) {
       _import_dirs += invoker.import_dirs
     }
-    _import_dirs += [ "//third_party/protobuf/src" ]
+    _import_dirs += [
+      "//third_party/protobuf/src",
+      "//third_party/protobuf/java/core/src/main/resources",
+    ]
     foreach(_path, _import_dirs) {
       args += [ "--import-dir=" + rebase_path(_path, root_build_dir) ]
     }

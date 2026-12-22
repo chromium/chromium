@@ -205,7 +205,10 @@ if (is_android) {
   }
 
   if (!defined(android_protoc_import_dirs)) {
-    android_protoc_import_dirs = [ "//third_party/protobuf/src" ]
+    android_protoc_import_dirs = [
+      "//third_party/protobuf/src",
+      "//third_party/protobuf/java/core/src/main/resources",
+    ]
   }
 
   if (!defined(android_protoc_import_files)) {
@@ -218,6 +221,10 @@ if (is_android) {
       # Java and C++, so we need to support it here too in order not to throw
       # an error.
       "//third_party/protobuf/src/google/protobuf/cpp_features.proto",
+
+      # java_features.proto provides Java-specific codegen options and lives
+      # outside src/ in upstream protobuf.
+      "//third_party/protobuf/java/core/src/main/resources/google/protobuf/java_features.proto",
     ]
   }
 
