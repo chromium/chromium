@@ -1002,9 +1002,6 @@ class SymbolNode(CodeNode):
 
         renderer.render_text(self.name)
 
-    def request_symbol_definition(self):
-        self._request_symbol_definition(self.renderer)
-
     def _request_symbol_definition(self, renderer):
         # Active SymbolScopeNodes from outermost to innermost. Kept as an
         # immutable tuple so it can be stored directly in the sets below.
@@ -1091,6 +1088,26 @@ class SymbolDefinitionNode(SequenceNode):
     @property
     def target_symbol(self):
         return self._symbol_node
+
+
+class SymbolRequestNode(CodeNode):
+    """Requests a SymbolNode to define itself without rendering any text."""
+
+    def __init__(self, symbol_name):
+        assert isinstance(symbol_name, str) and symbol_name
+        CodeNode.__init__(self)
+        self._symbol_name = symbol_name
+        if CodeGenTracing.is_enabled():
+            self.capture_caller_for_tracing()
+
+    def _render(self, renderer, last_symbol_to_scope_chains):
+        renderer.push_caller(self)
+        try:
+            self.template_vars[self._symbol_name]._request_symbol_definition(
+                renderer
+            )
+        finally:
+            renderer.pop_caller()
 
 
 class WeakDependencyNode(CodeNode):

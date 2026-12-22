@@ -8,6 +8,7 @@ from .code_node import CompositeNode
 from .code_node import ListNode
 from .code_node import LiteralNode
 from .code_node import SymbolNode
+from .code_node import SymbolRequestNode
 from .code_node import SymbolScopeNode
 from .code_node import SymbolSensitiveSelectionNode
 from .code_node import TextNode
@@ -138,6 +139,31 @@ int var4 = 1;
 int var3 = var4;
 int var1 = var2 + var3;
 (void)var1;
+""",
+        )
+
+    def test_symbol_request_node(self):
+        root = SymbolScopeNode(tail="\n")
+        root.register_code_symbols(
+            [
+                SymbolNode("var1", "int ${var1} = 1;"),
+                SymbolNode("var2", "int ${var2} = 2;"),
+            ]
+        )
+        root.extend(
+            [
+                TextNode("before();"),
+                SymbolRequestNode("var1"),
+                TextNode("after();"),
+            ]
+        )
+        self.assertRenderResult(
+            root,
+            """\
+before();
+int var1 = 1;
+
+after();
 """,
         )
 

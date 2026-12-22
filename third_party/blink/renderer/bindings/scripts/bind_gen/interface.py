@@ -20,6 +20,7 @@ from .code_node import ListNode
 from .code_node import SequenceNode
 from .code_node import SymbolDefinitionNode
 from .code_node import SymbolNode
+from .code_node import SymbolRequestNode
 from .code_node import SymbolScopeNode
 from .code_node import TextNode
 from .code_node import WeakDependencyNode
@@ -2038,7 +2039,7 @@ def make_v8_set_return_value(cg_context):
     ):
         # Request a SymbolNode |return_value| to define itself without
         # rendering any text.
-        return T("<% return_value.request_symbol_definition() %>")
+        return SymbolRequestNode("return_value")
 
     operation = cg_context.operation
     if operation and (operation.is_setter or operation.is_deleter):
@@ -2575,14 +2576,14 @@ def make_attribute_set_nadc_callback_def(cg_context):
     # If the value is of type Local<>, then open a HandleScope.
     u = cg_context.attribute.idl_type.unwrap()
     if (not u.is_numeric) and (not u.is_boolean):
-        body.append(TextNode("<% handle_scope.request_symbol_definition() %>"))
+        body.append(SymbolRequestNode("handle_scope"))
 
     # Append the method arguments next.
     blink_arguments.append("${blink_value}")
 
     # Pass ${exception_state} after the method arguments.
     if cg_context.may_throw_exception:
-        body.append(TextNode("<% handle_scope.request_symbol_definition() %>"))
+        body.append(SymbolRequestNode("handle_scope"))
         blink_arguments.append("${exception_state}")
 
     body.append(
@@ -3232,12 +3233,12 @@ def make_no_alloc_direct_call_callback_def(
     bind_callback_local_vars(body, cg_context)
 
     if cg_context.may_throw_exception:
-        body.append(T("<% handle_scope.request_symbol_definition() %>"))
+        body.append(SymbolRequestNode("handle_scope"))
 
     for argument in function_like.arguments[:argument_count]:
         u = argument.idl_type.unwrap()
         if (not u.is_numeric) and (not u.is_boolean):
-            body.append(T("<% handle_scope.request_symbol_definition() %>"))
+            body.append(SymbolRequestNode("handle_scope"))
 
     # If [CallWith=Isolate] is specified, make sure ${isolate} is passed first.
     blink_arguments = list()
