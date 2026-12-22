@@ -3658,7 +3658,7 @@ deps = {
 
   'src/chrome/browser/platform_experience/win': {
       'url': Var('chrome_git') + '/chrome/browser/platform_experience/win.git' + '@' +
-        '9b84f2fd2f1c03c876d75cd7a8fbfec155f60d09',
+        '300e32a5c895f1b060d08f8429302dc6b894689c',
       'condition': 'checkout_src_internal',
   },
 
