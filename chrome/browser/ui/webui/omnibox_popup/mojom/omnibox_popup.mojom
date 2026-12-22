@@ -80,11 +80,11 @@ struct OmniboxInputState {
   // if there is no such URL, or the page may not drag it.
   url.mojom.Url drag_url;
   // If set, the page records `latency_journey` with the presentation time of
-  // the first frame that shows this state (`chrome.requestPresentationTime()`).
-  // If the page is hidden, that's the first frame after it becomes visible,
-  // and a later state that replaces this one before then (another journey's
-  // state, a blur, another tab's state or the start of user input) drops the
-  // journey, as do the keyword mode shortcut and a popup clear.
+  // the first frame that shows this state while the page is visible and has
+  // focus (`chrome.requestPresentationTime()`), since Blink only paints the
+  // input's caret in a focused document. See `LatencyJourneyRecorder` in
+  // chrome/browser/resources/omnibox_popup/full/latency_journey_recorder.ts
+  // for when the page drops the journey instead.
   LatencyJourney? latency_journey;
 };
 
