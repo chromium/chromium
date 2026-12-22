@@ -1,0 +1,12 @@
+Tests DOM.getVisibleContentQuads.
+wider, getContentQuads: quads [[0,0,600,0,600,40,0,40]]
+wider: quads [[0,0,150,0,150,40,0,40]], intersectionRatio 0.25
+scrolled-out: quads [], intersectionRatio 0
+visible: quads [[0,240,100,240,100,270,0,270]], intersectionRatio 1
+clip-path: quads [[0,290,100,290,100,340,0,340]], intersectionRatio 0.5
+svg-rect: quads [[350,0,400,0,400,20,350,20]], intersectionRatio 0.5
+in-iframe: quads [[300,150,400,150,400,200,300,200]], intersectionRatio 0.5
+contents: quads [], intersectionRatio 0
+inline: fewer quads true, some quads true, inside container true, partly visible true
+text node: Node is not an Element
+

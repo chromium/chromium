@@ -265,6 +265,13 @@ class CORE_EXPORT InspectorHighlight : public InspectorHighlightBase {
   static bool GetContentQuads(
       Node*,
       std::unique_ptr<protocol::Array<protocol::Array<double>>>*);
+  // Like GetContentQuads(), but clips the quads to the part of the element
+  // that is visible in the viewport, as an IntersectionObserver with the
+  // implicit root computes it, and returns its intersection ratio.
+  static bool GetVisibleContentQuads(
+      Element*,
+      std::unique_ptr<protocol::Array<protocol::Array<double>>>*,
+      double* intersection_ratio);
   static InspectorHighlightConfig DefaultConfig();
   static InspectorGridHighlightConfig DefaultGridConfig();
   static InspectorFlexContainerHighlightConfig DefaultFlexContainerConfig();

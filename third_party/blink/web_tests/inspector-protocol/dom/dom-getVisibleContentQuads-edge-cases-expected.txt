@@ -1,0 +1,12 @@
+Tests DOM.getVisibleContentQuads: scroll offsets, the viewport edge, zero-size and transformed elements.
+in-scroller (scrollTop 120): quads [[0,30,150,30,150,70,0,70]], intersectionRatio 0.75
+in-scrolled-iframe (scrollTop 120): quads [[300,30,500,30,500,70,300,70]], intersectionRatio 0.67
+past-viewport: quads [[700,560,800,560,800,600,700,600]], intersectionRatio 0.25
+zero-height: quads [], intersectionRatio 1
+zero-at-origin: quads [], intersectionRatio 1
+zero-hidden: quads [], intersectionRatio 0
+rotated-visible: quads [[150,179.29,220.71,250,150,320.71,79.29,250]], intersectionRatio 1
+rotated-clipped: quads [[679.29,279.29,800,279.29,800,420.71,679.29,420.71]], intersectionRatio 0.85
+in-scrolled-page (scrollY 1020): quads [[0,0,100,0,100,30,0,30]], intersectionRatio 0.6
+past-viewport (scrollY 1020): quads [], intersectionRatio 0
+

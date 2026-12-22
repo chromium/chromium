@@ -221,6 +221,12 @@ class CORE_EXPORT InspectorDOMAgent final
       std::optional<String> object_id,
       std::unique_ptr<protocol::Array<protocol::Array<double>>>* quads)
       override;
+  protocol::Response getVisibleContentQuads(
+      std::optional<int> node_id,
+      std::optional<int> backend_node_id,
+      std::optional<String> object_id,
+      std::unique_ptr<protocol::Array<protocol::Array<double>>>* quads,
+      double* intersection_ratio) override;
   protocol::Response getNodeForLocation(
       int x,
       int y,

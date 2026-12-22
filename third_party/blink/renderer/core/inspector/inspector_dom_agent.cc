@@ -1919,6 +1919,30 @@ protocol::Response InspectorDOMAgent::getContentQuads(
   return protocol::Response::Success();
 }
 
+protocol::Response InspectorDOMAgent::getVisibleContentQuads(
+    std::optional<int> node_id,
+    std::optional<int> backend_node_id,
+    std::optional<String> object_id,
+    std::unique_ptr<protocol::Array<protocol::Array<double>>>* quads,
+    double* intersection_ratio) {
+  Node* node = nullptr;
+  protocol::Response response =
+      AssertNode(node_id, backend_node_id, object_id, node);
+  if (!response.IsSuccess()) {
+    return response;
+  }
+  auto* element = DynamicTo<Element>(node);
+  if (!element) {
+    return protocol::Response::ServerError("Node is not an Element");
+  }
+  if (!InspectorHighlight::GetVisibleContentQuads(element, quads,
+                                                  intersection_ratio)) {
+    return protocol::Response::ServerError(
+        "Could not compute visible content quads.");
+  }
+  return protocol::Response::Success();
+}
+
 protocol::Response InspectorDOMAgent::getNodeForLocation(
     int x,
     int y,

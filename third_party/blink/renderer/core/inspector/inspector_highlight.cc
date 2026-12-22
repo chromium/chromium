@@ -28,6 +28,7 @@
 #include "third_party/blink/renderer/core/inspector/inspector_dom_agent.h"
 #include "third_party/blink/renderer/core/inspector/node_content_visibility_state.h"
 #include "third_party/blink/renderer/core/inspector/protocol/overlay.h"
+#include "third_party/blink/renderer/core/intersection_observer/intersection_geometry.h"
 #include "third_party/blink/renderer/core/layout/adjust_for_absolute_zoom.h"
 #include "third_party/blink/renderer/core/layout/flex/devtools_flex_info.h"
 #include "third_party/blink/renderer/core/layout/flex/layout_flexible_box.h"
@@ -233,6 +234,20 @@ gfx::PointF FramePointToViewport(const LocalFrameView* view,
 
 float PageScaleFromFrameView(const LocalFrameView* frame_view) {
   return 1.f / frame_view->GetPage()->GetVisualViewport().Scale();
+}
+
+// Scales `quads` by the page scale factor of `view` and writes them to
+// `result`.
+void BuildArrayForQuads(
+    const LocalFrameView* view,
+    Vector<gfx::QuadF>& quads,
+    std::unique_ptr<protocol::Array<protocol::Array<double>>>* result) {
+  float scale = PageScaleFromFrameView(view);
+  *result = std::make_unique<protocol::Array<protocol::Array<double>>>();
+  for (gfx::QuadF& quad : quads) {
+    quad.Scale(scale, scale);
+    (*result)->emplace_back(BuildArrayForQuad(quad));
+  }
 }
 
 float DeviceScaleFromFrameView(const LocalFrameView* frame_view) {
@@ -1988,9 +2003,38 @@ std::unique_ptr<protocol::DictionaryValue> BuildGridInfo(
                        scale, isPrimary);
 }
 
+// Clips the quads from `begin` on to `clip_rect` and removes the ones that end
+// up empty. A quad that is only partly inside `clip_rect` is replaced with its
+// bounding box clipped to `clip_rect`, which is exact for axis-aligned quads.
+void ClipQuads(const gfx::RectF& clip_rect,
+               wtf_size_t begin,
+               Vector<gfx::QuadF>& quads) {
+  wtf_size_t end = begin;
+  for (wtf_size_t i = begin; i < quads.size(); ++i) {
+    gfx::RectF bounds = quads[i].BoundingBox();
+    // An empty rect passes Contains() when it lies inside or on the edge of
+    // `clip_rect`, even for an empty `clip_rect`, so drop empty quads first.
+    if (bounds.IsEmpty()) {
+      continue;
+    }
+    if (clip_rect.Contains(bounds)) {
+      quads[end++] = quads[i];
+      continue;
+    }
+    bounds.Intersect(clip_rect);
+    if (!bounds.IsEmpty()) {
+      quads[end++] = gfx::QuadF(bounds);
+    }
+  }
+  quads.Shrink(end);
+}
+
+// If `clip_rect` is not null, the quads are clipped to it. It is in absolute
+// coordinates of the document of `node`, like the quads from AbsoluteQuads().
 void CollectQuads(Node* node,
                   bool adjust_for_absolute_zoom,
-                  Vector<gfx::QuadF>& out_quads) {
+                  Vector<gfx::QuadF>& out_quads,
+                  const gfx::RectF* clip_rect = nullptr) {
   LayoutObject* layout_object = node->GetLayoutObject();
   // For inline elements, absoluteQuads will return a line box based on the
   // line-height and font metrics, which is technically incorrect as replaced
@@ -2006,10 +2050,13 @@ void CollectQuads(Node* node,
       LayoutTreeBuilderTraversal::FirstChild(*node)) {
     for (Node* child = LayoutTreeBuilderTraversal::FirstChild(*node); child;
          child = LayoutTreeBuilderTraversal::NextSibling(*child))
-      CollectQuads(child, adjust_for_absolute_zoom, out_quads);
+      CollectQuads(child, adjust_for_absolute_zoom, out_quads, clip_rect);
   } else if (layout_object) {
     wtf_size_t old_size = out_quads.size();
     layout_object->AbsoluteQuads(out_quads);
+    if (clip_rect) {
+      ClipQuads(*clip_rect, old_size, out_quads);
+    }
     wtf_size_t new_size = out_quads.size();
     LocalFrameView* containing_view = layout_object->GetFrameView();
     for (wtf_size_t i = old_size; i < new_size; i++) {
@@ -2665,13 +2712,48 @@ bool InspectorHighlight::GetContentQuads(
     return false;
   Vector<gfx::QuadF> quads;
   CollectQuads(node, true /* adjust_for_absolute_zoom */, quads);
-  float scale = PageScaleFromFrameView(view);
-  for (gfx::QuadF& quad : quads)
-    quad.Scale(scale, scale);
+  BuildArrayForQuads(view, quads, result);
+  return true;
+}
 
-  *result = std::make_unique<protocol::Array<protocol::Array<double>>>();
-  for (gfx::QuadF& quad : quads)
-    (*result)->emplace_back(BuildArrayForQuad(quad));
+// static
+bool InspectorHighlight::GetVisibleContentQuads(
+    Element* element,
+    std::unique_ptr<protocol::Array<protocol::Array<double>>>* result,
+    double* intersection_ratio) {
+  Document& document = element->GetDocument();
+  LocalFrameView* view = document.View();
+  if (!view) {
+    return false;
+  }
+  // The lifecycle update below skips throttled frames (such as hidden
+  // cross-origin iframes) and locked content-visibility subtrees.
+  // UpdateStyleAndLayoutForNode() lays out the element's document and its
+  // ancestor documents even when throttled, and forces layout through display
+  // locks around the element, as GetContentQuads() does.
+  document.UpdateStyleAndLayoutForNode(element,
+                                       DocumentUpdateReason::kInspector);
+  // With clean paint properties, IntersectionGeometry maps with the
+  // GeometryMapper, as it does for IntersectionObserver. This runs
+  // synchronously, so it also works for a page that produces no frames.
+  view->UpdateAllLifecyclePhasesExceptPaint(DocumentUpdateReason::kInspector);
+
+  // The implicit root, as for an IntersectionObserver without a root. Without
+  // kShouldConvertToCSSPixels, the intersection rect is in absolute
+  // coordinates of the element's document, as the quads are in CollectQuads.
+  std::optional<IntersectionGeometry::RootGeometry> root_geometry;
+  IntersectionGeometry geometry(
+      /*root=*/nullptr, *element, /*root_margin=*/{}, /*thresholds=*/{0},
+      /*target_margin=*/{}, /*scroll_margin=*/{}, IntersectionGeometry::Flags(),
+      root_geometry);
+  Vector<gfx::QuadF> quads;
+  if (geometry.DidComputeGeometry() && !geometry.IntersectionRect().IsEmpty()) {
+    gfx::RectF clip_rect = geometry.IntersectionRect();
+    CollectQuads(element, true /* adjust_for_absolute_zoom */, quads,
+                 &clip_rect);
+  }
+  *intersection_ratio = geometry.IntersectionRatio();
+  BuildArrayForQuads(view, quads, result);
   return true;
 }
 

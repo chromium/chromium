@@ -382,6 +382,33 @@ domain DOM
       # Quads that describe node layout relative to viewport.
       array of Quad quads
 
+  # Returns quads that describe the visible part of an element, along with the
+  # visible fraction of the element. Visibility is computed as for an
+  # IntersectionObserver with the implicit root, so it accounts for overflow
+  # clips of ancestors, clip-path, iframes and the viewport, but not for other
+  # elements covering the element. Works for elements only, not for other nodes.
+  experimental command getVisibleContentQuads
+    parameters
+      # Identifier of the node.
+      optional NodeId nodeId
+      # Identifier of the backend node.
+      optional BackendNodeId backendNodeId
+      # JavaScript object id of the node wrapper.
+      optional Runtime.RemoteObjectId objectId
+    returns
+      # Quads that describe the visible part of the element relative to
+      # viewport. Quads that are not visible or have no area are omitted. A
+      # partly visible quad that is not axis-aligned (for example, of a rotated
+      # element) is replaced with its bounding box clipped to the visible area.
+      # Empty for an element without a box of its own, such as one with
+      # `display: contents`.
+      array of Quad quads
+      # Visible fraction of the element's border box, from 0 to 1, as
+      # IntersectionObserverEntry.intersectionRatio reports it for the implicit
+      # root. For an element without area, it is 1 if the element is inside the
+      # visible area and 0 otherwise.
+      number intersectionRatio
+
   # Returns the root DOM node (and optionally the subtree) to the caller.
   # Implicitly enables the DOM domain events for the current target.
   command getDocument
