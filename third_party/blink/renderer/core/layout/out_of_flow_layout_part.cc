@@ -215,10 +215,14 @@ class OOFCandidateStyleIterator {
     return base_style;
   }
 
-  const ComputedStyle& ActivateStyleForChosenFallback() {
-    const ComputedStyle& style = GetStyle();
-    ActivateStyle(style);
-    return style;
+  // Restores the non-base style on the LayoutObject after a @position-try
+  // attempt, so subsequent style updates (UpdateStyleAndLayoutTreeForOutOfFlow)
+  // don't observe the temporary base style on the LayoutObject.
+  void DeactivateBaseStyleForTryAttempt() {
+    if (!HasPositionTryFallbacks()) {
+      return;
+    }
+    ActivateStyle(GetStyle());
   }
 
   bool MoveToNextStyle() {
@@ -2380,13 +2384,17 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
     do {
       NonOverflowingScrollRange non_overflowing_range;
       // Do @position-try placement decisions on the *base style* to avoid
-      // interference from animations and transitions.
+      // interference from animations and transitions. The base style
+      // is temporarily set on the LayoutObject during the call
+      // to TryCalculateOffset.
       const ComputedStyle& style = iter.ActivateBaseStyleForTryAttempt();
       // However, without @position-try, the style is the current style.
       CHECK(has_try_fallbacks || &style == &iter.GetStyle());
       std::optional<OffsetInfo> offset_info = TryCalculateOffset(
           node_info, style, anchor_evaluator, iter.TryFallbackIndex(),
           try_fit_available_space, &non_overflowing_range);
+      // Restore the previous (non-base) style on the LayoutObject.
+      iter.DeactivateBaseStyleForTryAttempt();
 
       // The scroll-range is currently just a delta from the current scroll
       // offset, adjust it so we can directly compare to total offset later.
@@ -2481,7 +2489,7 @@ OutOfFlowLayoutPart::OffsetInfo OutOfFlowLayoutPart::CalculateOffset(
     }
     // Once the position-try-fallbacks placement has been decided, calculate the
     // offset again, using the non-base style.
-    const ComputedStyle& style = iter.ActivateStyleForChosenFallback();
+    const ComputedStyle& style = iter.GetStyle();
     NonOverflowingScrollRange non_overflowing_range_unused;
     offset_info = TryCalculateOffset(
         node_info, style, anchor_evaluator, iter.TryFallbackIndex(),
