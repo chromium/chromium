@@ -52,7 +52,9 @@ class LocalInputMonitor;
 //    pointer or keyboard input is detected via `local_input_monitor_`,
 //    `button_window_` becomes visible and clickable on the target `NSScreen`
 //    for `kAutoHideTimeout` (10s). Events synthesized by the CRD host process
-//    (`kCGEventSourceUnixProcessID == getpid()`) are also ignored.
+//    (`kCGEventSourceUnixProcessID == getpid()`) are also ignored. While
+//    VoiceOver is running, `button_window_` stays visible and auto-hide is
+//    paused so the button remains reachable in the accessibility tree.
 class PrivacyOverlayMac : public DisconnectWindowBase {
  public:
   // Returns active display frames in Cocoa global screen coordinates, with
@@ -62,6 +64,10 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   using CaptureExclusionApplier =
       base::RepeatingCallback<bool(NSWindow*, NSSize)>;
   using MouseLocationProvider = base::RepeatingCallback<NSPoint()>;
+  using VoiceOverStatusProvider = base::RepeatingCallback<bool()>;
+  using AccessibilityAnnouncementObserver =
+      base::RepeatingCallback<void(NSString*)>;
+  using AccessibilityLayoutChangedObserver = base::RepeatingClosure;
 
   explicit PrivacyOverlayMac(
       std::unique_ptr<LocalInputMonitor> local_input_monitor);
@@ -80,6 +86,11 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   void OnButtonWindowDidMove();
   void OnAccessibilityDisplayOptionsChanged();
 
+  // Invoked when VoiceOver starts or stops. While VoiceOver is running, the
+  // Disconnect button stays ordered in (so it remains in the accessibility
+  // tree) and auto-hide is paused.
+  void OnVoiceOverStatusChanged();
+
   static base::AutoReset<ScreenFramesProvider>
   SetScreenFramesProviderForTesting(ScreenFramesProvider provider);
 
@@ -88,6 +99,22 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
 
   static base::AutoReset<MouseLocationProvider>
   SetMouseLocationProviderForTesting(MouseLocationProvider provider);
+
+  static base::AutoReset<VoiceOverStatusProvider>
+  SetVoiceOverStatusProviderForTesting(VoiceOverStatusProvider provider);
+
+  static base::AutoReset<AccessibilityAnnouncementObserver>
+  SetAccessibilityAnnouncementObserverForTesting(
+      AccessibilityAnnouncementObserver observer);
+
+  static base::AutoReset<AccessibilityLayoutChangedObserver>
+  SetAccessibilityLayoutChangedObserverForTesting(
+      AccessibilityLayoutChangedObserver observer);
+
+  // Injects a local KVO target (in place of `NSWorkspace.sharedWorkspace`) for
+  // observing the `voiceOverEnabled` key path in tests.
+  static base::ScopedClosureRunner SetVoiceOverObservationTargetForTesting(
+      NSObject* target);
 
   // Injects a hermetic `NSUserDefaults` suite (in place of
   // `com.apple.universalaccess`) and optional per-app `bundle_id` for testing
@@ -146,14 +173,18 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   void ActivateDisconnectButton(NSPoint cocoa_screen_point);
 
   // Queries active screen frames once, converts `quartz_point` to Cocoa screen
-  // coordinates, and activates `button_window_` on that display.
-  void ActivateDisconnectButtonForQuartzPoint(
+  // coordinates, and activates `button_window_` on that display. Returns true
+  // if `button_window_` was positioned/shown and a layout-changed notification
+  // was posted.
+  bool ActivateDisconnectButtonForQuartzPoint(
       const webrtc::DesktopVector& quartz_point);
 
   // Shows and enables click-targeting on `button_window_` on the display in
   // `screen_frames` containing or nearest to `cocoa_screen_point`, and
-  // starts/resets `auto_hide_timer_` when `auto_hide_enabled_` is true.
-  void ActivateDisconnectButtonWithFrames(
+  // starts/resets `auto_hide_timer_` when `auto_hide_enabled_` is true and
+  // VoiceOver is not running. Returns true if `button_window_` was
+  // positioned/shown and a layout-changed notification was posted.
+  bool ActivateDisconnectButtonWithFrames(
       const std::vector<NSRect>& screen_frames,
       NSPoint cocoa_screen_point);
 
@@ -197,6 +228,10 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
 
   // True when `button_window_` is ordered out in its idle state.
   bool is_button_hidden_ = true;
+
+  // True while VoiceOver is running. Sampled in `BeginOverlay()` and updated by
+  // `OnVoiceOverStatusChanged()`. While true, `auto_hide_timer_` is not armed.
+  bool voice_over_running_ = false;
 
   // True if the localized message or process UI language uses a right-to-left
   // (RTL) reading layout.

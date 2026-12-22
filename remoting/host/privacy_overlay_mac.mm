@@ -6,6 +6,7 @@
 
 #import <Cocoa/Cocoa.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <dispatch/dispatch.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -24,6 +25,7 @@
 #include "base/apple/scoped_cftyperef.h"
 #include "base/auto_reset.h"
 #include "base/check.h"
+#include "base/check_is_test.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -127,6 +129,83 @@ GetMouseLocationProviderStorage() {
   static base::NoDestructor<remoting::PrivacyOverlayMac::MouseLocationProvider>
       provider;
   return *provider;
+}
+
+remoting::PrivacyOverlayMac::VoiceOverStatusProvider&
+GetVoiceOverStatusProviderStorage() {
+  static base::NoDestructor<
+      remoting::PrivacyOverlayMac::VoiceOverStatusProvider>
+      provider;
+  return *provider;
+}
+
+remoting::PrivacyOverlayMac::AccessibilityAnnouncementObserver&
+GetAccessibilityAnnouncementObserverStorage() {
+  static base::NoDestructor<
+      remoting::PrivacyOverlayMac::AccessibilityAnnouncementObserver>
+      observer;
+  return *observer;
+}
+
+remoting::PrivacyOverlayMac::AccessibilityLayoutChangedObserver&
+GetAccessibilityLayoutChangedObserverStorage() {
+  static base::NoDestructor<
+      remoting::PrivacyOverlayMac::AccessibilityLayoutChangedObserver>
+      observer;
+  return *observer;
+}
+
+// Its address is the context for key-value observation of
+// `-[NSWorkspace isVoiceOverEnabled]`.
+char g_voice_over_observation_context;
+
+struct VoiceOverObservationTargetOverride {
+  NSObject* __strong target = nil;
+};
+
+VoiceOverObservationTargetOverride&
+GetVoiceOverObservationTargetOverrideStorage() {
+  static base::NoDestructor<VoiceOverObservationTargetOverride> storage;
+  return *storage;
+}
+
+NSObject* GetVoiceOverObservationTarget() {
+  if (NSObject* target =
+          GetVoiceOverObservationTargetOverrideStorage().target) {
+    CHECK_IS_TEST();
+    return target;
+  }
+  return NSWorkspace.sharedWorkspace;
+}
+
+bool IsVoiceOverRunning() {
+  if (const auto& provider = GetVoiceOverStatusProviderStorage()) {
+    CHECK_IS_TEST();
+    return provider.Run();
+  }
+  return NSWorkspace.sharedWorkspace.voiceOverEnabled;
+}
+
+void PostAccessibilityAnnouncement(NSString* announcement,
+                                   NSAccessibilityPriorityLevel priority) {
+  if (const auto& observer = GetAccessibilityAnnouncementObserverStorage()) {
+    CHECK_IS_TEST();
+    observer.Run(announcement);
+  }
+  NSAccessibilityPostNotificationWithUserInfo(
+      NSApp, NSAccessibilityAnnouncementRequestedNotification, @{
+        NSAccessibilityAnnouncementKey : announcement,
+        NSAccessibilityPriorityKey : @(priority),
+      });
+}
+
+void PostAccessibilityLayoutChanged(id element) {
+  if (const auto& observer = GetAccessibilityLayoutChangedObserverStorage()) {
+    CHECK_IS_TEST();
+    observer.Run();
+  }
+  NSAccessibilityPostNotification(element,
+                                  NSAccessibilityLayoutChangedNotification);
 }
 
 struct UniversalAccessTestingOverride {
@@ -558,6 +637,8 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 
 @implementation PrivacyOverlayNotificationObserver {
   base::WeakPtr<remoting::PrivacyOverlayMac> _overlay;
+  NSObject* __strong _voiceOverObservationTarget;
+  BOOL _observingVoiceOver;
 }
 
 - (instancetype)initWithOverlay:
@@ -583,6 +664,12 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
            selector:@selector(onAccessibilityDisplayOptionsChanged:)
                name:NSWorkspaceAccessibilityDisplayOptionsDidChangeNotification
              object:nil];
+    _voiceOverObservationTarget = GetVoiceOverObservationTarget();
+    [_voiceOverObservationTarget addObserver:self
+                                  forKeyPath:@"voiceOverEnabled"
+                                     options:0
+                                     context:&g_voice_over_observation_context];
+    _observingVoiceOver = YES;
   }
   return self;
 }
@@ -590,14 +677,57 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 - (void)dealloc {
   // Defensive safety net (`-invalidate` is idempotent): `EndOverlay()` normally
   // calls `-invalidate` explicitly before releasing this observer, and
-  // `NSNotificationCenter` also auto-unregisters deallocated observers.
+  // `NSNotificationCenter` also auto-unregisters deallocated observers. The
+  // `voiceOverEnabled` key-value observation must be removed explicitly.
   [self invalidate];
 }
 
 - (void)invalidate {
   [NSNotificationCenter.defaultCenter removeObserver:self];
   [NSWorkspace.sharedWorkspace.notificationCenter removeObserver:self];
+  if (_observingVoiceOver) {
+    [_voiceOverObservationTarget
+        removeObserver:self
+            forKeyPath:@"voiceOverEnabled"
+               context:&g_voice_over_observation_context];
+    _observingVoiceOver = NO;
+  }
+  _voiceOverObservationTarget = nil;
   _overlay.reset();
+}
+
+- (void)observeValueForKeyPath:(NSString*)keyPath
+                      ofObject:(id)object
+                        change:(NSDictionary<NSKeyValueChangeKey, id>*)change
+                       context:(void*)context {
+  if (context != &g_voice_over_observation_context) {
+    [super observeValueForKeyPath:keyPath
+                         ofObject:object
+                           change:change
+                          context:context];
+    return;
+  }
+  // `_overlay` lives on the main thread; AppKit does not document the thread on
+  // which this change is delivered. In practice `NSWorkspace` posts on the main
+  // thread (making `-invalidate` serialized with delivery); if a change ever
+  // arrives off-main, hop asynchronously via `__weak` self.
+  if (NSThread.isMainThread) {
+    [self onVoiceOverStatusChanged];
+    return;
+  }
+  PrivacyOverlayNotificationObserver* __weak weakSelf = self;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [weakSelf onVoiceOverStatusChanged];
+  });
+}
+
+- (void)onVoiceOverStatusChanged {
+  PrivacyOverlayNotificationObserver* keepAlive NS_VALID_UNTIL_END_OF_SCOPE =
+      self;
+  (void)keepAlive;
+  if (_overlay) {
+    _overlay->OnVoiceOverStatusChanged();
+  }
 }
 
 - (void)onScreenParametersChanged:(NSNotification*)notification {
@@ -727,9 +857,10 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 }
 
 - (void)updateAccessibilityAttributes {
-  NSString* accessibleText =
-      _sharingText.length > 0 ? _sharingText : (_titleText ?: @"");
-  self.accessibilityValue = accessibleText;
+  // Expose the product title as the label and the sharing message as the value
+  // so VoiceOver reads both.
+  self.accessibilityLabel = _titleText ? _titleText : @"";
+  self.accessibilityValue = _sharingText ? _sharingText : @"";
 }
 
 - (BOOL)shouldUseHighContrastColors {
@@ -1185,6 +1316,43 @@ PrivacyOverlayMac::SetMouseLocationProviderForTesting(
 }
 
 // static
+base::AutoReset<PrivacyOverlayMac::VoiceOverStatusProvider>
+PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+    VoiceOverStatusProvider provider) {
+  return base::AutoReset<VoiceOverStatusProvider>(
+      &GetVoiceOverStatusProviderStorage(), std::move(provider));
+}
+
+// static
+base::AutoReset<PrivacyOverlayMac::AccessibilityAnnouncementObserver>
+PrivacyOverlayMac::SetAccessibilityAnnouncementObserverForTesting(
+    AccessibilityAnnouncementObserver observer) {
+  return base::AutoReset<AccessibilityAnnouncementObserver>(
+      &GetAccessibilityAnnouncementObserverStorage(), std::move(observer));
+}
+
+// static
+base::AutoReset<PrivacyOverlayMac::AccessibilityLayoutChangedObserver>
+PrivacyOverlayMac::SetAccessibilityLayoutChangedObserverForTesting(
+    AccessibilityLayoutChangedObserver observer) {
+  return base::AutoReset<AccessibilityLayoutChangedObserver>(
+      &GetAccessibilityLayoutChangedObserverStorage(), std::move(observer));
+}
+
+// static
+base::ScopedClosureRunner
+PrivacyOverlayMac::SetVoiceOverObservationTargetForTesting(NSObject* target) {
+  auto& storage = GetVoiceOverObservationTargetOverrideStorage();
+  NSObject* prev_target = storage.target;
+  storage.target = target;
+  return base::ScopedClosureRunner(base::BindOnce(
+      [](NSObject* prev_target) {
+        GetVoiceOverObservationTargetOverrideStorage().target = prev_target;
+      },
+      prev_target));
+}
+
+// static
 base::ScopedClosureRunner
 PrivacyOverlayMac::SetUniversalAccessDefaultsForTesting(
     NSUserDefaults* defaults,
@@ -1283,19 +1451,23 @@ bool PrivacyOverlayMac::BeginOverlay() {
   NSPoint initial_cocoa_pos = GetCurrentMouseLocation();
   mouse_position_ = ConvertCocoaPointToQuartz(screen_frames, initial_cocoa_pos);
 
-  PositionDisconnectButton(screen_frames, initial_cocoa_pos,
-                           /*force_capture_exclusion_refresh=*/false);
-  DeactivateDisconnectButton();
-
   notification_observer_ = [[PrivacyOverlayNotificationObserver alloc]
       initWithOverlay:weak_factory_.GetWeakPtr()
          buttonWindow:button_window_];
 
-  NSAccessibilityPostNotificationWithUserInfo(
-      NSApp, NSAccessibilityAnnouncementRequestedNotification, @{
-        NSAccessibilityAnnouncementKey : sharing_with_text_,
-        NSAccessibilityPriorityKey : @(NSAccessibilityPriorityHigh),
-      });
+  // An ordered-out window is not in the accessibility tree, so keep the
+  // Disconnect button visible while VoiceOver is running.
+  voice_over_running_ = IsVoiceOverRunning();
+  if (voice_over_running_) {
+    ActivateDisconnectButtonWithFrames(screen_frames, initial_cocoa_pos);
+  } else {
+    PositionDisconnectButton(screen_frames, initial_cocoa_pos,
+                             /*force_capture_exclusion_refresh=*/false);
+    DeactivateDisconnectButton();
+  }
+
+  PostAccessibilityAnnouncement(sharing_with_text_,
+                                NSAccessibilityPriorityHigh);
 
   return true;
 }
@@ -1484,25 +1656,25 @@ void PrivacyOverlayMac::ActivateDisconnectButton(NSPoint cocoa_screen_point) {
   ActivateDisconnectButtonWithFrames(GetScreenFrames(), cocoa_screen_point);
 }
 
-void PrivacyOverlayMac::ActivateDisconnectButtonForQuartzPoint(
+bool PrivacyOverlayMac::ActivateDisconnectButtonForQuartzPoint(
     const webrtc::DesktopVector& quartz_point) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   const std::vector<NSRect> screen_frames = GetScreenFrames();
-  ActivateDisconnectButtonWithFrames(
+  return ActivateDisconnectButtonWithFrames(
       screen_frames, ConvertQuartzPointToCocoa(screen_frames, quartz_point));
 }
 
-void PrivacyOverlayMac::ActivateDisconnectButtonWithFrames(
+bool PrivacyOverlayMac::ActivateDisconnectButtonWithFrames(
     const std::vector<NSRect>& screen_frames,
     NSPoint cocoa_screen_point) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   // Local input or monitor errors already queued when a disconnect was
   // requested must not reveal the button again.
   if (!button_window_ || is_awaiting_session_teardown()) {
-    return;
+    return false;
   }
 
-  if (auto_hide_enabled_) {
+  if (auto_hide_enabled_ && !voice_over_running_) {
     auto_hide_timer_.Start(
         FROM_HERE, kAutoHideTimeout,
         base::BindOnce(&PrivacyOverlayMac::DeactivateDisconnectButton,
@@ -1510,14 +1682,14 @@ void PrivacyOverlayMac::ActivateDisconnectButtonWithFrames(
   }
 
   if (screen_frames.empty()) {
-    return;
+    return false;
   }
 
   if (!is_button_hidden_ && active_button_screen_frame_.has_value()) {
     const NSRect& target_frame = screen_frames[FindScreenIndexForCocoaPoint(
         screen_frames, cocoa_screen_point)];
     if (NSEqualRects(*active_button_screen_frame_, target_frame)) {
-      return;
+      return false;
     }
   }
 
@@ -1527,8 +1699,8 @@ void PrivacyOverlayMac::ActivateDisconnectButtonWithFrames(
   button_window_.ignoresMouseEvents = NO;
   button_window_.alphaValue = 1.0;
   [button_window_ orderFrontRegardless];
-  NSAccessibilityPostNotification(button_window_.disconnectButton,
-                                  NSAccessibilityLayoutChangedNotification);
+  PostAccessibilityLayoutChanged(button_window_.disconnectButton);
+  return true;
 }
 
 void PrivacyOverlayMac::DeactivateDisconnectButton() {
@@ -1588,8 +1760,18 @@ void PrivacyOverlayMac::OnScreenParametersChanged() {
     return;
   }
   const std::vector<NSRect> screen_frames = GetScreenFrames();
+  const NSPoint cocoa_mouse_point =
+      ConvertQuartzPointToCocoa(screen_frames, mouse_position_);
+  if (voice_over_running_ && is_button_hidden_ &&
+      !is_awaiting_session_teardown()) {
+    if (ActivateDisconnectButtonWithFrames(screen_frames, cocoa_mouse_point)) {
+      PostAccessibilityAnnouncement(button_text_,
+                                    NSAccessibilityPriorityMedium);
+    }
+    return;
+  }
   PositionDisconnectButton(
-      screen_frames, ConvertQuartzPointToCocoa(screen_frames, mouse_position_),
+      screen_frames, cocoa_mouse_point,
       /*force_capture_exclusion_refresh=*/!is_button_hidden_);
   if (!is_button_hidden_ && button_window_) {
     [button_window_ orderFrontRegardless];
@@ -1647,6 +1829,38 @@ void PrivacyOverlayMac::OnAccessibilityDisplayOptionsChanged() {
   }
   if (button_window_) {
     button_window_.contentView.needsDisplay = YES;
+  }
+}
+
+void PrivacyOverlayMac::OnVoiceOverStatusChanged() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_ending_) {
+    return;
+  }
+
+  const bool voice_over_running = IsVoiceOverRunning();
+  if (voice_over_running == voice_over_running_) {
+    return;
+  }
+  voice_over_running_ = voice_over_running;
+  if (voice_over_running_) {
+    auto_hide_timer_.Stop();
+  }
+
+  // Reveal the button in both cases: while VoiceOver runs it stays ordered in;
+  // once VoiceOver stops, this re-arms auto-hide (when enabled) so the button
+  // hides after `kAutoHideTimeout` as usual.
+  const bool layout_changed_posted =
+      ActivateDisconnectButtonForQuartzPoint(mouse_position_);
+  if (voice_over_running_ && !is_awaiting_session_teardown() &&
+      !is_button_hidden_ && button_window_) {
+    // `ActivateDisconnectButtonWithFrames()` already posts a layout-changed
+    // notification whenever it shows or moves the button; post one here only
+    // when the button was already visible on the target display.
+    if (!layout_changed_posted) {
+      PostAccessibilityLayoutChanged(button_window_.disconnectButton);
+    }
+    PostAccessibilityAnnouncement(button_text_, NSAccessibilityPriorityMedium);
   }
 }
 

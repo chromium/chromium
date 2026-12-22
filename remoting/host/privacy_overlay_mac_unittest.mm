@@ -5,7 +5,9 @@
 #import "remoting/host/privacy_overlay_mac.h"
 
 #import <Cocoa/Cocoa.h>
+#include <CoreFoundation/CoreFoundation.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <dispatch/dispatch.h>
 #include <unistd.h>
 
 #include <algorithm>
@@ -85,6 +87,14 @@
   [super setNeedsDisplay:needsDisplay];
 }
 
+@end
+
+@interface FakeVoiceOverKvoTarget : NSObject
+@property(nonatomic, assign) BOOL voiceOverEnabled;
+@end
+
+@implementation FakeVoiceOverKvoTarget
+@synthesize voiceOverEnabled = _voiceOverEnabled;
 @end
 
 namespace remoting {
@@ -282,6 +292,11 @@ class PrivacyOverlayMacTest : public testing::Test {
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::ScopedClosureRunner universal_access_override_ =
       PrivacyOverlayMac::SetUniversalAccessDefaultsForTesting(nil, nil);
+  // Keep tests hermetic when VoiceOver is running on the test machine.
+  base::AutoReset<PrivacyOverlayMac::VoiceOverStatusProvider>
+      voice_over_override_ =
+          PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+              base::BindRepeating([]() { return false; }));
   std::string client_jid_ = "user@domain/jid123";
   NiceMock<MockClientSessionControl> client_session_control_;
   LocalInputMonitor::PointerMoveCallback pointer_callback_;
@@ -598,9 +613,20 @@ TEST_F(PrivacyOverlayMacTest,
   EXPECT_NE(view.iconImage, nil);
   EXPECT_TRUE(view.isAccessibilityElement);
   EXPECT_NSEQ(view.accessibilityRole, NSAccessibilityStaticTextRole);
-  EXPECT_EQ(view.accessibilityLabel.length, 0u);
+  EXPECT_GT(view.accessibilityLabel.length, 0u);
+  EXPECT_NSEQ(view.accessibilityLabel, view.titleText);
   EXPECT_NSEQ(view.accessibilityValue, view.sharingText);
   EXPECT_TRUE([view.accessibilityValue containsString:@"user@domain"]);
+
+  NSString* original_title_text = view.titleText;
+  view.titleText = nil;
+  EXPECT_NSEQ(view.accessibilityLabel, @"");
+  view.titleText = original_title_text;
+
+  NSString* original_sharing_text = view.sharingText;
+  view.sharingText = nil;
+  EXPECT_NSEQ(view.accessibilityValue, @"");
+  view.sharingText = original_sharing_text;
 
   NSRect bounds = view.bounds;
   [view setHighContrastOverrideForTesting:false];
@@ -1697,6 +1723,340 @@ TEST_F(PrivacyOverlayMacTest,
   EXPECT_TRUE(button_window.isVisible);
   EXPECT_FALSE(button_window.ignoresMouseEvents);
 
+  task_environment_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       VoiceOverRunningAtStartKeepsDisconnectButtonVisible) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+  auto reset_voice_over =
+      PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+          base::BindRepeating([]() { return true; }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+
+  task_environment_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+
+  // Local input does not re-arm auto-hide while VoiceOver is running.
+  SimulateKeyPress(0x070029);
+  task_environment_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+}
+
+TEST_F(PrivacyOverlayMacTest, VoiceOverStatusChangesPauseAndResumeAutoHide) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+  bool voice_over_running = false;
+  auto reset_voice_over =
+      PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+          base::BindLambdaForTesting(
+              [&voice_over_running]() { return voice_over_running; }));
+  NSMutableArray<NSString*>* announcements = [NSMutableArray array];
+  auto reset_announcements =
+      PrivacyOverlayMac::SetAccessibilityAnnouncementObserverForTesting(
+          base::BindLambdaForTesting([announcements](NSString* announcement) {
+            [announcements addObject:announcement];
+          }));
+  int layout_change_count = 0;
+  auto reset_layout_changes =
+      PrivacyOverlayMac::SetAccessibilityLayoutChangedObserverForTesting(
+          base::BindLambdaForTesting(
+              [&layout_change_count]() { ++layout_change_count; }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  ASSERT_EQ(announcements.count, 1u);
+  EXPECT_EQ(layout_change_count, 0);
+  [announcements removeAllObjects];
+
+  // 0. A redundant `false -> false` notification while hidden must not reveal
+  // the button or post an announcement.
+  overlay_->OnVoiceOverStatusChanged();
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(button_window.isVisible);
+  EXPECT_EQ(announcements.count, 0u);
+  EXPECT_EQ(layout_change_count, 0);
+
+  // 1. VoiceOver starting while the button is hidden reveals it and announces
+  // the Disconnect button.
+  voice_over_running = true;
+  overlay_->OnVoiceOverStatusChanged();
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+  ASSERT_EQ(announcements.count, 1u);
+  EXPECT_NSEQ(announcements[0], button_window.disconnectButton.title);
+  EXPECT_EQ(layout_change_count, 1);
+  task_environment_.FastForwardBy(base::Seconds(60));
+  EXPECT_TRUE(button_window.isVisible);
+
+  // 2. VoiceOver stopping re-arms auto-hide without announcing.
+  voice_over_running = false;
+  overlay_->OnVoiceOverStatusChanged();
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_EQ(announcements.count, 1u);
+  EXPECT_EQ(layout_change_count, 1);
+  task_environment_.FastForwardBy(base::Seconds(11));
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(button_window.isVisible);
+
+  // 3. VoiceOver starting while a reveal is pending cancels the auto-hide
+  // timer and announces the Disconnect button.
+  SimulateKeyPress(0x070029);
+  ASSERT_TRUE(button_window.isVisible);
+  EXPECT_EQ(layout_change_count, 2);
+  task_environment_.FastForwardBy(base::Seconds(4));
+  voice_over_running = true;
+  overlay_->OnVoiceOverStatusChanged();
+  EXPECT_EQ(announcements.count, 2u);
+  EXPECT_EQ(layout_change_count, 3);
+  task_environment_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+
+  // 4. A redundant `true -> true` notification does not change state or
+  // announce again.
+  overlay_->OnVoiceOverStatusChanged();
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_EQ(announcements.count, 2u);
+  EXPECT_EQ(layout_change_count, 3);
+
+  // 5. VoiceOver starting while awaiting session teardown does not reveal the
+  // button again or announce it.
+  voice_over_running = false;
+  overlay_->OnVoiceOverStatusChanged();
+  ASSERT_TRUE(button_window.isVisible);
+  base::RunLoop disconnect_loop;
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _))
+      .WillOnce([&] { disconnect_loop.Quit(); });
+  [button_window.disconnectButton performClick:nil];
+  disconnect_loop.Run();
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  voice_over_running = true;
+  overlay_->OnVoiceOverStatusChanged();
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(button_window.isVisible);
+  EXPECT_EQ(announcements.count, 2u);
+  EXPECT_EQ(layout_change_count, 3);
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       VoiceOverKvoObserverForwardsMainAndBackgroundThreadChanges) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+  bool voice_over_running = false;
+  auto reset_voice_over =
+      PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+          base::BindLambdaForTesting(
+              [&voice_over_running]() { return voice_over_running; }));
+  FakeVoiceOverKvoTarget* kvo_target = [[FakeVoiceOverKvoTarget alloc] init];
+  auto reset_kvo_target =
+      PrivacyOverlayMac::SetVoiceOverObservationTargetForTesting(kvo_target);
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_NE(kvo_target.observationInfo, nullptr);
+
+  // Main-thread KVO notification updates the overlay synchronously.
+  voice_over_running = true;
+  kvo_target.voiceOverEnabled = YES;
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+
+  // Turn VoiceOver off on the main thread and let auto-hide re-hide the button.
+  voice_over_running = false;
+  kvo_target.voiceOverEnabled = NO;
+  task_environment_.FastForwardBy(base::Seconds(11));
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  ASSERT_FALSE(button_window.isVisible);
+
+  // Off-main-thread KVO notification hops asynchronously to the main queue
+  // without mutating the process-wide `NSWorkspace.sharedWorkspace` singleton.
+  voice_over_running = true;
+  dispatch_group_t group = dispatch_group_create();
+  dispatch_group_async(
+      group, dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+        kvo_target.voiceOverEnabled = YES;
+      });
+  ASSERT_EQ(dispatch_group_wait(
+                group, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC)),
+            0);
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+
+  __block bool main_queue_drained = false;
+  dispatch_async(dispatch_get_main_queue(), ^{
+    main_queue_drained = true;
+  });
+  for (int i = 0; i < 500 && !main_queue_drained; ++i) {
+    CFRunLoopRunInMode(kCFRunLoopDefaultMode, 0.01,
+                       /*returnAfterSourceHandled=*/true);
+  }
+  ASSERT_TRUE(main_queue_drained);
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+
+  // Destroying the overlay unregisters the KVO observer cleanly.
+  DestroyOverlay();
+  EXPECT_EQ(kvo_target.observationInfo, nullptr);
+  kvo_target.voiceOverEnabled = NO;
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       VoiceOverEnableWithEmptyScreenFramesRecoversWhenDisplaysReturn) {
+  std::vector<NSRect> screens = {NSMakeRect(0.0, 0.0, 1440.0, 900.0)};
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting([&screens]() { return screens; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+  bool voice_over_running = false;
+  auto reset_voice_over =
+      PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+          base::BindLambdaForTesting(
+              [&voice_over_running]() { return voice_over_running; }));
+  NSMutableArray<NSString*>* announcements = [NSMutableArray array];
+  auto reset_announcements =
+      PrivacyOverlayMac::SetAccessibilityAnnouncementObserverForTesting(
+          base::BindLambdaForTesting([announcements](NSString* announcement) {
+            if (announcement) {
+              [announcements addObject:announcement];
+            }
+          }));
+  int layout_change_count = 0;
+  auto reset_layout_changes =
+      PrivacyOverlayMac::SetAccessibilityLayoutChangedObserverForTesting(
+          base::BindLambdaForTesting(
+              [&layout_change_count]() { ++layout_change_count; }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  [announcements removeAllObjects];
+
+  // Simulate transiently empty screen frames when VoiceOver turns on:
+  // `ActivateDisconnectButtonForQuartzPoint()` returns early leaving the
+  // button hidden, so no announcement should be posted.
+  screens.clear();
+  voice_over_running = true;
+  overlay_->OnVoiceOverStatusChanged();
+
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(button_window.isVisible);
+  EXPECT_EQ(announcements.count, 0u);
+  EXPECT_EQ(layout_change_count, 0);
+
+  // Once displays return, `OnScreenParametersChanged()` reveals and announces
+  // the Disconnect button without arming auto-hide.
+  screens = {NSMakeRect(0.0, 0.0, 1440.0, 900.0)};
+  overlay_->OnScreenParametersChanged();
+
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+  ASSERT_EQ(announcements.count, 1u);
+  EXPECT_NSEQ(announcements[0], button_window.disconnectButton.title);
+  EXPECT_EQ(layout_change_count, 1);
+  task_environment_.FastForwardBy(base::Seconds(60));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.isVisible);
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       ScreenParametersChangedKeepsHiddenButtonHiddenWhenVoiceOverOff) {
+  std::vector<NSRect> screens = {NSMakeRect(0.0, 0.0, 1440.0, 900.0)};
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting([&screens]() { return screens; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+  auto reset_voice_over =
+      PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+          base::BindLambdaForTesting([]() { return false; }));
+  NSMutableArray<NSString*>* announcements = [NSMutableArray array];
+  auto reset_announcements =
+      PrivacyOverlayMac::SetAccessibilityAnnouncementObserverForTesting(
+          base::BindLambdaForTesting([announcements](NSString* announcement) {
+            if (announcement) {
+              [announcements addObject:announcement];
+            }
+          }));
+  int layout_change_count = 0;
+  auto reset_layout_changes =
+      PrivacyOverlayMac::SetAccessibilityLayoutChangedObserverForTesting(
+          base::BindLambdaForTesting(
+              [&layout_change_count]() { ++layout_change_count; }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  [announcements removeAllObjects];
+
+  // Reconfiguring displays while VoiceOver is off must not reveal or announce
+  // a hidden Disconnect button.
+  screens = {NSMakeRect(0.0, 0.0, 1920.0, 1080.0)};
+  overlay_->OnScreenParametersChanged();
+
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(button_window.isVisible);
+  EXPECT_EQ(announcements.count, 0u);
+  EXPECT_EQ(layout_change_count, 0);
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       VoiceOverStoppingKeepsButtonVisibleAfterInputMonitorError) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+  bool voice_over_running = true;
+  auto reset_voice_over =
+      PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+          base::BindLambdaForTesting(
+              [&voice_over_running]() { return voice_over_running; }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  // Both keyboard and mouse monitors share `on_error`; invoking it twice must
+  // remain idempotent.
+  SimulateError();
+  SimulateError();
+
+  voice_over_running = false;
+  overlay_->OnVoiceOverStatusChanged();
   task_environment_.FastForwardBy(base::Seconds(60));
   EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
   EXPECT_TRUE(button_window.isVisible);
