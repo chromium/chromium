@@ -6,18 +6,19 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
-#include "base/notreached.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_flow_delegate.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/public/glic_conversation_util.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_invoke_options.h"
@@ -28,7 +29,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/common/glic_enums.mojom.h"
 #include "components/actor/core/task_id.h"
-#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -44,22 +44,6 @@
 
 namespace actor {
 namespace {
-
-// TODO(crbug.com/594377734): Consolidate with glic::GetGeminiConversationId
-// once TaskSourceInfo::id is removed.
-std::optional<std::string> GetGeminiConversationId(const ActorTask& task) {
-  const std::optional<TaskSourceInfo::Conversation>& conversation =
-      task.source_info().conversation;
-  if (!conversation.has_value()) {
-    return std::nullopt;
-  }
-  CHECK(!conversation->id.empty());
-  switch (conversation->provider) {
-    case TaskSourceInfo::Conversation::Provider::kGemini:
-      return conversation->id;
-  }
-  NOTREACHED();
-}
 
 struct ActiveTaskTab {
   const raw_ref<ActorTask> task;
@@ -189,8 +173,8 @@ void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
 
   // TODO(crbug.com/587917726): Remove this temporary Glic fallback once the
   // dedicated actor task side panel replaces it.
-  std::optional<std::string> gemini_conversation_id =
-      GetGeminiConversationId(*active_task_tab->task);
+  std::optional<std::string_view> gemini_conversation_id =
+      glic::GetGeminiConversationId(active_task_tab->task->source_info());
   if (!gemini_conversation_id.has_value()) {
     return;
   }
@@ -217,7 +201,7 @@ void BrowserActuatorActorFlowDelegate::OnTabAddedToTask(
   }
 
   glic::GlicInvokeOptions invoke_options(
-      glic::Target(glic::ConversationId(*gemini_conversation_id)),
+      glic::Target(glic::ConversationId(std::string(*gemini_conversation_id))),
       glic::mojom::InvocationSource::kActorTaskTabAdded);
   invoke_options.target.surface = glic::ExistingTab{
       .tab = active_task_tab->tab->GetHandle(),
@@ -251,7 +235,8 @@ void BrowserActuatorActorFlowDelegate::OnTaskTakenOver(
 
   // TODO(crbug.com/587917726): Remove this temporary Glic fallback once the
   // dedicated actor task side panel replaces it.
-  if (!GetGeminiConversationId(*active_task_tab->task).has_value()) {
+  if (!glic::GetGeminiConversationId(active_task_tab->task->source_info())
+           .has_value()) {
     return;
   }
 

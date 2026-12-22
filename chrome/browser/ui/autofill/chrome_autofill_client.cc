@@ -59,6 +59,7 @@
 #include "chrome/browser/consent_auditor/consent_auditor_factory.h"
 #include "chrome/browser/critical_actions/critical_action_factory.h"
 #include "chrome/browser/device_reauth/chrome_device_authenticator_factory.h"
+#include "chrome/browser/glic/public/glic_conversation_util.h"
 #include "chrome/browser/glic/public/glic_enabling.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
@@ -1990,20 +1991,12 @@ void ChromeAutofillClient::OnActorTaskStateChange(actor::ActorTask& task) {
     return;
   }
 
-  std::string conversation_id;
-  if (task.source_info().conversation) {
-    switch (task.source_info().conversation->provider) {
-      case actor::TaskSourceInfo::Conversation::Provider::kGemini:
-        conversation_id = task.source_info().conversation->id;
-        break;
-    }
-  }
-
   // TODO(crbug.com/469428128): Evaluate whether
   // `actor::ActorTask::State::kCreated` state should enable the actor mode.
   GetActorAutofillManager()->OnActorTaskStateChanged(
       ActorAutofillManager::ActorTaskInfo{
-          .conversation_id = std::move(conversation_id),
+          .conversation_id = std::string(
+              glic::GetGeminiConversationId(task.source_info()).value_or("")),
           .task_id = task_id,
           .is_under_user_control = task.IsUnderUserControl(),
           .should_log_critical_actions =

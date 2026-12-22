@@ -7,6 +7,9 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
+
+#include "base/compiler_specific.h"
 
 namespace actor {
 
@@ -66,6 +69,11 @@ struct TaskSourceInfo {
   bool operator==(const TaskSourceInfo& other) const = delete;
   bool operator!=(const TaskSourceInfo& other) const = delete;
 };
+
+// Returns the conversation ID if `source_info` has a non-empty conversation, or
+// std::nullopt otherwise.
+std::optional<std::string_view> GetConversationId(
+    const TaskSourceInfo& source_info LIFETIME_BOUND);
 
 }  // namespace actor
 

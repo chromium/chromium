@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -433,7 +434,10 @@ std::optional<BrowserAgentInfo> GetActiveGlicActorInitiatorInfo(
           task->source_info().conversation) {
     switch (conversation->provider) {
       case actor::TaskSourceInfo::Conversation::Provider::kGemini:
-        agent_info.set_conversation_id(conversation->id);
+        if (std::optional<std::string_view> conversation_id =
+                actor::GetConversationId(task->source_info())) {
+          agent_info.set_conversation_id(*conversation_id);
+        }
         break;
     }
   }

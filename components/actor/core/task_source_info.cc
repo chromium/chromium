@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "base/check.h"
@@ -27,5 +28,14 @@ TaskSourceInfo& TaskSourceInfo::operator=(const TaskSourceInfo&) = default;
 TaskSourceInfo::TaskSourceInfo(TaskSourceInfo&&) = default;
 
 TaskSourceInfo& TaskSourceInfo::operator=(TaskSourceInfo&&) = default;
+
+std::optional<std::string_view> GetConversationId(
+    const TaskSourceInfo& source_info) {
+  if (!source_info.conversation.has_value() ||
+      source_info.conversation->id.empty()) {
+    return std::nullopt;
+  }
+  return source_info.conversation->id;
+}
 
 }  // namespace actor

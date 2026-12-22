@@ -4,19 +4,21 @@
 
 #include "chrome/browser/actor/android/actor_task_android.h"
 
+#include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
 #include "base/android/jni_string.h"
-#include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/actor/actor_util.h"
 #include "chrome/browser/android/tab_android.h"
 #include "chrome/browser/glic/public/context/glic_sharing_manager.h"
+#include "chrome/browser/glic/public/glic_conversation_util.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
-#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 #include "third_party/jni_zero/default_conversions.h"
 
@@ -71,20 +73,12 @@ std::optional<std::string> ActorTaskAndroid::GetGlicConversationId() {
   if (!task_) {
     return std::nullopt;
   }
-  const TaskSourceInfo& source_info = task_->source_info();
-  if (!source_info.conversation) {
+  std::optional<std::string_view> conversation_id =
+      glic::GetGeminiConversationId(task_->source_info());
+  if (!conversation_id || !base::IsStringUTF8(*conversation_id)) {
     return std::nullopt;
   }
-  switch (source_info.conversation->provider) {
-    case TaskSourceInfo::Conversation::Provider::kGemini: {
-      const std::string& conversation_id = source_info.conversation->id;
-      if (conversation_id.empty() || !base::IsStringUTF8(conversation_id)) {
-        return std::nullopt;
-      }
-      return conversation_id;
-    }
-  }
-  NOTREACHED();
+  return std::string(*conversation_id);
 }
 
 std::string ActorTaskAndroid::GetCurrentActionName() {

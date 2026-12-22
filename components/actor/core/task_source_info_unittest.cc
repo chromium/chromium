@@ -4,6 +4,8 @@
 
 #include "components/actor/core/task_source_info.h"
 
+#include <optional>
+
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace actor {
@@ -27,6 +29,31 @@ TEST(TaskSourceInfoTest, ConversationConstructorSetsConversation) {
   TaskSourceInfo source_info(TaskSourceInfo::Client::kGlic, conversation);
 
   EXPECT_EQ(source_info.conversation, conversation);
+}
+
+TEST(TaskSourceInfoTest, GetConversationIdReturnsIdWhenSet) {
+  TaskSourceInfo source_info(
+      TaskSourceInfo::Client::kGlic,
+      TaskSourceInfo::Conversation{
+          TaskSourceInfo::Conversation::Provider::kGemini, "conv-123"});
+
+  EXPECT_EQ(GetConversationId(source_info), "conv-123");
+}
+
+TEST(TaskSourceInfoTest, GetConversationIdReturnsNulloptWhenUnset) {
+  TaskSourceInfo source_info(TaskSourceInfo::Client::kGlic);
+
+  EXPECT_EQ(GetConversationId(source_info), std::nullopt);
+}
+
+TEST(TaskSourceInfoTest, GetConversationIdReturnsNulloptWhenEmpty) {
+  TaskSourceInfo source_info(
+      TaskSourceInfo::Client::kGlic,
+      TaskSourceInfo::Conversation{
+          TaskSourceInfo::Conversation::Provider::kGemini, "conv-123"});
+  source_info.conversation->id.clear();
+
+  EXPECT_EQ(GetConversationId(source_info), std::nullopt);
 }
 
 }  // namespace

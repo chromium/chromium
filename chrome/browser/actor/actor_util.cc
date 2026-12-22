@@ -13,12 +13,12 @@
 #include "base/auto_reset.h"
 #include "base/check_is_test.h"
 #include "base/files/file_path.h"
-#include "base/notreached.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
 #include "chrome/browser/actor/execution_engine.h"
+#include "chrome/browser/glic/public/glic_conversation_util.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
@@ -26,7 +26,6 @@
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/actor/core/actor_surface_handle.h"
-#include "components/actor/core/task_source_info.h"
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_handle.h"
@@ -117,14 +116,10 @@ glic::GlicInstance* GetGlicInstanceForTask(const ActorTask& task) {
     return instance;
   }
 
-  const TaskSourceInfo& source_info = task.source_info();
-  if (source_info.conversation) {
-    switch (source_info.conversation->provider) {
-      case TaskSourceInfo::Conversation::Provider::kGemini:
-        return coordinator.GetInstanceForConversationId(
-            source_info.conversation->id);
-    }
-    NOTREACHED();
+  if (std::optional<std::string_view> conversation_id =
+          glic::GetGeminiConversationId(task.source_info())) {
+    return coordinator.GetInstanceForConversationId(
+        std::string(*conversation_id));
   }
   return nullptr;
 }

@@ -23,12 +23,12 @@
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/ui/actor_ui_state_manager.h"
 #include "chrome/browser/glic/host/glic.mojom.h"
+#include "chrome/browser/glic/public/glic_conversation_util.h"
 #include "chrome/browser/glic/public/glic_feature.h"
 #include "chrome/browser/glic/public/glic_instance.h"
 #include "chrome/browser/glic/public/glic_keyed_service.h"
 #include "chrome/browser/glic/public/glic_provider_spec.h"
 #include "chrome/browser/glic/public/service/glic_instance_coordinator.h"
-#include "chrome/browser/glic/service/glic_actuation_locality_tracker.h"
 #include "chrome/browser/glic/service/glic_instance_coordinator_impl.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/profiles/profile.h"
@@ -634,7 +634,7 @@ std::optional<std::string> GlicActivityManagerImpl::GetTaskConversationId(
   if (auto* ui_state_manager = actor::ui::ActorUiStateManager::Get(profile_)) {
     if (auto source_info = ui_state_manager->GetActorTaskSourceInfo(task_id)) {
       if (auto conv_id = GetGeminiConversationId(*source_info)) {
-        return conv_id;
+        return std::string(*conv_id);
       }
     }
   }

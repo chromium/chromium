@@ -18,17 +18,16 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
-#include "base/notreached.h"
 #include "base/task/sequenced_task_runner.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/glic/host/context/glic_focused_browser_manager.h"
+#include "chrome/browser/glic/public/glic_conversation_util.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_types.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/actor/core/actor_surface_handle.h"
 #include "components/actor/core/task_id.h"
-#include "components/actor/core/task_source_info.h"
 #include "components/tabs/public/tab_interface.h"
 
 namespace glic {
@@ -84,7 +83,7 @@ tabs::TabInterface* FindActiveGeminiActuationTabInTasks(
   // started non-completed Gemini `ActorTask` with a live tab wins if an earlier
   // turn's teardown is still in flight.
   for (const auto& [task_id, task] : std::views::reverse(active_tasks)) {
-    const std::optional<std::string> task_conversation_id =
+    const std::optional<std::string_view> task_conversation_id =
         GetGeminiConversationId(task->source_info());
     if (task_conversation_id != conversation_id) {
       continue;
@@ -107,21 +106,6 @@ ActiveTaskMap GetActiveTasksForProfile(Profile* profile) {
 }
 
 }  // namespace
-
-std::optional<std::string> GetGeminiConversationId(
-    const actor::TaskSourceInfo& source_info) {
-  if (!source_info.conversation) {
-    return std::nullopt;
-  }
-  switch (source_info.conversation->provider) {
-    case actor::TaskSourceInfo::Conversation::Provider::kGemini:
-      if (!source_info.conversation->id.empty()) {
-        return source_info.conversation->id;
-      }
-      return std::nullopt;
-  }
-  NOTREACHED();
-}
 
 tabs::TabInterface* FindActiveGeminiActuationTab(
     Profile* profile,
@@ -326,7 +310,7 @@ void GlicActuationLocalityTracker::OnActorTaskChanged(actor::ActorTask& task) {
   if (callbacks_.empty() || conversation_id_.empty()) {
     return;
   }
-  const std::optional<std::string> task_conv =
+  const std::optional<std::string_view> task_conv =
       GetGeminiConversationId(task.source_info());
   if (task_conv != conversation_id_) {
     return;

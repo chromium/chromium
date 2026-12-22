@@ -67,33 +67,6 @@ actor::TaskSourceInfo MakeGeminiTaskSourceInfo(
                   std::string(conversation_id)});
 }
 
-TEST(GlicActuationLocalityTrackerUnitTest,
-     GetGeminiConversationIdReadsGlicConversation) {
-  EXPECT_EQ(GetGeminiConversationId(MakeGeminiTaskSourceInfo("c_Conv123")),
-            "c_Conv123");
-}
-
-TEST(GlicActuationLocalityTrackerUnitTest,
-     GetGeminiConversationIdReadsBrowserActuatorConversation) {
-  EXPECT_EQ(GetGeminiConversationId(MakeGeminiTaskSourceInfo(
-                "c_Conv123", actor::TaskSourceInfo::Client::kBrowserActuator)),
-            "c_Conv123");
-}
-
-TEST(GlicActuationLocalityTrackerUnitTest,
-     GetGeminiConversationIdReturnsNulloptWithoutConversation) {
-  EXPECT_EQ(GetGeminiConversationId(
-                actor::TaskSourceInfo(actor::TaskSourceInfo::Client::kGlic)),
-            std::nullopt);
-}
-
-TEST(GlicActuationLocalityTrackerUnitTest,
-     GetGeminiConversationIdReturnsNulloptForOtherClientWithoutConversation) {
-  EXPECT_EQ(GetGeminiConversationId(actor::TaskSourceInfo(
-                actor::TaskSourceInfo::Client::kExperimentalActor)),
-            std::nullopt);
-}
-
 class FindActiveGeminiActuationTabTest
     : public ChromeRenderViewHostTestHarness {
  public:
