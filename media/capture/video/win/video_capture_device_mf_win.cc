@@ -54,9 +54,6 @@ using Microsoft::WRL::ComPtr;
 
 namespace media {
 
-BASE_FEATURE(kMediaFoundationVideoCaptureForwardSampleTimestamps,
-             base::FEATURE_DISABLED_BY_DEFAULT);
-
 ULONGLONG CaptureModeToExtendedPlatformFlags(
     mojom::EyeGazeCorrectionMode mode) {
   switch (mode) {
@@ -114,15 +111,6 @@ std::vector<mojom::EyeGazeCorrectionMode> ExtendedPlatformFlagsToCaptureModes(
 #endif
 
 namespace {
-
-std::optional<base::TimeTicks> MaybeForwardCaptureBeginTime(
-    const base::TimeTicks capture_begin_time) {
-  if (!base::FeatureList::IsEnabled(
-          kMediaFoundationVideoCaptureForwardSampleTimestamps)) {
-    return std::nullopt;
-  }
-  return capture_begin_time;
-}
 
 // How long premapped frames will be premapped after corresponding feedback
 // message is received. Too high value would cause unnecessary premapped frames
@@ -904,8 +892,7 @@ class VideoCaptureDeviceMFWin::MFVideoCallback final
       ComPtr<IMFMediaBuffer> buffer;
       sample->GetBufferByIndex(i, &buffer);
       if (buffer) {
-        observer_->OnIncomingCapturedData(buffer, reference_time, timestamp,
-                                          capture_begin_time);
+        observer_->OnIncomingCapturedData(buffer, reference_time, timestamp);
       } else {
         observer_->OnFrameDropped(
             VideoCaptureFrameDropReason::
@@ -2221,8 +2208,7 @@ void VideoCaptureDeviceMFWin::OnCameraControlError(HRESULT status) const {
 void VideoCaptureDeviceMFWin::OnIncomingCapturedData(
     Microsoft::WRL::ComPtr<IMFMediaBuffer> buffer,
     base::TimeTicks reference_time,
-    base::TimeDelta timestamp,
-    base::TimeTicks capture_begin_time) {
+    base::TimeDelta timestamp) {
   TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("video_and_image_capture"),
                "VideoCaptureDeviceMFWin::OnIncomingCapturedData");
   // This is called on IMFCaptureEngine thread.
@@ -2237,7 +2223,6 @@ void VideoCaptureDeviceMFWin::OnIncomingCapturedData(
     input_buffer_ = std::move(buffer);
     input_reference_time_ = reference_time;
     input_timestamp_ = timestamp;
-    input_capture_begin_time_ = capture_begin_time;
   }
 
   if (need_to_post) {
@@ -2252,8 +2237,7 @@ HRESULT VideoCaptureDeviceMFWin::DeliverTextureToClient(
     Microsoft::WRL::ComPtr<IMFMediaBuffer> imf_buffer,
     ID3D11Texture2D* texture,
     base::TimeTicks reference_time,
-    base::TimeDelta timestamp,
-    base::TimeTicks capture_begin_time) {
+    base::TimeDelta timestamp) {
   TRACE_EVENT0(TRACE_DISABLED_BY_DEFAULT("video_and_image_capture"),
                "VideoCaptureDeviceMFWin::DeliverTextureToClient");
   // Check for device loss
@@ -2293,9 +2277,9 @@ HRESULT VideoCaptureDeviceMFWin::DeliverTextureToClient(
 
   if (base::FeatureList::IsEnabled(kMediaFoundationD3D11VideoCaptureZeroCopy) &&
       !use_shared_image_pool_ && is_cross_process_shared_texture) {
-    return DeliverExternalBufferToClient(
-        std::move(imf_buffer), texture, texture_size, pixel_format,
-        reference_time, timestamp, capture_begin_time);
+    return DeliverExternalBufferToClient(std::move(imf_buffer), texture,
+                                         texture_size, pixel_format,
+                                         reference_time, timestamp);
   }
 
   VideoCaptureDevice::Client::Buffer capture_buffer;
@@ -2379,7 +2363,7 @@ HRESULT VideoCaptureDeviceMFWin::DeliverTextureToClient(
           texture_size, selected_video_capability_->supported_format.frame_rate,
           pixel_format),
       color_space_, reference_time, timestamp,
-      MaybeForwardCaptureBeginTime(capture_begin_time), gfx::Rect(texture_size),
+      /*capture_begin_timestamp=*/std::nullopt, gfx::Rect(texture_size),
       frame_metadata);
 
   return hr;
@@ -2391,8 +2375,7 @@ HRESULT VideoCaptureDeviceMFWin::DeliverExternalBufferToClient(
     const gfx::Size& texture_size,
     const VideoPixelFormat& pixel_format,
     base::TimeTicks reference_time,
-    base::TimeDelta timestamp,
-    base::TimeTicks capture_begin_time) {
+    base::TimeDelta timestamp) {
   UINT private_data_size;
   Microsoft::WRL::ComPtr<DXGIHandlePrivateData> private_data;
   HRESULT hr =
@@ -2442,7 +2425,7 @@ HRESULT VideoCaptureDeviceMFWin::DeliverExternalBufferToClient(
           gfx::ColorSpace());
   client_->OnIncomingCapturedExternalBuffer(
       std::move(external_buffer), reference_time, timestamp,
-      MaybeForwardCaptureBeginTime(capture_begin_time), gfx::Rect(texture_size),
+      /*capture_begin_timestamp=*/std::nullopt, gfx::Rect(texture_size),
       texture_size, frame_metadata);
   return hr;
 }
@@ -2453,14 +2436,13 @@ void VideoCaptureDeviceMFWin::OnIncomingCapturedDataInternal() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   Microsoft::WRL::ComPtr<IMFMediaBuffer> buffer;
-  base::TimeTicks reference_time, capture_begin_time;
+  base::TimeTicks reference_time;
   base::TimeDelta timestamp;
   {
     base::AutoLock lock(queueing_lock_);
     buffer = std::move(input_buffer_);
     reference_time = input_reference_time_;
     timestamp = input_timestamp_;
-    capture_begin_time = input_capture_begin_time_;
   }
 
   SendOnStartedIfNotYetSent();
@@ -2483,7 +2465,7 @@ void VideoCaptureDeviceMFWin::OnIncomingCapturedDataInternal() {
         params_.requested_format.pixel_format == PIXEL_FORMAT_NV12 &&
         SUCCEEDED(GetTextureFromMFBuffer(buffer.Get(), &texture))) {
       HRESULT hr = DeliverTextureToClient(buffer, texture.Get(), reference_time,
-                                          timestamp, capture_begin_time);
+                                          timestamp);
       DLOG_IF_FAILED_WITH_HRESULT("Failed to deliver D3D11 texture to client.",
                                   hr);
       delivered_texture = SUCCEEDED(hr);
@@ -2510,7 +2492,7 @@ void VideoCaptureDeviceMFWin::OnIncomingCapturedDataInternal() {
         locked_buffer.as_span(), selected_video_capability_->supported_format,
         color_space_, camera_rotation_.value(), false /* flip_y */,
         reference_time, timestamp,
-        MaybeForwardCaptureBeginTime(capture_begin_time),
+        /*capture_begin_timestamp=*/std::nullopt,
         /*metadata=*/std::nullopt);
   }
 
