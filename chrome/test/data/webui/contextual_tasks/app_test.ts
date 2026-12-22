@@ -25,6 +25,8 @@ import type {ContextualTasksOnboardingTooltipElement} from 'chrome://contextual-
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {InputState} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
+import {ModelMode, ToolMode} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 // </if>
 // clang-format on
 
@@ -110,8 +112,29 @@ function addCommonSetup() {
     mockSearchboxPageHandler.setResultFor(
         'getPageClassification',
         Promise.resolve({metricSource: 'CO_BROWSING_COMPOSEBOX'}));
+    // Construct a plain InputState here because this file also runs on
+    // Android, where MockInputState (searchbox_test_utils.ts) is not built.
+    const defaultInputState: InputState = {
+      allowedModels: [],
+      allowedTools: [],
+      allowedInputTypes: [],
+      activeModel: ModelMode.kUnspecified,
+      activeTool: ToolMode.kUnspecified,
+      disabledModels: [],
+      disabledTools: [],
+      disabledInputTypes: [],
+      toolConfigs: [],
+      modelConfigs: [],
+      inputTypeConfigs: [],
+      toolsSectionConfig: null,
+      modelSectionConfig: null,
+      hintText: '',
+      maxInputsByType: {},
+      maxTotalInputs: 0,
+      willFulfillInAim: true,
+    };
     mockSearchboxPageHandler.setResultFor(
-        'getInputState', Promise.resolve({state: null}));
+        'getInputState', Promise.resolve({state: defaultInputState}));
     const searchboxCallbackRouter = new SearchboxPageCallbackRouter();
     ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
         mockComposeboxPageHandler, mockSearchboxPageHandler,

@@ -6032,6 +6032,48 @@ TEST_F(ContextualSearchboxHandlerTest,
   EXPECT_FALSE(handler().IsSmartTabSharingActive());
 }
 
+TEST_F(ContextualSearchboxHandlerTest,
+       GetInputStateReturnsDefaultWithoutModel) {
+  contextual_session_handle_.reset();
+  handler().ResetInputStateModel();
+
+  base::test::TestFuture<const omnibox::InputState&> future;
+  static_cast<searchbox::mojom::PageHandler&>(handler()).GetInputState(
+      future.GetCallback());
+  const omnibox::InputState& state = future.Get();
+  EXPECT_EQ(state.active_tool, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(state.active_model, omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
+  EXPECT_TRUE(state.allowed_input_types.empty());
+  EXPECT_TRUE(state.will_fulfill_in_aim);
+}
+
+TEST_F(ContextualSearchboxHandlerTest,
+       GetInputStateReturnsDefaultRespectsDynamicAimFulfillment) {
+  handler().EnableDynamicAimFulfillment();
+  contextual_session_handle_.reset();
+  handler().ResetInputStateModel();
+
+  base::test::TestFuture<const omnibox::InputState&> future;
+  static_cast<searchbox::mojom::PageHandler&>(handler()).GetInputState(
+      future.GetCallback());
+  const omnibox::InputState& state = future.Get();
+  EXPECT_EQ(state.active_tool, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(state.active_model, omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
+  EXPECT_TRUE(state.allowed_input_types.empty());
+  EXPECT_FALSE(state.will_fulfill_in_aim);
+}
+
+TEST_F(ContextualSearchboxHandlerTest, GetInputStateReturnsModelState) {
+  ASSERT_TRUE(handler().input_state_model());
+  handler().input_state_model()->SetActiveTool(
+      omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+
+  base::test::TestFuture<const omnibox::InputState&> future;
+  static_cast<searchbox::mojom::PageHandler&>(handler()).GetInputState(
+      future.GetCallback());
+  EXPECT_EQ(future.Get().active_tool, omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+}
+
 class ContextualSearchboxHandlerContextUploadStatusTest
     : public ContextualSearchboxHandlerTest,
       public testing::WithParamInterface<

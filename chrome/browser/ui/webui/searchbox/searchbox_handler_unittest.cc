@@ -1754,6 +1754,16 @@ class LensSearchboxHandlerTest : public SearchboxHandlerTest {
   }
 };
 
+TEST_F(LensSearchboxHandlerTest, GetInputStateReturnsDefault) {
+  base::test::TestFuture<const omnibox::InputState&> future;
+  static_cast<searchbox::mojom::PageHandler*>(handler_.get())
+      ->GetInputState(future.GetCallback());
+  const omnibox::InputState& state = future.Get();
+  EXPECT_EQ(state.active_tool, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(state.active_model, omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
+  EXPECT_TRUE(state.allowed_input_types.empty());
+}
+
 TEST_F(LensSearchboxHandlerTest, Lens_AutocompleteController_Start) {
   // Stop observing the AutocompleteController instance which will be destroyed.
   handler_->autocomplete_controller_observation_.Reset();

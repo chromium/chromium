@@ -1000,13 +1000,11 @@ omnibox::InputState ContextualSearchboxHandler::GetInputState() const {
   if (input_state_model_) {
     return input_state_model_->GetInputState();
   }
-  return omnibox::InputState();
+  omnibox::InputState state;
+  state.will_fulfill_in_aim = !dynamic_aim_fulfillment_enabled_;
+  return state;
 }
 
-// Returns the current input state. Unlike `GetInputState() const`, this method
-// ensures the underlying `InputStateModel` is cleanly re-initialized if its
-// weak pointer gets invalidated (e.g. when the window completes startup on Mac
-// and updates its active WebContents context).
 omnibox::InputState ContextualSearchboxHandler::GetValidInputState() {
   if (!input_state_model_) {
     InitializeInputStateModel();
@@ -1014,11 +1012,9 @@ omnibox::InputState ContextualSearchboxHandler::GetValidInputState() {
     contextual_tasks::ContextualTasksWebContentsUserData::
         UpdateInputStateModelIdentity(GetActiveTabWebContents(web_contents_),
                                       input_state_model_.get());
+    UpdateDrivePickerAvailability();
   }
-  if (input_state_model_) {
-    return input_state_model_->GetInputState();
-  }
-  return omnibox::InputState();
+  return GetInputState();
 }
 
 std::string ContextualSearchboxHandler::GetPreviousQuery() {
@@ -1825,19 +1821,7 @@ void ContextualSearchboxHandler::ActivateMetricsFunnel(
 }
 
 void ContextualSearchboxHandler::GetInputState(GetInputStateCallback callback) {
-  if (!input_state_model_) {
-    InitializeInputStateModel();
-  } else {
-    contextual_tasks::ContextualTasksWebContentsUserData::
-        UpdateInputStateModelIdentity(GetActiveTabWebContents(web_contents_),
-                                      input_state_model_.get());
-    UpdateDrivePickerAvailability();
-  }
-  if (input_state_model_) {
-    std::move(callback).Run(input_state_model_->GetInputState());
-  } else {
-    std::move(callback).Run(std::nullopt);
-  }
+  std::move(callback).Run(GetValidInputState());
 }
 
 void ContextualSearchboxHandler::OnInputStateChanged(

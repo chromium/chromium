@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <map>
 #include <memory>
+#include <optional>
 #include <variant>
 
 #include "base/base64.h"
@@ -21,6 +22,7 @@
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
+#include "base/uuid.h"
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/browser_process.h"
@@ -57,6 +59,7 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "chrome/test/permissions/permission_request_manager_test_api.h"
 #include "components/contextual_search/contextual_search_types.h"
+#include "components/contextual_search/input_state_model.h"
 #include "components/contextual_search/mock_contextual_search_context_controller.h"
 #include "components/contextual_search/mock_contextual_search_session_handle.h"
 #include "components/contextual_search/pref_names.h"
@@ -68,7 +71,9 @@
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/lens/lens_overlay_dismissal_source.h"
 #include "components/lens/lens_overlay_invocation_source.h"
+#include "components/omnibox/browser/searchbox.mojom.h"
 #include "components/omnibox/common/composebox_features.h"
+#include "components/omnibox/common/input_state.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_api.h"
 #include "components/optimization_guide/content/browser/page_context_eligibility_observer.h"
@@ -89,6 +94,7 @@
 #include "content/public/test/test_utils.h"
 #include "extensions/browser/extension_api_frame_id_map.h"
 #include "mojo/public/cpp/base/proto_wrapper.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
@@ -102,12 +108,15 @@
 #include "third_party/lens_server_proto/search_communication.pb.h"
 #include "third_party/omnibox_proto/chrome_aim_entry_point.pb.h"
 #include "third_party/omnibox_proto/input_type.pb.h"
+#include "third_party/omnibox_proto/model_mode.pb.h"
+#include "third_party/omnibox_proto/tool_mode.pb.h"
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/events/base_event_utils.h"
 #include "ui/gfx/geometry/rect_f.h"
+#include "ui/webui/resources/cr_components/composebox/composebox.mojom.h"
 #include "ui/webui/resources/js/tracked_element/tracked_element.mojom.h"
 
 namespace contextual_tasks {
@@ -536,18 +545,57 @@ class ContextualTasksExtensionHandlerClobberActiveTabBrowserTest
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
                        GetInputState) {
-  base::RunLoop run_loop;
+  auto model = handler_->GetOrCreateInputStateModelForTesting();
+  ASSERT_TRUE(model);
+  model->SetActiveTool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
 
+  base::test::TestFuture<const omnibox::InputState&> future;
   static_cast<searchbox::mojom::PageHandler*>(handler_)->GetInputState(
-      base::BindLambdaForTesting(
-          [&](const std::optional<omnibox::InputState>& state) {
-            // Since we are mocking the session, we expect a valid model to be
-            // created and a default InputState to be returned (not nullopt).
-            EXPECT_TRUE(state.has_value());
-            run_loop.Quit();
-          }));
+      future.GetCallback());
+  EXPECT_EQ(future.Get().active_tool, omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+}
 
-  run_loop.Run();
+IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,
+                       GetInputStateReturnsDefaultWithoutModel) {
+  // Set a non-default tool on the initial model so returning a stale cached
+  // model would fail the assertions below.
+  auto initial_model = handler_->GetOrCreateInputStateModelForTesting();
+  ASSERT_TRUE(initial_model);
+  initial_model->SetActiveTool(omnibox::ToolMode::TOOL_MODE_DEEP_SEARCH);
+
+  // Associate a task ID that has no session handle so
+  // `GetOrCreateContextualSessionHandle()` returns nullptr instead of lazily
+  // creating a new session, then re-bind via `CreatePageHandler()` to clear
+  // the cached `input_state_model_`.
+  auto* user_data =
+      ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+          web_contents_);
+  ASSERT_TRUE(user_data);
+  user_data->SetTaskId(base::Uuid::GenerateRandomV4());
+  mock_session_handle_ = nullptr;
+  ContextualSearchWebContentsHelper::GetOrCreateForWebContents(web_contents_)
+      ->SetTaskSession(std::nullopt, /*handle=*/nullptr,
+                       /*input_state_model=*/nullptr);
+
+  composebox_handler_remote_.reset();
+  mock_searchbox_page_.receiver_.reset();
+  mojo::PendingReceiver<searchbox::mojom::PageHandler> searchbox_receiver;
+  static_cast<composebox::mojom::PageHandlerFactory*>(handler_)
+      ->CreatePageHandler(
+          composebox_handler_remote_.BindNewPipeAndPassReceiver(),
+          mock_searchbox_page_.BindAndGetRemote(),
+          std::move(searchbox_receiver));
+  ASSERT_FALSE(handler_->GetOrCreateInputStateModelForTesting());
+
+  base::test::TestFuture<const omnibox::InputState&> future;
+  static_cast<searchbox::mojom::PageHandler*>(handler_)->GetInputState(
+      future.GetCallback());
+  const omnibox::InputState& state = future.Get();
+  EXPECT_EQ(state.active_tool, omnibox::ToolMode::TOOL_MODE_UNSPECIFIED);
+  EXPECT_EQ(state.active_model, omnibox::ModelMode::MODEL_MODE_UNSPECIFIED);
+  EXPECT_TRUE(state.allowed_input_types.empty());
+  EXPECT_TRUE(state.allowed_tools.empty());
+  EXPECT_TRUE(state.allowed_models.empty());
 }
 
 IN_PROC_BROWSER_TEST_F(ContextualTasksExtensionHandlerBrowserTest,

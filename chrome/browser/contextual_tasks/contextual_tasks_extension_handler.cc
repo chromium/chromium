@@ -559,7 +559,7 @@ void ContextualTasksExtensionHandler::GetInputState(
   if (input_state_model_) {
     std::move(callback).Run(input_state_model_->GetInputState());
   } else {
-    std::move(callback).Run(std::nullopt);
+    std::move(callback).Run(omnibox::InputState());
   }
 }
 void ContextualTasksExtensionHandler::ResetSmartTabSharing(

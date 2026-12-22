@@ -400,7 +400,8 @@ class ContextualSearchboxHandler
   // Returns the current input state, lazily initializing the underlying
   // `InputStateModel` if missing (e.g. if its weak pointer was invalidated
   // after window startup) or refreshing its identity state if present. Returns
-  // a default `omnibox::InputState` when no model is available.
+  // a default `omnibox::InputState` (with `will_fulfill_in_aim` reflecting
+  // whether dynamic AIM fulfillment is enabled) when no model is available.
   omnibox::InputState GetValidInputState();
 
   // Map of context tokens (frontend) to tab IDs (backend);

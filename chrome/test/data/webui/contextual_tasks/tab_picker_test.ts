@@ -29,8 +29,7 @@ import {TestExtensionBrowserProxy} from './test_contextual_tasks_browser_proxy.j
 class TestTabPickerBrowserProxy extends TestBrowserProxy implements
     TabPickerBrowserProxy {
   private recentTabs_: TabInfo[] = [];
-  private inputState_: InputState|null =
-      new MockInputState({maxTotalInputs: 10});
+  private inputState_: InputState = new MockInputState({maxTotalInputs: 10});
   private callbackRouter_: SearchboxPageCallbackRouter =
       new SearchboxPageCallbackRouter();
   readonly callbackRouterRemote: SearchboxPageRemote =
@@ -57,11 +56,11 @@ class TestTabPickerBrowserProxy extends TestBrowserProxy implements
     this.recentTabs_ = tabs;
   }
 
-  setInputState(state: InputState|null) {
+  setInputState(state: InputState) {
     this.inputState_ = state;
   }
 
-  getInputState(): Promise<{state: InputState | null}> {
+  getInputState(): Promise<{state: InputState}> {
     this.methodCalled('getInputState');
     return Promise.resolve({state: this.inputState_});
   }
@@ -949,7 +948,7 @@ suite('TabPickerTest', () => {
   test(
       'Late-resolving getInputState does not overwrite existing inputState',
       async () => {
-        let resolveInputState: (value: {state: InputState|null}) => void;
+        let resolveInputState: (value: {state: InputState}) => void;
         testProxy.getInputState = () => {
           testProxy.methodCalled('getInputState');
           return new Promise(resolve => {

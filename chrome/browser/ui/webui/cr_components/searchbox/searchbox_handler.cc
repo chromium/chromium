@@ -2114,7 +2114,7 @@ void SearchboxHandler::WaitForTabFaviconLoad(
 }
 
 void SearchboxHandler::GetInputState(GetInputStateCallback callback) {
-  std::move(callback).Run({});
+  std::move(callback).Run(GetInputState());
 }
 
 void SearchboxHandler::OnResultChanged(AutocompleteController* controller,

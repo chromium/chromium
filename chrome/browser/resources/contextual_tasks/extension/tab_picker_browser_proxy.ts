@@ -10,7 +10,7 @@ import type {InputState} from 'chrome://resources/mojo/components/omnibox/compos
 
 export interface TabPickerBrowserProxy {
   getRecentTabs(): Promise<{tabs: TabInfo[]}>;
-  getInputState(): Promise<{state: InputState|null}>;
+  getInputState(): Promise<{state: InputState}>;
   getSearchboxCallbackRouter(): SearchboxPageCallbackRouter;
   getPluralString(messageName: string, count: number): Promise<string>;
   addTabContext(tabId: number): void;
@@ -26,7 +26,7 @@ export class TabPickerBrowserProxyImpl implements TabPickerBrowserProxy {
     return ComposeboxProxyImpl.getInstance().searchboxHandler.getRecentTabs();
   }
 
-  getInputState(): Promise<{state: InputState|null}> {
+  getInputState(): Promise<{state: InputState}> {
     return ComposeboxProxyImpl.getInstance().searchboxHandler.getInputState();
   }
 

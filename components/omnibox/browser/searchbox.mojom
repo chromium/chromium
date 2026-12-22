@@ -579,8 +579,9 @@ interface PageHandler {
   // returns a data URL for the favicon, or null if it fails/times out.
   WaitForTabFaviconLoad(int32 tab_id) => (url.mojom.Url? favicon_data_url);
 
-  // Returns information about the current input state.
-  GetInputState() => (composebox_query.mojom.InputState? state);
+  // Returns the current input state, or a default-constructed `InputState`
+  // when no `InputStateModel` is available.
+  GetInputState() => (composebox_query.mojom.InputState state);
 
   // Called when a user has started a contextual searchbox session.
   NotifySessionStarted();
