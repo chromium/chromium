@@ -4,6 +4,8 @@
 
 #include "components/sync_preferences/cross_device_pref_tracker/android/timestamped_pref_value_bridge_android.h"
 
+#include <cstdint>
+
 #include "base/android/jni_string.h"
 #include "base/notreached.h"
 #include "base/values.h"
@@ -21,7 +23,7 @@ namespace {
 jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>> CreateJavaObject(
     JNIEnv* env,
     const TimestampedPrefValue& input) {
-  long last_observed_change_time_ms =
+  int64_t last_observed_change_time_ms =
       input.last_observed_change_time.InMillisecondsSinceUnixEpoch();
 
   switch (input.value.type()) {
