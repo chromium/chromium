@@ -339,6 +339,7 @@ class REMOTE_COCOA_APP_SHIM_EXPORT NativeWidgetNSWindowBridge
   void SetCursor(const ui::Cursor& cursor) override;
   void EnableImmersiveFullscreen(uint64_t fullscreen_overlay_widget_id,
                                  uint64_t tab_widget_id) override;
+  void UpdateImmersiveFullscreenTabWidget(uint64_t tab_widget_id) override;
   void EnableImmersiveFullscreenWithTransparentTitlebar() override;
   void DisableImmersiveFullscreen() override;
   void UpdateToolbarVisibility(

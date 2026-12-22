@@ -126,7 +126,7 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
   }
   enabled_ = enabled;
   if (enabled) {
-    EnableTabOverlay();
+    EnableTabOverlay(/*show_widget=*/true);
     top_container_observation_.Observe(browser_view_->top_container());
     overlay_widget_observation_.Observe(browser_view_->overlay_widget());
 
@@ -217,14 +217,24 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
   }
 }
 
-void ImmersiveModeControllerMac::EnableTabOverlay() {
+bool ImmersiveModeControllerMac::EnableTabOverlay(bool show_widget) {
   // Vertical tab strip should stay visible and will not be reparented to the
   // tab overlay.
-  if (!separate_tab_strip_ || browser_view_->ShouldDrawVerticalTabStrip()) {
-    return;
+  if (!separate_tab_strip_ || browser_view_->ShouldDrawVerticalTabStrip() ||
+      !browser_view_->ShouldDrawTabStrip()) {
+    return false;
   }
 
   views::View* tab_strip = browser_view_->tab_strip_view();
+  // While vertical tabs were active (or before initial layout), the horizontal
+  // tab strip can be hidden with empty bounds and BrowserView only schedules an
+  // async layout after OnTabStripStateChanged(). Restore visibility and
+  // preferred height before sizing and reparenting it into `tab_overlay_view`.
+  tab_strip->SetVisible(true);
+  if (tab_strip->height() == 0) {
+    tab_strip->SetSize(gfx::Size(browser_view_->top_container()->size().width(),
+                                 tab_strip->GetPreferredSize().height()));
+  }
   tab_widget_height_ = tab_strip->height();
   tab_widget_height_ += static_cast<BrowserFrameViewMac*>(
                             browser_view_->browser_widget()->GetFrameView())
@@ -232,7 +242,9 @@ void ImmersiveModeControllerMac::EnableTabOverlay() {
 
   browser_view_->tab_overlay_widget()->SetSize(gfx::Size(
       browser_view_->top_container()->size().width(), tab_widget_height_));
-  browser_view_->tab_overlay_widget()->Show();
+  if (show_widget) {
+    browser_view_->tab_overlay_widget()->Show();
+  }
 
   // Move the tab strip to the `tab_overlay_widget`, the host of the
   // `tab_overlay_view`.
@@ -256,6 +268,7 @@ void ImmersiveModeControllerMac::EnableTabOverlay() {
   browser_view_->tab_overlay_widget()->SetFocusTraversableParent(this);
   browser_view_->tab_overlay_widget()->SetFocusTraversableParentView(
       browser_view_->tab_overlay_view());
+  return true;
 }
 
 void ImmersiveModeControllerMac::DisableTabOverlay() {
@@ -280,6 +293,58 @@ void ImmersiveModeControllerMac::DisableTabOverlay() {
   // previous horizontal-tab fullscreen session.
   tab_native_widget_id_ = 0;
   tab_widget_height_ = 0;
+}
+
+void ImmersiveModeControllerMac::OnTabStripStateChanged() {
+  if (!enabled_ || !separate_tab_strip_) {
+    return;
+  }
+
+  if (browser_view_->ShouldDrawVerticalTabStrip()) {
+    MoveChildren(browser_view_->overlay_widget(), browser_view_->GetWidget(),
+                 /*tab_overlay_bubbles_only=*/true);
+    // Also move any remaining direct children of `tab_overlay_widget` (e.g.
+    // non-closing bubbles whose anchor view was destroyed by ResetTabStrip()
+    // before OnTabStripStateChanged() ran) so Hide() does not leave them hidden
+    // and attached to resurface on a later V->H switch.
+    views::Widget* tab_overlay_widget = browser_view_->tab_overlay_widget();
+    if (tab_overlay_widget && tab_overlay_widget->GetNativeView() &&
+        browser_view_->GetWidget()->GetNativeView()) {
+      for (views::Widget* widget : views::Widget::GetAllChildWidgets(
+               tab_overlay_widget->GetNativeView())) {
+        if (widget != tab_overlay_widget &&
+            widget->parent() == tab_overlay_widget && !widget->IsClosed()) {
+          views::Widget::ReparentNativeView(
+              widget->GetNativeView(),
+              browser_view_->GetWidget()->GetNativeView());
+        }
+      }
+    }
+    DisableTabOverlay();
+    browser_view_->ReparentTabStripToBrowserView();
+    if (remote_cocoa::mojom::NativeWidgetNSWindow* window = GetNSWindowMojo()) {
+      window->UpdateImmersiveFullscreenTabWidget(0);
+    }
+  } else {
+    if (EnableTabOverlay(/*show_widget=*/false)) {
+      if (remote_cocoa::mojom::NativeWidgetNSWindow* window =
+              GetNSWindowMojo()) {
+        window->UpdateImmersiveFullscreenTabWidget(tab_native_widget_id_);
+      }
+      browser_view_->tab_overlay_widget()->Show();
+      if (!fullscreen_utils::IsInContentFullscreen(browser_view_->browser())) {
+        MoveChildren(browser_view_->GetWidget(),
+                     browser_view_->overlay_widget(),
+                     /*tab_overlay_bubbles_only=*/true);
+      }
+    }
+  }
+
+  OnViewBoundsChanged(browser_view_->top_container());
+  if (views::FocusManager* focus_manager =
+          browser_view_->GetWidget()->GetFocusManager()) {
+    OnDidChangeFocus(nullptr, focus_manager->GetFocusedView());
+  }
 }
 
 // LINT.IfChange(MacTabStripInsets)
@@ -423,12 +488,9 @@ void ImmersiveModeControllerMac::OnViewBoundsChanged(
     return;
   }
   overlay_height_ = bounds.height();
-  // TODO(b/475222200): Currently tab strips are duplicated when switching to
-  // vertical tabs while in immersive leaves behind the horizontal tab, and
-  // OnViewBoundsChanged does not get called.
-  // tab_overlay_widget size should only be set if we aren't drawing the
-  // vertical tabstrip.
-  if (separate_tab_strip_ && !browser_view_->ShouldDrawVerticalTabStrip()) {
+  // tab_overlay_widget size should only be set while the tab overlay is active.
+  if (separate_tab_strip_ && tab_widget_height_ > 0 &&
+      !browser_view_->ShouldDrawVerticalTabStrip()) {
     gfx::Size new_size(bounds.width(), tab_widget_height_);
     browser_view_->tab_overlay_widget()->SetSize(new_size);
     browser_view_->tab_overlay_view()->SetSize(new_size);
@@ -453,7 +515,8 @@ void ImmersiveModeControllerMac::SetTabNativeWidgetID(uint64_t widget_id) {
 }
 
 void ImmersiveModeControllerMac::MoveChildren(views::Widget* from_widget,
-                                              views::Widget* to_widget) {
+                                              views::Widget* to_widget,
+                                              bool tab_overlay_bubbles_only) {
   CHECK(from_widget && to_widget);
 
   // If the browser window is closing the native view is removed. Don't attempt
@@ -465,7 +528,7 @@ void ImmersiveModeControllerMac::MoveChildren(views::Widget* from_widget,
   views::Widget::Widgets widgets =
       views::Widget::GetAllChildWidgets(from_widget->GetNativeView());
   for (views::Widget* widget : widgets) {
-    if (ShouldMoveChild(widget)) {
+    if (ShouldMoveChild(widget, tab_overlay_bubbles_only)) {
       views::Widget::ReparentNativeView(widget->GetNativeView(),
                                         to_widget->GetNativeView());
     }
@@ -486,13 +549,19 @@ bool ImmersiveModeControllerMac::HasVisibleBubbleInOverlay() const {
   return false;
 }
 
-bool ImmersiveModeControllerMac::ShouldMoveChild(views::Widget* child) {
+bool ImmersiveModeControllerMac::ShouldMoveChild(
+    views::Widget* child,
+    bool tab_overlay_bubbles_only) const {
   // Filter out widgets that should not be reparented.
   // The browser, overlay and tab overlay widgets all stay put.
   if (child == browser_view_->GetWidget() ||
       child == browser_view_->overlay_widget() ||
       child == browser_view_->tab_overlay_widget()) {
     return false;
+  }
+
+  if (tab_overlay_bubbles_only) {
+    return IsBubbleAnchoredToView(child, browser_view_->tab_overlay_view());
   }
 
   // The find bar should be reparented if it exists.

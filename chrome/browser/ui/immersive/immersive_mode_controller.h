@@ -147,6 +147,10 @@ class ImmersiveModeController {
   // This is currently only used on macOS.
   virtual void OnContentFullscreenChanged(bool is_content_fullscreen) = 0;
 
+  // Called when switching between horizontal and vertical tab strips while
+  // immersive fullscreen is active. Currently only used on macOS.
+  virtual void OnTabStripStateChanged();
+
   virtual void AddObserver(Observer* observer);
   virtual void RemoveObserver(Observer* observer);
 

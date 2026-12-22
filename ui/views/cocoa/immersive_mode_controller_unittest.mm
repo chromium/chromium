@@ -5,10 +5,12 @@
 #import <Cocoa/Cocoa.h>
 
 #include <memory>
+#include <optional>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/mac/mac_util.h"
+#include "base/test/bind.h"
 #include "components/remote_cocoa/app_shim/bridged_content_view.h"
 #include "components/remote_cocoa/app_shim/immersive_mode_controller_cocoa.h"
 #include "components/remote_cocoa/app_shim/native_widget_mac_nswindow.h"
@@ -20,6 +22,42 @@
 
 @interface NSTitlebarAccessoryViewController (Chrome)
 - (void)setRevealAmount:(double)input;
+@end
+
+// Records toolbar visibility at the moments NSToolbar and the trailing tab
+// titlebar accessory are attached to the browser window.
+@interface ToolbarObservingBrowserWindow : BrowserNativeWidgetWindow
+@property(nonatomic, readonly) std::optional<bool> toolbarVisibleOnAttach;
+@property(nonatomic, readonly) std::optional<bool>
+    toolbarVisibleOnTabAccessoryAdd;
+- (void)resetObservations;
+@end
+
+@implementation ToolbarObservingBrowserWindow
+
+@synthesize toolbarVisibleOnAttach = _toolbarVisibleOnAttach;
+@synthesize toolbarVisibleOnTabAccessoryAdd = _toolbarVisibleOnTabAccessoryAdd;
+
+- (void)resetObservations {
+  _toolbarVisibleOnAttach.reset();
+  _toolbarVisibleOnTabAccessoryAdd.reset();
+}
+
+- (void)setToolbar:(NSToolbar*)toolbar {
+  if (toolbar) {
+    _toolbarVisibleOnAttach = toolbar.visible;
+  }
+  [super setToolbar:toolbar];
+}
+
+- (void)addTitlebarAccessoryViewController:
+    (NSTitlebarAccessoryViewController*)childViewController {
+  if (childViewController.layoutAttribute == NSLayoutAttributeTrailing) {
+    _toolbarVisibleOnTabAccessoryAdd = self.toolbar.visible;
+  }
+  [super addTitlebarAccessoryViewController:childViewController];
+}
+
 @end
 
 namespace {
@@ -771,6 +809,107 @@ TEST_F(CocoaImmersiveModeControllerTest,
   EXPECT_EQ(controllers().count, 3u);
   EXPECT_TRUE(browser().toolbar.visible);
   EXPECT_TRUE(controller->IsToolbarRevealed());
+}
+
+// Verifies that adding the tab titlebar accessory in unlocked autohide mode
+// (both directly mid-fullscreen and when exiting content fullscreen after a
+// mid-fullscreen attach) sees a visible NSToolbar before TitlebarHide()
+// transitions `toolbar.visible` to NO so AppKit collapses the accessory
+// instead of leaving it visible without the toolbar.
+TEST_F(CocoaImmersiveModeControllerTest,
+       AttachTabWindowInAutohideTransitionsToolbarVisibleToHidden) {
+  ToolbarObservingBrowserWindow* local_browser =
+      [[ToolbarObservingBrowserWindow alloc]
+          initWithContentRect:ui::kWindowSizeDeterminedLater
+                    styleMask:NSWindowStyleMaskTitled |
+                              NSWindowStyleMaskClosable |
+                              NSWindowStyleMaskMiniaturizable |
+                              NSWindowStyleMaskResizable
+                      backing:NSBackingStoreBuffered
+                        defer:NO];
+  SetupWindow(local_browser, kBrowserWidth, kBrowserHeight);
+  [local_browser orderBack:nil];
+  NativeWidgetMacOverlayNSWindow* local_overlay =
+      CreateNativeWidgetMacOverlayNSWindow(kOverlayViewWidth,
+                                           kOverlayViewHeight);
+  [local_browser addChildWindow:local_overlay ordered:NSWindowAbove];
+  NativeWidgetMacOverlayNSWindow* local_tab_overlay =
+      CreateNativeWidgetMacOverlayNSWindow(kTabOverlayViewWidth,
+                                           kTabOverlayViewHeight);
+  base::ScopedClosureRunner close_windows(base::BindLambdaForTesting([&]() {
+    [local_tab_overlay close];
+    [local_overlay close];
+    [local_browser close];
+  }));
+  auto controller = std::make_unique<ImmersiveModeControllerCocoa>(
+      local_browser, local_overlay);
+  controller->Init();
+  controller->FullscreenTransitionCompleted();
+  controller->OnTopViewBoundsChanged(
+      gfx::Rect(kOverlayViewWidth, kOverlayViewHeight));
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAutohide);
+  ASSERT_EQ(local_browser.toolbar, nil);
+  ASSERT_FALSE(local_browser.toolbarVisibleOnAttach.has_value());
+  ASSERT_FALSE(local_browser.toolbarVisibleOnTabAccessoryAdd.has_value());
+
+  controller->SetTabWindow(local_tab_overlay);
+
+  EXPECT_EQ(local_browser.toolbarVisibleOnAttach, false);
+  EXPECT_EQ(local_browser.toolbarVisibleOnTabAccessoryAdd, true);
+  EXPECT_NE(local_browser.toolbar, nil);
+  EXPECT_FALSE(local_browser.toolbar.visible);
+  EXPECT_EQ(local_browser.titlebarAccessoryViewControllers.count, 3u);
+  EXPECT_TRUE(local_browser.styleMask & NSWindowStyleMaskFullSizeContentView);
+
+  controller->SetTabWindow(nil);
+  [local_browser resetObservations];
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kNone);
+  controller->SetTabWindow(local_tab_overlay);
+  EXPECT_EQ(local_browser.toolbarVisibleOnAttach, false);
+  EXPECT_FALSE(local_browser.toolbarVisibleOnTabAccessoryAdd.has_value());
+  EXPECT_EQ(local_browser.titlebarAccessoryViewControllers.count, 2u);
+  EXPECT_FALSE(local_browser.toolbar.visible);
+
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAutohide);
+
+  EXPECT_EQ(local_browser.toolbarVisibleOnTabAccessoryAdd, true);
+  EXPECT_EQ(local_browser.titlebarAccessoryViewControllers.count, 3u);
+  EXPECT_FALSE(local_browser.toolbar.visible);
+  EXPECT_TRUE(local_browser.styleMask & NSWindowStyleMaskFullSizeContentView);
+}
+
+// Verifies that attaching `tab_overlay()` in autohide mode moves
+// `tab_overlay()` offscreen even when its anchor view has an empty frame (e.g.,
+// right after BridgedContentView::viewDidMoveToWindow zeroes its frame before
+// AutoLayout).
+TEST_F(CocoaImmersiveModeControllerTest,
+       TabWindowMovedOffscreenInAutohideWhenAnchorFrameEmpty) {
+  [overlay() removeChildWindow:tab_overlay()];
+  auto controller =
+      std::make_unique<ImmersiveModeControllerCocoa>(browser(), overlay());
+  controller->Init();
+  controller->FullscreenTransitionCompleted();
+  controller->OnTopViewBoundsChanged(
+      gfx::Rect(kOverlayViewWidth, kOverlayViewHeight));
+  controller->UpdateToolbarVisibility(mojom::ToolbarVisibilityStyle::kAutohide);
+  NSTitlebarAccessoryViewController* titlebar =
+      controller->immersive_mode_titlebar_view_controller_for_testing();
+  NSView* original_tab_content_view = tab_overlay().contentView;
+  controller->SetTabWindow(tab_overlay());
+  // Non-fullscreen test windows keep `revealAmount` at 1.0 by default; set it
+  // to 0 to simulate an autohidden fullscreen titlebar.
+  [titlebar setRevealAmount:0];
+  ASSERT_FALSE(controller->IsToolbarRevealed());
+  [tab_overlay() setFrameOrigin:NSZeroPoint];
+  ASSERT_TRUE(NSIntersectsRect(tab_overlay().frame, browser().frame));
+  [original_tab_content_view setFrameSize:NSZeroSize];
+
+  controller->Reanchor();
+
+  EXPECT_FALSE(controller->IsToolbarRevealed());
+  EXPECT_FALSE(browser().toolbar.visible);
+  EXPECT_GE(NSMinY(tab_overlay().frame), NSMaxY(browser().frame));
+  EXPECT_FALSE(NSIntersectsRect(tab_overlay().frame, browser().frame));
 }
 
 TEST_F(CocoaImmersiveModeControllerTest,

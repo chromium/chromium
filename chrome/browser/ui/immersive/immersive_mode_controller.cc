@@ -36,6 +36,8 @@ bool ImmersiveModeController::ShouldMoveTopContainerToOverlayView() const {
   return true;
 }
 
+void ImmersiveModeController::OnTabStripStateChanged() {}
+
 void ImmersiveModeController::RemoveObserver(Observer* observer) {
   observers_.RemoveObserver(observer);
 }

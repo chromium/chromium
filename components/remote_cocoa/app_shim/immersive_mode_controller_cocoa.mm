@@ -493,8 +493,9 @@ void ImmersiveModeControllerCocoa::UpdateToolbarVisibility(
     tab_controller_->OrderTabWindowZOrderOnTop();
 
     // Reanchor after styleMask, forceVisibilityRefresh, and z-order updates
-    // settle (and when `old_style == style` skips `setVisibility:`).
-    tab_controller_->Reanchor();
+    // settle (and when `old_style == style` or locked kAutohide skips
+    // `setVisibility:`).
+    Reanchor();
   }
 }
 
@@ -853,14 +854,19 @@ void ImmersiveModeControllerCocoa::LayoutWindowWithAnchorView(
   NSPoint point_on_screen =
       [anchor_view.window convertPointToScreen:point_in_window];
 
-  // If the anchor view is clipped move the window off screen. A clipped
-  // anchor view indicates the titlebar is hidden or is in transition AND the
-  // browser content view takes up the whole window
-  // ("Always Show Toolbar in Full Screen" is disabled). When we are in this
-  // state we don't want the window on screen, otherwise it may mask input to
-  // the browser view. In all other cases will not enter this branch and the
-  // window will be placed at the same coordinates as the anchor view.
-  if (anchor_view.visibleRect.size.height != anchor_view.frame.size.height) {
+  // If the anchor view is detached, clipped, or the toolbar is not revealed,
+  // move the window off screen. A clipped anchor view or unrevealed toolbar
+  // indicates the titlebar is hidden or in transition AND the browser content
+  // view takes up the whole window ("Always Show Toolbar in Full Screen" is
+  // disabled); checking `!IsToolbarRevealed()` also handles newly attached
+  // `BridgedContentView`s whose frame is zeroed by `viewDidMoveToWindow` before
+  // AutoLayout runs (where `visibleRect.size.height == frame.size.height ==
+  // 0`). When we are in this state we don't want the window on screen,
+  // otherwise it may mask input to the browser view. In all other cases we will
+  // not enter this branch and the window will be placed at the same coordinates
+  // as the anchor view.
+  if (!anchor_view.window || !IsToolbarRevealed() ||
+      anchor_view.visibleRect.size.height != anchor_view.frame.size.height) {
     point_on_screen.y = GetOffscreenYOrigin();
   }
 

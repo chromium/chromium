@@ -320,6 +320,13 @@ interface NativeWidgetNSWindow {
   EnableImmersiveFullscreen(
       uint64 fullscreen_overlay_widget_id, uint64 tab_widget_id);
 
+  // Updates the tab hosting widget while immersive fullscreen is active.
+  // Pass a valid tab overlay widget ID to attach it (e.g. when switching to
+  // horizontal tabs), or 0 to detach the current tab widget (e.g. when
+  // switching to vertical tabs). Non-zero IDs that do not correspond to an
+  // existing widget are ignored.
+  UpdateImmersiveFullscreenTabWidget(uint64 tab_widget_id);
+
   // Enables immersive fullscreen without overlay widgets: top chrome stays in
   // this window, and the AppKit-owned NSToolbarFullScreenWindow that hosts the
   // window controls (traffic lights) is made transparent so that top chrome

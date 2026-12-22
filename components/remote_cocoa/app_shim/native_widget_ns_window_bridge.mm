@@ -1247,6 +1247,33 @@ void NativeWidgetNSWindowBridge::EnableImmersiveFullscreen(
   }
 }
 
+void NativeWidgetNSWindowBridge::UpdateImmersiveFullscreenTabWidget(
+    uint64_t tab_widget_id) {
+  if (!immersive_mode_controller_) {
+    return;
+  }
+  if (tab_widget_id == 0) {
+    immersive_mode_controller_->SetTabWindow(nil);
+    return;
+  }
+  NativeWidgetNSWindowBridge* tab_widget_bridge = GetFromId(tab_widget_id);
+  if (!tab_widget_bridge) {
+    // When the OS tells us a window is closing it is removed from the id map.
+    // Since nothing is stopping the browser process from still trying to use
+    // that id until the browser process has been informed that the window is
+    // gone, it is possible to be passed a no-longer-valid id here.
+    return;
+  }
+  NativeWidgetMacOverlayNSWindow* tab_window =
+      base::apple::ObjCCastStrict<NativeWidgetMacOverlayNSWindow>(
+          tab_widget_bridge->ns_window());
+  if (!tab_window) {
+    return;
+  }
+  CHECK(tab_window != immersive_mode_controller_->overlay_window());
+  immersive_mode_controller_->SetTabWindow(tab_window);
+}
+
 void NativeWidgetNSWindowBridge::
     EnableImmersiveFullscreenWithTransparentTitlebar() {
   CHECK(!immersive_mode_controller_);

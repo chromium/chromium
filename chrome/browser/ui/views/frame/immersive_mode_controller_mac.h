@@ -89,6 +89,7 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
   int GetMinimumContentOffset() const override;
   int GetExtraInfobarOffset() const override;
   void OnContentFullscreenChanged(bool is_content_fullscreen) override;
+  void OnTabStripStateChanged() override;
 
   // Set the widget id of the tab hosting widget. Set before calling SetEnabled.
   void SetTabNativeWidgetID(uint64_t widget_id);
@@ -116,10 +117,12 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
  private:
   friend class RevealedLock;
 
-  // Configures and shows `tab_overlay_widget` and reparents the horizontal tab
-  // strip into `tab_overlay_view`. No-ops when `separate_tab_strip_` is false
-  // or vertical tabs are active.
-  void EnableTabOverlay();
+  // Configures `tab_overlay_widget` (calling Show() before reparenting when
+  // `show_widget` is true) and reparents the horizontal tab strip into
+  // `tab_overlay_view`. Returns true if the tab overlay was enabled, or false
+  // when `separate_tab_strip_` is false, vertical tabs are active, or no tab
+  // strip should be drawn.
+  bool EnableTabOverlay(bool show_widget);
 
   // Hides `tab_overlay_widget`, clears borders on `tab_overlay_view` children,
   // clears its focus traversable parent when its root view is still alive, and
@@ -128,12 +131,18 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
 
   void LockDestroyed();
 
-  // Move children from `from_widget` to `to_widget`. Certain child widgets will
-  // be held back from the move, see `ShouldMoveChild` for details.
-  void MoveChildren(views::Widget* from_widget, views::Widget* to_widget);
+  // Moves children from `from_widget` to `to_widget`. Certain child widgets
+  // will be held back from the move; see `ShouldMoveChild` for details. When
+  // `tab_overlay_bubbles_only` is true, only bubbles anchored to
+  // `tab_overlay_view` are moved (used when toggling between horizontal and
+  // vertical tabs mid-fullscreen without disturbing other overlay children).
+  void MoveChildren(views::Widget* from_widget,
+                    views::Widget* to_widget,
+                    bool tab_overlay_bubbles_only = false);
 
   // Returns true if the child should be moved.
-  bool ShouldMoveChild(views::Widget* child);
+  bool ShouldMoveChild(views::Widget* child,
+                       bool tab_overlay_bubbles_only) const;
 
   // Returns true if there is a bubble anchored to the top container in the
   // overlay widget.

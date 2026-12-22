@@ -189,6 +189,13 @@ void BrowserFrameViewMac::OnFullscreenStateChanged() {
 }
 
 void BrowserFrameViewMac::OnTabStripStateChanged() {
+  ImmersiveModeController* immersive_mode_controller =
+      ImmersiveModeController::From(GetBrowserView()->browser());
+  if (immersive_mode_controller && immersive_mode_controller->IsEnabled()) {
+    immersive_mode_controller->OnTabStripStateChanged();
+    return;
+  }
+
   NSWindow* const window = GetWidget()->GetNativeWindow().GetNativeNSWindow();
   if (!window) {
     return;

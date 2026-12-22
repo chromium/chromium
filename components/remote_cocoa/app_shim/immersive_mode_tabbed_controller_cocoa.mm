@@ -209,8 +209,8 @@ void ImmersiveModeTabbedControllerCocoa::ConfigureToolbar() {
   if (controller_->last_used_style().has_value()) {
     // Start hidden when attaching mid-fullscreen so UpdateToolbarVisibility()
     // applies the active visibility style cleanly without flashing the titlebar
-    // in content fullscreen or autohide mode, and ensures TitlebarReveal() runs
-    // its z-order adjustment.
+    // in content fullscreen, and ensures TitlebarReveal() runs its z-order
+    // adjustment.
     toolbar.visible = NO;
   }
   browser_window.toolbar = toolbar;
@@ -221,12 +221,10 @@ void ImmersiveModeTabbedControllerCocoa::ConfigureToolbar() {
   // their height will be affected by this style.
   browser_window.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
 
-  // Apply the active toolbar visibility style to the newly attached tab
-  // titlebar without perturbing the base overlay controller's state.
+  // Apply the active toolbar visibility style (including refreshing the base
+  // controller's autohide/thin-controller state) when attaching mid-fullscreen.
   if (controller_->last_used_style().has_value()) {
-    UpdateToolbarVisibility(*controller_->last_used_style());
-    OrderTabWindowZOrderOnTop();
-    controller_->Reanchor();
+    controller_->ForceToolbarVisibilityUpdate();
   }
 }
 
@@ -242,7 +240,17 @@ void ImmersiveModeTabbedControllerCocoa::UpdateToolbarVisibility(
       AddController();
       TitlebarReveal();
       break;
-    case mojom::ToolbarVisibilityStyle::kAutohide:
+    case mojom::ToolbarVisibilityStyle::kAutohide: {
+      NSWindow* browser_window = controller_->browser_window();
+      const bool needs_add = ![browser_window.titlebarAccessoryViewControllers
+          containsObject:tab_titlebar_view_controller_];
+      if (needs_add && controller_->reveal_lock_count() == 0 &&
+          browser_window.toolbar && !browser_window.toolbar.visible) {
+        // Ensure TitlebarHide() below transitions `toolbar.visible` from YES
+        // to NO after AddController() so AppKit collapses the newly-added tab
+        // titlebar accessory instead of leaving it visible without the toolbar.
+        browser_window.toolbar.visible = YES;
+      }
       AddController();
       // An outstanding reveal lock keeps top chrome on screen. The titlebar is
       // hidden later, once the last lock is released and RevealUnlocked() runs.
@@ -252,6 +260,7 @@ void ImmersiveModeTabbedControllerCocoa::UpdateToolbarVisibility(
         TitlebarHide();
       }
       break;
+    }
     case mojom::ToolbarVisibilityStyle::kNone:
       RemoveController();
       TitlebarHide();

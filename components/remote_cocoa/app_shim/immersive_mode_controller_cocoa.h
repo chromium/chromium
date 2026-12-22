@@ -127,8 +127,8 @@ class REMOTE_COCOA_APP_SHIM_EXPORT ImmersiveModeControllerCocoa
   // reveal lock here.
   void OnChildWindowKeyChanged(NSWindow* child);
 
-  // Establish reveal locks for any existing observable child windows of
-  // `window` and start observing future child window changes.
+  // Establishes reveal locks for any existing observable child windows of
+  // `window` and starts observing future child window changes.
   void ObserveChildWindows(NSWindow* window);
 
   // Stop observing child windows of `window`.
