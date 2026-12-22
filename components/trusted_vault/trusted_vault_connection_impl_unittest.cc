@@ -1216,7 +1216,7 @@ TEST_P(TrustedVaultConnectionImplTest,
     testing::Mock::VerifyAndClearExpectations(&callback);
   }
 
-  // Empty SecurityDomain proto (missing sync_details).
+  // Empty SecurityDomain proto (missing security_domain_details).
   {
     PendingGetSecurityDomainCall get_call;
     ExpectGetSecurityDomain(&get_call);
@@ -1232,6 +1232,115 @@ TEST_P(TrustedVaultConnectionImplTest,
                                     TrustedVaultRecoverabilityStatus::kError}));
     std::move(get_call.callback).Run(trusted_vault_pb::SecurityDomain());
   }
+}
+
+TEST_P(TrustedVaultConnectionImplTest,
+       ShouldParseDomainStatusWhenDownloadingState) {
+  using SecurityDomainDetails = trusted_vault_pb::SecurityDomainDetails;
+
+  struct TestCase {
+    SecurityDomainDetails::DomainStatus proto_status;
+    TrustedVaultEnrollmentStatus expected_enrollment_status;
+  };
+  static constexpr TestCase kTestCases[] = {
+      {SecurityDomainDetails::DOMAIN_STATUS_EMPTY,
+       TrustedVaultEnrollmentStatus::kNotEnrolled},
+      {SecurityDomainDetails::DOMAIN_STATUS_PREENROLLED,
+       TrustedVaultEnrollmentStatus::kNotEnrolled},
+      {SecurityDomainDetails::DOMAIN_STATUS_DEGRADED_RECOVERABILITY,
+       TrustedVaultEnrollmentStatus::kEnrolled},
+      {SecurityDomainDetails::DOMAIN_STATUS_FULL_RECOVERABILITY,
+       TrustedVaultEnrollmentStatus::kEnrolled},
+      {SecurityDomainDetails::DOMAIN_STATUS_IRRETRIEVABLE,
+       TrustedVaultEnrollmentStatus::kEnrolled},
+      {SecurityDomainDetails::DOMAIN_STATUS_UNKNOWN,
+       TrustedVaultEnrollmentStatus::kError},
+      {static_cast<SecurityDomainDetails::DomainStatus>(99),
+       TrustedVaultEnrollmentStatus::kError},
+  };
+
+  for (const TestCase& test_case : kTestCases) {
+    SCOPED_TRACE(test_case.proto_status);
+    PendingGetSecurityDomainCall get_call;
+    ExpectGetSecurityDomain(&get_call);
+
+    base::MockCallback<
+        TrustedVaultConnection::DownloadSecurityDomainStateCallback>
+        callback;
+    std::unique_ptr<TrustedVaultConnection::Request> request =
+        connection()->DownloadSecurityDomainState(
+            /*account_info=*/CoreAccountInfo(), security_domain(),
+            callback.Get());
+    ASSERT_THAT(request, NotNull());
+
+    trusted_vault_pb::SecurityDomain response_pb;
+    response_pb.set_name(GetSecurityDomainPath(security_domain()));
+    response_pb.mutable_security_domain_details()->set_domain_status(
+        test_case.proto_status);
+
+    EXPECT_CALL(callback,
+                Run(SecurityDomainState{
+                    .enrollment_status = test_case.expected_enrollment_status,
+                    .recoverability_status =
+                        TrustedVaultRecoverabilityStatus::kError}));
+    std::move(get_call.callback).Run(std::move(response_pb));
+  }
+}
+
+TEST_P(TrustedVaultConnectionImplTest,
+       ShouldParseSyncRecoverabilityIndependentlyOfDomainStatus) {
+  PendingGetSecurityDomainCall get_call;
+  ExpectGetSecurityDomain(&get_call);
+
+  base::MockCallback<
+      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
+      callback;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->DownloadSecurityDomainState(
+          /*account_info=*/CoreAccountInfo(), security_domain(),
+          callback.Get());
+  ASSERT_THAT(request, NotNull());
+
+  // SDS can return DOMAIN_STATUS_IRRETRIEVABLE alongside
+  // sync_details.degraded_recoverability=true (e.g. out-of-sync Gaia password
+  // with no other usable retrieval factor).
+  trusted_vault_pb::SecurityDomain response_pb;
+  response_pb.set_name(GetSecurityDomainPath(security_domain()));
+  response_pb.mutable_security_domain_details()->set_domain_status(
+      trusted_vault_pb::SecurityDomainDetails::DOMAIN_STATUS_IRRETRIEVABLE);
+  response_pb.mutable_security_domain_details()
+      ->mutable_sync_details()
+      ->set_degraded_recoverability(true);
+
+  EXPECT_CALL(callback,
+              Run(SecurityDomainState{
+                  .enrollment_status = TrustedVaultEnrollmentStatus::kEnrolled,
+                  .recoverability_status =
+                      TrustedVaultRecoverabilityStatus::kDegraded}));
+  std::move(get_call.callback).Run(std::move(response_pb));
+}
+
+TEST_P(TrustedVaultConnectionImplTest,
+       ShouldTreatNotFoundAsNotEnrolledWhenDownloadingState) {
+  PendingGetSecurityDomainCall get_call;
+  ExpectGetSecurityDomain(&get_call);
+
+  base::MockCallback<
+      TrustedVaultConnection::DownloadSecurityDomainStateCallback>
+      callback;
+  std::unique_ptr<TrustedVaultConnection::Request> request =
+      connection()->DownloadSecurityDomainState(
+          /*account_info=*/CoreAccountInfo(), security_domain(),
+          callback.Get());
+  ASSERT_THAT(request, NotNull());
+
+  EXPECT_CALL(
+      callback,
+      Run(SecurityDomainState{
+          .enrollment_status = TrustedVaultEnrollmentStatus::kNotEnrolled,
+          .recoverability_status = TrustedVaultRecoverabilityStatus::kError}));
+  std::move(get_call.callback)
+      .Run(base::unexpected(TrustedVaultRequest::HttpStatus::kNotFound));
 }
 
 MATCHER_P(HasRecoveryState,

@@ -15,6 +15,7 @@
 #include "base/base64url.h"
 #include "base/containers/span.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_split.h"
@@ -908,6 +909,14 @@ TEST_F(FakeSecurityDomainsServerTest,
 
 TEST_F(FakeSecurityDomainsServerTest,
        TracksDomainStatusTransitionsForDegradedRecoverability) {
+  // Non-existent domain returns HTTP 404.
+  EXPECT_EQ(SendRequest(GetFullGetSecurityDomainURLForTesting(
+                            server_url_, SecurityDomainId::kChromeSync),
+                        net::test_server::METHOD_GET)
+                .status,
+            net::HTTP_NOT_FOUND);
+
+  // Registering a callback initializes an empty `DomainState` entry.
   std::optional<FakeSecurityDomainsServer::DomainStatus> observed_status;
   server_.SetIsRecoverabilityDegradedCallback(
       SecurityDomainId::kChromeSync,
@@ -919,7 +928,7 @@ TEST_F(FakeSecurityDomainsServerTest,
             return status == FakeSecurityDomainsServer::DomainStatus::kEnrolled;
           }));
 
-  auto fetch_degraded = [&]() {
+  auto fetch_details = [&]() {
     const ExtractedResponse response =
         SendRequest(GetFullGetSecurityDomainURLForTesting(
                         server_url_, SecurityDomainId::kChromeSync),
@@ -927,13 +936,16 @@ TEST_F(FakeSecurityDomainsServerTest,
     EXPECT_EQ(response.status, net::HTTP_OK);
     trusted_vault_pb::SecurityDomain domain_pb;
     EXPECT_TRUE(domain_pb.ParseFromString(response.content));
-    return domain_pb.security_domain_details()
-        .sync_details()
-        .degraded_recoverability();
+    return domain_pb.security_domain_details();
   };
 
-  EXPECT_FALSE(fetch_degraded());
-  EXPECT_EQ(observed_status, FakeSecurityDomainsServer::DomainStatus::kEmpty);
+  {
+    const trusted_vault_pb::SecurityDomainDetails details = fetch_details();
+    EXPECT_FALSE(details.sync_details().degraded_recoverability());
+    EXPECT_EQ(details.domain_status(),
+              trusted_vault_pb::SecurityDomainDetails::DOMAIN_STATUS_EMPTY);
+    EXPECT_EQ(observed_status, FakeSecurityDomainsServer::DomainStatus::kEmpty);
+  }
 
   std::unique_ptr<SecureBoxKeyPair> device = SecureBoxKeyPair::GenerateRandom();
   ASSERT_EQ(
@@ -946,15 +958,36 @@ TEST_F(FakeSecurityDomainsServerTest,
                                                  kUnknownConstantKeyVersion)}}))
           .status,
       net::HTTP_OK);
-  EXPECT_FALSE(fetch_degraded());
-  EXPECT_EQ(observed_status,
-            FakeSecurityDomainsServer::DomainStatus::kPreEnrolled);
+  {
+    const trusted_vault_pb::SecurityDomainDetails details = fetch_details();
+    EXPECT_FALSE(details.sync_details().degraded_recoverability());
+    EXPECT_EQ(
+        details.domain_status(),
+        trusted_vault_pb::SecurityDomainDetails::DOMAIN_STATUS_PREENROLLED);
+    EXPECT_EQ(observed_status,
+              FakeSecurityDomainsServer::DomainStatus::kPreEnrolled);
+  }
 
   server_.RotateTrustedVaultKey(SecurityDomainId::kChromeSync,
                                 GetConstantTrustedVaultKey());
-  EXPECT_TRUE(fetch_degraded());
-  EXPECT_EQ(observed_status,
-            FakeSecurityDomainsServer::DomainStatus::kEnrolled);
+  {
+    const trusted_vault_pb::SecurityDomainDetails details = fetch_details();
+    EXPECT_TRUE(details.sync_details().degraded_recoverability());
+    EXPECT_EQ(details.domain_status(),
+              trusted_vault_pb::SecurityDomainDetails::
+                  DOMAIN_STATUS_DEGRADED_RECOVERABILITY);
+    EXPECT_EQ(observed_status,
+              FakeSecurityDomainsServer::DomainStatus::kEnrolled);
+  }
+
+  server_.SetIsRecoverabilityDegradedCallback(SecurityDomainId::kChromeSync,
+                                              base::NullCallback());
+  {
+    const trusted_vault_pb::SecurityDomainDetails details = fetch_details();
+    EXPECT_FALSE(details.sync_details().degraded_recoverability());
+    EXPECT_EQ(details.domain_status(), trusted_vault_pb::SecurityDomainDetails::
+                                           DOMAIN_STATUS_FULL_RECOVERABILITY);
+  }
 }
 
 TEST_F(FakeSecurityDomainsServerTest,

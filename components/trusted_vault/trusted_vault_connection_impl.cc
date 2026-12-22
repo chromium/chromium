@@ -337,21 +337,50 @@ void ProcessDownloadSecurityDomainStateResponse(
     TrustedVaultConnection::DownloadSecurityDomainStateCallback callback,
     base::expected<trusted_vault_pb::SecurityDomain,
                    TrustedVaultRequest::HttpStatus> security_domain) {
-  // TODO(crbug.com/40178774): consider special handling when security domain
-  // doesn't exist.
+  // TODO(crbug.com/40178774): consider special handling for recoverability when
+  // security domain doesn't exist.
   SecurityDomainState state;
-  if (!security_domain.has_value() ||
-      !security_domain->security_domain_details().has_sync_details()) {
+  if (!security_domain.has_value()) {
+    if (security_domain.error() == TrustedVaultRequest::HttpStatus::kNotFound) {
+      // A non-existent security domain has not been enrolled.
+      state.enrollment_status = TrustedVaultEnrollmentStatus::kNotEnrolled;
+    }
     std::move(callback).Run(state);
     return;
   }
-  // TODO(b/597707930): Populate `state.enrollment_status`.
-  state.recoverability_status =
-      security_domain->security_domain_details()
-              .sync_details()
-              .degraded_recoverability()
-          ? TrustedVaultRecoverabilityStatus::kDegraded
-          : TrustedVaultRecoverabilityStatus::kNotDegraded;
+  if (!security_domain->has_security_domain_details()) {
+    std::move(callback).Run(state);
+    return;
+  }
+
+  const trusted_vault_pb::SecurityDomainDetails& domain_details =
+      security_domain->security_domain_details();
+  switch (domain_details.domain_status()) {
+    case trusted_vault_pb::SecurityDomainDetails::DOMAIN_STATUS_EMPTY:
+    case trusted_vault_pb::SecurityDomainDetails::DOMAIN_STATUS_PREENROLLED:
+      state.enrollment_status = TrustedVaultEnrollmentStatus::kNotEnrolled;
+      break;
+    case trusted_vault_pb::SecurityDomainDetails::
+        DOMAIN_STATUS_DEGRADED_RECOVERABILITY:
+    case trusted_vault_pb::SecurityDomainDetails::
+        DOMAIN_STATUS_FULL_RECOVERABILITY:
+    case trusted_vault_pb::SecurityDomainDetails::DOMAIN_STATUS_IRRETRIEVABLE:
+      state.enrollment_status = TrustedVaultEnrollmentStatus::kEnrolled;
+      break;
+    case trusted_vault_pb::SecurityDomainDetails::DOMAIN_STATUS_UNKNOWN:
+    default:
+      // Treat `DOMAIN_STATUS_UNKNOWN` and unrecognized future proto3 enum
+      // values as errors rather than guessing enrollment state.
+      state.enrollment_status = TrustedVaultEnrollmentStatus::kError;
+      break;
+  }
+
+  if (domain_details.has_sync_details()) {
+    state.recoverability_status =
+        domain_details.sync_details().degraded_recoverability()
+            ? TrustedVaultRecoverabilityStatus::kDegraded
+            : TrustedVaultRecoverabilityStatus::kNotDegraded;
+  }
   std::move(callback).Run(state);
 }
 

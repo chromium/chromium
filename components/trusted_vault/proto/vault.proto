@@ -29,7 +29,17 @@ message SecurityDomainDetails {
     bool degraded_recoverability = 1;
   }
 
+  enum DomainStatus {
+    DOMAIN_STATUS_UNKNOWN = 0;
+    DOMAIN_STATUS_EMPTY = 1;
+    DOMAIN_STATUS_PREENROLLED = 2;
+    DOMAIN_STATUS_DEGRADED_RECOVERABILITY = 3;
+    DOMAIN_STATUS_FULL_RECOVERABILITY = 4;
+    DOMAIN_STATUS_IRRETRIEVABLE = 5;
+  }
+
   SyncDetails sync_details = 1;
+  DomainStatus domain_status = 3;
 }
 
 message SecurityDomain {

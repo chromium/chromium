@@ -215,6 +215,8 @@ class FakeSecurityDomainsServer {
 
   std::vector<Member> GetMembersLocked(SecurityDomainId security_domain) const
       EXCLUSIVE_LOCKS_REQUIRED(lock_);
+  bool IsRecoverabilityDegradedLocked(SecurityDomainId security_domain) const
+      EXCLUSIVE_LOCKS_REQUIRED(lock_);
 
   std::unique_ptr<net::test_server::HttpResponse> RouteRequest(
       const GURL& request_url,
