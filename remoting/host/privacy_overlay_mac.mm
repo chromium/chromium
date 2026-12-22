@@ -115,6 +115,13 @@ constexpr base::TimeDelta kAutoHideTimeout = base::Seconds(10);
 // remote pass-throughs).
 constexpr base::TimeDelta kClickTargetingRestoreDelay = base::Milliseconds(500);
 
+// Quiet period a snapped-back Disconnect button must remain at its expected
+// origin before resetting consecutive reposition attempts, ensuring
+// out-of-process window managers reacting asynchronously over AX / Mach IPC
+// within 1 s still exhaust `kMaxRepositionAttempts` (any slower external mover
+// is bounded to at most one snap-back per second).
+constexpr base::TimeDelta kRepositionSettleDelay = base::Seconds(1);
+
 // Marker stored in `kCGEventSourceUserData` of re-posted remote pointer events
 // so a copy that is routed back to the Disconnect button is dropped instead of
 // being re-posted again.
@@ -648,6 +655,16 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
   layout.rects.sharing_rect =
       NSMakeRect(text_left, std::round(center_y), max_text_width, body_height);
   return layout;
+}
+
+std::pair<int, int> RoundedFrameOrigin(NSRect frame) {
+  return {static_cast<int>(std::lround(frame.origin.x)),
+          static_cast<int>(std::lround(frame.origin.y))};
+}
+
+bool IsFrameAtOrigin(NSRect frame, int expected_x, int expected_y) {
+  auto [actual_x, actual_y] = RoundedFrameOrigin(frame);
+  return actual_x == expected_x && actual_y == expected_y;
 }
 
 }  // namespace
@@ -1598,6 +1615,7 @@ void PrivacyOverlayMac::EndOverlay() {
 
   auto_hide_timer_.Stop();
   click_targeting_restore_timer_.Stop();
+  reposition_settle_timer_.Stop();
   local_input_monitor_.reset();
   active_button_screen_frame_.reset();
   cached_text_scale_ = kMinTextScaleFactor;
@@ -1760,13 +1778,20 @@ void PrivacyOverlayMac::PositionDisconnectButton(
 
   active_button_screen_frame_ = screen_frame;
 
-  // Store expected origin in global Cocoa screen coordinates (matching
-  // `button_window_.frame.origin`, bottom-left origin of primary display)
-  // before `setFrame:` (which synchronously posts `NSWindowDidMoveNotification`
-  // to `OnButtonWindowDidMove()`), then apply both size and centered origin in
-  // a single `setFrame:` call. `button_size` and subviews were already
-  // validated by `updateFontAndComputeWindowSizeForTextScale:maxWindowWidth:
+  // Reset reposition attempts on deliberate positioning (including hide/reveal
+  // cycles and same-origin reveals where AppKit does not post
+  // `NSWindowDidMoveNotification`; `ActivateDisconnectButtonWithFrames()` skips
+  // `PositionDisconnectButton()` when a visible button stays on the same
+  // display). Store expected origin in global Cocoa screen coordinates
+  // (matching `button_window_.frame.origin`, bottom-left origin of primary
+  // display) before `setFrame:` (which synchronously posts
+  // `NSWindowDidMoveNotification` to `OnButtonWindowDidMove()`), then apply
+  // both size and centered origin in a single `setFrame:` call. `button_size`
+  // and subviews were already validated by
+  // `updateFontAndComputeWindowSizeForTextScale:maxWindowWidth:
   // maxWindowHeight:` above.
+  reposition_settle_timer_.Stop();
+  ResetRepositionAttempts();
   SetExpectedPosition(static_cast<int>(cocoa_x), static_cast<int>(cocoa_y));
   const BOOL applied = [button_window_
                   applyWindowFrame:NSMakeRect(cocoa_x, cocoa_y, button_width,
@@ -1841,6 +1866,7 @@ void PrivacyOverlayMac::DeactivateDisconnectButton() {
 
   is_button_hidden_ = true;
   click_targeting_restore_timer_.Stop();
+  reposition_settle_timer_.Stop();
   button_window_.ignoresMouseEvents = YES;
   button_window_.alphaValue = 0.0;
   [button_window_ orderOut:nil];
@@ -1883,6 +1909,7 @@ void PrivacyOverlayMac::OnScreenParametersChanged() {
     return;
   }
 
+  reposition_settle_timer_.Stop();
   ResetRepositionAttempts();
   if (!UpdateBackdrops()) {
     EndOverlay();
@@ -1912,9 +1939,17 @@ void PrivacyOverlayMac::OnScreenParametersChanged() {
 void PrivacyOverlayMac::OnButtonWindowDidMove() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_ending_ || is_repositioning_button_ || !button_window_ ||
-      !expected_x().has_value() || !expected_y().has_value()) {
+      is_button_hidden_ || !expected_x().has_value() ||
+      !expected_y().has_value()) {
+    // While ordered out, the button is repositioned by
+    // `PositionDisconnectButton()` before it is shown again, so moves of the
+    // hidden window neither snap back nor count towards
+    // `kMaxRepositionAttempts`.
     return;
   }
+
+  // Any subsequent move cancels a pending settle reset from a prior snap-back.
+  reposition_settle_timer_.Stop();
 
   // During display reconfiguration, AppKit may relocate `button_window_` and
   // post `NSWindowDidMoveNotification` before
@@ -1940,12 +1975,51 @@ void PrivacyOverlayMac::OnButtonWindowDidMove() {
     return;
   }
 
-  NSRect frame = button_window_.frame;
-  int actual_x = static_cast<int>(std::lround(frame.origin.x));
-  int actual_y = static_cast<int>(std::lround(frame.origin.y));
+  auto [actual_x, actual_y] = RoundedFrameOrigin(button_window_.frame);
+  if (actual_x == *expected_x() && actual_y == *expected_y()) {
+    // Sub-pixel or external moves resolving to the expected origin must not
+    // immediately clear `consecutive_reposition_attempts_` inside
+    // `ShouldRepositionOnDisplacement()`; keep waiting for the full settle
+    // window instead.
+    if (consecutive_reposition_attempts() > 0) {
+      reposition_settle_timer_.Start(
+          FROM_HERE, kRepositionSettleDelay,
+          base::BindOnce(&PrivacyOverlayMac::OnRepositionSettled,
+                         weak_factory_.GetWeakPtr()));
+    }
+    return;
+  }
   if (ShouldRepositionOnDisplacement(actual_x, actual_y)) {
-    base::AutoReset<bool> repositioning(&is_repositioning_button_, true);
-    [button_window_ setFrameOrigin:expected_origin];
+    {
+      base::AutoReset<bool> repositioning(&is_repositioning_button_, true);
+      [button_window_ setFrameOrigin:expected_origin];
+    }
+    // The nested `NSWindowDidMoveNotification` for this snap-back is ignored
+    // while `is_repositioning_button_` is set. Rather than resetting
+    // `consecutive_reposition_attempts_` immediately (which would defeat the
+    // loop guard against out-of-process window managers reacting asynchronously
+    // over AX / Mach IPC on a later runloop turn), reset only after the window
+    // stays at its expected origin for `kRepositionSettleDelay`.
+    if (!is_ending_ && button_window_ && !is_button_hidden_ &&
+        consecutive_reposition_attempts() > 0 && expected_x().has_value() &&
+        expected_y().has_value() &&
+        IsFrameAtOrigin(button_window_.frame, *expected_x(), *expected_y())) {
+      reposition_settle_timer_.Start(
+          FROM_HERE, kRepositionSettleDelay,
+          base::BindOnce(&PrivacyOverlayMac::OnRepositionSettled,
+                         weak_factory_.GetWeakPtr()));
+    }
+  }
+}
+
+void PrivacyOverlayMac::OnRepositionSettled() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_ending_ || !button_window_ || is_button_hidden_ ||
+      !expected_x().has_value() || !expected_y().has_value()) {
+    return;
+  }
+  if (IsFrameAtOrigin(button_window_.frame, *expected_x(), *expected_y())) {
+    ResetRepositionAttempts();
   }
 }
 

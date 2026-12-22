@@ -2492,7 +2492,7 @@ TEST_F(PrivacyOverlayMacTest,
 }
 
 TEST_F(PrivacyOverlayMacTest,
-       SnapBackRepositionsDisplacedButtonWindowWithLoopGuard) {
+       SnapBackRepositionsDisplacedButtonWindowAndResetsAttempts) {
   const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
   auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
       base::BindLambdaForTesting(
@@ -2512,27 +2512,298 @@ TEST_F(PrivacyOverlayMacTest,
   const int expected_y = *overlay_->expected_y();
   EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 0);
 
-  // First `kMaxRepositionAttempts` (3) displacements should snap back to
-  // `(expected_x, expected_y)`.
-  for (int i = 1; i <= DisconnectWindowBase::kMaxRepositionAttempts; ++i) {
+  // Every external displacement snaps back to `(expected_x, expected_y)`, and
+  // the consecutive-attempt counter resets only after the 1 s settle window
+  // elapses without further displacement, so unrelated displacements beyond
+  // `kMaxRepositionAttempts` (3) over the session still snap back.
+  for (int i = 1; i <= DisconnectWindowBase::kMaxRepositionAttempts + 2; ++i) {
+    SCOPED_TRACE(i);
     [button_window
         setFrameOrigin:NSMakePoint(expected_x + 50, expected_y + 50)];
+    EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 1);
+    EXPECT_TRUE(overlay_->is_reposition_settle_timer_running_for_testing());
+    EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+              expected_x);
+    EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+              expected_y);
+    task_environment_.FastForwardBy(base::Milliseconds(999));
+    EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 1);
+    task_environment_.FastForwardBy(base::Milliseconds(1));
+    EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 0);
+    EXPECT_FALSE(overlay_->is_reposition_settle_timer_running_for_testing());
+  }
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       SnapBackLoopGuardStopsAfterAsyncFightingWindowManager) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(720.0, 450.0); }));
+
+  StartOverlay();
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(overlay_->expected_x().has_value());
+  ASSERT_TRUE(overlay_->expected_y().has_value());
+  const int expected_x = *overlay_->expected_x();
+  const int expected_y = *overlay_->expected_y();
+
+  // Simulate an out-of-process window manager reacting asynchronously over AX /
+  // Mach IPC before the 1 s settle delay elapses: each snap-back lands
+  // synchronously at `(expected_x, expected_y)`, then the external mover shifts
+  // the window away 100 ms later.
+  for (int i = 1; i <= DisconnectWindowBase::kMaxRepositionAttempts; ++i) {
+    SCOPED_TRACE(i);
+    [button_window
+        setFrameOrigin:NSMakePoint(expected_x + 50 + i * 10, expected_y + 50)];
     EXPECT_EQ(overlay_->consecutive_reposition_attempts(), i);
     EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
               expected_x);
     EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
               expected_y);
+    task_environment_.FastForwardBy(base::Milliseconds(100));
   }
 
-  // The 4th consecutive displacement hits the loop guard and does not snap
-  // back.
-  [button_window setFrameOrigin:NSMakePoint(expected_x + 50, expected_y + 50)];
+  // The next asynchronous displacement cancels the pending settle timer and
+  // hits `kMaxRepositionAttempts` without snapping back.
+  ASSERT_TRUE(overlay_->is_reposition_settle_timer_running_for_testing());
+  [button_window setFrameOrigin:NSMakePoint(expected_x + 120, expected_y + 60)];
+  EXPECT_FALSE(overlay_->is_reposition_settle_timer_running_for_testing());
   EXPECT_EQ(overlay_->consecutive_reposition_attempts(),
             DisconnectWindowBase::kMaxRepositionAttempts);
   EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
-            expected_x + 50);
+            expected_x + 120);
   EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
-            expected_y + 50);
+            expected_y + 60);
+
+  // Advancing past the settle delay must not reset attempts while displaced.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+            expected_x + 120);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+            expected_y + 60);
+
+  // An external move back to the exact expected origin must not bypass the 1 s
+  // settle window by clearing attempts immediately; it arms the settle timer
+  // and resets only after 1 s of quiet.
+  [button_window setFrameOrigin:NSMakePoint(expected_x, expected_y)];
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  EXPECT_TRUE(overlay_->is_reposition_settle_timer_running_for_testing());
+  task_environment_.FastForwardBy(base::Milliseconds(999));
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 0);
+  EXPECT_FALSE(overlay_->is_reposition_settle_timer_running_for_testing());
+}
+
+TEST_F(PrivacyOverlayMacTest, SnapBackLoopGuardStopsAfterFailedSnapBacks) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(720.0, 450.0); }));
+
+  StartOverlay();
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(overlay_->expected_x().has_value());
+  ASSERT_TRUE(overlay_->expected_y().has_value());
+  const int expected_x = *overlay_->expected_x();
+  const int expected_y = *overlay_->expected_y();
+
+  // Simulate an external window manager fighting each snap-back by moving the
+  // window away synchronously whenever `setFrameOrigin:` tries to restore
+  // `(expected_x, expected_y)`.
+  __block int snap_back_attempts_observed = 0;
+  __block NSPoint fighting_origin =
+      NSMakePoint(expected_x + 50, expected_y + 50);
+  id<NSObject> fighting_mover = [NSNotificationCenter.defaultCenter
+      addObserverForName:NSWindowDidMoveNotification
+                  object:button_window
+                   queue:nil
+              usingBlock:^(NSNotification*) {
+                const NSRect frame = button_window.frame;
+                if (static_cast<int>(std::lround(frame.origin.x)) ==
+                        expected_x &&
+                    static_cast<int>(std::lround(frame.origin.y)) ==
+                        expected_y) {
+                  ++snap_back_attempts_observed;
+                  [button_window setFrameOrigin:fighting_origin];
+                }
+              }];
+  base::ScopedClosureRunner remove_observer(base::BindLambdaForTesting([&] {
+    [NSNotificationCenter.defaultCenter removeObserver:fighting_mover];
+  }));
+
+  for (int i = 1; i <= DisconnectWindowBase::kMaxRepositionAttempts; ++i) {
+    SCOPED_TRACE(i);
+    // Use a distinct displaced origin on each iteration so AppKit always posts
+    // `NSWindowDidMoveNotification`.
+    fighting_origin = NSMakePoint(expected_x + 50 + i * 10, expected_y + 50);
+    [button_window setFrameOrigin:fighting_origin];
+    EXPECT_EQ(snap_back_attempts_observed, i);
+    EXPECT_EQ(overlay_->consecutive_reposition_attempts(), i);
+    EXPECT_FALSE(overlay_->is_reposition_settle_timer_running_for_testing());
+    EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+              static_cast<int>(std::lround(fighting_origin.x)));
+    EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+              static_cast<int>(std::lround(fighting_origin.y)));
+  }
+
+  // Because the snap-backs failed to land at `(expected_x, expected_y)`, no
+  // settle timer was armed and advancing time must not reset the counter.
+  task_environment_.FastForwardBy(base::Seconds(2));
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+            static_cast<int>(std::lround(fighting_origin.x)));
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+            static_cast<int>(std::lround(fighting_origin.y)));
+
+  // Once `kMaxRepositionAttempts` consecutive snap-backs fail to land, the
+  // next displacement must not trigger another snap-back or exceed the limit.
+  const NSPoint final_displaced =
+      NSMakePoint(expected_x + 120, expected_y + 60);
+  [button_window setFrameOrigin:final_displaced];
+  EXPECT_EQ(snap_back_attempts_observed,
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+            expected_x + 120);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+            expected_y + 60);
+}
+
+TEST_F(PrivacyOverlayMacTest, HiddenButtonWindowIgnoresDisplacement) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(720.0, 450.0); }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  ASSERT_TRUE(overlay_->expected_x().has_value());
+  ASSERT_TRUE(overlay_->expected_y().has_value());
+  const int expected_x = *overlay_->expected_x();
+  const int expected_y = *overlay_->expected_y();
+
+  // Moving the ordered-out window neither snaps it back nor counts as an
+  // attempt.
+  [button_window setFrameOrigin:NSMakePoint(expected_x + 50, expected_y + 50)];
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 0);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+            expected_x + 50);
+
+  // Revealing the button repositions it at the expected origin.
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+            *overlay_->expected_x());
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+            *overlay_->expected_y());
+
+  // Hiding the button stops any pending settle timer from an earlier snap-back.
+  [button_window setFrameOrigin:NSMakePoint(expected_x + 50, expected_y + 50)];
+  ASSERT_TRUE(overlay_->is_reposition_settle_timer_running_for_testing());
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(overlay_->is_reposition_settle_timer_running_for_testing());
+}
+
+TEST_F(PrivacyOverlayMacTest, RevealResetsExhaustedRepositionAttempts) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(720.0, 450.0); }));
+
+  StartOverlay();
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(overlay_->expected_x().has_value());
+  ASSERT_TRUE(overlay_->expected_y().has_value());
+  const int expected_x = *overlay_->expected_x();
+  const int expected_y = *overlay_->expected_y();
+
+  // Exhaust `kMaxRepositionAttempts` rapidly while visible, then displace once
+  // more so the loop guard stops snapping back and cancels the settle timer.
+  // Same-display local input while still visible must not reset the counter.
+  for (int i = 1; i <= DisconnectWindowBase::kMaxRepositionAttempts; ++i) {
+    [button_window
+        setFrameOrigin:NSMakePoint(expected_x + 40 + i * 10, expected_y + 40)];
+  }
+  [button_window setFrameOrigin:NSMakePoint(expected_x + 90, expected_y + 40)];
+  ASSERT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+
+  // Auto-hiding keeps the exhausted counter until `PositionDisconnectButton()`
+  // resets it on reveal (`OnButtonWindowDidMove()` ignores notifications while
+  // `is_button_hidden_` is still true during reveal).
+  task_environment_.FastForwardBy(base::Seconds(11));
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  ASSERT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 0);
+
+  [button_window setFrameOrigin:NSMakePoint(expected_x + 50, expected_y + 50)];
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 1);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+            expected_x);
+  EXPECT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+            expected_y);
+
+  // Also verify a same-origin hide/reveal (where `applyWindowFrame:` sees
+  // `!frameChanged` and skips `setFrame:`): exhaust `kMaxRepositionAttempts`
+  // leaving the button at `(expected_x, expected_y)`, hide before the 1 s
+  // settle timer fires, and reveal at the same origin.
+  for (int i = 2; i <= DisconnectWindowBase::kMaxRepositionAttempts; ++i) {
+    [button_window
+        setFrameOrigin:NSMakePoint(expected_x + 40 + i * 10, expected_y + 40)];
+  }
+  ASSERT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  ASSERT_EQ(static_cast<int>(std::lround(button_window.frame.origin.x)),
+            expected_x);
+  ASSERT_EQ(static_cast<int>(std::lround(button_window.frame.origin.y)),
+            expected_y);
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  ASSERT_FALSE(overlay_->is_reposition_settle_timer_running_for_testing());
+  ASSERT_EQ(overlay_->consecutive_reposition_attempts(),
+            DisconnectWindowBase::kMaxRepositionAttempts);
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 0);
 }
 
 TEST_F(PrivacyOverlayMacTest,
@@ -2564,6 +2835,7 @@ TEST_F(PrivacyOverlayMacTest,
   [button_window setFrameOrigin:NSMakePoint(initial_expected_x + 30,
                                             initial_expected_y + 30)];
   EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 1);
+  EXPECT_TRUE(overlay_->is_reposition_settle_timer_running_for_testing());
 
   // 1 -> 2 displays (with resized primary) via the real notification exercises
   // observer wiring plus backdrop resize, backdrop addition, reposition-guard
@@ -2574,6 +2846,7 @@ TEST_F(PrivacyOverlayMacTest,
                     object:NSApp];
 
   EXPECT_EQ(overlay_->consecutive_reposition_attempts(), 0);
+  EXPECT_FALSE(overlay_->is_reposition_settle_timer_running_for_testing());
   ASSERT_EQ(overlay_->backdrop_windows_for_testing().count, 2u);
   EXPECT_TRUE(NSEqualRects(overlay_->backdrop_windows_for_testing()[0].frame,
                            kResizedPrimary));

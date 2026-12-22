@@ -157,6 +157,10 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
     return click_targeting_restore_timer_.IsRunning();
   }
 
+  bool is_reposition_settle_timer_running_for_testing() const {
+    return reposition_settle_timer_.IsRunning();
+  }
+
   bool is_rtl_for_testing() const { return is_rtl_; }
 
   void ActivateDisconnectButtonForTesting(NSPoint cocoa_screen_point) {
@@ -244,6 +248,10 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   // pointer pass-through, and stops `click_targeting_restore_timer_`.
   void RestoreButtonClickTargeting();
 
+  // Resets consecutive reposition attempts after `kRepositionSettleDelay`
+  // elapses with `button_window_` remaining at its expected origin.
+  void OnRepositionSettled();
+
   // Monitors local hardware mouse and keyboard input to wake the Disconnect
   // button on demand.
   std::unique_ptr<LocalInputMonitor> local_input_monitor_;
@@ -256,8 +264,8 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   // `local_input_monitor_` is unavailable or reports an error.
   bool auto_hide_enabled_ = true;
 
-  // Guard preventing `OnButtonWindowDidMove()` from resetting consecutive
-  // reposition attempts when snapping `button_window_` back into place.
+  // Guard suppressing nested `NSWindowDidMoveNotification` re-entrancy in
+  // `OnButtonWindowDidMove()` during `setFrameOrigin:` snap-backs.
   bool is_repositioning_button_ = false;
 
   // True when `button_window_` is ordered out in its idle state.
@@ -285,6 +293,11 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   // extended by subsequent pass-throughs). Used when `auto_hide_enabled_` is
   // false or `voice_over_running_` is true.
   base::OneShotTimer click_targeting_restore_timer_;
+
+  // Delays resetting `consecutive_reposition_attempts_` after a snap-back lands
+  // so out-of-process window managers reacting asynchronously over AX / Mach
+  // IPC still trip `kMaxRepositionAttempts`.
+  base::OneShotTimer reposition_settle_timer_;
 
   // Last observed local cursor position in Quartz global display coordinates.
   webrtc::DesktopVector mouse_position_;
