@@ -65,6 +65,11 @@ function createGhostMatch(): AutocompleteMatch {
   match.suggestTemplate.primaryText.text = '\u200b';
   return match;
 }
+interface PendingInjectedSubmit {
+  input: string;
+  attachedTokens: Set<UnguessableToken>;
+}
+
 export interface ContextualTasksComposeboxElement {
   $: {
     composebox: ContextualTasksInnerComposeboxElement,
@@ -193,7 +198,8 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   private pageHandler_: PageHandlerRemote;
   private searchboxCallbackRouter_: SearchboxPageCallbackRouter;
   private searchboxListenerIds_: number[] = [];
-  private shouldSubmitAfterUpload_: boolean = false;
+  private pendingInjectedSubmit_: PendingInjectedSubmit|null = null;
+  private injectInputGeneration_: number = 0;
   // Tracks the resize of the composebox to provide height updates.
   private resizeObserver_: ResizeObserver|null = null;
   // Glif animation should trigger when:
@@ -247,13 +253,22 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
       this.eventTracker_.add(
           composebox, 'can-submit-files-and-input-changed',
           (e: CustomEvent<{canSubmitFilesAndInput: boolean}>) => {
+            this.revalidatePendingSubmit_();
             if (e.detail.canSubmitFilesAndInput &&
-                this.shouldSubmitAfterUpload_) {
-              this.shouldSubmitAfterUpload_ = false;
-              composebox.submitQuery();
+                this.pendingInjectedSubmit_) {
+              this.cancelPendingSubmit_();
+              if (!composebox.errorMessage) {
+                composebox.submitQuery();
+              }
             }
             this.fire('update-tooltip-visibility');
           });
+      this.eventTracker_.add(composebox, 'input', () => {
+        this.cancelPendingSubmit_();
+      });
+      this.eventTracker_.add(composebox, 'close-composebox', () => {
+        this.cancelPendingSubmit_();
+      });
       this.eventTracker_.add(composebox, 'composebox-focus-in', () => {
         this.isComposeboxFocused_ = true;
       });
@@ -306,14 +321,21 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
 
       this.eventTracker_.add(
           composebox.getDropTarget(), 'on-context-files-changed', () => {
+            this.revalidatePendingSubmit_();
             this.fire('update-tooltip-visibility');
           });
 
       this.eventTracker_.add(
           composebox, 'composebox-voice-search-start', () => {
+            this.cancelPendingSubmit_();
             this.startVoiceSearch();
             recordVoiceSearchAction(
                 VoiceSearchState.VOICE_SEARCH_BUTTON_CLICKED);
+          });
+
+      this.eventTracker_.add(
+          composebox, 'composebox-system-voice-search-start', () => {
+            this.cancelPendingSubmit_();
           });
 
       this.eventTracker_.add(
@@ -350,6 +372,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.cancelPendingSubmit_();
     if (this.resizeObserver_) {
       this.resizeObserver_.disconnect();
       this.resizeObserver_ = null;
@@ -511,6 +534,7 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   }
 
   clearInputAndFocus(querySubmitted: boolean = false): void {
+    this.cancelPendingSubmit_();
     const hadContent = this.$.composebox.input.trim().length > 0 ||
         this.$.composebox.hasFiles();
 
@@ -564,6 +588,8 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
   }
 
   async injectInput(input: InjectedInput) {
+    this.cancelPendingSubmit_();
+    const generation = this.injectInputGeneration_;
     if (input.fileToken) {
       const iconId = input.iconId;
       const thumbnail = input.thumbnail ?
@@ -580,15 +606,51 @@ export class ContextualTasksComposeboxElement extends I18nMixinLit
       this.$.composebox.setInputProgrammatically(
           input.queryText, input.submitAfterInjection);
     }
+    const candidate: PendingInjectedSubmit|null = input.submitAfterInjection ?
+        {
+          input: this.$.composebox.input,
+          attachedTokens: new Set(this.$.composebox.attachedContext.keys()),
+        } :
+        null;
     // Wait for update so composebox can properly uppdate its input.
     await this.$.composebox.updateComplete;
 
-    if (input.submitAfterInjection) {
-      if (!this.$.composebox.canSubmitFilesAndInput) {
-        this.shouldSubmitAfterUpload_ = true;
-        return;
+    if (!candidate || generation !== this.injectInputGeneration_ ||
+        !this.isPendingSubmitValid_(candidate)) {
+      return;
+    }
+    if (!this.$.composebox.canSubmitFilesAndInput) {
+      if (!this.$.composebox.fileUploadsComplete) {
+        this.pendingInjectedSubmit_ = candidate;
       }
-      this.$.composebox.submitQuery();
+      return;
+    }
+    this.$.composebox.submitQuery();
+  }
+
+  private cancelPendingSubmit_() {
+    this.pendingInjectedSubmit_ = null;
+    this.injectInputGeneration_++;
+  }
+
+  private isPendingSubmitValid_(pending: PendingInjectedSubmit): boolean {
+    const composebox = this.$.composebox;
+    if (composebox.input !== pending.input || !composebox.hasValidQuery() ||
+        composebox.attachedContext.size !== pending.attachedTokens.size) {
+      return false;
+    }
+    for (const token of pending.attachedTokens) {
+      if (!composebox.attachedContext.has(token)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  private revalidatePendingSubmit_() {
+    if (this.pendingInjectedSubmit_ &&
+        !this.isPendingSubmitValid_(this.pendingInjectedSubmit_)) {
+      this.cancelPendingSubmit_();
     }
   }
 

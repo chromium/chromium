@@ -46,6 +46,7 @@ const RESIZE_EVENT_DEBOUNCE_TIMEOUT_MS = 20;
 // its `#composebox` child.
 export interface ContextualTasksInnerComposeboxInterface {
   animationState: GlowAnimationState;
+  attachedContext: Map<UnguessableToken, ComposeboxFile>;
   canSubmitFilesAndInput: boolean;
   clearAllInputsWhenSubmittingQuery: boolean;
   disableCaretColorAnimation: boolean;
@@ -55,6 +56,8 @@ export interface ContextualTasksInnerComposeboxInterface {
   enableFileHint: boolean;
   energyEffectAnimationEnabled: boolean;
   energyEffectEnabled: boolean;
+  errorMessage: string;
+  fileUploadsComplete: boolean;
   glifAnimationState: GlifAnimationState;
   input: string;
   inputPlaceholderOverride: string;
@@ -80,6 +83,7 @@ export interface ContextualTasksInnerComposeboxInterface {
   getDropTarget(): HTMLElement;
   getHasAutomaticActiveTabChipToken(): boolean;
   hasFiles(): boolean;
+  hasValidQuery(): boolean;
   injectInput(
       title: string, thumbnail: string, fileToken: UnguessableToken,
       supportsUnimodal: boolean, iconName?: string): void;
@@ -295,6 +299,7 @@ export class
 
   override onVoiceSearchButtonClick() {
     if (loadTimeData.getBoolean('isSystemVoiceSearchEnabled')) {
+      this.fire('composebox-system-voice-search-start');
       this.getPageHandler().startPlatformVoiceRecognition();
       return;
     }
