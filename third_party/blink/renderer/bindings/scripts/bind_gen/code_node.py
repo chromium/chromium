@@ -315,33 +315,37 @@ class CodeNode(Renderable):
         Returns the template variable bindings available at this point, i.e.
         bound at this node or outer nodes.
 
-        CAUTION: This accessor caches the result.  This accessor must not be
-        called during construction of a code node tree.
+        CAUTION: This accessor caches and may share the returned dict across
+        nodes; callers must treat it as read-only and must not call this
+        accessor during construction of a code node tree.
         """
         if self._cached_template_vars is not None:
             return self._cached_template_vars
 
-        outers = self.inclusive_outers()
-        bindings = None
+        if self._base_template_vars is None:
+            parent_vars = (
+                self._outer.template_vars if self._outer is not None else {}
+            )
+            if self._own_template_vars is None:
+                self._cached_template_vars = parent_vars
+                return parent_vars
+            bindings = dict(parent_vars)
+            own_vars_nodes = (self,)
+        else:
+            bindings = dict(self._base_template_vars)
+            own_vars_nodes = self.inclusive_outers()
 
-        for node in outers:
-            if node.base_template_vars is not None:
-                bindings = dict(node.base_template_vars)
-                break
-        if bindings is None:
-            bindings = {}
-
-        for node in outers:
-            if node.own_template_vars is None:
+        for node in own_vars_nodes:
+            if node._own_template_vars is None:
                 continue
-            for name, value in node.own_template_vars.items():
+            for name, value in node._own_template_vars.items():
                 assert name not in bindings, (
                     "Duplicated template variable binding: {}".format(name)
                 )
                 bindings[name] = value
 
         self._cached_template_vars = bindings
-        return self._cached_template_vars
+        return bindings
 
     @property
     def own_template_vars(self):
@@ -349,6 +353,7 @@ class CodeNode(Renderable):
         return self._own_template_vars
 
     def add_template_var(self, name, value):
+        assert self._cached_template_vars is None
         if self._own_template_vars is None:
             self._own_template_vars = {}
         assert isinstance(name, str)
@@ -376,6 +381,7 @@ class CodeNode(Renderable):
         return self._base_template_vars
 
     def set_base_template_vars(self, template_vars):
+        assert self._cached_template_vars is None
         assert isinstance(template_vars, dict)
         for name, value in template_vars.items():
             assert isinstance(name, str)
@@ -530,7 +536,8 @@ class CompositeNode(CodeNode):
     """
 
     # Cache mapping (template_format_str, len(args), frozenset(kwargs)) to
-    # (formatted_template_text, positional_var_names, keyword_var_names).
+    # (formatted_template_text, positional_var_names, keyword_var_names,
+    # uses_outer_vars).
     _template_cache = {}
 
     def __init__(self, template_format_str, *args, **kwargs):
@@ -559,10 +566,13 @@ class CompositeNode(CodeNode):
             template_text = format_template(
                 template_format_str, *gensym_args, **gensym_kwargs
             )
-            cached = (template_text, arg_names, kwarg_names)
+            uses_outer_vars = (
+                "$" in template_format_str or "%" in template_format_str
+            )
+            cached = (template_text, arg_names, kwarg_names, uses_outer_vars)
             self._template_cache[cache_key] = cached
         else:
-            template_text, arg_names, kwarg_names = cached
+            template_text, arg_names, kwarg_names, uses_outer_vars = cached
 
         composite_vars = {}
         for i, arg in enumerate(args):
@@ -581,7 +591,12 @@ class CompositeNode(CodeNode):
             if isinstance(value, CodeNode):
                 value.set_outer(self)
         self._composite_vars = composite_vars
-        self._composite_template_vars = None
+        # When the template references no outer variables, reuse
+        # |composite_vars| directly instead of leaving this None to merge with
+        # |self.template_vars| lazily in _render().
+        self._composite_template_vars = (
+            None if uses_outer_vars else composite_vars
+        )
 
     def _render(self, renderer, last_render_state):
         if self._composite_template_vars is None:

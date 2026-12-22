@@ -4,6 +4,7 @@
 
 import unittest
 
+from .code_node import CompositeNode
 from .code_node import ListNode
 from .code_node import LiteralNode
 from .code_node import SymbolNode
@@ -237,6 +238,26 @@ int var3 = 3;
 F(var1, var2);
 """,
         )
+
+    def test_template_vars_sharing_and_composite_node(self):
+        root = ListNode(separator=";")
+        root.set_base_template_vars({"a": "1", "b": "2"})
+        plain_child = TextNode("${a}")
+        plain_composite = CompositeNode("{0}={1}", TextNode("${a}"), "x")
+        outer_composite = CompositeNode("${b}+{0}", "y")
+        shadow_scope = ListNode(separator=",")
+        shadow_scope.set_base_template_vars({"a": "10"})
+        shadow_scope.add_template_var("c", "30")
+        shadow_leaf = TextNode("${a}-${c}")
+        shadow_scope.append(shadow_leaf)
+        root.extend(
+            [plain_child, plain_composite, outer_composite, shadow_scope]
+        )
+
+        self.assertRenderResult(root, "1;1=x;2+y;10-30")
+        self.assertIs(plain_child.template_vars, root.template_vars)
+        self.assertIs(shadow_leaf.template_vars, shadow_scope.template_vars)
+        self.assertIsNot(shadow_scope.template_vars, root.template_vars)
 
     def test_template_error_handling(self):
         renderer = MakoRenderer()
