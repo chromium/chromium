@@ -12,6 +12,9 @@ document.querySelector('#old') => null
 document.firstChild.nodeName => "HTML"
 oldNode.textContent => "old content"
 oldDocument.querySelector('#old') === oldNode => true
+oldDocument.location => null
+oldDocument.URL => "about:blank"
+document.location.href === window.location.href => true
 typeof window => "object"
 
 After a second navigation, which creates a new window:

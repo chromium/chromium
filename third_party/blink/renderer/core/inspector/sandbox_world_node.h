@@ -41,6 +41,22 @@ class SandboxWorldNode final : public ScriptWrappable {
   String className(ExceptionState&) const;
 
   SandboxWorldNode* body(ExceptionState&);
+  SandboxWorldNode* documentElement(ExceptionState&);
+  SandboxWorldNode* head(ExceptionState&);
+  SandboxWorldNode* scrollingElement(ExceptionState&);
+  String URL(ExceptionState&) const;
+  String title(ExceptionState&) const;
+  String readyState(ExceptionState&) const;
+  String referrer(ExceptionState&) const;
+  String visibilityState(ExceptionState&) const;
+  std::optional<bool> hidden(ExceptionState&) const;
+  ScriptValue location(ScriptState*, ExceptionState&) const;
+  SandboxWorldNode* activeElement(ExceptionState&);
+  SandboxWorldNode* getElementById(const String& element_id, ExceptionState&);
+  SandboxWorldNode* elementFromPoint(double x, double y, ExceptionState&);
+  HeapVector<Member<SandboxWorldNode>> elementsFromPoint(double x,
+                                                         double y,
+                                                         ExceptionState&);
   SandboxWorldNode* parentNode(ExceptionState&) const;
   SandboxWorldNode* firstChild(ExceptionState&) const;
   SandboxWorldNode* lastChild(ExceptionState&) const;

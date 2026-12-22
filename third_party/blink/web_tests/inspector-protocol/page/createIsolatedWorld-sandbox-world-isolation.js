@@ -47,8 +47,20 @@
                         'matches', 'getBoundingClientRect']) {
       trapMethod(Element.prototype, name);
     }
-    trapGetter(Document.prototype, 'children');
-    for (const name of ['querySelector', 'querySelectorAll']) {
+    window.originalBody =
+        Object.getOwnPropertyDescriptor(Document.prototype, 'body').get;
+    const originalDocumentElement =
+        Object.getOwnPropertyDescriptor(Document.prototype, 'documentElement')
+            .get;
+    const originalGetElementById = Document.prototype.getElementById;
+    for (const name
+             of ['children', 'body', 'documentElement', 'head',
+                 'scrollingElement', 'URL', 'title', 'readyState', 'referrer',
+                 'visibilityState', 'hidden', 'activeElement']) {
+      trapGetter(Document.prototype, name);
+    }
+    for (const name of ['querySelector', 'querySelectorAll', 'getElementById',
+                        'elementFromPoint', 'elementsFromPoint']) {
       trapMethod(Document.prototype, name);
     }
     const originalInputValue =
@@ -73,8 +85,9 @@
       attributes: true,
       characterData: true,
     });
-    window.snapshot = () => document.documentElement.outerHTML + '|' +
-        originalInputValue.call(document.getElementById('input'));
+    window.snapshot = () => originalDocumentElement.call(document).outerHTML +
+        '|' +
+        originalInputValue.call(originalGetElementById.call(document, 'input'));
     window.initialSnapshot = snapshot();
     traps.length = 0;
   });
@@ -109,7 +122,7 @@
           mutationRecords: observer.takeRecords().length,
           mainScriptCalls: traps.length,
           events: events,
-          bodyHasExpando: 'expando' in document.body,
+          bodyHasExpando: 'expando' in originalBody.call(document),
           objectPrototypeIsPolluted: 'sandboxPollution' in {},
           globalIsPolluted: 'sandboxGlobal' in window,
         }));
@@ -240,7 +253,11 @@
         if (descriptor.get) {
           value = descriptor.get.call(node);
         } else if (typeof descriptor.value === 'function') {
-          value = descriptor.value.call(node, '*');
+          if (key === 'elementFromPoint' || key === 'elementsFromPoint') {
+            value = descriptor.value.call(node, 0, 0);
+          } else {
+            value = descriptor.value.call(node, '*');
+          }
         }
         if (!ok(value)) {
           bad.push(key);

@@ -13,6 +13,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
 #include "third_party/blink/renderer/core/dom/node.h"
+#include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
@@ -99,7 +100,11 @@ const char kCallEachMember[] = R"JS(
       }
       count++;
       try {
-        member.call(globalThis.saved, 'div');
+        if (name === 'elementFromPoint' || name === 'elementsFromPoint') {
+          member.call(globalThis.saved, 0, 0);
+        } else {
+          member.call(globalThis.saved, 'div');
+        }
         failures.push(name + ' did not throw');
       } catch (e) {
         const expected = e instanceof TypeError &&
@@ -590,6 +595,156 @@ TEST_F(SandboxWorldContextTest, SandboxWorldGlobalLocationAndViewport) {
   EXPECT_EQ("https://example.test/default-port:example.test:",
             Run(default_port_context->GetScriptState()->GetContext(),
                 "location.href + ':' + location.host + ':' + location.port"));
+}
+
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeDocumentAndTreeScopeApis) {
+  NavigateTo(KURL("https://example.test/doc?q=1#top"));
+  SetBodyInnerHTML(R"HTML(
+    <style>
+      #box { position: fixed; left: 10px; top: 10px; width: 80px; height: 40px; }
+      #host { position: fixed; left: 120px; top: 10px; width: 80px; height: 40px; }
+    </style>
+    <div id='box'>hello</div>
+    <input id='inp' type='text'>
+    <div id='host'></div>
+  )HTML");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    const host = document.getElementById('host');
+    const sr = host.attachShadow({mode: 'closed'});
+    sr.innerHTML =
+        '<div id="inner" style="width:80px;height:40px">' +
+        '<input id="sinp" type="text"></div>';
+    document.getElementById('inp').focus();
+    'setup';
+  )JS"));
+  UpdateAllLifecyclePhasesForTest();
+
+  String main_doc_state = Run(main_context, R"JS(
+    JSON.stringify([
+      document.scrollingElement ? document.scrollingElement.tagName : null,
+      document.readyState,
+      document.referrer,
+      document.visibilityState,
+      document.hidden,
+    ])
+  )JS");
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  // Unset document.title returns '' (not null).
+  EXPECT_EQ("", Run(context, "document.title"));
+  EXPECT_EQ("titled",
+            Run(main_context, "document.title = 'Sandbox Title'; 'titled';"));
+
+  EXPECT_EQ(main_doc_state, Run(context, R"JS(
+    JSON.stringify([
+      document.scrollingElement ? document.scrollingElement.tagName : null,
+      document.readyState,
+      document.referrer,
+      document.visibilityState,
+      document.hidden,
+    ])
+  )JS"));
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const throwsTypeError = fn => {
+        try { fn(); return false; } catch (e) { return e.name === 'TypeError'; }
+      };
+      const box = document.getElementById('box');
+      const inp = document.getElementById('inp');
+      const host = document.getElementById('host');
+      const shadow = host.shadowRoot;
+      const inner = shadow.getElementById('inner');
+      const docLoc = document.location;
+      const hit = document.elementFromPoint(20, 20);
+      const hits = document.elementsFromPoint(20, 20);
+      const shadowHit = shadow.elementFromPoint(130, 20);
+      const shadowHits = shadow.elementsFromPoint(130, 20);
+      const checks = [
+        ['documentElement', document.documentElement === document.querySelector('html')],
+        ['head', document.head === document.querySelector('head')],
+        ['URL', document.URL === 'https://example.test/doc?q=1#top'],
+        ['title', document.title === 'Sandbox Title'],
+        ['locationFrozen', Object.isFrozen(docLoc)],
+        ['locationProto', Object.getPrototypeOf(docLoc) === Object.prototype],
+        ['locationFresh', document.location !== docLoc && docLoc !== window.location],
+        ['locationHref', docLoc.href === window.location.href],
+        ['locationNoNav', !('assign' in docLoc) && !('replace' in docLoc) && !('reload' in docLoc)],
+        ['locationWrite', throwsTypeError(() => { document.location = 'https://evil.test/'; }) &&
+                          throwsTypeError(() => { docLoc.href = 'https://evil.test/'; })],
+        ['activeElement', document.activeElement === inp],
+        ['shadowActiveOutside', shadow.activeElement === null],
+        ['getElementById', box === document.querySelector('#box')],
+        ['getElementByIdMissing', document.getElementById('missing') === null],
+        ['getElementByIdEmpty', document.getElementById('') === null],
+        ['shadowGetElementById', inner.tagName === 'DIV'],
+        ['elementFromPoint', hit === box],
+        ['elementsFromPointOrder', hits.length > 0 && hits[0] === box],
+        ['elementFromPointRetarget', document.elementFromPoint(130, 20) === host],
+        ['shadowElementFromPoint', shadowHit === inner || shadowHit === shadow.getElementById('sinp')],
+        ['shadowElementsFromPoint', shadowHits.includes(inner)],
+        ['outOfBounds', document.elementFromPoint(-100, -100) === null &&
+                        document.elementsFromPoint(-100, -100).length === 0],
+        ['nonFiniteThrows', throwsTypeError(() => document.elementFromPoint(NaN, 0)) &&
+                            throwsTypeError(() => document.elementsFromPoint(Infinity, 0))],
+        ['shadowNonDocNulls',
+         shadow.documentElement === null &&
+         shadow.head === null &&
+         shadow.scrollingElement === null &&
+         shadow.URL === null &&
+         shadow.title === null &&
+         shadow.readyState === null &&
+         shadow.referrer === null &&
+         shadow.visibilityState === null &&
+         shadow.hidden === null &&
+         shadow.location === null],
+        ['nonDocNulls',
+         box.documentElement === null &&
+         box.head === null &&
+         box.scrollingElement === null &&
+         box.URL === null &&
+         box.title === null &&
+         box.readyState === null &&
+         box.referrer === null &&
+         box.visibilityState === null &&
+         box.hidden === null &&
+         box.location === null &&
+         box.activeElement === null &&
+         box.getElementById('box') === null &&
+         box.elementFromPoint(20, 20) === null &&
+         box.elementsFromPoint(20, 20).length === 0],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+
+  // Focusing inside a shadow root reports host on document.activeElement and
+  // the inner input on shadow.activeElement.
+  GetDocument()
+      .getElementById(AtomicString("host"))
+      ->AuthorShadowRoot()
+      ->getElementById(AtomicString("sinp"))
+      ->Focus();
+  EXPECT_EQ("true:true", Run(context, R"JS(
+    const host = document.getElementById('host');
+    const shadow = host.shadowRoot;
+    (document.activeElement === host) + ':' +
+        (shadow.activeElement === shadow.getElementById('sinp'))
+  )JS"));
+
+  // Removing <head> makes document.head return null.
+  EXPECT_EQ("removed", Run(main_context, "document.head.remove(); 'removed';"));
+  EXPECT_EQ("true", Run(context, "String(document.head === null)"));
 }
 
 }  // namespace blink

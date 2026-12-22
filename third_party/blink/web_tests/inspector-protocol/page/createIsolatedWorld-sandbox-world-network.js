@@ -81,7 +81,9 @@
   await log(`(() => { const before = location.href; location.href = '${
       baseUrl}empty.js?from-location'; location = '${
       baseUrl}empty.js?from-location-assign'; window.location = '${
-      baseUrl}empty.js?from-window-location-assign'; return location.href === before && Object.isFrozen(location); })()`);
+      baseUrl}empty.js?from-window-location-assign'; document.location = '${
+      baseUrl}empty.js?from-doc-location-assign'; document.location.href = '${
+      baseUrl}empty.js?from-doc-location-href'; return location.href === before && document.location.href === before && Object.isFrozen(location) && Object.isFrozen(document.location); })()`);
 
   testRunner.log('\nDynamic import rejects and sends no request:');
   const rejected = `.then(() => 'imported', e => e.message)`;

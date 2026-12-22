@@ -52,7 +52,11 @@ Each member of each sandbox world node returns a primitive, a sandbox world node
         if (descriptor.get) {
           value = descriptor.get.call(node);
         } else if (typeof descriptor.value === 'function') {
-          value = descriptor.value.call(node, '*');
+          if (key === 'elementFromPoint' || key === 'elementsFromPoint') {
+            value = descriptor.value.call(node, 0, 0);
+          } else {
+            value = descriptor.value.call(node, '*');
+          }
         }
         if (!ok(value)) {
           bad.push(key);
@@ -60,7 +64,7 @@ Each member of each sandbox world node returns a primitive, a sandbox world node
       }
     }
     return {nodes: nodes.length, members: Object.getOwnPropertyNames(proto).length, bad};
-  })() => {"nodes":10,"members":27,"bad":[]}
+  })() => {"nodes":10,"members":41,"bad":[]}
 Main world state: {
     bodyHasExpando : false
     domUnchanged : true
@@ -107,7 +111,7 @@ Write attempts do not change the main world:
     Object.prototype.sandboxPollution = 'sandbox';
     globalThis.sandboxGlobal = 'sandbox';
     return {strictWritesThatThrew, strictWritesThatDidNotThrow, definePropertyCallsThatThrew};
-  })() => {"strictWritesThatThrew":180,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
+  })() => {"strictWritesThatThrew":290,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
 document.querySelector('#target').textContent => "hello world"
 Object.getOwnPropertyNames(document.querySelector('#target')) => []
 Main world state: {

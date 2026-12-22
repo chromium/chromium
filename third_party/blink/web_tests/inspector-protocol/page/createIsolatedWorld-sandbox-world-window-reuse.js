@@ -74,6 +74,9 @@
   // A retained node still reads the old document, as in the main world.
   await log(`oldNode.textContent`);
   await log(`oldDocument.querySelector('#old') === oldNode`);
+  await log(`oldDocument.location`);
+  await log(`oldDocument.URL`);
+  await log(`document.location.href === window.location.href`);
   await log(`typeof window`);
 
   testRunner.log('\nAfter a second navigation, which creates a new window:');

@@ -22,9 +22,31 @@
     [RaisesException] readonly attribute DOMString id;
     [RaisesException] readonly attribute DOMString className;
 
-    // Returns the document's body element, or null for non-Document nodes and
-    // when Document::body() is null.
+    // Document-only properties. Each returns null for non-Document nodes.
+    // `hidden` reflects Document.hidden only (not HTMLElement.hidden, which
+    // can be "until-found"). `location` returns a fresh frozen plain object
+    // snapshot on each access (`document.location !== document.location` and
+    // `document.location !== window.location`), or null for a detached/foreign
+    // Document.
     [RaisesException] readonly attribute SandboxWorldNode? body;
+    [RaisesException] readonly attribute SandboxWorldNode? documentElement;
+    [RaisesException] readonly attribute SandboxWorldNode? head;
+    [RaisesException] readonly attribute SandboxWorldNode? scrollingElement;
+    [RaisesException] readonly attribute USVString? URL;
+    [RaisesException] readonly attribute DOMString? title;
+    [RaisesException] readonly attribute DOMString? readyState;
+    [RaisesException] readonly attribute USVString? referrer;
+    [RaisesException] readonly attribute DOMString? visibilityState;
+    [RaisesException] readonly attribute boolean? hidden;
+    [RaisesException, CallWith=ScriptState] readonly attribute any location;
+
+    // Document and ShadowRoot (TreeScope) members. Return null or an empty
+    // array for other node types.
+    [RaisesException] readonly attribute SandboxWorldNode? activeElement;
+    [RaisesException] SandboxWorldNode? getElementById(DOMString elementId);
+    [RaisesException] SandboxWorldNode? elementFromPoint(double x, double y);
+    [RaisesException] sequence<SandboxWorldNode> elementsFromPoint(double x, double y);
+
     [RaisesException] readonly attribute SandboxWorldNode? parentNode;
     [RaisesException] readonly attribute SandboxWorldNode? firstChild;
     [RaisesException] readonly attribute SandboxWorldNode? lastChild;

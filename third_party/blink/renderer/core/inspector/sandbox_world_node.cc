@@ -6,7 +6,9 @@
 
 #include "base/check.h"
 #include "base/containers/span.h"
+#include "third_party/blink/public/common/metrics/document_update_reason.h"
 #include "third_party/blink/public/mojom/forms/form_control_type.mojom-blink.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_document_ready_state.h"
 #include "third_party/blink/renderer/core/dom/attribute.h"
 #include "third_party/blink/renderer/core/dom/container_node.h"
 #include "third_party/blink/renderer/core/dom/document.h"
@@ -15,15 +17,18 @@
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
+#include "third_party/blink/renderer/core/dom/tree_scope.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
+#include "third_party/blink/renderer/core/html/html_head_element.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
+#include "third_party/blink/renderer/platform/weborigin/kurl.h"
 #include "third_party/blink/renderer/platform/wtf/text/ascii_ctype.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/character_visitor.h"
@@ -68,6 +73,16 @@ String ConvertDataAttributeToDatasetKey(const StringView& attr_name) {
   return VisitCharacters(attr_name, [](auto chars) {
     return ConvertDataAttributeToDatasetKey(chars);
   });
+}
+
+TreeScope* AsTreeScope(Node* node) {
+  if (auto* doc = DynamicTo<Document>(node)) {
+    return doc;
+  }
+  if (auto* shadow_root = DynamicTo<ShadowRoot>(node)) {
+    return shadow_root;
+  }
+  return nullptr;
 }
 
 }  // namespace
@@ -153,6 +168,166 @@ SandboxWorldNode* SandboxWorldNode::body(ExceptionState& exception_state) {
   }
   auto* doc = DynamicTo<Document>(node_.Get());
   return doc ? context_->Wrap(doc->body()) : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::documentElement(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? context_->Wrap(doc->documentElement()) : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::head(ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? context_->Wrap(doc->head()) : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::scrollingElement(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? context_->Wrap(doc->scrollingElement()) : nullptr;
+}
+
+String SandboxWorldNode::URL(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? doc->urlForBinding().GetString() : String();
+}
+
+String SandboxWorldNode::title(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  if (!doc) {
+    return String();
+  }
+  String value = doc->title();
+  return value.IsNull() ? g_empty_string : value;
+}
+
+String SandboxWorldNode::readyState(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? doc->readyState().AsString() : String();
+}
+
+String SandboxWorldNode::referrer(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  if (!doc) {
+    return String();
+  }
+  const AtomicString& value = doc->referrer();
+  return value.IsNull() ? g_empty_string : String(value);
+}
+
+String SandboxWorldNode::visibilityState(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? doc->visibilityStateAsString() : String();
+}
+
+std::optional<bool> SandboxWorldNode::hidden(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return std::nullopt;
+  }
+  auto* doc = DynamicTo<Document>(node_.Get());
+  return doc ? std::optional<bool>(doc->hidden()) : std::nullopt;
+}
+
+ScriptValue SandboxWorldNode::location(ScriptState* script_state,
+                                       ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return ScriptValue();
+  }
+  v8::Isolate* isolate = script_state->GetIsolate();
+  auto* doc = DynamicTo<Document>(node_.Get());
+  if (!doc || !doc->GetFrame() || doc->domWindow() != context_->DomWindow()) {
+    return ScriptValue::CreateNull(isolate);
+  }
+  TryRethrowScope rethrow_scope(isolate, exception_state);
+  v8::Local<v8::Object> location_obj;
+  if (!context_->CreateLocationObject(script_state).ToLocal(&location_obj)) {
+    CHECK(rethrow_scope.HasCaught());
+    return ScriptValue();
+  }
+  return ScriptValue(isolate, location_obj);
+}
+
+SandboxWorldNode* SandboxWorldNode::activeElement(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  TreeScope* tree_scope = AsTreeScope(node_.Get());
+  return tree_scope ? context_->Wrap(tree_scope->activeElement()) : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::getElementById(
+    const String& element_id,
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  TreeScope* tree_scope = AsTreeScope(node_.Get());
+  return tree_scope ? context_->Wrap(
+                          tree_scope->getElementById(AtomicString(element_id)))
+                    : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::elementFromPoint(
+    double x,
+    double y,
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  TreeScope* tree_scope = AsTreeScope(node_.Get());
+  if (!tree_scope) {
+    return nullptr;
+  }
+  tree_scope->GetDocument().UpdateStyleAndLayout(
+      DocumentUpdateReason::kInspector);
+  return context_->Wrap(tree_scope->ElementFromPoint(x, y));
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::elementsFromPoint(
+    double x,
+    double y,
+    ExceptionState& exception_state) {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  TreeScope* tree_scope = AsTreeScope(node_.Get());
+  if (!tree_scope) {
+    return result;
+  }
+  tree_scope->GetDocument().UpdateStyleAndLayout(
+      DocumentUpdateReason::kInspector);
+  for (Element* element : tree_scope->ElementsFromPoint(x, y)) {
+    result.push_back(context_->Wrap(element));
+  }
+  return result;
 }
 
 SandboxWorldNode* SandboxWorldNode::parentNode(
