@@ -18,6 +18,7 @@
     [RaisesException] readonly attribute DOMString nodeName;
     [RaisesException] readonly attribute DOMString? nodeValue;
     [RaisesException] readonly attribute DOMString? textContent;
+    [RaisesException] readonly attribute DOMString? innerText;
     [RaisesException] readonly attribute DOMString? tagName;
     [RaisesException] readonly attribute DOMString id;
     [RaisesException] readonly attribute DOMString className;
@@ -48,13 +49,30 @@
     [RaisesException] sequence<SandboxWorldNode> elementsFromPoint(double x, double y);
 
     [RaisesException] readonly attribute SandboxWorldNode? parentNode;
+    [RaisesException] readonly attribute SandboxWorldNode? parentElement;
     [RaisesException] readonly attribute SandboxWorldNode? firstChild;
     [RaisesException] readonly attribute SandboxWorldNode? lastChild;
     [RaisesException] readonly attribute SandboxWorldNode? previousSibling;
     [RaisesException] readonly attribute SandboxWorldNode? nextSibling;
+    [RaisesException] readonly attribute SandboxWorldNode? firstElementChild;
+    [RaisesException] readonly attribute SandboxWorldNode? lastElementChild;
+    [RaisesException] readonly attribute SandboxWorldNode? previousElementSibling;
+    [RaisesException] readonly attribute SandboxWorldNode? nextElementSibling;
+    [RaisesException] readonly attribute unsigned long childElementCount;
+    [RaisesException] readonly attribute boolean isConnected;
+    [RaisesException] boolean contains(SandboxWorldNode? other);
+    // Prototype omits optional GetRootNodeOptions ({composed}).
+    [RaisesException] SandboxWorldNode getRootNode();
     [RaisesException] readonly attribute SandboxWorldNode? shadowRoot;
+    [RaisesException] readonly attribute SandboxWorldNode? host;
+    [RaisesException] readonly attribute SandboxWorldNode? assignedSlot;
+    // Prototype omits optional AssignedNodesOptions ({flatten}).
+    [RaisesException] sequence<SandboxWorldNode> assignedNodes();
+    [RaisesException] sequence<SandboxWorldNode> assignedElements();
     [RaisesException] readonly attribute FrozenArray<SandboxWorldNode> children;
     [RaisesException] sequence<SandboxWorldNode> getChildNodes();
+    [RaisesException] sequence<SandboxWorldNode> getElementsByTagName(DOMString qualifiedName);
+    [RaisesException] sequence<SandboxWorldNode> getElementsByClassName(DOMString classNames);
 
     [RaisesException] readonly attribute DOMString? value;
     [RaisesException] readonly attribute boolean? checked;

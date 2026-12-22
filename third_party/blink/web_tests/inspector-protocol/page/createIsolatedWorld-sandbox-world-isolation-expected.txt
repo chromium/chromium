@@ -19,6 +19,7 @@ try { document.querySelector.call({}, 'div') } catch (e) { [e.name, e instanceof
 try { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(document), 'nodeType').get.call(globalThis) } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
 try { document.querySelector('!!!') } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
 try { document.getAttribute() } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
+try { document.contains({}) } catch (e) { [e.name, e instanceof TypeError, e.constructor.constructor('return this')() === globalThis] } => ["TypeError",true,true]
 try { document.querySelector({toString() { throw new RangeError('from toString'); }}) } catch (e) { e.name } => "RangeError"
 
 Dynamic import is not available:
@@ -54,6 +55,11 @@ Each member of each sandbox world node returns a primitive, a sandbox world node
         } else if (typeof descriptor.value === 'function') {
           if (key === 'elementFromPoint' || key === 'elementsFromPoint') {
             value = descriptor.value.call(node, 0, 0);
+          } else if (key === 'contains') {
+            value = [
+              descriptor.value.call(node, node),
+              descriptor.value.call(node, null),
+            ];
           } else {
             value = descriptor.value.call(node, '*');
           }
@@ -64,7 +70,7 @@ Each member of each sandbox world node returns a primitive, a sandbox world node
       }
     }
     return {nodes: nodes.length, members: Object.getOwnPropertyNames(proto).length, bad};
-  })() => {"nodes":10,"members":41,"bad":[]}
+  })() => {"nodes":10,"members":57,"bad":[]}
 Main world state: {
     bodyHasExpando : false
     domUnchanged : true
@@ -111,7 +117,7 @@ Write attempts do not change the main world:
     Object.prototype.sandboxPollution = 'sandbox';
     globalThis.sandboxGlobal = 'sandbox';
     return {strictWritesThatThrew, strictWritesThatDidNotThrow, definePropertyCallsThatThrew};
-  })() => {"strictWritesThatThrew":290,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
+  })() => {"strictWritesThatThrew":390,"strictWritesThatDidNotThrow":0,"definePropertyCallsThatThrew":10}
 document.querySelector('#target').textContent => "hello world"
 Object.getOwnPropertyNames(document.querySelector('#target')) => []
 Main world state: {

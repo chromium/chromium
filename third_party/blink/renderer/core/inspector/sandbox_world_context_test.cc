@@ -16,7 +16,9 @@
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
+#include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -102,6 +104,8 @@ const char kCallEachMember[] = R"JS(
       try {
         if (name === 'elementFromPoint' || name === 'elementsFromPoint') {
           member.call(globalThis.saved, 0, 0);
+        } else if (name === 'contains') {
+          member.call(globalThis.saved, null);
         } else {
           member.call(globalThis.saved, 'div');
         }
@@ -745,6 +749,167 @@ TEST_F(SandboxWorldContextTest, SandboxWorldNodeDocumentAndTreeScopeApis) {
   // Removing <head> makes document.head return null.
   EXPECT_EQ("removed", Run(main_context, "document.head.remove(); 'removed';"));
   EXPECT_EQ("true", Run(context, "String(document.head === null)"));
+}
+
+// Verifies read-only traversal, innerText, shadow DOM, and query APIs on
+// SandboxWorldNode, including content-visibility:hidden, password inputs,
+// closed and UA shadow roots, uppercase HTML tag names via createElementNS,
+// quirks-mode class matching, detached subtrees, and cross-world contains().
+TEST_F(SandboxWorldContextTest, SandboxWorldNodeTraversalInnerTextAndShadow) {
+  SetBodyInnerHTML(R"HTML(
+    <div id='wrap'>
+      text-before
+      <span id='first' class='item alpha'>visible</span>
+      <span id='hidden' class='item' style='display:none'>secret</span>
+      <p id='last' class='item alpha beta'>end</p>
+    </div>
+    <div id='locked' style='content-visibility:hidden'>locked-text</div>
+    <div id='empty'></div>
+    <input id='pw' type='password' value='hunter2'>
+    <svg id='svg'><linearGradient id='grad'></linearGradient></svg>
+    <div id='host'>slotted-text<!-- c --><em id='slotted'>el</em></div>
+    <slot id='lightSlot'></slot>
+    <details id='details'><summary id='summary'>toggle</summary>body</details>
+  )HTML");
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    // Attach a closed shadow root with a slot to test slot assignment APIs.
+    const host = document.getElementById('host');
+    host.attachShadow({mode: 'closed'}).innerHTML =
+        '<slot id="s" class="x"></slot>';
+    // Create an uppercase XHTML element to verify case-sensitive tag matching.
+    const upper = document.createElementNS('http://www.w3.org/1999/xhtml', 'DIV');
+    upper.id = 'upperNs';
+    document.getElementById('wrap').appendChild(upper);
+    'setup';
+  )JS"));
+  UpdateAllLifecyclePhasesForTest();
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  Persistent<SandboxWorldContext> other_context =
+      SandboxWorldContext::Create(GetFrame(), "other world");
+  ASSERT_TRUE(other_context);
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      const wrap = document.getElementById('wrap');
+      const text = wrap.firstChild;
+      const first = document.getElementById('first');
+      const hidden = document.getElementById('hidden');
+      const last = document.getElementById('last');
+      const upperNs = document.getElementById('upperNs');
+      const host = document.getElementById('host');
+      const slotted = document.getElementById('slotted');
+      const slottedText = host.firstChild;
+      const shadow = host.shadowRoot;
+      const slot = shadow.getElementById('s');
+      const checks = [
+        ['innerTextExcludesHidden',
+         wrap.innerText.includes('visible') &&
+         !wrap.innerText.includes('secret') &&
+         wrap.innerText.includes('end')],
+        ['innerTextLocked', document.getElementById('locked').innerText === ''],
+        ['innerTextEmpty', document.getElementById('empty').innerText === ''],
+        ['innerTextPassword', document.getElementById('pw').innerText === ''],
+        ['innerTextSvg', document.getElementById('svg').innerText === null],
+        ['innerTextText', text.innerText === null],
+        ['nonElementInnerText', document.innerText === null],
+        ['parentElement', first.parentElement === wrap],
+        ['docElemParentElement', document.documentElement.parentElement === null],
+        ['slotParentElement', slot.parentElement === null],
+        ['docParentElement', document.parentElement === null],
+        ['firstElementChild', wrap.firstElementChild === first],
+        ['lastElementChild', wrap.lastElementChild === upperNs],
+        ['nextElementSibling', first.nextElementSibling === hidden],
+        ['previousElementSibling', last.previousElementSibling === hidden],
+        ['childElementCount', wrap.childElementCount === 4],
+        ['textChildMetrics', text.firstElementChild === null &&
+                             text.lastElementChild === null &&
+                             text.childElementCount === 0 &&
+                             text.getElementsByTagName('*').length === 0 &&
+                             text.getElementsByClassName('item').length === 0],
+        ['isConnected', first.isConnected === true],
+        ['containsTrue', wrap.contains(first) === true],
+        ['containsSelf', wrap.contains(wrap) === true],
+        ['containsFalse', first.contains(wrap) === false],
+        ['containsNull', wrap.contains(null) === false],
+        ['hostDoesNotContainSlot', host.contains(slot) === false],
+        ['getRootNodeDoc', first.getRootNode() === document],
+        ['getRootNodeShadow', slot.getRootNode() === shadow],
+        ['shadowHost', shadow.host === host],
+        ['nonShadowHost', host.host === null],
+        ['assignedSlot', slotted.assignedSlot === slot],
+        ['assignedSlotText', slottedText.assignedSlot === slot],
+        ['unslottedNull', first.assignedSlot === null],
+        ['uaAssignedSlotNull', document.getElementById('summary').assignedSlot === null],
+        ['assignedNodes', slot.assignedNodes().length === 2 &&
+                          slot.assignedNodes()[0] === slottedText &&
+                          slot.assignedNodes()[1] === slotted],
+        ['assignedElements', slot.assignedElements().length === 1 &&
+                             slot.assignedElements()[0] === slotted],
+        ['lightSlotEmpty', document.getElementById('lightSlot').assignedNodes().length === 0],
+        ['nonSlotAssigned', first.assignedNodes().length === 0 &&
+                            first.assignedElements().length === 0],
+        ['getElementsByTagName', wrap.getElementsByTagName('span').length === 2],
+        ['getElementsByTagNameUpper', wrap.getElementsByTagName('SPAN').length === 2],
+        ['getElementsByTagNameStar', wrap.getElementsByTagName('*').length === 4],
+        ['getElementsByTagNameSvgCase',
+         document.getElementsByTagName('linearGradient').length === 1 &&
+         document.getElementsByTagName('lineargradient').length === 0],
+        ['getElementsByTagNameUpperNs',
+         wrap.getElementsByTagName('div').length === 0 &&
+         wrap.getElementsByTagName('DIV').length === 0],
+        ['getElementsByTagNameShadow', shadow.getElementsByTagName('slot').length === 0],
+        ['getElementsByClassName', wrap.getElementsByClassName('alpha item').length === 2],
+        ['getElementsByClassNameStandardsCase', wrap.getElementsByClassName('ALPHA ITEM').length === 0],
+        ['getElementsByClassNameEmpty', wrap.getElementsByClassName('').length === 0],
+        ['getElementsByClassNameWhitespace', wrap.getElementsByClassName('   ').length === 0],
+        ['getElementsByClassNameShadow', shadow.getElementsByClassName('x').length === 0],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+
+  // In quirks mode, getElementsByClassName matches ASCII case-insensitively.
+  GetDocument().SetCompatibilityMode(Document::kQuirksMode);
+  EXPECT_EQ("added", Run(main_context, R"JS(
+    const q = document.createElement('div');
+    q.className = 'QuirkClass';
+    document.getElementById('wrap').appendChild(q);
+    'added';
+  )JS"));
+  EXPECT_EQ("1", Run(context,
+                     "String(document.getElementById('wrap')"
+                     ".getElementsByClassName('QUIRKCLASS').length)"));
+
+  // A detached node and its descendants return the detached subtree root from
+  // getRootNode().
+  EXPECT_EQ("saved",
+            Run(context,
+                "globalThis.detached = document.getElementById('first');"
+                "'saved';"));
+  EXPECT_EQ("removed",
+            Run(main_context,
+                "document.getElementById('first').remove(); 'removed';"));
+  EXPECT_EQ("true", Run(context,
+                        "String(detached.isConnected === false && "
+                        "detached.getRootNode() === detached && "
+                        "detached.firstChild.getRootNode() === detached)"));
+
+  // contains() rejects a SandboxWorldNode belonging to a different world.
+  DummyExceptionStateForTesting es;
+  EXPECT_FALSE(
+      sandbox_context->Wrap(GetDocument().documentElement())
+          ->contains(other_context->Wrap(GetDocument().documentElement()), es));
+  EXPECT_FALSE(es.HadException());
 }
 
 }  // namespace blink

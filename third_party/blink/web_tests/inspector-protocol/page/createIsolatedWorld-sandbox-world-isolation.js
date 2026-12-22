@@ -34,18 +34,31 @@
       };
     };
     for (const name of ['nodeType', 'nodeName', 'nodeValue', 'textContent',
-                        'parentNode', 'firstChild', 'lastChild',
-                        'previousSibling', 'nextSibling', 'childNodes']) {
+                        'parentNode', 'parentElement', 'firstChild',
+                        'lastChild', 'previousSibling', 'nextSibling',
+                        'childNodes', 'isConnected']) {
       trapGetter(Node.prototype, name);
     }
-    for (const name
-             of ['tagName', 'id', 'className', 'shadowRoot', 'children']) {
+    for (const name of ['contains', 'getRootNode']) {
+      trapMethod(Node.prototype, name);
+    }
+    for (const name of ['tagName', 'id', 'className', 'shadowRoot', 'children',
+                        'firstElementChild', 'lastElementChild',
+                        'previousElementSibling', 'nextElementSibling',
+                        'childElementCount', 'assignedSlot']) {
       trapGetter(Element.prototype, name);
     }
     for (const name of ['hasAttribute', 'getAttribute', 'getAttributeNames',
                         'querySelector', 'querySelectorAll', 'closest',
-                        'matches', 'getBoundingClientRect']) {
+                        'matches', 'getBoundingClientRect',
+                        'getElementsByTagName', 'getElementsByClassName']) {
       trapMethod(Element.prototype, name);
+    }
+    trapGetter(HTMLElement.prototype, 'innerText');
+    trapGetter(ShadowRoot.prototype, 'host');
+    trapGetter(Text.prototype, 'assignedSlot');
+    for (const name of ['assignedNodes', 'assignedElements']) {
+      trapMethod(HTMLSlotElement.prototype, name);
     }
     window.originalBody =
         Object.getOwnPropertyDescriptor(Document.prototype, 'body').get;
@@ -60,7 +73,8 @@
       trapGetter(Document.prototype, name);
     }
     for (const name of ['querySelector', 'querySelectorAll', 'getElementById',
-                        'elementFromPoint', 'elementsFromPoint']) {
+                        'elementFromPoint', 'elementsFromPoint',
+                        'getElementsByTagName', 'getElementsByClassName']) {
       trapMethod(Document.prototype, name);
     }
     const originalInputValue =
@@ -158,6 +172,7 @@
           errorInfo}`);
   await log(`try { document.querySelector('!!!') } ${errorInfo}`);
   await log(`try { document.getAttribute() } ${errorInfo}`);
+  await log(`try { document.contains({}) } ${errorInfo}`);
   await log(
       `try { document.querySelector({toString() { throw new RangeError('from toString'); }}) } catch (e) { e.name }`);
 
@@ -255,6 +270,11 @@
         } else if (typeof descriptor.value === 'function') {
           if (key === 'elementFromPoint' || key === 'elementsFromPoint') {
             value = descriptor.value.call(node, 0, 0);
+          } else if (key === 'contains') {
+            value = [
+              descriptor.value.call(node, node),
+              descriptor.value.call(node, null),
+            ];
           } else {
             value = descriptor.value.call(node, '*');
           }

@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
+#include "third_party/blink/renderer/core/core_export.h"
 #include "third_party/blink/renderer/platform/bindings/script_wrappable.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_vector.h"
 #include "third_party/blink/renderer/platform/heap/member.h"
@@ -26,7 +27,7 @@ class ScriptState;
 // A sandbox world gets SandboxWorldNode wrappers and never gets wrappers of
 // the Node. All members return primitive values or other SandboxWorldNode
 // objects. No member runs main world script or changes the DOM.
-class SandboxWorldNode final : public ScriptWrappable {
+class CORE_EXPORT SandboxWorldNode final : public ScriptWrappable {
   DEFINE_WRAPPERTYPEINFO();
 
  public:
@@ -36,6 +37,7 @@ class SandboxWorldNode final : public ScriptWrappable {
   String nodeName(ExceptionState&) const;
   String nodeValue(ExceptionState&) const;
   String textContent(ExceptionState&) const;
+  String innerText(ExceptionState&) const;
   String tagName(ExceptionState&) const;
   String id(ExceptionState&) const;
   String className(ExceptionState&) const;
@@ -58,13 +60,32 @@ class SandboxWorldNode final : public ScriptWrappable {
                                                          double y,
                                                          ExceptionState&);
   SandboxWorldNode* parentNode(ExceptionState&) const;
+  SandboxWorldNode* parentElement(ExceptionState&);
   SandboxWorldNode* firstChild(ExceptionState&) const;
   SandboxWorldNode* lastChild(ExceptionState&) const;
   SandboxWorldNode* previousSibling(ExceptionState&) const;
   SandboxWorldNode* nextSibling(ExceptionState&) const;
+  SandboxWorldNode* firstElementChild(ExceptionState&);
+  SandboxWorldNode* lastElementChild(ExceptionState&);
+  SandboxWorldNode* previousElementSibling(ExceptionState&);
+  SandboxWorldNode* nextElementSibling(ExceptionState&);
+  uint32_t childElementCount(ExceptionState&) const;
+  bool isConnected(ExceptionState&) const;
+  bool contains(const SandboxWorldNode* other, ExceptionState&) const;
+  SandboxWorldNode* getRootNode(ExceptionState&);
   SandboxWorldNode* shadowRoot(ExceptionState&) const;
+  SandboxWorldNode* host(ExceptionState&);
+  SandboxWorldNode* assignedSlot(ExceptionState&);
+  HeapVector<Member<SandboxWorldNode>> assignedNodes(ExceptionState&);
+  HeapVector<Member<SandboxWorldNode>> assignedElements(ExceptionState&);
   HeapVector<Member<SandboxWorldNode>> children(ExceptionState&) const;
   HeapVector<Member<SandboxWorldNode>> getChildNodes(ExceptionState&) const;
+  HeapVector<Member<SandboxWorldNode>> getElementsByTagName(
+      const String& qualified_name,
+      ExceptionState&);
+  HeapVector<Member<SandboxWorldNode>> getElementsByClassName(
+      const String& class_names,
+      ExceptionState&);
 
   String value(ExceptionState&) const;
   std::optional<bool> checked(ExceptionState&) const;

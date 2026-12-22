@@ -16,6 +16,7 @@
 #include "third_party/blink/renderer/core/dom/element_traversal.h"
 #include "third_party/blink/renderer/core/dom/node.h"
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
+#include "third_party/blink/renderer/core/dom/space_split_string.h"
 #include "third_party/blink/renderer/core/dom/static_node_list.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
@@ -23,6 +24,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_text_area_element.h"
 #include "third_party/blink/renderer/core/html/html_element.h"
 #include "third_party/blink/renderer/core/html/html_head_element.h"
+#include "third_party/blink/renderer/core/html/html_slot_element.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
@@ -128,6 +130,20 @@ String SandboxWorldNode::textContent(ExceptionState& exception_state) const {
     return String();
   }
   return node_->textContent();
+}
+
+String SandboxWorldNode::innerText(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return String();
+  }
+  auto* html_element = DynamicTo<HTMLElement>(node_.Get());
+  if (!html_element) {
+    return String();
+  }
+  html_element->GetDocument().UpdateStyleAndLayoutForNode(
+      html_element, DocumentUpdateReason::kInspector);
+  String value = html_element->GetInnerTextWithoutUpdate();
+  return value.IsNull() ? g_empty_string : value;
 }
 
 String SandboxWorldNode::tagName(ExceptionState& exception_state) const {
@@ -338,6 +354,14 @@ SandboxWorldNode* SandboxWorldNode::parentNode(
   return context_->Wrap(node_->parentNode());
 }
 
+SandboxWorldNode* SandboxWorldNode::parentElement(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  return context_->Wrap(node_->parentElement());
+}
+
 SandboxWorldNode* SandboxWorldNode::firstChild(
     ExceptionState& exception_state) const {
   if (!CheckWorldIsAlive(exception_state)) {
@@ -370,6 +394,77 @@ SandboxWorldNode* SandboxWorldNode::nextSibling(
   return context_->Wrap(node_->nextSibling());
 }
 
+SandboxWorldNode* SandboxWorldNode::firstElementChild(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* container = DynamicTo<ContainerNode>(node_.Get());
+  return container ? context_->Wrap(ElementTraversal::FirstChild(*container))
+                   : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::lastElementChild(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* container = DynamicTo<ContainerNode>(node_.Get());
+  return container ? context_->Wrap(ElementTraversal::LastChild(*container))
+                   : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::previousElementSibling(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  return context_->Wrap(ElementTraversal::PreviousSibling(*node_));
+}
+
+SandboxWorldNode* SandboxWorldNode::nextElementSibling(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  return context_->Wrap(ElementTraversal::NextSibling(*node_));
+}
+
+uint32_t SandboxWorldNode::childElementCount(
+    ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return 0;
+  }
+  auto* container = DynamicTo<ContainerNode>(node_.Get());
+  return container ? container->childElementCount() : 0;
+}
+
+bool SandboxWorldNode::isConnected(ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return false;
+  }
+  return node_->isConnected();
+}
+
+bool SandboxWorldNode::contains(const SandboxWorldNode* other,
+                                ExceptionState& exception_state) const {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return false;
+  }
+  if (!other || !other->BelongsTo(context_) || !other->node_) {
+    return false;
+  }
+  return node_->contains(other->node_.Get());
+}
+
+SandboxWorldNode* SandboxWorldNode::getRootNode(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  return context_->Wrap(&node_->TreeRoot());
+}
+
 SandboxWorldNode* SandboxWorldNode::shadowRoot(
     ExceptionState& exception_state) const {
   if (!CheckWorldIsAlive(exception_state)) {
@@ -377,6 +472,60 @@ SandboxWorldNode* SandboxWorldNode::shadowRoot(
   }
   auto* element = DynamicTo<Element>(node_.Get());
   return element ? context_->Wrap(element->AuthorShadowRoot()) : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::host(ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  auto* shadow_root = DynamicTo<ShadowRoot>(node_.Get());
+  return shadow_root ? context_->Wrap(&shadow_root->host()) : nullptr;
+}
+
+SandboxWorldNode* SandboxWorldNode::assignedSlot(
+    ExceptionState& exception_state) {
+  if (!CheckWorldIsAlive(exception_state)) {
+    return nullptr;
+  }
+  ShadowRoot* root = node_->ShadowRootOfParent();
+  if (!root || root->IsUserAgent()) {
+    return nullptr;
+  }
+  return context_->Wrap(root->AssignedSlotFor(*node_));
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::assignedNodes(
+    ExceptionState& exception_state) {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  auto* slot = DynamicTo<HTMLSlotElement>(node_.Get());
+  if (!slot) {
+    return result;
+  }
+  for (Node* assigned : slot->AssignedNodes()) {
+    result.push_back(context_->Wrap(assigned));
+  }
+  return result;
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::assignedElements(
+    ExceptionState& exception_state) {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  auto* slot = DynamicTo<HTMLSlotElement>(node_.Get());
+  if (!slot) {
+    return result;
+  }
+  for (Node* assigned : slot->AssignedNodes()) {
+    if (IsA<Element>(assigned)) {
+      result.push_back(context_->Wrap(assigned));
+    }
+  }
+  return result;
 }
 
 HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::children(
@@ -403,6 +552,61 @@ HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::getChildNodes(
   }
   for (Node* child = node_->firstChild(); child; child = child->nextSibling()) {
     result.push_back(context_->Wrap(child));
+  }
+  return result;
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::getElementsByTagName(
+    const String& qualified_name,
+    ExceptionState& exception_state) {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  if (!IsA<Document>(node_.Get()) && !IsA<Element>(node_.Get())) {
+    return result;
+  }
+  auto* container = To<ContainerNode>(node_.Get());
+  const bool match_all = (qualified_name == "*");
+  const bool is_html_doc = node_->GetDocument().IsHTMLDocument();
+  const String lowered_qualified_name =
+      (is_html_doc && !match_all) ? qualified_name.ToAsciiLower() : String();
+  for (Element& element : ElementTraversal::DescendantsOf(*container)) {
+    if (match_all) {
+      result.push_back(context_->Wrap(&element));
+      continue;
+    }
+    const String& target_name = (is_html_doc && element.IsHTMLElement())
+                                    ? lowered_qualified_name
+                                    : qualified_name;
+    if (element.TagQName().ToString() == target_name) {
+      result.push_back(context_->Wrap(&element));
+    }
+  }
+  return result;
+}
+
+HeapVector<Member<SandboxWorldNode>> SandboxWorldNode::getElementsByClassName(
+    const String& class_names,
+    ExceptionState& exception_state) {
+  HeapVector<Member<SandboxWorldNode>> result;
+  if (!CheckWorldIsAlive(exception_state)) {
+    return result;
+  }
+  if (!IsA<Document>(node_.Get()) && !IsA<Element>(node_.Get())) {
+    return result;
+  }
+  auto* container = To<ContainerNode>(node_.Get());
+  SpaceSplitString classes{AtomicString(node_->GetDocument().InQuirksMode()
+                                            ? class_names.ToAsciiLower()
+                                            : class_names)};
+  if (classes.size() == 0) {
+    return result;
+  }
+  for (Element& element : ElementTraversal::DescendantsOf(*container)) {
+    if (element.HasClass() && element.ClassNames().ContainsAll(classes)) {
+      result.push_back(context_->Wrap(&element));
+    }
   }
   return result;
 }
