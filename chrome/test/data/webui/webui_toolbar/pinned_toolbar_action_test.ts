@@ -676,6 +676,58 @@ suite('PinnedToolbarAction', function() {
         assertEquals(3, showContextMenuCalls);
       });
 
+  test('Skips invoking action while showing a bubble', async () => {
+    let invokeCalls = 0;
+    const mockHandler: Partial<ToolbarUIServiceInterface> = {
+      invokePinnedToolbarAction: () => {
+        invokeCalls++;
+      },
+    };
+    BrowserProxyImpl.setInstance({
+      toolbarUIHandler: mockHandler as ToolbarUIServiceInterface,
+    } as BrowserProxy);
+
+    const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
+    const leftClick = () => {
+      button.dispatchEvent(new PointerEvent(
+          'pointerdown', {button: 0, pointerType: 'mouse', bubbles: true}));
+      button.dispatchEvent(new PointerEvent(
+          'click', {button: 0, pointerType: 'mouse', bubbles: true}));
+    };
+
+    // When no bubble is showing, a pointer click invokes the action.
+    leftClick();
+    assertEquals(1, invokeCalls);
+
+    // While isShowingBubble is true, a pointer click does not invoke the
+    // action.
+    action.state = {...action.state, isShowingBubble: true};
+    await microtasksFinished();
+    leftClick();
+    assertEquals(1, invokeCalls);
+
+    // Keyboard activation still invokes the action even while isShowingBubble
+    // is true and after a suppressed pointerdown.
+    button.dispatchEvent(new PointerEvent(
+        'pointerdown', {button: 0, pointerType: 'mouse', bubbles: true}));
+    button.dispatchEvent(
+        new PointerEvent('click', {pointerType: '', bubbles: true}));
+    assertEquals(2, invokeCalls);
+
+    // A pointer click arriving immediately after isShowingBubble becomes false
+    // is still suppressed by the post-close window.
+    action.state = {...action.state, isShowingBubble: false};
+    await microtasksFinished();
+    leftClick();
+    assertEquals(2, invokeCalls);
+
+    // Once past the post-close suppression window, pointer clicks invoke the
+    // action again.
+    action.bubbleTracker.lastUnhighlightedTime = performance.now() - 200;
+    leftClick();
+    assertEquals(3, invokeCalls);
+  });
+
   test('Disabled action ignores pointer events', async () => {
     const button = action.shadowRoot.querySelector('toolbar-chip-button')!;
     assertFalse(getComputedStyle(button).pointerEvents === 'none');

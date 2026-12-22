@@ -21,6 +21,7 @@
 #include "chrome/browser/ui/views/toolbar/pinned_action_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/test_support/app_menu_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
+#include "chrome/browser/ui/views/toolbar/webui_test_utils.h"
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/media_router/browser/media_router_dialog_controller.h"
@@ -226,13 +227,20 @@ IN_PROC_BROWSER_TEST_F(MediaRouterUIInteractiveUITest,
     // The reload should have closed the dialog.
     EXPECT_FALSE(dialog_controller->IsShowingMediaRouterDialog());
 
-    // Wait for `views::kMinimumTimeBetweenButtonClicks` after the bubble closes
-    // and unhighlights the toolbar button so the subsequent click is not
-    // suppressed.
+    // Flush WebUI toolbar pipes so the renderer has processed the
+    // `is_showing_bubble = false` update before waiting out the
+    // click-suppression window.
+    if (features::IsWebUIPinnedToolbarActionsEnabled()) {
+      ASSERT_TRUE(FlushWebUIToolbarPipes(browser()));
+    }
+
+    // Wait longer than `views::kMinimumTimeBetweenButtonClicks` after the
+    // bubble closes and unhighlights the toolbar button so the subsequent click
+    // is not suppressed.
     base::RunLoop click_suppression_wait;
     base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
         FROM_HERE, click_suppression_wait.QuitClosure(),
-        views::kMinimumTimeBetweenButtonClicks);
+        views::kMinimumTimeBetweenButtonClicks * 1.1);
     click_suppression_wait.Run();
   }
 

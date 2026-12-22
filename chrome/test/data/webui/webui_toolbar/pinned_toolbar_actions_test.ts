@@ -112,6 +112,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: 2,  // kShowPasswordsBubbleOrPage
@@ -129,6 +130,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: PinnedToolbarAction.kDivider,
@@ -146,6 +148,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
     ];
     await microtasksFinished();
@@ -169,6 +172,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: PinnedToolbarAction.kDivider,
@@ -186,6 +190,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: 3,
@@ -203,6 +208,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
     ];
     await microtasksFinished();
@@ -388,6 +394,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: 2,
@@ -405,6 +412,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
     ];
     await microtasksFinished();
@@ -469,6 +477,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: PinnedToolbarAction.kDivider,
@@ -486,6 +495,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: 3,
@@ -503,6 +513,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
     ];
     await microtasksFinished();
@@ -653,6 +664,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: 1,
@@ -670,6 +682,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
       {
         action: PinnedToolbarAction.kDivider,
@@ -687,6 +700,7 @@ suite('PinnedToolbarActions', function() {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       },
     ];
     await microtasksFinished();

@@ -37,6 +37,7 @@ const initialState: PinnedToolbarActionState = {
   badgeNumber: null,
   iconSizeDelta: 0,
   isContextMenuVisible: false,
+  isShowingBubble: false,
 };
 
 const PinnedToolbarActionElementBase = OverflowableToolbarActionMixin(
@@ -84,6 +85,9 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
 
   // Tracks whether this action's context menu is showing.
   contextMenuTracker: HighlightTracker = new HighlightTracker(BUTTON_RIGHT);
+  // Tracks whether this action is showing a bubble (even if anchored
+  // elsewhere, such as the avatar pill).
+  bubbleTracker: HighlightTracker = new HighlightTracker();
 
   override willUpdate(changedProperties: PropertyValues<this>) {
     super.willUpdate(changedProperties);
@@ -92,6 +96,7 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
         changedProperties.has('trackedHighlighted')) {
       this.contextMenuTracker.onHighlightChanged(
           this.state.isContextMenuVisible);
+      this.bubbleTracker.onHighlightChanged(this.state.isShowingBubble);
       // Highlighted actions, i.e. ones with an open side panel or with a
       // context menu or bubble anchored to them, may not be hidden due to
       // overflow.
@@ -109,11 +114,14 @@ export class PinnedToolbarActionElement extends PinnedToolbarActionElementBase {
 
   protected onPointerdown_(e: PointerEvent) {
     this.highlightTracker.onPointerdown(e);
+    this.bubbleTracker.onPointerdown(e);
     this.contextMenuTracker.onPointerdown(e);
   }
 
   protected onActionClick_(e: PointerEvent) {
-    if (!this.highlightTracker.shouldSkipClick(e)) {
+    const skipForHighlight = this.highlightTracker.shouldSkipClick(e);
+    const skipForBubble = this.bubbleTracker.shouldSkipClick(e);
+    if (!skipForHighlight && !skipForBubble) {
       TrackedElementManager.getInstance().notifyElementActivated(this);
       this.browserProxy_.toolbarUIHandler.invokePinnedToolbarAction(
           this.state.action);

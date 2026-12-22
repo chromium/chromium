@@ -860,6 +860,7 @@ suite('ToolbarAppTest', () => {
             PinnedToolbarActionEngagedIndicatorStyle.kUnderline,
         iconSizeDelta: 0,
         isContextMenuVisible: false,
+        isShowingBubble: false,
       };
     };
     // Waits for the next animation frame. Animation frame callbacks run in the

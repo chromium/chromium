@@ -251,6 +251,7 @@ void WebUIPinnedToolbarActions::OnActionsChanged() {
     state->is_context_menu_visible = menu_runner_ &&
                                      menu_runner_->IsRunning() &&
                                      active_context_menu_action_ == id;
+    state->is_showing_bubble = item->GetIsShowingBubble();
     state->is_active = IsActionHighlighted(id);
     state->enabled = item->GetEnabled();
     state->reorderable = pinned && CanReorderPinnedActions();

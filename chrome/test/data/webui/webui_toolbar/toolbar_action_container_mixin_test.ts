@@ -782,6 +782,7 @@ suite('ToolbarActionContainerMixinTest', function() {
           badgeNumber: null,
           iconSizeDelta: 0,
           isContextMenuVisible: false,
+          isShowingBubble: false,
         },
       ];
       await microtasksFinished();
@@ -803,6 +804,7 @@ suite('ToolbarActionContainerMixinTest', function() {
           badgeNumber: null,
           iconSizeDelta: 0,
           isContextMenuVisible: false,
+          isShowingBubble: false,
         },
       ];
       await microtasksFinished();

@@ -918,6 +918,16 @@ struct PinnedToolbarActionState {
   // Whether this action's context menu is currently visible. Used to suppress
   // immediately reopening the context menu when a right-click dismisses it.
   bool is_context_menu_visible;
+
+  // Whether this action is currently showing a bubble (even if anchored
+  // elsewhere, such as the avatar pill). Mirrors
+  // `actions::ActionItem::GetIsShowingBubble()` and
+  // `PinnedActionToolbarButton::is_action_showing_bubble_`. Used with
+  // `HighlightTracker` to suppress re-invoking the action on pointer clicks
+  // while the bubble is shown, as well as for 100ms after `is_showing_bubble`
+  // becomes false (unlike `PinnedActionToolbarButton`, to account for IPC
+  // ordering races when a pointerdown dismisses the bubble).
+  bool is_showing_bubble = false;
 };
 
 struct LocationBarState {

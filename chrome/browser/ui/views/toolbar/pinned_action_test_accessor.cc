@@ -250,6 +250,9 @@ void PinnedActionTestAccessor::Click() const {
   }
   ASSERT_TRUE(element);
   const bool is_webui = element->IsA<ui::TrackedElementWebUI>();
+  if (is_webui) {
+    EXPECT_TRUE(FlushWebUIToolbarPipes(browser_));
+  }
   ui::test::InteractionTestUtil test_util;
   test_util.AddSimulator(
       std::make_unique<views::test::InteractionTestUtilSimulatorViews>());
