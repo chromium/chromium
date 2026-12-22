@@ -4440,7 +4440,6 @@ IN_PROC_BROWSER_TEST_F(ContextualTasksComposeboxHandlerTest,
   // Assert: Verify the tool successfully restored/persisted to Canvas.
   EXPECT_EQ(model->get_state_for_testing().active_tool,
             omnibox::ToolMode::TOOL_MODE_CANVAS);
-  EXPECT_TRUE(model->get_state_for_testing().is_canvas_query_submitted);
 }
 
 IN_PROC_BROWSER_TEST_F(

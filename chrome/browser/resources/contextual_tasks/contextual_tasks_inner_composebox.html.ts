@@ -42,9 +42,8 @@ export function getHtml(this: ContextualTasksInnerComposeboxElement) {
         id="voiceToolChipsContainer" slot="tool-chip"
         part="tool-chips-container">
       <cr-composebox-tool-chip exportparts="tool-chip-label"
-          .inputState="${this.inputState}"
-          .isCanvasQuerySubmitted="${this.isCanvasQuerySubmitted}"
-          @tool-click="${this.onToolClick}" part="tool-chip">
+          .inputState="${this.inputState}" @tool-click="${this.onToolClick}"
+          part="tool-chip">
       </cr-composebox-tool-chip>
     </div>
   ` : ''}

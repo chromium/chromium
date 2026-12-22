@@ -277,7 +277,6 @@ IN_PROC_BROWSER_TEST_P(ContextualTasksComposeBoxPixelTest, Screenshots) {
                   hintText: '',
                   maxInputsByType: {},
                   maxTotalInputs: 10,
-                  isCanvasQuerySubmitted: false,
                   willFulfillInAim: true,
                 };
 

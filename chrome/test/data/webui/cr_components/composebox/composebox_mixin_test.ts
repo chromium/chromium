@@ -1408,7 +1408,6 @@ suite('ComposeboxMixinTest', () => {
       hintText: 'Hint',
       maxInputsByType: {},
       maxTotalInputs: 5,
-      isCanvasQuerySubmitted: false,
       willFulfillInAim: true,
     } as unknown as InputState;
     element.onInputStateChanged(inputState);

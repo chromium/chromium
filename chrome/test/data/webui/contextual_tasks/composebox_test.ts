@@ -13,7 +13,6 @@ import type {ComposeboxDropdownElement} from 'chrome://resources/cr_components/c
 import {ComposeboxProxyImpl} from 'chrome://resources/cr_components/composebox/composebox_proxy.js';
 import {InputType, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import type {InputState} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
-import type {ComposeboxToolChipElement} from 'chrome://resources/cr_components/composebox/composebox_tool_chip.js';
 import {VoiceSearchAction, VoiceSearchQuerySource} from 'chrome://resources/cr_components/composebox/composebox_voice_search.js';
 import {WindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
 import {createAutocompleteMatch} from 'chrome://resources/cr_components/search/autocomplete_match_utils.js';
@@ -995,7 +994,7 @@ suite('ContextualTasksComposeboxTest AutocompleteFocusAndOffline', () => {
 suite('ContextualTasksComposeboxTest CanvasAndAutoSuggestedTabs', () => {
   installComposeboxTestHooks();
 
-  test('CanvasChipRemovabilityBasedOnQuerySubmission', async () => {
+  test('CanvasChipIsRemovable', async () => {
     const innerComposebox = contextualTasksApp.$.composebox.$.composebox;
 
     const getChip = () => {
@@ -1010,66 +1009,6 @@ suite('ContextualTasksComposeboxTest CanvasAndAutoSuggestedTabs', () => {
 
     const toolChip = getChip();
     assertTrue(isVisible(toolChip), 'Canvas chip should be visible');
-    if (!toolChip) {
-      return;
-    }
-    assertFalse(
-        toolChip.classList.contains('unremovable'),
-        'Canvas chip should not be unremovable initially');
-
-    // Simulate C++ sending InputState with isCanvasQuerySubmitted = false.
-    const inputStateNoRc = new MockInputState({
-      allowedTools: [ToolMode.kCanvas],
-      activeTool: ToolMode.kCanvas,
-      isCanvasQuerySubmitted: false,
-    });
-    searchboxCallbackRouterRemote.onInputStateChanged(inputStateNoRc);
-    await searchboxCallbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-    await contextualTasksApp.updateComplete;
-    await contextualTasksApp.$.composebox.updateComplete;
-    await innerComposebox.updateComplete;
-    const toolChipNoRcObj = $$(innerComposebox, 'cr-composebox-tool-chip') as
-        ComposeboxToolChipElement;
-    if (toolChipNoRcObj) {
-      await toolChipNoRcObj.updateComplete;
-    }
-
-    const toolChipNoRc = getChip();
-    assertTrue(isVisible(toolChipNoRc), 'Canvas chip should be visible');
-    if (!toolChipNoRc) {
-      return;
-    }
-    assertFalse(
-        toolChipNoRc.classList.contains('unremovable'),
-        'Canvas chip should not be unremovable after non-query navigation');
-
-    // Simulate C++ sending InputState with isCanvasQuerySubmitted = true.
-    const inputStateWithRc = new MockInputState({
-      allowedTools: [ToolMode.kCanvas],
-      activeTool: ToolMode.kCanvas,
-      isCanvasQuerySubmitted: true,
-    });
-    searchboxCallbackRouterRemote.onInputStateChanged(inputStateWithRc);
-    await searchboxCallbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-    await contextualTasksApp.updateComplete;
-    await contextualTasksApp.$.composebox.updateComplete;
-    await innerComposebox.updateComplete;
-    const toolChipWithRcObj = $$(innerComposebox, 'cr-composebox-tool-chip') as
-        ComposeboxToolChipElement;
-    if (toolChipWithRcObj) {
-      await toolChipWithRcObj.updateComplete;
-    }
-
-    const toolChipWithRc = getChip();
-    assertTrue(isVisible(toolChipWithRc), 'Canvas chip should be visible');
-    if (!toolChipWithRc) {
-      return;
-    }
-    assertFalse(
-        toolChipWithRc.classList.contains('unremovable'),
-        'Canvas chip should be removable');
 
     // Verify chip can be removed by clicking.
     let eventFired = false;
@@ -1077,20 +1016,10 @@ suite('ContextualTasksComposeboxTest CanvasAndAutoSuggestedTabs', () => {
       eventFired = true;
     });
 
-    getChip()!.click();
+    toolChip!.click();
     await microtasksFinished();
     assertTrue(
         eventFired, 'Event should be fired when clicking chip to remove');
-
-    // Reset to zero state.
-    callbackRouterRemote.onZeroStateChange(true);
-    await callbackRouterRemote.$.flushForTesting();
-    await microtasksFinished();
-    await contextualTasksApp.updateComplete;
-    await contextualTasksApp.$.composebox.updateComplete;
-
-    // Verify state reset.
-    assertFalse(contextualTasksApp.$.composebox.isCanvasQuerySubmitted());
   });
 
   test('SidePanelComposeboxAlignsStart', async () => {

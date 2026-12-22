@@ -54,7 +54,6 @@ ${this.isSidePanel && this.enableNativeZeroStateSuggestions ? html`
       .lensButtonTriggersOverlay="${true}" .enableCarouselScrolling="${true}"
       .isFollowupQuery="${!this.isZeroState}"
       .enableFileHint="${this.enableFileHint_}"
-      .isCanvasQuerySubmitted="${this.isCanvasQuerySubmitted()}"
       .clearAllInputsWhenSubmittingQuery="${
           this.clearAllInputsWhenSubmittingQuery_}"
       .queryZpsOnLoad="${false}" .showVoiceSearch="${true}"

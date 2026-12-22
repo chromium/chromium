@@ -58,7 +58,6 @@ export interface ContextualTasksInnerComposeboxInterface {
   glifAnimationState: GlifAnimationState;
   input: string;
   inputPlaceholderOverride: string;
-  isCanvasQuerySubmitted: boolean;
   isFollowupQuery: boolean;
   isSidePanel: boolean;
   isZeroState: boolean;

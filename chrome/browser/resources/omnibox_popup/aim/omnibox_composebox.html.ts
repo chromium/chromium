@@ -39,9 +39,8 @@ export function getHtml(this: OmniboxComposeboxElement) {
         id="voiceToolChipsContainer" slot="tool-chip"
         part="tool-chips-container">
       <cr-composebox-tool-chip exportparts="tool-chip-label"
-          .inputState="${this.inputState}"
-          .isCanvasQuerySubmitted="${this.isCanvasQuerySubmitted}"
-          @tool-click="${this.onToolClick}" part="tool-chip">
+          .inputState="${this.inputState}" @tool-click="${this.onToolClick}"
+          part="tool-chip">
       </cr-composebox-tool-chip>
     </div>
   ` : ''}
@@ -157,7 +156,6 @@ ${this.errorMessage ? html`
           ${this.searchboxLayoutMode !== 'Compact' && this.inToolMode ? html`
             <cr-composebox-tool-chip exportparts="tool-chip-label"
                 .inputState="${this.inputState}"
-                .isCanvasQuerySubmitted="${this.isCanvasQuerySubmitted}"
                 @tool-click="${this.onToolClick}">
             </cr-composebox-tool-chip>
           ` : ''}
