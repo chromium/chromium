@@ -254,7 +254,6 @@ InProcessContextFactory::InProcessContextFactory(
       << "If running tests, ensure that main() is calling "
       << "gl::GLSurfaceTestSupport::InitializeOneOff()";
 #if BUILDFLAG(IS_MAC)
-  renderer_settings_.release_overlay_resources_after_gpu_query = true;
   // Ensure that tests don't wait for frames that will never come.
   ui::CATransactionCoordinator::Get().DisableForTesting();
 #endif

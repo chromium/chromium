@@ -45,12 +45,8 @@ bool StructTraits<viz::mojom::RendererSettingsDataView, viz::RendererSettings>::
          viz::RendererSettings* out) {
   out->allow_antialiasing = data.allow_antialiasing();
   out->force_antialiasing = data.force_antialiasing();
-  out->force_blending_with_shaders = data.force_blending_with_shaders();
   out->partial_swap_enabled = data.partial_swap_enabled();
   out->should_clear_root_render_pass = data.should_clear_root_render_pass();
-  out->release_overlay_resources_after_gpu_query =
-      data.release_overlay_resources_after_gpu_query();
-  out->highp_threshold_min = data.highp_threshold_min();
   out->slow_down_compositing_scale_factor =
       data.slow_down_compositing_scale_factor();
   out->auto_resize_output_surface = data.auto_resize_output_surface();

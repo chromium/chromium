@@ -85,10 +85,6 @@ struct StructTraits<viz::mojom::RendererSettingsDataView,
     return input.force_antialiasing;
   }
 
-  static bool force_blending_with_shaders(const viz::RendererSettings& input) {
-    return input.force_blending_with_shaders;
-  }
-
   static bool partial_swap_enabled(const viz::RendererSettings& input) {
     return input.partial_swap_enabled;
   }
@@ -96,15 +92,6 @@ struct StructTraits<viz::mojom::RendererSettingsDataView,
   static bool should_clear_root_render_pass(
       const viz::RendererSettings& input) {
     return input.should_clear_root_render_pass;
-  }
-
-  static bool release_overlay_resources_after_gpu_query(
-      const viz::RendererSettings& input) {
-    return input.release_overlay_resources_after_gpu_query;
-  }
-
-  static int highp_threshold_min(const viz::RendererSettings& input) {
-    return input.highp_threshold_min;
   }
 
   static int slow_down_compositing_scale_factor(

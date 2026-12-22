@@ -55,10 +55,8 @@ auto AnyOcclusionCullerSettings() {
 auto AnyRendererSettings() {
   return fuzztest::Map(
       [](bool allow_antialiasing, bool force_antialiasing,
-         bool force_blending_with_shaders, bool partial_swap_enabled,
-         bool should_clear_root_render_pass,
-         bool release_overlay_resources_after_gpu_query,
-         bool dont_round_texture_sizes_for_pixel_tests, int highp_threshold_min,
+         bool partial_swap_enabled, bool should_clear_root_render_pass,
+         bool dont_round_texture_sizes_for_pixel_tests,
          bool auto_resize_output_surface, bool requires_alpha_channel,
          bool disable_render_pass_bypassing,
          bool force_non_scanout_backing_for_pixel_tests,
@@ -76,14 +74,10 @@ auto AnyRendererSettings() {
         RendererSettings settings;
         settings.allow_antialiasing = allow_antialiasing;
         settings.force_antialiasing = force_antialiasing;
-        settings.force_blending_with_shaders = force_blending_with_shaders;
         settings.partial_swap_enabled = partial_swap_enabled;
         settings.should_clear_root_render_pass = should_clear_root_render_pass;
-        settings.release_overlay_resources_after_gpu_query =
-            release_overlay_resources_after_gpu_query;
         settings.dont_round_texture_sizes_for_pixel_tests =
             dont_round_texture_sizes_for_pixel_tests;
-        settings.highp_threshold_min = highp_threshold_min;
         settings.auto_resize_output_surface = auto_resize_output_surface;
         settings.requires_alpha_channel = requires_alpha_channel;
         settings.disable_render_pass_bypassing = disable_render_pass_bypassing;
@@ -103,12 +97,11 @@ auto AnyRendererSettings() {
       fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<bool>(),
       fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<bool>(),
       fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<bool>(),
+      fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<bool>(),
       fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<int>(),
-      fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<bool>(),
-      fuzztest::Arbitrary<bool>(), fuzztest::Arbitrary<bool>(),
-      fuzztest::Arbitrary<int>(), AnyOcclusionCullerSettings()
+      AnyOcclusionCullerSettings()
 #if BUILDFLAG(IS_OZONE)
-                                      ,
+          ,
       fuzztest::VectorOf(AnyOverlayStrategy())
 #endif
 #if BUILDFLAG(IS_MAC)
@@ -165,11 +158,8 @@ TEST_F(RendererSettingsStructTraitsTest, RendererSettings) {
   // Set |input| to non-default values.
   input.allow_antialiasing = false;
   input.force_antialiasing = true;
-  input.force_blending_with_shaders = true;
   input.partial_swap_enabled = true;
   input.should_clear_root_render_pass = false;
-  input.release_overlay_resources_after_gpu_query = true;
-  input.highp_threshold_min = -1;
   input.occlusion_culler_settings.quad_split_limit = 10;
   input.occlusion_culler_settings.maximum_occluder_complexity = 1;
   input.occlusion_culler_settings.minimum_fragments_reduced = 100;
@@ -181,14 +171,9 @@ TEST_F(RendererSettingsStructTraitsTest, RendererSettings) {
       mojom::RendererSettings::Serialize(&input), &output);
   EXPECT_EQ(input.allow_antialiasing, output.allow_antialiasing);
   EXPECT_EQ(input.force_antialiasing, output.force_antialiasing);
-  EXPECT_EQ(input.force_blending_with_shaders,
-            output.force_blending_with_shaders);
   EXPECT_EQ(input.partial_swap_enabled, output.partial_swap_enabled);
   EXPECT_EQ(input.should_clear_root_render_pass,
             output.should_clear_root_render_pass);
-  EXPECT_EQ(input.release_overlay_resources_after_gpu_query,
-            output.release_overlay_resources_after_gpu_query);
-  EXPECT_EQ(input.highp_threshold_min, output.highp_threshold_min);
   EXPECT_EQ(input.occlusion_culler_settings.quad_split_limit,
             output.occlusion_culler_settings.quad_split_limit);
   EXPECT_EQ(input.occlusion_culler_settings.maximum_occluder_complexity,

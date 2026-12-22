@@ -324,7 +324,6 @@ OutputSurfaceProviderWebView::OutputSurfaceProviderWebView(
     : vulkan_context_provider_(vulkan_context_provider) {
   // Should be kept in sync with compositor_impl_android.cc.
   renderer_settings_.allow_antialiasing = false;
-  renderer_settings_.highp_threshold_min = 2048;
 
   // Webview does not own the surface so should not clear it.
   renderer_settings_.should_clear_root_render_pass = false;

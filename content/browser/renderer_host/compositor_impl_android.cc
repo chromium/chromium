@@ -838,7 +838,6 @@ void CompositorImpl::InitializeVizLayerTreeFrameSink(
   viz::RendererSettings renderer_settings;
   renderer_settings.partial_swap_enabled = true;
   renderer_settings.allow_antialiasing = false;
-  renderer_settings.highp_threshold_min = 2048;
   renderer_settings.requires_alpha_channel = requires_alpha_channel_;
   if (base::FeatureList::IsEnabled(features::kDisableAutoResizeOutputSurface)) {
     renderer_settings.auto_resize_output_surface = false;

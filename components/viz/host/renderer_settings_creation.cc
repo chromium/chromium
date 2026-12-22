@@ -53,7 +53,6 @@ RendererSettings CreateRendererSettings() {
       !command_line->HasSwitch(switches::kUIDisablePartialSwap);
 
 #if BUILDFLAG(IS_APPLE)
-  renderer_settings.release_overlay_resources_after_gpu_query = true;
   renderer_settings.auto_resize_output_surface = false;
 #elif BUILDFLAG(IS_CHROMEOS)
   renderer_settings.auto_resize_output_surface = false;

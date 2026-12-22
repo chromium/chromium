@@ -715,7 +715,6 @@ class StaticPictureLayer : private ContentLayerClient, public PictureLayer {
 };
 
 constexpr uint32_t kUseAntialiasing = 1 << 0;
-constexpr uint32_t kForceShaders = 1 << 1;
 
 struct MaskTestConfig {
   RasterTestConfig test_config;
@@ -733,8 +732,7 @@ class LayerTreeHostMaskAsBlendingPixelTest
  public:
   LayerTreeHostMaskAsBlendingPixelTest()
       : LayerTreeHostPixelResourceTest(GetParam().test_config),
-        use_antialiasing_(GetParam().flags & kUseAntialiasing),
-        force_shaders_(GetParam().flags & kForceShaders) {
+        use_antialiasing_(GetParam().flags & kUseAntialiasing) {
     float percentage_pixels_large_error = 0.f;
     float percentage_pixels_small_error = 0.f;
     float average_error_allowed_in_bad_pixels = 0.f;
@@ -857,7 +855,6 @@ class LayerTreeHostMaskAsBlendingPixelTest
       override {
     viz::RendererSettings modified_renderer_settings = renderer_settings;
     modified_renderer_settings.force_antialiasing = use_antialiasing_;
-    modified_renderer_settings.force_blending_with_shaders = force_shaders_;
     return LayerTreeHostPixelResourceTest::CreateLayerTreeFrameSink(
         modified_renderer_settings, refresh_rate,
         std::move(compositor_context_provider),
@@ -865,7 +862,6 @@ class LayerTreeHostMaskAsBlendingPixelTest
   }
 
   bool use_antialiasing_;
-  bool force_shaders_;
 };
 
 MaskTestConfig const kTestConfigs[] = {
@@ -879,10 +875,6 @@ MaskTestConfig const kTestConfigs[] = {
     MaskTestConfig{{viz::RendererType::kSkiaGL, TestRasterType::kZeroCopy}, 0},
     MaskTestConfig{{viz::RendererType::kSkiaGL, TestRasterType::kZeroCopy},
                    kUseAntialiasing},
-    MaskTestConfig{{viz::RendererType::kSkiaGL, TestRasterType::kZeroCopy},
-                   kForceShaders},
-    MaskTestConfig{{viz::RendererType::kSkiaGL, TestRasterType::kZeroCopy},
-                   kUseAntialiasing | kForceShaders},
 #endif  // BUILDFLAG(ENABLE_GL_BACKEND_TESTS) && BUILDFLAG(IS_MAC)
 };
 
