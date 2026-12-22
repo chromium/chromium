@@ -423,18 +423,6 @@ content::WebContents* DuplicateTabAt(BrowserWindowInterface* browser,
   return raw_contents_dupe;
 }
 
-void RecordTabCloseCount(int count) {
-  base::UmaHistogramCounts100("TabStrip.Tab.HotkeyClosedCount", count);
-}
-
-void CloseSelectedTabAndRecordTabCountMetric(BrowserWindowInterface* browser) {
-  const int selected_tabs_count =
-      browser->GetTabStripModel()->selection_model().size();
-  RecordTabCloseCount(selected_tabs_count);
-
-  browser->GetTabStripModel()->CloseSelectedTabs();
-}
-
 // Preserves the focus state in the target window if a focused tab group was
 // moved to a new window (either as an entire group or via moving all of its
 // tabs) and the target window contains only the moved group (and any pinned
@@ -1532,7 +1520,6 @@ void CloseTab(BrowserWindowInterface* browser) {
       browser->GetTabStripModel()->selection_model().size() == 2;
 
   if (only_active_split_tab_selected) {
-    RecordTabCloseCount(1);
     active_tab->GetContents()->Close();
     return;
   }
@@ -1552,7 +1539,7 @@ void CloseTab(BrowserWindowInterface* browser) {
 
   ToastController* toast_controller = ToastController::From(browser);
   if (!toast_controller) {
-    CloseSelectedTabAndRecordTabCountMetric(browser);
+    browser->GetTabStripModel()->CloseSelectedTabs();
     return;
   }
 
@@ -1583,7 +1570,7 @@ void CloseTab(BrowserWindowInterface* browser) {
     params.body_string_cardinality_param = selected_tabs.size();
     toast_controller->MaybeShowToast(std::move(params));
   } else {
-    CloseSelectedTabAndRecordTabCountMetric(browser);
+    browser->GetTabStripModel()->CloseSelectedTabs();
     if (all_selected_tabs_pinned) {
       base::RecordAction(
           UserMetricsAction("Tab.PinnedTabToastClosedAfterConfirmation"));

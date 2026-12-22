@@ -4525,16 +4525,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="TabStrip.Tab.HotkeyClosedCount" units="tabs"
-    expires_after="2027-01-03">
-  <owner>atharvmaan@chromium.org</owner>
-  <owner>top-chrome-desktop-ui@google.com</owner>
-  <summary>
-    When the user closes tab(s) using hotkey, records the number of tabs being
-    closed.
-  </summary>
-</histogram>
-
 <histogram name="TabStrip.Tab.KeyboardTabSwitchMode"
     enum="KeyboardTabSwitchMode" expires_after="2027-04-28">
   <owner>markchang@chromium.org</owner>
