@@ -21,6 +21,10 @@
 // accelerator.
 @property(class, copy) BOOL (^isKeyDownForKeyCodeMock)(unsigned short);
 
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithWindow:(NSWindow*)window NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
+
 // Displays the "Hold to Quit" HUD and runs a nested event loop to determine
 // whether the application should terminate. This implements both the
 // "Hold to Quit" and "Double-tap to Quit" behaviors. Returns YES if the quit

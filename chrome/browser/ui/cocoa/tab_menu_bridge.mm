@@ -86,7 +86,9 @@ void RemoveMenuItems(NSArray* menu_items) {
 
 - (instancetype)initWithCallback:(MenuItemCallback)callback
                  rebuildCallback:
-                     (base::RepeatingCallback<void()>)rebuildCallback;
+                     (base::RepeatingCallback<void()>)rebuildCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)activateTab:(id)sender;
 @end
 

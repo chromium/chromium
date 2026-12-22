@@ -12,9 +12,9 @@
 // Class that tracks mouse interactions with the fullscreen toolbar.
 @interface FullscreenToolbarMouseTracker : NSObject
 
-// Designated initializer.
 - (instancetype)initWithFullscreenToolbarController:
-    (FullscreenToolbarController*)owner;
+    (FullscreenToolbarController*)owner NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Updates the tracking area's frame to the given toolbar frame.
 - (void)updateToolbarFrame:(NSRect)frame;

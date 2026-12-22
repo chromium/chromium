@@ -26,9 +26,9 @@ enum class FullscreenMenubarState {
 // The fraction of the menubar shown on the screen.
 @property(nonatomic, readonly) CGFloat menubarFraction;
 
-// Designated initializer.
 - (instancetype)initWithFullscreenToolbarController:
-    (FullscreenToolbarController*)owner;
+    (FullscreenToolbarController*)owner NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Called by MenuBarRevealHandler to update the menubar progress. The progress
 // is only updated if the window is in fullscreen and the mouse is in the

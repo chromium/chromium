@@ -5,6 +5,7 @@
 #import "chrome/browser/ui/cocoa/profiles/profile_menu_controller.h"
 
 #include <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 #include <stddef.h>
 
 #include <memory>
@@ -39,6 +40,12 @@ NSString* GetProfileMenuTitle() {
 }
 
 }  // namespace
+
+@interface ProfileMenuController ()
+- (instancetype)initWithMainMenuItem:(NSMenuItem*)item
+            profileAttributesStorage:(ProfileAttributesStorage*)storage
+    NS_DESIGNATED_INITIALIZER;
+@end
 
 @interface ProfileMenuController (Private)
 - (void)initializeMenuWithProfileAttributesStorage:

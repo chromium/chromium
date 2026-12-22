@@ -15,7 +15,9 @@
 @interface HistoryMenuCocoaController
     : NSObject <NSMenuDelegate, NSMenuItemValidation>
 
-- (instancetype)initWithBridge:(HistoryMenuBridge*)bridge;
+- (instancetype)initWithBridge:(HistoryMenuBridge*)bridge
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Called when the bridge is being destroyed to invalidate the weak bridge
 // pointer.

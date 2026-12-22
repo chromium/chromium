@@ -24,8 +24,9 @@ class WebContents;
 
 + (WebTextfieldTouchBarController*)controllerForWindow:(NSWindow*)window;
 
-// Designated initializer.
-- (instancetype)initWithController:(BrowserWindowTouchBarController*)controller;
+- (instancetype)initWithController:(BrowserWindowTouchBarController*)controller
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 - (void)showCreditCardAutofillWithController:
     (autofill::AutofillPopupController*)controller;

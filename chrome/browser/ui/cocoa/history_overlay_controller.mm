@@ -4,6 +4,7 @@
 
 #import "chrome/browser/ui/cocoa/history_overlay_controller.h"
 
+#import <Foundation/Foundation.h>
 #import <QuartzCore/QuartzCore.h>
 
 #include <cmath>
@@ -35,7 +36,10 @@ const CGFloat kShieldHeightCompletionAdjust = 10;
 // The content view that draws the semicircle and the arrow.
 @interface HistoryOverlayView : NSView
 @property(nonatomic) CGFloat shieldAlpha;
-- (instancetype)initWithMode:(HistoryOverlayMode)mode image:(NSImage*)image;
+- (instancetype)initWithMode:(HistoryOverlayMode)mode
+                       image:(NSImage*)image NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @end
 
 @implementation HistoryOverlayView {
@@ -101,7 +105,7 @@ const CGFloat kShieldHeightCompletionAdjust = 10;
 }
 
 - (instancetype)initForMode:(HistoryOverlayMode)mode {
-  if ((self = [super init])) {
+  if ((self = [super initWithNibName:nil bundle:nil])) {
     _mode = mode;
     DCHECK(mode == kHistoryOverlayModeBack ||
            mode == kHistoryOverlayModeForward);

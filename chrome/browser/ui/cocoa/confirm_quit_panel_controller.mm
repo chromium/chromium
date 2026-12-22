@@ -127,7 +127,12 @@ typedef NS_ENUM(NSInteger, FadeWindowsOperation) { kHide, kShow };
 // alpha value to 0.0 if `op` is `kHide` and 1.0 otherwise.
 @interface FadeAllWindowsAnimation : NSAnimation <NSAnimationDelegate>
 - (instancetype)initWithOperation:(FadeWindowsOperation)op
-                animationDuration:(NSTimeInterval)duration;
+                animationDuration:(NSTimeInterval)duration
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithDuration:(NSTimeInterval)duration
+                  animationCurve:(NSAnimationCurve)animationCurve
+    NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 @end
 
 @implementation FadeAllWindowsAnimation {

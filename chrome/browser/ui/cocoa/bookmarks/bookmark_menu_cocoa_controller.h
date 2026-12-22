@@ -26,7 +26,9 @@ class BookmarkNode;
 // Make a relevant tooltip string for node.
 + (NSString*)tooltipForNode:(const bookmarks::BookmarkNode*)node;
 
-- (instancetype)initWithBridge:(BookmarkMenuBridge*)bridge;
+- (instancetype)initWithBridge:(BookmarkMenuBridge*)bridge
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Called by any Bookmark menu item.
 // The menu item's tag is the bookmark ID.

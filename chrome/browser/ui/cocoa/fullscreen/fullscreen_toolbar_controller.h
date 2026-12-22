@@ -52,8 +52,9 @@ enum class FullscreenToolbarStyle {
 @interface FullscreenToolbarController
     : NSObject <FullscreenToolbarContextDelegate>
 
-// Designated initializer.
-- (instancetype)initWithBrowserView:(BrowserView*)browserView;
+- (instancetype)initWithBrowserView:(BrowserView*)browserView
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Informs the controller that the browser has entered or exited fullscreen
 // mode. |-enterFullscreenMode| should be called when the window is about to

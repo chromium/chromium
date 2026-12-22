@@ -15,9 +15,11 @@ class ProfileAttributesStorage;
 // whenever the active browser changes.
 @interface ProfileMenuController<NSMenuItemValidation> : NSObject
 
-// Designated initializer. This may be called before the message loop is
-// started; it will do the remainder of the work asynchronously.
+// Initializes the controller with the given main menu item. This may be called
+// before the message loop is started; it will do the remainder of the work
+// asynchronously.
 - (instancetype)initWithMainMenuItem:(NSMenuItem*)item;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Actions for the menu items.
 - (IBAction)switchToProfileFromMenu:(id)sender;

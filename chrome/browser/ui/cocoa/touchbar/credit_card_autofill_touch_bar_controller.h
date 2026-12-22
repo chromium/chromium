@@ -14,7 +14,8 @@ class AutofillPopupController;
 @interface CreditCardAutofillTouchBarController : NSObject <NSTouchBarDelegate>
 
 - (instancetype)initWithController:
-    (autofill::AutofillPopupController*)controller;
+    (autofill::AutofillPopupController*)controller NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 - (NSTouchBar*)makeTouchBar;
 

@@ -79,7 +79,7 @@ TEST_F(AutofillPopupControllerImplMacTest,
   // Simulate that the touch bar was previously shown (e.g. if we had CC
   // suggestions).
   MockWebTextfieldTouchBarController* touch_bar_controller =
-      [[MockWebTextfieldTouchBarController alloc] init];
+      [[MockWebTextfieldTouchBarController alloc] initWithController:nil];
   test_api(controller()).set_touch_bar_controller(touch_bar_controller);
   ASSERT_EQ(test_api(controller()).touch_bar_controller(),
             touch_bar_controller);

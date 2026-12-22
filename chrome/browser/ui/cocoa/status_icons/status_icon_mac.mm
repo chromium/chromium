@@ -32,9 +32,10 @@ static void (*g_orig_right_mouse_down)(id, SEL, NSEvent*) = nullptr;
 // classes integrating with Chromium. Owned by the NSStatusBarButton as an
 // associated object with the key &kStatusItemControllerKey.
 @interface StatusItemController : NSObject
-// Designated initializer.
 - (instancetype)initWithStatusIconMac:(StatusIconMac*)icon
-                   forStatusBarButton:(NSStatusBarButton*)button;
+                   forStatusBarButton:(NSStatusBarButton*)button
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Returns the StatusItemController that is responsible for the specified
 // `button`.

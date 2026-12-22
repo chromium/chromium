@@ -6,6 +6,7 @@
 #define CHROME_BROWSER_UI_COCOA_WINDOW_SIZE_AUTOSAVER_H_
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 
 class PrefService;
 
@@ -24,7 +25,8 @@ class PrefService;
 
 - (instancetype)initWithWindow:(NSWindow*)window
                    prefService:(PrefService*)prefs
-                          path:(const char*)path;
+                          path:(const char*)path NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 #endif  // CHROME_BROWSER_UI_COCOA_WINDOW_SIZE_AUTOSAVER_H_

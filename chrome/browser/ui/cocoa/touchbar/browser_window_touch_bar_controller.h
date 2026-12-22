@@ -20,7 +20,8 @@ class WebContents;
 @interface BrowserWindowTouchBarController : NSObject
 
 - (instancetype)initWithBrowser:(BrowserWindowInterface*)browser
-                         window:(NSWindow*)window;
+                         window:(NSWindow*)window NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 // Creates and returns a touch bar for the browser window.
 - (NSTouchBar*)makeTouchBar;

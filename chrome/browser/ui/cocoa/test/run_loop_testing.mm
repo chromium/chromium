@@ -16,7 +16,9 @@
  @private
   raw_ptr<base::MessagePumpNSRunLoop> _pump;
 }
-- (instancetype)initWithMessagePump:(base::MessagePumpNSRunLoop*)pump;
+- (instancetype)initWithMessagePump:(base::MessagePumpNSRunLoop*)pump
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)doQuit;
 @end
 

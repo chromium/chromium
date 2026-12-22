@@ -16,8 +16,10 @@ enum HistoryOverlayMode { kHistoryOverlayModeBack, kHistoryOverlayModeForward };
 // navigation gestures.
 @interface HistoryOverlayController : NSViewController
 
-// Designated initializer.
-- (instancetype)initForMode:(HistoryOverlayMode)mode;
+- (instancetype)initForMode:(HistoryOverlayMode)mode NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithNibName:(NSNibName)nibNameOrNil
+                         bundle:(NSBundle*)nibBundleOrNil NS_UNAVAILABLE;
+- (instancetype)initWithCoder:(NSCoder*)coder NS_UNAVAILABLE;
 
 // Shows the shield above |view|.
 - (void)showPanelForView:(NSView*)view;
