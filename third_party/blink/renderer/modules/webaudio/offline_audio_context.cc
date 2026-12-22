@@ -729,6 +729,7 @@ OfflineAudioDestinationHandler& OfflineAudioContext::DestinationHandler() {
 
 void OfflineAudioContext::ResolveSuspendOnMainThread(size_t frame) {
   DCHECK(IsMainThread());
+  CHECK(SuspendMap::IsValidKey(frame));
 
   if (IsContextCleared() ||
       ContextState() == V8AudioContextState::Enum::kClosed) {
@@ -744,21 +745,22 @@ void OfflineAudioContext::ResolveSuspendOnMainThread(size_t frame) {
     scheduled_suspend_frames_.erase(frame);
   }
 
+  ScriptPromiseResolver<IDLUndefined>* resolver = nullptr;
   {
     // Wait until the suspend map is available for the removal.
     DeferredTaskHandler::GraphAutoLocker locker(GetDeferredTaskHandler());
 
-    // If the context is going away, m_scheduledSuspends could have had all its
-    // entries removed.  Check for that here.
-    if (scheduled_suspends_.size()) {
+    // If the context is going away, `scheduled_suspends_` could have had all
+    // its entries removed. Check for that here.
+    if (!scheduled_suspends_.empty()) {
       // `frame` must exist in the map.
-      DCHECK(scheduled_suspends_.Contains(frame));
-
-      SuspendMap::iterator it = scheduled_suspends_.find(frame);
-      it->value->Resolve();
-
-      scheduled_suspends_.erase(it);
+      resolver = scheduled_suspends_.Take(frame);
+      DCHECK(resolver);
     }
+  }
+
+  if (resolver) {
+    resolver->Resolve();
   }
 }
 
@@ -771,12 +773,12 @@ void OfflineAudioContext::RejectPendingResolvers() {
 void OfflineAudioContext::RejectPendingRenderingResolvers() {
   DCHECK(IsMainThread());
 
-  for (auto& resolver : start_rendering_resolvers_) {
-    resolver->Reject(MakeGarbageCollected<DOMException>(
-        DOMExceptionCode::kAbortError, "Audio context is going away"));
-  }
-
-  start_rendering_resolvers_.clear();
+  // Move pending resolvers to stack-local containers and release locks before
+  // rejecting, since `Reject()` can run script synchronously (e.g., via
+  // debugger pause on exception) and re-enter this method.
+  HeapDeque<Member<ScriptPromiseResolver<AudioBuffer>>>
+      start_rendering_resolvers;
+  start_rendering_resolvers.Swap(start_rendering_resolvers_);
   pending_render_targets_.clear();
 
   {
@@ -784,19 +786,23 @@ void OfflineAudioContext::RejectPendingRenderingResolvers() {
     scheduled_suspend_frames_.clear();
   }
 
+  SuspendMap scheduled_suspends;
   {
     // Wait until the suspend map is available for removal.
     DeferredTaskHandler::GraphAutoLocker locker(GetDeferredTaskHandler());
+    scheduled_suspends.swap(scheduled_suspends_);
+  }
 
-    // Offline context is going away so reject any promises that are still
-    // pending.
+  for (const auto& resolver : start_rendering_resolvers) {
+    resolver->Reject(MakeGarbageCollected<DOMException>(
+        DOMExceptionCode::kAbortError, "Audio context is going away"));
+  }
 
-    for (auto& pending_suspend_resolver : scheduled_suspends_) {
-      pending_suspend_resolver.value->Reject(MakeGarbageCollected<DOMException>(
-          DOMExceptionCode::kInvalidStateError, "Audio context is going away"));
-    }
-
-    scheduled_suspends_.clear();
+  // Offline context is going away so reject any promises that are still
+  // pending.
+  for (const auto& pending_suspend_resolver : scheduled_suspends) {
+    pending_suspend_resolver.value->Reject(MakeGarbageCollected<DOMException>(
+        DOMExceptionCode::kInvalidStateError, "Audio context is going away"));
   }
 }
 

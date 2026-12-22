@@ -7,13 +7,17 @@
 #include <limits>
 #include <tuple>
 
+#include "base/functional/function_ref.h"
+#include "base/memory/stack_allocated.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/cleanup/cleanup.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_tester.h"
 #include "third_party/blink/renderer/bindings/core/v8/to_v8_traits.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_testing.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_dom_exception.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_offline_audio_context_options.h"
 #include "third_party/blink/renderer/bindings/modules/v8/v8_union_audiocontextrendersizecategory_unsignedlong.h"
+#include "third_party/blink/renderer/core/dom/dom_exception.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
@@ -26,6 +30,59 @@
 #include "v8/include/v8.h"
 
 namespace blink {
+
+namespace {
+
+class ScopedPromiseHookForTest {
+  STACK_ALLOCATED();
+
+ public:
+  using Callback =
+      base::FunctionRef<void(v8::PromiseHookType, v8::Local<v8::Promise>)>;
+
+  ScopedPromiseHookForTest(v8::Isolate* isolate, Callback callback)
+      : isolate_(isolate), callback_(callback) {
+    DCHECK(!current_callback_);
+    current_callback_ = &callback_;
+    isolate_->SetPromiseHook(&OnPromiseHook);
+  }
+
+  ~ScopedPromiseHookForTest() {
+    isolate_->SetPromiseHook(nullptr);
+    current_callback_ = nullptr;
+  }
+
+  ScopedPromiseHookForTest(const ScopedPromiseHookForTest&) = delete;
+  ScopedPromiseHookForTest& operator=(const ScopedPromiseHookForTest&) = delete;
+
+ private:
+  static void OnPromiseHook(v8::PromiseHookType type,
+                            v8::Local<v8::Promise> promise,
+                            v8::Local<v8::Value>) {
+    if (current_callback_) {
+      (*current_callback_)(type, promise);
+    }
+  }
+
+  v8::Isolate* isolate_;
+  Callback callback_;
+  static Callback* current_callback_;
+};
+
+ScopedPromiseHookForTest::Callback*
+    ScopedPromiseHookForTest::current_callback_ = nullptr;
+
+void ExpectRejectedWithDOMException(v8::Isolate* isolate,
+                                    const ScriptPromiseTester& tester,
+                                    DOMExceptionCode expected_code) {
+  ASSERT_TRUE(tester.IsRejected());
+  DOMException* exception =
+      V8DOMException::ToWrappable(isolate, tester.Value().V8Value());
+  ASSERT_TRUE(exception);
+  EXPECT_EQ(exception->name(), DOMException::GetErrorName(expected_code));
+}
+
+}  // namespace
 
 class OfflineAudioContextTest : public PageTestBase {};
 
@@ -334,6 +391,172 @@ TEST_F(OfflineAudioContextTest, CloseWhileRenderingIsSuspended) {
   EXPECT_TRUE(close_tester.IsFulfilled());
   EXPECT_TRUE(render_tester.IsRejected());
   EXPECT_EQ(context->ContextState(), V8AudioContextState::Enum::kClosed);
+}
+
+TEST_F(OfflineAudioContextTest, RejectScheduledSuspendsSafeUnderReentrancy) {
+  ScopedOfflineAudioContextIncrementalRenderingForTest scoped_feature(true);
+  V8TestingScope scope;
+
+  OfflineAudioContextOptions* options = OfflineAudioContextOptions::Create();
+  options->setNumberOfChannels(1);
+  options->setSampleRate(44100.0f);
+  OfflineAudioContext* context = OfflineAudioContext::Create(
+      GetFrame().DomWindow(), options, ASSERT_NO_EXCEPTION);
+  ASSERT_TRUE(context);
+
+  ScriptPromise<IDLUndefined> suspend_promise_1 =
+      context->suspendContext(scope.GetScriptState(), 0.1, ASSERT_NO_EXCEPTION);
+  ScriptPromise<IDLUndefined> suspend_promise_2 =
+      context->suspendContext(scope.GetScriptState(), 0.2, ASSERT_NO_EXCEPTION);
+  v8::Local<v8::Promise> v8_suspend_1 = suspend_promise_1.V8Promise();
+  v8::Local<v8::Promise> v8_suspend_2 = suspend_promise_2.V8Promise();
+  ScriptPromiseTester suspend_tester_1(scope.GetScriptState(),
+                                       suspend_promise_1);
+  ScriptPromiseTester suspend_tester_2(scope.GetScriptState(),
+                                       suspend_promise_2);
+
+  bool reentered = false;
+  auto hook = [&](v8::PromiseHookType type, v8::Local<v8::Promise> promise) {
+    if (type == v8::PromiseHookType::kResolve && !reentered &&
+        (promise == v8_suspend_1 || promise == v8_suspend_2)) {
+      reentered = true;
+      GetFrame().DomWindow()->FrameDestroyed();
+    }
+  };
+
+  {
+    ScopedPromiseHookForTest promise_hook(scope.GetIsolate(), hook);
+    ScriptPromiseTester close_tester(
+        scope.GetScriptState(),
+        context->closeContext(scope.GetScriptState(), ASSERT_NO_EXCEPTION));
+    close_tester.WaitUntilSettled();
+    EXPECT_TRUE(close_tester.IsFulfilled());
+  }
+  suspend_tester_1.WaitUntilSettled();
+  suspend_tester_2.WaitUntilSettled();
+
+  EXPECT_TRUE(reentered);
+  EXPECT_TRUE(GetFrame().DomWindow()->IsContextDestroyed());
+  ExpectRejectedWithDOMException(scope.GetIsolate(), suspend_tester_1,
+                                 DOMExceptionCode::kInvalidStateError);
+  ExpectRejectedWithDOMException(scope.GetIsolate(), suspend_tester_2,
+                                 DOMExceptionCode::kInvalidStateError);
+  EXPECT_EQ(context->ContextState(), V8AudioContextState::Enum::kClosed);
+}
+
+TEST_F(OfflineAudioContextTest,
+       RejectStartRenderingResolversSafeUnderReentrancy) {
+  ScopedOfflineAudioContextIncrementalRenderingForTest scoped_feature(true);
+  V8TestingScope scope;
+
+  OfflineAudioContextOptions* options = OfflineAudioContextOptions::Create();
+  options->setNumberOfChannels(1);
+  options->setSampleRate(44100.0f);
+  OfflineAudioContext* context = OfflineAudioContext::Create(
+      GetFrame().DomWindow(), options, ASSERT_NO_EXCEPTION);
+  ASSERT_TRUE(context);
+
+  ScriptPromiseTester suspend_0_tester(
+      scope.GetScriptState(),
+      context->suspendContext(scope.GetScriptState(), 0.0,
+                              ASSERT_NO_EXCEPTION));
+  ScriptPromise<AudioBuffer> render_promise_1 = context->startOfflineRendering(
+      scope.GetScriptState(), 128, ASSERT_NO_EXCEPTION);
+  ScriptPromise<AudioBuffer> render_promise_2 = context->startOfflineRendering(
+      scope.GetScriptState(), 128, ASSERT_NO_EXCEPTION);
+  v8::Local<v8::Promise> v8_render_1 = render_promise_1.V8Promise();
+  ScriptPromiseTester render_tester_1(scope.GetScriptState(), render_promise_1);
+  ScriptPromiseTester render_tester_2(scope.GetScriptState(), render_promise_2);
+
+  suspend_0_tester.WaitUntilSettled();
+  ASSERT_TRUE(suspend_0_tester.IsFulfilled());
+  ASSERT_EQ(context->ContextState(), V8AudioContextState::Enum::kSuspended);
+
+  ScriptPromiseTester suspend_1_tester(
+      scope.GetScriptState(),
+      context->suspendContext(scope.GetScriptState(), 0.1,
+                              ASSERT_NO_EXCEPTION));
+
+  bool reentered = false;
+  auto hook = [&](v8::PromiseHookType type, v8::Local<v8::Promise> promise) {
+    if (type == v8::PromiseHookType::kResolve && !reentered &&
+        promise == v8_render_1) {
+      reentered = true;
+      GetFrame().DomWindow()->FrameDestroyed();
+    }
+  };
+
+  {
+    ScopedPromiseHookForTest promise_hook(scope.GetIsolate(), hook);
+    ScriptPromiseTester close_tester(
+        scope.GetScriptState(),
+        context->closeContext(scope.GetScriptState(), ASSERT_NO_EXCEPTION));
+    close_tester.WaitUntilSettled();
+    EXPECT_TRUE(close_tester.IsFulfilled());
+  }
+  render_tester_1.WaitUntilSettled();
+  render_tester_2.WaitUntilSettled();
+  suspend_1_tester.WaitUntilSettled();
+
+  EXPECT_TRUE(reentered);
+  EXPECT_TRUE(GetFrame().DomWindow()->IsContextDestroyed());
+  ExpectRejectedWithDOMException(scope.GetIsolate(), render_tester_1,
+                                 DOMExceptionCode::kAbortError);
+  ExpectRejectedWithDOMException(scope.GetIsolate(), render_tester_2,
+                                 DOMExceptionCode::kAbortError);
+  ExpectRejectedWithDOMException(scope.GetIsolate(), suspend_1_tester,
+                                 DOMExceptionCode::kInvalidStateError);
+  EXPECT_EQ(context->ContextState(), V8AudioContextState::Enum::kClosed);
+}
+
+TEST_F(OfflineAudioContextTest, ResolveSuspendSafeUnderReentrancy) {
+  ScopedOfflineAudioContextIncrementalRenderingForTest scoped_feature(true);
+  V8TestingScope scope;
+
+  OfflineAudioContextOptions* options = OfflineAudioContextOptions::Create();
+  options->setNumberOfChannels(1);
+  options->setSampleRate(44100.0f);
+  OfflineAudioContext* context = OfflineAudioContext::Create(
+      GetFrame().DomWindow(), options, ASSERT_NO_EXCEPTION);
+  ASSERT_TRUE(context);
+
+  ScriptPromise<IDLUndefined> suspend_promise_0 =
+      context->suspendContext(scope.GetScriptState(), 0.0, ASSERT_NO_EXCEPTION);
+  ScriptPromise<IDLUndefined> suspend_promise_1 =
+      context->suspendContext(scope.GetScriptState(), 0.1, ASSERT_NO_EXCEPTION);
+  ScriptPromise<AudioBuffer> render_promise = context->startOfflineRendering(
+      scope.GetScriptState(), 128, ASSERT_NO_EXCEPTION);
+
+  v8::Local<v8::Promise> v8_suspend_0 = suspend_promise_0.V8Promise();
+  ScriptPromiseTester suspend_0_tester(scope.GetScriptState(),
+                                       suspend_promise_0);
+  ScriptPromiseTester suspend_1_tester(scope.GetScriptState(),
+                                       suspend_promise_1);
+  ScriptPromiseTester render_tester(scope.GetScriptState(), render_promise);
+
+  bool reentered = false;
+  auto hook = [&](v8::PromiseHookType type, v8::Local<v8::Promise> promise) {
+    if (type == v8::PromiseHookType::kResolve && !reentered &&
+        promise == v8_suspend_0) {
+      reentered = true;
+      GetFrame().DomWindow()->FrameDestroyed();
+    }
+  };
+
+  {
+    ScopedPromiseHookForTest promise_hook(scope.GetIsolate(), hook);
+    suspend_0_tester.WaitUntilSettled();
+  }
+  render_tester.WaitUntilSettled();
+  suspend_1_tester.WaitUntilSettled();
+
+  EXPECT_TRUE(reentered);
+  EXPECT_TRUE(GetFrame().DomWindow()->IsContextDestroyed());
+  EXPECT_TRUE(suspend_0_tester.IsFulfilled());
+  ExpectRejectedWithDOMException(scope.GetIsolate(), render_tester,
+                                 DOMExceptionCode::kAbortError);
+  ExpectRejectedWithDOMException(scope.GetIsolate(), suspend_1_tester,
+                                 DOMExceptionCode::kInvalidStateError);
 }
 
 TEST_F(OfflineAudioContextTest, MissingLengthWhenIncrementalRenderingDisabled) {
