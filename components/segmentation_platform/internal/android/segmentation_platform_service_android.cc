@@ -31,6 +31,8 @@
 
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
+using jni_zero::ScopedJavaGlobalRef;
+using jni_zero::ScopedJavaLocalRef;
 
 namespace segmentation_platform {
 namespace {
