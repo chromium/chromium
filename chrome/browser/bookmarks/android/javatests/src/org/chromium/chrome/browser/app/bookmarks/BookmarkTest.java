@@ -162,7 +162,8 @@ import java.util.stream.IntStream;
 @Batch(Batch.PER_CLASS)
 @DisableFeatures({
     ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_LAYOUT,
-    ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_DIALOG
+    ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_DIALOG,
+    ChromeFeatureList.ANDROID_DESKTOP_BOOKMARK_POPUP
 })
 @DisableIf.Device(DeviceFormFactor.AUTOMOTIVE) // crbug.com/462590301
 public class BookmarkTest {
@@ -268,7 +269,6 @@ public class BookmarkTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "Flaky, crbug.com/342644856")
     @RequiresRestart("Tests lazy loading of partner bookmarks and bookmark model")
     public void testAddBookmark() throws Exception {
         mActivityTestRule.loadUrl(mTestPage);
