@@ -34,13 +34,13 @@ jni_zero::ScopedJavaLocalRef<JGaiaId> ConvertToJavaGaiaId(
     JNIEnv* env,
     const GaiaId& gaia_id) {
   CHECK(!gaia_id.empty());
-  return Java_GaiaId_Constructor(env, gaia_id.ToString());
+  return GaiaIdJni::New(env, gaia_id.ToString());
 }
 
 GaiaId ConvertFromJavaGaiaId(JNIEnv* env,
                              jni_zero::JavaRef<JGaiaId> j_gaia_id) {
   CHECK(j_gaia_id);
-  return GaiaId(Java_GaiaId_toString(env, j_gaia_id));
+  return GaiaId(j_gaia_id->toString(env));
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

@@ -351,8 +351,7 @@ GoogleServiceAuthError GoogleServiceAuthError::FromJavaObject(
   CHECK(j_auth_error);
   using GSAE = GoogleServiceAuthError;
 
-  GSAE::State state = static_cast<GSAE::State>(
-      Java_GoogleServiceAuthError_getState(env, j_auth_error));
+  GSAE::State state = static_cast<GSAE::State>(j_auth_error->getState(env));
   switch (state) {
     case GSAE::NONE:
       return GSAE::AuthErrorNone();
@@ -373,8 +372,7 @@ GoogleServiceAuthError GoogleServiceAuthError::FromJavaObject(
       return GSAE::CreateAccountNotFound();
     case GSAE::DEVICE_MANAGEMENT_ERROR: {
       jni_zero::ScopedJavaLocalRef<JDeviceManagementErrorDetails> j_details =
-          Java_GoogleServiceAuthError_getDeviceManagementErrorDetails(
-              env, j_auth_error);
+          j_auth_error->getDeviceManagementErrorDetails(env);
       return GSAE::FromDeviceManagementError(
           std::make_unique<gaia::AndroidDeviceManagementErrorDetails>(
               jni_zero::ScopedJavaGlobalRef<JDeviceManagementErrorDetails>(
@@ -391,10 +389,10 @@ GoogleServiceAuthError::ToJavaObject(JNIEnv* env) const {
     const auto& details =
         static_cast<const gaia::AndroidDeviceManagementErrorDetails&>(
             GetDeviceManagementErrorDetails());
-    return Java_GoogleServiceAuthError_fromDeviceManagementError(
+    return GoogleServiceAuthErrorJni::fromDeviceManagementError(
         env, details.GetJavaObject());
   }
-  return Java_GoogleServiceAuthError_Constructor(env, state());
+  return GoogleServiceAuthErrorJni::New(env, state());
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

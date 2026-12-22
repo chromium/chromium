@@ -75,15 +75,11 @@ static void JNI_GURL_GetOrigin(JNIEnv* env,
   InitFromGURL(env, gurl.DeprecatedGetOriginAsURL(), target);
 }
 
-static bool JNI_GURL_DomainIs(JNIEnv* env,
-                              const GURL& gurl,
-                              const std::string& domain) {
+static bool JNI_GURL_DomainIs(const GURL& gurl, const std::string& domain) {
   return gurl.DomainIs(domain);
 }
 
-static bool JNI_GURL_EqualsIgnoringRef(JNIEnv* env,
-                                       const GURL& gurl,
-                                       const GURL& other) {
+static bool JNI_GURL_EqualsIgnoringRef(const GURL& gurl, const GURL& other) {
   return gurl.EqualsIgnoringRef(other);
 }
 
@@ -94,8 +90,7 @@ static void JNI_GURL_Init(JNIEnv* env,
   InitFromGURL(env, gurl, target);
 }
 
-static void JNI_GURL_InitNative(JNIEnv* env,
-                                const std::string& spec,
+static void JNI_GURL_InitNative(const std::string& spec,
                                 bool is_valid,
                                 int64_t native_gurl,
                                 int64_t native_parsed) {

@@ -36,15 +36,15 @@ JNI_ValidationTestUtil_ParseData(JNIEnv* env, JavaRef<jstring> data_as_string) {
                                       &error_message)) {
     ScopedJavaLocalRef<jstring> j_error_message =
         base::android::ConvertUTF8ToJavaString(env, error_message);
-    return Java_ValidationTestUtil_buildData(env, nullptr, 0, j_error_message);
+    return ValidationTestUtilJni::buildData(env, nullptr, 0, j_error_message);
   }
   ScopedJavaLocalRef<JByteBuffer> byte_buffer =
       jni_zero::ByteBufferAllocateDirect(env,
                                          base::checked_cast<int>(data.size()));
   CHECK(byte_buffer);
   base::android::JavaByteBufferToMutableSpan(env, byte_buffer).copy_from(data);
-  return Java_ValidationTestUtil_buildData(env, byte_buffer, num_handles,
-                                           nullptr);
+  return ValidationTestUtilJni::buildData(env, byte_buffer, num_handles,
+                                          nullptr);
 }
 
 }  // namespace android

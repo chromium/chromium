@@ -72,7 +72,7 @@ class TestJniResultStub
 
 template <>
 struct MojoJniBridgeTraits<android::TestJniStub> {
-  static jni_zero::ScopedJavaLocalRef<jbyteArray>
+  static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
   Dispatch(JNIEnv* env, android::TestJniStub* stub, Message message) {
     CHECK(stub);
     const uint32_t method = message.name();
@@ -112,42 +112,37 @@ TestJniResultStub* ToResultStub(int64_t stub) {
 
 }  // namespace
 
-static int64_t JNI_MojoJniBridgeTestUtil_CreateStub(JNIEnv* env) {
+static int64_t JNI_MojoJniBridgeTestUtil_CreateStub() {
   return reinterpret_cast<intptr_t>(new TestJniStub());
 }
 
-static void JNI_MojoJniBridgeTestUtil_DestroyStub(JNIEnv* env, int64_t stub) {
+static void JNI_MojoJniBridgeTestUtil_DestroyStub(int64_t stub) {
   delete ToStub(stub);
 }
 
-static int64_t JNI_MojoJniBridgeTestUtil_CreateBridge(JNIEnv* env,
-                                                      int64_t stub) {
+static int64_t JNI_MojoJniBridgeTestUtil_CreateBridge(int64_t stub) {
   auto* bridge = new TestBridge(ToStub(stub));
   return reinterpret_cast<intptr_t>(
       static_cast<internal::MojoJniBridgeBase*>(bridge));
 }
 
-static void JNI_MojoJniBridgeTestUtil_DestroyBridge(JNIEnv* env,
-                                                    int64_t bridge) {
+static void JNI_MojoJniBridgeTestUtil_DestroyBridge(int64_t bridge) {
   delete reinterpret_cast<internal::MojoJniBridgeBase*>(bridge);
 }
 
-static int32_t JNI_MojoJniBridgeTestUtil_GetLastOneWayX(JNIEnv* env,
-                                                        int64_t stub) {
+static int32_t JNI_MojoJniBridgeTestUtil_GetLastOneWayX(int64_t stub) {
   return ToStub(stub)->last_one_way_x();
 }
 
-static int64_t JNI_MojoJniBridgeTestUtil_CreateResultStub(JNIEnv* env) {
+static int64_t JNI_MojoJniBridgeTestUtil_CreateResultStub() {
   return reinterpret_cast<intptr_t>(new TestJniResultStub());
 }
 
-static void JNI_MojoJniBridgeTestUtil_DestroyResultStub(JNIEnv* env,
-                                                        int64_t stub) {
+static void JNI_MojoJniBridgeTestUtil_DestroyResultStub(int64_t stub) {
   delete ToResultStub(stub);
 }
 
-static int64_t JNI_MojoJniBridgeTestUtil_CreateResultBridge(JNIEnv* env,
-                                                            int64_t stub) {
+static int64_t JNI_MojoJniBridgeTestUtil_CreateResultBridge(int64_t stub) {
   auto* bridge = new TestResultBridge(ToResultStub(stub));
   return reinterpret_cast<intptr_t>(
       static_cast<internal::MojoJniBridgeBase*>(bridge));

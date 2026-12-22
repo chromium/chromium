@@ -33,11 +33,10 @@ class WatcherImpl {
 
   ~WatcherImpl() = default;
 
-  int32_t Start(JNIEnv* env,
-                JavaRef<JWatcherImpl> obj,
+  int32_t Start(JavaRef<JWatcherImpl> obj,
                 int64_t mojo_handle,
                 int32_t signals) {
-    java_watcher_.Reset(env, obj);
+    java_watcher_.Reset(obj);
 
     auto ready_callback = base::BindRepeating(&WatcherImpl::OnHandleReady,
                                               base::Unretained(this));
@@ -66,10 +65,9 @@ class WatcherImpl {
       java_watcher_preserver = std::move(java_watcher_);
     }
 
-    Java_WatcherImpl_onHandleReady(
-        jni_zero::AttachCurrentThread(),
-        java_watcher_.is_null() ? java_watcher_preserver : java_watcher_,
-        result);
+    auto& current =
+        java_watcher_.is_null() ? java_watcher_preserver : java_watcher_;
+    current->onHandleReady(jni_zero::AttachCurrentThread(), result);
   }
 
   SimpleWatcher watcher_;
@@ -78,24 +76,23 @@ class WatcherImpl {
 
 }  // namespace
 
-static int64_t JNI_WatcherImpl_CreateWatcher(JNIEnv* env) {
+static int64_t JNI_WatcherImpl_CreateWatcher() {
   return reinterpret_cast<int64_t>(new WatcherImpl);
 }
 
-static int32_t JNI_WatcherImpl_Start(JNIEnv* env,
-                                     JavaRef<JWatcherImpl> obj,
+static int32_t JNI_WatcherImpl_Start(JavaRef<JWatcherImpl> obj,
                                      int64_t watcher_ptr,
                                      int64_t mojo_handle,
                                      int32_t signals) {
   auto* watcher = reinterpret_cast<WatcherImpl*>(watcher_ptr);
-  return watcher->Start(env, obj, mojo_handle, signals);
+  return watcher->Start(obj, mojo_handle, signals);
 }
 
-static void JNI_WatcherImpl_Cancel(JNIEnv* env, int64_t watcher_ptr) {
+static void JNI_WatcherImpl_Cancel(int64_t watcher_ptr) {
   reinterpret_cast<WatcherImpl*>(watcher_ptr)->Cancel();
 }
 
-static void JNI_WatcherImpl_Delete(JNIEnv* env, int64_t watcher_ptr) {
+static void JNI_WatcherImpl_Delete(int64_t watcher_ptr) {
   delete reinterpret_cast<WatcherImpl*>(watcher_ptr);
 }
 

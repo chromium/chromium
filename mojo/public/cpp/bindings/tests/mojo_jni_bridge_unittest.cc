@@ -46,7 +46,7 @@ template <typename ResultPtr, typename StubType>
 ResultPtr InvokeAndDeserialize(JNIEnv* env,
                                MojoJniBridge<StubType>& bridge,
                                Message request) {
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_response =
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_response =
       bridge.Invoke(env, std::move(request));
   EXPECT_TRUE(j_response);
 
@@ -151,7 +151,7 @@ TEST(MojoJniBridgeTest, SerializeToJavaThenBackToNative) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   RectPtr input = Rect::New(7, 8, 90, 100);
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_bytes =
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_bytes =
       MojoDirectJniSerialize(env, input);
   ASSERT_TRUE(j_bytes);
 
@@ -181,7 +181,7 @@ TEST(MojoJniBridgeTest, GeneratedDirectReturnStubDispatch) {
   params->a = 15;
   params->b = 27;
 
-  jni_zero::ScopedJavaLocalRef<jbyteArray> j_response =
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_response =
       bridge.Invoke(env, std::move(request));
   ASSERT_TRUE(j_response);
 

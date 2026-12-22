@@ -7,6 +7,7 @@
 
 #include <jni.h>
 
+#include <cstdint>
 #include <utility>
 
 #include "base/check.h"
@@ -33,7 +34,7 @@ namespace mojo {
 
 namespace internal {
 
-jni_zero::ScopedJavaLocalRef<jbyteArray> MessageToJavaByteArray(
+jni_zero::ScopedJavaLocalRef<JArray<int8_t>> MessageToJavaByteArray(
     JNIEnv* env,
     const Message& message);
 
@@ -46,15 +47,16 @@ class MojoJniBridgeBase {
 
   // Dispatches |message| (header + payload) and returns the serialized
   // response message, or null if there is none.
-  virtual jni_zero::ScopedJavaLocalRef<jbyteArray> Invoke(JNIEnv* env,
-                                                          Message message) = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JArray<int8_t>> Invoke(
+      JNIEnv* env,
+      Message message) = 0;
 };
 
 }  // namespace internal
 
 // Specialized by generated <mojom>.h headers for each DirectReturnStub
 // interface. Provides:
-//   static jni_zero::ScopedJavaLocalRef<jbyteArray> Dispatch(
+//   static jni_zero::ScopedJavaLocalRef<JArray<int8_t>> Dispatch(
 //       JNIEnv*, <Interface>DirectReturnStub*, Message message);
 template <typename T>
 struct MojoJniBridgeTraits;
@@ -73,8 +75,9 @@ class MojoJniBridge : public internal::MojoJniBridgeBase {
   StubType* stub() const { return stub_; }
 
   // internal::MojoJniBridgeBase:
-  jni_zero::ScopedJavaLocalRef<jbyteArray> Invoke(JNIEnv* env,
-                                                  Message message) override {
+  jni_zero::ScopedJavaLocalRef<JArray<int8_t>> Invoke(
+      JNIEnv* env,
+      Message message) override {
     return MojoJniBridgeTraits<StubType>::Dispatch(env, stub_,
                                                    std::move(message));
   }
@@ -86,7 +89,7 @@ class MojoJniBridge : public internal::MojoJniBridgeBase {
 // Serializes a mojom struct or union as a Mojo message (header + payload) for
 // Java.
 template <typename PtrType>
-jni_zero::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
+jni_zero::ScopedJavaLocalRef<JArray<int8_t>> MojoDirectJniSerialize(
     JNIEnv* env,
     const PtrType& value) {
   CHECK(value);
@@ -100,7 +103,7 @@ jni_zero::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
 // Serializes a direct-return result<T, E> as its generated response union
 // message for Java.
 template <typename UnionType, typename T, typename E>
-jni_zero::ScopedJavaLocalRef<jbyteArray> MojoDirectJniSerialize(
+jni_zero::ScopedJavaLocalRef<JArray<int8_t>> MojoDirectJniSerialize(
     JNIEnv* env,
     base::expected<T, E> result) {
   auto response = result.has_value()

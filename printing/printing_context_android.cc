@@ -54,7 +54,7 @@ void PrintingContextAndroid::PdfWritingDone(int page_count,
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PrintingContext_pdfWritingDone(env, page_count, window->GetJavaObject());
+  PrintingContextJni::pdfWritingDone(env, page_count, window->GetJavaObject());
 }
 
 // static
@@ -66,9 +66,8 @@ bool PrintingContextAndroid::StartPrint(ui::WindowAndroid* window,
     return false;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PrintingContext_startPrint(env, window->GetJavaObject(),
-                                         printable, render_process_id,
-                                         render_frame_id);
+  return PrintingContextJni::startPrint(env, window->GetJavaObject(), printable,
+                                        render_process_id, render_frame_id);
 }
 
 PrintingContextAndroid::PrintingContextAndroid(Delegate* delegate)

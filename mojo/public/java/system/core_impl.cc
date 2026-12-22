@@ -24,7 +24,7 @@ namespace android {
 using jni_zero::JavaRef;
 using jni_zero::ScopedJavaLocalRef;
 
-static int64_t JNI_CoreImpl_GetTimeTicksNow(JNIEnv* env) {
+static int64_t JNI_CoreImpl_GetTimeTicksNow() {
   return MojoGetTimeTicksNow();
 }
 
@@ -46,7 +46,7 @@ JNI_CoreImpl_CreateMessagePipe(JNIEnv* env,
   MojoHandle handle1;
   MojoHandle handle2;
   MojoResult result = MojoCreateMessagePipe(options, &handle1, &handle2);
-  return Java_CoreImpl_newNativeCreationResult(env, result, handle1, handle2);
+  return CoreImplJni::newNativeCreationResult(env, result, handle1, handle2);
 }
 
 static ScopedJavaLocalRef<JResultAnd<JCoreImpl_RawHandlePair>>
@@ -66,7 +66,7 @@ JNI_CoreImpl_CreateDataPipe(JNIEnv* env, JavaRef<JByteBuffer> options_buffer) {
   MojoHandle handle1;
   MojoHandle handle2;
   MojoResult result = MojoCreateDataPipe(options, &handle1, &handle2);
-  return Java_CoreImpl_newNativeCreationResult(env, result, handle1, handle2);
+  return CoreImplJni::newNativeCreationResult(env, result, handle1, handle2);
 }
 
 static ScopedJavaLocalRef<JResultAnd<JLong>> JNI_CoreImpl_CreateSharedBuffer(
@@ -87,10 +87,10 @@ static ScopedJavaLocalRef<JResultAnd<JLong>> JNI_CoreImpl_CreateSharedBuffer(
   }
   MojoHandle handle;
   MojoResult result = MojoCreateSharedBuffer(num_bytes, options, &handle);
-  return Java_CoreImpl_newResultAndLong(env, result, handle);
+  return CoreImplJni::newResultAndLong(env, result, handle);
 }
 
-static int32_t JNI_CoreImpl_Close(JNIEnv* env, int64_t mojo_handle) {
+static int32_t JNI_CoreImpl_Close(int64_t mojo_handle) {
   return MojoClose(mojo_handle);
 }
 
@@ -146,14 +146,14 @@ JNI_CoreImpl_ReadMessage(JNIEnv* env, int64_t mojo_handle, int32_t flags) {
   MojoResult result =
       ReadMessageNew(MessagePipeHandle(mojo_handle), &message, flags);
   if (result != MOJO_RESULT_OK) {
-    return Java_CoreImpl_newReadMessageResult(env, result, nullptr, nullptr);
+    return CoreImplJni::newReadMessageResult(env, result, nullptr, nullptr);
   }
   DCHECK(message.is_valid());
 
   result = MojoSerializeMessage(message->value(), nullptr);
   if (result != MOJO_RESULT_OK && result != MOJO_RESULT_FAILED_PRECONDITION) {
-    return Java_CoreImpl_newReadMessageResult(env, MOJO_RESULT_ABORTED, nullptr,
-                                              nullptr);
+    return CoreImplJni::newReadMessageResult(env, MOJO_RESULT_ABORTED, nullptr,
+                                             nullptr);
   }
 
   uint32_t num_bytes;
@@ -169,13 +169,13 @@ JNI_CoreImpl_ReadMessage(JNIEnv* env, int64_t mojo_handle, int32_t flags) {
   }
 
   if (result != MOJO_RESULT_OK) {
-    return Java_CoreImpl_newReadMessageResult(env, result, nullptr, nullptr);
+    return CoreImplJni::newReadMessageResult(env, result, nullptr, nullptr);
   }
 
   // Extend handles to 64-bit values if necessary.
   std::vector<int64_t> java_handles(handles.size());
   std::ranges::copy(handles, java_handles.begin());
-  return Java_CoreImpl_newReadMessageResult(
+  return CoreImplJni::newReadMessageResult(
       env, result,
       UNSAFE_TODO(base::android::ToJavaByteArray(
           env, static_cast<uint8_t*>(buffer), num_bytes)),
@@ -200,7 +200,7 @@ static ScopedJavaLocalRef<JResultAnd<JInteger>> JNI_CoreImpl_ReadData(
   options.flags = flags;
   MojoResult result =
       MojoReadData(mojo_handle, &options, buffer_start, &buffer_size);
-  return Java_CoreImpl_newResultAndInteger(
+  return CoreImplJni::newResultAndInteger(
       env, result, (result == MOJO_RESULT_OK) ? buffer_size : 0);
 }
 
@@ -218,17 +218,16 @@ static ScopedJavaLocalRef<JResultAnd<JByteBuffer>> JNI_CoreImpl_BeginReadData(
   MojoResult result =
       MojoBeginReadData(mojo_handle, &options, &buffer, &buffer_size);
   if (result == MOJO_RESULT_OK) {
-    auto byte_buffer = jni_zero::AdoptRef(
+    auto byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
         env, env->NewDirectByteBuffer(const_cast<void*>(buffer), buffer_size));
     base::android::CheckException(env);
-    return Java_CoreImpl_newResultAndBuffer(env, result, byte_buffer);
+    return CoreImplJni::newResultAndBuffer(env, result, byte_buffer);
   } else {
-    return Java_CoreImpl_newResultAndBuffer(env, result, nullptr);
+    return CoreImplJni::newResultAndBuffer(env, result, nullptr);
   }
 }
 
-static int32_t JNI_CoreImpl_EndReadData(JNIEnv* env,
-                                        int64_t mojo_handle,
+static int32_t JNI_CoreImpl_EndReadData(int64_t mojo_handle,
                                         int32_t num_bytes_read) {
   return MojoEndReadData(mojo_handle, num_bytes_read, nullptr);
 }
@@ -249,7 +248,7 @@ static ScopedJavaLocalRef<JResultAnd<JInteger>> JNI_CoreImpl_WriteData(
   options.flags = flags;
   MojoResult result =
       MojoWriteData(mojo_handle, buffer_start, &buffer_size, &options);
-  return Java_CoreImpl_newResultAndInteger(
+  return CoreImplJni::newResultAndInteger(
       env, result, (result == MOJO_RESULT_OK) ? buffer_size : 0);
 }
 
@@ -266,17 +265,16 @@ static ScopedJavaLocalRef<JResultAnd<JByteBuffer>> JNI_CoreImpl_BeginWriteData(
   MojoResult result =
       MojoBeginWriteData(mojo_handle, &options, &buffer, &buffer_size);
   if (result == MOJO_RESULT_OK) {
-    auto byte_buffer =
-        jni_zero::AdoptRef(env, env->NewDirectByteBuffer(buffer, buffer_size));
+    auto byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
+        env, env->NewDirectByteBuffer(buffer, buffer_size));
     base::android::CheckException(env);
-    return Java_CoreImpl_newResultAndBuffer(env, result, byte_buffer);
+    return CoreImplJni::newResultAndBuffer(env, result, byte_buffer);
   } else {
-    return Java_CoreImpl_newResultAndBuffer(env, result, nullptr);
+    return CoreImplJni::newResultAndBuffer(env, result, nullptr);
   }
 }
 
-static int32_t JNI_CoreImpl_EndWriteData(JNIEnv* env,
-                                         int64_t mojo_handle,
+static int32_t JNI_CoreImpl_EndWriteData(int64_t mojo_handle,
                                          int32_t num_bytes_written) {
   return MojoEndWriteData(mojo_handle, num_bytes_written, nullptr);
 }
@@ -299,7 +297,7 @@ static ScopedJavaLocalRef<JResultAnd<JLong>> JNI_CoreImpl_Duplicate(
   }
   MojoHandle handle;
   MojoResult result = MojoDuplicateBufferHandle(mojo_handle, options, &handle);
-  return Java_CoreImpl_newResultAndLong(env, result, handle);
+  return CoreImplJni::newResultAndLong(env, result, handle);
 }
 
 static ScopedJavaLocalRef<JResultAnd<JByteBuffer>> JNI_CoreImpl_Map(
@@ -315,12 +313,12 @@ static ScopedJavaLocalRef<JResultAnd<JByteBuffer>> JNI_CoreImpl_Map(
   MojoResult result =
       MojoMapBuffer(mojo_handle, offset, num_bytes, &options, &buffer);
   if (result == MOJO_RESULT_OK) {
-    auto byte_buffer =
-        jni_zero::AdoptRef(env, env->NewDirectByteBuffer(buffer, num_bytes));
+    auto byte_buffer = ScopedJavaLocalRef<JByteBuffer>::Adopt(
+        env, env->NewDirectByteBuffer(buffer, num_bytes));
     base::android::CheckException(env);
-    return Java_CoreImpl_newResultAndBuffer(env, result, byte_buffer);
+    return CoreImplJni::newResultAndBuffer(env, result, byte_buffer);
   } else {
-    return Java_CoreImpl_newResultAndBuffer(env, result, nullptr);
+    return CoreImplJni::newResultAndBuffer(env, result, nullptr);
   }
 }
 
@@ -342,7 +340,7 @@ static int32_t JNI_CoreImpl_GetNativeBufferOffset(JNIEnv* env,
   return alignment - offset;
 }
 
-static int64_t JNI_CoreImpl_CreatePlatformHandle(JNIEnv* env, int32_t fd) {
+static int64_t JNI_CoreImpl_CreatePlatformHandle(int32_t fd) {
   mojo::ScopedHandle handle =
       mojo::WrapPlatformHandle(mojo::PlatformHandle(base::ScopedFD(fd)));
   return handle.release().value();

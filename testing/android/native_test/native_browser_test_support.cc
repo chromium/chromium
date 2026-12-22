@@ -44,16 +44,14 @@ base::OnceClosure& GetActivityTeardownCompleteCallback() {
 
 }  // namespace
 
-static void JNI_NativeBrowserTest_JavaStartupTasksCompleteForBrowserTests(
-    JNIEnv* env) {
+static void JNI_NativeBrowserTest_JavaStartupTasksCompleteForBrowserTests() {
   g_java_startup_tasks_complete = true;
   if (auto& callback = GetJavaStartupTasksCompleteCallback()) {
     std::move(callback).Run();
   }
 }
 
-static void JNI_NativeBrowserTest_ActivityTeardownCompleteForBrowserTests(
-    JNIEnv* env) {
+static void JNI_NativeBrowserTest_ActivityTeardownCompleteForBrowserTests() {
   g_activity_teardown_complete = true;
   if (auto& callback = GetActivityTeardownCompleteCallback()) {
     std::move(callback).Run();
@@ -86,7 +84,7 @@ void RunActivityTeardownCallback() {
   }
   g_activity_teardown_started = true;
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_NativeBrowserTest_runActivityTeardownCallback(env);
+  NativeBrowserTestJni::runActivityTeardownCallback(env);
 }
 
 }  // namespace android

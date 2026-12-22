@@ -30,33 +30,30 @@ struct TestEnvironment {
 namespace mojo {
 namespace android {
 
-static void JNI_MojoTestRule_InitCore(JNIEnv* env) {
+static void JNI_MojoTestRule_InitCore() {
   mojo::core::Init();
 }
 
-static void JNI_MojoTestRule_Init(JNIEnv* env) {
+static void JNI_MojoTestRule_Init() {
   base::InitAndroidTestMessageLoop();
 }
 
-static int64_t JNI_MojoTestRule_SetupTestEnvironment(JNIEnv* env) {
+static int64_t JNI_MojoTestRule_SetupTestEnvironment() {
   return reinterpret_cast<int64_t>(new TestEnvironment());
 }
 
 static void JNI_MojoTestRule_TearDownTestEnvironment(
-    JNIEnv* env,
     int64_t raw_test_environment) {
   delete reinterpret_cast<TestEnvironment*>(raw_test_environment);
 }
 
-static void JNI_MojoTestRule_QuitLoop(JNIEnv* env,
-                                      int64_t raw_test_environment) {
+static void JNI_MojoTestRule_QuitLoop(int64_t raw_test_environment) {
   auto* test_environment =
       reinterpret_cast<TestEnvironment*>(raw_test_environment);
   test_environment->run_loop->Quit();
 }
 
-static void JNI_MojoTestRule_RunLoop(JNIEnv* env,
-                                     int64_t raw_test_environment,
+static void JNI_MojoTestRule_RunLoop(int64_t raw_test_environment,
                                      int64_t timeout_ms) {
   auto& run_loop = reinterpret_cast<TestEnvironment*>(raw_test_environment)
                        ->run_loop.emplace();

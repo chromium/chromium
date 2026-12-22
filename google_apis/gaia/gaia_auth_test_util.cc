@@ -91,7 +91,7 @@ CreateFakeDeviceManagementErrorDetails() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return std::make_unique<AndroidDeviceManagementErrorDetails>(
       jni_zero::ScopedJavaGlobalRef<JDeviceManagementErrorDetails>(
-          Java_DeviceManagementErrorDetails_Constructor(env, nullptr)));
+          DeviceManagementErrorDetailsJni::New(env, nullptr)));
 #else
   return std::make_unique<FakeDeviceManagementErrorDetails>();
 #endif

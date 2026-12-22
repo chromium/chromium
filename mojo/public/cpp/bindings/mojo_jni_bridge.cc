@@ -29,7 +29,7 @@ internal::MojoJniBridgeBase* ToBridge(int64_t bridge) {
 
 namespace internal {
 
-jni_zero::ScopedJavaLocalRef<jbyteArray> MessageToJavaByteArray(
+jni_zero::ScopedJavaLocalRef<JArray<int8_t>> MessageToJavaByteArray(
     JNIEnv* env,
     const Message& message) {
   return base::android::ToJavaByteArray(env, message.data_as_span());
@@ -37,7 +37,7 @@ jni_zero::ScopedJavaLocalRef<jbyteArray> MessageToJavaByteArray(
 
 }  // namespace internal
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray> JNI_MojoJniTransport_Invoke(
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>> JNI_MojoJniTransport_Invoke(
     JNIEnv* env,
     int64_t bridge,
     jni_zero::JavaRef<JByteBuffer> j_message) {

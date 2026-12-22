@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
-
 #include "base/android/callback_android.h"
 #include "base/functional/bind.h"
 #include "base/run_loop.h"
@@ -17,22 +15,21 @@
 namespace mojo {
 namespace android {
 
-static int64_t JNI_BaseRunLoop_CreateBaseRunLoop(JNIEnv* env) {
+static int64_t JNI_BaseRunLoop_CreateBaseRunLoop() {
   base::SingleThreadTaskExecutor* task_executor =
       new base::SingleThreadTaskExecutor;
   return reinterpret_cast<uintptr_t>(task_executor);
 }
 
-static void JNI_BaseRunLoop_Run(JNIEnv* env) {
+static void JNI_BaseRunLoop_Run() {
   base::RunLoop().Run();
 }
 
-static void JNI_BaseRunLoop_RunUntilIdle(JNIEnv* env) {
+static void JNI_BaseRunLoop_RunUntilIdle() {
   base::RunLoop().RunUntilIdle();
 }
 
-static void JNI_BaseRunLoop_PostDelayedTask(JNIEnv* env,
-                                            int64_t runLoopID,
+static void JNI_BaseRunLoop_PostDelayedTask(int64_t runLoopID,
                                             base::OnceClosure&& runnable,
                                             int64_t delay) {
   reinterpret_cast<base::SingleThreadTaskExecutor*>(runLoopID)
@@ -41,7 +38,7 @@ static void JNI_BaseRunLoop_PostDelayedTask(JNIEnv* env,
                         base::Microseconds(delay));
 }
 
-static void JNI_BaseRunLoop_DeleteMessageLoop(JNIEnv* env, int64_t runLoopID) {
+static void JNI_BaseRunLoop_DeleteMessageLoop(int64_t runLoopID) {
   base::SingleThreadTaskExecutor* task_executor =
       reinterpret_cast<base::SingleThreadTaskExecutor*>(runLoopID);
   delete task_executor;

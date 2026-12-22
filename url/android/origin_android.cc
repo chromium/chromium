@@ -52,8 +52,7 @@ static jni_zero::ScopedJavaLocalRef<JOrigin> JNI_Origin_CreateFromGURL(
       .ToJavaObject(env);
 }
 
-static void JNI_Origin_AssignNativeOrigin(JNIEnv* env,
-                                          const std::string& scheme,
+static void JNI_Origin_AssignNativeOrigin(const std::string& scheme,
                                           const std::string& host,
                                           int16_t port,
                                           bool is_opaque,
