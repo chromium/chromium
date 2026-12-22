@@ -79,7 +79,7 @@ void PaymentRequestTestController::SetUpOnMainThread() {
                           weak_ptr_factory_.GetWeakPtr()));
 
   SetUseDelegateOnPaymentRequestForTesting(is_off_the_record_, valid_ssl_,
-                                           can_make_payment_pref_,
+                                           payment_method_queries_enabled_pref_,
                                            twa_package_name_);
 }
 
@@ -91,22 +91,22 @@ void PaymentRequestTestController::SetObserver(
 void PaymentRequestTestController::SetOffTheRecord(bool is_off_the_record) {
   is_off_the_record_ = is_off_the_record;
   SetUseDelegateOnPaymentRequestForTesting(is_off_the_record_, valid_ssl_,
-                                           can_make_payment_pref_,
+                                           payment_method_queries_enabled_pref_,
                                            twa_package_name_);
 }
 
 void PaymentRequestTestController::SetValidSsl(bool valid_ssl) {
   valid_ssl_ = valid_ssl;
   SetUseDelegateOnPaymentRequestForTesting(is_off_the_record_, valid_ssl_,
-                                           can_make_payment_pref_,
+                                           payment_method_queries_enabled_pref_,
                                            twa_package_name_);
 }
 
-void PaymentRequestTestController::SetCanMakePaymentEnabledPref(
-    bool can_make_payment_enabled) {
-  can_make_payment_pref_ = can_make_payment_enabled;
+void PaymentRequestTestController::SetPaymentMethodQueriesEnabledPref(
+    bool payment_method_queries_enabled) {
+  payment_method_queries_enabled_pref_ = payment_method_queries_enabled;
   SetUseDelegateOnPaymentRequestForTesting(is_off_the_record_, valid_ssl_,
-                                           can_make_payment_pref_,
+                                           payment_method_queries_enabled_pref_,
                                            twa_package_name_);
 }
 
@@ -114,7 +114,7 @@ void PaymentRequestTestController::SetTwaPackageName(
     const std::string& twa_package_name) {
   twa_package_name_ = twa_package_name;
   SetUseDelegateOnPaymentRequestForTesting(is_off_the_record_, valid_ssl_,
-                                           can_make_payment_pref_,
+                                           payment_method_queries_enabled_pref_,
                                            twa_package_name_);
 }
 

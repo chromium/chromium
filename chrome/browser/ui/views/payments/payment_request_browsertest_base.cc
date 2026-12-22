@@ -928,11 +928,6 @@ std::u16string_view PaymentRequestBrowserTestBase::GetErrorLabelForType(
   return static_cast<views::Label*>(view)->GetText();
 }
 
-void PaymentRequestBrowserTestBase::SetCanMakePaymentEnabledPref(
-    bool can_make_payment_enabled) {
-  prefs_.SetBoolean(kPaymentMethodQueriesEnabled, can_make_payment_enabled);
-}
-
 void PaymentRequestBrowserTestBase::ResetEventWaiter(DialogEvent event) {
   event_waiter_ = std::make_unique<autofill::EventWaiter<DialogEvent>>(
       std::list<DialogEvent>{event});

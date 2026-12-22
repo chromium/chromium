@@ -265,11 +265,14 @@ public class PaymentRequestTestBridge {
     private static void setUseDelegateForTest(
             boolean isOffTheRecord,
             boolean isValidSsl,
-            boolean prefsCanMakePayment,
+            boolean prefsPaymentMethodQueriesEnabled,
             @JniType("std::string") String twaPackageName) {
         ChromePaymentRequestFactory.sDelegateForTest =
                 new ChromePaymentRequestDelegateForTest(
-                        isOffTheRecord, isValidSsl, prefsCanMakePayment, twaPackageName);
+                        isOffTheRecord,
+                        isValidSsl,
+                        prefsPaymentMethodQueriesEnabled,
+                        twaPackageName);
     }
 
     @CalledByNative

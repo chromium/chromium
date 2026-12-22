@@ -325,9 +325,6 @@ class PaymentRequestBrowserTestBase
     delegate_->OverrideRegionDataLoader(region_data_loader);
   }
 
-  // Sets the value of the payments.can_make_payment_enabled pref.
-  void SetCanMakePaymentEnabledPref(bool can_make_payment_enabled);
-
   // Resets the event waiter for a given |event| or |event_sequence|.
   void ResetEventWaiter(DialogEvent event);
   void ResetEventWaiterForSequence(std::list<DialogEvent> event_sequence);

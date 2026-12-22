@@ -34,10 +34,6 @@ class MockPaymentAppFactoryDelegate : public PaymentAppFactory::Delegate {
 
   void set_is_off_the_record() { is_off_the_record_ = true; }
 
-  void set_prefs_can_make_payment(bool enabled) {
-    prefs_can_make_payment_ = enabled;
-  }
-
   // PaymentAppFactory::Delegate implementation:
   content::WebContents* GetWebContents() override { return web_contents_; }
   const GURL& GetTopOrigin() override { return top_origin_; }
@@ -54,7 +50,7 @@ class MockPaymentAppFactoryDelegate : public PaymentAppFactory::Delegate {
                      scoped_refptr<WebPaymentsWebDataService>());
   MOCK_METHOD0(MayCrawlForInstallablePaymentApps, bool());
   bool IsOffTheRecord() const override { return is_off_the_record_; }
-  bool PrefsCanMakePayment() const override { return prefs_can_make_payment_; }
+  bool PrefsPaymentMethodQueriesEnabled() const override { return true; }
   base::WeakPtr<PaymentRequestSpec> GetSpec() const override {
     return spec_ ? spec_->AsWeakPtr() : nullptr;
   }
@@ -82,7 +78,6 @@ class MockPaymentAppFactoryDelegate : public PaymentAppFactory::Delegate {
   GURL frame_origin_;
   std::unique_ptr<PaymentRequestSpec> spec_;
   bool is_off_the_record_ = false;
-  bool prefs_can_make_payment_ = true;
   base::WeakPtrFactory<PaymentAppFactory::Delegate> weak_ptr_factory_{this};
 };
 

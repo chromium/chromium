@@ -305,7 +305,7 @@ bool PaymentAppServiceBridge::IsOffTheRecord() const {
   return is_off_the_record_;
 }
 
-bool PaymentAppServiceBridge::PrefsCanMakePayment() const {
+bool PaymentAppServiceBridge::PrefsPaymentMethodQueriesEnabled() const {
   auto* rfh = content::RenderFrameHost::FromID(frame_routing_id_);
   if (!rfh) {
     return false;

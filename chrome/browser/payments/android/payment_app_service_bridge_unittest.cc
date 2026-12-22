@@ -169,7 +169,7 @@ TEST_P(PaymentAppServiceBridgeUnitTest, Smoke) {
   CHECK_EQ(nullptr, bridge.get());
 }
 
-TEST_P(PaymentAppServiceBridgeUnitTest, PrefsCanMakePayment) {
+TEST_P(PaymentAppServiceBridgeUnitTest, PrefsPaymentMethodQueriesEnabled) {
   PaymentRequestSpec spec(
       mojom::PaymentOptions::New(), mojom::PaymentDetails::New(), {},
       /*observer=*/nullptr,
@@ -199,13 +199,13 @@ TEST_P(PaymentAppServiceBridgeUnitTest, PrefsCanMakePayment) {
 
   PrefService* prefs = browser_context_.GetPrefs();
   prefs->SetBoolean(kPaymentMethodQueriesEnabled, false);
-  EXPECT_FALSE(bridge->PrefsCanMakePayment());
+  EXPECT_FALSE(bridge->PrefsPaymentMethodQueriesEnabled());
 
   prefs->SetBoolean(kPaymentMethodQueriesEnabled, true);
-  EXPECT_TRUE(bridge->PrefsCanMakePayment());
+  EXPECT_TRUE(bridge->PrefsPaymentMethodQueriesEnabled());
 
   test_web_contents_factory_.DestroyWebContents(web_contents_);
-  EXPECT_FALSE(bridge->PrefsCanMakePayment());
+  EXPECT_FALSE(bridge->PrefsPaymentMethodQueriesEnabled());
 
   // Clean up the bridge.
   bridge->OnDoneCreatingPaymentApps();

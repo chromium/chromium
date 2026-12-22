@@ -42,7 +42,7 @@ ServiceWorkerPaymentApp::ServiceWorkerPaymentApp(
     base::WeakPtr<PaymentRequestSpec> spec,
     std::unique_ptr<content::StoredPaymentApp> stored_payment_app_info,
     bool is_incognito,
-    bool prefs_can_make_payment_,
+    bool prefs_payment_method_queries_enabled,
     const base::RepeatingClosure& show_processing_spinner,
     const base::RepeatingClosure& show_loading_view)
     : PaymentApp(0, PaymentApp::Type::SERVICE_WORKER_APP),
@@ -52,7 +52,8 @@ ServiceWorkerPaymentApp::ServiceWorkerPaymentApp(
       stored_payment_app_info_(std::move(stored_payment_app_info)),
       delegate_(nullptr),
       is_incognito_(is_incognito),
-      prefs_can_make_payment_(prefs_can_make_payment_),
+      prefs_payment_method_queries_enabled_(
+          prefs_payment_method_queries_enabled),
       show_processing_spinner_(show_processing_spinner),
       show_loading_view_(show_loading_view),
       can_make_payment_result_(false),
@@ -79,7 +80,7 @@ ServiceWorkerPaymentApp::ServiceWorkerPaymentApp(
     std::unique_ptr<WebAppInstallationInfo> installable_payment_app_info,
     const std::string& enabled_method,
     bool is_incognito,
-    bool prefs_can_make_payment_,
+    bool prefs_payment_method_queries_enabled,
     const base::RepeatingClosure& show_processing_spinner,
     const base::RepeatingClosure& show_loading_view)
     : PaymentApp(0, PaymentApp::Type::SERVICE_WORKER_APP),
@@ -88,7 +89,8 @@ ServiceWorkerPaymentApp::ServiceWorkerPaymentApp(
       spec_(spec),
       delegate_(nullptr),
       is_incognito_(is_incognito),
-      prefs_can_make_payment_(prefs_can_make_payment_),
+      prefs_payment_method_queries_enabled_(
+          prefs_payment_method_queries_enabled),
       show_processing_spinner_(show_processing_spinner),
       show_loading_view_(show_loading_view),
       can_make_payment_result_(false),
@@ -136,7 +138,7 @@ void ServiceWorkerPaymentApp::ValidateCanMakePayment(
   // Skip sending the CanMakePayment event to the payment app if the
   // `kPaymentMethodQueriesEnabled` pref is disabled, to avoid leaking
   // information to the payment app.
-  if (!prefs_can_make_payment_) {
+  if (!prefs_payment_method_queries_enabled_) {
     OnCanMakePaymentEventSkipped(std::move(callback));
     return;
   }

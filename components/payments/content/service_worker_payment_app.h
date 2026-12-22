@@ -44,7 +44,7 @@ class ServiceWorkerPaymentApp : public PaymentApp {
       base::WeakPtr<PaymentRequestSpec> spec,
       std::unique_ptr<content::StoredPaymentApp> stored_payment_app_info,
       bool is_incognito,
-      bool prefs_can_make_payment,
+      bool prefs_payment_method_queries_enabled,
       const base::RepeatingClosure& show_processing_spinner,
       const base::RepeatingClosure& show_loading_view);
 
@@ -60,7 +60,7 @@ class ServiceWorkerPaymentApp : public PaymentApp {
       std::unique_ptr<WebAppInstallationInfo> installable_payment_app_info,
       const std::string& enabled_method,
       bool is_incognito,
-      bool prefs_can_make_payment,
+      bool prefs_payment_method_queries_enabled,
       const base::RepeatingClosure& show_processing_spinner,
       const base::RepeatingClosure& show_loading_view);
 
@@ -148,7 +148,9 @@ class ServiceWorkerPaymentApp : public PaymentApp {
   base::WeakPtr<Delegate> delegate_;
 
   bool is_incognito_;
-  bool prefs_can_make_payment_;
+  // The value of the kPaymentMethodQueriesEnabled pref. When false, the
+  // CanMakePaymentEvent is not sent to the payment app.
+  bool prefs_payment_method_queries_enabled_;
 
   // Disables user interaction by showing a spinner. Used when the app is
   // invoked.

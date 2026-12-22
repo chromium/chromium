@@ -71,7 +71,7 @@ class PaymentRequestTestController {
   // the future.
   void SetOffTheRecord(bool is_off_the_record);
   void SetValidSsl(bool valid_ssl);
-  void SetCanMakePaymentEnabledPref(bool can_make_payment_enabled);
+  void SetPaymentMethodQueriesEnabledPref(bool payment_method_queries_enabled);
   void SetTwaPackageName(const std::string& twa_package_name);
   void SetHasAuthenticator(bool has_authenticator);
   void SetTwaPaymentApp(const std::string& method_name,
@@ -159,7 +159,7 @@ class PaymentRequestTestController {
 
   bool is_off_the_record_ = false;
   bool valid_ssl_ = true;
-  bool can_make_payment_pref_ = true;
+  bool payment_method_queries_enabled_pref_ = true;
   std::string twa_package_name_;
   bool has_authenticator_ = false;
   std::string twa_payment_app_method_name_;

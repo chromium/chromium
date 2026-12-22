@@ -22,7 +22,7 @@ using SetAppDescriptionsCallback =
 void SetUseDelegateOnPaymentRequestForTesting(
     bool is_incognito,
     bool is_valid_ssl,
-    bool prefs_can_make_payment,
+    bool prefs_payment_method_queries_enabled,
     const std::string& twa_package_name);
 
 // Gets the WebContents of the Expandable Payment Handler for testing purpose,

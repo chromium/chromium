@@ -92,7 +92,7 @@ class PaymentAppTest : public testing::TestWithParam<RequiredPaymentOptions>,
         web_contents_, GURL("https://testmerchant.com"),
         GURL("https://testmerchant.com/bobpay"), spec_->AsWeakPtr(),
         std::move(stored_app), /*is_incognito=*/false,
-        /*prefs_can_make_payment=*/true,
+        /*prefs_payment_method_queries_enabled=*/true,
         /*show_processing_spinner=*/base::DoNothing(),
         /*show_loading_view=*/base::DoNothing());
   }

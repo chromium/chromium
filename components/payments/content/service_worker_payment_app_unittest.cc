@@ -144,20 +144,20 @@ class ServiceWorkerPaymentAppTest : public testing::Test,
         GURL("https://testmerchant.com"),
         GURL("https://testmerchant.com/bobpay"), spec_->AsWeakPtr(),
         std::move(app_info), /*enabled_method=*/"https://bobpay.test",
-        /*is_incognito=*/false, /*prefs_can_make_payment=*/true,
+        /*is_incognito=*/false, /*prefs_payment_method_queries_enabled=*/true,
         /*show_processing_spinner=*/base::DoNothing(),
         /*show_loading_view=*/base::DoNothing());
   }
 
   void CreateInstalledServiceWorkerPaymentApp(bool with_url_method) {
     CreateInstalledServiceWorkerPaymentApp(
-        with_url_method, /*prefs_can_make_payment_enabled=*/true,
+        with_url_method, /*prefs_payment_method_queries_enabled=*/true,
         /*has_explicitly_verified_methods=*/false);
   }
 
   void CreateInstalledServiceWorkerPaymentApp(
       bool with_url_method,
-      bool prefs_can_make_payment_enabled,
+      bool prefs_payment_method_queries_enabled,
       bool has_explicitly_verified_methods) {
     constexpr int kBitmapDimension = 16;
 
@@ -188,7 +188,7 @@ class ServiceWorkerPaymentAppTest : public testing::Test,
         web_contents_, GURL("https://testmerchant.com"),
         GURL("https://testmerchant.com/bobpay"), spec_->AsWeakPtr(),
         std::move(stored_app), /*is_incognito=*/false,
-        prefs_can_make_payment_enabled,
+        prefs_payment_method_queries_enabled,
         /*show_processing_spinner=*/base::DoNothing(),
         /*show_loading_view=*/base::DoNothing());
   }
@@ -332,7 +332,7 @@ TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePayment) {
 // `kPaymentMethodQueriesEnabled` pref is disabled.
 TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePaymentWithPrefDisabled) {
   CreateInstalledServiceWorkerPaymentApp(
-      /*with_url_method=*/true, /*prefs_can_make_payment_enabled=*/false,
+      /*with_url_method=*/true, /*prefs_payment_method_queries_enabled=*/false,
       /*has_explicitly_verified_methods=*/true);
   base::RunLoop runloop;
   GetApp()->ValidateCanMakePayment(base::BindLambdaForTesting(
@@ -350,7 +350,7 @@ TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePaymentWithPrefDisabled) {
 // `kPaymentMethodQueriesEnabled` pref is enabled.
 TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePaymentWithPrefEnabled) {
   CreateInstalledServiceWorkerPaymentApp(
-      /*with_url_method=*/true, /*prefs_can_make_payment_enabled=*/true,
+      /*with_url_method=*/true, /*prefs_payment_method_queries_enabled=*/true,
       /*has_explicitly_verified_methods=*/true);
   base::RunLoop runloop;
   GetApp()->ValidateCanMakePayment(base::BindLambdaForTesting(

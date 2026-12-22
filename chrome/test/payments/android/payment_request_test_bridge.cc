@@ -17,11 +17,11 @@ namespace payments {
 void SetUseDelegateOnPaymentRequestForTesting(
     bool is_incognito,
     bool is_valid_ssl,
-    bool prefs_can_make_payment,
+    bool prefs_payment_method_queries_enabled,
     const std::string& twa_package_name) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   Java_PaymentRequestTestBridge_setUseDelegateForTest(
-      env, is_incognito, is_valid_ssl, prefs_can_make_payment,
+      env, is_incognito, is_valid_ssl, prefs_payment_method_queries_enabled,
       twa_package_name);
 }
 

@@ -352,11 +352,11 @@ IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationTest,
 
 // canMakePayment() and hasEnrolledInstrument() should return true on platforms
 // with a compatible authenticator regardless of the value of the
-// "prefs.can_make_payment_enabled" pref.
+// "payments.can_make_payment_enabled" pref.
 IN_PROC_BROWSER_TEST_F(SecurePaymentConfirmationTest,
-                       CanMakePayment_CanMakePaymentEnabledPref) {
+                       CanMakePayment_PaymentMethodQueriesEnabledPref) {
   test_controller()->SetHasAuthenticator(true);
-  test_controller()->SetCanMakePaymentEnabledPref(false);
+  test_controller()->SetPaymentMethodQueriesEnabledPref(false);
 
   NavigateTo("a.com", "/secure_payment_confirmation.html");
 

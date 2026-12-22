@@ -36,7 +36,7 @@ class PaymentRequestCanMakePaymentQueryTest
 };
 
 // Tests for canMakePayment() and hasEnrolledInstrument() with different
-// values of the CanMakePaymentEnabled pref.
+// values of the kPaymentMethodQueriesEnabled pref.
 class PaymentRequestCanMakePaymentQueryWithPref
     : public PaymentRequestCanMakePaymentQueryTest,
       public ::testing::WithParamInterface<bool> {
@@ -45,11 +45,11 @@ class PaymentRequestCanMakePaymentQueryWithPref
 
   void SetUpOnMainThread() override {
     PaymentRequestCanMakePaymentQueryTest::SetUpOnMainThread();
-    test_controller()->SetCanMakePaymentEnabledPref(
-        CanMakePaymentEnabledPref());
+    test_controller()->SetPaymentMethodQueriesEnabledPref(
+        PaymentMethodQueriesEnabledPref());
   }
 
-  bool CanMakePaymentEnabledPref() const { return GetParam(); }
+  bool PaymentMethodQueriesEnabledPref() const { return GetParam(); }
 };
 
 // A user has installed a payment app that responds "true" to the
@@ -68,15 +68,15 @@ IN_PROC_BROWSER_TEST_P(PaymentRequestCanMakePaymentQueryWithPref,
   ExpectCanMakePayment(/*expected=*/true, method);
   histogram_tester.ExpectUniqueSample(
       "PaymentRequest.CanMakePayment.CallAllowedByPref",
-      /*sample=*/CanMakePaymentEnabledPref(),
+      /*sample=*/PaymentMethodQueriesEnabledPref(),
       /*expected_bucket_count=*/1);
 
   // hasEnrolledInstrument is only true if the pref is enabled, as otherwise we
   // lie and return false.
-  ExpectHasEnrolledInstrument(CanMakePaymentEnabledPref(), method);
+  ExpectHasEnrolledInstrument(PaymentMethodQueriesEnabledPref(), method);
   histogram_tester.ExpectUniqueSample(
       "PaymentRequest.HasEnrolledInstrument.CallAllowedByPref",
-      /*sample=*/CanMakePaymentEnabledPref(),
+      /*sample=*/PaymentMethodQueriesEnabledPref(),
       /*expected_bucket_count=*/1);
 }
 
@@ -96,7 +96,7 @@ IN_PROC_BROWSER_TEST_P(PaymentRequestCanMakePaymentQueryWithPref,
   ExpectCanMakePayment(/*expected=*/true, method);
   histogram_tester.ExpectUniqueSample(
       "PaymentRequest.CanMakePayment.CallAllowedByPref",
-      /*sample=*/CanMakePaymentEnabledPref(),
+      /*sample=*/PaymentMethodQueriesEnabledPref(),
       /*expected_bucket_count=*/1);
 
   // Whether the pref is enabled or disabled, hasEnrolledInstrument is always
@@ -104,7 +104,7 @@ IN_PROC_BROWSER_TEST_P(PaymentRequestCanMakePaymentQueryWithPref,
   ExpectHasEnrolledInstrument(false, method);
   histogram_tester.ExpectUniqueSample(
       "PaymentRequest.HasEnrolledInstrument.CallAllowedByPref",
-      /*sample=*/CanMakePaymentEnabledPref(),
+      /*sample=*/PaymentMethodQueriesEnabledPref(),
       /*expected_bucket_count=*/1);
 }
 
@@ -121,17 +121,17 @@ IN_PROC_BROWSER_TEST_P(PaymentRequestCanMakePaymentQueryWithPref,
 
   // canMakePayment should be true if the pref is disabled, as we lie to the
   // website to reduce data leakage.
-  ExpectCanMakePayment(!CanMakePaymentEnabledPref(), method);
+  ExpectCanMakePayment(!PaymentMethodQueriesEnabledPref(), method);
   histogram_tester.ExpectUniqueSample(
       "PaymentRequest.CanMakePayment.CallAllowedByPref",
-      /*sample=*/CanMakePaymentEnabledPref(),
+      /*sample=*/PaymentMethodQueriesEnabledPref(),
       /*expected_bucket_count=*/1);
 
   // hasEnrolledInstrument is always false since the app doesn't exist.
   ExpectHasEnrolledInstrument(false, method);
   histogram_tester.ExpectUniqueSample(
       "PaymentRequest.HasEnrolledInstrument.CallAllowedByPref",
-      /*sample=*/CanMakePaymentEnabledPref(),
+      /*sample=*/PaymentMethodQueriesEnabledPref(),
       /*expected_bucket_count=*/1);
 }
 
