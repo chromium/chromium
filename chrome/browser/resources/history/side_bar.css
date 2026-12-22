@@ -218,16 +218,6 @@ managed-footnote {
       var(--cr-active-background-color));
 }
 
-/* Hide the default (non-refresh) focus outline on mouse focus. */
-.cr-nav-menu-item:focus {
-  outline: none;
-}
-
-.cr-nav-menu-item:focus-visible {
-  outline: 2px solid var(--cr-focus-outline-color);
-  outline-offset: -2px;
-}
-
 .cr-nav-menu-item cr-icon {
   margin-inline-end: 16px;
 }

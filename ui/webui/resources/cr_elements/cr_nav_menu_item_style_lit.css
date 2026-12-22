@@ -69,7 +69,7 @@
   color: var(--cr-nav-menu-item-color-selected);
 }
 
-.cr-nav-menu-item:focus {
+.cr-nav-menu-item:focus-visible {
   border-end-start-radius: 10px;
   border-start-start-radius: 10px;
   /**

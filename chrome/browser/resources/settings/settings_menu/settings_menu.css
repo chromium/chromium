@@ -69,10 +69,6 @@
   border-radius: 100px;
 }
 
-:host-context([settings-refresh-2026]) .cr-nav-menu-item:focus:not(:focus-visible) {
-  outline: none;
-}
-
 :host * {
   -webkit-tap-highlight-color: transparent;
 }
