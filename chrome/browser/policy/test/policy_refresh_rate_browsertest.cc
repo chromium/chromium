@@ -128,7 +128,8 @@ class PolicyRefreshRateBrowserTest : public PolicyTest {
   }
 };
 
-IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, Unset) {
+IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, RefreshRatePolicy) {
+  // Verify initial unset state.
   PrefService* local_state = g_browser_process->local_state();
   const PrefService::Preference* local_pref =
       local_state->FindPreference(policy_prefs::kUserPolicyRefreshRate);
@@ -148,51 +149,37 @@ IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, Unset) {
   ASSERT_TRUE(GetRefreshScheduler());
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(),
             CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
-}
 
-IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, CustomRefreshRate) {
-  PrefService* profile_prefs = chrome_test_utils::GetProfile(this)->GetPrefs();
-  const PrefService::Preference* pref =
-      profile_prefs->FindPreference(policy_prefs::kUserPolicyRefreshRate);
-  ASSERT_TRUE(pref);
-
+  // Set custom refresh rate, update dynamically, then clear back to default.
   PolicyMap policies;
   SetPolicy(&policies, key::kPolicyRefreshRate, base::Value(3600000));
   UpdateProviderPolicy(policies);
   WaitForPrefValue(profile_prefs, policy_prefs::kUserPolicyRefreshRate,
                    base::Value(3600000));
 
-  EXPECT_TRUE(pref->IsManaged());
+  EXPECT_TRUE(profile_pref->IsManaged());
   EXPECT_EQ(profile_prefs->GetInteger(policy_prefs::kUserPolicyRefreshRate),
             3600000);
-  ASSERT_TRUE(GetRefreshScheduler());
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(), 3600000);
 
-  // Dynamically update the policy.
   SetPolicy(&policies, key::kPolicyRefreshRate, base::Value(7200000));
   UpdateProviderPolicy(policies);
   WaitForPrefValue(profile_prefs, policy_prefs::kUserPolicyRefreshRate,
                    base::Value(7200000));
-  EXPECT_TRUE(pref->IsManaged());
+  EXPECT_TRUE(profile_pref->IsManaged());
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(), 7200000);
 
-  // Clear the policy and verify dynamic reset back to the default delay.
   policies.Clear();
   UpdateProviderPolicy(policies);
   WaitForPrefValue(profile_prefs, policy_prefs::kUserPolicyRefreshRate,
                    base::Value(static_cast<int>(
                        CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs)));
-  EXPECT_FALSE(pref->IsManaged());
+  EXPECT_FALSE(profile_pref->IsManaged());
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(),
             CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
-}
 
-IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, ClampedRefreshRate) {
-  PrefService* profile_prefs = chrome_test_utils::GetProfile(this)->GetPrefs();
-  ASSERT_TRUE(
-      profile_prefs->FindPreference(policy_prefs::kUserPolicyRefreshRate));
-
-  PolicyMap policies;
+  // Verify refresh rates below minimum and above maximum are clamped, then
+  // reset to default before testing invalid policy type handling.
   SetPolicy(&policies, key::kPolicyRefreshRate, base::Value(300000));
   UpdateProviderPolicy(policies);
   WaitForPrefValue(profile_prefs, policy_prefs::kUserPolicyRefreshRate,
@@ -200,7 +187,6 @@ IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, ClampedRefreshRate) {
 
   EXPECT_EQ(profile_prefs->GetInteger(policy_prefs::kUserPolicyRefreshRate),
             300000);
-  ASSERT_TRUE(GetRefreshScheduler());
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(),
             CloudPolicyRefreshScheduler::kRefreshDelayMinMs);
 
@@ -210,36 +196,24 @@ IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, ClampedRefreshRate) {
                    base::Value(700000000));
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(),
             CloudPolicyRefreshScheduler::kRefreshDelayMaxMs);
-}
 
-IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, InvalidTypeIgnored) {
-  PolicyMap policies;
+  policies.Clear();
+  UpdateProviderPolicy(policies);
+  WaitForPrefValue(profile_prefs, policy_prefs::kUserPolicyRefreshRate,
+                   base::Value(static_cast<int>(
+                       CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs)));
+
+  // Verify invalid-type policy is ignored.
   SetPolicy(&policies, key::kPolicyRefreshRate, base::Value("not_an_int"));
   UpdateProviderPolicy(policies);
-
-  PrefService* profile_prefs = chrome_test_utils::GetProfile(this)->GetPrefs();
-  const PrefService::Preference* pref =
-      profile_prefs->FindPreference(policy_prefs::kUserPolicyRefreshRate);
-  ASSERT_TRUE(pref);
-  EXPECT_FALSE(pref->IsManaged());
+  EXPECT_FALSE(profile_pref->IsManaged());
   EXPECT_EQ(profile_prefs->GetInteger(policy_prefs::kUserPolicyRefreshRate),
             CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
-  ASSERT_TRUE(GetRefreshScheduler());
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(),
             CloudPolicyRefreshScheduler::kDefaultRefreshDelayMs);
-}
 
-IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, MachineScopeFallback) {
-  PrefService* local_state = g_browser_process->local_state();
-  PrefService* profile_prefs = chrome_test_utils::GetProfile(this)->GetPrefs();
-  const PrefService::Preference* local_pref =
-      local_state->FindPreference(policy_prefs::kUserPolicyRefreshRate);
-  ASSERT_TRUE(local_pref);
-  const PrefService::Preference* profile_pref =
-      profile_prefs->FindPreference(policy_prefs::kUserPolicyRefreshRate);
-  ASSERT_TRUE(profile_pref);
-
-  PolicyMap policies;
+  // Verify machine-scope policy updates both local state and profile prefs.
+  policies.Clear();
   policies.Set(key::kPolicyRefreshRate, POLICY_LEVEL_MANDATORY,
                POLICY_SCOPE_MACHINE, POLICY_SOURCE_PLATFORM,
                base::Value(5400000), nullptr);
@@ -257,7 +231,6 @@ IN_PROC_BROWSER_TEST_F(PolicyRefreshRateBrowserTest, MachineScopeFallback) {
   EXPECT_EQ(profile_prefs->GetInteger(policy_prefs::kUserPolicyRefreshRate),
             5400000);
 
-  ASSERT_TRUE(GetRefreshScheduler());
   EXPECT_EQ(GetRefreshScheduler()->GetActualRefreshDelay(), 5400000);
 }
 
