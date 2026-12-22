@@ -24,10 +24,6 @@ void LogEventFileSizeKB(int64_t file_size_kb) {
   base::UmaHistogramMemoryKB("UMA.StructuredMetrics.EventFileSize",
                              file_size_kb);
 }
-void LogEventSerializedSizeBytes(int64_t event_size_bytes) {
-  base::UmaHistogramCounts1000("UMA.StructuredMetrics.EventSerializedSize",
-                               event_size_bytes);
-}
 
 void LogUploadSizeBytes(int64_t upload_size_bytes) {
   base::UmaHistogramCounts100000("StructuredMetrics.UploadSize",

@@ -27,9 +27,6 @@ void LogNumFilesPerExternalMetricsScan(int num_files);
 // Logs the file size of an event.
 void LogEventFileSizeKB(int64_t file_size_kb);
 
-// Logs the serialized size of an event when it is recorded in bytes.
-void LogEventSerializedSizeBytes(int64_t event_size_bytes);
-
 // Logs the StructuredMetrics uploaded size to UMA in bytes.
 void LogUploadSizeBytes(int64_t upload_size_bytes);
 

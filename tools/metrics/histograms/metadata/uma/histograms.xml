@@ -938,16 +938,6 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="UMA.StructuredMetrics.EventSerializedSize" units="bytes"
-    expires_after="2024-04-28">
-  <owner>andrewbregger@google.com</owner>
-  <owner>troywang@google.com</owner>
-  <summary>
-    The serialized size in bytes of a Structured Metrics event. This is the size
-    the event uses when serialized to be uploaded.
-  </summary>
-</histogram>
-
 <histogram name="UMA.StructuredMetrics.ExternalMetricScansPerUpload"
     units="count" expires_after="2024-04-28">
   <owner>andrewbregger@google.com</owner>

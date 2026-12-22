@@ -237,9 +237,6 @@ void StructuredMetricsRecorder::RecordEvent(const Event& event) {
   // Populate the metrics and add to proto.
   AddMetricsToProto(&event_proto, event, *project_validator, *event_validator);
 
-  // Log size information about the event.
-  LogEventSerializedSizeBytes(event_proto.ByteSizeLong());
-
   Recorder::GetInstance()->OnEventRecorded(&event_proto);
   NotifyEventRecorded(event_proto);
 
