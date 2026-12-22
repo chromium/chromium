@@ -55,7 +55,8 @@ export function getHtml(this: ActorTaskViewerAppElement) {
     ` : ''}
     ${!this.loading_ && this.selectedTask_ ? html`
       <actor-task-detail .task="${this.selectedTask_}"
-          @back-click="${this.onDetailBackClick_}">
+          @back-click="${this.onDetailBackClick_}"
+          @open-tab-click="${this.onOpenTabClick_}">
       </actor-task-detail>
     ` : ''}
     ${!this.loading_ && !this.selectedTask_ ? html`
@@ -68,6 +69,7 @@ export function getHtml(this: ActorTaskViewerAppElement) {
         <div id="taskList">
           ${repeat(this.filteredTasks_, item => item.id, item => html`
             <actor-task-card data-task-id="${item.id}" .task="${item}"
+                @open-tab-click="${this.onOpenTabClick_}"
                 @task-select="${this.onTaskSelect_}">
             </actor-task-card>
           `)}

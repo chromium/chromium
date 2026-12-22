@@ -37,9 +37,16 @@ export function getHtml(this: ActorTaskCardElement) {
     ` : ''}
   </p>
   <div class="card-debug-row">
-    <span class="surface-badge">Surface: ${this.view_.surfaceLabel}</span>
-    <span class="meta-sep" aria-hidden="true">&middot;</span>
-    <span class="ui-id">#${this.view_.taskId}</span>
+    <span class="card-debug-meta">
+      <span class="surface-badge">Surface: ${this.view_.surfaceLabel}</span>
+      <span class="meta-sep" aria-hidden="true">&middot;</span>
+      <span class="ui-id">#${this.view_.taskId}</span>
+    </span>
+    ${this.view_.showOpenTab ? html`
+      <cr-button id="openTabButton" @click="${this.onOpenTabButtonClick_}">
+        Open in tab
+      </cr-button>
+    ` : ''}
   </div>
 </article>`;
 }

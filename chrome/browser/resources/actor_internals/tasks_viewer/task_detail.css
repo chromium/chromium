@@ -21,7 +21,16 @@
 #detailHeader {
   align-items: center;
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+.detail-title-group {
+  align-items: center;
+  display: flex;
+  flex: 1 1 200px;
   gap: 8px;
+  min-width: 0;
 }
 
 #backButton {
@@ -40,6 +49,10 @@
   margin: 0;
   min-width: 0;
   overflow-wrap: anywhere;
+}
+
+#openTabButton {
+  margin-inline-start: auto;
 }
 
 .detail-section {

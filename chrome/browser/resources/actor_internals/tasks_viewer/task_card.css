@@ -22,6 +22,7 @@
   flex: 1;
   flex-direction: column;
   gap: 8px;
+  isolation: isolate;
   overflow-wrap: anywhere;
   padding: 18px 20px;
   position: relative;
@@ -136,9 +137,27 @@
   align-items: center;
   color: var(--text-secondary);
   display: flex;
+  flex-wrap: wrap;
   font-size: 0.75rem;
+  gap: 6px 12px;
   margin-block-start: auto;
+  min-height: 28px;
   padding-block-start: 4px;
+}
+
+.card-debug-meta {
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+#openTabButton {
+  --cr-button-height: 28px;
+  margin-inline-start: auto;
+  padding: 0 12px;
+  position: relative;
+  z-index: 1;
 }
 
 @media (prefers-reduced-motion: reduce) {

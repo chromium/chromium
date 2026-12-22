@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_elements/icons.html.js';
@@ -11,6 +12,7 @@ import type {CrIconButtonElement} from '//resources/cr_elements/cr_icon_button/c
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SurfaceType} from './actor_task.mojom-webui.js';
 import type {Task} from './actor_task.mojom-webui.js';
 import {getCss} from './task_detail.css.js';
 import {getHtml} from './task_detail.html.js';
@@ -25,6 +27,7 @@ interface TaskDetailView {
   lifecycleLabel: string;
   outcomeCode: string;
   phase: string;
+  showOpenTab: boolean;
   startTimeIso: string;
   startTimeText: string;
   statusTone: StatusTone;
@@ -44,6 +47,7 @@ const EMPTY_DETAIL_VIEW: TaskDetailView = {
   lifecycleLabel: '',
   outcomeCode: '',
   phase: '',
+  showOpenTab: false,
   startTimeIso: '',
   startTimeText: '',
   statusTone: 'neutral',
@@ -102,6 +106,7 @@ export class ActorTaskDetailElement extends CrLitElement {
       lifecycleLabel: meta.label,
       outcomeCode: this.task.outcomeCode?.trim() || '',
       phase: this.task.phase?.trim() || '',
+      showOpenTab: this.task.surfaceType === SurfaceType.kTab,
       startTimeIso: formatIsoTime(this.task.startTime),
       startTimeText: formatStartTime(this.task.startTime),
       statusTone: meta.tone,
@@ -128,6 +133,12 @@ export class ActorTaskDetailElement extends CrLitElement {
 
   protected onBackButtonClick_() {
     this.fire('back-click');
+  }
+
+  protected onOpenTabButtonClick_() {
+    if (this.task) {
+      this.fire('open-tab-click', this.task.id);
+    }
   }
 }
 

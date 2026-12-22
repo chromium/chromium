@@ -255,6 +255,10 @@ export class ActorTaskViewerAppElement extends CrLitElement {
     this.selectedTaskId_ = e.detail;
   }
 
+  protected onOpenTabClick_(e: CustomEvent<number>) {
+    browserProxyFactory.getInstance().handler.focusTab(e.detail);
+  }
+
   protected onDetailBackClick_() {
     this.selectedTaskId_ = null;
   }

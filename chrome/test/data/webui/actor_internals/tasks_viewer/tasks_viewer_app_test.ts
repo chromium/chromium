@@ -37,12 +37,13 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 
 function registerViewerHarness() {
   let app: ActorTaskViewerAppElement|null = null;
+  let handler: TestMock<TaskListHandlerRemote>&TaskListHandlerRemote;
   let remote: TaskListClientRemote;
 
   setup(() => {
     document.body.innerHTML = window.trustedTypes!.emptyHTML;
-    const proxy = browserProxyFactory.createForTest(
-        TestMock.fromClass(TaskListHandlerRemote));
+    handler = TestMock.fromClass(TaskListHandlerRemote);
+    const proxy = browserProxyFactory.createForTest(handler);
     remote = proxy.remote;
     browserProxyFactory.setInstance(proxy.instance);
   });
@@ -96,6 +97,7 @@ function registerViewerHarness() {
   }
 
   return {
+    getHandler: () => handler,
     getRemote: () => remote,
     mountApp,
     getNavCount,
@@ -109,9 +111,11 @@ function registerViewerHarness() {
 
 suite('ActorTaskViewerAppTest', () => {
   const harness = registerViewerHarness();
+  let handler: TestMock<TaskListHandlerRemote>&TaskListHandlerRemote;
   let remote: TaskListClientRemote;
 
   setup(() => {
+    handler = harness.getHandler();
     remote = harness.getRemote();
   });
 
@@ -1299,6 +1303,242 @@ suite('ActorTaskViewerAppTest', () => {
     await microtasksFinished();
 
     assertTrue(!!getDetail(el));
+  });
+
+  test('ShowsOpenInTabButtonOnlyForTabTasksOnCards', async () => {
+    const el = await mountApp();
+    remote.onTasksSnapshot([
+      makeTask({
+        id: 1,
+        title: 'Tab running',
+        lifecycle: Lifecycle.kRunning,
+        surfaceType: SurfaceType.kTab,
+      }),
+      makeTask({
+        id: 2,
+        title: 'Headless running',
+        lifecycle: Lifecycle.kRunning,
+        surfaceType: SurfaceType.kHeadless,
+      }),
+      makeTask({
+        id: 3,
+        title: 'None running',
+        lifecycle: Lifecycle.kRunning,
+        surfaceType: SurfaceType.kNone,
+      }),
+      makeTask({
+        id: 4,
+        title: 'Tab finished',
+        lifecycle: Lifecycle.kSucceeded,
+        surfaceType: SurfaceType.kTab,
+      }),
+      makeTask({
+        id: 5,
+        title: 'Headless finished',
+        lifecycle: Lifecycle.kFailed,
+        surfaceType: SurfaceType.kHeadless,
+      }),
+      makeTask({
+        id: 6,
+        title: 'None finished',
+        lifecycle: Lifecycle.kCancelled,
+        surfaceType: SurfaceType.kNone,
+      }),
+    ]);
+    await flushLiveEvents();
+
+    const tabCardBtn =
+        getCard(el, 1).shadowRoot.querySelector('#openTabButton');
+    assertTrue(!!tabCardBtn);
+    assertEquals('Open in tab', tabCardBtn.textContent.trim());
+    assertFalse(!!getCard(el, 2).shadowRoot.querySelector('#openTabButton'));
+    assertFalse(!!getCard(el, 3).shadowRoot.querySelector('#openTabButton'));
+
+    // Live surface transitions update button presence.
+    remote.onTaskUpdated(makeTask({
+      id: 1,
+      title: 'Tab running',
+      lifecycle: Lifecycle.kRunning,
+      surfaceType: SurfaceType.kNone,
+    }));
+    remote.onTaskUpdated(makeTask({
+      id: 2,
+      title: 'Headless running',
+      lifecycle: Lifecycle.kRunning,
+      surfaceType: SurfaceType.kTab,
+    }));
+    await flushLiveEvents();
+
+    assertFalse(!!getCard(el, 1).shadowRoot.querySelector('#openTabButton'));
+    assertTrue(!!getCard(el, 2).shadowRoot.querySelector('#openTabButton'));
+
+    // Finished tasks in History also show the button only for kTab.
+    el.shadowRoot.querySelector<HTMLButtonElement>('#navHistory')!.click();
+    await microtasksFinished();
+
+    assertTrue(!!getCard(el, 4).shadowRoot.querySelector('#openTabButton'));
+    assertFalse(!!getCard(el, 5).shadowRoot.querySelector('#openTabButton'));
+    assertFalse(!!getCard(el, 6).shadowRoot.querySelector('#openTabButton'));
+  });
+
+  test('CardOpenInTabCallsFocusTabWithoutOpeningDetail', async () => {
+    const el = await mountApp();
+    remote.onTasksSnapshot([
+      makeTask({
+        id: 11,
+        title: 'Running in tab',
+        lifecycle: Lifecycle.kRunning,
+        surfaceType: SurfaceType.kTab,
+      }),
+      makeTask({
+        id: 12,
+        title: 'Finished in tab',
+        lifecycle: Lifecycle.kSucceeded,
+        surfaceType: SurfaceType.kTab,
+      }),
+    ]);
+    await flushLiveEvents();
+
+    const runningCard = getCard(el, 11);
+    const runningBtn =
+        runningCard.shadowRoot.querySelector<HTMLElement>('#openTabButton');
+    assertTrue(!!runningBtn);
+    runningBtn.scrollIntoView({block: 'center', inline: 'center'});
+    // Probe the padding: the label inside cr-button has its own z-index, so it
+    // stays on top even if #openButton::after covers the rest of the button.
+    const rect = runningBtn.getBoundingClientRect();
+    assertTrue(rect.width > 0 && rect.height > 0);
+    assertEquals(
+        runningBtn,
+        runningCard.shadowRoot.elementFromPoint(
+            rect.left + 5, rect.top + rect.height / 2));
+
+    runningBtn.click();
+    await microtasksFinished();
+
+    assertEquals(11, await handler.whenCalled('focusTab'));
+    assertEquals(1, handler.getCallCount('focusTab'));
+    assertFalse(!!getDetail(el));
+
+    // Finished tab task in History also calls focusTab without opening detail.
+    el.shadowRoot.querySelector<HTMLButtonElement>('#navHistory')!.click();
+    await microtasksFinished();
+
+    handler.resetResolver('focusTab');
+    const finishedCard = getCard(el, 12);
+    const finishedBtn =
+        finishedCard.shadowRoot.querySelector<HTMLElement>('#openTabButton');
+    assertTrue(!!finishedBtn);
+    finishedBtn.click();
+    await microtasksFinished();
+
+    assertEquals(12, await handler.whenCalled('focusTab'));
+    assertEquals(1, handler.getCallCount('focusTab'));
+    assertFalse(!!getDetail(el));
+
+    // Clicking the card title button still opens detail without calling
+    // focusTab.
+    handler.reset();
+    await openTask(finishedCard);
+    assertTrue(!!getDetail(el));
+    assertEquals(0, handler.getCallCount('focusTab'));
+  });
+
+  test('DetailViewOpenInTabShowsOnlyForTabTasksAndCallsFocusTab', async () => {
+    const el = await mountApp();
+    const longTitle =
+        'Book a round-trip flight to Tokyo and compare hotel prices across ' +
+        'dates and neighborhoods';
+    remote.onTasksSnapshot([
+      makeTask({
+        id: 21,
+        title: longTitle,
+        lifecycle: Lifecycle.kRunning,
+        surfaceType: SurfaceType.kTab,
+      }),
+      makeTask({
+        id: 22,
+        title: 'Headless detail task',
+        lifecycle: Lifecycle.kRunning,
+        surfaceType: SurfaceType.kHeadless,
+      }),
+      makeTask({
+        id: 23,
+        title: 'None finished detail task',
+        lifecycle: Lifecycle.kSucceeded,
+        surfaceType: SurfaceType.kNone,
+      }),
+    ]);
+    await flushLiveEvents();
+
+    // Open kTab task detail -> button shown, long title stays on the same row
+    // as the back button, and clicking calls focusTab while staying in detail
+    // view.
+    await openTask(getCard(el, 21));
+    let detail = getDetail(el);
+    assertTrue(!!detail);
+    const backRect = detail.$.backButton.getBoundingClientRect();
+    const titleEl = detail.shadowRoot.querySelector('#detailTitle');
+    assertTrue(!!titleEl);
+    const titleRect = titleEl.getBoundingClientRect();
+    assertTrue(titleRect.top < backRect.bottom);
+    assertTrue(titleRect.bottom > backRect.top);
+    let openTabBtn =
+        detail.shadowRoot.querySelector<HTMLElement>('#openTabButton');
+    assertTrue(!!openTabBtn);
+    assertEquals('Open in tab', openTabBtn.textContent.trim());
+
+    openTabBtn.click();
+    await microtasksFinished();
+
+    assertEquals(21, await handler.whenCalled('focusTab'));
+    assertEquals(1, handler.getCallCount('focusTab'));
+    assertTrue(!!getDetail(el));
+
+    // Live surface update hides the button when the tab closes.
+    remote.onTaskUpdated(makeTask({
+      id: 21,
+      title: longTitle,
+      lifecycle: Lifecycle.kRunning,
+      surfaceType: SurfaceType.kNone,
+    }));
+    await flushLiveEvents();
+
+    assertFalse(!!detail.shadowRoot.querySelector('#openTabButton'));
+
+    // Re-appearing as kTab (even after task finishes) shows the button again.
+    remote.onTaskUpdated(makeTask({
+      id: 21,
+      title: longTitle,
+      lifecycle: Lifecycle.kSucceeded,
+      surfaceType: SurfaceType.kTab,
+    }));
+    await flushLiveEvents();
+
+    handler.resetResolver('focusTab');
+    openTabBtn = detail.shadowRoot.querySelector<HTMLElement>('#openTabButton');
+    assertTrue(!!openTabBtn);
+    openTabBtn.click();
+    await microtasksFinished();
+
+    assertEquals(21, await handler.whenCalled('focusTab'));
+    assertEquals(1, handler.getCallCount('focusTab'));
+
+    // Open kHeadless task detail -> no Open in tab button.
+    detail.$.backButton.click();
+    await microtasksFinished();
+    await openTask(getCard(el, 22));
+    detail = getDetail(el);
+    assertTrue(!!detail);
+    assertFalse(!!detail.shadowRoot.querySelector('#openTabButton'));
+
+    // Open kNone finished task detail -> no Open in tab button.
+    el.shadowRoot.querySelector<HTMLButtonElement>('#navHistory')!.click();
+    await microtasksFinished();
+    await openTask(getCard(el, 23));
+    detail = getDetail(el);
+    assertTrue(!!detail);
+    assertFalse(!!detail.shadowRoot.querySelector('#openTabButton'));
   });
 });
 

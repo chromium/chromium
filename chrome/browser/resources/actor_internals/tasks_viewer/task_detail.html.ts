@@ -10,10 +10,17 @@ export function getHtml(this: ActorTaskDetailElement) {
   return html`
 <section id="detailView">
   <div id="detailHeader">
-    <cr-icon-button id="backButton" iron-icon="cr:arrow-back" aria-label="Back"
-        title="Back" @click="${this.onBackButtonClick_}">
-    </cr-icon-button>
-    <h2 id="detailTitle">${this.view_.title}</h2>
+    <div class="detail-title-group">
+      <cr-icon-button id="backButton" iron-icon="cr:arrow-back"
+          aria-label="Back" title="Back" @click="${this.onBackButtonClick_}">
+      </cr-icon-button>
+      <h2 id="detailTitle">${this.view_.title}</h2>
+    </div>
+    ${this.view_.showOpenTab ? html`
+      <cr-button id="openTabButton" @click="${this.onOpenTabButtonClick_}">
+        Open in tab
+      </cr-button>
+    ` : ''}
   </div>
   <div class="detail-section">
     <h3 class="detail-section-title">Overview</h3>

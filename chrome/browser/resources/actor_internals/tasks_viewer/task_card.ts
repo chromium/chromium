@@ -2,12 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import '//resources/cr_elements/cr_button/cr_button.js';
 import '//resources/cr_elements/cr_icon/cr_icon.js';
 import './icons.html.js';
 
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 
+import {SurfaceType} from './actor_task.mojom-webui.js';
 import type {Task} from './actor_task.mojom-webui.js';
 import {getCss} from './task_card.css.js';
 import {getHtml} from './task_card.html.js';
@@ -17,6 +19,7 @@ import type {StatusTone} from './task_utils.js';
 interface TaskCardView {
   callerId: string;
   lifecycleLabel: string;
+  showOpenTab: boolean;
   statusTone: StatusTone;
   summary: string;
   surfaceLabel: string;
@@ -27,6 +30,7 @@ interface TaskCardView {
 const EMPTY_CARD_VIEW: TaskCardView = {
   callerId: '',
   lifecycleLabel: '',
+  showOpenTab: false,
   statusTone: 'neutral',
   summary: '',
   surfaceLabel: '',
@@ -76,6 +80,7 @@ export class ActorTaskCardElement extends CrLitElement {
     this.view_ = {
       callerId: this.task.callerId.trim(),
       lifecycleLabel: meta.label,
+      showOpenTab: this.task.surfaceType === SurfaceType.kTab,
       statusTone: meta.tone,
       summary: getTaskSummary(this.task),
       surfaceLabel: formatSurfaceType(this.task.surfaceType),
@@ -91,6 +96,12 @@ export class ActorTaskCardElement extends CrLitElement {
   protected onOpenButtonClick_() {
     if (this.task) {
       this.fire('task-select', this.task.id);
+    }
+  }
+
+  protected onOpenTabButtonClick_() {
+    if (this.task) {
+      this.fire('open-tab-click', this.task.id);
     }
   }
 }
