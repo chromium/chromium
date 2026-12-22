@@ -334,7 +334,7 @@ void LCPCriticalPathPredictor::OnStartPreload(
       ResourceFetcher::DetermineRequestDestination(resource_type));
 }
 
-mojom::blink::LCPCriticalPathPredictorHost&
+mojom::blink::LCPCriticalPathPredictorHostProxy&
 LCPCriticalPathPredictor::GetHost() {
   if (!host_.is_bound() || !host_.is_connected()) {
     host_.reset();

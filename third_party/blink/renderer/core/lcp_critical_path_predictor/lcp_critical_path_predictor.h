@@ -90,7 +90,7 @@ class CORE_EXPORT LCPCriticalPathPredictor final
 
  private:
   LocalFrame& GetFrame() { return *frame_.Get(); }
-  mojom::blink::LCPCriticalPathPredictorHost& GetHost();
+  mojom::blink::LCPCriticalPathPredictorHostProxy& GetHost();
   void MayRunPredictedCallbacks(const Element* lcp_element);
 
   Member<LocalFrame> frame_;

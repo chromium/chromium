@@ -27,7 +27,7 @@ interface LCPCriticalPathPredictorHost {
   // Called when an LCP-element candidate is updated. (For each page load,
   // there can be multiple LCP-element candidates, and the LCP element will be
   // determined after the page load finishes.
-  OnLcpUpdated(LcpElement lcp_element);
+  OnLcpUpdated([Unverified] LcpElement lcp_element);
 
   // Only for testing. Called when LCP timing is predicted or fallbacked when
   // prediction is failed.
@@ -49,7 +49,7 @@ interface LCPCriticalPathPredictorHost {
   // - and the `font_url` scheme is HTTP or HTTPS,
   // Otherwise, the renderer will be killed.
   // `hit` is true if `font_url` is within the list of predicted font URLs.
-  NotifyFetchedFont(url.mojom.Url font_url, bool hit);
+  NotifyFetchedFont([Unverified] url.mojom.Url font_url, bool hit);
 
   // This method is for letting the LCPP know the subresource URL.  This
   // method should be called under the following conditions:
@@ -58,8 +58,10 @@ interface LCPCriticalPathPredictorHost {
   // Otherwise, the renderer will be killed.
   // 'subresource_load_start' is the duration from navigation start to resource loading start time.
   // 'request_destination' is the corresponding subresource's destination.
-  NotifyFetchedSubresource(url.mojom.Url subresource_url, mojo_base.mojom.TimeDelta subresource_load_start,
-    network.mojom.RequestDestination request_destination);
+  NotifyFetchedSubresource(
+      [Unverified] url.mojom.Url subresource_url,
+      [Unverified] mojo_base.mojom.TimeDelta subresource_load_start,
+      network.mojom.RequestDestination request_destination);
 
   // Let the LCPP know the list of resource URLs which are preloaded but actually never used.
   SetUnusedPreloads(array<url.mojom.Url> unused_preloads);

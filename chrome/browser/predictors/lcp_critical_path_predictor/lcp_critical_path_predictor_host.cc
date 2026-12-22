@@ -4,11 +4,18 @@
 
 #include "chrome/browser/predictors/lcp_critical_path_predictor/lcp_critical_path_predictor_host.h"
 
+#include <string>
+#include <utility>
+
 #include "base/feature_list.h"
 #include "base/memory/self_deleting.h"
+#include "base/time/time.h"
+#include "base/types/expected.h"
 #include "content/public/browser/render_frame_host.h"
+#include "mojo/public/cpp/bindings/unverified.h"
 #include "third_party/blink/public/common/features.h"
 #include "third_party/blink/public/common/loader/lcp_critical_path_predictor_util.h"
+#include "url/gurl.h"
 
 namespace {
 
@@ -62,18 +69,29 @@ LcpCriticalPathPredictorPageLoadMetricsObserver* LCPCriticalPathPredictorHost::
 }
 
 void LCPCriticalPathPredictorHost::OnLcpUpdated(
-    blink::mojom::LcpElementPtr lcp_element) {
-  if (lcp_element->locator &&
-      lcp_element->locator->size() >
-          blink::features::kLCPCriticalPathPredictorMaxElementLocatorLength
-              .Get()) {
-    ReportBadMessageAndDeleteThis(
-        std::string("element_locator_string must be less than ") +
-        blink::features::kLCPCriticalPathPredictorMaxElementLocatorLength.name);
+    mojo::Unverified<blink::mojom::LcpElementPtr> unverified_lcp_element) {
+  base::expected<blink::mojom::LcpElementPtr, std::string> lcp_element =
+      std::move(unverified_lcp_element)
+          .Extract([](const blink::mojom::LcpElementPtr& element)
+                       -> base::expected<void, std::string> {
+            if (element->locator &&
+                element->locator->size() >
+                    blink::features::
+                        kLCPCriticalPathPredictorMaxElementLocatorLength
+                            .Get()) {
+              return base::unexpected(
+                  std::string("element_locator_string must be less than ") +
+                  blink::features::
+                      kLCPCriticalPathPredictorMaxElementLocatorLength.name);
+            }
+            return base::ok();
+          });
+  if (!lcp_element.has_value()) {
+    ReportBadMessageAndDeleteThis(lcp_element.error());
     return;
   }
   if (auto* plmo = GetLcpCriticalPathPredictorPageLoadMetricsObserver()) {
-    plmo->OnLcpUpdated(std::move(lcp_element));
+    plmo->OnLcpUpdated(std::move(lcp_element).value());
   }
 }
 
@@ -115,31 +133,42 @@ void LCPCriticalPathPredictorHost::SetUnusedPreloads(
   }
 }
 
-void LCPCriticalPathPredictorHost::NotifyFetchedFont(const GURL& font_url,
-                                                     bool hit) {
+void LCPCriticalPathPredictorHost::NotifyFetchedFont(
+    mojo::Unverified<GURL> unverified_font_url,
+    bool hit) {
   if (!base::FeatureList::IsEnabled(blink::features::kLCPPFontURLPredictor)) {
     ReportBadMessageAndDeleteThis(
         "NotifyFetchedFont can be called only if kLCPPFontURLPredictor is "
         "enabled.");
     return;
   }
-  if (!font_url.SchemeIsHTTPOrHTTPS()) {
-    ReportBadMessageAndDeleteThis("url format must be checked in the caller.");
+  base::expected<GURL, std::string> font_url =
+      std::move(unverified_font_url)
+          .Extract([](const GURL& url) -> base::expected<void, std::string> {
+            if (!url.SchemeIsHTTPOrHTTPS()) {
+              return base::unexpected(
+                  "url format must be checked in the caller.");
+            }
+            return base::ok();
+          });
+  if (!font_url.has_value()) {
+    ReportBadMessageAndDeleteThis(font_url.error());
     return;
   }
-  if (font_url.spec().length() > GetLCPPFontURLPredictorMaxUrlLength()) {
+  if (font_url.value().spec().length() >
+      GetLCPPFontURLPredictorMaxUrlLength()) {
     // The size can be different between KURL and GURL, not reporting
     // bad message.
     return;
   }
   if (auto* plmo = GetLcpCriticalPathPredictorPageLoadMetricsObserver()) {
-    plmo->AppendFetchedFontUrl(font_url, hit);
+    plmo->AppendFetchedFontUrl(font_url.value(), hit);
   }
 }
 
 void LCPCriticalPathPredictorHost::NotifyFetchedSubresource(
-    const GURL& subresource_url,
-    base::TimeDelta subresource_load_start,
+    mojo::Unverified<GURL> unverified_subresource_url,
+    mojo::Unverified<base::TimeDelta> unverified_subresource_load_start,
     network::mojom::RequestDestination request_destination) {
   if (!base::FeatureList::IsEnabled(
           blink::features::kHttpDiskCachePrewarming) &&
@@ -151,23 +180,41 @@ void LCPCriticalPathPredictorHost::NotifyFetchedSubresource(
         "enabled.");
     return;
   }
-  if (!subresource_url.SchemeIsHTTPOrHTTPS()) {
-    ReportBadMessageAndDeleteThis("url scheme must be HTTP or HTTPS.");
+  base::expected<GURL, std::string> subresource_url =
+      std::move(unverified_subresource_url)
+          .Extract([](const GURL& url) -> base::expected<void, std::string> {
+            if (!url.SchemeIsHTTPOrHTTPS()) {
+              return base::unexpected("url scheme must be HTTP or HTTPS.");
+            }
+            return base::ok();
+          });
+  if (!subresource_url.has_value()) {
+    ReportBadMessageAndDeleteThis(subresource_url.error());
     return;
   }
-  if (subresource_load_start.is_negative()) {
-    ReportBadMessageAndDeleteThis(
-        "subresource load start must not be negative value.");
+  base::expected<base::TimeDelta, std::string> subresource_load_start =
+      std::move(unverified_subresource_load_start)
+          .Extract([](const base::TimeDelta& load_start)
+                       -> base::expected<void, std::string> {
+            if (load_start.is_negative()) {
+              return base::unexpected(
+                  "subresource load start must not be negative value.");
+            }
+            return base::ok();
+          });
+  if (!subresource_load_start.has_value()) {
+    ReportBadMessageAndDeleteThis(subresource_load_start.error());
     return;
   }
-  if (subresource_url.spec().length() >
+  if (subresource_url.value().spec().length() >
       blink::features::kHttpDiskCachePrewarmingMaxUrlLength.Get()) {
     // The size can be different between KURL and GURL, not reporting
     // bad message.
     return;
   }
   if (auto* plmo = GetLcpCriticalPathPredictorPageLoadMetricsObserver()) {
-    plmo->AppendFetchedSubresourceUrl(subresource_url, subresource_load_start,
+    plmo->AppendFetchedSubresourceUrl(subresource_url.value(),
+                                      subresource_load_start.value(),
                                       request_destination);
   }
 }
