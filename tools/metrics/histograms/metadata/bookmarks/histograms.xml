@@ -219,7 +219,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.BookmarkBar.Android.ShownOnStartUpReason"
-    enum="BookmarkBarShownReason" expires_after="2027-04-18">
+    enum="BookmarkBarShownReason" expires_after="2027-06-20">
   <owner>mschillaci@google.com</owner>
   <owner>eleanorlee@google.com</owner>
   <owner>clank-app-team@google.com</owner>
@@ -262,7 +262,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.BookmarkBar.ContextMenu.{Entrypoint}.Action"
-    enum="BookmarkBarContextMenuAction" expires_after="2027-03-07">
+    enum="BookmarkBarContextMenuAction" expires_after="2027-06-20">
   <owner>wylieb@google.com</owner>
   <owner>evanluo@google.com</owner>
   <owner>chrome-collections@google.com</owner>
@@ -400,7 +400,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.BookmarkBar.TriState.VisibilityStateOnStartUp"
-    enum="BookmarkBarVisibilityState" expires_after="2027-04-18">
+    enum="BookmarkBarVisibilityState" expires_after="2027-06-20">
   <owner>mschillaci@google.com</owner>
   <owner>clank-app-team@google.com</owner>
   <summary>
@@ -412,7 +412,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.BookmarkBar.TriState.VisibilityStateOnStartUpReason"
-    enum="BookmarkBarVisibilityStateOnStartUpReason" expires_after="2027-04-18">
+    enum="BookmarkBarVisibilityStateOnStartUpReason" expires_after="2027-06-20">
   <owner>mschillaci@google.com</owner>
   <owner>clank-app-team@google.com</owner>
   <summary>
@@ -778,7 +778,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Bookmarks.ParentFolderType" enum="BookmarkFolderType"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>emshack@chromium.org</owner>
   <owner>top-chrome-desktop-ui@google.com</owner>
   <summary>

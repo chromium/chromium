@@ -117,7 +117,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Geolocation.GMSCoreLocationProvider.CoarseRequest.PreciseLocationReceived"
-    enum="GmsCoreGranularitySupportState" expires_after="2027-04-11">
+    enum="GmsCoreGranularitySupportState" expires_after="2027-06-20">
   <owner>alvinji@chromium.org</owner>
   <owner>device-dev@chromium.org</owner>
   <summary>

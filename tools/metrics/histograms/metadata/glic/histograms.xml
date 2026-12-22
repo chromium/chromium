@@ -441,7 +441,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Glic.AnimatedEffect.ShaderEmpty" enum="Boolean"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>iwells@chromium.org</owner>
   <summary>
     Recorded when the AnimatedEffectView fails to load a shader resource or the
@@ -1192,7 +1192,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic.Instance.TurnCount{Profile}" units="count"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -1633,7 +1633,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic.Preferences.HotkeyScopeChange"
-    enum="GlicHotkeyScopeChange" expires_after="2027-04-18">
+    enum="GlicHotkeyScopeChange" expires_after="2027-06-20">
   <owner>perrier@chromium.org</owner>
   <owner>chrome-glic@google.com</owner>
   <summary>
@@ -3847,7 +3847,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Response.Segmentation"
-    enum="GlicResponseSegmentation" expires_after="2027-04-18">
+    enum="GlicResponseSegmentation" expires_after="2027-06-20">
   <owner>iwells@google.com</owner>
   <owner>erikchen@chromium.org</owner>
   <summary>
@@ -4165,7 +4165,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Turn.Actuation.ResponseStartTime"
-    units="ms" expires_after="2027-04-18">
+    units="ms" expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -4251,7 +4251,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Turn.Duration.{Model}" units="ms"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -4308,7 +4308,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Turn.ResponseStartTime" units="ms"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -4320,7 +4320,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Turn.ResponseStartTime.InputMode.{Mode}"
-    units="ms" expires_after="2027-04-18">
+    units="ms" expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -4335,7 +4335,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Turn.ResponseStartTime.{TabContext}"
-    units="ms" expires_after="2027-04-18">
+    units="ms" expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -4370,7 +4370,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.Turn.ResponseStopTime.{Cause}" units="ms"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>birnie@google.com</owner>
   <owner>perrier@google.com</owner>
   <summary>
@@ -4688,7 +4688,7 @@ ApiRequestType variants; see go/geic-metrics-split. -->
 </histogram>
 
 <histogram name="Glic{GlicProvider}.ZoomAction.{GlicZoomSourceModifier}"
-    enum="GlicZoomAction" expires_after="2027-04-18">
+    enum="GlicZoomAction" expires_after="2027-06-20">
   <owner>cuianthony@chromium.org</owner>
   <owner>glic-dev@google.com</owner>
   <summary>

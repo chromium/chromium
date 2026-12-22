@@ -277,7 +277,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Download.ContextMenuAction" enum="DownloadUiContextMenuAction"
-    expires_after="2027-04-15">
+    expires_after="2027-06-20">
   <owner>xinghuilu@chromium.org</owner>
   <owner>yawfrempong@google.com</owner>
   <owner>chrome-counter-abuse-alerts@google.com</owner>

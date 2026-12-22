@@ -1430,7 +1430,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="OptimizationGuide.ModelExecution.OnDeviceModelCompleted"
-    enum="InstalledModel" expires_after="2027-04-14">
+    enum="InstalledModel" expires_after="2027-06-20">
   <owner>zekunjiang@google.com</owner>
   <owner>holte@chromium.org</owner>
   <owner>wittman@chromium.org</owner>
@@ -1621,7 +1621,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="OptimizationGuide.ModelExecution.OnDeviceModelUninstallReason.{BaseModel}"
-    enum="OnDeviceModelUninstallReason" expires_after="2027-04-18">
+    enum="OnDeviceModelUninstallReason" expires_after="2027-06-20">
   <owner>zekunjiang@google.com</owner>
   <owner>wittman@chromium.org</owner>
   <summary>
@@ -2231,7 +2231,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="OptimizationGuide.OnDeviceModel.NewModelInstalled"
-    enum="InstalledModel" expires_after="2027-04-18">
+    enum="InstalledModel" expires_after="2027-06-20">
   <owner>zekunjiang@google.com</owner>
   <owner>wittman@chromium.org</owner>
   <summary>

@@ -1011,7 +1011,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="HeapProfiling.InProcess.SamplingIntervalVariance{Process}"
-    units="%" expires_after="2027-04-18">
+    units="%" expires_after="2027-06-20">
   <owner>joenotcharles@google.com</owner>
   <owner>chrome-memory@google.com</owner>
   <summary>
@@ -2354,7 +2354,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Memory.LowMemoryKiller.Count" units="low-memory kills"
-    expires_after="2027-04-01">
+    expires_after="2027-06-20">
   <owner>khmel@google.com</owner>
   <owner>vovoy@google.com</owner>
   <summary>
@@ -2746,7 +2746,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Memory.PressureWindowDuration2.{Type}" units="ms"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>fdoray@chromium.org</owner>
   <owner>andresrperez@chromium.org</owner>
   <owner>catan-team@chromium.org</owner>

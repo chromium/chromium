@@ -300,7 +300,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualCueing.V2.CueFormFactor.Hidden" enum="CueFormFactor"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>sophiechang@chromium.org</owner>
   <owner>iwells@chromium.org</owner>
   <summary>
@@ -335,7 +335,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualCueing.V2.CueFormFactor.Shown.{FormFactor}"
-    units="hash" expires_after="2027-04-18">
+    units="hash" expires_after="2027-06-20">
   <owner>sophiechang@chromium.org</owner>
   <owner>iwells@chromium.org</owner>
   <summary>
@@ -432,7 +432,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualCueing.V2.MissingFaviconCount" units="count"
-    expires_after="2027-04-18">
+    expires_after="2027-06-20">
   <owner>sophiechang@chromium.org</owner>
   <owner>iwells@chromium.org</owner>
   <summary>

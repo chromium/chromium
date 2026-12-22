@@ -404,7 +404,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.EphemeralToolbarButton.AutoDismissed"
-    units="minutes" expires_after="2027-04-15">
+    units="minutes" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -416,7 +416,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContextualTasks.EphemeralToolbarButton.ShownDuration{EndReason}"
-    units="ms" expires_after="2027-04-15">
+    units="ms" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -465,7 +465,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContextualTasks.EphemeralToolbarButton.UserAction.OpenContextMenu{CloseSidePanelOptionState}"
-    enum="Boolean" expires_after="2027-04-15">
+    enum="Boolean" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -486,7 +486,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContextualTasks.EphemeralToolbarButton.UserAction.PinByContextMenu"
-    enum="Boolean" expires_after="2027-04-15">
+    enum="Boolean" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -497,7 +497,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContextualTasks.EphemeralToolbarButton.UserAction.RemoveByContextMenu"
-    enum="Boolean" expires_after="2027-04-15">
+    enum="Boolean" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -508,7 +508,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.ExtensionHandshake.Latency" units="ms"
-    expires_after="2027-04-15">
+    expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -522,7 +522,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.ExtensionHandshake.Status"
-    enum="ContextualTasksExtensionHandshakeStatus" expires_after="2027-04-15">
+    enum="ContextualTasksExtensionHandshakeStatus" expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -543,7 +543,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.ExtensionPostMessage.Error"
-    enum="ContextualTasksExtensionPostMessageError" expires_after="2027-04-15">
+    enum="ContextualTasksExtensionPostMessageError" expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -556,7 +556,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContextualTasks.ExtensionPostMessage.QueuedSearchMessagesDropped"
-    units="messages" expires_after="2027-04-15">
+    units="messages" expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -887,7 +887,7 @@ chromium-metrics-reviews@google.com.
 <histogram
     name="ContextualTasks.PermanentToolbarButton.UserAction.OpenSidePanel.ThreadAction"
     enum="ContextualTasksPermanentToolbarButtonThreadAction"
-    expires_after="2027-04-15">
+    expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -948,7 +948,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.RemovedContext.CountPerQuery" units="count"
-    expires_after="2027-03-07">
+    expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -961,7 +961,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.RemovedContext.Reason"
-    enum="ContextualTasksRemovedContextReason" expires_after="2027-03-07">
+    enum="ContextualTasksRemovedContextReason" expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -973,7 +973,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.RemovedContext.RemainingTabsCount"
-    units="count" expires_after="2027-03-07">
+    units="count" expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1216,7 +1216,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.Session.Duration.EphemeralToolbarButton"
-    units="ms" expires_after="2027-04-15">
+    units="ms" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1258,7 +1258,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.Session.Duration.PermanentToolbarButton"
-    units="ms" expires_after="2027-04-15">
+    units="ms" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1643,7 +1643,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="ContextualTasks.ThreadContextLibrary.RestoredTabCount"
-    units="tabs" expires_after="2027-04-15">
+    units="tabs" expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1670,7 +1670,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram name="ContextualTasks.ThreadContextLibrary.UpdateOutcome"
     enum="ContextualTasksThreadContextLibraryUpdateOutcome"
-    expires_after="2027-04-15">
+    expires_after="2027-06-20">
   <owner>hujasonx@google.com</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>
@@ -1800,7 +1800,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="ContextualTasks.{EntrypointType}.OpenSidePanelCountPerSession{ToggleDuration}"
-    units="count" expires_after="2027-04-15">
+    units="count" expires_after="2027-06-20">
   <owner>dianaou@chromium.org</owner>
   <owner>chrome-contextual-tasks-eng@google.com</owner>
   <summary>

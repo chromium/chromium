@@ -851,7 +851,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Profile.Windows.ProfileLockStatus.{BrowserProfileType}"
-    enum="ProfileLockStatus" expires_after="2027-03-13">
+    enum="ProfileLockStatus" expires_after="2027-06-20">
   <owner>spvm@chromium.org</owner>
   <owner>catan-team@chromium.org</owner>
   <summary>
@@ -864,7 +864,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Profile.Windows.ProfilePreviousExitStatus.{BrowserProfileType}"
-    enum="ProfilePreviousExitStatus" expires_after="2027-03-13">
+    enum="ProfilePreviousExitStatus" expires_after="2027-06-20">
   <owner>spvm@chromium.org</owner>
   <owner>catan-team@chromium.org</owner>
   <summary>
@@ -877,7 +877,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Profile.Windows.{Operation}{File}Result.{BrowserProfileType}"
-    enum="WinGetLastError" expires_after="2027-03-13">
+    enum="WinGetLastError" expires_after="2027-06-20">
   <owner>spvm@chromium.org</owner>
   <owner>catan-team@chromium.org</owner>
   <summary>

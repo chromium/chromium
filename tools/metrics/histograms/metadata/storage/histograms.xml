@@ -1639,7 +1639,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Storage.{DomStorageType}.CommitErrorCountAtReset{DomStorageSqliteRolloutStage}"
-    units="errors" expires_after="2027-03-09">
+    units="errors" expires_after="2027-06-20">
   <owner>fergal@chromium.org</owner>
   <owner>leimy@chromium.org</owner>
   <owner>rahsin@microsoft.com</owner>
@@ -1747,7 +1747,7 @@ chromium-metrics-reviews@google.com.
 
 <histogram
     name="Storage.{DomStorageType}.Recovery.{DomStorageRecoveryReason}{DomStorageSqliteRolloutStage}"
-    enum="DomStorageDatabaseRecoveryOutcome" expires_after="2027-02-24">
+    enum="DomStorageDatabaseRecoveryOutcome" expires_after="2027-06-20">
   <owner>fergal@chromium.org</owner>
   <owner>leimy@chromium.org</owner>
   <owner>rahsin@microsoft.com</owner>

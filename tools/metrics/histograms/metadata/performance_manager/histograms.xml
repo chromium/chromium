@@ -106,7 +106,7 @@ each histogram.
 
 <histogram
     name="CPU.Experimental.EstimatedFrequencyAsPercentOfLimit.{CoreType}"
-    units="%" expires_after="2027-04-18">
+    units="%" expires_after="2027-06-20">
   <owner>anthonyvd@chromium.org</owner>
   <owner>catan-team@chromium.org</owner>
   <summary>
@@ -136,7 +136,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.AndroidSwapPressure.CheckOutcome"
-    enum="AndroidSwapPressureCheckOutcome" expires_after="2027-04-15">
+    enum="AndroidSwapPressureCheckOutcome" expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -150,7 +150,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.AndroidSwapPressure.DiscardedTabCount"
-    units="tabs" expires_after="2027-04-15">
+    units="tabs" expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -164,7 +164,7 @@ each histogram.
 <histogram
     name="PerformanceManager.AndroidSwapPressure.DiscardedTabSessionOutcome"
     enum="AndroidSwapPressureDiscardedTabSessionOutcome"
-    expires_after="2027-04-15">
+    expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -180,7 +180,7 @@ each histogram.
 
 <histogram
     name="PerformanceManager.AndroidSwapPressure.DiscardedTabTimeInBackground"
-    units="ms" expires_after="2027-04-15">
+    units="ms" expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -192,7 +192,7 @@ each histogram.
 
 <histogram
     name="PerformanceManager.AndroidSwapPressure.DiscardedTabTimeToRevisit"
-    units="ms" expires_after="2027-04-15">
+    units="ms" expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -203,7 +203,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.AndroidSwapPressure.EstimatedReclaimedMb"
-    units="MB" expires_after="2027-04-15">
+    units="MB" expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -214,7 +214,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.AndroidSwapPressure.FileCacheMb" units="MB"
-    expires_after="2027-04-15">
+    expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -226,7 +226,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.AndroidSwapPressure.LiveTabCountAtPressure"
-    units="tabs" expires_after="2027-04-15">
+    units="tabs" expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -237,7 +237,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.AndroidSwapPressure.SwapFreePercent"
-    units="%" expires_after="2027-04-15">
+    units="%" expires_after="2027-06-20">
   <owner>yfriedman@chromium.org</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
@@ -360,7 +360,7 @@ each histogram.
 </histogram>
 
 <histogram name="PerformanceManager.InputScenarioChanges{InputScenario}"
-    enum="InputScenarioUpdateReason" expires_after="2027-04-18">
+    enum="InputScenarioUpdateReason" expires_after="2027-06-20">
   <owner>kraskevich@google.com</owner>
   <owner>chrome-catan@google.com</owner>
   <summary>
