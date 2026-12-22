@@ -4,6 +4,8 @@
 
 #include "chrome/browser/ui/location_bar/permission_bar.h"
 
+#include "ui/views/bubble/bubble_anchor.h"
+
 PermissionDashboardController*
 PermissionBar::GetPermissionDashboardController() {
   return nullptr;
@@ -32,6 +34,26 @@ void PermissionBar::ConfigurePageInfoBubbleSpecification(
 
 bool PermissionBar::IsFullscreen() const {
   return false;
+}
+
+bool PermissionBar::IsUserInputInProgress() const {
+  return false;
+}
+
+bool PermissionBar::CanShowPermissionPromptBubble() {
+  return false;
+}
+
+views::BubbleAnchor PermissionBar::GetFallbackBubbleAnchor() {
+  return views::BubbleAnchor();
+}
+
+bool PermissionBar::ShouldAllowChipWithoutUserGesture() const {
+  return false;
+}
+
+bool PermissionBar::ShouldSuppressPromptsForTabOverlay() const {
+  return true;
 }
 
 PermissionBar::~PermissionBar() = default;

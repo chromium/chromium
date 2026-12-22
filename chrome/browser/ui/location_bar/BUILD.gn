@@ -9,6 +9,7 @@ source_set("permission_bar") {
   sources = [ "permission_bar.cc" ]
 
   public_deps = [ "//ui/base/interaction" ]
+  deps = [ "//ui/views" ]
 }
 
 source_set("location_bar") {

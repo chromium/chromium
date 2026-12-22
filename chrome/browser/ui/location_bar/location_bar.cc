@@ -24,6 +24,10 @@ bool LocationBar::ShouldAnnounceAddressBarHint() const {
   return true;
 }
 
+bool LocationBar::CanShowPermissionPromptBubble() {
+  return GetBrowser() != nullptr;
+}
+
 void LocationBar::AddLocationBarObserver(Observer* observer) {
   observers_.AddObserver(observer);
 }

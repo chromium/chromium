@@ -1074,6 +1074,11 @@ bool LocationBarView::HasSecurityStateChanged() {
   return location_icon_view_->HasSecurityStateChanged();
 }
 
+bool LocationBarView::IsUserInputInProgress() const {
+  return omnibox_controller_ &&
+         omnibox_controller_->edit_model()->user_input_in_progress();
+}
+
 void LocationBarView::Update(WebContents* contents) {
   TRACE_EVENT("omnibox", "LocationBarView::Update");
 

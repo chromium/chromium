@@ -14,6 +14,7 @@
 #include "chrome/browser/ui/views/permissions/chip/permission_dashboard_controller.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
 #include "chrome/browser/ui/webui_browser/webui_browser_window.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 
 WebUIStubLocationBar::WebUIStubLocationBar(WebUIBrowserWindow* window)
@@ -215,4 +216,9 @@ LocationBarTesting* WebUIStubLocationBar::GetLocationBarForTesting() {
 
 void WebUIStubLocationBar::AnnounceAlert(const std::u16string& announcement) {
   NOTIMPLEMENTED();
+}
+
+views::BubbleAnchor WebUIStubLocationBar::GetFallbackBubbleAnchor() {
+  return views::BubbleAnchor(
+      bubble_anchor_util::GetWindowContentsView(GetBrowser()));
 }

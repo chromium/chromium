@@ -203,6 +203,14 @@ bool ContextualTasksLocationBar::ShouldAnnounceAddressBarHint() const {
   return false;
 }
 
+bool ContextualTasksLocationBar::ShouldAllowChipWithoutUserGesture() const {
+  return true;
+}
+
+bool ContextualTasksLocationBar::ShouldSuppressPromptsForTabOverlay() const {
+  return false;
+}
+
 void ContextualTasksLocationBar::OnChanged() {
   // Single funnel for "something the toolbar renders has changed". The
   // permission chips and dashboard both send events here; the callback forwards

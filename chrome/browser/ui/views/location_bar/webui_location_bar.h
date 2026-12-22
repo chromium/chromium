@@ -45,7 +45,9 @@ class Point;
 }  // namespace gfx
 
 namespace views {
+class BubbleAnchor;
 class FocusManager;
+class View;
 }  // namespace views
 
 // A LocationBar implementation using WebUI.
@@ -114,6 +116,8 @@ class WebUILocationBar : public LocationBar,
   void SetPermissionPromptShowing(bool showing) override;
   void AnnounceAlert(const std::u16string& announcement) override;
   bool CanAnnounceAlert() const override;
+  bool IsUserInputInProgress() const override;
+  views::BubbleAnchor GetFallbackBubbleAnchor() override;
 
   // LocationBarTesting:
   LocationBarModel* GetLocationBarModel() override;

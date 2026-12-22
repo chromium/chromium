@@ -1807,4 +1807,14 @@ TEST_F(ContextualTasksPermissionControllerTest,
       mock_browser_window(), web_contents()));
 }
 
+TEST_F(ContextualTasksPermissionControllerTest,
+       LocationBarPermissionBarPolicyOverrides) {
+  ContextualTasksLocationBar* location_bar =
+      controller()->GetLocationBarForTesting();
+  ASSERT_TRUE(location_bar);
+  EXPECT_TRUE(location_bar->ShouldAllowChipWithoutUserGesture());
+  EXPECT_FALSE(location_bar->ShouldSuppressPromptsForTabOverlay());
+  EXPECT_TRUE(location_bar->CanShowPermissionPromptBubble());
+}
+
 }  // namespace contextual_tasks

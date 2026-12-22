@@ -16,6 +16,10 @@ class PermissionDashboardController;
 class WebUIPermissionDashboard;
 class WebUIBrowserWindow;
 
+namespace views {
+class BubbleAnchor;
+}  // namespace views
+
 // A LocationBar implementation for WebUIBrowser.
 class WebUIStubLocationBar : public LocationBar,
                              public ContentSettingImageViewDelegate {
@@ -70,6 +74,7 @@ class WebUIStubLocationBar : public LocationBar,
   bool HasSecurityStateChanged() override;
   LocationBarTesting* GetLocationBarForTesting() override;
   void AnnounceAlert(const std::u16string& announcement) override;
+  views::BubbleAnchor GetFallbackBubbleAnchor() override;
 
  private:
   const raw_ptr<WebUIBrowserWindow> window_;

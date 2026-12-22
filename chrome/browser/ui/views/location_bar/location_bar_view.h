@@ -224,6 +224,7 @@ class LocationBarView
   void Update(content::WebContents* contents) override;
   void ResetTabState(content::WebContents* contents) override;
   bool HasSecurityStateChanged() override;
+  bool IsUserInputInProgress() const override;
 
   // views::View:
   void AddedToWidget() override;

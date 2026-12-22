@@ -26,6 +26,10 @@ namespace ui {
 class TrackedElement;
 }  // namespace ui
 
+namespace views {
+class BubbleAnchor;
+}  // namespace views
+
 // The PermissionBar class is a virtual interface, defining access to a UI
 // surface's permission chips, indicators, and anchored permission or Page Info
 // bubbles. This class exists so that shared permission components can talk to
@@ -106,6 +110,26 @@ class PermissionBar {
   // True if the window this permission bar is in is in a full-screen mode.
   // Defaults to false.
   virtual bool IsFullscreen() const;
+
+  // Returns true if the user is typing in an omnibox associated with this bar.
+  // Defaults to false.
+  virtual bool IsUserInputInProgress() const;
+
+  // Returns whether this bar may open a permission prompt bubble. Defaults to
+  // false.
+  virtual bool CanShowPermissionPromptBubble();
+
+  // Returns a fallback bubble anchor when no chip or bar element is tracked
+  // yet, or a null anchor to fail closed. Defaults to a null anchor.
+  virtual views::BubbleAnchor GetFallbackBubbleAnchor();
+
+  // Returns whether permission requests without a user gesture should still use
+  // a request chip. Defaults to false.
+  virtual bool ShouldAllowChipWithoutUserGesture() const;
+
+  // Returns whether permission prompts should be suppressed while a tab overlay
+  // is showing on the active tab. Defaults to true.
+  virtual bool ShouldSuppressPromptsForTabOverlay() const;
 
  protected:
   PermissionBar() = default;

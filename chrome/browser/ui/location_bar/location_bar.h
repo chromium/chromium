@@ -186,6 +186,7 @@ class LocationBar : public PermissionBar {
 
   // PermissionBar:
   bool ShouldAnnounceAddressBarHint() const override;
+  bool CanShowPermissionPromptBubble() override;
 
   void AddLocationBarObserver(Observer* observer);
   void RemoveLocationBarObserver(Observer* observer);

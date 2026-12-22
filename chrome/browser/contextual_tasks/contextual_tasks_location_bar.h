@@ -93,6 +93,8 @@ class ContextualTasksLocationBar : public LocationBarStub,
   PermissionDashboardController* GetPermissionDashboardController() override;
   void AnnounceAlert(const std::u16string& announcement) override;
   bool ShouldAnnounceAddressBarHint() const override;
+  bool ShouldAllowChipWithoutUserGesture() const override;
+  bool ShouldSuppressPromptsForTabOverlay() const override;
   void OnChanged() override;
   void UpdateContentSettingsIcons() override;
   void Update(content::WebContents* contents) override;

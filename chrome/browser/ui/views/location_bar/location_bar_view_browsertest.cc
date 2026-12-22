@@ -193,6 +193,21 @@ class LocationBarViewBrowserTest : public InProcessBrowserTest {
   base::test::ScopedFeatureList scoped_feature_list_;
 };
 
+IN_PROC_BROWSER_TEST_F(LocationBarViewBrowserTest,
+                       IsUserInputInProgressTracksOmniboxEditModel) {
+  LocationBarView* location_bar = GetLocationBarView();
+  ASSERT_TRUE(location_bar);
+  EXPECT_FALSE(location_bar->IsUserInputInProgress());
+
+  OmniboxEditModel* edit_model =
+      location_bar->GetOmniboxController()->edit_model();
+  edit_model->SetInputInProgress(true);
+  EXPECT_TRUE(location_bar->IsUserInputInProgress());
+
+  edit_model->SetInputInProgress(false);
+  EXPECT_FALSE(location_bar->IsUserInputInProgress());
+}
+
 // Ensure the location bar decoration is added when zooming, and is removed when
 // the bubble is closed, but only if zoom was reset.
 IN_PROC_BROWSER_TEST_F(LocationBarViewBrowserTest, LocationBarDecoration) {

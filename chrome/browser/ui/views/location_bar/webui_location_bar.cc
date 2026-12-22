@@ -85,6 +85,7 @@
 #include "ui/base/interaction/element_tracker.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/display/screen.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/button_drag_utils.h"
 #include "ui/views/controls/menu/menu_controller.h"
@@ -1252,6 +1253,16 @@ void WebUILocationBar::AnnounceAlert(const std::u16string& announcement) {
 
 bool WebUILocationBar::CanAnnounceAlert() const {
   return toolbar_delegate_ != nullptr;
+}
+
+bool WebUILocationBar::IsUserInputInProgress() const {
+  return omnibox_controller_ &&
+         omnibox_controller_->edit_model()->user_input_in_progress();
+}
+
+views::BubbleAnchor WebUILocationBar::GetFallbackBubbleAnchor() {
+  return views::BubbleAnchor(
+      bubble_anchor_util::GetWindowContentsView(GetBrowser()));
 }
 
 bool WebUILocationBar::ShouldHideContentSettingImage() {

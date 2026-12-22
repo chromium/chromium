@@ -14,6 +14,8 @@
 #include "base/scoped_observation.h"
 #include "base/test/bind.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/omnibox/omnibox_controller.h"
+#include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_chip.h"
 #include "chrome/browser/ui/views/permissions/chip/webui_permission_dashboard.h"
 #include "chrome/browser/ui/views/toolbar/webui_toolbar_web_view.h"
@@ -21,6 +23,7 @@
 #include "chrome/test/base/testing_profile.h"
 #include "chrome/test/views/chrome_views_test_base.h"
 #include "components/omnibox/browser/test_location_bar_model.h"
+#include "components/omnibox/browser/test_omnibox_client.h"
 #include "components/vector_icons/vector_icons.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/test/browser_task_environment.h"
@@ -28,9 +31,11 @@
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_identifier.h"
+#include "ui/base/test/mock_base_window.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/unowned_user_data/unowned_user_data_host.h"
 #include "ui/gfx/paint_vector_icon.h"
+#include "ui/views/bubble/bubble_anchor.h"
 #include "ui/views/controls/webview/webview.h"
 #include "ui/views/focus/focus_manager.h"
 #include "ui/views/widget/widget.h"
@@ -588,9 +593,18 @@ class WebUILocationBarViewsFocusTest : public ChromeViewsTestBase {
 
   void ClearViewsFocus() { widget_->GetFocusManager()->ClearFocus(); }
 
+  void SetBrowser(BrowserWindowInterface* browser) {
+    location_bar_->browser_ = browser;
+  }
+
+  void SetOmniboxController(std::unique_ptr<OmniboxController> controller) {
+    location_bar_->omnibox_controller_ = std::move(controller);
+  }
+
   content::RenderViewHostTestEnabler rvh_test_enabler_;
   std::unique_ptr<TestingProfile> profile_;
   webui::ScopedTopChromeWebUIProfileForTesting scoped_top_chrome_webui_profile_;
+  testing::NiceMock<ui::MockBaseWindow> mock_window_;
   testing::NiceMock<MockBrowserWindowInterface> mock_browser_;
   ui::UnownedUserDataHost user_data_host_;
   std::unique_ptr<TestLocationBarModel> location_bar_model_;
@@ -747,4 +761,50 @@ TEST_F(WebUILocationBarViewsFocusTest,
           base::TERMINATION_STATUS_NORMAL_TERMINATION);
   FocusToolbarWebView();
   EXPECT_FALSE(location_bar_->IsFocusWithin());
+}
+
+TEST_F(WebUILocationBarViewsFocusTest,
+       CanShowPermissionPromptBubbleRequiresBrowser) {
+  EXPECT_FALSE(location_bar_->CanShowPermissionPromptBubble());
+
+  SetBrowser(&mock_browser_);
+  EXPECT_TRUE(location_bar_->CanShowPermissionPromptBubble());
+
+  SetBrowser(nullptr);
+}
+
+TEST_F(WebUILocationBarViewsFocusTest,
+       FallbackBubbleAnchorReturnsWindowContentsView) {
+  EXPECT_TRUE(location_bar_->GetFallbackBubbleAnchor().IsNull());
+
+  SetBrowser(&mock_browser_);
+  ON_CALL(mock_browser_, GetWindow()).WillByDefault(testing::Return(nullptr));
+  EXPECT_TRUE(location_bar_->GetFallbackBubbleAnchor().IsNull());
+
+  ON_CALL(mock_window_, GetNativeWindow())
+      .WillByDefault(testing::Return(widget_->GetNativeWindow()));
+  ON_CALL(mock_browser_, GetWindow())
+      .WillByDefault(testing::Return(&mock_window_));
+  EXPECT_EQ(location_bar_->GetFallbackBubbleAnchor().GetIfView(),
+            widget_->GetContentsView());
+
+  SetBrowser(nullptr);
+}
+
+TEST_F(WebUILocationBarViewsFocusTest,
+       IsUserInputInProgressTracksOmniboxEditModel) {
+  EXPECT_FALSE(location_bar_->IsUserInputInProgress());
+
+  SetOmniboxController(std::make_unique<OmniboxController>(
+      std::make_unique<TestOmniboxClient>()));
+  EXPECT_FALSE(location_bar_->IsUserInputInProgress());
+
+  location_bar_->GetOmniboxController()->edit_model()->SetInputInProgress(true);
+  EXPECT_TRUE(location_bar_->IsUserInputInProgress());
+
+  location_bar_->GetOmniboxController()->edit_model()->SetInputInProgress(
+      false);
+  EXPECT_FALSE(location_bar_->IsUserInputInProgress());
+
+  SetOmniboxController(nullptr);
 }

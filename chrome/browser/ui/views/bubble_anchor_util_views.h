@@ -16,6 +16,10 @@ namespace content {
 class WebContents;
 }
 
+namespace views {
+class View;
+}
+
 class BrowserWindowInterface;
 
 namespace bubble_anchor_util {
@@ -68,6 +72,11 @@ AnchorConfiguration GetAppMenuAnchorConfiguration(
 // (mirrored to `TOP_LEFT` in RTL) whose toolbar button isn't drawn (e.g. in
 // fullscreen or in windows without a toolbar).
 gfx::Rect GetNoToolbarAnchorRect(BrowserWindowInterface* browser);
+
+// Returns `views::Widget::GetContentsView()` for `browser` (the whole window,
+// not `BrowserView::GetContentsView()`), or nullptr if `browser`, its window,
+// or its widget is unavailable.
+views::View* GetWindowContentsView(BrowserWindowInterface* browser);
 
 // Returns true if the given anchor can be used as a highlight.
 bool IsHighlightable(views::BubbleAnchor anchor);

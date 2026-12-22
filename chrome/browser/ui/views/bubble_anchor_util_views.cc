@@ -31,10 +31,12 @@
 #include "components/payments/core/features.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/web_contents.h"
+#include "ui/base/base_window.h"
 #include "ui/base/interaction/element_highlighter.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/widget/widget.h"
 
 // This file contains the bubble_anchor_util implementation for a Views
 // browser window (BrowserView).
@@ -302,6 +304,15 @@ gfx::Rect GetNoToolbarAnchorRect(BrowserWindowInterface* browser) {
                                    ->contents_container()
                                    ->GetBoundsInScreen(),
                                HorizontalEdge::kTrailing);
+}
+
+views::View* GetWindowContentsView(BrowserWindowInterface* browser) {
+  if (!browser || !browser->GetWindow()) {
+    return nullptr;
+  }
+  views::Widget* widget = views::Widget::GetWidgetForNativeWindow(
+      browser->GetWindow()->GetNativeWindow());
+  return widget ? widget->GetContentsView() : nullptr;
 }
 
 // Returns true if the given anchor can be used as a highlight.
