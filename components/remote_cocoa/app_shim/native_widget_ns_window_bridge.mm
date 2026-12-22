@@ -1219,18 +1219,15 @@ void NativeWidgetNSWindowBridge::EnableImmersiveFullscreen(
     uint64_t fullscreen_overlay_widget_id,
     uint64_t tab_widget_id) {
   CHECK(!immersive_transparent_titlebar_controller_);
-  NativeWidgetNSWindowBridge* tab_widget_bridge = GetFromId(tab_widget_id);
-  if (tab_widget_bridge) {
-    NSWindow* tab_window = tab_widget_bridge->ns_window();
-    immersive_mode_controller_ =
-        std::make_unique<ImmersiveModeTabbedControllerCocoa>(
-            ns_window(), GetFromId(fullscreen_overlay_widget_id)->ns_window(),
-            tab_window);
-  } else {
-    immersive_mode_controller_ = std::make_unique<ImmersiveModeControllerCocoa>(
-        ns_window(), GetFromId(fullscreen_overlay_widget_id)->ns_window());
-  }
+  immersive_mode_controller_ = std::make_unique<ImmersiveModeControllerCocoa>(
+      ns_window(), GetFromId(fullscreen_overlay_widget_id)->ns_window());
   immersive_mode_controller_->Init();
+  if (NativeWidgetNSWindowBridge* tab_widget_bridge =
+          GetFromId(tab_widget_id)) {
+    immersive_mode_controller_->SetTabWindow(
+        base::apple::ObjCCastStrict<NativeWidgetMacOverlayNSWindow>(
+            tab_widget_bridge->ns_window()));
+  }
 
   // It is possible for the fullscreen transition to complete before the
   // immersive mode controller is created. Mark the transition as complete as

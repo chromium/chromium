@@ -4,7 +4,12 @@
 
 #include "components/remote_cocoa/app_shim/immersive_mode_tabbed_controller_cocoa.h"
 
+#include <cstddef>
+
 #include "base/apple/foundation_util.h"
+#include "base/auto_reset.h"
+#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/debug/dump_without_crashing.h"
 #include "base/feature_list.h"
 #import "components/remote_cocoa/app_shim/NSToolbar+Private.h"
@@ -12,7 +17,10 @@
 #import "components/remote_cocoa/app_shim/browser_native_widget_window_mac.h"
 #include "components/remote_cocoa/app_shim/features.h"
 #include "components/remote_cocoa/app_shim/immersive_mode_controller_cocoa.h"
+#import "components/remote_cocoa/app_shim/native_widget_mac_overlay_nswindow.h"
+#import "components/remote_cocoa/app_shim/native_widget_ns_window_bridge.h"
 #include "components/remote_cocoa/app_shim/override_ns_next_step_frame_hit_test.h"
+#include "ui/gfx/geometry/rect.h"
 
 @interface TabTitlebarView : NSView
 @end
@@ -36,7 +44,8 @@
 
 - (void)viewWillMoveToWindow:(NSWindow*)newWindow {
   // Removing from NSToolbarFullscreenWindow, hence reset hit test overriding.
-  if (!newWindow && remote_cocoa::IsNSToolbarFullScreenWindow(self.window)) {
+  if (newWindow != self.window &&
+      remote_cocoa::IsNSToolbarFullScreenWindow(self.window)) {
     remote_cocoa::SetNSNextStepFrameHitTestTargetView(self.window, nil);
   }
 }
@@ -52,10 +61,11 @@ void SetAlwaysShowTrafficLights(NSWindow* browser_window, bool always_show) {
 namespace remote_cocoa {
 
 ImmersiveModeTabbedControllerCocoa::ImmersiveModeTabbedControllerCocoa(
-    BrowserNativeWidgetWindow* browser_window,
-    NativeWidgetMacOverlayNSWindow* overlay_window,
+    ImmersiveModeControllerCocoa* controller,
     NativeWidgetMacOverlayNSWindow* tab_window)
-    : ImmersiveModeControllerCocoa(browser_window, overlay_window) {
+    : controller_(CHECK_DEREF(controller)) {
+  CHECK(tab_window);
+
   // MacOS 26 has event routing issues with right-mouse events and needs to be
   // worked around by swizzling internal AppKit methods.
   OverrideNSNextStepFrameHitTest();
@@ -65,7 +75,7 @@ ImmersiveModeTabbedControllerCocoa::ImmersiveModeTabbedControllerCocoa(
   tab_window_.title = @"tab overlay";
 #endif  // NDEBUG
 
-  browser_window.titleVisibility = NSWindowTitleHidden;
+  controller_->browser_window().titleVisibility = NSWindowTitleHidden;
 
   tab_titlebar_view_controller_ =
       [[NSTitlebarAccessoryViewController alloc] init];
@@ -75,31 +85,64 @@ ImmersiveModeTabbedControllerCocoa::ImmersiveModeTabbedControllerCocoa(
   // enough is able to paint underneath the traffic lights. This also works with
   // RTL setups.
   tab_titlebar_view_controller_.layoutAttribute = NSLayoutAttributeTrailing;
+}
 
-  // During fullscreen restore or split screen restore tab window can be left
-  // without a parent, leading to the window being hidden which causes
-  // compositing to stop.
-  if (!tab_window.parentWindow) {
-    [overlay_window addChildWindow:tab_window ordered:NSWindowAbove];
+size_t ImmersiveModeTabbedControllerCocoa::PrepareForDetach(
+    bool for_destruction) {
+  CHECK(!prepared_for_detach_);
+  prepared_for_detach_ = true;
+
+  SetAlwaysShowTrafficLights(controller_->browser_window(), false);
+
+  size_t dropped_locks = 0;
+  if (tab_window_) {
+    if (!for_destruction) {
+      // Release any reveal locks held by child windows of `tab_window_` before
+      // stopping child window observation so those locks are not leaked.
+      for (NSWindow* child in [tab_window_.childWindows copy]) {
+        if (controller_->window_lock_received_.erase(child) > 0) {
+          ++dropped_locks;
+        }
+      }
+    }
+    controller_->StopObservingChildWindows(tab_window_);
+    if (!for_destruction &&
+        tab_window_.parentWindow == controller_->overlay_window()) {
+      // Detach while `tab_controller_` is still active on `controller_` so
+      // OnChildWindowRemoved() ignores it instead of checking
+      // `window_lock_received_`.
+      [controller_->overlay_window() removeChildWindow:tab_window_];
+    }
   }
+  return dropped_locks;
 }
 
 ImmersiveModeTabbedControllerCocoa::~ImmersiveModeTabbedControllerCocoa() {
-  SetAlwaysShowTrafficLights(browser_window(), false);
-  StopObservingChildWindows(tab_window_);
-  browser_window().toolbar = nil;
-  browser_window().toolbarStyle = NSWindowToolbarStyleAutomatic;
+  CHECK(prepared_for_detach_);
+  [tab_titlebar_view_controller_ removeFromParentViewController];
+  NSWindow* browser_window = controller_->browser_window();
+  browser_window.toolbar = nil;
+  browser_window.toolbarStyle = NSWindowToolbarStyleAutomatic;
   BridgedContentView* tab_content_view = tab_content_view_;
   [tab_content_view removeFromSuperview];
-  tab_window_.contentView = tab_content_view;
-  [tab_titlebar_view_controller_ removeFromParentViewController];
+  if (tab_window_) {
+    tab_window_.contentView = tab_content_view;
+    tab_window_.ignoresMouseEvents = NO;
+  }
   tab_titlebar_view_controller_ = nil;
 }
 
 void ImmersiveModeTabbedControllerCocoa::Init() {
-  SetAlwaysShowTrafficLights(browser_window(), true);
+  SetAlwaysShowTrafficLights(controller_->browser_window(), true);
+  ReparentTabContentViewToTitlebar();
+  AttachTabWindow();
+  ConfigureToolbar();
+  if (controller_->fullscreen_transition_complete_) {
+    controller_->ObserveChildWindows(tab_window_);
+  }
+}
 
-  ImmersiveModeControllerCocoa::Init();
+void ImmersiveModeTabbedControllerCocoa::ReparentTabContentViewToTitlebar() {
   BridgedContentView* tab_content_view =
       base::apple::ObjCCastStrict<BridgedContentView>(tab_window_.contentView);
   [tab_content_view removeFromSuperview];
@@ -138,34 +181,63 @@ void ImmersiveModeTabbedControllerCocoa::Init() {
   [tab_content_view_.centerYAnchor
       constraintEqualToAnchor:tab_content_view_.superview.centerYAnchor]
       .active = YES;
+}
 
-  ObserveChildWindows(tab_window_);
+void ImmersiveModeTabbedControllerCocoa::AttachTabWindow() {
+  // During fullscreen restore or split screen restore tab window can be left
+  // without a parent, leading to the window being hidden which causes
+  // compositing to stop (crbug.com/367713542). Check `wants_to_be_visible()`
+  // rather than `tab_window_.visible` so restored windows are reattached, while
+  // still skipping windows that have not yet been shown (e.g. mid-fullscreen
+  // V->H before Show()) or when off the active space (crbug.com/40549198).
+  NativeWidgetMacOverlayNSWindow* overlay_window =
+      controller_->overlay_window();
+  NativeWidgetNSWindowBridge* tab_bridge =
+      NativeWidgetNSWindowBridge::GetFromNSWindow(tab_window_);
+  if (!tab_window_.parentWindow &&
+      (!tab_bridge || tab_bridge->wants_to_be_visible()) &&
+      overlay_window.visible && overlay_window.onActiveSpace) {
+    [overlay_window addChildWindow:tab_window_ ordered:NSWindowAbove];
+  }
+}
+
+void ImmersiveModeTabbedControllerCocoa::ConfigureToolbar() {
+  NSWindow* browser_window = controller_->browser_window();
 
   // The presence of a visible NSToolbar causes the titlebar to be revealed.
-  browser_window().toolbar = [[NSToolbar alloc] init];
+  NSToolbar* toolbar = [[NSToolbar alloc] init];
+  if (controller_->last_used_style().has_value()) {
+    // Start hidden when attaching mid-fullscreen so UpdateToolbarVisibility()
+    // applies the active visibility style cleanly without flashing the titlebar
+    // in content fullscreen or autohide mode, and ensures TitlebarReveal() runs
+    // its z-order adjustment.
+    toolbar.visible = NO;
+  }
+  browser_window.toolbar = toolbar;
   // Since macOS 26, a titlebar accessory of type NSLayoutAttributeTrailing can
   // only customize its height when using UnifiedCompat toolbar style.
   // This style is available since macOS 11.0. It is a no-op for Chrome on
   // pre-macOS 26. However, if Chrome starts using NSToolbarItem in the future,
   // their height will be affected by this style.
-  browser_window().toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
+  browser_window.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
 
-  // `UpdateToolbarVisibility()` will make the toolbar visible as necessary.
-  UpdateToolbarVisibility(last_used_style());
+  // Apply the active toolbar visibility style to the newly attached tab
+  // titlebar without perturbing the base overlay controller's state.
+  if (controller_->last_used_style().has_value()) {
+    UpdateToolbarVisibility(*controller_->last_used_style());
+    OrderTabWindowZOrderOnTop();
+    controller_->Reanchor();
+  }
 }
 
 void ImmersiveModeTabbedControllerCocoa::UpdateToolbarVisibility(
-    std::optional<mojom::ToolbarVisibilityStyle> style) {
-  if (!style.has_value()) {
-    return;
-  }
-
+    mojom::ToolbarVisibilityStyle style) {
   // TODO(crbug.com/40261565): A NSTitlebarAccessoryViewController hosted
   // in the titlebar, as opposed to above or below it, does not hide/show when
   // using the `hidden` property. Instead we must entirely remove the view
   // controller to make the view hide. Switch to using the `hidden` property
   // once Apple resolves this bug.
-  switch (style.value()) {
+  switch (style) {
     case mojom::ToolbarVisibilityStyle::kAlways:
       AddController();
       TitlebarReveal();
@@ -174,7 +246,7 @@ void ImmersiveModeTabbedControllerCocoa::UpdateToolbarVisibility(
       AddController();
       // An outstanding reveal lock keeps top chrome on screen. The titlebar is
       // hidden later, once the last lock is released and RevealUnlocked() runs.
-      if (reveal_lock_count() > 0) {
+      if (controller_->reveal_lock_count() > 0) {
         TitlebarReveal();
       } else {
         TitlebarHide();
@@ -185,21 +257,10 @@ void ImmersiveModeTabbedControllerCocoa::UpdateToolbarVisibility(
       TitlebarHide();
       break;
   }
-  ImmersiveModeControllerCocoa::UpdateToolbarVisibility(style);
-
-  // Ensures that tab window is in the correct z-order.
-  OrderTabWindowZOrderOnTop();
-
-  // macOS 10.15 does not call `OnTitlebarFrameDidChange` as often as newer
-  // versions of macOS. Add a layout call here and in `RevealLock` and
-  // `RevealUnlock` to pickup the slack. There is no harm in extra layout calls
-  // on newer versions of macOS, -setFrameOrigin: is essentially a NOP when the
-  // frame size doesn't change.
-  LayoutWindowWithAnchorView(tab_window_, tab_content_view_);
 }
 
 void ImmersiveModeTabbedControllerCocoa::AddController() {
-  NSWindow* window = browser_window();
+  NSWindow* window = controller_->browser_window();
   if (![window.titlebarAccessoryViewControllers
           containsObject:tab_titlebar_view_controller_]) {
     [window addTitlebarAccessoryViewController:tab_titlebar_view_controller_];
@@ -212,7 +273,6 @@ void ImmersiveModeTabbedControllerCocoa::RemoveController() {
 
 void ImmersiveModeTabbedControllerCocoa::OnTopViewBoundsChanged(
     const gfx::Rect& bounds) {
-  ImmersiveModeControllerCocoa::OnTopViewBoundsChanged(bounds);
   NSRect frame = bounds.ToCGRect();
   [tab_titlebar_view_controller_.view
       setFrameSize:NSMakeSize(
@@ -223,24 +283,18 @@ void ImmersiveModeTabbedControllerCocoa::OnTopViewBoundsChanged(
 void ImmersiveModeTabbedControllerCocoa::RevealLocked() {
   AddController();
   TitlebarReveal();
-  // Call after TitlebarReveal() for a proper layout.
-  ImmersiveModeControllerCocoa::RevealLocked();
-  LayoutWindowWithAnchorView(tab_window_, tab_content_view_);
 }
 
 void ImmersiveModeTabbedControllerCocoa::RevealUnlocked() {
-  if (last_used_style() == mojom::ToolbarVisibilityStyle::kAutohide) {
+  if (controller_->last_used_style() ==
+      mojom::ToolbarVisibilityStyle::kAutohide) {
     TitlebarHide();
   }
-
-  // Call after TitlebarReveal() for a proper layout.
-  ImmersiveModeControllerCocoa::RevealUnlocked();
-  LayoutWindowWithAnchorView(tab_window_, tab_content_view_);
 }
 
 void ImmersiveModeTabbedControllerCocoa::TitlebarReveal() {
-  NSToolbar* toolbar = browser_window().toolbar;
-  if (toolbar.visible) {
+  NSToolbar* toolbar = controller_->browser_window().toolbar;
+  if (!toolbar || toolbar.visible) {
     return;
   }
   toolbar.visible = YES;
@@ -268,45 +322,13 @@ void ImmersiveModeTabbedControllerCocoa::TitlebarReveal() {
 }
 
 void ImmersiveModeTabbedControllerCocoa::TitlebarHide() {
-  browser_window().toolbar.visible = NO;
+  controller_->browser_window().toolbar.visible = NO;
 }
 
 void ImmersiveModeTabbedControllerCocoa::Reanchor() {
-  ImmersiveModeControllerCocoa::Reanchor();
-  LayoutWindowWithAnchorView(tab_window_, tab_content_view_);
-}
-
-void ImmersiveModeTabbedControllerCocoa::OnChildWindowAdded(NSWindow* child) {
-  // The `tab_window_` is a child of the `overlay_window_`. Ignore
-  // the `tab_window_`.
-  if (child == tab_window_) {
-    return;
+  if (tab_window_ && tab_content_view_) {
+    controller_->LayoutWindowWithAnchorView(tab_window_, tab_content_view_);
   }
-
-  OrderTabWindowZOrderOnTop();
-  ImmersiveModeControllerCocoa::OnChildWindowAdded(child);
-}
-
-void ImmersiveModeTabbedControllerCocoa::OnChildWindowRemoved(NSWindow* child) {
-  // The `tab_window_` is a child of the `overlay_window_`. Ignore
-  // the `tab_window_`.
-  if (child == tab_window_) {
-    return;
-  }
-  ImmersiveModeControllerCocoa::OnChildWindowRemoved(child);
-}
-
-bool ImmersiveModeTabbedControllerCocoa::ShouldObserveChildWindow(
-    NSWindow* child) {
-  // Filter out the `tab_window_`.
-  if (child == tab_window_) {
-    return false;
-  }
-  return ImmersiveModeControllerCocoa::ShouldObserveChildWindow(child);
-}
-
-bool ImmersiveModeTabbedControllerCocoa::IsTabbed() {
-  return true;
 }
 
 void ImmersiveModeTabbedControllerCocoa::OrderTabWindowZOrderOnTop() {
@@ -314,14 +336,20 @@ void ImmersiveModeTabbedControllerCocoa::OrderTabWindowZOrderOnTop() {
   // window to always be z-order on top of overlay window children.
   // Practically this allows for the tab preview hover card to be z-order on top
   // of omnibox results popup.
-  // If the tab window does not have a parent or the parent is not the overlay
-  // window, do not perform the shuffle. Otherwise we could throw off the child
-  // window counts in NativeWidgetNSWindowBridge::NotifyVisibilityChangeDown
-  // during immersive fullscreen exit.
-  if (tab_window_.parentWindow == overlay_window() &&
-      overlay_window().childWindows.lastObject != tab_window_) {
-    [overlay_window() removeChildWindow:tab_window_];
-    [overlay_window() addChildWindow:tab_window_ ordered:NSWindowAbove];
+  // If the tab window does not have a parent, the parent is not the overlay
+  // window, or the overlay window is not on the active space, do not perform
+  // the shuffle (to avoid throwing off child window counts during fullscreen
+  // exit or triggering an unwanted Space switch).
+  NativeWidgetMacOverlayNSWindow* overlay_window =
+      controller_->overlay_window();
+  if (!tab_window_ || !overlay_window.onActiveSpace) {
+    return;
+  }
+  if (tab_window_.parentWindow == overlay_window &&
+      overlay_window.childWindows.lastObject != tab_window_) {
+    base::AutoReset<bool> reordering(&is_reordering_tab_window_, true);
+    [overlay_window removeChildWindow:tab_window_];
+    [overlay_window addChildWindow:tab_window_ ordered:NSWindowAbove];
   }
 }
 
