@@ -258,6 +258,128 @@ TEST_F(BtmStorageTest, SetValues) {
             std::make_optional(time3));
 }
 
+TEST_F(BtmStorageTest, UserActivationClearsBounces) {
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  storage_.RecordBounce(url, now - base::Hours(3));
+  ASSERT_TRUE(storage_.Read(url).bounce_times().has_value());
+
+  storage_.RecordUserActivation(url, now - base::Minutes(30));
+
+  BtmState state = storage_.Read(url);
+  EXPECT_FALSE(state.bounce_times().has_value());
+  EXPECT_EQ(state.user_activation_times(),
+            ToRange(now - base::Minutes(30), now - base::Minutes(30)));
+}
+
+TEST_F(BtmStorageTest, UserActivationInsideExistingRangeClearsBounces) {
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  const TimestampRange events =
+      ToRange(now - base::Hours(2), now - base::Hours(1));
+  // Rows written before bounces were cleared on protective events can have
+  // both.
+  storage_.WriteForTesting(
+      url, {events, ToRange(now - base::Hours(3), now - base::Hours(3))});
+
+  storage_.RecordUserActivation(url, now - base::Minutes(90));
+
+  BtmState state = storage_.Read(url);
+  EXPECT_FALSE(state.bounce_times().has_value());
+  EXPECT_EQ(state.user_activation_times(), events);
+}
+
+TEST_F(BtmStorageTest, UserActivationPreventsBounceRecording) {
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  storage_.RecordUserActivation(url, now - base::Minutes(30));
+
+  storage_.RecordBounce(url, now - base::Minutes(5));
+
+  BtmState state = storage_.Read(url);
+  EXPECT_FALSE(state.bounce_times().has_value());
+  EXPECT_EQ(state.user_activation_times(),
+            ToRange(now - base::Minutes(30), now - base::Minutes(30)));
+}
+
+TEST_F(BtmStorageTest, ExpiredUserActivationDoesNotPreventBounceRecording) {
+  ScopedBtmInteractionTtlFeatureEnabledWithParams ttl{
+      {{"interaction_ttl", "1h"}}};
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  storage_.RecordUserActivation(url, now - base::Hours(2));
+
+  storage_.RecordBounce(url, now - base::Minutes(5));
+
+  EXPECT_EQ(storage_.Read(url).bounce_times(),
+            ToRange(now - base::Minutes(5), now - base::Minutes(5)));
+}
+
+TEST_F(BtmStorageTest, WaaClearsBounces) {
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  storage_.RecordBounce(url, now - base::Hours(3));
+  ASSERT_TRUE(storage_.Read(url).bounce_times().has_value());
+
+  storage_.RecordWebAuthnAssertion(url, now - base::Minutes(30));
+
+  BtmState state = storage_.Read(url);
+  EXPECT_FALSE(state.bounce_times().has_value());
+  EXPECT_EQ(state.web_authn_assertion_times(),
+            ToRange(now - base::Minutes(30), now - base::Minutes(30)));
+}
+
+TEST_F(BtmStorageTest, WaaInsideExistingRangeClearsBounces) {
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  const TimestampRange events =
+      ToRange(now - base::Hours(2), now - base::Hours(1));
+  // Rows written before bounces were cleared on protective events can have
+  // both.
+  storage_.WriteForTesting(
+      url, {{}, ToRange(now - base::Hours(3), now - base::Hours(3)), events});
+
+  storage_.RecordWebAuthnAssertion(url, now - base::Minutes(90));
+
+  BtmState state = storage_.Read(url);
+  EXPECT_FALSE(state.bounce_times().has_value());
+  EXPECT_EQ(state.web_authn_assertion_times(), events);
+}
+
+TEST_F(BtmStorageTest, WaaPreventsBounceRecording) {
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  storage_.RecordWebAuthnAssertion(url, now - base::Minutes(30));
+
+  storage_.RecordBounce(url, now - base::Minutes(5));
+
+  BtmState state = storage_.Read(url);
+  EXPECT_FALSE(state.bounce_times().has_value());
+  EXPECT_EQ(state.web_authn_assertion_times(),
+            ToRange(now - base::Minutes(30), now - base::Minutes(30)));
+}
+
+TEST_F(BtmStorageTest, ExpiredWaaDoesNotPreventBounceRecording) {
+  ScopedBtmInteractionTtlFeatureEnabledWithParams ttl{
+      {{"interaction_ttl", "1h"}}};
+  const GURL url("https://example.test");
+  const base::Time now = base::Time::FromSecondsSinceUnixEpoch(86400);
+  clock_.SetNow(now);
+  storage_.RecordWebAuthnAssertion(url, now - base::Hours(2));
+
+  storage_.RecordBounce(url, now - base::Minutes(5));
+
+  EXPECT_EQ(storage_.Read(url).bounce_times(),
+            ToRange(now - base::Minutes(5), now - base::Minutes(5)));
+}
+
 TEST_F(BtmStorageTest, SameSiteSameState) {
   // The two urls use different subdomains of example.com; and one is HTTPS
   // while the other is HTTP.

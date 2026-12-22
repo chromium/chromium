@@ -38,6 +38,11 @@ void BtmState::update_bounce_time(base::Time time) {
   dirty_ |= UpdateTimestampRange(state_.bounce_times, time);
 }
 
+void BtmState::clear_bounce_times() {
+  dirty_ |= state_.bounce_times.has_value();
+  state_.bounce_times.reset();
+}
+
 void BtmState::update_web_authn_assertion_time(base::Time time) {
   dirty_ |= UpdateTimestampRange(state_.web_authn_assertion_times, time);
 }

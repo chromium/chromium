@@ -129,6 +129,7 @@ void BtmStorage::RecordUserActivation(const GURL& url, base::Time time) {
   CHECK(db_, base::NotFatalUntil::M158);
 
   BtmState state = Read(url);
+  state.clear_bounce_times();
   state.update_user_activation_time(time);
 }
 
@@ -137,13 +138,19 @@ void BtmStorage::RecordWebAuthnAssertion(const GURL& url, base::Time time) {
   CHECK(db_, base::NotFatalUntil::M158);
 
   BtmState state = Read(url);
+  state.clear_bounce_times();
   state.update_web_authn_assertion_time(time);
 }
 
 void BtmStorage::RecordBounce(const GURL& url, base::Time time) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   CHECK(db_, base::NotFatalUntil::M158);
+
   BtmState state = Read(url);
+  if (state.user_activation_times() || state.web_authn_assertion_times()) {
+    return;
+  }
+
   state.update_bounce_time(time);
 }
 

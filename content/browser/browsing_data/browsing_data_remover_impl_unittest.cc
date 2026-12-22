@@ -2369,7 +2369,7 @@ TEST_F(BrowsingDataRemoverImplBtmTest, RemoveBtmEventsByType) {
 
     ASSERT_TRUE(state_val3.has_value());
     EXPECT_TRUE(state_val3->user_activation_times.has_value());
-    EXPECT_TRUE(state_val3->bounce_times.has_value());
+    EXPECT_FALSE(state_val3->bounce_times.has_value());
   }
 
   // Remove interaction events from DIPS Storage.
@@ -2390,7 +2390,7 @@ TEST_F(BrowsingDataRemoverImplBtmTest, RemoveBtmEventsByType) {
 
     ASSERT_TRUE(state_val3.has_value());
     EXPECT_TRUE(state_val3->user_activation_times.has_value());
-    EXPECT_TRUE(state_val3->user_activation_times.has_value());
+    EXPECT_FALSE(state_val3->bounce_times.has_value());
   }
 
   // Remove storage events from DIPS Storage.
@@ -2398,7 +2398,7 @@ TEST_F(BrowsingDataRemoverImplBtmTest, RemoveBtmEventsByType) {
                                 content::BrowsingDataRemover::DATA_TYPE_COOKIES,
                                 false);
 
-  // Verify the storage events for url1 and url3 have been removed.
+  // Verify the bounce for url1 was removed and the activation for url3 remains.
   {
     std::optional<StateValue> state_val1 = tester.ReadStateValue(url1);
     std::optional<StateValue> state_val2 = tester.ReadStateValue(url2);

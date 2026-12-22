@@ -47,10 +47,21 @@ class CONTENT_EXPORT BtmStorage {
 
   // BTM Helper Method Impls ---------------------------------------------------
 
-  // Record that there was a user activation on `url`.
+  // Record that there was a user activation on `url`. This clears any bounces
+  // previously recorded for `url`'s site: once the user has interacted with
+  // the site, its earlier bounces no longer indicate tracking, and keeping them
+  // would make the site eligible for deletion again if the activation is later
+  // removed (e.g., by clearing history).
   void RecordUserActivation(const GURL& url, base::Time time);
+  // Record a successful WebAuthn assertion on `url`. Like a user activation,
+  // this clears any bounces previously recorded for `url`'s site, for the same
+  // reason.
   void RecordWebAuthnAssertion(const GURL& url, base::Time time);
-  // Record that |url| redirected the user.
+  // Record that `url` redirected the user. Does nothing if `url`'s site has an
+  // unexpired user activation or WebAuthn assertion, since a site with a
+  // protective event isn't treated as a bounce tracker. Recording the bounce
+  // anyway would make the site eligible for deletion if its protective events
+  // are later removed (e.g., by clearing history).
   void RecordBounce(const GURL& url, base::Time time);
 
   // Storage querying Methods --------------------------------------------------

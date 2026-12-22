@@ -65,7 +65,7 @@ class CONTENT_EXPORT BtmState {
   TimestampRange user_activation_times() const {
     return state_.user_activation_times;
   }
-  // The time range of all bounces (both stateful and stateless).
+  // The time range of bounces recorded without a protective event.
   TimestampRange bounce_times() const { return state_.bounce_times; }
   // The time range of successful WebAuthn assertions (failed WAAs do not
   // count).
@@ -75,6 +75,7 @@ class CONTENT_EXPORT BtmState {
 
   void update_user_activation_time(base::Time time);
   void update_bounce_time(base::Time time);
+  void clear_bounce_times();
   void update_web_authn_assertion_time(base::Time time);
   StateValue ToStateValue() const { return state_; }
 
