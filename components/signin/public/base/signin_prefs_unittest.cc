@@ -2575,7 +2575,16 @@ TEST_F(SigninPrefsTest, AccountSwitchingSwitchBackWindowStartTime) {
   EXPECT_EQ(pref_service().GetList(kMultipleAccountsMetadataList).size(), 1u);
 }
 
-TEST_F(SigninPrefsTest, MultipleAccountsCheckFailures) {
+// TODO(crbug.com/595889614): Times out on slow sanitizer, debug, and Fuchsia
+// bots due to running 17 death checks in a single test.
+#if defined(THREAD_SANITIZER) || defined(ADDRESS_SANITIZER) || \
+    !defined(NDEBUG) || BUILDFLAG(IS_FUCHSIA)
+#define MAYBE_MultipleAccountsCheckFailures \
+  DISABLED_MultipleAccountsCheckFailures
+#else
+#define MAYBE_MultipleAccountsCheckFailures MultipleAccountsCheckFailures
+#endif
+TEST_F(SigninPrefsTest, MAYBE_MultipleAccountsCheckFailures) {
   const GaiaId account_a("gaia_a");
   const GaiaId account_b("gaia_b");
   SigninPrefsAccessor accessor(pref_service(),
