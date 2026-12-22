@@ -16,6 +16,7 @@
 #import "ios/chrome/browser/composebox/ui/composebox_input_plate_view_controller.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_config.h"
 #import "ios/chrome/browser/composebox/ui/composebox_ui_input_state.h"
+#import "ios/chrome/browser/omnibox/public/omnibox_constants.h"
 #import "ios/chrome/browser/shared/ui/elements/vertical_sidebar_view.h"
 #import "ios/chrome/browser/shared/ui/util/vertical_bar_util.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
@@ -144,6 +145,12 @@ class ComposeboxViewControllerTest : public PlatformTest {
               kExpectedInputPlateTrailingPadding);
   }
 
+  // Returns the close button in `view_controller_.view`.
+  UIButton* CloseButton() {
+    return chrome_test_util::FindViewById<UIButton>(
+        view_controller_.view, kOmniboxCancelButtonAccessibilityIdentifier);
+  }
+
   // Makes the layout deterministic on any device: an iPhone Duo without a
   // vertical bar column, unless a test sets one.
   std::optional<ScopedDuoVerticalBarSupportedForTesting> duo_supported_{
@@ -164,9 +171,11 @@ TEST_F(ComposeboxViewControllerTest,
   SetUpViewWithTraits(UIUserInterfaceIdiomPad, UIUserInterfaceSizeClassCompact,
                       UITraitEnvironmentLayoutDirectionLeftToRight);
 
+  UIButton* close_button = CloseButton();
+  ASSERT_TRUE(close_button);
   EXPECT_EQ(CGRectGetMinX(input_view_controller_.view.frame),
             kExpectedIpadWindowControlsOffset);
-  EXPECT_EQ(kWindowWidth - CGRectGetMaxX(view_controller_.closeButton.frame),
+  EXPECT_EQ(kWindowWidth - CGRectGetMaxX(close_button.frame),
             kExpectedCloseButtonDefaultPadding);
 }
 
@@ -179,7 +188,9 @@ TEST_F(ComposeboxViewControllerTest,
   SetUpViewWithTraits(UIUserInterfaceIdiomPad, UIUserInterfaceSizeClassCompact,
                       UITraitEnvironmentLayoutDirectionRightToLeft);
 
-  EXPECT_EQ(CGRectGetMinX(view_controller_.closeButton.frame),
+  UIButton* close_button = CloseButton();
+  ASSERT_TRUE(close_button);
+  EXPECT_EQ(CGRectGetMinX(close_button.frame),
             kExpectedIpadWindowControlsOffset);
   EXPECT_EQ(kWindowWidth - CGRectGetMaxX(input_view_controller_.view.frame),
             kInputPlateMargin);
@@ -193,9 +204,11 @@ TEST_F(ComposeboxViewControllerTest,
                       UIUserInterfaceSizeClassCompact,
                       UITraitEnvironmentLayoutDirectionLeftToRight);
 
+  UIButton* close_button = CloseButton();
+  ASSERT_TRUE(close_button);
   EXPECT_EQ(CGRectGetMinX(input_view_controller_.view.frame),
             kInputPlateMargin);
-  EXPECT_EQ(kWindowWidth - CGRectGetMaxX(view_controller_.closeButton.frame),
+  EXPECT_EQ(kWindowWidth - CGRectGetMaxX(close_button.frame),
             kExpectedCloseButtonDefaultPadding);
 }
 

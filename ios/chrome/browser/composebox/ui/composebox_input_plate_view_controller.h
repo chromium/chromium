@@ -31,17 +31,8 @@
 // The input plate view to be used in animations.
 @property(nonatomic, readonly) UIView* inputPlateViewForAnimation;
 
-/// The container view for the omnibox/text field.
-@property(nonatomic, readonly) UIView* omniboxContainer;
-
 // Whether the UI is in compact (single line) mode.
 @property(nonatomic, readonly, getter=isCompact) BOOL compact;
-
-/// The button to toggle AI mode.
-@property(nonatomic, strong) UIButton* aimButton;
-
-/// The button to toggle Image Generation mode.
-@property(nonatomic, strong) UIButton* imageGenerationButton;
 
 // Initializes a new instance with a given theme and entrypoint.
 - (instancetype)initWithTheme:(ComposeboxTheme*)theme

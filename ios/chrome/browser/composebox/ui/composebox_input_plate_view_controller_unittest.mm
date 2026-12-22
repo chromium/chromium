@@ -65,7 +65,8 @@ TEST_F(ComposeboxInputPlateViewControllerTest, TestPlusButtonLargeContent) {
 
 // Test that the AI Mode pill shows the Large Content Viewer.
 TEST_F(ComposeboxInputPlateViewControllerTest, TestAIMButtonLargeContent) {
-  UIButton* aim_button = view_controller_.aimButton;
+  UIButton* aim_button = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view, kComposeboxAIMButtonAccessibilityIdentifier);
   ASSERT_TRUE(aim_button);
 
   EXPECT_TRUE(aim_button.showsLargeContentViewer);
@@ -75,7 +76,9 @@ TEST_F(ComposeboxInputPlateViewControllerTest, TestAIMButtonLargeContent) {
 // Test that the Create Image pill shows the Large Content Viewer.
 TEST_F(ComposeboxInputPlateViewControllerTest,
        TestImageGenerationButtonLargeContent) {
-  UIButton* image_generation_button = view_controller_.imageGenerationButton;
+  UIButton* image_generation_button = chrome_test_util::FindViewById<UIButton>(
+      view_controller_.view,
+      kComposeboxImageGenerationButtonAccessibilityIdentifier);
   ASSERT_TRUE(image_generation_button);
 
   EXPECT_TRUE(image_generation_button.showsLargeContentViewer);
