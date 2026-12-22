@@ -1436,7 +1436,6 @@ suite('OmniboxEverywhereOmniboxTest', () => {
   }
 
   async function showDropdownWithVirtualFocus(matches: AutocompleteMatch[]) {
-    omnibox.virtualFocusEnabled = true;
     omnibox.dropdownIsVisible = true;
     omnibox.activeQueryId = 0;
     testProxy.page.autocompleteResultChanged(createAutocompleteResult({
@@ -1793,7 +1792,6 @@ suite('OmniboxEverywhereOmniboxTest', () => {
         };
 
         // While collapsed, closing the menu leaves focus on the profile button.
-        omnibox.virtualFocusEnabled = true;
         profileIcon.$.profileContainer.focus();
         profileIcon.$.profileContainer.click();
         await microtasksFinished();

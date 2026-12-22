@@ -130,9 +130,6 @@ export class OmniboxEverywhereOmniboxElement extends
       singleLineOnInlineAutocomplete: {
         type: Boolean,
       },
-      virtualFocusEnabled: {
-        type: Boolean,
-      },
       placeholderText: {
         type: String,
         reflect: true,
@@ -227,9 +224,6 @@ export class OmniboxEverywhereOmniboxElement extends
   // preventing multiline mode from suppressing the suggestions dropdown.
   override accessor singleLineOnInlineAutocomplete: boolean =
       loadTimeData.getBoolean('singleLineOnInlineAutocomplete');
-  override accessor virtualFocusEnabled: boolean =
-      loadTimeData.valueExists('omniboxEverywhereVirtualFocusNavigation') &&
-      loadTimeData.getBoolean('omniboxEverywhereVirtualFocusNavigation');
   accessor placeholderText: string = '';
   accessor entrypointName: string = 'OmniboxEverywhere';
   accessor isDraggingFile: boolean = false;
@@ -1296,7 +1290,7 @@ export class OmniboxEverywhereOmniboxElement extends
   // alone then.
   protected onProfileMenuClose_() {
     if (!this.isConnected || document.hidden || !this.isActive ||
-        !this.virtualFocusEnabled || !this.dropdownIsVisible) {
+        !this.dropdownIsVisible) {
       return;
     }
     this.focusInput();

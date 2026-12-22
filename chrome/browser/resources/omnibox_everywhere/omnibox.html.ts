@@ -53,9 +53,6 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
         .selection="${this.selection}"
         .virtualFocusEnabled="${this.virtualFocusEnabled}"
         @selection-changed="${this.onSelectionChanged}"
-        .selectedMatchIndex="${this.selectedMatchIndex}"
-        @selected-match-index-changed="${this.onSelectedMatchIndexChanged}"
-        @match-focusin="${this.onMatchFocusin}"
         @match-click="${this.onMatchClick}"
         @keyword-click="${this.onKeywordClick}"
         ?hidden="${!this.dropdownIsVisible}">
@@ -125,8 +122,7 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
         <div class="searchbox-icon-button-container voice"
             ?has-virtual-focus="${this.isVoiceSearchVirtualFocused_()}">
           <button id="voiceSearchButton" class="searchbox-icon-button"
-              tabindex="${
-                  this.virtualFocusEnabled && this.dropdownIsVisible ? -1 : 0}"
+              tabindex="${this.dropdownIsVisible ? -1 : 0}"
               @click="${this.onVoiceSearchButtonClick_}"
               title="${this.i18n('voiceSearchButtonLabel')}">
           </button>
@@ -139,8 +135,7 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
                 this.isLensHelpBubbleShowing ? 'help-bubble-open' : ''}"
             ?has-virtual-focus="${this.isLensSearchVirtualFocused_()}">
           <button id="lensSearchButton" class="searchbox-icon-button"
-              tabindex="${
-                  this.virtualFocusEnabled && this.dropdownIsVisible ? -1 : 0}"
+              tabindex="${this.dropdownIsVisible ? -1 : 0}"
               @pointerdown="${this.onLensSearchPointerdown_}"
               @pointercancel="${this.onLensSearchPointercancel_}"
               @click="${this.onLensSearchClick_}" aria-haspopup="menu"
@@ -183,9 +178,8 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
           class="searchbox-icon-button-container overflow ${
               this.isOverflowMenuOpen ? 'menu-open' : ''}">
         <button id="overflowMenuButton" class="searchbox-icon-button"
-            tabindex="${
-                this.virtualFocusEnabled && this.dropdownIsVisible ? -1 : 0}"
-            aria-haspopup="menu" aria-expanded="${this.isOverflowMenuOpen}"
+            tabindex="${this.dropdownIsVisible ? -1 : 0}" aria-haspopup="menu"
+            aria-expanded="${this.isOverflowMenuOpen}"
             aria-label="${this.i18n('overflowMenuButtonLabel')}"
             title="${this.i18n('overflowMenuButtonLabel')}"
             @pointerdown="${this.onOverflowMenuPointerdown_}"
@@ -199,8 +193,7 @@ export function getHtml(this: OmniboxEverywhereOmniboxElement) {
            before it in the 1-line pill. -->
   <omnibox-everywhere-profile-icon id="profileIcon"
       .hasVirtualFocus="${this.isProfileVirtualFocused_()}"
-      .removeFromTabOrder="${
-          this.virtualFocusEnabled && this.dropdownIsVisible}"
+      .removeFromTabOrder="${this.dropdownIsVisible}"
       @close="${this.onProfileMenuClose_}">
   </omnibox-everywhere-profile-icon>
 </div>`;
