@@ -168,7 +168,6 @@
 #include "components/optimization_guide/proto/features/common_quality_data.pb.h"
 #include "components/password_manager/content/browser/content_password_manager_driver.h"
 #include "components/password_manager/content/browser/password_form_classification_util.h"
-#include "components/password_manager/core/browser/features/password_features.h"
 #include "components/password_manager/core/browser/password_manager_metrics_util.h"
 #include "components/password_manager/core/browser/password_manager_setting.h"
 #include "components/password_manager/core/browser/password_manager_settings_service.h"
@@ -1706,11 +1705,7 @@ OtpMetricsTracker* ChromeAutofillClient::GetOtpMetricsTracker() {
 }
 
 OtpPhishGuardDelegate* ChromeAutofillClient::GetOtpPhishGuardDelegate() {
-  if (base::FeatureList::IsEnabled(
-          password_manager::features::kOtpPhishGuard)) {
-    return otp_phish_guard_delegate_.get();
-  }
-  return nullptr;
+  return otp_phish_guard_delegate_.get();
 }
 
 FormPredictionsTracker* ChromeAutofillClient::GetFormPredictionsTracker() {

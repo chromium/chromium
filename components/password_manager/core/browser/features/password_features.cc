@@ -122,8 +122,6 @@ BASE_FEATURE(kTrustedVaultDesktopUnlock, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kMarkAllCredentialsAsLeaked, base::FEATURE_DISABLED_BY_DEFAULT);
 
-BASE_FEATURE(kOtpPhishGuard, base::FEATURE_ENABLED_BY_DEFAULT);
-
 BASE_FEATURE(kPasswordBlockCertErrorExceptions,
              base::FEATURE_ENABLED_BY_DEFAULT);
 

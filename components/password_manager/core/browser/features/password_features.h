@@ -125,9 +125,6 @@ extern const base::FeatureParam<int>
 // leak dialog.
 BASE_DECLARE_FEATURE(kMarkAllCredentialsAsLeaked);
 
-// Enables OTP phishing checks.
-BASE_DECLARE_FEATURE(kOtpPhishGuard);
-
 // Blocks filling and saving on cryptographic origins whose host has an active
 // TLS certificate error allow exception or had one granted or honored in this
 // session. Kill switch. TODO(crbug.com/586381206): Remove in M163.
