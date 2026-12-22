@@ -6,9 +6,11 @@
 
 #include "ash/public/cpp/shelf_model.h"
 #include "ash/public/cpp/shelf_types.h"
+#include "base/callback_list.h"
 #include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/strings/utf_string_conversions.h"
+#include "base/test/bind.h"
 #include "chrome/browser/ash/login/test/guest_session_mixin.h"
 #include "chrome/browser/ui/ash/shelf/chrome_shelf_controller.h"
 #include "chrome/browser/ui/browser_window.h"
@@ -20,6 +22,7 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "chrome/test/base/mixin_based_in_process_browser_test.h"
 #include "chrome/test/base/ui_test_utils.h"
+#include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
 #include "ui/base/base_window.h"
 #include "ui/display/types/display_constants.h"
@@ -121,6 +124,48 @@ IN_PROC_BROWSER_TEST_F(BrowserShortcutShelfItemControllerTest, AppMenu) {
   EXPECT_EQ(1U, items.size());
   browser_destroyed_observer.Wait();
   EXPECT_EQ(1U, GlobalBrowserCollection::GetInstance()->GetSize());
+}
+
+// Regression test for crbug.com/597856331.
+// Closing the first browser in `BrowserShortcutShelfItemController::Close()`
+// can synchronously close a subsequent browser (e.g. a Document PiP window)
+// and destroy its `BrowserDelegateImpl` mid-iteration.
+IN_PROC_BROWSER_TEST_F(BrowserShortcutShelfItemControllerTest,
+                       CloseWhenClosingFirstSynchronouslyClosesSecond) {
+  BrowserShortcutShelfItemController* controller =
+      ChromeShelfController::instance()
+          ->GetBrowserShortcutShelfItemControllerForTesting();
+  ASSERT_TRUE(controller);
+
+  BrowserWindowInterface* browser2 = CreateBrowser(browser()->GetProfile());
+  ASSERT_EQ(2U, GlobalBrowserCollection::GetInstance()->GetSize());
+  ASSERT_EQ(2U, GetAppMenuItems(controller, ui::EF_NONE).size());
+
+  // Close `browser2` when the first browser's tab is about to be detached,
+  // i.e. synchronously while the first browser is being closed.
+  tabs::TabInterface* tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  bool closed_browser2 = false;
+  base::CallbackListSubscription subscription =
+      tab->RegisterWillDetach(base::BindLambdaForTesting(
+          [&](tabs::TabInterface*, tabs::TabInterface::DetachReason) {
+            EXPECT_EQ(2U, GlobalBrowserCollection::GetInstance()->GetSize());
+            browser2->GetTabStripModel()->CloseAllTabs();
+            // `browser2` must close synchronously before the first browser
+            // finishes closing so `Close()` hits the mid-iteration delegate
+            // deletion.
+            EXPECT_EQ(1U, GlobalBrowserCollection::GetInstance()->GetSize());
+            closed_browser2 = true;
+          }));
+
+  ui_test_utils::BrowserDestroyedObserver destroyed1(browser());
+  ui_test_utils::BrowserDestroyedObserver destroyed2(browser2);
+  controller->Close();
+  EXPECT_TRUE(closed_browser2);
+
+  EXPECT_EQ(0U, GlobalBrowserCollection::GetInstance()->GetSize());
+  destroyed1.Wait();
+  destroyed2.Wait();
 }
 
 class BrowserShortcutShelfItemControllerGuestTest

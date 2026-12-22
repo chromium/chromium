@@ -221,9 +221,16 @@ class BrowserController {
   // IsOffTheRecord().
   virtual BrowserDelegate* GetLastUsedVisibleOnTheRecordBrowser() = 0;
 
-  // Iterates over (the delegates for) the currently existing browsers in the
-  // given order, invoking the callback for each. The callback can terminate the
-  // iteration early by returning kBreakIteration.
+  // Iterates over (the delegates for) the browsers existing when this call
+  // begins in the given order, invoking the callback for each. The callback
+  // may close browsers during iteration; browsers closed before they are
+  // visited are skipped, and browsers created during iteration are not visited.
+  // Because a `BrowserDelegate` is destroyed synchronously once all
+  // `Observer::OnBrowserClosed` notifications for it finish, callers must not
+  // use the passed-in delegate after closing it or collect raw
+  // `BrowserDelegate*` pointers across operations that may close browsers.
+  // The callback can terminate the iteration early by returning
+  // kBreakIteration.
   virtual void ForEachBrowser(
       BrowserOrder order,
       base::FunctionRef<IterationDirective(BrowserDelegate&)> callback) = 0;
