@@ -2259,9 +2259,17 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       assertEquals('auto', getComputedStyle(header.$.title).cursor);
       assertEquals('auto', getComputedStyle(titleIcon).cursor);
       assertEquals('auto', getComputedStyle(headerActions).cursor);
+      const getDragGripOpacity = (card: HTMLElement) => {
+        return getComputedStyle(card)
+            .getPropertyValue('--ntp-widget-drag-grip-opacity')
+            .trim();
+      };
+
       assertEquals('auto', getComputedStyle(updatedSpan).cursor);
       assertEquals('pointer', getComputedStyle(header.$.menuButton).cursor);
       assertEquals('pointer', getComputedStyle(slottedButton).cursor);
+      assertEquals('0.4', getDragGripOpacity(cardA));
+      assertEquals('0.4', getDragGripOpacity(cardB));
 
       // While dragging cardA: grabbing across both cards and their content.
       const {x, y} = await liftCardOver(grid, 'a', 'b');
@@ -2273,12 +2281,16 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       assertEquals('grabbing', getComputedStyle(cardB).cursor);
       assertEquals('grabbing', getComputedStyle(cardB.$.moduleElement).cursor);
       assertEquals('grabbing', getComputedStyle(cardBText).cursor);
+      assertEquals('', getDragGripOpacity(cardA));
+      assertEquals('', getDragGripOpacity(cardB));
 
       await finishPointerDrag(grid, x, y, 'pointercancel');
       assertEquals('grab', getComputedStyle(cardA.$.moduleElement).cursor);
       assertEquals('grab', getComputedStyle(titleContainer).cursor);
       assertEquals('auto', getComputedStyle(textEl).cursor);
       assertEquals('auto', getComputedStyle(header.$.title).cursor);
+      assertEquals('0.4', getDragGripOpacity(cardA));
+      assertEquals('0.4', getDragGripOpacity(cardB));
 
       // While resizing cardA: resize cursor applies across both cards (cardB
       // inherits document.body's cursor set by WidgetResizeController).
@@ -2293,6 +2305,8 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       assertEquals(
           'nwse-resize', getComputedStyle(cardB.$.moduleElement).cursor);
       assertEquals('nwse-resize', getComputedStyle(cardBText).cursor);
+      assertEquals('', getDragGripOpacity(cardA));
+      assertEquals('', getDragGripOpacity(cardB));
 
       handle.dispatchEvent(new PointerEvent('pointerup', {
         button: 0,
@@ -2306,6 +2320,8 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       assertFalse(cardA.hasAttribute('resizing'));
       assertEquals('grab', getComputedStyle(cardA.$.moduleElement).cursor);
       assertEquals('grab', getComputedStyle(cardB.$.moduleElement).cursor);
+      assertEquals('0.4', getDragGripOpacity(cardA));
+      assertEquals('0.4', getDragGripOpacity(cardB));
 
       // With only 1 visible card (even with trailing slotted element): auto.
       grid.disabledModules = {all: false, ids: ['b']};
@@ -2314,6 +2330,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       assertEquals('auto', getComputedStyle(cardA).cursor);
       assertEquals('auto', getComputedStyle(cardA.$.moduleElement).cursor);
       assertEquals('auto', getComputedStyle(titleContainer).cursor);
+      assertEquals('', getDragGripOpacity(cardA));
     } finally {
       loadTimeData.overrideValues(
           {widgetPlatformEnabled: prevWidgetPlatformEnabled});
@@ -2366,4 +2383,25 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
               {widgetPlatformEnabled: prevWidgetPlatformEnabled});
         }
       });
+
+  test('applies elevated drag box-shadow only while lifted', async () => {
+    const grid = await createGrid(['a', 'b'], 1280);
+    const cardA = getCard(grid, 'a');
+    cardA.style.transition = 'none';
+    try {
+      assertEquals('none', getComputedStyle(cardA).boxShadow);
+
+      cardA.setAttribute('drag-floating', '');
+      assertEquals('none', getComputedStyle(cardA).boxShadow);
+
+      cardA.setAttribute('lifted', '');
+      assertNotEquals('none', getComputedStyle(cardA).boxShadow);
+
+      cardA.removeAttribute('lifted');
+      cardA.setAttribute('dropping', '');
+      assertEquals('none', getComputedStyle(cardA).boxShadow);
+    } finally {
+      cardA.style.transition = '';
+    }
+  });
 });

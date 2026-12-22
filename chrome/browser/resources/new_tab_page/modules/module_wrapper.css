@@ -83,15 +83,11 @@
 }
 
 :host([widget-platform-enabled]:hover) #dragGrip {
-  opacity: 0.4;
+  opacity: var(--ntp-widget-drag-grip-opacity, 0);
 }
 
 :host([widget-platform-enabled][drag-floating][lifted]) #dragGrip {
   opacity: 0.35;
-}
-
-:host([widget-platform-enabled][resizing]) #dragGrip {
-  opacity: 0;
 }
 
 #resizeBadge {

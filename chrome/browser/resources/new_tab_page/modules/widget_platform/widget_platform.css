@@ -41,21 +41,21 @@
 }
 
 /* Card sizing, spans and surface styles come from <ntp-module-wrapper>.
- * Show the grab cursor only on the wrapper frame and shared module header
- * when at least two cards are visible and no drag or resize is active. Leave
- * text selectable while idle (WidgetDragController disables body user-select
- * while a drag is active). */
+ * Show the grab cursor on the wrapper frame and shared module header, and
+ * enable the hover drag grip, only when at least two cards are visible and no
+ * drag or resize is active. Leave text selectable while idle
+ * (WidgetDragController disables body user-select while a drag is active). */
 #grid:not(:has(ntp-module-wrapper[drag-floating],
     ntp-module-wrapper[resizing]))
     ntp-module-wrapper.grid-item:not(:only-of-type) {
   --ntp-widget-content-cursor: auto;
   --ntp-widget-drag-cursor: grab;
+  --ntp-widget-drag-grip-opacity: 0.4;
   cursor: grab;
 }
 
 /* The live card floats under the cursor while it is being dragged. */
 .grid-item[drag-floating] {
-  box-shadow: var(--cr-elevation-1);
   cursor: grabbing;
   margin: 0;
   pointer-events: none;
@@ -71,7 +71,7 @@
 }
 
 .grid-item[drag-floating][dropping] {
-  box-shadow: var(--cr-elevation-1);
+  box-shadow: none;
   scale: 1;
   transition: transform 170ms cubic-bezier(0.2, 0, 0, 1), scale 170ms ease,
       box-shadow 170ms ease;
