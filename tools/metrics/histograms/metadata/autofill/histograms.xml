@@ -11998,8 +11998,8 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <histogram
     name="Autofill.YourSavedInfoSettingsPage.SuggestionsFromGeminiAction"
-    enum="SuggestionsFromGeminiAction" expires_after="2026-12-21">
-  <owner>hkamila@google.com</owner>
+    enum="SuggestionsFromGeminiAction" expires_after="2027-06-21">
+  <owner>aisulu@google.com</owner>
   <owner>chrome-browser-privacy-team@google.com</owner>
   <summary>
     Records actions performed on the 'Suggestions from Gemini' subpage inside
@@ -12010,8 +12010,8 @@ Called by update_autofill_enums.py. This is a manual comment.-->
 
 <histogram
     name="Autofill.YourSavedInfoSettingsPage.SuggestionsFromGeminiLinkClick"
-    enum="SuggestionsFromGeminiEntryPoint" expires_after="2026-12-21">
-  <owner>hkamila@google.com</owner>
+    enum="SuggestionsFromGeminiEntryPoint" expires_after="2027-06-21">
+  <owner>aisulu@google.com</owner>
   <owner>chrome-browser-privacy-team@google.com</owner>
   <summary>
     Records clicks on the 'Suggestions from Gemini' subpage link row across
