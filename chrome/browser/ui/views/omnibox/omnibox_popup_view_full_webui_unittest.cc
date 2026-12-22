@@ -19,8 +19,13 @@
 #include "chrome/browser/ui/omnibox/test_omnibox_view.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_content_delegate.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_host.h"
+#include "chrome/browser/ui/webui/omnibox_popup/mojom/omnibox_popup.mojom.h"
+#include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
 #include "chrome/test/base/chrome_render_view_host_test_harness.h"
 #include "components/omnibox/browser/test_omnibox_client.h"
+#include "mojo/public/cpp/bindings/pending_receiver.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "mojo/public/cpp/bindings/receiver.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/views/test/views_test_base.h"
@@ -418,7 +423,7 @@ TEST_F(OmniboxPopupViewFullWebUITest,
 }
 #endif  // BUILDFLAG(IS_LINUX)
 
-// Uses a test WebContents for `OnTabChanged()`.
+// Uses a test WebContents for `OnTabChanged()` and `OmniboxPopupHandler`.
 class OmniboxPopupViewFullWebUITabTest
     : public ChromeRenderViewHostTestHarness {
  public:
@@ -430,13 +435,89 @@ class OmniboxPopupViewFullWebUITabTest
 
   void TearDown() override {
     popup_view_.reset();
+    handler_.reset();
     controller_.reset();
     ChromeRenderViewHostTestHarness::TearDown();
   }
 
  protected:
+  class FakeOmniboxPopupPage : public omnibox_popup::mojom::Page {
+   public:
+    mojo::PendingRemote<omnibox_popup::mojom::Page> BindAndGetRemote() {
+      return receiver_.BindNewPipeAndPassRemote();
+    }
+    void FlushForTesting() { receiver_.FlushForTesting(); }
+
+    // omnibox_popup::mojom::Page:
+    void OnShow() override {}
+    void OnContextMenuClosed() override {}
+    void SetInputState(
+        omnibox_popup::mojom::OmniboxInputStatePtr state) override {
+      input_states_.push_back(std::move(state));
+    }
+    void SetPrefersUrlInput(bool prefers_url_input) override {}
+    void SetFocus(bool is_focused,
+                  bool query_zps,
+                  bool select_all,
+                  bool show_full_url) override {
+      ++set_focus_count_;
+    }
+    void ClearAutocompleteMatches() override {}
+    void ClearPopup(ClearPopupCallback callback) override {
+      std::move(callback).Run();
+    }
+    void SetDefaultSearchProvider(
+        const std::string& default_icon_path,
+        omnibox_popup::mojom::PlaceholderType placeholder_type,
+        const std::string& search_engine_name) override {}
+    void FocusSearchWithDefaultSearchEngineKeywordMode() override {}
+
+    const std::vector<omnibox_popup::mojom::OmniboxInputStatePtr>&
+    input_states() const {
+      return input_states_;
+    }
+    int set_focus_count() const { return set_focus_count_; }
+
+   private:
+    mojo::Receiver<omnibox_popup::mojom::Page> receiver_{this};
+    std::vector<omnibox_popup::mojom::OmniboxInputStatePtr> input_states_;
+    int set_focus_count_ = 0;
+  };
+
+  class TestHandlerPopupViewFullWebUI : public OmniboxPopupViewFullWebUI {
+   public:
+    using OmniboxPopupViewFullWebUI::OmniboxPopupViewFullWebUI;
+
+    void set_handler(OmniboxPopupHandler* handler) { handler_ = handler; }
+
+   protected:
+    OmniboxPopupHandler* GetPopupHandler() override { return handler_; }
+
+   private:
+    raw_ptr<OmniboxPopupHandler> handler_ = nullptr;
+  };
+
+  TestHandlerPopupViewFullWebUI* CreatePopupViewWithControllableHandler() {
+    auto popup_view = std::make_unique<TestHandlerPopupViewFullWebUI>(
+        /*omnibox_view=*/nullptr, controller_.get(), /*location_bar=*/nullptr,
+        std::make_unique<RecordingPopupHost>(&calls_));
+    auto* raw_view = popup_view.get();
+    popup_view_ = std::move(popup_view);
+    return raw_view;
+  }
+
+  OmniboxPopupHandler* ConnectHandler(TestHandlerPopupViewFullWebUI* view) {
+    handler_ = std::make_unique<OmniboxPopupHandler>(
+        mojo::PendingReceiver<omnibox_popup::mojom::PageHandler>(),
+        page_.BindAndGetRemote(), web_contents(), controller_.get());
+    view->set_handler(handler_.get());
+    return handler_.get();
+  }
+
   std::unique_ptr<OmniboxController> controller_;
   std::vector<std::string> calls_;
+  FakeOmniboxPopupPage page_;
+  std::unique_ptr<OmniboxPopupHandler> handler_;
   std::unique_ptr<OmniboxPopupViewFullWebUI> popup_view_;
 };
 
@@ -523,6 +604,145 @@ TEST_F(OmniboxPopupViewFullWebUITabTest,
   EXPECT_EQ(controller_->popup_state_manager()->popup_state(),
             OmniboxPopupState::kNone);
   EXPECT_THAT(calls_, ElementsAre("Hide"));
+}
+
+// If `OnFocus(/*query_zps=*/true)` runs before the WebUI popup handler
+// connects, the zero-prefix query request must still be sent once the handler
+// connects (and a subsequent `RequestInputState()` must not send a redundant
+// `kDefault` state that clears matches).
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnFocusBeforeHandlerReadyQueriesZpsWhenHandlerConnects) {
+  auto* view = CreatePopupViewWithControllableHandler();
+
+  view->OnFocus(/*query_zps=*/true, /*select_all=*/false,
+                /*show_full_url=*/false);
+
+  OmniboxPopupHandler* handler = ConnectHandler(view);
+  view->OnPopupHandlerReady();
+  handler->RequestInputState();
+  page_.FlushForTesting();
+
+  ASSERT_EQ(page_.input_states().size(), 1u);
+  EXPECT_TRUE(page_.input_states()[0]->is_focused);
+  EXPECT_EQ(page_.input_states()[0]->matches_update,
+            omnibox_popup::mojom::MatchesUpdate::kQueryZps);
+}
+
+// A passive refocus (e.g. window reactivation) arriving before the handler
+// connects must not drop a pending zero-prefix query or unelide request.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnFocusBeforeHandlerReadyPreservesQueryZpsAcrossPassiveRefocus) {
+  auto* client = static_cast<TestOmniboxClient*>(controller_->client());
+  client->location_bar_model()->set_formatted_full_url(
+      u"https://example.com/path");
+  auto* view = CreatePopupViewWithControllableHandler();
+
+  view->OnFocus(/*query_zps=*/true, /*select_all=*/false,
+                /*show_full_url=*/true);
+  view->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                /*show_full_url=*/false);
+
+  ConnectHandler(view);
+  view->OnPopupHandlerReady();
+  page_.FlushForTesting();
+
+  ASSERT_EQ(page_.input_states().size(), 1u);
+  EXPECT_EQ(page_.input_states()[0]->matches_update,
+            omnibox_popup::mojom::MatchesUpdate::kQueryZps);
+  EXPECT_TRUE(page_.input_states()[0]->show_full_url);
+}
+
+// A user-initiated `OnFocus(/*query_zps=*/true)` while the popup state is
+// already `kFull` (e.g. opened passively before the handler connected) must
+// still deliver `kQueryZps` once the handler connects.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnFocusQueryZpsWhileAlreadyOpenBeforeHandlerReadyQueriesZps) {
+  auto* view = CreatePopupViewWithControllableHandler();
+
+  view->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                /*show_full_url=*/false);
+  view->OnFocus(/*query_zps=*/true, /*select_all=*/false,
+                /*show_full_url=*/false);
+
+  ConnectHandler(view);
+  view->OnPopupHandlerReady();
+  page_.FlushForTesting();
+
+  ASSERT_EQ(page_.input_states().size(), 1u);
+  EXPECT_EQ(page_.input_states()[0]->matches_update,
+            omnibox_popup::mojom::MatchesUpdate::kQueryZps);
+}
+
+// If a passive `OnFocus()` opened the popup before the handler connected and a
+// user-initiated `OnFocus(/*query_zps=*/true)` arrives after the handler binds
+// but before `RequestInputState()`, `OnFocus()` must sync full input state
+// rather than calling `SetFocus()`, so the subsequent `RequestInputState()`
+// does not send a `kDefault` state that clears matches.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnFocusQueryZpsAfterHandlerConnectsBeforeRequestInputStateSyncsState) {
+  auto* view = CreatePopupViewWithControllableHandler();
+
+  view->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                /*show_full_url=*/false);
+
+  OmniboxPopupHandler* handler = ConnectHandler(view);
+  view->OnPopupHandlerReady();
+  view->OnFocus(/*query_zps=*/true, /*select_all=*/false,
+                /*show_full_url=*/false);
+  handler->RequestInputState();
+  page_.FlushForTesting();
+
+  EXPECT_EQ(page_.set_focus_count(), 0);
+  ASSERT_EQ(page_.input_states().size(), 1u);
+  EXPECT_TRUE(page_.input_states()[0]->is_focused);
+  EXPECT_EQ(page_.input_states()[0]->matches_update,
+            omnibox_popup::mojom::MatchesUpdate::kQueryZps);
+}
+
+// Blurring before the handler connects discards any pending zero-prefix query.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnBlurBeforeHandlerReadyClearsPendingQueryZps) {
+  auto* view = CreatePopupViewWithControllableHandler();
+
+  view->OnFocus(/*query_zps=*/true, /*select_all=*/false,
+                /*show_full_url=*/false);
+  view->OnBlur();
+  controller_->edit_model()->OnKillFocus();
+  view->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                /*show_full_url=*/false);
+
+  OmniboxPopupHandler* handler = ConnectHandler(view);
+  view->OnPopupHandlerReady();
+  handler->RequestInputState();
+  page_.FlushForTesting();
+
+  ASSERT_EQ(page_.input_states().size(), 1u);
+  EXPECT_TRUE(page_.input_states()[0]->is_focused);
+  EXPECT_EQ(page_.input_states()[0]->matches_update,
+            omnibox_popup::mojom::MatchesUpdate::kDefault);
+}
+
+// Switching tabs before the handler connects discards any pending zero-prefix
+// query from the previous tab.
+TEST_F(OmniboxPopupViewFullWebUITabTest,
+       OnTabChangedBeforeHandlerReadyClearsPendingQueryZps) {
+  auto* view = CreatePopupViewWithControllableHandler();
+
+  view->OnFocus(/*query_zps=*/true, /*select_all=*/false,
+                /*show_full_url=*/false);
+  view->OnTabChanged(web_contents());
+  view->OnFocus(/*query_zps=*/false, /*select_all=*/false,
+                /*show_full_url=*/false);
+
+  OmniboxPopupHandler* handler = ConnectHandler(view);
+  view->OnPopupHandlerReady();
+  handler->RequestInputState();
+  page_.FlushForTesting();
+
+  ASSERT_EQ(page_.input_states().size(), 1u);
+  EXPECT_TRUE(page_.input_states()[0]->is_focused);
+  EXPECT_EQ(page_.input_states()[0]->matches_update,
+            omnibox_popup::mojom::MatchesUpdate::kDefault);
 }
 
 }  // namespace

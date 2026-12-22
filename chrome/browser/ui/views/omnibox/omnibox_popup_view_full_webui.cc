@@ -204,7 +204,24 @@ void OmniboxPopupViewFullWebUI::SyncNativeStateToWebUIImpl(
   edit_model->ResetDisplayTexts();
   auto* popup_handler = GetPopupHandler();
   if (!popup_handler) {
+    if (matches_update == omnibox_popup::mojom::MatchesUpdate::kQueryZps) {
+      pending_query_zps_ = true;
+    }
+    if (show_full_url) {
+      pending_show_full_url_ = true;
+    }
     return;
+  }
+
+  const bool pending_query_zps = std::exchange(pending_query_zps_, false);
+  const bool pending_show_full_url =
+      std::exchange(pending_show_full_url_, false);
+  if (pending_query_zps && edit_model->has_focus() &&
+      !edit_model->user_input_in_progress()) {
+    matches_update = omnibox_popup::mojom::MatchesUpdate::kQueryZps;
+  }
+  if (pending_show_full_url && edit_model->has_focus()) {
+    show_full_url = true;
   }
 
   bool user_input_in_progress = edit_model->user_input_in_progress();
@@ -386,6 +403,8 @@ void OmniboxPopupViewFullWebUI::OnTabChanged(content::WebContents* contents) {
   last_sent_text_.reset();
   last_sent_focus_.reset();
   last_consumed_native_selection_.reset();
+  pending_query_zps_ = false;
+  pending_show_full_url_ = false;
   controller()->edit_model()->ResetDisplayTexts();
 
   // Cancel in-flight queries from the previous tab immediately rather than
@@ -640,7 +659,7 @@ void OmniboxPopupViewFullWebUI::OnFocus(bool query_zps,
   // keyboard events route to the WebUI input field.
   popup_host()->RequestFocus();
 
-  if (changed || restore_saved_selection) {
+  if (changed || restore_saved_selection || !last_sent_text_) {
     SyncNativeStateToWebUIImpl(
         query_zps ? omnibox_popup::mojom::MatchesUpdate::kQueryZps
                   : omnibox_popup::mojom::MatchesUpdate::kDefault,
@@ -650,6 +669,9 @@ void OmniboxPopupViewFullWebUI::OnFocus(bool query_zps,
     // `SetFocus(true, query_zps, select_all, show_full_url)` via IPC to ensure
     // WebUI DOM input element focus and suggestions are restored.
     popup_handler->SetFocus(true, query_zps, select_all, show_full_url);
+  } else {
+    pending_query_zps_ |= query_zps;
+    pending_show_full_url_ |= show_full_url;
   }
 }
 
@@ -676,6 +698,8 @@ void OmniboxPopupViewFullWebUI::OnBlur() {
     saved_show_full_url_for_focus_change_ = popup_handler->show_full_url();
   }
   focused_ = false;
+  pending_query_zps_ = false;
+  pending_show_full_url_ = false;
   if (popup_handler) {
     popup_handler->SetFocus(false);
     last_sent_focus_ = false;
@@ -738,6 +762,16 @@ bool OmniboxPopupViewFullWebUI::RequestWebUIContextMenu(
 void OmniboxPopupViewFullWebUI::OnPopupHandlerReady() {
   if (on_ready_callback_) {
     on_ready_callback_.Run();
+  }
+  // If `OnFocus()` requested zero-prefix suggestions or an unelided URL before
+  // the handler connected (and `on_ready_callback_` did not already sync
+  // state), flush them now rather than waiting for `RequestInputState()`, which
+  // does not carry those flags and does not run again when adopting an
+  // already-loaded `WebContents` from another window (via
+  // `OmniboxPopupWebUIPool`).
+  if (pending_query_zps_ || pending_show_full_url_) {
+    SyncNativeStateToWebUIImpl(omnibox_popup::mojom::MatchesUpdate::kDefault,
+                               /*show_full_url=*/false);
   }
 }
 
