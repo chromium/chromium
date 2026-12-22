@@ -12,71 +12,9 @@
  * #css_wrapper_metadata_end */
 
 :host {
-  --controlled-by-active-color: #333;
-  --controlled-by-active-link-color: var(--google-blue-600);
-  --controlled-by-inactive-color: #5a5a5a;
   display: flex;
   flex-direction: column;
   outline: none;
-}
-
-:host-context([webui-refresh-2026]) {
-  --controlled-by-active-color: var(--cr-primary-text-color);
-  --controlled-by-active-link-color: var(--cr-link-color);
-  --controlled-by-inactive-color: var(--cr-secondary-text-color);
-
-  #date {
-    color: var(--cr-primary-text-color);
-  }
-
-  #action-icon-buttons {
-    --iron-icon-fill-color: var(--cr-secondary-text-color);
-  }
-
-  #content.is-active {
-    background-color: var(--color-download-manager-item-background);
-  }
-
-  #fileLink {
-    color: var(--cr-link-color);
-  }
-
-  #content:not(.is-active) {
-    background-color: var(--color-download-manager-item-background-inactive);
-    border: none;
-    color: var(--color-download-manager-item-inactive);
-  }
-
-  #details {
-    border: none;
-  }
-
-  #tag {
-    color: var(--cr-secondary-text-color);
-  }
-
-  .description,
-  .is-active .description[icon-color=''] {
-    color: var(--cr-primary-text-color);
-  }
-
-  #file-icon-wrapper cr-icon[icon-color='red'],
-  .description[description-color='red'] {
-    color: var(--color-download-manager-item-error);
-  }
-
-  #progress {
-    --cr-progress-active-color: var(--color-download-manager-progress);
-    --cr-progress-container-color: var(--md-background-color);
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  :host {
-    --controlled-by-active-color: inherit;
-    --controlled-by-active-link-color: var(--cr-link-color);
-    --controlled-by-inactive-color: inherit;
-  }
 }
 
 cr-button {
@@ -86,6 +24,7 @@ cr-button {
 }
 
 #date {
+  color: var(--cr-primary-text-color);
   font-size: 0.875rem;
   font-weight: 400;
   letter-spacing: .25px;
@@ -113,23 +52,12 @@ cr-button {
 }
 
 #content.is-active {
-  background-color: var(--cr-card-background-color);
+  background-color: var(--color-download-manager-item-background);
   box-shadow: var(--cr-card-shadow);
 }
 
-@media (prefers-color-scheme: light) {
-  #content:not(.is-active) {
-    /* GM3 color for "filled cards" */
-    background-color: rgb(221, 227, 234);
-  }
-}
-
-@media (prefers-color-scheme: dark) {
-  #content:not(.is-active) {
-    /* GM3 color for "filled cards" */
-    background-color: rgb(51, 53, 55);
-    border-color: var(--google-grey-800);
-  }
+#content:not(.is-active) {
+  background-color: var(--color-download-manager-item-background-inactive);
 }
 
 #details {
@@ -141,12 +69,6 @@ cr-button {
   padding-inline-end: 16px;
   padding-inline-start: var(--downloads-card-margin);
   padding-top: 18px;
-}
-
-@media (prefers-color-scheme: dark) {
-  #details {
-    border-color: rgba(var(--google-grey-800-rgb), .8);
-  }
 }
 
 #content:not(.is-active) #name {
@@ -195,13 +117,7 @@ cr-button {
 }
 
 #file-icon-wrapper cr-icon[icon-color='red'] {
-  color: var(--google-red-700);
-}
-
-@media (prefers-color-scheme: dark) {
-  #file-icon-wrapper cr-icon[icon-color='red'] {
-    color: var(--google-red-300);
-  }
+  color: var(--color-download-manager-item-error);
 }
 
 #file-icon-wrapper cr-icon[icon-color='grey'] {
@@ -214,24 +130,12 @@ cr-button {
   }
 }
 
+.description {
+  color: var(--cr-primary-text-color);
+}
+
 .description[description-color='red'] {
-  color: var(--google-red-700);
-}
-
-@media (prefers-color-scheme: dark) {
-  .description[description-color='red'] {
-    color: var(--google-red-300);
-  }
-}
-
-.description[description-color='grey'] {
-  color: var(--google-grey-700);
-}
-
-@media (prefers-color-scheme: dark) {
-  .description[description-color='grey'] {
-    color: var(--google-grey-500);
-  }
+  color: var(--color-download-manager-item-error);
 }
 
 #title-area {
@@ -251,17 +155,13 @@ cr-button {
 }
 
 @media (prefers-color-scheme: light) {
-  .is-active :-webkit-any(#fileLink) {
-    color: var(--google-blue-600);
-  }
-
   .is-active #name {
     color: var(--cr-primary-text-color);
   }
 }
 
 #tag {
-  color: #5a5a5a;
+  color: var(--cr-secondary-text-color);
   font-weight: 500;
   margin-inline-start: 12px;
 }
@@ -288,37 +188,24 @@ cr-button {
   margin-top: 16px;
 }
 
-@media (prefers-color-scheme: light) {
-  .is-active .description[description-color=''] {
-    color: #616161;
-  }
-}
-
 #progress {
   /* TODO(dbeam): border-radius on container and progress bar. */
-  --cr-progress-active-color: var(--google-blue-600);
-  --cr-progress-container-color: rgb(223, 222, 223);
+  --cr-progress-active-color: var(--color-download-manager-progress);
+  --cr-progress-container-color: var(--md-background-color);
   width: auto;
-}
-
-@media (prefers-color-scheme: dark) {
-  #progress {
-    --cr-progress-active-color: var(--google-blue-300);
-    --cr-progress-container-color: var(--google-grey-800);
-  }
 }
 
 #controlledBy,
 #controlledBy a {
-  color: var(--controlled-by-inactive-color);
+  color: var(--cr-secondary-text-color);
 }
 
 .is-active #controlledBy {
-  color: var(--controlled-by-active-color);
+  color: var(--cr-primary-text-color);
 }
 
 .is-active #controlledBy a {
-  color: var(--controlled-by-active-link-color);
+  color: var(--cr-link-color);
 }
 
 .more-options {

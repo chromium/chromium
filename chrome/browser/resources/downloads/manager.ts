@@ -19,7 +19,7 @@ import {browserProxyFactory} from 'chrome/browser/ui/webui/downloads/downloads.m
 import type {BrowserProxy} from 'chrome/browser/ui/webui/downloads/downloads.mojom-webui.js';
 import {CrLitElement} from 'third_party/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from 'third_party/lit/v3_0/lit.rollup.js';
-import {ColorChangeUpdater, COLORS_CSS_SELECTOR} from 'ui/webui/resources/cr_components/color_change_listener/colors_css_updater.js';
+import {ColorChangeUpdater} from 'ui/webui/resources/cr_components/color_change_listener/colors_css_updater.js';
 import {getInstance as getAnnouncerInstance} from 'ui/webui/resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import type {CrInfiniteListElement} from 'ui/webui/resources/cr_elements/cr_infinite_list/cr_infinite_list.js';
 import {getToastManager} from 'ui/webui/resources/cr_elements/cr_toast/cr_toast_manager.js';
@@ -128,12 +128,7 @@ export class DownloadsManagerElement extends DownloadsManagerElementBase {
     this.toggleAttribute('loading', true);
     document.documentElement.classList.remove('loading');
 
-    const enableWebuiRefresh2026 =
-        loadTimeData.getString('webuiRefresh2026') !== '';
-    if (enableWebuiRefresh2026) {
-      this.addThemedColors_();
-      ColorChangeUpdater.forDocument().start();
-    }
+    ColorChangeUpdater.forDocument().start();
 
     this.listenerIds_ = [
       this.browserProxy_.callbackRouter.clearAll.addListener(
@@ -464,14 +459,6 @@ export class DownloadsManagerElement extends DownloadsManagerElementBase {
   // Override FindShortcutMixin methods.
   override searchInputHasFocus() {
     return this.$.toolbar.isSearchFocused();
-  }
-
-  private addThemedColors_() {
-    assert(document.body.querySelector(COLORS_CSS_SELECTOR) === null);
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = 'chrome://theme/colors.css?sets=ui,chrome';
-    document.body.appendChild(link);
   }
 }
 

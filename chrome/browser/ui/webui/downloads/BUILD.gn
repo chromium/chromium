@@ -60,7 +60,6 @@ source_set("downloads") {
     "//chrome/browser/resources/downloads:resources",
     "//chrome/browser/safe_browsing",
     "//chrome/browser/safe_browsing:advanced_protection",
-    "//chrome/browser/ui:ui_features",
     "//chrome/browser/ui/webui",
     "//chrome/browser/ui/webui:managed_ui_handler",
     "//chrome/browser/ui/webui:metrics_handler",

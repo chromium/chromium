@@ -58,15 +58,9 @@ cr-toast-manager {
   display: none;
 }
 
-:host-context([webui-refresh-2026]) {
-  #no-downloads {
-    color: var(--cr-secondary-text-color);
-  }
-}
-
 #no-downloads {
   align-items: center;
-  color: #6e6e6e;
+  color: var(--cr-secondary-text-color);
   display: flex;
   font-size: 123.1%;
   font-weight: 500;
@@ -74,12 +68,6 @@ cr-toast-manager {
   /* To avoid overlapping with the header, we need this min-height
    * until bug 596743 is fixed. */
   min-height: min-content;
-}
-
-@media (prefers-color-scheme: dark) {
-  #no-downloads {
-    color: var(--cr-secondary-text-color);
-  }
 }
 
 #no-downloads .illustration {
