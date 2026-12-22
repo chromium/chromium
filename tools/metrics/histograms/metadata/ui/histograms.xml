@@ -2050,6 +2050,7 @@ features through Chrome Labs. -->
     <variant name=".OpenOtherDeviceTab"/>
     <variant name=".OpenRecentTab"/>
     <variant name=".OtherDeviceTabsManageVisibility"/>
+    <variant name=".OtherDeviceTabsSignInOnPhone"/>
     <variant name=".OtherDeviceTabsSyncHistory"/>
     <variant name=".PasswordManager"/>
     <variant name=".Paste"/>

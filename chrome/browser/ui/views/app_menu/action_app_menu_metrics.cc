@@ -269,6 +269,10 @@ void ActionAppMenuMetrics::LogMenuActionWithId(actions::ActionId action_id) {
       RecordAction(MENU_ACTION_OTHER_DEVICE_TABS_MANAGE_VISIBILITY,
                    "OtherDeviceTabsManageVisibility");
       break;
+    case kActionOtherDeviceTabsSignInOnPhone:
+      RecordAction(MENU_ACTION_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE,
+                   "OtherDeviceTabsSignInOnPhone");
+      break;
     case kActionRecentTabsSeeDeviceTabs:
       RecordAction(MENU_ACTION_RECENT_TABS_SEE_DEVICE_TABS, "SeeDeviceTabs");
       break;

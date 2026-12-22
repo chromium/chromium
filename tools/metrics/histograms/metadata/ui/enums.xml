@@ -1482,6 +1482,7 @@ chromium-metrics-reviews@google.com.
   <int value="130" label="Show passkey unlock"/>
   <int value="131" label="Other device tabs sync history"/>
   <int value="132" label="Other device tabs manage visibility"/>
+  <int value="133" label="Other device tabs sign in on phone"/>
 </enum>
 
 <!-- LINT.ThenChange(/chrome/browser/ui/toolbar/app_menu_model.h:AppMenuAction) -->

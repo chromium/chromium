@@ -68,6 +68,10 @@ std::vector<const syncer::DeviceInfo*> GetHistorySyncOffDevices(
     Profile* profile,
     base::span<const sync_sessions::SyncedSession* const> sessions);
 
+// Opens the sign-in-on-phone QR code bubble from the "Other device tabs" menu.
+// `browser` must be non-null.
+void OpenSignInOnPhoneFromOtherDeviceTabsMenu(BrowserWindowInterface* browser);
+
 // Returns the menu icon representing a device of `form_factor`.
 ui::ImageModel GetDeviceFormFactorIcon(
     syncer::DeviceInfo::FormFactor form_factor);

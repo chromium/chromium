@@ -38,6 +38,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_types.h"
 #include "components/signin/public/base/consent_level.h"
+#include "components/signin/public/base/signin_buildflags.h"
 #include "components/signin/public/base/signin_metrics.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
@@ -65,6 +66,13 @@
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/menus/simple_menu_model.h"
 #include "url/gurl.h"
+
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
+#else
+#include "base/notreached.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 namespace remote_tabs_menu_util {
 
@@ -281,6 +289,16 @@ std::vector<const syncer::DeviceInfo*> GetHistorySyncOffDevices(
     devices.push_back(device);
   }
   return devices;
+}
+
+void OpenSignInOnPhoneFromOtherDeviceTabsMenu(BrowserWindowInterface* browser) {
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+  OpenSigninToPhoneQrCodeBubble(
+      browser, CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu,
+      base::DoNothing());
+#else
+  NOTREACHED();
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 }
 
 ui::ImageModel GetDeviceFormFactorIcon(

@@ -107,6 +107,13 @@ void OtherDeviceTabsSubMenuModel::Build() {
               base::BindRepeating(
                   &OtherDeviceTabsSubMenuModel::ManageDeviceTabVisibility,
                   base::Unretained(this)));
+        } else if (item.action_id() == kActionOtherDeviceTabsSignInOnPhone) {
+          AddItemWithIcon(IDC_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE, item.title(),
+                          item.icon());
+          SetExecuteCallbackAt(
+              GetItemCount() - 1,
+              base::BindRepeating(&OtherDeviceTabsSubMenuModel::SignInOnPhone,
+                                  base::Unretained(this)));
         } else {
           NOTREACHED();
         }
@@ -155,6 +162,11 @@ void OtherDeviceTabsSubMenuModel::SyncHistory(int event_flags) {
 void OtherDeviceTabsSubMenuModel::ManageDeviceTabVisibility(int event_flags) {
   log_menu_metrics_callback_.Run(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY);
   chrome::ShowSettingsSubPage(browser_, chrome::kDeviceTabVisibilitySubPage);
+}
+
+void OtherDeviceTabsSubMenuModel::SignInOnPhone(int event_flags) {
+  log_menu_metrics_callback_.Run(IDC_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE);
+  remote_tabs_menu_util::OpenSignInOnPhoneFromOtherDeviceTabsMenu(browser_);
 }
 
 void OtherDeviceTabsSubMenuModel::OpenTab(const std::string& session_tag,

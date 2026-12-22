@@ -58,6 +58,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/signin/public/base/consent_level.h"
 #include "components/signin/public/base/signin_buildflags.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/strings/grit/components_strings.h"
@@ -107,8 +108,13 @@
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "base/command_line.h"
 #include "chrome/browser/signin/account_consistency_mode_manager.h"
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
 #include "components/signin/public/identity_manager/identity_utils.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "base/test/run_until.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 using ::testing::ElementsAre;
 
@@ -452,10 +458,35 @@ class OtherDeviceTabsSubMenuModelTest : public InProcessBrowserTest {
     return testing::AssertionSuccess();
   }
 
+  void ExpectZeroOtherDevicesModel(const ui::MenuModel& model) {
+    std::vector<ModelData> expected_items;
+    std::vector<std::u16string> expected_labels;
+    if (switches::IsCrossDeviceSigninFromDesktopEnabled()) {
+      expected_items = {{ui::MenuModel::TYPE_TITLE, false},
+                        {ui::MenuModel::TYPE_COMMAND, true}};
+      expected_labels = {
+          l10n_util::GetStringUTF16(
+              IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE),
+          l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE)};
+    }
+    VerifyModel(model, expected_items);
+    EXPECT_THAT(LabelsInRange(model, 0, model.GetItemCount()),
+                testing::ElementsAreArray(expected_labels));
+  }
+
  protected:
-  explicit OtherDeviceTabsSubMenuModelTest(bool enable_feature) {
+  explicit OtherDeviceTabsSubMenuModelTest(
+      bool enable_feature,
+      bool enable_cross_device_signin = true) {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    feature_list_.InitWithFeatureStates(
+        {{syncer::kCrossDeviceTabsInAppMenu, enable_feature},
+         {switches::kCrossDeviceSigninFromDesktop,
+          enable_cross_device_signin}});
+#else
     feature_list_.InitWithFeatureState(syncer::kCrossDeviceTabsInAppMenu,
                                        enable_feature);
+#endif
   }
 
   sync_pb::SessionSpecifics BuildSessionHeaderSpecifics(
@@ -829,6 +860,56 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
 }
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+class OtherDeviceTabsSubMenuModelCrossDeviceSigninOffTest
+    : public OtherDeviceTabsSubMenuModelTest {
+ public:
+  OtherDeviceTabsSubMenuModelCrossDeviceSigninOffTest()
+      : OtherDeviceTabsSubMenuModelTest(
+            /*enable_feature=*/true,
+            /*enable_cross_device_signin=*/false) {}
+};
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelCrossDeviceSigninOffTest,
+                       EmptyWhenZeroOtherDevicesAndFlagOff) {
+  SetUpSignedInWithTabSync();
+  CompleteInitialSessionSync();
+  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+}
+
+IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
+                       ZeroOtherDevicesShowsSignInOnPhoneAndOpensQrBubble) {
+  SetUpSignedInWithTabSync();
+  CompleteInitialSessionSync();
+
+  std::unique_ptr<AppMenuModel> app_menu_model = CreateAppMenuModel(browser());
+  const std::optional<size_t> index = app_menu_model->GetIndexOfCommandId(
+      AppMenuModel::kOtherDeviceTabsMenuPlaceholder);
+  ASSERT_TRUE(index.has_value());
+  ui::MenuModel* submenu = app_menu_model->GetSubmenuModelAt(index.value());
+  ASSERT_NE(nullptr, submenu);
+
+  ASSERT_NO_FATAL_FAILURE(ExpectZeroOtherDevicesModel(*submenu));
+  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE, submenu->GetCommandIdAt(1));
+  EXPECT_FALSE(submenu->GetIconAt(1).IsEmpty());
+
+  base::HistogramTester histogram_tester;
+  submenu->ActivatedAt(1);
+
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction", MENU_ACTION_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE,
+      1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.OtherDeviceTabsSignInOnPhone", 1);
+  histogram_tester.ExpectBucketCount(
+      "Signin.CrossDeviceSigninPromo.OpenedQrCodeBubble",
+      CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu, 1);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return IsCrossDeviceSigninPromoBubbleOpen(browser()->GetProfile());
+  }));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
                        RemoteDeviceWithHistorySyncOff) {
   SetUpSignedInWithTabSync();
@@ -1052,7 +1133,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
           .Build());
 
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
-  EXPECT_EQ(0u, model->GetItemCount());
+  ExpectZeroOtherDevicesModel(*model);
 
   // A device within the 28-day window still shows the "History sync is off"
   // row.
@@ -1067,7 +1148,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
 
   // Devices are omitted while DeviceInfo sync is not syncing.
   device_info_tracker()->SetIsSyncingOverride(false);
-  EXPECT_EQ(0u, CreateModel()->GetItemCount());
+  ExpectZeroOtherDevicesModel(*CreateModel());
 }
 
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
@@ -1100,7 +1181,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   device_info_tracker()->Remove(off_device_ptr);
   device_info_tracker()->Add(std::move(on_device));
   EXPECT_GT(delegate.structure_changes(), changes_before_on);
-  EXPECT_EQ(0u, model->GetItemCount());
+  ExpectZeroOtherDevicesModel(*model);
 
   // Disabling SESSIONS brings it back.
   const int changes_before_off = delegate.structure_changes();
@@ -1123,7 +1204,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
                                              now - base::Days(29),
                                              /*has_sessions=*/false));
   EXPECT_GT(delegate.structure_changes(), changes_before_expire);
-  EXPECT_EQ(0u, model->GetItemCount());
+  ExpectZeroOtherDevicesModel(*model);
 }
 
 class OtherDeviceTabsSubMenuModelPolicyTest
@@ -1615,7 +1696,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   // fire OnIconChanged on the strict mock delegate.
   EXPECT_CALL(delegate, OnIconChanged(testing::_)).Times(0);
   DeleteDevice(0);
-  EXPECT_EQ(0u, model->GetItemCount());
+  ExpectZeroOtherDevicesModel(*model);
 
   // Flush the favicon DB thread via a FIFO sentinel request so the invalidated
   // callback reaches the UI thread before tearing down `delegate`.
@@ -1694,6 +1775,8 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
 
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
   TestMenuModelDelegate delegate(model.get());
+  // Before initial session sync completes, `OpenTabsUIDelegate` is unavailable
+  // and the menu is empty.
   EXPECT_EQ(0u, model->GetItemCount());
   EXPECT_EQ(0, delegate.structure_changes());
 
@@ -1749,7 +1832,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
   DeleteDevice(0);
 
   EXPECT_EQ(6, delegate.structure_changes());
-  EXPECT_EQ(0u, model->GetItemCount());
+  ExpectZeroOtherDevicesModel(*model);
 
   // Add a 0-tab device, open a tab on it, close its last tab, then delete it.
   RegisterEmptyDevice("empty_tag", "Empty Device", now);
@@ -1778,7 +1861,7 @@ IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelTest,
       ->GetOpenTabsUIDelegate()
       ->DeleteForeignSession("empty_tag");
   EXPECT_EQ(10, delegate.structure_changes());
-  EXPECT_EQ(0u, model->GetItemCount());
+  ExpectZeroOtherDevicesModel(*model);
 }
 
 // --- App menu integration --------------------------------------------------
@@ -2409,8 +2492,17 @@ IN_PROC_BROWSER_TEST_F(
   CompleteInitialSessionSync();
 
   std::unique_ptr<OtherDeviceTabsSubMenuModel> model = CreateModel();
-  VerifyModel(*model, {{ui::MenuModel::TYPE_COMMAND, true}});
-  EXPECT_EQ(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY, model->GetCommandIdAt(0));
+  if (switches::IsCrossDeviceSigninFromDesktopEnabled()) {
+    ASSERT_NO_FATAL_FAILURE(ExpectZeroOtherDevicesModel(*model));
+    EXPECT_EQ(IDC_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE, model->GetCommandIdAt(1));
+    EXPECT_FALSE(
+        model->GetIndexOfCommandId(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY)
+            .has_value());
+  } else {
+    VerifyModel(*model, {{ui::MenuModel::TYPE_COMMAND, true}});
+    EXPECT_EQ(IDC_OTHER_DEVICE_TABS_MANAGE_VISIBILITY,
+              model->GetCommandIdAt(0));
+  }
 }
 
 IN_PROC_BROWSER_TEST_F(OtherDeviceTabsSubMenuModelDeviceVisibilityFlagOffTest,

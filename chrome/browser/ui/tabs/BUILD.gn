@@ -830,6 +830,7 @@ if (!is_android) {
       "//components/security_interstitials/content:security_interstitial_page",
       "//components/sessions",
       "//components/sessions:session_id",
+      "//components/signin/public/base:signin_switches",
       "//components/site_engagement/content",
       "//components/strings",
       "//components/sync_sessions",
@@ -909,10 +910,7 @@ if (!is_android) {
     }
 
     if (enable_dice_support) {
-      deps += [
-        "//chrome/browser/contextual_tasks:ui",
-        "//components/signin/public/base:signin_switches",
-      ]
+      deps += [ "//chrome/browser/contextual_tasks:ui" ]
     }
 
     if (enable_captive_portal_detection) {
@@ -1080,6 +1078,7 @@ if (!is_android) {
       "//chrome/browser/policy:test_support",
       "//chrome/browser/profiles:profile",
       "//chrome/browser/profiles/keep_alive",
+      "//chrome/browser/signin",
       "//chrome/browser/signin:identity_test_support",
       "//chrome/browser/sync",
       "//chrome/browser/tab_group_sync:factories",

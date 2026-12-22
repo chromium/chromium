@@ -123,10 +123,12 @@ class RecentTabsBuilder {
   // sessions (`kHeader`, `kTab`, `kMoreTabs`) ordered by recency, followed by
   // `kHeader` rows for remote devices with history sync off ordered by recency
   // and an optional footer command (`kCommand`) to manage device tab visibility
-  // (with `kDivider` separators between sections), or a `kHeader` + `kCommand`
-  // prompt when local history or tab sync is disabled. Returns an empty vector
-  // if `profile` is ineligible, or when syncing with no foreign sessions,
-  // history-sync-off devices, or footer command.
+  // (with `kDivider` separators between sections). Returns early with a
+  // `kHeader` + `kCommand` prompt (omitting the footer) when local history or
+  // tab sync is disabled, or when no other devices are synced and the sign-in
+  // prompt is enabled. Returns an empty vector if `profile` is ineligible,
+  // session sync is unavailable, or when syncing with no foreign sessions,
+  // history-sync-off devices, sign-in prompt, or footer command.
   static std::vector<RecentTabItem> BuildOtherDeviceTabs(Profile* profile);
 };
 

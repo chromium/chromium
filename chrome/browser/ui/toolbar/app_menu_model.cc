@@ -1550,6 +1550,13 @@ void AppMenuModel::LogMenuMetrics(int command_id) {
       }
       LogMenuAction(MENU_ACTION_OTHER_DEVICE_TABS_MANAGE_VISIBILITY);
       break;
+    case IDC_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE:
+      if (!uma_action_recorded_) {
+        base::UmaHistogramMediumTimes(
+            "WrenchMenu.TimeToAction.OtherDeviceTabsSignInOnPhone", delta);
+      }
+      LogMenuAction(MENU_ACTION_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE);
+      break;
     case IDC_FIND:
       if (!uma_action_recorded_) {
         base::UmaHistogramMediumTimes("WrenchMenu.TimeToAction.Find", delta);

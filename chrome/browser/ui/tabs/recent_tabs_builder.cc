@@ -20,7 +20,6 @@
 #include "base/notreached.h"
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
-#include "build/build_config.h"
 #include "chrome/app/chrome_command_ids.h"
 #include "chrome/app/vector_icons/vector_icons.h"
 #include "chrome/browser/favicon/favicon_utils.h"
@@ -43,6 +42,7 @@
 #include "components/prefs/pref_service.h"
 #include "components/sessions/core/session_types.h"
 #include "components/sessions/core/tab_restore_service.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/strings/grit/components_strings.h"
@@ -704,6 +704,21 @@ std::vector<RecentTabItem> RecentTabsBuilder::BuildOtherDeviceTabs(
   }
 
   AppendHistorySyncOffDevices(profile, sessions, items);
+
+  if (items.empty() && switches::IsCrossDeviceSigninFromDesktopEnabled()) {
+    items.emplace_back(RecentTabItem::Type::kHeader,
+                       l10n_util::GetStringUTF16(
+                           IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE));
+    RecentTabItem sign_in_on_phone(
+        RecentTabItem::Type::kCommand,
+        l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE));
+    sign_in_on_phone.set_action_id(kActionOtherDeviceTabsSignInOnPhone);
+    sign_in_on_phone.set_icon(CreateFavicon(features::IsRoundedIconsEnabled()
+                                                ? kMobileIcon
+                                                : kHardwareSmartphoneOldIcon));
+    items.push_back(std::move(sign_in_on_phone));
+    return items;
+  }
 
   if (sync_sessions::SessionSyncPrefs::IsDeviceTabVisibilityEnabled()) {
     if (!items.empty()) {

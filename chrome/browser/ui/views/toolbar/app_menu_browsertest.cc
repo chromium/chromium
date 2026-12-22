@@ -1058,8 +1058,21 @@ IN_PROC_BROWSER_TEST_F(AppMenuOtherDeviceTabsBrowserTest,
   open_tabs->DeleteForeignSession(
       "session_tag" + base::NumberToString(helper.GetSessionID(0).id()));
   EXPECT_FALSE(app_menu->HasCommandIdForTesting(d0_flyout_tab_command));
-  EXPECT_TRUE(!other_device_tabs_item->HasSubmenu() ||
-              other_device_tabs_item->GetSubmenu()->GetMenuItems().empty());
+  std::vector<std::u16string> expected_titles;
+  if (switches::IsCrossDeviceSigninFromDesktopEnabled()) {
+    expected_titles = {
+        l10n_util::GetStringUTF16(
+            IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE),
+        l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE)};
+  }
+  std::vector<std::u16string> titles;
+  if (other_device_tabs_item->HasSubmenu()) {
+    for (views::MenuItemView* item :
+         other_device_tabs_item->GetSubmenu()->GetMenuItems()) {
+      titles.push_back(item->title());
+    }
+  }
+  EXPECT_THAT(titles, testing::ElementsAreArray(expected_titles));
 
   app_menu_test_accessor().CloseMenu();
 }

@@ -230,6 +230,7 @@
 #include "components/search_engines/template_url.h"
 #include "components/search_engines/template_url_service.h"
 #include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 #include "components/skills/features.h"
 #include "components/spellcheck/browser/pref_names.h"
@@ -3682,6 +3683,25 @@ void BrowserActions::InitializeToolbarAndMiscActions() {
               IDS_OTHER_DEVICE_TABS_MANAGE_VISIBILITY,
               features::IsRoundedIconsEnabled() ? kSettingsIcon
                                                 : kSettingsMenuOldIcon,
+              /*is_pinnable=*/false)
+              .Build());
+    }
+
+    if (switches::IsCrossDeviceSigninFromDesktopEnabled()) {
+      root_action_item_->AddChild(
+          ChromeMenuAction(
+              base::BindRepeating(
+                  [](BrowserWindowInterface* bwi, actions::ActionItem* item,
+                     actions::ActionInvocationContext context) {
+                    remote_tabs_menu_util::
+                        OpenSignInOnPhoneFromOtherDeviceTabsMenu(bwi);
+                  },
+                  bwi),
+              kActionOtherDeviceTabsSignInOnPhone,
+              IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE,
+              IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE,
+              features::IsRoundedIconsEnabled() ? kMobileIcon
+                                                : kHardwareSmartphoneOldIcon,
               /*is_pinnable=*/false)
               .Build());
     }

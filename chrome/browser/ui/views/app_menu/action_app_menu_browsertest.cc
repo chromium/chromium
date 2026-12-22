@@ -107,7 +107,17 @@
 #include "ui/views/view_utils.h"
 #include "url/gurl.h"
 
+#if BUILDFLAG(ENABLE_DICE_SUPPORT)
+#include "chrome/browser/signin/cross_device_signin_promo_manager.h"
+#endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+#include "base/test/run_until.h"
+#include "components/signin/public/base/signin_switches.h"
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+
 using ::testing::ElementsAre;
+using ::testing::Property;
 
 namespace {
 
@@ -247,6 +257,9 @@ class ActionAppMenuBrowserTest : public InProcessBrowserTest {
         std::move(activation_response->type_processor);
     sync_processor->ConnectSync(
         std::make_unique<testing::NiceMock<syncer::MockCommitQueue>>());
+    // Complete initial session sync with no foreign devices so
+    // `OpenTabsUIDelegate` becomes available.
+    RecentTabsBuilderTestHelper().ExportToSessionSync(sync_processor.get());
     return sync_processor;
   }
 
@@ -690,7 +703,13 @@ class ActionAppMenuWithOtherDeviceTabsBrowserTest
     : public ActionAppMenuBrowserTest {
  public:
   ActionAppMenuWithOtherDeviceTabsBrowserTest() {
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+    feature_list_.InitWithFeatures({syncer::kCrossDeviceTabsInAppMenu,
+                                    switches::kCrossDeviceSigninFromDesktop},
+                                   {});
+#else
     feature_list_.InitAndEnableFeature(syncer::kCrossDeviceTabsInAppMenu);
+#endif
   }
 
   void SetSessionVisibility(RecentTabsBuilderTestHelper& helper,
@@ -1302,6 +1321,62 @@ IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
 
   menu_control->CloseMenu();
 }
+
+#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
+IN_PROC_BROWSER_TEST_F(ActionAppMenuWithOtherDeviceTabsBrowserTest,
+                       OtherDeviceTabsSubmenuZeroOtherDevices) {
+  std::unique_ptr<syncer::DataTypeProcessor> sync_processor =
+      StartSessionSync();
+
+  AppMenuControl* menu_control = GetMenuControl();
+  ASSERT_TRUE(menu_control);
+  menu_control->ShowMenuWithFlags(views::MenuRunner::NO_FLAGS);
+
+  ActionAppMenu* action_menu = menu_control->GetActionAppMenuForTesting();
+  ASSERT_TRUE(action_menu);
+  views::MenuItemView* other_device_tabs_item =
+      action_menu->root_menu_item_for_testing()->GetMenuItemByID(
+          kActionOtherDeviceTabsSubmenu);
+  ASSERT_TRUE(other_device_tabs_item);
+  action_menu->WillShowMenu(other_device_tabs_item);
+
+  const std::u16string expected_header = l10n_util::GetStringUTF16(
+      IDS_SEND_TAB_TO_SELF_NO_OTHER_DEVICE_FOUND_TITLE);
+  const std::u16string expected_action =
+      l10n_util::GetStringUTF16(IDS_SEND_TAB_TO_SELF_SIGN_IN_ON_PHONE);
+
+  views::SubmenuView* submenu = other_device_tabs_item->GetSubmenu();
+  ASSERT_TRUE(submenu);
+  ASSERT_THAT(
+      submenu->GetMenuItems(),
+      ElementsAre(Property(&views::MenuItemView::title, expected_header),
+                  Property(&views::MenuItemView::title, expected_action)));
+
+  views::MenuItemView* header_item = submenu->GetMenuItemAt(0);
+  EXPECT_EQ(views::MenuItemView::Type::kTitle, header_item->GetType());
+  EXPECT_FALSE(header_item->GetEnabled());
+
+  views::MenuItemView* sign_in_item = submenu->GetMenuItemAt(1);
+  EXPECT_TRUE(sign_in_item->GetEnabled());
+  EXPECT_FALSE(sign_in_item->GetIcon().IsEmpty());
+
+  base::HistogramTester histogram_tester;
+  action_menu->ExecuteCommand(sign_in_item->GetCommand(), 0);
+  menu_control->CloseMenu();
+
+  histogram_tester.ExpectBucketCount(
+      "WrenchMenu.MenuAction", MENU_ACTION_OTHER_DEVICE_TABS_SIGN_IN_ON_PHONE,
+      1);
+  histogram_tester.ExpectTotalCount(
+      "WrenchMenu.TimeToAction.OtherDeviceTabsSignInOnPhone", 1);
+  histogram_tester.ExpectBucketCount(
+      "Signin.CrossDeviceSigninPromo.OpenedQrCodeBubble",
+      CrossDeviceSigninPromoEntryPoint::kOtherDeviceTabsMenu, 1);
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return IsCrossDeviceSigninPromoBubbleOpen(browser()->GetProfile());
+  }));
+}
+#endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX)
 
 IN_PROC_BROWSER_TEST_F(ActionAppMenuWithoutOtherDeviceTabsBrowserTest,
                        OtherDeviceTabsSubmenuFlagOff) {
