@@ -292,6 +292,7 @@ source_set("filters") {
       "android/media_codec_audio_decoder.h",
     ]
     deps += [ "//media/base/android" ]
+    public_deps = [ "//media/formats:usac_parser" ]
   }
 
   if (is_apple) {
@@ -436,6 +437,7 @@ source_set("unit_tests") {
       "decrypting_audio_decoder_unittest.cc",
       "decrypting_video_decoder_unittest.cc",
     ]
+    sources += [ "android/media_codec_audio_decoder_unittest.cc" ]
 
     if (media_use_ffmpeg) {
       sources += [ "android/video_frame_extractor_unittest.cc" ]

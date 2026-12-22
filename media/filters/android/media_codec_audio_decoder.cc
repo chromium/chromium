@@ -12,6 +12,9 @@
 #include <optional>
 #include <utility>
 
+#include "base/check.h"
+#include "base/containers/span.h"
+#include "base/containers/span_rust.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -43,6 +46,13 @@ bool IsValidDiscardPadding(
   return !padding.first.is_negative() && !padding.second.is_negative() &&
          padding.second != kInfiniteDuration &&
          (padding.first != kInfiniteDuration || padding.second.is_zero());
+}
+
+bool IsUsacAudioSpecificConfig(base::span<const uint8_t> extra_data) {
+  // ISO/IEC 14496-3 AudioSpecificConfig(): 5-bit escape (31) + 6-bit
+  // audioObjectTypeExt (10) encodes AOT 42 (USAC / xHE-AAC).
+  return extra_data.size() >= 2 && (extra_data[0] >> 3) == 31 &&
+         (((extra_data[0] & 0x07) << 3) | (extra_data[1] >> 5)) == 10;
 }
 
 }  // namespace
@@ -94,6 +104,7 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
   DCHECK(input_queue_.empty());
   ClearInputQueue(DecoderStatus::Codes::kAborted);
   codec_loop_.reset();
+  usac_config_.reset();
 
   if (state_ == STATE_ERROR) {
     DVLOG(1) << "Decoder is in error state.";
@@ -176,6 +187,11 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
 
   config_ = config;
 
+  if (!ValidateUsacConfig()) {
+    std::move(bound_init_cb).Run(DecoderStatus::Codes::kFailedToCreateDecoder);
+    return;
+  }
+
   // TODO(xhwang): Check whether base::BindPostTaskToCurrentDefault is needed
   // here.
   output_cb_ = base::BindPostTaskToCurrentDefault(output_cb);
@@ -186,6 +202,7 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
   if (config_.is_encrypted() && !media_crypto_) {
     if (!cdm_context) {
       LOG(ERROR) << "The stream is encrypted but there is no CdmContext";
+      usac_config_.reset();
       SetState(STATE_ERROR);
       std::move(bound_init_cb).Run(DecoderStatus::Codes::kMissingCDM);
       return;
@@ -193,6 +210,7 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
     if (!cdm_context->GetMediaCryptoContext()) {
       LOG(ERROR)
           << "The stream is encrypted but MediaCryptoContext is not supported";
+      usac_config_.reset();
       SetState(STATE_ERROR);
       std::move(bound_init_cb)
           .Run(DecoderStatus::Codes::kUnsupportedEncryptionMode);
@@ -207,12 +225,69 @@ void MediaCodecAudioDecoder::Initialize(const AudioDecoderConfig& config,
   }
 
   if (!CreateMediaCodecLoop()) {
+    usac_config_.reset();
     std::move(bound_init_cb).Run(DecoderStatus::Codes::kFailedToCreateDecoder);
     return;
   }
 
   SetState(STATE_READY);
   std::move(bound_init_cb).Run(DecoderStatus::Codes::kOk);
+}
+
+bool MediaCodecAudioDecoder::InitializeForTesting(
+    const AudioDecoderConfig& config,
+    const OutputCB& output_cb,
+    const WaitingCB& waiting_cb,
+    std::unique_ptr<MediaCodecBridge> bridge) {
+  CHECK(input_queue_.empty());
+  time_info_queue_.Clear();
+  codec_loop_.reset();
+  usac_config_.reset();
+
+  config_ = config;
+  output_cb_ = base::BindPostTaskToCurrentDefault(output_cb);
+  waiting_cb_ = base::BindPostTaskToCurrentDefault(waiting_cb);
+  SetInitialConfiguration();
+
+  if (!ValidateUsacConfig()) {
+    SetState(STATE_UNINITIALIZED);
+    return false;
+  }
+
+  codec_loop_ = std::make_unique<MediaCodecLoop>(this, std::move(bridge));
+  SetState(STATE_READY);
+  return true;
+}
+
+bool MediaCodecAudioDecoder::ValidateUsacConfig() {
+  usac_config_.reset();
+  if (config_.codec() != AudioCodec::kAAC ||
+      !base::FeatureList::IsEnabled(kExtendedAudioBitstreamValidation)) {
+    return true;
+  }
+
+  // TODO(crbug.com/595797848): Remove USAC bitstream validation once the
+  // Android MediaCodec xHE-AAC decoder safely rejects malformed
+  // configurations.
+  if (config_.profile() != AudioCodecProfile::kXHE_AAC) {
+    // Reject USAC (AOT 42) extradata signaled without kXHE_AAC, since
+    // non-xHE-AAC configs are configured for ADTS framing and would bypass
+    // USAC validation.
+    if (IsUsacAudioSpecificConfig(config_.extra_data())) {
+      DLOG(ERROR) << "Rejecting USAC config without kXHE_AAC profile.";
+      return false;
+    }
+    return true;
+  }
+
+  mp4::UsacConfig parsed;
+  if (!mp4::parse_usac_config(base::SpanToRustSlice(config_.extra_data()),
+                              parsed)) {
+    DLOG(ERROR) << "Failed to parse USAC config.";
+    return false;
+  }
+  usac_config_ = std::move(parsed);
+  return true;
 }
 
 bool MediaCodecAudioDecoder::CreateMediaCodecLoop() {
@@ -289,6 +364,26 @@ void MediaCodecAudioDecoder::Decode(scoped_refptr<DecoderBuffer> buffer,
   // time".
   DCHECK(input_queue_.empty());
 
+  // TODO(crbug.com/595797848): Remove USAC bitstream validation once the
+  // Android MediaCodec xHE-AAC decoder safely rejects malformed
+  // configurations. Encrypted access units cannot be inspected client-side.
+  if (!buffer->end_of_stream() && !buffer->is_encrypted() && usac_config_ &&
+      usac_config_->has_audio_preroll) {
+    mp4::UsacConfig new_config;
+    const mp4::UsacPreRollStatus status = mp4::check_usac_config_change(
+        *usac_config_, base::SpanToRustSlice(base::span(*buffer)), new_config);
+    if (status == mp4::UsacPreRollStatus::Invalid) {
+      DLOG(ERROR) << "Failed to parse USAC AudioPreRoll header.";
+      SetState(STATE_ERROR);
+      std::move(bound_decode_cb)
+          .Run(DecoderStatus::Codes::kPlatformDecodeFailure);
+      return;
+    }
+    if (status == mp4::UsacPreRollStatus::ConfigChanged) {
+      usac_config_ = std::move(new_config);
+    }
+  }
+
   input_queue_.push_back(
       std::make_pair(std::move(buffer), std::move(bound_decode_cb)));
 
@@ -363,6 +458,7 @@ void MediaCodecAudioDecoder::OnMediaCryptoReady(
 
   if (!media_crypto) {
     LOG(ERROR) << "MediaCrypto is not available, can't play encrypted stream.";
+    usac_config_.reset();
     SetState(STATE_UNINITIALIZED);
     std::move(init_cb).Run(DecoderStatus::Codes::kUnsupportedEncryptionMode);
     return;
@@ -376,6 +472,7 @@ void MediaCodecAudioDecoder::OnMediaCryptoReady(
 
   // After receiving |media_crypto_| we can configure MediaCodec.
   if (!CreateMediaCodecLoop()) {
+    usac_config_.reset();
     SetState(STATE_UNINITIALIZED);
     std::move(init_cb).Run(DecoderStatus::Codes::kFailedToCreateDecoder);
     return;

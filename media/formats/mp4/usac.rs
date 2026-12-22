@@ -6,10 +6,11 @@
 //! inspection for validating xHE-AAC bitstreams and tracking in-band
 //! configuration updates.
 //!
-//! TODO(crbug.com/594097835): Used by AudioToolboxAudioDecoder and
-//! MediaFoundationAudioDecoder for USAC configuration validation and in-band
-//! AudioPreRoll updates (see also crbug.com/596877252 and crbug.com/593622758);
-//! remove if those workarounds are no longer needed.
+//! TODO(crbug.com/594097835): Used by AudioToolboxAudioDecoder,
+//! MediaFoundationAudioDecoder, and MediaCodecAudioDecoder for USAC
+//! configuration validation and in-band AudioPreRoll updates (see also
+//! crbug.com/596877252, crbug.com/593622758, and crbug.com/595797848); remove
+//! if those workarounds are no longer needed.
 
 chromium::import! {
     "//media/formats:safe_mpeg_audio_parsers";

@@ -6,9 +6,10 @@
 //! USAC `ID_EXT_ELE_UNI_DRC` configuration blocks.
 //!
 //! TODO(crbug.com/597012545): Used by USAC config parsing for
-//! AudioToolboxAudioDecoder and MediaFoundationAudioDecoder (see also
-//! crbug.com/594096100, crbug.com/594098355, and crbug.com/593622758); remove
-//! if those workarounds are no longer needed.
+//! AudioToolboxAudioDecoder, MediaFoundationAudioDecoder, and
+//! MediaCodecAudioDecoder (see also crbug.com/594096100, crbug.com/594098355,
+//! crbug.com/593622758, and crbug.com/595797848); remove if those workarounds
+//! are no longer needed.
 
 #![forbid(unsafe_code)]
 

@@ -6,6 +6,7 @@
 #define MEDIA_FILTERS_ANDROID_MEDIA_CODEC_AUDIO_DECODER_H_
 
 #include <memory>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -21,6 +22,7 @@
 #include "media/base/callback_registry.h"
 #include "media/base/cdm_context.h"
 #include "media/base/media_export.h"
+#include "media/formats/mp4/usac.rs.h"
 
 // MediaCodecAudioDecoder is based on Android's MediaCodec API.
 // The MediaCodec API is required to play encrypted (as in EME) content on
@@ -98,6 +100,11 @@ class MEDIA_EXPORT MediaCodecAudioDecoder : public AudioDecoder,
   void Reset(base::OnceClosure closure) override;
   bool NeedsBitstreamConversion() const override;
 
+  bool InitializeForTesting(const AudioDecoderConfig& config,
+                            const OutputCB& output_cb,
+                            const WaitingCB& waiting_cb,
+                            std::unique_ptr<MediaCodecBridge> bridge);
+
   // MediaCodecLoop::Client implementation
   bool IsAnyInputPending() const override;
   scoped_refptr<DecoderBuffer> ProvideInputData() override;
@@ -123,6 +130,9 @@ class MEDIA_EXPORT MediaCodecAudioDecoder : public AudioDecoder,
     // Codec must be reset.
     STATE_ERROR,
   };
+
+  // Validates USAC configuration extradata for xHE-AAC streams.
+  bool ValidateUsacConfig();
 
   // Allocate a new MediaCodec and MediaCodecLoop, and replace |codec_loop_|.
   // Returns true on success.
@@ -179,6 +189,9 @@ class MEDIA_EXPORT MediaCodecAudioDecoder : public AudioDecoder,
 
   // Cached decoder config.
   AudioDecoderConfig config_;
+
+  // Active USAC configuration for xHE-AAC streams.
+  std::optional<mp4::UsacConfig> usac_config_;
 
   // Indication to use passthrough decoder or not.
   bool is_passthrough_;
