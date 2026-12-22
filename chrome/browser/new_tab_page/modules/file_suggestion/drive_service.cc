@@ -295,12 +295,16 @@ file_suggestion::mojom::TimeBucket ComputeDriveTimeBucket(
       midnight_today.LocalMidnightWithOffset(-days_since_sunday)) {
     return file_suggestion::mojom::TimeBucket::kEarlierThisWeek;
   }
-  if (*activity_time >=
-      midnight_today.LocalMidnightWithOffset(-days_since_sunday - 7)) {
+  // Cap Last week at < 7 calendar days ago and Earlier this month at < 30
+  // calendar days ago to align with ItemSuggest's TimeClassification cutoffs
+  // ("in the past week" vs. "in the past month" vs. "in the past year").
+  if (*activity_time >= midnight_today.LocalMidnightWithOffset(-6)) {
     return file_suggestion::mojom::TimeBucket::kLastWeek;
   }
-  if (*activity_time >= midnight_today.LocalMidnightWithOffset(
-                            -(now_exploded.day_of_month - 1))) {
+  const int earlier_this_month_offset =
+      std::min(now_exploded.day_of_month - 1, 29);
+  if (*activity_time >=
+      midnight_today.LocalMidnightWithOffset(-earlier_this_month_offset)) {
     return file_suggestion::mojom::TimeBucket::kEarlierThisMonth;
   }
   return file_suggestion::mojom::TimeBucket::kEarlier;

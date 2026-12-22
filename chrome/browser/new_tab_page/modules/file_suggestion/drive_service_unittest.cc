@@ -685,7 +685,7 @@ TEST_F(DriveServiceTest, WidgetPlatformRequests20FilesAndParsesMetadata) {
   const std::string earlier_this_week_time = base::TimeFormatAsIso8601(
       midnight_today.LocalMidnightWithOffset(-3) + base::Hours(12));
   const std::string last_week_time = base::TimeFormatAsIso8601(
-      midnight_today.LocalMidnightWithOffset(-9) + base::Hours(12));
+      midnight_today.LocalMidnightWithOffset(-5) + base::Hours(12));
   const std::string earlier_this_month_time = base::TimeFormatAsIso8601(
       midnight_today.LocalMidnightWithOffset(-15) + base::Hours(12));
   const std::string earlier_time = base::TimeFormatAsIso8601(
@@ -916,6 +916,50 @@ TEST_F(DriveServiceTest, WidgetPlatformCapsResultsAt20Files) {
   EXPECT_EQ(20u, actual_documents.size());
 }
 
+TEST_F(DriveServiceTest, ComputeDriveTimeBucketAlignsWithItemSuggestCutoffs) {
+  AdvanceClockToMidJanuaryWednesday();
+  const base::Time midnight_today = base::Time::Now().LocalMidnight();
+
+  // Days 4..6 ago fall in Last week (< 7 calendar days ago), while 7 days ago
+  // rolls into Earlier this month to match ItemSuggest's "in the past month".
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisWeek,
+            ComputeDriveTimeBucket(midnight_today.LocalMidnightWithOffset(-3) +
+                                   base::Hours(12)));
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kLastWeek,
+            ComputeDriveTimeBucket(midnight_today.LocalMidnightWithOffset(-4) +
+                                   base::Hours(12)));
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kLastWeek,
+            ComputeDriveTimeBucket(midnight_today.LocalMidnightWithOffset(-6) +
+                                   base::Hours(12)));
+  EXPECT_EQ(file_suggestion::mojom::TimeBucket::kEarlierThisMonth,
+            ComputeDriveTimeBucket(midnight_today.LocalMidnightWithOffset(-7) +
+                                   base::Hours(12)));
+
+  // Advance to January 31 at 12:00 local time to verify the < 30-day cap on
+  // Earlier this month (Jan 2 = 29 days ago stays in Earlier this month;
+  // Jan 1 = 30 days ago rolls into Earlier).
+  base::Time::Exploded now_exploded;
+  base::Time::Now().LocalExplode(&now_exploded);
+  base::Time::Exploded jan_31 = {};
+  jan_31.year = now_exploded.year;
+  jan_31.month = 1;
+  jan_31.day_of_month = 31;
+  jan_31.hour = 12;
+  base::Time jan_31_time;
+  ASSERT_TRUE(base::Time::FromLocalExploded(jan_31, &jan_31_time));
+  task_environment_.AdvanceClock(jan_31_time - base::Time::Now());
+
+  const base::Time jan_31_midnight = base::Time::Now().LocalMidnight();
+  EXPECT_EQ(
+      file_suggestion::mojom::TimeBucket::kEarlierThisMonth,
+      ComputeDriveTimeBucket(jan_31_midnight.LocalMidnightWithOffset(-29) +
+                             base::Hours(12)));
+  EXPECT_EQ(
+      file_suggestion::mojom::TimeBucket::kEarlier,
+      ComputeDriveTimeBucket(jan_31_midnight.LocalMidnightWithOffset(-30) +
+                             base::Hours(12)));
+}
+
 TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
   AdvanceClockToMidJanuaryWednesday();
 
@@ -926,7 +970,7 @@ TEST_F(DriveServiceTest, ConsumerDrivePassesDataAndRecencySubtitlesOnSuccess) {
   const base::Time earlier_this_week =
       midnight_today.LocalMidnightWithOffset(-3) + base::Hours(12);
   const base::Time last_week =
-      midnight_today.LocalMidnightWithOffset(-9) + base::Hours(12);
+      midnight_today.LocalMidnightWithOffset(-5) + base::Hours(12);
   const base::Time earlier_this_month =
       midnight_today.LocalMidnightWithOffset(-15) + base::Hours(12);
   const base::Time earlier_prev_year =
