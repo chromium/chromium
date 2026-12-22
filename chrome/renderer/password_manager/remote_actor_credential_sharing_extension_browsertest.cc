@@ -16,12 +16,12 @@
 #include "base/check.h"
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
 #include "base/task/single_thread_task_runner.h"
-#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "chrome/common/chrome_isolated_world_ids.h"
 #include "chrome/common/password_manager/remote_actor_credential_sharing.mojom.h"
@@ -104,6 +104,9 @@ class FakeRemoteActorCredentialSharing
     } else {
       std::move(callback).Run(next_manual_auth_result_);
     }
+    if (on_manual_auth_request_) {
+      std::move(on_manual_auth_request_).Run();
+    }
   }
 
   void set_next_result(bool result) { next_result_ = result; }
@@ -119,6 +122,15 @@ class FakeRemoteActorCredentialSharing
   void set_hold_manual_auth_callback(bool hold) {
     hold_manual_auth_callback_ = hold;
   }
+  void set_on_manual_auth_request(base::OnceClosure closure) {
+    on_manual_auth_request_ = std::move(closure);
+  }
+  void set_on_disconnect(base::OnceClosure closure) {
+    on_disconnect_ = std::move(closure);
+  }
+  // Round-trips a message through the pipe, so a reply sent before this call
+  // has been dispatched by the time it returns.
+  void FlushForTesting() { receiver_.FlushForTesting(); }
 
   void CompletePendingCallback(bool result) {
     ASSERT_TRUE(pending_callback_);
@@ -157,7 +169,12 @@ class FakeRemoteActorCredentialSharing
   }
 
  private:
-  void OnDisconnect() { ++disconnect_count_; }
+  void OnDisconnect() {
+    ++disconnect_count_;
+    if (on_disconnect_) {
+      std::move(on_disconnect_).Run();
+    }
+  }
 
   mojo::AssociatedReceiver<chrome::mojom::RemoteActorCredentialSharing>
       receiver_{this};
@@ -185,6 +202,8 @@ class FakeRemoteActorCredentialSharing
   RequestAgentAuthenticationCallback pending_callback_;
   SaveAgentPasswordCallback pending_save_callback_;
   RequestAgentManualAuthenticationCallback pending_manual_auth_callback_;
+  base::OnceClosure on_manual_auth_request_;
+  base::OnceClosure on_disconnect_;
 };
 
 class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
@@ -266,6 +285,7 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
   }
 
   std::string CallManualAuthenticationJs(std::string_view args_js) {
+    const int manual_auth_count_before = fake_service_.manual_auth_count();
     ExecuteJavaScriptForTests(base::StrCat({
         "window.manualAuthOutcome = 'PENDING';"
         "try {"
@@ -291,9 +311,18 @@ class RemoteActorCredentialSharingExtensionTest : public ChromeRenderViewTest {
         "  window.manualAuthOutcome = 'SYNC_THROW:' + e.name;"
         "}",
     }));
+    // Calls that fail before reaching Mojo have already settled. Otherwise,
+    // wait for the fake to get the request (it replies right away), then flush
+    // the pipe so the reply is dispatched. The extension runs microtasks when
+    // it resolves, so the `then()` handler has run by the time this returns.
+    // Avoids RunUntil() and RunUntilIdle() (crbug.com/597477513).
     if (ReadManualAuthOutcome() == "PENDING") {
-      EXPECT_TRUE(base::test::RunUntil(
-          [&]() { return ReadManualAuthOutcome() != "PENDING"; }));
+      if (fake_service_.manual_auth_count() == manual_auth_count_before) {
+        base::RunLoop request_loop;
+        fake_service_.set_on_manual_auth_request(request_loop.QuitClosure());
+        request_loop.Run();
+      }
+      fake_service_.FlushForTesting();
     }
     return ReadManualAuthOutcome();
   }
@@ -1669,6 +1698,8 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
       blink::mojom::UserActivationNotificationType::kTest);
 
   fake_service_.set_hold_manual_auth_callback(true);
+  base::RunLoop request_loop;
+  fake_service_.set_on_manual_auth_request(request_loop.QuitClosure());
   v8::Isolate* isolate = Isolate();
   v8::Global<v8::Promise> old_promise;
   {
@@ -1682,12 +1713,14 @@ TEST_F(RemoteActorCredentialSharingExtensionManualAuthenticationTest,
     ASSERT_TRUE(promise_val->IsPromise());
     old_promise.Reset(isolate, promise_val.As<v8::Promise>());
   }
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return fake_service_.manual_auth_count() == 1; }));
+  request_loop.Run();
+  ASSERT_EQ(fake_service_.manual_auth_count(), 1);
 
+  base::RunLoop disconnect_loop;
+  fake_service_.set_on_disconnect(disconnect_loop.QuitClosure());
   LoadHTMLWithUrlOverride("<html><body>navigated</body></html>", kAllowedUrl);
-  EXPECT_TRUE(base::test::RunUntil(
-      [&]() { return fake_service_.disconnect_count() == 1; }));
+  disconnect_loop.Run();
+  EXPECT_EQ(fake_service_.disconnect_count(), 1);
 
   // Completing the orphaned callback after navigation must not crash or settle
   // the previous document's promise. Flush the main-thread task queue so any
