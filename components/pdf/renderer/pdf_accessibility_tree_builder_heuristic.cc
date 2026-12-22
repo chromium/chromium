@@ -3050,6 +3050,22 @@ ui::AXNodeData* CreateTableStructureNode(PdfAccessibilityTreeBuilder& builder,
   return node;
 }
 
+// Returns whether `above_bounds` sits above `below_bounds`, overlaps it
+// horizontally, and has no text runs in the vertical gap between them across
+// the horizontal span of `gap_x_bounds`.
+bool IsAboveWithClearGap(
+    const gfx::RectF& above_bounds,
+    const gfx::RectF& below_bounds,
+    const gfx::RectF& gap_x_bounds,
+    base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
+  return above_bounds.bottom() <= below_bounds.y() + kComparisonEpsilon &&
+         OverlapsHorizontally(above_bounds, below_bounds) &&
+         !HasTextInGap(text_runs,
+                       gfx::RectF(gap_x_bounds.x(), above_bounds.bottom(),
+                                  gap_x_bounds.width(),
+                                  below_bounds.y() - above_bounds.bottom()));
+}
+
 // Returns whether `bounds` is right under one of `tables` with no text in
 // between. A label right under a table is more likely that table's caption.
 // Tables in `captioned_tables` don't count.
@@ -3060,12 +3076,9 @@ bool IsBelowUncaptionedTable(
     base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
   for (const HeuristicTable& table : tables) {
     if (!captioned_tables.contains(&table) &&
-        table.bounds.bottom() <= bounds.y() + kComparisonEpsilon &&
-        OverlapsHorizontally(table.bounds, bounds) &&
-        !HasTextInGap(text_runs,
-                      gfx::RectF(table.bounds.x(), table.bounds.bottom(),
-                                 table.bounds.width(),
-                                 bounds.y() - table.bounds.bottom()))) {
+        IsAboveWithClearGap(/*above_bounds=*/table.bounds,
+                            /*below_bounds=*/bounds,
+                            /*gap_x_bounds=*/table.bounds, text_runs)) {
       return true;
     }
   }
@@ -3082,12 +3095,9 @@ bool IsAboveOtherTable(
     base::span<const chrome_pdf::AccessibilityTextRunInfo> text_runs) {
   for (const HeuristicTable& other_table : tables) {
     if (&other_table != &table &&
-        bounds.bottom() <= other_table.bounds.y() + kComparisonEpsilon &&
-        OverlapsHorizontally(other_table.bounds, bounds) &&
-        !HasTextInGap(text_runs,
-                      gfx::RectF(other_table.bounds.x(), bounds.bottom(),
-                                 other_table.bounds.width(),
-                                 other_table.bounds.y() - bounds.bottom()))) {
+        IsAboveWithClearGap(/*above_bounds=*/bounds,
+                            /*below_bounds=*/other_table.bounds,
+                            /*gap_x_bounds=*/other_table.bounds, text_runs)) {
       return true;
     }
   }
