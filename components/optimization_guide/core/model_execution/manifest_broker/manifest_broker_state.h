@@ -73,12 +73,6 @@ class ManifestBrokerState final : public OnDeviceCapability,
       mojom::OnDeviceFeature feature,
       const SessionConfigParams& config_params,
       base::WeakPtr<OptimizationGuideLogger> logger) override;
-  void AddOnDeviceModelAvailabilityChangeObserver(
-      mojom::OnDeviceFeature feature,
-      OnDeviceModelAvailabilityObserver* observer) override;
-  void RemoveOnDeviceModelAvailabilityChangeObserver(
-      mojom::OnDeviceFeature feature,
-      OnDeviceModelAvailabilityObserver* observer) override;
   OnDeviceModelEligibilityReason GetOnDeviceModelEligibility(
       mojom::OnDeviceFeature feature) override;
   void GetOnDeviceModelEligibilityAsync(

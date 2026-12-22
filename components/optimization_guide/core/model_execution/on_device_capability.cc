@@ -213,14 +213,6 @@ std::unique_ptr<OnDeviceSession> OnDeviceCapability::StartSession(
   return nullptr;
 }
 
-void OnDeviceCapability::AddOnDeviceModelAvailabilityChangeObserver(
-    mojom::OnDeviceFeature feature,
-    OnDeviceModelAvailabilityObserver* observer) {}
-
-void OnDeviceCapability::RemoveOnDeviceModelAvailabilityChangeObserver(
-    mojom::OnDeviceFeature feature,
-    OnDeviceModelAvailabilityObserver* observer) {}
-
 OnDeviceModelEligibilityReason OnDeviceCapability::GetOnDeviceModelEligibility(
     mojom::OnDeviceFeature feature) {
   return OnDeviceModelEligibilityReason::kFeatureNotEnabled;

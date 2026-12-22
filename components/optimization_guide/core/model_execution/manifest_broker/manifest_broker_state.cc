@@ -172,24 +172,6 @@ std::unique_ptr<OnDeviceSession> ManifestBrokerState::StartSession(
       ->CreateSession(config_params, logger);
 }
 
-void ManifestBrokerState::AddOnDeviceModelAvailabilityChangeObserver(
-    mojom::OnDeviceFeature feature,
-    OnDeviceModelAvailabilityObserver* observer) {
-  if (!features::IsOnDeviceExecutionEnabled()) {
-    return;
-  }
-  model_broker_impl_.GetSolutionProvider(feature).AddObserver(observer);
-}
-
-void ManifestBrokerState::RemoveOnDeviceModelAvailabilityChangeObserver(
-    mojom::OnDeviceFeature feature,
-    OnDeviceModelAvailabilityObserver* observer) {
-  if (!features::IsOnDeviceExecutionEnabled()) {
-    return;
-  }
-  model_broker_impl_.GetSolutionProvider(feature).RemoveObserver(observer);
-}
-
 OnDeviceModelEligibilityReason ManifestBrokerState::GetOnDeviceModelEligibility(
     mojom::OnDeviceFeature feature) {
   if (!features::IsOnDeviceExecutionEnabled()) {

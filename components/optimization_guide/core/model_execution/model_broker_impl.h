@@ -15,7 +15,6 @@
 #include "base/functional/callback.h"
 #include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
-#include "base/observer_list.h"
 #include "base/types/expected.h"
 #include "base/types/id_type.h"
 #include "components/optimization_guide/core/model_execution/broker_init.h"
@@ -88,8 +87,6 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
 
     void AddSubscriber(mojo::PendingRemote<mojom::ModelSubscriber> pending,
                        const on_device_model::Capabilities& capabilities);
-    void AddObserver(OnDeviceModelAvailabilityObserver* observer);
-    void RemoveObserver(OnDeviceModelAvailabilityObserver* observer);
 
     void Update(MaybeSolution solution);
 
@@ -121,14 +118,12 @@ class ModelBrokerImpl final : public mojom::ModelBroker {
     void PruneDrainingSolutions();
     void UpdateSubscribers();
     void UpdateSubscriber(mojom::ModelSubscriber& client);
-    void UpdateObservers();
     void UpdatePossibleCapabilities(
         mojom::ModelSubscriber& subscriber,
         const on_device_model::Capabilities& capabilities);
 
     std::string use_case_;
     mojo::RemoteSet<mojom::ModelSubscriber> subscribers_;
-    base::ObserverList<OnDeviceModelAvailabilityObserver> observers_;
     ModelSubscriberImpl local_subscriber_;
     base::expected<std::unique_ptr<SolutionEntry>,
                    OnDeviceModelEligibilityReason>

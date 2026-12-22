@@ -78,16 +78,6 @@ class MockOptimizationGuideKeyedService : public OptimizationGuideKeyedService {
               PrewarmModelExecution,
               (optimization_guide::ModelBasedCapabilityKey),
               (override));
-  MOCK_METHOD(void,
-              AddOnDeviceModelAvailabilityChangeObserver,
-              (optimization_guide::mojom::OnDeviceFeature feature,
-               optimization_guide::OnDeviceModelAvailabilityObserver* observer),
-              (override));
-  MOCK_METHOD(void,
-              RemoveOnDeviceModelAvailabilityChangeObserver,
-              (optimization_guide::mojom::OnDeviceFeature feature,
-               optimization_guide::OnDeviceModelAvailabilityObserver* observer),
-              (override));
   MOCK_METHOD(bool,
               ShouldFeatureBeCurrentlyEnabledForUser,
               (optimization_guide::UserVisibleFeatureKey),

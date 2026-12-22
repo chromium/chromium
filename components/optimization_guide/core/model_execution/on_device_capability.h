@@ -224,21 +224,6 @@ std::optional<mojom::ModelNotSupportedDetailedReason>
     NotSupportedDetailedReasonFromEligibilityReason(
         OnDeviceModelEligibilityReason);
 
-// Observer that is notified when the on-device model availability changes for
-// the on-device eligible features.
-class OnDeviceModelAvailabilityObserver : public base::CheckedObserver {
- public:
-  // Notifies the consumers whenever the on-device model availability for the
-  // `feature` changes. `reason` indicates the current availability of the
-  // model. This could be invoked without the model availability state toggling.
-  // This is not called automatically when the observer is added initially.
-  // Consumers should call `OnDeviceModelServiceController::CanCreateSession` to
-  // check the initial (or current) model availability state.
-  virtual void OnDeviceModelAvailabilityChanged(
-      mojom::OnDeviceFeature feature,
-      OnDeviceModelEligibilityReason reason) = 0;
-};
-
 // The model's configured limits on tokens.
 struct TokenLimits {
   // The full combined limit for input and output tokens.
@@ -506,14 +491,6 @@ class OnDeviceCapability {
       mojom::OnDeviceFeature feature,
       const SessionConfigParams& config_params,
       base::WeakPtr<OptimizationGuideLogger> logger);
-
-  // Observer for on-device model availability changes.
-  virtual void AddOnDeviceModelAvailabilityChangeObserver(
-      mojom::OnDeviceFeature feature,
-      OnDeviceModelAvailabilityObserver* observer);
-  virtual void RemoveOnDeviceModelAvailabilityChangeObserver(
-      mojom::OnDeviceFeature feature,
-      OnDeviceModelAvailabilityObserver* observer);
 
   virtual OnDeviceModelEligibilityReason GetOnDeviceModelEligibility(
       mojom::OnDeviceFeature feature);

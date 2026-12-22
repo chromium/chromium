@@ -2216,10 +2216,9 @@ chromium-metrics-reviews@google.com.
     and `ManifestBrokerState::GetOnDeviceModelEligibilityAsync()`). Recorded at
     most once per broker lifetime, excluding administrative
     `OnDeviceModelControl` calls and legacy synchronous `OnDeviceCapability`
-    methods (`GetOnDeviceModelEligibility()`,
-    `AddOnDeviceModelAvailabilityChangeObserver()`, and `StartSession()`). Not
-    recorded if no qualifying consumer request occurs or if the browser shuts
-    down before initial `BrokerInit` completes (on desktop, compare against
+    methods (`GetOnDeviceModelEligibility()` and `StartSession()`). Not recorded
+    if no qualifying consumer request occurs or if the browser shuts down before
+    initial `BrokerInit` completes (on desktop, compare against
     `OptimizationGuide.OnDeviceModel.ManifestBrokerInstantiated` for total
     broker instantiations).
   </summary>

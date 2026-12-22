@@ -55,7 +55,6 @@ class ModelExecutionLiveTest;
 class ModelExecutionManager;
 class ModelQualityLogsUploaderService;
 class ModelValidatorKeyedService;
-class OnDeviceModelAvailabilityObserver;
 class OptimizationGuideStore;
 class OptimizationGuideKeyedServiceBrowserTest;
 class PredictionManagerBrowserTestBase;
@@ -161,12 +160,6 @@ class OptimizationGuideKeyedService
       optimization_guide::mojom::OnDeviceFeature feature,
       const optimization_guide::SessionConfigParams& config_params,
       base::WeakPtr<OptimizationGuideLogger> logger) override;
-  void AddOnDeviceModelAvailabilityChangeObserver(
-      optimization_guide::mojom::OnDeviceFeature feature,
-      optimization_guide::OnDeviceModelAvailabilityObserver* observer) override;
-  void RemoveOnDeviceModelAvailabilityChangeObserver(
-      optimization_guide::mojom::OnDeviceFeature feature,
-      optimization_guide::OnDeviceModelAvailabilityObserver* observer) override;
   optimization_guide::OnDeviceModelEligibilityReason
   GetOnDeviceModelEligibility(
       optimization_guide::mojom::OnDeviceFeature feature) override;

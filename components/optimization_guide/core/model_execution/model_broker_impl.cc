@@ -11,7 +11,6 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
-#include "base/strings/to_string.h"
 #include "base/trace_event/trace_event.h"
 #include "components/optimization_guide/core/model_execution/on_device_capability.h"
 #include "components/optimization_guide/core/model_execution/on_device_features.h"
@@ -359,20 +358,6 @@ void ModelBrokerImpl::SolutionProvider::AddSubscriber(
   UpdateSubscriber(*subscribers_.Get(id));
 }
 
-void ModelBrokerImpl::SolutionProvider::AddObserver(
-    OnDeviceModelAvailabilityObserver* observer) {
-  TRACE_EVENT("optimization_guide", "ModelBrokerImpl::AddObserver",
-              perfetto::Flow::FromPointer(this));
-  observers_.AddObserver(observer);
-}
-
-void ModelBrokerImpl::SolutionProvider::RemoveObserver(
-    OnDeviceModelAvailabilityObserver* observer) {
-  TRACE_EVENT("optimization_guide", "ModelBrokerImpl::RemoveObserver",
-              perfetto::Flow::FromPointer(this));
-  observers_.RemoveObserver(observer);
-}
-
 void ModelBrokerImpl::SolutionProvider::Update(MaybeSolution solution) {
   TRACE_EVENT("optimization_guide", "ModelBrokerImpl::SolutionProvider::Update",
               perfetto::Flow::FromPointer(this), "use_case", use_case_);
@@ -395,7 +380,6 @@ void ModelBrokerImpl::SolutionProvider::Update(MaybeSolution solution) {
   }
   PruneDrainingSolutions();
   UpdateSubscribers();
-  UpdateObservers();
 }
 
 OnDeviceModelEligibilityReason
@@ -443,20 +427,6 @@ void ModelBrokerImpl::SolutionProvider::UpdateSubscriber(
   current_.value()->receivers.Add(current_.value()->solution.get(),
                                   pending.InitWithNewPipeAndPassReceiver());
   subscriber.Available(std::move(config), std::move(pending));
-}
-
-void ModelBrokerImpl::SolutionProvider::UpdateObservers() {
-  auto feature = GetFeatureForUseCase(use_case_);
-  if (!feature) {
-    return;
-  }
-  TRACE_EVENT("optimization_guide",
-              "ModelBrokerImpl::SolutionProvider::UpdateObservers",
-              perfetto::Flow::FromPointer(this), "feature",
-              base::ToString(*feature));
-  for (auto& observer : observers_) {
-    observer.OnDeviceModelAvailabilityChanged(*feature, eligibility());
-  }
 }
 
 void ModelBrokerImpl::SolutionProvider::UpdatePossibleCapabilities(

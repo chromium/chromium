@@ -551,23 +551,6 @@ void OptimizationGuideKeyedService::PrewarmModelExecution(
   model_execution_manager_->PrewarmModelExecution(feature);
 }
 
-void OptimizationGuideKeyedService::AddOnDeviceModelAvailabilityChangeObserver(
-    optimization_guide::mojom::OnDeviceFeature feature,
-    optimization_guide::OnDeviceModelAvailabilityObserver* observer) {
-  GetGlobalState()
-      .on_device_capability()
-      .AddOnDeviceModelAvailabilityChangeObserver(feature, observer);
-}
-
-void OptimizationGuideKeyedService::
-    RemoveOnDeviceModelAvailabilityChangeObserver(
-        optimization_guide::mojom::OnDeviceFeature feature,
-        optimization_guide::OnDeviceModelAvailabilityObserver* observer) {
-  GetGlobalState()
-      .on_device_capability()
-      .RemoveOnDeviceModelAvailabilityChangeObserver(feature, observer);
-}
-
 void OptimizationGuideKeyedService::OnProfileInitializationComplete(
     Profile* profile) {
   CHECK(profile_observation_.IsObservingSource(profile),
