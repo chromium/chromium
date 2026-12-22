@@ -392,6 +392,12 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) OpenscreenSessionHost final
   std::unique_ptr<media::cast::AudioSender> audio_sender_;
   std::unique_ptr<media::cast::VideoSender> video_sender_;
 
+  // Timestamp of the first video frame delivered to the current
+  // `video_sender_`. Subtracted from every frame in that mirroring session so
+  // video RTP timestamps start at zero (matching AudioEncoder) even when a
+  // paused VideoCaptureClient is reused after remoting.
+  std::optional<base::TimeDelta> video_timestamp_offset_;
+
   // The time between requests for refresh frames. If zero, no refresh frames
   // will be requested.
   base::TimeDelta refresh_interval_;
