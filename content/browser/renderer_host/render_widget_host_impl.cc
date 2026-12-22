@@ -151,6 +151,8 @@
 #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom.h"
 #include "third_party/blink/public/mojom/input/touch_event.mojom.h"
 #include "third_party/perfetto/include/perfetto/tracing/track_event_args.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkImageInfo.h"
 #include "ui/accessibility/platform/browser_accessibility_manager.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/cursor/cursor.h"
@@ -171,12 +173,13 @@
 #include "ui/gfx/color_space.h"
 #include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
 #include "ui/gfx/geometry/size_conversions.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/geometry/vector2d_conversions.h"
 #include "ui/gfx/geometry/vector2d_f.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
-#include "ui/gfx/image/image_skia_operations.h"
 #include "ui/gfx/skbitmap_operations.h"
 #include "ui/snapshot/snapshot.h"
 
@@ -499,21 +502,42 @@ gfx::Rect ClampPopupBounds(const gfx::Rect& bounds) {
 // pointer, and does not clip it to the web contents. Crop the image to its
 // top-left `kMaxDragImageSize` region and clamp `cursor_offset` to the cropped
 // image, so that the image stays small and the pointer is always within it.
+// Cropping copies into a newly allocated, tightly packed SkBitmap so that
+// `rowBytes() == minRowBytes()` holds for Mojo serialization (e.g. macOS App
+// Shim `WebContentsNSViewProxy::StartDrag`) and the oversized source pixel
+// buffer is not retained.
 // ash::DragDropController::SetDragImage() applies the same limits on ChromeOS.
-void ClampDragImage(gfx::ImageSkia& image, gfx::Vector2d& cursor_offset) {
+gfx::ImageSkia ClampDragImage(const SkBitmap& bitmap,
+                              float scale,
+                              gfx::Vector2d& out_cursor_offset) {
+  gfx::ImageSkia image = gfx::ImageSkia::CreateFromBitmap(bitmap, scale);
   if (!base::FeatureList::IsEnabled(features::kClampDragImage) ||
       image.isNull()) {
-    return;
+    return image;
   }
 
   if (image.width() > blink::kMaxDragImageSize.width() ||
       image.height() > blink::kMaxDragImageSize.height()) {
-    image = gfx::ImageSkiaOperations::ExtractSubset(
-        image, gfx::Rect(blink::kMaxDragImageSize));
+    const gfx::Size max_pixel_size =
+        gfx::ScaleToCeiledSize(blink::kMaxDragImageSize, scale);
+    const int clamped_width = std::min(bitmap.width(), max_pixel_size.width());
+    const int clamped_height =
+        std::min(bitmap.height(), max_pixel_size.height());
+    SkBitmap cropped;
+    const SkImageInfo cropped_info =
+        bitmap.info().makeWH(clamped_width, clamped_height);
+    if (clamped_width > 0 && clamped_height > 0 &&
+        cropped.tryAllocPixels(cropped_info) &&
+        bitmap.readPixels(cropped.pixmap(), /*srcX=*/0, /*srcY=*/0)) {
+      image = gfx::ImageSkia::CreateFromBitmap(cropped, scale);
+    } else {
+      image = gfx::ImageSkia();
+    }
   }
-  cursor_offset =
-      gfx::Vector2d(std::clamp(cursor_offset.x(), 0, image.width()),
-                    std::clamp(cursor_offset.y(), 0, image.height()));
+  out_cursor_offset =
+      gfx::Vector2d(std::clamp(out_cursor_offset.x(), 0, image.width()),
+                    std::clamp(out_cursor_offset.y(), 0, image.height()));
+  return image;
 }
 
 }  // namespace
@@ -3682,9 +3706,8 @@ void RenderWidgetHostImpl::StartDragging(
                                source_rfh.GetGlobalFrameToken());
   }
   float scale = GetScaleFactorForView(GetView());
-  gfx::ImageSkia image = gfx::ImageSkia::CreateFromBitmap(bitmap, scale);
   gfx::Vector2d offset = cursor_offset_in_dip;
-  ClampDragImage(image, offset);
+  gfx::ImageSkia image = ClampDragImage(bitmap, scale, offset);
   gfx::Rect rect = drag_obj_rect_in_dip;
 #if BUILDFLAG(IS_WIN)
   // Scale the offset by device scale factor, otherwise the drag

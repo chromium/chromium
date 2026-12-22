@@ -98,6 +98,9 @@
 #include "third_party/blink/public/mojom/drag/drag.mojom.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-shared.h"
 #include "third_party/blink/public/mojom/input/touch_event.mojom.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "third_party/skia/include/core/SkColor.h"
+#include "third_party/skia/include/core/SkRect.h"
 #include "ui/base/clipboard/clipboard_constants.h"
 #include "ui/base/cursor/cursor.h"
 #include "ui/base/ui_base_features.h"
@@ -112,8 +115,11 @@
 #include "ui/events/keycodes/keyboard_codes.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/gfx/geometry/vector2d.h"
 #include "ui/gfx/image/image.h"
 #include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/mojom/image.mojom.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "content/browser/renderer_host/render_widget_host_view_android.h"
@@ -4143,6 +4149,42 @@ TEST_F(RenderWidgetHostDragTest, DragImageAndCursorOffsetAreClamped) {
   StartDragWithImage(small_bitmap, gfx::Vector2d(-50, 500));
   EXPECT_EQ(gfx::Size(100, 80), drag_image().size());
   EXPECT_EQ(gfx::Vector2d(0, 80), drag_image_cursor_offset());
+}
+
+// Regression test for https://crbug.com/597167662.
+// Cropping an oversized drag image must produce tightly packed pixel storage
+// (rowBytes == minRowBytes) so Mojo serialization (such as macOS App Shim
+// remote_cocoa::mojom::WebContentsNSViewProxy::StartDrag) does not CHECK-fail.
+TEST_F(RenderWidgetHostDragTest, ClampedDragImageIsTightlyPackedForMojo) {
+  ASSERT_EQ(1.f, GetRenderWidgetHost()->GetView()->GetDeviceScaleFactor());
+
+  SkBitmap wide_bitmap;
+  wide_bitmap.allocN32Pixels(blink::kMaxDragImageSize.width() + 200, 120);
+  wide_bitmap.eraseColor(SK_ColorRED);
+  wide_bitmap.erase(SK_ColorGREEN,
+                    SkIRect::MakeWH(blink::kMaxDragImageSize.width(), 120));
+
+  StartDragWithImage(wide_bitmap, gfx::Vector2d(10, 10));
+  ASSERT_FALSE(drag_image().isNull());
+  EXPECT_EQ(gfx::Size(blink::kMaxDragImageSize.width(), 120),
+            drag_image().size());
+
+  const SkBitmap* clamped_bitmap = drag_image().bitmap();
+  ASSERT_NE(nullptr, clamped_bitmap);
+  EXPECT_EQ(clamped_bitmap->rowBytes(), clamped_bitmap->info().minRowBytes());
+  EXPECT_EQ(SK_ColorGREEN, clamped_bitmap->getColor(
+                               blink::kMaxDragImageSize.width() - 1, 119));
+
+  // Verify the cropped drag image round-trips cleanly through
+  // gfx::mojom::ImageSkia (same Mojo path used by macOS App Shims).
+  gfx::ImageSkia input = drag_image();
+  gfx::ImageSkia output;
+  ASSERT_TRUE(mojo::test::SerializeAndDeserialize<gfx::mojom::ImageSkia>(
+      input, output));
+  ASSERT_FALSE(output.isNull());
+  EXPECT_EQ(gfx::Size(blink::kMaxDragImageSize.width(), 120), output.size());
+  EXPECT_EQ(SK_ColorGREEN, output.bitmap()->getColor(
+                               blink::kMaxDragImageSize.width() - 1, 119));
 }
 
 // Hiding the RenderWidgetHostImpl instance via a call to WasHidden should

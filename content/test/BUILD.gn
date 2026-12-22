@@ -3496,6 +3496,7 @@ test("content_unittests") {
     "//ui/gfx/geometry",
     "//ui/gfx/geometry:geometry_skia",
     "//ui/gfx/geometry/mojom:mojom_traits",
+    "//ui/gfx/image/mojom",
     "//ui/gfx/ipc",
     "//ui/gl",
     "//ui/gl:gl_headers",
