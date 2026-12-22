@@ -1,5 +1,5 @@
 caption: Enable TLS 1.3 Early Data
-default: true
+default: null
 desc: |-
   TLS 1.3 Early Data is an extension to TLS 1.3 to send an HTTP request simultaneously with the TLS handshake.
 
@@ -20,13 +20,13 @@ example_value: true
 features:
   dynamic_refresh: true
   per_profile: false
-future_on:
-- fuchsia
 items:
 - caption: Enable the TLS 1.3 Early Data
   value: true
 - caption: Disable the TLS 1.3 Early Data
   value: false
+- caption: Follow the default rollout process for TLS 1.3 Early Data
+  value: null
 owners:
 - bashi@chromium.org
 - blink-network-stack@google.com
