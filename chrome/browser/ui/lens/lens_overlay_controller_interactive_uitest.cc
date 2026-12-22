@@ -1190,6 +1190,57 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerCsbTest, HidesCsbWhenDisabled) {
                           "el.getBoundingClientRect().height === 0")));
 }
 
+class LensOverlayControllerHideCsbFlagTest
+    : public LensOverlayControllerCUJTest {
+ public:
+  LensOverlayControllerHideCsbFlagTest() = default;
+  ~LensOverlayControllerHideCsbFlagTest() override = default;
+
+  void SetUpFeatureList() override {
+    feature_list_.InitWithFeaturesAndParameters(
+        /*enabled_features=*/
+        {{lens::features::kLensOverlay, {}},
+         {media::kContextMenuSearchForVideoFrame, {}},
+         {lens::features::kLensOverlayContextualSearchbox,
+          {{"use-pdfs-as-context", "true"}, {"auto-focus-searchbox", "false"}}},
+         {lens::features::kLensOverlayHideContextualSearchbox, {}}},
+        /*disabled_features=*/{features::kNonBlockingOsClipboardReads});
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerHideCsbFlagTest,
+                       HidesCsbWhenHideFlagEnabled) {
+  WaitForTemplateURLServiceToLoad();
+  DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kOverlayId);
+
+  const DeepQuery kPathToOverlaySearchboxInput{
+      "lens-overlay-app",
+      "cr-lens-searchbox",
+      "cr-searchbox-input",
+      "input",
+  };
+  const DeepQuery kPathToMoreOptionsButton{
+      "lens-overlay-app",
+      "#moreOptionsButton",
+  };
+
+  RunTestSequence(
+      OpenLensOverlayProgrammatically(/*should_show_csb=*/true),
+      InAnyContext(
+          InstrumentNonTabWebView(kOverlayId,
+                                  LensOverlayController::kOverlayId),
+          WaitForWebContentsReady(
+              kOverlayId, GURL(chrome::kChromeUILensOverlayUntrustedURL))),
+      InSameContext(WaitForShow(LensOverlayController::kOverlayId),
+                    WaitForScreenshotRendered(kOverlayId),
+                    CheckJsResultAt(kOverlayId, kPathToOverlaySearchboxInput,
+                                    "(el) => el.offsetParent === null || "
+                                    "el.getBoundingClientRect().width === 0 || "
+                                    "el.getBoundingClientRect().height === 0"),
+                    CheckJsResultAt(kOverlayId, kPathToMoreOptionsButton,
+                                    "(el) => el.offsetParent !== null")));
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          ParameterizedLensOverlayControllerCUJTest,
                          testing::Bool());

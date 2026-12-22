@@ -33,6 +33,11 @@ BASE_DECLARE_FEATURE(kLensOverlayTranslateLanguages);
 COMPONENT_EXPORT(LENS_FEATURES)
 BASE_DECLARE_FEATURE(kLensOverlayContextualSearchbox);
 
+// Visually hides the contextual searchbox in the Lens overlay without
+// affecting contextualization behavior.
+COMPONENT_EXPORT(LENS_FEATURES)
+BASE_DECLARE_FEATURE(kLensOverlayHideContextualSearchbox);
+
 // Enables the migration for Lens overlay suggestions URL params, independent
 // of the CSB feature.
 COMPONENT_EXPORT(LENS_FEATURES)
@@ -823,6 +828,11 @@ extern bool IsLensOverlayTextSelectionContextMenuEntrypointContextualized();
 // internal debugging only.
 COMPONENT_EXPORT(LENS_FEATURES)
 extern bool IsLensOverlayForceEmptyCsbQueryEnabled();
+
+// Whether to visually hide the contextual searchbox in the Lens overlay
+// without affecting contextualization behavior.
+COMPONENT_EXPORT(LENS_FEATURES)
+extern bool IsLensOverlayHideContextualSearchboxEnabled();
 
 // Whether the feature to enable the special handling for video citations is
 // enabled.

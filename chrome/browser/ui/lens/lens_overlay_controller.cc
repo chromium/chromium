@@ -1038,16 +1038,21 @@ void LensOverlayController::InitializeOverlayUI(
 
   auto* lens_session_metrics_logger = GetLensSessionMetricsLogger();
 
-  lens_session_metrics_logger->OnContextualSearchboxShown();
   lens_session_metrics_logger->OnInitialPageContentRetrieved(
       /*page_content_type=*/init_data.page_contents_.empty()
           ? lens::MimeType::kUnknown
           : init_data.primary_content_type_);
 
-  // Only show the CSB if the results side panel is not open.
+  // Only show the CSB if the results side panel is not open and the CSB is not
+  // hidden.
   bool is_side_panel_open = IsResultsSidePanelShowingOrWillOpen();
-  page_->ShouldShowContextualSearchBox(
-      !is_side_panel_open && lens_search_controller_->should_show_csb());
+  const bool should_show_csb =
+      !is_side_panel_open && lens_search_controller_->should_show_csb() &&
+      !lens::features::IsLensOverlayHideContextualSearchboxEnabled();
+  if (should_show_csb) {
+    lens_session_metrics_logger->OnContextualSearchboxShown();
+  }
+  page_->ShouldShowContextualSearchBox(should_show_csb);
   // Send the initial CSB viewport thumbnail.
   lens_search_controller_->HandleThumbnailCreatedBitmap(
       init_data.initial_screenshot_);

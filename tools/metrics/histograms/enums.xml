@@ -20774,6 +20774,7 @@ from previous Chrome versions.
   <int value="1637615389" label="PrintServerScaling:enabled"/>
   <int value="1638123293" label="DeprecateAltClick:disabled"/>
   <int value="1638327428" label="NewTabSearchEngineUrlAndroid:disabled"/>
+  <int value="1638338391" label="LensOverlayHideContextualSearchbox:disabled"/>
   <int value="1638582559" label="UpdatedCellularActivationUi:disabled"/>
   <int value="1638617234" label="GetTheMostOutOfChrome:disabled"/>
   <int value="1638927687" label="AutofillRichMetadataQueries:disabled"/>
@@ -22457,6 +22458,7 @@ from previous Chrome versions.
       label="cast-streaming-force-enable-hardware-av1:disabled"/>
   <int value="2126030721" label="VCBackgroundBlur:disabled"/>
   <int value="2126203058" label="force-show-update-menu-badge"/>
+  <int value="2126494560" label="LensOverlayHideContextualSearchbox:enabled"/>
   <int value="2126699423" label="MediaAppImageMantisMakeASticker:enabled"/>
   <int value="2126724836" label="TpcdHeuristicsGrants:disabled"/>
   <int value="2127461683"

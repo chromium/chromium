@@ -32,6 +32,9 @@ BASE_FEATURE(kLensOverlayTranslateLanguages, base::FEATURE_DISABLED_BY_DEFAULT);
 
 BASE_FEATURE(kLensOverlayContextualSearchbox, base::FEATURE_ENABLED_BY_DEFAULT);
 
+BASE_FEATURE(kLensOverlayHideContextualSearchbox,
+             base::FEATURE_DISABLED_BY_DEFAULT);
+
 BASE_FEATURE(kLensOverlaySuggestionsMigration,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
@@ -1018,6 +1021,10 @@ bool IsLensOverlayTextSelectionContextMenuEntrypointContextualized() {
 
 bool IsLensOverlayForceEmptyCsbQueryEnabled() {
   return base::FeatureList::IsEnabled(kLensOverlayForceEmptyCsbQuery);
+}
+
+bool IsLensOverlayHideContextualSearchboxEnabled() {
+  return base::FeatureList::IsEnabled(kLensOverlayHideContextualSearchbox);
 }
 
 bool IsLensVideoCitationsEnabled() {

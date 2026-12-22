@@ -3340,6 +3340,12 @@ inline constexpr char kLensOverlayForceEmptyCsbQueryName[] =
 inline constexpr char kLensOverlayForceEmptyCsbQueryDescription[] =
     "Forces Lens overlay to issue an empty CSB query on invocation.";
 
+inline constexpr char kLensOverlayHideContextualSearchboxName[] =
+    "Lens overlay hide contextual searchbox";
+inline constexpr char kLensOverlayHideContextualSearchboxDescription[] =
+    "Visually hides the contextual searchbox in the Lens overlay without "
+    "changing contextualization behavior.";
+
 inline constexpr char kLensOverlayNonBlockingPrivacyNoticeName[] =
     "Lens overlay non-blocking privacy notice";
 inline constexpr char kLensOverlayNonBlockingPrivacyNoticeDescription[] =

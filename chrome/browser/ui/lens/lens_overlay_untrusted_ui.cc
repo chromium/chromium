@@ -185,9 +185,11 @@ LensOverlayUntrustedUI::LensOverlayUntrustedUI(content::WebUI* web_ui)
       "darkMode",
       lens::LensOverlayShouldUseDarkMode(
           ThemeServiceFactory::GetForProfile(Profile::FromWebUI(web_ui))));
-  html_source->AddBoolean("enableOverlayContextualSearchbox",
-                          lens::IsLensOverlayContextualSearchboxEnabled(
-                              Profile::FromWebUI(web_ui)));
+  html_source->AddBoolean(
+      "enableOverlayContextualSearchbox",
+      lens::IsLensOverlayContextualSearchboxEnabled(
+          Profile::FromWebUI(web_ui)) &&
+          !lens::features::IsLensOverlayHideContextualSearchboxEnabled());
   html_source->AddBoolean(
       "enableGhostLoader",
       lens::features::EnableContextualSearchboxGhostLoader());

@@ -12094,6 +12094,12 @@ const FeatureEntry kFeatureEntries[] = {
      kOsDesktop,
      FEATURE_VALUE_TYPE(
          lens::features::kLensOverlayNonBlockingPrivacyNoticeForImageSearch)},
+
+    {"lens-overlay-hide-contextual-searchbox",
+     flag_descriptions::kLensOverlayHideContextualSearchboxName,
+     flag_descriptions::kLensOverlayHideContextualSearchboxDescription,
+     kOsDesktop,
+     FEATURE_VALUE_TYPE(lens::features::kLensOverlayHideContextualSearchbox)},
 #endif
 
     {"migrate-syncing-user-to-signed-in",

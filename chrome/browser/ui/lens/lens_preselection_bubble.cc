@@ -125,7 +125,8 @@ void LensPreselectionBubble::Init() {
   label_->SetHorizontalAlignment(gfx::ALIGN_LEFT);
   label_->SetAllowCharacterBreak(false);
   if (lens::IsLensOverlayContextualSearchboxEnabled(
-          tab_handle_.Get()->GetBrowserWindowInterface()->GetProfile())) {
+          tab_handle_.Get()->GetBrowserWindowInterface()->GetProfile()) &&
+      !lens::features::IsLensOverlayHideContextualSearchboxEnabled()) {
     auto button = views::CreateVectorImageButtonWithNativeTheme(
         base::RepeatingClosure(),
         ::features::IsRoundedIconsEnabled() ? kHelpCustomIcon

@@ -781,7 +781,9 @@ export class LensOverlayAppElement extends LensOverlayAppElementBase {
     this.browserProxy.handler.acceptPrivacyNotice();
     this.isPrivacyNoticeVisible = false;
     this.hasPermissionsForSession = true;
-    this.focusSearchbox();
+    if (this.isLensOverlayContextualSearchboxVisible) {
+      this.focusSearchbox();
+    }
   }
 
   setSearchboxFocusForTesting(isFocused: boolean) {

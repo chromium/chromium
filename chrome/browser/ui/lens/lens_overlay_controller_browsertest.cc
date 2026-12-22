@@ -73,6 +73,7 @@
 #include "chrome/browser/ui/lens/lens_overlay_wait_for_paint_utils.h"
 #include "chrome/browser/ui/lens/lens_permission_bubble_controller.h"
 #include "chrome/browser/ui/lens/lens_search_controller.h"
+#include "chrome/browser/ui/lens/lens_search_feature_flag_utils.h"
 #include "chrome/browser/ui/lens/lens_searchbox_controller.h"
 #include "chrome/browser/ui/lens/test_lens_overlay_controller.h"
 #include "chrome/browser/ui/lens/test_lens_search_contextualization_controller.h"
@@ -395,7 +396,7 @@ class LensOverlayPageFake : public lens::mojom::LensPage {
   SkBitmap last_received_screenshot_;
   std::optional<bool> last_received_is_side_panel_open_;
   std::vector<lens::mojom::OverlayObjectPtr> last_received_objects_;
-  bool last_received_should_show_contextual_searchbox_ = false;
+  std::optional<bool> last_received_should_show_contextual_searchbox_;
   lens::mojom::TextPtr last_received_text_;
   bool did_notify_results_opened_ = false;
   bool did_notify_overlay_closing_ = false;
@@ -3075,8 +3076,10 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserPDFContextualizationTest,
   // Verify the searchbox was shown.
   auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
   ASSERT_TRUE(fake_controller);
-  EXPECT_TRUE(fake_controller->fake_overlay_page_
-                  .last_received_should_show_contextual_searchbox_);
+  fake_controller->FlushForTesting();
+  EXPECT_THAT(fake_controller->fake_overlay_page_
+                  .last_received_should_show_contextual_searchbox_,
+              testing::Optional(true));
 }
 
 class LensOverlayControllerBrowserPDFProtectedPageTest
@@ -3257,8 +3260,10 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserPDFContextualizationTest,
   // large PDFs.
   auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
   ASSERT_TRUE(fake_controller);
-  EXPECT_TRUE(fake_controller->fake_overlay_page_
-                  .last_received_should_show_contextual_searchbox_);
+  fake_controller->FlushForTesting();
+  EXPECT_THAT(fake_controller->fake_overlay_page_
+                  .last_received_should_show_contextual_searchbox_,
+              testing::Optional(true));
   CloseOverlayAndWaitForOff(controller,
                             LensOverlayDismissalSource::kOverlayCloseButton);
 
@@ -4322,8 +4327,10 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerInnerTextEnabledSmallByteLimitTest,
   // the searchbox based on the page content that is received.
   auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
   ASSERT_TRUE(fake_controller);
-  EXPECT_TRUE(fake_controller->fake_overlay_page_
-                  .last_received_should_show_contextual_searchbox_);
+  fake_controller->FlushForTesting();
+  EXPECT_THAT(fake_controller->fake_overlay_page_
+                  .last_received_should_show_contextual_searchbox_,
+              testing::Optional(true));
 
   CloseOverlayAndWaitForOff(controller,
                             LensOverlayDismissalSource::kOverlayCloseButton);
@@ -4549,8 +4556,10 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerInnerTextAndApc,
   // Verify the searchbox was shown.
   auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
   ASSERT_TRUE(fake_controller);
-  EXPECT_TRUE(fake_controller->fake_overlay_page_
-                  .last_received_should_show_contextual_searchbox_);
+  fake_controller->FlushForTesting();
+  EXPECT_THAT(fake_controller->fake_overlay_page_
+                  .last_received_should_show_contextual_searchbox_,
+              testing::Optional(true));
 }
 
 // TODO(crbug.com/422479353): This test seems to be too slow on Windows ASAN.
@@ -6346,4 +6355,129 @@ IN_PROC_BROWSER_TEST_F(LensOverlayControllerBrowserTest,
   template_url_service->SetUserSelectedDefaultSearchProvider(http_google_turl);
   EXPECT_TRUE(toolbar_entry_point->GetEnabled());
   EXPECT_TRUE(toolbar_entry_point->GetVisible());
+}
+
+class LensOverlayControllerHideContextualSearchboxBrowserTest
+    : public LensOverlayControllerBrowserTest {
+ public:
+  LensOverlayControllerHideContextualSearchboxBrowserTest() = default;
+
+  void SetupFeatureList() override {
+    feature_list_.InitWithFeaturesAndParameters(
+        {{lens::features::kLensOverlay,
+          {{"results-search-url", kResultsSearchBaseUrl}}},
+         {lens::features::kLensOverlayContextualSearchbox,
+          {
+              {"send-page-url-for-contextualization", "true"},
+              {"use-inner-text-as-context", "true"},
+              {"update-viewport-each-query", "true"},
+          }},
+         {lens::features::kLensOverlayHideContextualSearchbox, {}},
+         {lens::features::kLensOverlayNonBlockingPrivacyNotice, {}}},
+        /*disabled_features=*/{
+            contextual_tasks::kContextualTasksUpdatedEntryPoints,
+            lens::features::kLensAimSuggestions,
+            lens::features::kLensOverlaySuggestionsMigration});
+  }
+};
+
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerHideContextualSearchboxBrowserTest,
+                       HidesCsbWithoutAffectingContextualization) {
+  base::HistogramTester histogram_tester;
+  WaitForPaint(kDocumentWithNonAsciiCharacters);
+
+  // Contextual searchbox feature utility should remain enabled so
+  // contextualization behavior is unchanged.
+  EXPECT_TRUE(
+      lens::IsLensOverlayContextualSearchboxEnabled(browser()->GetProfile()));
+
+  auto* controller = GetLensOverlayController();
+  ASSERT_EQ(controller->state(), State::kOff);
+
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_EQ(controller->state(), State::kScreenshot);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
+
+  // Non-blocking privacy notice hiding should not be affected.
+  EXPECT_FALSE(controller->ShouldHideNonBlockingPrivacyNotice());
+
+  // The overlay should be told not to show the contextual searchbox.
+  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
+  ASSERT_TRUE(fake_controller);
+  fake_controller->FlushForTesting();
+  EXPECT_THAT(fake_controller->fake_overlay_page_
+                  .last_received_should_show_contextual_searchbox_,
+              testing::Optional(false));
+
+  content::WebContents* overlay_web_contents = GetOverlayWebContents();
+  ASSERT_NE(overlay_web_contents, nullptr);
+  EXPECT_TRUE(content::WaitForLoadStop(overlay_web_contents));
+  EXPECT_EQ(false, content::EvalJs(overlay_web_contents,
+                                   "document.querySelector('lens-overlay-app')."
+                                   "isLensOverlayContextualSearchboxEnabled"));
+
+  // Page content should still be uploaded for contextualization.
+  auto* fake_search_controller = GetFakeLensSearchController();
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    const auto* input_data = fake_search_controller->last_uploaded_input_data();
+    return input_data && input_data->context_input.has_value() &&
+           !input_data->context_input->empty();
+  }));
+
+  CloseOverlayAndWaitForOff(controller,
+                            LensOverlayDismissalSource::kOverlayCloseButton);
+
+  // Verify CSB session-end metrics record that the searchbox was not shown and
+  // do not record follow-on CSB interaction histograms.
+  histogram_tester.ExpectUniqueSample(
+      "Lens.Overlay.ContextualSearchBox.ShownInSession",
+      /*sample=*/false,
+      /*expected_bucket_count=*/1);
+  histogram_tester.ExpectTotalCount(
+      "Lens.Overlay.ContextualSearchBox.FocusedInSession",
+      /*expected_count=*/0);
+  histogram_tester.ExpectTotalCount(
+      "Lens.Overlay.ContextualSuggest.ZPS.ShownInSession",
+      /*expected_count=*/0);
+  histogram_tester.ExpectTotalCount(
+      "Lens.Overlay.ContextualSuggest.QueryIssuedInSession",
+      /*expected_count=*/0);
+}
+
+IN_PROC_BROWSER_TEST_F(LensOverlayControllerHideContextualSearchboxBrowserTest,
+                       ShowsNonBlockingPrivacyNoticeWhenPermissionsUnset) {
+  WaitForPaint();
+
+  auto* prefs = browser()->GetProfile()->GetPrefs();
+  prefs->SetBoolean(lens::prefs::kLensSharingPageScreenshotEnabled, false);
+  prefs->SetBoolean(lens::prefs::kLensSharingPageContentEnabled, false);
+
+  auto* controller = GetLensOverlayController();
+  ASSERT_EQ(controller->state(), State::kOff);
+
+  OpenLensOverlay(LensOverlayInvocationSource::kAppMenu);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return controller->state() == State::kOverlay; }));
+
+  EXPECT_FALSE(controller->ShouldHideNonBlockingPrivacyNotice());
+
+  auto* fake_controller = static_cast<LensOverlayControllerFake*>(controller);
+  ASSERT_TRUE(fake_controller);
+  fake_controller->FlushForTesting();
+  EXPECT_THAT(fake_controller->fake_overlay_page_
+                  .last_received_should_show_contextual_searchbox_,
+              testing::Optional(false));
+
+  content::WebContents* overlay_web_contents = GetOverlayWebContents();
+  ASSERT_NE(overlay_web_contents, nullptr);
+  EXPECT_TRUE(content::WaitForLoadStop(overlay_web_contents));
+  EXPECT_EQ(true, content::EvalJs(overlay_web_contents,
+                                  "document.querySelector('lens-overlay-app')."
+                                  "isPrivacyNoticeVisible"));
+  EXPECT_EQ(false,
+            content::EvalJs(overlay_web_contents,
+                            "document.querySelector('lens-overlay-app')."
+                            "shadowRoot.querySelector('#privacyNotice') === "
+                            "null"));
 }

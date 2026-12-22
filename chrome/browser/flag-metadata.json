@@ -6622,6 +6622,11 @@
     "expiry_milestone": 142
   },
   {
+    "name": "lens-overlay-hide-contextual-searchbox",
+    "owners": ["nguyenbryan@google.com", "lens-chrome@google.com"],
+    "expiry_milestone": 170
+  },
+  {
     "name": "lens-overlay-navigation-history",
     "owners": [ "christianxu@google.com", "stkhapugin@chromium.org"],
     "expiry_milestone": 145
