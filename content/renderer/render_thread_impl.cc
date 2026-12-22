@@ -25,6 +25,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/functional/function_ref.h"
 #include "base/lazy_instance.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/discardable_memory_allocator.h"
 #include "base/memory/scoped_refptr.h"
@@ -140,6 +141,7 @@
 #include "net/base/url_util.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "services/service_manager/public/cpp/interface_provider.h"
+#include "services/viz/public/cpp/gpu/command_buffer_metrics.h"
 #include "services/viz/public/cpp/gpu/context_provider_command_buffer.h"
 #include "services/viz/public/cpp/gpu/gpu.h"
 #include "skia/ext/font_utils.h"
@@ -176,6 +178,7 @@
 #include "ui/base/ui_base_switches_util.h"
 #include "ui/display/display_switches.h"
 #include "ui/native_theme/native_theme.h"
+#include "url/gurl.h"
 #include "v8/include/v8-extension.h"
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1062,23 +1065,16 @@ namespace {
 
 scoped_refptr<viz::RasterContextProvider>
 CreateVideoFrameCompositorContextProvider(
-    scoped_refptr<gpu::GpuChannelHost> gpu_channel_host,
-    scoped_refptr<base::SingleThreadTaskRunner> compositor_task_runner) {
-  CHECK(compositor_task_runner);
+    scoped_refptr<gpu::GpuChannelHost> gpu_channel_host) {
   // This context is only used to create textures and mailbox them, so
   // use lower limits than the default.
-  auto context_provider = viz::ContextProviderCommandBuffer::CreateForRaster(
+  return viz::ContextProviderCommandBuffer::CreateForRaster(
       std::move(gpu_channel_host), kGpuStreamIdMedia, kGpuStreamPriorityMedia,
       GURL("chrome://gpu/RenderThreadImpl::CreateOffscreenContext/"
            "RenderCompositor"),
       /*automatic_flushes=*/false, /*support_locking=*/false,
       gpu::SharedMemoryLimits::ForMailboxContext(),
       viz::command_buffer_metrics::ContextType::RENDERER_COMPOSITOR);
-  // Ensure final destruction always runs on the video frame compositor thread,
-  // even if the last reference drops on the renderer main thread before
-  // BindToCurrentSequence() runs.
-  context_provider->SetDefaultTaskRunner(std::move(compositor_task_runner));
-  return context_provider;
 }
 
 }  // namespace
@@ -1098,28 +1094,48 @@ RenderThreadImpl::VideoFrameCompositorContextCache::
 RenderThreadImpl::VideoFrameCompositorContextCache::
     ~VideoFrameCompositorContextCache() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  ClearCachedContextProvider();
+}
+
+void RenderThreadImpl::VideoFrameCompositorContextCache::CacheContextProvider(
+    scoped_refptr<gpu::GpuChannelHost> gpu_channel_host) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!context_provider_);
+  if (!compositor_task_runner_) {
+    compositor_task_runner_ = compositor_task_runner_cb_.Run();
+    CHECK(compositor_task_runner_);
+  }
+  context_provider_ =
+      CreateVideoFrameCompositorContextProvider(std::move(gpu_channel_host));
+}
+
+void RenderThreadImpl::VideoFrameCompositorContextCache::
+    ClearCachedContextProvider() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!context_provider_) {
+    return;
+  }
+  CHECK(compositor_task_runner_);
+  compositor_task_runner_->ReleaseSoon(FROM_HERE, std::move(context_provider_));
 }
 
 scoped_refptr<viz::RasterContextProvider>
 RenderThreadImpl::VideoFrameCompositorContextCache::GetContextProviderSync(
-    scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+    const viz::RasterContextProvider* unwanted_context_provider,
     base::FunctionRef<scoped_refptr<gpu::GpuChannelHost>()>
         establish_gpu_channel_sync_cb) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
-  scoped_refptr<base::SingleThreadTaskRunner> compositor_task_runner =
-      compositor_task_runner_cb_.Run();
-  CHECK(compositor_task_runner);
-  if (context_provider_ && context_provider_ != unwanted_context_provider) {
+  if (context_provider_ &&
+      context_provider_.get() != unwanted_context_provider) {
     return context_provider_;
   }
-  context_provider_.reset();
+  ClearCachedContextProvider();
   scoped_refptr<gpu::GpuChannelHost> gpu_channel_host =
       establish_gpu_channel_sync_cb();
   if (!gpu_channel_host) {
     return nullptr;
   }
-  context_provider_ = CreateVideoFrameCompositorContextProvider(
-      std::move(gpu_channel_host), std::move(compositor_task_runner));
+  CacheContextProvider(std::move(gpu_channel_host));
   return context_provider_;
 }
 
@@ -1143,11 +1159,11 @@ RenderThreadImpl::VideoFrameCompositorContextCache::GetSharedImageInterfaceSync(
 }
 
 void RenderThreadImpl::VideoFrameCompositorContextCache::RequestAsync(
-    scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+    const viz::RasterContextProvider* unwanted_context_provider,
     VideoFrameCompositorContextCallback callback) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_gpu_compositing_disabled_cb_.Run()) {
-    context_provider_.reset();
+    ClearCachedContextProvider();
     if (shared_image_interface_ && !shared_image_interface_->IsLost()) {
       std::move(callback).Run(/*use_gpu_compositing=*/false, nullptr,
                               shared_image_interface_);
@@ -1155,28 +1171,27 @@ void RenderThreadImpl::VideoFrameCompositorContextCache::RequestAsync(
     }
     shared_image_interface_.reset();
   } else {
-    if (context_provider_ && context_provider_ != unwanted_context_provider) {
+    if (context_provider_ &&
+        context_provider_.get() != unwanted_context_provider) {
       std::move(callback).Run(/*use_gpu_compositing=*/true, context_provider_,
                               nullptr);
       return;
     }
-    context_provider_.reset();
+    ClearCachedContextProvider();
   }
 
-  establish_gpu_channel_cb_.Run(base::BindOnce(
-      &VideoFrameCompositorContextCache::OnGpuChannelEstablished,
-      weak_factory_.GetWeakPtr(), std::move(unwanted_context_provider),
-      std::move(callback)));
+  establish_gpu_channel_cb_.Run(
+      base::BindOnce(&VideoFrameCompositorContextCache::OnGpuChannelEstablished,
+                     weak_factory_.GetWeakPtr(), std::move(callback)));
 }
 
 void RenderThreadImpl::VideoFrameCompositorContextCache::
     OnGpuChannelEstablished(
-        scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
         VideoFrameCompositorContextCallback callback,
         scoped_refptr<gpu::GpuChannelHost> gpu_channel_host) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   if (is_gpu_compositing_disabled_cb_.Run()) {
-    context_provider_.reset();
+    ClearCachedContextProvider();
     if (!shared_image_interface_ || shared_image_interface_->IsLost()) {
       shared_image_interface_ =
           gpu_channel_host
@@ -1190,7 +1205,7 @@ void RenderThreadImpl::VideoFrameCompositorContextCache::
 
   // Another concurrent request may have created a valid provider while
   // EstablishGpuChannel() was in flight.
-  if (context_provider_ && context_provider_ != unwanted_context_provider) {
+  if (context_provider_) {
     std::move(callback).Run(/*use_gpu_compositing=*/true, context_provider_,
                             nullptr);
     return;
@@ -1201,8 +1216,7 @@ void RenderThreadImpl::VideoFrameCompositorContextCache::
     return;
   }
 
-  context_provider_ = CreateVideoFrameCompositorContextProvider(
-      std::move(gpu_channel_host), compositor_task_runner_cb_.Run());
+  CacheContextProvider(std::move(gpu_channel_host));
   std::move(callback).Run(/*use_gpu_compositing=*/true, context_provider_,
                           nullptr);
 }
@@ -1229,17 +1243,17 @@ RenderThreadImpl::EnsureVideoFrameCompositorContextCache() {
 
 scoped_refptr<viz::RasterContextProvider>
 RenderThreadImpl::GetVideoFrameCompositorContextProvider(
-    scoped_refptr<viz::RasterContextProvider> unwanted_context_provider) {
+    const viz::RasterContextProvider* unwanted_context_provider) {
   return EnsureVideoFrameCompositorContextCache().GetContextProviderSync(
-      std::move(unwanted_context_provider),
+      unwanted_context_provider,
       [this]() { return EstablishGpuChannelSync(); });
 }
 
 void RenderThreadImpl::RequestVideoFrameCompositorContextProviderAsync(
-    scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+    const viz::RasterContextProvider* unwanted_context_provider,
     VideoFrameCompositorContextCallback callback) {
   EnsureVideoFrameCompositorContextCache().RequestAsync(
-      std::move(unwanted_context_provider), std::move(callback));
+      unwanted_context_provider, std::move(callback));
 }
 
 scoped_refptr<gpu::SharedImageInterface>

@@ -12,11 +12,13 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/function_ref.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/run_loop.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
 #include "base/test/task_environment.h"
 #include "base/threading/platform_thread.h"
 #include "base/threading/thread.h"
@@ -28,6 +30,7 @@
 #include "gpu/config/gpu_info.h"
 #include "gpu/ipc/client/gpu_channel_host.h"
 #include "mojo/public/cpp/system/message_pipe.h"
+#include "services/viz/public/cpp/gpu/context_provider_command_buffer.h"
 #include "services/viz/public/mojom/gpu.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -120,8 +123,8 @@ TEST_F(RenderThreadImplUnittest, IdentifyAlexaTop10NonGoogleSite) {
 
 namespace {
 
-// Wraps a compositor thread task runner to observe DeleteSoon tasks posted by
-// ContextProviderCommandBuffer::Release() from off-thread drops.
+// Wraps a compositor thread task runner to observe ReleaseSoon tasks posted
+// from the renderer main thread.
 // Thread-safe: task posting delegates to the thread-safe underlying runner,
 // and observation counters use std::atomic for cross-thread reads in tests.
 class TrackingSingleThreadTaskRunner : public base::SingleThreadTaskRunner {
@@ -230,11 +233,10 @@ class VideoFrameCompositorContextCacheTest : public testing::Test {
     }
   }
 
-  void RequestAsync(
-      ContextRequestResult* out_result,
-      scoped_refptr<viz::RasterContextProvider> unwanted = nullptr) {
+  void RequestAsync(ContextRequestResult* out_result,
+                    const viz::RasterContextProvider* unwanted = nullptr) {
     cache_->RequestAsync(
-        std::move(unwanted),
+        unwanted,
         base::BindOnce(
             [](ContextRequestResult* result, bool use_gpu_compositing,
                scoped_refptr<viz::RasterContextProvider> context_provider,
@@ -264,12 +266,63 @@ class VideoFrameCompositorContextCacheTest : public testing::Test {
     run_loop.Run();
   }
 
+  // Blocks `compositor_thread_` with a task simulating an already-queued
+  // ContextProviderCommandBuffer::OnLostContext() callback running before any
+  // task posted by `evict_on_main_thread`. Verifies that `provider` still has
+  // refcount >= 1 (so base::WrapRefCounted succeeds without hitting
+  // AddRefWithCheck) until ReleaseSoon drops the final ref on
+  // `compositor_thread_`.
+  void ExpectProviderRetainsRefForQueuedCompositorTask(
+      viz::ContextProviderCommandBuffer* provider,
+      base::FunctionRef<void()> evict_on_main_thread) {
+    ASSERT_NE(provider, nullptr);
+    // Match post-BindToCurrentSequence() teardown behavior so a regression to
+    // main-thread reset() posts DeleteSoon() instead of UAF-ing synchronously.
+    provider->SetDefaultTaskRunner(tracking_compositor_task_runner_);
+    base::WaitableEvent compositor_task_started;
+    base::WaitableEvent allow_compositor_task_to_proceed;
+    bool had_at_least_one_ref = false;
+    bool wrap_ref_counted_succeeded = false;
+
+    compositor_thread_.task_runner()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          compositor_task_started.Signal();
+          allow_compositor_task_to_proceed.Wait();
+          had_at_least_one_ref = provider->HasAtLeastOneRef();
+          if (had_at_least_one_ref) {
+            scoped_refptr<viz::ContextProviderCommandBuffer> self =
+                base::WrapRefCounted(provider);
+            wrap_ref_counted_succeeded = (self.get() == provider);
+            self.reset();
+          }
+        }));
+
+    compositor_task_started.Wait();
+    const int tasks_before =
+        tracking_compositor_task_runner_->non_nestable_task_count();
+    evict_on_main_thread();
+    EXPECT_TRUE(provider->HasAtLeastOneRef());
+
+    allow_compositor_task_to_proceed.Signal();
+    FlushCompositorThread();
+
+    EXPECT_TRUE(had_at_least_one_ref);
+    EXPECT_TRUE(wrap_ref_counted_succeeded);
+    EXPECT_GT(tracking_compositor_task_runner_->non_nestable_task_count(),
+              tasks_before);
+    EXPECT_EQ(tracking_compositor_task_runner_->last_non_nestable_thread_id(),
+              compositor_thread_.GetThreadId());
+    EXPECT_NE(tracking_compositor_task_runner_->last_non_nestable_thread_id(),
+              base::PlatformThread::CurrentId());
+  }
+
   base::test::TaskEnvironment task_environment_;
   base::Thread compositor_thread_{"TestVideoFrameCompositor"};
   scoped_refptr<TrackingSingleThreadTaskRunner>
       tracking_compositor_task_runner_;
   bool is_gpu_compositing_disabled_ = false;
   int establish_channel_calls_ = 0;
+  int compositor_task_runner_calls_ = 0;
   scoped_refptr<gpu::GpuChannelHost> synchronous_channel_host_;
   std::vector<RenderThreadImpl::EstablishGpuChannelCallback>
       pending_channel_callbacks_;
@@ -289,7 +342,8 @@ class VideoFrameCompositorContextCacheTest : public testing::Test {
 
   bool IsGpuCompositingDisabled() const { return is_gpu_compositing_disabled_; }
 
-  scoped_refptr<base::SingleThreadTaskRunner> CompositorTaskRunner() const {
+  scoped_refptr<base::SingleThreadTaskRunner> CompositorTaskRunner() {
+    ++compositor_task_runner_calls_;
     return tracking_compositor_task_runner_;
   }
 };
@@ -355,30 +409,59 @@ TEST_F(VideoFrameCompositorContextCacheTest,
   EXPECT_EQ(first_result.context_provider, second_result.context_provider);
 }
 
+// Verifies that replacing an unwanted provider releases the evicted cached
+// provider on the compositor thread via ReleaseSoon() while keeping
+// refcount >= 1 for already-queued compositor-thread tasks.
 TEST_F(VideoFrameCompositorContextCacheTest,
        UnwantedProviderReplacedAndDeletedOnCompositorThread) {
   ContextRequestResult initial_result;
   ContextRequestResult replacement_result;
   RequestAsync(&initial_result);
   ResolvePendingChannelRequests(CreateGpuChannelHost());
-  const viz::RasterContextProvider* stale_ptr =
-      initial_result.context_provider.get();
+  ASSERT_NE(initial_result.context_provider, nullptr);
+  auto* stale_provider = static_cast<viz::ContextProviderCommandBuffer*>(
+      initial_result.context_provider.get());
+  initial_result.context_provider.reset();
 
-  RequestAsync(&replacement_result, std::move(initial_result.context_provider));
-  const int deletes_while_pending =
-      tracking_compositor_task_runner_->non_nestable_task_count();
+  ExpectProviderRetainsRefForQueuedCompositorTask(stale_provider, [&]() {
+    RequestAsync(&replacement_result, stale_provider);
+  });
   ResolvePendingChannelRequests(CreateGpuChannelHost());
+
+  EXPECT_EQ(establish_channel_calls_, 2);
+  EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
+  EXPECT_TRUE(replacement_result.called);
+  EXPECT_NE(replacement_result.context_provider, nullptr);
+}
+
+// Verifies that when a second caller passes a stale unwanted provider after
+// another request already replaced the cache, the fast path returns the cached
+// provider without evicting it or posting an extra ReleaseSoon().
+TEST_F(VideoFrameCompositorContextCacheTest,
+       CachedProviderFastPathIgnoresStaleUnwantedProvider) {
+  ContextRequestResult initial_result;
+  ContextRequestResult replacement_result;
+  ContextRequestResult fast_path_result;
+  RequestAsync(&initial_result);
+  ResolvePendingChannelRequests(CreateGpuChannelHost());
+  ASSERT_NE(initial_result.context_provider, nullptr);
+  scoped_refptr<viz::RasterContextProvider> second_caller_stale_ref =
+      initial_result.context_provider;
+  initial_result.context_provider.reset();
+
+  RequestAsync(&replacement_result, second_caller_stale_ref.get());
+  ResolvePendingChannelRequests(CreateGpuChannelHost());
+  FlushCompositorThread();
+  EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
+
+  RequestAsync(&fast_path_result, second_caller_stale_ref.get());
   FlushCompositorThread();
 
   EXPECT_EQ(establish_channel_calls_, 2);
-  EXPECT_EQ(deletes_while_pending, 0);
   EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
-  EXPECT_EQ(tracking_compositor_task_runner_->last_non_nestable_thread_id(),
-            compositor_thread_.GetThreadId());
-  EXPECT_NE(tracking_compositor_task_runner_->last_non_nestable_thread_id(),
-            base::PlatformThread::CurrentId());
-  EXPECT_NE(replacement_result.context_provider, nullptr);
-  EXPECT_NE(replacement_result.context_provider.get(), stale_ptr);
+  EXPECT_TRUE(fast_path_result.called);
+  EXPECT_EQ(fast_path_result.context_provider,
+            replacement_result.context_provider);
 }
 
 TEST_F(VideoFrameCompositorContextCacheTest,
@@ -448,22 +531,25 @@ TEST_F(VideoFrameCompositorContextCacheTest,
             first_result.shared_image_interface);
 }
 
+// Verifies that switching to software compositing releases the cached GPU
+// provider via ReleaseSoon() so an earlier compositor-thread callback still
+// observes refcount >= 1.
 TEST_F(VideoFrameCompositorContextCacheTest,
        SoftwareFallbackEvictsCachedContextProviderOnCompositorThread) {
   ContextRequestResult gpu_result;
   ContextRequestResult software_result;
   RequestAsync(&gpu_result);
   ResolvePendingChannelRequests(CreateGpuChannelHost());
+  auto* stale_provider = static_cast<viz::ContextProviderCommandBuffer*>(
+      gpu_result.context_provider.get());
   gpu_result.context_provider.reset();
   is_gpu_compositing_disabled_ = true;
 
-  RequestAsync(&software_result);
+  ExpectProviderRetainsRefForQueuedCompositorTask(
+      stale_provider, [&]() { RequestAsync(&software_result); });
   ResolvePendingChannelRequests(CreateGpuChannelHost());
-  FlushCompositorThread();
 
   EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
-  EXPECT_EQ(tracking_compositor_task_runner_->last_non_nestable_thread_id(),
-            compositor_thread_.GetThreadId());
   EXPECT_TRUE(software_result.called);
   EXPECT_FALSE(software_result.use_gpu_compositing);
   EXPECT_EQ(software_result.context_provider, nullptr);
@@ -485,24 +571,103 @@ TEST_F(VideoFrameCompositorContextCacheTest,
   EXPECT_NE(result.shared_image_interface, nullptr);
 }
 
+// Verifies that when GPU compositing is disabled while another async request
+// is in flight, OnGpuChannelEstablished() evicts the cached provider via
+// ReleaseSoon() without dropping its refcount to zero on the main thread.
 TEST_F(VideoFrameCompositorContextCacheTest,
-       DestroyedDuringPendingChannelDeletesUnwantedOnCompositorThread) {
+       MidFlightSoftwareFallbackEvictsCachedProviderViaReleaseSoon) {
+  ContextRequestResult first_result;
+  ContextRequestResult second_result;
+  RequestAsync(&first_result);
+  RequestAsync(&second_result);
+
+  ASSERT_EQ(pending_channel_callbacks_.size(), 2u);
+  auto first_cb = std::move(pending_channel_callbacks_.front());
+  pending_channel_callbacks_.erase(pending_channel_callbacks_.begin());
+  std::move(first_cb).Run(CreateGpuChannelHost());
+  ASSERT_NE(first_result.context_provider, nullptr);
+  auto* stale_provider = static_cast<viz::ContextProviderCommandBuffer*>(
+      first_result.context_provider.get());
+  first_result.context_provider.reset();
+
+  is_gpu_compositing_disabled_ = true;
+  ExpectProviderRetainsRefForQueuedCompositorTask(stale_provider, [&]() {
+    ResolvePendingChannelRequests(CreateGpuChannelHost());
+  });
+
+  EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
+  EXPECT_TRUE(second_result.called);
+  EXPECT_FALSE(second_result.use_gpu_compositing);
+  EXPECT_EQ(second_result.context_provider, nullptr);
+  EXPECT_NE(second_result.shared_image_interface, nullptr);
+}
+
+// Verifies that destroying the cache while EstablishGpuChannel() is pending
+// cancels the callback and releases the evicted provider via ReleaseSoon().
+TEST_F(VideoFrameCompositorContextCacheTest,
+       DestroyedDuringPendingChannelReleasesEvictedProviderOnCompositorThread) {
   ContextRequestResult initial_result;
   ContextRequestResult pending_result;
   RequestAsync(&initial_result);
   ResolvePendingChannelRequests(CreateGpuChannelHost());
+  ASSERT_NE(initial_result.context_provider, nullptr);
+  auto* stale_provider = static_cast<viz::ContextProviderCommandBuffer*>(
+      initial_result.context_provider.get());
+  initial_result.context_provider.reset();
 
-  RequestAsync(&pending_result, std::move(initial_result.context_provider));
-  cache_.reset();
-  ResolvePendingChannelRequests(nullptr);
-  FlushCompositorThread();
+  ExpectProviderRetainsRefForQueuedCompositorTask(stale_provider, [&]() {
+    RequestAsync(&pending_result, stale_provider);
+    cache_.reset();
+    ResolvePendingChannelRequests(nullptr);
+  });
 
   EXPECT_FALSE(pending_result.called);
   EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
-  EXPECT_EQ(tracking_compositor_task_runner_->last_non_nestable_thread_id(),
-            compositor_thread_.GetThreadId());
-  EXPECT_NE(tracking_compositor_task_runner_->last_non_nestable_thread_id(),
-            base::PlatformThread::CurrentId());
+}
+
+// Verifies the synchronous eviction path (used when
+// kAsyncVideoFrameCompositorContextProvider is disabled) keeps the evicted
+// provider's refcount >= 1 for already-queued compositor-thread tasks.
+TEST_F(VideoFrameCompositorContextCacheTest,
+       GetContextProviderSyncReleasesEvictedProviderViaReleaseSoon) {
+  scoped_refptr<viz::RasterContextProvider> initial_provider =
+      cache_->GetContextProviderSync(
+          nullptr, [this]() { return CreateGpuChannelHost(); });
+  ASSERT_NE(initial_provider, nullptr);
+  auto* stale_provider =
+      static_cast<viz::ContextProviderCommandBuffer*>(initial_provider.get());
+  initial_provider.reset();
+
+  scoped_refptr<viz::RasterContextProvider> replacement_provider;
+  ExpectProviderRetainsRefForQueuedCompositorTask(stale_provider, [&]() {
+    replacement_provider = cache_->GetContextProviderSync(
+        stale_provider, [this]() { return CreateGpuChannelHost(); });
+  });
+
+  EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
+  EXPECT_NE(replacement_provider, nullptr);
+  EXPECT_NE(replacement_provider.get(), stale_provider);
+}
+
+// Verifies that destroying the cache releases the cached provider via
+// ReleaseSoon() using the cached task runner without invoking the callback
+// during destruction.
+TEST_F(VideoFrameCompositorContextCacheTest,
+       DestructorReleasesCachedProviderViaReleaseSoon) {
+  ContextRequestResult result;
+  RequestAsync(&result);
+  ResolvePendingChannelRequests(CreateGpuChannelHost());
+  ASSERT_NE(result.context_provider, nullptr);
+  auto* stale_provider = static_cast<viz::ContextProviderCommandBuffer*>(
+      result.context_provider.get());
+  result.context_provider.reset();
+  EXPECT_EQ(compositor_task_runner_calls_, 1);
+
+  ExpectProviderRetainsRefForQueuedCompositorTask(stale_provider,
+                                                  [&]() { cache_.reset(); });
+
+  EXPECT_EQ(compositor_task_runner_calls_, 1);
+  EXPECT_EQ(tracking_compositor_task_runner_->non_nestable_task_count(), 1);
 }
 
 }  // namespace content

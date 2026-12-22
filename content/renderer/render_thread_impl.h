@@ -266,23 +266,26 @@ class CONTENT_EXPORT RenderThreadImpl
       scoped_refptr<gpu::SharedImageInterface> shared_image_interface)>;
 
   // Creates a ContextProvider if not yet created, and returns it to be used for
-  // video frame compositing. The ContextProvider given as an argument is one
-  // that has been lost, and is a hint to clear the cached provider if it
-  // matches.
+  // video frame compositing. `unwanted_context_provider` is an optional
+  // non-owning token for a lost provider (may be null to keep any cached
+  // provider), used to evict the cached provider if it matches; the caller
+  // keeps it alive until this call completes.
   scoped_refptr<viz::RasterContextProvider>
-      GetVideoFrameCompositorContextProvider(
-          scoped_refptr<viz::RasterContextProvider>);
+  GetVideoFrameCompositorContextProvider(
+      const viz::RasterContextProvider* unwanted_context_provider);
 
   // Asynchronously resolves the video-frame compositor RasterContextProvider
   // (or software SharedImageInterface when GPU compositing is disabled) using
-  // EstablishGpuChannel(). If `unwanted_context_provider` matches the cached
-  // provider, the cache entry is cleared before establishing a new channel.
-  // Invokes `callback` on the renderer main thread with `use_gpu_compositing`
-  // and the resolved provider or interface (or null on GPU channel failure).
-  // If RenderThreadImpl is destroyed while a request is in flight, `callback`
-  // is dropped without running.
+  // EstablishGpuChannel(). `unwanted_context_provider` is an optional
+  // non-owning token (may be null to keep any cached provider) that clears the
+  // cached provider if it matches before establishing a new channel; the caller
+  // keeps it alive until this call returns. Invokes `callback` on the renderer
+  // main thread with `use_gpu_compositing` and the resolved provider or
+  // interface (or null on GPU channel failure). If RenderThreadImpl is
+  // destroyed while a request is in flight, `callback` is dropped without
+  // running.
   void RequestVideoFrameCompositorContextProviderAsync(
-      scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+      const viz::RasterContextProvider* unwanted_context_provider,
       VideoFrameCompositorContextCallback callback);
 
   scoped_refptr<gpu::SharedImageInterface>
@@ -409,7 +412,7 @@ class CONTENT_EXPORT RenderThreadImpl
     ~VideoFrameCompositorContextCache();
 
     scoped_refptr<viz::RasterContextProvider> GetContextProviderSync(
-        scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+        const viz::RasterContextProvider* unwanted_context_provider,
         base::FunctionRef<scoped_refptr<gpu::GpuChannelHost>()>
             establish_gpu_channel_sync_cb);
 
@@ -418,12 +421,15 @@ class CONTENT_EXPORT RenderThreadImpl
             establish_gpu_channel_sync_cb);
 
     void RequestAsync(
-        scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+        const viz::RasterContextProvider* unwanted_context_provider,
         VideoFrameCompositorContextCallback callback);
 
    private:
+    void CacheContextProvider(
+        scoped_refptr<gpu::GpuChannelHost> gpu_channel_host);
+    void ClearCachedContextProvider();
+
     void OnGpuChannelEstablished(
-        scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
         VideoFrameCompositorContextCallback callback,
         scoped_refptr<gpu::GpuChannelHost> gpu_channel_host);
 
@@ -433,6 +439,7 @@ class CONTENT_EXPORT RenderThreadImpl
     base::RepeatingCallback<scoped_refptr<base::SingleThreadTaskRunner>()>
         compositor_task_runner_cb_;
 
+    scoped_refptr<base::SingleThreadTaskRunner> compositor_task_runner_;
     scoped_refptr<viz::RasterContextProvider> context_provider_;
     scoped_refptr<gpu::SharedImageInterface> shared_image_interface_;
 
@@ -674,9 +681,9 @@ class CONTENT_EXPORT RenderThreadImpl
       restrict_thread_pool_;
 
   // Declared after `blink_platform_impl_` (so the video frame compositor thread
-  // stays alive for ContextProviderCommandBuffer::Release() DeleteSoon cleanup)
-  // and after `gpu_` (so pending EstablishGpuChannel WeakPtr callbacks
-  // invalidate before ~Gpu() runs default-invoke handlers).
+  // stays alive for ReleaseSoon cleanup) and after `gpu_` (so pending
+  // EstablishGpuChannel WeakPtr callbacks invalidate before ~Gpu() runs
+  // default-invoke handlers).
   std::optional<VideoFrameCompositorContextCache>
       video_frame_compositor_context_cache_;
 

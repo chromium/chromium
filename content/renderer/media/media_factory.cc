@@ -15,7 +15,10 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/memory/raw_ref.h"
+#include "base/memory/scoped_refptr.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
@@ -29,6 +32,7 @@
 #include "build/chromecast_buildflags.h"
 #include "cc/trees/layer_tree_settings.h"
 #include "components/viz/common/features.h"
+#include "components/viz/common/gpu/raster_context_provider.h"
 #include "content/common/features.h"
 #include "content/public/common/content_client.h"
 #include "content/public/common/content_switches.h"
@@ -160,65 +164,47 @@ size_t GetMaxWebMediaPlayers() {
 
 // Obtains the media ContextProvider and calls the given callback on the same
 // thread this is called on. Obtaining the media ContextProvider requires
-// establishing a GPUChannelHost, which must be done on the main thread.
+// establishing a GpuChannelHost, which must be done on the main thread.
+// `unwanted_context_provider` is passed as a compare-and-evict token because
+// the main thread cannot call IsLost() on an unlocked provider bound to the
+// video frame compositor thread.
 void PostContextProviderToCallback(
     scoped_refptr<base::SingleThreadTaskRunner> main_task_runner,
     scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
     blink::WebSubmitterConfigurationCallback set_context_provider_callback) {
-  if (base::FeatureList::IsEnabled(
-          features::kAsyncVideoFrameCompositorContextProvider)) {
-    // Video frame compositor providers set `default_task_runner_` to the
-    // video frame compositor thread at creation, so any final release on the
-    // main thread bounces destruction back via DeleteSoon.
-    main_task_runner->PostTask(
-        FROM_HERE, base::BindOnce(
-                       [](scoped_refptr<viz::RasterContextProvider>
-                              unwanted_context_provider,
-                          blink::WebSubmitterConfigurationCallback cb) {
-                         auto* rti = content::RenderThreadImpl::current();
-                         if (!rti) {
-                           return;
-                         }
-                         rti->RequestVideoFrameCompositorContextProviderAsync(
-                             std::move(unwanted_context_provider),
-                             std::move(cb));
-                       },
-                       std::move(unwanted_context_provider),
-                       base::BindPostTaskToCurrentDefault(
-                           std::move(set_context_provider_callback))));
-    return;
-  }
-
-  // |unwanted_context_provider| needs to be destroyed on the current thread.
-  // Therefore, post a reply-callback that retains a reference to it, so that it
-  // doesn't get destroyed on the main thread.
-  main_task_runner->PostTaskAndReply(
-      FROM_HERE,
-      base::BindOnce(
-          [](scoped_refptr<base::SingleThreadTaskRunner> main_task_runner,
-             scoped_refptr<viz::RasterContextProvider>
-                 unwanted_context_provider,
-             blink::WebSubmitterConfigurationCallback cb) {
-            auto* rti = content::RenderThreadImpl::current();
-            auto context_provider = rti->GetVideoFrameCompositorContextProvider(
-                std::move(unwanted_context_provider));
-            bool is_gpu_composition_disabled = rti->IsGpuCompositingDisabled();
-            scoped_refptr<gpu::SharedImageInterface> shared_image_interface;
-
-            if (is_gpu_composition_disabled) {
-              shared_image_interface =
-                  rti->GetRenderThreadSharedImageInterface();
-            }
-            std::move(cb).Run(!is_gpu_composition_disabled,
-                              std::move(context_provider),
-                              std::move(shared_image_interface));
-          },
-          main_task_runner, unwanted_context_provider,
-          base::BindPostTaskToCurrentDefault(
-              std::move(set_context_provider_callback))),
-      base::BindOnce([](scoped_refptr<viz::RasterContextProvider>
-                            unwanted_context_provider) {},
-                     unwanted_context_provider));
+  // Keep a reference to `unwanted_context_provider` in both `task` and `reply`
+  // so `task` never holds a raw pointer if `reply` is destroyed first on a
+  // skipped task, and the final reference is always dropped on the compositor
+  // thread.
+  auto task = base::BindOnce(
+      [](scoped_refptr<viz::RasterContextProvider> unwanted_context_provider,
+         blink::WebSubmitterConfigurationCallback cb) {
+        auto* rti = content::RenderThreadImpl::current();
+        CHECK(rti);
+        if (base::FeatureList::IsEnabled(
+                features::kAsyncVideoFrameCompositorContextProvider)) {
+          rti->RequestVideoFrameCompositorContextProviderAsync(
+              unwanted_context_provider.get(), std::move(cb));
+          return;
+        }
+        auto context_provider = rti->GetVideoFrameCompositorContextProvider(
+            unwanted_context_provider.get());
+        bool is_gpu_composition_disabled = rti->IsGpuCompositingDisabled();
+        scoped_refptr<gpu::SharedImageInterface> shared_image_interface;
+        if (is_gpu_composition_disabled) {
+          shared_image_interface = rti->GetRenderThreadSharedImageInterface();
+        }
+        std::move(cb).Run(!is_gpu_composition_disabled,
+                          std::move(context_provider),
+                          std::move(shared_image_interface));
+      },
+      unwanted_context_provider,
+      base::BindPostTaskToCurrentDefault(
+          std::move(set_context_provider_callback)));
+  auto reply =
+      base::DoNothingWithBoundArgs(std::move(unwanted_context_provider));
+  main_task_runner->PostTaskAndReply(FROM_HERE, std::move(task),
+                                     std::move(reply));
 }
 
 void LogRoughness(
