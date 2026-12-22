@@ -40,6 +40,13 @@ class DownloadManagerUtils {
   static void SetRetrieveInProgressDownloadManagerCallbackForTesting(
       base::RepeatingCallback<void(download::InProgressDownloadManager*)>
           callback);
+
+  // Returns whether an `InProgressDownloadManager` is currently cached for
+  // `key` without creating one.
+  static bool HasInProgressDownloadManagerForTesting(ProfileKey* key);
+
+  // Removes and destroys any cached `InProgressDownloadManager` for `key`.
+  static void RemoveInProgressDownloadManagerForTesting(ProfileKey* key);
 };
 
 #endif  // CHROME_BROWSER_DOWNLOAD_DOWNLOAD_MANAGER_UTILS_H_

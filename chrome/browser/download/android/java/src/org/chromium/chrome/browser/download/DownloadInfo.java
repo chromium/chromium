@@ -8,6 +8,7 @@ import android.graphics.Bitmap;
 import android.text.TextUtils;
 
 import org.jni_zero.CalledByNative;
+import org.jni_zero.CalledByNativeForTesting;
 import org.jni_zero.JniType;
 
 import org.chromium.build.annotations.NullMarked;
@@ -143,6 +144,7 @@ public final class DownloadInfo {
         return mReferrer;
     }
 
+    @CalledByNativeForTesting
     public GURL getOriginalUrl() {
         return mOriginalUrl;
     }
@@ -176,6 +178,7 @@ public final class DownloadInfo {
     }
 
     /** Returns remaining download time in milliseconds or -1 if it is unknown. */
+    @CalledByNativeForTesting
     public long getTimeRemainingInMillis() {
         return mTimeRemainingInMillis;
     }
@@ -188,10 +191,12 @@ public final class DownloadInfo {
         return mIsPaused;
     }
 
+    @CalledByNativeForTesting
     public boolean isOffTheRecord() {
         return mIsOffTheRecord;
     }
 
+    @CalledByNativeForTesting
     public @Nullable OtrProfileId getOtrProfileId() {
         return mOtrProfileId;
     }
