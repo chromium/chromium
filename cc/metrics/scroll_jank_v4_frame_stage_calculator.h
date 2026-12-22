@@ -58,7 +58,7 @@ class CC_EXPORT ScrollJankV4FrameStageCalculator {
   //    it will ignore GSUs/GSEs with the SAME OR LOWER scroll ID in all
   //    subsequent frames.
   // 2. Once the calculator has encountered a GSU with a particular scroll ID,
-  //    it will ignore GSUs/GSUs with a LOWER scroll ID in all subsequent
+  //    it will ignore GSUs/GSEs with a LOWER scroll ID in all subsequent
   //    frames.
   //
   // Furthermore, if two scrolls overlap in a single frame, we want the frame to
@@ -68,10 +68,10 @@ class CC_EXPORT ScrollJankV4FrameStageCalculator {
   //
   // The calculator takes extra care to ensure that the sequence of
   // `ScrollJankV4Frame::Stage`s emitted across all frames matches the regular
-  // expression `(ScrollStart ScrollUpdate+ ScrollEnd)*`.
+  // expression `(ScrollStart ScrollUpdates+ ScrollEnd)*`.
   //
   // Sets `ScrollEventMetrics::scroll_jank_v4_result_id()` to `result_id` for
-  // all scroll events in `event_metrics`, even for GSUs/GSEs that it ignored
+  // all scroll events in `events_metrics`, even for GSUs/GSEs that it ignored
   // based on scroll IDs (see above).
   ScrollJankV4Frame::StageList CalculateStages(
       EventMetrics::List& events_metrics,

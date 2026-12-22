@@ -629,7 +629,7 @@ TEST_F(ScrollJankV4DeciderTest, ScrollWithZeroVsyncs) {
   EXPECT_THAT(result1, kHasNoMissedVsyncs);
 
   // A malformed frame whose presentation timestamp is less than half a vsync
-  // greater than than the previous frame's presentation timestamp.
+  // greater than the previous frame's presentation timestamp.
   ScrollJankV4Result result2 = decider_.DecideJankForFrameWithRealScrollUpdates(
       ScrollUpdates(Real(/*first_input_generation_ts=*/MillisSinceEpoch(119),
                          /*last_input_generation_ts=*/MillisSinceEpoch(127),

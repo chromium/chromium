@@ -148,7 +148,7 @@ void ScrollJankV4Processor::HandleFrame(
     const ScrollJankV4Frame::BeginFrameArgsForScrollJank& args) {
   for (const ScrollJankV4Frame::Stage& stage : stages) {
     std::visit(absl::Overload{
-                   [&](const ScrollJankV4Frame::Stage::ScrollStart& end) {
+                   [&](const ScrollJankV4Frame::Stage::ScrollStart& start) {
                      decision_queue_.OnScrollStarted();
                    },
                    [&](const ScrollJankV4Frame::Stage::ScrollUpdates& updates) {

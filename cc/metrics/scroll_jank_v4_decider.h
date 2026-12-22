@@ -23,12 +23,12 @@ namespace cc {
 // Scroll updates (and subsequently frames) can be categorized according to the
 // following criteria:
 //
-//   1. Whether the scroll update cause a frame update and changed the scroll
+//   1. Whether the scroll update caused a frame update and changed the scroll
 //      offset: damaging vs. non-damaging scroll updates. See
-//      `ScrollJankV4Result::is_damaging_frame` for
-//      the definition of non-damaging scroll updates and frames.
+//      `ScrollJankV4Frame::ScrollDamage` for the definition of non-damaging
+//      scroll updates and frames.
 //   2. Whether the scroll update originated from hardware/OS: real vs.
-//      synthetic scroll updates. See `ScrollJankV4FrameStage::ScrollUpdates`
+//      synthetic scroll updates. See `ScrollJankV4Frame::Stage::ScrollUpdates`
 //      for the definition of synthetic scroll updates and frames.
 //
 // To avoid false positives, the decider must be informed about all four types
@@ -43,8 +43,8 @@ class CC_EXPORT ScrollJankV4Decider {
   // Decides whether a real frame, which contains at least one real scroll
   // update, was janky based on the following information:
   //
-  //   * `updates` the real and/or synthetic scroll updates included (coalesced)
-  //     in the frame.
+  //   * `updates`: The real and/or synthetic scroll updates included
+  //     (coalesced) in the frame.
   //   * `damage`: Information about a frame's scroll damage. For damaging
   //     frames, `DamagingFrame::presentation_ts` specifies when the frame was
   //     presented to the user.
@@ -61,10 +61,8 @@ class CC_EXPORT ScrollJankV4Decider {
   // respect to the begin frame timestamp, i.e. given the following calls:
   //
   // ```
-  // decider.DecideJankForFrameWithRealScrollUpdates(updates1, damage1, args1,
-  //                                                 treat_as_fast_scroll1);
-  // decider.DecideJankForFrameWithRealScrollUpdates(updates2, damage2, args2,
-  //                                                 treat_as_fast_scroll2);
+  // decider.DecideJankForFrameWithRealScrollUpdates(updates1, damage1, args1);
+  // decider.DecideJankForFrameWithRealScrollUpdates(updates2, damage2, args2);
   // ```
   //
   // `args2.frame_time` must be strictly greater than `args1.frame_time`.
@@ -105,7 +103,7 @@ class CC_EXPORT ScrollJankV4Decider {
  private:
   // Classification of the velocity of a
   // `ScrollJankV4Frame::Stage::ScrollUpdates::Real` scroll update, based on
-  // `ScrollJankV4Frame::Stage::ScrollUpdates::Real::total_raw_delta_pixels`.
+  // `ScrollJankV4Frame::Stage::ScrollUpdates::Real::total_raw_delta_pixels()`.
   enum class RealScrollVelocityType {
     // Between `-features::kScrollJankV4MetricFastScrollContinuityThreshold` and
     // `features::kScrollJankV4MetricFastScrollContinuityThreshold` (both
@@ -203,8 +201,8 @@ class CC_EXPORT ScrollJankV4Decider {
     // judge the subsequent frame (i.e. determine whether the frame should
     // be marked as janky) against this value.
     //
-    // If there have been no real damaging frames since the beginning scroll
-    // or the frame that the decider most recently marked as janky was
+    // If there have been no real damaging frames since the beginning of the
+    // scroll or the frame that the decider most recently marked as janky was
     // synthetic or non-damaging and there have been no real damaging frames
     // since then, this value is empty. Otherwise, this value equals:
     //
@@ -222,7 +220,7 @@ class CC_EXPORT ScrollJankV4Decider {
     //
     // where:
     //
-    //   * `i = 1` corresponds a presented real damaging frame as follows:
+    //   * `i = 1` corresponds to a presented real damaging frame as follows:
     //       * If the frame that the decider most recently marked as janky was
     //         real and damaging, `i = 1` corresponds to that janky frame.
     //       * If the frame that the decider most recently marked as janky was
@@ -236,12 +234,12 @@ class CC_EXPORT ScrollJankV4Decider {
     //     the decider has most recently processed.
     //   * `presentation_ts[i]` and `last_input_generation_ts[i]` refer to:
     //       * If the i-th frame was a real damaging frame, they refer to the
-    //         values supplied to the i-th
-    //         `DecideJankForPresentedDamagingFrame()` call.
+    //         values supplied to `DecideJankForFrameWithRealScrollUpdates()`
+    //         for the i-th frame.
     //       * Otherwise, assume `presentation_ts[i] ==
-    //       base::TimeTicks::Max()` and `last_input_generation_ts[i] ==
-    //       base::TimeTicks::Min()` (i.e. ignore the i-th frame if it was
-    //       synthetic or non-damaging).
+    //         base::TimeTicks::Max()` and `last_input_generation_ts[i] ==
+    //         base::TimeTicks::Min()` (i.e. ignore the i-th frame if it was
+    //         synthetic or non-damaging).
     //   * `VsyncsBetween(i, N)` is approximately:
     //
     //     ```

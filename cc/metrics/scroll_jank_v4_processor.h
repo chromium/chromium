@@ -23,7 +23,7 @@ namespace cc {
 class ScrollTimingEmitter;
 
 // Calculates the shared scroll lifecycle for presented frames and sets
-// `ScrollUpdateEventMetrics::scroll_jank_v4_result_id()`.
+// `ScrollEventMetrics::scroll_jank_v4_result_id()`.
 //
 // If `features::kScrollJankV4Metric` is enabled, decides whether presented
 // frames are janky, reports the associated UMA histograms, and emits relevant

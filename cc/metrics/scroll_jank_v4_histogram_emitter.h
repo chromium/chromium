@@ -133,7 +133,7 @@ class CC_EXPORT ScrollJankV4HistogramEmitter {
 
   // The emitter hasn't encountered any damaging frame since the beginning of
   // the current scroll. It might have pending data from one or more
-  // non-damaging scrolls, which the emitter will flush if it encounters a
+  // non-damaging frames, which the emitter will flush if it encounters a
   // damaging frame later within the current scroll.
   struct NoDamagingFrameEncounteredYet {
     // Maximum size of `pending_fixed_windows`. If there are any more
@@ -154,16 +154,16 @@ class CC_EXPORT ScrollJankV4HistogramEmitter {
     // For example, if
     // `ScrollJankV4HistogramEmitter::fixed_window_.presented_frames` is 50
     // and there have been 100 non-damaging frames since the beginning of the
-    // scroll (and zero damaging frames),this this field would contain the
+    // scroll (and zero damaging frames), this field would contain the
     // following numbers of frames:
     //
     //   * `pending_fixed_windows[0].presented_frames = 14`
     //   * `pending_fixed_windows[1].presented_frames = 64`
     //   * `pending_fixed_windows[2].presented_frames = 22`
     //
-    // Note that all items in `fixed_windows` except possibly the last one are
-    // saturated in the sense that, if the histogram emitter encountered a
-    // damaging frame next, it would immediately emit two fixed window UMA
+    // Note that all items in `pending_fixed_windows` except possibly the last
+    // one are saturated in the sense that, if the histogram emitter encountered
+    // a damaging frame next, it would immediately emit two fixed window UMA
     // histograms:
     //
     //   * one for `ScrollJankV4HistogramEmitter::fixed_window_` +

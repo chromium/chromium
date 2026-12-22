@@ -92,10 +92,10 @@ struct ScrollJankV4Result {
   };
   // LINT.ThenChange(//base/tracing/protos/chrome_track_event.proto:ScrollJankV4VsyncIntervalType)
 
-  // Number of VSyncs that that Chrome missed before presenting the scroll
-  // update for each reason. If at least one value is greater than zero, this
-  // frame was delayed and thus the scroll update is considered janky. Each
-  // value is guaranteed to be at most `kMaxMissedVsyncs`.
+  // Number of VSyncs that Chrome missed before presenting the scroll update for
+  // each reason. If at least one value is greater than zero, this frame was
+  // delayed and thus the scroll update is considered janky. Each value is
+  // guaranteed to be at most `kMaxMissedVsyncs`.
   JankReasonArray<int> missed_vsyncs_per_reason = {};
 
   // How many VSyncs were between (A) this frame and (B) the previous frame.
@@ -106,7 +106,7 @@ struct ScrollJankV4Result {
   std::optional<int> vsyncs_since_previous_frame = std::nullopt;
 
   // The running delivery cut-off based on frames preceding this frame. See
-  // `ScrollJankDroppedFrameTracker::running_delivery_cutoff_` for more
+  // `ScrollJankV4Decider::PreviousFrameData::running_delivery_cutoff` for more
   // information. Empty if ANY of the following holds:
   //
   //   * This frame is the first frame in a scroll.
@@ -118,8 +118,8 @@ struct ScrollJankV4Result {
   std::optional<base::TimeDelta> running_delivery_cutoff = std::nullopt;
 
   // The running delivery cut-off adjusted for this frame. See
-  // `ScrollJankDroppedFrameTracker::CalculateMissedVsyncsPerReasonV4()` for
-  // more information. Empty if ANY of the following holds:
+  // `ScrollJankV4Decider::CalculateMissedVsyncsPerReason()` for more
+  // information. Empty if ANY of the following holds:
   //
   //   * This frame is the first frame in a scroll.
   //   * This frame is non-damaging or synthetic.
@@ -132,8 +132,8 @@ struct ScrollJankV4Result {
   std::optional<base::TimeDelta> adjusted_delivery_cutoff = std::nullopt;
 
   // The delivery cut-off of this frame. See
-  // `ScrollJankDroppedFrameTracker::ReportLatestPresentationDataV4()` for
-  // more information. Empty if this frame is non-damaging or synthetic.
+  // `ScrollJankV4Decider::CalculateRunningDeliveryCutoff()` for more
+  // information. Empty if this frame is non-damaging or synthetic.
   std::optional<base::TimeDelta> current_delivery_cutoff = std::nullopt;
 
   // The VSync interval that was used to evaluate this frame for scroll jank.
@@ -160,7 +160,7 @@ struct ScrollJankV4Result {
   //   * All frames since the beginning of the scroll up to and including this
   //     frame have been synthetic.
   //   * The most recent janky frame was synthetic and all frames since then up
-  //     to and including the this frame have been synthetic.
+  //     to and including this frame have been synthetic.
   struct RealFirstScrollUpdate {
     base::TimeTicks actual_input_generation_ts;
   };
@@ -186,7 +186,7 @@ struct ScrollJankV4Result {
   //   * All frames since the beginning of the scroll up to and including this
   //     frame have been non-damaging.
   //   * The most recent janky frame was non-damaging and all frames since then
-  //     up to and including the this frame have been non-damaging.
+  //     up to and including this frame have been non-damaging.
   struct DamagingPresentation {
     base::TimeTicks actual_presentation_ts;
   };

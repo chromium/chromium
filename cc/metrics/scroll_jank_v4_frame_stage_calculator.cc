@@ -71,7 +71,7 @@ ScrollJankV4FrameStageCalculator::CalculateStagesBasedOnScrollId(
         eligible_end_max_scroll_id] =
       CalculateFrameScrollEventBoundsAndSetResultId(events_metrics, result_id);
 
-  // If `event_metrics` contains at least one GSU (eligible or ineligible),
+  // If `events_metrics` contains at least one GSU (eligible or ineligible),
   // emit the "Event.ScrollJank.FrameStageScrollIdBasedCalculationIssues" UMA
   // histogram with 1% probability while the V4 metric is enabled.
   if ((has_ineligible_updates || eligible_update_scroll_id_range.has_value()) &&
@@ -128,7 +128,7 @@ ScrollJankV4FrameStageCalculator::CalculateStagesBasedOnScrollId(
   // 9.  Frame with GSUs from more than one new scroll and a GSE which ends
   //     the last one:
   //     CS < GSU-min < GSU-max <= GSE-max
-  // 10. Frame with a GSU which ends an existing scroll.
+  // 10. Frame with a GSE which ends an existing scroll:
   //     CS <= GSE-max
   //
   // Note: We can ignore scenarios where GSE-max < GSU-max because the

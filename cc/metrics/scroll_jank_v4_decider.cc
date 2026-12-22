@@ -184,8 +184,9 @@ ScrollJankV4Result ScrollJankV4Decider::DecideJankForFrameWithScrollUpdates(
     if (vsyncs_since_previous_frame > 1) {
       // If there was at least one VSync between the previous and current frame,
       // determine whether the current frame should be marked as janky because
-      // Chrome should have presented its first inputs (`earliest_event`) in an
-      // earlier VSync based on the rules described in
+      // Chrome should have presented its first input
+      // (`earliest_input_generation_ts`) in an earlier VSync based on the rules
+      // described in
       // https://docs.google.com/document/d/1AaBvTIf8i-c-WTKkjaL4vyhQMkSdynxo3XEiwpofdeA.
       std::optional<base::TimeTicks> earliest_input_generation_ts = std::visit(
           absl::Overload{
@@ -420,11 +421,11 @@ JankReasonArray<int> ScrollJankV4Decider::CalculateMissedVsyncsPerReason(
   const PreviousFrameData& prev_frame_data = *prev_frame_data_;
 
   // Rule 1: Running consistency.
-  // Discount `prev_frame_data.presentation_data->running_delivery_cutoff` based
-  // on how many VSyncs there have been since the previous frame (to be a bit
-  // more lenient) and subtract stability correction (to be a bit more strict).
-  // This is what the current VSync would hypothetically have been judged
-  // against if it didn't contain any inputs.
+  // Discount `prev_frame_data.running_delivery_cutoff` based on how many VSyncs
+  // there have been since the previous frame (to be a bit more lenient) and
+  // subtract stability correction (to be a bit more strict). This is what the
+  // current VSync would hypothetically have been judged against if it didn't
+  // contain any inputs.
   if (prev_frame_data.running_delivery_cutoff.has_value() &&
       first_input_generation_ts.has_value()) {
     DCHECK(prev_frame_data.presentation_ts.has_value());

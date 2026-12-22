@@ -317,7 +317,7 @@ void ScrollJankV4TracingRecorder::RecordTraceEvents(
   RecordSubEvents(updates, damage, args, result, trace_track);
 
   // The Perfetto trace processor assigns slice ancestors based on closed-open
-  // [start, end) intervals. We add add 1 μs to the end timestamp of the
+  // [start, end) intervals. We add 1 μs to the end timestamp of the
   // "ScrollJankV4" trace event, so that its end timestamp would be strictly
   // greater than the timestamp of any final instant sub-event (e.g.
   // "Presentation") and thus the trace processor would set the "ScrollJankV4"

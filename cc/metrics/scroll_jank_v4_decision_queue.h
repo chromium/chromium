@@ -25,12 +25,12 @@ namespace cc {
 // Scroll updates (and subsequently frames) can be categorized according to the
 // following criteria:
 //
-//   1. Whether the scroll update cause a frame update and changed the scroll
+//   1. Whether the scroll update caused a frame update and changed the scroll
 //      offset: damaging vs. non-damaging scroll updates. See
-//      `ScrollJankV4Result::is_damaging_frame` for
-//      the definition of non-damaging scroll updates and frames.
+//      `ScrollJankV4Frame::ScrollDamage` for the definition of non-damaging
+//      scroll updates and frames.
 //   2. Whether the scroll update originated from hardware/OS: real vs.
-//      synthetic scroll updates. See `ScrollJankV4FrameStage::ScrollUpdates`
+//      synthetic scroll updates. See `ScrollJankV4Frame::Stage::ScrollUpdates`
 //      for the definition of synthetic scroll updates and frames.
 //
 // To avoid false positives, the decider must be informed about all four types
@@ -64,8 +64,8 @@ class CC_EXPORT ScrollJankV4DecisionQueue {
   // janky.
   //
   // If the frame is malformed in any way (e.g. it has an earlier presentation
-  // time than the previous frame provided to the decider), this method false.
-  // returns without invoking the queue's `ResultConsumer`. Otherwise, this
+  // time than the previous frame provided to the decider), this method returns
+  // false without invoking the queue's `ResultConsumer`. Otherwise, this
   // method returns true and provides the jank result to the queue's
   // `ResultConsumer`. Depending on whether there is enough information to make
   // a decision, the method will provide the jank result to the

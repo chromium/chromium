@@ -193,7 +193,8 @@ ScrollJankV4FrameTimelineCalculator::CalculateTimeline(
       it->second.events.push_back(scroll_event);
     } else {
       // If `effective_frame_id` doesn't have an entry in the map yet, create a
-      // new entry with a reference to `effective_args` and a singleton vector.
+      // new entry with `ScrollJankV4Frame::BeginFrameArgsForScrollJank` and a
+      // singleton vector.
       uint64_t result_id = base::trace_event::GetNextGlobalTraceId();
       frame_id_to_args_and_events.emplace_hint(
           it, effective_frame_id,
