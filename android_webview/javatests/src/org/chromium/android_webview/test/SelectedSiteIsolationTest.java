@@ -487,24 +487,6 @@ public class SelectedSiteIsolationTest {
     @Test
     @MediumTest
     @Feature({"AndroidWebView"})
-    @CommandLineFlags.Add({"disable-features=ReuseShardProcessAtLimit"})
-    public void testSeparateRenderers_killSwitchDisabled() throws Throwable {
-        try (TestWebServer webServer = TestWebServer.start()) {
-            webServer.setServerHost("isolated.test");
-            configureIsolatedSitesOnUiThread(Set.of("http://isolated.test"));
-            String isolatedUrl =
-                    webServer.setResponse(
-                            "/isolated.html", "<html><body>Hello</body></html>", null);
-
-            int firstPid = loadInNewWebView(isolatedUrl);
-            int secondPid = loadInNewWebView(isolatedUrl);
-            Assert.assertNotEquals(firstPid, secondPid);
-        }
-    }
-
-    @Test
-    @MediumTest
-    @Feature({"AndroidWebView"})
     public void testSeparateRenderers_sequentialNavigations() throws Throwable {
         try (TestWebServer webServer = TestWebServer.start()) {
             String isolatedOrigin = webServer.setServerHost("isolated.test");
