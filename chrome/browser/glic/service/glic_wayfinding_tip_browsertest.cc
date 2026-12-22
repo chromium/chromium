@@ -9,6 +9,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/run_loop.h"
+#include "base/test/gmock_expected_support.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/time/time.h"
@@ -24,6 +25,7 @@
 #include "chrome/browser/glic/public/glic_keyed_service_factory.h"
 #include "chrome/browser/glic/service/glic_instance_impl.h"
 #include "chrome/browser/glic/service/glic_ui_embedder.h"
+#include "chrome/browser/glic/service/glic_ui_types.h"
 #include "chrome/browser/glic/service/glic_wayfinding_controller.h"
 #include "chrome/browser/glic/test_support/glic_browser_test.h"
 #include "chrome/browser/profiles/profile.h"
@@ -31,8 +33,10 @@
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/side_panel/side_panel_entry_id.h"
+#include "chrome/browser/ui/side_panel/side_panel_enums.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/pref_names.h"
@@ -184,6 +188,71 @@ class GlicWayfindingTipBrowserTest : public GlicFeaturePromoBrowserTest {
                        return !instance || !instance->IsShowing();
                      },
                      "ActiveTabPanelClosed"));
+  }
+
+  // Opens Glic in the first window like OpenFromRightClick() and closes it
+  // from the panel, for tests where Glic is also open in a second window.
+  // OpenFromRightClick() and CloseFromPanel() expect a single Glic instance.
+  auto OpenAndCloseInFirstWindow() {
+    return Steps(Do([this]() { ASSERT_OK(ActivateWindow(GetBrowser())); }),
+                 Do([this]() {
+                   coordinator().Toggle(
+                       GetBrowser(), false,
+                       mojom::InvocationSource::kWebContentsContextMenuPage);
+                 }),
+                 PollUntil(
+                     [this]() {
+                       GlicInstanceImpl* instance = GetActiveTabInstance();
+                       return instance && instance->IsShowing();
+                     },
+                     "FirstWindowGlicShowing"),
+                 CloseActiveTabPanel());
+  }
+
+  // Opens Glic in a new second window the way the right-click menu does, and
+  // waits for it to show. Sets `*second_window` to the new window and, if
+  // given, `*instance` to the instance showing in it.
+  auto OpenGlicInSecondWindow(BrowserWindowInterface** second_window,
+                              GlicInstanceImpl** instance = nullptr) {
+    return Steps(
+        Do([this, second_window]() {
+          *second_window = CreateAdditionalBrowserWindow();
+          GlicKeyedServiceFactory::GetGlicKeyedService(GetProfile())
+              ->ShowUI(*second_window,
+                       mojom::InvocationSource::kWebContentsContextMenuPage);
+        }),
+        PollUntil(
+            [this, second_window, instance]() {
+              GlicInstanceImpl* shown =
+                  GetInstanceForTab((*second_window)->GetActiveTabInterface());
+              if (instance) {
+                *instance = shown;
+              }
+              return shown && shown->IsShowing();
+            },
+            "SecondWindowGlicOpen"));
+  }
+
+  // Opens a foreground tab from `*instance` with the side panel showing.
+  auto OpenTabFromPanel(GlicInstanceImpl** instance) {
+    return Do([this, instance]() {
+      (*instance)->CreateTab(embedded_test_server()->GetURL("/empty.html"),
+                             /*open_in_background=*/false, std::nullopt,
+                             base::DoNothing(),
+                             /*show_side_panel=*/true);
+    });
+  }
+
+  // Waits until `*instance`'s active embedder is `(*window)`'s active tab.
+  auto WaitForPanelActiveIn(GlicInstanceImpl** instance,
+                            BrowserWindowInterface** window,
+                            std::string description) {
+    return PollUntil(
+        [instance, window]() {
+          return (*instance)->GetActiveEmbedderTabForTesting() ==
+                 (*window)->GetActiveTabInterface();
+        },
+        std::move(description));
   }
 
   auto CheckCueResult(WayfindingCueResult result, int count = 1) {
@@ -454,19 +523,166 @@ IN_PROC_BROWSER_TEST_F(GlicWayfindingTipBrowserTest,
   RunTestSequence(
       SetPromptSent(), OpenFromRightClick(), CloseFromPanel(),
       WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
-      CheckTipShowing(true), Do([this, &second_window]() {
-        second_window = CreateAdditionalBrowserWindow();
-        GlicKeyedServiceFactory::GetGlicKeyedService(GetProfile())
-            ->ShowUI(second_window,
-                     mojom::InvocationSource::kWebContentsContextMenuPage);
+      CheckTipShowing(true), OpenGlicInSecondWindow(&second_window),
+      CheckTipShowing(false));
+}
+
+// Closing a background tab bound to a Glic panel that is already open in a
+// second window makes that panel re-report that it's showing. That doesn't
+// close the Wayfinding tip in the first window.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipBrowserTest,
+                       BackgroundTabCloseInSecondWindowKeepsTip) {
+  BrowserWindowInterface* second_window = nullptr;
+  GlicInstanceImpl* instance = nullptr;
+  // Whether the second window's active tab is bound to `instance`, which is
+  // showing.
+  auto instance_showing_on_active_tab = [&]() {
+    return GetInstanceForTab(second_window->GetActiveTabInterface()) ==
+               instance &&
+           instance->IsShowing();
+  };
+  RunTestSequence(
+      SetPromptSent(), OpenGlicInSecondWindow(&second_window, &instance),
+      // Daisy-chain a tab so the second window's first tab stays bound to the
+      // open panel in the background.
+      OpenTabFromPanel(&instance),
+      CheckResult([&]() { return second_window->GetTabStripModel()->count(); },
+                  2, "DaisyChainedTabCreated"),
+      PollUntil(instance_showing_on_active_tab, "DaisyChainedGlicOpen"),
+      OpenAndCloseInFirstWindow(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      Do([&]() {
+        second_window->GetTabStripModel()->CloseWebContentsAt(
+            0, TabCloseTypes::CLOSE_NONE);
       }),
-      PollUntil(
-          [this, &second_window]() {
-            GlicInstanceImpl* instance =
-                GetInstanceForTab(second_window->GetActiveTabInterface());
-            return instance && instance->IsShowing();
+      CheckResult(
+          [&]() {
+            base::RunLoop().RunUntilIdle();
+            return second_window->GetTabStripModel()->count() == 1 &&
+                   instance_showing_on_active_tab();
           },
-          "SecondWindowGlicOpen"),
+          true, "PanelStillShowing"),
+      CheckTipShowing(true));
+}
+
+// Showing a Glic panel that is already open in a second window in a tab of
+// the first window (here a link it opens there) moves the panel, which closes
+// the tip, even though the panel never stopped showing.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipBrowserTest,
+                       MovingPanelFromSecondWindowClosesTip) {
+  BrowserWindowInterface* second_window = nullptr;
+  GlicInstanceImpl* moved_instance = nullptr;
+  RunTestSequence(
+      SetPromptSent(), OpenGlicInSecondWindow(&second_window, &moved_instance),
+      OpenAndCloseInFirstWindow(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true),
+      // The tab opens in the most recently active window, the first one.
+      OpenTabFromPanel(&moved_instance),
+      CheckResult(
+          [&]() {
+            return GetActiveTabInstance() == moved_instance &&
+                   moved_instance->IsShowing();
+          },
+          true, "PanelMovedToFirstWindow"),
+      CheckTipShowing(false));
+}
+
+// Closing a panel that was moved to the first window reactivates it in the
+// second window, where it's still visible. That isn't the user showing Glic,
+// so the tip for the close stays up.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipBrowserTest,
+                       ReactivatingPanelInSecondWindowKeepsTip) {
+  BrowserWindowInterface* second_window = nullptr;
+  GlicInstanceImpl* panel_instance = nullptr;
+  BrowserWindowInterface* first_window = GetBrowser();
+  RunTestSequence(
+      SetPromptSent(), OpenGlicInSecondWindow(&second_window, &panel_instance),
+      // The tab opens in the most recently active window, the first one.
+      Do([this]() { ASSERT_OK(ActivateWindow(GetBrowser())); }),
+      OpenTabFromPanel(&panel_instance),
+      WaitForPanelActiveIn(&panel_instance, &first_window, "PanelMoved"),
+      Do([&]() { panel_instance->host().ClosePanel(); }),
+      WaitForPanelActiveIn(&panel_instance, &second_window,
+                           "PanelReactivatedInSecondWindow"),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true), CheckCueResult(WayfindingCueResult::kWouldCue));
+}
+
+// Detaching a Glic panel that is already open in a second window into a
+// floating window shows it again, which closes the tip in the first window.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipBrowserTest,
+                       DetachingPanelInSecondWindowClosesTip) {
+  BrowserWindowInterface* second_window = nullptr;
+  GlicInstanceImpl* panel_instance = nullptr;
+  RunTestSequence(
+      SetPromptSent(), OpenGlicInSecondWindow(&second_window, &panel_instance),
+      OpenAndCloseInFirstWindow(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true),
+      Do([&]() { panel_instance->host().DetachPanel(); }),
+      PollUntil([&]() { return panel_instance->IsDetached(); },
+                "PanelDetached"),
+      CheckTipShowing(false));
+}
+
+// Focusing a window where a Glic panel that moved to another window is still
+// visible reactivates it there. That isn't the user showing Glic, so the tip
+// stays up.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipBrowserTest,
+                       FocusingWindowWithVisiblePanelKeepsTip) {
+  BrowserWindowInterface* second_window = nullptr;
+  BrowserWindowInterface* third_window = nullptr;
+  GlicInstanceImpl* panel_instance = nullptr;
+  RunTestSequence(
+      SetPromptSent(), OpenGlicInSecondWindow(&second_window, &panel_instance),
+      // The tab opens in the most recently active window, the third one.
+      Do([&]() { third_window = CreateAdditionalBrowserWindow(); }),
+      OpenTabFromPanel(&panel_instance),
+      WaitForPanelActiveIn(&panel_instance, &third_window,
+                           "PanelMovedToThirdWindow"),
+      OpenAndCloseInFirstWindow(),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true),
+      Do([&]() { ASSERT_OK(ActivateWindow(second_window)); }),
+      WaitForPanelActiveIn(&panel_instance, &second_window,
+                           "PanelActiveInSecondWindow"),
+      CheckTipShowing(true));
+}
+
+// After a close reactivates the panel in the second window without reporting
+// it, focusing that window still doesn't close the tip, but the reshow that a
+// switch to the panel's tab sends does. The reshow is sent directly, with the
+// trigger and source ReshowSidePanelForActivatedTab() uses, since in the race
+// it arrives only after the reactivation.
+IN_PROC_BROWSER_TEST_F(GlicWayfindingTipBrowserTest,
+                       TabSwitchReshowOfReactivatedPanelClosesTip) {
+  BrowserWindowInterface* second_window = nullptr;
+  GlicInstanceImpl* panel_instance = nullptr;
+  BrowserWindowInterface* first_window = GetBrowser();
+  RunTestSequence(
+      SetPromptSent(), OpenGlicInSecondWindow(&second_window, &panel_instance),
+      // The tab opens in the most recently active window, the first one.
+      Do([this]() { ASSERT_OK(ActivateWindow(GetBrowser())); }),
+      OpenTabFromPanel(&panel_instance),
+      WaitForPanelActiveIn(&panel_instance, &first_window, "PanelMoved"),
+      Do([&]() { panel_instance->host().ClosePanel(); }),
+      WaitForPanelActiveIn(&panel_instance, &second_window,
+                           "PanelReactivatedInSecondWindow"),
+      WaitForPromo(feature_engagement::kIPHGlicAskGeminiWayfindingFeature),
+      CheckTipShowing(true),
+      // Focusing the second window reshows its panel automatically.
+      Do([&]() { ASSERT_OK(ActivateWindow(second_window)); }),
+      CheckTipShowing(true), Do([&]() {
+        SidePanelShowOptions side_panel_options{
+            *second_window->GetActiveTabInterface()};
+        side_panel_options.open_trigger = SidePanelOpenTrigger::kTabChanged;
+        ShowOptions show_options{side_panel_options};
+        show_options.invocation_source =
+            mojom::InvocationSource::kReshowInactive;
+        show_options.propagate_to_group = false;
+        panel_instance->Show(show_options);
+      }),
       CheckTipShowing(false));
 }
 

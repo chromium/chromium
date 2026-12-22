@@ -88,6 +88,7 @@ class GlicInstanceCoordinatorImpl
   // GlicInstanceImpl::InstanceCoordinatorDelegate implementation
   void OnInstanceVisibilityChanged(GlicInstanceImpl* instance,
                                    bool is_showing) override;
+  void OnPanelNewlyShown() override;
   void OnInstanceActivationChanged(GlicInstanceImpl* instance,
                                    bool is_active) override;
   void SwitchConversation(

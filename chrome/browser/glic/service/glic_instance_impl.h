@@ -118,6 +118,15 @@ class GlicInstanceImpl : public GlicInstance,
     // Called by an instance when its visibility state changes.
     virtual void OnInstanceVisibilityChanged(GlicInstanceImpl* instance,
                                              bool is_showing) = 0;
+    // Called when an instance's active embedder changes to a new one because
+    // its panel was shown, e.g. opened, re-shown on tab activation, moved to
+    // another tab or window, or detached. Not called when visibility is
+    // re-reported without such a change (e.g. a background tab closes), or when
+    // an embedder that was still visible is reactivated automatically after
+    // another one closes, or when focusing a window reshows a panel. Such an
+    // embedder is reported once a later show of it, such as the reshow for a
+    // switch to its tab, isn't one of these.
+    virtual void OnPanelNewlyShown() = 0;
     virtual void OnInstanceActivationChanged(GlicInstanceImpl* instance,
                                              bool is_active) = 0;
     virtual void SwitchConversation(
@@ -496,7 +505,9 @@ class GlicInstanceImpl : public GlicInstance,
     bool had_focus_on_tab_deactivation = false;
   };
 
-  void NotifyVisibilityChange();
+  // `notify_panel_newly_shown` is true when a newly active embedder means the
+  // panel was shown, rather than visibility being re-reported.
+  void NotifyVisibilityChange(bool notify_panel_newly_shown = false);
   void NotifyInstanceChanged();
 
   // Returns the active embedder if and only if `key` is currently the active
@@ -704,6 +715,17 @@ class GlicInstanceImpl : public GlicInstance,
   // (e.g. window activation changes during embedder transitions).
   bool is_in_show_ = false;
   int automatic_activation_suppression_count_ = 0;
+
+  // True while an embedder may be activated without the user showing a panel:
+  // MaybeActivateForegroundEmbedder() reactivating one that was still visible,
+  // or OnBrowserActivated() reshowing one when its window is focused. Such
+  // activations aren't reported as newly active embedders.
+  bool suppress_activation_report_ = false;
+
+  // Whether the active embedder's activation was reported to the coordinator.
+  // A suppressed activation is reported by the next show of that embedder that
+  // isn't suppressed, such as the reshow for a switch to its tab.
+  bool active_embedder_activation_reported_ = false;
 
   // True if we should suppress showing the panel when a tab is added to a task.
   bool suppress_show_on_tab_added_to_task_ = false;

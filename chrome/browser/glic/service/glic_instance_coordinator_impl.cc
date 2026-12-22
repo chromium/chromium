@@ -229,15 +229,18 @@ void GlicInstanceCoordinatorImpl::OnInstanceVisibilityChanged(
     } else if (last_active_floaty_instance_ == instance) {
       last_active_floaty_instance_ = nullptr;
     }
-    if (wayfinding_controller_) {
-      wayfinding_controller_->OnPanelShown();
-    }
   }
   global_show_hide_callback_list_.Notify();
   if (instance == active_instance_) {
     ComputeContentAccessIndicator();
   }
   metrics_.OnInstanceVisibilityChanged();
+}
+
+void GlicInstanceCoordinatorImpl::OnPanelNewlyShown() {
+  if (wayfinding_controller_) {
+    wayfinding_controller_->OnPanelShown();
+  }
 }
 
 bool GlicInstanceCoordinatorImpl::IsInvoking(
