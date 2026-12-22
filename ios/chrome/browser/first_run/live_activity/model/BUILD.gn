@@ -4,29 +4,50 @@
 
 source_set("model") {
   sources = [
+    "first_run_live_activity_controller_delegate_bridge.h",
+    "first_run_live_activity_controller_delegate_bridge.mm",
     "first_run_live_activity_service.h",
     "first_run_live_activity_service.mm",
     "first_run_live_activity_service_factory.h",
     "first_run_live_activity_service_factory.mm",
   ]
-  public_deps = [ "//ios/chrome/browser/first_run/live_activity/public" ]
+  public_deps = [
+    "//ios/chrome/browser/first_run/live_activity/public",
+    "//ios/chrome/browser/live_activity/model:live_activity_swift",
+    "//ios/chrome/browser/live_activity/public",
+  ]
   deps = [
     "//base",
     "//components/keyed_service/core",
     "//ios/chrome/browser/first_run/live_activity/public:features",
-    "//ios/chrome/browser/live_activity/model",
+    "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/profile:profile_keyed_service_factory",
   ]
 }
 
+source_set("test_support") {
+  testonly = true
+  sources = [
+    "fake_first_run_live_activity_controller.h",
+    "fake_first_run_live_activity_controller.mm",
+  ]
+  public_deps =
+      [ "//ios/chrome/browser/live_activity/model:live_activity_swift" ]
+  frameworks = [ "Foundation.framework" ]
+}
+
 source_set("unit_tests") {
   testonly = true
-  sources = [ "first_run_live_activity_service_factory_unittest.mm" ]
+  sources = [
+    "first_run_live_activity_controller_delegate_bridge_unittest.mm",
+    "first_run_live_activity_service_factory_unittest.mm",
+    "first_run_live_activity_service_unittest.mm",
+  ]
   deps = [
     ":model",
+    ":test_support",
     "//base/test:test_support",
     "//ios/chrome/browser/first_run/live_activity/public:features",
-    "//ios/chrome/browser/live_activity/model",
     "//ios/chrome/browser/live_activity/public:features",
     "//ios/chrome/browser/shared/model/profile/test",
     "//ios/web/public/test",

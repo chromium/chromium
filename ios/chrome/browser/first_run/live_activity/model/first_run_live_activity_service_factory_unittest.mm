@@ -9,7 +9,6 @@
 
 #import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/first_run/live_activity/public/features.h"
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager_factory.h"
 #import "ios/chrome/browser/live_activity/public/features.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/web/public/test/web_task_environment.h"
@@ -21,16 +20,10 @@ namespace {
 // Unit tests for `FirstRunLiveActivityServiceFactory`.
 class FirstRunLiveActivityServiceFactoryTest : public PlatformTest {
  protected:
-  // Builds a `TestProfileIOS` with the requested default factories registered.
+  // Builds a `TestProfileIOS` with the default factory optionally registered.
   std::unique_ptr<TestProfileIOS> BuildProfile(
-      bool register_manager_factory = true,
       bool register_service_factory = true) {
     TestProfileIOS::Builder builder;
-    if (register_manager_factory) {
-      builder.AddTestingFactory(
-          IOSChromeLiveActivityManagerFactory::GetInstance(),
-          IOSChromeLiveActivityManagerFactory::GetDefaultFactory());
-    }
     if (register_service_factory) {
       builder.AddTestingFactory(
           FirstRunLiveActivityServiceFactory::GetInstance(),
@@ -43,8 +36,7 @@ class FirstRunLiveActivityServiceFactoryTest : public PlatformTest {
 };
 
 // Tests that `FirstRunLiveActivityServiceFactory` creates no service by default
-// in unit tests unless `GetDefaultFactory()` is explicitly registered, even
-// when `LiveActivityService` is available.
+// in unit tests unless `GetDefaultFactory()` is explicitly registered.
 TEST_F(FirstRunLiveActivityServiceFactoryTest,
        ReturnsNullByDefaultInTestsWithoutTestingFactory) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -52,10 +44,7 @@ TEST_F(FirstRunLiveActivityServiceFactoryTest,
       {kIOSLiveActivityManager, kFreLiveActivity}, {});
 
   std::unique_ptr<TestProfileIOS> profile =
-      BuildProfile(/*register_manager_factory=*/true,
-                   /*register_service_factory=*/false);
-  ASSERT_NE(IOSChromeLiveActivityManagerFactory::GetForProfile(*profile),
-            nullptr);
+      BuildProfile(/*register_service_factory=*/false);
   EXPECT_EQ(FirstRunLiveActivityServiceFactory::GetForProfile(*profile),
             nullptr);
 }
@@ -86,24 +75,9 @@ TEST_F(FirstRunLiveActivityServiceFactoryTest,
             nullptr);
 }
 
-// Tests that `FirstRunLiveActivityServiceFactory` returns `nullptr` when
-// `LiveActivityService` is unavailable for the profile.
-TEST_F(FirstRunLiveActivityServiceFactoryTest,
-       ReturnsNullWhenLiveActivityServiceUnavailable) {
-  base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures(
-      {kIOSLiveActivityManager, kFreLiveActivity}, {});
-
-  std::unique_ptr<TestProfileIOS> profile =
-      BuildProfile(/*register_manager_factory=*/false,
-                   /*register_service_factory=*/true);
-  EXPECT_EQ(FirstRunLiveActivityServiceFactory::GetForProfile(*profile),
-            nullptr);
-}
-
 // Tests that `FirstRunLiveActivityServiceFactory` creates an instance eagerly
 // for a regular profile when both flags are enabled and returns `nullptr` for
-// an incognito profile even when both default factories are registered.
+// an incognito profile even when the default factory is registered.
 TEST_F(FirstRunLiveActivityServiceFactoryTest,
        ReturnsInstanceForRegularProfileAndNullForIncognito) {
   base::test::ScopedFeatureList scoped_feature_list;
@@ -119,11 +93,8 @@ TEST_F(FirstRunLiveActivityServiceFactoryTest,
   TestProfileIOS* otr_profile =
       profile->CreateOffTheRecordProfileWithTestingFactories(
           {TestProfileIOS::TestingFactory{
-               IOSChromeLiveActivityManagerFactory::GetInstance(),
-               IOSChromeLiveActivityManagerFactory::GetDefaultFactory()},
-           TestProfileIOS::TestingFactory{
-               FirstRunLiveActivityServiceFactory::GetInstance(),
-               FirstRunLiveActivityServiceFactory::GetDefaultFactory()}});
+              FirstRunLiveActivityServiceFactory::GetInstance(),
+              FirstRunLiveActivityServiceFactory::GetDefaultFactory()}});
   EXPECT_EQ(FirstRunLiveActivityServiceFactory::GetForProfile(*otr_profile),
             nullptr);
 }

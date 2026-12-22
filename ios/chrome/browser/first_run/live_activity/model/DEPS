@@ -1,5 +1,6 @@
 include_rules = [
   # keep-sorted start
   "+ios/chrome/browser/live_activity/model",
+  "+ios/chrome/browser/live_activity/public",
   # keep-sorted end
 ]

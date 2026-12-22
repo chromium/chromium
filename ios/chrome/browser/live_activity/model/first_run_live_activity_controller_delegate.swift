@@ -1,0 +1,38 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+import Foundation
+
+// Delegate notified of First Run Experience Live Activity lifecycle events.
+@objc(FirstRunLiveActivityControllerDelegate)
+@MainActor
+public protocol FirstRunLiveActivityControllerDelegate: AnyObject {
+  // Called when the Live Activity starts or updates.
+  @objc(firstRunLiveActivityControllerDidStart:)
+  func firstRunLiveActivityControllerDidStart(
+    _ controller: any FirstRunLiveActivityController
+  )
+
+  // Called when starting the Live Activity fails with `errorDescription` from
+  // `ActivityKit`.
+  @objc(firstRunLiveActivityController:didFailToStartWithErrorDescription:)
+  func firstRunLiveActivityController(
+    _ controller: any FirstRunLiveActivityController,
+    didFailToStartWithErrorDescription errorDescription: String
+  )
+
+  // Called when the Live Activity transitions to `state`.
+  @objc(firstRunLiveActivityController:didChangeState:)
+  func firstRunLiveActivityController(
+    _ controller: any FirstRunLiveActivityController,
+    didChangeState state: LiveActivityState
+  )
+
+  // Called when a bounded background task window finishes with `outcome`.
+  @objc(firstRunLiveActivityController:backgroundDidFinishWithOutcome:)
+  func firstRunLiveActivityController(
+    _ controller: any FirstRunLiveActivityController,
+    backgroundDidFinishWithOutcome outcome: LiveActivityOutcome
+  )
+}

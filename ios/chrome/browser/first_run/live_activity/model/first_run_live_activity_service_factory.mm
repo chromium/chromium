@@ -7,24 +7,23 @@
 #import <utility>
 
 #import "base/functional/bind.h"
+#import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/first_run/live_activity/public/features.h"
-#import "ios/chrome/browser/live_activity/model/ios_chrome_live_activity_manager_factory.h"
+#import "ios/chrome/browser/live_activity/model/live_activity_swift.h"
+#import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 namespace {
 
 // Creates a `FirstRunLiveActivityService` instance for `profile`, or returns
-// `nullptr` when `kFreLiveActivity` / `kIOSLiveActivityManager` is disabled or
-// `LiveActivityService` is unavailable.
+// `nullptr` when `kFreLiveActivity` / `kIOSLiveActivityManager` is disabled.
 std::unique_ptr<KeyedService> BuildServiceInstance(ProfileIOS& profile) {
   if (!IsFreLiveActivityEnabled()) {
     return nullptr;
   }
-  LiveActivityService* service =
-      IOSChromeLiveActivityManagerFactory::GetForProfile(profile);
-  if (!service) {
-    return nullptr;
-  }
-  return std::make_unique<FirstRunLiveActivityService>(service);
+  return std::make_unique<FirstRunLiveActivityService>(
+      [[FirstRunLiveActivityControllerImpl alloc]
+          initWithProfileName:base::SysUTF8ToNSString(
+                                  profile.GetProfileName())]);
 }
 
 }  // namespace
@@ -34,9 +33,7 @@ FirstRunLiveActivityServiceFactory::FirstRunLiveActivityServiceFactory(
     : TypedProfileKeyedServiceFactoryIOS(std::move(key),
                                          "FirstRunLiveActivityService",
                                          ServiceCreation::kCreateWithProfile,
-                                         TestingCreation::kNoServiceForTests) {
-  DependsOn(IOSChromeLiveActivityManagerFactory::GetInstance());
-}
+                                         TestingCreation::kNoServiceForTests) {}
 
 // static
 FirstRunLiveActivityServiceFactory::TestingFactory

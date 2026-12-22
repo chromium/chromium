@@ -20,9 +20,6 @@ class FirstRunLiveActivityServiceFactory final
   explicit FirstRunLiveActivityServiceFactory(PassKey key);
 
   // Returns the default factory used to build `FirstRunLiveActivityService`.
-  // Register alongside
-  // `IOSChromeLiveActivityManagerFactory::GetDefaultFactory()` on
-  // `TestProfileIOS::Builder` in unit tests.
   static TestingFactory GetDefaultFactory();
 
  private:
