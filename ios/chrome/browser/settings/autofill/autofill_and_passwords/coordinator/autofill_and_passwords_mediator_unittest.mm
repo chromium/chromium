@@ -317,3 +317,51 @@ TEST_F(AutofillAndPasswordsMediatorTest,
       false);
   EXPECT_OCMOCK_VERIFY(mockConsumer);
 }
+
+// Tests that the consumer receives the initial shopping pref value and updates
+// when the preference changes while the shopping feature is enabled.
+TEST_F(AutofillAndPasswordsMediatorTest,
+       SetsAndUpdatesShoppingFromPrefWhenEnabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      autofill::features::kAutofillAmbientAutofill);
+
+  pref_service_->SetBoolean(autofill::prefs::kAutofillAiShoppingEntitiesEnabled,
+                            false);
+
+  OCMExpect([consumer_ setShoppingEnabled:NO]);
+  mediator_.consumer = consumer_;
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setShoppingEnabled:YES]);
+  pref_service_->SetBoolean(autofill::prefs::kAutofillAiShoppingEntitiesEnabled,
+                            true);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+
+  OCMExpect([consumer_ setShoppingEnabled:NO]);
+  pref_service_->SetBoolean(autofill::prefs::kAutofillAiShoppingEntitiesEnabled,
+                            false);
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}
+
+// Tests that the consumer does not receive shopping updates when the shopping
+// feature is disabled.
+TEST_F(AutofillAndPasswordsMediatorTest,
+       DoesNotUpdateShoppingWhenFeatureDisabled) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitWithFeatures(
+      /*enabled_features=*/{},
+      /*disabled_features=*/{autofill::features::kAutofillAmbientAutofill,
+                             autofill::features::kAutofillAiWalletShopping});
+
+  OCMReject([consumer_ setShoppingEnabled:YES]);
+  OCMReject([consumer_ setShoppingEnabled:NO]);
+
+  mediator_.consumer = consumer_;
+  pref_service_->SetBoolean(autofill::prefs::kAutofillAiShoppingEntitiesEnabled,
+                            false);
+  pref_service_->SetBoolean(autofill::prefs::kAutofillAiShoppingEntitiesEnabled,
+                            true);
+
+  EXPECT_OCMOCK_VERIFY(consumer_);
+}

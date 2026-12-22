@@ -58,6 +58,9 @@
         autofill::prefs::kAutofillAiTravelEntitiesEnabled,
         &_prefChangeRegistrar);
     _prefObserverBridge->ObserveChangesForPreference(
+        autofill::prefs::kAutofillAiShoppingEntitiesEnabled,
+        &_prefChangeRegistrar);
+    _prefObserverBridge->ObserveChangesForPreference(
         personal_context::prefs::kPersonalContextInAutofillSettingsToggleStatus,
         &_prefChangeRegistrar);
 
@@ -95,10 +98,10 @@
     [_consumer setTravelInfoEnabled:
                    _userPrefService->GetBoolean(
                        autofill::prefs::kAutofillAiTravelEntitiesEnabled)];
-    // TODO(crbug.com/530620605): Introduce logic to enable/disable values based
-    // on pref value.
     if (autofill::IsAutofillShoppingEnabled()) {
-      [_consumer setShoppingEnabled:YES];
+      [_consumer setShoppingEnabled:
+                     _userPrefService->GetBoolean(
+                         autofill::prefs::kAutofillAiShoppingEntitiesEnabled)];
     }
     [self updateSuggestionsFromGemini];
     [self updateShouldShowAutofillAIFeatures];
@@ -138,6 +141,13 @@
     [_consumer setTravelInfoEnabled:
                    _userPrefService->GetBoolean(
                        autofill::prefs::kAutofillAiTravelEntitiesEnabled)];
+  } else if (preferenceName ==
+             autofill::prefs::kAutofillAiShoppingEntitiesEnabled) {
+    if (autofill::IsAutofillShoppingEnabled()) {
+      [_consumer setShoppingEnabled:
+                     _userPrefService->GetBoolean(
+                         autofill::prefs::kAutofillAiShoppingEntitiesEnabled)];
+    }
   } else if (preferenceName ==
              personal_context::prefs::
                  kPersonalContextInAutofillSettingsToggleStatus) {
