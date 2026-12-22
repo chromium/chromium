@@ -1987,7 +1987,7 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     @Override
-    public void didSwapFrame(int pendingFrameCount) {
+    public void didSwapFrame() {
         TraceEvent.instant("didSwapFrame");
 
         mHasDrawnOnce = true;
@@ -1998,7 +1998,7 @@ public class CompositorViewHolder extends FrameLayout
     }
 
     @Override
-    public void didSwapBuffers(boolean swappedCurrentSize, int framesUntilHideBackground) {
+    public void didSwapBuffers() {
         for (Runnable runnable : mDidSwapBuffersCallbacks) {
             runnable.run();
         }

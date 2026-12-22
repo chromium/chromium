@@ -20,15 +20,10 @@ public interface LayoutRenderHost {
     void onCompositorLayout();
 
     /** Indicates that a previously rendered frame has been swapped to the OS. */
-    void didSwapFrame(int pendingFrameCount);
+    void didSwapFrame();
 
-    /**
-     * Indicates that the compositor swapped buffers.
-     * @param swappedCurrentSize Whether the swapped buffer size is the same as the current one.
-     * @param framesUntilHideBackground The number of buffer swaps needed until the incoming surface
-     *         has a frame ready. Zero if no incoming surface or if the incoming surface is ready.
-     */
-    default void didSwapBuffers(boolean swappedCurrentSize, int framesUntilHideBackground) {}
+    /** Indicates that the compositor swapped buffers. */
+    default void didSwapBuffers() {}
 
     /** Indicates that the rendering surface has been resized. */
     void onSurfaceResized(int width, int height);

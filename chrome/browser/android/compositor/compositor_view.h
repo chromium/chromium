@@ -93,7 +93,7 @@ class CompositorView : public content::CompositorClient,
   // CompositorClient implementation:
   void RecreateSurface() override;
   void UpdateLayerTreeHost() override;
-  void DidSwapFrame(int pending_frames) override;
+  void DidSwapFrame() override;
   void DidSwapBuffers(const gfx::Size& swap_size) override;
   base::WeakPtr<ui::UIResourceProvider> GetUIResourceProvider();
 

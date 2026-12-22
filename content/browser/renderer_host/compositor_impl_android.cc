@@ -663,13 +663,13 @@ void CompositorImpl::DidReceiveCompositorFrameAck() {
   TRACE_EVENT0("compositor", "CompositorImpl::DidReceiveCompositorFrameAck");
   CHECK_GT(pending_frames_, 0U, base::NotFatalUntil::M153);
   pending_frames_--;
-  client_->DidSwapFrame(pending_frames_);
+  client_->DidSwapFrame();
 }
 
 void CompositorImpl::DidLoseLayerTreeFrameSink() {
   TRACE_EVENT0("compositor", "CompositorImpl::DidLoseLayerTreeFrameSink");
   raster_context_provider_.reset();
-  client_->DidSwapFrame(0);
+  client_->DidSwapFrame();
 }
 
 ui::WindowAndroidCompositor::ScopedKeepSurfaceAliveCallback

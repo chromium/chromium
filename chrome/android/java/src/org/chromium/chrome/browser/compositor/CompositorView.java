@@ -858,8 +858,8 @@ public class CompositorView extends FrameLayout
     }
 
     @CalledByNative
-    private void didSwapFrame(int pendingFrameCount) {
-        mRenderHost.didSwapFrame(pendingFrameCount);
+    private void didSwapFrame() {
+        mRenderHost.didSwapFrame();
     }
 
     @CalledByNative
@@ -911,7 +911,7 @@ public class CompositorView extends FrameLayout
         mHaveSwappedFramesSinceSurfaceCreated = true;
         mWaitingForSwapAfterUnpause = false;
 
-        mRenderHost.didSwapBuffers(swappedCurrentSize, mFramesUntilHideBackground);
+        mRenderHost.didSwapBuffers();
 
         updateNeedsDidSwapBuffersCallback();
     }

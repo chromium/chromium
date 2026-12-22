@@ -107,7 +107,7 @@ void ContentViewRenderView::UpdateLayerTreeHost() {
   // Compositor related classes.
 }
 
-void ContentViewRenderView::DidSwapFrame(int pending_frames) {
+void ContentViewRenderView::DidSwapFrame() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   java_obj_->didSwapFrame(env);
 }

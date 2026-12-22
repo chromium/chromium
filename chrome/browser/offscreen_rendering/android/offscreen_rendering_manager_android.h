@@ -57,7 +57,7 @@ class OffscreenRenderingManagerAndroid : public content::CompositorClient {
   // content::CompositorClient implementation
   void UpdateLayerTreeHost() override {}
   void DidSwapBuffers(const gfx::Size& swap_size) override {}
-  void DidSwapFrame(int pending_frames) override {}
+  void DidSwapFrame() override {}
   void RecreateSurface() override {}
 
  private:

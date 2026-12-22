@@ -50,7 +50,7 @@ class StubCompositorClient : public CompositorClient {
 
   void RecreateSurface() override {}
   void UpdateLayerTreeHost() override {}
-  void DidSwapFrame(int pending_frames) override {}
+  void DidSwapFrame() override {}
   void DidSwapBuffers(const gfx::Size& swap_size) override {}
 };
 

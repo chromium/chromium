@@ -47,7 +47,7 @@ class ContentViewRenderView : public content::CompositorClient {
 
   // CompositorClient implementation
   void UpdateLayerTreeHost() override;
-  void DidSwapFrame(int pending_frames) override;
+  void DidSwapFrame() override;
 
  private:
   void InitCompositor();

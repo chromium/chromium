@@ -50,7 +50,7 @@ public class MockLayoutHost implements LayoutManagerHost, LayoutRenderHost {
     public void onCompositorLayout() {}
 
     @Override
-    public void didSwapFrame(int pendingFrameCount) {}
+    public void didSwapFrame() {}
 
     @Override
     public void onSurfaceResized(int width, int height) {}

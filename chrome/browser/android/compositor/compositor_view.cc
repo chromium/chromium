@@ -150,9 +150,9 @@ void CompositorView::UpdateLayerTreeHost() {
   }
 }
 
-void CompositorView::DidSwapFrame(int pending_frames) {
+void CompositorView::DidSwapFrame() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CompositorView_didSwapFrame(env, obj_, pending_frames);
+  Java_CompositorView_didSwapFrame(env, obj_);
 }
 
 void CompositorView::DidSwapBuffers(const gfx::Size& swap_size) {

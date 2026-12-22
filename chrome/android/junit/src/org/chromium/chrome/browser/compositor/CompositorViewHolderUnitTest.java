@@ -1642,14 +1642,11 @@ public class CompositorViewHolderUnitTest {
 
         // Mark that a frame has swapped, but the buffer has not yet swapped. Verify the background
         // has not yet been removed.
-        int pendingFrameCount = 0;
-        mCompositorViewHolder.didSwapFrame(pendingFrameCount);
+        mCompositorViewHolder.didSwapFrame();
         verifyBackgroundNotRemoved();
 
         // Mark that the buffer has swapped. Verify the background has now been removed
-        boolean swappedCurrentSize = true;
-        int framesUntilHideBackground = 1;
-        mCompositorViewHolder.didSwapBuffers(swappedCurrentSize, framesUntilHideBackground);
+        mCompositorViewHolder.didSwapBuffers();
         verifyBackgroundRemoved();
     }
 
@@ -1675,11 +1672,10 @@ public class CompositorViewHolderUnitTest {
         verifyBackgroundNotRemoved();
 
         mCompositorViewHolder.onCompositorLayout();
-        mCompositorViewHolder.didSwapFrame(/* pendingFrameCount= */ 0);
+        mCompositorViewHolder.didSwapFrame();
         verifyBackgroundNotRemoved();
 
-        mCompositorViewHolder.didSwapBuffers(
-                /* swappedCurrentSize= */ true, /* framesUntilHideBackground= */ 0);
+        mCompositorViewHolder.didSwapBuffers();
         verifyBackgroundRemoved();
     }
 

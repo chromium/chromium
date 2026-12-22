@@ -26,7 +26,7 @@ class CONTENT_EXPORT CompositorClient {
   // The compositor has completed swapping a frame. This is a subset of
   // DidSwapBuffers and corresponds only to frames where Compositor submits a
   // new frame.
-  virtual void DidSwapFrame(int pending_frames) {}
+  virtual void DidSwapFrame() {}
 
   // This is called on all swap buffers, regardless of cause.
   virtual void DidSwapBuffers(const gfx::Size& swap_size) {}
