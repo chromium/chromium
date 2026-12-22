@@ -259,6 +259,10 @@ class BrowserView : public BrowserWindow,
   }
 #endif
 
+  // Reparents the horizontal tab strip back to BrowserView at its original
+  // Z-order position.
+  void ReparentTabStripToBrowserView();
+
   // Container for multiple contents container views.
   views::View* contents_container();
 

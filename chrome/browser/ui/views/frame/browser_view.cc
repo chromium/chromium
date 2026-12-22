@@ -3793,7 +3793,8 @@ void BrowserView::ReparentTopContainerToOverlayViewIfNeeded() {
 }
 
 void BrowserView::ReparentTopContainerToBrowserView() {
-  if (top_container()->parent() == this && tab_strip_view()->parent() == this) {
+  if (top_container()->parent() == this &&
+      horizontal_tab_strip_region_view_->parent() == this) {
     return;
   }
 
@@ -3862,13 +3863,7 @@ void BrowserView::ReparentTabStripAndWebAppViewsToBrowserView(
     return;
   }
 
-  // The TabStrip must be placed in the same position before the reparenting
-  // to maintain the correct Z-order to ensure it can receive mouse events.
-  // See crbug.com/454852658.
-  CHECK(horizontal_tab_strip_region_insertion_index_,
-        base::NotFatalUntil::M162);
-  AddChildViewAt(horizontal_tab_strip_region_view_.get(),
-                 horizontal_tab_strip_region_insertion_index_.value());
+  ReparentTabStripToBrowserView();
 
   // Reparent PWA views that were moved for immersive and ChromeOS tablet
   // mode.
@@ -3878,6 +3873,23 @@ void BrowserView::ReparentTabStripAndWebAppViewsToBrowserView(
   if (web_app_window_title_ && web_app_window_title_->parent() != this) {
     AddChildView(web_app_window_title_.get());
   }
+}
+
+void BrowserView::ReparentTabStripToBrowserView() {
+  if (horizontal_tab_strip_region_view_->parent() == this) {
+    return;
+  }
+
+  // The TabStrip must be placed in the same position before the reparenting
+  // to maintain the correct Z-order to ensure it can receive mouse events.
+  // See crbug.com/454852658.
+  CHECK(top_container_insertion_index_);
+  CHECK(horizontal_tab_strip_region_insertion_index_);
+  CHECK_LT(top_container_insertion_index_.value(),
+           horizontal_tab_strip_region_insertion_index_.value());
+  const size_t index = horizontal_tab_strip_region_insertion_index_.value() -
+                       (top_container_->parent() == this ? 0 : 1);
+  AddChildViewAt(horizontal_tab_strip_region_view_.get(), index);
 }
 
 void BrowserView::EnsureFocusOrder() {
