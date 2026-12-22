@@ -61,6 +61,9 @@ enum class TargetKind : int32_t {
   // Read-only computed CSS style declaration backed by a cached
   // CSSComputedStyleDeclaration without creating a Blink V8 wrapper.
   kComputedStyle = 13,
+  // Read-only Blink URLSearchParams wrapper exempted from the default
+  // opaque-wrapper rule.
+  kUrlSearchParams = 14,
 };
 
 struct PropertyDescriptorFlags {

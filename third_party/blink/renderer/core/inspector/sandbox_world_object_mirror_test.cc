@@ -18,6 +18,7 @@
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/testing/page_test_base.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/bindings/v8_binding.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
@@ -1555,6 +1556,201 @@ TEST_F(SandboxWorldObjectMirrorTest, GetComputedStyleReadOnly) {
   EXPECT_EQ(
       "TypeError: The sandbox world is destroyed.",
       Run(context, "try { getComputedStyle(null); 'ok' } catch (e) { e }"));
+}
+
+// Verifies that main-world URLSearchParams instances mirror as live read-only
+// proxies (supporting reads, USVString surrogate normalization, lazy live
+// iteration, own expandos, and live main-world updates while omitting mutators,
+// rejecting writes, avoiding main-world traps/getters, hiding cross-realm
+// instances, and throwing after world destruction).
+TEST_F(SandboxWorldObjectMirrorTest, URLSearchParamsReadOnly) {
+  v8::Isolate* isolate = GetFrame().DomWindow()->GetIsolate();
+  v8::HandleScope handle_scope(isolate);
+  v8::Local<v8::Context> main_context =
+      ToScriptStateForMainWorld(&GetFrame())->GetContext();
+
+  EXPECT_EQ("setup", Run(main_context, R"JS(
+    window.mainCalls = 0;
+    window.params = new URLSearchParams(
+        'a=1&a=2&b=hello+world&flag&empty=&\uD800=\uDC00');
+    window.params.tag = 'custom';
+    Object.defineProperty(window.params, 'trap', {
+      get() { window.mainCalls++; return 'bad'; },
+      enumerable: true,
+    });
+    window.params.get = () => { window.mainCalls++; return 'hijacked'; };
+    window.freshParams = new URLSearchParams('k=v');
+    window.holder = {nested: new URLSearchParams('x=1')};
+    window.proxiedParams = new Proxy(new URLSearchParams('p=7'), {
+      get(t, p, r) { window.mainCalls++; return Reflect.get(t, p, r); },
+      has(t, p) { window.mainCalls++; return Reflect.has(t, p); },
+      ownKeys(t) { window.mainCalls++; return Reflect.ownKeys(t); },
+    });
+    window.linkedUrl = new URL('https://example.test/?q=init');
+    window.linkedSp = window.linkedUrl.searchParams;
+    'setup';
+  )JS"));
+
+  // Attach a cross-realm URLSearchParams from a separate isolated world.
+  {
+    DOMWrapperWorld* other_world =
+        DOMWrapperWorld::EnsureIsolatedWorld(isolate, 2);
+    ASSERT_TRUE(other_world);
+    v8::Local<v8::Context> other_context =
+        ToScriptState(&GetFrame(), *other_world)->GetContext();
+    v8::Local<v8::Value> other_params;
+    {
+      v8::Context::Scope other_scope(other_context);
+      v8::MicrotasksScope other_microtasks(
+          other_context, v8::MicrotasksScope::kRunMicrotasks);
+      v8::Local<v8::Script> script;
+      ASSERT_TRUE(
+          v8::Script::Compile(other_context,
+                              V8String(isolate, "new URLSearchParams('r=1')"))
+              .ToLocal(&script));
+      ASSERT_TRUE(script->Run(other_context).ToLocal(&other_params));
+    }
+    v8::Context::Scope main_scope(main_context);
+    v8::MicrotasksScope microtasks_scope(
+        main_context, v8::MicrotasksScope::kDoNotRunMicrotasks);
+    ASSERT_TRUE(main_context->Global()
+                    ->Set(main_context,
+                          V8AtomicString(isolate, "crossRealmParams"),
+                          other_params)
+                    .FromMaybe(false));
+    v8::Local<v8::Value> holder_val;
+    ASSERT_TRUE(main_context->Global()
+                    ->Get(main_context, V8AtomicString(isolate, "holder"))
+                    .ToLocal(&holder_val));
+    ASSERT_TRUE(holder_val.As<v8::Object>()
+                    ->Set(main_context, V8AtomicString(isolate, "crossRealm"),
+                          other_params)
+                    .FromMaybe(false));
+  }
+
+  Persistent<SandboxWorldContext> sandbox_context =
+      SandboxWorldContext::Create(GetFrame(), "test world");
+  ASSERT_TRUE(sandbox_context);
+  v8::Local<v8::Context> context =
+      sandbox_context->GetScriptState()->GetContext();
+
+  EXPECT_EQ("", Run(context, R"JS(
+    (() => {
+      'use strict';
+      const throwsTypeError = fn => {
+        try { fn(); return false; } catch (e) { return e.name === 'TypeError'; }
+      };
+      const thisObj = {marker: 1};
+      const visited = [];
+      let allThisMatch = true;
+      let allReceiverMatch = true;
+      params.forEach(function(v, k, recv) {
+        if (this !== thisObj) allThisMatch = false;
+        if (recv !== params) allReceiverMatch = false;
+        visited.push(k + '=' + v);
+      }, thisObj);
+      const freshIter = freshParams.entries();
+      const iterProto = Object.getPrototypeOf(Object.getPrototypeOf([].keys()));
+      const checks = [
+        ['noGlobalCtor', typeof URLSearchParams === 'undefined'],
+        ['tag',
+         Object.prototype.toString.call(params) === '[object URLSearchParams]'],
+        ['size', params.size === 6],
+        ['get', params.get('a') === '1' &&
+                params.get('b') === 'hello world' &&
+                params.get('flag') === '' &&
+                params.get('empty') === '' &&
+                params.get('missing') === null],
+        ['usvSurrogates', params.get('\uD800') === '\uFFFD' &&
+                          params.getAll('\uD800').join(',') === '\uFFFD' &&
+                          params.has('\uD800', '\uDC00') === true],
+        ['getAll', params.getAll('a').join(',') === '1,2' &&
+                   params.getAll('missing').length === 0],
+        ['has', params.has('a') === true &&
+                params.has('a', undefined) === true &&
+                params.has('a', '2') === true &&
+                params.has('a', '9') === false &&
+                params.has('z') === false],
+        ['toString', params.toString() ===
+                     'a=1&a=2&b=hello+world&flag=&empty=&%EF%BF%BD=%EF%BF%BD'],
+        ['entries', JSON.stringify([...freshParams]) === '[["k","v"]]' &&
+                    freshParams.entries.name === 'entries' &&
+                    JSON.stringify([...freshIter]) === '[["k","v"]]'],
+        ['iteratorIdentity', params[Symbol.iterator] === params.entries &&
+                             params.get === params.get &&
+                             Object.getPrototypeOf(params.keys()) ===
+                                 iterProto],
+        ['keys', [...params.keys()].join(',') === 'a,a,b,flag,empty,\uFFFD'],
+        ['values', [...params.values()].join(',') ===
+                   '1,2,hello world,,,\uFFFD'],
+        ['forEach', allThisMatch && allReceiverMatch &&
+                    visited.join('&') ===
+                    'a=1&a=2&b=hello world&flag=&empty=&\uFFFD=\uFFFD'],
+        ['expandoAndKeys', params.tag === 'custom' &&
+                           params.trap === undefined &&
+                           Object.keys(params).includes('tag')],
+        ['hasTrap', 'size' in params && 'get' in params &&
+                    !('append' in params) && !('set' in params) &&
+                    !('delete' in params) && !('sort' in params)],
+        ['mutatorsAbsent',
+         typeof params.append === 'undefined' &&
+         typeof params.set === 'undefined' &&
+         typeof params.delete === 'undefined' &&
+         typeof params.sort === 'undefined'],
+        ['writesRejected',
+         throwsTypeError(() => { params.tag = 'x'; }) &&
+         throwsTypeError(() => { delete params.tag; }) &&
+         throwsTypeError(() => {
+           Object.defineProperty(params, 'n', {value: 1});
+         })],
+        ['missingArgThrows', throwsTypeError(() => { params.get(); }) &&
+                             throwsTypeError(() => { params.getAll(); }) &&
+                             throwsTypeError(() => { params.has(); }) &&
+                             throwsTypeError(() => { params.forEach(); }) &&
+                             throwsTypeError(() => { params.forEach(123); })],
+        ['nestedAndProxy', holder.nested.get('x') === '1' &&
+                           proxiedParams.get('p') === '7' &&
+                           [...proxiedParams.keys()].join(',') === 'p'],
+        ['crossRealmHidden', typeof crossRealmParams === 'undefined' &&
+                             typeof holder.crossRealm.get === 'undefined' &&
+                             Object.keys(holder.crossRealm).length === 0],
+        ['linkedSpInit', linkedSp.get('q') === 'init'],
+      ];
+      return checks.filter(([, ok]) => !ok).map(([name]) => name).join(',');
+    })();
+  )JS"));
+
+  // Main-world traps/getters did not run and window.params is unmodified.
+  EXPECT_EQ("0:custom:6", Run(main_context, R"JS(
+    window.mainCalls + ':' + window.params.tag + ':' + window.params.size;
+  )JS"));
+
+  // Live updates in the main world (direct and via URL.search) are reflected.
+  EXPECT_EQ("updated", Run(main_context, R"JS(
+    window.params.append('c', '3');
+    window.linkedUrl.search = '?q=updated';
+    'updated';
+  )JS"));
+  EXPECT_EQ("7:3:updated", Run(context, R"JS(
+    params.size + ':' + params.get('c') + ':' + linkedSp.get('q');
+  )JS"));
+
+  // Destroying the world makes retained proxies, detached methods, and
+  // iterators throw.
+  EXPECT_EQ("saved", Run(context, R"JS(
+    globalThis.savedParams = params;
+    globalThis.savedGet = params.get;
+    globalThis.savedIter = params.entries();
+    'saved';
+  )JS"));
+  NavigateTo(KURL("https://other.example/"));
+  ASSERT_FALSE(sandbox_context->IsAlive());
+  EXPECT_EQ("TypeError: The sandbox world is destroyed.",
+            Run(context, "try { savedParams.get('a'); 'ok' } catch (e) { e }"));
+  EXPECT_EQ("TypeError: The sandbox world is destroyed.",
+            Run(context, "try { savedGet('a'); 'ok' } catch (e) { e }"));
+  EXPECT_EQ("TypeError: The sandbox world is destroyed.",
+            Run(context, "try { savedIter.next(); 'ok' } catch (e) { e }"));
 }
 
 }  // namespace blink

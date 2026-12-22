@@ -18,7 +18,9 @@
 #include "base/containers/span.h"
 #include "base/numerics/checked_math.h"
 #include "base/numerics/safe_conversions.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_url.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_url_search_params.h"
 #include "third_party/blink/renderer/core/css/css_computed_style_declaration.h"
 #include "third_party/blink/renderer/core/css/css_property_names.h"
 #include "third_party/blink/renderer/core/css/css_style_declaration.h"
@@ -34,6 +36,7 @@
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
+#include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "v8/include/v8-array-buffer.h"
 #include "v8/include/v8-container.h"
 #include "v8/include/v8-context.h"
@@ -1972,6 +1975,340 @@ void SearchParamsIteratorCallback(
   }
 }
 
+// TODO(crbug.com/597227343): Unify with CreateReadOnlySearchParams() used by
+// `url.searchParams` while keeping the invariant of not lazily populating
+// URL::search_params_ or allocating a main-world V8 wrapper on read.
+URLSearchParams* UnpackURLSearchParams(
+    const v8::FunctionCallbackInfo<v8::Value>& info,
+    ScriptState** out_state = nullptr,
+    SandboxWorldObjectMirror** out_mirror = nullptr,
+    v8::Local<v8::Object>* out_target = nullptr) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return nullptr;
+  }
+  if (out_state) {
+    *out_state = state;
+  }
+  if (out_mirror) {
+    *out_mirror = mirror;
+  }
+  v8::Local<v8::Object> target;
+  TargetKind kind = TargetKind::kOpaque;
+  if (!UnpackCell(info.Data(), target, kind) ||
+      kind != TargetKind::kUrlSearchParams) {
+    return nullptr;
+  }
+  if (out_target) {
+    *out_target = target;
+  }
+  return V8URLSearchParams::ToWrappable(info.GetIsolate(), target);
+}
+
+String ToUSVString(v8::Isolate* isolate, v8::Local<v8::String> str) {
+  return ReplaceUnmatchedSurrogates(ToCoreString(isolate, str));
+}
+
+void LiveSearchParamsGetCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  URLSearchParams* params = UnpackURLSearchParams(info, &state);
+  if (!params) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  if (info.Length() < 1) {
+    V8ThrowException::ThrowTypeError(
+        isolate,
+        "Failed to execute 'get' on 'URLSearchParams': 1 argument required, "
+        "but only 0 present.");
+    return;
+  }
+  v8::Local<v8::String> name_str;
+  if (!info[0]->ToString(state->GetContext()).ToLocal(&name_str)) {
+    return;
+  }
+  // ToString() may run sandbox JS (and pause at a breakpoint while the frame
+  // navigates/detaches); re-check liveness before reading `params`.
+  params = UnpackURLSearchParams(info);
+  if (!params) {
+    return;
+  }
+  String value = params->get(ToUSVString(isolate, name_str));
+  if (value.IsNull()) {
+    info.GetReturnValue().SetNull();
+    return;
+  }
+  info.GetReturnValue().Set(V8String(isolate, value));
+}
+
+void LiveSearchParamsGetAllCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  URLSearchParams* params = UnpackURLSearchParams(info, &state);
+  if (!params) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  if (info.Length() < 1) {
+    V8ThrowException::ThrowTypeError(
+        isolate,
+        "Failed to execute 'getAll' on 'URLSearchParams': 1 argument required, "
+        "but only 0 present.");
+    return;
+  }
+  v8::Local<v8::String> name_str;
+  if (!info[0]->ToString(ctx).ToLocal(&name_str)) {
+    return;
+  }
+  params = UnpackURLSearchParams(info);
+  if (!params) {
+    return;
+  }
+  String name = ToUSVString(isolate, name_str);
+  v8::Local<v8::Array> out = v8::Array::New(isolate, 0);
+  uint32_t idx = 0;
+  for (const auto& [key, val] : params->Params()) {
+    if (key == name) {
+      v8::HandleScope item_scope(isolate);
+      if (!out->CreateDataProperty(ctx, idx++, V8String(isolate, val))
+               .FromMaybe(false)) {
+        return;
+      }
+    }
+  }
+  info.GetReturnValue().Set(out);
+}
+
+void LiveSearchParamsHasCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  URLSearchParams* params = UnpackURLSearchParams(info, &state);
+  if (!params) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  if (info.Length() < 1) {
+    V8ThrowException::ThrowTypeError(
+        isolate,
+        "Failed to execute 'has' on 'URLSearchParams': 1 argument required, "
+        "but only 0 present.");
+    return;
+  }
+  v8::Local<v8::String> name_str;
+  if (!info[0]->ToString(ctx).ToLocal(&name_str)) {
+    return;
+  }
+  String name = ToUSVString(isolate, name_str);
+  bool check_val = info.Length() >= 2 && !info[1]->IsUndefined();
+  String expected_val;
+  if (check_val) {
+    v8::Local<v8::String> val_str;
+    if (!info[1]->ToString(ctx).ToLocal(&val_str)) {
+      return;
+    }
+    expected_val = ToUSVString(isolate, val_str);
+  }
+  params = UnpackURLSearchParams(info);
+  if (!params) {
+    return;
+  }
+  info.GetReturnValue().Set(check_val ? params->has(nullptr, name, expected_val)
+                                      : params->has(nullptr, name));
+}
+
+void LiveSearchParamsToStringCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  URLSearchParams* params = UnpackURLSearchParams(info);
+  if (!params) {
+    return;
+  }
+  info.GetReturnValue().Set(V8String(info.GetIsolate(), params->toString()));
+}
+
+void LiveSearchParamsForEachCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  URLSearchParams* params = UnpackURLSearchParams(info, &state, &mirror);
+  if (!params) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  if (info.Length() < 1) {
+    V8ThrowException::ThrowTypeError(
+        isolate,
+        "Failed to execute 'forEach' on 'URLSearchParams': 1 argument "
+        "required, but only 0 present.");
+    return;
+  }
+  if (!info[0]->IsFunction()) {
+    V8ThrowException::ThrowTypeError(
+        isolate,
+        "Failed to execute 'forEach' on 'URLSearchParams': parameter 1 is not "
+        "of type 'Function'.");
+    return;
+  }
+  v8::Local<v8::Function> callback = info[0].As<v8::Function>();
+  v8::Local<v8::Value> this_arg =
+      info.Length() >= 2 ? info[1] : v8::Undefined(isolate).As<v8::Value>();
+  Vector<std::pair<String, String>> snapshot = params->Params();
+  for (const auto& [key, val] : snapshot) {
+    v8::HandleScope item_scope(isolate);
+    v8::Local<v8::Value> args[3] = {V8String(isolate, val),
+                                    V8String(isolate, key), info.This()};
+    if (callback->Call(ctx, this_arg, 3, args).IsEmpty() ||
+        !mirror->Context()->IsAlive()) {
+      return;
+    }
+  }
+}
+
+template <LazyIterMode kMode>
+void LiveSearchParamsIteratorNextCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  if (IsDestroyedOrMissingMirror(info, state, mirror)) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Object> state_cell;
+  if (!UnpackCellObject(info.Data(), state_cell)) {
+    return;
+  }
+  v8::Local<v8::Data> target_data =
+      state_cell->GetInternalField(kCellTargetIndex);
+  v8::Local<v8::Data> index_data = state_cell->GetInternalField(kCellKindIndex);
+  if (target_data.IsEmpty() || !target_data->IsValue() ||
+      index_data.IsEmpty() || !index_data->IsValue()) {
+    return;
+  }
+  auto target_val = target_data.As<v8::Value>();
+  auto index_val = index_data.As<v8::Value>();
+  if (target_val->IsUndefined()) {
+    SetIteratorStep(isolate, ctx, v8::Undefined(isolate),
+                    IteratorStepState::kDone, info);
+    return;
+  }
+  if (!target_val->IsObject() || !index_val->IsUint32()) {
+    return;
+  }
+  URLSearchParams* params =
+      V8URLSearchParams::ToWrappable(isolate, target_val.As<v8::Object>());
+  uint32_t index = index_val.As<v8::Uint32>()->Value();
+  if (!params || index >= params->Params().size()) {
+    state_cell->SetInternalField(kCellTargetIndex, v8::Undefined(isolate));
+    SetIteratorStep(isolate, ctx, v8::Undefined(isolate),
+                    IteratorStepState::kDone, info);
+    return;
+  }
+  state_cell->SetInternalField(
+      kCellKindIndex, v8::Integer::NewFromUnsigned(isolate, index + 1));
+  const auto& [key, val] = params->Params()[index];
+  v8::Local<v8::Value> yielded;
+  if constexpr (kMode == LazyIterMode::kMapKeys) {
+    yielded = V8String(isolate, key);
+  } else if constexpr (kMode == LazyIterMode::kMapValues) {
+    yielded = V8String(isolate, val);
+  } else {
+    static_assert(kMode == LazyIterMode::kMapEntries);
+    if (!CreateMirroredPair(isolate, ctx, V8String(isolate, key),
+                            V8String(isolate, val))
+             .ToLocal(&yielded)) {
+      return;
+    }
+  }
+  SetIteratorStep(isolate, ctx, yielded, IteratorStepState::kYielded, info);
+}
+
+template <LazyIterMode kMode>
+void LiveSearchParamsIteratorCallback(
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  ScriptState* state = nullptr;
+  SandboxWorldObjectMirror* mirror = nullptr;
+  v8::Local<v8::Object> target;
+  URLSearchParams* params =
+      UnpackURLSearchParams(info, &state, &mirror, &target);
+  if (!params) {
+    return;
+  }
+  v8::Isolate* isolate = info.GetIsolate();
+  v8::Local<v8::Context> ctx = state->GetContext();
+  v8::Local<v8::Object> iter_state;
+  v8::Local<v8::Object> iter;
+  if (mirror->CreateIteratorStateCell(isolate, ctx, target)
+          .ToLocal(&iter_state) &&
+      CreateSandboxIteratorObject(
+          isolate, ctx, LiveSearchParamsIteratorNextCallback<kMode>, iter_state)
+          .ToLocal(&iter)) {
+    info.GetReturnValue().Set(iter);
+  }
+}
+
+bool HandleURLSearchParamsStringGet(
+    v8::Isolate* isolate,
+    v8::Local<v8::Context> ctx,
+    v8::Local<v8::Value> cell_val,
+    URLSearchParams* params,
+    const StringView& prop_name,
+    const v8::FunctionCallbackInfo<v8::Value>& info) {
+  if (prop_name == "size") {
+    info.GetReturnValue().Set(
+        v8::Integer::NewFromUnsigned(isolate, params->size()));
+    return true;
+  }
+  if (prop_name == "get") {
+    SetCachedMethod(isolate, ctx, cell_val, "get", LiveSearchParamsGetCallback,
+                    1, info);
+    return true;
+  }
+  if (prop_name == "getAll") {
+    SetCachedMethod(isolate, ctx, cell_val, "getAll",
+                    LiveSearchParamsGetAllCallback, 1, info);
+    return true;
+  }
+  if (prop_name == "has") {
+    SetCachedMethod(isolate, ctx, cell_val, "has", LiveSearchParamsHasCallback,
+                    1, info);
+    return true;
+  }
+  if (prop_name == "toString") {
+    SetCachedMethod(isolate, ctx, cell_val, "toString",
+                    LiveSearchParamsToStringCallback, 0, info);
+    return true;
+  }
+  if (prop_name == "forEach") {
+    SetCachedMethod(isolate, ctx, cell_val, "forEach",
+                    LiveSearchParamsForEachCallback, 1, info);
+    return true;
+  }
+  if (prop_name == "entries") {
+    SetCachedMethod(isolate, ctx, cell_val, "entries",
+                    LiveSearchParamsIteratorCallback<LazyIterMode::kMapEntries>,
+                    0, info);
+    return true;
+  }
+  if (prop_name == "keys") {
+    SetCachedMethod(isolate, ctx, cell_val, "keys",
+                    LiveSearchParamsIteratorCallback<LazyIterMode::kMapKeys>, 0,
+                    info);
+    return true;
+  }
+  if (prop_name == "values") {
+    SetCachedMethod(isolate, ctx, cell_val, "values",
+                    LiveSearchParamsIteratorCallback<LazyIterMode::kMapValues>,
+                    0, info);
+    return true;
+  }
+  return false;
+}
+
 // Resolves a CSS property name against `computed`, returning a null String if
 // the property does not exist.
 String GetComputedStylePropertyValue(CSSComputedStyleDeclaration* computed,
@@ -2548,7 +2885,7 @@ bool UnpackCell(v8::Local<v8::Data> data,
   }
   int32_t raw_kind = kind_val.As<v8::Int32>()->Value();
   if (raw_kind < static_cast<int32_t>(TargetKind::kObject) ||
-      raw_kind > static_cast<int32_t>(TargetKind::kComputedStyle)) {
+      raw_kind > static_cast<int32_t>(TargetKind::kUrlSearchParams)) {
     return false;
   }
   out_kind = static_cast<TargetKind>(raw_kind);
@@ -2766,6 +3103,22 @@ bool HandleBuiltinSymbolGetTrap(
         return true;
       }
       return false;
+    case TargetKind::kUrlSearchParams:
+      if (!V8URLSearchParams::ToWrappable(isolate, main_target)) {
+        return false;
+      }
+      if (sym->StrictEquals(v8::Symbol::GetIterator(isolate))) {
+        SetCachedMethod(
+            isolate, ctx, cell_val, "entries",
+            LiveSearchParamsIteratorCallback<LazyIterMode::kMapEntries>, 0,
+            info);
+        return true;
+      }
+      if (sym->StrictEquals(v8::Symbol::GetToStringTag(isolate))) {
+        info.GetReturnValue().Set(V8AtomicString(isolate, "URLSearchParams"));
+        return true;
+      }
+      return false;
     case TargetKind::kError:
     case TargetKind::kUrl:
     case TargetKind::kObject:
@@ -2816,6 +3169,13 @@ bool HandleBuiltinStringGetTrap(
     case TargetKind::kUrl:
       if (URL* url = V8URL::ToWrappable(isolate, main_target)) {
         return HandleURLStringGet(isolate, ctx, cell_val, url, prop_name, info);
+      }
+      return false;
+    case TargetKind::kUrlSearchParams:
+      if (URLSearchParams* params =
+              V8URLSearchParams::ToWrappable(isolate, main_target)) {
+        return HandleURLSearchParamsStringGet(isolate, ctx, cell_val, params,
+                                              prop_name, info);
       }
       return false;
     case TargetKind::kArrayBuffer:
@@ -2938,6 +3298,13 @@ bool HandleBuiltinHasTrap(v8::Local<v8::Object> main_target,
           }
         }
       }
+      break;
+    case TargetKind::kUrlSearchParams:
+      is_matched = prop_name == "size" || prop_name == "get" ||
+                   prop_name == "getAll" || prop_name == "has" ||
+                   prop_name == "toString" || prop_name == "forEach" ||
+                   prop_name == "entries" || prop_name == "keys" ||
+                   prop_name == "values";
       break;
     case TargetKind::kArrayBuffer:
       if (main_target->IsSharedArrayBuffer()) {
@@ -3085,6 +3452,7 @@ bool HandleBuiltinOwnKeysTrap(v8::Isolate* isolate,
     case TargetKind::kArrayBuffer:
     case TargetKind::kDataView:
     case TargetKind::kComputedStyle:
+    case TargetKind::kUrlSearchParams:
       return false;
   }
 }
@@ -3196,6 +3564,7 @@ bool HandleBuiltinGetOwnPropertyDescriptorTrap(
     case TargetKind::kArrayBuffer:
     case TargetKind::kDataView:
     case TargetKind::kComputedStyle:
+    case TargetKind::kUrlSearchParams:
       return false;
   }
 }

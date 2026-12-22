@@ -14,6 +14,7 @@
 #include "third_party/blink/renderer/bindings/core/v8/v8_node.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_sandbox_world_node.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_url.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_url_search_params.h"
 #include "third_party/blink/renderer/core/css/css_computed_style_declaration.h"
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/dom/element.h"
@@ -22,8 +23,10 @@
 #include "third_party/blink/renderer/core/inspector/sandbox_world_context.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_node.h"
 #include "third_party/blink/renderer/core/inspector/sandbox_world_object_mirror_util.h"
-// Required for V8URL::ToWrappable() to see URL inheriting from ScriptWrappable.
+// Required for V8URL::ToWrappable() and V8URLSearchParams::ToWrappable() to
+// see URL and URLSearchParams inheriting from ScriptWrappable.
 #include "third_party/blink/renderer/core/url/url.h"
+#include "third_party/blink/renderer/core/url/url_search_params.h"
 #include "third_party/blink/renderer/platform/bindings/dom_data_store.h"
 #include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
@@ -305,7 +308,9 @@ bool IsAllowedMainWorldGlobalValue(v8::Isolate* isolate,
   // TextEncoder().encode()), which inherit from V8's
   // JSAPIObjectWithEmbedderSlots (causing IsApiWrapper() to return true) and
   // expose only read-only access in the mirror.
-  if (V8URL::ToWrappable(isolate, obj) || IsBuiltinBinaryBufferOrView(obj)) {
+  if (V8URL::ToWrappable(isolate, obj) ||
+      V8URLSearchParams::ToWrappable(isolate, obj) ||
+      IsBuiltinBinaryBufferOrView(obj)) {
     return true;
   }
   // Reject Blink ScriptWrappable, gin::Wrappable (CppHeap), module namespace
@@ -379,6 +384,7 @@ v8::Local<v8::Object> GetFallbackPrototypeObject(
     case TargetKind::kOpaque:
     case TargetKind::kError:
     case TargetKind::kUrl:
+    case TargetKind::kUrlSearchParams:
     case TargetKind::kComputedStyle:
       return proxy_target;
   }
@@ -1544,6 +1550,7 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::CreateProxyForTarget(
       break;
     }
     case TargetKind::kUrl:
+    case TargetKind::kUrlSearchParams:
     case TargetKind::kObject:
     case TargetKind::kFunction:
     case TargetKind::kOpaque:
@@ -1594,6 +1601,8 @@ v8::MaybeLocal<v8::Proxy> SandboxWorldObjectMirror::WrapObjectAsProxy(
   TargetKind kind = TargetKind::kObject;
   if (V8URL::ToWrappable(isolate, target)) {
     kind = TargetKind::kUrl;
+  } else if (V8URLSearchParams::ToWrappable(isolate, target)) {
+    kind = TargetKind::kUrlSearchParams;
   } else if (IsBuiltinBinaryBufferOrView(target)) {
     if (target->IsArrayBuffer() || target->IsSharedArrayBuffer()) {
       kind = TargetKind::kArrayBuffer;
