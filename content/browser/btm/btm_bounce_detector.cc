@@ -591,6 +591,8 @@ class BtmNavigationHandleImpl : public BtmNavigationHandle {
 
   bool HasCommitted() const override { return handle_->HasCommitted(); }
 
+  bool IsDownload() const override { return handle_->IsDownload(); }
+
   ukm::SourceId GetNextPageUkmSourceId() override {
     return handle_->GetNextPageUkmSourceId();
   }
@@ -918,6 +920,10 @@ void BtmBounceDetector::DidFinishNavigation(
   // `BtmRedirect`, we avoid earlier entries within the redirect chain.
   size_t offset =
       access_types.size() - (server_state->server_redirects.size() + 1);
+  // UKM does not record URLs for navigations that result in downloads (see
+  // SourceUrlRecorderWebContentsObserver). Still record the redirects for
+  // BTM, but suppress UKM REDIRECT_ID source allocation.
+  const bool is_download = navigation_handle->IsDownload();
   for (size_t i = 0; i < server_state->server_redirects.size(); i++) {
     // Note that the next item in the redirect chain should be equal to the
     // destination URL recorded by the corresponding redirect navigation.
@@ -934,7 +940,8 @@ void BtmBounceDetector::DidFinishNavigation(
         server_state->server_redirects[i].was_response_cached,
         /*response_code=*/server_state->server_redirects[i].http_response_code,
         /*server_bounce_delay=*/
-        server_state->server_redirects[i].bounce_delay));
+        server_state->server_redirects[i].bounce_delay,
+        /*is_download=*/is_download));
   }
 
   if (navigation_handle->HasCommitted()) {
@@ -953,7 +960,8 @@ void BtmBounceDetector::DidFinishNavigation(
         /*time=*/clock_->Now(),
         /*was_response_cached=*/navigation_handle->WasResponseCached(),
         /*response_code=*/navigation_handle->GetHTTPResponseCode(),
-        /*server_bounce_delay=*/now - server_state->last_server_redirect));
+        /*server_bounce_delay=*/now - server_state->last_server_redirect,
+        /*is_download=*/is_download));
     committed_redirect_context_.HandleUncommitted(
         std::move(server_state->navigation_start), std::move(redirects));
   }

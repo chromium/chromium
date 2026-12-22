@@ -42,14 +42,15 @@ std::unique_ptr<BtmRedirect> BtmRedirect::CreateForServer(
     base::Time time,
     bool was_response_cached,
     int response_code,
-    base::TimeDelta server_bounce_delay) {
+    base::TimeDelta server_bounce_delay,
+    bool is_download) {
   return base::WrapUnique<BtmRedirect>(new BtmRedirect(
       redirector_url, /*redirector_source_id=*/ukm::kInvalidSourceId,
       /*redirect_type=*/BtmRedirectType::kServer, access_type, time,
       /*client_bounce_delay=*/base::TimeDelta(),
       /*has_sticky_activation=*/false,
       /*web_authn_assertion_request_succeeded=*/false, was_response_cached,
-      response_code, server_bounce_delay));
+      response_code, server_bounce_delay, is_download));
 }
 
 /* static */
@@ -68,7 +69,8 @@ std::unique_ptr<BtmRedirect> BtmRedirect::CreateForClient(
                       web_authn_assertion_request_succeeded,
                       /*was_response_cached=*/false,
                       /*response_code=*/0,
-                      /*server_bounce_delay=*/base::TimeDelta()));
+                      /*server_bounce_delay=*/base::TimeDelta(),
+                      /*is_download=*/false));
 }
 
 BtmRedirect::BtmRedirect(const GURL& redirector_url,
@@ -81,7 +83,8 @@ BtmRedirect::BtmRedirect(const GURL& redirector_url,
                          bool web_authn_assertion_request_succeeded,
                          bool was_response_cached,
                          int response_code,
-                         base::TimeDelta server_bounce_delay)
+                         base::TimeDelta server_bounce_delay,
+                         bool is_download)
     : redirector_url(redirector_url),
       redirector_source_id(redirector_source_id),
       site(GetSiteForBtm(redirector_url)),
@@ -94,7 +97,8 @@ BtmRedirect::BtmRedirect(const GURL& redirector_url,
           web_authn_assertion_request_succeeded),
       was_response_cached(was_response_cached),
       response_code(response_code),
-      server_bounce_delay(server_bounce_delay) {}
+      server_bounce_delay(server_bounce_delay),
+      is_download(is_download) {}
 
 BtmRedirect::BtmRedirect(const BtmRedirect&) = default;
 

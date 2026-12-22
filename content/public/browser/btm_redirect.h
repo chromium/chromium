@@ -82,7 +82,8 @@ struct CONTENT_EXPORT BtmRedirect {
       base::Time time,
       bool was_response_cached,
       int response_code,
-      base::TimeDelta server_bounce_delay);
+      base::TimeDelta server_bounce_delay,
+      bool is_download = false);
 
   static std::unique_ptr<BtmRedirect> CreateForClient(
       const GURL& redirector_url,
@@ -139,6 +140,8 @@ struct CONTENT_EXPORT BtmRedirect {
   const bool was_response_cached;
   const int response_code;
   const base::TimeDelta server_bounce_delay;
+  // True if this redirect was part of a navigation that resulted in a download.
+  const bool is_download;
 
  private:
   BtmRedirect(const GURL& redirector_url,
@@ -151,7 +154,8 @@ struct CONTENT_EXPORT BtmRedirect {
               bool web_authn_assertion_request_succeeded,
               bool was_response_cached,
               int response_code,
-              base::TimeDelta server_bounce_delay);
+              base::TimeDelta server_bounce_delay,
+              bool is_download);
 };
 
 // a movable BtmRedirect, essentially

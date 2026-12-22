@@ -251,11 +251,17 @@ class FakeNavigation : public BtmNavigationHandle {
     detector_->DidFinishNavigation(this);
   }
 
+  void FinishAsDownload() {
+    is_download_ = true;
+    Finish(/*commit=*/false);
+  }
+
  private:
   // BtmNavigationHandle overrides:
   bool HasUserGesture() const override { return has_user_gesture_; }
   ServerBounceDetectionState* GetServerState() override { return &state_; }
   bool HasCommitted() const override { return has_committed_; }
+  bool IsDownload() const override { return is_download_; }
   ukm::SourceId GetNextPageUkmSourceId() override { return next_source_id_; }
   const GURL& GetPreviousPrimaryMainFrameURL() const override {
     return previous_url_;
@@ -277,6 +283,7 @@ class FakeNavigation : public BtmNavigationHandle {
 
   ServerBounceDetectionState state_;
   bool has_committed_ = false;
+  bool is_download_ = false;
   GURL previous_url_;
   std::vector<GURL> chain_;
 };
@@ -689,6 +696,37 @@ TEST_F(BtmBounceDetectorTest, DetectStatefulRedirect_Server_Uncommitted) {
                   MakeBounceTuple("http://e.test", mocked_bounce_time,
                                   /*stateful=*/false)));
   EXPECT_EQ(stateful_bounce_count(), 0);
+}
+
+TEST_F(BtmBounceDetectorTest, DownloadNavigation_SkipsUkmRedirectSourceId) {
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+
+  NavigateTo("http://a.test", kWithUserGesture);
+  StartNavigation("http://b.test", kWithUserGesture)
+      .AccessCookie(CookieOperation::kChange)
+      .RedirectTo("http://c.test/download.zip?token=secret")
+      .AccessCookie(CookieOperation::kChange)
+      .FinishAsDownload();
+
+  auto mocked_bounce_time = GetCurrentTime();
+
+  EndPendingRedirectChain();
+
+  // BTM still records the redirects and bounces.
+  EXPECT_THAT(
+      redirects(),
+      ElementsAre("[1/2] a.test/ -> b.test/ (Write) -> a.test/",
+                  "[2/2] a.test/ -> c.test/download.zip (Write) -> a.test/"));
+  EXPECT_THAT(GetRecordedBounces(),
+              testing::UnorderedElementsAre(
+                  MakeBounceTuple("http://b.test", mocked_bounce_time,
+                                  /*stateful=*/true),
+                  MakeBounceTuple("http://c.test/download.zip?token=secret",
+                                  mocked_bounce_time,
+                                  /*stateful=*/true)));
+  // UKM redirect source IDs and BTM.Redirect entries are suppressed.
+  EXPECT_THAT(ukm_recorder.GetSources(), IsEmpty());
+  EXPECT_THAT(ukm_recorder.GetEntriesByName("BTM.Redirect"), IsEmpty());
 }
 
 TEST_F(BtmBounceDetectorTest, DetectStatefulRedirect_Client_Uncommitted) {

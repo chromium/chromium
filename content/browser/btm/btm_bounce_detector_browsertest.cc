@@ -17,6 +17,7 @@
 #include "base/base64.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
+#include "base/files/scoped_temp_dir.h"
 #include "base/functional/bind.h"
 #include "base/location.h"
 #include "base/memory/raw_ptr.h"
@@ -40,6 +41,7 @@
 #include "build/build_config.h"
 #include "components/content_settings/core/common/features.h"
 #include "components/ukm/content/source_url_recorder.h"
+#include "components/ukm/test_ukm_recorder.h"
 #include "content/browser/btm/btm_browsertest_utils.h"
 #include "content/browser/btm/btm_service_impl.h"
 #include "content/browser/btm/btm_storage.h"
@@ -76,6 +78,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/shell/browser/shell.h"
+#include "content/shell/browser/shell_download_manager_delegate.h"
 #include "net/base/schemeful_site.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/dns/mock_host_resolver.h"
@@ -2131,7 +2134,17 @@ class BtmBounceTriggerBrowserTest : public BtmBounceDetectorBrowserTest {
     WebContents* web_contents = GetActiveWebContents();
     ASSERT_FALSE(btm::Are3PcsGenerallyEnabled(web_contents->GetBrowserContext(),
                                               web_contents));
+
+    // Set up a test download directory to prevent blocking on a save-file
+    // prompt (e.g. GetSaveFileName on Windows).
+    ASSERT_TRUE(downloads_directory_.CreateUniqueTempDir());
+    auto* delegate = static_cast<ShellDownloadManagerDelegate*>(
+        web_contents->GetBrowserContext()->GetDownloadManagerDelegate());
+    delegate->SetDownloadBehaviorForTesting(downloads_directory_.GetPath());
   }
+
+ private:
+  base::ScopedTempDir downloads_directory_;
 };
 
 // Verifies that a HTTP 204 (No Content) response is treated like a bounce.
@@ -2151,6 +2164,36 @@ IN_PROC_BROWSER_TEST_F(BtmBounceTriggerBrowserTest, NoContent) {
   BtmService::Get(web_contents->GetBrowserContext())
       ->DeleteEligibleSitesImmediately(deleted_sites.GetCallback());
   ASSERT_THAT(deleted_sites.Get(), ElementsAre("b.test"));
+}
+
+// Verifies that a navigation resulting in a download still triggers BTM bounce
+// detection, but does not allocate UKM REDIRECT_ID sources or record
+// BTM.Redirect UKM entries.
+IN_PROC_BROWSER_TEST_F(BtmBounceTriggerBrowserTest,
+                       DownloadRecordsBounceWithoutUkm) {
+  WebContents* web_contents = GetActiveWebContents();
+
+  GURL committed_url = embedded_test_server()->GetURL("a.test", "/title1.html");
+  ASSERT_TRUE(NavigateToURL(web_contents, committed_url));
+
+  ukm::TestAutoSetUkmRecorder ukm_recorder;
+  BtmRedirectChainObserver observer(
+      BtmService::Get(web_contents->GetBrowserContext()), committed_url);
+  GURL download_url = embedded_test_server()->GetURL(
+      "b.test",
+      "/cross-site/c.test/set-header?Content-Disposition:%20attachment");
+  ASSERT_TRUE(NavigateToURL(web_contents, download_url, committed_url));
+  observer.Wait();
+
+  EXPECT_THAT(ukm_recorder.GetSources(), testing::IsEmpty());
+  EXPECT_THAT(ukm_recorder.GetEntriesByName("BTM.Redirect"),
+              testing::IsEmpty());
+
+  base::test::TestFuture<const std::vector<std::string>&> deleted_sites;
+  BtmService::Get(web_contents->GetBrowserContext())
+      ->DeleteEligibleSitesImmediately(deleted_sites.GetCallback());
+  EXPECT_THAT(deleted_sites.Get(),
+              testing::UnorderedElementsAre("b.test", "c.test"));
 }
 
 class BtmThrottlingBrowserTest : public BtmBounceDetectorBrowserTest {

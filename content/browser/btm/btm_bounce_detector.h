@@ -228,6 +228,7 @@ class CONTENT_EXPORT BtmNavigationHandle {
   virtual ukm::SourceId GetNextPageUkmSourceId() = 0;
   virtual const GURL& GetPreviousPrimaryMainFrameURL() const = 0;
   virtual bool HasCommitted() const = 0;
+  virtual bool IsDownload() const = 0;
   virtual const std::vector<GURL>& GetRedirectChain() const = 0;
   virtual bool WasResponseCached() = 0;
   // Get the HTTP response code from the navigation.

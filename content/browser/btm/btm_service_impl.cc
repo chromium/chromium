@@ -125,14 +125,15 @@ void RecordRedirectMetrics(
   bool final_site_same = (redirect.site == chain.final_site);
 
   // Skip UKM for off-the-record chains (the OTR profile outlives the last
-  // window closing, after UKM re-enables) and for pending redirects from
-  // before a history deletion (which already purged UKM).
+  // window closing, after UKM re-enables), for pending redirects from before a
+  // history deletion (which already purged UKM), and for navigations that
+  // result in a download (see SourceUrlRecorderWebContentsObserver).
   const bool is_off_the_record =
       chain.cookie_mode == BtmCookieMode::kOffTheRecord_Block3PC;
   const bool was_history_removed = last_history_removal_time.has_value() &&
                                    redirect.time <= *last_history_removal_time;
   if (!chain.are_3pcs_generally_enabled && !is_off_the_record &&
-      !was_history_removed) {
+      !was_history_removed && !redirect.is_download) {
     // A server redirect has no page of its own, so it is reported under a
     // REDIRECT_ID source. Create the source here, right before the entry,
     // because UKM drops REDIRECT_ID sources after one report and an entry
