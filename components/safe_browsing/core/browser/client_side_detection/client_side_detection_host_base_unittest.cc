@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/base_switches.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/field_trial.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -19,9 +20,12 @@
 #include "build/build_config.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/history/core/browser/history_service.h"
+#include "components/optimization_guide/core/feature_registry/feature_keys.h"
+#include "components/optimization_guide/core/model_execution/test/mock_remote_model_executor.h"
 #include "components/safe_browsing/core/browser/client_side_detection/client_side_detection_feature_cache_base.h"
 #include "components/safe_browsing/core/browser/client_side_detection/client_side_detection_service_base.h"
 #include "components/safe_browsing/core/browser/client_side_detection/credit_card_form_event.h"
+#include "components/safe_browsing/core/browser/client_side_detection/intelligent_scan_delegate/intelligent_scan_delegate_base.h"
 #include "components/safe_browsing/core/browser/db/sb_protocol_manager_util.h"
 #include "components/safe_browsing/core/browser/verdict_cache_manager.h"
 #include "components/safe_browsing/core/common/features.h"
@@ -75,6 +79,7 @@ class MockIntelligentScanDelegate : public IntelligentScanDelegate {
               (ClientPhishingRequest*),
               (override));
   MOCK_METHOD(ModelType, GetIntelligentScanModelType, (bool), (override));
+  MOCK_METHOD(bool, IsAtIntelligentScanQuota, (), (override));
   MOCK_METHOD(std::optional<base::UnguessableToken>,
               StartIntelligentScan,
               (std::string,
@@ -1180,6 +1185,8 @@ TEST_F(ClientSideDetectionHostBaseTest,
       .WillOnce(Return(true));
   EXPECT_CALL(mock_delegate, GetIntelligentScanModelType(true))
       .WillOnce(Return(IntelligentScanDelegate::ModelType::kServerSide));
+  EXPECT_CALL(mock_delegate, IsAtIntelligentScanQuota())
+      .WillOnce(Return(false));
   EXPECT_CALL(*host_, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
       .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
         std::move(callback).Run(second_text);
@@ -2560,6 +2567,8 @@ class ClientSideDetectionHostBaseIntelligentScanTitleTest
     EXPECT_CALL(mock_intelligent_scan_delegate_,
                 GetIntelligentScanModelType(true))
         .WillOnce(Return(IntelligentScanDelegate::ModelType::kServerSide));
+    EXPECT_CALL(mock_intelligent_scan_delegate_, IsAtIntelligentScanQuota())
+        .WillOnce(Return(false));
     EXPECT_CALL(*host_, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
         .WillOnce([inner_text = std::move(inner_text)](
                       HostInnerTextCallback callback, InnerTextPurpose) {
@@ -2651,6 +2660,330 @@ TEST_F(ClientSideDetectionHostBaseIntelligentScanTitleTest,
       /*is_invalid_ip=*/false);
   histogram_tester.ExpectTotalCount(
       "SBClientPhishing.IntelligentScanPageTitleSize", 0);
+}
+
+class TestQuotaIntelligentScanDelegate : public IntelligentScanDelegateBase {
+ public:
+  TestQuotaIntelligentScanDelegate(
+      PrefService& pref,
+      optimization_guide::RemoteModelExecutor* remote_model_executor)
+      : IntelligentScanDelegateBase(pref, remote_model_executor) {}
+  ~TestQuotaIntelligentScanDelegate() override = default;
+
+ protected:
+  int GetServerModelVersion() const override {
+    return IntelligentScanResult::kDefaultServerModelVersion;
+  }
+  bool ShouldRequestIntelligentScanForPlatformTrigger(
+      const ClientPhishingRequest& verdict) const override {
+    return false;
+  }
+};
+
+class ClientSideDetectionHostBaseIntelligentScanQuotaTest
+    : public ClientSideDetectionHostBaseTest {
+ protected:
+  static constexpr int kMaxScansPerDay = 5;
+
+  void SetUp() override {
+    ClientSideDetectionHostBaseTest::SetUp();
+    SetEnhancedProtectionPrefForTests(&prefs_, true);
+  }
+
+  std::unique_ptr<ClientPhishingRequest> MakeForceRequestVerdict() const {
+    auto verdict = std::make_unique<ClientPhishingRequest>();
+    verdict->set_url(url_.spec());
+    verdict->set_client_side_detection_type(FORCE_REQUEST);
+    verdict->mutable_llama_forced_trigger_info()->set_intelligent_scan(true);
+    return verdict;
+  }
+
+  // Returns a test host bound to `delegate`. Callers should declare the
+  // returned host after `delegate` so the host is destroyed before `delegate`
+  // and `intelligent_scan_delegate_` never dangles.
+  std::unique_ptr<TestClientSideDetectionHostBase> CreateHostWithDelegate(
+      IntelligentScanDelegate* delegate) {
+    auto host = std::make_unique<TestClientSideDetectionHostBase>(
+        cache_manager_.get(), &prefs_, /*history_service=*/nullptr,
+        mock_csd_service_.GetWeakPtr(), /*is_off_the_record=*/false, delegate);
+    host->set_current_url(url_);
+    // Keep CanGetAccessToken() false so MaybeGetAccessToken() proceeds directly
+    // to SendRequest() without needing a token fetcher.
+    EXPECT_CALL(*host, IsAccountSignedIn()).WillRepeatedly(Return(false));
+    EXPECT_CALL(*host, GetUserPopulation())
+        .WillRepeatedly(Return(ChromeUserPopulation()));
+    EXPECT_CALL(*host, MaybeStartGeminiAntiscamProtection(_, _, _))
+        .Times(testing::AnyNumber());
+    return host;
+  }
+
+  const GURL url_{"https://example.com/"};
+  MockClientSideDetectionServiceBase mock_csd_service_;
+  testing::NiceMock<optimization_guide::MockRemoteModelExecutor>
+      remote_model_executor_;
+};
+
+TEST_F(ClientSideDetectionHostBaseIntelligentScanQuotaTest,
+       SkipsInnerTextExtractionWhenAtServerModelQuota) {
+  TestQuotaIntelligentScanDelegate delegate(prefs_, &remote_model_executor_);
+  auto host = CreateHostWithDelegate(&delegate);
+
+  // Exhaust the daily 5-scan quota before the host triggers an inquiry.
+  for (int i = 0; i < kMaxScansPerDay; ++i) {
+    ASSERT_TRUE(delegate
+                    .StartIntelligentScan("seed text", url_.spec(),
+                                          std::nullopt, base::DoNothing())
+                    .has_value());
+  }
+  ASSERT_TRUE(delegate.IsAtIntelligentScanQuota());
+
+  base::HistogramTester histograms;
+  EXPECT_CALL(*host, GetInnerText(_, _)).Times(0);
+  EXPECT_CALL(remote_model_executor_, ExecuteModel(_, _, _, _)).Times(0);
+
+  std::unique_ptr<ClientPhishingRequest> sent_verdict;
+  EXPECT_CALL(mock_csd_service_, SendClientReportPhishingRequest(_, _, _))
+      .WillOnce([&](std::unique_ptr<ClientPhishingRequest> verdict,
+                    ClientSideDetectionServiceBase::
+                        ClientReportPhishingRequestCallback callback,
+                    const std::string& access_token) {
+        sent_verdict = std::move(verdict);
+      });
+
+  host->MaybeStartIntelligentScanForScamDetection(
+      MakeForceRequestVerdict(), /*did_match_high_confidence_allowlist=*/false,
+      /*is_invalid_ip=*/false);
+
+  ASSERT_TRUE(sent_verdict);
+  ASSERT_TRUE(sent_verdict->has_intelligent_scan_info());
+  const IntelligentScanInfo& info = sent_verdict->intelligent_scan_info();
+  EXPECT_EQ(info.model_type(), IntelligentScanModelType::SERVER_SIDE_MODEL);
+  EXPECT_EQ(info.no_info_reason(),
+            IntelligentScanInfo::SERVER_SIDE_MODEL_EXCEED_QUOTA);
+  EXPECT_FALSE(info.has_model_version());
+  EXPECT_FALSE(info.has_brand());
+  EXPECT_FALSE(info.has_intent());
+
+  // The server model is available, only at quota, so availability logs true,
+  // HitQuotaAtInquiryTime logs true once, and post-extraction/scan-execution
+  // histograms and events are not logged. Because this check runs before
+  // GetInnerText(), SERVER_SIDE_MODEL_EXCEED_QUOTA also takes precedence over
+  // EMPTY_TEXT / TEXT_TOO_SHORT.
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.IsIntelligentScanAvailableAtInquiryTime", true, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.IsIntelligentScanAvailableAtInquiryTime.ForceRequest",
+      true, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", true, 1);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnLookup", 0);
+  histograms.ExpectTotalCount("SBClientPhishing.IntelligentScanInnerTextSize",
+                              0);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.IntelligentScanHasSuccessfulResponse", 0);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.IntelligentScanHasSuccessfulResponse.ForceRequest", 0);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionEvent.ForceRequest",
+      ClientSideDetectionEvent::kIntelligentScanBegin, 0);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionEvent.ForceRequest",
+      ClientSideDetectionEvent::kIntelligentScanComplete, 0);
+}
+
+TEST_F(ClientSideDetectionHostBaseIntelligentScanQuotaTest,
+       UnderQuotaLogsHitQuotaHistogramOnceWhenScanStarts) {
+  TestQuotaIntelligentScanDelegate delegate(prefs_, &remote_model_executor_);
+  auto host = CreateHostWithDelegate(&delegate);
+
+  base::HistogramTester histograms;
+  EXPECT_CALL(*host, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
+      .WillOnce([](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run("Substantial page content for scam detection");
+      });
+  EXPECT_CALL(
+      remote_model_executor_,
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kScamDetection,
+                   _, _, _))
+      .Times(1);
+
+  host->MaybeStartIntelligentScanForScamDetection(
+      MakeForceRequestVerdict(), /*did_match_high_confidence_allowlist=*/false,
+      /*is_invalid_ip=*/false);
+
+  // Passing the pre-extraction quota check logs HitQuotaAtInquiryTime (false)
+  // once, and re-checking inside StartIntelligentScan logs
+  // HitQuotaAfterExtraction (false) once without double-logging either.
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelQuotaCountOnLookup", 1, 1);
+}
+
+TEST_F(ClientSideDetectionHostBaseIntelligentScanQuotaTest,
+       ConcurrentQuotaExhaustionDuringInnerTextExtractionStillEnforcesCap) {
+  TestQuotaIntelligentScanDelegate delegate(prefs_, &remote_model_executor_);
+  auto host = CreateHostWithDelegate(&delegate);
+
+  // Consume kMaxScansPerDay - 1 slots so the early check passes with 1 slot
+  // remaining.
+  for (int i = 0; i < kMaxScansPerDay - 1; ++i) {
+    ASSERT_TRUE(delegate
+                    .StartIntelligentScan("seed text", url_.spec(),
+                                          std::nullopt, base::DoNothing())
+                    .has_value());
+  }
+  ASSERT_FALSE(delegate.IsAtIntelligentScanQuota());
+
+  base::HistogramTester histograms;
+  HostInnerTextCallback deferred_inner_text_callback;
+  EXPECT_CALL(*host, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
+      .WillOnce([&](HostInnerTextCallback callback, InnerTextPurpose) {
+        deferred_inner_text_callback = std::move(callback);
+      });
+
+  host->MaybeStartIntelligentScanForScamDetection(
+      MakeForceRequestVerdict(), /*did_match_high_confidence_allowlist=*/false,
+      /*is_invalid_ip=*/false);
+
+  // Extraction started because quota was not yet full: HitQuotaAtInquiryTime is
+  // logged once (false) before extraction, while HitQuotaAfterExtraction is not
+  // emitted until StartIntelligentScan() runs.
+  ASSERT_TRUE(deferred_inner_text_callback);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false, 1);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
+
+  // While inner text extraction is in flight, a concurrent tab consumes the
+  // final daily quota slot.
+  EXPECT_CALL(
+      remote_model_executor_,
+      ExecuteModel(optimization_guide::ModelBasedCapabilityKey::kScamDetection,
+                   _, _, _))
+      .Times(1);
+  ASSERT_TRUE(delegate
+                  .StartIntelligentScan("concurrent tab text", url_.spec(),
+                                        std::nullopt, base::DoNothing())
+                  .has_value());
+  ASSERT_TRUE(delegate.IsAtIntelligentScanQuota());
+
+  // Completing the deferred extraction must hit the re-check inside
+  // StartIntelligentScan() and reject without exceeding the 5/day cap.
+  std::unique_ptr<ClientPhishingRequest> sent_verdict;
+  EXPECT_CALL(mock_csd_service_, SendClientReportPhishingRequest(_, _, _))
+      .WillOnce([&](std::unique_ptr<ClientPhishingRequest> verdict,
+                    ClientSideDetectionServiceBase::
+                        ClientReportPhishingRequestCallback callback,
+                    const std::string& access_token) {
+        sent_verdict = std::move(verdict);
+      });
+
+  std::move(deferred_inner_text_callback)
+      .Run("Substantial page content extracted after concurrent quota hit");
+
+  ASSERT_TRUE(sent_verdict);
+  ASSERT_TRUE(sent_verdict->has_intelligent_scan_info());
+  EXPECT_EQ(sent_verdict->intelligent_scan_info().model_type(),
+            IntelligentScanModelType::SERVER_SIDE_MODEL);
+  EXPECT_EQ(sent_verdict->intelligent_scan_info().no_info_reason(),
+            IntelligentScanInfo::SERVER_SIDE_MODEL_EXCEED_QUOTA);
+
+  // HitQuotaAtInquiryTime records only the single pre-extraction `false` for
+  // the host inquiry (the concurrent 5th scan invoked the delegate directly).
+  // HitQuotaAfterExtraction records `false` for the concurrent 5th scan and
+  // `true` for the deferred inquiry rejected in StartIntelligentScan(); no 6th
+  // lookup is recorded.
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false, 1);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false, 1);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", true, 1);
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelQuotaCountOnLookup", kMaxScansPerDay, 1);
+}
+
+TEST_F(ClientSideDetectionHostBaseIntelligentScanQuotaTest,
+       UnderQuotaWithEmptyInnerTextSkipsPostExtractionQuotaHistogram) {
+  TestQuotaIntelligentScanDelegate delegate(prefs_, &remote_model_executor_);
+  auto host = CreateHostWithDelegate(&delegate);
+
+  base::HistogramTester histograms;
+  EXPECT_CALL(*host, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
+      .WillOnce([](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run("");
+      });
+  EXPECT_CALL(remote_model_executor_, ExecuteModel(_, _, _, _)).Times(0);
+
+  std::unique_ptr<ClientPhishingRequest> sent_verdict;
+  EXPECT_CALL(mock_csd_service_, SendClientReportPhishingRequest(_, _, _))
+      .WillOnce([&](std::unique_ptr<ClientPhishingRequest> verdict,
+                    ClientSideDetectionServiceBase::
+                        ClientReportPhishingRequestCallback callback,
+                    const std::string& access_token) {
+        sent_verdict = std::move(verdict);
+      });
+
+  host->MaybeStartIntelligentScanForScamDetection(
+      MakeForceRequestVerdict(), /*did_match_high_confidence_allowlist=*/false,
+      /*is_invalid_ip=*/false);
+
+  ASSERT_TRUE(sent_verdict);
+  ASSERT_TRUE(sent_verdict->has_intelligent_scan_info());
+  EXPECT_EQ(sent_verdict->intelligent_scan_info().no_info_reason(),
+            IntelligentScanInfo::EMPTY_TEXT);
+  // Pre-extraction HitQuotaAtInquiryTime still logs `false` symmetrically with
+  // at-quota empty-text inquiries, while HitQuotaAfterExtraction is skipped
+  // because StartIntelligentScan() is never called.
+  histograms.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false, 1);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.IntelligentScanHasSuccessfulResponse", 0);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.IntelligentScanHasSuccessfulResponse.ForceRequest", 0);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionEvent.ForceRequest",
+      ClientSideDetectionEvent::kIntelligentScanBegin, 0);
+  histograms.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionEvent.ForceRequest",
+      ClientSideDetectionEvent::kIntelligentScanComplete, 0);
+}
+
+TEST_F(ClientSideDetectionHostBaseIntelligentScanQuotaTest,
+       OnDeviceModelDoesNotCheckServerModelQuota) {
+  MockIntelligentScanDelegate mock_delegate;
+  auto host = CreateHostWithDelegate(&mock_delegate);
+
+  base::HistogramTester histograms;
+  EXPECT_CALL(mock_delegate, ShouldRequestIntelligentScan(_))
+      .WillOnce(Return(true));
+  EXPECT_CALL(mock_delegate, GetIntelligentScanModelType(true))
+      .WillOnce(Return(IntelligentScanDelegate::ModelType::kOnDevice));
+  // On-device scans are not subject to server-side daily quota limits.
+  EXPECT_CALL(mock_delegate, IsAtIntelligentScanQuota()).Times(0);
+  EXPECT_CALL(*host, GetInnerText(_, InnerTextPurpose::kIntelligentScan))
+      .WillOnce([](HostInnerTextCallback callback, InnerTextPurpose) {
+        std::move(callback).Run("Substantial page content for on-device scan");
+      });
+  EXPECT_CALL(mock_delegate, StartIntelligentScan(_, url_.spec(), _, _))
+      .WillOnce(Return(base::UnguessableToken::Create()));
+
+  host->MaybeStartIntelligentScanForScamDetection(
+      MakeForceRequestVerdict(), /*did_match_high_confidence_allowlist=*/false,
+      /*is_invalid_ip=*/false);
+
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", 0);
+  histograms.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
 }
 
 // Unit tests for ExtractClipboardData

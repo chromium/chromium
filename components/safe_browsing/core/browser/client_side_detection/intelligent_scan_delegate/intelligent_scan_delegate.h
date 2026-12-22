@@ -72,6 +72,11 @@ class IntelligentScanDelegate : public KeyedService {
   // |log_failed_eligibility_reason| is true.
   virtual ModelType GetIntelligentScanModelType(
       bool log_failed_eligibility_reason) = 0;
+  // Returns whether the daily quota for server-side intelligent scans has been
+  // reached. Implementations that do not enforce a daily quota return false.
+  // May prune expired quota timestamps (hence non-const), and must not emit
+  // inquiry-time UMA histograms.
+  virtual bool IsAtIntelligentScanQuota();
   // Gets the intelligent scan result. The callback
   // will return an empty optional if intelligent scan is not available.
   // Returns a token that can be used to cancel the request. The token will be

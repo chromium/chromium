@@ -308,12 +308,15 @@ class MockClientSideDetectionHostDelegate
 
   void GetInnerText(HostInnerTextCallback callback,
                     InnerTextPurpose purpose) override {
+    ++inner_text_call_count_;
     std::move(callback).Run(inner_text_);
   }
 
   void ForceEmptyInnerText() { inner_text_ = ""; }
 
   void SetInnerText(std::string inner_text) { inner_text_ = inner_text; }
+
+  int inner_text_call_count() const { return inner_text_call_count_; }
 
 #if BUILDFLAG(IS_ANDROID)
   internal::ReferringAppInfo GetReferringAppInfo(
@@ -330,6 +333,7 @@ class MockClientSideDetectionHostDelegate
 
  private:
   std::string inner_text_ = "inner text";
+  int inner_text_call_count_ = 0;
 #if BUILDFLAG(IS_ANDROID)
   internal::ReferringAppInfo referring_app_info_;
 #endif
@@ -342,6 +346,7 @@ class MockIntelligentScanDelegate : public IntelligentScanDelegate {
               (ClientPhishingRequest*),
               (override));
   MOCK_METHOD(ModelType, GetIntelligentScanModelType, (bool), (override));
+  MOCK_METHOD(bool, IsAtIntelligentScanQuota, (), (override));
   MOCK_METHOD(std::optional<base::UnguessableToken>,
               StartIntelligentScan,
               (std::string,
@@ -6854,6 +6859,96 @@ TEST_F(ClientSideDetectionHostScamDetectionTest,
       "SBClientPhishing.Multimodal.ScreenshotCaptureLatency", 0);
   histogram_tester_.ExpectTotalCount(
       "SBClientPhishing.Multimodal.ScreenshotCaptureSize", 0);
+}
+
+TEST_F(ClientSideDetectionHostScamDetectionTest,
+       AtServerModelQuotaSkipsInnerTextAndScreenshotCapture) {
+  SetFeatures({kClientSideDetectionServerModelMultimodal}, {});
+  EXPECT_CALL(*intelligent_scan_delegate_, GetIntelligentScanModelType(true))
+      .WillOnce(Return(IntelligentScanDelegate::ModelType::kServerSide));
+  EXPECT_CALL(*intelligent_scan_delegate_, IsAtIntelligentScanQuota())
+      .WillOnce(Return(true));
+  EXPECT_CALL(*intelligent_scan_delegate_, StartIntelligentScan(_, _, _, _))
+      .Times(0);
+
+  EXPECT_CALL(*csd_service_, SendClientReportPhishingRequest(_, _, _))
+      .WillOnce(
+          [&](std::unique_ptr<ClientPhishingRequest> request,
+              ClientSideDetectionService::ClientReportPhishingRequestCallback
+                  callback,
+              const std::string&) {
+            ASSERT_TRUE(request->has_intelligent_scan_info());
+            EXPECT_EQ(request->intelligent_scan_info().model_type(),
+                      IntelligentScanModelType::SERVER_SIDE_MODEL);
+            EXPECT_EQ(request->intelligent_scan_info().no_info_reason(),
+                      IntelligentScanInfo::SERVER_SIDE_MODEL_EXCEED_QUOTA);
+            EXPECT_FALSE(request->intelligent_scan_info().has_model_version());
+            EXPECT_FALSE(request->intelligent_scan_info().has_brand());
+            EXPECT_FALSE(request->intelligent_scan_info().has_intent());
+            std::move(callback).Run(
+                example_url_, /*is_phishing=*/false, net::HTTP_OK,
+                IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+          });
+
+  PhishingDetectionDone(/*is_phishing=*/false, /*client_score=*/0.0f,
+                        ClientSideDetectionType::KEYBOARD_LOCK_REQUESTED,
+                        /*did_match_high_confidence_allowlist=*/false);
+  task_environment()->RunUntilIdle();
+
+  VerifyExpectedCalls();
+  // Neither inner text extraction nor multimodal screenshot capture runs when
+  // the server-side quota is already exhausted.
+  EXPECT_EQ(raw_delegate_->inner_text_call_count(), 0);
+  EXPECT_EQ(capturer_->copy_count(), 0);
+  VerifyGeneralScamDetectionHistograms(
+      /*expected_request_type=*/ClientSideDetectionType::
+          KEYBOARD_LOCK_REQUESTED,
+      /*is_intelligent_scan_available=*/true,
+      /*model_has_successful_response=*/std::nullopt,
+      /*intelligent_scan_verdict=*/
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", true, 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.IntelligentScanHasSuccessfulResponse", 0);
+  histogram_tester_.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionEvent.KeyboardLockRequested",
+      ClientSideDetectionEvent::kIntelligentScanBegin, 0);
+  histogram_tester_.ExpectBucketCount(
+      "SBClientPhishing.ClientSideDetectionEvent.KeyboardLockRequested",
+      ClientSideDetectionEvent::kIntelligentScanComplete, 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.IntelligentScanInnerTextSize", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.Multimodal.ScreenshotCaptureStatus", 0);
+}
+
+TEST_F(ClientSideDetectionHostScamDetectionTest,
+       OnDeviceModelDoesNotCheckServerModelQuota) {
+  // Default model type in ClientSideDetectionHostScamDetectionTest is
+  // kOnDevice; server-side quota must not be queried or block extraction.
+  EXPECT_CALL(*intelligent_scan_delegate_, IsAtIntelligentScanQuota()).Times(0);
+  SetIntelligentScanCallback(/*should_return_response=*/true);
+  SetSendClientReportPhishingRequestCallback(
+      /*has_expected_brand_and_intent=*/true,
+      /*expected_no_info_reason=*/std::nullopt,
+      /*expected_llama_forced_trigger_info_trigger_url=*/std::nullopt,
+      /*returned_is_phishing=*/false,
+      /*returned_intelligent_scan_verdict=*/
+      IntelligentScanVerdict::INTELLIGENT_SCAN_VERDICT_SAFE);
+
+  PhishingDetectionDone(/*is_phishing=*/false, /*client_score=*/0.0f,
+                        ClientSideDetectionType::KEYBOARD_LOCK_REQUESTED,
+                        /*did_match_high_confidence_allowlist=*/false);
+
+  VerifyExpectedCalls();
+  EXPECT_EQ(raw_delegate_->inner_text_call_count(), 1);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
 }
 
 class ClientSideDetectionHostPriorityTest

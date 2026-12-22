@@ -96,6 +96,7 @@ source_set("unit_tests") {
     "//components/safe_browsing/core/browser:referring_app_info",
     "//components/safe_browsing/core/browser:verdict_cache_manager",
     "//components/safe_browsing/core/browser/client_side_detection/intelligent_scan_delegate",
+    "//components/safe_browsing/core/browser/client_side_detection/intelligent_scan_delegate:intelligent_scan_delegate_base",
     "//components/safe_browsing/core/browser/db:sb_protocol_manager_util",
     "//components/safe_browsing/core/common",
     "//components/safe_browsing/core/common:features",

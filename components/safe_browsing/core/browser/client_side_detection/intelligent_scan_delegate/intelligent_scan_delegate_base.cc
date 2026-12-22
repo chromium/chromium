@@ -197,6 +197,29 @@ ModelType IntelligentScanDelegateBase::GetIntelligentScanModelType(
   return ModelType::kServerSide;
 }
 
+bool IntelligentScanDelegateBase::IsAtIntelligentScanQuota() {
+  const base::Time now = base::Time::Now();
+  auto is_expired = [now](const base::Value& timestamp_value) {
+    constexpr base::TimeDelta kIntelligentScanQuotaInterval = base::Days(1);
+    std::optional<base::Time> report_time = base::ValueToTime(timestamp_value);
+    // If the value cannot be converted to a time, consider it invalid and
+    // remove it.
+    return !report_time.has_value() ||
+           *report_time + kIntelligentScanQuotaInterval < now;
+  };
+
+  const base::ListValue& timestamps =
+      pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
+  if (std::ranges::any_of(timestamps, is_expired)) {
+    ScopedListPrefUpdate update(
+        pref_.get(), prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
+    update->EraseIf(is_expired);
+  }
+
+  return pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
+             .size() >= static_cast<size_t>(kMaxIntelligentScansPerDay);
+}
+
 std::optional<base::UnguessableToken>
 IntelligentScanDelegateBase::StartIntelligentScan(
     std::string rendered_texts,
@@ -212,9 +235,13 @@ IntelligentScanDelegateBase::StartIntelligentScan(
     return std::nullopt;
   }
 
+  // Re-check quota after page extraction so concurrent inquiries cannot exceed
+  // the daily cap. Logged separately from
+  // `ServerSideModelHitQuotaAtInquiryTime` (recorded before extraction) to keep
+  // both histograms symmetric and avoid double-logging.
   bool is_at_quota = IsAtIntelligentScanQuota();
   base::UmaHistogramBoolean(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", is_at_quota);
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", is_at_quota);
   if (is_at_quota) {
     std::move(callback).Run(IntelligentScanResult::Failure(
         IntelligentScanResult::kModelVersionUnavailable, ModelType::kServerSide,
@@ -294,29 +321,6 @@ void IntelligentScanDelegateBase::OnPrefsUpdated() {
 
 void IntelligentScanDelegateBase::ResetAllInquiries() {
   inquiries_.clear();
-}
-
-bool IntelligentScanDelegateBase::IsAtIntelligentScanQuota() {
-  const base::Time now = base::Time::Now();
-  auto is_expired = [now](const base::Value& timestamp_value) {
-    constexpr base::TimeDelta kIntelligentScanQuotaInterval = base::Days(1);
-    std::optional<base::Time> report_time = base::ValueToTime(timestamp_value);
-    // If the value cannot be converted to a time, consider it invalid and
-    // remove it.
-    return !report_time.has_value() ||
-           *report_time + kIntelligentScanQuotaInterval < now;
-  };
-
-  const base::ListValue& timestamps =
-      pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
-  if (std::ranges::any_of(timestamps, is_expired)) {
-    ScopedListPrefUpdate update(
-        pref_.get(), prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
-    update->EraseIf(is_expired);
-  }
-
-  return pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
-             .size() >= static_cast<size_t>(kMaxIntelligentScansPerDay);
 }
 
 void IntelligentScanDelegateBase::AddIntelligentScanQuota() {

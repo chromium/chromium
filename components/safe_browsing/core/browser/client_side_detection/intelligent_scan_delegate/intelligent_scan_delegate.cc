@@ -62,4 +62,8 @@ bool IntelligentScanDelegate::IsIntelligentScanAvailable(ModelType model_type) {
   }
 }
 
+bool IntelligentScanDelegate::IsAtIntelligentScanQuota() {
+  return false;
+}
+
 }  // namespace safe_browsing

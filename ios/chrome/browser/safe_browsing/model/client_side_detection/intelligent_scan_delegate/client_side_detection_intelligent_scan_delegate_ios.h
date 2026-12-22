@@ -53,6 +53,10 @@ class ClientSideDetectionIntelligentScanDelegateIOS
   ModelType GetIntelligentScanModelType(
       bool /*log_failed_eligibility_reason*/) override;
 
+  // Returns `true` if the daily quota limit for intelligent scans has been
+  // reached. Prunes timestamps older than 24 hours.
+  bool IsAtIntelligentScanQuota() override;
+
   // Starts an intelligent scan for the provided `rendered_texts` and `url`, and
   // invokes `callback` with the result upon completion. Returns an unguessable
   // token identifying the request, or `std::nullopt` if the request could not
@@ -97,10 +101,6 @@ class ClientSideDetectionIntelligentScanDelegateIOS
   // Resets and cancels all active inquiries. Returns `true` if there were
   // active inquiries.
   bool ResetAllInquiries();
-
-  // Returns `true` if the daily quota limit for intelligent scans has been
-  // reached. Prunes timestamps older than 24 hours.
-  bool IsAtIntelligentScanQuota();
 
   // Records a scan timestamp in prefs for quota tracking.
   void AddIntelligentScanQuota();

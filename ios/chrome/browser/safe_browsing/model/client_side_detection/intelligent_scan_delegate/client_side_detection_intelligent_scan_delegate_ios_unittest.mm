@@ -596,10 +596,10 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
   }
 
   histogram_tester_.ExpectUniqueSample(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false,
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false,
       kMaxScansPerDay);
   histogram_tester_.ExpectBucketCount(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", true, 0);
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", true, 0);
 
   // At quota: scan fails immediately without executing model.
   {
@@ -617,7 +617,7 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
               IntelligentScanInfo::SERVER_SIDE_MODEL_EXCEED_QUOTA);
   }
   histogram_tester_.ExpectBucketCount(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", true, 1);
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", true, 1);
 
   // Fast forward by 2 days: quota is reset.
   task_environment_.FastForwardBy(base::Days(2));
@@ -632,8 +632,69 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
     EXPECT_TRUE(token.has_value());
   }
   histogram_tester_.ExpectBucketCount(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false,
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false,
       kMaxScansPerDay + 1);
+}
+
+// Tests that `IsAtIntelligentScanQuota()` accurately reflects daily quota
+// state, refunds, and 24-hour expiry without emitting inquiry-time histograms.
+TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
+       IsAtIntelligentScanQuota) {
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+
+  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnLookup", 0);
+
+  for (int i = 0; i < kMaxScansPerDay - 1; ++i) {
+    delegate_->StartIntelligentScan(std::string(kTestRenderedText),
+                                    std::string(kTestUrl), std::nullopt,
+                                    base::DoNothing());
+    EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
+  }
+
+  delegate_->StartIntelligentScan(std::string(kTestRenderedText),
+                                  std::string(kTestUrl), std::nullopt,
+                                  base::DoNothing());
+  EXPECT_TRUE(delegate_->IsAtIntelligentScanQuota());
+  // Polling `IsAtIntelligentScanQuota()` directly must not log inquiry-time
+  // quota samples or add `HitQuotaAfterExtraction` samples beyond the
+  // `kMaxScansPerDay` scans started above.
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false,
+      kMaxScansPerDay);
+
+  // Refunding a slot via scam warning drops back below quota.
+  delegate_->OnScamWarningShown();
+  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
+
+  // Refill quota and advance past the 24-hour window so expired entries are
+  // pruned.
+  delegate_->StartIntelligentScan(std::string(kTestRenderedText),
+                                  std::string(kTestUrl), std::nullopt,
+                                  base::DoNothing());
+  EXPECT_TRUE(delegate_->IsAtIntelligentScanQuota());
+  task_environment_.FastForwardBy(base::Days(2));
+  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
+}
+
+// Tests that `IsAtIntelligentScanQuota()` returns true immediately when the
+// configured daily scan limit is zero.
+TEST_F(ClientSideDetectionIntelligentScanDelegateIOSTest,
+       IsAtIntelligentScanQuota_ZeroLimit) {
+  base::test::ScopedFeatureList zero_limit_feature_list;
+  zero_limit_feature_list.InitAndEnableFeatureWithParameters(
+      kClientSideDetectionServerModelForScamDetectionIos,
+      {{"MaxIntelligentScansPerDayIos", "0"}});
+
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+  EXPECT_TRUE(delegate_->IsAtIntelligentScanQuota());
 }
 
 // Tests that failed model executions still consume quota.
@@ -957,6 +1018,14 @@ TEST_F(ClientSideDetectionIntelligentScanDelegateIOSServerModelDisabledTest,
   EXPECT_EQ(delegate_->GetIntelligentScanModelType(
                 /*log_failed_eligibility_reason=*/false),
             ModelType::kNotSupportedOnDevice);
+}
+
+// Tests that `IsAtIntelligentScanQuota()` returns false when the server model
+// feature is disabled.
+TEST_F(ClientSideDetectionIntelligentScanDelegateIOSServerModelDisabledTest,
+       IsAtIntelligentScanQuota_ServerModelDisabled) {
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
 }
 
 }  // namespace safe_browsing

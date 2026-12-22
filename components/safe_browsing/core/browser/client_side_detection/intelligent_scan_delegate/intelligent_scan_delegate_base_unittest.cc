@@ -536,10 +536,10 @@ TEST_F(IntelligentScanDelegateBaseTest, StartIntelligentScan_QuotaChecks) {
         "SBClientPhishing.ServerSideModelQuotaCountOnLookup", i + 1, 1);
   }
   histogram_tester_.ExpectUniqueSample(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false,
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false,
       kMaxScansPerDay);
   histogram_tester_.ExpectBucketCount(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", true, 0);
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", true, 0);
 
   // At quota, scan should fail.
   {
@@ -556,7 +556,7 @@ TEST_F(IntelligentScanDelegateBaseTest, StartIntelligentScan_QuotaChecks) {
               IntelligentScanInfo::SERVER_SIDE_MODEL_EXCEED_QUOTA);
   }
   histogram_tester_.ExpectBucketCount(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", true, 1);
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", true, 1);
 
   // Fast forward time by 2 days, the quota should be cleared.
   task_environment_.FastForwardBy(base::Days(2));
@@ -571,8 +571,54 @@ TEST_F(IntelligentScanDelegateBaseTest, StartIntelligentScan_QuotaChecks) {
     EXPECT_TRUE(token.has_value());
   }
   histogram_tester_.ExpectBucketCount(
-      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", false,
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false,
       kMaxScansPerDay + 1);
+}
+
+TEST_F(IntelligentScanDelegateBaseTest, IsAtIntelligentScanQuota) {
+  CreateDelegate(/*is_enhanced_protection_enabled=*/true);
+  constexpr int kMaxScansPerDay = 5;
+
+  // Before reaching the daily cap, IsAtIntelligentScanQuota() returns false and
+  // does not emit any inquiry-time quota histograms on its own.
+  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", 0);
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelQuotaCountOnLookup", 0);
+
+  for (int i = 0; i < kMaxScansPerDay - 1; ++i) {
+    delegate_->StartIntelligentScan("test", "https://example.com", std::nullopt,
+                                    base::DoNothing());
+    EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
+  }
+
+  // Consuming the final daily slot puts the delegate at quota.
+  delegate_->StartIntelligentScan("test", "https://example.com", std::nullopt,
+                                  base::DoNothing());
+  EXPECT_TRUE(delegate_->IsAtIntelligentScanQuota());
+  // Polling IsAtIntelligentScanQuota() directly must not log inquiry-time
+  // quota samples or add HitQuotaAfterExtraction samples beyond the
+  // kMaxScansPerDay scans started above.
+  histogram_tester_.ExpectTotalCount(
+      "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", 0);
+  histogram_tester_.ExpectUniqueSample(
+      "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", false,
+      kMaxScansPerDay);
+
+  // Showing a scam warning refunds one slot, dropping below quota again.
+  delegate_->OnScamWarningShown();
+  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
+
+  // Refill quota and advance past the 24-hour window;
+  // IsAtIntelligentScanQuota() prunes expired timestamps and returns false.
+  delegate_->StartIntelligentScan("test", "https://example.com", std::nullopt,
+                                  base::DoNothing());
+  EXPECT_TRUE(delegate_->IsAtIntelligentScanQuota());
+  task_environment_.FastForwardBy(base::Days(2));
+  EXPECT_FALSE(delegate_->IsAtIntelligentScanQuota());
 }
 
 TEST_F(IntelligentScanDelegateBaseTest,

@@ -124,6 +124,35 @@ ClientSideDetectionIntelligentScanDelegateIOS::GetIntelligentScanModelType(
   return ModelType::kNotSupportedOnDevice;
 }
 
+bool ClientSideDetectionIntelligentScanDelegateIOS::IsAtIntelligentScanQuota() {
+  if (!is_server_model_enabled_) {
+    return false;
+  }
+
+  const base::Time now = base::Time::Now();
+  auto is_expired = [now](const base::Value& timestamp_value) {
+    constexpr base::TimeDelta kIntelligentScanQuotaInterval = base::Days(1);
+    std::optional<base::Time> report_time = base::ValueToTime(timestamp_value);
+    return !report_time.has_value() ||
+           *report_time + kIntelligentScanQuotaInterval < now;
+  };
+
+  const base::ListValue& timestamps =
+      pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
+  if (std::ranges::any_of(timestamps, is_expired)) {
+    ScopedListPrefUpdate update(
+        pref_.get(), prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
+    update->EraseIf(is_expired);
+  }
+
+  // Clamp non-positive values to `0` to avoid unsigned wrap-around and block
+  // all scans when the daily limit is configured to `<= 0`.
+  return pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
+             .size() >=
+         static_cast<size_t>(std::max(
+             0, kClientSideDetectionServerModelMaxScansPerDayIos.Get()));
+}
+
 std::optional<base::UnguessableToken>
 ClientSideDetectionIntelligentScanDelegateIOS::StartIntelligentScan(
     std::string rendered_texts,
@@ -141,10 +170,14 @@ ClientSideDetectionIntelligentScanDelegateIOS::StartIntelligentScan(
     return std::nullopt;
   }
 
+  // Re-check quota after page extraction so concurrent inquiries cannot exceed
+  // the daily cap. Logged separately from
+  // `ServerSideModelHitQuotaAtInquiryTime` (recorded before extraction) to keep
+  // both histograms symmetric and avoid double-logging.
   bool is_at_quota = IsAtIntelligentScanQuota();
   if (is_server_model_enabled_) {
     base::UmaHistogramBoolean(
-        "SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime", is_at_quota);
+        "SBClientPhishing.ServerSideModelHitQuotaAfterExtraction", is_at_quota);
   }
   if (is_at_quota) {
     std::move(callback).Run(IntelligentScanResult::Failure(
@@ -239,35 +272,6 @@ bool ClientSideDetectionIntelligentScanDelegateIOS::ResetAllInquiries() {
   bool did_reset = !inquiries_.empty();
   inquiries_.clear();
   return did_reset;
-}
-
-bool ClientSideDetectionIntelligentScanDelegateIOS::IsAtIntelligentScanQuota() {
-  if (!is_server_model_enabled_) {
-    return false;
-  }
-
-  const base::Time now = base::Time::Now();
-  auto is_expired = [now](const base::Value& timestamp_value) {
-    constexpr base::TimeDelta kIntelligentScanQuotaInterval = base::Days(1);
-    std::optional<base::Time> report_time = base::ValueToTime(timestamp_value);
-    return !report_time.has_value() ||
-           *report_time + kIntelligentScanQuotaInterval < now;
-  };
-
-  const base::ListValue& timestamps =
-      pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
-  if (std::ranges::any_of(timestamps, is_expired)) {
-    ScopedListPrefUpdate update(
-        pref_.get(), prefs::kSafeBrowsingCsdIntelligentScanTimestamps);
-    update->EraseIf(is_expired);
-  }
-
-  // Clamp non-positive values to `0` to avoid unsigned wrap-around and block
-  // all scans when the daily limit is configured to `<= 0`.
-  return pref_->GetList(prefs::kSafeBrowsingCsdIntelligentScanTimestamps)
-             .size() >=
-         static_cast<size_t>(std::max(
-             0, kClientSideDetectionServerModelMaxScansPerDayIos.Get()));
 }
 
 void ClientSideDetectionIntelligentScanDelegateIOS::AddIntelligentScanQuota() {

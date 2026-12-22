@@ -1031,7 +1031,10 @@ useful for Chirp alerts (go/crca-alerts). -->
   <summary>
     Records whether the intelligent scan has a successful response. This is
     logged in the callback after the intelligent scan call in the host class
-    that was requested by {IntelligentScanRequestType}.
+    that was requested by {IntelligentScanRequestType}. Starting in M162, early
+    quota rejections checked before page content extraction no longer log false
+    here (only rare concurrent quota hits during extraction still do), matching
+    other pre-scan skips such as allowlisted pages and empty/short text.
   </summary>
   <token key="IntelligentScanRequestType"
       variants="ClientSideDetectionIntelligentScanRequestType"/>
@@ -1626,6 +1629,22 @@ useful for Chirp alerts (go/crca-alerts). -->
   </summary>
 </histogram>
 
+<histogram name="SBClientPhishing.ServerSideModelHitQuotaAfterExtraction"
+    enum="BooleanHit" expires_after="2027-12-21">
+  <owner>jdh@chromium.org</owner>
+  <owner>xinghuilu@chromium.org</owner>
+  <owner>chrome-counter-abuse-alerts@google.com</owner>
+  <summary>
+    Records whether the user hit the daily server-side intelligent scan quota
+    when re-checking inside StartIntelligentScan(), after page content
+    extraction and multimodal screenshot capture complete. Because quota is
+    checked before extraction starting in M162 (logged in
+    SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime), this should rarely
+    record true (only when concurrent inquiries exhaust the quota during
+    extraction). Logged when the server-side model is available.
+  </summary>
+</histogram>
+
 <histogram name="SBClientPhishing.ServerSideModelHitQuotaAtInquiryTime"
     enum="BooleanHit" expires_after="2027-05-09">
   <owner>xinghuilu@chromium.org</owner>
@@ -1633,7 +1652,12 @@ useful for Chirp alerts (go/crca-alerts). -->
   <summary>
     Records whether the user has hit the quota for intelligent scan when they
     try to start an intelligent scan. This is logged if the server-side model is
-    available.
+    available. Starting in M162, this is logged before page content extraction
+    and empty/short-text filtering (matching
+    SBClientPhishing.IsIntelligentScanAvailableAtInquiryTime), so total volume
+    also includes inquiries that are later skipped for empty/short text or
+    cancelled during extraction. Post-extraction quota re-checks are logged
+    separately in SBClientPhishing.ServerSideModelHitQuotaAfterExtraction.
   </summary>
 </histogram>
 
