@@ -2,6 +2,7 @@ include_rules = [
   # keep-sorted start
   "+components/actor/core",
   "+components/actor/public/mojom",
+  "+components/stream_transport/public",
   "+ios/chrome/browser/ai_prototyping/model",
   "+ios/chrome/browser/intelligence/actor/model",
   "+ios/chrome/browser/intelligence/actor/public",
@@ -13,5 +14,6 @@ include_rules = [
   "+ios/chrome/browser/intelligence/smart_tab_grouping/utils",
   "+ios/chrome/browser/optimization_guide/model",
   "+ios/chrome/browser/optimization_guide/mojom",
+  "+ios/chrome/browser/stream_transport/model",
   # keep-sorted end
 ]

@@ -36,6 +36,8 @@ enum class AIPrototypingFeature : NSInteger {
   kUICatalog,
   // Represents the TTC feature.
   kTTC,
+  // Represents the stream transport feature.
+  kStreamTransport,
 };
 
 #endif  // IOS_CHROME_BROWSER_AI_PROTOTYPING_UTILS_AI_PROTOTYPING_CONSTANTS_H_

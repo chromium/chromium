@@ -16,6 +16,7 @@ source_set("coordinator") {
     "//components/actor/public/mojom:mojo_bindings",
     "//components/optimization_guide:optimization_guide_buildflags",
     "//components/optimization_guide/proto:optimization_guide_proto",
+    "//components/stream_transport/public:service",
     "//ios/chrome/app/strings:ios_strings_grit",
     "//ios/chrome/browser/ai_prototyping:features",
     "//ios/chrome/browser/ai_prototyping/model",
@@ -43,6 +44,7 @@ source_set("coordinator") {
     "//ios/chrome/browser/shared/model/profile",
     "//ios/chrome/browser/shared/model/web_state_list",
     "//ios/chrome/browser/shared/public/features",
+    "//ios/chrome/browser/stream_transport/model",
     "//ios/web/public",
   ]
   frameworks = [ "UIKit.framework" ]

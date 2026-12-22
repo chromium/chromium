@@ -9,6 +9,7 @@
 #import "ios/chrome/browser/ai_prototyping/ui/ai_prototyping_calendar_view_controller.h"
 #import "ios/chrome/browser/ai_prototyping/ui/ai_prototyping_consumer.h"
 #import "ios/chrome/browser/ai_prototyping/ui/ai_prototyping_freeform_view_controller.h"
+#import "ios/chrome/browser/ai_prototyping/ui/ai_prototyping_stream_transport_view_controller.h"
 #import "ios/chrome/browser/ai_prototyping/ui/ai_prototyping_tab_organization_view_controller.h"
 #import "ios/chrome/browser/ai_prototyping/ui/ai_prototyping_ui_catalog_view_controller.h"
 #import "ios/chrome/browser/ai_prototyping/utils/ai_prototyping_constants.h"
@@ -51,7 +52,10 @@
                 initForFeature:AIPrototypingFeature::kEnhancedCalendar],
             [[AIPrototypingAPCViewController alloc]
                 initForFeature:AIPrototypingFeature::kAPC],
-            _actorViewController, nil];
+            _actorViewController,
+            [[AIPrototypingStreamTransportViewController alloc]
+                initForFeature:AIPrototypingFeature::kStreamTransport],
+            nil];
     if (ttcViewController) {
       [pages addObject:ttcViewController];
     }

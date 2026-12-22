@@ -10,11 +10,14 @@ source_set("utils") {
     "json_action_parser.mm",
     "page_context_util.h",
     "page_context_util.mm",
+    "stream_transport_util.h",
+    "stream_transport_util.mm",
   ]
 
   deps = [
     "//base",
     "//components/optimization_guide/proto:optimization_guide_proto",
+    "//components/stream_transport/public",
     "//ios/chrome/browser/intelligence/proto_wrappers",
     "//ios/web/public",
   ]

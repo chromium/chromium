@@ -30,7 +30,6 @@ enum BlingPrototypingRequest_ModelEnum : int;
                              model:(optimization_guide::proto::
                                         BlingPrototypingRequest_ModelEnum)model;
 
-
 // Executes a tab organization request.
 - (void)executeSmartTabGrouping;
 
@@ -44,6 +43,9 @@ enum BlingPrototypingRequest_ModelEnum : int;
 
 // Executes an actuation request with the given parameters.
 - (void)executeActuationWithParams:(NSDictionary*)params;
+
+// Triggers a probe stream transport session via `StartClientSession`.
+- (void)testStreamTransportConnection;
 
 // Requests a list of current tabs.
 - (void)listTabs;
