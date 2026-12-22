@@ -10,9 +10,11 @@ android_library("java") {
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeActiveDragToken.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeBookmarkFolderDropData.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeBookmarkItemDropData.java",
+    "java/src/org/chromium/chrome/browser/dragdrop/ChromeClipDataDispatcher.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtils.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataAndroid.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataHolder.java",
+    "java/src/org/chromium/chrome/browser/dragdrop/ChromeDropHandlers.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeMultiTabDropDataAndroid.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeTabDropDataAndroid.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeTabGroupDropDataAndroid.java",
@@ -35,6 +37,7 @@ robolectric_library("junit") {
   sources = [
     "junit/src/org/chromium/chrome/browser/dragdrop/ChromeActiveDragTokenUnitTest.java",
     "junit/src/org/chromium/chrome/browser/dragdrop/ChromeBookmarkDropDataUnitTest.java",
+    "junit/src/org/chromium/chrome/browser/dragdrop/ChromeClipDataDispatcherUnitTest.java",
     "junit/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtilsUnitTest.java",
     "junit/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataAndroidTest.java",
   ]

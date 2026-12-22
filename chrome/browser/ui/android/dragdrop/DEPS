@@ -4,4 +4,5 @@ include_rules = [
   "+chrome/browser/preferences",
   "+chrome/browser/tab",
   "+chrome/browser/tabmodel",
+  "+chrome/browser/ui/android/dragdrop",
 ]
