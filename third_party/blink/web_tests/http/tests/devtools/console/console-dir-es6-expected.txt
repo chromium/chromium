@@ -84,6 +84,7 @@ console-dir-es6.js:54 SetIterator
     [[IteratorIndex]]: 0
     [[IteratorKind]]: "entries"
 console-dir-es6.js:92 Array(27)
+    
     0: class 
     1: class classWithWhitespace
     2: class FooClass
