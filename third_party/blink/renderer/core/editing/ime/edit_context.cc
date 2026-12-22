@@ -465,11 +465,14 @@ void EditContext::invalidate() {
   }
 }
 
-void EditContext::CleanContextIfNeeded() {
+bool EditContext::CleanContextIfNeeded() {
   if (!is_context_dirty_ || is_dispatching_context_request_ ||
       !RuntimeEnabledFeatures::EditContextOnDemandEnabled()) {
-    return;
+    return false;
   }
+  const String previous_text = text_;
+  const uint32_t previous_selection_start = selection_start_;
+  const uint32_t previous_selection_end = selection_end_;
   if (has_composition_) {
     // `has_composition_` can be true while dirty if `invalidate()` was called
     // from a `compositionstart` listener (before `SetComposition()` sets
@@ -478,12 +481,11 @@ void EditContext::CleanContextIfNeeded() {
     // `CleanContextIfNeeded()` that already cleaned the context.
     CancelComposition();
     if (!is_context_dirty_) {
-      return;
+      return text_ != previous_text ||
+             selection_start_ != previous_selection_start ||
+             selection_end_ != previous_selection_end;
     }
   }
-  const String previous_text = text_;
-  const uint32_t previous_selection_start = selection_start_;
-  const uint32_t previous_selection_end = selection_end_;
   base::AutoReset<bool> dispatching(&is_dispatching_context_request_, true);
   base::AutoReset<bool> invalidated(&invalidated_during_context_request_,
                                     false);
@@ -496,10 +498,13 @@ void EditContext::CleanContextIfNeeded() {
   if (!invalidated_during_context_request_) {
     is_context_dirty_ = false;
   }
-  if (text_ != previous_text || selection_start_ != previous_selection_start ||
-      selection_end_ != previous_selection_end) {
+  const bool did_context_change =
+      text_ != previous_text || selection_start_ != previous_selection_start ||
+      selection_end_ != previous_selection_end;
+  if (did_context_change) {
     ScheduleTextInputStateUpdateIfActive();
   }
+  return did_context_change;
 }
 
 String EditContext::text() const {
@@ -564,12 +569,12 @@ bool EditContext::SetComposition(
   const bool on_demand_enabled =
       RuntimeEnabledFeatures::EditContextOnDemandEnabled();
   if (on_demand_enabled) {
-    const bool was_dirty = is_context_dirty_;
-    CleanContextIfNeeded();
+    const bool did_context_change = CleanContextIfNeeded();
     // Explicit `replacement_range` offsets computed before
-    // `CleanContextIfNeeded()` refer to the stale browser-cached buffer rather
-    // than the newly supplied window. See crbug.com/587428137.
-    if (was_dirty && !replacement_range.IsEmpty()) {
+    // `CleanContextIfNeeded()` are stale if `contextrequest` changed the
+    // buffer/selection or kept the context dirty.
+    if ((did_context_change || is_context_dirty_) &&
+        !replacement_range.IsEmpty()) {
       return false;
     }
   }
@@ -681,11 +686,10 @@ bool EditContext::SetCompositionFromExistingText(
   const bool on_demand_enabled =
       RuntimeEnabledFeatures::EditContextOnDemandEnabled();
   if (on_demand_enabled) {
-    const bool was_dirty = is_context_dirty_;
-    CleanContextIfNeeded();
-    // `composition_start` and `composition_end` were computed from stale
-    // pre-invalidation `TextInputState`. See crbug.com/587428137.
-    if (was_dirty) {
+    const bool did_context_change = CleanContextIfNeeded();
+    // `composition_start` and `composition_end` are stale if `contextrequest`
+    // changed the buffer/selection or kept the context dirty.
+    if (did_context_change || is_context_dirty_) {
       return false;
     }
   }
@@ -887,15 +891,15 @@ bool EditContext::CommitText(const WebString& text,
               replacement_range.EndOffset(), "relative_caret_position",
               relative_caret_position, "text", text.Utf8());
   if (RuntimeEnabledFeatures::EditContextOnDemandEnabled()) {
-    const bool was_dirty = is_context_dirty_;
-    CleanContextIfNeeded();
+    const bool did_context_change = CleanContextIfNeeded();
     if (!DomWindow() || !DomWindow()->GetFrame()) {
       return false;
     }
     // Explicit `replacement_range` offsets computed before
-    // `CleanContextIfNeeded()` refer to the stale browser-cached buffer rather
-    // than the newly supplied window. See crbug.com/587428137.
-    if (was_dirty && !replacement_range.IsEmpty()) {
+    // `CleanContextIfNeeded()` are stale if `contextrequest` changed the
+    // buffer/selection or kept the context dirty.
+    if ((did_context_change || is_context_dirty_) &&
+        !replacement_range.IsEmpty()) {
       return false;
     }
   }
@@ -1130,11 +1134,10 @@ void EditContext::SetSelectionFromIME(int start, int end) {
   TRACE_EVENT2("ime", "EditContext::SetSelectionFromIME", "start", start, "end",
                end);
   if (RuntimeEnabledFeatures::EditContextOnDemandEnabled()) {
-    const bool was_dirty = is_context_dirty_;
-    CleanContextIfNeeded();
-    // `start` and `end` were computed from stale pre-invalidation
-    // `TextInputState`. See crbug.com/587428137.
-    if (was_dirty) {
+    const bool did_context_change = CleanContextIfNeeded();
+    // `start` and `end` are stale if `contextrequest` changed the
+    // buffer/selection or kept the context dirty.
+    if (did_context_change || is_context_dirty_) {
       return;
     }
     const int max_offset = base::saturated_cast<int>(text_.length());

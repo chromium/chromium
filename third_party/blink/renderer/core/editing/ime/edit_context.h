@@ -130,8 +130,10 @@ class CORE_EXPORT EditContext final : public EventTarget,
   // synchronously dispatches a single `contextrequest` event so the web
   // application can populate fresh text and selection before an IME or browser
   // operation reads or mutates the EditContext buffer. Coalesces re-entrant
-  // calls while a `contextrequest` dispatch is already in progress.
-  void CleanContextIfNeeded();
+  // calls while a `contextrequest` dispatch is already in progress. Returns
+  // true if cleaning changed `text_`, `selection_start_`, or `selection_end_`
+  // (including via canceling an active composition), and false otherwise.
+  bool CleanContextIfNeeded();
 
   // EventTarget overrides
   const AtomicString& InterfaceName() const override;
@@ -238,9 +240,9 @@ class CORE_EXPORT EditContext final : public EventTarget,
   // Updates the selection from an external IME command (e.g.
   // `WebLocalFrameImpl::SetEditableSelectionOffsets`). When
   // `EditContextOnDemand` is enabled, pulls fresh context if dirty (bailing out
-  // if the incoming offsets were computed against a dirty buffer) and clamps
-  // `start` and `end` to `text_.length()` before updating selection and
-  // dispatching `textupdate`.
+  // if `contextrequest` changed the text or selection, or kept the context
+  // dirty) and clamps `start` and `end` to `text_.length()` before updating
+  // selection and dispatching `textupdate`.
   void SetSelectionFromIME(int start, int end);
 
   // Sets rect_in_viewport to the surrounding rect, in physical pixels,

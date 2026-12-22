@@ -347,6 +347,60 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(EvalJs(web_contents(), "window.ec.text"), "base one done");
 }
 
+// Regression test for crbug.com/587428137 and crbug.com/574145399: verifies
+// that an editor which calls `invalidate()` on collapsed carets and later
+// pushes fresh text/selection proactively (e.g. when the user highlights a
+// non-empty range) does not have the first explicit-offset IME commit dropped
+// even though `is_context_dirty_` was still true before
+// `CleanContextIfNeeded()`.
+IN_PROC_BROWSER_TEST_F(
+    EditContextOnDemandTextInputBrowserTest,
+    ProactivelyPopulatedSelectionDoesNotDropExplicitReplacementRangeOverMojo) {
+  const GURL url = embedded_test_server()->GetURL("/simple_page.html");
+  ASSERT_TRUE(NavigateToURL(shell(), url));
+  ScopedPageFocusOverride focus_override(web_contents());
+
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    const editor = document.createElement('div');
+    editor.id = 'editor';
+    editor.inputMode = 'none';
+    document.body.appendChild(editor);
+    window.ec = new EditContext({
+      text: '_',
+      selectionStart: 1,
+      selectionEnd: 1,
+    });
+    editor.editContext = window.ec;
+    window.contextRequestCount = 0;
+    window.ec.addEventListener('contextrequest', () => {
+      window.contextRequestCount++;
+      window.ec.updateText(0, window.ec.text.length, 'hello world');
+      window.ec.updateSelection(6, 11);
+    });
+    editor.focus();
+  )JS"));
+  ASSERT_EQ(
+      true,
+      EvalJs(web_contents(),
+             "document.hasFocus() && "
+             "document.activeElement === document.getElementById('editor')"));
+
+  FocusWidgetAndWaitForTextInputValue(u"_");
+
+  ASSERT_TRUE(ExecJs(web_contents(), R"JS(
+    window.ec.invalidate();
+    window.ec.updateText(0, window.ec.text.length, 'hello world');
+    window.ec.updateSelection(6, 11);
+  )JS"));
+  WaitForBrowserTextInputValue(u"hello world");
+  EXPECT_EQ(EvalJs(web_contents(), "window.contextRequestCount"), 0);
+
+  SendImeCommitText(u"there", gfx::Range(6, 11), 0);
+  WaitForBrowserTextInputValue(u"hello there");
+  EXPECT_EQ(EvalJs(web_contents(), "window.contextRequestCount"), 1);
+  EXPECT_EQ(EvalJs(web_contents(), "window.ec.text"), "hello there");
+}
+
 }  // namespace
 
 }  // namespace content

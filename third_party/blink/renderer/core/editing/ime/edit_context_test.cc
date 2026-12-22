@@ -1001,6 +1001,10 @@ TEST_F(EditContextTest,
     EXPECT_FALSE(edit_context->IsContextDirtyForTesting());
     EXPECT_EQ(edit_context->text(), "dog cat");
 
+    DummyExceptionStateForTesting reset_exception_state;
+    edit_context->updateText(0, edit_context->text().length(), "cat dog",
+                             reset_exception_state);
+    edit_context->updateSelection(7, 7, reset_exception_state);
     edit_context->invalidate();
     EXPECT_FALSE(edit_context->SetComposition("fox", {}, WebRange(4, 3), 3, 3));
     EXPECT_FALSE(edit_context->IsContextDirtyForTesting());
@@ -1179,6 +1183,120 @@ TEST_F(EditContextTest, SetSelectionFromIMEPullsCleanContextAndClampsOffsets) {
   EXPECT_TRUE(edit_context->InsertText("!"));
   EXPECT_EQ(context_request_count, 1);
   EXPECT_EQ(edit_context->text(), "hi!");
+}
+
+// Regression test for crbug.com/587428137 and crbug.com/574145399:
+// proactively pushing fresh text/selection after invalidate() must not drop
+// the first explicit-offset IME operation when contextrequest confirms
+// unchanged text and selection.
+TEST_F(EditContextTest,
+       ProactivelyUpdatedContextDoesNotDropOffsetBasedImeOperations) {
+  SetBodyInnerHTML("<div id='editor'></div>");
+  auto* editor =
+      To<HTMLElement>(GetDocument().getElementById(AtomicString("editor")));
+  ASSERT_NE(editor, nullptr);
+
+  ScriptState* script_state = ToScriptStateForMainWorld(&GetFrame());
+  ScriptState::Scope script_scope(script_state);
+  auto* edit_context = CreateEditContext(script_state, "_", 1, 1);
+  DummyExceptionStateForTesting exception_state;
+  editor->setEditContext(edit_context, exception_state);
+  editor->Focus();
+
+  int context_request_count = 0;
+  int text_update_count = 0;
+  bool should_re_invalidate_in_context_request = false;
+  edit_context->addEventListener(
+      event_type_names::kContextrequest,
+      MakeGarbageCollected<CallbackEventListener>(
+          base::BindLambdaForTesting([&](Event*) {
+            ++context_request_count;
+            DummyExceptionStateForTesting inner_exception_state;
+            edit_context->updateText(0, edit_context->text().length(),
+                                     "hello world", inner_exception_state);
+            edit_context->updateSelection(6, 11, inner_exception_state);
+            if (should_re_invalidate_in_context_request) {
+              edit_context->invalidate();
+            }
+          })));
+  edit_context->addEventListener(
+      event_type_names::kTextupdate,
+      MakeGarbageCollected<CallbackEventListener>(
+          base::BindLambdaForTesting([&](Event*) { ++text_update_count; })));
+
+  auto SetupProactiveContext = [&]() {
+    edit_context->invalidate();
+    edit_context->updateText(0, edit_context->text().length(), "hello world",
+                             exception_state);
+    edit_context->updateSelection(6, 11, exception_state);
+    ASSERT_TRUE(edit_context->IsContextDirtyForTesting());
+  };
+
+  // 1. CommitText with explicit replacement range succeeds when contextrequest
+  // matches the proactively pushed buffer and selection.
+  SetupProactiveContext();
+  EXPECT_TRUE(edit_context->CommitText("there", {}, WebRange(6, 5), 0));
+  EXPECT_EQ(context_request_count, 1);
+  EXPECT_FALSE(edit_context->IsContextDirtyForTesting());
+  EXPECT_EQ(edit_context->text(), "hello there");
+  EXPECT_EQ(edit_context->selectionStart(), 11u);
+  EXPECT_EQ(edit_context->selectionEnd(), 11u);
+
+  // 2. SetComposition with explicit replacement range succeeds.
+  SetupProactiveContext();
+  EXPECT_TRUE(edit_context->SetComposition("there", {}, WebRange(6, 5), 5, 5));
+  EXPECT_EQ(context_request_count, 2);
+  EXPECT_FALSE(edit_context->IsContextDirtyForTesting());
+  EXPECT_EQ(edit_context->text(), "hello there");
+  EXPECT_EQ(edit_context->CompositionRange().StartOffset(), 6);
+  EXPECT_EQ(edit_context->CompositionRange().EndOffset(), 11);
+  EXPECT_TRUE(edit_context->FinishComposingText(
+      WebInputMethodController::kKeepSelection));
+
+  // 3. SetCompositionFromExistingText succeeds.
+  SetupProactiveContext();
+  EXPECT_TRUE(edit_context->SetCompositionFromExistingText(6, 11, {}));
+  EXPECT_EQ(context_request_count, 3);
+  EXPECT_FALSE(edit_context->IsContextDirtyForTesting());
+  EXPECT_EQ(edit_context->CompositionRange().StartOffset(), 6);
+  EXPECT_EQ(edit_context->CompositionRange().EndOffset(), 11);
+  EXPECT_TRUE(edit_context->FinishComposingText(
+      WebInputMethodController::kKeepSelection));
+
+  // 4. SetSelectionFromIME succeeds and dispatches textupdate.
+  SetupProactiveContext();
+  text_update_count = 0;
+  edit_context->SetSelectionFromIME(0, 5);
+  EXPECT_EQ(context_request_count, 4);
+  EXPECT_FALSE(edit_context->IsContextDirtyForTesting());
+  EXPECT_EQ(text_update_count, 1);
+  EXPECT_EQ(edit_context->selectionStart(), 0u);
+  EXPECT_EQ(edit_context->selectionEnd(), 5u);
+
+  // 5. If contextrequest keeps the buffer dirty via re-entrant invalidate(),
+  // all four explicit-offset operations still bail out rather than applying
+  // against an invalidated buffer.
+  should_re_invalidate_in_context_request = true;
+  SetupProactiveContext();
+  EXPECT_FALSE(edit_context->CommitText("there", {}, WebRange(6, 5), 0));
+  EXPECT_TRUE(edit_context->IsContextDirtyForTesting());
+  EXPECT_EQ(edit_context->text(), "hello world");
+
+  EXPECT_FALSE(edit_context->SetComposition("there", {}, WebRange(6, 5), 5, 5));
+  EXPECT_TRUE(edit_context->IsContextDirtyForTesting());
+  EXPECT_EQ(edit_context->text(), "hello world");
+  EXPECT_TRUE(edit_context->CompositionRange().IsEmpty());
+
+  EXPECT_FALSE(edit_context->SetCompositionFromExistingText(6, 11, {}));
+  EXPECT_TRUE(edit_context->IsContextDirtyForTesting());
+  EXPECT_TRUE(edit_context->CompositionRange().IsEmpty());
+
+  text_update_count = 0;
+  edit_context->SetSelectionFromIME(0, 5);
+  EXPECT_TRUE(edit_context->IsContextDirtyForTesting());
+  EXPECT_EQ(text_update_count, 0);
+  EXPECT_EQ(edit_context->selectionStart(), 6u);
+  EXPECT_EQ(edit_context->selectionEnd(), 11u);
 }
 
 TEST_F(EditContextTest,
