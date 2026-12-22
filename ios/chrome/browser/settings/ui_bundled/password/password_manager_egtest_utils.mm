@@ -300,11 +300,15 @@ void TapToolbarSelectButton() {
 }
 
 void DeleteCredential(NSString* username, NSString* sites) {
-  [[EarlGrey
-      selectElementWithMatcher:DeleteButtonForUsernameAndSites(username, sites)]
-      performAction:grey_tap()];
+  id<GREYMatcher> delete_button =
+      DeleteButtonForUsernameAndSites(username, sites);
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:delete_button];
+  [[EarlGrey selectElementWithMatcher:delete_button] performAction:grey_tap()];
 
-  [[EarlGrey selectElementWithMatcher:DeletePasswordConfirmationButton()]
+  id<GREYMatcher> confirmation_button = DeletePasswordConfirmationButton();
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:confirmation_button];
+  [[EarlGrey selectElementWithMatcher:confirmation_button]
       performAction:grey_tap()];
 }
 

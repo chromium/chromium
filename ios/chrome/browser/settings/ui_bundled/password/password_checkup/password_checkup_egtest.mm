@@ -31,6 +31,7 @@ using password_manager_test_utils::kDefaultPassword;
 using password_manager_test_utils::kDefaultSite;
 using password_manager_test_utils::kDefaultUsername;
 using password_manager_test_utils::PasswordCheckupCellForState;
+using password_manager_test_utils::PasswordDetailsTableViewMatcher;
 using password_manager_test_utils::PasswordIssuesTableView;
 using password_manager_test_utils::ReauthenticationController;
 using password_manager_test_utils::SaveCompromisedPasswordFormToProfileStore;
@@ -604,9 +605,8 @@ NSString* LeakedPasswordDescription() {
       /*result_password_count=*/1);
 
   // Open the compromised issues page.
-  [[EarlGrey selectElementWithMatcher:
-                 PasswordCheckupHomepageCompromisedPasswordsItem()]
-      performAction:grey_tap()];
+  OpenPasswordIssuesFromHomepage(
+      PasswordCheckupHomepageCompromisedPasswordsItem());
 
   VerifyCompromisedPasswordIssuesPageIsVisible(/*issue_count=*/1);
 
@@ -623,23 +623,32 @@ NSString* LeakedPasswordDescription() {
   [GetInteractionForPasswordIssueEntry(kDefaultDomain, kDefaultUsername,
                                        LeakedPasswordDescription())
       performAction:grey_tap()];
-  [[EarlGrey selectElementWithMatcher:CompromisedWarning()]
-      assertWithMatcher:grey_sufficientlyVisible()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordIssuesTableView()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:CompromisedWarning()];
 
   // Tap the "Dismiss Warning" button and confirm the warning dismissal.
   [[EarlGrey selectElementWithMatcher:DismissWarningButton()]
       performAction:grey_tap()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      DismissWarningConfirmationDialogButton()];
   [[EarlGrey selectElementWithMatcher:DismissWarningConfirmationDialogButton()]
       performAction:grey_tap()];
 
-  // Wait until the alert and the details view are dismissed.
-  [ChromeEarlGreyUI waitForAppToIdle];
-
-  // Verify that the compromised warning is gone.
+  // Wait until the alert is dismissed and the compromised warning is gone.
+  // Use visibility rather than disappearance because `UITableView` may retain
+  // the removed cell in its reuse pool as a hidden subview.
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:
+                      DismissWarningConfirmationDialogButton()];
+  [ChromeEarlGrey
+      waitForNotSufficientlyVisibleElementWithMatcher:CompromisedWarning()];
   [[EarlGrey selectElementWithMatcher:CompromisedWarning()]
       assertWithMatcher:grey_notVisible()];
 
   GoBackToPreviousPage();
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordDetailsTableViewMatcher()];
 
   // Check that the current view is now the compromised password issues view.
   VerifyCompromisedPasswordIssuesPageIsVisible(/*issue_count=*/0);
@@ -663,9 +672,8 @@ NSString* LeakedPasswordDescription() {
       /*result_password_count=*/1);
 
   // Open the compromised issues page.
-  [[EarlGrey selectElementWithMatcher:
-                 PasswordCheckupHomepageCompromisedPasswordsItem()]
-      performAction:grey_tap()];
+  OpenPasswordIssuesFromHomepage(
+      PasswordCheckupHomepageCompromisedPasswordsItem());
 
   // Verify that the compromised password issues page is displayed and that the
   // "Dismissed Warning" cell is present.
@@ -690,8 +698,10 @@ NSString* LeakedPasswordDescription() {
   [GetInteractionForPasswordIssueEntry(kDefaultDomain, kDefaultUsername,
                                        LeakedPasswordDescription())
       performAction:grey_tap()];
-  [[EarlGrey selectElementWithMatcher:CompromisedWarning()]
-      assertWithMatcher:grey_sufficientlyVisible()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordIssuesTableView()];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:CompromisedWarning()];
 
   // Tap the "Restore Warning" button.
   [[EarlGrey selectElementWithMatcher:RestoreWarningButton()]
@@ -722,26 +732,26 @@ NSString* LeakedPasswordDescription() {
       /*result_password_count=*/1);
 
   // Open the compromised issues page.
-  [[EarlGrey selectElementWithMatcher:
-                 PasswordCheckupHomepageCompromisedPasswordsItem()]
-      performAction:grey_tap()];
+  OpenPasswordIssuesFromHomepage(
+      PasswordCheckupHomepageCompromisedPasswordsItem());
 
   // Open the password's details.
   [GetInteractionForPasswordIssueEntry(kDefaultDomain, kDefaultUsername,
                                        LeakedPasswordDescription())
       performAction:grey_tap()];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordIssuesTableView()];
 
   // Enter edit mode and delete the password.
   password_manager_test_utils::TapNavigationBarEditButton();
   DeleteCredential(kDefaultUsername, kDefaultSite);
 
-  // Wait until the details view is dismissed.
-  [ChromeEarlGreyUI waitForAppToIdle];
-
-  // Verify that the empty view of Password Manager is now displayed.
-  [[EarlGrey selectElementWithMatcher:password_manager_test_utils::
-                                          PasswordManagerEmptyView()]
-      assertWithMatcher:grey_sufficientlyVisible()];
+  // Wait until the details view is dismissed and the empty view of Password
+  // Manager is displayed.
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordDetailsTableViewMatcher()];
+  [ChromeEarlGrey waitForSufficientlyVisibleElementWithMatcher:
+                      password_manager_test_utils::PasswordManagerEmptyView()];
 }
 
 // Tests resolving the last reused passwords issue by editing a password through

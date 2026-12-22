@@ -3546,19 +3546,19 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
   [[self interactionForSinglePasswordEntryWithDomain:@"example.com"]
       performAction:grey_tap()];
 
-  [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
-      performAction:grey_tap()];
+  TapNavigationBarEditButton();
 
   DeleteCredential(kDefaultUsername, kDefaultSite);
 
   // Wait until the alert and the detail view are dismissed.
-  [ChromeEarlGreyUI waitForAppToIdle];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordDetailsTableViewMatcher()];
 
   // Check that the current view is now the list view, by locating
-  // PasswordTableViewController.
-  [[EarlGrey
-      selectElementWithMatcher:grey_accessibilityID(kPasswordsTableViewID)]
-      assertWithMatcher:grey_notNil()];
+  // `PasswordManagerViewController`.
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:grey_accessibilityID(
+                                                       kPasswordsTableViewID)];
 
   // Verify that the deletion was propagated to the ProfilePasswordStore.
   GREYAssertEqual(
@@ -3593,6 +3593,8 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
       performAction:grey_tap()];
 
   TapNavigationBarEditButton();
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:EditDoneButton()];
 
   // Edit password field.
   [[EarlGrey selectElementWithMatcher:PasswordDetailPassword()]
@@ -3605,13 +3607,14 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
   DeleteCredential(kDefaultUsername, kDefaultSite);
 
   // Wait until the alert and the detail view are dismissed.
-  [ChromeEarlGreyUI waitForAppToIdle];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordDetailsTableViewMatcher()];
 
   // Check that the current view is now the list view, by locating
-  // PasswordTableViewController.
-  [[EarlGrey
-      selectElementWithMatcher:grey_accessibilityID(kPasswordsTableViewID)]
-      assertWithMatcher:grey_notNil()];
+  // `PasswordManagerViewController`.
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:grey_accessibilityID(
+                                                       kPasswordsTableViewID)];
 
   // Verify that the deletion was propagated to the ProfilePasswordStore.
   GREYAssertEqual(
@@ -3648,19 +3651,19 @@ TAG_SMOKE_TEST(PasswordManagerAddTestCase, testAddNewPasswordCredential);
   [[self interactionForSinglePasswordEntryWithDomain:@"example.com"]
       performAction:grey_tap()];
 
-  [[EarlGrey selectElementWithMatcher:NavigationBarEditButton()]
-      performAction:grey_tap()];
+  TapNavigationBarEditButton();
 
   DeleteCredential(kDefaultUsername, kDefaultSite);
 
   // Wait until the alert and the detail view are dismissed.
-  [ChromeEarlGreyUI waitForAppToIdle];
+  [ChromeEarlGrey
+      waitForUIElementToDisappearWithMatcher:PasswordDetailsTableViewMatcher()];
 
   // Check that the current view is now the list view, by locating
-  // PasswordTableViewController.
-  [[EarlGrey
-      selectElementWithMatcher:grey_accessibilityID(kPasswordsTableViewID)]
-      assertWithMatcher:grey_notNil()];
+  // `PasswordManagerViewController`.
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:grey_accessibilityID(
+                                                       kPasswordsTableViewID)];
 
   // Verify that the deletion was propagated to the ProfilePasswordStore.
   GREYAssertEqual(

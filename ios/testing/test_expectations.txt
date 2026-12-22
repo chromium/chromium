@@ -644,11 +644,8 @@ crbug.com/596939930 LanguageSettingsTestCase/testAddLanguage [ Pass Failure ]
 
 # Gardening suppression 2026-12-16
 crbug.com/597746151 LanguageSettingsTestCase/testLanguageDetails [ Pass Failure ]
-crbug.com/587096482 PasswordCheckupTestCase/testPasswordCheckupDismissCompromisedPasswordWarning [ Pass Failure ]
-crbug.com/597745874 PasswordManagerEditAndDeleteTestCase/testSavedFormDeletionInDetailViewAfterEditingFields [ Pass Failure ]
 crbug.com/597746182 [ iPhone Simulator ] IncognitoInterstitialTestCase/testOpenInChromeIncognitoFromTabSwitcher [ Pass Failure ]
 
 # Gardening suppression 2026-12-17
 crbug.com/598105753 [ iPhone Device ] ForcedSigninTestCase/testHandlingIntentWhenSigninFromRegularPrompt [ Pass Failure Crash ]
 crbug.com/598104746 [ Release Device ] AutofillAIEGTest/testWalletFailureShowsErrorDialog [ Pass Failure Crash ]
-crbug.com/598105695 [ Simulator ] PasswordCheckupTestCase/testDeleteLastPassword [ Pass Failure ]
