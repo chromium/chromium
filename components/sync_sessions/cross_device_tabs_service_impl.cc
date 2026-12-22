@@ -57,6 +57,16 @@ struct ResolvedRemoteDevices {
   bool has_any_remote_device = false;
 };
 
+// Returns whether `identity_manager` has an active primary account without a
+// persistent refresh-token auth error.
+bool IsSignedInAndActive(const signin::IdentityManager& identity_manager) {
+  const signin::SignedInState signed_in_state =
+      signin::GetSignedInState(&identity_manager);
+  // TODO(crbug.com/599772165): Decide whether to exclude `kSyncing`.
+  return signed_in_state == signin::SignedInState::kSignedIn ||
+         signed_in_state == signin::SignedInState::kSyncing;
+}
+
 bool IsSigninPossible([[maybe_unused]] const PrefService& profile_prefs) {
 #if BUILDFLAG(IS_CHROMEOS)
   // In-browser sign-in is not supported on ChromeOS because accounts are
@@ -279,6 +289,35 @@ ResolvedRemoteDevices BuildVisibleRemoteDeviceEntries(
   return resolved;
 }
 
+// Builds `CrossDeviceTabsService::RemoteDeviceVisibilityEntry` items for all
+// active remote devices (including hidden devices) from
+// `device_info_tracker`, enriching timestamps from `open_tabs` when available.
+std::vector<CrossDeviceTabsService::RemoteDeviceVisibilityEntry>
+BuildVisibilityEntriesFromDeviceInfoTracker(
+    const syncer::DeviceInfoTracker& device_info_tracker,
+    OpenTabsUIDelegate* open_tabs,
+    const SessionSyncPrefs& session_sync_prefs,
+    base::Time now) {
+  const base::flat_map<std::string, base::Time> session_timestamps =
+      open_tabs ? BuildForeignSessionTimestampsMap(device_info_tracker,
+                                                   *open_tabs, now)
+                : base::flat_map<std::string, base::Time>();
+
+  std::vector<syncer::RemoteDeviceInfo> remote_devices =
+      syncer::GetRemoteDeviceInfoSortedList(device_info_tracker,
+                                            session_timestamps,
+                                            now - kActiveRecencyThreshold);
+  std::vector<CrossDeviceTabsService::RemoteDeviceVisibilityEntry> entries;
+  entries.reserve(remote_devices.size());
+  for (syncer::RemoteDeviceInfo& remote_device : remote_devices) {
+    CrossDeviceTabsService::RemoteDeviceVisibilityEntry entry;
+    entry.visibility =
+        session_sync_prefs.GetSessionVisibility(remote_device.cache_guid);
+    entry.device = std::move(remote_device);
+    entries.push_back(std::move(entry));
+  }
+  return entries;
+}
 }  // namespace
 
 CrossDeviceTabsServiceImpl::CrossDeviceTabsServiceImpl(
@@ -366,16 +405,37 @@ CrossDeviceTabsService::Snapshot CrossDeviceTabsServiceImpl::GetSnapshot()
 
 std::vector<CrossDeviceTabsService::RemoteDeviceVisibilityEntry>
 CrossDeviceTabsServiceImpl::GetAllRemoteDevices() const {
-  // TODO(crbug.com/572717502): Implement device visibility listing.
-  NOTIMPLEMENTED();
-  return {};
+  CHECK(SessionSyncPrefs::IsDeviceTabVisibilityEnabled());
+  CHECK(!is_shutdown_);
+  if (!device_info_tracker_->IsSyncing() ||
+      IsDisabledByEnterprisePolicyOrCustodian() ||
+      !IsSignedInAndActive(*identity_manager_)) {
+    return {};
+  }
+
+  OpenTabsUIDelegate* open_tabs = nullptr;
+  if (sync_service_->GetUserSettings()->GetSelectedTypes().Has(
+          syncer::UserSelectableType::kTabs)) {
+    open_tabs = session_sync_service_->GetOpenTabsUIDelegate();
+  }
+
+  return BuildVisibilityEntriesFromDeviceInfoTracker(
+      *device_info_tracker_, open_tabs, *session_sync_prefs_,
+      base::Time::Now());
 }
 
 void CrossDeviceTabsServiceImpl::SetDeviceVisibility(
     std::string_view cache_guid,
     SessionVisibility visibility) {
-  // TODO(crbug.com/572717502): Implement visibility updates.
-  NOTIMPLEMENTED();
+  CHECK(SessionSyncPrefs::IsDeviceTabVisibilityEnabled());
+  CHECK(!is_shutdown_);
+  CHECK(!cache_guid.empty());
+  if (IsDisabledByEnterprisePolicyOrCustodian() ||
+      !IsSignedInAndActive(*identity_manager_)) {
+    return;
+  }
+
+  session_sync_prefs_->SetSessionVisibility(cache_guid, visibility);
 }
 
 void CrossDeviceTabsServiceImpl::AddObserver(Observer* observer) {

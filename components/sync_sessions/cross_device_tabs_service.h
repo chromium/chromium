@@ -132,13 +132,24 @@ class CrossDeviceTabsService : public KeyedService {
   // Must not be called after `Shutdown()`.
   virtual Snapshot GetSnapshot() const = 0;
 
-  // Returns all active remote devices in recency order, including
-  // hidden devices.
+  // Returns active remote devices (within 14 days) in recency order, including
+  // hidden/zero-session devices (empty if unavailable, signed out, reauth
+  // required, or `DeviceInfoTracker` is not yet syncing). Must only be called
+  // before `Shutdown()` when
+  // `SessionSyncPrefs::IsDeviceTabVisibilityEnabled()` is true.
   virtual std::vector<RemoteDeviceVisibilityEntry> GetAllRemoteDevices()
       const = 0;
 
-  // Updates local visibility for `cache_guid` (matching
-  // `syncer::RemoteDeviceInfo::cache_guid`).
+  // Updates local visibility for non-empty `cache_guid` (matching
+  // `syncer::RemoteDeviceInfo::cache_guid`). Must only be called before
+  // `Shutdown()` when `SessionSyncPrefs::IsDeviceTabVisibilityEnabled()` is
+  // true. No-op if unavailable or signed out/reauth required. Tags are stored
+  // without remote-device validation and pruned later by `SessionSyncBridge`
+  // GC.
+  // TODO(crbug.com/570417844): Move hidden-device GC out of
+  // `SessionSyncBridge` so `DeviceInfoTracker` entries without a foreign
+  // session (zero-session and remote-tab-sync-off devices) are retained before
+  // enabling `kDeviceTabVisibilitySettings`.
   virtual void SetDeviceVisibility(std::string_view cache_guid,
                                    SessionVisibility visibility) = 0;
 

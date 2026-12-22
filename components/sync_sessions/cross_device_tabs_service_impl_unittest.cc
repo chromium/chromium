@@ -9,6 +9,7 @@
 #include <string>
 #include <vector>
 
+#include "base/test/gtest_util.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/time/time.h"
@@ -117,6 +118,30 @@ HasLastUpdatedTimestamp(base::Time expected_time,
             Field(&syncer::RemoteDeviceInfo::has_high_precision_timestamp,
                   expected_high_precision)));
 }
+
+MATCHER_P2(IsVisibilityEntry, cache_guid, visibility, "") {
+  return ExplainMatchResult(
+      AllOf(
+          Field(&CrossDeviceTabsService::RemoteDeviceVisibilityEntry::device,
+                Field(&syncer::RemoteDeviceInfo::cache_guid, cache_guid)),
+          Field(
+              &CrossDeviceTabsService::RemoteDeviceVisibilityEntry::visibility,
+              visibility)),
+      arg, result_listener);
+}
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+Matcher<const CrossDeviceTabsService::RemoteDeviceVisibilityEntry&>
+HasVisibilityLastUpdatedTimestamp(base::Time expected_time,
+                                  bool expected_high_precision) {
+  return Field(
+      &CrossDeviceTabsService::RemoteDeviceVisibilityEntry::device,
+      AllOf(Field(&syncer::RemoteDeviceInfo::last_updated_timestamp,
+                  expected_time),
+            Field(&syncer::RemoteDeviceInfo::has_high_precision_timestamp,
+                  expected_high_precision)));
+}
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 
 struct TestFeatureOptions {
   bool enable_device_tab_visibility = true;
@@ -1104,6 +1129,231 @@ TEST_F(CrossDeviceTabsServiceImplTest,
   EXPECT_EQ(snapshot.visible_devices[2].device.cache_guid, kMacCanaryGuid);
   EXPECT_NE(snapshot.visible_devices[1].device.device_name,
             snapshot.visible_devices[2].device.device_name);
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  // `GetAllRemoteDevices()` preserves the fallback name and disambiguated
+  // names.
+  std::vector<CrossDeviceTabsService::RemoteDeviceVisibilityEntry> all_devices =
+      service_->GetAllRemoteDevices();
+  ASSERT_EQ(all_devices.size(), 3u);
+  EXPECT_EQ(all_devices[0].device.cache_guid, kPhoneGuid);
+  EXPECT_EQ(all_devices[0].device.device_name, "iPhone");
+  EXPECT_EQ(all_devices[1].device.cache_guid, kMacGuid);
+  EXPECT_EQ(all_devices[2].device.cache_guid, kMacCanaryGuid);
+  EXPECT_NE(all_devices[1].device.device_name,
+            all_devices[2].device.device_name);
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+}
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+// Verifies that `GetAllRemoteDevices()` returns active remote devices
+// including hidden, zero-session, and remote-tab-sync-disabled devices in
+// recency order, excludes local/non-Chrome/stale/orphan entries, still lists
+// `DeviceInfo` devices when local `kTabs` is off or `open_tabs` is null, and
+// returns empty when `DeviceInfoTracker` is not yet syncing, disabled by
+// policy, or not signed in.
+TEST_F(CrossDeviceTabsServiceImplTest, GetAllRemoteDevicesCoversAllStates) {
+  AccountInfo primary = SignInPrimaryAccount();
+  const base::Time now = base::Time::Now();
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
+                               .WithGuid(kLocalGuid)
+                               .WithClientName("Local Linux")
+                               .Build());
+  device_info_tracker_.SetLocalCacheGuid(kLocalGuid);
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid("non_chrome_guid")
+                               .WithChromeVersion("")
+                               .Build());
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kWindows)
+          .WithGuid("stale_guid")
+          .WithClientName("Stale PC")
+          .WithLastUpdatedTimestamp(now - kActiveRecencyThreshold -
+                                    base::Microseconds(1))
+          .Build());
+  open_tabs_ui_delegate()->AddForeignSession(
+      CreateForeignSession(kSignedOutOrphanGuid, "Signed Out",
+                           now - base::Minutes(2), FormFactor::kDesktop));
+
+  // Add an active visible device with session timestamp, a hidden zero-session
+  // device, and a remote-`SESSIONS`-disabled device.
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kAndroid)
+                               .WithGuid(kPhoneGuid)
+                               .WithClientName(kPhoneName)
+                               .WithLastUpdatedTimestamp(now - base::Days(2))
+                               .Build());
+  open_tabs_ui_delegate()->AddForeignSession(CreateForeignSession(
+      kPhoneGuid, kPhoneName, now - base::Minutes(1), FormFactor::kPhone));
+
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kIOS)
+          .WithGuid(kTabletGuid)
+          .WithClientName("iPad Air")
+          .WithLastUpdatedTimestamp(now - base::Minutes(10))
+          .Build());
+  SessionSyncPrefs(&profile_prefs_)
+      .SetSessionVisibility(kTabletGuid, SessionVisibility::kHidden);
+
+  device_info_tracker_.Add(TestDeviceInfoBuilder(OsType::kLinux)
+                               .WithGuid(kLinuxGuid)
+                               .WithClientName("Linux Workstation")
+                               .WithInterestedDataTypes({syncer::DEVICE_INFO})
+                               .WithLastUpdatedTimestamp(now - base::Hours(1))
+                               .Build());
+
+  EXPECT_THAT(
+      service_->GetAllRemoteDevices(),
+      ElementsAre(
+          AllOf(IsVisibilityEntry(kPhoneGuid, SessionVisibility::kVisible),
+                HasVisibilityLastUpdatedTimestamp(
+                    now - base::Minutes(1), /*expected_high_precision=*/true)),
+          IsVisibilityEntry(kTabletGuid, SessionVisibility::kHidden),
+          IsVisibilityEntry(kLinuxGuid, SessionVisibility::kVisible)));
+
+  // Turning off local `kTabs` still returns `DeviceInfo` devices using coarse
+  // `DeviceInfo` timestamps instead of session timestamps.
+  sync_service_.GetUserSettings()->SetSelectedType(UserSelectableType::kTabs,
+                                                   /*is_type_on=*/false);
+  EXPECT_THAT(
+      service_->GetAllRemoteDevices(),
+      ElementsAre(
+          IsVisibilityEntry(kTabletGuid, SessionVisibility::kHidden),
+          IsVisibilityEntry(kLinuxGuid, SessionVisibility::kVisible),
+          AllOf(IsVisibilityEntry(kPhoneGuid, SessionVisibility::kVisible),
+                HasVisibilityLastUpdatedTimestamp(
+                    now - base::Days(2), /*expected_high_precision=*/false))));
+  sync_service_.GetUserSettings()->SetSelectedType(UserSelectableType::kTabs,
+                                                   /*is_type_on=*/true);
+
+  // Null `OpenTabsUIDelegate` still returns `DeviceInfo` devices while
+  // `DeviceInfoTracker` is syncing.
+  session_sync_service_->SetOpenTabsUIDelegateEnabled(false);
+  EXPECT_THAT(
+      service_->GetAllRemoteDevices(),
+      ElementsAre(IsVisibilityEntry(kTabletGuid, SessionVisibility::kHidden),
+                  IsVisibilityEntry(kLinuxGuid, SessionVisibility::kVisible),
+                  IsVisibilityEntry(kPhoneGuid, SessionVisibility::kVisible)));
+  session_sync_service_->SetOpenTabsUIDelegateEnabled(true);
+
+  // Wait when `DeviceInfoTracker` is not yet syncing even if foreign sessions
+  // exist in `OpenTabsUIDelegate`.
+  device_info_tracker_.SetIsSyncingOverride(false);
+  EXPECT_THAT(service_->GetAllRemoteDevices(), IsEmpty());
+  device_info_tracker_.SetIsSyncingOverride(true);
+
+  // Policy-disabled, auth error (`kSignInPending`), and signed-out all return
+  // empty.
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, true);
+  EXPECT_THAT(service_->GetAllRemoteDevices(), IsEmpty());
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, false);
+
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  EXPECT_THAT(service_->GetAllRemoteDevices(), IsEmpty());
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  identity_test_env_.ClearPrimaryAccount();
+  sync_service_.SetSignedOut();
+  EXPECT_THAT(service_->GetAllRemoteDevices(), IsEmpty());
+#endif
+}
+
+// Verifies that `SetDeviceVisibility()` persists hiding and re-enabling a
+// device and ignores ineligible mutations.
+TEST_F(CrossDeviceTabsServiceImplTest, SetDeviceVisibilityPersistsAndGuards) {
+  AccountInfo primary = SignInPrimaryAccount();
+  SessionSyncPrefs prefs(&profile_prefs_);
+
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid), SessionVisibility::kHidden);
+
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kVisible);
+  EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid),
+            SessionVisibility::kVisible);
+
+  // Policy-disabled, auth error, and signed-out calls are no-ops.
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, true);
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid),
+            SessionVisibility::kVisible);
+  profile_prefs_.SetBoolean(prefs::kSavingBrowserHistoryDisabled, false);
+
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid),
+            SessionVisibility::kVisible);
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary.GetAccountId(), GoogleServiceAuthError::AuthErrorNone());
+
+#if !BUILDFLAG(IS_CHROMEOS)
+  identity_test_env_.ClearPrimaryAccount();
+  sync_service_.SetSignedOut();
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid),
+            SessionVisibility::kVisible);
+#endif
+}
+
+// Verifies that `GetAllRemoteDevices()` and `SetDeviceVisibility()` remain
+// active for `ConsentLevel::kSync` (`kSyncing`) accounts and become inactive
+// when a persistent auth error puts the account in `kSyncPaused`.
+TEST_F(CrossDeviceTabsServiceImplTest,
+       VisibilityApiSupportsSyncingAndBlocksSyncPaused) {
+  AccountInfo primary = SignInPrimaryAccount(ConsentLevel::kSync);
+  device_info_tracker_.Add(
+      TestDeviceInfoBuilder(OsType::kAndroid)
+          .WithGuid(kPhoneGuid)
+          .WithClientName("Pixel 9")
+          .WithLastUpdatedTimestamp(base::Time::Now() - base::Minutes(5))
+          .Build());
+  SessionSyncPrefs prefs(&profile_prefs_);
+
+  EXPECT_THAT(
+      service_->GetAllRemoteDevices(),
+      ElementsAre(IsVisibilityEntry(kPhoneGuid, SessionVisibility::kVisible)));
+
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden);
+  EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid), SessionVisibility::kHidden);
+  EXPECT_THAT(
+      service_->GetAllRemoteDevices(),
+      ElementsAre(IsVisibilityEntry(kPhoneGuid, SessionVisibility::kHidden)));
+
+  // A persistent refresh-token error on a `ConsentLevel::kSync` account maps to
+  // `kSyncPaused`, blocking reads and writes.
+  identity_test_env_.UpdatePersistentErrorOfRefreshTokenForAccount(
+      primary.GetAccountId(),
+      GoogleServiceAuthError::FromInvalidGaiaCredentialsReason(
+          GoogleServiceAuthError::InvalidGaiaCredentialsReason::
+              CREDENTIALS_REJECTED_BY_SERVER));
+  EXPECT_THAT(service_->GetAllRemoteDevices(), IsEmpty());
+  service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kVisible);
+  EXPECT_EQ(prefs.GetSessionVisibility(kPhoneGuid), SessionVisibility::kHidden);
+}
+
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+
+using CrossDeviceTabsServiceImplVisibilityDisabledDeathTest =
+    CrossDeviceTabsServiceImplVisibilityDisabledTest;
+
+// Verifies that calling `GetAllRemoteDevices()` or `SetDeviceVisibility()`
+// when `SessionSyncPrefs::IsDeviceTabVisibilityEnabled()` is false triggers a
+// `CHECK` failure.
+TEST_F(CrossDeviceTabsServiceImplVisibilityDisabledDeathTest,
+       GetAllRemoteDevicesAndSetVisibilityCheckFeatureEnabled) {
+  SignInPrimaryAccount();
+  EXPECT_CHECK_DEATH((void)service_->GetAllRemoteDevices());
+  EXPECT_CHECK_DEATH(
+      service_->SetDeviceVisibility(kPhoneGuid, SessionVisibility::kHidden));
 }
 
 // Verifies that Android clients predating M156 or reporting an unparsable
@@ -1308,6 +1558,21 @@ TEST_F(CrossDeviceTabsServiceImplTest,
                             ElementsAre(boundary_tab)),
               HasLastUpdatedTimestamp(now - kActiveRecencyThreshold,
                                       /*expected_high_precision=*/true))));
+
+#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+  // `GetAllRemoteDevices()` also omits the expired foreign session timestamp
+  // while keeping high-precision recency at the exact 14-day boundary.
+  EXPECT_THAT(
+      service_->GetAllRemoteDevices(),
+      ElementsAre(
+          AllOf(IsVisibilityEntry(kMacGuid, SessionVisibility::kVisible),
+                HasVisibilityLastUpdatedTimestamp(
+                    now - base::Days(1), /*expected_high_precision=*/false)),
+          AllOf(IsVisibilityEntry(kMacCanaryGuid, SessionVisibility::kVisible),
+                HasVisibilityLastUpdatedTimestamp(
+                    now - kActiveRecencyThreshold,
+                    /*expected_high_precision=*/true))));
+#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
 }
 
 }  // namespace
