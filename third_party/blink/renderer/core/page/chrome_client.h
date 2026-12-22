@@ -344,6 +344,7 @@ class CORE_EXPORT ChromeClient : public GarbageCollected<ChromeClient> {
                             const String& default_value,
                             String& result);
   virtual bool TabsToLinks() = 0;
+  virtual void SetTabsToLinksForTesting(bool) {}
 
   virtual const display::ScreenInfo& GetScreenInfo(LocalFrame& frame) const = 0;
   virtual const display::ScreenInfos& GetScreenInfos(

@@ -7,9 +7,9 @@
 </select>
 
 <script>
-if (window.testRunner) {
-    testRunner.overridePreference("WebKitTabToLinksPreferenceKey", 1);
-    testRunner.overridePreference("WebKitSpatialNavigationEnabled", 1);
+if (window.internals) {
+    internals.settings.setTabsToLinks(true);
+    internals.settings.setSpatialNavigationEnabled(true);
 }
 
 var multiselect = document.getElementById('multiselect');

@@ -30,6 +30,7 @@
 #include "third_party/blink/renderer/core/dom/document.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
+#include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/graphics/color.h"
@@ -72,6 +73,12 @@ void InternalSettings::ResetToConsistentState() {
   }
   did_set_accent_color_ = false;
   original_accent_color_.reset();
+
+  if (original_tabs_to_links_.has_value()) {
+    GetSupplementable()->GetChromeClient().SetTabsToLinksForTesting(
+        *original_tabs_to_links_);
+    original_tabs_to_links_.reset();
+  }
 }
 
 void InternalSettings::setViewportStyle(const String& style,
@@ -344,6 +351,14 @@ void InternalSettings::setAutoplayPolicy(const String& policy_str,
 
 void InternalSettings::setPreferCompositingToLCDTextEnabled(bool enabled) {
   GetSettings().SetPreferCompositingToLCDTextForTesting(enabled);
+}
+
+void InternalSettings::setTabsToLinks(bool enabled) {
+  ChromeClient& chrome_client = GetSupplementable()->GetChromeClient();
+  if (!original_tabs_to_links_.has_value()) {
+    original_tabs_to_links_ = chrome_client.TabsToLinks();
+  }
+  chrome_client.SetTabsToLinksForTesting(enabled);
 }
 
 void InternalSettings::setAccentColor(const String& color_value) {

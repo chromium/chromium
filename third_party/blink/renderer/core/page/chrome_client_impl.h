@@ -156,6 +156,7 @@ class CORE_EXPORT ChromeClientImpl final : public ChromeClient {
                                     const String& default_value,
                                     String& result) override;
   bool TabsToLinks() override;
+  void SetTabsToLinksForTesting(bool enable) override;
   void InvalidateContainer() override;
   void ScheduleAnimation(const LocalFrameView*,
                          cc::BeginMainFrameReason,

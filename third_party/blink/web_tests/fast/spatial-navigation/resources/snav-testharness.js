@@ -142,13 +142,14 @@
     },
 
     enableSnav: function() {
-      testRunner.overridePreference("WebKitTabToLinksPreferenceKey", 1);
-      testRunner.overridePreference('WebKitSpatialNavigationEnabled', 1);
+      internals.settings.setTabsToLinks(true);
+      internals.settings.setSpatialNavigationEnabled(true);
     },
 
     triggerMove: triggerMove,
 
-    assertFocusMoves: function(expectedMoves, enableSpatnav=true, postAssertsFunc=null) {
+    assertFocusMoves: function(expectedMoves, enableSpatnav = true,
+                               postAssertsFunc = null) {
       if (enableSpatnav)
         snav.assertSnavEnabledAndTestable();
       if (postAssertsFunc)

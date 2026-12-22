@@ -6,9 +6,9 @@
 <script src="../../resources/testharnessreport.js"></script>
 <script>
     test(() => {
-        assert_true(!!window.testRunner);
-        testRunner.overridePreference("WebKitTabToLinksPreferenceKey", 1);
-        testRunner.overridePreference("WebKitSpatialNavigationEnabled", 1);
+        assert_true(!!window.internals);
+        internals.settings.setTabsToLinks(true);
+        internals.settings.setSpatialNavigationEnabled(true);
         document.getElementById("start").focus();
         eventSender.keyDown("ArrowDown");
     }, "No crash or assertion failure");

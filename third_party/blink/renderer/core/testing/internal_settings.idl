@@ -50,4 +50,5 @@ interface InternalSettings : InternalSettingsGenerated {
     [RaisesException] void setImageAnimationPolicy(DOMString policy);
     [RaisesException] void setAutoplayPolicy(DOMString policy);
     void setPreferCompositingToLCDTextEnabled(boolean enabled);
+    void setTabsToLinks(boolean enabled);
 };

@@ -13,9 +13,11 @@
 <a href="#" id="f">f</a>
 
 <script>
+  if (window.internals) {
+    internals.settings.setTabsToLinks(true);
+    internals.settings.setSpatialNavigationEnabled(true);
+  }
   if (window.testRunner) {
-    testRunner.overridePreference('WebKitTabToLinksPreferenceKey', 1);
-    testRunner.overridePreference('WebKitSpatialNavigationEnabled', 1);
     testRunner.waitUntilDone();
   }
 

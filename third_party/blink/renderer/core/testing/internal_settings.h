@@ -70,6 +70,7 @@ class InternalSettings final : public InternalSettingsGenerated {
   void setAvailableHoverTypes(const String&, ExceptionState&);
   void setPrimaryHoverType(const String&, ExceptionState&);
   void setPreferCompositingToLCDTextEnabled(bool);
+  void setTabsToLinks(bool enabled);
   void setAccentColor(const String& color_value);
 
  private:
@@ -81,6 +82,7 @@ class InternalSettings final : public InternalSettingsGenerated {
   // Needed because the original accent color can be std::nullopt.
   bool did_set_accent_color_ = false;
   std::optional<SkColor> original_accent_color_;
+  std::optional<bool> original_tabs_to_links_;
 };
 
 }  // namespace blink

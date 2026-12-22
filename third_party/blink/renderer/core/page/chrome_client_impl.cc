@@ -590,6 +590,11 @@ bool ChromeClientImpl::TabsToLinks() {
   return web_view_->TabsToLinks();
 }
 
+void ChromeClientImpl::SetTabsToLinksForTesting(bool enable) {
+  DCHECK(web_view_);
+  web_view_->SetTabsToLinks(enable);
+}
+
 void ChromeClientImpl::InvalidateContainer() {
   DCHECK(web_view_);
   web_view_->InvalidateContainer();
