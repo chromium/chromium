@@ -4,8 +4,6 @@
 
 #include "chrome/browser/apps/app_service/app_install/app_install_service.h"
 
-#include <ostream>
-
 #include "chrome/browser/apps/app_service/app_install/app_install_service_ash.h"
 
 namespace apps {

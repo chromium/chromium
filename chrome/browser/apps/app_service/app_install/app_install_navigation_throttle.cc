@@ -10,19 +10,14 @@
 
 #include "base/functional/callback.h"
 #include "base/strings/string_util.h"
-#include "base/unguessable_token.h"
 #include "chrome/browser/apps/app_service/app_install/app_install_service.h"
 #include "chrome/browser/apps/app_service/app_service_proxy.h"
 #include "chrome/browser/apps/app_service/app_service_proxy_factory.h"
 #include "chrome/browser/profiles/profile.h"
-#include "chromeos/constants/chromeos_features.h"
 #include "chromeos/constants/url_constants.h"
-#include "components/services/app_service/public/cpp/app_types.h"
-#include "components/services/app_service/public/cpp/package_id.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/web_contents.h"
-#include "ui/gfx/native_ui_types.h"
 #include "url/url_util.h"
 
 static_assert(BUILDFLAG(IS_CHROMEOS));

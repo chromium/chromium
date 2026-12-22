@@ -5,12 +5,10 @@
 #ifndef CHROME_BROWSER_APPS_APP_SERVICE_APP_INSTALL_APP_INSTALL_SERVICE_H_
 #define CHROME_BROWSER_APPS_APP_SERVICE_APP_INSTALL_APP_INSTALL_SERVICE_H_
 
-#include <iosfwd>
 #include <memory>
 #include <string>
 
 #include "base/functional/callback_forward.h"
-#include "build/build_config.h"
 #include "chrome/browser/apps/app_service/app_install/app_install_types.h"
 #include "ui/gfx/native_ui_types.h"
 

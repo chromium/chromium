@@ -7,7 +7,6 @@
 #include "chrome/browser/apps/almanac_api_client/almanac_api_util.h"
 #include "chrome/browser/apps/app_service/app_install/app_install.pb.h"
 #include "chrome/browser/web_applications/web_app_helpers.h"
-#include "testing/gtest/include/gtest/gtest.h"
 
 namespace apps {
 

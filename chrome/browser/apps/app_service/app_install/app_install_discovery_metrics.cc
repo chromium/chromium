@@ -6,11 +6,9 @@
 
 #include "chrome/browser/apps/app_service/metrics/app_discovery_metrics.h"
 #include "chrome/browser/apps/app_service/metrics/app_platform_metrics_utils.h"
-#include "chrome/browser/profiles/profile.h"
 #include "chromeos/components/mgs/managed_guest_session_utils.h"
 #include "components/metrics/structured/structured_events.h"
 #include "components/metrics/structured/structured_metrics_client.h"
-#include "components/services/app_service/public/cpp/app_types.h"
 #include "components/services/app_service/public/cpp/package_id.h"
 
 namespace apps {

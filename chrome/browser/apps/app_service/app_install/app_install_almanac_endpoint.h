@@ -6,12 +6,9 @@
 #define CHROME_BROWSER_APPS_APP_SERVICE_APP_INSTALL_APP_INSTALL_ALMANAC_ENDPOINT_H_
 
 #include "base/functional/callback_forward.h"
-#include "base/memory/scoped_refptr.h"
 #include "base/types/expected.h"
 #include "chrome/browser/apps/almanac_api_client/almanac_api_util.h"
 #include "url/gurl.h"
-
-class GURL;
 
 namespace apps {
 

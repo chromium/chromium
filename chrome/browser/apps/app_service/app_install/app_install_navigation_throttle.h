@@ -5,7 +5,6 @@
 #ifndef CHROME_BROWSER_APPS_APP_SERVICE_APP_INSTALL_APP_INSTALL_NAVIGATION_THROTTLE_H_
 #define CHROME_BROWSER_APPS_APP_SERVICE_APP_INSTALL_APP_INSTALL_NAVIGATION_THROTTLE_H_
 
-#include <memory>
 #include <optional>
 #include <string_view>
 
@@ -17,8 +16,6 @@
 static_assert(BUILDFLAG(IS_CHROMEOS));
 
 namespace apps {
-
-class PackageId;
 
 // Matches URIs of the form almanac://install-app?package_id=<package id> and
 // triggers an installation using app metadata from Almanac.

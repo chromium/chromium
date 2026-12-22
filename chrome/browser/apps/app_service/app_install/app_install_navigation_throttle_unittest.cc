@@ -7,8 +7,6 @@
 #include <optional>
 
 #include "base/strings/to_string.h"
-#include "components/services/app_service/public/cpp/app_types.h"
-#include "components/services/app_service/public/cpp/package_id.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
 namespace apps {
