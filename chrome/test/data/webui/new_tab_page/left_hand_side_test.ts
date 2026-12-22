@@ -2827,8 +2827,8 @@ suite('NewTabPageLeftHandSideTest', () => {
   });
 
   test(
-      'expands from brandmark BRANDMARK_HOVER button without flashing Doodle ' +
-          'Super G',
+      'expands from brandmark BRANDMARK_HOVER button and restores focus on ' +
+          'close',
       async () => {
         const lazyLoadResolver = new PromiseResolver<void>();
         windowProxy.setResultFor('ensureLazyLoaded', lazyLoadResolver.promise);
@@ -2879,15 +2879,21 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertEquals(1, railButtons.length);
         assertEquals('New thread', railButtons[0]!.getAttribute('title'));
 
-        // Hovering hides Doodle Super G; clicking expands immediately into the
-        // ghost loader without navigating or flashing Doodle Super G while lazy
-        // loading is pending.
+        // Hovering hides Doodle Super G; clicking with a mouse expands
+        // immediately into the ghost loader without navigating or flashing
+        // Doodle Super G while lazy loading is pending.
         hoverButton.dispatchEvent(
             new PointerEvent('pointerenter', {pointerType: 'mouse'}));
         await microtasksFinished();
         assertEquals('0', getComputedStyle(brandmark.$.logoButton).opacity);
 
-        hoverButton.click();
+        hoverButton.dispatchEvent(new PointerEvent('click', {
+          bubbles: true,
+          composed: true,
+          detail: 1,
+          sourceCapabilities:
+              new InputDeviceCapabilities({firesTouchEvents: false}),
+        }));
         await microtasksFinished();
         assertTrue(brandmark.expanded);
         assertTrue(hoverButton.inert);
@@ -2900,8 +2906,9 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertTrue(!!getExpandedIframe());
         assertTrue(brandmark.$.wordmark.hasAttribute('data-is-doodle'));
 
-        // Closing restores Doodle Super G and suppresses pointer hover until
-        // pointermove.
+        // Closing after a mouse open restores focus to #hoverButton with
+        // focusVisible=false (Super G stays visible, #hoverButton hidden) and
+        // suppresses pointer hover until pointermove.
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
         await microtasksFinished();
         postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
@@ -2909,11 +2916,29 @@ suite('NewTabPageLeftHandSideTest', () => {
         assertFalse(brandmark.expanded);
         assertFalse(hoverButton.inert);
         assertEquals('1', getComputedStyle(brandmark.$.logoButton).opacity);
+        assertEquals(brandmark, leftHandSide.shadowRoot.activeElement);
+        assertEquals(hoverButton, brandmark.shadowRoot.activeElement);
+        assertFalse(hoverButton.matches(':focus-visible'));
         assertEquals('0', getComputedStyle(hoverButton).opacity);
         assertEquals('none', getComputedStyle(hoverButton).pointerEvents);
 
         window.dispatchEvent(new PointerEvent('pointermove'));
         await microtasksFinished();
         assertEquals('auto', getComputedStyle(hoverButton).pointerEvents);
+
+        // Closing after a keyboard open (sourceCapabilities === null) restores
+        // focus to #hoverButton with focusVisible=true so the keyboard focus
+        // indicator remains visible.
+        hoverButton.click();
+        await microtasksFinished();
+        assertTrue(brandmark.expanded);
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        await microtasksFinished();
+        assertFalse(brandmark.expanded);
+        assertEquals(brandmark, leftHandSide.shadowRoot.activeElement);
+        assertEquals(hoverButton, brandmark.shadowRoot.activeElement);
+        assertTrue(hoverButton.matches(':focus-visible'));
+        assertEquals('1', getComputedStyle(hoverButton).opacity);
+        assertEquals('0', getComputedStyle(brandmark.$.logoButton).opacity);
       });
 });
