@@ -11,7 +11,6 @@
 #include <set>
 #include <string>
 #include <string_view>
-#include <vector>
 
 #include "base/memory/raw_ptr.h"
 #include "base/no_destructor.h"
@@ -25,8 +24,6 @@ static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
 
 using extensions::api::debugger::Debuggee;
 using extensions::api::debugger::DebuggerSession;
-
-struct MessageSubstitution;
 
 // Base debugger function.
 
@@ -47,10 +44,6 @@ class ExtensionDevToolsInfoBarController {
  public:
   static ExtensionDevToolsInfoBarController* GetInstance();
 
-  // Returns the message substitution containing the active extension's name for
-  // the Extension DevTools infobar message template.
-  static std::vector<MessageSubstitution> GetMessageSubstitutions();
-
   // Called when the user clicks Cancel or dismisses the infobar. Detaches all
   // active client hosts to terminate active debugging sessions.
   static void OnInfoBarAction();
@@ -68,7 +61,6 @@ class ExtensionDevToolsInfoBarController {
 
   std::set<raw_ptr<ExtensionDevToolsClientHost, DanglingUntriaged>>
       active_hosts_;
-  std::u16string last_extension_name_;
   base::OneShotTimer autoclose_timer_;
 };
 #endif  // !BUILDFLAG(IS_ANDROID)

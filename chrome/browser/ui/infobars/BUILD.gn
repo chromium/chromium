@@ -39,6 +39,7 @@ source_set("infobars") {
     "//extensions/buildflags",
     "//google_apis",
     "//ui/base",
+    "//ui/gfx",
     "//ui/strings:ui_strings",
   ]
 

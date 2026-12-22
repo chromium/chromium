@@ -50,6 +50,7 @@
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "ui/base/ui_base_features.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/strings/grit/ui_strings.h"
 #include "url/gurl.h"
 
@@ -310,13 +311,12 @@ void RegisterInfoBars() {
     auto spec =
         InfoBarSpec::Builder(
             InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE)
-            .SetMessageTextTemplate(
-                l10n_util::GetStringUTF16(IDS_DEV_TOOLS_INFOBAR_LABEL))
-            .SetSubstitutionsCallback(base::BindRepeating(
-                [](content::WebContents*) {
-                  return extensions::ExtensionDevToolsInfoBarController::
-                      GetMessageSubstitutions();
-                }))
+            // Callers pass the active extension's formatted message via
+            // InfoBarShowParams::message_text. Use a plain-text label with
+            // ELIDE_HEAD so a long extension name cannot obscure the trailing
+            // "... started debugging this browser" warning
+            // (crbug.com/40090846).
+            .SetMessageElideBehavior(gfx::ELIDE_HEAD)
             .SetScope(InfoBarScope::kGlobal)
             .SetExpireOnNavigation(false)
             .AddCancelButton(

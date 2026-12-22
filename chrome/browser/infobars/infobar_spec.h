@@ -18,6 +18,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/base/ui_base_types.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "url/gurl.h"
 
@@ -100,6 +101,9 @@ class InfoBarSpec {
   const std::u16string& message_text_template() const {
     return message_text_template_;
   }
+  gfx::ElideBehavior message_elide_behavior() const {
+    return message_elide_behavior_;
+  }
   const SubstitutionsCallback& substitutions_callback() const {
     return substitutions_callback_;
   }
@@ -163,6 +167,7 @@ class InfoBarSpec {
       infobars::InfoBarDelegate::INVALID;
   std::u16string message_text_;
   std::u16string message_text_template_;
+  gfx::ElideBehavior message_elide_behavior_ = gfx::ELIDE_TAIL;
   SubstitutionsCallback substitutions_callback_;
   InlineLinkCallback inline_link_callback_;
   CustomViewCallback custom_view_callback_;
@@ -268,6 +273,9 @@ class InfoBarSpec::Builder {
 
   Builder& SetMessageText(std::u16string message_text);
   Builder& SetMessageTextTemplate(std::u16string message_text_template);
+  // Sets the elide behavior for plain-text messages rendered with a standard
+  // label (ignored when a message template or custom view is used).
+  Builder& SetMessageElideBehavior(gfx::ElideBehavior message_elide_behavior);
   Builder& SetSubstitutionsCallback(SubstitutionsCallback callback);
   Builder& SetInlineLinkCallback(InlineLinkCallback callback);
   Builder& SetCustomViewCallback(CustomViewCallback callback);

@@ -129,6 +129,7 @@
 #include "chrome/grit/generated_resources.h"
 #include "components/infobars/core/confirm_infobar_delegate.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/gfx/text_constants.h"
 #endif
 
 #if BUILDFLAG(ENABLE_PDF)
@@ -873,7 +874,12 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest, InfoBar) {
   ASSERT_TRUE(api_test_utils::RunFunction(
       attach_function.get(),
       base::StringPrintf("[{\"tabId\": %d}, \"1.1\"]", tab_id), profile()));
-  EXPECT_EQ(1u, manager1->infobars().size());
+  ASSERT_EQ(1u, manager1->infobars().size());
+  auto* confirm_delegate =
+      manager1->infobars()[0]->delegate()->AsConfirmInfoBarDelegate();
+  ASSERT_NE(nullptr, confirm_delegate);
+  EXPECT_TRUE(confirm_delegate->GetMessageTextTemplate().empty());
+  EXPECT_EQ(gfx::ELIDE_HEAD, confirm_delegate->GetMessageElideBehavior());
   EXPECT_EQ(background_tab_infobars, manager2->infobars().size());
   EXPECT_EQ(1u, manager3->infobars().size());
 

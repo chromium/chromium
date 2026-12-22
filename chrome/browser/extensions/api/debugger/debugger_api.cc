@@ -1201,18 +1201,10 @@ ExtensionDevToolsInfoBarController::GetInstance() {
   return instance.get();
 }
 
-ExtensionDevToolsInfoBarController::ExtensionDevToolsInfoBarController()
-    : last_extension_name_(u"Extension") {}
+ExtensionDevToolsInfoBarController::ExtensionDevToolsInfoBarController() =
+    default;
 ExtensionDevToolsInfoBarController::~ExtensionDevToolsInfoBarController() =
     default;
-
-// static
-std::vector<MessageSubstitution>
-ExtensionDevToolsInfoBarController::GetMessageSubstitutions() {
-  return {MessageSubstitution(
-      GetExtensionNameForDevToolsWarning(GetInstance()->last_extension_name_),
-      /*is_link=*/false, /*accessible_name=*/std::nullopt)};
-}
 
 // static
 void ExtensionDevToolsInfoBarController::OnInfoBarAction() {
@@ -1232,14 +1224,18 @@ void ExtensionDevToolsInfoBarController::OnClientHostAttached(
     ExtensionDevToolsClientHost* host,
     const std::string& extension_name) {
   active_hosts_.insert(host);
-  last_extension_name_ = base::UTF8ToUTF16(extension_name);
   autoclose_timer_.Stop();
 
   auto* browser_infobar_manager =
       infobars::BrowserInfoBarManager::From(g_browser_process);
   if (browser_infobar_manager) {
+    infobars::InfoBarShowParams params;
+    params.message_text = l10n_util::GetStringFUTF16(
+        IDS_DEV_TOOLS_INFOBAR_LABEL,
+        GetExtensionNameForDevToolsWarning(base::UTF8ToUTF16(extension_name)));
     browser_infobar_manager->ShowGlobally(
-        infobars::InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE);
+        infobars::InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE,
+        std::move(params));
   }
 }
 

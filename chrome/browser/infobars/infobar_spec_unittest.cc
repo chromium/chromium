@@ -11,6 +11,7 @@
 #include "content/public/browser/web_contents.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
+#include "ui/gfx/text_constants.h"
 #include "url/gurl.h"
 
 #if !BUILDFLAG(IS_ANDROID)
@@ -36,6 +37,7 @@ TEST_F(InfoBarSpecTest, BuildDefaultSpec) {
   EXPECT_TRUE(spec.close_on_cancel());
   EXPECT_TRUE(spec.close_on_extra_button());
   EXPECT_TRUE(spec.message_text().empty());
+  EXPECT_EQ(spec.message_elide_behavior(), gfx::ELIDE_TAIL);
   EXPECT_TRUE(spec.link_text().empty());
   EXPECT_TRUE(spec.link_navigation_url().is_empty());
   EXPECT_TRUE(spec.ok_button_label().empty());
@@ -74,6 +76,7 @@ TEST_F(InfoBarSpecTest, BuildCustomSpec) {
   InfoBarSpec spec =
       InfoBarSpec::Builder(InfoBarDelegate::TEST_INFOBAR)
           .SetMessageText(message)
+          .SetMessageElideBehavior(gfx::ELIDE_HEAD)
           .SetLinkText(link)
           .SetLinkNavigationUrl(url)
           .SetScope(InfoBarScope::kGlobal)
@@ -88,6 +91,7 @@ TEST_F(InfoBarSpecTest, BuildCustomSpec) {
 
   EXPECT_EQ(spec.identifier(), InfoBarDelegate::TEST_INFOBAR);
   EXPECT_EQ(spec.message_text(), message);
+  EXPECT_EQ(spec.message_elide_behavior(), gfx::ELIDE_HEAD);
   EXPECT_EQ(spec.link_text(), link);
   EXPECT_EQ(spec.link_navigation_url(), url);
   EXPECT_EQ(spec.scope(), InfoBarScope::kGlobal);

@@ -31,6 +31,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom.h"
 #include "ui/base/ui_base_types.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/view.h"
 #include "url/gurl.h"
@@ -108,6 +109,10 @@ RegistryInfoBarDelegate::GetMessageSubstitutions() const {
                          : std::vector<MessageSubstitution>();
   }
   return *substitutions_;
+}
+
+gfx::ElideBehavior RegistryInfoBarDelegate::GetMessageElideBehavior() const {
+  return spec().message_elide_behavior();
 }
 
 std::u16string RegistryInfoBarDelegate::GetLinkText() const {

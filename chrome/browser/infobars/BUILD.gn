@@ -41,6 +41,7 @@ source_set("infobars") {
     "//components/infobars/content",
     "//components/infobars/core",
     "//components/tabs:public",
+    "//ui/gfx",
   ]
 
   deps = [
@@ -102,6 +103,7 @@ source_set("unit_tests") {
     "//content/public/browser",
     "//testing/gtest",
     "//ui/base",
+    "//ui/gfx",
     "//url",
   ]
 
@@ -133,7 +135,6 @@ source_set("unit_tests") {
       "//content/test:test_support",
       "//testing/gmock",
       "//ui/base/unowned_user_data",
-      "//ui/gfx",
     ]
   }
 

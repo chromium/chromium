@@ -58,6 +58,7 @@
 #include "ui/base/ui_base_types.h"
 #include "ui/base/unowned_user_data/user_data_factory.h"
 #include "ui/gfx/switches.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/view.h"
@@ -554,6 +555,7 @@ TEST_F(BrowserInfoBarManagerUnitTest, DelegatePropertiesAndButtonGetters) {
   manager()->Register(
       InfoBarSpec::Builder(id_custom)
           .SetMessageTextTemplate(u"Hello $1")
+          .SetMessageElideBehavior(gfx::ELIDE_HEAD)
           .SetLinkText(u"Spec link")
           .SetLinkAccessibleText(u"Accessible link")
           .SetLinkNavigationUrl(GURL("https://example.com/help"))
@@ -611,6 +613,7 @@ TEST_F(BrowserInfoBarManagerUnitTest, DelegatePropertiesAndButtonGetters) {
   EXPECT_FALSE(delegate->EqualsDelegate(delegate));
   EXPECT_EQ(u"Hello World", delegate->GetMessageText());
   EXPECT_EQ(u"Hello $1", delegate->GetMessageTextTemplate());
+  EXPECT_EQ(gfx::ELIDE_HEAD, delegate->GetMessageElideBehavior());
   EXPECT_EQ(1u, delegate->GetMessageSubstitutions().size());
   EXPECT_EQ(u"Spec link", delegate->GetLinkText());
   EXPECT_EQ(std::optional<std::u16string>(u"Accessible link"),
@@ -716,6 +719,7 @@ TEST_F(BrowserInfoBarManagerUnitTest, DelegatePropertiesAndButtonGetters) {
   ASSERT_NE(nullptr, defaults_delegate);
   EXPECT_EQ(ConfirmInfoBarDelegate::BUTTON_NONE,
             defaults_delegate->GetButtons());
+  EXPECT_EQ(gfx::ELIDE_TAIL, defaults_delegate->GetMessageElideBehavior());
   EXPECT_TRUE(defaults_delegate->GetMessageSubstitutions().empty());
   EXPECT_TRUE(defaults_delegate->GetVectorIcon().is_empty());
   EXPECT_FALSE(

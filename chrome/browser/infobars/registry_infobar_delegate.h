@@ -25,6 +25,7 @@
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/window_open_disposition.mojom-forward.h"
 #include "ui/base/ui_base_types.h"
+#include "ui/gfx/text_constants.h"
 #include "url/gurl.h"
 
 namespace content {
@@ -71,6 +72,7 @@ class RegistryInfoBarDelegate final : public ConfirmInfoBarDelegate,
   std::u16string GetMessageTextTemplate() const override;
   base::span<const MessageSubstitution> GetMessageSubstitutions()
       const override;
+  gfx::ElideBehavior GetMessageElideBehavior() const override;
   std::u16string GetLinkText() const override;
   std::optional<std::u16string> GetLinkAccessibleText() const override;
   GURL GetLinkURL() const override;

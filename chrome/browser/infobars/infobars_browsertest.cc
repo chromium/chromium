@@ -288,8 +288,12 @@ void InfoBarUiTest::ShowUi(const std::string& name) {
                   EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE)) {
         if (auto* browser_infobar_manager =
                 infobars::BrowserInfoBarManager::From(g_browser_process)) {
+          infobars::InfoBarShowParams params;
+          params.message_text = l10n_util::GetStringFUTF16(
+              IDS_DEV_TOOLS_INFOBAR_LABEL, u"Extension");
           browser_infobar_manager->ShowGlobally(
-              infobars::InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE);
+              infobars::InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE,
+              std::move(params));
         }
       } else {
         extension_dev_tools_subscription_ =

@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "components/infobars/core/infobar_delegate.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/gfx/vector_icon_types.h"
 #include "url/gurl.h"
 
@@ -29,6 +30,12 @@ InfoBarSpec::Builder& InfoBarSpec::Builder::SetMessageText(
 InfoBarSpec::Builder& InfoBarSpec::Builder::SetMessageTextTemplate(
     std::u16string message_text_template) {
   spec_.message_text_template_ = std::move(message_text_template);
+  return *this;
+}
+
+InfoBarSpec::Builder& InfoBarSpec::Builder::SetMessageElideBehavior(
+    gfx::ElideBehavior message_elide_behavior) {
+  spec_.message_elide_behavior_ = message_elide_behavior;
   return *this;
 }
 

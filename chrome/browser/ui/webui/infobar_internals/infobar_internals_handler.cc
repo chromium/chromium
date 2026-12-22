@@ -77,6 +77,7 @@
 #endif
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
+#include "chrome/browser/extensions/api/debugger/debugger_api.h"
 #include "chrome/browser/extensions/api/debugger/extension_dev_tools_infobar_delegate.h"
 #include "chrome/browser/extensions/api/identity/web_auth_flow_info_bar_delegate.h"
 #include "chrome/browser/extensions/api/messaging/incognito_connectability.h"
@@ -634,16 +635,6 @@ bool InfoBarInternalsHandler::PerformInfoBarActionInternal(
 #endif
     case InfoBarType::kExtensionDevTools: {
 #if BUILDFLAG(ENABLE_EXTENSIONS)
-      if (infobars::IsInfoBarMigrated(
-              infobars::InfoBarDelegate::
-                  EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE)) {
-        if (!browser_infobar_manager) {
-          return false;
-        }
-        return browser_infobar_manager->ShowGlobally(
-            infobars::InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE);
-      }
-
       if (!profile) {
         return false;
       }
@@ -660,6 +651,22 @@ bool InfoBarInternalsHandler::PerformInfoBarActionInternal(
         const extensions::Extension* extension = extensions.begin()->get();
         extension_id = extension->id();
         extension_name = extension->name();
+      }
+
+      if (infobars::IsInfoBarMigrated(
+              infobars::InfoBarDelegate::
+                  EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE)) {
+        if (!browser_infobar_manager) {
+          return false;
+        }
+        infobars::InfoBarShowParams params;
+        params.message_text = l10n_util::GetStringFUTF16(
+            IDS_DEV_TOOLS_INFOBAR_LABEL,
+            extensions::GetExtensionNameForDevToolsWarning(
+                base::UTF8ToUTF16(extension_name)));
+        return browser_infobar_manager->ShowGlobally(
+            infobars::InfoBarDelegate::EXTENSION_DEV_TOOLS_INFOBAR_DELEGATE,
+            std::move(params));
       }
 
       subscriptions_.push_back(
