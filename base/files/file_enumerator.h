@@ -106,7 +106,7 @@ class BASE_EXPORT FileEnumerator {
 #if BUILDFLAG(IS_WIN)
     CHROME_WIN32_FIND_DATA find_data_ = {};
 #elif BUILDFLAG(IS_POSIX) || BUILDFLAG(IS_FUCHSIA)
-    stat_wrapper_t stat_;
+    stat_wrapper_t stat_ = {};
     FilePath filename_;
 #endif
   };

@@ -8,9 +8,7 @@
 #include <errno.h>
 #include <fnmatch.h>
 #include <stdint.h>
-#include <string.h>
 
-#include "base/compiler_specific.h"
 #include "base/logging.h"
 #include "base/threading/scoped_blocking_call.h"
 #include "build/build_config.h"
@@ -31,7 +29,7 @@ bool GetStat(const FilePath& path, bool show_links, stat_wrapper_t* st) {
     // symlinks.
     DPLOG_IF(ERROR, errno != ENOENT || show_links)
         << "Cannot stat '" << path << "'";
-    UNSAFE_TODO(memset(st, 0, sizeof(*st)));
+    *st = {};
     return false;
   }
 
@@ -58,9 +56,7 @@ bool ShouldTrackVisitedDirectories(int file_type) {
 
 // FileEnumerator::FileInfo ----------------------------------------------------
 
-FileEnumerator::FileInfo::FileInfo() {
-  UNSAFE_TODO(memset(&stat_, 0, sizeof(stat_)));
-}
+FileEnumerator::FileInfo::FileInfo() = default;
 
 #if BUILDFLAG(IS_ANDROID)
 FileEnumerator::FileInfo::FileInfo(FilePath content_uri,
@@ -69,7 +65,6 @@ FileEnumerator::FileInfo::FileInfo(FilePath content_uri,
                                    off_t size,
                                    Time time)
     : content_uri_(std::move(content_uri)), filename_(std::move(filename)) {
-  UNSAFE_TODO(memset(&stat_, 0, sizeof(stat_)));
   stat_.st_mode = is_directory ? S_IFDIR : S_IFREG;
   stat_.st_size = size;
   stat_.st_mtime = time.ToTimeT();
