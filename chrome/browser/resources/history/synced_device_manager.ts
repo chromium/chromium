@@ -8,9 +8,9 @@ import 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
 import './synced_device_card.js';
 import '/strings.m.js';
 
-import {browserProxyFactory} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
+import {browserProxyFactory as foreignSessionBrowserProxyFactory} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
 import type {ForeignSession, ForeignSessionTab, ForeignSessionWindow} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
-import {AccessPoint, HistorySignInState, SyncState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {AccessPoint, browserProxyFactory, HistorySignInState, SyncState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import type {HistoryIdentityState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 // clang-format off
 // <if expr="not is_chromeos">
@@ -137,24 +137,24 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
         SYNCED_TABS_HISTOGRAM_NAME, SyncedTabsHistogram.INITIALIZED,
         SyncedTabsHistogram.LIMIT);
 
-    BrowserProxyImpl.getInstance().handler.getInitialIdentityState().then(
+    browserProxyFactory.getInstance().handler.getInitialIdentityState().then(
         ({identityState}) => {
           this.historyIdentityState_ = identityState;
         });
 
     this.onIdentityStateChangedListenerId_ =
-        BrowserProxyImpl.getInstance()
+        browserProxyFactory.getInstance()
             .callbackRouter.onIdentityStateChanged.addListener(
                 (identityState: HistoryIdentityState) =>
                     this.historyIdentityState_ = identityState);
 
     // <if expr="not is_chromeos">
     this.onAccountInfoDataReceivedListenerId_ =
-        BrowserProxyImpl.getInstance()
+        browserProxyFactory.getInstance()
             .callbackRouter.sendAccountInfo.addListener(
                 this.handleAccountInfoChanged_.bind(this));
 
-    BrowserProxyImpl.getInstance().handler.requestAccountInfo().then(
+    browserProxyFactory.getInstance().handler.requestAccountInfo().then(
         ({accountInfo}) => this.handleAccountInfoChanged_(accountInfo));
     // </if>
   }
@@ -164,14 +164,14 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
     this.focusGrid_!.destroy();
 
     if (this.onIdentityStateChangedListenerId_ !== null) {
-      BrowserProxyImpl.getInstance().callbackRouter.removeListener(
+      browserProxyFactory.getInstance().callbackRouter.removeListener(
           this.onIdentityStateChangedListenerId_);
       this.onIdentityStateChangedListenerId_ = null;
     }
 
     // <if expr="not is_chromeos">
     if (this.onAccountInfoDataReceivedListenerId_ !== null) {
-      BrowserProxyImpl.getInstance().callbackRouter.removeListener(
+      browserProxyFactory.getInstance().callbackRouter.removeListener(
           this.onAccountInfoDataReceivedListenerId_);
       this.onAccountInfoDataReceivedListenerId_ = null;
     }
@@ -265,7 +265,7 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
 
   // <if expr="not is_chromeos">
   protected onTurnOnHistorySyncClick_() {
-    BrowserProxyImpl.getInstance().handler.turnOnHistorySync(
+    browserProxyFactory.getInstance().handler.turnOnHistorySync(
         AccessPoint.kRecentTabs);
   }
 
@@ -289,8 +289,8 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
         SYNCED_TABS_HISTOGRAM_NAME, SyncedTabsHistogram.OPEN_ALL,
         SyncedTabsHistogram.LIMIT);
     assert(this.actionMenuModel_);
-    browserProxyFactory.getInstance().handler.openForeignSessionAllTabs(
-        this.actionMenuModel_);
+    foreignSessionBrowserProxyFactory.getInstance()
+        .handler.openForeignSessionAllTabs(this.actionMenuModel_);
     this.actionMenuModel_ = null;
     menu.close();
   }
@@ -328,8 +328,8 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
         SYNCED_TABS_HISTOGRAM_NAME, SyncedTabsHistogram.HIDE_FOR_NOW,
         SyncedTabsHistogram.LIMIT);
     assert(this.actionMenuModel_);
-    browserProxyFactory.getInstance().handler.deleteForeignSession(
-        this.actionMenuModel_);
+    foreignSessionBrowserProxyFactory.getInstance()
+        .handler.deleteForeignSession(this.actionMenuModel_);
     this.actionMenuModel_ = null;
     menu.close();
   }
@@ -339,7 +339,7 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
     assert(menu);
     this.actionMenuModel_ = null;
     menu.close();
-    BrowserProxyImpl.getInstance().handler.navigateToUrl(
+    browserProxyFactory.getInstance().handler.navigateToUrl(
         loadTimeData.getString('deviceTabVisibilitySettingsUrl'), true,
         eventToClickModifiers(e));
   }
@@ -482,7 +482,7 @@ export class HistorySyncedDeviceManagerElement extends CrLitElement {
       return;
     }
 
-    BrowserProxyImpl.getInstance().handler.recordSigninPendingOffered(
+    browserProxyFactory.getInstance().handler.recordSigninPendingOffered(
         AccessPoint.kRecentTabs);
     this.signinPausedImpressionRecorded_ = true;
   }

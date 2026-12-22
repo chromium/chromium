@@ -3,8 +3,8 @@
 // found in the LICENSE file.
 
 import type {BrowserProxy, HistoryIdentityState} from 'chrome://history/history.js';
-import {HistoryPageCallbackRouter, HistoryPageHandlerRemote, HistorySignInState, OpenConversationResult, SyncState} from 'chrome://history/history.js';
-import type {PageRemote, TimePeriodOption} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, HistoryPageHandlerRemote, HistorySignInState, OpenConversationResult, SyncState} from 'chrome://history/history.js';
+import type {PageRemote} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import {assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {TestBrowserProxy as BaseTestBrowserProxy} from 'chrome://webui-test/test_browser_proxy.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
@@ -14,7 +14,6 @@ import {createHistoryInfo} from './test_util.js';
 export class TestHistoryBrowserProxy extends BaseTestBrowserProxy implements
     BrowserProxy {
   handler: TestMock<HistoryPageHandlerRemote>&HistoryPageHandlerRemote;
-  callbackRouter: HistoryPageCallbackRouter;
   pageRemote: PageRemote;
   histogramMap: {[key: string]: {[key: string]: number}} = {};
   actionMap: {[key: string]: number} = {};
@@ -29,8 +28,9 @@ export class TestHistoryBrowserProxy extends BaseTestBrowserProxy implements
     ]);
 
     this.handler = TestMock.fromClass(HistoryPageHandlerRemote);
-    this.callbackRouter = new HistoryPageCallbackRouter();
-    this.pageRemote = this.callbackRouter.$.bindNewPipeAndPassRemote();
+    const {instance, remote} = browserProxyFactory.createForTest(this.handler);
+    browserProxyFactory.setInstance(instance);
+    this.pageRemote = remote;
 
     this.setInitialIdentityState({
       signIn: HistorySignInState.kSignedOut,
@@ -122,9 +122,5 @@ export class TestHistoryBrowserProxy extends BaseTestBrowserProxy implements
 
   recordLongTime(histogram: string, value: number) {
     this.methodCalled('recordLongTime', histogram, value);
-  }
-
-  getTimePeriodOptions(): Promise<{options: TimePeriodOption[]}> {
-    return this.handler.getTimePeriodOptions();
   }
 }

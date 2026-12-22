@@ -18,7 +18,6 @@
 #include "base/gtest_prod_util.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
-#include "base/memory/weak_ptr.h"
 #include "base/time/clock.h"
 #include "base/time/time.h"
 #include "base/timer/elapsed_timer.h"
@@ -47,6 +46,7 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
  public:
   BrowsingHistoryHandler(
       mojo::PendingReceiver<history::mojom::PageHandler> pending_page_handler,
+      mojo::PendingRemote<history::mojom::Page> pending_page,
       Profile* profile,
       content::WebContents* web_contents);
 
@@ -54,8 +54,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
   BrowsingHistoryHandler& operator=(const BrowsingHistoryHandler&) = delete;
 
   ~BrowsingHistoryHandler() override;
-
-  void SetPage(mojo::PendingRemote<history::mojom::Page> pending_page) override;
 
   void QueryHistory(const std::string& query,
                     int max_count,
@@ -199,8 +197,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
 
   std::unique_ptr<HistoryIdentityStateWatcher> history_identity_state_watcher_;
 
-  std::vector<base::OnceClosure> deferred_callbacks_;
-
   QueryHistoryCallback query_history_callback_;
 
   base::OnceClosure query_history_continuation_;
@@ -218,8 +214,6 @@ class BrowsingHistoryHandler : public history::mojom::PageHandler,
   std::string query_hostname_suffix_;
 
   std::queue<RemoveVisitsCallback> remove_visits_callbacks_;
-
-  base::WeakPtrFactory<BrowsingHistoryHandler> weak_factory_{this};
 };
 
 #endif  // CHROME_BROWSER_UI_WEBUI_HISTORY_BROWSING_HISTORY_HANDLER_H_

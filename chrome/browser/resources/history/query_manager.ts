@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 import type {QueryResult, QueryState, TimePeriodOption} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import {EventTracker} from 'chrome://resources/js/event_tracker.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 import type {Time} from 'chrome://resources/mojo/mojo/public/mojom/base/time.mojom-webui.js';
@@ -106,10 +106,10 @@ export class HistoryQueryManagerElement extends CrLitElement {
     const beginTime: Time|null = timePeriodOption?.beginTime ?? null;
     const endTime: Time|null = timePeriodOption?.endTime ?? null;
 
-    const browserProxy = BrowserProxyImpl.getInstance();
+    const handler = browserProxyFactory.getInstance().handler;
     const promise = incremental ?
-        browserProxy.handler.queryHistoryContinuation() :
-        browserProxy.handler.queryHistory(
+        handler.queryHistoryContinuation() :
+        handler.queryHistory(
             this.queryState.searchTerm, RESULTS_PER_PAGE, beginTime, endTime,
             this.queryState.includeUserVisits,
             this.queryState.includeActorVisits, this.queryState.clientIds,

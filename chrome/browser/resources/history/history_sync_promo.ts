@@ -6,11 +6,10 @@ import 'chrome://resources/cr_elements/icons.html.js';
 import 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import 'chrome://resources/cr_elements/cr_button/cr_button.js';
 
-import {AccessPoint, HistorySignInState, SyncState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {AccessPoint, browserProxyFactory, HistorySignInState, SyncState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import type {AccountInfo, HistoryIdentityState, PageCallbackRouter} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import {CrLitElement} from 'chrome://resources/lit/v3_0/lit.rollup.js';
 
-import {BrowserProxyImpl} from './browser_proxy.js';
 import {getCss} from './history_sync_promo.css.js';
 import {getHtml} from './history_sync_promo.html.js';
 
@@ -49,13 +48,13 @@ export class HistorySyncPromoElement extends CrLitElement {
 
   constructor() {
     super();
-    this.callbackRouter_ = BrowserProxyImpl.getInstance().callbackRouter;
+    this.callbackRouter_ = browserProxyFactory.getInstance().callbackRouter;
   }
 
   override connectedCallback() {
     super.connectedCallback();
 
-    BrowserProxyImpl.getInstance().handler.getInitialIdentityState().then(
+    browserProxyFactory.getInstance().handler.getInitialIdentityState().then(
         ({identityState}) => {
           this.updateHistoryIdentityState_(identityState);
         });
@@ -69,10 +68,10 @@ export class HistorySyncPromoElement extends CrLitElement {
     this.onAccountInfoDataReceivedListenerId_ =
         this.callbackRouter_.sendAccountInfo.addListener(
             this.handleAccountInfoChanged_.bind(this));
-    BrowserProxyImpl.getInstance().handler.requestAccountInfo().then(
+    browserProxyFactory.getInstance().handler.requestAccountInfo().then(
         ({accountInfo}) => this.handleAccountInfoChanged_(accountInfo));
 
-    BrowserProxyImpl.getInstance()
+    browserProxyFactory.getInstance()
         .handler.incrementHistoryPageHistorySyncPromoShownCount();
   }
 
@@ -111,14 +110,14 @@ export class HistorySyncPromoElement extends CrLitElement {
       return;
     }
 
-    BrowserProxyImpl.getInstance().handler.recordSigninPendingOffered(
+    browserProxyFactory.getInstance().handler.recordSigninPendingOffered(
         AccessPoint.kHistoryPage);
     this.signinPausedImpressionRecorded_ = true;
   }
 
   protected onCloseClick_() {
     this.shown_ = false;
-    BrowserProxyImpl.getInstance()
+    browserProxyFactory.getInstance()
         .handler.recordHistoryPageHistorySyncPromoDismissed();
   }
 
@@ -131,7 +130,7 @@ export class HistorySyncPromoElement extends CrLitElement {
   }
 
   protected onTurnOnHistorySyncClick_() {
-    BrowserProxyImpl.getInstance().handler.turnOnHistorySync(
+    browserProxyFactory.getInstance().handler.turnOnHistorySync(
         AccessPoint.kHistoryPage);
   }
 }

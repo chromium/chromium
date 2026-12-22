@@ -32,7 +32,7 @@ import {HistoryResultType} from 'chrome://resources/cr_components/history/consta
 import type {ForeignSession, ForeignSessionPageCallbackRouter} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
 import {browserProxyFactory as foreignSessionBrowserProxyFactory} from 'chrome://resources/cr_components/history/foreign_sessions.mojom-webui.js';
 import type {Device, HistoryIdentityState, PageCallbackRouter, QueryResult, QueryState, TimePeriodOption} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {HistorySignInState, SyncState, TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, HistorySignInState, SyncState, TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import type {CrDrawerElement} from 'chrome://resources/cr_elements/cr_drawer/cr_drawer.js';
 import type {CrLazyRenderLitElement} from 'chrome://resources/cr_elements/cr_lazy_render/cr_lazy_render_lit.js';
@@ -94,7 +94,7 @@ function onDocumentClick(evt: Event) {
 
   if ((anchor.protocol === 'file:' || anchor.protocol === 'about:') &&
       (e.button === 0 || e.button === 1)) {
-    BrowserProxyImpl.getInstance().handler.navigateToUrl(
+    browserProxyFactory.getInstance().handler.navigateToUrl(
         anchor.href, anchor.target === '_blank', eventToClickModifiers(e));
     e.preventDefault();
   }
@@ -267,7 +267,7 @@ export class HistoryAppElement extends HistoryAppElementBase {
 
   constructor() {
     super();
-    this.callbackRouter_ = BrowserProxyImpl.getInstance().callbackRouter;
+    this.callbackRouter_ = browserProxyFactory.getInstance().callbackRouter;
     this.foreignSessionCallbackRouter_ =
         foreignSessionBrowserProxyFactory.getInstance().callbackRouter;
   }
@@ -310,15 +310,17 @@ export class HistoryAppElement extends HistoryAppElementBase {
     foreignSessionBrowserProxyFactory.getInstance()
         .handler.getForeignSessions()
         .then(({sessions}) => this.setForeignSessions_(sessions));
-    BrowserProxyImpl.getInstance().handler.getInitialIdentityState().then(
+    browserProxyFactory.getInstance().handler.getInitialIdentityState().then(
         ({identityState}) => this.onIdentityStateChanged_(identityState));
-    BrowserProxyImpl.getInstance().handler.getSyncedDevicesForFiltering().then(
-        ({devices}) => {
+    browserProxyFactory.getInstance()
+        .handler.getSyncedDevicesForFiltering()
+        .then(({devices}) => {
           this.devices_ = devices;
         });
-    BrowserProxyImpl.getInstance().getTimePeriodOptions().then(({options}) => {
-      this.timePeriodOptions_ = options;
-    });
+    browserProxyFactory.getInstance().handler.getTimePeriodOptions().then(
+        ({options}) => {
+          this.timePeriodOptions_ = options;
+        });
 
     const mediaQuery = window.matchMedia('(max-width: 1023px)');
     this.hasDrawer_ = mediaQuery.matches;
@@ -331,7 +333,7 @@ export class HistoryAppElement extends HistoryAppElementBase {
             (hasOtherForms: boolean) =>
                 this.onHasOtherFormsChanged_(hasOtherForms));
     // <if expr="not is_chromeos">
-    BrowserProxyImpl.getInstance()
+    browserProxyFactory.getInstance()
         .handler.shouldShowHistoryPageHistorySyncPromo()
         .then(({shouldShow}) => {
           this.handleShouldShowHistoryPageHistorySyncPromoChanged_(shouldShow);
@@ -414,7 +416,7 @@ export class HistoryAppElement extends HistoryAppElementBase {
     const changedPrivateProperties =
         changedProperties as Map<PropertyKey, unknown>;
     if (changedPrivateProperties.has('selectedTab_')) {
-      BrowserProxyImpl.getInstance().handler.setLastSelectedTab(
+      browserProxyFactory.getInstance().handler.setLastSelectedTab(
           this.selectedTab_);
     }
 

@@ -11,7 +11,7 @@ import 'chrome://resources/cr_elements/cr_toast/cr_toast.js';
 import './history_item.js';
 
 import type {HistoryEntry, HistoryQuery, PageCallbackRouter, QueryState} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
-import {OpenConversationResult, OpenConversationSource, TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, OpenConversationResult, OpenConversationSource, TimePeriodOptionId} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import {getInstance as getAnnouncerInstance} from 'chrome://resources/cr_elements/cr_a11y_announcer/cr_a11y_announcer.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
@@ -189,7 +189,7 @@ export class HistoryListElement extends HistoryListElementBase {
 
   constructor() {
     super();
-    this.callbackRouter_ = BrowserProxyImpl.getInstance().callbackRouter;
+    this.callbackRouter_ = browserProxyFactory.getInstance().callbackRouter;
   }
 
   override connectedCallback() {
@@ -561,7 +561,7 @@ export class HistoryListElement extends HistoryListElementBase {
     });
 
     this.pendingDelete = true;
-    return BrowserProxyImpl.getInstance().handler.removeVisits(removalList);
+    return browserProxyFactory.getInstance().handler.removeVisits(removalList);
   }
 
   private recordContextMenuActionsHistogram_(action: VisitContextMenuAction) {
@@ -596,7 +596,7 @@ export class HistoryListElement extends HistoryListElementBase {
     this.recordContextMenuActionsHistogram_(
         VisitContextMenuAction.REMOVE_BOOKMARK_CLICKED);
 
-    BrowserProxyImpl.getInstance().handler.removeBookmark(
+    browserProxyFactory.getInstance().handler.removeBookmark(
         this.actionMenuModel_!.item.url);
     this.fire('remove-bookmark-stars', this.actionMenuModel_!.item.url);
     this.closeMenu_();
@@ -634,7 +634,7 @@ export class HistoryListElement extends HistoryListElementBase {
   private async onOpenCriticalActionChat_(e: OpenCriticalActionChatEvent) {
     let result: OpenConversationResult;
     try {
-      ({result} = await BrowserProxyImpl.getInstance()
+      ({result} = await browserProxyFactory.getInstance()
                       .handler.openCriticalActionConversation(
                           e.detail.actionId,
                           OpenConversationSource.kCriticalActionRow));
@@ -657,7 +657,7 @@ export class HistoryListElement extends HistoryListElementBase {
     this.closeMenu_();
 
     if (actionId) {
-      const {result} = await BrowserProxyImpl.getInstance()
+      const {result} = await browserProxyFactory.getInstance()
                            .handler.openCriticalActionConversation(
                                actionId, OpenConversationSource.kEntryMenu);
       if (result !== OpenConversationResult.kSuccess) {
@@ -679,7 +679,7 @@ export class HistoryListElement extends HistoryListElementBase {
     this.recordContextMenuActionsHistogram_(
         VisitContextMenuAction.REVIEW_GEMINI_ACTIVITY_CLICKED);
 
-    BrowserProxyImpl.getInstance().handler.navigateToUrl(
+    browserProxyFactory.getInstance().handler.navigateToUrl(
         loadTimeData.getString('myActivityGeminiAppsUrl'), true,
         eventToClickModifiers(e));
     this.closeMenu_();
@@ -992,7 +992,7 @@ export class HistoryListElement extends HistoryListElementBase {
         // to retry a failed Web History request. A user scroll asks it to
         // retry right away. Automatic loading never does this, so automatic
         // requests still wait out the retry delay.
-        BrowserProxyImpl.getInstance().handler.retryPendingWebHistoryNow();
+        browserProxyFactory.getInstance().handler.retryPendingWebHistoryNow();
       } else {
         this.loadMoreHistory_();
       }

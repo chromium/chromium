@@ -63,7 +63,7 @@ void PopulateChromeWebUIFrameBindersPartsAndroid(
   }
 #endif  // BUILDFLAG(ENABLE_WEBUI_BOOKMARKS)
 #if BUILDFLAG(ENABLE_WEBUI_HISTORY)
-  RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandler,
+  RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandlerFactory,
                                          HistoryUI>(map);
   RegisterWebUIControllerInterfaceBinder<
       history::mojom::ForeignSessionPageHandlerFactory, HistoryUI>(map);

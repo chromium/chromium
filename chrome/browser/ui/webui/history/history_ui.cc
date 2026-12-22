@@ -296,9 +296,18 @@ void HistoryUI::CreatePageHandler(
 #endif  // !BUILDFLAG(IS_ANDROID)
 
 void HistoryUI::BindInterface(
-    mojo::PendingReceiver<history::mojom::PageHandler> pending_page_handler) {
+    mojo::PendingReceiver<history::mojom::PageHandlerFactory>
+        pending_page_handler_factory) {
+  history_page_handler_factory_receiver_.reset();
+  history_page_handler_factory_receiver_.Bind(
+      std::move(pending_page_handler_factory));
+}
+
+void HistoryUI::CreatePageHandler(
+    mojo::PendingRemote<history::mojom::Page> page,
+    mojo::PendingReceiver<history::mojom::PageHandler> receiver) {
   browsing_history_handler_ = std::make_unique<BrowsingHistoryHandler>(
-      std::move(pending_page_handler), Profile::FromWebUI(web_ui()),
+      std::move(receiver), std::move(page), Profile::FromWebUI(web_ui()),
       web_ui()->GetWebContents());
 }
 

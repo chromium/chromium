@@ -23,7 +23,7 @@
 #include "ui/webui/mojo_web_ui_controller.h"
 #include "ui/webui/resources/cr_components/help_bubble/help_bubble.mojom.h"
 #include "ui/webui/resources/cr_components/history/foreign_sessions.mojom.h"
-#include "ui/webui/resources/cr_components/history/history.mojom-forward.h"
+#include "ui/webui/resources/cr_components/history/history.mojom.h"
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT)
 #include "ui/webui/resources/cr_components/history/history_cross_device_signin_promo.mojom-forward.h"
@@ -91,6 +91,7 @@ class HistoryUI
       public history_clusters::mojom::PageHandlerFactory,
 #endif  // !BUILDFLAG(IS_ANDROID)
       public user_education::mojom::UserEducationMixedTrustHandlerFactory,
+      public history::mojom::PageHandlerFactory,
       public history::mojom::ForeignSessionPageHandlerFactory {
  public:
   DECLARE_CLASS_ELEMENT_IDENTIFIER_VALUE(kHistoryGeminiFilterChipElementId);
@@ -103,8 +104,8 @@ class HistoryUI
   static scoped_refptr<base::RefCountedMemory> GetFaviconResourceBytes(
       ui::ResourceScaleFactor scale_factor);
 
-  void BindInterface(
-      mojo::PendingReceiver<history::mojom::PageHandler> pending_page_handler);
+  void BindInterface(mojo::PendingReceiver<history::mojom::PageHandlerFactory>
+                         pending_page_handler_factory);
   void BindInterface(
       mojo::PendingReceiver<page_image_service::mojom::PageImageServiceHandler>
           pending_page_handler);
@@ -142,6 +143,11 @@ class HistoryUI
       mojo::PendingRemote<help_bubble::mojom::HelpBubbleClient> client,
       mojo::PendingReceiver<help_bubble::mojom::HelpBubbleHandler> handler)
       override;
+
+  // history::mojom::PageHandlerFactory:
+  void CreatePageHandler(
+      mojo::PendingRemote<history::mojom::Page> page,
+      mojo::PendingReceiver<history::mojom::PageHandler> receiver) override;
 
   // history::mojom::ForeignSessionPageHandlerFactory:
   void CreateForeignSessionPageHandler(
@@ -195,6 +201,8 @@ class HistoryUI
       help_bubble_handler_factory_receiver_{this};
   mojo::Receiver<user_education::mojom::UserEducationMixedTrustHandlerFactory>
       user_education_handler_factory_receiver_{this};
+  mojo::Receiver<history::mojom::PageHandlerFactory>
+      history_page_handler_factory_receiver_{this};
   mojo::Receiver<history::mojom::ForeignSessionPageHandlerFactory>
       foreign_session_page_handler_factory_receiver_{this};
 

@@ -497,10 +497,12 @@ history::mojom::HistoryEntryPtr HistoryEntryToMojom(
 
 BrowsingHistoryHandler::BrowsingHistoryHandler(
     mojo::PendingReceiver<history::mojom::PageHandler> pending_page_handler,
+    mojo::PendingRemote<history::mojom::Page> pending_page,
     Profile* profile,
     content::WebContents* web_contents)
     : profile_(profile),
       web_contents_(web_contents),
+      page_(std::move(pending_page)),
       page_handler_(this, std::move(pending_page_handler)),
       identity_manager_(
           CHECK_DEREF(IdentityManagerFactory::GetForProfile(profile))),
@@ -525,23 +527,6 @@ BrowsingHistoryHandler::BrowsingHistoryHandler(
           &identity_manager_.get(), sync_service,
           base::BindRepeating(&BrowsingHistoryHandler::IdentityStateChanged,
                               base::Unretained(this)));
-}
-
-BrowsingHistoryHandler::~BrowsingHistoryHandler() {
-  // Close the receiver before `query_history_callback_` and
-  // `remove_visits_callbacks_` are destroyed. Destroying a pending Mojo
-  // responder while its receiver is still bound DCHECKs.
-  page_handler_.reset();
-}
-
-void BrowsingHistoryHandler::SetPage(
-    mojo::PendingRemote<history::mojom::Page> pending_page) {
-  page_.Bind(std::move(pending_page));
-  // TODO(mfacey@): Explore whether deferred_callbacks_ can be removed.
-  for (auto& deferred_callback : deferred_callbacks_) {
-    std::move(deferred_callback).Run();
-  }
-  deferred_callbacks_.clear();
 
 #if !BUILDFLAG(IS_ANDROID)
   HatsService* hats_service =
@@ -581,6 +566,13 @@ void BrowsingHistoryHandler::SetPage(
             .InMilliseconds());
   }
 #endif
+}
+
+BrowsingHistoryHandler::~BrowsingHistoryHandler() {
+  // Close the receiver before `query_history_callback_` and
+  // `remove_visits_callbacks_` are destroyed. Destroying a pending Mojo
+  // responder while its receiver is still bound DCHECKs.
+  page_handler_.reset();
 }
 
 void BrowsingHistoryHandler::QueryHistory(
@@ -859,13 +851,7 @@ BrowsingHistoryHandler::GetHistoryIdentityStateMojo() const {
 }
 
 void BrowsingHistoryHandler::IdentityStateChanged() {
-  if (page_) {
-    page_->OnIdentityStateChanged(GetHistoryIdentityStateMojo());
-  } else {
-    deferred_callbacks_.push_back(
-        base::BindOnce(&BrowsingHistoryHandler::IdentityStateChanged,
-                       weak_factory_.GetWeakPtr()));
-  }
+  page_->OnIdentityStateChanged(GetHistoryIdentityStateMojo());
 }
 
 #if BUILDFLAG(IS_ANDROID)
@@ -1112,24 +1098,13 @@ void BrowsingHistoryHandler::OnRemoveVisitsFailed() {
 }
 
 void BrowsingHistoryHandler::HistoryDeleted() {
-  if (page_) {
-    page_->OnHistoryDeleted();
-  } else {
-    deferred_callbacks_.push_back(base::BindOnce(
-        &BrowsingHistoryHandler::HistoryDeleted, weak_factory_.GetWeakPtr()));
-  }
+  page_->OnHistoryDeleted();
 }
 
 void BrowsingHistoryHandler::HasOtherFormsOfBrowsingHistory(
     bool has_other_forms,
     bool has_synced_results) {
-  if (page_) {
-    page_->OnHasOtherFormsChanged(has_other_forms);
-  } else {
-    deferred_callbacks_.push_back(base::BindOnce(
-        &BrowsingHistoryHandler::HasOtherFormsOfBrowsingHistory,
-        weak_factory_.GetWeakPtr(), has_other_forms, has_synced_results));
-  }
+  page_->OnHasOtherFormsChanged(has_other_forms);
 }
 
 Profile* BrowsingHistoryHandler::GetProfile() {

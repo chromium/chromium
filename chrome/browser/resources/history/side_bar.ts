@@ -11,6 +11,7 @@ import './shared_icons.html.js';
 import './shared_vars.css.js';
 import '/strings.m.js';
 
+import {browserProxyFactory} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import type {CrMenuSelectorElement} from 'chrome://resources/cr_elements/cr_menu_selector/cr_menu_selector.js';
 import {I18nMixinLit} from 'chrome://resources/cr_elements/i18n_mixin_lit.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
@@ -183,16 +184,17 @@ export class HistorySideBarElement extends HistorySideBarElementBase {
     // to open real URLs.
 
     const browserProxy = BrowserProxyImpl.getInstance();
+    const handler = browserProxyFactory.getInstance().handler;
     const modifiers = eventToClickModifiers(e);
     switch ((e.target as HTMLElement).id) {
       case 'footerGoogleMyActivityLink':
         browserProxy.recordAction('SideBarFooterGoogleMyActivityClick');
-        browserProxy.handler.navigateToUrl(
+        handler.navigateToUrl(
             loadTimeData.getString('sidebarFooterGMALink'), true, modifiers);
         break;
       case 'footerGeminiAppsActivityLink':
         browserProxy.recordAction('SideBarFooterGeminiAppsActivityClick');
-        browserProxy.handler.navigateToUrl(
+        handler.navigateToUrl(
             loadTimeData.getString('sidebarFooterGAALink'), true, modifiers);
         break;
       default:
@@ -218,9 +220,8 @@ export class HistorySideBarElement extends HistorySideBarElementBase {
    * Relocates the user to the clear browsing data section of the settings page.
    */
   protected onClearBrowsingDataClick_(e: Event) {
-    const browserProxy = BrowserProxyImpl.getInstance();
-    browserProxy.recordAction('InitClearBrowsingData');
-    browserProxy.handler.openClearBrowsingDataDialog();
+    BrowserProxyImpl.getInstance().recordAction('InitClearBrowsingData');
+    browserProxyFactory.getInstance().handler.openClearBrowsingDataDialog();
     e.preventDefault();
   }
 

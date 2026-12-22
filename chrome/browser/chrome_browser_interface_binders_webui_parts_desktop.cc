@@ -237,7 +237,7 @@ void PopulateChromeWebUIFrameBindersPartsDesktop(
   RegisterWebUIControllerInterfaceBinder<
       ntp_promo::mojom::NtpPromoHandlerFactory, NewTabPageUI>(map);
 
-  RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandler,
+  RegisterWebUIControllerInterfaceBinder<history::mojom::PageHandlerFactory,
                                          HistoryUI>(map);
   RegisterWebUIControllerInterfaceBinder<
       history::mojom::ForeignSessionPageHandlerFactory, HistoryUI>(map);

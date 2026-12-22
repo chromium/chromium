@@ -152,9 +152,11 @@ class BrowsingHistoryHandlerWithWebUIForTesting
  public:
   explicit BrowsingHistoryHandlerWithWebUIForTesting(
       mojo::PendingReceiver<mojom::PageHandler> pending_page_handler,
+      mojo::PendingRemote<mojom::Page> pending_page,
       Profile* profile,
       content::WebContents* web_contents)
       : BrowsingHistoryHandler(std::move(pending_page_handler),
+                               std::move(pending_page),
                                profile,
                                web_contents) {
     set_clock(&test_clock_);
@@ -216,12 +218,10 @@ class BrowsingHistoryHandlerTest : public ChromeRenderViewHostTestHarness {
     web_ui_ = std::make_unique<content::TestWebUI>();
     web_ui_->set_web_contents(web_contents());
 
-    handler_ = std::make_unique<BrowsingHistoryHandlerWithWebUIForTesting>(
-        handler_remote_.BindNewPipeAndPassReceiver(), profile(),
-        web_contents());
-
     mock_page_ = std::make_unique<MockHistoryPage>();
-    handler_->SetPage(mock_page_->BindAndGetRemote());
+    handler_ = std::make_unique<BrowsingHistoryHandlerWithWebUIForTesting>(
+        handler_remote_.BindNewPipeAndPassReceiver(),
+        mock_page_->BindAndGetRemote(), profile(), web_contents());
   }
 
   void MockHistoryServiceCall(
@@ -652,8 +652,10 @@ TEST_F(BrowsingHistoryHandlerTest, DateRelativeDayWithHistoryPageRefresh) {
 // the mojo responder callback while the receiver is still connected.
 TEST_F(BrowsingHistoryHandlerTest, DestroyWithPendingQueryHistoryOnBoundPipe) {
   mojo::Remote<history::mojom::PageHandler> remote;
+  MockHistoryPage mock_page;
   auto handler = std::make_unique<BrowsingHistoryHandlerWithWebUIForTesting>(
-      remote.BindNewPipeAndPassReceiver(), profile(), web_contents());
+      remote.BindNewPipeAndPassReceiver(), mock_page.BindAndGetRemote(),
+      profile(), web_contents());
 
   // No action, so OnQueryComplete() never runs and the responder stays stored.
   EXPECT_CALL(*handler->mock_service(), QueryHistory(_, _)).Times(1);
@@ -1424,9 +1426,10 @@ TEST_F(BrowsingHistoryHandlerCriticalActionsTest,
   // Construct a real BrowsingHistoryHandler (not replacing its
   // BrowsingHistoryService with a mock) to verify CriticalActionFactory is
   // wired into BrowsingHistoryService end-to-end.
+  MockHistoryPage mock_page;
   BrowsingHistoryHandler real_handler(
-      mojo::PendingReceiver<history::mojom::PageHandler>(), profile(),
-      web_contents());
+      mojo::PendingReceiver<history::mojom::PageHandler>(),
+      mock_page.BindAndGetRemote(), profile(), web_contents());
 
   base::HistogramTester histogram_tester;
   base::test::TestFuture<history::mojom::QueryResultPtr> query_future;
@@ -2022,11 +2025,10 @@ TEST_P(BrowsingHistoryHandlerHatsSurveyTest, TriggersHatsSurvey) {
   }
 
   // Re-create handler to pick up feature flags.
-  auto handler = std::make_unique<BrowsingHistoryHandlerWithWebUIForTesting>(
-      mojo::PendingReceiver<history::mojom::PageHandler>(), profile(),
-      web_contents());
   auto mock_page = std::make_unique<MockHistoryPage>();
-  handler->SetPage(mock_page->BindAndGetRemote());
+  auto handler = std::make_unique<BrowsingHistoryHandlerWithWebUIForTesting>(
+      mojo::PendingReceiver<history::mojom::PageHandler>(),
+      mock_page->BindAndGetRemote(), profile(), web_contents());
 }
 
 INSTANTIATE_TEST_SUITE_P(

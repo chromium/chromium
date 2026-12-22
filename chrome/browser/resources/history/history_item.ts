@@ -17,7 +17,7 @@ import 'chrome://resources/cr_elements/icons.html.js';
 import 'chrome://resources/cr_elements/policy/cr_tooltip_icon.js';
 
 import {HistoryResultType} from 'chrome://resources/cr_components/history/constants.js';
-import {CriticalActionType} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
+import {browserProxyFactory, CriticalActionType} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import type {CriticalAction, HistoryEntry} from 'chrome://resources/cr_components/history/history.mojom-webui.js';
 import type {CrCheckboxElement} from 'chrome://resources/cr_elements/cr_checkbox/cr_checkbox.js';
 import type {CrIconButtonElement} from 'chrome://resources/cr_elements/cr_icon_button/cr_icon_button.js';
@@ -446,7 +446,7 @@ export class HistoryItemElement extends HistoryItemElementBase {
             'HistoryPage.CriticalAction.Click', action.actionType,
             CriticalActionType.MAX_VALUE + 1);
       }
-      BrowserProxyImpl.getInstance().handler.navigateToUrl(
+      browserProxyFactory.getInstance().handler.navigateToUrl(
           action.serviceLinkoutUrl, /*openInNewTab=*/ true,
           eventToClickModifiers(e));
     }
@@ -465,9 +465,8 @@ export class HistoryItemElement extends HistoryItemElementBase {
       focusWithoutInk(this.$.menuButton);
     }
 
-    const browserProxy = BrowserProxyImpl.getInstance();
-    browserProxy.handler.removeBookmark(this.item.url);
-    browserProxy.recordAction('BookmarkStarClicked');
+    browserProxyFactory.getInstance().handler.removeBookmark(this.item.url);
+    BrowserProxyImpl.getInstance().recordAction('BookmarkStarClicked');
 
     this.fire('remove-bookmark-stars', this.item.url);
   }
@@ -520,7 +519,7 @@ export class HistoryItemElement extends HistoryItemElementBase {
       const anchor = _e.currentTarget as HTMLAnchorElement;
       if (anchor.protocol !== 'file:' && anchor.protocol !== 'about:') {
         _e.preventDefault();
-        browserProxy.handler.openHistoryEntry(
+        browserProxyFactory.getInstance().handler.openHistoryEntry(
             this.item.url, eventToClickModifiers(_e));
       }
     }

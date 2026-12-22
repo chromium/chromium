@@ -41,6 +41,7 @@
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_ui.h"
 #include "content/public/test/test_web_ui_data_source.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/receiver.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -54,6 +55,26 @@
 #endif  // BUILDFLAG(IS_CHROMEOS)
 
 namespace {
+
+class FakeHistoryPage : public history::mojom::Page {
+ public:
+  FakeHistoryPage() = default;
+  ~FakeHistoryPage() override = default;
+
+  mojo::PendingRemote<history::mojom::Page> BindAndPassRemote() {
+    return receiver_.BindNewPipeAndPassRemote();
+  }
+
+  // history::mojom::Page:
+  void OnHistoryDeleted() override {}
+  void OnHasOtherFormsChanged(bool has_other_forms) override {}
+  void SendAccountInfo(history::mojom::AccountInfoPtr account_info) override {}
+  void OnIdentityStateChanged(
+      history::mojom::HistoryIdentityStatePtr identity_state) override {}
+
+ private:
+  mojo::Receiver<history::mojom::Page> receiver_{this};
+};
 
 class HistoryUITest : public testing::Test {
  public:
@@ -87,8 +108,14 @@ class HistoryUITest : public testing::Test {
 
 TEST_F(HistoryUITest, InstantiationAndBindPageHandler) {
   auto history_ui = std::make_unique<HistoryUI>(web_ui());
+  mojo::Remote<history::mojom::PageHandlerFactory> factory_remote;
+  history_ui->BindInterface(factory_remote.BindNewPipeAndPassReceiver());
+
+  FakeHistoryPage page;
   mojo::Remote<history::mojom::PageHandler> handler_remote;
-  history_ui->BindInterface(handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote->CreatePageHandler(
+      page.BindAndPassRemote(), handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote.FlushForTesting();
   EXPECT_NE(history_ui->GetBrowsingHistoryHandlerForTesting(), nullptr);
 }
 
@@ -163,8 +190,14 @@ TEST_F(HistoryUITest, AndroidUserEducationMixedTrustHandler) {
 
 TEST_F(HistoryUITest, OpenClearBrowsingDataWithNullNativeWindowDoesNotCrash) {
   auto history_ui = std::make_unique<HistoryUI>(web_ui());
+  mojo::Remote<history::mojom::PageHandlerFactory> factory_remote;
+  history_ui->BindInterface(factory_remote.BindNewPipeAndPassReceiver());
+
+  FakeHistoryPage page;
   mojo::Remote<history::mojom::PageHandler> handler_remote;
-  history_ui->BindInterface(handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote->CreatePageHandler(
+      page.BindAndPassRemote(), handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote.FlushForTesting();
   ASSERT_NE(history_ui->GetBrowsingHistoryHandlerForTesting(), nullptr);
   // WebContents created in test fixture has no NativeWindow attached;
   // verify OpenClearBrowsingDataDialog handles null window safely without
@@ -176,8 +209,14 @@ TEST_F(HistoryUITest, OpenClearBrowsingDataWithNullNativeWindowDoesNotCrash) {
 TEST_F(HistoryUITest,
        NavigateToPasswordManagerUrlWithNullNativeWindowDoesNotCrash) {
   auto history_ui = std::make_unique<HistoryUI>(web_ui());
+  mojo::Remote<history::mojom::PageHandlerFactory> factory_remote;
+  history_ui->BindInterface(factory_remote.BindNewPipeAndPassReceiver());
+
+  FakeHistoryPage page;
   mojo::Remote<history::mojom::PageHandler> handler_remote;
-  history_ui->BindInterface(handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote->CreatePageHandler(
+      page.BindAndPassRemote(), handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote.FlushForTesting();
   ASSERT_NE(history_ui->GetBrowsingHistoryHandlerForTesting(), nullptr);
   // WebContents created in test fixture has no NativeWindow attached;
   // verify NavigateToUrl for chrome://password-manager handles null window
@@ -197,8 +236,14 @@ TEST_F(HistoryUITest, TurnOnHistorySyncWithNullNativeWindowDoesNotCrash) {
   ASSERT_NE(mock_signin_bridge, nullptr);
 
   auto history_ui = std::make_unique<HistoryUI>(web_ui());
+  mojo::Remote<history::mojom::PageHandlerFactory> factory_remote;
+  history_ui->BindInterface(factory_remote.BindNewPipeAndPassReceiver());
+
+  FakeHistoryPage page;
   mojo::Remote<history::mojom::PageHandler> handler_remote;
-  history_ui->BindInterface(handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote->CreatePageHandler(
+      page.BindAndPassRemote(), handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote.FlushForTesting();
   ASSERT_NE(history_ui->GetBrowsingHistoryHandlerForTesting(), nullptr);
 
   history_ui->GetBrowsingHistoryHandlerForTesting()->TurnOnHistorySync(
@@ -220,8 +265,14 @@ TEST_F(HistoryUITest, TurnOnHistorySyncDelegatesToSigninBridge) {
   ASSERT_NE(mock_signin_bridge, nullptr);
 
   auto history_ui = std::make_unique<HistoryUI>(web_ui());
+  mojo::Remote<history::mojom::PageHandlerFactory> factory_remote;
+  history_ui->BindInterface(factory_remote.BindNewPipeAndPassReceiver());
+
+  FakeHistoryPage page;
   mojo::Remote<history::mojom::PageHandler> handler_remote;
-  history_ui->BindInterface(handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote->CreatePageHandler(
+      page.BindAndPassRemote(), handler_remote.BindNewPipeAndPassReceiver());
+  factory_remote.FlushForTesting();
   ASSERT_NE(history_ui->GetBrowsingHistoryHandlerForTesting(), nullptr);
 
   EXPECT_CALL(
