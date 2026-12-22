@@ -37,6 +37,10 @@ using chrome_test_util::ContextMenuItemWithAccessibilityLabelId;
 using chrome_test_util::SettingsDoneButton;
 using chrome_test_util::TapWebElementUnverified;
 using chrome_test_util::WebViewMatcher;
+using personal_context::prefs::
+    kPersonalContextAmbientAutofillNoticeImpressionCount;
+using personal_context::prefs::
+    kPersonalContextAmbientAutofillNoticeShouldBeShown;
 
 namespace {
 
@@ -101,8 +105,13 @@ void SetUpEligibleUser() {
                        kPersonalContextInAutofillSettingsToggleStatus];
   [ChromeEarlGrey
       setBoolValue:NO
-       forUserPref:personal_context::prefs::
-                       kPersonalContextAmbientAutofillNoticeShouldBeShown];
+       forUserPref:kPersonalContextAmbientAutofillNoticeShouldBeShown];
+  [ChromeEarlGrey
+      setIntegerValue:0
+          forUserPref:kPersonalContextAmbientAutofillNoticeImpressionCount];
+  [ChromeEarlGrey
+      setBoolValue:NO
+       forUserPref:prefs::kAmbientAutofillNoticeExplicitlyAcknowledged];
   [ChromeEarlGrey setBoolValue:YES forUserPref:prefs::kIOSBwgConsent];
   [ChromeEarlGrey setIntegerValue:0 forUserPref:prefs::kGeminiEnabledByPolicy];
   [ChromeEarlGrey setBoolValue:NO
@@ -213,12 +222,105 @@ void SetUpEligibleUser() {
 - (void)testAmbientAutofillNoticeTapSettingsOpensSuggestionsFromGemini {
   [ChromeEarlGrey
       setBoolValue:YES
-       forUserPref:personal_context::prefs::
-                       kPersonalContextAmbientAutofillNoticeShouldBeShown];
+       forUserPref:kPersonalContextAmbientAutofillNoticeShouldBeShown];
   GREYAssertTrue([AutofillAppInterface savePersonalContextPassportEntity],
                  @"Failed to save Personal Context passport entity.");
   [self loadPassportPage];
+  [self triggerAmbientAutofillNotice];
 
+  id<GREYMatcher> settingsButton =
+      ButtonWithAccessibilityLabelId(IDS_IOS_AMBIENT_AUTOFILL_NOTICE_SETTINGS);
+  [[EarlGrey selectElementWithMatcher:settingsButton] performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:settingsButton];
+  GREYAssertFalse(
+      [ChromeEarlGrey
+          userBooleanPref:kPersonalContextAmbientAutofillNoticeShouldBeShown],
+      @"Ambient Autofill notice should be marked as acknowledged.");
+  GREYAssertTrue(
+      [ChromeEarlGrey
+          userBooleanPref:prefs::kAmbientAutofillNoticeExplicitlyAcknowledged],
+      @"Tapping Settings should record explicit Ambient Autofill notice "
+      @"acknowledgment.");
+
+  id<GREYMatcher> settingsTitle =
+      grey_allOf(grey_text(l10n_util::GetNSString(
+                     IDS_IOS_PERSONAL_CONTEXT_AUTOFILL_SETTINGS_TITLE)),
+                 grey_ancestor(grey_kindOfClass([UINavigationBar class])), nil);
+  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:settingsTitle];
+  [ChromeEarlGrey
+      waitForSufficientlyVisibleElementWithMatcher:
+          grey_text(l10n_util::GetNSString(
+              IDS_IOS_PERSONAL_CONTEXT_AUTOFILL_SETTINGS_SWITCH_TITLE))];
+
+  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
+      performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:settingsTitle];
+}
+
+// Tests that swiping down to dismiss the Ambient Autofill notice does not mark
+// it as acknowledged, so it is shown again on subsequent visits until
+// explicitly acknowledged.
+- (void)testAmbientAutofillNoticeSwipeDownDoesNotAcknowledge {
+  [ChromeEarlGrey
+      setBoolValue:YES
+       forUserPref:kPersonalContextAmbientAutofillNoticeShouldBeShown];
+  GREYAssertTrue([AutofillAppInterface savePersonalContextPassportEntity],
+                 @"Failed to save Personal Context passport entity.");
+  [self loadPassportPage];
+  [self triggerAmbientAutofillNotice];
+
+  id<GREYMatcher> noticeTitle =
+      grey_text(l10n_util::GetNSString(IDS_IOS_AMBIENT_AUTOFILL_NOTICE_TITLE));
+  [[EarlGrey selectElementWithMatcher:noticeTitle]
+      performAction:grey_swipeFastInDirection(kGREYDirectionDown)];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:noticeTitle];
+  GREYAssertTrue(
+      [ChromeEarlGrey
+          userBooleanPref:kPersonalContextAmbientAutofillNoticeShouldBeShown],
+      @"Swiping down should not mark Ambient Autofill notice as acknowledged.");
+  GREYAssertEqual(
+      [ChromeEarlGrey
+          userIntegerPref:kPersonalContextAmbientAutofillNoticeImpressionCount],
+      1, @"First notice impression should be recorded.");
+  GREYAssertFalse(
+      [ChromeEarlGrey
+          userBooleanPref:prefs::kAmbientAutofillNoticeExplicitlyAcknowledged],
+      @"Swiping down should not set explicit acknowledgment marker.");
+
+  // `AutofillBottomSheetTabHelper::ShowAmbientAutofillNotice` detaches notice
+  // listeners for the current page load so subsequent taps on the same page
+  // are not blocked. Reloading re-attaches listeners because the notice was
+  // not acknowledged, so tapping the field again re-shows the notice.
+  [self loadPassportPage];
+  [self triggerAmbientAutofillNotice];
+  GREYAssertEqual(
+      [ChromeEarlGrey
+          userIntegerPref:kPersonalContextAmbientAutofillNoticeImpressionCount],
+      2, @"Second notice impression should be recorded.");
+
+  id<GREYMatcher> okButton =
+      ButtonWithAccessibilityLabelId(IDS_IOS_AMBIENT_AUTOFILL_NOTICE_OK);
+  [[EarlGrey selectElementWithMatcher:okButton] performAction:grey_tap()];
+  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:noticeTitle];
+  GREYAssertFalse(
+      [ChromeEarlGrey
+          userBooleanPref:kPersonalContextAmbientAutofillNoticeShouldBeShown],
+      @"Tapping OK should mark Ambient Autofill notice as acknowledged.");
+  GREYAssertEqual(
+      [ChromeEarlGrey
+          userIntegerPref:kPersonalContextAmbientAutofillNoticeImpressionCount],
+      0, @"Acknowledging should reset the notice impression count.");
+  GREYAssertTrue(
+      [ChromeEarlGrey
+          userBooleanPref:prefs::kAmbientAutofillNoticeExplicitlyAcknowledged],
+      @"Tapping OK should set explicit acknowledgment marker.");
+}
+
+#pragma mark - Private
+
+// Taps `#passportNumber` until the Ambient Autofill notice bottom sheet
+// appears.
+- (void)triggerAmbientAutofillNotice {
   id<GREYMatcher> settingsButton =
       ButtonWithAccessibilityLabelId(IDS_IOS_AMBIENT_AUTOFILL_NOTICE_SETTINGS);
   // `/passport_form.html` has no `<meta name="viewport">`, so retry centering
@@ -259,32 +361,7 @@ void SetUpEligibleUser() {
   GREYAssertTrue(
       [noticeShown waitWithTimeout:kWaitForActionTimeout.InSecondsF()],
       @"Ambient Autofill notice sheet did not appear.");
-
-  [[EarlGrey selectElementWithMatcher:settingsButton] performAction:grey_tap()];
-  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:settingsButton];
-  GREYAssertFalse(
-      [ChromeEarlGrey
-          userBooleanPref:
-              personal_context::prefs::
-                  kPersonalContextAmbientAutofillNoticeShouldBeShown],
-      @"Ambient Autofill notice should be marked as acknowledged.");
-
-  id<GREYMatcher> settingsTitle =
-      grey_allOf(grey_text(l10n_util::GetNSString(
-                     IDS_IOS_PERSONAL_CONTEXT_AUTOFILL_SETTINGS_TITLE)),
-                 grey_ancestor(grey_kindOfClass([UINavigationBar class])), nil);
-  [ChromeEarlGrey waitForUIElementToAppearWithMatcher:settingsTitle];
-  [ChromeEarlGrey
-      waitForSufficientlyVisibleElementWithMatcher:
-          grey_text(l10n_util::GetNSString(
-              IDS_IOS_PERSONAL_CONTEXT_AUTOFILL_SETTINGS_SWITCH_TITLE))];
-
-  [[EarlGrey selectElementWithMatcher:SettingsDoneButton()]
-      performAction:grey_tap()];
-  [ChromeEarlGrey waitForUIElementToDisappearWithMatcher:settingsTitle];
 }
-
-#pragma mark - Private
 
 // Loads the passport form test page and waits for server prediction overrides
 // to be applied to the cached form.

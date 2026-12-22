@@ -21,9 +21,6 @@ struct FormActivityParams;
 - (instancetype)initWithBaseViewController:(UIViewController*)viewController
                                    browser:(Browser*)browser NS_UNAVAILABLE;
 
-// Marks the notice as shown in profile preferences.
-- (void)markNoticeShown;
-
 @end
 
 #endif  // IOS_CHROME_BROWSER_AUTOFILL_AUTOFILL_AI_COORDINATOR_AMBIENT_AUTOFILL_NOTICE_COORDINATOR_H_

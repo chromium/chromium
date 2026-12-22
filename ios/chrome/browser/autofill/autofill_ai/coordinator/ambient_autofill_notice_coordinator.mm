@@ -57,7 +57,9 @@ constexpr CGFloat kSpacingBeforeImage = 24;
 
 - (void)start {
   Browser* browser = self.browser;
-  if (!browser) {
+  UIViewController* baseViewController = self.baseViewController;
+  if (!browser || !baseViewController ||
+      baseViewController.presentedViewController) {
     return;
   }
   web::WebState* activeWebState =
@@ -110,9 +112,16 @@ constexpr CGFloat kSpacingBeforeImage = 24;
     presentationController.delegate = self;
   }
 
-  [self.baseViewController presentViewController:_viewController
-                                        animated:YES
-                                      completion:nil];
+  [baseViewController presentViewController:_viewController
+                                   animated:YES
+                                 completion:nil];
+  if (baseViewController.presentedViewController == _viewController) {
+    [_mediator recordNoticeShown];
+  } else {
+    // Presentation was dropped (e.g., `baseViewController` is not in a window).
+    _viewController = nil;
+    _mediator = nil;
+  }
 }
 
 - (void)stop {
@@ -138,12 +147,6 @@ constexpr CGFloat kSpacingBeforeImage = 24;
 - (void)presentationControllerDidDismiss:
     (UIPresentationController*)presentationController {
   [_mediator didDismissNotice];
-}
-
-#pragma mark - Public
-
-- (void)markNoticeShown {
-  [_mediator markNoticeShown];
 }
 
 @end

@@ -27,6 +27,9 @@ class WebState;
 
 - (instancetype)init NS_UNAVAILABLE;
 
+// Records that the Ambient Autofill notice bottom sheet was shown.
+- (void)recordNoticeShown;
+
 // Triggers when user taps the primary "OK" action.
 - (void)didAcknowledgeNotice;
 
@@ -35,9 +38,6 @@ class WebState;
 
 // Triggers when user swiped down to dismiss the bottom sheet notice manually.
 - (void)didDismissNotice;
-
-// Marks the notice as shown in profile preferences.
-- (void)markNoticeShown;
 
 @end
 
