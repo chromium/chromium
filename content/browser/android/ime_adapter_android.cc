@@ -197,7 +197,7 @@ void ImeAdapterAndroid::UpdateRenderProcessConnection(
     old_rwhva->set_ime_adapter(nullptr);
   if (new_rwhva) {
     new_rwhva->set_ime_adapter(this);
-    if (!old_rwhva && new_rwhva) {
+    if (!old_rwhva) {
       JNIEnv* env = AttachCurrentThread();
       ScopedJavaLocalRef<JImeAdapterImpl> obj = GetJavaObject(env);
       if (!obj.is_null())
