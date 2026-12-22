@@ -65,14 +65,18 @@ class IsolatedWorldCSPDelegate final
     return *g_empty_url;
   }
 
-  // Isolated world CSPs don't support these directives: "sandbox",
-  // "trusted-types" and "upgrade-insecure-requests".
+  // Isolated world CSPs don't support "sandbox" or
+  // "upgrade-insecure-requests" because those directives mutate
+  // ExecutionContext-wide state shared with the main world.
   //
-  // These directives depend on ExecutionContext for their implementation and
-  // since isolated worlds don't have their own ExecutionContext, these are not
-  // supported.
+  // Trusted Types (`require-trusted-types-for` and `trusted-types`) are
+  // enforced per-world using each world's own ContentSecurityPolicy without
+  // mutating main-world ExecutionContext::require_trusted_types_; we only
+  // record a sticky fast-path hint on IsolatedWorldCSP here.
   void SetSandboxFlags(network::mojom::blink::WebSandboxFlags) override {}
-  void SetRequireTrustedTypes() override {}
+  void SetRequireTrustedTypes() override {
+    IsolatedWorldCSP::Get().SetRequireTrustedTypes();
+  }
   void ApplyInsecureRequestPolicy(
       mojom::blink::InsecureRequestPolicy) override {}
   void NotifyBrowserOfInsecureRequestPolicy(
@@ -88,6 +92,8 @@ class IsolatedWorldCSPDelegate final
   String GetDocumentReferrer() override { return g_empty_string; }
   void DispatchViolationEvent(const SecurityPolicyViolationEventInit&,
                               Element*) override {
+    // Intentionally a no-op so isolated-world CSP / Trusted Types violations do
+    // not leak SecurityPolicyViolationEvents to the host page.
     // Sanity check that an empty CSP doesn't lead to a violation.
     DCHECK(csp_type_ == CSPType::kNonEmpty);
   }
@@ -96,6 +102,8 @@ class IsolatedWorldCSPDelegate final
                            bool is_frame_ancestors_violation,
                            const Vector<String>& report_endpoints,
                            bool use_reporting_api) override {
+    // Intentionally a no-op so isolated-world CSP / Trusted Types violations do
+    // not leak report-uri / report-to beacons from the host page.
     // Sanity check that an empty CSP doesn't lead to a violation.
     DCHECK(csp_type_ == CSPType::kNonEmpty);
   }
@@ -163,6 +171,10 @@ void IsolatedWorldCSP::SetContentSecurityPolicy(
   }
 
   DCHECK(self_origin);
+  if (policy.FindIgnoringAsciiCase(ContentSecurityPolicy::GetDirectiveName(
+          CSPDirectiveName::RequireTrustedTypesFor)) != kNotFound) {
+    may_require_trusted_types_ = true;
+  }
   PolicyInfo policy_info;
   policy_info.policy = policy;
   policy_info.self_origin = std::move(self_origin);
@@ -175,6 +187,21 @@ bool IsolatedWorldCSP::HasContentSecurityPolicy(int32_t world_id) const {
 
   auto it = csp_map_.find(world_id);
   return it != csp_map_.end();
+}
+
+bool IsolatedWorldCSP::MayRequireTrustedTypes() const {
+  DCHECK(IsMainThread());
+  return may_require_trusted_types_;
+}
+
+void IsolatedWorldCSP::SetRequireTrustedTypes() {
+  DCHECK(IsMainThread());
+  may_require_trusted_types_ = true;
+}
+
+void IsolatedWorldCSP::ResetMayRequireTrustedTypesForTesting() {
+  DCHECK(IsMainThread());
+  may_require_trusted_types_ = false;
 }
 
 ContentSecurityPolicy* IsolatedWorldCSP::CreateIsolatedWorldCSP(

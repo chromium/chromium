@@ -18,6 +18,7 @@
 
 namespace blink {
 
+class DOMWrapperWorld;
 class ExceptionState;
 class ExecutionContext;
 class FragmentParserOptions;
@@ -143,8 +144,10 @@ TrustedTypesCheckForStreaming(FragmentParserOptions options,
 // Functionally equivalent to TrustedTypesCheckForScript(const String&, ...),
 // but with setup & error handling suitable for the asynchronous execution
 // cases.
-String TrustedTypesCheckForJavascriptURLinNavigation(const String&,
-                                                     ExecutionContext*);
+String TrustedTypesCheckForJavascriptURLinNavigation(
+    const String&,
+    ExecutionContext*,
+    const DOMWrapperWorld& world);
 CORE_EXPORT String GetStringForScriptExecution(const String&,
                                                ScriptElementBase::Type,
                                                ExecutionContext*);

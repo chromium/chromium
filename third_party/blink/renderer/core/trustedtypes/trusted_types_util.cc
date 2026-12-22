@@ -12,6 +12,7 @@
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/reporting/reporting.mojom-blink.h"
 #include "third_party/blink/public/platform/platform.h"
+#include "third_party/blink/renderer/bindings/core/v8/isolated_world_csp.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_value.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_sanitizer_config.h"
@@ -39,10 +40,12 @@
 #include "third_party/blink/renderer/core/trustedtypes/trusted_script_url.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_type_policy.h"
 #include "third_party/blink/renderer/core/trustedtypes/trusted_type_policy_factory.h"
+#include "third_party/blink/renderer/platform/bindings/dom_wrapper_world.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/bindings/script_state.h"
 #include "third_party/blink/renderer/platform/heap/garbage_collected.h"
 #include "third_party/blink/renderer/platform/runtime_enabled_features.h"
+#include "third_party/blink/renderer/platform/wtf/allocator/allocator.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 
@@ -206,6 +209,68 @@ HeapVector<ScriptValue> GetDefaultCallbackArgs(
   return args;
 }
 
+// Result of CheckTrustedTypesRequired(). `world` is only meaningful if
+// `required` is true: for windows it is the main or isolated world whose
+// TrustedTypePolicyFactory and ContentSecurityPolicy apply; it is null only
+// for non-window contexts (workers, worklets, ShadowRealms), which have a
+// single world and ignore it.
+struct TrustedTypesCheckResult {
+  STACK_ALLOCATED();
+
+ public:
+  bool required = false;
+  const DOMWrapperWorld* world = nullptr;
+};
+
+// Returns whether Trusted Types are required for the world that is currently
+// running script in `execution_context`, together with that world, so callers
+// don't query the current world a second time.
+TrustedTypesCheckResult CheckTrustedTypesRequired(
+    const ExecutionContext* execution_context) {
+  if (!execution_context) {
+    return {};
+  }
+  if (!execution_context->IsWindow()) {
+    // Only windows have isolated worlds.
+    return {.required = execution_context->RequireTrustedTypes(),
+            .world = nullptr};
+  }
+  if (!DOMWrapperWorld::NonMainWorldsExistInMainThread()) {
+    if (!execution_context->RequireTrustedTypes()) {
+      return {};
+    }
+    // Without non-main worlds, the current world is either the main world or
+    // null (outside V8); both resolve to the main world.
+    return {
+        .required = true,
+        .world = &DOMWrapperWorld::MainWorld(execution_context->GetIsolate()),
+    };
+  }
+  // O(1) fast path: neither the main world nor any isolated-world CSP requires
+  // Trusted Types, so don't query the current world at all.
+  if (!execution_context->RequireTrustedTypes() &&
+      !IsolatedWorldCSP::Get().MayRequireTrustedTypes()) {
+    return {};
+  }
+  const DOMWrapperWorld* world = execution_context->GetCurrentWorld();
+  if (!world) {
+    // No V8 context is active (C++-initiated call); the main world applies.
+    world = &DOMWrapperWorld::MainWorld(execution_context->GetIsolate());
+  }
+  if (!execution_context->RequireTrustedTypesForWorld(*world)) {
+    return {};
+  }
+  return {.required = true, .world = world};
+}
+
+// `world` is null only for non-window contexts.
+TrustedTypePolicyFactory* GetTrustedTypes(
+    const ExecutionContext* execution_context,
+    const DOMWrapperWorld* world) {
+  return world ? execution_context->GetTrustedTypesForWorld(*world)
+               : execution_context->GetTrustedTypes();
+}
+
 // Handle failure of a Trusted Type assignment.
 //
 // If trusted type assignment fails, we need to
@@ -216,6 +281,7 @@ HeapVector<ScriptValue> GetDefaultCallbackArgs(
 // Returns whether the failure should be enforced.
 bool TrustedTypeFail(TrustedTypeViolationKind kind,
                      const ExecutionContext* execution_context,
+                     const DOMWrapperWorld* world,
                      const AtomicString& interface_name,
                      const AtomicString& property_name,
                      ExceptionState& exception_state,
@@ -224,10 +290,11 @@ bool TrustedTypeFail(TrustedTypeViolationKind kind,
     return true;
   }
 
-  // Test case docs (Document::CreateForTest()) might not have a window
-  // and hence no TrustedTypesPolicyFactory.
-  if (execution_context->GetTrustedTypes()) {
-    execution_context->GetTrustedTypes()->CountTrustedTypeAssignmentError();
+  // Only windows and workers have a TrustedTypePolicyFactory; other contexts
+  // (e.g., WorkletGlobalScope and NullExecutionContext) return nullptr.
+  if (TrustedTypePolicyFactory* trusted_types =
+          GetTrustedTypes(execution_context, world)) {
+    trusted_types->CountTrustedTypeAssignmentError();
   }
 
   String prefix = GetSamplePrefix(interface_name, property_name, value);
@@ -251,12 +318,13 @@ bool TrustedTypeFail(TrustedTypeViolationKind kind,
   // ContentSecurityPolicy::ReportViolation via the call to
   // AllowTrustedTypeAssignmentFailure below.
   base::UnguessableToken issue_id = base::UnguessableToken::Create();
-  bool allow =
-      execution_context->GetContentSecurityPolicy()
-          ->AllowTrustedTypeAssignmentFailure(
-              GetMessage(kind),
-              strip ? value.substr(static_cast<wtf_size_t>(strip)) : value,
-              prefix, issue_id);
+  ContentSecurityPolicy* csp = const_cast<ExecutionContext*>(execution_context)
+                                   ->GetContentSecurityPolicyForWorld(world);
+  CHECK(csp);
+  bool allow = csp->AllowTrustedTypeAssignmentFailure(
+      GetMessage(kind),
+      strip ? value.substr(static_cast<wtf_size_t>(strip)) : value, prefix,
+      issue_id);
 
   // TODO(1087743): Add a console message for Trusted Type-related Function
   // constructor failures, to warn the developer of the outstanding issues
@@ -267,11 +335,10 @@ bool TrustedTypeFail(TrustedTypeViolationKind kind,
     DCHECK(kind == kTrustedScriptAssignment ||
            kind == kTrustedScriptAssignmentAndDefaultPolicyFailed ||
            kind == kTrustedScriptAssignmentAndNoDefaultPolicyExisted);
-    execution_context->GetContentSecurityPolicy()->LogToConsole(
-        MakeGarbageCollected<ConsoleMessage>(
-            mojom::blink::ConsoleMessageSource::kRecommendation,
-            mojom::blink::ConsoleMessageLevel::kInfo,
-            kFunctionConstructorFailureConsoleMessage));
+    csp->LogToConsole(MakeGarbageCollected<ConsoleMessage>(
+        mojom::blink::ConsoleMessageSource::kRecommendation,
+        mojom::blink::ConsoleMessageLevel::kInfo,
+        kFunctionConstructorFailureConsoleMessage));
   }
   probe::OnContentSecurityPolicyViolation(
       const_cast<ExecutionContext*>(execution_context),
@@ -289,11 +356,12 @@ bool TrustedTypeFail(TrustedTypeViolationKind kind,
   return !allow;
 }
 
-TrustedTypePolicy* GetDefaultPolicy(const ExecutionContext* execution_context) {
+TrustedTypePolicy* GetDefaultPolicy(const ExecutionContext* execution_context,
+                                    const DOMWrapperWorld* world) {
   DCHECK(execution_context);
-  return execution_context->GetTrustedTypes()
-             ? execution_context->GetTrustedTypes()->defaultPolicy()
-             : nullptr;
+  TrustedTypePolicyFactory* trusted_types =
+      GetTrustedTypes(execution_context, world);
+  return trusted_types ? trusted_types->defaultPolicy() : nullptr;
 }
 
 // Functionally identical to TrustedTypesCheckForScript(const String&, ..), but
@@ -304,6 +372,7 @@ TrustedTypePolicy* GetDefaultPolicy(const ExecutionContext* execution_context) {
 String GetStringFromScriptHelper(
     const String& script,
     ExecutionContext* context,
+    const DOMWrapperWorld& world,
     // Parameters to customize error messages:
     const AtomicString& interface_name,
     const AtomicString& property_name,
@@ -313,7 +382,7 @@ String GetStringFromScriptHelper(
   if (!context) {
     return script;
   }
-  if (!RequireTrustedTypesCheck(context)) {
+  if (!context->RequireTrustedTypesForWorld(world)) {
     return script;
   }
 
@@ -332,17 +401,22 @@ String GetStringFromScriptHelper(
   //   we are not executing a source String, but an already compiled callback
   //   function.
   v8::HandleScope handle_scope(context->GetIsolate());
-  ScriptState* script_state = ToScriptStateForMainWorld(context);
-  // Can happen when the initiator context has been detached before the URL has
-  // executed. We don't know how to recover from that.
-  CHECK(script_state);
+  ScriptState* script_state =
+      ToScriptState(context, const_cast<DOMWrapperWorld&>(world));
+  if (!script_state) {
+    // Fail closed if an isolated world's context is unavailable (e.g., the
+    // frame was detached before the javascript: URL executed).
+    CHECK(world.IsIsolatedWorld());
+    return String();
+  }
   ScriptState::Scope script_state_scope(script_state);
+  DCHECK_EQ(context->GetCurrentWorld(), &world);
   DummyExceptionStateForTesting exception_state;
 
-  TrustedTypePolicy* default_policy = GetDefaultPolicy(context);
+  TrustedTypePolicy* default_policy = GetDefaultPolicy(context, &world);
   if (!default_policy) {
-    if (TrustedTypeFail(violation_kind, context, interface_name, property_name,
-                        exception_state, script)) {
+    if (TrustedTypeFail(violation_kind, context, &world, interface_name,
+                        property_name, exception_state, script)) {
       return String();
     }
     return script;
@@ -359,7 +433,7 @@ String GetStringFromScriptHelper(
 
   if (result->toString().IsNull()) {
     if (TrustedTypeFail(violation_kind_when_default_policy_failed, context,
-                        interface_name, property_name, exception_state,
+                        &world, interface_name, property_name, exception_state,
                         script)) {
       return String();
     }
@@ -375,7 +449,7 @@ String GetStringFromScriptHelper(
       !KURL(StrCat({"javascript:", result->toString()})).IsValid()) {
     if (TrustedTypeFail(
             kNavigateToJavascriptURLAndDefaultPolicyCreatedInvalidURL, context,
-            interface_name, property_name, exception_state, script)) {
+            &world, interface_name, property_name, exception_state, script)) {
       return String();
     }
     return script;
@@ -387,9 +461,7 @@ String GetStringFromScriptHelper(
 }  // namespace
 
 bool RequireTrustedTypesCheck(const ExecutionContext* execution_context) {
-  return execution_context && execution_context->RequireTrustedTypes() &&
-         !ContentSecurityPolicy::ShouldBypassMainWorldDeprecated(
-             execution_context);
+  return CheckTrustedTypesRequired(execution_context).required;
 }
 
 String TrustedTypesCheckForHTML(const String& html,
@@ -398,14 +470,16 @@ String TrustedTypesCheckForHTML(const String& html,
                                 const AtomicString& property_name,
                                 ExceptionState& exception_state) {
   // https://w3c.github.io/trusted-types/dist/spec/#abstract-opdef-process-value-with-a-default-policy
-  bool require_trusted_type = RequireTrustedTypesCheck(execution_context);
+  auto [require_trusted_type, world] =
+      CheckTrustedTypesRequired(execution_context);
   if (!require_trusted_type) {
     return html;
   }
 
-  TrustedTypePolicy* default_policy = GetDefaultPolicy(execution_context);
+  TrustedTypePolicy* default_policy =
+      GetDefaultPolicy(execution_context, world);
   if (!default_policy) {
-    if (TrustedTypeFail(kTrustedHTMLAssignment, execution_context,
+    if (TrustedTypeFail(kTrustedHTMLAssignment, execution_context, world,
                         interface_name, property_name, exception_state, html)) {
       return g_empty_string;
     }
@@ -414,7 +488,7 @@ String TrustedTypesCheckForHTML(const String& html,
 
   if (!default_policy->HasCreateHTML()) {
     if (TrustedTypeFail(kTrustedHTMLAssignmentAndNoDefaultPolicyExisted,
-                        execution_context, interface_name, property_name,
+                        execution_context, world, interface_name, property_name,
                         exception_state, html)) {
       return g_empty_string;
     } else {
@@ -436,7 +510,7 @@ String TrustedTypesCheckForHTML(const String& html,
   // Step 4: Handle null-ish string result.
   if (result->toString().IsNull()) {
     if (TrustedTypeFail(kTrustedHTMLAssignmentAndDefaultPolicyFailed,
-                        execution_context, interface_name, property_name,
+                        execution_context, world, interface_name, property_name,
                         exception_state, html)) {
       return g_empty_string;
     } else {
@@ -453,14 +527,16 @@ String TrustedTypesCheckForScript(const String& script,
                                   const AtomicString& property_name,
                                   ExceptionState& exception_state) {
   // https://w3c.github.io/trusted-types/dist/spec/#abstract-opdef-process-value-with-a-default-policy
-  bool require_trusted_type = RequireTrustedTypesCheck(execution_context);
+  auto [require_trusted_type, world] =
+      CheckTrustedTypesRequired(execution_context);
   if (!require_trusted_type) {
     return script;
   }
 
-  TrustedTypePolicy* default_policy = GetDefaultPolicy(execution_context);
+  TrustedTypePolicy* default_policy =
+      GetDefaultPolicy(execution_context, world);
   if (!default_policy) {
-    if (TrustedTypeFail(kTrustedScriptAssignment, execution_context,
+    if (TrustedTypeFail(kTrustedScriptAssignment, execution_context, world,
                         interface_name, property_name, exception_state,
                         script)) {
       return g_empty_string;
@@ -470,7 +546,7 @@ String TrustedTypesCheckForScript(const String& script,
 
   if (!default_policy->HasCreateScript()) {
     if (TrustedTypeFail(kTrustedScriptAssignmentAndNoDefaultPolicyExisted,
-                        execution_context, interface_name, property_name,
+                        execution_context, world, interface_name, property_name,
                         exception_state, script)) {
       return g_empty_string;
     } else {
@@ -493,7 +569,7 @@ String TrustedTypesCheckForScript(const String& script,
   // Step 4: Handle null-ish string result.
   if (result->toString().IsNull()) {
     if (TrustedTypeFail(kTrustedScriptAssignmentAndDefaultPolicyFailed,
-                        execution_context, interface_name, property_name,
+                        execution_context, world, interface_name, property_name,
                         exception_state, script)) {
       return g_empty_string;
     } else {
@@ -510,14 +586,16 @@ String TrustedTypesCheckForScriptURL(const String& script_url,
                                      const AtomicString& property_name,
                                      ExceptionState& exception_state) {
   // https://w3c.github.io/trusted-types/dist/spec/#abstract-opdef-process-value-with-a-default-policy
-  bool require_trusted_type = RequireTrustedTypesCheck(execution_context);
+  auto [require_trusted_type, world] =
+      CheckTrustedTypesRequired(execution_context);
   if (!require_trusted_type) {
     return script_url;
   }
 
-  TrustedTypePolicy* default_policy = GetDefaultPolicy(execution_context);
+  TrustedTypePolicy* default_policy =
+      GetDefaultPolicy(execution_context, world);
   if (!default_policy) {
-    if (TrustedTypeFail(kTrustedScriptURLAssignment, execution_context,
+    if (TrustedTypeFail(kTrustedScriptURLAssignment, execution_context, world,
                         interface_name, property_name, exception_state,
                         script_url)) {
       return g_empty_string;
@@ -527,7 +605,7 @@ String TrustedTypesCheckForScriptURL(const String& script_url,
 
   if (!default_policy->HasCreateScriptURL()) {
     if (TrustedTypeFail(kTrustedScriptURLAssignmentAndNoDefaultPolicyExisted,
-                        execution_context, interface_name, property_name,
+                        execution_context, world, interface_name, property_name,
                         exception_state, script_url)) {
       return g_empty_string;
     } else {
@@ -550,7 +628,7 @@ String TrustedTypesCheckForScriptURL(const String& script_url,
   // Step 4: Handle null-ish string result.
   if (result->toString().IsNull()) {
     if (TrustedTypeFail(kTrustedScriptURLAssignmentAndDefaultPolicyFailed,
-                        execution_context, interface_name, property_name,
+                        execution_context, world, interface_name, property_name,
                         exception_state, script_url)) {
       return g_empty_string;
     } else {
@@ -652,18 +730,20 @@ TrustedTypesCheckForParserOptions(FragmentParserOptions options,
     return options;
   }
 
-  if (!RequireTrustedTypesCheck(execution_context)) {
+  auto [require_trusted_type, world] =
+      CheckTrustedTypesRequired(execution_context);
+  if (!require_trusted_type) {
     return options;
   }
 
   const bool require_policy =
       fail_if_default_policy_is_missing || options.RequiresDefaultPolicy();
 
-  auto* default_policy = GetDefaultPolicy(execution_context);
+  auto* default_policy = GetDefaultPolicy(execution_context, world);
   if (!default_policy) {
     if (require_policy &&
         TrustedTypeFail(kTrustedHTMLParserOptionsTransform, execution_context,
-                        interface_name, property_name, exception_state,
+                        world, interface_name, property_name, exception_state,
                         g_empty_string)) {
       return std::nullopt;
     }
@@ -674,8 +754,8 @@ TrustedTypesCheckForParserOptions(FragmentParserOptions options,
     if (require_policy &&
         TrustedTypeFail(
             kTrustedHTMLParserOptionsTransformAndNoDefaultPolicyExisted,
-            execution_context, interface_name, property_name, exception_state,
-            g_empty_string)) {
+            execution_context, world, interface_name, property_name,
+            exception_state, g_empty_string)) {
       return std::nullopt;
     }
     return options;
@@ -716,8 +796,8 @@ TrustedTypesCheckForParserOptions(FragmentParserOptions options,
   if (!result) {
     if (TrustedTypeFail(
             kTrustedHTMLParserOptionsTransformAndDefaultPolicyFailed,
-            execution_context, interface_name, property_name, exception_state,
-            g_empty_string)) {
+            execution_context, world, interface_name, property_name,
+            exception_state, g_empty_string)) {
       return std::nullopt;
     }
     return options;
@@ -935,10 +1015,16 @@ String CORE_EXPORT
 GetStringForScriptExecution(const String& script,
                             const ScriptElementBase::Type type,
                             ExecutionContext* context) {
+  if (!context) {
+    return script;
+  }
+  CHECK(context->IsWindow());
+  const DOMWrapperWorld* world = context->GetCurrentWorld();
   String value = GetStringFromScriptHelper(
-      script, context, AtomicString(GetElementName(type)),
-      trusted_types_names::kText, kScriptExecution,
-      kScriptExecutionAndDefaultPolicyFailed, false);
+      script, context,
+      world ? *world : DOMWrapperWorld::MainWorld(context->GetIsolate()),
+      AtomicString(GetElementName(type)), trusted_types_names::kText,
+      kScriptExecution, kScriptExecutionAndDefaultPolicyFailed, false);
   if (!script.IsNull() && value.IsNull()) {
     context->AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
         mojom::blink::ConsoleMessageSource::kSecurity,
@@ -950,9 +1036,10 @@ GetStringForScriptExecution(const String& script,
 
 String TrustedTypesCheckForJavascriptURLinNavigation(
     const String& javascript_url,
-    ExecutionContext* context) {
+    ExecutionContext* context,
+    const DOMWrapperWorld& world) {
   return GetStringFromScriptHelper(
-      std::move(javascript_url), context, trusted_types_names::kLocation,
+      javascript_url, context, world, trusted_types_names::kLocation,
       trusted_types_names::kHref, kNavigateToJavascriptURL,
       kNavigateToJavascriptURLAndDefaultPolicyFailed, true);
 }
