@@ -6,7 +6,6 @@
 
 #include <algorithm>
 #include <array>
-#include <cstring>
 #include <iterator>
 #include <limits>
 #include <memory>
@@ -346,12 +345,12 @@ bool H264Parser::FindStartCode(base::span<const uint8_t> data,
   for (size_t i = 2; i < data.size(); ++i) {
     // The start code is "\0\0\1", ones are more unusual than zeroes, so let's
     // search for it first.
-    const uint8_t* start_code = reinterpret_cast<const uint8_t*>(UNSAFE_TODO(
-        memchr(base::to_address(data.begin() + i), 1, data.size() - i)));
-    if (!start_code) {
+    auto start_code =
+        std::ranges::find(data.begin() + i, data.end(), uint8_t{1});
+    if (start_code == data.end()) {
       break;
     }
-    i = start_code - data.data();
+    i = start_code - data.begin();
     size_t offset_temp = i - 2;
     auto [first, remain] = data.split_at(offset_temp);
 
