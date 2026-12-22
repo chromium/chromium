@@ -46,38 +46,6 @@ namespace media {
 
 namespace {
 
-// Helper to apply padding to the region outside visible rect up to the coded
-// size with the repeated last column / row of the visible rect.
-void FillRegionOutsideVisibleRect(uint8_t* data,
-                                  size_t stride,
-                                  const gfx::Size& coded_size,
-                                  const gfx::Size& visible_size) {
-  if (visible_size.IsEmpty()) {
-    if (!coded_size.IsEmpty())
-      UNSAFE_TODO(memset(data, 0, coded_size.height() * stride));
-    return;
-  }
-
-  const int coded_width = coded_size.width();
-  if (visible_size.width() < coded_width) {
-    const int pad_length = coded_width - visible_size.width();
-    uint8_t* dst = UNSAFE_TODO(data + visible_size.width());
-    for (int i = 0; i < visible_size.height();
-         ++i, UNSAFE_TODO(dst += stride)) {
-      UNSAFE_TODO(memset(dst, *(dst - 1), pad_length));
-    }
-  }
-
-  if (visible_size.height() < coded_size.height()) {
-    uint8_t* dst = UNSAFE_TODO(data + visible_size.height() * stride);
-    uint8_t* src = UNSAFE_TODO(dst - stride);
-    for (int i = visible_size.height(); i < coded_size.height();
-         ++i, UNSAFE_TODO(dst += stride)) {
-      UNSAFE_TODO(memcpy(dst, src, coded_width));
-    }
-  }
-}
-
 VideoPixelFormat ReadbackFormat(const VideoFrame& frame) {
   // The |frame|.BitDepth() restriction is to avoid treating a P010LE frame as a
   // low-bit depth frame.
@@ -580,57 +548,6 @@ scoped_refptr<VideoFrame> WrapAsI420VideoFrame(
   scoped_refptr<VideoFrame> wrapped_frame = VideoFrame::WrapVideoFrame(
       frame, PIXEL_FORMAT_I420, frame->visible_rect(), frame->natural_size());
   return wrapped_frame;
-}
-
-bool I420CopyWithPadding(const VideoFrame& src_frame, VideoFrame* dst_frame) {
-  if (!dst_frame || !dst_frame->HasDirectCpuAccess()) {
-    return false;
-  }
-
-  DCHECK_GE(dst_frame->coded_size().width(), src_frame.visible_rect().width());
-  DCHECK_GE(dst_frame->coded_size().height(),
-            src_frame.visible_rect().height());
-  DCHECK(dst_frame->visible_rect().origin().IsOrigin());
-
-  if (libyuv::I420Copy(src_frame.visible_data(VideoFrame::Plane::kY),
-                       src_frame.stride(VideoFrame::Plane::kY),
-                       src_frame.visible_data(VideoFrame::Plane::kU),
-                       src_frame.stride(VideoFrame::Plane::kU),
-                       src_frame.visible_data(VideoFrame::Plane::kV),
-                       src_frame.stride(VideoFrame::Plane::kV),
-                       dst_frame->writable_data(VideoFrame::Plane::kY),
-                       dst_frame->stride(VideoFrame::Plane::kY),
-                       dst_frame->writable_data(VideoFrame::Plane::kU),
-                       dst_frame->stride(VideoFrame::Plane::kU),
-                       dst_frame->writable_data(VideoFrame::Plane::kV),
-                       dst_frame->stride(VideoFrame::Plane::kV),
-                       src_frame.visible_rect().width(),
-                       src_frame.visible_rect().height())) {
-    return false;
-  }
-
-  // Padding the region outside the visible rect with the repeated last
-  // column / row of the visible rect. This can improve the coding efficiency.
-  FillRegionOutsideVisibleRect(dst_frame->writable_data(VideoFrame::Plane::kY),
-                               dst_frame->stride(VideoFrame::Plane::kY),
-                               dst_frame->coded_size(),
-                               src_frame.visible_rect().size());
-  FillRegionOutsideVisibleRect(
-      dst_frame->writable_data(VideoFrame::Plane::kU),
-      dst_frame->stride(VideoFrame::Plane::kU),
-      VideoFrame::PlaneSize(PIXEL_FORMAT_I420, VideoFrame::Plane::kU,
-                            dst_frame->coded_size()),
-      VideoFrame::PlaneSize(PIXEL_FORMAT_I420, VideoFrame::Plane::kU,
-                            src_frame.visible_rect().size()));
-  FillRegionOutsideVisibleRect(
-      dst_frame->writable_data(VideoFrame::Plane::kV),
-      dst_frame->stride(VideoFrame::Plane::kV),
-      VideoFrame::PlaneSize(PIXEL_FORMAT_I420, VideoFrame::Plane::kV,
-                            dst_frame->coded_size()),
-      VideoFrame::PlaneSize(PIXEL_FORMAT_I420, VideoFrame::Plane::kV,
-                            src_frame.visible_rect().size()));
-
-  return true;
 }
 
 scoped_refptr<VideoFrame> ReadbackTextureBackedFrameToMemorySync(

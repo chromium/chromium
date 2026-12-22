@@ -185,25 +185,6 @@ MEDIA_EXPORT bool ReadbackTexturePlaneToMemorySync(
 MEDIA_EXPORT scoped_refptr<VideoFrame> WrapAsI420VideoFrame(
     scoped_refptr<VideoFrame> frame);
 
-// Copy I420 video frame to match the required coded size and pad the region
-// outside the visible rect repeatedly with the last column / row up to the
-// coded size of |dst_frame|. Return false when |dst_frame| is empty or visible
-// rect is empty.
-// One application is content mirroring using HW encoder. As the required coded
-// size for encoder is unknown before capturing, memory copy is needed when the
-// coded size does not match the requirement. Padding can improve the encoding
-// efficiency in this case, as the encoder will encode the whole coded region.
-// Performance-wise, this function could be expensive as it does memory copy of
-// the whole visible rect.
-// Note:
-// 1. |src_frame| and |dst_frame| should have same size of visible rect.
-// 2. The visible rect's origin of |dst_frame| should be (0,0).
-// 3. |dst_frame|'s coded size (both width and height) should be larger than or
-// equal to the visible size, since the visible region in both frames should be
-// identical.
-[[nodiscard]] MEDIA_EXPORT bool I420CopyWithPadding(const VideoFrame& src_frame,
-                                                    VideoFrame* dst_frame);
-
 // Converts kRGBA_8888_SkColorType and kBGRA_8888_SkColorType to the appropriate
 // ARGB, XRGB, ABGR, or XBGR format. Converts kRGB_888x_SkColorType and
 // kBGR_888x_SkColorType to XBGR and XRGB, respectively. Converts
