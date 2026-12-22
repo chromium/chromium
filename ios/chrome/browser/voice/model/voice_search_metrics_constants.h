@@ -11,6 +11,12 @@
 inline constexpr char kVoiceSearchAutoSearchToggleActionHistogram[] =
     "IOS.VoiceSearch.AutoSearchToggleAction";
 
+// Histogram name for the Composebox outcome of a Voice Plate Stop-to-Edit or
+// manual idle-timeout handoff. Keep in sync with
+// //tools/metrics/histograms/metadata/ios/histograms.xml.
+inline constexpr char kVoiceSearchManualHandoffOutcomeHistogram[] =
+    "IOS.VoiceSearch.ManualHandoffOutcome";
+
 // Entry point values logged to `IOS.VoiceSearch.EntryPoint` and used for
 // `{EntryPoint}` patterned histogram suffixes.
 // These values are persisted to logs. Entries should not be renumbered and
@@ -47,5 +53,21 @@ enum class VoiceSearchAutoSearchToggleAction {
   kMaxValue = kChromeSettingsTurnedOn,
 };
 // LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSVoiceSearchAutoSearchToggleAction)
+
+// Outcome values logged to `IOS.VoiceSearch.ManualHandoffOutcome`.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(IOSVoiceSearchManualHandoffOutcome)
+enum class VoiceSearchManualHandoffOutcome {
+  kSubmittedUnmodifiedSRP = 0,
+  kSubmittedUnmodifiedAIM = 1,
+  kEditedAndSubmittedSRP = 2,
+  kEditedAndSubmittedAIM = 3,
+  kAddedContextAndSubmitted = 4,
+  kNavigatedToURL = 5,
+  kAbandoned = 6,
+  kMaxValue = kAbandoned,
+};
+// LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSVoiceSearchManualHandoffOutcome)
 
 #endif  // IOS_CHROME_BROWSER_VOICE_MODEL_VOICE_SEARCH_METRICS_CONSTANTS_H_
