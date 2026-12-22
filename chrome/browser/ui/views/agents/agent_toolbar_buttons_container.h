@@ -13,6 +13,7 @@
 #include "base/scoped_observation.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
+#include "components/prefs/pref_change_registrar.h"
 #include "extensions/common/extension_id.h"
 #include "ui/base/metadata/metadata_header_macros.h"
 #include "ui/gfx/geometry/insets.h"
@@ -107,8 +108,9 @@ class AgentToolbarButtonsContainer : public views::View,
   // flyout if it is showing.
   void CloseFlyout();
 
-  // Returns whether this container currently hosts a button for `extension_id`.
-  bool HasButtonFor(const extensions::ExtensionId& extension_id) const;
+  // Returns whether `extension_id` is an agent tracked by `AgentService`, even
+  // if its button is currently unpinned.
+  bool HandlesAgent(const extensions::ExtensionId& extension_id) const;
 
   const std::optional<extensions::ExtensionId>& active_side_panel_extension_id()
       const {
@@ -131,7 +133,8 @@ class AgentToolbarButtonsContainer : public views::View,
   void OnBoundsChanged(const gfx::Rect& previous_bounds) override;
 
  private:
-  // Updates container visibility from `can_show_` and whether any agents exist.
+  // Updates container visibility from `can_show_` and whether any agent button
+  // or the notification center button is visible.
   void UpdateVisibility();
 
   // Closes the flyout and cancels pending hovers if the buttons aren't drawn,
@@ -169,6 +172,14 @@ class AgentToolbarButtonsContainer : public views::View,
   // Toggles the all-agents flyout anchored to the notification center button.
   void HandleNotificationCenterButtonPressed(const ui::Event& event);
 
+  // Returns whether `extension_id`'s button should be visible (pinned or
+  // active side panel).
+  bool ShouldShowAgentButton(const extensions::ExtensionId& extension_id) const;
+
+  // Updates each agent button's visibility from pin state and active side
+  // panel state without rebuilding sibling buttons.
+  void UpdateButtonVisibilities();
+
   const raw_ptr<BrowserWindowInterface> browser_;
   const raw_ref<AgentService> agent_service_;
   const Style style_;
@@ -176,7 +187,7 @@ class AgentToolbarButtonsContainer : public views::View,
   bool can_show_ = true;
   gfx::Insets button_border_insets_;
   // Non-owning pointers to the child views owned by this View. Cleared before
-  // RemoveAllChildViews().
+  // removing child views.
   std::vector<raw_ptr<AgentButtonBase>> buttons_;
   // Child view showing a status across all agents' conversations. Cleared
   // before RemoveAllChildViews().
@@ -187,6 +198,7 @@ class AgentToolbarButtonsContainer : public views::View,
   bool suppress_next_notification_center_toggle_ = false;
   AgentFlyoutBubbleController flyout_;
   std::optional<extensions::ExtensionId> active_side_panel_extension_id_;
+  PrefChangeRegistrar pref_change_registrar_;
   base::ScopedObservation<AgentService, AgentService::Observer>
       agent_service_observation_{this};
 };

@@ -23,6 +23,7 @@
 #include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/one_shot_event.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -51,7 +52,9 @@
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "extensions/browser/extension_prefs.h"
+#include "extensions/browser/extension_system.h"
 #include "extensions/browser/image_loader.h"
+#include "extensions/browser/uninstall_reason.h"
 #include "extensions/common/constants.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_set.h"
@@ -659,6 +662,11 @@ AgentService::AgentService(content::BrowserContext* context)
     if (extensions::AgentInfo::IsAgent(*extension)) {
       AddAgent(*extension);
     }
+  }
+  if (auto* extension_system = extensions::ExtensionSystem::Get(context_)) {
+    extension_system->ready().Post(
+        FROM_HERE, base::BindOnce(&AgentService::PruneUnpinnedExtensionIds,
+                                  weak_ptr_factory_.GetWeakPtr()));
   }
 }
 
@@ -2656,4 +2664,51 @@ void AgentService::OnExtensionUnloaded(
   }
 }
 
+void AgentService::PruneUnpinnedExtensionIds() {
+  Profile* profile = Profile::FromBrowserContext(context_);
+  PrefService* pref_service = profile ? profile->GetPrefs() : nullptr;
+  auto* registry = extensions::ExtensionRegistry::Get(context_);
+  auto* ext_prefs = extensions::ExtensionPrefs::Get(context_);
+  if (!pref_service || !registry) {
+    return;
+  }
+  std::vector<extensions::ExtensionId> stale_ids;
+  for (const base::Value& value :
+       pref_service->GetList(prefs::kAgentsUnpinnedExtensionIds)) {
+    if (!value.is_string()) {
+      continue;
+    }
+    const std::string& id = value.GetString();
+    // Keep IDs for any installed extension (including disabled/terminated ones
+    // in `ExtensionRegistry`, or persisted installs in `ExtensionPrefs` when
+    // extensions are disabled via `--disable-extensions`) as well as synthetic
+    // test agents injected via SetAgentsForTesting().
+    const bool is_installed_in_prefs =
+        ext_prefs &&
+        ext_prefs
+            ->GetInstalledExtensionInfo(id,
+                                        /*include_component_extensions=*/true)
+            .has_value();
+    if (!registry->GetInstalledExtension(id) && !is_installed_in_prefs &&
+        !GetAgent(id)) {
+      stale_ids.push_back(id);
+    }
+  }
+  for (const extensions::ExtensionId& id : stale_ids) {
+    // Clearing the unpinned pref entry ensures a later reinstall starts pinned.
+    prefs::SetAgentPinned(pref_service, id, /*pinned=*/true);
+  }
+}
+
+void AgentService::OnExtensionUninstalled(
+    content::BrowserContext* browser_context,
+    const extensions::Extension* extension,
+    extensions::UninstallReason reason) {
+  Profile* profile = Profile::FromBrowserContext(context_);
+  if (PrefService* pref_service = profile ? profile->GetPrefs() : nullptr) {
+    // Remove the uninstalled extension from the unpinned list pref so a later
+    // reinstall starts pinned.
+    prefs::SetAgentPinned(pref_service, extension->id(), /*pinned=*/true);
+  }
+}
 }  // namespace agents

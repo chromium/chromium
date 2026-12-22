@@ -41,10 +41,12 @@
 #include "chrome/browser/agents/agent_permissions_manager.h"
 #include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service_factory.h"
+#include "chrome/browser/extensions/test_extension_system.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/test/base/testing_profile.h"
 #include "components/keyed_service/core/keyed_service.h"
 #include "components/prefs/pref_service.h"
+#include "components/sync/model/string_ordinal.h"
 #include "components/tabs/public/mock_tab_interface.h"
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
@@ -52,6 +54,8 @@
 #include "content/public/test/navigation_simulator.h"
 #include "extensions/browser/extension_prefs.h"
 #include "extensions/browser/extension_registry.h"
+#include "extensions/browser/extension_system.h"
+#include "extensions/browser/uninstall_reason.h"
 #include "extensions/browser/unloaded_extension_reason.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/extension_builder.h"
@@ -4087,6 +4091,81 @@ TEST(AgentServicePersistedPermissionsTest, TabPrecedenceRevokeAndUnload) {
   EXPECT_FALSE(service->HasPersistedTabPermission(id, read_handle,
                                                   /*require_write=*/false));
   EXPECT_FALSE(service->HasPersistedOriginPermission(id, origin));
+}
+
+TEST_F(AgentServiceTest, UninstallClearsUnpinnedPrefEntry) {
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+  scoped_refptr<const extensions::Extension> agent =
+      extensions::ExtensionBuilder("Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  LoadExtension(agent);
+
+  prefs::SetAgentPinned(profile_.GetPrefs(), agent->id(), false);
+  EXPECT_FALSE(prefs::IsAgentPinned(profile_.GetPrefs(), agent->id()));
+
+  // Unloading an extension for disable or update preserves its unpinned state.
+  registry->RemoveEnabled(agent->id());
+  registry->TriggerOnUnloaded(agent.get(),
+                              extensions::UnloadedExtensionReason::DISABLE);
+  EXPECT_FALSE(prefs::IsAgentPinned(profile_.GetPrefs(), agent->id()));
+
+  LoadExtension(agent);
+  registry->RemoveEnabled(agent->id());
+  registry->TriggerOnUnloaded(agent.get(),
+                              extensions::UnloadedExtensionReason::UPDATE);
+  EXPECT_FALSE(prefs::IsAgentPinned(profile_.GetPrefs(), agent->id()));
+
+  // Uninstalling clears the unpinned pref entry so a reinstall starts pinned.
+  registry->TriggerOnUninstalled(agent.get(),
+                                 extensions::UNINSTALL_REASON_USER_INITIATED);
+  EXPECT_TRUE(prefs::IsAgentPinned(profile_.GetPrefs(), agent->id()));
+}
+
+TEST_F(AgentServiceTest, ExtensionSystemReadyPrunesStaleUnpinnedPrefEntries) {
+  auto* registry = extensions::ExtensionRegistry::Get(&profile_);
+  scoped_refptr<const extensions::Extension> enabled_agent =
+      extensions::ExtensionBuilder("Enabled Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  scoped_refptr<const extensions::Extension> disabled_agent =
+      extensions::ExtensionBuilder("Disabled Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  scoped_refptr<const extensions::Extension> prefs_only_agent =
+      extensions::ExtensionBuilder("Prefs Only Agent")
+          .SetManifestKey("agent", base::DictValue())
+          .Build();
+  registry->AddEnabled(enabled_agent);
+  registry->AddDisabled(disabled_agent);
+  // Persisted install absent from ExtensionRegistry (e.g.
+  // `--disable-extensions`).
+  extensions::ExtensionPrefs::Get(&profile_)->OnExtensionInstalled(
+      prefs_only_agent.get(), /*disable_reasons=*/{}, syncer::StringOrdinal(),
+      /*install_parameter=*/"");
+
+  constexpr char kStaleExtensionId[] = "cccccccccccccccccccccccccccccccc";
+  prefs::SetAgentPinned(profile_.GetPrefs(), enabled_agent->id(), false);
+  prefs::SetAgentPinned(profile_.GetPrefs(), disabled_agent->id(), false);
+  prefs::SetAgentPinned(profile_.GetPrefs(), prefs_only_agent->id(), false);
+  prefs::SetAgentPinned(profile_.GetPrefs(), kStaleExtensionId, false);
+
+  AgentService* service = AgentServiceFactory::GetForProfile(&profile_);
+  ASSERT_NE(nullptr, service);
+  auto* extension_system = static_cast<extensions::TestExtensionSystem*>(
+      extensions::ExtensionSystem::Get(&profile_));
+  ASSERT_NE(nullptr, extension_system);
+  extension_system->SetReady();
+
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return prefs::IsAgentPinned(profile_.GetPrefs(), kStaleExtensionId);
+  }));
+  EXPECT_FALSE(prefs::IsAgentPinned(profile_.GetPrefs(), enabled_agent->id()));
+  EXPECT_FALSE(prefs::IsAgentPinned(profile_.GetPrefs(), disabled_agent->id()));
+  EXPECT_FALSE(
+      prefs::IsAgentPinned(profile_.GetPrefs(), prefs_only_agent->id()));
 }
 
 }  // namespace

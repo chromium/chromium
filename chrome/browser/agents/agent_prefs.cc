@@ -123,6 +123,7 @@ void RegisterProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
                                 kDefaultShowActuationOverlay);
   registry->RegisterListPref(kAgentsAlwaysAllowedOrigins);
   registry->RegisterListPref(kAgentsAlwaysDisallowedOrigins);
+  registry->RegisterListPref(kAgentsUnpinnedExtensionIds);
 }
 
 EntryPointPosition GetEntryPointPosition(const PrefService* prefs) {
@@ -362,6 +363,38 @@ bool AddAlwaysDisallowedOrigin(PrefService* prefs, const url::Origin& origin) {
 void RemoveAlwaysDisallowedOrigin(PrefService* prefs,
                                   const url::Origin& origin) {
   RemoveOriginFromListPref(prefs, kAgentsAlwaysDisallowedOrigins, origin);
+}
+
+bool IsAgentPinned(const PrefService* prefs, std::string_view extension_id) {
+  if (!prefs || extension_id.empty()) {
+    return true;
+  }
+  const base::ListValue& unpinned = prefs->GetList(kAgentsUnpinnedExtensionIds);
+  return !unpinned.contains(extension_id);
+}
+
+void SetAgentPinned(PrefService* prefs,
+                    std::string_view extension_id,
+                    bool pinned) {
+  if (!prefs || extension_id.empty()) {
+    return;
+  }
+  if (IsAgentPinned(prefs, extension_id) == pinned) {
+    return;
+  }
+  ScopedListPrefUpdate update(prefs, kAgentsUnpinnedExtensionIds);
+  if (pinned) {
+    update->EraseValue(base::Value(extension_id));
+  } else {
+    update->Append(extension_id);
+  }
+}
+
+void ToggleAgentPinned(PrefService* prefs, std::string_view extension_id) {
+  if (!prefs || extension_id.empty()) {
+    return;
+  }
+  SetAgentPinned(prefs, extension_id, !IsAgentPinned(prefs, extension_id));
 }
 
 }  // namespace agents::prefs
