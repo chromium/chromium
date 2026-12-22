@@ -11,24 +11,24 @@ requestWillBeSent count: 4
     has connectionId: true
  redirectResponse of redirect3.pl:
   302 redirect2.pl
-    securityState: secure
-    securityDetails: subjectName=, has TLS protocol=true
+    securityState: unknown
+    securityDetails: subjectName=undefined, has TLS protocol=false
     remoteIPAddress: 127.0.0.1
     remotePort: 8443
     protocol: http/1.1
     has connectionId: true
  redirectResponse of final.js:
   301 redirect3.pl
-    securityState: secure
-    securityDetails: subjectName=, has TLS protocol=true
+    securityState: unknown
+    securityDetails: subjectName=undefined, has TLS protocol=false
     remoteIPAddress: 127.0.0.1
     remotePort: 8443
     protocol: http/1.1
     has connectionId: true
  final response:
   200 final.js
-    securityState: secure
-    securityDetails: subjectName=, has TLS protocol=true
+    securityState: unknown
+    securityDetails: subjectName=undefined, has TLS protocol=false
     remoteIPAddress: 127.0.0.1
     remotePort: 8443
     protocol: http/1.1

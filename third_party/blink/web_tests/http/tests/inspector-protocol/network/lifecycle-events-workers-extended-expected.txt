@@ -1,8 +1,8 @@
 Tests connection and security fields for a shared worker main script and subresource, a service worker subresource, and a redirected dedicated worker main script.
 --- shared worker main script (page Network disabled)
 status: 200
-securityState: unknown
-has securityDetails: false
+securityState: secure
+has securityDetails: true
 remoteIPAddress: 127.0.0.1
 remotePort: 8443
 protocol: http/1.1
@@ -22,8 +22,8 @@ remotePort: 8443
 protocol: http/1.1
 --- redirected dedicated worker main script (page Network disabled)
 status: 200
-securityState: unknown
-has securityDetails: false
+securityState: secure
+has securityDetails: true
 remoteIPAddress: 127.0.0.1
 remotePort: 8443
 protocol: http/1.1

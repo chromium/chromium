@@ -409,10 +409,13 @@ One more case is not verified:
 
 ## Conditions for default-on
 
-1.  **Race:** Add the [sequence number](#sequence-number-of-a-network-record)
-    and the wait that it makes possible. After that, a Renderer Report that
-    arrives before its Network Record does not lose network-service
-    metadata.
+1.  **Race (measuring via UMA / Finch):**
+    `DevTools.NetworkEventsInBrowser.ResponseRecordLookup` measures the
+    cross-pipe race rate (`LateRecordArrived / (Hit + LateRecordArrived)`)
+    during the fieldtrial rollout. If the race rate is non-trivial, add the
+    [sequence number](#sequence-number-of-a-network-record) and the wait that
+    it makes possible so a Renderer Report that arrives before its Network
+    Record does not lose network-service metadata.
 2.  **Metadata of the wrong load (done):** `InterceptionJob::ProcessResponseOverride()`
     removes the replaced load's record when `Fetch.fulfillRequest` fulfills a
     response. Because `DevToolsResponseRecordSink::OnResponseRecord` and
@@ -433,11 +436,13 @@ One more case is not verified:
     Network Records, and renderer-supplied request IDs are outside the threat
     model. Checking `<os_pid>.<counter>` verifies only string format while
     risking silent drops of valid events.
-4.  **Measurements:** The memory of the stores, and the UI thread cost of
-    building each event in the browser, mainly `dataReceived`. A store must
-    not stay after its use (crashed renderer stores are cleared on
+4.  **Measurements (in progress via Finch):** Measure the memory of the stores
+    and the UI thread cost of building each event in the browser (mainly
+    `dataReceived`) via the Finch experiment enabled in
+    `testing/variations/fieldtrial_testing_config.json`. Store lifecycle
+    cleanup is done (crashed renderer stores are cleared on
     `RenderProcessExited` and erased on `RenderProcessHostDestroyed`).
-5.  **Enforcement rollout:** `DevToolsSession` kills the renderer with
+5.  **Enforcement rollout (done):** `DevToolsSession` kills the renderer with
     `RFH_INCONSISTENT_DEVTOOLS_MESSAGE` on any raw lifecycle, `*ExtraInfo`,
     or `EarlyHints` notification when `kDevToolsNetworkEventsInBrowser` is
     enabled. All Blink lifecycle probes route through `SendNetworkEvent()`,

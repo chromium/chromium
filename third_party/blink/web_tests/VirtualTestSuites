@@ -738,7 +738,7 @@
     ]
   },
   {
-    "prefix": "devtools-network-events-in-browser",
+    "prefix": "devtools-network-events-in-browser-disabled",
     "platforms": [
       "Linux"
     ],
@@ -761,7 +761,7 @@
       "http/tests/inspector-protocol/network/lifecycle-events-worklet.js"
     ],
     "args": [
-      "--enable-features=DevToolsNetworkEventsInBrowser"
+      "--disable-features=DevToolsNetworkEventsInBrowser"
     ],
     "expires": "Jun 1, 2027",
     "owners": [

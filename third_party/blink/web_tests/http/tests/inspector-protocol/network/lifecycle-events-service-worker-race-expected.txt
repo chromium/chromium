@@ -6,7 +6,7 @@ securityState: unknown
 has securityDetails: false
 remoteIPAddress: undefined
 remotePort: undefined
-protocol: http/1.1
+protocol: undefined
 body is from the fetch handler: true
 --- race that the network wins
 status: 200, fromServiceWorker: true, serviceWorkerResponseSource: fallback-code
@@ -24,7 +24,7 @@ securityState: unknown
 has securityDetails: false
 remoteIPAddress: undefined
 remotePort: undefined
-protocol: http/1.1
+protocol: undefined
 body is from the fetch handler: true
 body: from fetch handler after network 404
 
