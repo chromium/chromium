@@ -19,6 +19,7 @@ import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
 /** Unit tests for {@link TtcSessionWindowTracker}. */
@@ -50,6 +51,7 @@ public class TtcSessionWindowTrackerTest {
 
     @Before
     public void setUp() {
+        ResettersForTesting.register(TtcSessionWindowTracker::resetForTesting);
         mTracker =
                 new TtcSessionWindowTracker(() -> mEndSessionCount++, () -> mWindowsChangedCount++);
     }
@@ -417,5 +419,34 @@ public class TtcSessionWindowTrackerTest {
         mTracker.destroy();
         ShadowLooper.idleMainLooper();
         assertEquals(0, mEndSessionCount);
+    }
+
+    // The reset that tests run between test cases.
+
+    // It stops a tracker from waiting. It doesn't just forget the tracker while the tracker still
+    // listens for activity changes.
+    @Test
+    public void testResetStopsWaitingTrackers() {
+        addStoppedHostWindow(mWindowA);
+        Activity starting = createActivity(HostActivity.class, ActivityState.RESUMED);
+        mTracker.removeVisibleWindow(mWindowA);
+        assertEquals(0, mEndSessionCount);
+
+        TtcSessionWindowTracker.resetForTesting();
+
+        ApplicationStatus.onStateChangeForTesting(starting, ActivityState.STOPPED);
+        assertEquals(0, mEndSessionCount);
+    }
+
+    // It forgets which activity classes host the session UI, so an activity type that reported in
+    // one test case isn't waited for in the next.
+    @Test
+    public void testResetForgetsReadyWindows() {
+        addStoppedHostWindow(mWindowA);
+        TtcSessionWindowTracker.resetForTesting();
+        createActivity(HostActivity.class, ActivityState.RESUMED);
+
+        mTracker.removeVisibleWindow(mWindowA);
+        assertEquals(1, mEndSessionCount);
     }
 }

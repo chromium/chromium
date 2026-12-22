@@ -46,6 +46,7 @@ import org.robolectric.annotation.Config;
 import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
 import org.chromium.base.test.BaseRobolectricTestRunner;
@@ -128,6 +129,7 @@ public class TtcSessionMediatorTest {
 
     @Before
     public void setUp() {
+        ResettersForTesting.register(TtcSessionWindowTracker::resetForTesting);
         mModel = new PropertyModel(TtcSessionProperties.ALL_KEYS);
         mProfileSupplier = ObservableSuppliers.createMonotonic();
         mEntryPoint = new TtcEntryPoint();

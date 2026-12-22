@@ -10,7 +10,6 @@ import android.os.Handler;
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
 import org.chromium.base.ApplicationStatus.ActivityStateListener;
-import org.chromium.base.ResettersForTesting;
 import org.chromium.base.ThreadUtils;
 import org.chromium.build.annotations.NullMarked;
 
@@ -103,18 +102,26 @@ class TtcSessionWindowTracker {
         ThreadUtils.assertOnUiThread();
         sReadyActivities.add(activity);
         sHostActivityClasses.add(activity.getClass());
-        // A lambda, so that it is optimized away with the call outside of tests.
-        ResettersForTesting.register(
-                () -> {
-                    sReadyActivities.clear();
-                    sHostActivityClasses.clear();
-                    sWaitingTrackers.clear();
-                });
         // Copied because a tracker that stops waiting removes itself.
         for (TtcSessionWindowTracker tracker : new ArrayList<>(sWaitingTrackers)) {
             // Ending one session may have stopped another tracker from waiting.
             if (tracker.mWaitingForWindow) tracker.endSessionUnlessWindowStarting();
         }
+    }
+
+    /**
+     * Forgets which windows reported ready and stops every tracker from waiting, without ending its
+     * session. A test whose activities don't outlive it registers this with ResettersForTesting, so
+     * that the next test starts clean. It isn't registered from {@link #onWindowReady}, because
+     * tests that reuse an activity across test cases need that activity to stay ready.
+     */
+    static void resetForTesting() {
+        // Copied because a tracker that stops waiting removes itself.
+        for (TtcSessionWindowTracker tracker : new ArrayList<>(sWaitingTrackers)) {
+            tracker.setWaitingForWindow(false);
+        }
+        sReadyActivities.clear();
+        sHostActivityClasses.clear();
     }
 
     /** Records that {@code window} is visible and hosting the session UI. Idempotent. */

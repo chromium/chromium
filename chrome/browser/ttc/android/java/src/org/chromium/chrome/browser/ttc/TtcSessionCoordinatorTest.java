@@ -40,6 +40,7 @@ import org.mockito.junit.MockitoRule;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
+import org.chromium.base.ResettersForTesting;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.SettableMonotonicObservableSupplier;
@@ -95,6 +96,7 @@ public class TtcSessionCoordinatorTest {
 
     @Before
     public void setUp() {
+        ResettersForTesting.register(TtcSessionWindowTracker::resetForTesting);
         mActivity = Robolectric.buildActivity(Activity.class).setup().get();
         mActivity.setTheme(R.style.Theme_BrowserUI_DayNight);
         mRoot = new FrameLayout(mActivity);

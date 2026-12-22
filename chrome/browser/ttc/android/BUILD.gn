@@ -170,6 +170,7 @@ robolectric_library("junit") {
     "//base:base_java_test_support",
     "//base:base_junit_test_support",
     "//base:callback_java",
+    "//base:resetters_java",
     "//base:supplier_java",
     "//base:unowned_user_data_java",
     "//chrome/app:java_strings_grd",
