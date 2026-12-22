@@ -36,6 +36,7 @@ x86_asm_sources = [
   "libdav2d/src/x86/refmvs.asm",
   "libdav2d/src/x86/refmvs_temporal.asm",
   "libdav2d/src/x86/stx16_avx2.asm",
+  "libdav2d/src/x86/stx16_avx512.asm",
   "libdav2d/src/x86/stx_avx2.asm",
   "libdav2d/src/x86/stx_avx512.asm",
   "libdav2d/src/x86/wiener_avx2.asm",
@@ -58,7 +59,9 @@ arm32_asm_sources = [
 arm64_asm_sources = [
   "libdav2d/src/arm/64/cdef.S",
   "libdav2d/src/arm/64/cdef16.S",
+  "libdav2d/src/arm/64/const.S",
   "libdav2d/src/arm/64/deblock.S",
+  "libdav2d/src/arm/64/deblock16.S",
   "libdav2d/src/arm/64/filmgrain.S",
   "libdav2d/src/arm/64/filmgrain16.S",
   "libdav2d/src/arm/64/ipred.S",

@@ -2,7 +2,7 @@ Name: dav2d is an AV2 decoder :)
 Short Name: dav2d
 URL: https://code.videolan.org/videolan/dav2d
 Version: 0.0.1
-Revision: 5453e990e31cbb50eee06deb2da7876589d61c71
+Revision: 8ea1184362ec46f2861f30133d388f5a7c798a80
 Update Mechanism: Manual (https://crbug.com/576731818)
 License: BSD-2-Clause
 License File: LICENSE

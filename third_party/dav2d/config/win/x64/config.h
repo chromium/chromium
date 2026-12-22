@@ -99,7 +99,7 @@
 
 #define UNICODE 1
 
-#define _CRT_DECLARE_NONSTDC_NAMES 1
+#define _OFF_T_DEFINED 1
 
 #define _UNICODE 1
 
@@ -107,6 +107,10 @@
 
 #define __USE_MINGW_ANSI_STDIO 1
 
+#define _off_t long
+
 #define fseeko _fseeki64
 
 #define ftello _ftelli64
+
+#define off_t int64_t
