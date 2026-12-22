@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "base/check.h"
@@ -73,6 +74,7 @@
 #include "components/strings/grit/components_strings.h"
 #include "net/base/registry_controlled_domains/registry_controlled_domain.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/gfx/range/range.h"
 #include "url/gurl.h"
@@ -911,22 +913,21 @@ std::vector<const EntityInstance*> OrderedEntitiesForSuggestion(
 }
 
 // Returns whether the `entity` is allowed to be suggested as a primary
-// suggestion for `trigger_field_origin` on `client`.
-// For domain-constrained entity types (such as `kOrder` or `kShipment`), this
-// requires `trigger_field_origin` to match the primary main frame's origin and
-// the entity's associated domain to match that origin (via PSL matching). For
-// other entity types, returns true.
+// suggestion for `trigger_field_origin` on `client`, as specified by
+// `EntityType::suggestion_visibility()`.
 bool IsAllowedForPageOrigin(const EntityInstance& entity,
                             const AutofillClient& client,
                             const url::Origin& trigger_field_origin) {
-  if (!DoesEntityTypeSupportAffiliations(entity.type())) {
-    return true;
-  }
-  if (client.GetLastCommittedPrimaryMainFrameOrigin() != trigger_field_origin) {
-    return false;
-  }
-  return entity.IsAffiliatedWithOrigin(
-      client.GetLastCommittedPrimaryMainFrameOrigin());
+  return std::visit(
+      absl::Overload{
+          [](const EntityType::AllHostnamesVisibility&) { return true; },
+          [&](const EntityType::SameEtldPlusOneVisibility&) {
+            const url::Origin& main_frame_origin =
+                client.GetLastCommittedPrimaryMainFrameOrigin();
+            return main_frame_origin == trigger_field_origin &&
+                   entity.IsAffiliatedWithOrigin(main_frame_origin);
+          }},
+      entity.type().suggestion_visibility());
 }
 
 std::vector<const EntityInstance*> GetEntitiesForSuggestion(
@@ -1075,7 +1076,10 @@ bool HasPersonalContextSuggestion(
 }
 
 // Returns the parent `Suggestion` for a fallback menu which displays entities
-// that do not match the current domain.
+// that do not match the current domain. Only called for entity types whose
+// `EntityType::suggestion_visibility()` has a submenu fallback.
+// TODO(b/598122096): Replace the per-type labels and suggestion types with a
+// generic one.
 Suggestion CreateParentFallbackSuggestion(EntityType entity_type,
                                           bool has_primary_suggestions,
                                           std::vector<Suggestion> children) {
@@ -1200,29 +1204,25 @@ void AppendDomainFallbackSuggestions(
     AutofillClient& client,
     DenseSet<AutofillAiUiSection>& ui_sections) {
   for (EntityType entity_type : DenseSet<EntityType>::all()) {
-    switch (entity_type.name()) {
-      case EntityTypeName::kOrder:
-      case EntityTypeName::kShipment: {
-        const bool has_primary_suggestions = std::ranges::any_of(
-            entities_to_suggest, [&](const EntityInstance& entity) {
-              return entity.type() == entity_type;
-            });
-        if (std::optional<Suggestion> fallback_suggestion =
-                CreateDomainFallbackSuggestion(
-                    form, trigger_field, entity_type, has_primary_suggestions,
-                    all_entities, assignment, client, &ui_sections)) {
-          suggestions.push_back(std::move(*fallback_suggestion));
-        }
-        break;
-      }
-      case EntityTypeName::kPassport:
-      case EntityTypeName::kDriversLicense:
-      case EntityTypeName::kVehicle:
-      case EntityTypeName::kNationalIdCard:
-      case EntityTypeName::kKnownTravelerNumber:
-      case EntityTypeName::kRedressNumber:
-      case EntityTypeName::kFlightReservation:
-        break;
+    const bool has_submenu_fallback = std::visit(
+        absl::Overload{
+            [](const EntityType::AllHostnamesVisibility&) { return false; },
+            [](const EntityType::SameEtldPlusOneVisibility& visibility) {
+              return visibility.submenu_fallback;
+            }},
+        entity_type.suggestion_visibility());
+    if (!has_submenu_fallback) {
+      continue;
+    }
+    const bool has_primary_suggestions = std::ranges::any_of(
+        entities_to_suggest, [&](const EntityInstance& entity) {
+          return entity.type() == entity_type;
+        });
+    if (std::optional<Suggestion> fallback_suggestion =
+            CreateDomainFallbackSuggestion(
+                form, trigger_field, entity_type, has_primary_suggestions,
+                all_entities, assignment, client, &ui_sections)) {
+      suggestions.push_back(std::move(*fallback_suggestion));
     }
   }
 }

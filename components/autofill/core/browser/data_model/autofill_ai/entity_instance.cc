@@ -84,27 +84,6 @@ GURL GetGURLFromDomain(std::u16string_view domain) {
   return GURL(domain_str);
 }
 
-// Returns the `AttributeType` that defines the domain association for
-// domain-constrained entity types (e.g., `kOrder`, `kShipment`), or
-// `std::nullopt` if the entity type is not domain-constrained.
-constexpr std::optional<AttributeType> GetDomainAttributeType(EntityType type) {
-  switch (type.name()) {
-    case EntityTypeName::kOrder:
-      return AttributeType(AttributeTypeName::kOrderMerchantDomain);
-    case EntityTypeName::kShipment:
-      return AttributeType(AttributeTypeName::kShipmentCarrierDomain);
-    case EntityTypeName::kPassport:
-    case EntityTypeName::kDriversLicense:
-    case EntityTypeName::kVehicle:
-    case EntityTypeName::kNationalIdCard:
-    case EntityTypeName::kKnownTravelerNumber:
-    case EntityTypeName::kRedressNumber:
-    case EntityTypeName::kFlightReservation:
-      return std::nullopt;
-  }
-  return std::nullopt;
-}
-
 // Returns the normalized value of the `attribute`. If `suffix_length` is
 // provided, only the suffix of that length is returned.
 std::u16string NormalizeAttributeValue(
@@ -785,8 +764,13 @@ bool EntityInstance::IsUnmaskedEntity() const {
 }
 
 bool EntityInstance::IsAffiliatedWithOrigin(const url::Origin& origin) const {
-  std::optional<AttributeType> domain_attr_type =
-      GetDomainAttributeType(type());
+  const std::optional<AttributeType> domain_attr_type = std::visit(
+      absl::Overload{
+          [](const EntityType::AllHostnamesVisibility&)
+              -> std::optional<AttributeType> { return std::nullopt; },
+          [](const EntityType::SameEtldPlusOneVisibility& visibility)
+              -> std::optional<AttributeType> { return visibility.attribute; }},
+      type().suggestion_visibility());
   if (!domain_attr_type) {
     return false;
   }
@@ -924,10 +908,6 @@ bool EntityInstance::FrecencyOrder::operator()(
 
   return std::tuple(get_ranking_score(lhs), lhs.use_date()) >
          std::tuple(get_ranking_score(rhs), rhs.use_date());
-}
-
-bool DoesEntityTypeSupportAffiliations(EntityType type) {
-  return GetDomainAttributeType(type).has_value();
 }
 
 }  // namespace autofill

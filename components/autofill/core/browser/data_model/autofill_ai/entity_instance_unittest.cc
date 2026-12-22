@@ -1060,17 +1060,6 @@ INSTANTIATE_TEST_SUITE_P(
                 "ppid=123-456%3A789&utm_source=chrome&utm_medium=settings&"
                 "utm_campaign=enhanced_autofill"}));
 
-TEST_F(AutofillEntityInstanceTest, DoesEntityTypeSupportAffiliations) {
-  using enum EntityTypeName;
-  EXPECT_TRUE(DoesEntityTypeSupportAffiliations(EntityType(kOrder)));
-  EXPECT_TRUE(DoesEntityTypeSupportAffiliations(EntityType(kShipment)));
-  for (EntityTypeName name :
-       {kPassport, kDriversLicense, kVehicle, kNationalIdCard,
-        kKnownTravelerNumber, kRedressNumber, kFlightReservation}) {
-    EXPECT_FALSE(DoesEntityTypeSupportAffiliations(EntityType(name)));
-  }
-}
-
 TEST_F(AutofillEntityInstanceTest, IsAffiliatedWithOrigin) {
   auto make_origin = [](std::string_view url) {
     return url::Origin::Create(GURL(url));

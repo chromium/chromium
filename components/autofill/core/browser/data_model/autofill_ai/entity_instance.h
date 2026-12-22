@@ -591,8 +591,8 @@ class EntityInstance final {
   // Returns whether the entity's domain attribute (e.g., merchant domain for
   // orders or carrier domain for shipments) matches `origin` via extended
   // public suffix domain matching. Returns `false` for opaque origins, if the
-  // entity type is not domain-constrained, or if the domain attribute is
-  // missing or empty.
+  // entity type has no domain attribute, or if the domain attribute is missing
+  // or empty.
   bool IsAffiliatedWithOrigin(const url::Origin& origin) const;
 
   // Returns a copy of `this` with a new `id`.
@@ -703,10 +703,6 @@ constexpr EntityInstance::PersonalContextSpiiType GetPersonalContextSpiiType(
 
   return EntityInstance::PersonalContextSpiiType::kUnsupported;
 }
-
-// Returns whether `type` supports URL affiliations (e.g., `kOrder`,
-// `kShipment`).
-bool DoesEntityTypeSupportAffiliations(EntityType type);
 
 }  // namespace autofill
 

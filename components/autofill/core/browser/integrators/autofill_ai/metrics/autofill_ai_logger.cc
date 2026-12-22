@@ -12,6 +12,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 
 #include "base/check.h"
 #include "base/check_deref.h"
@@ -43,6 +44,7 @@
 #include "components/autofill/core/common/unique_ids.h"
 #include "components/metrics/profile_metrics_service.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
+#include "third_party/abseil-cpp/absl/functional/overload.h"
 #include "url/gurl.h"
 #include "url/origin.h"
 
@@ -160,7 +162,14 @@ void AutofillAiLogger::OnFormHasDataToFill(
          DenseSet<EntityInstance::RecordType>::all()) {
       form_states_[form_id][entity_type][record_type].has_data_to_fill =
           entity_types_by_record_type[record_type].contains(entity_type);
-      if (DoesEntityTypeSupportAffiliations(entity_type)) {
+      const bool has_domain_attribute = std::visit(
+          absl::Overload{
+              [](const EntityType::AllHostnamesVisibility&) { return false; },
+              [](const EntityType::SameEtldPlusOneVisibility&) {
+                return true;
+              }},
+          entity_type.suggestion_visibility());
+      if (has_domain_attribute) {
         affiliated_form_states_[form_id][entity_type][record_type]
             .has_data_to_fill =
             affiliated_entity_types_by_record_type[record_type].contains(
