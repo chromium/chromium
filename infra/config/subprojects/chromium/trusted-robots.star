@@ -30,14 +30,14 @@ luci.bucket(
             ],
         ),
         luci.binding(
-            roles = "role/scheduler.owner",
+            roles = "role/scheduler.operator",
             groups = [
                 "mdb/chrome-troopers",
                 "mdb/chops-security-oncallers",
             ],
         ),
         luci.binding(
-            roles = "role/buildbucket.triggerer",
+            roles = "role/buildbucket.limitedTriggerer",
             groups = [
                 "mdb/chrome-troopers",
             ],

@@ -114,7 +114,7 @@ luci.project(
             groups = "all",
         ),
         luci.binding(
-            roles = "role/scheduler.owner",
+            roles = "role/scheduler.operator",
             groups = "project-chromium-admins",
         ),
         luci.binding(

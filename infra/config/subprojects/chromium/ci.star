@@ -34,9 +34,6 @@ luci.bucket(
         ),
         luci.binding(
             roles = "role/buildbucket.triggerer",
-            groups = [
-                "project-chromium-ci-schedulers",
-            ],
             users = [
                 # Allow chrome-release/branch builders on luci.chrome.official.infra
                 # to schedule builds
@@ -44,16 +41,14 @@ luci.bucket(
             ],
         ),
         luci.binding(
-            roles = "role/buildbucket.owner",
-            groups = "project-chromium-admins",
-        ),
-        luci.binding(
-            roles = "role/scheduler.triggerer",
+            roles = "role/scheduler.limitedTriggerer",
             groups = "project-chromium-scheduler-triggerers",
         ),
         luci.binding(
             roles = "role/buildbucket.limitedTriggerer",
             groups = [
+                "project-chromium-admins",
+                "project-chromium-ci-schedulers",
                 # Allow currently-oncall gardeners to cancel/retry builds.
                 # Useful when a tree-closer is behind and hasn't picked up a
                 # needed revert or fix yet.
