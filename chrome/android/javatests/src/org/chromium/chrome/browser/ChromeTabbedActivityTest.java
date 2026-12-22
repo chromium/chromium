@@ -265,7 +265,6 @@ public class ChromeTabbedActivityTest {
 
     @Test
     @MediumTest
-    @DisabledTest(message = "https://crbug.com/40854746")
     public void testMultiUrlIntent() {
         Intent viewIntent =
                 new Intent(
@@ -298,17 +297,39 @@ public class ChromeTabbedActivityTest {
                             tabModel.getTabAt(3).getUrl().getSpec(), Matchers.endsWith("third"));
                 });
 
+        // Keep the initial blank tab open so closing tabs does not finish the batched activity.
         ThreadUtils.runOnUiThreadBlocking(
-                () ->
-                        mActivity
-                                .getCurrentTabModel()
-                                .getTabRemover()
-                                .closeTabs(
-                                        TabClosureParams.closeAllTabs().build(),
-                                        /* allowDialog= */ false));
+                () -> {
+                    TabModel tabModel = mActivity.getCurrentTabModel();
+                    tabModel.getTabRemover()
+                            .forceCloseTabs(
+                                    TabClosureParams.closeTabs(
+                                                    List.of(
+                                                            tabModel.getTabAt(1),
+                                                            tabModel.getTabAt(2),
+                                                            tabModel.getTabAt(3)))
+                                            .allowUndo(false)
+                                            .build());
+                });
 
         viewIntent.putExtra(BrowserIntentUtils.EXTRA_OPEN_ADDITIONAL_URLS_IN_TAB_GROUP, true);
         mActivity.getApplicationContext().startActivity(viewIntent);
+        CriteriaHelper.pollUiThread(
+                () -> {
+                    TabModel tabModel = mActivity.getCurrentTabModel();
+                    Criteria.checkThat(tabModel.getCount(), Matchers.is(4));
+                    Tab firstTab = tabModel.getTabAt(1);
+                    Tab secondTab = tabModel.getTabAt(2);
+                    Tab thirdTab = tabModel.getTabAt(3);
+                    Criteria.checkThat(firstTab.getUrl().getSpec(), Matchers.endsWith("first"));
+                    Criteria.checkThat(secondTab.getUrl().getSpec(), Matchers.endsWith("second"));
+                    Criteria.checkThat(thirdTab.getUrl().getSpec(), Matchers.endsWith("third"));
+                    TabGroupId groupId = firstTab.getTabGroupId();
+                    Criteria.checkThat(groupId, Matchers.notNullValue());
+                    Criteria.checkThat(secondTab.getTabGroupId(), Matchers.is(groupId));
+                    Criteria.checkThat(thirdTab.getTabGroupId(), Matchers.is(groupId));
+                    Criteria.checkThat(tabModel.getTabAt(0).getTabGroupId(), Matchers.nullValue());
+                });
     }
 
     @Test
