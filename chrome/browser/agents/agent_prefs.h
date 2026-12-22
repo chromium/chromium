@@ -129,7 +129,7 @@ inline constexpr int kMaxHoverDelayMs = 1000;
 inline constexpr TabIndicatorStyle kDefaultTabIndicatorStyle =
     TabIndicatorStyle::kRightOfTab;
 inline constexpr FlyoutContent kDefaultFlyoutContent = FlyoutContent::kChrome;
-inline constexpr bool kDefaultShowNotificationCenterButton = true;
+inline constexpr bool kDefaultShowNotificationCenterButton = false;
 inline constexpr bool kDefaultShowActuationOverlay = true;
 
 // Registers profile preferences for agents.

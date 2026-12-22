@@ -80,8 +80,9 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
     return buttons;
   }
 
-  // Adds an agent with a conversation that has `status`, and returns the
-  // toolbar notification center button.
+  // Enables the notification center button preference, adds an agent with a
+  // conversation that has `status`, and returns the toolbar notification
+  // center button.
   AgentNotificationCenterToolbarButton* SetUpAgentWithConversation(
       Agent::Conversation::Status status) {
     AgentService* service =
@@ -90,6 +91,8 @@ class AgentFlyoutBubbleControllerInteractiveTest : public InProcessBrowserTest {
     agent.title = u"Test Agent";
     agent.icon = Agent::GetPlaceholderIcon();
     service->SetAgentsForTesting({std::move(agent)});
+    browser()->GetProfile()->GetPrefs()->SetBoolean(
+        prefs::kAgentsShowNotificationCenterButton, true);
     SetConversationStatus(status);
     views::test::RunScheduledLayout(browser_view());
     std::vector<AgentNotificationCenterToolbarButton*> buttons =

@@ -192,7 +192,7 @@ class AgentToolbarButtonsContainer : public views::View,
   bool suppress_next_notification_center_toggle_ = false;
   // Whether the notification center button preference is on. When it is off,
   // each agent button shows its own status indicator instead.
-  bool show_notification_center_button_ = true;
+  bool show_notification_center_button_ = false;
   PrefChangeRegistrar pref_change_registrar_;
   AgentFlyoutBubbleController flyout_;
   std::optional<extensions::ExtensionId> active_side_panel_extension_id_;

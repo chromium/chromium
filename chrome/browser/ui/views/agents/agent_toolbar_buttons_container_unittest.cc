@@ -79,6 +79,7 @@ class AgentToolbarButtonsContainerTest : public ChromeViewsTestBase {
   void SetUp() override {
     ChromeViewsTestBase::SetUp();
     profile_ = std::make_unique<TestingProfile>();
+    SetShowNotificationCenterButton(true);
     ON_CALL(browser_, GetProfile())
         .WillByDefault(testing::Return(profile_.get()));
     service_ = std::make_unique<AgentService>(profile_.get());
@@ -374,6 +375,21 @@ TEST_F(AgentToolbarButtonsContainerTest,
   ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
   EXPECT_EQ(Agent::Status::kIdle,
             GetNotificationCenterButton(container)->GetDisplayState());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest,
+       NotificationCenterButtonHiddenByDefault) {
+  profile_->GetPrefs()->ClearPref(prefs::kAgentsShowNotificationCenterButton);
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
+}
+
+TEST_F(AgentToolbarButtonsContainerTest, ShowsAgentStatusIndicatorByDefault) {
+  profile_->GetPrefs()->ClearPref(prefs::kAgentsShowNotificationCenterButton);
+  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
+  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
+  EXPECT_TRUE(GetButton(container, 0)->StatusOverlayForTesting()->GetVisible());
 }
 
 TEST_F(AgentToolbarButtonsContainerTest,

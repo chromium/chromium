@@ -152,7 +152,12 @@ TEST_F(AgentPrefsTest, SidePanelRightAlignedHonorsPrefAndClear) {
   EXPECT_EQ(base::i18n::IsRTL(), IsSidePanelRightAligned(&prefs_));
 }
 
+TEST_F(AgentPrefsTest, ShowNotificationCenterButtonDefaultsToFalse) {
+  EXPECT_FALSE(ShouldShowNotificationCenterButton(&prefs_));
+}
+
 TEST_F(AgentPrefsTest, ShowNotificationCenterButtonHonorsFalse) {
+  prefs_.SetBoolean(kAgentsShowNotificationCenterButton, true);
   prefs_.SetBoolean(kAgentsShowNotificationCenterButton, false);
   EXPECT_FALSE(ShouldShowNotificationCenterButton(&prefs_));
 }

@@ -33,7 +33,7 @@ suite('CustomizeAgentsTest', () => {
       tabIndicatorStyle: AgentTabIndicatorStyle.kRightOfTab,
       aroundTabIndicatorSupported: false,
       flyoutContent: AgentFlyoutContent.kChrome,
-      showNotificationCenterButton: true,
+      showNotificationCenterButton: false,
       showActuationOverlay: true,
       ...overrides,
     };
@@ -266,8 +266,20 @@ suite('CustomizeAgentsTest', () => {
     assertTrue(resetButton.disabled);
   });
 
+  test('defaults notification center button off before load', async () => {
+    const initialResolver = new PromiseResolver<{settings: AgentSettings}>();
+    handler.setResultFor('getAgentSettings', initialResolver.promise);
+    handler.setResultFor(
+        'getIsAgentsCustomized', Promise.resolve({customized: false}));
+    agentsElement = document.createElement('customize-chrome-agents');
+    document.body.appendChild(agentsElement);
+    await microtasksFinished();
+    assertEquals('off', getNotificationCenterButtonGroup().selected);
+  });
+
   test('hydrates notification center button on', async () => {
-    createAgentsElement(createAgentSettings());
+    createAgentsElement(
+        createAgentSettings({showNotificationCenterButton: true}));
     await microtasksFinished();
     assertEquals('on', getNotificationCenterButtonGroup().selected);
   });
@@ -280,7 +292,8 @@ suite('CustomizeAgentsTest', () => {
   });
 
   test('selecting notification center button off updates backend', async () => {
-    createAgentsElement(createAgentSettings());
+    createAgentsElement(
+        createAgentSettings({showNotificationCenterButton: true}));
     await microtasksFinished();
     getNotificationCenterButtonGroup()
         .querySelector<CrRadioButtonElement>(
@@ -303,7 +316,8 @@ suite('CustomizeAgentsTest', () => {
   });
 
   test('syncs notification center button from backend push', async () => {
-    createAgentsElement(createAgentSettings());
+    createAgentsElement(
+        createAgentSettings({showNotificationCenterButton: true}));
     await microtasksFinished();
     customizeToolbarCallbackRouterRemote.setAgentSettings(
         createAgentSettings({showNotificationCenterButton: false}));

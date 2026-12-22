@@ -161,7 +161,7 @@ export class AgentsElement extends AgentsElementBase {
   protected accessor agentAroundTabSupported_: boolean = false;
   private accessor agentFlyoutContent_: AgentFlyoutContent =
       AgentFlyoutContent.kChrome;
-  private accessor showNotificationCenterButton_: boolean = true;
+  private accessor showNotificationCenterButton_: boolean = false;
   private accessor showActuationOverlay_: boolean = true;
 
   constructor() {

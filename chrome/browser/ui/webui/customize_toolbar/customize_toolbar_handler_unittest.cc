@@ -467,7 +467,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
     EXPECT_EQ(base::Milliseconds(300), settings->hover_delay);
     EXPECT_EQ(MojoTabIndicator::kRightOfTab, settings->tab_indicator_style);
     EXPECT_EQ(MojoFlyoutContent::kChrome, settings->flyout_content);
-    EXPECT_TRUE(settings->show_notification_center_button);
+    EXPECT_FALSE(settings->show_notification_center_button);
     EXPECT_TRUE(settings->show_actuation_overlay);
   }
   expect_toolbar_customized(false);
@@ -548,13 +548,13 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
 
-  handler().SetAgentShowNotificationCenterButton(false);
+  handler().SetAgentShowNotificationCenterButton(true);
   expect_agents_customized(true);
-  EXPECT_FALSE(
+  EXPECT_TRUE(
       agents::prefs::ShouldShowNotificationCenterButton(profile()->GetPrefs()));
   handler().ResetAgentSettingsToDefault();
   expect_agents_customized(false);
-  EXPECT_TRUE(
+  EXPECT_FALSE(
       agents::prefs::ShouldShowNotificationCenterButton(profile()->GetPrefs()));
 
   handler().SetAgentShowActuationOverlay(false);
@@ -593,7 +593,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   handler().SetAgentHoverDelay(base::Milliseconds(1500));  // 500ms -> 1000ms.
   handler().SetAgentTabIndicatorStyle(MojoTabIndicator::kAroundFavicon);
   handler().SetAgentFlyoutContent(MojoFlyoutContent::kAgent);
-  handler().SetAgentShowNotificationCenterButton(false);
+  handler().SetAgentShowNotificationCenterButton(true);
   handler().SetAgentShowActuationOverlay(false);
   mock_page_.FlushForTesting();
 
@@ -608,7 +608,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
             agents::prefs::GetHoverDelay(profile()->GetPrefs()));
   EXPECT_EQ(agents::prefs::TabIndicatorStyle::kAroundFavicon,
             agents::prefs::GetTabIndicatorStyle(profile()->GetPrefs()));
-  EXPECT_FALSE(
+  EXPECT_TRUE(
       agents::prefs::ShouldShowNotificationCenterButton(profile()->GetPrefs()));
   EXPECT_FALSE(
       agents::prefs::ShouldShowActuationOverlay(profile()->GetPrefs()));
@@ -621,7 +621,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
   EXPECT_EQ(MojoTabIndicator::kAroundFavicon,
             last_notified->tab_indicator_style);
   EXPECT_EQ(MojoFlyoutContent::kAgent, last_notified->flyout_content);
-  EXPECT_FALSE(last_notified->show_notification_center_button);
+  EXPECT_TRUE(last_notified->show_notification_center_button);
   EXPECT_FALSE(last_notified->show_actuation_overlay);
 
   // ResetAgentSettingsToDefault() clears all nine prefs and coalesces into a
@@ -656,7 +656,7 @@ TEST_F(CustomizeToolbarHandlerAgentsTest,
             last_notified->hover_delay);
   EXPECT_EQ(MojoTabIndicator::kRightOfTab, last_notified->tab_indicator_style);
   EXPECT_EQ(MojoFlyoutContent::kChrome, last_notified->flyout_content);
-  EXPECT_TRUE(last_notified->show_notification_center_button);
+  EXPECT_FALSE(last_notified->show_notification_center_button);
   EXPECT_TRUE(last_notified->show_actuation_overlay);
   expect_agents_customized(false);
 
@@ -760,7 +760,7 @@ TEST_F(CustomizeToolbarHandlerAgentsDisabledTest,
     h->SetAgentFlyoutContent(MojoFlyoutContent::kAgent);
   }));
   expect_bad_message(base::BindOnce(
-      [](MojoHandler* h) { h->SetAgentShowNotificationCenterButton(false); }));
+      [](MojoHandler* h) { h->SetAgentShowNotificationCenterButton(true); }));
   expect_bad_message(base::BindOnce(
       [](MojoHandler* h) { h->SetAgentShowActuationOverlay(false); }));
 }
