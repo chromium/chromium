@@ -6,15 +6,16 @@
 
 #include <stddef.h>
 
-#include <algorithm>
 #include <memory>
 #include <utility>
 
 #include "ash/public/cpp/shelf_types.h"
 #include "ash/wm/window_animations.h"
 #include "base/functional/callback_helpers.h"
+#include "base/functional/function_ref.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/stack_allocated.h"
 #include "base/strings/string_util.h"
 #include "chrome/browser/ash/app_list/arc/arc_app_utils.h"
 #include "chrome/browser/profiles/profile.h"
@@ -67,44 +68,59 @@ ash::ShelfAction ActivateContentOrMinimize(bool allow_minimize,
       &browser->GetWindow(), is_active && allow_minimize);
 }
 
-// Advance to the next window of an app if possible. |items| is the list of
-// browsers/web contents associated with this app. |active_item_callback|
-// retrieves the window that is currently active, if available.
-// |activate_callback| will activate the next window selected by this function.
+// Tracks items while iterating over an app's browsers or web contents to
+// advance to the next item (wrapping around to the first), or bounce the window
+// if it is the only item and already active.
 template <class T>
-std::optional<ash::ShelfAction> AdvanceApp(
-    const std::vector<raw_ptr<T, DanglingUntriaged>>& items,
-    base::OnceCallback<T*(const std::vector<raw_ptr<T, DanglingUntriaged>>&,
-                          aura::Window**)> active_item_callback,
-    base::OnceCallback<void(T*)> activate_callback) {
-  if (items.empty()) {
-    return std::nullopt;
+class AppAdvancer {
+  STACK_ALLOCATED();
+
+ public:
+  using IterationDirective = ash::BrowserController::IterationDirective;
+
+  // Visits `item`. Caller must stop iterating once this returns
+  // kBreakIteration.
+  IterationDirective Visit(T& item,
+                           bool is_active,
+                           aura::Window* active_window) {
+    if (saw_active_) {
+      target_ = &item;
+      bounce_window_.reset();
+      return IterationDirective::kBreakIteration;
+    }
+    saw_active_ = is_active;
+    if (!target_) {
+      // First visit: an earlier visit would have set either `target_` or
+      // `saw_active_` (handled above).
+      if (is_active) {
+        bounce_window_ = active_window;
+      } else {
+        target_ = &item;
+      }
+    }
+    return IterationDirective::kContinueIteration;
   }
 
-  // Get the active item and associated aura::Window if it exists.
-  aura::Window* active_item_window = nullptr;
-  T* active_item =
-      std::move(active_item_callback).Run(items, &active_item_window);
-
-  // If there is only one of the app, and it is the current active item,
-  // bounce the window to signal nothing happened.
-  if (items.size() == 1u && active_item) {
-    CHECK(active_item_window, base::NotFatalUntil::M162);
-    ash::BounceWindow(active_item_window);
-    return ash::SHELF_ACTION_NONE;
+  std::optional<ash::ShelfAction> Advance(
+      base::FunctionRef<void(T*)> activate) const {
+    if (bounce_window_) {
+      CHECK(*bounce_window_, base::NotFatalUntil::M162);
+      ash::BounceWindow(*bounce_window_);
+      return ash::SHELF_ACTION_NONE;
+    }
+    if (!target_) {
+      return std::nullopt;
+    }
+    activate(target_);
+    return ash::SHELF_ACTION_WINDOW_ACTIVATED;
   }
 
-  // If one of the items is active, active the next one in the list, otherwise
-  // activate the first item in the list.
-  size_t index = 0;
-  if (active_item) {
-    auto it = std::ranges::find(items, active_item);
-    CHECK(it != std::ranges::end(items), base::NotFatalUntil::M162);
-    index = (it - items.cbegin() + 1) % items.size();
-  }
-  std::move(activate_callback).Run(items[index]);
-  return ash::SHELF_ACTION_WINDOW_ACTIVATED;
-}
+ private:
+  // At most one of `target_` and `bounce_window_` is set.
+  T* target_ = nullptr;
+  std::optional<aura::Window*> bounce_window_;
+  bool saw_active_ = false;
+};
 
 // AppMatcher is used to determine if various WebContents instances are
 // associated with a specific app. Clients should call CanMatchWebContents()
@@ -226,6 +242,36 @@ class AppMatcher {
   // extension_ is set when app_id_ is a hosted app.
   raw_ptr<const Extension> extension_ = nullptr;
 };
+
+// Invokes `callback` for each browser of the windowed web app `app_id` that
+// belongs to the active user and passes `filter_predicate`, in ascending
+// creation order, stopping early if `callback` returns `kBreakIteration`.
+// `callback` may close browsers: a browser that gets closed before it is
+// visited is skipped.
+void ForEachAppBrowser(
+    const std::string& app_id,
+    const ash::ShelfItemDelegate::ItemFilterPredicate& filter_predicate,
+    base::FunctionRef<ash::BrowserController::IterationDirective(
+        ash::BrowserDelegate&)> callback) {
+  ash::BrowserController::GetInstance()->ForEachBrowser(
+      ash::BrowserController::BrowserOrder::kAscendingCreationTime,
+      [&](ash::BrowserDelegate& browser) {
+        if (!filter_predicate.is_null() &&
+            !filter_predicate.Run(browser.GetNativeWindow())) {
+          return ash::BrowserController::kContinueIteration;
+        }
+        if (browser.GetAccountId() != GetActiveAccountId()) {
+          return ash::BrowserController::kContinueIteration;
+        }
+        if (!IsAppBrowser(browser)) {
+          return ash::BrowserController::kContinueIteration;
+        }
+        if (browser.GetAppId() == app_id && browser.GetActiveWebContents()) {
+          return callback(browser);
+        }
+        return ash::BrowserController::kContinueIteration;
+      });
+}
 
 }  // namespace
 
@@ -355,11 +401,6 @@ void AppShortcutShelfItemController::ItemSelected(
   }
 }
 
-bool AppShortcutShelfItemController::HasRunningApplications() {
-  return IsWindowedWebApp() ? !GetAppBrowsers(base::NullCallback()).empty()
-                            : !GetAppWebContents(base::NullCallback()).empty();
-}
-
 ash::ShelfItemDelegate::AppMenuItems
 AppShortcutShelfItemController::GetAppMenuItems(
     int event_flags,
@@ -374,13 +415,13 @@ AppShortcutShelfItemController::GetAppMenuItems(
   };
 
   if (IsWindowedWebApp() && !(event_flags & ui::EF_SHIFT_DOWN)) {
-    std::vector<raw_ptr<ash::BrowserDelegate, DanglingUntriaged>>
-        app_menu_browsers;
-    for (ash::BrowserDelegate* browser : GetAppBrowsers(filter_predicate)) {
-      app_menu_browsers.push_back(browser);
-      add_menu_item(browser->GetActiveWebContents());
-    }
-    app_menu_browsers_ = std::move(app_menu_browsers);
+    app_menu_browsers_.clear();
+    ForEachAppBrowser(app_id(), filter_predicate,
+                      [&](ash::BrowserDelegate& browser) {
+                        app_menu_browsers_.push_back(&browser);
+                        add_menu_item(browser.GetActiveWebContents());
+                        return ash::BrowserController::kContinueIteration;
+                      });
     app_menu_cached_by_browsers_ = true;
   } else {
     app_menu_web_contents_ = GetAppWebContents(filter_predicate);
@@ -480,9 +521,15 @@ void AppShortcutShelfItemController::ExecuteCommand(bool from_context_menu,
 void AppShortcutShelfItemController::Close() {
   // Close all running 'programs' of this type.
   if (IsWindowedWebApp()) {
-    for (ash::BrowserDelegate* browser : GetAppBrowsers(base::NullCallback())) {
-      browser->CloseAllTabs();
-    }
+    // Closing a browser can synchronously close others, which destroys their
+    // delegates. So close the browsers while iterating over them rather than
+    // collecting them first. Closing the last one can also destroy `this`, so
+    // iterate with a copy of the app ID.
+    ForEachAppBrowser(std::string(app_id()), base::NullCallback(),
+                      [](ash::BrowserDelegate& browser) {
+                        browser.CloseAllTabs();
+                        return ash::BrowserController::kContinueIteration;
+                      });
   } else {
     for (content::WebContents* item : GetAppWebContents(base::NullCallback())) {
       ash::BrowserDelegate* browser =
@@ -549,32 +596,6 @@ AppShortcutShelfItemController::GetAppWebContents(
   return items;
 }
 
-std::vector<raw_ptr<ash::BrowserDelegate, DanglingUntriaged>>
-AppShortcutShelfItemController::GetAppBrowsers(
-    const ItemFilterPredicate& filter_predicate) {
-  CHECK(IsWindowedWebApp(), base::NotFatalUntil::M162);
-  std::vector<raw_ptr<ash::BrowserDelegate, DanglingUntriaged>> browsers;
-  ash::BrowserController::GetInstance()->ForEachBrowser(
-      ash::BrowserController::BrowserOrder::kAscendingCreationTime,
-      [&](ash::BrowserDelegate& browser) {
-        if (!filter_predicate.is_null() &&
-            !filter_predicate.Run(browser.GetNativeWindow())) {
-          return ash::BrowserController::kContinueIteration;
-        }
-        if (browser.GetAccountId() != GetActiveAccountId()) {
-          return ash::BrowserController::kContinueIteration;
-        }
-        if (!IsAppBrowser(browser)) {
-          return ash::BrowserController::kContinueIteration;
-        }
-        if (browser.GetAppId() == app_id() && browser.GetActiveWebContents()) {
-          browsers.push_back(&browser);
-        }
-        return ash::BrowserController::kContinueIteration;
-      });
-  return browsers;
-}
-
 std::optional<ash::ShelfAction>
 AppShortcutShelfItemController::AdvanceToNextApp(
     const ItemFilterPredicate& filter_predicate) {
@@ -583,46 +604,37 @@ AppShortcutShelfItemController::AdvanceToNextApp(
   }
 
   if (IsWindowedWebApp()) {
-    return AdvanceApp(
-        GetAppBrowsers(filter_predicate),
-        base::BindOnce(
-            [](const std::vector<
-                   raw_ptr<ash::BrowserDelegate, DanglingUntriaged>>& browsers,
-               aura::Window** out_window) -> ash::BrowserDelegate* {
-              for (ash::BrowserDelegate* browser : browsers) {
-                if (browser->IsActive()) {
-                  *out_window = browser->GetNativeWindow();
-                  return browser;
-                }
-              }
-              return nullptr;
-            }),
-        base::BindOnce(&ShowAndActivateBrowser,
-                       /*move_to_current_desktop=*/false));
+    AppAdvancer<ash::BrowserDelegate> advancer;
+    ForEachAppBrowser(app_id(), filter_predicate,
+                      [&](ash::BrowserDelegate& browser) {
+                        const bool is_active = browser.IsActive();
+                        return advancer.Visit(
+                            browser, is_active,
+                            is_active ? browser.GetNativeWindow() : nullptr);
+                      });
+    return advancer.Advance([](ash::BrowserDelegate* browser) {
+      ShowAndActivateBrowser(/*move_to_current_desktop=*/false, browser);
+    });
   }
 
-  return AdvanceApp(
-      GetAppWebContents(filter_predicate),
-      base::BindOnce(
-          [](const std::vector<raw_ptr<content::WebContents,
-                                       DanglingUntriaged>>& web_contents,
-             aura::Window** out_window) -> content::WebContents* {
-            for (content::WebContents* web_content : web_contents) {
-              ash::BrowserDelegate* browser =
-                  ash::BrowserController::GetInstance()->GetBrowserForTab(
-                      web_content);
-              // The active web contents is on the active browser, and matches
-              // the current active tab.
-              if (browser && browser->IsActive() &&
-                  browser->GetActiveWebContents() == web_content) {
-                *out_window = browser->GetNativeWindow();
-                return web_content;
-              }
-            }
-            return nullptr;
-          }),
-      base::BindOnce(base::IgnoreResult(&ActivateContentOrMinimize),
-                     /*allow_minimize=*/false));
+  AppAdvancer<content::WebContents> advancer;
+  for (content::WebContents* web_content :
+       GetAppWebContents(filter_predicate)) {
+    ash::BrowserDelegate* browser =
+        ash::BrowserController::GetInstance()->GetBrowserForTab(web_content);
+    // The active web contents is on the active browser, and matches the current
+    // active tab.
+    const bool is_active = browser && browser->IsActive() &&
+                           browser->GetActiveWebContents() == web_content;
+    if (advancer.Visit(*web_content, is_active,
+                       is_active ? browser->GetNativeWindow() : nullptr) ==
+        ash::BrowserController::kBreakIteration) {
+      break;
+    }
+  }
+  return advancer.Advance([](content::WebContents* web_content) {
+    ActivateContentOrMinimize(/*allow_minimize=*/false, web_content);
+  });
 }
 
 bool AppShortcutShelfItemController::IsV2App() {

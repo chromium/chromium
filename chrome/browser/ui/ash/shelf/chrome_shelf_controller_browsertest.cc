@@ -3550,6 +3550,53 @@ IN_PROC_BROWSER_TEST_F(ShelfAppBrowserTest,
   EXPECT_EQ(1u, GlobalBrowserCollection::GetInstance()->GetSize());
 }
 
+// Checks that closing a web app from the shelf closes all its windows even if
+// closing one of them synchronously closes another one, which destroys the
+// latter's BrowserDelegate. As the app is not pinned, closing its last window
+// also destroys the AppShortcutShelfItemController that is doing the closing.
+IN_PROC_BROWSER_TEST_F(ShelfWebAppBrowserTest,
+                       CloseWhenClosingOneAppWindowClosesAnother) {
+  WebAppProvider* provider = WebAppProvider::GetForTest(profile());
+  const webapps::AppId app_id = InstallWebApp(GetSecureAppURL());
+  provider->sync_bridge_unsafe().SetAppUserDisplayModeForTesting(
+      app_id, web_app::mojom::UserDisplayMode::kStandalone);
+  const webapps::AppId other_app_id =
+      InstallWebApp(https_server()->GetURL("other.com", "/ssl/google.html"));
+  provider->sync_bridge_unsafe().SetAppUserDisplayModeForTesting(
+      other_app_id, web_app::mojom::UserDisplayMode::kStandalone);
+
+  BrowserWindowInterface* window1 =
+      web_app::LaunchWebAppBrowser(profile(), app_id);
+  BrowserWindowInterface* window2 =
+      web_app::LaunchWebAppBrowser(profile(), app_id);
+  // A window of another app, created last so that it still gets looked at once
+  // the windows above are closed and the controller is gone.
+  BrowserWindowInterface* other_window =
+      web_app::LaunchWebAppBrowser(profile(), other_app_id);
+  ASSERT_TRUE(window1);
+  ASSERT_TRUE(window2);
+  ASSERT_TRUE(other_window);
+  ASSERT_EQ(4u, GlobalBrowserCollection::GetInstance()->GetSize());
+  const ash::ShelfID shelf_id(app_id);
+  ASSERT_TRUE(controller_->GetItem(shelf_id));
+  ASSERT_FALSE(controller_->IsAppPinned(app_id));
+
+  bool closed_window2 = false;
+  base::CallbackListSubscription subscription =
+      CloseOtherBrowserWhenActiveTabCloses(window1, window2, &closed_window2);
+  ui_test_utils::BrowserDestroyedObserver destroyed1(window1);
+  ui_test_utils::BrowserDestroyedObserver destroyed2(window2);
+
+  controller_->Close(shelf_id);
+
+  EXPECT_TRUE(closed_window2);
+  EXPECT_FALSE(controller_->GetItem(shelf_id));
+  EXPECT_TRUE(controller_->GetItem(ash::ShelfID(other_app_id)));
+  EXPECT_EQ(2u, GlobalBrowserCollection::GetInstance()->GetSize());
+  destroyed1.Wait();
+  destroyed2.Wait();
+}
+
 IN_PROC_BROWSER_TEST_F(ShelfAppBrowserTest, PRE_PersistShelfItemPositions) {
   auto info1 = web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(
       GURL("https://example.com/app1"));
