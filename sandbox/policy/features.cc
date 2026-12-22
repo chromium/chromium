@@ -6,7 +6,6 @@
 
 #include "base/feature_list.h"
 #include "build/build_config.h"
-#include "sandbox/features.h"
 
 #if BUILDFLAG(IS_WIN)
 #include "base/win/windows_version.h"
@@ -158,14 +157,7 @@ bool IsNetworkSandboxSupported() {
   // and also works in the LPAC sandbox.
   static const bool supported =
       base::win::GetVersion() >= base::win::Version::WIN10_20H1;
-  if (!supported) {
-    return false;
-  }
-
-  // App container must be already supported on 20H1, but double check it here.
-  CHECK(sandbox::features::IsAppContainerSandboxSupported());
-
-  return true;
+  return supported;
 }
 #endif  // BUILDFLAG(IS_WIN)
 

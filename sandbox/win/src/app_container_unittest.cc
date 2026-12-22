@@ -21,7 +21,6 @@
 #include "base/win/security_util.h"
 #include "base/win/sid.h"
 #include "build/build_config.h"
-#include "sandbox/features.h"
 #include "sandbox/win/src/app_container_base.h"
 #include "sandbox/win/src/security_capabilities.h"
 #include "sandbox/win/src/win_utils.h"
@@ -258,9 +257,6 @@ void CheckLowBoxToken(AppContainerBase* container,
 }  // namespace
 
 TEST(AppContainerTest, SecurityCapabilities) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
-
   // This isn't a valid package SID but it doesn't matter for this test.
   base::win::Sid package_sid(base::win::WellKnownSid::kNull);
 
@@ -281,9 +277,6 @@ TEST(AppContainerTest, SecurityCapabilities) {
 }
 
 TEST(AppContainerTest, CreateAndDeleteAppContainerProfile) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
-
   std::wstring package_name = GenerateRandomPackageName();
   EXPECT_FALSE(ProfileExist(package_name));
   std::unique_ptr<AppContainerBase> profile_container =
@@ -296,9 +289,6 @@ TEST(AppContainerTest, CreateAndDeleteAppContainerProfile) {
 }
 
 TEST(AppContainerTest, CreateAndOpenAppContainer) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
-
   std::wstring package_name = GenerateRandomPackageName();
   EXPECT_FALSE(ProfileExist(package_name));
   std::unique_ptr<AppContainerBase> profile_container =
@@ -319,9 +309,6 @@ TEST(AppContainerTest, CreateAndOpenAppContainer) {
 }
 
 TEST(AppContainerTest, ReOpenAppContainerProfile) {
-  if (!features::IsAppContainerSandboxSupported()) {
-    return;
-  }
   std::wstring package_name = GenerateRandomPackageName();
   EXPECT_FALSE(ProfileExist(package_name));
   std::unique_ptr<AppContainerBase> profile_container =
@@ -339,8 +326,6 @@ TEST(AppContainerTest, ReOpenAppContainerProfile) {
 }
 
 TEST(AppContainerTest, SetLowPrivilegeAppContainer) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
   std::wstring package_name = GenerateRandomPackageName();
   std::unique_ptr<AppContainerBase> container =
       AppContainerBase::Open(package_name);
@@ -350,9 +335,6 @@ TEST(AppContainerTest, SetLowPrivilegeAppContainer) {
 }
 
 TEST(AppContainerTest, OpenAppContainerAndGetSecurityCapabilities) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
-
   std::wstring package_name = GenerateRandomPackageName();
   std::unique_ptr<AppContainerBase> container =
       AppContainerBase::Open(package_name);
@@ -378,9 +360,6 @@ TEST(AppContainerTest, OpenAppContainerAndGetSecurityCapabilities) {
 }
 
 TEST(AppContainerTest, AccessCheckFile) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
-
   // We don't need a valid profile to do the access check tests.
   std::wstring package_name = GenerateRandomPackageName();
   std::unique_ptr<AppContainerBase> container =
@@ -406,8 +385,6 @@ TEST(AppContainerTest, AccessCheckFile) {
                   base::win::WellKnownSid::kAllApplicationPackages,
                   GENERIC_READ | GENERIC_EXECUTE,
                   FILE_GENERIC_READ | FILE_GENERIC_EXECUTE, TRUE);
-  if (!features::IsAppContainerSandboxSupported())
-    return;
   container->SetEnableLowPrivilegeAppContainer(true);
   AccessCheckFile(container.get(), path,
                   base::win::WellKnownSid::kAllApplicationPackages,
@@ -418,9 +395,6 @@ TEST(AppContainerTest, AccessCheckFile) {
 }
 
 TEST(AppContainerTest, AccessCheckRegistry) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
-
   // We don't need a valid profile to do the access check tests.
   std::wstring package_name = GenerateRandomPackageName();
   std::unique_ptr<AppContainerBase> container =
@@ -449,9 +423,6 @@ TEST(AppContainerTest, AccessCheckRegistry) {
 }
 
 TEST(AppContainerTest, ImpersonationCapabilities) {
-  if (!features::IsAppContainerSandboxSupported())
-    return;
-
   std::wstring package_name = GenerateRandomPackageName();
   std::unique_ptr<AppContainerBase> container =
       AppContainerBase::Open(package_name);
@@ -488,9 +459,6 @@ TEST(AppContainerTest, ImpersonationCapabilities) {
 }
 
 TEST(AppContainerTest, BuildImpersonationToken) {
-  if (!features::IsAppContainerSandboxSupported()) {
-    return;
-  }
   std::optional<base::win::AccessToken> base_token =
       base::win::AccessToken::FromCurrentProcess(
           /*impersonation=*/false, TOKEN_DUPLICATE);
@@ -508,9 +476,6 @@ TEST(AppContainerTest, BuildImpersonationToken) {
 }
 
 TEST(AppContainerTest, BuildPrimaryToken) {
-  if (!features::IsAppContainerSandboxSupported()) {
-    return;
-  }
   std::optional<base::win::AccessToken> base_token =
       base::win::AccessToken::FromCurrentProcess(
           /*impersonation=*/false, TOKEN_DUPLICATE);

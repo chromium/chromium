@@ -67,9 +67,9 @@ SANDBOX_POLICY_EXPORT BASE_DECLARE_FEATURE(kRestrictCloneParameters);
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_WIN)
-// Returns whether the network sandbox is supported. This is different from
-// IsAppContainerSandboxSupported as the Network Service uses some newer APIs to
-// correctly function when sandboxed.
+// Returns whether the network sandbox is supported on the current Windows
+// platform. The Network Service requires newer Windows APIs to function
+// correctly when sandboxed.
 SANDBOX_POLICY_EXPORT bool IsNetworkSandboxSupported();
 #endif  // BUILDFLAG(IS_WIN)
 
