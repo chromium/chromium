@@ -9,6 +9,7 @@ import static org.chromium.build.NullUtil.assumeNonNull;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Parcelable;
 import android.util.AttributeSet;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
@@ -114,8 +115,11 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
     /** Scroll manager that propagates scroll event notification to registered observers. */
     @VisibleForTesting
     /* package */ static class SuggestionLayoutScrollListener extends LinearLayoutManager {
+        private final Runnable mScrollToTopRunnable = this::scrollToTopIfNeeded;
         private boolean mIsScrolledToTop;
         private boolean mCurrentGestureAffectedKeyboardState;
+        private boolean mHasPendingNonZeroScroll;
+        private @Nullable RecyclerView mAttachedRecyclerView;
         private @Nullable Runnable mSuggestionDropdownScrollListener;
         private @Nullable Runnable mSuggestionDropdownOverscrolledToTopListener;
         private @Nullable Callback<Integer> mScrollOffsetListener;
@@ -146,6 +150,58 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
                 scrollToPositionWithOffset(0, 0);
             }
             super.onLayoutChildren(recycler, state);
+        }
+
+        @Override
+        public void onLayoutCompleted(RecyclerView.State state) {
+            super.onLayoutCompleted(state);
+            mHasPendingNonZeroScroll = false;
+        }
+
+        @Override
+        public void onRestoreInstanceState(@Nullable Parcelable state) {
+            if (state != null) {
+                mHasPendingNonZeroScroll = true;
+            }
+            super.onRestoreInstanceState(state);
+        }
+
+        void setAttachedRecyclerView(@Nullable RecyclerView recyclerView) {
+            if (mAttachedRecyclerView != null && mAttachedRecyclerView != recyclerView) {
+                mAttachedRecyclerView.removeCallbacks(mScrollToTopRunnable);
+            }
+            mAttachedRecyclerView = recyclerView;
+        }
+
+        @Override
+        public void scrollToPosition(int position) {
+            mHasPendingNonZeroScroll = position != 0;
+            super.scrollToPosition(position);
+        }
+
+        @Override
+        public void scrollToPositionWithOffset(int position, int offset) {
+            mHasPendingNonZeroScroll = position != 0 || offset != 0;
+            super.scrollToPositionWithOffset(position, offset);
+        }
+
+        private boolean isAlreadyAtTop() {
+            if (mHasPendingNonZeroScroll
+                    || isSmoothScrolling()
+                    || getChildCount() == 0
+                    || mAttachedRecyclerView == null
+                    || mAttachedRecyclerView.hasPendingAdapterUpdates()) {
+                return false;
+            }
+            View firstChild = getChildAt(0);
+            if (firstChild == null || getPosition(firstChild) != 0) return false;
+            int topMargin = ((RecyclerView.LayoutParams) firstChild.getLayoutParams()).topMargin;
+            return getDecoratedTop(firstChild) - topMargin == getPaddingTop();
+        }
+
+        void scrollToTopIfNeeded() {
+            if (isAlreadyAtTop()) return;
+            scrollToPositionWithOffset(0, 0);
         }
 
         @Override
@@ -259,9 +315,9 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
             updateVisualScrollState();
         }
 
-        /* package */ void updateVisualScrollState() {
-            if (!mIsScrolledToTop) return;
-            postOnAnimation(() -> scrollToPositionWithOffset(0, 0));
+        void updateVisualScrollState() {
+            if (!mIsScrolledToTop || mAttachedRecyclerView == null || isAlreadyAtTop()) return;
+            postOnAnimation(mScrollToTopRunnable);
         }
 
         /**
@@ -332,6 +388,7 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
             addItemDecoration(mHeaderDecoration);
 
             mLayoutScrollListener = suggestionLayoutScrollListener;
+            mLayoutScrollListener.setAttachedRecyclerView(this);
             setLayoutManager(mLayoutScrollListener);
 
             mSelectionMode = TraversalMode.WRAPPING_WITH_SENTINEL;
@@ -408,6 +465,7 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
             mOmtOverlayView = null;
         }
         mRecycledViewPool.clear();
+        mLayoutScrollListener.setAttachedRecyclerView(null);
         mGestureObserver = null;
     }
 
@@ -449,7 +507,7 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
 
     /** Resets selection typically in response to changes to the list. */
     public void resetSelection() {
-        mLayoutScrollListener.scrollToPositionWithOffset(0, 0);
+        mLayoutScrollListener.scrollToTopIfNeeded();
         mSelectionController.reset();
     }
 
@@ -642,7 +700,7 @@ public class OmniboxSuggestionsDropdown extends RecyclerView {
     private void handleSelectionChange() {
         boolean isParked = mSelectionController.isParkedAtSentinel();
         if (isParked) {
-            mLayoutScrollListener.scrollToPositionWithOffset(0, 0);
+            mLayoutScrollListener.scrollToTopIfNeeded();
         }
         if (mNavigationListener != null) {
             mNavigationListener.onNavigationStateChange(isParked);

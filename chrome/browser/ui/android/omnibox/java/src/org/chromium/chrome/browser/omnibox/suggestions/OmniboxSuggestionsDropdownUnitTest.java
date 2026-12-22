@@ -22,6 +22,7 @@ import static org.chromium.ui.test.util.MockitoHelper.clearInvocations;
 
 import android.app.Activity;
 import android.content.Context;
+import android.os.Parcelable;
 import android.view.ContextThemeWrapper;
 import android.view.KeyEvent;
 import android.view.View;
@@ -40,6 +41,7 @@ import org.mockito.junit.MockitoRule;
 import org.mockito.quality.Strictness;
 import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.ShadowLooper;
 
 import org.chromium.base.MathUtils;
 import org.chromium.base.supplier.ObservableSuppliers;
@@ -61,6 +63,9 @@ import org.chromium.ui.modelutil.PropertyModel;
 @RunWith(BaseRobolectricTestRunner.class)
 @Config(sdk = BaseRobolectricTestRunner.MIN_SDK)
 public class OmniboxSuggestionsDropdownUnitTest {
+    private static final int DROPDOWN_WIDTH_PX = 500;
+    private static final int DROPDOWN_HEIGHT_PX = 100;
+    private static final int RESIZED_DROPDOWN_HEIGHT_PX = 80;
 
     @Rule
     public final MockitoRule mMockitoRule = MockitoJUnit.rule().strictness(Strictness.STRICT_STUBS);
@@ -518,5 +523,150 @@ public class OmniboxSuggestionsDropdownUnitTest {
         assertNull(dropdown.getOmtOverlayViewForTesting());
         overlay.getInputThreadForTesting().join();
         assertFalse(overlay.getInputThreadForTesting().isAlive());
+    }
+
+    @Test
+    public void resetSelectionAndUpdateVisualScrollState_alreadyAtTop_skipsRelayout() {
+        ModelList listItems = createDefaultSuggestionItems(5);
+        var dropdown = createLaidOutDropdown(listItems, DROPDOWN_HEIGHT_PX);
+        var listener = dropdown.getLayoutScrollListener();
+        int[] globalLayouts = {0};
+        dropdown.getViewTreeObserver().addOnGlobalLayoutListener(() -> globalLayouts[0]++);
+        assertFalse(dropdown.isLayoutRequested());
+
+        dropdown.resetSelection();
+        assertFalse(dropdown.isLayoutRequested());
+
+        listener.updateVisualScrollState();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertFalse(dropdown.isLayoutRequested());
+        assertEquals(0, globalLayouts[0]);
+
+        dropdown.layout(0, 0, DROPDOWN_WIDTH_PX, RESIZED_DROPDOWN_HEIGHT_PX);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertFalse(dropdown.isLayoutRequested());
+        assertEquals(0, globalLayouts[0]);
+    }
+
+    @Test
+    public void resetSelection_whenScrolledOrPendingScroll_scrollsBackToTop() {
+        ModelList listItems = createDefaultSuggestionItems(5);
+        var dropdown = createLaidOutDropdown(listItems, DROPDOWN_HEIGHT_PX);
+        var listener = dropdown.getLayoutScrollListener();
+
+        scrollDropdownToPosition(dropdown, 3);
+        dropdown.resetSelection();
+        assertTrue(dropdown.isLayoutRequested());
+        layoutDropdown(dropdown, DROPDOWN_HEIGHT_PX);
+        assertEquals(0, listener.findFirstVisibleItemPosition());
+
+        scrollDropdownToPosition(dropdown, 3);
+        listener.updateVisualScrollState();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        layoutDropdown(dropdown, DROPDOWN_HEIGHT_PX);
+        assertEquals(0, listener.findFirstVisibleItemPosition());
+
+        listener.scrollToPosition(3);
+        dropdown.resetSelection();
+        layoutDropdown(dropdown, DROPDOWN_HEIGHT_PX);
+        assertEquals(0, listener.findFirstVisibleItemPosition());
+    }
+
+    @Test
+    public void resetSelection_withPendingInsertAtTop_keepsNewFirstItemVisible() {
+        ModelList listItems = createDefaultSuggestionItems(5);
+        var dropdown = createLaidOutDropdown(listItems, DROPDOWN_HEIGHT_PX);
+        var listener = dropdown.getLayoutScrollListener();
+        assertTrue(listener.findLastVisibleItemPosition() < listItems.size() - 1);
+
+        listItems.add(0, createDefaultSuggestionItem());
+        assertTrue(dropdown.hasPendingAdapterUpdates());
+
+        dropdown.resetSelection();
+        layoutDropdown(dropdown, DROPDOWN_HEIGHT_PX);
+        assertEquals(0, listener.findFirstVisibleItemPosition());
+    }
+
+    @Test
+    public void resetSelection_afterRestoreInstanceState_scrollsBackToTop() {
+        ModelList listItems = createDefaultSuggestionItems(5);
+        var dropdown = createLaidOutDropdown(listItems, DROPDOWN_HEIGHT_PX);
+        var listener = dropdown.getLayoutScrollListener();
+
+        scrollDropdownToPosition(dropdown, 3);
+        Parcelable savedState = listener.onSaveInstanceState();
+
+        listener.scrollToPositionWithOffset(0, 0);
+        layoutDropdown(dropdown, DROPDOWN_HEIGHT_PX);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertEquals(0, listener.findFirstVisibleItemPosition());
+        assertFalse(dropdown.isLayoutRequested());
+
+        listener.onRestoreInstanceState(savedState);
+        dropdown.resetSelection();
+        layoutDropdown(dropdown, DROPDOWN_HEIGHT_PX);
+        assertEquals(0, listener.findFirstVisibleItemPosition());
+    }
+
+    @Test
+    public void destroy_cancelsQueuedScrollToTopCallbackAndIgnoresPostDestroyUpdates() {
+        ModelList listItems = createDefaultSuggestionItems(5);
+        var dropdown = createLaidOutDropdown(listItems, DROPDOWN_HEIGHT_PX);
+        var listener = dropdown.getLayoutScrollListener();
+
+        scrollDropdownToPosition(dropdown, 3);
+        int[] globalLayouts = {0};
+        dropdown.getViewTreeObserver().addOnGlobalLayoutListener(() -> globalLayouts[0]++);
+
+        listener.updateVisualScrollState();
+        dropdown.destroy();
+        listener.updateVisualScrollState();
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+
+        assertEquals(0, globalLayouts[0]);
+        assertFalse(dropdown.isLayoutRequested());
+        assertTrue(listener.findFirstVisibleItemPosition() > 0);
+    }
+
+    private OmniboxSuggestionsDropdown createLaidOutDropdown(ModelList listItems, int heightPx) {
+        var listener = new SuggestionLayoutScrollListener(mContext);
+        var dropdown = new OmniboxSuggestionsDropdown(mContext, null, listener);
+        dropdown.setModelList(listItems);
+        mActivity.setContentView(
+                dropdown, new FrameLayout.LayoutParams(DROPDOWN_WIDTH_PX, heightPx));
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        layoutDropdown(dropdown, heightPx);
+        return dropdown;
+    }
+
+    private static void scrollDropdownToPosition(
+            OmniboxSuggestionsDropdown dropdown, int position) {
+        var listener = dropdown.getLayoutScrollListener();
+        listener.scrollToPosition(position);
+        layoutDropdown(dropdown, DROPDOWN_HEIGHT_PX);
+        ShadowLooper.runUiThreadTasksIncludingDelayedTasks();
+        assertTrue(listener.findFirstVisibleItemPosition() > 0);
+        assertFalse(dropdown.isLayoutRequested());
+    }
+
+    private static ModelList createDefaultSuggestionItems(int count) {
+        ModelList listItems = new ModelList();
+        for (int i = 0; i < count; i++) {
+            listItems.add(createDefaultSuggestionItem());
+        }
+        return listItems;
+    }
+
+    private static ListItem createDefaultSuggestionItem() {
+        return new ListItem(
+                OmniboxSuggestionUiType.DEFAULT,
+                new PropertyModel(SuggestionCommonProperties.ALL_KEYS));
+    }
+
+    private static void layoutDropdown(OmniboxSuggestionsDropdown dropdown, int heightPx) {
+        dropdown.measure(
+                View.MeasureSpec.makeMeasureSpec(DROPDOWN_WIDTH_PX, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(heightPx, View.MeasureSpec.EXACTLY));
+        dropdown.layout(0, 0, DROPDOWN_WIDTH_PX, heightPx);
     }
 }
