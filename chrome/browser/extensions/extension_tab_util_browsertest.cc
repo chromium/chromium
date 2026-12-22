@@ -52,6 +52,11 @@
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tabs/public/tab_group.h"
 #include "extensions/common/error_utils.h"
+#include "ui/views/test/mock_activation_controller.h"
+
+#if defined(USE_MOCK_ACTIVATION_CONTROLLER)
+#include <memory>
+#endif
 #endif
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -82,7 +87,29 @@ bool OpenOptionsPageFromAPI(const Extension* extension,
 
 }  // namespace
 
-using ExtensionTabUtilBrowserTest = ExtensionBrowserTest;
+class ExtensionTabUtilBrowserTest : public ExtensionBrowserTest {
+ public:
+#if defined(USE_MOCK_ACTIVATION_CONTROLLER)
+  // Emulate widget activation synchronously in-process so multi-window tests
+  // such as OpenSpanningModeExtensionOptionsPageIncognito do not race with
+  // asynchronous OS/compositor activation (e.g. on Wayland) or focus
+  // contention across parallel browser_tests.
+  void SetUp() override {
+    // Instantiate before the base SetUp() creates the initial browser window.
+    activation_controller_ =
+        std::make_unique<views::test::MockActivationController>();
+    ExtensionBrowserTest::SetUp();
+  }
+
+  void TearDownOnMainThread() override {
+    activation_controller_.reset();
+    ExtensionBrowserTest::TearDownOnMainThread();
+  }
+
+ private:
+  std::unique_ptr<views::test::MockActivationController> activation_controller_;
+#endif
+};
 
 IN_PROC_BROWSER_TEST_F(ExtensionTabUtilBrowserTest, ForEachTab) {
   // Browser tests start with 1 tab.
