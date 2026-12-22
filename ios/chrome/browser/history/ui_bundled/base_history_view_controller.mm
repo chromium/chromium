@@ -325,6 +325,10 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
 }
 
 - (void)updateTableViewAfterDeletingEntries {
+  [self updateTableViewEmptyState];
+}
+
+- (void)updateTableViewEmptyState {
   // If only the header section remains, there are no history entries.
   if ([self.tableViewModel numberOfSections] == 1) {
     self.empty = YES;
@@ -880,6 +884,19 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
     [resultsItems addObject:item];
   }
 
+  UITableView* tableView = self.tableView;
+  TableViewModel<TableViewItem*>* tableViewModel = self.tableViewModel;
+
+  // Save the currently selected items before updating the model so their
+  // selection state can be restored at their updated index paths after
+  // `reloadData`.
+  NSMutableArray<TableViewItem*>* selectedItems = [[NSMutableArray alloc] init];
+  for (NSIndexPath* indexPath in tableView.indexPathsForSelectedRows) {
+    if ([tableViewModel hasItemAtIndexPath:indexPath]) {
+      [selectedItems addObject:[tableViewModel itemAtIndexPath:indexPath]];
+    }
+  }
+
   // There could be child classes that need to filter the results. Child classes
   // are responsible for implementing this method based on their needs.
   [self filterResults:resultsItems searchQuery:searchQuery];
@@ -889,22 +906,21 @@ static const base::TimeDelta kDelayUntilReadyToRemoveLoadingIndicatorsMs =
     [_entryInserter insertHistoryEntryItem:item];
   }
 
-  // Save the currently selected rows to preserve its state after the tableView
-  // is reloaded. Since a query with selected rows can only happen when
-  // scrolling down the tableView this should be safe. If this changes in the
-  // future e.g. being able to search while selected rows exist, we should
-  // update this.
-  NSIndexPath* currentSelectedCells = [self.tableView indexPathForSelectedRow];
-  [self.tableView reloadData];
-  [self.tableView selectRowAtIndexPath:currentSelectedCells
-                              animated:NO
-                        scrollPosition:UITableViewScrollPositionNone];
-  [self updateTableViewAfterDeletingEntries];
+  [tableView reloadData];
+  for (TableViewItem* item in selectedItems) {
+    if ([tableViewModel hasItem:item]) {
+      NSIndexPath* indexPath = [tableViewModel indexPathForItem:item];
+      [tableView selectRowAtIndexPath:indexPath
+                             animated:NO
+                       scrollPosition:UITableViewScrollPositionNone];
+    }
+  }
+  [self updateTableViewEmptyState];
   if (_initialLoadTimer.has_value()) {
     if (!self.empty) {
       // `reloadData` only invalidates the table view. `layoutIfNeeded` forces
       // cell creation so the sample reflects laid-out content.
-      [self.tableView layoutIfNeeded];
+      [tableView layoutIfNeeded];
       base::UmaHistogramTimes("IOS.HistoryPage.TimeToFirstVisibleContent",
                               _initialLoadTimer->Elapsed());
     }

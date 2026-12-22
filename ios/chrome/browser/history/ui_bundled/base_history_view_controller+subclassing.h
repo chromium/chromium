@@ -36,6 +36,9 @@
 // Updates various elements after history items have been deleted from the
 // TableView.
 - (void)updateTableViewAfterDeletingEntries;
+// Updates the empty state and status message of the TableView based on the
+// current model contents.
+- (void)updateTableViewEmptyState;
 // Search history for text `query` and display the results. `query` may be nil.
 // If query is empty, show all history items.
 - (void)showHistoryMatchingQuery:(NSString*)query;

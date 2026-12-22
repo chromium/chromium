@@ -228,6 +228,7 @@ source_set("unit_tests") {
     "ios_browsing_history_driver_unittest.mm",
   ]
   deps = [
+    ":constants",
     ":coordinator",
     ":history_driver",
     ":ui",

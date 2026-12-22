@@ -8,12 +8,16 @@
 
 #import <memory>
 #import <set>
+#import <string_view>
 #import <vector>
 
 #import "base/apple/foundation_util.h"
+#import "base/check.h"
 #import "base/functional/callback_helpers.h"
+#import "base/strings/string_number_conversions.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
+#import "base/test/test_future.h"
 #import "base/time/time.h"
 #import "components/history/core/browser/browsing_history_service.h"
 #import "components/history/core/browser/features.h"
@@ -21,6 +25,8 @@
 #import "ios/chrome/browser/history/ui_bundled/history_entry_item.h"
 #import "ios/chrome/browser/history/ui_bundled/history_mutator.h"
 #import "ios/chrome/browser/history/ui_bundled/history_table_view_controller.h"
+#import "ios/chrome/browser/history/ui_bundled/history_table_view_controller_delegate.h"
+#import "ios/chrome/browser/history/ui_bundled/history_ui_constants.h"
 #import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/net/model/crurl.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
@@ -92,6 +98,32 @@ class FakeBrowsingHistoryService : public history::BrowsingHistoryService {
 }
 @end
 
+// Fake delegate to record history dismissal requests.
+@interface FakeHistoryTableViewControllerDelegate
+    : NSObject <HistoryTableViewControllerDelegate>
+
+// Weather the instance was dismissed.
+@property(nonatomic, assign, getter=isDismissed) BOOL dismissed;
+@end
+
+@implementation FakeHistoryTableViewControllerDelegate
+
+#pragma mark - HistoryTableViewControllerDelegate
+
+- (void)dismissViewController:(BaseHistoryViewController*)controller
+               withCompletion:(ProceduralBlock)completion {
+  self.dismissed = YES;
+  if (completion) {
+    completion();
+  }
+}
+
+- (void)dismissViewController:(BaseHistoryViewController*)controller {
+  self.dismissed = YES;
+}
+
+@end
+
 class BaseHistoryViewControllerTest
     : public LegacyChromeTableViewControllerTest {
  protected:
@@ -108,16 +140,16 @@ class BaseHistoryViewControllerTest
 
     history_controller_ =
         base::apple::ObjCCastStrict<BaseHistoryViewController>(controller());
-    history_controller_.browser = browser_.get();
-    history_controller_.imageDataSource = favicon_data_source_;
-    history_controller_.historyService = browsing_history_service_.get();
-    history_controller_.mutator = mutator_;
+    ConfigureHistoryController(history_controller_);
   }
 
   void TearDown() override {
-    history_controller_.historyService = nullptr;
+    if (table_controller_) {
+      DetachHistoryController(table_controller_);
+      table_controller_ = nil;
+    }
+    DetachHistoryController(history_controller_);
     browsing_history_service_.reset();
-    [history_controller_ detachFromBrowser];
     LegacyChromeTableViewControllerTest::TearDown();
   }
 
@@ -152,6 +184,74 @@ class BaseHistoryViewControllerTest
     return [NSIndexPath indexPathForRow:index inSection:section_index];
   }
 
+  // Wires common test dependencies onto `controller`.
+  void ConfigureHistoryController(BaseHistoryViewController* controller) {
+    controller.browser = browser_.get();
+    controller.imageDataSource = favicon_data_source_;
+    controller.historyService = browsing_history_service_.get();
+    controller.mutator = mutator_;
+  }
+
+  // Creates, wires, and loads `table_controller_` for teardown in `TearDown()`.
+  HistoryTableViewController* CreateHistoryTableViewController(
+      id<HistoryTableViewControllerDelegate> delegate = nil) {
+    DCHECK(!table_controller_);
+    table_controller_ = [[HistoryTableViewController alloc] init];
+    ConfigureHistoryController(table_controller_);
+    table_controller_.delegate = delegate;
+    [table_controller_ loadViewIfNeeded];
+    return table_controller_;
+  }
+
+  // Clears `historyService` and detaches `controller` from `browser_`.
+  void DetachHistoryController(BaseHistoryViewController* controller) {
+    controller.historyService = nullptr;
+    [controller detachFromBrowser];
+  }
+
+  // Builds a `HistoryEntry` for `url` visited at `time`.
+  BrowsingHistoryService::HistoryEntry MakeHistoryEntry(
+      std::string_view url,
+      base::Time time = base::Time::Now()) {
+    BrowsingHistoryService::HistoryEntry entry;
+    entry.url = GURL(url);
+    entry.time = time;
+    return entry;
+  }
+
+  // Builds `count` sequential `HistoryEntry` items starting at `start_index`,
+  // spaced one minute apart backwards from `base_time`.
+  std::vector<BrowsingHistoryService::HistoryEntry>
+  MakeHistoryEntries(int start_index, int count, base::Time base_time) {
+    std::vector<BrowsingHistoryService::HistoryEntry> entries;
+    for (int i = start_index; i < start_index + count; ++i) {
+      entries.push_back(
+          MakeHistoryEntry("http://example.com/" + base::NumberToString(i),
+                           base_time - base::Minutes(i + 1)));
+    }
+    return entries;
+  }
+
+  // Returns the toolbar item in `controller` matching `identifier`, or `nil`.
+  UIBarButtonItem* ToolbarItemWithIdentifier(UIViewController* controller,
+                                             NSString* identifier) {
+    for (UIBarButtonItem* item in controller.toolbarItems) {
+      if ([item.accessibilityIdentifier isEqualToString:identifier]) {
+        return item;
+      }
+    }
+    return nil;
+  }
+
+  // Dispatches the action configured on `button` through `UIApplication`.
+  void SendBarButtonAction(UIBarButtonItem* button) {
+    ASSERT_NE(nil, button);
+    [UIApplication.sharedApplication sendAction:button.action
+                                             to:button.target
+                                           from:button
+                                       forEvent:nil];
+  }
+
   web::WebTaskEnvironment task_environment_;
   std::unique_ptr<TestProfileIOS> profile_;
   std::unique_ptr<TestBrowser> browser_;
@@ -159,6 +259,7 @@ class BaseHistoryViewControllerTest
   FakeHistoryMutator* mutator_;
   std::unique_ptr<FakeBrowsingHistoryService> browsing_history_service_;
   BaseHistoryViewController* history_controller_;
+  HistoryTableViewController* table_controller_;
 };
 
 // Verifies that the initial view model contains the default status section.
@@ -523,4 +624,116 @@ TEST_F(BaseHistoryViewControllerTest, ActorVisitNotMarkedWhenFeatureDisabled) {
   HistoryEntryItem* item =
       base::apple::ObjCCastStrict<HistoryEntryItem>(GetTableViewItem(1, 0));
   EXPECT_FALSE(item.actorVisit);
+}
+
+// Tests that loading more history entries on scroll while in edit mode
+// preserves edit mode, all selected rows, and the enabled delete toolbar
+// button.
+TEST_F(BaseHistoryViewControllerTest,
+       ScrollingContinuationPreservesEditModeAndMultipleSelectedRows) {
+  HistoryTableViewController* table_controller =
+      CreateHistoryTableViewController();
+  table_controller.tableView.frame = CGRectMake(0, 0, 320, 480);
+
+  const base::Time base_time =
+      base::Time::Now().LocalMidnight() + base::Hours(12);
+  std::vector<BrowsingHistoryService::HistoryEntry> initial_entries =
+      MakeHistoryEntries(/*start_index=*/0, /*count=*/4, base_time);
+  BrowsingHistoryService::QueryResultsInfo query_results_info;
+  query_results_info.reached_beginning = false;
+  base::test::TestFuture<void> continuation_future;
+  [table_controller
+      historyQueryWasCompletedWithResults:initial_entries
+                         queryResultsInfo:query_results_info
+                      continuationClosure:continuation_future.GetCallback()];
+
+  UIBarButtonItem* edit_button = ToolbarItemWithIdentifier(
+      table_controller, kHistoryToolbarEditButtonIdentifier);
+  ASSERT_NE(nil, edit_button);
+  ASSERT_TRUE(edit_button.enabled);
+  SendBarButtonAction(edit_button);
+  ASSERT_TRUE(table_controller.editing);
+
+  NSArray<NSIndexPath*>* expected_selected_paths = @[
+    [NSIndexPath indexPathForRow:0 inSection:1],
+    [NSIndexPath indexPathForRow:2 inSection:1],
+    [NSIndexPath indexPathForRow:3 inSection:1],
+  ];
+  for (NSIndexPath* index_path in expected_selected_paths) {
+    [table_controller.tableView
+        selectRowAtIndexPath:index_path
+                    animated:NO
+              scrollPosition:UITableViewScrollPositionNone];
+    [table_controller tableView:table_controller.tableView
+        didSelectRowAtIndexPath:index_path];
+  }
+
+  [table_controller scrollViewDidScroll:table_controller.tableView];
+  ASSERT_TRUE(continuation_future.IsReady());
+
+  std::vector<BrowsingHistoryService::HistoryEntry> continuation_entries =
+      MakeHistoryEntries(/*start_index=*/4, /*count=*/2, base_time);
+  query_results_info.reached_beginning = true;
+  [table_controller historyQueryWasCompletedWithResults:continuation_entries
+                                       queryResultsInfo:query_results_info
+                                    continuationClosure:base::DoNothing()];
+
+  EXPECT_TRUE(table_controller.editing);
+  NSArray<NSIndexPath*>* selected_rows =
+      table_controller.tableView.indexPathsForSelectedRows;
+  EXPECT_EQ(3u, selected_rows.count);
+  for (NSIndexPath* index_path in expected_selected_paths) {
+    SCOPED_TRACE(index_path.row);
+    EXPECT_TRUE([selected_rows containsObject:index_path]);
+  }
+
+  UIBarButtonItem* delete_button = ToolbarItemWithIdentifier(
+      table_controller, kHistoryToolbarDeleteButtonIdentifier);
+  ASSERT_NE(nil, delete_button);
+  EXPECT_TRUE(delete_button.enabled);
+}
+
+// Tests that external history deletion removing all entries exits edit mode
+// and resets the navigation bar button to dismiss history.
+TEST_F(BaseHistoryViewControllerTest,
+       ExternalHistoryDeletionClearingAllEntriesExitsEditMode) {
+  FakeHistoryTableViewControllerDelegate* delegate =
+      [[FakeHistoryTableViewControllerDelegate alloc] init];
+  HistoryTableViewController* table_controller =
+      CreateHistoryTableViewController(delegate);
+
+  BrowsingHistoryService::QueryResultsInfo query_results_info;
+  [table_controller
+      historyQueryWasCompletedWithResults:{MakeHistoryEntry(
+                                              "http://example.com/")}
+                         queryResultsInfo:query_results_info
+                      continuationClosure:base::DoNothing()];
+
+  UINavigationItem* navigation_item = table_controller.navigationItem;
+  UIBarButtonItem* pre_edit_right_button = navigation_item.rightBarButtonItem;
+  ASSERT_NE(nil, pre_edit_right_button);
+  SEL pre_edit_action = pre_edit_right_button.action;
+
+  UIBarButtonItem* edit_button = ToolbarItemWithIdentifier(
+      table_controller, kHistoryToolbarEditButtonIdentifier);
+  ASSERT_NE(nil, edit_button);
+  SendBarButtonAction(edit_button);
+  ASSERT_TRUE(table_controller.editing);
+
+  ASSERT_NE(pre_edit_action, navigation_item.rightBarButtonItem.action);
+
+  [table_controller historyWasDeleted];
+  [table_controller historyQueryWasCompletedWithResults:{}
+                                       queryResultsInfo:query_results_info
+                                    continuationClosure:base::DoNothing()];
+
+  EXPECT_FALSE(table_controller.editing);
+
+  UIBarButtonItem* right_button = navigation_item.rightBarButtonItem;
+  ASSERT_NE(nil, right_button);
+  SEL right_action = right_button.action;
+  EXPECT_EQ(pre_edit_action, right_action);
+  SendBarButtonAction(right_button);
+  EXPECT_FALSE(table_controller.editing);
+  EXPECT_TRUE(delegate.dismissed);
 }

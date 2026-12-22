@@ -183,16 +183,35 @@ enum ItemType : NSInteger {
 }
 
 - (void)updateTableViewAfterDeletingEntries {
+  [self updateTableViewEmptyState];
+
+  [self configureViewsForNonEditModeWithAnimation:YES];
+}
+
+- (void)updateTableViewEmptyState {
+  BOOL searchInProgress = self.searchInProgress;
   if ([self.tableViewModel numberOfSections] == 1) {
     self.empty = YES;
-    if (!self.searchInProgress) {
+    if (self.editing) {
+      // Exit edit mode before updating the navigation bar so
+      // `createNavigationBarDoneButton` sees non-edit state and switches
+      // `rightBarButtonItem` back to Close.
+      [self configureViewsForNonEditModeWithAnimation:YES];
+      // Only update the navigation bar directly while searching: when not
+      // searching, `addEmptyTableViewBackground` below calls
+      // `updateNavigationBar`, and calling it twice would reset
+      // `_wasInSearch` on the first call and bypass the iOS 26
+      // `dispatch_after` workaround (crbug.com/430383178) on the second.
+      if (searchInProgress) {
+        [self updateNavigationBar];
+      }
+    }
+    if (!searchInProgress) {
       [self addEmptyTableViewBackground];
     }
   }
   [self updateEntriesStatusMessageWithMessage:nil messageWillContainLink:NO];
   [self updateToolbarButtonsWithAnimation:YES];
-
-  [self configureViewsForNonEditModeWithAnimation:YES];
 }
 
 - (void)addEmptyTableViewBackground {
@@ -349,9 +368,8 @@ enum ItemType : NSInteger {
     self.navigationItem.searchController = self.searchController;
     self.navigationItem.largeTitleDisplayMode =
         UINavigationItemLargeTitleDisplayModeAutomatic;
-    self.navigationItem.rightBarButtonItem =
-        [self createNavigationBarDoneButton];
   }
+  self.navigationItem.rightBarButtonItem = [self createNavigationBarDoneButton];
 }
 
 // Returns a done button for the navigation bar. Disables edit mode or dimisses
