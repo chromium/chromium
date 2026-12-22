@@ -10,7 +10,6 @@
 #include <optional>
 
 #include "base/check_op.h"
-#include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/scoped_refptr.h"
@@ -71,13 +70,15 @@ void I4xxxRect(VideoFrame* dest_frame,
 
   // Write known full size planes first.
   libyuv::SetPlane(
-      UNSAFE_TODO(dest_frame->GetWritableVisibleData(VideoFrame::Plane::kY) +
-                  y * dest_frame->stride(VideoFrame::Plane::kY) + x),
+      dest_frame->GetWritableVisiblePlaneData(VideoFrame::Plane::kY)
+          .subspan(y * dest_frame->stride(VideoFrame::Plane::kY) + x)
+          .data(),
       dest_frame->stride(VideoFrame::Plane::kY), width, height, value_y);
   if (num_planes == 4) {
     libyuv::SetPlane(
-        UNSAFE_TODO(dest_frame->GetWritableVisibleData(VideoFrame::Plane::kA) +
-                    y * dest_frame->stride(VideoFrame::Plane::kA) + x),
+        dest_frame->GetWritableVisiblePlaneData(VideoFrame::Plane::kA)
+            .subspan(y * dest_frame->stride(VideoFrame::Plane::kA) + x)
+            .data(),
         dest_frame->stride(VideoFrame::Plane::kA), width, height, value_a);
   }
 
@@ -89,17 +90,19 @@ void I4xxxRect(VideoFrame* dest_frame,
 
   // Write variable sized planes.
   libyuv::SetPlane(
-      UNSAFE_TODO(dest_frame->GetWritableVisibleData(VideoFrame::Plane::kU) +
-                  start_xy.height() *
-                      dest_frame->stride(VideoFrame::Plane::kU) +
-                  start_xy.width()),
+      dest_frame->GetWritableVisiblePlaneData(VideoFrame::Plane::kU)
+          .subspan(start_xy.height() *
+                       dest_frame->stride(VideoFrame::Plane::kU) +
+                   start_xy.width())
+          .data(),
       dest_frame->stride(VideoFrame::Plane::kU), uv_size.width(),
       uv_size.height(), value_u);
   libyuv::SetPlane(
-      UNSAFE_TODO(dest_frame->GetWritableVisibleData(VideoFrame::Plane::kV) +
-                  start_xy.height() *
-                      dest_frame->stride(VideoFrame::Plane::kV) +
-                  start_xy.width()),
+      dest_frame->GetWritableVisiblePlaneData(VideoFrame::Plane::kV)
+          .subspan(start_xy.height() *
+                       dest_frame->stride(VideoFrame::Plane::kV) +
+                   start_xy.width())
+          .data(),
       dest_frame->stride(VideoFrame::Plane::kV), uv_size.width(),
       uv_size.height(), value_v);
 }
