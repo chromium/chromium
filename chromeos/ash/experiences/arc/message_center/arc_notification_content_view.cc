@@ -12,6 +12,7 @@
 #include "base/auto_reset.h"
 #include "base/memory/raw_ptr.h"
 #include "base/metrics/histogram_macros.h"
+#include "base/notreached.h"
 #include "base/scoped_observation.h"
 #include "chromeos/ash/experiences/arc/message_center/arc_notification_surface.h"
 #include "chromeos/ash/experiences/arc/message_center/arc_notification_view.h"
@@ -23,6 +24,7 @@
 #include "third_party/skia/include/core/SkRRect.h"
 #include "ui/accessibility/ax_enums.mojom.h"
 #include "ui/accessibility/ax_node_data.h"
+#include "ui/aura/window.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/chromeos/styles/cros_tokens_color_mappings.h"
@@ -50,6 +52,19 @@
 #include "ui/wm/core/window_util.h"
 
 namespace ash {
+
+namespace {
+
+// Returns true if `widget` is closing or its native window is gone or being
+// destroyed. `IsClosed()` is also set when the native widget is destroyed or
+// the Widget destructor runs. The native window may also be destroyed by its
+// parent without the Widget being closed.
+bool IsWidgetClosingOrDestroyed(const views::Widget* widget) {
+  return widget && (widget->IsClosed() || !widget->GetNativeView() ||
+                    widget->GetNativeView()->is_destroying());
+}
+
+}  // namespace
 
 class ArcNotificationContentView::MouseEnterExitHandler
     : public ui::EventHandler {
@@ -577,7 +592,8 @@ void ArcNotificationContentView::AttachSurface() {
 
   // If the view is hidden, we attach the surface in
   // `ArcNotificationContentView::SetVisible()` when it gets visible.
-  if (!GetVisible() || !GetWidget()) {
+  if (!GetVisible() || !GetWidget() ||
+      IsWidgetClosingOrDestroyed(GetWidget())) {
     return;
   }
 
@@ -692,6 +708,12 @@ void ArcNotificationContentView::ViewHierarchyChanged(
   views::NativeViewHost::ViewHierarchyChanged(details);
 
   if (!widget || !surface_ || !details.is_add) {
+    return;
+  }
+
+  // Views are not expected to be added to a closing widget's tree.
+  if (IsWidgetClosingOrDestroyed(widget)) {
+    NOTREACHED(base::NotFatalUntil::M165);
     return;
   }
 
@@ -835,6 +857,13 @@ void ArcNotificationContentView::ActivateWidget(bool activate) {
     return;
   }
 
+  // The widget delegate is gone once the native widget is destroyed. ARC is
+  // not expected to change activation in that state (crbug.com/589666011).
+  if (!GetWidget()->widget_delegate()) {
+    NOTREACHED(base::NotFatalUntil::M165);
+    return;
+  }
+
   // Make the widget active.
   if (activate) {
     GetWidget()->widget_delegate()->SetCanActivate(true);
@@ -929,7 +958,10 @@ void ArcNotificationContentView::OnItemContentChanged(
 
 void ArcNotificationContentView::OnNotificationSurfaceAdded(
     ArcNotificationSurface* surface) {
-  if (!item_ || surface->GetNotificationKey() != notification_key_) {
+  // Ignore surfaces committed while the hosting widget is closing. The view
+  // will be destroyed soon, and the widget may no longer have a native view.
+  if (!item_ || surface->GetNotificationKey() != notification_key_ ||
+      IsWidgetClosingOrDestroyed(GetWidget())) {
     return;
   }
 

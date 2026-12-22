@@ -193,15 +193,17 @@ class ArcNotificationContentViewTest : public AshTestBase {
   }
 
   std::pair<ArcNotificationView*, std::unique_ptr<views::Widget>>
-  CreateNotificationView(const Notification& notification) {
+  CreateNotificationView(
+      const Notification& notification,
+      views::Widget::InitParams::Ownership ownership =
+          views::Widget::InitParams::WIDGET_OWNS_NATIVE_WIDGET) {
     std::unique_ptr<ArcNotificationView> notification_view(
         static_cast<ArcNotificationView*>(
             MessageViewFactory::Create(notification, /*shown_in_popup=*/false)
                 .release()));
 
-    views::Widget::InitParams params(
-        views::Widget::InitParams::WIDGET_OWNS_NATIVE_WIDGET,
-        views::Widget::InitParams::TYPE_POPUP);
+    views::Widget::InitParams params(ownership,
+                                     views::Widget::InitParams::TYPE_POPUP);
     params.context = Shell::GetPrimaryRootWindow();
     auto wrapper_widget = std::make_unique<views::Widget>();
     wrapper_widget->Init(std::move(params));
@@ -266,6 +268,11 @@ class ArcNotificationContentViewTest : public AshTestBase {
 
   ArcNotificationContentView* GetArcNotificationContentView() const {
     return notification_view_->content_view_;
+  }
+
+  static ArcNotificationContentView* GetContentView(
+      ArcNotificationView* notification_view) {
+    return notification_view->content_view_;
   }
 
   aura::Window* GetSurfaceWindow() const {
@@ -907,6 +914,81 @@ TEST_F(ArcNotificationContentViewTest,
                                   base::Milliseconds(100), 1);
 
   // If we reach here without crashing, the test passed.
+}
+
+TEST_F(ArcNotificationContentViewTest,
+       NoCrashWhenSurfaceAddedAfterWidgetClosed) {
+  const std::string key("notification id");
+  auto notification_item = std::make_unique<MockArcNotificationItem>(key);
+  Notification notification = CreateNotification(notification_item.get());
+
+  auto wrapper_widget =
+      CreateNotificationView(notification,
+                             views::Widget::InitParams::CLIENT_OWNS_WIDGET)
+          .second;
+  wrapper_widget->Show();
+
+  // Close the native window while keeping the CLIENT_OWNS_WIDGET Widget alive,
+  // matching deferred widget deletion (e.g. TrayBackgroundView closing a tray
+  // bubble).
+  wrapper_widget->CloseNow();
+  ASSERT_TRUE(wrapper_widget->IsClosed());
+  ASSERT_FALSE(wrapper_widget->GetNativeView());
+
+  // Submitting the first frame on the exo surface should be ignored rather than
+  // attempting to attach to the closed widget.
+  PrepareSurface(key);
+  EXPECT_FALSE(surface_manager()->GetArcSurface(key)->IsAttached());
+
+  wrapper_widget.reset();
+}
+
+TEST_F(ArcNotificationContentViewTest, IgnoreSurfaceAddedWhileWidgetClosing) {
+  const std::string key("notification id");
+  auto notification_item = std::make_unique<MockArcNotificationItem>(key);
+  Notification notification = CreateNotification(notification_item.get());
+
+  auto wrapper_widget =
+      CreateNotificationView(notification,
+                             views::Widget::InitParams::CLIENT_OWNS_WIDGET)
+          .second;
+  wrapper_widget->Show();
+
+  // Async close marks the widget closed while its native window is still alive.
+  wrapper_widget->Close();
+  ASSERT_TRUE(wrapper_widget->IsClosed());
+
+  PrepareSurface(key);
+  EXPECT_FALSE(surface_manager()->GetArcSurface(key)->IsAttached());
+
+  wrapper_widget.reset();
+}
+
+TEST_F(ArcNotificationContentViewTest, NoAttachWhenShownAfterWidgetClosed) {
+  const std::string key("notification id");
+  auto notification_item = std::make_unique<MockArcNotificationItem>(key);
+  Notification notification = CreateNotification(notification_item.get());
+  PrepareSurface(key);
+
+  auto [notification_view, wrapper_widget] = CreateNotificationView(
+      notification, views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  wrapper_widget->Show();
+  ArcNotificationContentView* content_view = GetContentView(notification_view);
+  ArcNotificationSurface* surface = surface_manager()->GetArcSurface(key);
+  ASSERT_TRUE(surface->IsAttached());
+
+  // Hiding the view detaches the surface but keeps it as `surface_`.
+  content_view->SetVisible(false);
+  ASSERT_FALSE(surface->IsAttached());
+
+  wrapper_widget->CloseNow();
+  ASSERT_FALSE(wrapper_widget->GetNativeView());
+
+  // Showing the view again must not attach the surface to the closed widget.
+  content_view->SetVisible(true);
+  EXPECT_FALSE(surface->IsAttached());
+
+  wrapper_widget.reset();
 }
 
 }  // namespace ash
