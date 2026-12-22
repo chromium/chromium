@@ -130,15 +130,61 @@ function getNodeRoot(node) {
 }
 
 /**
+ * Returns the shadow host to continue walking through while checking
+ * reachability, or null if |root| is not a shadow root. Native shadow roots
+ * always qualify. Shadow DOM polyfills (e.g. LWC synthetic shadow,
+ * crbug.com/586222946) replace window.ShadowRoot with a class whose
+ * Symbol.hasInstance accepts their own root objects; honour that here, as
+ * ChromeDriver did before M158. The saved native constructor is still used for
+ * reference type validation.
+ * @param {*} root The candidate root node.
+ * @return {?Node} The host node to continue walking from, or null.
+ */
+function getShadowHostForReachability(root) {
+  // The document has no host; returning early also keeps the common light-DOM
+  // path from calling into page code at all.
+  if (!SHADOW_DOM_ENABLED || root == null || root === document) {
+    return null;
+  }
+  // Everything below may run page-defined code (Symbol.hasInstance, getters on
+  // ShadowRoot.prototype or on polyfill objects), so fail safe on any throw.
+  try {
+    if (!(root instanceof ShadowRootConstructor)) {
+      const PageShadowRoot = window.ShadowRoot;
+      if (PageShadowRoot === ShadowRootConstructor ||
+          typeof PageShadowRoot !== 'function' ||
+          !(root instanceof PageShadowRoot)) {
+        return null;
+      }
+    }
+    return root.host ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Upper bound on the number of shadow roots walked through while checking
+ * reachability. Native shadow trees cannot be cyclic, but a page-defined
+ * polyfill can return a cyclic or endless chain of hosts.
+ */
+const MAX_SHADOW_NESTING = 1000;
+
+/**
  * Returns the root element of the node, jumping up through shadow roots if
- * any are found.
+ * any are found. Returns null if the shadow host chain is too deep, which is
+ * treated as unreachable.
  */
 function getNodeRootThroughAnyShadows(node) {
   let root = getNodeRoot(node);
-  while (SHADOW_DOM_ENABLED && root instanceof ShadowRootConstructor) {
-    root = getNodeRoot(root.host);
+  for (let i = 0; i < MAX_SHADOW_NESTING; i++) {
+    const host = getShadowHostForReachability(root);
+    if (host == null) {
+      return root;
+    }
+    root = getNodeRoot(host);
   }
-  return root;
+  return null;
 }
 
 /**

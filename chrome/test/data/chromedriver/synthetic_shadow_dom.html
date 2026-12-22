@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<!--
+  Minimal emulation of a shadow DOM polyfill (@lwc/synthetic-shadow, used by
+  Salesforce Lightning) for crbug.com/586222946. Component content is real
+  light DOM under the host. Node.prototype.parentNode is patched so the
+  component's top-level nodes report a synthetic shadow root object.
+  window.ShadowRoot is replaced by a class whose Symbol.hasInstance accepts
+  native and synthetic roots. document.querySelectorAll hides component-owned
+  nodes, as LWC does.
+-->
+<html>
+<head>
+<script>
+(() => {
+  const NativeShadowRoot = window.ShadowRoot;
+  const nativeParentNode =
+      Object.getOwnPropertyDescriptor(Node.prototype, 'parentNode').get;
+  const nativeDocQSA = Document.prototype.querySelectorAll;
+  const HOST = Symbol('host');
+  let nextKey = 1;
+
+  const SyntheticShadowRootProto = Object.create(DocumentFragment.prototype, {
+    nodeType: {get() { return Node.DOCUMENT_FRAGMENT_NODE; }},
+    parentNode: {get() { return null; }},
+    host: {get() { return this[HOST]; }},
+    mode: {get() { return 'open'; }},
+  });
+  function SyntheticShadowRoot() { throw new TypeError('Illegal constructor'); }
+  SyntheticShadowRoot.prototype = SyntheticShadowRootProto;
+  Object.defineProperty(SyntheticShadowRoot, Symbol.hasInstance, {
+    value(obj) {
+      return obj !== null && typeof obj === 'object' &&
+          (obj instanceof NativeShadowRoot ||
+           Object.getPrototypeOf(obj) === SyntheticShadowRootProto);
+    },
+  });
+  Object.defineProperty(window, 'ShadowRoot',
+      {value: SyntheticShadowRoot, writable: true, configurable: true});
+
+  Object.defineProperty(Node.prototype, 'parentNode', {
+    configurable: true,
+    get() {
+      const p = nativeParentNode.call(this);
+      if (p && p.$$ShadowRootKey$$ && this.$$OwnerKey$$ === p.$$ShadowRootKey$$)
+        return p.$$ShadowRoot$$;
+      return p;
+    },
+  });
+  Document.prototype.querySelectorAll = function(sel) {
+    return Array.prototype.filter.call(
+        nativeDocQSA.call(this, sel), (n) => !n.$$OwnerKey$$);
+  };
+
+  window.attachSyntheticShadow = (host, innerHTML) => {
+    const key = nextKey++;
+    const sr = Object.create(SyntheticShadowRootProto);
+    sr[HOST] = host;
+    host.$$ShadowRootKey$$ = key;
+    host.$$ShadowRoot$$ = sr;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = innerHTML;
+    for (const n of Array.from(tpl.content.childNodes)) {
+      const mark = (x) => { x.$$OwnerKey$$ = key; x.childNodes.forEach(mark); };
+      mark(n);
+      host.appendChild(n);
+    }
+    return sr;
+  };
+})();
+</script>
+</head>
+<body>
+<a id="light" href="#">light</a>
+<x-comp id="host"></x-comp>
+<script>
+attachSyntheticShadow(document.getElementById('host'),
+    '<div><a id="inner" href="#">inside component</a></div>');
+</script>
+</body>
+</html>
