@@ -177,6 +177,14 @@ CWV_EXPORT
 // All edge insets must be non-negative. Defaults to 0 on all sides.
 @property(nonatomic) UIEdgeInsets obscuredContentInsets API_AVAILABLE(ios(26));
 
+// Requests that the underlying web view fill the full bounds of this view,
+// extending into the safe area instead of being inset by `safeAreaInsets`.
+// Note that `scrollView.contentInsetAdjustmentBehavior` still defaults to
+// `UIScrollViewContentInsetAdjustmentAutomatic`; clients managing safe-area
+// overlap via `obscuredContentInsets` or `scrollView.contentInset` should
+// set it to `UIScrollViewContentInsetAdjustmentNever`. Defaults to `NO`.
+@property(nonatomic) BOOL extendsContentIntoSafeArea;
+
 - (instancetype)initWithFrame:(CGRect)frame
                 configuration:(CWVWebViewConfiguration*)configuration;
 
@@ -231,6 +239,18 @@ CWV_EXPORT
 // A prewarmed web view holds the memory of its underlying web view until it is
 // released.
 - (void)prewarm;
+
+// Sets the minimum and maximum viewport insets used by WebKit for
+// viewport-relative CSS units and fixed-positioned elements as surrounding
+// chrome collapses and expands.
+//
+// All edge insets must be non-negative, and each edge of `minimumViewportInset`
+// must be less than or equal to the corresponding edge of
+// `maximumViewportInset`. Invalid insets are ignored. Horizontal edges are
+// expanded to at least `safeAreaInsets`.
+- (void)setMinimumViewportInset:(UIEdgeInsets)minimumViewportInset
+           maximumViewportInset:(UIEdgeInsets)maximumViewportInset
+    API_AVAILABLE(ios(26));
 
 // Evaluates a JavaScript string in the main frame of the page content world.
 // `completion` is invoked with the result of evaluating the script and a

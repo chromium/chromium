@@ -681,6 +681,59 @@ TEST_F(CRWWebControllerTest, SetShouldSuppressInputViews) {
   EXPECT_TRUE(created_web_view.shouldSuppressInputViews);
 }
 
+// Tests `extendsContentIntoSafeArea` default value and toggling it to fill the
+// container's full bounds instead of insetting by `safeAreaInsets`.
+TEST_F(CRWWebControllerTest, SetExtendsContentIntoSafeArea) {
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndDisableFeature(web::features::kSmoothScrollingDefault);
+
+  EXPECT_FALSE(web_controller().extendsContentIntoSafeArea);
+
+  CRWWebControllerContainerView* container_view =
+      base::apple::ObjCCastStrict<CRWWebControllerContainerView>(
+          web_controller().view);
+  container_view.frame = CGRectMake(0, 0, 300, 500);
+
+  const UIEdgeInsets safe_area_insets = UIEdgeInsetsMake(44, 0, 34, 0);
+  id mock_container_view = OCMPartialMock(container_view);
+  OCMStub([mock_container_view safeAreaInsets]).andReturn(safe_area_insets);
+
+  [container_view setNeedsLayout];
+  [container_view layoutIfNeeded];
+  EXPECT_FALSE(container_view.extendsContentIntoSafeArea);
+  EXPECT_TRUE(CGRectEqualToRect(
+      UIEdgeInsetsInsetRect(container_view.bounds, safe_area_insets),
+      container_view.webViewContentView.frame));
+
+  web_controller().extendsContentIntoSafeArea = YES;
+  [container_view layoutIfNeeded];
+  EXPECT_TRUE(web_controller().extendsContentIntoSafeArea);
+  EXPECT_TRUE(container_view.extendsContentIntoSafeArea);
+  EXPECT_TRUE(CGRectEqualToRect(container_view.bounds,
+                                container_view.webViewContentView.frame));
+
+  web_controller().extendsContentIntoSafeArea = NO;
+  [container_view layoutIfNeeded];
+  EXPECT_FALSE(container_view.extendsContentIntoSafeArea);
+  EXPECT_TRUE(CGRectEqualToRect(
+      UIEdgeInsetsInsetRect(container_view.bounds, safe_area_insets),
+      container_view.webViewContentView.frame));
+
+  [mock_container_view stopMocking];
+}
+
+// Tests that setting `extendsContentIntoSafeArea` before the container view is
+// created applies once the container view is lazily instantiated.
+TEST_F(CRWWebControllerTest, ExtendsContentIntoSafeAreaBeforeContainerView) {
+  WebState::CreateParams params(GetBrowserState());
+  std::unique_ptr<WebState> local_web_state = WebState::Create(params);
+  local_web_state->GetWebViewProxy().extendsContentIntoSafeArea = YES;
+  CRWWebControllerContainerView* lazy_container_view =
+      base::apple::ObjCCastStrict<CRWWebControllerContainerView>(
+          local_web_state->GetView());
+  EXPECT_TRUE(lazy_container_view.extendsContentIntoSafeArea);
+}
+
 // Tests that a web view is created after calling -[ensureWebViewCreated] and
 // check its user agent.
 TEST_F(CRWWebControllerTest, WebViewCreatedAfterEnsureWebViewCreated) {

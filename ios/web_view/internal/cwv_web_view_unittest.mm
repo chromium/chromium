@@ -4,6 +4,7 @@
 
 #import <WebKit/WebKit.h>
 
+#import <cmath>
 #import <memory>
 
 #import "base/apple/foundation_util.h"
@@ -600,6 +601,171 @@ TEST_F(CWVWebViewTest, ObscuredContentInsets) {
     EXPECT_TRUE(
         UIEdgeInsetsEqualToEdgeInsets(insets, web_view.obscuredContentInsets));
 
+    [web_view shutDown];
+  }
+}
+
+// Tests that `extendsContentIntoSafeArea` defaults to NO, sizes the underlying
+// WKWebView to full bounds both when set before load and when toggled after
+// load, and persists across state restoration.
+TEST_F(CWVWebViewTest, ExtendsContentIntoSafeArea) {
+  UIViewController* root_vc = [GetAnyKeyWindow() rootViewController];
+  UIViewController* container_vc = [[UIViewController alloc] init];
+  container_vc.view.frame = CGRectMake(0, 0, 300, 500);
+  container_vc.additionalSafeAreaInsets = UIEdgeInsetsMake(50, 0, 30, 0);
+  [root_vc addChildViewController:container_vc];
+  [root_vc.view addSubview:container_vc.view];
+  [container_vc didMoveToParentViewController:root_vc];
+
+  auto layout_web_view = [](CWVWebView* view) {
+    [view layoutIfNeeded];
+    for (UIView* subview in view.subviews) {
+      [subview layoutIfNeeded];
+    }
+  };
+
+  // Default NO, then toggle YES after load and back to NO.
+  CWVWebView* web_view =
+      [[CWVWebView alloc] initWithFrame:container_vc.view.bounds
+                          configuration:configuration_];
+  [container_vc.view addSubview:web_view];
+  [container_vc.view layoutIfNeeded];
+  EXPECT_FALSE(web_view.extendsContentIntoSafeArea);
+
+  ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
+  layout_web_view(web_view);
+  WKWebView* wk_web_view = FindWKWebView(web_view);
+  ASSERT_TRUE(wk_web_view);
+  ASSERT_GT(web_view.safeAreaInsets.top, 0);
+  ASSERT_GT(web_view.safeAreaInsets.bottom, 0);
+
+  web_view.extendsContentIntoSafeArea = YES;
+  layout_web_view(web_view);
+  EXPECT_TRUE(web_view.extendsContentIntoSafeArea);
+  EXPECT_TRUE(CGRectEqualToRect(web_view.bounds,
+                                [wk_web_view convertRect:wk_web_view.bounds
+                                                  toView:web_view]));
+
+  web_view.extendsContentIntoSafeArea = NO;
+  layout_web_view(web_view);
+  EXPECT_FALSE(web_view.extendsContentIntoSafeArea);
+  EXPECT_TRUE(CGRectEqualToRect(
+      UIEdgeInsetsInsetRect(web_view.bounds, web_view.safeAreaInsets),
+      [wk_web_view convertRect:wk_web_view.bounds toView:web_view]));
+
+  // Persists across state restoration.
+  web_view.extendsContentIntoSafeArea = YES;
+  NSKeyedArchiver* archiver =
+      [[NSKeyedArchiver alloc] initRequiringSecureCoding:NO];
+  [web_view encodeRestorableStateWithCoder:archiver];
+  NSData* serialized_state = [archiver encodedData];
+  ASSERT_TRUE(serialized_state);
+
+  NSKeyedUnarchiver* unarchiver =
+      [[NSKeyedUnarchiver alloc] initForReadingFromData:serialized_state
+                                                  error:nil];
+  unarchiver.requiresSecureCoding = NO;
+  [web_view decodeRestorableStateWithCoder:unarchiver];
+  EXPECT_TRUE(web_view.extendsContentIntoSafeArea);
+
+  [web_view removeFromSuperview];
+  [web_view shutDown];
+
+  // Setting YES before the first load also sizes WKWebView to full bounds.
+  CWVWebView* full_bleed_web_view =
+      [[CWVWebView alloc] initWithFrame:container_vc.view.bounds
+                          configuration:configuration_];
+  full_bleed_web_view.extendsContentIntoSafeArea = YES;
+  [container_vc.view addSubview:full_bleed_web_view];
+  [container_vc.view layoutIfNeeded];
+  ASSERT_TRUE(LoadUrlString(full_bleed_web_view, @"about:blank"));
+  layout_web_view(full_bleed_web_view);
+  WKWebView* full_bleed_wk_web_view = FindWKWebView(full_bleed_web_view);
+  ASSERT_TRUE(full_bleed_wk_web_view);
+  EXPECT_TRUE(CGRectEqualToRect(
+      full_bleed_web_view.bounds,
+      [full_bleed_wk_web_view convertRect:full_bleed_wk_web_view.bounds
+                                   toView:full_bleed_web_view]));
+
+  [full_bleed_web_view removeFromSuperview];
+  [full_bleed_web_view shutDown];
+
+  [container_vc willMoveToParentViewController:nil];
+  [container_vc.view removeFromSuperview];
+  [container_vc removeFromParentViewController];
+}
+
+// Tests that `-setMinimumViewportInset:maximumViewportInset:` forwards to the
+// underlying WKWebView on iOS 26+, including when called before page load.
+TEST_F(CWVWebViewTest, SetMinimumAndMaximumViewportInsets) {
+  if (@available(iOS 26.0, *)) {
+    CWVWebView* web_view = CreateWebView();
+    web_view.frame = CGRectMake(0, 0, 300, 500);
+    [web_view layoutIfNeeded];
+
+    const UIEdgeInsets initial_min = UIEdgeInsetsMake(10, 0, 20, 0);
+    const UIEdgeInsets initial_max = UIEdgeInsetsMake(50, 0, 60, 0);
+    [web_view setMinimumViewportInset:initial_min
+                 maximumViewportInset:initial_max];
+
+    ASSERT_TRUE(LoadUrlString(web_view, @"about:blank"));
+    [web_view layoutIfNeeded];
+
+    WKWebView* wk_web_view = FindWKWebView(web_view);
+    ASSERT_TRUE(wk_web_view);
+    EXPECT_EQ(initial_min.top, wk_web_view.minimumViewportInset.top);
+    EXPECT_EQ(initial_min.bottom, wk_web_view.minimumViewportInset.bottom);
+    EXPECT_EQ(initial_max.top, wk_web_view.maximumViewportInset.top);
+    EXPECT_EQ(initial_max.bottom, wk_web_view.maximumViewportInset.bottom);
+
+    const UIEdgeInsets updated_min = UIEdgeInsetsMake(15, 0, 25, 0);
+    const UIEdgeInsets updated_max = UIEdgeInsetsMake(55, 0, 75, 0);
+    [web_view setMinimumViewportInset:updated_min
+                 maximumViewportInset:updated_max];
+    EXPECT_EQ(updated_min.top, wk_web_view.minimumViewportInset.top);
+    EXPECT_EQ(updated_min.bottom, wk_web_view.minimumViewportInset.bottom);
+    EXPECT_EQ(updated_max.top, wk_web_view.maximumViewportInset.top);
+    EXPECT_EQ(updated_max.bottom, wk_web_view.maximumViewportInset.bottom);
+
+    // Invalid insets (negative, min > max, non-finite) are ignored.
+    [web_view setMinimumViewportInset:UIEdgeInsetsMake(-1, 0, 0, 0)
+                 maximumViewportInset:updated_max];
+    [web_view setMinimumViewportInset:UIEdgeInsetsMake(60, 0, 0, 0)
+                 maximumViewportInset:updated_max];
+    [web_view setMinimumViewportInset:UIEdgeInsetsMake(NAN, 0, 0, 0)
+                 maximumViewportInset:updated_max];
+    EXPECT_EQ(updated_min.top, wk_web_view.minimumViewportInset.top);
+    EXPECT_EQ(updated_min.bottom, wk_web_view.minimumViewportInset.bottom);
+    EXPECT_EQ(updated_max.top, wk_web_view.maximumViewportInset.top);
+    EXPECT_EQ(updated_max.bottom, wk_web_view.maximumViewportInset.bottom);
+
+    // Viewport insets should persist across WebState restoration.
+    NSKeyedArchiver* archiver =
+        [[NSKeyedArchiver alloc] initRequiringSecureCoding:NO];
+    [web_view encodeRestorableStateWithCoder:archiver];
+    NSData* serialized_state = [archiver encodedData];
+    ASSERT_TRUE(serialized_state);
+
+    NSKeyedUnarchiver* unarchiver =
+        [[NSKeyedUnarchiver alloc] initForReadingFromData:serialized_state
+                                                    error:nil];
+    unarchiver.requiresSecureCoding = NO;
+    [web_view decodeRestorableStateWithCoder:unarchiver];
+    ASSERT_TRUE(WaitUntilConditionOrTimeout(kWaitForPageLoadTimeout, ^bool {
+      return !web_view.loading;
+    }));
+    [web_view layoutIfNeeded];
+
+    WKWebView* restored_wk_web_view = FindWKWebView(web_view);
+    ASSERT_TRUE(restored_wk_web_view);
+    EXPECT_EQ(updated_min.top, restored_wk_web_view.minimumViewportInset.top);
+    EXPECT_EQ(updated_min.bottom,
+              restored_wk_web_view.minimumViewportInset.bottom);
+    EXPECT_EQ(updated_max.top, restored_wk_web_view.maximumViewportInset.top);
+    EXPECT_EQ(updated_max.bottom,
+              restored_wk_web_view.maximumViewportInset.bottom);
+
+    [web_view removeFromSuperview];
     [web_view shutDown];
   }
 }

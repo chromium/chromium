@@ -33,6 +33,9 @@ constexpr base::TimeDelta kFixZoomScaleOnRotationDelay = base::Seconds(0.1);
 @implementation CRWWebControllerContainerView {
   // YES if the webView should cover the entire screen and ignore the safe area.
   BOOL _viewportFitCover;
+  // YES if the web view content should fill the container's full bounds instead
+  // of being inset by `safeAreaInsets`.
+  BOOL _extendsContentIntoSafeArea;
 }
 
 @synthesize webViewContentView = _webViewContentView;
@@ -166,6 +169,13 @@ constexpr base::TimeDelta kFixZoomScaleOnRotationDelay = base::Seconds(0.1);
   }
 }
 
+- (void)setExtendsContentIntoSafeArea:(BOOL)extendsContentIntoSafeArea {
+  if (_extendsContentIntoSafeArea != extendsContentIntoSafeArea) {
+    _extendsContentIntoSafeArea = extendsContentIntoSafeArea;
+    [self setNeedsLayout];
+  }
+}
+
 - (void)resetContentForShutdown:(BOOL)shutdown {
   self.webViewContentView = nil;
   [self.contentViewProxy clearContentViewAndAddPlaceholder:!shutdown];
@@ -209,16 +219,29 @@ constexpr base::TimeDelta kFixZoomScaleOnRotationDelay = base::Seconds(0.1);
 
 // Update the content view frame.
 - (void)updateWebViewContentViewFrame {
-  BOOL shouldUseFullBounds = _viewportFitCover;
+  BOOL shouldUseFullBounds = _viewportFitCover || _extendsContentIntoSafeArea;
   if (!shouldUseFullBounds && web::GetWebClient()) {
     shouldUseFullBounds = web::GetWebClient()->IsSmoothScrollingSupported();
   }
 
+  CRWWebViewContentView* webViewContentView = self.webViewContentView;
   if (shouldUseFullBounds) {
-    [self.webViewContentView setFrame:self.bounds];
+    [webViewContentView setFrame:self.bounds];
   } else {
-    [self.webViewContentView
+    [webViewContentView
         setFrame:UIEdgeInsetsInsetRect(self.bounds, self.safeAreaInsets)];
+  }
+
+  // When toggling `extendsContentIntoSafeArea` on after the WKWebView was
+  // created inside a safe-area-inset content view, autoresizing preserves the
+  // initial size delta; snap the web view frame to match content view bounds.
+  if (_extendsContentIntoSafeArea) {
+    UIView* webView = webViewContentView.webView;
+    CGRect contentBounds = webViewContentView.bounds;
+    if ([webViewContentView.subviews containsObject:webView] &&
+        !CGRectEqualToRect(webView.frame, contentBounds)) {
+      webView.frame = contentBounds;
+    }
   }
 }
 

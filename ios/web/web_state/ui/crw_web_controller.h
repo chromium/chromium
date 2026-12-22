@@ -91,6 +91,10 @@ class WebStateImpl;
 // elements.
 @property(nonatomic) UIEdgeInsets obscuredContentInsets API_AVAILABLE(ios(26));
 
+// Whether the web view content extends into the container's safe area instead
+// of being inset by `safeAreaInsets`. Defaults to `NO`.
+@property(nonatomic, assign) BOOL extendsContentIntoSafeArea;
+
 // Whether input views (the software keyboard, input accessory views, and
 // tablet shortcut bar) should be suppressed. Defaults to `NO`.
 @property(nonatomic, assign) BOOL shouldSuppressInputViews;

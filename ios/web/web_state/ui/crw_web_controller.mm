@@ -510,6 +510,15 @@ void CompleteWebViewSnapshot(WKWebView* current_web_view,
   }
 }
 
+- (void)setExtendsContentIntoSafeArea:(BOOL)extendsContentIntoSafeArea {
+  // Store it to an instance variable as well as
+  // `_containerView.extendsContentIntoSafeArea` because `_containerView` may be
+  // `nil`. When `_containerView` is `nil`, it will be set later in
+  // `-ensureContainerViewCreated`.
+  _extendsContentIntoSafeArea = extendsContentIntoSafeArea;
+  _containerView.extendsContentIntoSafeArea = extendsContentIntoSafeArea;
+}
+
 - (void)setShouldSuppressInputViews:(BOOL)shouldSuppressInputViews {
   // Store it to an instance variable as well as
   // `self.webView.shouldSuppressInputViews` because `self.webView` may be
@@ -1587,6 +1596,7 @@ CrFullscreenState CrFullscreenStateFromWKFullscreenState(
   // autosize constraints to be correctly processed.
   _containerView =
       [[CRWWebControllerContainerView alloc] initWithDelegate:self];
+  _containerView.extendsContentIntoSafeArea = _extendsContentIntoSafeArea;
 
   // This will be resized later, but matching the final frame will minimize
   // re-rendering.

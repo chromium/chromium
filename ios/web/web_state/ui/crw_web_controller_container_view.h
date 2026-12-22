@@ -45,6 +45,10 @@ enum class CrFullscreenState;
 // Whether the webView should cover the entire screen and ignore the safe area.
 @property(nonatomic, assign) BOOL viewportFitCover;
 
+// Whether the web view content extends into the container's safe area instead
+// of being inset by `safeAreaInsets`. Defaults to `NO`.
+@property(nonatomic, assign) BOOL extendsContentIntoSafeArea;
+
 // Designated initializer.  `proxy`'s content view will be updated as different
 // content is added to the container.
 - (instancetype)initWithDelegate:

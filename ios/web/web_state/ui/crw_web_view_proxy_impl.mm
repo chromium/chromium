@@ -132,6 +132,14 @@ UIView* GetFirstResponderSubview(UIView* view) {
   }
 }
 
+- (BOOL)extendsContentIntoSafeArea {
+  return _webController.extendsContentIntoSafeArea;
+}
+
+- (void)setExtendsContentIntoSafeArea:(BOOL)extendsContentIntoSafeArea {
+  _webController.extendsContentIntoSafeArea = extendsContentIntoSafeArea;
+}
+
 - (CGRect)bounds {
   return [_contentView bounds];
 }

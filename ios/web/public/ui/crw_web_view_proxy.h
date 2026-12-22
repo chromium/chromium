@@ -38,6 +38,11 @@
 // `UIScrollView.contentInset`, `contentOffset`, or the web view's frame.
 @property(nonatomic) UIEdgeInsets obscuredContentInsets API_AVAILABLE(ios(26));
 
+// Requests that the web view content fill the full bounds of its container,
+// extending into the safe area instead of being inset by `safeAreaInsets`.
+// Defaults to `NO`.
+@property(nonatomic, assign) BOOL extendsContentIntoSafeArea;
+
 // Sets the web view's min and max viewport insets. The values persist across
 // content view changes: they are also applied to content views set later,
 // e.g. when the web view is created after this is called.

@@ -4,7 +4,9 @@
 
 #import <WebKit/WebKit.h>
 
+#import <cmath>
 #import <memory>
+#import <optional>
 #import <unordered_map>
 #import <utility>
 
@@ -145,6 +147,19 @@ NSDictionary* NSDictionaryFromDictValue(const base::DictValue& value) {
                                         error:nil]);
   DCHECK(ns_dictionary) << "Failed to convert JSON to NSDictionary";
   return ns_dictionary;
+}
+
+// Returns whether `min_inset` and `max_inset` are finite, non-negative, and
+// satisfy `min <= max` on every edge.
+bool AreValidViewportInsets(UIEdgeInsets min_inset, UIEdgeInsets max_inset) {
+  auto is_valid_edge = [](CGFloat min_val, CGFloat max_val) {
+    return std::isfinite(min_val) && std::isfinite(max_val) && min_val >= 0.0 &&
+           max_val >= min_val;
+  };
+  return is_valid_edge(min_inset.top, max_inset.top) &&
+         is_valid_edge(min_inset.left, max_inset.left) &&
+         is_valid_edge(min_inset.bottom, max_inset.bottom) &&
+         is_valid_edge(min_inset.right, max_inset.right);
 }
 
 // A WebStateUserData to hold a reference to a corresponding CWVWebView.
@@ -349,6 +364,10 @@ class WebViewHolder : public web::WebStateUserData<WebViewHolder> {
 
   // Handle the serialization and deserialization.
   CWVWebViewSerializationHelper* _serializationHelper;
+
+  // Cached viewport insets so they persist across WebState resets.
+  std::optional<UIEdgeInsets> _minimumViewportInset;
+  std::optional<UIEdgeInsets> _maximumViewportInset;
 }
 
 // Redefine these properties as readwrite to define setters, which send KVO
@@ -526,6 +545,37 @@ class WebViewHolder : public web::WebStateUserData<WebViewHolder> {
       return;
     }
     _webState->GetWebViewProxy().obscuredContentInsets = insets;
+  }
+}
+
+- (BOOL)extendsContentIntoSafeArea {
+  if (![self isWebStateSafeToUse]) {
+    return NO;
+  }
+  return _webState->GetWebViewProxy().extendsContentIntoSafeArea;
+}
+
+- (void)setExtendsContentIntoSafeArea:(BOOL)extendsContentIntoSafeArea {
+  if (![self isWebStateSafeToUse]) {
+    return;
+  }
+  _webState->GetWebViewProxy().extendsContentIntoSafeArea =
+      extendsContentIntoSafeArea;
+}
+
+- (void)setMinimumViewportInset:(UIEdgeInsets)minimumViewportInset
+           maximumViewportInset:(UIEdgeInsets)maximumViewportInset {
+  if (@available(iOS 26.0, *)) {
+    if (!AreValidViewportInsets(minimumViewportInset, maximumViewportInset)) {
+      return;
+    }
+    _minimumViewportInset = minimumViewportInset;
+    _maximumViewportInset = maximumViewportInset;
+    if (![self isWebStateSafeToUse]) {
+      return;
+    }
+    [_webState->GetWebViewProxy() setMinimumViewportInset:minimumViewportInset
+                                     maximumViewportInset:maximumViewportInset];
   }
 }
 
@@ -1065,6 +1115,7 @@ class WebViewHolder : public web::WebStateUserData<WebViewHolder> {
   BOOL allowsBackForwardNavigationGestures =
       self.allowsBackForwardNavigationGestures;
   BOOL allowsLinkPreview = self.allowsLinkPreview;
+  BOOL extendsContentIntoSafeArea = self.extendsContentIntoSafeArea;
 
   // CWVWebView does not support unrealized WebState, so ignore the
   // over-realization check (this simply reset the recent realization
@@ -1126,6 +1177,16 @@ class WebViewHolder : public web::WebStateUserData<WebViewHolder> {
   _webState->GetWebViewProxy().allowsBackForwardNavigationGestures =
       allowsBackForwardNavigationGestures;
   _webState->GetWebViewProxy().allowsLinkPreview = allowsLinkPreview;
+  _webState->GetWebViewProxy().extendsContentIntoSafeArea =
+      extendsContentIntoSafeArea;
+  if (@available(iOS 26.0, *)) {
+    if (_minimumViewportInset.has_value() &&
+        _maximumViewportInset.has_value()) {
+      [_webState->GetWebViewProxy()
+          setMinimumViewportInset:*_minimumViewportInset
+             maximumViewportInset:*_maximumViewportInset];
+    }
+  }
 
   if (_translationController) {
     id<CWVTranslationControllerDelegate> delegate =

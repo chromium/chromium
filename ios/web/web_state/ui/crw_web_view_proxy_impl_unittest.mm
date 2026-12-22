@@ -263,4 +263,25 @@ TEST_F(CRWWebViewProxyImplTest, ShouldSuppressInputViews) {
   EXPECT_OCMOCK_VERIFY((id)mockWebController);
 }
 
+// Tests that `extendsContentIntoSafeArea` is delegated to `CRWWebController`.
+TEST_F(CRWWebViewProxyImplTest, ExtendsContentIntoSafeArea) {
+  CRWWebController* mock_web_controller =
+      OCMStrictClassMock([CRWWebController class]);
+  CRWWebViewProxyImpl* proxy =
+      [[CRWWebViewProxyImpl alloc] initWithWebController:mock_web_controller];
+
+  OCMExpect([mock_web_controller extendsContentIntoSafeArea]).andReturn(YES);
+  EXPECT_TRUE(proxy.extendsContentIntoSafeArea);
+
+  OCMExpect([mock_web_controller setExtendsContentIntoSafeArea:YES]);
+  proxy.extendsContentIntoSafeArea = YES;
+
+  OCMExpect([mock_web_controller extendsContentIntoSafeArea]).andReturn(NO);
+  EXPECT_FALSE(proxy.extendsContentIntoSafeArea);
+
+  OCMExpect([mock_web_controller setExtendsContentIntoSafeArea:NO]);
+  proxy.extendsContentIntoSafeArea = NO;
+  EXPECT_OCMOCK_VERIFY((id)mock_web_controller);
+}
+
 }  // namespace
