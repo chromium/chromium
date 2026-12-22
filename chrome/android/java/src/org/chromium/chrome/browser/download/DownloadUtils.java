@@ -105,7 +105,10 @@ public class DownloadUtils {
     private static @Nullable String sLastOpenFileIdentifier;
 
     /**
-     * Displays the download manager UI. Note the UI is different on tablets and on phones.
+     * Displays the download manager UI. Opens a tab on tablets, or on desktop Android when the
+     * WebUI downloads page is enabled (except for non-primary off-the-record profiles, which open
+     * {@code DownloadActivity} to preserve their profile ID); otherwise opens {@code
+     * DownloadActivity}.
      *
      * @param activity The current activity is available.
      * @param tab The current tab if it exists.
@@ -123,7 +126,10 @@ public class DownloadUtils {
     }
 
     /**
-     * Displays the download manager UI. Note the UI is different on tablets and on phones.
+     * Displays the download manager UI. Opens a tab on tablets, or on desktop Android when the
+     * WebUI downloads page is enabled (except for non-primary off-the-record profiles, which open
+     * {@code DownloadActivity} to preserve their profile ID); otherwise opens {@code
+     * DownloadActivity}.
      *
      * @param activity The current activity is available.
      * @param tab The current tab if it exists.
@@ -169,12 +175,24 @@ public class DownloadUtils {
             return false;
         }
 
-        if (isTablet) {
-            LoadUrlParams params = new LoadUrlParams(UrlConstants.DOWNLOADS_URL);
-            ChromeAsyncTabLauncher delegate =
-                    new ChromeAsyncTabLauncher(
-                            /* incognito= */ OtrProfileId.isOffTheRecord(otrProfileId), activity);
-            delegate.launchNewTab(params, TabLaunchType.FROM_CHROME_UI, /* parent= */ tab);
+        boolean openedWebUi = false;
+        if (DownloadFeatures.isAndroidDesktopWebUiDownloadsEnabled()) {
+            if (otrProfileId != null && !otrProfileId.isPrimaryOtrId()) {
+                // Non-primary OTR profiles (e.g. Incognito/Ephemeral Custom Tabs) cannot be opened
+                // in a tabbed Chrome window via ChromeAsyncTabLauncher, which only supports the
+                // primary Incognito profile. Route them to DownloadActivity to preserve the exact
+                // OtrProfileId.
+                DownloadActivityLauncher.getInstance()
+                        .showDownloadActivity(activity, otrProfileId, showPrefetchedContent);
+            } else {
+                // WebUI downloads has no prefetched content section, so `showPrefetchedContent` is
+                // ignored here (as on tablets).
+                openDownloadsInTab(
+                        UrlConstants.DOWNLOADS_NON_NATIVE_URL, activity, tab, otrProfileId);
+                openedWebUi = true;
+            }
+        } else if (isTablet) {
+            openDownloadsInTab(UrlConstants.DOWNLOADS_URL, activity, tab, otrProfileId);
         } else {
             DownloadActivityLauncher.getInstance()
                     .showDownloadActivity(activity, otrProfileId, showPrefetchedContent);
@@ -191,8 +209,20 @@ public class DownloadUtils {
             Tracker tracker = TrackerFactory.getTrackerForProfile(profile);
             tracker.notifyEvent(EventConstants.DOWNLOAD_HOME_OPENED);
         }
-        DownloadMetrics.recordDownloadPageOpen(source, tab);
+        DownloadMetrics.recordDownloadPageOpen(source, tab, openedWebUi);
         return true;
+    }
+
+    private static void openDownloadsInTab(
+            String url,
+            @Nullable Activity activity,
+            @Nullable Tab tab,
+            @Nullable OtrProfileId otrProfileId) {
+        LoadUrlParams params = new LoadUrlParams(url);
+        ChromeAsyncTabLauncher delegate =
+                new ChromeAsyncTabLauncher(
+                        /* incognito= */ OtrProfileId.isOffTheRecord(otrProfileId), activity);
+        delegate.launchNewTab(params, TabLaunchType.FROM_CHROME_UI, /* parent= */ tab);
     }
 
     /**

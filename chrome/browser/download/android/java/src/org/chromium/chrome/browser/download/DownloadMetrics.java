@@ -92,10 +92,14 @@ public class DownloadMetrics {
 
     /**
      * Records download home open metrics.
+     *
      * @param source The source where the user opened the download media file.
      * @param tab The active tab when opening download manager to reach profile.
+     * @param openedWebUi Whether the WebUI downloads page was opened (which records
+     *     Download.OpenDownloads.PerProfileType itself).
      */
-    public static void recordDownloadPageOpen(@DownloadOpenSource int source, @Nullable Tab tab) {
+    public static void recordDownloadPageOpen(
+            @DownloadOpenSource int source, @Nullable Tab tab, boolean openedWebUi) {
         RecordHistogram.recordEnumeratedHistogram(
                 "Android.DownloadPage.OpenSource", source, DownloadOpenSource.MAX_VALUE + 1);
 
@@ -104,7 +108,7 @@ public class DownloadMetrics {
 
         // DownloadsUI records Download.OpenDownloads.PerProfileType itself when serving the WebUI
         // page.
-        if (DownloadFeatures.isAndroidDesktopWebUiDownloadsEnabled()) return;
+        if (openedWebUi) return;
 
         Profile profile = tab.getProfile();
         @BrowserProfileType int type = Profile.getBrowserProfileTypeFromProfile(profile);

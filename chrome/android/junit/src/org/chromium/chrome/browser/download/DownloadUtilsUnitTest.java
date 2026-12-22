@@ -47,6 +47,7 @@ import org.robolectric.shadows.ShadowPackageManager;
 
 import org.chromium.base.ActivityState;
 import org.chromium.base.ApplicationStatus;
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.base.test.util.Feature;
@@ -54,6 +55,7 @@ import org.chromium.base.test.util.Features.DisableFeatures;
 import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
 import org.chromium.chrome.browser.IntentRecordingActivity;
+import org.chromium.chrome.browser.app.download.home.DownloadActivity;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.browserservices.intents.BrowserServicesIntentDataProvider.CustomTabsUiType;
 import org.chromium.chrome.browser.customtabs.CustomTabIntentDataProvider;
@@ -63,11 +65,13 @@ import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.intents.BrowserIntentUtils;
 import org.chromium.chrome.browser.profiles.OtrProfileId;
 import org.chromium.chrome.browser.profiles.Profile;
+import org.chromium.chrome.browser.profiles.ProfileManager;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.util.BrowserUiUtils;
 import org.chromium.components.embedder_support.util.UrlConstants;
 import org.chromium.components.offline_items_collection.LegacyHelpers;
 import org.chromium.components.offline_items_collection.OfflineItem;
+import org.chromium.components.profile_metrics.BrowserProfileType;
 
 /** Unit tests for {@link DownloadUtils} helper methods and preferred app routing. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -147,6 +151,20 @@ public class DownloadUtilsUnitTest {
                 .originalUrl(TEST_ORIGINAL_URL)
                 .referrer(TEST_REFERRER)
                 .build();
+    }
+
+    private Intent launchShowDownloadManager(Tab tab, OtrProfileId otrProfileId) {
+        IntentRecordingActivity activity =
+                Robolectric.buildActivity(IntentRecordingActivity.class).setup().get();
+        assertTrue(
+                DownloadUtils.showDownloadManager(
+                        activity,
+                        tab,
+                        otrProfileId,
+                        DownloadOpenSource.MENU,
+                        /* showPrefetchedContent= */ false));
+        assertEquals(1, activity.getStartedIntents().size());
+        return activity.getStartedIntents().get(0);
     }
 
     @Test
@@ -635,21 +653,98 @@ public class DownloadUtilsUnitTest {
     @Feature({"Download"})
     @Config(qualifiers = "sw600dp")
     public void testShowDownloadManagerOnTablet_StartsActivityFromActivityContext() {
-        IntentRecordingActivity activity =
-                Robolectric.buildActivity(IntentRecordingActivity.class).setup().get();
-
-        assertTrue(
-                DownloadUtils.showDownloadManager(
-                        activity,
-                        /* tab= */ null,
-                        /* otrProfileId= */ null,
-                        DownloadOpenSource.MENU,
-                        /* showPrefetchedContent= */ false));
-
-        assertEquals(1, activity.getStartedIntents().size());
-        Intent intent = activity.getStartedIntents().get(0);
+        Intent intent = launchShowDownloadManager(/* tab= */ null, /* otrProfileId= */ null);
         assertEquals(ChromeLauncherActivity.class.getName(), intent.getComponent().getClassName());
         assertEquals(UrlConstants.DOWNLOADS_URL, intent.getDataString());
+    }
+
+    @Test
+    @Feature({"Download"})
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testShowDownloadManager_DesktopWebUiEnabled_NarrowWindow_OpensChromeDownloadsTab() {
+        // Deliberately omits @Config(qualifiers = "sw600dp") to verify a narrow desktop window
+        // still takes the tab branch instead of launching DownloadActivity.
+        DeviceInfo.setIsDesktopForTesting(true);
+        when(mMockTab.getProfile()).thenReturn(mMockProfile);
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.DownloadPage.OpenSource", DownloadOpenSource.MENU)
+                        .expectNoRecords("Download.OpenDownloads.PerProfileType")
+                        .build();
+
+        Intent intent = launchShowDownloadManager(mMockTab, /* otrProfileId= */ null);
+
+        assertEquals(ChromeLauncherActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(UrlConstants.DOWNLOADS_NON_NATIVE_URL, intent.getDataString());
+        assertFalse(intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+        watcher.assertExpected();
+    }
+
+    @Test
+    @Feature({"Download"})
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testShowDownloadManager_DesktopWebUiEnabled_Incognito_OpensIncognitoTab() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        OtrProfileId otrProfileId = OtrProfileId.getPrimaryOtrProfileId();
+        when(mMockProfile.hasOffTheRecordProfile(otrProfileId)).thenReturn(true);
+        ProfileManager.setLastUsedProfileForTesting(mMockProfile);
+
+        Intent intent = launchShowDownloadManager(/* tab= */ null, otrProfileId);
+
+        assertEquals(ChromeLauncherActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(UrlConstants.DOWNLOADS_NON_NATIVE_URL, intent.getDataString());
+        assertTrue(intent.getBooleanExtra(BrowserIntentUtils.EXTRA_OPEN_NEW_INCOGNITO_TAB, false));
+    }
+
+    @Test
+    @Feature({"Download"})
+    @Config(qualifiers = "sw600dp")
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testShowDownloadManager_DesktopWebUiEnabled_NonPrimaryOtr_OpensDownloadActivity() {
+        DeviceInfo.setIsDesktopForTesting(true);
+        OtrProfileId nonPrimaryOtrId = new OtrProfileId("CCT:Incognito_1");
+        when(mMockProfile.hasOffTheRecordProfile(nonPrimaryOtrId)).thenReturn(true);
+        when(mMockTab.getProfile()).thenReturn(mMockProfile);
+        ProfileManager.setLastUsedProfileForTesting(mMockProfile);
+
+        // Pass a regular tab alongside the non-primary OTR profile (matching notification/message
+        // callers when a regular tab is focused) to verify PerProfileType is still recorded.
+        HistogramWatcher watcher =
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord("Android.DownloadPage.OpenSource", DownloadOpenSource.MENU)
+                        .expectIntRecord(
+                                "Download.OpenDownloads.PerProfileType", BrowserProfileType.REGULAR)
+                        .build();
+
+        Intent intent = launchShowDownloadManager(mMockTab, nonPrimaryOtrId);
+
+        assertEquals(DownloadActivity.class.getName(), intent.getComponent().getClassName());
+        assertEquals(
+                OtrProfileId.serialize(nonPrimaryOtrId),
+                intent.getStringExtra(DownloadUtils.EXTRA_OTR_PROFILE_ID));
+        watcher.assertExpected();
+    }
+
+    @Test
+    @Feature({"Download"})
+    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testShowDownloadManager_NonDesktopPhone_FlagEnabled_OpensDownloadActivity() {
+        DeviceInfo.setIsDesktopForTesting(false);
+
+        Intent intent = launchShowDownloadManager(/* tab= */ null, /* otrProfileId= */ null);
+
+        assertEquals(DownloadActivity.class.getName(), intent.getComponent().getClassName());
+    }
+
+    @Test
+    @Feature({"Download"})
+    @DisableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
+    public void testShowDownloadManager_DesktopNarrowWindow_FlagDisabled_OpensDownloadActivity() {
+        DeviceInfo.setIsDesktopForTesting(true);
+
+        Intent intent = launchShowDownloadManager(/* tab= */ null, /* otrProfileId= */ null);
+
+        assertEquals(DownloadActivity.class.getName(), intent.getComponent().getClassName());
     }
 
     @Test

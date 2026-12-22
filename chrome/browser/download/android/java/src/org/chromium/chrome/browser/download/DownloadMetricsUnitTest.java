@@ -13,12 +13,8 @@ import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
 
-import org.chromium.base.DeviceInfo;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.base.test.util.Features.DisableFeatures;
-import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.base.test.util.HistogramWatcher;
-import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.components.profile_metrics.BrowserProfileType;
@@ -36,35 +32,21 @@ public class DownloadMetricsUnitTest {
     @Mock private Profile mProfile;
 
     @Test
-    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
-    public void testRecordDownloadPageOpen_DesktopWebUiEnabled_SkipsPerProfileType() {
-        DeviceInfo.setIsDesktopForTesting(true);
+    public void testRecordDownloadPageOpen_OpenedWebUi_SkipsPerProfileType() {
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
                         .expectIntRecord(OPEN_SOURCE_HISTOGRAM, DownloadOpenSource.MENU)
                         .expectNoRecords(PER_PROFILE_TYPE_HISTOGRAM)
                         .build();
 
-        DownloadMetrics.recordDownloadPageOpen(DownloadOpenSource.MENU, mTab);
+        DownloadMetrics.recordDownloadPageOpen(
+                DownloadOpenSource.MENU, mTab, /* openedWebUi= */ true);
 
         watcher.assertExpected();
     }
 
     @Test
-    @EnableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
-    public void testRecordDownloadPageOpen_NonDesktop_RecordsBoth() {
-        DeviceInfo.setIsDesktopForTesting(false);
-        assertRecordsBoth();
-    }
-
-    @Test
-    @DisableFeatures(ChromeFeatureList.ANDROID_DESKTOP_WEB_UI_DOWNLOADS)
-    public void testRecordDownloadPageOpen_FeatureDisabled_RecordsBoth() {
-        DeviceInfo.setIsDesktopForTesting(true);
-        assertRecordsBoth();
-    }
-
-    private void assertRecordsBoth() {
+    public void testRecordDownloadPageOpen_NativeDownloadHome_RecordsBoth() {
         when(mTab.getProfile()).thenReturn(mProfile);
         HistogramWatcher watcher =
                 HistogramWatcher.newBuilder()
@@ -72,7 +54,8 @@ public class DownloadMetricsUnitTest {
                         .expectIntRecord(PER_PROFILE_TYPE_HISTOGRAM, BrowserProfileType.REGULAR)
                         .build();
 
-        DownloadMetrics.recordDownloadPageOpen(DownloadOpenSource.MENU, mTab);
+        DownloadMetrics.recordDownloadPageOpen(
+                DownloadOpenSource.MENU, mTab, /* openedWebUi= */ false);
 
         watcher.assertExpected();
     }

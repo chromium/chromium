@@ -68,6 +68,7 @@ public class UrlConstants {
 
     public static final String DOWNLOADS_HOST = "downloads";
     public static final String DOWNLOADS_URL = "chrome-native://downloads/";
+    public static final String DOWNLOADS_NON_NATIVE_URL = "chrome://downloads/";
     public static final String DOWNLOADS_FILTER_URL = "chrome-native://downloads/filter/";
 
     public static final String RECENT_TABS_HOST = "recent-tabs";
