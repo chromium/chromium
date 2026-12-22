@@ -154,31 +154,23 @@ class RunExecutableTestUnittests(unittest.TestCase):
             self.assertIn('9999', str(ctx.exception))
             self.assertIn(logs_dir, str(ctx.exception))
 
-    def test_get_args_x64_enables_native_vulkan(self) -> None:
-        with mock.patch('platform.machine', return_value='x86_64'):
-            args = self._create_runner()._get_args()
-        self.assertIn('--use-vulkan=native', args)
-        self.assertNotIn('--use-gpu-in-tests', args)
-        self.assertFalse(
-            any(
-                arg.startswith(('--enable-features=', '--disable-features='))
-                for arg in args
-            )
-        )
-        self.assertNotIn('--use-vulkan=swiftshader', args)
-        self.assertNotIn('--ozone-platform=headless', args)
-
-    def test_get_args_non_x64_uses_swiftshader_and_headless(self) -> None:
-        with mock.patch('platform.machine', return_value='aarch64'):
-            args = self._create_runner()._get_args()
-        self.assertIn('--use-vulkan=swiftshader', args)
-        self.assertIn('--ozone-platform=headless', args)
-        self.assertIn('--ozone-override-screen-size=800,600', args)
-        self.assertNotIn('--use-vulkan=native', args)
-        self.assertNotIn('--use-gpu-in-tests', args)
-        self.assertFalse(
-            any(arg.startswith('--enable-features=') for arg in args)
-        )
+    def test_get_args_enables_native_vulkan(self) -> None:
+        for arch in ('x86_64', 'aarch64'):
+            with self.subTest(arch=arch):
+                with mock.patch('platform.machine', return_value=arch):
+                    args = self._create_runner()._get_args()
+                self.assertIn('--use-vulkan=native', args)
+                self.assertNotIn('--use-gpu-in-tests', args)
+                self.assertFalse(
+                    any(
+                        arg.startswith(
+                            ('--enable-features=', '--disable-features=')
+                        )
+                        for arg in args
+                    )
+                )
+                self.assertNotIn('--use-vulkan=swiftshader', args)
+                self.assertNotIn('--ozone-platform=headless', args)
 
     def test_get_args_omits_vulkan_for_flatbuffers_unittests(self) -> None:
         for arch in ('x86_64', 'aarch64'):
@@ -196,22 +188,28 @@ class RunExecutableTestUnittests(unittest.TestCase):
                 self.assertNotIn('--ozone-platform=headless', args)
                 self.assertNotIn('--ozone-override-screen-size=800,600', args)
 
-    def test_get_args_x64_headless_sets_default_screen_size(self) -> None:
-        for test_args in (
-            ['--ozone-platform=headless'],
-            ['--test-arg=--ozone-platform=headless'],
-        ):
-            with mock.patch('platform.machine', return_value='x86_64'):
-                args = self._create_runner(test_args=test_args)._get_args()
-                self.assertIn('--ozone-platform=headless', args)
-                self.assertIn('--ozone-override-screen-size=800,600', args)
-                self.assertFalse(
-                    any(arg.startswith('--use-vulkan') for arg in args)
-                )
-                self.assertNotIn('--use-gpu-in-tests', args)
-                self.assertFalse(
-                    any(arg.startswith('--enable-features=') for arg in args)
-                )
+    def test_get_args_headless_sets_default_screen_size(self) -> None:
+        for arch in ('x86_64', 'aarch64'):
+            for test_args in (
+                ['--ozone-platform=headless'],
+                ['--test-arg=--ozone-platform=headless'],
+            ):
+                with self.subTest(arch=arch, test_args=test_args):
+                    with mock.patch('platform.machine', return_value=arch):
+                        args = self._create_runner(
+                            test_args=test_args
+                        )._get_args()
+                    self.assertIn('--ozone-platform=headless', args)
+                    self.assertIn('--ozone-override-screen-size=800,600', args)
+                    self.assertFalse(
+                        any(arg.startswith('--use-vulkan') for arg in args)
+                    )
+                    self.assertNotIn('--use-gpu-in-tests', args)
+                    self.assertFalse(
+                        any(
+                            arg.startswith('--enable-features=') for arg in args
+                        )
+                    )
 
     def test_get_args_preserves_explicit_screen_override_for_headless(
         self,
@@ -236,33 +234,37 @@ class RunExecutableTestUnittests(unittest.TestCase):
 
         with mock.patch('platform.machine', return_value='aarch64'):
             arm64_args = self._create_runner(
-                test_args=['--screen-info=800x600']
+                test_args=['--ozone-platform=headless', '--screen-info=800x600']
             )._get_args()
         self.assertIn('--ozone-platform=headless', arm64_args)
         self.assertIn('--screen-info=800x600', arm64_args)
         self.assertNotIn('--ozone-override-screen-size=800,600', arm64_args)
+        self.assertFalse(
+            any(arg.startswith('--use-vulkan') for arg in arm64_args)
+        )
 
-    def test_get_args_x64_forwards_explicit_use_gpu_in_tests(self) -> None:
-        for test_args in (
-            ['--use-gpu-in-tests'],
-            ['--test-arg=--use-gpu-in-tests'],
-        ):
-            with self.subTest(test_args=test_args):
-                with mock.patch('platform.machine', return_value='x86_64'):
-                    args = self._create_runner(
-                        test_name='gpu_unittests', test_args=test_args
-                    )._get_args()
-                self.assertIn('--use-vulkan=native', args)
-                self.assertIn('--use-gpu-in-tests', args)
-                self.assertFalse(
-                    any(
-                        arg.startswith(
-                            ('--enable-features=', '--disable-features=')
+    def test_get_args_forwards_explicit_use_gpu_in_tests(self) -> None:
+        for arch in ('x86_64', 'aarch64'):
+            for test_args in (
+                ['--use-gpu-in-tests'],
+                ['--test-arg=--use-gpu-in-tests'],
+            ):
+                with self.subTest(arch=arch, test_args=test_args):
+                    with mock.patch('platform.machine', return_value=arch):
+                        args = self._create_runner(
+                            test_name='gpu_unittests', test_args=test_args
+                        )._get_args()
+                    self.assertIn('--use-vulkan=native', args)
+                    self.assertIn('--use-gpu-in-tests', args)
+                    self.assertFalse(
+                        any(
+                            arg.startswith(
+                                ('--enable-features=', '--disable-features=')
+                            )
+                            for arg in args
                         )
-                        for arg in args
                     )
-                )
-                self.assertNotIn('--ozone-platform=headless', args)
+                    self.assertNotIn('--ozone-platform=headless', args)
 
     def test_get_args_forwards_test_launcher_jobs(self) -> None:
         args = self._create_runner(
