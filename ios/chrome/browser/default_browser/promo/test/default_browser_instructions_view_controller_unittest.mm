@@ -10,6 +10,7 @@
 #import "ios/chrome/common/ui/instruction_view/instruction_view.h"
 #import "ios/chrome/grit/ios_branded_strings.h"
 #import "ios/chrome/test/app/uikit_test_util.h"
+#import "ios/chrome/test/scoped_key_window.h"
 #import "ios/public/provider/chrome/browser/lottie/lottie_animation_api.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/gtest_mac.h"
@@ -183,4 +184,49 @@ TEST_F(DefaultBrowserInstructionsViewControllerTest,
 
   EXPECT_NE(GetAnimationSubview(view), nil);
   EXPECT_NE(GetDarkAnimationSubview(view), nil);
+}
+
+// Tests that at an accessibility Dynamic Type size, the animation hides and
+// the title moves up to leave room for the scrollable content, and that the
+// animation is shown again at the default size.
+TEST_F(DefaultBrowserInstructionsViewControllerTest,
+       HidesAnimationAtAccessibilityDynamicType) {
+  ScopedKeyWindow scoped_key_window;
+  UIWindow* window = scoped_key_window.Get();
+  window.frame = CGRectMake(0, 0, 393, 852);
+  window.traitOverrides.userInterfaceStyle = UIUserInterfaceStyleLight;
+  window.traitOverrides.preferredContentSizeCategory =
+      UIContentSizeCategoryAccessibilityExtraExtraExtraLarge;
+
+  DefaultBrowserInstructionsViewController* view_controller =
+      [[DefaultBrowserInstructionsViewController alloc]
+          initWithDismissButton:YES
+                       hasSteps:YES
+                      titleText:nil];
+  window.rootViewController = view_controller;
+  [window layoutIfNeeded];
+
+  // The animation should hide at accessibility text sizes so the title and
+  // steps remain readable inside the scroll view.
+  UIView* animation_view = GetAnimationSubview(view_controller.view);
+  ASSERT_NE(animation_view, nil);
+  EXPECT_TRUE(animation_view.hidden);
+
+  // The title should move up into the space previously occupied by the
+  // animation.
+  UILabel* title_label = chrome_test_util::FindLabelWithText(
+      view_controller.view,
+      l10n_util::GetNSString(IDS_IOS_DEFAULT_BROWSER_VIDEO_PROMO_TITLE_TEXT));
+  ASSERT_NE(title_label, nil);
+  CGRect title_frame = [title_label convertRect:title_label.bounds
+                                         toView:view_controller.view];
+  EXPECT_LT(CGRectGetMinY(title_frame),
+            CGRectGetMidY(view_controller.view.bounds));
+
+  // Switching back to the default content size category should show the
+  // animation again.
+  window.traitOverrides.preferredContentSizeCategory =
+      UIContentSizeCategoryLarge;
+  [window layoutIfNeeded];
+  EXPECT_FALSE(animation_view.hidden);
 }

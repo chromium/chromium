@@ -12,6 +12,14 @@
 // A pre-configured Lottie animation view.
 @interface AnimationBrick : UIView
 
+// Returns YES when the animation is hidden for `traitCollection` (compact
+// vertical size class or an accessibility Dynamic Type category).
++ (BOOL)shouldHideForTraitCollection:(UITraitCollection*)traitCollection;
+
+// Returns the traits that `+shouldHideForTraitCollection:` depends on, for
+// callers to register for the changes that affect the animation's visibility.
++ (NSArray<UITrait>*)traitsAffectingVisibility;
+
 - (instancetype)initWithConfiguration:(AnimationBrickConfiguration*)config
     NS_DESIGNATED_INITIALIZER;
 

@@ -6,6 +6,7 @@
 
 #import "ios/chrome/browser/default_browser/promo/contextual/public/contextual_default_browser_promo_constants.h"
 #import "ios/chrome/browser/shared/ui/animated_promo/animated_promo_utils.h"
+#import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
 #import "ios/chrome/common/ui/button_stack/button_stack_configuration.h"
 #import "ios/chrome/common/ui/colors/semantic_color_names.h"
 #import "ios/chrome/common/ui/util/constraints_ui_util.h"
@@ -62,13 +63,8 @@ constexpr CGFloat kSpacingTitleToSubtitle = 8.0;
 
   [super viewDidLoad];
 
-  UIFontDescriptor* descriptor = [UIFontDescriptor
-      preferredFontDescriptorWithTextStyle:self.titleTextStyle];
-  UIFont* semiboldFont = [UIFont systemFontOfSize:descriptor.pointSize
-                                           weight:UIFontWeightSemibold];
-  UIFontMetrics* fontMetrics =
-      [UIFontMetrics metricsForTextStyle:self.titleTextStyle];
-  self.titleLabel.font = [fontMetrics scaledFontForFont:semiboldFont];
+  self.titleLabel.font =
+      PreferredFontForTextStyle(self.titleTextStyle, UIFontWeightSemibold);
 
   [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
                      withAction:@selector(updateAnimationColors)];

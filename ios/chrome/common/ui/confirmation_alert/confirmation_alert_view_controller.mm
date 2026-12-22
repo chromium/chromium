@@ -379,13 +379,8 @@ const CGFloat kFaviconBadgeSideLength = 24;
   }
   UILabel* title = [[UILabel alloc] init];
   title.numberOfLines = 0;
-  UIFontDescriptor* descriptor = [UIFontDescriptor
-      preferredFontDescriptorWithTextStyle:self.titleTextStyle];
-  UIFont* font = [UIFont systemFontOfSize:descriptor.pointSize
-                                   weight:UIFontWeightBold];
-  UIFontMetrics* fontMetrics =
-      [UIFontMetrics metricsForTextStyle:self.titleTextStyle];
-  title.font = [fontMetrics scaledFontForFont:font];
+  title.font = PreferredFontForTextStyleWithWeight(self.titleTextStyle,
+                                                   UIFontWeightBold);
   title.textColor = [UIColor colorNamed:kTextPrimaryColor];
   title.text = self.titleString;
   title.textAlignment = NSTextAlignmentCenter;

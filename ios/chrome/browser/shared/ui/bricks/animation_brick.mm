@@ -33,6 +33,18 @@ id<LottieAnimation> CreateAnimation(NSString* animationAssetName) {
   id<LottieAnimation> _darkWrapper;
 }
 
++ (BOOL)shouldHideForTraitCollection:(UITraitCollection*)traitCollection {
+  return traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact ||
+         UIContentSizeCategoryIsAccessibilityCategory(
+             traitCollection.preferredContentSizeCategory);
+}
+
++ (NSArray<UITrait>*)traitsAffectingVisibility {
+  return @[
+    UITraitVerticalSizeClass.class, UITraitPreferredContentSizeCategory.class
+  ];
+}
+
 - (instancetype)initWithConfiguration:(AnimationBrickConfiguration*)config {
   self = [super initWithFrame:CGRectZero];
   if (self) {
@@ -62,7 +74,7 @@ id<LottieAnimation> CreateAnimation(NSString* animationAssetName) {
     [self updateUIForSizeClass];
     [self updateForDarkMode];
 
-    [self registerForTraitChanges:@[ UITraitVerticalSizeClass.class ]
+    [self registerForTraitChanges:[AnimationBrick traitsAffectingVisibility]
                        withAction:@selector(updateUIForSizeClass)];
 
     [self registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
@@ -75,8 +87,8 @@ id<LottieAnimation> CreateAnimation(NSString* animationAssetName) {
 
 // Returns YES if the view should display the animation view.
 - (BOOL)shouldShowAnimation {
-  return _wrapper.animationView && self.traitCollection.verticalSizeClass !=
-                                       UIUserInterfaceSizeClassCompact;
+  return _wrapper.animationView &&
+         ![AnimationBrick shouldHideForTraitCollection:self.traitCollection];
 }
 
 // Checks if the animations are hidden or unhidden and plays (or stops) them
@@ -95,8 +107,8 @@ id<LottieAnimation> CreateAnimation(NSString* animationAssetName) {
   }
 }
 
-// Called when the device is rotated or dark mode is enabled/disabled. (Un)Hide
-// the animations accordingly.
+// Called when the vertical size class, Dynamic Type category, or dark mode
+// changes. (Un)hides the animations accordingly.
 - (void)updateUIForSizeClass {
   BOOL hidden = ![self shouldShowAnimation];
   self.hidden = hidden;

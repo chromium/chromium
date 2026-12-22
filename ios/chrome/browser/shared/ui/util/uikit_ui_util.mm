@@ -28,6 +28,7 @@
 #import "ios/chrome/browser/shared/public/features/system_flags.h"
 #import "ios/chrome/browser/shared/ui/symbols/symbols.h"
 #import "ios/chrome/browser/shared/ui/util/rtl_geometry.h"
+#import "ios/chrome/common/ui/util/dynamic_type_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 #import "ios/web/public/thread/web_task_traits.h"
 #import "ios/web/public/thread/web_thread.h"
@@ -165,30 +166,21 @@ UIFont* PreferredFontForTextStyle(UIFontTextStyle style,
     return [UIFont preferredFontForTextStyle:style];
   }
 
-  // Get a "base font", with the given style and weight.
+  if (weight.has_value()) {
+    return PreferredFontForTextStyleWithWeight(style, weight.value(), max_size);
+  }
+
+  // Return a version of the default font of `style` that can be adjusted
+  // automatically by setting adjustsFontForContentSizeCategory, up to
+  // `max_size`.
   UITraitCollection* default_traits =
       [UITraitCollection traitCollectionWithPreferredContentSizeCategory:
                              UIContentSizeCategoryLarge];
-  UIFont* base_font;
-  if (weight.has_value()) {
-    UIFontDescriptor* descriptor =
-        [UIFontDescriptor preferredFontDescriptorWithTextStyle:style
-                                 compatibleWithTraitCollection:default_traits];
-    base_font = [UIFont systemFontOfSize:descriptor.pointSize
-                                  weight:weight.value()];
-  } else {
-    base_font = [UIFont preferredFontForTextStyle:style
-                    compatibleWithTraitCollection:default_traits];
-  }
-
-  // Return a scaled version of the base font, that can be adjusted
-  // automatically by setting adjustsFontForContentSizeCategory.
-  UIFontMetrics* metrics = [UIFontMetrics metricsForTextStyle:style];
-  if (max_size.has_value()) {
-    return [metrics scaledFontForFont:base_font
-                     maximumPointSize:max_size.value()];
-  }
-  return [metrics scaledFontForFont:base_font];
+  UIFont* base_font = [UIFont preferredFontForTextStyle:style
+                          compatibleWithTraitCollection:default_traits];
+  return [[UIFontMetrics metricsForTextStyle:style]
+      scaledFontForFont:base_font
+       maximumPointSize:max_size.value()];
 }
 
 UIImage* CaptureViewWithOption(UIView* view,

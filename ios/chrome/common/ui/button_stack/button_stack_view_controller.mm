@@ -369,7 +369,9 @@ typedef NS_ENUM(NSInteger, ButtonStackButtonPosition) {
   _actionStackView = [[UIStackView alloc] init];
   _actionStackView.axis = UILayoutConstraintAxisVertical;
   _actionStackView.spacing = kButtonSpacing;
-  _actionStackView.distribution = UIStackViewDistributionFillProportionally;
+  // Use `UIStackViewDistributionFill` so multi-line buttons under large Dynamic
+  // Type expand to their full wrapped height instead of overlapping.
+  _actionStackView.distribution = UIStackViewDistributionFill;
   _actionStackView.translatesAutoresizingMaskIntoConstraints = NO;
 
   // The action stack view is given a required priority, forcing it to maintain

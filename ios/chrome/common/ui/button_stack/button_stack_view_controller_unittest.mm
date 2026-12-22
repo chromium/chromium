@@ -380,3 +380,35 @@ TEST_F(ButtonStackViewControllerTest, TestReloadConfiguration) {
   EXPECT_NSEQ(@"New Primary",
               view_controller_.primaryActionButton.configuration.title);
 }
+
+// Tests that action buttons whose titles wrap over several lines grow to fit
+// their titles, instead of keeping a single-line height and letting the titles
+// overflow onto the adjacent buttons.
+TEST_F(ButtonStackViewControllerTest, TestButtonsExpandToFitMultiLineTitles) {
+  NSString* multi_line_title =
+      @"A button title that is long enough to be displayed over at least "
+      @"three lines when the button is shown in a narrow window";
+  configuration_.tertiaryActionString = multi_line_title;
+  configuration_.primaryActionString = multi_line_title;
+  configuration_.secondaryActionString = multi_line_title;
+  [view_controller_ reloadConfiguration];
+
+  // The window is narrow so that the titles wrap, and tall enough for the three
+  // buttons to fit regardless of the system text size.
+  ShowInWindow(view_controller_);
+  window_.frame = CGRectMake(0, 0, 320, 4000);
+  [window_ layoutIfNeeded];
+
+  for (UIButton* button in @[
+         view_controller_.tertiaryActionButton,
+         view_controller_.primaryActionButton,
+         view_controller_.secondaryActionButton
+       ]) {
+    UILabel* title_label = button.titleLabel;
+    CGRect button_bounds = button.bounds;
+    CGRect title_frame = [title_label convertRect:title_label.bounds
+                                           toView:button];
+    EXPECT_GE(CGRectGetMinY(title_frame), CGRectGetMinY(button_bounds));
+    EXPECT_LE(CGRectGetMaxY(title_frame), CGRectGetMaxY(button_bounds));
+  }
+}

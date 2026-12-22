@@ -15,7 +15,7 @@
 // animation. In a regular vertical size class, the top section plays the
 // animation, followed below by a title, a subtitle, and a customizable view,
 // all hosted within a `ButtonStackViewController`. The animation is hidden on
-// compact vertical layout.
+// compact vertical layout and at accessibility Dynamic Type categories.
 @interface AnimatedPromoWithBricksViewController : ButtonStackViewController
 
 - (instancetype)initWithConfiguration:(AnimatedPromoConfiguration*)config

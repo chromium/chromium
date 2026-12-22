@@ -4,6 +4,7 @@
 
 #import "ios/chrome/common/ui/promo_style/utils.h"
 
+#import "ios/chrome/common/ui/util/dynamic_type_util.h"
 #import "ios/chrome/common/ui/util/ui_util.h"
 
 UIFontTextStyle GetTitleLabelFontTextStyle(UIViewController* view_controller) {
@@ -22,11 +23,6 @@ UIFontTextStyle GetTitleLabelFontTextStyle(UIViewController* view_controller) {
 }
 
 UIFont* GetFRETitleFont(UIFontTextStyle text_style) {
-  UIFontDescriptor* descriptor =
-      [UIFontDescriptor preferredFontDescriptorWithTextStyle:text_style];
-  UIFont* font = [UIFont systemFontOfSize:descriptor.pointSize
-                                   weight:UIFontWeightBold];
-  UIFontMetrics* font_metrics = [UIFontMetrics metricsForTextStyle:text_style];
-  return [font_metrics scaledFontForFont:font];
+  return PreferredFontForTextStyleWithWeight(text_style, UIFontWeightBold);
 }
 

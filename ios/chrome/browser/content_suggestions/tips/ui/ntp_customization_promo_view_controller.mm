@@ -56,9 +56,9 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
 }  // namespace
 
 @implementation NTPCustomizationPromoViewController {
-  // Top constraint for the title when the animation is visible (portrait).
+  // Top constraint for the title when the animation is visible.
   NSLayoutConstraint* _titleTopToAnimationConstraint;
-  // Top constraint for the title when the animation is hidden (landscape).
+  // Top constraint for the title when the animation is hidden.
   NSLayoutConstraint* _titleTopToContentConstraint;
 }
 
@@ -69,9 +69,6 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
 #pragma mark - UIViewController
 
 - (void)viewDidLoad {
-  self.scrollEnabled = NO;
-  self.showsVerticalScrollIndicator = NO;
-  self.showsGradientView = NO;
   [super viewDidLoad];
 
   self.view.accessibilityIdentifier = kNTPCustomizationPromoAccessibilityID;
@@ -128,6 +125,8 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
   ]];
 
   [self updateConstraintsForTraitCollection:self.traitCollection];
+  [self registerForTraitChanges:[AnimationBrick traitsAffectingVisibility]
+                     withAction:@selector(updateConstraintsForCurrentTraits)];
 }
 
 #pragma mark - ButtonStackViewController
@@ -155,14 +154,32 @@ NSDictionary<NSString*, UIColor*>* ColorProvider() {
   return std::min([self preferredHeightForContent], maximumDetentValue);
 }
 
+// Updates the title top constraint when the traits of this view controller
+// change, so that the title follows `AnimationBrick` hiding itself. UIKit
+// doesn't resolve the custom `preferredHeightDetent` again on Dynamic Type
+// changes, so the detents are invalidated for the sheet height to fit the new
+// layout.
+- (void)updateConstraintsForCurrentTraits {
+  [self updateConstraintsForTraitCollection:self.traitCollection];
+  [self.sheetPresentationController invalidateDetents];
+}
+
 // Pins the title below the animation in regular height, or to the top of
-// `contentView` in compact height.
+// `contentView` in compact height or at accessibility Dynamic Type sizes where
+// `AnimationBrick` hides itself.
 - (void)updateConstraintsForTraitCollection:
     (UITraitCollection*)traitCollection {
-  BOOL isCompactHeight =
-      traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact;
-  _titleTopToAnimationConstraint.active = !isCompactHeight;
-  _titleTopToContentConstraint.active = isCompactHeight;
+  BOOL shouldHideAnimation =
+      [AnimationBrick shouldHideForTraitCollection:traitCollection];
+  // The two constraints are mutually exclusive: deactivate the stale one before
+  // activating the other, as having both active is an Auto Layout conflict.
+  if (shouldHideAnimation) {
+    _titleTopToAnimationConstraint.active = NO;
+    _titleTopToContentConstraint.active = YES;
+  } else {
+    _titleTopToContentConstraint.active = NO;
+    _titleTopToAnimationConstraint.active = YES;
+  }
 }
 
 @end

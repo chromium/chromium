@@ -159,7 +159,12 @@ NSString* const kBannerPromoBackgroundColor = @"banner_promo_background_color";
         initWithArrangedSubviews:@[ _logoView, _text, _closeButton ]];
     _contentsStackView.translatesAutoresizingMaskIntoConstraints = NO;
     _contentsStackView.spacing = kContentSpacing;
-    _contentsStackView.alignment = UIStackViewAlignmentFill;
+    // Center items vertically so `_logoView`'s fixed height does not constrain
+    // multi-line `_text` under large Dynamic Type, and set explicit
+    // `accessibilityElements` so VoiceOver always focuses `_text` before
+    // `_closeButton`.
+    _contentsStackView.alignment = UIStackViewAlignmentCenter;
+    self.accessibilityElements = @[ _text, _closeButton ];
 
     [self addSubview:_contentsStackView];
 

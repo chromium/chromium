@@ -30,7 +30,7 @@ constexpr CGFloat kTabletCenterOffset = 40;
   // StackView for the _animationView, _titleView and underTitleView.
   UIStackView* _stackView;
   // Top constraint for the stack view, updated when changing vertical size
-  // class.
+  // class or Dynamic Type category.
   NSLayoutConstraint* _stackViewTopConstraint;
   // Center Y constraint for the animation view, updated when window traits
   // change.
@@ -73,7 +73,7 @@ constexpr CGFloat kTabletCenterOffset = 40;
   _stackView = [LayoutBrick contentStackWithSubviews:stackSubviews];
   [self configureStackView];
   [self
-      registerForTraitChanges:@[ UITraitVerticalSizeClass.class ]
+      registerForTraitChanges:[AnimationBrick traitsAffectingVisibility]
                    withAction:@selector(
                                   configureStackViewTopConstraintForSizeClass)];
 }
@@ -107,13 +107,14 @@ constexpr CGFloat kTabletCenterOffset = 40;
 
 #pragma mark - Private
 
-// Updates the _stackView top constraint, called when the vertical size class
-// changes.
+// Updates the `_stackView` top constraint, called when the vertical size class
+// or Dynamic Type category changes.
 - (void)configureStackViewTopConstraintForSizeClass {
   _stackViewTopConstraint.active = NO;
 
-  if (self.traitCollection.verticalSizeClass ==
-      UIUserInterfaceSizeClassCompact) {
+  BOOL hideAnimation =
+      [AnimationBrick shouldHideForTraitCollection:self.traitCollection];
+  if (hideAnimation) {
     _stackViewTopConstraint =
         [_stackView.topAnchor constraintEqualToAnchor:self.contentView.topAnchor
                                              constant:kTopConstraintConstant];
