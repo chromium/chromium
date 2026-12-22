@@ -6,6 +6,7 @@ import dataclasses
 import functools
 import gc
 import multiprocessing
+import os
 import sys
 import typing
 
@@ -25,6 +26,12 @@ class TaskQueue(object):
         args: typing.List[typing.Any]
         kwargs: typing.Dict[str, typing.Any]
 
+    # Cap the worker pool size to avoid excessive fork, IPC, and futex
+    # contention on high-core-count machines while keeping worker counts
+    # modest when multiple bindings targets run concurrently (and staying
+    # below the Windows 56-core limit in crbug.com/1190269).
+    _MAX_WORKERS = 16
+
     def __init__(self, single_process=False):
         """
         Args:
@@ -33,33 +40,7 @@ class TaskQueue(object):
                 This is useful for debugging.
         """
         assert isinstance(single_process, bool)
-        if single_process:
-            self._single_process = True
-            self._pool_size = 1
-            self._pool = None
-        else:
-            self._single_process = False
-            self._pool_size = multiprocessing.cpu_count()
-            if sys.platform == 'win32':
-                # TODO(crbug.com/1190269) - we can't use more than 56
-                # cores on Windows or Python3 may hang.
-                self._pool_size = min(self._pool_size, 56)
-            # Python 3.14 changed the default start method on Linux from
-            # "fork" to "forkserver", which is much slower here because each
-            # worker must re-import modules.
-            mp_context = multiprocessing.get_context(
-                'fork' if sys.platform == 'linux' else None
-            )
-            if mp_context.get_start_method() == 'fork':
-                # Freeze live objects (including the loaded Web IDL database)
-                # before forking so workers share copy-on-write pages without
-                # cyclic GC dirtying them.
-                if gc.isenabled():
-                    gc.collect()
-                gc.freeze()
-            self._pool = mp_context.Pool(
-                self._pool_size, package_initializer().init
-            )
+        self._single_process = single_process
         self._requested_tasks = []  # List of _Task
         self._did_run = False
 
@@ -101,46 +82,80 @@ class TaskQueue(object):
             self._requested_tasks, key=lambda task: task.workload, reverse=True
         )
 
-        if self._single_process:
+        if self._single_process or len(self._requested_tasks) <= 1:
+            self._run_in_sequence(report_progress)
+            return
+
+        try:
+            cpu_count = len(os.sched_getaffinity(0))
+        except (AttributeError, OSError):
+            cpu_count = os.cpu_count() or 1
+        pool_size = min(
+            cpu_count, self._MAX_WORKERS, len(self._requested_tasks)
+        )
+        if pool_size == 1:
             self._run_in_sequence(report_progress)
         else:
-            self._run_in_parallel(report_progress)
+            self._run_in_parallel(report_progress, pool_size)
 
     def _run_in_sequence(self, report_progress):
         for index, task in enumerate(self._requested_tasks):
-            report_progress(len(self._requested_tasks), index)
+            if report_progress:
+                report_progress(len(self._requested_tasks), index)
             task.func(*task.args, **task.kwargs)
-        report_progress(len(self._requested_tasks), len(self._requested_tasks))
-
-    def _run_in_parallel(self, report_progress):
-        worker_tasks = []  # List of multiprocessing.pool.AsyncResult
-        for task in self._requested_tasks:
-            worker_tasks.append(
-                self._pool.apply_async(task.func, task.args, task.kwargs)
+        if report_progress:
+            report_progress(
+                len(self._requested_tasks), len(self._requested_tasks)
             )
-        self._pool.close()
 
-        def report_worker_task_progress():
-            if not report_progress:
-                return
-            done_count = functools.reduce(
-                lambda count, worker_task: count + bool(worker_task.ready()),
-                worker_tasks,
-                0,
-            )
-            report_progress(len(worker_tasks), done_count)
+    def _run_in_parallel(self, report_progress, pool_size):
+        # Use "fork" on macOS (default "spawn", bpo-33725) and Linux (default
+        # "forkserver" in Python 3.14) so workers share the loaded Web IDL
+        # database copy-on-write instead of re-importing modules and re-reading
+        # the pickle. Assumes a single-threaded caller that does not use
+        # fork-unsafe macOS frameworks (as in mojom_parser.py).
+        mp_context = multiprocessing.get_context(
+            'fork' if sys.platform in ('darwin', 'linux') else None
+        )
+        if mp_context.get_start_method() == 'fork':
+            # Freeze live objects (including the loaded Web IDL database)
+            # before forking so workers share copy-on-write pages without
+            # cyclic GC dirtying them.
+            if gc.isenabled():
+                gc.collect()
+            gc.freeze()
 
-        timeout_in_sec = 1
-        while True:
-            report_worker_task_progress()
-            for worker_task in worker_tasks:
-                if not worker_task.ready():
-                    worker_task.wait(timeout_in_sec)
+        with mp_context.Pool(pool_size, package_initializer().init) as pool:
+            worker_tasks = []  # List of multiprocessing.pool.AsyncResult
+            for task in self._requested_tasks:
+                worker_tasks.append(
+                    pool.apply_async(task.func, task.args, task.kwargs)
+                )
+            pool.close()
+
+            def report_worker_task_progress():
+                if not report_progress:
+                    return
+                done_count = functools.reduce(
+                    lambda count, worker_task: (
+                        count + bool(worker_task.ready())
+                    ),
+                    worker_tasks,
+                    0,
+                )
+                report_progress(len(worker_tasks), done_count)
+
+            timeout_in_sec = 1
+            while True:
+                report_worker_task_progress()
+                for worker_task in worker_tasks:
+                    if not worker_task.ready():
+                        worker_task.wait(timeout_in_sec)
+                        break
+                    if not worker_task.successful():
+                        worker_task.get()  # Let |get()| raise an exception.
+                        assert False
+                else:
                     break
-                if not worker_task.successful():
-                    worker_task.get()  # Let |get()| raise an exception.
-                    assert False
-            else:
-                break
 
-        self._pool.join()
+            pool.join()
