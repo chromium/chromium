@@ -1891,14 +1891,7 @@ void AutofillAgent::ScrollFieldIntoView(FieldRendererId field_id) {
   element.ScrollIntoViewIfNeeded();
 }
 
-void AutofillAgent::TriggerFormExtraction(bool force) {
-  if (force) {
-    form_cache_.ClearCache();
-  }
-  ExtractForms(process_forms_form_extraction_timer_, /*callback=*/{});
-}
-
-void AutofillAgent::TriggerFormExtractionWithResponse(
+void AutofillAgent::TriggerFormExtraction(
     bool force,
     base::OnceCallback<void(bool)> callback) {
   if (force) {
@@ -1909,8 +1902,7 @@ void AutofillAgent::TriggerFormExtractionWithResponse(
   // than dropped on an open pipe.
   callback = mojo::WrapCallbackWithDefaultInvokeIfNotRun(std::move(callback),
                                                          /*success=*/false);
-  ExtractForms(process_forms_form_extraction_with_response_timer_,
-               std::move(callback));
+  ExtractForms(process_forms_form_extraction_timer_, std::move(callback));
 }
 
 void AutofillAgent::ExtractFormWithField(
@@ -2467,7 +2459,6 @@ void AutofillAgent::StopTimers() {
   datalist_option_change_batch_timer_.Stop();
   process_forms_after_dynamic_change_timer_.Stop();
   process_forms_form_extraction_timer_.Stop();
-  process_forms_form_extraction_with_response_timer_.Stop();
   hide_popup_on_scroll_timer_.Stop();
   caret_state_.timer.Stop();
 }

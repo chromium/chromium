@@ -206,10 +206,8 @@ class AutofillAgent : public content::RenderFrameObserver,
 
   // mojom::AutofillAgent:
   void ScrollFieldIntoView(FieldRendererId field_id) override;
-  void TriggerFormExtraction(bool force) override;
-  void TriggerFormExtractionWithResponse(
-      bool force,
-      base::OnceCallback<void(bool)> callback) override;
+  void TriggerFormExtraction(bool force,
+                             base::OnceCallback<void(bool)> callback) override;
   void ApplyFieldsAction(mojom::FormActionType action_type,
                          mojom::ActionPersistence action_persistence,
                          const std::vector<FormFieldData::FillData>& fields,
@@ -612,8 +610,6 @@ class AutofillAgent : public content::RenderFrameObserver,
   FrameBoundOneShotTimer process_forms_after_dynamic_change_timer_{
       *unsafe_render_frame(), blink::TaskType::kInternalAutofill};
   FrameBoundOneShotTimer process_forms_form_extraction_timer_{
-      *unsafe_render_frame(), blink::TaskType::kInternalAutofill};
-  FrameBoundOneShotTimer process_forms_form_extraction_with_response_timer_{
       *unsafe_render_frame(), blink::TaskType::kInternalAutofill};
   FrameBoundOneShotTimer hide_popup_on_scroll_timer_{
       *unsafe_render_frame(), blink::TaskType::kInternalUserInteraction};

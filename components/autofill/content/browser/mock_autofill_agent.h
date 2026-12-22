@@ -27,8 +27,8 @@ class RenderFrameHost;
 namespace autofill {
 
 // Mocks the renderer's `mojom::AutofillAgent` of a frame. By default,
-// `TriggerFormExtractionWithResponse()` replies `true`; tests set up the other
-// replies they need.
+// `TriggerFormExtraction()` replies `true`; tests set up the other replies they
+// need.
 //
 // Call `BindForTesting(rfh)` to bind a frame's requests for the agent to this
 // mock.
@@ -48,10 +48,9 @@ class MockAutofillAgent : public mojom::AutofillAgent {
 
   // mojom::AutofillAgent:
   MOCK_METHOD(void, ScrollFieldIntoView, (FieldRendererId), (override));
-  MOCK_METHOD(void, TriggerFormExtraction, (bool), (override));
   MOCK_METHOD(void,
-              TriggerFormExtractionWithResponse,
-              (bool, TriggerFormExtractionWithResponseCallback),
+              TriggerFormExtraction,
+              (bool, TriggerFormExtractionCallback),
               (override));
   MOCK_METHOD(void,
               ApplyFieldsAction,

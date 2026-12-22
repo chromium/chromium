@@ -16,21 +16,16 @@ interface AutofillAgent {
   // field into display before showing suggestions to fill that field.
   ScrollFieldIntoView(FieldRendererId field_id);
 
-  // Triggers extraction of new or updated forms. This is called when a form is
-  // seen in a subframe and it is not known yet which form in the parent frame
-  // contains the form in the subframe.
-  // If `force` is true, the form cache is cleared before extracting forms so
-  // that all forms are re-extracted.
-  TriggerFormExtraction(bool force);
-
   // Triggers extraction of new or updated forms and notifies the caller when
-  // it's done.
+  // it's done. This is called when a form is seen in a subframe and it is not
+  // known yet which form in the parent frame contains the form in the subframe,
+  // or when the browser requests a fresh extraction.
   // If `force` is true, the form cache is cleared before extracting forms so
   // that all forms are re-extracted.
-  // If `success == false`, TriggerFormExtractionWithResponse() was triggered
-  // while another TriggerFormExtractionWithResponse() was ongoing, or form
-  // extraction was aborted (e.g., due to a navigation before the timer fired).
-  TriggerFormExtractionWithResponse(bool force) => (bool success);
+  // If `success == false`, TriggerFormExtraction() was triggered while another
+  // TriggerFormExtraction() was ongoing, or form extraction was aborted (e.g.,
+  // due to a navigation before the timer fired).
+  TriggerFormExtraction(bool force) => (bool success);
 
   // Fills or previews the form identified by `form` with the data of its
   // fields. `action_type` denotes if the action is a Fill or Undo.
@@ -373,6 +368,5 @@ interface CustomFormControlAgent {
   // popover. Replies once done, also if it fails.
   SetValue(blink.mojom.DocumentToken document,
            FieldRendererId field,
-           SelectOption option)
-      => (CustomFormControlOperationResult result);
+           SelectOption option) => (CustomFormControlOperationResult result);
 };

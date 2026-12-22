@@ -28,7 +28,6 @@
 #include "components/autofill/core/browser/foundations/autofill_driver_router.h"
 #include "components/autofill/core/common/aliases.h"
 #include "components/autofill/core/common/autofill_debug_features.h"
-#include "components/autofill/core/common/autofill_features.h"
 #include "components/autofill/core/common/autofill_util.h"
 #include "components/autofill/core/common/email_verification_params.h"
 #include "components/autofill/core/common/form_data_predictions.h"
@@ -363,15 +362,7 @@ void ContentAutofillDriver::TriggerFormExtractionInDriverFrame(
     LOG(WARNING) << "Skipped Autofill message for inactive frame";
     return;
   }
-  // TODO(crbug.com/581683357): Merge TriggerFormExtractionWithResponse() and
-  // TriggerFormExtraction() when the feature is cleaned up.
-  if (base::FeatureList::IsEnabled(
-          features::kAutofillMergeTriggerFormExtractionFunctions)) {
-    GetAutofillAgent()->TriggerFormExtractionWithResponse(force,
-                                                          base::DoNothing());
-  } else {
-    GetAutofillAgent()->TriggerFormExtraction(force);
-  }
+  GetAutofillAgent()->TriggerFormExtraction(force, base::DoNothing());
 }
 
 void ContentAutofillDriver::TriggerFormExtractionInAllFrames(
@@ -399,7 +390,7 @@ void ContentAutofillDriver::TriggerFormExtractionInAllFrames(
   for (autofill::AutofillDriver* driver : drivers) {
     static_cast<ContentAutofillDriver*>(driver)
         ->GetAutofillAgent()
-        ->TriggerFormExtractionWithResponse(
+        ->TriggerFormExtraction(
             force, mojo::WrapCallbackWithDefaultInvokeIfNotRun(
                        base::OnceCallback<void(bool)>(barrier_callback),
                        /*success=*/false));

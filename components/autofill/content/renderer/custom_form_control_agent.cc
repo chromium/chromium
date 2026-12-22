@@ -14,6 +14,7 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/types/expected.h"
 #include "components/autofill/content/common/mojom/autofill_agent.mojom.h"
@@ -67,7 +68,7 @@ void CustomFormControlAgent::LoadUnsafeScript(
     // `force=false` suffices because any newly detected custom form controls
     // change the extracted `FormData`, invalidating the `FormCache` entry for
     // affected forms.
-    autofill_agent_->TriggerFormExtraction(/*force=*/false);
+    autofill_agent_->TriggerFormExtraction(/*force=*/false, base::DoNothing());
   }
   std::move(callback).Run(
       success ? mojom::CustomFormControlOperationResult::kSuccess

@@ -117,7 +117,7 @@ MATCHER(EqualsFillData, "") {
 class FakeAutofillAgent : public mojom::AutofillAgent {
  public:
   FakeAutofillAgent() {
-    ON_CALL(*this, TriggerFormExtractionWithResponse)
+    ON_CALL(*this, TriggerFormExtraction)
         .WillByDefault(RunOnceCallbackRepeatedly<1>(true));
   }
 
@@ -201,7 +201,7 @@ class FakeAutofillAgent : public mojom::AutofillAgent {
 
   // mojom::AutofillAgent:
   MOCK_METHOD(void,
-              TriggerFormExtractionWithResponse,
+              TriggerFormExtraction,
               (bool, base::OnceCallback<void(bool)>),
               (override));
   MOCK_METHOD(void,
@@ -243,8 +243,6 @@ class FakeAutofillAgent : public mojom::AutofillAgent {
   }
 
   // mojom::AutofillAgent:
-  void TriggerFormExtraction(bool force) override {}
-
   void ApplyFieldsAction(mojom::FormActionType action_type,
                          mojom::ActionPersistence action_persistence,
                          const std::vector<FormFieldData::FillData>& fields,
@@ -889,18 +887,18 @@ TEST_F(ContentAutofillDriverTestWithAddressForm, ApplyFieldAction_Preview) {
   EXPECT_EQ(input_value, agent().GetString16PreviewFieldWithValue(field));
 }
 
-class ContentAutofillDriverTest_TriggerFormExtractionWithResponse
+class ContentAutofillDriverTest_TriggerFormExtraction
     : public ContentAutofillDriverTest,
       public WithParamInterface<bool> {
  public:
   bool should_force() const { return GetParam(); }
 };
 
-TEST_P(ContentAutofillDriverTest_TriggerFormExtractionWithResponse,
+TEST_P(ContentAutofillDriverTest_TriggerFormExtraction,
        TriggerFormExtractionInAllFrames) {
   base::RunLoop run_loop;
   base::OnceCallback<void(bool)> form_extraction_finished_callback;
-  EXPECT_CALL(agent(), TriggerFormExtractionWithResponse(should_force(), _))
+  EXPECT_CALL(agent(), TriggerFormExtraction(should_force(), _))
       .WillOnce(DoAll(RunClosure(run_loop.QuitClosure()),
                       MoveArg<1>(&form_extraction_finished_callback)));
 
@@ -915,10 +913,9 @@ TEST_P(ContentAutofillDriverTest_TriggerFormExtractionWithResponse,
   EXPECT_TRUE(extraction_finished.Get());
 }
 
-INSTANTIATE_TEST_SUITE_P(
-    ContentAutofillDriverTest,
-    ContentAutofillDriverTest_TriggerFormExtractionWithResponse,
-    Bool());
+INSTANTIATE_TEST_SUITE_P(ContentAutofillDriverTest,
+                         ContentAutofillDriverTest_TriggerFormExtraction,
+                         Bool());
 
 TEST_F(ContentAutofillDriverTest,
        TriggerFormExtractionInAllFrames_SubframeDetachedBeforeResponse) {
@@ -933,9 +930,9 @@ TEST_F(ContentAutofillDriverTest,
       base::BarrierClosure(2, run_loop.QuitClosure());
   base::OnceCallback<void(bool)> main_callback;
   base::OnceCallback<void(bool)> child_callback;
-  EXPECT_CALL(agent(main_frame()), TriggerFormExtractionWithResponse(false, _))
+  EXPECT_CALL(agent(main_frame()), TriggerFormExtraction(false, _))
       .WillOnce(DoAll(RunClosure(both_called), MoveArg<1>(&main_callback)));
-  EXPECT_CALL(agent(child_rfh), TriggerFormExtractionWithResponse(false, _))
+  EXPECT_CALL(agent(child_rfh), TriggerFormExtraction(false, _))
       .WillOnce(DoAll(RunClosure(both_called), MoveArg<1>(&child_callback)));
 
   base::test::TestFuture<bool> extraction_finished;
@@ -972,9 +969,9 @@ TEST_F(ContentAutofillDriverTest,
       base::BarrierClosure(2, run_loop.QuitClosure());
   base::OnceCallback<void(bool)> main_callback;
   base::OnceCallback<void(bool)> child_callback;
-  EXPECT_CALL(agent(main_frame()), TriggerFormExtractionWithResponse(false, _))
+  EXPECT_CALL(agent(main_frame()), TriggerFormExtraction(false, _))
       .WillOnce(DoAll(RunClosure(both_called), MoveArg<1>(&main_callback)));
-  EXPECT_CALL(agent(child_rfh), TriggerFormExtractionWithResponse(false, _))
+  EXPECT_CALL(agent(child_rfh), TriggerFormExtraction(false, _))
       .WillOnce(DoAll(RunClosure(both_called), MoveArg<1>(&child_callback)));
 
   base::test::TestFuture<bool> extraction_finished;

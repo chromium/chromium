@@ -16,7 +16,7 @@
 namespace autofill {
 
 MockAutofillAgent::MockAutofillAgent() {
-  ON_CALL(*this, TriggerFormExtractionWithResponse)
+  ON_CALL(*this, TriggerFormExtraction)
       .WillByDefault(base::test::RunOnceCallbackRepeatedly<1>(true));
 }
 

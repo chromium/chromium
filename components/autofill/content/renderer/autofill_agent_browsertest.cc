@@ -279,14 +279,13 @@ TEST_F(AutofillAgentTest, FormsSeen_UpdatedForm) {
   }
 }
 
-TEST_F(AutofillAgentTest, TriggerFormExtractionWithResponse) {
+TEST_F(AutofillAgentTest, TriggerFormExtraction) {
   EXPECT_CALL(autofill_driver(), FormsSeen);
   LoadHTML(R"(<body> <input> </body>)");
   WaitForFormsSeen();
   base::MockOnceCallback<void(bool)> mock_callback;
   EXPECT_CALL(mock_callback, Run).Times(0);
-  autofill_agent().TriggerFormExtractionWithResponse(/*force=*/false,
-                                                     mock_callback.Get());
+  autofill_agent().TriggerFormExtraction(/*force=*/false, mock_callback.Get());
   task_environment_.FastForwardBy(AutofillAgent::kFormsSeenThrottle / 2);
   EXPECT_CALL(mock_callback, Run(true));
   task_environment_.FastForwardBy(AutofillAgent::kFormsSeenThrottle / 2);
@@ -364,13 +363,12 @@ TEST_F(AutofillAgentTest, ExtractFormData_CustomFormControls) {
   EXPECT_THAT(form, Optional(HasFieldsWithIdAttributes(u"custom", u"input")));
 }
 
-TEST_F(AutofillAgentTest, TriggerFormExtractionWithResponse_Force) {
+TEST_F(AutofillAgentTest, TriggerFormExtraction_Force) {
   EXPECT_CALL(autofill_driver(), FormsSeen(SizeIs(1), _)).Times(2);
   LoadHTML(R"(<body> <input> </body>)");
   WaitForFormsSeen();
   base::MockOnceCallback<void(bool)> mock_callback;
-  autofill_agent().TriggerFormExtractionWithResponse(/*force=*/true,
-                                                     mock_callback.Get());
+  autofill_agent().TriggerFormExtraction(/*force=*/true, mock_callback.Get());
   task_environment_.FastForwardBy(AutofillAgent::kFormsSeenThrottle);
 }
 
@@ -794,27 +792,24 @@ TEST_F(AutofillAgentTestExtractFormWithField,
                                         callback.Get());
 }
 
-TEST_F(AutofillAgentTest, TriggerFormExtractionWithResponse_CalledTwice) {
+TEST_F(AutofillAgentTest, TriggerFormExtraction_CalledTwice) {
   EXPECT_CALL(autofill_driver(), FormsSeen);
   LoadHTML(R"(<body> <input> </body>)");
   WaitForFormsSeen();
   base::MockOnceCallback<void(bool)> mock_callback;
-  autofill_agent().TriggerFormExtractionWithResponse(/*force=*/false,
-                                                     mock_callback.Get());
+  autofill_agent().TriggerFormExtraction(/*force=*/false, mock_callback.Get());
   EXPECT_CALL(mock_callback, Run(false));
-  autofill_agent().TriggerFormExtractionWithResponse(/*force=*/false,
-                                                     mock_callback.Get());
+  autofill_agent().TriggerFormExtraction(/*force=*/false, mock_callback.Get());
   EXPECT_CALL(mock_callback, Run(true));
   task_environment_.FastForwardBy(AutofillAgent::kFormsSeenThrottle);
 }
 
-TEST_F(AutofillAgentTest, TriggerFormExtractionWithResponse_AbortedOnReset) {
+TEST_F(AutofillAgentTest, TriggerFormExtraction_AbortedOnReset) {
   EXPECT_CALL(autofill_driver(), FormsSeen);
   LoadHTML(R"(<body> <input> </body>)");
   WaitForFormsSeen();
   base::MockOnceCallback<void(bool)> mock_callback;
-  autofill_agent().TriggerFormExtractionWithResponse(/*force=*/false,
-                                                     mock_callback.Get());
+  autofill_agent().TriggerFormExtraction(/*force=*/false, mock_callback.Get());
   EXPECT_CALL(mock_callback, Run(false));
   LoadHTML(R"(<body></body>)");
 }
