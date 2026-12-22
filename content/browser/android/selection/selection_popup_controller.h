@@ -14,6 +14,7 @@
 #include "content/public/android/content_jni_headers/SelectionPopupControllerImpl_shared_jni.h"
 #include "content/public/browser/android/selection_popup_delegate.h"
 #include "third_party/blink/public/mojom/input/input_handler.mojom-forward.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect_f.h"
 #include "ui/touch_selection/selection_event_type.h"
 
@@ -41,11 +42,12 @@ class SelectionPopupController : public RenderWidgetHostConnector {
   jni_zero::ScopedJavaLocalRef<JSelectionPopupControllerImpl> GetJavaObject(
       JNIEnv* env) const;
 
-  void SetTextHandlesHiddenForDropdownMenu(JNIEnv* env, bool hidden);
+  void SetTextHandlesHiddenForDropdownMenu(bool hidden);
 
-  void SetTextHandlesTemporarilyHidden(JNIEnv* env, bool hidden);
+  void SetTextHandlesTemporarilyHidden(bool hidden);
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetTouchHandleRects(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JArray<jobject>> GetTouchHandleRects(
+      JNIEnv* env);
 
   void SetDelegate(
       std::unique_ptr<SelectionPopupDelegate> selection_popup_delegate) {

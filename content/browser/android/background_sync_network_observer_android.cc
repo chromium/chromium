@@ -32,19 +32,18 @@ void BackgroundSyncNetworkObserverAndroid::Observer::Init() {
   // Attach a Java BackgroundSyncNetworkObserver object. Its lifetime will be
   // scoped to the lifetime of this object.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  j_observer_ = Java_BackgroundSyncNetworkObserver_createObserver(
+  j_observer_ = BackgroundSyncNetworkObserverJni::createObserver(
       env, reinterpret_cast<int64_t>(this));
 }
 
 BackgroundSyncNetworkObserverAndroid::Observer::~Observer() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BackgroundSyncNetworkObserver_removeObserver(
-      env, j_observer_, reinterpret_cast<int64_t>(this));
+  j_observer_->removeObserver(env, reinterpret_cast<int64_t>(this));
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
 }
 
 void BackgroundSyncNetworkObserverAndroid::Observer::
-    NotifyConnectionTypeChanged(JNIEnv* env, int32_t new_connection_type) {
+    NotifyConnectionTypeChanged(int32_t new_connection_type) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   callback_.Run(static_cast<net::NetworkChangeNotifier::ConnectionType>(
       new_connection_type));

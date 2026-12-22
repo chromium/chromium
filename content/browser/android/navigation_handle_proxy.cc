@@ -74,7 +74,7 @@ NavigationHandleProxy::NavigationHandleProxy(
     : cpp_navigation_handle_(cpp_navigation_handle) {
   JNIEnv* env = AttachCurrentThread();
 
-  java_navigation_handle_ = Java_NavigationHandle_Constructor(
+  java_navigation_handle_ = NavigationHandleJni::New(
       env, jni_zero::MakeRaw(cpp_navigation_handle),
       url::GURLAndroid::FromNativeGURL(env, cpp_navigation_handle_->GetURL()),
       cpp_navigation_handle_->IsRendererInitiated(),
@@ -92,8 +92,8 @@ void NavigationHandleProxy::DidStart() {
   JNIEnv* env = AttachCurrentThread();
 
   // Set all these methods on the Java side over JNI with a new JNI method.
-  Java_NavigationHandle_didStart(
-      env, java_navigation_handle_,
+  java_navigation_handle_->didStart(
+      env,
       url::GURLAndroid::FromNativeGURL(
           env, cpp_navigation_handle_->GetReferrer().url),
       static_cast<jint>(cpp_navigation_handle_->GetReferrer().policy),
@@ -119,8 +119,8 @@ void NavigationHandleProxy::DidStart() {
 
 void NavigationHandleProxy::DidRedirect() {
   JNIEnv* env = AttachCurrentThread();
-  Java_NavigationHandle_didRedirect(
-      env, java_navigation_handle_, cpp_navigation_handle_->GetURL(),
+  java_navigation_handle_->didRedirect(
+      env, cpp_navigation_handle_->GetURL(),
       cpp_navigation_handle_->IsExternalProtocol(),
       cpp_navigation_handle_->GetReferrer().url,
       static_cast<jint>(cpp_navigation_handle_->GetReferrer().policy),
@@ -158,8 +158,8 @@ void NavigationHandleProxy::DidFinish() {
                             ? cpp_navigation_handle_->IsSameOrigin()
                             : false;
 
-  Java_NavigationHandle_didFinish(
-      env, java_navigation_handle_, gurl, cpp_navigation_handle_->IsErrorPage(),
+  java_navigation_handle_->didFinish(
+      env, gurl, cpp_navigation_handle_->IsErrorPage(),
       cpp_navigation_handle_->HasCommitted(),
       is_primary_main_frame_fragment_navigation,
       cpp_navigation_handle_->IsDownload(), is_valid_search_form_url,
@@ -176,7 +176,7 @@ void NavigationHandleProxy::DidFinish() {
 
 NavigationHandleProxy::~NavigationHandleProxy() {
   JNIEnv* env = AttachCurrentThread();
-  Java_NavigationHandle_release(env, java_navigation_handle_);
+  java_navigation_handle_->release(env);
 }
 
 std::string NavigationHandleProxy::GetMimeType() const {

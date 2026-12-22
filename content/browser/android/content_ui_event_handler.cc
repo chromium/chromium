@@ -40,7 +40,7 @@ ContentUiEventHandler::~ContentUiEventHandler() = default;
 ScopedJavaLocalRef<JContentUiEventHandler>
 ContentUiEventHandler::GetJavaObject() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_ContentUiEventHandler_getFromWebContents(env, web_contents_);
+  return ContentUiEventHandlerJni::getFromWebContents(env, web_contents_);
 }
 
 RenderWidgetHostViewAndroid* ContentUiEventHandler::GetRenderWidgetHostView() {
@@ -53,8 +53,7 @@ bool ContentUiEventHandler::OnGenericMotionEvent(
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
-    return Java_ContentUiEventHandler_onGenericMotionEvent(
-        env, j_obj, event.GetJavaObject());
+    return j_obj->onGenericMotionEvent(env, event.GetJavaObject());
   }
   return false;
 }
@@ -63,7 +62,7 @@ bool ContentUiEventHandler::OnKeyUp(const ui::KeyEventAndroid& event) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
-    return Java_ContentUiEventHandler_onKeyUp(env, j_obj, event);
+    return j_obj->onKeyUp(env, event);
   }
   return false;
 }
@@ -72,7 +71,7 @@ bool ContentUiEventHandler::DispatchKeyEvent(const ui::KeyEventAndroid& event) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
-    return Java_ContentUiEventHandler_dispatchKeyEvent(env, j_obj, event);
+    return j_obj->dispatchKeyEvent(env, event);
   }
   return false;
 }
@@ -81,7 +80,7 @@ bool ContentUiEventHandler::ScrollBy(float delta_x, float delta_y) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
-    Java_ContentUiEventHandler_scrollBy(env, j_obj, delta_x, delta_y);
+    j_obj->scrollBy(env, delta_x, delta_y);
   }
   return false;
 }
@@ -90,7 +89,7 @@ bool ContentUiEventHandler::ScrollTo(float x, float y) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JContentUiEventHandler> j_obj = GetJavaObject();
   if (!j_obj.is_null()) {
-    Java_ContentUiEventHandler_scrollTo(env, j_obj, x, y);
+    j_obj->scrollTo(env, x, y);
   }
   return false;
 }
@@ -141,11 +140,9 @@ void ContentUiEventHandler::SendMouseWheelEvent(
       /*android_gesture_classification=*/0,
       /*android_button_state=*/0,
       /*raw_offset_x_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawX(env, motion_event) -
-          pointer.pos_x_pixels,
+      motion_event->getRawX(env) - pointer.pos_x_pixels,
       /*raw_offset_y_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawY(env, motion_event) -
-          pointer.pos_y_pixels,
+      motion_event->getRawY(env) - pointer.pos_y_pixels,
       /*for_touch_handle=*/false,
       /*pointer0=*/&pointer,
       /*pointer1=*/nullptr);
@@ -186,19 +183,16 @@ void ContentUiEventHandler::SendMouseEvent(JNIEnv* env,
       /*android_gesture_classification=*/0,
       /*android_button_state=*/source->GetButtonState(),
       /*raw_offset_x_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawX(env, motion_event) -
-          pointer.pos_x_pixels,
+      motion_event->getRawX(env) - pointer.pos_x_pixels,
       /*raw_offset_y_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawY(env, motion_event) -
-          pointer.pos_y_pixels,
+      motion_event->getRawY(env) - pointer.pos_y_pixels,
       /*for_touch_handle=*/false,
       /*pointer0=*/&pointer,
       /*pointer1=*/nullptr);
   event_handler->OnMouseEvent(*event);
 }
 
-void ContentUiEventHandler::SendScrollEvent(JNIEnv* env,
-                                            int64_t time_ms,
+void ContentUiEventHandler::SendScrollEvent(int64_t time_ms,
                                             float delta_x,
                                             float delta_y) {
   auto* event_handler = GetRenderWidgetHostView();
@@ -224,7 +218,7 @@ void ContentUiEventHandler::SendScrollEvent(JNIEnv* env,
       0, target_viewport, synthetic_scroll, prevent_boosting));
 }
 
-void ContentUiEventHandler::CancelFling(JNIEnv* env, int64_t time_ms) {
+void ContentUiEventHandler::CancelFling(int64_t time_ms) {
   auto* event_handler = GetRenderWidgetHostView();
   if (!event_handler)
     return;
@@ -248,8 +242,7 @@ ContentUiEventHandler* FromWebContents(WebContents* web_contents) {
 
 }  // namespace
 
-static void JNI_ContentUiEventHandler_Init(JNIEnv* env,
-                                           WebContents* web_contents) {
+static void JNI_ContentUiEventHandler_Init(WebContents* web_contents) {
   WebContentsImpl* web_contents_impl =
       static_cast<WebContentsImpl*>(web_contents);
   CHECK(web_contents_impl)
@@ -281,21 +274,19 @@ static void JNI_ContentUiEventHandler_SendMouseEvent(
   }
 }
 
-static void JNI_ContentUiEventHandler_SendScrollEvent(JNIEnv* env,
-                                                      WebContents* web_contents,
+static void JNI_ContentUiEventHandler_SendScrollEvent(WebContents* web_contents,
                                                       int64_t time_ms,
                                                       float delta_x,
                                                       float delta_y) {
   if (auto* handler = FromWebContents(web_contents)) {
-    handler->SendScrollEvent(env, time_ms, delta_x, delta_y);
+    handler->SendScrollEvent(time_ms, delta_x, delta_y);
   }
 }
 
-static void JNI_ContentUiEventHandler_CancelFling(JNIEnv* env,
-                                                  WebContents* web_contents,
+static void JNI_ContentUiEventHandler_CancelFling(WebContents* web_contents,
                                                   int64_t time_ms) {
   if (auto* handler = FromWebContents(web_contents)) {
-    handler->CancelFling(env, time_ms);
+    handler->CancelFling(time_ms);
   }
 }
 

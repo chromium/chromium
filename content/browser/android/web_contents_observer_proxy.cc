@@ -46,7 +46,7 @@ WebContentsObserverProxy::WebContentsObserverProxy(WebContents* web_contents)
 WebContentsObserverProxy::~WebContentsObserverProxy() {}
 
 static jni_zero::JniUniquePtr<WebContentsObserverProxy>
-JNI_WebContentsObserverProxy_Init(JNIEnv* env, WebContents* web_contents) {
+JNI_WebContentsObserverProxy_Init(WebContents* web_contents) {
   CHECK(web_contents);
   return jni_zero::MakeUnique<WebContentsObserverProxy>(web_contents);
 }
@@ -54,46 +54,42 @@ JNI_WebContentsObserverProxy_Init(JNIEnv* env, WebContents* web_contents) {
 void WebContentsObserverProxy::WebContentsDestroyed() {
   JNIEnv* env = AttachCurrentThread();
   // The java side will destroy |this|
-  Java_WebContentsObserverProxy_webContentsDestroyed(env,
-                                                     GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->webContentsDestroyed(env);
 }
 
 void WebContentsObserverProxy::RenderFrameCreated(
     RenderFrameHost* render_frame_host) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_renderFrameCreated(
-      env, GetJavaObjectChecked(env),
-      render_frame_host->GetProcess()->GetDeprecatedID(),
+  GetJavaObjectChecked(env)->renderFrameCreated(
+      env, render_frame_host->GetProcess()->GetDeprecatedID(),
       render_frame_host->GetRoutingID());
 }
 
 void WebContentsObserverProxy::RenderFrameDeleted(
     RenderFrameHost* render_frame_host) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_renderFrameDeleted(
-      env, GetJavaObjectChecked(env),
-      render_frame_host->GetProcess()->GetDeprecatedID(),
+  GetJavaObjectChecked(env)->renderFrameDeleted(
+      env, render_frame_host->GetProcess()->GetDeprecatedID(),
       render_frame_host->GetRoutingID());
 }
 
 void WebContentsObserverProxy::PrimaryPageChanged(content::Page& page) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_primaryPageChanged(
-      env, GetJavaObjectChecked(env), page.GetJavaPage());
+  GetJavaObjectChecked(env)->primaryPageChanged(env, page.GetJavaPage());
 }
 
 void WebContentsObserverProxy::PrimaryMainFrameRenderProcessGone(
     base::TerminationStatus termination_status) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_primaryMainFrameRenderProcessGone(
-      env, GetJavaObjectChecked(env), termination_status);
+  GetJavaObjectChecked(env)->primaryMainFrameRenderProcessGone(
+      env, termination_status);
 }
 
 void WebContentsObserverProxy::DidStartLoading() {
   TRACE_EVENT("browser", "WebContentsObserverProxy::DidStartLoading");
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_didStartLoading(
-      env, GetJavaObjectChecked(env),
+  GetJavaObjectChecked(env)->didStartLoading(
+      env,
       url::GURLAndroid::FromNativeGURL(env, web_contents()->GetVisibleURL()));
 }
 
@@ -101,37 +97,34 @@ void WebContentsObserverProxy::DidStopLoading() {
   JNIEnv* env = AttachCurrentThread();
   GURL url = web_contents()->GetLastCommittedURL();
   bool assume_valid = SetToBaseURLForDataURLIfNeeded(&url);
-  Java_WebContentsObserverProxy_didStopLoading(
-      env, GetJavaObjectChecked(env),
-      url::GURLAndroid::FromNativeGURL(env, url), assume_valid);
+  GetJavaObjectChecked(env)->didStopLoading(
+      env, url::GURLAndroid::FromNativeGURL(env, url), assume_valid);
 }
 
 void WebContentsObserverProxy::LoadProgressChanged(double progress) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_loadProgressChanged(
-      env, GetJavaObjectChecked(env), static_cast<float>(progress));
+  GetJavaObjectChecked(env)->loadProgressChanged(env,
+                                                 static_cast<float>(progress));
 }
 
 void WebContentsObserverProxy::DidFailLoad(RenderFrameHost* render_frame_host,
                                            const GURL& validated_url,
                                            int error_code) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_didFailLoad(
-      env, GetJavaObjectChecked(env), render_frame_host->IsInPrimaryMainFrame(),
-      error_code, url::GURLAndroid::FromNativeGURL(env, validated_url),
+  GetJavaObjectChecked(env)->didFailLoad(
+      env, render_frame_host->IsInPrimaryMainFrame(), error_code,
+      url::GURLAndroid::FromNativeGURL(env, validated_url),
       static_cast<int32_t>(render_frame_host->GetLifecycleState()));
 }
 
 void WebContentsObserverProxy::DidChangeVisibleSecurityState() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_didChangeVisibleSecurityState(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->didChangeVisibleSecurityState(env);
 }
 
 void WebContentsObserverProxy::PrimaryMainDocumentElementAvailable() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_primaryMainDocumentElementAvailable(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->primaryMainDocumentElementAvailable(env);
 }
 
 void WebContentsObserverProxy::DidStartNavigation(
@@ -139,18 +132,16 @@ void WebContentsObserverProxy::DidStartNavigation(
   TRACE_EVENT("browser", "WebContentsObserverProxy::DidStartNavigation");
   if (navigation_handle->IsInPrimaryMainFrame()) {
     JNIEnv* env = AttachCurrentThread();
-    Java_WebContentsObserverProxy_didStartNavigationInPrimaryMainFrame(
-        env, GetJavaObjectChecked(env),
-        navigation_handle->GetJavaNavigationHandle());
+    GetJavaObjectChecked(env)->didStartNavigationInPrimaryMainFrame(
+        env, navigation_handle->GetJavaNavigationHandle());
   }
 }
 
 void WebContentsObserverProxy::DidRedirectNavigation(
     NavigationHandle* navigation_handle) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_didRedirectNavigation(
-      env, GetJavaObjectChecked(env),
-      navigation_handle->GetJavaNavigationHandle());
+  GetJavaObjectChecked(env)->didRedirectNavigation(
+      env, navigation_handle->GetJavaNavigationHandle());
 }
 
 void WebContentsObserverProxy::DidFinishNavigation(
@@ -162,9 +153,8 @@ void WebContentsObserverProxy::DidFinishNavigation(
     base::trace_event::EmitNamedTrigger("did-finish-navigation-in-pmf");
     JNIEnv* env = AttachCurrentThread();
     base::TimeTicks start_time = base::TimeTicks::Now();
-    Java_WebContentsObserverProxy_didFinishNavigationInPrimaryMainFrame(
-        env, GetJavaObjectChecked(env),
-        navigation_handle->GetJavaNavigationHandle());
+    GetJavaObjectChecked(env)->didFinishNavigationInPrimaryMainFrame(
+        env, navigation_handle->GetJavaNavigationHandle());
     base::UmaHistogramTimes(
         "Android.Navigation.JavaObserverDuration.DidFinishNavigation",
         base::TimeTicks::Now() - start_time);
@@ -179,9 +169,8 @@ void WebContentsObserverProxy::DidFinishLoad(RenderFrameHost* render_frame_host,
   bool assume_valid = SetToBaseURLForDataURLIfNeeded(&url);
 
   if (render_frame_host->IsInPrimaryMainFrame()) {
-    Java_WebContentsObserverProxy_didFinishLoadInPrimaryMainFrame(
-        env, GetJavaObjectChecked(env),
-        render_frame_host->GetPage().GetJavaPage(),
+    GetJavaObjectChecked(env)->didFinishLoadInPrimaryMainFrame(
+        env, render_frame_host->GetPage().GetJavaPage(),
         render_frame_host->GetProcess()->GetDeprecatedID(),
         render_frame_host->GetRoutingID(),
         url::GURLAndroid::FromNativeGURL(env, url), assume_valid,
@@ -193,9 +182,8 @@ void WebContentsObserverProxy::DOMContentLoaded(
     RenderFrameHost* render_frame_host) {
   if (render_frame_host->IsInPrimaryMainFrame()) {
     JNIEnv* env = AttachCurrentThread();
-    Java_WebContentsObserverProxy_documentLoadedInPrimaryMainFrame(
-        env, GetJavaObjectChecked(env),
-        render_frame_host->GetPage().GetJavaPage(),
+    GetJavaObjectChecked(env)->documentLoadedInPrimaryMainFrame(
+        env, render_frame_host->GetPage().GetJavaPage(),
         render_frame_host->GetProcess()->GetDeprecatedID(),
         render_frame_host->GetRoutingID(),
         static_cast<int32_t>(render_frame_host->GetLifecycleState()));
@@ -205,55 +193,48 @@ void WebContentsObserverProxy::DOMContentLoaded(
 void WebContentsObserverProxy::NavigationEntryCommitted(
     const LoadCommittedDetails& load_details) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_navigationEntryCommitted(
-      env, GetJavaObjectChecked(env),
-      Java_LoadCommittedDetails_Constructor(
-          env, load_details.previous_entry_index,
-          url::GURLAndroid::FromNativeGURL(
-              env, load_details.previous_main_frame_url),
-          load_details.did_replace_entry, load_details.is_same_document,
-          load_details.is_main_frame, load_details.http_status_code));
+  GetJavaObjectChecked(env)->navigationEntryCommitted(
+      env, LoadCommittedDetailsJni::New(
+               env, load_details.previous_entry_index,
+               url::GURLAndroid::FromNativeGURL(
+                   env, load_details.previous_main_frame_url),
+               load_details.did_replace_entry, load_details.is_same_document,
+               load_details.is_main_frame, load_details.http_status_code));
 }
 
 void WebContentsObserverProxy::NavigationEntriesDeleted() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_navigationEntriesDeleted(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->navigationEntriesDeleted(env);
 }
 
 void WebContentsObserverProxy::NavigationEntryChanged(
     const EntryChangedDetails& change_details) {
   JNIEnv* env = AttachCurrentThread();
   // TODO(jinsukkim): Convert |change_details| to Java object when needed.
-  Java_WebContentsObserverProxy_navigationEntriesChanged(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->navigationEntriesChanged(env);
 }
 
 void WebContentsObserverProxy::FrameReceivedUserActivation(RenderFrameHost*) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_frameReceivedUserActivation(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->frameReceivedUserActivation(env);
 }
 
 void WebContentsObserverProxy::DidChangeThemeColor() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_didChangeThemeColor(env,
-                                                    GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->didChangeThemeColor(env);
 }
 
 void WebContentsObserverProxy::OnBackgroundColorChanged() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_onBackgroundColorChanged(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->onBackgroundColorChanged(env);
 }
 
 void WebContentsObserverProxy::MediaStartedPlaying(
     const MediaPlayerInfo& video_type,
     const MediaPlayerId& id) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_mediaStartedPlaying(
-      env, GetJavaObjectChecked(env), id.player_id, video_type.has_audio,
-      video_type.has_video);
+  GetJavaObjectChecked(env)->mediaStartedPlaying(
+      env, id.player_id, video_type.has_audio, video_type.has_video);
 }
 
 void WebContentsObserverProxy::MediaStoppedPlaying(
@@ -261,44 +242,41 @@ void WebContentsObserverProxy::MediaStoppedPlaying(
     const MediaPlayerId& id,
     WebContentsObserver::MediaStoppedReason reason) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_mediaStoppedPlaying(
-      env, GetJavaObjectChecked(env), id.player_id);
+  GetJavaObjectChecked(env)->mediaStoppedPlaying(env, id.player_id);
 }
 
 void WebContentsObserverProxy::MediaEffectivelyFullscreenChanged(
     bool is_fullscreen) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_hasEffectivelyFullscreenVideoChange(
-      env, GetJavaObjectChecked(env), is_fullscreen);
+  GetJavaObjectChecked(env)->hasEffectivelyFullscreenVideoChange(env,
+                                                                 is_fullscreen);
 }
 
 void WebContentsObserverProxy::DidToggleFullscreenModeForTab(
     bool entered_fullscreen,
     bool will_cause_resize) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_didToggleFullscreenModeForTab(
-      env, GetJavaObjectChecked(env), entered_fullscreen, will_cause_resize);
+  GetJavaObjectChecked(env)->didToggleFullscreenModeForTab(
+      env, entered_fullscreen, will_cause_resize);
 }
 
 void WebContentsObserverProxy::DidFirstVisuallyNonEmptyPaint() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_didFirstVisuallyNonEmptyPaint(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->didFirstVisuallyNonEmptyPaint(env);
 }
 
 void WebContentsObserverProxy::OnVisibilityChanged(
     content::Visibility visibility) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_onVisibilityChanged(
-      env, GetJavaObjectChecked(env), static_cast<int32_t>(visibility));
+  GetJavaObjectChecked(env)->onVisibilityChanged(
+      env, static_cast<int32_t>(visibility));
 }
 
 void WebContentsObserverProxy::TitleWasSet(NavigationEntry* entry) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<jstring> jstring_title = ConvertUTF8ToJavaString(
       env, base::UTF16ToUTF8(web_contents()->GetTitle()));
-  Java_WebContentsObserverProxy_titleWasSet(env, GetJavaObjectChecked(env),
-                                            jstring_title);
+  GetJavaObjectChecked(env)->titleWasSet(env, jstring_title);
 }
 
 bool WebContentsObserverProxy::SetToBaseURLForDataURLIfNeeded(GURL* url) {
@@ -317,54 +295,53 @@ bool WebContentsObserverProxy::SetToBaseURLForDataURLIfNeeded(GURL* url) {
 void WebContentsObserverProxy::ViewportFitChanged(
     blink::mojom::ViewportFit value) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_viewportFitChanged(
-      env, GetJavaObjectChecked(env), static_cast<int32_t>(value));
+  GetJavaObjectChecked(env)->viewportFitChanged(env,
+                                                static_cast<int32_t>(value));
 }
 
 void WebContentsObserverProxy::SafeAreaConstraintChanged(bool has_constraint) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_safeAreaConstraintChanged(
-      env, GetJavaObjectChecked(env), has_constraint);
+  GetJavaObjectChecked(env)->safeAreaConstraintChanged(env, has_constraint);
 }
 
 void WebContentsObserverProxy::VirtualKeyboardModeChanged(
     ui::mojom::VirtualKeyboardMode mode) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_virtualKeyboardModeChanged(
-      env, GetJavaObjectChecked(env), static_cast<int32_t>(mode));
+  GetJavaObjectChecked(env)->virtualKeyboardModeChanged(
+      env, static_cast<int32_t>(mode));
 }
 
 void WebContentsObserverProxy::OnWebContentsFocused(RenderWidgetHost*) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_onWebContentsFocused(env,
-                                                     GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->onWebContentsFocused(env);
 }
 
 void WebContentsObserverProxy::OnWebContentsLostFocus(RenderWidgetHost*) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_onWebContentsLostFocus(
-      env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->onWebContentsLostFocus(env);
 }
 
 void WebContentsObserverProxy::MediaSessionCreated(MediaSession* session) {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_mediaSessionCreated(
-      env, GetJavaObjectChecked(env),
-      static_cast<MediaSessionImpl*>(session)
-          ->GetMediaSessionAndroid()
-          ->GetJavaObject());
+  // JNI mirror types have a flat hierarchy, and MediaSessionImpl extends
+  // MediaSession.
+  GetJavaObjectChecked(env)->mediaSessionCreated(
+      env, static_cast<MediaSessionImpl*>(session)
+               ->GetMediaSessionAndroid()
+               ->GetJavaObject()
+               .As<JMediaSession>());
 }
 
 void WebContentsObserverProxy::WasDiscarded() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsObserverProxy_wasDiscarded(env, GetJavaObjectChecked(env));
+  GetJavaObjectChecked(env)->wasDiscarded(env);
 }
 
 ScopedJavaLocalRef<JWebContentsObserverProxy>
 WebContentsObserverProxy::GetJavaObjectChecked(JNIEnv* env) const {
   CHECK(web_contents());
   auto obj =
-      Java_WebContentsObserverProxy_getFromWebContents(env, web_contents());
+      WebContentsObserverProxyJni::getFromWebContents(env, web_contents());
   CHECK(!obj.is_null(), base::NotFatalUntil::M159);
   return obj;
 }

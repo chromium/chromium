@@ -34,13 +34,11 @@ class TextSuggestionHostAndroid
                                  jni_zero::JavaRef<jstring> replacement);
   // Called from the Java text suggestion menu to have Blink apply a text
   // suggestion.
-  void ApplyTextSuggestion(JNIEnv*,
-                           int marker_tag,
-                           int suggestion_index);
+  void ApplyTextSuggestion(int marker_tag, int suggestion_index);
   // Called from the Java text suggestion menu to have Blink delete the
   // currently highlighted region of text that the open suggestion menu pertains
   // to.
-  void DeleteActiveSuggestionRange(JNIEnv*);
+  void DeleteActiveSuggestionRange();
   // Called from the Java text suggestion menu to tell Blink that a word is
   // being added to the dictionary (so Blink can clear the spell check markers
   // for that word).
@@ -48,7 +46,7 @@ class TextSuggestionHostAndroid
   // Called from the Java text suggestion menu to tell Blink that the user
   // closed the menu without performing one of the available actions, so Blink
   // can re-show the insertion caret and remove the suggestion range highlight.
-  void OnSuggestionMenuClosed(JNIEnv*);
+  void OnSuggestionMenuClosed();
   // Called from Blink to tell the Java TextSuggestionHost to open the spell
   // check suggestion menu.
   void ShowSpellCheckSuggestionMenu(

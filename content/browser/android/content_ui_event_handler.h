@@ -46,11 +46,8 @@ class ContentUiEventHandler {
                       int64_t time_ns,
                       int32_t android_action_button,
                       int32_t android_tool_type);
-  void SendScrollEvent(JNIEnv* env,
-                       int64_t time_ms,
-                       float delta_x,
-                       float delta_y);
-  void CancelFling(JNIEnv* env, int64_t time_ms);
+  void SendScrollEvent(int64_t time_ms, float delta_x, float delta_y);
+  void CancelFling(int64_t time_ms);
 
  private:
   RenderWidgetHostViewAndroid* GetRenderWidgetHostView();

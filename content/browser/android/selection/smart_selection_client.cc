@@ -93,7 +93,7 @@ void SmartSelectionClient::WebContentsDestroyed() {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JSmartSelectionClient> j_obj = GetJavaObject(env);
   if (!j_obj.is_null()) {
-    Java_SmartSelectionClient_onNativeSideDestroyed(env, j_obj);
+    j_obj->onNativeSideDestroyed(env);
   }
 }
 
@@ -124,8 +124,7 @@ void SmartSelectionClient::OnSurroundingTextReceived(int callback_data,
   ScopedJavaLocalRef<JSmartSelectionClient> obj = GetJavaObject(env);
   if (!obj.is_null()) {
     ScopedJavaLocalRef<jstring> j_text = ConvertUTF16ToJavaString(env, text);
-    Java_SmartSelectionClient_onSurroundingTextReceived(env, obj, callback_data,
-                                                        j_text, start, end);
+    obj->onSurroundingTextReceived(env, callback_data, j_text, start, end);
   }
 }
 
@@ -134,7 +133,7 @@ ScopedJavaLocalRef<JSmartSelectionClient> SmartSelectionClient::GetJavaObject(
   if (!web_contents()) {
     return nullptr;
   }
-  return Java_SmartSelectionClient_getFromWebContents(env, web_contents());
+  return SmartSelectionClientJni::getFromWebContents(env, web_contents());
 }
 
 }  // namespace content

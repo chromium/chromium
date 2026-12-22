@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_ANDROID_IME_ADAPTER_ANDROID_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <vector>
 
@@ -51,7 +52,6 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   ~ImeAdapterAndroid() override;
 
   // Called from java -> native
-  void Initialize(JNIEnv* env);
   bool SendKeyEvent(JNIEnv* env,
                     jni_zero::JavaRef<JKeyEvent> original_key_event,
                     int type,
@@ -79,13 +79,13 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
                    jni_zero::JavaRef<JCharSequence> text,
                    jni_zero::JavaRef<jstring> text_str,
                    int relative_cursor_pos);
-  void FinishComposingText(JNIEnv* env);
-  void SetEditableSelectionOffsets(JNIEnv*, int start, int end);
-  void SetComposingRegion(JNIEnv*, int start, int end);
-  void DeleteSurroundingText(JNIEnv*, int before, int after);
-  void DeleteSurroundingTextInCodePoints(JNIEnv*, int before, int after);
-  void RequestCursorUpdate(JNIEnv*, bool immediateRequest, bool monitorRequest);
-  bool RequestTextInputStateUpdate(JNIEnv*);
+  void FinishComposingText();
+  void SetEditableSelectionOffsets(int start, int end);
+  void SetComposingRegion(int start, int end);
+  void DeleteSurroundingText(int before, int after);
+  void DeleteSurroundingTextInCodePoints(int before, int after);
+  void RequestCursorUpdate(bool immediateRequest, bool monitorRequest);
+  bool RequestTextInputStateUpdate();
   void HandleStylusWritingGestureAction(JNIEnv*,
                                         const int32_t,
                                         jni_zero::JavaRef<JByteBuffer>);
@@ -121,7 +121,7 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   bool InsertMediaFromBytes(JNIEnv* env,
                             int render_process_id,
                             int render_frame_id,
-                            jni_zero::JavaRef<jbyteArray> bytes,
+                            jni_zero::JavaRef<JArray<int8_t>> bytes,
                             jni_zero::JavaRef<jstring> extension);
 
   jni_zero::ScopedJavaLocalRef<JImeAdapterImpl> java_ime_adapter_for_testing(
@@ -130,15 +130,15 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   void UpdateState(const ui::mojom::TextInputState& state);
   void UpdateOnTouchDown();
 
-  void AdvanceFocusForIME(JNIEnv*, int32_t);
+  void AdvanceFocusForIME(int32_t);
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetSupportedMimeTypes(JNIEnv*);
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> GetSupportedMimeTypes(JNIEnv*);
 
-  void PerformSpellCheck(JNIEnv* env);
+  void PerformSpellCheck();
 
-  void AppendAutocorrectUnderlineSpan(JNIEnv* env, int32_t start, int32_t end);
+  void AppendAutocorrectUnderlineSpan(int32_t start, int32_t end);
 
-  void ClearAllAutocorrectUnderlineSpans(JNIEnv* env);
+  void ClearAllAutocorrectUnderlineSpans();
 
  private:
   jni_zero::ScopedJavaLocalRef<JImeAdapterImpl> GetJavaObject(JNIEnv* env);

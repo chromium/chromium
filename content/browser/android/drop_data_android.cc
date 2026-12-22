@@ -4,6 +4,8 @@
 
 #include "content/browser/android/drop_data_android.h"
 
+#include <stdint.h>
+
 #include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "base/files/file_path.h"
@@ -53,7 +55,7 @@ ScopedJavaLocalRef<JDropDataAndroid> ToJavaDropData(const DropData& drop_data) {
   // web contents. If the image contains a link, the link URL, represented by
   // |jgurl|, will be ignored.
   // drop_data.file_contents_source_url represents the image source URL.
-  ScopedJavaLocalRef<jbyteArray> jimage_bytes;
+  ScopedJavaLocalRef<JArray<int8_t>> jimage_bytes;
   ScopedJavaLocalRef<jstring> jimage_extension;
   ScopedJavaLocalRef<jstring> jimage_filename;
   if (!drop_data.file_contents.empty()) {
@@ -101,9 +103,9 @@ ScopedJavaLocalRef<JDropDataAndroid> ToJavaDropData(const DropData& drop_data) {
     jdrag_id = ConvertUTF8ToJavaString(env, drop_data.drag_id->ToString());
   }
 
-  return ui::Java_DropDataAndroid_create(
-      env, jtext, jgurl, jimage_bytes, jimage_extension, jimage_filename,
-      jcustom_data, jeffect_allowed, jdrag_id);
+  return DropDataAndroidJni::create(env, jtext, jgurl, jimage_bytes,
+                                    jimage_extension, jimage_filename,
+                                    jcustom_data, jeffect_allowed, jdrag_id);
 }  // ToJavaDropData
 
 std::optional<base::Value> ParseCustomDataFromEvent(
@@ -177,7 +179,7 @@ void PopulateDropDataFromEvent(
     // rather than as a file. Mirror WebContentsViewAura::PrepareDropData():
     // only add file contents when there are no filenames, and describe the
     // image by its filename extension and a file URL of its filename.
-    ScopedJavaLocalRef<jbyteArray> image_bytes = event.GetJavaImageBytes();
+    ScopedJavaLocalRef<JArray<int8_t>> image_bytes = event.GetJavaImageBytes();
     if (drop_data->filenames.empty() && !image_bytes.is_null()) {
       base::android::JavaByteArrayToByteVector(env, image_bytes,
                                                &drop_data->file_contents);

@@ -10,7 +10,6 @@
 #include "base/check.h"
 #include "content/browser/android/java/jni_reflect.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "third_party/jni_zero/system_jni/Object_jni.h"
 #include "url/origin.h"
 
 using jni_zero::AttachCurrentThread;
@@ -169,7 +168,9 @@ const jni_zero::JavaRef<jclass>& GinJavaBoundObject::GetSafeAnnotationClass() {
 ScopedJavaLocalRef<jclass> GinJavaBoundObject::GetLocalClassRef(JNIEnv* env) {
   ScopedJavaLocalRef<jobject> obj = GetLocalRef(env);
   if (obj.obj()) {
-    return JNI_Object::Java_Object_getClass(env, obj);
+    // JavaRefBase<jobject> does not provide operator->(), so call JNI's
+    // GetObjectClass() directly instead of Object.getClass().
+    return jni_zero::AdoptRef(env, env->GetObjectClass(obj.obj()));
   } else {
     return ScopedJavaLocalRef<jclass>();
   }
@@ -187,8 +188,9 @@ void GinJavaBoundObject::EnsureMethodsAreSetUp() {
     return;
   }
 
-  ScopedJavaLocalRef<jobjectArray> class_methods = GetClassMethods(env, clazz);
-  jni_zero::JArrayView<jobject> methods = class_methods.CreateView(env);
+  ScopedJavaLocalRef<JArray<JMethod>> class_methods =
+      GetClassMethods(env, clazz);
+  jni_zero::JArrayView<JMethod> methods = class_methods.CreateView(env);
   // Java objects always have public methods.
   CHECK_GT(methods.length(), 0, base::NotFatalUntil::M159);
 

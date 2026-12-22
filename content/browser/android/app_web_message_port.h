@@ -10,6 +10,7 @@
 #include "content/common/content_export.h"
 #include "content/public/android/content_jni_headers/AppWebMessagePort_shared_jni.h"
 #include "content/public/android/content_public_browser_jni/MessagePayload_shared_jni.h"
+#include "content/public/android/content_public_browser_jni/MessagePort_shared_jni.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "third_party/blink/public/common/messaging/message_port_descriptor.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -50,17 +51,16 @@ class CONTENT_EXPORT AppWebMessagePort : public mojo::MessageReceiver {
   // instances(Java and Native) will be destroyed.
   static std::vector<blink::MessagePortDescriptor> Release(
       JNIEnv* env,
-      jni_zero::JavaRef<jobjectArray>
-          jports /* org.chromium.content.browser.AppWebMessagePort */);
+      jni_zero::JavaRef<JArray<JMessagePort>> jports);
 
   // When clean up native, we notify Java instance to release native handle.
   ~AppWebMessagePort() override;
 
   void PostMessage(JNIEnv* env,
                    jni_zero::JavaRef<JMessagePayload> j_message_payload,
-                   jni_zero::JavaRef<jobjectArray> j_ports);
+                   jni_zero::JavaRef<JArray<JMessagePort>> j_ports);
   void SetShouldReceiveMessages(JNIEnv* env, bool should_receive_message);
-  void CloseAndDestroy(JNIEnv* env);
+  void CloseAndDestroy();
 
  private:
   explicit AppWebMessagePort(blink::MessagePortDescriptor&& descriptor);

@@ -27,7 +27,7 @@ class JavascriptInjector : public WebContentsUserData<JavascriptInjector> {
 
   ~JavascriptInjector() override;
 
-  void SetAllowInspection(JNIEnv* env, bool allow);
+  void SetAllowInspection(bool allow);
 
   // See GinJavaBridgeDispatcherHost::AddNamedObject more information.
   void AddInterface(JNIEnv* env,

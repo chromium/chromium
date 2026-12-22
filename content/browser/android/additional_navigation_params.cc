@@ -42,12 +42,14 @@ CreateJavaAdditionalNavigationParams(
     wrapper = jni_zero::MakeUnique<InitiatorNavigationStateWrapper>(
         std::move(initiator_navigation_state));
   }
-  return Java_AdditionalNavigationParamsImpl_Constructor(
-      env,
-      initiator_frame_token ? std::optional<base::UnguessableToken>(
-                                  initiator_frame_token->value())
-                            : std::nullopt,
-      initiator_process_id, std::move(wrapper));
+  // JNI mirror types have a flat hierarchy, so upcast to the interface type.
+  return AdditionalNavigationParamsImplJni::New(
+             env,
+             initiator_frame_token ? std::optional<base::UnguessableToken>(
+                                         initiator_frame_token->value())
+                                   : std::nullopt,
+             initiator_process_id, std::move(wrapper))
+      .As<JAdditionalNavigationParams>();
 }
 
 std::optional<blink::LocalFrameToken>
@@ -57,8 +59,10 @@ GetInitiatorFrameTokenFromJavaAdditionalNavigationParams(
   if (!j_object) {
     return std::nullopt;
   }
+  // AdditionalNavigationParamsImpl is the only implementation.
   std::optional<base::UnguessableToken> optional_token =
-      Java_AdditionalNavigationParamsImpl_getInitiatorFrameToken(env, j_object);
+      j_object.As<JAdditionalNavigationParamsImpl>()->getInitiatorFrameToken(
+          env);
   if (optional_token) {
     return blink::LocalFrameToken(optional_token.value());
   }
@@ -71,8 +75,8 @@ content::ChildProcessId GetInitiatorProcessIdFromJavaAdditionalNavigationParams(
   if (!j_object) {
     return content::ChildProcessId();
   }
-  return Java_AdditionalNavigationParamsImpl_getInitiatorProcessId(env,
-                                                                   j_object);
+  return j_object.As<JAdditionalNavigationParamsImpl>()->getInitiatorProcessId(
+      env);
 }
 
 scoped_refptr<InitiatorNavigationState>
@@ -82,11 +86,12 @@ TakeNativeStateFromJavaAdditionalNavigationParams(
   if (!j_object) {
     return nullptr;
   }
-  InitiatorNavigationStateWrapper* wrapper =
-      Java_AdditionalNavigationParamsImpl_getNativeWrapper(env, j_object);
+  jni_zero::JavaRef<JAdditionalNavigationParamsImpl> impl =
+      j_object.As<JAdditionalNavigationParamsImpl>();
+  InitiatorNavigationStateWrapper* wrapper = impl->getNativeWrapper(env);
   scoped_refptr<InitiatorNavigationState> state =
       wrapper ? std::move(wrapper->state) : nullptr;
-  Java_AdditionalNavigationParamsImpl_destroy(env, j_object);
+  impl->destroy(env);
   return state;
 }
 
@@ -96,7 +101,7 @@ void DestroyJavaAdditionalNavigationParams(
   if (!j_object) {
     return;
   }
-  Java_AdditionalNavigationParamsImpl_destroy(env, j_object);
+  j_object.As<JAdditionalNavigationParamsImpl>()->destroy(env);
 }
 
 }  // namespace content

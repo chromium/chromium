@@ -38,8 +38,8 @@ class MagnifierSurfaceControl : public cc::slim::LayerTreeClient {
                           int bottom_shadow_width_reduction);
   ~MagnifierSurfaceControl() override;
 
-  void SetReadbackOrigin(JNIEnv* env, float x, float y);
-  void ChildLocalSurfaceIdChanged(JNIEnv* env);
+  void SetReadbackOrigin(float x, float y);
+  void ChildLocalSurfaceIdChanged();
 
   // cc::slim::LayerTreeClient implementation:
   void BeginFrame(const viz::BeginFrameArgs& args) override {}

@@ -65,7 +65,7 @@ jni_zero::ScopedJavaLocalRef<JAppWebMessagePort> AppWebMessagePort::Create(
       base::WrapUnique(new AppWebMessagePort(std::move(descriptor)));
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* app_web_messge_port_ptr = app_web_message_port.get();
-  auto j_obj = Java_AppWebMessagePort_Constructor(
+  auto j_obj = AppWebMessagePortJni::New(
       env, reinterpret_cast<intptr_t>(app_web_message_port.release()));
   app_web_messge_port_ptr->j_obj_ =
       jni_zero::ScopedJavaGlobalWeakRef(env, j_obj);
@@ -75,12 +75,13 @@ jni_zero::ScopedJavaLocalRef<JAppWebMessagePort> AppWebMessagePort::Create(
 // static
 std::vector<blink::MessagePortDescriptor> AppWebMessagePort::Release(
     JNIEnv* env,
-    jni_zero::JavaRef<jobjectArray> jports) {
+    jni_zero::JavaRef<JArray<JMessagePort>> jports) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   std::vector<blink::MessagePortDescriptor> ports;
   if (!jports.is_null()) {
     for (auto jport : jports.CreateView(env)) {
-      int64_t port_ptr = Java_AppWebMessagePort_getNativeObj(env, jport);
+      // AppWebMessagePort is the concrete MessagePort implementation.
+      int64_t port_ptr = jport.As<JAppWebMessagePort>()->getNativeObj(env);
       // Ports are heap allocated native objects. Since we are taking ownership
       // of the object from the Java code we are responsible for cleaning it up.
       std::unique_ptr<AppWebMessagePort> port =
@@ -108,14 +109,14 @@ AppWebMessagePort::~AppWebMessagePort() {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
   GiveDisentangledHandleIfNeeded();
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AppWebMessagePort_nativeDestroyed(env, GetJavaObj(env));
+  GetJavaObj(env)->nativeDestroyed(env);
 }
 
 // JNI
 void AppWebMessagePort::PostMessage(
     JNIEnv* env,
     jni_zero::JavaRef<JMessagePayload> j_message_payload,
-    jni_zero::JavaRef<jobjectArray> j_ports) {
+    jni_zero::JavaRef<JArray<JMessagePort>> j_ports) {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
   CHECK(descriptor_.IsValid(), base::NotFatalUntil::M159);
   CHECK(connector_, base::NotFatalUntil::M159);
@@ -161,7 +162,7 @@ void AppWebMessagePort::SetShouldReceiveMessages(JNIEnv* env,
   }
 }
 
-void AppWebMessagePort::CloseAndDestroy(JNIEnv* env) {
+void AppWebMessagePort::CloseAndDestroy() {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
   CHECK(connector_, base::NotFatalUntil::M159);
   delete this;
@@ -194,14 +195,14 @@ bool AppWebMessagePort::Accept(mojo::Message* message) {
       ConvertWebMessagePayloadToJava(payload);
   CHECK(j_message, base::NotFatalUntil::M159);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AppWebMessagePort_onMessage(env, GetJavaObj(env), j_message, j_ports);
+  GetJavaObj(env)->onMessage(env, j_message, j_ports);
   return true;
 }
 
 blink::MessagePortDescriptor AppWebMessagePort::PassPort() {
   CHECK(runner_->BelongsToCurrentThread(), base::NotFatalUntil::M159);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AppWebMessagePort_setTransferred(env, GetJavaObj(env));
+  GetJavaObj(env)->setTransferred(env);
   GiveDisentangledHandleIfNeeded();
   return std::move(descriptor_);
 }
@@ -226,14 +227,17 @@ void AppWebMessagePort::GiveDisentangledHandleIfNeeded() {
   connector_.reset();
 }
 
-static jni_zero::ScopedJavaLocalRef<jobjectArray>
-JNI_AppWebMessagePort_CreatePair(JNIEnv* env) {
+static jni_zero::ScopedJavaLocalRef<JArray<JAppWebMessagePort>>
+JNI_AppWebMessagePort_CreatePair() {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M159);
   blink::MessagePortDescriptorPair port_pair;
   std::vector<blink::MessagePortDescriptor> descriptors;
   descriptors.emplace_back(port_pair.TakePort0());
   descriptors.emplace_back(port_pair.TakePort1());
-  return CreateJavaMessagePort(std::move(descriptors));
+  // CreateJavaMessagePort() allocates the array with runtime element class
+  // AppWebMessagePort.
+  return CreateJavaMessagePort(std::move(descriptors))
+      .As<JArray<JAppWebMessagePort>>();
 }
 
 }  // namespace content::android

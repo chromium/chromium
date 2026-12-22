@@ -31,13 +31,13 @@ class JavaInterfaceProviderHolder {
     mojo::PendingRemote<service_manager::mojom::InterfaceProvider> provider;
     JNIEnv* env = jni_zero::AttachCurrentThread();
     if (thread == BrowserThread::IO) {
-      Java_InterfaceRegistrarImpl_createInterfaceRegistryOnIOThread(
+      InterfaceRegistrarImplJni::createInterfaceRegistryOnIOThread(
           env, provider.InitWithNewPipeAndPassReceiver()
                    .PassPipe()
                    .release()
                    .value());
     } else {
-      Java_InterfaceRegistrarImpl_createInterfaceRegistry(
+      InterfaceRegistrarImplJni::createInterfaceRegistry(
           env, provider.InitWithNewPipeAndPassReceiver()
                    .PassPipe()
                    .release()
@@ -76,7 +76,7 @@ void BindInterfaceRegistryForWebContents(
     mojo::PendingReceiver<service_manager::mojom::InterfaceProvider> receiver,
     WebContents* web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_InterfaceRegistrarImpl_createInterfaceRegistryForWebContents(
+  InterfaceRegistrarImplJni::createInterfaceRegistryForWebContents(
       env, receiver.PassPipe().release().value(),
       web_contents->GetJavaWebContents());
 }
@@ -85,7 +85,7 @@ void BindInterfaceRegistryForRenderFrameHost(
     mojo::PendingReceiver<service_manager::mojom::InterfaceProvider> receiver,
     RenderFrameHostImpl* render_frame_host) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_InterfaceRegistrarImpl_createInterfaceRegistryForRenderFrameHost(
+  InterfaceRegistrarImplJni::createInterfaceRegistryForRenderFrameHost(
       env, receiver.PassPipe().release().value(),
       render_frame_host->GetJavaRenderFrameHost());
 }

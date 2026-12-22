@@ -45,8 +45,8 @@ SelectPopup::SelectPopup(WebContentsImpl* web_contents)
     : web_contents_(web_contents) {
   JNIEnv* env = AttachCurrentThread();
   java_obj_ = jni_zero::ScopedJavaGlobalWeakRef(
-      env, Java_SelectPopup_create(env, web_contents_->GetJavaWebContents(),
-                                   reinterpret_cast<intptr_t>(this)));
+      env, SelectPopupJni::create(env, web_contents_->GetJavaWebContents(),
+                                  reinterpret_cast<intptr_t>(this)));
 }
 
 SelectPopup::~SelectPopup() {
@@ -54,7 +54,7 @@ SelectPopup::~SelectPopup() {
   ScopedJavaLocalRef<JSelectPopup> j_obj = java_obj_.get(env);
   if (j_obj.is_null())
     return;
-  Java_SelectPopup_onNativeDestroyed(env, j_obj);
+  j_obj->onNativeDestroyed(env);
   popup_client_.reset();
 }
 
@@ -83,7 +83,7 @@ void SelectPopup::ShowMenu(
   // For multi-select list popups we find the list of previous selections by
   // iterating through the items. But for single selection popups we take the
   // given |selected_item| as is.
-  ScopedJavaLocalRef<jintArray> selected_array;
+  ScopedJavaLocalRef<JArray<int32_t>> selected_array;
   if (multiple) {
     auto native_selected_array =
         base::HeapArray<int32_t>::WithSize(items.size());
@@ -113,7 +113,7 @@ void SelectPopup::ShowMenu(
                                                 : POPUP_ITEM_TYPE_DISABLED));
     env->SetIntArrayRegion(enabled_array.obj(), i, 1, &enabled);
   }
-  ScopedJavaLocalRef<jobjectArray> items_array(
+  ScopedJavaLocalRef<JArray<jstring>> items_array(
       base::android::ToJavaArrayOfStrings(env, labels));
   ui::ViewAndroid* view = web_contents_->GetNativeView();
   popup_view_ = view->AcquireAnchorView();
@@ -132,24 +132,23 @@ void SelectPopup::ShowMenu(
   float dip_scale = web_contents_->GetNativeView()->GetDipScale();
   int item_height = std::round(bounds.height() * dip_scale);
   double font_size_px = item_font_size * dip_scale;
-  Java_SelectPopup_show(env, j_obj, popup_view,
-                        reinterpret_cast<int64_t>(popup_client_.get()),
-                        items_array, enabled_array, multiple, selected_array,
-                        right_aligned, item_height, font_size_px);
+  j_obj->show(env, popup_view, reinterpret_cast<int64_t>(popup_client_.get()),
+              items_array, enabled_array, multiple, selected_array,
+              right_aligned, item_height, font_size_px);
 }
 
 void SelectPopup::HideMenu() {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JSelectPopup> j_obj = java_obj_.get(env);
   if (!j_obj.is_null())
-    Java_SelectPopup_hideWithoutCancel(env, j_obj);
+    j_obj->hideWithoutCancel(env);
   popup_view_.Reset();
   popup_client_.reset();
 }
 
 void SelectPopup::SelectMenuItems(JNIEnv* env,
                                   int64_t selectPopupDelegate,
-                                  JavaRef<jintArray> indices) {
+                                  JavaRef<JArray<int32_t>> indices) {
   // Nothing to do if the popup has already been dismissed, e.g. if this is
   // called more than once.
   if (!popup_client_) {

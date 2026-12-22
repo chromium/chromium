@@ -42,7 +42,7 @@ class DialogOverlayImpl : public ui::ViewAndroidObserver,
   void CompleteInit(JNIEnv* env);
 
   // Clean up and post to delete |this| later.
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
   // Calls ReceiveCompositorOffset() (java) with the compositor screen offset
   // before returning, in physical pixels.  We send |rect| as a convenience.

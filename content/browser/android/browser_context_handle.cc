@@ -22,7 +22,7 @@ BrowserContext* BrowserContextFromJavaHandle(
     return nullptr;
 
   return reinterpret_cast<BrowserContext*>(
-      Java_BrowserContextHandleImpl_getNativeBrowserContextPointer(
+      BrowserContextHandleImplJni::getNativeBrowserContextPointer(
           AttachCurrentThread(), jhandle));
 }
 

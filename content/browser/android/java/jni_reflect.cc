@@ -20,44 +20,43 @@ using jni_zero::ScopedJavaLocalRef;
 namespace content {
 
 std::string GetClassName(JNIEnv* env, JavaRef<jclass> clazz) {
-  return ConvertJavaStringToUTF8(JNI_Class::Java_Class_getName(env, clazz));
+  return ConvertJavaStringToUTF8(clazz->getName(env));
 }
 
-ScopedJavaLocalRef<jobjectArray> GetClassMethods(JNIEnv* env,
-                                                 JavaRef<jclass> clazz) {
-  return JNI_Class::Java_Class_getMethods(env, clazz);
+ScopedJavaLocalRef<JArray<JMethod>> GetClassMethods(JNIEnv* env,
+                                                    JavaRef<jclass> clazz) {
+  return clazz->getMethods(env);
 }
 
 std::string GetMethodName(JNIEnv* env, JavaRef<JMethod> method) {
-  return ConvertJavaStringToUTF8(JNI_Method::Java_Method_getName(env, method));
+  return ConvertJavaStringToUTF8(method->getName(env));
 }
 
-ScopedJavaLocalRef<jobjectArray> GetMethodParameterTypes(
+ScopedJavaLocalRef<JArray<jclass>> GetMethodParameterTypes(
     JNIEnv* env,
     JavaRef<JMethod> method) {
-  return JNI_Method::Java_Method_getParameterTypes(env, method);
+  return method->getParameterTypes(env);
 }
 
 ScopedJavaLocalRef<jclass> GetMethodReturnType(JNIEnv* env,
                                                JavaRef<JMethod> method) {
-  return JNI_Method::Java_Method_getReturnType(env, method);
+  return method->getReturnType(env);
 }
 
 ScopedJavaLocalRef<jclass> GetMethodDeclaringClass(JNIEnv* env,
                                                    JavaRef<JMethod> method) {
-  return JNI_Method::Java_Method_getDeclaringClass(env, method);
+  return method->getDeclaringClass(env);
 }
 
 bool IsMethodStatic(JNIEnv* env, JavaRef<JMethod> method) {
-  int32_t modifiers = JNI_Method::Java_Method_getModifiers(env, method);
-  return JNI_Modifier::Java_Modifier_isStatic(env, modifiers);
+  int32_t modifiers = method->getModifiers(env);
+  return ModifierJni::isStatic(env, modifiers);
 }
 
 bool IsAnnotationPresent(JNIEnv* env,
                          JavaRef<JAccessibleObject> obj,
                          JavaRef<jclass> annotation_clazz) {
-  return JNI_AccessibleObject::Java_AccessibleObject_isAnnotationPresent(
-      env, obj, annotation_clazz);
+  return obj->isAnnotationPresent(env, annotation_clazz);
 }
 
 }  // namespace content

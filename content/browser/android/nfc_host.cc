@@ -105,7 +105,7 @@ void NFCHost::GetNFC(RenderFrameHost* render_frame_host,
 
   // The created instance's reference is kept inside a map in Java world.
   int id = g_unique_id.GetNext();
-  Java_NfcHost_create(env, web_contents()->GetJavaWebContents(), id);
+  NfcHostJni::create(env, web_contents()->GetJavaWebContents(), id);
 
   // Connect to an NFC object, associating it with |id_|.
   nfc_provider_->GetNFCForHost(id, std::move(receiver));

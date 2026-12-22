@@ -5,6 +5,7 @@
 #include "content/browser/webauth/client_data_json.h"
 
 #include <jni.h>
+#include <stdint.h>
 
 #include <cstddef>
 #include <cstring>
@@ -50,7 +51,7 @@ JNI_ClientDataJsonImpl_BuildClientDataJson(
     JNIEnv* env,
     int32_t jclient_data_request_type,
     jni_zero::JavaRef<jstring> jcaller_origin,
-    jni_zero::JavaRef<jbyteArray> jchallenge,
+    jni_zero::JavaRef<JArray<int8_t>> jchallenge,
     bool jis_cross_origin,
     jni_zero::JavaRef<JByteBuffer> joptions_byte_buffer,
     jni_zero::JavaRef<jstring> jrelying_party_id,

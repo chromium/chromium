@@ -36,7 +36,6 @@ constexpr uint8_t kLightestAlpha = 0;
 
 static jni_zero::JniUniquePtr<MagnifierSurfaceControl>
 JNI_MagnifierSurfaceControl_Create(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContentsImpl> j_web_contents,
     jni_zero::JavaRef<JSurfaceControl> j_surface_control,
     float device_scale,
@@ -156,7 +155,7 @@ MagnifierSurfaceControl::~MagnifierSurfaceControl() {
   compositor_.reset();
 }
 
-void MagnifierSurfaceControl::SetReadbackOrigin(JNIEnv* env, float x, float y) {
+void MagnifierSurfaceControl::SetReadbackOrigin(float x, float y) {
   if (readback_origin_x_ == x && readback_origin_y_ == y) {
     return;
   }
@@ -191,7 +190,7 @@ void MagnifierSurfaceControl::UpdateLayers() {
       gfx::PointF(-readback_origin_x_, -readback_origin_y_));
 }
 
-void MagnifierSurfaceControl::ChildLocalSurfaceIdChanged(JNIEnv* env) {
+void MagnifierSurfaceControl::ChildLocalSurfaceIdChanged() {
   UpdateLayers();
 }
 

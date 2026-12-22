@@ -53,14 +53,14 @@ TextSuggestionHostAndroid::~TextSuggestionHostAndroid() {
   if (!host) {
     return;
   }
-  Java_TextSuggestionHost_destroy(env, host);
+  host->destroy(env);
   WebContents* web_contents =
       WebContents::FromRenderFrameHost(&render_frame_host());
   if (web_contents) {
     ScopedJavaLocalRef<JWebContents> jweb_contents =
         web_contents->GetJavaWebContents();
     if (jweb_contents) {
-      Java_TextSuggestionPopupController_onNativeTextSuggestionHostDestroyed(
+      TextSuggestionPopupControllerJni::onNativeTextSuggestionHostDestroyed(
           env, jweb_contents, host);
     }
   }
@@ -74,7 +74,7 @@ TextSuggestionHostAndroid::EnsureJavaHost(JNIEnv* env,
   }
   ScopedJavaLocalRef<JTextSuggestionHost> host = java_host_.get(env);
   if (!host) {
-    host = Java_TextSuggestionPopupController_createTextSuggestionHost(
+    host = TextSuggestionPopupControllerJni::createTextSuggestionHost(
         env, jweb_contents, jni_zero::MakeRaw(this));
     if (host) {
       java_host_ = jni_zero::ScopedJavaGlobalWeakRef(env, host);
@@ -94,10 +94,8 @@ void TextSuggestionHostAndroid::ApplySpellCheckSuggestion(
       ConvertJavaStringToUTF8(env, replacement));
 }
 
-void TextSuggestionHostAndroid::ApplyTextSuggestion(
-    JNIEnv*,
-    int marker_tag,
-    int suggestion_index) {
+void TextSuggestionHostAndroid::ApplyTextSuggestion(int marker_tag,
+                                                    int suggestion_index) {
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
       text_suggestion_backend = GetTextSuggestionBackend();
   if (!text_suggestion_backend)
@@ -105,7 +103,7 @@ void TextSuggestionHostAndroid::ApplyTextSuggestion(
   text_suggestion_backend->ApplyTextSuggestion(marker_tag, suggestion_index);
 }
 
-void TextSuggestionHostAndroid::DeleteActiveSuggestionRange(JNIEnv*) {
+void TextSuggestionHostAndroid::DeleteActiveSuggestionRange() {
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
       text_suggestion_backend = GetTextSuggestionBackend();
   if (!text_suggestion_backend)
@@ -124,7 +122,7 @@ void TextSuggestionHostAndroid::OnNewWordAddedToDictionary(
       ConvertJavaStringToUTF8(env, word));
 }
 
-void TextSuggestionHostAndroid::OnSuggestionMenuClosed(JNIEnv*) {
+void TextSuggestionHostAndroid::OnSuggestionMenuClosed() {
   const mojo::Remote<blink::mojom::TextSuggestionBackend>&
       text_suggestion_backend = GetTextSuggestionBackend();
   if (!text_suggestion_backend)
@@ -161,7 +159,7 @@ void TextSuggestionHostAndroid::ShowSpellCheckSuggestionMenu(
   if (!host) {
     return;
   }
-  Java_TextSuggestionPopupController_showSpellCheckSuggestionMenu(
+  TextSuggestionPopupControllerJni::showSpellCheckSuggestionMenu(
       env, jweb_contents, host, caret_x, caret_y,
       ConvertUTF8ToJavaString(env, marked_text),
       ToJavaArrayOfStrings(env, suggestion_strings));
@@ -195,12 +193,12 @@ void TextSuggestionHostAndroid::ShowTextSuggestionMenu(
   // tries to send bad input.
   size_t suggestion_count =
       std::min(suggestions.size(), kMaxNumberOfSuggestions);
-  ScopedJavaLocalRef<jobjectArray> jsuggestion_infos =
-      Java_SuggestionInfo_createArray(env, suggestion_count);
+  ScopedJavaLocalRef<JArray<JSuggestionInfo>> jsuggestion_infos =
+      SuggestionInfoJni::createArray(env, suggestion_count);
 
   for (size_t i = 0; i < suggestion_count; ++i) {
     const blink::mojom::TextSuggestionPtr& suggestion_ptr = suggestions[i];
-    Java_SuggestionInfo_createSuggestionInfoAndPutInArray(
+    SuggestionInfoJni::createSuggestionInfoAndPutInArray(
         env, jsuggestion_infos, i, suggestion_ptr->marker_tag,
         suggestion_ptr->suggestion_index,
         ConvertUTF8ToJavaString(env, suggestion_ptr->prefix),
@@ -208,7 +206,7 @@ void TextSuggestionHostAndroid::ShowTextSuggestionMenu(
         ConvertUTF8ToJavaString(env, suggestion_ptr->suffix));
   }
 
-  Java_TextSuggestionPopupController_showTextSuggestionMenu(
+  TextSuggestionPopupControllerJni::showTextSuggestionMenu(
       env, jweb_contents, host, caret_x, caret_y,
       ConvertUTF8ToJavaString(env, marked_text), jsuggestion_infos);
 }
@@ -230,7 +228,7 @@ void TextSuggestionHostAndroid::HidePopups() {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  Java_TextSuggestionPopupController_hidePopups(
+  TextSuggestionPopupControllerJni::hidePopups(
       env, web_contents->GetJavaWebContents());
 }
 

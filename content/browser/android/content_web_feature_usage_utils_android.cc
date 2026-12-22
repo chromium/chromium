@@ -14,7 +14,6 @@
 namespace content {
 
 static void JNI_ContentWebFeatureUsageUtils_LogWebFeatureForCurrentPage(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents,
     int32_t web_feature) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);

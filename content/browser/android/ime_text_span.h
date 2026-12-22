@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "base/android/jni_array.h"
+#include "content/public/android/content_jni_headers/ImeTextSpan_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/base/ime/ime_text_span.h"
 #include "ui/base/ime/mojom/text_input_state.mojom.h"
@@ -18,7 +19,7 @@ namespace content {
 
 // Converts Mojo ImeTextSpanPtrs to JNI equivalent
 // org.chromium.content.browser.input.ImeTextSpan
-jni_zero::ScopedJavaLocalRef<jobjectArray> ToImeTextSpanJniArray(
+jni_zero::ScopedJavaLocalRef<JArray<JImeTextSpan>> ToImeTextSpanJniArray(
     JNIEnv* env,
     const std::vector<ui::mojom::ImeTextSpanInfoPtr>& mojo_spans);
 

@@ -43,10 +43,10 @@ JavascriptInjector::~JavascriptInjector() {
   ScopedJavaLocalRef<JJavascriptInjectorImpl> j_obj = java_ref_.get(env);
   if (j_obj.is_null())
     return;
-  Java_JavascriptInjectorImpl_onDestroy(env, j_obj);
+  j_obj->onDestroy(env);
 }
 
-void JavascriptInjector::SetAllowInspection(JNIEnv* env, bool allow) {
+void JavascriptInjector::SetAllowInspection(bool allow) {
   CHECK(java_bridge_dispatcher_host_, base::NotFatalUntil::M159);
   java_bridge_dispatcher_host_->SetAllowObjectContentsInspection(allow);
 }
@@ -107,14 +107,13 @@ static void JNI_JavascriptInjectorImpl_Init(
 }
 
 static void JNI_JavascriptInjectorImpl_SetAllowInspection(
-    JNIEnv* env,
     WebContents* web_contents,
     bool allow) {
   if (!web_contents) {
     return;
   }
   if (auto* injector = JavascriptInjector::FromWebContents(web_contents)) {
-    injector->SetAllowInspection(env, allow);
+    injector->SetAllowInspection(allow);
   }
 }
 

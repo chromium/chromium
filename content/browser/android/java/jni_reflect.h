@@ -19,7 +19,7 @@ namespace content {
 std::string GetClassName(JNIEnv* env, jni_zero::JavaRef<jclass> clazz);
 
 // Return an array of Method objects for the public methods of clazz.
-jni_zero::ScopedJavaLocalRef<jobjectArray> GetClassMethods(
+jni_zero::ScopedJavaLocalRef<JArray<JMethod>> GetClassMethods(
     JNIEnv* env,
     jni_zero::JavaRef<jclass> clazz);
 
@@ -27,7 +27,7 @@ jni_zero::ScopedJavaLocalRef<jobjectArray> GetClassMethods(
 std::string GetMethodName(JNIEnv* env, jni_zero::JavaRef<JMethod> method);
 
 // Return an array listing the method's parameter types.
-jni_zero::ScopedJavaLocalRef<jobjectArray> GetMethodParameterTypes(
+jni_zero::ScopedJavaLocalRef<JArray<jclass>> GetMethodParameterTypes(
     JNIEnv* env,
     jni_zero::JavaRef<JMethod> method);
 

@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_ANDROID_SELECT_POPUP_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include "base/memory/raw_ptr.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
@@ -46,7 +47,7 @@ class SelectPopup {
   // Notifies that items were selected in the currently showing select popup.
   void SelectMenuItems(JNIEnv* env,
                        int64_t selectPopupSourceFrame,
-                       jni_zero::JavaRef<jintArray> indices);
+                       jni_zero::JavaRef<JArray<int32_t>> indices);
 
  private:
   raw_ptr<WebContentsImpl> web_contents_;

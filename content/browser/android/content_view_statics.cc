@@ -2,8 +2,6 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
-
 #include <set>
 
 #include "base/android/jni_string.h"
@@ -90,7 +88,6 @@ base::LazyInstance<SuspendedProcessWatcher>::DestructorAtExit
 }  // namespace
 
 static void JNI_ContentViewStaticsImpl_SetWebKitSharedTimersSuspended(
-    JNIEnv* env,
     bool suspend) {
   if (suspend) {
     g_suspended_processes_watcher.Pointer()->SuspendWebKitSharedTimers();

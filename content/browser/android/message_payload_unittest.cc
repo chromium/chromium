@@ -78,7 +78,7 @@ TEST(MessagePayloadTest, SelfTest_SharedArrayBuffer) {
   const std::vector<uint8_t> data = {0x12, 0x34, 0x56, 0x78,
                                      0x9a, 0xbc, 0xde, 0xf0};
   jni_zero::ScopedJavaLocalRef<JMessagePayload> java_message =
-      Java_MessagePayloadJni_createFromSharedArrayBufferForTesting(
+      MessagePayloadJniJni::createFromSharedArrayBufferForTesting(
           env, base::android::ToJavaByteArray(env, data));
   auto generated_message =
       android::ConvertToWebMessagePayloadFromJava(java_message);

@@ -66,14 +66,12 @@ BASE_FEATURE(kDismissMagnifierOnViewSwap, base::FEATURE_ENABLED_BY_DEFAULT);
 }  // namespace
 
 static bool
-JNI_SelectionPopupControllerImpl_IsMagnifierWithSurfaceControlSupported(
-    JNIEnv* env) {
+JNI_SelectionPopupControllerImpl_IsMagnifierWithSurfaceControlSupported() {
   static bool enabled = gfx::SurfaceControl::SupportsSurfacelessControl();
   return enabled;
 }
 
 static int64_t JNI_SelectionPopupControllerImpl_Init(
-    JNIEnv* env,
     WebContents* web_contents) {
   CHECK(web_contents, base::NotFatalUntil::M159);
 
@@ -94,13 +92,12 @@ SelectionPopupController* SelectionPopupController::FromWebContents(
   // contents.
   ScopedJavaLocalRef<JSelectionPopupControllerImpl>
       jselection_popup_controller =
-          Java_SelectionPopupControllerImpl_fromWebContents(env, jweb_contents);
+          SelectionPopupControllerImplJni::fromWebContents(env, jweb_contents);
   // Then get the native pointer from the newly-created
   // SelectionPopupController. The Java SelectionPopupController owns the C++
   // SelectionPopupController.
   int64_t selection_popup_controller =
-      Java_SelectionPopupControllerImpl_getNativePtr(
-          env, jselection_popup_controller);
+      jselection_popup_controller->getNativePtr(env);
   return reinterpret_cast<SelectionPopupController*>(
       selection_popup_controller);
 }
@@ -112,14 +109,14 @@ SelectionPopupController::~SelectionPopupController() {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JSelectionPopupControllerImpl> obj = GetJavaObject(env);
   if (!obj.is_null()) {
-    Java_SelectionPopupControllerImpl_destroyFromNative(env, obj);
+    obj->destroyFromNative(env);
   }
 }
 
 ScopedJavaLocalRef<JSelectionPopupControllerImpl>
 SelectionPopupController::GetJavaObject(JNIEnv* env) const {
-  return Java_SelectionPopupControllerImpl_get(
-      env, reinterpret_cast<intptr_t>(this));
+  return SelectionPopupControllerImplJni::get(env,
+                                              reinterpret_cast<intptr_t>(this));
 }
 
 ScopedJavaLocalRef<JContext> SelectionPopupController::GetContext() const {
@@ -130,26 +127,24 @@ ScopedJavaLocalRef<JContext> SelectionPopupController::GetContext() const {
     return nullptr;
   }
 
-  return Java_SelectionPopupControllerImpl_getContext(env, obj);
+  return obj->getContext(env);
 }
 
 void SelectionPopupController::SetTextHandlesHiddenForDropdownMenu(
-    JNIEnv* env,
     bool hidden) {
   if (rwhva_) {
     rwhva_->SetTextHandlesHiddenForDropdownMenu(hidden);
   }
 }
 
-void SelectionPopupController::SetTextHandlesTemporarilyHidden(JNIEnv* env,
-                                                               bool hidden) {
+void SelectionPopupController::SetTextHandlesTemporarilyHidden(bool hidden) {
   if (rwhva_) {
     rwhva_->SetTextHandlesTemporarilyHidden(hidden);
   }
 }
 
-ScopedJavaLocalRef<jobjectArray> SelectionPopupController::GetTouchHandleRects(
-    JNIEnv* env) {
+ScopedJavaLocalRef<JArray<jobject>>
+SelectionPopupController::GetTouchHandleRects(JNIEnv* env) {
   if (!rwhva_ || !rwhva_->touch_selection_controller()) {
     return nullptr;
   }
@@ -158,10 +153,10 @@ ScopedJavaLocalRef<jobjectArray> SelectionPopupController::GetTouchHandleRects(
   gfx::RectF end_handle =
       rwhva_->touch_selection_controller()->GetEndHandleRect();
   std::vector<ScopedJavaLocalRef<jobject>> handle_rects;
-  handle_rects.push_back(Java_SelectionPopupControllerImpl_createJavaRect(
+  handle_rects.push_back(SelectionPopupControllerImplJni::createJavaRect(
       env, start_handle.x(), start_handle.y(), start_handle.right(),
       start_handle.bottom()));
-  handle_rects.push_back(Java_SelectionPopupControllerImpl_createJavaRect(
+  handle_rects.push_back(SelectionPopupControllerImplJni::createJavaRect(
       env, end_handle.x(), end_handle.y(), end_handle.right(),
       end_handle.bottom()));
   return base::android::ToJavaArrayOfObjects(env, handle_rects);
@@ -220,7 +215,7 @@ void SelectionPopupController::UpdateRenderProcessConnection(
     return;
   }
 
-  Java_SelectionPopupControllerImpl_renderWidgetHostViewChanged(env, obj);
+  obj->renderWidgetHostViewChanged(env);
 }
 
 void SelectionPopupController::OnSelectionEvent(
@@ -232,9 +227,8 @@ void SelectionPopupController::OnSelectionEvent(
     return;
   }
 
-  Java_SelectionPopupControllerImpl_onSelectionEvent(
-      env, obj, event, selection_rect.x(), selection_rect.y(),
-      selection_rect.right(), selection_rect.bottom());
+  obj->onSelectionEvent(env, event, selection_rect.x(), selection_rect.y(),
+                        selection_rect.right(), selection_rect.bottom());
 }
 
 void SelectionPopupController::OnDragUpdate(
@@ -246,8 +240,7 @@ void SelectionPopupController::OnDragUpdate(
     return;
   }
 
-  Java_SelectionPopupControllerImpl_onDragUpdate(
-      env, obj, static_cast<int>(type), position.x(), position.y());
+  obj->onDragUpdate(env, static_cast<int>(type), position.x(), position.y());
 }
 
 void SelectionPopupController::OnSelectionChanged(const std::string& text) {
@@ -257,7 +250,7 @@ void SelectionPopupController::OnSelectionChanged(const std::string& text) {
     return;
   }
   ScopedJavaLocalRef<jstring> jtext = ConvertUTF8ToJavaString(env, text);
-  Java_SelectionPopupControllerImpl_onSelectionChanged(env, obj, jtext);
+  obj->onSelectionChanged(env, jtext);
 }
 
 bool SelectionPopupController::ShowSelectionMenu(
@@ -333,8 +326,8 @@ bool SelectionPopupController::ShowSelectionMenu(
   menu_model_bridge_ = std::make_unique<ui::MenuModelBridge>(
       menu_model ? menu_model->AsWeakPtr() : nullptr);
 
-  Java_SelectionPopupControllerImpl_showSelectionMenu(
-      env, obj, params.x, params.y, params.selection_rect.x(),
+  obj->showSelectionMenu(
+      env, params.x, params.y, params.selection_rect.x(),
       params.selection_rect.y(), params.selection_rect.right(),
       params.selection_rect.bottom(), handle_height, params.is_editable,
       is_password_type, jselected_text, params.selection_start_offset,
@@ -357,12 +350,12 @@ void SelectionPopupController::OnSelectAroundCaretAck(
   }
   if (result.is_null() || !IsOffsetAdjustValid(startOffset, endOffset,
                                                surroundingTextLength, result)) {
-    Java_SelectionPopupControllerImpl_onSelectAroundCaretFailure(env, obj);
+    obj->onSelectAroundCaretFailure(env);
     return;
   }
 
-  Java_SelectionPopupControllerImpl_onSelectAroundCaretSuccess(
-      env, obj, result->extended_start_adjust, result->extended_end_adjust,
+  obj->onSelectAroundCaretSuccess(
+      env, result->extended_start_adjust, result->extended_end_adjust,
       result->word_start_adjust, result->word_end_adjust);
 }
 
@@ -375,7 +368,7 @@ void SelectionPopupController::HidePopupsAndPreserveSelection() {
 
   menu_model_bridge_.reset();
   extra_items_menu_model_.reset();
-  Java_SelectionPopupControllerImpl_hidePopupsAndPreserveSelection(env, obj);
+  obj->hidePopupsAndPreserveSelection(env);
 }
 
 void SelectionPopupController::RestoreSelectionPopupsIfNecessary() {
@@ -384,7 +377,7 @@ void SelectionPopupController::RestoreSelectionPopupsIfNecessary() {
   if (obj.is_null()) {
     return;
   }
-  Java_SelectionPopupControllerImpl_restoreSelectionPopupsIfNecessary(env, obj);
+  obj->restoreSelectionPopupsIfNecessary(env);
 }
 
 void SelectionPopupController::ChildLocalSurfaceIdChanged() {
@@ -394,7 +387,7 @@ void SelectionPopupController::ChildLocalSurfaceIdChanged() {
     return;
   }
 
-  Java_SelectionPopupControllerImpl_childLocalSurfaceIdChanged(env, obj);
+  obj->childLocalSurfaceIdChanged(env);
 }
 
 }  // namespace content

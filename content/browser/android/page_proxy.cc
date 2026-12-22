@@ -28,7 +28,7 @@ namespace content {
 
 PageProxy::PageProxy(PageImpl& cpp_page)
     : cpp_page_(cpp_page),
-      java_peer_id_(Java_PageImpl_createAndGetPeerId(
+      java_peer_id_(PageImplJni::createAndGetPeerId(
           AttachCurrentThread(),
           jni_zero::MakeRaw(this),
           cpp_page_->GetMainDocument().lifecycle_state() ==
@@ -37,9 +37,9 @@ PageProxy::PageProxy(PageImpl& cpp_page)
 PageProxy::~PageProxy() {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JPageImpl> java_page =
-      Java_PageImpl_getJavaObject(env, java_peer_id_);
+      PageImplJni::getJavaObject(env, java_peer_id_);
   if (!java_page.is_null()) {
-    Java_PageImpl_destroy(env, java_page);
+    java_page->destroy(env);
   }
   java_peer_id_ = 0;
 }
@@ -47,15 +47,16 @@ PageProxy::~PageProxy() {
 void PageProxy::WillDeletePage(bool is_prerendering) {
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JPageImpl> java_page =
-      Java_PageImpl_getJavaObject(env, java_peer_id_);
+      PageImplJni::getJavaObject(env, java_peer_id_);
   if (!java_page.is_null()) {
-    Java_PageImpl_willDeletePage(env, java_page, is_prerendering);
+    java_page->willDeletePage(env, is_prerendering);
   }
 }
 
 ScopedJavaLocalRef<JPage> PageProxy::GetJavaPage() const {
   JNIEnv* env = AttachCurrentThread();
-  return Java_PageImpl_getJavaObject(env, java_peer_id_);
+  // JNI mirror types have a flat hierarchy, and `PageImpl` implements `Page`.
+  return PageImplJni::getJavaObject(env, java_peer_id_).As<JPage>();
 }
 
 void PageProxy::GetCanonicalUrl(

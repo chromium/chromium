@@ -45,15 +45,15 @@ class CONTENT_EXPORT GestureListenerManager
   jni_zero::ScopedJavaLocalRef<JGestureListenerManagerImpl> GetJavaObject(
       JNIEnv* env);
 
-  void ResetGestureDetection(JNIEnv* env);
-  void SetDoubleTapSupportEnabled(JNIEnv* env, bool enabled);
-  void SetMultiTouchZoomSupportEnabled(JNIEnv* env, bool enabled);
+  void ResetGestureDetection();
+  void SetDoubleTapSupportEnabled(bool enabled);
+  void SetMultiTouchZoomSupportEnabled(bool enabled);
   cc::mojom::RootScrollOffsetUpdateFrequency
   root_scroll_offset_update_frequency() const {
     return root_scroll_offset_update_frequency_.value_or(
         cc::mojom::RootScrollOffsetUpdateFrequency::kNone);
   }
-  void SetRootScrollOffsetUpdateFrequency(JNIEnv* env, int32_t frequency);
+  void SetRootScrollOffsetUpdateFrequency(int32_t frequency);
   void GestureEventAck(const blink::WebGestureEvent& event,
                        blink::mojom::InputEventResultState ack_result);
   void DidStopFlinging();

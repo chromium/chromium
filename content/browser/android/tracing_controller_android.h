@@ -41,10 +41,8 @@ class TracingControllerAndroid {
                    bool use_protobuf,
                    jni_zero::JavaRef<JCallback<JVoid>> callback);
   bool GetKnownCategoriesAsync(
-      JNIEnv* env,
       jni_zero::JavaRef<JCallback<JArray<jstring>>> callback);
   bool GetTraceBufferUsageAsync(
-      JNIEnv* env,
       jni_zero::JavaRef<JCallback<JPair<JFloat, JLong>>> callback);
 
   // Locate the appropriate directory to write the trace to and use it to

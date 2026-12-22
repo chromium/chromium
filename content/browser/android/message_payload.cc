@@ -5,6 +5,7 @@
 
 #include <android/sharedmem.h>
 #include <android/sharedmem_jni.h>
+#include <stdint.h>
 
 #include <optional>
 #include <string>
@@ -34,7 +35,7 @@ namespace {
 // ArrayBuffer payload data is stored in a Java byte array.
 class JavaArrayBuffer : public blink::WebMessageArrayBufferPayload {
  public:
-  explicit JavaArrayBuffer(jni_zero::JavaRef<jbyteArray> array)
+  explicit JavaArrayBuffer(jni_zero::JavaRef<JArray<int8_t>> array)
       : length_(static_cast<size_t>(
             array.GetLength(jni_zero::AttachCurrentThread()))),
         array_(array) {}
@@ -60,7 +61,7 @@ class JavaArrayBuffer : public blink::WebMessageArrayBufferPayload {
 
  private:
   size_t length_;
-  jni_zero::ScopedJavaGlobalRef<jbyteArray> array_;
+  jni_zero::ScopedJavaGlobalRef<JArray<int8_t>> array_;
 };
 }  // namespace
 
@@ -72,13 +73,13 @@ jni_zero::ScopedJavaLocalRef<JMessagePayload> ConvertWebMessagePayloadToJava(
   return std::visit(
       absl::Overload{
           [env](const std::u16string& str) {
-            return Java_MessagePayloadJni_createFromString(
+            return MessagePayloadJniJni::createFromString(
                 env, base::android::ConvertUTF16ToJavaString(env, str));
           },
           [env](const std::unique_ptr<blink::WebMessageArrayBufferPayload>&
                     array_buffer) {
             // Data is from renderer process, copy it first before use.
-            jni_zero::ScopedJavaLocalRef<jbyteArray> j_byte_array;
+            jni_zero::ScopedJavaLocalRef<JArray<int8_t>> j_byte_array;
 
             auto span_optional = array_buffer->GetAsSpanIfPossible();
             if (span_optional) {
@@ -92,11 +93,11 @@ jni_zero::ScopedJavaLocalRef<JMessagePayload> ConvertWebMessagePayloadToJava(
               j_byte_array = base::android::ToJavaByteArray(env, data);
             }
 
-            return Java_MessagePayloadJni_createFromArrayBuffer(env,
-                                                                j_byte_array);
+            return MessagePayloadJniJni::createFromArrayBuffer(env,
+                                                               j_byte_array);
           },
           [](const base::UnsafeSharedMemoryRegion& shared_memory)
-              -> jni_zero::ScopedJavaLocalRef<jobject> {
+              -> jni_zero::ScopedJavaLocalRef<JMessagePayload> {
             NOTREACHED() << "SharedArrayBuffer cannot be converted to Java "
                             "MessagePayload.";
           }},
@@ -111,8 +112,7 @@ static base::UnsafeSharedMemoryRegion ConvertJavaSharedMemoryToUnsafeRegion(
   }
 
   jni_zero::ScopedJavaLocalRef<JSharedMemory> j_shared_memory =
-      Java_SharedArrayBuffer_getSharedMemory(env,
-                                             j_payload_shared_array_buffer);
+      j_payload_shared_array_buffer->getSharedMemory(env);
   if (!j_shared_memory) {
     return base::UnsafeSharedMemoryRegion();
   }
@@ -148,20 +148,20 @@ blink::WebMessagePayload ConvertToWebMessagePayloadFromJava(
   CHECK(java_message);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   const MessagePayloadType type = static_cast<MessagePayloadType>(
-      Java_MessagePayloadJni_getType(env, java_message));
+      MessagePayloadJniJni::getType(env, java_message));
   switch (type) {
     case MessagePayloadType::kString: {
       return base::android::ConvertJavaStringToUTF16(
-          Java_MessagePayloadJni_getAsString(env, java_message));
+          MessagePayloadJniJni::getAsString(env, java_message));
     }
     case MessagePayloadType::kArrayBuffer: {
       auto byte_array =
-          Java_MessagePayloadJni_getAsArrayBuffer(env, java_message);
+          MessagePayloadJniJni::getAsArrayBuffer(env, java_message);
       return std::make_unique<JavaArrayBuffer>(byte_array);
     }
     case MessagePayloadType::kSharedArrayBuffer: {
       jni_zero::ScopedJavaLocalRef<JSharedArrayBuffer> j_shared_array_buffer =
-          Java_MessagePayloadJni_getAsSharedArrayBuffer(env, java_message);
+          MessagePayloadJniJni::getAsSharedArrayBuffer(env, java_message);
 
       base::UnsafeSharedMemoryRegion region =
           ConvertJavaSharedMemoryToUnsafeRegion(env, j_shared_array_buffer);

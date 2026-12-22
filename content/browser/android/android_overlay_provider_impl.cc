@@ -29,7 +29,7 @@ AndroidOverlayProviderImpl::~AndroidOverlayProviderImpl() {}
 bool AndroidOverlayProviderImpl::AreOverlaysSupported() {
   JNIEnv* env = AttachCurrentThread();
 
-  return Java_AndroidOverlayProviderImpl_areOverlaysSupported(env);
+  return AndroidOverlayProviderImplJni::areOverlaysSupported(env);
 }
 
 }  // namespace content

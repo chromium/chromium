@@ -19,7 +19,7 @@ void BrowserStartupComplete(
     base::TimeDelta longest_duration_of_posted_startup_tasks,
     base::TimeDelta total_duration_of_posted_startup_tasks) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowserStartupControllerImpl_browserStartupComplete(
+  BrowserStartupControllerImplJni::browserStartupComplete(
       env, result,
       /*longestDurationOfPostedStartupTasksMs=*/
       longest_duration_of_posted_startup_tasks.InMilliseconds(),
@@ -29,23 +29,21 @@ void BrowserStartupComplete(
 
 void MinimalBrowserStartupComplete() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_BrowserStartupControllerImpl_minimalBrowserStartupComplete(env);
+  BrowserStartupControllerImplJni::minimalBrowserStartupComplete(env);
 }
 
 bool ShouldStartGpuProcessOnBrowserStartup() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BrowserStartupControllerImpl_shouldStartGpuProcessOnBrowserStartup(
+  return BrowserStartupControllerImplJni::shouldStartGpuProcessOnBrowserStartup(
       env);
 }
 
 static void JNI_BrowserStartupControllerImpl_SetCommandLineFlags(
-    JNIEnv* env,
     bool single_process) {
   SetContentCommandLineFlags(single_process);
 }
 
 static void JNI_BrowserStartupControllerImpl_FlushStartupTasks(
-    JNIEnv* env,
     bool was_posted) {
   BrowserMainLoop::GetInstance()->SynchronouslyFlushStartupTasks(was_posted);
 }
