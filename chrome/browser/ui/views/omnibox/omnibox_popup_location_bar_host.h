@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_UI_VIEWS_OMNIBOX_OMNIBOX_POPUP_LOCATION_BAR_HOST_H_
 #define CHROME_BROWSER_UI_VIEWS_OMNIBOX_OMNIBOX_POPUP_LOCATION_BAR_HOST_H_
 
+#include <cstddef>
 #include <memory>
 #include <vector>
 
@@ -23,6 +24,15 @@
 class LocationBar;
 class OmniboxController;
 class OmniboxFullPopupWebUIContent;
+class OmniboxPopupUI;
+class OmniboxPopupWebUIBaseContent;
+
+template <typename T>
+class WebUIContentsWrapperT;
+
+namespace base {
+class ScopedClosureRunner;
+}  // namespace base
 
 namespace gfx {
 struct PresentationFeedback;
@@ -60,6 +70,30 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
       delete;
   ~OmniboxPopupLocationBarHost() override;
 
+  // Releases the loaded `WebContents` of this host, which must be hidden, so
+  // that the host in another browser window of the profile can adopt it with
+  // `AdoptWebUIContents()`. Destroys this host's content, and the presenter
+  // delegate restores native omnibox focusability until this host has a ready
+  // page again. The next `OnOmniboxFocused()` or `Show()` creates a new
+  // content.
+  std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> ReleaseWebUIContents();
+
+  // Returns whether `ReleaseWebUIContents()` may move the page to another
+  // browser window now. Errs toward false: the host must have loaded content,
+  // be hidden, and its content must hold no work for this window; see
+  // `OmniboxPopupWebUIBaseContent::CanReleaseContentsWrapper()`.
+  bool CanReleaseWebUIContents();
+
+  // Creates this host's content around `contents`, which another browser
+  // window's host released, instead of loading a new `WebContents`. The host
+  // must not have content. The content starts hidden.
+  OmniboxPopupWebUIBaseContent* AdoptWebUIContents(
+      std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents);
+
+  // Prevents `CanReleaseWebUIContents()` from returning true until the returned
+  // runner is destroyed, so tests can pin a popup to its window.
+  base::ScopedClosureRunner BlockReleaseForTesting();
+
   // OmniboxPopupHost:
   void Show() override;
   void Hide() override;
@@ -67,7 +101,7 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   bool IsShown() const override;
   bool IsBrowserOrPopupActive() override;
   OmniboxPopupWebUIBaseContent* GetWebUIContent() override;
-  void OnOmniboxFocused() override {}
+  void OnOmniboxFocused() override;
   void SetPermissionPromptShowing(bool showing) override;
   bool IsClosePrevented() const override;
   bool CompletedFirstVisuallyNonEmptyPaint() override;
@@ -151,18 +185,27 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   // Posts `BlurIfWindowInactive()`.
   void BlurIfWindowInactiveSoon();
 #endif  // BUILDFLAG(IS_LINUX)
+  // Adds a hidden content to `host_view_`. The content adopts `contents` if
+  // set, and loads a new `WebContents` otherwise.
+  void CreateContent(
+      std::unique_ptr<WebUIContentsWrapperT<OmniboxPopupUI>> contents);
   // Called once the compositor presents the first frame after `Show()`.
   void OnContentPresented(const gfx::PresentationFeedback& feedback);
 
   // The view `content_` is added to and fills. Must outlive `this`.
   const raw_ref<views::View> host_view_;
+  const raw_ref<LocationBar> location_bar_;
   const raw_ref<OmniboxController> controller_;
   // Returns the view `FocusManager` restores focus to after a deactivation
   // blurs the omnibox. A null callback restores to `host_view_`.
   const base::RepeatingCallback<views::View*()> on_blurred_by_deactivation_;
 
-  // Owned by `host_view_`; removed and destroyed in the destructor.
+  // Owned by `host_view_`; removed and destroyed in the destructor and in
+  // `ReleaseWebUIContents()`.
   raw_ptr<OmniboxFullPopupWebUIContent> content_ = nullptr;
+
+  // Active `BlockReleaseForTesting()` scopes.
+  size_t release_blockers_for_testing_ = 0;
 
   base::ScopedObservation<views::View, views::ViewObserver>
       host_view_observation_{this};
@@ -176,9 +219,14 @@ class OmniboxPopupLocationBarHost : public OmniboxPopupHost,
   std::vector<base::CallbackListSubscription> deferred_blur_subscriptions_;
 #endif  // BUILDFLAG(IS_LINUX)
 
-  // Invalidated on `Hide()` to drop a pending presentation callback.
+  // Invalidated on `Hide()` and `ReleaseWebUIContents()` to drop a pending
+  // presentation callback.
   base::WeakPtrFactory<OmniboxPopupLocationBarHost> presentation_weak_factory_{
       this};
+
+  // Invalidated on `ReleaseWebUIContents()` to drop pending focus/blur tasks
+  // for the released content.
+  base::WeakPtrFactory<OmniboxPopupLocationBarHost> focus_weak_factory_{this};
 
   base::WeakPtrFactory<OmniboxPopupLocationBarHost> weak_factory_{this};
 };

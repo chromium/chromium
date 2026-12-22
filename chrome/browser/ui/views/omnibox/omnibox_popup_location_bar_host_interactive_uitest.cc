@@ -25,8 +25,10 @@
 #include "base/values.h"
 #include "build/build_config.h"
 #include "chrome/browser/autocomplete/aim_eligibility_service_factory.h"
+#include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/omnibox/omnibox_controller.h"
 #include "chrome/browser/ui/omnibox/omnibox_edit_model.h"
 #include "chrome/browser/ui/omnibox/omnibox_next_features.h"
@@ -49,6 +51,7 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_handler.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_popup_ui.h"
+#include "chrome/browser/ui/webui/top_chrome/webui_contents_wrapper.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/webui_url_constants.h"
 #include "chrome/test/base/in_process_browser_test.h"
@@ -110,8 +113,6 @@
 #if BUILDFLAG(IS_MAC)
 #include "base/memory/raw_ref.h"
 #include "chrome/app/chrome_command_ids.h"
-#include "chrome/browser/profiles/profile.h"
-#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/immersive/immersive_mode_controller.h"
 #include "chrome/browser/ui/status_bubble.h"
 #include "chrome/browser/ui/views/omnibox/omnibox_popup_location_bar_host_interactive_uitest_mac.h"
@@ -311,6 +312,12 @@ class OmniboxPopupLocationBarHostTest : public InProcessBrowserTest {
   OmniboxPopupViewFullWebUI* popup_view() {
     return static_cast<OmniboxPopupViewFullWebUI*>(
         location_bar()->GetOmniboxPopupView());
+  }
+  // The fixture's features make the popup host an
+  // `OmniboxPopupLocationBarHost`.
+  OmniboxPopupLocationBarHost* host() {
+    return static_cast<OmniboxPopupLocationBarHost*>(
+        popup_view()->popup_host());
   }
   OmniboxFullPopupWebUIContent* web_view() {
     return static_cast<OmniboxFullPopupWebUIContent*>(
@@ -2478,4 +2485,85 @@ IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostTest,
                        "input.selectionEnd === 5;"))
       << "selection=[" << Eval("return input.selectionStart;") << ","
       << Eval("return input.selectionEnd;") << "]";
+}
+
+// Tests moving the hosted page between browser windows with
+// `kOmniboxWebUIPopupShareAcrossWindows` enabled so the page rebuilds its app
+// over `WindowSessionClient`.
+class OmniboxPopupLocationBarHostMoveInteractiveTest
+    : public OmniboxPopupLocationBarHostTest {
+ public:
+  OmniboxPopupLocationBarHostMoveInteractiveTest() {
+    share_feature_list_.InitAndEnableFeature(
+        omnibox::kOmniboxWebUIPopupShareAcrossWindows);
+  }
+
+ private:
+  base::test::ScopedFeatureList share_feature_list_;
+};
+
+// A page whose dropdown has been open in one window keeps working after its
+// `WebContents` moves to another window's host: the omnibox there focuses it,
+// typing reaches that window's edit model, and the dropdown pops out into an
+// unbounded window of that browser window.
+IN_PROC_BROWSER_TEST_F(OmniboxPopupLocationBarHostMoveInteractiveTest,
+                       MovedPageOpensDropdownInOtherWindow) {
+  BrowserWindowInterface* const first_browser = browser();
+  content::WebContents* const contents = FocusAndWaitForPopup();
+  ASSERT_TRUE(contents);
+  TypeAndWaitForDropdown("foo");
+  OmniboxEditModel* const first_edit_model = edit_model();
+  OmniboxPopupLocationBarHost* const first_host = host();
+
+  // Close the omnibox without leaving a draft, which would keep the host
+  // shown.
+  ASSERT_EQ(true, Eval(R"(
+    input.value = '';
+    input.dispatchEvent(new InputEvent('input', {
+      inputType: 'deleteContentBackward', bubbles: true, composed: true}));
+    return true;)"));
+  ASSERT_TRUE(WaitForJs(kDropdownClosed));
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return first_edit_model->user_text().empty(); }));
+  BlurToWebContents();
+  ASSERT_TRUE(WaitForPopupClosed());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&] { return first_host->CanReleaseWebUIContents(); }));
+
+  // Open a second window, close its omnibox, and drop the page its host
+  // created.
+  BrowserWindowInterface* const second_browser = CreateBrowser(GetProfile());
+  ui_test_utils::WaitUntilBrowserBecomeActive(second_browser);
+  SetBrowser(second_browser);
+  BlurToWebContents();
+  ASSERT_TRUE(WaitForPopupClosed());
+  ASSERT_TRUE(base::test::RunUntil([&] { return !host()->IsShown(); }));
+  host()->ReleaseWebUIContents();
+  ASSERT_FALSE(popup_contents());
+
+  host()->AdoptWebUIContents(first_host->ReleaseWebUIContents());
+
+  ASSERT_TRUE(ActivateBrowserWindow());
+  EXPECT_EQ(contents, FocusAndWaitForPopup());
+  EXPECT_EQ(location_bar(), web_view()->parent());
+  EXPECT_TRUE(WaitForJs(kInputFocused));
+  TypeAndWaitForDropdown("bar");
+  EXPECT_EQ(u"bar", edit_model()->user_text());
+  EXPECT_TRUE(first_edit_model->user_text().empty());
+#if defined(USE_AURA)
+  // The unbounded window is a transient child of the page's native view, which
+  // is now contained in the second browser window.
+  EXPECT_TRUE(
+      browser_view()->GetNativeWindow()->Contains(contents->GetNativeView()));
+#endif  // defined(USE_AURA)
+
+  // The first window fell back to its native omnibox, and focusing its omnibox
+  // loads a new page.
+  SetBrowser(first_browser);
+  EXPECT_FALSE(location_bar()->IsFullWebUiOmniboxReady());
+  EXPECT_FALSE(popup_contents());
+  ASSERT_TRUE(ActivateBrowserWindow());
+  content::WebContents* const new_contents = FocusAndWaitForPopup();
+  ASSERT_TRUE(new_contents);
+  EXPECT_NE(contents, new_contents);
 }
