@@ -212,10 +212,7 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
             'modulesTabGroupsTabsText', group.totalTabCount);
     const description =
         this.computeDescription_(group.updateTime, group.deviceName);
-    const sharedStr = group.isSharedTabGroup ? 'shared' : '';
-    return [totalTabsStr, group.title, description, sharedStr]
-        .filter(Boolean)
-        .join(' ');
+    return [totalTabsStr, group.title, description].filter(Boolean).join(' ');
   }
 
   protected getMenuItems_(): MenuItem[] {
@@ -345,14 +342,6 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
 
   protected computeWidgetMoreAriaLabel_(group: TabGroup): string {
     return this.i18n('modulesMoreActions', group.title);
-  }
-
-  protected computeDeleteMenuItemText_(group: TabGroup): string {
-    // Deleting a shared group the user does not own leaves it instead.
-    return this.i18n(
-        group.isSharedTabGroup && !group.isOwner ?
-            'modulesTabGroupsWidgetLeaveGroup' :
-            'modulesTabGroupsWidgetDeleteGroup');
   }
 
   protected computeUndoText_(): string {
@@ -793,12 +782,6 @@ export class TabGroupsModuleElement extends TabGroupsModuleElementBase {
     return loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
         'tab_groups:library-add' :
         'tab_groups:create_new_tab_group-old';
-  }
-
-  protected getGroupIcon_(): string {
-    return loadTimeData.getBoolean('webuiRoundedIconsEnabled') ?
-        'tab_groups:group' :
-        'tab_groups:shared_tab_group-old';
   }
 }
 

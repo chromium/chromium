@@ -58,14 +58,7 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
                   </span>
                 </span>
                 <span class="widget-row-main">
-                  <span class="widget-row-title-line">
-                    <span class="widget-row-title">${item.title}</span>
-                    ${item.isSharedTabGroup ? html`
-                      <cr-icon class="widget-shared-icon"
-                          icon="${this.getGroupIcon_()}" aria-hidden="true">
-                      </cr-icon>
-                    ` : ''}
-                  </span>
+                  <span class="widget-row-title">${item.title}</span>
                   <span class="widget-row-meta">${
                       this.computeWidgetMeta_(item)}</span>
                 </span>
@@ -123,7 +116,7 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
           </button>
           <button class="dropdown-item" data-action="delete"
               @click="${this.onRowMenuActionClick_}">
-            ${this.computeDeleteMenuItemText_(this.getMenuGroup_()!)}
+            ${this.i18n('modulesTabGroupsWidgetDeleteGroup')}
           </button>
         `}
       ` : ''}
@@ -212,11 +205,6 @@ import {repeat} from 'chrome://resources/lit/v3_0/lit.rollup.js';
                     this.computeDescription_(
                         item.updateTime, item.deviceName)}</div>
               </div>
-              ${item.isSharedTabGroup ? html`
-                <cr-icon id="sharedTabGroupIcon"
-                    icon="${this.getGroupIcon_()}" slot="icon">
-                </cr-icon>
-              ` : ''}
             </div>
           </cr-button>
         `)}

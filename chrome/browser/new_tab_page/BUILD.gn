@@ -181,7 +181,6 @@ source_set("impl") {
     ]
     deps += [
       "//chrome/browser/bookmarks",
-      "//chrome/browser/collaboration",
       "//chrome/browser/reading_list",
       "//chrome/browser/sessions",
       "//chrome/browser/ui:browser_command_controller",
@@ -192,12 +191,9 @@ source_set("impl") {
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs/saved_tab_groups",
       "//chrome/browser/ui/user_education",
-      "//chrome/browser/ui/views/data_sharing",
       "//chrome/browser/ui/window_metadata",
       "//chrome/browser/user_education",
       "//components/bookmarks/browser",
-      "//components/collaboration/public",
-      "//components/data_sharing/public:group_data",
       "//components/download/public/common:public",
       "//components/reading_list/core",
     ]
@@ -316,7 +312,6 @@ source_set("unit_tests") {
     ]
     deps += [
       "//chrome/browser/bookmarks",
-      "//chrome/browser/collaboration",
       "//chrome/browser/reading_list",
       "//chrome/browser/sessions",
       "//chrome/browser/tab_group_sync:factories",
@@ -325,16 +320,12 @@ source_set("unit_tests") {
       "//chrome/browser/ui/tabs:tab_list_bridge",
       "//chrome/browser/ui/tabs:tab_strip",
       "//chrome/browser/ui/tabs:test_support",
-      "//chrome/browser/ui/views/data_sharing",
       "//chrome/browser/ui/views/user_education",
       "//chrome/browser/ui/window_metadata",
       "//chrome/browser/user_education",
       "//chrome/test/user_education:impl",
       "//components/bookmarks/browser",
       "//components/bookmarks/test",
-      "//components/collaboration:test_support",
-      "//components/data_sharing/public:features",
-      "//components/data_sharing/public:group_data",
       "//components/download/public/common:public",
       "//components/download/public/common:test_support",
       "//components/reading_list/core",

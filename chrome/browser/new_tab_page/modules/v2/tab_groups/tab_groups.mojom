@@ -25,8 +25,6 @@ struct TabGroup {
   tab_groups.mojom.Color color;
   // The URLs for up to the first three tabs. Used for fetching favicon.
   array<url.mojom.Url> favicon_urls;
-  // Whether the tab group is shared.
-  bool is_shared_tab_group;
   // Whether the tab group is currently open in a browser window.
   bool is_open;
   // Whether the tab group is currently open in the browser window hosting this
@@ -34,9 +32,6 @@ struct TabGroup {
   bool is_open_in_current_window;
   // Titles of up to the first three tabs with non-empty titles.
   array<string> tab_titles;
-  // False when the current user is a non-owner member of a shared tab group
-  // (who leaves instead of deleting); true otherwise.
-  bool is_owner;
 };
 
 // Browser-side handler for requests from NTP Module UI.
@@ -61,12 +56,9 @@ interface PageHandler {
   // longer than 256 UTF-16 code units.
   RenameTabGroup(mojo_base.mojom.Uuid id, string title);
   // Deletes the saved tab group with the given ID, closing it if it is open.
-  // The user may be asked to confirm in a dialog first. Shared tab groups go
-  // through the collaboration flow instead, which deletes the group if the
-  // user owns it and leaves it if they are a member; nothing happens while
-  // the user's role in the group is not known. No-op if the widget platform
-  // is disabled, if `id` is not the ID of a saved tab group shown to the
-  // user, or if the group is open in a tab strip that is not currently
+  // The user may be asked to confirm in a dialog first. No-op if the widget
+  // platform is disabled, if `id` is not the ID of a saved tab group shown to
+  // the user, or if the group is open in a tab strip that is not currently
   // editable.
   DeleteTabGroup(mojo_base.mojom.Uuid id);
 };

@@ -282,8 +282,7 @@ cr-icon {
   gap: 8px;
 }
 
-#createNewTabGroupIcon,
-#sharedTabGroupIcon {
+#createNewTabGroupIcon {
   color: var(--color-new-tab-page-secondary-foreground);
 }
 
@@ -437,13 +436,6 @@ cr-icon {
   min-width: 0;
 }
 
-.widget-row-title-line {
-  align-items: center;
-  display: flex;
-  gap: 4px;
-  min-width: 0;
-}
-
 .widget-row-title {
   color: var(--color-new-tab-page-primary-foreground);
   font-size: 12px;
@@ -453,12 +445,6 @@ cr-icon {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.widget-shared-icon {
-  color: var(--color-new-tab-page-secondary-foreground);
-  height: 14px;
-  width: 14px;
 }
 
 .widget-row-meta,

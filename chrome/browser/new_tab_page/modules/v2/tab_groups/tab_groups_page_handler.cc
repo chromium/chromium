@@ -129,7 +129,6 @@ ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
     const std::vector<GURL>& urls,
     int total_tabs,
     tab_groups::TabGroupColorId color_id,
-    bool is_shared_tab_group,
     bool is_open,
     bool is_open_in_current_window,
     std::vector<std::string> tab_titles) {
@@ -144,10 +143,8 @@ ntp::tab_groups::mojom::TabGroupPtr MakeTabGroup(
     group->favicon_urls.emplace_back(url);
   }
   group->total_tab_count = total_tabs;
-  group->is_shared_tab_group = is_shared_tab_group;
   group->is_open = is_open;
   group->is_open_in_current_window = is_open && is_open_in_current_window;
-  group->is_owner = true;
   group->tab_titles = std::move(tab_titles);
   return group;
 }
@@ -388,11 +385,10 @@ TabGroupsPageHandler::GetSavedTabGroups() {
     const bool is_open_in_current_window =
         is_open && IsGroupOpenInCurrentWindow(*group, current_browser);
 
-    tab_groups_mojom.push_back(
-        MakeTabGroup(group->saved_guid().AsLowercaseString(), title,
-                     update_time, device_name, favicon_urls, tabs.size(),
-                     group->color(), group->is_shared_tab_group(), is_open,
-                     is_open_in_current_window, std::move(tab_titles)));
+    tab_groups_mojom.push_back(MakeTabGroup(
+        group->saved_guid().AsLowercaseString(), title, update_time,
+        device_name, favicon_urls, tabs.size(), group->color(), is_open,
+        is_open_in_current_window, std::move(tab_titles)));
   }
 
   return tab_groups_mojom;
@@ -427,7 +423,7 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
           std::vector<GURL>{GURL("https://www.google.com"),
                             GURL("https://www.google.com"),
                             GURL("https://www.google.com")},
-          3, tab_groups::TabGroupColorId::kBlue, false,
+          3, tab_groups::TabGroupColorId::kBlue,
           /*is_open=*/widget_platform_enabled,
           /*is_open_in_current_window=*/widget_platform_enabled,
           widget_platform_enabled
@@ -440,7 +436,7 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
           std::vector<GURL>{
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
-          4, tab_groups::TabGroupColorId::kPurple, true,
+          4, tab_groups::TabGroupColorId::kPurple,
           /*is_open=*/widget_platform_enabled,
           /*is_open_in_current_window=*/false,
           widget_platform_enabled
@@ -453,7 +449,7 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
           std::vector<GURL>{
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
-          8, tab_groups::TabGroupColorId::kYellow, false, /*is_open=*/false,
+          8, tab_groups::TabGroupColorId::kYellow, /*is_open=*/false,
           /*is_open_in_current_window=*/false,
           widget_platform_enabled
               ? std::vector<std::string>{"Travel", "Flights", "Hotels"}
@@ -465,7 +461,7 @@ void TabGroupsPageHandler::GetTabGroups(GetTabGroupsCallback callback) {
           std::vector<GURL>{
               GURL("https://www.google.com"), GURL("https://www.google.com"),
               GURL("https://www.google.com"), GURL("https://www.google.com")},
-          199, tab_groups::TabGroupColorId::kGreen, true, /*is_open=*/false,
+          199, tab_groups::TabGroupColorId::kGreen, /*is_open=*/false,
           /*is_open_in_current_window=*/false,
           widget_platform_enabled
               ? std::vector<std::string>{"Specs", "Design", "Notes"}

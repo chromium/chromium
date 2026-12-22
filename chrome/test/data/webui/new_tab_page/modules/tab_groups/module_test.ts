@@ -9,7 +9,6 @@ import type {TabGroup} from 'chrome://new-tab-page/new_tab_page.js';
 import type {CrActionMenuElement} from 'chrome://resources/cr_elements/cr_action_menu/cr_action_menu.js';
 import type {CrButtonElement} from 'chrome://resources/cr_elements/cr_button/cr_button.js';
 import type {CrDialogElement} from 'chrome://resources/cr_elements/cr_dialog/cr_dialog.js';
-import type {CrIconElement} from 'chrome://resources/cr_elements/cr_icon/cr_icon.js';
 import type {CrInputElement} from 'chrome://resources/cr_elements/cr_input/cr_input.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {PromiseResolver} from 'chrome://resources/js/promise_resolver.js';
@@ -44,10 +43,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       deviceName: 'Test Device',
       faviconUrls: [],
       totalTabCount: 1,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
       ...overrides,
     };
@@ -80,10 +77,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
           'https://maps.google.com',
         ],
         totalTabCount: 4,
-        isSharedTabGroup: true,
         isOpen: false,
         isOpenInCurrentWindow: false,
-        isOwner: true,
         tabTitles: [],
       },
       {
@@ -99,10 +94,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
           'https://maps.google.com',
         ],
         totalTabCount: 8,
-        isSharedTabGroup: false,
         isOpen: false,
         isOpenInCurrentWindow: false,
-        isOwner: true,
         tabTitles: [],
       },
       {
@@ -118,10 +111,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
           'https://maps.google.com',
         ],
         totalTabCount: 188,
-        isSharedTabGroup: true,
         isOpen: false,
         isOpenInCurrentWindow: false,
-        isOwner: true,
         tabTitles: [],
       },
     ];
@@ -158,9 +149,6 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
               colorIdToString(
                   COLOR_NEW_TAB_PAGE_MODULE_TAB_GROUPS_PREFIX,
                   tabGroups[i]!.color)})`));
-      const sharedTabGroupIcon =
-          groups[i]!.querySelector<CrIconElement>('#sharedTabGroupIcon');
-      assertEquals(tabGroups[i]!.isSharedTabGroup, !!sharedTabGroupIcon);
     }
 
     // Verify that optional device info is parsed correclty.
@@ -198,10 +186,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       deviceName: 'Test Device',
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -234,10 +220,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         'https://maps.google.com',
       ],
       totalTabCount: 4,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -268,10 +252,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         'https://maps.google.com',
       ],
       totalTabCount: 8,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -305,10 +287,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         'https://maps.google.com',
       ],
       totalTabCount: 188,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -337,10 +317,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       deviceName: 'Test Device',
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
     }]);
 
@@ -381,10 +359,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       deviceName: 'Test Device',
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
     }]);
     assertTrue(!!module);
@@ -412,10 +388,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       deviceName: null,
       faviconUrls: ['https://www.google.com'],
       totalTabCount: 1,
-      isSharedTabGroup: false,
       isOpen: false,
       isOpenInCurrentWindow: false,
-      isOwner: true,
       tabTitles: [],
     }]);
     assertTrue(!!module);
@@ -448,10 +422,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         deviceName: null,
         faviconUrls: ['https://www.google.com'],
         totalTabCount: 1,
-        isSharedTabGroup: false,
         isOpen: false,
         isOpenInCurrentWindow: false,
-        isOwner: true,
         tabTitles: [],
       },
       {
@@ -462,10 +434,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         deviceName: null,
         faviconUrls: [],
         totalTabCount: 0,
-        isSharedTabGroup: false,
         isOpen: false,
         isOpenInCurrentWindow: false,
-        isOwner: true,
         tabTitles: [],
       },
     ]);
@@ -512,10 +482,8 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
         deviceName: 'Test Device',
         faviconUrls: [],
         totalTabCount: 2,
-        isSharedTabGroup: true,
         isOpen: false,
         isOpenInCurrentWindow: false,
-        isOwner: true,
         tabTitles: [],
       },
     ]);
@@ -526,7 +494,7 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
     assertEquals(1, groups.length);
 
     // Assert.
-    const expectedLabel = '2 tabs Group 1 Recently used • Test Device shared';
+    const expectedLabel = '2 tabs Group 1 Recently used • Test Device';
     assertEquals(expectedLabel, groups[0]!.getAttribute('aria-label'));
   });
 
@@ -668,7 +636,6 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
               updateTime: 'Recently used',
               deviceName: null,
               totalTabCount: 5,
-              isSharedTabGroup: true,
               isOpen: true,
               isOpenInCurrentWindow: true,
               tabTitles: ['Spec', 'Bugs', 'Figma'],
@@ -680,7 +647,6 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
               updateTime: 'Used 1 day ago',
               deviceName: 'Pixel 9',
               totalTabCount: 2,
-              isSharedTabGroup: false,
               isOpen: true,
               isOpenInCurrentWindow: false,
               tabTitles: ['Mail', 'Chat'],
@@ -692,7 +658,6 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
               updateTime: 'Used 1 week ago',
               deviceName: null,
               totalTabCount: 1,
-              isSharedTabGroup: false,
               isOpen: false,
               isOpenInCurrentWindow: false,
               tabTitles: ['Blue Lagoon'],
@@ -726,7 +691,6 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
               'Go to',
               rows[0]!.querySelector(
                           '.widget-action-button')!.textContent.trim());
-          assertTrue(!!rows[0]!.querySelector('.widget-shared-icon'));
 
           // Open in another window: solid dot, "Open in another window".
           assertEquals(
@@ -1034,50 +998,6 @@ suite('NewTabPageModulesTabGroupsModuleTest', () => {
       await clickRowMenuItem(upperModule, 'close', 0);
       assertDeepEquals(
           {value: upperId.toLowerCase()}, handler.getArgs('closeTabGroup')[0]);
-    });
-
-    test('shows Leave group for non-owned shared groups', async () => {
-      const module = await createModule([
-        createTabGroup({
-          id: GROUP_ID_1,
-          title: 'Shared member',
-          isSharedTabGroup: true,
-          isOwner: false,
-        }),
-        createTabGroup({
-          id: GROUP_ID_2,
-          title: 'Shared owner',
-          isSharedTabGroup: true,
-          isOwner: true,
-        }),
-        createTabGroup({
-          id: '00000000-0000-4000-8000-000000000003',
-          title: 'Personal',
-          isSharedTabGroup: false,
-          isOwner: true,
-        }),
-      ]);
-      const menu = module.shadowRoot.querySelector<CrActionMenuElement>(
-          '#rowActionMenu')!;
-      const getDeleteItemText = async (rowIndex: number) => {
-        module.shadowRoot
-            .querySelectorAll<HTMLElement>(
-                '.widget-more-button')[rowIndex]!.click();
-        await microtasksFinished();
-        const text = menu.querySelector('button[data-action="delete"]')
-                         ?.textContent.trim();
-        menu.close();
-        await microtasksFinished();
-        return text;
-      };
-
-      const leaveText =
-          loadTimeData.getString('modulesTabGroupsWidgetLeaveGroup');
-      const deleteText =
-          loadTimeData.getString('modulesTabGroupsWidgetDeleteGroup');
-      assertEquals(leaveText, await getDeleteItemText(0));
-      assertEquals(deleteText, await getDeleteItemText(1));
-      assertEquals(deleteText, await getDeleteItemText(2));
     });
 
     test('ignores stale refresh and reconciles undo', async () => {
