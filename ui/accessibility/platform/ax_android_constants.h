@@ -45,6 +45,7 @@ COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXPagerClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXProgressBarClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXRadioButtonClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXRadioGroupClassname[];
+COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXRegionClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXScrollViewClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSearchViewClassname[];
 COMPONENT_EXPORT(AX_PLATFORM) extern const char kAXSectionFooterClassname[];

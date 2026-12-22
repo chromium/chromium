@@ -9,7 +9,7 @@ WebView supplementalDescription:"Navigation Menubar Example" focusable focused a
 ++++++++MenuItem text:"About " canOpenPopUp clickable focusable expandedState:1 CollectionItemInfo:[rowSpan=0, colSpan=0, rowIndex=1, colIndex=0] actions:[FOCUS, CLICK, AX_FOCUS, NEXT, PREVIOUS, EXPAND] bundle:[chromeRole="menuItem", clickableScore="300", hasImage="true", roleDescription="menu item"]
 ++++++++MenuItem text:"Admissions " canOpenPopUp clickable focusable expandedState:1 CollectionItemInfo:[rowSpan=0, colSpan=0, rowIndex=2, colIndex=0] actions:[FOCUS, CLICK, AX_FOCUS, NEXT, PREVIOUS, EXPAND] bundle:[chromeRole="menuItem", clickableScore="300", hasImage="true", roleDescription="menu item"]
 ++++++++MenuItem text:"Academics " canOpenPopUp clickable focusable expandedState:1 CollectionItemInfo:[rowSpan=0, colSpan=0, rowIndex=3, colIndex=0] actions:[FOCUS, CLICK, AX_FOCUS, NEXT, PREVIOUS, EXPAND] bundle:[chromeRole="menuItem", clickableScore="300", hasImage="true", roleDescription="menu item"]
-++++View containerTitle:"Home" actions:[AX_FOCUS] bundle:[chromeRole="region", roleDescription="region"]
+++++Region containerTitle:"Home" actions:[AX_FOCUS] bundle:[chromeRole="region", roleDescription="region"]
 ++++++TextView text:"Home" viewIdResName:"id-page-title" focusable heading actions:[FOCUS, AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="heading", roleDescription="heading 1"]
 ++++++View actions:[AX_FOCUS] bundle:[chromeRole="paragraph"]
 ++++++++TextView text:"The content on this page is associated with the " actions:[AX_FOCUS, NEXT, PREVIOUS] bundle:[chromeRole="staticText"]

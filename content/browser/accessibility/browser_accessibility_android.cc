@@ -1834,6 +1834,7 @@ std::u16string BrowserAccessibilityAndroid::GetAndroidRoleDescription() const {
     case ax::mojom::Role::kFooter:
     case ax::mojom::Role::kMain:
     case ax::mojom::Role::kNavigation:
+    case ax::mojom::Role::kRegion:
     case ax::mojom::Role::kSearch:
       return features::ShouldDeprecateLandmarkRoleDescriptions()
                  ? std::u16string()

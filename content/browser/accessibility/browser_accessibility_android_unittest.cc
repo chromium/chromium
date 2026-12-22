@@ -209,6 +209,8 @@ class MockContentClient : public TestContentClient {
         return u"search";
       case IDS_AX_ROLE_NOTE:
         return u"note";
+      case IDS_AX_ROLE_REGION:
+        return u"region";
       case IDS_AX_ROLE_DESCRIPTION_TERM:
         return u"term";
       default:
@@ -5045,6 +5047,15 @@ TEST_F(BrowserAccessibilityAndroidTest,
   EXPECT_EQ(u"Primary", nav_node->GetAndroidContainerTitle());
   EXPECT_STREQ(ui::kAXSearchViewClassname, search_node->GetClassName());
   EXPECT_EQ(u"Site search", search_node->GetAndroidContainerTitle());
+}
+
+TEST_F(BrowserAccessibilityAndroidTest,
+       LandmarkRegionClassNameAndRoleDescription) {
+  ExpectClassNameAndRoleDescriptionForFeatureMatrix(
+      ax::mojom::Role::kRegion,
+      features::kAccessibilityMapToNewLandmarkClassNames,
+      features::kAccessibilityDeprecateLandmarkRoleDescriptions,
+      ui::kAXRegionClassname, u"region");
 }
 
 TEST_F(BrowserAccessibilityAndroidTest,

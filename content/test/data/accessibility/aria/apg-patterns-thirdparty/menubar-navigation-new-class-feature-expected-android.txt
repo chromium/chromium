@@ -9,7 +9,7 @@ android.webkit.WebView focusable focused interesting name='Navigation Menubar Ex
 ++++++++android.view.MenuItem role_description='menu item' clickable collapsed collection_item focusable interesting name='About ' item_index=1 row_index=1 expanded_state=1
 ++++++++android.view.MenuItem role_description='menu item' clickable collapsed collection_item focusable interesting name='Admissions ' item_index=2 row_index=2 expanded_state=1
 ++++++++android.view.MenuItem role_description='menu item' clickable collapsed collection_item focusable interesting name='Academics ' item_index=3 row_index=3 expanded_state=1
-++++android.view.View role_description='region' container_title='Home'
+++++android.accessibility.role.Region role_description='region' container_title='Home'
 ++++++android.widget.TextView role_description='heading 1' focusable heading interesting name='Home'
 ++++++android.view.View
 ++++++++android.widget.TextView interesting name='The content on this page is associated with the '

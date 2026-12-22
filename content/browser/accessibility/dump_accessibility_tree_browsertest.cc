@@ -733,6 +733,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAccordion) {
   RunHtmlTest(FILE_PATH_LITERAL("accordion.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAccordion) {
+  RunNewClassTest<kHtml>(FILE_PATH_LITERAL("accordion.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityActionVerbs) {
   RunHtmlTest(FILE_PATH_LITERAL("action-verbs.html"));
 }
@@ -981,6 +988,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaAccordion) {
   RunApgPatternTest(FILE_PATH_LITERAL("aria-accordion.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAriaAccordion) {
+  RunNewClassTest<kApgPattern>(FILE_PATH_LITERAL("aria-accordion.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityAriaAlertDialog) {
   RunApgPatternTest(FILE_PATH_LITERAL("aria-alertdialog.html"));
@@ -1056,10 +1070,24 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunApgPatternTest(FILE_PATH_LITERAL("aria-carousel-buttons.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAriaCarouselButtons) {
+  RunNewClassTest<kApgPattern>(FILE_PATH_LITERAL("aria-carousel-buttons.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityAriaCarouselTabs) {
   RunApgPatternTest(FILE_PATH_LITERAL("aria-carousel-tabs.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAriaCarouselTabs) {
+  RunNewClassTest<kApgPattern>(FILE_PATH_LITERAL("aria-carousel-tabs.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaCaption) {
   RunAriaTest(FILE_PATH_LITERAL("aria-caption.html"));
@@ -1573,6 +1601,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunAriaTest(FILE_PATH_LITERAL("aria-label-with-tabindex.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAriaLabelWithTabIndex) {
+  RunNewClassTest<kAria>(FILE_PATH_LITERAL("aria-label-with-tabindex.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityAriaLabelWithVisualContent) {
   RunAriaTest(FILE_PATH_LITERAL("aria-label-with-visual-content.html"));
@@ -2081,6 +2116,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaReadonly) {
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaRegion) {
   RunAriaTest(FILE_PATH_LITERAL("aria-region.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityAriaRegion) {
+  RunNewClassTest<kAria>(FILE_PATH_LITERAL("aria-region.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityAriaRelevant) {
   RunAriaTest(FILE_PATH_LITERAL("aria-relevant.html"));
@@ -4269,6 +4311,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilitySection) {
   RunHtmlTest(FILE_PATH_LITERAL("section.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilitySection) {
+  RunNewClassTest<kHtml>(FILE_PATH_LITERAL("section.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilitySelectionContainer) {
   RunHtmlTest(FILE_PATH_LITERAL("selection-container.html"));
@@ -4397,6 +4446,14 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunAriaTest(FILE_PATH_LITERAL("supplemental-description-region.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilitySupplementalDescriptionRegion) {
+  RunNewClassTest<kAria>(
+      FILE_PATH_LITERAL("supplemental-description-region.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilitySupplementalDescriptionSelect) {
   RunAriaTest(FILE_PATH_LITERAL("supplemental-description-select.html"));
@@ -4517,6 +4574,13 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityTabindexWithListChild) {
   RunHtmlTest(FILE_PATH_LITERAL("tabindex-with-list-child.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityTabindexWithListChild) {
+  RunNewClassTest<kHtml>(FILE_PATH_LITERAL("tabindex-with-list-child.html"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest, AccessibilityTableRowAdd) {
   RunHtmlTest(FILE_PATH_LITERAL("table-row-add.html"));
@@ -5514,6 +5578,15 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
       FILE_PATH_LITERAL("accordion/examples/accordion.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityApgPatternThirdPartyAccordion) {
+  RunApgPatternThirdPartyTest(
+      FILE_PATH_LITERAL("accordion/examples/accordion.html"),
+      FILE_PATH_LITERAL("new-class-feature"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityApgPatternThirdPartyAdvancedDataGrid) {
   RunApgPatternThirdPartyTest(
@@ -5554,11 +5627,29 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
       FILE_PATH_LITERAL("carousel/examples/carousel-1-prev-next.html"));
 }
 
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityApgPatternThirdPartyCarousel1PrevNext) {
+  RunApgPatternThirdPartyTest(
+      FILE_PATH_LITERAL("carousel/examples/carousel-1-prev-next.html"),
+      FILE_PATH_LITERAL("new-class-feature"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
+
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityApgPatternThirdPartyCarousel2Tablist) {
   RunApgPatternThirdPartyTest(
       FILE_PATH_LITERAL("carousel/examples/carousel-2-tablist.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityApgPatternThirdPartyCarousel2Tablist) {
+  RunApgPatternThirdPartyTest(
+      FILE_PATH_LITERAL("carousel/examples/carousel-2-tablist.html"),
+      FILE_PATH_LITERAL("new-class-feature"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
                        AccessibilityApgPatternThirdPartyCheckbox) {
@@ -5663,6 +5754,15 @@ IN_PROC_BROWSER_TEST_P(DumpAccessibilityTreeTest,
   RunApgPatternThirdPartyTest(
       FILE_PATH_LITERAL("disclosure/examples/disclosure-navigation.html"));
 }
+
+#if BUILDFLAG(IS_ANDROID)
+IN_PROC_BROWSER_TEST_P(NewClassNamesDumpAccessibilityTreeTest,
+                       AccessibilityApgPatternThirdPartyDisclosureNavigation) {
+  RunApgPatternThirdPartyTest(
+      FILE_PATH_LITERAL("disclosure/examples/disclosure-navigation.html"),
+      FILE_PATH_LITERAL("new-class-feature"));
+}
+#endif  // BUILDFLAG(IS_ANDROID)
 
 IN_PROC_BROWSER_TEST_P(
     DumpAccessibilityTreeTest,
