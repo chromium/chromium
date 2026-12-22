@@ -31,9 +31,4 @@ void ArTestSuite::Initialize() {
   ui::ResourceBundle::InitSharedInstanceWithPakPath(base::FilePath());
 }
 
-void ArTestSuite::Shutdown() {
-  ui::ResourceBundle::CleanupSharedInstance();
-  base::TestSuite::Shutdown();
-}
-
 }  // namespace vr

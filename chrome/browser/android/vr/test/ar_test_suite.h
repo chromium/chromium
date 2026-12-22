@@ -26,7 +26,6 @@ class ArTestSuite : public base::TestSuite {
 
  protected:
   void Initialize() override;
-  void Shutdown() override;
 
  private:
   std::unique_ptr<base::test::TaskEnvironment> task_environment_;
