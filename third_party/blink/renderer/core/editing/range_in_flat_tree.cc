@@ -39,7 +39,7 @@ PositionInFlatTree RangeInFlatTree::EndPosition() const {
 }
 
 bool RangeInFlatTree::IsCollapsed() const {
-  return start_ == end_;
+  return StartPosition().IsEquivalent(EndPosition());
 }
 
 bool RangeInFlatTree::IsConnected() const {

@@ -54,11 +54,7 @@ namespace blink {
 
 namespace {
 bool IsValidRange(const RangeInFlatTree* range) {
-  // An attached range may have !IsCollapsed but converting to EphemeralRange
-  // results in IsCollapsed. For an example, see
-  // AnnotationAgentImplTest.ScrollIntoViewCollapsedRange.
-  bool is_valid = range && range->IsConnected() && !range->IsCollapsed() &&
-                  !range->ToEphemeralRange().IsCollapsed();
+  bool is_valid = range && range->IsConnected() && !range->IsCollapsed();
 
   if (is_valid) {
     // TODO(crbug.com/410033683): Temporary to work around a crash.

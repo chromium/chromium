@@ -1029,9 +1029,7 @@ TEST_F(AnnotationAgentImplTest, ScrollIntoViewWithDirtyLayout) {
             1000);
 }
 
-// Degenerate case but make sure it doesn't crash. This constructs a
-// RangeInFlatTree that isn't collapsed but turns into a collapsed
-// EphmemeralRangeInFlatTree.
+// Make sure a collapsed range doesn't attach or crash.
 TEST_F(AnnotationAgentImplTest, ScrollIntoViewCollapsedRange) {
   SimRequest request("https://example.com/test.html", "text/html");
   LoadURL("https://example.com/test.html");
@@ -1058,9 +1056,10 @@ TEST_F(AnnotationAgentImplTest, ScrollIntoViewCollapsedRange) {
   RangeInFlatTree* range = MakeGarbageCollected<RangeInFlatTree>(
       ToPositionInFlatTree(range_start), ToPositionInFlatTree(range_end));
 
-  // TODO(bokan): Is this an editing bug?
-  ASSERT_FALSE(range->IsCollapsed());
-  ASSERT_TRUE(range->ToEphemeralRange().IsCollapsed());
+  // The start (before the text) and end (offset 0 in the <p>) are different
+  // positions for the same place, so the range is collapsed.
+  ASSERT_NE(range->StartPosition(), range->EndPosition());
+  ASSERT_TRUE(range->IsCollapsed());
 
   auto* agent = CreateAgentForRange(range);
   ASSERT_TRUE(agent);
