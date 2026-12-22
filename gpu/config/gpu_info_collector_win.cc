@@ -20,7 +20,6 @@
 #include "base/feature_list.h"
 #include "base/file_version_info_win.h"
 #include "base/files/file_enumerator.h"
-#include "base/files/file_path.h"
 #include "base/logging.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/metrics/histogram_macros.h"
@@ -561,7 +560,6 @@ bool CanCreateD3D12Device(IDXGIAdapter* dxgi_adapter) {
   return true;
 }
 
-// DirectX 12 are included with Windows 10 and Server 2016.
 void GetGpuSupportedDirectXVersion(uint32_t& d3d12_feature_level,
                                    uint32_t& highest_shader_model_version,
                                    uint32_t& directml_feature_level) {
@@ -572,110 +570,99 @@ void GetGpuSupportedDirectXVersion(uint32_t& d3d12_feature_level,
   highest_shader_model_version = 0;
   directml_feature_level = 0;
 
-  base::ScopedNativeLibrary d3d12_library(
-      base::FilePath(FILE_PATH_LITERAL("d3d12.dll")));
-  if (!d3d12_library.is_valid())
+  Microsoft::WRL::ComPtr<IDXGIFactory1> dxgi_factory;
+  HRESULT hr = ::CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory));
+  if (FAILED(hr)) {
     return;
+  }
 
-  // The order of feature levels to attempt to create in D3D CreateDevice
+  Microsoft::WRL::ComPtr<IDXGIAdapter> dxgi_adapter;
+  hr = dxgi_factory->EnumAdapters(0, &dxgi_adapter);
+  if (FAILED(hr)) {
+    return;
+  }
+
+  if (!CanCreateD3D12Device(dxgi_adapter.Get())) {
+    return;
+  }
+
+  // The order of feature levels to attempt to create in D3D CreateDevice.
   const D3D_FEATURE_LEVEL feature_levels[] = {
       D3D_FEATURE_LEVEL_12_2, D3D_FEATURE_LEVEL_12_1, D3D_FEATURE_LEVEL_12_0,
       D3D_FEATURE_LEVEL_11_1, D3D_FEATURE_LEVEL_11_0};
 
-  PFN_D3D12_CREATE_DEVICE d3d12_create_device_proc =
-      reinterpret_cast<PFN_D3D12_CREATE_DEVICE>(
-          d3d12_library.GetFunctionPointer("D3D12CreateDevice"));
+  // For the default adapter only: EnumAdapters(0, ...).
+  // Check to see if the adapter supports Direct3D 12.
   Microsoft::WRL::ComPtr<ID3D12Device> d3d12_device;
-  if (d3d12_create_device_proc) {
-    Microsoft::WRL::ComPtr<IDXGIFactory1> dxgi_factory;
-    HRESULT hr = ::CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory));
-    if (FAILED(hr)) {
-      return;
+  for (auto level : feature_levels) {
+    if (SUCCEEDED(::D3D12CreateDevice(dxgi_adapter.Get(), level,
+                                      IID_PPV_ARGS(&d3d12_device)))) {
+      d3d12_feature_level = level;
+      break;
     }
+  }
 
-    Microsoft::WRL::ComPtr<IDXGIAdapter> dxgi_adapter;
-    hr = dxgi_factory->EnumAdapters(0, &dxgi_adapter);
-    if (FAILED(hr)) {
-      return;
-    }
+  // Query the maximum supported shader model version.
+  if (d3d12_device) {
+    // As per the documentation, CheckFeatureSupport will return E_INVALIDARG
+    // if the shader model is not known by the current runtime, so we loop in
+    // decreasing shader model version to determine the highest supported
+    // model:
+    // https://docs.microsoft.com/en-us/windows/win32/api/d3d12/ns-d3d12-d3d12_feature_data_shader_model.
+    const D3D_SHADER_MODEL shader_models[] = {
+        D3D_SHADER_MODEL_6_7, D3D_SHADER_MODEL_6_6, D3D_SHADER_MODEL_6_5,
+        D3D_SHADER_MODEL_6_4, D3D_SHADER_MODEL_6_3, D3D_SHADER_MODEL_6_2,
+        D3D_SHADER_MODEL_6_1, D3D_SHADER_MODEL_6_0, D3D_SHADER_MODEL_5_1,
+    };
 
-    if (!CanCreateD3D12Device(dxgi_adapter.Get())) {
-      return;
-    }
-
-    // For the default adapter only: EnumAdapters(0, ...).
-    // Check to see if the adapter supports Direct3D 12.
-    for (auto level : feature_levels) {
-      if (SUCCEEDED(d3d12_create_device_proc(dxgi_adapter.Get(), level,
-                                             _uuidof(ID3D12Device),
-                                             &d3d12_device))) {
-        d3d12_feature_level = level;
+    for (auto model : shader_models) {
+      D3D12_FEATURE_DATA_SHADER_MODEL shader_model_data = {};
+      shader_model_data.HighestShaderModel = model;
+      if (SUCCEEDED(d3d12_device->CheckFeatureSupport(
+              D3D12_FEATURE_SHADER_MODEL, &shader_model_data,
+              sizeof(shader_model_data)))) {
+        highest_shader_model_version = shader_model_data.HighestShaderModel;
         break;
       }
     }
+    // DirectML is supported starting on D3D12.
+    base::ScopedNativeLibrary dml_library(
+        base::ScopedNativeLibrary(base::LoadSystemLibrary(L"directml.dll")));
+    if (!dml_library.is_valid()) {
+      return;
+    }
+    // On older versions of windows DMLCreateDevice accepts a different
+    // number of parameters. We should use DMLCreateDevice1 which always
+    // takes the same number of parameters to ensure consistency
+    // among all versions of windows.
+    auto dml_create_device1_proc =
+        reinterpret_cast<decltype(DMLCreateDevice1)*>(
+            dml_library.GetFunctionPointer("DMLCreateDevice1"));
+    if (!dml_create_device1_proc) {
+      return;
+    }
+    Microsoft::WRL::ComPtr<IDMLDevice> dml_device;
+    if (FAILED(dml_create_device1_proc(
+            d3d12_device.Get(), DML_CREATE_DEVICE_FLAG_NONE,
+            DML_FEATURE_LEVEL_1_0, IID_PPV_ARGS(&dml_device)))) {
+      return;
+    }
 
-    // Query the maximum supported shader model version.
-    if (d3d12_device) {
-      // As per the documentation, CheckFeatureSupport will return E_INVALIDARG
-      // if the shader model is not known by the current runtime, so we loop in
-      // decreasing shader model version to determine the highest supported
-      // model:
-      // https://docs.microsoft.com/en-us/windows/win32/api/d3d12/ns-d3d12-d3d12_feature_data_shader_model.
-      const D3D_SHADER_MODEL shader_models[] = {
-          D3D_SHADER_MODEL_6_7, D3D_SHADER_MODEL_6_6, D3D_SHADER_MODEL_6_5,
-          D3D_SHADER_MODEL_6_4, D3D_SHADER_MODEL_6_3, D3D_SHADER_MODEL_6_2,
-          D3D_SHADER_MODEL_6_1, D3D_SHADER_MODEL_6_0, D3D_SHADER_MODEL_5_1,
-      };
+    DML_FEATURE_LEVEL feature_levels_requested[] = {
+        DML_FEATURE_LEVEL_1_0, DML_FEATURE_LEVEL_2_0, DML_FEATURE_LEVEL_2_1,
+        DML_FEATURE_LEVEL_3_0, DML_FEATURE_LEVEL_3_1, DML_FEATURE_LEVEL_4_0,
+        DML_FEATURE_LEVEL_4_1, DML_FEATURE_LEVEL_5_0};
 
-      for (auto model : shader_models) {
-        D3D12_FEATURE_DATA_SHADER_MODEL shader_model_data = {};
-        shader_model_data.HighestShaderModel = model;
-        if (SUCCEEDED(d3d12_device->CheckFeatureSupport(
-                D3D12_FEATURE_SHADER_MODEL, &shader_model_data,
-                sizeof(shader_model_data)))) {
-          highest_shader_model_version = shader_model_data.HighestShaderModel;
-          break;
-        }
-      }
-      // DirectML is supported starting on D3D12.
-      base::ScopedNativeLibrary dml_library(
-          base::ScopedNativeLibrary(base::LoadSystemLibrary(L"directml.dll")));
-      if (!dml_library.is_valid()) {
-        return;
-      }
-      // On older versions of windows DMLCreateDevice accepts a different
-      // number of parameters. We should use DMLCreateDevice1 which always
-      // takes the same number of parameters to ensure consistency
-      // among all versions of windows.
-      auto dml_create_device1_proc =
-          reinterpret_cast<decltype(DMLCreateDevice1)*>(
-              dml_library.GetFunctionPointer("DMLCreateDevice1"));
-      if (!dml_create_device1_proc) {
-        return;
-      }
-      Microsoft::WRL::ComPtr<IDMLDevice> dml_device;
-      if (FAILED(dml_create_device1_proc(
-              d3d12_device.Get(), DML_CREATE_DEVICE_FLAG_NONE,
-              DML_FEATURE_LEVEL_1_0, IID_PPV_ARGS(&dml_device)))) {
-        return;
-      }
+    DML_FEATURE_QUERY_FEATURE_LEVELS feature_levels_query = {
+        std::size(feature_levels_requested), feature_levels_requested};
 
-      DML_FEATURE_LEVEL feature_levels_requested[] = {
-          DML_FEATURE_LEVEL_1_0, DML_FEATURE_LEVEL_2_0, DML_FEATURE_LEVEL_2_1,
-          DML_FEATURE_LEVEL_3_0, DML_FEATURE_LEVEL_3_1, DML_FEATURE_LEVEL_4_0,
-          DML_FEATURE_LEVEL_4_1, DML_FEATURE_LEVEL_5_0};
-
-      DML_FEATURE_QUERY_FEATURE_LEVELS feature_levels_query = {
-          std::size(feature_levels_requested), feature_levels_requested};
-
-      DML_FEATURE_DATA_FEATURE_LEVELS feature_levels_supported = {};
-      if (SUCCEEDED(dml_device->CheckFeatureSupport(
-              DML_FEATURE_FEATURE_LEVELS, sizeof(feature_levels_query),
-              &feature_levels_query, sizeof(feature_levels_supported),
-              &feature_levels_supported))) {
-        directml_feature_level =
-            feature_levels_supported.MaxSupportedFeatureLevel;
-      }
+    DML_FEATURE_DATA_FEATURE_LEVELS feature_levels_supported = {};
+    if (SUCCEEDED(dml_device->CheckFeatureSupport(
+            DML_FEATURE_FEATURE_LEVELS, sizeof(feature_levels_query),
+            &feature_levels_query, sizeof(feature_levels_supported),
+            &feature_levels_supported))) {
+      directml_feature_level =
+          feature_levels_supported.MaxSupportedFeatureLevel;
     }
   }
 }
@@ -696,16 +683,6 @@ bool CollectD3D11FeatureInfo(D3D_FEATURE_LEVEL* d3d11_feature_level,
                              bool* has_discrete_gpu) {
   Microsoft::WRL::ComPtr<IDXGIFactory1> dxgi_factory;
   if (FAILED(::CreateDXGIFactory1(IID_PPV_ARGS(&dxgi_factory))))
-    return false;
-
-  base::ScopedNativeLibrary d3d11_library(
-      base::FilePath(FILE_PATH_LITERAL("d3d11.dll")));
-  if (!d3d11_library.is_valid())
-    return false;
-  PFN_D3D11_CREATE_DEVICE D3D11CreateDevice =
-      reinterpret_cast<PFN_D3D11_CREATE_DEVICE>(
-          d3d11_library.GetFunctionPointer("D3D11CreateDevice"));
-  if (!D3D11CreateDevice)
     return false;
 
   // The order of feature levels to attempt to create in D3D CreateDevice.
@@ -729,12 +706,12 @@ bool CollectD3D11FeatureInfo(D3D_FEATURE_LEVEL* d3d11_feature_level,
     }
     Microsoft::WRL::ComPtr<ID3D11Device> d3d11_device;
     D3D_FEATURE_LEVEL returned_feature_level = D3D_FEATURE_LEVEL_1_0_CORE;
-    if (FAILED(D3D11CreateDevice(dxgi_adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN,
-                                 /*Software=*/0,
-                                 /*Flags=*/0, kFeatureLevels,
-                                 _countof(kFeatureLevels), D3D11_SDK_VERSION,
-                                 &d3d11_device, &returned_feature_level,
-                                 /*ppImmediateContext=*/nullptr))) {
+    if (FAILED(::D3D11CreateDevice(dxgi_adapter.Get(), D3D_DRIVER_TYPE_UNKNOWN,
+                                   /*Software=*/0,
+                                   /*Flags=*/0, kFeatureLevels,
+                                   _countof(kFeatureLevels), D3D11_SDK_VERSION,
+                                   &d3d11_device, &returned_feature_level,
+                                   /*ppImmediateContext=*/nullptr))) {
       continue;
     }
     if (returned_feature_level > max_level)

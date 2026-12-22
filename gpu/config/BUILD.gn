@@ -194,7 +194,11 @@ component("config") {
   if (is_win) {
     sources += [ "gpu_info_collector_win.cc" ]
     deps += [ "//third_party/microsoft_dxheaders:dxguids" ]
-    libs = [ "dxgi.lib" ]
+    libs = [
+      "d3d11.lib",
+      "d3d12.lib",
+      "dxgi.lib",
+    ]
   }
   if (is_mac) {
     sources += [ "gpu_info_collector_mac.mm" ]
