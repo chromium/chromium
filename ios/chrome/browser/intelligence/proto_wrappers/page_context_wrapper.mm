@@ -563,6 +563,21 @@ bool IsUncheckedUrlIneligible(const GURL& url,
   return NO;
 }
 
+// Records completion status for whichever of APC and InnerText tasks are
+// enabled on this wrapper.
+- (void)recordAPCAndInnerTextTasksFinishedWithStatus:
+    (PageContextCompletionStatus)status {
+  if (_shouldGetAnnotatedPageContent) {
+    [_pageContextMetrics
+        executionFinishedForTask:PageContextTask::kAnnotatedPageContent
+            withCompletionStatus:status];
+  }
+  if (_shouldGetInnerText) {
+    [_pageContextMetrics executionFinishedForTask:PageContextTask::kInnerText
+                             withCompletionStatus:status];
+  }
+}
+
 // Marks the page context as force-detached and records `kProtected` metrics
 // for started APC/InnerText tasks once.
 - (void)markForceDetachPageContext {
@@ -572,16 +587,8 @@ bool IsUncheckedUrlIneligible(const GURL& url,
   _forceDetachPageContext = YES;
 
   if (_APCOrInnerTextTasksStarted) {
-    if (_shouldGetAnnotatedPageContent) {
-      [_pageContextMetrics
-          executionFinishedForTask:PageContextTask::kAnnotatedPageContent
-              withCompletionStatus:PageContextCompletionStatus::kProtected];
-    }
-    if (_shouldGetInnerText) {
-      [_pageContextMetrics
-          executionFinishedForTask:PageContextTask::kInnerText
-              withCompletionStatus:PageContextCompletionStatus::kProtected];
-    }
+    [self recordAPCAndInnerTextTasksFinishedWithStatus:
+              PageContextCompletionStatus::kProtected];
   }
 }
 
@@ -882,17 +889,8 @@ bool IsUncheckedUrlIneligible(const GURL& url,
   }
 
   if (webFrames.empty() || !mainFrame) {
-    if (_shouldGetAnnotatedPageContent) {
-      [_pageContextMetrics
-          executionFinishedForTask:PageContextTask::kAnnotatedPageContent
-              withCompletionStatus:PageContextCompletionStatus::kFailure];
-    }
-
-    if (_shouldGetInnerText) {
-      [_pageContextMetrics
-          executionFinishedForTask:PageContextTask::kInnerText
-              withCompletionStatus:PageContextCompletionStatus::kFailure];
-    }
+    [self recordAPCAndInnerTextTasksFinishedWithStatus:
+              PageContextCompletionStatus::kFailure];
 
     barrier.Run();
     return;
@@ -1727,11 +1725,20 @@ bool IsUncheckedUrlIneligible(const GURL& url,
   }
 }
 
-// Called when all JS extraction tasks are completed. It handles the remote
-// frame registration waiting logic before finalizing the APC tree.
+// Called when all JS extraction tasks are completed. Fails early with
+// `kFailure` (skipping attachment, size metrics, and remote-frame registration
+// waiting) when `main_frame_data` is unset; otherwise handles remote frame
+// registration waiting before finalizing the APC tree.
 - (void)handlePageContentExtractionCompletedWithBarrier:
     (base::RepeatingClosure)barrier {
   if (_forceDetachPageContext) {
+    barrier.Run();
+    return;
+  }
+
+  if (!_rootAPCNode->has_main_frame_data()) {
+    [self recordAPCAndInnerTextTasksFinishedWithStatus:
+              PageContextCompletionStatus::kFailure];
     barrier.Run();
     return;
   }

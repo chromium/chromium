@@ -13930,7 +13930,8 @@ TEST_F(PageContextWrapperEligibilityTest,
 }
 
 // Tests that an eligible body-less HTML document (`eligibilityMetaTagsOnly`)
-// does not crash or spuriously detach with `kForceDetachError`.
+// fails with `kAPCError` rather than crashing or spuriously detaching with
+// `kForceDetachError`.
 TEST_F(PageContextWrapperEligibilityTest,
        EligibleBodylessDocumentDoesNotForceDetach) {
   page_helper_->StartAllServers();
@@ -13956,8 +13957,8 @@ TEST_F(PageContextWrapperEligibilityTest,
             ^(PageContextWrapper* wrapper) {
               wrapper.shouldGetAnnotatedPageContent = YES;
             });
-    ASSERT_TRUE(response.has_value());
-    EXPECT_TRUE(response.value()->has_annotated_page_content());
+    ASSERT_FALSE(response.has_value());
+    EXPECT_EQ(response.error(), PageContextWrapperError::kAPCError);
   }
 }
 
@@ -14169,4 +14170,230 @@ TEST_F(PageContextWrapperEligibilityTest,
   PageContextWrapperCallbackResponse response = future.Take();
   ASSERT_FALSE(response.has_value());
   EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+}
+
+// Tests that rich APC extraction fails with `kAPCError` and skips size metrics
+// when main-frame JS extraction returns null (missing `document.body`).
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_MissingMainFrameBody_RichFailsWithAPCError) {
+  std::unique_ptr<HtmlComponent> page_structure =
+      HtmlPage("MissingBody", Paragraph("Hello"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+  CallJavascript("document.body.remove();");
+
+  base::HistogramTester histogram_tester;
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetDefaultRichExtraction(true).Build();
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kAPCError);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.AnnotatedPageContent.Failure.Rich.Latency", 1);
+  histogram_tester.ExpectTotalCount("IOS.PageContext.Overall.Failure.Latency",
+                                    1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.AnnotatedPageContent.Rich.ByteSize", 0);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.AnnotatedPageContent.Rich.HighRangeSizeInKB", 0);
+}
+
+// Tests that both innerText-only and light APC extraction fail when main-frame
+// JS extraction returns null (missing `document.body`).
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_MissingMainFrameBody_InnerTextAndLightAPCFail) {
+  std::unique_ptr<HtmlComponent> page_structure =
+      HtmlPage("MissingBody", Paragraph("Hello"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+  CallJavascript("document.body.remove();");
+
+  {
+    base::HistogramTester histogram_tester;
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+          wrapper.shouldGetInnerText = YES;
+        });
+    ASSERT_FALSE(response.has_value());
+    EXPECT_EQ(response.error(), PageContextWrapperError::kInnerTextError);
+    histogram_tester.ExpectTotalCount(
+        "IOS.PageContext.InnerText.Failure.Latency", 1);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+          wrapper.shouldGetAnnotatedPageContent = YES;
+        });
+    ASSERT_FALSE(response.has_value());
+    EXPECT_EQ(response.error(), PageContextWrapperError::kAPCError);
+    histogram_tester.ExpectTotalCount(
+        "IOS.PageContext.AnnotatedPageContent.Failure.InnerTextOnly.Latency",
+        1);
+  }
+
+  {
+    base::HistogramTester histogram_tester;
+    PageContextWrapperConfig config = PageContextWrapperConfigBuilder()
+                                          .SetDefaultRichExtraction(true)
+                                          .Build();
+    PageContextWrapperCallbackResponse response =
+        RunPageContextWrapperWithConfig(
+            web_state(), config, ^(PageContextWrapper* wrapper) {
+              wrapper.shouldGetAnnotatedPageContent = YES;
+              wrapper.shouldGetInnerText = YES;
+            });
+    ASSERT_FALSE(response.has_value());
+    EXPECT_EQ(response.error(), PageContextWrapperError::kAPCError);
+    histogram_tester.ExpectTotalCount(
+        "IOS.PageContext.AnnotatedPageContent.Failure.Rich.Latency", 1);
+    histogram_tester.ExpectTotalCount(
+        "IOS.PageContext.InnerText.Failure.Latency", 1);
+  }
+}
+
+// Tests that a valid empty HTML body still succeeds in rich APC and innerText
+// modes.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_EmptyBodyHtml_StillSucceeds) {
+  std::unique_ptr<HtmlComponent> page_structure =
+      HtmlPage("EmptyBody", RawHtml(""));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  PageContextWrapperConfig config =
+      PageContextWrapperConfigBuilder().SetDefaultRichExtraction(true).Build();
+  PageContextWrapperCallbackResponse rich_response =
+      RunPageContextWrapperWithConfig(
+          web_state(), config, ^(PageContextWrapper* wrapper) {
+            wrapper.shouldGetAnnotatedPageContent = YES;
+          });
+  ASSERT_TRUE(rich_response.has_value());
+  EXPECT_TRUE(
+      rich_response.value()->annotated_page_content().has_main_frame_data());
+
+  PageContextWrapperCallbackResponse inner_text_response =
+      RunPageContextWrapper(web_state(), ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetInnerText = YES;
+      });
+  EXPECT_TRUE(inner_text_response.has_value());
+}
+
+// Tests that a sub-frame returning null (missing `document.body`) does not fail
+// extraction when the main frame succeeds.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_SubframeMissingBody_MainFrameStillSucceeds) {
+  std::unique_ptr<HtmlComponent> page_structure = HtmlPage(
+      "MainWithEmptySubframe", Paragraph("MainBodyText"),
+      Iframe(TestOrigin::kCrossB,
+             HtmlPage("Child",
+                      RawHtml("<script>document.body.remove();</script>")),
+             "child_frame"));
+  web::test::LoadHtml(
+      base::SysUTF8ToNSString(page_helper_->Build(page_structure)),
+      test_server_.GetURL(kMainPagePath), web_state());
+
+  auto* frames_manager = extractor_feature()->GetWebFramesManager(web_state());
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+      ^bool {
+        for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+          if (frame && !frame->IsMainFrame()) {
+            return true;
+          }
+        }
+        return false;
+      }));
+
+  PageContextWrapperConfig config = PageContextWrapperConfigBuilder()
+                                        .SetGraftCrossOriginFrameContent(true)
+                                        .SetUseRichExtraction(true)
+                                        .Build();
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_TRUE(response.has_value());
+  EXPECT_TRUE(response.value()->annotated_page_content().has_main_frame_data());
+  std::vector<std::string> texts;
+  AppendAnnotatedText(response.value()->annotated_page_content().root_node(),
+                      texts);
+  EXPECT_THAT(texts, testing::Contains("MainBodyText"));
+}
+
+// Tests that a subframe JS force-detach still yields `kForceDetachError` and
+// does not overwrite `PageProtected` metrics with `Failure` when the main frame
+// lacks `document.body`.
+TEST_F(PageContextWrapperTest,
+       PopulatePageContext_MissingMainFrameBody_ForceDetachPrecedence) {
+  std::unique_ptr<HtmlComponent> page_structure =
+      HtmlPage("MissingBody", Paragraph("Hello"),
+               Iframe(TestOrigin::kCrossB,
+                      HtmlPage("Child", Paragraph("Child")), "child_frame"));
+  page_helper_->Build(page_structure);
+  GURL child_url = page_helper_->GetUrlForId("child_frame");
+  ASSERT_TRUE(child_url.is_valid());
+  web::test::LoadHtml(@"<html><body></body></html>",
+                      test_server_.GetURL(kMainPagePath), web_state());
+  // Remove `document.body` before attaching the iframe to `documentElement` so
+  // the subframe stays alive while the main frame lacks `document.body`.
+  CallJavascript(
+      base::StringPrintf("document.body.remove();"
+                         "const f = document.createElement('iframe');"
+                         "f.src = '%s';"
+                         "document.documentElement.appendChild(f);"
+                         "true;",
+                         child_url.spec().c_str()));
+  ASSERT_TRUE([CallJavascript("document.body === null;") boolValue]);
+
+  auto* frames_manager = extractor_feature()->GetWebFramesManager(web_state());
+  web::WebFrame* child_frame = nullptr;
+  ASSERT_TRUE(base::test::ios::WaitUntilConditionOrTimeout(
+      base::test::ios::kWaitForPageLoadTimeout, /*run_message_loop=*/true,
+      ^bool {
+        for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+          if (frame && !frame->IsMainFrame()) {
+            return true;
+          }
+        }
+        return false;
+      }));
+  for (web::WebFrame* frame : frames_manager->GetAllWebFrames()) {
+    if (frame && !frame->IsMainFrame()) {
+      child_frame = frame;
+      break;
+    }
+  }
+  ASSERT_TRUE(child_frame);
+
+  base::test::TestFuture<const base::Value*> js_future;
+  ASSERT_TRUE(child_frame->ExecuteJavaScript(
+      u"window.__gCrWeb = window.__gCrWeb || {}; "
+      u"window.__gCrWeb.pageContext = {shouldDetach: true}; true;",
+      js_future.GetCallback()));
+  ASSERT_TRUE(js_future.Wait());
+
+  base::HistogramTester histogram_tester;
+  PageContextWrapperConfig config = PageContextWrapperConfigBuilder()
+                                        .SetGraftCrossOriginFrameContent(true)
+                                        .SetUseRichExtraction(true)
+                                        .Build();
+  PageContextWrapperCallbackResponse response = RunPageContextWrapperWithConfig(
+      web_state(), config, ^(PageContextWrapper* wrapper) {
+        wrapper.shouldGetAnnotatedPageContent = YES;
+      });
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error(), PageContextWrapperError::kForceDetachError);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.AnnotatedPageContent.PageProtected.Rich.Latency", 1);
+  histogram_tester.ExpectTotalCount(
+      "IOS.PageContext.AnnotatedPageContent.Failure.Rich.Latency", 0);
 }
