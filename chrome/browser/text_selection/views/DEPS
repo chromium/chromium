@@ -1,0 +1,18 @@
+include_rules = [
+  "+ui/accessibility",
+  "+ui/base/interaction",
+  "+ui/base/metadata",
+  "+ui/base/mojom",
+  "+ui/base/ui_base_types.h",
+  "+ui/display",
+  "+ui/gfx",
+  "+ui/ozone/public/ozone_platform.h",
+  "+ui/views",
+]
+
+specific_include_rules = {
+  ".*_unittest\\.cc": [
+    "+chrome/test/views",
+    "+ui/events",
+  ],
+}

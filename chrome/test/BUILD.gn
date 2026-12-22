@@ -3573,6 +3573,7 @@ test("unit_tests") {
   }
   if (toolkit_views) {
     deps += [
+      "//chrome/browser/text_selection/views:unit_tests",
       "//chrome/browser/ui/location_bar:unit_tests",
       "//chrome/browser/ui/toolbar:unit_tests",
       "//chrome/browser/ui/views:unit_tests",
