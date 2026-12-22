@@ -18,6 +18,8 @@
 #import "base/test/scoped_feature_list.h"
 #import "base/test/task_environment.h"
 #import "base/timer/elapsed_timer.h"
+#import "components/feature_engagement/public/event_constants.h"
+#import "components/feature_engagement/test/mock_tracker.h"
 #import "components/metrics/metrics_pref_names.h"
 #import "components/metrics/metrics_service.h"
 #import "components/password_manager/core/common/browser_assisted_login_type.h"
@@ -43,11 +45,13 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_opener.h"
 #import "ios/chrome/browser/signin/model/signin_util.h"
+#import "ios/chrome/common/app_group/app_group_constants.h"
 #import "ios/chrome/common/app_group/app_group_metrics.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/testing/scoped_block_swizzler.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "net/base/network_change_notifier.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/platform_test.h"
 #import "third_party/ocmock/OCMock/OCMock.h"
 #import "third_party/ocmock/gtest_support.h"
@@ -1206,4 +1210,30 @@ TEST_F(MetricsMediatorPermissionsTest, OptOutClearsLogRecordAndSessionIdPrefs) {
           ->IsDefaultValue());
   EXPECT_TRUE(local_state->FindPreference(metrics::prefs::kMetricsSessionID)
                   ->IsDefaultValue());
+}
+
+// Tests that `_credentialExtensionWasUsed` state is isolated per
+// `MetricsMediator` instance and reset after notifying the tracker.
+TEST_F(MetricsMediatorTest, CredentialExtensionWasUsedIsPerInstance) {
+  NSUserDefaults* shared_defaults = app_group::GetGroupUserDefaults();
+  [shared_defaults setInteger:1
+                       forKey:app_group::kCredentialExtensionPasswordUseCount];
+
+  MetricsMediator* mediator1 = [[MetricsMediator alloc] init];
+  MetricsMediator* mediator2 = [[MetricsMediator alloc] init];
+  [mediator1 setAppGroupMetricsEnabled:NO];
+
+  testing::StrictMock<feature_engagement::test::MockTracker> tracker;
+  [mediator2 notifyCredentialProviderWasUsed:&tracker];
+
+  EXPECT_CALL(
+      tracker,
+      NotifyEvent(feature_engagement::events::kMadeForIOSPromoConditionsMet))
+      .Times(1);
+  [mediator1 notifyCredentialProviderWasUsed:&tracker];
+  // A second call on the same instance should not fire again.
+  [mediator1 notifyCredentialProviderWasUsed:&tracker];
+
+  [shared_defaults
+      removeObjectForKey:app_group::kCredentialExtensionPasswordUseCount];
 }

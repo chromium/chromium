@@ -4,6 +4,7 @@
 
 #import "ios/chrome/app/application_delegate/metrics_mediator.h"
 
+#import <Foundation/Foundation.h>
 #import <mach/mach.h>
 #import <sys/sysctl.h>
 
@@ -351,10 +352,10 @@ using metrics_mediator::kAppEnteredBackgroundDateKey;
 @implementation MetricsMediator {
   // Whether MetricKit subscriber has been initialized for the current session.
   BOOL _metricKitSubscriberInitialized;
-}
 
-// Indicates whether credential extension was used while chrome was inactive.
-BOOL _credentialExtensionWasUsed = NO;
+  // Indicates whether credential extension was used while chrome was inactive.
+  BOOL _credentialExtensionWasUsed;
+}
 
 #pragma mark - Public methods.
 
