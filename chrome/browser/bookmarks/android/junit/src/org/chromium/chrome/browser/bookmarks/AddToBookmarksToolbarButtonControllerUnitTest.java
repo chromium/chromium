@@ -4,7 +4,9 @@
 
 package org.chromium.chrome.browser.bookmarks;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -330,6 +332,62 @@ public class AddToBookmarksToolbarButtonControllerUnitTest {
                             Assert.assertNotEquals(
                                     originalDrawable, buttonData.getButtonSpec().getDrawable());
                             // The provider should have notified of a change.
+                            verify(mButtonDataObserver).buttonDataChanged(/* canShowHint= */ true);
+                        });
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h820dp")
+    public void testRefreshBookmarkIcon_skippedOnTablet() {
+        mActivityScenarioRule
+                .getScenario()
+                .onActivity(
+                        activity -> {
+                            Tab anotherTab = mock(Tab.class);
+                            createController(activity);
+                            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+                            verify(mTab).addObserver(mTabObserverCaptor.capture());
+                            verify(mBookmarkModel)
+                                    .addObserver(mBookmarkModelObserverCaptor.capture());
+
+                            mTabSupplier.set(anotherTab);
+                            mTabObserverCaptor.getValue().onUrlUpdated(anotherTab);
+                            mBookmarkModelObserverCaptor.getValue().bookmarkModelChanged();
+
+                            verify(mBookmarkModel, never()).hasBookmarkIdForTab(any());
+                        });
+    }
+
+    @Test
+    @Config(qualifiers = "w600dp-h820dp")
+    public void testRefreshBookmarkIcon_refreshesWhenTransitioningFromTabletToPhone() {
+        mActivityScenarioRule
+                .getScenario()
+                .onActivity(
+                        activity -> {
+                            when(mBookmarkModel.hasBookmarkIdForTab(mTab)).thenReturn(true);
+                            AddToBookmarksToolbarButtonController controller =
+                                    createController(activity);
+                            Shadows.shadowOf(Looper.getMainLooper()).idle();
+
+                            verify(mBookmarkModel, never()).hasBookmarkIdForTab(any());
+                            ButtonData buttonData = controller.get(mTab);
+                            Drawable originalDrawable = buttonData.getButtonSpec().getDrawable();
+                            String originalDescription =
+                                    buttonData.getButtonSpec().getContentDescription();
+
+                            controller.addObserver(mButtonDataObserver);
+                            applyQualifiers(activity, "w390dp-h820dp");
+
+                            buttonData = controller.get(mTab);
+                            Assert.assertTrue(buttonData.canShow());
+                            verify(mBookmarkModel).hasBookmarkIdForTab(mTab);
+                            Assert.assertNotEquals(
+                                    originalDescription,
+                                    buttonData.getButtonSpec().getContentDescription());
+                            Assert.assertNotEquals(
+                                    originalDrawable, buttonData.getButtonSpec().getDrawable());
                             verify(mButtonDataObserver).buttonDataChanged(/* canShowHint= */ true);
                         });
     }

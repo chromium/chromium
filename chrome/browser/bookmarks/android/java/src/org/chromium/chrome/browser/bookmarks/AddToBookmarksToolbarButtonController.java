@@ -104,6 +104,8 @@ public class AddToBookmarksToolbarButtonController extends BaseButtonDataProvide
         mTrackerSupplier = trackerSupplier;
         mContext = context;
 
+        mIsTablet = DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext);
+
         mBookmarkModelSupplier = bookmarkModelSupplier;
         mActivityLifecycleDispatcher.register(this);
         mBookmarkModelSupplier.addSyncObserverAndPostIfNonNull(mBookmarkModelSupplierObserver);
@@ -129,11 +131,10 @@ public class AddToBookmarksToolbarButtonController extends BaseButtonDataProvide
                         .setOnClickListener(this)
                         .setButtonVariant(AdaptiveToolbarButtonVariant.ADD_TO_BOOKMARKS)
                         .build();
-
-        mIsTablet = DeviceFormFactor.isNonMultiDisplayContextOnTablet(mContext);
     }
 
     private void refreshBookmarkIcon() {
+        if (mIsTablet) return;
         Tab activeTab = mActiveTabSupplier.get();
         if (activeTab == null) return;
         BookmarkModel bookmarkModel = mBookmarkModelSupplier.get();
@@ -176,6 +177,9 @@ public class AddToBookmarksToolbarButtonController extends BaseButtonDataProvide
         mIsTablet = isTablet;
 
         mButtonData.setCanShow(shouldShowButton(mActiveTabSupplier.get()));
+        if (!mIsTablet) {
+            refreshBookmarkIcon();
+        }
     }
 
     @Override
