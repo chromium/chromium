@@ -7,6 +7,8 @@ import argparse
 import json
 import sys
 
+import gn_helpers
+
 
 def main():
   parser = argparse.ArgumentParser()
@@ -28,6 +30,11 @@ def main():
   ):
     parser.error('Default mode expects //foo --as=buildfile --all')
 
+  gn_args = gn_helpers.ReadArgsGN(args.outdir)
+  target_cpu = gn_args.get('target_cpu')
+  if target_cpu is not None and gn_args.get('chrome_pgo_phase') != 0:
+    parser.error('Expected chrome_pgo_phase = 0 when overriding target_cpu')
+
   print("""\
 WARNING at build arg file (use "gn args <out_dir>" to edit):32:24: Build argument has no effect.
 some_var = true
@@ -39,6 +46,23 @@ To view all possible args, run "gn args --list <out_dir>"
 
 The build continued as if that argument was unspecified.
 """)
+  if target_cpu == 'arm64':
+    if args.format == 'json':
+      if args.what == 'deps':
+        print(
+          json.dumps(
+            {
+              '//foo:foo': {'deps': ['//third_party/sample6:arm64_only']},
+              '//third_party/sample6:arm64_only': {'deps': []},
+            }
+          )
+        )
+      else:
+        print(json.dumps({}))
+    else:
+      print(f'{args.root}/third_party/sample6/BUILD.gn')
+    return 0
+
   if args.format == 'json':
     if args.what == 'deps':
       print(

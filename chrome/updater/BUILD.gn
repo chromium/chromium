@@ -92,6 +92,13 @@ if (is_win || is_mac || is_linux) {
       "--target-os",
       target_os,
     ]
+    if (is_mac) {
+      _gn_target_cpus = [
+        "x64",
+        "arm64",
+      ]
+      args += [ "--gn-target-cpus=$_gn_target_cpus" ]
+    }
     outputs = [ _license_path ]
   }
 

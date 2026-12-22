@@ -31,6 +31,7 @@ _REPOSITORY_ROOT = os.path.abspath(
 sys.path.insert(0, os.path.join(_REPOSITORY_ROOT, 'build'))
 import action_helpers
 import find_depot_tools
+import gn_helpers
 
 find_depot_tools.add_depot_tools_to_path()
 
@@ -1097,44 +1098,60 @@ def FindThirdPartyDeps(
   extra_third_party_dirs: Optional[List[str]] = None,
   extra_allowed_dirs: Optional[List[str]] = None,
   exclude_build_tool_deps: bool = False,
+  gn_target_cpus: Optional[List[str]] = None,
 ):
   if not gn_out_dir:
     raise RuntimeError("--gn-out-dir is required if --gn-target is used.")
+
+  cpus = gn_target_cpus or [None]
+  gn_deps = set()
 
   # Generate gn project in temp directory and use it to find dependencies.
   # Current gn directory cannot be used when we run this script in a gn action
   # rule, because gn always evaluate *.gn/*.gni and causes side-effect
   # by `write_file`, `exec_script` or so, and "gn desc" requires "build.ninja".
   # If only "args.gn", it fails with "ERROR Not a build directory."
-  with tempfile.TemporaryDirectory(
-    dir=os.path.join(gn_out_dir, '..')
-  ) as tmp_dir:
-    shutil.copy(os.path.join(gn_out_dir, "args.gn"), tmp_dir)
-    # "gn desc" requires "build.ninja", but ok with empty "build.ninja".
-    # "gn gen" is slow and requires too much memory.
-    with open(os.path.join(tmp_dir, "build.ninja"), "w") as w:
-      pass
-    base_cmd = _GnBinary() + ["desc", "--root=%s" % scan_root, tmp_dir]
-    if exclude_build_tool_deps:
-      deps_by_target = _ParseGnDescJson(
-        _RunGnDesc(base_cmd + ["//*", "deps", "--format=json"])
-      )
-      metadata_by_target = _ParseGnDescJson(
-        _RunGnDesc(base_cmd + ["//*", "metadata", "--format=json"])
-      )
-      gn_deps = _CollectTargetBuildFilesFromGnGraph(
-        scan_root, gn_target, deps_by_target, metadata_by_target
-      )
-    else:
-      stdout = _RunGnDesc(
-        base_cmd + [gn_target, "deps", "--as=buildfile", "--all"]
-      )
-      # Filter out any warnings messages. E.g. those about unused GN args.
-      # https://crbug.com/444024516
-      gn_deps = [l for l in stdout.splitlines() if l.endswith('BUILD.gn')]
+  for cpu in cpus:
+    with tempfile.TemporaryDirectory(
+      dir=os.path.join(gn_out_dir, '..')
+    ) as tmp_dir:
+      tmp_args_gn = os.path.join(tmp_dir, "args.gn")
+      shutil.copyfile(os.path.join(gn_out_dir, "args.gn"), tmp_args_gn)
+      if cpu is not None:
+        with open(tmp_args_gn, "a", encoding="utf-8") as f:
+          f.write(f"\ntarget_cpu = {gn_helpers.ToGNString(cpu)}\n")
+          # The checkout may not have the PGO profile for the other CPU.
+          f.write("chrome_pgo_phase = 0\n")
+      # "gn desc" requires "build.ninja", but ok with empty "build.ninja".
+      # "gn gen" is slow and requires too much memory.
+      with open(os.path.join(tmp_dir, "build.ninja"), "w") as w:
+        pass
+      base_cmd = _GnBinary() + ["desc", "--root=%s" % scan_root, tmp_dir]
+      if exclude_build_tool_deps:
+        deps_by_target = _ParseGnDescJson(
+          _RunGnDesc(base_cmd + ["//*", "deps", "--format=json"])
+        )
+        metadata_by_target = _ParseGnDescJson(
+          _RunGnDesc(base_cmd + ["//*", "metadata", "--format=json"])
+        )
+        gn_deps.update(
+          _CollectTargetBuildFilesFromGnGraph(
+            scan_root, gn_target, deps_by_target, metadata_by_target
+          )
+        )
+      else:
+        stdout = _RunGnDesc(
+          base_cmd + [gn_target, "deps", "--as=buildfile", "--all"]
+        )
+        # Filter out any warnings messages. E.g. those about unused GN args.
+        # https://crbug.com/444024516
+        gn_deps.update(l for l in stdout.splitlines() if l.endswith('BUILD.gn'))
 
+  # GN may not track BUILD.gn files used only by another CPU.
+  if gn_target_cpus:
+    _read_paths.update(gn_deps)
   third_party_deps = GetThirdPartyDepsFromGNDepsOutput(
-    scan_root, gn_deps, exclude_dirs, extra_allowed_dirs
+    scan_root, sorted(gn_deps), exclude_dirs, extra_allowed_dirs
   )
   if extra_third_party_dirs:
     third_party_deps.update(extra_third_party_dirs)
@@ -1158,6 +1175,7 @@ def _DiscoverMetadatas(args):
       extra_third_party_dirs,
       args.extra_allowed_dirs,
       exclude_build_tool_deps=args.exclude_build_tool_deps,
+      gn_target_cpus=args.gn_target_cpus,
     )
 
     # Sanity-check to raise a build error if invalid gn_... settings are
@@ -1679,6 +1697,10 @@ def _AddCommonArgs(parser):
   )
   parser.add_argument('--gn-target', help='GN target to scan for dependencies.')
   parser.add_argument(
+    '--gn-target-cpus',
+    help='GN list of target_cpu values to scan with --gn-target and union.',
+  )
+  parser.add_argument(
     '--exclude-build-tool-deps',
     action='store_true',
     help=(
@@ -1775,6 +1797,9 @@ def main():
   args = parser.parse_args()
   if args.exclude_build_tool_deps and not args.gn_target:
     parser.error('--exclude-build-tool-deps requires --gn-target.')
+  if args.gn_target_cpus and not args.gn_target:
+    parser.error('--gn-target-cpus requires --gn-target.')
+  args.gn_target_cpus = action_helpers.parse_gn_list(args.gn_target_cpus)
   args.extra_third_party_dirs = action_helpers.parse_gn_list(
     args.extra_third_party_dirs
   )

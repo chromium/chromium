@@ -106,6 +106,10 @@ class LicensesIntegrationTest(unittest.TestCase):
     if gn_target:
       # The gn binary is faked out.
       env['LICENSES_GN_PATH'] = str(_THIS_DIR / 'mock_gn.py')
+      build_dir = str(_THIS_DIR.parents[2] / 'build')
+      env['PYTHONPATH'] = os.pathsep.join(
+        filter(None, [build_dir, env.get('PYTHONPATH')])
+      )
       args += [
         '--gn-target',
         gn_target,
@@ -179,6 +183,27 @@ stderr:
       'list',
       gn_target='//foo',
       extra_args=['--exclude-build-tool-deps'],
+    )
+
+  def test_list_with_gn_target_cpus_exclude_build_tool_deps(self):
+    self._run_test(
+      'list',
+      gn_target='//foo',
+      extra_args=[
+        '--exclude-build-tool-deps',
+        '--gn-target-cpus=["x64", "arm64"]',
+      ],
+    )
+
+  def test_license_file_csv_with_gn_target_cpus(self):
+    self._run_test(
+      'license_file',
+      gn_target='//foo',
+      use_depfile=True,
+      extra_args=[
+        '--format=csv',
+        '--gn-target-cpus=["x64", "arm64"]',
+      ],
     )
 
   def test_license_file_txt(self):

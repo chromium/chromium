@@ -7,6 +7,7 @@ import("//remoting/build/config/remoting_build.gni")
 # Generates the CREDITS.txt file in $root_build_dir/gen/remoting.
 # Parameters:
 #   gn_target: The target whose dependencies should be listed in the credits.
+#   gn_target_cpus (optional): List of target_cpu values to union.
 template("remoting_credits") {
   action(target_name) {
     credits_source_dir = "//remoting/host/installer"
@@ -42,5 +43,9 @@ template("remoting_credits") {
       "--gn-out-dir",
       ".",
     ]
+
+    if (defined(invoker.gn_target_cpus)) {
+      args += [ "--gn-target-cpus=${invoker.gn_target_cpus}" ]
+    }
   }
 }

@@ -1,0 +1,22 @@
+exit code: 0
+stdout:
+stderr:
+output:
+"Library Name","Link to LICENSE file","License Name","Binary which uses library","License text for library included?","Source code for library includes the mirrored source?","Authorization date","Validation"
+"The Chromium Project","https://chromium.googlesource.com/chromium/src/+/main/LICENSE","BSD-3-Clause","Chromium","Yes","Yes","N/A","ALLOWED"
+"AlwaysIncluded","https://chromium.googlesource.com/chromium/src/+/main/extra_dir/LICENSE","Apache 2.0","Chromium","Yes","Yes","N/A","UNKNOWN[Apache 2.0]"
+"Sample 3","https://chromium.googlesource.com/chromium/src/+/main/third_party/sample3/the_license","Apache-2.0","Chromium","Yes","Yes","N/A","ALLOWED"
+"Sample 6 (Reciprocal)","https://chromium.googlesource.com/chromium/src/+/main/third_party/sample6/LICENSE","CDDL-1.0","Chromium","Yes","Yes","N/A","ALLOWED"
+"Sample Library 2a","https://chromium.googlesource.com/chromium/src/+/main/third_party/sample2/LICENSE.apache, https://chromium.googlesource.com/chromium/src/+/main/third_party/sample2/LICENSE.mit","Apache 2.0, MIT","Chromium","Yes","Yes","N/A","UNKNOWN[Apache 2.0]"
+depfile:
+{REL_TMP}/out/test_output.txt: \
+ {REL_TMP}/mock_root/extra_dir/README.chromium \
+ {REL_TMP}/mock_root/some/other/dir/BUILD.gn \
+ {REL_TMP}/mock_root/test_dir_invalid_metadata/README.chromium \
+ {REL_TMP}/mock_root/third_party/pruned/BUILD.gn \
+ {REL_TMP}/mock_root/third_party/sample2/BUILD.gn \
+ {REL_TMP}/mock_root/third_party/sample2/README.chromium \
+ {REL_TMP}/mock_root/third_party/sample3/BUILD.gn \
+ {REL_TMP}/mock_root/third_party/sample6/BUILD.gn \
+ {REL_TMP}/mock_root/third_party/sample6/README.chromium \
+ build.ninja
