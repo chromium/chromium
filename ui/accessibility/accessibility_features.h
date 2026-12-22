@@ -55,6 +55,8 @@ AX_BASE_EXPORT bool IsAccessibilityPruneRedundantInlineConnectivityEnabled();
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(kAccessibilityCheckAXNodeIDs);
 AX_BASE_EXPORT bool IsAccessibilityCheckAXNodeIDsEnabled();
 
+// Compute word boundaries lazily across inline text boxes in live desktop
+// accessibility trees instead of serializing per-box word offsets in Blink.
 AX_BASE_EXPORT BASE_DECLARE_FEATURE(
     kAccessibilityBrowserContextualWordBoundaries);
 AX_BASE_EXPORT bool IsAccessibilityBrowserContextualWordBoundariesEnabled();

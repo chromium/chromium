@@ -1006,13 +1006,6 @@ const AXTreeData& AXTree::data() const {
   return data_;
 }
 
-void AXTree::SetBlinkWordBoundarySource(bool enabled) {
-  if (blink_word_boundary_source_ != enabled) {
-    MarkAllWordBoundaryCachesDirty();
-    blink_word_boundary_source_ = enabled;
-  }
-}
-
 void AXTree::MarkAllWordBoundaryCachesDirty() {
   // Each scope refreshes independently. A single dirty bit can't be cleared
   // after the first lookup. Advancing the generation marks all older caches
@@ -1021,8 +1014,7 @@ void AXTree::MarkAllWordBoundaryCachesDirty() {
 }
 
 std::optional<uint64_t> AXTree::GetWordBoundaryCacheGeneration() const {
-  if (!blink_word_boundary_source_ ||
-      !features::IsAccessibilityBrowserContextualWordBoundariesEnabled()) {
+  if (!features::IsAccessibilityBrowserContextualWordBoundariesEnabled()) {
     return std::nullopt;
   }
   return word_boundary_cache_generation_;
@@ -1466,8 +1458,7 @@ bool AXTree::UnserializeImpl(const AXTreeUpdate& update,
                     update_state.reparenting_node_ids);
 
   // Old-state observers can still populate the cache up to this point.
-  if (blink_word_boundary_source_ &&
-      update_state.RequiresTreeWideWordCacheInvalidation()) {
+  if (update_state.RequiresTreeWideWordCacheInvalidation()) {
     MarkAllWordBoundaryCachesDirty();
   }
 

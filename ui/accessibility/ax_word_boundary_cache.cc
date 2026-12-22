@@ -41,9 +41,7 @@ bool IsEditable(const AXNode& node) {
   return node.HasState(ax::mojom::State::kEditable);
 }
 
-bool IsForeignSubtree(const AXNode& node) {
-  // Blink stitches plugin vectors into its own update under the embed node.
-  // Keep the entire plugin source on its existing attribute path.
+bool IsEmbeddingBoundary(const AXNode& node) {
   return IsEmbeddingElement(node.GetRole()) || node.GetRole() == Role::kPdfRoot;
 }
 
@@ -84,7 +82,7 @@ bool IsNonTextWordBoundary(const AXNode& node) {
 bool IsBoundary(const AXNode& node) {
   if (node.IsLineBreak() || node.GetRole() == Role::kListMarker ||
       node.GetRole() == Role::kRuby ||
-      node.GetRole() == Role::kRubyAnnotation || IsForeignSubtree(node)) {
+      node.GetRole() == Role::kRubyAnnotation || IsEmbeddingBoundary(node)) {
     return true;
   }
   return !node.IsText() && IsNonTextWordBoundary(node);
@@ -322,7 +320,10 @@ AXWordBoundaryCache::Scope AXWordBoundaryCache::FindScope(const AXNode& box) {
   // A platform leaf bounds the walk, not every word inside it. Check higher
   // ancestors for foreign subtrees or nested text even after finding a root.
   for (const AXNode* p = text; p; p = p->GetParent()) {
-    if (IsForeignSubtree(*p)) {
+    // Blink stitches plugin updates under <embed> (kEmbeddedObject). Same-tree
+    // children of <object> (kPluginObject) are Blink fallback HTML. The object
+    // still bounds the run, but its text needs Blink's word rules.
+    if (IsEmbeddingBoundary(*p) && p->GetRole() != Role::kPluginObject) {
       return {nullptr, false};
     }
     if (p != text) {

@@ -607,12 +607,6 @@ void ExpectWords(const AXTree& tree,
 
 class AXBrowserWordTest : public testing::Test, public TestSingleAXTreeManager {
  protected:
-  AXTree& InitBlinkTree(AXTreeUpdate update) {
-    AXTree& tree = *Init(std::move(update));
-    tree.SetBlinkWordBoundarySource(true);
-    return tree;
-  }
-
   static bool HasCachedScope(const AXTree& tree, AXNodeID id) {
     const AXNode* root = tree.GetFromId(id);
     if (!root) {
@@ -649,6 +643,15 @@ class AXBrowserWordTest : public testing::Test, public TestSingleAXTreeManager {
       features::kAccessibilityBrowserContextualWordBoundaries};
 };
 
+TEST_F(AXBrowserWordTest, DisabledFeatureKeepsPerBoxWords) {
+  base::test::ScopedFeatureList disabled;
+  disabled.InitAndDisableFeature(
+      features::kAccessibilityBrowserContextualWordBoundaries);
+  AXTree& tree = *Init(SplitWord("lo!"));
+  ExpectWords(tree, 3, {0}, {3});
+  ExpectWords(tree, 5, {0}, {2});
+}
+
 TEST_F(AXBrowserWordTest, PartialWordListsBlockJoinsFromBothSides) {
   for (Lists attr : {Lists::kWordStarts, Lists::kWordEnds}) {
     SCOPED_TRACE(attr);
@@ -659,7 +662,7 @@ TEST_F(AXBrowserWordTest, PartialWordListsBlockJoinsFromBothSides) {
       update.nodes.back().AddIntListAttribute(attr, supplied);
       update.nodes.front().child_ids.push_back(6);
       AppendTextAndBox(update, 6, 7, "ld");
-      AXTree& tree = InitBlinkTree(std::move(update));
+      AXTree& tree = *Init(std::move(update));
 
       // Query one neighbor before the mixed box and one after. The missing
       // list uses ICU, which doesn't count the punctuation as a word.
@@ -703,33 +706,28 @@ TEST_F(AXBrowserWordTest, ParentOnlyRenameUpdatesNavigableWordEnd) {
 
   auto box = Node(2, Role::kInlineTextBox);
   box.SetNameFrom(ax::mojom::NameFrom::kContents);
-  for (bool opt_in_before_edit : {false, true}) {
-    SCOPED_TRACE(opt_in_before_edit);
-    AXTree& tree = *Init(Node(1, Role::kStaticText, {2}, "go"), box);
-    tree.SetBlinkWordBoundarySource(opt_in_before_edit);
-    Observer observer;
-    tree.AddObserver(&observer);
-    const bool updated =
-        UpdateNode(tree, Node(1, Role::kStaticText, {2}, "today"));
-    tree.RemoveObserver(&observer);
-    ASSERT_TRUE(updated) << tree.error();
-    EXPECT_TRUE(observer.started);
-    EXPECT_TRUE(observer.finished);
+  AXTree& tree = *Init(Node(1, Role::kStaticText, {2}, "go"), box);
+  Observer observer;
+  tree.AddObserver(&observer);
+  const bool updated =
+      UpdateNode(tree, Node(1, Role::kStaticText, {2}, "today"));
+  tree.RemoveObserver(&observer);
+  ASSERT_TRUE(updated) << tree.error();
+  EXPECT_TRUE(observer.started);
+  EXPECT_TRUE(observer.finished);
 
-    tree.SetBlinkWordBoundarySource(true);
-    auto start = CreateTextPosition(2, 0, ax::mojom::TextAffinity::kDownstream);
-    auto end = start->CreateNextWordEndPosition(
-        {AXBoundaryBehavior::kStopAtAnchorBoundary,
-         AXBoundaryDetection::kDontCheckInitialPosition});
-    ASSERT_FALSE(end->IsNullPosition());
-    EXPECT_EQ(5, end->text_offset());
-    EXPECT_TRUE(end->AtEndOfWord());
+  auto start = CreateTextPosition(2, 0, ax::mojom::TextAffinity::kDownstream);
+  auto end = start->CreateNextWordEndPosition(
+      {AXBoundaryBehavior::kStopAtAnchorBoundary,
+       AXBoundaryDetection::kDontCheckInitialPosition});
+  ASSERT_FALSE(end->IsNullPosition());
+  EXPECT_EQ(5, end->text_offset());
+  EXPECT_TRUE(end->AtEndOfWord());
 
-    // The word count can also change without changing the length.
-    ASSERT_TRUE(UpdateNode(tree, Node(1, Role::kStaticText, {2}, "to go")));
-    EXPECT_EQ(u"to go", tree.GetFromId(2)->GetTextContentUTF16());
-    ExpectWords(tree, 2, {0, 3}, {2, 5});
-  }
+  // The word count can also change without changing the length.
+  ASSERT_TRUE(UpdateNode(tree, Node(1, Role::kStaticText, {2}, "to go")));
+  EXPECT_EQ(u"to go", tree.GetFromId(2)->GetTextContentUTF16());
+  ExpectWords(tree, 2, {0, 3}, {2, 5});
 }
 
 TEST_F(AXBrowserWordTest, RetainedBoxLosesAndRegainsInheritedText) {
@@ -741,39 +739,43 @@ TEST_F(AXBrowserWordTest, RetainedBoxLosesAndRegainsInheritedText) {
   AXTreeUpdate change_role;
   change_role.nodes = {Node(1, Role::kGenericContainer, {2})};
 
-  for (const auto& edit : {add_sibling, change_role}) {
-    SCOPED_TRACE(edit.ToString());
-    AXTree& tree = *Init(Node(1, Role::kStaticText, {2}, "go"), box);
-    const AXNode* child = tree.GetFromId(2);
-    ASSERT_TRUE(child);
-    EXPECT_EQ("go", child->GetNameUTF8());
-    EXPECT_EQ(2, child->GetTextContentLengthUTF16());
-    ExpectWords(tree, 2, {0}, {2});
+  // Inherited text must refresh on both the per-box and the contextual path.
+  for (bool contextual : {false, true}) {
+    SCOPED_TRACE(contextual);
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitWithFeatureState(
+        features::kAccessibilityBrowserContextualWordBoundaries, contextual);
+    for (const auto& edit : {add_sibling, change_role}) {
+      SCOPED_TRACE(edit.ToString());
+      AXTree& tree = *Init(Node(1, Role::kStaticText, {2}, "go"), box);
+      const AXNode* child = tree.GetFromId(2);
+      ASSERT_TRUE(child);
+      EXPECT_EQ("go", child->GetNameUTF8());
+      EXPECT_EQ(2, child->GetTextContentLengthUTF16());
+      ExpectWords(tree, 2, {0}, {2});
 
-    // The parent loses its name without resending box 2. The box must
-    // discard both its inherited text and its local ICU offsets.
-    ASSERT_TRUE(tree.Unserialize(edit)) << tree.error();
-    ASSERT_EQ(child, tree.GetFromId(2));
-    EXPECT_TRUE(child->GetTextContentUTF8().empty());
-    EXPECT_EQ(0, child->GetTextContentLengthUTF16());
-    ExpectWords(tree, 2, {}, {});
+      // The parent loses its name without resending box 2. The box must
+      // discard both its inherited text and its word offsets.
+      ASSERT_TRUE(tree.Unserialize(edit)) << tree.error();
+      ASSERT_EQ(child, tree.GetFromId(2));
+      EXPECT_TRUE(child->GetTextContentUTF8().empty());
+      EXPECT_EQ(0, child->GetTextContentLengthUTF16());
+      ExpectWords(tree, 2, {}, {});
 
-    ASSERT_TRUE(UpdateNode(tree, Node(1, Role::kStaticText, {2}, "today")));
-    ASSERT_EQ(child, tree.GetFromId(2));
-    EXPECT_EQ("today", child->GetNameUTF8());
-    EXPECT_EQ(5, child->GetTextContentLengthUTF16());
-    ExpectWords(tree, 2, {0}, {5});
+      ASSERT_TRUE(UpdateNode(tree, Node(1, Role::kStaticText, {2}, "today")));
+      ASSERT_EQ(child, tree.GetFromId(2));
+      EXPECT_EQ("today", child->GetNameUTF8());
+      EXPECT_EQ(5, child->GetTextContentLengthUTF16());
+      ExpectWords(tree, 2, {0}, {5});
+    }
   }
 }
 
 TEST_F(AXBrowserWordTest, ParentOnlyEditUpdatesNeighboringWordOffsets) {
   AXTreeUpdate update = SplitWord();
-  // Box 5 inherits "lo" from StaticText 4. Warm its node-local ICU cache.
+  // Box 5 inherits "lo" from StaticText 4. Warm the shared run.
   update.nodes.back().RemoveStringAttribute(ax::mojom::StringAttribute::kName);
   AXTree tree(update);
-  ExpectWords(tree, 3, {0}, {3});
-  ExpectWords(tree, 5, {0}, {2});
-  tree.SetBlinkWordBoundarySource(true);
   ExpectWords(tree, 3, {0}, {});
   ExpectWords(tree, 5, {}, {2});
 
@@ -781,13 +783,10 @@ TEST_F(AXBrowserWordTest, ParentOnlyEditUpdatesNeighboringWordOffsets) {
   ASSERT_TRUE(UpdateNode(tree, Node(4, Role::kStaticText, {5}, " lo")));
   ExpectWords(tree, 3, {0}, {3});
   ExpectWords(tree, 5, {1}, {3});
-
-  tree.SetBlinkWordBoundarySource(false);
-  ExpectWords(tree, 5, {1}, {3});
 }
 
 TEST_F(AXBrowserWordTest, SharedRunsFollowScopeRootLifetime) {
-  AXTree& tree = InitBlinkTree(TwoWordScopes());
+  AXTree& tree = *Init(TwoWordScopes());
   ExpectWords(tree, 3, {0}, {});
   ExpectWords(tree, 9, {0}, {5});
   EXPECT_TRUE(HasCachedScope(tree, 6));
@@ -808,7 +807,7 @@ TEST_F(AXBrowserWordTest, SharedRunsFollowScopeRootLifetime) {
 }
 
 TEST_F(AXBrowserWordTest, EditsAndBoxReplacementKeepOtherScopesWarm) {
-  AXTree& tree = InitBlinkTree(TwoWordScopes());
+  AXTree& tree = *Init(TwoWordScopes());
   ExpectWords(tree, 3, {0}, {});
   ExpectWords(tree, 9, {0}, {5});
 
@@ -845,7 +844,7 @@ TEST_F(AXBrowserWordTest, EditsAndBoxReplacementKeepOtherScopesWarm) {
 }
 
 TEST_F(AXBrowserWordTest, TreeContextChangesInvalidateUneditedScopes) {
-  AXTree& tree = InitBlinkTree(TwoWordScopes());
+  AXTree& tree = *Init(TwoWordScopes());
   auto warm = [&] {
     ExpectWords(tree, 9, {0}, {5});
     EXPECT_TRUE(HasCachedScope(tree, 7));
@@ -865,14 +864,6 @@ TEST_F(AXBrowserWordTest, TreeContextChangesInvalidateUneditedScopes) {
   warm();
   tree.NotifyChildTreeConnectionChanged(tree.GetFromId(6), nullptr);
   EXPECT_FALSE(HasCachedScope(tree, 7));
-
-  warm();
-  ExpectWords(tree, 3, {0}, {});
-  tree.SetBlinkWordBoundarySource(false);
-  ExpectWords(tree, 3, {0}, {3});
-  tree.SetBlinkWordBoundarySource(true);
-  EXPECT_FALSE(HasCachedScope(tree, 7));
-  ExpectWords(tree, 3, {0}, {});
 
   warm();
   // Move "lo" out of paragraph 6 without clearing the tree.
@@ -897,7 +888,7 @@ TEST_F(AXBrowserWordTest, AncestorChangesCannotReuseTheWrongWordMode) {
   update.nodes.insert(
       update.nodes.begin() + 1,
       {Node(7, Role::kGenericContainer, {6}), Paragraph(6, {2, 4})});
-  AXTree& tree = InitBlinkTree(std::move(update));
+  AXTree& tree = *Init(std::move(update));
   ExpectWords(tree, 3, {0}, {});
 
   // Nested text forces local answers without evicting the paragraph's run.
@@ -936,7 +927,7 @@ TEST_F(AXBrowserWordTest, NonTextLeafLimitsTraversalBetweenItsChildren) {
   // Query either child or the text outside the meter first.
   for (AXNodeID first : {3, 5, 9}) {
     SCOPED_TRACE(first);
-    AXTree& tree = InitBlinkTree(update);
+    AXTree& tree = *Init(update);
     ExpectWords(tree, 3, {0}, {});
 
     auto meter = Node(6, Role::kMeter, {2, 4});
@@ -973,7 +964,7 @@ TEST_F(AXBrowserWordTest, NavigationLimitDoesNotChangeTheCacheOwner) {
                       {Node(6, Role::kMeter, {7, 8}),
                        Node(7, Role::kGenericContainer, {2, 4})});
   AppendTextAndBox(update, 8, 9, "world");
-  AXTree& tree = InitBlinkTree(std::move(update));
+  AXTree& tree = *Init(std::move(update));
 
   // "hel" and "lo" share one child of the meter. "world" is in another.
   ExpectWords(tree, 5, {}, {2});
@@ -994,7 +985,7 @@ TEST_F(AXBrowserWordTest, BarriersPartitionRatherThanRejectTheParagraph) {
     u.nodes.push_back(Node(11, Role::kStaticText, {}, "marker"));
     AppendTextAndBox(u, 7, 8, "wor");
     AppendTextAndBox(u, 9, 10, "ld");
-    AXTree& tree = InitBlinkTree(std::move(u));
+    AXTree& tree = *Init(std::move(u));
     ExpectWords(tree, 10, {}, {2});
     ExpectWords(tree, 3, {0}, {});
     ExpectWords(tree, 5, {}, {2});
@@ -1018,7 +1009,7 @@ TEST_F(AXBrowserWordTest, WordSpansStayValidAsMoreHardLinesAreCached) {
         ax::mojom::BoolAttribute::kIsLineBreakingObject, true);
     u.nodes.back().AddState(ax::mojom::State::kIgnored);
   }
-  AXTree& tree = InitBlinkTree(std::move(u));
+  AXTree& tree = *Init(std::move(u));
   const auto held = tree.GetFromId(4)->GetIntListAttribute(Lists::kWordEnds);
   for (int line = 1; line < kLines; ++line) {
     ExpectWords(tree, 3 + 3 * line, {0}, {});
@@ -1038,7 +1029,7 @@ TEST_F(AXBrowserWordTest, HiddenTextOrUnknownChildCannotJoinStaticText) {
                Node(2, Role::kStaticText, {3, 4, 5}, "hello"),
                Node(3, Role::kInlineTextBox, {}, "hel"), barrier,
                Node(5, Role::kInlineTextBox, {}, "lo")};
-    AXTree& tree = InitBlinkTree(std::move(u));
+    AXTree& tree = *Init(std::move(u));
     ExpectWords(tree, 3, {0}, {3});
     ExpectWords(tree, 5, {0}, {2});
   }
@@ -1048,7 +1039,7 @@ TEST_F(AXBrowserWordTest, EmbeddedProducerDoesNotAcquireBlinkSemantics) {
   AXTreeUpdate u = SplitWord("---");
   u.nodes[0].child_ids = {6};
   u.nodes.insert(u.nodes.begin() + 1, Node(6, Role::kEmbeddedObject, {2, 4}));
-  AXTree& tree = InitBlinkTree(std::move(u));
+  AXTree& tree = *Init(std::move(u));
   ExpectWords(tree, 3, {0}, {3});
   ExpectWords(tree, 5, {}, {});
 }
@@ -1057,7 +1048,7 @@ TEST_F(AXBrowserWordTest, DifferentDirectionsAreNotOneRun) {
   AXTreeUpdate u = SplitWord();
   u.nodes[2].SetTextDirection(ax::mojom::WritingDirection::kRtl);
   u.nodes[4].SetTextDirection(ax::mojom::WritingDirection::kLtr);
-  AXTree& tree = InitBlinkTree(u);
+  AXTree& tree = *Init(u);
   ExpectWords(tree, 5, {0}, {2});
   ExpectWords(tree, 3, {0}, {3});
   u.nodes[4].SetTextDirection(ax::mojom::WritingDirection::kRtl);
@@ -1075,7 +1066,7 @@ TEST_F(AXBrowserWordTest, DeepWrappersAndReusedIdsDoNotKeepOldRuns) {
   wrappers.back().child_ids = u.nodes.front().child_ids;
   u.nodes.front().child_ids = {10};
   u.nodes.insert(u.nodes.begin() + 1, wrappers.begin(), wrappers.end());
-  AXTree& tree = InitBlinkTree(std::move(u));
+  AXTree& tree = *Init(std::move(u));
   ExpectWords(tree, 3, {0}, {});
   ExpectWords(tree, 5, {}, {2});
   AXTreeUpdate replacement = SplitWord(" lo");
@@ -1093,7 +1084,7 @@ TEST_F(AXBrowserWordTest, EmptyIsNotAnInferredMultiBoxName) {
              Node(3, Role::kInlineTextBox), Node(4, Role::kInlineTextBox)};
   u.nodes[2].SetNameExplicitlyEmpty();
   u.nodes[3].SetNameFrom(ax::mojom::NameFrom::kContents);
-  AXTree& tree = InitBlinkTree(std::move(u));
+  AXTree& tree = *Init(std::move(u));
   ExpectWords(tree, 3, {}, {});
   ExpectWords(tree, 4, {}, {});
 }

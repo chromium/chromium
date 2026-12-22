@@ -160,13 +160,8 @@ class AX_EXPORT AXTree {
 
   const AXTreeData& data() const;
 
-  // Local source information, not an AXTreeUpdate attribute. Only opt in if
-  // the source is known to omit Blink inline word offsets. Other producers,
-  // including subtrees stitched under an embed, keep their raw/ICU semantics.
-  void SetBlinkWordBoundarySource(bool enabled);
-
-  // Returns the generation shared by all word scopes, or nullopt if this
-  // tree isn't eligible for browser-computed word boundaries.
+  // Returns the generation shared by all word scopes, or nullopt if
+  // browser-computed word boundaries are disabled.
   std::optional<uint64_t> GetWordBoundaryCacheGeneration() const;
 
   // Destroys the tree and notifies all observers.
@@ -529,7 +524,6 @@ class AX_EXPORT AXTree {
   std::string error_;
   AXTreeData data_;
 
-  bool blink_word_boundary_source_ = false;
   uint64_t word_boundary_cache_generation_ = 0;
 
   // Map from an int attribute (if IsNodeIdIntAttribute is true) to

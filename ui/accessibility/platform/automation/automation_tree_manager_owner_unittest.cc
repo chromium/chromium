@@ -20,6 +20,7 @@
 #include "base/test/bind.h"
 #include "base/test/gmock_expected_support.h"
 #include "base/test/gtest_util.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/test/task_environment.h"
 #include "base/values.h"
 #include "gin/array_buffer.h"
@@ -28,12 +29,14 @@
 #include "gin/v8_initializer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_enum_util.h"
 #include "ui/accessibility/ax_node_id_forward.h"
 #include "ui/accessibility/ax_tree_id.h"
 #include "ui/accessibility/platform/automation/automation_api_util.h"
 #include "ui/accessibility/platform/automation/automation_v8_bindings.h"
 #include "ui/accessibility/platform/automation/automation_v8_router.h"
+#include "ui/accessibility/test_ax_tree_update.h"
 #include "ui/gfx/geometry/rect.h"
 #include "v8/include/v8-context.h"
 #include "v8/include/v8-template.h"
@@ -379,6 +382,47 @@ class AutomationTreeManagerOwnerTest : public testing::Test {
   std::unique_ptr<FakeAutomationV8Router> router_;
   std::unique_ptr<AutomationV8Bindings> bindings_;
 };
+
+TEST_F(AutomationTreeManagerOwnerTest, JoinsWordsUnlessListsAreSupplied) {
+  base::test::ScopedFeatureList feature_list(
+      ::features::kAccessibilityBrowserContextualWordBoundaries);
+  using Lists = ax::mojom::IntListAttribute;
+  for (bool supply_lists : {false, true}) {
+    SCOPED_TRACE(supply_lists);
+    TestAXTreeUpdate update(R"(
+      ++1 kRootWebArea
+      ++++2 kStaticText name="hel"
+      ++++++3 kInlineTextBox name="hel"
+      ++++4 kStaticText name="lo!"
+      ++++++5 kInlineTextBox name="lo!"
+    )");
+    if (supply_lists) {
+      update.nodes[2].AddIntListAttribute(Lists::kWordStarts, {0});
+      update.nodes[2].AddIntListAttribute(Lists::kWordEnds, {3});
+      update.nodes[4].AddIntListAttribute(Lists::kWordStarts, {0});
+      update.nodes[4].AddIntListAttribute(Lists::kWordEnds, {2});
+    }
+    const AXTreeID& tree_id = update.tree_data.tree_id;
+    SendAccessibilityEvents(tree_id, {update}, gfx::Point(), {});
+    auto* wrapper = GetTreeIDToTreeMap()[tree_id].get();
+    ASSERT_TRUE(wrapper);
+    const AXNode* box = wrapper->GetNode(5);
+    ASSERT_TRUE(box);
+    if (!supply_lists &&
+        ::features::IsAccessibilityBrowserContextualWordBoundariesEnabled()) {
+      // "hello" ends here, but only the punctuation starts here.
+      EXPECT_THAT(box->GetIntListAttribute(Lists::kWordStarts),
+                  testing::ElementsAre(2));
+      EXPECT_THAT(box->GetIntListAttribute(Lists::kWordEnds),
+                  testing::ElementsAre(2, 3));
+    } else {
+      EXPECT_THAT(box->GetIntListAttribute(Lists::kWordStarts),
+                  testing::ElementsAre(0));
+      EXPECT_THAT(box->GetIntListAttribute(Lists::kWordEnds),
+                  testing::ElementsAre(2));
+    }
+  }
+}
 
 TEST_F(AutomationTreeManagerOwnerTest, GetDesktop) {
   EXPECT_TRUE(GetTreeIDToTreeMap().empty());

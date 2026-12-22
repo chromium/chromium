@@ -1988,9 +1988,11 @@ void AXObject::SerializeInlineTextBox(ui::AXNodeData* node_data) const {
   DCHECK_EQ(name_from, ax::mojom::blink::NameFrom::kContents);
   node_data->SetNameFrom(ax::mojom::blink::NameFrom::kContents);
 
-  // TODO(kevers): This data can be calculated on demand from the text content
-  // and should not need to be serialized.
-  if (!name.ContainsOnlyWhitespaceOrEmpty()) {
+  // Live frame trees can compute words across adjacent boxes on demand.
+  const bool compute_words_in_browser =
+      ::features::IsAccessibilityBrowserContextualWordBoundariesEnabled() &&
+      !AXObjectCache().IsForSnapshot();
+  if (!compute_words_in_browser && !name.ContainsOnlyWhitespaceOrEmpty()) {
     Vector<int> word_starts;
     Vector<int> word_ends;
     GetWordBoundariesForText(word_starts, word_ends, name);

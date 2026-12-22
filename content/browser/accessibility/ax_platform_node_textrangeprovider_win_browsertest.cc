@@ -9,6 +9,7 @@
 #include "base/command_line.h"
 #include "base/compiler_specific.h"
 #include "base/strings/strcat.h"
+#include "base/test/scoped_feature_list.h"
 #include "base/win/scoped_bstr.h"
 #include "base/win/scoped_safearray.h"
 #include "base/win/scoped_variant.h"
@@ -25,6 +26,7 @@
 #include "content/shell/common/shell_switches.h"
 #include "content/test/content_browser_test_utils_internal.h"
 #include "net/dns/mock_host_resolver.h"
+#include "ui/accessibility/accessibility_features.h"
 #include "ui/accessibility/ax_node.h"
 #include "ui/accessibility/ax_node_position.h"
 #include "ui/accessibility/ax_selection.h"
@@ -3637,6 +3639,23 @@ IN_PROC_BROWSER_TEST_F(AXPlatformNodeTextRangeProviderWinBrowserTest,
   AssertMoveByUnitForMarkup(TextUnit_Word,
                             "<ul><li>item one</li><li>item two</li></ul>",
                             {L"• ", L"item ", L"one", L"• ", L"item ", L"two"});
+}
+
+class AXContextualWordWinBrowserTest
+    : public AXPlatformNodeTextRangeProviderWinBrowserTest {
+ private:
+  base::test::ScopedFeatureList feature_list_{
+      ::features::kAccessibilityBrowserContextualWordBoundaries};
+};
+
+IN_PROC_BROWSER_TEST_F(AXContextualWordWinBrowserTest, MoveByWordAcrossStyles) {
+  // UIA includes a trailing space only in the anchor where the word ends.
+  AssertMoveByUnitForMarkup(TextUnit_Word, "<b>hel</b><i>lo</i> world",
+                            {L"hello", L"world"});
+  AssertMoveByUnitForMarkup(TextUnit_Word, "<b>hel</b><i>lo world</i>",
+                            {L"hello ", L"world"});
+  AssertMoveByUnitForMarkup(TextUnit_Word, "<b>a---</b><i>+++test</i>",
+                            {L"a", L"---+++", L"test"});
 }
 
 IN_PROC_BROWSER_TEST_F(AXPlatformNodeTextRangeProviderWinBrowserTest,
