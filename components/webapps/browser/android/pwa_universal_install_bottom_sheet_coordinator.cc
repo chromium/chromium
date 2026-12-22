@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "base/logging.h"
-
 #include <memory>
 #include <string>
 
+#include "base/logging.h"
 #include "components/webapps/browser/android/add_to_homescreen_data_fetcher.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/android/java_bitmap.h"
 #include "url/gurl.h"
 
@@ -27,7 +27,6 @@ class AppDataFetcher : public webapps::AddToHomescreenDataFetcher::Observer {
   AppDataFetcher(content::WebContents* web_contents,
                  JNIEnv* env,
                  JavaRef<JPwaUniversalInstallBottomSheetCoordinator> jcaller) {
-    env_ = env;
     java_watcher_.Reset(env, jcaller);
 
     data_fetcher_ = std::make_unique<webapps::AddToHomescreenDataFetcher>(
@@ -46,7 +45,7 @@ class AppDataFetcher : public webapps::AddToHomescreenDataFetcher::Observer {
       webapps::AddToHomescreenParams::AppType app_type,
       const webapps::InstallableStatusCode installable_status) override {
     java_watcher_->onAppDataFetched(
-        env_, (int)app_type,
+        jni_zero::AttachCurrentThread(), (int)app_type,
         !primary_icon.isNull()
             ? gfx::ConvertToJavaBitmap(primary_icon,
                                        gfx::OomBehavior::kReturnNullOnOom)
@@ -59,7 +58,6 @@ class AppDataFetcher : public webapps::AddToHomescreenDataFetcher::Observer {
   // Fetches data required to add a shortcut.
   std::unique_ptr<webapps::AddToHomescreenDataFetcher> data_fetcher_;
 
-  raw_ptr<JNIEnv> env_;
   jni_zero::ScopedJavaGlobalRef<JPwaUniversalInstallBottomSheetCoordinator>
       java_watcher_;
 };

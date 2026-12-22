@@ -179,10 +179,7 @@ source_set("browser") {
       "android/webapps_utils.h",
     ]
 
-    public_deps += [
-      "android:webapps_jni_headers",
-      "//content/public/android:content_public_browser_jni",
-    ]
+    public_deps += [ "android:webapps_jni_headers" ]
 
     deps += [
       "//base",

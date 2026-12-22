@@ -13,8 +13,8 @@
 #include "base/memory/raw_ref.h"
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
 #include "components/webapps/browser/android/add_to_homescreen_params.h"
+#include "components/webapps/browser/android/webapps_jni_headers/PwaBottomSheetController_shared_jni.h"
 #include "components/webapps/browser/banners/web_app_banner_data.h"
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 
