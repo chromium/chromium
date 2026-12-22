@@ -21,8 +21,10 @@
 #include "chrome/test/base/in_process_browser_test.h"
 #include "components/tabs/public/tab_interface.h"
 #include "extensions/browser/extension_registrar.h"
+#include "extensions/browser/install_verifier.h"
 #include "extensions/browser/permissions/site_permissions_helper.h"
 #include "extensions/browser/permissions_manager.h"
+#include "extensions/browser/scoped_ignore_content_verifier_for_test.h"
 #include "extensions/common/extension.h"
 #include "extensions/common/mojom/manifest.mojom-shared.h"
 
@@ -201,6 +203,12 @@ class ExtensionsToolbarBrowserTest : public InProcessBrowserTest {
   void TearDownOnMainThread() override;
 
  private:
+  // Bypass install and content verification for synthetic test extensions
+  // (such as kExternalPolicy enterprise extensions added without a policy
+  // allowlist or on-disk manifest), matching ExtensionBrowserTest.
+  extensions::ScopedIgnoreContentVerifierForTest ignore_content_verification_;
+  extensions::ScopedInstallVerifierBypassForTest install_verifier_bypass_;
+
   base::test::ScopedFeatureList scoped_feature_list_;
   raw_ptr<extensions::ExtensionService> extension_service_ = nullptr;
   raw_ptr<extensions::PermissionsManager> permissions_manager_ = nullptr;
