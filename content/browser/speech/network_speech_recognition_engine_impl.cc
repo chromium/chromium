@@ -35,8 +35,10 @@
 namespace content {
 namespace {
 
+// LINT.IfChange(web_service_base_url)
 const char kWebServiceBaseUrl[] =
     "https://www.google.com/speech-api/full-duplex/v1";
+// LINT.ThenChange(:downstream_traffic_annotation)
 const char kDownstreamUrl[] = "/down?";
 const char kUpstreamUrl[] = "/up?";
 
@@ -363,6 +365,7 @@ NetworkSpeechRecognitionEngineImpl::ConnectBothStreams(const FSMEventArgs&) {
           }
           data: "A unique random id for this speech recognition request."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://www.google.com/speech-api/full-duplex/v1/down"
           last_reviewed: "2024-2-21"
         }
         policy {
@@ -472,6 +475,7 @@ NetworkSpeechRecognitionEngineImpl::ConnectBothStreams(const FSMEventArgs&) {
             "Audio recorded with the microphone, and the unique id of "
             "downstream speech recognition request."
           destination: GOOGLE_OWNED_SERVICE
+          legacy_api_url: "https://www.google.com/speech-api/full-duplex/v1/up"
           last_reviewed: "2024-2-21"
         }
         policy {
