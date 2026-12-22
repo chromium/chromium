@@ -39,9 +39,15 @@ namespace trusted_vault {
 
 namespace {
 
-constexpr base::TaskTraits kBackendTaskTraits = {
-    base::MayBlock(), base::TaskPriority::USER_VISIBLE,
-    base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN};
+// Use `BLOCK_SHUTDOWN` behind `kTrustedVaultClearLocalStateOnReset` so queued
+// disk writes (such as `StoreKeys()` and `MarkLocalKeysAsStale()`) are flushed
+// rather than dropped on browser exit.
+base::TaskTraits GetBackendTaskTraits() {
+  return {base::MayBlock(), base::TaskPriority::USER_VISIBLE,
+          base::FeatureList::IsEnabled(kTrustedVaultClearLocalStateOnReset)
+              ? base::TaskShutdownBehavior::BLOCK_SHUTDOWN
+              : base::TaskShutdownBehavior::SKIP_ON_SHUTDOWN};
+}
 
 class IdentityManagerObserver : public signin::IdentityManager::Observer {
  public:
@@ -319,7 +325,7 @@ StandaloneTrustedVaultFrontend::StandaloneTrustedVaultFrontend(
       identity_manager_(identity_manager),
       url_loader_factory_(std::move(url_loader_factory)),
       backend_task_runner_(
-          base::ThreadPool::CreateSequencedTaskRunner(kBackendTaskTraits)),
+          base::ThreadPool::CreateSequencedTaskRunner(GetBackendTaskTraits())),
       access_token_fetcher_frontend_(identity_manager),
       backend_(nullptr, base::OnTaskRunnerDeleter(backend_task_runner_)) {
 }
