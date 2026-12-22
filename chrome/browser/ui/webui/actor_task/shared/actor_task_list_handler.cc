@@ -38,7 +38,7 @@ ActorTaskListHandler::ActorTaskListHandler(
 
 ActorTaskListHandler::~ActorTaskListHandler() = default;
 
-// Each control passes the page's ID through as is. The model ignores IDs it
+// Each method passes the page's ID through as is. The model ignores IDs it
 // doesn't list and controls the task doesn't allow, so the page can't act on a
 // task it shouldn't.
 void ActorTaskListHandler::Stop(int32_t id) {
@@ -55,6 +55,10 @@ void ActorTaskListHandler::TakeOver(int32_t id) {
 
 void ActorTaskListHandler::Resume(int32_t id) {
   model_->Resume(TaskUiId::FromUnsafeValue(id));
+}
+
+void ActorTaskListHandler::FocusTab(int32_t id) {
+  model_->FocusTab(TaskUiId::FromUnsafeValue(id));
 }
 
 void ActorTaskListHandler::OnTaskUpdated(

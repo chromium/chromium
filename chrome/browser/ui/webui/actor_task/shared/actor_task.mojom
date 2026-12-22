@@ -128,11 +128,13 @@ interface TaskListHandlerFactory {
 };
 
 // Implemented in the browser process; called by a trusted WebUI renderer to
-// send user-initiated task controls. Each control acts on the task with `id`
-// and is a no-op if `id` is unknown or if the corresponding field in
-// `Task.allowed_controls` is false. Results arrive asynchronously as
-// `TaskListClient.OnTaskUpdated()` calls.
+// send user-initiated task actions (task controls and tab focus).
 interface TaskListHandler {
+  // Task controls. Each control acts on the task with `id` and is a no-op if
+  // `id` is unknown or if the corresponding field in `Task.allowed_controls`
+  // is false. Results arrive asynchronously as
+  // `TaskListClient.OnTaskUpdated()` calls.
+
   // Ends the task as cancelled.
   Stop(int32 id);
   // Pauses the task without giving the user its page.
@@ -142,6 +144,12 @@ interface TaskListHandler {
   TakeOver(int32 id);
   // Hands control back to the task after it was paused or taken over.
   Resume(int32 id);
+
+  // Selects the tab the task last acted in and brings its window to the
+  // front without pausing or taking over the task. Unlike the controls
+  // above, `FocusTab()` ignores `Task.allowed_controls` and works after
+  // the task ends. Does nothing if the task is unknown or has no open tab.
+  FocusTab(int32 id);
 };
 
 // Implemented in the trusted WebUI renderer; called by the browser process to

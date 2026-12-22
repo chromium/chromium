@@ -20,7 +20,7 @@ namespace actor_task {
 
 // Serves the actor task list to one WebUI page. Pushes an initial snapshot on
 // bind, forwards every subsequent model change to the page's client on the
-// same pipe, and passes user controls to the model.
+// same pipe, and passes user actions to the model.
 class ActorTaskListHandler : public mojom::TaskListHandler,
                              public actor::ActorTaskUiModel::Observer {
  public:
@@ -37,6 +37,7 @@ class ActorTaskListHandler : public mojom::TaskListHandler,
   void Pause(int32_t id) override;
   void TakeOver(int32_t id) override;
   void Resume(int32_t id) override;
+  void FocusTab(int32_t id) override;
 
   // actor::ActorTaskUiModel::Observer:
   void OnTaskUpdated(const actor::ActorTaskUiModel::TaskView& task) override;

@@ -173,6 +173,21 @@ TEST_F(ActorTaskListHandlerTest, PassesControlsToModel) {
   EXPECT_EQ(model_.resume_call_count(id), 1);
 }
 
+TEST_F(ActorTaskListHandlerTest, PassesFocusTabToModel) {
+  BindHandler();
+  const TaskUiId running_id = model_.AddTask(MakeTask("Book a flight"));
+  TaskView finished = MakeTask("Check order");
+  finished.lifecycle = Lifecycle::kSucceeded;
+  const TaskUiId finished_id = model_.AddTask(std::move(finished));
+
+  handler_remote_->FocusTab(running_id.value());
+  handler_remote_->FocusTab(finished_id.value());
+  handler_remote_.FlushForTesting();
+
+  EXPECT_EQ(model_.focus_tab_call_count(running_id), 1);
+  EXPECT_EQ(model_.focus_tab_call_count(finished_id), 1);
+}
+
 TEST_F(ActorTaskListHandlerTest, AllowedControlResultReachesClient) {
   BindHandler();
   const TaskUiId id =
@@ -195,10 +210,12 @@ TEST_F(ActorTaskListHandlerTest, PassesUnknownIdToModel) {
   const TaskUiId unknown_id = TaskUiId::FromUnsafeValue(id.value() + 1);
 
   handler_remote_->Stop(unknown_id.value());
+  handler_remote_->FocusTab(unknown_id.value());
   handler_remote_.FlushForTesting();
 
   // The model, not the handler, ignores IDs it doesn't list.
   EXPECT_EQ(model_.stop_call_count(unknown_id), 1);
+  EXPECT_EQ(model_.focus_tab_call_count(unknown_id), 1);
 }
 
 }  // namespace
