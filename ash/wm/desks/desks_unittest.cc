@@ -8376,10 +8376,13 @@ TEST_P(DesksMockTimeTest, WeeklyActiveDesks) {
 
   // Activate the second desk and quickly activate the first desk. Let a week
   // elapse. There should be a new entry for one since we shouldn't count a desk
-  // that was briefly visited.
+  // that was briefly visited. Activate synchronously without animation because
+  // `ActivateDesk()` spins `RunLoop::Run()` waiting on async compositor
+  // screenshots, which allows `MOCK_TIME` to auto-advance past the 3-second
+  // interaction timer while the main thread is idle.
   EXPECT_EQ(1, Desk::GetWeeklyActiveDesks());
-  ActivateDesk(desk_2);
-  ActivateDesk(desk_1);
+  DesksTestApi::ActivateDeskWithoutAnimation(desk_2);
+  DesksTestApi::ActivateDeskWithoutAnimation(desk_1);
   task_environment()->AdvanceClock(base::Days(7));
   task_environment()->RunUntilIdle();
   histogram_tester.ExpectBucketCount(kWeeklyActiveDesksHistogram, 1, 1);
@@ -8391,11 +8394,11 @@ TEST_P(DesksMockTimeTest, WeeklyActiveDesks) {
   // new entry for two since we shouldn't count activating the second desk
   // twice.
   EXPECT_EQ(1, Desk::GetWeeklyActiveDesks());
-  ActivateDesk(desk_2);
+  DesksTestApi::ActivateDeskWithoutAnimation(desk_2);
   task_environment()->FastForwardBy(base::Seconds(5));
-  ActivateDesk(desk_1);
+  DesksTestApi::ActivateDeskWithoutAnimation(desk_1);
   task_environment()->FastForwardBy(base::Seconds(5));
-  ActivateDesk(desk_2);
+  DesksTestApi::ActivateDeskWithoutAnimation(desk_2);
   task_environment()->AdvanceClock(base::Days(7));
   task_environment()->RunUntilIdle();
   histogram_tester.ExpectBucketCount(kWeeklyActiveDesksHistogram, 2, 1);

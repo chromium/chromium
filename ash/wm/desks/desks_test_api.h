@@ -69,6 +69,13 @@ class DesksTestApi {
   // to the current date.
   static void ResetDeskVisitedMetrics(Desk* desk);
 
+  // Activates `desk` synchronously without running `DeskActivationAnimation`
+  // or spinning a `base::RunLoop`. `desk` must be non-null and not already
+  // active. Useful in `MOCK_TIME` tests where waiting on async compositor
+  // screenshots in `RunLoop::Run()` would fast-forward mock time
+  // unpredictably.
+  static void ActivateDeskWithoutAnimation(const Desk* desk);
+
   // Waits for `desk_bar_view` to finish its UI update.
   static void WaitForDeskBarUiUpdate(DeskBarViewBase* desk_bar_view);
 

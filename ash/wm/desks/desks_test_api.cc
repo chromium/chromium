@@ -25,6 +25,7 @@
 #include "base/run_loop.h"
 #include "base/test/run_until.h"
 #include "cc/base/math_util.h"
+#include "testing/gtest/include/gtest/gtest.h"
 #include "ui/aura/client/cursor_client.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
 #include "ui/compositor/layer.h"
@@ -182,6 +183,16 @@ void DesksTestApi::ResetDeskVisitedMetrics(Desk* desk) {
   const int current_date = desks_restore_util::GetDaysFromLocalEpoch();
   desk->first_day_visited_ = current_date;
   desk->last_day_visited_ = current_date;
+}
+
+// static
+void DesksTestApi::ActivateDeskWithoutAnimation(const Desk* desk) {
+  ASSERT_TRUE(desk);
+  auto* controller = DesksController::Get();
+  ASSERT_TRUE(controller->HasDesk(desk));
+  ASSERT_FALSE(desk->is_active());
+  controller->ActivateDeskInternal(desk, /*update_window_activation=*/true);
+  ASSERT_TRUE(desk->is_active());
 }
 
 // static
