@@ -339,8 +339,15 @@ public class LaunchIntentDispatcher {
         if (taskId == ActorTask.INVALID_TASK_ID) {
             return TabWindowManager.INVALID_WINDOW_ID;
         }
-        return ActorForegroundServiceController.resolveBackgroundActorWindowId(
-                taskId, MultiWindowUtils.getUsableInstanceIds(PersistedInstanceType.ACTIVE));
+        int backgroundWindowId = ActorForegroundServiceController.get().getWindowIdForTask(taskId);
+        if (backgroundWindowId == TabWindowManager.INVALID_WINDOW_ID) {
+            return TabWindowManager.INVALID_WINDOW_ID;
+        }
+        Set<Integer> activeWindowIds =
+                MultiWindowUtils.getUsableInstanceIds(PersistedInstanceType.ACTIVE);
+        return activeWindowIds.contains(backgroundWindowId)
+                ? backgroundWindowId
+                : TabWindowManager.INVALID_WINDOW_ID;
     }
 
     private LaunchIntentDispatcher(Activity activity, Intent intent) {

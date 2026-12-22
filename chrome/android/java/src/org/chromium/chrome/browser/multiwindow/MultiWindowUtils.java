@@ -604,11 +604,11 @@ public class MultiWindowUtils implements ActivityStateListener {
      * {@link #getAllAppTaskInfos(Context)} excluding INVALID_TASK_ID and always including running
      * tabbed activity tasks.
      */
-    public static final class LiveTaskLookup {
+    /* package */ static final class LiveTaskLookup {
         private @Nullable Set<Integer> mRunningTaskIds;
         private @Nullable Set<Integer> mAllAppTaskIds;
 
-        public LiveTaskLookup() {
+        /* package */ LiveTaskLookup() {
             mAllAppTaskIds = sAppTaskIdsForTesting;
         }
 
@@ -1263,17 +1263,7 @@ public class MultiWindowUtils implements ActivityStateListener {
      * @return A set of instance ids of the specified {@code type} that are not marked for deletion.
      */
     public static Set<Integer> getUsableInstanceIds(@PersistedInstanceType int type) {
-        return getUsableInstanceIds(type, new LiveTaskLookup());
-    }
-
-    /**
-     * Overload that shares a {@link LiveTaskLookup} across multiple queries so {@code
-     * ActivityManager#getAppTasks()} runs at most once and is skipped when running activities or
-     * {@code INVALID_TASK_ID} satisfy the query.
-     */
-    public static Set<Integer> getUsableInstanceIds(
-            @PersistedInstanceType int type, LiveTaskLookup liveTasks) {
-        Set<Integer> ids = getPersistedInstanceIds(type, liveTasks);
+        Set<Integer> ids = getPersistedInstanceIds(type);
         Set<Integer> usableIds = new HashSet<>();
         for (int id : ids) {
             if (!ChromeMultiInstancePersistentStore.readMarkedForDeletion(id)) {
@@ -1317,32 +1307,10 @@ public class MultiWindowUtils implements ActivityStateListener {
                 /* includeRunningActivitiesOnly= */ false, currentInstanceId, targetInstanceType);
     }
 
-    /**
-     * Returns the instance ID of the most recently accessed window from {@code candidateIds}, or
-     * {@link #INVALID_WINDOW_ID} if none is found.
-     */
-    public static int getLastAccessedWindowId(Set<Integer> candidateIds) {
-        return selectLastAccessedWindowId(
-                candidateIds,
-                /* includeRunningActivitiesOnly= */ false,
-                /* idToExclude= */ INVALID_WINDOW_ID);
-    }
-
     private static int getLastAccessedWindowIdInternal(
             boolean includeRunningActivitiesOnly,
             int idToExclude,
             @PersistedInstanceType int targetInstanceType) {
-        if (sLastAccessedWindowIdForTesting != null) return sLastAccessedWindowIdForTesting;
-        if (!isMultiInstanceApi31Enabled()) return INVALID_WINDOW_ID;
-
-        return selectLastAccessedWindowId(
-                getPersistedInstanceIds(targetInstanceType),
-                includeRunningActivitiesOnly,
-                idToExclude);
-    }
-
-    private static int selectLastAccessedWindowId(
-            Set<Integer> candidateIds, boolean includeRunningActivitiesOnly, int idToExclude) {
         if (sLastAccessedWindowIdForTesting != null) return sLastAccessedWindowIdForTesting;
 
         int lastAccessedWindowId = INVALID_WINDOW_ID;
@@ -1355,7 +1323,9 @@ public class MultiWindowUtils implements ActivityStateListener {
             windowIdsOfRunningTabbedActivities = getWindowIdsOfRunningTabbedActivities();
         }
 
-        for (int id : candidateIds) {
+        Set<Integer> persistedIds = getPersistedInstanceIds(targetInstanceType);
+
+        for (int id : persistedIds) {
             if (id == idToExclude) continue;
             if (includeRunningActivitiesOnly) {
                 int windowId = assumeNonNull(windowIdsOfRunningTabbedActivities).indexOfValue(id);

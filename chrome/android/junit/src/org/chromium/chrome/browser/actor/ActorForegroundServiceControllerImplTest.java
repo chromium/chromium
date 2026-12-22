@@ -616,10 +616,8 @@ public class ActorForegroundServiceControllerImplTest {
     }
 
     @Test
-    public void testResolveActorIntentTaskId_PrefersConversationIdAndFallsBackToTaskId() {
-        assertEquals(
-                ActorTask.INVALID_TASK_ID,
-                ActorForegroundServiceController.resolveActorIntentTaskId(null));
+    public void testResolveActorIntentTask_PrefersConversationIdAndFallsBackToTaskId() {
+        assertNull(ActorForegroundServiceController.resolveActorIntentTask(null));
 
         Profile profile = mock(Profile.class);
         ProfileManager.setLastUsedProfileForTesting(profile);
@@ -627,32 +625,31 @@ public class ActorForegroundServiceControllerImplTest {
         ActorKeyedServiceFactory.setForTesting(actorKeyedService);
 
         ActorTask conversationTask = mock(ActorTask.class);
-        when(conversationTask.getId()).thenReturn(999);
         ActorTask taskIdTask = mock(ActorTask.class);
-        when(taskIdTask.getId()).thenReturn(123);
 
         Intent bothExtrasIntent = new Intent(Intent.ACTION_VIEW);
         bothExtrasIntent.putExtra(GlicIntentConstants.EXTRA_CONVERSATION_ID, "conv_active");
         bothExtrasIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 123);
 
         when(actorKeyedService.getTaskByConversationId("conv_active")).thenReturn(conversationTask);
-        assertEquals(
+        assertSame(
                 "Conversation ID should take precedence over task ID.",
-                999,
-                ActorForegroundServiceController.resolveActorIntentTaskId(bothExtrasIntent));
+                conversationTask,
+                ActorForegroundServiceController.resolveActorIntentTask(bothExtrasIntent));
         verify(actorKeyedService, never()).getTask(123);
 
         when(actorKeyedService.getTaskByConversationId("conv_active")).thenReturn(null);
         when(actorKeyedService.getTask(123)).thenReturn(taskIdTask);
-        assertEquals(
+        assertSame(
                 "Should fall back to task ID when conversation lookup returns null.",
-                123,
-                ActorForegroundServiceController.resolveActorIntentTaskId(bothExtrasIntent));
+                taskIdTask,
+                ActorForegroundServiceController.resolveActorIntentTask(bothExtrasIntent));
 
         Intent taskIdOnlyIntent = new Intent(Intent.ACTION_VIEW);
         taskIdOnlyIntent.putExtra(NotificationConstants.EXTRA_ACTOR_TASK_ID, 123);
-        assertEquals(
-                123, ActorForegroundServiceController.resolveActorIntentTaskId(taskIdOnlyIntent));
+        assertSame(
+                taskIdTask,
+                ActorForegroundServiceController.resolveActorIntentTask(taskIdOnlyIntent));
         verify(actorKeyedService, never()).getTaskByConversationId(null);
 
         ActorKeyedServiceFactory.setForTesting(null);

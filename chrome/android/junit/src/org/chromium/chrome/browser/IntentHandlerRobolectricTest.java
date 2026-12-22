@@ -1288,25 +1288,11 @@ public class IntentHandlerRobolectricTest {
                 789,
                 IntentHandler.getBringTabToFrontId(actorIntent));
 
-        // Live task tab should override a stale stamped tab ID.
+        // Explicit valid tab ID should take precedence.
         actorIntent.putExtra(IntentHandler.BRING_TAB_TO_FRONT_EXTRA, 42);
         IntentUtils.addTrustedIntentExtras(actorIntent);
         assertEquals(
-                "Live task tab ID should override stamped tab ID.",
-                789,
-                IntentHandler.getBringTabToFrontId(actorIntent));
-
-        // When the live task exists but has no target tab ID, fall back to the stamped tab ID.
-        when(task.getTargetTabId()).thenReturn(Tab.INVALID_TAB_ID);
-        assertEquals(
-                "Should fall back to stamped tab ID when live task has INVALID_TAB_ID.",
-                42,
-                IntentHandler.getBringTabToFrontId(actorIntent));
-
-        // When the live task is gone, fall back to the stamped tab ID.
-        when(actorKeyedService.getTask(123)).thenReturn(null);
-        assertEquals(
-                "Should fall back to stamped tab ID when task is gone.",
+                "Explicit tab ID should take precedence.",
                 42,
                 IntentHandler.getBringTabToFrontId(actorIntent));
 

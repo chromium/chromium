@@ -69,6 +69,7 @@ import org.chromium.base.ThreadUtils;
 import org.chromium.base.TimeUtils;
 import org.chromium.base.Token;
 import org.chromium.base.TraceEvent;
+import org.chromium.base.lifetime.Destroyable;
 import org.chromium.base.metrics.RecordHistogram;
 import org.chromium.base.metrics.RecordUserAction;
 import org.chromium.base.shared_preferences.SharedPreferencesManager;
@@ -93,7 +94,6 @@ import org.chromium.cc.input.BrowserControlsState;
 import org.chromium.chrome.R;
 import org.chromium.chrome.browser.IntentHandler.ExternalAppId;
 import org.chromium.chrome.browser.accessibility.settings.CaretBrowsingDialog;
-import org.chromium.chrome.browser.actor.ActorIntentRoutingHelper;
 import org.chromium.chrome.browser.actor.background_tabs.ActorTabStateHelper;
 import org.chromium.chrome.browser.actor.foreground_service.ActorForegroundServiceController;
 import org.chromium.chrome.browser.actor.notifications.ActorNotificationService;
@@ -102,6 +102,7 @@ import org.chromium.chrome.browser.app.appmenu.AppMenuPropertiesDelegateImpl;
 import org.chromium.chrome.browser.app.metrics.LaunchCauseMetrics;
 import org.chromium.chrome.browser.app.metrics.TabbedActivityLaunchCauseMetrics;
 import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator;
+import org.chromium.chrome.browser.app.tabmodel.ArchivedTabModelOrchestrator.LeaseReason;
 import org.chromium.chrome.browser.app.tabmodel.AsyncTabParamsManagerSingleton;
 import org.chromium.chrome.browser.app.tabmodel.ChromeNextTabPolicySupplier;
 import org.chromium.chrome.browser.app.tabmodel.TabModelOrchestrator;
@@ -278,6 +279,7 @@ import org.chromium.chrome.browser.sync.ui.SyncErrorMessage;
 import org.chromium.chrome.browser.tab.RedirectHandlerTabHelper;
 import org.chromium.chrome.browser.tab.Tab;
 import org.chromium.chrome.browser.tab.TabArchiveSettings;
+import org.chromium.chrome.browser.tab.TabArchiver;
 import org.chromium.chrome.browser.tab.TabAssociatedApp;
 import org.chromium.chrome.browser.tab.TabAttributeKeys;
 import org.chromium.chrome.browser.tab.TabAttributes;
@@ -454,7 +456,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 
 /**
@@ -732,9 +733,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
 
     // Whether or not the initial tab is being created.
     private boolean mPendingInitialTabCreation;
-
-    // Pending Actor fallback to run once #createInitialTab finishes.
-    private @Nullable Runnable mPendingActorFallbackRunnable;
 
     /** Keeps track of the pref for the last time since this activity was stopped. */
     private final OneshotSupplierImpl<ChromeInactivityTracker> mInactivityTrackerSupplier =
@@ -2240,13 +2238,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                         tabIdToBringToFront,
                         /* onTabSelected= */ null,
                         ActorForegroundServiceController.getActorRoutingSource(intent));
-                if (url == null && !hasTabWaitingForReparenting) {
-                    // Return false below so cold-start createInitialTab() still runs and executes
-                    // mPendingActorFallbackRunnable after creating the initial tab.
-                    TabModelUtils.runOnTabStateInitialized(
-                            getTabModelSelector(),
-                            (unused) -> selectFallbackRegularTabOrCreateNew(glicConversationId));
-                }
             }
         }
         if (url == null
@@ -2883,9 +2874,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                 ReturnToChromeUtil.recordHomeSurfaceShown();
             }
 
-            if (!mCreatedTabOnStartup) {
-                mPendingInitialTabCreation = true;
-            }
             mTabModelOrchestrator.restoreTabs(activeTabBeingRestored);
 
             // Only create an initial tab if no tabs were restored, no startup URLs were loaded, and
@@ -3062,11 +3050,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         mAppLaunchDrawBlocker.onActiveTabAvailableForRecreation();
         // Launch history as a fresh instance of Chrome.
         maybeLaunchHistory();
-        if (mPendingActorFallbackRunnable != null) {
-            Runnable actorFallback = mPendingActorFallbackRunnable;
-            mPendingActorFallbackRunnable = null;
-            actorFallback.run();
-        }
     }
 
     private void recordExternalIntentSourceUMA(Intent intent) {
@@ -3216,45 +3199,27 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
                     // initialization.
                     // Standard tryToRestoreTabStateForId is only needed for non-Actor intents.
                     mTabModelOrchestrator.tryToRestoreTabStateForId(tabIdToBringToFront);
-                    Tab selectedTab =
+                    maybeRescueArchivedTab(profile, tabIdToBringToFront);
+                    resultTab =
                             ActorTabStateHelper.selectTabAndShow(
                                     getTabModelSelector(), getLayoutManager(), tabIdToBringToFront);
-                    if (selectedTab == null) {
-                        final AtomicReference<@Nullable Tab> rescuedTab =
-                                new AtomicReference<>(null);
-                        ActorIntentRoutingHelper.maybeRescueArchivedTab(
-                                this::isActivityFinishingOrDestroyed,
-                                getTabModelSelector(),
-                                getTabCreator(/* incognito= */ false),
-                                profile,
-                                tabIdToBringToFront,
-                                (rescued) -> {
-                                    if (rescued) {
-                                        rescuedTab.set(
-                                                ActorTabStateHelper.selectTabAndShow(
-                                                        getTabModelSelector(),
-                                                        getLayoutManager(),
-                                                        tabIdToBringToFront));
-                                    }
-                                });
-                        selectedTab = rescuedTab.get();
-                    }
-                    resultTab = selectedTab;
                 } else {
                     resultTab = null;
                     if (tabIdToBringToFront != Tab.INVALID_TAB_ID) {
-                        ActorIntentRoutingHelper.coordinateActorTabSelectionAndRescue(
-                                this,
-                                this::isActivityFinishingOrDestroyed,
+                        ActorTabStateHelper.listenAndSelectTabOnAdded(
                                 getTabModelSelector(),
                                 getLayoutManager(),
-                                getProfileProviderSupplier(),
-                                isIncognitoWindow() ? profile : profile.getOriginalProfile(),
                                 tabIdToBringToFront,
-                                glicConversationId,
-                                ActorForegroundServiceController.getActorRoutingSource(intent),
-                                getTabCreator(/* incognito= */ false),
-                                () -> selectFallbackRegularTabOrCreateNew(glicConversationId));
+                                selectedTab -> {
+                                    if (isActivityFinishingOrDestroyed()) return;
+                                    GlicKeyedService.maybeInvokeGlic(
+                                            ChromeTabbedActivity.this,
+                                            getTabModelSelector(),
+                                            getProfileProviderSupplier(),
+                                            selectedTab,
+                                            glicConversationId);
+                                },
+                                ActorForegroundServiceController.getActorRoutingSource(intent));
                     }
                 }
                 break;
@@ -3435,21 +3400,54 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
         }
     }
 
-    private void selectFallbackRegularTabOrCreateNew(@Nullable String glicConversationId) {
-        if (isActivityFinishingOrDestroyed() || isIncognitoWindow()) return;
-        if (mPendingInitialTabCreation) {
-            mPendingActorFallbackRunnable =
-                    () -> selectFallbackRegularTabOrCreateNew(glicConversationId);
-            return;
-        }
+    private void maybeRescueArchivedTab(Profile profile, int tabIdToBringToFront) {
+        if (profile.isOffTheRecord()) return;
 
-        ActorIntentRoutingHelper.selectFallbackRegularTabAndInvokeGlic(
-                this,
-                getTabModelSelector(),
-                getLayoutManager(),
-                getProfileProviderSupplier(),
-                getTabCreator(/* incognito= */ false),
-                glicConversationId);
+        Tab regularTab =
+                getTabModelSelector()
+                        .getModel(/* incognito= */ false)
+                        .getTabById(tabIdToBringToFront);
+        if (regularTab != null) return;
+
+        if (TabArchiveSettings.getInstance().getArchivedTabCountSupplier().get() <= 0) return;
+
+        Destroyable lease =
+                ArchivedTabModelOrchestrator.acquireLease(
+                        profile, LeaseReason.RESCUE_ARCHIVED_TABS);
+        if (lease == null) return;
+
+        ArchivedTabModelOrchestrator archivedOrchestrator =
+                ArchivedTabModelOrchestrator.getForProfile(profile);
+        archivedOrchestrator.runOnTabStateInitialized(
+                () -> {
+                    try {
+                        if (isActivityFinishingOrDestroyed()) return;
+
+                        TabModel archivedTabModel = archivedOrchestrator.getTabModel();
+                        if (archivedTabModel == null) return;
+
+                        Tab archivedTab = archivedTabModel.getTabById(tabIdToBringToFront);
+                        if (archivedTab == null
+                                || archivedTab.isClosing()
+                                || archivedTab.isDestroyed()) {
+                            return;
+                        }
+
+                        assert !archivedTab.isIncognito();
+                        TabArchiver tabArchiver = archivedOrchestrator.getTabArchiver();
+                        if (tabArchiver == null) return;
+
+                        tabArchiver.unarchiveAndRestoreTabs(
+                                getTabCreator(/* incognito= */ false),
+                                Collections.singletonList(archivedTab),
+                                /* updateTimestamp= */ true,
+                                /* areTabsBeingOpened= */ true);
+                        ActorTabStateHelper.selectTabAndShow(
+                                getTabModelSelector(), getLayoutManager(), tabIdToBringToFront);
+                    } finally {
+                        PostTask.postTask(TaskTraits.UI_DEFAULT, lease::destroy);
+                    }
+                });
     }
 
     private boolean isProbablyFromChrome(Intent intent, @Nullable String externalAppId) {
@@ -5831,7 +5829,6 @@ public class ChromeTabbedActivity extends ChromeActivity implements PreAttachInt
     @Override
     @SuppressWarnings("NullAway")
     public void onDestroyInternal() {
-        mPendingActorFallbackRunnable = null;
 
         if (mPrefChangeRegistrar != null) {
             mPrefChangeRegistrar.destroy();
