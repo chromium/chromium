@@ -7,6 +7,7 @@ package org.chromium.chrome.browser.safe_browsing;
 import androidx.fragment.app.Fragment;
 
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.ui.base.WindowAndroid;
 
 /** A class for showing UI whenever the Android-OS-supplied advanced-protection state changes. */
@@ -14,9 +15,19 @@ import org.chromium.ui.base.WindowAndroid;
 public class AdvancedProtectionCoordinator {
     private final AdvancedProtectionMediator mMediator;
 
+    /**
+     * @param windowAndroid The window to show message-UI in.
+     * @param profile The original (non-off-the-record) profile whose prefs store the last-observed
+     *     advanced-protection state.
+     * @param privacySettingsFragmentClass The privacy settings fragment to open from the message.
+     */
     public AdvancedProtectionCoordinator(
-            WindowAndroid windowAndroid, Class<? extends Fragment> privacySettingsFragmentClass) {
-        mMediator = new AdvancedProtectionMediator(windowAndroid, privacySettingsFragmentClass);
+            WindowAndroid windowAndroid,
+            Profile profile,
+            Class<? extends Fragment> privacySettingsFragmentClass) {
+        mMediator =
+                new AdvancedProtectionMediator(
+                        windowAndroid, profile, privacySettingsFragmentClass);
     }
 
     public void destroy() {

@@ -12,12 +12,11 @@ import androidx.fragment.app.Fragment;
 
 import org.chromium.base.ApiCompatibilityUtils;
 import org.chromium.base.metrics.RecordHistogram;
-import org.chromium.base.shared_preferences.SharedPreferencesManager;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.privacy.settings.PrivacySettingsNavigation;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.safe_browsing.settings.R;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.components.messages.MessageBannerProperties;
@@ -25,8 +24,10 @@ import org.chromium.components.messages.MessageDispatcher;
 import org.chromium.components.messages.MessageDispatcherProvider;
 import org.chromium.components.messages.MessageIdentifier;
 import org.chromium.components.messages.PrimaryActionClickBehavior;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.safe_browsing.OsAdditionalSecurityProvider;
 import org.chromium.components.safe_browsing.OsAdditionalSecurityUtil;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.modelutil.PropertyModel;
 
@@ -34,6 +35,7 @@ import org.chromium.ui.modelutil.PropertyModel;
 @NullMarked
 public class AdvancedProtectionMediator implements OsAdditionalSecurityProvider.Observer {
     private final WindowAndroid mWindowAndroid;
+    private final PrefService mPrefService;
     private final Class<? extends Fragment> mPrivacySettingsFragmentClass;
     // Cache the provider reference at construction so destroy() unregisters from the same
     // instance it registered on. OsAdditionalSecurityUtil#getProviderInstance() can return a
@@ -43,8 +45,12 @@ public class AdvancedProtectionMediator implements OsAdditionalSecurityProvider.
     private boolean mShouldShowMessageOnStartup;
 
     public AdvancedProtectionMediator(
-            WindowAndroid windowAndroid, Class<? extends Fragment> privacySettingsFragmentClass) {
+            WindowAndroid windowAndroid,
+            Profile profile,
+            Class<? extends Fragment> privacySettingsFragmentClass) {
+        assert !profile.isOffTheRecord();
         mWindowAndroid = windowAndroid;
+        mPrefService = UserPrefs.get(profile);
         mPrivacySettingsFragmentClass = privacySettingsFragmentClass;
 
         mProvider = OsAdditionalSecurityUtil.getProviderInstance();
@@ -52,10 +58,7 @@ public class AdvancedProtectionMediator implements OsAdditionalSecurityProvider.
             mProvider.addObserver(this);
 
             boolean cachedAdvancedProtectionSetting =
-                    ChromeSharedPreferences.getInstance()
-                            .readBoolean(
-                                    ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING,
-                                    /* defaultValue= */ false);
+                    mPrefService.getBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED);
             boolean advancedProtectionSetting = mProvider.isAdvancedProtectionRequestedByOs();
             if (cachedAdvancedProtectionSetting != advancedProtectionSetting) {
                 updatePref(mProvider);
@@ -143,13 +146,11 @@ public class AdvancedProtectionMediator implements OsAdditionalSecurityProvider.
     }
 
     private void updatePref(OsAdditionalSecurityProvider provider) {
-        SharedPreferencesManager preferences = ChromeSharedPreferences.getInstance();
-        preferences.writeBoolean(
-                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING,
+        mPrefService.setBoolean(
+                Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED,
                 provider.isAdvancedProtectionRequestedByOs());
-        preferences.writeLong(
-                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,
-                System.currentTimeMillis());
+        mPrefService.setLong(
+                Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME, System.currentTimeMillis());
     }
 
     private void recordStartupHistograms(@Nullable OsAdditionalSecurityProvider provider) {

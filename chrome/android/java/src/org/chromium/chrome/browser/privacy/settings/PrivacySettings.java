@@ -37,8 +37,6 @@ import org.chromium.chrome.R;
 import org.chromium.chrome.browser.enterprise.util.ManagedBrowserUtils;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.incognito.reauth.IncognitoReauthSettingSwitchPreference;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
 import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.prefetch.settings.PreloadPagesSettingsFragment;
 import org.chromium.chrome.browser.privacy.secure_dns.SecureDnsSettings;
@@ -516,7 +514,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
         SafetyHubExpandablePreference advancedProtectionInfoPreference =
                 (SafetyHubExpandablePreference) findPreference(PREF_ADVANCED_PROTECTION_INFO);
 
-        if (shouldHideAdvancedProtectionInfoPref()) {
+        if (shouldHideAdvancedProtectionInfoPref(getProfile())) {
             advancedProtectionInfoPreference.setVisible(false);
             return;
         }
@@ -582,10 +580,10 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
                 SafetyHubModuleViewBinder::bindProperties);
     }
 
-    private static boolean shouldHideAdvancedProtectionInfoPref() {
+    private static boolean shouldHideAdvancedProtectionInfoPref(Profile profile) {
         @Nullable OsAdditionalSecurityProvider additionalSecurityProvider =
                 OsAdditionalSecurityUtil.getProviderInstance();
-        return !shouldShowAdvancedProtectionInfo() || additionalSecurityProvider == null;
+        return !shouldShowAdvancedProtectionInfo(profile) || additionalSecurityProvider == null;
     }
 
     private boolean shouldIncludeWebGPUDescription() {
@@ -593,15 +591,12 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
     }
 
     /** Returns whether the advanced-protection section should be shown. */
-    private static boolean shouldShowAdvancedProtectionInfo() {
+    private static boolean shouldShowAdvancedProtectionInfo(Profile profile) {
         if (!AdvancedProtectionStatusManagerAndroidBridge.isUnderAdvancedProtection()) {
             return false;
         }
         long updateTimeMs =
-                ChromeSharedPreferences.getInstance()
-                        .readLong(
-                                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,
-                                0);
+                UserPrefs.get(profile).getLong(Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME);
         return updateTimeMs == 0
                 || ((System.currentTimeMillis() - updateTimeMs) < TimeUnit.DAYS.toMillis(90));
     }
@@ -676,7 +671,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
                         indexData.removeEntry(getUniqueId(PREF_UNIVERSAL_OPT_OUT));
                     }
 
-                    if (shouldHideAdvancedProtectionInfoPref()) {
+                    if (shouldHideAdvancedProtectionInfoPref(profile)) {
                         indexData.removeEntry(getUniqueId(PREF_ADVANCED_PROTECTION_INFO));
                     }
 

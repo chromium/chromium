@@ -11,6 +11,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -30,12 +31,14 @@ import org.mockito.junit.MockitoRule;
 import org.chromium.base.ContextUtils;
 import org.chromium.base.UnownedUserDataHost;
 import org.chromium.base.test.BaseRobolectricTestRunner;
-import org.chromium.chrome.browser.preferences.ChromePreferenceKeys;
-import org.chromium.chrome.browser.preferences.ChromeSharedPreferences;
+import org.chromium.chrome.browser.preferences.Pref;
+import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.components.messages.ManagedMessageDispatcher;
 import org.chromium.components.messages.MessagesFactory;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.safe_browsing.OsAdditionalSecurityProvider;
 import org.chromium.components.safe_browsing.OsAdditionalSecurityUtil;
+import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 
 import java.lang.ref.WeakReference;
@@ -46,6 +49,8 @@ import java.util.concurrent.TimeUnit;
 public class AdvancedProtectionMediatorTest {
     @Rule public final MockitoRule mMockitoRule = MockitoJUnit.rule();
     @Mock private WindowAndroid mWindowAndroid;
+    @Mock private Profile mProfile;
+    private PrefService mPrefService;
     private Context mContext;
     private WeakReference<Context> mWeakContext;
     private final UnownedUserDataHost mWindowUserDataHost = new UnownedUserDataHost();
@@ -89,7 +94,8 @@ public class AdvancedProtectionMediatorTest {
         when(mWindowAndroid.getContext()).thenReturn(mWeakContext);
         MessagesFactory.attachMessageDispatcher(mWindowAndroid, mMessageDispatcher);
 
-        ContextUtils.getAppSharedPreferences().edit().clear();
+        mPrefService = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefService);
     }
 
     private TestPermissionProvider setPermissionProvider(
@@ -115,7 +121,8 @@ public class AdvancedProtectionMediatorTest {
     public void testDontShowMessageNoPrefAdvancedProtectionOff() {
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ false);
 
-        var coordinator = new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        var coordinator =
+                new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         assertFalse(coordinator.showMessageOnStartupIfNeeded());
         verifyDidNotEnqueueMessage();
 
@@ -130,7 +137,8 @@ public class AdvancedProtectionMediatorTest {
     public void testShowMessageNoPrefAdvancedProtectionOn() {
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ true);
 
-        var coordinator = new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        var coordinator =
+                new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         assertTrue(coordinator.showMessageOnStartupIfNeeded());
         verifyEnqueuedMessage();
 
@@ -144,11 +152,11 @@ public class AdvancedProtectionMediatorTest {
      */
     @Test
     public void testDontShowMessagePrefMatches() {
-        ChromeSharedPreferences.getInstance()
-                .writeBoolean(ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING, true);
+        mPrefService.setBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED, true);
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ true);
 
-        var coordinator = new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        var coordinator =
+                new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         assertFalse(coordinator.showMessageOnStartupIfNeeded());
         verifyDidNotEnqueueMessage();
 
@@ -161,18 +169,15 @@ public class AdvancedProtectionMediatorTest {
      */
     @Test
     public void testShowMessagePrefTrueAndDiffers() {
-        var sharedPreferences = ChromeSharedPreferences.getInstance();
-        sharedPreferences.writeBoolean(ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING, true);
+        mPrefService.setBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED, true);
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ false);
 
-        var coordinator = new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        var coordinator =
+                new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         coordinator.showMessageOnStartupIfNeeded();
         verifyDidNotEnqueueMessage();
 
-        assertFalse(
-                sharedPreferences.readBoolean(
-                        ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING,
-                        /* defaultValue= */ false));
+        assertFalse(mPrefService.getBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED));
 
         coordinator.destroy();
     }
@@ -183,18 +188,15 @@ public class AdvancedProtectionMediatorTest {
      */
     @Test
     public void testShowMessagePrefFalseAndDiffers() {
-        var sharedPreferences = ChromeSharedPreferences.getInstance();
-        sharedPreferences.writeBoolean(ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING, false);
+        mPrefService.setBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED, false);
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ true);
 
-        var coordinator = new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        var coordinator =
+                new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         assertTrue(coordinator.showMessageOnStartupIfNeeded());
         verifyEnqueuedMessage();
 
-        assertTrue(
-                sharedPreferences.readBoolean(
-                        ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING,
-                        /* defaultValue= */ false));
+        assertTrue(mPrefService.getBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED));
 
         coordinator.destroy();
     }
@@ -204,11 +206,11 @@ public class AdvancedProtectionMediatorTest {
      */
     @Test
     public void testShowMessageOnStateChange() {
-        var sharedPreferences = ChromeSharedPreferences.getInstance();
-        sharedPreferences.writeBoolean(ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING, true);
+        mPrefService.setBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED, true);
         var provider = setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ false);
 
-        var coordinator = new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        var coordinator =
+                new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         assertFalse(coordinator.showMessageOnStartupIfNeeded());
         verifyDidNotEnqueueMessage();
         provider.setAdvancedProtectionRequestedByOs(/* isAdvancedProtectionRequestedByOs= */ true);
@@ -218,70 +220,66 @@ public class AdvancedProtectionMediatorTest {
     }
 
     /**
-     * Test that {@link ChromePreferenceKeys#OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME} is updated
-     * when the advanced-protection setting is changed.
+     * Test that {@link Pref#OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME} is updated when the
+     * advanced-protection setting is changed.
      */
     @Test
     public void testUpdateTimestampOnStateChange() {
         long yesterdayTimestamp = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
 
-        var sharedPreferences = ChromeSharedPreferences.getInstance();
-        sharedPreferences.writeBoolean(ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING, true);
-        sharedPreferences.writeLong(
-                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,
-                yesterdayTimestamp);
+        mPrefService.setBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED, true);
+        mPrefService.setLong(Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME, yesterdayTimestamp);
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ false);
 
-        new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         assertTrue(
                 yesterdayTimestamp
-                        < sharedPreferences.readLong(
-                                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,
-                                0));
+                        < mPrefService.getLong(Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME));
     }
 
     /**
-     * Test that {@link ChromePreferenceKeys#OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME} is not
-     * updated if the advanced-protection setting has not changed since the last Chrome run.
+     * Test that {@link Pref#OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME} is not updated if the
+     * advanced-protection setting has not changed since the last Chrome run.
      */
     @Test
     public void testDoNotUpdateTimestamp_SameState() {
         long yesterdayTimestamp = System.currentTimeMillis() - TimeUnit.DAYS.toMillis(1);
 
-        var sharedPreferences = ChromeSharedPreferences.getInstance();
-        sharedPreferences.writeBoolean(ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING, true);
-        sharedPreferences.writeLong(
-                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,
-                yesterdayTimestamp);
+        mPrefService.setBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED, true);
+        mPrefService.setLong(Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME, yesterdayTimestamp);
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ true);
 
-        new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
+        new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
         assertEquals(
                 yesterdayTimestamp,
-                sharedPreferences.readLong(
-                        ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME, 0));
+                mPrefService.getLong(Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME));
     }
 
     /**
-     * Test that {@link ChromePreferenceKeys#OS_ADVANCED_PROTECTION_SETTING} and {@link
-     * ChromePreferenceKeys#OS_ADVANCED_PROTECTION_SETTING_UPDATE_TIME} are set by the {@link
+     * Test that {@link Pref#OS_ADVANCED_PROTECTION_SETTING_ENABLED} and {@link
+     * Pref#OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME} are set by the {@link
      * AdvancedProtectionCoordinator} constructor if they are not set.
      */
     @Test
     public void testUpdateTimestamp_FirstRun() {
-        var sharedPreferences = ChromeSharedPreferences.getInstance();
-        sharedPreferences.removeKey(ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING);
-        sharedPreferences.removeKey(
-                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME);
         setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ true);
 
-        new AdvancedProtectionCoordinator(mWindowAndroid, TestFragment.class);
-        assertTrue(
-                sharedPreferences.readBoolean(
-                        ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING, false));
-        assertTrue(
-                sharedPreferences.readLong(
-                                ChromePreferenceKeys.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME, 0)
-                        != 0);
+        new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
+        assertTrue(mPrefService.getBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED));
+        assertTrue(mPrefService.getLong(Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME) != 0);
+    }
+
+    /** Test that the cached advanced-protection state is stored per profile. */
+    @Test
+    public void testPrefsArePerProfile() {
+        Profile otherProfile = mock(Profile.class);
+        PrefService otherPrefService = PrefService.createForTesting();
+        UserPrefs.setPrefServiceForTesting(otherProfile, otherPrefService);
+        setPermissionProvider(/* isAdvancedProtectionRequestedByOs= */ true);
+
+        new AdvancedProtectionCoordinator(mWindowAndroid, mProfile, TestFragment.class);
+        assertTrue(mPrefService.getBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED));
+        assertFalse(otherPrefService.getBoolean(Pref.OS_ADVANCED_PROTECTION_SETTING_ENABLED));
+        assertEquals(0, otherPrefService.getLong(Pref.OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME));
     }
 }

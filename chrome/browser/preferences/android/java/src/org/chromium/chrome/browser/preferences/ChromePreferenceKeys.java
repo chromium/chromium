@@ -255,21 +255,6 @@ public final class ChromePreferenceKeys {
             "Chrome.DefaultBrowserPromo.DeepLinkCompareOutcomeSource";
 
     /**
-     * Indicates the state of the Android-OS-provided advanced-protection setting when Chrome was
-     * last opened. Used to determine whether to show on startup a message informing the user about
-     * the setting change.
-     */
-    public static final String OS_ADVANCED_PROTECTION_SETTING =
-            "Chrome.OsAdvancedProtection.DefaultEnabled";
-
-    /**
-     * Indicates the later time of: - user changing advanced-protection android-OS setting OR - user
-     * launching Chrome.
-     */
-    public static final String OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME =
-            "Chrome.OsAdvancedProtection.UpdatedTime";
-
-    /**
      * Indicates that Chrome should show an alert to the user about data privacy if the device lock
      * is removed.
      */
@@ -952,8 +937,10 @@ public final class ChromePreferenceKeys {
                 NTP_LOCATION_POLICY_ENABLED,
                 OFFLINE_INDICATOR_V2_WALL_TIME_SHOWN_MS,
                 OPTIMIZATION_GUIDE_PUSH_NOTIFICATION_CACHE.pattern(),
-                OS_ADVANCED_PROTECTION_SETTING,
-                OS_ADVANCED_PROTECTION_SETTING_UPDATED_TIME,
+                // Migrated 12/2026 to prefs::kOsAdvancedProtectionSettingEnabled.
+                "Chrome.OsAdvancedProtection.DefaultEnabled",
+                // Migrated 12/2026 to prefs::kOsAdvancedProtectionSettingUpdatedTime.
+                "Chrome.OsAdvancedProtection.UpdatedTime",
                 PASSWORD_PROTECTION_ACCOUNTS,
                 PERSISTENT_OFFLINE_CONTENT_AVAILABILITY_STATUS,
                 POLICY_USER_FEEDBACK_ALLOWED,

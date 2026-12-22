@@ -116,6 +116,10 @@ void RegisterUserProfilePrefs(user_prefs::PrefRegistrySyncable* registry) {
   registry->RegisterInt64Pref(
       ntp_prefs::kNtpCustomizationThemeTipBottomSheetShownTimestamp, 0);
   registry->RegisterIntegerPref(ntp_prefs::kNtpMvtAiModeTileIndex, 0);
+  registry->RegisterBooleanPref(prefs::kOsAdvancedProtectionSettingEnabled,
+                                false);
+  registry->RegisterInt64Pref(prefs::kOsAdvancedProtectionSettingUpdatedTime,
+                              0);
   registry->RegisterInt64Pref(
       commerce::kPriceTrackingAnnotationsEnabledMetricsTimestamp, 0);
   registry->RegisterStringPref(
@@ -259,6 +263,12 @@ base::span<const MigratedPref> GetMigratedPrefs() {
       // Added 12/2026.
       {"Chrome.NtpCustomization.ThemeTipBottomSheetShownTimestampMs",
        ntp_prefs::kNtpCustomizationThemeTipBottomSheetShownTimestamp, kLong},
+      // Added 12/2026.
+      {"Chrome.OsAdvancedProtection.DefaultEnabled",
+       prefs::kOsAdvancedProtectionSettingEnabled, kBoolean},
+      // Added 12/2026.
+      {"Chrome.OsAdvancedProtection.UpdatedTime",
+       prefs::kOsAdvancedProtectionSettingUpdatedTime, kLong},
       // Added 12/2026.
       {"Chrome.PriceTracking.AnnotationsEnabledMetricsTimestamp",
        commerce::kPriceTrackingAnnotationsEnabledMetricsTimestamp, kLong},

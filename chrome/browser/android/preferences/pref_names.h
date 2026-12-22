@@ -116,6 +116,20 @@ inline constexpr char kIncognitoReauthPromoShowCount[] =
 // SharedPreferences key "locale".
 inline constexpr char kLastSystemLocale[] = "intl.last_system_locale";
 
+// Boolean caching the state of the Android-OS-provided Advanced Protection
+// setting when it was last observed, used to decide whether to show a startup
+// message informing the user that it was turned on. Migrated from the Android
+// SharedPreferences key "Chrome.OsAdvancedProtection.DefaultEnabled".
+inline constexpr char kOsAdvancedProtectionSettingEnabled[] =
+    "safebrowsing.os_advanced_protection_setting_enabled";
+
+// Int64 time in milliseconds since the Unix epoch when a change of the
+// Android-OS-provided Advanced Protection setting was last observed, or 0 if
+// unset. Migrated from the Android SharedPreferences key
+// "Chrome.OsAdvancedProtection.UpdatedTime".
+inline constexpr char kOsAdvancedProtectionSettingUpdatedTime[] =
+    "safebrowsing.os_advanced_protection_setting_updated_time";
+
 // Int64 time in milliseconds since the Unix epoch when the reader mode
 // contextual page action was first shown in the current tracking window, or -1
 // if unset. Migrated from the Android SharedPreferences key

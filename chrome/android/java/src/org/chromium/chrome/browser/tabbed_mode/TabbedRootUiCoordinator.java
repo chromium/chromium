@@ -1365,9 +1365,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                     .addDeferredTask(InAppUpdateRestartScheduler::onFeatureDisabled);
         }
 
-        mAdvancedProtectionCoordinator =
-                new AdvancedProtectionCoordinator(mWindowAndroid, PrivacySettings.class);
-
         UmaSessionStats.registerSyntheticFieldTrial(
                 "AndroidNavigationMode",
                 UiUtils.isGestureNavigationMode(mActivity.getWindow())
@@ -1687,6 +1684,10 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     protected void initProfileDependentFeatures(Profile currentlySelectedProfile) {
         super.initProfileDependentFeatures(currentlySelectedProfile);
         Profile originalProfile = currentlySelectedProfile.getOriginalProfile();
+
+        mAdvancedProtectionCoordinator =
+                new AdvancedProtectionCoordinator(
+                        mWindowAndroid, originalProfile, PrivacySettings.class);
 
         if (ChromeFeatureList.sChromeNativeUrlOverriding.isEnabled()) {
             ExtensionsUrlOverrideRegistryManagerFactory.getForProfile(originalProfile);
