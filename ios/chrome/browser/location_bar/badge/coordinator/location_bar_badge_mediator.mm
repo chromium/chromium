@@ -777,6 +777,9 @@ void PreventContextualPanelEntryPoint(web::WebState* web_state, bool prevent) {
       }
       [[fallthrough]];
     case LocationBarBadgeType::kGeminiServerContextualCueChip:
+      if (!self.active) {
+        return NO;
+      }
       // `ContextualCueingTabHelper` already decided to show
       // `kGeminiServerContextualCueChip`.
       [self preventContextualPanelEntryPoint:YES];

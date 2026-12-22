@@ -83,6 +83,7 @@
 
 namespace {
 NSString* const kTestAccessibilityLabel = @"testBadge";
+constexpr char kLocationBarBadgeShownHistogram[] = "IOS.LocationBar.BadgeShown";
 constexpr base::TimeDelta kChipExpandDelay = base::Seconds(2);
 }  // namespace
 
@@ -591,11 +592,36 @@ TEST_F(LocationBarBadgeMediatorTest, TestGeminiServerContextualCueChipShown) {
 
   EXPECT_OCMOCK_VERIFY(mock_consumer_);
   histogram_tester.ExpectUniqueSample(
-      "IOS.LocationBar.BadgeShown",
+      kLocationBarBadgeShownHistogram,
       LocationBarBadgeType::kGeminiServerContextualCueChip, 1);
   EXPECT_EQ(base::Time(),
             profile_->GetPrefs()->GetTime(
                 prefs::kLastGeminiContextualChipDisplayedTimestamp));
+}
+
+// Tests that an inactive mediator ignores server-driven contextual cue chip
+// updates so hidden location bars do not double-count `BadgeShown` or arm
+// duplicate expand/collapse timers.
+TEST_F(LocationBarBadgeMediatorTest,
+       TestGeminiServerContextualCueChipIgnoredWhenInactive) {
+  const base::HistogramTester histogram_tester;
+  GeminiTabHelper* tab_gemini = ActiveGeminiTabHelper();
+  ASSERT_TRUE(tab_gemini);
+  ASSERT_FALSE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
+
+  mediator_.active = NO;
+  OCMExpect([mock_consumer_ isBadgeVisible]).andReturn(NO);
+  OCMReject([mock_consumer_ setBadgeConfig:[OCMArg any]]);
+  OCMReject([mock_consumer_ showBadge]);
+  OCMReject([mock_consumer_ expandBadgeContainer]);
+  OCMStub([mock_delegate_ canShowChip:[OCMArg any]]).andReturn(YES);
+
+  ShowServerContextualCueChip();
+  task_environment_.FastForwardBy(base::Seconds(3));
+
+  EXPECT_OCMOCK_VERIFY(mock_consumer_);
+  EXPECT_FALSE(tab_gemini->ShouldPreventContextualPanelEntryPoint());
+  histogram_tester.ExpectTotalCount(kLocationBarBadgeShownHistogram, 0);
 }
 
 // Tests that tapping the "Ask Gemini" chip cleans up its state before starting
