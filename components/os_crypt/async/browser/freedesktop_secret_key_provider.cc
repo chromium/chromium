@@ -563,24 +563,62 @@ void FreedesktopSecretKeyProvider::OnSearchItems(
   }
 
   const auto& result_paths = std::get<0>(results.value());
-  if (result_paths.empty()) {
-    // No items found, create a new secret.
-    if (!CanCreateSecret()) {
-      return;
-    }
-    CreateItem(base::MakeRefCounted<base::RefCountedString>(
-        base::Base64Encode(base::RandBytesAsVector(kSecretLengthBytes))));
+  if (!result_paths.empty()) {
+    UnlockItem(result_paths.front());
     return;
   }
 
+  // The secret may be in another collection, e.g. one that is only unlocked
+  // while Chrome starts. Search all collections before creating a new secret,
+  // which would make data encrypted with the existing one undecryptable.
+  std::map<std::string, std::string> search_attrs{
+      {kApplicationAttributeKey, kAppName}};
+  auto* service_proxy = bus_->GetObjectProxy(
+      kSecretServiceName, dbus::ObjectPath(kSecretServicePath));
+  CallMethod<"a{ss}", "aoao">(
+      service_proxy, kSecretServiceInterface, kMethodSearchItems,
+      base::BindOnce(&FreedesktopSecretKeyProvider::OnSearchAllItems,
+                     weak_ptr_factory_.GetWeakPtr()),
+      search_attrs);
+}
+
+void FreedesktopSecretKeyProvider::OnSearchAllItems(
+    dbus_utils::CallMethodResultSig<"aoao"> results) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (!results.has_value()) {
+    FinalizeFailure();
+    return;
+  }
+
+  // Prefer an unlocked item, which needs no prompt.
+  const auto& [unlocked, locked] = results.value();
+  if (!unlocked.empty()) {
+    UnlockItem(unlocked.front());
+    return;
+  }
+  if (!locked.empty()) {
+    UnlockItem(locked.front());
+    return;
+  }
+
+  // No items found, create a new secret.
+  if (!CanCreateSecret()) {
+    return;
+  }
+  CreateItem(base::MakeRefCounted<base::RefCountedString>(
+      base::Base64Encode(base::RandBytesAsVector(kSecretLengthBytes))));
+}
+
+void FreedesktopSecretKeyProvider::UnlockItem(
+    const dbus::ObjectPath& item_path) {
   auto* service_proxy = bus_->GetObjectProxy(
       kSecretServiceName, dbus::ObjectPath(kSecretServicePath));
 
-  std::vector<dbus::ObjectPath> objects = {result_paths.front()};
+  std::vector<dbus::ObjectPath> objects = {item_path};
   Prompter<std::vector<dbus::ObjectPath>>::Prompt<"ao", "aoo">(
       bus_, service_proxy, kSecretServiceInterface, kMethodUnlock,
       base::BindOnce(&FreedesktopSecretKeyProvider::OnUnlockItems,
-                     weak_ptr_factory_.GetWeakPtr(), result_paths.front()),
+                     weak_ptr_factory_.GetWeakPtr(), item_path),
       GetBackendUnresponsiveCallback(), objects);
 }
 

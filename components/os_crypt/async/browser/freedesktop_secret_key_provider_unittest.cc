@@ -325,8 +325,11 @@ class FreedesktopSecretKeyProviderTest : public testing::Test {
   }
 
   // Expects the default collection to be unlocked and searched for the
-  // secret, which finds `items`.
-  void ExpectSecretServiceSearch(std::vector<dbus::ObjectPath> items) {
+  // secret, which finds `items`. If there are none, all collections are
+  // searched, which finds `locked_items`.
+  void ExpectSecretServiceSearch(
+      std::vector<dbus::ObjectPath> items,
+      std::vector<dbus::ObjectPath> locked_items = {}) {
     ExpectServiceRunning(FreedesktopSecretKeyProvider::kSecretServiceName);
     EXPECT_CALL(*mock_service_proxy_,
                 Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
@@ -359,12 +362,50 @@ class FreedesktopSecretKeyProviderTest : public testing::Test {
     EXPECT_CALL(*mock_collection_proxy_,
                 Call(FreedesktopSecretKeyProvider::kSecretCollectionInterface,
                      FreedesktopSecretKeyProvider::kMethodSearchItems, _, _))
-        .WillOnce(RespondWith(std::move(items)));
+        .WillOnce(RespondWith(items));
+    if (items.empty()) {
+      EXPECT_CALL(*mock_service_proxy_,
+                  Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
+                       FreedesktopSecretKeyProvider::kMethodSearchItems, _, _))
+          .WillOnce(RespondWith(std::vector<dbus::ObjectPath>(),
+                                std::move(locked_items)));
+    }
     EXPECT_CALL(
         *mock_session_proxy_,
         Call(FreedesktopSecretKeyProvider::kSecretSessionInterface,
              FreedesktopSecretKeyProvider::kMethodClose, MatchArgs(), _))
         .WillOnce(RespondWith());
+  }
+
+  // Expects the secret's item to be unlocked and its secret read.
+  void ExpectUnlockItemAndGetSecret() {
+    EXPECT_CALL(*mock_service_proxy_,
+                Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
+                     FreedesktopSecretKeyProvider::kMethodUnlock,
+                     MatchArgs(std::vector<dbus::ObjectPath>{
+                         dbus::ObjectPath(kItemPath)}),
+                     _))
+        .WillOnce(RespondWith(
+            std::vector<dbus::ObjectPath>{dbus::ObjectPath(kItemPath)},
+            dbus::ObjectPath("/")));
+    auto fake_secret_span = base::as_byte_span(kFakeSecret);
+    std::map<dbus::ObjectPath,
+             std::tuple<dbus::ObjectPath, std::vector<uint8_t>,
+                        std::vector<uint8_t>, std::string>>
+        secrets;
+    secrets[dbus::ObjectPath(kItemPath)] = std::make_tuple(
+        dbus::ObjectPath(kSessionPath), std::vector<uint8_t>(),
+        std::vector<uint8_t>(fake_secret_span.begin(), fake_secret_span.end()),
+        std::string(FreedesktopSecretKeyProvider::kMimePlain));
+    EXPECT_CALL(
+        *mock_service_proxy_,
+        Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
+             FreedesktopSecretKeyProvider::kMethodGetSecrets,
+             MatchArgs(
+                 std::vector<dbus::ObjectPath>{dbus::ObjectPath(kItemPath)},
+                 dbus::ObjectPath(kSessionPath)),
+             _))
+        .WillOnce(RespondWith(secrets));
   }
 
   void ExpectNoSecretServiceItemCreated() {
@@ -837,6 +878,13 @@ TEST_F(FreedesktopSecretKeyProviderTest,
               Call(FreedesktopSecretKeyProvider::kSecretCollectionInterface,
                    FreedesktopSecretKeyProvider::kMethodSearchItems, _, _))
       .WillOnce(RespondWith(std::vector<dbus::ObjectPath>()));
+
+  // SearchItems in all collections returns empty
+  EXPECT_CALL(*mock_service_proxy,
+              Call(FreedesktopSecretKeyProvider::kSecretServiceInterface,
+                   FreedesktopSecretKeyProvider::kMethodSearchItems, _, _))
+      .WillOnce(RespondWith(std::vector<dbus::ObjectPath>(),
+                            std::vector<dbus::ObjectPath>()));
 
   // CreateItem
   EXPECT_CALL(*mock_collection_proxy,
@@ -1614,6 +1662,25 @@ TEST_F(FreedesktopSecretKeyProviderTest,
   ASSERT_TRUE(result_.has_value());
   ASSERT_FALSE(result_->has_value());
   EXPECT_EQ(result_->error(), KeyProvider::KeyError::kTemporarilyUnavailable);
+  EXPECT_EQ(GetSavedBackend(), "gnome-libsecret");
+}
+
+// The secret may be in a collection other than the default one, e.g. one that
+// is only unlocked while Chrome starts. It must be used rather than failing or
+// creating a new secret.
+TEST_F(FreedesktopSecretKeyProviderTest, SecretInOtherCollection) {
+  UsePlasma6Desktop();
+  SetSavedBackend("gnome-libsecret");
+  ExpectSecretServiceSearch({}, {dbus::ObjectPath(kItemPath)});
+  ExpectNoSecretServiceItemCreated();
+  ExpectUnlockItemAndGetSecret();
+
+  FreedesktopSecretKeyProvider provider("", kProductName, &local_state_,
+                                        mock_bus_);
+  StartGetKey(provider);
+
+  ASSERT_TRUE(result_.has_value());
+  EXPECT_TRUE(result_->has_value());
   EXPECT_EQ(GetSavedBackend(), "gnome-libsecret");
 }
 

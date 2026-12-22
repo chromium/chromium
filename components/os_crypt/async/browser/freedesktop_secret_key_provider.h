@@ -192,7 +192,11 @@ class FreedesktopSecretKeyProvider : public KeyProvider {
       const dbus::ObjectPath& item_path,
       std::optional<std::vector<dbus::ObjectPath>> unlocked_items);
   void OnOpenSession(dbus_utils::CallMethodResultSig<"vo"> session_reply);
+  // Called with the secret's items in the default collection. If there are
+  // none, all collections are searched.
   void OnSearchItems(dbus_utils::CallMethodResultSig<"ao"> results);
+  void OnSearchAllItems(dbus_utils::CallMethodResultSig<"aoao"> results);
+  void UnlockItem(const dbus::ObjectPath& item_path);
   void OnGetSecrets(
       dbus::ObjectPath expected_item_path,
       dbus_utils::CallMethodResultSig<"a{o(oayays)}"> secrets_reply);
