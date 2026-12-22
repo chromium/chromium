@@ -13,6 +13,7 @@
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/stringprintf.h"
+#include "base/synchronization/lock.h"
 #include "base/time/time.h"
 #include "media/base/audio_bus.h"
 #include "media/base/audio_glitch_info.h"
@@ -55,8 +56,15 @@ void AudioCapturingCallback::Capture(const media::AudioBus* audio_bus,
 void AudioCapturingCallback::OnCaptureError(
     media::AudioCapturerSource::ErrorCode code,
     const std::string& message) {
-  if (error_callback_) {
-    std::move(error_callback_)
+  // Take the callback under the lock so that concurrent calls from different
+  // threads run it at most once, then run it without holding the lock.
+  ErrorCallback error_callback;
+  {
+    base::AutoLock auto_lock(error_callback_lock_);
+    error_callback = std::move(error_callback_);
+  }
+  if (error_callback) {
+    std::move(error_callback)
         .Run(code, base::StrCat({"AudioCaptureError occurred, code: ",
                                  base::NumberToString(static_cast<int>(code)),
                                  ", message: ", message}));

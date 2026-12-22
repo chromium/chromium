@@ -10,6 +10,8 @@
 
 #include "base/component_export.h"
 #include "base/functional/callback.h"
+#include "base/synchronization/lock.h"
+#include "base/thread_annotations.h"
 #include "base/time/time.h"
 #include "components/mirroring/mojom/session_observer.mojom.h"
 #include "components/mirroring/service/mirroring_logger.h"
@@ -24,6 +26,12 @@ namespace mirroring {
 
 // Receives data from the audio capturer source, and calls `audio_data_callback`
 // when new data is available.
+//
+// NOTE: media::AudioInputDevice may call OnCaptureError() from both the thread
+// it was started on and its audio thread, including concurrently when the
+// stream is closed. `error_callback` is run at most once, on whichever thread
+// reports the first error, so it must be safe to run on any thread (e.g. by
+// wrapping it with base::BindPostTask()).
 class COMPONENT_EXPORT(MIRRORING_SERVICE) AudioCapturingCallback final
     : public media::AudioCapturerSource::CaptureCallback {
  public:
@@ -58,7 +66,11 @@ class COMPONENT_EXPORT(MIRRORING_SERVICE) AudioCapturingCallback final
   void OnCaptureMuted(bool is_muted) override;
 
   const AudioDataCallback audio_data_callback_;
-  ErrorCallback error_callback_;
+
+  // Guards `error_callback_`, which may be consumed from multiple threads.
+  base::Lock error_callback_lock_;
+  ErrorCallback error_callback_ GUARDED_BY(error_callback_lock_);
+
   MirroringLogger logger_;
   bool has_captured_ = false;
 };
