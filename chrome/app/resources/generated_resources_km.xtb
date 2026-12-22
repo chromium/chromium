@@ -343,6 +343,7 @@
 <translation id="1343920184519992513">បន្តត្រង់ចំណុចដែលអ្នកបានចាកចេញ និងបើកបណ្ដុំទំព័រជាក់លាក់</translation>
 <translation id="1344216785734288669">Apple Passwords</translation>
 <translation id="1346748346194534595">ស្តាំ</translation>
+<translation id="1348450173527248695">ដើម្បីប្រើ Gemini ក្នុង Chrome ម្ដងទៀត សូមចុចទីនេះ</translation>
 <translation id="1352834119074414157">កញ្ចប់នេះអាចខូច ឬរងការលុកលុយ។ សូមបិទវិនដូនេះ រួចទាញយកកញ្ចប់នេះម្ដងទៀត</translation>
 <translation id="1354045473509304750">បន្តអនុញ្ញាត <ph name="HOST" /> ឱ្យប្រើ​ និងផ្លាស់ទីកាមេរ៉ារបស់អ្នក</translation>
 <translation id="1354148503392558902">កំពុងផ្លាស់​ប្ដូរ​ពាក្យ​សម្ងាត់...</translation>
@@ -902,6 +903,7 @@
 <translation id="1949980990364952348">ឈ្មោះ​កម្មវិធី</translation>
 <translation id="1950875465199125152">អ្នកអាចផ្លាស់ទីផ្ទាំងរបស់អ្នកទៅចំហៀងវិញដោយចុចម៉ៅស៍ខាងស្ដាំលើរបារផ្ទាំង រួចជ្រើសរើស “បង្ហាញផ្ទាំងបញ្ឈរ”</translation>
 <translation id="1951823516285577843">ស្វែងរក​កម្មវិធីបន្ថែម​ជំនួស</translation>
+<translation id="1953584308438464864">បើកវិនដូ</translation>
 <translation id="1953626242273481999">អនុញ្ញាតឱ្យ​ជួសជុល​ពីចម្ងាយ​ឬទេ?</translation>
 <translation id="1953796913175502363">រៀបចំ​កម្រង​ព័ត៌មាន​ការងារ​របស់​អ្នក</translation>
 <translation id="1954597385941141174">គេហទំព័រអាចស្នើសុំភ្ជាប់ជាមួយឧបករណ៍ USB</translation>
@@ -1554,6 +1556,7 @@
 <translation id="2671451824761031126">ចំណាំ និង​ការកំណត់​របស់អ្នក​រួចរាល់​ហើយ</translation>
 <translation id="267276224968585180">Chrome កំពុងផ្ទុក​ទង់ពី​ឯកសារ​ឃ្លាបញ្ជា។ ស្ថិរភាព និង​សុវត្ថិភាព​អាចរង​ការប៉ះពាល់។</translation>
 <translation id="2673135533890720193">អានប្រវត្តិរុករករបស់អ្នក</translation>
+<translation id="2673647146397140906">ដើម្បីប្រើ Gemini ក្នុង Chrome ម្ដងទៀត សូម​ជ្រើសរើស​ប៊ូតុង Gemini នៅ​ផ្នែកខាងលើ​នៃ​វិនដូ ឬចុច <ph name="HOTKEY" /></translation>
 <translation id="2674756932811577764">ផ្អាក​បែបផែន</translation>
 <translation id="2675160405921703214">សូម​ណែនាំ Gemini នៅលើ Chrome</translation>
 <translation id="2676084251379299915">កម្មវិធីបន្ថែមនេះ​ត្រូវបានបិទ​ដោយគោលការណ៍​សហគ្រាស ដោយសារ​វាលែងមាន​នៅលើ Chrome Web Store ទៀតហើយ។</translation>
@@ -2228,6 +2231,7 @@
 <translation id="3389326266972418853">ព័ត៌មាន​បន្ថែម​អំពី​ការប្ដូរ​ពាក្យ​សម្ងាត់​ដោយ​ស្វ័យប្រវត្តិ</translation>
 <translation id="3390442085511866400">រក្សាទុក​&amp;ហ្វ្រេមវីដេអូ​ជា...</translation>
 <translation id="3390530051434634135">ចំណាំ៖ <ph name="NOTE" /></translation>
+<translation id="3391776717191823093">បើក Gemini ក្នុង Chrome ឡើងវិញនៅពេលណាក៏បានដោយប្រើប៊ូតុង Gemini នៅផ្នែកខាងលើនៃវិនដូ</translation>
 <translation id="3393554941209044235">ការវិភាគ​ឯកសាររបស់ Chrome</translation>
 <translation id="3394072120086516913">កុំព្យូទ័រ​ត្រូវបានភ្ជាប់តាមបណ្ដាញប្រើខ្សែ ហើយ​ឧបករណ៍​បញ្ជូន​ត្រូវបានភ្ជាប់តាម Wi-Fi</translation>
 <translation id="3394850431319394743">បានអនុញ្ញាត​ឱ្យប្រើព័ត៌មានសម្គាល់ ដើម្បីចាក់​ខ្លឹមសារដែលមាន​ការការពារ</translation>
@@ -5525,6 +5529,7 @@
 <translation id="6970861306198150268">សូមប្រាកដថា អ្នកកំពុងរក្សាទុកពាក្យ​សម្ងាត់បច្ចុប្បន្នរបស់អ្នកសម្រាប់គេហទំព័រនេះ</translation>
 <translation id="6971184043765343932">រូបភាពដែលអ្នកបានបង្ហោះ</translation>
 <translation id="6971570759801670426">កែ <ph name="CREDENTIAL_TYPE" /> សម្រាប់ឈ្មោះអ្នកប្រើប្រាស់៖ <ph name="USER_EMAIL" /></translation>
+<translation id="6972562776435626296">មិនអាច​ផ្លាស់ទី​ផ្ទាំង​រវាង​វិនដូ​ដែលមាន​មុខងារ ឬ​កម្រងព័ត៌មាន​ផ្សេងគ្នា​បានទេ។</translation>
 <translation id="697312151395002334">អនុញ្ញាតឱ្យផ្ញើផ្ទាំងលោតឡើង និងប្រើការបញ្ជូន​បន្ត</translation>
 <translation id="69739764870135975">ប្រសិនបើ Google ក៏ជាម៉ាស៊ីន​ស្វែងរកលំនាំដើម​របស់អ្នកដែរ អ្នកនឹងមើលឃើញ​ការណែនាំ​ដែលពាក់ព័ន្ធ​តាមបរិបទកាន់តែប្រសើរ</translation>
 <translation id="6975703659587052829">ការធ្វើ​បច្ចុប្បន្នភាព​ផ្នែក​សុវត្ថិភាព​សំខាន់</translation>
@@ -5541,6 +5546,7 @@
 <translation id="698428203349952091">បញ្ចូល​គេហទំព័រ​ទៅក្នុង​បញ្ជី​មិនអនុញ្ញាត</translation>
 <translation id="6985235333261347343">ភ្នាក់ងារការសង្រ្គោះសោ Microsoft</translation>
 <translation id="698524779381350301">អនុញ្ញាតឱ្យចូលប្រើ​នៅលើគេហទំព័រ​ខាងក្រោម​ដោយស្វ័យប្រវត្តិ</translation>
+<translation id="6985734337846842170">មិនអាច​ផ្លាស់ទី​ផ្ទាំង​បានទេ។</translation>
 <translation id="6986887242592019603">សាកល្បងបង្រួមរបារផ្ទាំង ដើម្បីឱ្យមានកន្លែងបន្ថែម</translation>
 <translation id="6988403677482707277">បានផ្លាស់ទី​ផ្ទាំង​ទៅដើម​របារផ្ទាំង</translation>
 <translation id="6988572888918530647">គ្រប់គ្រង​គណនី Google របស់​អ្នក</translation>
@@ -5830,6 +5836,7 @@
 <translation id="7289386924227731009"><ph name="WINDOW_TITLE" /> - បានស្នើសុំការអនុញ្ញាត, ចុច F6 ដើម្បីឆ្លើយតប</translation>
 <translation id="7290005709287747471">បិទ​ដំណើរការ</translation>
 <translation id="7290139233643258082">ប្រើទម្រង់រចនា</translation>
+<translation id="7290439797519280788">បើក Gemini ក្នុង Chrome ឡើងវិញបាន​គ្រប់ពេល</translation>
 <translation id="7292067737327289208"><ph name="BEGIN_LINK" />កម្មវិធីរុករក​តាមអ៊ីនធឺណិត​របស់អ្នក​ស្ថិតក្រោម​ការគ្រប់គ្រង<ph name="END_LINK" />របស់​ស្ថាប័នអ្នក ហើយ<ph name="BEGIN_LINK" />កម្រងព័ត៌មាន​របស់អ្នក​ស្ថិតក្រោម​ការគ្រប់គ្រង<ph name="END_LINK" />របស់ <ph name="PROFILE_DOMAIN" /></translation>
 <translation id="7293774463163321848">អាចលុប​ប្រវត្តិ​ស្វែងរក, ប្រវត្តិ Gemini និង​ពាក្យ​សម្ងាត់​នៅក្នុង​ការកំណត់​ការគ្រប់គ្រង​របស់​ពួកវាបាន</translation>
 <translation id="7296503797589217366">ជ្រើសរើស​ថត <ph name="FOLDER_TITLE" /></translation>
@@ -6105,6 +6112,7 @@
 <translation id="7586498138629385861">Chrome នឹងបន្តដំណើរការ ខណៈពេលដែល Chrome កម្មវិធីបើក។</translation>
 <translation id="7587297195142686341">Gemini អាច​ចូលគណនី​ជំនួស​អ្នកបាន</translation>
 <translation id="7589448773774086276">ទិដ្ឋភាព​បំបែកថ្មី​ដែលមាន​ផ្ទាំង​បច្ចុប្បន្ន</translation>
+<translation id="7590653189062281777">ដើម្បីប្រើ Gemini ក្នុង Chrome ម្ដងទៀត សូមចុចទីនេះ ឬចុច <ph name="HOTKEY" /></translation>
 <translation id="7592220421768782272">គ្មាន​ធាតុក្រាហ្វិក​ទេ</translation>
 <translation id="7595547011743502844"><ph name="ERROR" /> (កំហុសឆ្គងលេខកូដ <ph name="ERROR_CODE" />)។</translation>
 <translation id="7597816893408026784">បើក​ពីរបារម៉ឺនុយ Mac</translation>
@@ -6174,6 +6182,7 @@
 <translation id="7664442418269614729">ប្រើ​កាតនេះ​នៅលើ iPhone របស់អ្នក</translation>
 <translation id="7665445336029073980">ប្រវត្តិ​ទាញយក​ពេញលេញ</translation>
 <translation id="766635563210446220">មិនអាច​នាំចូល​ពាក្យសម្ងាត់​បានទេ។ សូមពិនិត្យមើល <ph name="FILENAME" /> និង​ប្រាកដថា​ឯកសារនេះ​មានទម្រង់ត្រឹមត្រូវ។ <ph name="BEGIN_LINK" />ស្វែងយល់បន្ថែម<ph name="END_LINK" /></translation>
+<translation id="7667327264512903617">ដើម្បីប្រើ Gemini ក្នុង Chrome ម្ដងទៀត សូម​ជ្រើសរើស​ប៊ូតុង Gemini នៅ​ផ្នែកខាងលើ​នៃ​វិនដូ</translation>
 <translation id="7668423670802040666">នៅក្នុងកម្មវិធី​គ្រប់គ្រងពាក្យសម្ងាត់ Google សម្រាប់ <ph name="ACCOUNT" /></translation>
 <translation id="7669825497510425694">{NUM_ATTEMPTS,plural, =1{កូដ PIN មិនត្រឹមត្រូវទេ។ អ្នកអាច​បញ្ចូលបានតែម្ដង​ទៀតប៉ុណ្ណោះ។}other{កូដ PIN មិនត្រឹមត្រូវទេ។ អ្នកអាចបញ្ចូលបានតែ # ដងទៀតប៉ុណ្ណោះ។}}</translation>
 <translation id="7671130400130574146">ប្រើគែម និងរបាចំណងជើងប្រព័ន្ធ</translation>
