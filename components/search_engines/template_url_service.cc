@@ -837,6 +837,11 @@ TemplateURL* TemplateURLService::AddWithOverrides(
 }
 
 void TemplateURLService::Remove(const TemplateURL* template_url) {
+  RemoveInternal(template_url, /*record_user_override=*/true);
+}
+
+void TemplateURLService::RemoveInternal(const TemplateURL* template_url,
+                                        bool record_user_override) {
   const std::u16string keyword = template_url->keyword();
 
   // CHECK that we aren't trying to Remove() the default search provider.
@@ -922,7 +927,8 @@ void TemplateURLService::Remove(const TemplateURL* template_url) {
 
   // To ensure that policy engines are not added again on next
   // policy fetch, mark the keyword as overridden in the pref.
-  if (can_policy_be_overridden && enterprise_search_manager_) {
+  if (record_user_override && can_policy_be_overridden &&
+      enterprise_search_manager_) {
     enterprise_search_manager_->AddOverriddenKeyword(
         base::UTF16ToUTF8(keyword));
   }
@@ -3142,12 +3148,13 @@ void TemplateURLService::ApplyEnterpriseSearchChanges(
   for (const std::u16string& keyword : keywords_to_remove) {
     // `Remove()` can synchronously re-enter this method (it records
     // overridable keywords in a pref observed by `EnterpriseSearchManager`),
-    // and the nested call may already have removed `keyword`. Look it up with
-    // `find()`: `operator[]` would insert a null TemplateURL and pass it to
-    // `Remove()`.
+    // and the recorded keyword would keep the policy from re-adding the engine.
+    // So remove without recording: these engines were dropped by policy, not
+    // by the user. `find()` is defensive: `operator[]` would insert a null
+    // TemplateURL if `keyword` were missing.
     auto it = enterprise_search_keyword_to_turl_.find(keyword);
     if (it != enterprise_search_keyword_to_turl_.end()) {
-      Remove(it->second);
+      RemoveInternal(it->second, /*record_user_override=*/false);
     }
   }
 

@@ -276,6 +276,9 @@ class TemplateURLService final : public WebDataServiceConsumer,
 
   // Removes the keyword from the model. This deletes the supplied TemplateURL.
   // This fails if the supplied template_url is the default search provider.
+  // If `template_url` is an overridable site search engine created by policy,
+  // its keyword is recorded as overridden by the user so subsequent policy
+  // updates do not re-add it.
   void Remove(const TemplateURL* template_url);
 
   // Removes any TemplateURL of the specified |type| associated with
@@ -796,6 +799,12 @@ class TemplateURLService final : public WebDataServiceConsumer,
   // loaded state.
   void ApplyEnterpriseSearchChanges(
       OwnedTemplateURLVector&& policy_search_engines);
+
+  // Same as `Remove()`, but records the user override only if
+  // `record_user_override` is true. Pass false for removals that are not user
+  // actions.
+  void RemoveInternal(const TemplateURL* template_url,
+                      bool record_user_override);
 
   // Returns false if there is a TemplateURL that has a search url with the
   // specified host and that TemplateURL has been manually modified.

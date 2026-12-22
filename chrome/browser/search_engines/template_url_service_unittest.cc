@@ -3847,17 +3847,140 @@ TEST_F(TemplateURLServiceTest,
     EXPECT_TRUE(turl->CanPolicyBeOverridden());
   }
 
-  // Drop every engine from the policy at once. Removing the first engine
-  // records its keyword as overridden, which synchronously re-enters
-  // `ApplyEnterpriseSearchChanges()` via the overridden keywords pref observer
-  // and removes the remaining engines before the outer removal loop reaches
-  // them. This must not crash.
+  // Drop every engine from the policy at once. This is not a user override, so
+  // no keyword may be recorded as overridden.
   SetManagedSearchSettingsPreference(
       EnterpriseSearchManager::OwnedTemplateURLDataVector(),
       test_util()->profile());
 
   for (const std::u16string& keyword : keywords) {
     EXPECT_FALSE(model()->GetTemplateURLForKeyword(keyword));
+  }
+
+  auto* prefs = test_util()->profile()->GetTestingPrefService();
+  ASSERT_TRUE(prefs);
+  EXPECT_TRUE(prefs
+                  ->GetList(EnterpriseSearchManager::
+                                kSiteSearchSettingsOverriddenKeywordsPrefName)
+                  .empty());
+
+  // Re-applying the policy should restore every engine.
+  SetManagedSearchSettingsPreference(enterprise_search_engines,
+                                     test_util()->profile());
+  for (const std::u16string& keyword : keywords) {
+    EXPECT_TRUE(model()->GetTemplateURLForKeyword(keyword));
+  }
+}
+
+TEST_F(TemplateURLServiceTest,
+       PolicyRemovalKeepsUserOverrideOfPolicySiteSearchEngine) {
+  test_util()->ResetModel(/*verify_load=*/true);
+
+  auto make_engines = [](const std::vector<std::u16string>& keywords) {
+    EnterpriseSearchManager::OwnedTemplateURLDataVector engines;
+    for (const std::u16string& keyword : keywords) {
+      auto data = std::make_unique<TemplateURLData>();
+      data->SetShortName(keyword);
+      data->SetKeyword(keyword);
+      data->SetURL("https://" + base::UTF16ToUTF8(keyword) +
+                   ".com/q={searchTerms}");
+      data->policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+      data->enforced_by_policy = false;
+      data->is_active = TemplateURLData::ActiveStatus::kTrue;
+      data->safe_for_autoreplace = false;
+      engines.push_back(std::move(data));
+    }
+    return engines;
+  };
+  const EnterpriseSearchManager::OwnedTemplateURLDataVector all_engines =
+      make_engines({u"work1", u"work2", u"work3"});
+  SetManagedSearchSettingsPreference(all_engines, test_util()->profile());
+
+  // The user deletes "work1".
+  TemplateURL* work1 = model()->GetTemplateURLForKeyword(u"work1");
+  ASSERT_TRUE(work1);
+  model()->Remove(work1);
+
+  // The policy then drops "work1" and "work2" and keeps "work3".
+  SetManagedSearchSettingsPreference(make_engines({u"work3"}),
+                                     test_util()->profile());
+  EXPECT_FALSE(model()->GetTemplateURLForKeyword(u"work2"));
+  EXPECT_TRUE(model()->GetTemplateURLForKeyword(u"work3"));
+
+  // Only the user's deletion is recorded as an override.
+  auto* prefs = test_util()->profile()->GetTestingPrefService();
+  ASSERT_TRUE(prefs);
+  const base::ListValue& overridden_keywords = prefs->GetList(
+      EnterpriseSearchManager::kSiteSearchSettingsOverriddenKeywordsPrefName);
+  ASSERT_EQ(1u, overridden_keywords.size());
+  EXPECT_EQ("work1", overridden_keywords[0].GetString());
+
+  // The policy lists all three again. The engine dropped by policy returns,
+  // and the one deleted by the user stays deleted.
+  SetManagedSearchSettingsPreference(all_engines, test_util()->profile());
+  EXPECT_FALSE(model()->GetTemplateURLForKeyword(u"work1"));
+  EXPECT_TRUE(model()->GetTemplateURLForKeyword(u"work2"));
+  EXPECT_TRUE(model()->GetTemplateURLForKeyword(u"work3"));
+}
+
+TEST_F(TemplateURLServiceTest,
+       StaleOverridablePolicySiteSearchEnginesRemovedOnLoadNotOverridden) {
+  test_util()->ResetModel(/*verify_load=*/true);
+
+  const std::vector<std::u16string> keywords = {u"work", u"@work"};
+  EnterpriseSearchManager::OwnedTemplateURLDataVector enterprise_search_engines;
+  for (const std::u16string& keyword : keywords) {
+    auto data = std::make_unique<TemplateURLData>();
+    data->SetShortName(keyword);
+    data->SetKeyword(keyword);
+    data->SetURL("https://work.com/q={searchTerms}");
+    data->policy_origin = TemplateURLData::PolicyOrigin::kSiteSearch;
+    data->enforced_by_policy = false;
+    data->featured_by_policy = (keyword == u"@work");
+    data->is_active = TemplateURLData::ActiveStatus::kTrue;
+    data->safe_for_autoreplace = false;
+    enterprise_search_engines.push_back(std::move(data));
+  }
+  SetManagedSearchSettingsPreference(enterprise_search_engines,
+                                     test_util()->profile());
+  for (const std::u16string& keyword : keywords) {
+    ASSERT_TRUE(model()->GetTemplateURLForKeyword(keyword));
+  }
+
+  // The policy drops both engines while the browser is not running. The copies
+  // saved in the keywords database are stale and are removed on the next load.
+  test_util()->ClearModel();
+  SetManagedSearchSettingsPreference(
+      EnterpriseSearchManager::OwnedTemplateURLDataVector(),
+      test_util()->profile());
+  base::HistogramTester histogram_tester;
+  test_util()->ResetModel(/*verify_load=*/true);
+
+  // The startup counts cover the engines read from the keywords database. They
+  // show that both stale engines were loaded before the load removed them.
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.KeywordCount.NonFeaturedAllowUserOverrideSiteSearchSetByPolicy",
+      1, 1);
+  histogram_tester.ExpectUniqueSample(
+      "Omnibox.KeywordCount.FeaturedAllowUserOverrideSiteSearchSetByPolicy", 1,
+      1);
+
+  for (const std::u16string& keyword : keywords) {
+    EXPECT_FALSE(model()->GetTemplateURLForKeyword(keyword));
+  }
+  auto* prefs = test_util()->profile()->GetTestingPrefService();
+  ASSERT_TRUE(prefs);
+  EXPECT_TRUE(prefs
+                  ->GetList(EnterpriseSearchManager::
+                                kSiteSearchSettingsOverriddenKeywordsPrefName)
+                  .empty());
+
+  // Re-applying the policy should restore both the regular and featured
+  // keywords.
+  SetManagedSearchSettingsPreference(enterprise_search_engines,
+                                     test_util()->profile());
+  for (const std::u16string& keyword : keywords) {
+    EXPECT_TRUE(model()->GetTemplateURLForKeyword(keyword));
   }
 }
 
