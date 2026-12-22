@@ -5,13 +5,16 @@
 #include "base/test/task_environment.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <memory>
 #include <ostream>
 #include <type_traits>
 
+#include "base/auto_reset.h"
 #include "base/check.h"
 #include "base/containers/enum_set.h"
 #include "base/debug/stack_trace.h"
+#include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/lazy_instance.h"
 #include "base/location.h"
@@ -25,11 +28,13 @@
 #include "base/notreached.h"
 #include "base/process/process.h"
 #include "base/run_loop.h"
+#include "base/sequence_checker.h"
 #include "base/synchronization/condition_variable.h"
 #include "base/synchronization/lock.h"
 #include "base/task/common/lazy_now.h"
 #include "base/task/sequence_manager/sequence_manager.h"
 #include "base/task/sequence_manager/sequence_manager_impl.h"
+#include "base/task/sequence_manager/sequenced_task_source.h"
 #include "base/task/sequence_manager/task_queue.h"
 #include "base/task/sequence_manager/time_domain.h"
 #include "base/task/single_thread_task_runner.h"
@@ -37,6 +42,7 @@
 #include "base/task/thread_pool/thread_pool_impl.h"
 #include "base/task/thread_pool/thread_pool_instance.h"
 #include "base/test/bind.h"
+#include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_mock_time_task_runner.h"
 #include "base/test/test_timeouts.h"
 #include "base/thread_annotations.h"
@@ -260,6 +266,74 @@ class TaskEnvironment::MockTimeDomain : public sequence_manager::TimeDomain {
     thread_pool_task_tracker_ = thread_pool_task_tracker;
   }
 
+  // Scoped state active while `TaskEnvironment::FastForwardByInternal()` drives
+  // mock time inside a single `RunLoop`. Keeping fast-forwarding inside one
+  // `RunLoop` avoids tearing down and restarting the native message pump on
+  // every delayed task (which is especially expensive on macOS 26 where
+  // exiting `MessagePumpNSApplication` stalls for a 60 Hz frame, ~16.7 ms;
+  // see crbug.com/434660312).
+  class ScopedFastForwardState : public RunLoop::NestingObserver {
+   public:
+    // `time_domain` and `run_loop` must be non-null and outlive this object.
+    ScopedFastForwardState(MockTimeDomain* time_domain,
+                           RunLoop* run_loop,
+                           TimeTicks cap,
+                           bool advance_live_ticks)
+        : sequence_manager_(
+              raw_ref<sequence_manager::internal::SequenceManagerImpl>::
+                  from_ptr(time_domain->sequence_manager_.get())),
+          run_loop_(raw_ref<RunLoop>::from_ptr(run_loop)),
+          cap_(cap),
+          advance_live_ticks_(advance_live_ticks),
+          own_task_depth_(sequence_manager_->GetTaskExecutionDepthForTesting()),
+          reset_active_(&time_domain->active_fast_forward_, this) {
+      RunLoop::AddNestingObserverOnCurrentThread(this);
+    }
+
+    ScopedFastForwardState(const ScopedFastForwardState&) = delete;
+    ScopedFastForwardState& operator=(const ScopedFastForwardState&) = delete;
+
+    ~ScopedFastForwardState() override {
+      RunLoop::RemoveNestingObserverOnCurrentThread(this);
+    }
+
+    bool IsForCurrentRunLoop() const {
+      return run_loop_->running() && nested_depth_ == 0;
+    }
+    bool IsInTask() const {
+      return sequence_manager_->GetTaskExecutionDepthForTesting() >
+             own_task_depth_;
+    }
+
+    TimeTicks cap() const { return cap_; }
+    bool advance_live_ticks() const { return advance_live_ticks_; }
+    void QuitWhenIdle() { run_loop_->QuitWhenIdle(); }
+
+   private:
+    // RunLoop::NestingObserver:
+    // Gate on `run_loop_->running()` so `BeforeRun()` and `AfterRun()`
+    // notifications for `run_loop_` itself are ignored.
+    void OnBeginNestedRunLoop() override {
+      if (run_loop_->running()) {
+        ++nested_depth_;
+      }
+    }
+    void OnExitNestedRunLoop() override {
+      if (run_loop_->running()) {
+        --nested_depth_;
+      }
+    }
+
+    const raw_ref<sequence_manager::internal::SequenceManagerImpl>
+        sequence_manager_;
+    const raw_ref<RunLoop> run_loop_;
+    const TimeTicks cap_;
+    const bool advance_live_ticks_;
+    const size_t own_task_depth_;
+    int nested_depth_ = 0;
+    AutoReset<raw_ptr<ScopedFastForwardState>> reset_active_;
+  };
+
   // sequence_manager::TimeDomain:
 
   // This method is called when the underlying message pump has run out of
@@ -272,9 +346,80 @@ class TaskEnvironment::MockTimeDomain : public sequence_manager::TimeDomain {
       return false;
     }
 
+    if (active_fast_forward_ && active_fast_forward_->IsForCurrentRunLoop()) {
+      return MaybeAdvanceForFastForwardBy();
+    }
+
     return FastForwardToNextTaskOrCap(next_wake_up, TimeTicks::Max(),
                                       /*advance_live_ticks=*/true) ==
            NextTaskSource::kMainThreadHasWork;
+  }
+
+  bool MaybeAdvanceForFastForwardBy() {
+    DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+    CHECK(active_fast_forward_);
+
+    // Only triggers for *native* nested loops (which bypass
+    // `RunLoop::NestingObserver`):
+    // `!IsTaskExecutionAllowedInNativeNestedLoop()` covers default native
+    // nested loops, and `IsInTask()` also covers native nested loops that allow
+    // application tasks via `ScopedAllowApplicationTasksInNativeNestedLoop`
+    // (preventing them from advancing mock time or quitting this loop early).
+    // Note that delayed ThreadPool tasks are not advanced during a native
+    // nested loop (see crbug.com/434660312), and a native nested loop entered
+    // outside any application task remains indistinguishable from top-level
+    // idle.
+    if (!sequence_manager_->IsTaskExecutionAllowedInNativeNestedLoop() ||
+        active_fast_forward_->IsInTask()) {
+      return false;
+    }
+
+    // ReclaimMemory sweeps canceled delayed tasks, making sure
+    // FastForwardToNextTaskOrCap isn't affected by canceled tasks. Run it
+    // before checking for immediate/ThreadPool work so any tasks posted by
+    // canceled task destructors are drained before advancing mock time.
+    sequence_manager_->ReclaimMemory();
+
+    // Ensure both ThreadPool and main thread have no immediate work remaining
+    // before advancing mock time, matching `TaskEnvironment::RunUntilIdle()`.
+    // Checking `HasIncompleteTaskSourcesForTesting()` explicitly here (rather
+    // than relying solely on `NextScheduledRunTimeForTesting()` returning
+    // `Now()`) also drains in-flight ThreadPool work when a nested
+    // `FastForwardBy()` overshot `active_fast_forward_->cap()`.
+    const bool has_thread_pool_work =
+        thread_pool_ &&
+        thread_pool_task_tracker_->HasIncompleteTaskSourcesForTesting();
+
+    // Re-check main-thread immediate queues *after* querying `thread_pool_`: a
+    // worker may have posted a main-thread task right before decrementing
+    // `num_incomplete_task_sources_` (seq_cst) to zero. Use `kSkipDelayedTask`
+    // rather than `IsIdleForTesting()` so ripe delayed tasks skipped by
+    // `ThreadController` during power suspend don't cause an infinite spin.
+    LazyNow lazy_now(this);
+    if (sequence_manager_->GetPendingWakeUp(
+            &lazy_now, sequence_manager::internal::SequencedTaskSource::
+                           SelectTaskOption::kSkipDelayedTask)) {
+      return true;
+    }
+
+    if (has_thread_pool_work) {
+      thread_pool_->FlushAsyncForTesting(BindOnce(
+          &sequence_manager::internal::SequenceManagerImpl::ScheduleWork,
+          Unretained(sequence_manager_)));
+      return false;
+    }
+
+    switch (FastForwardToNextTaskOrCap(
+        sequence_manager_->GetNextDelayedWakeUp(), active_fast_forward_->cap(),
+        active_fast_forward_->advance_live_ticks())) {
+      case NextTaskSource::kMainThreadHasWork:
+        return true;
+      case NextTaskSource::kThreadPoolOnly:
+        return false;
+      case NextTaskSource::kNone:
+        active_fast_forward_->QuitWhenIdle();
+        return false;
+    }
   }
 
   const char* GetName() const override { return "MockTimeDomain"; }
@@ -411,6 +556,7 @@ class TaskEnvironment::MockTimeDomain : public sequence_manager::TimeDomain {
   raw_ptr<internal::ThreadPoolImpl, DanglingUntriaged> thread_pool_ = nullptr;
   raw_ptr<const TestTaskTracker, DanglingUntriaged> thread_pool_task_tracker_ =
       nullptr;
+  raw_ptr<ScopedFastForwardState> active_fast_forward_ = nullptr;
 
   const raw_ptr<sequence_manager::internal::SequenceManagerImpl,
                 DanglingUntriaged>
@@ -851,17 +997,27 @@ void TaskEnvironment::FastForwardByInternal(TimeDelta delta,
   const bool could_run_tasks = task_tracker_ && task_tracker_->AllowRunTasks();
 
   const TimeTicks fast_forward_until = mock_time_domain_->NowTicks() + delta;
-  do {
-    RunUntilIdle();
-    // ReclaimMemory sweeps canceled delayed tasks, making sure
-    // FastForwardToNextTaskOrCap isn't affected by canceled tasks.
-    sequence_manager_->ReclaimMemory();
-  } while (mock_time_domain_->FastForwardToNextTaskOrCap(
-               sequence_manager_->GetNextDelayedWakeUp(), fast_forward_until,
-               advance_live_ticks) != MockTimeDomain::NextTaskSource::kNone);
+  {
+    // TODO(crbug.com/40625086): Remove once RunLoop timeouts use real time
+    // instead of mock time; otherwise a ScopedRunLoopTimeout shorter than
+    // `delta` would spuriously fire while fast-forwarding. Note that this also
+    // disables caller-installed ScopedRunLoopTimeouts for nested RunLoops
+    // during FastForwardBy() (and causes nested ScopedRunLoopTimeouts that
+    // inherit the default timeout via std::nullopt to CHECK-fail).
+    ScopedDisableRunLoopTimeout disable_timeout;
+    RunLoop run_loop(RunLoop::Type::kNestableTasksAllowed);
+    MockTimeDomain::ScopedFastForwardState fast_forward_state(
+        mock_time_domain_.get(), &run_loop, fast_forward_until,
+        advance_live_ticks);
+    run_loop.Run();
+  }
 
   if (task_tracker_ && !could_run_tasks) {
-    task_tracker_->DisallowRunTasks();
+    // A ThreadPool task may have been posted right as `run_loop.Run()` exited
+    // (e.g., from a NestingObserver or OnNextIdle callback); wait for it to
+    // finish before returning so `QUEUED` mode is reliably restored.
+    CHECK(task_tracker_->DisallowRunTasks(TestTimeouts::action_max_timeout()))
+        << task_tracker_->DescribeRunningTasks();
   }
 }
 

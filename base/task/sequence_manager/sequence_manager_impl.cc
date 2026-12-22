@@ -1042,6 +1042,11 @@ bool SequenceManagerImpl::IsIdleForTesting() {
   return !main_thread_only().selector.GetHighestPendingPriority().has_value();
 }
 
+size_t SequenceManagerImpl::GetTaskExecutionDepthForTesting() const {
+  DCHECK_CALLED_ON_VALID_THREAD(associated_thread_->thread_checker);
+  return main_thread_only().task_execution_stack.size();
+}
+
 void SequenceManagerImpl::EnableMessagePumpTimeKeeperMetrics(
     const char* thread_name,
     bool wall_time_based_metrics_enabled_for_testing) {

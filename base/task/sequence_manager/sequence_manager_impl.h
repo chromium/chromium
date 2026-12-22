@@ -7,6 +7,7 @@
 
 #include <array>
 #include <atomic>
+#include <cstddef>
 #include <deque>
 #include <map>
 #include <memory>
@@ -171,6 +172,9 @@ class BASE_EXPORT SequenceManagerImpl
   void AttachToMessagePump();
 #endif
   bool IsIdleForTesting() override;
+  // Returns the number of tasks currently executing on the main thread stack
+  // (including nested tasks), regardless of `SetShouldNotifyObservers()`.
+  size_t GetTaskExecutionDepthForTesting() const;
   void EnableMessagePumpTimeKeeperMetrics(
       const char* thread_name,
       bool wall_time_based_metrics_enabled_for_testing = false);

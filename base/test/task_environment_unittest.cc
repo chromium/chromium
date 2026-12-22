@@ -7,6 +7,7 @@
 #include <atomic>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 #include "base/cancelable_callback.h"
@@ -14,12 +15,14 @@
 #include "base/debug/debugger.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/logging.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/synchronization/atomic_flag.h"
 #include "base/synchronization/waitable_event.h"
 #include "base/task/current_thread.h"
+#include "base/task/sequence_manager/thread_controller_power_monitor.h"
 #include "base/task/sequence_manager/time_domain.h"
 #include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
@@ -29,6 +32,7 @@
 #include "base/test/gtest_util.h"
 #include "base/test/mock_callback.h"
 #include "base/test/mock_log.h"
+#include "base/test/power_monitor_test.h"
 #include "base/test/scoped_run_loop_timeout.h"
 #include "base/test/test_timeouts.h"
 #include "base/test/test_waitable_event.h"
@@ -40,6 +44,7 @@
 #include "base/time/default_clock.h"
 #include "base/time/tick_clock.h"
 #include "base/time/time.h"
+#include "base/timer/timer.h"
 #include "base/win/com_init_util.h"
 #include "build/build_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -1882,6 +1887,149 @@ TEST_F(TaskEnvironmentTest, SingleThreadTaskRunnerTryGetMainThreadDefault) {
   }
 
   EXPECT_FALSE(SingleThreadTaskRunner::TryGetMainThreadDefault());
+}
+
+// Regression test for crbug.com/434660312: FastForwardBy() over long mock-time
+// durations with repeating timers on MainThreadType::UI should complete quickly
+// inside a single RunLoop instead of restarting the native message pump on
+// every delayed task.
+TEST_F(TaskEnvironmentTest, FastForwardByWithRepeatingTimerOnUIThread) {
+  TaskEnvironment task_environment(TaskEnvironment::MainThreadType::UI,
+                                   TaskEnvironment::TimeSource::MOCK_TIME);
+
+  int ticks = 0;
+  RepeatingTimer timer;
+  timer.Start(FROM_HERE, Minutes(1), BindLambdaForTesting([&] { ++ticks; }));
+
+  task_environment.FastForwardBy(Days(1));
+  timer.Stop();
+
+  EXPECT_EQ(ticks, 24 * 60);
+}
+
+// Verify that an active ScopedRunLoopTimeout shorter than the fast-forward
+// delta does not spuriously fire during FastForwardBy().
+TEST_F(TaskEnvironmentTest, FastForwardByIgnoresRunLoopTimeout) {
+  TaskEnvironment task_environment(TaskEnvironment::TimeSource::MOCK_TIME);
+  ScopedRunLoopTimeout timeout(FROM_HERE, Seconds(1));
+
+  bool ran = false;
+  SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, BindLambdaForTesting([&] { ran = true; }), Seconds(10));
+
+  task_environment.FastForwardBy(Seconds(10));
+  EXPECT_TRUE(ran);
+}
+
+// Verify that FastForwardBy() does not deadlock when a ThreadPool task waits on
+// a main-thread task before completing (exercising the non-blocking
+// `FlushAsyncForTesting()` path in `MaybeAdvanceForFastForwardBy()`).
+TEST_F(TaskEnvironmentTest, FastForwardByThreadPoolWaitsOnMainThread) {
+  TaskEnvironment task_environment(TaskEnvironment::TimeSource::MOCK_TIME);
+  const TimeTicks start_time = task_environment.NowTicks();
+  auto main_task_runner = SingleThreadTaskRunner::GetCurrentDefault();
+
+  TestWaitableEvent worker_started;
+  TestWaitableEvent main_thread_done;
+  std::atomic_bool worker_finished{false};
+
+  // Schedule a ThreadPool task and a main-thread task at the same delay so
+  // `FastForwardBy()` runs the main-thread task (which waits for the worker to
+  // start) and then enters `MaybeAdvanceForFastForwardBy()` while the worker is
+  // in flight and waiting for a main-thread callback.
+  ThreadPool::PostDelayedTask(
+      FROM_HERE, BindLambdaForTesting([&] {
+        worker_started.Signal();
+        main_task_runner->PostTask(FROM_HERE, BindLambdaForTesting([&] {
+                                     EXPECT_EQ(task_environment.NowTicks(),
+                                               start_time + Seconds(1));
+                                     main_thread_done.Signal();
+                                   }));
+        main_thread_done.Wait();
+        worker_finished.store(true, std::memory_order_release);
+      }),
+      Seconds(1));
+  main_task_runner->PostDelayedTask(
+      FROM_HERE, BindLambdaForTesting([&] { worker_started.Wait(); }),
+      Seconds(1));
+
+  task_environment.FastForwardBy(Seconds(5));
+  EXPECT_TRUE(worker_finished.load(std::memory_order_acquire));
+  EXPECT_EQ(task_environment.NowTicks(), start_time + Seconds(5));
+}
+
+// Verify that an idle callback fired from a native nested loop (bypassing
+// `RunLoop::NestingObserver`), even when application tasks are explicitly
+// allowed in that native loop, neither advances mock time nor quits
+// `FastForwardBy()`'s `RunLoop` early.
+TEST_F(TaskEnvironmentTest, FastForwardByIgnoresNativeNestedLoopIdle) {
+  class TaskEnvironmentWithMockTimeDomain : public TaskEnvironment {
+   public:
+    using TaskEnvironment::GetMockTimeDomain;
+    using TaskEnvironment::TaskEnvironment;
+  };
+
+  TaskEnvironmentWithMockTimeDomain task_environment(
+      TaskEnvironment::TimeSource::MOCK_TIME);
+  const TimeTicks start_time = task_environment.NowTicks();
+  bool delayed_task_ran = false;
+
+  SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, BindLambdaForTesting([&] {
+        // Default native nested loop: application tasks are disallowed.
+        EXPECT_FALSE(
+            task_environment.GetMockTimeDomain()->MaybeFastForwardToWakeUp(
+                std::nullopt, /*quit_when_idle_requested=*/false));
+        EXPECT_EQ(task_environment.NowTicks(), start_time);
+
+        // Native nested loop that explicitly allows application tasks.
+        {
+          CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
+          EXPECT_FALSE(
+              task_environment.GetMockTimeDomain()->MaybeFastForwardToWakeUp(
+                  std::nullopt, /*quit_when_idle_requested=*/false));
+          EXPECT_EQ(task_environment.NowTicks(), start_time);
+        }
+
+        // Post a delayed task after the simulated native nested loop exits to
+        // verify `FastForwardBy()` did not quit its `RunLoop` early.
+        SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+            FROM_HERE, BindLambdaForTesting([&] { delayed_task_ran = true; }),
+            Seconds(5));
+      }));
+
+  task_environment.FastForwardBy(Seconds(10));
+  EXPECT_TRUE(delayed_task_ran);
+  EXPECT_EQ(task_environment.NowTicks(), start_time + Seconds(10));
+}
+
+// Verify that `FastForwardBy()` does not spin when power suspend causes
+// `ThreadController` to skip a ripe delayed task sitting in the delayed work
+// queue.
+TEST_F(TaskEnvironmentTest, FastForwardByDoesNotSpinDuringPowerSuspend) {
+  sequence_manager::internal::ThreadControllerPowerMonitor::
+      OverrideUsePowerMonitorForTesting(true);
+  ScopedClosureRunner reset_power_monitor(
+      BindOnce(&sequence_manager::internal::ThreadControllerPowerMonitor::
+                   ResetForTesting));
+
+  ScopedPowerMonitorTestSource power_monitor_source;
+  TaskEnvironment task_environment(TaskEnvironment::TimeSource::MOCK_TIME);
+  const TimeTicks start_time = task_environment.NowTicks();
+  power_monitor_source.GenerateSuspendEvent();
+
+  bool delayed_task_ran = false;
+  SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, BindLambdaForTesting([&] { delayed_task_ran = true; }),
+      Seconds(1));
+
+  task_environment.FastForwardBy(Seconds(2));
+  EXPECT_EQ(task_environment.NowTicks(), start_time + Seconds(2));
+  EXPECT_FALSE(delayed_task_ran);
+
+  power_monitor_source.GenerateResumeEvent();
+  task_environment.FastForwardBy(TimeDelta());
+  EXPECT_TRUE(delayed_task_ran);
 }
 
 }  // namespace base::test
