@@ -1577,9 +1577,7 @@ void ChromeAutofillClient::ShowAutofillSuggestionsImpl(
   if (!delegate) {
     return;
   }
-  if (expected_field_id && delegate->GetQueriedFieldId() != expected_field_id &&
-      base::FeatureList::IsEnabled(
-          features::kAutofillCheckTriggeringFieldDoesNotChangeDuringFilling)) {
+  if (expected_field_id && delegate->GetQueriedFieldId() != expected_field_id) {
     return;
   }
 
