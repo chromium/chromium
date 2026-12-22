@@ -230,7 +230,7 @@ class VIEWS_EXPORT BubbleDialogDelegate
 
   // DialogDelegate:
   BubbleDialogDelegate* AsBubbleDialogDelegate() final;
-  std::unique_ptr<FrameView> CreateFrameView(Widget* widget) override;
+  std::unique_ptr<FrameView> CreateFrameView(Widget* widget) final;
   ClientView* CreateClientView(Widget* widget) final;
   ax::mojom::Role GetAccessibleWindowRole() final;
 

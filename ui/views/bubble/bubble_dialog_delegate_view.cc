@@ -1204,9 +1204,7 @@ gfx::Rect BubbleDialogDelegate::GetDesiredBubbleBounds() {
 }
 
 gfx::Size BubbleDialogDelegateView::GetMinimumSize() const {
-  // Note that although BubbleDialogFrameView will never invoke this, a subclass
-  // may override CreateFrameView() to provide a FrameView
-  // that does. See http://crbug.com/844359.
+  // BubbleDialogFrameView never invokes this. See http://crbug.com/844359.
   return gfx::Size();
 }
 
