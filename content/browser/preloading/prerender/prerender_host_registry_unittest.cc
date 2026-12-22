@@ -3675,6 +3675,236 @@ TEST_F(PrerenderHostRegistryTest, TimeoutNoVarySearchHintResumesSynchronously) {
             kActivationUrl);
 }
 
+// Verifies that if prerender headers arrive after
+// PrerenderNoVarySearchHintCommitDeferringCondition is constructed (e.g. while
+// an earlier CommitDeferringCondition is deferring) but before its
+// WillCommitNavigation() runs, OnHeadersReceived() does not fire/crash and
+// WillCommitNavigation() returns Result::kProceed.
+TEST_F(PrerenderHostRegistryTest,
+       PrerenderNoVarySearchHintHeadersReceivedBeforeWillCommitNavigation) {
+  ScopedNoVarySearchHintMockTimerTaskRunner mock_timer_task_runner;
+  RenderFrameHostImpl* primary_rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_NE(primary_rfh, nullptr);
+  auto* preloading_decider =
+      PreloadingDecider::GetOrCreateForCurrentDocument(primary_rfh);
+  ASSERT_NE(preloading_decider, nullptr);
+
+  const GURL kPrerenderingUrl("https://example.com/next?a=1");
+  StartNoVarySearchHintPrerender(*preloading_decider, kPrerenderingUrl);
+
+  PrerenderHost* prerender_host =
+      registry().FindHostByUrlForTesting(kPrerenderingUrl);
+  ASSERT_NE(prerender_host, nullptr);
+  ASSERT_FALSE(prerender_host->were_headers_received());
+  FrameTreeNode* prerender_ftn =
+      FrameTreeNode::From(prerender_host->GetPrerenderedMainFrameHost());
+  std::unique_ptr<NavigationSimulatorImpl> prerender_sim =
+      NavigationSimulatorImpl::CreateFromPendingInFrame(prerender_ftn);
+  prerender_sim->SetAutoAdvance(false);
+
+  const GURL kActivationUrl("https://example.com/next?a=2");
+  std::unique_ptr<NavigationSimulatorImpl> activation_nav =
+      CreateActivation(kActivationUrl, *contents());
+  base::OnceClosure resume_earlier_condition;
+  {
+    MockCommitDeferringConditionInstaller earlier_condition(
+        kActivationUrl, CommitDeferringCondition::Result::kDefer,
+        CommitDeferringConditionRunner::InsertOrder::kBefore);
+    activation_nav->Start();
+
+    earlier_condition.WaitUntilInstalled();
+    earlier_condition.condition().WaitUntilInvoked();
+    resume_earlier_condition =
+        earlier_condition.condition().TakeResumeClosure();
+  }
+
+  ASSERT_NE(activation_nav->GetNavigationHandle(), nullptr);
+  base::WeakPtr<NavigationRequest> activation_request =
+      activation_nav->GetNavigationHandle()->GetWeakPtr();
+
+  // Deliver matching No-Vary-Search headers before
+  // PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation()
+  // runs. This must not fire OnHeadersReceived() or crash on CHECK(resume_).
+  auto headers = net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+                     .AddHeader("No-Vary-Search", "params=(\"a\")")
+                     .Build();
+  prerender_sim->SetResponseHeaders(headers);
+  prerender_sim->ReadyToCommit();
+  EXPECT_TRUE(prerender_host->were_headers_received());
+  histogram_tester().ExpectTotalCount(
+      "Prerender.Experimental.WaitingForHeadersFinishedReason.SpeculationRule",
+      0);
+
+  // Resuming the earlier condition lets
+  // PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation()
+  // run; it should return Result::kProceed and advance immediately to
+  // PrerenderCommitDeferringCondition.
+  std::move(resume_earlier_condition).Run();
+  ASSERT_TRUE(activation_request);
+  ASSERT_NE(activation_request->GetCommitDeferringConditionForTesting(),
+            nullptr);
+  EXPECT_STREQ(activation_request->GetCommitDeferringConditionForTesting()
+                   ->TraceEventName(),
+               "PrerenderCommitDeferringCondition");
+  histogram_tester().ExpectTotalCount(
+      "Prerender.Experimental.WaitingForHeadersFinishedReason.SpeculationRule",
+      0);
+
+  prerender_sim->Commit();
+  EXPECT_TRUE(prerender_host->is_ready_for_activation());
+  FlushCurrentSequence();
+  ASSERT_TRUE(activation_request);
+  ASSERT_NE(activation_request->GetCommitDeferringConditionForTesting(),
+            nullptr);
+  EXPECT_STREQ(activation_request->GetCommitDeferringConditionForTesting()
+                   ->TraceEventName(),
+               "PrerenderNoVarySearchCommitDeferringCondition");
+}
+
+// Verifies that if the PrerenderHost is destroyed after
+// PrerenderNoVarySearchHintCommitDeferringCondition is constructed (while an
+// earlier CommitDeferringCondition is deferring) but before its
+// WillCommitNavigation() runs, OnHostDestroyed() does not fire and
+// WillCommitNavigation() returns Result::kProceed.
+TEST_F(PrerenderHostRegistryTest,
+       PrerenderNoVarySearchHintHostDestroyedBeforeWillCommitNavigation) {
+  ScopedNoVarySearchHintMockTimerTaskRunner mock_timer_task_runner;
+  RenderFrameHostImpl* primary_rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_NE(primary_rfh, nullptr);
+  auto* preloading_decider =
+      PreloadingDecider::GetOrCreateForCurrentDocument(primary_rfh);
+  ASSERT_NE(preloading_decider, nullptr);
+
+  const GURL kPrerenderingUrl("https://example.com/next?a=1");
+  StartNoVarySearchHintPrerender(*preloading_decider, kPrerenderingUrl);
+
+  PrerenderHost* prerender_host =
+      registry().FindHostByUrlForTesting(kPrerenderingUrl);
+  ASSERT_NE(prerender_host, nullptr);
+  const PrerenderHostId prerender_host_id = prerender_host->prerender_host_id();
+  test::PrerenderHostObserver prerender_host_observer(*contents(),
+                                                      kPrerenderingUrl);
+
+  const GURL kActivationUrl("https://example.com/next?a=2");
+  std::unique_ptr<NavigationSimulatorImpl> activation_nav =
+      CreateActivation(kActivationUrl, *contents());
+  base::OnceClosure resume_earlier_condition;
+  {
+    MockCommitDeferringConditionInstaller earlier_condition(
+        kActivationUrl, CommitDeferringCondition::Result::kDefer,
+        CommitDeferringConditionRunner::InsertOrder::kBefore);
+    activation_nav->Start();
+
+    earlier_condition.WaitUntilInstalled();
+    earlier_condition.condition().WaitUntilInvoked();
+    resume_earlier_condition =
+        earlier_condition.condition().TakeResumeClosure();
+  }
+
+  ASSERT_NE(activation_nav->GetNavigationHandle(), nullptr);
+  base::WeakPtr<NavigationRequest> activation_request =
+      activation_nav->GetNavigationHandle()->GetWeakPtr();
+
+  // Destroy the PrerenderHost before
+  // PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation()
+  // runs.
+  registry().CancelHost(prerender_host_id, PrerenderFinalStatus::kDestroyed);
+  prerender_host_observer.WaitForDestroyed();
+  EXPECT_EQ(registry().FindHostByUrlForTesting(kPrerenderingUrl), nullptr);
+  histogram_tester().ExpectTotalCount(
+      "Prerender.Experimental.WaitingForHeadersFinishedReason.SpeculationRule",
+      0);
+
+  // Resuming the earlier condition lets
+  // PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation()
+  // return Result::kProceed and fall back to a regular navigation.
+  std::move(resume_earlier_condition).Run();
+  ASSERT_TRUE(activation_request);
+  EXPECT_FALSE(
+      activation_request->IsCommitDeferringConditionDeferredForTesting());
+  EXPECT_FALSE(prerender_host_observer.was_activated());
+  histogram_tester().ExpectTotalCount(
+      "Prerender.Experimental.WaitingForHeadersFinishedReason.SpeculationRule",
+      0);
+
+  activation_nav->Commit();
+  EXPECT_EQ(contents()->GetPrimaryMainFrame()->GetLastCommittedURL(),
+            kActivationUrl);
+}
+
+// Verifies that normal deferral still works when an earlier
+// CommitDeferringCondition finishes before headers arrive:
+// PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation()
+// returns Result::kDefer and OnHeadersReceived() resumes once headers arrive.
+TEST_F(PrerenderHostRegistryTest,
+       PrerenderNoVarySearchHintDefersAndResumesWhenHeadersReceived) {
+  ScopedNoVarySearchHintMockTimerTaskRunner mock_timer_task_runner;
+  RenderFrameHostImpl* primary_rfh = contents()->GetPrimaryMainFrame();
+  ASSERT_NE(primary_rfh, nullptr);
+  auto* preloading_decider =
+      PreloadingDecider::GetOrCreateForCurrentDocument(primary_rfh);
+  ASSERT_NE(preloading_decider, nullptr);
+
+  const GURL kPrerenderingUrl("https://example.com/next?a=1");
+  StartNoVarySearchHintPrerender(*preloading_decider, kPrerenderingUrl);
+
+  PrerenderHost* prerender_host =
+      registry().FindHostByUrlForTesting(kPrerenderingUrl);
+  ASSERT_NE(prerender_host, nullptr);
+  FrameTreeNode* prerender_ftn =
+      FrameTreeNode::From(prerender_host->GetPrerenderedMainFrameHost());
+  std::unique_ptr<NavigationSimulatorImpl> prerender_sim =
+      NavigationSimulatorImpl::CreateFromPendingInFrame(prerender_ftn);
+  prerender_sim->SetAutoAdvance(false);
+
+  const GURL kActivationUrl("https://example.com/next?a=2");
+  std::unique_ptr<NavigationSimulatorImpl> activation_nav =
+      CreateActivation(kActivationUrl, *contents());
+  base::OnceClosure resume_earlier_condition;
+  {
+    MockCommitDeferringConditionInstaller earlier_condition(
+        kActivationUrl, CommitDeferringCondition::Result::kDefer,
+        CommitDeferringConditionRunner::InsertOrder::kBefore);
+    activation_nav->Start();
+
+    earlier_condition.WaitUntilInstalled();
+    earlier_condition.condition().WaitUntilInvoked();
+    resume_earlier_condition =
+        earlier_condition.condition().TakeResumeClosure();
+  }
+
+  ASSERT_NE(activation_nav->GetNavigationHandle(), nullptr);
+  base::WeakPtr<NavigationRequest> activation_request =
+      activation_nav->GetNavigationHandle()->GetWeakPtr();
+
+  // Resume the earlier condition before headers arrive.
+  // PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation()
+  // should defer and begin observing `prerender_host`.
+  std::move(resume_earlier_condition).Run();
+  ASSERT_NO_FATAL_FAILURE(WaitForNoVarySearchHintDeferral(activation_request));
+
+  // Deliver matching No-Vary-Search headers afterwards. OnHeadersReceived()
+  // should run, record the match, and resume navigation.
+  auto headers = net::HttpResponseHeaders::Builder({1, 1}, "200 OK")
+                     .AddHeader("No-Vary-Search", "params=(\"a\")")
+                     .Build();
+  prerender_sim->SetResponseHeaders(headers);
+  prerender_sim->ReadyToCommit();
+  histogram_tester().ExpectUniqueSample(
+      "Prerender.Experimental.WaitingForHeadersFinishedReason.SpeculationRule",
+      PrerenderHost::WaitingForHeadersFinishedReason::
+          kNoVarySearchHeaderReceivedAndMatched,
+      1);
+
+  FlushCurrentSequence();
+  ASSERT_TRUE(activation_request);
+  ASSERT_NE(activation_request->GetCommitDeferringConditionForTesting(),
+            nullptr);
+  EXPECT_STREQ(activation_request->GetCommitDeferringConditionForTesting()
+                   ->TraceEventName(),
+               "PrerenderCommitDeferringCondition");
+}
+
 TEST_F(PrerenderHostRegistryTest,
        CreateAndStartHostForNewTabDefersTeardownOnFailure) {
   contents()->WasOccluded();

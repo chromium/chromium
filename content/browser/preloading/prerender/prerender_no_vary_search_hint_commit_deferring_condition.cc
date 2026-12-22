@@ -132,17 +132,11 @@ PrerenderNoVarySearchHintCommitDeferringCondition::
   // associated prerender. This condition was also checked in `MaybeCreate`
   // static method.
   CHECK(!prerender_host.were_headers_received());
-  // Add this commit deferring condition as an observer of the associated
-  // PrerenderHost.
-  observation_.Observe(&prerender_host);
 }
 
 CommitDeferringCondition::Result
 PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation(
     base::OnceClosure resume) {
-  if (!observation_.IsObserving()) {
-    return Result::kProceed;
-  }
   FrameTreeNode* prerender_frame_tree_node =
       GetRootPrerenderFrameTreeNode(candidate_prerender_frame_tree_node_id_);
   // If the prerender FrameTreeNode is gone, the prerender activation is allowed
@@ -162,6 +156,9 @@ PrerenderNoVarySearchHintCommitDeferringCondition::WillCommitNavigation(
   CHECK(resume);
   // We now need to wait for headers.
   resume_ = std::move(resume);
+  // Start observing `prerender_host` only once we defer, so observer callbacks
+  // cannot fire before `resume_` is set.
+  observation_.Observe(&prerender_host);
 
   base::TimeDelta block_until_head_timeout =
       prerender_host.WaitUntilHeadTimeout();
