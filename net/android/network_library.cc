@@ -6,6 +6,7 @@
 
 #include <android/multinetwork.h>
 #include <dlfcn.h>
+#include <stdint.h>
 
 #include <optional>
 #include <string>
@@ -449,7 +450,7 @@ base::expected<std::vector<IPAddress>, Error> SortAddresses(
 
 namespace {
 
-using AndroidGetNetworkBlockedReason = int (*)(int fd);
+using AndroidGetNetworkBlockedReason = int32_t (*)(int fd);
 
 AndroidGetNetworkBlockedReason GetAndroidGetNetworkBlockedReason() {
   base::FilePath file(base::GetNativeLibraryName("android"));
@@ -461,11 +462,14 @@ AndroidGetNetworkBlockedReason GetAndroidGetNetworkBlockedReason() {
       dlsym(dl, "android_getnetworkblockedreason"));
 }
 
-NetworkBlockedReason GetNetworkBlockedReasonWithWeakSymbol(int fd) {
+Error QueryBlockedReason(AndroidGetNetworkBlockedReason fn, int fd) {
+  return fn(fd) == ANDROID_NETWORK_BLOCKED_REASON_LNP
+             ? ERR_LOCAL_NETWORK_PERMISSION_MISSING
+             : OK;
+}
+
+Error GetNetworkBlockedReasonWithWeakSymbol(int fd) {
   if (__builtin_available(android 37, *)) {
-    if (!base::FeatureList::IsEnabled(features::kLocalNetworkPermissionCheck)) {
-      return NetworkBlockedReason::kNone;
-    }
 #if __ANDROID_API__ < 37
     // Preview/canary OS images (`codename != "REL"`) make
     // `__builtin_available()` return true even before `libandroid.so` exports
@@ -473,20 +477,17 @@ NetworkBlockedReason GetNetworkBlockedReasonWithWeakSymbol(int fd) {
     // (e.g., `riscv64`) the symbol is strongly linked and a null check fails
     // `-Waddress`.
     if (&android_getnetworkblockedreason == nullptr) {
-      return NetworkBlockedReason::kNone;
+      return OK;
     }
 #endif
-    if (android_getnetworkblockedreason(fd) ==
-        ANDROID_NETWORK_BLOCKED_REASON_LNP) {
-      return NetworkBlockedReason::kLnp;
-    }
+    return QueryBlockedReason(&android_getnetworkblockedreason, fd);
   }
-  return NetworkBlockedReason::kNone;
+  return OK;
 }
 
 }  // namespace
 
-NetworkBlockedReason GetNetworkBlockedReason(int fd) {
+Error GetNetworkBlockedReason(int fd) {
   // Callers (such as `TCPSocketPosix`) inspect `errno` after
   // `MapConnectError()` returns, so preserve `errno` across
   // `base::FeatureList::IsEnabled()` (which may invoke trial observers),
@@ -498,17 +499,10 @@ NetworkBlockedReason GetNetworkBlockedReason(int fd) {
   }
   static AndroidGetNetworkBlockedReason get_network_blocked_reason =
       GetAndroidGetNetworkBlockedReason();
-  if (!base::FeatureList::IsEnabled(features::kLocalNetworkPermissionCheck)) {
-    return NetworkBlockedReason::kNone;
-  }
   if (!get_network_blocked_reason) {
-    return NetworkBlockedReason::kNone;
+    return OK;
   }
-  int reason = get_network_blocked_reason(fd);
-  if (reason == static_cast<int>(NetworkBlockedReason::kLnp)) {
-    return NetworkBlockedReason::kLnp;
-  }
-  return NetworkBlockedReason::kNone;
+  return QueryBlockedReason(get_network_blocked_reason, fd);
 }
 
 }  // namespace net::android

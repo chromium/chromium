@@ -1057,10 +1057,6 @@ NET_EXPORT BASE_DECLARE_FEATURE(kEnableErrorCodePropagationForPreconnect);
 // See crbug.com/481934003 to track efforts to disable this by default.
 NET_EXPORT BASE_DECLARE_FEATURE(kPermitTcpSocketPoolConnectBackupJobs);
 
-// If enabled, examine why a network operation was blocked due to local network
-// permission.
-NET_EXPORT BASE_DECLARE_FEATURE(kLocalNetworkPermissionCheck);
-
 #if BUILDFLAG(IS_ANDROID)
 // If enabled, calls `android_getnetworkblockedreason()` via NDK weak-symbol
 // linking gated by `__builtin_available(android 37, *)` instead of

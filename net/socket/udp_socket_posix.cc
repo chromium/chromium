@@ -1304,10 +1304,11 @@ int UDPSocketPosix::InternalSendTo(IOBuffer* buf,
     // Note that these errors are not unique to LNP. So, before returning the
     // LNP-specific ERR_LOCAL_NETWORK_PERMISSION_MISSING, we must check whether
     // LNP was really the cause.
-    if ((os_error == EPERM || os_error == EACCES) &&
-        android::GetNetworkBlockedReason(socket_) ==
-            android::NetworkBlockedReason::kLnp) {
-      result = ERR_LOCAL_NETWORK_PERMISSION_MISSING;
+    if (os_error == EPERM || os_error == EACCES) {
+      if (Error blocked_error = android::GetNetworkBlockedReason(socket_);
+          blocked_error != OK) {
+        result = blocked_error;
+      }
     }
 #endif
   } else {

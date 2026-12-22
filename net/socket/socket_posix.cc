@@ -72,9 +72,9 @@ int MapConnectError(int os_error, SocketDescriptor fd) {
   // LNP was really the cause.
   if (os_error == EINPROGRESS || os_error == EPERM || os_error == EACCES ||
       os_error == ETIMEDOUT) {
-    if (android::GetNetworkBlockedReason(fd) ==
-        android::NetworkBlockedReason::kLnp) {
-      return ERR_LOCAL_NETWORK_PERMISSION_MISSING;
+    if (Error blocked_error = android::GetNetworkBlockedReason(fd);
+        blocked_error != OK) {
+      return blocked_error;
     }
   }
 #endif

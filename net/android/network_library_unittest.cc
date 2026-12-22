@@ -210,13 +210,11 @@ TEST(NetworkLibraryTest, GetNetworkBlockedReason_WeakSymbolPath) {
   ASSERT_EQ(OK, socket->Open(ADDRESS_FAMILY_IPV4));
 
   errno = EINPROGRESS;
-  EXPECT_EQ(NetworkBlockedReason::kNone,
-            GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
+  EXPECT_EQ(OK, GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
   EXPECT_EQ(EINPROGRESS, errno);
 
   errno = EPERM;
-  EXPECT_EQ(NetworkBlockedReason::kNone,
-            GetNetworkBlockedReason(kInvalidSocket));
+  EXPECT_EQ(OK, GetNetworkBlockedReason(kInvalidSocket));
   EXPECT_EQ(EPERM, errno);
 }
 
@@ -231,36 +229,11 @@ TEST(NetworkLibraryTest, GetNetworkBlockedReason_LegacyDlopenPath) {
   ASSERT_EQ(OK, socket->Open(ADDRESS_FAMILY_IPV4));
 
   errno = EINPROGRESS;
-  EXPECT_EQ(NetworkBlockedReason::kNone,
-            GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
+  EXPECT_EQ(OK, GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
   EXPECT_EQ(EINPROGRESS, errno);
 
   errno = EPERM;
-  EXPECT_EQ(NetworkBlockedReason::kNone,
-            GetNetworkBlockedReason(kInvalidSocket));
-  EXPECT_EQ(EPERM, errno);
-}
-
-TEST(NetworkLibraryTest,
-     GetNetworkBlockedReason_LocalNetworkPermissionCheckDisabled) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitWithFeatures(
-      /*enabled_features=*/{features::kAvoidDlopenForNetworkBlockedReason},
-      /*disabled_features=*/{features::kLocalNetworkPermissionCheck});
-  base::test::TaskEnvironment task_environment;
-
-  std::unique_ptr<TCPSocket> socket =
-      TCPSocket::Create(nullptr, nullptr, NetLogSource());
-  ASSERT_EQ(OK, socket->Open(ADDRESS_FAMILY_IPV4));
-
-  errno = EINPROGRESS;
-  EXPECT_EQ(NetworkBlockedReason::kNone,
-            GetNetworkBlockedReason(socket->SocketDescriptorForTesting()));
-  EXPECT_EQ(EINPROGRESS, errno);
-
-  errno = EPERM;
-  EXPECT_EQ(NetworkBlockedReason::kNone,
-            GetNetworkBlockedReason(kInvalidSocket));
+  EXPECT_EQ(OK, GetNetworkBlockedReason(kInvalidSocket));
   EXPECT_EQ(EPERM, errno);
 }
 

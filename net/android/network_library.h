@@ -197,16 +197,9 @@ NET_EXPORT_PRIVATE void RegisterQuicConnectionClosePayload(
 // previously registered by RegisterQuicConnectionClosePayload
 NET_EXPORT_PRIVATE void UnregisterQuicConnectionClosePayload(int fd);
 
-// Temporary enum until the NDK rolls out and we can use the one from
-// <android/multinetwork.h>
-enum class NetworkBlockedReason {
-  kNone = 0,
-  kLnp = 1,
-};
-
-// Returns the reason why the network request was blocked.
-// Returns kNone if not blocked or if the API is not available.
-NET_EXPORT_PRIVATE NetworkBlockedReason GetNetworkBlockedReason(int fd);
+// Returns the network error corresponding to why the network request on `fd`
+// was blocked, or `OK` if not blocked or if the API is not available.
+NET_EXPORT_PRIVATE Error GetNetworkBlockedReason(int fd);
 
 // Returns true if `SortAddresses` is supported in this build (i.e., Cronet in
 // AOSP / HttpEngine).
