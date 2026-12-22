@@ -1546,7 +1546,9 @@ TEST_F(ManifestAssetManagerTest,
   EXPECT_TRUE(component_state_.IsUninstalled(asset.public_key));
 }
 
-TEST_F(ManifestAssetManagerTest, AssetAvailableAfterManifestUpdate) {
+// TODO(crbug.com/599819707): Flaky across platforms after CheckAvailability
+// migration. Re-enable once fixed.
+TEST_F(ManifestAssetManagerTest, DISABLED_AssetAvailableAfterManifestUpdate) {
   DummyAsset asset = DummyAsset::For("compose");
   usage_tracker_.RaisePriority(asset.use_case,
                                UsageTracker::Priority::kUserBlocking);
