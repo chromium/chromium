@@ -8850,6 +8850,39 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="Media.Video.PlayingSecondsByConcurrentCount" units="videos"
+    expires_after="2027-04-18">
+  <owner>ritownsend@google.com</owner>
+  <owner>clank-performance-team@google.com</owner>
+  <owner>woa-performance@google.com</owner>
+  <summary>
+    Monotonic live elapsed playback time in seconds spent with N concurrently
+    playing video streams across all Visibility::VISIBLE WebContents plus active
+    Video Picture-in-Picture players (buckets 1 through 9, with 10+ clamped into
+    bucket 10; bucket 0 is unused). Recorded whenever the aggregate playing
+    video count changes, carrying sub-second remainders across transitions.
+    Inspect bucket counts and percentages rather than mean or sum.
+
+    Approximations and exclusions: uses base::LiveTicks to exclude system
+    suspend on POSIX/macOS and sleep/hibernation on Windows (Windows Modern
+    Standby may still advance). Filters out MediaContentType::kOneShot
+    (WebMediaPlayerMS / MediaStream proxy) and kAmbient (AudioContext), while
+    including kTransient short clips (up to 5 s). Counts players in
+    Visibility::VISIBLE WebContents regardless of viewport visibility (including
+    offscreen, display:none, and fullscreen-covered elements), plus Video PiP
+    players even when their owning WebContents is hidden or OCCLUDED. Excludes
+    WebCodecs, never-composited WebContents (such as Android offline-page
+    loaders and extension offscreen documents), non-PiP players in OCCLUDED or
+    hidden tabs, and reused-player Document PiP whose owning WebContents is
+    hidden. Uses browser-side playing/has_video state, so playbackRate == 0,
+    buffering stalls, Media Remoting, audio elements with a video track, and
+    rare active-frame DelegateState::GONE transitions (e.g. mid-playback errors,
+    Android RemotePlayback flinging, kSecureSurfaceLost) may overcount. Because
+    recording is transition-only with no periodic flush, in-flight intervals are
+    lost on browser crash or foreground Android LMK.
+  </summary>
+</histogram>
+
 <histogram name="Media.Video.Roughness{VideoFrameRateRange}" units="ms"
     expires_after="2027-06-13">
   <owner>eugene@chromium.org</owner>

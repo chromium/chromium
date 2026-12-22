@@ -7,13 +7,21 @@
 #include <memory>
 #include <optional>
 
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
+#include "base/test/metrics/histogram_tester.h"
+#include "base/time/time.h"
+#include "content/browser/media/video_playback_metrics.h"
+#include "content/public/browser/visibility.h"
+#include "content/test/test_render_frame_host.h"
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
 #include "media/base/media_content_type.h"
 #include "media/mojo/mojom/media_player.mojom.h"
 #include "mojo/public/cpp/bindings/associated_receiver.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "ui/gfx/geometry/size.h"
 
 namespace content {
@@ -93,7 +101,15 @@ class MediaWebContentsObserverTest : public RenderViewHostImplTestHarness {
       mojo::AssociatedRemote<media::mojom::MediaPlayerObserver>& observer,
       bool has_audio,
       bool has_video) {
-    observer->OnMediaMetadataChanged(has_audio, has_video, kContentType);
+    SetMediaMetadata(observer, has_audio, has_video, kContentType);
+  }
+
+  void SetMediaMetadata(
+      mojo::AssociatedRemote<media::mojom::MediaPlayerObserver>& observer,
+      bool has_audio,
+      bool has_video,
+      media::MediaContentType content_type) {
+    observer->OnMediaMetadataChanged(has_audio, has_video, content_type);
     observer.FlushForTesting();
   }
 
@@ -178,6 +194,280 @@ TEST_F(MediaWebContentsObserverTest, GetCurrentlyPlayingVideoCount) {
                    /*has_video=*/false);
   EXPECT_EQ(media_web_contents_observer().GetCurrentlyPlayingVideoCount(), 0)
       << "The video track was removed again";
+}
+
+// MediaWebContentsObserver pushes non-MediaStream playing video counts to
+// VideoPlaybackMetrics, reacts to live metadata and visibility changes
+// (including OCCLUDED), and clears the old sink when swapped.
+TEST_F(MediaWebContentsObserverTest, PushesPlayingVideoCountToMetrics) {
+  VideoPlaybackMetrics video_metrics;
+  VideoPlaybackMetrics replacement_metrics;
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      &MediaWebContentsObserverTest::DeleteContents, base::Unretained(this)));
+  media_web_contents_observer().SetVideoPlaybackMetricsForTest(video_metrics);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+
+  auto player_host = SetupPlayerHost();
+  auto audible_player = CreateAndAddPlayer(player_host);
+  auto video_only_player = CreateAndAddPlayer(player_host);
+  auto audio_only_player = CreateAndAddPlayer(player_host);
+  auto media_stream_player = CreateAndAddPlayer(player_host);
+  auto ambient_player = CreateAndAddPlayer(player_host);
+
+  // Audio-only, MediaStream (kOneShot), and ambient (kAmbient) are excluded.
+  SetMediaMetadata(audio_only_player.observer, /*has_audio=*/true,
+                   /*has_video=*/false, media::MediaContentType::kPersistent);
+  PlayMedia(audio_only_player.observer);
+  SetMediaMetadata(media_stream_player.observer, /*has_audio=*/true,
+                   /*has_video=*/true, media::MediaContentType::kOneShot);
+  PlayMedia(media_stream_player.observer);
+  SetMediaMetadata(ambient_player.observer, /*has_audio=*/true,
+                   /*has_video=*/true, media::MediaContentType::kAmbient);
+  PlayMedia(ambient_player.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+
+  // Short clip (kTransient) and regular playback (kPersistent) are counted.
+  SetMediaMetadata(video_only_player.observer, /*has_audio=*/false,
+                   /*has_video=*/true, media::MediaContentType::kTransient);
+  PlayMedia(video_only_player.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+
+  SetMediaMetadata(audible_player.observer, /*has_audio=*/true,
+                   /*has_video=*/true, media::MediaContentType::kPersistent);
+  PlayMedia(audible_player.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 2u);
+
+  // Metadata changes while already playing update the count immediately.
+  SetMediaMetadata(audible_player.observer, /*has_audio=*/true,
+                   /*has_video=*/false, media::MediaContentType::kPersistent);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+  SetMediaMetadata(audible_player.observer, /*has_audio=*/true,
+                   /*has_video=*/true, media::MediaContentType::kPersistent);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 2u);
+
+  // Pausing, hiding, or occluding the tab clears or reduces its contribution.
+  PauseMedia(video_only_player.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+  contents()->UpdateWebContentsVisibility(Visibility::OCCLUDED);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+  contents()->UpdateWebContentsVisibility(Visibility::HIDDEN);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+
+  // Swapping sinks clears the previous sink and transfers the active count.
+  media_web_contents_observer().SetVideoPlaybackMetricsForTest(
+      replacement_metrics);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+  EXPECT_EQ(replacement_metrics.current_total_for_testing(), 1u);
+
+  cleanup.RunAndReset();
+  EXPECT_EQ(replacement_metrics.current_total_for_testing(), 0u);
+}
+
+// Video Picture-in-Picture players remain counted while their owning
+// WebContents is hidden or occluded, handle player swaps cleanly, and stop
+// counting on PiP exit or Mojo disconnect.
+TEST_F(MediaWebContentsObserverTest, TracksVideoPictureInPictureWhenHidden) {
+  VideoPlaybackMetrics video_metrics;
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      &MediaWebContentsObserverTest::DeleteContents, base::Unretained(this)));
+  media_web_contents_observer().SetVideoPlaybackMetricsForTest(video_metrics);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+
+  auto player_host = SetupPlayerHost();
+  auto player1 = CreateAndAddPlayer(player_host);
+  auto player2 = CreateAndAddPlayer(player_host);
+  const MediaPlayerId player1_id(
+      contents()->GetPrimaryMainFrame()->GetGlobalId(), player1.player_id);
+  const MediaPlayerId player2_id(
+      contents()->GetPrimaryMainFrame()->GetGlobalId(), player2.player_id);
+
+  SetMediaMetadata(player1.observer, /*has_audio=*/true, /*has_video=*/true,
+                   media::MediaContentType::kPersistent);
+  PlayMedia(player1.observer);
+  SetMediaMetadata(player2.observer, /*has_audio=*/true, /*has_video=*/true,
+                   media::MediaContentType::kPersistent);
+  PlayMedia(player2.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 2u);
+
+  // Entering Video PiP on player1 while visible does not double-count it.
+  media_web_contents_observer().OnPictureInPictureStateChanged(player1_id,
+                                                               true);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 2u);
+
+  // Hiding or occluding the tab keeps only the PiP player counted.
+  contents()->UpdateWebContentsVisibility(Visibility::HIDDEN);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+  contents()->UpdateWebContentsVisibility(Visibility::OCCLUDED);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+
+  // Swapping PiP to player2 preserves the count; exiting PiP clears it.
+  media_web_contents_observer().OnPictureInPictureStateChanged(player1_id,
+                                                               false);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+  media_web_contents_observer().OnPictureInPictureStateChanged(player2_id,
+                                                               true);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+
+  // A mismatched exit for another player does not clear the active PiP player.
+  media_web_contents_observer().OnPictureInPictureStateChanged(player1_id,
+                                                               false);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+
+  // Disconnecting the PiP player clears its count even while hidden.
+  player2.player->receiver().reset();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+}
+
+// Players in inactive frames (e.g. BFCache), deleted child frames on a live
+// WebContents, and disconnected Mojo players are excluded from
+// VideoPlaybackMetrics.
+TEST_F(MediaWebContentsObserverTest,
+       ExcludesInactiveFramesDeletedFramesAndDisconnectedPlayers) {
+  VideoPlaybackMetrics video_metrics;
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      &MediaWebContentsObserverTest::DeleteContents, base::Unretained(this)));
+  media_web_contents_observer().SetVideoPlaybackMetricsForTest(video_metrics);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+
+  RenderFrameHost* main_rfh = contents()->GetPrimaryMainFrame();
+  RenderFrameHostTester::For(main_rfh)->InitializeRenderFrameIfNeeded();
+  RenderFrameHost* child_rfh =
+      RenderFrameHostTester::For(main_rfh)->AppendChild("child");
+  ASSERT_NE(child_rfh, nullptr);
+  RenderFrameHostTester::For(child_rfh)->InitializeRenderFrameIfNeeded();
+
+  auto main_player_host = SetupPlayerHost();
+  mojo::AssociatedRemote<media::mojom::MediaPlayerHost> child_player_host;
+  media_web_contents_observer().BindMediaPlayerHost(
+      child_rfh->GetGlobalId(),
+      child_player_host.BindNewEndpointAndPassDedicatedReceiver());
+
+  auto main_player = CreateAndAddPlayer(main_player_host);
+  auto child_player = CreateAndAddPlayer(child_player_host);
+
+  SetMediaMetadata(main_player.observer, /*has_audio=*/true, /*has_video=*/true,
+                   media::MediaContentType::kPersistent);
+  PlayMedia(main_player.observer);
+  SetMediaMetadata(child_player.observer, /*has_audio=*/true,
+                   /*has_video=*/true, media::MediaContentType::kPersistent);
+  PlayMedia(child_player.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 2u);
+
+  // Deleting the child frame on a live WebContents drops its playing video.
+  // Invoke RenderFrameDeleted directly while the frame is still active so
+  // Detach()'s pending-deletion state change does not mask this path.
+  media_web_contents_observer().RenderFrameDeleted(child_rfh);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+  RenderFrameHostTester::For(child_rfh)->Detach();
+
+  // Moving the main frame out of kActive (BFCache) excludes its player until
+  // restored to kActive.
+  main_test_rfh()->SetLifecycleState(
+      RenderFrameHostImpl::LifecycleStateImpl::kInBackForwardCache);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+  main_test_rfh()->SetLifecycleState(
+      RenderFrameHostImpl::LifecycleStateImpl::kActive);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+
+  // Disconnecting the Mojo MediaPlayer drops its playing video.
+  main_player.player->receiver().reset();
+  base::RunLoop().RunUntilIdle();
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+}
+
+// Destroying a visible WebContents with playing videos clears its contribution
+// and flushes PlayingSecondsByConcurrentCount.
+TEST_F(MediaWebContentsObserverTest,
+       DestroyingWebContentsFlushesPlayingSeconds) {
+  base::HistogramTester histogram_tester;
+  VideoPlaybackMetrics video_metrics;
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      &MediaWebContentsObserverTest::DeleteContents, base::Unretained(this)));
+  media_web_contents_observer().SetVideoPlaybackMetricsForTest(video_metrics);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+
+  RenderFrameHost* main_rfh = contents()->GetPrimaryMainFrame();
+  RenderFrameHostTester::For(main_rfh)->InitializeRenderFrameIfNeeded();
+  RenderFrameHost* child_rfh =
+      RenderFrameHostTester::For(main_rfh)->AppendChild("child");
+  ASSERT_NE(child_rfh, nullptr);
+  RenderFrameHostTester::For(child_rfh)->InitializeRenderFrameIfNeeded();
+
+  auto main_player_host = SetupPlayerHost();
+  mojo::AssociatedRemote<media::mojom::MediaPlayerHost> child_player_host;
+  media_web_contents_observer().BindMediaPlayerHost(
+      child_rfh->GetGlobalId(),
+      child_player_host.BindNewEndpointAndPassDedicatedReceiver());
+
+  auto player1 = CreateAndAddPlayer(main_player_host);
+  auto player2 = CreateAndAddPlayer(child_player_host);
+
+  SetMediaMetadata(player1.observer, /*has_audio=*/true, /*has_video=*/true,
+                   media::MediaContentType::kPersistent);
+  PlayMedia(player1.observer);
+  SetMediaMetadata(player2.observer, /*has_audio=*/true, /*has_video=*/true,
+                   media::MediaContentType::kPersistent);
+  PlayMedia(player2.observer);
+  task_environment()->AdvanceClock(base::Seconds(6));
+
+  cleanup.RunAndReset();
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+  EXPECT_THAT(histogram_tester.GetAllSamples(
+                  "Media.Video.PlayingSecondsByConcurrentCount"),
+              testing::ElementsAre(base::Bucket(2, 6)));
+}
+
+// Requirement test: never-composited background WebContents (e.g. Android
+// offline-page loaders or extension offscreen documents) are excluded from
+// VideoPlaybackMetrics even when their visibility remains VISIBLE.
+TEST_F(MediaWebContentsObserverTest, ExcludesNeverCompositedWebContents) {
+  WebContents::CreateParams params(browser_context());
+  params.is_never_composited = true;
+  SetContents(std::unique_ptr<WebContents>(TestWebContents::Create(params)));
+  ASSERT_TRUE(contents()->IsNeverComposited());
+
+  VideoPlaybackMetrics video_metrics;
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      &MediaWebContentsObserverTest::DeleteContents, base::Unretained(this)));
+  media_web_contents_observer().SetVideoPlaybackMetricsForTest(video_metrics);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+  ASSERT_EQ(contents()->GetVisibility(), Visibility::VISIBLE);
+
+  auto player_host = SetupPlayerHost();
+  auto player = CreateAndAddPlayer(player_host);
+  SetMediaMetadata(player.observer, /*has_audio=*/true, /*has_video=*/true,
+                   media::MediaContentType::kPersistent);
+  PlayMedia(player.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 0u);
+}
+
+// Regression test: destroying a standalone observer that never played media
+// must not clear a sibling observer's active entry for the same WebContents.
+TEST_F(MediaWebContentsObserverTest,
+       UnusedSiblingObserverDestructionPreservesMetrics) {
+  VideoPlaybackMetrics video_metrics;
+  base::ScopedClosureRunner cleanup(base::BindOnce(
+      &MediaWebContentsObserverTest::DeleteContents, base::Unretained(this)));
+  media_web_contents_observer().SetVideoPlaybackMetricsForTest(video_metrics);
+  contents()->UpdateWebContentsVisibility(Visibility::VISIBLE);
+
+  auto player_host = SetupPlayerHost();
+  auto player = CreateAndAddPlayer(player_host);
+  SetMediaMetadata(player.observer, /*has_audio=*/true, /*has_video=*/true,
+                   media::MediaContentType::kPersistent);
+  PlayMedia(player.observer);
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
+
+  {
+    MediaWebContentsObserver unused_observer(contents());
+    unused_observer.SetVideoPlaybackMetricsForTest(video_metrics);
+  }
+  EXPECT_EQ(video_metrics.current_total_for_testing(), 1u);
 }
 
 TEST_F(MediaWebContentsObserverTest,

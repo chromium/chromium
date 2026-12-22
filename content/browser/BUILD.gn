@@ -1325,6 +1325,8 @@ source_set("browser") {
     "media/session/media_session_uma_helper.h",
     "media/system_media_controls/system_media_controls_notifier.cc",
     "media/system_media_controls/system_media_controls_notifier.h",
+    "media/video_playback_metrics.cc",
+    "media/video_playback_metrics.h",
     "media/webaudio/audio_context_manager_impl.cc",
     "media/webaudio/audio_context_manager_impl.h",
     "media_session/media_session_service.cc",

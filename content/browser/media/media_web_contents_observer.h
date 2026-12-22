@@ -16,6 +16,7 @@
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/weak_ptr.h"
 #include "build/build_config.h"
 #include "content/browser/media/audio_stream_monitor.h"
@@ -61,6 +62,7 @@ class Size;
 namespace content {
 
 class AudibleMetrics;
+class VideoPlaybackMetrics;
 class WebContentsImpl;
 
 // Used to authorize a frame to bypass the browser's audio service for
@@ -131,6 +133,11 @@ class CONTENT_EXPORT MediaWebContentsObserver
   void DidStartNavigation(NavigationHandle* navigation_handle) override;
   void RenderFrameHostChanged(RenderFrameHost* old_host,
                               RenderFrameHost* new_host) override;
+  void RenderFrameHostStateChanged(
+      RenderFrameHost* render_frame_host,
+      RenderFrameHost::LifecycleState old_state,
+      RenderFrameHost::LifecycleState new_state) override;
+  void OnVisibilityChanged(Visibility visibility) override;
 
   // Called when entering/leaving Picture-in-Picture for the given media player.
   void OnPictureInPictureStateChanged(const MediaPlayerId& player_id,
@@ -165,6 +172,12 @@ class CONTENT_EXPORT MediaWebContentsObserver
   void SetAudibleMetricsForTest(AudibleMetrics* audible_metrics) {
     audible_metrics_ = audible_metrics;
   }
+
+  // Replaces the metrics sink for tests, clearing any entry in the previous
+  // sink and pushing the current state to the new one. `video_playback_metrics`
+  // must outlive this observer.
+  void SetVideoPlaybackMetricsForTest(
+      VideoPlaybackMetrics& video_playback_metrics);
 
   // Returns whether or not to be able to use the MediaPlayer mojo interface.
   bool IsMediaPlayerRemoteAvailable(const MediaPlayerId& player_id);
@@ -324,6 +337,7 @@ class CONTENT_EXPORT MediaWebContentsObserver
       const MediaPlayerId& player_id,
       blink::WebFullscreenVideoStatus fullscreen_status);
   void OnMediaPlaying();
+  void MaybeUpdateVideoPlaybackMetrics();
   void OnAudioOutputSinkChangedWithRawDeviceId(
       const MediaPlayerId& player_id,
       const std::string& raw_device_id);
@@ -358,6 +372,9 @@ class CONTENT_EXPORT MediaWebContentsObserver
   // Helper class for recording audible metrics.
   raw_ptr<AudibleMetrics> audible_metrics_;
 
+  // Helper class for recording concurrent video playback metrics.
+  raw_ref<VideoPlaybackMetrics> video_playback_metrics_;
+
   // A boolean indicating whether media has played before.
   bool has_played_before_ = false;
 
@@ -368,6 +385,7 @@ class CONTENT_EXPORT MediaWebContentsObserver
   mojo::Remote<device::mojom::WakeLock> audio_wake_lock_;
   std::optional<MediaPlayerId> fullscreen_player_;
   std::optional<bool> picture_in_picture_allowed_in_fullscreen_;
+  std::optional<MediaPlayerId> picture_in_picture_player_;
   bool has_audio_wake_lock_for_testing_ = false;
 
   std::unique_ptr<MediaSessionControllersManager> session_controllers_manager_;

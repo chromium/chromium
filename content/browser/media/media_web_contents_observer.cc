@@ -20,12 +20,15 @@
 #include "content/browser/media/audible_metrics.h"
 #include "content/browser/media/media_devices_util.h"
 #include "content/browser/media/media_web_contents_observer.h"
+#include "content/browser/media/video_playback_metrics.h"
 #include "content/browser/renderer_host/media/media_stream_manager.h"
 #include "content/browser/renderer_host/media/preferred_audio_output_device_manager.h"
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 #include "content/browser/web_contents/web_contents_impl.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/visibility.h"
 #include "content/public/browser/web_contents.h"
+#include "media/base/media_content_type.h"
 #include "mojo/public/cpp/bindings/message.h"
 #include "mojo/public/cpp/bindings/pending_receiver.h"
 #include "services/device/public/mojom/wake_lock_context.mojom.h"
@@ -41,6 +44,11 @@ namespace {
 AudibleMetrics* GetAudibleMetrics() {
   static AudibleMetrics* metrics = new AudibleMetrics();
   return metrics;
+}
+
+VideoPlaybackMetrics& GetVideoPlaybackMetrics() {
+  static VideoPlaybackMetrics* metrics = new VideoPlaybackMetrics();
+  return *metrics;
 }
 
 PreferredAudioOutputDeviceManager* GetPreferredAudioOutputDeviceManager() {
@@ -80,6 +88,29 @@ class MediaWebContentsObserver::PlayerInfo {
 
   bool has_video() const { return has_video_; }
   void set_has_video(bool has_video) { has_video_ = has_video; }
+
+  void set_media_content_type(media::MediaContentType media_content_type) {
+    media_content_type_ = media_content_type;
+  }
+
+  // Returns true if this player is a playing non-MediaStream/non-ambient video
+  // eligible for concurrent video playback metrics.
+  bool IsCountablePlayingVideo() const {
+    if (!is_playing_ || !has_video_) {
+      return false;
+    }
+    // Exclude MediaStream (WebMediaPlayerMS -> kOneShot, crbug.com/596516) and
+    // ambient (AudioContext -> kAmbient) playbacks. Normal URL/MSE players
+    // (WebMediaPlayerImpl) emit kPersistent or kTransient.
+    switch (media_content_type_) {
+      case media::MediaContentType::kPersistent:
+      case media::MediaContentType::kTransient:
+        return true;
+      case media::MediaContentType::kOneShot:
+      case media::MediaContentType::kAmbient:
+        return false;
+    }
+  }
 
   void set_muted(bool muted) { muted_ = muted; }
 
@@ -141,6 +172,8 @@ class MediaWebContentsObserver::PlayerInfo {
   const MediaPlayerId id_;
   const raw_ptr<MediaWebContentsObserver> observer_;
 
+  media::MediaContentType media_content_type_ =
+      media::MediaContentType::kPersistent;
   bool has_audio_ = false;
   bool has_video_ = false;
   bool muted_ = false;
@@ -151,11 +184,17 @@ MediaWebContentsObserver::MediaWebContentsObserver(
     WebContentsImpl* web_contents)
     : WebContentsObserver(web_contents),
       audible_metrics_(GetAudibleMetrics()),
+      video_playback_metrics_(GetVideoPlaybackMetrics()),
       session_controllers_manager_(
           std::make_unique<MediaSessionControllersManager>(web_contents)),
       power_experiment_manager_(MediaPowerExperimentManager::Instance()) {}
 
-MediaWebContentsObserver::~MediaWebContentsObserver() = default;
+MediaWebContentsObserver::~MediaWebContentsObserver() {
+  if (has_played_before_ && web_contents()) {
+    video_playback_metrics_->UpdateWebContentsState(
+        web_contents()->GetUniqueToken(), 0);
+  }
+}
 
 void MediaWebContentsObserver::WebContentsDestroyed() {
   CHECK_CURRENTLY_ON(BrowserThread::UI);
@@ -166,6 +205,8 @@ void MediaWebContentsObserver::WebContentsDestroyed() {
   audible_metrics_->WebContentsDestroyed(
       web_contents(), audio_stream_monitor->WasRecentlyAudible() &&
                           !web_contents()->IsAudioMuted());
+  video_playback_metrics_->UpdateWebContentsState(
+      web_contents()->GetUniqueToken(), 0);
 
   // Remove all players so that the experiment manager is notified.
   player_info_map_.clear();
@@ -179,6 +220,7 @@ void MediaWebContentsObserver::WebContentsDestroyed() {
 
   session_controllers_manager_.reset();
   fullscreen_player_.reset();
+  picture_in_picture_player_.reset();
 }
 
 void MediaWebContentsObserver::RenderFrameDeleted(
@@ -201,10 +243,12 @@ void MediaWebContentsObserver::RenderFrameDeleted(
   // 2. Destroy them only after `base::EraseIf()` completes, when no iterator
   //    into `player_info_map_` is live and all matching entries are already
   //    removed from the map.
+  bool removed_countable_video = false;
   {
     std::vector<std::unique_ptr<PlayerInfo>> removed_player_infos;
     base::EraseIf(player_info_map_, [&](PlayerInfoMap::value_type& entry) {
       if (entry.first.frame_routing_id == frame_routing_id) {
+        removed_countable_video |= entry.second->IsCountablePlayingVideo();
         removed_player_infos.push_back(std::move(entry.second));
         return true;
       }
@@ -254,6 +298,13 @@ void MediaWebContentsObserver::RenderFrameDeleted(
     picture_in_picture_allowed_in_fullscreen_.reset();
     fullscreen_player_.reset();
   }
+  if (picture_in_picture_player_ &&
+      picture_in_picture_player_->frame_routing_id == frame_routing_id) {
+    picture_in_picture_player_.reset();
+  }
+  if (removed_countable_video) {
+    MaybeUpdateVideoPlaybackMetrics();
+  }
 
   PreferredAudioOutputDeviceManager* preferred_audio_output_device_manager =
       GetPreferredAudioOutputDeviceManager();
@@ -293,6 +344,21 @@ void MediaWebContentsObserver::RenderFrameHostChanged(
     preferred_audio_output_device_manager->UnregisterMainFrameOnUIThread(
         old_host);
   }
+}
+
+void MediaWebContentsObserver::RenderFrameHostStateChanged(
+    RenderFrameHost* render_frame_host,
+    RenderFrameHost::LifecycleState old_state,
+    RenderFrameHost::LifecycleState new_state) {
+  if (old_state != RenderFrameHost::LifecycleState::kActive &&
+      new_state != RenderFrameHost::LifecycleState::kActive) {
+    return;
+  }
+  MaybeUpdateVideoPlaybackMetrics();
+}
+
+void MediaWebContentsObserver::OnVisibilityChanged(Visibility visibility) {
+  MaybeUpdateVideoPlaybackMetrics();
 }
 
 void MediaWebContentsObserver::MaybeUpdateAudibleState() {
@@ -342,8 +408,21 @@ MediaWebContentsObserver::GetFullscreenVideoMediaPlayerId() const {
 void MediaWebContentsObserver::OnPictureInPictureStateChanged(
     const MediaPlayerId& player_id,
     bool is_picture_in_picture) {
+  bool changed = false;
+  if (is_picture_in_picture) {
+    if (picture_in_picture_player_ != player_id) {
+      picture_in_picture_player_ = player_id;
+      changed = true;
+    }
+  } else if (picture_in_picture_player_ == player_id) {
+    picture_in_picture_player_.reset();
+    changed = true;
+  }
   session_controllers_manager_->PictureInPictureStateChanged(
       player_id, is_picture_in_picture);
+  if (changed) {
+    MaybeUpdateVideoPlaybackMetrics();
+  }
 }
 
 void MediaWebContentsObserver::DidUpdateAudioMutingState(bool muted) {
@@ -376,6 +455,69 @@ int MediaWebContentsObserver::GetCurrentlyPlayingVideoCount() const {
         const PlayerInfo& info = *id_and_info.second;
         return info.is_playing() && info.has_video();
       });
+}
+
+void MediaWebContentsObserver::SetVideoPlaybackMetricsForTest(
+    VideoPlaybackMetrics& video_playback_metrics) {
+  if (has_played_before_ && web_contents()) {
+    video_playback_metrics_->UpdateWebContentsState(
+        web_contents()->GetUniqueToken(), 0);
+  }
+  video_playback_metrics_ = video_playback_metrics;
+  MaybeUpdateVideoPlaybackMetrics();
+}
+
+void MediaWebContentsObserver::MaybeUpdateVideoPlaybackMetrics() {
+  if (!has_played_before_ || !web_contents()) {
+    return;
+  }
+  if (web_contents()->IsBeingDestroyed() ||
+      web_contents()->IsNeverComposited()) {
+    video_playback_metrics_->UpdateWebContentsState(
+        web_contents()->GetUniqueToken(), 0);
+    return;
+  }
+
+  const bool is_visible =
+      web_contents()->GetVisibility() == Visibility::VISIBLE;
+  if (!is_visible && !picture_in_picture_player_) {
+    video_playback_metrics_->UpdateWebContentsState(
+        web_contents()->GetUniqueToken(), 0);
+    return;
+  }
+
+  size_t playing_video_count = 0;
+  // Skip players in inactive frames (e.g. BFCache or prerender). When a page
+  // enters BFCache, hidden video-only players transition to GONE without
+  // sending OnMediaPaused, leaving stale is_playing() entries here.
+  if (is_visible) {
+    GlobalRenderFrameHostId last_frame_id;
+    bool last_frame_active = false;
+    auto is_frame_active = [&](const GlobalRenderFrameHostId& frame_id) {
+      if (!last_frame_id || frame_id != last_frame_id) {
+        last_frame_id = frame_id;
+        RenderFrameHost* rfh = RenderFrameHost::FromID(last_frame_id);
+        last_frame_active = rfh && rfh->IsActive();
+      }
+      return last_frame_active;
+    };
+    for (const auto& [id, info] : player_info_map_) {
+      if (info->IsCountablePlayingVideo() &&
+          is_frame_active(id.frame_routing_id)) {
+        ++playing_video_count;
+      }
+    }
+  } else {
+    const PlayerInfo* info = GetPlayerInfo(*picture_in_picture_player_);
+    RenderFrameHost* rfh =
+        RenderFrameHost::FromID(picture_in_picture_player_->frame_routing_id);
+    if (info && info->IsCountablePlayingVideo() && rfh && rfh->IsActive()) {
+      playing_video_count = 1;
+    }
+  }
+
+  video_playback_metrics_->UpdateWebContentsState(
+      web_contents()->GetUniqueToken(), playing_video_count);
 }
 
 bool MediaWebContentsObserver::IsPlayerActive(
@@ -547,10 +689,15 @@ void MediaWebContentsObserver::MediaPlayerObserverHostImpl::OnMediaPlaying() {
     return;
   }
 
-  if (!player_info->is_playing())
+  const bool was_playing = player_info->is_playing();
+  if (!was_playing) {
     player_info->SetIsPlaying();
+  }
 
   media_web_contents_observer_->OnMediaPlaying();
+  if (!was_playing && player_info->IsCountablePlayingVideo()) {
+    media_web_contents_observer_->MaybeUpdateVideoPlaybackMetrics();
+  }
   NotifyAudioStreamMonitorIfNeeded();
 }
 
@@ -560,11 +707,15 @@ void MediaWebContentsObserver::MediaPlayerObserverHostImpl::OnMediaPaused(
   if (!player_info || !player_info->is_playing())
     return;
 
+  const bool was_countable = player_info->IsCountablePlayingVideo();
   player_info->SetIsStopped(stream_ended);
 
   media_web_contents_observer_->session_controllers_manager()->OnPause(
       media_player_id_, stream_ended);
 
+  if (was_countable) {
+    media_web_contents_observer_->MaybeUpdateVideoPlaybackMetrics();
+  }
   NotifyAudioStreamMonitorIfNeeded();
 }
 
@@ -618,11 +769,17 @@ void MediaWebContentsObserver::OnMediaMetadataChanged(
     player_info = it->second.get();
   }
 
+  const bool was_countable = player_info->IsCountablePlayingVideo();
   player_info->set_has_audio(has_audio);
   player_info->set_has_video(has_video);
+  player_info->set_media_content_type(media_content_type);
+  const bool is_countable = player_info->IsCountablePlayingVideo();
 
   session_controllers_manager_->OnMetadata(player_id, has_audio, has_video,
                                            media_content_type);
+  if (was_countable != is_countable) {
+    MaybeUpdateVideoPlaybackMetrics();
+  }
 }
 
 void MediaWebContentsObserver::OnMediaEffectivelyFullscreenChanged(
@@ -787,6 +944,7 @@ void MediaWebContentsObserver::OnMediaPlayerAdded(
         // into `this` and query player info when a PlayerInfo is destroyed
         // (!!).  Re-entering a container while erasing an entry is generally
         // not very safe or robust.
+        bool was_countable_video = false;
         if (auto it = observer->player_info_map_.find(player_id);
             it != observer->player_info_map_.end()) {
           // Instead, remove entries in a multi-step process:
@@ -796,6 +954,7 @@ void MediaWebContentsObserver::OnMediaPlayerAdded(
           //    Because the entry is already gone from the map, GetPlayerInfo()
           //    will return null instead of trying to compare keys that are
           //    potentially destroyed.
+          was_countable_video = it->second->IsCountablePlayingVideo();
           auto player_info = std::move(it->second);
           observer->player_info_map_.erase(it);
         }
@@ -805,6 +964,12 @@ void MediaWebContentsObserver::OnMediaPlayerAdded(
         if (observer->fullscreen_player_ &&
             *observer->fullscreen_player_ == player_id) {
           observer->fullscreen_player_.reset();
+        }
+        if (observer->picture_in_picture_player_ == player_id) {
+          observer->picture_in_picture_player_.reset();
+        }
+        if (was_countable_video) {
+          observer->MaybeUpdateVideoPlaybackMetrics();
         }
         observer->web_contents_impl()->MediaDestroyed(player_id);
       },
