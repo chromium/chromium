@@ -13,8 +13,8 @@ option java_outer_classname = 'LhsRailConfigProto';
 
 package omnibox;
 
-// Configuration for the native folded LHS rail in Chrome NTP.
-// Next ID: 2
+// Configuration for the native LHS rail in Chrome NTP.
+// Next ID: 3
 export message LhsRailConfig {
   // Next ID: 7
   message LhsItem {
@@ -135,4 +135,11 @@ export message LhsRailConfig {
 
   // Ordered list of items to render in the folded LHS rail.
   repeated LhsItem lhs_items = 1;
+
+  // Number of top menu items (icon + label rows, e.g., New thread, Agent Mode,
+  // Library, Search threads) to render in the expanded LHS ghost loader while
+  // the iframe is loading. When unset or non-positive, clients should fall back
+  // to their default placeholder count (2), and clients should clamp large
+  // values defensively.
+  int32 ghost_loader_menu_item_count = 2;
 }

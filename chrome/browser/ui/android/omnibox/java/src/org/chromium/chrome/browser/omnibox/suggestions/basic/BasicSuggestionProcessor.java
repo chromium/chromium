@@ -106,6 +106,9 @@ public class BasicSuggestionProcessor extends BaseSuggestionViewProcessor {
                 return R.drawable.trending_up_black_24dp;
 
             case IconType.SUB_ARROW_RIGHT:
+            // CURVED_ARROW_RIGHT is only shown on desktop, so Android uses the
+            // SUB_ARROW_RIGHT icon.
+            case IconType.CURVED_ARROW_RIGHT:
                 return R.drawable.ic_subdirectory_arrow_right_24dp;
 
             case IconType.GLOBE_WITH_SEARCH_LOOP:

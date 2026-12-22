@@ -153,6 +153,7 @@ export class ActionChipsElement extends CrLitElement {
       case IconType.kNotesSpark:
       case IconType.kPromptSuggestion:
       case IconType.kScheduleAuto:
+      case IconType.kCurvedArrowRight:
         return '';
       default:
         assertNotReachedCase(chip.suggestTemplateInfo.typeIcon);
@@ -196,6 +197,7 @@ export class ActionChipsElement extends CrLitElement {
       case IconType.kNotesSpark:
       case IconType.kPromptSuggestion:
       case IconType.kScheduleAuto:
+      case IconType.kCurvedArrowRight:
         return '';
       default:
         assertNotReachedCase(chip.suggestTemplateInfo.typeIcon);

@@ -552,7 +552,7 @@ const gfx::VectorIcon& AutocompleteMatch::GetVectorIcon(
   if (suggest_template.has_value() && suggest_template->has_type_icon()) {
     // Update this assertion and the switch below whenever values are added.
     static_assert(omnibox::SuggestTemplateInfo::IconType_MAX ==
-                  omnibox::SuggestTemplateInfo::SCHEDULE_AUTO);
+                  omnibox::SuggestTemplateInfo::CURVED_ARROW_RIGHT);
     switch (suggest_template->type_icon()) {
       case omnibox::SuggestTemplateInfo::ICON_TYPE_UNSPECIFIED:
         // When not specified, fall back on regular match icon logic below.
@@ -584,6 +584,8 @@ const gfx::VectorIcon& AutocompleteMatch::GetVectorIcon(
                    : omnibox::kSubdirectoryArrowRightOldIcon;
       case omnibox::SuggestTemplateInfo::PROMPT_SUGGESTION:
         return omnibox::kPromptSuggestionIcon;
+      case omnibox::SuggestTemplateInfo::CURVED_ARROW_RIGHT:
+        return omnibox::kReplyRotated180CustomIcon;
       case omnibox::SuggestTemplateInfo::GLOBE_WITH_SEARCH_LOOP:
       case omnibox::SuggestTemplateInfo::BANANA:
       case omnibox::SuggestTemplateInfo::DRAFT_SPARK:

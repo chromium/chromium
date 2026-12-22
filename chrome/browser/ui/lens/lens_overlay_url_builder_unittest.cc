@@ -23,7 +23,6 @@
 #include "third_party/lens_server_proto/lens_overlay_translate_stickiness_signals.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_video_context_input_params.pb.h"
 #include "third_party/lens_server_proto/lens_overlay_video_params.pb.h"
-#include "third_party/omnibox_proto/search_context.pb.h"
 #include "third_party/zlib/google/compression_utils.h"
 
 namespace lens {

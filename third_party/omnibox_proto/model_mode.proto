@@ -15,7 +15,7 @@ package omnibox;
 
 // The AIM model mode that is applied to a query (e.g. on the input plate or
 // fusebox).
-// Next ID: 18
+// Next ID: 34
 // LINT.IfChange(ModelMode)
 enum ModelMode {
   // Unspecified model mode.
@@ -68,5 +68,23 @@ enum ModelMode {
   MODEL_MODE_AIM_MODEL_HOTEL = 15;    // arv=11
   MODEL_MODE_AIM_MODEL_INDIA = 16;    // arv=12
   MODEL_MODE_AIM_MODEL_JULIETT = 17;  // arv=13
+
+  // Merged into AGA 17.86, iGA 454, Chrome 162.
+  MODEL_MODE_AIM_MODEL_KILO = 18;      // arv=14
+  MODEL_MODE_AIM_MODEL_LIMA = 19;      // arv=15
+  MODEL_MODE_AIM_MODEL_MIKE = 20;      // arv=16
+  MODEL_MODE_AIM_MODEL_NOVEMBER = 21;  // arv=17
+  MODEL_MODE_AIM_MODEL_OSCAR = 22;     // arv=18
+  MODEL_MODE_AIM_MODEL_PAPA = 23;      // arv=19
+  MODEL_MODE_AIM_MODEL_QUEBEC = 24;    // arv=20
+  MODEL_MODE_AIM_MODEL_ROMEO = 25;     // arv=21
+  MODEL_MODE_AIM_MODEL_SIERRA = 26;    // arv=22
+  MODEL_MODE_AIM_MODEL_TANGO = 27;     // arv=23
+  MODEL_MODE_AIM_MODEL_UNIFORM = 28;   // arv=24
+  MODEL_MODE_AIM_MODEL_VICTOR = 29;    // arv=25
+  MODEL_MODE_AIM_MODEL_WHISKEY = 30;   // arv=26
+  MODEL_MODE_AIM_MODEL_XRAY = 31;      // arv=27
+  MODEL_MODE_AIM_MODEL_YANKEE = 32;    // arv=28
+  MODEL_MODE_AIM_MODEL_ZULU = 33;      // arv=29
 }
 // LINT.ThenChange(//components/omnibox/composebox/composebox_query.mojom:ModelMode, //components/omnibox/common/omnibox_metrics_utils.cc:ModelMode, //tools/metrics/histograms/metadata/omnibox/histograms.xml:OmniboxModelMode)

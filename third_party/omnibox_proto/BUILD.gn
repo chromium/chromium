@@ -35,7 +35,6 @@ _proto_files = [
   "ntp_composebox_config.proto",
   "page_vertical.proto",
   "rule_set.proto",
-  "search_context.proto",
   "searchbox_config.proto",
   "searchbox_tutorial.proto",
   "section_config.proto",

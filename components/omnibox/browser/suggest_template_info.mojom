@@ -95,6 +95,7 @@ enum IconType {
   kImageCreate = 18,
   kPromptSuggestion = 19,
   kScheduleAuto = 20,
+  kCurvedArrowRight = 21,
 };
 // LINT.ThenChange(//third_party/omnibox_proto/suggest_template_info.proto:IconType, //tools/metrics/histograms/metadata/new_tab_page/enums.xml:ActionChipIconType)
 

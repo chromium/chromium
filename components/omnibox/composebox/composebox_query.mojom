@@ -108,6 +108,38 @@ enum ModelMode {
   kAimModelIndia = 16,
   // Uses AIM Model Juliett.
   kAimModelJuliett = 17,
+  // Uses AIM Model Kilo.
+  kAimModelKilo = 18,
+  // Uses AIM Model Lima.
+  kAimModelLima = 19,
+  // Uses AIM Model Mike.
+  kAimModelMike = 20,
+  // Uses AIM Model November.
+  kAimModelNovember = 21,
+  // Uses AIM Model Oscar.
+  kAimModelOscar = 22,
+  // Uses AIM Model Papa.
+  kAimModelPapa = 23,
+  // Uses AIM Model Quebec.
+  kAimModelQuebec = 24,
+  // Uses AIM Model Romeo.
+  kAimModelRomeo = 25,
+  // Uses AIM Model Sierra.
+  kAimModelSierra = 26,
+  // Uses AIM Model Tango.
+  kAimModelTango = 27,
+  // Uses AIM Model Uniform.
+  kAimModelUniform = 28,
+  // Uses AIM Model Victor.
+  kAimModelVictor = 29,
+  // Uses AIM Model Whiskey.
+  kAimModelWhiskey = 30,
+  // Uses AIM Model Xray.
+  kAimModelXray = 31,
+  // Uses AIM Model Yankee.
+  kAimModelYankee = 32,
+  // Uses AIM Model Zulu.
+  kAimModelZulu = 33,
 };
 // LINT.ThenChange(//third_party/omnibox_proto/model_mode.proto:ModelMode)
 

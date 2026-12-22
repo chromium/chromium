@@ -50,6 +50,7 @@ chromium-metrics-reviews@google.com.
   <int value="18" label="Image Create"/>
   <int value="19" label="Prompt Suggestion"/>
   <int value="20" label="Schedule Auto"/>
+  <int value="21" label="Curved Arrow Right"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/omnibox/browser/suggest_template_info.mojom:IconType) -->

@@ -306,6 +306,22 @@ chromium-metrics-reviews@google.com.
   <variant name="AimModelHotel" summary="AIM Model Hotel"/>
   <variant name="AimModelIndia" summary="AIM Model India"/>
   <variant name="AimModelJuliett" summary="AIM Model Juliett"/>
+  <variant name="AimModelKilo" summary="AIM Model Kilo"/>
+  <variant name="AimModelLima" summary="AIM Model Lima"/>
+  <variant name="AimModelMike" summary="AIM Model Mike"/>
+  <variant name="AimModelNovember" summary="AIM Model November"/>
+  <variant name="AimModelOscar" summary="AIM Model Oscar"/>
+  <variant name="AimModelPapa" summary="AIM Model Papa"/>
+  <variant name="AimModelQuebec" summary="AIM Model Quebec"/>
+  <variant name="AimModelRomeo" summary="AIM Model Romeo"/>
+  <variant name="AimModelSierra" summary="AIM Model Sierra"/>
+  <variant name="AimModelTango" summary="AIM Model Tango"/>
+  <variant name="AimModelUniform" summary="AIM Model Uniform"/>
+  <variant name="AimModelVictor" summary="AIM Model Victor"/>
+  <variant name="AimModelWhiskey" summary="AIM Model Whiskey"/>
+  <variant name="AimModelXray" summary="AIM Model Xray"/>
+  <variant name="AimModelYankee" summary="AIM Model Yankee"/>
+  <variant name="AimModelZulu" summary="AIM Model Zulu"/>
   <variant name="GeminiFlashLatest" summary="Gemini Flash Latest model"/>
   <variant name="GeminiPreview" summary="Gemini Preview model"/>
   <variant name="GeminiPro" summary="Gemini Pro model"/>

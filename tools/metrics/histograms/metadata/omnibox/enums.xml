@@ -574,6 +574,22 @@ chromium-metrics-reviews@google.com.
   <int value="15" label="AimModelHotel"/>
   <int value="16" label="AimModelIndia"/>
   <int value="17" label="AimModelJuliett"/>
+  <int value="18" label="AimModelKilo"/>
+  <int value="19" label="AimModelLima"/>
+  <int value="20" label="AimModelMike"/>
+  <int value="21" label="AimModelNovember"/>
+  <int value="22" label="AimModelOscar"/>
+  <int value="23" label="AimModelPapa"/>
+  <int value="24" label="AimModelQuebec"/>
+  <int value="25" label="AimModelRomeo"/>
+  <int value="26" label="AimModelSierra"/>
+  <int value="27" label="AimModelTango"/>
+  <int value="28" label="AimModelUniform"/>
+  <int value="29" label="AimModelVictor"/>
+  <int value="30" label="AimModelWhiskey"/>
+  <int value="31" label="AimModelXray"/>
+  <int value="32" label="AimModelYankee"/>
+  <int value="33" label="AimModelZulu"/>
 </enum>
 
 <!-- LINT.ThenChange(//components/omnibox/common/omnibox_metrics_utils.cc:ModelMode,//chrome/browser/ui/android/omnibox/java/src/org/chromium/chrome/browser/omnibox/fusebox/FuseboxMetrics.java:ModelMode) -->

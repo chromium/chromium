@@ -114,7 +114,7 @@ GetOmniboxSuggestionIconTypeForSuggestTemplateInfoIconType(
     omnibox::SuggestTemplateInfo::IconType type) {
   // Update this assertion and the switch below whenever values are added.
   static_assert(omnibox::SuggestTemplateInfo::IconType_MAX ==
-                omnibox::SuggestTemplateInfo::SCHEDULE_AUTO);
+                omnibox::SuggestTemplateInfo::CURVED_ARROW_RIGHT);
   switch (type) {
     case omnibox::SuggestTemplateInfo_IconType_HISTORY:
       return OmniboxSuggestionIconType::kSearchHistory;
@@ -146,6 +146,7 @@ GetOmniboxSuggestionIconTypeForSuggestTemplateInfoIconType(
     case omnibox::SuggestTemplateInfo_IconType_PHOTO_SPARK:
     case omnibox::SuggestTemplateInfo_IconType_BOLT:
     case omnibox::SuggestTemplateInfo_IconType_IMAGE_CREATE:
+    case omnibox::SuggestTemplateInfo_IconType_CURVED_ARROW_RIGHT:
       // TODO(crbug.com/486698515): Replace with the correct symbol when it's
       // available.
       return OmniboxSuggestionIconType::kSearch;

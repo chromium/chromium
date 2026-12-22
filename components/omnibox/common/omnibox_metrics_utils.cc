@@ -90,6 +90,38 @@ std::string GetModelModeString(ModelKey mode) {
       return "AimModelIndia";
     case omnibox::MODEL_MODE_AIM_MODEL_JULIETT:
       return "AimModelJuliett";
+    case omnibox::MODEL_MODE_AIM_MODEL_KILO:
+      return "AimModelKilo";
+    case omnibox::MODEL_MODE_AIM_MODEL_LIMA:
+      return "AimModelLima";
+    case omnibox::MODEL_MODE_AIM_MODEL_MIKE:
+      return "AimModelMike";
+    case omnibox::MODEL_MODE_AIM_MODEL_NOVEMBER:
+      return "AimModelNovember";
+    case omnibox::MODEL_MODE_AIM_MODEL_OSCAR:
+      return "AimModelOscar";
+    case omnibox::MODEL_MODE_AIM_MODEL_PAPA:
+      return "AimModelPapa";
+    case omnibox::MODEL_MODE_AIM_MODEL_QUEBEC:
+      return "AimModelQuebec";
+    case omnibox::MODEL_MODE_AIM_MODEL_ROMEO:
+      return "AimModelRomeo";
+    case omnibox::MODEL_MODE_AIM_MODEL_SIERRA:
+      return "AimModelSierra";
+    case omnibox::MODEL_MODE_AIM_MODEL_TANGO:
+      return "AimModelTango";
+    case omnibox::MODEL_MODE_AIM_MODEL_UNIFORM:
+      return "AimModelUniform";
+    case omnibox::MODEL_MODE_AIM_MODEL_VICTOR:
+      return "AimModelVictor";
+    case omnibox::MODEL_MODE_AIM_MODEL_WHISKEY:
+      return "AimModelWhiskey";
+    case omnibox::MODEL_MODE_AIM_MODEL_XRAY:
+      return "AimModelXray";
+    case omnibox::MODEL_MODE_AIM_MODEL_YANKEE:
+      return "AimModelYankee";
+    case omnibox::MODEL_MODE_AIM_MODEL_ZULU:
+      return "AimModelZulu";
     default:
       return "Unspecified";
   }

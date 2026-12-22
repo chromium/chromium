@@ -512,7 +512,10 @@ public class BasicSuggestionProcessorUnitTest {
                         Map.entry(IconType.BOLT, R.drawable.bolt_24dp),
                         Map.entry(IconType.IMAGE_CREATE, R.drawable.image_create_24dp),
                         Map.entry(IconType.PROMPT_SUGGESTION, R.drawable.ic_prompt_suggestion_24dp),
-                        Map.entry(IconType.SCHEDULE_AUTO, R.drawable.ic_schedule_auto_24dp));
+                        Map.entry(IconType.SCHEDULE_AUTO, R.drawable.ic_schedule_auto_24dp),
+                        Map.entry(
+                                IconType.CURVED_ARROW_RIGHT,
+                                R.drawable.ic_subdirectory_arrow_right_24dp));
 
         for (@IconType int iconType = IconType.MIN_VALUE;
                 iconType <= IconType.MAX_VALUE;

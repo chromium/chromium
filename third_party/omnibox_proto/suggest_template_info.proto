@@ -41,7 +41,7 @@ message SuggestTemplateInfo {
   // The style of the suggestion.
   optional StandardSuggestStyle style = 1;
 
-  // Next ID: 21
+  // Next ID: 22
 // LINT.IfChange(IconType)
   enum IconType {
     // Unspecified.
@@ -101,6 +101,11 @@ message SuggestTemplateInfo {
     // History clock with spark icon, used for AIM thread suggestions.
     // Icon: Google Symbols:schedule_auto
     SCHEDULE_AUTO = 20;
+    // Curved arrow pointing right, used for omnibox contextual search
+    // suggestions on desktop. It's drawn as the reply icon rotated by 180
+    // degrees. The unrotated reply icon below points left.
+    // Icon: Google Symbols:reply
+    CURVED_ARROW_RIGHT = 21;
   }
 // LINT.ThenChange(//components/omnibox/browser/suggest_template_info.mojom:IconType)
 
