@@ -9,8 +9,9 @@
 #include <string>
 #include <utility>
 
+#include "base/functional/bind.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
-#include "base/strings/utf_string_conversions.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/color/color_id.h"
@@ -19,11 +20,14 @@
 #include "ui/views/controls/button/checkbox.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/combobox/combobox.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/examples/example_combobox_model.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/layout/fill_layout.h"
+#include "ui/views/layout/box_layout_view.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view_class_properties.h"
 
 namespace views::examples {
@@ -35,22 +39,19 @@ constexpr int kLayoutExampleLeftPadding = 8;
 constexpr int kLayoutExampleBorderWidth = 1;
 constexpr gfx::Size kLayoutExampleDefaultChildSize(180, 90);
 
-std::unique_ptr<Textfield> CreateCommonTextfield(
-    TextfieldController* container) {
-  auto textfield = std::make_unique<Textfield>();
-  textfield->SetDefaultWidthInChars(3);
-  textfield->SetTextInputType(ui::TEXT_INPUT_TYPE_NUMBER);
-  textfield->SetText(u"0");
-  textfield->set_controller(container);
-  return textfield;
+// Returns a builder for a small textfield for entering a number.
+Builder<Textfield> CreateCommonTextfield(TextfieldController* controller) {
+  return Builder<Textfield>()
+      .SetDefaultWidthInChars(3)
+      .SetTextInputType(ui::TEXT_INPUT_TYPE_NUMBER)
+      .SetText(u"0")
+      .SetController(controller);
 }
 
-std::unique_ptr<Textfield> CreateCommonTextfieldWithAXName(
-    TextfieldController* container,
-    std::u16string name) {
-  auto text_field = CreateCommonTextfield(container);
-  text_field->GetViewAccessibility().SetName(name);
-  return text_field;
+Builder<Textfield> CreateCommonTextfieldWithAXName(
+    TextfieldController* controller,
+    const std::u16string& name) {
+  return CreateCommonTextfield(controller).SetAccessibleName(name);
 }
 
 }  // namespace
@@ -185,7 +186,7 @@ void LayoutExampleBase::ChildPanel::ContentsChanged(
 
 Textfield* LayoutExampleBase::ChildPanel::CreateTextfield(
     const std::u16string& name) {
-  return AddChildView(CreateCommonTextfieldWithAXName(this, name));
+  return AddChildView(CreateCommonTextfieldWithAXName(this, name).Build());
 }
 
 BEGIN_METADATA(LayoutExampleBase, ChildPanel)
@@ -237,111 +238,128 @@ Combobox* LayoutExampleBase::CreateAndAddCombobox(
     const std::u16string& label_text,
     base::span<const char* const> items,
     base::RepeatingClosure combobox_callback) {
-  auto* const row = control_panel_->AddChildView(std::make_unique<View>());
-  row->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kHorizontal, gfx::Insets(),
-      kLayoutExampleVerticalSpacing));
-  row->AddChildView(std::make_unique<Label>(label_text));
-  auto* const combobox = row->AddChildView(std::make_unique<Combobox>(
-      std::make_unique<ExampleComboboxModel>(items)));
-  combobox->SetCallback(std::move(combobox_callback));
-  combobox->GetViewAccessibility().SetName(label_text);
+  Combobox* combobox = nullptr;
+  control_panel_->AddChildView(
+      Builder<BoxLayoutView>()
+          .SetBetweenChildSpacing(kLayoutExampleVerticalSpacing)
+          .AddChildren(
+              Builder<Label>().SetText(label_text),
+              Builder<Combobox>()
+                  .CopyAddressTo(&combobox)
+                  .SetOwnedModel(std::make_unique<ExampleComboboxModel>(items))
+                  .SetCallback(std::move(combobox_callback))
+                  .SetAccessibleName(label_text))
+          .Build());
   return combobox;
 }
 
 Textfield* LayoutExampleBase::CreateAndAddTextfield(
     const std::u16string& label_text) {
-  auto* const row = control_panel_->AddChildView(std::make_unique<View>());
-  row->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kHorizontal, gfx::Insets(),
-      kLayoutExampleVerticalSpacing));
-  auto* label = row->AddChildView(std::make_unique<Label>(label_text));
-  auto* text_field = row->AddChildView(CreateCommonTextfield(this));
+  Label* label = nullptr;
+  Textfield* text_field = nullptr;
+  control_panel_->AddChildView(
+      Builder<BoxLayoutView>()
+          .SetBetweenChildSpacing(kLayoutExampleVerticalSpacing)
+          .AddChildren(
+              Builder<Label>().CopyAddressTo(&label).SetText(label_text),
+              CreateCommonTextfield(this).CopyAddressTo(&text_field))
+          .Build());
   text_field->GetViewAccessibility().SetName(*label);
   return text_field;
 }
 
 void LayoutExampleBase::CreateMarginsTextFields(const std::u16string& label,
                                                 InsetTextfields* textfields) {
-  auto* const row = control_panel_->AddChildView(std::make_unique<View>());
-  row->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kHorizontal, gfx::Insets(),
-      kLayoutExampleVerticalSpacing));
-  row->AddChildView(std::make_unique<Label>(label));
+  // Returns a textfield for the inset on the side named by `side_id`.
+  auto textfield = [this, &label](raw_ptr<Textfield>* address, int side_id) {
+    return CreateCommonTextfieldWithAXName(
+               this,
+               base::StrCat({label, u" ", l10n_util::GetStringUTF16(side_id)}))
+        .CopyAddressTo(address);
+  };
 
-  auto* const container = row->AddChildView(std::make_unique<View>());
-  container
-      ->SetLayoutManager(std::make_unique<BoxLayout>(
-          BoxLayout::Orientation::kVertical, gfx::Insets(),
-          kLayoutExampleVerticalSpacing))
-      ->set_cross_axis_alignment(BoxLayout::CrossAxisAlignment::kCenter);
-  textfields->top = container->AddChildView(CreateCommonTextfieldWithAXName(
-      this,
-      label + u" " + l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_TOP_LABEL)));
-  auto* const middle_row = container->AddChildView(std::make_unique<View>());
-  middle_row->SetLayoutManager(std::make_unique<BoxLayout>(
-      BoxLayout::Orientation::kHorizontal, gfx::Insets(),
-      kLayoutExampleVerticalSpacing));
-  textfields->left = middle_row->AddChildView(CreateCommonTextfieldWithAXName(
-      this,
-      label + u" " + l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_LEFT_LABEL)));
-  textfields->right = middle_row->AddChildView(CreateCommonTextfieldWithAXName(
-      this,
-      label + u" " + l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_RIGHT_LABEL)));
-  textfields->bottom = container->AddChildView(CreateCommonTextfieldWithAXName(
-      this,
-      label + u" " + l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_BOTTOM_LABEL)));
+  // The four textfields are arranged at the compass points.
+  control_panel_->AddChildView(
+      Builder<BoxLayoutView>()
+          .SetBetweenChildSpacing(kLayoutExampleVerticalSpacing)
+          .AddChildren(
+              Builder<Label>().SetText(label),
+              Builder<BoxLayoutView>()
+                  .SetOrientation(BoxLayout::Orientation::kVertical)
+                  .SetBetweenChildSpacing(kLayoutExampleVerticalSpacing)
+                  .SetCrossAxisAlignment(BoxLayout::CrossAxisAlignment::kCenter)
+                  .AddChildren(
+                      textfield(&textfields->top, IDS_LAYOUT_BASE_TOP_LABEL),
+                      Builder<BoxLayoutView>()
+                          .SetBetweenChildSpacing(kLayoutExampleVerticalSpacing)
+                          .AddChildren(textfield(&textfields->left,
+                                                 IDS_LAYOUT_BASE_LEFT_LABEL),
+                                       textfield(&textfields->right,
+                                                 IDS_LAYOUT_BASE_RIGHT_LABEL)),
+                      textfield(&textfields->bottom,
+                                IDS_LAYOUT_BASE_BOTTOM_LABEL)))
+          .Build());
 }
 
 Checkbox* LayoutExampleBase::CreateAndAddCheckbox(
     const std::u16string& label_text,
     base::RepeatingClosure checkbox_callback) {
   return control_panel_->AddChildView(
-      std::make_unique<Checkbox>(label_text, std::move(checkbox_callback)));
+      Builder<Checkbox>()
+          .SetText(label_text)
+          .SetCallback(std::move(checkbox_callback))
+          .Build());
 }
 
 void LayoutExampleBase::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<FillLayout>());
-  View* full_panel = container->AddChildView(std::make_unique<View>());
+  // The row with the "Add" button and the preferred size of new children.
+  Builder<BoxLayoutView> add_row =
+      Builder<BoxLayoutView>()
+          .SetBetweenChildSpacing(kLayoutExampleVerticalSpacing)
+          .SetCrossAxisAlignment(BoxLayout::CrossAxisAlignment::kCenter)
+          .AddChildren(
+              Builder<MdTextButton>()
+                  .SetText(l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_ADD_LABEL))
+                  .SetCallback(
+                      base::BindRepeating(&LayoutExampleBase::AddButtonPressed,
+                                          base::Unretained(this))),
+              CreateCommonTextfieldWithAXName(
+                  this, l10n_util::GetStringUTF16(
+                            IDS_LAYOUT_BASE_PREFERRED_WIDTH_LABEL))
+                  .CopyAddressTo(&preferred_width_view_)
+                  .SetText(base::NumberToString16(
+                      kLayoutExampleDefaultChildSize.width())),
+              CreateCommonTextfieldWithAXName(
+                  this, l10n_util::GetStringUTF16(
+                            IDS_LAYOUT_BASE_PREFERRED_HEIGHT_LABEL))
+                  .CopyAddressTo(&preferred_height_view_)
+                  .SetText(base::NumberToString16(
+                      kLayoutExampleDefaultChildSize.height())));
 
-  auto* const manager = full_panel->SetLayoutManager(
-      std::make_unique<BoxLayout>(views::BoxLayout::Orientation::kHorizontal));
-  layout_panel_ = full_panel->AddChildView(std::make_unique<View>());
-  layout_panel_->SetBorder(CreateSolidBorder(
-      kLayoutExampleBorderWidth, ui::kColorFocusableBorderUnfocused));
-  // Expand the layout panel as much as possible.
-  manager->SetFlexForView(layout_panel_, 1);
-
-  control_panel_ = full_panel->AddChildView(std::make_unique<View>());
-  // Used the preferred width for control panel.
-  manager->SetFlexForView(control_panel_, 0);
-  control_panel_
-      ->SetLayoutManager(std::make_unique<BoxLayout>(
-          BoxLayout::Orientation::kVertical,
-          gfx::Insets::VH(kLayoutExampleVerticalSpacing,
-                          kLayoutExampleLeftPadding),
-          kLayoutExampleVerticalSpacing))
-      ->set_cross_axis_alignment(LayoutAlignment::kStart);
-
-  auto* const row = control_panel_->AddChildView(std::make_unique<View>());
-  row->SetLayoutManager(std::make_unique<BoxLayout>(
-                            BoxLayout::Orientation::kHorizontal, gfx::Insets(),
-                            kLayoutExampleVerticalSpacing))
-      ->set_cross_axis_alignment(BoxLayout::CrossAxisAlignment::kCenter);
-  add_button_ = row->AddChildView(std::make_unique<MdTextButton>(
-      base::BindRepeating(&LayoutExampleBase::AddButtonPressed,
-                          base::Unretained(this)),
-      l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_ADD_LABEL)));
-
-  preferred_width_view_ = row->AddChildView(CreateCommonTextfieldWithAXName(
-      this, l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_PREFERRED_WIDTH_LABEL)));
-  preferred_width_view_->SetText(
-      base::NumberToString16(kLayoutExampleDefaultChildSize.width()));
-
-  preferred_height_view_ = row->AddChildView(CreateCommonTextfieldWithAXName(
-      this, l10n_util::GetStringUTF16(IDS_LAYOUT_BASE_PREFERRED_HEIGHT_LABEL)));
-  preferred_height_view_->SetText(
-      base::NumberToString16(kLayoutExampleDefaultChildSize.height()));
+  Builder<View>(container)
+      .AddChild(
+          CreateFillingExampleLayout()
+              .SetOrientation(BoxLayout::Orientation::kHorizontal)
+              .SetBetweenChildSpacing(kLayoutExampleLeftPadding)
+              .AddChildren(
+                  // The panel laid out by the layout under test. It expands as
+                  // much as possible.
+                  Builder<View>()
+                      .CopyAddressTo(&layout_panel_)
+                      .SetBorder(
+                          CreateSolidBorder(kLayoutExampleBorderWidth,
+                                            ui::kColorFocusableBorderUnfocused))
+                      .SetProperty(kBoxLayoutFlexKey,
+                                   BoxLayoutFlexSpecification()),
+                  // The controls, which keep their preferred width.
+                  Builder<BoxLayoutView>()
+                      .CopyAddressTo(&control_panel_)
+                      .SetOrientation(BoxLayout::Orientation::kVertical)
+                      .SetBetweenChildSpacing(kLayoutExampleVerticalSpacing)
+                      .SetCrossAxisAlignment(
+                          BoxLayout::CrossAxisAlignment::kStart)
+                      .AddChild(std::move(add_row))))
+      .BuildChildren();
 
   CreateAdditionalControls();
 }

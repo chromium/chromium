@@ -11,7 +11,6 @@
 #include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/views/controls/button/checkbox.h"
-#include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
 #include "ui/views/examples/example_base.h"
 #include "ui/views/layout/delegating_layout_manager.h"
@@ -134,7 +133,6 @@ class VIEWS_EXAMPLES_EXPORT LayoutExampleBase : public ExampleBase,
 
   raw_ptr<View> layout_panel_ = nullptr;
   raw_ptr<View> control_panel_ = nullptr;
-  raw_ptr<LabelButton> add_button_ = nullptr;
   raw_ptr<Textfield> preferred_width_view_ = nullptr;
   raw_ptr<Textfield> preferred_height_view_ = nullptr;
 };

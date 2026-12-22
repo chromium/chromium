@@ -32,12 +32,14 @@
 #include "ui/views/controls/image_view.h"
 #include "ui/views/controls/textfield/textfield.h"
 #include "ui/views/controls/textfield/textfield_controller.h"
+#include "ui/views/examples/example_layout.h"
 #include "ui/views/examples/examples_color_id.h"
 #include "ui/views/examples/grit/views_examples_resources.h"
 #include "ui/views/layout/box_layout.h"
-#include "ui/views/layout/fill_layout.h"
 #include "ui/views/layout/table_layout.h"
+#include "ui/views/metadata/view_factory.h"
 #include "ui/views/view.h"
+#include "ui/views/view_class_properties.h"
 
 using l10n_util::GetStringUTF16;
 
@@ -55,8 +57,9 @@ class VectorIconGallery : public View, public TextfieldController {
 
     image_view_container_ = AddChildView(std::make_unique<views::View>());
 
+    // No insets: the example's root view provides the margins.
     BoxLayout* box = SetLayoutManager(std::make_unique<BoxLayout>(
-        BoxLayout::Orientation::kVertical, gfx::Insets(10), 10));
+        BoxLayout::Orientation::kVertical, gfx::Insets(), 10));
     box->SetFlexForView(image_view_container_, 1);
 
     base::FilePath test_dir;
@@ -98,7 +101,7 @@ class VectorIconGallery : public View, public TextfieldController {
     auto file_container = std::make_unique<View>();
     BoxLayout* file_box =
         file_container->SetLayoutManager(std::make_unique<BoxLayout>(
-            BoxLayout::Orientation::kHorizontal, gfx::Insets(10), 10));
+            BoxLayout::Orientation::kHorizontal, gfx::Insets(), 10));
     file_chooser_combobox_ =
         file_container->AddChildView(std::move(editable_combobox));
 
@@ -316,8 +319,11 @@ VectorExample::VectorExample() = default;
 VectorExample::~VectorExample() = default;
 
 void VectorExample::CreateExampleView(View* container) {
-  container->SetLayoutManager(std::make_unique<FillLayout>());
-  container->AddChildView(std::make_unique<VectorIconGallery>());
+  Builder<View>(container)
+      .AddChild(CreateFillingExampleLayout().AddChild(
+          Builder<View>(std::make_unique<VectorIconGallery>())
+              .SetProperty(kBoxLayoutFlexKey, BoxLayoutFlexSpecification())))
+      .BuildChildren();
 }
 
 }  // namespace views::examples
