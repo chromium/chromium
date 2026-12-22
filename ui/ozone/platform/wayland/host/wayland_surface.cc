@@ -12,11 +12,11 @@
 #include <viewporter-client-protocol.h>
 
 #include <algorithm>
+#include <array>
 #include <memory>
 #include <utility>
 
 #include "base/check_op.h"
-#include "base/compiler_specific.h"
 #include "base/files/scoped_file.h"
 #include "base/functional/bind.h"
 #include "base/logging.h"
@@ -724,8 +724,9 @@ std::optional<bool> WaylandSurface::ApplyPendingState() {
   CHECK_GE(surface_scale_set_, 1, base::NotFatalUntil::M163);
 
   gfx::RectF viewport_src_dip;
-  wl_fixed_t src_to_set[4] = {wl_fixed_from_int(-1), wl_fixed_from_int(-1),
-                              wl_fixed_from_int(-1), wl_fixed_from_int(-1)};
+  std::array<wl_fixed_t, 4> src_to_set = {
+      wl_fixed_from_int(-1), wl_fixed_from_int(-1), wl_fixed_from_int(-1),
+      wl_fixed_from_int(-1)};
   if (crop.IsEmpty()) {
     viewport_src_dip = gfx::RectF(bounds);
   } else {
@@ -785,10 +786,10 @@ std::optional<bool> WaylandSurface::ApplyPendingState() {
         wl_fixed_from_double(RoundToNearestThousandth(viewport_src_dip.y()));
   }
   // Apply crop (wp_viewport.set_source).
-  if (viewport() && !std::ranges::equal(src_to_set, src_set_)) {
+  if (viewport() && src_to_set != src_set_) {
     wp_viewport_set_source(viewport(), src_to_set[0], src_to_set[1],
                            src_to_set[2], src_to_set[3]);
-    UNSAFE_TODO(memcpy(src_set_, src_to_set, 4 * sizeof(*src_to_set)));
+    src_set_ = src_to_set;
     needs_commit = true;
   }
 
@@ -796,13 +797,13 @@ std::optional<bool> WaylandSurface::ApplyPendingState() {
       viewport_px.IsEmpty()
           ? viewport_src_dip.size()
           : gfx::ScaleSize(viewport_px, 1.f / GetWaylandScale(pending_state_));
-  float dst_to_set[2] = {-1.f, -1.f};
+  std::array<float, 2> dst_to_set = {-1.f, -1.f};
   if (viewport_dst_dip != viewport_src_dip.size()) {
     dst_to_set[0] = viewport_dst_dip.width();
     dst_to_set[1] = viewport_dst_dip.height();
   }
   // Apply viewport scale (wp_viewport.set_destination).
-  if (!std::ranges::equal(dst_to_set, dst_set_)) {
+  if (dst_to_set != dst_set_) {
     if (viewport()) {
       wp_viewport_set_destination(
           viewport(),
@@ -812,7 +813,7 @@ std::optional<bool> WaylandSurface::ApplyPendingState() {
                               : static_cast<int>(dst_to_set[1]));
       needs_commit = true;
     }
-    UNSAFE_TODO(memcpy(dst_set_, dst_to_set, 2 * sizeof(*dst_to_set)));
+    dst_set_ = dst_to_set;
   }
 
   CHECK_LE(pending_state_.damage_px.size(), 1u, base::NotFatalUntil::M163);

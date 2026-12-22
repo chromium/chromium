@@ -5,6 +5,7 @@
 #ifndef UI_OZONE_PLATFORM_WAYLAND_HOST_WAYLAND_SURFACE_H_
 #define UI_OZONE_PLATFORM_WAYLAND_HOST_WAYLAND_SURFACE_H_
 
+#include <array>
 #include <cstdint>
 #include <memory>
 #include <optional>
@@ -342,9 +343,10 @@ class WaylandSurface {
 
   // Tracks the last sent src and dst values across wayland protocol s.t. we
   // skip resending them when possible.
-  wl_fixed_t src_set_[4] = {wl_fixed_from_int(-1), wl_fixed_from_int(-1),
-                            wl_fixed_from_int(-1), wl_fixed_from_int(-1)};
-  float dst_set_[2] = {-1.f, -1.f};
+  std::array<wl_fixed_t, 4> src_set_ = {
+      wl_fixed_from_int(-1), wl_fixed_from_int(-1), wl_fixed_from_int(-1),
+      wl_fixed_from_int(-1)};
+  std::array<float, 2> dst_set_ = {-1.f, -1.f};
   // Tracks the last sent surface_scale value s.t. we skip resending.
   // This is used by wl_surface_set_buffer_scale which only supports integer
   // scales.
