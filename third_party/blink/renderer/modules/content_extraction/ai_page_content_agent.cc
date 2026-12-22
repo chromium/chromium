@@ -2485,7 +2485,12 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
     bool should_redact_value = false;
 
     if (is_native_password || is_custom_password_css || is_custom_password_js) {
-      if (text_control_element->Value().empty()) {
+      // Treat non-empty `SuggestedValue()` as non-empty so page-load autofilled
+      // passwords gated until a user gesture are redacted (preventing child
+      // text extraction from the UA shadow `#placeholder` and enabling
+      // screenshot redaction geometry).
+      if (text_control_element->Value().empty() &&
+          text_control_element->SuggestedValue().empty()) {
         attributes.redaction_decision =
             is_native_password ? mojom::blink::AIPageContentRedactionDecision::
                                      kUnredacted_EmptyPassword
@@ -2534,7 +2539,11 @@ void ProcessFormControlNode(const HTMLFormControlElement& form_control_element,
     if (input_element) {
       PopulateNativeInputRangeData(*input_element, attributes);
     }
-    String placeholder_value = text_control_element->GetPlaceholderValue();
+    // Use `StrippedPlaceholder()` rather than `GetPlaceholderValue()` because
+    // `GetPlaceholderValue()` returns `SuggestedValue()` when non-empty (e.g.
+    // for page-load autofilled passwords gated until a user gesture or
+    // autofill previews).
+    String placeholder_value = text_control_element->StrippedPlaceholder();
     if (placeholder_value.empty()) {
       const AtomicString& aria_placeholder = AXObject::AriaAttribute(
           form_control_element, html_names::kAriaPlaceholderAttr);

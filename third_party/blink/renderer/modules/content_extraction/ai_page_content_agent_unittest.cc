@@ -54,6 +54,7 @@
 #include "third_party/blink/renderer/core/html/forms/html_input_element.h"
 #include "third_party/blink/renderer/core/html/forms/html_select_element.h"
 #include "third_party/blink/renderer/core/html/forms/internal_popup_menu.h"
+#include "third_party/blink/renderer/core/html/forms/text_control_element.h"
 #include "third_party/blink/renderer/core/html/html_collection.h"
 #include "third_party/blink/renderer/core/html/html_iframe_element.h"
 #include "third_party/blink/renderer/core/html/html_image_element.h"
@@ -4414,6 +4415,116 @@ TEST_F(AIPageContentAgentTest, AriaRequiredAndPlaceholderOnTextInput) {
   EXPECT_TRUE(input->content_attributes->form_control_data->is_required);
   EXPECT_EQ(input->content_attributes->form_control_data->placeholder,
             "Type here");
+}
+
+TEST_F(AIPageContentAgentTest, SuggestedValueDoesNotLeakIntoPlaceholder) {
+  frame_test_helpers::LoadHTMLString(
+      helper_.LocalMainFrame(),
+      "<body>"
+      "  <form>"
+      "    <input id='pw' type='password' placeholder='Enter password'>"
+      "    <input id='pw_no_ph' type='password'>"
+      "    <input id='cc' type='text' aria-placeholder='Card number'>"
+      "    <textarea id='note' placeholder='Notes'></textarea>"
+      "  </form>"
+      "</body>",
+      url_test_helpers::ToKURL("http://foobar.com"));
+
+  Document* document = helper_.LocalMainFrame()->GetFrame()->GetDocument();
+  To<TextControlElement>(document->getElementById(AtomicString("pw")))
+      ->SetSuggestedValue("hunter2");
+  To<TextControlElement>(document->getElementById(AtomicString("pw_no_ph")))
+      ->SetSuggestedValue("secret");
+  To<TextControlElement>(document->getElementById(AtomicString("cc")))
+      ->SetSuggestedValue("4111111111111111");
+  To<TextControlElement>(document->getElementById(AtomicString("note")))
+      ->SetSuggestedValue("preview text");
+
+  document->UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  {
+    auto options = GetAIPageContentOptionsForTest();
+    options->include_passwords_for_redaction = true;
+    GetAIPageContent(std::move(options));
+  }
+
+  const auto* pw = FindNodeBySelector("#pw");
+  ASSERT_TRUE(pw);
+  CheckFormControlNode(*pw, mojom::blink::FormControlType::kInputPassword);
+  EXPECT_EQ(pw->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kRedacted_HasBeenPassword);
+  EXPECT_EQ(pw->content_attributes->form_control_data->placeholder,
+            "Enter password");
+  EXPECT_TRUE(pw->content_attributes->form_control_data->field_value.IsNull());
+  EXPECT_TRUE(pw->children_nodes.empty());
+
+  const auto* pw_no_ph = FindNodeBySelector("#pw_no_ph");
+  ASSERT_TRUE(pw_no_ph);
+  CheckFormControlNode(*pw_no_ph,
+                       mojom::blink::FormControlType::kInputPassword);
+  EXPECT_EQ(pw_no_ph->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kRedacted_HasBeenPassword);
+  EXPECT_TRUE(
+      pw_no_ph->content_attributes->form_control_data->placeholder.empty());
+  EXPECT_TRUE(
+      pw_no_ph->content_attributes->form_control_data->field_value.IsNull());
+  EXPECT_TRUE(pw_no_ph->children_nodes.empty());
+
+  EXPECT_EQ(Content()->visible_bounding_boxes_for_password_redaction.size(),
+            2u);
+  for (const gfx::Rect& rect :
+       Content()->visible_bounding_boxes_for_password_redaction) {
+    EXPECT_FALSE(rect.IsEmpty());
+  }
+
+  const auto* cc = FindNodeBySelector("#cc");
+  ASSERT_TRUE(cc);
+  CheckFormControlNode(*cc, mojom::blink::FormControlType::kInputText);
+  EXPECT_EQ(cc->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kNoRedactionNecessary);
+  EXPECT_EQ(cc->content_attributes->form_control_data->placeholder,
+            "Card number");
+  EXPECT_TRUE(cc->content_attributes->form_control_data->field_value.empty());
+
+  const auto* note = FindNodeBySelector("#note");
+  ASSERT_TRUE(note);
+  CheckFormControlNode(*note, mojom::blink::FormControlType::kTextArea);
+  EXPECT_EQ(note->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kNoRedactionNecessary);
+  EXPECT_EQ(note->content_attributes->form_control_data->placeholder, "Notes");
+  EXPECT_TRUE(note->content_attributes->form_control_data->field_value.empty());
+
+  // Toggling `type="text"` without a user gesture does not clear
+  // `SuggestedValue()`. The password input must remain redacted rather than
+  // exposing plaintext via the shadow placeholder.
+  auto* pw_input =
+      To<HTMLInputElement>(document->getElementById(AtomicString("pw")));
+  pw_input->setType(AtomicString("text"));
+  document->UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  GetAIPageContent();
+
+  const auto* toggled_pw = FindNodeBySelector("#pw");
+  ASSERT_TRUE(toggled_pw);
+  CheckFormControlNode(*toggled_pw, mojom::blink::FormControlType::kInputText);
+  EXPECT_EQ(toggled_pw->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kRedacted_HasBeenPassword);
+  EXPECT_EQ(toggled_pw->content_attributes->form_control_data->placeholder,
+            "Enter password");
+  EXPECT_TRUE(
+      toggled_pw->content_attributes->form_control_data->field_value.IsNull());
+  EXPECT_TRUE(toggled_pw->children_nodes.empty());
+
+  // Clearing `SuggestedValue()` returns the control to
+  // `kUnredacted_EmptyPassword`.
+  pw_input->SetSuggestedValue(String());
+  document->UpdateStyleAndLayout(DocumentUpdateReason::kTest);
+  GetAIPageContent();
+
+  const auto* cleared_pw = FindNodeBySelector("#pw");
+  ASSERT_TRUE(cleared_pw);
+  EXPECT_EQ(cleared_pw->content_attributes->redaction_decision,
+            mojom::AIPageContentRedactionDecision::kUnredacted_EmptyPassword);
+  EXPECT_EQ(cleared_pw->content_attributes->form_control_data->placeholder,
+            "Enter password");
 }
 
 TEST_F(AIPageContentAgentTest, AriaCheckedOnRoleCheckbox) {
