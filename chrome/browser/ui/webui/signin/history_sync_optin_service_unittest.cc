@@ -38,7 +38,6 @@
 #include "components/signin/public/identity_manager/identity_test_utils.h"
 #include "components/signin/public/identity_manager/primary_account_mutator.h"
 #include "components/signin/public/identity_manager/signin_constants.h"
-#include "components/strings/grit/components_strings.h"
 #include "components/sync/base/features.h"
 #include "components/sync/test/test_sync_service.h"
 #include "content/public/test/browser_task_environment.h"
@@ -825,14 +824,9 @@ INSTANTIATE_TEST_SUITE_P(
         testing::Values(
             ManagedDataTypeTestParam(syncer::UserSelectableType::kTabs,
                                      signin_metrics::AccessPoint::kRecentTabs),
-            ManagedDataTypeTestParam(syncer::UserSelectableType::kHistory,
-                                     signin_metrics::AccessPoint::kHistoryPage),
             ManagedDataTypeTestParam(
-                syncer::UserSelectableType::kSavedTabGroups,
-                signin_metrics::AccessPoint::kCollaborationJoinTabGroup),
-            ManagedDataTypeTestParam(
-                syncer::UserSelectableType::kSavedTabGroups,
-                signin_metrics::AccessPoint::kCollaborationShareTabGroup)),
+                syncer::UserSelectableType::kHistory,
+                signin_metrics::AccessPoint::kHistoryPage)),
         testing::Bool()));
 
 // Regression test for crbug.com/576705851: a first run sign-in that leaves

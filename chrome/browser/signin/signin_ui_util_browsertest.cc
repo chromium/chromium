@@ -965,9 +965,8 @@ IN_PROC_BROWSER_TEST_F(
 
   sync_service()->GetUserSettings()->SetSelectedTypes(false, {});
 
-  SignInAndEnableHistorySync(
-      browser(), browser()->GetProfile(),
-      signin_metrics::AccessPoint::kCollaborationShareTabGroup);
+  SignInAndEnableHistorySync(browser(), browser()->GetProfile(),
+                             signin_metrics::AccessPoint::kRecentTabs);
 
   EXPECT_TRUE(
       GetIdentityManager()->HasPrimaryAccount(signin::ConsentLevel::kSignin));
@@ -981,13 +980,13 @@ IN_PROC_BROWSER_TEST_F(
       syncer::UserSelectableType::kTabs));
   EXPECT_TRUE(sync_service()->GetUserSettings()->GetSelectedTypes().Has(
       syncer::UserSelectableType::kSavedTabGroups));
-  histogram_tester.ExpectUniqueSample(
-      "Signin.HistorySyncOptIn.Started",
-      signin_metrics::AccessPoint::kCollaborationShareTabGroup, 1);
+  histogram_tester.ExpectUniqueSample("Signin.HistorySyncOptIn.Started",
+                                      signin_metrics::AccessPoint::kRecentTabs,
+                                      1);
   EXPECT_EQ(user_action_tester.GetActionCount("Signin_HistorySync_Started"), 1);
-  histogram_tester.ExpectUniqueSample(
-      "Signin.HistorySyncOptIn.Completed",
-      signin_metrics::AccessPoint::kCollaborationShareTabGroup, 1);
+  histogram_tester.ExpectUniqueSample("Signin.HistorySyncOptIn.Completed",
+                                      signin_metrics::AccessPoint::kRecentTabs,
+                                      1);
   EXPECT_EQ(user_action_tester.GetActionCount("Signin_HistorySync_Completed"),
             1);
 }
