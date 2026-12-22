@@ -4,11 +4,15 @@
 
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type.h"
 
+#include <optional>
+#include <variant>
+
 #include "base/test/scoped_feature_list.h"
 #include "components/autofill/core/browser/country_type.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type_names.h"
 #include "components/autofill/core/browser/data_model/autofill_ai/entity_type_test_api.h"
 #include "components/autofill/core/common/autofill_features.h"
+#include "components/autofill/core/common/dense_set.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
@@ -248,6 +252,42 @@ TEST(AutofillEntityTypeTest, ReadOnly) {
   using enum EntityTypeName;
   EXPECT_FALSE(EntityType(kPassport).read_only());
   EXPECT_TRUE(EntityType(kFlightReservation).read_only());
+}
+
+TEST(AutofillEntityTypeTest, SuggestionVisibility) {
+  using enum EntityTypeName;
+  using Visibility = EntityType::SuggestionVisibility;
+  EXPECT_EQ(EntityType(kPassport).suggestion_visibility(),
+            Visibility(EntityType::AllHostnamesVisibility()));
+  EXPECT_EQ(
+      EntityType(kOrder).suggestion_visibility(),
+      Visibility(EntityType::SameEtldPlusOneVisibility{
+          .attribute = AttributeType(AttributeTypeName::kOrderMerchantDomain),
+          .submenu_fallback = true}));
+  EXPECT_EQ(
+      EntityType(kShipment).suggestion_visibility(),
+      Visibility(EntityType::SameEtldPlusOneVisibility{
+          .attribute = AttributeType(AttributeTypeName::kShipmentCarrierDomain),
+          .submenu_fallback = true}));
+}
+
+// Tests that the attribute of `SameEtldPlusOneVisibility` is a non-obfuscated
+// string attribute of the entity type.
+TEST(AutofillEntityTypeTest, SameEtldPlusOneVisibilityAttributeIsValid) {
+  for (EntityType entity_type : DenseSet<EntityType>::all()) {
+    SCOPED_TRACE(entity_type);
+    EntityType::SuggestionVisibility visibility =
+        entity_type.suggestion_visibility();
+    const auto* same_etld_plus_one =
+        std::get_if<EntityType::SameEtldPlusOneVisibility>(&visibility);
+    if (!same_etld_plus_one) {
+      continue;
+    }
+    const AttributeType attribute = same_etld_plus_one->attribute;
+    EXPECT_EQ(attribute.entity_type(), entity_type);
+    EXPECT_EQ(attribute.data_type(), AttributeType::DataType::kString);
+    EXPECT_FALSE(attribute.is_obfuscated());
+  }
 }
 
 // Tests that `EntityType` and `AttributeType` can be used in

@@ -24,6 +24,7 @@
     ],
     "merge constraints": "import constraints",
     "strike keys": "import constraints",
+    "suggestion visibility": { "hostnames": "all" },
     "disambiguation order": [ "Name", "Country" ],
     "read only": false
   },
@@ -37,6 +38,7 @@
     ],
     "merge constraints": "import constraints",
     "strike keys": "import constraints",
+    "suggestion visibility": { "hostnames": "all" },
     "disambiguation order": [ "Name", "State" ],
     "read only": false
   },
@@ -51,6 +53,7 @@
     ],
     "merge constraints": "import constraints",
     "strike keys": "import constraints",
+    "suggestion visibility": { "hostnames": "all" },
     "disambiguation order": [ "Make", "Model", "Year", "Owner" ],
     "read only": false
   },
@@ -64,6 +67,7 @@
     ],
     "merge constraints": "import constraints",
     "strike keys": "import constraints",
+    "suggestion visibility": { "hostnames": "all" },
     "disambiguation order": [ "Name", "Country" ],
     "excluded geo-ips": [ "IN" ],
     "read only": false
@@ -78,6 +82,7 @@
     ],
     "merge constraints": "import constraints",
     "strike keys": "import constraints",
+    "suggestion visibility": { "hostnames": "all" },
     "disambiguation order": [ "Name" ],
     "read only": false
   },
@@ -91,6 +96,7 @@
     ],
     "merge constraints": "import constraints",
     "strike keys": "import constraints",
+    "suggestion visibility": { "hostnames": "all" },
     "disambiguation order": [ "Name" ],
     "read only": false
   },
@@ -113,6 +119,7 @@
       [ "Ticket number" ]
     ],
     "strike keys": [],
+    "suggestion visibility": { "hostnames": "all" },
     "disambiguation order": [ "Departure airport", "Arrival airport", "Departure date", "Passenger name", "Flight number" ],
     "experiment feature": "AutofillAiWalletFlightReservation",
     "read only": true
@@ -133,6 +140,11 @@
       [ "Id" ]
     ],
     "strike keys": [],
+    "suggestion visibility": {
+      "hostnames": "same eTLD+1 as attribute",
+      "attribute": "Merchant domain",
+      "submenu fallback": true
+    },
     "disambiguation order": [ "Merchant name", "Product names", "Date" ],
     "experiment feature": "AutofillAiOrder",
     "read only": true
@@ -152,6 +164,11 @@
       [ "Tracking number" ]
     ],
     "strike keys": [],
+    "suggestion visibility": {
+      "hostnames": "same eTLD+1 as attribute",
+      "attribute": "Carrier domain",
+      "submenu fallback": true
+    },
     "disambiguation order": [ "Merchant name", "Product names" ],
     "experiment feature": "AutofillAiShipment",
     "read only": true

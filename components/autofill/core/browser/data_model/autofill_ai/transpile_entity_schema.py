@@ -43,6 +43,14 @@ def add_kMaxValue(constants):
     return constants + ['kMaxValue = ' + constants[-1]]
 
 
+# Maps the values of "hostnames" in "suggestion visibility" to the structs of
+# `EntityType::SuggestionVisibility`.
+_HOSTNAMES_TO_VISIBILITY = {
+    'all': 'AllHostnamesVisibility',
+    'same eTLD+1 as attribute': 'SameEtldPlusOneVisibility',
+}
+
+
 # An expression that creates a DenseSet of attribute types.
 def attribute_dense_set(entity, attributes):
     names = (attribute_name(entity, attribute) for attribute in attributes)
@@ -264,6 +272,28 @@ def generate_cpp_functions(schema):
     ):
         yield f'    case {entity_name(entity)}:'
         yield f'      return {"true" if read_only else "false"};'
+    yield '  }'
+    yield '  NOTREACHED();'
+    yield '}'
+    yield ''
+    yield 'EntityType::SuggestionVisibility EntityType::suggestion_visibility() const {'
+    yield '  switch (name_) {'
+    for entity in schema:
+        visibility = entity['suggestion visibility']
+        policy = _HOSTNAMES_TO_VISIBILITY[visibility['hostnames']]
+        yield f'    case {entity_name(entity["name"])}:'
+        if 'attribute' in visibility:
+            attribute = attribute_name(entity['name'], visibility['attribute'])
+            submenu_fallback = (
+                'true' if visibility['submenu fallback'] else 'false'
+            )
+            yield (
+                f'      return {policy}{{'
+                f'.attribute = AttributeType({attribute}),'
+                f' .submenu_fallback = {submenu_fallback}}};'
+            )
+        else:
+            yield f'      return {policy}();'
     yield '  }'
     yield '  NOTREACHED();'
     yield '}'

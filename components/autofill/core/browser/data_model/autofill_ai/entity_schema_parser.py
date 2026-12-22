@@ -37,6 +37,7 @@ _REQUIRED_KEYS = {
     'import constraints',
     'merge constraints',
     'strike keys',
+    'suggestion visibility',
     'disambiguation order',
     'read only',
 }
@@ -127,6 +128,77 @@ def _validate_attributes(entity, attributes, allow_empty):
         yield f'contains an unknown attribute "{attribute}"'
 
 
+def _validate_suggestion_visibility(entity):
+    """Validates the "suggestion visibility" of an entity.
+
+    Args:
+      entity: The entity dictionary.
+
+    Yields:
+      Error messages.
+    """
+    # Supported values of "hostnames". Only "all" must not specify an
+    # "attribute" and "submenu fallback".
+    hostnames_all = 'all'
+    hostnames_values = {hostnames_all, 'same eTLD+1 as attribute'}
+
+    visibility = entity['suggestion visibility']
+    if not isinstance(visibility, dict):
+        yield 'is not an object'
+        return
+
+    unknown_keys = visibility.keys() - {
+        'hostnames',
+        'attribute',
+        'submenu fallback',
+    }
+    for key in unknown_keys:
+        yield f'unknown key "{key}"'
+
+    if 'hostnames' not in visibility:
+        yield 'missing key "hostnames"'
+        return
+
+    hostnames = visibility['hostnames']
+    if not isinstance(hostnames, str):
+        yield '"hostnames": value is not a string'
+        return
+    if hostnames not in hostnames_values:
+        yield (
+            f'"hostnames": unknown value "{hostnames}", expected one of'
+            f' {sorted(hostnames_values)}'
+        )
+        return
+
+    if hostnames == hostnames_all:
+        for key in ('attribute', 'submenu fallback'):
+            if key in visibility:
+                yield (
+                    f'"{key}": must not be set if "hostnames" is'
+                    f' "{hostnames_all}"'
+                )
+        return
+
+    for key in ('attribute', 'submenu fallback'):
+        if key not in visibility:
+            yield f'missing key "{key}", which is required for "{hostnames}"'
+
+    if 'submenu fallback' in visibility and not isinstance(
+        visibility['submenu fallback'], bool
+    ):
+        yield '"submenu fallback": value is not a Boolean'
+
+    if 'attribute' not in visibility:
+        return
+    attribute = visibility['attribute']
+    if not isinstance(attribute, str):
+        yield '"attribute": value is not a string'
+    elif attribute not in entity['attributes']:
+        yield f'"attribute": unknown attribute "{attribute}"'
+    elif attribute in entity['obfuscated attributes']:
+        yield f'"attribute": attribute "{attribute}" must not be obfuscated'
+
+
 def _validate_entity(entity):
     """Validates a single entity.
 
@@ -198,6 +270,11 @@ def _validate_entity(entity):
 
     if not isinstance(entity.get('experiment feature', ''), str):
         yield '"experiment feature": value is not a string'
+
+    yield from (
+        f'"suggestion visibility" {msg}'
+        for msg in _validate_suggestion_visibility(entity)
+    )
 
 
 def _validate_schema(schema):
