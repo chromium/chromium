@@ -532,6 +532,30 @@ TEST_F(PersonalContextFetcherTest, MutateNetworkError) {
       ContextMemoryError::ExecutionError::kGenericFailure, 1);
 }
 
+TEST_F(PersonalContextFetcherTest, MutateForbiddenError) {
+  base::HistogramTester histogram_tester;
+  base::test::TestMessage request_metadata;
+  base::test::TestFuture<MutateContextExpected> future;
+  fetcher_->MutateContext(request_metadata, std::nullopt, future.GetCallback());
+
+  identity_test_env_.WaitForAccessTokenRequestIfNecessaryAndRespondWithToken(
+      "access_token", base::Time::Now() + base::Hours(1));
+
+  ASSERT_EQ(test_url_loader_factory_.NumPending(), 1);
+  EXPECT_TRUE(test_url_loader_factory_.SimulateResponseForPendingRequest(
+      kTestMutateEndpointUrl, "", net::HTTP_FORBIDDEN));
+
+  const MutateContextExpected& response = future.Get();
+  ASSERT_FALSE(response.has_value());
+  EXPECT_EQ(response.error().error(),
+            ContextMemoryError::ExecutionError::kPermissionDenied);
+  EXPECT_FALSE(response.error().transient());
+
+  histogram_tester.ExpectUniqueSample(
+      "PersonalContext.MutateContext.ErrorStatus.AmbientAutofill",
+      ContextMemoryError::ExecutionError::kPermissionDenied, 1);
+}
+
 TEST_F(PersonalContextFetcherTest, MutateInvalidResponseBody) {
   base::HistogramTester histogram_tester;
   base::test::TestMessage request_metadata;

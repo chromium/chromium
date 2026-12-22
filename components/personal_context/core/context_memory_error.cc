@@ -23,6 +23,7 @@ ContextMemoryError ContextMemoryError::FromHttpStatusCode(
     case net::HTTP_BAD_REQUEST:
       return ContextMemoryError(ExecutionError::kInvalidRequest);
     case net::HTTP_UNAUTHORIZED:
+    case net::HTTP_FORBIDDEN:
     case net::HTTP_PROXY_AUTHENTICATION_REQUIRED:
       return ContextMemoryError(ExecutionError::kPermissionDenied);
     case net::HTTP_TOO_MANY_REQUESTS:
