@@ -4,7 +4,9 @@
 
 #include "components/autofill/core/browser/form_parsing/address_field_parser_ng.h"
 
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <initializer_list>
 #include <optional>
 #include <string>
@@ -233,6 +235,116 @@ std::vector<raw_ref<const FormFieldData>> FilterRelevantFields(
 
 }  // namespace
 
+// Inline per-field cache for all regex pattern names evaluated by
+// `FindScoreOfBestMatchingRule()`, avoiding repeated pattern matching across
+// `FieldType` rules on the same field without heap allocations. Every pattern
+// matched by `AddressFieldParserNG` is enumerated here so newly added
+// `FieldType` rules automatically share cached pattern results.
+struct AddressFieldParserNG::PatternCache {
+  enum class Pattern : uint8_t {
+    kAddressLine1,
+    kAddressLine2,
+    kAddressLineExtra,
+    kAddressLookup,
+    kAddressNameIgnored,
+    kAdminLevel2,
+    kAptNum,
+    kAttentionIgnored,
+    kBetweenStreets,
+    kBetweenStreetsLine1,
+    kBetweenStreetsLine2,
+    kBetweenStreetsOrLandmark,
+    kCity,
+    kCompanyName,
+    kCountry,
+    kCountryLocation,
+    kDependentLocality,
+    kEmailAddress,
+    kHouseNumber,
+    kInDependentLocality,
+    kInStreetLocation,
+    kLandmark,
+    kOverflow,
+    kOverflowAndLandmark,
+    kState,
+    kStreetLocation,
+    kStreetName,
+    kZipCode,
+    kMaxValue = kZipCode,
+  };
+
+  enum class Result : uint8_t {
+    kNotEvaluated,
+    kNoMatch,
+    kNonPreferredMatch,
+    kPreferredMatch,
+  };
+
+  static constexpr std::string_view PatternName(Pattern pattern) {
+    switch (pattern) {
+      case Pattern::kAddressLine1:
+        return "ADDRESS_LINE_1";
+      case Pattern::kAddressLine2:
+        return "ADDRESS_LINE_2";
+      case Pattern::kAddressLineExtra:
+        return "ADDRESS_LINE_EXTRA";
+      case Pattern::kAddressLookup:
+        return "ADDRESS_LOOKUP";
+      case Pattern::kAddressNameIgnored:
+        return "ADDRESS_NAME_IGNORED";
+      case Pattern::kAdminLevel2:
+        return "ADMIN_LEVEL_2";
+      case Pattern::kAptNum:
+        return "ADDRESS_HOME_APT_NUM";
+      case Pattern::kAttentionIgnored:
+        return "ATTENTION_IGNORED";
+      case Pattern::kBetweenStreets:
+        return "BETWEEN_STREETS";
+      case Pattern::kBetweenStreetsLine1:
+        return "BETWEEN_STREETS_LINE_1";
+      case Pattern::kBetweenStreetsLine2:
+        return "BETWEEN_STREETS_LINE_2";
+      case Pattern::kBetweenStreetsOrLandmark:
+        return "BETWEEN_STREETS_OR_LANDMARK";
+      case Pattern::kCity:
+        return "CITY";
+      case Pattern::kCompanyName:
+        return "COMPANY_NAME";
+      case Pattern::kCountry:
+        return "COUNTRY";
+      case Pattern::kCountryLocation:
+        return "COUNTRY_LOCATION";
+      case Pattern::kDependentLocality:
+        return "ADDRESS_HOME_DEPENDENT_LOCALITY";
+      case Pattern::kEmailAddress:
+        return "EMAIL_ADDRESS";
+      case Pattern::kHouseNumber:
+        return "ADDRESS_HOME_HOUSE_NUMBER";
+      case Pattern::kInDependentLocality:
+        return "IN_DEPENDENT_LOCALITY";
+      case Pattern::kInStreetLocation:
+        return "IN_STREET_LOCATION";
+      case Pattern::kLandmark:
+        return "LANDMARK";
+      case Pattern::kOverflow:
+        return "OVERFLOW";
+      case Pattern::kOverflowAndLandmark:
+        return "OVERFLOW_AND_LANDMARK";
+      case Pattern::kState:
+        return "STATE";
+      case Pattern::kStreetLocation:
+        return "ADDRESS_HOME_STREET_LOCATION";
+      case Pattern::kStreetName:
+        return "ADDRESS_HOME_STREET_NAME";
+      case Pattern::kZipCode:
+        return "ZIP_CODE";
+    }
+    NOTREACHED();
+  }
+
+  std::array<Result, static_cast<size_t>(Pattern::kMaxValue) + 1> results{};
+};
+
 // Per-field lazy match cache shared across frontier states and retries within a
 // single `ParsePass()` call. Each `(field, FieldType)` pair is evaluated at
 // most once, and only when at least one active frontier state satisfies
@@ -247,6 +359,8 @@ struct AddressFieldParserNG::FieldMatchCache {
   FieldTypeSet matched_types;
   // Scores for each type in `matched_types`.
   base::flat_map<FieldType, double> matched_scores;
+  // Cached results for unprojected pattern evaluations on this field.
+  PatternCache pattern_cache;
 };
 
 AddressFieldParserNG::AddressFieldParserNG(
@@ -383,7 +497,8 @@ std::optional<double> AddressFieldParserNG::GetSkipScore(
   FieldMatchCache& cache = field_caches_[index];
   if (!cache.skip_score.has_value()) {
     cache.skip_score.emplace(FindScoreOfBestMatchingRule(
-        context, relevant_fields_[index].get(), UNKNOWN_TYPE));
+        context, relevant_fields_[index].get(), UNKNOWN_TYPE,
+        cache.pattern_cache));
   }
   return *cache.skip_score;
 }
@@ -404,7 +519,7 @@ std::optional<double> AddressFieldParserNG::GetTypeScore(
   }
   cache.evaluated_types.insert(field_type);
   const std::optional<double> score = FindScoreOfBestMatchingRule(
-      context, relevant_fields_[index].get(), field_type);
+      context, relevant_fields_[index].get(), field_type, cache.pattern_cache);
   if (score.has_value()) {
     cache.matched_types.insert(field_type);
     cache.matched_scores.emplace(field_type, *score);
@@ -415,18 +530,21 @@ std::optional<double> AddressFieldParserNG::GetTypeScore(
 std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
     ParsingContext& context,
     const FormFieldData& field,
-    FieldType field_type) const {
+    FieldType field_type,
+    PatternCache& pattern_cache) const {
   // Naming convention: In the following code,
   //   auto r =
   // is a short cut for
   //   std::optional<double> result =
   // is used consistently to keep the code readable.
 
+  using Pattern = PatternCache::Pattern;
+
   // Give the label priority over the name to avoid misclassifications when the
   // name has a misleading value (e.g. in MX the input field for
   // "Municipio/Delegación" is sometimes named "city" even though that should be
   // mapped to a "Ciudad").
-  bool prefer_label = context.client_country == GeoIpCountryCode("MX");
+  const bool prefer_label = context.client_country == GeoIpCountryCode("MX");
 
   auto MatchOnlyLabel = [](const MatchParams& p) {
     return MatchParamsWithoutAttribute(p, MatchAttribute::kName);
@@ -434,33 +552,60 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
   auto MatchOnlyName = [](const MatchParams& p) {
     return MatchParamsWithoutAttribute(p, MatchAttribute::kLabel);
   };
-  // Returns `score` if the regex pattern identified by `pattern_name` matches
-  // against the label or name of a field. In some countries we prefer matches
-  // to labels over matches to field names; in other countries we prefer matches
-  // to field names. If a match happens on the preferred attribute, the score is
-  // boosted by 0.05.
-  auto Match = [&](std::string_view pattern_name, double score,
+  // Evaluates `pattern_name` against the preferred attribute first, then the
+  // fallback attribute, returning whether and how it matched.
+  auto EvaluatePattern =
+      [&](std::string_view pattern_name,
+          MatchParams (*match_pattern_projection)(const MatchParams&))
+      -> PatternCache::Result {
+    auto MatchesAttribute = [&](bool match_label) {
+      return FormFieldParser::FieldMatchesMatchPatternRef(
+                 context, field, pattern_name,
+                 {match_label ? MatchOnlyLabel : MatchOnlyName,
+                  match_pattern_projection})
+          .has_value();
+    };
+    if (MatchesAttribute(/*match_label=*/prefer_label)) {
+      return PatternCache::Result::kPreferredMatch;
+    }
+    if (MatchesAttribute(/*match_label=*/!prefer_label)) {
+      return PatternCache::Result::kNonPreferredMatch;
+    }
+    return PatternCache::Result::kNoMatch;
+  };
+  auto ResultToScore = [](PatternCache::Result result,
+                          double score) -> std::optional<double> {
+    switch (result) {
+      case PatternCache::Result::kNotEvaluated:
+        NOTREACHED();
+      case PatternCache::Result::kNoMatch:
+        return std::nullopt;
+      case PatternCache::Result::kNonPreferredMatch:
+        return score;
+      case PatternCache::Result::kPreferredMatch:
+        return score + 0.05;
+    }
+    NOTREACHED();
+  };
+  // Returns `score` (boosted by `0.05` on a preferred-attribute match) if
+  // `pattern` matches `field`. Unprojected evaluations are lazily cached in
+  // `pattern_cache`; calls supplying a `match_pattern_projection` bypass the
+  // cache so projected results cannot leak into unprojected slots.
+  auto Match = [&](Pattern pattern, double score,
                    MatchParams (*match_pattern_projection)(const MatchParams&) =
                        nullptr) -> std::optional<double> {
-    // Helper function to consecutively match the regex against the label and
-    // the name attribute in the desired order and adding a boost in case the
-    // preferred attribute match.
-    auto MatchAttribute = [&](bool match_label) -> std::optional<double> {
-      if (FormFieldParser::FieldMatchesMatchPatternRef(
-              context, field, pattern_name,
-              {match_label ? MatchOnlyLabel : MatchOnlyName,
-               match_pattern_projection})) {
-        return score + (match_label == prefer_label ? 0.05 : 0.0);
-      }
-      return std::nullopt;
-    };
-    if (prefer_label) {
-      auto r = MatchAttribute(/*match_label=*/true);
-      return r ? r : MatchAttribute(/*match_label=*/false);
-    } else {
-      auto r = MatchAttribute(/*match_label=*/false);
-      return r ? r : MatchAttribute(/*match_label=*/true);
+    if (match_pattern_projection) {
+      return ResultToScore(EvaluatePattern(PatternCache::PatternName(pattern),
+                                           match_pattern_projection),
+                           score);
     }
+    PatternCache::Result& slot =
+        pattern_cache.results[static_cast<size_t>(pattern)];
+    if (slot == PatternCache::Result::kNotEvaluated) {
+      slot = EvaluatePattern(PatternCache::PatternName(pattern),
+                             /*match_pattern_projection=*/nullptr);
+    }
+    return ResultToScore(slot, score);
   };
 
   // TOOD(crbug.com/328954153) Consider whether it makes sense to pull the
@@ -470,9 +615,10 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       // The following are field types that may occur interspersed in an
       // address form but matches are ignored. Email fields are reported by a
       // different FormFieldParser. The other fields are just ignored.
-      for (const char* type : {"ADDRESS_LOOKUP", "ADDRESS_NAME_IGNORED",
-                               "EMAIL_ADDRESS", "ATTENTION_IGNORED"}) {
-        if (Match(type, 10.0)) {
+      for (Pattern pattern :
+           {Pattern::kAddressLookup, Pattern::kAddressNameIgnored,
+            Pattern::kEmailAddress, Pattern::kAttentionIgnored}) {
+        if (Match(pattern, 10.0)) {
           return 10;
         }
       }
@@ -485,30 +631,30 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       // score(ADDRESS_HOME_STREET_ADDRESS) < score(ADDRESS_HOME_LINE1) +
       //                                      score(ADDRESS_HOME_LINE2)
       if (field.form_control_type() == FormControlType::kTextArea) {
-        return Match("ADDRESS_LINE_1", 1.6, [](const MatchParams& p) {
+        return Match(Pattern::kAddressLine1, 1.6, [](const MatchParams& p) {
           return MatchParamsWithFieldType(p, FormControlType::kTextArea);
         });
       }
-      return Match("ADDRESS_LINE_1", 1.6);
+      return Match(Pattern::kAddressLine1, 1.6);
     case ADDRESS_HOME_LINE1:
-      return Match("ADDRESS_LINE_1", 1.0);
+      return Match(Pattern::kAddressLine1, 1.0);
     case ADDRESS_HOME_LINE2:
       // If the country model does not contain support for an apartment number,
       // we treat a match for the apartment number regex as an address line 2.
       if (!constraints_->supported_field_types().contains(
               ADDRESS_HOME_APT_NUM)) {
-        if (auto r = Match("ADDRESS_HOME_APT_NUM", 1.0)) {
+        if (auto r = Match(Pattern::kAptNum, 1.0)) {
           return r;
         }
       }
-      return Match("ADDRESS_LINE_2", 1.0);
+      return Match(Pattern::kAddressLine2, 1.0);
     case ADDRESS_HOME_LINE3:
-      if (auto r = Match("ADDRESS_LINE_2", 1.0)) {
+      if (auto r = Match(Pattern::kAddressLine2, 1.0)) {
         return r;
       }
-      return Match("ADDRESS_LINE_EXTRA", 1.0);
+      return Match(Pattern::kAddressLineExtra, 1.0);
     case ADDRESS_HOME_APT_NUM:
-      return Match("ADDRESS_HOME_APT_NUM", 1.0);
+      return Match(Pattern::kAptNum, 1.0);
     case ADDRESS_HOME_APT:
     case ADDRESS_HOME_APT_TYPE:
     case ADDRESS_HOME_HOUSE_NUMBER_AND_APT:
@@ -518,90 +664,92 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       // don't exist as recognized field types.
       return std::nullopt;
     case ADDRESS_HOME_CITY:
-      return Match("CITY", 1.0);
+      return Match(Pattern::kCity, 1.0);
     case ADDRESS_HOME_STATE:
-      return Match("STATE", 1.0);
+      return Match(Pattern::kState, 1.0);
     case ADDRESS_HOME_ZIP:
-      return Match("ZIP_CODE", 1.0);
+      return Match(Pattern::kZipCode, 1.0);
       // TODO(crbug.com/328954153): ZIP4
     case ADDRESS_HOME_COUNTRY:
       // A bit >1.0 to prefer country over state in "country/region"
-      if (auto r = Match("COUNTRY", 1.1)) {
+      if (auto r = Match(Pattern::kCountry, 1.1)) {
         return r;
       }
       // The occasional page (e.g. google account registration page) calls
       // this a "location". However, this only makes sense for select tags, so
       // a different PatternRef is used.
-      return Match("COUNTRY_LOCATION", 1.1);
+      return Match(Pattern::kCountryLocation, 1.1);
     case ADDRESS_HOME_DEPENDENT_LOCALITY:
       // In India a special regex is used for the locality (dependent locality).
       if (context.client_country == GeoIpCountryCode("IN")) {
-        return Match("IN_DEPENDENT_LOCALITY", 1.0);
+        return Match(Pattern::kInDependentLocality, 1.0);
       }
-      return Match("ADDRESS_HOME_DEPENDENT_LOCALITY", 1.0);
+      return Match(Pattern::kDependentLocality, 1.0);
     case ADDRESS_HOME_DEPENDENT_SUB_LOCALITY:
       // TODO(crbug.com/589718241): Add a Match call once a regex is added to
       // legacy_patterns.
       return std::nullopt;
     case ADDRESS_HOME_STREET_NAME:
       // A bit >1.0 to prefer a street name over address line 1.
-      return Match("ADDRESS_HOME_STREET_NAME", 1.1);
+      return Match(Pattern::kStreetName, 1.1);
     case ADDRESS_HOME_HOUSE_NUMBER:
-      return Match("ADDRESS_HOME_HOUSE_NUMBER", 1.1);
+      return Match(Pattern::kHouseNumber, 1.1);
     case ADDRESS_HOME_STREET_LOCATION:
       // In India a special regex is used for the street location.
       if (context.client_country == GeoIpCountryCode("IN")) {
-        return Match("IN_STREET_LOCATION", 1.0);
+        return Match(Pattern::kInStreetLocation, 1.0);
       }
       // In most countries, street location is a combination of multiple
       // fields. Therefore, the score is higher than the score of each compound.
-      return Match("ADDRESS_HOME_STREET_LOCATION", 1.5);
+      return Match(Pattern::kStreetLocation, 1.5);
     case ADDRESS_HOME_LANDMARK:
-      return Match("LANDMARK", 1.0);
+      return Match(Pattern::kLandmark, 1.0);
     case ADDRESS_HOME_BETWEEN_STREETS:
-      return Match("BETWEEN_STREETS", 1.5);
+      return Match(Pattern::kBetweenStreets, 1.5);
     case ADDRESS_HOME_BETWEEN_STREETS_1:
       // These are scored a big higher than ADDRESS_HOME_STREET_NAME to give
       // priority to ADDRESS_HOME_BETWEEN_STREETS_1/2. This is fine because the
       // regex is more specific than the regex for ADDRESS_HOME_STREET_NAME.
-      return Match("BETWEEN_STREETS_LINE_1", 1.2);
+      return Match(Pattern::kBetweenStreetsLine1, 1.2);
     case ADDRESS_HOME_BETWEEN_STREETS_2:
-      return Match("BETWEEN_STREETS_LINE_2", 1.2);
+      return Match(Pattern::kBetweenStreetsLine2, 1.2);
     case ADDRESS_HOME_ADMIN_LEVEL2:
       // The score is a bit higher than city for MX because the term
       // "Municipio/Delegación" should take precedence.
-      return Match("ADMIN_LEVEL_2", 1.1);
+      return Match(Pattern::kAdminLevel2, 1.1);
     case ADDRESS_HOME_OVERFLOW:
-      return Match("OVERFLOW", 1.0);
+      return Match(Pattern::kOverflow, 1.0);
     case ADDRESS_HOME_BETWEEN_STREETS_OR_LANDMARK:
       // Higher score because the field needs to contain hints for both
       // between streets and landmark.
-      return Match("BETWEEN_STREETS_OR_LANDMARK", 1.7);
+      return Match(Pattern::kBetweenStreetsOrLandmark, 1.7);
     case ADDRESS_HOME_OVERFLOW_AND_LANDMARK:
       // Higher score because the field needs to contain hints for both
       // overflow and landmark.
-      return Match("OVERFLOW_AND_LANDMARK", 1.7);
+      return Match(Pattern::kOverflowAndLandmark, 1.7);
     case COMPANY_NAME:
       // A bit less than 1.0 to prioritize an address line 2 interpretation.
       // score(street address) + score(company name) <
       //   score(address line 1) + score(address line 2)
-      if (const std::optional<double> r = Match("COMPANY_NAME", 0.8)) {
-        if (!Match("ADDRESS_LINE_1", 1.0) && !Match("ADDRESS_LINE_2", 1.0) &&
-            !Match("ADDRESS_HOME_APT_NUM", 1.0)) {
+      if (auto r = Match(Pattern::kCompanyName, 0.8)) {
+        if (!Match(Pattern::kAddressLine1, 1.0) &&
+            !Match(Pattern::kAddressLine2, 1.0) &&
+            !Match(Pattern::kAptNum, 1.0)) {
           return r;
         }
       }
       return std::nullopt;
     case ADDRESS_HOME_STREET_LOCATION_AND_LOCALITY:
       if (context.client_country == GeoIpCountryCode("IN") &&
-          Match("IN_STREET_LOCATION", 1.0) &&
-          Match("IN_DEPENDENT_LOCALITY", 1.0)) {
+          Match(Pattern::kInStreetLocation, 1.0) &&
+          Match(Pattern::kInDependentLocality, 1.0)) {
         return 1.5;
       }
       return std::nullopt;
     case ADDRESS_HOME_STREET_LOCATION_AND_LANDMARK:
       if (context.client_country == GeoIpCountryCode("IN") &&
-          Match("IN_STREET_LOCATION", 1.0) && Match("LANDMARK", 1.0)) {
+          Match(Pattern::kInStreetLocation, 1.0) &&
+          Match(Pattern::kLandmark, 1.0)) {
         return 1.5;
       }
       // Some Location and landmark fields are labeled "Address". We give it
@@ -609,19 +757,20 @@ std::optional<double> AddressFieldParserNG::FindScoreOfBestMatchingRule(
       // ADDRESS_LINE_1, but allow a higher score when combined with a
       // landmark.
       if (context.client_country == GeoIpCountryCode("IN") &&
-          Match("ADDRESS_LINE_1", 1.0)) {
+          Match(Pattern::kAddressLine1, 1.0)) {
         return 0.8;
       }
       return std::nullopt;
     case ADDRESS_HOME_DEPENDENT_LOCALITY_AND_LANDMARK:
       if (context.client_country == GeoIpCountryCode("IN") &&
-          Match("IN_DEPENDENT_LOCALITY", 1.0) && Match("LANDMARK", 1.0)) {
+          Match(Pattern::kInDependentLocality, 1.0) &&
+          Match(Pattern::kLandmark, 1.0)) {
         return 1.5;
       }
       return std::nullopt;
     case ADDRESS_HOME_ZIP_AND_CITY:
       if (context.client_country == GeoIpCountryCode("FR") &&
-          Match("ZIP_CODE", 1.0) && Match("CITY", 1.0)) {
+          Match(Pattern::kZipCode, 1.0) && Match(Pattern::kCity, 1.0)) {
         return 1.5;
       }
       return std::nullopt;

@@ -44,6 +44,7 @@ class AddressFieldParserNG {
 
  private:
   friend class AddressFieldParserNGTestApi;
+  struct PatternCache;
   struct FieldMatchCache;
 
   // Constructs a pass-scoped parser for `country_code` operating over
@@ -87,13 +88,19 @@ class AddressFieldParserNG {
   // `field`, assuming cross-field ordering prerequisites are satisfied. If no
   // rule matches, `std::nullopt` is returned.
   //
+  // `pattern_cache` must be scoped to `field` (for a single `ParsingContext`);
+  // matching lazily reads and populates its cached entries in place without
+  // clearing existing state.
+  //
   // The scores don't correspond to the scores in `autofill::MatchingPattern`
   // to enable a contextual scoring. E.g. the "ADDRESS_LINE_1" patterns are used
   // for `ADDRESS_HOME_STREET_ADDRESS` and `ADDRESS_HOME_LINE1` but matches are
   // assigned different scores.
-  std::optional<double> FindScoreOfBestMatchingRule(ParsingContext& context,
-                                                    const FormFieldData& field,
-                                                    FieldType field_type) const;
+  std::optional<double> FindScoreOfBestMatchingRule(
+      ParsingContext& context,
+      const FormFieldData& field,
+      FieldType field_type,
+      PatternCache& pattern_cache) const;
 
   // Prepared work for the address hierarchy corresponding to the country of the
   // client.
