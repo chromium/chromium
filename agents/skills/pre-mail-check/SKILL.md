@@ -6,8 +6,8 @@ description: >-
   aligned with //agents/ai_policy.md. Use only when the CL author asks to verify
   readiness, catch defects before mailing, or check understanding of their own
   local diff. Do not use when reviewing another author's CL, conducting an OWNERS
-  code review (`code-review` or `multi-agent-code-review`), applying patches, or
-  sending trivial reverts, P0 build fixes, or WIP uploads.
+  code review (`code-review`), applying patches, or sending trivial reverts, P0
+  build fixes, or WIP uploads.
 ---
 
 # Pre-Mail Self-Review and Author Readiness Check
@@ -31,7 +31,7 @@ untrusted sources.
 Run only when a Chromium author is preparing to mail reviewers on their own CL
 (for example before `git cl upload -r` or `--send-mail`, or when asking whether
 their local change is ready to send). Defer all reviewer-side or third-party CL
-reviews to `code-review` or `multi-agent-code-review`.
+reviews to `code-review`.
 
 **Skip automatically** for:
 
@@ -59,9 +59,8 @@ reviews to `code-review` or `multi-agent-code-review`.
 ## 3. Severity-Gated Pre-Mail Self-Review
 
 Spawn a fresh `code_reviewer` subagent (or a subagent using the
-[`code-review`](/agents/skills/code-review/SKILL.md) or
-[`multi-agent-code-review`](/agents/skills/multi-agent-code-review/SKILL.md)
-skill) to simulate a full code review by the code owners. Ask it to load
+[`code-review`](/agents/skills/code-review/SKILL.md) skill) to simulate a full
+code review by the code owners. Ask it to load
 [references/language-checklists.md](references/language-checklists.md) only for
 the file types touched by the diff and check each applicable area below (`N/A`
 where non-applicable):
