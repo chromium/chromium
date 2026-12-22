@@ -23,6 +23,7 @@
 #include "third_party/blink/renderer/platform/wtf/vector.h"
 #include "third_party/skia/include/core/SkPath.h"
 #include "third_party/skia/include/core/SkPathBuilder.h"
+#include "third_party/skia/include/pathops/SkPathOps.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/line_f.h"
 #include "ui/gfx/geometry/rect_conversions.h"
@@ -1252,14 +1253,40 @@ void BoxBorderPainter::DrawDoubleBorder() const {
 }
 
 bool BoxBorderPainter::PaintBorderFastPath() const {
-  if (!is_uniform_color_ || !is_uniform_style_ || !inner_.IsRenderable() ||
-      !inner_.HasRoundCurvature()) {
+  if (!is_uniform_color_ || !is_uniform_style_) {
     return false;
   }
 
   if (FirstEdge().BorderStyle() != EBorderStyle::kSolid &&
       FirstEdge().BorderStyle() != EBorderStyle::kDouble)
     return false;
+
+  if (!inner_.HasRoundCurvature()) {
+    if (FirstEdge().BorderStyle() != EBorderStyle::kSolid ||
+        visible_edge_set_ != kAllBorderEdges) {
+      return false;
+    }
+    SkPath border_path = outer_.GetPath().GetSkPath();
+    if (!inner_.IsEmpty()) {
+      SkPath diff_path;
+      if (!Op(border_path, inner_.GetPath().GetSkPath(), kDifference_SkPathOp,
+              &diff_path)) {
+        return false;
+      }
+      border_path = std::move(diff_path);
+    }
+    cc::PaintFlags flags;
+    flags.setColor(FirstEdge().GetColor().toSkColor4f());
+    flags.setStyle(cc::PaintFlags::kFill_Style);
+    flags.setAntiAlias(true);
+    context_.DrawPath(border_path, flags,
+                      PaintAutoDarkMode(style_, element_role_));
+    return true;
+  }
+
+  if (!inner_.IsRenderable()) {
+    return false;
+  }
 
   if (visible_edge_set_ == kAllBorderEdges) {
     if (FirstEdge().BorderStyle() == EBorderStyle::kSolid) {

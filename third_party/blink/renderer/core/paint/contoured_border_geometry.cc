@@ -55,10 +55,17 @@ float EffectiveCurvature(Superellipse superellipse, const gfx::SizeF& radius) {
 }
 
 gfx::QuadF ComputeHullQuad(const ContouredRect::Corner& corner) {
+  if (corner.IsNotch()) {
+    return gfx::QuadF(corner.Start(), corner.Center(), corner.Center(),
+                      corner.End());
+  }
+  if (corner.IsStraight()) {
+    return gfx::QuadF(corner.Start(), corner.Outer(), corner.Outer(),
+                      corner.End());
+  }
   const gfx::PointF half_corner = corner.HalfCorner();
-  const gfx::PointF perpendicular_line =
-      half_corner + gfx::LineF(corner.Outer(), half_corner).Normal();
-  const gfx::LineF tangent_line(half_corner, perpendicular_line);
+  const gfx::LineF tangent_line(half_corner,
+                                half_corner + (corner.End() - corner.Start()));
   const gfx::PointF intersection_point_1 =
       tangent_line.IntersectionWith({corner.Start(), corner.Center()})
           .value_or(corner.Center());
@@ -91,7 +98,7 @@ float SolveOptimalHullScale(const gfx::QuadF& hull_a,
                             const gfx::PointF& origin_b,
                             float min_scale,
                             float max_scale) {
-  static const float kEpsilon = 0.05;
+  static constexpr float kEpsilon = 1e-5;
   const float check_scale = (min_scale + max_scale) / 2;
   if (max_scale - min_scale <= kEpsilon) {
     return min_scale;

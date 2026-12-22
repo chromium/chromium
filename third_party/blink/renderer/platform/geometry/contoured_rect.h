@@ -45,7 +45,7 @@ class PLATFORM_EXPORT ContouredRect {
     static constexpr float kRound = 2;
     static constexpr float kBevel = 1;
     static constexpr float kScoop = 0.5;
-    static constexpr float kStraight = 1000;
+    static constexpr float kStraight = 1024;
     static constexpr float kNotch = 1 / kStraight;
 
     constexpr CornerCurvature() = default;
@@ -105,7 +105,7 @@ class PLATFORM_EXPORT ContouredRect {
   class PLATFORM_EXPORT Corner {
    public:
     constexpr Corner(const gfx::RectF& rect, size_t rotation, float curvature)
-        : curvature_(curvature) {
+        : curvature_(ClampCurvature(curvature)) {
       vertices_ = {rect.origin(), rect.top_right(), rect.bottom_right(),
                    rect.bottom_left()};
       std::rotate(vertices_.begin(), vertices_.begin() + rotation,
@@ -147,7 +147,10 @@ class PLATFORM_EXPORT ContouredRect {
 
     // Invert the curvature
     constexpr Corner Inverse() const {
-      return Corner({Start(), Center(), End(), Outer()}, 1 / Curvature());
+      return Corner({Start(), Center(), End(), Outer()},
+                    IsNotch()      ? CornerCurvature::kStraight
+                    : IsStraight() ? CornerCurvature::kNotch
+                                   : 1 / Curvature());
     }
 
     // Change the direction (clockwise/counter-counterclockwise)
@@ -172,6 +175,9 @@ class PLATFORM_EXPORT ContouredRect {
     }
 
     constexpr gfx::PointF HalfCorner() const {
+      if (IsConcave()) {
+        return Inverse().HalfCorner();
+      }
       const float normalized_half_corner = HalfCornerForCurvature(curvature_);
       return MapPoint(
           gfx::Vector2dF(normalized_half_corner, normalized_half_corner));
