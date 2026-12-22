@@ -38,11 +38,11 @@ class IdentityMutator;
 class JniIdentityMutator {
  public:
   // JniIdentityMutator is non-copyable, non-movable
-  JniIdentityMutator(IdentityMutator&& other) = delete;
-  JniIdentityMutator const& operator=(IdentityMutator&& other) = delete;
+  JniIdentityMutator(JniIdentityMutator&& other) = delete;
+  JniIdentityMutator& operator=(JniIdentityMutator&& other) = delete;
 
-  JniIdentityMutator(const IdentityMutator& other) = delete;
-  JniIdentityMutator const& operator=(const IdentityMutator& other) = delete;
+  JniIdentityMutator(const JniIdentityMutator& other) = delete;
+  JniIdentityMutator& operator=(const JniIdentityMutator& other) = delete;
 
   // Called by java to mark the account with |account_id| as the primary
   // account, and returns PrimaryAccountMutator::PrimaryAccountError. To
