@@ -109,6 +109,34 @@ constexpr int kMouseJitterThresholdPt = 2;
 // input stops.
 constexpr base::TimeDelta kAutoHideTimeout = base::Seconds(10);
 
+// Bounded delay from the first remote pointer pass-through before restoring
+// visibility and click targeting on an ordered-in Disconnect button when
+// auto-hide is disabled or VoiceOver is running (not extended by subsequent
+// remote pass-throughs).
+constexpr base::TimeDelta kClickTargetingRestoreDelay = base::Milliseconds(500);
+
+// Marker stored in `kCGEventSourceUserData` of re-posted remote pointer events
+// so a copy that is routed back to the Disconnect button is dropped instead of
+// being re-posted again.
+constexpr int64_t kRepostedRemotePointerEventMarker = 0x4352445041535354;
+
+remoting::PrivacyOverlayMac::RemotePointerEventReposter&
+GetRemotePointerEventReposterStorage() {
+  static base::NoDestructor<
+      remoting::PrivacyOverlayMac::RemotePointerEventReposter>
+      reposter;
+  return *reposter;
+}
+
+void RepostRemotePointerEvent(base::apple::ScopedCFTypeRef<CGEventRef> event) {
+  if (const auto& reposter = GetRemotePointerEventReposterStorage()) {
+    CHECK_IS_TEST();
+    reposter.Run(event.get());
+    return;
+  }
+  CGEventPost(kCGSessionEventTap, event.get());
+}
+
 remoting::PrivacyOverlayMac::ScreenFramesProvider&
 GetScreenFramesProviderStorage() {
   static base::NoDestructor<remoting::PrivacyOverlayMac::ScreenFramesProvider>
@@ -445,6 +473,10 @@ bool IsRemoteInjectedEvent(NSEvent* event) {
   int64_t source_pid =
       CGEventGetIntegerValueField(cg_event, kCGEventSourceUnixProcessID);
   return source_pid == static_cast<int64_t>(getpid());
+}
+
+bool IsKeyEventType(NSEventType type) {
+  return type == NSEventTypeKeyDown || type == NSEventTypeKeyUp;
 }
 
 // Converts a point in Quartz global display coordinates (`(0, 0)` at top-left
@@ -1025,6 +1057,8 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 
 @implementation PrivacyOverlayButtonWindow {
   base::RepeatingClosure _onDisconnect;
+  base::RepeatingCallback<void(base::apple::ScopedCFTypeRef<CGEventRef>)>
+      _onRemotePointerPassThrough;
   CGFloat _appliedTextScale;
   NSSize _naturalButtonSize;
   NSString* __strong _measuredButtonTitle;
@@ -1034,10 +1068,13 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 @synthesize buttonView = _buttonView;
 
 - (instancetype)initWithTitle:(NSString*)buttonTitle
-                  windowTitle:(NSString*)windowTitle
-                        isRTL:(BOOL)isRTL
-                    textScale:(CGFloat)textScale
-                 onDisconnect:(base::RepeatingClosure)onDisconnect {
+                   windowTitle:(NSString*)windowTitle
+                         isRTL:(BOOL)isRTL
+                     textScale:(CGFloat)textScale
+                  onDisconnect:(base::RepeatingClosure)onDisconnect
+    onRemotePointerPassThrough:(base::RepeatingCallback<void(
+                                    base::apple::ScopedCFTypeRef<CGEventRef>)>)
+                                   onRemotePointerPassThrough {
   NSRect initialFrame = NSMakeRect(0, 0, kMinButtonWidth + kButtonMargin * 2.0,
                                    kMinButtonHeight + kButtonMargin * 2.0);
   self = [super initWithContentRect:initialFrame
@@ -1047,6 +1084,7 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
                               defer:NO];
   if (self) {
     _onDisconnect = std::move(onDisconnect);
+    _onRemotePointerPassThrough = std::move(onRemotePointerPassThrough);
     _appliedTextScale = 0.0;
     _naturalButtonSize = NSZeroSize;
     self.releasedWhenClosed = NO;
@@ -1097,9 +1135,9 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
       return nil;
     }
     // Capture exclusion on `button_window_` is best-effort (`sharingType =
-    // NSWindowSharingNone` is still set, and remote clicks are dropped in
-    // `-sendEvent:`): unlike `backdrop_windows_`, failing to apply the CGS
-    // capture-exclude shape on the Disconnect button does not expose local
+    // NSWindowSharingNone` is still set, and remote clicks never activate the
+    // button (`-sendEvent:`): unlike `backdrop_windows_`, failing to apply the
+    // CGS capture-exclude shape on the Disconnect button does not expose local
     // screen contents or block the remote desktop, so keep the session active.
     if (!ApplyCaptureExclusion(self)) {
       LOG(WARNING)
@@ -1159,8 +1197,8 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
   // tighten to `targetFrame.size` afterward (or refresh unconditionally when
   // `forceCaptureExclusionRefresh` is YES). Capture exclusion on
   // `button_window_` is best-effort (`sharingType = NSWindowSharingNone` is
-  // still set, and remote clicks are dropped in `-sendEvent:`), so log a
-  // warning on failure and still apply `targetFrame`.
+  // still set, and remote clicks never activate the button in `-sendEvent:`),
+  // so log a warning on failure and still apply `targetFrame`.
   if (applyCaptureExclusion && sizeChanged) {
     NSSize unionSize =
         NSMakeSize(std::max(NSWidth(oldFrame), NSWidth(targetFrame)),
@@ -1214,13 +1252,52 @@ BackdropRenderLayout ComputeBackdropRenderLayout(NSRect bounds,
 }
 
 - (void)sendEvent:(NSEvent*)event {
-  // Defense-in-depth: ignore mouse/key events synthesized by the CRD host
-  // process (`InputInjectorMac`) if local and remote inputs race while the
-  // Disconnect button window is visible.
+  // Never let mouse/key events synthesized by the CRD host process
+  // (`InputInjectorMac`) activate the Disconnect button. Remote pointer events
+  // are passed through to the window beneath instead of being lost.
   if (IsRemoteInjectedEvent(event)) {
+    if (!IsKeyEventType(event.type)) {
+      [self passThroughRemotePointerEvent:event];
+    }
     return;
   }
   [super sendEvent:event];
+}
+
+- (void)passThroughRemotePointerEvent:(NSEvent*)event {
+  CGEventRef cg_event = event.CGEvent;
+  // The shared cursor has already moved; only button, drag and scroll events
+  // need to be passed through. Ignoring moves here prevents remote cursor
+  // movement from hiding the button or starving click-targeting restoration.
+  if (!cg_event || event.type == NSEventTypeMouseMoved) {
+    return;
+  }
+  if (CGEventGetIntegerValueField(cg_event, kCGEventSourceUserData) ==
+      kRepostedRemotePointerEventMarker) {
+    // A re-posted copy was routed here again; drop it rather than loop, and
+    // leave click targeting unchanged.
+    return;
+  }
+  if (!_onRemotePointerPassThrough) {
+    return;
+  }
+
+  base::apple::ScopedCFTypeRef<CGEventRef> copy(CGEventCreateCopy(cg_event));
+  if (copy) {
+    CGEventSetIntegerValueField(copy.get(), kCGEventSourceUserData,
+                                kRepostedRemotePointerEventMarker);
+    // Clear routing fields stamped for this window so WindowServer hit-tests
+    // the copy again.
+    CGEventSetIntegerValueField(copy.get(), kCGEventTargetUnixProcessID, 0);
+    CGEventSetIntegerValueField(copy.get(), kCGEventTargetProcessSerialNumber,
+                                0);
+    CGEventSetIntegerValueField(copy.get(),
+                                kCGMouseEventWindowUnderMousePointer, 0);
+    CGEventSetIntegerValueField(
+        copy.get(), kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent,
+        0);
+  }
+  _onRemotePointerPassThrough.Run(std::move(copy));
 }
 
 - (void)onDisconnectClicked:(id)sender {
@@ -1353,6 +1430,14 @@ PrivacyOverlayMac::SetVoiceOverObservationTargetForTesting(NSObject* target) {
 }
 
 // static
+base::AutoReset<PrivacyOverlayMac::RemotePointerEventReposter>
+PrivacyOverlayMac::SetRemotePointerEventReposterForTesting(
+    RemotePointerEventReposter reposter) {
+  return base::AutoReset<RemotePointerEventReposter>(
+      &GetRemotePointerEventReposterStorage(), std::move(reposter));
+}
+
+// static
 base::ScopedClosureRunner
 PrivacyOverlayMac::SetUniversalAccessDefaultsForTesting(
     NSUserDefaults* defaults,
@@ -1436,13 +1521,17 @@ bool PrivacyOverlayMac::BeginOverlay() {
   }
 
   button_window_ = [[PrivacyOverlayButtonWindow alloc]
-      initWithTitle:button_text_
-        windowTitle:product_name_text_
-              isRTL:is_rtl_
-          textScale:cached_text_scale_
-       onDisconnect:base::BindRepeating(
-                        &PrivacyOverlayMac::OnDisconnectButtonClicked,
-                        weak_factory_.GetWeakPtr())];
+                   initWithTitle:button_text_
+                     windowTitle:product_name_text_
+                           isRTL:is_rtl_
+                       textScale:cached_text_scale_
+                    onDisconnect:
+                        base::BindRepeating(
+                            &PrivacyOverlayMac::OnDisconnectButtonClicked,
+                            weak_factory_.GetWeakPtr())
+      onRemotePointerPassThrough:
+          base::BindRepeating(&PrivacyOverlayMac::OnRemotePointerPassThrough,
+                              weak_factory_.GetWeakPtr())];
   if (!button_window_) {
     return false;
   }
@@ -1481,6 +1570,7 @@ void PrivacyOverlayMac::EndOverlay() {
   is_ending_ = true;
 
   auto_hide_timer_.Stop();
+  click_targeting_restore_timer_.Stop();
   local_input_monitor_.reset();
   active_button_screen_frame_.reset();
   cached_text_scale_ = kMinTextScaleFactor;
@@ -1681,6 +1771,11 @@ bool PrivacyOverlayMac::ActivateDisconnectButtonWithFrames(
                        weak_factory_.GetWeakPtr()));
   }
 
+  // Local input (or a permanent reveal) reclaims a button that a remote
+  // pointer event made click-through, including when it is already ordered in
+  // on the target display.
+  RestoreButtonClickTargeting();
+
   if (screen_frames.empty()) {
     return false;
   }
@@ -1710,6 +1805,7 @@ void PrivacyOverlayMac::DeactivateDisconnectButton() {
   }
 
   is_button_hidden_ = true;
+  click_targeting_restore_timer_.Stop();
   button_window_.ignoresMouseEvents = YES;
   button_window_.alphaValue = 0.0;
   [button_window_ orderOut:nil];
@@ -1882,6 +1978,63 @@ void PrivacyOverlayMac::OnDisconnectButtonClicked() {
   DisconnectSessionAndAwaitTeardown(
       kDisconnectClickedReason, base::BindOnce(&PrivacyOverlayMac::EndOverlay,
                                                weak_factory_.GetWeakPtr()));
+}
+
+void PrivacyOverlayMac::OnRemotePointerPassThrough(
+    base::apple::ScopedCFTypeRef<CGEventRef> event_copy) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  if (is_ending_ || is_awaiting_session_teardown() || !button_window_) {
+    return;
+  }
+
+  // Make the button click-through before re-posting so WindowServer routes the
+  // re-posted copy and following remote events to the window beneath.
+  button_window_.ignoresMouseEvents = YES;
+
+  if (auto_hide_enabled_ && !voice_over_running_) {
+    // Hide the button while click-through so a visible Stop Sharing button can
+    // never let a local click fall through to the window beneath. The next
+    // local pointer or key input reveals it again.
+    auto_hide_timer_.Stop();
+    DeactivateDisconnectButton();
+  } else {
+    // When auto-hide is disabled (input monitor failed) or VoiceOver is
+    // running, keep the window ordered in (for the accessibility tree) but hide
+    // it visually while click-through, and restore both visibility and click
+    // targeting after a bounded delay. Do not restart an already-running timer
+    // so a continuous burst cannot extend a single restore window indefinitely
+    // (a new event arriving after restoration can arm a new 500 ms window,
+    // mitigated by `RemoteInputFilter` blocking remote input after local
+    // activity).
+    button_window_.alphaValue = 0.0;
+    if (!click_targeting_restore_timer_.IsRunning()) {
+      click_targeting_restore_timer_.Start(
+          FROM_HERE, kClickTargetingRestoreDelay,
+          base::BindOnce(&PrivacyOverlayMac::RestoreButtonClickTargeting,
+                         weak_factory_.GetWeakPtr()));
+    }
+  }
+
+  // Re-post the currently dispatched event synchronously after
+  // `ignoresMouseEvents = YES` (and `orderOut:` in auto-hide mode). Posting
+  // before `-sendEvent:` returns keeps this event ahead of any subsequent
+  // `InputInjectorMac` mouse/drag/up tasks queued on `ui_thread_task_runner_`
+  // (originals already queued in AppKit's native event queue before
+  // `ignoresMouseEvents = YES` are dispatched on later turns and can still
+  // interleave with newly posted remote events), and guarantees no deferred
+  // repost task can outlive `EndOverlay()` or session teardown.
+  if (event_copy) {
+    RepostRemotePointerEvent(std::move(event_copy));
+  }
+}
+
+void PrivacyOverlayMac::RestoreButtonClickTargeting() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  click_targeting_restore_timer_.Stop();
+  if (button_window_ && !is_button_hidden_ && !is_awaiting_session_teardown()) {
+    button_window_.ignoresMouseEvents = NO;
+    button_window_.alphaValue = 1.0;
+  }
 }
 
 // static

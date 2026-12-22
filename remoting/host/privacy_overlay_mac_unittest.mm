@@ -30,6 +30,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/sys_string_conversions.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/icu_test_util.h"
 #include "base/test/mock_chrome_application_mac.h"
@@ -288,6 +289,16 @@ class PrivacyOverlayMacTest : public testing::Test {
   // Declared before `task_environment_` so it outlives any pending `DeleteSoon`
   // task if an assertion aborts a test before `RunUntilIdle()`.
   bool synchronous_error_monitor_destroyed_ = false;
+  // Records remote pointer events re-posted by the Disconnect button window
+  // instead of posting them to the test machine's WindowServer.
+  std::vector<base::apple::ScopedCFTypeRef<CGEventRef>> reposted_events_;
+  base::AutoReset<PrivacyOverlayMac::RemotePointerEventReposter>
+      reposter_override_ =
+          PrivacyOverlayMac::SetRemotePointerEventReposterForTesting(
+              base::BindLambdaForTesting([this](CGEventRef event) {
+                reposted_events_.emplace_back(event,
+                                              base::scoped_policy::RETAIN);
+              }));
   base::test::SingleThreadTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
   base::ScopedClosureRunner universal_access_override_ =
@@ -1152,9 +1163,10 @@ TEST_F(PrivacyOverlayMacTest,
 
   EXPECT_NE(overlay_->button_window_for_testing(), nil);
   EXPECT_GT(overlay_->backdrop_windows_for_testing().count, 0u);
+  EXPECT_EQ(reposted_events_.size(), 1u);
 
   // Local assistive technology (`AXPress` -> `accessibilityPerformPress`) must
-  // still disconnect cleanly after a remote-injected event was dropped.
+  // still disconnect cleanly after a remote-injected event was passed through.
   EXPECT_CALL(client_session_control_,
               DisconnectSession(protocol::ErrorCode::OK, _, _))
       .Times(1);
@@ -1726,6 +1738,423 @@ TEST_F(PrivacyOverlayMacTest,
   task_environment_.FastForwardBy(base::Seconds(60));
   EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
   EXPECT_TRUE(button_window.isVisible);
+}
+
+// `CGEventCreateMouseEvent` and `CGEventCreateScrollWheelEvent` stamp
+// `kCGEventSourceUnixProcessID` with `getpid()`, matching events synthesized by
+// `InputInjectorMac`.
+NSEvent* CreateRemoteInjectedPointerEvent(CGEventType type) {
+  base::apple::ScopedCFTypeRef<CGEventRef> cg_event;
+  if (type == kCGEventScrollWheel) {
+    cg_event.reset(CGEventCreateScrollWheelEvent(
+        nullptr, kCGScrollEventUnitPixel, /*wheelCount=*/1, 5));
+  } else {
+    cg_event.reset(CGEventCreateMouseEvent(nullptr, type, CGPointMake(10, 10),
+                                           kCGMouseButtonLeft));
+  }
+  EXPECT_TRUE(cg_event);
+  EXPECT_EQ(
+      CGEventGetIntegerValueField(cg_event.get(), kCGEventSourceUnixProcessID),
+      static_cast<int64_t>(getpid()));
+  return [NSEvent eventWithCGEvent:cg_event.get()];
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       RemoteMovesAndKeysDoNotAffectVisibleDisconnectButton) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+
+  StartOverlay();
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(button_window.isVisible);
+  ASSERT_FALSE(button_window.ignoresMouseEvents);
+  ASSERT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+
+  // Remote moves and key events must not re-post, hide the button, make it
+  // click-through, or arm the restore timer.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventMouseMoved)];
+  base::apple::ScopedCFTypeRef<CGEventRef> cg_key(
+      CGEventCreateKeyboardEvent(nullptr, /*virtualKey=*/0, /*keyDown=*/true));
+  ASSERT_TRUE(cg_key);
+  [button_window sendEvent:[NSEvent eventWithCGEvent:cg_key.get()]];
+
+  EXPECT_TRUE(reposted_events_.empty());
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       RemotePointerEventsHideAndPassThroughAutoHidingDisconnectButton) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+
+  StartOverlay();
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(button_window.isVisible);
+  ASSERT_FALSE(button_window.ignoresMouseEvents);
+
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _)).Times(0);
+
+  // 1. A remote mouse-down hides the auto-hiding button while click-through so
+  // a visible button can never pass a local click through, and synchronously
+  // re-posts the event with cleared routing fields ahead of any queued
+  // `InputInjectorMac` UI tasks.
+  base::apple::ScopedCFTypeRef<CGEventRef> cg_down(CGEventCreateMouseEvent(
+      nullptr, kCGEventLeftMouseDown, CGPointMake(10, 10), kCGMouseButtonLeft));
+  ASSERT_TRUE(cg_down);
+  CGEventSetIntegerValueField(cg_down.get(), kCGEventTargetUnixProcessID, 123);
+  CGEventSetIntegerValueField(cg_down.get(), kCGEventTargetProcessSerialNumber,
+                              456);
+  CGEventSetIntegerValueField(cg_down.get(),
+                              kCGMouseEventWindowUnderMousePointer, 789);
+  CGEventSetIntegerValueField(
+      cg_down.get(), kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent,
+      789);
+  NSEvent* ns_down = [NSEvent eventWithCGEvent:cg_down.get()];
+  ASSERT_NE(ns_down, nil);
+  ASSERT_NE(ns_down.CGEvent, nullptr);
+  ASSERT_NE(
+      CGEventGetIntegerValueField(ns_down.CGEvent, kCGEventTargetUnixProcessID),
+      0);
+  ASSERT_NE(CGEventGetIntegerValueField(ns_down.CGEvent,
+                                        kCGEventTargetProcessSerialNumber),
+            0);
+  ASSERT_NE(CGEventGetIntegerValueField(ns_down.CGEvent,
+                                        kCGMouseEventWindowUnderMousePointer),
+            0);
+  ASSERT_NE(CGEventGetIntegerValueField(
+                ns_down.CGEvent,
+                kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent),
+            0);
+
+  std::vector<CGEventType> posted_order;
+  bool ignores_mouse_at_repost = false;
+  bool hidden_at_repost = false;
+  {
+    auto observe_repost =
+        PrivacyOverlayMac::SetRemotePointerEventReposterForTesting(
+            base::BindLambdaForTesting([&](CGEventRef event) {
+              ignores_mouse_at_repost = button_window.ignoresMouseEvents;
+              hidden_at_repost = overlay_->is_button_hidden_for_testing() &&
+                                 !button_window.isVisible;
+              posted_order.push_back(CGEventGetType(event));
+              reposted_events_.emplace_back(event, base::scoped_policy::RETAIN);
+            }));
+
+    // Simulate a follow-up `MouseUp` already queued by `InputInjectorMac` on
+    // the UI task runner before `-sendEvent:` handles `MouseDown`. Synchronous
+    // re-posting ensures `MouseDown` is posted before the queued `MouseUp`.
+    base::RunLoop queued_up_loop;
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          posted_order.push_back(kCGEventLeftMouseUp);
+          queued_up_loop.Quit();
+        }));
+
+    [button_window sendEvent:ns_down];
+    ASSERT_EQ(reposted_events_.size(), 1u);
+    EXPECT_TRUE(ignores_mouse_at_repost);
+    EXPECT_TRUE(hidden_at_repost);
+    queued_up_loop.Run();
+  }
+  ASSERT_EQ(posted_order.size(), 2u);
+  EXPECT_EQ(posted_order[0], kCGEventLeftMouseDown);
+  EXPECT_EQ(posted_order[1], kCGEventLeftMouseUp);
+
+  EXPECT_TRUE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 0.0);
+  EXPECT_FALSE(button_window.isVisible);
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+  CGEventRef reposted_down = reposted_events_[0].get();
+  EXPECT_EQ(CGEventGetType(reposted_down), kCGEventLeftMouseDown);
+  EXPECT_EQ(
+      CGEventGetIntegerValueField(reposted_down, kCGEventSourceUnixProcessID),
+      static_cast<int64_t>(getpid()));
+  EXPECT_NE(CGEventGetIntegerValueField(reposted_down, kCGEventSourceUserData),
+            0);
+  EXPECT_EQ(
+      CGEventGetIntegerValueField(reposted_down, kCGEventTargetUnixProcessID),
+      0);
+  EXPECT_EQ(CGEventGetIntegerValueField(reposted_down,
+                                        kCGEventTargetProcessSerialNumber),
+            0);
+  EXPECT_EQ(CGEventGetIntegerValueField(reposted_down,
+                                        kCGMouseEventWindowUnderMousePointer),
+            0);
+  EXPECT_EQ(CGEventGetIntegerValueField(
+                reposted_down,
+                kCGMouseEventWindowUnderMousePointerThatCanHandleThisEvent),
+            0);
+
+  // 2. Following drag, mouse-up, and scroll events are re-posted in FIFO order.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDragged)];
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseUp)];
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventScrollWheel)];
+  ASSERT_EQ(reposted_events_.size(), 4u);
+  EXPECT_EQ(CGEventGetType(reposted_events_[1].get()),
+            kCGEventLeftMouseDragged);
+  EXPECT_EQ(CGEventGetType(reposted_events_[2].get()), kCGEventLeftMouseUp);
+  EXPECT_EQ(CGEventGetType(reposted_events_[3].get()), kCGEventScrollWheel);
+
+  // 3. While auto-hide is enabled, the restore timer is not armed; the button
+  // stays hidden past the restore delay until local input arrives.
+  task_environment_.FastForwardBy(base::Milliseconds(600));
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(button_window.ignoresMouseEvents);
+
+  // 4. Even a stationary local click (no cursor movement) reveals the button
+  // with click targeting restored.
+  SimulatePointerMove(webrtc::DesktopVector(400, 400),
+                      ui::EventType::kMousePressed);
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_TRUE(button_window.isVisible);
+
+  // 5. A re-posted copy routed back to the button is dropped: it is not
+  // re-posted and does not hide or make the button click-through again.
+  [button_window sendEvent:[NSEvent eventWithCGEvent:reposted_down]];
+  EXPECT_EQ(reposted_events_.size(), 4u);
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_TRUE(button_window.isVisible);
+
+  // 6. Auto-hide still applies; a later reveal is clickable.
+  task_environment_.FastForwardBy(base::Seconds(11));
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  SimulateKeyPress(0x070029);
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+}
+
+TEST_F(
+    PrivacyOverlayMacTest,
+    RemotePassThroughRestoresVisibilityAndClickTargetingWithoutInputMonitor) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  // Local input monitoring failed: the button is kept ordered in and no local
+  // input will be reported.
+  SimulateError();
+  ASSERT_TRUE(button_window.isVisible);
+  ASSERT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  ASSERT_FALSE(button_window.ignoresMouseEvents);
+
+  // Remote mouse moves must not hide the button or arm the restore timer.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventMouseMoved)];
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+
+  // Remote click hides visually while click-through and arms a bounded restore.
+  // Verify `ignoresMouseEvents` and `alphaValue` are already updated when the
+  // event is re-posted.
+  bool click_through_at_repost = false;
+  {
+    auto observe_repost =
+        PrivacyOverlayMac::SetRemotePointerEventReposterForTesting(
+            base::BindLambdaForTesting([&](CGEventRef event) {
+              click_through_at_repost = button_window.ignoresMouseEvents &&
+                                        button_window.alphaValue == 0.0;
+              reposted_events_.emplace_back(event, base::scoped_policy::RETAIN);
+            }));
+    [button_window
+        sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  }
+  EXPECT_TRUE(click_through_at_repost);
+  EXPECT_TRUE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 0.0);
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_TRUE(overlay_->is_click_targeting_restore_timer_running_for_testing());
+  task_environment_.FastForwardBy(base::Milliseconds(499));
+  EXPECT_TRUE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 0.0);
+
+  // Further remote clicks must not restart the timer and starve restoration.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseUp)];
+  task_environment_.FastForwardBy(base::Milliseconds(1));
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+  EXPECT_EQ(reposted_events_.size(), 2u);
+}
+
+TEST_F(
+    PrivacyOverlayMacTest,
+    RemotePassThroughKeepsButtonOrderedInForVoiceOverAndRestoresOnLocalInput) {
+  std::vector<NSRect> screen_frames{NSMakeRect(0.0, 0.0, 1440.0, 900.0)};
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting([&screen_frames]() { return screen_frames; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+  auto reset_voice_over =
+      PrivacyOverlayMac::SetVoiceOverStatusProviderForTesting(
+          base::BindRepeating([]() { return true; }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  ASSERT_TRUE(button_window.isVisible);
+  ASSERT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  ASSERT_FALSE(button_window.ignoresMouseEvents);
+
+  // While VoiceOver is running, remote pass-through hides visually while
+  // keeping the window ordered in for the accessibility tree.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  EXPECT_TRUE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 0.0);
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_FALSE(overlay_->is_button_hidden_for_testing());
+  EXPECT_TRUE(overlay_->is_click_targeting_restore_timer_running_for_testing());
+
+  // Local input restores visibility and click targeting immediately.
+  SimulateKeyPress(0x070029);
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_TRUE(button_window.isVisible);
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+
+  // Local input restores click targeting even when screen frames are briefly
+  // empty during a display transition.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  ASSERT_TRUE(button_window.ignoresMouseEvents);
+  ASSERT_DOUBLE_EQ(button_window.alphaValue, 0.0);
+  ASSERT_TRUE(overlay_->is_click_targeting_restore_timer_running_for_testing());
+  screen_frames.clear();
+  SimulateKeyPress(0x070029);
+  EXPECT_FALSE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 1.0);
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       RemotePassThroughDoesNotRestoreClickTargetingAfterDisconnectRequest) {
+  const NSRect kPrimaryFrame = NSMakeRect(0.0, 0.0, 1440.0, 900.0);
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting(
+          [kPrimaryFrame]() { return std::vector<NSRect>{kPrimaryFrame}; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+
+  StartOverlay();
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+  SimulateError();
+  ASSERT_TRUE(button_window.isVisible);
+
+  // Request the disconnect. Before the deferred disconnect callback runs, a
+  // remote pass-through arms `click_targeting_restore_timer_`; running
+  // `OnDisconnectButtonClicked()` must stop that timer so it cannot restore
+  // click targeting during session teardown.
+  base::RunLoop disconnect_run_loop;
+  EXPECT_CALL(client_session_control_, DisconnectSession(_, _, _))
+      .WillOnce([&disconnect_run_loop]() { disconnect_run_loop.Quit(); });
+  [button_window.disconnectButton performClick:nil];
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  ASSERT_TRUE(overlay_->is_click_targeting_restore_timer_running_for_testing());
+  ASSERT_EQ(reposted_events_.size(), 1u);
+  disconnect_run_loop.Run();
+  ASSERT_EQ(overlay_->button_window_for_testing(), button_window);
+  ASSERT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+
+  // A remote pointer event that reaches the window after disconnect must not
+  // re-post, arm the restore timer, or make the hidden button clickable again.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  EXPECT_EQ(reposted_events_.size(), 1u);
+  EXPECT_FALSE(
+      overlay_->is_click_targeting_restore_timer_running_for_testing());
+  task_environment_.FastForwardBy(base::Seconds(1));
+  EXPECT_TRUE(button_window.ignoresMouseEvents);
+  EXPECT_DOUBLE_EQ(button_window.alphaValue, 0.0);
+  EXPECT_TRUE(overlay_->is_button_hidden_for_testing());
+  EXPECT_EQ(reposted_events_.size(), 1u);
+
+  // Destroying the overlay also prevents a late remote pointer event sent to a
+  // retained button window from being re-posted.
+  DestroyOverlay();
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  EXPECT_EQ(reposted_events_.size(), 1u);
+}
+
+TEST_F(PrivacyOverlayMacTest,
+       RemotePassThroughDoesNotRepostAfterEndOverlayWhileAlive) {
+  std::vector<NSRect> screens{NSMakeRect(0.0, 0.0, 1440.0, 900.0)};
+  auto reset_screens = PrivacyOverlayMac::SetScreenFramesProviderForTesting(
+      base::BindLambdaForTesting([&screens]() { return screens; }));
+  auto reset_mouse = PrivacyOverlayMac::SetMouseLocationProviderForTesting(
+      base::BindLambdaForTesting([]() { return NSMakePoint(400.0, 500.0); }));
+
+  StartOverlay();
+  overlay_->ActivateDisconnectButtonForTesting(NSMakePoint(720.0, 450.0));
+  PrivacyOverlayButtonWindow* button_window =
+      overlay_->button_window_for_testing();
+  ASSERT_NE(button_window, nil);
+
+  // Trigger `EndOverlay()` without setting `is_awaiting_session_teardown_` or
+  // destroying `overlay_` (simulating backdrop update failure on empty
+  // screens).
+  EXPECT_CALL(
+      client_session_control_,
+      DisconnectSession(protocol::ErrorCode::HOST_CONFIGURATION_ERROR, _, _))
+      .Times(1);
+  screens.clear();
+  overlay_->OnScreenParametersChanged();
+  ASSERT_EQ(overlay_->button_window_for_testing(), nil);
+
+  // A late remote pointer event sent to the retained button window must be
+  // dropped by the `is_ending_ || !button_window_` guard without re-posting.
+  [button_window
+      sendEvent:CreateRemoteInjectedPointerEvent(kCGEventLeftMouseDown)];
+  EXPECT_TRUE(reposted_events_.empty());
 }
 
 TEST_F(PrivacyOverlayMacTest,

@@ -6,12 +6,14 @@
 #define REMOTING_HOST_PRIVACY_OVERLAY_MAC_H_
 
 #import <Cocoa/Cocoa.h>
+#include <CoreGraphics/CoreGraphics.h>
 
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <vector>
 
+#include "base/apple/scoped_cftyperef.h"
 #include "base/auto_reset.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -52,9 +54,15 @@ class LocalInputMonitor;
 //    pointer or keyboard input is detected via `local_input_monitor_`,
 //    `button_window_` becomes visible and clickable on the target `NSScreen`
 //    for `kAutoHideTimeout` (10s). Events synthesized by the CRD host process
-//    (`kCGEventSourceUnixProcessID == getpid()`) are also ignored. While
-//    VoiceOver is running, `button_window_` stays visible and auto-hide is
-//    paused so the button remains reachable in the accessibility tree.
+//    (`kCGEventSourceUnixProcessID == getpid()`) never activate the button: a
+//    remote button, drag, or scroll event that reaches the button makes it
+//    click-through and visually hidden (ordered out while auto-hiding, or
+//    `alphaValue = 0` while ordered in for VoiceOver / no-monitor) and re-posts
+//    a copy to the window beneath; the next local input (or a bounded 500ms
+//    timer when local monitoring failed or VoiceOver is running) restores
+//    visibility and click targeting. While VoiceOver is running,
+//    `button_window_` stays ordered in and auto-hide is paused so the button
+//    remains reachable in the accessibility tree.
 class PrivacyOverlayMac : public DisconnectWindowBase {
  public:
   // Returns active display frames in Cocoa global screen coordinates, with
@@ -68,6 +76,9 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   using AccessibilityAnnouncementObserver =
       base::RepeatingCallback<void(NSString*)>;
   using AccessibilityLayoutChangedObserver = base::RepeatingClosure;
+  // Posts a copy of a remote-injected pointer event so WindowServer routes it
+  // to the window beneath the click-through Disconnect button.
+  using RemotePointerEventReposter = base::RepeatingCallback<void(CGEventRef)>;
 
   explicit PrivacyOverlayMac(
       std::unique_ptr<LocalInputMonitor> local_input_monitor);
@@ -116,6 +127,9 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   static base::ScopedClosureRunner SetVoiceOverObservationTargetForTesting(
       NSObject* target);
 
+  static base::AutoReset<RemotePointerEventReposter>
+  SetRemotePointerEventReposterForTesting(RemotePointerEventReposter reposter);
+
   // Injects a hermetic `NSUserDefaults` suite (in place of
   // `com.apple.universalaccess`) and optional per-app `bundle_id` for testing
   // `FontSizeCategory` preference parsing.
@@ -138,6 +152,10 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   }
 
   bool is_button_hidden_for_testing() const { return is_button_hidden_; }
+
+  bool is_click_targeting_restore_timer_running_for_testing() const {
+    return click_targeting_restore_timer_.IsRunning();
+  }
 
   bool is_rtl_for_testing() const { return is_rtl_; }
 
@@ -210,6 +228,21 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   // destroys `this`.
   void OnDisconnectButtonClicked();
 
+  // Invoked by `button_window_` when a remote-injected button, drag, or scroll
+  // event reaches it. Drops the event without mutating window state or
+  // re-posting if the overlay is ending or awaiting session teardown; otherwise
+  // marks the button click-through, orders it out when auto-hiding without
+  // VoiceOver (or hides it visually with `alphaValue = 0` and arms
+  // `click_targeting_restore_timer_` when auto-hide is disabled or VoiceOver is
+  // running), and synchronously re-posts `event_copy` (when non-null).
+  void OnRemotePointerPassThrough(
+      base::apple::ScopedCFTypeRef<CGEventRef> event_copy);
+
+  // Restores click targeting (`ignoresMouseEvents = NO`) and visibility
+  // (`alphaValue = 1.0`) on an ordered-in `button_window_` after a remote
+  // pointer pass-through, and stops `click_targeting_restore_timer_`.
+  void RestoreButtonClickTargeting();
+
   // Monitors local hardware mouse and keyboard input to wake the Disconnect
   // button on demand.
   std::unique_ptr<LocalInputMonitor> local_input_monitor_;
@@ -245,6 +278,12 @@ class PrivacyOverlayMac : public DisconnectWindowBase {
   // Timer that returns the Disconnect button to its hidden click-through state
   // after `kAutoHideTimeout` of local input inactivity.
   base::OneShotTimer auto_hide_timer_;
+
+  // Restores visibility and click targeting on an ordered-in `button_window_`
+  // after a bounded delay from the first remote pointer pass-through (not
+  // extended by subsequent pass-throughs). Used when `auto_hide_enabled_` is
+  // false or `voice_over_running_` is true.
+  base::OneShotTimer click_targeting_restore_timer_;
 
   // Last observed local cursor position in Quartz global display coordinates.
   webrtc::DesktopVector mouse_position_;
@@ -328,10 +367,13 @@ struct BackdropContentLayout {
 @property(nonatomic, strong, readonly) PrivacyOverlayButtonView* buttonView;
 
 - (instancetype)initWithTitle:(NSString*)buttonTitle
-                  windowTitle:(NSString*)windowTitle
-                        isRTL:(BOOL)isRTL
-                    textScale:(CGFloat)textScale
-                 onDisconnect:(base::RepeatingClosure)onDisconnect;
+                   windowTitle:(NSString*)windowTitle
+                         isRTL:(BOOL)isRTL
+                     textScale:(CGFloat)textScale
+                  onDisconnect:(base::RepeatingClosure)onDisconnect
+    onRemotePointerPassThrough:(base::RepeatingCallback<void(
+                                    base::apple::ScopedCFTypeRef<CGEventRef>)>)
+                                   onRemotePointerPassThrough;
 
 // Updates `_disconnectButton`'s font when `textScale` changes and computes the
 // window size needed to fit the button, clamped horizontally to
