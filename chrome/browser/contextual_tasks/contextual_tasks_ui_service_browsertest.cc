@@ -25,6 +25,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
+#include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/feedback/public/feedback_source.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/themes/theme_service.h"
@@ -319,7 +320,8 @@ class TestContextualTasksUiService : public ContextualTasksUiService {
       AimEligibilityService* aim_eligibility_service)
       : ContextualTasksUiService(
             profile,
-            /*delegate=*/nullptr,
+            std::make_unique<
+                testing::NiceMock<MockContextualTasksUiServiceDelegate>>(),
             contextual_tasks_service,
             /*identity_manager=*/nullptr,
             aim_eligibility_service,

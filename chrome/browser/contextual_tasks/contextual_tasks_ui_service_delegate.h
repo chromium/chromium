@@ -5,11 +5,17 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_UI_SERVICE_DELEGATE_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_CONTEXTUAL_TASKS_UI_SERVICE_DELEGATE_H_
 
+#include "base/functional/callback_forward.h"
 #include "base/memory/raw_ptr.h"
 #include "base/uuid.h"
 #include "url/gurl.h"
 
 class BrowserWindowInterface;
+struct NavigateParams;
+
+namespace content {
+class WebContents;
+}  // namespace content
 
 namespace contextual_tasks {
 
@@ -36,6 +42,16 @@ class ContextualTasksUiServiceDelegate {
   // Called to invoke the platform's native voice recognition system.
   virtual void StartPlatformVoiceRecognition(
       BrowserWindowInterface* browser_window_interface) = 0;
+
+  using NavigateCompleteCallback =
+      base::OnceCallback<void(content::WebContents* navigated_contents)>;
+
+  // Executes `params` and invokes `callback` (synchronously or asynchronously)
+  // with the resulting `WebContents*` (or nullptr if navigation failed or the
+  // `WebContents` was destroyed). The caller keeps `params` alive until
+  // `callback` is invoked or destroyed.
+  virtual void Navigate(NavigateParams* params,
+                        NavigateCompleteCallback callback) = 0;
 };
 
 }  // namespace contextual_tasks

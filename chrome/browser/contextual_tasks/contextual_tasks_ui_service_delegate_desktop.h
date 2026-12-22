@@ -32,6 +32,8 @@ class ContextualTasksUiServiceDelegateDesktop
       BrowserWindowInterface* browser_window_interface) override;
   void StartPlatformVoiceRecognition(
       BrowserWindowInterface* browser_window_interface) override;
+  void Navigate(NavigateParams* params,
+                NavigateCompleteCallback callback) override;
 
  protected:
   Profile* profile() const { return profile_; }

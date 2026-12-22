@@ -4,9 +4,14 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service.h"
 
+#include <memory>
+#include <utility>
+
 #include "base/containers/flat_map.h"
+#include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/task/sequenced_task_runner.h"
@@ -35,6 +40,7 @@
 #include "chrome/browser/search_engines/template_url_service_factory.h"
 #include "chrome/browser/tab_list/mock_tab_list_interface.h"
 #include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
 #include "chrome/browser/ui/webui/webui_embedding_context.h"
 #include "chrome/common/webui_url_constants.h"
@@ -81,6 +87,7 @@
 #include "ui/base/page_transition_types.h"
 #include "ui/base/unowned_user_data/scoped_unowned_user_data.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 #if BUILDFLAG(IS_ANDROID)
 #include "base/android/device_info.h"
@@ -2222,7 +2229,9 @@ TEST_F(ContextualTasksUiServiceTest, CaptchaNavigation_ViewedInSidePanel) {
 TEST_F(ContextualTasksUiServiceTest, OnNavigationToAiPageIntercepted_SameTab) {
   base::UserActionTester user_action_tester;
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2305,7 +2314,9 @@ TEST_F(ContextualTasksUiServiceTest,
 TEST_F(ContextualTasksUiServiceTest,
        OnNavigationToAiPageIntercepted_TransfersSessionAndInputStateModel) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2367,7 +2378,9 @@ TEST_F(ContextualTasksUiServiceTest,
 TEST_F(ContextualTasksUiServiceTest,
        OnNavigationToAiPageIntercepted_AssociatesAllContextTabsWithTask) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2453,7 +2466,9 @@ TEST_F(ContextualTasksUiServiceTest,
 TEST_F(ContextualTasksUiServiceTest,
        OnNavigationToAiPageIntercepted_PreservesCsParam) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2490,7 +2505,9 @@ TEST_F(ContextualTasksUiServiceTest,
 TEST_F(ContextualTasksUiServiceTest,
        GetContextualTaskUrlForTask_WithEntryPoint) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2517,7 +2534,9 @@ TEST_F(ContextualTasksUiServiceTest,
 TEST_F(ContextualTasksUiServiceTest,
        GetContextualTaskUrlForTask_WithHostOverride) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2553,7 +2572,9 @@ TEST_F(ContextualTasksUiServiceTest,
 TEST_F(ContextualTasksUiServiceTest,
        GetContextualTaskUrlForTask_WithDefaultHost_NoForcedHost) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2588,7 +2609,9 @@ TEST_F(ContextualTasksUiServiceTest,
 TEST_F(ContextualTasksUiServiceTest,
        GetContextualTaskUrlForTask_WithUntrustedHost) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2811,7 +2834,9 @@ TEST_F(ContextualTasksUiServiceTest, LensQuery_Intercepted) {
 
 TEST_F(ContextualTasksUiServiceTest, GetInitialUrlForTask_HasSourceId) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -2858,7 +2883,9 @@ TEST_F(ContextualTasksUiServiceTest, GetInitialUrlForTask_HasSourceId) {
 
 TEST_F(ContextualTasksUiServiceTest, GetDefaultAiPageUrl_HasSourceIdAndCcb) {
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -5345,7 +5372,9 @@ TEST_F(ContextualTasksUiServiceTest, EnsureCookiesSynced) {
   MockCookieSynchronizer* mock_ptr = mock_synchronizer.get();
 
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(),
       /*identity_manager=*/nullptr, aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), /*identity_manager=*/nullptr,
@@ -5386,8 +5415,10 @@ TEST_F(ContextualTasksUiServiceTest, PrefetchOnEligibilityChange) {
   MockCookieSynchronizer* mock_ptr = mock_synchronizer.get();
 
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
-      identity_test_env_->identity_manager(), aim_eligibility_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(), identity_test_env_->identity_manager(),
+      aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), identity_test_env_->identity_manager(),
           aim_eligibility_service_.get()),
@@ -5427,8 +5458,10 @@ TEST_F(ContextualTasksUiServiceTest, PrefetchOnStartupIfAlreadyEligible) {
       .Times(1);
 
   ContextualTasksUiService service(
-      profile_.get(), /*delegate=*/nullptr, contextual_tasks_service_.get(),
-      identity_test_env_->identity_manager(), aim_eligibility_service_.get(),
+      profile_.get(),
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>(),
+      contextual_tasks_service_.get(), identity_test_env_->identity_manager(),
+      aim_eligibility_service_.get(),
       std::make_unique<ContextualTasksEligibilityManager>(
           profile_->GetPrefs(), identity_test_env_->identity_manager(),
           aim_eligibility_service_.get()),
@@ -6386,6 +6419,203 @@ TEST_F(ContextualTasksUiServiceTest,
                                    weak_browser_factory.GetWeakPtr());
 
   EXPECT_EQ(web_contents->GetVisibleURL(), target_url);
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       OpenUrlAsyncAssociatesTabWhenCallbackCompletes) {
+  auto popup_contents = content::WebContentsTester::CreateTestWebContents(
+      profile_.get(), content::SiteInstance::Create(profile_.get()));
+  sessions::SessionTabHelper::CreateForWebContents(
+      popup_contents.get(),
+      base::BindRepeating([](content::WebContents* contents) {
+        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
+      }));
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(panel_controller, GetCurrentTask()).WillByDefault(Return(task));
+
+  auto delegate =
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>();
+  ContextualTasksUiServiceDelegate::NavigateCompleteCallback captured_callback;
+  EXPECT_CALL(*delegate, Navigate(_, _))
+      .WillOnce([&](NavigateParams* params,
+                    ContextualTasksUiServiceDelegate::NavigateCompleteCallback
+                        callback) { captured_callback = std::move(callback); });
+
+  ContextualTasksUiService service(
+      profile_.get(), std::move(delegate), contextual_tasks_service_.get(),
+      identity_test_env_->identity_manager(), aim_eligibility_service_.get(),
+      std::make_unique<ContextualTasksEligibilityManager>(
+          profile_->GetPrefs(), identity_test_env_->identity_manager(),
+          aim_eligibility_service_.get()),
+      /*cookie_synchronizer=*/nullptr);
+
+  content::OpenURLParams url_params =
+      content::OpenURLParams::CreateBrowserInitiated(
+          GURL("https://target.example.com/"),
+          ui::mojom::WindowOpenDisposition::kNewPopup,
+          ui::PAGE_TRANSITION_LINK);
+  base::WeakPtrFactory<BrowserWindowInterface> weak_browser_factory(&browser);
+  EXPECT_CALL(*contextual_tasks_service_, AssociateTabWithTask(_, _)).Times(0);
+  service.OpenUrlForTesting(url_params, blink::mojom::WindowFeatures(),
+                            weak_browser_factory.GetWeakPtr());
+  ASSERT_TRUE(captured_callback);
+  testing::Mock::VerifyAndClearExpectations(contextual_tasks_service_.get());
+
+  EXPECT_CALL(*contextual_tasks_service_,
+              AssociateTabWithTask(
+                  task.GetTaskId(),
+                  sessions::SessionTabHelper::IdForTab(popup_contents.get())))
+      .Times(1);
+  std::move(captured_callback).Run(popup_contents.get());
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       OpenUrlAsyncSkipsAssociationWhenCallbackReturnsNull) {
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(panel_controller, GetCurrentTask()).WillByDefault(Return(task));
+
+  auto delegate =
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>();
+  ContextualTasksUiServiceDelegate::NavigateCompleteCallback captured_callback;
+  EXPECT_CALL(*delegate, Navigate(_, _))
+      .WillOnce([&](NavigateParams* params,
+                    ContextualTasksUiServiceDelegate::NavigateCompleteCallback
+                        callback) { captured_callback = std::move(callback); });
+
+  ContextualTasksUiService service(
+      profile_.get(), std::move(delegate), contextual_tasks_service_.get(),
+      identity_test_env_->identity_manager(), aim_eligibility_service_.get(),
+      std::make_unique<ContextualTasksEligibilityManager>(
+          profile_->GetPrefs(), identity_test_env_->identity_manager(),
+          aim_eligibility_service_.get()),
+      /*cookie_synchronizer=*/nullptr);
+
+  content::OpenURLParams url_params =
+      content::OpenURLParams::CreateBrowserInitiated(
+          GURL("https://target.example.com/"),
+          ui::mojom::WindowOpenDisposition::kNewPopup,
+          ui::PAGE_TRANSITION_LINK);
+  base::WeakPtrFactory<BrowserWindowInterface> weak_browser_factory(&browser);
+  service.OpenUrlForTesting(url_params, blink::mojom::WindowFeatures(),
+                            weak_browser_factory.GetWeakPtr());
+  ASSERT_TRUE(captured_callback);
+
+  EXPECT_CALL(*contextual_tasks_service_, AssociateTabWithTask(_, _)).Times(0);
+  std::move(captured_callback).Run(nullptr);
+}
+
+TEST_F(ContextualTasksUiServiceTest,
+       OpenUrlShutdownClearsProfileAndProxyWithoutDestroyingNavParams) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures(
+      {kContextualTasksWindowTracking, kAimTriggeredThreadLinks}, {});
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  auto delegate =
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>();
+  NavigateParams* captured_params = nullptr;
+  ContextualTasksUiServiceDelegate::NavigateCompleteCallback captured_callback;
+  EXPECT_CALL(*delegate, Navigate(_, _))
+      .WillOnce([&](NavigateParams* params,
+                    ContextualTasksUiServiceDelegate::NavigateCompleteCallback
+                        callback) {
+        captured_params = params;
+        captured_callback = std::move(callback);
+      });
+
+  ContextualTasksUiService service(
+      profile_.get(), std::move(delegate), contextual_tasks_service_.get(),
+      identity_test_env_->identity_manager(), aim_eligibility_service_.get(),
+      std::make_unique<ContextualTasksEligibilityManager>(
+          profile_->GetPrefs(), identity_test_env_->identity_manager(),
+          aim_eligibility_service_.get()),
+      /*cookie_synchronizer=*/nullptr);
+
+  content::OpenURLParams url_params =
+      content::OpenURLParams::CreateBrowserInitiated(
+          GURL("https://target.example.com/"),
+          ui::mojom::WindowOpenDisposition::kNewPopup,
+          ui::PAGE_TRANSITION_LINK);
+  url_params.initiator_origin =
+      url::Origin::Create(GURL("https://www.google.com/"));
+  base::WeakPtrFactory<BrowserWindowInterface> weak_browser_factory(&browser);
+  service.OpenUrlForTesting(url_params, blink::mojom::WindowFeatures(),
+                            weak_browser_factory.GetWeakPtr());
+  ASSERT_TRUE(captured_callback);
+  ASSERT_NE(captured_params, nullptr);
+  ASSERT_NE(captured_params->opener, nullptr);
+  ASSERT_NE(captured_params->initiating_profile, nullptr);
+
+  base::WeakPtr<content::WebContents> proxy_contents =
+      content::WebContents::FromRenderFrameHost(captured_params->opener)
+          ->GetWeakPtr();
+  ASSERT_TRUE(proxy_contents);
+
+  // Shutdown() clears opener, initiating_profile, browser, and source_contents
+  // and releases message_proxy_web_contents while keeping NavigateParams alive
+  // until the callback is run or dropped.
+  service.Shutdown();
+  EXPECT_EQ(captured_params->opener, nullptr);
+  EXPECT_EQ(captured_params->initiating_profile, nullptr);
+  EXPECT_EQ(captured_params->browser, nullptr);
+  EXPECT_EQ(captured_params->source_contents, nullptr);
+  EXPECT_FALSE(proxy_contents);
+  EXPECT_EQ(captured_params->disposition,
+            ui::mojom::WindowOpenDisposition::kNewPopup);
+
+  // Running the callback after Shutdown() is a safe no-op.
+  std::move(captured_callback).Run(nullptr);
+}
+
+TEST_F(ContextualTasksUiServiceTest, OpenUrlOffTheRecordSkipsTaskAssociation) {
+  Profile* otr_profile =
+      profile_->GetPrimaryOTRProfile(/*create_if_needed=*/true);
+  auto otr_contents = content::WebContentsTester::CreateTestWebContents(
+      otr_profile, content::SiteInstance::Create(otr_profile));
+  sessions::SessionTabHelper::CreateForWebContents(
+      otr_contents.get(),
+      base::BindRepeating([](content::WebContents* contents) {
+        return static_cast<sessions::SessionTabHelperDelegate*>(nullptr);
+      }));
+
+  NiceMock<MockBrowserWindowInterface> browser;
+  NiceMock<MockContextualTasksPanelController> panel_controller(&browser);
+  ContextualTask task(base::Uuid::GenerateRandomV4());
+  ON_CALL(panel_controller, GetCurrentTask()).WillByDefault(Return(task));
+
+  auto delegate =
+      std::make_unique<NiceMock<MockContextualTasksUiServiceDelegate>>();
+  ContextualTasksUiServiceDelegate::NavigateCompleteCallback captured_callback;
+  EXPECT_CALL(*delegate, Navigate(_, _))
+      .WillOnce([&](NavigateParams* params,
+                    ContextualTasksUiServiceDelegate::NavigateCompleteCallback
+                        callback) { captured_callback = std::move(callback); });
+
+  ContextualTasksUiService service(
+      profile_.get(), std::move(delegate), contextual_tasks_service_.get(),
+      identity_test_env_->identity_manager(), aim_eligibility_service_.get(),
+      std::make_unique<ContextualTasksEligibilityManager>(
+          profile_->GetPrefs(), identity_test_env_->identity_manager(),
+          aim_eligibility_service_.get()),
+      /*cookie_synchronizer=*/nullptr);
+
+  content::OpenURLParams url_params =
+      content::OpenURLParams::CreateBrowserInitiated(
+          GURL("https://target.example.com/"),
+          ui::mojom::WindowOpenDisposition::kOffTheRecord,
+          ui::PAGE_TRANSITION_LINK);
+  base::WeakPtrFactory<BrowserWindowInterface> weak_browser_factory(&browser);
+  service.OpenUrlForTesting(url_params, blink::mojom::WindowFeatures(),
+                            weak_browser_factory.GetWeakPtr());
+  ASSERT_TRUE(captured_callback);
+
+  EXPECT_CALL(*contextual_tasks_service_, AssociateTabWithTask(_, _)).Times(0);
+  std::move(captured_callback).Run(otr_contents.get());
 }
 
 TEST_F(ContextualTasksUiServiceTest, ResetZeroStateInOpenSidePanel) {

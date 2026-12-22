@@ -4,10 +4,15 @@
 
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_delegate_desktop.h"
 
+#include <utility>
+
+#include "base/functional/callback.h"
 #include "chrome/browser/feedback/public/feedback_source.h"
 #include "chrome/browser/feedback/show_feedback_page.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#include "chrome/browser/ui/navigator/browser_navigator.h"
+#include "chrome/browser/ui/navigator/browser_navigator_params.h"
 #include "chrome/browser/ui/webui/omnibox_popup/omnibox_dogfood_feedback.h"
 #include "chrome/grit/branded_strings.h"
 #include "ui/base/l10n/l10n_util.h"
@@ -64,5 +69,17 @@ void ContextualTasksUiServiceDelegateDesktop::ShowUndoSnackbar(
 
 void ContextualTasksUiServiceDelegateDesktop::StartPlatformVoiceRecognition(
     BrowserWindowInterface* browser_window_interface) {}
+
+void ContextualTasksUiServiceDelegateDesktop::Navigate(
+    NavigateParams* params,
+    NavigateCompleteCallback callback) {
+  // On desktop, the asynchronous `Navigate()` overload only wraps synchronous
+  // `Navigate()` in `PostTask()`. Run synchronously so
+  // `navigated_or_inserted_contents` cannot dangle across a task hop and
+  // remains valid when no `NavigationHandle` is created (e.g. tab switching).
+  ::Navigate(params);
+  content::WebContents* contents = params->navigated_or_inserted_contents;
+  std::move(callback).Run(contents);
+}
 
 }  // namespace contextual_tasks

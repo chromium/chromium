@@ -44,6 +44,7 @@
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_factory.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_utils.h"
 #include "chrome/browser/contextual_tasks/mock_contextual_tasks_panel_controller.h"
+#include "chrome/browser/contextual_tasks/mock_contextual_tasks_ui_service_delegate.h"
 #include "chrome/browser/media/webrtc/media_capture_devices_dispatcher.h"
 #include "chrome/browser/media/webrtc/media_stream_capture_indicator.h"
 #include "chrome/browser/permissions/chrome_permissions_client.h"
@@ -224,7 +225,8 @@ class FakeUiService : public ContextualTasksUiService {
   explicit FakeUiService(Profile* profile)
       : ContextualTasksUiService(
             profile,
-            /*delegate=*/nullptr,
+            std::make_unique<
+                testing::NiceMock<MockContextualTasksUiServiceDelegate>>(),
             /*contextual_tasks_service=*/nullptr,
             /*identity_manager=*/nullptr,
             /*aim_eligibility_service=*/nullptr,

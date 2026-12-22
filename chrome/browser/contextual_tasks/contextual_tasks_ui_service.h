@@ -562,9 +562,11 @@ class ContextualTasksUiService : public KeyedService {
       StartTaskUiOptions options);
 
   // Navigates to a share URL.
-  // TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-  // should not be used. It is only used by the legacy HandleNavigationImpl
-  // which will be cleaned up (see comment there).
+  // TODO(crbug.com/533072235): Deprecated. Still used by the legacy
+  // HandleNavigationImpl as well as HandleCitationClick() and
+  // HandleSidePanelExternalNavigation() from
+  // HandleNavigationImplPostRearchitecture(); migrate those callers off before
+  // removing.
   virtual void OpenUrl(const content::OpenURLParams& url_params,
                        const blink::mojom::WindowFeatures& window_features,
                        base::WeakPtr<BrowserWindowInterface> browser);
@@ -824,6 +826,14 @@ class ContextualTasksUiService : public KeyedService {
   virtual void OnInitialThreadUrlAvailable(const base::Uuid& task_id,
                                            const GURL& url);
 
+  struct OpenUrlNavigationState;
+
+  // Completes post-navigation task association, opener tab wiring, and
+  // window-tracker matching once `delegate_->Navigate()` finishes.
+  void OnOpenUrlNavigationCompleted(
+      std::unique_ptr<OpenUrlNavigationState> state,
+      content::WebContents* new_contents_ptr);
+
   // Checks if the provided URL matches any of the allowed hosts.
   bool IsAllowedHost(const GURL& url);
 
@@ -931,6 +941,12 @@ class ContextualTasksUiService : public KeyedService {
   // safely inject the transcribed query back into the correct WebUI panel.
   base::WeakPtr<content::WebContents>
       web_contents_for_outstanding_voice_request_;
+
+  // Tracks in-flight `OpenUrl()` navigation states owned by the delegate's
+  // completion callback so `Shutdown()` can clear raw pointers (including
+  // `initiating_profile` and `opener`) and release `message_proxy_web_contents`
+  // without destroying `NavigateParams` early.
+  std::vector<base::WeakPtr<OpenUrlNavigationState>> pending_open_url_states_;
 
   base::WeakPtrFactory<ContextualTasksUiService> weak_ptr_factory_{this};
 };

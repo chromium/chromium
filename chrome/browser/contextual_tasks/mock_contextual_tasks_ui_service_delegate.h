@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_CONTEXTUAL_TASKS_MOCK_CONTEXTUAL_TASKS_UI_SERVICE_DELEGATE_H_
 #define CHROME_BROWSER_CONTEXTUAL_TASKS_MOCK_CONTEXTUAL_TASKS_UI_SERVICE_DELEGATE_H_
 
+#include "base/functional/callback.h"
 #include "chrome/browser/contextual_tasks/contextual_tasks_ui_service_delegate.h"
 #include "testing/gmock/include/gmock/gmock.h"
 
@@ -33,6 +34,10 @@ class MockContextualTasksUiServiceDelegate
   MOCK_METHOD(void,
               StartPlatformVoiceRecognition,
               (BrowserWindowInterface * browser),
+              (override));
+  MOCK_METHOD(void,
+              Navigate,
+              (NavigateParams * params, NavigateCompleteCallback callback),
               (override));
 };
 

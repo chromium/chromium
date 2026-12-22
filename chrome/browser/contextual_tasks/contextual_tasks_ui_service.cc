@@ -415,6 +415,54 @@ bool CanHandleAsUserLinkClick(const content::OpenURLParams& url_params) {
 
 }  // namespace
 
+struct ContextualTasksUiService::OpenUrlNavigationState {
+  OpenUrlNavigationState(
+      NavigateParams nav_params,
+      std::unique_ptr<content::WebContents> message_proxy_web_contents,
+      base::WeakPtr<BrowserWindowInterface> browser,
+      std::optional<tabs::TabHandle> opener_tab_handle,
+      std::optional<base::Uuid> current_task_id,
+      GURL url)
+      : nav_params(std::move(nav_params)),
+        message_proxy_web_contents(std::move(message_proxy_web_contents)),
+        browser(std::move(browser)),
+        opener_tab_handle(opener_tab_handle),
+        current_task_id(std::move(current_task_id)),
+        url(std::move(url)) {}
+
+  ~OpenUrlNavigationState() {
+    // Clear `opener` before `message_proxy_web_contents` is destroyed so
+    // `NavigateParams::opener` never dangles if the callback is dropped.
+    nav_params.opener = nullptr;
+  }
+
+  void ClearForShutdown() {
+    // Keep `nav_params` alive because an in-flight async navigation may still
+    // hold a raw `NavigateParams*` until its callback runs or is dropped. Clear
+    // `initiating_profile` (plain `raw_ptr<Profile>`), `opener`, `browser`, and
+    // `source_contents`, and release `message_proxy_web_contents` so none
+    // outlive `Profile` shutdown (`OnBrowserWindowCreated()` on Android only
+    // writes `browser` or `navigated_or_inserted_contents`).
+    nav_params.opener = nullptr;
+    nav_params.initiating_profile = nullptr;
+    nav_params.browser = nullptr;
+    nav_params.source_contents = nullptr;
+    message_proxy_web_contents.reset();
+  }
+
+  base::WeakPtr<OpenUrlNavigationState> GetWeakPtr() {
+    return weak_ptr_factory.GetWeakPtr();
+  }
+
+  NavigateParams nav_params;
+  std::unique_ptr<content::WebContents> message_proxy_web_contents;
+  base::WeakPtr<BrowserWindowInterface> browser;
+  std::optional<tabs::TabHandle> opener_tab_handle;
+  std::optional<base::Uuid> current_task_id;
+  GURL url;
+  base::WeakPtrFactory<OpenUrlNavigationState> weak_ptr_factory{this};
+};
+
 ContextualTasksUiService::ContextualTasksUiService(
     Profile* profile,
     std::unique_ptr<ContextualTasksUiServiceDelegate> delegate,
@@ -471,6 +519,12 @@ void ContextualTasksUiService::Shutdown() {
   for (auto& observer : observers_) {
     observer.OnContextualTasksUiServiceShutdown(this);
   }
+  for (const auto& state : pending_open_url_states_) {
+    if (state) {
+      state->ClearForShutdown();
+    }
+  }
+  pending_open_url_states_.clear();
   tracker_manager_.reset();
   weak_ptr_factory_.InvalidateWeakPtrs();
   if (current_oauth_fetch_trigger_.has_value()) {
@@ -2477,9 +2531,11 @@ ContextualTasksUiService::CreateMessageProxyWebContents(
   return message_proxy_web_contents;
 }
 
-// TODO(crbug.com/533072235): Deprecated. This method is being deprecated and
-// should not be used. It is only used by the legacy HandleNavigationImpl which
-// will be cleaned up (see comment there).
+// TODO(crbug.com/533072235): Deprecated. Still used by the legacy
+// HandleNavigationImpl as well as HandleCitationClick() and
+// HandleSidePanelExternalNavigation() from
+// HandleNavigationImplPostRearchitecture(); migrate those callers off before
+// removing.
 void ContextualTasksUiService::OpenUrl(
     const content::OpenURLParams& url_params,
     const blink::mojom::WindowFeatures& window_features,
@@ -2578,11 +2634,15 @@ void ContextualTasksUiService::OpenUrl(
       browser ? TabListInterface::From(browser.get()) : nullptr;
   tabs::TabInterface* opener_tab =
       opener_tab_list ? opener_tab_list->GetActiveTab() : nullptr;
-  std::optional<ContextualTask> current_task;
+  std::optional<tabs::TabHandle> opener_tab_handle =
+      opener_tab ? std::make_optional(opener_tab->GetHandle()) : std::nullopt;
+  std::optional<base::Uuid> current_task_id;
   if (browser) {
     if (auto* controller =
             ContextualTasksPanelController::From(browser.get())) {
-      current_task = controller->GetCurrentTask();
+      if (auto current_task = controller->GetCurrentTask()) {
+        current_task_id = current_task->GetTaskId();
+      }
     }
   }
   if (opener_tab && opener_tab->GetContents() &&
@@ -2592,42 +2652,69 @@ void ContextualTasksUiService::OpenUrl(
     nav_params.transition = ui::PAGE_TRANSITION_LINK;
   }
 
-  // Perform the navigation
-  Navigate(&nav_params);
+  auto state = std::make_unique<OpenUrlNavigationState>(
+      std::move(nav_params), std::move(message_proxy_web_contents),
+      std::move(browser), opener_tab_handle, std::move(current_task_id), url);
+  NavigateParams* nav_params_ptr = &state->nav_params;
 
-  // Clear opener to prevent dangling pointer when message_proxy_web_contents is
-  // destroyed or released below.
-  nav_params.opener = nullptr;
+  std::erase_if(pending_open_url_states_,
+                [](const auto& pending) { return !pending; });
+  pending_open_url_states_.push_back(state->GetWeakPtr());
 
-  // Grab the web contents that was associated with tis navigation and begin
-  // tracking it.
-  content::WebContents* new_contents_ptr =
-      nav_params.navigated_or_inserted_contents;
+  // `delegate_->Navigate()` runs asynchronously on Android (for window-creating
+  // dispositions) and synchronously inline on desktop; passing `state` into the
+  // callback keeps it alive until completion on both platforms.
+  auto on_complete =
+      base::BindOnce(&ContextualTasksUiService::OnOpenUrlNavigationCompleted,
+                     weak_ptr_factory_.GetWeakPtr(), std::move(state));
+  delegate_->Navigate(nav_params_ptr, std::move(on_complete));
+}
+
+void ContextualTasksUiService::OnOpenUrlNavigationCompleted(
+    std::unique_ptr<OpenUrlNavigationState> state,
+    content::WebContents* new_contents_ptr) {
+  // Clear opener before `message_proxy_web_contents` is moved or destroyed.
+  state->nav_params.opener = nullptr;
 
   if (new_contents_ptr) {
-    if (browser) {
-      if (current_task) {
-        AssociateWebContentsToTask(new_contents_ptr, current_task->GetTaskId());
-      }
-      if (opener_tab_list && opener_tab) {
-        tabs::TabInterface* new_tab =
-            tabs::TabInterface::MaybeGetFromContents(new_contents_ptr);
-        if (new_tab && new_tab != opener_tab &&
-            opener_tab_list->GetIndexOfTab(new_tab->GetHandle()) !=
-                ::tab_list::kNoTabIndex) {
-          opener_tab_list->SetOpenerForTab(new_tab->GetHandle(),
-                                           opener_tab->GetHandle());
+    // Avoid associating a cross-profile WebContents (e.g. `kOffTheRecord`
+    // opening an Incognito tab from a regular profile) with this profile's task
+    // or window tracker.
+    if (new_contents_ptr->GetBrowserContext() == profile_) {
+      if (state->browser) {
+        if (state->current_task_id) {
+          AssociateWebContentsToTask(new_contents_ptr, *state->current_task_id);
+        }
+        if (state->opener_tab_handle) {
+          TabListInterface* opener_tab_list =
+              TabListInterface::From(state->browser.get());
+          tabs::TabInterface* new_tab =
+              tabs::TabInterface::MaybeGetFromContents(new_contents_ptr);
+          if (opener_tab_list && new_tab &&
+              new_tab->GetHandle() != *state->opener_tab_handle &&
+              opener_tab_list->GetIndexOfTab(*state->opener_tab_handle) !=
+                  ::tab_list::kNoTabIndex &&
+              opener_tab_list->GetIndexOfTab(new_tab->GetHandle()) !=
+                  ::tab_list::kNoTabIndex) {
+            opener_tab_list->SetOpenerForTab(new_tab->GetHandle(),
+                                             *state->opener_tab_handle);
+          }
         }
       }
-    }
-    if (GetIsContextualTasksWindowTrackingEnabled() && tracker_manager_) {
-      tracker_manager_->MatchAndAssociatePendingTracker(
-          url, new_contents_ptr, std::move(message_proxy_web_contents));
+      if (GetIsContextualTasksWindowTrackingEnabled() && tracker_manager_) {
+        tracker_manager_->MatchAndAssociatePendingTracker(
+            state->url, new_contents_ptr,
+            std::move(state->message_proxy_web_contents));
+      }
     }
   } else {
     OMNIBOX_LOG("nav_trace") << "ContextualTasks navigation trace: "
                                 "OpenUrl failed to get new WebContents";
   }
+
+  state.reset();
+  std::erase_if(pending_open_url_states_,
+                [](const auto& pending) { return !pending; });
 }
 
 // TODO(crbug.com/533072235): Deprecated. This code was a legacy artifact of the
