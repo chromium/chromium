@@ -205,8 +205,16 @@ void SetProcessLocale(const std::string& locale) {
   GetProcessLocale() = LanguageTagConverter::GetInstance().FromString(locale);
 }
 
+void SetProcessLocale(const LanguageTag& locale) {
+  GetProcessLocale() = locale;
+}
+
 void SetPreferredLocale(const std::string& locale) {
   GetPreferredLocale() = LanguageTagConverter::GetInstance().FromString(locale);
+}
+
+void SetPreferredLocale(const LanguageTag& locale) {
+  GetPreferredLocale() = locale;
 }
 
 std::string GetDefaultLocaleFromManifest(const base::DictValue& manifest,
@@ -631,9 +639,8 @@ ScopedLocaleForTest::~ScopedLocaleForTest() {
   GetPreferredLocale() = preferred_locale_;
 }
 
-std::string GetPreferredLocaleForTest() {
-  const std::optional<LanguageTag>& preferred_tag = GetPreferredLocale();
-  return preferred_tag ? std::string(preferred_tag->tag_string()) : "";
+std::optional<LanguageTag> GetPreferredLocaleForTest() {
+  return GetPreferredLocale();
 }
 
 }  // namespace extension_l10n_util

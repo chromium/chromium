@@ -89,10 +89,8 @@ void FinishSwitchLanguage(ApplicationLocaleStorage* application_locale_storage,
 
     // Ensure chrome app names are localized. Note that the user might prefer
     // a different locale than was actually loaded (e.g. "en-CA" vs. "en-US").
-    extension_l10n_util::SetProcessLocale(
-        std::string(data->result.loaded_locale->tag_string()));
-    extension_l10n_util::SetPreferredLocale(
-        std::string(data->result.requested_locale.tag_string()));
+    extension_l10n_util::SetProcessLocale(*data->result.loaded_locale);
+    extension_l10n_util::SetPreferredLocale(data->result.requested_locale);
 
     if (data->enable_locale_keyboard_layouts) {
       auto* manager = input_method::InputMethodManager::Get();

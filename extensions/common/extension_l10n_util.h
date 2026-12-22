@@ -56,11 +56,13 @@ base::AutoReset<bool> AllowGzippedMessagesAllowedForTest();
 // normal file-based lookup mechanisms. This is used to set the locale inside
 // the sandboxed utility process, where file reading is not allowed.
 void SetProcessLocale(const std::string& locale);
+void SetProcessLocale(const base::i18n::LanguageTag& locale);
 
 // Sets the preferred locale. This is the user-preferred locale, which may
 // differ from the actual process locale in use, like when a preferred locale of
 // "en-CA" is mapped to a process locale of "en-GB".
 void SetPreferredLocale(const std::string& locale);
+void SetPreferredLocale(const base::i18n::LanguageTag& locale);
 
 // Returns default locale in form "en-US" or "sr" or empty string if
 // "default_locale" section was not defined in the manifest.json file.
@@ -155,8 +157,8 @@ class ScopedLocaleForTest {
       preferred_locale_;  // The preferred locale at ctor time.
 };
 
-// Returns a locale like "en-CA".
-std::string GetPreferredLocaleForTest();
+// Returns a preferred locale like "en-CA".
+std::optional<base::i18n::LanguageTag> GetPreferredLocaleForTest();
 
 }  // namespace extension_l10n_util
 
