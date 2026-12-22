@@ -1811,7 +1811,6 @@ public class BookmarkTest {
 
     @Test
     @SmallTest
-    @DisabledTest(message = "https://issues.chromium.org/331232180")
     public void testDeleteAllSelectedBookmarksInBackground() throws Exception {
         // Select one bookmark and then remove that in background.
         // In the meantime, the toolbar changes from selection mode to normal mode.
@@ -1836,7 +1835,7 @@ public class BookmarkTest {
         removeBookmark(googleId);
 
         RecyclerViewTestUtils.waitForStableMvcRecyclerView(mItemsContainer);
-        helper.waitForOnly();
+        helper.waitForNext();
         runOnUiThreadBlocking(
                 () -> {
                     assertFalse(
