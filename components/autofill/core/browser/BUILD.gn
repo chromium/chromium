@@ -8,6 +8,7 @@ import("//build/config/chrome_build.gni")
 import("//build/config/features.gni")
 import("//build/config/python.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
+import("//third_party/icu/config.gni")
 import("//third_party/protobuf/proto_library.gni")
 import("//third_party/pyjson5/pyjson5.gni")
 import("//tools/grit/grit_rule.gni")
@@ -491,12 +492,14 @@ executable("country_native_names_generator") {
 
 compiled_action("generate_country_native_names") {
   tool = ":country_native_names_generator"
-  inputs = [ "$root_build_dir/icudtl.dat" ]
   outputs = [ "$target_gen_dir/geo/country_native_names_inl.h" ]
   args = [ "--output-file-path=" +
            rebase_path("$target_gen_dir/geo/country_native_names_inl.h",
                        root_build_dir) ]
-  deps = [ "//third_party/icu:copy_icudata($default_toolchain)" ]
+  if (icu_use_data_file) {
+    inputs = [ "$root_build_dir/icudtl.dat" ]
+    deps = [ "//third_party/icu:copy_icudata($default_toolchain)" ]
+  }
 }
 
 source_set("country_names_impl") {

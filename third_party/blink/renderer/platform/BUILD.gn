@@ -12,6 +12,7 @@ import("//media/media_options.gni")
 import("//testing/libfuzzer/fuzzer_test.gni")
 import("//testing/test.gni")
 import("//third_party/blink/renderer/platform/blink_fuzzer_test.gni")
+import("//third_party/icu/config.gni")
 if (is_android) {
   import("//build/config/android/rules.gni")
 }
@@ -133,13 +134,15 @@ blink_python_runner("color_data") {
 
 compiled_action("character_data") {
   tool = ":character_data_generator"
-  inputs = [ "$root_build_dir/icudtl.dat" ]
   outputs = [
     "$blink_platform_output_dir/character_property_data.cc",
     "$blink_platform_output_dir/text/break_iterator_data_inline_header.h",
   ]
   args = rebase_path(outputs, root_build_dir)
-  deps = [ "//third_party/icu:copy_icudata($default_toolchain)" ]
+  if (icu_use_data_file) {
+    inputs = [ "$root_build_dir/icudtl.dat" ]
+    deps = [ "//third_party/icu:copy_icudata($default_toolchain)" ]
+  }
 }
 
 executable("character_data_generator") {
