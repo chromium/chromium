@@ -1,0 +1,8 @@
+agentic_review {
+  capability_groups {
+    path_expression: "tools/jj/(?:.*/)?[^/]*\\.py"
+    rules: "tools/jj/knowledge_base/handle-multiple-heads-and-empty-revsets-in-jj-tooling.md"
+    rules: "tools/jj/knowledge_base/use-commit-id-for-git-commands-in-jj-tooling.md"
+    rules: "tools/jj/knowledge_base/use-git-dir-fetch-in-jj-tooling.md"
+  }
+}
