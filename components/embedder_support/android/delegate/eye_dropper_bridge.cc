@@ -46,9 +46,9 @@ std::unique_ptr<EyeDropperBridge> EyeDropperBridge::Create(
 
   auto bridge = base::WrapUnique(new EyeDropperBridge(listener));
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> j_eye_dropper =
-      Java_EyeDropperBridge_create(env, jni_zero::MakeRaw(bridge.get()),
-                                   window_android);
+  jni_zero::ScopedJavaLocalRef<JEyeDropperBridge> j_eye_dropper =
+      EyeDropperBridgeJni::create(env, jni_zero::MakeRaw(bridge.get()),
+                                  window_android);
   if (j_eye_dropper.is_null()) {
     return nullptr;
   }
@@ -63,11 +63,11 @@ EyeDropperBridge::EyeDropperBridge(content::EyeDropperListener* listener)
 EyeDropperBridge::~EyeDropperBridge() {
   if (!j_eye_dropper_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_EyeDropperBridge_destroy(env, j_eye_dropper_);
+    j_eye_dropper_->destroy(env);
   }
 }
 
-void EyeDropperBridge::OnColorChosen(JNIEnv* env, int32_t color) {
+void EyeDropperBridge::OnColorChosen(int32_t color) {
   if (listener_) {
     content::EyeDropperListener* listener = listener_;
     listener_ = nullptr;
@@ -77,7 +77,7 @@ void EyeDropperBridge::OnColorChosen(JNIEnv* env, int32_t color) {
   }
 }
 
-void EyeDropperBridge::OnColorSelectionCanceled(JNIEnv* env) {
+void EyeDropperBridge::OnColorSelectionCanceled() {
   if (listener_) {
     content::EyeDropperListener* listener = listener_;
     listener_ = nullptr;

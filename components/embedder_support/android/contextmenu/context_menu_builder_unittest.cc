@@ -36,17 +36,17 @@ class ContextMenuBuilderTest : public content::RenderViewHostTestHarness {
     ASSERT_NE(env, nullptr);
     ASSERT_NE(main_rfh(), nullptr);
 
-    jni_zero::ScopedJavaGlobalRef<jobject> java_params =
+    jni_zero::ScopedJavaGlobalRef<JContextMenuParams> java_params =
         BuildJavaContextMenuParams(params, /*menu_model=*/nullptr, *main_rfh());
     ASSERT_FALSE(java_params.is_null());
 
     out.referrer_url =
-        Java_ContextMenuBuilderUnittest_getReferrerUrl(env, java_params);
+        ContextMenuBuilderUnittestJni::getReferrerUrl(env, java_params);
     out.referrer_policy =
-        Java_ContextMenuBuilderUnittest_getReferrerPolicy(env, java_params);
+        ContextMenuBuilderUnittestJni::getReferrerPolicy(env, java_params);
     out.page_url =
-        Java_ContextMenuBuilderUnittest_getPageUrlSpec(env, java_params);
-    Java_ContextMenuBuilderUnittest_destroy(env, java_params);
+        ContextMenuBuilderUnittestJni::getPageUrlSpec(env, java_params);
+    ContextMenuBuilderUnittestJni::destroy(env, java_params);
   }
 };
 

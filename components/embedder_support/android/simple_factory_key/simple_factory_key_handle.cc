@@ -16,13 +16,13 @@ using jni_zero::JavaRef;
 namespace simple_factory_key {
 
 // static
-SimpleFactoryKey* SimpleFactoryKeyFromJavaHandle(JavaRef<jobject> jhandle) {
+SimpleFactoryKey* SimpleFactoryKeyFromJavaHandle(
+    JavaRef<JSimpleFactoryKeyHandle> jhandle) {
   if (!jhandle)
     return nullptr;
 
   return reinterpret_cast<SimpleFactoryKey*>(
-      Java_SimpleFactoryKeyHandle_getNativeSimpleFactoryKeyPointer(
-          AttachCurrentThread(), jhandle));
+      jhandle->getNativeSimpleFactoryKeyPointer(AttachCurrentThread()));
 }
 
 }  // namespace simple_factory_key

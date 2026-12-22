@@ -33,7 +33,8 @@ class ChromeThinWebViewInitializer : public ThinWebViewInitializer {
 
   void SetContextMenuPopulatorFactory(
       content::WebContents* web_contents,
-      jni_zero::JavaRef<jobject> jpopulator_factory) override;
+      jni_zero::JavaRef<JContextMenuPopulatorFactory> jpopulator_factory)
+      override;
 };
 
 }  // namespace thin_webview::android

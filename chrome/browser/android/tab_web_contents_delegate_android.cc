@@ -389,7 +389,7 @@ TabWebContentsDelegateAndroid::TabWebContentsDelegateAndroid(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> obj,
     content::WebContents* web_contents)
-    : WebContentsDelegateAndroid(env, obj),
+    : WebContentsDelegateAndroid(env, obj.As<JWebContentsDelegateAndroid>()),
       content::WebContentsObserver(web_contents) {
   // `web_contents` may be null if this delegate is being constructed before
   // any WebContents exists yet, to be attached to one later via SetDelegate().

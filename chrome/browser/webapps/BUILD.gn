@@ -65,6 +65,10 @@ if (is_android) {
       "//chrome/browser/android/webapk:webapk_sources",
       "//chrome/browser/feature_engagement",
       "//chrome/common",
+
+      # For webapps_client_android.cc -> tab_web_contents_delegate_android.h ->
+      # WebContentsDelegateAndroid_shared_jni.h.
+      "//components/embedder_support/android:web_contents_delegate_jni",
       "//components/feature_engagement/public",
       "//components/infobars/content",
       "//components/paint_preview/buildflags",

@@ -22,48 +22,47 @@ HtmlColorPickerBridge::HtmlColorPickerBridge(
     SkColor initial_color,
     const std::vector<blink::mojom::ColorSuggestionPtr>& suggestions)
     : web_contents_(web_contents) {
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-
   // End with the initial color if no window was found.
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   if (!window_android) {
-    OnColorChosen(env, initial_color);
+    OnColorChosen(initial_color);
     return;
   }
 
+  JNIEnv* env = jni_zero::AttachCurrentThread();
+
   // Create a bridge to communicate with Java-side code.
-  j_color_chooser_.Reset(Java_HtmlColorPickerBridge_create(
+  j_color_chooser_.Reset(HtmlColorPickerBridgeJni::create(
       env, jni_zero::MakeRaw(this), window_android,
       web_contents->GetJavaWebContents()));
 
   // End with the initial color if the bridge creation failed.
   if (j_color_chooser_.is_null()) {
-    OnColorChosen(env, initial_color);
+    OnColorChosen(initial_color);
     return;
   }
 
   // For an element that includes suggestions, send them to Java.
   for (const auto& suggestion : suggestions) {
-    Java_HtmlColorPickerBridge_addColorSuggestion(
-        env, j_color_chooser_, suggestion->color, suggestion->label);
+    j_color_chooser_->addColorSuggestion(env, suggestion->color,
+                                         suggestion->label);
   }
 
   // Show the color picker dialog.
-  Java_HtmlColorPickerBridge_showColorPicker(env, j_color_chooser_,
-                                             initial_color);
+  j_color_chooser_->showColorPicker(env, initial_color);
 }
 
 HtmlColorPickerBridge::~HtmlColorPickerBridge() {
   if (!j_color_chooser_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_HtmlColorPickerBridge_detach(env, j_color_chooser_);
+    j_color_chooser_->detach(env);
   }
 }
 
 void HtmlColorPickerBridge::End() {
   if (!j_color_chooser_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_HtmlColorPickerBridge_closeColorPicker(env, j_color_chooser_);
+    j_color_chooser_->closeColorPicker(env);
   }
 }
 
@@ -73,7 +72,7 @@ void HtmlColorPickerBridge::SetSelectedColor(SkColor color) {
   // we don't support that for now.
 }
 
-void HtmlColorPickerBridge::OnColorChosen(JNIEnv* env, int32_t color) {
+void HtmlColorPickerBridge::OnColorChosen(int32_t color) {
   web_contents_->DidChooseColorInColorChooser(color);
   web_contents_->DidEndColorChooser();
 }

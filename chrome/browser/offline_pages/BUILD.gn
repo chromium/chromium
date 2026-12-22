@@ -132,6 +132,11 @@ source_set("impl") {
       "//chrome/browser/profiles",
       "//chrome/browser/transition_manager",
       "//chrome/browser/ui/android/tab_model",
+
+      # For offline_page_utils_android.cc ->
+      # tab_web_contents_delegate_android.h ->
+      # WebContentsDelegateAndroid_shared_jni.h.
+      "//components/embedder_support/android:web_contents_delegate_jni",
       "//components/image_fetcher/core",
       "//components/offline_items_collection/core",
       "//components/paint_preview/buildflags",

@@ -52,7 +52,7 @@ class WebResourceResponseTest : public testing::Test {
 
 TEST_F(WebResourceResponseTest, TestNullJniConversion) {
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_getNullResponse(env_);
+      WebResourceResponseUnittestJni::getNullResponse(env_);
   EXPECT_FALSE(response);
 }
 
@@ -68,7 +68,7 @@ TEST_F(WebResourceResponseTest, CanReadAllFields) {
   std::string body = "Body Content";
 
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_createJavaObject(
+      WebResourceResponseUnittestJni::createJavaObject(
           env_, mime_type, charset, status_code, reason_phrase, headers, body);
   EXPECT_TRUE(response);
 
@@ -110,7 +110,7 @@ TEST_F(WebResourceResponseTest, CanReadAllFields) {
 TEST_F(WebResourceResponseTest, HandlesNullHeaderMap) {
   // Construct a response with a null header map.
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_createJavaObject(
+      WebResourceResponseUnittestJni::createJavaObject(
           env_, "text/plain", "utf-8", 200, "OK", "body content");
 
   scoped_refptr<net::HttpResponseHeaders> received_headers =
@@ -124,7 +124,7 @@ TEST_F(WebResourceResponseTest, HandlesNullHeaderMap) {
 
 TEST_F(WebResourceResponseTest, IgnoresLowStatusCodes) {
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_createJavaObject(
+      WebResourceResponseUnittestJni::createJavaObject(
           env_, "text/plain", "utf-8", 50, "OK", "body content");
 
   int received_status_code = -1;
@@ -138,7 +138,7 @@ TEST_F(WebResourceResponseTest, IgnoresLowStatusCodes) {
 
 TEST_F(WebResourceResponseTest, IgnoresHighStatusCodes) {
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_createJavaObject(
+      WebResourceResponseUnittestJni::createJavaObject(
           env_, "text/plain", "utf-8", 600, "OK", "body content");
 
   int received_status_code = -1;
@@ -152,7 +152,7 @@ TEST_F(WebResourceResponseTest, IgnoresHighStatusCodes) {
 
 TEST_F(WebResourceResponseTest, IgnoresUnsetReasonPhrase) {
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_createJavaObject(
+      WebResourceResponseUnittestJni::createJavaObject(
           env_, "text/plain", "utf-8", 200, std::nullopt, "body content");
 
   int received_status_code = -1;
@@ -166,7 +166,7 @@ TEST_F(WebResourceResponseTest, IgnoresUnsetReasonPhrase) {
 
 TEST_F(WebResourceResponseTest, IgnoresUnsetMimeType) {
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_createJavaObject(
+      WebResourceResponseUnittestJni::createJavaObject(
           env_, std::nullopt, "utf-8", 200, "OK", "body content");
 
   std::string received_mime_type = "unchanged";
@@ -177,7 +177,7 @@ TEST_F(WebResourceResponseTest, IgnoresUnsetMimeType) {
 
 TEST_F(WebResourceResponseTest, IgnoresUnsetCharset) {
   std::unique_ptr<WebResourceResponse> response =
-      Java_WebResourceResponseUnittest_createJavaObject(
+      WebResourceResponseUnittestJni::createJavaObject(
           env_, "text/plain", std::nullopt, 200, "OK", "body content");
 
   std::string received_charset = "unchanged";

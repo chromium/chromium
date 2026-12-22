@@ -4,6 +4,8 @@
 
 #include "components/thin_webview/internal/compositor_view_impl.h"
 
+#include <jni.h>
+
 #include <memory>
 
 #include "base/android/callback_android.h"
@@ -27,32 +29,31 @@ const int kPixelFormatUnknown = 0;
 }  // namespace
 
 static jni_zero::JniUniquePtr<CompositorViewImpl> JNI_CompositorViewImpl_Init(
-    JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JCompositorViewImpl> obj,
     JavaRef<JWindowAndroid> jwindow_android,
     int32_t java_background_color) {
   ui::WindowAndroid* window_android =
       ui::WindowAndroid::FromJavaWindowAndroid(jwindow_android);
-  return jni_zero::MakeUnique<CompositorViewImpl>(env, obj, window_android,
+  return jni_zero::MakeUnique<CompositorViewImpl>(obj, window_android,
                                                   java_background_color);
 }
 
 // static
 CompositorView* CompositorView::FromJavaObject(
-    JavaRef<jobject> jcompositor_view) {
+    JavaRef<JCompositorView> jcompositor_view) {
   if (jcompositor_view.is_null()) {
     return nullptr;
   }
 
-  return Java_CompositorViewImpl_getNativePtr(jni_zero::AttachCurrentThread(),
-                                              jcompositor_view);
+  // CompositorViewImpl is the concrete CompositorView implementation.
+  return jcompositor_view.As<JCompositorViewImpl>()->getNativePtr(
+      jni_zero::AttachCurrentThread());
 }
 
-CompositorViewImpl::CompositorViewImpl(JNIEnv* env,
-                                       JavaRef<jobject> obj,
+CompositorViewImpl::CompositorViewImpl(JavaRef<JCompositorViewImpl> obj,
                                        ui::WindowAndroid* window_android,
                                        int64_t java_background_color)
-    : obj_(env, obj),
+    : obj_(obj),
       root_layer_(cc::slim::SolidColorLayer::Create()),
       current_surface_format_(kPixelFormatUnknown) {
   compositor_.reset(content::Compositor::Create(this, window_android));
@@ -72,12 +73,12 @@ CompositorViewImpl::~CompositorViewImpl() {
   compositor_->PreserveChildSurfaceControls();
 }
 
-void CompositorViewImpl::SurfaceCreated(JNIEnv* env) {
+void CompositorViewImpl::SurfaceCreated() {
   compositor_->SetRootLayer(root_layer_);
   current_surface_format_ = kPixelFormatUnknown;
 }
 
-void CompositorViewImpl::SurfaceDestroyed(JNIEnv* env) {
+void CompositorViewImpl::SurfaceDestroyed() {
   // When we switch from Chrome to other app we can't detach child surface
   // controls because it leads to a visible hole: b/157439199. To avoid this we
   // don't detach surfaces if the surface is going to be destroyed, they will be
@@ -88,8 +89,7 @@ void CompositorViewImpl::SurfaceDestroyed(JNIEnv* env) {
   current_surface_format_ = kPixelFormatUnknown;
 }
 
-void CompositorViewImpl::SurfaceChanged(JNIEnv* env,
-                                        int32_t format,
+void CompositorViewImpl::SurfaceChanged(int32_t format,
                                         int32_t width,
                                         int32_t height,
                                         bool can_be_used_with_surface_control,
@@ -105,12 +105,11 @@ void CompositorViewImpl::SurfaceChanged(JNIEnv* env,
   root_layer_->SetBounds(content_size);
 }
 
-void CompositorViewImpl::SetNeedsComposite(JNIEnv* env) {
+void CompositorViewImpl::SetNeedsComposite() {
   compositor_->SetNeedsComposite();
 }
 
-void CompositorViewImpl::RunOnNextFrame(JNIEnv* env,
-                                        base::OnceClosure callback) {
+void CompositorViewImpl::RunOnNextFrame(base::OnceClosure callback) {
   compositor_->RequestSuccessfulPresentationTimeForNextFrame(base::BindOnce(
       [](base::OnceClosure cb, const viz::FrameTimingDetails& details) {
         std::move(cb).Run();
@@ -131,12 +130,12 @@ void CompositorViewImpl::SetRootLayer(scoped_refptr<cc::slim::Layer> layer) {
 void CompositorViewImpl::RecreateSurface() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   compositor_->SetSurface(nullptr, false, nullptr);
-  Java_CompositorViewImpl_recreateSurface(env, obj_);
+  obj_->recreateSurface(env);
 }
 
 void CompositorViewImpl::UpdateLayerTreeHost() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_CompositorViewImpl_onCompositorLayout(env, obj_);
+  obj_->onCompositorLayout(env);
 }
 
 }  // namespace android

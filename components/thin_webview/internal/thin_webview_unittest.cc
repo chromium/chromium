@@ -46,7 +46,8 @@ class MockThinWebViewInitializer : public ThinWebViewInitializer {
               (override));
   MOCK_METHOD(void,
               SetContextMenuPopulatorFactory,
-              (content::WebContents*, jni_zero::JavaRef<jobject>),
+              (content::WebContents*,
+               jni_zero::JavaRef<JContextMenuPopulatorFactory>),
               (override));
 };
 

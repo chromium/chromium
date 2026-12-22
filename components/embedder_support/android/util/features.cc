@@ -4,8 +4,8 @@
 
 #include "components/embedder_support/android/util/features.h"
 
-#include <jni.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include <array>
 #include <string>
@@ -31,8 +31,7 @@ constexpr std::array kFeaturesExposedToJava = {
 BASE_FEATURE(kAndroidChromeSchemeNavigationKillSwitch,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-static int64_t JNI_EmbedderSupportFeatures_GetFeature(JNIEnv* env,
-                                                      int32_t ordinal) {
+static int64_t JNI_EmbedderSupportFeatures_GetFeature(int32_t ordinal) {
   return reinterpret_cast<int64_t>(kFeaturesExposedToJava[ordinal]);
 }
 

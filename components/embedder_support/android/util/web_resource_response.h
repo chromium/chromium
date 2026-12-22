@@ -23,10 +23,7 @@ class InputStream;
 // particular URLRequest.
 class WebResourceResponse {
  public:
-  // It is expected that |obj| is an instance of the Java-side
-  // org.chromium.components.embedder_support.util.WebResourceResponseInfo
-  // class.
-  explicit WebResourceResponse(jni_zero::JavaRef<jobject> obj);
+  explicit WebResourceResponse(jni_zero::JavaRef<JWebResourceResponseInfo> obj);
 
   WebResourceResponse(const WebResourceResponse&) = delete;
   WebResourceResponse& operator=(const WebResourceResponse&) = delete;
@@ -45,7 +42,7 @@ class WebResourceResponse {
   bool GetResponseHeaders(JNIEnv* env, net::HttpResponseHeaders* headers) const;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JWebResourceResponseInfo> java_object_;
 };
 
 }  // namespace embedder_support

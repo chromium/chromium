@@ -9,7 +9,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "components/thin_webview/internal/compositor_view_impl.h"
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
+#include "components/thin_webview/internal/jni_headers/ThinWebViewImpl_shared_jni.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -32,18 +32,18 @@ class ThinWebView : public content::WebContentsObserver {
 
   ~ThinWebView() override;
 
-  void SetWebContents(JNIEnv* env,
-                      jni_zero::JavaRef<JWebContents> jweb_contents,
-                      jni_zero::JavaRef<jobject> jweb_contents_delegate,
-                      bool enable_permission_requests,
-                      bool support_theming,
-                      bool enable_browser_autofill);
+  void SetWebContents(
+      JNIEnv* env,
+      jni_zero::JavaRef<JWebContents> jweb_contents,
+      jni_zero::JavaRef<JWebContentsDelegateAndroid> jweb_contents_delegate,
+      bool enable_permission_requests,
+      bool support_theming,
+      bool enable_browser_autofill);
 
   void SetContextMenuPopulatorFactory(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> jpopulator_factory);
+      jni_zero::JavaRef<JContextMenuPopulatorFactory> jpopulator_factory);
 
-  void SizeChanged(JNIEnv* env, int32_t width, int32_t height);
+  void SizeChanged(int32_t width, int32_t height);
 
  private:
   friend class ThinWebViewTest;

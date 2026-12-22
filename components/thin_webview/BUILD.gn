@@ -4,6 +4,12 @@
 
 import("//build/config/android/config.gni")
 import("//build/config/android/rules.gni")
+import("//third_party/jni_zero/jni_zero.gni")
+
+generate_jni("jni_headers") {
+  sources =
+      [ "java/src/org/chromium/components/thinwebview/CompositorView.java" ]
+}
 
 source_set("thin_webview") {
   sources = [
@@ -13,7 +19,11 @@ source_set("thin_webview") {
     "thin_webview_initializer.cc",
     "thin_webview_initializer.h",
   ]
-  public_deps = [ "//base" ]
+  public_deps = [
+    ":jni_headers",
+    "//base",
+    "//components/embedder_support/android:context_menu_jni",
+  ]
 }
 
 android_library("java") {

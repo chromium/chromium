@@ -52,23 +52,23 @@ constexpr std::string_view kCookieMultiHeaderValueSeparator(
 
 }  // namespace
 
-WebResourceResponse::WebResourceResponse(jni_zero::JavaRef<jobject> obj)
+WebResourceResponse::WebResourceResponse(
+    jni_zero::JavaRef<JWebResourceResponseInfo> obj)
     : java_object_(obj) {}
 
 WebResourceResponse::~WebResourceResponse() = default;
 
 bool WebResourceResponse::HasInputStream(JNIEnv* env) const {
-  return Java_WebResourceResponseInfo_hasInputStream(env, java_object_);
+  return java_object_->hasInputStream(env);
 }
 
 std::unique_ptr<InputStream> WebResourceResponse::GetInputStream(JNIEnv* env) {
-  return Java_WebResourceResponseInfo_transferStreamToNative(env, java_object_);
+  return java_object_->transferStreamToNative(env);
 }
 
 bool WebResourceResponse::GetMimeType(JNIEnv* env,
                                       std::string* mime_type) const {
-  std::optional<std::string> opt_mime_type =
-      Java_WebResourceResponseInfo_getMimeType(env, java_object_);
+  std::optional<std::string> opt_mime_type = java_object_->getMimeType(env);
 
   if (!opt_mime_type) {
     return false;
@@ -78,8 +78,7 @@ bool WebResourceResponse::GetMimeType(JNIEnv* env,
 }
 
 bool WebResourceResponse::GetCharset(JNIEnv* env, std::string* charset) const {
-  std::optional<std::string> opt_charset =
-      Java_WebResourceResponseInfo_getCharset(env, java_object_);
+  std::optional<std::string> opt_charset = java_object_->getCharset(env);
   if (!opt_charset) {
     return false;
   }
@@ -90,9 +89,9 @@ bool WebResourceResponse::GetCharset(JNIEnv* env, std::string* charset) const {
 bool WebResourceResponse::GetStatusInfo(JNIEnv* env,
                                         int* status_code,
                                         std::string* reason_phrase) const {
-  int status = Java_WebResourceResponseInfo_getStatusCode(env, java_object_);
+  int status = java_object_->getStatusCode(env);
   std::optional<std::string> opt_reason_phrase =
-      Java_WebResourceResponseInfo_getReasonPhrase(env, java_object_);
+      java_object_->getReasonPhrase(env);
   if (status < 100 || status >= 600 || !opt_reason_phrase) {
     return false;
   }
@@ -105,7 +104,7 @@ bool WebResourceResponse::GetResponseHeaders(
     JNIEnv* env,
     net::HttpResponseHeaders* headers) const {
   base::flat_map<std::string, std::string> response_headers =
-      Java_WebResourceResponseInfo_getResponseHeaders(env, java_object_);
+      java_object_->getResponseHeaders(env);
 
   bool used_multi_cookie_header = false;
   bool did_modify_headers = false;

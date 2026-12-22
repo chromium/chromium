@@ -25,7 +25,7 @@ using base::android::ConvertUTF16ToJavaString;
 
 namespace context_menu {
 
-jni_zero::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
+jni_zero::ScopedJavaGlobalRef<JContextMenuParams> BuildJavaContextMenuParams(
     const content::ContextMenuParams& params,
     ui::MenuModel* menu_model,
     content::RenderFrameHost& initiator_frame_host) {
@@ -36,37 +36,41 @@ jni_zero::ScopedJavaGlobalRef<jobject> BuildJavaContextMenuParams(
   std::u16string title_text =
       (params.title_text.empty() ? params.alt_text : params.title_text);
 
-  jni_zero::ScopedJavaLocalRef<jobject> additional_navigation_params =
-      content::CreateJavaAdditionalNavigationParams(
-          env, initiator_frame_host.GetFrameToken(),
-          initiator_frame_host.GetProcess()->GetID(),
-          initiator_frame_host.GetCurrentInitiatorNavigationState());
+  jni_zero::ScopedJavaLocalRef<JAdditionalNavigationParams>
+      additional_navigation_params =
+          content::CreateJavaAdditionalNavigationParams(
+              env, initiator_frame_host.GetFrameToken(),
+              initiator_frame_host.GetProcess()->GetID(),
+              initiator_frame_host.GetCurrentInitiatorNavigationState());
 
   ui::MenuModelBridge* menu_model_bridge =
       new ui::MenuModelBridge(menu_model ? menu_model->AsWeakPtr() : nullptr);
 
-  return jni_zero::ScopedJavaGlobalRef<jobject>(Java_ContextMenuParams_create(
-      env, jni_zero::MakeUnique<content::ContextMenuParams>(params),
-      menu_model_bridge->GetJavaObject(), static_cast<int>(params.media_type),
-      static_cast<int>(params.media_flags),
-      url::GURLAndroid::FromNativeGURL(env, params.page_url),
-      url::GURLAndroid::FromNativeGURL(env, params.link_url),
-      ConvertUTF16ToJavaString(env, params.link_text),
-      url::GURLAndroid::FromNativeGURL(env, params.unfiltered_link_url),
-      url::GURLAndroid::FromNativeGURL(env, params.src_url),
-      ConvertUTF16ToJavaString(env, title_text),
-      url::GURLAndroid::FromNativeGURL(env, sanitized_referrer),
-      static_cast<int>(params.referrer_policy), can_save, params.x, params.y,
-      static_cast<int>(params.source_type),
-      params.annotation_type == blink::mojom::AnnotationType::kSharedHighlight,
-      params.opened_from_interest_for, additional_navigation_params,
-      params.has_image_contents));
+  return jni_zero::ScopedJavaGlobalRef<JContextMenuParams>(
+      ContextMenuParamsJni::create(
+          env, jni_zero::MakeUnique<content::ContextMenuParams>(params),
+          menu_model_bridge->GetJavaObject(),
+          static_cast<int>(params.media_type),
+          static_cast<int>(params.media_flags),
+          url::GURLAndroid::FromNativeGURL(env, params.page_url),
+          url::GURLAndroid::FromNativeGURL(env, params.link_url),
+          ConvertUTF16ToJavaString(env, params.link_text),
+          url::GURLAndroid::FromNativeGURL(env, params.unfiltered_link_url),
+          url::GURLAndroid::FromNativeGURL(env, params.src_url),
+          ConvertUTF16ToJavaString(env, title_text),
+          url::GURLAndroid::FromNativeGURL(env, sanitized_referrer),
+          static_cast<int>(params.referrer_policy), can_save, params.x,
+          params.y, static_cast<int>(params.source_type),
+          params.annotation_type ==
+              blink::mojom::AnnotationType::kSharedHighlight,
+          params.opened_from_interest_for, additional_navigation_params,
+          params.has_image_contents));
 }
 
 content::ContextMenuParams* ContextMenuParamsFromJavaObject(
-    jni_zero::JavaRef<jobject> jcontext_menu_params) {
-  return Java_ContextMenuParams_getNativePointer(
-      jni_zero::AttachCurrentThread(), jcontext_menu_params);
+    jni_zero::JavaRef<JContextMenuParams> jcontext_menu_params) {
+  return jcontext_menu_params->getNativePointer(
+      jni_zero::AttachCurrentThread());
 }
 
 }  // namespace context_menu

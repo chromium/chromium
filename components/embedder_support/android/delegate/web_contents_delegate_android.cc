@@ -89,21 +89,22 @@ GetImmersivePlaybackConfirmationCallbackMap() {
 
 }  // namespace
 
-WebContentsDelegateAndroid::WebContentsDelegateAndroid(JNIEnv* env,
-                                                       JavaRef<jobject> obj) {
-  Java_WebContentsDelegateAndroid_registerRef(
+WebContentsDelegateAndroid::WebContentsDelegateAndroid(
+    JNIEnv* env,
+    JavaRef<JWebContentsDelegateAndroid> obj) {
+  WebContentsDelegateAndroidJni::registerRef(
       env, reinterpret_cast<intptr_t>(this), obj);
 }
 
 WebContentsDelegateAndroid::~WebContentsDelegateAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  Java_WebContentsDelegateAndroid_unregisterRef(
+  WebContentsDelegateAndroidJni::unregisterRef(
       env, reinterpret_cast<intptr_t>(this));
 }
 
-ScopedJavaLocalRef<jobject> WebContentsDelegateAndroid::GetJavaDelegate(
-    JNIEnv* env) const {
-  return Java_WebContentsDelegateAndroid_getDelegate(
+ScopedJavaLocalRef<JWebContentsDelegateAndroid>
+WebContentsDelegateAndroid::GetJavaDelegate(JNIEnv* env) const {
+  return WebContentsDelegateAndroidJni::getDelegate(
       env, reinterpret_cast<intptr_t>(this));
 }
 
@@ -149,7 +150,7 @@ WebContents* WebContentsDelegateAndroid::OpenURLFromTab(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return WebContentsDelegate::OpenURLFromTab(
         source, params, std::move(navigation_handle_callback));
@@ -158,15 +159,15 @@ WebContents* WebContentsDelegateAndroid::OpenURLFromTab(
   if (disposition == ui::mojom::WindowOpenDisposition::kNewForegroundTab ||
       disposition == ui::mojom::WindowOpenDisposition::kNewBackgroundTab ||
       disposition == ui::mojom::WindowOpenDisposition::kOffTheRecord) {
-    ScopedJavaLocalRef<jobject> java_gurl =
+    ScopedJavaLocalRef<JGURL> java_gurl =
         url::GURLAndroid::FromNativeGURL(env, url);
     ScopedJavaLocalRef<jstring> extra_headers =
         ConvertUTF8ToJavaString(env, params.extra_headers);
-    ScopedJavaLocalRef<jobject> post_data =
+    ScopedJavaLocalRef<JResourceRequestBody> post_data =
         content::ConvertResourceRequestBodyToJavaObject(env, params.post_data);
-    Java_WebContentsDelegateAndroid_openNewTab(
-        env, obj, java_gurl, extra_headers, post_data,
-        static_cast<int>(disposition), params.is_renderer_initiated);
+    obj->openNewTab(env, java_gurl, extra_headers, post_data,
+                    static_cast<int>(disposition),
+                    params.is_renderer_initiated);
     return NULL;
   }
 
@@ -184,43 +185,41 @@ void WebContentsDelegateAndroid::NavigationStateChanged(
     WebContents* source,
     content::InvalidateTypes changed_flags) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_navigationStateChanged(env, obj,
-                                                         changed_flags);
+  obj->navigationStateChanged(env, changed_flags);
 }
 
 void WebContentsDelegateAndroid::VisibleSecurityStateChanged(
     WebContents* source) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_visibleSSLStateChanged(env, obj);
+  obj->visibleSSLStateChanged(env);
 }
 
 void WebContentsDelegateAndroid::ActivateContents(WebContents* contents) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_activateContents(env, obj);
+  obj->activateContents(env);
 }
 
 void WebContentsDelegateAndroid::LoadingStateChanged(
     WebContents* source,
     bool should_show_loading_ui) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_loadingStateChanged(env, obj,
-                                                      should_show_loading_ui);
+  obj->loadingStateChanged(env, should_show_loading_ui);
 }
 
 void WebContentsDelegateAndroid::RendererUnresponsive(
@@ -228,22 +227,22 @@ void WebContentsDelegateAndroid::RendererUnresponsive(
     content::RenderWidgetHost* render_widget_host,
     base::RepeatingClosure hang_monitor_restarter) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_rendererUnresponsive(env, obj);
+  obj->rendererUnresponsive(env);
 }
 
 void WebContentsDelegateAndroid::RendererResponsive(
     WebContents* source,
     content::RenderWidgetHost* render_widget_host) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_rendererResponsive(env, obj);
+  obj->rendererResponsive(env);
 }
 
 bool WebContentsDelegateAndroid::IsWebContentsCreationOverridden(
@@ -254,14 +253,13 @@ bool WebContentsDelegateAndroid::IsWebContentsCreationOverridden(
     const std::string& frame_name,
     const GURL& target_url) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
-  ScopedJavaLocalRef<jobject> java_gurl =
+  ScopedJavaLocalRef<JGURL> java_gurl =
       url::GURLAndroid::FromNativeGURL(env, target_url);
-  return !Java_WebContentsDelegateAndroid_shouldCreateWebContents(env, obj,
-                                                                  java_gurl);
+  return !obj->shouldCreateWebContents(env, java_gurl);
 }
 
 void WebContentsDelegateAndroid::CanDownload(
@@ -269,27 +267,25 @@ void WebContentsDelegateAndroid::CanDownload(
     const std::string& request_method,
     base::OnceCallback<void(bool)> callback) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     std::move(callback).Run(true);
     return;
   }
-  ScopedJavaLocalRef<jobject> j_gurl =
-      url::GURLAndroid::FromNativeGURL(env, url);
+  ScopedJavaLocalRef<JGURL> j_gurl = url::GURLAndroid::FromNativeGURL(env, url);
   ScopedJavaLocalRef<jstring> j_method =
       base::android::ConvertUTF8ToJavaString(env, request_method);
-  bool allowed =
-      Java_WebContentsDelegateAndroid_canDownload(env, obj, j_gurl, j_method);
+  bool allowed = obj->canDownload(env, j_gurl, j_method);
   std::move(callback).Run(allowed);
 }
 
 void WebContentsDelegateAndroid::CloseContents(WebContents* source) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_closeContents(env, obj);
+  obj->closeContents(env);
 }
 
 bool WebContentsDelegateAndroid::DidAddMessageToConsole(
@@ -299,7 +295,7 @@ bool WebContentsDelegateAndroid::DidAddMessageToConsole(
     int32_t line_no,
     const std::u16string& source_id) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return WebContentsDelegate::DidAddMessageToConsole(
         source, log_level, message, line_no, source_id);
@@ -324,8 +320,7 @@ bool WebContentsDelegateAndroid::DidAddMessageToConsole(
     default:
       NOTREACHED();
   }
-  return Java_WebContentsDelegateAndroid_addMessageToConsole(
-      env, obj, jlevel, jmessage, line_no, jsource_id);
+  return obj->addMessageToConsole(env, jlevel, jmessage, line_no, jsource_id);
 }
 
 // Called when the target URL under the cursor changes. For example, when
@@ -333,12 +328,11 @@ bool WebContentsDelegateAndroid::DidAddMessageToConsole(
 void WebContentsDelegateAndroid::UpdateTargetURL(WebContents* source,
                                                  const GURL& url) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_onUpdateTargetUrl(
-      env, obj, url::GURLAndroid::FromNativeGURL(env, url));
+  obj->onUpdateTargetUrl(env, url::GURLAndroid::FromNativeGURL(env, url));
 }
 
 content::KeyboardEventProcessingResult
@@ -351,8 +345,10 @@ WebContentsDelegateAndroid::PreHandleKeyboardEvent(
   ui::WindowAndroid* window = source->GetTopLevelNativeWindow();
   if (window) {
     JNIEnv* env = AttachCurrentThread();
-    switch (Java_WebContentsDelegateAndroid_preHandleKeyboardEvent(
-        env, window->GetJavaObject(), event.os_event)) {
+    // gfx::NativeEvent is untyped on Android; NativeWebKeyboardEvent holds a
+    // KeyEvent.
+    switch (WebContentsDelegateAndroidJni::preHandleKeyboardEvent(
+        env, window->GetJavaObject(), event.os_event.As<JKeyEvent>())) {
       case ui::KeyEventPreHandleResult::kHandled:
         return content::KeyboardEventProcessingResult::HANDLED;
       case ui::KeyEventPreHandleResult::kNotHandled:
@@ -367,18 +363,18 @@ WebContentsDelegateAndroid::PreHandleKeyboardEvent(
 bool WebContentsDelegateAndroid::HandleKeyboardEvent(
     WebContents* source,
     const input::NativeWebKeyboardEvent& event) {
-  JavaRef<jobject> key_event = event.os_event;
+  JavaRef<JKeyEvent> key_event = event.os_event.As<JKeyEvent>();
   if (!key_event.is_null()) {
     JNIEnv* env = AttachCurrentThread();
-    ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+    ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
     if (!obj.is_null()) {
-      Java_WebContentsDelegateAndroid_handleKeyboardEvent(env, obj, key_event);
+      obj->handleKeyboardEvent(env, key_event);
     }
 
     ui::WindowAndroid* window = source->GetTopLevelNativeWindow();
     if (window) {
-      if (Java_WebContentsDelegateAndroid_handleKeyboardEventFallback(
-              env, window->GetJavaObject(), event.os_event)) {
+      if (WebContentsDelegateAndroidJni::handleKeyboardEventFallback(
+              env, window->GetJavaObject(), key_event)) {
         return true;
       }
     }
@@ -388,21 +384,21 @@ bool WebContentsDelegateAndroid::HandleKeyboardEvent(
 
 bool WebContentsDelegateAndroid::TakeFocus(WebContents* source, bool reverse) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return WebContentsDelegate::TakeFocus(source, reverse);
   }
-  return Java_WebContentsDelegateAndroid_takeFocus(env, obj, reverse);
+  return obj->takeFocus(env, reverse);
 }
 
 bool WebContentsDelegateAndroid::ShowRepostFormWarningDialog(
     WebContents* source) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
-  return Java_WebContentsDelegateAndroid_showRepostFormWarningDialog(env, obj);
+  return obj->showRepostFormWarningDialog(env);
 }
 
 void WebContentsDelegateAndroid::RequestImmersivePlaybackConfirmation(
@@ -410,7 +406,7 @@ void WebContentsDelegateAndroid::RequestImmersivePlaybackConfirmation(
     base::OnceCallback<void(content::ImmersivePlaybackConfirmationResult)>
         callback) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     std::move(callback).Run(
         {.status = content::ImmersivePlaybackConfirmationStatus::kFailed});
@@ -442,44 +438,42 @@ void WebContentsDelegateAndroid::RequestImmersivePlaybackConfirmation(
       std::make_unique<ImmersivePlaybackConfirmationCallback>(
           std::move(jni_callback)));
 
-  Java_WebContentsDelegateAndroid_requestImmersivePlaybackConfirmation(
-      env, obj, static_cast<int>(default_options.stereo_mode),
+  obj->requestImmersivePlaybackConfirmation(
+      env, static_cast<int>(default_options.stereo_mode),
       static_cast<int>(default_options.projection_type), callback_id);
 }
 
 bool WebContentsDelegateAndroid::ShouldBlockMediaRequest(const GURL& url) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
-  ScopedJavaLocalRef<jobject> j_gurl =
-      url::GURLAndroid::FromNativeGURL(env, url);
-  return Java_WebContentsDelegateAndroid_shouldBlockMediaRequest(env, obj,
-                                                                 j_gurl);
+  ScopedJavaLocalRef<JGURL> j_gurl = url::GURLAndroid::FromNativeGURL(env, url);
+  return obj->shouldBlockMediaRequest(env, j_gurl);
 }
 
 bool WebContentsDelegateAndroid::CanEnterFullscreenModeForTab(
     content::RenderFrameHost* requesting_frame) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return true;
   }
-  return Java_WebContentsDelegateAndroid_canEnterFullscreenModeForTab(
-      env, obj, requesting_frame->GetJavaRenderFrameHost());
+  return obj->canEnterFullscreenModeForTab(
+      env, requesting_frame->GetJavaRenderFrameHost());
 }
 
 void WebContentsDelegateAndroid::EnterFullscreenModeForTab(
     content::RenderFrameHost* requesting_frame,
     const blink::mojom::FullscreenOptions& options) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_enterFullscreenModeForTab(
-      env, obj, requesting_frame->GetJavaRenderFrameHost(),
+  obj->enterFullscreenModeForTab(
+      env, requesting_frame->GetJavaRenderFrameHost(),
       options.prefers_navigation_bar, options.prefers_status_bar,
       options.display_id);
 }
@@ -488,12 +482,12 @@ void WebContentsDelegateAndroid::FullscreenStateChangedForTab(
     content::RenderFrameHost* requesting_frame,
     const blink::mojom::FullscreenOptions& options) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_fullscreenStateChangedForTab(
-      env, obj, requesting_frame->GetJavaRenderFrameHost(),
+  obj->fullscreenStateChangedForTab(
+      env, requesting_frame->GetJavaRenderFrameHost(),
       options.prefers_navigation_bar, options.prefers_status_bar,
       options.display_id);
 }
@@ -501,54 +495,53 @@ void WebContentsDelegateAndroid::FullscreenStateChangedForTab(
 void WebContentsDelegateAndroid::ExitFullscreenModeForTab(
     WebContents* web_contents) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_exitFullscreenModeForTab(env, obj);
+  obj->exitFullscreenModeForTab(env);
 }
 
 void WebContentsDelegateAndroid::RequestKeyboardLock(WebContents* web_contents,
                                                      bool esc_key_locked) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_requestKeyboardLock(env, obj, esc_key_locked);
+  obj->requestKeyboardLock(env, esc_key_locked);
 }
 
 void WebContentsDelegateAndroid::CancelKeyboardLockRequest(
     WebContents* web_contents) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_cancelKeyboardLockRequest(env, obj);
+  obj->cancelKeyboardLockRequest(env);
 }
 
 bool WebContentsDelegateAndroid::IsFullscreenForTabOrPending(
     const WebContents* web_contents) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
-  return Java_WebContentsDelegateAndroid_isFullscreenForTabOrPending(env, obj);
+  return obj->isFullscreenForTabOrPending(env);
 }
 
 content::FullscreenState WebContentsDelegateAndroid::GetFullscreenState(
     const WebContents* web_contents) const {
   content::FullscreenState state;
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return state;
   }
   state = WebContentsDelegate::GetFullscreenState(web_contents);
-  state.target_display_id =
-      Java_WebContentsDelegateAndroid_getFullscreenTargetDisplay(env, obj);
+  state.target_display_id = obj->getFullscreenTargetDisplay(env);
   return state;
 }
 
@@ -562,92 +555,91 @@ void WebContentsDelegateAndroid::OnDidBlockNavigation(
 
 int WebContentsDelegateAndroid::GetTopControlsHeight() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return 0;
   }
-  return Java_WebContentsDelegateAndroid_getTopControlsHeight(env, obj);
+  return obj->getTopControlsHeight(env);
 }
 
 int WebContentsDelegateAndroid::GetTopControlsMinHeight() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return 0;
   }
-  return Java_WebContentsDelegateAndroid_getTopControlsMinHeight(env, obj);
+  return obj->getTopControlsMinHeight(env);
 }
 
 int WebContentsDelegateAndroid::GetBottomControlsHeight() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return 0;
   }
-  return Java_WebContentsDelegateAndroid_getBottomControlsHeight(env, obj);
+  return obj->getBottomControlsHeight(env);
 }
 
 int WebContentsDelegateAndroid::GetBottomControlsMinHeight() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return 0;
   }
-  return Java_WebContentsDelegateAndroid_getBottomControlsMinHeight(env, obj);
+  return obj->getBottomControlsMinHeight(env);
 }
 
 bool WebContentsDelegateAndroid::ShouldAnimateBrowserControlsHeightChanges() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
-  return Java_WebContentsDelegateAndroid_shouldAnimateBrowserControlsHeightChanges(
-      env, obj);
+  return obj->shouldAnimateBrowserControlsHeightChanges(env);
 }
 
 bool WebContentsDelegateAndroid::DoBrowserControlsShrinkRendererSize(
     content::WebContents* contents) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
-  return Java_WebContentsDelegateAndroid_controlsResizeView(env, obj);
+  return obj->controlsResizeView(env);
 }
 
 int WebContentsDelegateAndroid::GetVirtualKeyboardHeight(
     content::WebContents* contents) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
-  return Java_WebContentsDelegateAndroid_getVirtualKeyboardHeight(env, obj);
+  return obj->getVirtualKeyboardHeight(env);
 }
 
 blink::mojom::DisplayMode WebContentsDelegateAndroid::GetDisplayMode(
     const content::WebContents* web_contents) {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return blink::mojom::DisplayMode::kUndefined;
   }
 
   return static_cast<blink::mojom::DisplayMode>(
-      Java_WebContentsDelegateAndroid_getDisplayModeChecked(env, obj));
+      obj->getDisplayModeChecked(env));
 }
 
 void WebContentsDelegateAndroid::DidChangeCloseSignalInterceptStatus() {
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_WebContentsDelegateAndroid_didChangeCloseSignalInterceptStatus(env, obj);
+  obj->didChangeCloseSignalInterceptStatus(env);
 }
 
 bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmap(
@@ -655,7 +647,7 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmap(
   TRACE_EVENT("content",
               "WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmap");
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return false;
   }
@@ -678,10 +670,9 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmap(
         }
       },
       std::move(callback));
-  if (Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsBitmap(
-          env, obj,
-          base::android::ToJniCallback<JCaptureResult>(
-              std::move(wrapped_callback)))) {
+  if (obj->maybeCopyContentAreaAsBitmap(
+          env, base::android::ToJniCallback<JCaptureResult>(
+                   std::move(wrapped_callback)))) {
     base::UmaHistogramTimes("Android.MaybeCopyContentAreaAsBitmap.Time",
                             base::TimeTicks::Now() - start_time);
     return true;
@@ -695,7 +686,8 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsHardwareBuffer(
       "content",
       "WebContentsDelegateAndroid::MaybeCopyContentAreaAsHardwareBuffer");
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_delegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> java_delegate =
+      GetJavaDelegate(env);
   if (java_delegate.is_null()) {
     return false;
   }
@@ -713,10 +705,9 @@ bool WebContentsDelegateAndroid::MaybeCopyContentAreaAsHardwareBuffer(
             .Run(result.GetHardwareBuffer(), result.GetReleaseCallback());
       },
       std::move(output_callback));
-  if (Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsHardwareBuffer(
-          env, java_delegate,
-          base::android::ToJniCallback<JCaptureResult>(
-              std::move(wrapped_output_callback)))) {
+  if (java_delegate->maybeCopyContentAreaAsHardwareBuffer(
+          env, base::android::ToJniCallback<JCaptureResult>(
+                   std::move(wrapped_output_callback)))) {
     return true;
   }
   return false;
@@ -726,13 +717,12 @@ SkBitmap WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmapSync() {
   TRACE_EVENT("content",
               "WebContentsDelegateAndroid::MaybeCopyContentAreaAsBitmapSync");
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return SkBitmap();
   }
   ScopedJavaLocalRef<JBitmap> bitmap =
-      Java_WebContentsDelegateAndroid_maybeCopyContentAreaAsBitmapSync(env,
-                                                                       obj);
+      obj->maybeCopyContentAreaAsBitmapSync(env);
   if (bitmap.is_null()) {
     return SkBitmap();
   }
@@ -748,14 +738,13 @@ SkBitmap WebContentsDelegateAndroid::
               "WebContentsDelegateAndroid::"
               "GetBackForwardTransitionFallbackUXInternalPageIcon");
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return SkBitmap();
   }
   // Call Java's #getBackForwardTransitionFallbackUXInternalPageIcon via JNI.
   ScopedJavaLocalRef<JBitmap> bitmap =
-      Java_WebContentsDelegateAndroid_getBackForwardTransitionFallbackUXInternalPageIcon(
-          env, obj);
+      obj->getBackForwardTransitionFallbackUXInternalPageIcon(env);
   if (bitmap.is_null()) {
     return SkBitmap();
   }
@@ -769,28 +758,25 @@ SkBitmap WebContentsDelegateAndroid::
 
 void WebContentsDelegateAndroid::DidBackForwardTransitionAnimationChange() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_didBackForwardTransitionAnimationChange(env,
-                                                                          obj);
+  obj->didBackForwardTransitionAnimationChange(env);
 }
 
 content::BackForwardTransitionAnimationManager::FallbackUXConfig
 WebContentsDelegateAndroid::GetBackForwardTransitionFallbackUXConfig() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return {};
   }
   // Java colors are already in 32bit ARBG, same as `SkColor`.
   int32_t favicon_background =
-      Java_WebContentsDelegateAndroid_getBackForwardTransitionFallbackUXFaviconBackgroundColor(
-          env, obj);
+      obj->getBackForwardTransitionFallbackUXFaviconBackgroundColor(env);
   int32_t page_background =
-      Java_WebContentsDelegateAndroid_getBackForwardTransitionFallbackUXPageBackgroundColor(
-          env, obj);
+      obj->getBackForwardTransitionFallbackUXPageBackgroundColor(env);
   return {
       .rounded_rectangle_color =
           SkColor4f::FromColor(static_cast<SkColor>(favicon_background)),
@@ -801,11 +787,11 @@ WebContentsDelegateAndroid::GetBackForwardTransitionFallbackUXConfig() {
 
 void WebContentsDelegateAndroid::ContentsZoomChange(bool zoom_in) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsDelegateAndroid_contentsZoomChange(env, obj, zoom_in);
+  obj->contentsZoomChange(env, zoom_in);
 }
 
 content::NavigationController::UserAgentOverrideOption
@@ -818,17 +804,14 @@ WebContentsDelegateAndroid::ShouldOverrideUserAgentForPreloading(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     // Fallback to base class version when JNI is unavailable.
     return WebContentsDelegate::ShouldOverrideUserAgentForPreloading(url);
   }
 
-  ScopedJavaLocalRef<jobject> j_url =
-      url::GURLAndroid::FromNativeGURL(env, url);
-  int j_override_option =
-      Java_WebContentsDelegateAndroid_shouldOverrideUserAgentForPreloading(
-          env, obj, j_url);
+  ScopedJavaLocalRef<JGURL> j_url = url::GURLAndroid::FromNativeGURL(env, url);
+  int j_override_option = obj->shouldOverrideUserAgentForPreloading(env, j_url);
   return static_cast<content::NavigationController::UserAgentOverrideOption>(
       j_override_option);
 }
@@ -836,14 +819,14 @@ WebContentsDelegateAndroid::ShouldOverrideUserAgentForPreloading(
 void WebContentsDelegateAndroid::SetContentsBounds(content::WebContents* source,
                                                    const gfx::Rect& bounds) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> obj = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JWebContentsDelegateAndroid> obj = GetJavaDelegate(env);
   if (obj.is_null()) {
     return;
   }
 
-  ScopedJavaLocalRef<jobject> jsource = source->GetJavaWebContents();
+  ScopedJavaLocalRef<JWebContents> jsource = source->GetJavaWebContents();
 
-  Java_WebContentsDelegateAndroid_setContentsBounds(env, obj, jsource, bounds);
+  obj->setContentsBounds(env, jsource, bounds);
 }
 
 void WebContentsDelegateAndroid::PrintCrossProcessSubframe(
@@ -860,7 +843,6 @@ void WebContentsDelegateAndroid::PrintCrossProcessSubframe(
 }
 
 static void JNI_WebContentsDelegateAndroid_OnImmersivePlaybackConfirmation(
-    JNIEnv* env,
     int32_t callback_id,
     int32_t status,
     int32_t stereo_mode,

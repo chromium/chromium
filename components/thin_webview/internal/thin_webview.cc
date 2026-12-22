@@ -22,8 +22,7 @@ using web_contents_delegate_android::WebContentsDelegateAndroid;
 namespace thin_webview::android {
 
 static jni_zero::JniUniquePtr<ThinWebView> JNI_ThinWebViewImpl_Init(
-    JNIEnv* env,
-    JavaRef<jobject> jcompositor_view,
+    JavaRef<JCompositorView> jcompositor_view,
     JavaRef<JWindowAndroid> jwindow_android) {
   CompositorView* compositor_view =
       CompositorViewImpl::FromJavaObject(jcompositor_view);
@@ -51,12 +50,13 @@ void ThinWebView::PrimaryPageChanged(content::Page& page) {
   }
 }
 
-void ThinWebView::SetWebContents(JNIEnv* env,
-                                 JavaRef<JWebContents> jweb_contents,
-                                 JavaRef<jobject> jweb_contents_delegate,
-                                 bool enable_permission_requests,
-                                 bool support_theming,
-                                 bool enable_browser_autofill) {
+void ThinWebView::SetWebContents(
+    JNIEnv* env,
+    JavaRef<JWebContents> jweb_contents,
+    JavaRef<JWebContentsDelegateAndroid> jweb_contents_delegate,
+    bool enable_permission_requests,
+    bool support_theming,
+    bool enable_browser_autofill) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
   WebContentsDelegateAndroid* delegate =
@@ -134,8 +134,7 @@ void ThinWebView::ResetColorProviderSourceIfStillHosted() {
 }
 
 void ThinWebView::SetContextMenuPopulatorFactory(
-    JNIEnv* env,
-    JavaRef<jobject> jpopulator_factory) {
+    JavaRef<JContextMenuPopulatorFactory> jpopulator_factory) {
   if (!web_contents_) {
     return;
   }
@@ -143,7 +142,7 @@ void ThinWebView::SetContextMenuPopulatorFactory(
       web_contents_.get(), jpopulator_factory);
 }
 
-void ThinWebView::SizeChanged(JNIEnv* env, int32_t width, int32_t height) {
+void ThinWebView::SizeChanged(int32_t width, int32_t height) {
   view_size_ = gfx::Size(width, height);
 
   // TODO(shaktisahu): If we want to use a different size for WebContents, e.g.

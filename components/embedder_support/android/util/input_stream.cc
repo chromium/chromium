@@ -38,7 +38,7 @@ BASE_FEATURE(kEnableCustomInputStreamBufferSize,
              base::FEATURE_DISABLED_BY_DEFAULT);
 
 // Effectively the maximum number of bytes that will be copied during a JNI call
-// to Java_InputStreamUtil_read.
+// to InputStreamUtilJni::read.
 const base::FeatureParam<int> kBufferSize{&kEnableCustomInputStreamBufferSize,
                                           "BufferSize", 4096};
 
@@ -52,7 +52,7 @@ int InputStream::GetIntermediateBufferSize() {
 
 InputStream::InputStream() = default;
 
-InputStream::InputStream(JavaRef<jobject> stream) : jobject_(stream) {
+InputStream::InputStream(JavaRef<JInputStream> stream) : jobject_(stream) {
   DCHECK(stream);
 }
 
@@ -78,12 +78,12 @@ InputStream::~InputStream() {
 
   JNIEnv* env = AttachCurrentThread();
   if (jobject_.obj())
-    Java_InputStreamUtil_close(env, jobject_);
+    InputStreamUtilJni::close(env, jobject_);
 }
 
 bool InputStream::BytesAvailable(int* bytes_available) const {
   JNIEnv* env = AttachCurrentThread();
-  int bytes = Java_InputStreamUtil_available(env, jobject_);
+  int bytes = InputStreamUtilJni::available(env, jobject_);
   if (bytes == kExceptionThrownStatusCode)
     return false;
   *bytes_available = bytes;
@@ -92,7 +92,7 @@ bool InputStream::BytesAvailable(int* bytes_available) const {
 
 bool InputStream::Skip(int64_t n, int64_t* bytes_skipped) {
   JNIEnv* env = AttachCurrentThread();
-  int bytes = Java_InputStreamUtil_skip(env, jobject_, n);
+  int bytes = InputStreamUtilJni::skip(env, jobject_, n);
   if (bytes < 0)
     return false;
   if (bytes > n)
@@ -122,7 +122,7 @@ bool InputStream::Read(net::IOBuffer* dest, int length, int* bytes_read) {
     const int max_transfer_length =
         std::min(remaining_length, GetIntermediateBufferSize());
     base::TimeTicks java_read_start = base::TimeTicks::Now();
-    const int transfer_length = Java_InputStreamUtil_read(
+    const int transfer_length = InputStreamUtilJni::read(
         env, jobject_, buffer_, 0, max_transfer_length);
     total_java_read_time_ += base::TimeTicks::Now() - java_read_start;
     if (transfer_length == kExceptionThrownStatusCode)

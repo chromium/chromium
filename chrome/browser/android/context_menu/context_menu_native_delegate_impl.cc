@@ -282,9 +282,9 @@ void ContextMenuNativeDelegateImpl::ShowInterestInElement(JNIEnv* env) {
 }
 
 static jni_zero::JniUniquePtr<ContextMenuNativeDelegateImpl>
-JNI_ContextMenuNativeDelegateImpl_Init(JNIEnv* env,
-                                       content::WebContents* web_contents,
-                                       JavaRef<jobject> jcontext_menu_params) {
+JNI_ContextMenuNativeDelegateImpl_Init(
+    content::WebContents* web_contents,
+    JavaRef<JContextMenuParams> jcontext_menu_params) {
   CHECK(web_contents, base::NotFatalUntil::M161);
   auto* params =
       context_menu::ContextMenuParamsFromJavaObject(jcontext_menu_params);

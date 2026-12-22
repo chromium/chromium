@@ -54,7 +54,7 @@ void OverlayPanelContent::SetWebContents(
   web_contents_->SetIsOverlayContent(true);
   web_contents_delegate_ = std::make_unique<
       web_contents_delegate_android::WebContentsDelegateAndroid>(
-      env, jweb_contents_delegate);
+      env, jweb_contents_delegate.As<JWebContentsDelegateAndroid>());
   web_contents_->SetDelegate(web_contents_delegate_.get());
 }
 

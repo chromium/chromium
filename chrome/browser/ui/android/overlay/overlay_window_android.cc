@@ -186,8 +186,8 @@ void OverlayWindowAndroid::Hide(JNIEnv* env) {
 void OverlayWindowAndroid::CompositorViewCreated(
     JNIEnv* env,
     jni_zero::JavaRef<jobject> compositor_view) {
-  compositor_view_ =
-      thin_webview::android::CompositorView::FromJavaObject(compositor_view);
+  compositor_view_ = thin_webview::android::CompositorView::FromJavaObject(
+      compositor_view.As<JCompositorView>());
   CHECK(compositor_view_, base::NotFatalUntil::M162);
   compositor_view_->SetRootLayer(surface_layer_);
 }

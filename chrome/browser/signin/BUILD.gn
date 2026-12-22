@@ -376,6 +376,11 @@ source_set("impl") {
       "//chrome/browser/reading_list",
       "//chrome/browser/signin/services/android:jni_headers",
       "//chrome/browser/unified_consent",
+
+      # For chrome_signin_proxying_url_loader_factory.cc ->
+      # tab_web_contents_delegate_android.h ->
+      # WebContentsDelegateAndroid_shared_jni.h.
+      "//components/embedder_support/android:web_contents_delegate_jni",
       "//components/password_manager/core/browser/features:password_features",
       "//components/signin/public/android:jni_headers",
     ]

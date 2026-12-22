@@ -29,7 +29,7 @@ base::android::FeatureMap* GetFeatureMap() {
 
 }  // namespace
 
-static int64_t JNI_ThinWebViewFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_ThinWebViewFeatureMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

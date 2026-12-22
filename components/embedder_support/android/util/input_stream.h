@@ -34,9 +34,8 @@ class InputStream {
   // InputStream into C++'s net::IOBuffer.
   static int GetIntermediateBufferSize();
 
-  // |stream| should be an instance of the InputStream Java class.
   // |stream| can't be null.
-  explicit InputStream(jni_zero::JavaRef<jobject> stream);
+  explicit InputStream(jni_zero::JavaRef<JInputStream> stream);
 
   InputStream(const InputStream&) = delete;
   InputStream& operator=(const InputStream&) = delete;
@@ -44,7 +43,7 @@ class InputStream {
   virtual ~InputStream();
 
   // Gets the underlying Java object. Guaranteed non-NULL.
-  const jni_zero::JavaRef<jobject>& jobj() const { return jobject_; }
+  const jni_zero::JavaRef<JInputStream>& jobj() const { return jobject_; }
 
   // Sets |bytes_available| to the number of bytes that can be read (or skipped
   // over) from this input stream without blocking by the next caller of a
@@ -72,8 +71,8 @@ class InputStream {
   InputStream();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
-  jni_zero::ScopedJavaGlobalRef<jbyteArray> buffer_;
+  jni_zero::ScopedJavaGlobalRef<JInputStream> jobject_;
+  jni_zero::ScopedJavaGlobalRef<JArray<int8_t>> buffer_;
 
   int total_bytes_read_ = 0;
 

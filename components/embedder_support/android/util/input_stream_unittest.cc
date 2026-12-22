@@ -49,7 +49,7 @@ class InputStreamTest : public Test {
                                                   int bytes_requested,
                                                   int* bytes_read) {
     std::unique_ptr<InputStream> input_stream =
-        Java_InputStreamUnittest_getCountingStream(env_, stream_size);
+        InputStreamUnittestJni::getCountingStream(env_, stream_size);
     EXPECT_TRUE(input_stream);
     auto buffer = base::MakeRefCounted<IOBufferWithSize>(bytes_requested);
 
@@ -62,13 +62,13 @@ class InputStreamTest : public Test {
 
 TEST_F(InputStreamTest, NullStreamJniConversion) {
   std::unique_ptr<InputStream> input_stream =
-      Java_InputStreamUnittest_getNullStream(env_);
+      InputStreamUnittestJni::getNullStream(env_);
   EXPECT_FALSE(input_stream);
 }
 
 TEST_F(InputStreamTest, ReadEmptyStream) {
   std::unique_ptr<InputStream> input_stream =
-      Java_InputStreamUnittest_getEmptyStream(env_);
+      InputStreamUnittestJni::getEmptyStream(env_);
   EXPECT_TRUE(input_stream);
 
   const int bytes_requested = 10;
@@ -140,7 +140,7 @@ TEST_F(InputStreamTest, CustomInputStreamBufferSize) {
 
 TEST_F(InputStreamTest, DoesNotCrashWhenExceptionThrown) {
   std::unique_ptr<InputStream> input_stream =
-      Java_InputStreamUnittest_getThrowingStream(env_);
+      InputStreamUnittestJni::getThrowingStream(env_);
   EXPECT_TRUE(input_stream);
 
   int64_t bytes_skipped;

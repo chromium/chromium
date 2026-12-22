@@ -16,18 +16,17 @@ static_library("internal") {
   ]
 
   deps = [
-    ":jni_headers",
     "//cc/slim",
     "//skia",
   ]
 
   public_deps = [
+    ":jni_headers",
     "//base",
     "//components/embedder_support/android:web_contents_delegate",
     "//components/thin_webview",
     "//content/public/browser",
     "//ui/android",
-    "//ui/gl:surface_jni_headers",
   ]
 }
 

@@ -5,13 +5,13 @@
 #ifndef COMPONENTS_THIN_WEBVIEW_INTERNAL_COMPOSITOR_VIEW_IMPL_H_
 #define COMPONENTS_THIN_WEBVIEW_INTERNAL_COMPOSITOR_VIEW_IMPL_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/functional/callback.h"
 #include "components/thin_webview/compositor_view.h"
+#include "components/thin_webview/internal/jni_headers/CompositorViewImpl_shared_jni.h"
 #include "content/public/browser/android/compositor_client.h"
 #include "third_party/jni_zero/jni_zero.h"
-#include "ui/gl/surface_jni_headers/Surface_shared_jni.h"
 
 namespace cc::slim {
 class Layer;
@@ -33,8 +33,7 @@ namespace android {
 class CompositorViewImpl : public CompositorView,
                            public content::CompositorClient {
  public:
-  CompositorViewImpl(JNIEnv* env,
-                     jni_zero::JavaRef<jobject> obj,
+  CompositorViewImpl(jni_zero::JavaRef<JCompositorViewImpl> obj,
                      ui::WindowAndroid* window_android,
                      int64_t java_background_color);
 
@@ -43,12 +42,11 @@ class CompositorViewImpl : public CompositorView,
 
   ~CompositorViewImpl() override;
 
-  void SetNeedsComposite(JNIEnv* env);
-  void RunOnNextFrame(JNIEnv* env, base::OnceClosure callback);
-  void SurfaceCreated(JNIEnv* env);
-  void SurfaceDestroyed(JNIEnv* env);
-  void SurfaceChanged(JNIEnv* env,
-                      int32_t format,
+  void SetNeedsComposite();
+  void RunOnNextFrame(base::OnceClosure callback);
+  void SurfaceCreated();
+  void SurfaceDestroyed();
+  void SurfaceChanged(int32_t format,
                       int32_t width,
                       int32_t height,
                       bool can_be_used_with_surface_control,
@@ -62,7 +60,7 @@ class CompositorViewImpl : public CompositorView,
   void UpdateLayerTreeHost() override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> obj_;
+  jni_zero::ScopedJavaGlobalRef<JCompositorViewImpl> obj_;
   std::unique_ptr<content::Compositor> compositor_;
   scoped_refptr<cc::slim::SolidColorLayer> root_layer_;
 

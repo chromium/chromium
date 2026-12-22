@@ -34,8 +34,7 @@ net::registry_controlled_domains::PrivateRegistryFilter GetRegistryFilter(
 
 // Returns whether the given URLs have the same domain or host.
 // See net::registry_controlled_domains::SameDomainOrHost for details.
-static bool JNI_UrlUtilities_SameDomainOrHost(JNIEnv* env,
-                                              const std::string& url_1_str,
+static bool JNI_UrlUtilities_SameDomainOrHost(const std::string& url_1_str,
                                               const std::string& url_2_str,
                                               bool include_private) {
   GURL url_1(url_1_str);
@@ -50,8 +49,7 @@ static bool JNI_UrlUtilities_SameDomainOrHost(JNIEnv* env,
 
 // Returns the Domain and Registry of the given URL.
 // See net::registry_controlled_domains::GetDomainAndRegistry for details.
-static std::string JNI_UrlUtilities_GetDomainAndRegistry(JNIEnv* env,
-                                                         const std::string& url,
+static std::string JNI_UrlUtilities_GetDomainAndRegistry(const std::string& url,
                                                          bool include_private) {
   GURL gurl(url);
   if (gurl.is_empty()) {
@@ -66,8 +64,7 @@ static std::string JNI_UrlUtilities_GetDomainAndRegistry(JNIEnv* env,
 
 // Return whether the given URL uses the Google.com domain.
 // See google_util::IsGoogleDomainUrl for details.
-static bool JNI_UrlUtilities_IsGoogleDomainUrl(JNIEnv* env,
-                                               const std::string& url,
+static bool JNI_UrlUtilities_IsGoogleDomainUrl(const std::string& url,
                                                bool allow_non_standard_port) {
   GURL gurl(url);
   if (gurl.is_empty()) {
@@ -81,8 +78,7 @@ static bool JNI_UrlUtilities_IsGoogleDomainUrl(JNIEnv* env,
 
 // Returns whether the given URL is a Google.com domain or sub-domain.
 // See google_util::IsGoogleDomainUrl for details.
-static bool JNI_UrlUtilities_IsGoogleSubDomainUrl(JNIEnv* env,
-                                                  const std::string& url) {
+static bool JNI_UrlUtilities_IsGoogleSubDomainUrl(const std::string& url) {
   GURL gurl(url);
   if (gurl.is_empty()) {
     return false;
@@ -94,8 +90,7 @@ static bool JNI_UrlUtilities_IsGoogleSubDomainUrl(JNIEnv* env,
 
 // Returns whether the given URL is a Google.com Search URL.
 // See google_util::IsGoogleSearchUrl for details.
-static bool JNI_UrlUtilities_IsGoogleSearchUrl(JNIEnv* env,
-                                               const std::string& url) {
+static bool JNI_UrlUtilities_IsGoogleSearchUrl(const std::string& url) {
   GURL gurl(url);
   if (gurl.is_empty()) {
     return false;
@@ -105,8 +100,7 @@ static bool JNI_UrlUtilities_IsGoogleSearchUrl(JNIEnv* env,
 
 // Returns whether the given URL is the Google Web Search URL.
 // See google_util::IsGoogleHomePageUrl for details.
-static bool JNI_UrlUtilities_IsGoogleHomePageUrl(JNIEnv* env,
-                                                 const std::string& url) {
+static bool JNI_UrlUtilities_IsGoogleHomePageUrl(const std::string& url) {
   GURL gurl(url);
   if (gurl.is_empty()) {
     return false;
@@ -114,8 +108,7 @@ static bool JNI_UrlUtilities_IsGoogleHomePageUrl(JNIEnv* env,
   return google_util::IsGoogleHomePageUrl(gurl);
 }
 
-static bool JNI_UrlUtilities_IsUrlWithinScope(JNIEnv* env,
-                                              const std::string& url,
+static bool JNI_UrlUtilities_IsUrlWithinScope(const std::string& url,
                                               const std::string& scope_url) {
   GURL gurl(url);
   GURL gscope_url(scope_url);
@@ -128,7 +121,6 @@ static bool JNI_UrlUtilities_IsUrlWithinScope(JNIEnv* env,
 // Returns whether the given URLs match, ignoring the fragment portions of the
 // URLs.
 static bool JNI_UrlUtilities_UrlsMatchIgnoringFragments(
-    JNIEnv* env,
     const std::string& url,
     const std::string& url2) {
   GURL gurl(url);
@@ -147,8 +139,7 @@ static bool JNI_UrlUtilities_UrlsMatchIgnoringFragments(
 }
 
 // Returns whether the given URLs have fragments that differ.
-static bool JNI_UrlUtilities_UrlsFragmentsDiffer(JNIEnv* env,
-                                                 const std::string& url,
+static bool JNI_UrlUtilities_UrlsFragmentsDiffer(const std::string& url,
                                                  const std::string& url2) {
   GURL gurl(url);
   GURL gurl2(url2);
@@ -162,14 +153,12 @@ static bool JNI_UrlUtilities_UrlsFragmentsDiffer(JNIEnv* env,
 }
 
 static std::string JNI_UrlUtilities_EscapeQueryParamValue(
-    JNIEnv* env,
     const std::string& url,
     bool use_plus) {
   return base::EscapeQueryParamValue(url, use_plus);
 }
 
 static std::optional<std::string> JNI_UrlUtilities_GetValueForKeyInQuery(
-    JNIEnv* env,
     const GURL& url,
     const std::string& key) {
   std::string out;
@@ -179,7 +168,7 @@ static std::optional<std::string> JNI_UrlUtilities_GetValueForKeyInQuery(
   return out;
 }
 
-static GURL JNI_UrlUtilities_ClearPort(JNIEnv* env, const GURL& url) {
+static GURL JNI_UrlUtilities_ClearPort(const GURL& url) {
   GURL::Replacements remove_port;
   remove_port.ClearPort();
   return url.ReplaceComponents(remove_port);

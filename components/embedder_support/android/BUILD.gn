@@ -16,8 +16,8 @@ static_library("simple_factory_key") {
     "simple_factory_key/simple_factory_key_handle.cc",
     "simple_factory_key/simple_factory_key_handle.h",
   ]
+  public_deps = [ ":simple_factory_key_jni" ]
   deps = [
-    ":simple_factory_key_jni",
     "//base",
     "//components/keyed_service/core",
   ]
@@ -85,13 +85,9 @@ static_library("view") {
     "view/content_view_render_view.h",
   ]
 
-  public_deps = [
-    "//content/public/android:content_public_browser_jni",
-    "//ui/gl:surface_jni_headers",
-  ]
+  public_deps = [ ":view_jni" ]
 
   deps = [
-    ":view_jni",
     "//base",
     "//cc/slim",
     "//content/public/browser",
@@ -120,8 +116,9 @@ static_library("web_contents_delegate") {
     "delegate/web_contents_delegate_android.h",
   ]
 
+  public_deps = [ ":web_contents_delegate_jni" ]
+
   deps = [
-    ":web_contents_delegate_jni",
     "//base",
     "//components/input",
     "//content/public/browser",
@@ -141,7 +138,10 @@ static_library("web_contents_delegate") {
 }
 
 generate_jni("context_menu_jni") {
-  sources = [ "java/src/org/chromium/components/embedder_support/contextmenu/ContextMenuParams.java" ]
+  sources = [
+    "java/src/org/chromium/components/embedder_support/contextmenu/ContextMenuParams.java",
+    "java/src/org/chromium/components/embedder_support/contextmenu/ContextMenuPopulatorFactory.java",
+  ]
 }
 
 static_library("context_menu") {
@@ -150,8 +150,8 @@ static_library("context_menu") {
     "contextmenu/context_menu_builder.h",
     "contextmenu/context_menu_image_format.h",
   ]
+  public_deps = [ ":context_menu_jni" ]
   deps = [
-    ":context_menu_jni",
     "//base",
     "//content/public/browser",
     "//content/public/common",

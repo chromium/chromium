@@ -10,6 +10,7 @@
 #include "base/compiler_specific.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/safety_checks.h"
+#include "components/embedder_support/android/web_contents_delegate_jni/HtmlColorPickerBridge_shared_jni.h"
 #include "content/public/browser/color_chooser.h"
 #include "third_party/blink/public/mojom/choosers/color_chooser.mojom.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -36,14 +37,14 @@ class HtmlColorPickerBridge : public content::ColorChooser {
 
   ~HtmlColorPickerBridge() override;
 
-  void OnColorChosen(JNIEnv* env, int32_t color);
+  void OnColorChosen(int32_t color);
 
   // ColorPicker interface
   void End() override;
   void SetSelectedColor(SkColor color) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_color_chooser_;
+  jni_zero::ScopedJavaGlobalRef<JHtmlColorPickerBridge> j_color_chooser_;
 
   // The web contents invoking the color chooser.  No ownership. because it will
   // outlive this class.
