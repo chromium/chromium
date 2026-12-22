@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <atomic>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -9,9 +10,11 @@
 
 #include "base/command_line.h"
 #include "base/json/json_writer.h"
+#include "base/location.h"
 #include "base/memory/raw_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/strcat.h"
+#include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
@@ -123,8 +126,8 @@ class GlicUserStatusBrowserTest : public InProcessBrowserTest {
             optimization_guide::prefs::GeminiSettingsPolicyState::kEnabled));
 
 #if !BUILDFLAG(IS_CHROMEOS)
-    // TODO(crbug.com/460830699): Evaluate whether this is necessary on
-    // ChromeOS.
+    // `DisableAutomaticManagementDisclaimerUntilReset()` is gated on
+    // `ENABLE_DICE_SUPPORT`, which is not enabled on ChromeOS.
     disclaimer_service_resetter_ =
         enterprise_util::DisableAutomaticManagementDisclaimerUntilReset(
             profile());
@@ -253,7 +256,9 @@ class GlicUserStatusBrowserTest : public InProcessBrowserTest {
   raw_ptr<signin::IdentityManager> identity_manager_;
   raw_ptr<signin::IdentityTestEnvironment> identity_test_env_;
   network::TestURLLoaderFactory test_url_loader_factory_;
+#if !BUILDFLAG(IS_CHROMEOS)
   base::ScopedClosureRunner disclaimer_service_resetter_;
+#endif  // !BUILDFLAG(IS_CHROMEOS)
   std::optional<net::test_server::HttpRequest> most_recent_request_;
 };
 
@@ -287,16 +292,10 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest, EnterpriseSignInEnabled) {
   EXPECT_TRUE(IsGlicEnabled());
 }
 
-// TODO(460830699): Re-enable on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_EnterpriseSignInEnabledGeminiSettings \
-  DISABLED_EnterpriseSignInEnabledGeminiSettings
-#else
-#define MAYBE_EnterpriseSignInEnabledGeminiSettings \
-  EnterpriseSignInEnabledGeminiSettings
-#endif
+#if !BUILDFLAG(IS_CHROMEOS)
+// Signing out of the primary account is not supported on ChromeOS.
 IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest,
-                       MAYBE_EnterpriseSignInEnabledGeminiSettings) {
+                       EnterpriseSignInEnabledGeminiSettings) {
   policy::ScopedManagementServiceOverrideForTesting platform_management(
       policy::ManagementServiceFactory::GetForProfile(profile()),
       policy::EnterpriseManagementAuthority::CLOUD);
@@ -380,6 +379,54 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest,
   ASSERT_TRUE(base::test::RunUntil(
       [&]() { return GetCachedStatusDict().has_value(); }));
   ASSERT_TRUE(request_received);
+}
+#endif  // !BUILDFLAG(IS_CHROMEOS)
+
+IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest,
+                       EnterpriseSignInDisabledGeminiSettings) {
+  policy::ScopedManagementServiceOverrideForTesting platform_management(
+      policy::ManagementServiceFactory::GetForProfile(profile()),
+      policy::EnterpriseManagementAuthority::CLOUD);
+
+  // Setting `kGeminiSettings` to disabled prevents sending a user status RPC.
+  profile()->GetPrefs()->SetInteger(
+      optimization_guide::prefs::kGeminiSettings,
+      std::to_underlying(
+          optimization_guide::prefs::GeminiSettingsPolicyState::kDisabled));
+
+  ASSERT_FALSE(GetCachedStatusDict().has_value());
+
+  std::atomic<bool> request_received{false};
+  embedded_test_server()->RegisterRequestHandler(base::BindLambdaForTesting(
+      [&request_received](const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        if (request.relative_url != kGlicUserStatusRelativeTestUrl) {
+          return nullptr;
+        }
+        request_received.store(true);
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        response->set_code(net::HTTP_OK);
+        response->set_content(
+            R"({"isGlicEnabled": true, "isAccessDeniedByAdmin": false})");
+        response->set_content_type("application/json");
+        return response;
+      }));
+  net::test_server::EmbeddedTestServerHandle test_server_handle =
+      embedded_test_server()->StartAndReturnHandle();
+  ASSERT_TRUE(test_server_handle);
+
+  SetGlicUserStatusUrlForTest();
+
+  SimulatePrimaryAccountChangedSignIn(&kEnterpriseAccount);
+
+  // Wait longer than the request delay to confirm no RPC is sent.
+  base::RunLoop run_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostDelayedTask(
+      FROM_HERE, run_loop.QuitClosure(), base::Milliseconds(300));
+  run_loop.Run();
+
+  EXPECT_FALSE(request_received.load());
+  EXPECT_FALSE(GetCachedStatusDict().has_value());
 }
 
 IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest,
@@ -751,13 +798,9 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest,
   EXPECT_FALSE(IsGlicEnabled());
 }
 
-// TODO(460830699): Re-enable on ChromeOS.
-#if BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_EnterpriseSignOut DISABLED_EnterpriseSignOut
-#else
-#define MAYBE_EnterpriseSignOut EnterpriseSignOut
-#endif
-IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest, MAYBE_EnterpriseSignOut) {
+#if !BUILDFLAG(IS_CHROMEOS)
+// Signing out of the primary account is not supported on ChromeOS.
+IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest, EnterpriseSignOut) {
   policy::ScopedManagementServiceOverrideForTesting platform_management(
       policy::ManagementServiceFactory::GetForProfile(profile()),
       policy::EnterpriseManagementAuthority::CLOUD);
@@ -790,6 +833,7 @@ IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest, MAYBE_EnterpriseSignOut) {
   // account is signed in. The UserStatusCheck is true when pref is cleared.
   EXPECT_FALSE(IsGlicEnabled());
 }
+#endif  // !BUILDFLAG(IS_CHROMEOS)
 
 IN_PROC_BROWSER_TEST_F(GlicUserStatusBrowserTest, NonEnterpriseSignIn) {
   bool request_received = false;
