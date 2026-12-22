@@ -118,7 +118,7 @@ AwSettings::~AwSettings() {
   ScopedJavaLocalRef<JAwSettings> scoped_obj = aw_settings_.get(env);
   if (!scoped_obj)
     return;
-  Java_AwSettings_nativeAwSettingsGone(env, scoped_obj);
+  scoped_obj->nativeAwSettingsGone(env);
 }
 
 bool AwSettings::GetJavaScriptCanOpenWindowsAutomatically() {
@@ -145,7 +145,7 @@ bool AwSettings::IsBackForwardCacheEnabled() {
   return bfcache_enabled_in_java_settings_;
 }
 
-void AwSettings::Destroy(JNIEnv* env, JavaRef<JAwSettings> obj) {
+void AwSettings::Destroy(JavaRef<JAwSettings> obj) {
   delete this;
 }
 
@@ -156,12 +156,12 @@ AwSettings* AwSettings::FromWebContents(content::WebContents* web_contents) {
 bool AwSettings::GetBlockNetworkLoads() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   ScopedJavaLocalRef<JAwSettings> scoped_obj = aw_settings_.get(env);
-  return scoped_obj && Java_AwSettings_getBlockNetworkLoads(env, scoped_obj);
+  return scoped_obj && scoped_obj->getBlockNetworkLoads(env);
 }
 
 bool AwSettings::GetAllowSniffingFileUrls() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AwSettings_getAllowSniffingFileUrls(env);
+  return AwSettingsJni::getAllowSniffingFileUrls(env);
 }
 
 AwRenderViewHostExt* AwSettings::GetAwRenderViewHostExt() {
@@ -173,8 +173,7 @@ AwRenderViewHostExt* AwSettings::GetAwRenderViewHostExt() {
   return contents->render_view_host_ext();
 }
 
-void AwSettings::ResetScrollAndScaleState(JNIEnv* env,
-                                          JavaRef<JAwSettings> obj) {
+void AwSettings::ResetScrollAndScaleState(JavaRef<JAwSettings> obj) {
   AwRenderViewHostExt* rvhe = GetAwRenderViewHostExt();
   if (!rvhe)
     return;
@@ -188,15 +187,15 @@ void AwSettings::UpdateEverything() {
   if (!scoped_obj)
     return;
   // Grab the lock and call UpdateEverythingLocked.
-  Java_AwSettings_updateEverything(env, scoped_obj);
+  scoped_obj->updateEverything(env);
 }
 
 void AwSettings::UpdateEverythingLocked(JNIEnv* env, JavaRef<JAwSettings> obj) {
   base::AutoReset<bool> auto_reset(&in_update_everything_locked_, true);
   UpdateInitialPageScaleLocked(env, obj);
-  UpdateWebkitPreferencesLocked(env, obj);
+  UpdateWebkitPreferencesLocked(obj);
   UpdateUserAgentLocked(env, obj);
-  UpdateRendererPreferencesLocked(env, obj);
+  UpdateRendererPreferencesLocked(obj);
   UpdateOffscreenPreRasterLocked(env, obj);
   UpdateWillSuppressErrorStateLocked(env, obj);
   UpdateCookiePolicyLocked(env, obj);
@@ -216,11 +215,10 @@ void AwSettings::UpdateUserAgentLocked(JNIEnv* env, JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
-  std::optional<std::string> ua_string_override =
-      Java_AwSettings_getUserAgentLocked(env, obj);
+  std::optional<std::string> ua_string_override = obj->getUserAgentLocked(env);
   bool ua_overidden = ua_string_override.has_value();
   bool ua_metadata_overridden =
-      Java_AwSettings_getHasUserAgentMetadataOverridesLocked(env, obj);
+      obj->getHasUserAgentMetadataOverridesLocked(env);
 
   if (ua_overidden) {
     std::string ua_default = GetUserAgent();
@@ -272,8 +270,7 @@ void AwSettings::UpdateUserAgentLocked(JNIEnv* env, JavaRef<JAwSettings> obj) {
     controller.GetEntryAtIndex(i)->SetIsOverridingUserAgent(ua_overidden);
 }
 
-void AwSettings::UpdateWebkitPreferencesLocked(JNIEnv* env,
-                                               JavaRef<JAwSettings> obj) {
+void AwSettings::UpdateWebkitPreferencesLocked(JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
   AwRenderViewHostExt* render_view_host_ext = GetAwRenderViewHostExt();
@@ -289,13 +286,11 @@ void AwSettings::UpdateInitialPageScaleLocked(JNIEnv* env,
   if (!rvhe)
     return;
 
-  float initial_page_scale_percent =
-      Java_AwSettings_getInitialPageScalePercentLocked(env, obj);
+  float initial_page_scale_percent = obj->getInitialPageScalePercentLocked(env);
   if (initial_page_scale_percent == 0) {
     rvhe->SetInitialPageScale(-1);
   } else {
-    float dip_scale =
-        static_cast<float>(Java_AwSettings_getDipScaleLocked(env, obj));
+    float dip_scale = static_cast<float>(obj->getDipScaleLocked(env));
     rvhe->SetInitialPageScale(initial_page_scale_percent / dip_scale / 100.0f);
   }
 }
@@ -306,12 +301,11 @@ void AwSettings::UpdateWillSuppressErrorStateLocked(JNIEnv* env,
   if (!rvhe)
     return;
 
-  bool suppress = Java_AwSettings_getWillSuppressErrorPageLocked(env, obj);
+  bool suppress = obj->getWillSuppressErrorPageLocked(env);
   rvhe->SetWillSuppressErrorPage(suppress);
 }
 
-void AwSettings::UpdateRendererPreferencesLocked(JNIEnv* env,
-                                                 JavaRef<JAwSettings> obj) {
+void AwSettings::UpdateRendererPreferencesLocked(JavaRef<JAwSettings> obj) {
   if (!web_contents())
     return;
 
@@ -361,8 +355,7 @@ void AwSettings::UpdateCookiePolicyLocked(JNIEnv* env,
   if (!web_contents())
     return;
 
-  allow_third_party_cookies_ =
-      Java_AwSettings_getAcceptThirdPartyCookiesLocked(env, obj);
+  allow_third_party_cookies_ = obj->getAcceptThirdPartyCookiesLocked(env);
 }
 
 void AwSettings::UpdateJavaScriptPolicyLocked(JNIEnv* env,
@@ -370,15 +363,14 @@ void AwSettings::UpdateJavaScriptPolicyLocked(JNIEnv* env,
   if (!web_contents())
     return;
 
-  javascript_enabled_ = Java_AwSettings_getJavaScriptEnabledLocked(env, obj);
+  javascript_enabled_ = obj->getJavaScriptEnabledLocked(env);
 }
 
 void AwSettings::UpdateOffscreenPreRasterLocked(JNIEnv* env,
                                                 JavaRef<JAwSettings> obj) {
   AwContents* contents = AwContents::FromWebContents(web_contents());
   if (contents) {
-    contents->SetOffscreenPreRaster(
-        Java_AwSettings_getOffscreenPreRasterLocked(env, obj));
+    contents->SetOffscreenPreRaster(obj->getOffscreenPreRasterLocked(env));
   }
 }
 
@@ -388,8 +380,7 @@ void AwSettings::UpdateDownloadFaviconsEnabledLocked(JNIEnv* env,
     return;
   }
 
-  download_favicons_ =
-      Java_AwSettings_getDownloadFaviconsEnabledLocked(env, obj);
+  download_favicons_ = obj->getDownloadFaviconsEnabledLocked(env);
 }
 
 void AwSettings::UpdateAllowFileAccessLocked(JNIEnv* env,
@@ -397,7 +388,7 @@ void AwSettings::UpdateAllowFileAccessLocked(JNIEnv* env,
   if (!web_contents())
     return;
 
-  allow_file_access_ = Java_AwSettings_getAllowFileAccess(env, obj);
+  allow_file_access_ = obj->getAllowFileAccess(env);
 }
 
 void AwSettings::UpdateMixedContentModeLocked(JNIEnv* env,
@@ -405,8 +396,8 @@ void AwSettings::UpdateMixedContentModeLocked(JNIEnv* env,
   if (!web_contents())
     return;
 
-  mixed_content_mode_ = static_cast<MixedContentMode>(
-      Java_AwSettings_getMixedContentMode(env, obj));
+  mixed_content_mode_ =
+      static_cast<MixedContentMode>(obj->getMixedContentMode(env));
 }
 
 void AwSettings::UpdateSpeculativeLoadingAllowedLocked(
@@ -415,7 +406,7 @@ void AwSettings::UpdateSpeculativeLoadingAllowedLocked(
   SpeculativeLoadingAllowedFlags previous = speculative_loading_allowed_flags_;
   speculative_loading_allowed_flags_ =
       static_cast<SpeculativeLoadingAllowedFlags>(
-          Java_AwSettings_getSpeculativeLoadingAllowed(env, obj));
+          obj->getSpeculativeLoadingAllowed(env));
 
   if (!in_update_everything_locked_) {
     // The setting was explicitly updated, since this is not part of the
@@ -461,16 +452,14 @@ void AwSettings::UpdateBackForwardCacheEnabledLocked(JNIEnv* env,
       base::FeatureList::IsEnabled(features::kWebViewBackForwardCache);
   bool previous_enabled =
       bfcache_enabled_in_java_settings_ || bfcache_enabled_by_feature_flag;
-  bfcache_enabled_in_java_settings_ =
-      Java_AwSettings_getBackForwardCacheEnabled(env, obj);
+  bfcache_enabled_in_java_settings_ = obj->getBackForwardCacheEnabled(env);
   bool current_enabled =
       bfcache_enabled_in_java_settings_ || bfcache_enabled_by_feature_flag;
 
   if (!current_enabled && previous_enabled && web_contents()) {
     AwContents* contents = AwContents::FromWebContents(web_contents());
-    contents->FlushBackForwardCache(
-        env, static_cast<int>(content::BackForwardCache::NotRestoredReason::
-                                  kWebViewSettingsChanged));
+    contents->FlushBackForwardCache(static_cast<int>(
+        content::BackForwardCache::NotRestoredReason::kWebViewSettingsChanged));
   }
 
   if (!in_update_everything_locked_) {
@@ -495,8 +484,7 @@ void AwSettings::UpdateBackForwardCacheEnabledLocked(JNIEnv* env,
 void AwSettings::UpdateBackForwardCacheSettingsTimeoutLocked(
     JNIEnv* env,
     JavaRef<JAwSettings> obj) {
-  int64_t timeout_in_seconds =
-      Java_AwSettings_getBackForwardCacheSettingsTimeout(env, obj);
+  int64_t timeout_in_seconds = obj->getBackForwardCacheSettingsTimeout(env);
   if (web_contents()) {
     if (timeout_in_seconds != back_forward_cache_timeout_in_seconds_) {
       web_contents()
@@ -511,8 +499,7 @@ void AwSettings::UpdateBackForwardCacheSettingsTimeoutLocked(
 void AwSettings::UpdateBackForwardCacheSettingsMaxPagesInCacheLocked(
     JNIEnv* env,
     JavaRef<JAwSettings> obj) {
-  int max_pages_in_cache =
-      Java_AwSettings_getBackForwardCacheSettingsMaxPagesInCache(env, obj);
+  int max_pages_in_cache = obj->getBackForwardCacheSettingsMaxPagesInCache(env);
   if (web_contents()) {
     if (max_pages_in_cache != back_forward_cache_max_pages_in_cache_) {
       web_contents()
@@ -528,7 +515,7 @@ void AwSettings::UpdateBackForwardCacheSettingsKeepForwardEntriesLocked(
     JNIEnv* env,
     JavaRef<JAwSettings> obj) {
   bool keep_forward_entries =
-      Java_AwSettings_getBackForwardCacheSettingsKeepForwardEntries(env, obj);
+      obj->getBackForwardCacheSettingsKeepForwardEntries(env);
   if (web_contents()) {
     if (keep_forward_entries != back_forward_cache_keep_forward_entries_) {
       web_contents()
@@ -546,7 +533,7 @@ void AwSettings::UpdateGeolocationEnabledLocked(JNIEnv* env,
     return;
   }
 
-  geolocation_enabled_ = Java_AwSettings_getGeolocationEnabled(env, obj);
+  geolocation_enabled_ = obj->getGeolocationEnabled(env);
 }
 
 void AwSettings::RenderViewHostChanged(content::RenderViewHost* old_host,
@@ -567,11 +554,10 @@ void AwSettings::PopulateWebPreferences(WebPreferences* web_prefs) {
   if (!scoped_obj)
     return;
   // Grab the lock and call PopulateWebPreferencesLocked.
-  Java_AwSettings_populateWebPreferences(env, scoped_obj,
-                                         reinterpret_cast<int64_t>(web_prefs));
+  scoped_obj->populateWebPreferences(env, reinterpret_cast<int64_t>(web_prefs));
 }
 
-bool AwSettings::GetShouldDownloadFaviconsOnNavigation(JNIEnv* env) {
+bool AwSettings::GetShouldDownloadFaviconsOnNavigation() {
   return ShouldDownloadFavicon();
 }
 
@@ -597,14 +583,13 @@ void AwSettings::PopulateWebPreferencesLocked(JNIEnv* env,
     // kWebViewGateTextSizeAdjustOnTextAutosizing indicates that the user wants
     // to maintain this old behavior.
     web_prefs->text_size_adjust_enabled =
-        Java_AwSettings_getTextAutosizingEnabledLocked(env, obj);
+        obj->getTextAutosizingEnabledLocked(env);
   } else {
     // The modern approach is for CSS to always honor text-size-adjust.
     web_prefs->text_size_adjust_enabled = true;
   }
 
-  const float font_scale_factor =
-      Java_AwSettings_getTextSizePercentLocked(env, obj) / 100.0f;
+  const float font_scale_factor = obj->getTextSizePercentLocked(env) / 100.0f;
   web_prefs->font_scale_factor = font_scale_factor;
   // By default, WebView scales all fonts by the user's Android font preference,
   // and has for many years.
@@ -612,99 +597,87 @@ void AwSettings::PopulateWebPreferencesLocked(JNIEnv* env,
   web_prefs->force_enable_zoom = false;
 
   web_prefs->standard_font_family_map[blink::web_pref::kCommonScript] =
-      Java_AwSettings_getStandardFontFamilyLocked(env, obj);
+      obj->getStandardFontFamilyLocked(env);
 
   web_prefs->fixed_font_family_map[blink::web_pref::kCommonScript] =
-      Java_AwSettings_getFixedFontFamilyLocked(env, obj);
+      obj->getFixedFontFamilyLocked(env);
 
   web_prefs->sans_serif_font_family_map[blink::web_pref::kCommonScript] =
-      Java_AwSettings_getSansSerifFontFamilyLocked(env, obj);
+      obj->getSansSerifFontFamilyLocked(env);
 
   web_prefs->serif_font_family_map[blink::web_pref::kCommonScript] =
-      Java_AwSettings_getSerifFontFamilyLocked(env, obj);
+      obj->getSerifFontFamilyLocked(env);
 
   web_prefs->cursive_font_family_map[blink::web_pref::kCommonScript] =
-      Java_AwSettings_getCursiveFontFamilyLocked(env, obj);
+      obj->getCursiveFontFamilyLocked(env);
 
   web_prefs->fantasy_font_family_map[blink::web_pref::kCommonScript] =
-      Java_AwSettings_getFantasyFontFamilyLocked(env, obj);
+      obj->getFantasyFontFamilyLocked(env);
 
-  web_prefs->default_encoding =
-      Java_AwSettings_getDefaultTextEncodingLocked(env, obj);
+  web_prefs->default_encoding = obj->getDefaultTextEncodingLocked(env);
 
-  web_prefs->minimum_font_size =
-      Java_AwSettings_getMinimumFontSizeLocked(env, obj);
+  web_prefs->minimum_font_size = obj->getMinimumFontSizeLocked(env);
 
   web_prefs->minimum_logical_font_size =
-      Java_AwSettings_getMinimumLogicalFontSizeLocked(env, obj);
+      obj->getMinimumLogicalFontSizeLocked(env);
 
-  web_prefs->default_font_size =
-      Java_AwSettings_getDefaultFontSizeLocked(env, obj);
+  web_prefs->default_font_size = obj->getDefaultFontSizeLocked(env);
 
-  web_prefs->default_fixed_font_size =
-      Java_AwSettings_getDefaultFixedFontSizeLocked(env, obj);
+  web_prefs->default_fixed_font_size = obj->getDefaultFixedFontSizeLocked(env);
 
   // Blink's LoadsImagesAutomatically and ImagesEnabled must be
   // set cris-cross to Android's. See
   // https://code.google.com/p/chromium/issues/detail?id=224317#c26
-  web_prefs->loads_images_automatically =
-      Java_AwSettings_getImagesEnabledLocked(env, obj);
-  web_prefs->images_enabled =
-      Java_AwSettings_getLoadsImagesAutomaticallyLocked(env, obj);
+  web_prefs->loads_images_automatically = obj->getImagesEnabledLocked(env);
+  web_prefs->images_enabled = obj->getLoadsImagesAutomaticallyLocked(env);
 
-  web_prefs->javascript_enabled =
-      Java_AwSettings_getJavaScriptEnabledLocked(env, obj);
+  web_prefs->javascript_enabled = obj->getJavaScriptEnabledLocked(env);
 
-  web_prefs->allow_file_access_from_workers =
-      Java_AwSettings_getAllowFileAccess(env, obj);
+  web_prefs->allow_file_access_from_workers = obj->getAllowFileAccess(env);
 
   web_prefs->allow_universal_access_from_file_urls =
-      Java_AwSettings_getAllowUniversalAccessFromFileUrlsLocked(env, obj);
+      obj->getAllowUniversalAccessFromFileUrlsLocked(env);
 
   allow_file_access_from_file_urls_ =
-      Java_AwSettings_getAllowFileAccessFromFileUrlsLocked(env, obj);
+      obj->getAllowFileAccessFromFileUrlsLocked(env);
   web_prefs->allow_file_access_from_file_urls =
       allow_file_access_from_file_urls_;
 
   javascript_can_open_windows_automatically_ =
-      Java_AwSettings_getJavaScriptCanOpenWindowsAutomaticallyLocked(env, obj);
+      obj->getJavaScriptCanOpenWindowsAutomaticallyLocked(env);
 
   web_prefs->supports_multiple_windows =
-      Java_AwSettings_getSupportMultipleWindowsLocked(env, obj);
+      obj->getSupportMultipleWindowsLocked(env);
 
   web_prefs->plugins_enabled = false;
 
-  web_prefs->local_storage_enabled =
-      Java_AwSettings_getDomStorageEnabledLocked(env, obj);
+  web_prefs->local_storage_enabled = obj->getDomStorageEnabledLocked(env);
 
   web_prefs->wide_viewport_quirk = true;
-  web_prefs->use_wide_viewport =
-      Java_AwSettings_getUseWideViewportLocked(env, obj);
+  web_prefs->use_wide_viewport = obj->getUseWideViewportLocked(env);
 
   web_prefs->force_zero_layout_height =
-      Java_AwSettings_getForceZeroLayoutHeightLocked(env, obj);
+      obj->getForceZeroLayoutHeightLocked(env);
 
   const bool zero_layout_height_disables_viewport_quirk =
-      Java_AwSettings_getZeroLayoutHeightDisablesViewportQuirkLocked(env, obj);
+      obj->getZeroLayoutHeightDisablesViewportQuirkLocked(env);
   web_prefs->viewport_enabled = !(zero_layout_height_disables_viewport_quirk &&
                                   web_prefs->force_zero_layout_height);
 
-  web_prefs->double_tap_to_zoom_enabled =
-      Java_AwSettings_supportsDoubleTapZoomLocked(env, obj);
+  web_prefs->double_tap_to_zoom_enabled = obj->supportsDoubleTapZoomLocked(env);
 
   web_prefs->initialize_at_minimum_page_scale =
-      Java_AwSettings_getLoadWithOverviewModeLocked(env, obj);
+      obj->getLoadWithOverviewModeLocked(env);
 
   web_prefs->autoplay_policy =
-      Java_AwSettings_getMediaPlaybackRequiresUserGestureLocked(env, obj)
+      obj->getMediaPlaybackRequiresUserGestureLocked(env)
           ? blink::mojom::AutoplayPolicy::kUserGestureRequired
           : blink::mojom::AutoplayPolicy::kNoUserGestureRequired;
 
-  std::optional<std::string> url =
-      Java_AwSettings_getDefaultVideoPosterUrlLocked(env, obj);
+  std::optional<std::string> url = obj->getDefaultVideoPosterUrlLocked(env);
   web_prefs->default_video_poster_url = url.has_value() ? GURL(*url) : GURL();
 
-  bool support_quirks = Java_AwSettings_getSupportLegacyQuirksLocked(env, obj);
+  bool support_quirks = obj->getSupportLegacyQuirksLocked(env);
   // Please see the corresponding Blink settings for bug references.
   web_prefs->support_deprecated_target_density_dpi = support_quirks;
   web_prefs->viewport_meta_merge_content_quirk = support_quirks;
@@ -715,19 +688,17 @@ void AwSettings::PopulateWebPreferencesLocked(JNIEnv* env,
   web_prefs->report_screen_size_in_physical_pixels_quirk = support_quirks;
 
   web_prefs->reuse_global_for_unowned_main_frame =
-      Java_AwSettings_getAllowEmptyDocumentPersistenceLocked(env, obj);
+      obj->getAllowEmptyDocumentPersistenceLocked(env);
 
   web_prefs->password_echo_enabled_physical =
-      Java_AwSettings_getPasswordEchoEnabledPhysicalLocked(env, obj);
+      obj->getPasswordEchoEnabledPhysicalLocked(env);
   web_prefs->password_echo_enabled_touch =
-      Java_AwSettings_getPasswordEchoEnabledTouchLocked(env, obj);
+      obj->getPasswordEchoEnabledTouchLocked(env);
 
-  web_prefs->spatial_navigation_enabled =
-      Java_AwSettings_getSpatialNavigationLocked(env, obj);
+  web_prefs->spatial_navigation_enabled = obj->getSpatialNavigationLocked(env);
 
   bool enable_supported_hardware_accelerated_features =
-      Java_AwSettings_getEnableSupportedHardwareAcceleratedFeaturesLocked(env,
-                                                                          obj);
+      obj->getEnableSupportedHardwareAcceleratedFeaturesLocked(env);
   web_prefs->accelerated_2d_canvas_enabled =
       web_prefs->accelerated_2d_canvas_enabled &&
       enable_supported_hardware_accelerated_features;
@@ -736,36 +707,33 @@ void AwSettings::PopulateWebPreferencesLocked(JNIEnv* env,
   // does software draws. WebGL will not show up in software draw so there is
   // no more brokenness for user. This makes it easier for apps that want to
   // start running webgl content before webview is first attached.
-  bool web_graphics_enabled =
-      Java_AwSettings_isWebGraphicsEnabledLocked(env, obj);
+  bool web_graphics_enabled = obj->isWebGraphicsEnabledLocked(env);
   web_prefs->webgl1_enabled = web_prefs->webgl1_enabled && web_graphics_enabled;
   web_prefs->webgl2_enabled = web_prefs->webgl2_enabled && web_graphics_enabled;
   web_prefs->webgpu_enabled = web_prefs->webgpu_enabled && web_graphics_enabled;
 
   // If strict mixed content checking is enabled then running should not be
   // allowed.
-  DCHECK(!Java_AwSettings_getUseStricMixedContentCheckingLocked(env, obj) ||
-         !Java_AwSettings_getAllowRunningInsecureContentLocked(env, obj));
+  DCHECK(!obj->getUseStricMixedContentCheckingLocked(env) ||
+         !obj->getAllowRunningInsecureContentLocked(env));
   web_prefs->allow_running_insecure_content =
-      Java_AwSettings_getAllowRunningInsecureContentLocked(env, obj);
+      obj->getAllowRunningInsecureContentLocked(env);
   web_prefs->strict_mixed_content_checking =
-      Java_AwSettings_getUseStricMixedContentCheckingLocked(env, obj);
+      obj->getUseStricMixedContentCheckingLocked(env);
 
-  web_prefs->fullscreen_supported =
-      Java_AwSettings_getFullscreenSupportedLocked(env, obj);
-  web_prefs->record_whole_document =
-      Java_AwSettings_getRecordFullDocument(env, obj);
+  web_prefs->fullscreen_supported = obj->getFullscreenSupportedLocked(env);
+  web_prefs->record_whole_document = obj->getRecordFullDocument(env);
 
   // TODO(jww): This should be removed once sufficient warning has been given of
   // possible API breakage because of disabling insecure use of geolocation.
   web_prefs->allow_geolocation_on_insecure_origins =
-      Java_AwSettings_getAllowGeolocationOnInsecureOrigins(env, obj);
+      obj->getAllowGeolocationOnInsecureOrigins(env);
 
   web_prefs->do_not_update_selection_on_mutating_selection_range =
-      Java_AwSettings_getDoNotUpdateSelectionOnMutatingSelectionRange(env, obj);
+      obj->getDoNotUpdateSelectionOnMutatingSelectionRange(env);
 
   web_prefs->css_hex_alpha_color_enabled =
-      Java_AwSettings_getCssHexAlphaColorEnabledLocked(env, obj);
+      obj->getCssHexAlphaColorEnabledLocked(env);
 
   // Keep spellcheck disabled on html elements unless the spellcheck="true"
   // attribute is explicitly specified. This "opt-in" behavior is for backward
@@ -773,37 +741,36 @@ void AwSettings::PopulateWebPreferencesLocked(JNIEnv* env,
   web_prefs->spellcheck_enabled_by_default = false;
 
   web_prefs->scroll_top_left_interop_enabled =
-      Java_AwSettings_getScrollTopLeftInteropEnabledLocked(env, obj);
+      obj->getScrollTopLeftInteropEnabledLocked(env);
 
   web_prefs->allow_mixed_content_upgrades =
-      Java_AwSettings_getAllowMixedContentAutoupgradesLocked(env, obj);
-
+      obj->getAllowMixedContentAutoupgradesLocked(env);
 
   if (AwDarkMode* aw_dark_mode = AwDarkMode::FromWebContents(web_contents())) {
     aw_dark_mode->PopulateWebPreferences(
-        web_prefs, Java_AwSettings_getForceDarkModeLocked(env, obj),
-        Java_AwSettings_getForceDarkBehaviorLocked(env, obj),
-        Java_AwSettings_isAlgorithmicDarkeningAllowedLocked(env, obj));
+        web_prefs, obj->getForceDarkModeLocked(env),
+        obj->getForceDarkBehaviorLocked(env),
+        obj->isAlgorithmicDarkeningAllowedLocked(env));
   }
 
   web_prefs->disable_webauthn = true;
-  if (Java_AwSettings_getWebauthnSupportLocked(env, obj) != 0) {
+  if (obj->getWebauthnSupportLocked(env) != 0) {
     web_prefs->disable_webauthn = false;
   }
 
   web_prefs->payment_request_enabled =
-      Java_AwSettings_getPaymentRequestEnabled(env, obj) &&
+      obj->getPaymentRequestEnabled(env) &&
       base::FeatureList::IsEnabled(::features::kWebPayments);
 }
 
-bool AwSettings::IsForceDarkApplied(JNIEnv* env, JavaRef<JAwSettings> obj) {
+bool AwSettings::IsForceDarkApplied(JavaRef<JAwSettings> obj) {
   if (AwDarkMode* aw_dark_mode = AwDarkMode::FromWebContents(web_contents())) {
     return aw_dark_mode->is_force_dark_applied();
   }
   return false;
 }
 
-bool AwSettings::PrefersDarkFromTheme(JNIEnv* env, JavaRef<JAwSettings> obj) {
+bool AwSettings::PrefersDarkFromTheme(JavaRef<JAwSettings> obj) {
   if (AwDarkMode* aw_dark_mode = AwDarkMode::FromWebContents(web_contents())) {
     return aw_dark_mode->prefers_dark_from_theme();
   }
@@ -816,14 +783,12 @@ jni_zero::ScopedJavaLocalRef<JAwSettings> AwSettings::GetJavaObject() {
 }
 
 void AwSettings::SetEnterpriseAuthenticationAppLinkPolicyEnabled(
-    JNIEnv* env,
     JavaRef<JAwSettings> obj,
     bool enabled) {
   enterprise_authentication_app_link_policy_enabled_ = enabled;
 }
 
 bool AwSettings::GetEnterpriseAuthenticationAppLinkPolicyEnabled(
-    JNIEnv* env,
     JavaRef<JAwSettings> obj) {
   return enterprise_authentication_app_link_policy_enabled();
 }
@@ -847,7 +812,6 @@ static jni_zero::JniRawPtr<AwSettings> JNI_AwSettings_Init(
 }
 
 static ScopedJavaLocalRef<JAwSettings> JNI_AwSettings_FromWebContents(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents) {
   jni_zero::ScopedJavaLocalRef<JAwSettings> jaw_settings;
 
@@ -865,7 +829,7 @@ static std::string JNI_AwSettings_GetDefaultUserAgent() {
   return GetUserAgent();
 }
 
-void JNI_AwSettings_SetShouldDownloadFaviconsGlobal(JNIEnv* env) {
+void JNI_AwSettings_SetShouldDownloadFaviconsGlobal() {
   g_should_download_favicons = true;
 }
 

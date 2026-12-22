@@ -90,7 +90,7 @@ void AwContentsClientBridgeTest::SetUp() {
   env_ = AttachCurrentThread();
   ASSERT_THAT(env_, NotNull());
   jbridge_.Reset(
-      env_, Java_MockAwContentsClientBridge_getAwContentsClientBridge(env_));
+      env_, MockAwContentsClientBridgeJni::getAwContentsClientBridge(env_));
   // MockAwContentsClientBridge extends AwContentsClientBridge in Java, but
   // generated mirror types inherit directly from _jobject.
   bridge_ = std::make_unique<AwContentsClientBridge>(
@@ -129,8 +129,7 @@ void AwContentsClientBridgeTest::TestSignatureAlgorithms(
       std::make_unique<TestClientCertificateDelegate>(this));
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(0, cert_selected_callbacks_);
-  std::vector<std::string> key_types =
-      Java_MockAwContentsClientBridge_getKeyTypes(env_, jbridge_);
+  std::vector<std::string> key_types = jbridge_->getKeyTypes(env_);
   EXPECT_EQ(expected_names, key_types);
 }
 
@@ -144,8 +143,7 @@ TEST_F(AwContentsClientBridgeTest,
       cert_request_info_.get(),
       base::WrapUnique(new TestClientCertificateDelegate(this)));
   bridge_->ProvideClientCertificateResponse(
-      env_, Java_MockAwContentsClientBridge_getRequestId(env_, jbridge_),
-      std::vector<std::string>{"\x01"}, nullptr);
+      jbridge_->getRequestId(env_), std::vector<std::string>{"\x01"}, nullptr);
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(nullptr, selected_cert_.get());
   EXPECT_EQ(nullptr, selected_key_.get());
@@ -161,9 +159,8 @@ TEST_F(AwContentsClientBridgeTest,
   bridge_->SelectClientCertificate(
       cert_request_info_.get(),
       base::WrapUnique(new TestClientCertificateDelegate(this)));
-  int requestId = Java_MockAwContentsClientBridge_getRequestId(env_, jbridge_);
-  bridge_->ProvideClientCertificateResponse(env_, requestId, std::nullopt,
-                                            nullptr);
+  int requestId = jbridge_->getRequestId(env_);
+  bridge_->ProvideClientCertificateResponse(requestId, std::nullopt, nullptr);
   base::RunLoop().RunUntilIdle();
   EXPECT_EQ(nullptr, selected_cert_.get());
   EXPECT_EQ(nullptr, selected_key_.get());

@@ -588,7 +588,7 @@ AwContentsIoThreadClient::CacheMode AwContentsIoThreadClient::GetCacheMode()
 
   JNIEnv* env = AttachCurrentThread();
   return static_cast<AwContentsIoThreadClient::CacheMode>(
-      Java_AwContentsIoThreadClient_getCacheMode(env, java_object_));
+      java_object_->getCacheMode(env));
 }
 
 namespace {
@@ -657,8 +657,8 @@ void StartShouldInterceptRequest(
 
   devtools_instrumentation::ScopedEmbedderCallbackTask embedder_callback(
       "shouldInterceptRequest");
-  Java_ShouldInterceptRequestMediator_shouldInterceptRequestFromNative(
-      env, obj, request,
+  obj->shouldInterceptRequestFromNative(
+      env, request,
       base::android::ToJniCallback<JAwWebResourceInterceptResponse>(
           base::BindOnce(&OnShouldInterceptCallback, request_started,
                          std::move(callback))));
@@ -732,8 +732,8 @@ StartInterceptHeaders(
     request.SetHeadersFromHttpRequestHeaders(current_headers);
 
     std::optional<HeaderInterceptorUpdates> interceptor_updates =
-        Java_AwContentsIoThreadClient_interceptHeaders(env, request,
-                                                       entry->interceptor);
+        AwContentsIoThreadClientJni::interceptHeaders(env, request,
+                                                      entry->interceptor);
 
     if (!interceptor_updates.has_value()) {
       return base::unexpected(
@@ -766,8 +766,7 @@ void AwContentsIoThreadClient::ShouldInterceptRequestAsync(
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
   JNIEnv* env = AttachCurrentThread();
   ScopedJavaLocalRef<JShouldInterceptRequestMediator> mediator =
-      Java_AwContentsIoThreadClient_getShouldInterceptRequestMediator(
-          env, java_object_, request.url);
+      java_object_->getShouldInterceptRequestMediator(env, request.url);
 
   UMA_HISTOGRAM_BOOLEAN(
       "Android.WebView.ShouldInterceptRequest.IsRequestSkipped", !mediator);
@@ -781,8 +780,7 @@ void AwContentsIoThreadClient::ShouldInterceptRequestAsync(
                        request_started, std::move(callback),
                        ScopedJavaGlobalWeakRef(env, mediator)));
   } else {
-    Java_AwContentsIoThreadClient_onLoadResource(env, java_object_,
-                                                 request.url);
+    java_object_->onLoadResource(env, request.url);
     // We are already on the IOThread. Just call the callback directly here.
     std::move(callback).Run(NoInterceptRequest());
   }
@@ -806,62 +804,56 @@ bool AwContentsIoThreadClient::ShouldBlockContentUrls() const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_shouldBlockContentUrls(env,
-                                                              java_object_);
+  return java_object_->shouldBlockContentUrls(env);
 }
 
 bool AwContentsIoThreadClient::ShouldBlockFileUrls() const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_shouldBlockFileUrls(env, java_object_);
+  return java_object_->shouldBlockFileUrls(env);
 }
 
 bool AwContentsIoThreadClient::ShouldBlockSpecialFileUrls() const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_shouldBlockSpecialFileUrls(env,
-                                                                  java_object_);
+  return java_object_->shouldBlockSpecialFileUrls(env);
 }
 
 bool AwContentsIoThreadClient::ShouldAcceptCookies() const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_shouldAcceptCookies(env, java_object_);
+  return java_object_->shouldAcceptCookies(env);
 }
 
 bool AwContentsIoThreadClient::ShouldAcceptThirdPartyCookies() const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_shouldAcceptThirdPartyCookies(
-      env, java_object_);
+  return java_object_->shouldAcceptThirdPartyCookies(env);
 }
 
 bool AwContentsIoThreadClient::GetSafeBrowsingEnabled() const {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_getSafeBrowsingEnabled(env,
-                                                              java_object_);
+  return java_object_->getSafeBrowsingEnabled(env);
 }
 
 bool AwContentsIoThreadClient::ShouldBlockNetworkLoads() const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_shouldBlockNetworkLoads(env,
-                                                               java_object_);
+  return java_object_->shouldBlockNetworkLoads(env);
 }
 
 bool AwContentsIoThreadClient::ShouldIncludeCookiesOnIntercept() const {
   DCHECK_CURRENTLY_ON(BrowserThread::IO);
 
   JNIEnv* env = AttachCurrentThread();
-  return Java_AwContentsIoThreadClient_shouldIncludeCookiesInIntercept(
-      env, java_object_);
+  return java_object_->shouldIncludeCookiesInIntercept(env);
 }
 
 }  // namespace android_webview

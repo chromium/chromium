@@ -145,7 +145,6 @@ class AwContentsClientBridge {
   // Methods called from Java.
   void ProceedSslError(bool proceed, int32_t id);
   void ProvideClientCertificateResponse(
-      JNIEnv* env,
       int32_t request_id,
       const std::optional<std::vector<std::string>>& encoded_chain_strings,
       jni_zero::JavaRef<JPrivateKey> private_key_ref);

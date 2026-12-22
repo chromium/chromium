@@ -74,22 +74,19 @@ class AwSettings : public content::WebContentsObserver {
 
   // Called from Java. Methods with "Locked" suffix require that the settings
   // access lock is held during their execution.
-  void Destroy(JNIEnv* env, jni_zero::JavaRef<JAwSettings> obj);
+  void Destroy(jni_zero::JavaRef<JAwSettings> obj);
   void PopulateWebPreferencesLocked(JNIEnv* env,
                                     jni_zero::JavaRef<JAwSettings> obj,
                                     int64_t web_prefs);
-  void ResetScrollAndScaleState(JNIEnv* env,
-                                jni_zero::JavaRef<JAwSettings> obj);
+  void ResetScrollAndScaleState(jni_zero::JavaRef<JAwSettings> obj);
   void UpdateEverythingLocked(JNIEnv* env, jni_zero::JavaRef<JAwSettings> obj);
   void UpdateInitialPageScaleLocked(JNIEnv* env,
                                     jni_zero::JavaRef<JAwSettings> obj);
   void UpdateWillSuppressErrorStateLocked(JNIEnv* env,
                                           jni_zero::JavaRef<JAwSettings> obj);
   void UpdateUserAgentLocked(JNIEnv* env, jni_zero::JavaRef<JAwSettings> obj);
-  void UpdateWebkitPreferencesLocked(JNIEnv* env,
-                                     jni_zero::JavaRef<JAwSettings> obj);
-  void UpdateRendererPreferencesLocked(JNIEnv* env,
-                                       jni_zero::JavaRef<JAwSettings> obj);
+  void UpdateWebkitPreferencesLocked(jni_zero::JavaRef<JAwSettings> obj);
+  void UpdateRendererPreferencesLocked(jni_zero::JavaRef<JAwSettings> obj);
   void UpdateJavaScriptPolicyLocked(JNIEnv* env,
                                     jni_zero::JavaRef<JAwSettings> obj);
   void UpdateCookiePolicyLocked(JNIEnv* env,
@@ -123,16 +120,14 @@ class AwSettings : public content::WebContentsObserver {
   bool GetAllowFileAccess();
   // Reads WebSettings#getBlockNetworkLoads() from the Java peer.
   bool GetBlockNetworkLoads();
-  bool IsForceDarkApplied(JNIEnv* env, jni_zero::JavaRef<JAwSettings> obj);
-  bool PrefersDarkFromTheme(JNIEnv* env, jni_zero::JavaRef<JAwSettings> obj);
+  bool IsForceDarkApplied(jni_zero::JavaRef<JAwSettings> obj);
+  bool PrefersDarkFromTheme(jni_zero::JavaRef<JAwSettings> obj);
   jni_zero::ScopedJavaLocalRef<JAwSettings> GetJavaObject();
 
   void SetEnterpriseAuthenticationAppLinkPolicyEnabled(
-      JNIEnv* env,
       jni_zero::JavaRef<JAwSettings> obj,
       bool enabled);
   bool GetEnterpriseAuthenticationAppLinkPolicyEnabled(
-      JNIEnv* env,
       jni_zero::JavaRef<JAwSettings> obj);
 
   inline bool enterprise_authentication_app_link_policy_enabled() {
@@ -141,7 +136,7 @@ class AwSettings : public content::WebContentsObserver {
 
   // called from Java for the value of the public getDownloadFaviconsEnabled()
   // API returns the value of AwSettings::ShouldDownloadFavicons()
-  bool GetShouldDownloadFaviconsOnNavigation(JNIEnv* env);
+  bool GetShouldDownloadFaviconsOnNavigation();
 
   bool ShouldDownloadFavicon();
 
