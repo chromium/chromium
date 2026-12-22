@@ -24,6 +24,7 @@ if (target_os == "chromeos") {
 
 cpu_abi_cflags = []
 cpu_abi_ldflags = []
+cpu_abi_rustflags = []
 cpu_abi_defines = []
 
 if (is_chromeos_device && is_chromeos) {
@@ -39,9 +40,11 @@ if (is_chromeos_device && is_chromeos) {
   cros_cpu_abi_asmflags = [ cros_target ]
   cros_cpu_abi_cflags = [ cros_target ]
   cros_cpu_abi_ldflags = [ cros_target ]
+  cros_cpu_abi_rustflags = []
   if (current_cpu == "x64") {
     cros_cpu_abi_cflags += [ "-mno-movbe" ]
     cros_cpu_abi_ldflags += [ "-mno-movbe" ]
+    cros_cpu_abi_rustflags += [ "-Ctarget-feature=-movbe" ]
   }
 }
 
@@ -56,6 +59,7 @@ if ((is_posix && !is_apple) || is_fuchsia) {
       cpu_abi_ldflags += [ "-m64" ]
     }
     cpu_abi_cflags += [ "-msse3" ]
+    cpu_abi_rustflags += [ "-Ctarget-feature=+sse3" ]
     if (target_os == "chromeos" && cros_target_cpu_arch != "" &&
         is_a_target_toolchain) {
       cpu_abi_cflags += [ "-march=$cros_target_cpu_arch" ]
@@ -73,6 +77,7 @@ if ((is_posix && !is_apple) || is_fuchsia) {
       "-mfpmath=sse",
       "-msse3",
     ]
+    cpu_abi_rustflags += [ "-Ctarget-feature=+sse3" ]
   } else if (current_cpu == "arm") {
     if (is_clang && !is_android && !is_chromeos_device) {
       cpu_abi_cflags += [ "--target=arm-linux-gnueabihf" ]

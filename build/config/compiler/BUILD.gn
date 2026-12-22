@@ -1407,6 +1407,7 @@ config("compiler_cpu_abi") {
   }
   cflags = cpu_abi_cflags
   ldflags = cpu_abi_ldflags
+  rustflags = cpu_abi_rustflags
   defines = cpu_abi_defines
   asmflags = cflags
 }

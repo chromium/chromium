@@ -27,6 +27,7 @@ config("compiler_cpu_abi") {
     asmflags = cros_cpu_abi_asmflags
     cflags = cros_cpu_abi_cflags
     ldflags = cros_cpu_abi_ldflags
+    rustflags = cros_cpu_abi_rustflags
   }
 }
 

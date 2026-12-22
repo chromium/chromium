@@ -67,6 +67,8 @@ config("compiler") {
     "/utf-8",  # Assume UTF-8 by default to avoid code page dependencies.
   ]
 
+  rustflags = []
+
   if (is_clang) {
     cflags += [
       "/Zc:twoPhase",
@@ -122,6 +124,7 @@ config("compiler") {
     # next step after SSE2 will be AVX.
     if (current_cpu == "x86" || current_cpu == "x64") {
       cflags += [ "-msse3" ]
+      rustflags += [ "-Ctarget-feature=+sse3" ]
     }
 
     # Enable ANSI escape codes if something emulating them is around (cmd.exe
