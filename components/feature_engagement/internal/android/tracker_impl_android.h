@@ -27,9 +27,6 @@ namespace feature_engagement {
 class TrackerImplAndroid : public base::SupportsUserData::Data {
  public:
   using FeatureMap = std::unordered_map<std::string, const base::Feature*>;
-  static TrackerImplAndroid* FromJavaObject(
-      JNIEnv* env,
-      jni_zero::JavaRef<JTrackerImpl> jobj);
 
   TrackerImplAndroid(Tracker* tracker, FeatureVector features);
 

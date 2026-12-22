@@ -50,13 +50,6 @@ TrackerImplAndroid* FromTracker(Tracker* tracker) {
 
 }  // namespace
 
-// static
-TrackerImplAndroid* TrackerImplAndroid::FromJavaObject(
-    JNIEnv* env,
-    jni_zero::JavaRef<JTrackerImpl> jobj) {
-  return reinterpret_cast<TrackerImplAndroid*>(jobj->getNativePtr(env));
-}
-
 // This function is declared in //components/feature_engagement/public/tracker.h
 // and should be linked in to any binary using Tracker::GetJavaObject.
 // static

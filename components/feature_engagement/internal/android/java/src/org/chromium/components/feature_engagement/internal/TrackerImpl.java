@@ -502,12 +502,6 @@ public class TrackerImpl implements Tracker {
     }
 
     @CalledByNative
-    private long getNativePtr() {
-        assert mNativePtr != 0;
-        return mNativePtr;
-    }
-
-    @CalledByNative
     private static TriggerDetails createTriggerDetails(
             boolean shouldTriggerIph, boolean shouldShowSnooze) {
         return new TriggerDetails(shouldTriggerIph, shouldShowSnooze);

@@ -75,9 +75,6 @@ _ALLOWED_JNI_FILES = (
     _TRACKER_IMPL_JAVA_PATH,
     'components/feature_engagement/internal/android/tracker_impl_android.cc',
     'components/feature_engagement/internal/android/tracker_impl_android.h',
-    'components/feature_engagement/public/android/java/src/org/chromium/components/feature_engagement/CppWrappedTestTracker.java',
-    'components/feature_engagement/public/android/wrapping_test_tracker.cc',
-    'components/feature_engagement/public/android/wrapping_test_tracker.h',
     'chrome/browser/feature_engagement/java/src/org/chromium/chrome/browser/feature_engagement/TrackerFactory.java',
     'chrome/browser/feature_engagement/tracker_factory.cc',
 )

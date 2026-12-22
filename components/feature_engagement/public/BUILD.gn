@@ -73,11 +73,6 @@ static_library("public") {
   ]
 
   if (is_android) {
-    sources += [
-      "android/wrapping_test_tracker.cc",
-      "android/wrapping_test_tracker.h",
-    ]
-
     public_deps += [ ":jni_headers" ]
   }
 
@@ -110,7 +105,6 @@ source_set("unit_tests") {
 if (is_android) {
   android_library("public_java") {
     sources = [
-      "android/java/src/org/chromium/components/feature_engagement/CppWrappedTestTracker.java",
       "android/java/src/org/chromium/components/feature_engagement/EventConstants.java",
       "android/java/src/org/chromium/components/feature_engagement/FeatureConstants.java",
       "android/java/src/org/chromium/components/feature_engagement/FeatureProperties.java",
@@ -123,13 +117,9 @@ if (is_android) {
     deps = [
       "//base:base_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
-      "//third_party/jni_zero:jni_zero_java",
     ]
 
-    srcjar_deps = [
-      ":jni_headers",
-      ":public_java_enums_srcjar",
-    ]
+    srcjar_deps = [ ":public_java_enums_srcjar" ]
   }
 
   java_cpp_enum("public_java_enums_srcjar") {
@@ -141,11 +131,9 @@ if (is_android) {
     ]
   }
 
+  # Generates Tracker_shared_jni.h for tracker.h.
   generate_jni("jni_headers") {
-    sources = [
-      "android/java/src/org/chromium/components/feature_engagement/CppWrappedTestTracker.java",
-      "android/java/src/org/chromium/components/feature_engagement/Tracker.java",
-    ]
+    sources = [ "android/java/src/org/chromium/components/feature_engagement/Tracker.java" ]
   }
 }
 
