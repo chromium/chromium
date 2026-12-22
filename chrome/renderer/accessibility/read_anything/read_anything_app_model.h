@@ -611,6 +611,10 @@ class ReadAnythingAppModel {
   void SetNumSelections(int num_selections);
   void SetTreeInfoUrlInformation(AXTreeInfo& tree_info);
   void SetUrlInformationCallback(base::OnceCallback<void()> callback);
+  bool has_pending_url_information_callback() const {
+    return !set_url_information_callback_.is_null();
+  }
+  void ClearUrlInformationCallback();
   bool IsDocs() const;
   bool IsReload() const;
   bool IsWhatsNew() const;

@@ -605,6 +605,10 @@ void ReadAnythingAppModel::SetUrlInformationCallback(
   set_url_information_callback_ = std::move(callback);
 }
 
+void ReadAnythingAppModel::ClearUrlInformationCallback() {
+  set_url_information_callback_.Reset();
+}
+
 void ReadAnythingAppModel::SetTreeInfoUrlInformation(
     ReadAnythingAppModel::AXTreeInfo& tree_info) {
   // If the url information has already been set for this tree, do nothing.

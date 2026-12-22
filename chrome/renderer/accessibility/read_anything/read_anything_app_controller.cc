@@ -618,11 +618,14 @@ void ReadAnythingAppController::OnActiveAXTreeIDChanged(
     pdf_draw_debouncer_->Reset();
   }
 
-  if (read_aloud_model_.speech_playing()) {
-    model_.SetUrlInformationCallback(
-        base::BindOnce(&ReadAnythingAppController::OnUrlInformationSet,
-                       weak_ptr_factory_.GetWeakPtr()));
-  }
+  // Carry forward any unlogged speech stop (either active speech now, or a
+  // pending URL callback from an intermediate navigation whose URL never
+  // arrived) before clearing the callback for the new tree.
+  const bool should_log_speech_stop =
+      read_aloud_model_.speech_playing() ||
+      model_.has_pending_url_information_callback();
+
+  model_.ClearUrlInformationCallback();
 
   // Delete all pending updates on the formerly active AXTree.
   // TODO(crbug.com/40802192): If distillation is in progress, cancel the
@@ -634,6 +637,10 @@ void ReadAnythingAppController::OnActiveAXTreeIDChanged(
   has_logged_distillation_status_ = false;
 
   if (tree_id == ui::AXTreeIDUnknown()) {
+    if (should_log_speech_stop) {
+      read_aloud_model_.LogSpeechStop(
+          ReadAloudAppModel::ReadAloudStopSource::kChangePage);
+    }
     active_distiller_.reset();
     distillation_attempts_ = 0;
     distillation_status_logging_delay_timer_.Stop();
@@ -652,6 +659,12 @@ void ReadAnythingAppController::OnActiveAXTreeIDChanged(
     SetTranslationState(ReadAnythingAppModel::TranslationState::kNone);
     DrawEmptyState();
     return;
+  }
+
+  if (should_log_speech_stop) {
+    model_.SetUrlInformationCallback(
+        base::BindOnce(&ReadAnythingAppController::OnUrlInformationSet,
+                       weak_ptr_factory_.GetWeakPtr()));
   }
 
   // Reset the distillation method for the new page. Every navigation

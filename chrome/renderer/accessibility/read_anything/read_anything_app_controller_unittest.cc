@@ -1006,6 +1006,104 @@ TEST_F(ReadAnythingAppControllerTest,
       ReadAloudAppModel::kSpeechStopSourceHistogramName, 0);
 }
 
+TEST_F(ReadAnythingAppControllerTest,
+       OnActiveAXTreeIDChanged_UnknownTree_LogsChangePageWhenSpeechPlaying) {
+  read_aloud_model().SetSpeechPlaying(true);
+  base::HistogramTester histogram_tester;
+
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
+  histogram_tester.ExpectUniqueSample(
+      ReadAloudAppModel::kSpeechStopSourceHistogramName,
+      ReadAloudAppModel::ReadAloudStopSource::kChangePage, 1);
+
+  // A later URL update should not fire a leftover callback from the unknown
+  // tree.
+  read_aloud_model().SetSpeechPlaying(false);
+  ui::AXTreeUpdate update;
+  test::SetUpdateTreeID(&update, ui::AXTreeID::CreateNewAXTreeID());
+  ui::AXNodeData root = test::LinkNode(/*id=*/1, "https://www.google.com");
+  update.root_id = root.id;
+  update.nodes = {std::move(root)};
+
+  AccessibilityEventReceived({std::move(update)});
+  histogram_tester.ExpectTotalCount(
+      ReadAloudAppModel::kSpeechStopSourceHistogramName, 1);
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       OnActiveAXTreeIDChanged_UnknownTree_LogsPendingUrlCallback) {
+  read_aloud_model().SetSpeechPlaying(true);
+  base::HistogramTester histogram_tester;
+
+  // Switch to a new tree whose URL update never arrives, queueing the callback.
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeID::CreateNewAXTreeID(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
+  histogram_tester.ExpectTotalCount(
+      ReadAloudAppModel::kSpeechStopSourceHistogramName, 0);
+
+  // Switching to an unknown tree after speech stops logs the pending stop
+  // immediately and clears the callback so a later URL update does not fire it.
+  read_aloud_model().SetSpeechPlaying(false);
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeIDUnknown(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
+  histogram_tester.ExpectUniqueSample(
+      ReadAloudAppModel::kSpeechStopSourceHistogramName,
+      ReadAloudAppModel::ReadAloudStopSource::kChangePage, 1);
+
+  ui::AXTreeUpdate update;
+  test::SetUpdateTreeID(&update, ui::AXTreeID::CreateNewAXTreeID());
+  ui::AXNodeData root = test::LinkNode(/*id=*/1, "https://www.google.com");
+  update.root_id = root.id;
+  update.nodes = {std::move(root)};
+
+  AccessibilityEventReceived({std::move(update)});
+  histogram_tester.ExpectTotalCount(
+      ReadAloudAppModel::kSpeechStopSourceHistogramName, 1);
+}
+
+TEST_F(ReadAnythingAppControllerTest,
+       OnActiveAXTreeIDChanged_ValidTree_CarriesForwardPendingUrlCallback) {
+  ui::AXTreeUpdate initial_update;
+  ui::AXTreeID initial_id = ui::AXTreeID::CreateNewAXTreeID();
+  test::SetUpdateTreeID(&initial_update, initial_id);
+  ui::AXNodeData initial_root =
+      test::LinkNode(/*id=*/1, "https://www.google.com");
+  initial_update.root_id = initial_root.id;
+  initial_update.nodes = {std::move(initial_root)};
+  AccessibilityEventReceived({std::move(initial_update)});
+  controller().OnActiveAXTreeIDChanged(initial_id, ukm::kInvalidSourceId,
+                                       /*is_pdf=*/false);
+
+  read_aloud_model().SetSpeechPlaying(true);
+  base::HistogramTester histogram_tester;
+
+  // Switch to an intermediate tree whose URL update never arrives.
+  controller().OnActiveAXTreeIDChanged(ui::AXTreeID::CreateNewAXTreeID(),
+                                       ukm::kInvalidSourceId, /*is_pdf=*/false);
+  histogram_tester.ExpectTotalCount(
+      ReadAloudAppModel::kSpeechStopSourceHistogramName, 0);
+
+  // Switching to the next valid tree after speech stops carries the pending
+  // callback forward so reload vs. page change is still logged once its URL
+  // arrives.
+  read_aloud_model().SetSpeechPlaying(false);
+  ui::AXTreeID next_id = ui::AXTreeID::CreateNewAXTreeID();
+  controller().OnActiveAXTreeIDChanged(next_id, ukm::kInvalidSourceId,
+                                       /*is_pdf=*/false);
+
+  ui::AXTreeUpdate next_update;
+  test::SetUpdateTreeID(&next_update, next_id);
+  ui::AXNodeData next_root = test::LinkNode(/*id=*/2, "https://www.google.com");
+  next_update.root_id = next_root.id;
+  next_update.nodes = {std::move(next_root)};
+  AccessibilityEventReceived({std::move(next_update)});
+
+  histogram_tester.ExpectUniqueSample(
+      ReadAloudAppModel::kSpeechStopSourceHistogramName,
+      ReadAloudAppModel::ReadAloudStopSource::kReloadPage, 1);
+}
+
 TEST_F(ReadAnythingAppControllerTest, OnLetterSpacingChange_ValidChange) {
   static constexpr auto kLetterSpacing =
       read_anything::mojom::LetterSpacing::kWide;
