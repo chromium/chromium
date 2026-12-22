@@ -2602,6 +2602,69 @@ IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewStabilityTest,
   widget1->CloseNow();
 }
 
+// Regression test for crbug.com/599073043: same-document navigations and
+// navigation start keep the live document initialized, while committing a
+// cross-document reload resets to `kPending` so the new document's
+// `OnPageInitialized()` does not hit a duplicate CHECK.
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewStabilityTest,
+                       ReloadResetsInitializationStateOnCommit) {
+  WebUIToolbarWebView* toolbar_view = GetWebUIToolbarWebView();
+  ASSERT_TRUE(toolbar_view);
+  content::WebContents* web_contents = GetWebContents(toolbar_view);
+  ASSERT_TRUE(web_contents);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !toolbar_view->IsPendingForTesting(); }));
+  WebUIToolbarUI* initial_ui = toolbar_view->GetWebUIToolbarUIForTesting();
+  ASSERT_TRUE(initial_ui);
+
+  // A same-document navigation must leave initialization state unchanged.
+  content::TestNavigationObserver same_doc_nav(web_contents);
+  web_contents->GetController().LoadURL(
+      GURL(std::string(chrome::kChromeUIWebUIToolbarURL) + "#fragment"),
+      content::Referrer(), ui::PAGE_TRANSITION_AUTO_TOPLEVEL, std::string());
+  same_doc_nav.WaitForNavigationFinished();
+  EXPECT_TRUE(same_doc_nav.last_navigation_succeeded());
+  EXPECT_EQ(toolbar_view->GetWebUIToolbarUIForTesting(), initial_ui);
+  EXPECT_FALSE(toolbar_view->IsPendingForTesting());
+
+  // Cross-document reload must not reset at navigation start, and must reset on
+  // commit so the reloaded document re-initializes cleanly.
+  content::TestNavigationObserver nav_observer(web_contents);
+  web_contents->GetController().Reload(content::ReloadType::NORMAL, false);
+  EXPECT_FALSE(toolbar_view->IsPendingForTesting());
+  nav_observer.WaitForNavigationFinished();
+  EXPECT_TRUE(nav_observer.last_navigation_succeeded());
+  EXPECT_TRUE(toolbar_view->IsPendingForTesting());
+  EXPECT_NE(toolbar_view->GetWebUIToolbarUIForTesting(), initial_ui);
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !toolbar_view->IsPendingForTesting(); }));
+}
+
+IN_PROC_BROWSER_TEST_F(WebUIToolbarWebViewStabilityTest,
+                       CrashRecoveryResetsInitializationState) {
+  WebUIToolbarWebView* toolbar_view = GetWebUIToolbarWebView();
+  ASSERT_TRUE(toolbar_view);
+  content::WebContents* web_contents = GetWebContents(toolbar_view);
+  ASSERT_TRUE(web_contents);
+
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !toolbar_view->IsPendingForTesting(); }));
+
+  content::TestNavigationObserver navigation_observer(web_contents);
+  content::RenderProcessHostWatcher crash_observer(
+      web_contents, content::RenderProcessHostWatcher::WATCH_FOR_PROCESS_EXIT);
+  web_contents->GetPrimaryMainFrame()->GetProcess()->Shutdown(/*exit_code=*/1);
+  crash_observer.Wait();
+
+  EXPECT_TRUE(toolbar_view->IsPendingForTesting());
+
+  navigation_observer.Wait();
+  ASSERT_TRUE(navigation_observer.last_navigation_succeeded());
+  ASSERT_TRUE(base::test::RunUntil(
+      [&]() { return !toolbar_view->IsPendingForTesting(); }));
+}
+
 class WebUIToolbarWebViewBrowserTest : public WebUIToolbarWebViewTestBase {
  public:
   using WebUIToolbarWebViewTestBase::WebUIToolbarWebViewTestBase;

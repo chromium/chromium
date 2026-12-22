@@ -138,8 +138,12 @@ class WebUIToolbarUI : public TopChromeWebUIController,
   // The |depdency_provider| is expected to outlive this class.
   void Init(DependencyProvider* dependency_provider);
 
-  // This should be called when pointers from `dependency_provider` may no
-  // longer be available, to avoid dangling references during shutdown.
+  // Drops references to `dependency_provider` and detaches this WebUI's
+  // `ToolbarUIService` and `BrowserControlsService` (and their unbound channel
+  // ends) so they cannot call back into the view during teardown. This is
+  // one-way: subsequent `Init()` and `BindInterface()` calls for those services
+  // are ignored, and `is_initialized()` intentionally remains true if `Init()`
+  // already ran.
   void DependenciesDestroying();
 
   // TopChromeWebUIController:
@@ -157,6 +161,11 @@ class WebUIToolbarUI : public TopChromeWebUIController,
       content::RenderFrameHost* render_frame_host) override;
 
   // content::WebContentsObserver:
+  void RenderFrameDeleted(content::RenderFrameHost* render_frame_host) override;
+  void RenderFrameHostStateChanged(
+      content::RenderFrameHost* render_frame_host,
+      content::RenderFrameHost::LifecycleState old_state,
+      content::RenderFrameHost::LifecycleState new_state) override;
   void DidFinishNavigation(
       content::NavigationHandle* navigation_handle) override;
 
@@ -202,6 +211,7 @@ class WebUIToolbarUI : public TopChromeWebUIController,
 
   void InitBrowserControlsService(DependencyProvider& dependency_provider);
   void InitToolbarUIService(DependencyProvider& dependency_provider);
+  void DetachServices();
   base::DictValue BuildInitialState();
   // Applies the bound `profile` diff to this controller.
   void ApplyBoundUserProfile(Profile& profile, bool colors_changed);
@@ -220,6 +230,7 @@ class WebUIToolbarUI : public TopChromeWebUIController,
   Profile* GetUserProfile() const;
 
   bool is_initialized_ = false;
+  bool services_detached_ = false;
   bool has_committed_navigation_ = false;
   bool sent_unbound_initial_state_ = false;
   std::optional<base::DictValue> pending_bound_profile_state_;

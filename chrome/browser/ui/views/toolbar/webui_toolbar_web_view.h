@@ -637,6 +637,7 @@ class WebUIToolbarWebView
   };
 
   void SetInitializationState(InitializationState new_state);
+  void ResetInitializationForNewDocument();
 
   // Applies the specified surface synchronization deadline in frames to both
   // the toolbar and the active main content's RenderWidgetHostView.

@@ -1302,13 +1302,6 @@ void WebUIToolbarWebView::DidStartNavigation(
     location_bar_->SetDomFocusWithin(
         toolbar_ui_api::mojom::LocationBarFocusWithin::kNone);
   }
-  if (page_init_hold_for_testing_ == PageInitHoldState::kPageInitHeld) {
-    page_init_hold_for_testing_ = PageInitHoldState::kAwaitingPageInit;
-  }
-  // Transition back to pending if we are already initialized (e.g. reload).
-  if (initialization_state_ == InitializationState::kInitialized) {
-    SetInitializationState(InitializationState::kPending);
-  }
 }
 
 void WebUIToolbarWebView::ToolbarInitialized() {
@@ -1321,6 +1314,16 @@ void WebUIToolbarWebView::DidFinishNavigation(
   if (!navigation_handle->IsInPrimaryMainFrame() ||
       !navigation_handle->HasCommitted()) {
     return;
+  }
+
+  // Reset initialization state on cross-document commit rather than at
+  // navigation start so aborted navigations cannot leave the live document in
+  // `kPending` (or lose a held `kPageInitHeld`). This covers reloads starting
+  // from `kInitialized` as well as reloads starting while `kPending` where a
+  // late `OnPageInitialized()` from the previous document arrives before
+  // commit; see crbug.com/599073043#comment5.
+  if (!navigation_handle->IsSameDocument()) {
+    ResetInitializationForNewDocument();
   }
 
   is_webui_navigation_finished_ = true;
@@ -1397,15 +1400,13 @@ void WebUIToolbarWebView::DidFirstVisuallyNonEmptyPaint() {
 
 void WebUIToolbarWebView::PrimaryMainFrameRenderProcessGone(
     base::TerminationStatus status) {
+  ResetInitializationForNewDocument();
   // The reported draggable area and DOM focus state are stale once the renderer
   // is gone; they are reported again once the WebUI is reloaded.
   draggable_region_.reset();
   if (location_bar_) {
     location_bar_->SetDomFocusWithin(
         toolbar_ui_api::mojom::LocationBarFocusWithin::kNone);
-  }
-  if (page_init_hold_for_testing_ == PageInitHoldState::kPageInitHeld) {
-    page_init_hold_for_testing_ = PageInitHoldState::kAwaitingPageInit;
   }
 
   // TODO(crbug.com/474228715): update the enum definition from
@@ -1648,6 +1649,15 @@ void WebUIToolbarWebView::SetInitializationState(
       << "from " << static_cast<int>(initialization_state_) << " to "
       << static_cast<int>(new_state);
   initialization_state_ = new_state;
+}
+
+void WebUIToolbarWebView::ResetInitializationForNewDocument() {
+  if (page_init_hold_for_testing_ == PageInitHoldState::kPageInitHeld) {
+    page_init_hold_for_testing_ = PageInitHoldState::kAwaitingPageInit;
+  }
+  if (initialization_state_ == InitializationState::kInitialized) {
+    SetInitializationState(InitializationState::kPending);
+  }
 }
 
 void WebUIToolbarWebView::SetSurfaceSyncDeadline(
