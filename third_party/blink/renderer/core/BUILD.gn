@@ -828,7 +828,6 @@ css_properties("make_core_generated_computed_style_base") {
     "../build/scripts/templates/fields/field.tmpl",
     "../build/scripts/templates/fields/group.tmpl",
     "../build/scripts/templates/fields/keyword.tmpl",
-    "../build/scripts/templates/fields/monotonic_flag.tmpl",
     "../build/scripts/templates/fields/multi_keyword.tmpl",
     "../build/scripts/templates/fields/pointer.tmpl",
     "../build/scripts/templates/fields/primitive.tmpl",

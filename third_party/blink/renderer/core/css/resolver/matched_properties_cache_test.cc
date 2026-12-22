@@ -158,7 +158,7 @@ TEST_F(MatchedPropertiesCacheTest, EnsuredInDisplayNone) {
   const auto& style = InitialStyle();
   const auto& parent = InitialStyle();
   ComputedStyleBuilder ensured_parent_builder = CreateStyleBuilder();
-  ensured_parent_builder.SetIsEnsuredInDisplayNone();
+  ensured_parent_builder.SetIsEnsuredInDisplayNone(true);
   const auto* ensured_parent = ensured_parent_builder.TakeStyle();
 
   TestKey key1("display:block", 1, GetDocument());

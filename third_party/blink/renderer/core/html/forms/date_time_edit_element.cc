@@ -573,7 +573,7 @@ const ComputedStyle* DateTimeEditElement::CustomStyleForLayoutObject(
   } else {
     builder.SetHeight(Length::Fixed(ceilf(width)));
   }
-  builder.SetCustomStyleCallbackDependsOnFont();
+  builder.SetCustomStyleCallbackDependsOnFont(true);
   return builder.TakeStyle();
 }
 

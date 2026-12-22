@@ -728,7 +728,7 @@ void StyleAdjuster::AdjustStyleForHTMLElement(ComputedStyleBuilder& builder,
 
     case ElementType::kHTMLBodyElement:
       if (element.GetDocument().FirstBodyElement() != element) {
-        builder.SetIsSecondaryBodyElement();
+        builder.SetIsSecondaryBodyElement(true);
       }
       break;
 
@@ -876,7 +876,7 @@ void StyleAdjuster::AdjustStyleForDisplay(
 
   if ((layout_parent_style.BlockifiesChildren() && !HostIsInputFile(element)) ||
       is_immediate_canvas_child) {
-    builder.SetIsInBlockifyingDisplay();
+    builder.SetIsInBlockifyingDisplay(true);
     if (builder.Display() != EDisplay::kContents) {
       builder.SetDisplay(EquivalentBlockDisplay(builder.Display()));
       builder.SetIsFlexOrGridOrCustomItem(!builder.HasOutOfFlowPosition());
@@ -888,7 +888,7 @@ void StyleAdjuster::AdjustStyleForDisplay(
         layout_parent_style.IsDisplayGrid() ||
         layout_parent_style.IsDisplayGridLanes() ||
         layout_parent_style.IsDisplayMath() || is_immediate_canvas_child) {
-      builder.SetIsInsideDisplayIgnoringFloatingChildren();
+      builder.SetIsInsideDisplayIgnoringFloatingChildren(true);
     }
 
     if (is_immediate_canvas_child) {
@@ -972,10 +972,10 @@ void StyleAdjuster::AdjustStyleForDisplay(
        builder.Continue() == EContinue::kWebkitLegacy)) {
     if (builder.Display() == EDisplay::kWebkitBox) {
       builder.SetDisplay(EDisplay::kFlowRoot);
-      builder.SetIsSpecifiedDisplayWebkitBox();
+      builder.SetIsSpecifiedDisplayWebkitBox(true);
     } else if (builder.Display() == EDisplay::kWebkitInlineBox) {
       builder.SetDisplay(EDisplay::kInlineBlock);
-      builder.SetIsSpecifiedDisplayWebkitBox();
+      builder.SetIsSpecifiedDisplayWebkitBox(true);
     }
   }
 }
@@ -1438,7 +1438,7 @@ void StyleAdjuster::AdjustComputedStyle(StyleResolverState& state,
   }
 
   if (layout_parent_style.AllowsZIndexOnChildren()) {
-    builder.SetIsInZIndexAllowingDisplay();
+    builder.SetIsInZIndexAllowingDisplay(true);
   }
   // z-index is only applicable if positioned, or if a flex/grid/etc item.
   if (builder.GetPosition() != EPosition::kStatic ||
@@ -1645,7 +1645,7 @@ void StyleAdjuster::RunUncacheableStyleAdjustment(
     if (styled_element &&
         ViewTransitionUtils::IsViewTransitionElementExcludingRootFromSupplement(
             *styled_element)) {
-      builder.SetElementIsViewTransitionParticipant();
+      builder.SetElementIsViewTransitionParticipant(true);
     }
   }
 

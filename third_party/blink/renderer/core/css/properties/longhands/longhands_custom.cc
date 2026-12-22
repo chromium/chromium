@@ -8071,7 +8071,7 @@ void OverflowX::ApplyInitial(StyleResolverState& state) const {
   builder.SetOverflowX(ComputedStyleInitialValues::InitialOverflowX());
 
   DCHECK_EQ(builder.OverflowX(), EOverflow::kVisible);
-  builder.SetHasExplicitOverflowXVisible();
+  builder.SetHasExplicitOverflowXVisible(true);
 }
 
 void OverflowX::ApplyInherit(StyleResolverState& state) const {
@@ -8080,7 +8080,7 @@ void OverflowX::ApplyInherit(StyleResolverState& state) const {
   builder.SetOverflowX(parent_value);
 
   if (parent_value == EOverflow::kVisible) {
-    builder.SetHasExplicitOverflowXVisible();
+    builder.SetHasExplicitOverflowXVisible(true);
   }
 }
 
@@ -8093,7 +8093,7 @@ void OverflowX::ApplyValue(StyleResolverState& state,
   builder.SetOverflowX(converted_value);
 
   if (converted_value == EOverflow::kVisible) {
-    builder.SetHasExplicitOverflowXVisible();
+    builder.SetHasExplicitOverflowXVisible(true);
   }
 }
 
@@ -8110,7 +8110,7 @@ void OverflowY::ApplyInitial(StyleResolverState& state) const {
   builder.SetOverflowY(ComputedStyleInitialValues::InitialOverflowY());
 
   DCHECK_EQ(builder.OverflowY(), EOverflow::kVisible);
-  builder.SetHasExplicitOverflowYVisible();
+  builder.SetHasExplicitOverflowYVisible(true);
 }
 
 void OverflowY::ApplyInherit(StyleResolverState& state) const {
@@ -8119,7 +8119,7 @@ void OverflowY::ApplyInherit(StyleResolverState& state) const {
   builder.SetOverflowY(parent_value);
 
   if (parent_value == EOverflow::kVisible) {
-    builder.SetHasExplicitOverflowYVisible();
+    builder.SetHasExplicitOverflowYVisible(true);
   }
 }
 
@@ -8132,7 +8132,7 @@ void OverflowY::ApplyValue(StyleResolverState& state,
   builder.SetOverflowY(converted_value);
 
   if (converted_value == EOverflow::kVisible) {
-    builder.SetHasExplicitOverflowYVisible();
+    builder.SetHasExplicitOverflowYVisible(true);
   }
 }
 

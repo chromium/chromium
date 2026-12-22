@@ -248,7 +248,7 @@ bool FileInputType::IsPickerVisible() const {
 }
 
 void FileInputType::AdjustStyle(ComputedStyleBuilder& builder) {
-  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
 }
 
 LayoutObject* FileInputType::CreateLayoutObject(const ComputedStyle&) const {

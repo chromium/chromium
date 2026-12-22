@@ -271,13 +271,11 @@ def _find_size_for_property(property_):
         return 1 if property_.type_name == 'bool' else property_.field_size
     elif property_.field_template == 'pointer':
         return None
-    elif property_.field_template == 'derived_flag':
-        return 2
     else:
-        assert property_.field_template == 'monotonic_flag', (
+        assert property_.field_template == 'derived_flag', (
             "Please use a valid value for field_template"
         )
-        return 1
+        return 2
 
 
 def _create_property_field(property_):

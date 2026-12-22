@@ -45,7 +45,7 @@ bool ButtonInputType::SupportsValidation() const {
 }
 
 void ButtonInputType::AdjustStyle(ComputedStyleBuilder& builder) {
-  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
   builder.SetInlineBlockBaselineEdge(EInlineBlockBaselineEdge::kContentBox);
   BaseButtonInputType::AdjustStyle(builder);
 }

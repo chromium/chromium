@@ -191,7 +191,7 @@ const ComputedStyle* TextControlInnerEditorElement::CustomStyleForLayoutObject(
       style_builder.SetMinHeight(caret_width);
     }
   }
-  style_builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  style_builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
 
   if (IsA<HTMLTextAreaElement>(host)) {
     if (RuntimeEnabledFeatures::TextOverflowInTextareaEnabled()) {

@@ -282,7 +282,7 @@ class CORE_EXPORT StyleResolverState {
 
   void SetHasAttrFunction() {
     has_attr_function_ = true;
-    StyleBuilder().SetHasAttrFunction();
+    StyleBuilder().SetHasAttrFunction(true);
   }
   bool HasAttrFunction() const { return has_attr_function_; }
 

@@ -918,7 +918,7 @@ TEST_F(ComputedStyleTest, CustomPropertiesInheritance_FastPath) {
   new_builder = ComputedStyleBuilder(*new_style);
   old_builder.SetVariableValue(AtomicString("--x"), value1, true);
   new_builder.SetVariableValue(AtomicString("--x"), value2, true);
-  new_builder.SetHasVariableReference();
+  new_builder.SetHasVariableReference(true);
   old_style = old_builder.TakeStyle();
   new_style = new_builder.TakeStyle();
   EXPECT_FALSE(new_style->HasVariableDeclaration());
@@ -932,7 +932,7 @@ TEST_F(ComputedStyleTest, CustomPropertiesInheritance_FastPath) {
   // New styles with variable declaration don't force style recalc
   old_builder.SetVariableValue(AtomicString("--x"), value1, true);
   new_builder.SetVariableValue(AtomicString("--x"), value2, true);
-  new_builder.SetHasVariableDeclaration();
+  new_builder.SetHasVariableDeclaration(true);
   old_style = old_builder.TakeStyle();
   new_style = new_builder.TakeStyle();
   EXPECT_TRUE(new_style->HasVariableDeclaration());
@@ -946,8 +946,8 @@ TEST_F(ComputedStyleTest, CustomPropertiesInheritance_FastPath) {
   // New styles with variable reference don't force style recalc
   old_builder.SetVariableValue(AtomicString("--x"), value1, true);
   new_builder.SetVariableValue(AtomicString("--x"), value2, true);
-  new_builder.SetHasVariableDeclaration();
-  new_builder.SetHasVariableReference();
+  new_builder.SetHasVariableDeclaration(true);
+  new_builder.SetHasVariableReference(true);
   old_style = old_builder.TakeStyle();
   new_style = new_builder.TakeStyle();
   EXPECT_TRUE(new_style->HasVariableDeclaration());
@@ -978,7 +978,7 @@ TEST_F(ComputedStyleTest, CustomPropertiesInheritance_StyleRecalc) {
   // Removed variable value
   // Old styles with variable reference force style recalc
   old_builder = CreateComputedStyleBuilder();
-  old_builder.SetHasVariableReference();
+  old_builder.SetHasVariableReference(true);
   old_builder.SetVariableValue(AtomicString("--x"), value2, true);
   old_style = old_builder.TakeStyle();
   EXPECT_TRUE(old_style->HasVariableReference());
@@ -990,7 +990,7 @@ TEST_F(ComputedStyleTest, CustomPropertiesInheritance_StyleRecalc) {
 
   // New variable value
   // Old styles with variable declaration force style recalc
-  old_builder.SetHasVariableDeclaration();
+  old_builder.SetHasVariableDeclaration(true);
   new_builder.SetVariableValue(AtomicString("--x"), value2, true);
   old_style = old_builder.TakeStyle();
   new_style = new_builder.TakeStyle();
@@ -1005,7 +1005,7 @@ TEST_F(ComputedStyleTest, CustomPropertiesInheritance_StyleRecalc) {
   // Old styles with variable declaration force style recalc
   old_builder.SetVariableValue(AtomicString("--x"), value1, true);
   new_builder.SetVariableValue(AtomicString("--x"), value2, true);
-  old_builder.SetHasVariableDeclaration();
+  old_builder.SetHasVariableDeclaration(true);
   old_style = old_builder.TakeStyle();
   new_style = new_builder.TakeStyle();
   EXPECT_TRUE(old_style->HasVariableDeclaration());
@@ -1019,7 +1019,7 @@ TEST_F(ComputedStyleTest, CustomPropertiesInheritance_StyleRecalc) {
   // Old styles with variable reference force style recalc
   old_builder.SetVariableValue(AtomicString("--x"), value1, true);
   new_builder.SetVariableValue(AtomicString("--x"), value2, true);
-  old_builder.SetHasVariableReference();
+  old_builder.SetHasVariableReference(true);
   old_style = old_builder.TakeStyle();
   new_style = new_builder.TakeStyle();
   EXPECT_TRUE(old_style->HasVariableReference());

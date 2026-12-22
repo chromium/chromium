@@ -117,7 +117,7 @@ void StyleBuilder::ApplyPhysicalProperty(const CSSProperty& property,
 
   bool is_inherited_for_unset = state.IsInheritedForUnset(property);
   if (is_inherit && !is_inherited_for_unset) {
-    state.StyleBuilder().SetHasExplicitInheritance();
+    state.StyleBuilder().SetHasExplicitInheritance(true);
     state.ParentStyle()->SetChildHasExplicitInheritance();
   } else if (is_unset) {
     DCHECK(!is_inherit && !is_initial);
@@ -153,7 +153,7 @@ void StyleBuilder::ApplyPhysicalProperty(const CSSProperty& property,
             (value_mode & static_cast<ValueModeFlags>(ValueMode::kAnimated));
         // ApplyInherit() does not set HasVariableDeclaration(); mark it so
         // independent inherited propagation cannot overwrite the tainted value.
-        state.StyleBuilder().SetHasVariableDeclaration();
+        state.StyleBuilder().SetHasVariableDeclaration(true);
         state.StyleBuilder().SetVariableData(
             name,
             CSSVariableData::Create(data->OriginalText(), is_animation_tainted,

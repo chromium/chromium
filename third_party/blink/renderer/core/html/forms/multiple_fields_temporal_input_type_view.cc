@@ -365,7 +365,7 @@ void MultipleFieldsTemporalInputTypeView::Blur() {
 
 void MultipleFieldsTemporalInputTypeView::AdjustStyle(
     ComputedStyleBuilder& builder) {
-  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
   builder.SetDirection(ComputedTextDirection());
 }
 

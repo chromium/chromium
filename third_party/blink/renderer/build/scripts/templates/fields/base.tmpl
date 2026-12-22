@@ -1,4 +1,5 @@
 {% from 'templates/fields/field.tmpl' import encode, decode, const_ref, nonconst_ref, rvalue_ref, getter_expression, setter_expression, set_if_changed, move_if_changed, getter_method_name, setter_method_name, resetter_method_name, mutable_method_name %}
+{% from 'templates/macros.tmpl' import print_if %}
 
 {% macro decl_getter_method(field, visibility) -%}
 {% if field.getter_visibility == visibility %}
@@ -9,8 +10,8 @@
 {%- endmacro %}
 
 {% macro decl_setter_method(field, visibility) -%}
-{% if field.setter_visibility == visibility and field.builder %}
-void {{setter_method_name(field)}}({{const_ref(field)}} v) {
+{% if field.setter_visibility == visibility and (field.builder or field.mutable) %}
+void {{setter_method_name(field)}}({{const_ref(field)}} v) {{print_if(field.mutable, "const ")}}{
   {{set_if_changed(field, encode(field, "v"))|indent(2)}}
 }
 {% endif %}

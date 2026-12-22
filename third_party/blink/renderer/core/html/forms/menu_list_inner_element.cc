@@ -48,7 +48,7 @@ const ComputedStyle* MenuListInnerElement::CustomStyleForLayoutObject(
   if (!RuntimeEnabledFeatures::SelectRemoveOverflowHiddenEnabled()) {
     style_builder.SetOverflowX(EOverflow::kHidden);
     style_builder.SetOverflowY(EOverflow::kHidden);
-    style_builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+    style_builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
   } else if (IsHorizontalWritingMode(style_builder.GetWritingMode())) {
     style_builder.SetOverflowY(EOverflow::kVisible);
     style_builder.SetOverflowX(EOverflow::kClip);

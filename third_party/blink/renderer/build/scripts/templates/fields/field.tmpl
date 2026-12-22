@@ -154,7 +154,7 @@ const {{field.type_name}}&
 {%- elif field.field_template == 'pointer' %}
 {{field.wrapper_pointer_name}}<{{field.type_name}}> {{field.name}};
 {%- else %}
-{{field.type_name}} {{field.name}};
+{{print_if(field.mutable, "mutable ")}}{{field.type_name}} {{field.name}};
 {%- endif %}
 {% endmacro %}
 

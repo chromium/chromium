@@ -482,7 +482,7 @@ void StyleResolverState::SetPositionArea(PositionArea position_area) {
   if (position_area.IsNone()) {
     return;
   }
-  StyleBuilder().SetHasAnchorFunctions();
+  StyleBuilder().SetHasAnchorFunctions(true);
 
   // Now update the position-area offsets.
   AnchorEvaluator* evaluator = GetAnchorEvaluator();
@@ -626,20 +626,20 @@ void StyleResolverState::SetComputedStyleFlagsFromAuthorFlags(
   // but we compute them nevertheless, to avoid suddenly having to compute them
   // after-the-fact if inline style is updated incrementally.
   if (author_flags & CSSProperty::kBackground) {
-    StyleBuilder().SetHasAuthorBackground();
+    StyleBuilder().SetHasAuthorBackground(true);
   }
   if (author_flags & CSSProperty::kBorder) {
-    StyleBuilder().SetHasAuthorBorder();
+    StyleBuilder().SetHasAuthorBorder(true);
   }
   if (author_flags & CSSProperty::kBorderRadius) {
-    StyleBuilder().SetHasAuthorBorderRadius();
+    StyleBuilder().SetHasAuthorBorderRadius(true);
   }
 
   if ((InsideLink() != EInsideLink::kInsideVisitedLink &&
        (author_flags & CSSProperty::kHighlightColors)) ||
       (InsideLink() == EInsideLink::kInsideVisitedLink &&
        (author_flags & CSSProperty::kVisitedHighlightColors))) {
-    StyleBuilder().SetHasAuthorHighlightColors();
+    StyleBuilder().SetHasAuthorHighlightColors(true);
   }
 }
 

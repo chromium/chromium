@@ -305,9 +305,6 @@
         // Field stores a primitive value like int/bool. The type is specified
         // by type_name. The interface has a initial/getter/setter/resetter.
         "primitive",
-        // Field is stored as a bool, whose default value is false
-        // and can only be set to true. Has a initial/getter/setter.
-        "monotonic_flag",
         // A derived flag is derived from other information on ComputedStyle.
         // It has no setters, and is instead calculated on first access by
         // the function specified by 'derived_from'.

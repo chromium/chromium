@@ -301,7 +301,7 @@ void StyleCascade::Apply(CascadeFilter filter) {
 
   state_.SetComputedStyleFlagsFromAuthorFlags(resolver.AuthorFlags());
   if (resolver.Flags() & CSSProperty::kAnimation) {
-    state_.StyleBuilder().SetCanAffectAnimations();
+    state_.StyleBuilder().SetCanAffectAnimations(true);
   }
   if (resolver.RejectedFlags() & CSSProperty::kLegacyOverlapping) {
     state_.SetRejectedLegacyOverlapping();
@@ -1907,7 +1907,7 @@ bool StyleCascade::ResolveInheritInto(CSSParserTokenStream& stream,
   }
   CustomProperty property(&var_name, state_.GetDocument());
   if (!property.IsInherited()) {
-    state_.StyleBuilder().SetHasExplicitInheritance();
+    state_.StyleBuilder().SetHasExplicitInheritance(true);
     state_.ParentStyle()->SetChildHasExplicitInheritance();
   }
   CSSVariableData* data = GetInheritedVariableData(property);
@@ -1922,7 +1922,7 @@ bool StyleCascade::ResolveFunctionInto(StringView function_name,
                                        const CSSParserContext& context,
                                        FunctionContext* function_context,
                                        TokenSequence& out) {
-  state_.StyleBuilder().SetAffectedByCSSFunction();
+  state_.StyleBuilder().SetAffectedByCSSFunction(true);
 
   // Note that in this function, we basically have an "outer" tree scope
   // (`tree_scope`) and an "inner" tree scope (`function_tree_scope`).
@@ -2399,14 +2399,14 @@ void StyleCascade::FlattenFunctionBody(
                             locals);
       }
     } else if (auto* media_rule = DynamicTo<StyleRuleMedia>(child.Get())) {
-      state_.StyleBuilder().SetAffectedByFunctionalMedia();
+      state_.StyleBuilder().SetAffectedByFunctionalMedia(true);
       if (GetDocument().GetStyleEngine().EvaluateFunctionalMediaQuery(
               *media_rule->MediaQueries())) {
         FlattenFunctionBody(*media_rule, function_tree_scope, result, locals);
       }
     } else if (auto* container_rule =
                    DynamicTo<StyleRuleContainer>(child.Get())) {
-      state_.StyleBuilder().SetHasContainerRelativeValue();
+      state_.StyleBuilder().SetHasContainerRelativeValue(true);
       if (EvaluateContainerQueries(state_.GetElement(), state_.GetPseudoId(),
                                    container_rule->GetContainerQuerySet(),
                                    state_.NearestSizeContainer(),
@@ -2416,7 +2416,7 @@ void StyleCascade::FlattenFunctionBody(
       }
     } else if (auto* navigation_rule =
                    DynamicTo<StyleRuleNavigation>(child.Get())) {
-      state_.StyleBuilder().SetAffectedByFunctionalNavigation();
+      state_.StyleBuilder().SetAffectedByFunctionalNavigation(true);
       if (navigation_rule->GetNavigationQuery().Evaluate(&GetDocument())) {
         FlattenFunctionBody(*navigation_rule, function_tree_scope, result,
                             locals);
@@ -2430,11 +2430,11 @@ bool StyleCascade::ResolveEnvInto(CSSParserTokenStream& stream,
                                   CascadeResolver& resolver,
                                   const CSSParserContext& context,
                                   TokenSequence& out) {
-  state_.StyleBuilder().SetHasEnv();
+  state_.StyleBuilder().SetHasEnv(true);
   AtomicString variable_name = ConsumeVariableName(stream);
 
   if (variable_name == "safe-area-inset-bottom") {
-    state_.StyleBuilder().SetHasEnvSafeAreaInsetBottom();
+    state_.StyleBuilder().SetHasEnvSafeAreaInsetBottom(true);
     state_.GetDocument()
         .GetStyleEngine()
         .SetNeedsToUpdateComplexSafeAreaConstraints();
@@ -2968,7 +2968,7 @@ bool StyleCascade::EvalIfCondition(CSSParserTokenStream& stream,
     KleeneValue EvaluateNavigationExpNode(
         const NavigationExpNode& node) override {
       // Evaluate navigation() function
-      resolver_state_.StyleBuilder().SetAffectedByFunctionalNavigation();
+      resolver_state_.StyleBuilder().SetAffectedByFunctionalNavigation(true);
       StyleEngine& style_engine =
           resolver_state_.GetDocument().GetStyleEngine();
       style_engine.SetNeedsStyleUpdateOnNavigation();
@@ -2985,7 +2985,7 @@ bool StyleCascade::EvalIfCondition(CSSParserTokenStream& stream,
 
     KleeneValue EvaluateMediaQuerySet(const MediaQuerySet& query) override {
       // Evaluate media() function
-      resolver_state_.StyleBuilder().SetAffectedByFunctionalMedia();
+      resolver_state_.StyleBuilder().SetAffectedByFunctionalMedia(true);
       StyleEngine& style_engine =
           resolver_state_.GetDocument().GetStyleEngine();
       bool result = style_engine.EvaluateFunctionalMediaQuery(query);
@@ -3169,7 +3169,7 @@ bool StyleCascade::ResolveRandomItemInto(CSSParserTokenStream& stream,
   }
   resolver.SetRandomValueCount(local_context.RandomValueCount() + 1);
   if (random_cache_key->IsElementScoped()) {
-    state_.StyleBuilder().SetHasElementDependentRandomFunctions();
+    state_.StyleBuilder().SetHasElementDependentRandomFunctions(true);
   }
 
   // 3) Count the items (comma-separated, with {}-grouping and nested blocks
@@ -3321,7 +3321,7 @@ void StyleCascade::MarkIsReferenced(const CustomProperty& referenced) {
 }
 
 void StyleCascade::MarkHasVariableReference(const CSSProperty& property) {
-  state_.StyleBuilder().SetHasVariableReference();
+  state_.StyleBuilder().SetHasVariableReference(true);
 }
 
 void StyleCascade::ApplyUnresolvedEnv(CascadeResolver& resolver) {

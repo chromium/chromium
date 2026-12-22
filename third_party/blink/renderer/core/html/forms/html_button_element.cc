@@ -74,7 +74,7 @@ LayoutObject* HTMLButtonElement::CreateLayoutObject(
 }
 
 void HTMLButtonElement::AdjustStyle(ComputedStyleBuilder& builder) {
-  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
   builder.SetInlineBlockBaselineEdge(EInlineBlockBaselineEdge::kContentBox);
   HTMLFormControlElement::AdjustStyle(builder);
 }

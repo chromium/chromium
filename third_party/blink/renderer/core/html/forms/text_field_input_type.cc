@@ -466,7 +466,7 @@ bool TextFieldInputType::ShouldSubmitImplicitly(const Event& event) {
 void TextFieldInputType::AdjustStyle(ComputedStyleBuilder& builder) {
   // The flag is necessary in order that a text field <input> with non-'visible'
   // overflow property doesn't change its baseline.
-  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
 }
 
 LayoutObject* TextFieldInputType::CreateLayoutObject(

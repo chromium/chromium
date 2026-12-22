@@ -122,7 +122,8 @@ class Field(object):
         wrapper_pointer_name: Name of the pointer type that wraps this field
             (e.g. RefPtr).
         field_template: Determines the interface generated for the field. Can
-            be one of: keyword, flag, or monotonic_flag.
+            be one of: keyword, keyword_custom, multi_keyword, bitset_keyword,
+            primitive, derived_flag, external, or pointer.
         size: Number of bits needed for storage.
         default_value: Default value for this field when it is first initialized
         may_be_affected_by_transition_all: If this is a property that could be

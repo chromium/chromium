@@ -534,7 +534,7 @@ void LayoutTheme::AdjustCheckboxStyle(ComputedStyleBuilder& builder) const {
   // box and turns off the Windows XP theme) for now, we will not honor it.
   ResetBorder(builder);
 
-  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
   builder.SetInlineBlockBaselineEdge(EInlineBlockBaselineEdge::kBorderBox);
 }
 
@@ -561,7 +561,7 @@ void LayoutTheme::AdjustRadioStyle(ComputedStyleBuilder& builder) const {
     builder.SetBorderBottomRightRadius(radius);
   }
 
-  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline();
+  builder.SetShouldIgnoreOverflowPropertyForInlineBlockBaseline(true);
   builder.SetInlineBlockBaselineEdge(EInlineBlockBaselineEdge::kBorderBox);
 }
 

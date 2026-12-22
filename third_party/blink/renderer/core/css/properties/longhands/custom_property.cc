@@ -69,7 +69,7 @@ void CustomProperty::ApplyInitial(StyleResolverState& state) const {
   ComputedStyleBuilder& builder = state.StyleBuilder();
   bool is_inherited_property = IsInherited();
 
-  builder.SetHasVariableDeclaration();
+  builder.SetHasVariableDeclaration(true);
 
   if (!registration_) {
     builder.SetVariableData(name_, nullptr, is_inherited_property);
@@ -115,7 +115,7 @@ void CustomProperty::ApplyValue(StyleResolverState& state,
                       WebFeature::kSelectionCustomProperty);
   }
 
-  builder.SetHasVariableDeclaration();
+  builder.SetHasVariableDeclaration(true);
 
   if (value.IsInvalidVariableValue()) {
     if (!SupportsGuaranteedInvalid()) {

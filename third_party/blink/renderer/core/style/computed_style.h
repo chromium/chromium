@@ -987,7 +987,7 @@ class ComputedStyle final : public ComputedStyleBase {
     // Child-dependent flags are contextual, and must not mutate the shared
     // initial-style singleton.
     DCHECK(this != &GetInitialStyleSingleton());
-    ComputedStyleBase::SetChildHasExplicitInheritance();
+    ComputedStyleBase::SetChildHasExplicitInheritance(true);
   }
 
   void CopyChildDependentFlagsFrom(const ComputedStyle&) const;
@@ -3198,37 +3198,37 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
 
   // column-rule-color
   void SetColumnRuleColor(const GapDataList<StyleColor>& colors) {
-    SetMaybeHasGapDecorations();
+    SetMaybeHasGapDecorations(true);
     SetColumnRuleColorInternal(colors);
   }
 
   // row-rule-color
   void SetRowRuleColor(const GapDataList<StyleColor>& colors) {
-    SetMaybeHasGapDecorations();
+    SetMaybeHasGapDecorations(true);
     SetRowRuleColorInternal(colors);
   }
 
   // column-rule-style
   void SetColumnRuleStyle(const GapDataList<EBorderStyle>& styles) {
-    SetMaybeHasGapDecorations();
+    SetMaybeHasGapDecorations(true);
     SetColumnRuleStyleInternal(styles);
   }
 
   // row-rule-style
   void SetRowRuleStyle(const GapDataList<EBorderStyle>& styles) {
-    SetMaybeHasGapDecorations();
+    SetMaybeHasGapDecorations(true);
     SetRowRuleStyleInternal(styles);
   }
 
   // column-rule-width
   void SetColumnRuleWidth(const GapDataList<int>& widths) {
-    SetMaybeHasGapDecorations();
+    SetMaybeHasGapDecorations(true);
     SetColumnRuleWidthInternal(widths);
   }
 
   // row-rule-width
   void SetRowRuleWidth(const GapDataList<int>& widths) {
-    SetMaybeHasGapDecorations();
+    SetMaybeHasGapDecorations(true);
     SetRowRuleWidthInternal(widths);
   }
 
@@ -3403,7 +3403,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetMarginTop(const Length& v) {
     if (MarginTop() != v) {
       if (!v.IsZero() || v.IsAuto()) {
-        SetMayHaveMargin();
+        SetMayHaveMargin(true);
       }
       MutableMarginTopInternal() = v;
     }
@@ -3411,7 +3411,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetMarginRight(const Length& v) {
     if (MarginRight() != v) {
       if (!v.IsZero() || v.IsAuto()) {
-        SetMayHaveMargin();
+        SetMayHaveMargin(true);
       }
       MutableMarginRightInternal() = v;
     }
@@ -3419,7 +3419,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetMarginBottom(const Length& v) {
     if (MarginBottom() != v) {
       if (!v.IsZero() || v.IsAuto()) {
-        SetMayHaveMargin();
+        SetMayHaveMargin(true);
       }
       MutableMarginBottomInternal() = v;
     }
@@ -3427,7 +3427,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetMarginLeft(const Length& v) {
     if (MarginLeft() != v) {
       if (!v.IsZero() || v.IsAuto()) {
-        SetMayHaveMargin();
+        SetMayHaveMargin(true);
       }
       MutableMarginLeftInternal() = v;
     }
@@ -3513,7 +3513,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetPaddingTop(const Length& v) {
     if (PaddingTop() != v) {
       if (!v.IsZero()) {
-        SetMayHavePadding();
+        SetMayHavePadding(true);
       }
       MutablePaddingTopInternal() = v;
     }
@@ -3521,7 +3521,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetPaddingRight(const Length& v) {
     if (PaddingRight() != v) {
       if (!v.IsZero()) {
-        SetMayHavePadding();
+        SetMayHavePadding(true);
       }
       MutablePaddingRightInternal() = v;
     }
@@ -3529,7 +3529,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetPaddingBottom(const Length& v) {
     if (PaddingBottom() != v) {
       if (!v.IsZero()) {
-        SetMayHavePadding();
+        SetMayHavePadding(true);
       }
       MutablePaddingBottomInternal() = v;
     }
@@ -3537,7 +3537,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetPaddingLeft(const Length& v) {
     if (PaddingLeft() != v) {
       if (!v.IsZero()) {
-        SetMayHavePadding();
+        SetMayHavePadding(true);
       }
       MutablePaddingLeftInternal() = v;
     }
@@ -3546,7 +3546,7 @@ class ComputedStyleBuilder final : public ComputedStyleBuilderBase {
   void SetPageMarginSafety(EPageMarginSafety v) {
     if (GetPageMarginSafety() != v) {
       if (v != EPageMarginSafety::kNone) {
-        SetMayHaveMargin();
+        SetMayHaveMargin(true);
       }
       SetPageMarginSafetyInternal(v);
     }

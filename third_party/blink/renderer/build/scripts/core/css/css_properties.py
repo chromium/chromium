@@ -108,12 +108,14 @@ def validate_property(prop, props_by_name):
         assert not prop.is_internal, (
             'Internal aliases not supported [%s]' % name
         )
-    assert not prop.mutable or (
-        prop.field_template in ['derived_flag', 'monotonic_flag']
-    ), (
-        'mutable requires field_template:derived_flag or monotonic_flag [%s]'
-        % name
-    )
+    if prop.mutable:
+        assert prop.field_template in ['derived_flag', 'primitive'], (
+            'mutable requires field_template:derived_flag or primitive [%s]'
+            % name
+        )
+        assert not prop.field_group, (
+            'Mutable fields may not have field groups [%s]' % name
+        )
     assert not prop.in_origin_trial or prop.runtime_flag, (
         'Property participates in origin trial, but has no runtime flag'
     )
@@ -724,16 +726,13 @@ class CSSProperties(object):
                 or property_.field_template == 'pointer'
             ):
                 default_value = property_.default_value
-            elif property_.field_template == 'derived_flag':
-                property_.type_name = 'unsigned'
-                default_value = '0'
             else:
-                assert property_.field_template == 'monotonic_flag', (
+                assert property_.field_template == 'derived_flag', (
                     "Please put a valid value for field_template; got "
                     + str(property_.field_template)
                 )
-                property_.type_name = 'bool'
-                default_value = 'false'
+                property_.type_name = 'unsigned'
+                default_value = '0'
             property_.default_value = default_value
 
             property_.unwrapped_type_name = property_.type_name
