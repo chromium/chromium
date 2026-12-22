@@ -12,12 +12,15 @@
 #include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/metrics/field_trial.h"
 #include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
 #include "base/run_loop.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "build/build_config.h"
 #include "components/content_settings/core/browser/content_settings_uma_util.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
@@ -48,8 +51,10 @@
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/test/mock_render_process_host.h"
+#include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -268,6 +273,63 @@ class TestSecureOriginRestrictedPermissionContext
 
  protected:
   bool IsRestrictedToSecureOrigins() const override { return true; }
+};
+
+// A permission context whose status getter and tab context update run
+// callbacks. Tests use the callbacks to destroy the requesting frame during the
+// status check or during the tab context update.
+class FrameDestroyingPermissionContext
+    : public ContentSettingPermissionContextBase {
+ public:
+  FrameDestroyingPermissionContext(content::BrowserContext* browser_context,
+                                   base::OnceClosure on_get_status)
+      : ContentSettingPermissionContextBase(
+            browser_context,
+            ContentSettingsType::MIDI_SYSEX,
+            network::mojom::PermissionsPolicyFeature::kNotFound),
+        on_get_status_(std::move(on_get_status)) {}
+
+  bool decide_permission_called() const { return decide_permission_called_; }
+  void set_setting(ContentSetting setting) { setting_ = setting; }
+  void set_on_update_tab_context(base::OnceClosure on_update_tab_context) {
+    on_update_tab_context_ = std::move(on_update_tab_context);
+  }
+
+ protected:
+  // ContentSettingPermissionContextBase:
+  ContentSetting GetContentSettingStatusInternal(
+      content::RenderFrameHost* render_frame_host,
+      const GURL& requesting_origin,
+      const GURL& embedding_origin) const override {
+    if (on_get_status_) {
+      std::move(on_get_status_).Run();
+    }
+    return setting_;
+  }
+
+  void DecidePermission(std::unique_ptr<PermissionRequestData> request_data,
+                        BrowserPermissionCallback callback) override {
+    decide_permission_called_ = true;
+    std::move(callback).Run(content::PermissionResult(
+        PermissionStatus::DENIED,
+        content::PermissionStatusSource::UNSPECIFIED));
+  }
+
+  void UpdateTabContext(const PermissionRequestData& request_data,
+                        bool allowed) override {
+    if (on_update_tab_context_) {
+      std::move(on_update_tab_context_).Run();
+    }
+  }
+
+  bool IsRestrictedToSecureOrigins() const override { return false; }
+
+ private:
+  // `mutable` because the getter is `const`.
+  mutable base::OnceClosure on_get_status_;
+  base::OnceClosure on_update_tab_context_;
+  ContentSetting setting_ = CONTENT_SETTING_ASK;
+  bool decide_permission_called_ = false;
 };
 
 class PermissionContextBaseTestClient : public TestPermissionsClient {
@@ -1205,6 +1267,90 @@ TEST_F(PermissionContextBaseTests, TestVirtualURLSameOrigin) {
                  GURL("http://www.google.com/foo"),
                  blink::mojom::PermissionStatus::ASK,
                  content::PermissionStatusSource::UNSPECIFIED);
+}
+
+// Tests that `RequestPermission()` stops and returns ASK if the status check
+// destroys the requesting frame.
+TEST_F(PermissionContextBaseTests, RequestingFrameDestroyedDuringStatusCheck) {
+  GURL url("https://www.google.com");
+  SetUpUrl(url);
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  child_rfh = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      url, child_rfh);
+  ASSERT_TRUE(child_rfh);
+  content::WeakDocumentPtr child_document = child_rfh->GetWeakDocumentPtr();
+
+  FrameDestroyingPermissionContext permission_context(
+      browser_context(),
+      base::BindOnce(
+          &content::RenderFrameHostTester::Detach,
+          base::Unretained(content::RenderFrameHostTester::For(child_rfh))));
+
+  base::test::TestFuture<content::PermissionResult> future;
+  permission_context.RequestPermission(
+      std::make_unique<PermissionRequestData>(
+          content::PermissionDescriptorUtil::
+              CreatePermissionDescriptorForPermissionType(
+                  blink::PermissionType::MIDI_SYSEX),
+          PermissionRequestID(child_rfh->GetGlobalId(),
+                              PermissionRequestID::RequestLocalId()),
+          /*user_gesture=*/true, url),
+      future.GetCallback());
+
+  // The status check destroyed the frame, and the request ended without a
+  // prompt.
+  EXPECT_FALSE(child_document.AsRenderFrameHostIfValid());
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(PermissionStatus::ASK, future.Get().status);
+  EXPECT_EQ(content::PermissionStatusSource::UNSPECIFIED, future.Get().source);
+  EXPECT_FALSE(permission_context.decide_permission_called());
+}
+
+// Tests that an already granted request does not use the requesting frame
+// after the tab context update destroys it.
+TEST_F(PermissionContextBaseTests,
+       RequestingFrameDestroyedDuringTabContextUpdate) {
+  GURL url("https://www.google.com");
+  SetUpUrl(url);
+  content::RenderFrameHost* child_rfh =
+      content::RenderFrameHostTester::For(main_rfh())->AppendChild("child");
+  child_rfh = content::NavigationSimulator::NavigateAndCommitFromDocument(
+      url, child_rfh);
+  ASSERT_TRUE(child_rfh);
+  content::WeakDocumentPtr child_document = child_rfh->GetWeakDocumentPtr();
+
+  FrameDestroyingPermissionContext permission_context(browser_context(),
+                                                      base::NullCallback());
+  permission_context.set_setting(CONTENT_SETTING_ALLOW);
+  permission_context.set_on_update_tab_context(base::BindOnce(
+      &content::RenderFrameHostTester::Detach,
+      base::Unretained(content::RenderFrameHostTester::For(child_rfh))));
+
+  base::HistogramTester histograms;
+  base::test::TestFuture<content::PermissionResult> future;
+  permission_context.RequestPermission(
+      std::make_unique<PermissionRequestData>(
+          content::PermissionDescriptorUtil::
+              CreatePermissionDescriptorForPermissionType(
+                  blink::PermissionType::MIDI_SYSEX),
+          PermissionRequestID(child_rfh->GetGlobalId(),
+                              PermissionRequestID::RequestLocalId()),
+          /*user_gesture=*/true, url),
+      future.GetCallback());
+
+  // The tab context update destroyed the frame. The request still ended as
+  // granted, without a prompt, and without a use of the destroyed frame.
+  EXPECT_FALSE(child_document.AsRenderFrameHostIfValid());
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_EQ(PermissionStatus::GRANTED, future.Get().status);
+  EXPECT_FALSE(permission_context.decide_permission_called());
+  histograms.ExpectTotalCount(
+      base::StrCat(
+          {PermissionUmaUtil::kPermissionsExperimentalUsagePrefix,
+           PermissionUtil::GetPermissionString(ContentSettingsType::MIDI_SYSEX),
+           ".IsCrossOriginFrame"}),
+      0);
 }
 
 #if BUILDFLAG(IS_ANDROID)

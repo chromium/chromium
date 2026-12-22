@@ -12,6 +12,7 @@
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/rand_util.h"
+#include "base/task/sequenced_task_runner.h"
 #include "base/task/single_thread_task_runner.h"
 #include "build/build_config.h"
 #include "chrome/browser/content_settings/host_content_settings_map_factory.h"
@@ -29,6 +30,7 @@
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/permission_result.h"
 #include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/weak_document_ptr.h"
 #include "extensions/buildflags/buildflags.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
 #include "third_party/blink/public/common/permissions/permission_utils.h"
@@ -63,6 +65,28 @@
 #include "extensions/common/permissions/permissions_data.h"
 #include "ui/message_center/public/cpp/notifier_id.h"
 #endif  // BUILDFLAG(ENABLE_EXTENSIONS_CORE)
+
+namespace {
+
+// Updates the notification indicator of the page, if the document still
+// exists. Reads the setting when the task runs, so that a grant or a revoke
+// between the status check and this task is not overwritten with an old value.
+void RecordNotificationsAccessed(content::WeakDocumentPtr document,
+                                 const GURL& requesting_origin,
+                                 const GURL& embedding_origin) {
+  content::RenderFrameHost* rfh = document.AsRenderFrameHostIfValid();
+  if (!rfh) {
+    return;
+  }
+  ContentSetting setting =
+      HostContentSettingsMapFactory::GetForProfile(rfh->GetBrowserContext())
+          ->GetContentSetting(requesting_origin, embedding_origin,
+                              ContentSettingsType::NOTIFICATIONS);
+  content_settings::PageSpecificContentSettings::NotificationsAccessed(
+      rfh, /*blocked=*/setting != CONTENT_SETTING_ALLOW);
+}
+
+}  // namespace
 
 // static
 void NotificationPermissionContext::UpdatePermission(
@@ -123,8 +147,21 @@ ContentSetting NotificationPermissionContext::GetContentSettingStatusInternal(
       GetContentSettingStatusInternal(render_frame_host, requesting_origin,
                                       embedding_origin);
 
-  content_settings::PageSpecificContentSettings::NotificationsAccessed(
-      render_frame_host, /*blocked=*/setting != CONTENT_SETTING_ALLOW);
+  // Update the page indicator in a separate task. A status getter must not run
+  // synchronous UI work: the UI update can destroy `render_frame_host` while
+  // the callers still use it.
+  // Skip pages that do not have content settings yet. Status checks that run
+  // during the commit of a new page (for example from `DidFinishNavigation()`
+  // observers) are not page accesses, and must not show the indicator once the
+  // content settings for that page are created.
+  if (render_frame_host &&
+      content_settings::PageSpecificContentSettings::GetForFrame(
+          render_frame_host)) {
+    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindOnce(&RecordNotificationsAccessed,
+                                  render_frame_host->GetWeakDocumentPtr(),
+                                  requesting_origin, embedding_origin));
+  }
 
   if (requesting_origin != embedding_origin && setting == CONTENT_SETTING_ASK)
     return CONTENT_SETTING_BLOCK;
