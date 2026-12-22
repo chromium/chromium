@@ -13,6 +13,8 @@ source_set("common") {
     "actor_login_types.h",
     "federated_permission.cc",
     "federated_permission.h",
+    "sensitive_token_store.cc",
+    "sensitive_token_store.h",
   ]
 
   public_deps = [ "//components/actor/public/mojom:mojo_bindings" ]
@@ -91,6 +93,7 @@ source_set("unit_tests") {
     "actor_login_permissions_manager_unittest.cc",
     "actor_login_quality_logger_unittest.cc",
     "actor_login_service_impl_unittest.cc",
+    "sensitive_token_store_unittest.cc",
   ]
   deps = [
     ":actor_login_service_impl",
