@@ -14,6 +14,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/types/pass_key.h"
 #include "gpu/command_buffer/common/shared_image_info.h"
+#include "gpu/command_buffer/service/shared_image/backing_access_tracker.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_backing.h"
 #include "gpu/command_buffer/service/shared_image/shared_image_representation.h"
 #include "third_party/skia/include/core/SkAlphaType.h"
@@ -100,9 +101,7 @@ class WrappedSkImageBacking : public ClearTrackingSharedImageBacking {
 
   std::vector<scoped_refptr<TextureHolder>> textures_;
   int surface_msaa_count_ = 0;
-  const bool enforce_exclusive_access_;
-  bool is_write_in_progress_ GUARDED_BY(lock_) = false;
-  uint32_t reads_in_progress_ GUARDED_BY(lock_) = 0;
+  BackingAccessTracker access_tracker_ GUARDED_BY(lock_);
 
   scoped_refptr<base::SingleThreadTaskRunner> task_runner_;
 };

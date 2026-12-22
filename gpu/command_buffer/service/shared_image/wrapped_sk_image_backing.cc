@@ -261,8 +261,10 @@ WrappedSkImageBacking::WrappedSkImageBacking(
           si_info.format.EstimatedSizeInBytes(si_info.size),
           thread_safe),
       context_state_(std::move(context_state)),
-      enforce_exclusive_access_(base::FeatureList::IsEnabled(
-          features::kWrappedSkiaBackingExclusiveAccess)) {
+      access_tracker_(base::FeatureList::IsEnabled(
+                          features::kWrappedSkiaBackingExclusiveAccess)
+                          ? BackingAccessTracker::Mode::kExclusiveWrite
+                          : BackingAccessTracker::Mode::kDisabled) {
   DCHECK(!!context_state_);
 
   // If the backing is meant to be thread safe, then grab the task runner to
@@ -282,9 +284,6 @@ WrappedSkImageBacking::WrappedSkImageBacking(
 }
 
 WrappedSkImageBacking::~WrappedSkImageBacking() {
-  DCHECK(!is_write_in_progress_);
-  DCHECK_EQ(reads_in_progress_, 0u);
-
   auto destroy_resources =
       [](scoped_refptr<SharedContextState> context_state,
          std::vector<scoped_refptr<TextureHolder>> textures) {
@@ -657,42 +656,13 @@ WrappedSkImageBacking::GetGaneshTextureHolders() {
 }
 
 bool WrappedSkImageBacking::BeginAccess(bool readonly) {
-  if (!enforce_exclusive_access_) {
-    return true;
-  }
-
   AutoLock auto_lock(this);
-  if (is_write_in_progress_) {
-    LOG(ERROR) << "Unable to begin " << (readonly ? "read" : "write")
-               << " access because another write access is in progress";
-    return false;
-  }
-  if (reads_in_progress_ && !readonly) {
-    LOG(ERROR) << "Unable to begin write access because a read access is in "
-                  "progress";
-    return false;
-  }
-  if (readonly) {
-    ++reads_in_progress_;
-  } else {
-    is_write_in_progress_ = true;
-  }
-  return true;
+  return access_tracker_.BeginAccess(readonly);
 }
 
 void WrappedSkImageBacking::EndAccess(bool readonly) {
-  if (!enforce_exclusive_access_) {
-    return;
-  }
-
   AutoLock auto_lock(this);
-  if (readonly) {
-    CHECK_GT(reads_in_progress_, 0u);
-    --reads_in_progress_;
-  } else {
-    CHECK(is_write_in_progress_);
-    is_write_in_progress_ = false;
-  }
+  access_tracker_.EndAccess(readonly);
 }
 
 SkColorType WrappedSkImageBacking::GetSkColorType(int plane_index) {

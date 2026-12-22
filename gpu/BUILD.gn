@@ -495,6 +495,7 @@ test("gpu_unittests") {
     "command_buffer/service/shader_translator_cache_unittest.cc",
     "command_buffer/service/shader_translator_unittest.cc",
     "command_buffer/service/shared_context_state_unittest.cc",
+    "command_buffer/service/shared_image/backing_access_tracker_unittest.cc",
     "command_buffer/service/shared_image/compound_image_backing_unittest.cc",
     "command_buffer/service/shared_image/gl_repack_utils_unittest.cc",
     "command_buffer/service/shared_image/gl_texture_holder_unittest.cc",
