@@ -107,6 +107,10 @@ void ExternallyManagedAppRegistrationTask::OnDidCheckHasServiceWorker(
     return;
   }
 
+  // Intentionally ignore non-`kUrlLoaded` results: same-document URL updates
+  // (e.g. `history.replaceState()`), non-200 HTML responses, or the 30s loader
+  // timeout firing before the 40s registration timeout can still complete valid
+  // service worker registration.
   url_loader_->LoadUrl(install_url(), web_contents_,
                        webapps::WebAppUrlLoader::UrlComparison::kExact,
                        base::DoNothing());

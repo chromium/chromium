@@ -13,8 +13,10 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
+#include "base/functional/callback_helpers.h"
 #include "base/location.h"
 #include "base/memory/ptr_util.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/process/kill.h"
 #include "base/run_loop.h"
@@ -27,6 +29,7 @@
 #include "base/time/time.h"
 #include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/navigation_throttle.h"
 #include "content/public/browser/navigation_throttle_registry.h"
@@ -442,13 +445,15 @@ TEST_F(WebAppUrlLoaderTest, OverlappingLoadUrlTasksOnSameWebContents_Succeeds) {
   }
   EXPECT_FALSE(result1.IsReady());
 
-  // Start a second `LoadUrl` call on the same `web_contents()` while the first
-  // `LoaderTask` is still alive. Its `PrepareForLoad(about:blank)` and `url2`
-  // navigations must not be hijacked by the older `LoaderTask` or stall waiting
-  // for `kSecondsToWaitForWebContentsLoad`.
+  // Start a second `LoadUrl` call on the same `web_contents()` from a separate
+  // `WebAppUrlLoader` while the first `WebAppUrlLoaderTask` is still alive. Its
+  // `PrepareForLoad(about:blank)` and `url2` navigations must not be hijacked
+  // by the older task or stall waiting for `kSecondsToWaitForWebContentsLoad`.
+  WebAppUrlLoader second_loader;
   base::test::TestFuture<WebAppUrlLoader::Result> result2;
-  loader().LoadUrl(url2, web_contents(), WebAppUrlLoader::UrlComparison::kExact,
-                   result2.GetCallback());
+  second_loader.LoadUrl(url2, web_contents(),
+                        WebAppUrlLoader::UrlComparison::kExact,
+                        result2.GetCallback());
   CommitPrepareForLoadAndWaitForPendingTarget();
   web_contents_tester().CommitPendingNavigation();
 
@@ -1206,6 +1211,380 @@ TEST_F(WebAppUrlLoaderTest, NoHistogramOnLoaderDestruction) {
   EXPECT_THAT(histogram_tester.GetAllSamples(
                   "Webapp.WebAppUrlLoaderPrepareForLoadResult"),
               IsEmpty());
+}
+
+TEST_F(WebAppUrlLoaderTest, LoaderDestructionCancelsActiveTask) {
+  // Part 1: Destroying `WebAppUrlLoader` while a load is active stops its timer
+  // immediately so `Stop()` is not called on `web_contents()` and no result
+  // histogram is emitted.
+  {
+    base::HistogramTester histogram_tester;
+    const GURL url{"https://example.com"};
+    auto local_loader = std::make_unique<WebAppUrlLoader>();
+    bool callback_called = false;
+    local_loader->LoadUrl(
+        url, web_contents(), WebAppUrlLoader::UrlComparison::kExact,
+        base::BindLambdaForTesting(
+            [&](WebAppUrlLoader::Result) { callback_called = true; }));
+    CommitPrepareForLoadAndWaitForPendingTarget();
+    {
+      auto simulator = content::NavigationSimulator::CreateFromPending(
+          web_contents()->GetController());
+      ASSERT_TRUE(simulator);
+      simulator->SetKeepLoading(true);
+      simulator->Commit();
+    }
+    ASSERT_TRUE(web_contents()->IsLoading());
+
+    local_loader.reset();
+    task_environment()->FastForwardBy(
+        WebAppUrlLoader::kSecondsToWaitForWebContentsLoad);
+    FlushTaskRunner();
+
+    EXPECT_TRUE(web_contents()->IsLoading());
+    EXPECT_FALSE(callback_called);
+    EXPECT_THAT(histogram_tester.GetAllSamples("Webapp.WebAppUrlLoaderResult"),
+                IsEmpty());
+  }
+
+  // Part 2: With persistent navigation policy enabled, a navigation handle
+  // whose `WebAppUrlLoaderTask` was destroyed mid-navigation is canceled by
+  // `WebAppUrlLoaderNavigationThrottle` even on an in-scope redirect.
+  {
+    ThrottleForwardingContentBrowserClient browser_client;
+    content::ScopedContentBrowserClientSetting scoped_client(&browser_client);
+    std::unique_ptr<content::WebContents> bg_contents =
+        WebAppUrlLoader::CreateBackgroundWebContents(browser_context());
+    ASSERT_TRUE(
+        WebAppUrlLoader::HasPersistentNavigationPolicy(bg_contents.get()));
+
+    auto local_loader = std::make_unique<WebAppUrlLoader>();
+    bool callback_called = false;
+    local_loader->LoadUrl(
+        GURL("https://example.com/start"), bg_contents.get(),
+        WebAppUrlLoader::UrlComparison::kSameOrigin,
+        base::BindLambdaForTesting(
+            [&](WebAppUrlLoader::Result) { callback_called = true; }));
+    {
+      auto prepare_sim = content::NavigationSimulator::CreateFromPending(
+          bg_contents->GetController());
+      ASSERT_TRUE(prepare_sim);
+      prepare_sim->Commit();
+    }
+    FlushTaskRunner();
+    ASSERT_NE(nullptr, bg_contents->GetController().GetPendingEntry());
+
+    local_loader.reset();
+
+    auto simulator = content::NavigationSimulator::CreateFromPending(
+        bg_contents->GetController());
+    ASSERT_TRUE(simulator);
+    simulator->Redirect(GURL("https://example.com/redirected"));
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              simulator->GetLastThrottleCheckResult().action());
+    EXPECT_EQ(GURL(url::kAboutBlankURL), bg_contents->GetLastCommittedURL());
+    EXPECT_FALSE(callback_called);
+  }
+}
+
+TEST_F(WebAppUrlLoaderTest, OverlappingLoadCancelsPriorTaskOnSameWebContents) {
+  // Part 1: Overlapping a second `LoadUrl()` on the same `web_contents()`
+  // cancels the first task immediately so its timeout never fires `Stop()` on
+  // the second load and its callback never runs.
+  {
+    base::HistogramTester histogram_tester;
+    const GURL url1{"https://example.com/1"};
+    const GURL url2{"https://example.com/2"};
+
+    bool callback1_called = false;
+    loader().LoadUrl(url1, web_contents(),
+                     WebAppUrlLoader::UrlComparison::kExact,
+                     base::BindLambdaForTesting([&](WebAppUrlLoader::Result) {
+                       callback1_called = true;
+                     }));
+    CommitPrepareForLoadAndWaitForPendingTarget();
+    {
+      auto simulator1 = content::NavigationSimulator::CreateFromPending(
+          web_contents()->GetController());
+      ASSERT_TRUE(simulator1);
+      simulator1->SetKeepLoading(true);
+      simulator1->Commit();
+    }
+
+    // Advance 20s so task 1 only has 10s remaining before timeout.
+    task_environment()->FastForwardBy(base::Seconds(20));
+
+    base::test::TestFuture<WebAppUrlLoader::Result> result2;
+    loader().LoadUrl(url2, web_contents(),
+                     WebAppUrlLoader::UrlComparison::kExact,
+                     result2.GetCallback());
+    CommitPrepareForLoadAndWaitForPendingTarget();
+    {
+      auto simulator2 = content::NavigationSimulator::CreateFromPending(
+          web_contents()->GetController());
+      ASSERT_TRUE(simulator2);
+      simulator2->SetKeepLoading(true);
+      simulator2->Commit();
+    }
+
+    // Advance 15s (35s since task 1 started, 15s since task 2 started). Task 1
+    // must not stop task 2's load.
+    task_environment()->FastForwardBy(base::Seconds(15));
+    EXPECT_TRUE(web_contents()->IsLoading());
+    EXPECT_FALSE(callback1_called);
+    EXPECT_FALSE(result2.IsReady());
+
+    web_contents_tester().TestDidFinishLoad(url2);
+    EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, result2.Get());
+    EXPECT_FALSE(callback1_called);
+    EXPECT_THAT(histogram_tester.GetAllSamples("Webapp.WebAppUrlLoaderResult"),
+                BucketsAre(Bucket(WebAppUrlLoader::Result::kUrlLoaded, 1)));
+  }
+
+  // Part 2: A prior task whose result task was already queued before
+  // preemption does not invoke its callback or record a duplicate histogram.
+  {
+    const GURL url3{"https://example.com/3"};
+    bool callback3_called = false;
+    loader().LoadUrl(url3, web_contents(),
+                     WebAppUrlLoader::UrlComparison::kExact,
+                     base::BindLambdaForTesting([&](WebAppUrlLoader::Result) {
+                       callback3_called = true;
+                     }));
+    CommitPrepareForLoadAndWaitForPendingTarget();
+
+    // Commit `url3` cleanly so `DidFinishLoad` calls `PostResultTask()`
+    // (which runs `Observe(nullptr)` and queues `CompleteOperation`), then
+    // snapshot histograms before preempting with `PrepareForLoad()`.
+    base::HistogramTester histogram_tester;
+    web_contents_tester().CommitPendingNavigation();
+    EXPECT_FALSE(callback3_called);
+
+    base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
+    loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
+    web_contents_tester().CommitPendingNavigation();
+    EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, prepare_future.Get());
+    EXPECT_FALSE(callback3_called);
+    EXPECT_THAT(histogram_tester.GetAllSamples("Webapp.WebAppUrlLoaderResult"),
+                IsEmpty());
+  }
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       OverlappingLoadUrlOnCleanPreparedPage_CancelsEarlierNoOpPrepare) {
+  {
+    base::test::TestFuture<WebAppUrlLoader::Result> prepare_future;
+    loader().PrepareForLoad(web_contents(), prepare_future.GetCallback());
+    web_contents_tester().CommitPendingNavigation();
+    ASSERT_EQ(WebAppUrlLoader::Result::kUrlLoaded, prepare_future.Get());
+  }
+
+  base::HistogramTester histogram_tester;
+  const GURL url1{"https://example.com/1"};
+  const GURL url2{"https://example.com/2"};
+
+  base::test::TestFuture<WebAppUrlLoader::Result> future1;
+  base::test::TestFuture<WebAppUrlLoader::Result> future2;
+  loader().LoadUrl(url1, web_contents(), WebAppUrlLoader::UrlComparison::kExact,
+                   future1.GetCallback());
+  loader().LoadUrl(url2, web_contents(), WebAppUrlLoader::UrlComparison::kExact,
+                   future2.GetCallback());
+
+  FlushTaskRunner();
+  ASSERT_NE(nullptr, web_contents()->GetController().GetPendingEntry());
+  EXPECT_EQ(url2, web_contents()->GetController().GetPendingEntry()->GetURL());
+  EXPECT_FALSE(future1.IsReady());
+
+  web_contents_tester().CommitPendingNavigation();
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future2.Get());
+  EXPECT_FALSE(future1.IsReady());
+  EXPECT_THAT(histogram_tester.GetAllSamples("Webapp.WebAppUrlLoaderResult"),
+              BucketsAre(Bucket(WebAppUrlLoader::Result::kUrlLoaded, 1)));
+}
+
+TEST_F(
+    WebAppUrlLoaderTest,
+    LoaderDestructionBlocksDirectResponseAndFailRequestUnderPersistentPolicy) {
+  ThrottleForwardingContentBrowserClient browser_client;
+  content::ScopedContentBrowserClientSetting scoped_client(&browser_client);
+  std::unique_ptr<content::WebContents> bg_contents =
+      WebAppUrlLoader::CreateBackgroundWebContents(browser_context());
+  ASSERT_TRUE(
+      WebAppUrlLoader::HasPersistentNavigationPolicy(bg_contents.get()));
+
+  // (a) A non-redirecting 200 OK Commit() after loader destruction is canceled
+  // by WillProcessResponse().
+  {
+    auto local_loader = std::make_unique<WebAppUrlLoader>();
+    bool callback_called = false;
+    local_loader->LoadUrl(
+        GURL("https://example.com/ok"), bg_contents.get(),
+        WebAppUrlLoader::UrlComparison::kExact,
+        base::BindLambdaForTesting(
+            [&](WebAppUrlLoader::Result) { callback_called = true; }));
+    {
+      auto prepare_sim = content::NavigationSimulator::CreateFromPending(
+          bg_contents->GetController());
+      ASSERT_TRUE(prepare_sim);
+      prepare_sim->Commit();
+    }
+    FlushTaskRunner();
+    ASSERT_NE(nullptr, bg_contents->GetController().GetPendingEntry());
+
+    local_loader.reset();
+
+    auto simulator = content::NavigationSimulator::CreateFromPending(
+        bg_contents->GetController());
+    ASSERT_TRUE(simulator);
+    simulator->Commit();
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              simulator->GetLastThrottleCheckResult().action());
+    EXPECT_EQ(GURL(url::kAboutBlankURL), bg_contents->GetLastCommittedURL());
+    EXPECT_FALSE(callback_called);
+  }
+
+  // (b) A network failure after loader destruction is canceled by
+  // WillFailRequest().
+  {
+    auto local_loader = std::make_unique<WebAppUrlLoader>();
+    bool callback_called = false;
+    local_loader->LoadUrl(
+        GURL("https://example.com/err"), bg_contents.get(),
+        WebAppUrlLoader::UrlComparison::kExact,
+        base::BindLambdaForTesting(
+            [&](WebAppUrlLoader::Result) { callback_called = true; }));
+    FlushTaskRunner();
+    ASSERT_NE(nullptr, bg_contents->GetController().GetPendingEntry());
+
+    local_loader.reset();
+
+    auto simulator = content::NavigationSimulator::CreateFromPending(
+        bg_contents->GetController());
+    ASSERT_TRUE(simulator);
+    simulator->Fail(net::ERR_CONNECTION_RESET);
+    EXPECT_EQ(content::NavigationThrottle::CANCEL_AND_IGNORE,
+              simulator->GetLastThrottleCheckResult().action());
+    EXPECT_EQ(GURL(url::kAboutBlankURL), bg_contents->GetLastCommittedURL());
+    EXPECT_FALSE(callback_called);
+  }
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       CancelOperation_CallbackDestructorDestroyingWebContentsDoesNotCrash) {
+  std::unique_ptr<content::WebContents> bg_contents =
+      WebAppUrlLoader::CreateBackgroundWebContents(browser_context());
+  bool first_callback_called = false;
+  base::ScopedClosureRunner destroy_contents(
+      base::BindLambdaForTesting([&]() { bg_contents.reset(); }));
+  loader().PrepareForLoad(
+      bg_contents.get(),
+      base::BindOnce([](base::ScopedClosureRunner, bool* called,
+                        WebAppUrlLoader::Result) { *called = true; },
+                     std::move(destroy_contents), &first_callback_called));
+  ASSERT_NE(nullptr, bg_contents->GetController().GetPendingEntry());
+
+  // Starting a second `PrepareForLoad()` cancels the first task, whose callback
+  // destructor destroys `bg_contents`. `~WebAppUrlLoaderTask()` must stop
+  // observing before destroying `callback_`, and the second `PrepareForLoad()`
+  // must detect destruction via its `WeakPtr`.
+  base::test::TestFuture<WebAppUrlLoader::Result> future2;
+  loader().PrepareForLoad(bg_contents.get(), future2.GetCallback());
+
+  EXPECT_EQ(nullptr, bg_contents.get());
+  EXPECT_FALSE(first_callback_called);
+  EXPECT_EQ(WebAppUrlLoader::Result::kFailedWebContentsDestroyed,
+            future2.Get());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       CancelOperation_CallbackDestructorReenteringPrepareForLoadDoesNotCrash) {
+  // Keep the first two `about:blank` resets paused in
+  // `WillCommitWithoutUrlLoader()` so `LoadURLWithParams()` cancels each prior
+  // `NavigationRequest` instead of leaving an uncommitted `READY_TO_COMMIT`
+  // request that causes `TestWebContents` navigation queueing to stall the
+  // third reset.
+  class DeferringThrottle : public content::NavigationThrottle {
+   public:
+    DeferringThrottle(content::NavigationThrottleRegistry& registry,
+                      int& defers_remaining)
+        : content::NavigationThrottle(registry),
+          defers_remaining_(defers_remaining) {}
+    ~DeferringThrottle() override = default;
+
+    ThrottleCheckResult WillCommitWithoutUrlLoader() override {
+      if (*defers_remaining_ > 0) {
+        --(*defers_remaining_);
+        return DEFER;
+      }
+      return PROCEED;
+    }
+
+    const char* GetNameForLogging() override { return "DeferringThrottle"; }
+
+   private:
+    const raw_ref<int> defers_remaining_;
+  };
+
+  class DeferringContentBrowserClient : public content::ContentBrowserClient {
+   public:
+    explicit DeferringContentBrowserClient(int defers_remaining)
+        : defers_remaining_(defers_remaining) {}
+
+    void CreateThrottlesForCommitWithoutUrlLoader(
+        content::NavigationThrottleRegistry& registry) override {
+      registry.AddThrottle(
+          std::make_unique<DeferringThrottle>(registry, defers_remaining_));
+    }
+
+    int defers_remaining() const { return defers_remaining_; }
+
+   private:
+    int defers_remaining_;
+  };
+
+  DeferringContentBrowserClient browser_client(/*defers_remaining=*/2);
+  content::ScopedContentBrowserClientSetting scoped_client(&browser_client);
+
+  base::test::TestFuture<WebAppUrlLoader::Result> reentrant_future;
+  base::ScopedClosureRunner reenter_prepare(base::BindLambdaForTesting([&]() {
+    loader().PrepareForLoad(web_contents(), reentrant_future.GetCallback());
+  }));
+  bool first_callback_called = false;
+  loader().PrepareForLoad(
+      web_contents(),
+      base::BindOnce([](base::ScopedClosureRunner, bool* called,
+                        WebAppUrlLoader::Result) { *called = true; },
+                     std::move(reenter_prepare), &first_callback_called));
+  ASSERT_NE(nullptr, web_contents()->GetController().GetPendingEntry());
+
+  base::test::TestFuture<WebAppUrlLoader::Result> outer_future;
+  loader().PrepareForLoad(web_contents(), outer_future.GetCallback());
+  EXPECT_EQ(0, browser_client.defers_remaining());
+  web_contents_tester().CommitPendingNavigation();
+
+  EXPECT_FALSE(first_callback_called);
+  EXPECT_FALSE(reentrant_future.IsReady());
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, outer_future.Get());
+}
+
+TEST_F(WebAppUrlLoaderTest,
+       ConcurrentOperationsOnDistinctWebContentsDoNotCancelEachOther) {
+  base::test::TestFuture<WebAppUrlLoader::Result> future1;
+  loader().PrepareForLoad(web_contents(), future1.GetCallback());
+
+  std::unique_ptr<content::WebContents> bg_contents =
+      WebAppUrlLoader::CreateBackgroundWebContents(browser_context());
+  base::test::TestFuture<WebAppUrlLoader::Result> future2;
+  loader().PrepareForLoad(bg_contents.get(), future2.GetCallback());
+
+  web_contents_tester().CommitPendingNavigation();
+  auto bg_sim = content::NavigationSimulator::CreateFromPending(
+      bg_contents->GetController());
+  ASSERT_TRUE(bg_sim);
+  bg_sim->Commit();
+
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future1.Get());
+  EXPECT_EQ(WebAppUrlLoader::Result::kUrlLoaded, future2.Get());
 }
 
 }  // namespace

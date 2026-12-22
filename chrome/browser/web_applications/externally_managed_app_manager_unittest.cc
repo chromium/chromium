@@ -15,6 +15,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/gtest_util.h"
@@ -44,6 +45,8 @@
 #include "components/webapps/browser/install_result_code.h"
 #include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "components/webapps/common/web_page_metadata.mojom.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/web_contents.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
@@ -1546,6 +1549,192 @@ TEST_F(ExternallyAppManagerTest, PlaceholderFullInstallConflictCanUpdate) {
   auto app_ids = fake_provider().registrar_unsafe().GetAppIds();
   EXPECT_THAT(app_ids,
               UnorderedElementsAre(app_at_install_url, app_at_start_url));
+}
+
+TEST_F(ExternallyAppManagerTest,
+       LazyBackgroundWebContents_NotCreatedWithoutRegistration) {
+  const GURL kInstallUrl = GURL("https://www.example.com/install_url.html");
+  const GURL kStartUrl = GURL("https://www.example.com/index.html");
+  const GURL kManifestUrl = GURL("https://www.example.com/manifest.json");
+  const GURL kFailedUrl = GURL("https://www.example.com/failed.html");
+
+  webapps::AppId app_id = web_contents_manager().CreateBasicInstallPageState(
+      kInstallUrl, kManifestUrl, kStartUrl);
+
+  // Install with service worker registration disabled must never allocate
+  // `web_contents_`.
+  {
+    ExternalInstallOptions options(kInstallUrl,
+                                   mojom::UserDisplayMode::kStandalone,
+                                   ExternalInstallSource::kExternalPolicy);
+    options.load_and_await_service_worker_registration = false;
+
+    base::test::TestFuture<void> registrations_done;
+    external_manager().SetRegistrationsCompleteCallbackForTesting(
+        registrations_done.GetCallback());
+
+    std::optional<content::WebContents*> web_contents_in_callback;
+    InstallNowFuture install_future;
+    external_manager().InstallNow(
+        std::move(options),
+        base::BindLambdaForTesting(
+            [&](const GURL& url,
+                ExternallyManagedAppManager::InstallResult result) {
+              web_contents_in_callback =
+                  external_manager().web_contents_for_testing();
+              install_future.SetValue(url, std::move(result));
+            }));
+    ASSERT_TRUE(install_future.Wait());
+    EXPECT_EQ(
+        webapps::InstallResultCode::kSuccessNewInstall,
+        install_future.Get<ExternallyManagedAppManager::InstallResult>().code);
+    EXPECT_EQ(app_id,
+              install_future.Get<ExternallyManagedAppManager::InstallResult>()
+                  .app_id);
+    EXPECT_EQ(nullptr, web_contents_in_callback.value());
+    EXPECT_TRUE(registrations_done.Wait());
+    EXPECT_EQ(nullptr, external_manager().web_contents_for_testing());
+  }
+
+  // Failed install (even with registration enabled) must never allocate
+  // `web_contents_`.
+  {
+    ExternalInstallOptions options(kFailedUrl,
+                                   mojom::UserDisplayMode::kStandalone,
+                                   ExternalInstallSource::kExternalPolicy);
+    options.load_and_await_service_worker_registration = true;
+
+    base::test::TestFuture<void> registrations_done;
+    external_manager().SetRegistrationsCompleteCallbackForTesting(
+        registrations_done.GetCallback());
+
+    std::optional<content::WebContents*> web_contents_in_callback;
+    InstallNowFuture install_future;
+    external_manager().InstallNow(
+        std::move(options),
+        base::BindLambdaForTesting(
+            [&](const GURL& url,
+                ExternallyManagedAppManager::InstallResult result) {
+              web_contents_in_callback =
+                  external_manager().web_contents_for_testing();
+              install_future.SetValue(url, std::move(result));
+            }));
+    ASSERT_TRUE(install_future.Wait());
+    EXPECT_EQ(
+        webapps::InstallResultCode::kInstallURLLoadFailed,
+        install_future.Get<ExternallyManagedAppManager::InstallResult>().code);
+    EXPECT_EQ(nullptr, web_contents_in_callback.value());
+    EXPECT_TRUE(registrations_done.Wait());
+    EXPECT_EQ(nullptr, external_manager().web_contents_for_testing());
+  }
+}
+
+TEST_F(ExternallyAppManagerTest,
+       BackgroundWebContents_CreatedForRegistrationAndResetOnPreemption) {
+  const GURL kInstallUrl1 = GURL("https://www.example1.com/install.html");
+  const GURL kStartUrl1 = GURL("https://www.example1.com/index.html");
+  const GURL kManifestUrl1 = GURL("https://www.example1.com/manifest.json");
+
+  const GURL kInstallUrl2 = GURL("https://www.example2.com/install.html");
+  const GURL kStartUrl2 = GURL("https://www.example2.com/index.html");
+  const GURL kManifestUrl2 = GURL("https://www.example2.com/manifest.json");
+
+  web_contents_manager().CreateBasicInstallPageState(kInstallUrl1,
+                                                     kManifestUrl1, kStartUrl1);
+  web_contents_manager().CreateBasicInstallPageState(kInstallUrl2,
+                                                     kManifestUrl2, kStartUrl2);
+
+  base::test::TestFuture<content::WebContents*> reg1_start_wc;
+  base::test::TestFuture<content::WebContents*> reg1_resume_wc;
+  std::optional<content::WebContents*> wc_during_install2_load;
+
+  web_contents_manager().TrackLoadUrlCalls(base::BindLambdaForTesting(
+      [&](content::NavigationController::LoadURLParams& params,
+          content::WebContents* wc, webapps::WebAppUrlLoader::UrlComparison) {
+        if (params.url == kInstallUrl1 && wc &&
+            wc == external_manager().web_contents_for_testing()) {
+          if (!reg1_start_wc.IsReady()) {
+            reg1_start_wc.SetValue(wc);
+          } else if (!reg1_resume_wc.IsReady()) {
+            reg1_resume_wc.SetValue(wc);
+          }
+        } else if (params.url == kInstallUrl2) {
+          wc_during_install2_load =
+              external_manager().web_contents_for_testing();
+        }
+      }));
+
+  // Install app 1 with registration enabled; `web_contents_` stays null during
+  // installation and is created lazily once registration starts.
+  ExternalInstallOptions options1(kInstallUrl1,
+                                  mojom::UserDisplayMode::kStandalone,
+                                  ExternalInstallSource::kExternalPolicy);
+  options1.load_and_await_service_worker_registration = true;
+
+  std::optional<content::WebContents*> wc_in_install1_callback;
+  InstallNowFuture install1_future;
+  external_manager().InstallNow(
+      std::move(options1),
+      base::BindLambdaForTesting(
+          [&](const GURL& url,
+              ExternallyManagedAppManager::InstallResult result) {
+            wc_in_install1_callback =
+                external_manager().web_contents_for_testing();
+            install1_future.SetValue(url, std::move(result));
+          }));
+  ASSERT_TRUE(install1_future.Wait());
+  EXPECT_EQ(
+      webapps::InstallResultCode::kSuccessNewInstall,
+      install1_future.Get<ExternallyManagedAppManager::InstallResult>().code);
+  EXPECT_EQ(nullptr, wc_in_install1_callback.value());
+
+  ASSERT_TRUE(reg1_start_wc.Wait());
+  content::WebContents* wc1 = reg1_start_wc.Get();
+  ASSERT_NE(nullptr, wc1);
+  EXPECT_EQ(wc1, external_manager().web_contents_for_testing());
+  EXPECT_EQ(nullptr, wc1->GetDelegate());
+  EXPECT_TRUE(webapps::WebAppUrlLoader::HasPersistentNavigationPolicy(wc1));
+  base::WeakPtr<content::WebContents> wc1_weak = wc1->GetWeakPtr();
+
+  // Preempt the running registration with a second install; the background
+  // `WebContents` must be torn down immediately and stay null until the
+  // preempted registration resumes.
+  ExternalInstallOptions options2(kInstallUrl2,
+                                  mojom::UserDisplayMode::kStandalone,
+                                  ExternalInstallSource::kExternalPolicy);
+  options2.load_and_await_service_worker_registration = false;
+
+  std::optional<content::WebContents*> wc_in_install2_callback;
+  InstallNowFuture install2_future;
+  external_manager().InstallNow(
+      std::move(options2),
+      base::BindLambdaForTesting(
+          [&](const GURL& url,
+              ExternallyManagedAppManager::InstallResult result) {
+            wc_in_install2_callback =
+                external_manager().web_contents_for_testing();
+            install2_future.SetValue(url, std::move(result));
+          }));
+  ASSERT_TRUE(install2_future.Wait());
+  EXPECT_EQ(
+      webapps::InstallResultCode::kSuccessNewInstall,
+      install2_future.Get<ExternallyManagedAppManager::InstallResult>().code);
+  ASSERT_TRUE(wc_during_install2_load.has_value());
+  EXPECT_EQ(nullptr, wc_during_install2_load.value());
+  EXPECT_EQ(nullptr, wc_in_install2_callback.value());
+  EXPECT_FALSE(wc1_weak);
+
+  // Resumed registration gets a fresh background `WebContents` with persistent
+  // navigation policy and no delegate.
+  ASSERT_TRUE(reg1_resume_wc.Wait());
+  content::WebContents* wc2 = reg1_resume_wc.Get();
+  ASSERT_NE(nullptr, wc2);
+  EXPECT_EQ(wc2, external_manager().web_contents_for_testing());
+  EXPECT_EQ(nullptr, wc2->GetDelegate());
+  EXPECT_TRUE(webapps::WebAppUrlLoader::HasPersistentNavigationPolicy(wc2));
+
+  fake_provider().Shutdown();
+  EXPECT_EQ(nullptr, external_manager().web_contents_for_testing());
 }
 
 TEST(ExternallyManagedAppManagerDeathTest,

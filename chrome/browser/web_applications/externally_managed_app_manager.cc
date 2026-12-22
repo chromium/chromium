@@ -206,11 +206,11 @@ void ExternallyManagedAppManager::SynchronizeInstalledApps(
 void ExternallyManagedAppManager::Shutdown() {
   is_in_shutdown_ = true;
   pending_registrations_.clear();
+  // `current_registration_` keeps raw pointers to `url_loader_` and
+  // `web_contents_`, so destroy it before releasing them.
   current_registration_.reset();
   pending_installs_metadata_.clear();
   url_loader_.reset();
-  // `current_install_` keeps a pointer to `web_contents_` so destroy it before
-  // releasing the WebContents.
   current_install_metadata_.reset();
   ReleaseWebContents();
 }
@@ -415,9 +415,13 @@ void ExternallyManagedAppManager::StartInstallationTask(
          current_registration_->registration_timeout()});
     current_registration_.reset();
   }
+  // Tear down any existing registration `WebContents` immediately (also ending
+  // any active `WebAppUrlLoaderTask` on it) so an incoming install batch never
+  // leaves an idle or preempted registration page alive and any resumed
+  // registration starts with a fresh background `WebContents`.
+  web_contents_.reset();
 
   current_install_metadata_ = std::move(external_install_metadata);
-  CreateWebContentsIfNecessary();
   provider_->scheduler().InstallExternallyManagedApp(
       current_install_metadata_->options,
       std::move(installed_placeholder_app_id),
@@ -436,6 +440,7 @@ bool ExternallyManagedAppManager::RunNextRegistration() {
   const auto [url_to_check, registration_timeout] =
       std::move(pending_registrations_.front());
   pending_registrations_.pop_front();
+  CreateWebContentsIfNecessary();
   current_registration_ =
       CreateRegistration(std::move(url_to_check), registration_timeout);
   current_registration_->Start();
@@ -448,8 +453,8 @@ void ExternallyManagedAppManager::CreateWebContentsIfNecessary() {
     return;
   }
 
-  web_contents_ = content::WebContents::Create(
-      content::WebContents::CreateParams(profile_));
+  web_contents_ =
+      webapps::WebAppUrlLoader::CreateBackgroundWebContents(profile_);
   CreateWebAppInstallTabHelpers(web_contents_.get());
 }
 
@@ -481,16 +486,6 @@ void ExternallyManagedAppManager::MaybeEnqueueServiceWorkerRegistration(
   }
 
   if (!install_options.load_and_await_service_worker_registration) {
-    return;
-  }
-
-  // TODO(crbug.com/40561535): Call CreateWebContentsIfNecessary() instead of
-  // checking web_contents_ once major migration of default hosted apps to web
-  // apps has completed.
-  // Temporarily using offline manifest migrations (in which |web_contents_|
-  // is nullptr) in order to avoid overwhelming migrated-to web apps with hits
-  // for service worker registrations.
-  if (!web_contents_) {
     return;
   }
 

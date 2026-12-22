@@ -9,6 +9,7 @@
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/weak_ptr.h"
 #include "base/run_loop.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/bind.h"
@@ -40,11 +41,14 @@
 #include "components/services/app_service/public/cpp/app_types.h"
 #include "components/webapps/browser/features.h"
 #include "components/webapps/browser/install_result_code.h"
+#include "components/webapps/browser/web_contents/web_app_url_loader.h"
 #include "content/public/browser/service_worker_context.h"
 #include "content/public/browser/storage_partition.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_test.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/http/http_status_code.h"
+#include "net/test/embedded_test_server/controllable_http_response.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -925,6 +929,111 @@ IN_PROC_BROWSER_TEST_F(ExternallyManagedAppManagerBrowserTest,
             result_code_.value());
   ExternalAppRegistrationWaiter(&externally_managed_app_manager())
       .AwaitNextRegistration(url, RegistrationResultCode::kTimeout);
+}
+
+IN_PROC_BROWSER_TEST_F(ExternallyManagedAppManagerBrowserTest,
+                       BackgroundWebContents_LazyCreationAndPreemptionReset) {
+  auto first_response =
+      std::make_unique<net::test_server::ControllableHttpResponse>(
+          embedded_test_server(), "/web_apps/delayed_sw.html");
+  auto second_response =
+      std::make_unique<net::test_server::ControllableHttpResponse>(
+          embedded_test_server(), "/web_apps/delayed_sw.html");
+  ASSERT_TRUE(embedded_test_server()->Start());
+
+  EXPECT_EQ(nullptr,
+            externally_managed_app_manager().web_contents_for_testing());
+
+  // Install without SW registration must not create `web_contents_`.
+  {
+    ExternalAppRegistrationWaiter waiter0(&externally_managed_app_manager());
+    ExternalInstallOptions install_options = CreateInstallOptions(
+        embedded_test_server()->GetURL("/web_apps/no_service_worker.html"));
+    install_options.load_and_await_service_worker_registration = false;
+    InstallApp(std::move(install_options));
+    EXPECT_EQ(webapps::InstallResultCode::kSuccessNewInstall,
+              result_code_.value());
+    waiter0.AwaitRegistrationsComplete();
+    EXPECT_EQ(nullptr,
+              externally_managed_app_manager().web_contents_for_testing());
+  }
+
+  const GURL install_url1 =
+      embedded_test_server()->GetURL("/web_apps/no_service_worker.html");
+  const GURL registration_url =
+      embedded_test_server()->GetURL("/web_apps/delayed_sw.html");
+
+  ExternalAppRegistrationWaiter waiter(&externally_managed_app_manager());
+  {
+    ExternalInstallOptions install_options = CreateInstallOptions(install_url1);
+    install_options.force_reinstall = true;
+    install_options.service_worker_registration_url = registration_url;
+    InstallApp(std::move(install_options));
+    EXPECT_EQ(webapps::InstallResultCode::kSuccessNewInstall,
+              result_code_.value());
+  }
+
+  // Wait for the first registration load to start on `web_contents_`.
+  first_response->WaitForRequest();
+  content::WebContents* wc1 =
+      externally_managed_app_manager().web_contents_for_testing();
+  ASSERT_NE(nullptr, wc1);
+  EXPECT_EQ(nullptr, wc1->GetDelegate());
+  EXPECT_TRUE(webapps::WebAppUrlLoader::HasPersistentNavigationPolicy(wc1));
+  base::WeakPtr<content::WebContents> wc1_weak = wc1->GetWeakPtr();
+
+  // Preempt the running registration with another install; `wc1` must be
+  // destroyed immediately and stay null until the preempted registration
+  // resumes on a fresh background `WebContents`.
+  {
+    ExternalInstallOptions install_options2 = CreateInstallOptions(
+        embedded_test_server()->GetURL("/banners/manifest_test_page.html"));
+    install_options2.load_and_await_service_worker_registration = false;
+    std::optional<content::WebContents*> wc_in_install2_callback;
+    base::test::TestFuture<const GURL&,
+                           ExternallyManagedAppManager::InstallResult>
+        install2_future;
+    externally_managed_app_manager().InstallNow(
+        std::move(install_options2),
+        base::BindLambdaForTesting(
+            [&](const GURL& url,
+                ExternallyManagedAppManager::InstallResult result) {
+              wc_in_install2_callback =
+                  externally_managed_app_manager().web_contents_for_testing();
+              install2_future.SetValue(url, std::move(result));
+            }));
+    ASSERT_TRUE(install2_future.Wait());
+    EXPECT_EQ(
+        webapps::InstallResultCode::kSuccessNewInstall,
+        install2_future.Get<ExternallyManagedAppManager::InstallResult>().code);
+    EXPECT_EQ(nullptr, wc_in_install2_callback.value());
+    EXPECT_FALSE(wc1_weak);
+  }
+  first_response->Done();
+
+  // Wait for the resumed registration on a fresh background `WebContents`.
+  second_response->WaitForRequest();
+  content::WebContents* wc2 =
+      externally_managed_app_manager().web_contents_for_testing();
+  ASSERT_NE(nullptr, wc2);
+  EXPECT_EQ(nullptr, wc2->GetDelegate());
+  EXPECT_TRUE(webapps::WebAppUrlLoader::HasPersistentNavigationPolicy(wc2));
+
+  second_response->Send(
+      "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\n\r\n"
+      "<!DOCTYPE html><html><body><script>"
+      "navigator.serviceWorker.register('/web_apps/service_worker.js');"
+      "</script></body></html>");
+  second_response->Done();
+
+  waiter.AwaitNextRegistration(registration_url,
+                               RegistrationResultCode::kSuccess);
+  waiter.AwaitRegistrationsComplete();
+  EXPECT_EQ(nullptr,
+            externally_managed_app_manager().web_contents_for_testing());
+  CheckServiceWorkerStatus(
+      install_url1,
+      content::ServiceWorkerCapability::SERVICE_WORKER_WITH_FETCH_HANDLER);
 }
 
 IN_PROC_BROWSER_TEST_F(ExternallyManagedAppManagerBrowserTest,

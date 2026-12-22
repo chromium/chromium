@@ -5,8 +5,12 @@
 #ifndef COMPONENTS_WEBAPPS_BROWSER_WEB_CONTENTS_WEB_APP_URL_LOADER_H_
 #define COMPONENTS_WEBAPPS_BROWSER_WEB_CONTENTS_WEB_APP_URL_LOADER_H_
 
+#include <stdint.h>
+
 #include <iosfwd>
 #include <memory>
+#include <string_view>
+#include <vector>
 
 #include "base/functional/callback_forward.h"
 #include "base/memory/weak_ptr.h"
@@ -59,6 +63,14 @@ std::ostream& operator<<(std::ostream& os, WebAppUrlLoaderResult result);
 //   Prefer `CreateBackgroundWebContents()` for new background `WebContents` so
 //   the first `PrepareForLoad()` call also reuses the initial
 //   `BrowsingInstance`.
+//
+// Callers should keep at most one in-flight `LoadUrl()` or `PrepareForLoad()`
+// per `WebAppUrlLoader` and `WebContents`. Starting a second call cancels the
+// earlier one on that pair by silently dropping its callback and suppressing
+// its UMA histogram (matching `~WebAppUrlLoader()`). Callers awaiting the
+// dropped callback can hang, and test fakes may always invoke callbacks and
+// not catch overlapping calls. Loads on other `WebAppUrlLoader` instances or
+// other `WebContents` are unaffected.
 class WebAppUrlLoader {
  public:
   // How to compare resolved URL against the given URL for the purpose of
@@ -78,12 +90,17 @@ class WebAppUrlLoader {
   using ResultCallback = base::OnceCallback<void(WebAppUrlLoaderResult)>;
 
   WebAppUrlLoader();
+  // Destroying the loader immediately cancels all active operations, stopping
+  // timers and ignoring any pending callbacks.
   virtual ~WebAppUrlLoader();
 
   // Navigates `web_contents` to about:blank, followed by navigating to `url`.
   // This prevents races with events from old contents loaded in the
-  // `web_contents`. After navigating to `url`, the `url` is compared with the
-  // resolved URL with `url_comparison`, and runs callback with the result code.
+  // `web_contents`. Compares `url` with the resolved URL using
+  // `url_comparison`, and runs `callback` with the result code.
+  //
+  // Callers should keep at most one in-flight operation per `WebAppUrlLoader`
+  // and `WebContents`. See the class comment for the cancellation contract.
   virtual void LoadUrl(const GURL& url,
                        content::WebContents* web_contents,
                        UrlComparison url_comparison,
@@ -92,7 +109,10 @@ class WebAppUrlLoader {
   // Navigates `web_contents` to about:blank, followed by navigating based on
   // `load_url_params`. This prevents races with events from old contents loaded
   // in the `web_contents`. Compares the resolved URL with `url_comparison`, and
-  // runs callback with the result code.
+  // runs `callback` with the result code.
+  //
+  // Callers should keep at most one in-flight operation per `WebAppUrlLoader`
+  // and `WebContents`. See the class comment for the cancellation contract.
   virtual void LoadUrl(
       content::NavigationController::LoadURLParams load_url_params,
       content::WebContents* web_contents,
@@ -141,14 +161,28 @@ class WebAppUrlLoader {
   // `web_contents` has a `WebContentsDelegate`.
   static bool HasPersistentNavigationPolicy(content::WebContents* web_contents);
 
-  // Used by LoadUrl() to put `web_contents` into a clean state, will noop if
-  // called redundantly. Useful for other uses of `web_contents` e.g.
+  // Used by `LoadUrl()` to put `web_contents` into a clean state, will noop if
+  // called redundantly. Useful for other uses of `web_contents`, e.g.
   // downloading icons. Invokes `complete` with the load result.
+  //
+  // Callers should keep at most one in-flight operation per `WebAppUrlLoader`
+  // and `WebContents`. See the class comment for the cancellation contract.
   virtual void PrepareForLoad(content::WebContents* web_contents,
                               ResultCallback complete);
 
  private:
-  void RunPrepareForLoadNoOp(base::WeakPtr<content::WebContents> web_contents,
+  struct ActiveOperation;
+
+  std::vector<ActiveOperation>::iterator FindOperation(uint64_t op_id);
+  uint64_t RegisterOperation(base::WeakPtr<content::WebContents> web_contents);
+  void PostOperationResult(base::WeakPtr<content::WebContents> web_contents,
+                           ResultCallback callback,
+                           Result result);
+  void CancelOperationsForWebContents(
+      base::WeakPtr<content::WebContents> web_contents);
+
+  void RunPrepareForLoadNoOp(uint64_t op_id,
+                             base::WeakPtr<content::WebContents> web_contents,
                              base::WeakPtr<content::Page> expected_page,
                              ResultCallback complete);
 
@@ -166,12 +200,28 @@ class WebAppUrlLoader {
       bool is_about_blank_reset,
       ResultCallback callback);
 
+  void CompleteOperation(uint64_t op_id,
+                         ResultCallback callback,
+                         Result result);
+
+  ResultCallback BindOnUrlLoaded(std::string_view metrics_name,
+                                 ResultCallback callback);
+
   // Callers assume that destroying this object will avoid any callback given to
   // it from being called. This is done by intercepting the callback here bound
   // with a weak pointer.
   void OnUrlLoaded(std::string_view metrics_name,
                    ResultCallback callback,
                    WebAppUrlLoaderResult result);
+
+  uint64_t next_operation_id_ = 1;
+
+  // Owned by this loader so `~WebAppUrlLoader()` and
+  // `CancelOperationsForWebContents()` tear down in-flight observations,
+  // timers, and queued no-op prepares immediately. Declared before
+  // `weak_factory_` so `WeakPtr`s are invalidated before operations are
+  // destroyed.
+  std::vector<ActiveOperation> active_operations_;
 
   base::WeakPtrFactory<WebAppUrlLoader> weak_factory_{this};
 };

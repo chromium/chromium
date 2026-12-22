@@ -174,6 +174,10 @@ class ExternallyManagedAppManager {
   void SetDataRetrieverFactoryForTesting(
       base::RepeatingCallback<std::unique_ptr<WebAppDataRetriever>()> factory);
 
+  content::WebContents* web_contents_for_testing() {
+    return web_contents_.get();
+  }
+
  protected:
   virtual void ReleaseWebContents();
 

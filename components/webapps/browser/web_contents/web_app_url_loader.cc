@@ -6,10 +6,12 @@
 
 #include <stdint.h>
 
+#include <algorithm>
 #include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/check.h"
 #include "base/feature_list.h"
@@ -45,10 +47,11 @@
 #include "url/url_constants.h"
 
 namespace webapps {
+
+class WebAppUrlLoaderTask;
+
 namespace {
 using UrlComparison = WebAppUrlLoader::UrlComparison;
-
-class LoaderTask;
 
 // Empty per-WebContents marker attached to delegate-free shared WebContents
 // (such as WebAppCommandManager::shared_web_contents_). When
@@ -153,7 +156,7 @@ class WebAppUrlLoaderNavigationHandleData
 
   static void SetOrCreateForNavigationHandle(
       content::NavigationHandle& navigation_handle,
-      base::WeakPtr<const LoaderTask> loader_task,
+      base::WeakPtr<const WebAppUrlLoaderTask> loader_task,
       const GURL& desired_url,
       UrlComparison url_comparison) {
     if (auto* existing = GetForNavigationHandle(navigation_handle)) {
@@ -167,7 +170,8 @@ class WebAppUrlLoaderNavigationHandleData
                               desired_url, url_comparison);
   }
 
-  bool IsForLoaderTask(const LoaderTask* loader_task) const {
+  bool HasActiveLoaderTask() const;
+  bool IsForLoaderTask(const WebAppUrlLoaderTask* loader_task) const {
     return loader_task_.get() == loader_task;
   }
   const GURL& desired_url() const { return desired_url_; }
@@ -182,14 +186,14 @@ class WebAppUrlLoaderNavigationHandleData
 
   WebAppUrlLoaderNavigationHandleData(
       content::NavigationHandle& navigation_handle,
-      base::WeakPtr<const LoaderTask> loader_task,
+      base::WeakPtr<const WebAppUrlLoaderTask> loader_task,
       const GURL& desired_url,
       UrlComparison url_comparison)
       : loader_task_(std::move(loader_task)),
         desired_url_(desired_url),
         url_comparison_(url_comparison) {}
 
-  base::WeakPtr<const LoaderTask> loader_task_;
+  base::WeakPtr<const WebAppUrlLoaderTask> loader_task_;
   GURL desired_url_;
   UrlComparison url_comparison_;
   bool is_redirect_blocked_ = false;
@@ -226,6 +230,22 @@ class WebAppUrlLoaderNavigationThrottle : public content::NavigationThrottle {
     return CheckNavigation();
   }
 
+  ThrottleCheckResult WillProcessResponse() override {
+    return CheckNavigation();
+  }
+
+  ThrottleCheckResult WillFailRequest() override {
+    if (WebAppUrlLoader::HasPersistentNavigationPolicy(
+            navigation_handle()->GetWebContents())) {
+      auto* data = WebAppUrlLoaderNavigationHandleData::GetForNavigationHandle(
+          *navigation_handle());
+      if (!data || !data->HasActiveLoaderTask()) {
+        return content::NavigationThrottle::CANCEL_AND_IGNORE;
+      }
+    }
+    return content::NavigationThrottle::PROCEED;
+  }
+
   const char* GetNameForLogging() override {
     return "WebAppUrlLoaderNavigationThrottle";
   }
@@ -235,6 +255,11 @@ class WebAppUrlLoaderNavigationThrottle : public content::NavigationThrottle {
     auto* data = WebAppUrlLoaderNavigationHandleData::GetForNavigationHandle(
         *navigation_handle());
     if (!data) {
+      return content::NavigationThrottle::CANCEL_AND_IGNORE;
+    }
+    if (WebAppUrlLoader::HasPersistentNavigationPolicy(
+            navigation_handle()->GetWebContents()) &&
+        !data->HasActiveLoaderTask()) {
       return content::NavigationThrottle::CANCEL_AND_IGNORE;
     }
     if (data->desired_url().IsAboutBlank() &&
@@ -319,20 +344,31 @@ bool ConsumeFreshInitialPage(content::WebContents* web_contents) {
          rfh->GetSiteInstance()->GetRelatedActiveContentsCount() == 1;
 }
 
-class LoaderTask : public content::WebContentsObserver {
+}  // namespace
+
+class WebAppUrlLoaderTask : public content::WebContentsObserver {
  public:
-  LoaderTask() = default;
-  LoaderTask(const LoaderTask&) = delete;
-  LoaderTask& operator=(const LoaderTask&) = delete;
-  LoaderTask(LoaderTask&&) = delete;
-  LoaderTask& operator=(LoaderTask&&) = delete;
-  ~LoaderTask() override = default;
+  WebAppUrlLoaderTask() = default;
+  WebAppUrlLoaderTask(const WebAppUrlLoaderTask&) = delete;
+  WebAppUrlLoaderTask& operator=(const WebAppUrlLoaderTask&) = delete;
+  WebAppUrlLoaderTask(WebAppUrlLoaderTask&&) = delete;
+  WebAppUrlLoaderTask& operator=(WebAppUrlLoaderTask&&) = delete;
+  ~WebAppUrlLoaderTask() override {
+    // Stop observing before member destructors destroy `callback_`, whose
+    // destructor can destroy `WebContents` and re-enter
+    // `WebContentsDestroyed()` on a partially destroyed task.
+    timer_.Stop();
+    Observe(nullptr);
+  }
+
+  bool IsActive() const { return !callback_.is_null(); }
 
   void LoadUrl(content::NavigationController::LoadURLParams load_params,
                content::WebContents* web_contents,
                UrlComparison url_comparison,
                bool is_about_blank_reset,
                WebAppUrlLoader::ResultCallback callback) {
+    CHECK(web_contents);
     url_ = load_params.url;
     url_comparison_ = url_comparison;
     is_about_blank_reset_ = is_about_blank_reset;
@@ -345,7 +381,8 @@ class LoaderTask : public content::WebContentsObserver {
       return;
     }
 
-    base::WeakPtr<LoaderTask> weak_this = weak_ptr_factory_.GetWeakPtr();
+    base::WeakPtr<WebAppUrlLoaderTask> weak_this =
+        weak_ptr_factory_.GetWeakPtr();
     CHECK(!in_load_url_with_params_);
     in_load_url_with_params_ = true;
     base::expected<base::WeakPtr<content::NavigationHandle>,
@@ -353,10 +390,11 @@ class LoaderTask : public content::WebContentsObserver {
         navigation_result =
             web_contents->GetController().LoadURLWithParamsForResult(
                 load_params);
-    // `PostResultTask()` transfers `callback_` (which owns `this`), so `this`
-    // can already be destroyed before `LoadURLWithParamsForResult()` returns if
-    // `PostTask()` rejects the task during sequence teardown or a nested
-    // `RunLoop` runs it.
+    // `PostResultTask()` transfers `callback_`, and `this` can already be
+    // destroyed before `LoadURLWithParamsForResult()` returns if a nested
+    // `RunLoop` runs `CompleteOperation()` or reentrant preemption cancels
+    // `this`. If `PostResultTask()` ran (including when `PostTask()` rejects
+    // during sequence teardown), `!callback_` is true.
     if (!weak_this) {
       return;
     }
@@ -385,7 +423,7 @@ class LoaderTask : public content::WebContentsObserver {
     }
 
     timer_.Start(FROM_HERE, WebAppUrlLoader::kSecondsToWaitForWebContentsLoad,
-                 base::BindOnce(&LoaderTask::OnLoadUrlTimeout,
+                 base::BindOnce(&WebAppUrlLoaderTask::OnLoadUrlTimeout,
                                 // OneShotTimer is owned by this class and
                                 // it guarantees that it will never run after
                                 // it's destroyed.
@@ -474,13 +512,13 @@ class LoaderTask : public content::WebContentsObserver {
       // not abort the subsequent target URL load. When
       // `ChromeContentBrowserClient` is active,
       // `CreateAndAddChromeThrottlesForCommitWithoutUrlLoader()` together with
-      // the handle data attached in `LoaderTask::DidStartNavigation()` already
-      // cancels unrequested renderer-initiated `about:blank` navigations in
-      // `WillCommitWithoutUrlLoader()` even on untagged `WebContents`; the
-      // later `GetLastCommittedURL()` check in `DidFinishLoad` remains as
-      // defense-in-depth for embedders or tests without that throttle. Any
-      // other mismatched cross-document commit is treated as an unexpected
-      // redirect.
+      // the handle data attached in `WebAppUrlLoaderTask::DidStartNavigation()`
+      // already cancels unrequested renderer-initiated `about:blank`
+      // navigations in `WillCommitWithoutUrlLoader()` even on untagged
+      // `WebContents`; the later `GetLastCommittedURL()` check in
+      // `DidFinishLoad` remains as defense-in-depth for embedders or tests
+      // without that throttle. Any other mismatched cross-document commit is
+      // treated as an unexpected redirect.
       if (!url_.IsAboutBlank() && !navigation_handle->GetURL().IsAboutBlank()) {
         LOG(ERROR) << "Error loading " << url_
                    << "  page redirected to unexpected destination.";
@@ -596,9 +634,10 @@ class LoaderTask : public content::WebContentsObserver {
  private:
   // Handles a pre-start rejection from `LoadURLWithParamsForResult()`.
   // Returns true if `LoadUrl()` should return without starting `timer_`.
-  bool HandleNavigationNotStarted(content::WebContents* web_contents,
-                                  content::NavigationNotStartedReason reason,
-                                  base::WeakPtr<LoaderTask> weak_this) {
+  bool HandleNavigationNotStarted(
+      content::WebContents* web_contents,
+      content::NavigationNotStartedReason reason,
+      base::WeakPtr<WebAppUrlLoaderTask> weak_this) {
     // Fail fast unless `kCancelledDuringStart` followed a synchronous commit,
     // in which case keep waiting for `DidFinishLoad()`.
     if (reason == content::NavigationNotStartedReason::kCancelledDuringStart &&
@@ -623,10 +662,13 @@ class LoaderTask : public content::WebContentsObserver {
   }
 
   void OnLoadUrlTimeout() {
-    content::WebContents* contents = web_contents();
+    base::WeakPtr<content::WebContents> weak_contents =
+        web_contents()->GetWeakPtr();
     LOG(ERROR) << "Error loading " << url_ << " page took too long to load.";
     PostResultTask(WebAppUrlLoader::Result::kFailedPageTookTooLong);
-    contents->Stop();
+    if (weak_contents) {
+      weak_contents->Stop();
+    }
   }
 
   static WebAppUrlLoader::Result FinalizePostedResult(
@@ -639,9 +681,9 @@ class LoaderTask : public content::WebContentsObserver {
     }
     WebAppUrlLoader::Result final_result = result;
     if (final_result == WebAppUrlLoader::Result::kUrlLoaded) {
-      // Not redundant with earlier `LoaderTask` checks: `PostResultTask()`
-      // calls `Observe(nullptr)` before posting, so teardown or
-      // `BrowserContext::ShutdownStarted()` during the queued `PostTask` hop
+      // Not redundant with earlier `WebAppUrlLoaderTask` checks:
+      // `PostResultTask()` calls `Observe(nullptr)` before posting, so teardown
+      // or `BrowserContext::ShutdownStarted()` during the queued `PostTask` hop
       // leaves `result == kUrlLoaded` and must be caught before calling
       // `GetPrimaryPage()`.
       if (WebContentsShuttingDown(web_contents.get())) {
@@ -670,7 +712,7 @@ class LoaderTask : public content::WebContentsObserver {
     // while a previous observer call is being executed.
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
-        base::BindOnce(&LoaderTask::FinalizePostedResult,
+        base::BindOnce(&WebAppUrlLoaderTask::FinalizePostedResult,
                        std::move(weak_web_contents), is_about_blank_reset_,
                        std::move(committed_prepare_page_), result)
             .Then(std::move(callback_)));
@@ -687,8 +729,14 @@ class LoaderTask : public content::WebContentsObserver {
 
   base::OneShotTimer timer_;
 
-  base::WeakPtrFactory<LoaderTask> weak_ptr_factory_{this};
+  base::WeakPtrFactory<WebAppUrlLoaderTask> weak_ptr_factory_{this};
 };
+
+namespace {
+
+bool WebAppUrlLoaderNavigationHandleData::HasActiveLoaderTask() const {
+  return loader_task_ && loader_task_->IsActive();
+}
 
 }  // namespace
 
@@ -709,9 +757,26 @@ std::ostream& operator<<(std::ostream& os, WebAppUrlLoaderResult result) {
   }
 }
 
+struct WebAppUrlLoader::ActiveOperation {
+  ActiveOperation(uint64_t id, base::WeakPtr<content::WebContents> web_contents)
+      : id(id), web_contents(std::move(web_contents)) {}
+  ActiveOperation(ActiveOperation&&) noexcept = default;
+  ActiveOperation& operator=(ActiveOperation&&) noexcept = default;
+  ~ActiveOperation() = default;
+
+  uint64_t id;
+  base::WeakPtr<content::WebContents> web_contents;
+  std::unique_ptr<WebAppUrlLoaderTask> task;
+};
+
 WebAppUrlLoader::WebAppUrlLoader() = default;
 
-WebAppUrlLoader::~WebAppUrlLoader() = default;
+WebAppUrlLoader::~WebAppUrlLoader() {
+  weak_factory_.InvalidateWeakPtrs();
+  // Move out before destroying so any callback destructor re-entering or
+  // inspecting `active_operations_` observes an empty vector.
+  auto operations = std::move(active_operations_);
+}
 
 // static
 void WebAppUrlLoader::MaybeCreateAndAddNavigationThrottle(
@@ -788,50 +853,62 @@ void WebAppUrlLoader::LoadUrl(const GURL& url,
 
 void WebAppUrlLoader::PrepareForLoad(content::WebContents* web_contents,
                                      ResultCallback complete) {
-  if (WebContentsShuttingDown(web_contents)) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&WebAppUrlLoader::OnUrlLoaded,
-                                  weak_factory_.GetWeakPtr(),
-                                  "Webapp.WebAppUrlLoaderPrepareForLoadResult",
-                                  std::move(complete),
-                                  Result::kFailedWebContentsDestroyed));
+  CHECK(web_contents);
+  base::WeakPtr<WebAppUrlLoader> weak_this = weak_factory_.GetWeakPtr();
+  base::WeakPtr<content::WebContents> weak_web_contents =
+      web_contents->GetWeakPtr();
+  CancelOperationsForWebContents(weak_web_contents);
+  if (!weak_this) {
     return;
   }
 
-  if (IsCleanPreparedAboutBlank(web_contents)) {
+  if (WebContentsShuttingDown(weak_web_contents.get())) {
+    PostOperationResult(
+        weak_web_contents,
+        BindOnUrlLoaded("Webapp.WebAppUrlLoaderPrepareForLoadResult",
+                        std::move(complete)),
+        Result::kFailedWebContentsDestroyed);
+    return;
+  }
+
+  if (IsCleanPreparedAboutBlank(weak_web_contents.get())) {
+    const uint64_t op_id = RegisterOperation(weak_web_contents);
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
         FROM_HERE,
         base::BindOnce(&WebAppUrlLoader::RunPrepareForLoadNoOp,
-                       weak_factory_.GetWeakPtr(), web_contents->GetWeakPtr(),
-                       web_contents->GetPrimaryPage().GetWeakPtr(),
+                       weak_factory_.GetWeakPtr(), op_id, weak_web_contents,
+                       weak_web_contents->GetPrimaryPage().GetWeakPtr(),
                        std::move(complete)));
     return;
   }
 
-  WebAppUrlLoaderPreparedPage::ClearForPage(web_contents->GetPrimaryPage());
-
+  WebAppUrlLoaderPreparedPage::ClearForPage(
+      weak_web_contents->GetPrimaryPage());
   content::NavigationController::LoadURLParams load_params{
       GURL(url::kAboutBlankURL)};
   load_params.transition_type = ui::PAGE_TRANSITION_GENERATED;
-  // Use a new `BrowsingInstance` to isolate the fresh opaque-origin
-  // `about:blank` page from any prior document. Skip the swap only when
-  // `web_contents` still holds the untouched initial blank page marked by
-  // `CreateBackgroundWebContents()`, avoiding an unnecessary speculative
+  // Use a new `BrowsingInstance` unless this is an untouched fresh background
+  // page from `CreateBackgroundWebContents()`, avoiding a speculative
   // `RenderFrameHost` that an external `ClosePage()` could discard.
   load_params.force_new_browsing_instance =
-      !ConsumeFreshInitialPage(web_contents);
-  LoadUrlInternal(
-      std::move(load_params), web_contents->GetWeakPtr(), UrlComparison::kExact,
-      /*is_about_blank_reset=*/true,
-      base::BindOnce(&WebAppUrlLoader::OnUrlLoaded, weak_factory_.GetWeakPtr(),
-                     "Webapp.WebAppUrlLoaderPrepareForLoadResult",
-                     std::move(complete)));
+      !ConsumeFreshInitialPage(weak_web_contents.get());
+  LoadUrlInternal(std::move(load_params), weak_web_contents,
+                  UrlComparison::kExact, /*is_about_blank_reset=*/true,
+                  BindOnUrlLoaded("Webapp.WebAppUrlLoaderPrepareForLoadResult",
+                                  std::move(complete)));
 }
 
 void WebAppUrlLoader::RunPrepareForLoadNoOp(
+    uint64_t op_id,
     base::WeakPtr<content::WebContents> web_contents,
     base::WeakPtr<content::Page> expected_page,
     ResultCallback complete) {
+  auto it = FindOperation(op_id);
+  if (it == active_operations_.end()) {
+    return;
+  }
+  active_operations_.erase(it);
+
   // Re-run `PrepareForLoad()` checks after the `PostTask` hop to ensure the
   // `WebContents` did not navigate or begin shutting down while queued.
   // `Webapp.WebAppUrlLoaderPrepareForLoadResult` is intentionally not recorded
@@ -863,8 +940,64 @@ void WebAppUrlLoader::OnLoadUrlPrepared(
   LoadUrlInternal(
       std::move(load_url_params), std::move(web_contents), url_comparison,
       /*is_about_blank_reset=*/false,
-      base::BindOnce(&WebAppUrlLoader::OnUrlLoaded, weak_factory_.GetWeakPtr(),
-                     "Webapp.WebAppUrlLoaderResult", std::move(callback)));
+      BindOnUrlLoaded("Webapp.WebAppUrlLoaderResult", std::move(callback)));
+}
+
+std::vector<WebAppUrlLoader::ActiveOperation>::iterator
+WebAppUrlLoader::FindOperation(uint64_t op_id) {
+  return std::ranges::find_if(
+      active_operations_,
+      [op_id](const ActiveOperation& op) { return op.id == op_id; });
+}
+
+uint64_t WebAppUrlLoader::RegisterOperation(
+    base::WeakPtr<content::WebContents> web_contents) {
+  const uint64_t op_id = next_operation_id_++;
+  active_operations_.emplace_back(op_id, std::move(web_contents));
+  return op_id;
+}
+
+void WebAppUrlLoader::PostOperationResult(
+    base::WeakPtr<content::WebContents> web_contents,
+    ResultCallback callback,
+    Result result) {
+  const uint64_t op_id = RegisterOperation(std::move(web_contents));
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindOnce(&WebAppUrlLoader::CompleteOperation,
+                                weak_factory_.GetWeakPtr(), op_id,
+                                std::move(callback), result));
+}
+
+void WebAppUrlLoader::CancelOperationsForWebContents(
+    base::WeakPtr<content::WebContents> web_contents) {
+  // `web_contents` must be non-null so comparing `op.web_contents.get() ==
+  // web_contents.get()` never matches operations whose target `WebContents`
+  // was already destroyed (whose `WeakPtr` evaluates to `nullptr`).
+  CHECK(web_contents);
+  base::WeakPtr<WebAppUrlLoader> weak_this = weak_factory_.GetWeakPtr();
+  // Loop because destroying a canceled operation's callback can re-entrantly
+  // start another operation on `web_contents` before this call returns.
+  while (weak_this && web_contents) {
+    if (std::ranges::none_of(
+            active_operations_, [&web_contents](const ActiveOperation& op) {
+              return op.web_contents.get() == web_contents.get();
+            })) {
+      break;
+    }
+    std::vector<ActiveOperation> canceled;
+    std::vector<ActiveOperation> remaining;
+    remaining.reserve(active_operations_.size());
+    for (auto& op : active_operations_) {
+      if (op.web_contents.get() == web_contents.get()) {
+        canceled.push_back(std::move(op));
+      } else {
+        remaining.push_back(std::move(op));
+      }
+    }
+    // Assign before `canceled` is destroyed at scope exit so a re-entrant
+    // callback destructor cannot observe moved-from slots.
+    active_operations_ = std::move(remaining);
+  }
 }
 
 void WebAppUrlLoader::LoadUrlInternal(
@@ -873,27 +1006,47 @@ void WebAppUrlLoader::LoadUrlInternal(
     UrlComparison url_comparison,
     bool is_about_blank_reset,
     ResultCallback callback) {
+  CHECK(!web_contents ||
+        std::ranges::none_of(
+            active_operations_, [&web_contents](const ActiveOperation& op) {
+              return op.web_contents.get() == web_contents.get();
+            }));
   if (WebContentsShuttingDown(web_contents.get())) {
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(std::move(callback),
-                       WebAppUrlLoader::Result::kFailedWebContentsDestroyed));
+    PostOperationResult(std::move(web_contents), std::move(callback),
+                        Result::kFailedWebContentsDestroyed);
     return;
   }
   CHECK(!load_url_params.is_renderer_initiated ||
         load_url_params.initiator_origin.has_value());
-  auto loader_task = std::make_unique<LoaderTask>();
-  auto* loader_task_ptr = loader_task.get();
-  loader_task_ptr->LoadUrl(
+  const uint64_t op_id = RegisterOperation(web_contents);
+  active_operations_.back().task = std::make_unique<WebAppUrlLoaderTask>();
+  active_operations_.back().task->LoadUrl(
       std::move(load_url_params), web_contents.get(), url_comparison,
       is_about_blank_reset,
-      base::BindOnce(
-          [](std::unique_ptr<LoaderTask> task, Result result) {
-            task.reset();
-            return result;
-          },
-          std::move(loader_task))
-          .Then(std::move(callback)));
+      base::BindOnce(&WebAppUrlLoader::CompleteOperation,
+                     weak_factory_.GetWeakPtr(), op_id, std::move(callback)));
+}
+
+void WebAppUrlLoader::CompleteOperation(uint64_t op_id,
+                                        ResultCallback callback,
+                                        Result result) {
+  auto it = FindOperation(op_id);
+  if (it == active_operations_.end()) {
+    DVLOG(1) << "Dropping result for canceled WebAppUrlLoader operation.";
+    return;
+  }
+  ActiveOperation op = std::move(*it);
+  active_operations_.erase(it);
+  op.task.reset();
+  std::move(callback).Run(result);
+}
+
+WebAppUrlLoader::ResultCallback WebAppUrlLoader::BindOnUrlLoaded(
+    std::string_view metrics_name,
+    ResultCallback callback) {
+  return base::BindOnce(&WebAppUrlLoader::OnUrlLoaded,
+                        weak_factory_.GetWeakPtr(), metrics_name,
+                        std::move(callback));
 }
 
 void WebAppUrlLoader::OnUrlLoaded(std::string_view metrics_name,

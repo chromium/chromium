@@ -613,8 +613,12 @@ IN_PROC_BROWSER_TEST_F(WebAppEngagementBrowserTest,
   const GURL example_url(
       embedded_test_server()->GetURL("/banners/manifest_test_page.html"));
 
-  auto result = ExternallyManagedAppManagerInstall(
-      browser()->GetProfile(), CreateInstallOptions(example_url));
+  ExternalInstallOptions install_options = CreateInstallOptions(example_url);
+  // Disable background service worker registration so it does not create an
+  // extra `WebContents` observed by `CreateAndLoadWebContentsObserver` below.
+  install_options.load_and_await_service_worker_registration = false;
+  auto result = ExternallyManagedAppManagerInstall(browser()->GetProfile(),
+                                                   std::move(install_options));
   ASSERT_EQ(webapps::InstallResultCode::kSuccessNewInstall, result.code);
   std::optional<webapps::AppId> app_id = FindAppWithUrlInScope(example_url);
   ASSERT_TRUE(app_id);
@@ -676,8 +680,12 @@ IN_PROC_BROWSER_TEST_F(WebAppEngagementBrowserTest,
   const GURL example_url(
       embedded_test_server()->GetURL("/banners/manifest_test_page.html"));
 
-  auto result = ExternallyManagedAppManagerInstall(
-      browser()->GetProfile(), CreateInstallOptions(example_url));
+  ExternalInstallOptions install_options = CreateInstallOptions(example_url);
+  // Disable background service worker registration so it does not create an
+  // extra `WebContents` observed by `CreateAndLoadWebContentsObserver` below.
+  install_options.load_and_await_service_worker_registration = false;
+  auto result = ExternallyManagedAppManagerInstall(browser()->GetProfile(),
+                                                   std::move(install_options));
   ASSERT_EQ(webapps::InstallResultCode::kSuccessNewInstall, result.code);
   std::optional<webapps::AppId> app_id = FindAppWithUrlInScope(example_url);
   ASSERT_TRUE(app_id);
@@ -741,8 +749,11 @@ IN_PROC_BROWSER_TEST_F(WebAppEngagementBrowserTest, MAYBE_CommandLineTab) {
 
   ExternalInstallOptions install_options = CreateInstallOptions(example_url);
   install_options.user_display_mode = mojom::UserDisplayMode::kBrowser;
+  // Disable background service worker registration so it does not create an
+  // extra `WebContents` observed by `CreateAndLoadWebContentsObserver` below.
+  install_options.load_and_await_service_worker_registration = false;
   auto result = ExternallyManagedAppManagerInstall(browser()->GetProfile(),
-                                                   install_options);
+                                                   std::move(install_options));
   ASSERT_EQ(webapps::InstallResultCode::kSuccessNewInstall, result.code);
   std::optional<webapps::AppId> app_id = FindAppWithUrlInScope(example_url);
   ASSERT_TRUE(app_id);
