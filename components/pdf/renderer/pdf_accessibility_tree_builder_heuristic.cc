@@ -1197,12 +1197,11 @@ void RecordHeuristicImageMetrics(
     return;
   }
 
-  // TODO(crbug.com/594426817): Reword this comment and the histograms.xml
-  // summary now that images are placed in reading order.
-  // Images are read after all text on their page, so the share of body text
-  // below an image shows how far from its position it's read. Header and footer
-  // runs are left out since they sit above or below nearly every image, and so
-  // are runs with empty bounds, such as whitespace.
+  // TODO(crbug.com/594426817): Reword the histograms.xml summary now that
+  // images are placed in reading order.
+  // Collect body text centers to measure the share of body text below each
+  // image. Header and footer runs are left out since they sit above or below
+  // nearly every image, and so are runs with empty bounds, such as whitespace.
   std::vector<float> body_run_center_ys;
   body_run_center_ys.reserve(text_runs.size());
   for (const auto& run : text_runs) {
@@ -2537,9 +2536,8 @@ ListMarkerPrefix GetListMarkerPrefix(
   }
   // Record the marker chars' width and skip them. Combined markers are always
   // followed by whitespace (e.g. "• Item", "12. Item").
-  while (
-      prefix_char_count < chars.size() &&
-      !base::IsUnicodeWhitespace(chars[prefix_char_count].unicode_character)) {
+  while (prefix_char_count < chars.size() &&
+         !IsWhitespace(chars[prefix_char_count])) {
     prefix.marker_width +=
         static_cast<float>(chars[prefix_char_count].char_width);
     ++prefix_char_count;
@@ -4209,11 +4207,14 @@ void PdfAccessibilityTreeBuilderHeuristic::AddListMarkerForRun(
   float item_text_x;
   if (marker_kind.form == ListMarkerForm::kCombined) {
     const ListMarkerPrefix prefix = GetListMarkerPrefix(run_context.chars);
-    consumed_list_marker_ = ConsumedListMarker{
-        .run_index = text_run_index, .chars_to_skip = prefix.char_count};
+    const float prefix_width =
+        GetCharsWidth(run_context.chars.first(prefix.char_count));
+    consumed_list_marker_ =
+        ConsumedListMarker{.run_index = text_run_index,
+                           .chars_to_skip = prefix.char_count,
+                           .prefix_width = prefix_width};
     marker_bounds.set_width(prefix.marker_width);
-    item_text_x = run_context.run->bounds.x() +
-                  GetCharsWidth(run_context.chars.first(prefix.char_count));
+    item_text_x = run_context.run->bounds.x() + prefix_width;
   } else {
     CHECK_EQ(marker_kind.form, ListMarkerForm::kStandalone);
     // Standalone markers are only classified when item text follows in
@@ -4257,10 +4258,9 @@ ui::AXNodeData* PdfAccessibilityTreeBuilderHeuristic::AddTextRunToNode(
       consumed_list_marker_->run_index == text_run_index) {
     CHECK(features::IsPdfAccessibilityHeuristicEnhancementsEnabled());
     const size_t chars_to_skip = consumed_list_marker_->chars_to_skip;
-    const float prefix_width =
-        GetCharsWidth(base::span(builder_->chars())
-                          .subspan(page_char_index.char_index, chars_to_skip));
-    TrimTextRunPrefix(chars_to_skip, prefix_width, text_run);
+    CHECK_LT(chars_to_skip, text_run.len);
+    TrimTextRunPrefix(chars_to_skip, consumed_list_marker_->prefix_width,
+                      text_run);
     page_char_index.char_index += chars_to_skip;
   }
 

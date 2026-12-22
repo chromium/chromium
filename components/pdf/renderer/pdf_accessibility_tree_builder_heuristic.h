@@ -288,6 +288,8 @@ class PdfAccessibilityTreeBuilderHeuristic {
     // Leading characters to skip on `run_index`: the marker and surrounding
     // whitespace, or the whole run for a standalone marker.
     size_t chars_to_skip = 0;
+    // Visual width of `chars_to_skip` for a combined run; 0 for standalone.
+    float prefix_width = 0.0f;
   };
 
   // Tracks which text runs are on the same line.
