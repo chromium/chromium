@@ -92,11 +92,16 @@ class ToolResult {
 };
 
 // The type of a JavaScript dialog intercepted during actor execution.
+// These values are persisted to logs. Entries should not be renumbered and
+// numeric values should never be reused.
+// LINT.IfChange(ActorJavaScriptDialogType)
 enum class JavaScriptDialogType {
   kAlert = 0,
   kConfirm = 1,
   kPrompt = 2,
+  kMaxValue = kPrompt,
 };
+// LINT.ThenChange(//tools/metrics/histograms/metadata/actor/enums.xml:ActorJavaScriptDialogType)
 
 // Details of a JavaScript dialog (`window.alert`, `window.confirm`, or
 // `window.prompt`) intercepted and auto-dismissed at the browser layer while

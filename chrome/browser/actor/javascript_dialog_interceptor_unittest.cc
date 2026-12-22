@@ -21,9 +21,11 @@
 #include "base/strings/string_util.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_test_util.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
@@ -151,6 +153,7 @@ class JavaScriptDialogInterceptorTest : public ChromeRenderViewHostTestHarness {
 };
 
 TEST_F(JavaScriptDialogInterceptorTest, InterceptsAlertConfirmPromptInOrder) {
+  base::HistogramTester histogram_tester;
   struct CallbackResult {
     bool called = false;
     bool accept = false;
@@ -201,6 +204,14 @@ TEST_F(JavaScriptDialogInterceptorTest, InterceptsAlertConfirmPromptInOrder) {
   EXPECT_EQ(dialogs[2].type, JavaScriptDialogType::kPrompt);
   EXPECT_EQ(dialogs[2].dialog_message, "Enter name:");
 
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kAlert, 1);
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kConfirm, 1);
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kPrompt, 1);
+  histogram_tester.ExpectTotalCount(kActorJavaScriptDialogInterceptedType, 3);
+
   // Taking drains the buffer.
   EXPECT_TRUE(
       JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
@@ -249,6 +260,7 @@ TEST_F(JavaScriptDialogInterceptorTest,
 }
 
 TEST_F(JavaScriptDialogInterceptorTest, CapsBufferedDialogsAndStillDismisses) {
+  base::HistogramTester histogram_tester;
   constexpr size_t kTotalDialogs =
       JavaScriptDialogInterceptor::kMaxInterceptedDialogs + 5;
   size_t dismissed_count = 0;
@@ -267,6 +279,9 @@ TEST_F(JavaScriptDialogInterceptorTest, CapsBufferedDialogsAndStillDismisses) {
   }
 
   EXPECT_EQ(dismissed_count, kTotalDialogs);
+  histogram_tester.ExpectUniqueSample(kActorJavaScriptDialogInterceptedType,
+                                      JavaScriptDialogType::kAlert,
+                                      static_cast<int>(kTotalDialogs));
   std::vector<InterceptedJavaScriptDialog> dialogs =
       JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents());
   ASSERT_EQ(dialogs.size(),
@@ -335,6 +350,7 @@ TEST_F(JavaScriptDialogInterceptorTest,
 
 TEST_F(JavaScriptDialogInterceptorTest,
        DelegatesBeforeUnloadHandleAndCancelToFallback) {
+  base::HistogramTester histogram_tester;
   FakeJavaScriptDialogManager fallback;
   fallback.beforeunload_result_ = false;
   fallback.handle_return_value_ = true;
@@ -366,10 +382,12 @@ TEST_F(JavaScriptDialogInterceptorTest,
   interceptor()->CancelDialogs(web_contents(), /*reset_state=*/true);
   EXPECT_EQ(fallback.cancel_calls_, 1);
   EXPECT_TRUE(fallback.last_cancel_reset_state_);
+  histogram_tester.ExpectTotalCount(kActorJavaScriptDialogInterceptedType, 0);
 }
 
 TEST_F(JavaScriptDialogInterceptorTest,
        BeforeUnloadAutoProceedsWithoutFallback) {
+  base::HistogramTester histogram_tester;
   bool called = false;
   bool proceed = false;
   interceptor()->RunBeforeUnloadDialog(
@@ -384,6 +402,7 @@ TEST_F(JavaScriptDialogInterceptorTest,
       interceptor()->HandleJavaScriptDialog(web_contents(), true,
                                             /*prompt_override=*/nullptr));
   interceptor()->CancelDialogs(web_contents(), /*reset_state=*/true);
+  histogram_tester.ExpectTotalCount(kActorJavaScriptDialogInterceptedType, 0);
 }
 
 TEST_F(JavaScriptDialogInterceptorTest,
@@ -790,6 +809,7 @@ TEST_F(JavaScriptDialogInterceptorTest, RecordsSameOriginSubframeDialogs) {
 
 TEST_F(JavaScriptDialogInterceptorTest,
        AutoDismissesWithoutRecordingOpaqueAndCrossOriginSubframes) {
+  base::HistogramTester histogram_tester;
   // Opaque-origin subframe (models `<iframe sandbox="allow-scripts
   // allow-modals">` or `data:` iframes).
   content::RenderFrameHost* opaque_subframe =
@@ -874,6 +894,13 @@ TEST_F(JavaScriptDialogInterceptorTest,
   EXPECT_TRUE(
       JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
           .empty());
+  // Auto-dismissed dialogs are still counted in UMA even when excluded from the
+  // action receipt buffer.
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kAlert, 3);
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kConfirm, 1);
+  histogram_tester.ExpectTotalCount(kActorJavaScriptDialogInterceptedType, 4);
 }
 
 TEST_F(JavaScriptDialogInterceptorTest, RecordsOpaquePrimaryMainFrameDialog) {
@@ -928,6 +955,7 @@ TEST_F(JavaScriptDialogInterceptorTest,
     EXPECT_EQ(accepted, expected_accept);
   };
 
+  base::HistogramTester histogram_tester;
   run_guest_dialog(content::JAVASCRIPT_DIALOG_TYPE_ALERT, u"guest alert",
                    /*expected_accept=*/true);
   run_guest_dialog(content::JAVASCRIPT_DIALOG_TYPE_CONFIRM, u"guest confirm",
@@ -935,12 +963,20 @@ TEST_F(JavaScriptDialogInterceptorTest,
   run_guest_dialog(content::JAVASCRIPT_DIALOG_TYPE_PROMPT, u"guest prompt",
                    /*expected_accept=*/false);
 
-  // Guest dialogs are auto-dismissed without being recorded on the owner tab.
+  // Guest dialogs are auto-dismissed without being recorded on the owner tab,
+  // while still being counted in UMA.
   EXPECT_TRUE(
       JavaScriptDialogInterceptor::TakeInterceptedDialogs(*web_contents())
           .empty());
   EXPECT_EQ(JavaScriptDialogInterceptor::FromWebContents(guest_contents.get()),
             nullptr);
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kAlert, 1);
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kConfirm, 1);
+  histogram_tester.ExpectBucketCount(kActorJavaScriptDialogInterceptedType,
+                                     JavaScriptDialogType::kPrompt, 1);
+  histogram_tester.ExpectTotalCount(kActorJavaScriptDialogInterceptedType, 3);
 
   // Without a fallback manager, beforeunload auto-proceeds without crashing.
   {
@@ -987,6 +1023,8 @@ TEST_F(JavaScriptDialogInterceptorTest,
                      u"guest clears owner pending",
                      /*expected_accept=*/true);
     EXPECT_FALSE(owner_tab_modal->HasDialogOrPendingDialog());
+    histogram_tester.ExpectTotalCount(
+        kActorJavaScriptDialogExistingDialogDismissed, 0);
 
     ASSERT_NO_FATAL_FAILURE(queue_pending_owner_alert());
     const std::u16string empty_override;
@@ -1037,6 +1075,56 @@ TEST_F(JavaScriptDialogInterceptorTest,
   EXPECT_EQ(fallback.cancel_calls_, 1);
   EXPECT_EQ(fallback.last_cancel_web_contents_, guest_contents.get());
   EXPECT_TRUE(fallback.last_cancel_reset_state_);
+}
+
+TEST_F(JavaScriptDialogInterceptorTest,
+       DismissExistingTabModalDialogRecordsHistogram) {
+  base::HistogramTester histogram_tester;
+
+  // No TabModalDialogManager attached.
+  JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+  histogram_tester.ExpectTotalCount(
+      kActorJavaScriptDialogExistingDialogDismissed, 0);
+
+  // TabModalDialogManager attached, but no active or pending dialog.
+  javascript_dialogs::TabModalDialogManager::CreateForWebContents(
+      web_contents(), std::make_unique<FakeTabModalDialogManagerDelegate>());
+  auto* tab_modal_manager =
+      javascript_dialogs::TabModalDialogManager::FromWebContents(
+          web_contents());
+  ASSERT_NE(tab_modal_manager, nullptr);
+  JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+  histogram_tester.ExpectTotalCount(
+      kActorJavaScriptDialogExistingDialogDismissed, 0);
+
+  // Queue a pending alert (FakeTabModalDialogManagerDelegate is not foremost).
+  bool suppressed = true;
+  tab_modal_manager->RunJavaScriptDialog(
+      web_contents(), main_rfh(), content::JAVASCRIPT_DIALOG_TYPE_ALERT,
+      u"pre-existing alert", u"", base::DoNothing(), &suppressed);
+  ASSERT_TRUE(tab_modal_manager->HasDialogOrPendingDialog());
+
+  // Feature disabled: dialog stays pending and nothing is recorded.
+  {
+    base::test::ScopedFeatureList disabled;
+    disabled.InitAndDisableFeature(kActorInterceptJavaScriptDialogs);
+    JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+  }
+  EXPECT_TRUE(tab_modal_manager->HasDialogOrPendingDialog());
+  histogram_tester.ExpectTotalCount(
+      kActorJavaScriptDialogExistingDialogDismissed, 0);
+
+  // Feature enabled: dialog is dismissed and recorded once.
+  JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+  EXPECT_FALSE(tab_modal_manager->HasDialogOrPendingDialog());
+  histogram_tester.ExpectUniqueSample(
+      kActorJavaScriptDialogExistingDialogDismissed, true, 1);
+  histogram_tester.ExpectTotalCount(kActorJavaScriptDialogInterceptedType, 0);
+
+  // Subsequent call with no dialog does not record again.
+  JavaScriptDialogInterceptor::DismissExistingTabModalDialog(*web_contents());
+  histogram_tester.ExpectUniqueSample(
+      kActorJavaScriptDialogExistingDialogDismissed, true, 1);
 }
 
 TEST_F(JavaScriptDialogInterceptorTest,

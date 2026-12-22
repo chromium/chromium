@@ -16,6 +16,7 @@
 #include "base/strings/utf_string_conversions.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_keyed_service.h"
+#include "chrome/browser/actor/actor_metrics.h"
 #include "chrome/browser/actor/actor_surface_registry.h"
 #include "chrome/browser/actor/actor_task.h"
 #include "chrome/browser/actor/actor_util.h"
@@ -149,6 +150,7 @@ void JavaScriptDialogInterceptor::DismissExistingTabModalDialog(
       !base::FeatureList::IsEnabled(kActorInterceptJavaScriptDialogs)) {
     return;
   }
+  RecordExistingJavaScriptDialogDismissed();
   tab_modal_manager->CloseDialogWithReason(
       javascript_dialogs::TabModalDialogManager::DismissalCause::
           kCancelDialogsCalled);
@@ -186,6 +188,8 @@ void JavaScriptDialogInterceptor::RunJavaScriptDialog(
             kSubsequentDialogShown);
   }
 
+  const JavaScriptDialogType type = ToDialogType(dialog_type);
+
   // Non-MPArch guest views (e.g. MimeHandlerViewGuest for the non-OOPIF PDF
   // viewer) borrow their owner tab's JavaScriptDialogManager and pass the guest
   // WebContents as `web_contents`. Auto-dismiss those dialogs so the guest
@@ -194,7 +198,6 @@ void JavaScriptDialogInterceptor::RunJavaScriptDialog(
   if (web_contents == &GetWebContents() &&
       ShouldRecordDialog(&GetWebContents(), render_frame_host) &&
       intercepted_dialogs_.size() < kMaxInterceptedDialogs) {
-    const JavaScriptDialogType type = ToDialogType(dialog_type);
     // Bound UTF-16 -> UTF-8 conversion cost on arbitrarily large page strings:
     // each UTF-16 code unit encodes to at least 1 UTF-8 byte (and surrogate
     // pairs of 2 units encode to 4 bytes), so kMaxDialogMessageBytes + 1 code
@@ -232,8 +235,7 @@ void JavaScriptDialogInterceptor::RunJavaScriptDialog(
   // - confirm / prompt: dismiss (false) so confirm() returns false and
   //   prompt() returns null rather than auto-accepting a potentially
   //   destructive confirmation.
-  // TODO(b/586647124): Log UMA by dialog type to measure how often dialogs
-  // (especially confirm/prompt) are auto-dismissed during actuation.
+  RecordJavaScriptDialogIntercepted(type);
   *did_suppress_message = false;
   const bool accept = (dialog_type == content::JAVASCRIPT_DIALOG_TYPE_ALERT);
   std::move(callback).Run(accept, std::u16string());

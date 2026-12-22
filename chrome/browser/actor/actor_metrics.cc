@@ -13,6 +13,7 @@
 #include "base/notreached.h"
 #include "base/strings/strcat.h"
 #include "chrome/browser/actor/actor_task.h"
+#include "chrome/browser/actor/tools/tool_result.h"
 #include "components/actor/core/actor_features.h"
 #include "components/actor/public/mojom/actor_types.mojom.h"
 #include "components/optimization_guide/content/browser/page_content_proto_provider.h"
@@ -412,6 +413,15 @@ void RecordSplitModeTimeOfUseFrameStatus(SplitModeTimeOfUseFrameStatus status) {
 void RecordTimeOfUseObservationSuccess(bool success) {
   base::UmaHistogramBoolean("Actor.PageTool.TimeOfUseObservationSuccess",
                             success);
+}
+
+void RecordJavaScriptDialogIntercepted(JavaScriptDialogType type) {
+  base::UmaHistogramEnumeration(kActorJavaScriptDialogInterceptedType, type);
+}
+
+void RecordExistingJavaScriptDialogDismissed() {
+  base::UmaHistogramBoolean(kActorJavaScriptDialogExistingDialogDismissed,
+                            true);
 }
 
 }  // namespace actor
