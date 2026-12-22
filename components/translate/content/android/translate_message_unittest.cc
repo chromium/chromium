@@ -4,6 +4,8 @@
 
 #include "components/translate/content/android/translate_message.h"
 
+#include <stdint.h>
+
 #include <algorithm>
 
 #include "base/android/jni_array.h"
@@ -76,14 +78,14 @@ class TestBridge : public TranslateMessage::Bridge {
                bool),
               (override));
 
-  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobjectArray>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>,
               ConstructMenuItemArray,
               (JNIEnv*,
-               jni_zero::ScopedJavaLocalRef<jobjectArray>,
-               jni_zero::ScopedJavaLocalRef<jobjectArray>,
-               jni_zero::ScopedJavaLocalRef<jbooleanArray>,
-               jni_zero::ScopedJavaLocalRef<jintArray>,
-               jni_zero::ScopedJavaLocalRef<jobjectArray>),
+               jni_zero::ScopedJavaLocalRef<JArray<jstring>>,
+               jni_zero::ScopedJavaLocalRef<JArray<jstring>>,
+               jni_zero::ScopedJavaLocalRef<JArray<bool>>,
+               jni_zero::ScopedJavaLocalRef<JArray<int32_t>>,
+               jni_zero::ScopedJavaLocalRef<JArray<jstring>>),
               (override));
 
   MOCK_METHOD(void, ClearNativePointer, (JNIEnv*), (override));
@@ -139,9 +141,13 @@ bool IsJavaStringNull(jni_zero::JavaRef<jstring> java_string) {
   return !java_string;
 }
 
-jni_zero::ScopedJavaLocalRef<jobjectArray> CreateTestJobjectArray(JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
+CreateTestJobjectArray(JNIEnv* env) {
   std::string test_strings[] = {"test", "opaque", "jobjectArray"};
-  return base::android::ToJavaArrayOfStrings(env, test_strings);
+  // Callers only check that the returned array is non-null, so a String[]
+  // stands in as an opaque placeholder without constructing MenuItem objects.
+  return base::android::ToJavaArrayOfStrings(env, test_strings)
+      .As<JArray<JTranslateMessage_MenuItem>>();
 }
 
 constexpr int kDefaultDismissalDurationSeconds = 10;
@@ -270,7 +276,8 @@ class TranslateMessageTest : public ::testing::Test {
   void ExpectConstructMenuItemArray(
       JNIEnv* env,
       std::vector<SecondaryMenuItem> expected_items,
-      jni_zero::ScopedJavaLocalRef<jobjectArray> return_value = nullptr) {
+      jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
+          return_value = nullptr) {
     EXPECT_CALL(
         *bridge_,
         ConstructMenuItemArray(
@@ -279,7 +286,7 @@ class TranslateMessageTest : public ::testing::Test {
             /*subtitles=*/_,
             /*has_checkmarks=*/
             Truly([env,
-                   expected_items](jni_zero::JavaRef<jbooleanArray> actual) {
+                   expected_items](jni_zero::JavaRef<JArray<bool>> actual) {
               jni_zero::JArrayViewCritical<bool> actual_view =
                   actual.CreateViewCritical(env);
               return std::ranges::equal(expected_items, actual_view,
@@ -287,7 +294,8 @@ class TranslateMessageTest : public ::testing::Test {
                                         &SecondaryMenuItem::has_checkmark);
             }),
             /*overflow_menu_item_ids=*/
-            Truly([env, expected_items](jni_zero::JavaRef<jintArray> actual) {
+            Truly([env,
+                   expected_items](jni_zero::JavaRef<JArray<int32_t>> actual) {
               std::vector<int> actual_vector;
               base::android::JavaIntArrayToIntVector(env, actual,
                                                      &actual_vector);
@@ -299,10 +307,10 @@ class TranslateMessageTest : public ::testing::Test {
             }),
             /*language_codes=*/
             Truly([env,
-                   expected_items](jni_zero::JavaRef<jobjectArray> actual) {
+                   expected_items](jni_zero::JavaRef<JArray<jstring>> actual) {
               std::vector<std::string> actual_vector;
               base::android::AppendJavaStringArrayToStringVector(
-                  env, actual.As<JArray<jstring>>(), &actual_vector);
+                  env, actual, &actual_vector);
               return std::ranges::equal(expected_items, actual_vector,
                                         std::equal_to<>(),
                                         &SecondaryMenuItem::language_code);

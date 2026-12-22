@@ -43,35 +43,36 @@ void AppModalDialogViewAndroid::ShowAppModalDialog() {
   JNIEnv* env = AttachCurrentThread();
   // Keep a strong ref to the parent window while we make the call to java to
   // display the dialog.
-  ScopedJavaLocalRef<jobject> parent_jobj = parent_jobject_weak_ref_.get(env);
+  ScopedJavaLocalRef<JWindowAndroid> parent_jobj =
+      parent_jobject_weak_ref_.get(env);
   if (parent_jobj.is_null()) {
     CancelAppModalDialog();
     return;
   }
 
-  ScopedJavaLocalRef<jobject> dialog_object;
+  ScopedJavaLocalRef<JJavascriptAppModalDialog> dialog_object;
   const std::u16string& title = controller_->title();
   const std::u16string& message = controller_->message_text();
 
   switch (controller_->javascript_dialog_type()) {
     case content::JAVASCRIPT_DIALOG_TYPE_ALERT: {
-      dialog_object = Java_JavascriptAppModalDialog_createAlertDialog(
+      dialog_object = JavascriptAppModalDialogJni::createAlertDialog(
           env, title, message, controller_->display_suppress_checkbox());
       break;
     }
     case content::JAVASCRIPT_DIALOG_TYPE_CONFIRM: {
       if (controller_->is_before_unload_dialog()) {
-        dialog_object = Java_JavascriptAppModalDialog_createBeforeUnloadDialog(
+        dialog_object = JavascriptAppModalDialogJni::createBeforeUnloadDialog(
             env, title, message, controller_->is_reload(),
             controller_->display_suppress_checkbox());
       } else {
-        dialog_object = Java_JavascriptAppModalDialog_createConfirmDialog(
+        dialog_object = JavascriptAppModalDialogJni::createConfirmDialog(
             env, title, message, controller_->display_suppress_checkbox());
       }
       break;
     }
     case content::JAVASCRIPT_DIALOG_TYPE_PROMPT: {
-      dialog_object = Java_JavascriptAppModalDialog_createPromptDialog(
+      dialog_object = JavascriptAppModalDialogJni::createPromptDialog(
           env, title, message, controller_->display_suppress_checkbox(),
           controller_->default_prompt_text());
       break;
@@ -83,8 +84,8 @@ void AppModalDialogViewAndroid::ShowAppModalDialog() {
   // Keep a ref to the java side object until we get a confirm or cancel.
   dialog_jobject_.Reset(dialog_object);
 
-  Java_JavascriptAppModalDialog_showJavascriptAppModalDialog(
-      env, dialog_object, parent_jobj, jni_zero::MakeRaw(this));
+  dialog_object->showJavascriptAppModalDialog(env, parent_jobj,
+                                              jni_zero::MakeRaw(this));
 }
 
 void AppModalDialogViewAndroid::ActivateAppModalDialog() {
@@ -127,8 +128,8 @@ void AppModalDialogViewAndroid::DidCancelAppModalDialog(
   delete this;
 }
 
-const ScopedJavaGlobalRef<jobject>& AppModalDialogViewAndroid::GetDialogObject()
-    const {
+const ScopedJavaGlobalRef<JJavascriptAppModalDialog>&
+AppModalDialogViewAndroid::GetDialogObject() const {
   return dialog_jobject_;
 }
 
@@ -138,21 +139,22 @@ AppModalDialogViewAndroid::~AppModalDialogViewAndroid() {
   // shown, and then accept the dialog.
   if (!dialog_jobject_.is_null()) {
     JNIEnv* env = AttachCurrentThread();
-    Java_JavascriptAppModalDialog_dismiss(env, dialog_jobject_);
+    dialog_jobject_->dismiss(env);
   }
 }
 
 // static
-static ScopedJavaLocalRef<jobject>
-JNI_JavascriptAppModalDialog_GetCurrentModalDialog(JNIEnv* env) {
+static ScopedJavaLocalRef<JJavascriptAppModalDialog>
+JNI_JavascriptAppModalDialog_GetCurrentModalDialog() {
   AppModalDialogController* controller =
       AppModalDialogQueue::GetInstance()->active_dialog();
   if (!controller || !controller->view())
-    return ScopedJavaLocalRef<jobject>();
+    return nullptr;
 
   AppModalDialogViewAndroid* js_dialog =
       static_cast<AppModalDialogViewAndroid*>(controller->view());
-  return ScopedJavaLocalRef<jobject>(js_dialog->GetDialogObject());
+  return ScopedJavaLocalRef<JJavascriptAppModalDialog>(
+      js_dialog->GetDialogObject());
 }
 
 }  // namespace javascript_dialogs

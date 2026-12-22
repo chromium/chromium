@@ -69,12 +69,10 @@ static_library("android") {
     "message_wrapper.cc",
     "message_wrapper.h",
   ]
-  deps = [
-    ":jni_headers",
-    "//content/public/browser",
-  ]
+  deps = [ "//content/public/browser" ]
 
   public_deps = [
+    ":jni_headers",
     "//base",
     "//skia",
     "//ui/android",

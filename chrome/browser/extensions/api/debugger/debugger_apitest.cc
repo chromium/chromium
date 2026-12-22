@@ -805,8 +805,7 @@ IN_PROC_BROWSER_TEST_F(DebuggerApiTest, Messages) {
 
   // Simulating what happens when the user clicks the cancel button. The
   // extension is detached.
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  captured_message->HandleActionClick(env);
+  captured_message->HandleActionClick();
 
   // The message is closed.
   EXPECT_FALSE(captured_message);

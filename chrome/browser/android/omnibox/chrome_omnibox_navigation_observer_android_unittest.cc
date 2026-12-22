@@ -425,7 +425,7 @@ TEST_F(ChromeOmniboxNavigationObserverAndroidTest,
       GURL(kTestUrl),
       backend()->shortcuts_map().begin()->second.match_core.destination_url);
 
-  enqueued_message()->HandleActionClick(jni_zero::AttachCurrentThread());
+  enqueued_message()->HandleActionClick();
 
   ASSERT_EQ(1u, backend()->shortcuts_map().size());
   EXPECT_EQ(
@@ -445,7 +445,7 @@ TEST_F(ChromeOmniboxNavigationObserverAndroidTest,
   ASSERT_TRUE(enqueued_message());
 
   DeleteContents();
-  enqueued_message()->HandleActionClick(jni_zero::AttachCurrentThread());
+  enqueued_message()->HandleActionClick();
 
   ASSERT_EQ(1u, backend()->shortcuts_map().size());
   EXPECT_EQ(

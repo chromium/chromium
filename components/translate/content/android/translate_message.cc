@@ -52,17 +52,17 @@ class BridgeImpl : public TranslateMessage::Bridge {
                               TranslateMessage* native_translate_message,
                               int32_t dismissal_duration_seconds) override {
     DCHECK(!java_translate_message_);
-    java_translate_message_ = Java_TranslateMessage_create(
-        env, web_contents->GetJavaWebContents(),
-        jni_zero::MakeRaw(native_translate_message),
-        dismissal_duration_seconds);
+    java_translate_message_ =
+        TranslateMessageJni::create(env, web_contents->GetJavaWebContents(),
+                                    jni_zero::MakeRaw(native_translate_message),
+                                    dismissal_duration_seconds);
     return !(!java_translate_message_);
   }
 
   void ShowTranslateError(JNIEnv* env,
                           content::WebContents* web_contents) override {
-    Java_TranslateMessage_showTranslateError(
-        env, web_contents->GetJavaWebContents());
+    TranslateMessageJni::showTranslateError(env,
+                                            web_contents->GetJavaWebContents());
   }
 
   void ShowMessage(JNIEnv* env,
@@ -70,36 +70,37 @@ class BridgeImpl : public TranslateMessage::Bridge {
                    jni_zero::ScopedJavaLocalRef<jstring> description,
                    jni_zero::ScopedJavaLocalRef<jstring> primary_button_text,
                    bool has_overflow_menu) override {
-    Java_TranslateMessage_showMessage(
-        env, java_translate_message_, std::move(title), std::move(description),
+    java_translate_message_->showMessage(
+        env, std::move(title), std::move(description),
         std::move(primary_button_text), has_overflow_menu);
   }
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> ConstructMenuItemArray(
+  jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
+  ConstructMenuItemArray(
       JNIEnv* env,
-      jni_zero::ScopedJavaLocalRef<jobjectArray> titles,
-      jni_zero::ScopedJavaLocalRef<jobjectArray> subtitles,
-      jni_zero::ScopedJavaLocalRef<jbooleanArray> has_checkmarks,
-      jni_zero::ScopedJavaLocalRef<jintArray> overflow_menu_item_ids,
-      jni_zero::ScopedJavaLocalRef<jobjectArray> language_codes) override {
-    return Java_TranslateMessage_constructMenuItemArray(
+      jni_zero::ScopedJavaLocalRef<JArray<jstring>> titles,
+      jni_zero::ScopedJavaLocalRef<JArray<jstring>> subtitles,
+      jni_zero::ScopedJavaLocalRef<JArray<bool>> has_checkmarks,
+      jni_zero::ScopedJavaLocalRef<JArray<int32_t>> overflow_menu_item_ids,
+      jni_zero::ScopedJavaLocalRef<JArray<jstring>> language_codes) override {
+    return TranslateMessageJni::constructMenuItemArray(
         env, std::move(titles), std::move(subtitles), std::move(has_checkmarks),
         std::move(overflow_menu_item_ids), std::move(language_codes));
   }
 
   void ClearNativePointer(JNIEnv* env) override {
     if (java_translate_message_)
-      Java_TranslateMessage_clearNativePointer(env, java_translate_message_);
+      java_translate_message_->clearNativePointer(env);
     java_translate_message_ = nullptr;
   }
 
   void Dismiss(JNIEnv* env) override {
     if (java_translate_message_)
-      Java_TranslateMessage_dismiss(env, java_translate_message_);
+      java_translate_message_->dismiss(env);
   }
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_translate_message_;
+  jni_zero::ScopedJavaGlobalRef<JTranslateMessage> java_translate_message_;
 };
 
 BridgeImpl::~BridgeImpl() {
@@ -426,8 +427,8 @@ void TranslateMessage::HandleDismiss(JNIEnv* env, int32_t dismiss_reason) {
   }
 }
 
-jni_zero::ScopedJavaLocalRef<jobjectArray> TranslateMessage::BuildOverflowMenu(
-    JNIEnv* env) {
+jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
+TranslateMessage::BuildOverflowMenu(JNIEnv* env) {
   ReportCompactInfobarEvent(InfobarEvent::INFOBAR_OPTIONS);
 
   has_been_interacted_with_ = true;
@@ -512,7 +513,7 @@ jni_zero::ScopedJavaLocalRef<jobjectArray> TranslateMessage::BuildOverflowMenu(
       base::android::ToJavaArrayOfStrings(env, language_codes));
 }
 
-jni_zero::ScopedJavaLocalRef<jobjectArray>
+jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
 TranslateMessage::HandleSecondaryMenuItemClicked(
     JNIEnv* env,
     int32_t overflow_menu_item_id,
@@ -637,7 +638,7 @@ void TranslateMessage::RevertTranslationAndUpdateMessage() {
   ui_delegate_->RevertTranslation();
 }
 
-jni_zero::ScopedJavaLocalRef<jobjectArray>
+jni_zero::ScopedJavaLocalRef<JArray<JTranslateMessage_MenuItem>>
 TranslateMessage::ConstructLanguagePickerMenu(
     JNIEnv* env,
     OverflowMenuItemId overflow_menu_item_id,

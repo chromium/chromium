@@ -193,7 +193,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
   EXPECT_CALL(*helper_bridge(),
               StartUpdateAccountCredentialsFlow(web_contents()));
   // Trigger the click action on the "Sign in" button and dismiss the message.
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
   DismissMessageAndExpectDismissed(messages::DismissReason::PRIMARY_ACTION);
@@ -217,7 +217,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
   EXPECT_CALL(*helper_bridge(),
               StartUpdateAccountCredentialsFlow(web_contents()));
   // Trigger the click action on the "Sign in" button and dismiss the message.
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
   DismissMessageAndExpectDismissed(messages::DismissReason::PRIMARY_ACTION);
@@ -296,7 +296,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
                   trusted_vault::TrustedVaultUserActionTriggerForUMA::
                       kPasswordManagerErrorMessage,
                   testing::_));
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
 
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
@@ -324,7 +324,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
                   trusted_vault::TrustedVaultUserActionTriggerForUMA::
                       kPasswordManagerErrorMessage,
                   testing::_));
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
 
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.
@@ -353,7 +353,7 @@ TEST_F(PasswordManagerErrorMessageDelegateTest,
                   trusted_vault::TrustedVaultUserActionTriggerForUMA::
                       kPasswordManagerErrorMessage,
                   testing::_));
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
 
   // The message needs to be dismissed manually in tests. In production code
   // this happens automatically, but on the java side.

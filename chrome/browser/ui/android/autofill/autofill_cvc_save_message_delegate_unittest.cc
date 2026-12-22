@@ -99,7 +99,7 @@ TEST_F(AutofillCvcSaveMessageDelegateTest, MessageAccepted) {
   EXPECT_CALL(*save_card_delegate, OnUiAccepted);
 
   // Simulate user acceptance on the prompt.
-  message_wrapper->HandleActionClick(jni_zero::AttachCurrentThread());
+  message_wrapper->HandleActionClick();
 }
 
 // Tests that clicking the cancel button to decline the message calls the

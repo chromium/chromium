@@ -24,8 +24,8 @@ AndroidSensitiveContentClient::AndroidSensitiveContentClient(
       manager_(web_contents, this),
       histogram_prefix_(std::move(histogram_prefix)) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_sensitive_content_client_ = Java_SensitiveContentClient_Constructor(
-      env, web_contents->GetJavaWebContents());
+  java_sensitive_content_client_ =
+      SensitiveContentClientJni::New(env, web_contents->GetJavaWebContents());
   if (web_contents->GetNativeView()) {
     web_contents->GetNativeView()->AddObserver(this);
   }
@@ -33,10 +33,10 @@ AndroidSensitiveContentClient::AndroidSensitiveContentClient(
 
 AndroidSensitiveContentClient::~AndroidSensitiveContentClient() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SensitiveContentClient_destroy(env, java_sensitive_content_client_);
+  java_sensitive_content_client_->destroy(env);
 }
 
-const jni_zero::JavaRef<jobject>&
+jni_zero::JavaRef<JSensitiveContentClient>
 AndroidSensitiveContentClient::GetJavaObject() {
   return java_sensitive_content_client_;
 }
@@ -44,8 +44,8 @@ AndroidSensitiveContentClient::GetJavaObject() {
 void AndroidSensitiveContentClient::SetContentSensitivity(
     bool content_is_sensitive) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SensitiveContentClient_setContentSensitivity(
-      env, java_sensitive_content_client_, content_is_sensitive);
+  java_sensitive_content_client_->setContentSensitivity(env,
+                                                        content_is_sensitive);
 }
 
 std::string_view AndroidSensitiveContentClient::GetHistogramPrefix() {
@@ -54,18 +54,16 @@ std::string_view AndroidSensitiveContentClient::GetHistogramPrefix() {
 
 void AndroidSensitiveContentClient::OnDelegateSet() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SensitiveContentClient_onViewAndroidDelegateSet(
-      env, java_sensitive_content_client_);
+  java_sensitive_content_client_->onViewAndroidDelegateSet(env);
 }
 
-static ScopedJavaLocalRef<jobject>
+static ScopedJavaLocalRef<JSensitiveContentClient>
 JNI_SensitiveContentClient_GetJavaSensitiveContentClientFromWebContents(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> java_web_contents) {
   AndroidSensitiveContentClient* android_sensitive_content_client =
       AndroidSensitiveContentClient::FromWebContents(
           content::WebContents::FromJavaWebContents(java_web_contents));
-  return ScopedJavaLocalRef<jobject>(
+  return ScopedJavaLocalRef<JSensitiveContentClient>(
       android_sensitive_content_client->GetJavaObject());
 }
 

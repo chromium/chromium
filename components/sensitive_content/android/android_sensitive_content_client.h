@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_SENSITIVE_CONTENT_ANDROID_ANDROID_SENSITIVE_CONTENT_CLIENT_H_
 #define COMPONENTS_SENSITIVE_CONTENT_ANDROID_ANDROID_SENSITIVE_CONTENT_CLIENT_H_
 
+#include "components/sensitive_content/jni_headers/SensitiveContentClient_shared_jni.h"
 #include "components/sensitive_content/sensitive_content_client.h"
 #include "components/sensitive_content/sensitive_content_manager.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -30,7 +31,7 @@ class AndroidSensitiveContentClient
       const AndroidSensitiveContentClient&) = delete;
   ~AndroidSensitiveContentClient() override;
 
-  const jni_zero::JavaRef<jobject>& GetJavaObject();
+  jni_zero::JavaRef<JSensitiveContentClient> GetJavaObject();
   // SensitiveContentClient:
   void SetContentSensitivity(bool content_is_sensitive) override;
   std::string_view GetHistogramPrefix() override;
@@ -45,7 +46,8 @@ class AndroidSensitiveContentClient
   std::string histogram_prefix_;
   // Holds a reference to the Java counterpart of the client. Used to update the
   // content sensitivity on the Java view.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_sensitive_content_client_;
+  jni_zero::ScopedJavaGlobalRef<JSensitiveContentClient>
+      java_sensitive_content_client_;
 
   WEB_CONTENTS_USER_DATA_KEY_DECL();
 };

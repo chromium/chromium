@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "components/javascript_dialogs/android/jni_headers/JavascriptAppModalDialog_shared_jni.h"
 #include "components/javascript_dialogs/app_modal_dialog_view.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/native_ui_types.h"
@@ -42,11 +43,12 @@ class AppModalDialogViewAndroid : public AppModalDialogView {
                                bool suppress_js_dialogs);
   void DidCancelAppModalDialog(bool suppress_js_dialogs);
 
-  const jni_zero::ScopedJavaGlobalRef<jobject>& GetDialogObject() const;
+  const jni_zero::ScopedJavaGlobalRef<JJavascriptAppModalDialog>&
+  GetDialogObject() const;
 
  private:
   std::unique_ptr<AppModalDialogController> controller_;
-  jni_zero::ScopedJavaGlobalRef<jobject> dialog_jobject_;
+  jni_zero::ScopedJavaGlobalRef<JJavascriptAppModalDialog> dialog_jobject_;
   jni_zero::ScopedJavaGlobalWeakRef parent_jobject_weak_ref_;
 };
 

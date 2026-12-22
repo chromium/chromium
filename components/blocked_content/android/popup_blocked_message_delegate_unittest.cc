@@ -123,7 +123,7 @@ bool PopupBlockedMessageDelegateTest::EnqueueMessage(
 }
 
 void PopupBlockedMessageDelegateTest::TriggerActionClick() {
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
 }
 
 void PopupBlockedMessageDelegateTest::TriggerMessageDismissedCallback(

@@ -25,9 +25,8 @@ TEST_F(MessageWrapperTest, ClearsJavaPointerOnDestruction) {
       std::make_unique<MessageWrapper>(MessageIdentifier::TEST_MESSAGE);
 
   // Keep a reference to the Java object before destroying the C++ object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object;
-  java_object.Reset(jni_zero::AttachCurrentThread(),
-                    message_wrapper->GetJavaMessageWrapper());
+  jni_zero::ScopedJavaGlobalRef<JMessageWrapper> java_object(
+      message_wrapper->GetJavaMessageWrapper());
 
   // Verify it is not 0 initially.
   ASSERT_NE(0, helper_.GetNativePtr(java_object));

@@ -36,9 +36,11 @@ static_library("test_support_cpp") {
     "messages_test_helper.cc",
     "messages_test_helper.h",
   ]
-  public_deps = [ "//ui/android" ]
-  deps = [
+  public_deps = [
     ":jni_headers",
+    "//ui/android",
+  ]
+  deps = [
     "//base",
     "//components/messages/android",
   ]

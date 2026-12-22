@@ -58,10 +58,8 @@ static_library("javascript_dialogs") {
       "android/tab_modal_dialog_view_android.h",
     ]
 
-    deps += [
-      "//components/javascript_dialogs/android:jni_headers",
-      "//ui/android",
-    ]
+    public_deps = [ "//components/javascript_dialogs/android:jni_headers" ]
+    deps += [ "//ui/android" ]
   }
 
   if (is_ios) {

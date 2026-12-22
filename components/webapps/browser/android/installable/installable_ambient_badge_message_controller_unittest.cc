@@ -128,7 +128,7 @@ void InstallableAmbientBadgeMessageControllerTest::DismissMessage(
 }
 
 void InstallableAmbientBadgeMessageControllerTest::TriggerActionClick() {
-  message_wrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  message_wrapper()->HandleActionClick();
   // Simulate call from Java to dismiss message on primary button click.
   message_wrapper()->HandleDismissCallback(
       jni_zero::AttachCurrentThread(),

@@ -120,14 +120,13 @@ void AdsBlockedMessageDelegateTest::EnqueueMessage() {
 }
 
 void AdsBlockedMessageDelegateTest::TriggerMessageOkClicked() {
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   // Simulate call from Java to dismiss message on primary button click.
   GetDelegate()->DismissMessage(messages::DismissReason::PRIMARY_ACTION);
 }
 
 void AdsBlockedMessageDelegateTest::TriggerMessageManageClicked() {
-  GetMessageWrapper()->HandleSecondaryActionClick(
-      jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleSecondaryActionClick();
 }
 
 void AdsBlockedMessageDelegateTest::TriggerMessageDismissed(

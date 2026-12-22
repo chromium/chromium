@@ -49,8 +49,7 @@ TabModalDialogViewAndroid::~TabModalDialogViewAndroid() {
   // This can happen if you trigger a dialog but close the Tab before it's
   // shown, and then accept the dialog.
   if (!dialog_jobject_.is_null()) {
-    Java_JavascriptTabModalDialog_dismiss(AttachCurrentThread(),
-                                          dialog_jobject_);
+    dialog_jobject_->dismiss(AttachCurrentThread());
   }
 }
 
@@ -60,8 +59,7 @@ void TabModalDialogViewAndroid::CloseDialogWithoutCallback() {
 
 std::u16string TabModalDialogViewAndroid::GetUserInput() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jstring> prompt =
-      Java_JavascriptTabModalDialog_getUserInput(env, dialog_jobject_);
+  ScopedJavaLocalRef<jstring> prompt = dialog_jobject_->getUserInput(env);
   return base::android::ConvertJavaStringToUTF16(env, prompt);
 }
 
@@ -74,7 +72,7 @@ void TabModalDialogViewAndroid::Accept(JNIEnv* env, JavaRef<jstring> prompt) {
   delete this;
 }
 
-void TabModalDialogViewAndroid::Cancel(JNIEnv* env, bool button_clicked) {
+void TabModalDialogViewAndroid::Cancel(bool button_clicked) {
   if (button_clicked) {
     if (callback_on_button_clicked_) {
       std::move(callback_on_button_clicked_).Run(false, std::u16string());
@@ -103,26 +101,26 @@ TabModalDialogViewAndroid::TabModalDialogViewAndroid(
   jwindow_weak_ref_ = jni_zero::ScopedJavaGlobalWeakRef(
       env, parent_web_contents->GetTopLevelNativeWindow()->GetJavaObject());
 
-  ScopedJavaLocalRef<jobject> dialog_object;
+  ScopedJavaLocalRef<JJavascriptTabModalDialog> dialog_object;
   ScopedJavaLocalRef<jstring> title_ref = ConvertUTF16ToJavaString(env, title);
   ScopedJavaLocalRef<jstring> message_ref =
       ConvertUTF16ToJavaString(env, message_text);
 
   switch (dialog_type) {
     case content::JAVASCRIPT_DIALOG_TYPE_ALERT: {
-      dialog_object = Java_JavascriptTabModalDialog_createAlertDialog(
+      dialog_object = JavascriptTabModalDialogJni::createAlertDialog(
           env, title_ref, message_ref);
       break;
     }
     case content::JAVASCRIPT_DIALOG_TYPE_CONFIRM: {
-      dialog_object = Java_JavascriptTabModalDialog_createConfirmDialog(
+      dialog_object = JavascriptTabModalDialogJni::createConfirmDialog(
           env, title_ref, message_ref);
       break;
     }
     case content::JAVASCRIPT_DIALOG_TYPE_PROMPT: {
       ScopedJavaLocalRef<jstring> default_prompt_text_ref =
           ConvertUTF16ToJavaString(env, default_prompt_text);
-      dialog_object = Java_JavascriptTabModalDialog_createPromptDialog(
+      dialog_object = JavascriptTabModalDialogJni::createPromptDialog(
           env, title_ref, message_ref, default_prompt_text_ref);
       break;
     }
@@ -136,10 +134,10 @@ TabModalDialogViewAndroid::TabModalDialogViewAndroid(
 
 void TabModalDialogViewAndroid::Show() {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jwindow = jwindow_weak_ref_.get(env);
-  if (jwindow && !Java_JavascriptTabModalDialog_showDialog(
-                     env, dialog_jobject_, jwindow, jni_zero::MakeRaw(this))) {
-    Cancel(env, /*button_clicked=*/false);
+  ScopedJavaLocalRef<JWindowAndroid> jwindow = jwindow_weak_ref_.get(env);
+  if (jwindow &&
+      !dialog_jobject_->showDialog(env, jwindow, jni_zero::MakeRaw(this))) {
+    Cancel(/*button_clicked=*/false);
   }
 }
 

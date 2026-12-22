@@ -33,8 +33,7 @@ void FindInPageBridge::StartFinding(JNIEnv* env,
           true /* find_match */);
 }
 
-void FindInPageBridge::StopFinding(JNIEnv* env,
-                                   SelectionAction selection_action) {
+void FindInPageBridge::StopFinding(SelectionAction selection_action) {
   find_in_page::FindTabHelper::FromWebContents(web_contents_)
       ->StopFinding(selection_action);
 }
@@ -45,27 +44,23 @@ ScopedJavaLocalRef<jstring> FindInPageBridge::GetPreviousFindText(JNIEnv* env) {
                ->previous_find_text());
 }
 
-void FindInPageBridge::RequestFindMatchRects(JNIEnv* env,
-                                             int32_t current_version) {
+void FindInPageBridge::RequestFindMatchRects(int32_t current_version) {
   find_in_page::FindTabHelper::FromWebContents(web_contents_)
       ->RequestFindMatchRects(current_version);
 }
 
-void FindInPageBridge::ActivateNearestFindResult(JNIEnv* env,
-                                                 float x,
-                                                 float y) {
+void FindInPageBridge::ActivateNearestFindResult(float x, float y) {
   find_in_page::FindTabHelper::FromWebContents(web_contents_)
       ->ActivateNearestFindResult(x, y);
 }
 
-void FindInPageBridge::ActivateFindInPageResultForAccessibility(JNIEnv* env) {
+void FindInPageBridge::ActivateFindInPageResultForAccessibility() {
   find_in_page::FindTabHelper::FromWebContents(web_contents_)
       ->ActivateFindInPageResultForAccessibility();
 }
 
 // static
 static jni_zero::JniUniquePtr<FindInPageBridge> JNI_FindInPageBridge_Init(
-    JNIEnv* env,
     JavaRef<JWebContents> j_web_contents) {
   return jni_zero::MakeUnique<FindInPageBridge>(
       content::WebContents::FromJavaWebContents(j_web_contents));

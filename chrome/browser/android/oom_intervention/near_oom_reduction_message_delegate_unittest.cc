@@ -70,7 +70,7 @@ void NearOomReductionMessageDelegateTest::DismissMessage() {
 }
 
 void NearOomReductionMessageDelegateTest::TriggerPrimaryButtonClick() {
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
 }
 
 // Tests that message properties (title, description, icon, button text)

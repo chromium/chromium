@@ -45,7 +45,7 @@ bool MessageDispatcherBridge::EnqueueMessage(MessageWrapper* message,
                                              MessagePriority priority) {
   CHECK(!message->is_in_queue());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_MessageDispatcherBridge_enqueueMessage(
+  if (MessageDispatcherBridgeJni::enqueueMessage(
           env, message->GetJavaMessageWrapper(),
           web_contents->GetJavaWebContents(), static_cast<int>(scope_type),
           priority == MessagePriority::kUrgent) == JNI_TRUE) {
@@ -62,7 +62,7 @@ bool MessageDispatcherBridge::EnqueueWindowScopedMessage(
     MessagePriority priority) {
   CHECK(!message->is_in_queue());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_MessageDispatcherBridge_enqueueWindowScopedMessage(
+  if (MessageDispatcherBridgeJni::enqueueWindowScopedMessage(
           env, message->GetJavaMessageWrapper(),
           window_android->GetJavaObject(),
           priority == MessagePriority::kUrgent) == JNI_TRUE) {
@@ -75,13 +75,13 @@ bool MessageDispatcherBridge::EnqueueWindowScopedMessage(
 void MessageDispatcherBridge::DismissMessage(MessageWrapper* message,
                                              DismissReason dismiss_reason) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobject> jmessage(
+  jni_zero::ScopedJavaLocalRef<JMessageWrapper> jmessage(
       message->GetJavaMessageWrapper());
-  jni_zero::ScopedJavaLocalRef<jobject> java_window_android(
+  jni_zero::ScopedJavaLocalRef<JWindowAndroid> java_window_android(
       message->java_window_android());
   message->HandleDismissCallback(env, static_cast<int>(dismiss_reason));
-  Java_MessageDispatcherBridge_dismissMessage(
-      env, jmessage, java_window_android, static_cast<int>(dismiss_reason));
+  MessageDispatcherBridgeJni::dismissMessage(env, jmessage, java_window_android,
+                                             static_cast<int>(dismiss_reason));
 }
 
 int MessageDispatcherBridge::MapToJavaDrawableId(int resource_id) {

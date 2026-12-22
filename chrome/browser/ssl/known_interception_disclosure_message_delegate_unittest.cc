@@ -65,9 +65,7 @@ class KnownInterceptionDisclosureMessageDelegateTest
         jni_zero::AttachCurrentThread(), static_cast<int>(dismiss_reason));
   }
 
-  void TriggerPrimaryAction() {
-    delegate()->message_->HandleActionClick(jni_zero::AttachCurrentThread());
-  }
+  void TriggerPrimaryAction() { delegate()->message_->HandleActionClick(); }
 
  private:
   messages::MockMessageDispatcherBridge message_dispatcher_bridge_;

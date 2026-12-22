@@ -5,9 +5,10 @@
 #ifndef COMPONENTS_MESSAGES_ANDROID_TEST_MESSAGES_TEST_HELPER_H_
 #define COMPONENTS_MESSAGES_ANDROID_TEST_MESSAGES_TEST_HELPER_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/functional/callback_forward.h"
+#include "components/messages/android/test/jni_headers/MessagesTestHelper_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #include "ui/android/window_android.h"
 
@@ -25,7 +26,7 @@ class MessagesTestHelper {
 
   int GetMessageCount(ui::WindowAndroid* window_android);
   int GetMessageIdentifier(ui::WindowAndroid* window_android, int index);
-  int64_t GetNativePtr(jni_zero::JavaRef<jobject> message_wrapper);
+  int64_t GetNativePtr(jni_zero::JavaRef<JMessageWrapper> message_wrapper);
 
   // Attach a test-only simplified message dispatcher to the window android.
   // This is required to listen to events like message enqueued.
@@ -38,10 +39,10 @@ class MessagesTestHelper {
   void WaitForMessageEnqueued(base::OnceClosure on_changed_callback);
 
   // JNI method
-  void OnMessageEnqueued(JNIEnv* env);
+  void OnMessageEnqueued();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> jobj_;
+  jni_zero::ScopedJavaGlobalRef<JMessagesTestHelper> jobj_;
 
   base::OnceClosure on_message_enqueued_callback_;
 };

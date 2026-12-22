@@ -133,7 +133,7 @@ IN_PROC_BROWSER_TEST_F(SurveyClientAndroidBrowserTest, LaunchSurvey) {
 
   hatsService->GetFirstTaskForTesting()
       .GetMessageForTesting()
-      ->HandleActionClick(jni_zero::AttachCurrentThread());
+      ->HandleActionClick();
 
   EXPECT_TRUE(observer.IsAccepted());
 }

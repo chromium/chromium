@@ -109,12 +109,11 @@ void SafetyTipMessageDelegateAndroidTest::DismissMessage() {
 }
 
 void SafetyTipMessageDelegateAndroidTest::TriggerPrimaryButtonClick() {
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
 }
 
 void SafetyTipMessageDelegateAndroidTest::TriggerSecondaryButtonClick() {
-  GetMessageWrapper()->HandleSecondaryActionClick(
-      jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleSecondaryActionClick();
 }
 
 TEST_F(SafetyTipMessageDelegateAndroidTest, DismissOnNoAction) {

@@ -465,7 +465,7 @@ void SaveUpdatePasswordMessageDelegateTest::TriggerActionClick() {
 
 void SaveUpdatePasswordMessageDelegateTest::TriggerActionClick(
     messages::DismissReason dismiss_reason) {
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   // Simulate call from Java to dismiss message on primary button click.
   DismissMessage(dismiss_reason);
 }
@@ -474,11 +474,9 @@ void SaveUpdatePasswordMessageDelegateTest::TriggerPasswordEditDialog(
     bool update_password) {
   ExpectDismissMessageCall();
   if (update_password) {
-    GetMessageWrapper()->HandleSecondaryActionClick(
-        jni_zero::AttachCurrentThread());
+    GetMessageWrapper()->HandleSecondaryActionClick();
   } else {
     GetMessageWrapper()->HandleSecondaryMenuItemSelected(
-        jni_zero::AttachCurrentThread(),
         static_cast<int>(SaveUpdatePasswordMessageDelegate::
                              SavePasswordDialogMenuItem::kEditPassword));
   }
@@ -488,7 +486,6 @@ void SaveUpdatePasswordMessageDelegateTest::TriggerPasswordEditDialog(
 void SaveUpdatePasswordMessageDelegateTest::TriggerNeverSaveMenuItem() {
   ExpectDismissMessageCall();
   GetMessageWrapper()->HandleSecondaryMenuItemSelected(
-      jni_zero::AttachCurrentThread(),
       static_cast<int>(SaveUpdatePasswordMessageDelegate::
                            SavePasswordDialogMenuItem::kNeverSave));
   EXPECT_EQ(nullptr, GetMessageWrapper());
@@ -1672,7 +1669,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                  /*update_password=*/true);
   EXPECT_NE(nullptr, GetMessageWrapper());
   ExpectDismissMessageCall();
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_EQ(nullptr, GetMessageWrapper());
   TriggerDialogAcceptedCallback(/*username=*/kUsername,
                                 /*password=*/kPassword);
@@ -2647,7 +2644,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
 
   // User clicks "Save", which launches Device Lock UI. Keep Java message
   // dismissal in-flight (i.e. message_ is still non-null).
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
   EXPECT_FALSE(is_password_saved());
@@ -2679,7 +2676,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
   ASSERT_NE(nullptr, GetMessageWrapper());
 
   // User clicks "Save", which launches Device Lock UI with in-flight dismissal.
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
 
@@ -2732,7 +2729,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
 
   // User clicks "Save", which launches Device Lock UI. Keep Java message
   // dismissal in-flight (i.e. message_ is still non-null).
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
 
@@ -2776,7 +2773,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
 
   // User clicks "Save", but simulate the Java message dismissal as in-flight
   // (i.e. HandleActionClick runs, but DismissMessage has NOT completed yet).
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_NE(nullptr, GetMessageWrapper());
 
   // While dismissal is in flight, trusted vault resolves.
@@ -2837,7 +2834,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                   _));
 
   // User clicks "Save", keeping dismissal in flight.
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_NE(nullptr, GetMessageWrapper());
 
   // Tab is closed/navigated -> DismissAllActiveUI is called.
@@ -2891,7 +2888,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                   _));
 
   // User clicks Save, message dismissal is in flight.
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_NE(nullptr, GetMessageWrapper());
 
   base::HistogramTester histogram_tester;
@@ -3226,7 +3223,7 @@ TEST_F(SaveUpdatePasswordMessageDelegateTest,
                  /*update_password=*/false);
   ASSERT_NE(nullptr, GetMessageWrapper());
 
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
   EXPECT_NE(nullptr, GetMessageWrapper());
   EXPECT_EQ(1, test_device_lock_bridge()->device_lock_ui_shown_count());
 

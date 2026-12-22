@@ -9,6 +9,7 @@
 
 #include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
+#include "components/javascript_dialogs/android/jni_headers/JavascriptTabModalDialog_shared_jni.h"
 #include "components/javascript_dialogs/tab_modal_dialog_view.h"
 #include "content/public/browser/javascript_dialog_manager.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -42,7 +43,7 @@ class TabModalDialogViewAndroid : public TabModalDialogView {
   std::u16string GetUserInput() override;
 
   void Accept(JNIEnv* env, jni_zero::JavaRef<jstring> prompt);
-  void Cancel(JNIEnv* env, bool button_clicked);
+  void Cancel(bool button_clicked);
 
  private:
   TabModalDialogViewAndroid(
@@ -59,7 +60,7 @@ class TabModalDialogViewAndroid : public TabModalDialogView {
   void Show();
 
   std::unique_ptr<TabModalDialogViewAndroid> dialog_;
-  jni_zero::ScopedJavaGlobalRef<jobject> dialog_jobject_;
+  jni_zero::ScopedJavaGlobalRef<JJavascriptTabModalDialog> dialog_jobject_;
   jni_zero::ScopedJavaGlobalWeakRef jwindow_weak_ref_;
 
   content::JavaScriptDialogManager::DialogClosedCallback

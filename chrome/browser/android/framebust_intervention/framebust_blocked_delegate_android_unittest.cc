@@ -116,12 +116,11 @@ bool FramebustBlockedMessageDelegateTest::EnqueueMessage(GURL url) {
 }
 
 void FramebustBlockedMessageDelegateTest::TriggerActionClick() {
-  GetMessageWrapper()->HandleActionClick(jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleActionClick();
 }
 
 void FramebustBlockedMessageDelegateTest::TriggerSecondaryActionClick() {
-  GetMessageWrapper()->HandleSecondaryActionClick(
-      jni_zero::AttachCurrentThread());
+  GetMessageWrapper()->HandleSecondaryActionClick();
 }
 
 void FramebustBlockedMessageDelegateTest::TriggerMessageDismissedCallback(
