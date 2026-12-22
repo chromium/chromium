@@ -21,8 +21,11 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_HTML_HTML_FRAME_OWNER_ELEMENT_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_HTML_HTML_FRAME_OWNER_ELEMENT_H_
 
+#include <optional>
+
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
 #include "services/network/public/mojom/trust_tokens.mojom-blink-forward.h"
+#include "third_party/blink/public/common/frame/frame_name_digest.h"
 #include "third_party/blink/public/common/frame/frame_owner_element_type.h"
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom-blink.h"
 #include "third_party/blink/public/mojom/scroll/scrollbar_mode.mojom-blink.h"
@@ -101,6 +104,14 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
   // Element overrides:
   void DidRecalcStyle(const StyleRecalcChange) override;
 
+  AtomicString BrowsingContextContainerName() const {
+    return FastGetAttribute(html_names::kNameAttr);
+  }
+  // Returns a digest of the browsing context name, or std::nullopt if the
+  // name is empty.
+  const std::optional<FrameNameDigest>& BrowsingContextContainerNameDigest()
+      const;
+
   // FrameOwner overrides:
   Frame* ContentFrame() const final { return content_frame_.Get(); }
   void SetContentFrame(Frame&) final;
@@ -112,9 +123,8 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
   void ClearLastNaturalSizingInfo() override;
   void ClearAllNaturalSizingInfo() override;
   void SetNeedsOcclusionTracking(bool) override {}
-  AtomicString BrowsingContextContainerName() const override {
-    return FastGetAttribute(html_names::kNameAttr);
-  }
+  bool BrowsingContextContainerNameEquals(
+      const AtomicString& name) const override;
   mojom::blink::ScrollbarMode ScrollbarMode() const override {
     return mojom::blink::ScrollbarMode::kAuto;
   }
@@ -289,6 +299,11 @@ class CORE_EXPORT HTMLFrameOwnerElement : public HTMLElement,
   std::optional<NaturalSizingInfo> last_natural_sizing_info_;
   bool should_lazy_load_children_;
   bool is_swapping_frames_{false};
+  // Cache for BrowsingContextContainerNameDigest(), which is sent whenever any
+  // owner property changes, and the name it was computed for. Names can be
+  // long, so they are only digested when they change.
+  mutable AtomicString digested_container_name_;
+  mutable std::optional<FrameNameDigest> container_name_digest_;
   bool has_deferred_display_none_notification_{false};
   mojom::blink::FrameResponsiveSizing responsive_sizing_{
       mojom::blink::FrameResponsiveSizing::kNone};

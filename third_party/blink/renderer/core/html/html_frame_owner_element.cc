@@ -20,6 +20,7 @@
 
 #include "third_party/blink/renderer/core/html/html_frame_owner_element.h"
 
+#include <optional>
 #include <utility>
 
 #include "base/check.h"
@@ -50,6 +51,7 @@
 #include "third_party/blink/renderer/core/exported/web_plugin_container_impl.h"
 #include "third_party/blink/renderer/core/fetch/fetch_later_util.h"
 #include "third_party/blink/renderer/core/frame/csp/content_security_policy.h"
+#include "third_party/blink/renderer/core/frame/frame_name_digest.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
@@ -540,6 +542,22 @@ HTMLFrameOwnerElement::ConstructTrustTokenParams() const {
   return nullptr;
 }
 
+bool HTMLFrameOwnerElement::BrowsingContextContainerNameEquals(
+    const AtomicString& name) const {
+  CHECK(!name.empty());
+  return name == BrowsingContextContainerName();
+}
+
+const std::optional<FrameNameDigest>&
+HTMLFrameOwnerElement::BrowsingContextContainerNameDigest() const {
+  AtomicString name = BrowsingContextContainerName();
+  if (name != digested_container_name_) {
+    digested_container_name_ = name;
+    container_name_digest_ = ComputeFrameNameDigest(name);
+  }
+  return container_name_digest_;
+}
+
 void HTMLFrameOwnerElement::FrameOwnerPropertiesChanged() {
   // Don't notify about updates if ContentFrame() is null, for example when
   // the subframe hasn't been created yet; or if we are in the middle of
@@ -550,9 +568,7 @@ void HTMLFrameOwnerElement::FrameOwnerPropertiesChanged() {
 
   mojom::blink::FrameOwnerPropertiesPtr properties =
       mojom::blink::FrameOwnerProperties::New();
-  properties->name = BrowsingContextContainerName().IsNull()
-                         ? g_empty_string
-                         : BrowsingContextContainerName(),
+  properties->name_digest = BrowsingContextContainerNameDigest();
   properties->scrollbar_mode = ScrollbarMode();
   properties->margin_width = MarginWidth();
   properties->margin_height = MarginHeight();

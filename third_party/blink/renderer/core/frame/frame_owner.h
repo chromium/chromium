@@ -56,10 +56,11 @@ class CORE_EXPORT FrameOwner : public GarbageCollectedMixin {
   // child frame is occluded or has visual effects applied.
   virtual void SetNeedsOcclusionTracking(bool) = 0;
 
-  // Returns the 'name' content attribute value of the browsing context
-  // container.
+  // Returns whether `name` equals the 'name' content attribute value of the
+  // browsing context container. Only called with a non-empty `name`.
   // https://html.spec.whatwg.org/C/#browsing-context-container
-  virtual AtomicString BrowsingContextContainerName() const = 0;
+  virtual bool BrowsingContextContainerNameEquals(
+      const AtomicString& name) const = 0;
   virtual mojom::blink::ScrollbarMode ScrollbarMode() const = 0;
   virtual int MarginWidth() const = 0;
   virtual int MarginHeight() const = 0;

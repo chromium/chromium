@@ -4,10 +4,12 @@
 
 #include "third_party/blink/renderer/core/frame/remote_frame_owner.h"
 
+#include "base/check.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/intrinsic_sizing_info.mojom-blink.h"
 #include "third_party/blink/public/mojom/timing/resource_timing.mojom-blink.h"
 #include "third_party/blink/public/web/web_local_frame_client.h"
+#include "third_party/blink/renderer/core/frame/frame_name_digest.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/local_frame_client.h"
@@ -23,8 +25,8 @@ RemoteFrameOwner::RemoteFrameOwner(
     const FramePolicy& frame_policy,
     const WebFrameOwnerProperties& frame_owner_properties)
     : frame_policy_(frame_policy),
-      browsing_context_container_name_(
-          static_cast<String>(frame_owner_properties.name)),
+      browsing_context_container_name_digest_(
+          frame_owner_properties.name_digest),
       scrollbar_(frame_owner_properties.scrollbar_mode),
       margin_width_(frame_owner_properties.margin_width),
       margin_height_(frame_owner_properties.margin_height),
@@ -41,6 +43,13 @@ RemoteFrameOwner::RemoteFrameOwner(
 void RemoteFrameOwner::Trace(Visitor* visitor) const {
   visitor->Trace(frame_);
   FrameOwner::Trace(visitor);
+}
+
+bool RemoteFrameOwner::BrowsingContextContainerNameEquals(
+    const AtomicString& name) const {
+  CHECK(!name.empty());
+  return browsing_context_container_name_digest_ ==
+         ComputeFrameNameDigest(name);
 }
 
 void RemoteFrameOwner::SetScrollbarMode(mojom::blink::ScrollbarMode mode) {

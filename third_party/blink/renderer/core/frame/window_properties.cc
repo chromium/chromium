@@ -50,7 +50,7 @@ v8::Local<v8::Value> WindowProperties::AnonymousNamedGetter(
     // context container's name content attribute value.
     if (frame->GetSecurityContext()->GetSecurityOrigin()->CanAccess(
             child->GetSecurityContext()->GetSecurityOrigin()) ||
-        name == child->Owner()->BrowsingContextContainerName()) {
+        child->Owner()->BrowsingContextContainerNameEquals(name)) {
       return ToV8Traits<DOMWindow>::ToV8(ScriptState::ForCurrentRealm(isolate),
                                          child->DomWindow());
     }

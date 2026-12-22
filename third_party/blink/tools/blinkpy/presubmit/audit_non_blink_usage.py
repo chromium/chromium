@@ -187,6 +187,7 @@ _CONFIG = [
             'base::TimeTicks',
             'base::to_address',
             'base::Token',
+            'base::ToArray',
             'base::ToVector',
             'base::ToString',
             'base::TrackEvent',

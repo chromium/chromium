@@ -123,8 +123,9 @@ class DummyFrameOwner final : public GarbageCollected<DummyFrameOwner>,
   void ClearLastNaturalSizingInfo() override {}
   void ClearAllNaturalSizingInfo() override {}
   void SetNeedsOcclusionTracking(bool) override {}
-  AtomicString BrowsingContextContainerName() const override {
-    return AtomicString();
+  bool BrowsingContextContainerNameEquals(
+      const AtomicString& name) const override {
+    return false;
   }
   mojom::blink::ScrollbarMode ScrollbarMode() const override {
     return mojom::blink::ScrollbarMode::kAuto;

@@ -1176,6 +1176,7 @@ mojom("mojom_core") {
     "frame/deferred_fetch_policy.mojom",
     "frame/find_in_page.mojom",
     "frame/frame.mojom",
+    "frame/frame_name_digest.mojom",
     "frame/frame_owner_properties.mojom",
     "frame/frame_policy.mojom",
     "frame/frame_replication_state.mojom",
@@ -1293,6 +1294,15 @@ mojom("mojom_core") {
       ]
       traits_headers = [ "//third_party/blink/public/common/page/color_provider_color_maps_mojom_traits.h" ]
       traits_public_deps = [ "//ui/color" ]
+    },
+    {
+      types = [
+        {
+          mojom = "blink.mojom.FrameNameDigest"
+          cpp = "::blink::FrameNameDigest"
+        },
+      ]
+      traits_headers = [ "//third_party/blink/public/common/frame/frame_name_digest_mojom_traits.h" ]
     },
     {
       types = [
@@ -1423,7 +1433,8 @@ mojom("mojom_core") {
         {
           mojom = "blink.mojom.TransferableMessage"
           cpp = "::blink::BlinkTransferableMessage"
-          forward_declaration = "namespace blink { struct BlinkTransferableMessage; }"
+          forward_declaration =
+              "namespace blink { struct BlinkTransferableMessage; }"
           move_only = true
         },
         {

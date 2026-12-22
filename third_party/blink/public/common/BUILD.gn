@@ -154,6 +154,8 @@ source_set("headers") {
     "frame/delegated_capability_request_token.h",
     "frame/fenced_frame_sandbox_flags.h",
     "frame/frame_ad_evidence.h",
+    "frame/frame_name_digest.h",
+    "frame/frame_name_digest_mojom_traits.h",
     "frame/frame_owner_element_type.h",
     "frame/frame_owner_element_type_mojom_traits.h",
     "frame/frame_policy.h",

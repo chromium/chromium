@@ -5,6 +5,9 @@
 #ifndef THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_REMOTE_FRAME_OWNER_H_
 #define THIRD_PARTY_BLINK_RENDERER_CORE_FRAME_REMOTE_FRAME_OWNER_H_
 
+#include <optional>
+
+#include "third_party/blink/public/common/frame/frame_name_digest.h"
 #include "third_party/blink/public/common/frame/frame_policy.h"
 #include "third_party/blink/public/mojom/css/preferred_color_scheme.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/frame/color_scheme.mojom-blink-forward.h"
@@ -43,9 +46,8 @@ class CORE_EXPORT RemoteFrameOwner final
   void ClearAllNaturalSizingInfo() override;
   void SetNeedsOcclusionTracking(bool) override;
 
-  AtomicString BrowsingContextContainerName() const override {
-    return browsing_context_container_name_;
-  }
+  bool BrowsingContextContainerNameEquals(
+      const AtomicString& name) const override;
   mojom::blink::ScrollbarMode ScrollbarMode() const override {
     return scrollbar_;
   }
@@ -69,8 +71,9 @@ class CORE_EXPORT RemoteFrameOwner final
   void SetFramePolicy(const FramePolicy& frame_policy) {
     frame_policy_ = frame_policy;
   }
-  void SetBrowsingContextContainerName(const WebString& name) {
-    browsing_context_container_name_ = name;
+  void SetBrowsingContextContainerNameDigest(
+      std::optional<FrameNameDigest> name_digest) {
+    browsing_context_container_name_digest_ = std::move(name_digest);
   }
   void SetScrollbarMode(mojom::blink::ScrollbarMode);
   void SetMarginWidth(int margin_width) { margin_width_ = margin_width; }
@@ -107,7 +110,9 @@ class CORE_EXPORT RemoteFrameOwner final
 
   Member<Frame> frame_;
   FramePolicy frame_policy_;
-  AtomicString browsing_context_container_name_;
+  // A collision resistant digest of the container's name, used in place of the
+  // name itself to compare against a browsing context name.
+  std::optional<FrameNameDigest> browsing_context_container_name_digest_;
   mojom::blink::ScrollbarMode scrollbar_;
   int margin_width_;
   int margin_height_;

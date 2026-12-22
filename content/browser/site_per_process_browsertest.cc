@@ -14,6 +14,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 #include <tuple>
 #include <utility>
 #include <vector>
@@ -3122,6 +3123,74 @@ IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest, DynamicWindowName) {
              JsReplace("frames['updated-name'].location.href = $1", foo_url)));
   frame_observer.Wait();
   EXPECT_EQ(foo_url, root->child_at(0)->current_url());
+}
+
+// Verify cross-origin named access to a frame through a remote WindowProxy.
+// The top frame reaches grandchild C by name through B's WindowProxy, which is
+// a RemoteDOMWindow in the top frame's process. C is only returned if the name
+// also matches its container's name attribute, which is checked against C's
+// RemoteFrameOwner in the top frame's process, so this covers the replication
+// of the container's name to proxies.
+IN_PROC_BROWSER_TEST_P(SitePerProcessBrowserTest,
+                       CrossOriginNamedAccessThroughRemoteParent) {
+  GURL main_url(embedded_test_server()->GetURL(
+      "a.com", "/cross_site_iframe_factory.html?a(b)"));
+  EXPECT_TRUE(NavigateToURL(shell(), main_url));
+  FrameTreeNode* root = web_contents()->GetPrimaryFrameTree().root();
+  FrameTreeNode* b_node = root->child_at(0);
+
+  // Have B create C with its name attribute set before insertion, so that C's
+  // browsing context name and its container's name attribute are both "foo".
+  GURL c_url(embedded_test_server()->GetURL("c.com", "/title1.html"));
+  EXPECT_TRUE(ExecJs(b_node, JsReplace(R"(
+      new Promise(resolve => {
+        const frame = document.createElement('iframe');
+        frame.name = 'foo';
+        frame.onload = resolve;
+        frame.src = $1;
+        document.body.appendChild(frame);
+      });)",
+                                       c_url)));
+  ASSERT_EQ(1U, b_node->child_count());
+  FrameTreeNode* c_node = b_node->child_at(0);
+  EXPECT_EQ("foo", c_node->frame_name());
+  EXPECT_NE(root->current_frame_host()->GetSiteInstance(),
+            c_node->current_frame_host()->GetSiteInstance());
+
+  // Returns true if the top frame reaches C as `name` through B's WindowProxy,
+  // or the name of the exception thrown otherwise. Name and owner property
+  // updates are sent to the top frame's process before ExecJs() returns, and
+  // in order with this script, so there is no need to wait for them.
+  auto access_by_name = [&](std::string_view name) {
+    return EvalJs(root, JsReplace(R"(
+        (() => {
+          try {
+            return frames[0][$1] === frames[0][0];
+          } catch (e) {
+            return e.name;
+          }
+        })();)",
+                                  name));
+  };
+  EXPECT_EQ(true, access_by_name("foo"));
+
+  // Rename both C's browsing context and its container.
+  EXPECT_TRUE(ExecJs(c_node, "window.name = 'bar';"));
+  EXPECT_TRUE(ExecJs(b_node, "document.querySelector('iframe').name = 'bar';"));
+  EXPECT_EQ(true, access_by_name("bar"));
+
+  // Rename only the container. The top frame's process still knows C as "bar"
+  // (see above), so C is now hidden only because its container's name differs.
+  EXPECT_TRUE(ExecJs(b_node, "document.querySelector('iframe').name = 'baz';"));
+  EXPECT_EQ("SecurityError", access_by_name("bar"));
+
+  // Names are matched by their UTF-8 encoding, including outside ASCII.
+  const std::string non_ascii_name = "\u00e9\U0001F600";  // é😀
+  EXPECT_TRUE(ExecJs(c_node, JsReplace("window.name = $1;", non_ascii_name)));
+  EXPECT_TRUE(
+      ExecJs(b_node, JsReplace("document.querySelector('iframe').name = $1;",
+                               non_ascii_name)));
+  EXPECT_EQ(true, access_by_name(non_ascii_name));
 }
 
 // Verify that when a frame is navigated to a new origin, the origin update

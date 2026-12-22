@@ -600,7 +600,7 @@ void Frame::ApplyFrameOwnerProperties(
   // for frames with a remote owner.
   auto* owner = To<RemoteFrameOwner>(Owner());
 
-  owner->SetBrowsingContextContainerName(properties->name);
+  owner->SetBrowsingContextContainerNameDigest(properties->name_digest);
   owner->SetScrollbarMode(properties->scrollbar_mode);
   owner->SetMarginWidth(properties->margin_width);
   owner->SetMarginHeight(properties->margin_height);

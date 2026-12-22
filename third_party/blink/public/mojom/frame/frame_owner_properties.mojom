@@ -6,6 +6,7 @@ module blink.mojom;
 
 import "third_party/blink/public/mojom/scroll/scrollbar_mode.mojom";
 import "third_party/blink/public/mojom/frame/color_scheme.mojom";
+import "third_party/blink/public/mojom/frame/frame_name_digest.mojom";
 import "third_party/blink/public/mojom/css/preferred_color_scheme.mojom";
 
 // The values of the CSS `frame-sizing` property, in physical coordinates.
@@ -22,8 +23,8 @@ enum FrameResponsiveSizing {
 };
 
 struct FrameOwnerProperties {
-  // Browsing context container's name
-  string name;
+  // A digest of the name or null if the name is missing or empty.
+  FrameNameDigest? name_digest;
   // Scroll bar mode
   ScrollbarMode scrollbar_mode;
   // Frame margin width

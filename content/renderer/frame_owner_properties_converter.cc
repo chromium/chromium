@@ -11,7 +11,7 @@ TypeConverter<blink::WebFrameOwnerProperties,
               blink::mojom::FrameOwnerProperties>::
     Convert(const blink::mojom::FrameOwnerProperties& mojo_properties) {
   blink::WebFrameOwnerProperties result;
-  result.name = blink::WebString::FromUtf8(mojo_properties.name);
+  result.name_digest = mojo_properties.name_digest;
   result.scrollbar_mode = mojo_properties.scrollbar_mode;
   result.margin_width = mojo_properties.margin_width;
   result.margin_height = mojo_properties.margin_height;
@@ -31,7 +31,7 @@ TypeConverter<blink::mojom::FrameOwnerPropertiesPtr,
   blink::mojom::FrameOwnerPropertiesPtr mojo_properties =
       blink::mojom::FrameOwnerProperties::New();
 
-  mojo_properties->name = web_frame_owner_properties.name.Utf8();
+  mojo_properties->name_digest = web_frame_owner_properties.name_digest;
   mojo_properties->scrollbar_mode = web_frame_owner_properties.scrollbar_mode;
   mojo_properties->margin_width = web_frame_owner_properties.margin_width;
   mojo_properties->margin_height = web_frame_owner_properties.margin_height;
