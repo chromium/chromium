@@ -10,6 +10,7 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
@@ -25,6 +26,7 @@ import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.view.View;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 
 import org.junit.Before;
@@ -59,6 +61,7 @@ public class ActionButtonBinderUnitTest {
     @Mock private Callback<View> mOnPressCallback;
     @Mock private Callback<View> mOnLongPressCallback;
     @Mock private IphIntent mIphIntent;
+    @Mock private IphIntent mNextIphIntent;
     @Mock private UserEducationHelper mUserEducationHelper;
 
     private Activity mActivity;
@@ -328,6 +331,43 @@ public class ActionButtonBinderUnitTest {
         RobolectricUtil.runAllBackgroundAndUi();
 
         verify(mIphIntent).tryShow(mView, mUserEducationHelper);
+    }
+
+    @Test
+    public void testIphIntent_OnlyRequestedWhileShown() {
+        FrameLayout parent = new FrameLayout(mActivity);
+        ImageView view = new ImageView(mActivity);
+        parent.addView(view);
+        mActivity.setContentView(parent);
+        RobolectricUtil.runAllBackgroundAndUi();
+        assertTrue(view.isLaidOut());
+        PropertyModel model = new PropertyModel.Builder(ActionProperties.ALL_KEYS).build();
+        PropertyModelChangeProcessor.create(model, view, ActionButtonBinder::bind);
+        model.set(ActionProperties.USER_EDUCATION_HELPER, mUserEducationHelper);
+
+        // A GONE ancestor hides the button, so its IPH is not requested.
+        parent.setVisibility(View.GONE);
+        model.set(ActionProperties.IPH_INTENT, mIphIntent);
+        RobolectricUtil.runAllBackgroundAndUi();
+        verify(mIphIntent, never()).tryShow(any(), any());
+
+        // Once shown, the next intent is requested. The skipped one is not retried.
+        parent.setVisibility(View.VISIBLE);
+        model.set(ActionProperties.IPH_INTENT, mNextIphIntent);
+        verify(mNextIphIntent).tryShow(view, mUserEducationHelper);
+        verify(mIphIntent, never()).tryShow(any(), any());
+    }
+
+    @Test
+    public void testIphIntent_HiddenBeforePostedRunnableRuns() {
+        mModel.set(ActionProperties.USER_EDUCATION_HELPER, mUserEducationHelper);
+        assertFalse(mView.isLaidOut());
+
+        mModel.set(ActionProperties.IPH_INTENT, mIphIntent);
+        mView.setVisibility(View.GONE);
+        RobolectricUtil.runAllBackgroundAndUi();
+
+        verify(mIphIntent, never()).tryShow(any(), any());
     }
 
     @Test(expected = AssertionError.class)

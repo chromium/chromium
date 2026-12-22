@@ -87,10 +87,17 @@ public class ActionButtonBinder {
             UserEducationHelper userEducationHelper =
                     model.get(ActionProperties.USER_EDUCATION_HELPER);
             assert userEducationHelper != null : "UserEducationHelper is unset";
+            // A hidden button would use up the IPH where the user can't see it.
+            Runnable tryShow =
+                    () -> {
+                        if (targetView.isShown()) {
+                            iphIntent.tryShow(targetView, userEducationHelper);
+                        }
+                    };
             if (targetView.isLaidOut()) {
-                iphIntent.tryShow(targetView, userEducationHelper);
+                tryShow.run();
             } else {
-                targetView.post(() -> iphIntent.tryShow(targetView, userEducationHelper));
+                targetView.post(tryShow);
             }
         }
     }
