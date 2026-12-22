@@ -61,6 +61,7 @@ import org.chromium.components.browser_ui.notifications.BaseNotificationManagerP
 import org.chromium.components.browser_ui.notifications.NotificationFeatureMap;
 import org.chromium.components.browser_ui.notifications.NotificationWrapper;
 
+import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
 /** Tests for NotificationManager */
@@ -621,9 +622,13 @@ public class NotificationManagerTest {
                                 ContextUtils.getApplicationContext()
                                         .getSystemService(Context.ALARM_SERVICE));
         ShadowAlarmManager.ScheduledAlarm scheduledAlarm =
-                shadowAlarmManager.getNextScheduledAlarm();
+                shadowAlarmManager.peekNextScheduledAlarm();
         Assert.assertNotNull(scheduledAlarm);
-        Intent timeoutIntent = Shadows.shadowOf(scheduledAlarm.operation).getSavedIntent();
+        shadowAlarmManager.fireAlarm(scheduledAlarm);
+        List<Intent> broadcastIntents =
+                Shadows.shadowOf(RuntimeEnvironment.getApplication()).getBroadcastIntents();
+        Assert.assertEquals(1, broadcastIntents.size());
+        Intent timeoutIntent = broadcastIntents.get(0);
         Assert.assertNotNull(timeoutIntent);
         Assert.assertEquals(
                 NotificationManager.NOTIFICATION_ACTION_TIMEOUT, timeoutIntent.getAction());

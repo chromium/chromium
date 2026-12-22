@@ -286,7 +286,7 @@ public class DeviceInputTest {
     }
 
     @Implements(InputDevice.class)
-    public static class ShadowInputDevice extends org.robolectric.shadows.ShadowInputDevice {
+    public static class ShadowInputDevice {
 
         private static final SparseArray<InputDevice> sDevicesById = new SparseArray<>();
 

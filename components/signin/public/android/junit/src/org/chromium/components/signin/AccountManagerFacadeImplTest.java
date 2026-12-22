@@ -30,7 +30,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.os.Bundle;
-import android.os.Process;
 import android.os.UserManager;
 
 import androidx.test.rule.GrantPermissionRule;
@@ -131,6 +130,8 @@ public class AccountManagerFacadeImplTest {
     private final Context mContext = RuntimeEnvironment.getApplication();
     private ShadowUserManager mShadowUserManager;
     private ShadowAccountManager mShadowAccountManager;
+    private DevicePolicyManager mDevicePolicyManager;
+    private ComponentName mAdmin;
 
     private FakeAccountManagerDelegate mDelegate;
     private AccountManagerFacadeImpl mFacade;
@@ -150,6 +151,11 @@ public class AccountManagerFacadeImplTest {
         mShadowUserManager =
                 shadowOf((UserManager) mContext.getSystemService(Context.USER_SERVICE));
         mShadowAccountManager = shadowOf(AccountManager.get(mContext));
+        mDevicePolicyManager =
+                (DevicePolicyManager) mContext.getSystemService(Context.DEVICE_POLICY_SERVICE);
+        mAdmin = new ComponentName(mContext, "TestDeviceAdminReceiver");
+        // Only a device or profile owner may disable account management.
+        shadowOf(mDevicePolicyManager).setProfileOwner(mAdmin);
         ThreadUtils.hasSubtleSideEffectsSetThreadAssertsDisabledForTesting(true);
         mDelegate = spy(new FakeAccountManagerDelegate());
         mFacade = new AccountManagerFacadeImpl(mDelegate);
@@ -205,7 +211,7 @@ public class AccountManagerFacadeImplTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         ADD_ACCOUNT_RESTRICTION_STATE_HISTOGRAM,
                         AddAccountRestrictionState.BLOCKED_WITH_ACCOUNTS);
-        setModifyAccountsRestriction();
+        mDevicePolicyManager.addUserRestriction(mAdmin, UserManager.DISALLOW_MODIFY_ACCOUNTS);
         addTestAccount("test@gmail.com");
 
         new AccountManagerFacadeImpl(mDelegate);
@@ -221,7 +227,7 @@ public class AccountManagerFacadeImplTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         ADD_ACCOUNT_RESTRICTION_STATE_HISTOGRAM,
                         AddAccountRestrictionState.BLOCKED_NO_ACCOUNTS);
-        setModifyAccountsRestriction();
+        mDevicePolicyManager.addUserRestriction(mAdmin, UserManager.DISALLOW_MODIFY_ACCOUNTS);
 
         new AccountManagerFacadeImpl(mDelegate);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -288,7 +294,7 @@ public class AccountManagerFacadeImplTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         CREATE_ADD_ACCOUNT_INTENT_RESULT_HISTOGRAM,
                         CreateAddAccountIntentResult.NO_INTENT_RESTRICTED);
-        setModifyAccountsRestriction();
+        mDevicePolicyManager.addUserRestriction(mAdmin, UserManager.DISALLOW_MODIFY_ACCOUNTS);
 
         mFacade.createAddAccountIntent(/* prefilledEmail= */ null, mIntentCallbackMock);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -303,7 +309,8 @@ public class AccountManagerFacadeImplTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         CREATE_ADD_ACCOUNT_INTENT_RESULT_HISTOGRAM,
                         CreateAddAccountIntentResult.NO_INTENT_MANAGEMENT_DISABLED);
-        setGoogleAccountManagementDisabled();
+        mDevicePolicyManager.setAccountManagementDisabled(
+                mAdmin, AccountUtils.GOOGLE_ACCOUNT_TYPE, true);
 
         mFacade.createAddAccountIntent(/* prefilledEmail= */ null, mIntentCallbackMock);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -318,8 +325,9 @@ public class AccountManagerFacadeImplTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         CREATE_ADD_ACCOUNT_INTENT_RESULT_HISTOGRAM,
                         CreateAddAccountIntentResult.NO_INTENT_RESTRICTED);
-        setModifyAccountsRestriction();
-        setGoogleAccountManagementDisabled();
+        mDevicePolicyManager.addUserRestriction(mAdmin, UserManager.DISALLOW_MODIFY_ACCOUNTS);
+        mDevicePolicyManager.setAccountManagementDisabled(
+                mAdmin, AccountUtils.GOOGLE_ACCOUNT_TYPE, true);
 
         mFacade.createAddAccountIntent(/* prefilledEmail= */ null, mIntentCallbackMock);
         RobolectricUtil.runAllBackgroundAndUi();
@@ -357,7 +365,7 @@ public class AccountManagerFacadeImplTest {
 
     @Test
     public void testIsAddingAccountsAllowed_blocked() {
-        setModifyAccountsRestriction();
+        mDevicePolicyManager.addUserRestriction(mAdmin, UserManager.DISALLOW_MODIFY_ACCOUNTS);
 
         assertFalse(mFacade.isAddingAccountsAllowed());
     }
@@ -913,7 +921,7 @@ public class AccountManagerFacadeImplTest {
                 HistogramWatcher.newSingleRecordWatcher(
                         ADD_ACCOUNT_RESTRICTION_STATE_HISTOGRAM,
                         AddAccountRestrictionState.BLOCKED_WITH_ACCOUNTS);
-        setModifyAccountsRestriction();
+        mDevicePolicyManager.addUserRestriction(mAdmin, UserManager.DISALLOW_MODIFY_ACCOUNTS);
         addTestAccount("test@gmail.com");
 
         new AccountManagerFacadeImpl(mDelegate);
@@ -1381,21 +1389,6 @@ public class AccountManagerFacadeImplTest {
         mShadowUserManager.setApplicationRestrictions(mContext.getPackageName(), restrictions);
         mContext.sendBroadcast(new Intent(Intent.ACTION_APPLICATION_RESTRICTIONS_CHANGED));
         RobolectricUtil.runAllBackgroundAndUi();
-    }
-
-    private void setModifyAccountsRestriction() {
-        mShadowUserManager.setUserRestriction(
-                Process.myUserHandle(), UserManager.DISALLOW_MODIFY_ACCOUNTS, true);
-    }
-
-    private void setGoogleAccountManagementDisabled() {
-        final DevicePolicyManager devicePolicyManager =
-                (DevicePolicyManager) mContext.getSystemService(Context.DEVICE_POLICY_SERVICE);
-        final ComponentName admin = new ComponentName(mContext, "TestDeviceAdminReceiver");
-        // Only a device or profile owner may disable account management.
-        shadowOf(devicePolicyManager).setProfileOwner(admin);
-        devicePolicyManager.setAccountManagementDisabled(
-                admin, AccountUtils.GOOGLE_ACCOUNT_TYPE, true);
     }
 
     private CoreAccountInfo addTestAccount(String accountEmail) {

@@ -29,8 +29,8 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import org.robolectric.Shadows;
 import org.robolectric.annotation.Config;
+import org.robolectric.shadows.SensorBuilder;
 import org.robolectric.shadows.ShadowPackageManager;
-import org.robolectric.shadows.ShadowSensor;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 
@@ -273,7 +273,7 @@ public class DeviceInfoUnitTest {
         var context = ContextUtils.getApplicationContext();
         var sensorManager = (SensorManager) context.getSystemService(Context.SENSOR_SERVICE);
         Shadows.shadowOf(sensorManager)
-                .addSensor(ShadowSensor.newInstance(Sensor.TYPE_HINGE_ANGLE));
+                .addSensor(SensorBuilder.newBuilder().setType(Sensor.TYPE_HINGE_ANGLE).build());
     }
 
     private static FeatureInfo createFeature(String name) {

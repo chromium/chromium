@@ -17,6 +17,7 @@ import android.app.role.RoleManager;
 import android.content.Intent;
 import android.content.pm.ActivityInfo;
 import android.content.pm.ResolveInfo;
+import android.os.Process;
 import android.provider.Settings;
 
 import org.junit.After;
@@ -83,8 +84,6 @@ public class DefaultBrowserPromoUtilsTest {
     private Activity mActivity;
     private WindowAndroid mWindowAndroid;
 
-    private ShadowRoleManager mShadowRoleManager;
-
     DefaultBrowserPromoUtils mUtils;
 
     private static class TestingDefaultBrowserPromoUtils extends DefaultBrowserPromoUtils {
@@ -122,8 +121,7 @@ public class DefaultBrowserPromoUtilsTest {
         SearchEngineChoiceService.setInstanceForTests(mMockSearchEngineChoiceService);
         LocalStatePrefs.setPrefServiceForTesting(mLocalState);
 
-        mShadowRoleManager = shadowOf(mActivity.getSystemService(RoleManager.class));
-        mShadowRoleManager.addAvailableRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleAvailable(true);
 
         mUtils = new DefaultBrowserPromoUtils(mCounter, mProvider);
         setDepsMockWithDefaultValues();
@@ -172,7 +170,7 @@ public class DefaultBrowserPromoUtilsTest {
 
     @Test
     public void testPromo_Q_RoleHeld() {
-        mShadowRoleManager.addHeldRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleHeld();
         Assert.assertFalse(
                 "Should Not show role manager promo when Role already held on Q+.",
                 mUtils.shouldShowRoleManagerPromo(
@@ -183,7 +181,7 @@ public class DefaultBrowserPromoUtilsTest {
 
     @Test
     public void testPromo_Q_RoleNotAvailable() {
-        mShadowRoleManager.removeAvailableRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleAvailable(false);
         Assert.assertFalse(
                 "Should Not show role manager promo when Role is not available on Q+.",
                 mUtils.shouldShowRoleManagerPromo(
@@ -274,7 +272,7 @@ public class DefaultBrowserPromoUtilsTest {
     @Test
     public void testNoMessagePromo_offTheRecordProfile() {
         // Make the promo otherwise eligible, so that only the profile check can block it.
-        mShadowRoleManager.removeAvailableRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleAvailable(false);
         when(mMockTracker.shouldTriggerHelpUi(any())).thenReturn(true);
 
         // No Profile.
@@ -300,7 +298,7 @@ public class DefaultBrowserPromoUtilsTest {
 
     @Test
     public void testNoMessagePromo_featureEngagementBlocker() {
-        mShadowRoleManager.removeAvailableRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleAvailable(false);
         when(mMockTracker.shouldTriggerHelpUi(any())).thenReturn(false);
 
         Assert.assertFalse(
@@ -316,7 +314,7 @@ public class DefaultBrowserPromoUtilsTest {
 
     @Test
     public void testShowMessagePromo() {
-        mShadowRoleManager.removeAvailableRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleAvailable(false);
         when(mMockTracker.shouldTriggerHelpUi(any())).thenReturn(true);
 
         Assert.assertFalse(
@@ -380,7 +378,7 @@ public class DefaultBrowserPromoUtilsTest {
 
     @Test
     public void testOnAppMenuItemClick_ShowRoleManager() {
-        // Promo (Role Manager Dialog) has never been shown. mShadowRoleManger is set up so that the
+        // Promo (Role Manager Dialog) has never been shown. ShadowRoleManager is set up so that the
         // role is available but not held (Chrome is not set to default).
         when(mCounter.getPromoCount()).thenReturn(0);
 
@@ -434,7 +432,7 @@ public class DefaultBrowserPromoUtilsTest {
         // Promo (Role Manager Dialog) has never been shown.
         when(mCounter.getPromoCount()).thenReturn(0);
         // Chrome is already the default browser (Role is Held).
-        mShadowRoleManager.addHeldRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleHeld();
 
         DefaultBrowserInfo.DefaultInfo info =
                 new DefaultBrowserInfo.DefaultInfo(
@@ -602,7 +600,7 @@ public class DefaultBrowserPromoUtilsTest {
     @Test
     public void testPolicyManaged_suppressesNonRoleManagerPromo() {
         // Without the Role Manager promo, the message promo would otherwise be shown.
-        mShadowRoleManager.removeAvailableRole(RoleManager.ROLE_BROWSER);
+        setBrowserRoleAvailable(false);
         Assert.assertTrue(mUtils.shouldShowNonRoleManagerPromo(mActivity));
 
         setDefaultBrowserSettingEnabledPolicy(true);
@@ -700,6 +698,21 @@ public class DefaultBrowserPromoUtilsTest {
         when(mProvider.getCurrentDefaultBrowserState(any())).thenCallRealMethod();
 
         when(mProfile.isOffTheRecord()).thenReturn(false);
+    }
+
+    private static void setBrowserRoleAvailable(boolean available) {
+        // An empty package name marks ROLE_BROWSER available without marking the app as holding it.
+        if (available) {
+            ShadowRoleManager.addRoleHolder(RoleManager.ROLE_BROWSER, "", Process.myUserHandle());
+        } else {
+            ShadowRoleManager.removeRoleHolder(
+                    RoleManager.ROLE_BROWSER, "", Process.myUserHandle());
+        }
+    }
+
+    private void setBrowserRoleHeld() {
+        ShadowRoleManager.addRoleHolder(
+                RoleManager.ROLE_BROWSER, mActivity.getPackageName(), Process.myUserHandle());
     }
 
     private ResolveInfo createResolveInfo(String packageName, int match) {

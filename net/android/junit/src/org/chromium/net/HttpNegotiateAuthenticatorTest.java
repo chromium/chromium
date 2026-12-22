@@ -55,6 +55,7 @@ import org.chromium.net.HttpNegotiateAuthenticator.GetAccountsCallback;
 import org.chromium.net.HttpNegotiateAuthenticator.RequestData;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 
 /** Robolectric tests for HttpNegotiateAuthenticator */
@@ -227,7 +228,12 @@ public class HttpNegotiateAuthenticatorTest {
         Intent intent = new Intent(AccountManager.LOGIN_ACCOUNTS_CHANGED_ACTION);
         ShadowApplication shadowApplication =
                 shadowOf((Application) RuntimeEnvironment.getApplication());
-        List<BroadcastReceiver> receivers = shadowApplication.getReceiversForIntent(intent);
+        List<BroadcastReceiver> receivers = new ArrayList<>();
+        for (ShadowApplication.Wrapper wrapper : shadowApplication.getRegisteredReceivers()) {
+            if (wrapper.getIntentFilter().matchAction(intent.getAction())) {
+                receivers.add(wrapper.getBroadcastReceiver());
+            }
+        }
         assertWithMessage("There is one registered broadcast receiver")
                 .that(receivers.size())
                 .isEqualTo(1);

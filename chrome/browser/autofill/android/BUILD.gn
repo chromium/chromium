@@ -360,6 +360,11 @@ android_library("test_java") {
   ]
 }
 
+android_resources("junit_test_resources") {
+  testonly = true
+  sources = [ "junit/res/xml/gpay_bottom_sheet_header_view_test_attrs.xml" ]
+}
+
 robolectric_library("junit") {
   resources_package = "org.chromium.chrome.browser.autofill"
 
@@ -403,6 +408,7 @@ robolectric_library("junit") {
   deps = [
     ":java",
     ":java_resources",
+    ":junit_test_resources",
     ":third_party_provider_java",
     "//base:base_java",
     "//base:base_java_test_support",

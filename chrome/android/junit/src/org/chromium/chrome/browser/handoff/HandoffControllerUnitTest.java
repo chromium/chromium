@@ -29,12 +29,12 @@ import android.app.Activity;
 import android.app.HandoffActivityData;
 import android.app.HandoffActivityDataRequestInfo;
 import android.app.HandoffActivityParams;
+import android.app.admin.DevicePolicyManager;
 import android.content.ComponentName;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.os.PersistableBundle;
-import android.os.Process;
 import android.os.UserManager;
 import android.provider.Browser;
 import android.util.Base64;
@@ -175,9 +175,11 @@ public class HandoffControllerUnitTest {
     }
 
     private void disallowHandoffByPolicy() {
-        shadowOf(mActivity.getSystemService(UserManager.class))
-                .setUserRestriction(
-                        Process.myUserHandle(), UserManager.DISALLOW_TASK_CONTINUITY_HANDOFF, true);
+        DevicePolicyManager devicePolicyManager =
+                mActivity.getSystemService(DevicePolicyManager.class);
+        ComponentName admin = new ComponentName(mActivity, "TestDeviceAdminReceiver");
+        shadowOf(devicePolicyManager).setActiveAdmin(admin);
+        devicePolicyManager.addUserRestriction(admin, UserManager.DISALLOW_TASK_CONTINUITY_HANDOFF);
     }
 
     @Test

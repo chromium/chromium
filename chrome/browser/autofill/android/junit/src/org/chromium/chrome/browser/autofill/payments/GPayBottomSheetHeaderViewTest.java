@@ -82,9 +82,7 @@ public class GPayBottomSheetHeaderViewTest {
     @Test
     public void testAttributeSetConstructorForcesVerticalOrientation() {
         AttributeSet attrs =
-                Robolectric.buildAttributeSet()
-                        .addAttribute(android.R.attr.orientation, "horizontal")
-                        .build();
+                Robolectric.getAttributeSetFromXml(R.xml.gpay_bottom_sheet_header_view_test_attrs);
 
         GPayBottomSheetHeaderView view = new GPayBottomSheetHeaderView(mActivity, attrs);
 
