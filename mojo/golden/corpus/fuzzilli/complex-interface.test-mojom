@@ -18,6 +18,14 @@ interface Primary {
   PassMixedAssociated(pending_remote<MixedAssociatedRemote> remote);
   ReturnMixedAssociated()
       => (pending_associated_remote<MixedAssociatedRemote> associated_remote);
+
+  PassImplementedRemotes(
+      pending_remote<JsRemoteBrowserReceiver> remote,
+      pending_remote<JsRemoteBrowserAssociatedReceiver> cross_remote);
+  ReturnImplementedReceivers()
+      => (pending_receiver<JsRemoteBrowserReceiver> receiver,
+          pending_associated_receiver<JsRemoteBrowserAssociatedReceiver>
+              cross_receiver);
 };
 
 interface RemoteFromJs {
@@ -92,3 +100,7 @@ interface ReceiverFromBrowserViaReceiverFromBrowser {};
 interface MixedRemote {};
 
 interface MixedAssociatedRemote {};
+
+interface JsRemoteBrowserReceiver {};
+
+interface JsRemoteBrowserAssociatedReceiver {};

@@ -48,8 +48,6 @@ extension ILType {
           "close",
           "associateAndPassRemote",
         ])
-    fileprivate static let jsGoldenObserverPendingAssociatedReceiver: ILType = .object(
-        ofGroup: "golden.ObserverPendingAssociatedReceiver")
     fileprivate static let jsGoldenObserverPendingAssociatedRemote: ILType = .object(
         ofGroup: "golden.ObserverPendingAssociatedRemote",
         withProperties: ["$"])
@@ -58,7 +56,6 @@ extension ILType {
         withMethods: [
           "close",
           "isBound",
-          "associateAndPassReceiver",
         ])
     fileprivate static let jsGoldenObserverSendDelegateCallbackReceiver: ILType = .object(
         ofGroup: "GoldenObserverSendDelegateCallbackReceiver",
@@ -173,12 +170,6 @@ extension ObjectGroup {
                         ] => .undefined))
             ] => .integer,
         ])
-    fileprivate static let goldenObserverPendingAssociatedReceiver = ObjectGroup(
-        name: "golden.ObserverPendingAssociatedReceiver",
-        instanceType: .jsGoldenObserverPendingAssociatedReceiver,
-        properties: [:],
-        methods: [:]
-    )
     fileprivate static let goldenObserverPendingAssociatedRemote = ObjectGroup(
         name: "golden.ObserverPendingAssociatedRemote",
         instanceType: .jsGoldenObserverPendingAssociatedRemote,
@@ -192,7 +183,6 @@ extension ObjectGroup {
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
-            "associateAndPassReceiver": [] => .jsGoldenObserverPendingAssociatedReceiver,
         ])
 }
 
@@ -549,7 +539,6 @@ private let mojoObjectGroups: [ObjectGroup] = [
     .goldenPrimaryRemoteWrapper,
     .goldenObserverCallbackRouter,
     .goldenObserverCallbackRouterReceiverHelper,
-    .goldenObserverPendingAssociatedReceiver,
     .goldenObserverPendingAssociatedRemote,
     .goldenObserverRemoteWrapper,
     .goldenObserverSendDelegateCallbackReceiver,

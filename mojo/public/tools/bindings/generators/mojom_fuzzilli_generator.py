@@ -128,6 +128,16 @@ class InterfaceUse:
       in self.js_sent_endpoints | self.browser_sent_endpoints
     )
 
+  # Whether JS passes a `pending_receiver` of the interface.
+  @property
+  def js_passes_pending_receiver(self):
+    return PendingEndpoint.RECEIVER in self.js_sent_endpoints
+
+  # Whether JS passes a `pending_associated_receiver` of the interface.
+  @property
+  def js_passes_pending_associated_receiver(self):
+    return PendingEndpoint.ASSOCIATED_RECEIVER in self.js_sent_endpoints
+
   # Whether JS passes a `pending_remote` of the interface.
   @property
   def js_passes_pending_remote(self):

@@ -17,10 +17,10 @@ extension ILType {
         withMethods: [
           "close",
           "isBound",
-          {%- if use.has_pending_receiver %}
+          {%- if use.js_passes_pending_receiver %}
           "bindNewPipeAndPassReceiver",
           {%- endif %}
-          {%- if use.has_pending_associated_receiver %}
+          {%- if use.js_passes_pending_associated_receiver %}
           "associateAndPassReceiver",
           {%- endif %}
         ])
@@ -68,10 +68,7 @@ extension ILType {
     fileprivate static let js{{receiver|format_unique_name}}ReceiverEndpoint: ILType = .object(
         ofGroup: "{{receiver|fully_qualified_name}}ReceiverEndpoint")
     {%- endif %}
-    {#- When JS creates a pending remote, its `RemoteWrapper` can, in turn,
-        create a pending receiver. #}
-    {%- if use.has_pending_receiver or
-           use.js_passes_pending_remote %}
+    {%- if use.has_pending_receiver %}
     fileprivate static let js{{receiver|format_unique_name}}PendingReceiver: ILType = .object(
         ofGroup: "{{receiver|fully_qualified_name}}PendingReceiver"
         {%- if use.has_pending_receiver or
@@ -84,8 +81,7 @@ extension ILType {
         ofGroup: "{{receiver|fully_qualified_name}}PendingRemote",
         withProperties: ["$"])
     {%- endif %}
-    {%- if use.has_pending_associated_receiver or
-           use.js_passes_pending_associated_remote %}
+    {%- if use.has_pending_associated_receiver %}
     fileprivate static let js{{receiver|format_unique_name}}PendingAssociatedReceiver: ILType = .object(
         ofGroup: "{{receiver|fully_qualified_name}}PendingAssociatedReceiver"
         {%- if use.has_pending_receiver or
@@ -107,10 +103,10 @@ extension ILType {
         withMethods: [
           "close",
           "isBound",
-          {%- if use.js_passes_pending_remote %}
+          {%- if use.js_passes_pending_receiver %}
           "bindNewPipeAndPassReceiver",
           {%- endif %}
-          {%- if use.js_passes_pending_associated_remote %}
+          {%- if use.js_passes_pending_associated_receiver %}
           "associateAndPassReceiver",
           {%- endif %}
         ])
@@ -163,10 +159,10 @@ extension ObjectGroup {
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
-            {%- if use.has_pending_receiver %}
+            {%- if use.js_passes_pending_receiver %}
             "bindNewPipeAndPassReceiver": [] => .js{{remote|format_unique_name}}PendingReceiver,
             {%- endif %}
-            {%- if use.has_pending_associated_receiver %}
+            {%- if use.js_passes_pending_associated_receiver %}
             "associateAndPassReceiver": [] => .js{{remote|format_unique_name}}PendingAssociatedReceiver,
             {%- endif %}
         ])
@@ -254,10 +250,7 @@ extension ObjectGroup {
         methods: [:]
     )
     {%- endif %}
-    {#- When JS creates a pending remote, its `RemoteWrapper` can, in turn,
-        create a pending receiver. #}
-    {%- if use.has_pending_receiver or
-           use.js_passes_pending_remote %}
+    {%- if use.has_pending_receiver %}
     fileprivate static let {{receiver|format_unique_name|to_camel(True)}}PendingReceiver = ObjectGroup(
         name: "{{receiver|fully_qualified_name}}PendingReceiver",
         instanceType: .js{{receiver|format_unique_name}}PendingReceiver,
@@ -278,8 +271,7 @@ extension ObjectGroup {
         methods: [:]
     )
     {%- endif %}
-    {%- if use.has_pending_associated_receiver or
-           use.js_passes_pending_associated_remote %}
+    {%- if use.has_pending_associated_receiver %}
     fileprivate static let {{receiver|format_unique_name|to_camel(True)}}PendingAssociatedReceiver = ObjectGroup(
         name: "{{receiver|fully_qualified_name}}PendingAssociatedReceiver",
         instanceType: .js{{receiver|format_unique_name}}PendingAssociatedReceiver,
@@ -311,10 +303,10 @@ extension ObjectGroup {
         methods: [
             "close": [] => .undefined,
             "isBound": [] => .boolean,
-            {%- if use.js_passes_pending_remote %}
+            {%- if use.js_passes_pending_receiver %}
             "bindNewPipeAndPassReceiver": [] => .js{{receiver|format_unique_name}}PendingReceiver,
             {%- endif %}
-            {%- if use.js_passes_pending_associated_remote %}
+            {%- if use.js_passes_pending_associated_receiver %}
             {#- TODO(crbug.com/532195391): Investigate associateAndPassReceiver impact on correctness #}
             "associateAndPassReceiver": [] => .js{{receiver|format_unique_name}}PendingAssociatedReceiver,
             {%- endif %}
