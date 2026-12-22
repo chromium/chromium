@@ -58,7 +58,7 @@ MessagingBackendServiceBridge::CreateForTest(MessagingBackendService* service) {
 MessagingBackendServiceBridge::MessagingBackendServiceBridge(
     MessagingBackendService* service)
     : service_(service) {
-  java_ref_.Reset(Java_MessagingBackendServiceBridge_create(
+  java_ref_.Reset(MessagingBackendServiceBridgeJni::create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 
   service_->AddPersistentMessageObserver(this);
@@ -69,20 +69,22 @@ MessagingBackendServiceBridge::~MessagingBackendServiceBridge() {
   service_->SetInstantMessageDelegate(nullptr);
   service_->RemovePersistentMessageObserver(this);
 
-  Java_MessagingBackendServiceBridge_onNativeDestroyed(
-      jni_zero::AttachCurrentThread(), java_ref_);
+  java_ref_->onNativeDestroyed(jni_zero::AttachCurrentThread());
 }
 
 jni_zero::ScopedJavaLocalRef<JMessagingBackendService>
 MessagingBackendServiceBridge::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<JMessagingBackendService>(java_ref_);
+  // MessagingBackendServiceBridge implements MessagingBackendService, and
+  // generated mirror types are flat.
+  return jni_zero::ScopedJavaLocalRef<JMessagingBackendService>(
+      java_ref_.As<JMessagingBackendService>());
 }
 
-bool MessagingBackendServiceBridge::IsInitialized(JNIEnv* env) {
+bool MessagingBackendServiceBridge::IsInitialized() {
   return service_->IsInitialized();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JList<JPersistentMessage>>
 MessagingBackendServiceBridge::GetMessagesForTab(
     JNIEnv* env,
     int32_t j_local_tab_id,
@@ -106,7 +108,7 @@ MessagingBackendServiceBridge::GetMessagesForTab(
   NOTREACHED();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JList<JPersistentMessage>>
 MessagingBackendServiceBridge::GetMessagesForGroup(
     JNIEnv* env,
     jni_zero::JavaRef<JLocalTabGroupId> j_local_group_id,
@@ -132,14 +134,14 @@ MessagingBackendServiceBridge::GetMessagesForGroup(
   NOTREACHED();
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JList<JPersistentMessage>>
 MessagingBackendServiceBridge::GetMessages(JNIEnv* env, int32_t j_type) {
   auto type = static_cast<PersistentNotificationType>(j_type);
   auto messages = service_->GetMessages(type);
   return PersistentMessagesToJava(env, messages);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JList<JActivityLogItem>>
 MessagingBackendServiceBridge::GetActivityLog(
     JNIEnv* env,
     const std::string& collaboration_id) {
@@ -150,14 +152,12 @@ MessagingBackendServiceBridge::GetActivityLog(
 }
 
 void MessagingBackendServiceBridge::ClearDirtyTabMessagesForGroup(
-    JNIEnv* env,
     const std::string& collaboration_id) {
   service_->ClearDirtyTabMessagesForGroup(
       data_sharing::GroupId(collaboration_id));
 }
 
 void MessagingBackendServiceBridge::ClearPersistentMessage(
-    JNIEnv* env,
     const std::string& message_id_str,
     int32_t j_type) {
   auto type = static_cast<PersistentNotificationType>(j_type);
@@ -166,7 +166,6 @@ void MessagingBackendServiceBridge::ClearPersistentMessage(
 }
 
 void MessagingBackendServiceBridge::RunInstantaneousMessageSuccessCallback(
-    JNIEnv* env,
     int64_t j_callback,
     bool j_result) {
   CHECK(j_callback);
@@ -183,8 +182,8 @@ void MessagingBackendServiceBridge::OnMessagingBackendServiceInitialized() {
     return;
   }
 
-  Java_MessagingBackendServiceBridge_onMessagingBackendServiceInitialized(
-      jni_zero::AttachCurrentThread(), java_ref_);
+  java_ref_->onMessagingBackendServiceInitialized(
+      jni_zero::AttachCurrentThread());
 }
 
 void MessagingBackendServiceBridge::DisplayPersistentMessage(
@@ -193,8 +192,8 @@ void MessagingBackendServiceBridge::DisplayPersistentMessage(
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MessagingBackendServiceBridge_displayPersistentMessage(
-      env, java_ref_, PersistentMessageToJava(env, message));
+  java_ref_->displayPersistentMessage(env,
+                                      PersistentMessageToJava(env, message));
 }
 void MessagingBackendServiceBridge::HidePersistentMessage(
     PersistentMessage message) {
@@ -203,8 +202,7 @@ void MessagingBackendServiceBridge::HidePersistentMessage(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MessagingBackendServiceBridge_hidePersistentMessage(
-      env, java_ref_, PersistentMessageToJava(env, message));
+  java_ref_->hidePersistentMessage(env, PersistentMessageToJava(env, message));
 }
 
 void MessagingBackendServiceBridge::DisplayInstantaneousMessage(
@@ -227,8 +225,8 @@ void MessagingBackendServiceBridge::DisplayInstantaneousMessage(
       new MessagingBackendService::InstantMessageDelegate::SuccessCallback(
           std::move(success_callback)));
 
-  Java_MessagingBackendServiceBridge_displayInstantaneousMessage(
-      env, java_ref_, InstantMessageToJava(env, message), j_native_ptr);
+  java_ref_->displayInstantaneousMessage(
+      env, InstantMessageToJava(env, message), j_native_ptr);
 }
 
 void MessagingBackendServiceBridge::HideInstantaneousMessage(
@@ -238,8 +236,8 @@ void MessagingBackendServiceBridge::HideInstantaneousMessage(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MessagingBackendServiceBridge_hideInstantaneousMessage(
-      env, java_ref_, UuidSetToJavaStringSet(env, message_ids));
+  java_ref_->hideInstantaneousMessage(env,
+                                      UuidSetToJavaStringSet(env, message_ids));
 }
 
 }  // namespace collaboration::messaging::android

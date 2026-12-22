@@ -24,7 +24,7 @@ class CollaborationServiceAndroid : public base::SupportsUserData::Data,
   ~CollaborationServiceAndroid() override;
 
   // CollaborationService Java API methods, implemented by native service:
-  bool IsEmptyService(JNIEnv* env);
+  bool IsEmptyService();
   void StartJoinFlow(JNIEnv* env,
                      int64_t delegate,
                      jni_zero::JavaRef<JGURL> j_url);
@@ -40,20 +40,18 @@ class CollaborationServiceAndroid : public base::SupportsUserData::Data,
       const std::string& sync_group_id,
       jni_zero::JavaRef<JLocalTabGroupId> j_local_group_id,
       int32_t entry);
-  jni_zero::ScopedJavaLocalRef<jobject> GetServiceStatus(JNIEnv* env);
-  int32_t GetCurrentUserRoleForGroup(JNIEnv* env, const std::string& group_id);
-  jni_zero::ScopedJavaLocalRef<jobject> GetGroupData(
+  jni_zero::ScopedJavaLocalRef<JServiceStatus> GetServiceStatus(JNIEnv* env);
+  int32_t GetCurrentUserRoleForGroup(const std::string& group_id);
+  jni_zero::ScopedJavaLocalRef<JGroupData> GetGroupData(
       JNIEnv* env,
       const std::string& group_id);
-  void LeaveGroup(JNIEnv* env,
-                  const std::string& group_id,
-                  jni_zero::JavaRef<jobject> j_callback);
-  void DeleteGroup(JNIEnv* env,
-                   const std::string& group_id,
-                   jni_zero::JavaRef<jobject> j_callback);
+  void LeaveGroup(const std::string& group_id,
+                  jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
+  void DeleteGroup(const std::string& group_id,
+                   jni_zero::JavaRef<JCallback<JBoolean>> j_callback);
 
   // Returns the CollaborationServiceImpl java object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JCollaborationServiceImpl> GetJavaObject();
 
   // CollaborationService::Observer overrides.
   void OnServiceStatusChanged(const ServiceStatusUpdate& update) override;

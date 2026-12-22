@@ -88,13 +88,13 @@ class ConversionUtils {
     }
 
     @CalledByNative
-    private static ArrayList<PersistentMessage> createPersistentMessageList() {
+    private static List<PersistentMessage> createPersistentMessageList() {
         return new ArrayList<>();
     }
 
     @CalledByNative
     private static PersistentMessage createPersistentMessageAndMaybeAddToList(
-            @Nullable ArrayList<PersistentMessage> list,
+            @Nullable List<PersistentMessage> list,
             MessageAttribution attribution,
             @CollaborationEvent int collaborationEvent,
             @PersistentNotificationType int type) {
@@ -148,13 +148,13 @@ class ConversionUtils {
     }
 
     @CalledByNative
-    private static ArrayList<ActivityLogItem> createActivityLogItemList() {
+    private static List<ActivityLogItem> createActivityLogItemList() {
         return new ArrayList<>();
     }
 
     @CalledByNative
     private static ActivityLogItem createActivityLogItemAndMaybeAddToList(
-            @Nullable ArrayList<ActivityLogItem> list,
+            @Nullable List<ActivityLogItem> list,
             @CollaborationEvent int collaborationEvent,
             String titleText,
             String descriptionText,

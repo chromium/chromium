@@ -44,12 +44,12 @@ ScopedJavaLocalRef<jstring> OptionalUuidToLowercaseJavaString(
 
 // Helper method to provide a consistent way to create a MessageAttribution
 // across multiple entry points.
-ScopedJavaLocalRef<jobject> MessageAttributionToJava(
+ScopedJavaLocalRef<JMessageAttribution> MessageAttributionToJava(
     JNIEnv* env,
     const MessageAttribution& attribution) {
   ScopedJavaLocalRef<jstring> j_collaboration_id =
       ConvertUTF8ToJavaString(env, attribution.collaboration_id.value());
-  ScopedJavaLocalRef<jobject> j_local_tab_group_id = nullptr;
+  ScopedJavaLocalRef<JLocalTabGroupId> j_local_tab_group_id = nullptr;
   ScopedJavaLocalRef<jstring> j_sync_tab_group_id = nullptr;
   ScopedJavaLocalRef<jstring> j_last_known_tab_group_title = nullptr;
 
@@ -91,19 +91,19 @@ ScopedJavaLocalRef<jobject> MessageAttributionToJava(
         env, attribution.tab_metadata->previous_url);
   }
 
-  ScopedJavaLocalRef<jobject> j_affected_user = nullptr;
+  ScopedJavaLocalRef<JGroupMember> j_affected_user = nullptr;
   if (attribution.affected_user.has_value()) {
     j_affected_user = data_sharing::conversion::CreateJavaGroupMember(
         env, attribution.affected_user.value());
   }
 
-  ScopedJavaLocalRef<jobject> j_triggering_user = nullptr;
+  ScopedJavaLocalRef<JGroupMember> j_triggering_user = nullptr;
   if (attribution.triggering_user.has_value()) {
     j_triggering_user = data_sharing::conversion::CreateJavaGroupMember(
         env, attribution.triggering_user.value());
   }
 
-  return Java_ConversionUtils_createAttributionFrom(
+  return ConversionUtilsJni::createAttributionFrom(
       env, j_id, j_collaboration_id, j_local_tab_group_id, j_sync_tab_group_id,
       j_last_known_tab_group_title, j_last_known_tab_group_color,
       j_local_tab_id, j_sync_tab_id, j_last_known_tab_title,
@@ -114,12 +114,13 @@ ScopedJavaLocalRef<jobject> MessageAttributionToJava(
 
 // Helper method to provide a consistent way to create a PersistentMessage
 // across multiple entry points.
-ScopedJavaLocalRef<jobject> CreatePersistentMessageAndMaybeAddToListHelper(
+ScopedJavaLocalRef<JPersistentMessage>
+CreatePersistentMessageAndMaybeAddToListHelper(
     JNIEnv* env,
-    ScopedJavaLocalRef<jobject> jlist,
+    jni_zero::JavaRef<JList<JPersistentMessage>> jlist,
     const PersistentMessage& message) {
-  ScopedJavaLocalRef<jobject> jmessage =
-      Java_ConversionUtils_createPersistentMessageAndMaybeAddToList(
+  ScopedJavaLocalRef<JPersistentMessage> jmessage =
+      ConversionUtilsJni::createPersistentMessageAndMaybeAddToList(
           env, jlist, MessageAttributionToJava(env, message.attribution),
           static_cast<int>(message.collaboration_event),
           static_cast<int>(message.type));
@@ -127,14 +128,14 @@ ScopedJavaLocalRef<jobject> CreatePersistentMessageAndMaybeAddToListHelper(
   return jmessage;
 }
 
-ScopedJavaLocalRef<jobject> AttributionListToJava(
+ScopedJavaLocalRef<JList<JMessageAttribution>> AttributionListToJava(
     JNIEnv* env,
     const std::vector<MessageAttribution>& attributions) {
-  ScopedJavaLocalRef<jobject> j_attribution_list;
+  ScopedJavaLocalRef<JList<JMessageAttribution>> j_attribution_list;
 
   for (const auto& attribution : attributions) {
     auto j_attribution = MessageAttributionToJava(env, attribution);
-    j_attribution_list = Java_ConversionUtils_addAttributionToList(
+    j_attribution_list = ConversionUtilsJni::addAttributionToList(
         env, j_attribution_list, j_attribution);
   }
 
@@ -143,17 +144,17 @@ ScopedJavaLocalRef<jobject> AttributionListToJava(
 
 }  // namespace
 
-ScopedJavaLocalRef<jobject> PersistentMessageToJava(
+ScopedJavaLocalRef<JPersistentMessage> PersistentMessageToJava(
     JNIEnv* env,
     const PersistentMessage& message) {
   return CreatePersistentMessageAndMaybeAddToListHelper(env, nullptr, message);
 }
 
-ScopedJavaLocalRef<jobject> PersistentMessagesToJava(
+ScopedJavaLocalRef<JList<JPersistentMessage>> PersistentMessagesToJava(
     JNIEnv* env,
     const std::vector<PersistentMessage>& messages) {
-  ScopedJavaLocalRef<jobject> jlist =
-      Java_ConversionUtils_createPersistentMessageList(env);
+  ScopedJavaLocalRef<JList<JPersistentMessage>> jlist =
+      ConversionUtilsJni::createPersistentMessageList(env);
 
   for (const auto& message : messages) {
     CreatePersistentMessageAndMaybeAddToListHelper(env, jlist, message);
@@ -162,40 +163,40 @@ ScopedJavaLocalRef<jobject> PersistentMessagesToJava(
   return jlist;
 }
 
-ScopedJavaLocalRef<jobject> InstantMessageToJava(
+ScopedJavaLocalRef<JInstantMessage> InstantMessageToJava(
     JNIEnv* env,
     const InstantMessage& message) {
-  ScopedJavaLocalRef<jobject> j_attribution_list =
+  ScopedJavaLocalRef<JList<JMessageAttribution>> j_attribution_list =
       AttributionListToJava(env, message.attributions);
-  return Java_ConversionUtils_createInstantMessage(
+  return ConversionUtilsJni::createInstantMessage(
       env, static_cast<int>(message.collaboration_event),
       static_cast<int>(message.level), static_cast<int>(message.type),
       ConvertUTF16ToJavaString(env, message.localized_message),
       j_attribution_list);
 }
 
-ScopedJavaLocalRef<jobject> UuidSetToJavaStringSet(
+ScopedJavaLocalRef<JSet<jstring>> UuidSetToJavaStringSet(
     JNIEnv* env,
     const std::set<base::Uuid>& uuids) {
-  ScopedJavaLocalRef<jobject> j_string_set =
-      Java_ConversionUtils_createStringSet(env);
+  ScopedJavaLocalRef<JSet<jstring>> j_string_set =
+      ConversionUtilsJni::createStringSet(env);
 
   for (const auto& uuid : uuids) {
-    Java_ConversionUtils_addStringToStringSet(
+    ConversionUtilsJni::addStringToStringSet(
         env, j_string_set,
         ConvertUTF8ToJavaString(env, uuid.AsLowercaseString()));
   }
   return j_string_set;
 }
 
-ScopedJavaLocalRef<jobject> ActivityLogItemsToJava(
+ScopedJavaLocalRef<JList<JActivityLogItem>> ActivityLogItemsToJava(
     JNIEnv* env,
     const std::vector<ActivityLogItem>& activity_log_items) {
-  ScopedJavaLocalRef<jobject> jlist =
-      Java_ConversionUtils_createActivityLogItemList(env);
+  ScopedJavaLocalRef<JList<JActivityLogItem>> jlist =
+      ConversionUtilsJni::createActivityLogItemList(env);
 
   for (const auto& activity_log_item : activity_log_items) {
-    Java_ConversionUtils_createActivityLogItemAndMaybeAddToList(
+    ConversionUtilsJni::createActivityLogItemAndMaybeAddToList(
         env, jlist, static_cast<int>(activity_log_item.collaboration_event),
         ConvertUTF16ToJavaString(env, activity_log_item.title_text),
         ConvertUTF16ToJavaString(env, activity_log_item.description_text),
