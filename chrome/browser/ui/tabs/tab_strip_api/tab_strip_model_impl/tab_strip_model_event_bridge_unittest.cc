@@ -1,0 +1,700 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_event_bridge.h"
+
+#include <map>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
+#include "chrome/browser/ui/tab_ui_helper.h"
+#include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
+#include "chrome/browser/ui/tabs/split_tab_metrics.h"
+#include "chrome/browser/ui/tabs/tab_enums.h"
+#include "chrome/browser/ui/tabs/tab_group_model.h"
+#include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_adapter_impl.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tree_builder/mojo_tree_builder.h"
+#include "chrome/browser/ui/tabs/tab_strip_model.h"
+#include "chrome/browser/ui/tabs/test_tab_strip_model_delegate.h"
+#include "chrome/test/base/testing_profile.h"
+#include "components/browser_apis/tab_strip/events/event.h"
+#include "components/browser_apis/tab_strip/events/event_observer.h"
+#include "components/browser_apis/tab_strip/tab_strip_api_data_model.mojom.h"
+#include "components/browser_apis/tab_strip/tab_strip_api_events.mojom.h"
+#include "components/browser_apis/tab_strip/types/node_id.h"
+#include "components/favicon/content/content_favicon_driver.h"
+#include "components/split_tabs/split_tab_id.h"
+#include "components/split_tabs/split_tab_visual_data.h"
+#include "components/tab_groups/tab_group_id.h"
+#include "components/tabs/public/split_tab_data.h"
+#include "components/tabs/public/tab_collection.h"
+#include "components/tabs/public/tab_group.h"
+#include "components/tabs/public/tab_interface.h"
+#include "content/public/test/browser_task_environment.h"
+#include "content/public/test/test_renderer_host.h"
+#include "content/public/test/web_contents_tester.h"
+#include "testing/gtest/include/gtest/gtest.h"
+#include "ui/base/models/list_selection_model.h"
+
+namespace tabs_api {
+namespace {
+
+class RecordingEventObserver : public events::EventObserver {
+ public:
+  RecordingEventObserver() = default;
+  ~RecordingEventObserver() override = default;
+
+  void OnEvent(events::Event event) override {
+    if (auto* data_changed =
+            std::get_if<mojom::OnDataChangedEventPtr>(&event)) {
+      if ((*data_changed)->is_tab()) {
+        tab_changes_.push_back((*data_changed)->get_tab().Clone());
+      }
+    } else if (auto* collection_created =
+                   std::get_if<mojom::OnCollectionCreatedEventPtr>(&event)) {
+      collection_created_events_.push_back(std::move(*collection_created));
+    } else if (auto* nodes_closed =
+                   std::get_if<mojom::OnNodesClosedEventPtr>(&event)) {
+      for (const NodeId& id : (*nodes_closed)->node_ids) {
+        closed_node_ids_.push_back(id);
+      }
+    }
+  }
+
+  void OnEvents(std::vector<events::Event> events) override {
+    for (auto& event : events) {
+      OnEvent(std::move(event));
+    }
+  }
+
+  void Clear() {
+    tab_changes_.clear();
+    collection_created_events_.clear();
+    closed_node_ids_.clear();
+  }
+
+  const mojom::TabChange* FindTabChange(tabs::TabHandle handle) const {
+    const NodeId expected = NodeId::FromTabHandle(handle);
+    const mojom::TabChange* result = nullptr;
+    for (const auto& change : tab_changes_) {
+      if (change->data.id == expected) {
+        result = change.get();
+      }
+    }
+    return result;
+  }
+
+  const std::vector<mojom::TabChangePtr>& tab_changes() const {
+    return tab_changes_;
+  }
+  const std::vector<mojom::OnCollectionCreatedEventPtr>&
+  collection_created_events() const {
+    return collection_created_events_;
+  }
+  const std::vector<NodeId>& closed_node_ids() const {
+    return closed_node_ids_;
+  }
+
+ private:
+  std::vector<mojom::TabChangePtr> tab_changes_;
+  std::vector<mojom::OnCollectionCreatedEventPtr> collection_created_events_;
+  std::vector<NodeId> closed_node_ids_;
+};
+
+struct AttachedTabHelpers {
+  std::unique_ptr<TabUIHelper> ui_helper;
+  std::unique_ptr<tabs::TabAlertController> alert_controller;
+};
+
+class TabStripModelEventBridgeTest : public testing::Test {
+ public:
+  TabStripModelEventBridgeTest() = default;
+  ~TabStripModelEventBridgeTest() override = default;
+
+  void SetUp() override {
+    model_ = std::make_unique<TabStripModel>(&delegate_, &profile_);
+    adapter_ = std::make_unique<TabStripModelAdapterImpl>(model_.get(), "1");
+    bridge_ =
+        std::make_unique<tab_strip_model::TabStripModelEventBridge>(*adapter_);
+    bridge_->AddObserver(&observer_);
+  }
+
+  void TearDown() override {
+    bridge_->RemoveObserver(&observer_);
+    bridge_.reset();
+    adapter_.reset();
+    tab_helpers_.clear();
+    if (model_) {
+      model_->CloseAllTabs();
+      model_.reset();
+    }
+  }
+
+  tabs::TabHandle AppendTab(TabStripModel* target_model,
+                            bool foreground = true) {
+    std::unique_ptr<content::WebContents> web_contents =
+        content::WebContentsTester::CreateTestWebContents(&profile_, nullptr);
+    favicon::ContentFaviconDriver::CreateForWebContents(web_contents.get(),
+                                                        nullptr);
+
+    auto tab_model =
+        std::make_unique<tabs::TabModel>(std::move(web_contents), target_model);
+    tabs::TabInterface* tab = tab_model.get();
+    const tabs::TabHandle handle = tab->GetHandle();
+
+    AttachedTabHelpers helpers;
+    helpers.ui_helper = std::make_unique<TabUIHelper>(*tab);
+    helpers.alert_controller = std::make_unique<tabs::TabAlertController>(*tab);
+    tab_helpers_.emplace(handle, std::move(helpers));
+
+    target_model->AppendTab(std::move(tab_model), foreground);
+    return handle;
+  }
+
+  tabs::TabHandle AppendTab(bool foreground = true) {
+    return AppendTab(model_.get(), foreground);
+  }
+
+  void CloseTabAt(int index) {
+    const tabs::TabHandle handle = model_->GetTabAtIndex(index)->GetHandle();
+    tab_helpers_.erase(handle);
+    model_->CloseWebContentsAt(index, TabCloseTypes::CLOSE_NONE);
+  }
+
+  void CloseAllTabsForModel(TabStripModel* target_model) {
+    for (int i = 0; i < target_model->count(); ++i) {
+      tab_helpers_.erase(target_model->GetTabAtIndex(i)->GetHandle());
+    }
+    target_model->CloseAllTabs();
+  }
+
+ protected:
+  content::BrowserTaskEnvironment task_environment_;
+  content::RenderViewHostTestEnabler rvh_enabler_;
+  const tabs::TabModel::PreventFeatureInitializationForTesting prevent_;
+  TestingProfile profile_;
+  TestTabStripModelDelegate delegate_;
+  std::unique_ptr<TabStripModel> model_;
+  std::unique_ptr<TabStripModelAdapterImpl> adapter_;
+  std::unique_ptr<tab_strip_model::TabStripModelEventBridge> bridge_;
+  RecordingEventObserver observer_;
+  std::map<tabs::TabHandle, AttachedTabHelpers> tab_helpers_;
+};
+
+TEST_F(TabStripModelEventBridgeTest, ShiftExtendEmitsSymmetricSelectionEvents) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle t3 = AppendTab(/*foreground=*/false);
+  ASSERT_EQ(model_->active_index(), 0);
+
+  observer_.Clear();
+  model_->ExtendSelectionTo(2);
+
+  // Expanding selection from {t0} to {t0, t1, t2} (active: t0 -> t2) must emit
+  // updates for t0 (deactivated), t1 (newly selected), and t2 (newly active
+  // and selected), but not untouched t3.
+  EXPECT_EQ(observer_.tab_changes().size(), 3u);
+
+  const mojom::TabChange* change0 = observer_.FindTabChange(t0);
+  ASSERT_NE(change0, nullptr);
+  EXPECT_FALSE(change0->data.is_active);
+  EXPECT_TRUE(change0->data.is_selected);
+  EXPECT_TRUE(change0->mask->is_active);
+  EXPECT_FALSE(change0->mask->is_selected);
+
+  const mojom::TabChange* change1 = observer_.FindTabChange(t1);
+  ASSERT_NE(change1, nullptr);
+  EXPECT_FALSE(change1->data.is_active);
+  EXPECT_TRUE(change1->data.is_selected);
+  EXPECT_FALSE(change1->mask->is_active);
+  EXPECT_TRUE(change1->mask->is_selected);
+
+  const mojom::TabChange* change2 = observer_.FindTabChange(t2);
+  ASSERT_NE(change2, nullptr);
+  EXPECT_TRUE(change2->data.is_active);
+  EXPECT_TRUE(change2->data.is_selected);
+  EXPECT_TRUE(change2->mask->is_active);
+  EXPECT_TRUE(change2->mask->is_selected);
+
+  EXPECT_EQ(observer_.FindTabChange(t3), nullptr);
+
+  // Shrinking selection from {t0, t1, t2} to {t0, t1} (active: t2 -> t1) must
+  // emit updates for t1 (newly active) and t2 (deactivated and deselected).
+  observer_.Clear();
+  model_->ExtendSelectionTo(1);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 2u);
+  EXPECT_EQ(observer_.FindTabChange(t0), nullptr);
+  EXPECT_EQ(observer_.FindTabChange(t3), nullptr);
+
+  const mojom::TabChange* shrink1 = observer_.FindTabChange(t1);
+  ASSERT_NE(shrink1, nullptr);
+  EXPECT_TRUE(shrink1->data.is_active);
+  EXPECT_TRUE(shrink1->data.is_selected);
+  EXPECT_TRUE(shrink1->mask->is_active);
+  EXPECT_FALSE(shrink1->mask->is_selected);
+
+  const mojom::TabChange* shrink2 = observer_.FindTabChange(t2);
+  ASSERT_NE(shrink2, nullptr);
+  EXPECT_FALSE(shrink2->data.is_active);
+  EXPECT_FALSE(shrink2->data.is_selected);
+  EXPECT_TRUE(shrink2->mask->is_active);
+  EXPECT_TRUE(shrink2->mask->is_selected);
+}
+
+TEST_F(TabStripModelEventBridgeTest, CtrlToggleSelectAndDeselectEmitsEvents) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+
+  // Ctrl-select t2 -> selected = {t0, t2}, active = t2.
+  observer_.Clear();
+  model_->SelectTabAt(2);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 2u);
+  const mojom::TabChange* select_t0 = observer_.FindTabChange(t0);
+  ASSERT_NE(select_t0, nullptr);
+  EXPECT_FALSE(select_t0->data.is_active);
+  EXPECT_TRUE(select_t0->data.is_selected);
+  EXPECT_TRUE(select_t0->mask->is_active);
+
+  const mojom::TabChange* select_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(select_t2, nullptr);
+  EXPECT_TRUE(select_t2->data.is_active);
+  EXPECT_TRUE(select_t2->data.is_selected);
+  EXPECT_TRUE(select_t2->mask->is_active);
+  EXPECT_TRUE(select_t2->mask->is_selected);
+  EXPECT_EQ(observer_.FindTabChange(t1), nullptr);
+
+  // Ctrl-select t1 -> selected = {t0, t1, t2}, active = t1, anchor = t1.
+  observer_.Clear();
+  model_->SelectTabAt(1);
+  ASSERT_NE(observer_.FindTabChange(t1), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(t1)->data.is_selected);
+  EXPECT_TRUE(observer_.FindTabChange(t1)->mask->is_selected);
+
+  // Ctrl-deselect non-active, non-anchor t2 -> only t2 changes.
+  observer_.Clear();
+  model_->DeselectTabAt(2);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 1u);
+  const mojom::TabChange* deselect_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(deselect_t2, nullptr);
+  EXPECT_FALSE(deselect_t2->data.is_active);
+  EXPECT_FALSE(deselect_t2->data.is_selected);
+  EXPECT_FALSE(deselect_t2->mask->is_active);
+  EXPECT_TRUE(deselect_t2->mask->is_selected);
+
+  // Ctrl-deselect active t1 -> selected = {t0}, active = t0.
+  observer_.Clear();
+  model_->DeselectTabAt(1);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 2u);
+  const mojom::TabChange* reactivated_t0 = observer_.FindTabChange(t0);
+  ASSERT_NE(reactivated_t0, nullptr);
+  EXPECT_TRUE(reactivated_t0->data.is_active);
+  EXPECT_TRUE(reactivated_t0->data.is_selected);
+  EXPECT_TRUE(reactivated_t0->mask->is_active);
+
+  const mojom::TabChange* deselect_t1 = observer_.FindTabChange(t1);
+  ASSERT_NE(deselect_t1, nullptr);
+  EXPECT_FALSE(deselect_t1->data.is_active);
+  EXPECT_FALSE(deselect_t1->data.is_selected);
+  EXPECT_TRUE(deselect_t1->mask->is_active);
+  EXPECT_TRUE(deselect_t1->mask->is_selected);
+}
+
+TEST_F(TabStripModelEventBridgeTest, SplitTabCreateAndActivationFanOut) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+  ASSERT_EQ(model_->active_index(), 1);
+
+  // Creating Split(t1, t2) while t1 is active selects t2 without changing t1's
+  // active or selected state, so only t2 emits a TabChange event.
+  observer_.Clear();
+  model_->AddToNewSplit({2}, split_tabs::SplitTabVisualData(),
+                        split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 1u);
+  EXPECT_EQ(observer_.FindTabChange(t1), nullptr);
+
+  const mojom::TabChange* split_create_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(split_create_t2, nullptr);
+  EXPECT_FALSE(split_create_t2->data.is_active);
+  EXPECT_TRUE(split_create_t2->data.is_selected);
+  EXPECT_TRUE(split_create_t2->mask->is_selected);
+
+  // Switching away from Split(t1, t2) to t0 must deselect both split panes.
+  observer_.Clear();
+  model_->ActivateTabAt(0);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 3u);
+  const mojom::TabChange* leave_t0 = observer_.FindTabChange(t0);
+  ASSERT_NE(leave_t0, nullptr);
+  EXPECT_TRUE(leave_t0->data.is_active);
+  EXPECT_TRUE(leave_t0->data.is_selected);
+
+  const mojom::TabChange* leave_t1 = observer_.FindTabChange(t1);
+  ASSERT_NE(leave_t1, nullptr);
+  EXPECT_FALSE(leave_t1->data.is_active);
+  EXPECT_FALSE(leave_t1->data.is_selected);
+  EXPECT_TRUE(leave_t1->mask->is_active);
+  EXPECT_TRUE(leave_t1->mask->is_selected);
+
+  const mojom::TabChange* leave_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(leave_t2, nullptr);
+  EXPECT_FALSE(leave_t2->data.is_active);
+  EXPECT_FALSE(leave_t2->data.is_selected);
+  EXPECT_FALSE(leave_t2->mask->is_active);
+  EXPECT_TRUE(leave_t2->mask->is_selected);
+
+  // Switching back into Split(t1, t2) by activating t1 must emit is_selected =
+  // true for sibling pane t2 as well as t1.
+  observer_.Clear();
+  model_->ActivateTabAt(1);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 3u);
+  const mojom::TabChange* enter_t0 = observer_.FindTabChange(t0);
+  ASSERT_NE(enter_t0, nullptr);
+  EXPECT_FALSE(enter_t0->data.is_active);
+  EXPECT_FALSE(enter_t0->data.is_selected);
+
+  const mojom::TabChange* enter_t1 = observer_.FindTabChange(t1);
+  ASSERT_NE(enter_t1, nullptr);
+  EXPECT_TRUE(enter_t1->data.is_active);
+  EXPECT_TRUE(enter_t1->data.is_selected);
+  EXPECT_TRUE(enter_t1->mask->is_active);
+  EXPECT_TRUE(enter_t1->mask->is_selected);
+
+  const mojom::TabChange* enter_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(enter_t2, nullptr);
+  EXPECT_FALSE(enter_t2->data.is_active);
+  EXPECT_TRUE(enter_t2->data.is_selected);
+  EXPECT_FALSE(enter_t2->mask->is_active);
+  EXPECT_TRUE(enter_t2->mask->is_selected);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       SplitTabActivePaneSwitchNotifiesBothPanes) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+  model_->AddToNewSplit({2}, split_tabs::SplitTabVisualData(),
+                        split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  // Switching active pane within Split(t1, t2) notifies both panes.
+  observer_.Clear();
+  model_->ActivateTabAt(2);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 2u);
+  const mojom::TabChange* swap_t1 = observer_.FindTabChange(t1);
+  ASSERT_NE(swap_t1, nullptr);
+  EXPECT_FALSE(swap_t1->data.is_active);
+  EXPECT_TRUE(swap_t1->data.is_selected);
+  EXPECT_TRUE(swap_t1->mask->is_active);
+  EXPECT_FALSE(swap_t1->mask->is_selected);
+
+  const mojom::TabChange* swap_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(swap_t2, nullptr);
+  EXPECT_TRUE(swap_t2->data.is_active);
+  EXPECT_TRUE(swap_t2->data.is_selected);
+  EXPECT_TRUE(swap_t2->mask->is_active);
+  EXPECT_FALSE(swap_t2->mask->is_selected);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       SplitTabCtrlToggleSelectAndDeselectFanOut) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+  model_->AddToNewSplit({2}, split_tabs::SplitTabVisualData(),
+                        split_tabs::SplitTabCreatedSource::kToolbarButton);
+
+  // Ctrl-toggle selecting Split(t1, t2) while t0 is active must emit
+  // is_selected = true for both split panes.
+  model_->ActivateTabAt(0);
+  observer_.Clear();
+  model_->SelectTabAt(1);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 3u);
+  const mojom::TabChange* ctrl_sel_t1 = observer_.FindTabChange(t1);
+  ASSERT_NE(ctrl_sel_t1, nullptr);
+  EXPECT_TRUE(ctrl_sel_t1->data.is_active);
+  EXPECT_TRUE(ctrl_sel_t1->data.is_selected);
+  EXPECT_TRUE(ctrl_sel_t1->mask->is_selected);
+
+  const mojom::TabChange* ctrl_sel_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(ctrl_sel_t2, nullptr);
+  EXPECT_FALSE(ctrl_sel_t2->data.is_active);
+  EXPECT_TRUE(ctrl_sel_t2->data.is_selected);
+  EXPECT_TRUE(ctrl_sel_t2->mask->is_selected);
+
+  // Ctrl-toggle deselecting Split(t1, t2) must emit is_selected = false for
+  // both split panes.
+  observer_.Clear();
+  model_->DeselectTabAt(1);
+
+  EXPECT_EQ(observer_.tab_changes().size(), 3u);
+  const mojom::TabChange* ctrl_desel_t1 = observer_.FindTabChange(t1);
+  ASSERT_NE(ctrl_desel_t1, nullptr);
+  EXPECT_FALSE(ctrl_desel_t1->data.is_active);
+  EXPECT_FALSE(ctrl_desel_t1->data.is_selected);
+  EXPECT_TRUE(ctrl_desel_t1->mask->is_selected);
+
+  const mojom::TabChange* ctrl_desel_t2 = observer_.FindTabChange(t2);
+  ASSERT_NE(ctrl_desel_t2, nullptr);
+  EXPECT_FALSE(ctrl_desel_t2->data.is_active);
+  EXPECT_FALSE(ctrl_desel_t2->data.is_selected);
+  EXPECT_TRUE(ctrl_desel_t2->mask->is_selected);
+}
+
+TEST_F(TabStripModelEventBridgeTest, SelectionChangesDuringTabRemoval) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+
+  // Case 1: Removing sole active tab t0 at index 0 shifts t1 into index 0 and
+  // makes t1 newly active and selected. Handle-based diffing across `old_state`
+  // and `new_state` must report mask->is_selected = true for t1.
+  observer_.Clear();
+  CloseTabAt(0);
+
+  ASSERT_EQ(observer_.closed_node_ids().size(), 1u);
+  EXPECT_EQ(observer_.closed_node_ids()[0], NodeId::FromTabHandle(t0));
+  EXPECT_EQ(observer_.FindTabChange(t0), nullptr);
+
+  const mojom::TabChange* promoted_t1 = observer_.FindTabChange(t1);
+  ASSERT_NE(promoted_t1, nullptr);
+  EXPECT_TRUE(promoted_t1->data.is_active);
+  EXPECT_TRUE(promoted_t1->data.is_selected);
+  EXPECT_TRUE(promoted_t1->mask->is_active);
+  EXPECT_TRUE(promoted_t1->mask->is_selected);
+  EXPECT_EQ(observer_.FindTabChange(t2), nullptr);
+
+  // Case 2: Multi-select {t1, t3} (skipping t2) with t1 active, then remove
+  // t1. TabStripModel keeps t3 selected and promotes it to active while t2
+  // shifts into index 0 (unselected). Must notify t3 without emitting a
+  // spurious event for shifted unselected t2.
+  const tabs::TabHandle t3 = AppendTab(/*foreground=*/false);
+  ui::ListSelectionModel multi_selection;
+  multi_selection.AddIndexToSelection(0);  // t1
+  multi_selection.AddIndexToSelection(2);  // t3
+  multi_selection.set_active(0);
+  multi_selection.set_anchor(0);
+  model_->SetSelectionFromModel(multi_selection);
+
+  observer_.Clear();
+  CloseTabAt(0);  // Removes t1.
+
+  ASSERT_EQ(observer_.closed_node_ids().size(), 1u);
+  EXPECT_EQ(observer_.closed_node_ids()[0], NodeId::FromTabHandle(t1));
+  EXPECT_EQ(observer_.FindTabChange(t1), nullptr);
+  EXPECT_EQ(observer_.FindTabChange(t2), nullptr);
+
+  const mojom::TabChange* promoted_t3 = observer_.FindTabChange(t3);
+  ASSERT_NE(promoted_t3, nullptr);
+  EXPECT_TRUE(promoted_t3->data.is_active);
+  EXPECT_TRUE(promoted_t3->data.is_selected);
+  EXPECT_TRUE(promoted_t3->mask->is_active);
+  EXPECT_FALSE(promoted_t3->mask->is_selected);
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       RemovingUnselectedTabBeforeSelectedDoesNotEmitSpuriousSelectionEvents) {
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t2 = AppendTab(/*foreground=*/false);
+  ASSERT_EQ(model_->active_index(), 1);
+
+  // Closing unselected t0 shifts t1 from index 1 to 0, but no tab's selection
+  // or activation state actually changes.
+  observer_.Clear();
+  CloseTabAt(0);
+
+  ASSERT_EQ(observer_.closed_node_ids().size(), 1u);
+  EXPECT_EQ(observer_.closed_node_ids()[0], NodeId::FromTabHandle(t0));
+  EXPECT_TRUE(observer_.tab_changes().empty());
+  EXPECT_TRUE(t1.Get()->IsActivated());
+  EXPECT_TRUE(t1.Get()->IsSelected());
+  EXPECT_FALSE(t2.Get()->IsSelected());
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       AnchorOnlyChangeDoesNotEmitTabChangeEvent) {
+  AppendTab(/*foreground=*/true);
+  AppendTab(/*foreground=*/false);
+  AppendTab(/*foreground=*/false);
+
+  ui::ListSelectionModel initial;
+  initial.AddIndexRangeToSelection(0, 2);
+  initial.set_active(0);
+  initial.set_anchor(0);
+  model_->SetSelectionFromModel(initial);
+
+  // Move only the anchor from t0 to t2 while keeping selected = {t0, t1, t2}
+  // and active = t0 unchanged. Neither mojom::Tab nor TabFieldMask exposes
+  // anchor state, so no TabChange events should be emitted.
+  observer_.Clear();
+  ui::ListSelectionModel anchor_moved = initial;
+  anchor_moved.set_anchor(2);
+  model_->SetSelectionFromModel(anchor_moved);
+
+  EXPECT_TRUE(observer_.tab_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       DetachedTabGroupInsertionEmitsDirectSubtreeWithoutWindowWrapper) {
+  // Set up a source TabStripModel containing a tab group to detach.
+  TestTabStripModelDelegate source_delegate;
+  auto source_model =
+      std::make_unique<TabStripModel>(&source_delegate, &profile_);
+  base::ScopedClosureRunner cleanup_source(base::BindOnce(
+      &TabStripModelEventBridgeTest::CloseAllTabsForModel,
+      base::Unretained(this), base::Unretained(source_model.get())));
+  AppendTab(source_model.get(), /*foreground=*/true);
+  const tabs::TabHandle g0 =
+      AppendTab(source_model.get(), /*foreground=*/false);
+  const tabs::TabHandle g1 =
+      AppendTab(source_model.get(), /*foreground=*/false);
+  const tab_groups::TabGroupId group_id = source_model->AddToNewGroup({1, 2});
+  const tabs::TabCollectionHandle group_handle =
+      source_model->group_model()->GetTabGroup(group_id)->GetCollectionHandle();
+
+  // Destination model already has one tab.
+  AppendTab(/*foreground=*/true);
+  observer_.Clear();
+
+  std::unique_ptr<DetachedTabCollection> detached_group =
+      source_model->DetachTabGroupForInsertion(group_id);
+  model_->InsertDetachedTabGroupAt(std::move(detached_group), /*index=*/1);
+
+  ASSERT_EQ(observer_.collection_created_events().size(), 1u);
+  const mojom::OnCollectionCreatedEventPtr& event =
+      observer_.collection_created_events()[0];
+  EXPECT_EQ(event->position.index(), 1u);
+  EXPECT_EQ(
+      event->position.path().components().back(),
+      NodeId::FromTabCollectionHandle(model_->GetUnpinnedTabsCollectionHandle(
+          TabStripModelAdapterImpl::PassKeyForTesting())));
+
+  // Must be rooted directly at the TabGroup collection, NOT wrapped in a
+  // spurious Data::Window container.
+  ASSERT_TRUE(event->collection);
+  ASSERT_TRUE(event->collection->data);
+  EXPECT_FALSE(event->collection->data->is_window());
+  ASSERT_TRUE(event->collection->data->is_tab_group());
+  EXPECT_EQ(event->collection->data->get_tab_group()->id,
+            NodeId::FromTabCollectionHandle(group_handle));
+
+  ASSERT_EQ(event->collection->children.size(), 2u);
+  ASSERT_TRUE(event->collection->children[0]->data->is_tab());
+  EXPECT_EQ(event->collection->children[0]->data->get_tab().id,
+            NodeId::FromTabHandle(g0));
+  ASSERT_TRUE(event->collection->children[1]->data->is_tab());
+  EXPECT_EQ(event->collection->children[1]->data->get_tab().id,
+            NodeId::FromTabHandle(g1));
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       DetachedSplitTabInsertionEmitsDirectSubtreeWithoutWindowWrapper) {
+  TestTabStripModelDelegate source_delegate;
+  auto source_model =
+      std::make_unique<TabStripModel>(&source_delegate, &profile_);
+  base::ScopedClosureRunner cleanup_source(base::BindOnce(
+      &TabStripModelEventBridgeTest::CloseAllTabsForModel,
+      base::Unretained(this), base::Unretained(source_model.get())));
+  AppendTab(source_model.get(), /*foreground=*/true);
+  const tabs::TabHandle s0 = AppendTab(source_model.get(), /*foreground=*/true);
+  const tabs::TabHandle s1 =
+      AppendTab(source_model.get(), /*foreground=*/false);
+  const split_tabs::SplitTabId split_id = source_model->AddToNewSplit(
+      {2}, split_tabs::SplitTabVisualData(),
+      split_tabs::SplitTabCreatedSource::kToolbarButton);
+  const tabs::TabCollectionHandle split_handle =
+      source_model->GetSplitData(split_id)->GetCollectionHandle();
+
+  AppendTab(/*foreground=*/true);
+  observer_.Clear();
+
+  std::unique_ptr<DetachedTabCollection> detached_split =
+      source_model->DetachSplitTabForInsertion(split_id);
+  model_->InsertDetachedSplitTabAt(std::move(detached_split), /*index=*/1,
+                                   /*pinned=*/false, std::nullopt);
+
+  ASSERT_EQ(observer_.collection_created_events().size(), 1u);
+  const mojom::OnCollectionCreatedEventPtr& event =
+      observer_.collection_created_events()[0];
+  ASSERT_TRUE(event->collection);
+  ASSERT_TRUE(event->collection->data);
+  EXPECT_FALSE(event->collection->data->is_window());
+  ASSERT_TRUE(event->collection->data->is_split_tab());
+  EXPECT_EQ(event->collection->data->get_split_tab()->id,
+            NodeId::FromTabCollectionHandle(split_handle));
+
+  ASSERT_EQ(event->collection->children.size(), 2u);
+  ASSERT_TRUE(event->collection->children[0]->data->is_tab());
+  EXPECT_EQ(event->collection->children[0]->data->get_tab().id,
+            NodeId::FromTabHandle(s0));
+  ASSERT_TRUE(event->collection->children[1]->data->is_tab());
+  EXPECT_EQ(event->collection->children[1]->data->get_tab().id,
+            NodeId::FromTabHandle(s1));
+}
+
+TEST_F(TabStripModelEventBridgeTest, MojoTreeBuilderBuildVsBuildSubtree) {
+  AppendTab(/*foreground=*/true);
+  const tabs::TabHandle g0 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle g1 = AppendTab(/*foreground=*/false);
+  const tab_groups::TabGroupId group_id = model_->AddToNewGroup({1, 2});
+  const tabs::TabCollectionHandle group_handle =
+      model_->group_model()->GetTabGroup(group_id)->GetCollectionHandle();
+
+  MojoTreeBuilder builder(model_.get(), "42");
+
+  // Build(root) wraps the TabStrip root in a Data::Window container.
+  mojom::ContainerPtr full_tree = builder.Build(model_->Root()->GetHandle());
+  ASSERT_TRUE(full_tree->data->is_window());
+  EXPECT_EQ(full_tree->data->get_window()->id, NodeId::FromWindowId("42"));
+  ASSERT_EQ(full_tree->children.size(), 1u);
+  EXPECT_TRUE(full_tree->children[0]->data->is_tab_strip());
+
+  // BuildSubtree(group_handle) returns the TabGroup container directly without
+  // a Data::Window wrapper.
+  mojom::ContainerPtr subtree = builder.BuildSubtree(group_handle);
+  EXPECT_FALSE(subtree->data->is_window());
+  ASSERT_TRUE(subtree->data->is_tab_group());
+  EXPECT_EQ(subtree->data->get_tab_group()->id,
+            NodeId::FromTabCollectionHandle(group_handle));
+  ASSERT_EQ(subtree->children.size(), 2u);
+  EXPECT_EQ(subtree->children[0]->data->get_tab().id,
+            NodeId::FromTabHandle(g0));
+  EXPECT_EQ(subtree->children[1]->data->get_tab().id,
+            NodeId::FromTabHandle(g1));
+
+  // TabStripModelAdapterImpl::GetTabStripTopology wraps the root
+  // TabStripCollection in Data::Window; GetCollectionSubtree returns child
+  // collections directly.
+  mojom::ContainerPtr adapter_root =
+      adapter_->GetTabStripTopology(model_->Root()->GetHandle());
+  ASSERT_TRUE(adapter_root->data->is_window());
+  ASSERT_EQ(adapter_root->children.size(), 1u);
+  EXPECT_TRUE(adapter_root->children[0]->data->is_tab_strip());
+
+  mojom::ContainerPtr adapter_group =
+      adapter_->GetCollectionSubtree(group_handle);
+  EXPECT_FALSE(adapter_group->data->is_window());
+  ASSERT_TRUE(adapter_group->data->is_tab_group());
+  EXPECT_EQ(adapter_group->children.size(), 2u);
+}
+
+}  // namespace
+}  // namespace tabs_api

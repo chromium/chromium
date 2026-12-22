@@ -52,6 +52,12 @@ void TabStripModelAdapterImpl::RemoveCollectionObserver(
   tab_strip_model_->Root()->RemoveObserver(collection_observer);
 }
 
+mojom::ContainerPtr TabStripModelAdapterImpl::GetCollectionSubtree(
+    tabs::TabCollection::Handle collection_handle) const {
+  return MojoTreeBuilder(tab_strip_model_, window_id_)
+      .BuildSubtree(collection_handle);
+}
+
 std::vector<tabs::TabHandle> TabStripModelAdapterImpl::GetTabs() const {
   std::vector<tabs::TabHandle> tabs;
   for (auto* tab : *tab_strip_model_) {

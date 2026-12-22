@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <iterator>
+#include <utility>
 
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
@@ -41,17 +42,17 @@ mojom::OnCollectionCreatedEventPtr ToEvent(
     const tabs::TabCollectionHandle& handle,
     const tabs::TabCollection::Position& position,
     const tabs_api::TabStripModelAdapter& adapter,
-    bool insert_from_detached) {
+    mojom::ContainerPtr detached_collection) {
   auto event = mojom::OnCollectionCreatedEvent::New();
   event->position = tabs_api::Position(
       position.index, adapter.GetPathForCollection(position.parent_handle));
 
-  if (!insert_from_detached) {
+  if (!detached_collection) {
     event->collection = tabs_api::mojom::Container::New();
     event->collection->data =
         tabs_api::converters::BuildMojoTabCollectionData(handle);
   } else {
-    event->collection = adapter.GetTabStripTopology(handle);
+    event->collection = std::move(detached_collection);
   }
   return event;
 }

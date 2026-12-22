@@ -19,7 +19,14 @@ class MojoTreeBuilder {
   MojoTreeBuilder& operator=(const MojoTreeBuilder&) = delete;
   ~MojoTreeBuilder() = default;
 
+  // Builds the full window-rooted tree wrapping `root` in a Data::Window
+  // container.
   mojom::ContainerPtr Build(tabs::TabCollection::Handle root) const;
+
+  // Builds the subtree rooted directly at `collection_root` without wrapping it
+  // in a Data::Window container (used when inserting a detached collection).
+  mojom::ContainerPtr BuildSubtree(
+      tabs::TabCollection::Handle collection_root) const;
 
  private:
   const raw_ptr<const TabStripModel> model_;

@@ -30,6 +30,11 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
   void RemoveCollectionObserver(
       tabs::TabCollectionObserver* collection_observer);
 
+  // Returns the subtree rooted directly at `collection_handle` without a
+  // Data::Window wrapper (used for detached collection insertion events).
+  mojom::ContainerPtr GetCollectionSubtree(
+      tabs::TabCollection::Handle collection_handle) const;
+
   // TabStripModelAdapter:
   std::vector<tabs::TabHandle> GetTabs() const override;
   types::TabStates GetTabStates(tabs::TabHandle) const override;

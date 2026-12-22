@@ -61,8 +61,11 @@ void TabStripModelEventBridge::OnChildrenAdded(
       if (!collection_handle_ptr->Get()) {
         continue;
       }
-      Notify(events::ToEvent(*collection_handle_ptr, position,
-                             *tab_strip_model_adapter_, insert_from_detached));
+      Notify(events::ToEvent(
+          *collection_handle_ptr, position, *tab_strip_model_adapter_,
+          insert_from_detached ? tab_strip_model_adapter_->GetCollectionSubtree(
+                                     *collection_handle_ptr)
+                               : nullptr));
     }
   }
 }

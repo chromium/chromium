@@ -58,19 +58,34 @@ source_set("tab_strip_model_impl") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "tab_strip_model_adapter_impl_unittest.cc" ]
+  sources = [
+    "tab_strip_model_adapter_impl_unittest.cc",
+    "tab_strip_model_event_bridge_unittest.cc",
+  ]
 
   deps = [
     ":tab_strip_model_impl",
     "converters",
+    "tree_builder",
+    "//base",
+    "//chrome/browser/ui:tab_ui_helper",
+    "//chrome/browser/ui/tabs:tab_enums",
     "//chrome/browser/ui/tabs:tab_group",
     "//chrome/browser/ui/tabs:tab_model",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:test_support",
+    "//chrome/browser/ui/tabs/alert:tab_alert",
     "//chrome/test/base:testing_profile",
+    "//components/browser_apis/tab_strip:mojom",
+    "//components/browser_apis/tab_strip/events",
     "//components/browser_apis/tab_strip/types",
+    "//components/favicon/content",
+    "//components/split_tabs",
+    "//components/tab_groups",
+    "//components/tabs:public",
     "//content/test:test_support",
     "//testing/gtest",
+    "//ui/base",
   ]
 }
 

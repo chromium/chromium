@@ -23,11 +23,14 @@ mojom::OnTabsCreatedEventPtr ToEvent(
     const tabs::TabCollection::Position& position,
     const tabs_api::TabStripModelAdapter& adapter);
 
+// Converts a collection creation into an event. When `detached_collection` is
+// non-null (for insertions from a detached collection), it is used directly as
+// the event's subtree without a Data::Window wrapper.
 mojom::OnCollectionCreatedEventPtr ToEvent(
     const tabs::TabCollectionHandle& handle,
     const tabs::TabCollection::Position& position,
     const tabs_api::TabStripModelAdapter& adapter,
-    bool insert_from_detached);
+    mojom::ContainerPtr detached_collection);
 
 mojom::OnNodesClosedEventPtr ToEvent(
     const tabs::TabCollectionNodes& removed_handles);
