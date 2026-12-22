@@ -764,17 +764,23 @@ class NetworkContextConfigurationBrowserTest
   std::unique_ptr<network::SimpleURLLoader> live_during_shutdown_simple_loader_;
 };
 
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
+using NetworkContextConfigurationCookieOptionsBrowserTest =
+    NetworkContextConfigurationBrowserTest;
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+using NetworkContextConfigurationProfileCookiesBrowserTest =
+    NetworkContextConfigurationBrowserTest;
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
+using NetworkContextConfigurationCacheBrowserTest =
+    NetworkContextConfigurationBrowserTest;
+
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCookieOptionsBrowserTest,
                        SecureCookiesAllowedForChromeScheme) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
   // The system and SafeBrowsing network contexts don't support cookie options,
   // including the special scheme-based rules.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
-  if (system)
-    return;
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSystem);
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSafeBrowsing);
 
   // Cookies are only allowed for chrome:// schemes requesting a secure origin,
   // so create an HTTPS server.
@@ -823,7 +829,7 @@ std::unique_ptr<net::test_server::HttpResponse> EchoCookieHeader(
   return response;
 }
 
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationProfileCookiesBrowserTest,
                        ThirdPartyCookiesAllowedForExtensions) {
   // TODO(https://crbug.com/40804030): Remove this when updated to use MV3.
   extensions::ScopedTestMV2Enabler mv2_enabler;
@@ -833,11 +839,9 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
   }
 
   // Loading an extension only makes sense for profile contexts.
-  if (GetParam().network_context_type != NetworkContextType::kProfile &&
-      GetParam().network_context_type !=
-          NetworkContextType::kIncognitoProfile) {
-    return;
-  }
+  ASSERT_TRUE(GetParam().network_context_type == NetworkContextType::kProfile ||
+              GetParam().network_context_type ==
+                  NetworkContextType::kIncognitoProfile);
   net::EmbeddedTestServer test_server;
   net::test_server::RegisterDefaultHandlers(&test_server);
   test_server.RegisterRequestHandler(base::BindRepeating(&EchoCookieHeader));
@@ -909,15 +913,14 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest, BasicRequest) {
 }
 
 // Make sure a cache is used when expected.
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest, Cache) {
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCacheBrowserTest, Cache) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // Crashing the network service may corrupt the disk cache, so skip this test
-  // in tests that crash the network service and use an on-disk cache.
-  if (GetParam().network_service_state == NetworkServiceState::kRestarted &&
-      GetHttpCacheType() == StorageType::kDisk) {
-    return;
-  }
+  // Crashing the network service may corrupt the disk cache, so this fixture
+  // excludes restarting the network service with an on-disk cache.
+  ASSERT_FALSE(GetParam().network_service_state ==
+                   NetworkServiceState::kRestarted &&
+               GetHttpCacheType() == StorageType::kDisk);
 
   // Make a request whose response should be cached.
   GURL request_url = embedded_test_server()->GetURL(kCacheRandomPath);
@@ -1024,7 +1027,8 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest, CacheIsolation) {
 // Make sure an on-disk cache is used when expected. PRE_DiskCache populates the
 // cache. DiskCache then makes sure the cache entry is still there (Or not) as
 // expected.
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest, PRE_DiskCache) {
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCacheBrowserTest,
+                       PRE_DiskCache) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
   // Save test URL to disk, so it can be used in the next test (Test server uses
@@ -1075,16 +1079,15 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest, PRE_DiskCache) {
 #else
 #define MAYBE_DiskCache DiskCache
 #endif
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCacheBrowserTest,
                        MAYBE_DiskCache) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
-  // Crashing the network service may corrupt the disk cache, so skip this phase
-  // in tests that crash the network service and use an on-disk cache.
-  if (GetParam().network_service_state == NetworkServiceState::kRestarted &&
-      GetHttpCacheType() == StorageType::kDisk) {
-    return;
-  }
+  // Crashing the network service may corrupt the disk cache, so this fixture
+  // excludes restarting the network service with an on-disk cache.
+  ASSERT_FALSE(GetParam().network_service_state ==
+                   NetworkServiceState::kRestarted &&
+               GetHttpCacheType() == StorageType::kDisk);
 
   // Load URL from the above test body to disk.
   base::ScopedAllowBlockingForTesting allow_blocking;
@@ -1545,17 +1548,14 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
 #define MAYBE_PRE_ThirdPartyCookiesBlocked PRE_ThirdPartyCookiesBlocked
 #define MAYBE_ThirdPartyCookiesBlocked ThirdPartyCookiesBlocked
 #endif
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCookieOptionsBrowserTest,
                        MAYBE_PRE_ThirdPartyCookiesBlocked) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
   // The system and SafeBrowsing network contexts don't support the third party
   // cookie blocking options, since they have no notion of third parties.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
-  if (system)
-    return;
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSystem);
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSafeBrowsing);
 
   GetPrefService()->SetInteger(
       prefs::kCookieControlsMode,
@@ -1567,17 +1567,14 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
 }
 
 // Disabled due to flakiness. See https://crbug.com/40718681.
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCookieOptionsBrowserTest,
                        MAYBE_ThirdPartyCookiesBlocked) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
   // The system and SafeBrowsing network contexts don't support the third party
   // cookie blocking options, since they have no notion of third parties.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
-  if (system)
-    return;
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSystem);
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSafeBrowsing);
 
   // The third-party cookies pref should carry over to the next session.
   EXPECT_EQ(
@@ -1598,17 +1595,14 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
   EXPECT_FALSE(GetCookies(https_server()->base_url()).empty());
 }
 
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCookieOptionsBrowserTest,
                        PRE_CookieSettings) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
   // The system and SafeBrowsing network contexts don't respect cookie blocking
   // options, which are per-profile.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
-  if (system)
-    return;
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSystem);
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSafeBrowsing);
 
   CookieSettingsFactory::GetForProfile(browser()->GetProfile())
       ->SetDefaultCookieSetting(CONTENT_SETTING_BLOCK);
@@ -1619,16 +1613,14 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest,
   EXPECT_TRUE(GetCookies(embedded_test_server()->base_url()).empty());
 }
 
-IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationBrowserTest, CookieSettings) {
+IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationCookieOptionsBrowserTest,
+                       CookieSettings) {
   if (IsRestartStateWithInProcessNetworkService())
     return;
   // The system and SafeBrowsing network contexts don't respect cookie blocking
   // options, which are per-profile.
-  bool system =
-      GetParam().network_context_type == NetworkContextType::kSystem ||
-      GetParam().network_context_type == NetworkContextType::kSafeBrowsing;
-  if (system)
-    return;
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSystem);
+  ASSERT_NE(GetParam().network_context_type, NetworkContextType::kSafeBrowsing);
 
   // The content settings should carry over to the next session.
   SetCookie(CookieType::kFirstParty, CookiePersistenceType::kSession,
@@ -2411,6 +2403,61 @@ IN_PROC_BROWSER_TEST_P(NetworkContextConfigurationReportingAndNelBrowserTest,
       ::testing::Values(TEST_CASES(NetworkContextType::kIncognitoProfile)))
 
 INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(NetworkContextConfigurationBrowserTest);
+
+// Sub-fixture instantiations excluding context/state combinations where tests
+// immediately return without executing.
+INSTANTIATE_EXTENSION_TESTS(
+    NetworkContextConfigurationCookieOptionsBrowserTest)
+INSTANTIATE_TEST_SUITE_P(
+    ProfileMainNetworkContext,
+    NetworkContextConfigurationCookieOptionsBrowserTest,
+    ::testing::Values(TEST_CASES(NetworkContextType::kProfile)));
+INSTANTIATE_TEST_SUITE_P(
+    IncognitoProfileMainNetworkContext,
+    NetworkContextConfigurationCookieOptionsBrowserTest,
+    ::testing::Values(TEST_CASES(NetworkContextType::kIncognitoProfile)));
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+INSTANTIATE_TEST_SUITE_P(
+    ProfileMainNetworkContext,
+    NetworkContextConfigurationProfileCookiesBrowserTest,
+    ::testing::Values(TEST_CASES(NetworkContextType::kProfile)));
+INSTANTIATE_TEST_SUITE_P(
+    IncognitoProfileMainNetworkContext,
+    NetworkContextConfigurationProfileCookiesBrowserTest,
+    ::testing::Values(TEST_CASES(NetworkContextType::kIncognitoProfile)));
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
+
+#if BUILDFLAG(ENABLE_EXTENSIONS)
+INSTANTIATE_TEST_SUITE_P(
+    OnDiskApp,
+    NetworkContextConfigurationCacheBrowserTest,
+    ::testing::Values(TestCase({NetworkServiceState::kEnabled,
+                                NetworkContextType::kOnDiskApp})));
+INSTANTIATE_TEST_SUITE_P(
+    InMemoryApp,
+    NetworkContextConfigurationCacheBrowserTest,
+    ::testing::Values(TEST_CASES(NetworkContextType::kInMemoryApp)));
+INSTANTIATE_TEST_SUITE_P(
+    OnDiskAppWithIncognitoProfile,
+    NetworkContextConfigurationCacheBrowserTest,
+    ::testing::Values(
+        TEST_CASES(NetworkContextType::kOnDiskAppWithIncognitoProfile)));
+#endif  // BUILDFLAG(ENABLE_EXTENSIONS)
+INSTANTIATE_TEST_SUITE_P(
+    SystemNetworkContext,
+    NetworkContextConfigurationCacheBrowserTest,
+    ::testing::Values(TEST_CASES(NetworkContextType::kSystem)));
+INSTANTIATE_SAFE_BROWSING_TESTS(NetworkContextConfigurationCacheBrowserTest)
+INSTANTIATE_TEST_SUITE_P(
+    ProfileMainNetworkContext,
+    NetworkContextConfigurationCacheBrowserTest,
+    ::testing::Values(TestCase({NetworkServiceState::kEnabled,
+                                NetworkContextType::kProfile})));
+INSTANTIATE_TEST_SUITE_P(
+    IncognitoProfileMainNetworkContext,
+    NetworkContextConfigurationCacheBrowserTest,
+    ::testing::Values(TEST_CASES(NetworkContextType::kIncognitoProfile)));
 INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(
     NetworkContextConfigurationFixedPortBrowserTest);
 INSTANTIATE_TEST_CASES_FOR_TEST_FIXTURE(
