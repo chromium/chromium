@@ -535,27 +535,6 @@ struct ClientHintsExtendedData {
         !frame_tree_node || frame_tree_node->IsOutermostMainFrame();
     if (is_outermost_main_frame) {
       main_frame_origin = resource_origin;
-    } else if (frame_tree_node->IsInFencedFrameTree()) {
-      // TODO(crbug.com/40263100) Add WPT tests and specify the behavior
-      // of client hints delegation for subframes inside FencedFrames.
-      // Test cases should cover this 3 layers nested frames case, from top to
-      // bottom:
-      // 1. Fenced frame.
-      // 2. Urn iframe.
-      // 3. Iframe.
-      // `GetFencedFrameProperties()` called from the iframe returns the
-      // fenced frame properties from the urn iframe because it does a bottom
-      // up traversal.
-      // See crbug.com/1470634.
-      const std::optional<FencedFrameProperties>& fenced_frame_properties =
-          frame_tree_node->GetFencedFrameProperties();
-      base::span<const network::mojom::PermissionsPolicyFeature> permissions;
-      if (fenced_frame_properties) {
-        permissions = fenced_frame_properties->effective_enabled_permissions();
-      }
-      permissions_policy =
-          network::PermissionsPolicy::CreateFixedForFencedFrame(
-              resource_origin, /*header_policy=*/{}, permissions);
     } else {
       RenderFrameHostImpl* main_frame =
           frame_tree_node->frame_tree().GetMainFrame();

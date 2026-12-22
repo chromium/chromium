@@ -2231,8 +2231,7 @@ TEST_F(RenderFrameHostImplMimeHandlerTest,
   url::Origin extension_origin = url::Origin::Create(GURL(kExtensionUrl));
   net::IsolationInfo info =
       extension_frame->ComputeIsolationInfoForSubresourcesForPendingCommit(
-          extension_origin, /*is_credentialless=*/false,
-          /*fenced_frame_nonce_for_navigation=*/std::nullopt);
+          extension_origin, /*is_credentialless=*/false);
 
   EXPECT_EQ(extension_origin, info.top_frame_origin());
 }

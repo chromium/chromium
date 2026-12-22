@@ -22,7 +22,6 @@
 #include "services/network/public/mojom/url_loader_factory.mojom-shared.h"
 #include "services/network/public/mojom/url_response_head.mojom-shared.h"
 #include "services/network/public/mojom/web_client_hints_types.mojom-shared.h"
-#include "third_party/blink/public/common/fenced_frame/redacted_fenced_frame_config.h"
 #include "third_party/blink/public/common/frame/frame_policy.h"
 #include "third_party/blink/public/common/frame/view_transition_state.h"
 #include "third_party/blink/public/common/storage_key/storage_key.h"
@@ -558,11 +557,6 @@ struct BLINK_EXPORT WebNavigationParams {
   // response Link headers).
   std::vector<WebPreconnectInfo> preconnects;
 
-  // If this is a navigation to fenced frame from an interest group auction,
-  // contains URNs mapped to the ad components returned by the winning bid.
-  // Null, otherwise.
-  std::optional<std::vector<WebURL>> ad_auction_components;
-
   // Whether the current context would be allowed to create an opaque-ads
   //  frame (based on the browser-side calculations). See
   // NavigatorAuction::canLoadAdAuctionFencedFrame for usage and
@@ -578,14 +572,6 @@ struct BLINK_EXPORT WebNavigationParams {
   // Provides cached state from the previous Document that will be replaced by
   // this navigation for a ViewTransition.
   std::optional<ViewTransitionState> view_transition_state;
-
-  // If this is a navigation to an "opaque-ads" fenced frame through an ad
-  // auction, this stores the collection of properties that were loaded into a
-  // fenced frame to specify its behavior. This is read into an inner
-  // `FencedFrameConfig` object to give a fenced frame access to the
-  // components associated with the winning bid in an auction.
-  std::optional<FencedFrame::RedactedFencedFrameProperties>
-      fenced_frame_properties;
 
   // Maps the blink runtime-enabled features modified in the browser process to
   // their new enabled/disabled status:

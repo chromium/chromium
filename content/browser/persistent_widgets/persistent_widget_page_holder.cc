@@ -197,7 +197,6 @@ void PersistentWidgetPageHolder::Attach(
       /*started_by_ad=*/false,
       /*actual_navigation_start_time=*/now,
       /*navigation_start_time=*/now,
-      /*is_embedder_initiated_fenced_frame_navigation=*/false,
       /*is_container_initiated=*/false,
       /*has_rel_opener=*/false);
 }

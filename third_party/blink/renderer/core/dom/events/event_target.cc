@@ -37,6 +37,7 @@
 #include "base/format_macros.h"
 #include "base/memory/raw_ptr_exclusion.h"
 #include "base/time/time.h"
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "third_party/blink/renderer/bindings/core/v8/js_based_event_listener.h"
 #include "third_party/blink/renderer/bindings/core/v8/js_event_handler_for_content_attribute.h"
 #include "third_party/blink/renderer/bindings/core/v8/js_event_listener.h"

@@ -43,7 +43,6 @@
 #include "net/storage_access_api/status.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
-#include "third_party/blink/public/common/fenced_frame/redacted_fenced_frame_config.h"
 #include "third_party/blink/public/common/frame/view_transition_state.h"
 #include "third_party/blink/public/common/loader/loading_behavior_flag.h"
 #include "third_party/blink/public/common/permissions_policy/document_policy.h"
@@ -468,15 +467,6 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
   };
   const Vector<Preconnect>& GetPreconnects() const { return preconnects_; }
 
-  const std::optional<Vector<KURL>>& AdAuctionComponents() const {
-    return ad_auction_components_;
-  }
-
-  const std::optional<FencedFrame::RedactedFencedFrameProperties>&
-  FencedFrameProperties() const {
-    return fenced_frame_properties_;
-  }
-
   // Detect if the page is reloaded or after form submitted. This method is
   // called in order to disable some interventions or optimizations based on the
   // heuristic that the user might reload the page when interventions cause
@@ -889,11 +879,6 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
   HashMap<KURL, EarlyHintsPreloadEntry> early_hints_preloaded_resources_;
   Vector<Preconnect> preconnects_;
 
-  // If this is a navigation to fenced frame from an interest group auction,
-  // contains URNs to the ad components returned by the winning bid. Null,
-  // otherwise.
-  std::optional<Vector<KURL>> ad_auction_components_;
-
   std::unique_ptr<ExtraData> extra_data_;
 
   const network::mojom::NavigationDeliveryType navigation_delivery_type_;
@@ -901,9 +886,6 @@ class CORE_EXPORT DocumentLoader : public GarbageCollected<DocumentLoader>,
   // Provides state from the previous Document that will be replaced by this
   // navigation for a ViewTransition.
   std::optional<ViewTransitionState> view_transition_state_;
-
-  std::optional<FencedFrame::RedactedFencedFrameProperties>
-      fenced_frame_properties_;
 
   // The StorageAccessApiStatus that the document should be loaded with.
   net::StorageAccessApiStatus storage_access_api_status_;

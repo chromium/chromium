@@ -226,7 +226,7 @@ blink::WebView* AgentSchedulingGroup::CreateWebView(
 
   blink::WebView* web_view = blink::WebView::Create(
       new SelfOwnedWebViewClient(), params->hidden,
-      std::move(params->prerender_param), /*fenced_frame_mode=*/std::nullopt,
+      std::move(params->prerender_param),
       /*compositing_enabled=*/true, params->never_composited,
       opener_frame ? opener_frame->View() : nullptr,
       std::move(params->blink_page_broadcast), agent_group_scheduler(),

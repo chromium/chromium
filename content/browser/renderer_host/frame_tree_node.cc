@@ -1066,62 +1066,6 @@ bool FrameTreeNode::IsInFencedFrameTree() const {
   return false;
 }
 
-FrameTreeNode* FrameTreeNode::GetClosestAncestorWithFencedFrameProperties() {
-  FrameTreeNode* node = this;
-  while (node) {
-    if (node->fenced_frame_properties_.has_value()) {
-      return node;
-    }
-    node = node->parent() ? node->parent()->frame_tree_node() : nullptr;
-  }
-
-  return nullptr;
-}
-
-std::optional<FencedFrameProperties>& FrameTreeNode::GetFencedFrameProperties(
-    FencedFramePropertiesNodeSource node_source) {
-  if (node_source == FencedFramePropertiesNodeSource::kFrameTreeRoot) {
-    return frame_tree().root()->fenced_frame_properties_;
-  }
-
-  // The only other option is `kClosestAncestor`. In this case the fenced frame
-  // properties are obtained by a bottom-up traversal.
-  CHECK_EQ(node_source, FencedFramePropertiesNodeSource::kClosestAncestor);
-
-  FrameTreeNode* node = GetClosestAncestorWithFencedFrameProperties();
-
-  return node ? node->fenced_frame_properties_ : fenced_frame_properties_;
-}
-
-std::optional<base::UnguessableToken> FrameTreeNode::GetFencedFrameNonce() {
-  // For partition nonce, all nested frame inside a fenced frame tree should
-  // operate on the partition nonce of the frame tree root.
-  auto& root_fenced_frame_properties = GetFencedFrameProperties(
-      /*node_source=*/FencedFramePropertiesNodeSource::kFrameTreeRoot);
-  if (!root_fenced_frame_properties.has_value()) {
-    return std::nullopt;
-  }
-  if (root_fenced_frame_properties->partition_nonce().has_value()) {
-    return root_fenced_frame_properties->partition_nonce()
-        ->GetValueIgnoringVisibility();
-  }
-  // It is only possible for there to be `FencedFrameProperties` but no
-  // partition nonce in urn iframes (when not nested inside a fenced frame).
-  CHECK(blink::features::IsAllowURNsInIframeEnabled());
-  CHECK(!IsInFencedFrameTree());
-  return std::nullopt;
-}
-
-void FrameTreeNode::SetFencedFramePropertiesIfNeeded() {
-  if (!IsFencedFrameRoot()) {
-    return;
-  }
-
-  // The fenced frame properties are set only on the fenced frame root.
-  // In the future, they will be set on the FrameTree instead.
-  fenced_frame_properties_ = FencedFrameProperties();
-}
-
 bool FrameTreeNode::IsErrorPageIsolationEnabled() const {
   // Error page isolation is enabled for main frames only (crbug.com/1092524).
   return SiteIsolationPolicy::IsErrorPageIsolationEnabled(IsMainFrame());

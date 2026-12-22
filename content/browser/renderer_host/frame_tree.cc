@@ -436,8 +436,6 @@ FrameTreeNode* FrameTree::AddFrame(
       devtools_navigation_token, frame_policy, frame_name, frame_unique_name,
       std::move(sandbox_origin_token));
 
-  added_node->SetFencedFramePropertiesIfNeeded();
-
   if (browser_interface_broker_receiver.is_valid()) {
     added_node->current_frame_host()->BindBrowserInterfaceBrokerReceiver(
         std::move(browser_interface_broker_receiver));
@@ -1069,7 +1067,6 @@ void FrameTree::Init(SiteInstanceImpl* main_frame_site_instance,
   root_.render_manager()->InitRoot(main_frame_site_instance,
                                    renderer_initiated_creation, frame_policy,
                                    main_frame_name, devtools_frame_token);
-  root_.SetFencedFramePropertiesIfNeeded();
 
   // The initial empty document should inherit the origin (the origin may
   // change after the first commit) and other state (such as the

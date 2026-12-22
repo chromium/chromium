@@ -440,8 +440,6 @@ WebView* WebView::Create(
     WebViewClient* client,
     bool is_hidden,
     blink::mojom::PrerenderParamPtr prerender_param,
-    std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-        fenced_frame_mode,
     bool compositing_enabled,
     bool widgets_never_composited,
     WebView* opener,
@@ -459,20 +457,17 @@ WebView* WebView::Create(
       client,
       is_hidden ? mojom::blink::PageVisibilityState::kHidden
                 : mojom::blink::PageVisibilityState::kVisible,
-      std::move(prerender_param), fenced_frame_mode, compositing_enabled,
-      widgets_never_composited, To<WebViewImpl>(opener), std::move(page_handle),
-      agent_group_scheduler, session_storage_namespace_id,
-      std::move(page_base_background_color), browsing_context_group_token,
-      color_provider_colors, history_index, history_length,
-      is_persistent_widget);
+      std::move(prerender_param), compositing_enabled, widgets_never_composited,
+      To<WebViewImpl>(opener), std::move(page_handle), agent_group_scheduler,
+      session_storage_namespace_id, std::move(page_base_background_color),
+      browsing_context_group_token, color_provider_colors, history_index,
+      history_length, is_persistent_widget);
 }
 
 WebViewImpl* WebViewImpl::Create(
     WebViewClient* client,
     mojom::blink::PageVisibilityState visibility,
     blink::mojom::PrerenderParamPtr prerender_param,
-    std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-        fenced_frame_mode,
     bool compositing_enabled,
     bool widgets_never_composited,
     WebViewImpl* opener,
@@ -485,13 +480,13 @@ WebViewImpl* WebViewImpl::Create(
     int32_t history_index,
     int32_t history_length,
     bool is_persistent_widget) {
-  return new WebViewImpl(
-      client, visibility, std::move(prerender_param), fenced_frame_mode,
-      compositing_enabled, widgets_never_composited, opener,
-      std::move(page_handle), agent_group_scheduler,
-      session_storage_namespace_id, std::move(page_base_background_color),
-      browsing_context_group_token, color_provider_colors, history_index,
-      history_length, is_persistent_widget);
+  return new WebViewImpl(client, visibility, std::move(prerender_param),
+                         compositing_enabled, widgets_never_composited, opener,
+                         std::move(page_handle), agent_group_scheduler,
+                         session_storage_namespace_id,
+                         std::move(page_base_background_color),
+                         browsing_context_group_token, color_provider_colors,
+                         history_index, history_length, is_persistent_widget);
 }
 
 size_t WebView::GetWebViewCount() {
@@ -531,8 +526,6 @@ WebViewImpl::WebViewImpl(
     WebViewClient* client,
     mojom::blink::PageVisibilityState visibility,
     blink::mojom::PrerenderParamPtr prerender_param,
-    std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-        fenced_frame_mode,
     bool does_composite,
     bool widgets_never_composited,
     WebViewImpl* opener,
@@ -598,15 +591,6 @@ WebViewImpl::WebViewImpl(
 
   if (is_persistent_widget) {
     page_->SetIsMainFramePersistentWidgetRoot();
-  }
-
-  if (fenced_frame_mode && features::IsFencedFramesEnabled()) {
-    page_->SetIsMainFrameFencedFrameRoot();
-    page_->SetDeprecatedFencedFrameMode(*fenced_frame_mode);
-  } else {
-    // `fenced_frame_mode` should only be set if creating an MPArch
-    // fenced frame.
-    DCHECK(!fenced_frame_mode);
   }
 
   dev_tools_emulator_ = MakeGarbageCollected<DevToolsEmulator>(this);

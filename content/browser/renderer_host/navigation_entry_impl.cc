@@ -1100,7 +1100,6 @@ NavigationEntryImpl::ConstructCommitNavigationParams(
           soft_navigation_heuristics_task_id,
           /*modified_runtime_features=*/
           base::flat_map<::blink::mojom::RuntimeFeature, bool>(),
-          /*fenced_frame_properties=*/std::nullopt,
           /*not_restored_reasons=*/nullptr,
           /*load_with_storage_access=*/
           net::StorageAccessApiStatus::kNone,

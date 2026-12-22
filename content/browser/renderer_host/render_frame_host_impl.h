@@ -1078,13 +1078,9 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // `is_credentialless` to true if the navigation will be loaded as a
   // credentialless document (note that the navigation might be committing a
   // credentialless document even if the document currently loaded in this RFH
-  // is not credentialless, and vice versa). Populate
-  // `fenced_frame_nonce_for_navigation` with
-  // `NavigationRequest::ComputeFencedFrameNonce()`.
-  net::IsolationInfo ComputeIsolationInfoForNavigation(
-      const GURL& destination,
-      bool is_credentialless,
-      std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation);
+  // is not credentialless, and vice versa).
+  net::IsolationInfo ComputeIsolationInfoForNavigation(const GURL& destination,
+                                                       bool is_credentialless);
 
   // Computes the IsolationInfo for this frame to |destination|.
   net::IsolationInfo ComputeIsolationInfoForNavigation(const GURL& destination);
@@ -1093,12 +1089,9 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // |main_world_origin_for_url_loader_factory| is committed to this frame. The
   // boolean `is_credentialless` specifies whether this frame will commit an
   // credentialless document.
-  // Populate `fenced_frame_nonce_for_navigation` with
-  // `NavigationRequest::ComputeFencedFrameNonce()`.
   net::IsolationInfo ComputeIsolationInfoForSubresourcesForPendingCommit(
       const url::Origin& main_world_origin_for_url_loader_factory,
-      bool is_credentialless,
-      std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation);
+      bool is_credentialless);
 
   // Computes site_for_cookies for this frame. A non-empty result denotes which
   // domains are considered first-party to the top-level site when resources are
@@ -2954,11 +2947,7 @@ class CONTENT_EXPORT RenderFrameHostImpl
   GetOutermostMainFrameOrEmbedderExcludingProspectiveOwners();
 
   // Computes the nonce to be used for isolation info and storage key.
-  // For navigations, populate `fenced_frame_nonce_for_navigation` with
-  // `NavigationRequest::ComputeFencedFrameNonce()`.
-  std::optional<base::UnguessableToken> ComputeNonce(
-      bool is_credentialless,
-      std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation);
+  std::optional<base::UnguessableToken> ComputeNonce(bool is_credentialless);
 
   // Return the frame immediately preceding this RenderFrameHost in its parent's
   // children, or nullptr if there is no such node.
@@ -3603,14 +3592,10 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // subresources, |frame_origin| is the value of |last_committed_origin_|. The
   // boolean `credentialless` specifies whether this resource should be loaded
   // with the restrictions of a credentialless iframe.
-  //
-  // For navigations, populate `fenced_frame_nonce_for_navigation` with
-  // `NavigationRequest::ComputeFencedFrameNonce()`.
   net::IsolationInfo ComputeIsolationInfoInternal(
       const url::Origin& frame_origin,
       net::IsolationInfo::RequestType request_type,
-      bool is_credentialless,
-      std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation);
+      bool is_credentialless);
 
   // mojom::FrameHost:
   void CreateNewWindow(mojom::CreateNewWindowParamsPtr params,

@@ -34,7 +34,6 @@
 #include <optional>
 
 #include "third_party/blink/public/common/dom_storage/session_storage_namespace_id.h"
-#include "third_party/blink/public/common/fenced_frame/redacted_fenced_frame_config.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
 #include "third_party/blink/public/common/web_preferences/web_preferences.h"
 #include "third_party/blink/public/mojom/frame/frame.mojom-shared.h"
@@ -107,7 +106,6 @@ class BLINK_EXPORT WebView {
   // |prerender_param| defines a set of parameters for prerendering views. It is
   // set iff the view is created for a prerendering page. (see
   // content/browser/preloading/prerender/README.md).
-  // [is_fenced_frame] defines whether the page is for a fenced frame.
   // |compositing_enabled| dictates whether accelerated compositing should be
   // enabled for the page. It must be false if no clients are provided, or if a
   // LayerTreeView will not be set for the WebWidget.
@@ -136,8 +134,6 @@ class BLINK_EXPORT WebView {
       WebViewClient*,
       bool is_hidden,
       blink::mojom::PrerenderParamPtr prerender_param,
-      std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-          fenced_frame_mode,
       bool compositing_enabled,
       bool widgets_never_composited,
       WebView* opener,

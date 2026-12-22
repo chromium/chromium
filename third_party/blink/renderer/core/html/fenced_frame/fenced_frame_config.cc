@@ -3,7 +3,6 @@
 // found in the LICENSE file.
 
 #include "third_party/blink/renderer/core/html/fenced_frame/fenced_frame_config.h"
-#include "third_party/blink/public/common/fenced_frame/fenced_frame_utils.h"
 
 namespace blink {
 
@@ -20,12 +19,6 @@ FencedFrameConfig* FencedFrameConfig::Create(
                                                  freeze_initial_size);
 }
 
-// static
-FencedFrameConfig* FencedFrameConfig::From(
-    const FencedFrame::RedactedFencedFrameConfig& config) {
-  return MakeGarbageCollected<FencedFrameConfig>(config);
-}
-
 FencedFrameConfig::FencedFrameConfig(const KURL url,
                                      std::optional<KURL> urn_uuid,
                                      std::optional<gfx::Size> container_size,
@@ -38,53 +31,6 @@ FencedFrameConfig::FencedFrameConfig(const KURL url,
       container_size_(container_size),
       content_size_(content_size),
       deprecated_should_freeze_initial_size_(freeze_initial_size) {}
-
-FencedFrameConfig::FencedFrameConfig(
-    const FencedFrame::RedactedFencedFrameConfig& config) {
-  const std::optional<FencedFrame::RedactedFencedFrameProperty<GURL>>&
-      mapped_url = config.mapped_url();
-  if (!mapped_url) {
-    url_attribute_visibility_ = AttributeVisibility::kNull;
-  } else if (!mapped_url.value().potentially_opaque_value) {
-    url_attribute_visibility_ = AttributeVisibility::kOpaque;
-  } else {
-    url_attribute_visibility_ = AttributeVisibility::kTransparent;
-    url_ = KURL(mapped_url.value().potentially_opaque_value.value());
-  }
-
-  const std::optional<GURL>& urn = config.urn_uuid();
-  CHECK(blink::IsValidUrnUuidURL(*urn));
-  KURL urn_uuid = KURL(*urn);
-  urn_uuid_.emplace(std::move(urn_uuid));
-
-  const std::optional<FencedFrame::RedactedFencedFrameProperty<gfx::Size>>&
-      container_size = config.container_size();
-  if (container_size.has_value() &&
-      container_size->potentially_opaque_value.has_value()) {
-    container_size_.emplace(*container_size->potentially_opaque_value);
-  }
-
-  // `content_size` and `deprecated_should_freeze_initial_size` temporarily need
-  // to be treated differently than other fields, because for implementation
-  // convenience the fenced frame size is frozen by the embedder. In the long
-  // term, it should be frozen by the browser (i.e. neither the embedder's
-  // renderer nor the fenced frame's renderer), so that it is secure to
-  // compromised renderers.
-  const std::optional<FencedFrame::RedactedFencedFrameProperty<gfx::Size>>&
-      content_size = config.content_size();
-  if (content_size.has_value() &&
-      content_size->potentially_opaque_value.has_value()) {
-    content_size_.emplace(*content_size->potentially_opaque_value);
-  }
-
-  const std::optional<FencedFrame::RedactedFencedFrameProperty<bool>>&
-      deprecated_should_freeze_initial_size =
-          config.deprecated_should_freeze_initial_size();
-  if (deprecated_should_freeze_initial_size.has_value()) {
-    deprecated_should_freeze_initial_size_ =
-        *deprecated_should_freeze_initial_size->potentially_opaque_value;
-  }
-}
 
 V8UnionOpaquePropertyOrUSVString* FencedFrameConfig::url() const {
   return Get<Attribute::kURL>();

@@ -36,7 +36,6 @@
 #include "base/unguessable_token.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-blink.h"
-#include "third_party/blink/public/common/fenced_frame/redacted_fenced_frame_config.h"
 #include "third_party/blink/public/common/frame/frame_ad_evidence.h"
 #include "third_party/blink/public/common/frame/user_activation_state.h"
 #include "third_party/blink/public/common/frame/user_activation_update_scope.h"
@@ -506,12 +505,6 @@ class CORE_EXPORT Frame : public GarbageCollected<Frame> {
   // Returns true if this frame is the main frame of a persistent widget frame
   // tree.
   bool IsPersistentWidgetRoot() const;
-
-  // Returns the mode set on the fenced frame if the frame is inside a fenced
-  // frame tree. Otherwise returns `std::nullopt`. This should not be called
-  // on a detached frame.
-  std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-  GetDeprecatedFencedFrameMode() const;
 
   // Iterates through the frame owner's ancestor nodes and adjusts the offset.
   void DeprecatedAdjustOffsetByAncestorFrames(gfx::Point* origin_point);

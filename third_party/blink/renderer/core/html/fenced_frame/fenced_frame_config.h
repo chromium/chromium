@@ -8,7 +8,6 @@
 #include "base/gtest_prod_util.h"
 #include "base/notreached.h"
 #include "base/types/pass_key.h"
-#include "third_party/blink/public/common/fenced_frame/redacted_fenced_frame_config.h"
 #include "third_party/blink/renderer/bindings/core/v8/serialization/v8_script_value_serializer.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_html_fenced_frame_element.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_union_opaqueproperty_unsignedlong.h"
@@ -55,19 +54,12 @@ class CORE_EXPORT FencedFrameConfig final : public ScriptWrappable {
                                    AttributeVisibility url_visibility,
                                    bool freeze_initial_size);
 
-  static FencedFrameConfig* From(
-      const FencedFrame::RedactedFencedFrameConfig& config);
-
   explicit FencedFrameConfig(const KURL url,
                              std::optional<KURL> urn_uuid,
                              std::optional<gfx::Size> container_size,
                              std::optional<gfx::Size> content_size,
                              AttributeVisibility url_visibility,
                              bool freeze_initial_size);
-
-  // Construct an inner config given a redacted fenced frame config
-  explicit FencedFrameConfig(
-      const FencedFrame::RedactedFencedFrameConfig& config);
 
   FencedFrameConfig(const FencedFrameConfig&) = delete;
   FencedFrameConfig& operator=(const FencedFrameConfig&) = delete;
@@ -204,20 +196,6 @@ class CORE_EXPORT FencedFrameConfig final : public ScriptWrappable {
   // navigation time to an allowlist, then freeze it) for backwards
   // compatibility.
   bool deprecated_should_freeze_initial_size_ = false;
-
-  static_assert(__LINE__ == 208, R"(
-If adding or modifying a field in FencedFrameConfig, be sure to also make
-the field serializable. To do that:
-
-- Add your new field as a parameter to the large FencedFrameConfig constructor.
-- Add your new field as a parameter to FencedFrameConfig::Create.
-- Modify the FencedFrameConfig case in V8ScriptValueSerializer::WriteDOMObject
-  to serialize your new field.
-- Modify the kFencedFrameConfigTag case in
-  V8ScriptValueDeserializer::ReadDOMObject to deserialize the new field.
-- Modify the V8ScriptValueSerializerTest.RoundTripFencedFrameConfig test to
-  check that your new field is deserialized/serialized properly.
-)");
 
   FRIEND_TEST_ALL_PREFIXES(V8ScriptValueSerializerTest,
                            RoundTripFencedFrameConfig);

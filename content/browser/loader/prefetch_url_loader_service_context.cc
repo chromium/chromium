@@ -34,23 +34,12 @@ base::UnguessableToken GenerateRecursivePrefetchToken(
     return base::UnguessableToken::Create();
   }
 
-  // Attach the fenced frame nonce to the request's IsolationInfo. If the nonce
-  // is marked revoked for untrusted network access, the request will either not
-  // be created due to the check in `CorsURLLoaderFactory::CreateLoaderAndStart`
-  // or cancelled due to the check
-  // `CancelRequestIfNonceMatchesAndUrlNotExempted`.
-  // TODO(crbug.com/349978810): Attach credentialless iframe nonce.
-  std::optional<base::UnguessableToken> fenced_frame_nonce =
-      current_context->render_frame_host
-          ? current_context->render_frame_host->frame_tree_node()
-                ->GetFencedFrameNonce()
-          : std::nullopt;
-
   // Create IsolationInfo.
+  // TODO(crbug.com/349978810): Attach credentialless iframe nonce.
   url::Origin destination_origin = url::Origin::Create(request.url);
   net::IsolationInfo preload_isolation_info = net::IsolationInfo::Create(
       net::IsolationInfo::RequestType::kOther, destination_origin,
-      destination_origin, net::SiteForCookies(), /*nonce=*/fenced_frame_nonce);
+      destination_origin, net::SiteForCookies(), /*nonce=*/std::nullopt);
 
   // Generate token.
   base::UnguessableToken return_token = base::UnguessableToken::Create();
@@ -162,18 +151,9 @@ void PrefetchURLLoaderServiceContext::CreatePrefetchLoaderAndStart(
     resource_request.site_for_cookies = net::SiteForCookies();
     resource_request.allows_device_bound_sessions = false;
 
-    // Attach the fenced frame nonce to the request's IsolationInfo. If the
-    // nonce is marked revoked for untrusted network access, the request will
-    // either not be created due to the check in
-    // `CorsURLLoaderFactory::CreateLoaderAndStart` or cancelled due to the
-    // check `CancelRequestIfNonceMatchesAndUrlNotExempted`.
-    // TODO(crbug.com/349978810): Attach credentialless iframe nonce.
-    std::optional<base::UnguessableToken> fenced_frame_nonce =
-        current_context.render_frame_host->frame_tree_node()
-            ->GetFencedFrameNonce();
-
     // Use the trusted cross-origin prefetch loader factory, and set the
     // request's IsolationInfo suitable for the cross-origin prefetch.
+    // TODO(crbug.com/349978810): Attach credentialless iframe nonce.
     network_loader_factory_to_use = current_context.cross_origin_factory;
     url::Origin destination_origin = url::Origin::Create(resource_request.url);
     resource_request.trusted_params = network::ResourceRequest::TrustedParams();
@@ -181,7 +161,7 @@ void PrefetchURLLoaderServiceContext::CreatePrefetchLoaderAndStart(
         net::IsolationInfo::Create(net::IsolationInfo::RequestType::kMainFrame,
                                    destination_origin, destination_origin,
                                    net::SiteForCookies(),
-                                   /*nonce=*/fenced_frame_nonce);
+                                   /*nonce=*/std::nullopt);
   } else if (resource_request.recursive_prefetch_token) {
     // Recursive prefetch from a cross-origin main resource prefetch.
 

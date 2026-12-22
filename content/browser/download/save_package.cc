@@ -180,12 +180,7 @@ SavePackage::SavePackage(PageImpl& page)
     : page_(page.GetWeakPtrImpl()),
       page_url_(GetUrlToBeSaved(&page.GetMainDocument())),
       page_isolation_info_(
-          page.GetMainDocument().ComputeIsolationInfoForNavigation(
-              page_url_,
-              page.GetMainDocument().IsCredentialless(),
-              page.GetMainDocument()
-                  .GetIsolationInfoForSubresources()
-                  .nonce())),
+          page.GetMainDocument().ComputeIsolationInfoForNavigation(page_url_)),
       page_is_outermost_main_frame_(
           page.GetMainDocument().IsOutermostMainFrame()),
       title_(GetTitle(page)),
@@ -206,12 +201,7 @@ SavePackage::SavePackage(PageImpl& page,
       saved_main_file_path_(file_full_path),
       saved_main_directory_path_(directory_full_path),
       page_isolation_info_(
-          page.GetMainDocument().ComputeIsolationInfoForNavigation(
-              page_url_,
-              page.GetMainDocument().IsCredentialless(),
-              page.GetMainDocument()
-                  .GetIsolationInfoForSubresources()
-                  .nonce())),
+          page.GetMainDocument().ComputeIsolationInfoForNavigation(page_url_)),
       page_is_outermost_main_frame_(
           page.GetMainDocument().IsOutermostMainFrame()),
       title_(GetTitle(page)),

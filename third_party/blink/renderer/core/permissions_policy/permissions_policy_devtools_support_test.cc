@@ -4,6 +4,7 @@
 
 #include "third_party/blink/renderer/core/permissions_policy/permissions_policy_devtools_support.h"
 
+#include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-shared.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/renderer/core/execution_context/security_context.h"
 #include "third_party/blink/renderer/core/frame/frame.h"

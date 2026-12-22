@@ -482,11 +482,6 @@ bool Frame::IsPersistentWidgetRoot() const {
   return IsInPersistentWidgetFrameTree() && IsMainFrame();
 }
 
-std::optional<blink::FencedFrame::DeprecatedFencedFrameMode>
-Frame::GetDeprecatedFencedFrameMode() const {
-  return std::nullopt;
-}
-
 void Frame::SetOwner(FrameOwner* owner) {
   owner_ = owner;
   UpdateInertIfPossible();

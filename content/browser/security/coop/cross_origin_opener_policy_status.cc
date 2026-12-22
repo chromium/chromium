@@ -205,8 +205,7 @@ void CrossOriginOpenerPolicyStatus::EnforceCOOP(
   net::IsolationInfo isolation_info_for_subresources =
       frame_tree_node_->current_frame_host()
           ->ComputeIsolationInfoForSubresourcesForPendingCommit(
-              response_origin, navigation_request_->is_credentialless(),
-              navigation_request_->ComputeFencedFrameNonce());
+              response_origin, navigation_request_->is_credentialless());
   CHECK(!isolation_info_for_subresources.IsEmpty(), base::NotFatalUntil::M152);
 
   // Set up endpoint if response contains Reporting-Endpoints header.

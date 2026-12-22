@@ -507,50 +507,6 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
   // fenced frame.
   bool IsInFencedFrameTree() const;
 
-  // Returns a valid nonce if `IsInFencedFrameTree()` returns true for `this`.
-  // Returns nullopt otherwise.
-  //
-  // Nonce used in the net::IsolationInfo and blink::StorageKey for a fenced
-  // frame and any iframes nested within it. Not set if this frame is not in a
-  // fenced frame's FrameTree. Note that this could be a field in FrameTree for
-  // the MPArch version but for the shadow DOM version we need to keep it here
-  // since the fenced frame root is not a main frame for the latter. The value
-  // of the nonce will be the same for all of the the iframes inside a fenced
-  // frame tree. If there is a nested fenced frame it will have a different
-  // nonce than its parent fenced frame. The nonce will stay the same across
-  // navigations initiated from the fenced frame tree because it is always used
-  // in conjunction with other fields of the keys and would be good to access
-  // the same storage across same-origin navigations. If the navigation is
-  // same-origin/site then the same network stack partition/storage will be
-  // reused and if it's cross-origin/site then other parts of the key will
-  // change and so, even with the same nonce, another partition will be used.
-  // But if the navigation is initiated from the embedder, the nonce will be
-  // reinitialized irrespective of same or cross origin such that there is no
-  // privacy leak via storage shared between two embedder initiated navigations.
-  // Note that this reinitialization is implemented for all embedder-initiated
-  // navigations in MPArch, but only urn:uuid navigations in ShadowDOM.
-  std::optional<base::UnguessableToken> GetFencedFrameNonce();
-
-  // If applicable, initialize the default fenced frame properties. Right now,
-  // this means setting a new fenced frame nonce. See comment on
-  // fenced_frame_nonce() for when it is set to a non-null value. Invoked
-  // by FrameTree::Init() or FrameTree::AddFrame().
-  void SetFencedFramePropertiesIfNeeded();
-
-  // Set the current FencedFrameProperties to have "opaque ads mode".
-  // This should only be used during tests, when the proper embedder-initiated
-  // fenced frame root urn/config navigation flow isn't available.
-  // TODO(crbug.com/40233168): Refactor and expand use of test utils so there is
-  // a consistent way to do this properly everywhere. Consider removing
-  // arbitrary restrictions in "default mode" so that using opaque ads mode is
-  // less necessary.
-  void SetFencedFramePropertiesOpaqueAdsModeForTesting() {
-    if (fenced_frame_properties_.has_value()) {
-      fenced_frame_properties_
-          ->SetFencedFramePropertiesOpaqueAdsModeForTesting();
-    }
-  }
-
   // Helper for GetParentOrOuterDocument/GetParentOrOuterDocumentOrEmbedder.
   // Do not use directly.
   // `escape_guest_view` determines whether to iterate out of guest views and is
@@ -583,40 +539,6 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
   // FrameTreeNode.
   void SetSrcdocValue(const std::string& srcdoc_value);
   const std::string& srcdoc_value() const { return srcdoc_value_; }
-
-  void set_fenced_frame_properties(
-      const std::optional<FencedFrameProperties>& fenced_frame_properties) {
-    fenced_frame_properties_ = fenced_frame_properties;
-  }
-
-  // This function returns the fenced frame properties associated with the given
-  // source.
-  // - If `source_node` is set to `kClosestAncestor`, the fenced frame
-  // properties are obtained by a bottom-up traversal from this node.
-  // - If `source_node` is set tp `kFrameTreeRoot`, the fenced frame properties
-  // from the fenced frame tree root are returned.
-  // For example, for an urn iframe that is nested inside a fenced frame.
-  // Calling this function from the nested urn iframe with `source_node` set to:
-  // - `kClosestAncestor`: returns the fenced frame properties from the urn
-  // iframe.
-  // - `kFrameTreeRoot`: returns the fenced frame properties from the fenced
-  // frame.
-  // Clients should decide which one to use depending on how the application of
-  // the fenced frame properties interact with urn iframes.
-  // TODO(crbug.com/40060657): Once navigation support for urn::uuid in iframes
-  // is deprecated, remove the parameter `node_source`.
-  std::optional<FencedFrameProperties>& GetFencedFrameProperties(
-      FencedFramePropertiesNodeSource node_source =
-          FencedFramePropertiesNodeSource::kClosestAncestor);
-
-  // Helper function for getting the FrameTreeNode that houses the relevant
-  // FencedFrameProperties when GetFencedFrameProperties() is called with
-  // kClosestAncestor.
-  FrameTreeNode* GetClosestAncestorWithFencedFrameProperties();
-
-  bool HasFencedFrameProperties() const {
-    return fenced_frame_properties_.has_value();
-  }
 
   // Accessor to BrowsingContextState for subframes only. Only main frame
   // navigations can change BrowsingInstances and BrowsingContextStates,
@@ -909,12 +831,6 @@ class CONTENT_EXPORT FrameTreeNode : public RenderFrameHostOwner {
   base::TimeTicks last_focus_time_;
 
   bool was_discarded_ = false;
-
-  // If this is a fenced frame resulting from a urn:uuid navigation, this
-  // contains all the metadata specifying the resulting context.
-  // TODO(crbug.com/40202462): Move this into the FrameTree once ShadowDOM
-  // and urn iframes are gone.
-  std::optional<FencedFrameProperties> fenced_frame_properties_;
 
   // The tracker of the task that restarts the BFCache navigation. It might be
   // used to cancel the task.

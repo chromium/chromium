@@ -31,7 +31,6 @@
 #include "base/functional/function_ref.h"
 #include "base/types/pass_key.h"
 #include "net/cookies/site_for_cookies.h"
-#include "third_party/blink/public/common/fenced_frame/redacted_fenced_frame_config.h"
 #include "third_party/blink/public/common/metrics/document_update_reason.h"
 #include "third_party/blink/public/common/page/color_provider_color_maps.h"
 #include "third_party/blink/public/common/renderer_preferences/renderer_preferences.h"
@@ -539,14 +538,6 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   // Returns if the main frame of this frame tree is a persistent widget.
   bool IsMainFramePersistentWidgetRoot() const;
 
-  void SetDeprecatedFencedFrameMode(
-      blink::FencedFrame::DeprecatedFencedFrameMode mode) {
-    fenced_frame_mode_ = mode;
-  }
-  blink::FencedFrame::DeprecatedFencedFrameMode DeprecatedFencedFrameMode() {
-    return fenced_frame_mode_;
-  }
-
   v8_compile_hints::V8CrowdsourcedCompileHintsProducer&
   GetV8CrowdsourcedCompileHintsProducer() {
     return *v8_compile_hints_producer_;
@@ -808,10 +799,6 @@ class CORE_EXPORT Page final : public GarbageCollected<Page>,
   // persistent widget FrameTree, including Pages created for out-of-process
   // child iframes inside the persistent widget.
   bool is_main_frame_persistent_widget_root_ = false;
-
-  // This tracks the mode that the fenced frame is set to.
-  blink::FencedFrame::DeprecatedFencedFrameMode fenced_frame_mode_ =
-      blink::FencedFrame::DeprecatedFencedFrameMode::kDefault;
 
   WebScopedVirtualTimePauser history_navigation_virtual_time_pauser_;
 

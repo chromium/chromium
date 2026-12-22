@@ -371,8 +371,7 @@ blink::mojom::NavigationType GetNavigationType(
     FrameNavigationEntry* frame_entry,
     bool has_pending_cross_document_commit,
     bool is_currently_error_page,
-    bool is_same_document_history_load,
-    bool is_embedder_initiated_fenced_frame_navigation) {
+    bool is_same_document_history_load) {
   // Reload navigations
   switch (reload_type) {
     case ReloadType::NORMAL:
@@ -397,13 +396,7 @@ blink::mojom::NavigationType GetNavigationType(
       // If the current document is an error page, we should always treat it as
       // a different-document navigation so that we'll attempt to load the
       // document we're navigating to (and not stay in the current error page).
-      !is_currently_error_page &&
-      // If the navigation is an embedder-initiated navigation of a fenced
-      // frame root (i.e. enters a fenced frame tree from outside),
-      // same-document navigations should be disabled because we don't want to
-      // allow information to be joined across multiple embedder-initiated
-      // fenced frame navigations (which may contain separate cross-site data).
-      !is_embedder_initiated_fenced_frame_navigation;
+      !is_currently_error_page;
 
   // History navigations.
   if (frame_entry && frame_entry->page_state().IsValid()) {
@@ -3601,7 +3594,6 @@ void NavigationControllerImpl::NavigateFromFrameProxy(
     bool started_by_ad,
     base::TimeTicks actual_navigation_start_time,
     base::TimeTicks navigation_start_time,
-    bool is_embedder_initiated_fenced_frame_navigation,
     bool is_container_initiated,
     bool has_rel_opener,
     network::mojom::CSPDisposition should_check_main_world_csp) {
@@ -3734,8 +3726,8 @@ void NavigationControllerImpl::NavigateFromFrameProxy(
       node, params, override_user_agent, should_replace_current_entry,
       std::move(source_location), ReloadType::NONE, entry.get(),
       frame_entry.get(), actual_navigation_start_time, navigation_start_time,
-      /*from_frame_proxy=*/true, is_embedder_initiated_fenced_frame_navigation,
-      is_container_initiated, should_check_main_world_csp);
+      /*from_frame_proxy=*/true, is_container_initiated,
+      should_check_main_world_csp);
 
   if (!request.has_value()) {
     return;
@@ -4895,7 +4887,6 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
     base::TimeTicks actual_navigation_start_time,
     base::TimeTicks navigation_start_time,
     bool from_frame_proxy,
-    bool is_embedder_initiated_fenced_frame_navigation,
     bool is_container_initiated,
     network::mojom::CSPDisposition should_check_main_world_csp) {
   DCHECK_EQ(-1, GetIndexOfEntry(entry));
@@ -4980,8 +4971,7 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
       /*old_url=*/node->current_url(),
       /*new_url=*/url_to_load, reload_type, entry, frame_entry,
       has_pending_cross_document_commit, is_currently_error_page,
-      /*is_same_document_history_load=*/false,
-      is_embedder_initiated_fenced_frame_navigation);
+      /*is_same_document_history_load=*/false);
 
   // Create the NavigationParams based on |params|.
 
@@ -5084,7 +5074,6 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
           /*soft_navigation_heuristics_task_id=*/std::nullopt,
           /*modified_runtime_features=*/
           base::flat_map<::blink::mojom::RuntimeFeature, bool>(),
-          /*fenced_frame_properties=*/std::nullopt,
           /*not_restored_reasons=*/nullptr,
           /*load_with_storage_access=*/
           net::StorageAccessApiStatus::kNone,
@@ -5150,8 +5139,7 @@ NavigationControllerImpl::CreateNavigationRequestFromLoadParams(
       extra_headers_crlf, frame_entry, entry, params.is_form_submission,
       params.navigation_ui_data ? params.navigation_ui_data->Clone() : nullptr,
       started_with_transient_activation, params.started_by_ad,
-      embedder_isolation_mode, is_embedder_initiated_fenced_frame_navigation,
-      is_container_initiated, params.has_rel_opener);
+      embedder_isolation_mode, is_container_initiated, params.has_rel_opener);
 
   // NavigationRequest::Create() always returns a newly created request.
   CHECK(navigation_request);
@@ -5227,8 +5215,7 @@ NavigationControllerImpl::CreateNavigationRequestFromEntry(
       /*old_url=*/frame_tree_node->current_url(),
       /*new_url=*/dest_url, reload_type, entry, frame_entry,
       has_pending_cross_document_commit, is_currently_error_page,
-      is_same_document_history_load,
-      /*is_embedder_initiated_fenced_frame_navigation=*/false);
+      is_same_document_history_load);
 
   // A form submission may happen here if the navigation is a
   // back/forward/reload navigation that does a form resubmission.

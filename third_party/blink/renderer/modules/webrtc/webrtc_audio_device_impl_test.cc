@@ -211,7 +211,6 @@ class WebRtcAudioDeviceImplReleaseTest : public WebRtcAudioDeviceImplTest {
         /*client=*/nullptr,
         /*is_hidden=*/false,
         /*prerender_param=*/nullptr,
-        /*fenced_frame_mode=*/std::nullopt,
         /*compositing_enabled=*/false,
         /*widgets_never_composited=*/false,
         /*opener=*/nullptr, mojo::NullAssociatedReceiver(),

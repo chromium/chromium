@@ -5813,8 +5813,7 @@ void RenderFrameHostImpl::DidNavigate(
 
   isolation_info_ = ComputeIsolationInfoInternal(
       GetLastCommittedOrigin(), isolation_info_.request_type(),
-      navigation_request->is_credentialless(),
-      navigation_request->ComputeFencedFrameNonce());
+      navigation_request->is_credentialless());
 
   if (lifecycle_state_ == LifecycleStateImpl::kActive) {
     // The NIK might have changed after the above call, so increment the count
@@ -5981,31 +5980,26 @@ void RenderFrameHostImpl::SetStorageKey(const blink::StorageKey& storage_key) {
 
 net::IsolationInfo RenderFrameHostImpl::ComputeIsolationInfoForNavigation(
     const GURL& destination) {
-  return ComputeIsolationInfoForNavigation(
-      destination, IsCredentialless(),
-      /*fenced_frame_nonce_for_navigation=*/std::nullopt);
+  return ComputeIsolationInfoForNavigation(destination, IsCredentialless());
 }
 
 net::IsolationInfo RenderFrameHostImpl::ComputeIsolationInfoForNavigation(
     const GURL& destination,
-    bool is_credentialless,
-    std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation) {
+    bool is_credentialless) {
   net::IsolationInfo::RequestType request_type =
       is_main_frame() ? net::IsolationInfo::RequestType::kMainFrame
                       : net::IsolationInfo::RequestType::kSubFrame;
   return ComputeIsolationInfoInternal(url::Origin::Create(destination),
-                                      request_type, is_credentialless,
-                                      fenced_frame_nonce_for_navigation);
+                                      request_type, is_credentialless);
 }
 
 net::IsolationInfo
 RenderFrameHostImpl::ComputeIsolationInfoForSubresourcesForPendingCommit(
     const url::Origin& main_world_origin,
-    bool is_credentialless,
-    std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation) {
-  return ComputeIsolationInfoInternal(
-      main_world_origin, net::IsolationInfo::RequestType::kOther,
-      is_credentialless, fenced_frame_nonce_for_navigation);
+    bool is_credentialless) {
+  return ComputeIsolationInfoInternal(main_world_origin,
+                                      net::IsolationInfo::RequestType::kOther,
+                                      is_credentialless);
 }
 
 net::SiteForCookies RenderFrameHostImpl::ComputeSiteForCookies() {
@@ -6015,8 +6009,7 @@ net::SiteForCookies RenderFrameHostImpl::ComputeSiteForCookies() {
 net::IsolationInfo RenderFrameHostImpl::ComputeIsolationInfoInternal(
     const url::Origin& frame_origin,
     net::IsolationInfo::RequestType request_type,
-    bool is_credentialless,
-    std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation) {
+    bool is_credentialless) {
   url::Origin top_frame_origin = ComputeTopFrameOrigin(frame_origin);
 
   // When this frame is inside a MIME handler extension subtree, the
@@ -6092,8 +6085,7 @@ net::IsolationInfo RenderFrameHostImpl::ComputeIsolationInfoInternal(
     candidate_site_for_cookies = net::SiteForCookies(top_frame_site);
   }
 
-  std::optional<base::UnguessableToken> nonce =
-      ComputeNonce(is_credentialless, fenced_frame_nonce_for_navigation);
+  std::optional<base::UnguessableToken> nonce = ComputeNonce(is_credentialless);
   return net::IsolationInfo::Create(
       request_type, top_frame_origin, frame_origin, candidate_site_for_cookies,
       nonce, net::NetworkIsolationPartition::kGeneral,
@@ -6101,25 +6093,13 @@ net::IsolationInfo RenderFrameHostImpl::ComputeIsolationInfoInternal(
 }
 
 std::optional<base::UnguessableToken> RenderFrameHostImpl::ComputeNonce(
-    bool is_credentialless,
-    std::optional<base::UnguessableToken> fenced_frame_nonce_for_navigation) {
-  // If it's a credentialless frame tree, use its nonce even if it's within a
-  // fenced frame tree to maintain the guarantee that a credentialless frame
-  // tree has a unique nonce.
+    bool is_credentialless) {
+  // If it's a credentialless frame tree, use its nonce to maintain the
+  // guarantee that a credentialless frame tree has a unique nonce.
   if (is_credentialless) {
     return GetPage().credentialless_iframes_nonce();
   }
-
-  // Otherwise, use the fenced frame nonce for this navigation.
-  // If this call is for a pending navigation, the fenced frame nonce should
-  // have been computed with `NavigationRequest::ComputeFencedFrameNonce()` and
-  // passed in `fenced_frame_nonce_for_navigation`. If there is no navigation
-  // associated with this call, then we get the nonce from this RFHI's
-  // FrameTreeNode with FrameTreeNode::GetFencedFrameNonce().
-  if (fenced_frame_nonce_for_navigation.has_value()) {
-    return fenced_frame_nonce_for_navigation;
-  }
-  return frame_tree_node_->GetFencedFrameNonce();
+  return std::nullopt;
 }
 
 bool RenderFrameHostImpl::IsThirdPartyStoragePartitioningEnabled(
@@ -6305,8 +6285,7 @@ void RenderFrameHostImpl::SetOriginDependentStateOfNewFrame(
 
   isolation_info_ = ComputeIsolationInfoInternal(
       new_frame_origin, net::IsolationInfo::RequestType::kOther,
-      IsCredentialless(),
-      /*fenced_frame_nonce_for_navigation=*/std::nullopt);
+      IsCredentialless());
   if (lifecycle_state_ == LifecycleStateImpl::kActive) {
     // Increment the document count if the newly created RenderFrameHost is
     // active. Note that it's necessary to check if we're active, since
@@ -16250,8 +16229,7 @@ RenderFrameHostImpl::CreateNavigationRequestForSynchronousRendererCommit(
   DCHECK(owner_);
 
   net::IsolationInfo isolation_info = ComputeIsolationInfoInternal(
-      origin, net::IsolationInfo::RequestType::kOther, IsCredentialless(),
-      /*fenced_frame_nonce_for_navigation=*/std::nullopt);
+      origin, net::IsolationInfo::RequestType::kOther, IsCredentialless());
 
   std::unique_ptr<CrossOriginEmbedderPolicyReporter> coep_reporter;
   std::unique_ptr<DocumentIsolationPolicyReporter> dip_reporter;
@@ -17592,29 +17570,6 @@ bool RenderFrameHostImpl::DidCommitNavigationInternal(
         !navigation_request->DidEncounterError() &&
         !GetSiteInstance()->GetSiteInfo().agent_cluster_key().IsOriginKeyed());
 
-    const std::optional<FencedFrameProperties>& fenced_frame_properties =
-        navigation_request->ComputeFencedFrameProperties();
-    // On navigations of fenced frame/urn iframe roots initiated within the
-    // fenced frame/urn iframe tree, store document-scoped and page-scoped
-    // metadata again.
-    // TODO(crbug.com/40233168): Remove this metadata, and access the metadata
-    // directly in the FencedFrameProperties.
-    if (fenced_frame_properties &&
-        (frame_tree_node()->IsFencedFrameRoot() ||
-         !frame_tree_node()->IsInFencedFrameTree())) {
-      if (fenced_frame_properties->nested_urn_config_pairs().has_value()) {
-        // Store nested ad components in the fenced frame's url map.
-        // This may only be done after creating the DocumentAssociatedData for
-        // the new document, if appropriate, since `fenced_frame_urls_map` hangs
-        // off of that. In urn iframes, unlike in fenced frames, navigations of
-        // the urn iframe root don't create a new Page (because the root of the
-        // Page is the top-level frame). So this operation is a no-op.
-        GetPage().fenced_frame_urls_map().ImportPendingAdComponents(
-            fenced_frame_properties->nested_urn_config_pairs()
-                ->GetValueIgnoringVisibility());
-      }
-    }
-
     // Continue observing the events for the committed navigation.
     // This is intended to receive delayed IPC calls. If `navigation_request`
     // still has a valid receiver, `this` will receive delayed IPC calls from
@@ -17820,17 +17775,6 @@ void RenderFrameHostImpl::DidCommitNewDocument(
   }
 
   navigation_id_ = navigation_request->GetNavigationId();
-
-  // When the embedder navigates a fenced frame root, the navigation
-  // stores a new set of fenced frame properties.
-  // (Embedder-initiated fenced frame root navigation  will necessarily create
-  // a new document.)
-  // This must be done before `ResetPermissionsPolicy()` below, which looks up
-  // the stored fenced frame properties.
-  if (navigation_request->GetFencedFrameProperties()) {
-    frame_tree_node()->set_fenced_frame_properties(
-        navigation_request->GetFencedFrameProperties());
-  }
 
   ResetPermissionsPolicy(params.permissions_policy_header);
 

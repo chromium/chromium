@@ -4,10 +4,8 @@
 
 #include "third_party/blink/renderer/core/execution_context/security_context_init.h"
 
-#include <algorithm>
 #include <optional>
 
-#include "services/network/public/cpp/permissions_policy/fenced_frame_permissions_policies.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy.h"
 #include "services/network/public/cpp/web_sandbox_flags.h"
 #include "third_party/blink/public/mojom/devtools/console_message.mojom-blink.h"
@@ -106,8 +104,6 @@ void SecurityContextInit::ApplyPermissionsPolicy(
     const FramePolicy& frame_policy,
     const base::optional_ref<const Vector<IsolatedAppPermissionPolicyEntry>>
         isolated_app_policy,
-    const base::optional_ref<const FencedFrame::RedactedFencedFrameProperties>
-        fenced_frame_properties,
     const KURL& document_url) {
   const url::Origin origin =
       execution_context_->GetSecurityOrigin()->ToUrlOrigin();
@@ -226,76 +222,20 @@ void SecurityContextInit::ApplyPermissionsPolicy(
     execution_context_->GetSecurityContext().SetPermissionsPolicy(
         std::move(permissions_policy));
   } else {
-    std::unique_ptr<network::PermissionsPolicy> permissions_policy;
-    if (frame.IsFencedFrameRoot()) {
-      if (!fenced_frame_properties.has_value()) {
-        // Without fenced frame properties, there won't be a list of effective
-        // enabled permissions or information about the embedder's permissions
-        // policies, so we create a permissions policy with every permission
-        // disabled.
-        permissions_policy =
-            network::PermissionsPolicy::CreateFixedForFencedFrame(
-                origin, /*header_policy=*/permissions_policy_header_, {});
-      } else if (fenced_frame_properties->parent_permissions_info()
-                     .has_value()) {
-        // Fenced frames with flexible permissions are allowed to inherit
-        // certain permissions from their parent.
-        auto parent_permissions_policy =
-            network::PermissionsPolicy::CreateFromParsedPolicy(
-                fenced_frame_properties->parent_permissions_info()
-                    ->parsed_permissions_policy,
-                fenced_frame_properties->parent_permissions_info()->origin);
-
-        permissions_policy =
-            network::PermissionsPolicy::CreateFlexibleForFencedFrame(
-                parent_permissions_policy.get(),
-                /*header_policy=*/permissions_policy_header_, container_policy,
-                origin);
-
-        // Warn if a disallowed permissions policy is attempted to be enabled.
-        for (const auto& policy : container_policy) {
-          if (!std::ranges::contains(network::kFencedFrameAllowedFeatures,
-                                     policy.feature)) {
-            bool is_isolated_context =
-                execution_context_ && execution_context_->IsIsolatedContext();
-            execution_context_->AddConsoleMessage(
-                MakeGarbageCollected<ConsoleMessage>(
-                    mojom::blink::ConsoleMessageSource::kSecurity,
-                    mojom::blink::ConsoleMessageLevel::kWarning,
-                    StrCat(
-                        {"The permissions policy '",
-                         GetNameForFeature(policy.feature, is_isolated_context),
-                         "' is disallowed in fenced frames and will not be "
-                         "enabled."})));
-          }
-        }
-      } else {
-        // Fenced frames with fixed permissions have a list of required
-        // permission policies to load and can't be granted extra policies, so
-        // use the required policies instead of inheriting from its parent. Note
-        // that the parent policies must allow the required policies, which is
-        // checked separately in
-        // NavigationRequest::CheckPermissionsPoliciesForFencedFrames.
-        permissions_policy =
-            network::PermissionsPolicy::CreateFixedForFencedFrame(
-                origin, /*header_policy=*/permissions_policy_header_,
-                fenced_frame_properties->effective_enabled_permissions());
-      }
-    } else {
-      auto* parent_permissions_policy = frame.Tree().Parent()
-                                            ? frame.Tree()
-                                                  .Parent()
-                                                  ->GetSecurityContext()
-                                                  ->GetPermissionsPolicy()
-                                            : nullptr;
-      // Ideally we would use the URL in `execution_context_` but at this point,
-      // it has no `document_` and so does not know its URL.
-      permissions_policy = network::PermissionsPolicy::CreateFromParentPolicy(
-          parent_permissions_policy,
-          /*header_policy=*/permissions_policy_header_, container_policy,
-          origin,
-          network::PermissionsPolicy::IsHeaderlessUrl(GURL(document_url)));
-    }
+    auto* parent_permissions_policy = frame.Tree().Parent()
+                                          ? frame.Tree()
+                                                .Parent()
+                                                ->GetSecurityContext()
+                                                ->GetPermissionsPolicy()
+                                          : nullptr;
+    // Ideally we would use the URL in `execution_context_` but at this point,
+    // it has no `document_` and so does not know its URL.
+    std::unique_ptr<network::PermissionsPolicy> permissions_policy =
+        network::PermissionsPolicy::CreateFromParentPolicy(
+            parent_permissions_policy,
+            /*header_policy=*/permissions_policy_header_, container_policy,
+            origin,
+            network::PermissionsPolicy::IsHeaderlessUrl(GURL(document_url)));
     execution_context_->GetSecurityContext().SetPermissionsPolicy(
         std::move(permissions_policy));
   }

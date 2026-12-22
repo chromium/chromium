@@ -30,7 +30,6 @@
 #include "base/unguessable_token.h"
 #include "build/build_config.h"
 #include "content/browser/embedder_isolation_info.h"
-#include "content/browser/fenced_frame/fenced_frame_url_mapping.h"
 #include "content/browser/loader/keep_alive_url_loader_service.h"
 #include "content/browser/loader/navigation_url_loader_delegate.h"
 #include "content/browser/loader/subresource_proxying_url_loader_service.h"
@@ -150,7 +149,6 @@ class CONTENT_EXPORT NavigationRequest
     : public NavigationHandle,
       public NavigationURLLoaderDelegate,
       public CommitDeferringConditionRunner::Delegate,
-      public FencedFrameURLMapping::MappingResultObserver,
       public mojom::NavigationRendererCancellationListener,
       public mojom::NavigationRendererIgnoreDuplicateNavigationListener,
       private RenderProcessHostObserver,
@@ -311,8 +309,7 @@ class CONTENT_EXPORT NavigationRequest
       NavigationEntryImpl* entry,
       bool is_form_submission,
       std::unique_ptr<NavigationUIData> navigation_ui_data,
-      EmbedderIsolationInfo::Mode embedder_isolation_mode,
-      bool is_embedder_initiated_fenced_frame_navigation = false);
+      EmbedderIsolationInfo::Mode embedder_isolation_mode);
 
   // Creates a request for either a browser-initiated navigation or a
   // renderer-initiated navigation. Normally, renderer-initiated navigations
@@ -345,7 +342,6 @@ class CONTENT_EXPORT NavigationRequest
       bool started_with_transient_activation,
       bool started_by_ad,
       EmbedderIsolationInfo::Mode embedder_isolation_mode,
-      bool is_embedder_initiated_fenced_frame_navigation = false,
       bool is_container_initiated = false,
       bool has_rel_opener = false);
 
@@ -1311,24 +1307,6 @@ class CONTENT_EXPORT NavigationRequest
     return *activating_prerender_host_id_;
   }
 
-  const std::optional<FencedFrameProperties>& GetFencedFrameProperties() const {
-    return fenced_frame_properties_;
-  }
-
-  // Compute and return the `FencedFrameProperties` that this
-  // `NavigationRequest` acts under, i.e. the properties attached to this
-  // `NavigationRequest` if present.
-  // Otherwise, returns the fenced frame properties associated with the given
-  // source. See `FrameTreeNode::GetFencedFrameProperties()` on how fenced
-  // frame properties are obtained for different sources.
-  // TODO(crbug.com/40060657): Once navigation support for urn::uuid in iframes
-  // is deprecated, remove the parameter `node_source`.
-  const std::optional<FencedFrameProperties>& ComputeFencedFrameProperties(
-      FencedFramePropertiesNodeSource node_source =
-          FencedFramePropertiesNodeSource::kClosestAncestor) const;
-
-  const std::optional<base::UnguessableToken> ComputeFencedFrameNonce() const;
-
   void RenderFallbackContentForObjectTag();
 
   // Records that `feature` was used during the navigation. Recording is
@@ -2113,7 +2091,6 @@ class CONTENT_EXPORT NavigationRequest
       bool should_ignore_initiator_policies_for_inheritance,
       bool was_opener_suppressed,
       EmbedderIsolationInfo::Mode embedder_isolation_mode,
-      bool is_embedder_initiated_fenced_frame_navigation = false,
       mojo::PendingReceiver<mojom::NavigationRendererCancellationListener>
           renderer_cancellation_listener = mojo::NullReceiver(),
       mojo::PendingReceiver<
@@ -2137,20 +2114,7 @@ class CONTENT_EXPORT NavigationRequest
       CommitDeferringCondition::NavigationType navigation_type,
       std::optional<PrerenderHostId> candidate_prerender_host_id);
 
-  // Get the `FencedFrameURLMapping` associated with the current page.
-  FencedFrameURLMapping& GetFencedFrameURLMap();
-
-  // True if this is a fenced frame navigation to an urn:uuid.
-  bool NeedFencedFrameURLMapping();
-
-  // FencedFrameURLMapping::MappingResultObserver implementation.
-  // Called from `FencedFrameURLMapping` when the mapping decision is made, and
-  // resume the deferred navigation.
-  void OnFencedFrameURLMappingComplete(
-      const std::optional<FencedFrameProperties>& properties) override;
-
-  // Called from BeginNavigation(), OnPrerenderingActivationChecksComplete(),
-  // or OnFencedFrameURLMappingComplete().
+  // Called from BeginNavigation() or OnPrerenderingActivationChecksComplete().
   void BeginNavigationImpl();
 
   // Calculates the ad decision one time and keeps it in
@@ -2670,17 +2634,6 @@ class CONTENT_EXPORT NavigationRequest
   // of its documents. COOP:kSameOriginPlusCoep is incompatible with COEP:kNone.
   // If they aren't, this emits a crash report.
   void CoopCoepSanityCheck();
-
-  // Checks that, given an origin to be committed, all of the permissions
-  // policies that a fenced frame requires to be enabled are enabled. If not, it
-  // logs a console message and returns false.
-  bool CheckPermissionsPoliciesForFencedFrames(const url::Origin&);
-
-  // Helper function that determines if a given required permissions policy
-  // feature is properly enabled for a given origin to be committed.
-  bool IsFencedFrameRequiredPolicyFeatureAllowed(
-      const url::Origin&,
-      const network::mojom::PermissionsPolicyFeature feature);
 
   // Returns the user-agent override, or an empty string if one isn't set.
   std::string GetUserAgentOverride();
@@ -3634,36 +3587,6 @@ class CONTENT_EXPORT NavigationRequest
   // As an example, this is used to specify that the navigation is for a PDF
   // or another MimeHandler.
   const EmbedderIsolationInfo embedder_isolation_info_;
-
-  // Indicates that this navigation is an embedder-initiated navigation of a
-  // fenced frame root. That is to say, the navigation is caused by a `src`
-  // attribute mutation on the <fencedframe> element, which cannot be performed
-  // from inside the fenced frame tree.
-  // TODO(crbug.com/40202462): Make this `const` again once ShadowDOM is gone.
-  bool is_embedder_initiated_fenced_frame_navigation_ = false;
-
-  // On every embedder-initiated navigation of a fenced frame, i.e.
-  // `is_embedder_initiated_fenced_frame_navigation_`, we reinitialize
-  // the fenced frame properties with the default `FencedFrameProperties(url)`
-  // constructor, which gives the fenced frame a fresh partition nonce.
-  //
-  // If the embedder-initiated navigation is to a urn:uuid, we overwrite
-  // the default properties stored in this `NavigationRequest` with the
-  // `FencedFrameProperties` bound to that urn:uuid, in
-  // `NavigationRequest::OnFencedFrameURLMappingComplete`.
-  //
-  // For certain actions related to the pending `NavigationRequest` (rather
-  // than the existing fenced frame document), e.g. partitioned network
-  // requests for the pending navigation, we use the pending
-  // `FencedFrameProperties`.
-  //
-  // If the navigation commits, this new set of fenced frame properties will be
-  // stored in the fenced frame root FrameTreeNode in
-  // `NavigationRequest::DidCommitNavigation`.
-  //
-  // If the navigation doesn't commit (e.g. an HTTP 204 response), the fenced
-  // frame properties will not be stored in the fenced frame root.
-  std::optional<FencedFrameProperties> fenced_frame_properties_;
 
   // Prerender2:
   // The information about the reserved prerender host. This is used to pass
