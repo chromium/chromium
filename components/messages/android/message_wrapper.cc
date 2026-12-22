@@ -72,8 +72,7 @@ void MessageWrapper::SetDescription(const std::u16string& description) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> jdescription =
       base::android::ConvertUTF16ToJavaString(env, description);
-  // String implements CharSequence, but JNI mirror types have a flat hierarchy.
-  java_message_wrapper_->setDescription(env, jdescription.As<JCharSequence>());
+  java_message_wrapper_->setDescription(env, jdescription);
 }
 
 int MessageWrapper::GetDescriptionMaxLines() {

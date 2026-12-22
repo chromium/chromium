@@ -100,7 +100,7 @@ public final class MessageWrapper implements ListMenu.Delegate {
     }
 
     @CalledByNative
-    void setDescription(CharSequence description) {
+    void setDescription(String description) {
         mMessageProperties.set(MessageBannerProperties.DESCRIPTION, description);
     }
 
