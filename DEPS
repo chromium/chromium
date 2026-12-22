@@ -3193,11 +3193,11 @@ deps = {
     Var('chromium_git') + '/external/github.com/GoogleChromeLabs/text-fragments-polyfill.git' + '@' + 'e0ee000fa189a546344d59956349a167ea10c829',
 
   'src/third_party/tflite/src':
-    Var('chromium_git') + '/external/github.com/tensorflow/tensorflow.git' + '@' + '7bd4522d2cd8b1bd53bbf218e179c0c0448b0bb1',
+    Var('chromium_git') + '/external/github.com/tensorflow/tensorflow.git' + '@' + '47e322743e0a01ed754d0cc2892a8f49306a0b8e',
   'src/third_party/litert/src':
-    Var('chromium_git') + '/external/github.com/google-ai-edge/LiteRT.git' + '@' + '058e8f165e1d1fbf2655f2027358a056c7716136',
+    Var('chromium_git') + '/external/github.com/google-ai-edge/LiteRT.git' + '@' + '8613308d18c359755e339e7037611c098bdf6808',
   'src/third_party/ml_drift/src':
-    Var('chromium_git') + '/external/github.com/google-ai-edge/ml-drift.git' + '@' + 'a575efa02cd528d9e3bbe7f6e1d2d865fcd6cb3a',
+    Var('chromium_git') + '/external/github.com/google-ai-edge/ml-drift.git' + '@' + 'a580135d997c7d5ef953bf01993b2aab6643a9dd',
   'src/third_party/turbine/cipd': {
       'packages': [
           {
@@ -3323,7 +3323,7 @@ deps = {
   },
 
   'src/third_party/xnnpack/src':
-    Var('chromium_git') + '/external/github.com/google/XNNPACK.git' + '@' + '2ec7989041573ee03af92899c87fcdc39b081367',
+    Var('chromium_git') + '/external/github.com/google/XNNPACK.git' + '@' + 'b3cda45b630740f00a04beca7b8411e53c620bdc',
 
   'src/third_party/libei/src': {
       'url': Var('chromium_git') + '/external/gitlab.freedesktop.org/libinput/libei.git' + '@' + 'a9bf31da06f06bfce73702191c3db93aae289459',
