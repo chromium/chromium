@@ -420,7 +420,6 @@ public class FirstRunIntegrationTest {
 
     @Test
     @SmallTest
-    @Features.EnableFeatures({ChromeFeatureList.AVOID_TASK_TRAMPOLINES})
     public void testHelpPageSkipsFirstRun() {
         // Fire an Intent to load a generic URL.
         CustomTabActivity.showInfoPage(mContext, TEST_URL);

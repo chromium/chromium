@@ -41,8 +41,6 @@ void ChromeBrowserFieldTrials::EnableRuntimeMutableFeatures(
       performance_manager::features::kPMSidePanelLoadingVoter,
       base::DoNothing());
 #if BUILDFLAG(IS_ANDROID)
-  feature_list->EnableRuntimeMutability(chrome::android::kAvoidTaskTrampolines,
-                                        base::DoNothing());
   feature_list->EnableRuntimeMutability(
       chrome::android::kIgnoreNewIntentsDuringStartup, base::DoNothing());
 #endif  // BUILDFLAG(IS_ANDROID)
