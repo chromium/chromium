@@ -7,9 +7,9 @@
 #include <memory>
 
 #include "base/check.h"
-#include "base/check_op.h"
 #include "base/feature_list.h"
 #include "chrome/browser/actor/actor_surface_impl.h"
+#include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "chrome/browser/profiles/profile.h"
 #include "components/actor/core/actor_features.h"
 #include "content/public/browser/web_contents.h"
@@ -33,7 +33,6 @@ ActorSurfaceRegistry::ActorSurfaceRegistry(
     HeadlessWebContentsManager* headless_manager)
     : headless_manager_(headless_manager) {
   CHECK(headless_manager_);
-  headless_manager_observation_.Observe(headless_manager_.get());
 }
 
 ActorSurfaceRegistry::~ActorSurfaceRegistry() = default;
@@ -112,20 +111,10 @@ void ActorSurfaceRegistry::OnTabWillBeDestroyed(tabs::TabHandle tab) {
   observers_.Notify(&Observer::OnActorSurfaceDestroyed, actor_surface_handle);
 }
 
-ActorSurface* ActorSurfaceRegistry::CreateHeadlessWebContents(
-    base::PassKey<ActorKeyedService> pass_key) {
-  return CreateForHeadless(headless_manager_->Create(), pass_key);
-}
-
-ActorSurface* ActorSurfaceRegistry::CreateForHeadless(
-    content::WebContents* contents,
+ActorSurface* ActorSurfaceRegistry::CreateHeadlessActorSurface(
     base::PassKey<ActorKeyedService>) {
-  CHECK(contents);
-  CHECK(headless_manager_->Contains(contents));
-  CHECK_EQ(contents->GetBrowserContext(), headless_manager_->browser_context());
-  if (ActorSurface* existing = GetForHeadless(contents)) {
-    return existing;
-  }
+  content::WebContents* contents =
+      headless_manager_->Create(base::PassKey<ActorSurfaceRegistry>());
   ActorSurfaceHandle actor_surface_handle = ActorSurfaceHandle::NextHandle();
   CHECK(!owned_surfaces_.contains(actor_surface_handle));
   owned_surfaces_.emplace(
@@ -177,16 +166,8 @@ void ActorSurfaceRegistry::DestroyHeadlessActorSurface(
   content::WebContents* contents = surface->GetWebContents();
   // Destroy the surface before its WebContents, so it never outlives it.
   owned_surfaces_.erase(actor_surface_handle);
-  headless_manager_->Destroy(contents);
+  headless_manager_->Destroy(contents, base::PassKey<ActorSurfaceRegistry>());
   observers_.Notify(&Observer::OnActorSurfaceDestroyed, actor_surface_handle);
-}
-
-void ActorSurfaceRegistry::OnHeadlessContentsWillBeDestroyed(
-    content::WebContents* contents) {
-  // Headless WebContents are only destroyed through
-  // DestroyHeadlessActorSurface(), which drops the surface first. A headless
-  // page can't close itself.
-  CHECK(!GetForHeadless(contents));
 }
 
 base::WeakPtr<ActorSurfaceRegistry> ActorSurfaceRegistry::GetWeakPtr() {

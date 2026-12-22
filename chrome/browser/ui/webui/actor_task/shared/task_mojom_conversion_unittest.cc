@@ -194,7 +194,7 @@ TEST_F(TaskMojomConversionSurfaceTest, MapsTabAndDestroyedTabSurfaceType) {
 
 TEST_F(TaskMojomConversionSurfaceTest,
        MapsHeadlessAndDestroyedHeadlessSurfaceType) {
-  actor::ActorSurface* surface = surface_registry_.CreateHeadlessWebContents(
+  actor::ActorSurface* surface = surface_registry_.CreateHeadlessActorSurface(
       actor::ActorKeyedService::GetPassKeyForTesting());
   ASSERT_TRUE(surface);
   const actor::ActorSurfaceHandle handle = surface->GetHandle();
@@ -210,7 +210,7 @@ TEST_F(TaskMojomConversionSurfaceTest,
 
 TEST_F(TaskMojomConversionSurfaceTest,
        MapsInPlacePromotionAndDemotionSurfaceType) {
-  actor::ActorSurface* surface = surface_registry_.CreateHeadlessWebContents(
+  actor::ActorSurface* surface = surface_registry_.CreateHeadlessActorSurface(
       actor::ActorKeyedService::GetPassKeyForTesting());
   ASSERT_TRUE(surface);
   content::WebContents* contents = surface->GetWebContents();

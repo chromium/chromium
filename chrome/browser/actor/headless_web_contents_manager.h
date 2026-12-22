@@ -9,8 +9,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
-#include "base/observer_list.h"
-#include "base/observer_list_types.h"
+#include "base/types/pass_key.h"
 #include "content/public/browser/web_contents_delegate.h"
 #include "ui/gfx/geometry/size.h"
 
@@ -22,26 +21,17 @@ class WebContents;
 
 namespace actor {
 
+class ActorSurfaceRegistry;
 class HeadlessPageHost;
 
 // Central class responsible for creating and owning headless WebContents, i.e.
-// WebContents that are not attached to a tab or a browser window. Notifies
-// observers about the lifecycle of a headless WebContents.
+// WebContents that are not attached to a tab or a browser window.
 //
-// A headless page can't close itself: window.close() is ignored, so its
-// lifetime doesn't depend on the page. It lives until Destroy() is called,
-// normally through ActorKeyedService::DestroyHeadlessActorSurface(), or until
-// the manager is destroyed.
+// A headless page can't close itself: window.close() is ignored. It lives
+// until ActorSurfaceRegistry destroys it through Destroy(), or until this
+// manager is destroyed.
 class HeadlessWebContentsManager : public content::WebContentsDelegate {
  public:
-  // Observer to be notified about headless WebContents lifecycle events.
-  class Observer : public base::CheckedObserver {
-   public:
-    // Called before `contents` is destroyed, while it is still valid.
-    virtual void OnHeadlessContentsWillBeDestroyed(
-        content::WebContents* contents) = 0;
-  };
-
   explicit HeadlessWebContentsManager(content::BrowserContext* browser_context);
   HeadlessWebContentsManager(const HeadlessWebContentsManager&) = delete;
   HeadlessWebContentsManager& operator=(const HeadlessWebContentsManager&) =
@@ -51,29 +41,30 @@ class HeadlessWebContentsManager : public content::WebContentsDelegate {
   // The viewport size of every headless `WebContents`.
   static constexpr gfx::Size kViewportSize = {1280, 800};
 
-  // Creates a headless WebContents owned by this manager. The returned pointer
-  // stays valid until observers are notified of its destruction.
-  content::WebContents* Create();
+  // Creates a headless WebContents owned by this manager. Only the registry
+  // calls this, so every headless page has a surface and can be destroyed
+  // through Destroy(). The returned pointer stays valid until Destroy() or
+  // TakeContents() is called for it.
+  content::WebContents* Create(base::PassKey<ActorSurfaceRegistry>);
 
-  // Notifies observers, then destroys `contents`. `contents` must be owned by
-  // this manager.
-  void Destroy(content::WebContents* contents);
+  // Destroys `contents`, which must be owned by this manager. Only the registry
+  // calls this, after it has dropped the surface backed by `contents`, so a
+  // surface never outlives its page.
+  void Destroy(content::WebContents* contents,
+               base::PassKey<ActorSurfaceRegistry>);
 
   // Hands ownership of `contents` to the caller without destroying it, e.g. to
-  // insert it into a tab. Observers are not notified, and this manager stops
-  // being its delegate. `contents` must be owned by this manager.
+  // insert it into a tab. This manager stops being its delegate. `contents`
+  // must be owned by this manager.
   [[nodiscard]] std::unique_ptr<content::WebContents> TakeContents(
       content::WebContents* contents);
 
   // Called during demotion. Takes ownership of `contents` and becomes its
-  // delegate. Observers are not notified.
+  // delegate.
   void AdoptContents(std::unique_ptr<content::WebContents> contents);
 
   // Returns whether this manager owns `contents`.
   bool Contains(const content::WebContents* contents) const;
-
-  void AddObserver(Observer* observer);
-  void RemoveObserver(Observer* observer);
 
   content::BrowserContext* browser_context() const { return browser_context_; }
 
@@ -104,8 +95,6 @@ class HeadlessWebContentsManager : public content::WebContentsDelegate {
   const raw_ptr<content::BrowserContext> browser_context_;
   // The headless pages owned by this manager.
   std::vector<HeadlessPage> pages_;
-  // Observers notified about the lifecycle of the owned WebContents.
-  base::ObserverList<Observer> observers_;
 };
 
 }  // namespace actor

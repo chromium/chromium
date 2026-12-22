@@ -29,11 +29,11 @@ class ActorTabData;
 // Ownership and lifecycle:
 //  - Surfaces are owned per-profile by ActorSurfaceRegistry.
 //  - A surface's lifetime is strictly aligned with its backing tab or headless
-//    WebContents: ActorSurfaceRegistry observes tab detach/deletion and
-//    HeadlessWebContentsManager destruction, destroying the ActorSurface
-//    before its backing tab or WebContents goes away. A live ActorSurface
-//    never holds a dangling tab or WebContents, and GetWebContents() is always
-//    non-null.
+//    WebContents: ActorSurfaceRegistry observes tab detach/deletion, and is
+//    the only caller of HeadlessWebContentsManager::Destroy(), so it destroys
+//    the ActorSurface before its backing tab or WebContents goes away. A live
+//    ActorSurface never holds a dangling tab or WebContents, and
+//    GetWebContents() is always non-null.
 //  - Each live surface is registered in a process-wide lookup table on
 //    construction and unregistered on destruction, allowing
 //    ActorSurfaceHandle::Get() to safely resolve a handle to a live

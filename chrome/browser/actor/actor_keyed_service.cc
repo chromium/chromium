@@ -296,7 +296,7 @@ ScopedHeadlessActorSurface ActorKeyedService::CreateHeadlessActorSurface() {
   CHECK(surface_registry_);
   const ActorSurfaceHandle actor_surface_handle =
       surface_registry_
-          ->CreateHeadlessWebContents(base::PassKey<ActorKeyedService>())
+          ->CreateHeadlessActorSurface(base::PassKey<ActorKeyedService>())
           ->GetHandle();
   return ScopedHeadlessActorSurface(
       base::PassKey<ActorKeyedService>(), actor_surface_handle,

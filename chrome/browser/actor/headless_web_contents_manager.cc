@@ -35,12 +35,13 @@ HeadlessWebContentsManager::HeadlessWebContentsManager(
 }
 
 HeadlessWebContentsManager::~HeadlessWebContentsManager() {
-  while (!pages_.empty()) {
-    Destroy(pages_.back().contents.get());
-  }
+  // Unlist every page before destroying it, so a dying WebContents is
+  // unreachable through this manager.
+  std::vector<HeadlessPage> pages = std::move(pages_);
 }
 
-content::WebContents* HeadlessWebContentsManager::Create() {
+content::WebContents* HeadlessWebContentsManager::Create(
+    base::PassKey<ActorSurfaceRegistry>) {
   content::WebContents::CreateParams params(browser_context_);
   params.initially_hidden = true;
   std::unique_ptr<content::WebContents> contents =
@@ -49,13 +50,10 @@ content::WebContents* HeadlessWebContentsManager::Create() {
   return pages_.emplace_back(std::move(contents)).contents.get();
 }
 
-void HeadlessWebContentsManager::Destroy(content::WebContents* contents) {
+void HeadlessWebContentsManager::Destroy(content::WebContents* contents,
+                                         base::PassKey<ActorSurfaceRegistry>) {
   auto it = FindPage(contents);
   CHECK(it != pages_.end());
-
-  for (Observer& observer : observers_) {
-    observer.OnHeadlessContentsWillBeDestroyed(contents);
-  }
 
   // Unlist before destroying, so the dying WebContents is unreachable.
   HeadlessPage page = std::move(*it);
@@ -91,14 +89,6 @@ bool HeadlessWebContentsManager::Contains(
   return std::ranges::contains(pages_, contents, [](const HeadlessPage& page) {
     return page.contents.get();
   });
-}
-
-void HeadlessWebContentsManager::AddObserver(Observer* observer) {
-  observers_.AddObserver(observer);
-}
-
-void HeadlessWebContentsManager::RemoveObserver(Observer* observer) {
-  observers_.RemoveObserver(observer);
 }
 
 void HeadlessWebContentsManager::CloseContents(content::WebContents* source) {}

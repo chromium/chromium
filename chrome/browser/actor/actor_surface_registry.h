@@ -13,9 +13,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
 #include "base/observer_list_types.h"
-#include "base/scoped_observation.h"
 #include "base/types/pass_key.h"
-#include "chrome/browser/actor/headless_web_contents_manager.h"
 #include "components/actor/core/actor_surface.h"
 #include "components/tabs/public/tab_interface.h"
 
@@ -27,6 +25,7 @@ namespace actor {
 
 class ActorKeyedService;
 class ActorSurfaceImpl;
+class HeadlessWebContentsManager;
 
 // Owns every ActorSurface for a profile, both tab-backed and headless.
 //
@@ -36,7 +35,7 @@ class ActorSurfaceImpl;
 // A surface never outlives its backing, which is what lets
 // ActorSurface::GetWebContents() always return a valid pointer. See
 // chrome/browser/actor/README.md.
-class ActorSurfaceRegistry : public HeadlessWebContentsManager::Observer {
+class ActorSurfaceRegistry {
  public:
   class Observer : public base::CheckedObserver {
    public:
@@ -56,7 +55,7 @@ class ActorSurfaceRegistry : public HeadlessWebContentsManager::Observer {
   explicit ActorSurfaceRegistry(HeadlessWebContentsManager* headless_manager);
   ActorSurfaceRegistry(const ActorSurfaceRegistry&) = delete;
   ActorSurfaceRegistry& operator=(const ActorSurfaceRegistry&) = delete;
-  ~ActorSurfaceRegistry() override;
+  ~ActorSurfaceRegistry();
 
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
@@ -74,11 +73,7 @@ class ActorSurfaceRegistry : public HeadlessWebContentsManager::Observer {
 
   // Creates a headless WebContents owned by the headless manager and returns
   // its surface. Features use ActorKeyedService::CreateHeadlessActorSurface().
-  ActorSurface* CreateHeadlessWebContents(base::PassKey<ActorKeyedService>);
-
-  // `contents` must be owned by the headless manager.
-  ActorSurface* CreateForHeadless(content::WebContents* contents,
-                                  base::PassKey<ActorKeyedService>);
+  ActorSurface* CreateHeadlessActorSurface(base::PassKey<ActorKeyedService>);
 
   // Reconciles registry state when a surface's backing changes; the surface
   // keeps its ActorSurfaceHandle. Promotion and demotion move the same
@@ -97,9 +92,11 @@ class ActorSurfaceRegistry : public HeadlessWebContentsManager::Observer {
   void DestroyHeadlessActorSurface(ActorSurfaceHandle actor_surface_handle,
                                    base::PassKey<ActorKeyedService>);
 
-  // HeadlessWebContentsManager::Observer:
-  void OnHeadlessContentsWillBeDestroyed(
-      content::WebContents* contents) override;
+  // Lets tests call the HeadlessWebContentsManager methods reserved for this
+  // class.
+  static base::PassKey<ActorSurfaceRegistry> GetPassKeyForTesting() {
+    return base::PassKey<ActorSurfaceRegistry>();
+  }
 
   size_t size() const { return owned_surfaces_.size(); }
 
@@ -110,9 +107,6 @@ class ActorSurfaceRegistry : public HeadlessWebContentsManager::Observer {
 
   // Creates and destroys the WebContents backing headless surfaces.
   const raw_ptr<HeadlessWebContentsManager> headless_manager_;
-  base::ScopedObservation<HeadlessWebContentsManager,
-                          HeadlessWebContentsManager::Observer>
-      headless_manager_observation_{this};
 
   // All surfaces owned by this profile's registry, keyed by handle.
   std::map<ActorSurfaceHandle, std::unique_ptr<ActorSurfaceImpl>>
