@@ -25,7 +25,6 @@
 #include "base/json/string_escape.h"
 #include "base/memory/ref_counted.h"
 #include "base/memory/weak_ptr.h"
-#include "base/metrics/field_trial_params.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/observer_list.h"
@@ -612,9 +611,9 @@ class FullWebUIOmniboxInteractiveTestBase
   auto WaitForPopupToStopForwardingMouseEvents() {
     return PollUntil(
         [this]() -> bool {
-          // The unbounded location bar host has no `RoundedOmniboxResultsFrame`
-          // and never forwards mouse events.
-          if (IsHostUnboundedInLocationBar()) {
+          // The location bar host has no `RoundedOmniboxResultsFrame` and
+          // never forwards mouse events.
+          if (IsPopupHostedInLocationBar()) {
             return true;
           }
           for (views::View* view = GetActivePopupWebView().Run(); view;
@@ -786,21 +785,21 @@ class FullWebUIOmniboxInteractiveTestBase
   }
 
   // Waits for the popup to be shown, in its popup widget or, when
-  // `IsHostUnboundedInLocationBar()`, in the location bar.
+  // `IsPopupHostedInLocationBar()`, in the location bar.
   auto WaitForPopupShown() {
     return Steps(InAnyContext(
         WaitForShow(OmniboxFullPopupWebUIContent::kContentElementId)));
   }
 
   // Waits for the popup to be hidden, in its popup widget or, when
-  // `IsHostUnboundedInLocationBar()`, in the location bar.
+  // `IsPopupHostedInLocationBar()`, in the location bar.
   auto WaitForPopupHidden() {
     return Steps(InAnyContext(
         WaitForHide(OmniboxFullPopupWebUIContent::kContentElementId)));
   }
 
   // Runs `step` in the popup's context: its popup widget's or, when
-  // `IsHostUnboundedInLocationBar()`, the browser window's.
+  // `IsPopupHostedInLocationBar()`, the browser window's.
   template <typename S>
   MultiStep InPopupContext(S step) {
     return InSameContextAs(OmniboxFullPopupWebUIContent::kContentElementId,
@@ -808,7 +807,7 @@ class FullWebUIOmniboxInteractiveTestBase
   }
 
   // Sends a key press to the window that holds the focused popup: its popup
-  // widget or, when `IsHostUnboundedInLocationBar()`, the browser window. The
+  // widget or, when `IsPopupHostedInLocationBar()`, the browser window. The
   // popup may hide in response.
   auto SendPopupKeyPress(ui::KeyboardCode key, int flags) {
     return Steps(InAnyContext(
@@ -1310,34 +1309,21 @@ class FullWebUIOmniboxInteractiveTestBase
 
   // Returns whether the popup is hosted in the location bar (see
   // `OmniboxPopupLocationBarHost`) rather than in a popup widget.
-  static bool IsHostUnboundedInLocationBar() {
+  static bool IsPopupHostedInLocationBar() {
     return omnibox::ShouldHostUnboundedOmniboxInLocationBar();
-  }
-
-  // If `IsHostUnboundedInLocationBar()`, marks the test skipped for `reason`
-  // and returns true. Use as:
-  //   if (SkipIfHostUnboundedInLocationBar("...")) {
-  //     return;
-  //   }
-  static bool SkipIfHostUnboundedInLocationBar(std::string_view reason) {
-    if (!IsHostUnboundedInLocationBar()) {
-      return false;
-    }
-    [&]() { GTEST_SKIP() << reason; }();
-    return true;
   }
 
   // Returns `target_browser`'s popup widget, or null if there is none (it is
   // destroyed on hide when `kOmniboxFullWebUIDestroyWidgetOnHide` is enabled,
-  // and the unbounded location bar host has none).
+  // and the location bar host has none).
   static views::Widget* GetPopupWidget(BrowserWindowInterface* target_browser) {
-    return IsHostUnboundedInLocationBar()
+    return IsPopupHostedInLocationBar()
                ? nullptr
                : GetPopupActivationWidget(target_browser);
   }
 
   // Returns the widget that holds native activation while the popup is
-  // focused: its popup widget or, when `IsHostUnboundedInLocationBar()`, the
+  // focused: its popup widget or, when `IsPopupHostedInLocationBar()`, the
   // browser widget. In macOS fullscreen, the location bar lives in a
   // non-activatable overlay widget, so use the content's top-level widget.
   static views::Widget* GetPopupActivationWidget(
@@ -1345,16 +1331,16 @@ class FullWebUIOmniboxInteractiveTestBase
     OmniboxPopupWebUIBaseContent* content =
         GetPopupWebUIContentForBrowser(target_browser);
     views::Widget* widget = content ? content->GetWidget() : nullptr;
-    if (widget && IsHostUnboundedInLocationBar()) {
+    if (widget && IsPopupHostedInLocationBar()) {
       return widget->GetTopLevelWidget();
     }
     return widget;
   }
 
   // Returns whether `target_browser`'s popup is visible: its popup widget or,
-  // when `IsHostUnboundedInLocationBar()`, its content in the location bar.
+  // when `IsPopupHostedInLocationBar()`, its content in the location bar.
   static bool IsPopupVisible(BrowserWindowInterface* target_browser) {
-    if (!IsHostUnboundedInLocationBar()) {
+    if (!IsPopupHostedInLocationBar()) {
       views::Widget* widget = GetPopupWidget(target_browser);
       return widget && widget->IsVisible();
     }
@@ -1365,7 +1351,7 @@ class FullWebUIOmniboxInteractiveTestBase
 
   // Returns whether `target_browser`'s popup holds native activation.
   static bool IsPopupActive(BrowserWindowInterface* target_browser) {
-    if (!IsHostUnboundedInLocationBar()) {
+    if (!IsPopupHostedInLocationBar()) {
       views::Widget* widget = GetPopupWidget(target_browser);
       return widget && widget->IsActive();
     }
@@ -1827,71 +1813,14 @@ class FullWebUIOmniboxInteractiveTestBase
   std::unique_ptr<views::Widget> non_browser_window_;
 };
 
-namespace {
-
-struct FullWebUIOmniboxTestParams {
-  bool webui_toolbar_enabled = false;
-  // Whether the popup is hosted in the location bar (see
-  // `OmniboxPopupLocationBarHost`) rather than in a popup widget.
-  bool host_unbounded_in_location_bar = false;
-};
-
-// The popup widget with and without the WebUI toolbar.
-auto PopupWidgetTestParams() {
-  return testing::Values(
-      FullWebUIOmniboxTestParams{.webui_toolbar_enabled = false},
-      FullWebUIOmniboxTestParams{.webui_toolbar_enabled = true});
-}
-
-// The popup widget with and without the WebUI toolbar, and the location bar
-// host. The unbounded location bar host needs the Views location bar, so it
-// isn't combined with the WebUI toolbar.
-auto AllPopupHostTestParams() {
-  return testing::Values(
-      FullWebUIOmniboxTestParams{.webui_toolbar_enabled = false},
-      FullWebUIOmniboxTestParams{.webui_toolbar_enabled = true},
-      FullWebUIOmniboxTestParams{.webui_toolbar_enabled = false,
-                                 .host_unbounded_in_location_bar = true});
-}
-
-// The popup widget and the unbounded location bar host, without the WebUI
-// toolbar.
-auto ViewsToolbarPopupHostTestParams() {
-  return testing::Values(
-      FullWebUIOmniboxTestParams{.webui_toolbar_enabled = false},
-      FullWebUIOmniboxTestParams{.webui_toolbar_enabled = false,
-                                 .host_unbounded_in_location_bar = true});
-}
-
-std::string FullWebUIOmniboxTestParamsName(
-    const testing::TestParamInfo<FullWebUIOmniboxTestParams>& info) {
-  return base::StrCat(
-      {info.param.webui_toolbar_enabled ? "WebUIToolbarEnabled"
-                                        : "WebUIToolbarDisabled",
-       info.param.host_unbounded_in_location_bar ? "_HostUnboundedInLocationBar"
-                                                 : ""});
-}
-
-// Returns the field trial params of `kWebUIOmniboxFullPopup` for `params`.
-base::FieldTrialParams GetFullPopupFieldTrialParams(
-    const FullWebUIOmniboxTestParams& params) {
-  if (!params.host_unbounded_in_location_bar) {
-    return {};
-  }
-  return {{"Omnibox_HostUnboundedInLocationBar", "true"}};
-}
-
-}  // namespace
-
 class FullWebUIOmniboxInteractiveTest
     : public FullWebUIOmniboxInteractiveTestBase,
-      public testing::WithParamInterface<FullWebUIOmniboxTestParams> {
+      public testing::WithParamInterface<bool> {
  public:
   explicit FullWebUIOmniboxInteractiveTest(
       std::optional<bool> enable_desktop_widget = std::nullopt) {
-    std::vector<base::test::FeatureRefAndParams> enabled_features = {
-        {omnibox::internal::kWebUIOmniboxFullPopup,
-         GetFullPopupFieldTrialParams(GetParam())}};
+    std::vector<base::test::FeatureRef> enabled_features = {
+        omnibox::internal::kWebUIOmniboxFullPopup};
     std::vector<base::test::FeatureRef> disabled_features = {
         omnibox::internal::kWebUIOmniboxPopup,
         // The field trial testing config enables Omnibox Everywhere on macOS
@@ -1900,29 +1829,19 @@ class FullWebUIOmniboxInteractiveTest
         // up, timing the test out. These tests don't need Omnibox Everywhere.
         omnibox::kOmniboxEverywhere};
     if (IsWebUIToolbarEnabled()) {
-      enabled_features.push_back({features::kInitialWebUI, {}});
-      enabled_features.push_back({features::kWebUIToolbar, {}});
+      enabled_features.push_back(features::kInitialWebUI);
+      enabled_features.push_back(features::kWebUIToolbar);
     } else {
       disabled_features.push_back(features::kWebUIToolbar);
       disabled_features.push_back(features::kWebUILocationBar);
     }
-    if (enable_desktop_widget.value_or(false)) {
-      enabled_features.push_back({features::kOmniboxPopupDesktopWidget, {}});
-    } else if (enable_desktop_widget.has_value()) {
-      disabled_features.push_back(features::kOmniboxPopupDesktopWidget);
+    if (enable_desktop_widget.has_value()) {
+      (*enable_desktop_widget ? enabled_features : disabled_features)
+          .push_back(features::kOmniboxPopupDesktopWidget);
     }
-    feature_list_.InitWithFeaturesAndParameters(enabled_features,
-                                                disabled_features);
+    feature_list_.InitWithFeatures(enabled_features, disabled_features);
   }
   ~FullWebUIOmniboxInteractiveTest() override = default;
-
-  void SetUpOnMainThread() override {
-    FullWebUIOmniboxInteractiveTestBase::SetUpOnMainThread();
-    // Other features can keep the popup out of the location bar (e.g. the
-    // WebUI location bar), so check that the param got the host it names.
-    ASSERT_EQ(IsHostUnboundedInLocationBar(),
-              GetParam().host_unbounded_in_location_bar);
-  }
 
   void TearDownOnMainThread() override {
     // Close any dialog a failed test left open before the browsers are closed,
@@ -1935,9 +1854,7 @@ class FullWebUIOmniboxInteractiveTest
     FullWebUIOmniboxInteractiveTestBase::TearDownOnMainThread();
   }
 
-  bool IsWebUIToolbarEnabled() const {
-    return GetParam().webui_toolbar_enabled;
-  }
+  bool IsWebUIToolbarEnabled() const { return GetParam(); }
 
  protected:
   // Waits until the active tab has downloaded the favicon of the page it shows.
@@ -2841,11 +2758,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // popup behind.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        PopupFollowsLocationBarWhenWindowMoves) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's geometry, which the "
-          "unbounded location bar host doesn't have.")) {
-    return;
-  }
   // The popup widget's offset from the location bar.
   auto get_popup_offset = [this]() {
     views::Widget* popup_widget = GetPopupWidget(browser());
@@ -2894,11 +2806,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // the location bar's width instead.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        PopupFollowsLocationBarWhenVerticalTabStripResizes) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's geometry, which the "
-          "unbounded location bar host doesn't have.")) {
-    return;
-  }
   BrowserView* const browser_view =
       BrowserView::GetBrowserViewForBrowser(browser());
   LocationBarView* const location_bar =
@@ -3112,12 +3019,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // composed text.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ImeCompositionEndsOnTabSwitch) {
-  // TODO(crbug.com/592611692): Unskip once the unbounded popup in the location
-  // bar restores the caret when an IME composition ends on a tab switch.
-  if (SkipIfHostUnboundedInLocationBar("The unbounded popup in the location "
-                                       "bar doesn't restore the caret.")) {
-    return;
-  }
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       InputWebUIText("abc"),
@@ -3377,8 +3278,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxRtlInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxRtlInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 // Verifies that the WebUI input expects URLs, like the Views omnibox.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, WebUIInputExpectsUrls) {
@@ -3780,12 +3684,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 }
 
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, DraftingFlowOnNtp) {
-  // TODO(crbug.com/592611474): Unskip once the WebUI input shows its focus ring
-  // in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "The WebUI input has no focus ring in the location bar.")) {
-    return;
-  }
   RunTestSequence(
       // 1. Start on the initial NTP with the omnibox focused.
       FocusOmniboxOnInitialNtp(kTab1), WaitForPopupActive(),
@@ -3863,13 +3761,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
     GTEST_SKIP() << "Flaky on Mac with WebUIToolbarDisabled.";
   }
 #endif
-  // TODO(crbug.com/592611538): Unskip once keyword mode entered via the chip
-  // survives a blur of the unbounded popup in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Keyword mode entered via the chip is lost on blur "
-          "in the location bar.")) {
-    return;
-  }
   AddKeywordSearchEngine(u"kw");
   RunTestSequence(
       // Open an NTP, whose permanent text is empty, and wait for the popup.
@@ -3970,20 +3861,14 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
       WaitForWebContentsReady(kTab2), UninstrumentWebContents(kPopupWebView),
       SwitchTabAndRestorePopup(kTabStripElementId, 1),
       verify_gemini_keyword_presentation(),
-      // TODO(crbug.com/592610688): Run the rest for the location bar host too,
-      // once a window-modal dialog dismisses the unbounded popup there.
-      If([]() { return !IsHostUnboundedInLocationBar(); },
-         Then(
-             // Type query text so closing the popup via a window-modal dialog
-             // clears the WebUI input, and reopening it
-             // (`SyncNativeStateToWebUIImpl`) must push a fresh
-             // `SetInputState` restoring both the text and keyword icon.
-             InputWebUIText("hello"), WaitForOmniboxText(u"hello"),
-             ShowWindowModalDialog(), WaitForPopupDismissed(),
-             CheckPopupState(OmniboxPopupState::kNone),
-             CloseWindowModalDialog(), WaitForPopupShown(),
-             WaitForOmniboxFocus(true), WaitForWebUIInputValue("hello"),
-             verify_gemini_keyword_presentation())));
+      // Type query text so closing the popup via a window-modal dialog clears
+      // the WebUI input, and reopening it (`SyncNativeStateToWebUIImpl`) must
+      // push a fresh `SetInputState` restoring both the text and keyword icon.
+      InputWebUIText("hello"), WaitForOmniboxText(u"hello"),
+      ShowWindowModalDialog(), WaitForPopupDismissed(),
+      CheckPopupState(OmniboxPopupState::kNone), CloseWindowModalDialog(),
+      WaitForPopupShown(), WaitForOmniboxFocus(true),
+      WaitForWebUIInputValue("hello"), verify_gemini_keyword_presentation());
 }
 
 #if BUILDFLAG(IS_MAC)
@@ -4304,12 +4189,19 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                            "el.activeQueryId !== -1 && "
                            "el.result?.input === '' && "
                            "el.result.matches.length === 0"),
-      WaitForOmniboxFocus(true),
-      // TODO(crbug.com/592611474): Check the focus ring with the location bar
-      // host too, once the WebUI input shows it there.
-      If([]() { return !IsHostUnboundedInLocationBar(); },
-         Then(WaitForInputWrapperFocusRing(true))));
+      WaitForOmniboxFocus(true), WaitForInputWrapperFocusRing(true));
 }
+
+namespace {
+
+struct FocusRestoreTestParams {
+  bool webui_toolbar_enabled = false;
+  // Whether the popup is hosted in the location bar (see
+  // `OmniboxPopupLocationBarHost`) rather than in a popup widget.
+  bool host_popup_in_location_bar = false;
+};
+
+}  // namespace
 
 // Tests that the Full WebUI omnibox restores focus and selection the same way
 // the Views omnibox does: whenever Views focus is restored to the location bar
@@ -4317,12 +4209,13 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // omnibox was blurred.
 class FullWebUIOmniboxFocusRestoreInteractiveTest
     : public FullWebUIOmniboxInteractiveTestBase,
-      public testing::WithParamInterface<FullWebUIOmniboxTestParams> {
+      public testing::WithParamInterface<FocusRestoreTestParams> {
  public:
   FullWebUIOmniboxFocusRestoreInteractiveTest() {
     std::vector<base::test::FeatureRefAndParams> enabled_features = {
         {omnibox::internal::kWebUIOmniboxFullPopup,
-         GetFullPopupFieldTrialParams(GetParam())}};
+         {{"Omnibox_HostUnboundedInLocationBar",
+           GetParam().host_popup_in_location_bar ? "true" : "false"}}}};
     std::vector<base::test::FeatureRef> disabled_features = {
         omnibox::internal::kWebUIOmniboxPopup,
         // See `FullWebUIOmniboxInteractiveTest`.
@@ -4339,13 +4232,6 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
     }
     feature_list_.InitWithFeaturesAndParameters(enabled_features,
                                                 disabled_features);
-  }
-
-  void SetUpOnMainThread() override {
-    FullWebUIOmniboxInteractiveTestBase::SetUpOnMainThread();
-    // See `FullWebUIOmniboxInteractiveTest::SetUpOnMainThread()`.
-    ASSERT_EQ(IsHostUnboundedInLocationBar(),
-              GetParam().host_unbounded_in_location_bar);
   }
 
   bool IsWebUIToolbarEnabled() const {
@@ -4545,8 +4431,8 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
     // same way here.
     // TODO(crbug.com/567944511): Remove once Aura restores omnibox focus on
     // reactivation.
-    // The unbounded location bar host has no popup widget, and `FocusManager`
-    // restores focus to `LocationBarView` on reactivation (see
+    // The location bar host has no popup widget, and `FocusManager` restores
+    // focus to `LocationBarView` on reactivation (see
     // `OmniboxPopupLocationBarHost::StoreLocationBarForReactivation()`), so
     // it's left to restore focus on its own.
     RunTestSequence(
@@ -4557,7 +4443,7 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
             "WaitForDraggedWindowClosed"),
         Do([this, expect_focus_restored]() {
           content::RunAllTasksUntilIdle();
-          if (!expect_focus_restored || IsHostUnboundedInLocationBar()) {
+          if (!expect_focus_restored || IsPopupHostedInLocationBar()) {
             return;
           }
           auto* browser_view = BrowserView::GetBrowserViewForBrowser(browser());
@@ -4588,10 +4474,21 @@ class FullWebUIOmniboxFocusRestoreInteractiveTest
   base::test::ScopedFeatureList feature_list_;
 };
 
-INSTANTIATE_TEST_SUITE_P(All,
-                         FullWebUIOmniboxFocusRestoreInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    FullWebUIOmniboxFocusRestoreInteractiveTest,
+    // The location bar host needs the Views location bar, so it isn't combined
+    // with the WebUI toolbar.
+    testing::Values(FocusRestoreTestParams{.webui_toolbar_enabled = false},
+                    FocusRestoreTestParams{.webui_toolbar_enabled = true},
+                    FocusRestoreTestParams{.webui_toolbar_enabled = false,
+                                           .host_popup_in_location_bar = true}),
+    [](const testing::TestParamInfo<FocusRestoreTestParams>& info) {
+      return base::StrCat(
+          {info.param.webui_toolbar_enabled ? "WebUIToolbarEnabled"
+                                            : "WebUIToolbarDisabled",
+           info.param.host_popup_in_location_bar ? "_LocationBarHost" : ""});
+    });
 
 // Verifies that switching away from a tab with a focused omnibox and back
 // restores focus and the exact selection.
@@ -4940,7 +4837,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
 // DeactivateAndKillFocus()` documents.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
                        PopupViewBlurLeavesNothingFocused) {
-  if (!IsHostUnboundedInLocationBar()) {
+  if (!IsPopupHostedInLocationBar()) {
     GTEST_SKIP() << "Covers `OmniboxPopupLocationBarHost`.";
   }
   auto focus_manager = [this]() {
@@ -4976,7 +4873,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
 // `OmniboxPopupLocationBarHost::OnViewBlurred()`).
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
                        ClearingFocusWhileTabPressedBlursOmnibox) {
-  if (!IsHostUnboundedInLocationBar()) {
+  if (!IsPopupHostedInLocationBar()) {
     GTEST_SKIP() << "Covers `OmniboxPopupLocationBarHost`.";
   }
   RunTestSequence(SetUpTabsWithOmniboxSelection(2, 7));
@@ -5014,7 +4911,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
 // omnibox had lost focus (e.g. dragging a tab group header).
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFocusRestoreInteractiveTest,
                        RestoringFocusToHiddenContentClearsIt) {
-  if (!IsHostUnboundedInLocationBar()) {
+  if (!IsPopupHostedInLocationBar()) {
     GTEST_SKIP() << "Covers `OmniboxPopupLocationBarHost`.";
   }
   RunTestSequence(SetUpTabsWithOmniboxSelection(2, 7));
@@ -5515,14 +5412,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // the target state; hiding tears the popup widget down, so the user saw the
 // popup flicker on every tab switch.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, TabSwitchKeepsPopup) {
-  // TODO(crbug.com/592610586): Unskip once switching or opening tabs keeps the
-  // unbounded popup in the location bar shown, rather than passing through
-  // `kNone`.
-  if (SkipIfHostUnboundedInLocationBar(
-          "The unbounded popup in the location bar passes through "
-          "kNone on tab switches.")) {
-    return;
-  }
   std::vector<OmniboxPopupState> observed_states;
   base::CallbackListSubscription subscription;
   auto* const popup_state_manager = BrowserWindow::FromBrowser(browser())
@@ -5588,12 +5477,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, TabSwitchKeepsPopup) {
 #endif
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        MAYBE_SwitchToTabFromClosingNtpActivatesOtherWindow) {
-  // TODO(crbug.com/584371333): Unskip once the switch-to-tab chip check handles
-  // the dropdown popped out of the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "The chip check assumes the dropdown is inside the popup page.")) {
-    return;
-  }
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL target_url = embedded_test_server()->GetURL("/title1.html");
   const GURL fg_url = embedded_test_server()->GetURL("/simple.html");
@@ -5712,14 +5595,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // when navigation commits used to revert the omnibox and close the popup to
 // kNone, destroying the popup widget and causing a visible flicker.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest, NewTabKeepsPopup) {
-  // TODO(crbug.com/592610586): Unskip once switching or opening tabs keeps the
-  // unbounded popup in the location bar shown, rather than passing through
-  // `kNone`.
-  if (SkipIfHostUnboundedInLocationBar(
-          "The unbounded popup in the location bar passes through "
-          "kNone on tab switches.")) {
-    return;
-  }
   std::vector<OmniboxPopupState> observed_states;
   base::CallbackListSubscription subscription;
   auto* const popup_state_manager = BrowserWindow::FromBrowser(browser())
@@ -5831,11 +5706,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // mouse button is down.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ClickBookmarkInFolderWithFocusedOmniboxOpensBookmark) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests that the popup widget isn't activated while the mouse is "
-          "down, and the unbounded location bar host has no popup widget.")) {
-    return;
-  }
   auto* const model = ShowBookmarksBar();
   const GURL bookmark_url("chrome://version/");
   const std::u16string bookmark_title = u"TestBookmark";
@@ -6070,17 +5940,18 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 
 // Verifies that switching to another browser window dismisses the popup and
 // reactivating the original window restores omnibox focus and selection.
-IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
-                       ReactivatingWindowRestoresOmniboxFocus) {
-#if !BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/567944511): Run for the popup widget once it restores
-  // omnibox focus on window reactivation on Windows, Linux, and ChromeOS. See
-  // `OmniboxPopupFullPresenter::BlurForWindowDeactivation()`.
-  if (!IsHostUnboundedInLocationBar()) {
-    GTEST_SKIP() << "The popup widget doesn't restore omnibox focus on "
-                    "reactivation here.";
-  }
+// TODO(crbug.com/567944511): Enable on Windows, Linux, and ChromeOS once
+// omnibox focus is restored on window reactivation there. See
+// `OmniboxPopupFullPresenter::BlurForWindowDeactivation()`.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ReactivatingWindowRestoresOmniboxFocus \
+  ReactivatingWindowRestoresOmniboxFocus
+#else
+#define MAYBE_ReactivatingWindowRestoresOmniboxFocus \
+  DISABLED_ReactivatingWindowRestoresOmniboxFocus
 #endif
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       MAYBE_ReactivatingWindowRestoresOmniboxFocus) {
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       WaitForWebUIInputValue("chrome://version"), WaitForOmniboxFocus(true),
@@ -6095,16 +5966,18 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 
 // Verifies that switching to another browser window and back restores the
 // unelided URL and a partial selection of it.
-IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
-                       ReactivatingWindowRestoresUnelidedPartialSelection) {
-#if !BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/567944511): Run for the popup widget once it restores
-  // omnibox focus on window reactivation on Windows, Linux, and ChromeOS.
-  if (!IsHostUnboundedInLocationBar()) {
-    GTEST_SKIP() << "The popup widget doesn't restore omnibox focus on "
-                    "reactivation here.";
-  }
+// TODO(crbug.com/567944511): Enable on Windows, Linux, and ChromeOS once
+// omnibox focus is restored on window reactivation there.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ReactivatingWindowRestoresUnelidedPartialSelection \
+  ReactivatingWindowRestoresUnelidedPartialSelection
+#else
+#define MAYBE_ReactivatingWindowRestoresUnelidedPartialSelection \
+  DISABLED_ReactivatingWindowRestoresUnelidedPartialSelection
 #endif
+IN_PROC_BROWSER_TEST_P(
+    FullWebUIOmniboxInteractiveTest,
+    MAYBE_ReactivatingWindowRestoresUnelidedPartialSelection) {
   ASSERT_TRUE(embedded_https_test_server().Start());
   const GURL url = embedded_https_test_server().GetURL("/title1.html");
   const std::string full_url = url.spec();
@@ -6138,16 +6011,17 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // Verifies that switching to another browser window and back while the omnibox
 // has focus and a draft restores the draft's caret position, rather than
 // selecting all or moving the caret to the start.
-IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
-                       ReactivatingWindowRestoresDraftCaret) {
-#if !BUILDFLAG(IS_MAC)
-  // TODO(crbug.com/567944511): Run for the popup widget once it restores
-  // omnibox focus on window reactivation on Windows, Linux, and ChromeOS.
-  if (!IsHostUnboundedInLocationBar()) {
-    GTEST_SKIP() << "The popup widget doesn't restore omnibox focus on "
-                    "reactivation here.";
-  }
+// TODO(crbug.com/567944511): Enable on Windows, Linux, and ChromeOS once
+// omnibox focus is restored on window reactivation there.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ReactivatingWindowRestoresDraftCaret \
+  ReactivatingWindowRestoresDraftCaret
+#else
+#define MAYBE_ReactivatingWindowRestoresDraftCaret \
+  DISABLED_ReactivatingWindowRestoresDraftCaret
 #endif
+IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
+                       MAYBE_ReactivatingWindowRestoresDraftCaret) {
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       WaitForPopupShown(), ClearWebUIText(), InputWebUIText("example text"),
@@ -6176,11 +6050,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 #endif
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        MAYBE_ReactivatingWindowFocusesWebContents) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "The location bar host restores omnibox focus on reactivation, as "
-          "ReactivatingWindowRestoresOmniboxFocus tests.")) {
-    return;
-  }
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       WaitForWebUIInputValue("chrome://version"), WaitForOmniboxFocus(true),
@@ -6317,13 +6186,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // location bar into an overlay widget in fullscreen.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ClickWebPageInFullscreenDismissesPopup) {
-  // TODO(crbug.com/597893552): Run for the location bar host once leaving
-  // fullscreen keeps the omnibox focused.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Leaving fullscreen drops omnibox focus with the location bar "
-          "host.")) {
-    return;
-  }
   RunTestSequence(
       WaitForBrowserActive(),
       AddInstrumentedTab(kTab1, GURL("chrome://version/")),
@@ -6388,12 +6250,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // but keeping the draft, and that refocusing the omnibox reveals both again.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        BlurWithDraftInFullscreenLetsToolbarAutohide) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Only the popup widget closes when the fullscreen toolbar hides (see "
-          "`OmniboxPopupFullPresenter::OnImmersiveRevealEnded()`). The "
-          "location bar host's content hides with the toolbar.")) {
-    return;
-  }
   // The test profile is discarded afterwards, so the pref isn't restored.
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar,
                                                   false);
@@ -6432,12 +6288,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // refocusing the omnibox reopens it.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        DraftPopupClosesWhenFullscreenToolbarHides) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Only the popup widget closes when the fullscreen toolbar hides (see "
-          "`OmniboxPopupFullPresenter::OnImmersiveRevealEnded()`). The "
-          "location bar host's content hides with the toolbar.")) {
-    return;
-  }
   // The test profile is discarded afterwards, so the pref isn't restored.
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar,
                                                   false);
@@ -6484,12 +6334,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // the location bar instead of the popup.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        BlurAfterFullscreenToolbarHidesClosesDraftPopup) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Only the popup widget closes when the fullscreen toolbar hides (see "
-          "`OmniboxPopupFullPresenter::OnImmersiveRevealEnded()`). The "
-          "location bar host's content hides with the toolbar.")) {
-    return;
-  }
   // The test profile is discarded afterwards, so the pref isn't restored.
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar,
                                                   false);
@@ -6522,12 +6366,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // two displays to show, so this checks the popup's state instead.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        WindowBlurInFullscreenKeepsPopupOpen) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Only the popup widget stays open on a window blur in fullscreen, "
-          "since closing it makes AppKit re-key the fullscreen window. The "
-          "location bar host closes as when windowed.")) {
-    return;
-  }
   RunTestSequence(
       WaitForBrowserActive(),
       AddInstrumentedTab(kTab1, GURL("chrome://version/")),
@@ -6581,12 +6419,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // `DraftPopupClosesWhenFullscreenToolbarHides`.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        WindowBlurInFullscreenKeepsPopupOpenWhenToolbarHides) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Only the popup widget stays open on a window blur in fullscreen, "
-          "since closing it makes AppKit re-key the fullscreen window. The "
-          "location bar host closes as when windowed.")) {
-    return;
-  }
   // The test profile is discarded afterwards, so the pref isn't restored.
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kShowFullscreenToolbar,
                                                   false);
@@ -6673,11 +6505,6 @@ IN_PROC_BROWSER_TEST_P(
 // it then becomes key and takes key presses. See crbug.com/584370453.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        DeferredAttachActivatesColdPopup) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's deferred attachment. The location bar "
-          "host lives in the browser window and doesn't defer showing.")) {
-    return;
-  }
   std::optional<ScopedSimulateInactiveSpace> inactive_space;
   RunTestSequence(
       WaitForBrowserActive(),
@@ -6709,11 +6536,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // See crbug.com/584370453.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        BlurWithDraftBeforeDeferredAttachKeepsPopupInactive) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's deferred attachment. The location bar "
-          "host lives in the browser window and doesn't defer showing.")) {
-    return;
-  }
   std::optional<ScopedSimulateInactiveSpace> inactive_space;
   RunTestSequence(
       WaitForBrowserActive(),
@@ -6759,11 +6581,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // See b/586993519.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ReshowWithDraftWaitsForActiveSpace) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's deferred attachment. The location bar "
-          "host lives in the browser window and doesn't defer showing.")) {
-    return;
-  }
   std::optional<ScopedSimulateInactiveSpace> inactive_space;
   auto reshow_popup = [this]() {
     BrowserView::GetBrowserViewForBrowser(browser())
@@ -6920,11 +6737,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 IN_PROC_BROWSER_TEST_P(
     FullWebUIOmniboxInteractiveTest,
     ExpandedVerticalTabsDoNotClipPopupInImmersiveFullscreen) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's clip, and the unbounded location bar host "
-          "has no popup widget.")) {
-    return;
-  }
   std::unique_ptr<ImmersiveRevealedLock> revealed_lock;
   auto get_strip = [this]() {
     return BrowserElementsViews::From(browser())->RetrieveView(
@@ -7095,9 +6907,9 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
         base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
             FROM_HERE, run_loop.QuitClosure());
         run_loop.Run();
-        // With the unbounded popup in the location bar, there's no separate
-        // popup activation for the focus request to steal.
-        if (!IsHostUnboundedInLocationBar()) {
+        // With the popup in the location bar, there's no separate popup
+        // activation for the focus request to steal.
+        if (!IsPopupHostedInLocationBar()) {
           views::Widget* popup_widget = GetPopupWidget(browser());
           ASSERT_TRUE(popup_widget);
           EXPECT_FALSE(popup_widget->IsActive());
@@ -7139,11 +6951,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // window and dismisses the popup.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ClickBelowCollapsedPopupDismissesPopup) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's geometry, which the "
-          "unbounded location bar host doesn't have.")) {
-    return;
-  }
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       WaitForWebUIInputValue("chrome://version"), CheckWebUIInputFocus(true),
@@ -7158,11 +6965,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // to the browser window) dismisses the popup.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        ClickExpandedPopupShadowMarginDismissesPopup) {
-  if (SkipIfHostUnboundedInLocationBar(
-          "Tests the popup widget's geometry, which the "
-          "unbounded location bar host doesn't have.")) {
-    return;
-  }
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       WaitForWebUIInputValue("chrome://version"), CheckWebUIInputFocus(true),
@@ -7223,13 +7025,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // `OmniboxPopupFullPresenter::CanTakeFocus()`).
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        FocusWhileBubbleActiveIsRestoredWhenBubbleCloses) {
-  // TODO(crbug.com/592611163): Unskip once focusing the omnibox in the location
-  // bar leaves activation with an active bubble.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Focusing the unbounded popup in the location bar takes "
-          "activation from the bubble.")) {
-    return;
-  }
   // The bubble delegate must outlive the bubble widget, so declare it first.
   std::unique_ptr<views::BubbleDialogDelegate> bubble_delegate;
   std::unique_ptr<views::Widget> bubble_widget;
@@ -7256,13 +7051,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // bubble doesn't refocus it or activate the popup.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        BlurWhileBubbleActiveIsNotRefocusedWhenBubbleCloses) {
-  // TODO(crbug.com/592611163): Unskip once focusing the omnibox in the location
-  // bar leaves activation with an active bubble.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Focusing the unbounded popup in the location bar takes "
-          "activation from the bubble.")) {
-    return;
-  }
   // The bubble delegate must outlive the bubble widget, so declare it first.
   std::unique_ptr<views::BubbleDialogDelegate> bubble_delegate;
   std::unique_ptr<views::Widget> bubble_widget;
@@ -7335,13 +7123,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // with the draft and the caret position it had.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        FileDialogFromMenuWithDraftClosesPopupAndRestoresDraft) {
-  // TODO(crbug.com/592610688): Unskip once a window-modal or file dialog
-  // dismisses the unbounded popup in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Window-modal and file dialogs don't dismiss the "
-          "unbounded popup in the location bar yet.")) {
-    return;
-  }
   TestFileDialogWithDraftClosesPopupAndRestoresDraft(
       FileDialogCloseOrder::kReactivateThenNotify);
 }
@@ -7350,13 +7131,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // is reactivated, as with GTK on Linux.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        FileDialogFromMenuWithDraftNotifiedFirstRestoresDraft) {
-  // TODO(crbug.com/592610688): Unskip once a window-modal or file dialog
-  // dismisses the unbounded popup in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Window-modal and file dialogs don't dismiss the "
-          "unbounded popup in the location bar yet.")) {
-    return;
-  }
   TestFileDialogWithDraftClosesPopupAndRestoresDraft(
       FileDialogCloseOrder::kNotifyThenReactivate);
 }
@@ -7367,13 +7141,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // omnibox with the draft and the caret position it had.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        WindowModalDialogClosesPopupAndRestoresDraft) {
-  // TODO(crbug.com/592610688): Unskip once a window-modal or file dialog
-  // dismisses the unbounded popup in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Window-modal and file dialogs don't dismiss the "
-          "unbounded popup in the location bar yet.")) {
-    return;
-  }
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       WaitForPopupShown(), ClearWebUIText(), InputWebUIText("example text"),
@@ -7389,12 +7156,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // would reopen the popup before AI Mode opens with the file.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        FileDialogFromMenuSelectingFileDoesNotReopenPopup) {
-  // TODO(crbug.com/592611323): Unskip once selecting a file in a file dialog
-  // opened from the popup doesn't reopen it in the location bar.
-  if (SkipIfHostUnboundedInLocationBar("Selecting a file reopens the unbounded "
-                                       "popup in the location bar.")) {
-    return;
-  }
   TestSelectingFileDoesNotReopenPopup(
       FileDialogCloseOrder::kReactivateThenNotify);
 }
@@ -7404,12 +7165,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 IN_PROC_BROWSER_TEST_P(
     FullWebUIOmniboxInteractiveTest,
     FileDialogFromMenuSelectingFileNotifiedFirstDoesNotReopenPopup) {
-  // TODO(crbug.com/592611323): Unskip once selecting a file in a file dialog
-  // opened from the popup doesn't reopen it in the location bar.
-  if (SkipIfHostUnboundedInLocationBar("Selecting a file reopens the unbounded "
-                                       "popup in the location bar.")) {
-    return;
-  }
   TestSelectingFileDoesNotReopenPopup(
       FileDialogCloseOrder::kNotifyThenReactivate);
 }
@@ -7434,13 +7189,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // closes.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        WindowModalDialogClosesUnfocusedDraftPopupAndReopensIt) {
-  // TODO(crbug.com/592610688): Unskip once a window-modal or file dialog
-  // dismisses the unbounded popup in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Window-modal and file dialogs don't dismiss the "
-          "unbounded popup in the location bar yet.")) {
-    return;
-  }
   RunTestSequence(
       OpenInitialTabAndFocusOmnibox(kTab1, GURL("chrome://version/")),
       InputWebUIText("ffffff"), WaitForWebUIInputValue("ffffff"),
@@ -7462,13 +7210,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // either.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        WindowModalDialogOverBubbleClosesUnfocusedDraftPopup) {
-  // TODO(crbug.com/592610688): Unskip once a window-modal or file dialog
-  // dismisses the unbounded popup in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Window-modal and file dialogs don't dismiss the "
-          "unbounded popup in the location bar yet.")) {
-    return;
-  }
   // The bubble delegate must outlive the bubble widget, so declare it first.
   std::unique_ptr<views::BubbleDialogDelegate> bubble_delegate;
   std::unique_ptr<views::Widget> bubble_widget;
@@ -8980,13 +8721,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
         CHECK(prev_view);
         prev_view->RequestFocus();
         focus_manager->AdvanceFocus(/*reverse=*/false);
-        // The unbounded location bar host's content is a child of
-        // `location_bar_view`, which passes focus on to it.
-        if (IsHostUnboundedInLocationBar()) {
-          CHECK(location_bar_view->Contains(focus_manager->GetFocusedView()));
-        } else {
-          CHECK_EQ(focus_manager->GetFocusedView(), location_bar_view);
-        }
+        CHECK_EQ(focus_manager->GetFocusedView(), location_bar_view);
       }),
 
       // Verify the WebUI popup opens and gains focus.
@@ -9056,13 +8791,7 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
         CHECK(next_view);
         next_view->RequestFocus();
         focus_manager->AdvanceFocus(/*reverse=*/true);
-        // The unbounded location bar host's content is a child of
-        // `location_bar_view`, which passes focus on to it.
-        if (IsHostUnboundedInLocationBar()) {
-          CHECK(location_bar_view->Contains(focus_manager->GetFocusedView()));
-        } else {
-          CHECK_EQ(focus_manager->GetFocusedView(), location_bar_view);
-        }
+        CHECK_EQ(focus_manager->GetFocusedView(), location_bar_view);
       }),
 
       // Verify the WebUI popup opens and gains focus.
@@ -9123,12 +8852,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // a blur. Also verifies that the native `OmniboxViewViews` stays unfocused.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        LocationBarFocusRingInFullWebUIMode) {
-  // TODO(crbug.com/592611474): Unskip once the WebUI input shows its focus ring
-  // in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "The WebUI input has no focus ring in the location bar.")) {
-    return;
-  }
   if (IsWebUIToolbarEnabled()) {
     // This test covers the focus ring on the Views `LocationBarView`. The
     // WebUI toolbar has no `LocationBarView`, so there is nothing to check.
@@ -9150,12 +8873,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 // hidden on later shows, since the popup keeps its painted page.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
                        LocationBarFocusRingStaysHiddenOnReshow) {
-  // TODO(crbug.com/592611474): Unskip once the WebUI input shows its focus ring
-  // in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "The WebUI input has no focus ring in the location bar.")) {
-    return;
-  }
   if (IsWebUIToolbarEnabled()) {
     // This test covers the focus ring on the Views `LocationBarView`. The
     // WebUI toolbar has no `LocationBarView`, so there is nothing to check.
@@ -10259,13 +9976,19 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDesktopWidgetDisabledInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxDesktopWidgetEnabledInteractiveTest,
-                         PopupWidgetTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxDesktopWidgetDisabledInteractiveTest,
-                         PopupWidgetTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 #if defined(USE_AURA)
 // Verifies that right-clicking the page while the omnibox is focused on the New
@@ -10643,8 +10366,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxTabTraversalInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxTabTraversalInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 // Verifies that Shift+Tab leaves keyword mode entered with Tab on the default
 // match's keyword chip, and restores the default match and the typed text.
@@ -11167,8 +10893,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxZpsInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxZpsInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 // Verifies that single and double clicking the LHS omnibox icon keeps an
 // all-selected elided URL elided and selected, and that `<cr-searchbox-icon>`
@@ -11201,8 +10930,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 // Verifies that a real click on the unfocused omnibox on the New Tab Page opens
 // the Full popup with its (empty) input focused and the zero-prefix suggestions
@@ -11341,8 +11073,10 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDropInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxDropInteractiveTest,
-                         ViewsToolbarPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Values(false),
+                         [](const testing::TestParamInfo<bool>&) {
+                           return "WebUIToolbarDisabled";
+                         });
 
 #if BUILDFLAG(ENABLE_DICE_SUPPORT) && !BUILDFLAG(IS_MAC)
 // Covers the window that "Add profile" > "Stay signed out" opens for the new
@@ -11436,8 +11170,10 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxWelcomeDialogInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxWelcomeDialogInteractiveTest,
-                         ViewsToolbarPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Values(false),
+                         [](const testing::TestParamInfo<bool>&) {
+                           return "WebUIToolbarDisabled";
+                         });
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT) && !BUILDFLAG(IS_MAC)
 
 #if defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
@@ -11860,13 +11596,6 @@ class FullWebUIOmniboxDragInteractiveTest
 // keeps its text and focus after the drop, with the dropdown still closed.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
                        DragSelectedTextOut) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   RunTestSequence(
       TypeAndSelectWebUIText("hello world", 0, 11),
       WaitForJsConditionAt(kPopupWebView, kPopupSearchbox,
@@ -11888,13 +11617,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
 // to, rather than the text that the omnibox shows for it, e.g. without
 // "http://". The omnibox keeps showing the URL as it did.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest, DragWholeUrlOut) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   ASSERT_TRUE(embedded_test_server()->Start());
   const GURL url = embedded_test_server()->GetURL("/title1.html");
   // The omnibox shows the URL without its scheme, elided or not.
@@ -11917,13 +11639,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest, DragWholeUrlOut) {
 // location shortcut.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
                        DragWholeUnelidedUrlOut) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   ASSERT_TRUE(embedded_https_test_server().Start());
   const GURL url = embedded_https_test_server().GetURL("/title1.html");
   const std::string full_url = url.spec();
@@ -11985,13 +11700,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
 // that doesn't start at its start out of the omnibox drags that text rather
 // than a URL.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest, DragPartOfUrlOut) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   ASSERT_TRUE(embedded_https_test_server().Start());
   const GURL url = embedded_https_test_server().GetURL("/title1.html");
   // Steady-state display text strips the https:// scheme.
@@ -12015,13 +11723,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest, DragPartOfUrlOut) {
 // the URL that this text stands for, which a drop target can also link to.
 // The URL has the scheme of the page, which the omnibox doesn't show.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest, DragStartOfUrlOut) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   ASSERT_TRUE(embedded_https_test_server().Start());
   const GURL url = embedded_https_test_server().GetURL("/title1.html");
   // Steady-state display text strips the https:// scheme.
@@ -12045,13 +11746,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest, DragStartOfUrlOut) {
 // here the URL of another page of its site, with the scheme of the page.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
                        DragTypedUrlOnPageHostOut) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   ASSERT_TRUE(embedded_https_test_server().Start());
   const GURL url = embedded_https_test_server().GetURL("/title1.html");
   // Steady-state display text strips the https:// scheme.
@@ -12078,13 +11772,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
 // than the page's, here on "localhost" rather than "127.0.0.1".
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
                        DragTypedUrlOnOtherHostOutDragsText) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   ASSERT_TRUE(embedded_https_test_server().Start());
   const GURL url = embedded_https_test_server().GetURL("/title1.html");
   // Steady-state display text strips the https:// scheme.
@@ -12107,13 +11794,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
 // with the caret after the moved text, and that a single undo moves it back.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
                        DropDraggedTextOnSelfMovesText) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   RunTestSequence(
       TypeAndSelectWebUIText("helloworld", 0, 5), SetUpDragDropClient(),
       DropOnWebUIInputPastEnd(ui::mojom::DragOperation::kMove),
@@ -12131,13 +11811,6 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
 // omnibox back into it with the copy modifier held copies the text there.
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
                        DropDraggedTextOnSelfWithCopyModifierCopiesText) {
-  // TODO(crbug.com/592611322): Unskip once dragging text out of the WebUI input
-  // in the location bar starts a drag.
-  if (SkipIfHostUnboundedInLocationBar(
-          "Dragging text out of the popup in the location "
-          "bar doesn't start a drag.")) {
-    return;
-  }
   RunTestSequence(
       TypeAndSelectWebUIText("helloworld", 0, 5), SetUpDragDropClient(),
       DropOnWebUIInputPastEnd(ui::mojom::DragOperation::kCopy,
@@ -12254,8 +11927,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxDragInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxDragInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 #endif  // defined(USE_AURA) && !BUILDFLAG(IS_CHROMEOS)
 
 // Fakes a Google search results page by pointing the Google base URL at an
@@ -12313,8 +11989,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxFakeGoogleSrpInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxFakeGoogleSrpInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 class FullWebUIOmniboxSrpDraftingInteractiveTest
     : public FullWebUIOmniboxInteractiveTest {
@@ -12368,12 +12047,6 @@ class FullWebUIOmniboxSrpDraftingInteractiveTest
 
 IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxSrpDraftingInteractiveTest,
                        DraftingFlowOnSrp) {
-  // TODO(crbug.com/592611474): Unskip once the WebUI input shows its focus ring
-  // in the location bar.
-  if (SkipIfHostUnboundedInLocationBar(
-          "The WebUI input has no focus ring in the location bar.")) {
-    return;
-  }
   RunTestSequence(
       // 1. Search for "cats" from the initial NTP to land on a Google SRP.
       FocusOmniboxOnInitialNtp(kTab1), WaitForPopupActive(),
@@ -12442,8 +12115,11 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxSrpDraftingInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxSrpDraftingInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
 
 // Not on Mac, where the context menu is a native NSMenu that runs a nested run
 // loop and only exposes its Copy, Paste and "Always show full URLs" items to
@@ -14768,5 +14444,8 @@ IN_PROC_BROWSER_TEST_P(FullWebUIOmniboxOnClobberZpsInteractiveTest,
 
 INSTANTIATE_TEST_SUITE_P(All,
                          FullWebUIOmniboxOnClobberZpsInteractiveTest,
-                         AllPopupHostTestParams(),
-                         &FullWebUIOmniboxTestParamsName);
+                         testing::Bool(),
+                         [](const testing::TestParamInfo<bool>& info) {
+                           return info.param ? "WebUIToolbarEnabled"
+                                             : "WebUIToolbarDisabled";
+                         });
