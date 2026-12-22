@@ -273,7 +273,6 @@ import org.chromium.chrome.browser.ui.default_browser_promo.DefaultBrowserPromoU
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderCoordinator;
 import org.chromium.chrome.browser.ui.desktop_windowing.AppHeaderUtils;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeController;
-import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeControllerFactory;
 import org.chromium.chrome.browser.ui.edge_to_edge.EdgeToEdgeUtils;
 import org.chromium.chrome.browser.ui.edge_to_edge.TopInsetProvider;
 import org.chromium.chrome.browser.ui.enterprise_signals_disclaimer.StartupEnterpriseSignalsDisclaimerController;
@@ -2499,42 +2498,15 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
     }
 
     @Override
-    protected Destroyable createEdgeToEdgeBottomChin() {
-        boolean defaultVisibility =
-                !DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity)
-                        || EdgeToEdgeUtils.shouldShowBottomChinByDefaultOnTablet(mActivity);
-        assert mWindowAndroid != null;
-        assert mLayoutManager != null;
-        SystemBarColorHelper bottomChinColorHelper =
-                EdgeToEdgeControllerFactory.createBottomChin(
-                        mActivity.findViewById(R.id.edge_to_edge_bottom_chin),
-                        mWindowAndroid.getKeyboardDelegate(),
-                        mInsetObserver,
-                        mLayoutManager,
-                        mLayoutManager::requestUpdate,
-                        mEdgeToEdgeControllerSupplier.get(),
-                        mBottomControlsStacker,
-                        mFullscreenManager,
-                        defaultVisibility);
+    protected Destroyable initializeEdgeToEdgeBottomChin() {
+        SystemBarColorHelper bottomChinColorHelper = createEdgeToEdgeBottomChin();
         mSystemBarColorHelperSupplier.set(bottomChinColorHelper);
         return bottomChinColorHelper;
     }
 
     @Override
-    protected @Nullable Destroyable createEdgeToEdgeTopScalp() {
-        if (!EdgeToEdgeUtils.isTopEdgeToEdgeEnabled()
-                || !EdgeToEdgeUtils.isEdgelessTopInsetSupported(mActivity)) {
-            return null;
-        }
-        assert mLayoutManager != null;
-        EdgeToEdgeController edgeToEdgeController = mEdgeToEdgeControllerSupplier.get();
-        assert edgeToEdgeController != null;
-        @Nullable SystemBarColorHelper topScalpColorHelper =
-                EdgeToEdgeControllerFactory.createTopScalp(
-                        mLayoutManager,
-                        mTopControlsStacker,
-                        edgeToEdgeController,
-                        mFullscreenManager);
+    protected @Nullable Destroyable initializeEdgeToEdgeTopScalp() {
+        @Nullable SystemBarColorHelper topScalpColorHelper = createEdgeToEdgeTopScalp();
         if (topScalpColorHelper != null) {
             mTopScalpColorHelperSupplier.set(topScalpColorHelper);
         }

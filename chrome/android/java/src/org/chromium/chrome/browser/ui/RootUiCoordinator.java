@@ -274,6 +274,8 @@ import org.chromium.ui.display.DisplayAndroid;
 import org.chromium.ui.display.DisplayUtil;
 import org.chromium.ui.edge_to_edge.EdgeToEdgeManager;
 import org.chromium.ui.edge_to_edge.EdgeToEdgePadAdjuster;
+import org.chromium.ui.edge_to_edge.SystemBarColorHelper;
+import org.chromium.ui.insets.InsetObserver;
 import org.chromium.ui.interaction.TrackedElementViews;
 import org.chromium.ui.modaldialog.ModalDialogManager;
 import org.chromium.ui.modaldialog.ModalDialogManager.ModalDialogManagerObserver;
@@ -2824,12 +2826,14 @@ public class RootUiCoordinator
                 transitiveTopInsetProvider.set(mEdgeToEdgeController);
             }
             if (EdgeToEdgeUtils.isEdgeToEdgeBottomChinSupportedByDevice(mActivity)) {
-                mEdgeToEdgeBottomChin = createEdgeToEdgeBottomChin();
+                mEdgeToEdgeBottomChin = initializeEdgeToEdgeBottomChin();
                 // Only check for missing navbar insets when the bottom chin is enabled to avoid
                 // false positives when initialized solely for top edge-to-edge (e.g. 3-button nav).
-                recordIfMissingNavigationBar();
+                if (mEdgeToEdgeBottomChin != null) {
+                    recordIfMissingNavigationBar();
+                }
             }
-            mEdgeToEdgeTopScalp = createEdgeToEdgeTopScalp();
+            mEdgeToEdgeTopScalp = initializeEdgeToEdgeTopScalp();
         }
     }
 
@@ -2882,14 +2886,48 @@ public class RootUiCoordinator
         EdgeToEdgeUtils.recordIfMissingNavigationBar(reason);
     }
 
-    /** Create a bottom chin for Edge-to-Edge. */
-    protected @Nullable Destroyable createEdgeToEdgeBottomChin() {
+    /** Initialize the bottom chin for Edge-to-Edge if supported by the subclass. */
+    protected @Nullable Destroyable initializeEdgeToEdgeBottomChin() {
         return null;
     }
 
-    /** Create a top scalp for Edge-to-Edge. */
-    protected @Nullable Destroyable createEdgeToEdgeTopScalp() {
+    /** Initialize the top scalp for Edge-to-Edge if supported by the subclass. */
+    protected @Nullable Destroyable initializeEdgeToEdgeTopScalp() {
         return null;
+    }
+
+    /** Create a bottom chin for Edge-to-Edge. */
+    protected SystemBarColorHelper createEdgeToEdgeBottomChin() {
+        boolean defaultVisibility =
+                !DeviceFormFactor.isNonMultiDisplayContextOnTablet(mActivity)
+                        || EdgeToEdgeUtils.shouldShowBottomChinByDefaultOnTablet(mActivity);
+        assert mWindowAndroid != null;
+        assert mLayoutManager != null;
+        InsetObserver insetObserver = mWindowAndroid.getInsetObserver();
+        assert insetObserver != null;
+        return EdgeToEdgeControllerFactory.createBottomChin(
+                mActivity.findViewById(R.id.edge_to_edge_bottom_chin),
+                mWindowAndroid.getKeyboardDelegate(),
+                insetObserver,
+                mLayoutManager,
+                mLayoutManager::requestUpdate,
+                mEdgeToEdgeControllerSupplier.get(),
+                mBottomControlsStacker,
+                mFullscreenManager,
+                defaultVisibility);
+    }
+
+    /** Create a top scalp for Edge-to-Edge. */
+    protected @Nullable SystemBarColorHelper createEdgeToEdgeTopScalp() {
+        if (!EdgeToEdgeUtils.isTopEdgeToEdgeEnabled()
+                || !EdgeToEdgeUtils.isEdgelessTopInsetSupported(mActivity)) {
+            return null;
+        }
+        assert mLayoutManager != null;
+        EdgeToEdgeController edgeToEdgeController = mEdgeToEdgeControllerSupplier.get();
+        assert edgeToEdgeController != null;
+        return EdgeToEdgeControllerFactory.createTopScalp(
+                mLayoutManager, mTopControlsStacker, edgeToEdgeController, mFullscreenManager);
     }
 
     /**
