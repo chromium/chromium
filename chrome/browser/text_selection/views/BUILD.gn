@@ -7,6 +7,15 @@ import("//build/config/ui.gni")
 
 assert(toolkit_views)
 
+source_set("views") {
+  public = [ "text_selection_action_bubble_presenter.h" ]
+
+  public_deps = [
+    "//chrome/browser/text_selection/browser",
+    "//ui/views",
+  ]
+}
+
 source_set("impl") {
   visibility = [
     ":*",
@@ -16,13 +25,20 @@ source_set("impl") {
   public = []
 
   sources = [
+    "text_selection_action_bubble_presenter.cc",
     "text_selection_action_bubble_view.cc",
     "text_selection_action_bubble_view.h",
   ]
 
   deps = [
+    ":views",
     "//base",
     "//build:buildflag_header_h",
+    "//chrome/browser:primitives",
+    "//chrome/browser/text_selection:classifier",
+    "//chrome/browser/text_selection/browser",
+    "//components/tabs:public",
+    "//content/public/browser",
     "//ui/accessibility:ax_enums_mojo",
     "//ui/base",
     "//ui/base/interaction",
@@ -42,14 +58,26 @@ source_set("impl") {
 source_set("unit_tests") {
   testonly = true
 
-  sources = [ "text_selection_action_bubble_view_unittest.cc" ]
+  sources = [
+    "text_selection_action_bubble_presenter_unittest.cc",
+    "text_selection_action_bubble_view_unittest.cc",
+  ]
 
   deps = [
     ":impl",
+    ":views",
     "//base",
     "//base:i18n",
     "//base/i18n:test_support",
+    "//chrome/browser/text_selection:classifier",
+    "//chrome/browser/text_selection/browser",
+    "//chrome/test:test_support",
     "//chrome/test/views",
+    "//components/tabs:public",
+    "//components/tabs:test_support",
+    "//content/public/browser",
+    "//content/test:test_support",
+    "//testing/gmock",
     "//testing/gtest",
     "//ui/accessibility:ax_enums_mojo",
     "//ui/display",
@@ -57,5 +85,7 @@ source_set("unit_tests") {
     "//ui/gfx/geometry",
     "//ui/views",
     "//ui/views:test_support",
+    "//ui/views/controls/webview",
+    "//url",
   ]
 }

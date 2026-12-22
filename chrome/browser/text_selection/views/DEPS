@@ -1,4 +1,8 @@
 include_rules = [
+  "+chrome/browser/platform_util.h",
+  "+chrome/browser/text_selection",
+  "+components/tabs/public",
+  "+content/public/browser",
   "+ui/accessibility",
   "+ui/base/interaction",
   "+ui/base/metadata",
@@ -12,7 +16,10 @@ include_rules = [
 
 specific_include_rules = {
   ".*_unittest\\.cc": [
+    "+chrome/test/base",
     "+chrome/test/views",
+    "+content/public/test",
     "+ui/events",
+    "+ui/views/controls/webview",
   ],
 }
