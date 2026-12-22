@@ -388,6 +388,10 @@ class MetricReportingManager : public policy::ManagedSessionService::Observer,
 
   void InitWebsiteMetricCollectors(Profile* profile);
 
+  // Initializes the Class Tools session events observer for the given user
+  // profile.
+  void InitClassToolsCollectors(Profile* profile);
+
   void InitDisplayCollectors();
 
   // Initializes a periodic collector that collects device activity state.

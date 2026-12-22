@@ -185,6 +185,8 @@ constexpr MetricReportingSettingData runtime_counters_telemetry_settings = {
     ::ash::kDeviceReportRuntimeCountersCheckingRateMs, 1};
 constexpr MetricReportingSettingData website_event_settings = {
     kReportWebsiteActivityAllowlist, false, "", 1};
+constexpr MetricReportingSettingData class_tools_event_settings = {
+    ::ash::reporting::kReportClassToolsSessions, false, "", 1};
 constexpr MetricReportingSettingData fatal_crash_event_settings = {
     ::ash::kReportDeviceCrashReportInfo, false, "", 1};
 constexpr MetricReportingSettingData chrome_fatal_crash_event_settings = {
@@ -653,6 +655,20 @@ INSTANTIATE_TEST_SUITE_P(
           /*enabled_features=*/{},
           /*disabled_features=*/{},
           /*is_affiliated=*/true, website_event_settings,
+          /*has_init_delay=*/false,
+          /*expected_count_before_login=*/0,
+          /*expected_count_after_login=*/1},
+         {"ClassToolsEvents_Unaffiliated",
+          /*enabled_features=*/{},
+          /*disabled_features=*/{},
+          /*is_affiliated=*/false, class_tools_event_settings,
+          /*has_init_delay=*/false,
+          /*expected_count_before_login=*/0,
+          /*expected_count_after_login=*/0},
+         {"ClassToolsEvents_Default",
+          /*enabled_features=*/{},
+          /*disabled_features=*/{},
+          /*is_affiliated=*/true, class_tools_event_settings,
           /*has_init_delay=*/false,
           /*expected_count_before_login=*/0,
           /*expected_count_after_login=*/1},

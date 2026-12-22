@@ -29,6 +29,7 @@
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/apps/app_usage_telemetry_periodic_collector.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/apps/app_usage_telemetry_sampler.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/audio/audio_events_observer.h"
+#include "chrome/browser/ash/policy/reporting/metrics_reporting/class_tools/class_tools_session_events_observer.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/cros_healthd_metric_sampler.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/cros_healthd_sampler_handlers/cros_healthd_audio_sampler_handler.h"
 #include "chrome/browser/ash/policy/reporting/metrics_reporting/cros_healthd_sampler_handlers/cros_healthd_boot_performance_sampler_handler.h"
@@ -517,6 +518,8 @@ void MetricReportingManager::InitOnAffiliatedLogin(Profile* profile) {
       metrics::kReportDeviceGraphicsStatusDefaultValue,
       /*init_delay=*/base::TimeDelta());
 
+  InitClassToolsCollectors(profile);
+
   // Start observing app/website events and telemetry only if the app service is
   // available for the given profile.
   if (delegate_->IsAppServiceAvailableForProfile(profile)) {
@@ -839,6 +842,18 @@ void MetricReportingManager::InitWebsiteMetricCollectors(Profile* profile) {
   samplers_.emplace_back(std::move(website_usage_telemetry_sampler));
   telemetry_collectors_.emplace(
       kWebsiteTelemetry, std::move(website_usage_telemetry_periodic_collector));
+}
+
+void MetricReportingManager::InitClassToolsCollectors(Profile* profile) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  // Class Tools session events. The observer only looks up Class Tools once
+  // reporting is enabled, and only reports for students.
+  InitEventObserverManager(
+      ClassToolsSessionEventsObserver::CreateForProfile(profile),
+      user_event_report_queue_.get(), user_reporting_settings_.get(),
+      /*enable_setting_path=*/::ash::reporting::kReportClassToolsSessions,
+      metrics::kReportClassToolsSessionsEnabledDefaultValue,
+      /*init_delay=*/base::TimeDelta());
 }
 
 void MetricReportingManager::InitFatalCrashCollectors() {

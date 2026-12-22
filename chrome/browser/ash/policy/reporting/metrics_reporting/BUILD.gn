@@ -24,6 +24,7 @@ static_library("metrics_reporting") {
     "//chrome/browser/ash/policy/reporting/event_based_logs/event_observers",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/apps",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/audio",
+    "//chrome/browser/ash/policy/reporting/metrics_reporting/class_tools",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/cros_healthd_sampler_handlers",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/device_activity",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/external_display",

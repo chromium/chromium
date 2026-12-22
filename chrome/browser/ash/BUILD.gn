@@ -295,6 +295,7 @@ group("browser_tests") {
     "//chrome/browser/ash/policy/reporting/metrics_reporting:browser_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/apps:browser_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/audio:browser_tests",
+    "//chrome/browser/ash/policy/reporting/metrics_reporting/class_tools:browser_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/device_activity:browser_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/external_display:browser_tests",
     "//chrome/browser/ash/policy/reporting/metrics_reporting/fatal_crash:browser_tests",
