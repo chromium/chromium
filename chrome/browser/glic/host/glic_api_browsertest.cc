@@ -6011,10 +6011,8 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, DISABLED_testFetchInactiveTabScreenshot) {
   ContinueJsTest();
 }
 
-// TODO(crbug.com/460826488): Enable on ChromeOS.
 // Win-asan is flaky.
-#if (BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || \
-     (BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)))
+#if (BUILDFLAG(IS_ANDROID) || (BUILDFLAG(IS_WIN) && defined(ADDRESS_SANITIZER)))
 #define MAYBE_testFetchInactiveTabScreenshotWhileMinimized \
   DISABLED_testFetchInactiveTabScreenshotWhileMinimized
 #else
