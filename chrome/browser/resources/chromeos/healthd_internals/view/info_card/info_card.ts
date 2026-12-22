@@ -56,7 +56,7 @@ export class HealthdInternalsInfoCardElement extends PolymerElement {
   }
 
   // Update the data at the assigned row.
-  updateDisplayedInfo(rowIndex: number, data: any) {
+  updateDisplayedInfo(rowIndex: number, data: unknown) {
     if (rowIndex > this.displayedInfoList.length) {
       console.warn(
           `Invalid row index: ${rowIndex}. Call appendCardRow() first.`);
@@ -76,7 +76,7 @@ export class HealthdInternalsInfoCardElement extends PolymerElement {
     }
   }
 
-  private encodeJsonString(data: any) {
+  private encodeJsonString(data: unknown) {
     return JSON.stringify(data, null, 2);
   }
 }

@@ -129,8 +129,10 @@ class NetworkMetricsUiElement extends NetworkMetricsUiElementBase {
       return;
     }
     const properties = response[0];
-    this.updateRssi_(properties['WiFi.SignalStrengthRssi']);
-    this.updateTime_();
+    if (properties['WiFi.SignalStrengthRssi'] !== undefined) {
+      this.updateRssi_(properties['WiFi.SignalStrengthRssi']);
+      this.updateTime_();
+    }
   }
 
   /**

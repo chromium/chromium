@@ -4,6 +4,20 @@
 
 import {sendWithPromise} from 'chrome://resources/js/cr.js';
 
+export interface ShillEthernetEapProperties {
+  guid: string;
+  name: string;
+  type: string;
+}
+
+export interface ShillProperties {
+  [key: string]: unknown;
+  GUID?: string;
+  ShillError?: string;
+  Type?: string;
+  'WiFi.SignalStrengthRssi'?: number;
+}
+
 export interface TetheringStatus {
   state?: string;
 }
@@ -11,13 +25,13 @@ export interface TetheringStatus {
 export interface NetworkUiBrowserProxy {
   addNetwork(type: string): void;
 
-  getShillDeviceProperties(type: string): Promise<any[]>;
+  getShillDeviceProperties(type: string): Promise<ShillProperties[]>;
 
-  getShillEthernetEap(): Promise<any[]>;
+  getShillEthernetEap(): Promise<ShillEthernetEapProperties[]>;
 
-  getShillNetworkProperties(guid: string): Promise<any[]>;
+  getShillNetworkProperties(guid: string): Promise<ShillProperties[]>;
 
-  getFirstWifiNetworkProperties(): Promise<any[]>;
+  getFirstWifiNetworkProperties(): Promise<ShillProperties[]>;
 
   importOnc(): Promise<[string, boolean]>;
 
@@ -67,19 +81,19 @@ export class NetworkUiBrowserProxyImpl implements NetworkUiBrowserProxy {
     chrome.send('addNetwork', [type]);
   }
 
-  getShillDeviceProperties(type: string): Promise<any[]> {
+  getShillDeviceProperties(type: string): Promise<ShillProperties[]> {
     return sendWithPromise('getShillDeviceProperties', type);
   }
 
-  getShillEthernetEap(): Promise<any[]> {
+  getShillEthernetEap(): Promise<ShillEthernetEapProperties[]> {
     return sendWithPromise('getShillEthernetEAP');
   }
 
-  getShillNetworkProperties(guid: string): Promise<any[]> {
+  getShillNetworkProperties(guid: string): Promise<ShillProperties[]> {
     return sendWithPromise('getShillNetworkProperties', guid);
   }
 
-  getFirstWifiNetworkProperties(): Promise<any[]> {
+  getFirstWifiNetworkProperties(): Promise<ShillProperties[]> {
     return sendWithPromise('getFirstWifiNetworkProperties');
   }
 

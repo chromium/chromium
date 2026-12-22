@@ -83,7 +83,7 @@ export class AddSupervisionApiServer extends PostMessageApiServer {
    * Configures whether the Add Supervision dialog should close when
    * the user presses the Escape key.
    */
-  setCloseOnEscape(params: any[]): void {
+  setCloseOnEscape(params: boolean[]): void {
     // Param 0 is a <boolean> that denotes whether the dialog should close.
     const enabled = params[0];
     return this.addSupervisionHandler.setCloseOnEscape(enabled);

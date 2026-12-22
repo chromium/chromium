@@ -14,7 +14,7 @@ import {NetworkType} from 'chrome://resources/mojo/chromeos/services/network_con
 import {PolymerElement} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
 
 import {getTemplate} from './network_state_ui.html.js';
-import type {NetworkUiBrowserProxy} from './network_ui_browser_proxy.js';
+import type {NetworkUiBrowserProxy, ShillEthernetEapProperties, ShillProperties} from './network_ui_browser_proxy.js';
 import {NetworkUiBrowserProxyImpl} from './network_ui_browser_proxy.js';
 
 /**
@@ -102,17 +102,19 @@ class NetworkStateUiElement extends PolymerElement {
   private getOncProperty_(
       state: OncMojo.DeviceStateProperties|OncMojo.NetworkStateProperties,
       key: string): string|undefined {
-    let dict: {[key: string]: any} = state;
+    let dict: Record<string, unknown> =
+        state as unknown as Record<string, unknown>;
     const keys: string[] = key.split('.');
     while (keys.length > 1) {
       const k: string = keys.shift()!;
-      dict = dict[k];
-      if (!dict || typeof dict !== 'object') {
+      const next = dict[k];
+      if (!next || typeof next !== 'object') {
         return undefined;
       }
+      dict = next as Record<string, unknown>;
     }
     const k: string = keys.shift()!;
-    return getOncTypeString(k, dict[k]);
+    return getOncTypeString(k, dict[k] as number | string | undefined);
   }
 
   /**
@@ -386,9 +388,9 @@ class NetworkStateUiElement extends PolymerElement {
    * |args| parameter contains the requested Shill properties on success, and
    * contains just 'GUID' and 'ShillError' on failure.
    */
-  private getShillNetworkPropertiesResult_(args: any[]) {
-    const properties = args.shift();
-    const guid = properties['GUID'];
+  private getShillNetworkPropertiesResult_(args: ShillProperties[]) {
+    const properties = args.shift()!;
+    const guid = properties.GUID;
     if (!guid) {
       console.error('No GUID in getShillNetworkPropertiesResult_');
       return;
@@ -401,8 +403,8 @@ class NetworkStateUiElement extends PolymerElement {
       return;
     }
 
-    if (properties['ShillError']) {
-      detailCell.textContent = properties['ShillError'];
+    if (properties.ShillError) {
+      detailCell.textContent = properties.ShillError;
     } else {
       detailCell.textContent = JSON.stringify(properties, null, '\t');
     }
@@ -413,9 +415,9 @@ class NetworkStateUiElement extends PolymerElement {
    * |args| parameter contains the requested Shill properties on success, and
    * contains just 'GUID' and 'ShillError' on failure.
    */
-  private getShillDevicePropertiesResult_(args: any[]) {
-    const properties = args.shift();
-    const type = properties['Type'];
+  private getShillDevicePropertiesResult_(args: ShillProperties[]) {
+    const properties = args.shift()!;
+    const type = properties.Type;
     if (!type) {
       console.error('No Type in getShillDevicePropertiesResult_');
       return;
@@ -428,8 +430,8 @@ class NetworkStateUiElement extends PolymerElement {
       return;
     }
 
-    if (properties['ShillError']) {
-      detailCell.textContent = properties['ShillError'];
+    if (properties.ShillError) {
+      detailCell.textContent = properties.ShillError;
     } else {
       detailCell.textContent = JSON.stringify(properties, null, '\t');
     }
@@ -439,15 +441,14 @@ class NetworkStateUiElement extends PolymerElement {
    * Callback invoked by Chrome after a getShillEthernetEap call. The first
    * item in the result will be the EAP properties if any.
    */
-  private getShillEthernetEapResult_(result: any[]) {
+  private getShillEthernetEapResult_(result: ShillEthernetEapProperties[]) {
     const state = result.shift();
-    const states = [];
+    const states: OncMojo.NetworkStateProperties[] = [];
     if (state) {
       // |state.type| is expected to be the string "etherneteap", which is not
       // supported by the rest of this UI. Use the kEthernet constant instead.
       // See https://crbug.com/40768609.
-      state.type = NetworkType.kEthernet;
-      states.push(state);
+      states.push({...state, type: NetworkType.kEthernet});
     }
     this.createStateTable_(
         'ethernet-eap-state-table', FAVORITE_STATE_FIELDS, states);

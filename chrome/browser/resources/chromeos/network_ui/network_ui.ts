@@ -29,7 +29,7 @@ import {getTemplate} from './network_ui.html.js';
 import type {NetworkUiBrowserProxy} from './network_ui_browser_proxy.js';
 import {NetworkUiBrowserProxyImpl} from './network_ui_browser_proxy.js';
 
-function stringifyJson(result: any): string {
+function stringifyJson(result: unknown): string {
   return JSON.stringify(result, null, '\t');
 }
 

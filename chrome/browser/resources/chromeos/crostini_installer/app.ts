@@ -351,7 +351,7 @@ class CrostiniInstallerAppElement extends PolymerElement {
     return loadTimeData.getString(titleId);
   }
 
-  private eq_(value1: any, value2: any): boolean {
+  private eq_(value1: unknown, value2: unknown): boolean {
     return value1 === value2;
   }
 

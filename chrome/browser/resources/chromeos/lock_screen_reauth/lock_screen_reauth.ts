@@ -191,27 +191,27 @@ class LockReauthElement extends LockReauthElementBase {
     const authenticator = this.authenticator =
         new Authenticator(this.signinFrame);
 
-    const authenticatorEventListeners: Record<string, (e: any) => void> = {
-      'authDomainChange': (e: AuthDomainChangeEvent) => {
-        this.authDomain = e.detail.newValue;
-      },
-      'authCompleted': (e: AuthCompletedEvent) =>
-          void this.onAuthCompletedMessage(e.detail),
-      'loadAbort': (e: LoadAbortEvent) =>
-          void this.onLoadAbortMessage(e.detail),
-      'getDeviceId': (_: Event) => {
-        sendWithPromise<string>('getDeviceId')
-            .then(deviceId => authenticator.getDeviceIdResponse(deviceId));
-      },
-      'authFlowChange': (e: AuthFlowChangeEvent) => {
-        this.isSaml = e.detail.newValue === AuthFlow.SAML;
-      },
+    const addListener = <T = void>(
+        eventName: string, listener: (e: CustomEvent<T>) => void) => {
+      authenticator.addEventListener(eventName, listener as EventListener);
     };
 
-    for (const eventName in authenticatorEventListeners) {
-      this.authenticator.addEventListener(
-          eventName, authenticatorEventListeners[eventName].bind(this));
-    }
+    addListener('authDomainChange', (e: AuthDomainChangeEvent) => {
+      this.authDomain = e.detail.newValue;
+    });
+    addListener(
+        'authCompleted',
+        (e: AuthCompletedEvent) => void this.onAuthCompletedMessage(e.detail));
+    addListener(
+        'loadAbort',
+        (e: LoadAbortEvent) => void this.onLoadAbortMessage(e.detail));
+    authenticator.addEventListener('getDeviceId', () => {
+      sendWithPromise<string>('getDeviceId')
+          .then(deviceId => authenticator.getDeviceIdResponse(deviceId));
+    });
+    addListener('authFlowChange', (e: AuthFlowChangeEvent) => {
+      this.isSaml = e.detail.newValue === AuthFlow.SAML;
+    });
 
     chrome.send('startOnlineAuth', /*force_reauth_gaia_page=*/[false]);
   }

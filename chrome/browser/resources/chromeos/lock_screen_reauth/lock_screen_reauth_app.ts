@@ -13,12 +13,18 @@ import './lock_screen_reauth.js';
 
 import {$} from 'chrome://resources/ash/common/util.js';
 
+declare global {
+  interface Window {
+    $: typeof $;
+  }
+}
+
 function initialize() {
   // '$(id)' is an alias for 'document.getElementById(id)'. It is defined
   // in chrome://resources/ash/common/util.js. If this function is not exposed
   // via the global object, it would not be available to tests that inject
   // JavaScript directly into the renderer.
-  (window as any).$ = $;
+  window.$ = $;
 }
 
 initialize();

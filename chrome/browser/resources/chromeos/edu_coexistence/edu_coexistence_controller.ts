@@ -5,6 +5,7 @@
 import type {AuthCompletedCredentials, AuthParams} from 'chrome://chrome-signin/gaia_auth_host/authenticator.js';
 import {Authenticator} from 'chrome://chrome-signin/gaia_auth_host/authenticator.js';
 import {PostMessageApiServer} from 'chrome://resources/ash/common/post_message_api/post_message_api_server.js';
+import {assert} from 'chrome://resources/js/assert.js';
 
 import type {EduCoexistenceBrowserProxy} from './edu_coexistence_browser_proxy.js';
 import {EduCoexistenceBrowserProxyImpl} from './edu_coexistence_browser_proxy.js';
@@ -62,7 +63,7 @@ export class EduCoexistenceController extends PostMessageApiServer {
   private signinTime: number;
   private isDomLoaded: boolean;
   private guestFlowState: number|null;
-  private userInfo: any;
+  private userInfo: AuthCompletedCredentials|null;
 
   constructor(ui: Element, webview: Element, params: EduCoexistenceParams) {
     const flowUrl = constructEduCoexistenceUrl(params);
@@ -223,7 +224,7 @@ export class EduCoexistenceController extends PostMessageApiServer {
   private consentLogged(eduCoexistenceToSVersion: string[]): Promise<boolean> {
     // The first argument of eduCoexistenceToSVersion contains the ToS version.
     return this.browserProxy.consentLogged(
-        this.userInfo.email, eduCoexistenceToSVersion[0]);
+        this.userInfo!.email, eduCoexistenceToSVersion[0]);
   }
 
   /** Attempts to close the widget hosting the flow. */
@@ -244,7 +245,7 @@ export class EduCoexistenceController extends PostMessageApiServer {
   }
 
   private getEduAccountEmail(): string {
-    console.assert(this.userInfo);
+    assert(this.userInfo);
     return this.userInfo.email;
   }
 
