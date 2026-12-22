@@ -706,6 +706,10 @@ public final class ProductionSupportedFlagList {
                         + " instance."),
         Flag.baseFeature(BlinkFeatures.EXPAND_COMPOSITED_CULL_RECT),
         Flag.baseFeature(
+                MediaFeatures.EXTENDED_AUDIO_BITSTREAM_VALIDATION,
+                "Enables extended audio bitstream validation (e.g., USAC/xHE-AAC) and disables"
+                        + " encrypted xHE-AAC on Android."),
+        Flag.baseFeature(
                 GwpAsanFeatures.EXTREME_LIGHTWEIGHT_UAF_DETECTOR,
                 "Enables the Extreme Lightweight UAF Detector."),
         Flag.baseFeature(BlinkFeatures.FENCED_FRAMES, "Enable Fenced Frames HTML Element."),
