@@ -4018,7 +4018,8 @@ constexpr char kWebUIToolbarFlag[] = "webui-toolbar";
 
 constexpr char kTabsFromOtherDevicesEnhancementFeatures[] =
     "CrossDeviceTabsInAppMenu,"
-    "DeviceTabVisibilitySettings";
+    "DeviceTabVisibilitySettings,"
+    "TabsFromOtherDevicesSidePanel";
 
 #if !BUILDFLAG(IS_ANDROID)
 constexpr char kAgentsFeaturesWithoutPermissionElement[] =
