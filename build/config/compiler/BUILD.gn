@@ -3238,13 +3238,7 @@ config("minimal_symbols") {
       configs += [ ":split_dwarf" ]
     }
     cflags = []
-    if (is_mac && !use_dwarf5) {
-      # clang defaults to DWARF2 on macOS unless mac_deployment_target is
-      # at least 10.11.
-      # TODO(thakis): Remove this once mac_deployment_target is 10.11.
-      cflags += [ "-gdwarf-4" ]
-      rustflags += [ "-Zdwarf-version=4" ]
-    } else if (!use_dwarf5 && current_os != "aix") {
+    if (!use_dwarf5 && current_os != "aix") {
       # On aix -gdwarf causes linker failures due to thread_local variables.
       # Recent clang versions default to DWARF5 on Linux, and Android is about
       # to switch. TODO: Adopt that in controlled way.
