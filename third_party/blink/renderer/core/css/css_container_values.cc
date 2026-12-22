@@ -138,7 +138,7 @@ ContainerStuckLogical CSSContainerValues::StuckInline() const {
   ContainerStuckPhysical physical =
       writing_direction_.IsHorizontal() ? StuckHorizontal() : StuckVertical();
   ContainerStuckLogical logical = PhysicalToLogicalLtrHorizontalTb(physical);
-  return writing_direction_.IsRtl() ? Flip(logical) : logical;
+  return writing_direction_.IsFlippedInlines() ? Flip(logical) : logical;
 }
 
 ContainerStuckLogical CSSContainerValues::StuckBlock() const {
@@ -152,8 +152,8 @@ ContainerScrollableFlags CSSContainerValues::ScrollableInline() const {
   ContainerScrollableFlags scrollable_inline = writing_direction_.IsHorizontal()
                                                    ? ScrollableHorizontal()
                                                    : ScrollableVertical();
-  return writing_direction_.IsRtl() ? Flip(scrollable_inline)
-                                    : scrollable_inline;
+  return writing_direction_.IsFlippedInlines() ? Flip(scrollable_inline)
+                                               : scrollable_inline;
 }
 
 ContainerScrollableFlags CSSContainerValues::ScrollableBlock() const {
@@ -168,7 +168,8 @@ ContainerScrolled CSSContainerValues::ScrolledInline() const {
   ContainerScrolled scrolled_inline = writing_direction_.IsHorizontal()
                                           ? ScrolledHorizontal()
                                           : ScrolledVertical();
-  return writing_direction_.IsRtl() ? Flip(scrolled_inline) : scrolled_inline;
+  return writing_direction_.IsFlippedInlines() ? Flip(scrolled_inline)
+                                               : scrolled_inline;
 }
 
 ContainerScrolled CSSContainerValues::ScrolledBlock() const {
