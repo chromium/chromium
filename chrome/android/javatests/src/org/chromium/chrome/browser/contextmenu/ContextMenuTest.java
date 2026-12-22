@@ -62,7 +62,6 @@ import org.chromium.base.ServiceLoaderUtil;
 import org.chromium.base.ThreadUtils;
 import org.chromium.base.TriState;
 import org.chromium.base.supplier.SupplierUtils;
-import org.chromium.base.test.transit.Triggers;
 import org.chromium.base.test.util.Batch;
 import org.chromium.base.test.util.CallbackHelper;
 import org.chromium.base.test.util.CloseableOnMainThread;
@@ -108,6 +107,7 @@ import org.chromium.chrome.browser.ui.android.split_view.SplitViewEnabledFn;
 import org.chromium.chrome.test.ChromeJUnit4ClassRunner;
 import org.chromium.chrome.test.transit.AutoResetCtaTransitTestRule;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
+import org.chromium.chrome.test.transit.ChromeTriggers;
 import org.chromium.chrome.test.transit.page.WebPageStation;
 import org.chromium.chrome.test.util.ChromeTabUtils;
 import org.chromium.chrome.test.util.browser.contextmenu.ContextMenuUtils;
@@ -1429,9 +1429,8 @@ public class ContextMenuTest {
 
         if (!needsSwitch) return;
 
-        // Switching the user agent reloads the same URL.
-        Triggers.runOnUiThreadTo(() -> TabUtils.switchUserAgent(tab, /* switchToDesktop= */ true))
-                .reach(WebPageStation.at(mTestUrl).loadedIn(tab));
+        ChromeTriggers.switchToDesktopUserAgentTo(tab)
+                .reach(WebPageStation.at(mTestUrl).shownIn(tab));
         mActivityTestRule.assertWaitForPageScaleFactorMatch(PAGE_SCALE_FACTOR);
     }
 
