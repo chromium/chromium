@@ -7,8 +7,12 @@ import("//build/config/android/rules.gni")
 android_library("java") {
   resources_package = "org.chromium.chrome.browser.dragdrop"
   sources = [
+    "java/src/org/chromium/chrome/browser/dragdrop/ChromeActiveDragToken.java",
+    "java/src/org/chromium/chrome/browser/dragdrop/ChromeBookmarkFolderDropData.java",
+    "java/src/org/chromium/chrome/browser/dragdrop/ChromeBookmarkItemDropData.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtils.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataAndroid.java",
+    "java/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataHolder.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeMultiTabDropDataAndroid.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeTabDropDataAndroid.java",
     "java/src/org/chromium/chrome/browser/dragdrop/ChromeTabGroupDropDataAndroid.java",
@@ -20,6 +24,8 @@ android_library("java") {
     "//chrome/browser/tab:java",
     "//chrome/browser/tabmodel:java",
     "//chrome/browser/ui/android/strings:ui_strings_grd",
+    "//components/bookmarks/common/android:bookmarks_java",
+    "//third_party/androidx:androidx_annotation_annotation_java",
     "//ui/android:ui_no_recycler_view_java",
     "//url:gurl_java",
   ]
@@ -27,6 +33,8 @@ android_library("java") {
 
 robolectric_library("junit") {
   sources = [
+    "junit/src/org/chromium/chrome/browser/dragdrop/ChromeActiveDragTokenUnitTest.java",
+    "junit/src/org/chromium/chrome/browser/dragdrop/ChromeBookmarkDropDataUnitTest.java",
     "junit/src/org/chromium/chrome/browser/dragdrop/ChromeDragDropUtilsUnitTest.java",
     "junit/src/org/chromium/chrome/browser/dragdrop/ChromeDropDataAndroidTest.java",
   ]
@@ -35,6 +43,7 @@ robolectric_library("junit") {
     "//base:base_junit_test_support",
     "//chrome/browser/tab:java",
     "//chrome/browser/tabmodel:java",
+    "//components/bookmarks/common/android:bookmarks_java",
     "//third_party/junit",
     "//third_party/mockito:mockito_java",
     "//ui/android:ui_no_recycler_view_java",

@@ -183,9 +183,6 @@ public class LocationBarDragDropHandlerUnitTest {
     // The bookmark drag tests below stub hasMimeType() leniently: isAcceptableDrag() only queries
     // the MIME types it needs (e.g. the bookmark check short-circuits), so not every stub is used
     // in every case.
-    // TODO(crbug.com/594906303): Add a test in the bookmark drop data tests that bookmark ClipData
-    // never declares text/uri-list; the uri-list cases here guard the check order in case it does.
-
     @Test
     @DisableFeatures(UiAndroidFeatures.ANDROID_BOOKMARK_DRAG_EXTERNAL_TARGETS)
     public void testOnDrag_DragStarted_BookmarkItemDrag_FeatureDisabled_Rejected() {
