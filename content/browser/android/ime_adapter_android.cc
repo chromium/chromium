@@ -321,7 +321,7 @@ void ImeAdapterAndroid::SetComposingText(JNIEnv* env,
   std::u16string text16 = ConvertJavaStringToUTF16(env, text_str);
 
   std::vector<ui::ImeTextSpan> ime_text_spans =
-      GetImeTextSpansFromJava(env, obj, text, text16);
+      GetImeTextSpansFromJava(env, obj, text);
 
   // Default to plain underline if we didn't find any span that we care about.
   if (ime_text_spans.empty()) {
@@ -357,7 +357,7 @@ void ImeAdapterAndroid::CommitText(JNIEnv* env,
   std::u16string text16 = ConvertJavaStringToUTF16(env, text_str);
 
   std::vector<ui::ImeTextSpan> ime_text_spans =
-      GetImeTextSpansFromJava(env, obj, text, text16);
+      GetImeTextSpansFromJava(env, obj, text);
 
   // relative_cursor_pos is as described in the Android API for
   // InputConnection#commitText, whereas the parameters for
@@ -386,7 +386,7 @@ void ImeAdapterAndroid::ReplaceText(JNIEnv* env,
   std::u16string text16 = ConvertJavaStringToUTF16(env, text_str);
 
   std::vector<ui::ImeTextSpan> ime_text_spans =
-      GetImeTextSpansFromJava(env, obj, text, text16);
+      GetImeTextSpansFromJava(env, obj, text);
 
   // relative_cursor_pos is as described in the Android API for
   // InputConnection#commitText, whereas the parameters for
@@ -667,8 +667,7 @@ ImeAdapterAndroid::GetFocusedFrameWidgetInputHandler() {
 std::vector<ui::ImeTextSpan> ImeAdapterAndroid::GetImeTextSpansFromJava(
     JNIEnv* env,
     JavaRef<JImeAdapterImpl> obj,
-    JavaRef<JCharSequence> text,
-    const std::u16string& text16) {
+    JavaRef<JCharSequence> text) {
   std::vector<ui::ImeTextSpan> ime_text_spans;
   // Iterate over spans in |text|, dispatch those that we care about (e.g.,
   // BackgroundColorSpan) to a matching callback (e.g.,

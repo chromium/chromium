@@ -148,8 +148,7 @@ class CONTENT_EXPORT ImeAdapterAndroid : public RenderWidgetHostConnector {
   std::vector<ui::ImeTextSpan> GetImeTextSpansFromJava(
       JNIEnv* env,
       jni_zero::JavaRef<JImeAdapterImpl> obj,
-      jni_zero::JavaRef<JCharSequence> text,
-      const std::u16string& text16);
+      jni_zero::JavaRef<JCharSequence> text);
 
   gfx::SizeF old_viewport_size_;
 
