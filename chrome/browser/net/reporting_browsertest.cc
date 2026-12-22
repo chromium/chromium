@@ -2438,12 +2438,10 @@ IN_PROC_BROWSER_TEST_P(JSCallStackReportingBrowserTest,
   }
 }
 
-IN_PROC_BROWSER_TEST_P(JSCallStackReportingBrowserTest,
-                       DISABLED_ON_ASAN(SameOriginExternalScriptStack)) {
-  if (!GetParam()) {
-    GTEST_SKIP() << "JavaScript stack collection feature is disabled";
-  }
+using JSCallStackEnabledReportingBrowserTest = JSCallStackReportingBrowserTest;
 
+IN_PROC_BROWSER_TEST_P(JSCallStackEnabledReportingBrowserTest,
+                       DISABLED_ON_ASAN(SameOriginExternalScriptStack)) {
   RunExternalScriptStackTest(
       server()->GetURL(kReportingHost, "/external-script.js"),
       /*use_cors=*/false,
@@ -2451,36 +2449,24 @@ IN_PROC_BROWSER_TEST_P(JSCallStackReportingBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_P(
-    JSCallStackReportingBrowserTest,
+    JSCallStackEnabledReportingBrowserTest,
     DISABLED_ON_ASAN(NonCorsCrossOriginExternalScriptStack)) {
-  if (!GetParam()) {
-    GTEST_SKIP() << "JavaScript stack collection feature is disabled";
-  }
-
   RunExternalScriptStackTest(
       server()->GetURL(kCrossOriginHost, "/external-script.js"),
       /*use_cors=*/false,
       /*expect_external_frame=*/false);
 }
 
-IN_PROC_BROWSER_TEST_P(JSCallStackReportingBrowserTest,
+IN_PROC_BROWSER_TEST_P(JSCallStackEnabledReportingBrowserTest,
                        DISABLED_ON_ASAN(CorsCrossOriginExternalScriptStack)) {
-  if (!GetParam()) {
-    GTEST_SKIP() << "JavaScript stack collection feature is disabled";
-  }
-
   RunExternalScriptStackTest(
       server()->GetURL(kCrossOriginHost, "/external-script.js"),
       /*use_cors=*/true,
       /*expect_external_frame=*/true);
 }
 
-IN_PROC_BROWSER_TEST_P(JSCallStackReportingBrowserTest,
+IN_PROC_BROWSER_TEST_P(JSCallStackEnabledReportingBrowserTest,
                        DISABLED_ON_ASAN(RedirectedExternalScriptStack)) {
-  if (!GetParam()) {
-    GTEST_SKIP() << "JavaScript stack collection feature is disabled";
-  }
-
   RunExternalScriptStackTest(
       server()->GetURL(kReportingHost, "/external-script.js"),
       /*use_cors=*/false,
@@ -2489,12 +2475,8 @@ IN_PROC_BROWSER_TEST_P(JSCallStackReportingBrowserTest,
 }
 
 IN_PROC_BROWSER_TEST_P(
-    JSCallStackReportingBrowserTest,
+    JSCallStackEnabledReportingBrowserTest,
     DISABLED_ON_ASAN(CrossOriginRedirectToSameOriginExternalScriptStack)) {
-  if (!GetParam()) {
-    GTEST_SKIP() << "JavaScript stack collection feature is disabled";
-  }
-
   RunExternalScriptStackTest(
       server()->GetURL(kCrossOriginHost, "/external-script.js"),
       /*use_cors=*/false,
@@ -2762,4 +2744,7 @@ INSTANTIATE_TEST_SUITE_P(All,
 INSTANTIATE_TEST_SUITE_P(All,
                          JSCallStackReportingBrowserTest,
                          ::testing::Bool());
+INSTANTIATE_TEST_SUITE_P(All,
+                         JSCallStackEnabledReportingBrowserTest,
+                         ::testing::Values(true));
 INSTANTIATE_TEST_SUITE_P(All, HistogramReportingBrowserTest, ::testing::Bool());
