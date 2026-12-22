@@ -98,6 +98,12 @@ def FuzzParameters(test_file_data):
     )
 
     test_file_data = FillInParameter(
+        'TRANSFORM_CLEAR_HANDLES',
+        constraints.get_clear_handles,
+        test_file_data,
+    )
+
+    test_file_data = FillInParameter(
         'TRANSFORM_VALUE', constraints.get_buffer_source, test_file_data
     )
 

@@ -42,7 +42,33 @@ class WebBluetoothFuzzerTest(unittest.TestCase):
 
         for test_case in written_files:
             with open(test_case, encoding='utf-8') as f:
-                self.assertFalse('TRANSFORM' in f.read())
+                contents = f.read()
+                self.assertFalse('TRANSFORM' in contents)
+
+                # Inspect only the generated test body at the end of the file,
+                # skipping the inlined helper scripts above it (which use
+                # <script type="text/javascript">).
+                test_script = contents.rsplit('<script>\n', 1)[1]
+
+                # Handles must be declared once in the outer promise_test()
+                # scope so they stay accessible across later .then() and
+                # .catch() callbacks instead of dropping out of scope.
+                self.assertIn(
+                    'let device, gatt, services, characteristics, descriptors;',
+                    test_script,
+                )
+
+                # Verify callbacks don't use a handle name as their parameter
+                # (e.g. `.then(device => ...)`), which creates a callback-local
+                # variable instead of updating the shared outer variable.
+                for handle in (
+                    'device',
+                    'gatt',
+                    'services',
+                    'characteristics',
+                    'descriptors',
+                ):
+                    self.assertNotIn(f'.then({handle} =>', test_script)
 
 
 if __name__ == '__main__':

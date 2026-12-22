@@ -29,24 +29,25 @@ TOKENS = [
     # Request Device Tokens
     ['  requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS);'],
     [
-        '  return requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS);',
+        '  return requestDeviceWithTrustedClick(TRANSFORM_REQUEST_DEVICE_OPTIONS)',
+        '      .then(result => { device = result; });',
         '})',
-        '.then(device => {',
+        '.then(() => {',
     ],
     # Connect Tokens
     [
         '  device.gatt.connect();',
     ],
     [
-        '  return device.gatt.connect();',
-        '}).then(gatt => {',
+        '  return device.gatt.connect().then(result => { gatt = result; });',
+        '}).then(() => {',
     ],
     [
         '  gatt.connect();',
     ],
     [
-        '  return gatt.connect();',
-        '}).then(gatt => {',
+        '  return gatt.connect().then(result => { gatt = result; });',
+        '}).then(() => {',
     ],
     # GetPrimaryService(s) Tokens
     [
@@ -56,12 +57,14 @@ TOKENS = [
         '  gatt.TRANSFORM_GET_PRIMARY_SERVICES;',
     ],
     [
-        '  return device.gatt.TRANSFORM_GET_PRIMARY_SERVICES;',
-        '}).then(services => {',
+        '  return device.gatt.TRANSFORM_GET_PRIMARY_SERVICES',
+        '      .then(result => { services = result; });',
+        '}).then(() => {',
     ],
     [
-        '  return gatt.TRANSFORM_GET_PRIMARY_SERVICES;',
-        '}).then(services => {',
+        '  return gatt.TRANSFORM_GET_PRIMARY_SERVICES',
+        '      .then(result => { services = result; });',
+        '}).then(() => {',
     ],
     # GetCharacteristic(s) Tokens
     [
@@ -83,9 +86,10 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.TRANSFORM_GET_DESCRIPTORS;',
+        '  return characteristic.TRANSFORM_GET_DESCRIPTORS',
+        '      .then(result => { descriptors = result; });',
         '})',
-        '.then(descriptors => {',
+        '.then(() => {',
     ],
     # ReadValue Tokens
     [
@@ -94,9 +98,9 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.readValue().then(_ => characteristics);',
+        '  return characteristic.readValue();',
         '})',
-        '.then(characteristics => {',
+        '.then(() => {',
     ],
     # WriteValue Tokens
     [
@@ -110,9 +114,9 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_DESCRIPTOR;',
-        '  return descriptor.readValue().then(_ => descriptors);',
+        '  return descriptor.readValue();',
         '})',
-        '.then(descriptors => {',
+        '.then(() => {',
     ],
     # Write Descriptor Value Tokens
     [
@@ -121,15 +125,15 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_DESCRIPTOR;',
-        '  return descriptor.writeValue(TRANSFORM_VALUE).then(_ => descriptors);',
+        '  return descriptor.writeValue(TRANSFORM_VALUE);',
         '})',
-        '.then(descriptors => {',
+        '.then(() => {',
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.writeValue(TRANSFORM_VALUE).then(_ => characteristics);',
+        '  return characteristic.writeValue(TRANSFORM_VALUE);',
         '})',
-        '.then(characteristics => {',
+        '.then(() => {',
     ],
     # Start Notifications Tokens
     [
@@ -138,9 +142,9 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.startNotitications().then(_ => characteristics);',
+        '  return characteristic.startNotitications();',
         '})',
-        '.then(characteristics => {',
+        '.then(() => {',
     ],
     # Stop Notifications Tokens
     [
@@ -149,9 +153,9 @@ TOKENS = [
     ],
     [
         '  TRANSFORM_PICK_A_CHARACTERISTIC;',
-        '  return characteristic.stopNotitications().then(() => characteristics);',
+        '  return characteristic.stopNotitications();',
         '})',
-        '.then(characteristics => {',
+        '.then(() => {',
     ],
     # Garbage Collection
     [
@@ -159,7 +163,10 @@ TOKENS = [
     ],
     [
         '})',
-        '.then(garbageCollect)',
+        '.then(() => {',
+        '  TRANSFORM_CLEAR_HANDLES;',
+        '  return garbageCollect();',
+        '})',
         '.then(() => {',
     ],
     # Reload Tokens
