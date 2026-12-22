@@ -14,10 +14,10 @@ import android.graphics.Paint;
 import android.graphics.Point;
 import android.view.View;
 import android.view.View.DragShadowBuilder;
-import android.widget.ImageView;
 
 import org.chromium.base.Log;
 import org.chromium.build.annotations.NullMarked;
+import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
 
 /**
@@ -36,6 +36,7 @@ public class TabDragShadowBuilder extends DragShadowBuilder {
     private final Paint mShadowPaint;
     // Corner radius for the shadow bounds.
     private final float mCornerRadius;
+    private final @Nullable View mCardView;
 
     // Whether drag shadow should be shown.
     private boolean mShowDragShadow;
@@ -63,6 +64,7 @@ public class TabDragShadowBuilder extends DragShadowBuilder {
                 resources.getDimension(R.dimen.tab_strip_dragged_tab_shadow_thickness);
         mShadowPaint.setMaskFilter(new BlurMaskFilter(blurThickness, BlurMaskFilter.Blur.OUTER));
         mCornerRadius = resources.getDimension(R.dimen.tab_grid_card_bg_radius);
+        mCardView = shadowView.findViewById(R.id.card_view);
     }
 
     /**
@@ -77,31 +79,26 @@ public class TabDragShadowBuilder extends DragShadowBuilder {
 
     @Override
     public void onDrawShadow(Canvas canvas) {
-        View shadowView = assumeNonNull(getView());
-        if (mShowDragShadow) {
-            View cardView = shadowView.findViewById(R.id.card_view);
-            if (cardView == null) {
-                shadowView.draw(canvas); // Fallback
-                return;
-            }
-            // Draw the shadow.
-            canvas.drawRoundRect(
-                    cardView.getLeft(),
-                    cardView.getTop(),
-                    cardView.getRight(),
-                    cardView.getBottom(),
-                    mCornerRadius,
-                    mCornerRadius,
-                    mShadowPaint);
-
-            // Draw the view on top of the shadow.
-            shadowView.draw(canvas);
-        } else {
-            // When drag shadow should hide, replace with empty ImageView.
-            ImageView imageView = new ImageView(shadowView.getContext());
-            imageView.layout(0, 0, shadowView.getWidth(), shadowView.getHeight());
-            imageView.draw(canvas);
+        if (!mShowDragShadow) {
+            return;
         }
+        View shadowView = assumeNonNull(getView());
+        if (mCardView == null) {
+            shadowView.draw(canvas); // Fallback
+            return;
+        }
+        // Draw the shadow.
+        canvas.drawRoundRect(
+                mCardView.getLeft(),
+                mCardView.getTop(),
+                mCardView.getRight(),
+                mCardView.getBottom(),
+                mCornerRadius,
+                mCornerRadius,
+                mShadowPaint);
+
+        // Draw the view on top of the shadow.
+        shadowView.draw(canvas);
     }
 
     // Defines a callback that sends the drag shadow dimensions and touch point

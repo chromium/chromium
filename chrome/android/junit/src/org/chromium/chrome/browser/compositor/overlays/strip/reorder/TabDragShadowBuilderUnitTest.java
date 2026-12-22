@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 import android.app.Activity;
 import android.graphics.Canvas;
@@ -123,16 +124,7 @@ public class TabDragShadowBuilderUnitTest {
         builder.update(/* show= */ false);
         builder.onDrawShadow(mCanvas);
 
-        verify(mCanvas, never())
-                .drawRoundRect(
-                        anyFloat(),
-                        anyFloat(),
-                        anyFloat(),
-                        anyFloat(),
-                        anyFloat(),
-                        anyFloat(),
-                        any(Paint.class));
-        verifyShadowViewDrawn(/* expectedCount= */ 0);
+        verifyNoInteractions(mCanvas);
     }
 
     @Test
