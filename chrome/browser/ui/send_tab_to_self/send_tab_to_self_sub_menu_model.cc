@@ -71,14 +71,13 @@ void AddMenuItem(ui::SimpleMenuModel& menu, const Item& item, size_t index) {
 
 // static
 std::unique_ptr<SendTabToSelfSubMenuModel>
-SendTabToSelfSubMenuModel::MaybeCreateForTab(
-    content::WebContents* primary_web_contents,
-    ShareEntryPoint entry_point,
-    const GURL& target_url,
-    const std::string& target_title) {
+SendTabToSelfSubMenuModel::MaybeCreateForTab(content::WebContents* web_contents,
+                                             ShareEntryPoint entry_point,
+                                             const GURL& target_url,
+                                             const std::string& target_title) {
   std::unique_ptr<SendTabToSelfSubMenuController> controller =
       SendTabToSelfSubMenuController::MaybeCreateForTab(
-          primary_web_contents, entry_point, target_url, target_title);
+          web_contents, entry_point, target_url, target_title);
   if (!controller) {
     return nullptr;
   }

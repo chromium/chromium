@@ -120,9 +120,7 @@ std::vector<syncer::RemoteDeviceInfo> GetDevicesForDisplay(
 
   std::vector<syncer::RemoteDeviceInfo> devices =
       service->GetSendTabToSelfModel()->GetTargetDeviceInfoSortedList();
-  // To keep the submenu from growing too large, the list of target devices is
-  // capped. The exact limit is defined by `kMaxDevices` and matches the number
-  // of statically allocated command IDs in chrome_command_ids.h.
+  // Cap the list at `kMaxDevices` to keep the submenu from growing too large.
   if (devices.size() > kMaxDevices) {
     devices.erase(devices.begin() + kMaxDevices, devices.end());
   }
