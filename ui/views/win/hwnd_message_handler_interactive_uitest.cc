@@ -23,6 +23,7 @@
 #include "base/memory/weak_ptr.h"
 #include "base/process/process_handle.h"
 #include "base/run_loop.h"
+#include "base/task/current_thread.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
@@ -763,6 +764,230 @@ TEST_F(HWNDMessageHandlerTest,
   handler->Maximize();
   EXPECT_TRUE(mark_fullscreen_called);
   EXPECT_FALSE(weak_handler);
+}
+
+// Regression test for https://crbug.com/535706244.
+// Verifies that a re-entrant modal WM_SYSCOMMAND (such as SC_MOVE sent while
+// the UI thread is inside an active Chromium task) does not synchronously enter
+// DefWindowProc's modal loop or re-enable nested application task execution,
+// and is instead deferred until the active task unwinds.
+TEST_F(HWNDMessageHandlerTest, DeferredModalSysCommandDuringApplicationTask) {
+  class SysCommandTestDelegate : public ActivatableHWNDMessageHandlerDelegate {
+   public:
+    bool CanResize() const override { return true; }
+    bool CanMaximize() const override { return true; }
+    bool CanMinimize() const override { return true; }
+
+    void HandleBeginWMSizeMove() override {
+      ++begin_size_move_count_;
+      if (begin_size_move_callback_) {
+        std::move(begin_size_move_callback_).Run();
+      }
+    }
+
+    void HandleEndWMSizeMove() override {
+      ++end_size_move_count_;
+      if (end_size_move_callback_) {
+        std::move(end_size_move_callback_).Run();
+      }
+    }
+
+    int begin_size_move_count() const { return begin_size_move_count_; }
+    int end_size_move_count() const { return end_size_move_count_; }
+    void set_begin_size_move_callback(base::OnceClosure callback) {
+      begin_size_move_callback_ = std::move(callback);
+    }
+    void set_end_size_move_callback(base::OnceClosure callback) {
+      end_size_move_callback_ = std::move(callback);
+    }
+
+   private:
+    int begin_size_move_count_ = 0;
+    int end_size_move_count_ = 0;
+    base::OnceClosure begin_size_move_callback_;
+    base::OnceClosure end_size_move_callback_;
+  };
+
+  SysCommandTestDelegate delegate;
+  std::unique_ptr<HWNDMessageHandler> handler(
+      HWNDMessageHandler::Create(&delegate, "test"));
+  ASSERT_TRUE(handler);
+  handler->set_window_style(WS_OVERLAPPEDWINDOW);
+  handler->Init(nullptr, gfx::Rect(0, 0, 200, 200));
+  ASSERT_TRUE(handler->hwnd());
+  handler->Show(ui::mojom::WindowShowState::kNormal, gfx::Rect());
+  EnsureForeground(handler->hwnd());
+
+  bool outer_task_finished = false;
+  bool canary_ran = false;
+  bool tasks_allowed_in_deferred_move_loop = false;
+  bool nested_task_ran_in_move_loop = false;
+
+  base::RunLoop run_loop;
+  delegate.set_begin_size_move_callback(base::BindLambdaForTesting([&]() {
+    EXPECT_TRUE(outer_task_finished);
+    EXPECT_TRUE(canary_ran);
+    tasks_allowed_in_deferred_move_loop =
+        base::CurrentThread::Get()->ApplicationTasksAllowedInNativeNestedLoop();
+    // Post a task to exit the modal move loop. This verifies both that
+    // application tasks still pump inside the legitimate deferred move loop,
+    // and that if SC_MOVE were ever entered synchronously underneath the outer
+    // task, any earlier queued task (such as `canary`) would run re-entrantly
+    // before this exit task.
+    base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+        FROM_HERE, base::BindLambdaForTesting([&]() {
+          nested_task_ran_in_move_loop = true;
+          ::PostMessage(handler->hwnd(), WM_CANCELMODE, 0, 0);
+        }));
+  }));
+  delegate.set_end_size_move_callback(run_loop.QuitClosure());
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        ASSERT_FALSE(base::CurrentThread::Get()
+                         ->ApplicationTasksAllowedInNativeNestedLoop());
+
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE,
+            base::BindLambdaForTesting([&]() { canary_ran = true; }));
+
+        // Simulate a cross-process/cross-thread SendMessage(WM_SYSCOMMAND,
+        // SC_MOVE) dispatched while this Chromium task is on the stack.
+        ::SendMessage(handler->hwnd(), WM_SYSCOMMAND, SC_MOVE, 0);
+
+        EXPECT_FALSE(canary_ran);
+        EXPECT_EQ(0, delegate.begin_size_move_count());
+        EXPECT_FALSE(base::CurrentThread::Get()
+                         ->ApplicationTasksAllowedInNativeNestedLoop());
+        outer_task_finished = true;
+      }));
+
+  run_loop.Run();
+
+  EXPECT_TRUE(outer_task_finished);
+  EXPECT_TRUE(canary_ran);
+  EXPECT_EQ(1, delegate.begin_size_move_count());
+  EXPECT_EQ(1, delegate.end_size_move_count());
+  EXPECT_TRUE(tasks_allowed_in_deferred_move_loop);
+  EXPECT_TRUE(nested_task_ran_in_move_loop);
+
+  handler->CloseNow();
+  base::RunLoop().RunUntilIdle();
+}
+
+// Verifies that modal WM_SYSCOMMANDs deferred during an active Chromium task
+// coalesce and safely no-op if the handler is destroyed before the deferred
+// task runs.
+TEST_F(HWNDMessageHandlerTest, DeferredModalSysCommandAfterDestroyHandler) {
+  class SizeMoveCountingDelegate
+      : public ActivatableHWNDMessageHandlerDelegate {
+   public:
+    void HandleBeginWMSizeMove() override { ++begin_size_move_count_; }
+    int begin_size_move_count() const { return begin_size_move_count_; }
+
+   private:
+    int begin_size_move_count_ = 0;
+  };
+
+  SizeMoveCountingDelegate delegate;
+  HWNDMessageHandler* handler =
+      HWNDMessageHandler::Create(&delegate, "test").release();
+  ASSERT_TRUE(handler);
+  handler->set_window_style(WS_OVERLAPPEDWINDOW);
+  handler->Init(nullptr, gfx::Rect(0, 0, 200, 200));
+  ASSERT_TRUE(handler->hwnd());
+  handler->Show(ui::mojom::WindowShowState::kNormal, gfx::Rect());
+
+  base::WeakPtr<HWNDMessageHandler> weak_handler = handler->GetWeakPtr();
+  ASSERT_TRUE(weak_handler);
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        ASSERT_FALSE(base::CurrentThread::Get()
+                         ->ApplicationTasksAllowedInNativeNestedLoop());
+        ::SendMessage(handler->hwnd(), WM_SYSCOMMAND, SC_MOVE, 0);
+        ::SendMessage(handler->hwnd(), WM_SYSCOMMAND, SC_SIZE, 0);
+        handler->CloseNow();
+        handler->DestroyHandler();
+      }));
+
+  EXPECT_TRUE(base::test::RunUntil([&]() { return !weak_handler; }));
+  EXPECT_EQ(0, delegate.begin_size_move_count());
+  EXPECT_FALSE(weak_handler);
+}
+
+// Verifies that non-modal WM_SYSCOMMANDs (such as SC_MAXIMIZE from Maximize())
+// still run synchronously inside an active Chromium task without enabling
+// nested application task execution.
+TEST_F(HWNDMessageHandlerTest,
+       NonModalSysCommandRunsSynchronouslyWithoutEnablingNestedTasks) {
+  class MaximizeTestDelegate : public ActivatableHWNDMessageHandlerDelegate {
+   public:
+    bool CanResize() const override { return true; }
+    bool CanMaximize() const override { return true; }
+    bool CanMinimize() const override { return true; }
+
+    void PostHandleMSG(UINT message, WPARAM w_param, LPARAM l_param) override {
+      if (message == WM_SIZE && w_param == SIZE_MAXIMIZED) {
+        saw_maximized_size_ = true;
+        tasks_allowed_during_maximize_ =
+            base::CurrentThread::Get()
+                ->ApplicationTasksAllowedInNativeNestedLoop();
+      }
+    }
+
+    bool saw_maximized_size() const { return saw_maximized_size_; }
+    bool tasks_allowed_during_maximize() const {
+      return tasks_allowed_during_maximize_;
+    }
+
+   private:
+    bool saw_maximized_size_ = false;
+    bool tasks_allowed_during_maximize_ = true;
+  };
+
+  MaximizeTestDelegate delegate;
+  std::unique_ptr<HWNDMessageHandler> handler(
+      HWNDMessageHandler::Create(&delegate, "test"));
+  ASSERT_TRUE(handler);
+  handler->set_window_style(WS_OVERLAPPEDWINDOW);
+  handler->Init(nullptr, gfx::Rect(0, 0, 200, 200));
+  ASSERT_TRUE(handler->hwnd());
+  handler->Show(ui::mojom::WindowShowState::kNormal, gfx::Rect());
+  ASSERT_FALSE(handler->IsMaximized());
+
+  bool canary_ran = false;
+  bool task_ran = false;
+  base::RunLoop run_loop;
+
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, base::BindLambdaForTesting([&]() {
+        ASSERT_FALSE(base::CurrentThread::Get()
+                         ->ApplicationTasksAllowedInNativeNestedLoop());
+
+        base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+            FROM_HERE, base::BindLambdaForTesting([&]() {
+              canary_ran = true;
+              run_loop.Quit();
+            }));
+
+        handler->Maximize();
+
+        EXPECT_TRUE(handler->IsMaximized());
+        EXPECT_TRUE(delegate.saw_maximized_size());
+        EXPECT_FALSE(delegate.tasks_allowed_during_maximize());
+        EXPECT_FALSE(canary_ran);
+        EXPECT_FALSE(base::CurrentThread::Get()
+                         ->ApplicationTasksAllowedInNativeNestedLoop());
+        task_ran = true;
+      }));
+
+  run_loop.Run();
+
+  EXPECT_TRUE(task_ran);
+  EXPECT_TRUE(canary_ran);
+
+  handler->CloseNow();
 }
 
 class HWNDMessageHandlerSkipRedundantWindowActivationTest

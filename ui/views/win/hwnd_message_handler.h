@@ -756,6 +756,16 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   // underneath an active call stack.
   void HandleCloseAsync();
 
+  // Re-posts a deferred modal `WM_SYSCOMMAND` message once the active Chromium
+  // task has unwound so `DefWindowProc()` does not enter a modal loop
+  // re-entrantly underneath an active call stack.
+  void PostDeferredSysCommand();
+
+  struct DeferredSysCommand {
+    UINT notification_code = 0;
+    LPARAM l_param = 0;
+  };
+
   raw_ptr<HWNDMessageHandlerDelegate> delegate_;
 
   std::unique_ptr<FullscreenHandler> fullscreen_handler_;
@@ -766,6 +776,11 @@ class VIEWS_EXPORT HWNDMessageHandler : public gfx::WindowImpl,
   // True while an asynchronous `HandleCloseAsync()` task posted from
   // `OnClose()` is pending.
   bool handle_close_pending_ = false;
+
+  // Pending modal `WM_SYSCOMMAND` deferred from `OnSysCommand()` while nested
+  // application tasks are disallowed. Coalesced to the latest command until
+  // `PostDeferredSysCommand()` runs.
+  std::optional<DeferredSysCommand> deferred_sys_command_;
 
   // Whether all ancestors have been enabled. This is only used if is_modal_ is
   // true.

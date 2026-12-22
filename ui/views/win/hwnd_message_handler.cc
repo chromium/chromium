@@ -384,6 +384,31 @@ bool IsAtTopOfZOrderBand(HWND hwnd) {
   return true;
 }
 
+// Returns true if DefWindowProc() handles `sc_command` by entering a blocking
+// native modal loop (move/resize drag, system menu, non-client scrollbar, or
+// context help).
+constexpr bool SysCommandEntersModalLoop(UINT sc_command,
+                                         const gfx::Point& point) {
+  switch (sc_command) {
+    case SC_MOVE:
+    case SC_SIZE:
+    case SC_MOUSEMENU:
+    case SC_VSCROLL:
+    case SC_HSCROLL:
+    case SC_CONTEXTHELP:
+      return true;
+    case SC_KEYMENU:
+      // For SC_KEYMENU, Win32 stores the pressed character code in
+      // LOWORD(lParam) (unpacked into `point.x()`), not a screen coordinate.
+      // `point.x() == 0` means bare Alt (handled synchronously below as an
+      // accelerator); non-zero values (such as ' ' for Alt+Space) fall through
+      // to DefWindowProc()'s modal menu loop.
+      return point.x() != 0;
+    default:
+      return false;
+  }
+}
+
 }  // namespace
 
 HWNDMessageHandler::ScopedMessageHandlingDepth::ScopedMessageHandlingDepth(
@@ -3268,17 +3293,42 @@ void HWNDMessageHandler::OnSysCommand(UINT notification_code,
   // Windows uses the 4 lower order bits of |notification_code| for type-
   // specific information so we must exclude this when comparing.
   static const int sc_mask = 0xFFF0;
+  const UINT sc_command = notification_code & sc_mask;
   // Ignore size/move/maximize in fullscreen mode.
-  if (IsFullscreen() && (((notification_code & sc_mask) == SC_SIZE) ||
-                         ((notification_code & sc_mask) == SC_MOVE) ||
-                         ((notification_code & sc_mask) == SC_MAXIMIZE))) {
+  if (IsFullscreen() && ((sc_command == SC_SIZE) || (sc_command == SC_MOVE) ||
+                         (sc_command == SC_MAXIMIZE))) {
     return;
   }
 
-  const bool window_control_action =
-      (notification_code & sc_mask) == SC_MINIMIZE ||
-      (notification_code & sc_mask) == SC_MAXIMIZE ||
-      (notification_code & sc_mask) == SC_RESTORE;
+  // Entering a modal DefWindowProc() loop requires pumping application tasks
+  // (e.g. for redraws), which is unsafe while a non-nestable Chromium task is
+  // active on the stack (for example, when a cross-process SendMessage is
+  // dispatched while blocked inside ShowWindow() or a COM call). Defer modal
+  // commands via a posted task that re-posts WM_SYSCOMMAND once the active
+  // task unwinds, so DefWindowProc() only enters its modal loop with an empty
+  // C++ stack.
+  const bool enters_modal_loop = SysCommandEntersModalLoop(sc_command, point);
+  const bool in_non_nestable_task =
+      base::CurrentThread::IsSet() &&
+      !base::CurrentThread::Get()->ApplicationTasksAllowedInNativeNestedLoop();
+  if (enters_modal_loop && in_non_nestable_task) {
+    // Intentionally coalesce (last-wins) to the latest modal command rather
+    // than queueing, so bursty or repeated modal commands cannot stack
+    // back-to-back modal loops once the active task unwinds.
+    const bool had_pending = deferred_sys_command_.has_value();
+    deferred_sys_command_ =
+        DeferredSysCommand{notification_code, MAKELPARAM(point.x(), point.y())};
+    if (!had_pending) {
+      base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+          FROM_HERE, base::BindOnce(&HWNDMessageHandler::PostDeferredSysCommand,
+                                    msg_handler_weak_factory_.GetWeakPtr()));
+    }
+    return;
+  }
+
+  const bool window_control_action = sc_command == SC_MINIMIZE ||
+                                     sc_command == SC_MAXIMIZE ||
+                                     sc_command == SC_RESTORE;
   const bool custom_controls_frame_mode =
       delegate_->GetFrameMode() == FrameMode::SYSTEM_DRAWN_NO_CONTROLS ||
       delegate_->GetFrameMode() == FrameMode::CUSTOM_DRAWN;
@@ -3288,8 +3338,7 @@ void HWNDMessageHandler::OnSysCommand(UINT notification_code,
 
   if (delegate_->GetFrameMode() == FrameMode::CUSTOM_DRAWN) {
     const bool window_bounds_change =
-        (notification_code & sc_mask) == SC_MOVE ||
-        (notification_code & sc_mask) == SC_SIZE;
+        sc_command == SC_MOVE || sc_command == SC_SIZE;
     if (window_bounds_change || window_control_action) {
       DestroyAXSystemCaret();
     }
@@ -3301,9 +3350,11 @@ void HWNDMessageHandler::OnSysCommand(UINT notification_code,
     }
   }
 
-  // Handle SC_KEYMENU, which means that the user has pressed the ALT
-  // key and released it, so we should focus the menu bar.
-  if ((notification_code & sc_mask) == SC_KEYMENU && point.x() == 0) {
+  // Handle SC_KEYMENU with `point.x() == 0`: for SC_KEYMENU, Win32 packs the
+  // character code into LOWORD(lParam) (unpacked into `point.x()`), so 0 means
+  // the user pressed and released bare Alt (no character key, unlike Alt+Space
+  // where `point.x() == ' '`), and we should focus the menu bar.
+  if (sc_command == SC_KEYMENU && point.x() == 0) {
     // When pointer lock is active, suppress Alt key menu activation to prevent
     // the window from losing focus and releasing the pointer lock.
     if (mouse_locked_) {
@@ -3328,7 +3379,7 @@ void HWNDMessageHandler::OnSysCommand(UINT notification_code,
     return;
   }
 
-  bool is_mouse_menu = (notification_code & sc_mask) == SC_MOUSEMENU;
+  bool is_mouse_menu = sc_command == SC_MOUSEMENU;
   if (is_mouse_menu) {
     // `handling_mouse_menu_` set/reset here and below isn't reentrancy safe but
     // we assume the nested native loop running as part of DefWindowProc() will
@@ -3336,16 +3387,34 @@ void HWNDMessageHandler::OnSysCommand(UINT notification_code,
     handling_mouse_menu_ = true;
   }
 
-  // Since redraws occur in drag-induced nested message loops which occur here,
-  // application tasks need to run. This is safe because HWNDMessageHandler
-  // should be in the only C++ frame on the stack and is reentrancy safe in this
-  // situation.
-  base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop allow;
+  // Modal DefWindowProc() loops need to pump application tasks for redraws, so
+  // arm the message pump for a native nested loop. Any modal command arriving
+  // inside a non-nestable task was already deferred above, so reaching here
+  // with `enters_modal_loop` means we are at top-level dispatch or inside an
+  // explicit outer opt-in scope (such as RunMoveLoop()).
+  std::optional<
+      base::CurrentThread::ScopedAllowApplicationTasksInNativeNestedLoop>
+      allow_nested_tasks;
+  if (enters_modal_loop && base::CurrentThread::IsSet()) {
+    allow_nested_tasks.emplace();
+  }
   // If the delegate can't handle it, the system implementation will be called.
   ::DefWindowProc(hwnd(), WM_SYSCOMMAND, notification_code,
                   MAKELPARAM(point.x(), point.y()));
   if (is_mouse_menu && !IsDestroyed()) {
     handling_mouse_menu_ = false;
+  }
+}
+
+void HWNDMessageHandler::PostDeferredSysCommand() {
+  if (!deferred_sys_command_) {
+    return;
+  }
+  const DeferredSysCommand command = *deferred_sys_command_;
+  deferred_sys_command_.reset();
+  if (CanDispatchEvent() && ::IsWindow(hwnd())) {
+    ::PostMessage(hwnd(), WM_SYSCOMMAND, command.notification_code,
+                  command.l_param);
   }
 }
 
