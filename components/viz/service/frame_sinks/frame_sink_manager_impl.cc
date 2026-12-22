@@ -31,6 +31,8 @@
 #include "base/trace_event/trace_event.h"
 #include "components/input/utils.h"
 #include "components/viz/common/features.h"
+#include "components/viz/common/frame_sinks/copy_output_request.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/performance_hint_utils.h"
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/surfaces/subtree_capture_id.h"
@@ -726,7 +728,8 @@ void FrameSinkManagerImpl::RequestCopyOfOutput(
                  << surface_id
                  << " but there is no such surface or a frame sink.";
     }
-    // `pending_request` will send an empty result when it goes out of scope.
+    pending_request->copy_output_request->SendError(
+        CopyOutputResult::Error::kSurfaceNotFound);
     return;
   }
 

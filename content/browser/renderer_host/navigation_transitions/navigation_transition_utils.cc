@@ -30,6 +30,7 @@
 #include "content/public/common/content_features.h"
 #include "gpu/command_buffer/client/client_shared_image.h"
 #include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/android/delegated_frame_host_android.h"
 #include "ui/android/view_android.h"
 #include "ui/android/window_android.h"
 #include "ui/gfx/animation/animation.h"
@@ -41,8 +42,7 @@ namespace {
 using CacheHitOrMissReason = NavigationTransitionData::CacheHitOrMissReason;
 
 using SharedImageCallback =
-    base::OnceCallback<void(scoped_refptr<gpu::ClientSharedImage>,
-                            viz::ReleaseCallback)>;
+    ui::DelegatedFrameHostAndroid::CopySharedImageCallback;
 using BitmapCallback = base::OnceCallback<void(const SkBitmap&)>;
 
 static gfx::Size g_output_size_for_test = gfx::Size();
@@ -223,19 +223,35 @@ void CacheScreenshotSharedImageImpl(
     scoped_refptr<viz::RasterContextProvider> raster_context_provider,
     NavigationTransitionData::UniqueId screenshot_id,
     bool is_copied_from_embedder,
+    bool is_same_document,
     int copy_output_request_sequence,
     bool supports_etc_non_power_of_two,
     scoped_refptr<gpu::ClientSharedImage> shared_image,
-    viz::ReleaseCallback release_callback) {
+    viz::ReleaseCallback release_callback,
+    viz::CopyOutputResult::Error error) {
   if (!controller) {
     // The tab was destroyed by the time we receive the shared image from the
     // GPU.
     return;
   }
   TRACE_EVENT("content", "CacheScreenshotSharedImageImpl");
-  base::UmaHistogramBoolean(
-      "Navigation.GestureTransition.Screenshot.SharedImageReceived",
-      !!shared_image);
+  // An empty `CopyOutputResult` can arrive with `kNone` (e.g., an empty copy
+  // rect); normalize to `kUnknown` so missing images are never logged as
+  // success.
+  viz::CopyOutputResult::Error result_error =
+      viz::CopyOutputResult::Error::kNone;
+  if (!shared_image) {
+    result_error = error == viz::CopyOutputResult::Error::kNone
+                       ? viz::CopyOutputResult::Error::kUnknown
+                       : error;
+  }
+  base::UmaHistogramEnumeration(
+      is_same_document
+          ? "Navigation.GestureTransition.Screenshot.SharedImageResult."
+            "SameDocument"
+          : "Navigation.GestureTransition.Screenshot.SharedImageResult."
+            "CrossDocument",
+      result_error);
   if (!shared_image) {
     // This might happen if the surface is deleted before the CopyOutputRequest
     // is satisfied. The histogram above will measure how often this happens in
@@ -618,8 +634,8 @@ bool NavigationTransitionUtils::
               navigation_controller.GetWeakPtr(),
               navigation_request.GetWeakPtr(), std::move(context_provider),
               last_committed_entry->navigation_transition_data().unique_id(),
-              /*is_copied_from_embedder=*/false, request_sequence,
-              SupportsETC1NonPowerOfTwo(navigation_request)));
+              /*is_copied_from_embedder=*/false, /*is_same_document=*/false,
+              request_sequence, SupportsETC1NonPowerOfTwo(navigation_request)));
 
   ++g_num_copy_requests_issued_for_testing;
 
@@ -735,13 +751,15 @@ void NavigationTransitionUtils::SetSameDocumentNavigationEntryScreenshotToken(
             CHECK_EQ(cor->destination(),
                      viz::CopyOutputResult::Destination::kSharedImage);
             std::move(callback).Run(cor->GetSharedImage(),
-                                    cor->TakeSharedImageOwnership());
+                                    cor->TakeSharedImageOwnership(),
+                                    cor->error());
           },
           base::BindOnce(
               &CacheScreenshotSharedImageImpl, nav_controller.GetWeakPtr(),
               navigation_request.GetWeakPtr(), std::move(context_provider),
               last_committed_entry->navigation_transition_data().unique_id(),
-              /*is_copied_from_embedder=*/false, request_sequence,
+              /*is_copied_from_embedder=*/false, /*is_same_document=*/true,
+              request_sequence,
               SupportsETC1NonPowerOfTwo(navigation_request))));
 }
 

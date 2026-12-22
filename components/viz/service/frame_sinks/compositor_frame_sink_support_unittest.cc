@@ -1534,6 +1534,27 @@ TEST_P(CompositorFrameSinkSupportTest, CopyOutputRequestWithTimeout) {
   EXPECT_FALSE(GetSurfaceForId(id1)->HasCopyOutputRequests());
 }
 
+TEST_P(CompositorFrameSinkSupportTest,
+       ExactCopyOutputRequestErrorWhenSurfaceNotFound) {
+  // Exact request queued on support for a surface that never exists reports
+  // `kSurfaceNotFound` when the support is torn down.
+  LocalSurfaceId missing_local_id(1, kArbitraryToken);
+  base::test::TestFuture<std::unique_ptr<CopyOutputResult>> support_future;
+  support_->RequestCopyOfOutput(std::make_unique<PendingCopyOutputRequest>(
+      missing_local_id, SubtreeCaptureId(),
+      std::make_unique<CopyOutputRequest>(
+          CopyOutputRequest::ResultFormat::RGBA,
+          CopyOutputRequest::ResultDestination::kSystemMemory,
+          support_future.GetCallback()),
+      /*capture_exact_id=*/true));
+  support_.reset();
+
+  const auto& support_result = support_future.Get();
+  ASSERT_TRUE(support_result);
+  EXPECT_TRUE(support_result->IsEmpty());
+  EXPECT_EQ(support_result->error(), CopyOutputResult::Error::kSurfaceNotFound);
+}
+
 // Test that `PendingCopyOutputRequest` with `capture_exact_surface_id` set to
 // true can only be taken by the `Surface` with the exact same `SurfaceId`
 // requested.

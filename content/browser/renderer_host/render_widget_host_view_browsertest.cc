@@ -2166,8 +2166,10 @@ namespace {
 void AssertCopySharedImageSucceeded(
     base::RepeatingClosure resume_test,
     scoped_refptr<gpu::ClientSharedImage> shared_image,
-    viz::ReleaseCallback release_callback) {
+    viz::ReleaseCallback release_callback,
+    viz::CopyOutputResult::Error error) {
   EXPECT_TRUE(shared_image);
+  EXPECT_EQ(error, viz::CopyOutputResult::Error::kNone);
   if (release_callback) {
     std::move(release_callback).Run(gpu::SyncToken(), /*is_lost=*/false);
   }

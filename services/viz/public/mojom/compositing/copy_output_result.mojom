@@ -26,10 +26,21 @@ enum CopyOutputResultDestination {
 
 // Error states of the CopyOutputResult.
 enum CopyOutputResultError {
+  // No error occurred.
   kNone,
+  // The request failed or was dropped without a more specific reason.
   kUnknown,
+  // The request timed out before it could be fulfilled.
   kTimeout,
+  // The target surface's embedding token changed before the copy could be
+  // fulfilled.
   kEmbeddingTokenChanged,
+  // The target surface was destroyed before the copy could be fulfilled.
+  kSurfaceDestroyed,
+  // No matching frame sink or target surface was found for the request.
+  kSurfaceNotFound,
+  // The target surface did not have an active frame when the request arrived.
+  kNoActiveFrame,
 };
 
 // See components/viz/common/frame_sinks/copy_output_result.h.

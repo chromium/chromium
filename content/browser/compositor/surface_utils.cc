@@ -45,6 +45,12 @@ CopyFromSurfaceResult ToCopyFromSurfaceResult(
         return base::unexpected<CopyFromSurfaceError>(
             CopyFromSurfaceError::kVizSentEmptyBitmap);
       case viz::CopyOutputResult::Error::kUnknown:
+      // `CopyFromSurfaceError` does not distinguish these surface-lifecycle
+      // errors; map them to `kUnknownVizError` to preserve existing behavior
+      // (previously reported as `kUnknown`).
+      case viz::CopyOutputResult::Error::kSurfaceDestroyed:
+      case viz::CopyOutputResult::Error::kSurfaceNotFound:
+      case viz::CopyOutputResult::Error::kNoActiveFrame:
         return base::unexpected<CopyFromSurfaceError>(
             CopyFromSurfaceError::kUnknownVizError);
       case viz::CopyOutputResult::Error::kTimeout:

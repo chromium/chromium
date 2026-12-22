@@ -13,12 +13,14 @@
 #include "base/strings/stringprintf.h"
 #include "base/system/sys_info.h"
 #include "base/test/bind.h"
+#include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
 #include "base/test/test_future.h"
 #include "base/test/test_simple_task_runner.h"
 #include "build/build_config.h"
 #include "cc/test/pixel_test_utils.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/host/host_frame_sink_manager.h"
 #include "content/browser/browser_context_impl.h"
 #include "content/browser/compositor/surface_utils.h"
@@ -469,6 +471,7 @@ IN_PROC_BROWSER_TEST_P(NavigationEntryScreenshotBrowserTest,
   auto* manager = GetManagerForTab(web_contents());
   manager->SetMemoryBudgetForTesting(memory_budget);
   auto& controller = web_contents()->GetController();
+  base::HistogramTester histogram_tester;
 
   {
     SCOPED_TRACE("[red*] -> [red&, green*]");
@@ -476,6 +479,14 @@ IN_PROC_BROWSER_TEST_P(NavigationEntryScreenshotBrowserTest,
                                           GetNextUrl("/green.html"));
     AssertOrderedScreenshotsAre(controller, {SK_ColorRED, std::nullopt});
     ASSERT_EQ(manager->GetCurrentCacheSize(), 1 * page_size);
+    histogram_tester.ExpectUniqueSample(
+        "Navigation.GestureTransition.Screenshot.SharedImageResult."
+        "CrossDocument",
+        viz::CopyOutputResult::Error::kNone, 1);
+    histogram_tester.ExpectTotalCount(
+        "Navigation.GestureTransition.Screenshot.SharedImageResult."
+        "SameDocument",
+        0);
   }
   {
     SCOPED_TRACE("[red&, green*] -> [red&, green&, blue*]");
@@ -1849,6 +1860,7 @@ IN_PROC_BROWSER_TEST_P(SameDocNavigationEntryScreenshotBrowserTest, Basic) {
   auto* manager = GetManagerForTab(web_contents());
   manager->SetMemoryBudgetForTesting(memory_budget);
   auto& controller = web_contents()->GetController();
+  base::HistogramTester histogram_tester;
 
   {
     SCOPED_TRACE("[red*] -> [red&, green*]");
@@ -1859,6 +1871,14 @@ IN_PROC_BROWSER_TEST_P(SameDocNavigationEntryScreenshotBrowserTest, Basic) {
     AssertOrderedScreenshotsAre(controller, {SK_ColorRED, std::nullopt},
                                 GetCompareRegion());
     ASSERT_EQ(manager->GetCurrentCacheSize(), 1 * page_size);
+    histogram_tester.ExpectUniqueSample(
+        "Navigation.GestureTransition.Screenshot.SharedImageResult."
+        "SameDocument",
+        viz::CopyOutputResult::Error::kNone, 1);
+    histogram_tester.ExpectTotalCount(
+        "Navigation.GestureTransition.Screenshot.SharedImageResult."
+        "CrossDocument",
+        0);
   }
   {
     SCOPED_TRACE("[red&, green*] -> [red&, green&, blue*]");

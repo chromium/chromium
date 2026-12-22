@@ -235,8 +235,7 @@ void DelegatedFrameHostAndroid::CopySharedImageFromCompositingSurface(
     scoped_refptr<viz::RasterContextProvider> context_provider,
     const gfx::Rect& src_subrect,
     const gfx::Size& output_size,
-    base::OnceCallback<void(scoped_refptr<gpu::ClientSharedImage>,
-                            viz::ReleaseCallback)> callback,
+    CopySharedImageCallback callback,
     bool capture_exact_surface_id) {
   TRACE_EVENT(
       "ui", "DelegatedFrameHostAndroid::CopySharedImageFromCompositingSurface");
@@ -263,8 +262,7 @@ void DelegatedFrameHostAndroid::CopySharedImageFromCompositingSurface(
           viz::CopyOutputResult::Format::RGBA,
           viz::CopyOutputResult::Destination::kSharedImage,
           base::BindOnce(
-              [](base::OnceCallback<void(scoped_refptr<gpu::ClientSharedImage>,
-                                         viz::ReleaseCallback)> result_callback,
+              [](CopySharedImageCallback result_callback,
                  ui::WindowAndroidCompositor::ScopedKeepSurfaceAliveCallback
                      keep_alive,
                  std::unique_ptr<viz::CopyOutputResult> result) {
@@ -274,12 +272,12 @@ void DelegatedFrameHostAndroid::CopySharedImageFromCompositingSurface(
                 if (result->IsEmpty()) {
                   // Report a null shared image in case there was a failure.
                   std::move(result_callback)
-                      .Run(nullptr, viz::ReleaseCallback());
+                      .Run(nullptr, viz::ReleaseCallback(), result->error());
                   return;
                 }
                 std::move(result_callback)
                     .Run(result->GetSharedImage(),
-                         result->TakeSharedImageOwnership());
+                         result->TakeSharedImageOwnership(), result->error());
               },
               std::move(callback), std::move(keep_surface_alive)));
 

@@ -34,6 +34,8 @@
 #include "components/viz/common/features.h"
 #include "components/viz/common/frame_sinks/begin_frame_args.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
+#include "components/viz/common/frame_sinks/copy_output_request.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/quads/compositor_frame_metadata.h"
 #include "components/viz/common/quads/compositor_render_pass.h"
@@ -1792,15 +1794,19 @@ void CompositorFrameSinkSupport::ClearAllPendingCopyOutputRequests() {
         // WARNING logs will show up in "chrome://gpu".
         LOG(WARNING) << "Surface " << target_id
                      << " is destroyed while there is an outstanding "
-                        "CopyOutputRequest specificc for it.";
+                        "CopyOutputRequest specific for it.";
+        request->copy_output_request->SendError(
+            CopyOutputResult::Error::kSurfaceNotFound);
       }
     } else {
       // TODO(crbug.com/40276723): We should probably transfer all
       // the requests to their corresponding `Surface`s or `RenderPass`es.
     }
   }
-  // Upon destruction, the `PendingOutputRequest` will invoke the callback to
-  // return an empty bitmap, signalling that the request is never satisfied.
+  // Upon destruction, any `CopyOutputRequest` whose callback has not already
+  // been invoked via `SendError()` will automatically send an empty result with
+  // `CopyOutputResult::Error::kUnknown`, signalling that the request is never
+  // satisfied.
   copy_output_requests_.clear();
 }
 

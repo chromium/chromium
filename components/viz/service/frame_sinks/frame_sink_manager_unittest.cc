@@ -9,11 +9,14 @@
 #include "base/run_loop.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/test/test_future.h"
 #include "base/test/tracing/test_trace_processor.h"
 #include "build/build_config.h"
 #include "components/input/features.h"
 #include "components/viz/common/constants.h"
 #include "components/viz/common/frame_sinks/begin_frame_source.h"
+#include "components/viz/common/frame_sinks/copy_output_request.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/surfaces/parent_local_surface_id_allocator.h"
 #include "components/viz/common/surfaces/region_capture_bounds.h"
 #include "components/viz/service/frame_sinks/compositor_frame_sink_support.h"
@@ -1323,6 +1326,27 @@ TEST_F(FrameSinkManagerTest,
 
   manager_->InvalidateFrameSinkId(kFrameSinkIdA, {});
   manager_->UnregisterBeginFrameSource(&source);
+}
+
+TEST_F(FrameSinkManagerTest, ExactCopyOutputRequestErrorWhenSurfaceNotFound) {
+  ParentLocalSurfaceIdAllocator allocator;
+  allocator.GenerateId();
+  const SurfaceId missing_surface_id(kFrameSinkIdA,
+                                     allocator.GetCurrentLocalSurfaceId());
+
+  base::test::TestFuture<std::unique_ptr<CopyOutputResult>> result_future;
+  manager_->RequestCopyOfOutput(
+      missing_surface_id,
+      std::make_unique<CopyOutputRequest>(
+          CopyOutputRequest::ResultFormat::RGBA,
+          CopyOutputRequest::ResultDestination::kSystemMemory,
+          result_future.GetCallback()),
+      /*capture_exact_surface_id=*/true, base::TimeDelta());
+
+  const auto& copy_result = result_future.Get();
+  ASSERT_TRUE(copy_result);
+  EXPECT_TRUE(copy_result->IsEmpty());
+  EXPECT_EQ(copy_result->error(), CopyOutputResult::Error::kSurfaceNotFound);
 }
 
 #if BUILDFLAG(IS_ANDROID)

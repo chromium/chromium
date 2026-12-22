@@ -10,6 +10,7 @@
 #include "base/run_loop.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/simple_test_tick_clock.h"
+#include "base/test/test_future.h"
 #include "base/unguessable_token.h"
 #include "cc/test/scheduler_test_common.h"
 #include "components/viz/common/features.h"
@@ -162,6 +163,76 @@ TEST_F(SurfaceTest, CopyRequestLifetime) {
   last_pass->copy_requests.clear();
   copy_runloop.Run();
   EXPECT_TRUE(copy_called);
+}
+
+TEST_F(SurfaceTest, CopyRequestErrorWhenNoActiveFrame) {
+  SurfaceManager* surface_manager = frame_sink_manager_.surface_manager();
+  now_src_ = std::make_unique<base::SimpleTestTickClock>();
+  surface_manager->SetTickClockForTesting(now_src_.get());
+  auto support = std::make_unique<CompositorFrameSinkSupport>(
+      nullptr, &frame_sink_manager_, kArbitraryFrameSinkId, kIsRoot);
+
+  // Submit a frame blocked on an activation dependency so the surface exists
+  // without an active frame.
+  LocalSurfaceId local_surface_id(6, base::UnguessableToken::Create());
+  SurfaceId surface_id(kArbitraryFrameSinkId, local_surface_id);
+  SurfaceId dependency_id(FrameSinkId(2, 2),
+                          LocalSurfaceId(1, base::UnguessableToken::Create()));
+  CompositorFrame pending_frame =
+      CompositorFrameBuilder()
+          .AddDefaultRenderPass()
+          .SetActivationDependencies({dependency_id})
+          .SetDeadline(FrameDeadline(now_src_->NowTicks(), 10u,
+                                     BeginFrameArgs::DefaultInterval(), false))
+          .Build();
+  support->SubmitCompositorFrame(local_surface_id, std::move(pending_frame));
+  Surface* surface = surface_manager->GetSurfaceForId(surface_id);
+  ASSERT_TRUE(surface);
+  ASSERT_FALSE(surface->HasActiveFrame());
+
+  // Requesting a copy directly on a surface with no active frame reports
+  // `kNoActiveFrame`.
+  base::test::TestFuture<std::unique_ptr<CopyOutputResult>> future;
+  surface->RequestCopyOfOutput(std::make_unique<PendingCopyOutputRequest>(
+      local_surface_id, SubtreeCaptureId(),
+      std::make_unique<CopyOutputRequest>(
+          CopyOutputRequest::ResultFormat::RGBA,
+          CopyOutputRequest::ResultDestination::kSystemMemory,
+          future.GetCallback())));
+  const auto& result = future.Get();
+  ASSERT_TRUE(result);
+  EXPECT_TRUE(result->IsEmpty());
+  EXPECT_EQ(result->error(), CopyOutputResult::Error::kNoActiveFrame);
+}
+
+TEST_F(SurfaceTest, CopyRequestErrorWhenSurfaceDestroyed) {
+  SurfaceManager* surface_manager = frame_sink_manager_.surface_manager();
+  auto support = std::make_unique<CompositorFrameSinkSupport>(
+      nullptr, &frame_sink_manager_, kArbitraryFrameSinkId, kIsRoot);
+
+  LocalSurfaceId local_surface_id(6, base::UnguessableToken::Create());
+  SurfaceId surface_id(kArbitraryFrameSinkId, local_surface_id);
+  support->SubmitCompositorFrame(
+      local_surface_id, MakeDefaultCompositorFrame(kBeginFrameSourceId));
+  Surface* surface = surface_manager->GetSurfaceForId(surface_id);
+  ASSERT_TRUE(surface);
+  ASSERT_TRUE(surface->HasActiveFrame());
+
+  base::test::TestFuture<std::unique_ptr<CopyOutputResult>> future;
+  surface->RequestCopyOfOutput(std::make_unique<PendingCopyOutputRequest>(
+      local_surface_id, SubtreeCaptureId(),
+      std::make_unique<CopyOutputRequest>(
+          CopyOutputRequest::ResultFormat::RGBA,
+          CopyOutputRequest::ResultDestination::kSystemMemory,
+          future.GetCallback())));
+  support->EvictSurface(local_surface_id);
+  surface_manager->GarbageCollectSurfaces();
+  EXPECT_FALSE(surface_manager->GetSurfaceForId(surface_id));
+
+  const auto& result = future.Get();
+  ASSERT_TRUE(result);
+  EXPECT_TRUE(result->IsEmpty());
+  EXPECT_EQ(result->error(), CopyOutputResult::Error::kSurfaceDestroyed);
 }
 
 // Verify activate referenced surfaces is correct when there are two surface

@@ -74,12 +74,22 @@ class VIZ_COMMON_EXPORT CopyOutputResult {
 
   // A CopyOutputResult may be empty and this enum can provide some reasoning
   // why the result might be empty.
+  //
+  // These values are persisted to logs. Entries should not be renumbered and
+  // numeric values should never be reused.
+  //
+  // LINT.IfChange(CopyOutputResultError)
   enum class Error : uint8_t {
-    kNone,
-    kUnknown,
-    kTimeout,
-    kEmbeddingTokenChanged,
+    kNone = 0,
+    kUnknown = 1,
+    kTimeout = 2,
+    kEmbeddingTokenChanged = 3,
+    kSurfaceDestroyed = 4,
+    kSurfaceNotFound = 5,
+    kNoActiveFrame = 6,
+    kMaxValue = kNoActiveFrame,
   };
+  // LINT.ThenChange(//tools/metrics/histograms/metadata/navigation/enums.xml:CopyOutputResultError)
 
   // Maximum number of planes allowed when returning software NV12 results.
   static constexpr size_t kNV12MaxPlanes = 2;

@@ -68,10 +68,6 @@ namespace cc::slim {
 class SurfaceLayer;
 }
 
-namespace gpu {
-class ClientSharedImage;
-}
-
 namespace input {
 struct NativeWebKeyboardEvent;
 }  // namespace input
@@ -202,8 +198,7 @@ class CONTENT_EXPORT RenderWidgetHostViewAndroid
   void CopySharedImageFromExactSurface(
       const gfx::Rect& src_rect,
       const gfx::Size& output_size,
-      base::OnceCallback<void(scoped_refptr<gpu::ClientSharedImage>,
-                              viz::ReleaseCallback release_callback)> callback);
+      ui::DelegatedFrameHostAndroid::CopySharedImageCallback callback);
 
   int GetMouseWheelMinimumGranularity() const override;
   void UpdateCursor(const ui::Cursor& cursor) override;

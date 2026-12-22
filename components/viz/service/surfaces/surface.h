@@ -24,6 +24,7 @@
 #include "base/threading/platform_thread.h"
 #include "base/time/time.h"
 #include "components/viz/common/frame_sinks/copy_output_request.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/quads/compositor_frame.h"
 #include "components/viz/common/surfaces/frame_sink_id.h"
 #include "components/viz/common/surfaces/surface_info.h"
@@ -412,7 +413,7 @@ class VIZ_SERVICE_EXPORT Surface final : public FrameSinkObserver {
   void UpdateActivationDependencies(const CompositorFrame& current_frame);
 
   void UnrefFrameResourcesAndRunCallbacks(std::optional<FrameData> frame_data);
-  void ClearCopyRequests(bool keep_root = false);
+  void ClearCopyRequests(CopyOutputResult::Error error, bool keep_root = false);
 
   void TakePendingLatencyInfo(std::vector<ui::LatencyInfo>* latency_info);
   static void TakeLatencyInfoFromFrame(

@@ -23,6 +23,7 @@
 #include "base/trace_event/trace_event.h"
 #include "base/trace_event/traced_value.h"
 #include "components/viz/common/features.h"
+#include "components/viz/common/frame_sinks/copy_output_result.h"
 #include "components/viz/common/quads/compositor_render_pass.h"
 #include "components/viz/common/resources/returned_resource.h"
 #include "components/viz/common/resources/transferable_resource.h"
@@ -135,7 +136,7 @@ Surface::Surface(const SurfaceInfo& surface_info,
 }
 
 Surface::~Surface() {
-  ClearCopyRequests();
+  ClearCopyRequests(CopyOutputResult::Error::kSurfaceDestroyed);
 
   surface_manager_->SurfaceDestroyed(this);
 
@@ -400,8 +401,11 @@ void Surface::RequestCopyOfOutput(
     return;
   }
 
-  if (!active_frame_data_)
+  if (!active_frame_data_) {
+    pending_copy_output_request->copy_output_request->SendError(
+        CopyOutputResult::Error::kNoActiveFrame);
     return;
+  }
 
   for (auto& render_pass : GetActiveFrame().render_pass_list) {
     if (render_pass->subtree_capture_id ==
@@ -418,8 +422,10 @@ void Surface::RequestCopyOfOutputOnRootRenderPass(
     std::unique_ptr<CopyOutputRequest> copy_request) {
   TRACE_EVENT1("viz", "Surface::RequestCopyOfOutputOnRootRenderPass",
                "has_active_frame_data", !!active_frame_data_);
-  if (!active_frame_data_)
-    return;  // |copy_request| auto-sends empty result on out-of-scope.
+  if (!active_frame_data_) {
+    copy_request->SendError(CopyOutputResult::Error::kNoActiveFrame);
+    return;
+  }
 
   RequestCopyOfOutputOnRenderPass(std::move(copy_request),
                                   *GetActiveFrame().render_pass_list.back());
@@ -603,7 +609,7 @@ void Surface::ResetPendingCopySurfaceId() {
 }
 
 void Surface::ClearNonRootCopyRequests() {
-  ClearCopyRequests(/*keep_root=*/true);
+  ClearCopyRequests(CopyOutputResult::Error::kUnknown, /*keep_root=*/true);
 }
 
 void Surface::UpdateReferencedAllocationGroups(
@@ -716,7 +722,7 @@ void Surface::ActivateFrame(FrameData frame_data) {
               active_frame_data_->frame.render_pass_list.back()->copy_requests);
   }
 
-  ClearCopyRequests();
+  ClearCopyRequests(CopyOutputResult::Error::kUnknown);
 
   TakeActiveLatencyInfo(&frame_data.frame.metadata.latency_info);
 
@@ -1087,15 +1093,16 @@ void Surface::UnrefFrameResourcesAndRunCallbacks(
     info.Terminate();
 }
 
-void Surface::ClearCopyRequests(bool keep_root) {
+void Surface::ClearCopyRequests(CopyOutputResult::Error error, bool keep_root) {
   if (active_frame_data_) {
     const auto& render_pass_list = GetActiveFrame().render_pass_list;
     for (const auto& render_pass : render_pass_list) {
       if (keep_root && render_pass == render_pass_list.back()) {
         break;
       }
-      // When the container is cleared, all copy requests within it will
-      // auto-send an empty result as they are being destroyed.
+      for (const auto& copy_request : render_pass->copy_requests) {
+        copy_request->SendError(error);
+      }
       render_pass->copy_requests.clear();
     }
   }

@@ -1202,18 +1202,21 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
-<histogram name="Navigation.GestureTransition.Screenshot.SharedImageReceived"
-    enum="BooleanReceived" expires_after="2027-06-24">
+<histogram
+    name="Navigation.GestureTransition.Screenshot.SharedImageResult.{NavigationType}"
+    enum="CopyOutputResultError" expires_after="2027-06-24">
   <owner>acondor@google.com</owner>
   <owner>clank-performance-team@google.com</owner>
   <summary>
-    Records whether a shared image was received from the GPU process when
-    caching a screenshot for navigation transitions. This can happen if the
-    surface is deleted before the CopyOutputRequest is satisfied. Recorded each
-    time a shared image is received for caching. This is recorded on Android
-    only, when the predictive back gesture for web content, using shared images,
-    is enabled.
+    Records the result (success or CopyOutputResult::Error reason) when caching
+    a shared image screenshot from the GPU process for navigation transitions
+    during a {NavigationType} navigation. Recorded on Android only, each time
+    the screenshot copy callback runs while the tab is still alive.
   </summary>
+  <token key="NavigationType">
+    <variant name="CrossDocument" summary="cross-document"/>
+    <variant name="SameDocument" summary="same-document"/>
+  </token>
 </histogram>
 
 <histogram name="Navigation.GetFrameHostForNavigation" units="ms"

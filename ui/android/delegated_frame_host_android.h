@@ -150,6 +150,11 @@ class UI_ANDROID_EXPORT DelegatedFrameHostAndroid
                                     viz::CopyOutputResult::Error>&)> callback);
   bool CanCopyFromCompositingSurface() const;
 
+  using CopySharedImageCallback =
+      base::OnceCallback<void(scoped_refptr<gpu::ClientSharedImage>,
+                              viz::ReleaseCallback release_callback,
+                              viz::CopyOutputResult::Error)>;
+
   // Should only be called when the host has a content layer. Use this for one-
   // off screen capture, not for video. Always provides ResultFormat::RGBA,
   // ResultDestination::kSharedImage CopyOutputResults. It creates the
@@ -160,8 +165,7 @@ class UI_ANDROID_EXPORT DelegatedFrameHostAndroid
       scoped_refptr<viz::RasterContextProvider> context_provider,
       const gfx::Rect& src_subrect,
       const gfx::Size& output_size,
-      base::OnceCallback<void(scoped_refptr<gpu::ClientSharedImage>,
-                              viz::ReleaseCallback release_callback)> callback,
+      CopySharedImageCallback callback,
       bool capture_exact_surface_id);
 
   void CompositorFrameSinkChanged();

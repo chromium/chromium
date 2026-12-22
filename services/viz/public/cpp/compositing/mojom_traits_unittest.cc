@@ -2701,6 +2701,10 @@ auto AnyCopyOutputResult() {
                            CopyOutputResult::Destination::kSharedImage}),
       fuzztest::ElementOf({CopyOutputResult::Error::kUnknown,
                            CopyOutputResult::Error::kTimeout,
+                           CopyOutputResult::Error::kEmbeddingTokenChanged,
+                           CopyOutputResult::Error::kSurfaceDestroyed,
+                           CopyOutputResult::Error::kSurfaceNotFound,
+                           CopyOutputResult::Error::kNoActiveFrame,
                            CopyOutputResult::Error::kNone}));
 }
 

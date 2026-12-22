@@ -129,6 +129,12 @@ viz::mojom::CopyOutputResultError EnumTraits<
       return viz::mojom::CopyOutputResultError::kTimeout;
     case viz::CopyOutputResult::Error::kEmbeddingTokenChanged:
       return viz::mojom::CopyOutputResultError::kEmbeddingTokenChanged;
+    case viz::CopyOutputResult::Error::kSurfaceDestroyed:
+      return viz::mojom::CopyOutputResultError::kSurfaceDestroyed;
+    case viz::CopyOutputResult::Error::kSurfaceNotFound:
+      return viz::mojom::CopyOutputResultError::kSurfaceNotFound;
+    case viz::CopyOutputResult::Error::kNoActiveFrame:
+      return viz::mojom::CopyOutputResultError::kNoActiveFrame;
   }
 }
 
@@ -145,6 +151,12 @@ EnumTraits<viz::mojom::CopyOutputResultError, viz::CopyOutputResult::Error>::
       return viz::CopyOutputResult::Error::kTimeout;
     case viz::mojom::CopyOutputResultError::kEmbeddingTokenChanged:
       return viz::CopyOutputResult::Error::kEmbeddingTokenChanged;
+    case viz::mojom::CopyOutputResultError::kSurfaceDestroyed:
+      return viz::CopyOutputResult::Error::kSurfaceDestroyed;
+    case viz::mojom::CopyOutputResultError::kSurfaceNotFound:
+      return viz::CopyOutputResult::Error::kSurfaceNotFound;
+    case viz::mojom::CopyOutputResultError::kNoActiveFrame:
+      return viz::CopyOutputResult::Error::kNoActiveFrame;
   }
   NOTREACHED();
 }

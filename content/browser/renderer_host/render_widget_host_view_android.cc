@@ -2144,8 +2144,7 @@ RenderWidgetHostViewAndroid::GetFilteredGestureProviderForTesting() {
 void RenderWidgetHostViewAndroid::CopySharedImageFromExactSurface(
     const gfx::Rect& src_rect,
     const gfx::Size& output_size,
-    base::OnceCallback<void(scoped_refptr<gpu::ClientSharedImage>,
-                            viz::ReleaseCallback)> callback) {
+    ui::DelegatedFrameHostAndroid::CopySharedImageCallback callback) {
   CHECK(IsSurfaceAvailableForCopy())
       << "To copy the exact surface, it must be available for copy (embedded "
          "via the browser).";
@@ -2153,7 +2152,8 @@ void RenderWidgetHostViewAndroid::CopySharedImageFromExactSurface(
   CHECK(delegated_frame_host_);
   auto context_provider = GetRasterContextProvider();
   if (!context_provider) {
-    std::move(callback).Run(nullptr, viz::ReleaseCallback());
+    std::move(callback).Run(nullptr, viz::ReleaseCallback(),
+                            viz::CopyOutputResult::Error::kUnknown);
     return;
   }
 
