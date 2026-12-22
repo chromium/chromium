@@ -77,8 +77,6 @@ class ChromeAccountManagerService : public KeyedService,
     virtual void OnIdentityInProfileUpdated(id<SystemIdentity> identity);
 
     // Called when an identity on this device is updated.
-    // TODO(crbug.com/576575308): Currently `identity` can be an account on the
-    // device that is filtered by `kRestrictAccountsToPatterns`.
     virtual void OnIdentityOnDeviceUpdated(id<SystemIdentity> identity);
 
     // Handles refresh token updated events.

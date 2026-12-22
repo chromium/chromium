@@ -383,8 +383,10 @@ void ChromeAccountManagerService::OnIdentityInProfileUpdated(
 
 void ChromeAccountManagerService::OnIdentityOnDeviceUpdated(
     id<SystemIdentity> identity) {
-  // TODO(crbug.com/576575308): Filter out identities that do not match
-  // `kRestrictAccountsToPatterns`.
+  if (!this->GetIdentityOnDeviceWithGaiaID(identity.gaiaId)) {
+    // This occurs if the email is filtered by `kRestrictAccountsToPatterns`.
+    return;
+  }
   for (auto& observer : observer_list_) {
     observer.OnIdentityOnDeviceUpdated(identity);
   }
@@ -419,9 +421,11 @@ ChromeAccountManagerService::GetWeakPtr() {
 
 void ChromeAccountManagerService::UpdateRestriction() {
   restriction_ = PatternAccountRestrictionFromPreference(local_state_);
+  // Notify about on-device identities first, before per-profile ones, matching
+  // `AccountProfileMapper::Assigner::OnIdentityListChanged()`.
+  OnIdentitiesOnDeviceChanged();
   OnIdentitiesInProfileChanged();
   for (auto& observer : observer_list_) {
     observer.OnAccountRestrictionChanged();
   }
-  // TODO(crbug.com/576575308): Also call `OnIdentitiesOnDeviceChanged()`.
 }

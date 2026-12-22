@@ -887,7 +887,8 @@ TEST_F(AccountSwitchingPromoProfileAgentTest,
   testing::Mock::VerifyAndClearExpectations(promos_manager_.get());
 
   EXPECT_CALL(*promos_manager_,
-              DeregisterPromo(promos_manager::Promo::AccountSwitching));
+              DeregisterPromo(promos_manager::Promo::AccountSwitching))
+      .Times(testing::AtLeast(1));
   GetApplicationContext()->GetLocalState()->SetList(
       prefs::kRestrictAccountsToPatterns,
       base::ListValue().Append("foo1@gmail.com"));

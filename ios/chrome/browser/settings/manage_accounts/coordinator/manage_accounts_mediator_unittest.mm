@@ -15,6 +15,7 @@
 #import "base/functional/callback.h"
 #import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/values.h"
 #import "components/prefs/pref_service.h"
 #import "components/signin/public/base/signin_metrics.h"
 #import "components/signin/public/base/signin_pref_names.h"
@@ -476,4 +477,48 @@ TEST_F(ManageAccountsMediatorTest,
   ASSERT_THAT(updated_items,
               testing::ElementsAre(HasGaiaID(fake_identity.gaiaId)));
   EXPECT_FALSE(updated_items[0].managed);
+}
+
+// Tests that updating `kRestrictAccountsToPatterns` while signed in reloads the
+// consumer, and that updating a restricted identity on the device is ignored.
+TEST_F(ManageAccountsMediatorTest,
+       TestRestrictionReloadsConsumerAndIgnoresRestrictedIdentityUpdate) {
+  FakeSystemIdentity* primary_identity =
+      [FakeSystemIdentity identityWithEmail:@"allowed@gmail.com"];
+  FakeSystemIdentity* restricted_identity =
+      [FakeSystemIdentity identityWithEmail:@"restricted@gmail.com"];
+  AddAndSignInIdentity(primary_identity);
+  AddIdentity(restricted_identity);
+  // Adding an identity on the device while signed in reloads the consumer.
+  EXPECT_EQ(1, consumer_.reloadAllItemsCallCount);
+
+  // Restricting accounts while signed in should reload the consumer.
+  local_state()->SetList(prefs::kRestrictAccountsToPatterns,
+                         base::ListValue().Append("allowed*"));
+  EXPECT_EQ(2, consumer_.reloadAllItemsCallCount);
+  EXPECT_THAT(consumer_.identityViewItems,
+              testing::ElementsAre(HasGaiaID(primary_identity.gaiaId)));
+
+  // Updating the restricted identity should be ignored.
+  fake_system_identity_manager()->FireIdentityUpdatedNotification(
+      restricted_identity);
+  EXPECT_EQ(2, consumer_.reloadAllItemsCallCount);
+  EXPECT_THAT(consumer_.identityViewItems,
+              testing::ElementsAre(HasGaiaID(primary_identity.gaiaId)));
+
+  // Updating the allowed identity should update the consumer.
+  primary_identity.userFullName = @"Updated Name";
+  fake_system_identity_manager()->FireIdentityUpdatedNotification(
+      primary_identity);
+  EXPECT_EQ(2, consumer_.reloadAllItemsCallCount);
+  const std::vector<IdentityViewData*>& items = consumer_.identityViewItems;
+  ASSERT_THAT(items, testing::ElementsAre(HasGaiaID(primary_identity.gaiaId)));
+  EXPECT_NSEQ(@"Updated Name", items[0].userFullName);
+
+  // Lifting the restriction while signed in should reload the consumer.
+  local_state()->SetList(prefs::kRestrictAccountsToPatterns, base::ListValue());
+  EXPECT_EQ(3, consumer_.reloadAllItemsCallCount);
+  EXPECT_THAT(consumer_.identityViewItems,
+              testing::ElementsAre(HasGaiaID(primary_identity.gaiaId),
+                                   HasGaiaID(restricted_identity.gaiaId)));
 }

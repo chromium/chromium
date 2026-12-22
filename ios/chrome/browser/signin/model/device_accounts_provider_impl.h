@@ -47,9 +47,6 @@ class DeviceAccountsProviderImpl
 
   // ChromeAccountManagerService::Observer
   void OnIdentitiesOnDeviceChanged() override;
-  // TODO(crbug.com/576575308): Currently called by
-  // `ChromeAccountManagerService` even for identities on the device that are
-  // filtered by `kRestrictAccountsToPatterns`.
   void OnIdentityOnDeviceUpdated(id<SystemIdentity> identity) override;
 
  private:

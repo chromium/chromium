@@ -6,6 +6,7 @@
 
 #import <set>
 #import <string>
+#import <vector>
 
 #import "base/memory/raw_ptr.h"
 #import "base/values.h"
@@ -16,8 +17,10 @@
 #import "ios/chrome/browser/signin/model/chrome_account_manager_service_factory.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
+#import "ios/chrome/browser/signin/model/system_identity.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
+#import "testing/gmock/include/gmock/gmock.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 
@@ -31,6 +34,10 @@ FakeSystemIdentity* bar1_identity =
     [FakeSystemIdentity identityWithEmail:@"bar1@gmail.com"];
 FakeSystemIdentity* bar2_identity =
     [FakeSystemIdentity identityWithEmail:@"bar2@gmail.com"];
+FakeSystemIdentity* foo_managed_identity =
+    [FakeSystemIdentity identityWithEmail:@"foo_managed@example.com"];
+FakeSystemIdentity* bar_managed_identity =
+    [FakeSystemIdentity identityWithEmail:@"bar_managed@example.com"];
 
 }  // namespace
 
@@ -60,6 +67,16 @@ class ChromeAccountManagerServiceTest : public PlatformTest {
     system_identity_manager->AddIdentity(bar2_identity);
   }
 
+  // Adds managed identities to the identity service. They are assigned to
+  // separate profiles, so `IsValidIdentity()` is false for them in `profile_`.
+  void AddManagedIdentities() {
+    FakeSystemIdentityManager* system_identity_manager =
+        FakeSystemIdentityManager::FromSystemIdentityManager(
+            GetApplicationContext()->GetSystemIdentityManager());
+    system_identity_manager->AddIdentity(foo_managed_identity);
+    system_identity_manager->AddIdentity(bar_managed_identity);
+  }
+
   // Sets a restricted pattern.
   void SetPattern(const std::string& pattern) {
     base::ListValue allowed_patterns;
@@ -75,9 +92,17 @@ class ChromeAccountManagerServiceTest : public PlatformTest {
     // ChromeAccountManagerService::Observer:
     void OnIdentitiesInProfileChanged() final {
       on_identities_in_profile_changed_called_count += 1;
+      list_change_events.push_back("in_profile");
+    }
+    void OnIdentitiesOnDeviceChanged() final {
+      on_identities_on_device_changed_called_count += 1;
+      list_change_events.push_back("on_device");
     }
     void OnIdentityInProfileUpdated(id<SystemIdentity> identity) final {
       on_identity_in_profile_updated_called_count += 1;
+    }
+    void OnIdentityOnDeviceUpdated(id<SystemIdentity> identity) final {
+      on_identity_on_device_updated_called_count += 1;
     }
     void OnAccessTokenRefreshFailed(id<SystemIdentity> identity,
                                     id<RefreshAccessTokenError> error,
@@ -89,9 +114,12 @@ class ChromeAccountManagerServiceTest : public PlatformTest {
     }
 
     int on_identities_in_profile_changed_called_count = 0;
+    int on_identities_on_device_changed_called_count = 0;
     int on_identity_in_profile_updated_called_count = 0;
+    int on_identity_on_device_updated_called_count = 0;
     int on_access_token_refresh_failed_called_count = 0;
     int on_account_restriction_changed_called_count = 0;
+    std::vector<std::string> list_change_events;
   };
 
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
@@ -180,37 +208,99 @@ TEST_F(ChromeAccountManagerServiceTest,
   EXPECT_EQ((int)[account_manager_->GetAllIdentities() count], 4);
 }
 
-// Tests that `OnIdentityUpdated()` and `OnIdentityAccessTokenRefreshFailed()`
-// don't send notification for identities that are filtered out.
-TEST_F(ChromeAccountManagerServiceTest, TestFilterIdentityUpdate) {
-  // Keep only bar identities.
-  SetPattern("bar*");
+// Tests that changing `kRestrictAccountsToPatterns` notifies about on-device
+// identities before in-profile identities.
+TEST_F(ChromeAccountManagerServiceTest, TestRestrictionChangeNotifiesLists) {
   ChromeAccountManagerServiceObserver observer;
   account_manager_->AddObserver(&observer);
+
+  SetPattern("bar*");
+  EXPECT_EQ(observer.on_identities_in_profile_changed_called_count, 1);
+  EXPECT_EQ(observer.on_identities_on_device_changed_called_count, 1);
+  EXPECT_THAT(observer.list_change_events,
+              testing::ElementsAre("on_device", "in_profile"));
+
+  account_manager_->RemoveObserver(&observer);
+}
+
+// Tests that `OnIdentityInProfileUpdated()` doesn't send notification for
+// identities that are filtered out or assigned to another profile.
+TEST_F(ChromeAccountManagerServiceTest, TestFilterIdentityInProfileUpdate) {
+  ChromeAccountManagerServiceObserver observer;
+  account_manager_->AddObserver(&observer);
+  // Keep only bar identities.
+  SetPattern("bar*");
   AddIdentities();
+  AddManagedIdentities();
   EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 0);
-  EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 0);
 
   // Foo identity is filtered out, an update doesn't call the observer.
   account_manager_->OnIdentityInProfileUpdated(foo2_identity);
   EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 0);
-  EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 0);
   // Bar identity is not filtered out, an update calls the observer.
   account_manager_->OnIdentityInProfileUpdated(bar1_identity);
   EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 1);
+  // Managed identities are not in `profile_`, updates don't call the observer.
+  account_manager_->OnIdentityInProfileUpdated(foo_managed_identity);
+  account_manager_->OnIdentityInProfileUpdated(bar_managed_identity);
+  EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 1);
+
+  EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 0);
+  EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 0);
+  account_manager_->RemoveObserver(&observer);
+}
+
+// Tests that `OnIdentityOnDeviceUpdated()` doesn't send notification for
+// identities that are filtered out, including identities assigned to another
+// profile, and forwards allowed identities assigned to another profile.
+TEST_F(ChromeAccountManagerServiceTest, TestFilterIdentityOnDeviceUpdate) {
+  ChromeAccountManagerServiceObserver observer;
+  account_manager_->AddObserver(&observer);
+  // Keep only bar identities.
+  SetPattern("bar*");
+  AddIdentities();
+  AddManagedIdentities();
+  EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 0);
+
+  // Foo identity is filtered out, an update doesn't call the observer.
+  account_manager_->OnIdentityOnDeviceUpdated(foo2_identity);
+  EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 0);
+  // Bar identity is not filtered out, an update calls the observer.
+  account_manager_->OnIdentityOnDeviceUpdated(bar1_identity);
+  EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 1);
+  // Restricted managed identity is filtered out.
+  account_manager_->OnIdentityOnDeviceUpdated(foo_managed_identity);
+  EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 1);
+  // Allowed managed identity is forwarded even though it is not in `profile_`.
+  account_manager_->OnIdentityOnDeviceUpdated(bar_managed_identity);
+  EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 2);
+
+  EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 0);
+  EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 0);
+  account_manager_->RemoveObserver(&observer);
+}
+
+// Tests that `OnIdentityAccessTokenRefreshFailed()` doesn't send notification
+// for identities that are filtered out.
+TEST_F(ChromeAccountManagerServiceTest, TestFilterAccessTokenRefreshFailed) {
+  ChromeAccountManagerServiceObserver observer;
+  account_manager_->AddObserver(&observer);
+  // Keep only bar identities.
+  SetPattern("bar*");
+  AddIdentities();
   EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 0);
 
   // Foo identity is filtered out, an update doesn't call the observer.
   account_manager_->OnIdentityAccessTokenRefreshFailed(foo2_identity, nil,
                                                        std::set<std::string>());
-  EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 1);
   EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 0);
   // Bar identity is not filtered out, an update calls the observer.
   account_manager_->OnIdentityAccessTokenRefreshFailed(bar1_identity, nil,
                                                        std::set<std::string>());
-  EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 1);
   EXPECT_EQ(observer.on_access_token_refresh_failed_called_count, 1);
 
+  EXPECT_EQ(observer.on_identity_in_profile_updated_called_count, 0);
+  EXPECT_EQ(observer.on_identity_on_device_updated_called_count, 0);
   account_manager_->RemoveObserver(&observer);
 }
 
