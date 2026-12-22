@@ -34,6 +34,7 @@
 #include "chrome/browser/ui/webui/ash/login/consolidated_consent_screen_handler.h"
 #include "components/consent_auditor/fake_consent_auditor.h"
 #include "components/policy/proto/cloud_policy.pb.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/test/browser_test.h"
 #include "crypto/obsolete/sha1.h"
 #include "google_apis/gaia/gaia_id.h"

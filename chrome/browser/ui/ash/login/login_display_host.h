@@ -10,15 +10,12 @@
 #include <vector>
 
 #include "ash/public/cpp/login_accelerators.h"
-#include "base/functional/callback_forward.h"
+#include "base/functional/callback.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list_types.h"
-#include "chrome/browser/ash/customization/customization_document.h"
 #include "chrome/browser/ash/login/oobe_screen.h"
-#include "chrome/browser/ui/ash/login/signin_ui.h"
 #include "components/user_manager/user_type.h"
 #include "ui/gfx/native_ui_types.h"
-#include "ui/views/widget/widget.h"
 
 class AccountId;
 
@@ -30,6 +27,10 @@ namespace gfx {
 class Rect;
 }  // namespace gfx
 
+namespace views {
+class Widget;
+}  // namespace views
+
 namespace ash {
 
 namespace quick_start {
@@ -38,11 +39,13 @@ class TargetDeviceBootstrapController;
 
 class ExistingUserController;
 class KioskAppId;
+class OobeMetricsHelper;
 class OobeUI;
+class SigninUI;
+class UserContext;
 class WebUILoginView;
 class WizardContext;
 class WizardController;
-class OobeMetricsHelper;
 enum class OobeDialogState;
 
 // An interface that defines an out-of-box-experience (OOBE) or login screen
