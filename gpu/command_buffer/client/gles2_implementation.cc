@@ -690,19 +690,21 @@ void GLES2Implementation::SetAggressivelyFreeResources(
 bool GLES2Implementation::IsExtensionAvailable(const char* ext) {
   const char* extensions =
       reinterpret_cast<const char*>(GetStringHelper(GL_EXTENSIONS));
-  if (!extensions)
+  if (!extensions) {
     return false;
+  }
 
-  int length = strlen(ext);
+  const std::string_view requested_extension(ext);
+  std::string_view remaining(extensions);
   while (true) {
-    int n = UNSAFE_TODO(strcspn(extensions, " "));
-    if (n == length && 0 == UNSAFE_TODO(strncmp(ext, extensions, length))) {
+    size_t separator = remaining.find(' ');
+    if (remaining.substr(0, separator) == requested_extension) {
       return true;
     }
-    if ('\0' == UNSAFE_TODO(extensions[n])) {
+    if (separator == std::string_view::npos) {
       return false;
     }
-    UNSAFE_TODO(extensions += n + 1);
+    remaining.remove_prefix(separator + 1);
   }
 }
 

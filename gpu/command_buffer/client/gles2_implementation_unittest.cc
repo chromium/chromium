@@ -2536,6 +2536,47 @@ TEST_F(GLES2ImplementationTest, GetString) {
   EXPECT_STREQ(expected_str, reinterpret_cast<const char*>(result));
 }
 
+TEST_F(GLES2ImplementationTest, GetReadFramebufferBindingWithExtension) {
+  constexpr auto kExtensions = std::to_array(
+      "GL_CHROMIUM_framebuffer_multisample_extra "
+      "GL_CHROMIUM_framebuffer_multisample");
+  ExpectedMemoryInfo transfer = GetExpectedMemory(MaxTransferBufferSize());
+  ExpectedMemoryInfo result =
+      GetExpectedResultMemory(sizeof(cmd::GetBucketStart::Result));
+  EXPECT_CALL(*command_buffer(), OnFlush())
+      .WillOnce(DoAll(SetMemory(result.ptr, uint32_t{sizeof(kExtensions)}),
+                      SetMemory(transfer.ptr, kExtensions)))
+      .RetiresOnSaturation();
+
+  ASSERT_NE(nullptr, gl_->GetString(GL_EXTENSIONS));
+  ClearCommands();
+  GLint framebuffer = -1;
+  gl_->GetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &framebuffer);
+  EXPECT_EQ(0, framebuffer);
+  EXPECT_TRUE(NoCommandsWritten());
+}
+
+TEST_F(GLES2ImplementationTest, GetReadFramebufferBindingWithExtensionPrefix) {
+  constexpr auto kExtensions =
+      std::to_array("GL_CHROMIUM_framebuffer_multisample_extra");
+  constexpr GLint kServiceBinding = 7;
+  constexpr std::array<uint32_t, 2> kServiceResult{sizeof(GLint),
+                                                   kServiceBinding};
+  ExpectedMemoryInfo transfer = GetExpectedMemory(MaxTransferBufferSize());
+  ExpectedMemoryInfo result =
+      GetExpectedResultMemory(sizeof(cmd::GetBucketStart::Result));
+  EXPECT_CALL(*command_buffer(), OnFlush())
+      .WillOnce(DoAll(SetMemory(result.ptr, uint32_t{sizeof(kExtensions)}),
+                      SetMemory(transfer.ptr, kExtensions)))
+      .WillOnce(SetMemory(result.ptr, kServiceResult))
+      .RetiresOnSaturation();
+
+  ASSERT_NE(nullptr, gl_->GetString(GL_EXTENSIONS));
+  GLint framebuffer = -1;
+  gl_->GetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &framebuffer);
+  EXPECT_EQ(kServiceBinding, framebuffer);
+}
+
 TEST_F(GLES2ImplementationTest, CreateProgram) {
   struct Cmds {
     cmds::CreateProgram cmd;
