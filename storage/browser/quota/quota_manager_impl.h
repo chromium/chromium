@@ -104,9 +104,7 @@ struct UsageInfo {
   const std::string host;
   const int64_t usage;
 
-  bool operator==(const UsageInfo& that) const {
-    return std::tie(host, usage) == std::tie(that.host, that.usage);
-  }
+  bool operator==(const UsageInfo& that) const = default;
 
   friend std::ostream& operator<<(std::ostream& os,
                                   const UsageInfo& usage_info) {

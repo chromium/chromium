@@ -139,15 +139,7 @@ DatabaseKey::DatabaseKey(const blink::StorageKey& storage_key,
   type_ = type;
 }
 
-bool DatabaseKey::operator==(const DatabaseKey& other) const {
-  return std::tie(storage_key_, bucket_, type_) ==
-         std::tie(other.storage_key_, other.bucket_, other.type_);
-}
-
-bool DatabaseKey::operator!=(const DatabaseKey& other) const {
-  return std::tie(storage_key_, bucket_, type_) !=
-         std::tie(other.storage_key_, other.bucket_, other.type_);
-}
+bool DatabaseKey::operator==(const DatabaseKey& other) const = default;
 
 bool DatabaseKey::operator<(const DatabaseKey& other) const {
   return std::tie(storage_key_, bucket_, type_) <

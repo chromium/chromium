@@ -74,7 +74,6 @@ class DatabaseKey {
   const std::string& type() const { return type_; }
 
   bool operator==(const DatabaseKey& other) const;
-  bool operator!=(const DatabaseKey& other) const;
   bool operator<(const DatabaseKey& other) const;
 
  private:
