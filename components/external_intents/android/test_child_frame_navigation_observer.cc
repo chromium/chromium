@@ -20,12 +20,11 @@ namespace external_intents {
 
 TestChildFrameNavigationObserver::TestChildFrameNavigationObserver(
     WebContents* web_contents,
-    JNIEnv* env,
-    JavaRef<jobject> java_test_observer)
+    JavaRef<JTestChildFrameNavigationObserver> java_test_observer)
     : WebContentsObserver(web_contents),
       WebContentsUserData<TestChildFrameNavigationObserver>(*web_contents) {
   DCHECK(java_test_observer);
-  java_test_observer_.Reset(env, java_test_observer);
+  java_test_observer_.Reset(java_test_observer);
 }
 
 TestChildFrameNavigationObserver::~TestChildFrameNavigationObserver() = default;
@@ -33,24 +32,22 @@ TestChildFrameNavigationObserver::~TestChildFrameNavigationObserver() = default;
 // static
 void TestChildFrameNavigationObserver::CreateForWebContents(
     WebContents* web_contents,
-    JNIEnv* env,
-    JavaRef<jobject> java_test_observer) {
+    JavaRef<JTestChildFrameNavigationObserver> java_test_observer) {
   WebContentsUserData<TestChildFrameNavigationObserver>::CreateForWebContents(
-      web_contents, env, java_test_observer);
+      web_contents, java_test_observer);
 }
 
 WEB_CONTENTS_USER_DATA_KEY_IMPL(TestChildFrameNavigationObserver);
 
 static void
 JNI_TestChildFrameNavigationObserver_CreateAndAttachToNativeWebContents(
-    JNIEnv* env,
-    JavaRef<jobject> java_test_observer,
+    JavaRef<JTestChildFrameNavigationObserver> java_test_observer,
     JavaRef<JWebContents> java_web_contents) {
   WebContents* web_contents =
       WebContents::FromJavaWebContents(java_web_contents);
   CHECK(web_contents);
 
-  TestChildFrameNavigationObserver::CreateForWebContents(web_contents, env,
+  TestChildFrameNavigationObserver::CreateForWebContents(web_contents,
                                                          java_test_observer);
 }
 
@@ -59,9 +56,8 @@ void TestChildFrameNavigationObserver::DidFinishNavigation(
   if (navigation_handle->IsInPrimaryMainFrame()) {
     return;
   }
-  external_intents::Java_TestChildFrameNavigationObserver_didFinishNavigation(
-      AttachCurrentThread(), java_test_observer_,
-      navigation_handle->GetJavaNavigationHandle());
+  java_test_observer_->didFinishNavigation(
+      AttachCurrentThread(), navigation_handle->GetJavaNavigationHandle());
 }
 
 void TestChildFrameNavigationObserver::DidStartNavigation(
@@ -69,9 +65,8 @@ void TestChildFrameNavigationObserver::DidStartNavigation(
   if (navigation_handle->IsInPrimaryMainFrame()) {
     return;
   }
-  external_intents::Java_TestChildFrameNavigationObserver_didStartNavigation(
-      AttachCurrentThread(), java_test_observer_,
-      navigation_handle->GetJavaNavigationHandle());
+  java_test_observer_->didStartNavigation(
+      AttachCurrentThread(), navigation_handle->GetJavaNavigationHandle());
 }
 
 }  // namespace external_intents

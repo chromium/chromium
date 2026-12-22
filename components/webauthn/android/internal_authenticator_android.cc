@@ -39,81 +39,85 @@ InternalAuthenticatorAndroid::InternalAuthenticatorAndroid(
                                 : content::GlobalRenderFrameHostId()) {
   JNIEnv* env = AttachCurrentThread();
   if (render_frame_host) {
-    java_internal_authenticator_ref_ = Java_InternalAuthenticator_create(
+    java_internal_authenticator_ref_ = InternalAuthenticatorJni::create(
         env, reinterpret_cast<intptr_t>(this),
         render_frame_host->GetJavaRenderFrameHost());
   } else {
-    java_internal_authenticator_ref_ = Java_InternalAuthenticator_create(
-        env, reinterpret_cast<intptr_t>(this));
+    java_internal_authenticator_ref_ =
+        InternalAuthenticatorJni::create(env, reinterpret_cast<intptr_t>(this));
   }
 }
 
 InternalAuthenticatorAndroid::~InternalAuthenticatorAndroid() {
   JNIEnv* env = AttachCurrentThread();
   DCHECK(!java_internal_authenticator_ref_.is_null());
-  Java_InternalAuthenticator_clearNativePtr(env,
-                                            java_internal_authenticator_ref_);
+  java_internal_authenticator_ref_->clearNativePtr(env);
 }
 
 void InternalAuthenticatorAndroid::SetEffectiveOrigin(
     const url::Origin& origin) {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
-  Java_InternalAuthenticator_setEffectiveOrigin(env, obj,
-                                                origin.ToJavaObject(env));
+  obj->setEffectiveOrigin(env, origin.ToJavaObject(env));
 }
 
 void InternalAuthenticatorAndroid::SetPaymentOptions(
     blink::mojom::PaymentOptionsPtr payment) {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   std::vector<uint8_t> byte_vector =
       blink::mojom::PaymentOptions::Serialize(&payment);
-  auto byte_buffer = jni_zero::AdoptRef(
-      env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()));
+  auto byte_buffer =
+      jni_zero::AdoptRef(
+          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
+          .As<JByteBuffer>();
   base::android::CheckException(env);
 
-  Java_InternalAuthenticator_setPaymentOptions(env, obj, byte_buffer);
+  obj->setPaymentOptions(env, byte_buffer);
 }
 
 void InternalAuthenticatorAndroid::MakeCredential(
     blink::mojom::PublicKeyCredentialCreationOptionsPtr options,
     blink::mojom::Authenticator::MakeCredentialCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   make_credential_response_callback_ = std::move(callback);
 
   std::vector<uint8_t> byte_vector =
       blink::mojom::PublicKeyCredentialCreationOptions::Serialize(&options);
-  auto byte_buffer = jni_zero::AdoptRef(
-      env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()));
+  auto byte_buffer =
+      jni_zero::AdoptRef(
+          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
+          .As<JByteBuffer>();
   base::android::CheckException(env);
 
-  Java_InternalAuthenticator_makeCredential(env, obj, byte_buffer);
+  obj->makeCredential(env, byte_buffer);
 }
 
 void InternalAuthenticatorAndroid::GetAssertion(
     blink::mojom::PublicKeyCredentialRequestOptionsPtr options,
     GetAssertionCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   get_assertion_response_callback_ = std::move(callback);
 
   std::vector<uint8_t> byte_vector =
       blink::mojom::PublicKeyCredentialRequestOptions::Serialize(&options);
-  auto byte_buffer = jni_zero::AdoptRef(
-      env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()));
+  auto byte_buffer =
+      jni_zero::AdoptRef(
+          env, env->NewDirectByteBuffer(byte_vector.data(), byte_vector.size()))
+          .As<JByteBuffer>();
   base::android::CheckException(env);
 
-  Java_InternalAuthenticator_getAssertion(env, obj, byte_buffer);
+  obj->getAssertion(env, byte_buffer);
 }
 
 void InternalAuthenticatorAndroid::
@@ -121,21 +125,19 @@ void InternalAuthenticatorAndroid::
         blink::mojom::Authenticator::
             IsUserVerifyingPlatformAuthenticatorAvailableCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   is_uvpaa_callback_ = std::move(callback);
-  Java_InternalAuthenticator_isUserVerifyingPlatformAuthenticatorAvailable(env,
-                                                                           obj);
+  obj->isUserVerifyingPlatformAuthenticatorAvailable(env);
 }
 
 bool InternalAuthenticatorAndroid::IsGetMatchingCredentialIdsSupported() {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
-  return Java_InternalAuthenticator_isGetMatchingCredentialIdsSupported(env,
-                                                                        obj);
+  return obj->isGetMatchingCredentialIdsSupported(env);
 }
 
 void InternalAuthenticatorAndroid::GetMatchingCredentialIds(
@@ -144,21 +146,21 @@ void InternalAuthenticatorAndroid::GetMatchingCredentialIds(
     bool require_third_party_payment_bit,
     webauthn::GetMatchingCredentialIdsCallback callback) {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
   get_matching_credential_ids_callback_ = std::move(callback);
-  Java_InternalAuthenticator_getMatchingCredentialIds(
-      env, obj, ConvertUTF8ToJavaString(env, relying_party_id), credential_ids,
+  obj->getMatchingCredentialIds(
+      env, ConvertUTF8ToJavaString(env, relying_party_id), credential_ids,
       require_third_party_payment_bit);
 }
 
 void InternalAuthenticatorAndroid::Cancel() {
   JNIEnv* env = AttachCurrentThread();
-  JavaRef<jobject> obj = GetJavaObject();
+  JavaRef<JInternalAuthenticator> obj = GetJavaObject();
   DCHECK(!obj.is_null());
 
-  Java_InternalAuthenticator_cancel(env, obj);
+  obj->cancel(env);
 }
 
 content::RenderFrameHost* InternalAuthenticatorAndroid::GetRenderFrameHost() {
@@ -210,19 +212,17 @@ void InternalAuthenticatorAndroid::InvokeGetAssertionResponse(
 }
 
 void InternalAuthenticatorAndroid::
-    InvokeIsUserVerifyingPlatformAuthenticatorAvailableResponse(JNIEnv* env,
-                                                                bool is_uvpaa) {
+    InvokeIsUserVerifyingPlatformAuthenticatorAvailableResponse(bool is_uvpaa) {
   std::move(is_uvpaa_callback_).Run(is_uvpaa);
 }
 
 void InternalAuthenticatorAndroid::InvokeGetMatchingCredentialIdsResponse(
-    JNIEnv* env,
     std::vector<std::vector<uint8_t>>&& credential_ids) {
   std::move(get_matching_credential_ids_callback_)
       .Run(std::move(credential_ids));
 }
 
-const JavaRef<jobject>& InternalAuthenticatorAndroid::GetJavaObject() {
+JavaRef<JInternalAuthenticator> InternalAuthenticatorAndroid::GetJavaObject() {
   CHECK(java_internal_authenticator_ref_);
   return java_internal_authenticator_ref_;
 }

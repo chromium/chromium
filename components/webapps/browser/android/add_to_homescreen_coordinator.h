@@ -15,6 +15,7 @@
 #include "components/webapps/browser/android/add_to_homescreen_installer.h"
 #include "components/webapps/browser/android/add_to_homescreen_mediator.h"
 #include "components/webapps/browser/android/add_to_homescreen_params.h"
+#include "components/webapps/browser/android/webapps_jni_headers/AddToHomescreenCoordinator_shared_jni.h"
 #include "components/webapps/browser/banners/app_banner_settings_helper.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -31,9 +32,10 @@ class AddToHomescreenCoordinator : public AddToHomescreenDataFetcher::Observer {
   // Called from startForAppMenu() (JNI method) to start fetching the
   // information about the given WebContents by creating an
   // AddToHomescreenDataFetcher instance.
-  AddToHomescreenCoordinator(content::WebContents* web_contents,
-                             int app_menu_type,
-                             jni_zero::JavaRef<jobject> java_coordinator);
+  AddToHomescreenCoordinator(
+      content::WebContents* web_contents,
+      int app_menu_type,
+      jni_zero::JavaRef<JAddToHomescreenCoordinator> java_coordinator);
 
   ~AddToHomescreenCoordinator() override;
 
@@ -61,7 +63,7 @@ class AddToHomescreenCoordinator : public AddToHomescreenDataFetcher::Observer {
                                     AddToHomescreenEvent event,
                                     const AddToHomescreenParams& a2hs_params);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_coordinator_;
+  jni_zero::ScopedJavaGlobalRef<JAddToHomescreenCoordinator> java_coordinator_;
 
   // These are used only in the startForAppMenu() flow.
   std::unique_ptr<AddToHomescreenDataFetcher> data_fetcher_;

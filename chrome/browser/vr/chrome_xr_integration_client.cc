@@ -151,25 +151,23 @@ content::XRProviderList ChromeXrIntegrationClient::GetAdditionalProviders() {
 #if BUILDFLAG(ENABLE_CARDBOARD)
   if (!IsOtherRuntimeForced(base::CommandLine::ForCurrentProcess(),
                             switches::kWebXrRuntimeCardboard)) {
-    jni_zero::ScopedJavaLocalRef<jobject> j_vr_compositor_delegate_provider =
-        vr::Java_VrCompositorDelegateProviderImpl_Constructor(
-            jni_zero::AttachCurrentThread());
-
+    // Upcast because generated JNI mirror types have a flat hierarchy.
     providers.emplace_back(std::make_unique<webxr::CardboardDeviceProvider>(
         std::make_unique<webxr::VrCompositorDelegateProvider>(
-            std::move(j_vr_compositor_delegate_provider))));
+            VrCompositorDelegateProviderImplJni::New(
+                jni_zero::AttachCurrentThread())
+                .As<JVrCompositorDelegateProvider>())));
   }
 #endif  // BUILDFLAG(ENABLE_CARDBOARD)
 #if BUILDFLAG(ENABLE_ARCORE)
   if (!IsOtherRuntimeForced(base::CommandLine::ForCurrentProcess(),
                             switches::kWebXrRuntimeArCore)) {
-    jni_zero::ScopedJavaLocalRef<jobject> j_ar_compositor_delegate_provider =
-        vr::Java_ArCompositorDelegateProviderImpl_Constructor(
-            jni_zero::AttachCurrentThread());
-
+    // Upcast because generated JNI mirror types have a flat hierarchy.
     providers.push_back(std::make_unique<webxr::ArCoreDeviceProvider>(
         std::make_unique<webxr::ArCompositorDelegateProvider>(
-            std::move(j_ar_compositor_delegate_provider))));
+            ArCompositorDelegateProviderImplJni::New(
+                jni_zero::AttachCurrentThread())
+                .As<JArCompositorDelegateProvider>())));
   }
 #endif  // BUILDFLAG(ENABLE_ARCORE)
 #endif  // BUILDFLAG(IS_ANDROID)

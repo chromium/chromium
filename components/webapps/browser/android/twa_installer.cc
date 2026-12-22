@@ -27,9 +27,9 @@ bool TwaInstaller::Install(std::unique_ptr<AddToHomescreenParams> params,
   std::string manifest_url = params->shortcut_info->manifest_url.spec();
   auto installer =
       base::WrapUnique(new TwaInstaller(std::move(params), event_callback));
-  JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_TwaInstaller_start(
-      env, jni_zero::MakeUnique(std::move(installer)), title, manifest_url);
+  return TwaInstallerJni::start(jni_zero::AttachCurrentThread(),
+                                jni_zero::MakeUnique(std::move(installer)),
+                                title, manifest_url);
 }
 
 TwaInstaller::TwaInstaller(std::unique_ptr<AddToHomescreenParams> params,
@@ -40,7 +40,7 @@ TwaInstaller::TwaInstaller(std::unique_ptr<AddToHomescreenParams> params,
 
 TwaInstaller::~TwaInstaller() = default;
 
-void TwaInstaller::OnInstallEvent(JNIEnv* env, int event) {
+void TwaInstaller::OnInstallEvent(int event) {
   event_callback_.Run(static_cast<AddToHomescreenEvent>(event), *params_);
 }
 

@@ -83,7 +83,7 @@ void OpenXrPlatformHelperAndroid::PrepareForSessionShutdown(
 
 void OpenXrPlatformHelperAndroid::OnXrActivityReady(
     PlatformCreateInfoReadyCallback callback,
-    jni_zero::JavaRef<jobject> activity) {
+    jni_zero::JavaRef<JActivity> activity) {
   activity_ = activity;
 
   create_info_.next = nullptr;

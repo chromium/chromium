@@ -48,7 +48,7 @@ static jni_zero::ScopedJavaLocalRef<jstring> MojoClassToJSON(
 // that with `parse_func` to produce a Mojo object whose serialisation is
 // returned as a Java byte[].
 template <typename MojoClass, typename ParseFuncType>
-static jni_zero::ScopedJavaLocalRef<jbyteArray> MojoClassFromJSON(
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>> MojoClassFromJSON(
     JNIEnv* env,
     ParseFuncType parse_func,
     jni_zero::JavaRef<jstring> jjson) {
@@ -77,7 +77,7 @@ JNI_Fido2CredentialRequest_CreateOptionsToJson(
       env, byte_buffer);
 }
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
 JNI_Fido2CredentialRequest_MakeCredentialResponseFromJson(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> jjson) {
@@ -93,7 +93,7 @@ JNI_Fido2CredentialRequest_GetOptionsToJson(
       env, byte_buffer);
 }
 
-static jni_zero::ScopedJavaLocalRef<jbyteArray>
+static jni_zero::ScopedJavaLocalRef<JArray<int8_t>>
 JNI_Fido2CredentialRequest_GetCredentialResponseFromJson(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> jjson) {

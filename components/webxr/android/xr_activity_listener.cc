@@ -4,6 +4,8 @@
 
 #include "components/webxr/android/xr_activity_listener.h"
 
+#include <jni.h>
+
 #include <memory>
 
 #include "base/android/jni_string.h"
@@ -37,10 +39,9 @@ XrActivityListener::XrActivityListener(
   if (!env) {
     return;
   }
-  ScopedJavaLocalRef<jobject> j_xr_activity_listener =
-      Java_XrActivityListener_Constructor(
-          env, jni_zero::MakeRaw(this),
-          webxr::GetJavaWebContents(frame_id));
+  ScopedJavaLocalRef<JXrActivityListener> j_xr_activity_listener =
+      XrActivityListenerJni::New(env, jni_zero::MakeRaw(this),
+                                 webxr::GetJavaWebContents(frame_id));
   if (j_xr_activity_listener.is_null()) {
     return;
   }
@@ -51,7 +52,7 @@ XrActivityListener::~XrActivityListener() {
   DVLOG(1) << __func__ << ": java_obj=" << !j_xr_activity_listener_.is_null();
   if (!j_xr_activity_listener_.is_null()) {
     JNIEnv* env = AttachCurrentThread();
-    Java_XrActivityListener_onNativeDestroy(env, j_xr_activity_listener_);
+    j_xr_activity_listener_->onNativeDestroy(env);
   }
 }
 
@@ -60,7 +61,7 @@ void XrActivityListener::SetResumedHandler(
   on_activity_resumed_handler_ = std::move(resumed_handler);
 }
 
-void XrActivityListener::OnActivityResumed(JNIEnv* env) {
+void XrActivityListener::OnActivityResumed() {
   DVLOG(1) << __func__ << ": has handler?=" << !!on_activity_resumed_handler_;
   if (on_activity_resumed_handler_) {
     on_activity_resumed_handler_.Run();

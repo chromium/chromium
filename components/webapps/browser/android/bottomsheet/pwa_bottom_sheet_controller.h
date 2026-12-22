@@ -53,17 +53,16 @@ class PwaBottomSheetController {
   // the bottom sheet is created as an ambient badge, but then the user uses the
   // menu item to expand it, we will need to update the source from
   // AMBIENT_BADGE to MENU).
-  void UpdateInstallSource(JNIEnv* env, int install_source);
+  void UpdateInstallSource(int install_source);
 
   // Called from the Java side when bottom sheet got closed with swipe.
-  void OnSheetClosedWithSwipe(JNIEnv* env);
+  void OnSheetClosedWithSwipe();
 
   // Called from the Java side when bottom sheet got expanded.
-  void OnSheetExpanded(JNIEnv* env);
+  void OnSheetExpanded();
 
   // Called from the Java side when the user opts to install.
-  void OnAddToHomescreen(JNIEnv* env,
-                         jni_zero::JavaRef<JWebContents> jweb_contents);
+  void OnAddToHomescreen(jni_zero::JavaRef<JWebContents> jweb_contents);
 
  private:
   // Shows the Bottom Sheet installer UI for a given |web_contents|.

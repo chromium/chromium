@@ -203,19 +203,18 @@ void InterceptNavigationDelegate::MaybeCreateAndAdd(
 
 InterceptNavigationDelegate::InterceptNavigationDelegate(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> jdelegate,
+    jni_zero::JavaRef<JInterceptNavigationDelegate> jdelegate,
     bool escape_external_handler_value)
     : escape_external_handler_value_(escape_external_handler_value) {
   CHECK(!jdelegate.is_null());
-  Java_InterceptNavigationDelegate_associateNative(
-      env, jdelegate, reinterpret_cast<intptr_t>(this));
+  jdelegate->associateNative(env, reinterpret_cast<intptr_t>(this));
 }
 
 InterceptNavigationDelegate::InterceptNavigationDelegate() = default;
 
 InterceptNavigationDelegate::~InterceptNavigationDelegate() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_InterceptNavigationDelegate_destroyFromNative(
+  InterceptNavigationDelegateJni::destroyFromNative(
       env, reinterpret_cast<intptr_t>(this));
 }
 
@@ -240,7 +239,8 @@ void InterceptNavigationDelegate::ShouldIgnoreNavigation(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JInterceptNavigationDelegate> jdelegate =
+      GetJavaDelegate(env);
 
   if (jdelegate.is_null()) {
     std::move(result_callback).Run(false);
@@ -279,8 +279,8 @@ void InterceptNavigationDelegate::ShouldIgnoreNavigation(
                           network::mojom::WebSandboxFlags::kNone;
 
   should_ignore_result_callback_ = std::move(result_callback);
-  Java_InterceptNavigationDelegate_callShouldIgnoreNavigation(
-      env, jdelegate, navigation_handle->GetJavaNavigationHandle(),
+  jdelegate->callShouldIgnoreNavigation(
+      env, navigation_handle->GetJavaNavigationHandle(),
       url::GURLAndroid::FromNativeGURL(env, escaped_url), hidden_cross_frame,
       is_sandboxed, should_run_async);
 }
@@ -292,14 +292,14 @@ void InterceptNavigationDelegate::OnShouldIgnoreNavigationResult(
 
 void InterceptNavigationDelegate::RequestFinishPendingShouldIgnoreCheck() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JInterceptNavigationDelegate> jdelegate =
+      GetJavaDelegate(env);
 
   if (jdelegate.is_null()) {
     OnShouldIgnoreNavigationResult(false);
     return;
   }
-  Java_InterceptNavigationDelegate_requestFinishPendingShouldIgnoreCheck(
-      env, jdelegate);
+  jdelegate->requestFinishPendingShouldIgnoreCheck(env);
 }
 
 void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
@@ -309,7 +309,8 @@ void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
     const std::optional<url::Origin>& initiating_origin,
     mojo::PendingRemote<network::mojom::URLLoaderFactory>* out_factory) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JInterceptNavigationDelegate> jdelegate =
+      GetJavaDelegate(env);
 
   if (jdelegate.is_null()) {
     return;
@@ -320,8 +321,7 @@ void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
   // We don't support checking for subframes and main frames in parallel. Try to
   // finish the main frame check.
   if (should_ignore_result_callback_) {
-    Java_InterceptNavigationDelegate_requestFinishPendingShouldIgnoreCheck(
-        env, jdelegate);
+    jdelegate->requestFinishPendingShouldIgnoreCheck(env);
     // If we are still doing a main frame check, block the subframe check.
     if (should_ignore_result_callback_) {
       return;
@@ -345,12 +345,11 @@ void InterceptNavigationDelegate::HandleSubframeExternalProtocol(
       (base::TimeTicks::Now() - web_contents_->GetLastInteractionTimeTicks())
           .InMilliseconds();
 
-  ScopedJavaLocalRef<JGURL> j_gurl =
-      Java_InterceptNavigationDelegate_handleSubframeExternalProtocol(
-          env, jdelegate, url::GURLAndroid::FromNativeGURL(env, escaped_url),
-          page_transition, has_user_gesture,
-          initiating_origin ? initiating_origin->ToJavaObject(env) : nullptr,
-          last_interaction_millis);
+  ScopedJavaLocalRef<JGURL> j_gurl = jdelegate->handleSubframeExternalProtocol(
+      env, url::GURLAndroid::FromNativeGURL(env, escaped_url), page_transition,
+      has_user_gesture,
+      initiating_origin ? initiating_origin->ToJavaObject(env) : nullptr,
+      last_interaction_millis);
   if (j_gurl.is_null()) {
     return;
   }
@@ -395,11 +394,12 @@ void InterceptNavigationDelegate::MaybeHandleSubframeAction() {
 
 void InterceptNavigationDelegate::OnResourceRequestWithGesture() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> jdelegate = GetJavaDelegate(env);
+  ScopedJavaLocalRef<JInterceptNavigationDelegate> jdelegate =
+      GetJavaDelegate(env);
   if (jdelegate.is_null()) {
     return;
   }
-  Java_InterceptNavigationDelegate_onResourceRequestWithGesture(env, jdelegate);
+  jdelegate->onResourceRequestWithGesture(env);
 }
 
 void InterceptNavigationDelegate::OnSubframeAsyncActionTaken(
@@ -414,14 +414,13 @@ void InterceptNavigationDelegate::OnSubframeAsyncActionTaken(
   MaybeHandleSubframeAction();
 }
 
-ScopedJavaLocalRef<jobject> InterceptNavigationDelegate::GetJavaDelegate(
-    JNIEnv* env) {
-  return Java_InterceptNavigationDelegate_get(env,
-                                              reinterpret_cast<intptr_t>(this));
+ScopedJavaLocalRef<JInterceptNavigationDelegate>
+InterceptNavigationDelegate::GetJavaDelegate(JNIEnv* env) {
+  return InterceptNavigationDelegateJni::get(env,
+                                             reinterpret_cast<intptr_t>(this));
 }
 
 static void JNI_InterceptNavigationDelegate_OnShouldIgnoreNavigationResult(
-    JNIEnv* env,
     jni_zero::JavaRef<JWebContents> jweb_contents,
     bool should_ignore) {
   content::WebContents* web_contents =

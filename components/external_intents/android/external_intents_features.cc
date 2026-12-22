@@ -4,8 +4,8 @@
 
 #include "components/external_intents/android/external_intents_features.h"
 
-#include <jni.h>
 #include <stddef.h>
+#include <stdint.h>
 
 #include <array>
 #include <string>
@@ -37,8 +37,7 @@ BASE_FEATURE(kMakeRedirectsRendererInitiated, base::FEATURE_ENABLED_BY_DEFAULT);
 BASE_FEATURE(kWebApkSelfOwnedRendererNavLaunch,
              base::FEATURE_ENABLED_BY_DEFAULT);
 
-static int64_t JNI_ExternalIntentsFeatures_GetFeature(JNIEnv* env,
-                                                      int32_t ordinal) {
+static int64_t JNI_ExternalIntentsFeatures_GetFeature(int32_t ordinal) {
   return reinterpret_cast<int64_t>(kFeaturesExposedToJava[ordinal]);
 }
 

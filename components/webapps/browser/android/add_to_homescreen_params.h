@@ -8,6 +8,7 @@
 #include <memory>
 #include <string>
 
+#include "components/webapps/browser/android/webapps_jni_headers/AddToHomescreenInstaller_shared_jni.h"
 #include "components/webapps/browser/installable/installable_logging.h"
 #include "components/webapps/browser/installable/installable_metrics.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -43,7 +44,7 @@ struct AddToHomescreenParams {
                         const WebappInstallSource source);
   AddToHomescreenParams(
       const std::string& package_name,
-      const jni_zero::ScopedJavaGlobalRef<jobject> native_java_app_data,
+      const jni_zero::ScopedJavaGlobalRef<JAppData> native_java_app_data,
       const SkBitmap& primary_icon,
       const WebappInstallSource source);
   ~AddToHomescreenParams();
@@ -69,7 +70,7 @@ struct AddToHomescreenParams {
   // the Webapp.AddToHomeScreen UKM ShortcutReason on the SHORTCUT install path.
   InstallableStatusCode installable_status;
   std::string native_app_package_name;
-  jni_zero::ScopedJavaGlobalRef<jobject> native_app_data;
+  jni_zero::ScopedJavaGlobalRef<JAppData> native_app_data;
 };
 
 }  // namespace webapps

@@ -4,6 +4,8 @@
 
 #include "components/webxr/android/xr_session_coordinator.h"
 
+#include <jni.h>
+
 #include <memory>
 #include <utility>
 
@@ -39,9 +41,8 @@ XrSessionCoordinator::XrSessionCoordinator() {
   if (!env) {
     return;
   }
-  ScopedJavaLocalRef<jobject> j_xr_session_coordinator =
-      Java_XrSessionCoordinator_create(
-          env, jni_zero::MakeRaw(this));
+  ScopedJavaLocalRef<JXrSessionCoordinator> j_xr_session_coordinator =
+      XrSessionCoordinatorJni::create(env, jni_zero::MakeRaw(this));
   if (j_xr_session_coordinator.is_null()) {
     return;
   }
@@ -50,7 +51,7 @@ XrSessionCoordinator::XrSessionCoordinator() {
 
 XrSessionCoordinator::~XrSessionCoordinator() {
   JNIEnv* env = AttachCurrentThread();
-  Java_XrSessionCoordinator_onNativeDestroy(env, j_xr_session_coordinator_);
+  j_xr_session_coordinator_->onNativeDestroy(env);
 }
 
 void XrSessionCoordinator::RequestArSession(
@@ -69,9 +70,12 @@ void XrSessionCoordinator::RequestArSession(
   surface_touch_callback_ = std::move(touch_callback);
   java_shutdown_callback_ = std::move(destroyed_callback);
 
-  Java_XrSessionCoordinator_startArSession(
-      env, j_xr_session_coordinator_,
-      compositor_delegate_provider.GetJavaObject(),
+  // `device::CompositorDelegateProvider` is type-erased because //device cannot
+  // depend on //components.
+  j_xr_session_coordinator_->startArSession(
+      env,
+      compositor_delegate_provider.GetJavaObject()
+          .As<JArCompositorDelegateProvider>(),
       webxr::GetJavaWebContents(content::GlobalRenderFrameHostId(
           content::ToChildProcessId(render_process_id), render_frame_id)),
       use_overlay, can_render_dom_content);
@@ -93,9 +97,12 @@ void XrSessionCoordinator::RequestVrSession(
   java_shutdown_callback_ = std::move(destroyed_callback);
   xr_button_touched_callback_ = std::move(button_touched_callback);
 
-  Java_XrSessionCoordinator_startVrSession(
-      env, j_xr_session_coordinator_,
-      compositor_delegate_provider.GetJavaObject(),
+  // `device::CompositorDelegateProvider` is type-erased because //device cannot
+  // depend on //components.
+  j_xr_session_coordinator_->startVrSession(
+      env,
+      compositor_delegate_provider.GetJavaObject()
+          .As<JVrCompositorDelegateProvider>(),
       webxr::GetJavaWebContents(content::GlobalRenderFrameHostId(
           content::ToChildProcessId(render_process_id), render_frame_id)));
 }
@@ -113,8 +120,8 @@ void XrSessionCoordinator::RequestXrSession(
   activity_ready_callback_ = std::move(ready_callback);
   java_shutdown_callback_ = std::move(shutdown_callback);
 
-  Java_XrSessionCoordinator_startXrSession(
-      env, j_xr_session_coordinator_,
+  j_xr_session_coordinator_->startXrSession(
+      env,
       webxr::GetJavaWebContents(content::GlobalRenderFrameHostId(
           content::ToChildProcessId(render_process_id), render_frame_id)),
       needs_separate_activity);
@@ -134,11 +141,10 @@ void XrSessionCoordinator::EndSession(
     java_shutdown_callback_ = std::move(shutdown_callback);
   }
 
-  Java_XrSessionCoordinator_endSession(env, j_xr_session_coordinator_);
+  j_xr_session_coordinator_->endSession(env);
 }
 
 void XrSessionCoordinator::OnDrawingSurfaceReady(
-    JNIEnv* env,
     jni_zero::JavaRef<JSurface> surface,
     jni_zero::JavaRef<JWindowAndroid> java_root_window,
     int rotation,
@@ -160,8 +166,7 @@ void XrSessionCoordinator::OnDrawingSurfaceReady(
                               root_window, display_rotation, {width, height});
 }
 
-void XrSessionCoordinator::OnDrawingSurfaceTouch(JNIEnv* env,
-                                                 bool primary,
+void XrSessionCoordinator::OnDrawingSurfaceTouch(bool primary,
                                                  bool touching,
                                                  int32_t pointer_id,
                                                  float x,
@@ -171,14 +176,14 @@ void XrSessionCoordinator::OnDrawingSurfaceTouch(JNIEnv* env,
   surface_touch_callback_.Run(primary, touching, pointer_id, {x, y});
 }
 
-void XrSessionCoordinator::OnJavaShutdown(JNIEnv* env) {
+void XrSessionCoordinator::OnJavaShutdown() {
   DVLOG(1) << __func__ << ":::";
   if (java_shutdown_callback_) {
     std::move(java_shutdown_callback_).Run();
   }
 }
 
-void XrSessionCoordinator::OnXrSessionButtonTouched(JNIEnv* env) {
+void XrSessionCoordinator::OnXrSessionButtonTouched() {
   DVLOG(1) << __func__ << ":::";
   if (xr_button_touched_callback_) {
     std::move(xr_button_touched_callback_).Run();
@@ -186,8 +191,7 @@ void XrSessionCoordinator::OnXrSessionButtonTouched(JNIEnv* env) {
 }
 
 void XrSessionCoordinator::OnXrHostActivityReady(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> activity) {
+    jni_zero::JavaRef<JActivity> activity) {
   DVLOG(1) << __func__;
   if (activity_ready_callback_) {
     std::move(activity_ready_callback_).Run(activity);
@@ -224,7 +228,7 @@ bool XrSessionCoordinator::EnsureARCoreLoaded() {
 
 ScopedJavaLocalRef<JContext> XrSessionCoordinator::GetCurrentActivityContext() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_XrSessionCoordinator_getCurrentActivityContext(env);
+  return XrSessionCoordinatorJni::getCurrentActivityContext(env);
 }
 
 ScopedJavaLocalRef<jobject> XrSessionCoordinator::GetActivityFrom(
@@ -235,16 +239,16 @@ ScopedJavaLocalRef<jobject> XrSessionCoordinator::GetActivityFrom(
 }
 
 // static
-ScopedJavaLocalRef<jobject> XrSessionCoordinator::GetApplicationContext() {
+ScopedJavaLocalRef<JContext> XrSessionCoordinator::GetApplicationContext() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_XrSessionCoordinator_getApplicationContext(env);
+  return XrSessionCoordinatorJni::getApplicationContext(env);
 }
 
 // static
-ScopedJavaLocalRef<jobject> XrSessionCoordinator::GetActivity(
-    ScopedJavaLocalRef<jobject> web_contents) {
+ScopedJavaLocalRef<JActivity> XrSessionCoordinator::GetActivity(
+    jni_zero::JavaRef<JWebContents> web_contents) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_XrSessionCoordinator_getActivity(env, web_contents);
+  return XrSessionCoordinatorJni::getActivity(env, web_contents);
 }
 
 }  // namespace webxr

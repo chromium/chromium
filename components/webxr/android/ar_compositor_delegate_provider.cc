@@ -7,7 +7,8 @@
 namespace webxr {
 
 ArCompositorDelegateProvider::ArCompositorDelegateProvider(
-    jni_zero::JavaRef<jobject> j_compositor_delegate_provider)
+    jni_zero::JavaRef<JArCompositorDelegateProvider>
+        j_compositor_delegate_provider)
     : j_compositor_delegate_provider_(j_compositor_delegate_provider) {}
 
 ArCompositorDelegateProvider::~ArCompositorDelegateProvider() = default;

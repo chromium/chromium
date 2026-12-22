@@ -49,7 +49,7 @@ bool CanShowBottomSheet(content::WebContents* web_contents,
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PwaBottomSheetControllerProvider_canShowPwaBottomSheetInstaller(
+  return PwaBottomSheetControllerProviderJni::canShowPwaBottomSheetInstaller(
       env, web_contents->GetJavaWebContents());
 }
 
@@ -64,7 +64,6 @@ PwaBottomSheetController::~PwaBottomSheetController() {
 
 // static
 static bool JNI_PwaBottomSheetController_RequestOrExpandBottomSheetInstaller(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents,
     int install_trigger) {
   content::WebContents* web_contents =
@@ -96,9 +95,9 @@ bool PwaBottomSheetController::MaybeShow(
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_PwaBottomSheetControllerProvider_doesBottomSheetExist(
+  if (PwaBottomSheetControllerProviderJni::doesBottomSheetExist(
           env, web_contents->GetJavaWebContents())) {
-    Java_PwaBottomSheetControllerProvider_updateState(
+    PwaBottomSheetControllerProviderJni::updateState(
         env, web_contents->GetJavaWebContents(),
         int32_t(a2hs_params->install_source), expand_sheet);
   } else {
@@ -121,24 +120,22 @@ PwaBottomSheetController::PwaBottomSheetController(
       a2hs_params_(std::move(a2hs_params)),
       a2hs_event_callback_(a2hs_event_callback) {}
 
-void PwaBottomSheetController::UpdateInstallSource(JNIEnv* env,
-                                                   int install_source) {
+void PwaBottomSheetController::UpdateInstallSource(int install_source) {
   a2hs_params_->install_source =
       static_cast<WebappInstallSource>(install_source);
 }
 
-void PwaBottomSheetController::OnSheetClosedWithSwipe(JNIEnv* env) {
+void PwaBottomSheetController::OnSheetClosedWithSwipe() {
   a2hs_event_callback_.Run(AddToHomescreenEvent::UI_CANCELLED, *a2hs_params_);
   sheet_closed_ = true;
 }
 
-void PwaBottomSheetController::OnSheetExpanded(JNIEnv* env) {
+void PwaBottomSheetController::OnSheetExpanded() {
   a2hs_event_callback_.Run(AddToHomescreenEvent::UI_SHOWN, *a2hs_params_);
   sheet_expanded_ = true;
 }
 
 void PwaBottomSheetController::OnAddToHomescreen(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(jweb_contents);
@@ -173,7 +170,7 @@ void PwaBottomSheetController::ShowBottomSheetInstaller(
   ScopedJavaLocalRef<jstring> j_description =
       ConvertUTF16ToJavaString(env, elided_description);
 
-  ScopedJavaLocalRef<jobject> j_bitmap =
+  ScopedJavaLocalRef<JBitmap> j_bitmap =
       gfx::ConvertToJavaBitmap(controller->web_app_banner_data_.primary_icon);
 
   std::vector<Screenshot> screenshots =
@@ -181,7 +178,7 @@ void PwaBottomSheetController::ShowBottomSheetInstaller(
   bool has_maskable_primary_icon =
       controller->web_app_banner_data_.has_maskable_primary_icon;
 
-  Java_PwaBottomSheetControllerProvider_showPwaBottomSheetInstaller(
+  PwaBottomSheetControllerProviderJni::showPwaBottomSheetInstaller(
       env, jni_zero::MakeUnique(std::move(controller)),
       web_contents->GetJavaWebContents(), j_bitmap, has_maskable_primary_icon,
       j_user_title, j_url, j_description);
@@ -193,7 +190,7 @@ void PwaBottomSheetController::ShowBottomSheetInstaller(
   }
 
   if (expand_sheet) {
-    Java_PwaBottomSheetControllerProvider_expandPwaBottomSheetInstaller(
+    PwaBottomSheetControllerProviderJni::expandPwaBottomSheetInstaller(
         env, web_contents->GetJavaWebContents());
   }
 }
@@ -203,11 +200,11 @@ void PwaBottomSheetController::UpdateScreenshot(
     const SkBitmap& screenshot,
     content::WebContents* web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> java_screenshot =
+  ScopedJavaLocalRef<JBitmap> java_screenshot =
       gfx::ConvertToJavaBitmap(screenshot);
   // TODO(crbug.com/40870351): support passing label to use as
   // the accessibility string.
-  Java_PwaBottomSheetController_addWebAppScreenshot(
+  PwaBottomSheetControllerJni::addWebAppScreenshot(
       env, java_screenshot, web_contents->GetJavaWebContents());
 }
 

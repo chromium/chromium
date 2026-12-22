@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_WEBXR_ANDROID_WEBXR_UTILS_H_
 #define COMPONENTS_WEBXR_ANDROID_WEBXR_UTILS_H_
 
+#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -20,7 +21,7 @@ namespace webxr {
 content::WebContents* GetWebContents(
     const content::GlobalRenderFrameHostId& frame_id);
 
-jni_zero::ScopedJavaLocalRef<jobject> GetJavaWebContents(
+jni_zero::ScopedJavaLocalRef<JWebContents> GetJavaWebContents(
     const content::GlobalRenderFrameHostId& frame_id);
 
 }  // namespace webxr

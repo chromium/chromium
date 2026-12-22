@@ -28,7 +28,7 @@ base::android::FeatureMap* GetFeatureMap() {
 
 }  // namespace
 
-static int64_t JNI_WebappsFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_WebappsFeatureMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

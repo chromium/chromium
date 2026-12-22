@@ -167,8 +167,8 @@ source_set("android") {
     "webauthn_mode.h",
     "webauthn_mode_provider.cc",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//components/cbor",
     "//components/ukm/android:ukm_recorder",

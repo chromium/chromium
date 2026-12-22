@@ -80,7 +80,7 @@ static int32_t JNI_ReaderModeTabUtils_GetDistillerHeuristics(JNIEnv* env) {
 
 static void JNI_ReaderModeTabUtils_SetInterceptNavigationDelegate(
     JNIEnv* env,
-    JavaRef<jobject> delegate,
+    JavaRef<JInterceptNavigationDelegate> delegate,
     JavaRef<JWebContents> j_web_contents) {
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(j_web_contents);

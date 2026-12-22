@@ -8,6 +8,7 @@
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "components/webxr/android/xr_jni_headers/XrSessionCoordinator_shared_jni.h"
 #include "components/webxr/android/xr_session_coordinator.h"
 #include "device/vr/openxr/openxr_platform.h"
 #include "device/vr/openxr/openxr_platform_helper.h"
@@ -59,14 +60,14 @@ class OpenXrPlatformHelperAndroid : public device::OpenXrPlatformHelper {
   void OnInstanceCreateFailure() override;
 
   void OnXrActivityReady(PlatformCreateInfoReadyCallback callback,
-                         jni_zero::JavaRef<jobject> activity);
+                         jni_zero::JavaRef<JActivity> activity);
 
   std::unique_ptr<XrSessionCoordinator> session_coordinator_;
 
   XrInstanceCreateInfoAndroidKHR create_info_{
       XR_TYPE_INSTANCE_CREATE_INFO_ANDROID_KHR};
-  jni_zero::ScopedJavaGlobalRef<jobject> activity_;
-  jni_zero::ScopedJavaGlobalRef<jobject> app_context_;
+  jni_zero::ScopedJavaGlobalRef<JActivity> activity_;
+  jni_zero::ScopedJavaGlobalRef<JContext> app_context_;
 
   bool is_ar_blend_mode_supported_ = false;
 };

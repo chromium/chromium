@@ -109,7 +109,7 @@ base::WeakPtr<WebAuthnCredManDelegate> WebAuthnCredManDelegate::AsWeakPtr() {
 WebAuthnCredManDelegate::CredManEnabledMode
 WebAuthnCredManDelegate::CredManMode() {
   if (!cred_man_support_.has_value()) {
-    cred_man_support_ = Java_CredManSupportProvider_getCredManSupport(
+    cred_man_support_ = CredManSupportProviderJni::getCredManSupport(
         jni_zero::AttachCurrentThread());
   }
   switch (cred_man_support_.value()) {

@@ -5,8 +5,7 @@
 #ifndef COMPONENTS_EXTERNAL_INTENTS_ANDROID_TEST_CHILD_FRAME_NAVIGATION_OBSERVER_H_
 #define COMPONENTS_EXTERNAL_INTENTS_ANDROID_TEST_CHILD_FRAME_NAVIGATION_OBSERVER_H_
 
-#include <jni.h>
-
+#include "components/external_intents/android/test_support_java_jni_headers/TestChildFrameNavigationObserver_shared_jni.h"
 #include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents_observer.h"
 #include "content/public/browser/web_contents_user_data.h"
@@ -27,8 +26,7 @@ class TestChildFrameNavigationObserver
 
   static void CreateForWebContents(
       WebContents* web_contents,
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> java_test_observer);
+      jni_zero::JavaRef<JTestChildFrameNavigationObserver> java_test_observer);
 
  private:
   friend WebContentsUserData<TestChildFrameNavigationObserver>;
@@ -37,12 +35,12 @@ class TestChildFrameNavigationObserver
 
   explicit TestChildFrameNavigationObserver(
       WebContents* web_contents,
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> java_test_observer);
+      jni_zero::JavaRef<JTestChildFrameNavigationObserver> java_test_observer);
   void DidFinishNavigation(NavigationHandle* navigation_handle) override;
   void DidStartNavigation(NavigationHandle* navigation_handle) override;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_test_observer_;
+  jni_zero::ScopedJavaGlobalRef<JTestChildFrameNavigationObserver>
+      java_test_observer_;
 };
 
 }  // namespace external_intents

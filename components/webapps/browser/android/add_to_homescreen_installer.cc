@@ -58,7 +58,7 @@ void AddToHomescreenInstaller::InstallOrOpenNativeApp(
     const AddToHomescreenEventCallback& event_callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  bool was_successful = Java_AddToHomescreenInstaller_installOrOpenNativeApp(
+  bool was_successful = AddToHomescreenInstallerJni::installOrOpenNativeApp(
       env, web_contents->GetJavaWebContents(), params.native_app_data);
   event_callback.Run(
       was_successful ? AddToHomescreenEvent::NATIVE_INSTALL_OR_OPEN_SUCCEEDED

@@ -11,6 +11,7 @@
 #include <string>
 #include <vector>
 
+#include "components/webauthn/android/jni_headers/InternalAuthenticator_shared_jni.h"
 #include "components/webauthn/core/browser/internal_authenticator.h"
 #include "content/public/browser/global_routing_id.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
@@ -69,20 +70,19 @@ class InternalAuthenticatorAndroid : public webauthn::InternalAuthenticator {
                                   int32_t status,
                                   jni_zero::JavaRef<JByteBuffer> byte_buffer);
   void InvokeIsUserVerifyingPlatformAuthenticatorAvailableResponse(
-      JNIEnv* env,
       bool is_uvpaa);
   void InvokeGetMatchingCredentialIdsResponse(
-      JNIEnv* env,
       std::vector<std::vector<uint8_t>>&& credential_ids);
 
  private:
   // Returns the associated AuthenticatorImpl Java object. Initializes new
   // instance if not done so already in order to avoid possibility of any null
   // pointer issues.
-  const jni_zero::JavaRef<jobject>& GetJavaObject();
+  jni_zero::JavaRef<JInternalAuthenticator> GetJavaObject();
 
   const content::GlobalRenderFrameHostId render_frame_host_id_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_internal_authenticator_ref_;
+  jni_zero::ScopedJavaGlobalRef<JInternalAuthenticator>
+      java_internal_authenticator_ref_;
   blink::mojom::Authenticator::MakeCredentialCallback
       make_credential_response_callback_;
   GetAssertionCallback get_assertion_response_callback_;

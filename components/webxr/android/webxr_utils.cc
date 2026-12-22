@@ -22,7 +22,7 @@ content::WebContents* GetWebContents(
   return web_contents;
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> GetJavaWebContents(
+jni_zero::ScopedJavaLocalRef<JWebContents> GetJavaWebContents(
     const content::GlobalRenderFrameHostId& frame_id) {
   return GetWebContents(frame_id)->GetJavaWebContents();
 }

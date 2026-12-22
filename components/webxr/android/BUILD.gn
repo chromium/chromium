@@ -12,6 +12,8 @@ source_set("android_utils") {
     "webxr_utils.h",
   ]
 
+  public_deps = [ "//content/public/android:content_public_browser_jni" ]
+
   deps = [
     "//base",
     "//content/public/browser",

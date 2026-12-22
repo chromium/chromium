@@ -5,8 +5,6 @@
 #ifndef COMPONENTS_WEBAPPS_BROWSER_ANDROID_TWA_INSTALLER_H_
 #define COMPONENTS_WEBAPPS_BROWSER_ANDROID_TWA_INSTALLER_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/functional/callback.h"
@@ -30,7 +28,7 @@ class TwaInstaller {
 
   // Called from the Java side to run `event_callback_`. Must only be called
   // before Java calls `destroy()` on its `JniUniquePtr`.
-  void OnInstallEvent(JNIEnv* env, int event);
+  void OnInstallEvent(int event);
 
   TwaInstaller(const TwaInstaller&) = delete;
   TwaInstaller& operator=(const TwaInstaller&) = delete;

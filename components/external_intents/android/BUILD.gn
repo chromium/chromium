@@ -121,8 +121,9 @@ source_set("test_support") {
     "test_child_frame_navigation_observer.h",
   ]
 
+  public_deps = [ ":test_support_java_jni_headers" ]
+
   deps = [
-    ":test_support_java_jni_headers",
     "//base",
     "//content/public/browser",
   ]

@@ -43,20 +43,20 @@ struct FromJniTrait<device::DiscoverableCredentialMetadata,
       JNIEnv* env,
       JavaRef<JWebauthnCredentialDetails> j_credential) {
     device::DiscoverableCredentialMetadata credential;
-    credential.cred_id = webauthn::
-        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsCredentialId(
+    credential.cred_id =
+        WebauthnBrowserBridgeJni::getWebauthnCredentialDetailsCredentialId(
             env, j_credential);
     credential.user.id =
-        webauthn::Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserId(
+        WebauthnBrowserBridgeJni::getWebauthnCredentialDetailsUserId(
             env, j_credential);
-    credential.user.name = webauthn::
-        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserName(
+    credential.user.name =
+        WebauthnBrowserBridgeJni::getWebauthnCredentialDetailsUserName(
             env, j_credential);
-    credential.user.display_name = webauthn::
-        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsUserDisplayName(
+    credential.user.display_name =
+        WebauthnBrowserBridgeJni::getWebauthnCredentialDetailsUserDisplayName(
             env, j_credential);
-    int64_t last_used_time_ms = webauthn::
-        Java_WebauthnBrowserBridge_getWebauthnCredentialDetailsLastUsedTimeMs(
+    int64_t last_used_time_ms =
+        WebauthnBrowserBridgeJni::getWebauthnCredentialDetailsLastUsedTimeMs(
             env, j_credential);
     if (last_used_time_ms != 0) {
       credential.last_used_time =
@@ -76,10 +76,8 @@ void OnWebauthnCredentialSelected(
     const std::vector<uint8_t>& credential_id) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      jcallback,
-      jni_zero::ScopedJavaLocalRef<JWebauthnBrowserBridge_SelectedCredential>(
-          Java_WebauthnBrowserBridge_createSelectedPasskeyCredential(
-              env, credential_id)));
+      jcallback, WebauthnBrowserBridgeJni::createSelectedPasskeyCredential(
+                     env, credential_id));
 }
 
 void OnPasswordCredentialSelected(
@@ -89,10 +87,8 @@ void OnPasswordCredentialSelected(
     std::u16string_view password) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
-      jcallback,
-      jni_zero::ScopedJavaLocalRef<JWebauthnBrowserBridge_SelectedCredential>(
-          Java_WebauthnBrowserBridge_createSelectedPasswordCredential(
-              env, username, password)));
+      jcallback, WebauthnBrowserBridgeJni::createSelectedPasswordCredential(
+                     env, username, password));
 }
 
 void OnNonCredentialReturn(jni_zero::JavaRef<JCallback<JInteger>> jcallback,
@@ -106,7 +102,7 @@ void OnHybridAssertionInvoked(jni_zero::JavaRef<JRunnable> jcallback) {
 }
 
 static jni_zero::JniUniquePtr<WebauthnBrowserBridge>
-JNI_WebauthnBrowserBridge_CreateNativeWebauthnBrowserBridge(JNIEnv* env) {
+JNI_WebauthnBrowserBridge_CreateNativeWebauthnBrowserBridge() {
   return jni_zero::MakeUnique<WebauthnBrowserBridge>();
 }
 
@@ -115,12 +111,12 @@ WebauthnBrowserBridge::WebauthnBrowserBridge() = default;
 WebauthnBrowserBridge::~WebauthnBrowserBridge() = default;
 
 void WebauthnBrowserBridge::OnCredentialsDetailsListReceived(
-    JNIEnv* env,
     std::vector<device::DiscoverableCredentialMetadata>&& credentials,
     content::RenderFrameHost* render_frame_host,
     int32_t mediation_type,
-    jni_zero::JavaRef<jobject> jcredential_callback,
-    jni_zero::JavaRef<jobject> jhybrid_callback,
+    jni_zero::JavaRef<JCallback<JWebauthnBrowserBridge_SelectedCredential>>
+        jcredential_callback,
+    jni_zero::JavaRef<JRunnable> jhybrid_callback,
     jni_zero::JavaRef<JCallback<JInteger>> jnon_credential_callback) const {
   auto* client = WebAuthnClientAndroid::GetClient();
   // A null client indicates the embedder does not support Conditional UI.
@@ -144,26 +140,26 @@ void WebauthnBrowserBridge::OnCredentialsDetailsListReceived(
           &OnWebauthnCredentialSelected,
           ScopedJavaGlobalRef<
               JCallback<JWebauthnBrowserBridge_SelectedCredential>>(
-              env, jcredential_callback));
+              jcredential_callback));
 
   base::RepeatingCallback<void(std::u16string_view, std::u16string_view)>
       password_callback = base::BindRepeating(
           &OnPasswordCredentialSelected,
           ScopedJavaGlobalRef<
               JCallback<JWebauthnBrowserBridge_SelectedCredential>>(
-              env, jcredential_callback));
+              jcredential_callback));
 
   base::RepeatingClosure hybrid_closure;
   if (!jhybrid_callback.is_null()) {
-    hybrid_closure = base::BindRepeating(
-        &OnHybridAssertionInvoked,
-        ScopedJavaGlobalRef<JRunnable>(env, jhybrid_callback));
+    hybrid_closure =
+        base::BindRepeating(&OnHybridAssertionInvoked,
+                            ScopedJavaGlobalRef<JRunnable>(jhybrid_callback));
   }
 
   base::RepeatingCallback<void(NonCredentialReturnReason)>
       non_credential_callback = base::BindRepeating(
-          &OnNonCredentialReturn, ScopedJavaGlobalRef<JCallback<JInteger>>(
-                                      env, jnon_credential_callback));
+          &OnNonCredentialReturn,
+          ScopedJavaGlobalRef<JCallback<JInteger>>(jnon_credential_callback));
 
   client->OnWebAuthnRequestPending(
       render_frame_host, std::move(credentials),

@@ -30,15 +30,14 @@ namespace webapps {
 // static
 static jni_zero::JniUniquePtr<AddToHomescreenMediator>
 JNI_AddToHomescreenMediator_Initialize(
-    JNIEnv* env,
-    JavaRef<jobject> java_ref,
+    JavaRef<JAddToHomescreenMediator> java_ref,
     JavaRef<JWebContents> java_web_contents) {
   return jni_zero::MakeUnique<AddToHomescreenMediator>(java_ref,
                                                        java_web_contents);
 }
 
 AddToHomescreenMediator::AddToHomescreenMediator(
-    JavaRef<jobject> java_ref,
+    JavaRef<JAddToHomescreenMediator> java_ref,
     JavaRef<JWebContents> java_web_contents) {
   java_ref_.Reset(java_ref);
 
@@ -57,8 +56,7 @@ void AddToHomescreenMediator::StartForAppBanner(
 
   if (params_->app_type == AppType::NATIVE) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AddToHomescreenMediator_setNativeAppInfo(env, java_ref_,
-                                                  params_->native_app_data);
+    java_ref_->setNativeAppInfo(env, params_->native_app_data);
   } else {
     SetWebAppInfo(params_->shortcut_info->name, params_->shortcut_info->url,
                   params_->app_type);
@@ -117,13 +115,13 @@ void AddToHomescreenMediator::AddToHomescreen(JNIEnv* env,
                                     event_callback_);
 }
 
-void AddToHomescreenMediator::OnUiDismissed(JNIEnv* env) {
+void AddToHomescreenMediator::OnUiDismissed() {
   if (params_) {
     event_callback_.Run(AddToHomescreenEvent::UI_CANCELLED, *params_);
   }
 }
 
-void AddToHomescreenMediator::OnNativeDetailsShown(JNIEnv* env) {
+void AddToHomescreenMediator::OnNativeDetailsShown() {
   event_callback_.Run(AddToHomescreenEvent::NATIVE_DETAILS_SHOWN, *params_);
 }
 
@@ -132,10 +130,9 @@ AddToHomescreenMediator::~AddToHomescreenMediator() = default;
 void AddToHomescreenMediator::SetIcon(const SkBitmap& display_icon) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   DCHECK(!display_icon.drawsNothing());
-  ScopedJavaLocalRef<jobject> java_bitmap =
+  ScopedJavaLocalRef<JBitmap> java_bitmap =
       gfx::ConvertToJavaBitmap(display_icon);
-  Java_AddToHomescreenMediator_setIcon(env, java_ref_, java_bitmap,
-                                       params_->HasMaskablePrimaryIcon());
+  java_ref_->setIcon(env, java_bitmap, params_->HasMaskablePrimaryIcon());
 }
 
 void AddToHomescreenMediator::SetWebAppInfo(const std::u16string& user_title,
@@ -150,8 +147,8 @@ void AddToHomescreenMediator::SetWebAppInfo(const std::u16string& user_title,
       env, url_formatter::FormatUrlForSecurityDisplay(
                url, url_formatter::SchemeDisplay::OMIT_CRYPTOGRAPHIC));
 
-  Java_AddToHomescreenMediator_setWebAppInfo(env, java_ref_, j_user_title,
-                                             j_url, static_cast<int>(app_type));
+  java_ref_->setWebAppInfo(env, j_user_title, j_url,
+                           static_cast<int>(app_type));
 }
 
 }  // namespace webapps

@@ -40,7 +40,7 @@ const int kDataTimeoutInMilliseconds = 8000;
 AddToHomescreenCoordinator::AddToHomescreenCoordinator(
     content::WebContents* web_contents,
     int app_menu_type,
-    JavaRef<jobject> java_coordinator) {
+    JavaRef<JAddToHomescreenCoordinator> java_coordinator) {
   app_menu_type_ = app_menu_type;
   java_coordinator_ = java_coordinator;
 
@@ -73,8 +73,7 @@ void AddToHomescreenCoordinator::OnUserTitleAvailable(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   mediator_ = reinterpret_cast<AddToHomescreenMediator*>(
-      Java_AddToHomescreenCoordinator_buildMediatorAndShowDialog(
-          env, java_coordinator_));
+      java_coordinator_->buildMediatorAndShowDialog(env));
   CHECK(mediator_);
 
   mediator_->OnAppMetadataAvailable(
@@ -119,9 +118,10 @@ void AddToHomescreenCoordinator::OnDataAvailable(
 
     // Keep |java_coordinator_| alive across onFlowCompleted(), which
     // synchronously destroys |this|.
-    jni_zero::ScopedJavaLocalRef<jobject> java_coordinator(java_coordinator_);
+    jni_zero::ScopedJavaLocalRef<JAddToHomescreenCoordinator> java_coordinator(
+        java_coordinator_);
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_AddToHomescreenCoordinator_onFlowCompleted(env, java_coordinator);
+    java_coordinator->onFlowCompleted(env);
     return;
   }
 
@@ -154,7 +154,7 @@ bool AddToHomescreenCoordinator::ShowForAppBanner(
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   AddToHomescreenMediator* mediator = (AddToHomescreenMediator*)
-      Java_AddToHomescreenCoordinator_initMvcAndReturnMediator(
+      AddToHomescreenCoordinatorJni::initMvcAndReturnMediator(
           env, weak_manager->web_contents()->GetJavaWebContents());
   if (!mediator) {
     return false;
@@ -196,8 +196,7 @@ void AddToHomescreenCoordinator::RecordEventForAppMenu(
 // static
 jni_zero::JniUniquePtr<AddToHomescreenCoordinator>
 JNI_AddToHomescreenCoordinator_StartForAppMenu(
-    JNIEnv* env,
-    JavaRef<jobject> java_coordinator,
+    JavaRef<JAddToHomescreenCoordinator> java_coordinator,
     JavaRef<JWebContents> java_web_contents,
     int app_menu_type) {
   content::WebContents* web_contents =

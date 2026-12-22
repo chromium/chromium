@@ -12,7 +12,7 @@
 #include "components/webxr/android/features_jni/WebXrAndroidFeatureMap_jni.h"
 
 namespace webxr {
-static bool JNI_WebXrAndroidFeatureMap_IsOpenXrEnabled(JNIEnv* env) {
+static bool JNI_WebXrAndroidFeatureMap_IsOpenXrEnabled() {
 #if BUILDFLAG(ENABLE_OPENXR)
   return device::features::IsOpenXrEnabled();
 #else
@@ -20,7 +20,7 @@ static bool JNI_WebXrAndroidFeatureMap_IsOpenXrEnabled(JNIEnv* env) {
 #endif
 }
 
-static bool JNI_WebXrAndroidFeatureMap_IsHandTrackingEnabled(JNIEnv* env) {
+static bool JNI_WebXrAndroidFeatureMap_IsHandTrackingEnabled() {
 #if BUILDFLAG(ENABLE_OPENXR)
   return device::features::IsHandTrackingEnabled();
 #else
@@ -28,8 +28,7 @@ static bool JNI_WebXrAndroidFeatureMap_IsHandTrackingEnabled(JNIEnv* env) {
 #endif
 }
 
-static bool JNI_WebXrAndroidFeatureMap_IsOpenXrAndroidSystemKeyboardEnabled(
-    JNIEnv* env) {
+static bool JNI_WebXrAndroidFeatureMap_IsOpenXrAndroidSystemKeyboardEnabled() {
 #if BUILDFLAG(ENABLE_OPENXR)
   return base::FeatureList::IsEnabled(
       device::features::kOpenXrAndroidSystemKeyboard);

@@ -5,11 +5,10 @@
 #ifndef COMPONENTS_WEBXR_ANDROID_XR_ACTIVITY_LISTENER_H_
 #define COMPONENTS_WEBXR_ANDROID_XR_ACTIVITY_LISTENER_H_
 
-#include <jni.h>
-
 #include <memory>
 
 #include "base/functional/callback.h"
+#include "components/webxr/android/xr_jni_headers/XrActivityListener_shared_jni.h"
 #include "device/vr/android/xr_activity_state_handler.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -34,10 +33,10 @@ class XrActivityListener : public device::XrActivityStateHandler {
   void SetResumedHandler(base::RepeatingClosure resumed_handler) override;
 
   // XrActivityListener JNI interface.
-  void OnActivityResumed(JNIEnv* env);
+  void OnActivityResumed();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_xr_activity_listener_;
+  jni_zero::ScopedJavaGlobalRef<JXrActivityListener> j_xr_activity_listener_;
 
   base::RepeatingClosure on_activity_resumed_handler_;
 };

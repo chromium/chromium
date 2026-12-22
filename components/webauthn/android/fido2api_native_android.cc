@@ -31,8 +31,8 @@ namespace webauthn {
 // [2] https://w3c.github.io/webauthn/#sctn-public-key-easy
 static bool JNI_Fido2Api_ParseAttestationObject(
     JNIEnv* env,
-    JavaRef<jbyteArray> jattestation_object_bytes,
-    JavaRef<jobject> out_result) {
+    JavaRef<JArray<int8_t>> jattestation_object_bytes,
+    JavaRef<JFido2Api_AttestationObjectParts> out_result) {
   std::vector<uint8_t> attestation_object_bytes;
   JavaByteArrayToByteVector(env, jattestation_object_bytes,
                             &attestation_object_bytes);
@@ -43,15 +43,14 @@ static bool JNI_Fido2Api_ParseAttestationObject(
     return false;
   }
 
-  ScopedJavaLocalRef<jbyteArray> spki_java;
+  ScopedJavaLocalRef<JArray<int8_t>> spki_java;
   if (fields->public_key_der) {
     spki_java.Reset(ToJavaByteArray(env, *fields->public_key_der));
   }
 
-  Java_AttestationObjectParts_setAll(
-      env, out_result, ToJavaByteArray(env, fields->authenticator_data),
-      spki_java, fields->public_key_algo,
-      ToJavaByteArray(env, fields->attestation_object_bytes));
+  out_result->setAll(env, ToJavaByteArray(env, fields->authenticator_data),
+                     spki_java, fields->public_key_algo,
+                     ToJavaByteArray(env, fields->attestation_object_bytes));
 
   return true;
 }

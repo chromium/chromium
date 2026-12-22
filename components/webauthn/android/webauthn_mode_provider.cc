@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include <jni.h>
+#include <stdint.h>
 
 #include "base/memory/ptr_util.h"
 #include "base/supports_user_data.h"
@@ -41,7 +41,6 @@ class WebauthnModeWrapper : public base::SupportsUserData::Data {
 
 // static
 static void JNI_WebauthnModeProvider_SetWebauthnModeForWebContents(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents,
     int32_t mode) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
@@ -54,7 +53,6 @@ static void JNI_WebauthnModeProvider_SetWebauthnModeForWebContents(
 
 // static
 static int32_t JNI_WebauthnModeProvider_GetWebauthnModeForWebContents(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   if (!web_contents) {

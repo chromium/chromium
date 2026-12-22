@@ -5,14 +5,12 @@
 #ifndef COMPONENTS_WEBAUTHN_ANDROID_WEBAUTHN_BROWSER_BRIDGE_H_
 #define COMPONENTS_WEBAUTHN_ANDROID_WEBAUTHN_BROWSER_BRIDGE_H_
 
-#include <jni.h>
-
 #include <cstdint>
 #include <string>
 #include <vector>
 
-#include "base/callback_jni/Callback_shared_jni.h"
 #include "base/functional/callback_forward.h"
+#include "components/webauthn/android/jni_headers/WebauthnBrowserBridge_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -35,12 +33,12 @@ class WebauthnBrowserBridge {
   ~WebauthnBrowserBridge();
 
   void OnCredentialsDetailsListReceived(
-      JNIEnv* env,
       std::vector<device::DiscoverableCredentialMetadata>&& credentials,
       content::RenderFrameHost* render_frame_host,
       int32_t mediation_type,
-      jni_zero::JavaRef<jobject> jcredential_callback,
-      jni_zero::JavaRef<jobject> jhybrid_callback,
+      jni_zero::JavaRef<JCallback<JWebauthnBrowserBridge_SelectedCredential>>
+          jcredential_callback,
+      jni_zero::JavaRef<JRunnable> jhybrid_callback,
       jni_zero::JavaRef<JCallback<JInteger>> jnon_credential_callback) const;
 
   void CleanupRequest(content::RenderFrameHost* render_frame_host) const;

@@ -20,7 +20,7 @@ int ChromeOriginVerifier::clear_browsing_data_call_count_for_tests_;
 void ChromeOriginVerifier::ClearBrowsingData() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  Java_ChromeOriginVerifier_clearBrowsingData(env);
+  ChromeOriginVerifierJni::clearBrowsingData(env);
   clear_browsing_data_call_count_for_tests_++;
 }
 
@@ -30,14 +30,15 @@ int ChromeOriginVerifier::GetClearBrowsingDataCallCountForTesting() {
 }
 
 static jni_zero::JniUniquePtr<OriginVerifier> JNI_ChromeOriginVerifier_Init(
-    JNIEnv* env,
-    jni_zero::JavaRef<jobject> obj,
+    jni_zero::JavaRef<JChromeOriginVerifier> obj,
     jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle) {
   if (!g_browser_process) {
     return nullptr;
   }
 
-  return OriginVerifier::Init(env, obj, jbrowser_context_handle);
+  // Upcast because generated JNI mirror types have a flat hierarchy.
+  return OriginVerifier::Init(obj.As<JOriginVerifier>(),
+                              jbrowser_context_handle);
 }
 
 }  // namespace customtabs

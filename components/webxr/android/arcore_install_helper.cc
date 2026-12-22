@@ -42,17 +42,16 @@ ArCoreInstallHelper::ArCoreInstallHelper() {
   // In the event that a remote call is required, it will not block on that
   // remote call per:
   // https://developers.google.com/ar/reference/java/arcore/reference/com/google/ar/core/ArCoreApk#checkAvailability
-  Java_ArCoreInstallUtils_shouldRequestInstallSupportedArCore(
+  ArCoreInstallUtilsJni::shouldRequestInstallSupportedArCore(
       AttachCurrentThread());
 
-  java_install_utils_ = Java_ArCoreInstallUtils_create(AttachCurrentThread(),
-                                                       jni_zero::MakeRaw(this));
+  java_install_utils_ = ArCoreInstallUtilsJni::create(AttachCurrentThread(),
+                                                      jni_zero::MakeRaw(this));
 }
 
 ArCoreInstallHelper::~ArCoreInstallHelper() {
   if (!java_install_utils_.is_null()) {
-    Java_ArCoreInstallUtils_onNativeDestroy(AttachCurrentThread(),
-                                            java_install_utils_);
+    java_install_utils_->onNativeDestroy(AttachCurrentThread());
   }
 
   RunInstallFinishedCallback(content::XrInstallResult::kFailed);
@@ -73,7 +72,7 @@ void ArCoreInstallHelper::EnsureInstalled(
   }
 
   // ARCore is not installed or requires an update.
-  if (Java_ArCoreInstallUtils_shouldRequestInstallSupportedArCore(
+  if (ArCoreInstallUtilsJni::shouldRequestInstallSupportedArCore(
           AttachCurrentThread())) {
     ShowMessage(frame_id);
     return;
@@ -89,7 +88,7 @@ void ArCoreInstallHelper::ShowMessage(
   DVLOG(1) << __func__;
 
   ArCoreAvailability availability = static_cast<ArCoreAvailability>(
-      Java_ArCoreInstallUtils_getArCoreInstallStatus(AttachCurrentThread()));
+      ArCoreInstallUtilsJni::getArCoreInstallStatus(AttachCurrentThread()));
   int message_title = -1;
   int button_text = -1;
   switch (availability) {
@@ -146,7 +145,7 @@ void ArCoreInstallHelper::HandleMessageDismissed(
   // button click to install/update ARCore, indicate to the deferred callback
   // that no installation/update was facilitated.
   if (dismiss_reason != messages::DismissReason::PRIMARY_ACTION) {
-    OnRequestInstallSupportedArCoreResult(nullptr, false);
+    OnRequestInstallSupportedArCoreResult(/*success=*/false);
   }
   DCHECK(message_);
   message_.reset();
@@ -155,12 +154,11 @@ void ArCoreInstallHelper::HandleMessageDismissed(
 void ArCoreInstallHelper::HandleMessagePrimaryAction(
     const content::GlobalRenderFrameHostId& frame_id) {
   // When completed, java will call: OnRequestInstallSupportedArCoreResult
-  Java_ArCoreInstallUtils_requestInstallSupportedArCore(
-      AttachCurrentThread(), java_install_utils_, GetJavaWebContents(frame_id));
+  java_install_utils_->requestInstallSupportedArCore(
+      AttachCurrentThread(), GetJavaWebContents(frame_id));
 }
 
-void ArCoreInstallHelper::OnRequestInstallSupportedArCoreResult(JNIEnv* env,
-                                                                bool success) {
+void ArCoreInstallHelper::OnRequestInstallSupportedArCoreResult(bool success) {
   DVLOG(1) << __func__;
 
   // Nothing else to do, simply call the deferred callback.

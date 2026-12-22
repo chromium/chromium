@@ -6,6 +6,7 @@
 #define COMPONENTS_WEBXR_ANDROID_XR_SESSION_COORDINATOR_H_
 
 #include <jni.h>
+#include <stdint.h>
 
 #include "base/functional/callback.h"
 #include "components/webxr/android/xr_jni_headers/XrSessionCoordinator_shared_jni.h"
@@ -15,17 +16,17 @@
 namespace webxr {
 
 using ActivityReadyCallback =
-    base::OnceCallback<void(jni_zero::JavaRef<jobject> activity)>;
+    base::OnceCallback<void(jni_zero::JavaRef<JActivity> activity)>;
 
 class XrSessionCoordinator : public device::XrJavaCoordinator {
  public:
   // Used to return the ContextUtils.applicationContext, which may not be the
   // activity.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetApplicationContext();
+  static jni_zero::ScopedJavaLocalRef<JContext> GetApplicationContext();
 
   // Used to query the current Activity from the specified WebContents.
-  static jni_zero::ScopedJavaLocalRef<jobject> GetActivity(
-      jni_zero::ScopedJavaLocalRef<jobject> web_contents);
+  static jni_zero::ScopedJavaLocalRef<JActivity> GetActivity(
+      jni_zero::JavaRef<JWebContents> web_contents);
 
   explicit XrSessionCoordinator();
   ~XrSessionCoordinator() override;
@@ -63,24 +64,23 @@ class XrSessionCoordinator : public device::XrJavaCoordinator {
                         device::JavaShutdownCallback shutdown_callback);
 
   // Methods called from the Java side.
-  void OnDrawingSurfaceReady(JNIEnv* env,
-                             jni_zero::JavaRef<JSurface> surface,
+  void OnDrawingSurfaceReady(jni_zero::JavaRef<JSurface> surface,
                              jni_zero::JavaRef<JWindowAndroid> root_window,
                              int rotation,
                              int width,
                              int height);
-  void OnDrawingSurfaceTouch(JNIEnv* env,
-                             bool primary,
+  void OnDrawingSurfaceTouch(bool primary,
                              bool touching,
                              int32_t pointer_id,
                              float x,
                              float y);
-  void OnJavaShutdown(JNIEnv* env);
-  void OnXrSessionButtonTouched(JNIEnv* env);
-  void OnXrHostActivityReady(JNIEnv* env, jni_zero::JavaRef<jobject> activity);
+  void OnJavaShutdown();
+  void OnXrSessionButtonTouched();
+  void OnXrHostActivityReady(jni_zero::JavaRef<JActivity> activity);
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_xr_session_coordinator_;
+  jni_zero::ScopedJavaGlobalRef<JXrSessionCoordinator>
+      j_xr_session_coordinator_;
 
   device::SurfaceReadyCallback surface_ready_callback_;
   device::SurfaceTouchCallback surface_touch_callback_;

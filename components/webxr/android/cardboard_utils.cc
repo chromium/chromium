@@ -13,20 +13,18 @@
 
 namespace webxr {
 
-static void JNI_CardboardUtils_NativeUseCardboardV1DeviceParamsForTesting(
-    JNIEnv* env) {
+static void JNI_CardboardUtils_NativeUseCardboardV1DeviceParamsForTesting() {
   DVLOG(1) << __func__;
   device::CardboardDeviceParams::set_use_cardboard_v1_device_params_for_testing(
       true);
 }
 
-static void JNI_CardboardUtils_NativeUseCardboardMockForTesting(JNIEnv* env) {
+static void JNI_CardboardUtils_NativeUseCardboardMockForTesting() {
   DVLOG(1) << __func__;
   CardboardDeviceProvider::set_use_cardboard_mock_for_testing(true);
 }
 
-static bool JNI_CardboardUtils_NativeCheckQrCodeScannerWasLaunchedForTesting(
-    JNIEnv* env) {
+static bool JNI_CardboardUtils_NativeCheckQrCodeScannerWasLaunchedForTesting() {
   DVLOG(1) << __func__;
   return device::MockCardboardSdk::
       check_qr_code_scanner_was_launched_for_testing();

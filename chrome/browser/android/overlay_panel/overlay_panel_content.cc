@@ -77,7 +77,7 @@ void OverlayPanelContent::SetInterceptNavigationDelegate(
   navigation_interception::InterceptNavigationDelegate::Associate(
       web_contents,
       std::make_unique<navigation_interception::InterceptNavigationDelegate>(
-          env, delegate));
+          env, delegate.As<JInterceptNavigationDelegate>()));
 }
 
 void OverlayPanelContent::UpdateBrowserControlsState(bool are_controls_hidden) {

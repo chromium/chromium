@@ -7,7 +7,8 @@
 namespace webxr {
 
 VrCompositorDelegateProvider::VrCompositorDelegateProvider(
-    jni_zero::JavaRef<jobject> j_compositor_delegate_provider)
+    jni_zero::JavaRef<JVrCompositorDelegateProvider>
+        j_compositor_delegate_provider)
     : j_compositor_delegate_provider_(j_compositor_delegate_provider) {}
 
 VrCompositorDelegateProvider::~VrCompositorDelegateProvider() = default;

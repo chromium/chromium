@@ -10,8 +10,7 @@
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
-#include "content/public/android/content_public_browser_jni/BrowserContextHandle_shared_jni.h"
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
+#include "components/content_relationship_verification/android/jni_headers/OriginVerifier_shared_jni.h"
 #include "net/url_request/url_request_context_getter.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -25,8 +24,7 @@ class DigitalAssetLinksHandler;
 class OriginVerifier {
  public:
   OriginVerifier(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JOriginVerifier> obj,
       jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle);
 
   OriginVerifier(const OriginVerifier&) = delete;
@@ -44,8 +42,7 @@ class OriginVerifier {
                     jni_zero::JavaRef<JWebContents> jweb_contents);
 
   static jni_zero::JniUniquePtr<OriginVerifier> Init(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JOriginVerifier> obj,
       jni_zero::JavaRef<JBrowserContextHandle> jbrowser_context_handle);
 
   static void ClearBrowsingData();
@@ -59,7 +56,7 @@ class OriginVerifier {
 
   scoped_refptr<network::SharedURLLoaderFactory> url_loader_factory_;
 
-  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
+  jni_zero::ScopedJavaGlobalRef<JOriginVerifier> jobject_;
 
   base::WeakPtrFactory<OriginVerifier> weak_ptr_factory_{this};
 };

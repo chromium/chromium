@@ -63,7 +63,7 @@ bool WebappsUtils::IsWebApkInstalled(const GURL& url) {
   jni_zero::ScopedJavaLocalRef<jstring> java_url =
       base::android::ConvertUTF8ToJavaString(env, url.spec());
   jni_zero::ScopedJavaLocalRef<jstring> java_webapk_package_name =
-      Java_WebappsUtils_queryFirstWebApkPackage(env, java_url);
+      WebappsUtilsJni::queryFirstWebApkPackage(env, java_url);
 
   std::string webapk_package_name;
   if (java_webapk_package_name.obj()) {
@@ -90,8 +90,8 @@ bool WebappsUtils::AreWebManifestUrlsWebApkCompatible(
 // static
 void WebappsUtils::ShowWebApkInstallResultToast(
     webapps::WebApkInstallResult result) {
-  Java_WebappsUtils_showWebApkInstallResultToast(
-      jni_zero::AttachCurrentThread(), (int)result);
+  WebappsUtilsJni::showWebApkInstallResultToast(jni_zero::AttachCurrentThread(),
+                                                (int)result);
 }
 
 // static
@@ -99,7 +99,7 @@ bool WebappsUtils::IsAutoMintedTwaEnabled() {
   if (!base::FeatureList::IsEnabled(webapps::features::kAndroidAutoMintedTWA)) {
     return false;
   }
-  return Java_WebappsUtils_isWebAppServiceEnabled(
+  return WebappsUtilsJni::isWebAppServiceEnabled(
       jni_zero::AttachCurrentThread());
 }
 
@@ -148,7 +148,6 @@ void WebappsUtils::PrunePreScopeNavigationHistory(
 }
 
 static void JNI_WebappsUtils_PrunePreScopeNavigationHistory(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const GURL& scope) {
   WebappsUtils::PrunePreScopeNavigationHistory(web_contents, scope);

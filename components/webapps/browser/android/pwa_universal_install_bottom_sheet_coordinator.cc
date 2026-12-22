@@ -26,7 +26,7 @@ class AppDataFetcher : public webapps::AddToHomescreenDataFetcher::Observer {
  public:
   AppDataFetcher(content::WebContents* web_contents,
                  JNIEnv* env,
-                 JavaRef<jobject> jcaller) {
+                 JavaRef<JPwaUniversalInstallBottomSheetCoordinator> jcaller) {
     env_ = env;
     java_watcher_.Reset(env, jcaller);
 
@@ -45,8 +45,8 @@ class AppDataFetcher : public webapps::AddToHomescreenDataFetcher::Observer {
       const SkBitmap& primary_icon,
       webapps::AddToHomescreenParams::AppType app_type,
       const webapps::InstallableStatusCode installable_status) override {
-    webapps::Java_PwaUniversalInstallBottomSheetCoordinator_onAppDataFetched(
-        env_, java_watcher_, (int)app_type,
+    java_watcher_->onAppDataFetched(
+        env_, (int)app_type,
         !primary_icon.isNull()
             ? gfx::ConvertToJavaBitmap(primary_icon,
                                        gfx::OomBehavior::kReturnNullOnOom)
@@ -60,7 +60,8 @@ class AppDataFetcher : public webapps::AddToHomescreenDataFetcher::Observer {
   std::unique_ptr<webapps::AddToHomescreenDataFetcher> data_fetcher_;
 
   raw_ptr<JNIEnv> env_;
-  jni_zero::ScopedJavaGlobalRef<jobject> java_watcher_;
+  jni_zero::ScopedJavaGlobalRef<JPwaUniversalInstallBottomSheetCoordinator>
+      java_watcher_;
 };
 
 }  // namespace
@@ -69,7 +70,7 @@ namespace webapps {
 
 static void JNI_PwaUniversalInstallBottomSheetCoordinator_FetchAppData(
     JNIEnv* env,
-    JavaRef<jobject> jcaller,
+    JavaRef<JPwaUniversalInstallBottomSheetCoordinator> jcaller,
     JavaRef<JWebContents> java_web_contents) {
   // This class manages its own lifetime:
   new AppDataFetcher(
