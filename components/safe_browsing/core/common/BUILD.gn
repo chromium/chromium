@@ -142,6 +142,7 @@ source_set("features") {
 
   deps = [
     "//base",
+    "//build:branding_buildflags",
     "//components/safe_browsing:buildflags",
   ]
 }
