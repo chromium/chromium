@@ -39,6 +39,14 @@ class OmniboxEverywherePrefsTest : public testing::Test {
   TestingPrefServiceSimple local_state_;
 };
 
+TEST_F(OmniboxEverywherePrefsTest, ShortcutsVisible_DefaultIsDisabled) {
+  profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
+
+  EXPECT_EQ(std::to_underlying(ShowShortcutsPrefValue::kDisabled),
+            profile_.GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts));
+  EXPECT_FALSE(IsOmniboxEverywhereShortcutsVisible(&profile_));
+}
+
 TEST_F(OmniboxEverywherePrefsTest, ShortcutsVisible_FallbackToNtpTrue) {
   profile_.GetPrefs()->SetBoolean(ntp_prefs::kNtpShortcutsVisible, true);
   profile_.GetPrefs()->SetInteger(
@@ -309,7 +317,7 @@ TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs_NullProfileDoesNotCrash) {
 TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs) {
   profile_.GetPrefs()->SetInteger(
       kOmniboxEverywhereShowShortcuts,
-      std::to_underlying(ShowShortcutsPrefValue::kDisabled));
+      std::to_underlying(ShowShortcutsPrefValue::kEnabled));
   profile_.GetPrefs()->SetBoolean(kOmniboxEverywhereShowAiMode, false);
   profile_.GetPrefs()->SetBoolean(kFreDismissed, true);
   profile_.GetPrefs()->SetInteger(kFreImpressionCount, 5);
@@ -324,7 +332,7 @@ TEST_F(OmniboxEverywherePrefsTest, ResetProfilePrefs) {
 
   ResetProfilePrefs(&profile_);
 
-  EXPECT_EQ(std::to_underlying(ShowShortcutsPrefValue::kUnset),
+  EXPECT_EQ(std::to_underlying(ShowShortcutsPrefValue::kDisabled),
             profile_.GetPrefs()->GetInteger(kOmniboxEverywhereShowShortcuts));
   EXPECT_TRUE(profile_.GetPrefs()->GetBoolean(kOmniboxEverywhereShowAiMode));
   EXPECT_FALSE(profile_.GetPrefs()->GetBoolean(kFreDismissed));
