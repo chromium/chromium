@@ -1226,8 +1226,8 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testShowProfilePicker) {
 #endif
 
 #if !BUILDFLAG(IS_ANDROID)
-// TODO(https://crbug.com/512641949): Fix flakes.
-#if BUILDFLAG(IS_CHROMEOS) || !defined(NDEBUG)
+// TODO(https://crbug.com/512641949): Fix flakes on debug builds.
+#if !defined(NDEBUG)
 #define MAYBE_testPanelActive DISABLED_testPanelActive
 #else
 #define MAYBE_testPanelActive testPanelActive
@@ -2488,7 +2488,7 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testCreateTabSimple) {
 // foreground requests (background request gating intercepts and returns empty
 // response). Also, tab group inheritance is not supported by default on
 // Android.
-#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS)
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_LINUX)
 #define MAYBE_testActivateTabWithUrl DISABLED_testActivateTabWithUrl
 #else
 #define MAYBE_testActivateTabWithUrl testActivateTabWithUrl
@@ -2842,12 +2842,11 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, MAYBE_testCreateTabInBackground) {
   EXPECT_EQ(background_tab->GetGroup(), group_id);
 }
 
-// TODO(crbug.com/469210106): Re-enable this test on ChromeOS.
 // TODO(crbug.com/508123456): Re-enable this test on Android once tab group
 // inheritance is supported on Android's tab creation.
 // TODO(crbug.com/515495117): Fix and re-enable this test on Mac.
 // TODO(crbug.com/517282139): Fix and re-enable this test on Linux Msan.
-#if BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC) || \
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_MAC) || \
     (BUILDFLAG(IS_LINUX) && defined(MEMORY_SANITIZER))
 #define MAYBE_testCreateTabByClickingOnLink \
   DISABLED_testCreateTabByClickingOnLink
@@ -3371,9 +3370,9 @@ IN_PROC_BROWSER_TEST_P(GlicApiTest, testNoClientCreated) {
           ClientLoadErrorReason::kClientLoadTimeoutAfterOnload)));
 }
 
-// TODO(crbug.com/565561978): Failing on ChromeOS, too.
+// TODO(crbug.com/565561978): Failing on linux-chromeos-dbg.
 #if BUILDFLAG(IS_ANDROID) || defined(SLOW_BINARY) || BUILDFLAG(IS_LINUX) || \
-    BUILDFLAG(IS_CHROMEOS)
+    (BUILDFLAG(IS_CHROMEOS) && !defined(NDEBUG))
 #define MAYBE_testNoBootstrap DISABLED_testNoBootstrap
 #else
 #define MAYBE_testNoBootstrap testNoBootstrap
