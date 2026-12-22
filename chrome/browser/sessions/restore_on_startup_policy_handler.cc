@@ -103,9 +103,10 @@ bool RestoreOnStartupPolicyHandler::CheckPolicySettings(
 
 #if BUILDFLAG(IS_ANDROID)
 RestoreOnStartupUrlsPolicyHandler::RestoreOnStartupUrlsPolicyHandler()
-    : SimplePolicyHandler(key::kRestoreOnStartupURLs,
-                          prefs::kURLsToRestoreOnStartup,
-                          base::Value::Type::LIST) {}
+    : NamedPolicyHandler(key::kRestoreOnStartupURLs),
+      handler_(key::kRestoreOnStartupURLs,
+               prefs::kURLsToRestoreOnStartup,
+               base::Value::Type::STRING) {}
 
 RestoreOnStartupUrlsPolicyHandler::~RestoreOnStartupUrlsPolicyHandler() =
     default;
@@ -116,7 +117,7 @@ bool RestoreOnStartupUrlsPolicyHandler::CheckPolicySettings(
   if (!IsAndroidRestoreOnStartupPolicyEnabled()) {
     return false;
   }
-  return SimplePolicyHandler::CheckPolicySettings(policies, errors);
+  return handler_.CheckPolicySettings(policies, errors);
 }
 
 void RestoreOnStartupUrlsPolicyHandler::ApplyPolicySettings(
@@ -125,7 +126,7 @@ void RestoreOnStartupUrlsPolicyHandler::ApplyPolicySettings(
   if (!IsAndroidRestoreOnStartupPolicyEnabled()) {
     return;
   }
-  SimplePolicyHandler::ApplyPolicySettings(policies, prefs);
+  handler_.ApplyPolicySettings(policies, prefs);
 }
 #endif  // BUILDFLAG(IS_ANDROID)
 

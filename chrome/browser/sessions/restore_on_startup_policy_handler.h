@@ -39,7 +39,7 @@ class RestoreOnStartupPolicyHandler : public TypeCheckingPolicyHandler {
 #if BUILDFLAG(IS_ANDROID)
 // Handles RestoreOnStartupURLs policy on Android behind
 // `kAndroidRestoreOnStartupPolicy`.
-class RestoreOnStartupUrlsPolicyHandler : public SimplePolicyHandler {
+class RestoreOnStartupUrlsPolicyHandler : public NamedPolicyHandler {
  public:
   RestoreOnStartupUrlsPolicyHandler();
 
@@ -55,6 +55,9 @@ class RestoreOnStartupUrlsPolicyHandler : public SimplePolicyHandler {
                            PolicyErrorMap* errors) override;
   void ApplyPolicySettings(const PolicyMap& policies,
                            PrefValueMap* prefs) override;
+
+ private:
+  SimpleListPolicyHandler handler_;
 };
 #endif  // BUILDFLAG(IS_ANDROID)
 

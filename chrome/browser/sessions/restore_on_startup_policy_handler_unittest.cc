@@ -275,6 +275,44 @@ TEST(RestoreOnStartupUrlsPolicyHandlerTest, FeatureFlagEnabledAppliesPolicy) {
   ASSERT_TRUE(result->is_list());
   EXPECT_EQ(result->GetList(), urls);
 }
+
+TEST(RestoreOnStartupUrlsPolicyHandlerTest,
+     FeatureFlagEnabledFiltersNonStringEntries) {
+  // Given the feature flag is enabled and the policy mixes valid URLs with
+  // non-string entries.
+  base::test::ScopedFeatureList feature_list;
+  feature_list.InitAndEnableFeature(
+      chrome::android::kAndroidRestoreOnStartupPolicy);
+
+  PolicyMap policies;
+  policies.Set(key::kRestoreOnStartupURLs, POLICY_LEVEL_MANDATORY,
+               POLICY_SCOPE_USER, POLICY_SOURCE_CLOUD,
+               base::Value(base::ListValue()
+                               .Append("https://example.com")
+                               .Append(42)
+                               .Append("https://chromium.org")
+                               .Append(true)),
+               nullptr);
+
+  // When checking and applying the policy.
+  PolicyErrorMap errors;
+  PrefValueMap prefs;
+  RestoreOnStartupUrlsPolicyHandler handler;
+  const bool is_valid = handler.CheckPolicySettings(policies, &errors);
+  handler.ApplyPolicySettings(policies, &prefs);
+
+  // Then errors are reported for the non-string entries and only valid URLs
+  // are written to the pref.
+  EXPECT_TRUE(is_valid);
+  EXPECT_EQ(2u, errors.GetErrors(key::kRestoreOnStartupURLs).size());
+
+  const base::Value* result = nullptr;
+  ASSERT_TRUE(prefs.GetValue(prefs::kURLsToRestoreOnStartup, &result));
+  ASSERT_TRUE(result->is_list());
+  EXPECT_EQ(result->GetList(), base::ListValue()
+                                   .Append("https://example.com")
+                                   .Append("https://chromium.org"));
+}
 #endif  // BUILDFLAG(IS_ANDROID)
 
 }  // namespace policy
