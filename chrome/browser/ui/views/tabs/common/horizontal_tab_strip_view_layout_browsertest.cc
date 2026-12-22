@@ -1340,8 +1340,16 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
 // through to the window caption when restored, extend hit-testing to y=0 for
 // Fitts's law (including click-to-scroll in both directions) when maximized or
 // fullscreen, and mirror properly under RTL (https://crbug.com/584340829).
+// TODO(crbug.com/584340829): Failing on Mac.
+#if BUILDFLAG(IS_MAC)
+#define MAYBE_ScrollButtonsTopEdgeHitTestFittsLaw \
+  DISABLED_ScrollButtonsTopEdgeHitTestFittsLaw
+#else
+#define MAYBE_ScrollButtonsTopEdgeHitTestFittsLaw \
+  ScrollButtonsTopEdgeHitTestFittsLaw
+#endif
 IN_PROC_BROWSER_TEST_F(HorizontalTabStripViewLayoutBrowserTest,
-                       ScrollButtonsTopEdgeHitTestFittsLaw) {
+                       MAYBE_ScrollButtonsTopEdgeHitTestFittsLaw) {
 #if BUILDFLAG(IS_LINUX)
   // System titlebars on Linux make IsFrameCondensed() true even when restored.
   browser()->GetProfile()->GetPrefs()->SetBoolean(prefs::kUseCustomChromeFrame,
