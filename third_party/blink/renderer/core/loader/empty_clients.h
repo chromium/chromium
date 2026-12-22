@@ -358,10 +358,9 @@ class CORE_EXPORT EmptyLocalFrameClient : public LocalFrameClient {
       base::TimeTicks,
       const String&,
       const LocalFrameToken* initiator_frame_token,
-      const InitiatorStateToken& initiator_state_token,
-      const DocumentToken& initiator_document_token,
+      mojom::blink::InitiatorNavigationStateParamsPtr
+          initiator_navigation_state_params,
       SourceLocation*,
-      mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>,
       bool is_container_initiated,
       bool has_rel_opener,
       mojo::PendingReceiver<

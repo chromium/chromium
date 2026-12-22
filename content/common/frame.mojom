@@ -40,6 +40,7 @@ import "third_party/blink/public/mojom/navigation/navigation_policy.mojom";
 import "third_party/blink/public/mojom/loader/resource_load_info.mojom";
 import "third_party/blink/public/mojom/loader/url_loader_factory_bundle.mojom";
 import "third_party/blink/public/mojom/messaging/transferable_message.mojom";
+import "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom";
 import "third_party/blink/public/mojom/navigation/navigation_params.mojom";
 import "third_party/blink/public/mojom/page/page.mojom";
 import "third_party/blink/public/mojom/page/prerender_page_param.mojom";
@@ -751,14 +752,10 @@ interface FrameHost {
   // url in |common_params|, the navigation will result in a network error.
   // |navigation_client| is passed to the renderer to allow for further control
   // of the navigation. Allows for Commit and Cancels/Aborts.
-  // Passing the |initiator_navigation_state_keep_alive_handle| is just a means
-  // to ensure that the NavigationStateKeepAlive of the initiator
-  // RenderFrameHost is kept alive, even if the RenderFrameHost itself has
-  // already been deleted in the meantime. If this can be ensured in other ways,
-  // it is safe to pass a mojo::NullRemote. In particular, if the initiator
-  // LocalFrame is alive when issuing this mojo call, there is no need to pass
-  // |initiator_navigation_state_keep_alive_handle|, since the initiator
-  // NavigationStateKeepAlive is kept alive by LocalFrame's PolicyContainer.
+  // |initiator_navigation_state_params| identifies the initiator's
+  // InitiatorNavigationState and carries a keep-alive handle to ensure that
+  // the InitiatorNavigationState is kept alive even if the initiator
+  // RenderFrameHost itself has already been deleted in the meantime.
   // TODO(crbug.com/40276805): |navigation_client| should not be
   // optional. Make it mandatory.
   // |renderer_cancellation_listener| is a per-navigation interface used to
@@ -768,10 +765,10 @@ interface FrameHost {
   BeginNavigation(
       blink.mojom.CommonNavigationParams common_params,
       blink.mojom.BeginNavigationParams begin_params,
+      blink.mojom.InitiatorNavigationStateParams
+          initiator_navigation_state_params,
       pending_remote<blink.mojom.BlobURLToken>? blob_url_token,
       pending_associated_remote<NavigationClient>? navigation_client,
-      pending_remote<blink.mojom.NavigationStateKeepAliveHandle>?
-          initiator_navigation_state_keep_alive_handle,
       pending_receiver<NavigationRendererCancellationListener>
           renderer_cancellation_listener,
       pending_receiver<NavigationRendererIgnoreDuplicateNavigationListener>

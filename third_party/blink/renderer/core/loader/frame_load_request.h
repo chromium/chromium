@@ -37,6 +37,7 @@
 #include "third_party/blink/public/mojom/frame/policy_container.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-blink.h"
 #include "third_party/blink/public/mojom/loader/request_context_frame_type.mojom-blink.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom-blink.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom-blink.h"
 #include "third_party/blink/public/web/web_picture_in_picture_window_options.h"
 #include "third_party/blink/public/web/web_window_features.h"
@@ -63,9 +64,15 @@ struct CORE_EXPORT FrameLoadRequest {
  public:
   // Automatically populates resource_request.has_user_gesture from
   // `origin_window`'s transient user activation state when `origin_window` is
-  // non-null (defaults to false otherwise, unless already set).
-  FrameLoadRequest(LocalDOMWindow* origin_window, const ResourceRequest&);
+  // non-null (defaults to false otherwise, unless already set). If a non-null
+  // `InitiatorNavigationStateParams` is passed to the function, the newly
+  // created FrameLoadRequest will take ownership of it. Otherwise, a new one
+  // will be created from `origin_window`.
+  FrameLoadRequest(LocalDOMWindow* origin_window,
+                   const ResourceRequest&,
+                   mojom::blink::InitiatorNavigationStateParamsPtr = nullptr);
   FrameLoadRequest(LocalDOMWindow* origin_window, const ResourceRequestHead&);
+
   FrameLoadRequest(const FrameLoadRequest&) = delete;
   FrameLoadRequest& operator=(const FrameLoadRequest&) = delete;
 
@@ -105,16 +112,6 @@ struct CORE_EXPORT FrameLoadRequest {
   void SetTriggeringEventInfo(mojom::blink::TriggeringEventInfo info) {
     DCHECK(info != mojom::blink::TriggeringEventInfo::kUnknown);
     triggering_event_info_ = info;
-  }
-
-  mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-  TakeInitiatorNavigationStateKeepAliveHandle() {
-    return std::move(initiator_navigation_state_keep_alive_handle_);
-  }
-  void SetInitiatorNavigationStateKeepAliveHandle(
-      mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-          handle) {
-    initiator_navigation_state_keep_alive_handle_ = std::move(handle);
   }
 
   SourceLocation* GetSourceLocation() { return source_location_; }
@@ -203,20 +200,15 @@ struct CORE_EXPORT FrameLoadRequest {
   }
   const LocalFrameToken* GetInitiatorFrameToken() const;
 
-  void SetInitiatorStateToken(
-      const InitiatorStateToken& initiator_state_token) {
-    initiator_state_token_ = initiator_state_token;
+  void SetInitiatorNavigationStateParams(
+      mojom::blink::InitiatorNavigationStateParamsPtr
+          initiator_navigation_state_params) {
+    initiator_navigation_state_params_ =
+        std::move(initiator_navigation_state_params);
   }
-  const InitiatorStateToken& GetInitiatorStateToken() const {
-    return initiator_state_token_;
-  }
-
-  void SetInitiatorDocumentToken(
-      const DocumentToken& initiator_document_token) {
-    initiator_document_token_ = initiator_document_token;
-  }
-  const DocumentToken& GetInitiatorDocumentToken() const {
-    return initiator_document_token_;
+  mojom::blink::InitiatorNavigationStateParamsPtr
+  TakeInitiatorNavigationStateParams() {
+    return std::move(initiator_navigation_state_params_);
   }
 
   const KURL& GetRequestorBaseURL() const { return requestor_base_url_; }
@@ -268,10 +260,8 @@ struct CORE_EXPORT FrameLoadRequest {
   std::optional<WebPictureInPictureWindowOptions>
       picture_in_picture_window_options_;
   std::optional<LocalFrameToken> initiator_frame_token_;
-  InitiatorStateToken initiator_state_token_;
-  DocumentToken initiator_document_token_;
-  mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-      initiator_navigation_state_keep_alive_handle_;
+  mojom::blink::InitiatorNavigationStateParamsPtr
+      initiator_navigation_state_params_;
   SourceLocation* source_location_ = nullptr;
   KURL requestor_base_url_;
 

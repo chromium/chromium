@@ -11441,9 +11441,8 @@ IN_PROC_BROWSER_TEST_F(PrerenderBrowserTest, OpenURLFromPrerenderingMainFrame) {
     params->disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
     params->should_replace_current_entry = false;
     params->user_gesture = true;
-    params->initiator_state_token =
-        prerender_rfh->current_initiator_state_token();
-    params->initiator_document_token = prerender_rfh->GetDocumentToken();
+    params->initiator_navigation_state_params =
+        prerender_rfh->CreateInitiatorNavigationStateParamsForTesting();
     static_cast<mojom::FrameHost*>(prerender_rfh)->OpenURL(std::move(params));
     EXPECT_TRUE(WaitForLoadStop(web_contents()));
     EXPECT_EQ(initial_url, web_contents()->GetLastCommittedURL());

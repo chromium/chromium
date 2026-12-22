@@ -81,11 +81,16 @@ bool ContainsNewLineAndLessThan(const AtomicString& target) {
 
 }  // namespace
 
-FrameLoadRequest::FrameLoadRequest(LocalDOMWindow* origin_window,
-                                   const ResourceRequest& resource_request)
+FrameLoadRequest::FrameLoadRequest(
+    LocalDOMWindow* origin_window,
+    const ResourceRequest& resource_request,
+    mojom::blink::InitiatorNavigationStateParamsPtr
+        initiator_navigation_state_params)
     : origin_window_(origin_window),
       should_send_referrer_(kMaybeSendReferrer),
-      creation_time_(base::TimeTicks::Now()) {
+      creation_time_(base::TimeTicks::Now()),
+      initiator_navigation_state_params_(
+          std::move(initiator_navigation_state_params)) {
   resource_request_.CopyHeadFrom(resource_request);
   resource_request_.SetHttpBody(resource_request.HttpBody());
   resource_request_.SetMode(network::mojom::RequestMode::kNavigate);
@@ -103,11 +108,9 @@ FrameLoadRequest::FrameLoadRequest(LocalDOMWindow* origin_window,
 
     DCHECK(!resource_request_.RequestorOrigin());
     resource_request_.SetRequestorOrigin(origin_window->GetSecurityOrigin());
-    const InitiatorStateToken& initiator_state_token =
-        origin_window->GetInitiatorStateToken();
-    SetInitiatorStateToken(initiator_state_token);
-    if (origin_window->document()) {
-      SetInitiatorDocumentToken(origin_window->document()->Token());
+    if (!initiator_navigation_state_params_ && origin_window->GetFrame()) {
+      SetInitiatorNavigationStateParams(
+          origin_window->GetFrame()->GetInitiatorNavigationStateParams());
     }
     // Note: `resource_request_` is owned by this FrameLoadRequest instance, and
     // its url doesn't change after this point, so it's ok to check for

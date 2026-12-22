@@ -48,10 +48,10 @@ class FrameHostInterceptor::FrameAgent
   void BeginNavigation(
       blink::mojom::CommonNavigationParamsPtr common_params,
       blink::mojom::BeginNavigationParamsPtr begin_params,
+      blink::mojom::InitiatorNavigationStateParamsPtr
+          initiator_navigation_state_params,
       mojo::PendingRemote<blink::mojom::BlobURLToken> blob_url_token,
       mojo::PendingAssociatedRemote<mojom::NavigationClient> navigation_client,
-      mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle>
-          initiator_navigation_state_keep_alive_handle,
       mojo::PendingReceiver<mojom::NavigationRendererCancellationListener>
           renderer_cancellation_listener,
       mojo::PendingReceiver<
@@ -65,8 +65,8 @@ class FrameHostInterceptor::FrameAgent
             &navigation_client)) {
       GetForwardingInterface()->BeginNavigation(
           std::move(common_params), std::move(begin_params),
+          std::move(initiator_navigation_state_params),
           std::move(blob_url_token), std::move(navigation_client),
-          std::move(initiator_navigation_state_keep_alive_handle),
           std::move(renderer_cancellation_listener),
           std::move(renderer_ignore_duplicate_navigation_listener),
           std::move(resume_after_deferred_commit_listener));

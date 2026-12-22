@@ -371,10 +371,9 @@ IN_PROC_BROWSER_TEST_F(
   auto params = blink::mojom::OpenURLParams::New();
   params->url = dest_url;
   params->disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
-  params->initiator_state_token =
-      root->current_frame_host()->current_initiator_state_token();
-  params->initiator_document_token =
-      root->current_frame_host()->GetDocumentToken();
+  params->initiator_navigation_state_params =
+      root->current_frame_host()
+          ->CreateInitiatorNavigationStateParamsForTesting();
   params->initiator_frame_token = root->current_frame_host()->GetFrameToken();
   params->referrer = blink::mojom::Referrer::New(
       main_frame_url, network::mojom::ReferrerPolicy::kDefault);

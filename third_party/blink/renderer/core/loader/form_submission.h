@@ -34,8 +34,8 @@
 #include "base/time/time.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "third_party/blink/public/common/tokens/tokens.h"
-#include "third_party/blink/public/mojom/frame/remote_frame.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom-blink.h"
 #include "third_party/blink/public/web/web_frame_load_type.h"
 #include "third_party/blink/renderer/core/loader/frame_loader_types.h"
 #include "third_party/blink/renderer/core/loader/navigation_policy.h"
@@ -111,28 +111,25 @@ class FormSubmission final : public GarbageCollected<FormSubmission> {
                                 const Event*,
                                 Element* submitter);
 
-  FormSubmission(
-      SubmitMethod,
-      const KURL& action,
-      const AtomicString& target,
-      const AtomicString& content_type,
-      Element* submitter,
-      scoped_refptr<EncodedFormData>,
-      const Event*,
-      NavigationPolicy navigation_policy,
-      mojom::blink::TriggeringEventInfo triggering_event_info,
-      ClientNavigationReason reason,
-      std::unique_ptr<ResourceRequest> resource_request,
-      Frame* target_frame,
-      WebFrameLoadType load_type,
-      LocalDOMWindow* origin_window,
-      const LocalFrameToken& initiator_frame_token,
-      const InitiatorStateToken& initiator_state_token,
-      const DocumentToken& initiator_document_token,
-      bool has_rel_opener,
-      SourceLocation* source_location,
-      mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-          initiator_navigation_state_keep_alive_handle);
+  FormSubmission(SubmitMethod,
+                 const KURL& action,
+                 const AtomicString& target,
+                 const AtomicString& content_type,
+                 Element* submitter,
+                 scoped_refptr<EncodedFormData>,
+                 const Event*,
+                 NavigationPolicy navigation_policy,
+                 mojom::blink::TriggeringEventInfo triggering_event_info,
+                 ClientNavigationReason reason,
+                 std::unique_ptr<ResourceRequest> resource_request,
+                 Frame* target_frame,
+                 WebFrameLoadType load_type,
+                 LocalDOMWindow* origin_window,
+                 const LocalFrameToken& initiator_frame_token,
+                 mojom::blink::InitiatorNavigationStateParamsPtr
+                     initiator_navigation_state_params,
+                 bool has_rel_opener,
+                 SourceLocation* source_location);
   // FormSubmission for DialogMethod
   explicit FormSubmission(const String& result);
 
@@ -168,8 +165,8 @@ class FormSubmission final : public GarbageCollected<FormSubmission> {
   WebFrameLoadType load_type_;
   Member<LocalDOMWindow> origin_window_;
   LocalFrameToken initiator_frame_token_;
-  InitiatorStateToken initiator_state_token_;
-  DocumentToken initiator_document_token_;
+  mojom::blink::InitiatorNavigationStateParamsPtr
+      initiator_navigation_state_params_;
   bool has_rel_opener_ = false;
   base::TimeTicks input_start_time_;
   std::optional<ToolInvocationToken> script_tool_invocation_id_;
@@ -179,12 +176,6 @@ class FormSubmission final : public GarbageCollected<FormSubmission> {
   // the `FrameLoadRequest`. Capturing the source location later when creating
   // the `FrameLoadRequest` will not return the correct location.
   Member<SourceLocation> source_location_;
-
-  // Since form submissions are scheduled asynchronously, we need to keep a
-  // handle to the initiator NavigationStateKeepAliveHandle. This ensures that
-  // it remains available in the browser until we create the NavigationRequest.
-  mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-      initiator_navigation_state_keep_alive_handle_;
 
   probe::AsyncTaskContext async_task_context_;
 };

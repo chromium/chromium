@@ -5,6 +5,7 @@
 #include "content/browser/renderer_host/render_frame_host_impl.h"
 
 #include <memory>
+#include <tuple>
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -50,6 +51,7 @@
 #include "content/test/test_render_view_host.h"
 #include "content/test/test_web_contents.h"
 #include "media/mojo/mojom/media_metrics_provider.mojom.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
@@ -85,6 +87,7 @@
 #include "third_party/blink/public/mojom/frame/remote_frame.mojom.h"
 #include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-shared.h"
 #include "third_party/blink/public/mojom/loader/referrer.mojom.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom.h"
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom.h"
 #include "third_party/blink/public/mojom/webauthn/authenticator.mojom.h"
 #include "third_party/blink/public/mojom/webid/digital_identity_request.mojom.h"
@@ -3298,8 +3301,13 @@ TEST_F(RenderFrameHostImplTest, OpenURLValidatesInputStart) {
     params->url = GURL("https://target.example.test/");
     params->initiator_origin = rfh->GetLastCommittedOrigin();
     params->initiator_frame_token = rfh->GetFrameToken();
-    params->initiator_document_token = rfh->GetDocumentToken();
-    params->initiator_state_token = rfh->current_initiator_state_token();
+    mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle>
+        keep_alive;
+    std::ignore = keep_alive.InitWithNewPipeAndPassReceiver();
+    params->initiator_navigation_state_params =
+        blink::mojom::InitiatorNavigationStateParams::New(
+            rfh->current_initiator_state_token(), rfh->GetDocumentToken(),
+            std::move(keep_alive));
     params->referrer = blink::mojom::Referrer::New();
     params->source_location = network::mojom::SourceLocation::New();
     params->disposition = ui::mojom::WindowOpenDisposition::kNewWindow;

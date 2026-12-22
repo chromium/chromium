@@ -173,6 +173,7 @@
 #include "third_party/blink/public/mojom/loader/fetch_later.mojom-forward.h"
 #include "third_party/blink/public/mojom/loader/local_resource_loader_config.mojom-forward.h"
 #include "third_party/blink/public/mojom/loader/resource_load_info.mojom-forward.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom.h"
 #include "third_party/blink/public/mojom/navigation/navigation_params.mojom.h"
 #include "third_party/blink/public/mojom/navigation/renderer_eviction_reason.mojom.h"
 #include "third_party/blink/public/mojom/notifications/notification_service.mojom-forward.h"
@@ -657,6 +658,11 @@ class CONTENT_EXPORT RenderFrameHostImpl
   const blink::InitiatorStateToken& current_initiator_state_token() const {
     return current_initiator_state_token_;
   }
+
+  // Helper that constructs valid InitiatorNavigationStateParams for this
+  // RenderFrameHost, including a live keep-alive handle.
+  blink::mojom::InitiatorNavigationStateParamsPtr
+  CreateInitiatorNavigationStateParamsForTesting();
 
   // Retrieving the document token is disallowed during times when the result
   // might be misleading / confusing (kPendingCommit or kSpeculative).
@@ -3637,16 +3643,17 @@ class CONTENT_EXPORT RenderFrameHostImpl
       mojom::DidCommitProvisionalLoadParamsPtr params,
       mojom::DidCommitSameDocumentNavigationParamsPtr same_document_params)
       override;
-  // |initiator_navigation_state_keep_alive_handle| is needed to ensure that the
-  // NavigationStateKeepAlive of the initiator RenderFrameHost can still be
-  // retrieved even if the RenderFrameHost has been deleted.
+  // |initiator_navigation_state_params| identifies the initiator's
+  // InitiatorNavigationState and carries a keep-alive handle to ensure it
+  // can still be retrieved even if the initiator RenderFrameHost has been
+  // deleted.
   void BeginNavigation(
       blink::mojom::CommonNavigationParamsPtr common_params,
       blink::mojom::BeginNavigationParamsPtr begin_params,
+      blink::mojom::InitiatorNavigationStateParamsPtr
+          initiator_navigation_state_params,
       mojo::PendingRemote<blink::mojom::BlobURLToken> blob_url_token,
       mojo::PendingAssociatedRemote<mojom::NavigationClient> navigation_client,
-      mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle>
-          initiator_navigation_state_keep_alive_handle,
       mojo::PendingReceiver<mojom::NavigationRendererCancellationListener>
           renderer_cancellation_listener,
       mojo::PendingReceiver<

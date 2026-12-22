@@ -81,6 +81,7 @@
 #include "third_party/blink/public/mojom/frame/reporting_observer.mojom-blink.h"
 #include "third_party/blink/public/mojom/frame/user_activation_notification_type.mojom-shared.h"
 #include "third_party/blink/public/mojom/lcp_critical_path_predictor/lcp_critical_path_predictor.mojom-blink.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom-blink.h"
 #include "third_party/blink/public/mojom/script_source_location.mojom-blink.h"
 #include "third_party/blink/public/mojom/scroll/scrollbar_mode.mojom-blink.h"
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
@@ -3608,6 +3609,12 @@ LocalFrameToken LocalFrame::GetLocalFrameToken() const {
 
 const InitiatorStateToken& LocalFrame::GetInitiatorStateToken() const {
   return DomWindow()->GetInitiatorStateToken();
+}
+
+mojom::blink::InitiatorNavigationStateParamsPtr
+LocalFrame::GetInitiatorNavigationStateParams() {
+  return mojom::blink::InitiatorNavigationStateParams::New(
+      GetInitiatorStateToken(), GetDocumentToken(), IssueKeepAliveHandle());
 }
 
 DocumentToken LocalFrame::GetDocumentToken() const {

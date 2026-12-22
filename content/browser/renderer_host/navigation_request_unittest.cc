@@ -7,6 +7,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -75,6 +76,7 @@
 #include "third_party/blink/public/mojom/fetch/fetch_api_request.mojom.h"
 #include "third_party/blink/public/mojom/lcp_critical_path_predictor/lcp_critical_path_predictor.mojom.h"
 #include "third_party/blink/public/mojom/loader/transferrable_url_loader.mojom.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom.h"
 #include "third_party/blink/public/mojom/navigation/prefetched_signed_exchange_info.mojom.h"
 #include "ui/base/page_transition_types.h"
 #include "url/url_constants.h"
@@ -2063,15 +2065,18 @@ TEST_F(NavigationRequestTest, CrossDocumentRestartResetsCommitClient) {
   common_params->is_history_navigation_in_new_child_frame = true;
   auto begin_params = blink::mojom::BeginNavigationParams::New();
   begin_params->initiator_frame_token = rfh->GetFrameToken();
-  begin_params->initiator_state_token = rfh->current_initiator_state_token();
-  begin_params->initiator_document_token = rfh->GetDocumentToken();
   begin_params->request_context_type =
       blink::mojom::RequestContextType::HYPERLINK;
   mojo::PendingAssociatedRemote<mojom::NavigationClient> client;
   auto client_receiver = client.InitWithNewEndpointAndPassReceiver();
+  mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle> keep_alive;
+  std::ignore = keep_alive.InitWithNewPipeAndPassReceiver();
   rfh->frame_host_receiver_for_testing().impl()->BeginNavigation(
-      std::move(common_params), std::move(begin_params), mojo::NullRemote(),
-      std::move(client), mojo::NullRemote(), mojo::NullReceiver(),
+      std::move(common_params), std::move(begin_params),
+      blink::mojom::InitiatorNavigationStateParams::New(
+          rfh->current_initiator_state_token(), rfh->GetDocumentToken(),
+          std::move(keep_alive)),
+      mojo::NullRemote(), std::move(client), mojo::NullReceiver(),
       mojo::NullReceiver(), mojo::NullReceiver());
 
   ASSERT_TRUE(request);

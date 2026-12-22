@@ -394,10 +394,15 @@ Frame* CreateNewWindow(LocalFrame& opener_frame,
   }
 
   request.SetInitiatorFrameToken(opener_frame.GetLocalFrameToken());
-  request.SetInitiatorStateToken(opener_frame.GetInitiatorStateToken());
-  request.SetInitiatorDocumentToken(opener_frame.GetDocumentToken());
-  request.SetInitiatorNavigationStateKeepAliveHandle(
-      opener_frame.IssueKeepAliveHandle());
+
+  // If the opener window is different from the one used to create the request,
+  // update the `InitiatorNavigationStateParams` to ensure we track the right
+  // initiator. Otherwise, they have already been set correctly when the request
+  // was created.
+  if (request.GetOriginWindow() != &opener_window) {
+    request.SetInitiatorNavigationStateParams(
+        opener_frame.GetInitiatorNavigationStateParams());
+  }
 
   // Make a copy in order to adjust the requested size. We don't constrain the
   // geometry to the screen (via ChromeClientImpl::AdjustWindowRectForDisplay)

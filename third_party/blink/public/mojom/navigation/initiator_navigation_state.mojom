@@ -1,0 +1,24 @@
+// Copyright 2026 The Chromium Authors
+// Use of this source code is governed by a BSD-style license that can be
+// found in the LICENSE file.
+
+module blink.mojom;
+
+import "third_party/blink/public/mojom/tokens/tokens.mojom";
+
+// Simple interface backing the NavigationStateKeepAlive object via the mojo
+// disconnect handler mechanism.
+interface NavigationStateKeepAliveHandle {
+};
+
+// Must be passed to all navigations initiated by a document. This is used to
+// retrieve the appropriate InitiatorNavigationState in the browser process.
+struct InitiatorNavigationStateParams {
+  // Identifies a unique InitiatorNavigationState.
+  blink.mojom.InitiatorStateToken initiator_state_token;
+  blink.mojom.DocumentToken initiator_document_token;
+
+  // Used to ensure the InitiatorNavigationState is not destroyed until the
+  // processing of the navigation IPC.
+  pending_remote<NavigationStateKeepAliveHandle> keep_alive_ref;
+};

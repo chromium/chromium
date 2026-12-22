@@ -10909,8 +10909,10 @@ void RenderFrameHostImpl::OpenURL(blink::mojom::OpenURLParamsPtr params) {
 
   scoped_refptr<InitiatorNavigationState> initiator_navigation_state =
       BrowserContextImpl::From(GetBrowserContext())
-          ->GetInitiatorNavigationState(params->initiator_document_token,
-                                        params->initiator_state_token);
+          ->GetInitiatorNavigationState(
+              params->initiator_navigation_state_params
+                  ->initiator_document_token,
+              params->initiator_navigation_state_params->initiator_state_token);
   // A well behaving renderer should always have an InitiatorNavigationState
   // associated to its `initiator_document_token` and `initiator_state_token`.
   // Terminate those that don't.
@@ -11548,6 +11550,16 @@ RenderFrameHostImpl::GetCurrentInitiatorNavigationState() const {
   return current_navigation_state_;
 }
 
+blink::mojom::InitiatorNavigationStateParamsPtr
+RenderFrameHostImpl::CreateInitiatorNavigationStateParamsForTesting() {
+  mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle> keep_alive;
+  IssueKeepAliveHandle(keep_alive.InitWithNewPipeAndPassReceiver(),
+                       current_initiator_state_token_);
+  return blink::mojom::InitiatorNavigationStateParams::New(
+      current_initiator_state_token_, GetDocumentToken(),
+      std::move(keep_alive));
+}
+
 void RenderFrameHostImpl::SetPolicyContainerHostForTesting(
     scoped_refptr<PolicyContainerHost> policy_container_host,
     const blink::InitiatorStateToken& new_initiator_state_token) {
@@ -11893,10 +11905,10 @@ void RenderFrameHostImpl::AllowPopupThroughCapabilityDelegation() {
 void RenderFrameHostImpl::BeginNavigation(
     blink::mojom::CommonNavigationParamsPtr unvalidated_common_params,
     blink::mojom::BeginNavigationParamsPtr begin_params,
+    blink::mojom::InitiatorNavigationStateParamsPtr
+        initiator_navigation_state_params,
     mojo::PendingRemote<blink::mojom::BlobURLToken> blob_url_token,
     mojo::PendingAssociatedRemote<mojom::NavigationClient> navigation_client,
-    mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle>
-        initiator_navigation_state_keep_alive_handle,
     mojo::PendingReceiver<mojom::NavigationRendererCancellationListener>
         renderer_cancellation_listener,
     mojo::PendingReceiver<
@@ -11929,22 +11941,12 @@ void RenderFrameHostImpl::BeginNavigation(
     return;
   }
 
-  // The renderer process must provide an `initiator_state_token` and an
-  // `initiator_document_token` in `begin_params`. Terminate a renderer process
-  // that sends empty values.
-  if (!begin_params->initiator_state_token.has_value() ||
-      !begin_params->initiator_document_token.has_value()) {
-    bad_message::ReceivedBadMessage(
-        GetProcess(), bad_message::RFH_BEGIN_NAVIGATION_NO_INITIATOR_TOKENS);
-    return;
-  }
-
   scoped_refptr<InitiatorNavigationState> initiator_navigation_state;
   initiator_navigation_state =
       BrowserContextImpl::From(GetBrowserContext())
           ->GetInitiatorNavigationState(
-              begin_params->initiator_document_token.value(),
-              begin_params->initiator_state_token.value());
+              initiator_navigation_state_params->initiator_document_token,
+              initiator_navigation_state_params->initiator_state_token);
 
   // A well-behaving renderer process should always have an
   // InitiatorNavigationState associated to its `initiator_state_token` and
@@ -11962,20 +11964,23 @@ void RenderFrameHostImpl::BeginNavigation(
             : this;
     SCOPED_CRASH_KEY_STRING32(
         "BeginNavigation", "doc_token_status",
-        initiator_rfh ? initiator_rfh->GetInitiatorDocTokenStatusForCrashKey(
-                            begin_params->initiator_document_token.value())
-                      : "destroyed_initiator_rfh");
+        initiator_rfh
+            ? initiator_rfh->GetInitiatorDocTokenStatusForCrashKey(
+                  initiator_navigation_state_params->initiator_document_token)
+            : "destroyed_initiator_rfh");
     SCOPED_CRASH_KEY_STRING32(
         "BeginNavigation", "state_token_status",
-        initiator_rfh ? initiator_rfh->GetInitiatorStateTokenStatusForCrashKey(
-                            begin_params->initiator_state_token.value())
-                      : "destroyed_initiator_rfh");
+        initiator_rfh
+            ? initiator_rfh->GetInitiatorStateTokenStatusForCrashKey(
+                  initiator_navigation_state_params->initiator_state_token)
+            : "destroyed_initiator_rfh");
     SCOPED_CRASH_KEY_STRING32(
         "BeginNavigation", "doc_and_state_match",
-        initiator_rfh ? initiator_rfh->GetInitiatorDocAndStateMatchForCrashKey(
-                            begin_params->initiator_document_token.value(),
-                            begin_params->initiator_state_token.value())
-                      : "not_both_in_rfh");
+        initiator_rfh
+            ? initiator_rfh->GetInitiatorDocAndStateMatchForCrashKey(
+                  initiator_navigation_state_params->initiator_document_token,
+                  initiator_navigation_state_params->initiator_state_token)
+            : "not_both_in_rfh");
     base::debug::DumpWithoutCrashing();
 
     // As a fallback, use the current InitiatorNavigationState.
@@ -12170,13 +12175,11 @@ void RenderFrameHostImpl::BeginNavigation(
     }
   }
 
-  // We can discard the parameter
-  // |initiator_navigation_state_keep_alive_handle|. This is just needed to
-  // ensure that the NavigationStateKeepAlive of the initiator RenderFrameHost
-  // can still be retrieved even if the RenderFrameHost has been deleted in
-  // between. Since the NavigationRequest will be created synchronously as a
-  // result of this function's execution, we don't need to pass
-  // |initiator_navigation_state_keep_alive_handle| along.
+  // We can discard `initiator_navigation_state_params` (including its
+  // `keep_alive_ref`). It is only needed to retrieve the
+  // InitiatorNavigationState and keep it alive until this function runs.
+  // Since the NavigationRequest will be created synchronously as a result of
+  // this function's execution, we don't need to pass it along.
 
   owner_->GetCurrentNavigator().OnBeginNavigation(
       frame_tree_node(), std::move(validated_common_params),

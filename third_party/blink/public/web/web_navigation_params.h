@@ -51,6 +51,7 @@
 #include "third_party/blink/public/web/web_form_element.h"
 #include "third_party/blink/public/web/web_frame_load_type.h"
 #include "third_party/blink/public/web/web_history_item.h"
+#include "third_party/blink/public/web/web_initiator_navigation_state_params.h"
 #include "third_party/blink/public/web/web_navigation_policy.h"
 #include "third_party/blink/public/web/web_navigation_timings.h"
 #include "third_party/blink/public/web/web_navigation_type.h"
@@ -138,10 +139,10 @@ struct BLINK_EXPORT WebNavigationInfo {
   // ScriptInjectionPolicy is kNavigationProtection.
   WebString script_injector_host;
 
-  // Used to retrieve data related to the initiator of the navigation stored in
-  // the browser process.
-  InitiatorStateToken initiator_state_token;
-  DocumentToken initiator_document_token;
+  // Used to retrieve the InitiatorNavigationState related to the
+  // initiator of the navigation stored in the browser process.
+  std::optional<WebInitiatorNavigationStateParams>
+      initiator_navigation_state_params;
 
   // Whether the navigation initiator frame has the
   // |network::mojom::blink::WebSandboxFlags::kDownloads| bit set in its sandbox
@@ -225,11 +226,6 @@ struct BLINK_EXPORT WebNavigationInfo {
 
   // The frame token of the initiator Frame.
   std::optional<LocalFrameToken> initiator_frame_token;
-
-  // A handle for keeping the initiator RenderFrameHost's
-  // NavigationStateKeepAlive alive until we create the NavigationRequest.
-  CrossVariantMojoRemote<mojom::NavigationStateKeepAliveHandleInterfaceBase>
-      initiator_navigation_state_keep_alive_handle;
 
   // Whether this navigation was initiated by the container, e.g. iframe changed
   // src. Only container-initiated navigation report resource timing to the

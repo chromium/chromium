@@ -4,6 +4,7 @@
 
 #include "content/test/navigation_simulator_impl.h"
 
+#include <tuple>
 #include <utility>
 
 #include "base/feature_list.h"
@@ -39,6 +40,7 @@
 #include "third_party/blink/public/common/chrome_debug_urls.h"
 #include "third_party/blink/public/common/navigation/navigation_params.h"
 #include "third_party/blink/public/mojom/loader/mixed_content.mojom.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom.h"
 
 namespace content {
 
@@ -1447,26 +1449,19 @@ bool NavigationSimulatorImpl::SimulateRendererInitiatedStart() {
     return true;
   }
 
-  blink::InitiatorStateToken initiator_state_token =
+  RenderFrameHostImpl* initiator_rfh =
       initiator_frame_host_
           ? static_cast<RenderFrameHostImpl*>(initiator_frame_host_)
-                ->current_initiator_state_token()
-          : render_frame_host_->current_initiator_state_token();
-  blink::DocumentToken initiator_document_token =
-      initiator_frame_host_
-          ? static_cast<RenderFrameHostImpl*>(initiator_frame_host_)
-                ->GetDocumentToken()
-          : render_frame_host_->GetDocumentToken();
+          : render_frame_host_.get();
 
   blink::mojom::BeginNavigationParamsPtr begin_params =
       blink::mojom::BeginNavigationParams::New(
           initiator_frame_host_
               ? std::make_optional(initiator_frame_host_->GetFrameToken())
               : std::nullopt,
-          initiator_state_token, initiator_document_token, headers_,
-          net::LOAD_NORMAL, skip_service_worker_, request_context_type_,
-          mixed_content_context_type_, is_form_submission_,
-          false /* was_initiated_by_link_click */,
+          headers_, net::LOAD_NORMAL, skip_service_worker_,
+          request_context_type_, mixed_content_context_type_,
+          is_form_submission_, false /* was_initiated_by_link_click */,
           blink::mojom::ForceHistoryPush::kNo, searchable_form_url_,
           searchable_form_encoding_, GURL() /* client_side_redirect_url */,
           std::nullopt /* detools_initiator_info */,
@@ -1479,6 +1474,12 @@ bool NavigationSimulatorImpl::SimulateRendererInitiatedStart() {
           false /* is_container_initiated */, false /* has_rel_opener */,
           std::nullopt /* script_tool_invocation_id */,
           /*script_injector_host=*/"");
+  mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle> keep_alive;
+  std::ignore = keep_alive.InitWithNewPipeAndPassReceiver();
+  auto initiator_navigation_state_params =
+      blink::mojom::InitiatorNavigationStateParams::New(
+          initiator_rfh->current_initiator_state_token(),
+          initiator_rfh->GetDocumentToken(), std::move(keep_alive));
   auto common_params = blink::CreateCommonNavigationParams();
   common_params->navigation_start =
       navigation_start_.is_null() ? base::TimeTicks::Now() : navigation_start_;
@@ -1508,9 +1509,10 @@ bool NavigationSimulatorImpl::SimulateRendererInitiatedStart() {
   navigation_client_receiver_ =
       navigation_client_remote.InitWithNewEndpointAndPassReceiver();
   render_frame_host_->frame_host_receiver_for_testing().impl()->BeginNavigation(
-      std::move(common_params), std::move(begin_params), mojo::NullRemote(),
-      std::move(navigation_client_remote), mojo::NullRemote(),
-      mojo::NullReceiver(), mojo::NullReceiver(), mojo::NullReceiver());
+      std::move(common_params), std::move(begin_params),
+      std::move(initiator_navigation_state_params), mojo::NullRemote(),
+      std::move(navigation_client_remote), mojo::NullReceiver(),
+      mojo::NullReceiver(), mojo::NullReceiver());
 
   NavigationRequest* request =
       render_frame_host_->frame_tree_node()->navigation_request();

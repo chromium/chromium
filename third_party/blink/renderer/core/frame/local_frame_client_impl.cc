@@ -49,6 +49,7 @@
 #include "third_party/blink/public/common/user_agent/user_agent_metadata.h"
 #include "third_party/blink/public/mojom/frame/user_activation_update_types.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/loader/fetch_later.mojom-blink.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom-blink.h"
 #include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-blink.h"
 #include "third_party/blink/public/platform/cross_variant_mojo_util.h"
 #include "third_party/blink/public/platform/modules/service_worker/web_service_worker_provider.h"
@@ -626,11 +627,9 @@ void LocalFrameClientImpl::BeginNavigation(
     base::TimeTicks actual_navigation_start,
     const String& href_translate,
     const LocalFrameToken* initiator_frame_token,
-    const InitiatorStateToken& initiator_state_token,
-    const DocumentToken& initiator_document_token,
+    mojom::blink::InitiatorNavigationStateParamsPtr
+        initiator_navigation_state_params,
     SourceLocation* source_location,
-    mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-        initiator_navigation_state_keep_alive_handle,
     bool is_container_initiated,
     bool has_rel_opener,
     mojo::PendingReceiver<mojom::blink::NavigationResumeDeferredCommitListener>
@@ -641,10 +640,9 @@ void LocalFrameClientImpl::BeginNavigation(
     return;
   }
 
-  // |initiator_frame_token| and |initiator_navigation_state_keep_alive_handle|
-  // should either be both specified or both null.
-  DCHECK(!initiator_frame_token ==
-         !initiator_navigation_state_keep_alive_handle);
+  // If |initiator_frame_token| is specified, then
+  // |initiator_navigation_state_params| must also be specified.
+  DCHECK(!initiator_frame_token || initiator_navigation_state_params);
 
   auto navigation_info = std::make_unique<WebNavigationInfo>();
   navigation_info->url_request.CopyFrom(WrappedResourceRequest(request));
@@ -665,12 +663,8 @@ void LocalFrameClientImpl::BeginNavigation(
   navigation_info->blob_url_token = std::move(blob_url_token);
   navigation_info->input_start = input_start_time;
   navigation_info->actual_navigation_start = actual_navigation_start;
-  navigation_info->initiator_state_token = initiator_state_token;
-  navigation_info->initiator_document_token = initiator_document_token;
   navigation_info->initiator_frame_token =
       base::OptionalFromPtr(initiator_frame_token);
-  navigation_info->initiator_navigation_state_keep_alive_handle =
-      std::move(initiator_navigation_state_keep_alive_handle);
   LocalFrame* origin_frame =
       origin_window ? origin_window->GetFrame() : nullptr;
   if (origin_frame) {
@@ -681,16 +675,23 @@ void LocalFrameClientImpl::BeginNavigation(
           origin_frame->GetLocalFrameToken();
     }
     // Similarly, many navigation paths do not pass an
-    // |initiator_navigation_state_keep_alive_handle|.
-    if (!navigation_info->initiator_navigation_state_keep_alive_handle) {
-      navigation_info->initiator_navigation_state_keep_alive_handle =
-          origin_frame->IssueKeepAliveHandle();
+    // |initiator_navigation_state_params|.
+    if (!initiator_navigation_state_params) {
+      initiator_navigation_state_params =
+          origin_frame->GetInitiatorNavigationStateParams();
     }
   } else {
     // TODO(https://crbug.com/1173409 and https://crbug.com/1059959): Check that
     // we always pass an |initiator_frame_token| and an
-    // |initiator_navigation_state_keep_alive_handle| if |origin_window| is not
+    // |initiator_navigation_state_params| if |origin_window| is not
     // set.
+  }
+
+  if (initiator_navigation_state_params) {
+    navigation_info->initiator_navigation_state_params.emplace(
+        initiator_navigation_state_params->initiator_state_token,
+        initiator_navigation_state_params->initiator_document_token,
+        std::move(initiator_navigation_state_params->keep_alive_ref));
   }
 
   // Can be null.

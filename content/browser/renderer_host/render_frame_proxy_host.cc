@@ -58,6 +58,7 @@
 #include "third_party/blink/public/common/storage_key/storage_key.h"
 #include "third_party/blink/public/mojom/frame/frame_owner_properties.mojom.h"
 #include "third_party/blink/public/mojom/messaging/transferable_message.mojom.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom.h"
 #include "third_party/blink/public/mojom/scroll/scroll_into_view_params.mojom.h"
 #include "third_party/perfetto/include/perfetto/tracing/track.h"
 #include "ui/base/mojom/window_open_disposition.mojom-shared.h"
@@ -986,8 +987,10 @@ void RenderFrameProxyHost::OpenURL(blink::mojom::OpenURLParamsPtr params) {
 
   scoped_refptr<InitiatorNavigationState> initiator_navigation_state =
       BrowserContextImpl::From(current_rfh->GetBrowserContext())
-          ->GetInitiatorNavigationState(params->initiator_document_token,
-                                        params->initiator_state_token);
+          ->GetInitiatorNavigationState(
+              params->initiator_navigation_state_params
+                  ->initiator_document_token,
+              params->initiator_navigation_state_params->initiator_state_token);
 
   // A well behaving renderer should always have an InitiatorNavigationState
   // associated to its `initiator_document_token` and `initiator_state_token`.

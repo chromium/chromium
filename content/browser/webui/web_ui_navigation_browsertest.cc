@@ -63,16 +63,15 @@ const char kAddIframeScript[] =
 
 const char kAdditionalScheme[] = "test-webui-scheme";
 
-blink::mojom::OpenURLParamsPtr CreateOpenURLParams(
-    const GURL& url,
-    const RenderFrameHostImpl* rfh) {
+blink::mojom::OpenURLParamsPtr CreateOpenURLParams(const GURL& url,
+                                                   RenderFrameHostImpl* rfh) {
   auto params = blink::mojom::OpenURLParams::New();
   params->url = url;
   params->disposition = ui::mojom::WindowOpenDisposition::kCurrentTab;
   params->should_replace_current_entry = false;
   params->user_gesture = true;
-  params->initiator_state_token = rfh->current_initiator_state_token();
-  params->initiator_document_token = rfh->GetDocumentToken();
+  params->initiator_navigation_state_params =
+      rfh->CreateInitiatorNavigationStateParamsForTesting();
   return params;
 }
 

@@ -183,9 +183,10 @@ class MockFrameHost : public mojom::FrameHost {
   void BeginNavigation(
       blink::mojom::CommonNavigationParamsPtr common_params,
       blink::mojom::BeginNavigationParamsPtr begin_params,
+      blink::mojom::InitiatorNavigationStateParamsPtr
+          initiator_navigation_state_params,
       mojo::PendingRemote<blink::mojom::BlobURLToken> blob_url_token,
       mojo::PendingAssociatedRemote<mojom::NavigationClient>,
-      mojo::PendingRemote<blink::mojom::NavigationStateKeepAliveHandle>,
       mojo::PendingReceiver<mojom::NavigationRendererCancellationListener>,
       mojo::PendingReceiver<
           mojom::NavigationRendererIgnoreDuplicateNavigationListener>,

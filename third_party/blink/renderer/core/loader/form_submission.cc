@@ -180,12 +180,10 @@ inline FormSubmission::FormSubmission(
     WebFrameLoadType load_type,
     LocalDOMWindow* origin_window,
     const LocalFrameToken& initiator_frame_token,
-    const InitiatorStateToken& initiator_state_token,
-    const DocumentToken& initiator_document_token,
+    mojom::blink::InitiatorNavigationStateParamsPtr
+        initiator_navigation_state_params,
     bool has_rel_opener,
-    SourceLocation* source_location,
-    mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-        initiator_navigation_state_keep_alive_handle)
+    SourceLocation* source_location)
     : method_(method),
       action_(action),
       target_(target),
@@ -200,15 +198,13 @@ inline FormSubmission::FormSubmission(
       load_type_(load_type),
       origin_window_(origin_window),
       initiator_frame_token_(initiator_frame_token),
-      initiator_state_token_(initiator_state_token),
-      initiator_document_token_(initiator_document_token),
+      initiator_navigation_state_params_(
+          std::move(initiator_navigation_state_params)),
       has_rel_opener_(has_rel_opener),
       input_start_time_(CurrentInputEvent::Get()
                             ? CurrentInputEvent::Get()->TimeStamp()
                             : base::TimeTicks()),
-      source_location_(source_location),
-      initiator_navigation_state_keep_alive_handle_(
-          std::move(initiator_navigation_state_keep_alive_handle)) {}
+      source_location_(source_location) {}
 
 inline FormSubmission::FormSubmission(const String& result)
     : method_(kDialogMethod), result_(result) {}
@@ -449,11 +445,9 @@ FormSubmission* FormSubmission::Create(HTMLFormElement* form,
       event, frame_request.GetNavigationPolicy(), triggering_event_info, reason,
       std::move(resource_request), target_frame, load_type,
       form->GetDocument().domWindow(), form_local_frame->GetLocalFrameToken(),
-      form_local_frame->GetInitiatorStateToken(),
-      form_local_frame->GetDocumentToken(),
+      frame_request.TakeInitiatorNavigationStateParams(),
       frame_request.GetWindowFeatures().explicit_opener,
-      CaptureSourceLocation(form->GetDocument().domWindow()),
-      form_local_frame->IssueKeepAliveHandle());
+      CaptureSourceLocation(form->GetDocument().domWindow()));
 
   if (auto invocation_id = form->GetActiveWebMCPToolInvocationId()) {
     form_submission->script_tool_invocation_id_ = invocation_id;
@@ -497,16 +491,13 @@ void FormSubmission::NotifyInspector() {
 void FormSubmission::Navigate() {
   probe::AsyncTask async_task(origin_window_.Get(), &async_task_context_);
 
-  FrameLoadRequest frame_request(origin_window_.Get(), *resource_request_);
+  FrameLoadRequest frame_request(origin_window_.Get(), *resource_request_,
+                                 std::move(initiator_navigation_state_params_));
   frame_request.SetNavigationPolicy(navigation_policy_);
   frame_request.SetClientNavigationReason(reason_);
   frame_request.SetSourceElement(submitter_);
   frame_request.SetTriggeringEventInfo(triggering_event_info_);
   frame_request.SetInitiatorFrameToken(initiator_frame_token_);
-  frame_request.SetInitiatorStateToken(initiator_state_token_);
-  frame_request.SetInitiatorDocumentToken(initiator_document_token_);
-  frame_request.SetInitiatorNavigationStateKeepAliveHandle(
-      std::move(initiator_navigation_state_keep_alive_handle_));
   frame_request.SetSourceLocation(source_location_);
   frame_request.SetInputStartTime(input_start_time_);
   if (script_tool_invocation_id_) {

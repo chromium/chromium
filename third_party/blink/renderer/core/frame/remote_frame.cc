@@ -244,16 +244,15 @@ void RemoteFrame::Navigate(FrameLoadRequest& frame_request,
   bool initiator_frame_is_ad = false;
   bool is_ad_script_in_stack = false;
 
+  // If |initiator_frame_token| is specified, then
+  // |initiator_navigation_state_params| must also be specified.
+  // TODO(crbug.com/510258191): Check that they are always specified.
   std::optional<LocalFrameToken> initiator_frame_token =
       base::OptionalFromPtr(frame_request.GetInitiatorFrameToken());
-  mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-      initiator_navigation_state_keep_alive_handle =
-          frame_request.TakeInitiatorNavigationStateKeepAliveHandle();
-
-  // |initiator_frame_token| and |initiator_navigation_state_keep_alive_handle|
-  // should either be both specified or both null.
-  DCHECK(!initiator_frame_token ==
-         !initiator_navigation_state_keep_alive_handle);
+  mojom::blink::InitiatorNavigationStateParamsPtr
+      initiator_navigation_state_params =
+          frame_request.TakeInitiatorNavigationStateParams();
+  DCHECK(!initiator_frame_token || initiator_navigation_state_params);
 
   initiator_frame_has_download_sandbox_flag =
       window->IsSandboxed(network::mojom::blink::WebSandboxFlags::kDownloads);
@@ -268,14 +267,16 @@ void RemoteFrame::Navigate(FrameLoadRequest& frame_request,
 
     if (!initiator_frame_token) {
       initiator_frame_token = window->GetFrame()->GetLocalFrameToken();
-      initiator_navigation_state_keep_alive_handle =
-          window->GetFrame()->IssueKeepAliveHandle();
+    }
+    if (!initiator_navigation_state_params) {
+      initiator_navigation_state_params =
+          window->GetFrame()->GetInitiatorNavigationStateParams();
     }
   }
 
   // TODO(https://crbug.com/1173409 and https://crbug.com/1059959): Check that
   // we always have valid |initiator_frame_token| and
-  // |initiator_navigation_state_keep_alive_handle|.
+  // |initiator_navigation_state_params|.
   ResourceRequest& request = frame_request.GetResourceRequest();
   DCHECK(request.RequestorOrigin().get());
 
@@ -302,10 +303,8 @@ void RemoteFrame::Navigate(FrameLoadRequest& frame_request,
   params->triggering_event_info = mojom::blink::TriggeringEventInfo::kUnknown;
   params->blob_url_token = frame_request.GetBlobURLToken();
   params->href_translate = String(frame_request.HrefTranslate().Latin1());
-  params->initiator_state_token = frame_request.GetInitiatorStateToken();
-  params->initiator_document_token = frame_request.GetInitiatorDocumentToken();
-  params->initiator_navigation_state_keep_alive_handle =
-      std::move(initiator_navigation_state_keep_alive_handle);
+  params->initiator_navigation_state_params =
+      std::move(initiator_navigation_state_params);
   params->initiator_frame_token =
       base::OptionalFromPtr(base::OptionalToPtr(initiator_frame_token));
   params->source_location = network::mojom::blink::SourceLocation::New();

@@ -52,6 +52,7 @@
 #include "third_party/blink/public/mojom/devtools/devtools_agent.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/frame/remote_frame.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/frame/triggering_event_info.mojom-blink-forward.h"
+#include "third_party/blink/public/mojom/navigation/initiator_navigation_state.mojom-blink-forward.h"
 #include "third_party/blink/public/mojom/scroll/scroll_enums.mojom-blink-forward.h"
 #include "third_party/blink/public/platform/scheduler/web_scoped_virtual_time_pauser.h"
 #include "third_party/blink/public/platform/web_background_resource_fetch_assets.h"
@@ -196,11 +197,9 @@ class CORE_EXPORT LocalFrameClient : public FrameClient {
       base::TimeTicks actual_navigation_start,
       const String& href_translate,
       const LocalFrameToken* initiator_frame_token,
-      const InitiatorStateToken& initiator_state_token,
-      const DocumentToken& initiator_document_token,
+      mojom::blink::InitiatorNavigationStateParamsPtr
+          initiator_navigation_state_params,
       SourceLocation* source_location,
-      mojo::PendingRemote<mojom::blink::NavigationStateKeepAliveHandle>
-          initiator_navigation_state_keep_alive_handle,
       bool is_container_initiated,
       bool has_rel_opener,
       mojo::PendingReceiver<
