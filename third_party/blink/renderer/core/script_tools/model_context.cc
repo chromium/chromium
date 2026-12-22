@@ -477,47 +477,28 @@ class ModelContext::ToolFunctionFinishedCallback
   ~ToolFunctionFinishedCallback() override = default;
 
   void React(ScriptState* script_state, ScriptValue value) {
-    if (success_) {
-      String result;
-      {
-        v8::TryCatch try_catch(script_state->GetIsolate());
-        v8::Local<v8::Context> context = script_state->GetContext();
-        v8::Local<v8::String> v8_result;
-        if (value.IsObject()) {
-          // Serializing to JSON runs script and can throw, e.g. for a cyclic
-          // object, a BigInt property, or a throwing getter or toJSON().
-          if (!v8::JSON::Stringify(context, value.V8Value())
-                   .ToLocal(&v8_result)) {
-            CHECK(try_catch.HasCaught());
-            HandleFailure(
-                script_state,
-                ScriptValue(script_state->GetIsolate(), try_catch.Exception()),
-                /*is_tool_rejection=*/false);
-            return;
-          }
-        } else {
-          // `value` is a primitive, and Symbol is the only primitive whose
-          // string conversion throws.
-          if (!value.V8Value()->ToString(context).ToLocal(&v8_result)) {
-            CHECK(try_catch.HasCaught());
-            HandleFailure(
-                script_state,
-                ScriptValue(script_state->GetIsolate(), try_catch.Exception()),
-                /*is_tool_rejection=*/false);
-            return;
-          }
-        }
-        result = ToBlinkString<String>(script_state->GetIsolate(), v8_result,
-                                       kDoNotExternalize);
-      }
-
-      if (result.empty()) {
-        result = "Operation succeeded";
-      }
-      model_context_->OnToolExecuted(invocation_id_, result);
-    } else {
+    if (!success_) {
       HandleFailure(script_state, value, /*is_tool_rejection=*/true);
+      return;
     }
+    String result;
+    {
+      // Serializing to JSON runs script, and fails for values that JSON can't
+      // represent. See `SerializeToolResultToJSON()`. That script can also
+      // detach this document, which `HandleFailure()` and `OnToolExecuted()`
+      // tolerate: the browser then ignores the reply.
+      v8::TryCatch try_catch(script_state->GetIsolate());
+      result = SerializeToolResultToJSON(script_state, value.V8Value());
+      if (result.IsNull()) {
+        CHECK(try_catch.HasCaught());
+        HandleFailure(
+            script_state,
+            ScriptValue(script_state->GetIsolate(), try_catch.Exception()),
+            /*is_tool_rejection=*/false);
+        return;
+      }
+    }
+    model_context_->OnToolExecuted(invocation_id_, result);
   }
 
   void Trace(Visitor* visitor) const override {
@@ -532,6 +513,13 @@ class ModelContext::ToolFunctionFinishedCallback
   void HandleFailure(ScriptState* script_state,
                      ScriptValue value,
                      bool is_tool_rejection) {
+    // Script that ran before this (e.g., a getter in the tool's result) can
+    // have detached this document, whose reply the browser then ignores (it
+    // settles the call with an "AbortError"), so there's nothing to report.
+    ExecutionContext* context = model_context_->GetExecutionContext();
+    if (!context) {
+      return;
+    }
     v8::Isolate* isolate = script_state->GetIsolate();
     v8::Local<v8::Message> message =
         v8::Exception::CreateMessage(isolate, value.V8Value());
@@ -539,20 +527,17 @@ class ModelContext::ToolFunctionFinishedCallback
     if (message_text.empty()) {
       message_text = "Unknown error";
     }
-    SourceLocation* location = CaptureSourceLocation(
-        isolate, message, model_context_->GetExecutionContext());
+    SourceLocation* location = CaptureSourceLocation(isolate, message, context);
 
-    model_context_->GetExecutionContext()->AddConsoleMessage(
-        MakeGarbageCollected<ConsoleMessage>(
-            mojom::blink::ConsoleMessageSource::kJavaScript,
-            mojom::blink::ConsoleMessageLevel::kError,
-            "WebMCP tool execution failed: " + message_text, location));
+    context->AddConsoleMessage(MakeGarbageCollected<ConsoleMessage>(
+        mojom::blink::ConsoleMessageSource::kJavaScript,
+        mojom::blink::ConsoleMessageLevel::kError,
+        "WebMCP tool execution failed: " + message_text, location));
 
     // Forward the tool's rejection reason to the caller as a
     // `ToolExecutionError`. Platform failures, like an unserializable result,
     // keep rejecting the caller with an `OperationError`.
     std::optional<ToolRejection> rejection;
-    ExecutionContext* context = model_context_->GetExecutionContext();
     if (is_tool_rejection && RuntimeEnabledFeatures::WebMCPv2Enabled(context)) {
       // Both steps run script, so compute them in spec order. That script can
       // detach this document, which is fine: nothing below needs its frame,
@@ -1862,7 +1847,10 @@ void ModelContext::OnExecuteScriptToolCompleted(
         resolver->GetScriptState()->ContextIsValid());
 
   if (!error.has_value()) {
-    resolver->Resolve(result);
+    // The tool's document sent its result as JSON (see
+    // `SerializeToolResultToJSON()`), but this resolves with a string, the way
+    // it did before results were JSON.
+    resolver->Resolve(ToolResultToLegacyString(result));
     return;
   }
 

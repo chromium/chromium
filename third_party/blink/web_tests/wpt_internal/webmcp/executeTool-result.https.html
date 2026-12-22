@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>WebMCP: executeTool() resolves with the tool's result as a string</title>
+<script src="/resources/testharness.js"></script>
+<script src="/resources/testharnessreport.js"></script>
+</head>
+<body>
+<script>
+// A tool's document reports its result as JSON (which Chrome's agent gets as
+// is, quotes and escapes included), but `executeTool()` predates that, and
+// keeps resolving with what it always did: the text of a string result (e.g.,
+// `hello`, not `"hello"`), and the JSON text of any other result. Results that
+// JSON can't represent are the exception: `undefined` is reported as `null`,
+// which WebMCP substitutes before serializing (`JSON.stringify(undefined)` is
+// undefined, not JSON), non-finite numbers become `null` as `JSON.stringify()`
+// makes them, and the rest fail the call.
+
+const date = new Date(0);
+const cases = [
+  {description: 'a string', result: 'hello', expected: 'hello'},
+  {
+    description: 'a string with quotes',
+    result: 'say "hi"',
+    expected: 'say "hi"',
+  },
+  {description: 'a string that looks like JSON', result: '42', expected: '42'},
+  {
+    // `JSON.stringify()` escapes an unpaired surrogate; decoding it must keep
+    // it, rather than replace it with U+FFFD or leave the escape in.
+    description: 'a string with an unpaired surrogate',
+    result: 'a\uD800b',
+    expected: 'a\uD800b',
+  },
+  // This used to resolve with "Operation succeeded".
+  {description: 'the empty string', result: '', expected: ''},
+  {description: 'a number', result: 42, expected: '42'},
+  {description: 'null', result: null, expected: 'null'},
+  {
+    description: 'an object',
+    result: {a: [1, 'two']},
+    expected: '{"a":[1,"two"]}',
+  },
+  // These used to resolve with "undefined", "NaN", "Infinity", and the date's
+  // JSON, quotes included.
+  {description: 'undefined', result: undefined, expected: 'null'},
+  {description: 'NaN', result: NaN, expected: 'null'},
+  {description: 'Infinity', result: Infinity, expected: 'null'},
+  {description: 'a Date', result: date, expected: date.toJSON()},
+  // These used to resolve with "10" and "undefined".
+  {description: 'a BigInt', result: 10n, rejects: 'OperationError'},
+  {description: 'a function', result: () => {}, rejects: 'OperationError'},
+];
+
+let toolCount = 0;
+for (const {description, result, expected, rejects} of cases) {
+  promise_test(async t => {
+    const name = `tool_${++toolCount}`;
+    const controller = new AbortController();
+    t.add_cleanup(() => controller.abort());
+    await document.modelContext.registerTool({
+      name,
+      description: 'Returns a result',
+      execute: () => result,
+    }, {signal: controller.signal});
+
+    const tools = await document.modelContext.getTools();
+    const tool = tools.find(tool => tool.name === name);
+    assert_true(!!tool, `${name} is registered`);
+    const execution = document.modelContext.executeTool(tool, {});
+    if (rejects) {
+      await promise_rejects_dom(t, rejects, execution);
+    } else {
+      assert_equals(await execution, expected);
+    }
+  }, `executeTool() for a tool that returns ${description}`);
+}
+</script>
+</body>
+</html>

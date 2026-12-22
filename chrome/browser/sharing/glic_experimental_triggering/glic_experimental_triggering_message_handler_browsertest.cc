@@ -12,6 +12,7 @@
 #include "base/base64.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/strings/strcat.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_future.h"
@@ -1182,8 +1183,9 @@ IN_PROC_BROWSER_TEST_F(GlicExperimentalTriggeringScriptToolsBrowserTest,
   ASSERT_EQ(exec_resp.actions_result().script_tool_results_size(), 1);
   EXPECT_EQ(exec_resp.actions_result().script_tool_results(0).tool_name(),
             kTestToolName);
+  // The tool's result, a string, as the JSON that the tool's document reports.
   EXPECT_EQ(exec_resp.actions_result().script_tool_results(0).result(),
-            kTestToolResult);
+            base::StrCat({"\"", kTestToolResult, "\""}));
 }
 
 #if BUILDFLAG(IS_ANDROID)

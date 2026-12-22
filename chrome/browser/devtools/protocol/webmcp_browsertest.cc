@@ -155,7 +155,8 @@ IN_PROC_BROWSER_TEST_P(DevToolsScriptToolTest, EmitsCdpEvents) {
       actor::MakeScriptToolRequest(*main_frame(), "echo", input_arguments);
   auto [action_result, response] = RunScriptTool(std::move(action));
 
-  EXPECT_EQ(response->result, "test_input");
+  // The tool's result, a string, as the JSON that the tool's document reports.
+  EXPECT_EQ(response->result, R"("test_input")");
 
   client.WaitForInvokedEvent();
   ASSERT_EQ(client.invoked_events().size(), 1u);

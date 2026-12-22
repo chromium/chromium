@@ -30,6 +30,7 @@
 #include "third_party/blink/public/web/web_script_source.h"
 #include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/events/native_event_listener.h"
+#include "third_party/blink/renderer/core/execution_context/agent.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
@@ -46,6 +47,7 @@
 #include "third_party/blink/renderer/platform/bindings/source_location.h"
 #include "third_party/blink/renderer/platform/heap/persistent.h"
 #include "third_party/blink/renderer/platform/heap/thread_state.h"
+#include "third_party/blink/renderer/platform/scheduler/public/event_loop.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 #include "third_party/blink/renderer/platform/testing/unit_test_helpers.h"
 #include "third_party/blink/renderer/platform/weborigin/security_origin.h"
@@ -159,7 +161,11 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
   void GetScriptTools(
       const Vector<scoped_refptr<const SecurityOrigin>>& from_origins,
       GetScriptToolsCallback callback) override {
-    std::move(callback).Run({});
+    Vector<mojom::blink::ExposedScriptToolPtr> tools;
+    for (const auto& tool : exposed_tools_) {
+      tools.push_back(tool.Clone());
+    }
+    std::move(callback).Run(std::move(tools));
   }
 
   void ExecuteRemoteScriptTool(
@@ -170,6 +176,10 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
           expected_target_origin,
       const ::blink::String& input_arguments,
       ExecuteRemoteScriptToolCallback callback) override {
+    if (remote_result_) {
+      std::move(callback).Run(*remote_result_, std::nullopt, nullptr);
+      return;
+    }
     std::move(callback).Run(
         String(), mojom::blink::ExecuteRemoteScriptToolError::kNotFoundError,
         nullptr);
@@ -209,6 +219,15 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
 
   mojom::blink::ModelContext& model_context() { return *model_context_; }
 
+  // Makes `GetScriptTools()` return `tools`.
+  void set_exposed_tools(Vector<mojom::blink::ExposedScriptToolPtr> tools) {
+    exposed_tools_ = std::move(tools);
+  }
+
+  // Makes `ExecuteRemoteScriptTool()` succeed with `result`, as if the tool's
+  // document had sent it, instead of failing with `kNotFoundError`.
+  void set_remote_result(const String& result) { remote_result_ = result; }
+
   // The values received by `SetScriptToolsReady()`, in order.
   const Vector<bool>& script_tools_ready_updates() const {
     return script_tools_ready_updates_;
@@ -222,6 +241,8 @@ class MockModelContextHost : public mojom::blink::ModelContextHost {
   int observed_frame_tokens_update_count_ = 0;
   HashMap<ScriptToolToken, String> tool_names_by_id_;
   Vector<bool> script_tools_ready_updates_;
+  Vector<mojom::blink::ExposedScriptToolPtr> exposed_tools_;
+  std::optional<String> remote_result_;
 };
 
 class ModelContextTestBase : public SimTest {
@@ -737,7 +758,7 @@ TEST_F(ModelContextTest, ExecuteTool_UnparseableInput) {
   // Valid input runs the tool, and activates it.
   auto result = execute_tool("{}");
   ASSERT_TRUE(result.has_value());
-  EXPECT_EQ(result.value(), "executed");
+  EXPECT_EQ(result.value(), R"("executed")");
   EXPECT_EQ(EvalJsInteger("window.inputs.length"), 1);
   EXPECT_EQ(EvalJsString("window.activations.join()"), "tool");
 }
@@ -903,7 +924,7 @@ TEST_F(ModelContextTest, CancelToolAfterFinished) {
       base::BindLambdaForTesting(
           [&](base::expected<String, ScriptToolError> res) {
             EXPECT_TRUE(res.has_value());
-            EXPECT_EQ(res.value(), "done");
+            EXPECT_EQ(res.value(), R"("done")");
             run_loop.Quit();
           }));
 
@@ -1600,6 +1621,128 @@ TEST_F(ModelContextTest, ObservedFrameTokensRoundTrip) {
   test::RunPendingTasks();
   EXPECT_EQ(mock_model_context_host_.observed_frame_tokens_update_count(), 2);
   EXPECT_TRUE(mock_model_context_host_.observed_frame_tokens().empty());
+}
+
+// Registers tools that resolve with a variety of values.
+constexpr char kResultToolsPage[] = R"HTML(<!DOCTYPE html>
+  <script>
+  for (const [name, result] of Object.entries({
+    string: "hello",
+    empty_string: "",
+    number: 42,
+    object: {a: [1, "two"]},
+    no_result: undefined,
+    not_a_number: NaN,
+    symbol: Symbol("result"),
+    bigint: 10n,
+    function: () => {},
+  })) {
+    document.modelContext.registerTool({
+      name,
+      description: name,
+      execute: async () => result,
+    });
+  }
+  </script>
+)HTML";
+
+class ModelContextToolResultTest : public ModelContextTest {
+ protected:
+  void LoadPage(const String& html) {
+    SimRequest main_resource("https://example.com/", "text/html");
+    LoadURL("https://example.com/");
+    main_resource.Complete(html);
+    test::RunPendingTasks();
+  }
+
+  // Executes the tool named `name` as an agent would, and returns the result
+  // string that the tool's document produces, or "error" if the call fails.
+  String ExecuteToolAndGetResult(const String& name) {
+    auto* model_context = ModelContextSupplement::modelContext(GetDocument());
+    base::test::TestFuture<base::expected<String, ScriptToolError>> future;
+    ExecuteToolById(model_context, ToolInvocationToken(),
+                    ToolIdFor(model_context, name), "{}", future.GetCallback());
+    // Run the reactions to the promise that the tool returned.
+    GetDocument().GetAgent().event_loop()->PerformMicrotaskCheckpoint();
+    base::expected<String, ScriptToolError> result = future.Take();
+    if (!result.has_value()) {
+      EXPECT_EQ(result.error(), ScriptToolErrorCode::kToolInvocationFailed);
+      return "error";
+    }
+    return result.value();
+  }
+
+  // Calls `document.modelContext.executeTool()` from script, for a tool whose
+  // execution the mock browser completes with `result`, as if the tool's
+  // document had sent it. Returns the type and JSON serialization of the value
+  // that `executeTool()` resolves with, or the name of the error it rejects
+  // with.
+  String ExecuteToolFromScript(const String& result) {
+    auto exposed_tool = mojom::blink::ExposedScriptTool::New();
+    exposed_tool->tool = mojom::blink::ScriptTool::New();
+    exposed_tool->tool->tool_id = ScriptToolToken();
+    exposed_tool->tool->name = "remote_tool";
+    exposed_tool->tool_owner_frame_token =
+        GetDocument().GetFrame()->GetFrameToken();
+    exposed_tool->origin =
+        SecurityOrigin::CreateFromString("https://example.com");
+    Vector<mojom::blink::ExposedScriptToolPtr> tools;
+    tools.push_back(std::move(exposed_tool));
+    mock_model_context_host_.set_exposed_tools(std::move(tools));
+    mock_model_context_host_.set_remote_result(result);
+
+    MainFrame().ExecuteScript(WebScriptSource(R"JS(
+      window.settled = undefined;
+      document.modelContext.getTools()
+          .then(([tool]) => document.modelContext.executeTool(tool, {}))
+          .then(value => {
+                  window.settled = `${typeof value}:${JSON.stringify(value)}`;
+                },
+                error => { window.settled = `rejected:${error.name}`; });
+    )JS"));
+    EXPECT_TRUE(base::test::RunUntil([&] {
+      v8::HandleScope handle_scope(Window().GetIsolate());
+      return EvalJsBoolean("window.settled !== undefined");
+    }));
+    v8::HandleScope handle_scope(Window().GetIsolate());
+    return EvalJsString("window.settled");
+  }
+};
+
+// A tool's document reports its result as JSON (see
+// `SerializeToolResultToJSON()`). This is the wire format, which the agent and
+// DevTools receive as is, while `executeTool()` decodes string results: see
+// wpt_internal/webmcp/executeTool-result.https.html.
+TEST_F(ModelContextToolResultTest, JSONResult) {
+  ScopedWebMCPv2ForTest scoped_webmcp_v2(true);
+  LoadPage(kResultToolsPage);
+
+  EXPECT_EQ(ExecuteToolAndGetResult("string"), R"("hello")");
+  EXPECT_EQ(ExecuteToolAndGetResult("empty_string"), R"("")");
+  EXPECT_EQ(ExecuteToolAndGetResult("number"), "42");
+  EXPECT_EQ(ExecuteToolAndGetResult("object"), R"({"a":[1,"two"]})");
+  // JSON can't represent `undefined`, so a tool that returns nothing reports
+  // `null`. `JSON.stringify()` turns NaN into `null` too.
+  EXPECT_EQ(ExecuteToolAndGetResult("no_result"), "null");
+  EXPECT_EQ(ExecuteToolAndGetResult("not_a_number"), "null");
+  // Other values that JSON can't represent fail the call.
+  EXPECT_EQ(ExecuteToolAndGetResult("symbol"), "error");
+  EXPECT_EQ(ExecuteToolAndGetResult("bigint"), "error");
+  EXPECT_EQ(ExecuteToolAndGetResult("function"), "error");
+}
+
+// The results that `executeTool()` can get from the browser but that no web
+// test can produce. The web-observable cases are covered by
+// wpt_internal/webmcp/executeTool-result.https.html.
+TEST_F(ModelContextToolResultTest, ExecuteToolResolvesWithString) {
+  LoadPage("<!DOCTYPE html>");
+
+  // A null result means that a declarative tool's form submission navigated.
+  EXPECT_EQ(ExecuteToolFromScript(String()), "object:null");
+  // Only a compromised renderer sends a result that isn't JSON, which resolves
+  // `executeTool()` as is.
+  EXPECT_EQ(ExecuteToolFromScript(R"("unterminated)"),
+            R"(string:"\"unterminated")");
 }
 
 }  // namespace blink

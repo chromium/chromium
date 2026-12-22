@@ -80,6 +80,7 @@
 #include "third_party/blink/renderer/core/loader/mixed_content_checker.h"
 #include "third_party/blink/renderer/core/page/chrome_client.h"
 #include "third_party/blink/renderer/core/page/page.h"
+#include "third_party/blink/renderer/core/script_tools/json_helpers.h"
 #include "third_party/blink/renderer/core/script_tools/model_context_supplement.h"
 #include "third_party/blink/renderer/platform/bindings/exception_state.h"
 #include "third_party/blink/renderer/platform/heap/collection_support/heap_hash_map.h"
@@ -313,39 +314,16 @@ void HTMLFormElement::HandleWebMcpToolResponse(HTMLFormMcpTool* tool,
     return;
   }
   if (resolved) {
-    String result;
-    if (value.IsObject()) {
-      v8::TryCatch try_catch(script_state->GetIsolate());
-      v8::Local<v8::String> json_string;
-      if (v8::JSON::Stringify(script_state->GetContext(), value.V8Value())
-              .ToLocal(&json_string)) {
-        result = ToBlinkString<String>(script_state->GetIsolate(), json_string,
-                                       kDoNotExternalize);
-      } else {
-        tool->CallDoneCallback(base::unexpected(
-            ScriptToolError(ScriptToolErrorCode::kToolInvocationFailed,
-                            "respondWith promise resolved with an object that "
-                            "could not be serialized to JSON")));
-        return;
-      }
-    }
-
+    // Like an imperative tool's result, this is reported as JSON; see
+    // `SerializeToolResultToJSON()`.
+    v8::TryCatch try_catch(script_state->GetIsolate());
+    String result = SerializeToolResultToJSON(script_state, value.V8Value());
     if (result.IsNull()) {
-      // Objects were handled above, so `value` is a primitive here. Symbol is
-      // the only primitive whose string conversion throws.
-      v8::TryCatch try_catch(script_state->GetIsolate());
-      v8::Local<v8::String> string;
-      if (!value.V8Value()
-               ->ToString(script_state->GetContext())
-               .ToLocal(&string)) {
-        tool->CallDoneCallback(base::unexpected(
-            ScriptToolError(ScriptToolErrorCode::kToolInvocationFailed,
-                            "respondWith promise resolved with a value that "
-                            "could not be converted to a string")));
-        return;
-      }
-      result = ToBlinkString<String>(script_state->GetIsolate(), string,
-                                     kDoNotExternalize);
+      tool->CallDoneCallback(base::unexpected(
+          ScriptToolError(ScriptToolErrorCode::kToolInvocationFailed,
+                          "respondWith promise resolved with a value that "
+                          "could not be serialized to JSON")));
+      return;
     }
     tool->CallDoneCallback(result);
   } else {

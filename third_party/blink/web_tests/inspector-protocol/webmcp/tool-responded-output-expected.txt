@@ -1,0 +1,13 @@
+Tests that WebMCP toolResponded reports a tool's result as the JSON value that the tool's document reports, so that a string result stays a string, even if its text is JSON.
+empty_string_tool: Completed ""
+infinity_tool: Completed null
+json_looking_string_tool: Completed "42"
+json_object_string_tool: Completed "{\"a\":1}"
+null_tool: Completed null
+number_tool: Completed 42
+object_tool: Completed {"a":[1,"two"]}
+quoted_string_tool: Completed "say \"hi\""
+string_tool: Completed "hello"
+surrogate_string_tool: Completed "a\ud800b"
+undefined_tool: Completed null
+

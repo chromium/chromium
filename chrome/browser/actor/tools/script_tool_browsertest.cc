@@ -166,7 +166,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, Basic) {
       )JSON";
   auto action = MakeScriptToolRequest(*main_frame(), "echo", input_arguments);
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "This is an example sentence.");
+  EXPECT_EQ(response->result, R"("This is an example sentence.")");
   EXPECT_EQ(response->input_arguments, input_arguments);
   EXPECT_EQ(response->tool->name, "echo");
   ASSERT_TRUE(response->tool->natural_language_properties);
@@ -223,7 +223,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, NavigateAfterResponse) {
     )JSON";
   auto action = MakeScriptToolRequest(*main_frame(), "echo", input_arguments);
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "This is an example sentence.");
+  EXPECT_EQ(response->result, R"("This is an example sentence.")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, DeclarativeToolCrossDocument) {
@@ -373,8 +373,9 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, Histograms) {
                                       true, 1);
   histogram_tester.ExpectUniqueSample("Actor.Tools.ScriptTool.ActionResultCode",
                                       mojom::ActionResultCode::kOk, 1);
+  // The tool's result, as the JSON that the tool's document reports.
   histogram_tester.ExpectUniqueSample("Actor.Tools.ScriptTool.OutputSizeBytes",
-                                      std::string("test").size(), 1);
+                                      std::string(R"("test")").size(), 1);
 
   // Test a failure case.
   const std::string input_arguments = R"JSON({})JSON";
@@ -417,7 +418,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, UnparseableInput) {
   // Valid input runs the tool, and activates it.
   auto [action_result, response] = RunScriptTool(
       MakeScriptToolRequest(*main_frame(), "echo", R"({"text": "hi"})"));
-  EXPECT_EQ(response->result, "hi");
+  EXPECT_EQ(response->result, R"("hi")");
   EXPECT_EQ(content::EvalJs(web_contents(), "window.activations.join()"),
             "echo");
 }
@@ -442,7 +443,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, HasTransientUserActivation) {
 
   auto action = MakeScriptToolRequest(*main_frame(), "check_activation", "{}");
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "true");
+  EXPECT_EQ(response->result, R"("true")");
 }
 
 // Tests the tool re-registration race for the actor: the page content (APC) is
@@ -506,7 +507,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, ObservedToolIsExecuted) {
   auto action = MakeScriptToolRequest(*main_frame(), "echo",
                                       R"JSON({"text": "test"})JSON");
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "test");
+  EXPECT_EQ(response->result, R"("test")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, WindowOpenTopLevelNavigate) {
@@ -543,7 +544,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, WindowOpenTopLevelNavigate) {
   EXPECT_EQ(results[0]
                 .tool_result.deprecated_action_result()
                 ->script_tool_response->result,
-            "opened");
+            R"("opened")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, WindowOpenSucceeds) {
@@ -577,7 +578,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, WindowOpenSucceeds) {
   EXPECT_EQ(results[0]
                 .tool_result.deprecated_action_result()
                 ->script_tool_response->result,
-            "opened");
+            R"("opened")");
 
   // Validate the newly opened window is not included in the observation's tab
   // list, but is included in the window observations.
@@ -641,10 +642,12 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool,
   nav_observer.Wait();
 
   auto results = result.Get();
+  // The tool returns a string of JSON, which the tool's document reports as
+  // the JSON of that string.
   EXPECT_EQ(results[0]
                 .tool_result.deprecated_action_result()
                 ->script_tool_response->result,
-            R"({"first":"opened","second":"blocked"})");
+            R"("{\"first\":\"opened\",\"second\":\"blocked\"}")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, NavigationFailed) {
@@ -876,7 +879,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, SameOriginSubframeInDocument) {
       R"JSON({"text": "same_origin_subframe"})JSON";
   auto action = MakeScriptToolRequest(subframe, "echo", input_arguments);
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "same_origin_subframe");
+  EXPECT_EQ(response->result, R"("same_origin_subframe")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, SameOriginSubframeNavigates) {
@@ -903,7 +906,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool,
       R"JSON({"text": "cross_origin_subframe"})JSON";
   auto action = MakeScriptToolRequest(subframe, "echo", input_arguments);
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "cross_origin_subframe");
+  EXPECT_EQ(response->result, R"("cross_origin_subframe")");
 
   // Navigating the subframe before invoking the tool invalidates the old
   // subframe document ID (kTabWentAway).
@@ -944,7 +947,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool,
       R"JSON({"text": "opaque_origin_subframe"})JSON";
   auto action = MakeScriptToolRequest(subframe, "echo", input_arguments);
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "opaque_origin_subframe");
+  EXPECT_EQ(response->result, R"("opaque_origin_subframe")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptTool, ToolReentrantExecution) {
@@ -1345,7 +1348,7 @@ IN_PROC_BROWSER_TEST_F(
                 .at(0)
                 .tool_result.deprecated_action_result()
                 ->script_tool_response->result,
-            "trigger_tool result");
+            R"("trigger_tool result")");
   EXPECT_THAT(GetObservedToolNames(),
               testing::UnorderedElementsAre("trigger_tool", "deferred_tool"));
 }
@@ -1498,7 +1501,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
   auto action = MakeScriptToolRequest(*main_frame(), "multi_step_checkout",
                                       R"JSON({"item": "widget"})JSON");
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "confirmed");
+  EXPECT_EQ(response->result, R"("confirmed")");
   EXPECT_THAT(web_contents()->GetLastCommittedURL().query(),
               testing::HasSubstr("step=confirmation"));
 }
@@ -1512,7 +1515,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
   auto action = MakeScriptToolRequest(*main_frame(), "iframe_handoff",
                                       R"JSON({"item": "widget"})JSON");
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "confirmed");
+  EXPECT_EQ(response->result, R"("confirmed")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
@@ -1534,7 +1537,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
   auto action = MakeScriptToolRequest(*main_frame(), "cross_origin_bounce",
                                       input_arguments);
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "confirmed");
+  EXPECT_EQ(response->result, R"("confirmed")");
 }
 
 IN_PROC_BROWSER_TEST_F(
@@ -1547,7 +1550,7 @@ IN_PROC_BROWSER_TEST_F(
   auto action =
       MakeScriptToolRequest(*main_frame(), "reject_after_request_token", "{}");
   auto [action_result, response] = RunScriptTool(std::move(action));
-  EXPECT_EQ(response->result, "confirmed");
+  EXPECT_EQ(response->result, R"("confirmed")");
 }
 
 IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
@@ -1642,7 +1645,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
                 .at(0)
                 .tool_result.deprecated_action_result()
                 ->script_tool_response->result,
-            "confirmed");
+            R"("confirmed")");
 }
 
 // An error page that commits while the tool waits for its continuation token
@@ -1680,7 +1683,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
                 .at(0)
                 .tool_result.deprecated_action_result()
                 ->script_tool_response->result,
-            "confirmed");
+            R"("confirmed")");
 }
 
 // The tool can request a continuation token after it starts a navigation, while
@@ -1708,7 +1711,7 @@ IN_PROC_BROWSER_TEST_F(ActorToolsTestScriptToolContinuations,
                 .at(0)
                 .tool_result.deprecated_action_result()
                 ->script_tool_response->result,
-            "confirmed");
+            R"("confirmed")");
 }
 
 // Cancelling the tool while its resumed step is running aborts the resumed
