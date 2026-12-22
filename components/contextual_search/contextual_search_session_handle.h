@@ -711,7 +711,10 @@ class ContextualSearchSessionHandle {
     }
   };
 
-  // Notifies tab context subscribers of the current `tab_context_`.
+  // Notifies tab context subscribers of the current `tab_context_` and clears
+  // `tab_context_dirty_` (unless notifications are currently deferred via
+  // `defer_tab_context_notifications_`, in which case `tab_context_dirty_` is
+  // set so the outermost scope notifies once).
   void NotifyTabContextSubscribers();
 
   // Recomputes `tab_context_.attached` from active `submitted_tabs_` entries
@@ -736,7 +739,8 @@ class ContextualSearchSessionHandle {
   // Removes pending tabs matching `file_token` and marks any matching active
   // submitted tab as pending removal. Restores any shadowed active submitted
   // tab when a pending entry is removed, and prunes `tab_context_.restored` and
-  // notifies subscribers if the snapshot changed.
+  // notifies subscribers unless notifications are deferred via
+  // `defer_tab_context_notifications_`.
   void RemoveAttachedTabForToken(const base::UnguessableToken& file_token);
 
   // Returns true if `submitted_tabs_` contains an entry with
@@ -755,7 +759,8 @@ class ContextualSearchSessionHandle {
   bool IsSubmittedEntryDisplaced(const SubmittedTabEntry& entry) const;
 
   // Notifies tab context subscribers if tab context has been updated
-  // (`tab_context_dirty_` is set to `true`). Clears the dirty flag.
+  // (`tab_context_dirty_` is set to `true`). Clears the dirty flag via
+  // `NotifyTabContextSubscribers()`.
   void MaybeNotifyTabContextSubscribers();
 
   // Decrements `tab_context_notification_deferral_count_` and flushes any
@@ -831,12 +836,17 @@ class ContextualSearchSessionHandle {
 
   // This flag is set when `tab_context_.attached` and/or
   // `tab_context_.restored` change. It is cleared by
-  // `MaybeNotifyTabContextSubscribers()`.
+  // `NotifyTabContextSubscribers()` once subscribers are notified.
   bool tab_context_dirty_ = false;
 
   // Number of active `DeferTabContextNotifications()` scopes suppressing
   // intermediate `tab_context_subscribers_` dispatches.
   size_t tab_context_notification_deferral_count_ = 0;
+
+  // When true, `RemoveAttachedTabForToken()` defers pruning matching
+  // `tab_context_.restored` entries so callers running multi-token deletion
+  // cascades can prune once after all sibling tokens have been removed.
+  bool defer_restored_tab_pruning_ = false;
 
   // Whether the SearchContentSharingSettings policy has been checked.
   bool policy_checked_ = false;
