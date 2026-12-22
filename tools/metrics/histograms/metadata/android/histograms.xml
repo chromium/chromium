@@ -4732,7 +4732,7 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Android.Omnibox.OMTPrefetch.TouchTransferSuccess"
-    enum="BooleanSuccess" expires_after="2027-01-01">
+    enum="BooleanSuccess" expires_after="2027-12-21">
   <owner>thesalsa@google.com</owner>
   <owner>chrome-mobile-search@google.com</owner>
   <summary>
