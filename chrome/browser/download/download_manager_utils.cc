@@ -152,15 +152,3 @@ void DownloadManagerUtils::
             callback) {
   GetRetrieveInProgressDownloadManagerCallback() = callback;
 }
-
-// static
-bool DownloadManagerUtils::HasInProgressDownloadManagerForTesting(
-    ProfileKey* key) {
-  return GetInProgressManagerMap().contains(key);
-}
-
-// static
-void DownloadManagerUtils::RemoveInProgressDownloadManagerForTesting(
-    ProfileKey* key) {
-  GetInProgressManagerMap().erase(key);
-}
