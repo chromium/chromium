@@ -620,14 +620,14 @@ function extractPageContext(
       extractPaidContent, attemptPaidContentJsonFixing,
       includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
       extractPasswordScreenshotRedactions);
-  return runWithApcCrashKeys(
-      config,
-      () => extractPageContextImpl(
-          nonce, keepCrossOriginFrameData, useRichExtraction, actionableMode,
-          extractPaidContent, attemptPaidContentJsonFixing,
-          includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
-          extractPasswordScreenshotRedactions, preserveRenderedWhitespace,
-          metaTagNames));
+  return runWithApcCrashKeys(config, () => {
+    return extractPageContextImpl(
+        nonce, keepCrossOriginFrameData, useRichExtraction, actionableMode,
+        extractPaidContent, attemptPaidContentJsonFixing,
+        includeSensitivePaymentsForRedaction, extractAutofillOtpRedactions,
+        extractPasswordScreenshotRedactions, preserveRenderedWhitespace,
+        metaTagNames);
+  });
 }
 
 // Evaluates the detach check across the current frame and any same-origin

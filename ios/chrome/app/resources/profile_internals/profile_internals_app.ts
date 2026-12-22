@@ -48,11 +48,12 @@ export class ProfileInternalsAppElement extends CrLitElement {
 
     const profilesList =
         await this.profileInternalsBrowserProxy_.getProfilesList();
-    this.profilesList_ = profilesList.map(
-        profile => ({
-          profileState: profile,
-          properties: this.getPropertiesArray_(profile),
-        }));
+    this.profilesList_ = profilesList.map(profile => {
+      return {
+        profileState: profile,
+        properties: this.getPropertiesArray_(profile),
+      };
+    });
   }
 
   private getPropertiesArray_(profile: ProfileState): string[] {
