@@ -8,8 +8,8 @@ on them. The five `desktop/ref/neutral-surface/*` variables are skipped for now.
 
 The variables are organized into Figma collections and variable path groups for
 easy reference and implementation across Chromium WebUI and C++ Views. See
-[tokens.md](./tokens.md) for their C++, CSS, and Clank equivalents and for dark
-mode values.
+[tokens_desktop.md](./tokens_desktop.md) for their C++ and CSS equivalents and
+for dark mode values.
 
 > [!NOTE] Synced from the live Figma file on 2026-12-03. Scope is limited to
 > Chrome Desktop (`desktop/*`) tokens. The file's Gemini tokens (`gem/*`,

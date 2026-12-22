@@ -5,15 +5,24 @@ description: Use this skill when you need to reference Chrome Design System toke
 
 # Chrome Tokens
 
-## Token map
+## Token maps
 
-Token information is contained in the token map
-([references/tokens.md](./references/tokens.md)), which maps Figma variables to
-equivalent variables/constants in code across platforms. Reference this to help
-with cross-platform translation, such as to find out what CSS variable
-corresponds to a specific variable in Figma.
+There is one token map per platform, each mapping Figma design variables and
+styles to their equivalent variables, constants, or APIs in Chromium:
+
+- Desktop ([references/tokens_desktop.md](./references/tokens_desktop.md)):
+  Figma (`desktop/*`), C++ Views, and WebUI CSS.
+- Clank ([references/tokens_clank.md](./references/tokens_clank.md)): Figma
+  (`clank/*`) and Android XML/Java resources.
+- Bling ([references/tokens_bling.md](./references/tokens_bling.md)): Figma
+  (`bling/*`) and iOS Objective-C/SwiftUI/UIKit tokens.
+
+Reference the map for your target platform to translate Figma tokens to code
+(for example, finding the CSS variable corresponding to a `desktop/sys/*` Figma
+variable, or the `semantic_color_names.h` constant corresponding to a
+`bling/sys/*` variable).
 
 ## Generating a token map
 
-To generate the token map, refer to the instructions in
+To generate or refresh a platform's token map, refer to the instructions in
 [references/generate-token-map.md](./references/generate-token-map.md).
