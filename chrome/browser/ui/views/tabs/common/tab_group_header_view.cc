@@ -241,7 +241,8 @@ TabGroupHeaderView::TabGroupHeaderView(
   // order so that things like the editor bubble button will be shown over the
   // label. Set the cross axis minimum flex size rule to kScaleToZero so that
   // as much of the label shows as possible if the height is taller than the max
-  // height.
+  // height, and stretch vertically so `views::Label` centers text across the
+  // full header height while sibling icons stay centered at their fixed size.
   group_header_label_->SetProperty(
       views::kFlexBehaviorKey,
       views::FlexSpecification(
@@ -251,6 +252,8 @@ TabGroupHeaderView::TabGroupHeaderView(
           /*adjust_height_for_width=*/false,
           views::MinimumFlexSizeRule::kScaleToZero)
           .WithOrder(2));
+  group_header_label_->SetProperty(views::kCrossAxisAlignmentKey,
+                                   views::LayoutAlignment::kStretch);
   // The collapse icon should be seen when not in focus mode.
   // Let the collapse icon grow to fill the remaining available space while
   // keeping the icon trailing aligned.

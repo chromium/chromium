@@ -40,6 +40,7 @@
 #include "ui/base/l10n/test/scoped_application_locale.h"
 #include "ui/base/models/image_model.h"
 #include "ui/base/mojom/menu_source_type.mojom.h"
+#include "ui/color/color_id.h"
 #include "ui/color/color_mixer.h"
 #include "ui/color/color_provider.h"
 #include "ui/color/color_provider_key.h"
@@ -49,16 +50,20 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/events/types/event_type.h"
 #include "ui/gfx/canvas.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/image/image_skia.h"
 #include "ui/gfx/image/image_unittest_util.h"
+#include "ui/gfx/text_constants.h"
 #include "ui/gfx/text_elider.h"
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/button/label_button.h"
 #include "ui/views/controls/image_view.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/vector_icons.h"
+#include "ui/views/view.h"
 #include "ui/views/view_class_properties.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
@@ -1719,6 +1724,115 @@ TEST_F(TabGroupHeaderViewTest, StandardHeaderTitleIsCentered) {
 
   SetGroupTitleAndLayout(header, delegate, u"a");
   EXPECT_EQ(CenteredTitleX(header), header->title_label_for_testing()->x());
+}
+
+TEST_F(TabGroupHeaderViewTest, FocusedHorizontalHeaderLabelUsesFullChipHeight) {
+  MockDelegate delegate;
+  bool is_focused = false;
+  ON_CALL(delegate, IsGroupFocused()).WillByDefault([&is_focused]() {
+    return is_focused;
+  });
+  tab_groups::TabGroupVisualData visual_data(
+      u"Initial", tab_groups::TabGroupColorId::kBlue, false);
+
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  views::View* container =
+      widget->SetContentsView(std::make_unique<views::View>());
+  auto* header = container->AddChildView(std::make_unique<TabGroupHeaderView>(
+      delegate, TabStripOrientation::kHorizontal, nullptr, &visual_data));
+  widget->Show();
+
+  constexpr int kExpectedIconSize = 16;
+  const int unfocused_height =
+      TabGroupStyle::GetHeaderHeight(/*in_focused_state=*/false);
+  delegate.default_tab_group_data_.agent_icon =
+      ui::ImageModel::FromVectorIcon(views::kCloseIcon, ui::kColorIcon);
+  SetGroupTitleAndLayout(header, delegate, u"Sprint Planning gyQp");
+
+  EXPECT_EQ(header->GetInteriorMargin(),
+            TabGroupStyle::GetHeaderInsets(TabStripOrientation::kHorizontal,
+                                           /*in_focused_state=*/false));
+  EXPECT_EQ(header->height(), unfocused_height);
+  EXPECT_EQ(header->title_label_for_testing()->y(), 0);
+  EXPECT_EQ(header->title_label_for_testing()->height(), unfocused_height);
+  EXPECT_GT(header->title_label_for_testing()->width(), 0);
+  EXPECT_EQ(header->title_label_for_testing()->GetVerticalAlignment(),
+            gfx::ALIGN_MIDDLE);
+  EXPECT_EQ(header->sync_icon_for_testing()->height(), kExpectedIconSize);
+  EXPECT_EQ(header->sync_icon_for_testing()->y(),
+            (unfocused_height - kExpectedIconSize) / 2);
+
+  is_focused = true;
+  SetGroupTitleAndLayout(header, delegate, u"Sprint Planning gyQp");
+
+  const int focused_height =
+      TabGroupStyle::GetHeaderHeight(/*in_focused_state=*/true);
+  EXPECT_EQ(header->GetInteriorMargin(), gfx::Insets::TLBR(0, 12, 0, 10));
+  EXPECT_EQ(header->height(), focused_height);
+  EXPECT_EQ(header->title_label_for_testing()->y(), 0);
+  EXPECT_EQ(header->title_label_for_testing()->height(), focused_height);
+  EXPECT_GT(header->title_label_for_testing()->width(), 0);
+  EXPECT_EQ(header->title_label_for_testing()->GetVerticalAlignment(),
+            gfx::ALIGN_MIDDLE);
+  EXPECT_TRUE(header->sync_icon_for_testing()->GetVisible());
+  EXPECT_EQ(header->sync_icon_for_testing()->height(), kExpectedIconSize);
+  EXPECT_EQ(header->sync_icon_for_testing()->y(),
+            (focused_height - kExpectedIconSize) / 2);
+}
+
+TEST_F(TabGroupHeaderViewTest,
+       VerticalHeaderLabelStretchesWhileIconsStayCentered) {
+  MockDelegate delegate;
+  bool is_focused = false;
+  ON_CALL(delegate, IsGroupFocused()).WillByDefault([&is_focused]() {
+    return is_focused;
+  });
+  tab_groups::TabGroupVisualData visual_data(
+      u"Sprint Planning gyQp", tab_groups::TabGroupColorId::kBlue, false);
+
+  std::unique_ptr<views::Widget> widget =
+      CreateTestWidget(views::Widget::InitParams::CLIENT_OWNS_WIDGET);
+  views::View* container =
+      widget->SetContentsView(std::make_unique<views::View>());
+  auto* header = container->AddChildView(std::make_unique<TabGroupHeaderView>(
+      delegate, TabStripOrientation::kVertical, nullptr, &visual_data));
+  widget->Show();
+
+  constexpr int kVerticalHeaderHeight = 26;
+  constexpr int kExpectedIconSize = 16;
+  delegate.default_tab_group_data_.visual_data = visual_data;
+  delegate.default_tab_group_data_.agent_icon =
+      ui::ImageModel::FromVectorIcon(views::kCloseIcon, ui::kColorIcon);
+  header->OnDataChanged(delegate.default_tab_group_data_);
+  header->SetBounds(0, 0, 200, kVerticalHeaderHeight);
+  views::test::RunScheduledLayout(header);
+
+  EXPECT_EQ(header->title_label_for_testing()->y(), 0);
+  EXPECT_EQ(header->title_label_for_testing()->height(), kVerticalHeaderHeight);
+  EXPECT_EQ(header->title_label_for_testing()->GetVerticalAlignment(),
+            gfx::ALIGN_MIDDLE);
+  EXPECT_TRUE(header->sync_icon_for_testing()->GetVisible());
+  EXPECT_EQ(header->sync_icon_for_testing()->height(), kExpectedIconSize);
+  EXPECT_EQ(header->sync_icon_for_testing()->y(),
+            (kVerticalHeaderHeight - kExpectedIconSize) / 2);
+  EXPECT_TRUE(header->collapse_icon_for_testing()->GetVisible());
+  EXPECT_EQ(header->collapse_icon_for_testing()->height(), kExpectedIconSize);
+  EXPECT_EQ(header->collapse_icon_for_testing()->y(),
+            (kVerticalHeaderHeight - kExpectedIconSize) / 2);
+
+  is_focused = true;
+  header->OnDataChanged(delegate.default_tab_group_data_);
+  views::test::RunScheduledLayout(header);
+
+  EXPECT_EQ(header->title_label_for_testing()->y(), 0);
+  EXPECT_EQ(header->title_label_for_testing()->height(), kVerticalHeaderHeight);
+  EXPECT_EQ(header->sync_icon_for_testing()->height(), kExpectedIconSize);
+  EXPECT_EQ(header->sync_icon_for_testing()->y(),
+            (kVerticalHeaderHeight - kExpectedIconSize) / 2);
+  EXPECT_FALSE(header->collapse_icon_for_testing()->GetVisible());
+  EXPECT_TRUE(header->editor_bubble_button()->GetVisible());
+  EXPECT_EQ(header->editor_bubble_button()->height(), kVerticalHeaderHeight);
 }
 
 TEST_F(TabGroupHeaderViewTest, HeaderAccessibilityProperties) {

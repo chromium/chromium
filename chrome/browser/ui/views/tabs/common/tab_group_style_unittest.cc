@@ -15,6 +15,7 @@
 #include "chrome/browser/ui/tabs/features.h"
 #include "chrome/browser/ui/tabs/tab_style.h"
 #include "chrome/browser/ui/views/tabs/common/horizontal_tab_style_views.h"
+#include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "components/split_tabs/split_tab_id.h"
 #include "components/tab_groups/tab_group_id.h"
@@ -26,6 +27,7 @@
 #include "ui/color/color_recipe.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/background.h"
@@ -396,4 +398,15 @@ TEST_F(TabGroupStyleAgentBackgroundTest, PaintsGradientInLtrAndMirrorsInRtl) {
   view->SetBounds(0, 0, 0, 0);
   gfx::Canvas empty_canvas(gfx::Size(1, 1), 1.0f, /*is_opaque=*/false);
   view->background()->Paint(&empty_canvas, view);
+}
+
+TEST(TabGroupStyleHeaderInsetsTest, FocusedHorizontalInsetsHaveZeroVertical) {
+  const gfx::Insets unfocused = TabGroupStyle::GetHeaderInsets(
+      TabStripOrientation::kHorizontal, /*in_focused_state=*/false);
+  const gfx::Insets focused = TabGroupStyle::GetHeaderInsets(
+      TabStripOrientation::kHorizontal, /*in_focused_state=*/true);
+
+  EXPECT_EQ(focused, gfx::Insets::TLBR(0, 12, 0, 10));
+  EXPECT_GT(focused.left(), unfocused.left());
+  EXPECT_GT(focused.right(), unfocused.right());
 }

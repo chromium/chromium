@@ -51,7 +51,10 @@ constexpr int kVerticalCornerRadius = 8;
 constexpr int kVerticalHeaderHorizontalInset = 8;
 constexpr int kTabGroupOverlapAdjustment = 2;
 constexpr int kFocusedHeadersGap = 2;
-constexpr gfx::Insets kFocusedHeaderInsets = gfx::Insets::TLBR(6, 12, 6, 10);
+// Vertical insets are intentionally 0 so `TabGroupHeaderView`'s title label
+// uses the full chip height without clipping tall glyphs; icons stay centered
+// via the container's cross-axis alignment.
+constexpr gfx::Insets kFocusedHeaderInsets = gfx::Insets::TLBR(0, 12, 0, 10);
 constexpr gfx::Insets kFocusedUnfocusButtonInsets =
     gfx::Insets::TLBR(2, 10, 2, 10);
 

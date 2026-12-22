@@ -77,15 +77,18 @@
 #include "ui/gfx/animation/slide_animation.h"
 #include "ui/gfx/canvas.h"
 #include "ui/gfx/color_utils.h"
+#include "ui/gfx/geometry/insets.h"
 #include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect_conversions.h"
 #include "ui/gfx/geometry/skia_conversions.h"
 #include "ui/gfx/scoped_animation_duration_scale_mode.h"
 #include "ui/views/background.h"
 #include "ui/views/controls/button/label_button.h"
+#include "ui/views/controls/label.h"
 #include "ui/views/focus/focus_search.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_utils.h"
 #include "ui/views/window/non_client_view.h"
 
@@ -2183,6 +2186,53 @@ IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
   EXPECT_EQ(header_view->bounds().height(), TabGroupStyle::GetHeaderHeight());
   EXPECT_GT(header_view->bounds().width(), TabGroupStyle::GetHeaderHeight());
   EXPECT_EQ(header_view->bounds().y(), TabGroupStyle::GetHeaderOffset().y());
+}
+
+IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
+                       FocusedHeaderBoundsAndLabelHeight) {
+  AppendTab();
+  AppendTab();
+  const tab_groups::TabGroupId group_id =
+      GetTabStripModel()->AddToNewGroup({1, 2});
+  GetTabStripModel()->ChangeTabGroupVisuals(
+      group_id,
+      tab_groups::TabGroupVisualData(u"Sprint Planning gyQp",
+                                     tab_groups::TabGroupColorId::kBlue),
+      false);
+
+  ASSERT_NE(tab_strip_view(), nullptr);
+  TabCollectionNode* group_node =
+      root_node()->GetNodeForHandle(GetTabStripModel()
+                                        ->group_model()
+                                        ->GetTabGroup(group_id)
+                                        ->GetCollectionHandle());
+  ASSERT_NE(group_node, nullptr);
+  TabGroupView* group_view =
+      views::AsViewClass<TabGroupView>(group_node->view());
+  ASSERT_NE(group_view, nullptr);
+  TabGroupHeaderView* header_view = group_view->group_header();
+  ASSERT_NE(header_view, nullptr);
+
+  GetTabStripModel()->EnterFocusMode(group_id);
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  const int focused_height =
+      TabGroupStyle::GetHeaderHeight(/*in_focused_state=*/true);
+  EXPECT_EQ(header_view->bounds().height(), focused_height);
+  EXPECT_EQ(header_view->bounds().y(),
+            TabGroupStyle::GetHeaderOffset(focused_height).y());
+  EXPECT_EQ(header_view->GetInteriorMargin(), gfx::Insets::TLBR(0, 12, 0, 10));
+  EXPECT_EQ(header_view->title_label_for_testing()->y(), 0);
+  EXPECT_EQ(header_view->title_label_for_testing()->height(), focused_height);
+
+  GetTabStripModel()->ExitFocusMode();
+  tab_strip_view()->GetWidget()->LayoutRootViewIfNecessary();
+
+  const int unfocused_height =
+      TabGroupStyle::GetHeaderHeight(/*in_focused_state=*/false);
+  EXPECT_EQ(header_view->bounds().height(), unfocused_height);
+  EXPECT_EQ(header_view->title_label_for_testing()->y(), 0);
+  EXPECT_EQ(header_view->title_label_for_testing()->height(), unfocused_height);
 }
 
 IN_PROC_BROWSER_TEST_F(HorizontalTabGroupViewBrowserTest,
