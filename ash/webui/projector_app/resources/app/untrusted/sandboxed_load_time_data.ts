@@ -19,7 +19,7 @@
  */
 
 interface LoadTimeDataRaw {
-  [key: string]: any;
+  [key: string]: unknown;
 }
 
 class LoadTimeData {
@@ -52,7 +52,7 @@ class LoadTimeData {
    * @param id The key that identifies the desired value.
    * @return The corresponding value.
    */
-  getValue(id: string): any {
+  getValue(id: string): unknown {
     if (this.data_) {
       return this.data_[id];
     }
@@ -66,7 +66,7 @@ class LoadTimeData {
    */
   getString(id: string): string {
     const value = this.getValue(id);
-    return value;
+    return value as string;
   }
 
   /**
@@ -76,7 +76,7 @@ class LoadTimeData {
    */
   getBoolean(id: string): boolean {
     const value = this.getValue(id);
-    return value;
+    return value as boolean;
   }
 
   /**
@@ -86,7 +86,7 @@ class LoadTimeData {
    */
   getInteger(id: string): number {
     const value = this.getValue(id);
-    return value;
+    return value as number;
   }
   /**
    * @return Whether loadTimeData.data has been set.
@@ -96,8 +96,12 @@ class LoadTimeData {
   }
 }
 
+interface Window {
+  loadTimeData: LoadTimeData;
+}
+
 const loadTimeData = new LoadTimeData();
 // Expose |loadTimeData| directly on |window|, since within a JS module the
 // scope is local and not all files have been updated to import the exported
 // |loadTimeData| explicitly.
-(window as any).loadTimeData = loadTimeData;
+window.loadTimeData = loadTimeData;

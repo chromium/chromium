@@ -71,7 +71,7 @@ export class CrPolicyPrefIndicatorElement extends
   declare indicatorType: CrPolicyIndicatorType;
   declare indicatorTooltip: string;
   declare pref?: chrome.settingsPrivate.PrefObject;
-  declare associatedValue?: any;
+  declare associatedValue?: unknown;
 
   /**
    * @return The indicator type based on |pref| and |associatedValue|.

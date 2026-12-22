@@ -235,7 +235,7 @@ export class CrSliderElement extends CrSliderElementBase {
     this.draggingEventTracker_ = new EventTracker();
   }
 
-  private fire_(eventName: string, detail?: any) {
+  private fire_(eventName: string, detail?: unknown) {
     this.dispatchEvent(
         new CustomEvent(eventName, {bubbles: true, composed: true, detail}));
   }

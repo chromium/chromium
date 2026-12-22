@@ -264,8 +264,9 @@ export class SeaPenTemplateQueryElement extends WithSeaPenStore {
     return correctTemplate as SeaPenTemplate;
   }
 
-  private isChip_(token: any): token is ChipToken {
-    return typeof token?.translation === 'string';
+  private isChip_(token: unknown): token is ChipToken {
+    return typeof token === 'object' && token !== null &&
+        'translation' in token && typeof token.translation === 'string';
   }
 
   private onClickChip_(event: Event&{model: {token: ChipToken}}) {

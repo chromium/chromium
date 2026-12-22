@@ -85,8 +85,9 @@ export class SeaPenTemplatesElement extends WithSeaPenStore {
     return getTemplateTokens(template, getDefaultOptions(template));
   }
 
-  private isChip_(token: any): token is ChipToken {
-    return typeof token?.translation === 'string';
+  private isChip_(token: unknown): token is ChipToken {
+    return typeof token === 'object' && token !== null &&
+        'translation' in token && typeof token.translation === 'string';
   }
 }
 customElements.define(SeaPenTemplatesElement.is, SeaPenTemplatesElement);

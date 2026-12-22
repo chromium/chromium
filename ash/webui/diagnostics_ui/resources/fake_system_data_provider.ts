@@ -62,9 +62,8 @@ export class FakeSystemDataProvider implements FakeSystemDataProviderInterface {
   observeBatteryChargeStatus(remote: BatteryChargeStatusObserverRemote): void {
     this.observeBatteryChargeStatusPromise = this.observe(
         'BatteryChargeStatusObserver_onBatteryChargeStatusUpdated',
-        (batteryChargeStatus) => {
-          remote.onBatteryChargeStatusUpdated(
-              /** @type {!BatteryChargeStatus} */ (batteryChargeStatus));
+        (batteryChargeStatus: BatteryChargeStatus) => {
+          remote.onBatteryChargeStatusUpdated(batteryChargeStatus);
         });
   }
 
@@ -93,9 +92,9 @@ export class FakeSystemDataProvider implements FakeSystemDataProviderInterface {
   // Implements SystemDataProviderInterface.ObserveBatteryHealth.
   observeBatteryHealth(remote: BatteryHealthObserverRemote): void {
     this.observeBatteryHealthPromise = this.observe(
-        'BatteryHealthObserver_onBatteryHealthUpdated', (batteryHealth) => {
-          remote.onBatteryHealthUpdated(
-              /** @type {!BatteryHealth} */ (batteryHealth));
+        'BatteryHealthObserver_onBatteryHealthUpdated',
+        (batteryHealth: BatteryHealth) => {
+          remote.onBatteryHealthUpdated(batteryHealth);
         });
   }
 
@@ -118,10 +117,9 @@ export class FakeSystemDataProvider implements FakeSystemDataProviderInterface {
 
   // Implements SystemDataProviderInterface.ObserveCpuUsage.
   observeCpuUsage(remote: CpuUsageObserverRemote): void {
-    this.observeCpuUsagePromise =
-        this.observe('CpuUsageObserver_onCpuUsageUpdated', (cpuUsage) => {
-          remote.onCpuUsageUpdated(
-              /** @type {!CpuUsage} */ (cpuUsage));
+    this.observeCpuUsagePromise = this.observe(
+        'CpuUsageObserver_onCpuUsageUpdated', (cpuUsage: CpuUsage) => {
+          remote.onCpuUsageUpdated(cpuUsage);
         });
   }
 
@@ -145,9 +143,9 @@ export class FakeSystemDataProvider implements FakeSystemDataProviderInterface {
   // Implements SystemDataProviderInterface.ObserveMemoryUsage.
   observeMemoryUsage(remote: MemoryUsageObserverRemote): void {
     this.observeMemoryUsagePromise = this.observe(
-        'MemoryUsageObserver_onMemoryUsageUpdated', (memoryUsage) => {
-          remote.onMemoryUsageUpdated(
-              /** @type {!MemoryUsage} */ (memoryUsage));
+        'MemoryUsageObserver_onMemoryUsageUpdated',
+        (memoryUsage: MemoryUsage) => {
+          remote.onMemoryUsageUpdated(memoryUsage);
         });
   }
 
@@ -212,7 +210,7 @@ export class FakeSystemDataProvider implements FakeSystemDataProviderInterface {
   }
 
   // Sets up an observer for methodName.
-  private observe(methodName: string, callback: (T: any) => void):
+  private observe<T>(methodName: string, callback: (arg: T) => void):
       Promise<void> {
     return new Promise((resolve) => {
       this.observables.observe(methodName, callback);

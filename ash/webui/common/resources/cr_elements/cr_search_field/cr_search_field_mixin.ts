@@ -65,7 +65,7 @@ export const CrSearchFieldMixin = dedupingMixin(
           return this.getSearchInput().value;
         }
 
-        private fire_(eventName: string, detail?: any) {
+        private fire_(eventName: string, detail?: unknown) {
           this.dispatchEvent(new CustomEvent(
               eventName, {bubbles: true, composed: true, detail}));
         }

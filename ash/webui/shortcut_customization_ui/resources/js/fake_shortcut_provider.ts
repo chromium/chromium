@@ -322,7 +322,7 @@ export class FakeShortcutProvider implements ShortcutProviderInterface {
   }
 
   // Sets up an observer for methodName.
-  private observe(methodName: string, callback: (T: any) => void):
+  private observe<T>(methodName: string, callback: (arg: T) => void):
       Promise<void> {
     return new Promise((resolve) => {
       this.observables.observe(methodName, callback);

@@ -17,17 +17,19 @@ import type {DefaultImageSymbol, DisplayableImage} from './constants.js';
 import {kDefaultImageSymbol} from './constants.js';
 import type {DailyRefreshState} from './wallpaper_state.js';
 
-export function isWallpaperImage(obj: any): obj is WallpaperImage {
-  return !!obj && typeof obj.unitId === 'bigint';
+export function isWallpaperImage(obj: unknown): obj is WallpaperImage {
+  return !!obj && typeof obj === 'object' && 'unitId' in obj &&
+      typeof obj.unitId === 'bigint';
 }
 
-export function isDefaultImage(obj: any): obj is DefaultImageSymbol {
+export function isDefaultImage(obj: unknown): obj is DefaultImageSymbol {
   return obj === kDefaultImageSymbol;
 }
 
 /** Checks whether |obj| is an instance of |GooglePhotosPhoto|. */
-export function isGooglePhotosPhoto(obj: any): obj is GooglePhotosPhoto {
-  return !!obj && typeof obj.id === 'string';
+export function isGooglePhotosPhoto(obj: unknown): obj is GooglePhotosPhoto {
+  return !!obj && typeof obj === 'object' && 'id' in obj &&
+      typeof obj.id === 'string';
 }
 
 /** Returns whether |image| is a match for the specified |key|. */

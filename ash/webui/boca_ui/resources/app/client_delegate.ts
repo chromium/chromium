@@ -13,7 +13,7 @@ import {BocaValidPref, CaptionConfig, ClientApiDelegate, ControlledTab, CrdConne
 
 const MICRO_SECS_IN_MINUTES: bigint = 60000000n;
 
-function resultHasError(result: any) {
+function resultHasError(result: {error?: unknown}) {
   return !(result.error === undefined || result.error === null);
 }
 

@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+import type {Value} from '//resources/mojo/mojo/public/mojom/base/values.mojom-webui.js';
 import type {BitmapN32} from '//resources/mojo/skia/public/mojom/bitmap.mojom-webui.js';
 
 /**
@@ -402,12 +403,12 @@ export declare interface ClientApiDelegate {
   /**
    * Get the value of a boca specific user pref.
    */
-  getUserPref(pref: BocaValidPref): Promise<any>;
+  getUserPref(pref: BocaValidPref): Promise<Value>;
 
   /**
    * Set the value of a boca specific user pref.
    */
-  setUserPref(pref: BocaValidPref, value: any): Promise<void>;
+  setUserPref(pref: BocaValidPref, value: Value): Promise<void>;
 
   /**
    * Set the permission of a site.

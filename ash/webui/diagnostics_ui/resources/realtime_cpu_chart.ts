@@ -22,6 +22,11 @@ export interface ChartPadding {
   tick: number;
 }
 
+interface CpuUsageData {
+  user: number;
+  system: number;
+}
+
 const RealtimeCpuChartElementBase = I18nMixin(PolymerElement);
 
 /**
@@ -125,7 +130,7 @@ export class RealtimeCpuChartElement extends RealtimeCpuChartElementBase {
   private xAxisScaleFn: d3.ScaleLinear<number, number> = d3.scaleLinear();
   // Helper function to map range of y coordinates to graph height.
   private yAxisScaleFn: d3.ScaleLinear<number, number> = d3.scaleLinear();
-  private data: Array<{user: number, system: number}> = [];
+  private data: CpuUsageData[] = [];
   // DOMHighResTimeStamp of last graph render.
   private lastRender: number = 0;
   // Current render frame out of this.framesPerSecond.
@@ -207,10 +212,10 @@ export class RealtimeCpuChartElement extends RealtimeCpuChartElementBase {
 
     // Draw the y-axis legend and also draw the horizontal gridlines by
     // reversing the ticks back into the chart body.
-    const chartGroup: d3.Selection<Element|null, unknown, null, undefined>|any =
-        d3.select(this.shadowRoot!.querySelector('#chartGroup'));
+    const chartGroup =
+        d3.select(this.shadowRoot!.querySelector<SVGGElement>('#chartGroup'));
     assert(chartGroup);
-    chartGroup.select('#gridLines')
+    chartGroup.select<SVGGElement>('#gridLines')
         .call(
             d3.axisLeft(this.yAxisScaleFn)
                 .tickValues(this.yAxisTicks)
@@ -254,20 +259,19 @@ export class RealtimeCpuChartElement extends RealtimeCpuChartElementBase {
     this.render(/*timeStamp=*/ 0);
   }
 
-  private getAreaDefinition(areaClass: string):
-      d3.ValueFn<SVGPathElement, any, any> {
+  private getAreaDefinition(areaClass: string): d3.Area<CpuUsageData> {
     return d3
-        .area()
+        .area<CpuUsageData>()
         // Take the index of each data as x values.
         .x((_, i) => this.xAxisScaleFn(i))
         // Bottom coordinates of each area. System area extends down to -1
         // instead of 0 to avoid the area border from showing up.
-        .y0((data: any) => this?.yAxisScaleFn(
-                areaClass === 'system-area' ? -1 : data?.system))
+        .y0((data: CpuUsageData) => this.yAxisScaleFn(
+                areaClass === 'system-area' ? -1 : data.system))
         // Top coordinates of each area.
-        .y1((data: any) => this?.yAxisScaleFn(
-                areaClass === 'system-area' ? data?.system :
-                                              data?.system + data?.user));
+        .y1((data: CpuUsageData) => this.yAxisScaleFn(
+                areaClass === 'system-area' ? data.system :
+                                              data.system + data.user));
   }
 
   /**
@@ -278,14 +282,16 @@ export class RealtimeCpuChartElement extends RealtimeCpuChartElementBase {
     this.data.push({user: this.user, system: this.system});
     this.data.shift();
 
-    const userArea: d3.Selection<Element|null, unknown, null, undefined>|any =
-        this.shadowRoot!.querySelector(`path.user-area`);
+    const userArea =
+        this.shadowRoot!.querySelector<SVGPathElement>('path.user-area');
     assert(userArea);
-    const systemArea: d3.Selection<Element|null, unknown, null, undefined>|any =
-        this.shadowRoot!.querySelector(`path.system-area`);
+    const systemArea =
+        this.shadowRoot!.querySelector<SVGPathElement>('path.system-area');
     assert(systemArea);
-    d3.select(userArea).attr('d', this.getAreaDefinition('user-area'));
-    d3.select(systemArea).attr('d', this.getAreaDefinition('system-area'));
+    d3.select<SVGPathElement, CpuUsageData[]>(userArea).attr(
+        'd', this.getAreaDefinition('user-area'));
+    d3.select<SVGPathElement, CpuUsageData[]>(systemArea)
+        .attr('d', this.getAreaDefinition('system-area'));
   }
 
 
@@ -302,11 +308,11 @@ export class RealtimeCpuChartElement extends RealtimeCpuChartElementBase {
         this.getDataSnapshotAndRedraw();
       }
 
-      const userArea: d3.Selection<Element|null, unknown, null, undefined>|any =
-          this.shadowRoot!.querySelector(`path.user-area`);
+      const userArea =
+          this.shadowRoot!.querySelector<SVGPathElement>('path.user-area');
       assert(userArea);
-      const systemArea: d3.Selection<Element|null, unknown, null, undefined>|
-          any = this.shadowRoot!.querySelector(`path.system-area`);
+      const systemArea =
+          this.shadowRoot!.querySelector<SVGPathElement>('path.system-area');
       assert(systemArea);
 
       // Calculate the new position. Use this.currentFrame + 1 since on frame

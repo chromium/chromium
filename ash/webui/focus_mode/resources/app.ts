@@ -122,23 +122,29 @@ function onReceiveNewPlaybackStatus(newPlaybackStatus: PlaybackStatus) {
   }
 }
 
-function isEventData(data: any): boolean {
-  return data && typeof data === 'object' && typeof data.cmd === 'string';
+interface EventData {
+  cmd: string;
 }
 
-function isNextTrackEventData(data: any): boolean {
-  return isEventData(data) && data.cmd == 'gettrack';
+function isEventData(data: unknown): data is EventData {
+  return !!data && typeof data === 'object' && 'cmd' in data &&
+      typeof data.cmd === 'string';
 }
 
-function isPlaybackStatus(data: any): boolean {
+function isNextTrackEventData(data: EventData): boolean {
+  return data.cmd == 'gettrack';
+}
+
+function isPlaybackStatus(data: EventData): data is EventData&PlaybackStatus {
   return (
-      isEventData(data) && data.cmd == 'replyplaybackstatus' &&
-      typeof data.state === 'string' && typeof data.position === 'number' &&
+      data.cmd == 'replyplaybackstatus' && 'state' in data &&
+      typeof data.state === 'string' && 'position' in data &&
+      typeof data.position === 'number' && 'loadTime' in data &&
       typeof data.loadTime === 'object' && data.loadTime instanceof Date);
 }
 
-function isMediaErrorEventData(data: any): boolean {
-  return isEventData(data) && data.cmd == 'mediaErrorEvent';
+function isMediaErrorEventData(data: EventData): boolean {
+  return data.cmd == 'mediaErrorEvent';
 }
 
 function getProvider(): TrackProviderInterface {

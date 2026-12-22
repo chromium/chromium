@@ -48,7 +48,7 @@ export class ScannerFeedbackAppElement extends I18nMixin
   // Used in template:
   declare private stringSource: StringSource;
   declare openUrl: (url: string) => void;
-  declare extraInfoCallback: () => Promise<any>;
+  declare extraInfoCallback: OrcaFeedback['extraInfoCallback'];
   // This value has two null states: undefined, meaning that the feedback info
   // Promise has not resolved yet, and empty string, meaning that the feedback
   // info Promise resolved with a null screenshot URL.

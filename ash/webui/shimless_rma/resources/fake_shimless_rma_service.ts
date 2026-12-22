@@ -1111,13 +1111,13 @@ export class FakeShimlessRmaService implements FakeShimlessRmaServiceInterface {
    */
   triggerObserverAfterMs<T>(method: string, result: T, delayMs: number): Promise<unknown> {
     const setDataTriggerAndResolve = function(
-        service: FakeShimlessRmaService, resolve: any) {
+        service: FakeShimlessRmaService, resolve: () => void) {
       service.observables.setObservableData(method, [result]);
       service.observables.trigger(method);
       resolve();
     };
 
-    return new Promise((resolve) => {
+    return new Promise<void>((resolve) => {
       if (delayMs === 0) {
         setDataTriggerAndResolve(this, resolve);
       } else {

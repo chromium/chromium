@@ -6,7 +6,7 @@ import {FakeObservables} from 'chrome://resources/ash/common/fake_observables.js
 import {assert} from 'chrome://resources/js/assert.js';
 
 import type {CellularNetwork, EthernetNetwork, NetworkGuidInfo, WiFiNetwork} from './diagnostics_types.js';
-import type {NetworkHealthProviderInterface, NetworkListObserverRemote, NetworkStateObserverRemote} from './network_health_provider.mojom-webui.js';
+import type {Network, NetworkHealthProviderInterface, NetworkListObserverRemote, NetworkStateObserverRemote} from './network_health_provider.mojom-webui.js';
 
 // Method names.
 export const ON_NETWORK_LIST_CHANGED_METHOD_NAME =
@@ -46,8 +46,9 @@ export class FakeNetworkHealthProvider implements
    * Implements NetworkHealthProviderInterface.ObserveNetworkList.
    */
   observeNetworkList(remote: NetworkListObserverRemote): void {
-    this.observeNetworkListPromise =
-        this.observe(ON_NETWORK_LIST_CHANGED_METHOD_NAME, (networkGuidInfo) => {
+    this.observeNetworkListPromise = this.observe(
+        ON_NETWORK_LIST_CHANGED_METHOD_NAME,
+        (networkGuidInfo: NetworkGuidInfo) => {
           remote.onNetworkListChanged(
               networkGuidInfo.networkGuids, networkGuidInfo.activeGuid);
         });
@@ -60,9 +61,8 @@ export class FakeNetworkHealthProvider implements
    */
   observeNetwork(remote: NetworkStateObserverRemote, guid: string): void {
     this.observeNetworkStatePromise = this.observeWithArg(
-        ON_NETWORK_STATE_CHANGED_METHOD_NAME, guid, (network) => {
-          remote.onNetworkStateChanged(
-              /** @type {!Network} */ (network));
+        ON_NETWORK_STATE_CHANGED_METHOD_NAME, guid, (network: Network) => {
+          remote.onNetworkStateChanged(network);
         });
   }
 
@@ -121,7 +121,7 @@ export class FakeNetworkHealthProvider implements
   }
 
   // Sets up an observer for methodName.
-  private observe(methodName: string, callback: (T: any) => void):
+  private observe<T>(methodName: string, callback: (arg: T) => void):
       Promise<void> {
     return new Promise((resolve) => {
       this.observables.observe(methodName, callback);
@@ -131,9 +131,9 @@ export class FakeNetworkHealthProvider implements
   }
 
   // Sets up an observer for a methodName that takes an additional arg.
-  private observeWithArg(
+  private observeWithArg<T>(
       methodName: string, arg: string,
-      callback: (T: any) => void): Promise<void> {
+      callback: (arg: T) => void): Promise<void> {
     return new Promise((resolve) => {
       this.observables.observeWithArg(methodName, arg, callback);
       this.observables.triggerWithArg(methodName, arg);

@@ -86,7 +86,8 @@ export function makeStoreClientMixin<S, A extends Action>(
       superClass: T): T&Constructor<StoreClientInterface<S, A>> {
     class StoreClientMixin extends superClass implements
         StoreClientInterface<S, A> {
-      private propertyWatches_: Map<string, ValueGetter<S, any>> = new Map();
+      private propertyWatches_: Map<string, ValueGetter<S, unknown>> =
+          new Map();
 
       override connectedCallback() {
         super.connectedCallback();
@@ -110,7 +111,7 @@ export function makeStoreClientMixin<S, A extends Action>(
         // Collect all changes and batch them together. This reduces visual
         // churn on the polymer component if a single store change results in
         // multiple polymer properties changing.
-        const changes: Record<string, any> = {};
+        const changes: Record<string, unknown> = {};
         for (const [localProperty, valueGetter] of this.propertyWatches_) {
           const oldValue = this.get(localProperty);
           const newValue = valueGetter(state);

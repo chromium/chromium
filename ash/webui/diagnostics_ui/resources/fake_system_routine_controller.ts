@@ -38,7 +38,7 @@ export class FakeSystemRoutineController implements
    * Holds the resolver for the next routine waiting to be resolved. This
    * will be null if no routines are in progress.
    */
-  private resolver: PromiseResolver<any>|null = null;
+  private resolver: PromiseResolver<void>|null = null;
   // Holds the remote that is called on completion.
   private remote: RoutineRunnerInterface|null = null;
   // Holds the type of the routine currently running.
@@ -193,7 +193,7 @@ export class FakeSystemRoutineController implements
   // Fires the remote callback with the expected result.
   private fireRemoteWithResult(): void {
     this.remote!.onRoutineResult(this.getResultInfo());
-    this.resolver!.resolve(null);
+    this.resolver!.resolve();
     this.resolver = null;
     this.remote = null;
     this.routineType = null;

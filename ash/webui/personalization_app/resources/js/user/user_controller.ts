@@ -46,9 +46,7 @@ export function saveCameraImage(
 
   const sharedMemory:
       BigBufferSharedMemoryRegion = {bufferHandle: handle, size: numBytes};
-  // Cast to any first because types inferred from generated closure compiler
-  // annotations are incorrect.
-  const bigBuffer: BigBuffer = {sharedMemory} as any;
+  const bigBuffer: BigBuffer = {sharedMemory};
 
   userProvider.selectCameraImage(bigBuffer);
 }

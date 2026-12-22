@@ -32,7 +32,13 @@ import {getShouldShowTimeOfDayWallpaperDialog, selectWallpaper} from './wallpape
 import {getTemplate} from './wallpaper_images_element.html.js';
 import {getWallpaperProvider} from './wallpaper_interface_provider.js';
 
-(BigInt.prototype as any).toJSON = function() {
+declare global {
+  interface BigInt {
+    toJSON(): string;
+  }
+}
+
+BigInt.prototype.toJSON = function() {
   return this.toString();
 };
 
@@ -310,8 +316,8 @@ export class WallpaperImagesElement extends WithPersonalizationStore {
   }
 
   private isImageTile_(tile: number|ImageTile): tile is ImageTile {
-    return tile.hasOwnProperty('preview') &&
-        Array.isArray((tile as any).preview);
+    return typeof tile === 'object' && 'preview' in tile &&
+        Array.isArray(tile.preview);
   }
 
   private getLoadingPlaceholderAnimationDelay_(index: number): string {

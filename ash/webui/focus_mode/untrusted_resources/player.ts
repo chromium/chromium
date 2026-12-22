@@ -15,20 +15,23 @@ interface Track {
   artist: string;
 }
 
-function isTrack(a: any): a is Track {
+function isTrack(a: unknown): a is Track {
   return (
-      a && typeof a === 'object' && typeof a.mediaUrl === 'string' &&
-      typeof a.thumbnailUrl === 'string' && typeof a.title === 'string' &&
+      !!a && typeof a === 'object' && 'mediaUrl' in a &&
+      typeof a.mediaUrl === 'string' && 'thumbnailUrl' in a &&
+      typeof a.thumbnailUrl === 'string' && 'title' in a &&
+      typeof a.title === 'string' && 'artist' in a &&
       typeof a.artist === 'string');
 }
 
 interface Command {
   cmd: string;
-  arg: any;
+  arg: unknown;
 }
 
-function isCommand(a: any): a is Command {
-  return a && typeof a === 'object' && typeof a.cmd === 'string';
+function isCommand(a: unknown): a is Command {
+  return !!a && typeof a === 'object' && 'cmd' in a &&
+      typeof a.cmd === 'string';
 }
 
 function sendTrackRequest() {
@@ -79,7 +82,7 @@ function loadTrack(track: Track) {
   const p = getPlayerElement();
   p.src = track.mediaUrl;
 
-  const metadata: any = {
+  const metadata: MediaMetadataInit = {
     title: track.title,
     artist: track.artist,
   };

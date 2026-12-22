@@ -37,9 +37,9 @@ second.onchange = () => {
   myWorker.port.postMessage([first.value, second.value]);
 };
 
-myWorker.port.onmessage = (event: any) => {
+myWorker.port.onmessage = (event: MessageEvent<[string, number]>) => {
   result.textContent = event.data[0];
-  additional.value = event.data[1];
+  additional.value = String(event.data[1]);
 };
 
 // Exposes the pageHandler to the user as a window's global variable for

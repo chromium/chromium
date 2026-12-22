@@ -985,7 +985,8 @@ suite('ClientDelegateTest', function() {
   test(
       'client delegate should respond correctly for set user pref',
       async () => {
-        await clientDelegateImpl.getInstance().setUserPref(1, {value: {}});
+        await clientDelegateImpl.getInstance().setUserPref(
+            1, {stringValue: 'value'});
       });
   test(
       'client delegate should respond correctly for set site permission',

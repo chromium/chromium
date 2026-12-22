@@ -16,10 +16,12 @@ import {assertExists, assertNotReached, checkEnumVariant} from './assert.js';
 
 type KeyPath = string[];
 
-// Used as a base schema type to accept any Schema. We can't use `unknown`
-// here because of the type of Schema (encode use the `Output` type as
-// argument).
-type AnySchema = Schema<any, unknown>;
+// Used as a base schema type to accept any Schema.
+interface AnySchema {
+  readonly test: (input: unknown) => boolean;
+  readonly decode: (input: unknown, ctx: Context) => Maybe<unknown>;
+  encode(val: unknown): unknown;
+}
 
 interface Issue {
   // The schema is only used to do identity comparison on which parse failed
@@ -136,9 +138,7 @@ export class Schema<Output, Input = Output> {
  * using namespace or extra files.
  */
 export type Infer<T> = T extends Schema<infer U, unknown>? U : never;
-// `any` is used here since the first type parameter is invariant due to it
-// being used in argument of `encode`.
-type InferInput<T> = T extends Schema<any, infer U>? U : never;
+type InferInput<T> = T extends Schema<infer _Output, infer U>? U : never;
 
 function identity<T>(val: T): T {
   return val;

@@ -104,7 +104,7 @@ export class FileAttachmentElement extends FileAttachmentElementBase {
     // fileData is of type BigBuffer which can take byte array format or
     // shared memory form. For now, byte array is being used for its simplicity.
     // For better performance, we may switch to shared memory.
-    const fileData: BigBuffer = {bytes: Array.from(fileDataView)} as any;
+    const fileData: BigBuffer = {bytes: Array.from(fileDataView)};
 
     const attachedFile: AttachedFile = {
       fileName: {path: {path: this.selectedFile.name}},
