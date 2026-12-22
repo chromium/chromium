@@ -28,7 +28,6 @@ using base::test::RunOnceClosure;
 using testing::_;
 using testing::DoAll;
 using testing::Eq;
-using testing::InSequence;
 using testing::Return;
 using testing::SaveArg;
 
@@ -112,9 +111,7 @@ class MockTabGroupChangeNotifierObserver
                const tab_groups::SavedTabGroupTab&,
                tab_groups::TriggerSource,
                bool));
-  MOCK_METHOD(void,
-              OnTabSelectionChanged,
-              (const tab_groups::LocalTabID&, bool));
+  MOCK_METHOD(void, OnTabSelected, (const tab_groups::LocalTabID&));
   MOCK_METHOD(void,
               OnTabLastSeenTimeChanged,
               (const base::Uuid& tab_id, tab_groups::TriggerSource source));
@@ -894,41 +891,27 @@ TEST_F(TabGroupChangeNotifierImplTest, TestTabSelection) {
 
   // Select tab 1.
   {
-    InSequence s;
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab1.local_tab_id().value()), Eq(true)))
+    EXPECT_CALL(*notifier_observer_,
+                OnTabSelected(Eq(tab1.local_tab_id().value())))
         .Times(1);
     tgss_observer_->OnTabSelected(
         std::set<tab_groups::LocalTabID>({tab1.local_tab_id().value()}));
   }
 
-  // Select tab 2. It will deselect tab 1.
+  // Select tab 2. Deselecting tab 1 should not notify observers.
   {
-    InSequence s;
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab1.local_tab_id().value()), Eq(false)))
-        .Times(1);
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab2.local_tab_id().value()), Eq(true)))
+    EXPECT_CALL(*notifier_observer_,
+                OnTabSelected(Eq(tab2.local_tab_id().value())))
         .Times(1);
     tgss_observer_->OnTabSelected(
         std::set<tab_groups::LocalTabID>({tab2.local_tab_id().value()}));
   }
 
-  // Select a tab outside tab groups. It will deselect the previous tab.
+  // Select a tab outside tab groups.
   tab_groups::LocalTabID outside_tab_id =
       tab_groups::test::GenerateRandomTabID();
   {
-    InSequence s;
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab2.local_tab_id().value()), Eq(false)))
-        .Times(1);
-    EXPECT_CALL(*notifier_observer_,
-                OnTabSelectionChanged(testing::Eq(outside_tab_id), Eq(true)))
+    EXPECT_CALL(*notifier_observer_, OnTabSelected(testing::Eq(outside_tab_id)))
         .Times(1);
     tgss_observer_->OnTabSelected(
         std::set<tab_groups::LocalTabID>({outside_tab_id}));
@@ -947,13 +930,8 @@ TEST_F(TabGroupChangeNotifierImplTest, TestTabSelection) {
 
   // Select tab 3 from the new group.
   {
-    InSequence s;
     EXPECT_CALL(*notifier_observer_,
-                OnTabSelectionChanged(Eq(outside_tab_id), Eq(false)))
-        .Times(1);
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab3.local_tab_id().value()), Eq(true)))
+                OnTabSelected(Eq(tab3.local_tab_id().value())))
         .Times(1);
     tgss_observer_->OnTabSelected(
         std::set<tab_groups::LocalTabID>({tab3.local_tab_id().value()}));
@@ -961,14 +939,8 @@ TEST_F(TabGroupChangeNotifierImplTest, TestTabSelection) {
 
   // Select the first tab again.
   {
-    InSequence s;
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab3.local_tab_id().value()), Eq(false)))
-        .Times(1);
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab1.local_tab_id().value()), Eq(true)))
+    EXPECT_CALL(*notifier_observer_,
+                OnTabSelected(Eq(tab1.local_tab_id().value())))
         .Times(1);
     tgss_observer_->OnTabSelected(
         std::set<tab_groups::LocalTabID>({tab1.local_tab_id().value()}));
@@ -976,13 +948,19 @@ TEST_F(TabGroupChangeNotifierImplTest, TestTabSelection) {
 
   // Select tab 2 again while keeping tab 1 selected.
   {
-    InSequence s;
-    EXPECT_CALL(
-        *notifier_observer_,
-        OnTabSelectionChanged(Eq(tab2.local_tab_id().value()), Eq(true)))
+    EXPECT_CALL(*notifier_observer_,
+                OnTabSelected(Eq(tab2.local_tab_id().value())))
         .Times(1);
     tgss_observer_->OnTabSelected(std::set<tab_groups::LocalTabID>(
         {tab1.local_tab_id().value(), tab2.local_tab_id().value()}));
+  }
+
+  // Deselect tab 2 while keeping tab 1 selected. Observers should not be
+  // notified for either tab.
+  {
+    EXPECT_CALL(*notifier_observer_, OnTabSelected(_)).Times(0);
+    tgss_observer_->OnTabSelected(
+        std::set<tab_groups::LocalTabID>({tab1.local_tab_id().value()}));
   }
 }
 

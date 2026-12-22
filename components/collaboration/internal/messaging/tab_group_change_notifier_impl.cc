@@ -295,13 +295,7 @@ void TabGroupChangeNotifierImpl::OnTabSelected(
     return;
   }
 
-  std::set<tab_groups::LocalTabID> selection_removed;
   std::set<tab_groups::LocalTabID> selection_added;
-  for (const auto& tab : last_selected_tabs_) {
-    if (!selected_tabs.contains(tab)) {
-      selection_removed.insert(tab);
-    }
-  }
   for (const auto& tab : selected_tabs) {
     if (!last_selected_tabs_.contains(tab)) {
       selection_added.insert(tab);
@@ -310,15 +304,9 @@ void TabGroupChangeNotifierImpl::OnTabSelected(
 
   last_selected_tabs_ = selected_tabs;
 
-  for (const auto& tab : selection_removed) {
-    for (auto& observer : observers_) {
-      observer.OnTabSelectionChanged(tab, /*is_selected=*/false);
-    }
-  }
-
   for (const auto& tab : selection_added) {
     for (auto& observer : observers_) {
-      observer.OnTabSelectionChanged(tab, /*is_selected=*/true);
+      observer.OnTabSelected(tab);
     }
   }
 }

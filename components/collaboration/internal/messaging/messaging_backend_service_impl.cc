@@ -1088,13 +1088,8 @@ void MessagingBackendServiceImpl::OnTabUpdated(
   }
 }
 
-void MessagingBackendServiceImpl::OnTabSelectionChanged(
-    const tab_groups::LocalTabID& tab_id,
-    bool is_selected) {
-  if (!is_selected) {
-    return;
-  }
-
+void MessagingBackendServiceImpl::OnTabSelected(
+    const tab_groups::LocalTabID& tab_id) {
   std::optional<tab_groups::SavedTabGroupTab> tab;
   std::optional<data_sharing::GroupId> collaboration_group_id;
   for (const auto& group : tab_group_sync_service_->GetAllGroups()) {

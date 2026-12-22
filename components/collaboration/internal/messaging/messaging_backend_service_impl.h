@@ -99,8 +99,7 @@ class MessagingBackendServiceImpl : public MessagingBackendService,
                     const tab_groups::SavedTabGroupTab& after,
                     tab_groups::TriggerSource source,
                     bool is_selected) override;
-  void OnTabSelectionChanged(const tab_groups::LocalTabID& tab_id,
-                             bool is_selected) override;
+  void OnTabSelected(const tab_groups::LocalTabID& tab_id) override;
   void OnTabLastSeenTimeChanged(const base::Uuid& tab_id,
                                 tab_groups::TriggerSource source) override;
   void OnTabGroupOpened(const tab_groups::SavedTabGroup& tab_group) override;

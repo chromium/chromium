@@ -2024,8 +2024,7 @@ TEST_F(MessagingBackendServiceImplTest, TestSelectedTabGetsUpdated) {
   base::Uuid tab1_sync_id = tab_group.saved_tabs().at(0).saved_tab_guid();
   tab_groups::SavedTabGroupTab* tab1 = tab_group.GetTab(tab1_sync_id);
 
-  tg_notifier_observer_->OnTabSelectionChanged(tab1->local_tab_id().value(),
-                                               true);
+  tg_notifier_observer_->OnTabSelected(tab1->local_tab_id().value());
 
   // Save the last invocation of calls to the InstantMessageDelegate.
   InstantMessage message;
@@ -2095,8 +2094,7 @@ TEST_F(MessagingBackendServiceImplTest, TestSelectedTabGetsRemoved) {
   base::Uuid tab1_sync_id = tab_group.saved_tabs().at(0).saved_tab_guid();
   tab_groups::SavedTabGroupTab* tab1 = tab_group.GetTab(tab1_sync_id);
 
-  tg_notifier_observer_->OnTabSelectionChanged(tab1->local_tab_id().value(),
-                                               true);
+  tg_notifier_observer_->OnTabSelected(tab1->local_tab_id().value());
 
   // Save the last invocation of calls to the InstantMessageDelegate.
   InstantMessage message;
@@ -2177,8 +2175,7 @@ TEST_F(MessagingBackendServiceImplTest, TestUnselectedTabGetsRemoved) {
   base::Uuid tab1_sync_id = tab_group.saved_tabs().at(0).saved_tab_guid();
   tab_groups::SavedTabGroupTab* tab1 = tab_group.GetTab(tab1_sync_id);
 
-  tg_notifier_observer_->OnTabSelectionChanged(tab1->local_tab_id().value(),
-                                               true);
+  tg_notifier_observer_->OnTabSelected(tab1->local_tab_id().value());
 
   // Removing tab 2 should not invoke the delegate.
   base::Uuid tab2_sync_id = tab_group.saved_tabs().at(1).saved_tab_guid();
@@ -2548,8 +2545,7 @@ TEST_F(MessagingBackendServiceImplTest, TestTabSelectionClearsChipByDefault) {
                                     DirtyType::kDotAndChip)
                   .has_value());
 
-  tg_notifier_observer_->OnTabSelectionChanged(tab1->local_tab_id().value(),
-                                               true);
+  tg_notifier_observer_->OnTabSelected(tab1->local_tab_id().value());
 
   EXPECT_FALSE(GetDirtyMessageForTab(collaboration_group_id, tab1_sync_id,
                                      DirtyType::kDotAndChip)
@@ -2574,8 +2570,7 @@ TEST_F(MessagingBackendServiceImplTest, TestTabSelectionClearsChipByDefault) {
                                     DirtyType::kDotAndChip)
                   .has_value());
 
-  tg_notifier_observer_->OnTabSelectionChanged(tab2->local_tab_id().value(),
-                                               true);
+  tg_notifier_observer_->OnTabSelected(tab2->local_tab_id().value());
 
   EXPECT_FALSE(GetDirtyMessageForTab(collaboration_group_id, tab2_sync_id,
                                      DirtyType::kDotAndChip)
@@ -2586,8 +2581,7 @@ TEST_F(MessagingBackendServiceImplTest, TestTabSelectionClearsChipByDefault) {
             last_persistent_message_dot.attribution.tab_metadata->sync_tab_id);
 
   // Selecting a tab outside a tab group should not do anything.
-  tg_notifier_observer_->OnTabSelectionChanged(
-      tab_groups::test::GenerateRandomTabID(), true);
+  tg_notifier_observer_->OnTabSelected(tab_groups::test::GenerateRandomTabID());
 }
 
 TEST_F(MessagingBackendServiceImplTest,

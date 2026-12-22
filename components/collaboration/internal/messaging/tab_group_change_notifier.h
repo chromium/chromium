@@ -81,9 +81,8 @@ class TabGroupChangeNotifier
                               const tab_groups::SavedTabGroupTab& after,
                               tab_groups::TriggerSource source,
                               bool is_selected) = 0;
-    // A tab was selected or deselected.
-    virtual void OnTabSelectionChanged(const tab_groups::LocalTabID& tab_id,
-                                       bool is_selected) = 0;
+    // A tab was selected.
+    virtual void OnTabSelected(const tab_groups::LocalTabID& tab_id) = 0;
 
     // A tab is "seen" by a local device or other device. On desktop
     // platforms this is called when the tab enters the active state.
