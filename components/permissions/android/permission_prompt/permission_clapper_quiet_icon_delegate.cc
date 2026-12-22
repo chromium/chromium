@@ -30,13 +30,13 @@ PermissionClapperQuietIconDelegate::~PermissionClapperQuietIconDelegate() {
   }
 }
 
-jni_zero::ScopedJavaGlobalRef<jobject>
+jni_zero::ScopedJavaGlobalRef<JWindowAndroid>
 PermissionClapperQuietIconDelegate::GetJavaWindow(
     content::WebContents* web_contents) {
   if (!web_contents || !web_contents->GetTopLevelNativeWindow()) {
     return nullptr;
   }
-  return jni_zero::ScopedJavaGlobalRef<jobject>(
+  return jni_zero::ScopedJavaGlobalRef<JWindowAndroid>(
       web_contents->GetTopLevelNativeWindow()->GetJavaObject());
 }
 

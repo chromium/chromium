@@ -14,16 +14,19 @@
 ChromeBluetoothChooserAndroidDelegate::ChromeBluetoothChooserAndroidDelegate(
     Profile* profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_delegate_.Reset(Java_ChromeBluetoothChooserAndroidDelegate_Constructor(
-      env, profile->GetJavaObject()));
+  // Upcast because generated JNI mirror types have a flat hierarchy.
+  java_delegate_.Reset(ChromeBluetoothChooserAndroidDelegateJni::New(
+                           env, profile->GetJavaObject())
+                           .As<JBluetoothChooserAndroidDelegate>());
 }
 
 ChromeBluetoothChooserAndroidDelegate::
     ~ChromeBluetoothChooserAndroidDelegate() = default;
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JBluetoothChooserAndroidDelegate>
 ChromeBluetoothChooserAndroidDelegate::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_delegate_);
+  return jni_zero::ScopedJavaLocalRef<JBluetoothChooserAndroidDelegate>(
+      java_delegate_);
 }
 
 security_state::SecurityLevel

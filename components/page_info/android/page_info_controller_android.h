@@ -5,13 +5,14 @@
 #ifndef COMPONENTS_PAGE_INFO_ANDROID_PAGE_INFO_CONTROLLER_ANDROID_H_
 #define COMPONENTS_PAGE_INFO_ANDROID_PAGE_INFO_CONTROLLER_ANDROID_H_
 
-#include <jni.h>
+#include <stdint.h>
 
 #include <memory>
 #include <optional>
 
 #include "base/memory/raw_ptr.h"
 #include "components/content_settings/core/common/content_settings.h"
+#include "components/page_info/android/jni_headers/PageInfoController_shared_jni.h"
 #include "components/page_info/page_info.h"
 #include "components/page_info/page_info_ui.h"
 #include "third_party/jni_zero/jni_zero.h"
@@ -24,8 +25,7 @@ class WebContents;
 class PageInfoControllerAndroid : public PageInfoUI {
  public:
   PageInfoControllerAndroid(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> java_page_info,
+      jni_zero::JavaRef<JPageInfoController> java_page_info,
       content::WebContents* web_contents,
       PageInfo::Surface surface = PageInfo::Surface::kDefault);
 
@@ -34,13 +34,13 @@ class PageInfoControllerAndroid : public PageInfoUI {
       delete;
 
   ~PageInfoControllerAndroid() override;
-  void RecordPageInfoAction(JNIEnv* env, int32_t action);
-  void UpdatePermissions(JNIEnv* env);
+  void RecordPageInfoAction(int32_t action);
+  void UpdatePermissions();
 
-  void OnSuspiciousSiteBackToSafety(JNIEnv* env);
-  void OnSuspiciousSiteMarkAsSafe(JNIEnv* env);
-  void OpenSafeBrowsingHelpCenter(JNIEnv* env);
-  void SetIsSuspiciousSite(JNIEnv* env, bool is_suspicious_site);
+  void OnSuspiciousSiteBackToSafety();
+  void OnSuspiciousSiteMarkAsSafe();
+  void OpenSafeBrowsingHelpCenter();
+  void SetIsSuspiciousSite(bool is_suspicious_site);
 
   // PageInfoUI implementations.
   void SetPermissionInfo(const PermissionInfoList& permission_info_list,
@@ -60,7 +60,7 @@ class PageInfoControllerAndroid : public PageInfoUI {
   std::unique_ptr<PageInfo> presenter_;
 
   // The java prompt implementation.
-  jni_zero::ScopedJavaGlobalRef<jobject> controller_jobject_;
+  jni_zero::ScopedJavaGlobalRef<JPageInfoController> controller_jobject_;
 
   GURL url_;
 

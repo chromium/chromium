@@ -12,31 +12,30 @@ namespace permissions {
 // static
 void PermissionDialogController::CreateDialog(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> delegate) {
-  Java_PermissionDialogController_createDialog(env, delegate);
+    jni_zero::JavaRef<JPermissionDialogDelegate> delegate) {
+  PermissionDialogControllerJni::createDialog(env, delegate);
 }
 
 // static
 void PermissionDialogController::ShowPermissionClapperQuietIcon(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> window) {
-  Java_PermissionDialogController_showPermissionClapperQuietIcon(env, window);
+    jni_zero::JavaRef<JWindowAndroid> window) {
+  PermissionDialogControllerJni::showPermissionClapperQuietIcon(env, window);
 }
 
 // static
 void PermissionDialogController::DismissPermissionClapperQuietIcon(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> window) {
-  Java_PermissionDialogController_dismissPermissionClapperQuietIcon(env,
-                                                                    window);
+    jni_zero::JavaRef<JWindowAndroid> window) {
+  PermissionDialogControllerJni::dismissPermissionClapperQuietIcon(env, window);
 }
 
 // static
 void PermissionDialogController::ShowLoudClapperDialogResultIcon(
     JNIEnv* env,
-    jni_zero::JavaRef<jobject> window,
+    jni_zero::JavaRef<JWindowAndroid> window,
     int content_setting) {
-  Java_PermissionDialogController_showLoudClapperDialogResultIcon(
+  PermissionDialogControllerJni::showLoudClapperDialogResultIcon(
       env, window, content_setting);
 }
 

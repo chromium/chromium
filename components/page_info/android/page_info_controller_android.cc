@@ -4,6 +4,8 @@
 
 #include "components/page_info/android/page_info_controller_android.h"
 
+#include <jni.h>
+
 #include <algorithm>
 #include <cstdint>
 #include <string>
@@ -54,8 +56,7 @@ using jni_zero::JavaRef;
 
 // static
 static jni_zero::JniUniquePtr<PageInfoControllerAndroid>
-JNI_PageInfoController_Init(JNIEnv* env,
-                            JavaRef<jobject> obj,
+JNI_PageInfoController_Init(JavaRef<JPageInfoController> obj,
                             JavaRef<JWebContents> java_web_contents,
                             int32_t surface) {
   CHECK_GE(surface, 0);
@@ -70,12 +71,11 @@ JNI_PageInfoController_Init(JNIEnv* env,
     return nullptr;
 
   return jni_zero::MakeUnique<PageInfoControllerAndroid>(
-      env, obj, web_contents, static_cast<PageInfo::Surface>(surface));
+      obj, web_contents, static_cast<PageInfo::Surface>(surface));
 }
 
 PageInfoControllerAndroid::PageInfoControllerAndroid(
-    JNIEnv* env,
-    JavaRef<jobject> java_page_info_pop,
+    JavaRef<JPageInfoController> java_page_info_pop,
     content::WebContents* web_contents,
     PageInfo::Surface surface) {
   content::NavigationEntry* nav_entry =
@@ -84,7 +84,7 @@ PageInfoControllerAndroid::PageInfoControllerAndroid(
   url_ = nav_entry->GetURL();
   web_contents_ = web_contents;
 
-  controller_jobject_.Reset(env, java_page_info_pop);
+  controller_jobject_.Reset(java_page_info_pop);
 
   page_info::PageInfoClient* page_info_client = page_info::GetPageInfoClient();
   DCHECK(page_info_client);
@@ -96,13 +96,12 @@ PageInfoControllerAndroid::PageInfoControllerAndroid(
 
 PageInfoControllerAndroid::~PageInfoControllerAndroid() = default;
 
-void PageInfoControllerAndroid::RecordPageInfoAction(JNIEnv* env,
-                                                     int32_t action) {
+void PageInfoControllerAndroid::RecordPageInfoAction(int32_t action) {
   presenter_->RecordPageInfoAction(
       static_cast<page_info::PageInfoAction>(action));
 }
 
-void PageInfoControllerAndroid::UpdatePermissions(JNIEnv* env) {
+void PageInfoControllerAndroid::UpdatePermissions() {
   presenter_->UpdatePermissions();
 }
 
@@ -121,51 +120,46 @@ void PageInfoControllerAndroid::SetIdentityInfo(
     // InternalPageInfoBubbleView is used rather than the regular
     // PageInfoBubbleView. That view displays only an info icon and a summary
     // string.
-    Java_PageInfoController_showConnectionSecurityInfo(env,
-                                                       controller_jobject_);
+    controller_jobject_->showConnectionSecurityInfo(env);
   } else if (is_suspicious_site_) {
     // Have the controller set security description and configure suspicious
     // site UI directly.
-    Java_PageInfoController_setSuspiciousSiteUi(
-        env, controller_jobject_,
-        ConvertUTF16ToJavaString(env, security_description->summary),
+    controller_jobject_->setSuspiciousSiteUi(
+        env, ConvertUTF16ToJavaString(env, security_description->summary),
         ConvertUTF16ToJavaString(env, security_description->details));
   } else if (security_description->summary_style ==
              SecuritySummaryColor::GREEN) {
     // Have the controller set up the button that will show the connection
     // security subpage.
-    Java_PageInfoController_showOpenSecurityPageButton(
-        env, controller_jobject_,
-        ConvertUTF16ToJavaString(env, security_description->summary));
+    controller_jobject_->showOpenSecurityPageButton(
+        env, ConvertUTF16ToJavaString(env, security_description->summary));
   } else {
     // Have the controller add the connection security UI directly to the page
     // info UI.
-    Java_PageInfoController_showConnectionSecurityInfo(env,
-                                                       controller_jobject_);
+    controller_jobject_->showConnectionSecurityInfo(env);
   }
 }
 
-void PageInfoControllerAndroid::OnSuspiciousSiteBackToSafety(JNIEnv* env) {
+void PageInfoControllerAndroid::OnSuspiciousSiteBackToSafety() {
   if (presenter_) {
     presenter_->OnSuspiciousSiteBackToSafety();
   }
 }
 
-void PageInfoControllerAndroid::OnSuspiciousSiteMarkAsSafe(JNIEnv* env) {
+void PageInfoControllerAndroid::OnSuspiciousSiteMarkAsSafe() {
   if (presenter_) {
     presenter_->OnSuspiciousSiteMarkAsSafe();
   }
 }
 
-void PageInfoControllerAndroid::OpenSafeBrowsingHelpCenter(JNIEnv* env) {
+void PageInfoControllerAndroid::OpenSafeBrowsingHelpCenter() {
   if (presenter_) {
     presenter_->OpenSafeBrowsingHelpCenterPage(/*event=*/nullptr,
                                                is_suspicious_site_);
   }
 }
 
-void PageInfoControllerAndroid::SetIsSuspiciousSite(JNIEnv* env,
-                                                    bool is_suspicious_site) {
+void PageInfoControllerAndroid::SetIsSuspiciousSite(bool is_suspicious_site) {
   is_suspicious_site_ = is_suspicious_site;
 }
 
@@ -181,7 +175,7 @@ void PageInfoControllerAndroid::SetPermissionInfo(
 
   // Exit without permissions if it is an internal page.
   if (PageInfo::IsFileOrInternalPage(url_)) {
-    Java_PageInfoController_updatePermissionDisplay(env, controller_jobject_);
+    controller_jobject_->updatePermissionDisplay(env);
     return;
   }
 
@@ -283,9 +277,8 @@ void PageInfoControllerAndroid::SetPermissionInfo(
       std::u16string setting_title_mid_sentence =
           PageInfoUI::PermissionTypeToUIStringMidSentence(permission);
 
-      Java_PageInfoController_addPermissionSection(
-          env, controller_jobject_,
-          ConvertUTF16ToJavaString(env, setting_title),
+      controller_jobject_->addPermissionSection(
+          env, ConvertUTF16ToJavaString(env, setting_title),
           ConvertUTF16ToJavaString(env, setting_title_mid_sentence),
           static_cast<int32_t>(permission),
           user_specified_settings_to_display[permission],
@@ -298,14 +291,14 @@ void PageInfoControllerAndroid::SetPermissionInfo(
         presenter_->GetChooserContextFromUIInfo(*chosen_object->ui_info)
             ->GetObjectDisplayNameForUI(chosen_object->chooser_object->value);
 
-    Java_PageInfoController_addPermissionSection(
-        env, controller_jobject_, ConvertUTF16ToJavaString(env, object_title),
+    controller_jobject_->addPermissionSection(
+        env, ConvertUTF16ToJavaString(env, object_title),
         ConvertUTF16ToJavaString(env, object_title),
         static_cast<int32_t>(chosen_object->ui_info->content_settings_type),
         static_cast<int32_t>(CONTENT_SETTING_ALLOW), requested_notifications);
   }
 
-  Java_PageInfoController_updatePermissionDisplay(env, controller_jobject_);
+  controller_jobject_->updatePermissionDisplay(env);
 }
 
 std::optional<PermissionSetting> PageInfoControllerAndroid::GetSettingToDisplay(

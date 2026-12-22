@@ -229,7 +229,6 @@ source_set("permissions") {
       "//components/location/android:settings",
       "//components/messages/android",
       "//components/permissions/android:core_jni",
-      "//components/permissions/android:jni_headers",
       "//components/permissions/android:native",
       "//components/prefs",
       "//components/resources:android_resources",
@@ -281,6 +280,9 @@ source_set("permissions") {
     "//ui/base/unowned_user_data",
     "//ui/gfx/geometry",
   ]
+  if (is_android) {
+    public_deps += [ "//components/permissions/android:jni_headers" ]
+  }
 }
 
 source_set("permission_prompt_observer") {

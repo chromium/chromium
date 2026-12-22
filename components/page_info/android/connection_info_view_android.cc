@@ -4,6 +4,8 @@
 
 #include "components/page_info/android/connection_info_view_android.h"
 
+#include <jni.h>
+
 #include <cstdint>
 
 #include "base/android/jni_array.h"
@@ -35,8 +37,7 @@ using jni_zero::ScopedJavaLocalRef;
 
 // static
 static jni_zero::JniUniquePtr<ConnectionInfoViewAndroid>
-JNI_ConnectionInfoView_Init(JNIEnv* env,
-                            JavaRef<jobject> obj,
+JNI_ConnectionInfoView_Init(JavaRef<JConnectionInfoView> obj,
                             JavaRef<JWebContents> java_web_contents,
                             int32_t surface) {
   CHECK_GE(surface, 0);
@@ -46,12 +47,11 @@ JNI_ConnectionInfoView_Init(JNIEnv* env,
   DCHECK(web_contents);
 
   return jni_zero::MakeUnique<ConnectionInfoViewAndroid>(
-      env, obj, web_contents, static_cast<PageInfo::Surface>(surface));
+      obj, web_contents, static_cast<PageInfo::Surface>(surface));
 }
 
 ConnectionInfoViewAndroid::ConnectionInfoViewAndroid(
-    JNIEnv* env,
-    JavaRef<jobject> java_page_info_pop,
+    JavaRef<JConnectionInfoView> java_page_info_pop,
     WebContents* web_contents,
     PageInfo::Surface surface) {
   page_info_client_ = page_info::GetPageInfoClient();
@@ -63,7 +63,7 @@ ConnectionInfoViewAndroid::ConnectionInfoViewAndroid(
   if (nav_entry->IsInitialEntry())
     return;
 
-  popup_jobject_.Reset(env, java_page_info_pop);
+  popup_jobject_.Reset(java_page_info_pop);
 
   presenter_ = std::make_unique<PageInfo>(
       page_info_client_->CreatePageInfoDelegate(web_contents), web_contents,
@@ -74,8 +74,7 @@ ConnectionInfoViewAndroid::ConnectionInfoViewAndroid(
 ConnectionInfoViewAndroid::~ConnectionInfoViewAndroid() = default;
 
 void ConnectionInfoViewAndroid::ResetCertDecisions(
-    JNIEnv* env,
-    JavaRef<jobject> java_web_contents) {
+    JavaRef<JWebContents> java_web_contents) {
   presenter_->OnRevokeSSLErrorBypassButtonPressed();
 }
 
@@ -103,31 +102,29 @@ void ConnectionInfoViewAndroid::SetIdentityInfo(
           l10n_util::GetStringUTF16(IDS_PAGE_INFO_CERT_INFO_BUTTON);
     }
 
-    Java_ConnectionInfoView_addCertificateSection(
-        env, popup_jobject_, icon_id, description,
+    popup_jobject_->addCertificateSection(
+        env, icon_id, description,
         ConvertUTF16ToJavaString(env, certificate_label), icon_color_id);
 
     if (identity_info.show_ssl_decision_revoke_button) {
       std::u16string reset_button_label = l10n_util::GetStringUTF16(
           IDS_PAGE_INFO_RESET_INVALID_CERTIFICATE_DECISIONS_BUTTON);
-      Java_ConnectionInfoView_addResetCertDecisionsButton(
-          env, popup_jobject_,
-          ConvertUTF16ToJavaString(env, reset_button_label));
+      popup_jobject_->addResetCertDecisionsButton(
+          env, ConvertUTF16ToJavaString(env, reset_button_label));
     }
   }
 
   {
     ScopedJavaLocalRef<jstring> description = ConvertUTF8ToJavaString(
         env, identity_info.connection_status_description);
-    Java_ConnectionInfoView_addDescriptionSection(
-        env, popup_jobject_, /*iconId=*/0, description, /*iconColorId=*/0);
+    popup_jobject_->addDescriptionSection(env, /*iconId=*/0, description,
+                                          /*iconColorId=*/0);
   }
 
-  Java_ConnectionInfoView_addMoreInfoLink(
-      env, popup_jobject_,
-      ConvertUTF8ToJavaString(
-          env, l10n_util::GetStringUTF8(IDS_PAGE_INFO_HELP_CENTER_LINK)));
-  Java_ConnectionInfoView_onReady(env, popup_jobject_);
+  popup_jobject_->addMoreInfoLink(
+      env, ConvertUTF8ToJavaString(
+               env, l10n_util::GetStringUTF8(IDS_PAGE_INFO_HELP_CENTER_LINK)));
+  popup_jobject_->onReady(env);
 }
 
 DEFINE_JNI(ConnectionInfoView)

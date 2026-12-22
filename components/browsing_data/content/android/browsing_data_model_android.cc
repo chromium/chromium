@@ -35,10 +35,11 @@ BrowsingDataModelShared::~BrowsingDataModelShared() {
 }
 
 // static
-ScopedJavaLocalRef<jobject> BrowsingDataModelAndroid::CreateJavaObject(
+ScopedJavaLocalRef<JBrowsingDataModel>
+BrowsingDataModelAndroid::CreateJavaObject(
     JNIEnv* env,
     scoped_refptr<BrowsingDataModelShared> shared) {
-  return Java_BrowsingDataModel_create(
+  return BrowsingDataModelJni::create(
       env, jni_zero::MakeUnique<BrowsingDataModelAndroid>(std::move(shared)));
 }
 
@@ -48,10 +49,11 @@ BrowsingDataModelAndroid::BrowsingDataModelAndroid(
 
 BrowsingDataModelAndroid::~BrowsingDataModelAndroid() = default;
 
-ScopedJavaLocalRef<jobject> BrowsingDataModelAndroid::GetBrowsingDataInfo(
+ScopedJavaLocalRef<JMap<JOrigin, JBrowsingDataInfo>>
+BrowsingDataModelAndroid::GetBrowsingDataInfo(
     JNIEnv* env,
     JavaRef<JBrowserContextHandle> jbrowser_context_handle,
-    JavaRef<jobject> map,
+    JavaRef<JMap<JOrigin, JBrowsingDataInfo>> map,
     bool fetch_important) {
   std::map<url::Origin, std::pair<uint64_t, uint64_t>> origin_to_data_map;
 
@@ -76,18 +78,17 @@ ScopedJavaLocalRef<jobject> BrowsingDataModelAndroid::GetBrowsingDataInfo(
   }
   int i = 0;
   for (const auto& [origin, data] : origin_to_data_map) {
-    Java_BrowsingDataModel_insertBrowsingDataInfoIntoMap(
+    BrowsingDataModelJni::insertBrowsingDataInfoIntoMap(
         env, map, origin.ToJavaObject(env), /*cookieCount=*/data.first,
         /*storageSize=*/data.second,
         /*importantDomain=*/
         fetch_important ? important_notations[i++].second : false);
   }
 
-  return ScopedJavaLocalRef<jobject>(map);
+  return ScopedJavaLocalRef<JMap<JOrigin, JBrowsingDataInfo>>(map);
 }
 
 void BrowsingDataModelAndroid::RemoveBrowsingData(
-    JNIEnv* env,
     const std::string& host,
     base::OnceClosure&& java_callback) {
   shared_->model()->RemoveBrowsingData(host, std::move(java_callback));

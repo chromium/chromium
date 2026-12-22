@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_CLAPPER_QUIET_ICON_DELEGATE_H_
 #define COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_CLAPPER_QUIET_ICON_DELEGATE_H_
 
+// Provides JWindowAndroid without adding a //ui/android public_dep.
+#include "components/permissions/android/jni_headers/PermissionDialogController_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content {
@@ -28,9 +30,9 @@ class PermissionClapperQuietIconDelegate {
       const PermissionClapperQuietIconDelegate&) = delete;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> GetJavaWindow(
+  jni_zero::ScopedJavaGlobalRef<JWindowAndroid> GetJavaWindow(
       content::WebContents* web_contents);
-  jni_zero::ScopedJavaGlobalRef<jobject> java_window_;
+  jni_zero::ScopedJavaGlobalRef<JWindowAndroid> java_window_;
 };
 
 }  // namespace permissions

@@ -28,7 +28,7 @@ namespace {
 
 BluetoothScanningPromptAndroid::CreateJavaDialogCallback
 GetCreateJavaBluetoothScanningPromptCallback() {
-  return base::BindOnce(&Java_BluetoothScanningPermissionDialog_create);
+  return base::BindOnce(&BluetoothScanningPermissionDialogJni::create);
 }
 
 }  // namespace
@@ -48,7 +48,7 @@ BluetoothScanningPromptAndroid::BluetoothScanningPromptAndroid(
           frame->GetMainFrame()));
   DCHECK(!origin.opaque());
 
-  ScopedJavaLocalRef<jobject> window_android =
+  ScopedJavaLocalRef<JWindowAndroid> window_android =
       web_contents_->GetNativeView()->GetWindowAndroid()->GetJavaObject();
 
   // Create (and show) the BluetoothScanningPermission dialog.
@@ -73,8 +73,7 @@ BluetoothScanningPromptAndroid::BluetoothScanningPromptAndroid(
 
 BluetoothScanningPromptAndroid::~BluetoothScanningPromptAndroid() {
   if (!java_dialog_.is_null()) {
-    Java_BluetoothScanningPermissionDialog_closeDialog(AttachCurrentThread(),
-                                                       java_dialog_);
+    java_dialog_->closeDialog(AttachCurrentThread());
   }
 }
 
@@ -82,13 +81,11 @@ void BluetoothScanningPromptAndroid::AddOrUpdateDevice(
     const std::string& device_id,
     bool should_update_name,
     const std::u16string& device_name) {
-  Java_BluetoothScanningPermissionDialog_addOrUpdateDevice(
-      AttachCurrentThread(), java_dialog_, device_id,
-      device::ContainStringForDisplay(device_name));
+  java_dialog_->addOrUpdateDevice(AttachCurrentThread(), device_id,
+                                  device::ContainStringForDisplay(device_name));
 }
 
 void BluetoothScanningPromptAndroid::OnDialogFinished(
-    JNIEnv* env,
     content::BluetoothScanningPrompt::Event event) {
   switch (event) {
     case content::BluetoothScanningPrompt::Event::kAllow:

@@ -52,7 +52,7 @@ void AppendRequiredAndroidPermissionsForContentSetting(
     std::vector<std::string>* out) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> result =
-      Java_PermissionUtil_getRequiredAndroidPermissionsForContentSetting(
+      PermissionUtilJni::getRequiredAndroidPermissionsForContentSetting(
           env, static_cast<int>(content_settings_type));
   out->insert(out->end(), std::make_move_iterator(result.begin()),
               std::make_move_iterator(result.end()));
@@ -63,7 +63,7 @@ void AppendOptionalAndroidPermissionsForContentSetting(
     std::vector<std::string>* out) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<std::string> result =
-      Java_PermissionUtil_getOptionalAndroidPermissionsForContentSetting(
+      PermissionUtilJni::getOptionalAndroidPermissionsForContentSetting(
           env, static_cast<int>(content_settings_type));
   out->insert(out->end(), std::make_move_iterator(result.begin()),
               std::make_move_iterator(result.end()));
@@ -76,9 +76,11 @@ bool HasRequiredAndroidPermissionsForContentSetting(
     return false;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_AndroidPermissionRequester_hasRequiredAndroidPermissionsForContentSetting(
-      env, window_android->GetJavaObject(),
-      static_cast<int>(content_settings_type));
+  // Upcast because generated JNI mirror types have a flat hierarchy.
+  return AndroidPermissionRequesterJni::
+      hasRequiredAndroidPermissionsForContentSetting(
+          env, window_android->GetJavaObject().As<JAndroidPermissionDelegate>(),
+          static_cast<int>(content_settings_type));
 }
 
 PermissionRepromptState ShouldRepromptUserForPermissions(
@@ -140,15 +142,15 @@ void AppendRequiredAndOptionalAndroidPermissionsForContentSettings(
 
 bool DoesAppLevelSettingsAllowSiteNotifications() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PermissionUtil_doesAppLevelSettingsAllowSiteNotifications(env);
+  return PermissionUtilJni::doesAppLevelSettingsAllowSiteNotifications(env);
 }
 
 bool NeedsLocationPermissionForBluetooth(content::WebContents* web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
-  return Java_PermissionUtil_needsLocationPermissionForBluetooth(
-      env, window_android);
+  return PermissionUtilJni::needsLocationPermissionForBluetooth(env,
+                                                                window_android);
 }
 
 bool NeedsNearbyDevicesPermissionForBluetooth(
@@ -156,13 +158,13 @@ bool NeedsNearbyDevicesPermissionForBluetooth(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
-  return Java_PermissionUtil_needsNearbyDevicesPermissionForBluetooth(
+  return PermissionUtilJni::needsNearbyDevicesPermissionForBluetooth(
       env, window_android);
 }
 
 bool NeedsLocationServicesForBluetooth() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PermissionUtil_needsLocationServicesForBluetooth(env);
+  return PermissionUtilJni::needsLocationServicesForBluetooth(env);
 }
 
 bool CanRequestSystemPermissionsForBluetooth(
@@ -170,7 +172,7 @@ bool CanRequestSystemPermissionsForBluetooth(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
-  return Java_PermissionUtil_canRequestSystemPermissionsForBluetooth(
+  return PermissionUtilJni::canRequestSystemPermissionsForBluetooth(
       env, window_android);
 }
 
@@ -209,7 +211,7 @@ bool CanRequestSystemPermission(ContentSettingsType type,
     return false;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PermissionUtil_canRequestSystemPermission(
+  return PermissionUtilJni::canRequestSystemPermission(
       env, static_cast<int>(type), window_android);
 }
 
@@ -218,15 +220,15 @@ void RequestSystemPermissionsForBluetooth(content::WebContents* web_contents) {
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
   // TODO(crbug.com/40255210): Pass the callback from native layer.
-  Java_PermissionUtil_requestSystemPermissionsForBluetooth(env, window_android,
-                                                           nullptr);
+  PermissionUtilJni::requestSystemPermissionsForBluetooth(env, window_android,
+                                                          /*callback=*/nullptr);
 }
 
 void RequestLocationServices(content::WebContents* web_contents) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   auto* window_android = web_contents->GetNativeView()->GetWindowAndroid();
   DCHECK(window_android);
-  Java_PermissionUtil_requestLocationServices(env, window_android);
+  PermissionUtilJni::requestLocationServices(env, window_android);
 }
 
 base::AutoReset<bool> EnableSystemLocationSettingForTesting() {
@@ -247,7 +249,7 @@ void ResolvePermissionWithOSPrompt(content::WebContents* web_contents,
   DCHECK(window_android);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PermissionUtil_handlePermissionPromptAllow(
+  PermissionUtilJni::handlePermissionPromptAllow(
       env, window_android, web_contents, requesting_origin,
       static_cast<int>(content_settings_type));
 }
@@ -345,7 +347,6 @@ void DismissNotificationsPermissionRequest(content::WebContents* web_contents,
 // Android OS level permission and hence the permission request is no longer
 // valid.
 static void JNI_PermissionUtil_DismissNotificationsPermissionRequest(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const GURL& requesting_origin) {
   permissions::internal::DismissNotificationsPermissionRequest(
@@ -353,7 +354,6 @@ static void JNI_PermissionUtil_DismissNotificationsPermissionRequest(
 }
 
 static bool JNI_PermissionUtil_ResolveNotificationsPermissionRequest(
-    JNIEnv* env,
     content::WebContents* web_contents,
     const GURL& requesting_origin,
     int32_t content_setting) {
@@ -367,7 +367,6 @@ static bool JNI_PermissionUtil_ResolveNotificationsPermissionRequest(
 // This is called when the quiet icon is replaced by another icon in the
 // omnibox.
 static void JNI_PermissionUtil_NotifyQuietIconDismissed(
-    JNIEnv* env,
     content::WebContents* web_contents) {
   if (!web_contents) {
     return;

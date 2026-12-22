@@ -22,13 +22,13 @@ class BluetoothScanningPromptAndroidDelegate;
 class BluetoothScanningPromptAndroid : public content::BluetoothScanningPrompt {
  public:
   // The callback type for creating the java dialog object.
-  using CreateJavaDialogCallback =
-      base::OnceCallback<jni_zero::ScopedJavaLocalRef<jobject>(
+  using CreateJavaDialogCallback = base::OnceCallback<
+      jni_zero::ScopedJavaLocalRef<JBluetoothScanningPermissionDialog>(
           JNIEnv*,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JWindowAndroid>,
           const std::u16string&,
           JniIntWrapper,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JBluetoothScanningPromptAndroidDelegate>,
           jni_zero::JniRawPtr<BluetoothScanningPromptAndroid>)>;
 
   BluetoothScanningPromptAndroid(
@@ -49,8 +49,7 @@ class BluetoothScanningPromptAndroid : public content::BluetoothScanningPrompt {
                          const std::u16string& device_name) override;
 
   // Report the dialog's result.
-  void OnDialogFinished(JNIEnv* env,
-                        content::BluetoothScanningPrompt::Event event);
+  void OnDialogFinished(content::BluetoothScanningPrompt::Event event);
 
   static std::unique_ptr<BluetoothScanningPromptAndroid> CreateForTesting(
       content::RenderFrameHost* frame,
@@ -65,7 +64,8 @@ class BluetoothScanningPromptAndroid : public content::BluetoothScanningPrompt {
       std::unique_ptr<BluetoothScanningPromptAndroidDelegate> delegate,
       CreateJavaDialogCallback create_java_dialog_callback);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_;
+  jni_zero::ScopedJavaGlobalRef<JBluetoothScanningPermissionDialog>
+      java_dialog_;
 
   raw_ptr<content::WebContents> web_contents_;
   content::BluetoothScanningPrompt::EventHandler event_handler_;

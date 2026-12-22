@@ -24,12 +24,16 @@ class ChromeBluetoothChooserAndroidDelegate
   ~ChromeBluetoothChooserAndroidDelegate() override;
 
   // BluetoothChooserAndroidDelegate implementation:
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JBluetoothChooserAndroidDelegate> GetJavaObject()
+      override;
   security_state::SecurityLevel GetSecurityLevel(
       content::WebContents* web_contents) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> java_delegate_;
+  // Store the interface mirror type to avoid pulling chrome_jni_headers into
+  // this header's public_deps.
+  jni_zero::ScopedJavaGlobalRef<JBluetoothChooserAndroidDelegate>
+      java_delegate_;
 };
 
 #endif  // CHROME_BROWSER_UI_ANDROID_DEVICE_DIALOG_CHROME_BLUETOOTH_CHOOSER_ANDROID_DELEGATE_H_

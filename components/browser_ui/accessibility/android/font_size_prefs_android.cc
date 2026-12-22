@@ -16,8 +16,7 @@ namespace prefs {
 const char kWebKitFontScaleFactor[] = "webkit.webprefs.font_scale_factor";
 }  // namespace prefs
 
-static void JNI_FontSizePrefs_SetFontScaleFactor(JNIEnv* env,
-                                                 PrefService* pref_service,
+static void JNI_FontSizePrefs_SetFontScaleFactor(PrefService* pref_service,
                                                  float font_scale_factor) {
   pref_service->SetDouble(prefs::kWebKitFontScaleFactor,
                           static_cast<double>(font_scale_factor));

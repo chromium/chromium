@@ -11,6 +11,7 @@
 #include "base/task/cancelable_task_tracker.h"
 #include "components/content_settings/core/common/content_settings.h"
 #include "components/favicon_base/favicon_callback.h"
+#include "components/permissions/android/jni_headers/PermissionDialogDelegate_shared_jni.h"
 #include "components/permissions/permission_util.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
 #include "content/public/browser/web_contents_observer.h"
@@ -52,7 +53,7 @@ class PermissionDialogJavaDelegate {
   void ClearNativePtr();
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> j_delegate_;
+  jni_zero::ScopedJavaGlobalRef<JPermissionDialogDelegate> j_delegate_;
   raw_ptr<PermissionPromptAndroid, DanglingUntriaged> permission_prompt_;
 
   // The task tracker for loading favicons.
@@ -85,20 +86,18 @@ class PermissionDialogDelegate : public content::WebContentsObserver {
   PermissionDialogDelegate& operator=(const PermissionDialogDelegate&) = delete;
 
   // JNI methods.
-  void Accept(JNIEnv* env);
-  void AcceptThisTime(JNIEnv* env);
-  void Acknowledge(JNIEnv* env);
-  void Deny(JNIEnv* env);
-  void Dismissed(JNIEnv* env,
-                 int dismissalType);
-  void Resumed(JNIEnv* env);
-  void SystemSettingsShown(JNIEnv* env);
-  void SystemPermissionResolved(JNIEnv* env,
-                                bool accepted);
+  void Accept();
+  void AcceptThisTime();
+  void Acknowledge();
+  void Deny();
+  void Dismissed(int dismissalType);
+  void Resumed();
+  void SystemSettingsShown();
+  void SystemPermissionResolved(bool accepted);
 
   // Reset the java JNI object object. Called from Java once the permission
   // dialog has been responded to.
-  void Destroy(JNIEnv* env);
+  void Destroy();
   bool IsJavaDelegateDestroyed() const { return !java_delegate_; }
 
   // Notify Java side to update content view of the dialog associated with this
@@ -110,11 +109,11 @@ class PermissionDialogDelegate : public content::WebContentsObserver {
   // update permission icon or showing next dialog.
   void NotifyPermissionAllowed();
 
-  void OnGeolocationAccuracySelected(JNIEnv* env, int32_t accuracy);
+  void OnGeolocationAccuracySelected(int32_t accuracy);
 
-  int32_t GetInitialGeolocationAccuracySelection(JNIEnv* env) const;
+  int32_t GetInitialGeolocationAccuracySelection() const;
 
-  int GetGeolocationPromptType(JNIEnv* env) const;
+  int GetGeolocationPromptType() const;
 
  private:
   // On navigation or page destruction, hide the dialog.

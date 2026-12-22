@@ -8,11 +8,10 @@
 #include <optional>
 
 #include "base/scoped_observation.h"
+#include "components/content_settings/android/content_settings_jni_headers/CookieControlsBridge_shared_jni.h"
 #include "components/content_settings/browser/ui/cookie_controls_controller.h"
 #include "components/content_settings/browser/ui/cookie_controls_view.h"
 #include "components/content_settings/core/common/cookie_controls_state.h"
-#include "content/public/android/content_public_browser_jni/BrowserContextHandle_shared_jni.h"
-#include "content/public/android/content_public_browser_jni/WebContents_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace content_settings {
@@ -24,8 +23,7 @@ class CookieControlsBridge : public CookieControlsObserver {
   // Creates a CookeControlsBridge for interaction with a
   // CookieControlsController.
   CookieControlsBridge(
-      JNIEnv* env,
-      jni_zero::JavaRef<jobject> obj,
+      jni_zero::JavaRef<JCookieControlsBridge> obj,
       jni_zero::JavaRef<JWebContents> jweb_contents_android,
       jni_zero::JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
       bool is_incognito_branded);
@@ -36,15 +34,13 @@ class CookieControlsBridge : public CookieControlsObserver {
   ~CookieControlsBridge() override;
 
   void UpdateWebContents(
-      JNIEnv* env,
       jni_zero::JavaRef<JWebContents> jweb_contents_android,
       jni_zero::JavaRef<JBrowserContextHandle> joriginal_browser_context_handle,
       bool is_incognito_branded);
 
-  void SetThirdPartyCookieBlockingEnabledForSite(JNIEnv* env,
-                                                 bool block_cookies);
+  void SetThirdPartyCookieBlockingEnabledForSite(bool block_cookies);
 
-  void OnUiClosing(JNIEnv* env);
+  void OnUiClosing();
 
   // CookieControlsObserver:
   void OnStatusChanged(CookieControlsState controls_state,
@@ -52,7 +48,7 @@ class CookieControlsBridge : public CookieControlsObserver {
                        base::Time expiration) override;
 
  private:
-  jni_zero::ScopedJavaGlobalRef<jobject> jobject_;
+  jni_zero::ScopedJavaGlobalRef<JCookieControlsBridge> jobject_;
   CookieControlsState controls_state_ = CookieControlsState::kHidden;
   CookieControlsEnforcement enforcement_ =
       CookieControlsEnforcement::kNoEnforcement;

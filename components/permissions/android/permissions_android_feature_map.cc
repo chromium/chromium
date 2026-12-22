@@ -59,7 +59,7 @@ BASE_FEATURE(kPermissionsAndroidClapperLoud, base::FEATURE_ENABLED_BY_DEFAULT);
 const base::FeatureParam<base::TimeDelta> kClapperLoudTimeout{
     &kPermissionsAndroidClapperLoud, "message_timeout", base::Seconds(10)};
 
-static int64_t JNI_PermissionsAndroidFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_PermissionsAndroidFeatureMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

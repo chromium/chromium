@@ -34,7 +34,7 @@ namespace {
 
 BluetoothChooserAndroid::CreateJavaDialogCallback
 GetCreateJavaBluetoothChooserDialogCallback() {
-  return base::BindOnce(&Java_BluetoothChooserDialog_create);
+  return base::BindOnce(&BluetoothChooserDialogJni::create);
 }
 
 }  // namespace
@@ -61,7 +61,7 @@ BluetoothChooserAndroid::BluetoothChooserAndroid(
           frame->GetMainFrame()));
   DCHECK(!origin.opaque());
 
-  ScopedJavaLocalRef<jobject> window_android =
+  ScopedJavaLocalRef<JWindowAndroid> window_android =
       web_contents_->GetNativeView()->GetWindowAndroid()->GetJavaObject();
 
   // Create (and show) the BluetoothChooser dialog.
@@ -85,8 +85,7 @@ BluetoothChooserAndroid::BluetoothChooserAndroid(
 
 BluetoothChooserAndroid::~BluetoothChooserAndroid() {
   if (!java_dialog_.is_null()) {
-    Java_BluetoothChooserDialog_closeDialog(AttachCurrentThread(),
-                                            java_dialog_);
+    java_dialog_->closeDialog(AttachCurrentThread());
   }
 }
 
@@ -104,13 +103,13 @@ void BluetoothChooserAndroid::SetAdapterPresence(AdapterPresence presence) {
   JNIEnv* env = AttachCurrentThread();
   switch (presence) {
     case AdapterPresence::POWERED_OFF:
-      Java_BluetoothChooserDialog_notifyAdapterTurnedOff(env, java_dialog_);
+      java_dialog_->notifyAdapterTurnedOff(env);
       break;
     case AdapterPresence::POWERED_ON:
-      Java_BluetoothChooserDialog_notifyAdapterTurnedOn(env, java_dialog_);
+      java_dialog_->notifyAdapterTurnedOn(env);
       break;
     case AdapterPresence::UNAUTHORIZED:
-      Java_BluetoothChooserDialog_notifyAdapterUnauthorized(env, java_dialog_);
+      java_dialog_->notifyAdapterUnauthorized(env);
       break;
     default:
       NOTREACHED();
@@ -135,8 +134,7 @@ void BluetoothChooserAndroid::ShowDiscoveryState(DiscoveryState state) {
       java_state = 2;
       break;
   }
-  Java_BluetoothChooserDialog_notifyDiscoveryState(AttachCurrentThread(),
-                                                   java_dialog_, java_state);
+  java_dialog_->notifyDiscoveryState(AttachCurrentThread(), java_state);
 }
 
 void BluetoothChooserAndroid::AddOrUpdateDevice(
@@ -150,10 +148,9 @@ void BluetoothChooserAndroid::AddOrUpdateDevice(
     return;
   }
 
-  Java_BluetoothChooserDialog_addOrUpdateDevice(
-      AttachCurrentThread(), java_dialog_, device_id,
-      device::ContainStringForDisplay(device_name), is_gatt_connected,
-      signal_strength_level);
+  java_dialog_->addOrUpdateDevice(AttachCurrentThread(), device_id,
+                                  device::ContainStringForDisplay(device_name),
+                                  is_gatt_connected, signal_strength_level);
 }
 
 void BluetoothChooserAndroid::OnDialogFinished(
@@ -174,10 +171,6 @@ void BluetoothChooserAndroid::OnDialogFinished(
 
 void BluetoothChooserAndroid::RestartSearch() {
   event_handler_.Run(content::BluetoothChooserEvent::RESCAN, "");
-}
-
-void BluetoothChooserAndroid::RestartSearch(JNIEnv*) {
-  RestartSearch();
 }
 
 void BluetoothChooserAndroid::ShowBluetoothOverviewLink() {

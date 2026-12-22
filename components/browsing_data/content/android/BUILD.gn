@@ -10,9 +10,8 @@ static_library("android") {
     "browsing_data_model_android.cc",
     "browsing_data_model_android.h",
   ]
-  public_deps = [ "//content/public/android:content_public_browser_jni" ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//components/browsing_data/content",
     "//components/permissions",

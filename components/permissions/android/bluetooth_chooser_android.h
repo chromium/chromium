@@ -26,12 +26,12 @@ class BluetoothChooserAndroid final : public content::BluetoothChooser {
  public:
   // The callback type for creating the java dialog object.
   using CreateJavaDialogCallback =
-      base::OnceCallback<jni_zero::ScopedJavaLocalRef<jobject>(
+      base::OnceCallback<jni_zero::ScopedJavaLocalRef<JBluetoothChooserDialog>(
           JNIEnv*,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JWindowAndroid>,
           const std::u16string&,
           JniIntWrapper,
-          jni_zero::JavaRef<jobject>,
+          jni_zero::JavaRef<JBluetoothChooserAndroidDelegate>,
           int64_t)>;
 
   // Both frame and event_handler must outlive the BluetoothChooserAndroid.
@@ -58,8 +58,6 @@ class BluetoothChooserAndroid final : public content::BluetoothChooser {
 
   // Notify bluetooth stack that the search needs to be re-issued.
   void RestartSearch();
-  // Calls RestartSearch(). Unused JNI parameters enable calls from Java.
-  void RestartSearch(JNIEnv*);
 
   void ShowBluetoothOverviewLink();
   void ShowBluetoothAdapterOffLink();
@@ -80,7 +78,7 @@ class BluetoothChooserAndroid final : public content::BluetoothChooser {
 
   void OpenHelpLink(content::BluetoothChooserEvent event);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_dialog_;
+  jni_zero::ScopedJavaGlobalRef<JBluetoothChooserDialog> java_dialog_;
 
   raw_ptr<content::WebContents> web_contents_;
   BluetoothChooser::EventHandler event_handler_;

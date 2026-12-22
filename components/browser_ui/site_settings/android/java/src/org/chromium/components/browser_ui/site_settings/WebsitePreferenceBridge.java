@@ -67,7 +67,7 @@ public class WebsitePreferenceBridge {
     @CalledByNative
     private static void insertPermissionInfoIntoList(
             @ContentSettingsType.EnumType int type,
-            ArrayList<PermissionInfo> list,
+            List<PermissionInfo> list,
             String origin,
             String embedder,
             boolean isEmbargoed) {
@@ -84,18 +84,19 @@ public class WebsitePreferenceBridge {
     }
 
     @CalledByNative
-    private static void insertStorageInfoIntoList(
-            ArrayList<StorageInfo> list, String host, long size) {
+    private static void insertStorageInfoIntoList(List<StorageInfo> list, String host, long size) {
         list.add(new StorageInfo(host, size));
     }
 
+    // Must return an ArrayList at runtime because fetchStorageInfo() takes Callback<ArrayList>.
     @CalledByNative
-    private static Object createStorageInfoList() {
+    private static List<StorageInfo> createStorageInfoList() {
         return new ArrayList<>();
     }
 
+    // Must return a HashMap at runtime because fetchLocalStorageInfo() takes Callback<HashMap>.
     @CalledByNative
-    private static Object createLocalStorageInfoMap() {
+    private static Map<String, LocalStorageInfo> createLocalStorageInfoMap() {
         return new HashMap<>();
     }
 
@@ -105,20 +106,22 @@ public class WebsitePreferenceBridge {
         map.put(origin, new LocalStorageInfo(origin, size, important));
     }
 
+    // Must return an ArrayList at runtime because fetchSharedDictionaryInfo() takes
+    // Callback<ArrayList>.
     @CalledByNative
-    private static Object createSharedDictionaryInfoList() {
+    private static List<SharedDictionaryInfo> createSharedDictionaryInfoList() {
         return new ArrayList<>();
     }
 
     @SuppressWarnings("unchecked")
     @CalledByNative
     private static void insertSharedDictionaryInfoIntoList(
-            ArrayList<SharedDictionaryInfo> list, String origin, String topFrameSite, long size) {
+            List<SharedDictionaryInfo> list, String origin, String topFrameSite, long size) {
         list.add(new SharedDictionaryInfo(origin, topFrameSite, size));
     }
 
     @CalledByNative
-    private static Object createCookiesInfoMap() {
+    private static Map<String, CookiesInfo> createCookiesInfoMap() {
         return new HashMap<>();
     }
 
@@ -195,7 +198,7 @@ public class WebsitePreferenceBridge {
     /** Inserts a ChosenObjectInfo into a list. */
     @CalledByNative
     private static void insertChosenObjectInfoIntoList(
-            ArrayList<ChosenObjectInfo> list,
+            List<ChosenObjectInfo> list,
             @ContentSettingsType.EnumType int contentSettingsType,
             String origin,
             String name,
@@ -221,7 +224,7 @@ public class WebsitePreferenceBridge {
 
     @CalledByNative
     private static void addContentSettingExceptionToList(
-            ArrayList<ContentSettingException> list,
+            List<ContentSettingException> list,
             @ContentSettingsType.EnumType int contentSettingsType,
             String primaryPattern,
             String secondaryPattern,
@@ -617,21 +620,25 @@ public class WebsitePreferenceBridge {
         void clearCookieData(BrowserContextHandle browserContextHandle, String path);
 
         void clearLocalStorageData(
-                BrowserContextHandle browserContextHandle, String path, Object callback);
+                BrowserContextHandle browserContextHandle,
+                String path,
+                StorageInfoClearedCallback callback);
 
         void clearSharedDictionary(
                 BrowserContextHandle browserContextHandle,
                 String origin,
                 String topLevelSite,
-                Object callback);
+                StorageInfoClearedCallback callback);
 
         void clearStorageData(
-                BrowserContextHandle browserContextHandle, String origin, Object callback);
+                BrowserContextHandle browserContextHandle,
+                String origin,
+                StorageInfoClearedCallback callback);
 
         void getChosenObjects(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int type,
-                Object list);
+                List<ChosenObjectInfo> list);
 
         void resetNotificationsSettingsForTest(BrowserContextHandle browserContextHandle);
 
@@ -645,21 +652,26 @@ public class WebsitePreferenceBridge {
 
         boolean urlMatchesContentSettingsPattern(String url, String pattern);
 
-        void fetchCookiesInfo(BrowserContextHandle browserContextHandle, Object callback);
+        void fetchCookiesInfo(
+                BrowserContextHandle browserContextHandle,
+                Callback<Map<String, CookiesInfo>> callback);
 
-        void fetchStorageInfo(BrowserContextHandle browserContextHandle, Object callback);
+        // Use wildcard Callback<?> so the public fetch*Info() methods can take raw
+        // Callback<ArrayList> / Callback<HashMap> without exposing them to JNI.
+        void fetchStorageInfo(BrowserContextHandle browserContextHandle, Callback<?> callback);
 
-        void fetchSharedDictionaryInfo(BrowserContextHandle browserContextHandle, Object callback);
+        void fetchSharedDictionaryInfo(
+                BrowserContextHandle browserContextHandle, Callback<?> callback);
 
         void fetchLocalStorageInfo(
                 BrowserContextHandle browserContextHandle,
-                Object callback,
+                Callback<?> callback,
                 boolean includeImportant);
 
         void getOriginsForPermission(
                 BrowserContextHandle browserContextHandle,
                 @ContentSettingsType.EnumType int contentSettingsType,
-                Object list,
+                List<PermissionInfo> list,
                 boolean managedOnly);
 
         PermissionSetting getPermissionSettingWithEmbargo(

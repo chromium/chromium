@@ -22,8 +22,8 @@ void SendEmail(const std::u16string& d_email,
                const std::u16string& d_chooser_title,
                const std::u16string& d_file_to_attach) {
   JNIEnv* env = AttachCurrentThread();
-  Java_IntentHelper_sendEmail(env, d_email, d_subject, d_body, d_chooser_title,
-                              d_file_to_attach);
+  IntentHelperJni::sendEmail(env, d_email, d_subject, d_body, d_chooser_title,
+                             d_file_to_attach);
 }
 
 }  // namespace browser_ui

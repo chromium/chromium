@@ -43,7 +43,7 @@ void PermissionDialogJavaDelegate::CreateJavaDelegate(
   JNIEnv* env = jni_zero::AttachCurrentThread();
   bool is_one_time = PermissionUtil::DoesSupportTemporaryGrants(
       permission_prompt_->GetContentSettingType(0));
-  j_delegate_.Reset(Java_PermissionDialogDelegate_create(
+  j_delegate_.Reset(PermissionDialogDelegateJni::create(
       env, jni_zero::MakeRaw(owner),
       web_contents->GetTopLevelNativeWindow()->GetJavaObject(),
       permission_prompt_->GetContentSettingTypes(env),
@@ -81,8 +81,7 @@ void PermissionDialogJavaDelegate::GetAndUpdateRequestingOriginFavicon(
   CHECK(favicon_service);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  int iconSizeInPx =
-      Java_PermissionDialogDelegate_getIconSizeInPx(env, j_delegate_);
+  int iconSizeInPx = j_delegate_->getIconSizeInPx(env);
 
   // Fetching requesting origin favicon.
   // Fetch raw favicon to set |fallback_to_host|=true since we otherwise might
@@ -104,19 +103,18 @@ void PermissionDialogJavaDelegate::OnRequestingOriginFaviconLoaded(
         gfx::Image::CreateFrom1xPNGBytes(favicon_result.bitmap_data);
     const SkBitmap* bitmap = image.ToSkBitmap();
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_PermissionDialogDelegate_updateIcon(env, j_delegate_,
-                                             gfx::ConvertToJavaBitmap(*bitmap));
+    j_delegate_->updateIcon(env, gfx::ConvertToJavaBitmap(*bitmap));
   }
 }
 
 void PermissionDialogJavaDelegate::DismissDialog() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PermissionDialogDelegate_dismissFromNative(env, j_delegate_);
+  j_delegate_->dismissFromNative(env);
 }
 
 void PermissionDialogJavaDelegate::NotifyPermissionAllowed() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PermissionDialogDelegate_notifyPermissionAllowed(env, j_delegate_);
+  j_delegate_->notifyPermissionAllowed(env);
 }
 
 void PermissionDialogJavaDelegate::ClearNativePtr() {
@@ -124,7 +122,7 @@ void PermissionDialogJavaDelegate::ClearNativePtr() {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_PermissionDialogDelegate_clearNativePtr(env, j_delegate_);
+  j_delegate_->clearNativePtr(env);
 }
 
 void PermissionDialogJavaDelegate::UpdateDialog() {
@@ -133,8 +131,8 @@ void PermissionDialogJavaDelegate::UpdateDialog() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   bool is_one_time = PermissionUtil::DoesSupportTemporaryGrants(
       permission_prompt_->GetContentSettingType(0));
-  Java_PermissionDialogDelegate_updateDialog(
-      env, j_delegate_, permission_prompt_->GetContentSettingTypes(env),
+  j_delegate_->updateDialog(
+      env, permission_prompt_->GetContentSettingTypes(env),
       PermissionsClient::Get()->MapToJavaDrawableId(
           permission_prompt_->GetIconId()),
       permission_prompt_->GetAnnotatedMessageText().text,
@@ -172,43 +170,42 @@ PermissionDialogDelegate::CreateForTesting(
       web_contents, permission_prompt, std::move(java_delegate));
 }
 
-void PermissionDialogDelegate::Accept(JNIEnv* env) {
+void PermissionDialogDelegate::Accept() {
   CHECK(permission_prompt_);
   permission_prompt_->Accept(prompt_options_);
 }
 
-void PermissionDialogDelegate::AcceptThisTime(JNIEnv* env) {
+void PermissionDialogDelegate::AcceptThisTime() {
   CHECK(permission_prompt_);
   permission_prompt_->AcceptThisTime(prompt_options_);
 }
 
-void PermissionDialogDelegate::Acknowledge(JNIEnv* env) {
+void PermissionDialogDelegate::Acknowledge() {
   CHECK(permission_prompt_);
   permission_prompt_->Acknowledge(prompt_options_);
 }
 
-void PermissionDialogDelegate::Deny(JNIEnv* env) {
+void PermissionDialogDelegate::Deny() {
   CHECK(permission_prompt_);
   permission_prompt_->Deny(prompt_options_);
 }
 
-void PermissionDialogDelegate::Resumed(JNIEnv* env) {
+void PermissionDialogDelegate::Resumed() {
   CHECK(permission_prompt_);
   permission_prompt_->Resumed();
 }
 
-void PermissionDialogDelegate::SystemSettingsShown(JNIEnv* env) {
+void PermissionDialogDelegate::SystemSettingsShown() {
   CHECK(permission_prompt_);
   permission_prompt_->SystemSettingsShown();
 }
 
-void PermissionDialogDelegate::SystemPermissionResolved(JNIEnv* env,
-                                                        bool accepted) {
+void PermissionDialogDelegate::SystemPermissionResolved(bool accepted) {
   CHECK(permission_prompt_);
   permission_prompt_->SystemPermissionResolved(accepted);
 }
 
-void PermissionDialogDelegate::Dismissed(JNIEnv* env, int dismissalType) {
+void PermissionDialogDelegate::Dismissed(int dismissalType) {
   CHECK(permission_prompt_);
   PermissionUmaUtil::RecordDismissalType(
       permission_prompt_->Requests(),
@@ -232,7 +229,7 @@ void PermissionDialogDelegate::Dismissed(JNIEnv* env, int dismissalType) {
   permission_prompt_->Dismiss(prompt_options_);
 }
 
-void PermissionDialogDelegate::Destroy(JNIEnv* env) {
+void PermissionDialogDelegate::Destroy() {
   java_delegate_.reset();
 }
 
@@ -288,19 +285,17 @@ void PermissionDialogDelegate::WebContentsDestroyed() {
   DismissDialog();
 }
 
-void PermissionDialogDelegate::OnGeolocationAccuracySelected(JNIEnv* env,
-                                                             int32_t accuracy) {
+void PermissionDialogDelegate::OnGeolocationAccuracySelected(int32_t accuracy) {
   prompt_options_ = GeolocationPromptOptions{
       .selected_accuracy = static_cast<GeolocationAccuracy>(accuracy)};
 }
 
-static int32_t JNI_PermissionDialogDelegate_GetRequestTypeEnumSize(
-    JNIEnv* env) {
+static int32_t JNI_PermissionDialogDelegate_GetRequestTypeEnumSize() {
   return static_cast<int>(RequestType::kMaxValue) + 1;
 }
 
-int32_t PermissionDialogDelegate::GetInitialGeolocationAccuracySelection(
-    JNIEnv* env) const {
+int32_t PermissionDialogDelegate::GetInitialGeolocationAccuracySelection()
+    const {
   CHECK(permission_prompt_);
   CHECK_EQ(permission_prompt_->PermissionCount(), 1u);
   CHECK_EQ(permission_prompt_->GetContentSettingType(0),
@@ -309,7 +304,7 @@ int32_t PermissionDialogDelegate::GetInitialGeolocationAccuracySelection(
       permission_prompt_->GetInitialGeolocationAccuracySelection());
 }
 
-int PermissionDialogDelegate::GetGeolocationPromptType(JNIEnv* env) const {
+int PermissionDialogDelegate::GetGeolocationPromptType() const {
   CHECK(permission_prompt_);
   CHECK_EQ(permission_prompt_->PermissionCount(), 1u);
   CHECK_EQ(permission_prompt_->GetContentSettingType(0),

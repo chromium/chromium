@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_PROMPT_ANDROID_H_
 #define COMPONENTS_PERMISSIONS_ANDROID_PERMISSION_PROMPT_PERMISSION_PROMPT_ANDROID_H_
 
+#include <stdint.h>
+
 #include <memory>
 #include <vector>
 
@@ -17,6 +19,7 @@
 #include "components/permissions/permission_uma_constants.h"
 #include "components/permissions/permissions_client.h"
 #include "components/permissions/resolvers/permission_prompt_options.h"
+#include "third_party/jni_zero/jni_zero.h"
 #include "ui/gfx/geometry/rect.h"
 
 namespace content {
@@ -90,9 +93,10 @@ class PermissionPromptAndroid : public PermissionPrompt {
   }
   void ClearPermissionDialogDelegate() { permission_dialog_delegate_.reset(); }
 
-  jni_zero::ScopedJavaLocalRef<jintArray> GetContentSettingTypes(
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetContentSettingTypes(
       JNIEnv* env) const;
-  jni_zero::ScopedJavaLocalRef<jintArray> GetBoldRanges(JNIEnv* env) const;
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetBoldRanges(
+      JNIEnv* env) const;
 
   bool IsShowing() const { return this == delegate()->GetCurrentPrompt(); }
 

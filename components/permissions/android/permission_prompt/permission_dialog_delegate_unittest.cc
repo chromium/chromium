@@ -104,17 +104,17 @@ TEST_F(PermissionDialogDelegateTest, PropagateGeolocationAccuracy) {
   EXPECT_CALL(mock_delegate,
               Accept(testing::VariantWith<std::monostate>(testing::_)))
       .Times(1);
-  dialog->Accept(nullptr);
+  dialog->Accept();
 
   // Update accuracy and verify it's propagated.
   dialog->OnGeolocationAccuracySelected(
-      nullptr, static_cast<int32_t>(GeolocationAccuracy::kPrecise));
+      static_cast<int32_t>(GeolocationAccuracy::kPrecise));
   EXPECT_CALL(mock_delegate,
               Accept(testing::VariantWith<GeolocationPromptOptions>(
                   GeolocationPromptOptions{.selected_accuracy =
                                                GeolocationAccuracy::kPrecise})))
       .Times(1);
-  dialog->Accept(nullptr);
+  dialog->Accept();
 }
 
 }  // namespace test

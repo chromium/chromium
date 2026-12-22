@@ -27,8 +27,9 @@ using testing::_;
 
 class FakeBluetoothChooserAndroidDelegate
     : public BluetoothScanningPromptAndroidDelegate {
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override {
-    return jni_zero::ScopedJavaLocalRef<jobject>();
+  jni_zero::ScopedJavaLocalRef<JBluetoothScanningPromptAndroidDelegate>
+  GetJavaObject() override {
+    return nullptr;
   }
   security_state::SecurityLevel GetSecurityLevel(
       content::WebContents* web_contents) override {

@@ -31,7 +31,7 @@ void DeviceLockBridge::LaunchDeviceLockUiIfNeededBeforeRunningCallback(
 
   CHECK(callback);
   auto* env = jni_zero::AttachCurrentThread();
-  Java_DeviceLockBridge_launchDeviceLockUiBeforeRunningCallback(
+  DeviceLockBridgeJni::launchDeviceLockUiBeforeRunningCallback(
       env, window_android->GetJavaObject(),
       base::android::ToJniCallback<JBoolean>(std::move(callback)));
 }
@@ -46,11 +46,11 @@ bool DeviceLockBridge::RequiresDeviceLock() {
 }
 
 bool DeviceLockBridge::IsDeviceSecure() {
-  return Java_DeviceLockBridge_isDeviceSecure(jni_zero::AttachCurrentThread());
+  return DeviceLockBridgeJni::isDeviceSecure(jni_zero::AttachCurrentThread());
 }
 
 bool DeviceLockBridge::DeviceLockPageHasBeenPassed() {
-  return Java_DeviceLockBridge_deviceLockPageHasBeenPassed(
+  return DeviceLockBridgeJni::deviceLockPageHasBeenPassed(
       jni_zero::AttachCurrentThread());
 }
 

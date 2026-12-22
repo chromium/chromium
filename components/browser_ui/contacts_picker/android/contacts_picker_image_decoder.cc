@@ -56,7 +56,7 @@ data_decoder::DataDecoder* GetDataDecoder() {
 
 // Scales `bitmap` to the desired square size and converts it to a Java Bitmap
 // on a ThreadPool worker thread to prevent UI jank.
-jni_zero::ScopedJavaGlobalRef<jobject> ScaleAndConvertBitmapInBackground(
+jni_zero::ScopedJavaGlobalRef<JBitmap> ScaleAndConvertBitmapInBackground(
     const SkBitmap& bitmap,
     int32_t desired_size) {
   SkBitmap scaled_bitmap = ScaleContactIconBitmap(bitmap, desired_size);
@@ -64,17 +64,17 @@ jni_zero::ScopedJavaGlobalRef<jobject> ScaleAndConvertBitmapInBackground(
     return {};
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> j_bitmap = gfx::ConvertToJavaBitmap(
+  jni_zero::ScopedJavaLocalRef<JBitmap> j_bitmap = gfx::ConvertToJavaBitmap(
       scaled_bitmap, gfx::OomBehavior::kReturnNullOnOom);
   if (!j_bitmap) {
     return {};
   }
 
-  return jni_zero::ScopedJavaGlobalRef<jobject>(j_bitmap);
+  return jni_zero::ScopedJavaGlobalRef<JBitmap>(j_bitmap);
 }
 
 void OnImageDecoded(
-    base::OnceCallback<void(jni_zero::JavaRef<jobject>)> callback,
+    base::OnceCallback<void(jni_zero::JavaRef<JBitmap>)> callback,
     int32_t desired_size,
     const SkBitmap& bitmap) {
   DCHECK(base::SingleThreadTaskRunner::HasCurrentDefault());
@@ -119,7 +119,7 @@ SkBitmap ScaleContactIconBitmap(const SkBitmap& bitmap, int32_t desired_size) {
 static void JNI_ContactsPickerImageDecoder_DecodeImage(
     std::vector<uint8_t> data,
     int32_t desired_size,
-    base::OnceCallback<void(jni_zero::JavaRef<jobject>)> callback) {
+    base::OnceCallback<void(jni_zero::JavaRef<JBitmap>)> callback) {
   DCHECK(base::SingleThreadTaskRunner::HasCurrentDefault());
 
   if (data.empty() || data.size() > kMaxEncodedBytes) {

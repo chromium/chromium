@@ -4,6 +4,8 @@
 
 #include "components/page_info/android/connection_security_controller_android.h"
 
+#include <jni.h>
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -33,8 +35,7 @@ using net::x509_util::CryptoBufferAsStringPiece;
 // static
 static jni_zero::JniUniquePtr<ConnectionSecurityControllerAndroid>
 JNI_PageInfoConnectionSecurityController_Init(
-    JNIEnv* env,
-    JavaRef<jobject> obj,
+    JavaRef<JPageInfoConnectionSecurityController> obj,
     JavaRef<JWebContents> java_web_contents,
     int32_t surface) {
   CHECK_GE(surface, 0);
@@ -42,12 +43,11 @@ JNI_PageInfoConnectionSecurityController_Init(
   content::WebContents* web_contents =
       content::WebContents::FromJavaWebContents(java_web_contents);
   return jni_zero::MakeUnique<ConnectionSecurityControllerAndroid>(
-      env, obj, web_contents, static_cast<PageInfo::Surface>(surface));
+      obj, web_contents, static_cast<PageInfo::Surface>(surface));
 }
 
 ConnectionSecurityControllerAndroid::ConnectionSecurityControllerAndroid(
-    JNIEnv* env,
-    JavaRef<jobject> java_controller_obj,
+    JavaRef<JPageInfoConnectionSecurityController> java_controller_obj,
     content::WebContents* web_contents,
     PageInfo::Surface surface) {
   page_info_client_ = page_info::GetPageInfoClient();
@@ -59,7 +59,7 @@ ConnectionSecurityControllerAndroid::ConnectionSecurityControllerAndroid(
     return;
   }
 
-  controller_jobject_.Reset(env, java_controller_obj);
+  controller_jobject_.Reset(java_controller_obj);
 
   presenter_ = std::make_unique<PageInfo>(
       page_info_client_->CreatePageInfoDelegate(web_contents), web_contents,
@@ -69,7 +69,7 @@ ConnectionSecurityControllerAndroid::ConnectionSecurityControllerAndroid(
 ConnectionSecurityControllerAndroid::~ConnectionSecurityControllerAndroid() =
     default;
 
-void ConnectionSecurityControllerAndroid::LoadIdentityInfo(JNIEnv* env) {
+void ConnectionSecurityControllerAndroid::LoadIdentityInfo() {
   // InitializeUiState will call PageInfoUI::SetIdentityInfo, which is
   // implemented below to call setSecurityDescription on the Java controller
   // with the relevant identity info.
@@ -125,15 +125,15 @@ void ConnectionSecurityControllerAndroid::SetIdentityInfo(
         base::UTF8ToUTF16(qwac_cert->subject().country_name));
   }
 
-  Java_PageInfoConnectionSecurityController_setSecurityDescription(
-      env, controller_jobject_, icon_id, icon_color_id,
+  controller_jobject_->setSecurityDescription(
+      env, icon_id, icon_color_id,
       ConvertUTF16ToJavaString(env, security_description->summary),
       ConvertUTF16ToJavaString(env, security_description->details),
       identity_info.show_ssl_decision_revoke_button, cert_chain, is_1qwac,
       two_qwac_chain, ConvertUTF16ToJavaString(env, qwac_identity));
 }
 
-void ConnectionSecurityControllerAndroid::ResetCertDecisions(JNIEnv* env) {
+void ConnectionSecurityControllerAndroid::ResetCertDecisions() {
   presenter_->OnRevokeSSLErrorBypassButtonPressed();
 }
 

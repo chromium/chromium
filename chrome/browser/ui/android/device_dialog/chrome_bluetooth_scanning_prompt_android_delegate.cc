@@ -14,17 +14,19 @@
 ChromeBluetoothScanningPromptAndroidDelegate::
     ChromeBluetoothScanningPromptAndroidDelegate(Profile* profile) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_delegate_.Reset(
-      Java_ChromeBluetoothScanningPromptAndroidDelegate_Constructor(
-          env, profile->GetJavaObject()));
+  // Upcast because generated JNI mirror types have a flat hierarchy.
+  java_delegate_.Reset(ChromeBluetoothScanningPromptAndroidDelegateJni::New(
+                           env, profile->GetJavaObject())
+                           .As<JBluetoothScanningPromptAndroidDelegate>());
 }
 
 ChromeBluetoothScanningPromptAndroidDelegate::
     ~ChromeBluetoothScanningPromptAndroidDelegate() = default;
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JBluetoothScanningPromptAndroidDelegate>
 ChromeBluetoothScanningPromptAndroidDelegate::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_delegate_);
+  return jni_zero::ScopedJavaLocalRef<JBluetoothScanningPromptAndroidDelegate>(
+      java_delegate_);
 }
 
 security_state::SecurityLevel

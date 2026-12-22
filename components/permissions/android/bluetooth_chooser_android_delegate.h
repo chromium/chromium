@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_PERMISSIONS_ANDROID_BLUETOOTH_CHOOSER_ANDROID_DELEGATE_H_
 #define COMPONENTS_PERMISSIONS_ANDROID_BLUETOOTH_CHOOSER_ANDROID_DELEGATE_H_
 
+#include "components/permissions/android/jni_headers/BluetoothChooserDialog_shared_jni.h"
 #include "components/security_state/core/security_state.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -20,7 +21,8 @@ class BluetoothChooserAndroidDelegate {
   virtual ~BluetoothChooserAndroidDelegate() = default;
 
   // Returns the associated BluetoothChooserAndroidDelegate Java object.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JBluetoothChooserAndroidDelegate>
+  GetJavaObject() = 0;
 
   // See security_state::GetSecurityLevel.
   virtual security_state::SecurityLevel GetSecurityLevel(

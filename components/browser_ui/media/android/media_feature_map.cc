@@ -29,7 +29,7 @@ base::android::FeatureMap* GetFeatureMap() {
 
 }  // namespace
 
-static int64_t JNI_MediaFeatureMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_MediaFeatureMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

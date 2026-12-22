@@ -19,12 +19,12 @@ NfcSystemLevelSettingImpl::~NfcSystemLevelSettingImpl() = default;
 
 bool NfcSystemLevelSettingImpl::IsNfcAccessPossible() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_NfcSystemLevelSetting_isNfcAccessPossible(env);
+  return NfcSystemLevelSettingJni::isNfcAccessPossible(env);
 }
 
 bool NfcSystemLevelSettingImpl::IsNfcSystemLevelSettingEnabled() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_NfcSystemLevelSetting_isNfcSystemLevelSettingEnabled(env);
+  return NfcSystemLevelSettingJni::isNfcSystemLevelSettingEnabled(env);
 }
 
 void NfcSystemLevelSettingImpl::PromptToEnableNfcSystemLevelSetting(
@@ -32,7 +32,7 @@ void NfcSystemLevelSettingImpl::PromptToEnableNfcSystemLevelSetting(
     base::OnceClosure prompt_completed_callback) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   // Convert the C++ callback to a JNI callback using ToJniCallback.
-  Java_NfcSystemLevelSetting_promptToEnableNfcSystemLevelSetting(
+  NfcSystemLevelSettingJni::promptToEnableNfcSystemLevelSetting(
       env, web_contents->GetJavaWebContents(),
       base::android::ToJniCallback(env, std::move(prompt_completed_callback)));
 }

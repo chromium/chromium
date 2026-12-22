@@ -226,7 +226,7 @@ static bool StartClientCertificateRequest(
       cert_request_info->signature_algorithms);
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  return Java_SSLClientCertificateRequest_selectClientCertificate(
+  return SSLClientCertificateRequestJni::selectClientCertificate(
       env, jni_zero::MakeUnique<JniClientCertRequest>(std::move(request)),
       window, key_types, cert_request_info->cert_authorities,
       cert_request_info->host_and_port.host(),
@@ -392,9 +392,8 @@ void OnPrivateKeyWrapped(std::unique_ptr<ClientCertRequest> req,
 }  // namespace
 
 // Called from JNI on request completion/result.
-// - |env| is the current thread's JNIEnv.
 // - |jni_request| holds the request owned by Java and passed to
-//   |Java_SSLClientCertificateRequest_selectClientCertificate| in
+//   |SSLClientCertificateRequestJni::selectClientCertificate| in
 //   |StartClientCertificateRequest|.
 // - |encoded_chain_ref| is a JNI reference to a Java array of byte arrays, each
 //   item holding a DER-encoded X.509 certificate.
@@ -404,7 +403,6 @@ void OnPrivateKeyWrapped(std::unique_ptr<ClientCertRequest> req,
 // Note: both |encoded_chain_ref| and |private_key_ref| will be nullptr if
 // the user didn't select a certificate.
 static void JNI_SSLClientCertificateRequest_OnSystemRequestCompletion(
-    JNIEnv* env,
     JniClientCertRequest* jni_request,
     const std::optional<std::vector<std::string>>& encoded_chain_strings,
     JavaRef<JPrivateKey> private_key_ref) {
@@ -432,7 +430,7 @@ static void JNI_SSLClientCertificateRequest_OnSystemRequestCompletion(
     return;
   }
 
-  jni_zero::ScopedJavaGlobalRef<JPrivateKey> key_ref(env, private_key_ref);
+  jni_zero::ScopedJavaGlobalRef<JPrivateKey> key_ref(private_key_ref);
 
   // Wrapping the Java PrivateKey calls Android KeyStore signature and cipher
   // support checks which may involve blocking Binder IPC. Perform wrapping on

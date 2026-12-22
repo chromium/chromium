@@ -4,6 +4,8 @@
 
 #include "components/permissions/android/permission_prompt/permission_prompt_android.h"
 
+#include <stdint.h>
+
 #include <memory>
 #include <vector>
 
@@ -212,7 +214,7 @@ PermissionPromptAndroid::Requests() const {
   return delegate_->Requests();
 }
 
-jni_zero::ScopedJavaLocalRef<jintArray>
+jni_zero::ScopedJavaLocalRef<JArray<int32_t>>
 PermissionPromptAndroid::GetContentSettingTypes(JNIEnv* env) const {
   std::vector<int> content_settings_types;
   for (size_t i = 0; i < PermissionCount(); ++i) {
@@ -222,8 +224,8 @@ PermissionPromptAndroid::GetContentSettingTypes(JNIEnv* env) const {
   return base::android::ToJavaIntArray(env, content_settings_types);
 }
 
-jni_zero::ScopedJavaLocalRef<jintArray> PermissionPromptAndroid::GetBoldRanges(
-    JNIEnv* env) const {
+jni_zero::ScopedJavaLocalRef<JArray<int32_t>>
+PermissionPromptAndroid::GetBoldRanges(JNIEnv* env) const {
   PermissionRequest::AnnotatedMessageText annotatedMessageText =
       GetAnnotatedMessageText();
   std::vector<int> bolded_ranges;
