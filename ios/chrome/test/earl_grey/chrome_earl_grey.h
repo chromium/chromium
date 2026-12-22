@@ -894,6 +894,12 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration);
 // internal NavigationItem to trigger scroll restoration upon page load.
 - (void)openNewTabWithURL:(NSString*)url textFragment:(NSString*)textFragment;
 
+// Appends `count` unrealized tabs for `URL` to the main browser in the
+// background, without loading them. This is much faster than opening real
+// tabs when a test only needs many tabs to exist, and matches how non-active
+// tabs are restored after a cold relaunch.
+- (void)insertUnrealizedTabsWithURL:(const GURL&)URL count:(NSUInteger)count;
+
 // Verifies the sessions hierarchy on the Sync FakeServer. `URLs` is
 // the collection of URLs that are to be expected for a single window. A
 // GREYAssert is induced on failure. See the SessionsHierarchy class for

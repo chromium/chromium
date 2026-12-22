@@ -24,9 +24,11 @@
 #import "base/path_service.h"
 #import "base/strings/string_number_conversions.h"
 #import "base/strings/sys_string_conversions.h"
+#import "base/strings/utf_string_conversions.h"
 #import "base/test/ios/wait_util.h"
 #import "base/test/scoped_feature_list.h"
 #import "base/threading/thread_restrictions.h"
+#import "base/time/time.h"
 #import "base/values.h"
 #import "components/autofill/core/browser/data_manager/personal_data_manager.h"
 #import "components/autofill/core/common/autofill_features.h"
@@ -115,11 +117,14 @@
 #import "ios/testing/verify_custom_webkit.h"
 #import "ios/web/common/features.h"
 #import "ios/web/common/uikit_ui_util.h"
+#import "ios/web/common/user_agent.h"
 #import "ios/web/public/browser_state_utils.h"
 #import "ios/web/public/js_messaging/content_world.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/js_messaging/web_frames_manager.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/navigation/navigation_util.h"
+#import "ios/web/public/session/proto/storage.pb.h"
 #import "ios/web/public/test/element_selector.h"
 #import "ios/web/public/test/url_test_util.h"
 #import "ios/web/public/test/web_view_content_test_util.h"
@@ -872,6 +877,27 @@ UIView* PresentedContainerView(UIView* view) {
       chrome_test_util::GetCurrentBrowser()->GetCommandDispatcher(),
       SceneCommands);
   [handler openURLInNewTab:command];
+}
+
++ (void)insertUnrealizedTabsWithURL:(NSString*)URL count:(NSUInteger)count {
+  Browser* browser = chrome_test_util::GetMainBrowser();
+  WebStateList* webStateList = browser->GetWebStateList();
+  SessionRestorationService* service =
+      SessionRestorationServiceFactory::GetForProfile(browser->GetProfile());
+  const GURL gurl(base::SysNSStringToUTF8(URL));
+
+  auto lock = webStateList->StartBatchOperation();
+  for (NSUInteger i = 0; i < count; ++i) {
+    // Unrealized WebStates must be created by `SessionRestorationService` so
+    // that it saves their storage, as it cannot serialize them itself.
+    web::proto::WebStateStorage storage = web::CreateWebStateStorage(
+        web::NavigationManager::WebLoadParams(gurl),
+        base::UTF8ToUTF16(gurl.spec()), /*created_with_opener=*/false,
+        web::UserAgentType::MOBILE, base::Time::Now());
+    webStateList->InsertWebState(
+        service->CreateUnrealizedWebState(browser, std::move(storage)),
+        WebStateList::InsertionParams::AtIndex(webStateList->count()));
+  }
 }
 
 + (void)openSendTabToSelfNewTabWithURL:(NSString*)url

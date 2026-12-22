@@ -4,7 +4,6 @@
 
 #import <XCTest/XCTest.h>
 
-#import "base/strings/sys_string_conversions.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/grit/ios_strings.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -63,20 +62,21 @@ void VerifyTrailingEndVisible() {
 }
 
 // Starts the embedded test server and opens `kOverflowTabCount` non-NTP tabs
-// directly on `/echo` so session restoration preserves every tab without
-// creating and tearing down an intermediate NTP for each tab.
+// on `/echo`, with the last one active. Only the first and the last tabs are
+// loaded: the others are inserted unrealized, which is how non-active tabs are
+// restored after a cold relaunch anyway, and avoids creating a web view for
+// each of them.
 - (void)startTestServerAndOpenOverflowTabs {
   net::EmbeddedTestServer* testServer = self.testServer;
   GREYAssertTrue(testServer->Start(), @"Test server failed to start.");
   const GURL tabURL = testServer->GetURL("/echo");
   GREYAssertTrue(tabURL.is_valid(), @"Tab URL must be valid.");
-  NSString* tabURLString = base::SysUTF8ToNSString(tabURL.spec());
   [ChromeEarlGrey loadURL:tabURL];
-  for (NSUInteger i = 1; i < kOverflowTabCount; ++i) {
-    [ChromeEarlGrey openNewTabWithURL:tabURLString textFragment:nil];
-    [ChromeEarlGrey waitForMainTabCount:i + 1];
-    [ChromeEarlGrey waitForPageToFinishLoading];
-  }
+  [ChromeEarlGrey insertUnrealizedTabsWithURL:tabURL
+                                        count:kOverflowTabCount - 1];
+  [ChromeEarlGrey waitForMainTabCount:kOverflowTabCount];
+  [ChromeEarlGrey selectTabAtIndex:kLastOverflowTabIndex];
+  [ChromeEarlGrey waitForPageToFinishLoading];
 }
 
 // Tests opening new tabs using the new tab button.

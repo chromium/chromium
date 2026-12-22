@@ -2463,6 +2463,12 @@ id<GREYAction> grey_longPressWithDuration(base::TimeDelta duration) {
   [ChromeEarlGreyAppInterface openNewTabWithURL:url textFragment:textFragment];
 }
 
+- (void)insertUnrealizedTabsWithURL:(const GURL&)URL count:(NSUInteger)count {
+  [ChromeEarlGreyAppInterface
+      insertUnrealizedTabsWithURL:base::SysUTF8ToNSString(URL.spec())
+                            count:count];
+}
+
 - (void)openSendTabToSelfNewTabWithURL:(NSString*)url
                           textFragment:(NSString*)textFragment
                              entryGUID:(NSString*)guid {

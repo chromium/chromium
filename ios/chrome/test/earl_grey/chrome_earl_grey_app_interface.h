@@ -229,6 +229,10 @@ enum class TipsNotificationType;
 // Opens a new tab with `url` and `textFragment`.
 + (void)openNewTabWithURL:(NSString*)url textFragment:(NSString*)textFragment;
 
+// Appends `count` unrealized tabs for `URL` to the main browser in the
+// background, without loading them.
++ (void)insertUnrealizedTabsWithURL:(NSString*)URL count:(NSUInteger)count;
+
 // Opens Send Tab to Self new tab with `url`, `textFragment`, and `guid`.
 + (void)openSendTabToSelfNewTabWithURL:(NSString*)url
                           textFragment:(NSString*)textFragment
