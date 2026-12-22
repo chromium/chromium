@@ -14,6 +14,10 @@ import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.Shee
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController.StateChangeReason;
 
 import java.util.concurrent.TimeoutException;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /** Utilities to support testing with the {@link BottomSheetController}. */
@@ -21,7 +25,9 @@ public class BottomSheetTestSupport {
     /** A handle to the actual implementation class of the {@link BottomSheetController}. */
     BottomSheetControllerImpl mController;
 
-    /** @param controller A handle to the public {@link BottomSheetController}. */
+    /**
+     * @param controller A handle to the public {@link BottomSheetController}.
+     */
     public BottomSheetTestSupport(BottomSheetController controller) {
         mController = (BottomSheetControllerImpl) controller;
     }
@@ -124,6 +130,7 @@ public class BottomSheetTestSupport {
 
     /**
      * Force the sheet's state for testing.
+     *
      * @param state The state the sheet should be in.
      * @param animate Whether the sheet should animate to the specified state.
      */
@@ -189,31 +196,17 @@ public class BottomSheetTestSupport {
      * @param state The state to wait for.
      */
     public static void waitForState(BottomSheetController controller, @SheetState int state) {
-        CallbackHelper stateChangeHelper = new CallbackHelper();
-        final BottomSheetObserver observer =
-                new BottomSheetObserver() {
-                    @Override
-                    public void onSheetStateChanged(int newState, int reason) {
-                        if (state == newState) stateChangeHelper.notifyCalled();
-                    }
-                };
-
-        ThreadUtils.runOnUiThreadBlocking(
-                () -> {
-                    if (controller.getSheetState() == state) {
-                        stateChangeHelper.notifyCalled();
-                    } else {
-                        controller.addObserver(observer);
-                    }
-                });
-
-        try {
-            stateChangeHelper.waitForOnly();
-        } catch (TimeoutException ex) {
-            assert false : "Bottom sheet state never changed to " + sheetStateToString(state);
-        }
-
-        ThreadUtils.runOnUiThreadBlocking(() -> controller.removeObserver(observer));
+        waitForCondition(
+                controller,
+                () -> controller.getSheetState() == state,
+                notify ->
+                        new BottomSheetObserver() {
+                            @Override
+                            public void onSheetStateChanged(int newState, int reason) {
+                                if (state == newState) notify.run();
+                            }
+                        },
+                () -> "Bottom sheet state never changed to " + sheetStateToString(state));
     }
 
     /**
@@ -223,39 +216,26 @@ public class BottomSheetTestSupport {
      * @param controller The controller for the bottom sheet.
      */
     public static void waitForOpen(BottomSheetController controller) {
-        CallbackHelper stateChangeHelper = new CallbackHelper();
-
-        final BottomSheetObserver observer =
-                new BottomSheetObserver() {
-                    @Override
-                    public void onSheetStateChanged(int newState, int reason) {
-                        if (newState == BottomSheetController.SheetState.HALF
-                                || newState == SheetState.FULL) {
-                            stateChangeHelper.notifyCalled();
-                        }
-                    }
-                };
-
-        ThreadUtils.runOnUiThreadBlocking(
+        waitForCondition(
+                controller,
                 () -> {
-                    if (controller.getSheetState() == BottomSheetController.SheetState.HALF
-                            || controller.getSheetState()
-                                    == BottomSheetController.SheetState.FULL) {
-                        stateChangeHelper.notifyCalled();
-                    } else {
-                        controller.addObserver(observer);
-                    }
-                });
-
-        try {
-            stateChangeHelper.waitForOnly();
-        } catch (TimeoutException ex) {
-            assert false
-                    : "Bottom sheet state never half or full. Current State: "
-                            + sheetStateToString(controller.getSheetState());
-        }
-
-        ThreadUtils.runOnUiThreadBlocking(() -> controller.removeObserver(observer));
+                    @SheetState int state = controller.getSheetState();
+                    return state == SheetState.HALF || state == SheetState.FULL;
+                },
+                notify ->
+                        new BottomSheetObserver() {
+                            @Override
+                            public void onSheetStateChanged(int newState, int reason) {
+                                if (newState == SheetState.HALF || newState == SheetState.FULL) {
+                                    notify.run();
+                                }
+                            }
+                        },
+                () ->
+                        "Bottom sheet state never half or full. Current State: "
+                                + sheetStateToString(
+                                        ThreadUtils.runOnUiThreadBlocking(
+                                                controller::getSheetState)));
     }
 
     /**
@@ -269,30 +249,27 @@ public class BottomSheetTestSupport {
     public static void waitForContentChange(
             BottomSheetController controller, BottomSheetContent content) {
         BottomSheetControllerImpl controllerImpl = (BottomSheetControllerImpl) controller;
-        boolean contentShouldBeNull = controllerImpl.hasSuppressionTokensForTesting();
-
-        if ((contentShouldBeNull && controller.getCurrentSheetContent() == null)
-                || controller.getCurrentSheetContent() == content) {
-            return;
-        }
-
-        CallbackHelper contentChangeHelper = new CallbackHelper();
-        BottomSheetObserver observer =
-                new BottomSheetObserver() {
-                    @Override
-                    public void onSheetContentChanged(@Nullable BottomSheetContent newContent) {
-                        if ((contentShouldBeNull && newContent == null) || content == newContent) {
-                            contentChangeHelper.notifyCalled();
-                        }
-                    }
-                };
-        controller.addObserver(observer);
-        try {
-            contentChangeHelper.waitForOnly();
-        } catch (TimeoutException ex) {
-            assert false : "Bottom sheet content never changed!";
-        }
-        controller.removeObserver(observer);
+        AtomicBoolean contentShouldBeNull = new AtomicBoolean();
+        Predicate<@Nullable BottomSheetContent> matchesExpectedContent =
+                newContent ->
+                        (contentShouldBeNull.get() && newContent == null) || content == newContent;
+        waitForCondition(
+                controller,
+                () -> {
+                    contentShouldBeNull.set(controllerImpl.hasSuppressionTokensForTesting());
+                    return matchesExpectedContent.test(controller.getCurrentSheetContent());
+                },
+                notify ->
+                        new BottomSheetObserver() {
+                            @Override
+                            public void onSheetContentChanged(
+                                    @Nullable BottomSheetContent newContent) {
+                                if (matchesExpectedContent.test(newContent)) {
+                                    notify.run();
+                                }
+                            }
+                        },
+                () -> "Bottom sheet content never changed!");
     }
 
     /**
@@ -315,5 +292,39 @@ public class BottomSheetTestSupport {
                 break;
         }
         return "UNKNOWN STATE";
+    }
+
+    /**
+     * Wait until {@code isSatisfied} returns true, observing sheet events if needed.
+     *
+     * @param controller The controller for the bottom sheet.
+     * @param isSatisfied UI-thread predicate checked before registering the observer.
+     * @param observerFactory Creates the observer that invokes the notify callback when satisfied.
+     * @param timeoutMessage Supplies the assertion message if waiting times out.
+     */
+    private static void waitForCondition(
+            BottomSheetController controller,
+            BooleanSupplier isSatisfied,
+            Function<Runnable, BottomSheetObserver> observerFactory,
+            Supplier<String> timeoutMessage) {
+        CallbackHelper helper = new CallbackHelper();
+        BottomSheetObserver observer = observerFactory.apply(helper::notifyCalled);
+
+        boolean alreadySatisfied =
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> {
+                            if (isSatisfied.getAsBoolean()) return true;
+                            controller.addObserver(observer);
+                            return false;
+                        });
+        if (alreadySatisfied) return;
+
+        try {
+            helper.waitForOnly();
+        } catch (TimeoutException ex) {
+            assert false : timeoutMessage.get();
+        } finally {
+            ThreadUtils.runOnUiThreadBlocking(() -> controller.removeObserver(observer));
+        }
     }
 }

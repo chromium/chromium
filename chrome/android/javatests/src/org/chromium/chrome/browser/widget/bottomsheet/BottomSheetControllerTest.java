@@ -13,6 +13,7 @@ import android.graphics.Rect;
 import android.view.MotionEvent;
 import android.view.View;
 
+import androidx.annotation.Nullable;
 import androidx.test.espresso.Espresso;
 import androidx.test.filters.MediumTest;
 import androidx.test.filters.SmallTest;
@@ -613,31 +614,25 @@ public class BottomSheetControllerTest {
     }
 
     @Test
-    @DisabledTest(message = "https://crbug.com/41385989")
     @MediumTest
     @Feature({"BottomSheetController"})
     public void testSwitchTabsMultipleTimes() throws TimeoutException {
         final int originalTabIndex =
-                mActivity
-                        .getTabModelSelector()
-                        .getCurrentModel()
-                        .indexOf(mActivityTestRule.getActivityTab());
+                ThreadUtils.runOnUiThreadBlocking(
+                        () -> mActivity.getTabModelSelector().getCurrentModel().index());
         requestContentInSheet(mLowPriorityContent, true);
 
-        assertEquals(
-                "The bottom sheet should be peeking.",
-                SheetState.PEEK,
-                mSheetController.getSheetState());
+        assertSheetStateAndContent(
+                "The bottom sheet should be peeking.", SheetState.PEEK, mLowPriorityContent);
 
         openNewTabInForeground();
+        BottomSheetTestSupport.waitForState(mSheetController, SheetState.HIDDEN);
+        BottomSheetTestSupport.waitForContentChange(mSheetController, null);
 
-        assertEquals(
+        assertSheetStateAndContent(
                 "The bottom sheet should be hidden.",
                 SheetState.HIDDEN,
-                mSheetController.getSheetState());
-        assertNull(
-                "The bottom sheet is showing incorrect content.",
-                mSheetController.getCurrentSheetContent());
+                /* expectedContent= */ null);
 
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
@@ -653,14 +648,8 @@ public class BottomSheetControllerTest {
 
         openNewTabInBackground();
 
-        assertEquals(
-                "The bottom sheet should be expanded.",
-                SheetState.HALF,
-                mSheetController.getSheetState());
-        assertEquals(
-                "The bottom sheet is showing incorrect content.",
-                mLowPriorityContent,
-                mSheetController.getCurrentSheetContent());
+        assertSheetStateAndContent(
+                "The bottom sheet should be expanded.", SheetState.HALF, mLowPriorityContent);
     }
 
     @Test
@@ -1231,6 +1220,21 @@ public class BottomSheetControllerTest {
         if (expectContentChange) {
             BottomSheetTestSupport.waitForContentChange(mSheetController, content);
         }
+    }
+
+    /** Assert the bottom sheet state and content on the UI thread. */
+    private void assertSheetStateAndContent(
+            String stateMessage,
+            @SheetState int expectedState,
+            @Nullable BottomSheetContent expectedContent) {
+        ThreadUtils.runOnUiThreadBlocking(
+                () -> {
+                    assertEquals(stateMessage, expectedState, mSheetController.getSheetState());
+                    assertEquals(
+                            "The bottom sheet is showing incorrect content.",
+                            expectedContent,
+                            mSheetController.getCurrentSheetContent());
+                });
     }
 
     /**
