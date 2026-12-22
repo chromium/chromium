@@ -2560,7 +2560,6 @@ public class TabbedRootUiCoordinator extends RootUiCoordinator {
                             mActivity,
                             mProfileSupplier.asNonNull(),
                             mWindowAndroid,
-                            mActivityLifecycleDispatcher,
                             mSnackbarManagerSupplier.asNonNull().get(),
                             contextMenuPopulatorFactory,
                             new ChromeSelectionDropdownMenuDelegate(mActivity),

@@ -1032,7 +1032,6 @@ public class TabBottomSheetWebUiUnitTest {
                         mActivity,
                         profileSupplier,
                         mWindowAndroid,
-                        /* lifecycleDispatcher= */ null,
                         /* snackbarManager= */ null,
                         mContextMenuPopulatorFactory,
                         mSelectionDropdownMenuDelegate,

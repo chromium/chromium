@@ -28,7 +28,6 @@ import org.chromium.chrome.browser.bookmarks.BookmarkUtils;
 import org.chromium.chrome.browser.context_sharing.R;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinator;
 import org.chromium.chrome.browser.ephemeraltab.EphemeralTabCoordinatorSupplier;
-import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.price_tracking.PriceDropNotificationManager;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.tab.Tab;
@@ -67,8 +66,6 @@ public class CoBrowseViewFactory {
      * @param activity The current {@link Activity} instance.
      * @param profileSupplier A supplier for the current {@link Profile}.
      * @param windowAndroid The {@link WindowAndroid} for managing window-level operations.
-     * @param lifecycleDispatcher The {@link ActivityLifecycleDispatcher} for managing activity
-     *     lifecycle.
      * @param snackbarManager The {@link SnackbarManager} for managing snackbar messages.
      * @param contextMenuPopulatorFactory The {@link ContextMenuPopulatorFactory} to show context
      *     menu on the ThinWebView.
@@ -83,7 +80,6 @@ public class CoBrowseViewFactory {
             Activity activity,
             NonNullObservableSupplier<Profile> profileSupplier,
             WindowAndroid windowAndroid,
-            ActivityLifecycleDispatcher lifecycleDispatcher,
             SnackbarManager snackbarManager,
             ContextMenuPopulatorFactory contextMenuPopulatorFactory,
             SelectionDropdownMenuDelegate selectionDropdownMenuDelegate,
