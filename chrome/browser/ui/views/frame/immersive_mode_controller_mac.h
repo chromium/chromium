@@ -116,6 +116,16 @@ class ImmersiveModeControllerMac : public ImmersiveModeController,
  private:
   friend class RevealedLock;
 
+  // Configures and shows `tab_overlay_widget` and reparents the horizontal tab
+  // strip into `tab_overlay_view`. No-ops when `separate_tab_strip_` is false
+  // or vertical tabs are active.
+  void EnableTabOverlay();
+
+  // Hides `tab_overlay_widget`, clears borders on `tab_overlay_view` children,
+  // clears its focus traversable parent when its root view is still alive, and
+  // always resets cached tab overlay widget ID and height.
+  void DisableTabOverlay();
+
   void LockDestroyed();
 
   // Move children from `from_widget` to `to_widget`. Certain child widgets will

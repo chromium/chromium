@@ -65,6 +65,27 @@ class ImmersiveModeFocusSearchMac : public views::FocusSearch {
   raw_ptr<BrowserView> browser_view_;
 };
 
+// Returns true if `child` is a bubble dialog whose anchor view is contained
+// within `view`. `child` must be non-null; `view` may be null, in which case
+// this returns false.
+bool IsBubbleAnchoredToView(views::Widget* child, const views::View* view) {
+  CHECK(child);
+  if (!view) {
+    return false;
+  }
+  views::WidgetDelegate* widget_delegate = child->widget_delegate();
+  if (!widget_delegate) {
+    return false;
+  }
+  views::BubbleDialogDelegate* bubble_dialog =
+      widget_delegate->AsBubbleDialogDelegate();
+  if (!bubble_dialog) {
+    return false;
+  }
+  views::View* anchor_view = bubble_dialog->GetAnchorView();
+  return anchor_view && view->Contains(anchor_view);
+}
+
 }  // namespace
 
 ImmersiveModeControllerMac::RevealedLock::RevealedLock(
@@ -105,39 +126,7 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
   }
   enabled_ = enabled;
   if (enabled) {
-    // Vertical tab strip should stay visible and will not be reparented to the
-    // tab overlay.
-    if (separate_tab_strip_ && !browser_view_->ShouldDrawVerticalTabStrip()) {
-      tab_widget_height_ = browser_view_->tab_strip_view()->height();
-      tab_widget_height_ += static_cast<BrowserFrameViewMac*>(
-                                browser_view_->browser_widget()->GetFrameView())
-                                ->GetTopInset(false);
-
-      browser_view_->tab_overlay_widget()->SetSize(gfx::Size(
-          browser_view_->top_container()->size().width(), tab_widget_height_));
-      browser_view_->tab_overlay_widget()->Show();
-
-      // Move the tab strip to the `tab_overlay_widget`, the host of the
-      // `tab_overlay_view`.
-      browser_view_->tab_overlay_view()->AddChildViewRaw(
-          static_cast<views::View*>(browser_view_->tab_strip_view()));
-
-      // Reparenting preserves the tab strip's bounds, which were computed by
-      // BrowserViewLayout relative to the browser view and may include an
-      // offset for the traffic lights. In the tab overlay, space for the
-      // traffic lights is reserved by the border below, so the tab strip must
-      // sit at the origin. Do not rely on a fullscreen layout pass having
-      // happened before this point, since layout may be deferred (e.g. when a
-      // new window enters fullscreen before it becomes visible).
-      browser_view_->tab_strip_view()->SetPosition(gfx::Point());
-      browser_view_->tab_strip_view()->SetBorder(
-          views::CreateEmptyBorder(GetTabStripRegionViewInsets()));
-
-      views::NativeWidgetMacNSWindowHost* tab_overlay_host =
-          views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
-              browser_view_->tab_overlay_widget()->GetNativeWindow());
-      SetTabNativeWidgetID(tab_overlay_host->bridged_native_widget_id());
-    }
+    EnableTabOverlay();
     top_container_observation_.Observe(browser_view_->top_container());
     overlay_widget_observation_.Observe(browser_view_->overlay_widget());
 
@@ -193,27 +182,20 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
     browser_view_->overlay_widget()->SetFocusTraversableParent(this);
     browser_view_->overlay_widget()->SetFocusTraversableParentView(
         browser_view_->overlay_view());
-    if (browser_view_->tab_overlay_widget()) {
-      browser_view_->tab_overlay_widget()->SetFocusTraversableParent(this);
-      browser_view_->tab_overlay_widget()->SetFocusTraversableParentView(
-          browser_view_->tab_overlay_view());
-    }
 
     // If the window is maximized OnViewBoundsChanged will not be called
     // when transitioning to full screen. Call it now.
     OnViewBoundsChanged(browser_view_->top_container());
   } else {
-    if (separate_tab_strip_) {
-      browser_view_->tab_overlay_widget()->Hide();
-      browser_view_->tab_strip_view()->SetBorder(nullptr);
-    }
-    // Reset tab widget state so that re-entering fullscreen with a different
-    // tab layout (e.g. vertical tabs) does not carry over stale values from a
-    // previous horizontal-tab fullscreen session.
-    tab_native_widget_id_ = 0;
-    tab_widget_height_ = 0;
     top_container_observation_.Reset();
     overlay_widget_observation_.Reset();
+
+    // Move child widgets back to the browser widget before hiding
+    // `tab_overlay_widget` (which would hide or close child bubbles attached to
+    // the tab strip) and before `OnImmersiveFullscreenExited()` reparents the
+    // tab strip out of `tab_overlay_view()`.
+    MoveChildren(browser_view_->overlay_widget(), browser_view_->GetWidget());
+    DisableTabOverlay();
 
     // Notify BrowserView about the fullscreen exit so that the top container
     // can be reparented, otherwise it might be destroyed along with the
@@ -221,9 +203,6 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
     for (Observer& observer : observers_) {
       observer.OnImmersiveFullscreenExited();
     }
-
-    // Rollback the view shuffling from enablement.
-    MoveChildren(browser_view_->overlay_widget(), browser_view_->GetWidget());
     browser_view_->overlay_widget()->Hide();
     if (auto* window = GetNSWindowMojo()) {
       window->DisableImmersiveFullscreen();
@@ -236,6 +215,71 @@ void ImmersiveModeControllerMac::SetEnabled(bool enabled) {
     // Remove the root FocusTraversable.
     ClearFocusTraversableParents();
   }
+}
+
+void ImmersiveModeControllerMac::EnableTabOverlay() {
+  // Vertical tab strip should stay visible and will not be reparented to the
+  // tab overlay.
+  if (!separate_tab_strip_ || browser_view_->ShouldDrawVerticalTabStrip()) {
+    return;
+  }
+
+  views::View* tab_strip = browser_view_->tab_strip_view();
+  tab_widget_height_ = tab_strip->height();
+  tab_widget_height_ += static_cast<BrowserFrameViewMac*>(
+                            browser_view_->browser_widget()->GetFrameView())
+                            ->GetTopInset(false);
+
+  browser_view_->tab_overlay_widget()->SetSize(gfx::Size(
+      browser_view_->top_container()->size().width(), tab_widget_height_));
+  browser_view_->tab_overlay_widget()->Show();
+
+  // Move the tab strip to the `tab_overlay_widget`, the host of the
+  // `tab_overlay_view`.
+  browser_view_->tab_overlay_view()->AddChildViewRaw(tab_strip);
+
+  // Reparenting preserves the tab strip's bounds, which were computed by
+  // BrowserViewLayout relative to the browser view and may include an
+  // offset for the traffic lights. In the tab overlay, space for the
+  // traffic lights is reserved by the border below, so the tab strip must
+  // sit at the origin. Do not rely on a fullscreen layout pass having
+  // happened before this point, since layout may be deferred (e.g. when a
+  // new window enters fullscreen before it becomes visible).
+  tab_strip->SetPosition(gfx::Point());
+  tab_strip->SetBorder(views::CreateEmptyBorder(GetTabStripRegionViewInsets()));
+
+  views::NativeWidgetMacNSWindowHost* tab_overlay_host =
+      views::NativeWidgetMacNSWindowHost::GetFromNativeWindow(
+          browser_view_->tab_overlay_widget()->GetNativeWindow());
+  SetTabNativeWidgetID(tab_overlay_host->bridged_native_widget_id());
+
+  browser_view_->tab_overlay_widget()->SetFocusTraversableParent(this);
+  browser_view_->tab_overlay_widget()->SetFocusTraversableParentView(
+      browser_view_->tab_overlay_view());
+}
+
+void ImmersiveModeControllerMac::DisableTabOverlay() {
+  if (views::Widget* tab_overlay_widget = browser_view_->tab_overlay_widget();
+      tab_overlay_widget && tab_overlay_widget->GetRootView()) {
+    if (separate_tab_strip_) {
+      tab_overlay_widget->Hide();
+      if (views::View* tab_overlay_view = browser_view_->tab_overlay_view()) {
+        // Iterate `tab_overlay_view`'s actual children rather than calling
+        // `browser_view_->tab_strip_view()->SetBorder(nullptr)`, since
+        // `tab_strip_view()` may now point to the vertical tab strip.
+        for (views::View* child : tab_overlay_view->children()) {
+          child->SetBorder(nullptr);
+        }
+      }
+    }
+    tab_overlay_widget->SetFocusTraversableParent(nullptr);
+    tab_overlay_widget->SetFocusTraversableParentView(nullptr);
+  }
+  // Reset tab widget state so that re-entering fullscreen with a different
+  // tab layout (e.g. vertical tabs) does not carry over stale values from a
+  // previous horizontal-tab fullscreen session.
+  tab_native_widget_id_ = 0;
+  tab_widget_height_ = 0;
 }
 
 // LINT.IfChange(MacTabStripInsets)
@@ -476,27 +520,16 @@ bool ImmersiveModeControllerMac::ShouldMoveChild(views::Widget* child) {
   }
 
   // Widgets that have an anchor view contained within top chrome should be
-  // reparented.
-  views::WidgetDelegate* widget_delegate = child->widget_delegate();
-  if (!widget_delegate) {
-    return false;
-  }
-  views::BubbleDialogDelegate* bubble_dialog =
-      widget_delegate->AsBubbleDialogDelegate();
-  if (!bubble_dialog) {
-    return false;
-  }
-  // Both `top_container` and `tab_strip_view` are checked individually
-  // because `tab_strip_view` is pulled out of `top_container` to be
-  // displayed in the titlebar.
-  views::View* anchor_view = bubble_dialog->GetAnchorView();
-  if (anchor_view && (browser_view_->top_container()->Contains(anchor_view) ||
-                      browser_view_->tab_strip_view()->Contains(anchor_view))) {
-    return true;
-  }
-
-  // All other widgets will stay put.
-  return false;
+  // reparented. Check `tab_overlay_view` separately because the horizontal tab
+  // strip is pulled into `tab_overlay_view` when `separate_tab_strip_` is true.
+  // When `separate_tab_strip_` is false (e.g. tabbed PWAs), also check
+  // `tab_strip_view` since it is not moved into `top_container` until
+  // `OnImmersiveFullscreenEntered()`.
+  return IsBubbleAnchoredToView(child, browser_view_->top_container()) ||
+         IsBubbleAnchoredToView(child, browser_view_->tab_overlay_view()) ||
+         (!separate_tab_strip_ &&
+          !browser_view_->ShouldDrawVerticalTabStrip() &&
+          IsBubbleAnchoredToView(child, browser_view_->tab_strip_view()));
 }
 
 void ImmersiveModeControllerMac::OnImmersiveModeToolbarRevealChanged(
@@ -601,13 +634,18 @@ views::View* ImmersiveModeFocusSearchMac::FindNextFocusableView(
   // The focus cycles between overlay widget(s) and the browser widget.
   std::vector<views::Widget*> traverse_order = {browser_view_->overlay_widget(),
                                                 browser_view_->GetWidget()};
-  if (browser_view_->tab_overlay_widget()) {
-    traverse_order.push_back(browser_view_->tab_overlay_widget());
+  if (views::Widget* tab_overlay_widget = browser_view_->tab_overlay_widget();
+      tab_overlay_widget &&
+      (tab_overlay_widget->IsVisible() ||
+       (tab_overlay_widget->GetRootView() &&
+        tab_overlay_widget->GetRootView()->Contains(starting_view)))) {
+    traverse_order.push_back(tab_overlay_widget);
   }
 
   auto current_widget_it = std::ranges::find_if(
       traverse_order, [starting_view](const views::Widget* widget) {
-        return widget->GetRootView()->Contains(starting_view);
+        return widget->GetRootView() &&
+               widget->GetRootView()->Contains(starting_view);
       });
   CHECK(current_widget_it != traverse_order.end());
   int current_widget_ind = current_widget_it - traverse_order.begin();
