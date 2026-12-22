@@ -675,7 +675,8 @@ int InspectorDOMSnapshotAgent::BuildLayoutTreeNode(
     if (element)
       colors = contrast.GetBackgroundColors(element, &opacity);
     if (include_blended_background_colors_) {
-      if (colors.size()) {
+      // Match inspect_tools.cc and skip multi-stop gradients.
+      if (colors.size() == 1) {
         layout_tree_snapshot->getBlendedBackgroundColors(nullptr)->emplace_back(
             AddString(colors[0].SerializeAsCSSColor()));
       } else {
