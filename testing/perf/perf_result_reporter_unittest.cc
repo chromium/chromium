@@ -4,6 +4,8 @@
 
 #include "testing/perf/perf_result_reporter.h"
 
+#include <string>
+
 #include "base/test/gtest_util.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -31,39 +33,61 @@ TEST(PerfResultReporterTest, ValidNames) {
   EXPECT_TRUE(info.important);
 }
 
-TEST(PerfResultReporterDeathTest, InvalidMetricBasename) {
-  EXPECT_CHECK_DEATH_WITH(PerfResultReporter("bad/name", "story"),
-                          "Given invalid character for perf names '/'");
-  EXPECT_CHECK_DEATH_WITH(PerfResultReporter("bad:name", "story"),
-                          "Given invalid character for perf names ':'");
-  EXPECT_CHECK_DEATH_WITH(PerfResultReporter("bad=name", "story"),
-                          "Given invalid character for perf names '='");
+struct InvalidCharacterCase {
+  const char* test_name;
+  char invalid_char;
+};
+
+class PerfResultReporterInvalidCharDeathTest
+    : public testing::TestWithParam<InvalidCharacterCase> {
+ protected:
+  static std::string ExpectedErrorMessage(char invalid_char) {
+    return std::string("Given invalid character for perf names '") +
+           invalid_char + "'";
+  }
+};
+
+// Each death check runs in its own test case so TSan runs stay well below the
+// test launcher timeout.
+TEST_P(PerfResultReporterInvalidCharDeathTest, InvalidMetricBasename) {
+  const std::string name =
+      std::string("bad") + GetParam().invalid_char + "name";
+  EXPECT_CHECK_DEATH_WITH(PerfResultReporter(name, "story"),
+                          ExpectedErrorMessage(GetParam().invalid_char));
 }
 
-TEST(PerfResultReporterDeathTest, InvalidStoryName) {
-  EXPECT_CHECK_DEATH_WITH(PerfResultReporter("metric", "bad/story"),
-                          "Given invalid character for perf names '/'");
-  EXPECT_CHECK_DEATH_WITH(PerfResultReporter("metric", "bad:story"),
-                          "Given invalid character for perf names ':'");
-  EXPECT_CHECK_DEATH_WITH(PerfResultReporter("metric", "bad=story"),
-                          "Given invalid character for perf names '='");
+TEST_P(PerfResultReporterInvalidCharDeathTest, InvalidStoryName) {
+  const std::string story =
+      std::string("bad") + GetParam().invalid_char + "story";
+  EXPECT_CHECK_DEATH_WITH(PerfResultReporter("metric", story),
+                          ExpectedErrorMessage(GetParam().invalid_char));
 }
 
-TEST(PerfResultReporterDeathTest, InvalidMetricSuffix) {
+TEST_P(PerfResultReporterInvalidCharDeathTest, InvalidImportantMetricSuffix) {
   PerfResultReporter reporter("metric", "story");
-  EXPECT_CHECK_DEATH_WITH(reporter.RegisterImportantMetric("bad/suffix", "ms"),
-                          "Given invalid character for perf names '/'");
-  EXPECT_CHECK_DEATH_WITH(reporter.RegisterImportantMetric("bad:suffix", "ms"),
-                          "Given invalid character for perf names ':'");
-  EXPECT_CHECK_DEATH_WITH(reporter.RegisterImportantMetric("bad=suffix", "ms"),
-                          "Given invalid character for perf names '='");
-  EXPECT_CHECK_DEATH_WITH(reporter.RegisterFyiMetric("bad/suffix", "ms"),
-                          "Given invalid character for perf names '/'");
-  EXPECT_CHECK_DEATH_WITH(reporter.RegisterFyiMetric("bad:suffix", "ms"),
-                          "Given invalid character for perf names ':'");
-  EXPECT_CHECK_DEATH_WITH(reporter.RegisterFyiMetric("bad=suffix", "ms"),
-                          "Given invalid character for perf names '='");
+  const std::string suffix =
+      std::string("bad") + GetParam().invalid_char + "suffix";
+  EXPECT_CHECK_DEATH_WITH(reporter.RegisterImportantMetric(suffix, "ms"),
+                          ExpectedErrorMessage(GetParam().invalid_char));
 }
+
+TEST_P(PerfResultReporterInvalidCharDeathTest, InvalidFyiMetricSuffix) {
+  PerfResultReporter reporter("metric", "story");
+  const std::string suffix =
+      std::string("bad") + GetParam().invalid_char + "suffix";
+  EXPECT_CHECK_DEATH_WITH(reporter.RegisterFyiMetric(suffix, "ms"),
+                          ExpectedErrorMessage(GetParam().invalid_char));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    ,
+    PerfResultReporterInvalidCharDeathTest,
+    testing::Values(InvalidCharacterCase{"Slash", '/'},
+                    InvalidCharacterCase{"Colon", ':'},
+                    InvalidCharacterCase{"Equals", '='}),
+    [](const testing::TestParamInfo<InvalidCharacterCase>& info) {
+      return info.param.test_name;
+    });
 
 TEST(PerfResultReporterDeathTest, MultipleInvalidCharactersReportsFirst) {
   EXPECT_CHECK_DEATH_WITH(PerfResultReporter("a=b:c/d", "story"),
