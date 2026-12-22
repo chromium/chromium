@@ -84,6 +84,8 @@ size_t GetEnvironmentIndexForTraits(const TaskTraits& traits,
   return is_background ? BACKGROUND : is_utility ? UTILITY : FOREGROUND;
 }
 
+}  // namespace
+
 // Allows for checking the PlatformThread::CurrentRef() against a set
 // PlatformThreadRef atomically without using locks.
 class AtomicThreadRefChecker {
@@ -304,6 +306,8 @@ class WorkerThreadDelegate : public WorkerThread::Delegate {
 
   AtomicThreadRefChecker thread_ref_checker_;
 };
+
+namespace {
 
 #if BUILDFLAG(IS_WIN)
 

@@ -30,13 +30,8 @@ namespace internal {
 
 class DelayedTaskManager;
 class WorkerThread;
-class TaskTracker;
-
-namespace {
-
 class WorkerThreadDelegate;
-
-}  // namespace
+class TaskTracker;
 
 // Manages a group of threads which are each associated with one or more
 // SingleThreadTaskRunners.
