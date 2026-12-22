@@ -6,6 +6,7 @@
 
 #include <algorithm>
 
+#include "base/feature_list.h"
 #include "base/time/time.h"
 #include "components/cast_streaming/browser/public/receiver_config.h"
 #include "media/base/audio_codecs.h"
@@ -110,6 +111,8 @@ openscreen::cast::RemotingConstraints ToOpenscreenRemotingConstraintsType(
 
 }  // namespace
 
+BASE_FEATURE(kCastStreamingReceiverDscp, base::FEATURE_DISABLED_BY_DEFAULT);
+
 openscreen::cast::ReceiverConstraints ToOpenscreenConstraints(
     const ReceiverConfig& config) {
   std::vector<openscreen::cast::AudioCodec> audio_codecs;
@@ -148,6 +151,12 @@ openscreen::cast::ReceiverConstraints ToOpenscreenConstraints(
         std::make_unique<openscreen::cast::RemotingConstraints>(
             ToOpenscreenRemotingConstraintsType(config.remoting.value()));
   }
+
+  // TODO(crbug.com/486036855): Split or rename
+  // CastStreaming.Sender.Dscp.SetResult before enabling this on CWR so
+  // receiver sockets do not log under a sender-named histogram.
+  constraints.enable_dscp =
+      base::FeatureList::IsEnabled(kCastStreamingReceiverDscp);
 
   return constraints;
 }

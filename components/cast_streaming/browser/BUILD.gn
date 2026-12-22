@@ -90,11 +90,14 @@ source_set("browser") {
 source_set("unit_tests") {
   testonly = true
   public = []
-  sources = []
+  sources = [ "receiver_config_conversions_unittest.cc" ]
   deps = [
     ":browser",
+    "//base/test:test_support",
     "//components/cast_streaming/browser/control/remoting:unit_tests",
     "//components/cast_streaming/browser/frame:unit_tests",
+    "//testing/gtest",
+    "//third_party/openscreen/src/cast/streaming:receiver",
   ]
 
   if (!is_win) {
@@ -103,12 +106,10 @@ source_set("unit_tests") {
       "cast_streaming_session_unittest.cc",
     ]
     deps += [
-      "//base/test:test_support",
       "//components/cast/message_port",
       "//components/cast/message_port:test_message_port_receiver",
       "//components/cast_streaming/common:conversions",
       "//components/openscreen_platform",
-      "//testing/gtest",
       "//third_party/openscreen/src/cast/common:public",
       "//third_party/openscreen/src/platform:base",
     ]
