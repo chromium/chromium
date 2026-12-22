@@ -18,7 +18,8 @@ ${this.enableThreadsRailBrandmarkOverlay_ ? html`
   <ntp-lhs-brandmark id="brandmark"
       .doodle="${this.brandmarkPending_ ? null : (this.doodle ?? null)}"
       ?expanded="${this.isExpanded_}" ?is-dark="${!!this.isDark}"
-      ?inert="${this.brandmarkPending_ && this.view_ === LhsView.FOLDED}"
+      ?inert="${(this.brandmarkPending_ && this.view_ === LhsView.FOLDED) ||
+          this.isNavigating_}"
       @expand-rail="${this.onExpandRail_}"
       @pointerenter="${this.onFoldedPointerenter_}"
       @pointerleave="${this.onFoldedPointerleave_}"
@@ -62,7 +63,8 @@ ${this.isExpanded_ && this.loadError_ ? html`
 ${this.preloadStartTime_ !== null ? html`
   <ntp-iframe id="expanded" allow="clipboard-write; unbounded-element"
       .a11yLabel="${this.lhsLabel_}" style="width: ${this.expandedWidth_}px;"
-      src="${this.expandedLhsUrl_}" ?inert="${this.view_ !== LhsView.EXPANDED}">
+      src="${this.expandedLhsUrl_}"
+      ?inert="${this.view_ !== LhsView.EXPANDED || this.isNavigating_}">
   </ntp-iframe>
 ` : ''}
 <!--_html_template_end_-->`;

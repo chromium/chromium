@@ -26,6 +26,12 @@ import type {Doodle} from './new_tab_page.mojom-webui.js';
 import {WindowProxy} from './window_proxy.js';
 
 const DEFAULT_EXPANDED_LHS_WIDTH_PX = 261;
+// Matches Search's `ATVM_OPEN_WITH_FADE_IN_VALUE` (set when
+// `AimLhs.enable_ntp_lhs_to_aim_fade_transition` is enabled).
+const ATVM_OPEN_WITH_FADE_IN_VALUE = '4';
+// Duration of the outgoing `atvm=4` fade-out transition in milliseconds. Keep
+// in sync with the `is-navigating_` transition in left_hand_side.css.
+const NAVIGATE_FADE_OUT_DURATION_MS = 300;
 
 // Check `sourceCapabilities` rather than `detail === 0` since Blink sets
 // `detail = 1` on accessibility actions (`kFromAccessibility`).
@@ -203,6 +209,10 @@ export class LeftHandSideElement extends CrLitElement {
         type: Boolean,
         reflect: true,
       },
+      isNavigating_: {
+        type: Boolean,
+        reflect: true,
+      },
       loadError_: {type: Boolean},
       preloadStartTime_: {type: Number},
       suppressFoldedPointerHover_: {
@@ -222,6 +232,9 @@ export class LeftHandSideElement extends CrLitElement {
   protected accessor expandedWidth_: number = DEFAULT_EXPANDED_LHS_WIDTH_PX;
   protected accessor isExpanded_: boolean = false;
   protected accessor isExpandedReady_: boolean = false;
+  // Whether the expanded rail is fading out its contents and brandmark overlay
+  // for an outgoing same-origin `atvm=4` navigation to AI Mode.
+  protected accessor isNavigating_: boolean = false;
   // Whether the expanded iframe failed to load (see ThreadsRailLoadError), in
   // which case the error view replaces the ghost loader until the user retries
   // or closes the error view.
@@ -266,6 +279,9 @@ export class LeftHandSideElement extends CrLitElement {
   // Times out the ghost loader after threadsRailLoadTimeoutMs_ when > 0.
   // Running only while the ghost loader is the primary view.
   private loadTimeoutId_: number|null = null;
+  // Delays an outgoing `atvm=4` navigation until the fade-out transition
+  // finishes, when that transition is displayed.
+  private navigateTimerId_: number|null = null;
   private isFoldedHovered_: boolean = false;
   private isFoldedFocused_: boolean = false;
   private hoverStartTime_: number|null = null;
@@ -300,6 +316,7 @@ export class LeftHandSideElement extends CrLitElement {
   override disconnectedCallback() {
     super.disconnectedCallback();
     this.eventTracker_.removeAll();
+    this.resetNavigation_();
     this.suppressFoldedPointerHover_ = false;
     this.cancelPreloadTimer_();
     this.cancelLoadTimeout_();
@@ -329,6 +346,9 @@ export class LeftHandSideElement extends CrLitElement {
     this.brandmarkPending_ = this.enableThreadsRailBrandmarkOverlay_ &&
         (this.isDark === undefined || this.doodle === undefined);
     this.view_ = this.getVisibleView_();
+    if (this.view_ !== LhsView.EXPANDED) {
+      this.resetNavigation_();
+    }
     if (changedPrivateProperties.get('view_') === LhsView.ERROR &&
         this.view_ !== LhsView.ERROR) {
       this.loadError_ = false;
@@ -617,6 +637,51 @@ export class LeftHandSideElement extends CrLitElement {
     }
   }
 
+  // Returns whether the outgoing fade-out transition in left_hand_side.css is
+  // displayed. Matches `@container not style(--cr-animations-disabled: 1)`.
+  private shouldAnimateNavigateFadeOut_(): boolean {
+    return getComputedStyle(this)
+               .getPropertyValue('--cr-animations-disabled')
+               .trim() !== '1';
+  }
+
+  private handleNavigate_(rawUrl: string, expectedOrigin: string) {
+    if (this.isNavigating_) {
+      return;
+    }
+    let url: URL;
+    try {
+      url = new URL(rawUrl);
+    } catch {
+      return;
+    }
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+      return;
+    }
+    recordThreadsRailExpandedAction(ThreadsRailExpandedAction.NAVIGATE_CLICKED);
+    const shouldFadeOut = this.getVisibleView_() === LhsView.EXPANDED &&
+        url.origin === expectedOrigin &&
+        url.searchParams.get('atvm') === ATVM_OPEN_WITH_FADE_IN_VALUE &&
+        this.shouldAnimateNavigateFadeOut_();
+    if (!shouldFadeOut) {
+      WindowProxy.getInstance().navigate(rawUrl);
+      return;
+    }
+    this.isNavigating_ = true;
+    this.navigateTimerId_ = WindowProxy.getInstance().setTimeout(() => {
+      this.navigateTimerId_ = null;
+      WindowProxy.getInstance().navigate(rawUrl);
+    }, NAVIGATE_FADE_OUT_DURATION_MS);
+  }
+
+  private resetNavigation_() {
+    this.isNavigating_ = false;
+    if (this.navigateTimerId_ !== null) {
+      WindowProxy.getInstance().clearTimeout(this.navigateTimerId_);
+      this.navigateTimerId_ = null;
+    }
+  }
+
   private unsuppressFoldedPointerHover_ = () => {
     this.eventTracker_.remove(window, 'pointermove');
     this.eventTracker_.remove(window, 'pointerdown');
@@ -717,18 +782,7 @@ export class LeftHandSideElement extends CrLitElement {
         break;
       }
       case NtpLhsMessageType.NTP_LHS_NAVIGATE: {
-        let url: URL;
-        try {
-          url = new URL(data.url);
-        } catch {
-          return;
-        }
-        if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-          return;
-        }
-        recordThreadsRailExpandedAction(
-            ThreadsRailExpandedAction.NAVIGATE_CLICKED);
-        WindowProxy.getInstance().navigate(data.url);
+        this.handleNavigate_(data.url, expectedOrigin);
         break;
       }
       default:

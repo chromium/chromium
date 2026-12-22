@@ -1586,6 +1586,344 @@ suite('NewTabPageLeftHandSideTest', () => {
     assertEquals(0, windowProxy.getCallCount('navigate'));
   });
 
+  async function setupExpandedWithFadeAnimations() {
+    loadTimeData.overrideValues({
+      enableThreadsRailBrandmarkOverlay: true,
+    });
+    await createLeftHandSide();
+    leftHandSide.isDark = false;
+    leftHandSide.doodle = null;
+    await expandLeftHandSide();
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+    await microtasksFinished();
+
+    const expanded = getExpandedIframe()!;
+    const brandmark = getBrandmark();
+    assertEquals('1', getComputedStyle(expanded).opacity);
+    assertEquals('1', getComputedStyle(brandmark).opacity);
+    document.documentElement.style.setProperty('--cr-animations-disabled', '0');
+    return {expanded, brandmark};
+  }
+
+  test('does not fade out on atvm=4 when animations are disabled', async () => {
+    loadTimeData.overrideValues({
+      enableThreadsRailBrandmarkOverlay: true,
+    });
+    await createLeftHandSide();
+    leftHandSide.isDark = false;
+    leftHandSide.doodle = null;
+    await expandLeftHandSide();
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+    await microtasksFinished();
+
+    const expanded = getExpandedIframe()!;
+    const brandmark = getBrandmark();
+    const targetUrl = `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=4`;
+
+    postLhsMessage({
+      type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+      url: targetUrl,
+    });
+
+    assertEquals(0, windowProxy.getCallCount('setTimeout'));
+    assertEquals(1, windowProxy.getCallCount('navigate'));
+    assertEquals(targetUrl, windowProxy.getArgs('navigate')[0]);
+
+    await microtasksFinished();
+    assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+    assertFalse(expanded.inert);
+    assertFalse(brandmark.inert);
+    assertEquals('1', getComputedStyle(expanded).opacity);
+    assertEquals('visible', getComputedStyle(expanded).visibility);
+    assertEquals('1', getComputedStyle(brandmark).opacity);
+    assertEquals('visible', getComputedStyle(brandmark).visibility);
+  });
+
+  test(
+      'fades out expanded rail and brandmark on same-origin atvm=4 navigation',
+      async () => {
+        const {expanded, brandmark} = await setupExpandedWithFadeAnimations();
+        windowProxy.setResultFor('setTimeout', 42);
+        const targetUrl = `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=4`;
+
+        postLhsMessage({
+          type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+          url: targetUrl,
+        });
+
+        await microtasksFinished();
+        assertTrue(leftHandSide.hasAttribute('is-navigating_'));
+        assertTrue(leftHandSide.hasAttribute('is-expanded_'));
+        assertEquals(expanded, getExpandedIframe());
+        assertFalse(expanded.hidden);
+        assertTrue(expanded.inert);
+        assertTrue(brandmark.inert);
+        for (const element of [expanded, brandmark]) {
+          const style = getComputedStyle(element);
+          assertEquals('opacity, visibility', style.transitionProperty);
+          assertEquals('0.3s, 0s', style.transitionDuration);
+          assertEquals(
+              'cubic-bezier(0.3, 0, 1, 1), ease',
+              style.transitionTimingFunction);
+          assertEquals('0s, 0.3s', style.transitionDelay);
+          for (const animation of element.getAnimations()) {
+            animation.finish();
+          }
+          assertEquals('0', style.opacity);
+          assertEquals('hidden', style.visibility);
+        }
+
+        document.documentElement.style.setProperty(
+            '--cr-animations-disabled', '1');
+        for (const element of [expanded, brandmark]) {
+          assertEquals('0s', getComputedStyle(element).transitionDuration);
+        }
+      });
+
+  test(
+      'does not fade out for non-atvm=4, cross-origin, collapsed, or new thread',
+      async () => {
+        loadTimeData.overrideValues({
+          enableThreadsRailBrandmarkOverlay: true,
+        });
+        await createLeftHandSide();
+        leftHandSide.isDark = false;
+        leftHandSide.doodle = null;
+        await expandLeftHandSide();
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_READY, width: 261});
+        await microtasksFinished();
+
+        const expanded = getExpandedIframe()!;
+        const brandmark = getBrandmark();
+        // Flush expanded style while --cr-animations-disabled is still '1'
+        // so enabling animations does not start a delayed expand transition.
+        assertEquals('1', getComputedStyle(expanded).opacity);
+        assertEquals('1', getComputedStyle(brandmark).opacity);
+        document.documentElement.style.setProperty(
+            '--cr-animations-disabled', '0');
+
+        const nonFadingUrls = [
+          `${EXPANDED_LHS_ORIGIN}/search?q=hello`,
+          `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=1`,
+          `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=2`,
+          'https://example.com/search?atvm=4',
+        ];
+        for (const [index, url] of nonFadingUrls.entries()) {
+          postLhsMessage({
+            type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+            url,
+          });
+          await microtasksFinished();
+          assertEquals(0, windowProxy.getCallCount('setTimeout'));
+          assertEquals(index + 1, windowProxy.getCallCount('navigate'));
+          assertEquals(url, windowProxy.getArgs('navigate')[index]);
+          assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+          assertFalse(expanded.inert);
+          assertEquals('1', getComputedStyle(expanded).opacity);
+          assertEquals('visible', getComputedStyle(expanded).visibility);
+          assertFalse(brandmark.inert);
+          assertEquals('1', getComputedStyle(brandmark).opacity);
+          assertEquals('visible', getComputedStyle(brandmark).visibility);
+        }
+
+        // NTP_LHS_NEW_THREAD while expanded does not trigger navigation fade.
+        const whenOpenComposebox =
+            eventToPromise('open-composebox', leftHandSide);
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_NEW_THREAD});
+        await whenOpenComposebox;
+        await microtasksFinished();
+        assertEquals(0, windowProxy.getCallCount('setTimeout'));
+        assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+        assertFalse(expanded.inert);
+        assertEquals('1', getComputedStyle(expanded).opacity);
+        assertFalse(brandmark.inert);
+        assertEquals('1', getComputedStyle(brandmark).opacity);
+
+        // Collapsing to view_=folded and receiving atvm=4 navigation does not
+        // set is-navigating_.
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        await microtasksFinished();
+        assertEquals('folded', leftHandSide.getAttribute('view_'));
+
+        const foldedNavUrl = `${EXPANDED_LHS_ORIGIN}/search?q=folded&atvm=4`;
+        postLhsMessage({
+          type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+          url: foldedNavUrl,
+        });
+        await microtasksFinished();
+        assertEquals(0, windowProxy.getCallCount('setTimeout'));
+        assertEquals(
+            nonFadingUrls.length + 1, windowProxy.getCallCount('navigate'));
+        assertEquals(
+            foldedNavUrl,
+            windowProxy.getArgs('navigate')[nonFadingUrls.length]);
+        assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+        assertFalse(brandmark.inert);
+        assertEquals('1', getComputedStyle(brandmark).opacity);
+        assertEquals('visible', getComputedStyle(brandmark).visibility);
+      });
+
+  test(
+      'delays same-origin atvm=4 navigation for fade-out when animations ' +
+          'enabled',
+      async () => {
+        const {expanded, brandmark} = await setupExpandedWithFadeAnimations();
+        windowProxy.setResultFor('setTimeout', 42);
+
+        const targetUrl = `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=4`;
+        postLhsMessage({
+          type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+          url: targetUrl,
+        });
+
+        assertEquals(0, windowProxy.getCallCount('navigate'));
+        assertEquals(1, windowProxy.getCallCount('setTimeout'));
+        const [callback, duration] = windowProxy.getArgs('setTimeout')[0];
+        assertEquals(300, duration);
+        assertEquals(
+            1,
+            metrics.count(
+                'NewTabPage.ThreadsRail.ExpandedAction',
+                ThreadsRailExpandedAction.NAVIGATE_CLICKED));
+
+        await microtasksFinished();
+        assertTrue(leftHandSide.hasAttribute('is-navigating_'));
+        assertTrue(leftHandSide.hasAttribute('is-expanded_'));
+        assertTrue(expanded.inert);
+        assertTrue(brandmark.inert);
+        assertEquals('0.3s, 0s', getComputedStyle(expanded).transitionDuration);
+        assertEquals(
+            '0.3s, 0s', getComputedStyle(brandmark).transitionDuration);
+        assertEquals(0, windowProxy.getCallCount('navigate'));
+
+        callback();
+        assertEquals(1, windowProxy.getCallCount('navigate'));
+        assertEquals(targetUrl, windowProxy.getArgs('navigate')[0]);
+        assertTrue(leftHandSide.hasAttribute('is-navigating_'));
+
+        const secondTargetUrl = `${EXPANDED_LHS_ORIGIN}/search?q=next&atvm=4`;
+        postLhsMessage({
+          type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+          url: secondTargetUrl,
+        });
+        assertEquals(1, windowProxy.getCallCount('setTimeout'));
+        assertEquals(1, windowProxy.getCallCount('navigate'));
+        assertEquals(
+            1,
+            metrics.count(
+                'NewTabPage.ThreadsRail.ExpandedAction',
+                ThreadsRailExpandedAction.NAVIGATE_CLICKED));
+      });
+
+  test('ignores subsequent NTP_LHS_NAVIGATE while fading out', async () => {
+    await setupExpandedWithFadeAnimations();
+    windowProxy.setResultFor('setTimeout', 42);
+
+    const url1 = `${EXPANDED_LHS_ORIGIN}/search?q=first&atvm=4`;
+    const url2 = `${EXPANDED_LHS_ORIGIN}/search?q=second&atvm=4`;
+    const url3 = `${EXPANDED_LHS_ORIGIN}/search?q=other`;
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_NAVIGATE, url: url1});
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_NAVIGATE, url: url2});
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_NAVIGATE, url: url3});
+
+    assertEquals(1, windowProxy.getCallCount('setTimeout'));
+    assertEquals(0, windowProxy.getCallCount('clearTimeout'));
+    assertEquals(0, windowProxy.getCallCount('navigate'));
+    assertEquals(
+        1,
+        metrics.count(
+            'NewTabPage.ThreadsRail.ExpandedAction',
+            ThreadsRailExpandedAction.NAVIGATE_CLICKED));
+
+    const [callback] = windowProxy.getArgs('setTimeout')[0];
+    callback();
+    assertEquals(1, windowProxy.getCallCount('navigate'));
+    assertEquals(url1, windowProxy.getArgs('navigate')[0]);
+    await microtasksFinished();
+    assertTrue(leftHandSide.hasAttribute('is-navigating_'));
+  });
+
+  test('cancels pending delayed navigation on NTP_LHS_CLOSE', async () => {
+    await setupExpandedWithFadeAnimations();
+    windowProxy.setResultFor('setTimeout', 42);
+
+    postLhsMessage({
+      type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+      url: `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=4`,
+    });
+    postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+    await microtasksFinished();
+
+    assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+    assertEquals(42, windowProxy.getArgs('clearTimeout')[0]);
+    assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+    assertEquals(0, windowProxy.getCallCount('navigate'));
+  });
+
+  test(
+      'navigates immediately on atvm=4 after same-turn NTP_LHS_CLOSE',
+      async () => {
+        await setupExpandedWithFadeAnimations();
+        windowProxy.setResultFor('setTimeout', 42);
+
+        const targetUrl = `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=4`;
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        postLhsMessage({
+          type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+          url: targetUrl,
+        });
+        await microtasksFinished();
+
+        assertEquals(0, windowProxy.getCallCount('setTimeout'));
+        assertEquals(1, windowProxy.getCallCount('navigate'));
+        assertEquals(targetUrl, windowProxy.getArgs('navigate')[0]);
+        assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+      });
+
+  test('cancels pending delayed navigation on disconnect', async () => {
+    await setupExpandedWithFadeAnimations();
+    windowProxy.setResultFor('setTimeout', 42);
+
+    postLhsMessage({
+      type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+      url: `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=4`,
+    });
+    leftHandSide.remove();
+
+    assertEquals(1, windowProxy.getCallCount('clearTimeout'));
+    assertEquals(42, windowProxy.getArgs('clearTimeout')[0]);
+    assertEquals(0, windowProxy.getCallCount('navigate'));
+    await microtasksFinished();
+    assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+  });
+
+  test(
+      'resets navigating state and restores brandmark on NTP_LHS_CLOSE',
+      async () => {
+        const {brandmark} = await setupExpandedWithFadeAnimations();
+        windowProxy.setResultFor('setTimeout', 42);
+
+        postLhsMessage({
+          type: NtpLhsMessageType.NTP_LHS_NAVIGATE,
+          url: `${EXPANDED_LHS_ORIGIN}/search?q=hello&atvm=4`,
+        });
+        await microtasksFinished();
+        assertTrue(leftHandSide.hasAttribute('is-navigating_'));
+        assertTrue(brandmark.inert);
+        for (const animation of brandmark.getAnimations()) {
+          animation.finish();
+        }
+        assertEquals('hidden', getComputedStyle(brandmark).visibility);
+
+        postLhsMessage({type: NtpLhsMessageType.NTP_LHS_CLOSE});
+        await microtasksFinished();
+        assertFalse(leftHandSide.hasAttribute('is-navigating_'));
+        assertFalse(leftHandSide.hasAttribute('is-expanded_'));
+        assertFalse(brandmark.inert);
+        assertEquals('visible', getComputedStyle(brandmark).visibility);
+        assertEquals('1', getComputedStyle(brandmark).opacity);
+      });
+
   const TEST_THEME_CSS_VARS: Record<string, string> = {
     '--color-new-tab-page-threads-rail-primary-font': 'rgba(31, 31, 31, 1)',
     '--color-new-tab-page-threads-rail-secondary-font': 'rgba(94, 94, 94, 1)',

@@ -95,6 +95,16 @@
   pointer-events: auto;
 }
 
+/* Fade out expanded rail contents and the brandmark overlay during an outgoing
+ * atvm=4 navigation to AI Mode while keeping the rail background visible,
+ * matching AI Mode's post-load fade-in. */
+:host([view_=expanded][is-navigating_]) #brandmark,
+:host([view_=expanded][is-navigating_]) #expanded {
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+}
+
 :host([view_=ghostLoader]) #ghostLoader,
 :host([view_=error]) #errorView {
   opacity: 1;
@@ -147,6 +157,15 @@ ntp-lhs-ghost-loader {
     /* Delay fade-in by 225ms (50% of the 450ms expand transition) and fade in
      * over the remaining 225ms. */
     transition: opacity 225ms ease 225ms, visibility 0s 0s;
+  }
+
+  :host([view_=expanded][is-navigating_]) #brandmark,
+  :host([view_=expanded][is-navigating_]) #expanded {
+    /* Fade out over 300ms with the standard-accelerate curve (pairing with AI
+     * Mode's 300ms standard-decelerate opacity fade-in). Keep the duration in
+     * sync with NAVIGATE_FADE_OUT_DURATION_MS in left_hand_side.ts, which
+     * delays navigation while this transition runs. */
+    transition: opacity 300ms cubic-bezier(0.3, 0, 1, 1), visibility 0s 300ms;
   }
 
   #ghostLoader {
