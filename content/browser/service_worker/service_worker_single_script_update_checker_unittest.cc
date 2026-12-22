@@ -10,17 +10,22 @@
 #include "base/containers/queue.h"
 #include "base/containers/span.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/run_loop.h"
 #include "base/test/bind.h"
 #include "base/test/run_until.h"
+#include "base/test/scoped_feature_list.h"
 #include "content/browser/service_worker/service_worker_context_wrapper.h"
 #include "content/browser/service_worker/service_worker_test_utils.h"
+#include "content/public/browser/devtools_agent_host.h"
+#include "content/public/browser/devtools_agent_host_client.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_browser_context.h"
 #include "mojo/public/cpp/bindings/remote.h"
 #include "mojo/public/cpp/system/data_pipe_utils.h"
 #include "net/base/load_flags.h"
 #include "net/http/http_util.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
 #include "services/network/public/mojom/parsed_headers.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
@@ -1693,5 +1698,99 @@ INSTANTIATE_TEST_SUITE_P(
                         ScriptChecksumUpdateOption::kDefault,
                     ServiceWorkerSingleScriptUpdateChecker::
                         ScriptChecksumUpdateOption::kForceUpdate));
+
+TEST_F(ServiceWorkerSingleScriptUpdateCheckerTest, DevToolsLoadTimingGate) {
+  struct RequestFlags {
+    bool enable_load_timing = false;
+    bool send_ssl_info = false;
+  };
+  auto start_update_check = [&](const char* script_url) {
+    auto loader_factory = std::make_unique<network::TestURLLoaderFactory>();
+    std::optional<CheckResult> check_result;
+    auto checker = CreateSingleScriptUpdateChecker(
+        script_url, kScriptURL, GURL(kScope), /*force_bypass_cache=*/false,
+        blink::mojom::ScriptType::kClassic,
+        blink::mojom::ServiceWorkerUpdateViaCache::kNone, base::TimeDelta(),
+        std::make_unique<MockServiceWorkerResourceReader>(),
+        std::make_unique<MockServiceWorkerResourceReader>(),
+        std::make_unique<MockServiceWorkerResourceWriter>(),
+        loader_factory.get(),
+        ServiceWorkerSingleScriptUpdateChecker::ScriptChecksumUpdateOption::
+            kDefault,
+        &check_result);
+    EXPECT_TRUE(base::test::RunUntil(
+        [&]() { return loader_factory->NumPending() == 1; }));
+    const network::TestURLLoaderFactory::PendingRequest* pending =
+        loader_factory->GetPendingRequest(0);
+    return RequestFlags{
+        .enable_load_timing = pending->request.enable_load_timing,
+        .send_ssl_info =
+            (pending->options &
+             network::mojom::kURLLoadOptionSendSSLInfoWithResponse) != 0,
+    };
+  };
+
+  // Feature enabled, no root DevTools session: enable_load_timing stays false
+  // for both main and imported scripts, and SSL info is requested only for the
+  // main script.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+    RequestFlags main_flags = start_update_check(kScriptURL);
+    EXPECT_FALSE(main_flags.enable_load_timing);
+    EXPECT_TRUE(main_flags.send_ssl_info);
+
+    RequestFlags imported_flags = start_update_check(kImportedScriptURL);
+    EXPECT_FALSE(imported_flags.enable_load_timing);
+    EXPECT_FALSE(imported_flags.send_ssl_info);
+  }
+
+  class DummyDevToolsClient : public DevToolsAgentHostClient {
+   public:
+    void DispatchProtocolMessage(DevToolsAgentHost*,
+                                 base::span<const uint8_t>) override {}
+    void AgentHostClosed(DevToolsAgentHost*) override {}
+  };
+  DummyDevToolsClient devtools_client;
+  scoped_refptr<DevToolsAgentHost> browser_host =
+      DevToolsAgentHost::CreateForBrowser(
+          nullptr, DevToolsAgentHost::CreateServerSocketCallback());
+  ASSERT_TRUE(browser_host->AttachClient(&devtools_client));
+  base::ScopedClosureRunner detach_devtools(base::BindOnce(
+      [](scoped_refptr<DevToolsAgentHost> host,
+         DevToolsAgentHostClient* client) { host->DetachClient(client); },
+      browser_host, &devtools_client));
+
+  // Root DevTools session attached, feature disabled: enable_load_timing stays
+  // false and imported scripts do not request SSL info.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndDisableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+    RequestFlags main_flags = start_update_check(kScriptURL);
+    EXPECT_FALSE(main_flags.enable_load_timing);
+    EXPECT_TRUE(main_flags.send_ssl_info);
+
+    RequestFlags imported_flags = start_update_check(kImportedScriptURL);
+    EXPECT_FALSE(imported_flags.enable_load_timing);
+    EXPECT_FALSE(imported_flags.send_ssl_info);
+  }
+
+  // Root DevTools session attached, feature enabled: both main and imported
+  // scripts enable load_timing and request SSL info.
+  {
+    base::test::ScopedFeatureList feature_list;
+    feature_list.InitAndEnableFeature(
+        network::features::kDevToolsNetworkEventsInBrowser);
+    RequestFlags main_flags = start_update_check(kScriptURL);
+    EXPECT_TRUE(main_flags.enable_load_timing);
+    EXPECT_TRUE(main_flags.send_ssl_info);
+
+    RequestFlags imported_flags = start_update_check(kImportedScriptURL);
+    EXPECT_TRUE(imported_flags.enable_load_timing);
+    EXPECT_TRUE(imported_flags.send_ssl_info);
+  }
+}
 }  // namespace
 }  // namespace content

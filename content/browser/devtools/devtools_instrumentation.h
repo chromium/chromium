@@ -550,6 +550,15 @@ void OnServiceWorkerMainScriptResponseReceived(
     const GURL& url,
     const network::mojom::URLResponseHead& response_head);
 
+// Records trusted connection and security data for an updated service worker
+// script response (main or imported) under the renderer's
+// `devtools_request_id`.
+void OnServiceWorkerUpdatedScriptResponseReceived(
+    ChildProcessId process_id,
+    const std::string& devtools_request_id,
+    const GURL& url,
+    const network::mojom::URLResponseHead& response_head);
+
 // Fires `Network.onRequestWillBeSent` event for a dedicated worker and shared
 // worker main script. Used for DedicatedWorker and SharedWorker.
 void OnWorkerMainScriptRequestWillBeSent(

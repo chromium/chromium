@@ -5,6 +5,9 @@
 #ifndef CONTENT_BROWSER_SERVICE_WORKER_SERVICE_WORKER_UPDATED_SCRIPT_LOADER_H_
 #define CONTENT_BROWSER_SERVICE_WORKER_SERVICE_WORKER_UPDATED_SCRIPT_LOADER_H_
 
+#include <optional>
+#include <string>
+
 #include "base/byte_size.h"
 #include "base/time/time.h"
 #include "content/browser/service_worker/service_worker_cache_writer.h"
@@ -160,6 +163,7 @@ class CONTENT_EXPORT ServiceWorkerUpdatedScriptLoader final
       net::Error error);
 
   const GURL request_url_;
+  const std::optional<std::string> devtools_request_id_;
 
   const bool is_main_script_;
   const bool should_update_policy_container_;

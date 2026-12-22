@@ -16,6 +16,7 @@
 #include "base/task/single_thread_task_runner.h"
 #include "base/trace_event/trace_event.h"
 #include "content/browser/connection_allowlist_utils.h"
+#include "content/browser/devtools/devtools_session.h"
 #include "content/browser/loader/browser_initiated_resource_request.h"
 #include "content/browser/service_worker/service_worker_cache_writer.h"
 #include "content/browser/service_worker/service_worker_consts.h"
@@ -34,6 +35,7 @@
 #include "net/base/load_flags.h"
 #include "net/cookies/site_for_cookies.h"
 #include "net/http/http_response_info.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/net_adapters.h"
 #include "services/network/public/cpp/record_ontransfersizeupdate_utils.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
@@ -162,6 +164,16 @@ ServiceWorkerSingleScriptUpdateChecker::ServiceWorkerSingleScriptUpdateChecker(
     // may be used by ServiceWorkerMainResourceLoader for navigations handled
     // by this service worker.
     options |= network::mojom::kURLLoadOptionSendSSLInfoWithResponse;
+  }
+  if (base::FeatureList::IsEnabled(
+          network::features::kDevToolsNetworkEventsInBrowser) &&
+      DevToolsSession::GetRootSessionCount() > 0) {
+    // Request SSLInfo and load_timing so the browser-side response store
+    // (NetworkHandler::RecordResponseHead()) can report security and
+    // connection metadata for updated service worker main and imported
+    // scripts.
+    options |= network::mojom::kURLLoadOptionSendSSLInfoWithResponse;
+    resource_request.enable_load_timing = true;
   }
 
   // Upgrade the request to an a priori authenticated URL, if appropriate.

@@ -2982,6 +2982,15 @@ void OnServiceWorkerMainScriptResponseReceived(
       agent_host->devtools_worker_token(), url, response_head);
 }
 
+void OnServiceWorkerUpdatedScriptResponseReceived(
+    ChildProcessId process_id,
+    const std::string& devtools_request_id,
+    const GURL& url,
+    const network::mojom::URLResponseHead& response_head) {
+  protocol::NetworkHandler::RecordResponseHead(process_id, devtools_request_id,
+                                               url, response_head);
+}
+
 void OnWorkerMainScriptLoadingFailed(
     const GURL& url,
     const base::UnguessableToken& worker_token,

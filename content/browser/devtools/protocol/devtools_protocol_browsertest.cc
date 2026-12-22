@@ -5,6 +5,7 @@
 #include <stddef.h>
 
 #include <array>
+#include <atomic>
 #include <cstddef>
 #include <map>
 #include <memory>
@@ -11076,6 +11077,209 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(https_server.port(), response->FindInt("remotePort"));
   EXPECT_THAT(response->FindString("protocol"),
               Pointee(std::string("http/1.1")));
+  EXPECT_GT(response->FindDouble("connectionId").value_or(0.0), 0.0);
+}
+
+// Verifies that an updated HTTPS service worker main script fetched through
+// ServiceWorkerSingleScriptUpdateChecker and ServiceWorkerUpdatedScriptLoader
+// reports trusted connection and security metadata on Network.responseReceived
+// even when Network is enabled only on the worker target.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolNetworkEventsInBrowserTest,
+                       HttpsServiceWorkerUpdateMainScriptReportsMetadata) {
+  std::atomic<int> sw_requests{0};
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* sw_requests,
+         const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        if (request.relative_url == "/page.html") {
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->set_content("<!doctype html>");
+          return response;
+        }
+        if (request.relative_url == "/sw.js") {
+          // Serve different v1 and v2 bodies with Cache-Control: no-store so
+          // registration.update() detects a byte difference and exercises
+          // ServiceWorkerUpdatedScriptLoader.
+          const int count = ++(*sw_requests);
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->set_content(
+              count == 1 ? "self.addEventListener('install', () => {}); // v1"
+                         : "self.addEventListener('install', () => {}); // v2");
+          return response;
+        }
+        return nullptr;
+      },
+      &sw_requests));
+  ASSERT_TRUE(https_server.Start());
+
+  // Install v1 before attaching DevTools so the subsequent update takes the
+  // ServiceWorkerUpdatedScriptLoader path.
+  EXPECT_TRUE(NavigateToURL(shell(), https_server.GetURL("/page.html")));
+  ASSERT_EQ(true, EvalJs(shell()->web_contents(),
+                         "navigator.serviceWorker.register('/sw.js')"
+                         "  .then(() => navigator.serviceWorker.ready)"
+                         "  .then(() => true);"));
+  ASSERT_EQ(1, sw_requests.load());
+
+  // Attach to the page target without enabling Network on the page, and
+  // auto-attach to the updating worker paused on start.
+  Attach();
+
+  base::DictValue auto_attach_params;
+  auto_attach_params.Set("autoAttach", true);
+  auto_attach_params.Set("waitForDebuggerOnStart", true);
+  auto_attach_params.Set("flatten", true);
+  SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
+
+  ExecuteScriptAsync(
+      shell()->web_contents(),
+      "navigator.serviceWorker.getRegistration().then(r => r.update());");
+
+  // Match waitingForDebugger so we pick the newly starting v2 worker instead
+  // of the already-running v1 worker.
+  base::DictValue attached = WaitForMatchingNotification(
+      "Target.attachedToTarget",
+      base::BindRepeating([](const base::DictValue& params) {
+        return params.FindStrByDottedPath("targetInfo.type") ==
+                   "service_worker" &&
+               params.FindBool("waitingForDebugger").value_or(false);
+      }));
+  std::optional<std::string_view> sw_session_id = attached.FindStr("sessionId");
+  ASSERT_TRUE(sw_session_id.has_value());
+
+  // Send Network.enable before resuming so the per-process response store and
+  // Blink's devtools_request_id are active before the v2 main script loads.
+  SendSessionCommand("Network.enable", base::DictValue(),
+                     std::string(*sw_session_id), /*wait=*/false);
+  SendSessionCommand("Runtime.runIfWaitingForDebugger", base::DictValue(),
+                     std::string(*sw_session_id), /*wait=*/false);
+
+  base::DictValue response_event = WaitForMatchingNotification(
+      "Network.responseReceived",
+      base::BindRepeating([](const base::DictValue& params) {
+        std::optional<std::string_view> url =
+            params.FindStrByDottedPath("response.url");
+        return url.has_value() && url->ends_with("/sw.js");
+      }));
+  EXPECT_GE(sw_requests.load(), 2);
+  const base::DictValue* response = response_event.FindDict("response");
+  ASSERT_TRUE(response);
+  EXPECT_EQ("secure", response->FindStr("securityState"));
+  EXPECT_TRUE(response->FindDict("securityDetails"));
+  EXPECT_EQ("127.0.0.1", response->FindStr("remoteIPAddress"));
+  EXPECT_EQ(https_server.port(), response->FindInt("remotePort"));
+  EXPECT_EQ("http/1.1", response->FindStr("protocol"));
+  EXPECT_GT(response->FindDouble("connectionId").value_or(0.0), 0.0);
+}
+
+// Verifies that an updated HTTPS service worker imported script fetched through
+// ServiceWorkerSingleScriptUpdateChecker and ServiceWorkerUpdatedScriptLoader
+// reports trusted connection and security metadata on Network.responseReceived
+// when only the imported script changes.
+IN_PROC_BROWSER_TEST_F(DevToolsProtocolNetworkEventsInBrowserTest,
+                       HttpsServiceWorkerUpdateImportedScriptReportsMetadata) {
+  std::atomic<int> imported_requests{0};
+  net::EmbeddedTestServer https_server(net::EmbeddedTestServer::TYPE_HTTPS);
+  https_server.RegisterRequestHandler(base::BindRepeating(
+      [](std::atomic<int>* imported_requests,
+         const net::test_server::HttpRequest& request)
+          -> std::unique_ptr<net::test_server::HttpResponse> {
+        auto response = std::make_unique<net::test_server::BasicHttpResponse>();
+        if (request.relative_url == "/page.html") {
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->set_content("<!doctype html>");
+          return response;
+        }
+        if (request.relative_url == "/sw.js") {
+          // Keep the main script identical across updates so the update checker
+          // advances to /imported.js and routes it through
+          // ServiceWorkerUpdatedScriptLoader.
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->set_content("importScripts('/imported.js');");
+          return response;
+        }
+        if (request.relative_url == "/imported.js") {
+          // Serve different v1 and v2 bodies with Cache-Control: no-store so
+          // registration.update() detects a byte difference in the imported
+          // script.
+          const int count = ++(*imported_requests);
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/javascript");
+          response->AddCustomHeader("Cache-Control", "no-store");
+          response->set_content(count == 1 ? "// imported v1"
+                                           : "// imported v2");
+          return response;
+        }
+        return nullptr;
+      },
+      &imported_requests));
+  ASSERT_TRUE(https_server.Start());
+
+  // Install v1 before attaching DevTools so the subsequent update takes the
+  // ServiceWorkerUpdatedScriptLoader path for /imported.js.
+  EXPECT_TRUE(NavigateToURL(shell(), https_server.GetURL("/page.html")));
+  ASSERT_EQ(true, EvalJs(shell()->web_contents(),
+                         "navigator.serviceWorker.register('/sw.js')"
+                         "  .then(() => navigator.serviceWorker.ready)"
+                         "  .then(() => true);"));
+  ASSERT_EQ(1, imported_requests.load());
+
+  // Attach to the page target without enabling Network on the page, and
+  // auto-attach to the updating worker paused on start.
+  Attach();
+
+  base::DictValue auto_attach_params;
+  auto_attach_params.Set("autoAttach", true);
+  auto_attach_params.Set("waitForDebuggerOnStart", true);
+  auto_attach_params.Set("flatten", true);
+  SendCommandSync("Target.setAutoAttach", std::move(auto_attach_params));
+
+  ExecuteScriptAsync(
+      shell()->web_contents(),
+      "navigator.serviceWorker.getRegistration().then(r => r.update());");
+
+  // Match waitingForDebugger so we pick the newly starting v2 worker instead
+  // of the already-running v1 worker.
+  base::DictValue attached = WaitForMatchingNotification(
+      "Target.attachedToTarget",
+      base::BindRepeating([](const base::DictValue& params) {
+        return params.FindStrByDottedPath("targetInfo.type") ==
+                   "service_worker" &&
+               params.FindBool("waitingForDebugger").value_or(false);
+      }));
+  std::optional<std::string_view> sw_session_id = attached.FindStr("sessionId");
+  ASSERT_TRUE(sw_session_id.has_value());
+
+  // Send Network.enable before resuming so the per-process response store and
+  // Blink's devtools_request_id are active before /imported.js loads.
+  SendSessionCommand("Network.enable", base::DictValue(),
+                     std::string(*sw_session_id), /*wait=*/false);
+  SendSessionCommand("Runtime.runIfWaitingForDebugger", base::DictValue(),
+                     std::string(*sw_session_id), /*wait=*/false);
+
+  base::DictValue response_event = WaitForMatchingNotification(
+      "Network.responseReceived",
+      base::BindRepeating([](const base::DictValue& params) {
+        std::optional<std::string_view> url =
+            params.FindStrByDottedPath("response.url");
+        return url.has_value() && url->ends_with("/imported.js");
+      }));
+  EXPECT_GE(imported_requests.load(), 2);
+  const base::DictValue* response = response_event.FindDict("response");
+  ASSERT_TRUE(response);
+  EXPECT_EQ("secure", response->FindStr("securityState"));
+  EXPECT_TRUE(response->FindDict("securityDetails"));
+  EXPECT_EQ("127.0.0.1", response->FindStr("remoteIPAddress"));
+  EXPECT_EQ(https_server.port(), response->FindInt("remotePort"));
+  EXPECT_EQ("http/1.1", response->FindStr("protocol"));
   EXPECT_GT(response->FindDouble("connectionId").value_or(0.0), 0.0);
 }
 

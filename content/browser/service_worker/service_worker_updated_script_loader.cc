@@ -15,6 +15,8 @@
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "base/task/sequenced_task_runner.h"
+#include "content/browser/devtools/devtools_instrumentation.h"
+#include "content/browser/service_worker/embedded_worker_instance.h"
 #include "content/browser/service_worker/service_worker_cache_writer.h"
 #include "content/browser/service_worker/service_worker_consts.h"
 #include "content/browser/service_worker/service_worker_context_core.h"
@@ -70,6 +72,7 @@ ServiceWorkerUpdatedScriptLoader::ServiceWorkerUpdatedScriptLoader(
     mojo::PendingRemote<network::mojom::URLLoaderClient> client,
     scoped_refptr<ServiceWorkerVersion> version)
     : request_url_(original_request.url),
+      devtools_request_id_(original_request.devtools_request_id),
       is_main_script_(original_request.destination ==
                           network::mojom::RequestDestination::kServiceWorker &&
                       original_request.mode ==
@@ -223,6 +226,12 @@ int ServiceWorkerUpdatedScriptLoader::WillWriteResponseHead(
     version_->SetMainScriptResponse(
         std::make_unique<ServiceWorkerVersion::MainScriptResponse>(
             *client_response));
+  }
+
+  if (devtools_request_id_.has_value() && version_->embedded_worker()) {
+    devtools_instrumentation::OnServiceWorkerUpdatedScriptResponseReceived(
+        version_->embedded_worker()->process_id(), *devtools_request_id_,
+        request_url_, *client_response);
   }
 
   // Don't pass SSLInfo to the client when the original request doesn't ask

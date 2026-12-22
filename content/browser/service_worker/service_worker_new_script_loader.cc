@@ -374,8 +374,6 @@ void ServiceWorkerNewScriptLoader::OnReceiveResponse(
     return;
   }
 
-  // TODO(crbug.com/590592171): Also record trusted metadata for
-  // ServiceWorkerUpdatedScriptLoader.
   if (should_update_policy_container_ && version_->context()) {
     devtools_instrumentation::OnServiceWorkerMainScriptResponseReceived(
         version_->context()->wrapper(), version_->version_id(), request_url_,

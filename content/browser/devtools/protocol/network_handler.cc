@@ -1359,15 +1359,9 @@ class DevToolsResponseRecordRegistry
     return it == stores_.end() ? nullptr : &it->second;
   }
 
-  void AddWorkerMainScriptRecord(
-      const base::UnguessableToken& worker_token,
+  static DevToolsResponseStore::Record BuildResponseRecord(
       const GURL& url,
       const network::mojom::URLResponseHead& response_head) {
-    DCHECK_CURRENTLY_ON(BrowserThread::UI);
-    if (worker_token.is_empty() || !url.SchemeIsHTTPOrHTTPS() ||
-        response_head.was_fetched_via_service_worker) {
-      return;
-    }
     DevToolsResponseStore::Record trusted_record;
     trusted_record.cert_status = response_head.cert_status;
     trusted_record.ssl_info = response_head.ssl_info;
@@ -1381,8 +1375,36 @@ class DevToolsResponseRecordRegistry
     trusted_record.connection_id = response_head.load_timing.socket_log_id;
     trusted_record.alternate_protocol_usage =
         response_head.alternate_protocol_usage;
+    return trusted_record;
+  }
+
+  void AddWorkerMainScriptRecord(
+      const base::UnguessableToken& worker_token,
+      const GURL& url,
+      const network::mojom::URLResponseHead& response_head) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (worker_token.is_empty() || !url.SchemeIsHTTPOrHTTPS() ||
+        response_head.was_fetched_via_service_worker) {
+      return;
+    }
     worker_main_script_records_.Add(worker_token.ToString(), url,
-                                    std::move(trusted_record));
+                                    BuildResponseRecord(url, response_head));
+  }
+
+  void AddResponseHead(ChildProcessId process_id,
+                       const std::string& request_id,
+                       const GURL& url,
+                       const network::mojom::URLResponseHead& response_head) {
+    DCHECK_CURRENTLY_ON(BrowserThread::UI);
+    if (request_id.empty() || !url.SchemeIsHTTPOrHTTPS() ||
+        response_head.was_fetched_via_service_worker ||
+        !base::FeatureList::IsEnabled(
+            network::features::kDevToolsNetworkEventsInBrowser)) {
+      return;
+    }
+    if (auto* store = GetStore(process_id)) {
+      store->Add(request_id, url, BuildResponseRecord(url, response_head));
+    }
   }
 
   DevToolsResponseStore* GetWorkerMainScriptStore() {
@@ -1713,6 +1735,16 @@ void NetworkHandler::RecordWorkerMainScriptResponse(
     const network::mojom::URLResponseHead& response_head) {
   DevToolsResponseRecordRegistry::GetInstance().AddWorkerMainScriptRecord(
       worker_token, url, response_head);
+}
+
+// static
+void NetworkHandler::RecordResponseHead(
+    ChildProcessId process_id,
+    const std::string& request_id,
+    const GURL& url,
+    const network::mojom::URLResponseHead& response_head) {
+  DevToolsResponseRecordRegistry::GetInstance().AddResponseHead(
+      process_id, request_id, url, response_head);
 }
 
 // static
