@@ -156,6 +156,10 @@ def should_run_vp9_tests(args) -> bool:
     return True
 
 
+# What the receiver logs when it drops a video stream from the OFFER.
+_CODEC_REJECTED_LOG = 'Video codec not supported'
+
+
 def should_run_60fps_vp8_tests(
     receiver_ip: str = RECEIVER_IP, adb_path: str = ADB_PATH
 ) -> bool:
@@ -182,6 +186,45 @@ def should_run_60fps_vp8_tests(
     except (subprocess.SubprocessError, OSError) as e:
         logging.warning("Failed to query receiver model: %s", e)
     return True
+
+
+class ReceiverRejectedCodecError(RuntimeError):
+    """The receiver turned down the codec under test for mirroring."""
+
+
+def receiver_rejected_codec(
+    codec_name: str, receiver_ip: str = RECEIVER_IP, adb_path: str = ADB_PATH
+) -> bool:
+    """Returns True if the receiver refused `codec_name` in the OFFER.
+
+    Older receivers (for example the MediaShell 1.52 built into Sabrina)
+    support VP9 for remoting but not for mirroring. They log the refusal and
+    answer with audio only, so the capture shows no video and the clip would
+    otherwise fail later with missing analyzer results.
+    """
+    try:
+        res = subprocess.run(
+            [
+                adb_path,
+                '-s',
+                receiver_ip,
+                'logcat',
+                '-d',
+                '-e',
+                _CODEC_REJECTED_LOG,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=10,
+        )
+    except (subprocess.SubprocessError, OSError) as e:
+        logging.warning("Failed to read receiver logcat: %s", e)
+        return False
+    needle = f'{_CODEC_REJECTED_LOG}: {codec_name.lower()}'
+    return any(
+        line.rstrip().endswith(needle) for line in res.stdout.splitlines()
+    )
 
 
 class SenderSession(NamedTuple):
@@ -471,6 +514,18 @@ def run_performance_test(
                 logging.info("Started recording.")
                 break
 
+        # Start this clip's receiver log fresh, so the codec check below
+        # never matches a rejection left over from an earlier clip or an
+        # aborted run.
+        try:
+            subprocess.run(
+                [ADB_PATH, '-s', RECEIVER_IP, 'logcat', '-c'],
+                check=False,
+                timeout=10,
+            )
+        except (subprocess.SubprocessError, OSError) as e:
+            logging.warning("Failed to clear receiver logcat: %s", e)
+
         logging.info("Starting Receiver Perfetto trace via ADB...")
         try:
             # Pre-clean the remote trace path to ensure fresh data.
@@ -574,6 +629,14 @@ def run_performance_test(
 
         rec_proc_local.communicate()
         logging.info("recording finished.")
+
+        # Checked after the recording rather than at session start: slower
+        # senders can take several seconds to send the OFFER. This still
+        # skips the long video analyzer wait on a recording with no video.
+        if receiver_rejected_codec(codec_name):
+            raise ReceiverRejectedCodecError(
+                f"Receiver does not support {codec_name} for mirroring."
+            )
 
         results = common.video_analyzer.from_original_video(
             output_file, f"/usr/local/cipd/videostack_videos_30s/{video_file}"
@@ -728,6 +791,10 @@ def run_video_case(args, session, codec_name, video_name, case):
     Args:
         session: The SenderSession from setup_test_environment().
         case: The test_results case handle, used to report a skip.
+
+    Returns:
+        The skip reason if the receiver refused the codec, so the caller can
+        skip the codec's other clips, or None.
     """
     try:
         logging.info("Starting test for video: %s", video_name)
@@ -741,6 +808,10 @@ def run_video_case(args, session, codec_name, video_name, case):
                 case.skip(
                     "Video did not load on the sender within the timeout."
                 )
+        except ReceiverRejectedCodecError as e:
+            logging.warning("Skipping %s: %s", video_name, e)
+            case.skip(str(e))
+            return str(e)
         except Exception:
             logging.exception("Error during video %s test", video_name)
             common.dump_remote_logs(args)
@@ -759,6 +830,7 @@ def run_video_case(args, session, codec_name, video_name, case):
             collect_sender_trace(
                 args, codec_name, video_name, session.trace_file_path
             )
+    return None
 
 
 def _start_cros_trace(cb_platform):
@@ -1230,6 +1302,7 @@ def _run_configurations(
                 "Chrome options for %s: %s", codec_name, chrome_options_list
             )
 
+            rejected_reason = None
             for video in config['videos']:
                 case_id = _case_name(codec_name, video)
                 if case_id in skipped_cases:
@@ -1238,6 +1311,11 @@ def _run_configurations(
                         case_id,
                         skipped_cases[case_id],
                     )
+                    continue
+                # The receiver will refuse this codec for every clip.
+                if rejected_reason:
+                    logging.info("Skipping %s: %s", case_id, rejected_reason)
+                    reporter.skip(case_id, rejected_reason)
                     continue
 
                 # TODO(b/512198717): Enable HEVC tests on ChromeOS.
@@ -1273,7 +1351,7 @@ def _run_configurations(
                         setup_done = True
                         actual_version = session.chrome_version
                         last_version = actual_version
-                        run_video_case(
+                        rejected_reason = run_video_case(
                             args, session, codec_name, video['name'], case
                         )
                 except common.RemoteDeviceError:

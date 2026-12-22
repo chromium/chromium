@@ -43,6 +43,42 @@ class TraceConfigTest(unittest.TestCase):
         self.assertNotIn('cast', cats)
 
 
+class ReceiverRejectedCodecTest(unittest.TestCase):
+    _LOGCAT = (
+        '12-18 15:47:46.391  5551  5811 W chromium: [5551:5811:WARNING:'
+        'cast_channel_receiver.cc(259)] Video codec not supported: vp9\n'
+    )
+
+    def test_detects_the_codec_the_receiver_refused(self):
+        with mock.patch.object(
+            cast_test.subprocess,
+            'run',
+            return_value=completed(stdout=self._LOGCAT),
+        ) as run:
+            self.assertTrue(cast_test.receiver_rejected_codec('VP9'))
+        command = run.call_args[0][0]
+        self.assertEqual(
+            command[-4:], ['logcat', '-d', '-e', 'Video codec not supported']
+        )
+
+    def test_other_codecs_are_not_reported(self):
+        with mock.patch.object(
+            cast_test.subprocess,
+            'run',
+            return_value=completed(stdout=self._LOGCAT),
+        ):
+            self.assertFalse(cast_test.receiver_rejected_codec('VP8'))
+
+    def test_adb_failure_is_not_a_rejection(self):
+        with (
+            mock.patch.object(
+                cast_test.subprocess, 'run', side_effect=OSError('no adb')
+            ),
+            self.assertLogs(level='WARNING'),
+        ):
+            self.assertFalse(cast_test.receiver_rejected_codec('VP9'))
+
+
 class MainLoopContinuationTest(unittest.TestCase):
     def setUp(self):
         super().setUp()
@@ -156,6 +192,91 @@ class MainLoopContinuationTest(unittest.TestCase):
             ],
             'PASS',
         )
+
+    def test_rejected_codec_skips_its_clips_and_keeps_going(self):
+        ran_videos = []
+
+        def fake_setup(_args, _cv, _opts, codec_name, video_name):
+            trace = f'/remote/{codec_name}_{video_name}_sender.perfetto-trace'
+            return cast_test.SenderSession(
+                mock.MagicMock(), mock.MagicMock(), '159.0.0.1', trace
+            )
+
+        def fake_run(video_name, _driver, codec_name, _args):
+            ran_videos.append(f'{codec_name}_{video_name}')
+            if codec_name == 'H264':
+                raise cast_test.ReceiverRejectedCodecError(
+                    'Receiver does not support H264 for mirroring.'
+                )
+            return mock.MagicMock()
+
+        fake_sender = mock.MagicMock()
+        fake_sender.codec_skip_reason.return_value = None
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            results_path = os.path.join(tmp_dir, 'output.json')
+            reporter = test_results.TestReporter(output_path=results_path)
+            with (
+                mock.patch.object(common, 'RECORDINGS_DIR', f'{tmp_dir}/rec'),
+                mock.patch.object(common, 'TRACES_DIR', f'{tmp_dir}/traces'),
+                mock.patch.object(common, 'verify_receiver_connectivity'),
+                mock.patch.object(
+                    common, 'make_sender', return_value=fake_sender
+                ),
+                mock.patch.object(common, 'dump_remote_logs') as dump_logs,
+                mock.patch.object(common, 'teardown_recording_process'),
+                mock.patch.object(common, 'teardown_test_environment'),
+                mock.patch.object(common, 'cleanup_binaries'),
+                mock.patch.object(common, 'finalize_results'),
+                mock.patch.object(
+                    cast_test, 'should_run_vp9_tests', return_value=False
+                ),
+                mock.patch.object(
+                    cast_test, 'should_run_60fps_vp8_tests', return_value=True
+                ),
+                mock.patch.object(
+                    cast_test, 'setup_test_environment', side_effect=fake_setup
+                ),
+                mock.patch.object(
+                    cast_test, 'run_performance_test', side_effect=fake_run
+                ),
+                mock.patch.object(
+                    cast_test.subprocess, 'run', return_value=completed()
+                ),
+                mock.patch.object(cast_test.time, 'sleep'),
+                mock.patch.object(
+                    cast_test.sys,
+                    'argv',
+                    [
+                        'openscreen_cast_performance_test.py',
+                        '--sender=127.0.0.1',
+                        '--sender-os=mac',
+                        '--receiver=sink',
+                    ],
+                ),
+            ):
+                with reporter:
+                    cast_test._run_tests(reporter)
+
+            with open(results_path, encoding='utf-8') as f:
+                results_json = json.load(f)
+
+        # Only the first H264 clip ran; VP8 still ran both clips.
+        self.assertEqual(
+            ran_videos,
+            [
+                'H264_1080p30fpsH264_foodmarket_yt_sync.mp4',
+                'VP8_1080p30fpsH264_foodmarket_yt_sync.mp4',
+                'VP8_1080p60fpsH264_boat_yt_sync.mp4',
+            ],
+        )
+        dump_logs.assert_not_called()
+        tests = results_json['tests']
+        for video in (
+            '1080p30fpsH264_foodmarket_yt_sync.mp4',
+            '1080p60fpsH264_boat_yt_sync.mp4',
+        ):
+            self.assertEqual(tests['H264'][video]['actual'], 'SKIP')
+            self.assertEqual(tests['VP8'][video]['actual'], 'PASS')
 
     def test_infra_error_aborts_remaining_clips_immediately(self):
         ran_videos = []
