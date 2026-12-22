@@ -7,6 +7,7 @@
 #include <android/hardware_buffer.h>
 
 #include <cstdlib>
+#include <optional>
 #include <variant>
 
 #include "android_webview/browser/gfx/gpu_service_webview.h"
@@ -39,6 +40,8 @@
 #include "gpu/command_buffer/service/task_graph.h"
 #include "ui/gfx/android/android_surface_control_compat.h"
 #include "ui/gfx/geometry/rect_conversions.h"
+#include "ui/gfx/video_types.h"
+#include "ui/gl/gl_features.h"
 
 namespace android_webview {
 namespace {
@@ -69,9 +72,11 @@ class OverlayProcessorWebView::Manager
              const gfx::RectF& uv_rect,
              const gfx::ColorSpace& color_space,
              float frame_rate,
+             bool is_secure,
              base::ScopedClosureRunner return_resource)
         : color_space_(color_space),
           frame_rate_(frame_rate),
+          is_secure_(is_secure),
           return_resource(std::move(return_resource)) {
       representation_ =
           shared_image_manager->ProduceOverlay(mailbox, memory_tracker);
@@ -151,11 +156,13 @@ class OverlayProcessorWebView::Manager
     const gfx::Rect& crop_rect() { return crop_rect_; }
     const gfx::ColorSpace& color_space() { return color_space_; }
     float frame_rate() const { return frame_rate_; }
+    bool is_secure() const { return is_secure_; }
 
    private:
     gfx::Rect crop_rect_;
     gfx::ColorSpace color_space_;
     float frame_rate_;
+    bool is_secure_;
     base::ScopedClosureRunner return_resource;
     std::unique_ptr<gpu::OverlayImageRepresentation> representation_;
     std::unique_ptr<gpu::OverlayImageRepresentation::ScopedReadAccess>
@@ -168,7 +175,9 @@ class OverlayProcessorWebView::Manager
       : shared_image_manager_(
             GpuServiceWebView::GetInstance()->shared_image_manager()),
         memory_tracker_(std::make_unique<gpu::MemoryTypeTracker>(nullptr)),
-        sync_point_client_state_(std::move(sync_point_client_state)) {
+        sync_point_client_state_(std::move(sync_point_client_state)),
+        set_secure_enabled_(base::FeatureList::IsEnabled(
+            features::kAndroidSurfaceControlSetSecure)) {
     DETACH_FROM_THREAD(gpu_thread_checker_);
   }
 
@@ -189,11 +198,13 @@ class OverlayProcessorWebView::Manager
                  "overlay_id", overlay_id);
 
     auto& transaction = GetHWUITransaction();
+    const bool is_secure = candidate.protected_video_type ==
+                           gfx::ProtectedVideoType::kSoftwareProtected;
     // Use 0.f as unspecified frame rate will set proper frame rate on buffer
     // update.
     std::unique_ptr<Resource> resource = CreateResource(
         candidate.mailbox, candidate.unclipped_uv_rect, candidate.color_space,
-        /*frame_rate=*/0.f, std::move(return_resource));
+        /*frame_rate=*/0.f, is_secure, std::move(return_resource));
 
     {
       base::AutoLock lock(lock_);
@@ -207,8 +218,8 @@ class OverlayProcessorWebView::Manager
 
       UpdateGeometryInTransaction(transaction, *overlay_surface.bounds_surface,
                                   candidate);
-      UpdateBufferInTransaction(transaction, *overlay_surface.buffer_surface,
-                                resource.get());
+      UpdateBufferInTransactionLocked(transaction, overlay_surface,
+                                      resource.get());
       overlay_surface.buffer_update_pending = true;
     }
 
@@ -240,6 +251,7 @@ class OverlayProcessorWebView::Manager
                            const gfx::ColorSpace& color_space,
                            const gfx::RectF& uv_rect,
                            float frame_rate,
+                           bool is_secure,
                            base::ScopedClosureRunner return_resource) {
     DCHECK_CALLED_ON_VALID_THREAD(gpu_thread_checker_);
     TRACE_EVENT1("gpu,benchmark,android_webview",
@@ -256,8 +268,9 @@ class OverlayProcessorWebView::Manager
       return;
     }
 
-    std::unique_ptr<Resource> resource = CreateResource(
-        mailbox, uv_rect, color_space, frame_rate, std::move(return_resource));
+    std::unique_ptr<Resource> resource =
+        CreateResource(mailbox, uv_rect, color_space, frame_rate, is_secure,
+                       std::move(return_resource));
 
     // If there is already transaction with buffer update in-flight, store this
     // one. This will return any previous stored resource if any.
@@ -476,6 +489,9 @@ class OverlayProcessorWebView::Manager
     // of this overlay is in-flight.
     bool buffer_update_pending = false;
 
+    // Whether |buffer_surface| currently has per-layer SetSecure() enabled.
+    bool is_secure = false;
+
     // Resource that is currently latched by SurfaceControl
     std::unique_ptr<Resource> current_resource;
 
@@ -523,12 +539,13 @@ class OverlayProcessorWebView::Manager
       const gfx::RectF uv_rect,
       const gfx::ColorSpace color_space,
       float frame_rate,
+      bool is_secure,
       base::ScopedClosureRunner return_resource) {
     if (mailbox.IsZero())
       return nullptr;
     return std::make_unique<Resource>(
         shared_image_manager_, memory_tracker_.get(), mailbox, uv_rect,
-        color_space, frame_rate, std::move(return_resource));
+        color_space, frame_rate, is_secure, std::move(return_resource));
   }
 
   // Because we update different parts of geometry on different threads we use
@@ -569,13 +586,25 @@ class OverlayProcessorWebView::Manager
     }
   }
 
-  static void UpdateBufferInTransaction(
+  void UpdateBufferInTransactionLocked(
       gfx::SurfaceControl::Transaction& transaction,
-      gfx::SurfaceControl::Surface& surface,
+      OverlaySurface& overlay_surface,
       Resource* resource) {
+    lock_.AssertAcquired();
     TRACE_EVENT1("gpu,benchmark,android_webview",
                  "OverlayProcessorWebview::Manager::UpdateBufferInTransaction",
                  "has_resource", !!resource);
+    gfx::SurfaceControl::Surface& surface = *overlay_surface.buffer_surface;
+    if (resource && set_secure_enabled_ &&
+        resource->is_secure() != overlay_surface.is_secure) {
+      if (!is_set_secure_supported_.has_value()) {
+        is_set_secure_supported_ = gfx::SurfaceControl::SupportsSetSecure();
+      }
+      if (*is_set_secure_supported_) {
+        transaction.SetSecure(surface, resource->is_secure());
+        overlay_surface.is_secure = resource->is_secure();
+      }
+    }
     auto* buffer = resource ? resource->GetAHardwareBuffer() : nullptr;
     if (buffer) {
       auto crop_rect = resource->crop_rect();
@@ -645,8 +674,8 @@ class OverlayProcessorWebView::Manager
     overlay_surface.buffer_update_pending = true;
 
     gfx::SurfaceControl::Transaction transaction;
-    UpdateBufferInTransaction(transaction, *overlay_surface.buffer_surface,
-                              resource.get());
+    UpdateBufferInTransactionLocked(transaction, overlay_surface,
+                                    resource.get());
 
     auto cb = base::BindOnce(&Manager::OnUpdateBufferTransactionAck, this,
                              overlay_id, std::move(resource));
@@ -665,6 +694,12 @@ class OverlayProcessorWebView::Manager
 
   // For render thread sequence.
   gpu::ScopedSyncPointClientState sync_point_client_state_;
+
+  const bool set_secure_enabled_;
+
+  // Lazily populated on the first secure transition so WebView startup does
+  // not pay SurfaceControl::SupportsSetSecure() probing on non-DRM pages.
+  std::optional<bool> is_set_secure_supported_ GUARDED_BY(lock_);
 
   // Can be accessed on both threads.
   base::flat_map<uint64_t, OverlaySurface> overlay_surfaces_ GUARDED_BY(lock_);
@@ -811,6 +846,8 @@ void OverlayProcessorWebView::ScheduleOverlays(
     viz::FrameSinkId sink_id = surface_id.frame_sink_id();
     seen.insert(sink_id);
 
+    const bool is_secure = candidate.protected_video_type ==
+                           gfx::ProtectedVideoType::kSoftwareProtected;
     auto overlay = overlays_.find(sink_id);
     if (overlay != overlays_.end()) {
       // Need to update only geometry.
@@ -819,13 +856,14 @@ void OverlayProcessorWebView::ScheduleOverlays(
                          base::Unretained(manager_.get()), overlay->second.id,
                          candidate),
           /*sync_token_fences=*/{}, gpu::SyncToken());
-      // If renderer embedded new surface (i.e video player size changed) we
-      // need to update buffer here. For all other cases it's updated in
-      // ProcessForFrameSinkId().
-      if (overlay->second.surface_id != surface_id) {
+      // If renderer embedded new surface (i.e video player size changed) or
+      // software-protected state changed, we need to update buffer here. For
+      // all other cases it's updated in ProcessForFrameSinkId().
+      if (overlay->second.surface_id != surface_id ||
+          overlay->second.is_secure != is_secure) {
         overlay->second.surface_id = surface_id;
         UpdateOverlayResource(sink_id, candidate.resource_id,
-                              candidate.unclipped_uv_rect);
+                              candidate.unclipped_uv_rect, is_secure);
       }
     } else {
       overlay =
@@ -837,6 +875,7 @@ void OverlayProcessorWebView::ScheduleOverlays(
               .first;
 
       overlay->second.surface_id = surface_id;
+      overlay->second.is_secure = is_secure;
       overlay->second.create_sync_token =
           gpu::SyncToken(kOverlayProcessorNamespace, command_buffer_id_,
                          ++sync_fence_release_);
@@ -898,15 +937,18 @@ OverlayProcessorWebView::LockResult OverlayProcessorWebView::LockResource(
 void OverlayProcessorWebView::UpdateOverlayResource(
     viz::FrameSinkId frame_sink_id,
     viz::ResourceId new_resource_id,
-    const gfx::RectF& uv_rect) {
+    const gfx::RectF& uv_rect,
+    bool is_secure) {
   DCHECK(resource_provider_);
   auto overlay = overlays_.find(frame_sink_id);
   CHECK(overlay != overlays_.end());
 
   DCHECK(resource_provider_->IsOverlayCandidate(new_resource_id));
 
-  if (new_resource_id != overlay->second.resource_id) {
+  if (new_resource_id != overlay->second.resource_id ||
+      is_secure != overlay->second.is_secure) {
     overlay->second.resource_id = new_resource_id;
+    overlay->second.is_secure = is_secure;
     auto result = LockResource(overlay->second);
 
     gfx::ColorSpace color_space =
@@ -920,7 +962,7 @@ void OverlayProcessorWebView::UpdateOverlayResource(
     gpu_thread_sequence_->ScheduleTask(
         base::BindOnce(&Manager::UpdateOverlayBuffer, manager_,
                        overlay->second.id, result.mailbox, color_space, uv_rect,
-                       frame_rate_, std::move(result.unlock_cb)),
+                       frame_rate_, is_secure, std::move(result.unlock_cb)),
         std::move(result.sync_tokens), gpu::SyncToken());
   }
 }
@@ -1024,7 +1066,10 @@ bool OverlayProcessorWebView::ProcessForFrameSinkId(
       auto uv_rect = texture_quad->GetNormalizedTexCoords(
           resource_provider_->GetResourceBackedSize(new_resource_id));
       if (resource_provider_->IsOverlayCandidate(new_resource_id)) {
-        UpdateOverlayResource(frame_sink_id, new_resource_id, uv_rect);
+        const bool is_secure = texture_quad->protected_video_type ==
+                               gfx::ProtectedVideoType::kSoftwareProtected;
+        UpdateOverlayResource(frame_sink_id, new_resource_id, uv_rect,
+                              is_secure);
         buffer_updated = true;
       }
     }

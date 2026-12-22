@@ -86,6 +86,7 @@ class OverlayProcessorWebView : public viz::OverlayProcessorSurfaceControl,
     viz::ResourceId resource_id;
     int child_id;
     viz::SurfaceId surface_id;
+    bool is_secure = false;
   };
 
   struct LockResult {
@@ -102,7 +103,8 @@ class OverlayProcessorWebView : public viz::OverlayProcessorSurfaceControl,
 
   void UpdateOverlayResource(viz::FrameSinkId frame_sink_id,
                              viz::ResourceId new_resource_id,
-                             const gfx::RectF& uv_rect);
+                             const gfx::RectF& uv_rect,
+                             bool is_secure);
 
   using OverlayResourceLock =
       viz::DisplayResourceProviderSkia::ScopedExclusiveReadLockSharedImage;

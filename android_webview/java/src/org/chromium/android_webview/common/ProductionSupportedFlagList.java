@@ -348,6 +348,14 @@ public final class ProductionSupportedFlagList {
                 "Enable the use of overlays on devices which support them for HDR content"
                         + " playback."),
         Flag.baseFeature(
+                "AndroidSurfaceControlLegacySetSecure",
+                "Uses the legacy SurfaceControl.Transaction setFlags reflection path to mark"
+                        + " secure overlays on Android versions before the NDK API."),
+        Flag.baseFeature(
+                "AndroidSurfaceControlSetSecure",
+                "Marks software-protected video SurfaceControl overlays secure to prevent"
+                        + " screen capture."),
+        Flag.baseFeature(
                 BlinkFeatures.ANDROID_SYSTEM_FONT_PREWARMING,
                 "Prewarms system fonts on Android to improve initial rendering latency."),
         Flag.baseFeature(
