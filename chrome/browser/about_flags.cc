@@ -1371,6 +1371,13 @@ const FeatureEntry::FeatureParam
 const FeatureEntry::FeatureParam kContextManagementEnableTabChipsParams[] = {
     {"enable_tab_chips", "true"}};
 
+const FeatureEntry::FeatureParam
+    kContextManagementKeepMenuOpenAndSingleTabMenuItemParams[] = {
+        {"KeepMenuOpenOnTabSelectForRealboxComposebox", "true"},
+        {"enable_single_tab_menu_item", "true"},
+        {"enable_tab_deselection", "true"},
+        {"enable_tabs_header", "true"}};
+
 const FeatureEntry::FeatureVariation
     kContextManagementInComposeboxVariations[] = {
         {"With single tab above tab flyout",
@@ -1378,7 +1385,9 @@ const FeatureEntry::FeatureVariation
         {"With single tab above tab flyout, without Tabs header",
          kContextManagementSingleTabMenuItemWithoutTabsHeaderParams, nullptr},
         {"With tab chips instead of favicon coins",
-         kContextManagementEnableTabChipsParams, nullptr}};
+         kContextManagementEnableTabChipsParams, nullptr},
+        {"With single tab above tab flyout (keeps menu open)",
+         kContextManagementKeepMenuOpenAndSingleTabMenuItemParams, nullptr}};
 
 #if BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS) || BUILDFLAG(IS_MAC) || \
     BUILDFLAG(IS_WIN)
