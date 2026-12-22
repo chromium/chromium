@@ -4,6 +4,7 @@
 
 package org.chromium.chrome.browser.settings;
 
+import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
@@ -17,6 +18,7 @@ import org.junit.runner.RunWith;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
 import org.chromium.chrome.browser.about_settings.AboutChromeSettings;
+import org.chromium.chrome.browser.settings.MultiColumnSettings.LayoutMode;
 
 /** Robolectric unit tests for {@link MultiColumnSettings}. */
 @RunWith(BaseRobolectricTestRunner.class)
@@ -32,6 +34,61 @@ public class MultiColumnSettingsUnitTest {
         MultiColumnSettings fragment = new MultiColumnSettings();
 
         assertFalse(fragment.isTwoColumn());
+    }
+
+    @Test
+    public void testGetLayoutMode_whenFragmentNotAttached_isSingleColumn() {
+        MultiColumnSettings fragment = new MultiColumnSettings();
+
+        assertEquals(LayoutMode.SINGLE_COLUMN, fragment.getLayoutMode());
+    }
+
+    @Test
+    public void testComputeLayoutMode_singleColumn() {
+        // Single-column wins regardless of the rail or the width.
+        assertEquals(
+                LayoutMode.SINGLE_COLUMN,
+                MultiColumnSettings.computeLayoutMode(
+                        /* isTwoColumn= */ false,
+                        /* isNavRailEnabled= */ true,
+                        /* availableWidthPx= */ 1000,
+                        /* expandedRailMinWidthPx= */ 840));
+        assertEquals(
+                LayoutMode.SINGLE_COLUMN,
+                MultiColumnSettings.computeLayoutMode(
+                        /* isTwoColumn= */ false,
+                        /* isNavRailEnabled= */ false,
+                        /* availableWidthPx= */ 1000,
+                        /* expandedRailMinWidthPx= */ 840));
+    }
+
+    @Test
+    public void testComputeLayoutMode_navRailDisabled_isAlwaysExpanded() {
+        assertEquals(
+                LayoutMode.EXPANDED_RAIL,
+                MultiColumnSettings.computeLayoutMode(
+                        /* isTwoColumn= */ true,
+                        /* isNavRailEnabled= */ false,
+                        /* availableWidthPx= */ 600,
+                        /* expandedRailMinWidthPx= */ 840));
+    }
+
+    @Test
+    public void testComputeLayoutMode_navRailEnabled_switchesAtBreakpoint() {
+        assertEquals(
+                LayoutMode.COMPACT_RAIL,
+                MultiColumnSettings.computeLayoutMode(
+                        /* isTwoColumn= */ true,
+                        /* isNavRailEnabled= */ true,
+                        /* availableWidthPx= */ 839,
+                        /* expandedRailMinWidthPx= */ 840));
+        assertEquals(
+                LayoutMode.EXPANDED_RAIL,
+                MultiColumnSettings.computeLayoutMode(
+                        /* isTwoColumn= */ true,
+                        /* isNavRailEnabled= */ true,
+                        /* availableWidthPx= */ 840,
+                        /* expandedRailMinWidthPx= */ 840));
     }
 
     @Test

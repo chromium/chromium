@@ -81,6 +81,12 @@ public class MultiColumnSettings extends PreferenceHeaderFragmentCompat
 
         /** Called when the sliding state is updated. */
         default void onSlideStateUpdated(@SlideState int newState) {}
+
+        /**
+         * Called when the layout mode changes, e.g. as the window is resized across a breakpoint.
+         * Not called for the initial mode; use {@link #getLayoutMode()} to read it.
+         */
+        default void onLayoutModeChanged(@LayoutMode int newMode) {}
     }
 
     /** Represents the current state of sliding pane. */
@@ -91,6 +97,26 @@ public class MultiColumnSettings extends PreferenceHeaderFragmentCompat
         int CLOSED = 1;
         int OPENING = 2;
         int OPENED = 3;
+    }
+
+    /** Represents how the main menu and the detail pane are laid out. */
+    @IntDef({LayoutMode.SINGLE_COLUMN, LayoutMode.COMPACT_RAIL, LayoutMode.EXPANDED_RAIL})
+    @Retention(RetentionPolicy.SOURCE)
+    public @interface LayoutMode {
+        /** Only one of the main menu and the detail pane is shown at a time. */
+        int SINGLE_COLUMN = 0;
+
+        /**
+         * The main menu is shown next to the detail pane as an icon-only navigation rail. Only used
+         * when settings is shown in a tab with the SettingsNavRail feature enabled.
+         */
+        int COMPACT_RAIL = 1;
+
+        /**
+         * The main menu is shown next to the detail pane at full width, with labels. This is the
+         * only two-column mode when the navigation rail is not enabled.
+         */
+        int EXPANDED_RAIL = 2;
     }
 
     /** Caches the view of the detail panel. */
@@ -141,11 +167,21 @@ public class MultiColumnSettings extends PreferenceHeaderFragmentCompat
      */
     private boolean mShownInTab;
 
+    /** The last layout mode reported to observers. See {@link #updateLayoutMode()}. */
+    private @LayoutMode int mLayoutMode = LayoutMode.SINGLE_COLUMN;
+
+    /**
+     * Whether the main menu can collapse into a compact navigation rail. Resolved in {@link
+     * #onAttach} together with {@link #mShownInTab} and constant for the lifetime of this fragment.
+     */
+    private boolean mNavRailEnabled;
+
     @Override
     public void onAttach(Context context) {
         // This fragment is created by the framework, so the value cannot be injected. Resolve it
         // from the host. getActivity() is null during onAttach(), so pass the attach context.
         mShownInTab = SettingsHostUtil.isShownInTab(this, context);
+        mNavRailEnabled = mShownInTab && ChromeFeatureList.sSettingsNavRail.isEnabled();
 
         // Traditional settings has the theme applied at the activity level.
         if (!mShownInTab) {
@@ -990,6 +1026,55 @@ public class MultiColumnSettings extends PreferenceHeaderFragmentCompat
         return availableWidth >= minMultiColumnWidth;
     }
 
+    /** Returns how the main menu and the detail pane are currently laid out. */
+    @LayoutMode
+    int getLayoutMode() {
+        // isTwoColumn() returns false when the fragment is detached, so the resources below are
+        // only read while a context is available.
+        boolean isTwoColumn = isTwoColumn();
+        if (!isTwoColumn) return LayoutMode.SINGLE_COLUMN;
+
+        // TODO(crbug.com/599481741): Use a separate breakpoint for the expanded rail once the
+        // compact rail allows two-column layouts below the current multi-column minimum width.
+        int expandedRailMinWidth =
+                getResources()
+                        .getDimensionPixelSize(R.dimen.settings_min_multi_column_screen_width);
+        return computeLayoutMode(
+                isTwoColumn,
+                mNavRailEnabled,
+                getAvailableWidth(getSlidingPaneLayoutOrNull()),
+                expandedRailMinWidth);
+    }
+
+    /**
+     * Returns the layout mode for the given state.
+     *
+     * @param isTwoColumn Whether the main menu and the detail pane are shown side by side.
+     * @param isNavRailEnabled Whether the main menu can collapse into a compact navigation rail.
+     * @param availableWidthPx The width available to settings, in pixels.
+     * @param expandedRailMinWidthPx The minimum width for the expanded rail, in pixels.
+     */
+    static @LayoutMode int computeLayoutMode(
+            boolean isTwoColumn,
+            boolean isNavRailEnabled,
+            int availableWidthPx,
+            int expandedRailMinWidthPx) {
+        if (!isTwoColumn) return LayoutMode.SINGLE_COLUMN;
+        if (!isNavRailEnabled) return LayoutMode.EXPANDED_RAIL;
+        return availableWidthPx >= expandedRailMinWidthPx
+                ? LayoutMode.EXPANDED_RAIL
+                : LayoutMode.COMPACT_RAIL;
+    }
+
+    /** Recomputes the layout mode and notifies observers if it changed. */
+    private void updateLayoutMode() {
+        if (!mNavRailEnabled) return;
+        @LayoutMode int newMode = getLayoutMode();
+        if (newMode == mLayoutMode) return;
+        mLayoutMode = newMode;
+        for (Observer o : mObservers) o.onLayoutModeChanged(newMode);
+    }
+
     /** Returns the available width for the sliding pane. */
     private int getAvailableWidth(@Nullable SlidingPaneLayout slidingPane) {
         // If the sliding pane is laid out, use its width
@@ -1040,20 +1125,23 @@ public class MultiColumnSettings extends PreferenceHeaderFragmentCompat
                 for (Observer o : mObservers) {
                     o.onHeaderLayoutUpdated();
                 }
-            }
-            if (prevSlideable == mSlideable) {
-                return;
+
+                if (getSlidingPaneLayout().isOpen()) {
+                    if (mState != SlideState.OPENED) {
+                        onPanelOpened(v);
+                    }
+                } else {
+                    if (mState != SlideState.CLOSED) {
+                        onPanelClosed(v);
+                    }
+                }
             }
 
-            if (getSlidingPaneLayout().isOpen()) {
-                if (mState != SlideState.OPENED) {
-                    onPanelOpened(v);
-                }
-            } else {
-                if (mState != SlideState.CLOSED) {
-                    onPanelClosed(v);
-                }
-            }
+            // Update the layout mode last, so that observers see the detail fragment and the slide
+            // state for the new layout. The layout mode can also change without the slideable
+            // state changing, e.g. when the window is resized across the expanded rail breakpoint
+            // in two-column mode.
+            updateLayoutMode();
         }
 
         @Override
@@ -1619,6 +1707,7 @@ public class MultiColumnSettings extends PreferenceHeaderFragmentCompat
         mSlideStateTracker = new SlideStateTracker();
         getSlidingPaneLayout().addPanelSlideListener(mSlideStateTracker);
         getSlidingPaneLayout().addOnLayoutChangeListener(mSlideStateTracker);
+        if (mNavRailEnabled) mLayoutMode = getLayoutMode();
 
         @SlideState
         int initState = getSlidingPaneLayout().isOpen() ? SlideState.OPENED : SlideState.CLOSED;
