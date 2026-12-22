@@ -14,6 +14,7 @@
 
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
+#include "base/memory/raw_ptr.h"
 #include "base/memory/self_deleting.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -41,8 +42,12 @@
 #include "components/webapps/browser/installable/ml_install_operation_tracker.h"
 #include "components/webapps/browser/installable/ml_installability_promoter.h"
 #include "components/webapps/common/web_app_id.h"
+#include "content/public/browser/content_browser_client.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/browser/storage_partition.h"
+#include "content/public/browser/storage_partition_config.h"
+#include "content/public/common/content_client.h"
 #include "content/public/test/mock_permission_controller.h"
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_devtools_protocol_client.h"
@@ -51,11 +56,22 @@
 #include "mojo/public/cpp/test_support/fake_message_dispatch_context.h"
 #include "mojo/public/cpp/test_support/test_utils.h"
 #include "net/base/net_errors.h"
+#include "net/cookies/site_for_cookies.h"
+#include "net/http/http_response_headers.h"
+#include "net/http/http_version.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/network/public/cpp/cross_origin_embedder_policy.h"
+#include "services/network/public/cpp/document_isolation_policy.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
+#include "services/network/public/cpp/resource_request.h"
 #include "services/network/public/cpp/url_loader_completion_status.h"
 #include "services/network/public/cpp/weak_wrapper_shared_url_loader_factory.h"
+#include "services/network/public/mojom/client_security_state.mojom.h"
+#include "services/network/public/mojom/cross_origin_embedder_policy.mojom.h"
+#include "services/network/public/mojom/document_isolation_policy.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
+#include "services/network/public/mojom/url_loader_network_service_observer.mojom.h"
 #include "services/network/public/mojom/url_response_head.mojom.h"
 #include "services/network/test/test_url_loader_factory.h"
 #include "testing/gmock/include/gmock/gmock.h"
@@ -66,6 +82,7 @@
 #include "third_party/blink/public/mojom/permissions/permission_status.mojom.h"
 #include "third_party/blink/public/mojom/web_install/web_install.mojom.h"
 #include "url/gurl.h"
+#include "url/origin.h"
 
 namespace web_app {
 namespace {
@@ -1309,11 +1326,20 @@ TEST_F(WebInstallServiceImplTest,
       1);
 }
 
-// Verifies that InstallFromManifest populates request_initiator and
-// trusted_params->client_security_state on the manifest ResourceRequest so
-// the network service enforces Local Network Access checks.
+// Verifies that InstallFromManifest populates request_initiator,
+// credentialless fetch flags, and trusted_params (empty-SiteForCookies
+// isolation_info, client_security_state, url_loader_network_observer) on the
+// manifest ResourceRequest so the network service enforces LNA checks without
+// prompting for client certs or login.
 TEST_F(WebInstallServiceImplTest,
        InstallFromManifest_PopulatesClientSecurityStateForLna) {
+  base::test::ScopedFeatureList lna_features;
+  lna_features.InitAndEnableFeatureWithParameters(
+      network::features::kLocalNetworkAccessChecks,
+      {{"LocalNetworkAccessChecksWarn", "false"}});
+  // Re-navigate so `main_rfh()` computes `local_network_access_request_policy_`
+  // with `kLocalNetworkAccessChecks` active.
+  NavigateAndCommit(GURL(kDocumentUrl));
   BindService();
 
   std::optional<network::ResourceRequest> captured_request;
@@ -1332,13 +1358,140 @@ TEST_F(WebInstallServiceImplTest,
   ASSERT_TRUE(captured_request.has_value());
   EXPECT_EQ(captured_request->request_initiator,
             url::Origin::Create(GURL(kDocumentUrl)));
+  EXPECT_EQ(captured_request->credentials_mode,
+            network::mojom::CredentialsMode::kOmitBug_775438_Workaround);
+  EXPECT_TRUE(captured_request->do_not_prompt_for_login);
   ASSERT_TRUE(captured_request->trusted_params.has_value());
   ASSERT_TRUE(captured_request->trusted_params->client_security_state);
   EXPECT_TRUE(captured_request->trusted_params->client_security_state
                   ->is_web_secure_context);
   EXPECT_EQ(captured_request->trusted_params->client_security_state
                 ->local_network_access_request_policy,
-            network::mojom::LocalNetworkAccessRequestPolicy::kBlock);
+            main_rfh()
+                ->BuildClientSecurityState()
+                ->local_network_access_request_policy);
+  EXPECT_EQ(captured_request->trusted_params->client_security_state
+                ->local_network_access_request_policy,
+            network::mojom::LocalNetworkAccessRequestPolicy::kPermissionBlock);
+  const net::IsolationInfo expected_subresource_info =
+      main_rfh()->GetIsolationInfoForSubresources();
+  const net::IsolationInfo& actual_isolation_info =
+      captured_request->trusted_params->isolation_info;
+  EXPECT_TRUE(actual_isolation_info.site_for_cookies().IsNull());
+  EXPECT_EQ(actual_isolation_info.top_frame_origin(),
+            expected_subresource_info.top_frame_origin());
+  EXPECT_EQ(actual_isolation_info.frame_origin(),
+            expected_subresource_info.frame_origin());
+  EXPECT_EQ(actual_isolation_info.nonce(), expected_subresource_info.nonce());
+  EXPECT_TRUE(
+      captured_request->trusted_params->url_loader_network_observer.is_valid());
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InstallFromManifest_ForwardsPolicyContainerSecurityState) {
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kDocumentUrl), main_rfh());
+  navigation->SetResponseHeaders(
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("Cross-Origin-Embedder-Policy", "require-corp")
+          .Build());
+  navigation->Commit();
+
+  BindService();
+
+  std::optional<network::ResourceRequest> captured_request;
+  profile_url_loader_factory().SetInterceptor(
+      base::BindLambdaForTesting([&](const network::ResourceRequest& request) {
+        captured_request = request;
+      }));
+  profile_url_loader_factory().AddResponse(
+      GURL(kManifestUrl), network::mojom::URLResponseHead::New(),
+      /*content=*/std::string(),
+      network::URLLoaderCompletionStatus(net::ERR_CONNECTION_REFUSED));
+
+  EXPECT_EQ(InstallFromManifestUrl(GURL(kManifestUrl)),
+            blink::mojom::WebInstallServiceResult::kDataError);
+
+  ASSERT_TRUE(captured_request.has_value());
+  ASSERT_TRUE(captured_request->trusted_params.has_value());
+  ASSERT_TRUE(captured_request->trusted_params->client_security_state);
+
+  const network::mojom::ClientSecurityStatePtr frame_security_state =
+      main_rfh()->BuildClientSecurityState();
+  ASSERT_TRUE(frame_security_state);
+  EXPECT_EQ(frame_security_state->cross_origin_embedder_policy.value,
+            network::mojom::CrossOriginEmbedderPolicyValue::kRequireCorp);
+
+  // COEP and DIP are cleared (not enforced via `trusted_params`), while LNA
+  // and secure-context fields come from `BuildClientSecurityState()`.
+  const network::mojom::ClientSecurityState& actual_state =
+      *captured_request->trusted_params->client_security_state;
+  EXPECT_EQ(actual_state.cross_origin_embedder_policy,
+            network::CrossOriginEmbedderPolicy());
+  EXPECT_EQ(actual_state.cross_origin_embedder_policy.value,
+            network::mojom::CrossOriginEmbedderPolicyValue::kNone);
+  EXPECT_EQ(actual_state.document_isolation_policy,
+            network::DocumentIsolationPolicy());
+  EXPECT_EQ(actual_state.document_isolation_policy.value,
+            network::mojom::DocumentIsolationPolicyValue::kNone);
+  EXPECT_EQ(actual_state.ip_address_space,
+            frame_security_state->ip_address_space);
+  EXPECT_EQ(actual_state.is_web_secure_context,
+            frame_security_state->is_web_secure_context);
+  EXPECT_EQ(actual_state.local_network_access_request_policy,
+            frame_security_state->local_network_access_request_policy);
+  EXPECT_TRUE(
+      captured_request->trusted_params->url_loader_network_observer.is_valid());
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InstallFromManifest_BlockedByConnectionAllowlist) {
+  base::test::ScopedFeatureList allowlist_feature;
+  allowlist_feature.InitAndEnableFeature(
+      network::features::kConnectionAllowlists);
+
+  auto navigation = content::NavigationSimulator::CreateRendererInitiated(
+      GURL(kDocumentUrl), main_rfh());
+  navigation->SetResponseHeaders(
+      net::HttpResponseHeaders::Builder(net::HttpVersion(1, 1), "200 OK")
+          .AddHeader("Connection-Allowlist", "()")
+          .Build());
+  navigation->Commit();
+
+  BindService();
+
+  bool network_requested = false;
+  profile_url_loader_factory().SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest&) { network_requested = true; }));
+
+  base::HistogramTester histograms;
+  EXPECT_EQ(InstallFromManifestUrl(GURL(kManifestUrl)),
+            blink::mojom::WebInstallServiceResult::kDataError);
+  EXPECT_FALSE(network_requested);
+  histograms.ExpectBucketCount(
+      kInstallApiResultUma, WebInstallServiceResult::kInstallCommandFailed, 1);
+}
+
+TEST_F(WebInstallServiceImplTest,
+       InstallFromManifest_PrimaryPageChanged_CancelsFetchAndAborts) {
+  BindService();
+  SimulateUserActivation();
+
+  auto options = blink::mojom::ManifestInstallOptions::New();
+  options->manifest_url = GURL(kManifestUrl);
+  base::HistogramTester histograms;
+  base::test::TestFuture<blink::mojom::WebInstallServiceResult> future;
+  service_remote()->InstallFromManifest(std::move(options),
+                                        future.GetCallback());
+  service_remote().FlushForTesting();
+  EXPECT_EQ(profile_url_loader_factory().NumPending(), 1);
+
+  NavigateAndCommit(GURL("https://different-site.com/"));
+
+  EXPECT_EQ(future.Take(), blink::mojom::WebInstallServiceResult::kAbortError);
+  EXPECT_EQ(profile_url_loader_factory().NumPending(), 0);
+  histograms.ExpectBucketCount(kInstallApiResultUma,
+                               WebInstallServiceResult::kUnexpectedFailure, 1);
 }
 
 // Navigating away before the install completes aborts the install with
@@ -1692,6 +1845,112 @@ TEST_F(WebInstallServiceImplTest,
                                  WebInstallServiceResult::kPermissionDenied, 1);
     histograms.ExpectTotalCount(kInstallApiTypeUma, 0);
   }
+}
+
+class ScopedNonDefaultStoragePartitionBrowserClient
+    : public content::ContentBrowserClient {
+ public:
+  explicit ScopedNonDefaultStoragePartitionBrowserClient(
+      url::Origin target_origin)
+      : target_origin_(std::move(target_origin)),
+        previous_client_(content::SetBrowserClientForTesting(this)) {}
+
+  ~ScopedNonDefaultStoragePartitionBrowserClient() override {
+    content::SetBrowserClientForTesting(previous_client_);
+  }
+
+  ScopedNonDefaultStoragePartitionBrowserClient(
+      const ScopedNonDefaultStoragePartitionBrowserClient&) = delete;
+  ScopedNonDefaultStoragePartitionBrowserClient& operator=(
+      const ScopedNonDefaultStoragePartitionBrowserClient&) = delete;
+
+  content::StoragePartitionConfig GetStoragePartitionConfigForSite(
+      content::BrowserContext* browser_context,
+      const GURL& site) override {
+    if (url::Origin::Create(site) == target_origin_) {
+      return content::StoragePartitionConfig::Create(
+          browser_context, "test_partition_domain", "test_partition",
+          /*in_memory=*/false);
+    }
+    return content::ContentBrowserClient::GetStoragePartitionConfigForSite(
+        browser_context, site);
+  }
+
+ private:
+  url::Origin target_origin_;
+  raw_ptr<content::ContentBrowserClient> previous_client_;
+};
+
+TEST_F(WebInstallServiceImplTest,
+       NonDefaultStoragePartition_InstallFromManifest_AbortsWithoutFetch) {
+  const GURL kIsolatedSiteUrl("https://isolated-app.example/index.html");
+  ScopedNonDefaultStoragePartitionBrowserClient browser_client(
+      url::Origin::Create(kIsolatedSiteUrl));
+  NavigateAndCommit(kIsolatedSiteUrl);
+  ASSERT_NE(main_rfh()->GetStoragePartition(),
+            profile()->GetDefaultStoragePartition());
+
+  bool network_requested = false;
+  profile_url_loader_factory().SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest&) { network_requested = true; }));
+
+  BindService();
+  base::HistogramTester histograms;
+  EXPECT_EQ(InstallFromManifestUrl(GURL(kManifestUrl)),
+            blink::mojom::WebInstallServiceResult::kAbortError);
+  EXPECT_FALSE(network_requested);
+  EXPECT_EQ(profile_url_loader_factory().NumPending(), 0);
+  histograms.ExpectBucketCount(kInstallApiResultUma,
+                               WebInstallServiceResult::kUnexpectedFailure, 1);
+  histograms.ExpectTotalCount(kInstallApiTypeUma, 0);
+}
+
+TEST_F(
+    WebInstallServiceImplTest,
+    NonDefaultStoragePartition_ElementInstallFromManifest_AbortsWithoutFetch) {
+  const GURL kIsolatedSiteUrl("https://isolated-app.example/index.html");
+  ScopedNonDefaultStoragePartitionBrowserClient browser_client(
+      url::Origin::Create(kIsolatedSiteUrl));
+  NavigateAndCommit(kIsolatedSiteUrl);
+  ASSERT_NE(main_rfh()->GetStoragePartition(),
+            profile()->GetDefaultStoragePartition());
+
+  bool network_requested = false;
+  profile_url_loader_factory().SetInterceptor(base::BindLambdaForTesting(
+      [&](const network::ResourceRequest&) { network_requested = true; }));
+
+  BindService();
+  base::HistogramTester histograms;
+  EXPECT_EQ(InstallFromManifestUrl(GURL(kManifestUrl),
+                                   /*manifest_id=*/std::nullopt,
+                                   /*from_element=*/true),
+            blink::mojom::WebInstallServiceResult::kAbortError);
+  EXPECT_FALSE(network_requested);
+  EXPECT_EQ(profile_url_loader_factory().NumPending(), 0);
+  histograms.ExpectBucketCount(kInstallElementResultUma,
+                               WebInstallServiceResult::kUnexpectedFailure, 1);
+  histograms.ExpectTotalCount(kInstallElementTypeUma, 0);
+}
+
+TEST_F(WebInstallServiceImplTest,
+       NonDefaultStoragePartition_IsInstalled_ReturnsFalse) {
+  const GURL kIsolatedSiteUrl("https://isolated-app.example/index.html");
+  test::InstallDummyWebApp(profile(), "Installed App", kIsolatedSiteUrl);
+
+  ScopedNonDefaultStoragePartitionBrowserClient browser_client(
+      url::Origin::Create(kIsolatedSiteUrl));
+  NavigateAndCommit(kIsolatedSiteUrl);
+  ASSERT_NE(main_rfh()->GetStoragePartition(),
+            profile()->GetDefaultStoragePartition());
+
+  BindService();
+  auto options = blink::mojom::ManifestInstallOptions::New();
+  options->manifest_url = GURL(kManifestUrl);
+  options->manifest_id = kIsolatedSiteUrl;
+  base::test::TestFuture<bool> future;
+  service_remote()->IsInstalled(std::move(options), future.GetCallback());
+  EXPECT_TRUE(future.Wait());
+  EXPECT_FALSE(future.Get());
 }
 
 }  // namespace

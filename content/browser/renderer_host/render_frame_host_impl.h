@@ -648,6 +648,8 @@ class CONTENT_EXPORT RenderFrameHostImpl
   const network::CrossOriginEmbedderPolicy& GetCrossOriginEmbedderPolicy()
       const override;
   const network::ConnectionAllowlists& GetConnectionAllowlists() const override;
+  network::mojom::ClientSecurityStatePtr BuildClientSecurityState()
+      const override;
   const blink::DocumentToken& GetDocumentToken() const override;
 
   // Additional non-override const version of GetMainFrame.
@@ -2866,9 +2868,6 @@ class CONTENT_EXPORT RenderFrameHostImpl
   // favour of this method.
   void SetRenderFrameHostOwner(RenderFrameHostOwner* owner) { owner_ = owner; }
 
-  // Builds and return a ClientSecurityState based on the internal
-  // RenderFrameHostImpl state. This is never null.
-  network::mojom::ClientSecurityStatePtr BuildClientSecurityState() const;
   // For worker script fetches/updates or fetches within workers.
   network::mojom::ClientSecurityStatePtr BuildClientSecurityStateForWorkers()
       const;

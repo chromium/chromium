@@ -19,6 +19,8 @@
 #include "content/public/browser/document_service.h"
 #include "content/public/browser/permission_result.h"
 #include "content/public/browser/web_contents_observer.h"
+#include "mojo/public/cpp/bindings/pending_remote.h"
+#include "services/network/public/mojom/url_loader_network_service_observer.mojom-forward.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
 #include "third_party/blink/public/mojom/manifest/manifest_manager.mojom-forward.h"
@@ -134,6 +136,7 @@ class WebInstallServiceImpl
   // terminates the renderer via `ReportBadMessageAndDeleteThis()`.
   enum class InstallValidationError {
     kFrameInactive,
+    kUnsupportedContext,
     kPermissionsPolicyDisallowed,
     kInstallInProgress,
     kMissingUserActivation,
@@ -174,6 +177,8 @@ class WebInstallServiceImpl
   bool IsInitiatingPageGoneOrChanged() const;
   base::ScopedClosureRunner ReserveInstallInProgress();
   void ReleaseInstallInProgress();
+  mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver>
+  CreateURLLoaderNetworkObserver();
 
   // Runs the actual registrar lookup for `IsInstalled` and replies via
   // `callback`. Posted with a delay for cross-origin queries, and invoked

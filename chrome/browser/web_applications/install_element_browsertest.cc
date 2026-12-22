@@ -4,6 +4,8 @@
 
 #include "base/auto_reset.h"
 #include "base/metrics/histogram_functions.h"
+#include "base/scoped_observation.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
 #include "base/test/metrics/histogram_tester.h"
@@ -33,7 +35,9 @@
 #include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/browser/host_content_settings_map.h"
 #include "components/content_settings/core/common/pref_names.h"
+#include "components/permissions/permission_request.h"
 #include "components/permissions/permission_request_manager.h"
+#include "components/permissions/request_type.h"
 #include "components/permissions/test/permission_request_observer.h"
 #include "components/prefs/pref_service.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -45,7 +49,11 @@
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "net/test/embedded_test_server/expectation_handler.h"
 #include "net/test/embedded_test_server/http_request.h"
+#include "net/test/embedded_test_server/http_response.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/network/public/cpp/features.h"
+#include "services/network/public/cpp/network_switches.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom.h"
@@ -79,6 +87,36 @@ constexpr char kCustomIdPageInstallUrl[] =
     "/web_apps/custom_id/install_url.html";
 constexpr char kElementRequestingPageUkm[] = "ElementResultByRequestingPage";
 constexpr char kElementInstalledAppUkm[] = "ElementResultByInstalledApp";
+
+// Records the RequestType of each permission prompt surfaced on a WebContents.
+class PermissionRequestTypeRecorder
+    : public permissions::PermissionRequestManager::Observer {
+ public:
+  explicit PermissionRequestTypeRecorder(content::WebContents* web_contents) {
+    auto* manager =
+        permissions::PermissionRequestManager::FromWebContents(web_contents);
+    CHECK(manager);
+    observation_.Observe(manager);
+  }
+
+  void OnPromptAdded() override {
+    for (const auto& request : observation_.GetSource()->Requests()) {
+      shown_request_types_.push_back(request->request_type());
+    }
+  }
+
+  void OnPermissionRequestManagerDestructed() override { observation_.Reset(); }
+
+  const std::vector<permissions::RequestType>& shown_request_types() const {
+    return shown_request_types_;
+  }
+
+ private:
+  base::ScopedObservation<permissions::PermissionRequestManager,
+                          permissions::PermissionRequestManager::Observer>
+      observation_{this};
+  std::vector<permissions::RequestType> shown_request_types_;
+};
 }  // namespace
 
 namespace web_app {
@@ -616,6 +654,9 @@ IN_PROC_BROWSER_TEST_F(InstallElementCrossOriginManifestBrowserTest,
   EXPECT_FALSE(request.headers.contains("Origin"));
   EXPECT_FALSE(request.headers.contains("Referer"));
   EXPECT_FALSE(request.headers.contains("Cookie"));
+  const auto sec_fetch_site = request.headers.find("Sec-Fetch-Site");
+  ASSERT_NE(sec_fetch_site, request.headers.end());
+  EXPECT_EQ(sec_fetch_site->second, "cross-site");
 
   // Wait for the element to report that installation succeeded.
   ASSERT_TRUE(success_observer.Wait());
@@ -633,6 +674,228 @@ IN_PROC_BROWSER_TEST_F(InstallElementCrossOriginManifestBrowserTest,
   ASSERT_TRUE(app);
   ASSERT_EQ(app->installed_by().size(), 1u);
   EXPECT_EQ(app->installed_by().front().requesting_url(), initiating_url);
+}
+
+class InstallElementLocalNetworkAccessBrowserTest
+    : public InstallElementBrowserTestBase {
+ public:
+  InstallElementLocalNetworkAccessBrowserTest() {
+    lna_feature_list_.InitAndEnableFeatureWithParameters(
+        network::features::kLocalNetworkAccessChecks,
+        {{"LocalNetworkAccessChecksWarn", "false"}});
+  }
+
+  void SetUpCommandLine(base::CommandLine* command_line) override {
+    InstallElementBrowserTestBase::SetUpCommandLine(command_line);
+    ASSERT_TRUE(embedded_https_test_server().InitializeAndListen());
+    // Treat `embedded_https_test_server()` as IPAddressSpace::kPublic while
+    // `secondary_server_` remains on 127.0.0.1 (IPAddressSpace::kLoopback).
+    command_line->AppendSwitchASCII(
+        network::switches::kIpAddressSpaceOverrides,
+        base::StrCat({embedded_https_test_server().host_port_pair().ToString(),
+                      "=public"}));
+  }
+
+  void SetUpOnMainThread() override {
+    secondary_server_.AddDefaultHandlers(GetChromeTestDataDir());
+    ASSERT_TRUE(secondary_server_.Start());
+    InstallElementBrowserTestBase::SetUpOnMainThread();
+    embedded_https_test_server().StartAcceptingConnections();
+  }
+
+ protected:
+  net::test_server::ExpectationHandler& manifest_handler() {
+    return manifest_handler_;
+  }
+
+  net::EmbeddedTestServer secondary_server_{
+      net::EmbeddedTestServer::TYPE_HTTPS};
+
+ private:
+  net::test_server::ExpectationHandler manifest_handler_{&secondary_server_};
+  base::test::ScopedFeatureList lna_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(InstallElementLocalNetworkAccessBrowserTest,
+                       PublicToLoopbackManifestFetch_BlockedByLna) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_https_test_server().GetURL(
+                     "a.test", kInstallElementPageStartUrl)));
+
+  permissions::PermissionRequestManager::FromWebContents(web_contents())
+      ->set_auto_response_for_test(
+          permissions::PermissionRequestManager::AutoResponseType::DENY_ALL);
+  PermissionRequestTypeRecorder recorder(web_contents());
+  content::WebContentsConsoleObserver invalid_data_observer(web_contents());
+  invalid_data_observer.SetPattern(std::string(kInstallElementId) +
+                                   "-installresult-invalid-data");
+
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   R"json({
+        "name": "Cross-origin install element app",
+        "id": "/cross-origin-install-element-app",
+        "start_url": "/web_apps/install_element/index.html",
+        "scope": "/",
+        "display": "standalone",
+        "icons": [{
+          "src": "/web_apps/install_element/launcher-icon-3x.png",
+          "sizes": "144x144",
+          "type": "image/png"
+        }]
+      })json")
+      .SetValue(request_future);
+
+  ASSERT_TRUE(SetButtonManifest(
+      secondary_server_.GetURL("b.test", kCrossOriginManifestPath)));
+  ASSERT_TRUE(ClickElementWithId(kInstallElementId));
+
+  ASSERT_TRUE(invalid_data_observer.Wait());
+  EXPECT_FALSE(request_future.IsReady());
+  EXPECT_THAT(recorder.shown_request_types(),
+              testing::ElementsAre(permissions::RequestType::kLoopbackNetwork));
+}
+
+IN_PROC_BROWSER_TEST_F(
+    InstallElementLocalNetworkAccessBrowserTest,
+    PublicToLoopbackManifestFetch_AllowedWhenLnaPermissionGranted) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_https_test_server().GetURL(
+                     "a.test", kInstallElementPageStartUrl)));
+
+  permissions::PermissionRequestManager::FromWebContents(web_contents())
+      ->set_auto_response_for_test(
+          permissions::PermissionRequestManager::AutoResponseType::ACCEPT_ALL);
+  base::AutoReset<web_app::InstallDialogTestResponse> auto_accept_pwa =
+      web_app::SetPwaInstallationAutoRespondForTesting(
+          web_app::InstallDialogTestResponse::kAcceptAndLaunch);
+  PermissionRequestTypeRecorder recorder(web_contents());
+
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   R"json({
+        "name": "Cross-origin install element app",
+        "id": "/cross-origin-install-element-app",
+        "start_url": "/web_apps/install_element/index.html",
+        "scope": "/",
+        "display": "standalone",
+        "icons": [{
+          "src": "/web_apps/install_element/launcher-icon-3x.png",
+          "sizes": "144x144",
+          "type": "image/png"
+        }]
+      })json")
+      .SetValue(request_future);
+
+  const GURL manifest_url =
+      secondary_server_.GetURL("b.test", kCrossOriginManifestPath);
+  const GURL manifest_id =
+      manifest_url.Resolve("/cross-origin-install-element-app");
+  ASSERT_TRUE(SetButtonManifest(manifest_url));
+  content::WebContentsConsoleObserver success_observer(web_contents());
+  success_observer.SetPattern(std::string(kInstallElementId) +
+                              "-installresult-success");
+  ASSERT_TRUE(ClickElementWithId(kInstallElementId));
+
+  ASSERT_TRUE(request_future.Wait());
+  const net::test_server::HttpRequest& request = request_future.Get();
+  const auto sec_fetch_site = request.headers.find("Sec-Fetch-Site");
+  ASSERT_NE(sec_fetch_site, request.headers.end());
+  EXPECT_EQ(sec_fetch_site->second, "cross-site");
+
+  ASSERT_TRUE(success_observer.Wait());
+  EXPECT_THAT(recorder.shown_request_types(),
+              testing::ElementsAre(permissions::RequestType::kLoopbackNetwork));
+  const webapps::AppId app_id =
+      GenerateAppIdFromManifestId(webapps::ManifestId(manifest_id));
+  EXPECT_TRUE(provider().registrar_unsafe().AppMatches(
+      app_id, WebAppFilter::LaunchableFromInstallApi()));
+}
+
+class InstallElementConnectionAllowlistBrowserTest
+    : public InstallElementCrossOriginManifestBrowserTest {
+ public:
+  InstallElementConnectionAllowlistBrowserTest() {
+    allowlist_feature_list_.InitAndEnableFeature(
+        network::features::kConnectionAllowlists);
+  }
+
+  void SetUpOnMainThread() override {
+    embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
+        [](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          if (request.relative_url !=
+              "/connection_allowlist_install_element.html") {
+            return nullptr;
+          }
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->AddCustomHeader("Connection-Allowlist",
+                                    "(response-origin)");
+          response->set_content(R"html(
+<html>
+<body>
+  <div id="parent">
+    <install id="install-app"></install>
+  </div>
+  <script>
+    document.getElementById('parent').addEventListener(
+        'installresult', (event) => {
+          console.log(event.target.id + '-installresult-' + event.result);
+        });
+  </script>
+</body>
+</html>)html");
+          return response;
+        }));
+    InstallElementCrossOriginManifestBrowserTest::SetUpOnMainThread();
+  }
+
+ private:
+  base::test::ScopedFeatureList allowlist_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(InstallElementConnectionAllowlistBrowserTest,
+                       CrossOriginManifestFetch_BlockedByConnectionAllowlist) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_https_test_server().GetURL(
+                     "a.test", "/connection_allowlist_install_element.html")));
+  ASSERT_TRUE(SetButtonManifest(
+      embedded_https_test_server().GetURL("b.test", kCrossOriginManifestPath)));
+  PermissionRequestTypeRecorder recorder(web_contents());
+  content::WebContentsConsoleObserver invalid_data_observer(web_contents());
+  invalid_data_observer.SetPattern(std::string(kInstallElementId) +
+                                   "-installresult-invalid-data");
+
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   R"json({
+        "name": "Cross-origin install element app",
+        "id": "/cross-origin-install-element-app",
+        "start_url": "/web_apps/install_element/index.html",
+        "scope": "/",
+        "display": "standalone",
+        "icons": [{
+          "src": "/web_apps/install_element/launcher-icon-3x.png",
+          "sizes": "144x144",
+          "type": "image/png"
+        }]
+      })json")
+      .SetValue(request_future);
+
+  ASSERT_TRUE(ClickElementWithId(kInstallElementId));
+
+  ASSERT_TRUE(invalid_data_observer.Wait());
+  EXPECT_FALSE(request_future.IsReady());
+  EXPECT_TRUE(recorder.shown_request_types().empty());
 }
 
 // The user declines the install dialog, so no app is installed.

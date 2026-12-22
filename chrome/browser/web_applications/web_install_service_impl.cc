@@ -55,22 +55,27 @@
 #include "components/webapps/common/web_app_id.h"
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/browser_thread.h"
+#include "content/public/browser/connection_allowlist_util.h"
 #include "content/public/browser/page.h"
 #include "content/public/browser/permission_controller.h"
 #include "content/public/browser/permission_descriptor_util.h"
 #include "content/public/browser/permission_request_description.h"
 #include "content/public/browser/permission_result.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/storage_partition.h"
 #include "content/public/browser/web_contents.h"
+#include "net/base/isolation_info.h"
 #include "net/base/url_util.h"
+#include "net/cookies/site_for_cookies.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
 #include "services/metrics/public/cpp/ukm_recorder.h"
 #include "services/metrics/public/cpp/ukm_source_id.h"
-#include "services/network/public/cpp/ip_address_space_util.h"
+#include "services/network/public/cpp/cross_origin_embedder_policy.h"
+#include "services/network/public/cpp/document_isolation_policy.h"
 #include "services/network/public/cpp/is_potentially_trustworthy.h"
 #include "services/network/public/mojom/client_security_state.mojom.h"
-#include "services/network/public/mojom/ip_address_space.mojom.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
-#include "services/network/public/mojom/url_response_head.mojom.h"
+#include "services/network/public/mojom/url_loader_network_service_observer.mojom.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/common/manifest/manifest.h"
@@ -107,37 +112,16 @@ bool IsUrlAllowedForWebInstall(const GURL& url) {
          (url.SchemeIs(url::kHttpScheme) && net::IsLocalhost(url));
 }
 
-// Builds a ClientSecurityState representing `rfh` for Local Network Access
-// (LNA) enforcement on browser-initiated manifest fetches.
-// Note: Because `WebInstallManifestFetcher` uses the profile's browser-process
-// URLLoaderFactory (which has no URLLoaderNetworkServiceObserver to service
-// LNA permission prompts), `local_network_access_request_policy` is hard-set
-// to `kBlock` (fail-closed) rather than `kPermissionBlock`.
-// TODO(crbug.com/562207183): Expose `BuildClientSecurityState()` (or
-// `PolicyContainerPolicies::ip_address_space`) on `content::RenderFrameHost` so
-// policy-container overrides such as `CSP: treat-as-public-address` are also
-// reflected here.
-network::mojom::ClientSecurityStatePtr BuildFrameClientSecurityState(
-    content::RenderFrameHost& rfh) {
-  const GURL& url = rfh.GetLastCommittedURL();
-  std::optional<network::CalculateClientAddressSpaceParams> params;
-  std::optional<network::mojom::IPAddressSpace> sw_address_space;
-  if (const network::mojom::URLResponseHead* response_head =
-          rfh.GetLastResponseHead()) {
-    if (response_head->was_fetched_via_service_worker &&
-        response_head->client_address_space !=
-            network::mojom::IPAddressSpace::kUnknown) {
-      sw_address_space = response_head->client_address_space;
-    }
-    params.emplace(sw_address_space, &response_head->remote_endpoint);
-  }
-  auto state = network::mojom::ClientSecurityState::New();
-  state->ip_address_space = network::CalculateClientAddressSpace(url, params);
-  state->is_web_secure_context =
-      network::IsOriginPotentiallyTrustworthy(rfh.GetLastCommittedOrigin());
-  state->local_network_access_request_policy =
-      network::mojom::LocalNetworkAccessRequestPolicy::kBlock;
-  return state;
+// Returns true when `render_frame_host` is embedded in an outer document or
+// GuestView, or lives in a non-default StoragePartition. Profile-level browser
+// manifest fetches use the default StoragePartition, so these contexts must
+// fail cleanly instead of issuing requests on the wrong partition.
+bool IsEmbeddedOrNonDefaultStoragePartition(
+    content::RenderFrameHost& render_frame_host) {
+  return render_frame_host.GetParentOrOuterDocumentOrEmbedder() != nullptr ||
+         render_frame_host.GetStoragePartition() !=
+             render_frame_host.GetBrowserContext()
+                 ->GetDefaultStoragePartition();
 }
 
 std::optional<blink::mojom::WebInstallIssueReason> GetIssueReasonForFetchError(
@@ -277,6 +261,9 @@ WebInstallServiceImpl::~WebInstallServiceImpl() = default;
 void WebInstallServiceImpl::PrimaryPageChanged(content::Page& page) {
   if (initiating_page_ && initiating_page_.get() != &page) {
     initiating_page_changed_during_install_ = true;
+    if (manifest_fetcher_) {
+      manifest_fetcher_->Cancel();
+    }
   }
 }
 
@@ -343,6 +330,11 @@ void WebInstallServiceImpl::IsInstalled(
   }
 
   if (!render_frame_host().IsActive()) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  if (IsEmbeddedOrNonDefaultStoragePartition(render_frame_host())) {
     std::move(callback).Run(false);
     return;
   }
@@ -472,6 +464,7 @@ void WebInstallServiceImpl::StartInstallRequest(
   if (!validation_result.has_value()) {
     switch (validation_result.error()) {
       case InstallValidationError::kFrameInactive:
+      case InstallValidationError::kUnsupportedContext:
         EmitInstallResultUma(
             triggered_from_element,
             web_app::WebInstallServiceResult::kUnexpectedFailure);
@@ -538,6 +531,10 @@ base::expected<void, WebInstallServiceImpl::InstallValidationError>
 WebInstallServiceImpl::ValidateInstallRequest() {
   if (!render_frame_host().IsActive()) {
     return base::unexpected(InstallValidationError::kFrameInactive);
+  }
+
+  if (IsEmbeddedOrNonDefaultStoragePartition(render_frame_host())) {
+    return base::unexpected(InstallValidationError::kUnsupportedContext);
   }
 
   if (!render_frame_host().IsFeatureEnabled(
@@ -717,6 +714,19 @@ void WebInstallServiceImpl::InstallFromManifestInternal(
     return;
   }
 
+  if (!content::FrameConnectionAllowlistAllowsRequestAndReportIfNeeded(
+          &render_frame_host(), install_target, /*is_redirect=*/false)) {
+    if (can_report_devtools_issue) {
+      ReportWebInstallIssue(
+          render_frame_host(), install_target,
+          blink::mojom::WebInstallIssueReason::kManifestNetworkError);
+    }
+    std::move(callback_with_metrics)
+        .Run(web_app::WebInstallServiceResult::kInstallCommandFailed,
+             blink::mojom::WebInstallServiceResult::kDataError);
+    return;
+  }
+
   // The concurrent install guard checks have passed; register this install
   // on the web contents. `promoter` and `tracker` may be null (Incognito/OTR).
   std::unique_ptr<webapps::MlInstallOperationTracker> install_tracker;
@@ -725,13 +735,40 @@ void WebInstallServiceImpl::InstallFromManifestInternal(
         webapps::WebappInstallSource::WEB_INSTALL);
   }
 
+  const net::IsolationInfo subresource_info =
+      render_frame_host().GetIsolationInfoForSubresources();
+  CHECK(!subresource_info.IsEmpty());
+  // Preserve the frame's partition key (origins, nonce, partition) while
+  // clearing SiteForCookies for this credentialless manifest fetch.
+  const net::IsolationInfo isolation_info = net::IsolationInfo::Create(
+      subresource_info.request_type(), *subresource_info.top_frame_origin(),
+      *subresource_info.frame_origin(), net::SiteForCookies(),
+      subresource_info.nonce(), subresource_info.GetNetworkIsolationPartition(),
+      subresource_info.frame_ancestor_relation());
+
+  network::mojom::ClientSecurityStatePtr client_security_state =
+      render_frame_host().BuildClientSecurityState();
+  CHECK(client_security_state);
+  // The manifest never enters the initiating renderer (it is parsed in an
+  // isolated `about:blank` BrowsingInstance), so clear COEP and DIP to prevent
+  // future CORP checks in `URLLoader` from breaking cross-origin installs.
+  client_security_state->cross_origin_embedder_policy =
+      network::CrossOriginEmbedderPolicy();
+  client_security_state->document_isolation_policy =
+      network::DocumentIsolationPolicy();
+
+  CHECK(!IsEmbeddedOrNonDefaultStoragePartition(render_frame_host()));
+
   // Fetch the manifest even in Incognito/off-the-record profiles so that
   // DataErrors (invalid JSON, missing id) are returned accurately. This
   // prevents sites from using error differences to detect Incognito mode.
   manifest_fetcher_ = std::make_unique<WebInstallManifestFetcher>(
       install_target, initiating_profile->GetURLLoaderFactory(),
-      render_frame_host().GetLastCommittedOrigin(),
-      BuildFrameClientSecurityState(render_frame_host()));
+      render_frame_host().GetLastCommittedOrigin(), isolation_info,
+      std::move(client_security_state),
+      base::BindRepeating(
+          &WebInstallServiceImpl::CreateURLLoaderNetworkObserver,
+          base::Unretained(this)));
 
   manifest_fetcher_->Fetch(base::BindOnce(
       &WebInstallServiceImpl::OnManifestFetched, weak_ptr_factory_.GetWeakPtr(),
@@ -1055,6 +1092,12 @@ void WebInstallServiceImpl::OnManifestFetched(
   manifest_fetcher_.reset();
 
   if (!result.has_value()) {
+    if (IsInitiatingPageGoneOrChanged()) {
+      std::move(callback_with_metrics)
+          .Run(web_app::WebInstallServiceResult::kUnexpectedFailure,
+               blink::mojom::WebInstallServiceResult::kAbortError);
+      return;
+    }
     if (can_report_devtools_issue) {
       if (auto issue_reason = GetIssueReasonForFetchError(result.error())) {
         ReportWebInstallIssue(render_frame_host(), options->manifest_url,
@@ -1103,7 +1146,8 @@ void WebInstallServiceImpl::OnManifestParsed(
   if (!parse_result.has_value()) {
     std::optional<blink::mojom::WebInstallIssueReason> issue_reason =
         GetIssueReasonForParseError(parse_result.error());
-    if (can_report_devtools_issue && issue_reason.has_value()) {
+    if (can_report_devtools_issue && issue_reason.has_value() &&
+        !IsInitiatingPageGoneOrChanged()) {
       ReportWebInstallIssue(render_frame_host(), options->manifest_url,
                             *issue_reason);
     }
@@ -1127,7 +1171,7 @@ void WebInstallServiceImpl::OnManifestParsed(
     // The developer did not provide a manifest ID, so the parsed manifest
     // must have declared one.
     if (!parsed_manifest.has_custom_id()) {
-      if (can_report_devtools_issue) {
+      if (can_report_devtools_issue && !IsInitiatingPageGoneOrChanged()) {
         ReportWebInstallIssue(
             render_frame_host(), options->manifest_url,
             blink::mojom::WebInstallIssueReason::kManifestMissingId);
@@ -1501,6 +1545,14 @@ void WebInstallServiceImpl::ReleaseInstallInProgress() {
 bool WebInstallServiceImpl::IsInitiatingPageGoneOrChanged() const {
   return initiating_page_changed_during_install_ || !initiating_page_ ||
          !initiating_page_->IsPrimary();
+}
+
+mojo::PendingRemote<network::mojom::URLLoaderNetworkServiceObserver>
+WebInstallServiceImpl::CreateURLLoaderNetworkObserver() {
+  return render_frame_host()
+      .GetStoragePartition()
+      ->CreateURLLoaderNetworkObserverForFrame(
+          render_frame_host().GetGlobalId());
 }
 
 void WebInstallServiceImpl::RequestWebInstallPermission(

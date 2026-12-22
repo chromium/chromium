@@ -1133,9 +1133,13 @@ source_set("web_applications_unit_tests") {
     "//content/public/browser",
     "//content/public/common",
     "//content/test:test_support",
+    "//mojo/public/cpp/bindings",
+    "//net",
     "//net:test_support",
     "//services/data_decoder/public/cpp:test_support",
     "//services/metrics/public/cpp:ukm_builders",
+    "//services/network/public/cpp",
+    "//services/network/public/mojom",
     "//services/preferences/public/cpp",
     "//services/service_manager/public/cpp",
     "//skia",
@@ -1145,6 +1149,7 @@ source_set("web_applications_unit_tests") {
     "//ui/base/idle:test_support",
     "//ui/events/devices:test_support",
     "//ui/gfx:test_support",
+    "//url",
   ]
 
   if (enable_extensions) {

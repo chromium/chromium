@@ -13,6 +13,8 @@
 #include "base/functional/callback_helpers.h"
 #include "base/path_service.h"
 #include "base/run_loop.h"
+#include "base/scoped_observation.h"
+#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/string_util.h"
 #include "base/test/bind.h"
@@ -58,7 +60,9 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/content_settings/core/browser/cookie_settings.h"
 #include "components/content_settings/core/common/pref_names.h"
+#include "components/permissions/permission_request.h"
 #include "components/permissions/permission_request_manager.h"
+#include "components/permissions/request_type.h"
 #include "components/permissions/test/permission_request_observer.h"
 #include "components/prefs/pref_service.h"
 #include "components/ukm/test_ukm_recorder.h"
@@ -79,8 +83,10 @@
 #include "net/test/embedded_test_server/http_request.h"
 #include "net/test/embedded_test_server/http_response.h"
 #include "services/metrics/public/cpp/ukm_builders.h"
+#include "services/network/public/cpp/features.h"
 #include "services/network/public/cpp/network_switches.h"
 #include "skia/ext/image_operations.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/blink/public/common/features_generated.h"
 #include "third_party/blink/public/mojom/use_counter/metrics/webdx_feature.mojom.h"
@@ -172,6 +178,36 @@ class WebInstallDialogShownWatcher {
   const std::string widget_name_;
   bool shown_ = false;
   views::AnyWidgetObserver observer_{views::test::AnyWidgetTestPasskey{}};
+};
+
+// Records the RequestType of each permission prompt surfaced on a WebContents.
+class PermissionRequestTypeRecorder
+    : public permissions::PermissionRequestManager::Observer {
+ public:
+  explicit PermissionRequestTypeRecorder(content::WebContents* web_contents) {
+    auto* manager =
+        permissions::PermissionRequestManager::FromWebContents(web_contents);
+    CHECK(manager);
+    observation_.Observe(manager);
+  }
+
+  void OnPromptAdded() override {
+    for (const auto& request : observation_.GetSource()->Requests()) {
+      shown_request_types_.push_back(request->request_type());
+    }
+  }
+
+  void OnPermissionRequestManagerDestructed() override { observation_.Reset(); }
+
+  const std::vector<permissions::RequestType>& shown_request_types() const {
+    return shown_request_types_;
+  }
+
+ private:
+  base::ScopedObservation<permissions::PermissionRequestManager,
+                          permissions::PermissionRequestManager::Observer>
+      observation_{this};
+  std::vector<permissions::RequestType> shown_request_types_;
 };
 
 // Telemetry emitted by the manifest URL install flow.
@@ -709,6 +745,9 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
   EXPECT_FALSE(request.headers.contains("Origin"));
   EXPECT_FALSE(request.headers.contains("Referer"));
   EXPECT_FALSE(request.headers.contains("Cookie"));
+  const auto sec_fetch_site = request.headers.find("Sec-Fetch-Site");
+  ASSERT_NE(sec_fetch_site, request.headers.end());
+  EXPECT_EQ(sec_fetch_site->second, "cross-site");
   observer.Wait();
 
   // Wait for installation to complete and verify the API call succeeded.
@@ -790,6 +829,9 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
   EXPECT_FALSE(request.headers.contains("Origin"));
   EXPECT_FALSE(request.headers.contains("Referer"));
   EXPECT_FALSE(request.headers.contains("Cookie"));
+  const auto sec_fetch_site = request.headers.find("Sec-Fetch-Site");
+  ASSERT_NE(sec_fetch_site, request.headers.end());
+  EXPECT_EQ(sec_fetch_site->second, "cross-site");
   observer.Wait();
 
   // Wait for installation to complete and verify the API call succeeded.
@@ -820,12 +862,17 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromCrossOriginManifestBrowserTest,
   EXPECT_EQ(installed_by.front().requesting_url(), initiating_url);
 }
 
-// Verifies that a public origin cannot fetch a manifest from a loopback/local
-// endpoint via WebInstallManifestFetcher (Local Network Access enforcement,
-// https://crbug.com/574375869).
+// Verifies Local Network Access enforcement on public -> loopback manifest
+// fetches via WebInstallManifestFetcher (https://crbug.com/574375869).
 class WebInstallFromManifestLocalNetworkAccessBrowserTest
     : public WebInstallFromCrossOriginManifestBrowserTest {
  public:
+  WebInstallFromManifestLocalNetworkAccessBrowserTest() {
+    lna_feature_list_.InitAndEnableFeatureWithParameters(
+        network::features::kLocalNetworkAccessChecks,
+        {{"LocalNetworkAccessChecksWarn", "false"}});
+  }
+
   void SetUpCommandLine(base::CommandLine* command_line) override {
     WebInstallFromCrossOriginManifestBrowserTest::SetUpCommandLine(
         command_line);
@@ -842,6 +889,9 @@ class WebInstallFromManifestLocalNetworkAccessBrowserTest
     WebInstallFromCrossOriginManifestBrowserTest::SetUpOnMainThread();
     embedded_https_test_server().StartAcceptingConnections();
   }
+
+ private:
+  base::test::ScopedFeatureList lna_feature_list_;
 };
 
 IN_PROC_BROWSER_TEST_F(WebInstallFromManifestLocalNetworkAccessBrowserTest,
@@ -852,8 +902,45 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestLocalNetworkAccessBrowserTest,
       secondary_server_.GetURL("b.test", kCrossOriginManifestPath);
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initiating_url));
+  SetPermissionResponse(/*permission_granted=*/false);
+  PermissionRequestTypeRecorder recorder(web_contents());
+
+  // Denying the LNA permission prompt blocks the public -> loopback connection
+  // before any HTTP request is transmitted, without showing the Web Install
+  // permission prompt.
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   kCrossOriginManifest)
+      .SetValue(request_future);
+
+  ASSERT_TRUE(TryInstallFromManifest(loopback_manifest_url));
+
+  EXPECT_THAT(recorder.shown_request_types(),
+              testing::ElementsAre(permissions::RequestType::kLoopbackNetwork));
+  EXPECT_FALSE(request_future.IsReady());
+  EXPECT_FALSE(ResultExists());
+  ASSERT_TRUE(ErrorExists());
+  EXPECT_EQ(GetErrorName(), kDataError);
+}
+
+IN_PROC_BROWSER_TEST_F(
+    WebInstallFromManifestLocalNetworkAccessBrowserTest,
+    PublicToLoopbackManifestFetch_AllowedWhenLnaPermissionGranted) {
+  const GURL initiating_url =
+      embedded_https_test_server().GetURL("a.test", "/simple.html");
+  const GURL loopback_manifest_url =
+      secondary_server_.GetURL("b.test", kCrossOriginManifestPath);
+  const GURL manifest_id =
+      loopback_manifest_url.Resolve(kCrossOriginManifestIdPath);
+
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), initiating_url));
   SetPermissionResponse(/*permission_granted=*/true);
-  permissions::PermissionRequestObserver observer(web_contents());
+  base::AutoReset<web_app::InstallDialogTestResponse> auto_accept_pwa =
+      web_app::SetPwaInstallationAutoRespondForTesting(
+          web_app::InstallDialogTestResponse::kAcceptAndLaunch);
+  PermissionRequestTypeRecorder recorder(web_contents());
 
   base::test::TestFuture<net::test_server::HttpRequest> request_future;
   manifest_handler()
@@ -862,12 +949,84 @@ IN_PROC_BROWSER_TEST_F(WebInstallFromManifestLocalNetworkAccessBrowserTest,
                    kCrossOriginManifest)
       .SetValue(request_future);
 
-  // The network service's LocalNetworkAccessUrlLoaderInterceptor blocks the
-  // public -> loopback connection at the socket layer before any HTTP request
-  // is transmitted.
-  ASSERT_TRUE(TryInstallFromManifest(loopback_manifest_url));
+  ASSERT_TRUE(FireInstallFromManifestNoResolve(loopback_manifest_url));
 
-  EXPECT_FALSE(observer.request_shown());
+  ASSERT_TRUE(request_future.Wait());
+  const net::test_server::HttpRequest& request = request_future.Get();
+  const auto sec_fetch_site = request.headers.find("Sec-Fetch-Site");
+  ASSERT_NE(sec_fetch_site, request.headers.end());
+  EXPECT_EQ(sec_fetch_site->second, "cross-site");
+
+  ASSERT_TRUE(base::test::RunUntil([&]() {
+    return content::EvalJs(web_contents(),
+                           "typeof webInstallResult !== 'undefined' || "
+                           "typeof webInstallError !== 'undefined'")
+        .ExtractBool();
+  }));
+  EXPECT_THAT(
+      recorder.shown_request_types(),
+      testing::ElementsAre(permissions::RequestType::kLoopbackNetwork,
+                           permissions::RequestType::kWebAppInstallation));
+  ASSERT_TRUE(ResultExists());
+  EXPECT_FALSE(ErrorExists());
+
+  const webapps::AppId app_id =
+      GenerateAppIdFromManifestId(webapps::ManifestId(manifest_id));
+  EXPECT_TRUE(provider().registrar_unsafe().AppMatches(
+      app_id, WebAppFilter::LaunchableFromInstallApi()));
+}
+
+class WebInstallFromManifestConnectionAllowlistBrowserTest
+    : public WebInstallFromCrossOriginManifestBrowserTest {
+ public:
+  WebInstallFromManifestConnectionAllowlistBrowserTest() {
+    allowlist_feature_list_.InitAndEnableFeature(
+        network::features::kConnectionAllowlists);
+  }
+
+  void SetUpOnMainThread() override {
+    embedded_https_test_server().RegisterRequestHandler(base::BindRepeating(
+        [](const net::test_server::HttpRequest& request)
+            -> std::unique_ptr<net::test_server::HttpResponse> {
+          if (request.relative_url != "/connection_allowlist_page.html") {
+            return nullptr;
+          }
+          auto response =
+              std::make_unique<net::test_server::BasicHttpResponse>();
+          response->set_code(net::HTTP_OK);
+          response->set_content_type("text/html");
+          response->AddCustomHeader("Connection-Allowlist",
+                                    "(response-origin)");
+          response->set_content(
+              "<!doctype html><title>connection allowlist</title>");
+          return response;
+        }));
+    WebInstallFromCrossOriginManifestBrowserTest::SetUpOnMainThread();
+  }
+
+ private:
+  base::test::ScopedFeatureList allowlist_feature_list_;
+};
+
+IN_PROC_BROWSER_TEST_F(WebInstallFromManifestConnectionAllowlistBrowserTest,
+                       CrossOriginManifestFetch_BlockedByConnectionAllowlist) {
+  ASSERT_TRUE(ui_test_utils::NavigateToURL(
+      browser(), embedded_https_test_server().GetURL(
+                     "a.test", "/connection_allowlist_page.html")));
+  SetPermissionResponse(/*permission_granted=*/true);
+  PermissionRequestTypeRecorder recorder(web_contents());
+
+  base::test::TestFuture<net::test_server::HttpRequest> request_future;
+  manifest_handler()
+      .OnRequest(kCrossOriginManifestPath)
+      .RespondWith(net::HTTP_OK, "application/manifest+json",
+                   kCrossOriginManifest)
+      .SetValue(request_future);
+
+  ASSERT_TRUE(TryInstallFromManifest(
+      secondary_server_.GetURL("b.test", kCrossOriginManifestPath)));
+
+  EXPECT_TRUE(recorder.shown_request_types().empty());
   EXPECT_FALSE(request_future.IsReady());
   EXPECT_FALSE(ResultExists());
   ASSERT_TRUE(ErrorExists());

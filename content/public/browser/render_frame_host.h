@@ -33,6 +33,7 @@
 #include "services/network/public/cpp/connection_allowlist.h"
 #include "services/network/public/cpp/cross_origin_embedder_policy.h"
 #include "services/network/public/cpp/permissions_policy/permissions_policy_declaration.h"
+#include "services/network/public/mojom/client_security_state.mojom-forward.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom-forward.h"
 #include "services/network/public/mojom/web_sandbox_flags.mojom-forward.h"
 #include "third_party/blink/public/common/dom/dom_node_id.h"
@@ -1294,6 +1295,14 @@ class CONTENT_EXPORT RenderFrameHost : public IPC::Listener {
   // (e.g. NoStatePrefetch) can use this to opt out. See
   // https://github.com/WICG/connection-allowlists.
   virtual const network::ConnectionAllowlists& GetConnectionAllowlists()
+      const = 0;
+
+  // Builds and returns a ClientSecurityState from this RenderFrameHost's
+  // PolicyContainerHost policies and LocalNetworkAccessRequestPolicy. Never
+  // returns null. Must have a non-null PolicyContainerHost, otherwise a crash
+  // will occur; `HasPolicyContainerHost()` can be used to check if it is
+  // non-null.
+  virtual network::mojom::ClientSecurityStatePtr BuildClientSecurityState()
       const = 0;
 
   // Returns true if this RenderFrameHost has access to cookies.
