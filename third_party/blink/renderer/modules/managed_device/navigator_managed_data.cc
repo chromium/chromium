@@ -9,7 +9,7 @@
 #include "third_party/blink/public/platform/browser_interface_broker_proxy.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise.h"
 #include "third_party/blink/renderer/bindings/core/v8/script_promise_resolver.h"
-#include "third_party/blink/renderer/core/dom/dom_exception.h"
+#include "third_party/blink/renderer/bindings/core/v8/v8_binding_for_core.h"
 #include "third_party/blink/renderer/core/dom/events/event.h"
 #include "third_party/blink/renderer/core/execution_context/execution_context.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
@@ -17,6 +17,8 @@
 #include "third_party/blink/renderer/core/inspector/console_message.h"
 #include "third_party/blink/renderer/modules/event_target_modules.h"
 #include "third_party/blink/renderer/platform/bindings/exception_code.h"
+#include "third_party/blink/renderer/platform/bindings/exception_state.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 
 namespace blink {
 
@@ -137,35 +139,43 @@ void NavigatorManagedData::OnServiceConnectionError() {
   }
 
   // Resolve all pending promises with a failure.
-  for (ScriptPromiseResolverBase* resolver : pending_promises_) {
-    resolver->Reject(
-        MakeGarbageCollected<DOMException>(DOMExceptionCode::kNotAllowedError,
-                                           kServiceConnectionExceptionMessage));
+  HeapHashSet<Member<ScriptPromiseResolverBase>> pending_promises;
+  pending_promises.swap(pending_promises_);
+  for (ScriptPromiseResolverBase* resolver : pending_promises) {
+    if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
+                                       resolver->GetScriptState())) {
+      continue;
+    }
+    resolver->RejectWithDOMException(DOMExceptionCode::kNotAllowedError,
+                                     kServiceConnectionExceptionMessage);
   }
 }
 
 ScriptPromise<IDLRecord<IDLString, IDLAny>>
 NavigatorManagedData::getManagedConfiguration(ScriptState* script_state,
-                                              Vector<String> keys) {
+                                              Vector<String> keys,
+                                              ExceptionState& exception_state) {
+#if BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
+  exception_state.ThrowDOMException(DOMExceptionCode::kNotSupportedError,
+                                    kManagedConfigNotSupported);
+  return EmptyPromise();
+#else
+  if (!GetExecutionContext()) {
+    return EmptyPromise();
+  }
+
   auto* resolver =
       MakeGarbageCollected<ScriptPromiseResolver<IDLRecord<IDLString, IDLAny>>>(
-          script_state);
+          script_state, exception_state.GetContext());
   pending_promises_.insert(resolver);
 
-  auto promise = resolver->Promise();
-  if (!GetExecutionContext()) {
-    return promise;
-  }
-#if !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
   GetManagedConfigurationService()->GetManagedConfiguration(
-      keys, BindOnce(&NavigatorManagedData::OnConfigurationReceived,
-                     WrapWeakPersistent(this), WrapPersistent(resolver)));
-#else
-  resolver->Reject(MakeGarbageCollected<DOMException>(
-      DOMExceptionCode::kNotSupportedError, kManagedConfigNotSupported));
-#endif  // !BUILDFLAG(IS_ANDROID) && !BUILDFLAG(IS_IOS)
+      keys, resolver->WrapCallbackInScriptScope(
+                BindOnce(&NavigatorManagedData::OnConfigurationReceived,
+                         WrapWeakPersistent(this))));
 
-  return promise;
+  return resolver->Promise();
+#endif  // BUILDFLAG(IS_ANDROID) || BUILDFLAG(IS_IOS)
 }
 
 ScriptPromise<IDLNullable<IDLString>> NavigatorManagedData::getDirectoryId(
@@ -181,9 +191,9 @@ ScriptPromise<IDLNullable<IDLString>> NavigatorManagedData::getDirectoryId(
   pending_promises_.insert(resolver);
   auto promise = resolver->Promise();
 
-  GetService()->GetDirectoryId(blink::BindOnce(
-      &NavigatorManagedData::OnAttributeReceived, WrapWeakPersistent(this),
-      WrapPersistent(script_state), WrapPersistent(resolver)));
+  GetService()->GetDirectoryId(resolver->WrapCallbackInScriptScope(
+      blink::BindOnce(&NavigatorManagedData::OnAttributeReceived,
+                      WrapWeakPersistent(this))));
   return promise;
 }
 
@@ -200,9 +210,8 @@ ScriptPromise<IDLNullable<IDLString>> NavigatorManagedData::getHostname(
   pending_promises_.insert(resolver);
   auto promise = resolver->Promise();
 
-  GetService()->GetHostname(blink::BindOnce(
-      &NavigatorManagedData::OnAttributeReceived, WrapWeakPersistent(this),
-      WrapPersistent(script_state), WrapPersistent(resolver)));
+  GetService()->GetHostname(resolver->WrapCallbackInScriptScope(blink::BindOnce(
+      &NavigatorManagedData::OnAttributeReceived, WrapWeakPersistent(this))));
   return promise;
 }
 
@@ -219,9 +228,9 @@ ScriptPromise<IDLNullable<IDLString>> NavigatorManagedData::getSerialNumber(
   pending_promises_.insert(resolver);
   auto promise = resolver->Promise();
 
-  GetService()->GetSerialNumber(blink::BindOnce(
-      &NavigatorManagedData::OnAttributeReceived, WrapWeakPersistent(this),
-      WrapPersistent(script_state), WrapPersistent(resolver)));
+  GetService()->GetSerialNumber(resolver->WrapCallbackInScriptScope(
+      blink::BindOnce(&NavigatorManagedData::OnAttributeReceived,
+                      WrapWeakPersistent(this))));
   return promise;
 }
 
@@ -238,9 +247,9 @@ ScriptPromise<IDLNullable<IDLString>> NavigatorManagedData::getAnnotatedAssetId(
   pending_promises_.insert(resolver);
   auto promise = resolver->Promise();
 
-  GetService()->GetAnnotatedAssetId(blink::BindOnce(
-      &NavigatorManagedData::OnAttributeReceived, WrapWeakPersistent(this),
-      WrapPersistent(script_state), WrapPersistent(resolver)));
+  GetService()->GetAnnotatedAssetId(resolver->WrapCallbackInScriptScope(
+      blink::BindOnce(&NavigatorManagedData::OnAttributeReceived,
+                      WrapWeakPersistent(this))));
   return promise;
 }
 
@@ -257,9 +266,9 @@ NavigatorManagedData::getAnnotatedLocation(ScriptState* script_state,
   pending_promises_.insert(resolver);
   auto promise = resolver->Promise();
 
-  GetService()->GetAnnotatedLocation(blink::BindOnce(
-      &NavigatorManagedData::OnAttributeReceived, WrapWeakPersistent(this),
-      WrapPersistent(script_state), WrapPersistent(resolver)));
+  GetService()->GetAnnotatedLocation(resolver->WrapCallbackInScriptScope(
+      blink::BindOnce(&NavigatorManagedData::OnAttributeReceived,
+                      WrapWeakPersistent(this))));
   return promise;
 }
 
@@ -291,16 +300,13 @@ void NavigatorManagedData::OnConfigurationReceived(
     const std::optional<HashMap<String, String>>& configurations) {
   pending_promises_.erase(resolver);
 
-  ScriptState* script_state = resolver->GetScriptState();
-  ScriptState::Scope scope(script_state);
-
   if (!configurations.has_value()) {
-    resolver->Reject(
-        MakeGarbageCollected<DOMException>(DOMExceptionCode::kNotAllowedError,
-                                           kNotHighTrustedAppExceptionMessage));
+    resolver->RejectWithDOMException(DOMExceptionCode::kNotAllowedError,
+                                     kNotHighTrustedAppExceptionMessage);
     return;
   }
 
+  ScriptState* script_state = resolver->GetScriptState();
   HeapVector<std::pair<String, ScriptValue>> result;
   for (const auto& config_pair : *configurations) {
     v8::Local<v8::Value> v8_object =
@@ -314,15 +320,14 @@ void NavigatorManagedData::OnConfigurationReceived(
 }
 
 void NavigatorManagedData::OnAttributeReceived(
-    ScriptState* script_state,
     ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
     base::expected<mojom::blink::DeviceAttributeValuePtr, String> result) {
   pending_promises_.erase(resolver);
 
   ASSIGN_OR_RETURN(mojom::blink::DeviceAttributeValuePtr attribute_value,
                    std::move(result), [&](const String& error_message) {
-                     resolver->Reject(MakeGarbageCollected<DOMException>(
-                         DOMExceptionCode::kUnknownError, error_message));
+                     resolver->RejectWithDOMException(
+                         DOMExceptionCode::kUnknownError, error_message);
                    });
 
   resolver->Resolve(attribute_value->value);

@@ -92,9 +92,8 @@ ScriptPromise<SmartCardContext> SmartCardResourceManager::establishContext(
 
   EnsureServiceConnection();
 
-  service_->CreateContext(
-      BindOnce(&SmartCardResourceManager::OnCreateContextDone,
-               WrapPersistent(this), WrapPersistent(resolver)));
+  service_->CreateContext(resolver->WrapCallbackInScriptScope(BindOnce(
+      &SmartCardResourceManager::OnCreateContextDone, WrapPersistent(this))));
   return resolver->Promise();
 }
 
@@ -134,17 +133,17 @@ void SmartCardResourceManager::OnCreateContextDone(
 void SmartCardResourceManager::CloseServiceConnection() {
   service_.reset();
 
-  for (auto& resolver : create_context_promises_) {
-    ScriptState* script_state = resolver->GetScriptState();
+  HeapHashSet<Member<ScriptPromiseResolver<SmartCardContext>>>
+      create_context_promises;
+  create_context_promises.swap(create_context_promises_);
+  for (const auto& resolver : create_context_promises) {
     if (!IsInParallelAlgorithmRunnable(resolver->GetExecutionContext(),
-                                       script_state)) {
+                                       resolver->GetScriptState())) {
       continue;
     }
-    ScriptState::Scope script_state_scope(script_state);
     resolver->RejectWithDOMException(DOMExceptionCode::kInvalidStateError,
                                      kServiceDisconnected);
   }
-  create_context_promises_.clear();
 }
 
 }  // namespace blink

@@ -59,7 +59,8 @@ class MODULES_EXPORT NavigatorManagedData final
   // Managed Configuration API:
   ScriptPromise<IDLRecord<IDLString, IDLAny>> getManagedConfiguration(
       ScriptState* script_state,
-      Vector<String> keys);
+      Vector<String> keys,
+      ExceptionState& exception_state);
   DEFINE_ATTRIBUTE_EVENT_LISTENER(managedconfigurationchange,
                                   kManagedconfigurationchange)
 
@@ -85,7 +86,6 @@ class MODULES_EXPORT NavigatorManagedData final
       const std::optional<HashMap<String, String>>& configurations);
 
   void OnAttributeReceived(
-      ScriptState* script_state,
       ScriptPromiseResolver<IDLNullable<IDLString>>* resolver,
       base::expected<mojom::blink::DeviceAttributeValuePtr, String> result);
 

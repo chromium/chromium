@@ -8,7 +8,7 @@
   SecureContext
 ] interface NavigatorManagedData : EventTarget {
   // Managed Configuration API.
-  [CallWith=ScriptState, RuntimeEnabled=ManagedConfiguration]
+  [CallWith=ScriptState, RaisesException, RuntimeEnabled=ManagedConfiguration]
   Promise<record<DOMString, any>> getManagedConfiguration(sequence<DOMString> keys);
   [RuntimeEnabled=ManagedConfiguration]
   attribute EventHandler onmanagedconfigurationchange;
