@@ -92,7 +92,7 @@ class BASE_EXPORT InputHintChecker {
   bool IsInitializedForTesting();
   bool FailedToInitializeForTesting();
   bool HasInputImplNoThrottlingForTesting(_JNIEnv* env);
-  bool HasInputImplWithThrottlingForTesting(_JNIEnv* env);
+  bool HasInputImplWithThrottlingForTesting();
 
  protected:
   virtual bool HasInputImplWithThrottling();

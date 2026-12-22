@@ -12,11 +12,11 @@
 namespace base {
 namespace android {
 
-static int32_t JNI_CpuFeatures_GetCoreCount(JNIEnv*) {
+static int32_t JNI_CpuFeatures_GetCoreCount() {
   return android_getCpuCount();
 }
 
-static int64_t JNI_CpuFeatures_GetCpuFeatures(JNIEnv*) {
+static int64_t JNI_CpuFeatures_GetCpuFeatures() {
   return static_cast<int64_t>(android_getCpuFeatures());
 }
 

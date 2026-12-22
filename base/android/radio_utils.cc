@@ -21,7 +21,7 @@ RadioUtils::OverrideForTesting* g_overrider_for_tests = nullptr;
 
 bool InitializeIsSupported() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_RadioUtils_isSupported(env);
+  return RadioUtilsJni::isSupported(env);
 }
 }  // namespace
 
@@ -50,7 +50,7 @@ RadioConnectionType RadioUtils::GetConnectionType() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_RadioUtils_isWifiConnected(env)) {
+  if (RadioUtilsJni::isWifiConnected(env)) {
     return RadioConnectionType::kWifi;
   } else {
     return RadioConnectionType::kCell;
@@ -63,7 +63,7 @@ std::optional<RadioSignalLevel> RadioUtils::GetCellSignalLevel() {
   }
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  int signal_level = Java_RadioUtils_getCellSignalLevel(env);
+  int signal_level = RadioUtilsJni::getCellSignalLevel(env);
   if (signal_level < 0) {
     return std::nullopt;
   } else {
@@ -78,7 +78,7 @@ std::optional<RadioDataActivity> RadioUtils::GetCellDataActivity() {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return static_cast<RadioDataActivity>(
-      Java_RadioUtils_getCellDataActivity(env));
+      RadioUtilsJni::getCellDataActivity(env));
 }
 
 }  // namespace android

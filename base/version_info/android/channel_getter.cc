@@ -23,13 +23,12 @@ Channel GetChannel() {
   if (!g_cached_channel.has_value()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
     g_cached_channel =
-        static_cast<Channel>(Java_VersionConstantsBridge_getChannel(env));
+        static_cast<Channel>(VersionConstantsBridgeJni::getChannel(env));
   }
   return g_cached_channel.value();
 }
 
-static void JNI_VersionConstantsBridge_NativeSetChannel(JNIEnv* env,
-                                                        int32_t channel) {
+static void JNI_VersionConstantsBridge_NativeSetChannel(int32_t channel) {
   SetChannel(static_cast<Channel>(channel));
 }
 

@@ -70,14 +70,12 @@ static void JNI_EarlyTraceEvent_RecordEarlyAsyncEndEvent(int64_t id,
 
 bool GetBackgroundStartupTracingFlagFromJava() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return base::android::Java_EarlyTraceEvent_getBackgroundStartupTracingFlag(
-      env);
+  return EarlyTraceEventJni::getBackgroundStartupTracingFlag(env);
 }
 
 void SetBackgroundStartupTracingFlag(bool enabled) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  base::android::Java_EarlyTraceEvent_setBackgroundStartupTracingFlag(env,
-                                                                      enabled);
+  EarlyTraceEventJni::setBackgroundStartupTracingFlag(env, enabled);
 }
 
 }  // namespace android

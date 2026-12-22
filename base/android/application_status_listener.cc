@@ -4,8 +4,6 @@
 
 #include "base/android/application_status_listener.h"
 
-#include <jni.h>
-
 #include "base/functional/callback.h"
 #include "base/lazy_instance.h"
 #include "base/metrics/user_metrics.h"
@@ -48,7 +46,7 @@ class ApplicationStatusListenerImpl : public ApplicationStatusListener {
     SetCallback(callback);
     g_observers.Get().AddObserver(this);
 
-    Java_ApplicationStatus_registerThreadSafeNativeApplicationStateListener(
+    ApplicationStatusJni::registerThreadSafeNativeApplicationStateListener(
         jni_zero::AttachCurrentThread());
   }
 
@@ -108,19 +106,18 @@ void ApplicationStatusListener::NotifyApplicationStateChange(
 // static
 ApplicationState ApplicationStatusListener::GetState() {
   return static_cast<ApplicationState>(
-      Java_ApplicationStatus_getStateForApplication(
+      ApplicationStatusJni::getStateForApplication(
           jni_zero::AttachCurrentThread()));
 }
 
 static void JNI_ApplicationStatus_OnApplicationStateChange(
-    JNIEnv* env,
     ApplicationState new_state) {
   ApplicationStatusListener::NotifyApplicationStateChange(new_state);
 }
 
 // static
 bool ApplicationStatusListener::HasVisibleActivities() {
-  return Java_ApplicationStatus_hasVisibleActivities(
+  return ApplicationStatusJni::hasVisibleActivities(
       jni_zero::AttachCurrentThread());
 }
 

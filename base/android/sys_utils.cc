@@ -19,13 +19,13 @@
 namespace base {
 namespace android {
 
-static bool JNI_SysUtils_HasLargeProcessCountSupport(JNIEnv* env) {
+static bool JNI_SysUtils_HasLargeProcessCountSupport() {
   return SysInfo::HasLargeProcessCountSupport();
 }
 
 // Logs the number of minor / major page faults to tracing (and also the time to
 // collect) the metrics. Does nothing if tracing is not enabled.
-static void JNI_SysUtils_LogPageFaultCountToTracing(JNIEnv* env) {
+static void JNI_SysUtils_LogPageFaultCountToTracing() {
   // This is racy, but we are OK losing data, and collecting it is potentially
   // expensive (reading and parsing a file).
   bool enabled;
@@ -45,12 +45,12 @@ static void JNI_SysUtils_LogPageFaultCountToTracing(JNIEnv* env) {
 ByteSize GetCachedLowMemoryDeviceThreshold() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return MiB(
-      checked_cast<uint64_t>(Java_SysUtils_getLowMemoryDeviceThresholdMb(env)));
+      checked_cast<uint64_t>(SysUtilsJni::getLowMemoryDeviceThresholdMb(env)));
 }
 
 bool IsProcessInBackground() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_SysUtils_isProcessInBackground(env);
+  return SysUtilsJni::isProcessInBackground(env);
 }
 
 }  // namespace android

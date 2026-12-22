@@ -34,7 +34,7 @@ std::optional<VirtualDocumentPath> VirtualDocumentPath::Parse(
     const std::string& path) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JVirtualDocumentPath> obj =
-      Java_VirtualDocumentPath_parse(env, path);
+      VirtualDocumentPathJni::parse(env, path);
   if (obj.is_null()) {
     return std::nullopt;
   }
@@ -53,17 +53,17 @@ base::expected<ResolvedDocument, base::File::Error>
 VirtualDocumentPath::ResolveDocument() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JVirtualDocumentPath_ResolveResult> result =
-      Java_VirtualDocumentPath_resolveDocument(env, obj_);
+      obj_->resolveDocument(env);
   if (result.is_null()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);
   }
-  base::File::Error error = Java_ResolveResult_getStatus(env, result);
+  base::File::Error error = result->getStatus(env);
   if (error != base::File::FILE_OK) {
     return base::unexpected(error);
   }
   ResolvedDocument resolved;
-  resolved.content_uri = Java_ResolveResult_getContentUriString(env, result);
-  resolved.is_directory = Java_ResolveResult_isDirectory(env, result);
+  resolved.content_uri = result->getContentUriString(env);
+  resolved.is_directory = result->isDirectory(env);
   if (resolved.content_uri.empty()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);
   }
@@ -72,19 +72,17 @@ VirtualDocumentPath::ResolveDocument() const {
 
 std::string VirtualDocumentPath::ToString() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_VirtualDocumentPath_toString(env, obj_);
+  return obj_->toString(env);
 }
 
 bool VirtualDocumentPath::Mkdir(mode_t mode) const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_VirtualDocumentPath_mkdir(env, obj_);
+  return obj_->mkdir(env);
 }
 
 bool VirtualDocumentPath::WriteFile(span<const uint8_t> data) const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jbyteArray> bs =
-      base::android::ToJavaByteArray(env, data);
-  return Java_VirtualDocumentPath_writeFile(env, obj_, bs);
+  return obj_->writeFile(env, base::android::ToJavaByteArray(env, data));
 }
 
 base::expected<std::string, base::File::Error>
@@ -92,15 +90,15 @@ VirtualDocumentPath::CreateDocument(std::string_view mime_type) const {
   CHECK(!mime_type.empty());
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JVirtualDocumentPath_CreateDocumentResult>
-      result = Java_VirtualDocumentPath_createDocument(env, obj_, mime_type);
+      result = obj_->createDocument(env, mime_type);
   if (result.is_null()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);
   }
-  base::File::Error error = Java_CreateDocumentResult_getStatus(env, result);
+  base::File::Error error = result->getStatus(env);
   if (error != base::File::FILE_OK) {
     return base::unexpected(error);
   }
-  std::string uri = Java_CreateDocumentResult_getContentUriString(env, result);
+  std::string uri = result->getContentUriString(env);
   if (uri.empty()) {
     return base::unexpected(base::File::FILE_ERROR_FAILED);
   }

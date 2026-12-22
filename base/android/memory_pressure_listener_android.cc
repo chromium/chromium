@@ -15,7 +15,6 @@
 
 // Defined and called by JNI.
 static void JNI_MemoryPressureListener_OnMemoryPressure(
-    JNIEnv* env,
     int32_t memory_pressure_level) {
   // Sometimes, early in the process's lifetime, the main thread task runner is
   // not set yet.
@@ -32,14 +31,14 @@ static void JNI_MemoryPressureListener_OnMemoryPressure(
                                     memory_pressure_level)));
 }
 
-static void JNI_MemoryPressureListener_OnPreFreeze(JNIEnv* env) {
+static void JNI_MemoryPressureListener_OnPreFreeze() {
   base::android::PreFreezeBackgroundMemoryTrimmer::OnPreFreeze();
 }
 
 namespace base::android {
 
 void MemoryPressureListenerAndroid::Initialize(JNIEnv* env) {
-  Java_MemoryPressureListener_addNativeCallback(env);
+  MemoryPressureListenerJni::addNativeCallback(env);
 }
 
 }  // namespace base::android

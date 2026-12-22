@@ -17,7 +17,7 @@
 #include "third_party/jni_zero/jni_zero.h"
 
 // Must come after all headers that specialize FromJniType() / ToJniType().
-#include "base/base_jni/JavaHandlerThread_jni.h"
+#include "base/java_handler_thread_jni/JavaHandlerThread_jni.h"
 
 namespace base {
 
@@ -27,18 +27,18 @@ JavaHandlerThread::JavaHandlerThread(const char* name,
                                      base::ThreadType thread_type)
     : JavaHandlerThread(
           name,
-          Java_JavaHandlerThread_create(
+          JavaHandlerThreadJni::create(
               jni_zero::AttachCurrentThread(),
               name,
               base::internal::ThreadTypeToNiceValue(thread_type))) {}
 
 JavaHandlerThread::JavaHandlerThread(const char* name,
-                                     jni_zero::JavaRef<jobject> obj)
+                                     jni_zero::JavaRef<JJavaHandlerThread> obj)
     : name_(name), java_thread_(obj) {}
 
 JavaHandlerThread::~JavaHandlerThread() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  DCHECK(!Java_JavaHandlerThread_isAlive(env, java_thread_));
+  DCHECK(!java_thread_->isAlive(env));
   DCHECK(!state_ || state_->pump->IsAborted());
   // TODO(mthiesse): We shouldn't leak the MessageLoop as this could affect
   // future tests.
@@ -60,8 +60,8 @@ void JavaHandlerThread::Start() {
   base::WaitableEvent initialize_event(
       WaitableEvent::ResetPolicy::AUTOMATIC,
       WaitableEvent::InitialState::NOT_SIGNALED);
-  Java_JavaHandlerThread_startAndInitialize(
-      env, java_thread_, reinterpret_cast<intptr_t>(this),
+  java_thread_->startAndInitialize(
+      env, reinterpret_cast<intptr_t>(this),
       reinterpret_cast<intptr_t>(&initialize_event));
   // Wait for thread to be initialized so it is ready to be used when Start
   // returns.
@@ -75,10 +75,10 @@ void JavaHandlerThread::Stop() {
       FROM_HERE,
       base::BindOnce(&JavaHandlerThread::StopOnThread, base::Unretained(this)));
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JavaHandlerThread_joinThread(env, java_thread_);
+  java_thread_->joinThread(env);
 }
 
-void JavaHandlerThread::InitializeThread(JNIEnv* env, int64_t event) {
+void JavaHandlerThread::InitializeThread(int64_t event) {
   base::ThreadIdNameManager::GetInstance()->RegisterThread(
       base::PlatformThread::CurrentHandle().platform_handle(),
       base::PlatformThread::CurrentId());
@@ -96,7 +96,7 @@ void JavaHandlerThread::InitializeThread(JNIEnv* env, int64_t event) {
   reinterpret_cast<base::WaitableEvent*>(event)->Signal();
 }
 
-void JavaHandlerThread::OnLooperStopped(JNIEnv* env) {
+void JavaHandlerThread::OnLooperStopped() {
   DCHECK(task_runner()->BelongsToCurrentThread());
   state_.reset();
 
@@ -115,21 +115,20 @@ void JavaHandlerThread::StopSequenceManagerForTesting() {
 void JavaHandlerThread::JoinForTesting() {
   DCHECK(!task_runner()->BelongsToCurrentThread());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JavaHandlerThread_joinThread(env, java_thread_);
+  java_thread_->joinThread(env);
 }
 
 void JavaHandlerThread::ListenForUncaughtExceptionsForTesting() {
   DCHECK(!task_runner()->BelongsToCurrentThread());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JavaHandlerThread_listenForUncaughtExceptionsForTesting(env,
-                                                               java_thread_);
+  java_thread_->listenForUncaughtExceptionsForTesting(env);  // IN-TEST
 }
 
 jni_zero::ScopedJavaLocalRef<jthrowable>
 JavaHandlerThread::GetUncaughtExceptionIfAny() {
   DCHECK(!task_runner()->BelongsToCurrentThread());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_JavaHandlerThread_getUncaughtExceptionIfAny(env, java_thread_);
+  return java_thread_->getUncaughtExceptionIfAny(env);
 }
 
 PlatformThreadId JavaHandlerThread::GetThreadId() const {
@@ -149,8 +148,7 @@ void JavaHandlerThread::StopOnThread() {
 void JavaHandlerThread::QuitThreadSafely() {
   DCHECK(task_runner()->BelongsToCurrentThread());
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_JavaHandlerThread_quitThreadSafely(env, java_thread_,
-                                          reinterpret_cast<intptr_t>(this));
+  java_thread_->quitThreadSafely(env, reinterpret_cast<intptr_t>(this));
 }
 
 JavaHandlerThread::State::State()

@@ -26,75 +26,64 @@ SharedPreferencesManager::~SharedPreferencesManager() = default;
 
 void SharedPreferencesManager::RemoveKey(
     const std::string& shared_preference_key) {
-  Java_SharedPreferencesManager_removeKey(env_, java_obj_,
-                                          shared_preference_key);
+  java_obj_->removeKey(env_, shared_preference_key);
 }
 
 bool SharedPreferencesManager::ContainsKey(
     const std::string& shared_preference_key) {
-  return Java_SharedPreferencesManager_contains(env_, java_obj_,
-                                                shared_preference_key);
+  return java_obj_->contains(env_, shared_preference_key);
 }
 
 bool SharedPreferencesManager::ReadBoolean(
     const std::string& shared_preference_key,
     bool default_value) {
-  return Java_SharedPreferencesManager_readBoolean(
-      env_, java_obj_, shared_preference_key, default_value);
+  return java_obj_->readBoolean(env_, shared_preference_key, default_value);
 }
 
 int SharedPreferencesManager::ReadInt(const std::string& shared_preference_key,
                                       int default_value) {
-  return Java_SharedPreferencesManager_readInt(
-      env_, java_obj_, shared_preference_key, default_value);
+  return java_obj_->readInt(env_, shared_preference_key, default_value);
 }
 
 int64_t SharedPreferencesManager::ReadLong(
     const std::string& shared_preference_key,
     int64_t default_value) {
-  return Java_SharedPreferencesManager_readLong(
-      env_, java_obj_, shared_preference_key, default_value);
+  return java_obj_->readLong(env_, shared_preference_key, default_value);
 }
 
 std::string SharedPreferencesManager::ReadString(
     const std::string& shared_preference_key,
     const std::string& default_value) {
-  return Java_SharedPreferencesManager_readString(
-      env_, java_obj_, shared_preference_key, default_value);
+  return java_obj_->readString(env_, shared_preference_key, default_value);
 }
 
 void SharedPreferencesManager::WriteString(
     const std::string& shared_preference_key,
     const std::string& value) {
-  Java_SharedPreferencesManager_writeString(env_, java_obj_,
-                                            shared_preference_key, value);
+  java_obj_->writeString(env_, shared_preference_key, value);
 }
 
 void SharedPreferencesManager::WriteBoolean(
     const std::string& shared_preference_key,
     bool value) {
-  Java_SharedPreferencesManager_writeBoolean(env_, java_obj_,
-                                             shared_preference_key, value);
+  java_obj_->writeBoolean(env_, shared_preference_key, value);
 }
 
 void SharedPreferencesManager::WriteInt(
     const std::string& shared_preference_key,
     int value) {
-  Java_SharedPreferencesManager_writeInt(env_, java_obj_, shared_preference_key,
-                                         value);
+  java_obj_->writeInt(env_, shared_preference_key, value);
 }
 
 void SharedPreferencesManager::WriteLong(
     const std::string& shared_preference_key,
     int64_t value) {
-  Java_SharedPreferencesManager_writeLong(env_, java_obj_,
-                                          shared_preference_key, value);
+  java_obj_->writeLong(env_, shared_preference_key, value);
 }
 
 std::vector<std::string> SharedPreferencesManager::ReadKeysWithPrefix(
     const std::string& prefix) {
-  return Java_SharedPreferencesManager_readKeysWithPrefix(env_, java_obj_,
-                                                          prefix);
+  return java_obj_->readKeysWithPrefix(env_, prefix);
 }
 
 }  // namespace base::android

@@ -25,7 +25,7 @@ class ScreenStateReceiverImpl {
 
   ScreenStateReceiverImpl() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_ScreenStateReceiver_registerThreadSafeNativeScreenStateObserver(env);
+    ScreenStateReceiverJni::registerThreadSafeNativeScreenStateObserver(env);
   }
 
   void AddObserver(ScreenStateReceiver::Observer* observer) {
@@ -62,11 +62,11 @@ void ScreenStateReceiver::RemoveObserver(Observer* observer) {
   ScreenStateReceiverImpl::GetInstance()->RemoveObserver(observer);
 }
 
-static void JNI_ScreenStateReceiver_OnScreenOff(JNIEnv* env) {
+static void JNI_ScreenStateReceiver_OnScreenOff() {
   ScreenStateReceiverImpl::GetInstance()->OnScreenOff();
 }
 
-static void JNI_ScreenStateReceiver_OnScreenOn(JNIEnv* env) {
+static void JNI_ScreenStateReceiver_OnScreenOn() {
   ScreenStateReceiverImpl::GetInstance()->OnScreenOn();
 }
 

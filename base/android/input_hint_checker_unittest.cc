@@ -79,17 +79,17 @@ TEST(InputHintCheckerTest, RealViewInitialization) {
   // Uninitialized view returns early before promoting the weak reference.
   checker.SetView(env, nullptr);
   g_new_local_ref_count = 0;
-  EXPECT_FALSE(checker.HasInputImplWithThrottlingForTesting(env));
+  EXPECT_FALSE(checker.HasInputImplWithThrottlingForTesting());
   EXPECT_EQ(g_new_local_ref_count, 0);
 
   // First unthrottled check promotes the weak reference once.
   checker.SetView(env, view);
-  EXPECT_FALSE(checker.HasInputImplWithThrottlingForTesting(env));
+  EXPECT_FALSE(checker.HasInputImplWithThrottlingForTesting());
   EXPECT_EQ(g_new_local_ref_count, 1);
 
   // Immediate subsequent check is throttled before promoting the weak
   // reference.
-  EXPECT_FALSE(checker.HasInputImplWithThrottlingForTesting(env));
+  EXPECT_FALSE(checker.HasInputImplWithThrottlingForTesting());
   EXPECT_EQ(g_new_local_ref_count, 1);
 
   env->functions = g_previous_functions;

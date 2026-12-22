@@ -20,12 +20,12 @@ namespace base::i18n {
 
 std::string GetAndroidDefaultCountryCode() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_LocaleUtils_getDefaultCountryCode(env);
+  return LocaleUtilsJni::getDefaultCountryCode(env);
 }
 
 LanguageTag GetAndroidDefaultLocale() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string locale_str = Java_LocaleUtils_getDefaultLocaleString(env);
+  std::string locale_str = LocaleUtilsJni::getDefaultLocaleString(env);
 
   // The default java.util.Locale is not guaranteed to map to a well-formed
   // BCP 47 language tag. Apps (notably WebView host apps) can call

@@ -14,12 +14,9 @@ namespace android {
 void JavaRuntime::GetMemoryUsage(uint64_t* total_memory,
                                  uint64_t* free_memory) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JRuntime> runtime =
-      JNI_Runtime::Java_Runtime_getRuntime(env);
-  *total_memory = checked_cast<uint64_t>(
-      JNI_Runtime::Java_Runtime_totalMemory(env, runtime));
-  *free_memory = checked_cast<uint64_t>(
-      JNI_Runtime::Java_Runtime_freeMemory(env, runtime));
+  jni_zero::ScopedJavaLocalRef<JRuntime> runtime = RuntimeJni::getRuntime(env);
+  *total_memory = checked_cast<uint64_t>(runtime->totalMemory(env));
+  *free_memory = checked_cast<uint64_t>(runtime->freeMemory(env));
 }
 
 }  // namespace android

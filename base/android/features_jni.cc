@@ -12,14 +12,12 @@
 namespace base {
 namespace android {
 
-static bool JNI_Features_IsEnabled(JNIEnv* env,
-                                   int64_t native_feature_pointer) {
+static bool JNI_Features_IsEnabled(int64_t native_feature_pointer) {
   return base::FeatureList::IsEnabled(
       *reinterpret_cast<base::Feature*>(native_feature_pointer));
 }
 
 static bool JNI_Features_GetFieldTrialParamByFeatureAsBoolean(
-    JNIEnv* env,
     int64_t native_feature_pointer,
     const std::string& param_name,
     const bool jdefault_value) {
@@ -30,7 +28,6 @@ static bool JNI_Features_GetFieldTrialParamByFeatureAsBoolean(
 }
 
 static std::string JNI_Features_GetFieldTrialParamByFeatureAsString(
-    JNIEnv* env,
     int64_t native_feature_pointer,
     const std::string& param_name) {
   const base::Feature& feature =

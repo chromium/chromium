@@ -52,7 +52,6 @@ void RegisterFileDescriptors(
 }
 
 static void JNI_ChildProcessService_RegisterFileDescriptors(
-    JNIEnv* env,
     const std::vector<std::optional<std::string>>& keys,
     const std::vector<int32_t>& ids,
     const std::vector<int32_t>& fds,
@@ -61,7 +60,7 @@ static void JNI_ChildProcessService_RegisterFileDescriptors(
   RegisterFileDescriptors(keys, ids, fds, offsets, sizes);
 }
 
-static void JNI_ChildProcessService_ExitChildProcess(JNIEnv* env) {
+static void JNI_ChildProcessService_ExitChildProcess() {
   VLOG(0) << "ChildProcessService: Exiting child process.";
   base::android::LibraryLoaderExitHook();
   _exit(0);
@@ -70,7 +69,7 @@ static void JNI_ChildProcessService_ExitChildProcess(JNIEnv* env) {
 // Make sure this isn't inlined so it shows up in stack traces.
 // the function body unique by adding a log line, so it doesn't get merged
 // with other functions by link time optimizations (ICF).
-NOINLINE static void JNI_ChildProcessService_DumpProcessStack(JNIEnv* env) {
+NOINLINE static void JNI_ChildProcessService_DumpProcessStack() {
   DumpProcessStack();
 }
 
@@ -79,7 +78,7 @@ void DumpProcessStack() {
   base::debug::DumpWithoutCrashing();
 }
 
-static void JNI_ChildProcessService_OnSelfFreeze(JNIEnv* env) {
+static void JNI_ChildProcessService_OnSelfFreeze() {
   OnSelfFreeze();
 }
 

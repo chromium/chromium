@@ -10,6 +10,7 @@
 #include <memory>
 
 #include "base/dcheck_is_on.h"
+#include "base/java_handler_thread_jni/JavaHandlerThread_shared_jni.h"
 #include "base/memory/raw_ptr.h"
 #include "base/task/sequence_manager/sequence_manager.h"
 #include "base/task/sequence_manager/task_queue.h"
@@ -34,8 +35,8 @@ class BASE_EXPORT JavaHandlerThread {
       const char* name,
       base::ThreadType thread_type = base::ThreadType::kDefault);
   // Wrap and connect to an existing JavaHandlerThread.
-  // |obj| is an instance of JavaHandlerThread.
-  explicit JavaHandlerThread(const char* name, jni_zero::JavaRef<jobject> obj);
+  explicit JavaHandlerThread(const char* name,
+                             jni_zero::JavaRef<JJavaHandlerThread> obj);
   virtual ~JavaHandlerThread();
 
   // Gets the TaskRunner associated with the message loop.
@@ -50,9 +51,9 @@ class BASE_EXPORT JavaHandlerThread {
 
   // Called from java on the newly created thread.
   // Start() will not return before this methods has finished.
-  void InitializeThread(JNIEnv* env, int64_t event);
+  void InitializeThread(int64_t event);
   // Called from java on this thread.
-  void OnLooperStopped(JNIEnv* env);
+  void OnLooperStopped();
 
   // Called from this thread.
   void StopSequenceManagerForTesting();
@@ -102,7 +103,7 @@ class BASE_EXPORT JavaHandlerThread {
 
   const char* name_;
   base::PlatformThreadId thread_id_{};
-  jni_zero::ScopedJavaGlobalRef<jobject> java_thread_;
+  jni_zero::ScopedJavaGlobalRef<JJavaHandlerThread> java_thread_;
 #if DCHECK_IS_ON()
   bool initialized_ = false;
 #endif

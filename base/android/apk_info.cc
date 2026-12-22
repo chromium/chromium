@@ -52,7 +52,7 @@ static std::optional<IApkInfo>& get_holder() {
 const IApkInfo& get_apk_info() {
   const std::optional<IApkInfo>& holder = get_holder();
   if (!holder.has_value()) {
-    Java_ApkInfo_nativeReadyForFields(jni_zero::AttachCurrentThread());
+    ApkInfoJni::nativeReadyForFields(jni_zero::AttachCurrentThread());
   }
   return *holder;
 }
@@ -70,8 +70,7 @@ void Set(const IApkInfo& info) {
   holder.emplace(info);
 }
 
-static void JNI_ApkInfo_FillFields(JNIEnv* env,
-                                   const std::string& hostPackageName,
+static void JNI_ApkInfo_FillFields(const std::string& hostPackageName,
                                    const std::string& hostVersionCode,
                                    const std::string& hostPackageLabel,
                                    const std::string& packageVersionCode,
@@ -141,7 +140,7 @@ const std::string& primary_cpu_abi() {
 
 std::string host_signing_cert_sha256() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_ApkInfo_getHostSigningCertSha256(env);
+  return ApkInfoJni::getHostSigningCertSha256(env);
 }
 }  // namespace base::android::apk_info
 

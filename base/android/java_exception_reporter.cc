@@ -44,7 +44,7 @@ void InitJavaExceptionReporter() {
   constexpr bool crash_after_report = false;
   SetJavaExceptionFilter(
       base::BindRepeating([](JavaRef<jthrowable>) { return true; }));
-  Java_JavaExceptionReporter_installHandler(env, crash_after_report);
+  JavaExceptionReporterJni::installHandler(env, crash_after_report);
 }
 
 void InitJavaExceptionReporterForChildProcess() {
@@ -55,7 +55,7 @@ void InitJavaExceptionReporterForChildProcess() {
   constexpr bool crash_after_report = true;
   SetJavaExceptionFilter(
       base::BindRepeating([](JavaRef<jthrowable>) { return true; }));
-  Java_JavaExceptionReporter_installHandler(env, crash_after_report);
+  JavaExceptionReporterJni::installHandler(env, crash_after_report);
 }
 
 void SetJavaExceptionFilter(JavaExceptionFilter java_exception_filter) {
@@ -99,7 +99,6 @@ static void JNI_JavaExceptionReporter_ReportJavaException(
 }
 
 static void JNI_JavaExceptionReporter_ReportJavaStackTrace(
-    JNIEnv* env,
     const std::string& stack_trace) {
   SetJavaException(stack_trace.c_str());
   base::debug::DumpWithoutCrashing();

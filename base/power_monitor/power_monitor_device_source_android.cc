@@ -93,28 +93,26 @@ PowerThermalObserver::DeviceThermalState MapToDeviceThermalState(
 // Native implementation of PowerMonitor.java. Note: This will be invoked by
 // PowerMonitor.java shortly after startup to set the correct initial value for
 // "is on battery power."
-static void JNI_PowerMonitor_OnBatteryChargingChanged(JNIEnv* env) {
+static void JNI_PowerMonitor_OnBatteryChargingChanged() {
   ProcessPowerEventHelper(PowerMonitorSource::POWER_STATE_EVENT);
 }
 
-static void JNI_PowerMonitor_OnThermalStatusChanged(JNIEnv* env,
-                                                    int thermal_status) {
+static void JNI_PowerMonitor_OnThermalStatusChanged(int thermal_status) {
   ProcessThermalEventHelper(MapToDeviceThermalState(thermal_status));
 }
 
-static void JNI_PowerMonitor_OnPowerSaverModeChanged(JNIEnv* env,
-                                                     bool is_power_saver_mode) {
+static void JNI_PowerMonitor_OnPowerSaverModeChanged(bool is_power_saver_mode) {
   ProcessPowerSaverModeEventHelper(is_power_saver_mode);
 }
 
 int GetRemainingBatteryCapacity() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return base::android::Java_PowerMonitor_getRemainingBatteryCapacity(env);
+  return PowerMonitorJni::getRemainingBatteryCapacity(env);
 }
 
 std::vector<PowerMonitorReading> GetTotalEnergyConsumed() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return base::android::Java_PowerMonitor_getTotalEnergyConsumed(env);
+  return PowerMonitorJni::getTotalEnergyConsumed(env);
 }
 
 // Note: Android does not have the concept of suspend / resume as it's known by
@@ -126,8 +124,7 @@ std::vector<PowerMonitorReading> GetTotalEnergyConsumed() {
 PowerStateObserver::BatteryPowerStatus
 PowerMonitorDeviceSource::GetBatteryPowerStatus() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  int battery_power =
-      base::android::Java_PowerMonitor_getBatteryPowerStatus(env);
+  int battery_power = PowerMonitorJni::getBatteryPowerStatus(env);
   return static_cast<PowerStateObserver::BatteryPowerStatus>(battery_power);
 }
 
@@ -135,7 +132,7 @@ PowerThermalObserver::DeviceThermalState
 PowerMonitorDeviceSource::GetCurrentThermalState() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   return android::MapToDeviceThermalState(
-      android::Java_PowerMonitor_getCurrentThermalStatus(env));
+      PowerMonitorJni::getCurrentThermalStatus(env));
 }
 
 bool PowerMonitorDeviceSource::IsPowerSaverModeEnabled() const {

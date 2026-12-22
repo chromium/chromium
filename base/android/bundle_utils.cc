@@ -54,13 +54,12 @@ UNSAFE_BUFFER_USAGE void* ReadRelPtr(int32_t* relptr) {
 std::string BundleUtils::ResolveLibraryPath(const std::string& library_name,
                                             const std::string& split_name) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_BundleUtils_getNativeLibraryPath(env, library_name, split_name);
+  return BundleUtilsJni::getNativeLibraryPath(env, library_name, split_name);
 }
 
 // static
 bool BundleUtils::HasAnyInstalledSplits() {
-  return Java_BundleUtils_hasAnyInstalledSplits(
-      jni_zero::AttachCurrentThread());
+  return BundleUtilsJni::hasAnyInstalledSplits(jni_zero::AttachCurrentThread());
 }
 
 // static

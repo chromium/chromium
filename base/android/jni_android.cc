@@ -218,7 +218,7 @@ void CheckException(JNIEnv* env) {
   LOG(ERROR) << "Native stack trace:" << std::endl << native_stack_trace;
 
   jni_zero::ScopedJavaLocalRef<jthrowable> secondary_exception =
-      Java_JniAndroid_handleException(env, throwable, native_stack_trace);
+      JniAndroidJni::handleException(env, throwable, native_stack_trace);
 
   // Ideally handleException() should have terminated the process and we should
   // not get here. This can happen in the case of OutOfMemoryError or if the
@@ -241,7 +241,7 @@ void CheckException(JNIEnv* env) {
 std::string GetJavaExceptionInfo(JNIEnv* env,
                                  jni_zero::JavaRef<jthrowable> throwable) {
   std::string sanitized_exception_string =
-      Java_JniAndroid_sanitizedStacktraceForUnhandledException(env, throwable);
+      JniAndroidJni::sanitizedStacktraceForUnhandledException(env, throwable);
   // Returns null when PiiElider results in an OutOfMemoryError.
   return !sanitized_exception_string.empty()
              ? sanitized_exception_string
@@ -266,8 +266,7 @@ std::string GetJavaStackTraceIfPresent() {
     return kUnableToGetStackTraceMessage;
   }
 
-  jni_zero::ScopedJavaLocalRef<jthrowable> throwable =
-      JNI_Throwable::Java_Throwable_Constructor(env);
+  jni_zero::ScopedJavaLocalRef<jthrowable> throwable = ThrowableJni::New(env);
   std::string ret = GetJavaExceptionInfo(env, throwable);
   // Strip the exception message and leave only the "at" lines. Example:
   // java.lang.Throwable:

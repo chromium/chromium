@@ -24,8 +24,8 @@ scoped_refptr<base::SingleThreadTaskRunner> LauncherThread::GetTaskRunner() {
 }
 
 LauncherThread::LauncherThread()
-    : java_handler_thread_(nullptr,
-                           Java_LauncherThread_getHandlerThread(
+    : java_handler_thread_(/*name=*/nullptr,
+                           LauncherThreadJni::getHandlerThread(
                                jni_zero::AttachCurrentThread())) {
   java_handler_thread_.Start();
 }

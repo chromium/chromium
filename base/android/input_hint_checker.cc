@@ -170,7 +170,7 @@ bool InputHintChecker::HasInputImplNoThrottlingForTesting(_JNIEnv* env) {
   return HasInputImpl(env, scoped_view.obj());
 }
 
-bool InputHintChecker::HasInputImplWithThrottlingForTesting(_JNIEnv* env) {
+bool InputHintChecker::HasInputImplWithThrottlingForTesting() {
   if (FetchState() != InitState::kInitialized) {
     return false;
   }
@@ -302,8 +302,7 @@ static void JNI_InputHintChecker_SetView(_JNIEnv* env,
   InputHintChecker::GetInstance().SetView(env, v);
 }
 
-static void JNI_InputHintChecker_OnCompositorViewHolderTouchEvent(
-    _JNIEnv* env) {
+static void JNI_InputHintChecker_OnCompositorViewHolderTouchEvent() {
   auto& checker = InputHintChecker::GetInstance();
   if (checker.is_after_input_yield()) {
     checker.RecordInputHintResult(InputHintResult::kCompositorViewTouchEvent);
@@ -311,11 +310,11 @@ static void JNI_InputHintChecker_OnCompositorViewHolderTouchEvent(
   checker.set_is_after_input_yield(false);
 }
 
-static bool JNI_InputHintChecker_IsInitializedForTesting(_JNIEnv* env) {
+static bool JNI_InputHintChecker_IsInitializedForTesting() {
   return InputHintChecker::GetInstance().IsInitializedForTesting();  // IN-TEST
 }
 
-static bool JNI_InputHintChecker_FailedToInitializeForTesting(_JNIEnv* env) {
+static bool JNI_InputHintChecker_FailedToInitializeForTesting() {
   return InputHintChecker::GetInstance()
       .FailedToInitializeForTesting();  // IN-TEST
 }
@@ -325,15 +324,12 @@ static bool JNI_InputHintChecker_HasInputForTesting(_JNIEnv* env) {
   return checker.HasInputImplNoThrottlingForTesting(env);  // IN-TEST
 }
 
-static bool JNI_InputHintChecker_HasInputWithThrottlingForTesting(
-    _JNIEnv* env) {
+static bool JNI_InputHintChecker_HasInputWithThrottlingForTesting() {
   InputHintChecker& checker = InputHintChecker::GetInstance();
-  return checker.HasInputImplWithThrottlingForTesting(env);  // IN-TEST
+  return checker.HasInputImplWithThrottlingForTesting();  // IN-TEST
 }
 
-static void JNI_InputHintChecker_SetIsAfterInputYieldForTesting(  // IN-TEST
-    _JNIEnv* env,
-    bool after) {
+static void JNI_InputHintChecker_SetIsAfterInputYieldForTesting(bool after) {
   InputHintChecker::GetInstance().disable_metric_subsampling();
   InputHintChecker::GetInstance().set_is_after_input_yield(after);
 }

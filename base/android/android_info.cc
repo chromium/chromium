@@ -63,7 +63,7 @@ static std::optional<IAndroidInfo>& get_holder() {
 const IAndroidInfo& get_android_info() {
   const std::optional<IAndroidInfo>& holder = get_holder();
   if (!holder.has_value()) {
-    Java_AndroidInfo_nativeReadyForFields(jni_zero::AttachCurrentThread());
+    AndroidInfoJni::nativeReadyForFields(jni_zero::AttachCurrentThread());
   }
   return *holder;
 }

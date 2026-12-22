@@ -316,8 +316,8 @@ void SetCurrentThreadTypeImpl(ThreadType thread_type,
       base::android::android_info::sdk_int() <
           base::android::android_info::SDK_VERSION_T) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_ThreadUtils_setThreadPriorityAudio(env,
-                                            PlatformThread::CurrentId().raw());
+    ThreadUtilsJni::setThreadPriorityAudio(env,
+                                           PlatformThread::CurrentId().raw());
   } else if (thread_type == ThreadType::kPresentation &&
              pump_type_hint == MessagePumpType::UI &&
              GetCurrentThreadNiceValue() <=
@@ -377,7 +377,7 @@ void ResetInheritedCoreAffinityPolicy() {
 
 std::optional<ThreadType> GetCurrentEffectiveThreadTypeForPlatformForTest() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  if (Java_ThreadUtils_isThreadPriorityAudio(
+  if (ThreadUtilsJni::isThreadPriorityAudio(
           env, PlatformThread::CurrentId().raw())) {
     return std::make_optional(ThreadType::kRealtimeAudio);
   }

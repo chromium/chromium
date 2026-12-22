@@ -28,8 +28,7 @@ int OpenApkAsset(const std::string& file_path,
   // The AssetManager API of the NDK does not expose a method for accessing raw
   // resources :(
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::vector<int64_t> results =
-      Java_ApkAssets_open(env, file_path, split_name);
+  std::vector<int64_t> results = ApkAssetsJni::open(env, file_path, split_name);
   CHECK_EQ(3U, results.size());
   int fd = static_cast<int>(results[0]);
   region->offset = results[1];
@@ -58,7 +57,7 @@ bool RegisterApkAssetWithFileDescriptorStore(const std::string& key,
 
 void DumpLastOpenApkAssetFailure() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string error = Java_ApkAssets_takeLastErrorString(env);
+  std::string error = ApkAssetsJni::takeLastErrorString(env);
   if (error.empty()) {
     return;
   }

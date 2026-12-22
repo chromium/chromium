@@ -37,7 +37,7 @@ JClassLoader GetSplitClassLoader(JNIEnv* env, const char* split_name) {
   }
 
   jni_zero::ScopedJavaGlobalRef<JClassLoader> class_loader(
-      env, Java_JNIUtils_getSplitClassLoader(env, split_name));
+      env, JNIUtilsJni::getSplitClassLoader(env, split_name));
   JClassLoader class_loader_obj = class_loader.obj();
   lock_and_map->map.try_emplace(split_name, std::move(class_loader));
   return class_loader_obj;

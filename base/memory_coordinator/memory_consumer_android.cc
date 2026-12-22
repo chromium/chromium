@@ -110,13 +110,13 @@ void MemoryConsumerAndroid::NotifyInitialLimitIfNonDefault() {
 
 void MemoryConsumerAndroid::OnUpdateMemoryLimit() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MemoryConsumerRegistration_onUpdateMemoryLimit(env, java_consumer_,
-                                                      memory_limit().percent());
+  MemoryConsumerRegistrationJni::onUpdateMemoryLimit(env, java_consumer_,
+                                                     memory_limit().percent());
 }
 
 void MemoryConsumerAndroid::OnReleaseMemory() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MemoryConsumerRegistration_onReleaseMemory(env, java_consumer_);
+  MemoryConsumerRegistrationJni::onReleaseMemory(env, java_consumer_);
 }
 
 bool MemoryConsumerAndroid::IsPassive() const {
@@ -142,7 +142,7 @@ void FlushPendingMemoryConsumerRegistrations() {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MemoryConsumerRegistration_flushPendingRegistrations(env);
+  MemoryConsumerRegistrationJni::flushPendingRegistrations(env);
 }
 
 void OnMemoryConsumerRegistryDestroyed() {
@@ -150,7 +150,7 @@ void OnMemoryConsumerRegistryDestroyed() {
     return;
   }
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MemoryConsumerRegistration_onNativeRegistryDestroyed(env);
+  MemoryConsumerRegistrationJni::onNativeRegistryDestroyed(env);
 }
 
 }  // namespace base::android

@@ -16,7 +16,6 @@
 #include "base/memory_jni/MemoryPurgeManager_jni.h"
 
 static void JNI_MemoryPurgeManager_PostDelayedPurgeTaskOnUiThread(
-    JNIEnv* env,
     int64_t delay) {
   auto task_runner = base::SequencedTaskRunner::GetCurrentDefault();
   base::android::PreFreezeBackgroundMemoryTrimmer::PostDelayedBackgroundTask(
@@ -24,8 +23,8 @@ static void JNI_MemoryPurgeManager_PostDelayedPurgeTaskOnUiThread(
       base::BindOnce([](base::MemoryReductionTaskContext task_type) {
         const bool called_from_pre_freeze =
             task_type == base::MemoryReductionTaskContext::kProactive;
-        Java_MemoryPurgeManager_doDelayedPurge(jni_zero::AttachCurrentThread(),
-                                               called_from_pre_freeze);
+        MemoryPurgeManagerJni::doDelayedPurge(jni_zero::AttachCurrentThread(),
+                                              called_from_pre_freeze);
       }),
       base::Milliseconds(static_cast<long>(delay)));
 }

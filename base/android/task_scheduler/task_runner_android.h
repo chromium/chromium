@@ -29,9 +29,9 @@ class BASE_EXPORT TaskRunnerAndroid {
 
   ~TaskRunnerAndroid();
 
-  void Destroy(JNIEnv* env);
+  void Destroy();
 
-  void PostDelayedTask(JNIEnv* env, int64_t delay, int32_t taskIndex);
+  void PostDelayedTask(int64_t delay, int32_t taskIndex);
 
   void PostDelayedTaskWithLocation(JNIEnv* env,
                                    int64_t delay,

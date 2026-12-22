@@ -47,19 +47,18 @@ class TraceEnabledObserver : public perfetto::TrackEventSessionObserver {
 
   void OnStart(const perfetto::DataSourceBase::StartArgs&) override {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    base::android::Java_TraceEvent_setEnabled(env, true);
-    base::android::Java_TraceEvent_setEventNameFilteringEnabled(
-        env, EventNameFilteringEnabled());
+    TraceEventJni::setEnabled(env, true);
+    TraceEventJni::setEventNameFilteringEnabled(env,
+                                                EventNameFilteringEnabled());
   }
 
   void OnStop(const perfetto::DataSourceBase::StopArgs& args) override {
     event_name_filtering_per_session_.erase(args.internal_instance_index);
 
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    base::android::Java_TraceEvent_setEnabled(
-        env, !event_name_filtering_per_session_.empty());
-    base::android::Java_TraceEvent_setEventNameFilteringEnabled(
-        env, EventNameFilteringEnabled());
+    TraceEventJni::setEnabled(env, !event_name_filtering_per_session_.empty());
+    TraceEventJni::setEventNameFilteringEnabled(env,
+                                                EventNameFilteringEnabled());
   }
 
  private:
@@ -85,11 +84,11 @@ class TraceEnabledObserver : public perfetto::TrackEventSessionObserver {
 }  // namespace
 
 static void JNI_TraceEvent_RegisterEnabledObserver(JNIEnv* env) {
-  base::android::Java_TraceEvent_setEnabled(env, base::TrackEvent::IsEnabled());
+  TraceEventJni::setEnabled(env, base::TrackEvent::IsEnabled());
   base::TrackEvent::AddSessionObserver(TraceEnabledObserver::GetInstance());
 }
 
-static bool JNI_TraceEvent_ViewHierarchyDumpEnabled(JNIEnv* env) {
+static bool JNI_TraceEvent_ViewHierarchyDumpEnabled() {
   return TRACE_EVENT_CATEGORY_ENABLED(kAndroidViewHierarchyTraceCategory);
 }
 
@@ -103,13 +102,12 @@ static void JNI_TraceEvent_InitViewHierarchyDump(
       [&](perfetto::EventContext ctx) {
         auto* event = ctx.event<perfetto::protos::pbzero::ChromeTrackEvent>();
         auto* dump = event->set_android_view_dump();
-        Java_TraceEvent_dumpViewHierarchy(env, reinterpret_cast<int64_t>(dump),
-                                          obj);
+        TraceEventJni::dumpViewHierarchy(env, reinterpret_cast<int64_t>(dump),
+                                         obj);
       });
 }
 
-static int64_t JNI_TraceEvent_StartActivityDump(JNIEnv* env,
-                                                const std::string& name,
+static int64_t JNI_TraceEvent_StartActivityDump(const std::string& name,
                                                 int64_t dump_proto_ptr) {
   auto* dump = reinterpret_cast<perfetto::protos::pbzero::AndroidViewDump*>(
       dump_proto_ptr);
@@ -118,8 +116,7 @@ static int64_t JNI_TraceEvent_StartActivityDump(JNIEnv* env,
   return reinterpret_cast<int64_t>(activity);
 }
 
-static void JNI_TraceEvent_AddViewDump(JNIEnv* env,
-                                       int32_t id,
+static void JNI_TraceEvent_AddViewDump(int32_t id,
                                        int32_t parent_id,
                                        bool is_shown,
                                        bool is_dirty,

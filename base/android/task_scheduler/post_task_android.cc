@@ -11,12 +11,12 @@ namespace base {
 
 // static
 void PostTaskAndroid::SignalNativeSchedulerReady() {
-  Java_PostTask_onNativeSchedulerReady(jni_zero::AttachCurrentThread());
+  PostTaskJni::onNativeSchedulerReady(jni_zero::AttachCurrentThread());
 }
 
 // static
 void PostTaskAndroid::ResetTaskRunnerForTesting() {
-  Java_PostTask_resetTaskRunner(jni_zero::AttachCurrentThread());
+  PostTaskJni::resetTaskRunner(jni_zero::AttachCurrentThread());
 }
 
 }  // namespace base

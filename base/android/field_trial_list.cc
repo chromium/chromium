@@ -51,18 +51,15 @@ TrialLogger* GetTrialLogger() {
 }  // namespace
 
 static std::string JNI_FieldTrialList_FindFullName(
-    JNIEnv* env,
     const std::string& trial_name) {
   return base::FieldTrialList::FindFullName(trial_name);
 }
 
-static bool JNI_FieldTrialList_TrialExists(JNIEnv* env,
-                                           const std::string& trial_name) {
+static bool JNI_FieldTrialList_TrialExists(const std::string& trial_name) {
   return base::FieldTrialList::TrialExists(trial_name);
 }
 
 static std::string JNI_FieldTrialList_GetVariationParameter(
-    JNIEnv* env,
     const std::string& trial_name,
     const std::string& parameter_key) {
   std::map<std::string, std::string> parameters;
@@ -77,11 +74,11 @@ static std::string JNI_FieldTrialList_GetVariationParameter(
 // friend the JNI function and is, in turn, friended by
 // FieldTrialListIncludingLowAnonymity which allows for the private
 // GetActiveFieldTrialGroups() to be reached.
-static void JNI_FieldTrialList_LogActiveTrials(JNIEnv* env);
+static void JNI_FieldTrialList_LogActiveTrials();
 
 class AndroidFieldTrialListLogActiveTrialsFriendHelper {
  private:
-  friend void ::JNI_FieldTrialList_LogActiveTrials(JNIEnv* env);
+  friend void ::JNI_FieldTrialList_LogActiveTrials();
 
   static bool AddObserver(base::FieldTrialList::Observer* observer) {
     return base::FieldTrialListIncludingLowAnonymity::AddObserver(observer);
@@ -94,7 +91,7 @@ class AndroidFieldTrialListLogActiveTrialsFriendHelper {
   }
 };
 
-static void JNI_FieldTrialList_LogActiveTrials(JNIEnv* env) {
+static void JNI_FieldTrialList_LogActiveTrials() {
   static int called_count = 0;
   DCHECK_EQ(called_count++, 0);  // This need only be called once.
 
@@ -111,8 +108,7 @@ static void JNI_FieldTrialList_LogActiveTrials(JNIEnv* env) {
   }
 }
 
-static bool JNI_FieldTrialList_CreateFieldTrial(JNIEnv* env,
-                                                const std::string& trial_name,
+static bool JNI_FieldTrialList_CreateFieldTrial(const std::string& trial_name,
                                                 const std::string& group_name) {
   return base::FieldTrialList::CreateFieldTrial(trial_name, group_name) !=
          nullptr;

@@ -13,7 +13,6 @@
 namespace base::android {
 
 static jni_zero::JniUniquePtr<ScopedBlockingCall> JNI_ScopedBlockingCall_Create(
-    JNIEnv* env,
     bool will_block) {
   return jni_zero::MakeUnique<ScopedBlockingCall>(
       FROM_HERE,

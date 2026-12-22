@@ -19,7 +19,7 @@ namespace android {
 
 bool GetDataDirectory(FilePath* result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string path = Java_PathUtils_getDataDirectory(env);
+  std::string path = PathUtilsJni::getDataDirectory(env);
   FilePath data_path(path);
   *result = data_path;
   return true;
@@ -27,7 +27,7 @@ bool GetDataDirectory(FilePath* result) {
 
 bool GetCacheDirectory(FilePath* result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string path = Java_PathUtils_getCacheDirectory(env);
+  std::string path = PathUtilsJni::getCacheDirectory(env);
   FilePath cache_path(path);
   *result = cache_path;
   return true;
@@ -35,7 +35,7 @@ bool GetCacheDirectory(FilePath* result) {
 
 bool GetThumbnailCacheDirectory(FilePath* result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string path = Java_PathUtils_getThumbnailCacheDirectory(env);
+  std::string path = PathUtilsJni::getThumbnailCacheDirectory(env);
   FilePath thumbnail_cache_path(path);
   *result = thumbnail_cache_path;
   return true;
@@ -43,7 +43,7 @@ bool GetThumbnailCacheDirectory(FilePath* result) {
 
 bool GetDownloadsDirectory(FilePath* result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string path = Java_PathUtils_getDownloadsDirectory(env);
+  std::string path = PathUtilsJni::getDownloadsDirectory(env);
   FilePath downloads_path(path);
   *result = downloads_path;
   return true;
@@ -87,7 +87,7 @@ bool GetNativeLibraryDirectory(FilePath* result) {
 
 bool GetExternalStorageDirectory(FilePath* result) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  std::string path = Java_PathUtils_getExternalStorageDirectory(env);
+  std::string path = PathUtilsJni::getExternalStorageDirectory(env);
   FilePath storage_path(path);
   *result = storage_path;
   return true;
@@ -95,7 +95,7 @@ bool GetExternalStorageDirectory(FilePath* result) {
 
 int64_t GetCacheQuotaBytes() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_PathUtils_getCacheQuotaBytes(env);
+  return PathUtilsJni::getCacheQuotaBytes(env);
 }
 
 }  // namespace android

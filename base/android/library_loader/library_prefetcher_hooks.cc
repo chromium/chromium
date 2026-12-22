@@ -14,12 +14,11 @@
 namespace base {
 namespace android {
 
-static void JNI_LibraryPrefetcher_PrefetchNativeLibraryForWebView(JNIEnv* env) {
+static void JNI_LibraryPrefetcher_PrefetchNativeLibraryForWebView() {
 #if BUILDFLAG(SUPPORTS_CODE_ORDERING)
   return NativeLibraryPrefetcher::PrefetchNativeLibrary();
 #endif
 }
-
 
 }  // namespace android
 }  // namespace base

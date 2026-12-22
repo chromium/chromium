@@ -13,9 +13,7 @@
 namespace base {
 namespace android {
 
-static void JNI_PathService_Override(JNIEnv* env,
-                                     int32_t what,
-                                     const std::string& path) {
+static void JNI_PathService_Override(int32_t what, const std::string& path) {
   PathService::Override(what, FilePath(path));
 }
 

@@ -56,8 +56,7 @@ static HistogramBase* HistogramFromHint(int64_t j_histogram_hint) {
   return reinterpret_cast<HistogramBase*>(j_histogram_hint);
 }
 
-void CheckHistogramArgs(JNIEnv* env,
-                        const std::string& histogram_name,
+void CheckHistogramArgs(const std::string& histogram_name,
                         int32_t expected_min,
                         int32_t expected_max,
                         size_t expected_bucket_count,
@@ -76,8 +75,7 @@ void CheckHistogramArgs(JNIEnv* env,
       << HistogramConstructionParamsToString(histogram);
 }
 
-HistogramBase* BooleanHistogram(JNIEnv* env,
-                                const std::string& histogram_name,
+HistogramBase* BooleanHistogram(const std::string& histogram_name,
                                 int64_t j_histogram_hint) {
   HistogramBase* histogram = HistogramFromHint(j_histogram_hint);
   if (histogram) {
@@ -89,8 +87,7 @@ HistogramBase* BooleanHistogram(JNIEnv* env,
   return histogram;
 }
 
-HistogramBase* ExponentialHistogram(JNIEnv* env,
-                                    const std::string& histogram_name,
+HistogramBase* ExponentialHistogram(const std::string& histogram_name,
                                     int64_t j_histogram_hint,
                                     int32_t j_min,
                                     int32_t j_max,
@@ -100,7 +97,7 @@ HistogramBase* ExponentialHistogram(JNIEnv* env,
   size_t num_buckets = static_cast<size_t>(j_num_buckets);
   HistogramBase* histogram = HistogramFromHint(j_histogram_hint);
   if (histogram) {
-    CheckHistogramArgs(env, histogram_name, min, max, num_buckets, histogram);
+    CheckHistogramArgs(histogram_name, min, max, num_buckets, histogram);
     return histogram;
   }
 
@@ -111,8 +108,7 @@ HistogramBase* ExponentialHistogram(JNIEnv* env,
   return histogram;
 }
 
-HistogramBase* LinearHistogram(JNIEnv* env,
-                               const std::string& j_histogram_name,
+HistogramBase* LinearHistogram(const std::string& j_histogram_name,
                                int64_t j_histogram_hint,
                                int32_t j_min,
                                int32_t j_max,
@@ -122,7 +118,7 @@ HistogramBase* LinearHistogram(JNIEnv* env,
   size_t num_buckets = static_cast<size_t>(j_num_buckets);
   HistogramBase* histogram = HistogramFromHint(j_histogram_hint);
   if (histogram) {
-    CheckHistogramArgs(env, j_histogram_name, min, max, num_buckets, histogram);
+    CheckHistogramArgs(j_histogram_name, min, max, num_buckets, histogram);
     return histogram;
   }
 
@@ -133,8 +129,7 @@ HistogramBase* LinearHistogram(JNIEnv* env,
   return histogram;
 }
 
-HistogramBase* SparseHistogram(JNIEnv* env,
-                               const std::string& histogram_name,
+HistogramBase* SparseHistogram(const std::string& histogram_name,
                                int64_t j_histogram_hint) {
   HistogramBase* histogram = HistogramFromHint(j_histogram_hint);
   if (histogram) {
@@ -159,19 +154,17 @@ static void OnActionRecorded(jni_zero::JavaRef<JCallback<jstring>> callback,
 }  // namespace
 
 static int64_t JNI_NativeUmaRecorder_RecordBooleanHistogram(
-    JNIEnv* env,
     const std::string& j_histogram_name,
     int64_t j_histogram_hint,
     bool j_sample) {
   bool sample = j_sample;
   HistogramBase* histogram =
-      BooleanHistogram(env, j_histogram_name, j_histogram_hint);
+      BooleanHistogram(j_histogram_name, j_histogram_hint);
   histogram->AddBoolean(sample);
   return reinterpret_cast<int64_t>(histogram);
 }
 
 static int64_t JNI_NativeUmaRecorder_RecordExponentialHistogram(
-    JNIEnv* env,
     const std::string& j_histogram_name,
     int64_t j_histogram_hint,
     int32_t j_sample,
@@ -180,13 +173,12 @@ static int64_t JNI_NativeUmaRecorder_RecordExponentialHistogram(
     int32_t j_num_buckets) {
   int sample = static_cast<int>(j_sample);
   HistogramBase* histogram = ExponentialHistogram(
-      env, j_histogram_name, j_histogram_hint, j_min, j_max, j_num_buckets);
+      j_histogram_name, j_histogram_hint, j_min, j_max, j_num_buckets);
   histogram->Add(sample);
   return reinterpret_cast<int64_t>(histogram);
 }
 
 static int64_t JNI_NativeUmaRecorder_RecordLinearHistogram(
-    JNIEnv* env,
     const std::string& j_histogram_name,
     int64_t j_histogram_hint,
     int32_t j_sample,
@@ -194,26 +186,24 @@ static int64_t JNI_NativeUmaRecorder_RecordLinearHistogram(
     int32_t j_max,
     int32_t j_num_buckets) {
   int sample = static_cast<int>(j_sample);
-  HistogramBase* histogram = LinearHistogram(
-      env, j_histogram_name, j_histogram_hint, j_min, j_max, j_num_buckets);
+  HistogramBase* histogram = LinearHistogram(j_histogram_name, j_histogram_hint,
+                                             j_min, j_max, j_num_buckets);
   histogram->Add(sample);
   return reinterpret_cast<int64_t>(histogram);
 }
 
 static int64_t JNI_NativeUmaRecorder_RecordSparseHistogram(
-    JNIEnv* env,
     const std::string& j_histogram_name,
     int64_t j_histogram_hint,
     int32_t j_sample) {
   int sample = static_cast<int>(j_sample);
   HistogramBase* histogram =
-      SparseHistogram(env, j_histogram_name, j_histogram_hint);
+      SparseHistogram(j_histogram_name, j_histogram_hint);
   histogram->Add(sample);
   return reinterpret_cast<int64_t>(histogram);
 }
 
 static void JNI_NativeUmaRecorder_RecordUserAction(
-    JNIEnv* env,
     const std::string& user_action_name,
     int64_t j_millis_since_event) {
   // Time values coming from Java need to be synchronized with TimeTick clock.
@@ -226,7 +216,6 @@ static void JNI_NativeUmaRecorder_RecordUserAction(
 // currently can't have test-specific native code packaged in test-specific Java
 // targets - see http://crbug.com/415945.
 static int32_t JNI_NativeUmaRecorder_GetHistogramValueCountForTesting(
-    JNIEnv* env,
     const std::string& name,
     int32_t sample,
     int64_t snapshot_ptr) {
@@ -249,7 +238,6 @@ static int32_t JNI_NativeUmaRecorder_GetHistogramValueCountForTesting(
 }
 
 static int32_t JNI_NativeUmaRecorder_GetHistogramTotalCountForTesting(
-    JNIEnv* env,
     const std::string& name,
     int64_t snapshot_ptr) {
   HistogramBase* histogram = StatisticsRecorder::FindHistogram(name);
@@ -272,7 +260,6 @@ static int32_t JNI_NativeUmaRecorder_GetHistogramTotalCountForTesting(
 // Returns an array with 3 entries for each bucket, representing (min, max,
 // count).
 static std::vector<int64_t> JNI_NativeUmaRecorder_GetHistogramSamplesForTesting(
-    JNIEnv* env,
     const std::string& name) {
   HistogramBase* histogram = StatisticsRecorder::FindHistogram(name);
   std::vector<int64_t> buckets;
@@ -297,8 +284,7 @@ static std::vector<int64_t> JNI_NativeUmaRecorder_GetHistogramSamplesForTesting(
   return buckets;
 }
 
-static int64_t JNI_NativeUmaRecorder_CreateHistogramSnapshotForTesting(
-    JNIEnv* env) {
+static int64_t JNI_NativeUmaRecorder_CreateHistogramSnapshotForTesting() {
   HistogramsSnapshot* snapshot = new HistogramsSnapshot();
   for (const auto* const histogram : StatisticsRecorder::GetHistograms()) {
     InsertOrAssign(*snapshot, histogram->histogram_name(),
@@ -308,25 +294,22 @@ static int64_t JNI_NativeUmaRecorder_CreateHistogramSnapshotForTesting(
 }
 
 static void JNI_NativeUmaRecorder_DestroyHistogramSnapshotForTesting(
-    JNIEnv* env,
     int64_t snapshot_ptr) {
   delete reinterpret_cast<HistogramsSnapshot*>(snapshot_ptr);
 }
 
 static int64_t JNI_NativeUmaRecorder_AddActionCallbackForTesting(
-    JNIEnv* env,
     jni_zero::JavaRef<JCallback<jstring>> callback) {
   // Create a wrapper for the ActionCallback, so it can life on the heap until
   // RemoveActionCallbackForTesting() is called.
   auto* wrapper = new ActionCallbackWrapper{base::BindRepeating(
       &OnActionRecorded,
-      jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(env, callback))};
+      jni_zero::ScopedJavaGlobalRef<JCallback<jstring>>(callback))};
   base::AddActionCallback(wrapper->action_callback);
   return reinterpret_cast<intptr_t>(wrapper);
 }
 
 static void JNI_NativeUmaRecorder_RemoveActionCallbackForTesting(
-    JNIEnv* env,
     int64_t callback_id) {
   DCHECK(callback_id);
   auto* wrapper = reinterpret_cast<ActionCallbackWrapper*>(callback_id);

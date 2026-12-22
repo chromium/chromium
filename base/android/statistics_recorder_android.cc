@@ -17,7 +17,6 @@ namespace base {
 namespace android {
 
 static std::string JNI_StatisticsRecorderAndroid_ToJson(
-    JNIEnv* env,
     JSONVerbosityLevel verbosityLevel) {
   return base::StatisticsRecorder::ToJSON(verbosityLevel);
 }

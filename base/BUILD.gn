@@ -1406,6 +1406,7 @@ _base = {
     public_deps += [
       ":base_shared_preferences_jni",
       ":content_uri_utils_jni",
+      ":java_handler_thread_jni",
       ":memory_coordinator_jni",
       ":process_launcher_jni",
       ":virtual_document_path_jni",
@@ -5246,7 +5247,6 @@ if (is_android) {
       "android/java/src/org/chromium/base/FieldTrialList.java",
       "android/java/src/org/chromium/base/ImportantFileWriterAndroid.java",
       "android/java/src/org/chromium/base/InputHintChecker.java",
-      "android/java/src/org/chromium/base/JavaHandlerThread.java",
       "android/java/src/org/chromium/base/LocaleUtils.java",
       "android/java/src/org/chromium/base/PathService.java",
       "android/java/src/org/chromium/base/PowerMonitor.java",
@@ -5301,6 +5301,12 @@ if (is_android) {
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/jni_zero:jni_zero_java",
     ]
+  }
+
+  # Split out of base_jni so java_handler_thread.h can include its shared JNI
+  # header without exposing all of base_jni in //base's public_deps.
+  generate_jni("java_handler_thread_jni") {
+    sources = [ "android/java/src/org/chromium/base/JavaHandlerThread.java" ]
   }
 
   generate_jni("token_jni") {
@@ -5462,6 +5468,7 @@ if (is_android) {
     ]
 
     deps = [
+      ":java_handler_thread_jni_java",
       "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
       "//third_party/androidx:androidx_annotation_annotation_java",
       "//third_party/jni_zero:jni_zero_java",
