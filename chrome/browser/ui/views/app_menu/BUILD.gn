@@ -108,7 +108,6 @@ source_set("impl") {
     "//chrome/browser/profiles:profile_manager",
     "//chrome/browser/search",
     "//chrome/browser/search_engines",
-    "//chrome/browser/send_tab_to_self",
     "//chrome/browser/sessions",
     "//chrome/browser/sharing_hub",
     "//chrome/browser/signin",
