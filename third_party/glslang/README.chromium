@@ -2,7 +2,7 @@ Name: Khronos reference front-end for GLSL and ESSL
 Short Name: glslang
 URL: https://github.com/KhronosGroup/glslang
 Version: N/A
-Revision: 58fad7613da453a9d0f0030bb10e53da27cf4b83
+Revision: 09a3ada069909a4d14d9a52567fff79a36237400
 Update Mechanism: Autoroll
 Security Critical: yes
 Shipped: no
