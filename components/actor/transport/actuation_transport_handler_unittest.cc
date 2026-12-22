@@ -519,11 +519,9 @@ TEST_F(ActuationTransportHandlerTest,
   const auto& act_reply = session_.sent_messages()[2];
   EXPECT_EQ(act_reply.task_id(), "server-task-1");
   EXPECT_EQ(act_reply.request_id(), "req_act_after_stop");
-  ASSERT_TRUE(act_reply.has_perform_actions());
-  EXPECT_EQ(act_reply.perform_actions().status(),
-            proto::PerformActionsResponse::STATUS_TAB_DISCONNECTED);
-  EXPECT_EQ(act_reply.perform_actions().action_status_code(),
-            static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+  ASSERT_TRUE(act_reply.has_task_stopped());
+  EXPECT_EQ(act_reply.task_stopped().reason(),
+            proto::TaskStopped::TASK_NOT_FOUND);
 }
 
 TEST_F(ActuationTransportHandlerTest,
@@ -641,8 +639,8 @@ TEST_F(ActuationTransportHandlerTest,
                       act_msg.SerializeAsString());
   EXPECT_FALSE(delegate_->last_act_task_id().has_value());
   ASSERT_EQ(session_.sent_messages().size(), 3u);
-  EXPECT_EQ(session_.sent_messages()[2].perform_actions().status(),
-            proto::PerformActionsResponse::STATUS_TAB_DISCONNECTED);
+  EXPECT_EQ(session_.sent_messages()[2].task_stopped().reason(),
+            proto::TaskStopped::TASK_NOT_FOUND);
 }
 
 TEST_F(ActuationTransportHandlerTest,
@@ -889,11 +887,9 @@ TEST_F(ActuationTransportHandlerTest, ActRejectsUnownedTask) {
   const auto& upstream = session_.sent_messages()[0];
   EXPECT_EQ(upstream.task_id(), "server-task-unowned");
   EXPECT_EQ(upstream.request_id(), "req_act_unowned");
-  ASSERT_TRUE(upstream.has_perform_actions());
-  EXPECT_EQ(upstream.perform_actions().status(),
-            proto::PerformActionsResponse::STATUS_TAB_DISCONNECTED);
-  EXPECT_EQ(upstream.perform_actions().action_status_code(),
-            static_cast<int32_t>(mojom::ActionResultCode::kTaskWentAway));
+  ASSERT_TRUE(upstream.has_task_stopped());
+  EXPECT_EQ(upstream.task_stopped().reason(),
+            proto::TaskStopped::TASK_NOT_FOUND);
 }
 
 TEST_F(ActuationTransportHandlerTest,
@@ -1010,9 +1006,9 @@ TEST_F(ActuationTransportHandlerTest,
   ASSERT_EQ(session_.sent_messages().size(), 1u);
   EXPECT_EQ(session_.sent_messages()[0].task_id(), "server-task-unowned");
   EXPECT_EQ(session_.sent_messages()[0].request_id(), "req_pause_unowned");
-  ASSERT_TRUE(session_.sent_messages()[0].has_pause_task());
-  EXPECT_EQ(session_.sent_messages()[0].pause_task().status(),
-            proto::PauseTaskResponse::STATUS_FAILED);
+  ASSERT_TRUE(session_.sent_messages()[0].has_task_stopped());
+  EXPECT_EQ(session_.sent_messages()[0].task_stopped().reason(),
+            proto::TaskStopped::TASK_NOT_FOUND);
 
   proto::ServerToBrowserPayload start_msg;
   start_msg.set_task_id("server-task-pending");
@@ -1086,9 +1082,9 @@ TEST_F(ActuationTransportHandlerTest,
   ASSERT_EQ(session_.sent_messages().size(), 1u);
   EXPECT_EQ(session_.sent_messages()[0].task_id(), "server-task-unowned");
   EXPECT_EQ(session_.sent_messages()[0].request_id(), "req_resume_unowned");
-  ASSERT_TRUE(session_.sent_messages()[0].has_resume_task());
-  EXPECT_EQ(session_.sent_messages()[0].resume_task().status(),
-            proto::ResumeTaskResponse::STATUS_FAILED);
+  ASSERT_TRUE(session_.sent_messages()[0].has_task_stopped());
+  EXPECT_EQ(session_.sent_messages()[0].task_stopped().reason(),
+            proto::TaskStopped::TASK_NOT_FOUND);
 
   proto::ServerToBrowserPayload start_msg;
   start_msg.set_task_id("server-task-pending");
@@ -1191,11 +1187,9 @@ TEST_F(ActuationTransportHandlerTest,
   ASSERT_EQ(session_.sent_messages().size(), 1u);
   EXPECT_EQ(session_.sent_messages()[0].task_id(), "server-task-unowned");
   EXPECT_EQ(session_.sent_messages()[0].request_id(), "req_resolve_unowned");
-  ASSERT_TRUE(session_.sent_messages()[0].has_resolve_yield());
-  EXPECT_EQ(session_.sent_messages()[0].resolve_yield().status(),
-            proto::ResolveYieldResponse::STATUS_YIELD_NOT_FOUND_OR_EXPIRED);
-  EXPECT_FALSE(
-      session_.sent_messages()[0].resolve_yield().has_perform_actions());
+  ASSERT_TRUE(session_.sent_messages()[0].has_task_stopped());
+  EXPECT_EQ(session_.sent_messages()[0].task_stopped().reason(),
+            proto::TaskStopped::TASK_NOT_FOUND);
 
   proto::ServerToBrowserPayload start_msg;
   start_msg.set_task_id("server-task-pending");

@@ -91,6 +91,12 @@ class ActuationTransportHandler : public stream_transport::TransportHandler {
                               const std::string& task_id_str,
                               proto::ResolveYieldResponse response);
 
+  // Tells the server that the task is no longer running, in reply to
+  // `request_id`.
+  void SendTaskStopped(const std::string& request_id,
+                       const std::string& task_id_str,
+                       proto::TaskStopped task_stopped);
+
   void MaybeEraseStoppedTask(const std::string& task_id_str,
                              const proto::PerformActionsResponse& response);
 
