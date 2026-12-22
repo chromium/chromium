@@ -30,6 +30,7 @@ component("webrtc") {
   deps = [
     "//base",
     "//build:chromecast_buildflags",
+    "//build/config/chromebox_for_meetings:buildflags",
     "//media",
     "//third_party/webrtc_overrides:webrtc_component",
   ]
@@ -51,6 +52,7 @@ source_set("unit_tests") {
     "//base",
     "//base/test:test_support",
     "//build:chromecast_buildflags",
+    "//build/config/chromebox_for_meetings:buildflags",
     "//media:test_support",
     "//media/webrtc",
     "//testing/gmock",

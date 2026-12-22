@@ -13,6 +13,7 @@
 #include "base/time/time.h"
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
+#include "build/config/chromebox_for_meetings/buildflags.h"
 #include "media/base/media_switches.h"
 #include "media/webrtc/webrtc_features.h"
 #include "third_party/webrtc/api/audio/audio_processing.h"
@@ -84,6 +85,13 @@ void ConfigAutomaticGainControl(const AudioProcessingSettings& settings,
   // Enable AGC2 digital.
   apm_config.gain_controller2.enabled = true;
   apm_config.gain_controller2.adaptive_digital.enabled = true;
+#if BUILDFLAG(PLATFORM_CFM)
+  // Allow gain adaptation to quieter speakers in conference rooms where
+  // multiple participants share one microphone.
+  apm_config.gain_controller2.adaptive_digital.ignore_background_speech = false;
+#else
+  apm_config.gain_controller2.adaptive_digital.ignore_background_speech = true;
+#endif
   // Entirely disable AGC1.
   apm_config.gain_controller1.enabled = false;
   apm_config.gain_controller1.analog_gain_controller.enabled = false;

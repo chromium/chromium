@@ -8,6 +8,7 @@
 #include "base/test/scoped_feature_list.h"
 #include "build/build_config.h"
 #include "build/chromecast_buildflags.h"
+#include "build/config/chromebox_for_meetings/buildflags.h"
 #include "media/webrtc/webrtc_features.h"
 #include "testing/gtest/include/gtest/gtest.h"
 
@@ -113,6 +114,19 @@ TEST(CreateWebRtcAudioProcessingModuleTest,
     GTEST_SUCCEED() << "No input volume controller is enabled.";
   }
   EXPECT_NE(agc1_enabled, agc2_enabled);
+}
+
+TEST(CreateWebRtcAudioProcessingModuleTest,
+     Agc2IgnoreBackgroundSpeechDefaultMatchesPlatform) {
+  auto config = CreateApmGetConfig(
+      /*settings=*/{.automatic_gain_control = true});
+#if BUILDFLAG(PLATFORM_CFM)
+  EXPECT_FALSE(
+      config.gain_controller2.adaptive_digital.ignore_background_speech);
+#else
+  EXPECT_TRUE(
+      config.gain_controller2.adaptive_digital.ignore_background_speech);
+#endif
 }
 #else
 TEST(CreateWebRtcAudioProcessingModuleTest,
