@@ -6,6 +6,7 @@
 
 #include <stddef.h>
 
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -258,12 +259,18 @@ void TranslateAgent::RunLanguageDetectionAndRegisterPage(
 
   LanguageDetectionDetails details;
   std::string language;
+  const std::optional<base::i18n::LanguageTag> content_language_tag =
+      base::i18n::GetLanguageTagFromString(content_language);
+  const std::optional<base::i18n::LanguageTag> html_lang_tag =
+      base::i18n::GetLanguageTagFromString(html_lang);
   if (page_contents_length_ == 0) {
     // If captured content is empty do not run language detection and
     // only use page-provided languages.
-    language = translate::DeterminePageLanguageNoModel(
-        content_language, html_lang,
-        translate::LanguageVerificationType::kNoPageContent);
+    language =
+        std::string(translate::DeterminePageLanguageNoModel(
+                        content_language_tag, html_lang_tag,
+                        translate::LanguageVerificationType::kNoPageContent)
+                        .tag_string());
   } else if (translate::IsTFLiteLanguageDetectionEnabled()) {
     // Use TFLite and page contents to assist with language detection.
     bool is_available = translate_language_detection_model_->IsAvailable();
@@ -275,9 +282,11 @@ void TranslateAgent::RunLanguageDetectionAndRegisterPage(
                   model_reliability_score)
             // If the model is not available do not run language
             // detection and only use page-provided languages.
-            : translate::DeterminePageLanguageNoModel(
-                  content_language, html_lang,
-                  translate::LanguageVerificationType::kModelNotAvailable);
+            : std::string(
+                  translate::DeterminePageLanguageNoModel(
+                      content_language_tag, html_lang_tag,
+                      translate::LanguageVerificationType::kModelNotAvailable)
+                      .tag_string());
     UMA_HISTOGRAM_BOOLEAN(
         "LanguageDetection.TFLiteModel.WasModelAvailableForDetection",
         is_available);
@@ -292,13 +301,11 @@ void TranslateAgent::RunLanguageDetectionAndRegisterPage(
     // Use CLD3 and page contents to assist with language detection.
     base::i18n::LanguageTag model_detected_tag =
         base::i18n::GetKnownLanguageTag("und");
-    language = DeterminePageLanguage(
-        base::i18n::GetLanguageTagFromString(content_language)
-            .value_or(base::i18n::GetKnownLanguageTag("und")),
-        base::i18n::GetLanguageTagFromString(html_lang).value_or(
-            base::i18n::GetKnownLanguageTag("und")),
-        contents, &model_detected_tag, &is_model_reliable,
-        model_reliability_score);
+    language = std::string(
+        DeterminePageLanguage(content_language_tag, html_lang_tag, contents,
+                              &model_detected_tag, &is_model_reliable,
+                              model_reliability_score)
+            .tag_string());
     model_detected_language = std::string(model_detected_tag.tag_string());
     detection_model_version = kCLDModelVersion;
     details.has_run_lang_detection = true;

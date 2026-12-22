@@ -19,6 +19,8 @@ source_set("browser") {
   deps = [
     ":language_detection_js",
     "//base",
+    "//base:i18n",
+    "//base/i18n:language_tag",
     "//components/language/core/browser",
     "//components/prefs",
     "//components/translate/core/browser:translate_pref_names",

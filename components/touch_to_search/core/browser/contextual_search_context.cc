@@ -4,6 +4,8 @@
 
 #include "components/touch_to_search/core/browser/contextual_search_context.h"
 
+#include <optional>
+
 #include "base/i18n/language_tag.h"
 #include "components/language_detection/core/constants.h"
 #include "components/translate/core/language_detection/language_detection_util.h"
@@ -62,10 +64,12 @@ std::string ContextualSearchContext::GetReliableLanguage(
       base::i18n::GetKnownLanguageTag("und");
   bool is_model_reliable;
   float model_reliability_score;
-  std::string language = translate::DeterminePageLanguage(
-      /*code=*/base::i18n::GetKnownLanguageTag("und"),
-      /*html_lang=*/base::i18n::GetKnownLanguageTag("und"), contents,
-      &model_detected_language, &is_model_reliable, model_reliability_score);
+  std::string language = std::string(
+      translate::DeterminePageLanguage(
+          /*code=*/std::nullopt,
+          /*html_lang=*/std::nullopt, contents, &model_detected_language,
+          &is_model_reliable, model_reliability_score)
+          .tag_string());
   // Make sure we return an empty string when unreliable or an unknown result.
   if (!is_model_reliable ||
       language == language_detection::kUnknownLanguageCode) {

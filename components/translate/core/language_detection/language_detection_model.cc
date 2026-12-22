@@ -4,6 +4,8 @@
 
 #include "components/translate/core/language_detection/language_detection_model.h"
 
+#include <optional>
+
 #include "base/functional/callback.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
@@ -74,14 +76,17 @@ std::string LanguageDetectionModel::DeterminePageLanguage(
 
   std::string utf8_contents = base::UTF16ToUTF8(contents);
 
+  const std::optional<base::i18n::LanguageTag> code_tag =
+      base::i18n::GetLanguageTagFromString(code);
+  const std::optional<base::i18n::LanguageTag> html_lang_tag =
+      base::i18n::GetLanguageTagFromString(html_lang);
+
   // If the content is shorter than the minimum content length, return early
   // without attempting detection.
   if (utf8_contents.length() < kMinimumContentLengthBytes) {
     return std::string(translate::DeterminePageLanguage(
-                           base::i18n::GetLanguageTagFromString(code).value_or(
-                               base::i18n::GetKnownLanguageTag("und")),
-                           html_lang, base::i18n::GetKnownLanguageTag("und"),
-                           false)
+                           code_tag, html_lang_tag,
+                           base::i18n::GetKnownLanguageTag("und"), false)
                            .tag_string());
   }
 
@@ -113,11 +118,10 @@ std::string LanguageDetectionModel::DeterminePageLanguage(
   }
 
   LOCAL_HISTOGRAM_BOOLEAN("LanguageDetection.TFLite.DidAttemptDetection", true);
-  return std::string(translate::DeterminePageLanguage(
-                         base::i18n::GetLanguageTagFromString(code).value_or(
-                             base::i18n::GetKnownLanguageTag("und")),
-                         html_lang, translate_final_prediction, is_reliable)
-                         .tag_string());
+  return std::string(
+      translate::DeterminePageLanguage(code_tag, html_lang_tag,
+                                       translate_final_prediction, is_reliable)
+          .tag_string());
 }
 
 language_detection::Prediction LanguageDetectionModel::DetectLanguage(

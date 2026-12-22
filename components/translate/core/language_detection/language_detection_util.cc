@@ -7,6 +7,7 @@
 #include <stddef.h>
 
 #include <array>
+#include <optional>
 #include <string_view>
 
 #include "base/containers/fixed_flat_set.h"
@@ -59,8 +60,9 @@ bool IsSameOrSimilarLanguages(const LanguageTag& first_lang,
 // in the Content-Language, to a language supported by Translate, with the
 // exception of generic Chinese (see below). Returns nullopt if there is no
 // match.
-std::optional<LanguageTag> GetTranslateLanguage(const LanguageTag& tag) {
-  if (tag.IsUndefined()) {
+std::optional<LanguageTag> GetTranslateLanguage(
+    const std::optional<LanguageTag>& tag) {
+  if (!tag || tag->IsUndefined()) {
     return std::nullopt;
   }
   // Translate has no generic Chinese, only Chinese (Simplified) and Chinese
@@ -68,18 +70,17 @@ std::optional<LanguageTag> GetTranslateLanguage(const LanguageTag& tag) {
   // the model can complement the script from the page contents (see
   // CanModelComplementSubCode()) and no translation is offered from a guessed
   // script when the model cannot tell. See crbug.com/575677364.
-  if (tag == kGenericChinese) {
-    return tag;
+  if (*tag == kGenericChinese) {
+    return *tag;
   }
-  return GetTranslateLanguageMatcher().Match(tag);
+  return GetTranslateLanguageMatcher().Match(*tag);
 }
 
-// Get page language from html language code if it is not empty, otherwise get
-// page language from Content-Language code. It returns nullopt when none are
-// valid.
+// Get page language from html language tag if valid, otherwise get page
+// language from Content-Language tag. It returns nullopt when none are valid.
 std::optional<LanguageTag> GetHTMLOrHTTPContentLanguage(
-    const LanguageTag& content_lang,
-    const LanguageTag& html_lang) {
+    const std::optional<LanguageTag>& content_lang,
+    const std::optional<LanguageTag>& html_lang) {
   // Check if html lang attribute is valid.
   std::optional<LanguageTag> html_lang_tag = GetTranslateLanguage(html_lang);
   if (html_lang_tag) {
@@ -188,8 +189,8 @@ std::optional<LanguageTag> DetermineTextLanguage(
                                 is_detection_reliable);
 }
 
-std::string DeterminePageLanguage(const LanguageTag& code,
-                                  const LanguageTag& html_lang,
+LanguageTag DeterminePageLanguage(const std::optional<LanguageTag>& code,
+                                  const std::optional<LanguageTag>& html_lang,
                                   const std::u16string& contents,
                                   LanguageTag* model_detected_language,
                                   bool* is_model_reliable,
@@ -213,31 +214,26 @@ std::string DeterminePageLanguage(const LanguageTag& code,
           .Match(detected_language_tag)
           .value_or(GetKnownLanguageTag("und"));
 
-  return std::string(DeterminePageLanguage(code, html_lang.tag_string(),
-                                           translate_detected_tag, is_reliable)
-                         .tag_string());
+  return DeterminePageLanguage(code, html_lang, translate_detected_tag,
+                               is_reliable);
 }
 
-std::string DeterminePageLanguageNoModel(
-    std::string_view code,
-    std::string_view html_lang,
+LanguageTag DeterminePageLanguageNoModel(
+    const std::optional<LanguageTag>& code,
+    const std::optional<LanguageTag>& html_lang,
     LanguageVerificationType language_verification_type) {
   translate::ReportLanguageVerification(language_verification_type);
-  std::optional<LanguageTag> language = GetHTMLOrHTTPContentLanguage(
-      GetLanguageTagFromString(code).value_or(GetKnownLanguageTag("und")),
-      GetLanguageTagFromString(html_lang).value_or(GetKnownLanguageTag("und")));
-  return !language.has_value() ? language_detection::kUnknownLanguageCode
-                               : std::string(language->tag_string());
+  return GetHTMLOrHTTPContentLanguage(code, html_lang)
+      .value_or(GetKnownLanguageTag("und"));
 }
 
 // Now consider the web page language details along with the contents language.
-LanguageTag DeterminePageLanguage(const LanguageTag& code,
-                                  std::string_view html_lang,
+LanguageTag DeterminePageLanguage(const std::optional<LanguageTag>& code,
+                                  const std::optional<LanguageTag>& html_lang,
                                   const LanguageTag& model_detected_language,
                                   bool is_model_reliable) {
-  std::optional<LanguageTag> language = GetHTMLOrHTTPContentLanguage(
-      code,
-      GetLanguageTagFromString(html_lang).value_or(GetKnownLanguageTag("und")));
+  std::optional<LanguageTag> language =
+      GetHTMLOrHTTPContentLanguage(code, html_lang);
   // If |language| is nullopt, just use model result even though it might be
   // "und".
   if (!language.has_value()) {

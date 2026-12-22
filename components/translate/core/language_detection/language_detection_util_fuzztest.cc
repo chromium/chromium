@@ -2,6 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
+#include <optional>
 #include <string>
 
 #include "base/i18n/language_tag.h"
@@ -22,12 +23,9 @@ void DeterminePageLanguageDoesNotCrash(std::string code,
 
   // Fuzzed function call:
   translate::DeterminePageLanguage(
-      base::i18n::GetLanguageTagFromString(code).value_or(
-          base::i18n::GetKnownLanguageTag("und")),
-      base::i18n::GetLanguageTagFromString(html_lang).value_or(
-          base::i18n::GetKnownLanguageTag("und")),
-      content, &model_detected_language, &is_model_reliable,
-      model_reliability_score);
+      base::i18n::GetLanguageTagFromString(code),
+      base::i18n::GetLanguageTagFromString(html_lang), content,
+      &model_detected_language, &is_model_reliable, model_reliability_score);
 }
 
 // Note: Once chromium support adding fuzztests in unittests, this file could

@@ -22,6 +22,7 @@ static_library("browser") {
   ]
   deps = [
     "//base",
+    "//base/i18n:language_tag",
     "//components/language_detection/core",
     "//components/search_engines",
     "//components/touch_to_search:buildflags",

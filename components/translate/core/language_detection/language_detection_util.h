@@ -36,18 +36,18 @@ std::optional<base::i18n::LanguageTag> DetermineTextLanguage(
 
 // Determines page language from content header and html lang when no model is
 // available.
-std::string DeterminePageLanguageNoModel(
-    std::string_view content_lang,
-    std::string_view html_lang,
+base::i18n::LanguageTag DeterminePageLanguageNoModel(
+    const std::optional<base::i18n::LanguageTag>& content_lang,
+    const std::optional<base::i18n::LanguageTag>& html_lang,
     translate::LanguageVerificationType language_verification_type);
 
 // Determines page language from content header, html lang and contents.
 // Returns the contents language results in |model_detected_language| and
 // |is_model_reliable| and the model's confidence it its detection language
 // in |model_reliability_score|.
-std::string DeterminePageLanguage(
-    const base::i18n::LanguageTag& code,
-    const base::i18n::LanguageTag& html_lang,
+base::i18n::LanguageTag DeterminePageLanguage(
+    const std::optional<base::i18n::LanguageTag>& code,
+    const std::optional<base::i18n::LanguageTag>& html_lang,
     const std::u16string& contents,
     base::i18n::LanguageTag* model_detected_language,
     bool* is_model_reliable,
@@ -56,8 +56,8 @@ std::string DeterminePageLanguage(
 // Determines content page language from Content-Language tag and contents
 // language.
 base::i18n::LanguageTag DeterminePageLanguage(
-    const base::i18n::LanguageTag& code,
-    std::string_view html_lang,
+    const std::optional<base::i18n::LanguageTag>& code,
+    const std::optional<base::i18n::LanguageTag>& html_lang,
     const base::i18n::LanguageTag& model_detected_language,
     bool is_model_reliable);
 

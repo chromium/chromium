@@ -53,6 +53,7 @@ test("language_detection_util_fuzztest") {
 
   deps = [
     ":language_detection",
+    "//base:i18n",
     "//testing/gtest",
     "//third_party/fuzztest:fuzztest_gtest_main",
   ]

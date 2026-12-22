@@ -12,6 +12,8 @@ static_library("renderer") {
 
   deps = [
     "//base",
+    "//base:i18n",
+    "//base/i18n:language_tag",
     "//components/language_detection/content/renderer:agent",
     "//components/language_detection/core",
     "//components/translate/content/common",

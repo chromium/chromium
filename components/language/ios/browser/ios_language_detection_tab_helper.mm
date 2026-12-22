@@ -4,6 +4,8 @@
 
 #include "components/language/ios/browser/ios_language_detection_tab_helper.h"
 
+#include <optional>
+
 #include "base/functional/bind.h"
 #include "base/i18n/language_tag.h"
 #include "base/i18n/tag_converters.h"
@@ -210,13 +212,12 @@ std::string IOSLanguageDetectionTabHelper::DeterminePageLanguage(
   }
   base::i18n::LanguageTag model_detected_tag =
       base::i18n::GetKnownLanguageTag("und");
-  std::string language = ::translate::DeterminePageLanguage(
-      base::i18n::GetLanguageTagFromString(code).value_or(
-          base::i18n::GetKnownLanguageTag("und")),
-      base::i18n::GetLanguageTagFromString(html_lang).value_or(
-          base::i18n::GetKnownLanguageTag("und")),
-      contents, &model_detected_tag, is_model_reliable,
-      model_reliability_score);
+  std::string language = std::string(
+      ::translate::DeterminePageLanguage(
+          base::i18n::GetLanguageTagFromString(code),
+          base::i18n::GetLanguageTagFromString(html_lang), contents,
+          &model_detected_tag, is_model_reliable, model_reliability_score)
+          .tag_string());
   if (model_detected_language) {
     *model_detected_language = std::string(model_detected_tag.tag_string());
   }

@@ -4,6 +4,7 @@
 
 #include "components/translate/core/language_detection/language_detection_util.h"
 
+#include <optional>
 #include <string>
 
 #include "base/i18n/language_tag.h"
@@ -63,11 +64,10 @@ TEST(LanguageDetectionUtilTest, CLDDisagreeWithWrongLanguageCode) {
       base::i18n::GetKnownLanguageTag("und");
   bool is_model_reliable;
   float model_reliability_score = 0.0;
-  std::string language = translate::DeterminePageLanguage(
-      base::i18n::GetKnownLanguageTag("ja"),
-      base::i18n::GetKnownLanguageTag("und"), contents,
+  base::i18n::LanguageTag language = translate::DeterminePageLanguage(
+      base::i18n::GetKnownLanguageTag("ja"), std::nullopt, contents,
       &model_detected_language, &is_model_reliable, model_reliability_score);
-  EXPECT_EQ(language_detection::kUnknownLanguageCode, language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("und"), language);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), model_detected_language);
   EXPECT_TRUE(is_model_reliable);
   EXPECT_GT(model_reliability_score, 0.5);
@@ -86,11 +86,10 @@ TEST(LanguageDetectionUtilTest, CLDAgreeWithLanguageCodeHavingCountryCode) {
       base::i18n::GetKnownLanguageTag("und");
   bool is_model_reliable;
   float model_reliability_score = 0.0;
-  std::string language = translate::DeterminePageLanguage(
-      base::i18n::GetKnownLanguageTag("en-US"),
-      base::i18n::GetKnownLanguageTag("und"), contents,
+  base::i18n::LanguageTag language = translate::DeterminePageLanguage(
+      base::i18n::GetKnownLanguageTag("en-US"), std::nullopt, contents,
       &model_detected_language, &is_model_reliable, model_reliability_score);
-  EXPECT_EQ("en", language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), language);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), model_detected_language);
   EXPECT_TRUE(is_model_reliable);
   EXPECT_GT(model_reliability_score, 0.5);
@@ -110,12 +109,10 @@ TEST(LanguageDetectionUtilTest, InvalidLanguageMetaTagProviding) {
       base::i18n::GetKnownLanguageTag("und");
   bool is_model_reliable;
   float model_reliability_score = 0.0;
-  std::string language = translate::DeterminePageLanguage(
-      base::i18n::GetLanguageTagFromString("utf-8").value_or(
-          base::i18n::GetKnownLanguageTag("und")),
-      base::i18n::GetKnownLanguageTag("und"), contents,
+  base::i18n::LanguageTag language = translate::DeterminePageLanguage(
+      base::i18n::GetLanguageTagFromString("utf-8"), std::nullopt, contents,
       &model_detected_language, &is_model_reliable, model_reliability_score);
-  EXPECT_EQ("en", language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), language);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), model_detected_language);
   EXPECT_TRUE(is_model_reliable);
   EXPECT_GT(model_reliability_score, 0.5);
@@ -134,11 +131,11 @@ TEST(LanguageDetectionUtilTest, AdoptHtmlLang) {
       base::i18n::GetKnownLanguageTag("und");
   bool is_model_reliable;
   float model_reliability_score = 0.0;
-  std::string language = translate::DeterminePageLanguage(
+  base::i18n::LanguageTag language = translate::DeterminePageLanguage(
       base::i18n::GetKnownLanguageTag("ja"),
       base::i18n::GetKnownLanguageTag("en"), contents, &model_detected_language,
       &is_model_reliable, model_reliability_score);
-  EXPECT_EQ("en", language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), language);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("en"), model_detected_language);
   EXPECT_TRUE(is_model_reliable);
   EXPECT_GT(model_reliability_score, 0.5);
@@ -176,11 +173,10 @@ TEST(LanguageDetectionUtilTest, ShortContentHttpLanguage) {
       base::i18n::GetKnownLanguageTag("und");
   bool is_model_reliable = false;
   float model_reliability_score = 0.0;
-  std::string language = translate::DeterminePageLanguage(
-      base::i18n::GetKnownLanguageTag("fr"),
-      base::i18n::GetKnownLanguageTag("und"), u"123456",
+  base::i18n::LanguageTag language = translate::DeterminePageLanguage(
+      base::i18n::GetKnownLanguageTag("fr"), std::nullopt, u"123456",
       &model_detected_language, &is_model_reliable, model_reliability_score);
-  EXPECT_EQ("fr", language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("fr"), language);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("und"), model_detected_language);
 }
 
@@ -192,25 +188,33 @@ TEST(LanguageDetectionUtilTest, ModelComplementsGenericChinese) {
   // From the html lang attribute.
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-TW"),
             translate::DeterminePageLanguage(
-                /*code=*/base::i18n::GetKnownLanguageTag("und"),
-                /*html_lang=*/"zh", base::i18n::GetKnownLanguageTag("zh-TW"),
+                /*code=*/std::nullopt,
+                /*html_lang=*/base::i18n::GetKnownLanguageTag("zh"),
+                /*model_detected_language=*/
+                base::i18n::GetKnownLanguageTag("zh-TW"),
                 /*is_model_reliable=*/true));
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-CN"),
             translate::DeterminePageLanguage(
-                /*code=*/base::i18n::GetKnownLanguageTag("und"),
-                /*html_lang=*/"zh", base::i18n::GetKnownLanguageTag("zh-CN"),
+                /*code=*/std::nullopt,
+                /*html_lang=*/base::i18n::GetKnownLanguageTag("zh"),
+                /*model_detected_language=*/
+                base::i18n::GetKnownLanguageTag("zh-CN"),
                 /*is_model_reliable=*/true));
 
   // From the Content-Language.
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-TW"),
             translate::DeterminePageLanguage(
                 /*code=*/base::i18n::GetKnownLanguageTag("zh"),
-                /*html_lang=*/"", base::i18n::GetKnownLanguageTag("zh-TW"),
+                /*html_lang=*/std::nullopt,
+                /*model_detected_language=*/
+                base::i18n::GetKnownLanguageTag("zh-TW"),
                 /*is_model_reliable=*/true));
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-CN"),
             translate::DeterminePageLanguage(
                 /*code=*/base::i18n::GetKnownLanguageTag("zh"),
-                /*html_lang=*/"", base::i18n::GetKnownLanguageTag("zh-CN"),
+                /*html_lang=*/std::nullopt,
+                /*model_detected_language=*/
+                base::i18n::GetKnownLanguageTag("zh-CN"),
                 /*is_model_reliable=*/true));
 
   histogram_tester.ExpectUniqueSample(
@@ -223,54 +227,70 @@ TEST(LanguageDetectionUtilTest, ModelComplementsGenericChinese) {
 TEST(LanguageDetectionUtilTest, GenericChineseWithoutModelLanguage) {
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh"),
             translate::DeterminePageLanguage(
-                /*code=*/base::i18n::GetKnownLanguageTag("und"),
-                /*html_lang=*/"zh", base::i18n::GetKnownLanguageTag("und"),
+                /*code=*/std::nullopt,
+                /*html_lang=*/base::i18n::GetKnownLanguageTag("zh"),
+                base::i18n::GetKnownLanguageTag("und"),
                 /*is_model_reliable=*/false));
+  EXPECT_EQ(
+      base::i18n::GetKnownLanguageTag("zh"),
+      translate::DeterminePageLanguage(
+          /*code=*/base::i18n::GetKnownLanguageTag("zh"),
+          /*html_lang=*/std::nullopt, base::i18n::GetKnownLanguageTag("und"),
+          /*is_model_reliable=*/false));
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh"),
-            translate::DeterminePageLanguage(
-                /*code=*/base::i18n::GetKnownLanguageTag("zh"),
-                /*html_lang=*/"", base::i18n::GetKnownLanguageTag("und"),
-                /*is_model_reliable=*/false));
-  EXPECT_EQ("zh", translate::DeterminePageLanguageNoModel(
-                      /*content_lang=*/"", /*html_lang=*/"zh",
-                      translate::LanguageVerificationType::kNoPageContent));
-  EXPECT_EQ("zh", translate::DeterminePageLanguageNoModel(
-                      /*content_lang=*/"zh", /*html_lang=*/"",
-                      translate::LanguageVerificationType::kNoPageContent));
+            translate::DeterminePageLanguageNoModel(
+                /*content_lang=*/std::nullopt,
+                /*html_lang=*/base::i18n::GetKnownLanguageTag("zh"),
+                translate::LanguageVerificationType::kNoPageContent));
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh"),
+            translate::DeterminePageLanguageNoModel(
+                /*content_lang=*/base::i18n::GetKnownLanguageTag("zh"),
+                /*html_lang=*/std::nullopt,
+                translate::LanguageVerificationType::kNoPageContent));
 }
 
 // Tests that Chinese with a script or a region declared by the page is matched
 // to a Translate language, and that it is preferred over the model language.
 TEST(LanguageDetectionUtilTest, ChineseWithScriptOrRegion) {
   struct {
-    const char* html_lang;
+    base::i18n::LanguageTag html_lang;
     base::i18n::LanguageTag expected_language;
   } kTestCases[] = {
-      {"zh-TW", base::i18n::GetKnownLanguageTag("zh-TW")},
-      {"zh-HK", base::i18n::GetKnownLanguageTag("zh-TW")},
-      {"zh-Hant", base::i18n::GetKnownLanguageTag("zh-TW")},
-      {"zh-CN", base::i18n::GetKnownLanguageTag("zh-CN")},
-      {"zh-SG", base::i18n::GetKnownLanguageTag("zh-CN")},
-      {"zh-Hans", base::i18n::GetKnownLanguageTag("zh-CN")},
+      {base::i18n::GetKnownLanguageTag("zh-TW"),
+       base::i18n::GetKnownLanguageTag("zh-TW")},
+      {base::i18n::GetKnownLanguageTag("zh-HK"),
+       base::i18n::GetKnownLanguageTag("zh-TW")},
+      {base::i18n::GetKnownLanguageTag("zh-Hant"),
+       base::i18n::GetKnownLanguageTag("zh-TW")},
+      {base::i18n::GetKnownLanguageTag("zh-CN"),
+       base::i18n::GetKnownLanguageTag("zh-CN")},
+      {base::i18n::GetKnownLanguageTag("zh-SG"),
+       base::i18n::GetKnownLanguageTag("zh-CN")},
+      {base::i18n::GetKnownLanguageTag("zh-Hans"),
+       base::i18n::GetKnownLanguageTag("zh-CN")},
   };
   for (const auto& test_case : kTestCases) {
-    SCOPED_TRACE(test_case.html_lang);
+    SCOPED_TRACE(test_case.html_lang.tag_string());
     EXPECT_EQ(test_case.expected_language,
               translate::DeterminePageLanguage(
-                  /*code=*/base::i18n::GetKnownLanguageTag("und"),
-                  test_case.html_lang, base::i18n::GetKnownLanguageTag("und"),
+                  /*code=*/std::nullopt, test_case.html_lang,
+                  base::i18n::GetKnownLanguageTag("und"),
                   /*is_model_reliable=*/false));
   }
 
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-CN"),
             translate::DeterminePageLanguage(
-                /*code=*/base::i18n::GetKnownLanguageTag("und"),
-                /*html_lang=*/"zh-CN", base::i18n::GetKnownLanguageTag("zh-TW"),
+                /*code=*/std::nullopt,
+                /*html_lang=*/base::i18n::GetKnownLanguageTag("zh-CN"),
+                /*model_detected_language=*/
+                base::i18n::GetKnownLanguageTag("zh-TW"),
                 /*is_model_reliable=*/true));
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-TW"),
             translate::DeterminePageLanguage(
-                /*code=*/base::i18n::GetKnownLanguageTag("und"),
-                /*html_lang=*/"zh-TW", base::i18n::GetKnownLanguageTag("zh-CN"),
+                /*code=*/std::nullopt,
+                /*html_lang=*/base::i18n::GetKnownLanguageTag("zh-TW"),
+                /*model_detected_language=*/
+                base::i18n::GetKnownLanguageTag("zh-CN"),
                 /*is_model_reliable=*/true));
 }
 
@@ -284,31 +304,31 @@ TEST(LanguageDetectionUtilTest, GenericChineseHtmlLangWithContents) {
   bool is_model_reliable = false;
   float model_reliability_score = 0.0;
 
-  std::string language = translate::DeterminePageLanguage(
-      /*code=*/base::i18n::GetKnownLanguageTag("und"),
+  base::i18n::LanguageTag language = translate::DeterminePageLanguage(
+      /*code=*/std::nullopt,
       /*html_lang=*/base::i18n::GetKnownLanguageTag("zh"),
       kTraditionalChineseContents, &model_detected_language, &is_model_reliable,
       model_reliability_score);
   EXPECT_TRUE(is_model_reliable);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-TW"), model_detected_language);
-  EXPECT_EQ("zh-TW", language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-TW"), language);
 
   language = translate::DeterminePageLanguage(
-      /*code=*/base::i18n::GetKnownLanguageTag("und"),
+      /*code=*/std::nullopt,
       /*html_lang=*/base::i18n::GetKnownLanguageTag("zh"),
       kSimplifiedChineseContents, &model_detected_language, &is_model_reliable,
       model_reliability_score);
   EXPECT_TRUE(is_model_reliable);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-CN"), model_detected_language);
-  EXPECT_EQ("zh-CN", language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh-CN"), language);
 
   language = translate::DeterminePageLanguage(
-      /*code=*/base::i18n::GetKnownLanguageTag("und"),
+      /*code=*/std::nullopt,
       /*html_lang=*/base::i18n::GetKnownLanguageTag("zh"), u"歡迎",
       &model_detected_language, &is_model_reliable, model_reliability_score);
   EXPECT_FALSE(is_model_reliable);
   EXPECT_EQ(base::i18n::GetKnownLanguageTag("und"), model_detected_language);
-  EXPECT_EQ("zh", language);
+  EXPECT_EQ(base::i18n::GetKnownLanguageTag("zh"), language);
 }
 
 }  // namespace
