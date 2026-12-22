@@ -23663,6 +23663,7 @@
                         "WebUIHomeButton",
                         "WebUIInProcessResourceLoadingV2",
                         "WebUILocationBar",
+                        "WebUIPinnedToolbarActions",
                         "WebUIReloadButton",
                         "WebUISplitTabsButton",
                         "WebUISyncDataPipeWrite",

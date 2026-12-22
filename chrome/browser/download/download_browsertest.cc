@@ -36,6 +36,7 @@
 #include "base/system/sys_info.h"
 #include "base/test/bind.h"
 #include "base/test/metrics/histogram_tester.h"
+#include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
 #include "base/test/test_file_util.h"
 #include "base/threading/thread_restrictions.h"
@@ -5273,8 +5274,13 @@ IN_PROC_BROWSER_TEST_F(DownloadTest, MAYBE_NewWindow) {
   ASSERT_TRUE(download_browser);
   EXPECT_NE(download_browser, browser());
   EXPECT_EQ(1, download_browser->GetTabStripModel()->count());
-  EXPECT_TRUE(IsDownloadDetailedUiVisible(
-      BrowserWindow::FromBrowser(download_browser)));
+  // With `WebUIPinnedToolbarActions` enabled, `DownloadToolbarUIController`
+  // resolves the download button anchor asynchronously before showing the
+  // download bubble, especially in a newly created window.
+  EXPECT_TRUE(base::test::RunUntil([&]() {
+    return IsDownloadDetailedUiVisible(
+        BrowserWindow::FromBrowser(download_browser));
+  }));
 
   // Close the new window.
   ui_test_utils::BrowserDestroyedObserver observer(download_browser);
