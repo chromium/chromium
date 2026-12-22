@@ -1,0 +1,17 @@
+This is a testharness.js-based test.
+[FAIL] A stylesheet with Content-Type ["text/plain;x=\\",text/css\\""] should not apply
+  assert_equals: expected "error" but got "load"
+[FAIL] A stylesheet with separate Content-Type ["text/css","text/plain"] should not apply
+  assert_equals: expected "error" but got "load"
+[FAIL] A stylesheet with combined Content-Type ["text/css","text/plain"] should not apply
+  assert_equals: expected "error" but got "load"
+[FAIL] A stylesheet with separate Content-Type ["","text/plain"] should not apply
+  assert_equals: expected "error" but got "load"
+[FAIL] A stylesheet with combined Content-Type ["","text/plain"] should not apply
+  assert_equals: expected "error" but got "load"
+[FAIL] A stylesheet with separate Content-Type ["x","text/plain"] should not apply
+  assert_equals: expected "error" but got "load"
+[FAIL] A stylesheet with combined Content-Type ["x","text/plain"] should not apply
+  assert_equals: expected "error" but got "load"
+Harness: the test ran to completion.
+
