@@ -11,6 +11,7 @@
 
 #import "base/ios/block_types.h"
 
+class AuthenticationService;
 @protocol ContentSuggestionsViewControllerAudience;
 enum class ContentSuggestionsModuleType;
 class PrefService;
@@ -47,7 +48,8 @@ enum class TipIdentifier;
 @property(nonatomic, weak) id<ContentSuggestionsViewControllerAudience>
     presentationAudience;
 
-// Default initializer.
+// Default initializer. `authenticationService` may be null when sign-in is
+// unavailable.
 - (instancetype)initWithIdentifier:
                     (segmentation_platform::TipIdentifier)identifier
                 profilePrefService:(PrefService*)profilePrefService
@@ -59,6 +61,7 @@ enum class TipIdentifier;
     backgroundCustomizationService:
         (HomeBackgroundCustomizationService*)backgroundCustomizationService
              localStatePrefService:(PrefService*)localStatePrefService
+             authenticationService:(AuthenticationService*)authenticationService
     NS_DESIGNATED_INITIALIZER;
 
 - (instancetype)init NS_UNAVAILABLE;

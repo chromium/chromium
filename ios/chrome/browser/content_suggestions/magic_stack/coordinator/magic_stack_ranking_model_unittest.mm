@@ -538,7 +538,9 @@ class MagicStackRankingModelTest : public PlatformTest {
                               std::make_unique<image_fetcher::ImageDataFetcher>(
                                   GetProfile()->GetSharedURLLoaderFactory())
         backgroundCustomizationService:nullptr
-                 localStatePrefService:GetLocalState()];
+                 localStatePrefService:GetLocalState()
+                 authenticationService:AuthenticationServiceFactory::
+                                           GetForProfile(GetProfile())];
 
     _priceTrackingPromoMediator = [[PriceTrackingPromoMediator alloc]
         initWithShoppingService:commerce::ShoppingServiceFactory::GetForProfile(

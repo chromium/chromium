@@ -8,6 +8,7 @@
 
 #import <memory>
 
+#import "base/memory/raw_ptr.h"
 #import "base/test/metrics/histogram_tester.h"
 #import "base/test/scoped_feature_list.h"
 #import "components/bookmarks/browser/bookmark_model.h"
@@ -18,6 +19,7 @@
 #import "components/prefs/scoped_user_pref_update.h"
 #import "components/segmentation_platform/embedder/home_modules/tips_manager/constants.h"
 #import "components/segmentation_platform/public/features.h"
+#import "components/signin/public/base/signin_metrics.h"
 #import "components/sync_preferences/testing_pref_service_syncable.h"
 #import "ios/chrome/browser/content_suggestions/public/content_suggestions_constants.h"
 #import "ios/chrome/browser/content_suggestions/tips/coordinator/tips_magic_stack_mediator_delegate.h"
@@ -32,6 +34,13 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
+#import "ios/chrome/browser/shared/model/profile/test/test_profile_manager_ios.h"
+#import "ios/chrome/browser/signin/model/authentication_service.h"
+#import "ios/chrome/browser/signin/model/authentication_service_factory.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity.h"
+#import "ios/chrome/browser/signin/model/fake_system_identity_manager.h"
+#import "ios/chrome/browser/sync/model/sync_service_factory.h"
+#import "ios/chrome/browser/sync/model/test_sync_service_utils.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "services/network/public/cpp/shared_url_loader_factory.h"
@@ -51,10 +60,18 @@ class TipsMagicStackMediatorTest : public PlatformTest {
     bookmark_model_ = bookmarks::TestBookmarkClient::CreateModel();
 
     TestProfileIOS::Builder builder;
-    profile_ = std::move(builder).Build();
+    builder.AddTestingFactory(
+        AuthenticationServiceFactory::GetInstance(),
+        AuthenticationServiceFactory::GetDefaultFactory());
+    builder.AddTestingFactory(SyncServiceFactory::GetInstance(),
+                              base::BindOnce(&CreateTestSyncService));
+    profile_ = profile_manager_.AddProfileWithBuilder(std::move(builder));
+    auth_service_ = AuthenticationServiceFactory::GetForProfile(profile_.get());
 
     profile_pref_service_.registry()->RegisterBooleanPref(
         ntp_tiles::prefs::kTipsHomeModuleEnabled, true);
+    profile_pref_service_.registry()->RegisterBooleanPref(prefs::kIOSBwgConsent,
+                                                          false);
 
     HomeBackgroundCustomizationService::RegisterProfilePrefs(
         profile_pref_service_.registry());
@@ -72,20 +89,34 @@ class TipsMagicStackMediatorTest : public PlatformTest {
         backgroundCustomizationService:
             HomeBackgroundCustomizationServiceFactory::GetForProfile(
                 profile_.get())
-                 localStatePrefService:GetApplicationContext()
-                                           ->GetLocalState()];
+                 localStatePrefService:GetApplicationContext()->GetLocalState()
+                 authenticationService:auth_service_];
   }
 
   void TearDown() override {
     [mediator_ disconnect];
     mediator_ = nil;
+    auth_service_ = nullptr;
+    profile_ = nullptr;
+  }
+
+  // Signs in a fake identity using `auth_service_`.
+  void SignIn() {
+    id<SystemIdentity> identity = [FakeSystemIdentity fakeIdentity1];
+    FakeSystemIdentityManager* system_identity_manager =
+        FakeSystemIdentityManager::FromSystemIdentityManager(
+            GetApplicationContext()->GetSystemIdentityManager());
+    system_identity_manager->AddIdentity(identity);
+    auth_service_->SignIn(identity, signin_metrics::AccessPoint::kStartPage);
   }
 
  protected:
   web::WebTaskEnvironment task_environment_;
   IOSChromeScopedTestingLocalState scoped_testing_local_state_;
+  TestProfileManagerIOS profile_manager_;
+  raw_ptr<TestProfileIOS> profile_ = nullptr;
+  raw_ptr<AuthenticationService> auth_service_ = nullptr;
   TipsMagicStackMediator* mediator_;
-  std::unique_ptr<TestProfileIOS> profile_;
   sync_preferences::TestingPrefServiceSyncable profile_pref_service_;
   std::unique_ptr<commerce::MockShoppingService> shopping_service_;
   std::unique_ptr<bookmarks::BookmarkModel> bookmark_model_;
@@ -337,4 +368,73 @@ TEST_F(TipsMagicStackMediatorTest,
   EXPECT_OCMOCK_VERIFY(consumer);
   EXPECT_OCMOCK_VERIFY(delegate);
   EXPECT_OCMOCK_VERIFY(audience);
+}
+
+// Tests that `isGeminiOptedIn` is YES when the user is signed in and has
+// consented to Gemini in Chrome.
+TEST_F(TipsMagicStackMediatorTest,
+       ConfiguresGeminiOptedInWhenSignedInAndConsented) {
+  SignIn();
+  profile_pref_service_.SetBoolean(prefs::kIOSBwgConsent, true);
+
+  [mediator_ reconfigureWithTipIdentifier:TipIdentifier::kGemini];
+
+  EXPECT_EQ(TipIdentifier::kGemini, mediator_.config.identifier);
+  EXPECT_TRUE(mediator_.config.isGeminiOptedIn);
+
+  // Also verify initial configuration in `-initWithIdentifier:`.
+  TipsMagicStackMediator* gemini_mediator = [[TipsMagicStackMediator alloc]
+                  initWithIdentifier:TipIdentifier::kGemini
+                  profilePrefService:&profile_pref_service_
+                     shoppingService:shopping_service_.get()
+                       bookmarkModel:bookmark_model_.get()
+                        imageFetcher:std::make_unique<
+                                         image_fetcher::ImageDataFetcher>(
+                                         profile_->GetSharedURLLoaderFactory())
+      backgroundCustomizationService:nil
+               localStatePrefService:GetApplicationContext()->GetLocalState()
+               authenticationService:auth_service_];
+  EXPECT_TRUE(gemini_mediator.config.isGeminiOptedIn);
+  [gemini_mediator disconnect];
+}
+
+// Tests that `isGeminiOptedIn` is NO when the user is signed in without Gemini
+// consent.
+TEST_F(TipsMagicStackMediatorTest,
+       ConfiguresGeminiNotOptedInWhenSignedInWithoutConsent) {
+  SignIn();
+  profile_pref_service_.SetBoolean(prefs::kIOSBwgConsent, false);
+
+  [mediator_ reconfigureWithTipIdentifier:TipIdentifier::kGemini];
+
+  EXPECT_EQ(TipIdentifier::kGemini, mediator_.config.identifier);
+  EXPECT_FALSE(mediator_.config.isGeminiOptedIn);
+}
+
+// Tests that `isGeminiOptedIn` is NO when the user is signed out even if
+// `kIOSBwgConsent` is still true (stale synced pref edge case).
+TEST_F(TipsMagicStackMediatorTest,
+       ConfiguresGeminiNotOptedInWhenSignedOutWithStaleConsentPref) {
+  profile_pref_service_.SetBoolean(prefs::kIOSBwgConsent, true);
+
+  [mediator_ reconfigureWithTipIdentifier:TipIdentifier::kGemini];
+
+  EXPECT_EQ(TipIdentifier::kGemini, mediator_.config.identifier);
+  EXPECT_FALSE(mediator_.config.isGeminiOptedIn);
+
+  // Also verify a null `authenticationService` safely treats the user as not
+  // opted in.
+  TipsMagicStackMediator* gemini_mediator = [[TipsMagicStackMediator alloc]
+                  initWithIdentifier:TipIdentifier::kGemini
+                  profilePrefService:&profile_pref_service_
+                     shoppingService:shopping_service_.get()
+                       bookmarkModel:bookmark_model_.get()
+                        imageFetcher:std::make_unique<
+                                         image_fetcher::ImageDataFetcher>(
+                                         profile_->GetSharedURLLoaderFactory())
+      backgroundCustomizationService:nil
+               localStatePrefService:GetApplicationContext()->GetLocalState()
+               authenticationService:nullptr];
+  EXPECT_FALSE(gemini_mediator.config.isGeminiOptedIn);
+  [gemini_mediator disconnect];
 }

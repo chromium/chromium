@@ -538,8 +538,8 @@ using segmentation_platform::TipIdentifier;
                                            profile->GetSharedURLLoaderFactory())
         backgroundCustomizationService:
             HomeBackgroundCustomizationServiceFactory::GetForProfile(profile)
-                 localStatePrefService:GetApplicationContext()
-                                           ->GetLocalState()];
+                 localStatePrefService:GetApplicationContext()->GetLocalState()
+                 authenticationService:_authService];
     _tipsMediator.presentationAudience = self;
     [moduleMediators addObject:_tipsMediator];
 

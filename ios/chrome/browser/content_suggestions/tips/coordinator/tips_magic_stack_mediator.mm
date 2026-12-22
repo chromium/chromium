@@ -33,6 +33,7 @@
 #import "ios/chrome/browser/content_suggestions/ui/content_suggestions_view_controller_audience.h"
 #import "ios/chrome/browser/home_customization/model/home_background_customization_service.h"
 #import "ios/chrome/browser/home_customization/model/home_customization_seed_colors.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/ntp/model/theme_utils.h"
 #import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette.h"
 #import "ios/chrome/browser/ntp/ui/theme/new_tab_page_color_palette_util.h"
@@ -40,6 +41,7 @@
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/shared/ui/util/uikit_ui_util.h"
+#import "ios/chrome/browser/signin/model/authentication_service.h"
 #import "net/traffic_annotation/network_traffic_annotation.h"
 #import "url/gurl.h"
 #import "url/url_util.h"
@@ -91,6 +93,9 @@ using segmentation_platform::TipIdentifier;
   // The local state Pref service.
   raw_ptr<PrefService> _localStatePrefService;
 
+  // The authentication service used to check sign-in state for the Gemini tip.
+  raw_ptr<AuthenticationService> _authenticationService;
+
   // Registrar for local state Pref changes notifications.
   PrefChangeRegistrar _localStatePrefChangeRegistrar;
 
@@ -120,7 +125,9 @@ using segmentation_platform::TipIdentifier;
                               imageFetcher
     backgroundCustomizationService:
         (HomeBackgroundCustomizationService*)backgroundCustomizationService
-             localStatePrefService:(PrefService*)localStatePrefService {
+             localStatePrefService:(PrefService*)localStatePrefService
+             authenticationService:
+                 (AuthenticationService*)authenticationService {
   self = [super init];
 
   if (self) {
@@ -132,11 +139,14 @@ using segmentation_platform::TipIdentifier;
 
     _profilePrefService = profilePrefService;
     _localStatePrefService = localStatePrefService;
+    _authenticationService = authenticationService;
 
     _config = [[TipsModuleConfig alloc] initWithTipIdentifier:identifier];
     _config.audience = self;
     if (identifier == TipIdentifier::kTipsNotifications) {
       _config.switchOn = [self isTipsNotificationEnabled];
+    } else if (identifier == TipIdentifier::kGemini) {
+      _config.isGeminiOptedIn = [self isGeminiOptedIn];
     }
     _shoppingService = shoppingService;
     _bookmarkModel = bookmarkModel;
@@ -172,6 +182,7 @@ using segmentation_platform::TipIdentifier;
   _prefObserverBridge.reset();
   _profilePrefService = nil;
   _localStatePrefService = nullptr;
+  _authenticationService = nullptr;
   _hasLoggedEngagement = NO;
 
   if (_hasUncommittedInlineTheme && _backgroundCustomizationService) {
@@ -194,6 +205,8 @@ using segmentation_platform::TipIdentifier;
 
   if (identifier == TipIdentifier::kTipsNotifications) {
     _config.switchOn = [self isTipsNotificationEnabled];
+  } else if (identifier == TipIdentifier::kGemini) {
+    _config.isGeminiOptedIn = [self isGeminiOptedIn];
   }
 
   // Reset `_actionableConfig` so `activeConfig` falls back to `_config` when
@@ -487,6 +500,14 @@ using segmentation_platform::TipIdentifier;
       ->GetDict(prefs::kAppLevelPushNotificationPermissions)
       .FindBool(kTipsNotificationKey)
       .value_or(false);
+}
+
+// Returns YES if the user is signed in and has opted in to Gemini in Chrome.
+- (BOOL)isGeminiOptedIn {
+  // `_authenticationService` may be null when sign-in is unavailable.
+  return _authenticationService &&
+         _authenticationService->HasPrimaryIdentity() &&
+         gemini::DidUserConsentToGemini(_profilePrefService);
 }
 
 @end
