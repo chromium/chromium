@@ -4,7 +4,6 @@
 
 #include "third_party/blink/renderer/platform/json/json_parser.h"
 
-#include "base/memory/raw_ptr.h"
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "third_party/blink/renderer/platform/json/json_values.h"
@@ -572,6 +571,9 @@ Error BuildValue(Cursor* cursor,
         }
 
         error = ParseToken(cursor, data, &token, &token_start, comment_state);
+        if (error != Error::kNoError) {
+          return error;
+        }
         if (token != kObjectPairSeparator) {
           *cursor = token_start;
           return Error::kUnexpectedToken;

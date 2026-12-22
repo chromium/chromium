@@ -743,4 +743,16 @@ TEST(JSONParserTest, LimitedDepth) {
   EXPECT_EQ("Line: 1, column: 1001, Too much nesting.", error.message);
 }
 
+TEST(JSONParserTest, ObjectPairSeparatorSyntaxError) {
+  JSONParseError error;
+  EXPECT_FALSE(ParseJSON(R"({"a" "unterminated)", &error));
+  EXPECT_EQ(error.type, JSONParseErrorType::kSyntaxError);
+
+  bool has_comments = false;
+  EXPECT_FALSE(
+      ParseJSONWithCommentsDeprecated(R"({"a" /*)", &error, &has_comments));
+  EXPECT_EQ(error.type, JSONParseErrorType::kSyntaxError);
+  EXPECT_TRUE(has_comments);
+}
+
 }  // namespace blink
