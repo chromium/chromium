@@ -3,13 +3,15 @@
 // found in the LICENSE file.
 
 import type {BookmarksAppElement, BookmarksItemElement, BookmarksListElement, SelectItemsAction} from 'chrome://bookmarks/bookmarks.js';
-import {BrowserProxyImpl, Command, MenuSource, removeBookmark} from 'chrome://bookmarks/bookmarks.js';
+import {BookmarkManagerApiProxyImpl, BookmarksApiProxyImpl, BrowserProxyImpl, Command, MenuSource, PermanentFolderType, removeBookmark} from 'chrome://bookmarks/bookmarks.js';
 import {assertDeepEquals, assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {eventToPromise, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
+import {TestBookmarkManagerApiProxy} from './test_bookmark_manager_api_proxy.js';
+import {TestBookmarksApiProxy} from './test_bookmarks_api_proxy.js';
 import {TestBookmarksBrowserProxy} from './test_browser_proxy.js';
 import {TestStore} from './test_store.js';
-import {createFolder, createItem, customClick, getAllFoldersOpenState, normalizeIterable, replaceBody, testTree} from './test_util.js';
+import {createFolder, createItem, createRoot, customClick, getAllFoldersOpenState, normalizeIterable, replaceBody, testTree} from './test_util.js';
 
 suite('<bookmarks-list>', function() {
   let list: BookmarksListElement;
@@ -275,6 +277,16 @@ suite('<bookmarks-list> command manager integration test', function() {
     store.replaceSingleton();
     store.setReducersEnabled(true);
 
+    const bookmarksApiProxy = new TestBookmarksApiProxy();
+    bookmarksApiProxy.setGetTree(createRoot([
+      createFolder('1', [], {
+        permanentFolderType: PermanentFolderType.kBookmarkBar,
+      }),
+    ]));
+    BookmarksApiProxyImpl.setInstance(bookmarksApiProxy);
+
+    BookmarkManagerApiProxyImpl.setInstance(new TestBookmarkManagerApiProxy());
+
     proxy = new TestBookmarksBrowserProxy();
     BrowserProxyImpl.setInstance(proxy);
 
@@ -286,6 +298,10 @@ suite('<bookmarks-list> command manager integration test', function() {
     replaceBody(app);
 
     return microtasksFinished();
+  });
+
+  teardown(() => {
+    document.body.replaceChildren();
   });
 
   test('show context menu', async () => {
