@@ -12,9 +12,15 @@
 
 namespace tabs_api {
 
+class TabStripModelAdapter;
+
 class MojoTreeBuilder {
  public:
-  explicit MojoTreeBuilder(const TabStripModel* model, std::string window_id);
+  // `model` must outlive this object. `adapter` may be nullptr; if non-null,
+  // it must outlive this object.
+  explicit MojoTreeBuilder(const TabStripModel* model,
+                           std::string window_id,
+                           const TabStripModelAdapter* adapter = nullptr);
   MojoTreeBuilder(const MojoTreeBuilder&&) = delete;
   MojoTreeBuilder& operator=(const MojoTreeBuilder&) = delete;
   ~MojoTreeBuilder() = default;
@@ -31,6 +37,7 @@ class MojoTreeBuilder {
  private:
   const raw_ptr<const TabStripModel> model_;
   const std::string window_id_;
+  const raw_ptr<const TabStripModelAdapter> adapter_;
 };
 
 }  // namespace tabs_api

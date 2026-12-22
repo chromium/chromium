@@ -261,8 +261,10 @@ void TabStripModelEventBridge::CloseAllTabsStopped(
                                         /*is_closing=*/false));
 }
 
-void TabStripModelEventBridge::NotifyFaviconsChanged() {
-  Notify(events::ToFaviconChangedEvents(*tab_strip_model_adapter_));
+void TabStripModelEventBridge::NotifyFaviconsChanged(
+    bool default_favicons_only) {
+  Notify(events::ToFaviconChangedEvents(*tab_strip_model_adapter_,
+                                        default_favicons_only));
 }
 
 }  // namespace tabs_api::tab_strip_model

@@ -32,6 +32,7 @@ class TabStripModelAdapter {
   virtual std::vector<tabs::TabHandle> GetTabs() const = 0;
   virtual types::TabStates GetTabStates(tabs::TabHandle) const = 0;
   virtual const ui::ColorProvider& GetColorProvider() const = 0;
+  virtual float GetDeviceScaleFactor() const = 0;
   virtual void CloseTab(size_t tab_index) = 0;
   virtual void CloseTabGroup(const tab_groups::TabGroupId& group_id) = 0;
   virtual std::optional<int> GetIndexForHandle(

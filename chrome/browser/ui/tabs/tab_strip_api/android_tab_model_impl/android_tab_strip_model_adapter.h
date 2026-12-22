@@ -34,6 +34,7 @@ class AndroidTabStripModelAdapter : public TabStripModelAdapter {
   std::vector<tabs::TabHandle> GetTabs() const override;
   types::TabStates GetTabStates(tabs::TabHandle) const override;
   const ui::ColorProvider& GetColorProvider() const override;
+  float GetDeviceScaleFactor() const override;
   void CloseTab(size_t tab_index) override;
   void CloseTabGroup(const tab_groups::TabGroupId& group_id) override;
   std::optional<int> GetIndexForHandle(

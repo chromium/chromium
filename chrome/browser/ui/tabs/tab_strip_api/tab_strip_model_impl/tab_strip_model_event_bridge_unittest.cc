@@ -12,15 +12,20 @@
 #include <variant>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/memory/raw_ref.h"
+#include "chrome/browser/ui/browser_window.h"
+#include "chrome/browser/ui/browser_window/test/mock_browser_window_interface.h"
+#include "chrome/browser/ui/browser_window_theme_observer/browser_window_theme_observer.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/split_tab_metrics.h"
 #include "chrome/browser/ui/tabs/tab_enums.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
 #include "chrome/browser/ui/tabs/tab_model.h"
+#include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/browser_event_bridge.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tab_strip_model_adapter_impl.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/tree_builder/mojo_tree_builder.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -40,13 +45,22 @@
 #include "components/tabs/public/tab_collection.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
+#include "content/public/browser/favicon_status.h"
+#include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/web_contents.h"
 #include "content/public/test/browser_task_environment.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/web_contents_tester.h"
+#include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
+#include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/base/models/list_selection_model.h"
+#include "ui/base/unowned_user_data/unowned_user_data_host.h"
+#include "ui/gfx/image/image.h"
+#include "url/gurl.h"
 
 namespace tabs_api {
 namespace {
@@ -1224,6 +1238,74 @@ TEST_F(TabStripModelEventBridgeTest,
   observer_.Clear();
   CloseTabAt(1);
   EXPECT_TRUE(observer_.tab_strip_changes().empty());
+}
+
+TEST_F(TabStripModelEventBridgeTest,
+       BrowserEventBridgeRefreshesFaviconsOnWindowActivation) {
+  ui::UnownedUserDataHost host;
+  testing::NiceMock<MockBrowserWindowInterface> bwi;
+  ON_CALL(bwi, GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(host));
+  ON_CALL(std::as_const(bwi), GetUnownedUserDataHost())
+      .WillByDefault(testing::ReturnRef(host));
+  ON_CALL(bwi, GetProfile()).WillByDefault(testing::Return(&profile_));
+  BrowserWindowThemeObserver theme_observer(&bwi);
+
+  base::RepeatingCallbackList<void(BrowserWindowInterface*)> active_callbacks;
+  base::RepeatingCallbackList<void(BrowserWindowInterface*)> inactive_callbacks;
+  ON_CALL(bwi, RegisterDidBecomeActive(testing::_))
+      .WillByDefault([&](BrowserWindowInterface::DidBecomeActiveCallback cb) {
+        return active_callbacks.Add(std::move(cb));
+      });
+  ON_CALL(bwi, RegisterDidBecomeInactive(testing::_))
+      .WillByDefault([&](BrowserWindowInterface::DidBecomeInactiveCallback cb) {
+        return inactive_callbacks.Add(std::move(cb));
+      });
+
+  tab_strip_model::BrowserEventBridge browser_bridge(bwi, *bridge_);
+  const tabs::TabHandle t0 = AppendTab(/*foreground=*/true);
+  const tabs::TabHandle t1 = AppendTab(/*foreground=*/false);
+  const tabs::TabHandle site_tab = AppendTab(/*foreground=*/false);
+  content::WebContents* site_wc = site_tab.Get()->GetContents();
+  content::WebContentsTester::For(site_wc)->NavigateAndCommit(
+      GURL("https://example.com/"));
+  content::NavigationEntry* entry =
+      site_wc->GetController().GetLastCommittedEntry();
+  ASSERT_NE(entry, nullptr);
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(16, 16);
+  bitmap.eraseColor(SK_ColorBLUE);
+  entry->GetFavicon().valid = true;
+  entry->GetFavicon().url = GURL("https://example.com/favicon.ico");
+  entry->GetFavicon().image = gfx::Image::CreateFrom1xBitmap(bitmap);
+
+  observer_.Clear();
+  active_callbacks.Notify(&bwi);
+  EXPECT_EQ(observer_.tab_changes().size(), 2u);
+  ASSERT_NE(observer_.FindTabChange(t0), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(t0)->mask->favicon);
+  ASSERT_NE(observer_.FindTabChange(t1), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(t1)->mask->favicon);
+  EXPECT_EQ(observer_.FindTabChange(site_tab), nullptr);
+
+  observer_.Clear();
+  inactive_callbacks.Notify(&bwi);
+  EXPECT_EQ(observer_.tab_changes().size(), 2u);
+  ASSERT_NE(observer_.FindTabChange(t0), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(t0)->mask->favicon);
+  ASSERT_NE(observer_.FindTabChange(t1), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(t1)->mask->favicon);
+  EXPECT_EQ(observer_.FindTabChange(site_tab), nullptr);
+
+  observer_.Clear();
+  theme_observer.NotifyThemeChanged(BrowserThemeChangeType::kBrowserTheme);
+  EXPECT_EQ(observer_.tab_changes().size(), 3u);
+  ASSERT_NE(observer_.FindTabChange(t0), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(t0)->mask->favicon);
+  ASSERT_NE(observer_.FindTabChange(t1), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(t1)->mask->favicon);
+  ASSERT_NE(observer_.FindTabChange(site_tab), nullptr);
+  EXPECT_TRUE(observer_.FindTabChange(site_tab)->mask->favicon);
 }
 
 }  // namespace

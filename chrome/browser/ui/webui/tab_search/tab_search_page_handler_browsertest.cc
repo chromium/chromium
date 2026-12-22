@@ -523,6 +523,11 @@ IN_PROC_BROWSER_TEST_P(TabSearchPageHandlerTest, GetTabs) {
   EXPECT_CALL(page_, TabUpdated(_)).Times(0);
   EXPECT_CALL(page_, TabsRemoved(_)).Times(0);
   handler()->mock_debounce_timer()->Fire();
+  // Flush and clear expectations before SwitchToTab activates another window
+  // (which triggers default-favicon refresh updates).
+  page_.receiver_.FlushForTesting();
+  testing::Mock::VerifyAndClearExpectations(&page_);
+  EXPECT_CALL(page_, TabUpdated(_)).Times(testing::AnyNumber());
 
   int32_t tab_id2 = 0;
   int32_t tab_id3 = 0;

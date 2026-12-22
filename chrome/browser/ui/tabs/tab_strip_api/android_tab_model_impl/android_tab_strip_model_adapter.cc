@@ -48,6 +48,10 @@ const ui::ColorProvider& AndroidTabStripModelAdapter::GetColorProvider() const {
   return content.GetColorProvider();
 }
 
+float AndroidTabStripModelAdapter::GetDeviceScaleFactor() const {
+  return 1.0f;
+}
+
 void AndroidTabStripModelAdapter::CloseTab(size_t tab_index) {
   auto tabs = GetTabs();
   CHECK(tab_index < tabs.size());

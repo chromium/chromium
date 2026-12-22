@@ -13,6 +13,7 @@ source_set("converters") {
   deps = [
     "//base",
     "//chrome/browser/ui:tab_ui_helper",
+    "//chrome/browser/ui/browser_window",
     "//chrome/browser/ui/tabs:favicon_theming",
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs:tab_strip_model_observer",
@@ -21,11 +22,15 @@ source_set("converters") {
     "//components/browser_apis/tab_strip/adapters",
     "//components/browser_apis/tab_strip/events",
     "//components/browser_apis/tab_strip/types",
-    "//components/favicon/content",
-    "//components/favicon/core",
     "//components/tabs:public",
+    "//content/public/browser",
+    "//ui/base",
     "//ui/color",
+    "//ui/compositor",
+    "//ui/display",
     "//ui/gfx",
+    "//ui/native_theme",
+    "//ui/views",
   ]
 }
 

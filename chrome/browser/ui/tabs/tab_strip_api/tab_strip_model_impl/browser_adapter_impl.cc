@@ -30,8 +30,8 @@ BrowserAdapterImpl::CreateAllTabStripModelAdaptersForProfile() {
       TabStripModel* tab_strip_model = window->GetTabStripModel();
       if (tab_strip_model) {
         results.push_back(std::make_unique<TabStripModelAdapterImpl>(
-            tab_strip_model,
-            base::NumberToString(window->GetSessionID().id())));
+            tab_strip_model, base::NumberToString(window->GetSessionID().id()),
+            window));
       }
     }
   }

@@ -19,7 +19,8 @@ TabStripUIControllerInjectorImpl::TabStripUIControllerInjectorImpl(
     TabStripModel* tab_strip_model)
     : tab_strip_model_adapter_(std::make_unique<TabStripModelAdapterImpl>(
           tab_strip_model,
-          base::NumberToString(browser->GetSessionID().id()))),
+          base::NumberToString(browser->GetSessionID().id()),
+          browser)),
       browser_adapter_(std::make_unique<BrowserAdapterImpl>(browser)),
       context_menu_adapter_(
           std::make_unique<TabContextMenuAdapterImpl>(browser,

@@ -21,7 +21,8 @@ base::expected<Tab, mojo_base::mojom::ErrorPtr> Translator::ToMojoTab(
       tab_strip_model_adapter_->GetColorProvider();
   return tabs_api::converters::BuildMojoTab(
       tab_handle.Get(), color_provider,
-      tab_strip_model_adapter_->GetTabStates(tab_handle));
+      tab_strip_model_adapter_->GetTabStates(tab_handle),
+      tab_strip_model_adapter_->GetDeviceScaleFactor());
 }
 
 base::expected<mojom::DataPtr, mojo_base::mojom::ErrorPtr>
@@ -34,7 +35,8 @@ TabStripModelInjector::TabStripModelInjector(
     TabStripModel* tab_strip_model)
     : tab_strip_model_adapter_(std::make_unique<TabStripModelAdapterImpl>(
           tab_strip_model,
-          base::NumberToString(browser_window_interface->GetSessionID().id()))),
+          base::NumberToString(browser_window_interface->GetSessionID().id()),
+          browser_window_interface)),
       browser_adapter_(
           std::make_unique<BrowserAdapterImpl>(browser_window_interface)),
       translator_(*tab_strip_model_adapter_),

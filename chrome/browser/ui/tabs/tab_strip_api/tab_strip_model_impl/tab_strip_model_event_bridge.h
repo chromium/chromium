@@ -31,8 +31,9 @@ class TabStripModelEventBridge : public EventBridge,
   void AddObserver(events::EventObserver* observer) override;
   void RemoveObserver(events::EventObserver* observer) override;
 
-  // Re-emits favicon updates for all tabs.
-  void NotifyFaviconsChanged();
+  // Re-emits favicon updates for all tabs, or only generated default favicons
+  // when `default_favicons_only` is true.
+  void NotifyFaviconsChanged(bool default_favicons_only = false);
 
   // TabStripModelObserver:
   void OnTabStripModelChanged(

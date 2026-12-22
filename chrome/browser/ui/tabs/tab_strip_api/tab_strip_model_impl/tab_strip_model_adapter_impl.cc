@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <optional>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -146,8 +147,11 @@ std::optional<int> ResolveTargetModelIndex(
 
 TabStripModelAdapterImpl::TabStripModelAdapterImpl(
     TabStripModel* tab_strip_model,
-    std::string window_id)
-    : tab_strip_model_(tab_strip_model), window_id_(window_id) {}
+    std::string window_id,
+    BrowserWindowInterface* browser_window_interface)
+    : tab_strip_model_(tab_strip_model),
+      window_id_(std::move(window_id)),
+      browser_window_interface_(browser_window_interface) {}
 
 TabStripModelAdapterImpl::~TabStripModelAdapterImpl() = default;
 
@@ -173,7 +177,7 @@ void TabStripModelAdapterImpl::RemoveCollectionObserver(
 
 mojom::ContainerPtr TabStripModelAdapterImpl::GetCollectionSubtree(
     tabs::TabCollection::Handle collection_handle) const {
-  auto subtree = MojoTreeBuilder(tab_strip_model_, window_id_)
+  auto subtree = MojoTreeBuilder(tab_strip_model_, window_id_, this)
                      .BuildSubtree(collection_handle);
   if (subtree && subtree->data && subtree->data->is_tab_strip()) {
     subtree->data->get_tab_strip()->is_closing = is_closing_all_;
@@ -199,10 +203,13 @@ types::TabStates TabStripModelAdapterImpl::GetTabStates(
 }
 
 const ui::ColorProvider& TabStripModelAdapterImpl::GetColorProvider() const {
-  content::WebContents* active_contents =
-      tab_strip_model_->GetActiveWebContents();
-  CHECK(active_contents);
-  return active_contents->GetColorProvider();
+  return converters::ResolveColorProvider(browser_window_interface_,
+                                          tab_strip_model_);
+}
+
+float TabStripModelAdapterImpl::GetDeviceScaleFactor() const {
+  return converters::ResolveDeviceScaleFactor(browser_window_interface_,
+                                              tab_strip_model_);
 }
 
 void TabStripModelAdapterImpl::CloseTab(size_t tab_index) {
@@ -448,7 +455,8 @@ TabStripModelAdapterImpl::MoveCollection(const NodeId& id,
 
 tabs_api::mojom::ContainerPtr TabStripModelAdapterImpl::GetTabStripTopology(
     tabs::TabCollection::Handle root) const {
-  auto topology = MojoTreeBuilder(tab_strip_model_, window_id_).Build(root);
+  auto topology =
+      MojoTreeBuilder(tab_strip_model_, window_id_, this).Build(root);
   if (topology && !topology->children.empty() && topology->children[0]->data &&
       topology->children[0]->data->is_tab_strip()) {
     topology->children[0]->data->get_tab_strip()->is_closing = is_closing_all_;

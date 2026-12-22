@@ -12,6 +12,7 @@
 #include <variant>
 
 #include "base/strings/string_number_conversions.h"
+#include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters/tab_converters.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -34,7 +35,8 @@ mojom::OnTabsCreatedEventPtr ToEvent(
       position.index, adapter.GetPathForCollection(position.parent_handle));
   const ui::ColorProvider& provider = adapter.GetColorProvider();
   auto mojo_tab = tabs_api::converters::BuildMojoTab(
-      handle.Get(), provider, adapter.GetTabStates(handle));
+      handle.Get(), provider, adapter.GetTabStates(handle),
+      adapter.GetDeviceScaleFactor());
 
   tab_created->tab = std::move(mojo_tab);
   event->tabs.emplace_back(std::move(tab_created));
@@ -128,7 +130,8 @@ mojom::OnDataChangedEventPtr ToEvent(
     const ui::ColorProvider& color_provider = adapter.GetColorProvider();
 
     tab_change->data = tabs_api::converters::BuildMojoTab(
-        tab, color_provider, adapter.GetTabStates(handle));
+        tab, color_provider, adapter.GetTabStates(handle),
+        adapter.GetDeviceScaleFactor());
     tab_change->mask = tabs_api::converters::BuildTabFieldMask(change_type);
   }
 
@@ -143,7 +146,8 @@ mojom::OnDataChangedEventPtr ToBlockedStateChangedEvent(
     const ui::ColorProvider& color_provider = adapter.GetColorProvider();
 
     tab_change->data = tabs_api::converters::BuildMojoTab(
-        tab, color_provider, adapter.GetTabStates(handle));
+        tab, color_provider, adapter.GetTabStates(handle),
+        adapter.GetDeviceScaleFactor());
     auto mask = tabs_api::mojom::TabFieldMask::New();
     mask->is_blocked = true;
     tab_change->mask = std::move(mask);
@@ -212,7 +216,9 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
   }
 
   std::vector<Event> events;
-  for (auto& affected_tab : affected_tabs) {
+  const ui::ColorProvider& color_provider = adapter.GetColorProvider();
+  const float device_scale_factor = adapter.GetDeviceScaleFactor();
+  for (const tabs::TabHandle& affected_tab : affected_tabs) {
     if (!adapter.GetIndexForHandle(affected_tab).has_value()) {
       continue;
     }
@@ -226,10 +232,10 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
                              selection.old_state.IsSelected(affected_tab) !=
                                  selection.new_state.IsSelected(affected_tab);
 
-    const ui::ColorProvider& color_provider = adapter.GetColorProvider();
     auto tab_change = mojom::TabChange::New();
     tab_change->data = tabs_api::converters::BuildMojoTab(
-        affected_tab.Get(), color_provider, adapter.GetTabStates(affected_tab));
+        affected_tab.Get(), color_provider, adapter.GetTabStates(affected_tab),
+        device_scale_factor);
     tab_change->mask = tabs_api::converters::BuildTabFieldMaskForSelection(
         active_changed, selection_changed);
 
@@ -239,7 +245,8 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
 }
 
 std::vector<Event> ToFaviconChangedEvents(
-    const tabs_api::TabStripModelAdapter& adapter) {
+    const tabs_api::TabStripModelAdapter& adapter,
+    bool default_favicons_only) {
   std::vector<Event> events;
   auto tabs = adapter.GetTabs();
   if (tabs.empty()) {
@@ -247,14 +254,23 @@ std::vector<Event> ToFaviconChangedEvents(
   }
 
   const ui::ColorProvider& color_provider = adapter.GetColorProvider();
+  const float device_scale_factor = adapter.GetDeviceScaleFactor();
   for (auto& handle : tabs) {
-    if (!handle.Get()) {
+    tabs::TabInterface* tab = handle.Get();
+    if (!tab) {
       continue;
+    }
+    if (default_favicons_only) {
+      TabUIHelper* tab_ui_helper = TabUIHelper::From(tab);
+      if (!tab_ui_helper || !tab_ui_helper->GetFavicon().IsImageGenerator()) {
+        continue;
+      }
     }
 
     auto tab_change = mojom::TabChange::New();
     tab_change->data = tabs_api::converters::BuildMojoTab(
-        handle.Get(), color_provider, adapter.GetTabStates(handle));
+        handle.Get(), color_provider, adapter.GetTabStates(handle),
+        device_scale_factor);
     auto mask = tabs_api::mojom::TabFieldMask::New();
     mask->favicon = true;
     tab_change->mask = std::move(mask);

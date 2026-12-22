@@ -15,14 +15,20 @@
 #include "components/browser_apis/tab_strip/adapters/tab_strip_model_adapter.h"
 #include "components/tabs/public/tab_collection.h"
 
+class BrowserWindowInterface;
+
 namespace tabs_api {
 
 // A simple forwarder proxy for the tab strip model. Avoid adding logic to this
 // class. It should *only* forward requests to the tab strip model.
 class TabStripModelAdapterImpl : public TabStripModelAdapter {
  public:
-  explicit TabStripModelAdapterImpl(TabStripModel* tab_strip_model,
-                                    std::string window_id);
+  // `tab_strip_model` must outlive this object. `browser_window_interface` may
+  // be nullptr; if non-null, it must outlive this object.
+  explicit TabStripModelAdapterImpl(
+      TabStripModel* tab_strip_model,
+      std::string window_id,
+      BrowserWindowInterface* browser_window_interface = nullptr);
   TabStripModelAdapterImpl(const TabStripModelAdapterImpl&&) = delete;
   TabStripModelAdapterImpl operator=(const TabStripModelAdapterImpl&) = delete;
   ~TabStripModelAdapterImpl() override;
@@ -48,6 +54,7 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
   std::vector<tabs::TabHandle> GetTabs() const override;
   types::TabStates GetTabStates(tabs::TabHandle) const override;
   const ui::ColorProvider& GetColorProvider() const override;
+  float GetDeviceScaleFactor() const override;
   void CloseTab(size_t tab_index) override;
   void CloseTabGroup(const tab_groups::TabGroupId& group_id) override;
   std::optional<int> GetIndexForHandle(
@@ -118,6 +125,7 @@ class TabStripModelAdapterImpl : public TabStripModelAdapter {
 
   raw_ptr<TabStripModel> tab_strip_model_;
   std::string window_id_;
+  raw_ptr<BrowserWindowInterface> browser_window_interface_;
   bool is_closing_all_ = false;
 };
 

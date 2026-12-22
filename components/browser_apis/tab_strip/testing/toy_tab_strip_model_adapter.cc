@@ -31,6 +31,10 @@ const ui::ColorProvider& ToyTabStripModelAdapter::GetColorProvider() const {
   return color_provider_;
 }
 
+float ToyTabStripModelAdapter::GetDeviceScaleFactor() const {
+  return 1.0f;
+}
+
 void ToyTabStripModelAdapter::CloseTab(size_t idx) {
   tab_strip_->CloseTab(idx);
 }

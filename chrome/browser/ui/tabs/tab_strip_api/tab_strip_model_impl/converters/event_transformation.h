@@ -80,7 +80,8 @@ std::vector<Event> ToEvent(const TabStripSelectionChange& selection,
 // as changed. This is used to refresh theme-dependent favicons (e.g. the
 // default favicon) after the color provider changes.
 std::vector<Event> ToFaviconChangedEvents(
-    const tabs_api::TabStripModelAdapter& adapter);
+    const tabs_api::TabStripModelAdapter& adapter,
+    bool default_favicons_only = false);
 
 }  // namespace tabs_api::events
 

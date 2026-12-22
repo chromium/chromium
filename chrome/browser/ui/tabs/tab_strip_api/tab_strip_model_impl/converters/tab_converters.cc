@@ -9,13 +9,12 @@
 #include "base/notreached.h"
 #include "base/strings/string_number_conversions.h"
 #include "base/strings/utf_string_conversions.h"
+#include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/tab_ui_helper.h"
 #include "chrome/browser/ui/tabs/alert/tab_alert_controller.h"
 #include "chrome/browser/ui/tabs/tab_change_type.h"
 #include "chrome/browser/ui/tabs/tab_favicon_theming.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "components/favicon/content/content_favicon_driver.h"
-#include "components/favicon/core/favicon_driver.h"
 #include "components/split_tabs/split_tab_visual_data.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/split_tab_collection.h"
@@ -25,47 +24,189 @@
 #include "components/tabs/public/tab_group_tab_collection.h"
 #include "components/tabs/public/tab_interface.h"
 #include "components/tabs/public/tab_network_state.h"
+#include "content/public/browser/render_widget_host_view.h"
 #include "content/public/browser/web_contents.h"
+#include "third_party/skia/include/core/SkBitmap.h"
+#include "ui/base/base_window.h"
+#include "ui/base/models/image_model.h"
+#include "ui/color/color_provider_manager.h"
+#include "ui/compositor/compositor.h"
+#include "ui/display/display.h"
+#include "ui/display/screen.h"
 #include "ui/gfx/image/image_skia.h"
+#include "ui/gfx/image/image_skia_rep.h"
+#include "ui/native_theme/native_theme.h"
+#include "ui/views/widget/widget.h"
 
 namespace tabs_api::converters {
 
 namespace {
 
-// Rasterizes the tab's favicon against `color_provider` and, mirroring
-// TabIcon::UpdateThemedFavicon(), recolors default / chrome:// favicons and
-// monochrome (e.g. web app) favicons so they stay visible against the tab
-// background.
-gfx::ImageSkia RasterizeThemedFavicon(tabs::TabInterface* tab,
-                                      TabUIHelper* tab_ui_helper,
+views::Widget* GetWidgetFromBrowserWindowInterface(
+    BrowserWindowInterface* bwi) {
+  if (!bwi) {
+    return nullptr;
+  }
+  ui::BaseWindow* window = bwi->GetWindow();
+  if (!window) {
+    return nullptr;
+  }
+  gfx::NativeWindow native_window = window->GetNativeWindow();
+  if (!native_window) {
+    return nullptr;
+  }
+  return views::Widget::GetWidgetForNativeWindow(native_window);
+}
+
+// Materializes `image` into a single-rep ImageSkia at `scale_factor` so that
+// Mojo image serialization preserves the compositor DSF instead of downgrading
+// to 1x.
+gfx::ImageSkia RasterizeImageAtScale(const gfx::ImageSkia& image,
+                                     float scale_factor) {
+  if (image.isNull()) {
+    return gfx::ImageSkia();
+  }
+  const float effective_scale = scale_factor > 0.0f ? scale_factor : 1.0f;
+  const gfx::ImageSkiaRep& rep = image.GetRepresentation(effective_scale);
+  if (rep.is_null()) {
+    return gfx::ImageSkia();
+  }
+  const SkBitmap& bitmap = rep.GetBitmap();
+  if (bitmap.isNull() || bitmap.drawsNothing()) {
+    return gfx::ImageSkia();
+  }
+  return gfx::ImageSkia::CreateFromBitmap(
+      bitmap, rep.scale() > 0.0f ? rep.scale() : effective_scale);
+}
+
+// Rasterizes `favicon_model` against `color_provider` at `device_scale_factor`
+// and, mirroring TabIcon::UpdateThemedFavicon(), recolors default / chrome://
+// favicons and monochrome (e.g. web app) favicons so they stay visible against
+// the tab background.
+gfx::ImageSkia RasterizeThemedFavicon(TabUIHelper* tab_ui_helper,
+                                      const ui::ImageModel& favicon_model,
+                                      bool is_non_default_favicon,
                                       const ui::ColorProvider& color_provider,
-                                      const types::TabStates& states) {
-  gfx::ImageSkia rasterized =
-      tab_ui_helper->GetFavicon().Rasterize(&color_provider);
-
-  favicon::FaviconDriver* const favicon_driver =
-      favicon::ContentFaviconDriver::FromWebContents(tab->GetContents());
-  CHECK(favicon_driver);
-
-  // A tab uses the (theme-independent) default favicon whenever it has no valid
-  // site favicon. Those, along with chrome:// page favicons, must be recolored
-  // for the active theme.
-  if (!favicon_driver->FaviconIsValid() ||
-      tab_ui_helper->ShouldThemifyFavicon()) {
-    return tabs::ThemeFaviconForTab(rasterized, color_provider);
+                                      const types::TabStates& states,
+                                      float device_scale_factor) {
+  gfx::ImageSkia rasterized = favicon_model.Rasterize(&color_provider);
+  if (rasterized.isNull()) {
+    return gfx::ImageSkia();
   }
 
-  // Monochrome favicons (e.g. web app icons) are recolored to contrast with the
-  // tab background of the tab's current active state.
+  if (!is_non_default_favicon || tab_ui_helper->ShouldThemifyFavicon()) {
+    // TODO(crbug.com/599383511): ThemeFaviconForTab() only checks active-frame
+    // colors and can invert an inactive-frame default globe chosen by
+    // Rasterize(). This intentionally mirrors TabIcon::UpdateThemedFavicon()
+    // for now.
+    return RasterizeImageAtScale(
+        tabs::ThemeFaviconForTab(rasterized, color_provider),
+        device_scale_factor);
+  }
+
   if (tab_ui_helper->IsMonochromeFavicon()) {
-    return tabs::ThemeMonochromeFaviconForTab(rasterized, color_provider,
-                                              states.is_active);
+    return RasterizeImageAtScale(
+        tabs::ThemeMonochromeFaviconForTab(rasterized, color_provider,
+                                           states.is_active),
+        device_scale_factor);
   }
 
-  return rasterized;
+  return RasterizeImageAtScale(rasterized, device_scale_factor);
 }
 
 }  // namespace
+
+const ui::ColorProvider& ResolveColorProvider(BrowserWindowInterface* bwi,
+                                              const TabStripModel* model,
+                                              tabs::TabInterface* tab) {
+  BrowserWindowInterface* const effective_bwi =
+      bwi ? bwi : (tab ? tab->GetBrowserWindowInterface() : nullptr);
+  if (views::Widget* widget =
+          GetWidgetFromBrowserWindowInterface(effective_bwi)) {
+    if (const ui::ColorProvider* provider = widget->GetColorProvider()) {
+      return *provider;
+    }
+  }
+  if (tab) {
+    if (content::WebContents* contents = tab->GetContents()) {
+      return contents->GetColorProvider();
+    }
+  }
+  if (model) {
+    if (content::WebContents* active_contents = model->GetActiveWebContents()) {
+      return active_contents->GetColorProvider();
+    }
+    if (!model->empty()) {
+      if (content::WebContents* first_contents = model->GetWebContentsAt(0)) {
+        return first_contents->GetColorProvider();
+      }
+    }
+  }
+  const ui::ColorProvider* fallback =
+      ui::ColorProviderManager::Get().GetColorProviderFor(
+          ui::NativeTheme::GetInstanceForNativeUi()->GetColorProviderKey(
+              nullptr));
+  CHECK(fallback);
+  return *fallback;
+}
+
+float ResolveDeviceScaleFactor(BrowserWindowInterface* bwi,
+                               const TabStripModel* model,
+                               tabs::TabInterface* tab) {
+  BrowserWindowInterface* const effective_bwi =
+      bwi ? bwi : (tab ? tab->GetBrowserWindowInterface() : nullptr);
+  if (views::Widget* widget =
+          GetWidgetFromBrowserWindowInterface(effective_bwi)) {
+    if (ui::Compositor* compositor = widget->GetCompositor()) {
+      const float dsf = compositor->device_scale_factor();
+      if (dsf > 0.0f) {
+        return dsf;
+      }
+    }
+  }
+  if (effective_bwi && effective_bwi->GetWindow()) {
+    if (gfx::NativeWindow native_window =
+            effective_bwi->GetWindow()->GetNativeWindow()) {
+      if (display::Screen* screen = display::Screen::Get()) {
+        const float dsf = screen->GetDisplayNearestWindow(native_window)
+                              .device_scale_factor();
+        if (dsf > 0.0f) {
+          return dsf;
+        }
+      }
+    }
+  }
+  if (tab && tab->GetContents()) {
+    if (content::RenderWidgetHostView* rwhv =
+            tab->GetContents()->GetRenderWidgetHostView()) {
+      const float dsf = rwhv->GetDeviceScaleFactor();
+      if (dsf > 0.0f) {
+        return dsf;
+      }
+    }
+  }
+  if (model && model->GetActiveWebContents()) {
+    if (content::RenderWidgetHostView* rwhv =
+            model->GetActiveWebContents()->GetRenderWidgetHostView()) {
+      const float dsf = rwhv->GetDeviceScaleFactor();
+      if (dsf > 0.0f) {
+        return dsf;
+      }
+    }
+  }
+  if (model && !model->empty()) {
+    if (content::WebContents* first_contents = model->GetWebContentsAt(0)) {
+      if (content::RenderWidgetHostView* rwhv =
+              first_contents->GetRenderWidgetHostView()) {
+        const float dsf = rwhv->GetDeviceScaleFactor();
+        if (dsf > 0.0f) {
+          return dsf;
+        }
+      }
+    }
+  }
+  return 1.0f;
+}
 
 tabs_api::mojom::TabFieldMaskPtr BuildTabFieldMask(TabChangeType type) {
   auto mask = tabs_api::mojom::TabFieldMask::New();
@@ -99,7 +240,8 @@ tabs_api::mojom::TabFieldMaskPtr BuildTabFieldMaskForSelection(bool active,
 
 tabs_api::Tab BuildMojoTab(tabs::TabInterface* tab,
                            const ui::ColorProvider& color_provider,
-                           const types::TabStates& states) {
+                           const types::TabStates& states,
+                           float device_scale_factor) {
   tabs_api::Tab result;
   TabUIHelper* tab_ui_helper = TabUIHelper::From(tab);
   CHECK(tab_ui_helper);
@@ -108,13 +250,19 @@ tabs_api::Tab BuildMojoTab(tabs::TabInterface* tab,
       tabs_api::NodeId(tabs_api::NodeId::Type::kContent,
                        base::NumberToString(tab->GetHandle().raw_value()));
   result.title = tab_ui_helper->GetTitle();
-  result.favicon =
-      RasterizeThemedFavicon(tab, tab_ui_helper, color_provider, states);
+  const ui::ImageModel favicon_model = tab_ui_helper->GetFavicon();
+  const bool is_non_default_favicon =
+      !favicon_model.IsEmpty() && !favicon_model.IsImageGenerator();
+  result.favicon = RasterizeThemedFavicon(
+      tab_ui_helper, favicon_model, is_non_default_favicon, color_provider,
+      states, device_scale_factor);
   result.url = tab_ui_helper->GetVisibleURL();
   result.network_state = tab_ui_helper->GetTabNetworkState();
-  if (tab->GetHandle().Get() != nullptr) {
-    result.alert_states = tabs::TabAlertController::From(tab->GetHandle().Get())
-                              ->GetAllActiveAlerts();
+  if (tabs::TabInterface* live_tab = tab->GetHandle().Get()) {
+    if (tabs::TabAlertController* alert_controller =
+            tabs::TabAlertController::From(live_tab)) {
+      result.alert_states = alert_controller->GetAllActiveAlerts();
+    }
   }
 
   result.is_active = states.is_active;

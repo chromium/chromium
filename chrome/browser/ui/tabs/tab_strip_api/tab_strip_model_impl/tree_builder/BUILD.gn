@@ -17,6 +17,7 @@ source_set("tree_builder") {
     "//chrome/browser/ui/tabs:tab_strip",
     "//chrome/browser/ui/tabs/tab_strip_api/tab_strip_model_impl/converters",
     "//components/browser_apis/tab_strip:mojom",
+    "//components/browser_apis/tab_strip/adapters",
     "//components/browser_apis/tab_strip/types",
   ]
 }

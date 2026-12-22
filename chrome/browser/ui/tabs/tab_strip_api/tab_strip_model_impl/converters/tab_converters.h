@@ -15,11 +15,32 @@
 #include "components/tabs/public/tab_network_state.h"
 #include "ui/color/color_provider.h"
 
+class BrowserWindowInterface;
+class TabStripModel;
+
 namespace tabs_api::converters {
+
+// Resolves the ColorProvider from `bwi`'s Widget (falling back to `tab`
+// WebContents, `model`'s active or first WebContents, and finally
+// ColorProviderManager so this never crashes on an empty tab strip). `bwi`,
+// `model`, and `tab` may all be nullptr.
+const ui::ColorProvider& ResolveColorProvider(
+    BrowserWindowInterface* bwi,
+    const TabStripModel* model,
+    tabs::TabInterface* tab = nullptr);
+
+// Resolves the compositor device scale factor from `bwi`'s Widget (falling back
+// to display::Screen, `tab`'s RenderWidgetHostView, `model`'s active or first
+// WebContents' RenderWidgetHostView, and finally 1.0f). `bwi`, `model`, and
+// `tab` may all be nullptr.
+float ResolveDeviceScaleFactor(BrowserWindowInterface* bwi,
+                               const TabStripModel* model,
+                               tabs::TabInterface* tab = nullptr);
 
 tabs_api::Tab BuildMojoTab(tabs::TabInterface* tab,
                            const ui::ColorProvider& color_provider,
-                           const types::TabStates& states);
+                           const types::TabStates& states,
+                           float device_scale_factor = 1.0f);
 
 // Builds a mojom::DataPtr based off a TabCollection.
 // Note: Handle must be valid and point to a live TabCollection. There is a
