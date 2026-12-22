@@ -212,7 +212,6 @@ public class CompositorViewHolder extends FrameLayout
     private @Nullable ControlContainer mControlContainer;
 
     private boolean mShowingFullscreen;
-    private @Nullable Runnable mSystemUiFullscreenResizeRunnable;
 
     /**
      * Holders of the states of the foreground tabs. The first one holds the tab that this view
@@ -251,8 +250,10 @@ public class CompositorViewHolder extends FrameLayout
 
     private @Nullable ApplicationViewportInsetTracker mApplicationBottomInsetSupplier;
 
-    // Handler for changes to viewport insets.
-    private @Nullable Callback<ViewportInsets> mOnViewportInsetsChanged;
+    // Handlers for changes to viewport and system UI fullscreen insets.
+    private final Callback<ViewportInsets> mOnViewportInsetsChanged =
+            _ -> handleWindowInsetChanged();
+    private final Runnable mSystemUiFullscreenResizeRunnable = this::handleWindowInsetChanged;
 
     // Tracks the effective WebContents height inset currently applied while keyboard and Android
     // layout transitions are in progress.
@@ -582,11 +583,7 @@ public class CompositorViewHolder extends FrameLayout
         if (mShowingFullscreen == isInFullscreen) return;
         mShowingFullscreen = isInFullscreen;
 
-        if (mSystemUiFullscreenResizeRunnable == null) {
-            mSystemUiFullscreenResizeRunnable = this::handleWindowInsetChanged;
-        } else {
-            assumeNonNull(getHandler()).removeCallbacks(mSystemUiFullscreenResizeRunnable);
-        }
+        removeCallbacks(mSystemUiFullscreenResizeRunnable);
 
         // If SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN is set, defer updating the viewport to allow
         // Android's animations to complete.  The getWindowVisibleDisplayFrame values do not get
@@ -706,7 +703,6 @@ public class CompositorViewHolder extends FrameLayout
             holder.getVirtualKeyboardState().clearStableWebContentsHeights();
         }
 
-        mOnViewportInsetsChanged = _ -> handleWindowInsetChanged();
         mApplicationBottomInsetSupplier
                 .getSupplier()
                 .addSyncObserverAndPostIfNonNull(mOnViewportInsetsChanged);
@@ -841,9 +837,7 @@ public class CompositorViewHolder extends FrameLayout
 
     /** Should be called for cleanup when the CompositorView instance is no longer used. */
     public void shutDown() {
-        if (mSystemUiFullscreenResizeRunnable != null) {
-            assumeNonNull(getHandler()).removeCallbacks(mSystemUiFullscreenResizeRunnable);
-        }
+        removeCallbacks(mSystemUiFullscreenResizeRunnable);
         if (mInsetObserver != null) {
             mInsetObserver.removeWindowInsetsAnimationListener(mKeyboardAnimationListener);
             mInsetObserver = null;
@@ -869,7 +863,6 @@ public class CompositorViewHolder extends FrameLayout
         updateInMotion();
         releaseDragAndDropPermissions();
         if (mApplicationBottomInsetSupplier != null) {
-            assert mOnViewportInsetsChanged != null;
             mApplicationBottomInsetSupplier.getSupplier().removeObserver(mOnViewportInsetsChanged);
         }
 
