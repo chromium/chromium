@@ -3799,13 +3799,17 @@ void LayoutObject::ApplyPseudoElementStyleChanges(
 
 void LayoutObject::ApplyFirstLineChanges(const ComputedStyle* old_style) {
   NOT_DESTROYED();
+  if (!CanHaveFirstLineOrLetter()) {
+    return;
+  }
+
   bool has_old_first_line_style =
       old_style && old_style->HasPseudoElementStyle(kPseudoIdFirstLine);
   bool has_new_first_line_style =
       Style().HasPseudoElementStyle(kPseudoIdFirstLine);
   const LayoutBlock* ancestor_first_line_block = nullptr;
   if (!has_old_first_line_style && !has_new_first_line_style && old_style &&
-      Parent() && ChildrenInline() && CanHaveFirstLineOrLetter() &&
+      Parent() && ChildrenInline() &&
       GetDocument().GetStyleEngine().UsesFirstLineRules() &&
       RuntimeEnabledFeatures::FirstLineBoxDecorationInkOverflowEnabled()) {
     for (const LayoutBlock* block =
@@ -3862,9 +3866,8 @@ void LayoutObject::ApplyFirstLineChanges(const ComputedStyle* old_style) {
     diff.SetNeedsFullLayout();
   }
 
-  if (CanHaveFirstLineOrLetter() &&
-      (diff.NeedsNormalPaintInvalidation() ||
-       diff.text_decoration_or_color_changed || first_line_highlight_changed)) {
+  if (diff.NeedsNormalPaintInvalidation() ||
+      diff.text_decoration_or_color_changed || first_line_highlight_changed) {
     if (auto* first_line_container =
             To<LayoutBlock>(this)->NearestInnerBlockWithFirstLine())
       first_line_container->SetShouldDoFullPaintInvalidationForFirstLine();
