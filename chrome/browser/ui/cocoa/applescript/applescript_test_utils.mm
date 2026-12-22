@@ -14,14 +14,18 @@
 #import "base/apple/foundation_util.h"
 #import "base/apple/scoped_objc_class_swizzler.h"
 #include "base/base_paths.h"
+#include "base/check.h"
 #include "base/files/file_path.h"
+#include "base/functional/function_ref.h"
 #include "base/path_service.h"
+#import "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/profiles/profile_attributes_entry.h"
 #include "chrome/browser/profiles/profile_attributes_storage.h"
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
+#import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/tab_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/window_applescript.h"
@@ -88,6 +92,25 @@
   } else {
     [super loadSuitesFromBundle:bundle];
   }
+}
+
+@end
+
+namespace {
+
+bool g_has_last_profile_override = false;
+Profile* g_last_profile_override = nullptr;
+
+}  // namespace
+
+@interface AppController (TestLastProfileOverride)
+- (Profile*)testAppleScript_lastProfile;
+@end
+
+@implementation AppController (TestLastProfileOverride)
+
+- (Profile*)testAppleScript_lastProfile {
+  return g_last_profile_override;
 }
 
 @end
@@ -311,6 +334,27 @@ Profile& CreateTestProfile(ProfileManager* profile_manager,
     }
   }
   return profile;
+}
+
+NSInteger RunWithScriptCommand(base::FunctionRef<void()> action) {
+  NSScriptCommand* command = [[NSScriptCommand alloc] init];
+  ScopedCurrentScriptCommand scoped_command(command);
+  action();
+  return command.scriptErrorNumber;
+}
+
+ScopedLastProfileOverride::ScopedLastProfileOverride(Profile* profile)
+    : swizzler_([AppController class],
+                @selector(lastProfile),
+                @selector(testAppleScript_lastProfile)) {
+  CHECK(!g_has_last_profile_override);
+  g_has_last_profile_override = true;
+  g_last_profile_override = profile;
+}
+
+ScopedLastProfileOverride::~ScopedLastProfileOverride() {
+  g_last_profile_override = nullptr;
+  g_has_last_profile_override = false;
 }
 
 }  // namespace AppleScript

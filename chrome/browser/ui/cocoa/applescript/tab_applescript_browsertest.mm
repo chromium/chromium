@@ -73,24 +73,6 @@ class TabAppleScriptTest : public InProcessBrowserTest {
   DevToolsDisabler disabler_;
 };
 
-// Calls the method that handles the "View Source" command and returns the
-// script error number.
-int ExecuteViewSourceCommand(TabAppleScript* tab_applescript) {
-  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
-  ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
-  [tab_applescript handlesViewSourceScriptCommand:nil];
-  return fake_script_command.scriptErrorNumber;
-}
-
-// Calls the method that handles the "Execute Javascript" command and returns
-// the script error number.
-int ExecuteJavascriptCommand(TabAppleScript* tab_applescript) {
-  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
-  ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
-  [tab_applescript handlesExecuteJavascriptScriptCommand:nil];
-  return fake_script_command.scriptErrorNumber;
-}
-
 IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Creation) {
   TabAppleScript* tab_applescript =
       [[TabAppleScript alloc] initWithWebContents:nullptr];
@@ -110,7 +92,8 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, ViewSource) {
 
   disabler_.DisableDevTools();
   EXPECT_EQ(std::to_underlying(Error::kDevToolsUnsupported),
-            ExecuteViewSourceCommand(tab_applescript));
+            RunWithScriptCommand(
+                [&] { [tab_applescript handlesViewSourceScriptCommand:nil]; }));
 }
 
 IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, ExecuteJavascript) {
@@ -120,17 +103,22 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, ExecuteJavascript) {
   TabAppleScript* tab_applescript =
       [[TabAppleScript alloc] initWithWebContents:web_contents];
 
+  auto execute_javascript = [&] {
+    return RunWithScriptCommand(
+        [&] { [tab_applescript handlesExecuteJavascriptScriptCommand:nil]; });
+  };
+
   PrefService* prefs = profile->GetPrefs();
   prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, false);
   EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
-            ExecuteJavascriptCommand(tab_applescript));
+            execute_javascript());
 
   prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
-  EXPECT_EQ(0, ExecuteJavascriptCommand(tab_applescript));
+  EXPECT_EQ(0, execute_javascript());
 
   disabler_.DisableDevTools();
   EXPECT_EQ(std::to_underlying(Error::kDevToolsUnsupported),
-            ExecuteJavascriptCommand(tab_applescript));
+            execute_javascript());
 }
 
 IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, Reload) {
@@ -1613,30 +1601,15 @@ IN_PROC_BROWSER_TEST_F(TabAppleScriptTest, SetURLValidation) {
       [[TabAppleScript alloc] initWithWebContents:web_contents];
   PrefService* prefs = profile->GetPrefs();
 
-  {
-    NSScriptCommand* command = [[NSScriptCommand alloc] init];
-    ScopedCurrentScriptCommand scoped_command(command);
-    tab.URL = @"invalid-url.org";
-    EXPECT_EQ(std::to_underlying(Error::kInvalidURL),
-              command.scriptErrorNumber);
-  }
+  EXPECT_EQ(std::to_underlying(Error::kInvalidURL),
+            RunWithScriptCommand([&] { tab.URL = @"invalid-url.org"; }));
 
   prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, false);
-  {
-    NSScriptCommand* command = [[NSScriptCommand alloc] init];
-    ScopedCurrentScriptCommand scoped_command(command);
-    tab.URL = @"javascript:void(0)";
-    EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
-              command.scriptErrorNumber);
-  }
+  EXPECT_EQ(std::to_underlying(Error::kJavaScriptUnsupported),
+            RunWithScriptCommand([&] { tab.URL = @"javascript:void(0)"; }));
 
   prefs->SetBoolean(prefs::kAllowJavascriptAppleEvents, true);
-  {
-    NSScriptCommand* command = [[NSScriptCommand alloc] init];
-    ScopedCurrentScriptCommand scoped_command(command);
-    tab.URL = @"javascript:void(0)";
-    EXPECT_EQ(0, command.scriptErrorNumber);
-  }
+  EXPECT_EQ(0, RunWithScriptCommand([&] { tab.URL = @"javascript:void(0)"; }));
 }
 
 }  // namespace

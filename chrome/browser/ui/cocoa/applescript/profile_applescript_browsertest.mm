@@ -19,7 +19,6 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
-#import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
 #import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/constants_applescript.h"
@@ -176,11 +175,10 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, InsertWindowAtPosition) {
   EXPECT_NSEQ(w3, as_profile2.appleScriptWindows[0]);
 
   // Out-of-bounds index sets Error::kWrongIndex.
-  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
-  ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
-  [as_profile2 insertInAppleScriptWindows:w3 atIndex:99];
   EXPECT_EQ(std::to_underlying(AppleScript::Error::kWrongIndex),
-            fake_script_command.scriptErrorNumber);
+            RunWithScriptCommand([&] {
+              [as_profile2 insertInAppleScriptWindows:w3 atIndex:99];
+            }));
 
   for (WindowAppleScript* window in as_profile2.appleScriptWindows) {
     [window handlesCloseScriptCommand:nil];
@@ -203,18 +201,15 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, RemoveWindowAtPosition) {
   ASSERT_EQ(1U, as_profile1.appleScriptWindows.count);
   ASSERT_EQ(0U, as_profile2.appleScriptWindows.count);
 
-  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
-  ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
-
   // Out-of-bounds indices on an empty profile set Error::kWrongIndex without
   // throwing or affecting other profiles.
   constexpr int kEmptyProfileOutOfBoundsIndices[] = {0, -1};
   for (int index : kEmptyProfileOutOfBoundsIndices) {
     SCOPED_TRACE(index);
-    fake_script_command.scriptErrorNumber = 0;
-    [as_profile2 removeFromAppleScriptWindowsAtIndex:index];
     EXPECT_EQ(std::to_underlying(AppleScript::Error::kWrongIndex),
-              fake_script_command.scriptErrorNumber);
+              RunWithScriptCommand([&] {
+                [as_profile2 removeFromAppleScriptWindowsAtIndex:index];
+              }));
     EXPECT_EQ(0U, as_profile2.appleScriptWindows.count);
     EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
   }
@@ -234,24 +229,24 @@ IN_PROC_BROWSER_TEST_F(ProfileAppleScriptTest, RemoveWindowAtPosition) {
   constexpr int kOutOfBoundsIndices[] = {-1, 2, 99};
   for (int index : kOutOfBoundsIndices) {
     SCOPED_TRACE(index);
-    fake_script_command.scriptErrorNumber = 0;
-    [as_profile2 removeFromAppleScriptWindowsAtIndex:index];
     EXPECT_EQ(std::to_underlying(AppleScript::Error::kWrongIndex),
-              fake_script_command.scriptErrorNumber);
+              RunWithScriptCommand([&] {
+                [as_profile2 removeFromAppleScriptWindowsAtIndex:index];
+              }));
     EXPECT_EQ(2U, as_profile2.appleScriptWindows.count);
     EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
   }
 
   // In-bounds removal closes only windows belonging to the target profile.
-  fake_script_command.scriptErrorNumber = 0;
-  [as_profile2 removeFromAppleScriptWindowsAtIndex:0];
-  EXPECT_EQ(0, fake_script_command.scriptErrorNumber);
+  EXPECT_EQ(0, RunWithScriptCommand([&] {
+              [as_profile2 removeFromAppleScriptWindowsAtIndex:0];
+            }));
   EXPECT_EQ(1U, as_profile2.appleScriptWindows.count);
   EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
 
-  fake_script_command.scriptErrorNumber = 0;
-  [as_profile2 removeFromAppleScriptWindowsAtIndex:0];
-  EXPECT_EQ(0, fake_script_command.scriptErrorNumber);
+  EXPECT_EQ(0, RunWithScriptCommand([&] {
+              [as_profile2 removeFromAppleScriptWindowsAtIndex:0];
+            }));
   EXPECT_EQ(0U, as_profile2.appleScriptWindows.count);
   EXPECT_EQ(1U, as_profile1.appleScriptWindows.count);
 

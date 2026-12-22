@@ -12,6 +12,9 @@
 #include <string_view>
 #include <vector>
 
+#import "base/apple/scoped_objc_class_swizzler.h"
+#include "base/functional/function_ref.h"
+
 class BrowserWindowInterface;
 class Profile;
 class ProfileManager;
@@ -103,6 +106,25 @@ std::vector<content::WebContents*> GetTabWebContentsOrder(
 // in `ProfileAttributesStorage`.
 Profile& CreateTestProfile(ProfileManager* profile_manager,
                            std::u16string_view name = {});
+
+// Runs `action` with a fresh `NSScriptCommand` installed as the current script
+// command and returns its resulting `scriptErrorNumber` (0 on success).
+NSInteger RunWithScriptCommand(base::FunctionRef<void()> action);
+
+// Temporarily overrides `AppController.sharedController.lastProfile` to return
+// `profile` (which may be null) for the lifetime of this object. Cannot be
+// nested.
+class ScopedLastProfileOverride {
+ public:
+  explicit ScopedLastProfileOverride(Profile* profile);
+  ScopedLastProfileOverride(const ScopedLastProfileOverride&) = delete;
+  ScopedLastProfileOverride& operator=(const ScopedLastProfileOverride&) =
+      delete;
+  ~ScopedLastProfileOverride();
+
+ private:
+  base::apple::ScopedObjCClassSwizzler swizzler_;
+};
 
 }  // namespace AppleScript
 

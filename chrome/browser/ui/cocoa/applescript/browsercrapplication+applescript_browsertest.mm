@@ -8,8 +8,6 @@
 #include <utility>
 
 #include "base/apple/foundation_util.h"
-#import "base/apple/scoped_objc_class_swizzler.h"
-#import "chrome/browser/app_controller_mac.h"
 #include "chrome/browser/bookmarks/bookmark_model_factory.h"
 #include "chrome/browser/browser_process.h"
 #include "chrome/browser/profiles/profile.h"
@@ -17,7 +15,7 @@
 #include "chrome/browser/profiles/profile_test_util.h"
 #include "chrome/browser/ui/browser_window/public/browser_window_interface.h"
 #include "chrome/browser/ui/browser_window/public/create_browser_window.h"
-#import "chrome/browser/ui/cocoa/applescript/apple_event_util.h"
+#import "chrome/browser/ui/cocoa/applescript/applescript_test_utils.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_folder_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/bookmark_node_applescript.h"
 #import "chrome/browser/ui/cocoa/applescript/browsercrapplication+applescript.h"
@@ -32,23 +30,6 @@
 #include "testing/gtest/include/gtest/gtest.h"
 #include "testing/gtest_mac.h"
 #include "ui/gfx/geometry/rect.h"
-
-@interface AppController (BrowserCrApplicationAppleScriptTestProfileOverride)
-- (Profile*)testBrowserCrApp_nullLastProfile;
-- (Profile*)testBrowserCrApp_systemLastProfile;
-@end
-
-@implementation
-    AppController (BrowserCrApplicationAppleScriptTestProfileOverride)
-- (Profile*)testBrowserCrApp_nullLastProfile {
-  return nullptr;
-}
-
-- (Profile*)testBrowserCrApp_systemLastProfile {
-  return g_browser_process->profile_manager()->GetProfileByPath(
-      ProfileManager::GetSystemProfilePath());
-}
-@end
 
 using BrowserCrApplicationAppleScriptTest = InProcessBrowserTest;
 
@@ -132,17 +113,12 @@ IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest,
                        RemoveWindowOutOfBounds) {
   ASSERT_EQ(1U, [NSApp appleScriptWindows].count);
 
-  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
-  AppleScript::ScopedCurrentScriptCommand scoped_current_command(
-      fake_script_command);
-
   constexpr int kOutOfBoundsIndices[] = {-1, 1, 99};
   for (int index : kOutOfBoundsIndices) {
     SCOPED_TRACE(index);
-    fake_script_command.scriptErrorNumber = 0;
-    [NSApp removeFromAppleScriptWindowsAtIndex:index];
     EXPECT_EQ(std::to_underlying(AppleScript::Error::kWrongIndex),
-              fake_script_command.scriptErrorNumber);
+              AppleScript::RunWithScriptCommand(
+                  [&] { [NSApp removeFromAppleScriptWindowsAtIndex:index]; }));
     EXPECT_EQ(1U, [NSApp appleScriptWindows].count);
   }
 }
@@ -178,39 +154,25 @@ IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest, BookmarkFolders) {
 IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest,
                        BookmarkFoldersWhenProfileOrModelUnavailable) {
   auto verify_unavailable = [](AppleScript::Error expected_error) {
-    {
-      NSScriptCommand* command = [[NSScriptCommand alloc] init];
-      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
-      EXPECT_EQ(nullptr, AppleScript::GetLoadedBookmarkModel());
-      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
-    }
-    {
-      NSScriptCommand* command = [[NSScriptCommand alloc] init];
-      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
-      EXPECT_EQ(nil, [NSApp otherBookmarks]);
-      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
-    }
-    {
-      NSScriptCommand* command = [[NSScriptCommand alloc] init];
-      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
-      EXPECT_EQ(nil, [NSApp bookmarksBar]);
-      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
-    }
-    {
-      NSScriptCommand* command = [[NSScriptCommand alloc] init];
-      AppleScript::ScopedCurrentScriptCommand scoped_command(command);
-      NSArray<BookmarkFolderAppleScript*>* folders = [NSApp bookmarkFolders];
-      ASSERT_TRUE(folders);
-      EXPECT_EQ(0U, folders.count);
-      EXPECT_EQ(std::to_underlying(expected_error), command.scriptErrorNumber);
-    }
+    const int expected = std::to_underlying(expected_error);
+    EXPECT_EQ(expected, AppleScript::RunWithScriptCommand([] {
+                EXPECT_EQ(nullptr, AppleScript::GetLoadedBookmarkModel());
+              }));
+    EXPECT_EQ(expected, AppleScript::RunWithScriptCommand(
+                            [] { EXPECT_EQ(nil, [NSApp otherBookmarks]); }));
+    EXPECT_EQ(expected, AppleScript::RunWithScriptCommand(
+                            [] { EXPECT_EQ(nil, [NSApp bookmarksBar]); }));
+    EXPECT_EQ(expected, AppleScript::RunWithScriptCommand([] {
+                NSArray<BookmarkFolderAppleScript*>* folders =
+                    [NSApp bookmarkFolders];
+                ASSERT_TRUE(folders);
+                EXPECT_EQ(0U, folders.count);
+              }));
   };
 
   // Null lastProfile -> Error::kGetProfile.
   {
-    base::apple::ScopedObjCClassSwizzler swizzler(
-        [AppController class], @selector(lastProfile),
-        @selector(testBrowserCrApp_nullLastProfile));
+    AppleScript::ScopedLastProfileOverride null_profile(nullptr);
     verify_unavailable(AppleScript::Error::kGetProfile);
   }
 
@@ -223,9 +185,8 @@ IN_PROC_BROWSER_TEST_F(BrowserCrApplicationAppleScriptTest,
     ASSERT_EQ(nullptr,
               BookmarkModelFactory::GetForBrowserContext(&system_profile));
 
-    base::apple::ScopedObjCClassSwizzler swizzler(
-        [AppController class], @selector(lastProfile),
-        @selector(testBrowserCrApp_systemLastProfile));
+    AppleScript::ScopedLastProfileOverride system_profile_override(
+        &system_profile);
     verify_unavailable(AppleScript::Error::kBookmarkModelLoad);
   }
 }

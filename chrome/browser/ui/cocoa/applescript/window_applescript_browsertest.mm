@@ -195,11 +195,8 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, ActiveTabViaIndex) {
   EXPECT_NSEQ(window.activeTab, tab2);
 
   // Switch to bogus tab, verify.
-  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
-  ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
-  window.activeTabIndex = @100;
   EXPECT_EQ(std::to_underlying(Error::kInvalidTab),
-            fake_script_command.scriptErrorNumber);
+            RunWithScriptCommand([&] { window.activeTabIndex = @100; }));
 }
 
 // Getting and setting the active tab via object.
@@ -225,11 +222,8 @@ IN_PROC_BROWSER_TEST_F(WindowAppleScriptTest, ActiveTabViaObject) {
   // Switch to bogus tab, verify.
   WindowAppleScript* window2 =
       [[WindowAppleScript alloc] initWithBrowser:CreateBrowser(GetProfile())];
-  NSScriptCommand* fake_script_command = [[NSScriptCommand alloc] init];
-  ScopedCurrentScriptCommand scoped_current_command(fake_script_command);
-  window.activeTab = window2.tabs[0];
   EXPECT_EQ(std::to_underlying(Error::kInvalidTab),
-            fake_script_command.scriptErrorNumber);
+            RunWithScriptCommand([&] { window.activeTab = window2.tabs[0]; }));
 }
 
 // Profile of the window.
