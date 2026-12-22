@@ -19,9 +19,7 @@
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
-#include "base/functional/bind.h"
 #include "base/logging.h"
-#include "base/mac/mac_util.h"
 #include "base/path_service.h"
 #include "base/posix/eintr_wrapper.h"
 #include "base/process/launch.h"
@@ -122,16 +120,12 @@ class HostService {
   void PrintPid();
 
  private:
-  int RunHostFromOldScript();
-
   // Runs the permission-checker built into the native-messaging host. Returns
-  // true if all permissions were granted (or no permission check is needed for
-  // the version of MacOS).
+  // true if all permissions were granted.
   bool CheckPermission();
 
   bool HostIsEnabled();
 
-  base::FilePath old_host_helper_file_;
   base::FilePath enabled_file_;
   base::FilePath config_file_;
   base::FilePath host_exe_file_;
@@ -139,7 +133,6 @@ class HostService {
 };
 
 HostService::HostService() {
-  old_host_helper_file_ = base::FilePath(kOldHostHelperScriptPath);
   enabled_file_ = base::FilePath(kHostEnabledPath);
   config_file_ = base::FilePath(kHostConfigFilePath);
 
@@ -333,24 +326,6 @@ void HostService::PrintPid() {
   // so we need to flush it immediately.
   printf("%d\n", base::Process::Current().Pid());
   fflush(stdout);
-}
-
-int HostService::RunHostFromOldScript() {
-  base::CommandLine cmdline(old_host_helper_file_);
-  cmdline.AppendSwitch(kSwitchHostRunFromLaunchd);
-  base::LaunchOptions options;
-  options.disclaim_responsibility = true;
-  base::Process process = base::LaunchProcess(cmdline, options);
-  if (!process.IsValid()) {
-    LOG(ERROR) << "Failed to launch the old host script for unknown reason.";
-    return 1;
-  }
-
-  g_host_pid.store(process.Pid());
-  int exit_code;
-  process.WaitForExit(&exit_code);
-  g_host_pid.store(0);
-  return exit_code;
 }
 
 bool HostService::CheckPermission() {

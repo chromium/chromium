@@ -10,7 +10,6 @@ HELPERTOOLS=/Library/PrivilegedHelperTools
 SERVICE_NAME=org.chromium.chromoting
 HOST_BUNDLE_NAME=@@HOST_BUNDLE_NAME@@
 CONFIG_FILE="$HELPERTOOLS/$SERVICE_NAME.json"
-OLD_SCRIPT_FILE="$HELPERTOOLS/$SERVICE_NAME.me2me.sh"
 HOST_BUNDLE_PATH="$HELPERTOOLS/$HOST_BUNDLE_NAME"
 HOST_SERVICE_BINARY="$HELPERTOOLS/$HOST_BUNDLE_NAME/Contents/MacOS/remoting_me2me_host_service"
 USERS_TMP_FILE="$HOST_SERVICE_BINARY.users"
@@ -29,12 +28,9 @@ function on_error {
 }
 
 function find_users_with_active_hosts {
-  # User might be running the old script, the new service binary, or both in
-  # some cases, so we need to find both processes then dedup the uid.
   ps -eo uid,command |
-    awk -v script="$OLD_SCRIPT_FILE" -v binary="$HOST_SERVICE_BINARY" '
-      ($2 == "/bin/sh" && $3 == script && $4 == "--run-from-launchd") ||
-      ($2 == binary && $3 == "--run-from-launchd") {
+    awk -v binary="$HOST_SERVICE_BINARY" '
+      $2 == binary && $3 == "--run-from-launchd" {
         print $1
       }' | sort | uniq
 }
@@ -54,16 +50,6 @@ if [[ -f "$ENABLED_FILE" ]]; then
   # If there is an _enabled file, rename it while upgrading.
   logger Moving _enabled file
   mv "$ENABLED_FILE" "$ENABLED_FILE_BACKUP"
-fi
-
-# If there is an old launchd script, create a backup of it, so that the
-# postflight script can restore it. This ensures the new host service falls back
-# to the old launchd script when it is available on Mojave.
-# The script needs to be backed up and restored, as the new package does not
-# provide it, and the installer deletes it from the system.
-if [[ -f "$OLD_SCRIPT_FILE" ]]; then
-  logger Backing up launchd agent
-  cp "$OLD_SCRIPT_FILE" "$INSTALLER_TEMP/script_backup"
 fi
 
 # Record the user IDs so the service can be restarted for the same users in the

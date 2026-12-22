@@ -9,7 +9,6 @@
 HELPERTOOLS=/Library/PrivilegedHelperTools
 SERVICE_NAME=org.chromium.chromoting
 CONFIG_FILE="$HELPERTOOLS/$SERVICE_NAME.json"
-OLD_SCRIPT_FILE="$HELPERTOOLS/$SERVICE_NAME.me2me.sh"
 PLIST=/Library/LaunchAgents/org.chromium.chromoting.plist
 BROKER_PLIST=/Library/LaunchDaemons/org.chromium.chromoting.broker.plist
 PAM_CONFIG=/etc/pam.d/chrome-remote-desktop
@@ -61,12 +60,6 @@ $KSADMIN --register --productid "$KSPID" --version "$KSPVERSION" \
 if [[ -f "$ENABLED_FILE_BACKUP" ]]; then
   logger Restoring _enabled file
   mv "$ENABLED_FILE_BACKUP" "$ENABLED_FILE"
-fi
-
-# If there is a backup script, restore it.
-if [[ -f "$INSTALLER_TEMP/script_backup" ]]; then
-  logger Restoring original launchd script
-  mv "$INSTALLER_TEMP/script_backup" "$OLD_SCRIPT_FILE"
 fi
 
 # Create the PAM configuration unless it already exists and has been edited.

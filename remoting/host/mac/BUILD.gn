@@ -57,7 +57,11 @@ source_set("permission_checking") {
     "//ui/base",
   ]
 
-  frameworks = [ "AVFoundation.framework" ]
+  frameworks = [
+    "ApplicationServices.framework",
+    "AVFoundation.framework",
+    "Foundation.framework",
+  ]
 }
 
 source_set("trust_util") {

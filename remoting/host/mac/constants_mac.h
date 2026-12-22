@@ -33,8 +33,7 @@ extern const char kHostSettingsFilePath[];
 // installed host components.
 extern const char kHostServiceBinaryPath[];
 
-// Path to the old host helper script, which is still used after user updates
-// their host on macOS 10.14.*. TODO(crbug.com/40275162): Remove.
+// Path to the legacy host helper script, cleaned up by the uninstaller.
 extern const char kOldHostHelperScriptPath[];
 
 // Path to the service binary (.app).
