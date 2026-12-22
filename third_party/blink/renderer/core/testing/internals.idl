@@ -163,8 +163,10 @@ interface Internals {
 
     DOMString htmlNamespace();
     sequence<DOMString> htmlTags();
+    sequence<DOMString> htmlAttributes();
     DOMString svgNamespace();
     sequence<DOMString> svgTags();
+    sequence<DOMString> svgAttributes();
 
     [RaisesException, CallWith=ScriptState] NodeList nodesFromRect(
         Document document, long x, long y,

@@ -249,7 +249,8 @@ class CORE_EXPORT HTMLElement : public Element {
   bool HandleKeyboardActivation(Event& event);
 
   static const AtomicString& EventNameForAttributeName(
-      const QualifiedName& attr_name);
+      const QualifiedName& attr_name,
+      const Element& element);
 
   bool IsDisabledFormControl() const override;
   bool MatchesEnabledPseudoClass() const override;
@@ -527,7 +528,8 @@ class CORE_EXPORT HTMLElement : public Element {
       HidePopoverTransitionBehavior transition_behavior);
 
   static const AttributeTriggers* TriggersForAttributeName(
-      const QualifiedName& attr_name);
+      const QualifiedName& attr_name,
+      const Element& element);
 
   void OnDirAttrChanged(const AttributeModificationParams&);
   void OnFormAttrChanged(const AttributeModificationParams&);

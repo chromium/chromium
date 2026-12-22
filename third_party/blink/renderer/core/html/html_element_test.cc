@@ -8,16 +8,20 @@
 #include "third_party/blink/renderer/core/dom/shadow_root.h"
 #include "third_party/blink/renderer/core/dom/text.h"
 #include "third_party/blink/renderer/core/dom/tree_scope.h"
+#include "third_party/blink/renderer/core/event_type_names.h"
 #include "third_party/blink/renderer/core/events/gesture_event.h"
 #include "third_party/blink/renderer/core/frame/local_dom_window.h"
 #include "third_party/blink/renderer/core/frame/local_frame_view.h"
 #include "third_party/blink/renderer/core/frame/settings.h"
 #include "third_party/blink/renderer/core/html/html_dialog_element.h"
 #include "third_party/blink/renderer/core/html/html_map_element.h"
+#include "third_party/blink/renderer/core/html_names.h"
 #include "third_party/blink/renderer/core/layout/hit_test_location.h"
 #include "third_party/blink/renderer/core/layout/hit_test_request.h"
+#include "third_party/blink/renderer/core/mathml_names.h"
 #include "third_party/blink/renderer/core/page/page_animator.h"
 #include "third_party/blink/renderer/core/style/computed_style.h"
+#include "third_party/blink/renderer/core/svg_names.h"
 #include "third_party/blink/renderer/core/testing/core_unit_test_helper.h"
 #include "third_party/blink/renderer/platform/testing/runtime_enabled_features_test_helpers.h"
 
@@ -481,6 +485,57 @@ TEST_F(HTMLElementTest, PopoverHideImmediatelyCrash) {
   container->SetInlineStyleProperty(CSSPropertyID::kWidth, "100px");
 
   UpdateAllLifecyclePhasesForTest();
+}
+
+// Regression test for https://crbug.com/598272978: verify that
+// HTMLElement::TriggersForAttributeName() checks RuntimeEnabledFeatures
+// dynamically (not only at static table initialization) across HTML, SVG, and
+// MathML elements. Exhaustive coverage of all gated on* attributes lives in
+// webexposed/event-handler-content-attributes.html; here we only exercise two
+// long-lived platform/embedder-gated flags.
+TEST_F(HTMLElementTest, RuntimeEnabledEventHandlerContentAttributes) {
+  GetDocument().GetSettings()->SetScriptEnabled(true);
+
+  Element* html = GetDocument().CreateRawElement(html_names::kDivTag);
+  Element* svg = GetDocument().createElementNS(
+      svg_names::kNamespaceURI, AtomicString("g"), ASSERT_NO_EXCEPTION);
+  Element* mathml = GetDocument().createElementNS(
+      mathml_names::kNamespaceURI, AtomicString("mi"), ASSERT_NO_EXCEPTION);
+
+  auto expect_active = [&](const QualifiedName& attr,
+                           const AtomicString& event_name, bool expected) {
+    SCOPED_TRACE(attr.LocalName().Utf8());
+    for (Element* el : {html, svg, mathml}) {
+      EXPECT_EQ(HTMLElement::EventNameForAttributeName(attr, *el),
+                expected ? event_name : g_null_atom);
+      el->setAttribute(attr, AtomicString("void 0"));
+      EXPECT_EQ(el->HasEventListeners(event_name), expected);
+      el->removeAttribute(attr);
+      EXPECT_FALSE(el->HasEventListeners(event_name));
+    }
+  };
+
+  {
+    ScopedInstallElementForTest install(false);
+    expect_active(html_names::kOninstallresultAttr,
+                  event_type_names::kInstallresult, false);
+  }
+  {
+    ScopedInstallElementForTest install(true);
+    expect_active(html_names::kOninstallresultAttr,
+                  event_type_names::kInstallresult, true);
+  }
+
+  {
+    ScopedGeolocationElementForTest geo(false);
+    expect_active(html_names::kOnlocationAttr, event_type_names::kLocation,
+                  false);
+  }
+  {
+    ScopedGeolocationElementForTest geo(true);
+    expect_active(html_names::kOnlocationAttr, event_type_names::kLocation,
+                  true);
+  }
 }
 
 }  // namespace blink

@@ -135,7 +135,7 @@ void MathMLElement::ParseAttribute(const AttributeModificationParams& param) {
   }
 
   const AtomicString& event_name =
-      HTMLElement::EventNameForAttributeName(param.name);
+      HTMLElement::EventNameForAttributeName(param.name, *this);
   if (!event_name.IsNull()) {
     SetElementAttributeEventListenerFromScriptBody(
         event_name, param.name, param.new_value, param.reason);

@@ -565,9 +565,9 @@ TEST_F(HTMLInstallElementTestBase, InstallurlWithManifestReturnsInvalidData) {
 // The `oninstallresult` content attribute should map to the `installresult`
 // event.
 TEST_F(HTMLInstallElementTestBase, OnInstallResultContentAttribute) {
-  EXPECT_EQ(
-      event_type_names::kInstallresult,
-      HTMLElement::EventNameForAttributeName(html_names::kOninstallresultAttr));
+  EXPECT_EQ(event_type_names::kInstallresult,
+            HTMLElement::EventNameForAttributeName(
+                html_names::kOninstallresultAttr, *GetDocument().body()));
 }
 
 // SimTest-based fixture that loads a real page so content-attribute event

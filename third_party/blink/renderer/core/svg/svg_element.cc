@@ -517,7 +517,7 @@ void SVGElement::ParseAttribute(const AttributeModificationParams& params) {
   }
 
   const AtomicString& event_name =
-      HTMLElement::EventNameForAttributeName(params.name);
+      HTMLElement::EventNameForAttributeName(params.name, *this);
   if (!event_name.IsNull()) {
     SetElementAttributeEventListenerFromScriptBody(
         event_name, params.name, params.new_value, params.reason);

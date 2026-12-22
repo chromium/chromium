@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Event handler content attributes match exposed IDL attributes</title>
+<body>
+<script src="../resources/testharness.js"></script>
+<script src="../resources/testharnessreport.js"></script>
+<script>
+'use strict';
+
+// Verifies that no known on* event handler content attribute is active when no
+// corresponding IDL attribute is exposed (for example, when gated behind a
+// disabled RuntimeEnabled feature in virtual/stable/webexposed/).
+//
+// Enumerating via internals.htmlAttributes() and internals.svgAttributes()
+// covers all generated HTML and SVG on* content attribute names even when
+// runtime flags are off, avoiding per-attribute expectation files.
+// See https://crbug.com/598272978.
+
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const MATHML_NS = 'http://www.w3.org/1998/Math/MathML';
+
+// Event handler content attributes that are intentionally active even when no
+// corresponding IDL attribute is exposed on any element or Window interface.
+const CONTENT_WITHOUT_IDL_ALLOWLIST = new Set([
+  // Legacy content-only attributes without a matching IDL attribute.
+  'onfocusin',
+  'onfocusout',
+  // TouchEventFeatureDetection only hides the IDL attributes for feature
+  // detection on non-touch devices; touch events themselves stay enabled.
+  'ontouchcancel',
+  'ontouchend',
+  'ontouchmove',
+  'ontouchstart',
+]);
+
+function collectElementPrototypes() {
+  return Object.getOwnPropertyNames(window)
+    .filter((name) => /^(HTML|SVG|MathML).*Element$/.test(name))
+    .map((name) => window[name]?.prototype)
+    .filter(Boolean);
+}
+
+function firesContentAttribute(el, attr, eventType, dispatchTarget = el) {
+  let fired = false;
+  window.__eventHandlerContentAttrFired = () => { fired = true; };
+  try {
+    el.setAttribute(attr, 'window.__eventHandlerContentAttrFired()');
+    dispatchTarget.dispatchEvent(new Event(eventType));
+  } finally {
+    el.removeAttribute(attr);
+    delete window.__eventHandlerContentAttrFired;
+  }
+  return fired;
+}
+
+const knownEventHandlerAttrs = window.internals
+  ? Array.from(
+      new Set([
+        ...internals.htmlAttributes(),
+        ...internals.svgAttributes(),
+      ]),
+    ).filter((attr) => attr.startsWith('on')).sort()
+  : [];
+
+test(() => {
+  assert_true(
+    Boolean(window.internals),
+    'Test must be run with --expose-internals-for-testing',
+  );
+  assert_greater_than(
+    knownEventHandlerAttrs.length,
+    100,
+    'internals HTML/SVG attribute lists should expose known on* attribute names',
+  );
+}, 'window.internals supplies event handler attribute list');
+
+test(() => {
+  const elementProtos = collectElementPrototypes();
+  const div = document.createElement('div');
+  const g = document.createElementNS(SVG_NS, 'g');
+  const mi = document.createElementNS(MATHML_NS, 'mi');
+
+  const namespaceMismatches = [];
+  const unexpectedContentAttrs = [];
+
+  for (const attr of knownEventHandlerAttrs) {
+    const eventType = attr.slice(2);
+    const htmlFired = firesContentAttribute(div, attr, eventType);
+    const svgFired = firesContentAttribute(g, attr, eventType);
+    const mathmlFired = firesContentAttribute(mi, attr, eventType);
+
+    if (htmlFired !== svgFired || htmlFired !== mathmlFired) {
+      namespaceMismatches.push(
+        `${attr} (html=${htmlFired}, svg=${svgFired}, mathml=${mathmlFired})`,
+      );
+    }
+
+    if (htmlFired || svgFired || mathmlFired) {
+      const hasIdl =
+        (attr in HTMLElement.prototype) ||
+        elementProtos.some((proto) => Object.hasOwn(proto, attr));
+      if (!hasIdl && !CONTENT_WITHOUT_IDL_ALLOWLIST.has(attr)) {
+        unexpectedContentAttrs.push(attr);
+      }
+    }
+  }
+
+  assert_array_equals(
+    namespaceMismatches,
+    [],
+    'HTML, SVG, and MathML should agree on global event handler content attributes',
+  );
+  assert_array_equals(
+    unexpectedContentAttrs,
+    [],
+    'Event handler content attributes fired without an exposed IDL attribute ' +
+      '(gate in HTMLElement::TriggersForAttributeName() or add to allowlist)',
+  );
+}, 'Element event handler content attributes require an exposed IDL attribute');
+
+test(() => {
+  const body = document.createElement('body');
+  const frameset = document.createElement('frameset');
+  const unexpected = [];
+
+  for (const attr of knownEventHandlerAttrs) {
+    if (attr in HTMLElement.prototype || attr in window) {
+      continue;
+    }
+    const eventType = attr.slice(2);
+    if (firesContentAttribute(body, attr, eventType, window) &&
+        !CONTENT_WITHOUT_IDL_ALLOWLIST.has(attr)) {
+      unexpected.push(`body:${attr}`);
+    }
+    if (firesContentAttribute(frameset, attr, eventType, window) &&
+        !CONTENT_WITHOUT_IDL_ALLOWLIST.has(attr)) {
+      unexpected.push(`frameset:${attr}`);
+    }
+  }
+
+  assert_array_equals(
+    unexpected,
+    [],
+    'Window-reflecting event handler content attributes fired without an ' +
+      'exposed Window IDL attribute',
+  );
+}, 'Window-reflecting event handler content attributes require an exposed IDL attribute');
+</script>
+</body>

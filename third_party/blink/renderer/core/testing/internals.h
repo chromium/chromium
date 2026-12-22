@@ -319,8 +319,10 @@ class Internals final : public ScriptWrappable {
 
   AtomicString htmlNamespace();
   Vector<AtomicString> htmlTags();
+  Vector<AtomicString> htmlAttributes();
   AtomicString svgNamespace();
   Vector<AtomicString> svgTags();
+  Vector<AtomicString> svgAttributes();
 
   // This is used to test rect based hit testing like what's done on touch
   // screens.
