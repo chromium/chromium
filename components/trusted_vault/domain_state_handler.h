@@ -5,20 +5,34 @@
 #ifndef COMPONENTS_TRUSTED_VAULT_DOMAIN_STATE_HANDLER_H_
 #define COMPONENTS_TRUSTED_VAULT_DOMAIN_STATE_HANDLER_H_
 
+#include <vector>
+
 #include "base/functional/callback_forward.h"
+#include "components/trusted_vault/trusted_vault_client.h"
+
+struct CoreAccountInfo;
 
 namespace trusted_vault {
 
 enum class SecurityDomainId;
 enum class TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA;
+struct TrustedVaultKeyAndVersion;
 
 // Interface for managing per-domain server-side state for a primary account
-// (such as degraded recoverability status and periodic refreshes).
+// (such as enrollment status, degraded recoverability status, and periodic
+// refreshes).
 // All operations on `DomainStateHandler` must be performed on the same
 // sequence as `StandaloneTrustedVaultBackend`.
 class DomainStateHandler {
  public:
-  // Delegate notified of domain state changes.
+  using IsEnrolledCallback =
+      base::OnceCallback<void(bool is_enrolled,
+                              TrustedVaultClient::Staleness staleness)>;
+  using FetchKeysCallback = base::OnceCallback<void(
+      const std::vector<TrustedVaultKeyAndVersion>& vault_keys)>;
+
+  // Delegate notified of domain state changes and invoked to refresh stale
+  // keys.
   class Delegate {
    public:
     Delegate() = default;
@@ -30,6 +44,12 @@ class DomainStateHandler {
     // `security_domain` has changed.
     virtual void OnDegradedRecoverabilityChanged(
         SecurityDomainId security_domain) = 0;
+
+    // Fetches vault keys for `account_info` in `security_domain`, attempting
+    // server-side recovery if local keys are absent or marked stale.
+    virtual void FetchKeys(const CoreAccountInfo& account_info,
+                           SecurityDomainId security_domain,
+                           FetchKeysCallback callback) = 0;
   };
 
   DomainStateHandler() = default;
@@ -53,6 +73,11 @@ class DomainStateHandler {
   // `cb` is invoked once the first server refresh completes.
   virtual void GetIsRecoverabilityDegraded(
       base::OnceCallback<void(bool)> cb) = 0;
+
+  // Checks whether the primary account is enrolled in the security domain,
+  // invoking `cb` with the enrollment state and its `Staleness`. Concurrent
+  // calls are supported.
+  virtual void IsEnrolled(IsEnrolledCallback cb) = 0;
 };
 
 }  // namespace trusted_vault

@@ -8,7 +8,7 @@
 #include <memory>
 
 #include "base/functional/callback.h"
-#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/time/time.h"
 #include "base/timer/wall_clock_timer.h"
 #include "components/signin/public/identity_manager/account_info.h"
@@ -22,6 +22,7 @@ enum DegradedRecoverabilityValue : int;
 namespace trusted_vault {
 
 class DegradedRecoverabilityStorage;
+class KeyStorage;
 enum class SecurityDomainId;
 enum class TrustedVaultHintDegradedRecoverabilityChangedReasonForUMA;
 
@@ -36,13 +37,15 @@ class DomainStateHandlerImpl : public DomainStateHandler {
   static constexpr base::TimeDelta kShortDegradedRecoverabilityRefreshPeriod =
       base::Hours(1);
 
-  // `connection`, `delegate`, and `storage` must not be null and must outlive
-  // this object.
-  DomainStateHandlerImpl(TrustedVaultConnection* connection,
-                         Delegate* delegate,
-                         DegradedRecoverabilityStorage* storage,
-                         const CoreAccountInfo& account_info,
-                         SecurityDomainId security_domain);
+  // `connection`, `delegate`, `degraded_recoverability_storage`, and
+  // `key_storage` must not be null and must outlive this object.
+  DomainStateHandlerImpl(
+      TrustedVaultConnection* connection,
+      Delegate* delegate,
+      DegradedRecoverabilityStorage* degraded_recoverability_storage,
+      KeyStorage* key_storage,
+      const CoreAccountInfo& account_info,
+      SecurityDomainId security_domain);
   DomainStateHandlerImpl(const DomainStateHandlerImpl&) = delete;
   DomainStateHandlerImpl& operator=(const DomainStateHandlerImpl&) = delete;
   ~DomainStateHandlerImpl() override;
@@ -53,6 +56,7 @@ class DomainStateHandlerImpl : public DomainStateHandler {
       override;
   void Reset() override;
   void GetIsRecoverabilityDegraded(base::OnceCallback<void(bool)> cb) override;
+  void IsEnrolled(IsEnrolledCallback cb) override;
 
  private:
   void UpdateCurrentRefreshPeriod();
@@ -60,9 +64,10 @@ class DomainStateHandlerImpl : public DomainStateHandler {
   void Refresh();
   void OnSecurityDomainStateDownloaded(SecurityDomainState state);
 
-  const raw_ptr<TrustedVaultConnection> connection_;
-  const raw_ptr<Delegate> delegate_;
-  const raw_ptr<DegradedRecoverabilityStorage> storage_;
+  const raw_ref<TrustedVaultConnection> connection_;
+  const raw_ref<Delegate> delegate_;
+  const raw_ref<DegradedRecoverabilityStorage> degraded_recoverability_storage_;
+  const raw_ref<KeyStorage> key_storage_;
   const CoreAccountInfo account_info_;
   const SecurityDomainId security_domain_;
 

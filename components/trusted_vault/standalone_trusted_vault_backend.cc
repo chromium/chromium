@@ -515,8 +515,9 @@ void StandaloneTrustedVaultBackend::SetPrimaryAccount(
 
     for (SecurityDomainId domain : GetSupportedSecurityDomainIdValues()) {
       domain_state_handlers_[domain] = std::make_unique<DomainStateHandlerImpl>(
-          connection_.get(), /*delegate=*/this, storage_.get(),
-          primary_account_.value(), domain);
+          connection_.get(), /*delegate=*/this,
+          /*degraded_recoverability_storage=*/storage_.get(),
+          /*key_storage=*/storage_.get(), primary_account_.value(), domain);
       enrollment_handlers_[domain] =
           enrollment_handler_factory_->CreateEnrollmentHandler(
               domain, *primary_account_, storage_.get(), connection_.get());

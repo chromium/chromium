@@ -60,6 +60,12 @@ class MockDelegate : public DomainStateHandler::Delegate {
               OnDegradedRecoverabilityChanged,
               (SecurityDomainId),
               (override));
+  MOCK_METHOD(void,
+              FetchKeys,
+              (const CoreAccountInfo&,
+               SecurityDomainId,
+               DomainStateHandler::FetchKeysCallback),
+              (override));
 };
 
 class DomainStateHandlerImplTest : public ::testing::Test {
@@ -84,7 +90,7 @@ class DomainStateHandlerImplTest : public ::testing::Test {
     return DomainStateHandlerImpl::kLongDegradedRecoverabilityRefreshPeriod;
   }
 
-  DegradedRecoverabilityStorage* storage() { return storage_.get(); }
+  StandaloneTrustedVaultStorage* storage() { return storage_.get(); }
 
  protected:
   base::test::SingleThreadTaskEnvironment task_environment_{
@@ -108,9 +114,9 @@ TEST_F(DomainStateHandlerImplTest,
                                             degraded_recoverability_state);
 
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   histogram_tester.ExpectUniqueSample(
       "TrustedVault.TrustedVaultDegradedRecoverabilityValue.ChromeSync",
       /*sample=*/trusted_vault_pb::DegradedRecoverabilityValue::kNotDegraded,
@@ -133,9 +139,9 @@ TEST_F(DomainStateHandlerImplTest,
   // Empty state in storage indicates that this is the first initialization and
   // new state needs to be fetched immediately.
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   base::MockCallback<base::OnceCallback<void(bool)>> completion_callback;
 
   EXPECT_CALL(connection,
@@ -172,9 +178,9 @@ TEST_F(DomainStateHandlerImplTest,
                                             degraded_recoverability_state);
 
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   base::MockCallback<base::OnceCallback<void(bool)>> completion_callback;
 
   EXPECT_CALL(connection, DownloadSecurityDomainState).Times(0);
@@ -202,9 +208,9 @@ TEST_F(DomainStateHandlerImplTest, ShouldRefreshImmediatelyAndRecordTheReason) {
   // Empty state in storage indicates that this is the first initialization and
   // new state needs to be fetched immediately.
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   // Moving the time forward by one millisecond to make sure that the first
@@ -239,9 +245,9 @@ TEST_F(DomainStateHandlerImplTest, ShouldRefreshOncePerShortPeriod) {
                                             degraded_recoverability_state);
 
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
@@ -265,9 +271,9 @@ TEST_F(DomainStateHandlerImplTest, ShouldRefreshOncePerLongPeriod) {
                                             degraded_recoverability_state);
 
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
@@ -289,9 +295,9 @@ TEST_F(DomainStateHandlerImplTest, ShouldSwitchToShortPeriod) {
   // Passing empty LocalDegradedRecoverability state indicates that this is the
   // first initialization and new state needs to be fetched immediately.
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
 
   // Make handler aware about degraded recoverability.
   EXPECT_CALL(connection,
@@ -333,9 +339,9 @@ TEST_F(DomainStateHandlerImplTest, ShouldSwitchToLongPeriod) {
                                             degraded_recoverability_state);
 
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
 
@@ -389,9 +395,9 @@ TEST_F(DomainStateHandlerImplTest,
   // Passing empty LocalDegradedRecoverability state indicates that this is the
   // first initialization and new state needs to be fetched immediately.
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   // Moving the time forward by one millisecond to make sure that the first
@@ -445,9 +451,9 @@ TEST_F(
   // Passing empty LocalDegradedRecoverability state indicates that this is the
   // first initialization and new state needs to be fetched immediately.
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   // Moving the time forward by one millisecond to make sure that the first
@@ -495,9 +501,9 @@ TEST_F(DomainStateHandlerImplTest,
 
   EXPECT_CALL(connection, DownloadSecurityDomainState);
   std::unique_ptr<DomainStateHandlerImpl> scheduler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   // Start the scheduler.
   scheduler->GetIsRecoverabilityDegraded(base::DoNothing());
   task_environment().FastForwardBy(long_refresh_period() - base::Minutes(1) +
@@ -512,9 +518,9 @@ TEST_F(DomainStateHandlerImplTest,
 
   // Start the handler, this will trigger the first request.
   std::unique_ptr<DomainStateHandlerImpl> handler =
-      std::make_unique<DomainStateHandlerImpl>(&connection, &delegate,
-                                               storage(), account_info,
-                                               SecurityDomainId::kChromeSync);
+      std::make_unique<DomainStateHandlerImpl>(
+          &connection, &delegate, storage(), storage(), account_info,
+          SecurityDomainId::kChromeSync);
   {
     base::RunLoop run_loop;
     ON_CALL(connection,
@@ -613,7 +619,7 @@ TEST_F(DomainStateHandlerImplTest,
         return std::make_unique<TrustedVaultConnection::Request>();
       });
 
-  DomainStateHandlerImpl handler(&connection, &delegate, storage(),
+  DomainStateHandlerImpl handler(&connection, &delegate, storage(), storage(),
                                  MakeAccountInfoWithGaiaId("user"),
                                  SecurityDomainId::kPasskeys);
 
@@ -651,7 +657,7 @@ TEST_F(DomainStateHandlerImplTest,
   storage()->SetDegradedRecoverabilityState(
       account_info.gaia, SecurityDomainId::kChromeSync, degraded_state);
 
-  DomainStateHandlerImpl handler(&connection, &delegate, storage(),
+  DomainStateHandlerImpl handler(&connection, &delegate, storage(), storage(),
                                  account_info, SecurityDomainId::kChromeSync);
 
   // Start the handler so its periodic refresh timer is running.
@@ -693,7 +699,7 @@ TEST_F(DomainStateHandlerImplTest, ShouldResolvePendingCallbackOnReset) {
   testing::NiceMock<MockDelegate> delegate;
   const CoreAccountInfo account_info = MakeAccountInfoWithGaiaId("user");
 
-  DomainStateHandlerImpl handler(&connection, &delegate, storage(),
+  DomainStateHandlerImpl handler(&connection, &delegate, storage(), storage(),
                                  account_info, SecurityDomainId::kChromeSync);
 
   EXPECT_CALL(connection,

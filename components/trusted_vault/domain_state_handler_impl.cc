@@ -6,7 +6,7 @@
 
 #include <utility>
 
-#include "base/check.h"
+#include "base/check_deref.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/functional/callback_helpers.h"
@@ -18,6 +18,7 @@
 #include "components/trusted_vault/proto/local_trusted_vault.pb.h"
 #include "components/trusted_vault/proto_time_conversion.h"
 #include "components/trusted_vault/standalone_trusted_vault_storage.h"
+#include "components/trusted_vault/trusted_vault_client.h"
 #include "components/trusted_vault/trusted_vault_connection.h"
 #include "components/trusted_vault/trusted_vault_histograms.h"
 
@@ -57,21 +58,21 @@ MakeDegradedRecoverabilityState(
 DomainStateHandlerImpl::DomainStateHandlerImpl(
     TrustedVaultConnection* connection,
     Delegate* delegate,
-    DegradedRecoverabilityStorage* storage,
+    DegradedRecoverabilityStorage* degraded_recoverability_storage,
+    KeyStorage* key_storage,
     const CoreAccountInfo& account_info,
     SecurityDomainId security_domain)
-    : connection_(connection),
-      delegate_(delegate),
-      storage_(storage),
+    : connection_(CHECK_DEREF(connection)),
+      delegate_(CHECK_DEREF(delegate)),
+      degraded_recoverability_storage_(
+          CHECK_DEREF(degraded_recoverability_storage)),
+      key_storage_(CHECK_DEREF(key_storage)),
       account_info_(account_info),
       security_domain_(security_domain) {
-  CHECK(connection_);
-  CHECK(delegate_);
-  CHECK(storage_);
-
   const trusted_vault_pb::LocalTrustedVaultDegradedRecoverabilityState
-      degraded_recoverability_state = storage_->GetDegradedRecoverabilityState(
-          account_info_.gaia, security_domain_);
+      degraded_recoverability_state =
+          degraded_recoverability_storage_->GetDegradedRecoverabilityState(
+              account_info_.gaia, security_domain_);
   degraded_recoverability_value_ =
       degraded_recoverability_state.degraded_recoverability_value();
   if (degraded_recoverability_state
@@ -131,6 +132,11 @@ void DomainStateHandlerImpl::GetIsRecoverabilityDegraded(
   if (!next_refresh_timer_.IsRunning()) {
     Start();
   }
+}
+
+void DomainStateHandlerImpl::IsEnrolled(IsEnrolledCallback cb) {
+  // TODO(crbug.com/597707930): Implement enrollment status checking.
+  std::move(cb).Run(false, TrustedVaultClient::Staleness::kUnknown);
 }
 
 void DomainStateHandlerImpl::UpdateCurrentRefreshPeriod() {
@@ -198,7 +204,7 @@ void DomainStateHandlerImpl::OnSecurityDomainStateDownloaded(
     UpdateCurrentRefreshPeriod();
   }
   last_refresh_time_ = base::TimeTicks::Now();
-  storage_->SetDegradedRecoverabilityState(
+  degraded_recoverability_storage_->SetDegradedRecoverabilityState(
       account_info_.gaia, security_domain_,
       MakeDegradedRecoverabilityState(degraded_recoverability_value_,
                                       base::Time::Now()));

@@ -132,10 +132,6 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
   // DomainStateHandler::Delegate implementation.
   void OnDegradedRecoverabilityChanged(
       SecurityDomainId security_domain) override;
-
-  // Restores state saved on disk, should be called before using the object.
-  void ReadDataFromDisk();
-
   // Populates vault keys corresponding to |account_info| into |callback|. If
   // recent keys are locally available, |callback| will be called immediately.
   // Otherwise, attempts to download new keys from the server. In case of
@@ -143,7 +139,10 @@ class StandaloneTrustedVaultBackend : public DomainStateHandler::Delegate {
   // available keys regardless of their freshness.
   void FetchKeys(const CoreAccountInfo& account_info,
                  SecurityDomainId security_domain,
-                 FetchKeysCallback callback);
+                 FetchKeysCallback callback) override;
+
+  // Restores state saved on disk, should be called before using the object.
+  void ReadDataFromDisk();
 
   // Replaces keys for given `gaia_id` both in memory and on disk and notifies
   // the delegate if the vault keys have changed.
