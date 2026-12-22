@@ -61,7 +61,7 @@ chrome.test.runTests([
     const script = {js: [], target: {tabId: tab.id}};
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: User script must specify at least one js source.`);
+        'Error: User script must specify at least one js source.');
 
     chrome.test.succeed();
   },
@@ -75,8 +75,8 @@ chrome.test.runTests([
     const script = {js: [{}], target: {tabId: tab.id}};
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: User script must specify exactly one of 'code' or 'file' as ` +
-            `a js source.`);
+        'Error: User script must specify exactly one of \'code\' or \'file\' as ' +
+            'a js source.');
 
     chrome.test.succeed();
   },
@@ -94,8 +94,8 @@ chrome.test.runTests([
     };
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: User script must specify exactly one of 'code' or 'file' as ` +
-            `a js source.`);
+        'Error: User script must specify exactly one of \'code\' or \'file\' as ' +
+            'a js source.');
 
     chrome.test.succeed();
   },
@@ -113,7 +113,7 @@ chrome.test.runTests([
     };
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: Duplicate file specified: 'empty.js'.`);
+        'Error: Duplicate file specified: \'empty.js\'.');
 
     chrome.test.succeed();
   },
@@ -131,8 +131,8 @@ chrome.test.runTests([
     };
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: Cannot specify 'allFrames' if either 'frameIds' or ` +
-            `'documentIds' is specified.`);
+        'Error: Cannot specify \'allFrames\' if either \'frameIds\' or ' +
+            '\'documentIds\' is specified.');
 
     chrome.test.succeed();
   },
@@ -150,7 +150,7 @@ chrome.test.runTests([
     };
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: Cannot specify both 'frameIds' and 'documentIds'.`);
+        'Error: Cannot specify both \'frameIds\' and \'documentIds\'.');
 
     chrome.test.succeed();
   },
@@ -170,7 +170,7 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute({
-          js: [{code: `console.log('hello world')`}],
+          js: [{code: 'console.log(\'hello world\')'}],
           target: {
             tabId: tab.id,
             documentIds: documentIds,
@@ -197,7 +197,7 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute({
-          js: [{code: `console.log('hello world')`}],
+          js: [{code: 'console.log(\'hello world\')'}],
           target: {
             tabId: tab.id,
             frameIds: frameIds,
@@ -231,8 +231,8 @@ chrome.test.runTests([
     const script = {js: [{file: 'script.js'}], target: {tabId: tab.id}};
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: Cannot access contents of the page. Extension manifest must ` +
-            `request permission to access the respective host.`);
+        'Error: Cannot access contents of the page. Extension manifest must ' +
+            'request permission to access the respective host.');
 
     chrome.test.succeed();
   },
@@ -248,7 +248,7 @@ chrome.test.runTests([
     };
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: World IDs beginning with '_' are reserved.`);
+        'Error: World IDs beginning with \'_\' are reserved.');
 
     chrome.test.succeed();
   },
@@ -265,7 +265,7 @@ chrome.test.runTests([
     };
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(script),
-        `Error: World ID can only be specified for USER_SCRIPT worlds.`);
+        'Error: World ID can only be specified for USER_SCRIPT worlds.');
 
     chrome.test.succeed();
   },
@@ -337,7 +337,7 @@ chrome.test.runTests([
 
     // When `world` is unspecified, it defaults to the user script world.
     const defaultWorldScript = {
-      js: [{code: `window.userScriptWorldFlag = 'from user script world'`}],
+      js: [{code: 'window.userScriptWorldFlag = \'from user script world\''}],
       target: {tabId: tab.id},
     };
     await chrome.userScripts.execute(defaultWorldScript);
@@ -382,7 +382,7 @@ chrome.test.runTests([
 
     // Set a flag in the user script world A.
     const scriptA_SetVariable = {
-      js: [{code: `window.worldAFlag = true`}],
+      js: [{code: 'window.worldAFlag = true'}],
       target: {tabId: tab.id},
       worldId: 'A',
     };

@@ -190,7 +190,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.update(scriptsToUpdate),
         `Error: User script with ID '${scriptId}' must specify at least one ` +
-            `js source.`);
+            'js source.');
 
     // Verify previously registered user script was not affected.
     const expectedScripts = [{
@@ -228,7 +228,7 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.update(scriptUpdate),
-        `Error: World IDs beginning with '_' are reserved.`);
+        'Error: World IDs beginning with \'_\' are reserved.');
 
     chrome.test.succeed();
   },

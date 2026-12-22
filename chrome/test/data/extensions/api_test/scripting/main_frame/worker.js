@@ -334,8 +334,8 @@ chrome.test.runTests([
           func: injectedFunction,
           function: injectedFunction,
         }),
-        `Error: Both 'func' and 'function' were specified. ` +
-            `Only 'func' should be used.`);
+        'Error: Both \'func\' and \'function\' were specified. ' +
+            'Only \'func\' should be used.');
     chrome.test.succeed();
   },
 
@@ -391,7 +391,7 @@ chrome.test.runTests([
           },
           files: ['script_file.js', 'script_file.js'],
         }),
-        `Error: Duplicate file specified: 'script_file.js'.`);
+        'Error: Duplicate file specified: \'script_file.js\'.');
 
     // Try again with a preceding slash.
     await chrome.test.assertPromiseRejects(
@@ -401,7 +401,7 @@ chrome.test.runTests([
           },
           files: ['script_file.js', '/script_file.js'],
         }),
-        `Error: Duplicate file specified: '/script_file.js'.`);
+        'Error: Duplicate file specified: \'/script_file.js\'.');
     chrome.test.succeed();
   },
 
@@ -457,7 +457,7 @@ chrome.test.runTests([
           files: ['script_file.js'],
           args: ['foo'],
         }),
-        `Error: 'args' may not be used with file injections.`);
+        'Error: \'args\' may not be used with file injections.');
     chrome.test.succeed();
   },
 ]);

@@ -62,7 +62,7 @@ chrome.test.runTests([
         {scope: 'incognito_session_only', value: true},
         chrome.test.callbackFail(
             'You cannot set a preference with scope ' +
-            `'incognito_session_only' when no incognito ` +
+            '\'incognito_session_only\' when no incognito ' +
             'window is open.'));
   },
   function openIncognito() {

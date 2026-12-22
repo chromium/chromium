@@ -58,7 +58,7 @@ async function runFirstSession() {
 
   await chrome.userScripts.register(userScripts);
   chrome.userScripts.configureWorld(
-      {messaging: true, csp: `script-src 'unsafe-eval'`});
+      {messaging: true, csp: 'script-src \'unsafe-eval\''});
 
   const tab = await navigateToRequestedUrl();
 

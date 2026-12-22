@@ -224,7 +224,7 @@ chrome.test.runTests([
           },
           files: ['css_file.css', 'css_file.css'],
         }),
-        `Error: Duplicate file specified: 'css_file.css'.`);
+        'Error: Duplicate file specified: \'css_file.css\'.');
 
     // Try again with a preceding slash.
     await chrome.test.assertPromiseRejects(
@@ -234,7 +234,7 @@ chrome.test.runTests([
           },
           files: ['css_file.css', '/css_file.css'],
         }),
-        `Error: Duplicate file specified: '/css_file.css'.`);
+        'Error: Duplicate file specified: \'/css_file.css\'.');
     chrome.test.succeed();
   },
 

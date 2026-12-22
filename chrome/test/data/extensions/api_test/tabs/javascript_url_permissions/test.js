@@ -6,7 +6,7 @@ const assertEq = chrome.test.assertEq;
 const pass = chrome.test.callbackPass;
 
 chrome.test.getConfig(function(config) {
-  const javaScriptURL = `javascript:void(document.title='js-url-success')`;
+  const javaScriptURL = 'javascript:void(document.title=\'js-url-success\')';
 
   const urlA =
       `http://a.com:${config.testServer.port}/extensions/test_file.html`;

@@ -267,7 +267,7 @@ chrome.test.runTests([
 
   function testOnCreated() {
     listenOnce(chrome.processes.onCreated, function(process) {
-      assertTrue('id' in process, `process doesn't have id property`);
+      assertTrue('id' in process, 'process doesn\'t have id property');
       // We don't report the creation of the browser process, hence process.id
       // is expected to be > 0.
       assertTrue(process.id > 0, `id is not positive ${process.id}`);

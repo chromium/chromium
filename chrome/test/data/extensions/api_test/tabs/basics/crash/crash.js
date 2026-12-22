@@ -4,7 +4,7 @@
 
 const INDUCE_BROWSER_CRASH_URL = 'about:inducebrowsercrashforrealz';
 const INDUCE_RENDERER_CRASH_URL = 'about:crash';
-const ERROR = `I'm sorry. I'm afraid I can't do that.`;
+const ERROR = 'I\'m sorry. I\'m afraid I can\'t do that.';
 
 const succeed = chrome.test.succeed;
 const callbackFail = chrome.test.callbackFail;

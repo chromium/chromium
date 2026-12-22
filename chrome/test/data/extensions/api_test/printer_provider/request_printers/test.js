@@ -39,7 +39,7 @@ chrome.test.sendMessage('loaded', function(test) {
             'No matching signature.');
       } else if (test === 'INVALID_PRINTER_TYPE') {
         const expectedError =
-            `Error at parameter 'printerInfo': Error at index 1: ` +
+            'Error at parameter \'printerInfo\': Error at index 1: ' +
             'Invalid type: expected printerProvider.PrinterInfo, ' +
             'found string.';
         // Verify `callback` throws when printer info list contains invalid
@@ -57,8 +57,8 @@ chrome.test.sendMessage('loaded', function(test) {
                 ]),
             expectedError);
       } else if (test === 'INVALID_PRINTER') {
-        const expectedError = `Error at parameter 'printerInfo': ` +
-            `Error at index 0: Unexpected property: 'unsupported'.`;
+        const expectedError = 'Error at parameter \'printerInfo\': ' +
+            'Error at index 0: Unexpected property: \'unsupported\'.';
         // Verify `callback` throws when printer info object has unsupported
         // property.
         chrome.test.assertThrows(

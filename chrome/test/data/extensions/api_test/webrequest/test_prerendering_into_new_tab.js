@@ -490,7 +490,7 @@ runTests([function simpleLoad() {
 
     if (details.url === kEmptyJsUrl) {
       chrome.tabs.executeScript(initiatorTabId, {
-        code: `document.getElementById(\'link\').click();`,
+        code: 'document.getElementById(\'link\').click();',
         runAt: 'document_idle',
       });
       chrome.webRequest.onCompleted.removeListener(activationCallback);

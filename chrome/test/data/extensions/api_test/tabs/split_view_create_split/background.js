@@ -79,8 +79,8 @@ chrome.test.runTests([
     const newTab = (await chrome.tabs.query({windowId: newWindow.id}))[0];
     await chrome.test.assertPromiseRejects(
         chrome.tabs.createSplit([tab1.id, newTab.id]),
-        `Error: Cannot create split view with tabs of mismatching 'windowId' ` +
-            `states.`);
+        'Error: Cannot create split view with tabs of mismatching \'windowId\' ' +
+            'states.');
     await chrome.tabs.remove(tab1.id);
     await chrome.windows.remove(newWindow.id);
     chrome.test.succeed();
@@ -101,8 +101,8 @@ chrome.test.runTests([
     const tab2 = await chrome.tabs.create({url: 'about:blank', pinned: true});
     await chrome.test.assertPromiseRejects(
         chrome.tabs.createSplit([tab1.id, tab2.id]),
-        `Error: Cannot create split view with tabs of mismatching 'pinned' ` +
-            `states.`);
+        'Error: Cannot create split view with tabs of mismatching \'pinned\' ' +
+            'states.');
     await chrome.tabs.remove([tab1.id, tab2.id]);
     chrome.test.succeed();
   },
@@ -113,8 +113,8 @@ chrome.test.runTests([
     await chrome.tabs.group({tabIds: [tab1.id]});
     await chrome.test.assertPromiseRejects(
         chrome.tabs.createSplit([tab1.id, tab2.id]),
-        `Error: Cannot create split view with tabs of mismatching 'groupId' ` +
-            `states.`);
+        'Error: Cannot create split view with tabs of mismatching \'groupId\' ' +
+            'states.');
     await chrome.tabs.remove([tab1.id, tab2.id]);
     chrome.test.succeed();
   },

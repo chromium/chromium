@@ -40,7 +40,7 @@ chrome.test.runTests([
     const expectedError = 'Error in invocation of tabs.update(' +
         'optional integer tabId, object updateProperties, ' +
         'optional function callback): Error at parameter ' +
-        `'updateProperties': Unexpected property: 'audible'.`;
+        '\'updateProperties\': Unexpected property: \'audible\'.';
 
     try {
       chrome.tabs.update(testTabId, {audible: true}, function(tab) {

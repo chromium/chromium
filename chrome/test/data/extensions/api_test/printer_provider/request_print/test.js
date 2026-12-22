@@ -48,7 +48,7 @@ chrome.test.sendMessage('loaded', function(test) {
           break;
         case 'INVALID_VALUE':
           const expectedError =
-              `Error at parameter 'result': Value must be one of ` +
+              'Error at parameter \'result\': Value must be one of ' +
               'FAILED, INVALID_DATA, INVALID_TICKET, OK.';
           // Verify `callback` throws when passed an invalid result value.
           chrome.test.assertThrows(

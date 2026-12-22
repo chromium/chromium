@@ -3,7 +3,7 @@
 // found in the LICENSE file.
 
 const frameUrl = decodeURIComponent(location.search.slice(1));
-console.assert(frameUrl, `Frame URL must be specified after '?'.`);
+console.assert(frameUrl, 'Frame URL must be specified after \'?\'.');
 
 window.onload = function() {
   const f = document.createElement('iframe');

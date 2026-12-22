@@ -49,7 +49,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.scripting.executeScript(
             {target: {tabId: tab.id}, files: ['%23script_2.js']}),
-        `Error: Could not load file: '%23script_2.js'.`);
+        'Error: Could not load file: \'%23script_2.js\'.');
 
     chrome.test.assertEq([], await getInjectedElementIds(tab.id));
 

@@ -13,13 +13,13 @@ async function openExampleUrl() {
 
 // Individual code pieces that append to a document's title.
 const codeA = {
-  code: `document.title += ' script aaaa';`,
+  code: 'document.title += \' script aaaa\';',
 };
 const codeB = {
-  code: `document.title += ' script bbbb';`,
+  code: 'document.title += \' script bbbb\';',
 };
 const codeC = {
-  code: `document.title += ' script cccc';`,
+  code: 'document.title += \' script cccc\';',
 };
 
 // Individual scripts using the code blocks.

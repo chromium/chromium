@@ -6,7 +6,7 @@
 // browser_tests.exe --gtest_filter=ProxySettingsApiTest.ProxyEventsParseError
 
 const EXPECTED_ERROR = {
-  details: `line: 1: Uncaught SyntaxError: Unexpected token '!'`,
+  details: 'line: 1: Uncaught SyntaxError: Unexpected token \'!\'',
   error: 'net::ERR_PAC_SCRIPT_FAILED',
   fatal: false,
 };

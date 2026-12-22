@@ -45,7 +45,7 @@ chrome.test.runTests([
     // fail because it's not a content script.
     await chrome.test.assertPromiseRejects(
         chrome.scripting.unregisterContentScripts({ids: ['userScript']}),
-        `Error: Nonexistent script ID 'userScript'`);
+        'Error: Nonexistent script ID \'userScript\'');
 
     // Verify all scripts are still registered.
     let registeredContentScripts =

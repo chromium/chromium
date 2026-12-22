@@ -110,7 +110,7 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
-        `Error: Script's ID must not be empty`);
+        'Error: Script\'s ID must not be empty');
 
     chrome.test.succeed();
   },
@@ -155,7 +155,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
         `Error: User script with ID '${scriptId}' must specify at least one ` +
-            `js source.`);
+            'js source.');
     chrome.test.succeed();
   },
 
@@ -170,7 +170,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
         `Error: User script with ID '${scriptId}' must specify at least one ` +
-            `js source.`);
+            'js source.');
     chrome.test.succeed();
   },
 
@@ -185,7 +185,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
         `Error: User script with ID '${scriptId}' must specify exactly one ` +
-            `of 'code' or 'file' as a js source.`);
+            'of \'code\' or \'file\' as a js source.');
 
     chrome.test.succeed();
   },
@@ -205,7 +205,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
         `Error: User script with ID '${scriptId}' must specify exactly one ` +
-            `of 'code' or 'file' as a js source.`);
+            'of \'code\' or \'file\' as a js source.');
 
     chrome.test.succeed();
   },
@@ -237,8 +237,8 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
-        `Error: Script with ID 'invalidMatchPattern' has invalid value for ` +
-            `matches[0]: Missing scheme separator.`);
+        'Error: Script with ID \'invalidMatchPattern\' has invalid value for ' +
+            'matches[0]: Missing scheme separator.');
     chrome.test.succeed();
   },
 
@@ -254,7 +254,7 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
-        `Error: World IDs beginning with '_' are reserved.`);
+        'Error: World IDs beginning with \'_\' are reserved.');
     chrome.test.succeed();
   },
 
@@ -271,7 +271,7 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.register(scripts),
-        `Error: World ID can only be specified for USER_SCRIPT worlds.`);
+        'Error: World ID can only be specified for USER_SCRIPT worlds.');
     chrome.test.succeed();
   },
 

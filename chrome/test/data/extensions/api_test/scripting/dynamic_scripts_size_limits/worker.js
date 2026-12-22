@@ -6,7 +6,7 @@ import {getInjectedElementIds, openTab} from '/_test_resources/test_util/tabs_ut
 
 function getFileTooLargeError(fileName) {
   return `Error: Scripts could not be loaded because '${fileName}' exceeds ` +
-      `the maximum script size or the extension's maximum total script size.`;
+      'the maximum script size or the extension\'s maximum total script size.';
 }
 
 chrome.test.runTests([

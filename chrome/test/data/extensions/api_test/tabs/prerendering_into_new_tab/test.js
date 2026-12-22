@@ -163,7 +163,7 @@ async function testOnAttachedAfterActivation() {
   await activation;
 
   chrome.tabs.executeScript(tabId, {
-    code: `document.getElementById('link').click();`,
+    code: 'document.getElementById(\'link\').click();',
     runAt: 'document_idle',
   });
 

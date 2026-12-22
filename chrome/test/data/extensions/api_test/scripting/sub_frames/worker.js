@@ -287,8 +287,8 @@ chrome.test.runTests([
           },
           func: injectedFunction,
         }),
-        `Error: Cannot specify 'allFrames' if either 'frameIds' or ` +
-            `'documentIds' is specified.`);
+        'Error: Cannot specify \'allFrames\' if either \'frameIds\' or ' +
+            '\'documentIds\' is specified.');
 
     // Now try the via documentId.
     await chrome.test.assertPromiseRejects(
@@ -300,8 +300,8 @@ chrome.test.runTests([
           },
           func: injectedFunction,
         }),
-        `Error: Cannot specify 'allFrames' if either 'frameIds' or ` +
-            `'documentIds' is specified.`);
+        'Error: Cannot specify \'allFrames\' if either \'frameIds\' or ' +
+            '\'documentIds\' is specified.');
     chrome.test.succeed();
   },
 
@@ -326,7 +326,7 @@ chrome.test.runTests([
           },
           func: injectedFunction,
         }),
-        `Error: Cannot specify both 'frameIds' and 'documentIds'.`);
+        'Error: Cannot specify both \'frameIds\' and \'documentIds\'.');
     chrome.test.succeed();
   },
 

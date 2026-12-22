@@ -122,7 +122,7 @@ loadScript.then(async function() {
         });
         chrome.tabs.executeScript(tabId, {
           code: 'chrome.runtime.sendMessage(' +
-              `{pass: document.cookie.indexOf('Foo') == -1});`,
+              '{pass: document.cookie.indexOf(\'Foo\') == -1});',
         });
       });
     },
@@ -243,7 +243,7 @@ loadScript.then(async function() {
         });
         chrome.tabs.executeScript(tabId, {
           code: 'chrome.runtime.sendMessage(' +
-              `{pass: document.cookie.indexOf('Foo') == -1});`,
+              '{pass: document.cookie.indexOf(\'Foo\') == -1});',
         });
       });
     },

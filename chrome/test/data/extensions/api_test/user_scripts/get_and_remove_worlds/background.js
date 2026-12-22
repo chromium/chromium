@@ -121,7 +121,7 @@ chrome.test.runTests([
   async function callingResetWithInvalidIdsFails() {
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.resetWorldConfiguration('_foo'),
-        `Error: World IDs beginning with '_' are reserved.`);
+        'Error: World IDs beginning with \'_\' are reserved.');
 
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.resetWorldConfiguration('a'.repeat(257)),

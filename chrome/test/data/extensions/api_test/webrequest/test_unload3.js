@@ -81,7 +81,7 @@ runTests([
     waitUntilSendHeaders('sub_frame', url, function() {
       // Cancels load and triggers onErrorOccurred.
       chrome.tabs.executeScript(tabId, {
-        code: `document.querySelector('iframe').remove();`,
+        code: 'document.querySelector(\'iframe\').remove();',
       });
     });
     chrome.tabs.update(tabId, {url: mainUrl});

@@ -68,7 +68,7 @@ chrome.test.runTests([
   async function UserScriptWorld_worldIdValidation() {
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.configureWorld({csp: '', worldId: '_foobar'}),
-        `Error: World IDs beginning with '_' are reserved.`);
+        'Error: World IDs beginning with \'_\' are reserved.');
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.configureWorld({csp: '', worldId: 'a'.repeat(257)}),
         'Error: World IDs must be at most 256 characters.');
@@ -258,7 +258,8 @@ chrome.test.runTests([
     chrome.test.assertEq('eval disallowed', tab.title);
 
     // Update the user script world csp to allow eval().
-    await chrome.userScripts.configureWorld({csp: `script-src 'unsafe-eval'`});
+    await chrome.userScripts.configureWorld(
+        {csp: 'script-src \'unsafe-eval\''});
     tab = await navigateToRequestedUrl();
 
     // User script uses the customized csp.
@@ -290,7 +291,8 @@ chrome.test.runTests([
     await chrome.userScripts.register(userScripts);
 
     // Update the user script to allow eval().
-    await chrome.userScripts.configureWorld({csp: `script-src 'unsafe-eval'`});
+    await chrome.userScripts.configureWorld(
+        {csp: 'script-src \'unsafe-eval\''});
 
     // Navigate to a site whose page csp disallows eval().
     const config = await chrome.test.getConfig();
@@ -312,7 +314,7 @@ chrome.test.runTests([
     // Configure "world 1" to allow eval.
     await chrome.userScripts.configureWorld({
       worldId: 'world 1',
-      csp: `script-src 'unsafe-eval'`,
+      csp: 'script-src \'unsafe-eval\'',
     });
 
     const evalScriptWithWorld = `try {
@@ -433,11 +435,11 @@ chrome.test.runTests([
     await cleanUpState();
 
     const defaultWorldConfig = {
-      csp: `script-src 'unsafe-eval'`,
+      csp: 'script-src \'unsafe-eval\'',
       messaging: true,
     };
     const nonDefaultWorldConfigTemplate = {
-      csp: `script-src 'self'`,
+      csp: 'script-src \'self\'',
       messaging: true,
     };
     const injectionTemplate = `(() => {

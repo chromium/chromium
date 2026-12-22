@@ -29,7 +29,7 @@ chrome.test.runTests([
     const bigScript = {js: [{file: 'big.js'}], target: {tabId: tab.id}};
     await chrome.test.assertPromiseRejects(
         chrome.userScripts.execute(bigScript),
-        `Error: Could not load file: 'big.js'. Resource size exceeded.`);
+        'Error: Could not load file: \'big.js\'. Resource size exceeded.');
 
     // Verify only the small script was injected.
     chrome.test.assertEq(['small'], await getInjectedElementIds(tab.id));
@@ -45,7 +45,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.scripting.executeScript(
             {target: {tabId: tab.id}, files: ['medium.js', 'small.js']}),
-        `Error: Could not load file: 'small.js'. Resource size exceeded.`);
+        'Error: Could not load file: \'small.js\'. Resource size exceeded.');
 
     // Verify no script was injected.
     chrome.test.assertEq([], await getInjectedElementIds(tab.id));

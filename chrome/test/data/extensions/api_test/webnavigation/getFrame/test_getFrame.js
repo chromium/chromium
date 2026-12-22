@@ -358,7 +358,7 @@ ready.then(async function() {
             if (details.documentLifecycle === 'prerender') {
               // Inject a script that activates the pre-rendered page.
               chrome.tabs.executeScript(
-                  tab.id, {code: `window.location.href = './a.html';`});
+                  tab.id, {code: 'window.location.href = \'./a.html\';'});
               return;
             }
 

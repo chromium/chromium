@@ -104,7 +104,7 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.scripting.registerContentScripts(scripts),
-        `Error: Script's ID must not be empty`);
+        'Error: Script\'s ID must not be empty');
 
     chrome.test.succeed();
   },
@@ -159,8 +159,8 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.scripting.registerContentScripts(scripts),
-        `Error: Script with ID 'empty' must specify at least one js or css ` +
-            `file.`);
+        'Error: Script with ID \'empty\' must specify at least one js or css ' +
+            'file.');
     chrome.test.succeed();
   },
 
@@ -189,8 +189,8 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.scripting.registerContentScripts(scripts),
-        `Error: Script with ID 'invalidMatchPattern' has invalid value for ` +
-            `matches[0]: Missing scheme separator.`);
+        'Error: Script with ID \'invalidMatchPattern\' has invalid value for ' +
+            'matches[0]: Missing scheme separator.');
 
     chrome.test.succeed();
   },
@@ -209,7 +209,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.scripting.registerContentScripts(scripts),
         `Error: Script with ID '${scriptId}' has invalid value for ` +
-            `matches[0]: Invalid scheme.`);
+            'matches[0]: Invalid scheme.');
 
     chrome.test.succeed();
   },
@@ -228,7 +228,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.scripting.registerContentScripts(scripts),
         `Error: Script with ID '${scriptId}' has invalid value for ` +
-            `matches[0]: Invalid scheme.`);
+            'matches[0]: Invalid scheme.');
 
     chrome.test.succeed();
   },
@@ -249,7 +249,7 @@ chrome.test.runTests([
     await chrome.test.assertPromiseRejects(
         chrome.scripting.registerContentScripts(scripts),
         `Error: Script with ID '${scriptId}' has invalid value for ` +
-            `matches[0]: Invalid scheme.`);
+            'matches[0]: Invalid scheme.');
 
     chrome.test.succeed();
   },
@@ -267,8 +267,8 @@ chrome.test.runTests([
 
     await chrome.test.assertPromiseRejects(
         chrome.scripting.registerContentScripts(scripts),
-        `Error: The path component for scripts with ` +
-            `'match_origin_as_fallback' must be '*'.`);
+        'Error: The path component for scripts with ' +
+            '\'match_origin_as_fallback\' must be \'*\'.');
 
     // Try again with a wildcarded path, the register call should succeed.
     scripts[0].matches = ['https://example/*'];
@@ -279,8 +279,8 @@ chrome.test.runTests([
     scripts[0].matches = ['https://example/anotherpath'];
     await chrome.test.assertPromiseRejects(
         chrome.scripting.updateContentScripts(scripts),
-        `Error: The path component for scripts with ` +
-            `'match_origin_as_fallback' must be '*'.`);
+        'Error: The path component for scripts with ' +
+            '\'match_origin_as_fallback\' must be \'*\'.');
 
     chrome.test.succeed();
   },

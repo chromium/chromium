@@ -176,8 +176,8 @@ chrome.test.runTests([
           windowId: otherWin.id,
           splitWithTabId: tab.id,
         }),
-        `Error: Cannot create split view with tabs of mismatching 'windowId' ` +
-            `states.`);
+        'Error: Cannot create split view with tabs of mismatching \'windowId\' ' +
+            'states.');
     await chrome.tabs.remove(tab.id);
     await chrome.windows.remove(otherWin.id);
     await chrome.windows.update(primaryWin.id, {focused: true});
@@ -189,7 +189,7 @@ chrome.test.runTests([
     const tab2 = await createFreshTab();
     await chrome.test.assertPromiseRejects(
         chrome.tabs.create({splitWithTabId: tab2.id, index: 0}),
-        `Error: Cannot create split view with non-adjacent tabs.`);
+        'Error: Cannot create split view with non-adjacent tabs.');
     await chrome.tabs.remove([tab1.id, tab2.id]);
     chrome.test.succeed();
   },
@@ -198,7 +198,7 @@ chrome.test.runTests([
     const tab = await createFreshTab();
     await chrome.test.assertPromiseRejects(
         chrome.tabs.create({splitWithTabId: tab.id, index: 100}),
-        `Error: Cannot create split view with non-adjacent tabs.`);
+        'Error: Cannot create split view with non-adjacent tabs.');
     await chrome.tabs.remove(tab.id);
     chrome.test.succeed();
   },

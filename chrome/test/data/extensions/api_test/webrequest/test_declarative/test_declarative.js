@@ -639,7 +639,7 @@ const allTests = [
             });
             chrome.tabs.executeScript(tabId, {
               code: 'chrome.runtime.sendMessage(' +
-                  `{pass: document.body.innerText.indexOf('FoobarUA') >= 0});`,
+                  '{pass: document.body.innerText.indexOf(\'FoobarUA\') >= 0});',
             });
           });
         });
@@ -778,13 +778,13 @@ const allTests = [
             });
             chrome.tabs.executeScript(tabId, {
               code: 'function hasCookie(name, value) {' +
-                  `  let entry = name + \`=\${value}\`;` +
+                  '  let entry = name + `=${value}`;' +
                   '  return document.body.innerText.indexOf(entry) >= 0;' +
                   '};' +
                   'let result = {};' +
-                  `result.pass = hasCookie('requestCookie1', 'bar') && ` +
-                  `              !hasCookie('requestCookie1', 'foo') && ` +
-                  `              !hasCookie('requestCookie2', 'foo');` +
+                  'result.pass = hasCookie(\'requestCookie1\', \'bar\') && ' +
+                  '              !hasCookie(\'requestCookie1\', \'foo\') && ' +
+                  '              !hasCookie(\'requestCookie2\', \'foo\');' +
                   'result.cookies = document.body.innerText;' +
                   'chrome.runtime.sendMessage(result);',
             });

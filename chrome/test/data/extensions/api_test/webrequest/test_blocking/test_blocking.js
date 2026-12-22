@@ -31,7 +31,7 @@ function getURLHttpScriptJS() {
   return getServerURL('extensions/api_test/webrequest/script/test.js');
 }
 function getDummyScriptDataURL() {
-  let scriptText = `fetch('./fetch');\n`;
+  let scriptText = 'fetch(\'./fetch\');\n';
   // Make the script larger than 1K to check the behavior of code cache
   // generation. See: crbug.com/40548802.
   for (let i = 0; i < 100; ++i) {
@@ -519,7 +519,7 @@ function modifyRequestHeaders() {
     });
     chrome.tabs.executeScript(tabId, {
       code: 'chrome.runtime.sendMessage(' +
-          `{pass: document.body.innerText.indexOf('FoobarUA') >= 0});`,
+          '{pass: document.body.innerText.indexOf(\'FoobarUA\') >= 0});',
     });
   });
 }
@@ -616,7 +616,7 @@ function modifyBinaryRequestHeaders() {
     });
     chrome.tabs.executeScript(tabId, {
       code: 'chrome.runtime.sendMessage(' +
-          `{pass: document.body.innerText.indexOf('FoobarUA') >= 0});`,
+          '{pass: document.body.innerText.indexOf(\'FoobarUA\') >= 0});',
     });
   });
 }
