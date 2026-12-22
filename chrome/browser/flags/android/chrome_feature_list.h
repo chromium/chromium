@@ -204,6 +204,7 @@ BASE_DECLARE_FEATURE(kDiscardPageWithCrashedSubframePolicy);
 BASE_DECLARE_FEATURE(kDontPrefetchLibraries);
 BASE_DECLARE_FEATURE(kDownloadToolbarButtonForDesktop);
 BASE_DECLARE_FEATURE(kEdgeToEdgeAutomotive);
+BASE_DECLARE_FEATURE(kEdgeToEdgeCustomTabs);
 BASE_DECLARE_FEATURE(kEdgeToEdgeEverywhereFullRollout);
 BASE_DECLARE_FEATURE(kEdgeToEdgeExtraLogs);
 BASE_DECLARE_FEATURE(kEdgeToEdgeMonitorConfigurations);

@@ -7743,6 +7743,7 @@ from previous Chrome versions.
   <int value="-2139889252" label="AllowCrossDeviceFeatureSuite:disabled"/>
   <int value="-2139646203" label="EnablePixPayflowInGmsCore:enabled"/>
   <int value="-2139379065" label="StoragePressureUI:enabled"/>
+  <int value="-2139165312" label="EdgeToEdgeCustomTabs:enabled"/>
   <int value="-2139096597" label="HubBackButton:enabled"/>
   <int value="-2138883960" label="AutofillRejectCompanyBirthyearName:disabled"/>
   <int value="-2138762434" label="SearchSettingsUpdate:disabled"/>
@@ -13441,6 +13442,7 @@ from previous Chrome versions.
   <int value="-502004335" label="OobeHidDetectionRevamp:enabled"/>
   <int value="-501853726" label="MultiZoneRgbKeyboard:enabled"/>
   <int value="-501679339" label="CrossDeviceTaskHandoff:disabled"/>
+  <int value="-501668334" label="EdgeToEdgeCustomTabs:disabled"/>
   <int value="-501461773" label="GlicActorUiOverlayMagicCursor:disabled"/>
   <int value="-500807692" label="Apb144Patch7:disabled"/>
   <int value="-500705256" label="CoreAnimationBackdropFilter:disabled"/>

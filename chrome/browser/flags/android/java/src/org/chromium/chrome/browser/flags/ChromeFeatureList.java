@@ -573,6 +573,7 @@ public abstract class ChromeFeatureList {
             "DownloadToolbarButtonForDesktop";
     public static final String DRAW_CUTOUT_EDGE_TO_EDGE = "DrawCutoutEdgeToEdge";
     public static final String EDGE_TO_EDGE_AUTOMOTIVE = "EdgeToEdgeAutomotive";
+    public static final String EDGE_TO_EDGE_CUSTOM_TABS = "EdgeToEdgeCustomTabs";
     public static final String EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT =
             "EdgeToEdgeEverywhereFullRollout";
     public static final String EDGE_TO_EDGE_EXTRA_LOGS = "EdgeToEdgeExtraLogs";
@@ -1169,6 +1170,8 @@ public abstract class ChromeFeatureList {
             newCachedFlag(DOCUMENT_PICTURE_IN_PICTURE_API, false, /* defaultValueInTests= */ true);
     public static final CachedFlag sEdgeToEdgeAutomotive =
             newCachedFlag(EDGE_TO_EDGE_AUTOMOTIVE, /* defaultValue= */ true);
+    public static final CachedFlag sEdgeToEdgeCustomTabs =
+            newCachedFlag(EDGE_TO_EDGE_CUSTOM_TABS, /* defaultValue= */ false);
     public static final CachedFlag sEdgeToEdgeEverywhereFullRollout =
             newCachedFlag(EDGE_TO_EDGE_EVERYWHERE_FULL_ROLLOUT, /* defaultValue= */ true);
     public static final CachedFlag sEdgeToEdgeExtraLogs =
@@ -1495,6 +1498,7 @@ public abstract class ChromeFeatureList {
                     sDisablePartnerHomepageAndroid,
                     sDocumentPictureInPictureAPI,
                     sEdgeToEdgeAutomotive,
+                    sEdgeToEdgeCustomTabs,
                     sEdgeToEdgeEverywhereFullRollout,
                     sEdgeToEdgeExtraLogs,
                     sEdgeToEdgeTopInset,

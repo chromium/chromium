@@ -3312,6 +3312,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "edge-to-edge-custom-tabs",
+    "owners": ["clhager@google.com"],
+    "expiry_milestone": 170
+  },
+  {
     "name": "edge-to-edge-extra-logs",
     "owners": ["clhager@google.com", "twellington@chromium.org"],
     "expiry_milestone": 155

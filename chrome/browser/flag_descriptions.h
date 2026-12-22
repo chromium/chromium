@@ -5739,6 +5739,10 @@ inline constexpr char kEdgeToEdgeAutomotiveDescription[] =
     "When this is enabled, edge to edge logic will be enabled on automotive "
     "devices.";
 
+inline constexpr char kEdgeToEdgeCustomTabsName[] = "Edge-to-Edge Custom Tabs";
+inline constexpr char kEdgeToEdgeCustomTabsDescription[] =
+    "Enables edge-to-edge drawing for eligible Chrome Custom Tabs.";
+
 inline constexpr char kFREStringChangesName[] = "FRE String Changes";
 inline constexpr char kFREStringChangesDescription[] =
     "Enables new title and content strings for the FRE flow on Android.";
