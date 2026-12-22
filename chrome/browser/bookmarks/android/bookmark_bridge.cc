@@ -902,8 +902,7 @@ bool BookmarkBridge::IsFolderVisible(JNIEnv* env, int64_t id, int32_t type) {
   }
   CHECK_EQ(BookmarkType::BOOKMARK_TYPE_PARTNER, type,
            base::NotFatalUntil::M161);
-  const BookmarkNode* node =
-      partner_bookmarks_shim_->GetNodeByID(static_cast<long>(id));
+  const BookmarkNode* node = partner_bookmarks_shim_->GetNodeByID(id);
   return partner_bookmarks_shim_->IsReachable(node);
 }
 
@@ -1006,7 +1005,7 @@ void BookmarkBridge::DeleteBookmark(JNIEnv* env,
   // are confident it won't be triggered.
   DCHECK(IsLoaded());
 
-  long bookmark_id = JavaBookmarkIdGetId(env, j_bookmark_id_obj);
+  int64_t bookmark_id = JavaBookmarkIdGetId(env, j_bookmark_id_obj);
   int type = JavaBookmarkIdGetType(env, j_bookmark_id_obj);
   const BookmarkNode* node = GetNodeByID(bookmark_id, type);
   DeleteBookmarkImpl(node, type);
@@ -1249,14 +1248,14 @@ void BookmarkBridge::MoveBookmark(JNIEnv* env,
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(IsLoaded(), base::NotFatalUntil::M161);
 
-  long bookmark_id = JavaBookmarkIdGetId(env, j_bookmark_id_obj);
+  int64_t bookmark_id = JavaBookmarkIdGetId(env, j_bookmark_id_obj);
   int type = JavaBookmarkIdGetType(env, j_bookmark_id_obj);
   const BookmarkNode* node = GetNodeByID(bookmark_id, type);
   // TODO(crbug.com/572776255): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK(IsEditable(node));
 
-  long parent_bookmark_id = JavaBookmarkIdGetId(env, j_parent_id_obj);
+  int64_t parent_bookmark_id = JavaBookmarkIdGetId(env, j_parent_id_obj);
   int parent_type = JavaBookmarkIdGetType(env, j_parent_id_obj);
   const BookmarkNode* parent_node =
       GetNodeByID(parent_bookmark_id, parent_type);
@@ -1340,7 +1339,7 @@ ScopedJavaLocalRef<jobject> BookmarkBridge::AddBookmark(
     const GURL& url) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   CHECK(IsLoaded(), base::NotFatalUntil::M161);
-  long bookmark_id = JavaBookmarkIdGetId(env, j_parent_id_obj);
+  int64_t bookmark_id = JavaBookmarkIdGetId(env, j_parent_id_obj);
   int type = JavaBookmarkIdGetType(env, j_parent_id_obj);
   const BookmarkNode* parent = GetNodeByID(bookmark_id, type);
 
@@ -1514,32 +1513,30 @@ void BookmarkBridge::ExtractBookmarkNodeInformation(
   Java_BookmarkBridge_addToList(env, j_result_obj, CreateJavaBookmark(node));
 }
 
-const BookmarkNode* BookmarkBridge::GetNodeByID(long node_id, int type) {
+const BookmarkNode* BookmarkBridge::GetNodeByID(int64_t node_id, int type) {
   const BookmarkNode* node = nullptr;
   // TODO(crbug.com/587340790): CHECK-exclusion: Convert to a CHECK once we are
   // confident it won't be triggered.
   DCHECK_CURRENTLY_ON(BrowserThread::UI);
   if (type == BookmarkType::BOOKMARK_TYPE_PARTNER) {
-    node = partner_bookmarks_shim_->GetNodeByID(static_cast<int64_t>(node_id));
+    node = partner_bookmarks_shim_->GetNodeByID(node_id);
   } else if (type == BookmarkType::BOOKMARK_TYPE_READING_LIST) {
     // First check the account reading list if it's available.
     if (account_reading_list_manager_) {
-      node = account_reading_list_manager_->GetNodeByID(
-          static_cast<int64_t>(node_id));
+      node = account_reading_list_manager_->GetNodeByID(node_id);
     }
 
     // If there were no results, check the local/syncable reading list.
     if (!node) {
-      node = local_or_syncable_reading_list_manager_->GetNodeByID(
-          static_cast<int64_t>(node_id));
+      node = local_or_syncable_reading_list_manager_->GetNodeByID(node_id);
     }
   } else {
-    node = bookmark_model_->GetNodeById(static_cast<int64_t>(node_id));
+    node = bookmark_model_->GetNodeById(node_id);
   }
   return node;
 }
 
-const BookmarkNode* BookmarkBridge::GetFolderWithFallback(long folder_id,
+const BookmarkNode* BookmarkBridge::GetFolderWithFallback(int64_t folder_id,
                                                           int type) {
   CHECK_CURRENTLY_ON(BrowserThread::UI, base::NotFatalUntil::M161);
   const BookmarkNode* folder = GetNodeByID(folder_id, type);
@@ -1874,7 +1871,7 @@ void BookmarkBridge::ReorderChildren(JNIEnv* env,
                                      JavaRef<jlongArray> arr) {
   CHECK(IsLoaded(), base::NotFatalUntil::M161);
   // get the BookmarkNode* for the "parent" bookmark parameter
-  const long bookmark_id = JavaBookmarkIdGetId(env, j_bookmark_id_obj);
+  const int64_t bookmark_id = JavaBookmarkIdGetId(env, j_bookmark_id_obj);
   const int bookmark_type = JavaBookmarkIdGetType(env, j_bookmark_id_obj);
 
   const BookmarkNode* parent_node = GetNodeByID(bookmark_id, bookmark_type);

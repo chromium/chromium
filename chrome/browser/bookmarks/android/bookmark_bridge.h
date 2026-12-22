@@ -326,8 +326,8 @@ class BookmarkBridge : public ProfileObserver,
       const bookmarks::BookmarkNode* node);
   void ExtractBookmarkNodeInformation(const bookmarks::BookmarkNode* node,
                                       jni_zero::JavaRef<jobject> j_result_obj);
-  const bookmarks::BookmarkNode* GetNodeByID(long node_id, int type);
-  const bookmarks::BookmarkNode* GetFolderWithFallback(long folder_id,
+  const bookmarks::BookmarkNode* GetNodeByID(int64_t node_id, int type);
+  const bookmarks::BookmarkNode* GetFolderWithFallback(int64_t folder_id,
                                                        int type);
   bool IsEditBookmarksEnabled() const;
   void EditBookmarksEnabledChanged();

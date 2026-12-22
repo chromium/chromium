@@ -10,7 +10,7 @@
 namespace bookmarks {
 namespace android {
 
-long JavaBookmarkIdGetId(JNIEnv* env, jni_zero::JavaRef<JBookmarkId> obj) {
+int64_t JavaBookmarkIdGetId(JNIEnv* env, jni_zero::JavaRef<JBookmarkId> obj) {
   return obj->getId(env);
 }
 
