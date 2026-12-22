@@ -108,6 +108,10 @@ class CHROME_DBUS_EXPORT Message {
   bool SetSender(const std::string& sender);
   void SetSerial(uint32_t serial);
   void SetReplySerial(uint32_t reply_serial);
+  // Controls whether the bus may start the destination service via D-Bus
+  // activation if it isn't running. Defaults to true. When false, a message
+  // to an unowned name fails with org.freedesktop.DBus.Error.NameHasNoOwner.
+  void SetAutoStart(bool auto_start);
   // SetSignature() does not exist as we cannot do it.
 
   // Gets the destination, the path, the interface, the member, etc.
@@ -122,6 +126,7 @@ class CHROME_DBUS_EXPORT Message {
   // Gets the serial and reply serial numbers. Returns 0 if not set.
   uint32_t GetSerial();
   uint32_t GetReplySerial();
+  bool GetAutoStart();
 
   // Returns the string representation of this message. Useful for
   // debugging. The output is truncated as needed (ex. strings are truncated

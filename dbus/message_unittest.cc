@@ -698,6 +698,13 @@ TEST(MessageTest, GetAndSetHeaders) {
   EXPECT_EQ(456U, message->GetReplySerial());
 }
 
+TEST(MessageTest, SetAutoStart) {
+  MethodCall method_call("com.example.Interface", "SomeMethod");
+  EXPECT_TRUE(method_call.GetAutoStart());
+  method_call.SetAutoStart(false);
+  EXPECT_FALSE(method_call.GetAutoStart());
+}
+
 TEST(MessageTest, SetInvalidHeaders) {
   std::unique_ptr<Response> message(Response::CreateEmpty());
   EXPECT_EQ("", message->GetDestination());

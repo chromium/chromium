@@ -4,8 +4,6 @@
 
 #include "device/bluetooth/dbus/bluez_dbus_manager.h"
 
-#include <dbus/dbus.h>
-
 #include <memory>
 #include <utility>
 
@@ -81,7 +79,7 @@ BluezDBusManager::BluezDBusManager(dbus::Bus* bus, bool use_dbus_fakes)
   dbus::MethodCall method_call(dbus::kObjectManagerInterface,
                                dbus::kObjectManagerGetManagedObjects);
   // Don't let this probe D-Bus-activate a stopped BlueZ.
-  dbus_message_set_auto_start(method_call.raw_message(), false);
+  method_call.SetAutoStart(false);
   GetSystemBus()
       ->GetObjectProxy(
           bluez_object_manager::kBluezObjectManagerServiceName,

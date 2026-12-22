@@ -327,6 +327,10 @@ void Message::SetReplySerial(uint32_t reply_serial) {
   dbus_message_set_reply_serial(raw_message_, reply_serial);
 }
 
+void Message::SetAutoStart(bool auto_start) {
+  dbus_message_set_auto_start(raw_message_, auto_start);
+}
+
 std::string Message::GetDestination() {
   const char* destination = dbus_message_get_destination(raw_message_);
   return destination ? destination : "";
@@ -368,6 +372,10 @@ uint32_t Message::GetSerial() {
 
 uint32_t Message::GetReplySerial() {
   return dbus_message_get_reply_serial(raw_message_);
+}
+
+bool Message::GetAutoStart() {
+  return dbus_message_get_auto_start(raw_message_);
 }
 
 //
