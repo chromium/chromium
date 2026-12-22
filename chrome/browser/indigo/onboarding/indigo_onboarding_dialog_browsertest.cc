@@ -18,9 +18,14 @@
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/browser/navigation_controller.h"
 #include "content/public/browser/navigation_entry.h"
+#include "content/public/browser/page_navigator.h"
+#include "content/public/browser/render_frame_host.h"
+#include "content/public/browser/render_process_host.h"
+#include "content/public/browser/web_contents_delegate.h"
 #include "content/public/common/content_switches.h"
 #include "content/public/test/browser_test.h"
 #include "content/public/test/browser_test_utils.h"
+#include "content/public/test/test_navigation_observer.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -39,6 +44,20 @@ DEFINE_LOCAL_ELEMENT_IDENTIFIER_VALUE(kNewTabId);
 MATCHER_P2(SizeIsInRange, min_size, max_size, "") {
   return arg.width() >= min_size.width() && arg.width() <= max_size.width() &&
          arg.height() >= min_size.height() && arg.height() <= max_size.height();
+}
+
+content::OpenURLParams RendererOpenURLParams(
+    content::RenderFrameHost* initiator,
+    const GURL& url,
+    ui::mojom::WindowOpenDisposition disposition) {
+  content::OpenURLParams params(url, content::Referrer(),
+                                initiator->GetFrameTreeNodeId(), disposition,
+                                ui::PAGE_TRANSITION_LINK,
+                                /*is_renderer_initiated=*/true);
+  params.initiator_frame_token = initiator->GetFrameToken();
+  params.initiator_process_id = initiator->GetProcess()->GetDeprecatedID();
+  params.initiator_origin = initiator->GetLastCommittedOrigin();
+  return params;
 }
 
 class IndigoOnboardingDialogBrowserTest : public InteractiveBrowserTest {
@@ -278,6 +297,46 @@ IN_PROC_BROWSER_TEST_F(IndigoOnboardingDialogBrowserTest, CloseOnTabReload) {
                   PressButton(kReloadButtonElementId),
                   WaitForHide(IndigoOnboardingDialog::kWebViewId),
                   Check([&]() { return WasDialogClosed(); }));
+}
+
+// A renderer-initiated current-tab request from a subframe (e.g. from
+// WindowClient.navigate()) navigates that frame, not the tab under the dialog.
+IN_PROC_BROWSER_TEST_F(IndigoOnboardingDialogBrowserTest,
+                       CurrentTabRequestStaysInDialog) {
+  tabs::TabInterface* tab = browser()->GetActiveTabInterface();
+  ASSERT_TRUE(tab);
+  const GURL tab_url = tab->GetContents()->GetLastCommittedURL();
+  const GURL onboarding_url = embedded_test_server()->GetURL("/iframe.html");
+  const GURL target_url = embedded_test_server()->GetURL("/title2.html");
+
+  RunTestSequence(
+      Do([&]() { OpenDialog(*tab, onboarding_url); }),
+      WaitForShow(IndigoOnboardingDialog::kWebViewId),
+      InstrumentNonTabWebView(kDialogWebContentsId,
+                              IndigoOnboardingDialog::kWebViewId),
+      WaitForWebContentsReady(kDialogWebContentsId, onboarding_url),
+      WithView(IndigoOnboardingDialog::kWebViewId,
+               [&](views::WebView* web_view) {
+                 content::WebContents* contents = web_view->GetWebContents();
+                 content::RenderFrameHost* subframe =
+                     content::ChildFrameAt(contents, 0);
+                 ASSERT_TRUE(subframe);
+                 content::TestNavigationObserver observer(contents);
+                 contents->GetDelegate()->OpenURLFromTab(
+                     contents,
+                     RendererOpenURLParams(
+                         subframe, target_url,
+                         ui::mojom::WindowOpenDisposition::kCurrentTab),
+                     base::DoNothing());
+                 observer.Wait();
+                 EXPECT_EQ(contents->GetLastCommittedURL(), onboarding_url);
+                 subframe = content::ChildFrameAt(contents, 0);
+                 ASSERT_TRUE(subframe);
+                 EXPECT_EQ(subframe->GetLastCommittedURL(), target_url);
+               }),
+      CheckResult([&]() { return tab->GetContents()->GetLastCommittedURL(); },
+                  tab_url),
+      CheckResult([&]() { return browser()->GetTabStripModel()->count(); }, 1));
 }
 
 }  // namespace

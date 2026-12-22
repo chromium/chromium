@@ -19,6 +19,7 @@
 #include "content/public/browser/browser_context.h"
 #include "content/public/browser/file_select_listener.h"
 #include "content/public/browser/navigation_controller.h"
+#include "content/public/browser/navigation_handle.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_contents_user_data.h"
 #include "ui/base/mojom/dialog_button.mojom.h"
@@ -97,6 +98,17 @@ class OnboardingWebView : public views::WebView {
       const content::OpenURLParams& params,
       base::OnceCallback<void(content::NavigationHandle&)>
           navigation_handle_callback) override {
+    // Keep navigations of the dialog's own frames inside the dialog, so they
+    // never reach the tab underneath.
+    if (params.disposition == ui::mojom::WindowOpenDisposition::kCurrentTab) {
+      base::WeakPtr<content::NavigationHandle> handle =
+          source->GetController().LoadURLWithParams(
+              content::NavigationController::LoadURLParams(params));
+      if (handle && navigation_handle_callback) {
+        std::move(navigation_handle_callback).Run(*handle);
+      }
+      return source;
+    }
     if (BrowserWindowInterface* browser = GetBrowserWindow()) {
       return browser->OpenURL(params, std::move(navigation_handle_callback));
     }
