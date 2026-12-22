@@ -20,6 +20,7 @@ import static org.mockito.Mockito.when;
 import android.app.Activity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.CompoundButton;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.widget.ListAdapter;
@@ -50,6 +51,7 @@ import org.chromium.base.test.util.Features.EnableFeatures;
 import org.chromium.chrome.browser.flags.ChromeFeatureList;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher;
 import org.chromium.chrome.browser.lifecycle.ActivityLifecycleDispatcher.ActivityState;
+import org.chromium.chrome.browser.preferences.Pref;
 import org.chromium.chrome.browser.profiles.Profile;
 import org.chromium.chrome.browser.settings.SettingsNavigationFactory;
 import org.chromium.chrome.browser.toolbar.adaptive.AdaptiveToolbarPrefs;
@@ -59,6 +61,7 @@ import org.chromium.chrome.browser.ui.signin.BottomSheetSigninAndHistorySyncCoor
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
+import org.chromium.components.prefs.PrefService;
 import org.chromium.components.user_prefs.UserPrefs;
 import org.chromium.ui.base.WindowAndroid;
 import org.chromium.ui.listmenu.ListMenuHost;
@@ -93,6 +96,7 @@ public class TtcSessionCoordinatorTest {
     private FrameLayout mRoot;
     private SettableMonotonicObservableSupplier<Profile> mProfileSupplier;
     private TtcSessionCoordinator mCoordinator;
+    private final PrefService mPrefs = AdaptiveToolbarPrefs.createPrefServiceForTesting();
 
     @Before
     public void setUp() {
@@ -111,8 +115,7 @@ public class TtcSessionCoordinatorTest {
         TtcShortcutHandlerJni.setInstanceForTesting(mShortcutHandlerJni);
         when(mShortcutHandlerJni.init(any(), any(), any())).thenReturn(1L);
         when(mProfile.getOriginalProfile()).thenReturn(mProfile);
-        UserPrefs.setPrefServiceForTesting(
-                mProfile, AdaptiveToolbarPrefs.createPrefServiceForTesting());
+        UserPrefs.setPrefServiceForTesting(mProfile, mPrefs);
         when(mWindowAndroid.getUnownedUserDataHost()).thenReturn(new UnownedUserDataHost());
         when(mWindowAndroid.getActivity()).thenReturn(new WeakReference<>(mActivity));
         when(mLifecycleDispatcher.getCurrentActivityState())
@@ -273,10 +276,20 @@ public class TtcSessionCoordinatorTest {
 
         clickVoicePlateMenuItem(plate, R.string.ttc_overflow_menu_close);
         verify(mService).endSession();
+
+        // The switch turns captions on, and shows it, leaving the menu open: its button is only
+        // activated while the menu shows.
+        View captionsRow = clickVoicePlateMenuItem(plate, R.string.ttc_overflow_menu_captions);
+        assertTrue(mPrefs.getBoolean(Pref.TTC_CAPTIONS_ENABLED));
+        assertTrue(((CompoundButton) captionsRow.findViewById(R.id.menu_item_switch)).isChecked());
+        assertTrue(plate.getChildAt(plate.getChildCount() - 1).isActivated());
     }
 
-    /** Opens the voice plate's menu from its last button, and clicks the item titled titleId. */
-    private static void clickVoicePlateMenuItem(ViewGroup plate, int titleId) {
+    /**
+     * Opens the voice plate's menu from its last button, and clicks the item titled titleId, whose
+     * row it returns.
+     */
+    private static View clickVoicePlateMenuItem(ViewGroup plate, int titleId) {
         AnchoredPopupWindow[] popup = new AnchoredPopupWindow[1];
         ListMenuHost.setMenuChangedListenerForTesting(
                 menu -> {
@@ -290,8 +303,9 @@ public class TtcSessionCoordinatorTest {
             PropertyModel item = ((ListItem) adapter.getItem(i)).model;
             if (item.containsKey(ListMenuItemProperties.TITLE_ID)
                     && item.get(ListMenuItemProperties.TITLE_ID) == titleId) {
-                adapter.getView(i, null, list).performClick();
-                return;
+                View row = adapter.getView(i, null, list);
+                row.performClick();
+                return row;
             }
         }
         throw new AssertionError("No menu item " + titleId);

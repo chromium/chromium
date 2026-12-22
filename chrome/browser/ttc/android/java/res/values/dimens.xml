@@ -29,6 +29,8 @@ found in the LICENSE file.
     <dimen name="ttc_fre_disclaimer_padding_vertical">12dp</dimen>
 
     <!-- Large-screen voice plate, a floating pill. -->
+    <!-- The voice plate menu is as wide as its widest item, up to this. -->
+    <dimen name="ttc_voice_plate_menu_max_width">300dp</dimen>
     <dimen name="ttc_voice_plate_padding_start">16dp</dimen>
     <dimen name="ttc_voice_plate_padding_end">8dp</dimen>
     <!-- The pause button is drawn 40dp tall within its 48dp touch target. -->

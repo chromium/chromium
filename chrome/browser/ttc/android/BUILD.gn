@@ -84,6 +84,7 @@ android_resources("java_resources") {
   sources = [
     "java/res/color/ttc_voice_plate_mute_background_color.xml",
     "java/res/color/ttc_voice_plate_mute_icon_color.xml",
+    "java/res/drawable/ic_ttc_closed_caption_24dp.xml",
     "java/res/drawable/ttc_captions_background.xml",
     "java/res/drawable/ttc_keycap_background.xml",
     "java/res/drawable/ttc_session_pill_background.xml",

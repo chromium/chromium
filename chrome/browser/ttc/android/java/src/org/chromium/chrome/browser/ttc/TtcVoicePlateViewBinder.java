@@ -5,7 +5,9 @@
 package org.chromium.chrome.browser.ttc;
 
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.AUDIO_LEVEL;
+import static org.chromium.chrome.browser.ttc.TtcSessionProperties.CAPTIONS_ENABLED;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.MIC_MUTED;
+import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_CAPTIONS_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_PAUSE_CLICK_LISTENER;
 import static org.chromium.chrome.browser.ttc.TtcSessionProperties.ON_PIN_TO_TOOLBAR_CLICK_LISTENER;
@@ -39,6 +41,10 @@ class TtcVoicePlateViewBinder {
             view.setOnPinToToolbarClickListener(model.get(ON_PIN_TO_TOOLBAR_CLICK_LISTENER));
         } else if (key == ON_SETTINGS_CLICK_LISTENER) {
             view.setOnSettingsClickListener(model.get(ON_SETTINGS_CLICK_LISTENER));
+        } else if (key == CAPTIONS_ENABLED) {
+            view.setCaptionsEnabled(model.get(CAPTIONS_ENABLED));
+        } else if (key == ON_CAPTIONS_CLICK_LISTENER) {
+            view.setOnCaptionsClickListener(model.get(ON_CAPTIONS_CLICK_LISTENER));
         } else if (key == PINNED_TO_TOOLBAR) {
             view.setPinnedToToolbar(model.get(PINNED_TO_TOOLBAR));
         } else if (key == ON_SAVE_TRACE_CLICK_LISTENER) {

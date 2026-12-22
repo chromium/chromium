@@ -18,7 +18,9 @@ import android.app.Activity;
 import android.graphics.drawable.LayerDrawable;
 import android.view.PointerIcon;
 import android.view.View;
+import android.widget.CompoundButton;
 import android.widget.ImageButton;
+import android.widget.ListView;
 
 import androidx.core.content.res.ResourcesCompat;
 import androidx.core.view.ViewCompat;
@@ -34,6 +36,7 @@ import org.robolectric.Robolectric;
 import org.robolectric.annotation.Config;
 
 import org.chromium.base.test.BaseRobolectricTestRunner;
+import org.chromium.components.browser_ui.widget.BrowserUiListMenuUtils;
 import org.chromium.components.browser_ui.widget.floating_pill.FloatingPillView;
 import org.chromium.ui.listmenu.BasicListMenu;
 import org.chromium.ui.listmenu.ListItemType;
@@ -53,6 +56,7 @@ public class TtcVoicePlateViewTest {
     @Mock private View.OnClickListener mOnClickListener;
     @Mock private View.OnClickListener mOnPinToToolbarClickListener;
     @Mock private View.OnClickListener mOnSettingsClickListener;
+    @Mock private View.OnClickListener mOnCaptionsClickListener;
 
     private Activity mActivity;
     private TtcVoicePlateView mPlate;
@@ -159,37 +163,64 @@ public class TtcVoicePlateViewTest {
 
     @Test
     public void testMenuItems() {
+        mPlate.setOnCaptionsClickListener(mOnCaptionsClickListener);
         mPlate.setOnPinToToolbarClickListener(mOnPinToToolbarClickListener);
         mPlate.setOnSettingsClickListener(mOnSettingsClickListener);
         mPlate.setOnCloseClickListener(mOnClickListener);
 
         ModelList items = mPlate.createMenuItems();
-        assertEquals(4, items.size());
+        assertEquals(5, items.size());
+        ListItem captions = items.get(0);
+        assertEquals(BrowserUiListMenuUtils.MENU_ITEM_WITH_SWITCH, captions.type);
+        assertEquals(
+                R.string.ttc_overflow_menu_captions,
+                captions.model.get(ListMenuItemProperties.TITLE_ID));
+        assertEquals(
+                R.drawable.ic_ttc_closed_caption_24dp,
+                captions.model.get(ListMenuItemProperties.START_ICON_ID));
+        assertFalse(captions.model.get(ListMenuItemProperties.CHECKED));
         assertMenuItem(
-                items.get(0),
+                items.get(1),
                 R.string.ttc_overflow_menu_pin,
                 R.drawable.ic_keep_24dp,
                 mOnPinToToolbarClickListener);
-        assertEquals(ListItemType.DIVIDER, items.get(1).type);
+        assertEquals(ListItemType.DIVIDER, items.get(2).type);
         assertMenuItem(
-                items.get(2),
+                items.get(3),
                 R.string.ttc_overflow_menu_settings,
                 R.drawable.ic_settings_24dp,
                 mOnSettingsClickListener);
         assertMenuItem(
-                items.get(3),
+                items.get(4),
                 R.string.ttc_overflow_menu_close,
                 R.drawable.btn_close,
                 mOnClickListener);
 
         // Clicking an item in the menu runs its listener.
         BasicListMenu menu = mPlate.createMenu();
-        menu.clickItemForTesting(0);
+        menu.clickItemForTesting(1);
         verify(mOnPinToToolbarClickListener).onClick(any());
-        menu.clickItemForTesting(2);
-        verify(mOnSettingsClickListener).onClick(any());
         menu.clickItemForTesting(3);
+        verify(mOnSettingsClickListener).onClick(any());
+        menu.clickItemForTesting(4);
         verify(mOnClickListener).onClick(any());
+    }
+
+    @Test
+    public void testCaptionsSwitch() {
+        mPlate.setOnCaptionsClickListener(mOnCaptionsClickListener);
+        BasicListMenu menu = mPlate.createMenu();
+        ListView list = menu.getListView();
+        View row = list.getAdapter().getView(0, null, list);
+        CompoundButton captionsSwitch = row.findViewById(R.id.menu_item_switch);
+        assertFalse(captionsSwitch.isChecked());
+
+        row.performClick();
+        verify(mOnCaptionsClickListener).onClick(any());
+        // The switch follows whether captions are on, including while the menu shows.
+        mPlate.setCaptionsEnabled(true);
+        assertTrue(captionsSwitch.isChecked());
+        assertTrue(mPlate.createMenuItems().get(0).model.get(ListMenuItemProperties.CHECKED));
     }
 
     @Test
@@ -198,14 +229,14 @@ public class TtcVoicePlateViewTest {
         mPlate.setPinnedToToolbar(true);
         // Opens the same settings as "Pin to toolbar".
         assertMenuItem(
-                mPlate.createMenuItems().get(0),
+                mPlate.createMenuItems().get(1),
                 R.string.ttc_overflow_menu_unpin,
                 R.drawable.ic_keep_off_24dp,
                 mOnPinToToolbarClickListener);
 
         mPlate.setPinnedToToolbar(false);
         assertMenuItem(
-                mPlate.createMenuItems().get(0),
+                mPlate.createMenuItems().get(1),
                 R.string.ttc_overflow_menu_pin,
                 R.drawable.ic_keep_24dp,
                 mOnPinToToolbarClickListener);

@@ -88,6 +88,13 @@ class TtcSessionProperties {
      */
     static final WritableBooleanPropertyKey CAPTIONS_ENABLED = new WritableBooleanPropertyKey();
 
+    /**
+     * Click listener for the voice plate's "Captions" menu item, set by the mediator. It turns
+     * captions on, or off while on.
+     */
+    static final WritableObjectPropertyKey<View.OnClickListener> ON_CAPTIONS_CLICK_LISTENER =
+            new WritableObjectPropertyKey<>();
+
     /** What the user said in the current exchange, or empty. */
     static final WritableObjectPropertyKey<String> USER_TRANSCRIPT =
             new WritableObjectPropertyKey<>();
@@ -110,6 +117,7 @@ class TtcSessionProperties {
         ON_SETTINGS_CLICK_LISTENER,
         WAVEFORM_MODE,
         CAPTIONS_ENABLED,
+        ON_CAPTIONS_CLICK_LISTENER,
         USER_TRANSCRIPT,
         MODEL_TRANSCRIPT
     };

@@ -1465,6 +1465,28 @@ public class TtcSessionMediatorTest {
     }
 
     @Test
+    public void testCaptionsSwitchTogglesThePref() {
+        createMediator();
+        View view = new View(mContext);
+        mModel.get(TtcSessionProperties.ON_CAPTIONS_CLICK_LISTENER).onClick(view);
+        assertTrue(mPrefService.getBoolean(Pref.TTC_CAPTIONS_ENABLED));
+        assertTrue(mModel.get(TtcSessionProperties.CAPTIONS_ENABLED));
+
+        mModel.get(TtcSessionProperties.ON_CAPTIONS_CLICK_LISTENER).onClick(view);
+        assertFalse(mPrefService.getBoolean(Pref.TTC_CAPTIONS_ENABLED));
+        assertFalse(mModel.get(TtcSessionProperties.CAPTIONS_ENABLED));
+    }
+
+    @Test
+    public void testCaptionsSwitchWithoutServiceIsNoOp() {
+        when(mService.isEnabled()).thenReturn(false);
+        createMediator();
+
+        mModel.get(TtcSessionProperties.ON_CAPTIONS_CLICK_LISTENER).onClick(new View(mContext));
+        verify(mPrefService, never()).setBoolean(eq(Pref.TTC_CAPTIONS_ENABLED), anyBoolean());
+    }
+
+    @Test
     public void testTranscriptsClearedAWhileAfterNobodySpeaks() {
         when(mService.isSessionActive()).thenReturn(true);
         TtcSessionMediator mediator = createMediator();

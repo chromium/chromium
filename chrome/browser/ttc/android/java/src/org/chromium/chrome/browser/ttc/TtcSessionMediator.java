@@ -191,6 +191,17 @@ class TtcSessionMediator
                     if (mService == null) return;
                     mService.setMicMuted(!mModel.get(TtcSessionProperties.MIC_MUTED));
                 });
+        // The voice plate's "Captions" switch. The switch follows once the pref changes, see
+        // updateCaptionsEnabled().
+        mModel.set(
+                TtcSessionProperties.ON_CAPTIONS_CLICK_LISTENER,
+                v -> {
+                    if (mService == null) return;
+                    PrefService prefs = getPrefs();
+                    prefs.setBoolean(
+                            Pref.TTC_CAPTIONS_ENABLED,
+                            !prefs.getBoolean(Pref.TTC_CAPTIONS_ENABLED));
+                });
         // There's no toggle: TTC is pinned by choosing it as the toolbar shortcut, in the settings
         // this opens. Follows the choice, including while this window is open, while sessions can
         // run, see onProfileAvailable().

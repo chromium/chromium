@@ -34,14 +34,15 @@ import org.chromium.ui.listmenu.ListMenuHost;
 import org.chromium.ui.listmenu.ListMenuItemProperties;
 import org.chromium.ui.modelutil.MVCListAdapter.ListItem;
 import org.chromium.ui.modelutil.MVCListAdapter.ModelList;
+import org.chromium.ui.modelutil.PropertyModel;
 import org.chromium.ui.widget.AnchoredPopupWindow.HorizontalOrientation;
 
 /**
  * The large-screen TTC voice plate: a floating pill with the session's waveform, a button to mute
  * the microphone, a debug-only button to save the session's trace, and a menu button whose menu
- * pins TTC to the toolbar, opens its settings or ends the session. It's a {@link FloatingPillView},
- * which its owner shows in the window's floating pill container on the bottom edge of the toolbar,
- * next to e.g. auto browse's "Take over task" button.
+ * turns captions on or off, pins TTC to the toolbar, opens its settings or ends the session. It's a
+ * {@link FloatingPillView}, which its owner shows in the window's floating pill container on the
+ * bottom edge of the toolbar, next to e.g. auto browse's "Take over task" button.
  */
 @NullMarked
 class TtcVoicePlateView {
@@ -51,6 +52,10 @@ class TtcVoicePlateView {
     private final ImageButton mSaveTraceButton;
     private final ImageButton mMenuButton;
     private final ListMenuHost mMenuHost;
+    private View.@Nullable OnClickListener mOnCaptionsClickListener;
+    private boolean mCaptionsEnabled;
+    // The model of the menu's "Captions" item, once the menu is built, to keep its switch in sync.
+    private @Nullable PropertyModel mCaptionsItem;
     private View.@Nullable OnClickListener mOnPinToToolbarClickListener;
     private boolean mPinnedToToolbar;
     private View.@Nullable OnClickListener mOnSettingsClickListener;
@@ -121,6 +126,11 @@ class TtcVoicePlateView {
         mMenuHost.setMenuVerticalOverlapAnchor(false);
         mMenuHost.setMenuHorizontalOrientation(HorizontalOrientation.LAYOUT_DIRECTION);
         mMenuHost.setMenuTouchModal(true);
+        // As wide as its widest item, rather than the default width, which the "Captions" switch
+        // row doesn't fit.
+        mMenuHost.setMenuMaxWidth(
+                res.getDimensionPixelSize(R.dimen.ttc_voice_plate_menu_max_width));
+        mMenuHost.tryToFitLargestItem(true);
         mMenuHost.setDelegate(this::createMenu, /* overrideOnClickListener= */ false);
     }
 
@@ -130,7 +140,8 @@ class TtcVoicePlateView {
 
     @VisibleForTesting
     BasicListMenu createMenu() {
-        // BasicListMenu leaves running an item's CLICK_LISTENER to its delegate.
+        // BasicListMenu leaves running an item's CLICK_LISTENER to its delegate, except for the
+        // "Captions" switch row, which runs it itself.
         return BrowserUiListMenuUtils.getBasicListMenu(
                 mPill.getContext(),
                 createMenuItems(),
@@ -144,6 +155,19 @@ class TtcVoicePlateView {
     @VisibleForTesting
     ModelList createMenuItems() {
         ModelList items = new ModelList();
+        // A switch, which leaves the menu open.
+        ListItemBuilder captions =
+                new ListItemBuilder()
+                        .withTitleRes(R.string.ttc_overflow_menu_captions)
+                        .withStartIconRes(R.drawable.ic_ttc_closed_caption_24dp)
+                        .withSwitch(mCaptionsEnabled);
+        captions.withClickListener(
+                v -> {
+                    if (mOnCaptionsClickListener != null) mOnCaptionsClickListener.onClick(v);
+                });
+        ListItem captionsItem = captions.build();
+        mCaptionsItem = captionsItem.model;
+        items.add(captionsItem);
         // Either way, the item opens the toolbar shortcut settings: Android has no toggle.
         items.add(
                 createMenuItem(
@@ -240,6 +264,17 @@ class TtcVoicePlateView {
     void setOnSaveTraceClickListener(View.@Nullable OnClickListener listener) {
         mSaveTraceButton.setOnClickListener(listener);
         mSaveTraceButton.setVisibility(listener != null ? View.VISIBLE : View.GONE);
+    }
+
+    /** Sets the listener of the menu's "Captions" switch. */
+    void setOnCaptionsClickListener(View.@Nullable OnClickListener listener) {
+        mOnCaptionsClickListener = listener;
+    }
+
+    /** Sets whether the menu's "Captions" switch is on, including while the menu shows. */
+    void setCaptionsEnabled(boolean enabled) {
+        mCaptionsEnabled = enabled;
+        if (mCaptionsItem != null) mCaptionsItem.set(ListMenuItemProperties.CHECKED, enabled);
     }
 
     /** Sets the listener of the menu's "Pin to toolbar" or "Unpin from toolbar" item. */
