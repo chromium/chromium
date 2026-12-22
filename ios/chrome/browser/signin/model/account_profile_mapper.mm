@@ -30,7 +30,7 @@
 #import "components/policy/core/common/management/platform_management_service.h"
 #import "components/prefs/pref_service.h"
 #import "components/prefs/scoped_user_pref_update.h"
-#import "components/signin/core/browser/account_management_type_metrics_recorder.h"
+#import "components/signin/public/browser/account_management_type_metrics_recorder.h"
 #import "google_apis/gaia/gaia_id.h"
 #import "ios/chrome/app/change_profile_commands.h"
 #import "ios/chrome/browser/shared/model/prefs/pref_names.h"

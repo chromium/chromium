@@ -30,7 +30,7 @@ source_set("model") {
     "//components/os_crypt/browser:keychain_key_provider",
     "//components/prefs",
     "//components/sessions",
-    "//components/signin/core/browser",
+    "//components/signin/public/browser",
     "//components/supervised_user/core/browser:device_parental_controls",
     "//components/translate/core/browser",
     "//components/ukm",

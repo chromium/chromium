@@ -195,7 +195,7 @@ source_set("impl") {
     "//components/saved_tab_groups/public:prefs",
     "//components/security_interstitials/content:security_interstitial_page",
     "//components/segmentation_platform/embedder/default_model",
-    "//components/signin/core/browser",
+    "//components/signin/public/browser",
     "//components/site_engagement/content",
     "//components/site_token_provider",
     "//components/skills/public",

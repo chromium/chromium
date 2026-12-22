@@ -115,6 +115,7 @@ source_set("model") {
   public_deps = [
     ":constants",
     ":signin_util",
+    "//components/signin/public/browser",
   ]
 }
 

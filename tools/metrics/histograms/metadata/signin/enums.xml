@@ -206,7 +206,7 @@ chromium-metrics-reviews@google.com.
       label="2 or more consumer accounts, 2 or more enterprise accounts"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/account_management_type_metrics_recorder.h:AccountManagementTypesSummary) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/account_management_type_metrics_recorder.h:AccountManagementTypesSummary) -->
 
 <!-- LINT.IfChange(AccountMenuEvent) -->
 
@@ -1378,7 +1378,7 @@ chromium-metrics-reviews@google.com.
   <int value="1" label="Sign out"/>
 </enum>
 
-<!-- LINT.ThenChange(//components/signin/core/browser/signin_metrics_service.cc:PendingResolutionSource) -->
+<!-- LINT.ThenChange(//components/signin/public/browser/signin_metrics_service.cc:PendingResolutionSource) -->
 
 <!-- LINT.IfChange(ProfileMenuAvatarButtonPromoType) -->
 

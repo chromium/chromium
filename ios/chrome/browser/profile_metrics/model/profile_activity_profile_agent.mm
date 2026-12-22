@@ -5,8 +5,8 @@
 #import "ios/chrome/browser/profile_metrics/model/profile_activity_profile_agent.h"
 
 #import "base/time/time.h"
-#import "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
 #import "components/signin/public/base/consent_level.h"
+#import "components/signin/public/browser/active_primary_accounts_metrics_recorder.h"
 #import "components/signin/public/identity_manager/identity_manager.h"
 #import "components/signin/public/identity_manager/tribool.h"
 #import "ios/chrome/app/profile/profile_init_stage.h"

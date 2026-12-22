@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
+#include "components/signin/public/browser/active_primary_accounts_metrics_recorder.h"
 
 #include <array>
 #include <string_view>

@@ -7,7 +7,7 @@
 #import <utility>
 
 #import "components/pref_registry/pref_registry_syncable.h"
-#import "components/signin/core/browser/signin_metrics_service.h"
+#import "components/signin/public/browser/signin_metrics_service.h"
 #import "ios/chrome/browser/metrics/model/ios_profile_metrics_service_factory.h"
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"

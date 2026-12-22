@@ -49,12 +49,8 @@ static_library("browser") {
   sources = [
     "about_signin_internals.cc",
     "about_signin_internals.h",
-    "account_investigator.cc",
-    "account_investigator.h",
     "account_list_utils.cc",
     "account_list_utils.h",
-    "account_management_type_metrics_recorder.cc",
-    "account_management_type_metrics_recorder.h",
     "account_metrics_id_allocator.cc",
     "account_metrics_id_allocator.h",
     "account_preview_data.cc",
@@ -75,8 +71,6 @@ static_library("browser") {
     "account_reconcilor_delegate.h",
     "account_reconcilor_throttler.cc",
     "account_reconcilor_throttler.h",
-    "active_primary_accounts_metrics_recorder.cc",
-    "active_primary_accounts_metrics_recorder.h",
     "dice_account_reconcilor_delegate.cc",
     "dice_account_reconcilor_delegate.h",
     "google_web_account_alignment_recorder.cc",
@@ -87,8 +81,6 @@ static_library("browser") {
     "signin_error_controller.h",
     "signin_internals_util.cc",
     "signin_internals_util.h",
-    "signin_metrics_service.cc",
-    "signin_metrics_service.h",
   ]
 
   public_deps = [
@@ -139,9 +131,7 @@ source_set("unit_tests") {
   testonly = true
   sources = [
     "about_signin_internals_unittest.cc",
-    "account_investigator_unittest.cc",
     "account_list_utils_unittest.cc",
-    "account_management_type_metrics_recorder_unittest.cc",
     "account_metrics_id_allocator_unittest.cc",
     "account_preview_data_fetcher_unittest.cc",
     "account_preview_data_service_impl_unittest.cc",
@@ -151,10 +141,8 @@ source_set("unit_tests") {
     "account_preview_metrics_recorder_unittest.cc",
     "account_reconcilor_delegate_unittest.cc",
     "account_reconcilor_unittest.cc",
-    "active_primary_accounts_metrics_recorder_unittest.cc",
     "signin_error_controller_unittest.cc",
     "signin_header_helper_unittest.cc",
-    "signin_metrics_service_unittest.cc",
   ]
 
   deps = [
@@ -185,10 +173,6 @@ source_set("unit_tests") {
     "//testing/gtest",
     "//url",
   ]
-
-  if (is_chromeos) {
-    sources -= [ "account_investigator_unittest.cc" ]
-  }
 
   if (enable_dice_support) {
     sources += [

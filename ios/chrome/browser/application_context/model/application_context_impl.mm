@@ -48,7 +48,7 @@
 #import "components/prefs/pref_registry_simple.h"
 #import "components/prefs/pref_service.h"
 #import "components/sessions/core/session_id_generator.h"
-#import "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
+#import "components/signin/public/browser/active_primary_accounts_metrics_recorder.h"
 #import "components/supervised_user/core/browser/device_parental_controls.h"
 #import "components/supervised_user/core/browser/device_parental_controls_noop_impl.h"
 #import "components/translate/core/browser/translate_download_manager.h"

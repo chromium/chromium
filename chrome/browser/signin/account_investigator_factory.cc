@@ -9,7 +9,7 @@
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "components/pref_registry/pref_registry_syncable.h"
 #include "components/prefs/pref_service_factory.h"
-#include "components/signin/core/browser/account_investigator.h"
+#include "components/signin/public/browser/account_investigator.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 
 // static

@@ -9,7 +9,7 @@
 #include "chrome/browser/profiles/profile_manager.h"
 #include "chrome/browser/signin/identity_manager_factory.h"
 #include "components/pref_registry/pref_registry_syncable.h"
-#include "components/signin/core/browser/signin_metrics_service.h"
+#include "components/signin/public/browser/signin_metrics_service.h"
 
 SigninMetricsServiceFactory::SigninMetricsServiceFactory()
     : ProfileKeyedServiceFactory("SigninMetricsHelper") {

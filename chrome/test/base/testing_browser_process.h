@@ -24,7 +24,7 @@
 #include "chrome/browser/browser_process_platform_part.h"
 #include "chrome/common/buildflags.h"
 #include "components/safe_browsing/buildflags.h"
-#include "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
+#include "components/signin/public/browser/active_primary_accounts_metrics_recorder.h"
 #include "extensions/buildflags/buildflags.h"
 #include "media/media_buildflags.h"
 #include "printing/buildflags/buildflags.h"

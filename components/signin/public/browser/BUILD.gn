@@ -8,19 +8,34 @@ if (is_android) {
 
 source_set("browser") {
   sources = [
+    "account_investigator.cc",
+    "account_investigator.h",
+    "account_management_type_metrics_recorder.cc",
+    "account_management_type_metrics_recorder.h",
+    "active_primary_accounts_metrics_recorder.cc",
+    "active_primary_accounts_metrics_recorder.h",
+    "signin_metrics_service.cc",
+    "signin_metrics_service.h",
     "signin_status_metrics_provider_helpers.cc",
     "signin_status_metrics_provider_helpers.h",
     "web_signin_tracker.cc",
     "web_signin_tracker.h",
   ]
 
-  deps = [
+  public_deps = [
     "//base",
-    "//components/signin/core/browser",
+    "//components/keyed_service/core",
     "//components/signin/public/base",
     "//components/signin/public/base:signin_buildflags",
     "//components/signin/public/identity_manager",
     "//google_apis",
+  ]
+
+  deps = [
+    "//components/metrics",
+    "//components/prefs",
+    "//components/signin/core/browser",
+    "//crypto",
   ]
 
   if (is_ios) {
@@ -31,11 +46,7 @@ source_set("browser") {
       "account_switching_promo_prefs.cc",
       "account_switching_promo_prefs.h",
     ]
-    deps += [
-      "//base",
-      "//components/feature_engagement/public",
-      "//components/prefs",
-    ]
+    deps += [ "//components/feature_engagement/public" ]
   }
 }
 
@@ -49,6 +60,10 @@ source_set("unit_tests") {
   testonly = true
 
   sources = [
+    "account_investigator_unittest.cc",
+    "account_management_type_metrics_recorder_unittest.cc",
+    "active_primary_accounts_metrics_recorder_unittest.cc",
+    "signin_metrics_service_unittest.cc",
     "signin_status_metrics_provider_helpers_unittest.cc",
     "web_signin_tracker_unittest.cc",
   ]
@@ -57,6 +72,9 @@ source_set("unit_tests") {
     ":browser",
     "//base",
     "//base/test:test_support",
+    "//components/metrics",
+    "//components/prefs",
+    "//components/prefs:test_support",
     "//components/signin/core/browser",
     "//components/signin/public/base",
     "//components/signin/public/base:test_support",
@@ -64,12 +82,16 @@ source_set("unit_tests") {
     "//components/signin/public/identity_manager:test_support",
     "//components/sync_preferences:test_support",
     "//google_apis",
+    "//services/network:test_support",
     "//testing/gmock",
     "//testing/gtest",
   ]
 
   if (is_chromeos) {
-    sources -= [ "signin_status_metrics_provider_helpers_unittest.cc" ]
+    sources -= [
+      "account_investigator_unittest.cc",
+      "signin_status_metrics_provider_helpers_unittest.cc",
+    ]
     deps += [ "//components/account_manager_core:test_support" ]
   }
 
@@ -81,8 +103,6 @@ source_set("unit_tests") {
     deps += [
       "//components/feature_engagement/public",
       "//components/feature_engagement/test:test_support",
-      "//components/prefs",
-      "//components/prefs:test_support",
     ]
   }
 }

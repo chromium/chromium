@@ -1412,6 +1412,7 @@ source_set("core") {
     "//components/sessions",
     "//components/signin/public/base:signin_buildflags",
     "//components/signin/public/base:signin_switches",
+    "//components/signin/public/browser",
     "//components/site_engagement/core/mojom:mojo_bindings",
     "//components/site_isolation",
     "//components/skills:features",

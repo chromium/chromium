@@ -7,7 +7,7 @@
 
 #import <memory>
 
-#import "components/signin/core/browser/signin_metrics_service.h"
+#import "components/signin/public/browser/signin_metrics_service.h"
 #import "ios/chrome/browser/shared/model/profile/typed_profile_keyed_service_factory_ios.h"
 
 // Singleton that manages the `SigninMetricsService` service per profile.

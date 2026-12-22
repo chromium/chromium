@@ -2,7 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#include "components/signin/core/browser/account_management_type_metrics_recorder.h"
+#include "components/signin/public/browser/account_management_type_metrics_recorder.h"
 
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/task_environment.h"

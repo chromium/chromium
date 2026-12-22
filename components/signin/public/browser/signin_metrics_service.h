@@ -2,14 +2,14 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-#ifndef COMPONENTS_SIGNIN_CORE_BROWSER_SIGNIN_METRICS_SERVICE_H_
-#define COMPONENTS_SIGNIN_CORE_BROWSER_SIGNIN_METRICS_SERVICE_H_
+#ifndef COMPONENTS_SIGNIN_PUBLIC_BROWSER_SIGNIN_METRICS_SERVICE_H_
+#define COMPONENTS_SIGNIN_PUBLIC_BROWSER_SIGNIN_METRICS_SERVICE_H_
 
 #include "base/memory/raw_ref.h"
 #include "base/scoped_observation.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/signin/core/browser/account_management_type_metrics_recorder.h"
 #include "components/signin/public/base/signin_metrics.h"
+#include "components/signin/public/browser/account_management_type_metrics_recorder.h"
 #include "components/signin/public/identity_manager/identity_manager.h"
 
 class PrefService;
@@ -99,4 +99,4 @@ class SigninMetricsService : public KeyedService,
       identity_manager_scoped_observation_{this};
 };
 
-#endif  // COMPONENTS_SIGNIN_CORE_BROWSER_SIGNIN_METRICS_SERVICE_H_
+#endif  // COMPONENTS_SIGNIN_PUBLIC_BROWSER_SIGNIN_METRICS_SERVICE_H_

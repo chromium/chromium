@@ -132,7 +132,7 @@
 #include "components/safe_browsing/content/browser/safe_browsing_service_interface.h"
 #include "components/search/search.h"
 #include "components/sessions/core/session_id_generator.h"
-#include "components/signin/core/browser/active_primary_accounts_metrics_recorder.h"
+#include "components/signin/public/browser/active_primary_accounts_metrics_recorder.h"
 #include "components/subresource_filter/content/browser/ruleset_service.h"
 #include "components/subresource_filter/content/browser/safe_browsing_ruleset_publisher.h"
 #include "components/subresource_filter/core/browser/subresource_filter_features.h"
