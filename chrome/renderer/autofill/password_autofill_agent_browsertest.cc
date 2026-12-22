@@ -693,16 +693,6 @@ class PasswordAutofillAgentTest : public ChromeRenderViewTest {
     ChangeFocusToNull(GetMainFrame()->GetDocument());
   }
 
-  void ConfigurePasswordSuggestionFiltering(bool enabled) {
-    if (enabled) {
-      scoped_feature_list_.InitAndEnableFeature(
-          password_manager::features::kNoPasswordSuggestionFiltering);
-    } else {
-      scoped_feature_list_.InitAndDisableFeature(
-          password_manager::features::kNoPasswordSuggestionFiltering);
-    }
-  }
-
   void EnableShowAutofillSignatures() {
     base::CommandLine::ForCurrentProcess()->AppendSwitch(
         switches::kShowAutofillSignatures);
@@ -2674,10 +2664,7 @@ TEST_F(PasswordAutofillAgentTest, ClickAndSelect) {
 }
 
 // Tests that password suggestions are prefix matched against typed username.
-// TODO(b:322923603): Clean up when the feature is launched.
 TEST_F(PasswordAutofillAgentTest, SuggestionsPrefixMatchedByTypedUsername) {
-  ConfigurePasswordSuggestionFiltering(/*enabled=*/false);
-
   ClearUsernameAndPasswordFieldValues();
   // Make sure there's password data to fill in the field.
   SimulateOnFillPasswordForm(fill_data_);
@@ -2689,26 +2676,6 @@ TEST_F(PasswordAutofillAgentTest, SuggestionsPrefixMatchedByTypedUsername) {
   // message with all the usernames.
   SimulateElementClick(username_element_);
   CheckSuggestions(u"ali", /*show_all=*/false);
-  base::RunLoop().RunUntilIdle();
-}
-
-// Tests that all password suggestiona are shown when suggestion filtering is
-// disabled.
-TEST_F(PasswordAutofillAgentTest,
-       SuggestionsNotPrefixMatchedWhenFeatureEnabled) {
-  ConfigurePasswordSuggestionFiltering(/*enabled=*/true);
-
-  ClearUsernameAndPasswordFieldValues();
-  // Make sure there's password data to fill in the field.
-  SimulateOnFillPasswordForm(fill_data_);
-  // Enter the value manually.
-  SimulateUsernameTyping("ali");
-  task_environment_.FastForwardBy(base::Seconds(1));
-
-  // Simulate a user clicking on the username element. This should produce a
-  // message with all the usernames.
-  SimulateElementClick(username_element_);
-  CheckSuggestions(u"ali", /*show_all=*/true);
   base::RunLoop().RunUntilIdle();
 }
 
@@ -4695,10 +4662,6 @@ TEST_F(PasswordAutofillAgentTest, PSLMatchedPasswordIsNotAutofill) {
 // browser, and `FillPasswordSuggestion()` still fills both fields.
 TEST_F(PasswordAutofillAgentTest,
        GroupedFillDataStillTriggersSuggestionsAndFills) {
-  // Disable `kNoPasswordSuggestionFiltering` so renderer-side username prefix
-  // filtering is active.
-  ConfigurePasswordSuggestionFiltering(/*enabled=*/false);
-
   // Start from `fill_data_` (populated in `SetUp()` with `kAliceUsername16` /
   // `kAlicePassword16` and the page's form/field renderer IDs) and mark all
   // credentials as grouped-affiliation matches.
@@ -4776,10 +4739,6 @@ TEST_F(PasswordAutofillAgentTest,
 // requests suggestions from the browser rather than being filtered out locally.
 TEST_F(PasswordAutofillAgentTest,
        MixedExactAndGroupedFillDataTriggersSuggestionsOnGroupedPrefixTyping) {
-  // Disable `kNoPasswordSuggestionFiltering` so renderer-side username prefix
-  // filtering is active.
-  ConfigurePasswordSuggestionFiltering(/*enabled=*/false);
-
   // Start from `fill_data_` (populated in `SetUp()` with exact credential
   // `kAliceUsername16` / `kAlicePassword16` and the page's form/field renderer
   // IDs) and add a grouped credential (`kBobUsername16`).

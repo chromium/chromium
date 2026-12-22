@@ -1876,9 +1876,7 @@ PasswordAutofillAgent::CreateRequestForDomain(
   if (element.FormControlTypeForAutofill() != kInputPassword) {
     std::u16string username_prefix;
     if (!ShouldShowFullSuggestionListForPasswordManager(trigger_source,
-                                                        element) &&
-        !base::FeatureList::IsEnabled(
-            password_manager::features::kNoPasswordSuggestionFiltering)) {
+                                                        element)) {
       const PasswordInfo* password_info =
           lookup.password_info_id ? base::FindOrNull(field_id_to_password_info_,
                                                      *lookup.password_info_id)
