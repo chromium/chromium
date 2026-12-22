@@ -1449,6 +1449,7 @@ suite('NewTabPageModulesWidgetDragControllerTest', () => {
 
         const stateCount = states.length;
         const blockedTargets: EventTarget[] = [
+          header,
           header.$.title,
           header.$.menuButton,
           header.$.actionMenu,

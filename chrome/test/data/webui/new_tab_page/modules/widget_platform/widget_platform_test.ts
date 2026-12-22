@@ -2262,6 +2262,7 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
             {card: cardB, target: cardB.module!.element},
             {card: cardA, target: emptyContentDiv},
             {card: cardA, target: contentText},
+            {card: cardA, target: header},
             {card: cardA, target: header.$.title},
             {card: cardA, target: header.$.menuButton},
             {card: cardA, target: titleIcon},
@@ -2406,6 +2407,9 @@ suite('NewTabPageModulesWidgetPlatformTest', () => {
       assertEquals('grab', getComputedStyle(headerSpacer).cursor);
       assertEquals('nwse-resize', getComputedStyle(resizeHandle).cursor);
       assertEquals('auto', getComputedStyle(cardA.module!.element).cursor);
+      assertEquals('auto', getComputedStyle(header).cursor);
+      assertEquals('8px', getComputedStyle(header).paddingBottom);
+      assertEquals('0px', getComputedStyle(titleContainer).paddingBottom);
       assertEquals('auto', getComputedStyle(textEl).cursor);
       assertEquals('auto', getComputedStyle(header.$.title).cursor);
       assertEquals('auto', getComputedStyle(titleIcon).cursor);

@@ -18,6 +18,7 @@
 
 :host-context([widget-platform-enabled]) {
   margin: 0;
+  padding-bottom: 8px;
 }
 
 @media (forced-colors: active) {
@@ -40,7 +41,7 @@
    * #actionMenu, and slotted content do not. */
   cursor: var(--ntp-widget-drag-cursor, inherit);
   height: 24px;
-  padding: 0 0 8px 0;
+  padding: 0;
 }
 
 ::slotted([slot='title-icon']) {
