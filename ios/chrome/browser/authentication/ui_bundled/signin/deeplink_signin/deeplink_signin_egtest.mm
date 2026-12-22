@@ -18,6 +18,7 @@
 #import "ios/chrome/browser/signin/model/fake_system_identity.h"
 #import "ios/chrome/browser/signin/model/test_constants.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/chrome/test/earl_grey/chrome_actions.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey_ui.h"
 #import "ios/chrome/test/earl_grey/chrome_matchers.h"
@@ -270,9 +271,12 @@ void CheckAccountSwitch(FakeSystemIdentity* signedInIdentity,
   [[EarlGrey
       selectElementWithMatcher:chrome_test_util::SigninScreenPromoMatcher()]
       assertWithMatcher:grey_nil()];
-  // Accept the inline autocompletion by tapping the omnibox.
+  // Accept the inline autocompletion by tapping the omnibox. Taps its center,
+  // as `grey_tap()` taps its activation point, which follows the caret, and on
+  // iPhone Duo folded, that's at the top edge of the screen, where the tap
+  // doesn't reach the omnibox.
   [[EarlGrey selectElementWithMatcher:chrome_test_util::Omnibox()]
-      performAction:grey_tap()];
+      performAction:chrome_test_util::TapAtPointPercentage(0.5, 0.5)];
   [[EarlGrey selectElementWithMatcher:chrome_test_util::Omnibox()]
       assert:[OmniboxAppInterface displaysInlineAutocompleteText:NO]];
 

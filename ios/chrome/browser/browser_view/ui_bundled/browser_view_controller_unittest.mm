@@ -1477,6 +1477,11 @@ TEST_F(BrowserViewControllerTest,
       setAppBarPosition:AppBarPosition::kBottom
                 passKey:layout_state::LayoutStateTestPassKeyFactory::
                             CreateSceneKey()];
+  // Lays the view out before the cases. Otherwise the first layout pass runs
+  // inside `-adjustSecondaryToolbarForKeyboardHeight:`, and on iPhone Duo
+  // folded, the vertical sidebar's insets invalidate the fullscreen insets
+  // there, which resets the footer progress set by the case.
+  [bvc_.view layoutIfNeeded];
   NSLayoutConstraint* height_constraint = SecondaryToolbarHeightConstraint();
   ASSERT_TRUE(height_constraint);
 

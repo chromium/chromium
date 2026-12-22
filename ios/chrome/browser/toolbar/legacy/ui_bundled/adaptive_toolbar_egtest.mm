@@ -44,6 +44,7 @@ const char kPageURL2[] = "/test-page-2.html";
 const char kPageURL3[] = "/test-page-3.html";
 const char kLinkID[] = "linkID";
 const char kPageLoadedString[] = "Page loaded!";
+const char kFormFieldID[] = "username";
 
 // The title of the test infobar.
 NSString* const kTestInfoBarTitle = @"TestInfoBar";
@@ -65,6 +66,23 @@ std::unique_ptr<net::test_server::HttpResponse> StandardResponse(
       "<html><body><p>" + std::string(kPageLoadedString) +
       "</p><a style='font-size:50pt' href=\"" + kPageURL3 + "\" id=\"" +
       kLinkID + "\">link!</a></body></html>");
+  return std::move(http_response);
+}
+
+// Provides a page with a form field, laid out at the device width. Without
+// that, the page is zoomed out to the default layout width, and on iPhone Duo
+// folded, the field is a few points tall at the top edge of the screen, where
+// taps on it are flaky.
+std::unique_ptr<net::test_server::HttpResponse> FormResponse(
+    const net::test_server::HttpRequest& request) {
+  std::unique_ptr<net::test_server::BasicHttpResponse> http_response =
+      std::make_unique<net::test_server::BasicHttpResponse>();
+  http_response->set_code(net::HTTP_OK);
+  http_response->set_content(
+      "<html><head><meta name='viewport' content='width=device-width'>"
+      "</head><body><p>" +
+      std::string(kPageLoadedString) + "</p><form><input type='text' id='" +
+      kFormFieldID + "'></form></body></html>");
   return std::move(http_response);
 }
 
@@ -823,11 +841,10 @@ id<GREYMatcher> CollapsedBottomToolbarButton() {
   if ([ChromeEarlGrey isIPadIdiom]) {
     EARL_GREY_TEST_SKIPPED(@"Bottom address bar is only available on iPhone.");
   }
+  self.testServer->RegisterRequestHandler(base::BindRepeating(&FormResponse));
   GREYAssertTrue(self.testServer->Start(), @"Test server failed to start.");
-  GURL URL = self.testServer->GetURL("/multi_field_form.html");
-  [ChromeEarlGrey loadURL:URL];
-
-  [ChromeEarlGrey waitForWebStateContainingText:"hello!"];
+  [ChromeEarlGrey loadURL:self.testServer->GetURL(kPageURL)];
+  [ChromeEarlGrey waitForWebStateContainingText:kPageLoadedString];
 
   // Opening the keyboard from a webview blocks EarlGrey's synchronization.
   // As synchronization is disabled, EarlGrey doesn't wait for the keyboard and
@@ -838,7 +855,7 @@ id<GREYMatcher> CollapsedBottomToolbarButton() {
 
     // Brings up the keyboard by tapping on one of the form's field.
     [[EarlGrey selectElementWithMatcher:WebViewMatcher()]
-        performAction:TapWebElementWithId("username")];
+        performAction:TapWebElementWithId(kFormFieldID)];
     [ChromeEarlGrey waitForKeyboardToAppear];
 
     // Until the location bar is fully collapsed above the keyboard, tapping it

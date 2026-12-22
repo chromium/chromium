@@ -1546,8 +1546,20 @@ std::unique_ptr<net::test_server::HttpResponse> NotFoundResponse() {
   CGFloat expectedYOffset = 0;
   if (@available(iOS 26, *)) {
     expectedYOffset = -[FullscreenAppInterface currentViewportInsets].top;
-    GREYAssertTrue(expectedYOffset < 0,
-                   @"Top viewport inset should be non-zero");
+    // On iPhone Duo folded, there is no top safe area inset and the vertical
+    // sidebar hosts the toolbar buttons, so with the bottom omnibox, the top
+    // toolbar is empty and the top viewport inset is zero.
+    BOOL hasEmptyTopToolbar =
+        [ChromeEarlGrey isDuoFoldedLayout] &&
+        [ChromeEarlGrey
+            localStateBooleanPref:omnibox::kIsOmniboxInBottomPosition];
+    if (hasEmptyTopToolbar) {
+      GREYAssertTrue(expectedYOffset == 0,
+                     @"Top viewport inset should be zero");
+    } else {
+      GREYAssertTrue(expectedYOffset < 0,
+                     @"Top viewport inset should be non-zero");
+    }
   }
 
   [[EarlGrey selectElementWithMatcher:WebStateScrollViewMatcher()]
