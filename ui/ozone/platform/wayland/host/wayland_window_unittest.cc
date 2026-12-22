@@ -96,6 +96,7 @@ using ::testing::DoAll;
 using ::testing::ElementsAre;
 using ::testing::Eq;
 using ::testing::Mock;
+using ::testing::Ne;
 using ::testing::Return;
 using ::testing::SaveArg;
 using ::testing::StrEq;
@@ -3121,6 +3122,46 @@ TEST_P(WaylandWindowTest, SetCursorDoesNotUseCursorShapeForCustomCursors) {
       base::MakeRefCounted<BitmapCursor>(mojom::CursorType::kCustom, SkBitmap(),
                                          gfx::Point(), kDefaultCursorScale));
   window_->SetCursor(custom_cursor.get());
+}
+
+TEST_P(WaylandWindowTest, SetCursorHidesCustomCursorWithoutBitmap) {
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    wl_seat_send_capabilities(server->seat()->resource(),
+                              WL_SEAT_CAPABILITY_POINTER);
+  });
+  ASSERT_TRUE(connection_->seat()->pointer());
+  PostToServerAndWait([id = surface_id_](wl::TestWaylandServerThread* server) {
+    wl::MockSurface* surface = server->GetObject<wl::MockSurface>(id);
+    wl_pointer_send_enter(server->seat()->pointer()->resource(),
+                          server->GetNextSerial(), surface->resource(), 0, 0);
+    wl_pointer_send_frame(server->seat()->pointer()->resource());
+  });
+
+  SkBitmap bitmap;
+  bitmap.allocN32Pixels(8, 8);
+  bitmap.eraseColor(SK_ColorRED);
+  auto bitmap_cursor = AsPlatformCursor(base::MakeRefCounted<BitmapCursor>(
+      mojom::CursorType::kCustom, bitmap, gfx::Point(4, 4),
+      kDefaultCursorScale));
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    EXPECT_CALL(*server->seat()->pointer(), SetCursor(Ne(nullptr), 4, 4));
+  });
+  window_->SetCursor(bitmap_cursor.get());
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    Mock::VerifyAndClearExpectations(server->seat()->pointer());
+  });
+
+  // A custom cursor without a bitmap must replace the previous one.
+  auto empty_cursor = AsPlatformCursor(
+      base::MakeRefCounted<BitmapCursor>(mojom::CursorType::kCustom, SkBitmap(),
+                                         gfx::Point(), kDefaultCursorScale));
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    EXPECT_CALL(*server->seat()->pointer(), SetCursor(nullptr, 0, 0));
+  });
+  window_->SetCursor(empty_cursor.get());
+  PostToServerAndWait([](wl::TestWaylandServerThread* server) {
+    Mock::VerifyAndClearExpectations(server->seat()->pointer());
+  });
 }
 
 ACTION_P(CloneEvent, ptr) {

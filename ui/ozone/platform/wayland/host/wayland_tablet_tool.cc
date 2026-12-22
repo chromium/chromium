@@ -101,7 +101,11 @@ void WaylandTabletTool::SetCursor(BitmapCursor* cursor) {
     return;
   }
 
-  if (cursor && cursor->type() == mojom::CursorType::kNone) {
+  // As in WaylandWindow::UpdateCursorShape(), a custom cursor without a bitmap
+  // hides the cursor rather than leave the previous one.
+  if (cursor && (cursor->type() == mojom::CursorType::kNone ||
+                 (cursor->type() == mojom::CursorType::kCustom &&
+                  cursor->bitmaps().empty()))) {
     if (cursor_) {
       // Also detaches the buffer from the cursor surface and flushes.
       cursor_->UpdateBitmap({}, gfx::Point(), 1);

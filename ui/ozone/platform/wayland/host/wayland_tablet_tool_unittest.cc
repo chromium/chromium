@@ -348,6 +348,28 @@ TEST_F(WaylandTabletToolNoCursorShapeTest, SetCursorUsesBitmap) {
   VerifyAndClearExpectations();
 }
 
+// A custom cursor without a bitmap must replace the previous one.
+TEST_F(WaylandTabletToolNoCursorShapeTest, SetCursorHidesEmptyCustomCursor) {
+  uint32_t proximity_serial = 0;
+  SendProximityIn(base::BindLambdaForTesting(
+      [&](wl::TestWaylandServerThread*, uint32_t serial) {
+        proximity_serial = serial;
+      }));
+
+  PostToServerAndWait([proximity_serial](wl::TestWaylandServerThread* server) {
+    EXPECT_CALL(*GetTool(server), SetCursor(proximity_serial, NotNull(), 2, 3));
+  });
+  SetCursor(CreateBitmapCursor(mojom::CursorType::kCustom));
+  VerifyAndClearExpectations();
+
+  PostToServerAndWait([proximity_serial](wl::TestWaylandServerThread* server) {
+    EXPECT_CALL(*GetTool(server), SetCursor(proximity_serial, nullptr, 0, 0));
+  });
+  SetCursor(base::MakeRefCounted<BitmapCursor>(mojom::CursorType::kCustom,
+                                               SkBitmap(), gfx::Point(), 1));
+  VerifyAndClearExpectations();
+}
+
 // Without a window cursor, the compositor's cursor is left as is.
 TEST_F(WaylandTabletToolNoCursorShapeTest, ProximityInWithoutWindowCursor) {
   SendProximityIn(
