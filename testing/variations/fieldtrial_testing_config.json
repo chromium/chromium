@@ -421,6 +421,22 @@
             ]
         }
     ],
+    "AllocateFileRegionUseFallocate": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "AllocateFileRegionUseFallocate"
+                    ]
+                }
+            ]
+        }
+    ],
     "AlwaysUse64BitCrashHandlerIfAvailable": [
         {
             "platforms": [
