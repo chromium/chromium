@@ -151,6 +151,7 @@ source_set("settings") {
       "safari_export_importer.h",
     ]
     public_deps += [
+      "//chrome/common/importer",
       "//components/password_manager/core/browser/import:importer",
       "//components/user_data_importer/utility:safari_data_importer",
     ]

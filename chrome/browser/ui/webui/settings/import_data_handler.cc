@@ -36,7 +36,10 @@
 
 #if BUILDFLAG(IS_MAC)
 #include <optional>
+#include <string_view>
+#include <vector>
 
+#include "base/apple/foundation_util.h"
 #include "base/feature_list.h"
 #include "base/files/file_path.h"
 #include "base/files/file_util.h"
@@ -49,6 +52,7 @@
 #include "chrome/browser/ui/webui/settings/safari_export_importer.h"
 #include "chrome/common/chrome_features.h"
 #include "chrome/common/chrome_paths.h"
+#include "chrome/common/importer/safari_importer_utils.h"
 #include "components/user_data_importer/common/importer_type.h"
 #include "components/user_data_importer/utility/safari_data_importer.h"
 #include "content/public/browser/web_contents.h"
@@ -112,6 +116,125 @@ base::DictValue PreparedDataToValue(
                                      prepared_data.password_conflicts)))
       .Set(kSafariExportPaymentCards,
            PreparedTypeToValue(prepared_data.payment_cards));
+}
+
+// The values of "status" in the reply to the "chooseSafariFolder" message,
+// along with `kSafariExportStatusCanceled`.
+constexpr char kSafariFolderStatusSelected[] = "selected";
+constexpr char kSafariFolderStatusWrongFolder[] = "wrongFolder";
+
+// Whether Chrome can ask the user for access to the folders where Safari
+// stores its data.
+bool IsSafariFolderAccessEnabled() {
+  return base::FeatureList::IsEnabled(features::kSafariMigrationAssistant) &&
+         features::kSafariMigrationAssistantFolderPickersForTesting.Get();
+}
+
+// The folders where Safari stores its data, in the order in which they are
+// reported to the page.
+constexpr SafariProtectedFolder kSafariProtectedFolders[] = {
+    SafariProtectedFolder::kSafari,
+    SafariProtectedFolder::kContainer,
+    SafariProtectedFolder::kCookies,
+};
+
+const char* SafariProtectedFolderToString(SafariProtectedFolder folder) {
+  switch (folder) {
+    case SafariProtectedFolder::kSafari:
+      return "safari";
+    case SafariProtectedFolder::kContainer:
+      return "container";
+    case SafariProtectedFolder::kCookies:
+      return "cookies";
+  }
+  NOTREACHED();
+}
+
+std::optional<SafariProtectedFolder> SafariProtectedFolderFromString(
+    std::string_view name) {
+  for (SafariProtectedFolder folder : kSafariProtectedFolders) {
+    if (name == SafariProtectedFolderToString(folder)) {
+      return folder;
+    }
+  }
+  return std::nullopt;
+}
+
+const char* SafariDataTypeToString(SafariDataType data_type) {
+  switch (data_type) {
+    case SafariDataType::kBookmarksAndReadingList:
+      return "bookmarksAndReadingList";
+    case SafariDataType::kHistory:
+      return "history";
+    case SafariDataType::kOpenTabs:
+      return "openTabs";
+    case SafariDataType::kCloudTabs:
+      return "cloudTabs";
+    case SafariDataType::kCookies:
+      return "cookies";
+  }
+  NOTREACHED();
+}
+
+const char* SafariStoreStateToString(SafariStoreState state) {
+  switch (state) {
+    case SafariStoreState::kReadable:
+      return "readable";
+    case SafariStoreState::kBlocked:
+      return "blocked";
+    case SafariStoreState::kMissing:
+      return "missing";
+  }
+  NOTREACHED();
+}
+
+// Returns the folders which hold `stores`, with the data stored in each.
+base::ListValue SafariDataStoresToValue(
+    const base::FilePath& library_dir,
+    const std::vector<SafariDataStore>& stores) {
+  base::ListValue folders;
+  for (SafariProtectedFolder folder : kSafariProtectedFolders) {
+    base::ListValue data_types;
+    for (const SafariDataStore& store : stores) {
+      if (store.folder == folder) {
+        data_types.Append(
+            base::DictValue()
+                .Set("dataType", SafariDataTypeToString(store.data_type))
+                .Set("state", SafariStoreStateToString(store.state)));
+      }
+    }
+    if (data_types.empty()) {
+      continue;
+    }
+    folders.Append(
+        base::DictValue()
+            .Set("folder", SafariProtectedFolderToString(folder))
+            .Set("path", GetSafariProtectedFolderPath(library_dir, folder)
+                             .AsUTF8Unsafe())
+            .Set("dataTypes", std::move(data_types)));
+  }
+  return folders;
+}
+
+// Returns where Safari stores its data if `selected_path` is the path of
+// `folder`, and nullopt otherwise. Must be called where blocking is allowed.
+std::optional<std::vector<SafariDataStore>> GetSafariDataStoresIfFolderSelected(
+    const base::FilePath& library_dir,
+    SafariProtectedFolder folder,
+    const base::FilePath& selected_path) {
+  const base::FilePath folder_path =
+      GetSafariProtectedFolderPath(library_dir, folder);
+  if (selected_path.StripTrailingSeparators() !=
+      folder_path.StripTrailingSeparators()) {
+    // The same folder can be reached through different paths.
+    const base::FilePath absolute_selected_path =
+        base::MakeAbsoluteFilePath(selected_path);
+    if (absolute_selected_path.empty() ||
+        absolute_selected_path != base::MakeAbsoluteFilePath(folder_path)) {
+      return std::nullopt;
+    }
+  }
+  return GetSafariDataStores(library_dir);
 }
 
 base::DictValue ImportedDataToValue(
@@ -185,6 +308,18 @@ void ImportDataHandler::RegisterMessages() {
         base::BindRepeating(&ImportDataHandler::HandleDeleteSafariExportFile,
                             base::Unretained(this)));
   }
+
+  if (IsSafariFolderAccessEnabled() &&
+      !Profile::FromWebUI(web_ui())->IsGuestSession()) {
+    web_ui()->RegisterMessageCallback(
+        "getSafariFolderAccess",
+        base::BindRepeating(&ImportDataHandler::HandleGetSafariFolderAccess,
+                            base::Unretained(this)));
+    web_ui()->RegisterMessageCallback(
+        "chooseSafariFolder",
+        base::BindRepeating(&ImportDataHandler::HandleChooseSafariFolder,
+                            base::Unretained(this)));
+  }
 #endif  // BUILDFLAG(IS_MAC)
 }
 
@@ -203,8 +338,9 @@ void ImportDataHandler::OnJavascriptDisallowed() {
 
 #if BUILDFLAG(IS_MAC)
   // The page can no longer be told about the import of a file exported by
-  // Safari.
+  // Safari, nor about the folder being selected.
   ResetSafariExport();
+  choose_safari_folder_callback_id_.reset();
 #endif  // BUILDFLAG(IS_MAC)
 }
 
@@ -212,6 +348,11 @@ void ImportDataHandler::OnJavascriptDisallowed() {
 void ImportDataHandler::SetSafariExportImporterFactoryForTesting(
     SafariExportImporterFactory factory) {
   safari_export_importer_factory_for_testing_ = std::move(factory);
+}
+
+void ImportDataHandler::SetSafariLibraryDirForTesting(
+    const base::FilePath& library_dir) {
+  safari_library_dir_for_testing_ = library_dir;
 }
 #endif  // BUILDFLAG(IS_MAC)
 
@@ -408,6 +549,10 @@ void ImportDataHandler::FileSelected(const ui::SelectedFileInfo& file,
     }
     return;
   }
+  if (file_dialog_purpose_ == FileDialogPurpose::kSafariFolder) {
+    OnSafariFolderSelected(file.path());
+    return;
+  }
 #endif  // BUILDFLAG(IS_MAC)
 
   user_data_importer::SourceProfile source_profile;
@@ -423,6 +568,8 @@ void ImportDataHandler::FileSelectionCanceled() {
 #if BUILDFLAG(IS_MAC)
   if (file_dialog_purpose_ == FileDialogPurpose::kSafariExport) {
     ResetSafariExport();
+  } else if (file_dialog_purpose_ == FileDialogPurpose::kSafariFolder) {
+    ResolveChooseSafariFolder(kSafariExportStatusCanceled);
   }
 #endif  // BUILDFLAG(IS_MAC)
 }
@@ -612,6 +759,119 @@ void ImportDataHandler::ResetSafariExport() {
       RejectJavascriptCallback(base::Value(callback_id), base::Value());
     }
   }
+}
+void ImportDataHandler::HandleGetSafariFolderAccess(
+    const base::ListValue& args) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK_EQ(1u, args.size());
+  const std::string& callback_id = args[0].GetString();
+  AllowJavascript();
+
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(&GetSafariDataStores, GetSafariLibraryDir()),
+      base::BindOnce(&ImportDataHandler::OnSafariFolderAccessRead,
+                     weak_ptr_factory_.GetWeakPtr(), callback_id));
+}
+
+void ImportDataHandler::HandleChooseSafariFolder(const base::ListValue& args) {
+  CHECK_CURRENTLY_ON(BrowserThread::UI);
+  CHECK_EQ(2u, args.size());
+  const std::string& callback_id = args[0].GetString();
+  const std::optional<SafariProtectedFolder> folder =
+      SafariProtectedFolderFromString(args[1].GetString());
+  AllowJavascript();
+
+  if (!folder) {
+    RejectJavascriptCallback(base::Value(callback_id), base::Value());
+    return;
+  }
+
+  if (select_file_dialog_ || choose_safari_folder_callback_id_) {
+    // A file or folder is already being selected, or what can be read after
+    // the previous selection is still being checked. That check replies to
+    // `choose_safari_folder_callback_id_`, which must not be replaced.
+    ResolveJavascriptCallback(
+        base::Value(callback_id),
+        SafariExportStatusToValue(kSafariExportStatusCanceled));
+    return;
+  }
+
+  choose_safari_folder_callback_id_ = callback_id;
+  choose_safari_folder_ = *folder;
+
+  file_dialog_purpose_ = FileDialogPurpose::kSafariFolder;
+  select_file_dialog_ = ui::SelectFileDialog::Create(
+      this,
+      std::make_unique<ChromeSelectFilePolicy>(web_ui()->GetWebContents()));
+
+  // Open the dialog on the folder, so that the user only has to confirm.
+  select_file_dialog_->SelectFile(
+      ui::SelectFileDialog::SELECT_FOLDER, std::u16string(),
+      GetSafariProtectedFolderPath(GetSafariLibraryDir(), *folder),
+      /*file_types=*/nullptr, 0, base::FilePath::StringType(),
+      web_ui()->GetWebContents()->GetTopLevelNativeWindow(), nullptr);
+}
+
+void ImportDataHandler::OnSafariFolderSelected(const base::FilePath& path) {
+  if (!choose_safari_folder_callback_id_) {
+    // The page can no longer be told about the selection.
+    return;
+  }
+
+  base::ThreadPool::PostTaskAndReplyWithResult(
+      FROM_HERE, {base::MayBlock(), base::TaskPriority::USER_VISIBLE},
+      base::BindOnce(&GetSafariDataStoresIfFolderSelected,
+                     GetSafariLibraryDir(), choose_safari_folder_, path),
+      base::BindOnce(&ImportDataHandler::OnSafariFolderAccessReadAfterSelection,
+                     weak_ptr_factory_.GetWeakPtr()));
+}
+
+void ImportDataHandler::ResolveChooseSafariFolder(const char* status) {
+  if (!choose_safari_folder_callback_id_) {
+    return;
+  }
+  const std::string callback_id =
+      *std::exchange(choose_safari_folder_callback_id_, std::nullopt);
+  if (IsJavascriptAllowed()) {
+    ResolveJavascriptCallback(base::Value(callback_id),
+                              SafariExportStatusToValue(status));
+  }
+}
+
+void ImportDataHandler::OnSafariFolderAccessRead(
+    const std::string& callback_id,
+    std::vector<SafariDataStore> stores) {
+  if (IsJavascriptAllowed()) {
+    ResolveJavascriptCallback(
+        base::Value(callback_id),
+        SafariDataStoresToValue(GetSafariLibraryDir(), stores));
+  }
+}
+
+void ImportDataHandler::OnSafariFolderAccessReadAfterSelection(
+    std::optional<std::vector<SafariDataStore>> stores) {
+  if (!stores) {
+    ResolveChooseSafariFolder(kSafariFolderStatusWrongFolder);
+    return;
+  }
+  if (!choose_safari_folder_callback_id_) {
+    return;
+  }
+  const std::string callback_id =
+      *std::exchange(choose_safari_folder_callback_id_, std::nullopt);
+  if (IsJavascriptAllowed()) {
+    ResolveJavascriptCallback(
+        base::Value(callback_id),
+        SafariExportStatusToValue(kSafariFolderStatusSelected)
+            .Set("folders",
+                 SafariDataStoresToValue(GetSafariLibraryDir(), *stores)));
+  }
+}
+
+base::FilePath ImportDataHandler::GetSafariLibraryDir() const {
+  return safari_library_dir_for_testing_.value_or(
+      base::apple::GetUserLibraryPath());
 }
 #endif  // BUILDFLAG(IS_MAC)
 

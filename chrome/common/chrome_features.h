@@ -71,6 +71,10 @@ enum class SafariMigrationAssistantArm {
 COMPONENT_EXPORT(CHROME_FEATURES)
 BASE_DECLARE_FEATURE_PARAM(SafariMigrationAssistantArm,
                            kSafariMigrationAssistantArm);
+
+COMPONENT_EXPORT(CHROME_FEATURES)
+BASE_DECLARE_FEATURE_PARAM(bool,
+                           kSafariMigrationAssistantFolderPickersForTesting);
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \

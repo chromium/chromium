@@ -20,10 +20,12 @@
 
 #if BUILDFLAG(IS_MAC)
 #include <optional>
+#include <vector>
 
 #include "base/files/file_path.h"
 #include "base/functional/callback.h"
 #include "chrome/browser/ui/webui/settings/safari_export_importer.h"
+#include "chrome/common/importer/safari_importer_utils.h"
 #endif  // BUILDFLAG(IS_MAC)
 
 class ExternalProcessImporterHost;
@@ -57,6 +59,9 @@ class ImportDataHandler : public SettingsPageUIHandler,
   // Replaces the importer used to import a file exported by Safari.
   void SetSafariExportImporterFactoryForTesting(
       SafariExportImporterFactory factory);
+
+  // Replaces ~/Library, which holds the folders where Safari stores its data.
+  void SetSafariLibraryDirForTesting(const base::FilePath& library_dir);
 #endif  // BUILDFLAG(IS_MAC)
 
  private:
@@ -66,6 +71,8 @@ class ImportDataHandler : public SettingsPageUIHandler,
     kBookmarksFile,
     // Importing user data from a file exported by Safari.
     kSafariExport,
+    // Getting access to a folder where Safari stores its data.
+    kSafariFolder,
   };
 
   void StartImport(const user_data_importer::SourceProfile& source_profile,
@@ -157,6 +164,54 @@ class ImportDataHandler : public SettingsPageUIHandler,
 
   // Abandons the import of a file exported by Safari, if any.
   void ResetSafariExport();
+
+  // Handles "getSafariFolderAccess". Reports which folders hold Safari's data,
+  // and whether Chrome can read the data in them.
+  //
+  // `args` holds only the callback id. The reply is a list with one dictionary
+  // per folder:
+  // - "folder": the identifier of the folder, which "chooseSafariFolder" takes.
+  // - "path": the path of the folder.
+  // - "dataTypes": a list with one dictionary per kind of data in the folder.
+  //   Its "dataType" is the kind of data, for instance "history". Its "state"
+  //   is "readable", "blocked" if the data can't be read, or "missing" if
+  //   there is none.
+  void HandleGetSafariFolderAccess(const base::ListValue& args);
+
+  // Handles "chooseSafariFolder". Opens a folder selection dialog on one of the
+  // folders which hold Safari's data. macOS lets Chrome read the folder once
+  // the user has selected it in the dialog.
+  //
+  // `args` holds the callback id, then the identifier of the folder, as
+  // reported by "getSafariFolderAccess". The reply is a dictionary whose
+  // "status" is:
+  // - "selected" if the user selected that folder. The dictionary then also
+  //   holds "folders": the same list as the reply to "getSafariFolderAccess",
+  //   updated after the selection.
+  // - "wrongFolder" if the user selected another folder.
+  // - "canceled" if no folder was selected, or if another selection is still in
+  //   progress.
+  // The request is rejected if the identifier of the folder is unknown.
+  void HandleChooseSafariFolder(const base::ListValue& args);
+
+  // Called when the user selected `path` in a dialog opened by
+  // "chooseSafariFolder".
+  void OnSafariFolderSelected(const base::FilePath& path);
+
+  // Resolves the pending "chooseSafariFolder" message, if any, with `status`.
+  void ResolveChooseSafariFolder(const char* status);
+
+  void OnSafariFolderAccessRead(const std::string& callback_id,
+                                std::vector<SafariDataStore> stores);
+
+  // Called with where Safari stores its data after the user selected a folder
+  // in a dialog opened by "chooseSafariFolder", or with nullopt if the user
+  // selected another folder than the one which the dialog was opened for.
+  void OnSafariFolderAccessReadAfterSelection(
+      std::optional<std::vector<SafariDataStore>> stores);
+
+  // Returns the path of ~/Library.
+  base::FilePath GetSafariLibraryDir() const;
 #endif  // BUILDFLAG(IS_MAC)
 
   // importer::ImporterProgressObserver:
@@ -198,6 +253,13 @@ class ImportDataHandler : public SettingsPageUIHandler,
 
   // Imports `safari_export_path_`. Null unless a file was selected.
   std::unique_ptr<SafariExportImporter> safari_export_importer_;
+
+  std::optional<base::FilePath> safari_library_dir_for_testing_;
+
+  // The callback id of the pending "chooseSafariFolder" message, if any, and
+  // the folder which it is about.
+  std::optional<std::string> choose_safari_folder_callback_id_;
+  SafariProtectedFolder choose_safari_folder_ = SafariProtectedFolder::kSafari;
 #endif  // BUILDFLAG(IS_MAC)
 
   base::WeakPtrFactory<ImportDataHandler> weak_ptr_factory_{this};

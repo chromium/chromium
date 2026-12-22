@@ -76,6 +76,14 @@ BASE_FEATURE_ENUM_PARAM(SafariMigrationAssistantArm,
                         &kSafariMigrationAssistant,
                         SafariMigrationAssistantArm::kZipOnly,
                         &kSafariMigrationAssistantArmOptions);
+
+// Temporary. Lets developers exercise the code which gets access to the
+// folders holding Safari's data, before the experiment arms which rely on it
+// exist. Must never be set by a field trial. To be replaced by those arms.
+BASE_FEATURE_PARAM(bool,
+                   kSafariMigrationAssistantFolderPickersForTesting,
+                   &kSafariMigrationAssistant,
+                   false);
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
