@@ -123,6 +123,11 @@ class PLATFORM_EXPORT ClipPaintPropertyNode final
       paint_clip_rect_ = paint_clip_rect_arg;
     }
 
+    void SetHasRadius() {
+      expanded_layout_clip_rect_.SetHasRadius();
+      precise_layout_clip_rect_.SetHasRadius();
+    }
+
     PaintPropertyChangeType ComputeChange(const State& other) const;
 
     bool ClipPathEquals(const std::optional<Path>& p) const {

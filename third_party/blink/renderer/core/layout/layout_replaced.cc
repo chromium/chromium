@@ -155,8 +155,11 @@ bool LayoutReplaced::NodeAtPoint(HitTestResult& result,
       }
     }
     if (!skip_children && Style().HasBorderShape()) {
-      skip_children = HitTestClippedOutByBorderShape(*this, hit_test_location,
-                                                     accumulated_offset);
+      PhysicalRect border_rect = PhysicalBorderBoxRect();
+      border_rect.Move(accumulated_offset);
+      const Path inner_path =
+          ComputeBorderShapeInnerClipPath(Style(), border_rect, this);
+      skip_children = !hit_test_location.Intersects(inner_path);
     } else if (!skip_children && Style().HasBorderRadius()) {
       PhysicalRect bounds_rect(accumulated_offset, StitchedSize());
       skip_children = !hit_test_location.Intersects(

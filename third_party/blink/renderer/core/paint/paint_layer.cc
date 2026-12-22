@@ -2213,19 +2213,36 @@ bool PaintLayer::HitTestClippedOutByBorderRadius(
       continue;
     }
 
-    const auto* clip = properties->InnerBorderRadiusClip();
-    if (!clip) {
-      continue;
-    }
-
-    gfx::RectF hit_rect(hit_test_location.BoundingBox());
-    hit_rect.Offset(gfx::Vector2dF(container_fragment_data.PaintOffset()));
-    const gfx::Transform projection =
-        GeometryMapper::SourceToDestinationProjection(
-            container_transform, clip->LocalTransformSpace());
-    gfx::QuadF mapped_quad = projection.MapQuad(gfx::QuadF(hit_rect));
-    if (!clip->PaintClipRect().IntersectsQuad(mapped_quad)) {
-      return true;
+    if (const auto* radius_clip = properties->InnerBorderRadiusClip()) {
+      gfx::RectF hit_rect(hit_test_location.BoundingBox());
+      hit_rect.Offset(gfx::Vector2dF(container_fragment_data.PaintOffset()));
+      const gfx::Transform projection =
+          GeometryMapper::SourceToDestinationProjection(
+              container_transform, radius_clip->LocalTransformSpace());
+      gfx::QuadF mapped_quad = projection.MapQuad(gfx::QuadF(hit_rect));
+      if (!radius_clip->PaintClipRect().IntersectsQuad(mapped_quad)) {
+        return true;
+      }
+    } else if (const auto* shape_clip = properties->InnerBorderShapeClip();
+               shape_clip && shape_clip->ClipPath()) {
+      const gfx::Transform projection =
+          GeometryMapper::SourceToDestinationProjection(
+              container_transform, shape_clip->LocalTransformSpace());
+      if (hit_test_location.IsRectBasedTest()) {
+        gfx::RectF hit_rect(hit_test_location.BoundingBox());
+        hit_rect.Offset(gfx::Vector2dF(container_fragment_data.PaintOffset()));
+        gfx::QuadF mapped_quad = projection.MapQuad(gfx::QuadF(hit_rect));
+        if (!shape_clip->ClipPath()->Intersects(mapped_quad)) {
+          return true;
+        }
+      } else {
+        gfx::PointF mapped_point = projection.MapPoint(
+            hit_test_location.TransformedPoint() +
+            gfx::Vector2dF(container_fragment_data.PaintOffset()));
+        if (!shape_clip->ClipPath()->Contains(mapped_point)) {
+          return true;
+        }
+      }
     }
     if (current == container_layout_object) {
       break;

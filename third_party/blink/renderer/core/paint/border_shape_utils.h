@@ -27,6 +27,19 @@ Path ComputeBorderShapeOuterPath(const ComputedStyle& style,
                                  const PhysicalRect& rect,
                                  const LayoutObject* layout_object);
 
+// Computes the reference rect expanded by overflow-clip-margin (relative to the
+// padding-box, clamped to non-negative outsets) for inner border-shape
+// clipping.
+PhysicalRect ComputeBorderShapeInnerClipReferenceRect(
+    const PhysicalRect& border_box_rect,
+    const LayoutObject* layout_object);
+
+// Computes the inner path for border-shape clipping/hit-testing of descendants,
+// accounting for overflow-clip-margin if applicable.
+Path ComputeBorderShapeInnerClipPath(const ComputedStyle& style,
+                                     const PhysicalRect& border_box_rect,
+                                     const LayoutObject* layout_object);
+
 // Returns the bounding box of the shaped border edge if `border-shape` is
 // active (and `BorderShapeRenderingAdjustments` is enabled), or `border_box`
 // otherwise.

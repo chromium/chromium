@@ -3333,29 +3333,10 @@ void FragmentPaintPropertyTreeBuilder::UpdateInnerBorderShapeClip() {
     if (NeedsInnerBorderShapeClip(object_)) {
       const auto& box = To<LayoutBox>(object_);
       PhysicalRect box_rect(context_.current.paint_offset, box.StitchedSize());
-      // Expand the reference rect by overflow-clip-margin if applicable, so
-      // that the border-shape clip accounts for the additional visible
-      // overflow area allowed by the margin. Only expand outward (beyond the
-      // border box); never contract inward, since the inner border-shape clip
-      // must reference the border box, not the padding or content box. For
-      // example, the UA stylesheet sets `overflow-clip-margin: content-box` on
-      // replaced elements like <img>, and applying that contraction here would
-      // incorrectly shrink the inner border-shape clip.
-      PhysicalRect expanded_box_rect = box_rect;
-      if (box.ShouldApplyOverflowClipMargin()) {
-        PhysicalBoxStrut outsets = box.BorderOutsetsForClipping();
-        outsets.top = std::max(outsets.top, LayoutUnit());
-        outsets.right = std::max(outsets.right, LayoutUnit());
-        outsets.bottom = std::max(outsets.bottom, LayoutUnit());
-        outsets.left = std::max(outsets.left, LayoutUnit());
-        expanded_box_rect.Expand(outsets);
-      }
-      std::optional<BorderShapeReferenceRects> border_shape_rects =
-          ComputeBorderShapeReferenceRects(expanded_box_rect, box.Style(), box);
-      const PhysicalRect inner_reference_rect =
-          border_shape_rects ? border_shape_rects->inner : expanded_box_rect;
+      PhysicalRect expanded_box_rect =
+          ComputeBorderShapeInnerClipReferenceRect(box_rect, &box);
       const Path inner_path =
-          BorderShapePainter::InnerPath(box.Style(), inner_reference_rect);
+          ComputeBorderShapeInnerClipPath(box.Style(), box_rect, &box);
       gfx::RectF layout_clip_rect(expanded_box_rect);
       PhysicalOffset offset = -OffsetInStitchedFragments(BoxFragment());
       layout_clip_rect.Offset(gfx::Vector2dF(offset));
@@ -3364,6 +3345,7 @@ void FragmentPaintPropertyTreeBuilder::UpdateInnerBorderShapeClip() {
           *context_.current.transform, layout_clip_rect,
           FloatRoundedRect(inner_path.BoundingRect()));
       state.clip_path = inner_path;
+      state.SetHasRadius();
       OnUpdateClip(properties_->UpdateInnerBorderShapeClip(
           *context_.current.clip, std::move(state)));
     } else {

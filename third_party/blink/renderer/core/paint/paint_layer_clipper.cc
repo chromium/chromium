@@ -127,7 +127,8 @@ void PaintLayerClipper::CalculateRects(const ClipRectsContext& context,
     foreground_rect =
         layout_object.OverflowClipRect(context.overlay_scrollbar_clip_behavior);
     foreground_rect.Move(layer_offset);
-    if (layout_object.Style().HasBorderRadius()) {
+    if (layout_object.Style().HasBorderRadius() ||
+        layout_object.Style().HasBorderShape()) {
       foreground_rect.SetHasRadius(true);
     }
     foreground_rect.Intersect(background_rect);
