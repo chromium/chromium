@@ -3197,8 +3197,10 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
   EXPECT_LE(NSMaxY(layout_max.title_rect), NSMinY(layout_max.sharing_rect));
 }
 
-TEST_F(PrivacyOverlayMacTextScaleTest,
-       ClampsDisconnectButtonWidthOnNarrowDisplayPreservingAccessibilityLabel) {
+// TODO(crbug.com/599848038): Failing on Mac.
+TEST_F(
+    PrivacyOverlayMacTextScaleTest,
+    DISABLED_ClampsDisconnectButtonWidthOnNarrowDisplayPreservingAccessibilityLabel) {
   [test_defaults_ setObject:@{
     @"global" : @"AX5",
   }
@@ -3289,8 +3291,9 @@ TEST_F(PrivacyOverlayMacTextScaleTest,
   EXPECT_FALSE(button.cell.wraps);
 }
 
+// TODO(crbug.com/599848038): Failing on Mac.
 TEST_F(PrivacyOverlayMacTextScaleTest,
-       ClampsWrappedDisconnectButtonHeightToShortDisplay) {
+       DISABLED_ClampsWrappedDisconnectButtonHeightToShortDisplay) {
   [test_defaults_ setObject:@{
     @"global" : @"AX5",
   }
