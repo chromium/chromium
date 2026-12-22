@@ -134,8 +134,8 @@ void ServiceWorkerPaymentApp::ValidateCanMakePayment(
   }
 
   // Skip sending the CanMakePayment event to the payment app if the
-  // `kCanMakePaymentEnabled` pref is disabled, to avoid leaking information to
-  // the payment app.
+  // `kPaymentMethodQueriesEnabled` pref is disabled, to avoid leaking
+  // information to the payment app.
   if (!prefs_can_make_payment_) {
     OnCanMakePaymentEventSkipped(std::move(callback));
     return;

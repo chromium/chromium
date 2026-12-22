@@ -356,7 +356,7 @@ constexpr auto kCommonSyncablePrefsAllowlist =
          {syncable_prefs_ids::kWasAutoSignInFirstRunExperienceShown,
           syncer::PRIORITY_PREFERENCES, PrefSensitivity::kNone,
           MergeBehavior::kNone, WriteBehavior::kWriteToBoth}},
-        {payments::kCanMakePaymentEnabled,
+        {payments::kPaymentMethodQueriesEnabled,
          {syncable_prefs_ids::kCanMakePaymentEnabled, syncer::PREFERENCES,
           PrefSensitivity::kNone, MergeBehavior::kNone,
           WriteBehavior::kWriteToBoth}},

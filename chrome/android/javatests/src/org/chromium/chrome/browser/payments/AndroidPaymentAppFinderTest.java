@@ -155,7 +155,7 @@ public class AndroidPaymentAppFinderTest
         WebContents webContents = getWebContents();
         return webContents != null
                 && UserPrefs.get(Profile.fromWebContents(webContents))
-                        .getBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED);
+                        .getBoolean(Pref.PAYMENT_METHOD_QUERIES_ENABLED);
     }
 
     // PaymentAppFactoryDelegate implementation.

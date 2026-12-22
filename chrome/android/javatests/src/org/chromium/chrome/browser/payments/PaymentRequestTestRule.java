@@ -1380,7 +1380,7 @@ import java.util.concurrent.atomic.AtomicReference;
             ThreadUtils.runOnUiThreadBlocking(
                     () ->
                             UserPrefs.get(mCtaTestRule.getProfile(/* incognito= */ false))
-                                    .clearPref(Pref.CAN_MAKE_PAYMENT_ENABLED));
+                                    .clearPref(Pref.PAYMENT_METHOD_QUERIES_ENABLED));
         }
         mWebContentsRef.set(null);
         PaymentAppService.getInstance().resetForTest();

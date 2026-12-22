@@ -256,7 +256,7 @@ public class PaymentRequestCanMakePaymentMetricsTest {
                             UserPrefs.get(
                                     Profile.fromWebContents(
                                             mCtaTestRule.getActivity().getCurrentWebContents()));
-                    prefs.setBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED, false);
+                    prefs.setBoolean(Pref.PAYMENT_METHOD_QUERIES_ENABLED, false);
                 });
 
         // Install the apps so CanMakePayment returns true if it is enabled.

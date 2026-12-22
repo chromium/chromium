@@ -198,10 +198,10 @@ TEST_P(PaymentAppServiceBridgeUnitTest, PrefsCanMakePayment) {
           ->GetWeakPtrForTest();
 
   PrefService* prefs = browser_context_.GetPrefs();
-  prefs->SetBoolean(kCanMakePaymentEnabled, false);
+  prefs->SetBoolean(kPaymentMethodQueriesEnabled, false);
   EXPECT_FALSE(bridge->PrefsCanMakePayment());
 
-  prefs->SetBoolean(kCanMakePaymentEnabled, true);
+  prefs->SetBoolean(kPaymentMethodQueriesEnabled, true);
   EXPECT_TRUE(bridge->PrefsCanMakePayment());
 
   test_web_contents_factory_.DestroyWebContents(web_contents_);

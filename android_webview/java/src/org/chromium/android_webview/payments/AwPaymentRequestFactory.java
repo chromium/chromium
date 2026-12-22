@@ -55,8 +55,6 @@ public class AwPaymentRequestFactory implements InterfaceFactory<PaymentRequest>
             return SslValidityChecker.getInvalidSslCertificateErrorMessage(liveWebContents);
         }
 
-        // TODO(crbug.com/403534114): Rename prefsCanMakePayment() to prefsHasEnrolledInstrument()
-        // when this setting stops applying to both canMakePayment() and hasEnrolledInstrument().
         @Override
         public boolean prefsCanMakePayment() {
             WebContents liveWebContents =
@@ -65,9 +63,10 @@ public class AwPaymentRequestFactory implements InterfaceFactory<PaymentRequest>
                 return false;
             }
 
-            // The prefsCanMakePayment() preference applies to both canMakePayment() and
-            // hasEnrolledInstrument(). The https://crbug.com/403534114 is tracking removal of
-            // canMakePayment() dependency on this preference.
+            // Maps to getHasEnrolledInstrumentEnabled(), which skips IS_READY_TO_PAY queries and
+            // makes hasEnrolledInstrument() return false. In WebView this setting does not affect
+            // canMakePayment(): AwPaymentRequestService returns true only when exactly one app
+            // matches, which is also the result when the setting is enabled.
             AwContents awContents = AwContents.fromWebContents(liveWebContents);
             return awContents != null && awContents.getSettings().getHasEnrolledInstrumentEnabled();
         }

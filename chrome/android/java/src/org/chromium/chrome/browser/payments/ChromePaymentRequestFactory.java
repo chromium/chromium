@@ -100,7 +100,7 @@ public class ChromePaymentRequestFactory implements InterfaceFactory<@Nullable P
                     PaymentRequestServiceUtil.getLiveWebContents(mRenderFrameHost);
             return liveWebContents != null
                     && UserPrefs.get(Profile.fromWebContents(liveWebContents))
-                            .getBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED);
+                            .getBoolean(Pref.PAYMENT_METHOD_QUERIES_ENABLED);
         }
 
         @Override

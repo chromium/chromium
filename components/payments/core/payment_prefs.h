@@ -18,9 +18,13 @@ namespace payments {
 inline constexpr char kPaymentsFirstTransactionCompleted[] =
     "payments.first_transaction_completed";
 
-// True if the user has allowed canMakePayment to return a truthful value, false
-// if canMakePayment should always return false regardless.
-inline constexpr char kCanMakePaymentEnabled[] =
+// True if the user allows sites to query whether payment methods are available.
+// When false, for non-Secure Payment Confirmation (SPC) PaymentRequest calls,
+// canMakePayment() returns true, hasEnrolledInstrument() returns false, and
+// payment app queries (such as Service Worker CanMakePaymentEvent and, on
+// Android, IS_READY_TO_PAY) are skipped. The underlying pref string remains
+// "payments.can_make_payment_enabled" for backwards compatibility.
+inline constexpr char kPaymentMethodQueriesEnabled[] =
     "payments.can_make_payment_enabled";
 
 #if BUILDFLAG(IS_ANDROID)

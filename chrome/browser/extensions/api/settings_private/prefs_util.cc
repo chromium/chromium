@@ -267,7 +267,8 @@ const PrefsUtil::TypedPrefMap& PrefsUtil::GetAllowlistedKeys() {
        settings_api::PrefType::kBoolean},
 #endif  // BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) ||
         // BUILDFLAG(IS_CHROMEOS)
-      {payments::kCanMakePaymentEnabled, settings_api::PrefType::kBoolean},
+      {payments::kPaymentMethodQueriesEnabled,
+       settings_api::PrefType::kBoolean},
       {autofill::prefs::kAutofillGmailOtpFillingEnabled,
        settings_api::PrefType::kBoolean},
       {bookmarks::prefs::kShowBookmarkBar, settings_api::PrefType::kBoolean},

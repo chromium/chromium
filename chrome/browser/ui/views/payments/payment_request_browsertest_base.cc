@@ -930,7 +930,7 @@ std::u16string_view PaymentRequestBrowserTestBase::GetErrorLabelForType(
 
 void PaymentRequestBrowserTestBase::SetCanMakePaymentEnabledPref(
     bool can_make_payment_enabled) {
-  prefs_.SetBoolean(kCanMakePaymentEnabled, can_make_payment_enabled);
+  prefs_.SetBoolean(kPaymentMethodQueriesEnabled, can_make_payment_enabled);
 }
 
 void PaymentRequestBrowserTestBase::ResetEventWaiter(DialogEvent event) {

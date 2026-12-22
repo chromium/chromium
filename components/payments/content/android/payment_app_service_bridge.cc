@@ -298,7 +298,7 @@ bool PaymentAppServiceBridge::PrefsCanMakePayment() const {
   }
 
   PrefService* prefs = user_prefs::UserPrefs::Get(context);
-  return prefs && prefs->GetBoolean(payments::kCanMakePaymentEnabled);
+  return prefs && prefs->GetBoolean(payments::kPaymentMethodQueriesEnabled);
 }
 
 base::WeakPtr<ContentPaymentRequestDelegate>

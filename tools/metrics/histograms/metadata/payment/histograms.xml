@@ -72,7 +72,7 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-payments-eng@google.com</owner>
   <summary>
     Whether or not a call to the PaymentRequest.canMakePayment() API was allowed
-    by the kCanMakePaymentEnabled user preference. This histogram does not
+    by the kPaymentMethodQueriesEnabled user preference. This histogram does not
     reflect what the outcome of the canMakePayment call would have been, only if
     it was allowed or blocked by the preference. It is recorded once per
     PaymentRequest.canMakePayment call.
@@ -126,10 +126,10 @@ chromium-metrics-reviews@google.com.
   <owner>chrome-payments-eng@google.com</owner>
   <summary>
     Whether or not a call to the PaymentRequest.hasEnrolledInstrument() API was
-    allowed by the kCanMakePaymentEnabled user preference. This histogram does
-    not reflect what the outcome of the hasEnrolledInstrument call would have
-    been, only if it was allowed or blocked by the preference. It is recorded
-    once per PaymentRequest.hasEnrolledInstrument call.
+    allowed by the kPaymentMethodQueriesEnabled user preference. This histogram
+    does not reflect what the outcome of the hasEnrolledInstrument call would
+    have been, only if it was allowed or blocked by the preference. It is
+    recorded once per PaymentRequest.hasEnrolledInstrument call.
   </summary>
 </histogram>
 

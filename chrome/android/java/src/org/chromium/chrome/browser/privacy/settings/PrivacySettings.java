@@ -391,7 +391,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
         String key = preference.getKey();
         if (PREF_CAN_MAKE_PAYMENT.equals(key)) {
             UserPrefs.get(getProfile())
-                    .setBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED, (boolean) newValue);
+                    .setBoolean(Pref.PAYMENT_METHOD_QUERIES_ENABLED, (boolean) newValue);
         } else if (PREF_HTTPS_FIRST_MODE_LEGACY.equals(key)) {
             // TODO(crbug.com/349860796): Remove once new settings are fully rolled out.
             UserPrefs.get(getProfile())
@@ -425,7 +425,7 @@ public class PrivacySettings extends ChromeBaseSettingsFragment
                 (ChromeSwitchPreference) findPreference(PREF_CAN_MAKE_PAYMENT);
         if (canMakePaymentPref != null) {
             canMakePaymentPref.setChecked(
-                    UserPrefs.get(getProfile()).getBoolean(Pref.CAN_MAKE_PAYMENT_ENABLED));
+                    UserPrefs.get(getProfile()).getBoolean(Pref.PAYMENT_METHOD_QUERIES_ENABLED));
         }
 
         Preference doNotTrackPref = findPreference(PREF_DO_NOT_TRACK);

@@ -1026,8 +1026,9 @@ public class PaymentRequestService
 
         mHasEnrolledInstrument |= mCanMakePaymentEvenWithoutApps;
 
-        // The kCanMakePaymentEnabled pref does not apply to SPC, where hasEnrolledInstrument() is
-        // only used for feature detection and does not communicate with any applications.
+        // The kPaymentMethodQueriesEnabled pref does not apply to SPC, where
+        // hasEnrolledInstrument() is only used for feature detection and does not communicate with
+        // any applications.
         mHasEnrolledInstrument &=
                 (mDelegate.prefsCanMakePayment() || mSpec.isSecurePaymentConfirmationRequested());
 
@@ -1195,8 +1196,8 @@ public class PaymentRequestService
 
         mIsCanMakePaymentResponsePending = false;
 
-        // The kCanMakePaymentEnabled pref does not apply to SPC, where canMakePayment() is only
-        // used for feature detection and does not communicate with any applications.
+        // The kPaymentMethodQueriesEnabled pref does not apply to SPC, where canMakePayment() is
+        // only used for feature detection and does not communicate with any applications.
         boolean allowedByPref = true;
         if (!mSpec.isSecurePaymentConfirmationRequested()) {
             allowedByPref = mDelegate.prefsCanMakePayment();

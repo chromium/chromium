@@ -972,13 +972,13 @@ void PaymentRequest::CanMakePayment() {
   if (observer_for_testing_)
     observer_for_testing_->OnCanMakePaymentCalled();
 
-  // The kCanMakePaymentEnabled pref does not apply to SPC, where
+  // The kPaymentMethodQueriesEnabled pref does not apply to SPC, where
   // canMakePayment() is only used for feature detection and does not
   // communicate with any applications.
   bool can_make_payment_allowed_by_pref = true;
   if (!spec_->IsSecurePaymentConfirmationRequested()) {
     can_make_payment_allowed_by_pref =
-        delegate_->GetPrefService()->GetBoolean(kCanMakePaymentEnabled);
+        delegate_->GetPrefService()->GetBoolean(kPaymentMethodQueriesEnabled);
     base::UmaHistogramBoolean("PaymentRequest.CanMakePayment.CallAllowedByPref",
                               can_make_payment_allowed_by_pref);
   }
@@ -1018,13 +1018,13 @@ void PaymentRequest::HasEnrolledInstrument() {
   if (observer_for_testing_)
     observer_for_testing_->OnHasEnrolledInstrumentCalled();
 
-  // The kCanMakePaymentEnabled pref does not apply to SPC, where
+  // The kPaymentMethodQueriesEnabled pref does not apply to SPC, where
   // hasEnrolledInstrument() is only used for feature detection and does not
   // communicate with any applications.
   bool has_enrolled_instrument_allowed_by_pref = true;
   if (!spec_->IsSecurePaymentConfirmationRequested()) {
     has_enrolled_instrument_allowed_by_pref =
-        delegate_->GetPrefService()->GetBoolean(kCanMakePaymentEnabled);
+        delegate_->GetPrefService()->GetBoolean(kPaymentMethodQueriesEnabled);
     base::UmaHistogramBoolean(
         "PaymentRequest.HasEnrolledInstrument.CallAllowedByPref",
         has_enrolled_instrument_allowed_by_pref);

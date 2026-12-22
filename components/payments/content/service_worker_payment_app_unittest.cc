@@ -328,8 +328,8 @@ TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePayment) {
   EXPECT_TRUE(CanMakePaymentEventSkipped());
 }
 
-// Test that CanMakePaymentEvent is skipped if the `kCanMakePaymentEnabled` pref
-// is disabled.
+// Test that CanMakePaymentEvent is skipped if the
+// `kPaymentMethodQueriesEnabled` pref is disabled.
 TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePaymentWithPrefDisabled) {
   CreateInstalledServiceWorkerPaymentApp(
       /*with_url_method=*/true, /*prefs_can_make_payment_enabled=*/false,
@@ -346,8 +346,8 @@ TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePaymentWithPrefDisabled) {
   EXPECT_TRUE(CanMakePaymentEventSkipped());
 }
 
-// Test that CanMakePaymentEvent is fired if the `kCanMakePaymentEnabled` pref
-// is enabled.
+// Test that CanMakePaymentEvent is fired if the
+// `kPaymentMethodQueriesEnabled` pref is enabled.
 TEST_F(ServiceWorkerPaymentAppTest, ValidateCanMakePaymentWithPrefEnabled) {
   CreateInstalledServiceWorkerPaymentApp(
       /*with_url_method=*/true, /*prefs_can_make_payment_enabled=*/true,

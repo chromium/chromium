@@ -60,7 +60,8 @@ class PaymentRequestTestBase : public content::RenderViewHostTestHarness {
     content::RenderViewHostTestHarness::SetUp();
     personal_data_manager_.test_address_data_manager()
         .SetAutofillProfileEnabled(false);
-    pref_service_.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
+    pref_service_.registry()->RegisterBooleanPref(kPaymentMethodQueriesEnabled,
+                                                  true);
     NavigateAndCommit(page_url_);
   }
 
@@ -1222,17 +1223,18 @@ class PaymentRequestFlowRulesTest : public PaymentRequestTestBase {
     return request;
   }
 
-  // Turns the kCanMakePaymentEnabled pref off, then creates a request for
-  // `method_data` and inits it. Service worker payment apps are turned off
-  // first, so that the SPC app factory is the only factory. The mock delegate
-  // has no authenticator, so that factory finishes synchronously without
-  // creating an app, and the list of payment apps is final, and empty, once
-  // Init() is done. Stores the request in `request_` and returns the delegate.
+  // Turns the kPaymentMethodQueriesEnabled pref off, then creates a request
+  // for `method_data` and inits it. Service worker payment apps are turned
+  // off first, so that the SPC app factory is the only factory. The mock
+  // delegate has no authenticator, so that factory finishes synchronously
+  // without creating an app, and the list of payment apps is final, and
+  // empty, once Init() is done. Stores the request in `request_` and returns
+  // the delegate.
   MockContentPaymentRequestDelegate& InitWithPrefDisabled(
       std::vector<mojom::PaymentMethodDataPtr> method_data) {
     app_factory_features_.InitAndDisableFeature(
         ::features::kServiceWorkerPaymentApps);
-    pref_service_.SetBoolean(kCanMakePaymentEnabled, false);
+    pref_service_.SetBoolean(kPaymentMethodQueriesEnabled, false);
     std::unique_ptr<MockContentPaymentRequestDelegate> delegate =
         CreateMockDelegate();
     MockContentPaymentRequestDelegate& delegate_ref = *delegate;
@@ -1301,9 +1303,9 @@ TEST_F(PaymentRequestFlowRulesTest,
   EXPECT_FALSE(request);
 }
 
-// With the kCanMakePaymentEnabled pref off, PR doesn't check its payment apps
-// and canMakePayment() always answers true, so the site can't learn whether the
-// user can pay. It records that the pref blocked the call.
+// With the kPaymentMethodQueriesEnabled pref off, PR doesn't check its payment
+// apps and canMakePayment() always answers true, so the site can't learn
+// whether the user can pay. It records that the pref blocked the call.
 TEST_F(PaymentRequestFlowRulesTest,
        PaymentRequestCanMakePaymentIsTrueWithPrefDisabled) {
   base::HistogramTester histogram_tester;
@@ -1316,7 +1318,7 @@ TEST_F(PaymentRequestFlowRulesTest,
 }
 
 // SPC's canMakePayment() is only feature detection and doesn't talk to payment
-// apps, so it ignores the kCanMakePaymentEnabled pref.
+// apps, so it ignores the kPaymentMethodQueriesEnabled pref.
 TEST_F(PaymentRequestFlowRulesTest,
        SecurePaymentConfirmationCanMakePaymentIgnoresPref) {
   base::HistogramTester histogram_tester;
@@ -1333,9 +1335,9 @@ TEST_F(PaymentRequestFlowRulesTest,
       "PaymentRequest.CanMakePayment.CallAllowedByPref", 0);
 }
 
-// With the kCanMakePaymentEnabled pref off, PR doesn't check its payment apps
-// and hasEnrolledInstrument() always answers false. It records that the pref
-// blocked the call.
+// With the kPaymentMethodQueriesEnabled pref off, PR doesn't check its payment
+// apps and hasEnrolledInstrument() always answers false. It records that the
+// pref blocked the call.
 TEST_F(PaymentRequestFlowRulesTest,
        PaymentRequestHasEnrolledInstrumentIsFalseWithPrefDisabled) {
   base::HistogramTester histogram_tester;
@@ -1352,7 +1354,7 @@ TEST_F(PaymentRequestFlowRulesTest,
 }
 
 // SPC's hasEnrolledInstrument() is only feature detection and doesn't talk to
-// payment apps, so it ignores the kCanMakePaymentEnabled pref.
+// payment apps, so it ignores the kPaymentMethodQueriesEnabled pref.
 TEST_F(PaymentRequestFlowRulesTest,
        SecurePaymentConfirmationHasEnrolledInstrumentIgnoresPref) {
   base::HistogramTester histogram_tester;

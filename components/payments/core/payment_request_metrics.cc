@@ -35,9 +35,9 @@ CanMakePaymentPreferenceSetter GetCanMakePaymentPreferenceSetter(
 void RecordCanMakePaymentPrefMetrics(const PrefService& pref_service,
                                      const std::string& suffix) {
   const PrefService::Preference* pref =
-      pref_service.FindPreference(payments::kCanMakePaymentEnabled);
-  // The kCanMakePaymentEnabled pref should already be registered, so `pref`
-  // must be non-null.
+      pref_service.FindPreference(payments::kPaymentMethodQueriesEnabled);
+  // The kPaymentMethodQueriesEnabled pref should already be registered, so
+  // `pref` must be non-null.
   CHECK(pref);
 
   const bool can_make_payment_enabled = pref->GetValue()->GetBool();

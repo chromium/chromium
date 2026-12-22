@@ -176,7 +176,7 @@ bool PaymentRequestState::IsOffTheRecord() const {
 
 bool PaymentRequestState::PrefsCanMakePayment() const {
   return GetPaymentRequestDelegate()->GetPrefService()->GetBoolean(
-      kCanMakePaymentEnabled);
+      kPaymentMethodQueriesEnabled);
 }
 
 void PaymentRequestState::OnPaymentAppCreated(std::unique_ptr<PaymentApp> app) {

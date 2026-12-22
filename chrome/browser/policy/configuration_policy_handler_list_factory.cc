@@ -1151,7 +1151,7 @@ const PolicyToPreferenceMapEntry kSimplePolicyMap[] = {
     password_manager::prefs::kPasswordLeakDetectionEnabled,
     base::Value::Type::BOOLEAN },
   { key::kPaymentMethodQueryEnabled,
-    payments::kCanMakePaymentEnabled,
+    payments::kPaymentMethodQueriesEnabled,
     base::Value::Type::BOOLEAN },
   { key::kSafeSitesFilterBehavior,
     policy_prefs::kSafeSitesFilterBehavior,

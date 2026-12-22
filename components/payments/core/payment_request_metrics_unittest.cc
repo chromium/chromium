@@ -15,7 +15,8 @@ namespace payments {
 
 TEST(PaymentRequestMetricsTest, RecordCanMakePaymentPrefMetrics_Enabled) {
   TestingPrefServiceSimple pref_service;
-  pref_service.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
+  pref_service.registry()->RegisterBooleanPref(kPaymentMethodQueriesEnabled,
+                                               true);
 
   base::HistogramTester histogram_tester;
   RecordCanMakePaymentPrefMetrics(pref_service, "Suffix");
@@ -30,8 +31,9 @@ TEST(PaymentRequestMetricsTest, RecordCanMakePaymentPrefMetrics_Enabled) {
 TEST(PaymentRequestMetricsTest,
      RecordCanMakePaymentPrefMetrics_DisabledByUser) {
   TestingPrefServiceSimple pref_service;
-  pref_service.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
-  pref_service.SetUserPref(kCanMakePaymentEnabled, base::Value(false));
+  pref_service.registry()->RegisterBooleanPref(kPaymentMethodQueriesEnabled,
+                                               true);
+  pref_service.SetUserPref(kPaymentMethodQueriesEnabled, base::Value(false));
 
   base::HistogramTester histogram_tester;
   RecordCanMakePaymentPrefMetrics(pref_service, "Suffix");
@@ -47,8 +49,10 @@ TEST(PaymentRequestMetricsTest,
 TEST(PaymentRequestMetricsTest,
      RecordCanMakePaymentPrefMetrics_DisabledByExtension) {
   TestingPrefServiceSimple pref_service;
-  pref_service.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
-  pref_service.SetExtensionPref(kCanMakePaymentEnabled, base::Value(false));
+  pref_service.registry()->RegisterBooleanPref(kPaymentMethodQueriesEnabled,
+                                               true);
+  pref_service.SetExtensionPref(kPaymentMethodQueriesEnabled,
+                                base::Value(false));
 
   base::HistogramTester histogram_tester;
   RecordCanMakePaymentPrefMetrics(pref_service, "Suffix");
@@ -63,8 +67,9 @@ TEST(PaymentRequestMetricsTest,
 TEST(PaymentRequestMetricsTest,
      RecordCanMakePaymentPrefMetrics_DisabledByCustodian) {
   TestingPrefServiceSimple pref_service;
-  pref_service.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
-  pref_service.SetSupervisedUserPref(kCanMakePaymentEnabled,
+  pref_service.registry()->RegisterBooleanPref(kPaymentMethodQueriesEnabled,
+                                               true);
+  pref_service.SetSupervisedUserPref(kPaymentMethodQueriesEnabled,
                                      base::Value(false));
 
   base::HistogramTester histogram_tester;
@@ -80,8 +85,9 @@ TEST(PaymentRequestMetricsTest,
 TEST(PaymentRequestMetricsTest,
      RecordCanMakePaymentPrefMetrics_DisabledByManaged) {
   TestingPrefServiceSimple pref_service;
-  pref_service.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
-  pref_service.SetManagedPref(kCanMakePaymentEnabled, base::Value(false));
+  pref_service.registry()->RegisterBooleanPref(kPaymentMethodQueriesEnabled,
+                                               true);
+  pref_service.SetManagedPref(kPaymentMethodQueriesEnabled, base::Value(false));
 
   base::HistogramTester histogram_tester;
   RecordCanMakePaymentPrefMetrics(pref_service, "Suffix");
@@ -97,8 +103,10 @@ TEST(PaymentRequestMetricsTest,
 TEST(PaymentRequestMetricsTest,
      RecordCanMakePaymentPrefMetrics_DisabledByRecommended) {
   TestingPrefServiceSimple pref_service;
-  pref_service.registry()->RegisterBooleanPref(kCanMakePaymentEnabled, true);
-  pref_service.SetRecommendedPref(kCanMakePaymentEnabled, base::Value(false));
+  pref_service.registry()->RegisterBooleanPref(kPaymentMethodQueriesEnabled,
+                                               true);
+  pref_service.SetRecommendedPref(kPaymentMethodQueriesEnabled,
+                                  base::Value(false));
 
   base::HistogramTester histogram_tester;
   RecordCanMakePaymentPrefMetrics(pref_service, "Suffix");

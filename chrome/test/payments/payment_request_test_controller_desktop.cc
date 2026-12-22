@@ -178,7 +178,7 @@ void PaymentRequestTestController::SetValidSsl(bool valid_ssl) {
 void PaymentRequestTestController::SetCanMakePaymentEnabledPref(
     bool can_make_payment_enabled) {
   can_make_payment_pref_ = can_make_payment_enabled;
-  prefs_->SetBoolean(kCanMakePaymentEnabled, can_make_payment_pref_);
+  prefs_->SetBoolean(kPaymentMethodQueriesEnabled, can_make_payment_pref_);
   UpdateDelegateFactory();
 }
 
