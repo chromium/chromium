@@ -358,6 +358,53 @@ SecurityDomainServiceClientImpl::RotateSharedKey(
   return http_request;
 }
 
+std::unique_ptr<SecurityDomainServiceClient::Request>
+SecurityDomainServiceClientImpl::ListProductKeys(
+    const CoreAccountId& account_id,
+    std::optional<std::string_view> product_name,
+    base::TimeDelta max_retry_duration,
+    TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback,
+    ListProductKeysCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(!product_name.has_value() || !product_name->empty());
+  CHECK_GE(max_retry_duration, base::TimeDelta());
+  CHECK(callback);
+  auto http_request = std::make_unique<TrustedVaultRequest>(
+      account_id, TrustedVaultRequest::HttpMethod::kGet,
+      GetListProductKeysURL(trusted_vault_service_url_, product_name),
+      /*serialized_request_proto=*/std::nullopt, max_retry_duration,
+      GetOrCreateURLLoaderFactory(), access_token_fetcher_->Clone(),
+      std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/true);
+
+  http_request->FetchAccessTokenAndSendRequest(base::BindOnce(
+      &ProcessProtoResponse<trusted_vault_pb::ListProductKeysResponse>,
+      std::move(callback)));
+  return http_request;
+}
+
+std::unique_ptr<SecurityDomainServiceClient::Request>
+SecurityDomainServiceClientImpl::StoreProductKey(
+    const CoreAccountId& account_id,
+    const trusted_vault_pb::StoreProductKeyRequest& request,
+    TrustedVaultRequest::RecordFetchStatusCallback record_fetch_status_callback,
+    StoreProductKeyCallback callback) {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  CHECK(callback);
+  auto http_request = std::make_unique<TrustedVaultRequest>(
+      account_id, TrustedVaultRequest::HttpMethod::kPost,
+      GetStoreProductKeyURL(trusted_vault_service_url_),
+      /*serialized_request_proto=*/request.SerializeAsString(),
+      /*max_retry_duration=*/base::Seconds(0), GetOrCreateURLLoaderFactory(),
+      access_token_fetcher_->Clone(), std::move(record_fetch_status_callback),
+      /*retry_on_network_change=*/false);
+
+  http_request->FetchAccessTokenAndSendRequest(base::BindOnce(
+      &ProcessProtoResponse<trusted_vault_pb::StoreProductKeyResponse>,
+      std::move(callback)));
+  return http_request;
+}
+
 const scoped_refptr<network::SharedURLLoaderFactory>&
 SecurityDomainServiceClientImpl::GetOrCreateURLLoaderFactory() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);

@@ -5,11 +5,13 @@
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "components/trusted_vault/securebox.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
+#include "url/gurl.h"
 
 namespace trusted_vault {
 
@@ -141,6 +143,36 @@ TEST(StandaloneTrustedVaultServerConstantsTest,
       GetFullDownloadGaiaPasswordPublicKeyURLForTesting(kTestUrl).spec(),
       Eq("https://example.com/"
          "v1:getCurrentGaiaPasswordEncryptionKeyData?alt=proto"));
+}
+
+TEST(StandaloneTrustedVaultServerConstantsTest, ShouldGetListProductKeysURL) {
+  const GURL kTestUrl("https://example.com/v1/");
+  EXPECT_THAT(GetListProductKeysURL(kTestUrl, std::nullopt).spec(),
+              Eq("https://example.com/v1/users/me/productKeys"));
+  EXPECT_THAT(GetListProductKeysURL(kTestUrl, "test_product").spec(),
+              Eq("https://example.com/v1/users/me/productKeys"
+                 "?key_filter.product_name=test_product"));
+}
+
+TEST(StandaloneTrustedVaultServerConstantsTest,
+     ShouldGetFullListProductKeysURLForTesting) {
+  const GURL kTestUrl("https://example.com/v1/");
+  EXPECT_THAT(
+      GetFullListProductKeysURLForTesting(kTestUrl, std::nullopt).spec(),
+      Eq("https://example.com/v1/users/me/productKeys?alt=proto"));
+  EXPECT_THAT(
+      GetFullListProductKeysURLForTesting(kTestUrl, "test_product").spec(),
+      Eq("https://example.com/v1/users/me/productKeys"
+         "?key_filter.product_name=test_product&alt=proto"));
+}
+
+TEST(StandaloneTrustedVaultServerConstantsTest, ShouldGetStoreProductKeyURL) {
+  const GURL kTestUrl("https://example.com/v1/");
+  EXPECT_THAT(GetStoreProductKeyURL(kTestUrl).spec(),
+              Eq("https://example.com/v1/users/me/productKeys:store"));
+  EXPECT_THAT(
+      GetFullStoreProductKeyURLForTesting(kTestUrl).spec(),
+      Eq("https://example.com/v1/users/me/productKeys:store?alt=proto"));
 }
 
 }  // namespace

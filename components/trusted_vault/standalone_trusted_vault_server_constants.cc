@@ -4,14 +4,17 @@
 
 #include "components/trusted_vault/standalone_trusted_vault_server_constants.h"
 
+#include <optional>
 #include <string_view>
 
 #include "base/base64url.h"
+#include "base/check.h"
 #include "base/containers/fixed_flat_map.h"
 #include "base/containers/span.h"
 #include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "net/base/url_util.h"
+#include "url/gurl.h"
 
 namespace trusted_vault {
 
@@ -92,6 +95,21 @@ GURL GetRotateSharedKeyURL(const GURL& server_url,
                     ":rotateSharedKey"}));
 }
 
+GURL GetListProductKeysURL(const GURL& server_url,
+                           std::optional<std::string_view> product_name) {
+  CHECK(!product_name.has_value() || !product_name->empty());
+  GURL request_url(base::StrCat({server_url.spec(), kProductKeysPath}));
+  if (product_name.has_value()) {
+    request_url = net::AppendQueryParameter(
+        request_url, "key_filter.product_name", *product_name);
+  }
+  return request_url;
+}
+
+GURL GetStoreProductKeyURL(const GURL& server_url) {
+  return GURL(base::StrCat({server_url.spec(), kProductKeysPath, ":store"}));
+}
+
 GURL GetFullListSecurityDomainMembersURLForTesting(
     const GURL& server_url,
     const std::set<SecurityDomainId>& security_domain_filter,
@@ -139,6 +157,20 @@ GURL GetFullRotateSharedKeyURLForTesting(const GURL& server_url,
   return net::AppendQueryParameter(
       GetRotateSharedKeyURL(server_url, security_domain),
       kQueryParameterAlternateOutputKey, kQueryParameterAlternateOutputProto);
+}
+
+GURL GetFullListProductKeysURLForTesting(
+    const GURL& server_url,
+    std::optional<std::string_view> product_name) {
+  return net::AppendQueryParameter(
+      GetListProductKeysURL(server_url, product_name),
+      kQueryParameterAlternateOutputKey, kQueryParameterAlternateOutputProto);
+}
+
+GURL GetFullStoreProductKeyURLForTesting(const GURL& server_url) {
+  return net::AppendQueryParameter(GetStoreProductKeyURL(server_url),
+                                   kQueryParameterAlternateOutputKey,
+                                   kQueryParameterAlternateOutputProto);
 }
 
 std::string GetSecurityDomainPath(SecurityDomainId domain) {

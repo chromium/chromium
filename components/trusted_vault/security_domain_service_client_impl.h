@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "base/memory/scoped_refptr.h"
@@ -100,6 +102,21 @@ class SecurityDomainServiceClientImpl : public SecurityDomainServiceClient {
       TrustedVaultRequest::RecordFetchStatusCallback
           record_fetch_status_callback,
       RotateSharedKeyCallback callback) override;
+
+  std::unique_ptr<Request> ListProductKeys(
+      const CoreAccountId& account_id,
+      std::optional<std::string_view> product_name,
+      base::TimeDelta max_retry_duration,
+      TrustedVaultRequest::RecordFetchStatusCallback
+          record_fetch_status_callback,
+      ListProductKeysCallback callback) override;
+
+  std::unique_ptr<Request> StoreProductKey(
+      const CoreAccountId& account_id,
+      const trusted_vault_pb::StoreProductKeyRequest& request,
+      TrustedVaultRequest::RecordFetchStatusCallback
+          record_fetch_status_callback,
+      StoreProductKeyCallback callback) override;
 
  private:
   // `SharedURLLoaderFactory` is created lazily so it binds to the sequence on

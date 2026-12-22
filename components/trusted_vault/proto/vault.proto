@@ -164,6 +164,31 @@ message GetCurrentGaiaPasswordEncryptionKeyDataResponse {
   GaiaPasswordEncryptionKeyData current_gaia_password_encryption_key_data = 1;
 }
 
+message WrappedProductKey {
+  bytes wrapped_product_key_material = 1;
+  int32 shared_key_epoch = 2;
+  int32 product_key_epoch = 3;
+}
+
+message WrappedProductKeysByProductName {
+  string product_name = 1;
+  repeated WrappedProductKey wrapped_product_keys = 2;
+}
+
+message ListProductKeysResponse {
+  repeated WrappedProductKeysByProductName wrapped_product_keys = 1;
+}
+
+message StoreProductKeyRequest {
+  string product_name = 1;
+  bytes wrapped_product_key_material = 2;
+  int32 shared_key_epoch = 3;
+}
+
+message StoreProductKeyResponse {
+  int32 new_product_key_epoch = 1;
+}
+
 // There is no way to google.protobuf.Any directly in this codebase, so this
 // proto just replicates it.
 message Proto3Any {

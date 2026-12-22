@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "base/time/time.h"
@@ -88,6 +90,23 @@ class MockSecurityDomainServiceClient : public SecurityDomainServiceClient {
                TrustedVaultRequest::RecordFetchStatusCallback
                    record_fetch_status_callback,
                RotateSharedKeyCallback callback),
+              (override));
+  MOCK_METHOD(std::unique_ptr<Request>,
+              ListProductKeys,
+              (const CoreAccountId& account_id,
+               std::optional<std::string_view> product_name,
+               base::TimeDelta max_retry_duration,
+               TrustedVaultRequest::RecordFetchStatusCallback
+                   record_fetch_status_callback,
+               ListProductKeysCallback callback),
+              (override));
+  MOCK_METHOD(std::unique_ptr<Request>,
+              StoreProductKey,
+              (const CoreAccountId& account_id,
+               const trusted_vault_pb::StoreProductKeyRequest& request_proto,
+               TrustedVaultRequest::RecordFetchStatusCallback
+                   record_fetch_status_callback,
+               StoreProductKeyCallback callback),
               (override));
 };
 

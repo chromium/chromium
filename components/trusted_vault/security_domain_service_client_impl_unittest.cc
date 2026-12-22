@@ -69,6 +69,12 @@ using GetGaiaPasswordKeyFuture = base::test::TestFuture<base::expected<
 using RotateSharedKeyFuture = base::test::TestFuture<
     base::expected<trusted_vault_pb::RotateSharedKeyResponse,
                    TrustedVaultRequest::HttpStatus>>;
+using ListProductKeysFuture = base::test::TestFuture<
+    base::expected<trusted_vault_pb::ListProductKeysResponse,
+                   TrustedVaultRequest::HttpStatus>>;
+using StoreProductKeyFuture = base::test::TestFuture<
+    base::expected<trusted_vault_pb::StoreProductKeyResponse,
+                   TrustedVaultRequest::HttpStatus>>;
 
 constexpr char kAccessToken[] = "access_token";
 
@@ -932,6 +938,257 @@ TEST_P(SecurityDomainServiceClientImplTest, RotateSharedKeyErrors) {
   ASSERT_FALSE(network_change_future.Get().has_value());
   EXPECT_THAT(network_change_future.Get().error(),
               Eq(TrustedVaultRequest::HttpStatus::kNetworkError));
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, ListProductKeys) {
+  constexpr char kProductName[] = "test_product";
+  const GURL filtered_url =
+      GetFullListProductKeysURLForTesting(kTestURL, kProductName);
+
+  trusted_vault_pb::ListProductKeysResponse response_proto;
+  trusted_vault_pb::WrappedProductKeysByProductName* by_product =
+      response_proto.add_wrapped_product_keys();
+  by_product->set_product_name(kProductName);
+  trusted_vault_pb::WrappedProductKey* key =
+      by_product->add_wrapped_product_keys();
+  key->set_wrapped_product_key_material("wrapped_key_bytes");
+  key->set_shared_key_epoch(5);
+  key->set_product_key_epoch(12);
+
+  base::MockCallback<TrustedVaultRequest::RecordFetchStatusCallback>
+      record_fetch_status_callback;
+  EXPECT_CALL(record_fetch_status_callback, Run(net::HTTP_OK, net::OK));
+
+  ListProductKeysFuture future;
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().ListProductKeys(CoreAccountId(), kProductName, base::Seconds(0),
+                               record_fetch_status_callback.Get(),
+                               future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+
+  ASSERT_THAT(ExpectPendingRequest("GET", filtered_url), NotNull());
+  ASSERT_TRUE(RespondToRequest(filtered_url, net::HTTP_OK,
+                               response_proto.SerializeAsString()));
+  ASSERT_TRUE(future.Get().has_value());
+  ASSERT_THAT(future.Get()->wrapped_product_keys(), SizeIs(1));
+  EXPECT_THAT(future.Get()->wrapped_product_keys(0).product_name(),
+              Eq(kProductName));
+  ASSERT_THAT(future.Get()->wrapped_product_keys(0).wrapped_product_keys(),
+              SizeIs(1));
+  const trusted_vault_pb::WrappedProductKey& returned_key =
+      future.Get()->wrapped_product_keys(0).wrapped_product_keys(0);
+  EXPECT_THAT(returned_key.wrapped_product_key_material(),
+              Eq("wrapped_key_bytes"));
+  EXPECT_THAT(returned_key.shared_key_epoch(), Eq(5));
+  EXPECT_THAT(returned_key.product_key_epoch(), Eq(12));
+
+  // Unfiltered request omits `key_filter.product_name`.
+  const GURL unfiltered_url =
+      GetFullListProductKeysURLForTesting(kTestURL, std::nullopt);
+  ListProductKeysFuture unfiltered_future;
+  request = client().ListProductKeys(CoreAccountId(), std::nullopt,
+                                     base::Seconds(0), base::DoNothing(),
+                                     unfiltered_future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+  ASSERT_THAT(ExpectPendingRequest("GET", unfiltered_url), NotNull());
+  ASSERT_TRUE(RespondToRequest(
+      unfiltered_url, net::HTTP_OK,
+      trusted_vault_pb::ListProductKeysResponse().SerializeAsString()));
+  ASSERT_TRUE(unfiltered_future.Get().has_value());
+  EXPECT_TRUE(unfiltered_future.Get()->wrapped_product_keys().empty());
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, ListProductKeysErrors) {
+  constexpr char kProductName[] = "test_product";
+  const GURL list_url =
+      GetFullListProductKeysURLForTesting(kTestURL, kProductName);
+
+  struct ErrorCase {
+    const char* label;
+    net::HttpStatusCode http_code;
+    std::string body;
+    TrustedVaultRequest::HttpStatus expected_status;
+  };
+  const ErrorCase kCases[] = {
+      {"corrupted_proto", net::HTTP_OK, "corrupted_proto_bytes",
+       TrustedVaultRequest::HttpStatus::kOtherError},
+      {"bad_request", net::HTTP_BAD_REQUEST, "",
+       TrustedVaultRequest::HttpStatus::kBadRequest},
+      {"not_found", net::HTTP_NOT_FOUND, "",
+       TrustedVaultRequest::HttpStatus::kNotFound},
+      {"server_error", net::HTTP_INTERNAL_SERVER_ERROR, "",
+       TrustedVaultRequest::HttpStatus::kOtherError},
+  };
+
+  for (const ErrorCase& error_case : kCases) {
+    SCOPED_TRACE(error_case.label);
+    ListProductKeysFuture future;
+    std::unique_ptr<SecurityDomainServiceClient::Request> request =
+        client().ListProductKeys(CoreAccountId(), kProductName,
+                                 base::Seconds(0), base::DoNothing(),
+                                 future.GetCallback());
+    ASSERT_THAT(request, NotNull());
+    ASSERT_TRUE(
+        RespondToRequest(list_url, error_case.http_code, error_case.body));
+    ASSERT_FALSE(future.Get().has_value());
+    EXPECT_THAT(future.Get().error(), Eq(error_case.expected_status));
+  }
+
+  // Destroying the request cancels it without running the callback.
+  base::MockCallback<SecurityDomainServiceClient::ListProductKeysCallback>
+      cancelled_callback;
+  EXPECT_CALL(cancelled_callback, Run).Times(0);
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().ListProductKeys(CoreAccountId(), kProductName, base::Seconds(0),
+                               base::DoNothing(), cancelled_callback.Get());
+  ASSERT_THAT(request, NotNull());
+  ASSERT_THAT(GetPendingHTTPRequest(), NotNull());
+  request.reset();
+  EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, ListProductKeysRetries) {
+  constexpr char kProductName[] = "test_product";
+  const GURL list_url =
+      GetFullListProductKeysURLForTesting(kTestURL, kProductName);
+
+  // Transient network errors retry within `max_retry_duration`.
+  base::MockCallback<TrustedVaultRequest::RecordFetchStatusCallback>
+      record_fetch_status_callback;
+  EXPECT_CALL(record_fetch_status_callback,
+              Run(/*http_status=*/0, net::ERR_FAILED));
+  EXPECT_CALL(record_fetch_status_callback, Run(net::HTTP_OK, net::OK));
+
+  ListProductKeysFuture retry_future;
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().ListProductKeys(CoreAccountId(), kProductName,
+                               /*max_retry_duration=*/base::Minutes(1),
+                               record_fetch_status_callback.Get(),
+                               retry_future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+  ASSERT_TRUE(SimulateNetworkError(list_url));
+  EXPECT_FALSE(retry_future.IsReady());
+
+  task_environment().FastForwardBy(base::Seconds(15));
+  ASSERT_TRUE(RespondToRequest(
+      list_url, net::HTTP_OK,
+      trusted_vault_pb::ListProductKeysResponse().SerializeAsString()));
+  EXPECT_TRUE(retry_future.Get().has_value());
+
+  // `max_retry_duration = 0` disables retries.
+  ListProductKeysFuture no_retry_future;
+  request = client().ListProductKeys(CoreAccountId(), kProductName,
+                                     base::Seconds(0), base::DoNothing(),
+                                     no_retry_future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+  ASSERT_TRUE(SimulateNetworkError(list_url));
+  ASSERT_FALSE(no_retry_future.Get().has_value());
+  EXPECT_THAT(no_retry_future.Get().error(),
+              Eq(TrustedVaultRequest::HttpStatus::kNetworkError));
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, StoreProductKeySuccess) {
+  const GURL store_url = GetFullStoreProductKeyURLForTesting(kTestURL);
+  trusted_vault_pb::StoreProductKeyRequest request_proto;
+  request_proto.set_product_name("test_product");
+  request_proto.set_wrapped_product_key_material("wrapped_key_bytes");
+  request_proto.set_shared_key_epoch(5);
+
+  trusted_vault_pb::StoreProductKeyResponse response_proto;
+  response_proto.set_new_product_key_epoch(42);
+
+  base::MockCallback<TrustedVaultRequest::RecordFetchStatusCallback>
+      record_fetch_status_callback;
+  EXPECT_CALL(record_fetch_status_callback, Run(net::HTTP_OK, net::OK));
+
+  StoreProductKeyFuture future;
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().StoreProductKey(CoreAccountId(), request_proto,
+                               record_fetch_status_callback.Get(),
+                               future.GetCallback());
+  ASSERT_THAT(request, NotNull());
+
+  const network::TestURLLoaderFactory::PendingRequest* pending_request =
+      ExpectPendingRequest("POST", store_url);
+  ASSERT_THAT(pending_request, NotNull());
+
+  trusted_vault_pb::StoreProductKeyRequest deserialized_body;
+  ASSERT_TRUE(deserialized_body.ParseFromString(
+      network::GetUploadData(pending_request->request)));
+  EXPECT_THAT(deserialized_body.product_name(), Eq("test_product"));
+  EXPECT_THAT(deserialized_body.wrapped_product_key_material(),
+              Eq("wrapped_key_bytes"));
+  EXPECT_THAT(deserialized_body.shared_key_epoch(), Eq(5));
+
+  ASSERT_TRUE(RespondToRequest(store_url, net::HTTP_OK,
+                               response_proto.SerializeAsString()));
+  ASSERT_TRUE(future.Get().has_value());
+  EXPECT_THAT(future.Get()->new_product_key_epoch(), Eq(42));
+}
+
+TEST_P(SecurityDomainServiceClientImplTest, StoreProductKeyErrors) {
+  const GURL store_url = GetFullStoreProductKeyURLForTesting(kTestURL);
+  trusted_vault_pb::StoreProductKeyRequest request_proto;
+  request_proto.set_product_name("test_product");
+  request_proto.set_wrapped_product_key_material("wrapped_key_bytes");
+  request_proto.set_shared_key_epoch(5);
+
+  // HTTP 400 (`FAILED_PRECONDITION` / `INVALID_ARGUMENT`), HTTP 500, corrupted
+  // proto, and non-retried network error.
+  StoreProductKeyFuture bad_request_future;
+  std::unique_ptr<SecurityDomainServiceClient::Request> request =
+      client().StoreProductKey(CoreAccountId(), request_proto,
+                               base::DoNothing(),
+                               bad_request_future.GetCallback());
+  ASSERT_TRUE(RespondToRequest(store_url, net::HTTP_BAD_REQUEST));
+  ASSERT_FALSE(bad_request_future.Get().has_value());
+  EXPECT_THAT(bad_request_future.Get().error(),
+              Eq(TrustedVaultRequest::HttpStatus::kBadRequest));
+
+  StoreProductKeyFuture server_error_future;
+  request = client().StoreProductKey(CoreAccountId(), request_proto,
+                                     base::DoNothing(),
+                                     server_error_future.GetCallback());
+  ASSERT_TRUE(RespondToRequest(store_url, net::HTTP_INTERNAL_SERVER_ERROR));
+  ASSERT_FALSE(server_error_future.Get().has_value());
+  EXPECT_THAT(server_error_future.Get().error(),
+              Eq(TrustedVaultRequest::HttpStatus::kOtherError));
+
+  StoreProductKeyFuture corrupt_future;
+  request =
+      client().StoreProductKey(CoreAccountId(), request_proto,
+                               base::DoNothing(), corrupt_future.GetCallback());
+  ASSERT_TRUE(
+      RespondToRequest(store_url, net::HTTP_OK, "corrupted_proto_bytes"));
+  ASSERT_FALSE(corrupt_future.Get().has_value());
+  EXPECT_THAT(corrupt_future.Get().error(),
+              Eq(TrustedVaultRequest::HttpStatus::kOtherError));
+
+  // Transient network errors (including `net::ERR_NETWORK_CHANGED`) fail
+  // immediately without retrying because `StoreProductKey` is not idempotent.
+  for (net::Error net_error : {net::ERR_FAILED, net::ERR_NETWORK_CHANGED}) {
+    StoreProductKeyFuture no_retry_future;
+    request = client().StoreProductKey(CoreAccountId(), request_proto,
+                                       base::DoNothing(),
+                                       no_retry_future.GetCallback());
+    ASSERT_TRUE(SimulateNetworkError(store_url, net_error));
+    ASSERT_FALSE(no_retry_future.Get().has_value());
+    EXPECT_THAT(no_retry_future.Get().error(),
+                Eq(TrustedVaultRequest::HttpStatus::kNetworkError));
+    EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
+  }
+
+  // Destroying the request cancels it without running the callback.
+  base::MockCallback<SecurityDomainServiceClient::StoreProductKeyCallback>
+      cancelled_callback;
+  EXPECT_CALL(cancelled_callback, Run).Times(0);
+  request =
+      client().StoreProductKey(CoreAccountId(), request_proto,
+                               base::DoNothing(), cancelled_callback.Get());
+  ASSERT_THAT(request, NotNull());
+  ASSERT_THAT(GetPendingHTTPRequest(), NotNull());
+  request.reset();
   EXPECT_EQ(test_url_loader_factory().NumPending(), 0);
 }
 

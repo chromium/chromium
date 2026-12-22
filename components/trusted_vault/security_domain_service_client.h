@@ -7,7 +7,9 @@
 
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string_view>
 
 #include "base/containers/span.h"
 #include "base/functional/callback_forward.h"
@@ -72,6 +74,12 @@ class SecurityDomainServiceClient {
               TrustedVaultRequest::HttpStatus>)>;
   using RotateSharedKeyCallback = base::OnceCallback<void(
       base::expected<trusted_vault_pb::RotateSharedKeyResponse,
+                     TrustedVaultRequest::HttpStatus>)>;
+  using ListProductKeysCallback = base::OnceCallback<void(
+      base::expected<trusted_vault_pb::ListProductKeysResponse,
+                     TrustedVaultRequest::HttpStatus>)>;
+  using StoreProductKeyCallback = base::OnceCallback<void(
+      base::expected<trusted_vault_pb::StoreProductKeyResponse,
                      TrustedVaultRequest::HttpStatus>)>;
 
   SecurityDomainServiceClient() = default;
@@ -154,6 +162,28 @@ class SecurityDomainServiceClient {
       TrustedVaultRequest::RecordFetchStatusCallback
           record_fetch_status_callback,
       RotateSharedKeyCallback callback) = 0;
+
+  // Lists wrapped product keys for `account_id`, optionally filtered to
+  // `product_name` (if set, must be non-empty). `max_retry_duration` must be
+  // non-negative and specifies how long the request can be delayed due to
+  // retries on transient errors (`base::Seconds(0)` disables retries).
+  [[nodiscard]] virtual std::unique_ptr<Request> ListProductKeys(
+      const CoreAccountId& account_id,
+      std::optional<std::string_view> product_name,
+      base::TimeDelta max_retry_duration,
+      TrustedVaultRequest::RecordFetchStatusCallback
+          record_fetch_status_callback,
+      ListProductKeysCallback callback) = 0;
+
+  // Stores a wrapped product key for `account_id`. Does not automatically retry
+  // on transient network errors because `StoreProductKey` is not idempotent:
+  // each committed call allocates a new product key epoch.
+  [[nodiscard]] virtual std::unique_ptr<Request> StoreProductKey(
+      const CoreAccountId& account_id,
+      const trusted_vault_pb::StoreProductKeyRequest& request,
+      TrustedVaultRequest::RecordFetchStatusCallback
+          record_fetch_status_callback,
+      StoreProductKeyCallback callback) = 0;
 };
 
 }  // namespace trusted_vault

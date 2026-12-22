@@ -22,6 +22,7 @@ inline constexpr int kUnknownConstantKeyVersion = 0;
 
 inline constexpr char kSecurityDomainPathPrefix[] = "users/me/securitydomains/";
 inline constexpr char kSecurityDomainMemberNamePrefix[] = "users/me/members/";
+inline constexpr char kProductKeysPath[] = "users/me/productKeys";
 inline constexpr char kJoinSecurityDomainsErrorDetailTypeURL[] =
     "type.googleapis.com/"
     "google.internal.identity.securitydomain.v1.JoinSecurityDomainErrorDetail";
@@ -46,6 +47,10 @@ GURL GetJoinSecurityDomainURL(const GURL& server_url,
 GURL GetDownloadGaiaPasswordPublicKeyURL(const GURL& server_url);
 GURL GetRotateSharedKeyURL(const GURL& server_url,
                            SecurityDomainId security_domain);
+// If `product_name` is set, it must be non-empty.
+GURL GetListProductKeysURL(const GURL& server_url,
+                           std::optional<std::string_view> product_name);
+GURL GetStoreProductKeyURL(const GURL& server_url);
 
 // Computes full URL, including alternate proto param.
 GURL GetFullListSecurityDomainMembersURLForTesting(
@@ -65,6 +70,10 @@ GURL GetFullGetSecurityDomainURLForTesting(const GURL& server_url,
 GURL GetFullDownloadGaiaPasswordPublicKeyURLForTesting(const GURL& server_url);
 GURL GetFullRotateSharedKeyURLForTesting(const GURL& server_url,
                                          SecurityDomainId security_domain);
+GURL GetFullListProductKeysURLForTesting(
+    const GURL& server_url,
+    std::optional<std::string_view> product_name);
+GURL GetFullStoreProductKeyURLForTesting(const GURL& server_url);
 
 std::string GetSecurityDomainPath(SecurityDomainId domain);
 
