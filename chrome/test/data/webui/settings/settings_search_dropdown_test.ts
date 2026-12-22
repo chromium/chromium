@@ -314,6 +314,31 @@ suite('SettingsSearchDropdown', () => {
     assertEquals(historyLength, window.history.length);
     assertFalse(isVisible(dropdown.$.dropdown));
   });
+
+  test('ReflectsOpenAttributeWhenVisible', async () => {
+    assertFalse(dropdown.open);
+    assertFalse(dropdown.hasAttribute('open'));
+
+    handler.setSearchResults([createSearchResult({title: 'Theme'})]);
+    await simulateSearchQuery('theme');
+    assertTrue(dropdown.open);
+    assertTrue(dropdown.hasAttribute('open'));
+
+    dropdown.hide();
+    await microtasksFinished();
+    assertFalse(dropdown.open);
+    assertFalse(dropdown.hasAttribute('open'));
+
+    dropdown.show();
+    await microtasksFinished();
+    assertTrue(dropdown.open);
+    assertTrue(dropdown.hasAttribute('open'));
+
+    handler.setSearchResults([]);
+    await simulateSearchQuery('xyz');
+    assertFalse(dropdown.open);
+    assertFalse(dropdown.hasAttribute('open'));
+  });
 });
 
 suite('SettingsSearchDropdownKeyboard', () => {

@@ -72,14 +72,65 @@ cr-toolbar:not([narrow]) {
   }
 }
 
-settings-search-dropdown {
+/* Unified search field + dropdown card (behind SettingsSearch2026). */
+:host-context([settings-refresh-2026])
+cr-toolbar:has(+ settings-search-dropdown) {
+  &::part(search-field) {
+    --cr-toolbar-search-field-term-margin: 0 12px;
+  }
+
+  /* Include horizontal padding in the 680px field width so it matches
+   * Settings cards and aligns its icon/text columns with dropdown rows. */
+  &:not([narrow])::part(search-field) {
+    box-sizing: border-box;
+    height: 36px;
+    padding: 4px 16px;
+  }
+
+  &[narrow]::part(search-field) {
+    --cr-toolbar-search-icon-margin-inline-start: 6px;
+  }
+
+  /* Lift the search field above the open dropdown card so both read as one
+   * surface. */
+  &:has(+ settings-search-dropdown[open])::part(search-field) {
+    position: relative;
+    z-index: 3;
+    --color-toolbar-search-field-background-hover: transparent;
+    --cr-toolbar-search-field-background: transparent;
+
+    @media (forced-colors: none) {
+      /* In standard themes the elevated card replaces the pill focus ring. */
+      outline: none;
+    }
+
+    @media (forced-colors: active) {
+      /* Keep the search field's focus ring inside the card border. */
+      outline-offset: -3px;
+    }
+  }
+}
+
+:host-context([settings-refresh-2026]) settings-search-dropdown {
   inset-inline-start: anchor(start);
   position: fixed;
   position-anchor: --search-field;
-  top: calc(anchor(bottom) + 4px);
+  /* Start 6px above the 36px search field so the unified card wraps it with
+   * 46px of header space (6px top + 36px input + 4px bottom gap). */
+  top: calc(anchor(top) - 6px);
   width: anchor-size(width);
   /* Stack above #scrollableShadow (z-index: 1 in cr_scrollable_lit.css). */
   z-index: 2;
+  --settings-search-dropdown-padding-top: 46px;
+}
+
+:host-context([settings-refresh-2026])
+cr-toolbar[narrow] + settings-search-dropdown {
+  inset-inline: 0;
+  top: 0;
+  width: auto;
+  --settings-search-dropdown-border-radius: 0 0 24px 24px;
+  --settings-search-dropdown-padding-top: var(--cr-toolbar-height);
 }
 
 #container {

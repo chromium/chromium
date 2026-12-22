@@ -9,8 +9,7 @@ import type {SettingsSearchDropdownElement} from './settings_search_dropdown.js'
 export function getHtml(this: SettingsSearchDropdownElement) {
   return html`<!--_html_template_start_-->
 <div id="dropdown" role="listbox" aria-label="${this.getListboxAriaLabel_()}"
-    ?hidden="${this.shouldHideDropdown_}"
-    @pointerdown="${this.onDropdownPointerdown_}"
+    ?hidden="${!this.open}" @pointerdown="${this.onDropdownPointerdown_}"
     @pointerleave="${this.onDropdownPointerleave_}">
   ${this.results_.map((item, index) => html`
     <div class="result" role="option"

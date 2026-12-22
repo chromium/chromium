@@ -65,19 +65,24 @@ export class SettingsSearchDropdownElement extends
 
   static override get properties() {
     return {
+      open: {
+        type: Boolean,
+        reflect: true,
+      },
       query: {type: String},
       dismissed_: {type: Boolean},
       results_: {type: Array},
       selectedIndex_: {type: Number},
-      shouldHideDropdown_: {type: Boolean},
     };
   }
 
+  // Reflected as an `open` attribute so <settings-ui> can style the search
+  // field as part of the open card.
+  accessor open: boolean = false;
   accessor query: string = '';
   private accessor dismissed_: boolean = false;
   protected accessor results_: SearchResult[] = [];
   protected accessor selectedIndex_: number = -1;
-  protected accessor shouldHideDropdown_: boolean = true;
 
   private announceDebouncer_: Debouncer =
       new Debouncer(ANNOUNCE_SELECTED_RESULT_DELAY_MS);
@@ -101,7 +106,7 @@ export class SettingsSearchDropdownElement extends
 
     if (changedPrivateProperties.has('dismissed_') ||
         changedPrivateProperties.has('results_')) {
-      this.shouldHideDropdown_ = this.dismissed_ || !this.results_.length;
+      this.open = !this.dismissed_ && this.results_.length > 0;
     }
   }
 
@@ -121,7 +126,7 @@ export class SettingsSearchDropdownElement extends
     // `query` also changed (e.g. typing after dismissing), onQueryChanged_()
     // announces the new results instead.
     if (!queryChanged && changedPrivateProperties.get('dismissed_') === true &&
-        !this.shouldHideDropdown_) {
+        this.open) {
       this.announceResultCount_();
     }
   }
@@ -174,7 +179,7 @@ export class SettingsSearchDropdownElement extends
    * @return Whether a result was selected, i.e. whether results are shown.
    */
   selectPrevious(): boolean {
-    if (this.shouldHideDropdown_) {
+    if (!this.open) {
       return false;
     }
     this.selectedIndex_ = this.selectedIndex_ <= 0 ? this.results_.length - 1 :
@@ -189,7 +194,7 @@ export class SettingsSearchDropdownElement extends
    * @return Whether it navigated, i.e. whether results are shown.
    */
   navigateToSelected(): boolean {
-    if (this.shouldHideDropdown_) {
+    if (!this.open) {
       return false;
     }
     const result = this.results_[Math.max(this.selectedIndex_, 0)];
