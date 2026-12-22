@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_CONTEXTUAL_SEARCH_CONTEXTUAL_SEARCH_SESSION_HANDLE_H_
 #define COMPONENTS_CONTEXTUAL_SEARCH_CONTEXTUAL_SEARCH_SESSION_HANDLE_H_
 
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <optional>
@@ -36,6 +37,7 @@ class PrefService;
 
 namespace base {
 class OneShotTimer;
+class ScopedClosureRunner;
 }  // namespace base
 
 namespace contextual_tasks {
@@ -567,6 +569,11 @@ class ContextualSearchSessionHandle {
   [[nodiscard]] base::CallbackListSubscription SubscribeTabContext(
       TabContextSubscriber callback);
 
+  // Defers `tab_context_subscribers_` notifications until the returned runner
+  // is destroyed (or run), coalescing multiple mutations into a single final
+  // notification if the tab context changed while deferred.
+  [[nodiscard]] base::ScopedClosureRunner DeferTabContextNotifications();
+
   // Returns the current snapshot of attached and restored tabs.
   const TabContextState& GetTabContextState() const;
 
@@ -703,6 +710,10 @@ class ContextualSearchSessionHandle {
   // (`tab_context_dirty_` is set to `true`). Clears the dirty flag.
   void MaybeNotifyTabContextSubscribers();
 
+  // Decrements `tab_context_notification_deferral_count_` and flushes any
+  // deferred tab context notification once the outermost scope ends.
+  void EndDeferTabContextNotifications();
+
   // Notifies the metrics recorder that a query has been submitted, providing
   // information about the presence of tab and non-tab context.
   void NotifyQuerySubmittedSessionState(const std::vector<FileInfo>& file_infos,
@@ -768,6 +779,10 @@ class ContextualSearchSessionHandle {
   // `tab_context_.restored` change. It is cleared by
   // `MaybeNotifyTabContextSubscribers()`.
   bool tab_context_dirty_ = false;
+
+  // Number of active `DeferTabContextNotifications()` scopes suppressing
+  // intermediate `tab_context_subscribers_` dispatches.
+  size_t tab_context_notification_deferral_count_ = 0;
 
   // Whether the SearchContentSharingSettings policy has been checked.
   bool policy_checked_ = false;

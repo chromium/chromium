@@ -11,10 +11,13 @@
 #include <utility>
 #include <variant>
 
+#include "base/check_deref.h"
 #include "base/containers/flat_map.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
 #include "base/location.h"
+#include "base/memory/raw_ptr.h"
+#include "base/memory/raw_ref.h"
 #include "base/memory/scoped_refptr.h"
 #include "base/memory/weak_ptr.h"
 #include "base/observer_list.h"
@@ -7885,6 +7888,361 @@ TEST_F(ContextualTasksWebContentsUserDataTest,
   EXPECT_EQ(submit_response_count, 1);
 
   user_data->SetSearchMessageDispatcherForTesting(base::NullCallback());
+}
+
+namespace {
+
+// RAII harness for side-panel implicit-tab swap tests that owns the mock
+// browser/panel/tab-list state, records outbound search and tab-context
+// notifications, and detaches stack-bound state on teardown.
+class ImplicitTabSwapTestHarness {
+ public:
+  // `profile`, `factory`, and `panel_web_contents` must be non-null and
+  // outlive this harness.
+  ImplicitTabSwapTestHarness(TestingProfile* profile,
+                             content::TestWebContentsFactory* factory,
+                             content::WebContents* panel_web_contents,
+                             std::optional<base::Uuid> task_id = std::nullopt)
+      : profile_(CHECK_DEREF(profile)),
+        web_contents_factory_(CHECK_DEREF(factory)),
+        panel_web_contents_(CHECK_DEREF(panel_web_contents)),
+        tab_list_registration_(mock_browser_window_.GetUnownedUserDataHost(),
+                               mock_tab_list_),
+        mock_panel_controller_(&mock_browser_window_) {
+    SetUpMockBrowserAndPanel();
+    SetUpSessionAndDispatchers(task_id);
+  }
+
+  ~ImplicitTabSwapTestHarness() {
+    tab_context_sub_ = {};
+    if (user_data_) {
+      user_data_->SetSearchMessageDispatcherForTesting(base::NullCallback());
+      user_data_ = nullptr;
+    }
+    session_handle_ = nullptr;
+    active_tab_ = nullptr;
+    webui::SetBrowserWindowInterface(&panel_web_contents_.get(), nullptr);
+  }
+
+  tabs::MockTabInterface& AddTab(const GURL& url,
+                                 const std::u16string& title = u"") {
+    content::WebContents* contents =
+        web_contents_factory_->CreateWebContents(&profile_.get());
+    sessions::SessionTabHelper::CreateForWebContents(contents,
+                                                     base::NullCallback());
+    content::WebContentsTester::For(contents)->NavigateAndCommit(url);
+    if (!title.empty()) {
+      content::WebContentsTester::For(contents)->SetTitle(title);
+    }
+
+    auto tab = std::make_unique<tabs::MockTabInterface>();
+    ON_CALL(*tab, GetContents()).WillByDefault(testing::Return(contents));
+    ON_CALL(*tab, GetProfile()).WillByDefault(testing::Return(&profile_.get()));
+    ON_CALL(*tab, GetURL()).WillByDefault([contents]() {
+      return contents->GetLastCommittedURL();
+    });
+    ON_CALL(*tab, GetBrowserWindowInterface())
+        .WillByDefault(testing::Return(&mock_browser_window_));
+
+    tabs::MockTabInterface* tab_ptr = tab.get();
+    owned_tabs_.push_back(std::move(tab));
+    if (!active_tab_) {
+      active_tab_ = tab_ptr;
+    }
+    return *tab_ptr;
+  }
+
+  void SetActiveTab(tabs::TabInterface* tab) { active_tab_ = tab; }
+
+  void ClearEvents() {
+    context_library_active_events_.clear();
+    reported_tab_counts_.clear();
+    context_states_.clear();
+    subscriber_attached_counts_.clear();
+    subscriber_first_urls_.clear();
+  }
+
+  contextual_search::MockContextualSearchSessionHandle& session_handle() {
+    return *session_handle_;
+  }
+  ContextualTasksWebContentsUserData& user_data() { return *user_data_; }
+  const std::vector<bool>& context_library_active_events() const {
+    return context_library_active_events_;
+  }
+  const std::vector<int32_t>& reported_tab_counts() const {
+    return reported_tab_counts_;
+  }
+  const std::vector<
+      lens::ClientToSearchMessage::OnContextStateChanged::ContextState>&
+  context_states() const {
+    return context_states_;
+  }
+  const std::vector<size_t>& subscriber_attached_counts() const {
+    return subscriber_attached_counts_;
+  }
+  const std::vector<GURL>& subscriber_first_urls() const {
+    return subscriber_first_urls_;
+  }
+
+ private:
+  void SetUpMockBrowserAndPanel() {
+    ON_CALL(mock_panel_controller_, IsPanelOpenForContextualTask())
+        .WillByDefault(testing::Return(true));
+    ON_CALL(mock_panel_controller_, GetActiveWebContents())
+        .WillByDefault(testing::Return(&panel_web_contents_.get()));
+    ON_CALL(mock_tab_list_, GetActiveTab()).WillByDefault([this]() {
+      return active_tab_.get();
+    });
+    ON_CALL(mock_tab_list_, GetAllTabs()).WillByDefault([this]() {
+      std::vector<tabs::TabInterface*> tabs;
+      tabs.reserve(owned_tabs_.size());
+      for (const auto& tab : owned_tabs_) {
+        tabs.push_back(tab.get());
+      }
+      return tabs;
+    });
+    webui::SetBrowserWindowInterface(&panel_web_contents_.get(),
+                                     &mock_browser_window_);
+  }
+
+  void SetUpSessionAndDispatchers(std::optional<base::Uuid> task_id) {
+    auto session = std::make_unique<testing::NiceMock<
+        contextual_search::MockContextualSearchSessionHandle>>();
+    session_handle_ = session.get();
+    ContextualSearchWebContentsHelper::GetOrCreateForWebContents(
+        &panel_web_contents_.get())
+        ->SetTaskSession(task_id, std::move(session),
+                         /*input_state_model=*/nullptr);
+
+    user_data_ = ContextualTasksWebContentsUserData::GetOrCreateForWebContents(
+        &panel_web_contents_.get());
+    user_data_->SetSearchMessageDispatcherForTesting(
+        base::BindRepeating(&ImplicitTabSwapTestHarness::RecordSearchMessage,
+                            // Cleared in `~ImplicitTabSwapTestHarness()`.
+                            base::Unretained(this)));
+    tab_context_sub_ =
+        session_handle_->SubscribeTabContext(base::BindLambdaForTesting(
+            [this](const contextual_search::TabContextState& state) {
+              subscriber_attached_counts_.push_back(state.attached.size());
+              subscriber_first_urls_.push_back(
+                  state.attached.empty() ? GURL() : state.attached[0].url);
+            }));
+  }
+
+  void RecordSearchMessage(const lens::ClientToSearchMessage& message) {
+    if (message.has_inject_chrome_input() &&
+        message.inject_chrome_input().input_type() ==
+            lens::ClientToSearchMessage::InjectChromeInput::CONTEXT_LIBRARY) {
+      context_library_active_events_.push_back(
+          message.inject_chrome_input().is_active());
+    }
+    if (message.has_on_context_library_state_changed()) {
+      reported_tab_counts_.push_back(
+          message.on_context_library_state_changed().tab_count());
+    }
+    if (message.has_on_context_state_changed()) {
+      context_states_.push_back(
+          message.on_context_state_changed().context_state());
+    }
+  }
+
+  const raw_ref<TestingProfile> profile_;
+  const raw_ref<content::TestWebContentsFactory> web_contents_factory_;
+  const raw_ref<content::WebContents> panel_web_contents_;
+  testing::NiceMock<MockBrowserWindowInterface> mock_browser_window_;
+  testing::NiceMock<MockTabListInterface> mock_tab_list_;
+  ui::ScopedUnownedUserData<TabListInterface> tab_list_registration_;
+  testing::NiceMock<MockContextualTasksPanelController> mock_panel_controller_;
+  std::vector<std::unique_ptr<tabs::MockTabInterface>> owned_tabs_;
+  raw_ptr<tabs::TabInterface> active_tab_ = nullptr;
+  raw_ptr<contextual_search::MockContextualSearchSessionHandle>
+      session_handle_ = nullptr;
+  raw_ptr<ContextualTasksWebContentsUserData> user_data_ = nullptr;
+  base::CallbackListSubscription tab_context_sub_;
+
+  std::vector<bool> context_library_active_events_;
+  std::vector<int32_t> reported_tab_counts_;
+  std::vector<lens::ClientToSearchMessage::OnContextStateChanged::ContextState>
+      context_states_;
+  std::vector<size_t> subscriber_attached_counts_;
+  std::vector<GURL> subscriber_first_urls_;
+};
+
+}  // namespace
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       UpdateImplicitTabContext_TabSwitchDoesNotDropContextLibrary) {
+  ImplicitTabSwapTestHarness harness(
+      profile_.get(), web_contents_factory_.get(), web_contents_.get());
+  const GURL url1("https://example.com/tab-1");
+  const GURL url2("https://example.com/tab-2");
+  harness.AddTab(url1, u"Tab 1");
+  tabs::MockTabInterface& tab2 = harness.AddTab(url2, u"Tab 2");
+
+  // Initial handshake mounts `CONTEXT_LIBRARY` with `tab1` as the sole
+  // implicit tab.
+  harness.user_data().OnHandshakeComplete();
+  ASSERT_THAT(harness.context_library_active_events(),
+              testing::ElementsAre(true));
+  ASSERT_THAT(harness.reported_tab_counts(), testing::ElementsAre(1));
+  ASSERT_EQ(harness.user_data().GetSelectedTabs().size(), 1u);
+  ASSERT_EQ(harness.user_data().GetSelectedTabs()[0].url, url1);
+
+  harness.ClearEvents();
+
+  // Switching to eligible `tab2` replaces the implicit tab without emitting a
+  // transient `CONTEXT_LIBRARY` unmount, `tab_count = 0`, `CONTEXT_STATE_NONE`,
+  // or empty subscriber update.
+  harness.SetActiveTab(&tab2);
+  harness.user_data().UpdateImplicitTabContext();
+
+  EXPECT_TRUE(harness.context_library_active_events().empty());
+  EXPECT_TRUE(harness.reported_tab_counts().empty());
+  EXPECT_TRUE(harness.context_states().empty());
+  EXPECT_THAT(harness.subscriber_attached_counts(), testing::ElementsAre(1u));
+  EXPECT_THAT(harness.subscriber_first_urls(), testing::ElementsAre(url2));
+  EXPECT_TRUE(
+      harness.user_data().GetPageSearchDebugState().context_library_is_active);
+  ASSERT_EQ(harness.user_data().GetSelectedTabs().size(), 1u);
+  EXPECT_EQ(harness.user_data().GetSelectedTabs()[0].url, url2);
+  EXPECT_EQ(harness.user_data().GetAutoSuggestedTabHandle(), tab2.GetHandle());
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       UpdateImplicitTabContext_SameTabNavigationDoesNotDropContextLibrary) {
+  base::test::ScopedFeatureList feature_list{
+      lens::features::kLensDeleteContextOnPageNavigation};
+
+  auto* mock_tasks_service =
+      static_cast<testing::NiceMock<MockContextualTasksService>*>(
+          ContextualTasksServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+              profile_.get(),
+              base::BindRepeating([](content::BrowserContext*)
+                                      -> std::unique_ptr<KeyedService> {
+                return std::make_unique<
+                    testing::NiceMock<MockContextualTasksService>>();
+              })));
+  ASSERT_NE(mock_tasks_service, nullptr);
+
+  const base::Uuid task_id = base::Uuid::GenerateRandomV4();
+  ImplicitTabSwapTestHarness harness(profile_.get(),
+                                     web_contents_factory_.get(),
+                                     web_contents_.get(), task_id);
+  const GURL url1("https://example.com/page-1");
+  const GURL url2("https://example.com/page-2");
+  tabs::MockTabInterface& tab = harness.AddTab(url1, u"Page 1");
+
+  // Verify synchronous extension-frame notifications triggered during
+  // `RemoveTabFromTaskState()` wait until the replacement tab is attached.
+  static constexpr int kFakeFrameHandler = 0;
+  std::vector<size_t> extension_frame_tab_counts;
+  std::vector<GURL> extension_frame_first_urls;
+  harness.user_data().RegisterExtensionFrame(&kFakeFrameHandler);
+  base::ScopedClosureRunner unregister_frame(base::BindOnce(
+      &ContextualTasksWebContentsUserData::UnregisterExtensionFrame,
+      harness.user_data().AsWeakPtr(), &kFakeFrameHandler));
+  harness.user_data().UpdateExtensionFrameBound(
+      &kFakeFrameHandler, /*is_page_bound=*/true, base::NullCallback(),
+      base::BindLambdaForTesting([&]() {
+        const auto& attached =
+            harness.session_handle().GetTabContextState().attached;
+        extension_frame_tab_counts.push_back(attached.size());
+        extension_frame_first_urls.push_back(
+            attached.empty() ? GURL() : attached[0].url);
+      }));
+
+  harness.user_data().OnHandshakeComplete();
+  ASSERT_THAT(harness.context_library_active_events(),
+              testing::ElementsAre(true));
+  ASSERT_THAT(harness.reported_tab_counts(), testing::ElementsAre(1));
+  ASSERT_EQ(harness.user_data().GetSelectedTabs().size(), 1u);
+  ASSERT_EQ(harness.user_data().GetSelectedTabs()[0].url, url1);
+
+  harness.ClearEvents();
+  extension_frame_tab_counts.clear();
+  extension_frame_first_urls.clear();
+
+  EXPECT_CALL(*mock_tasks_service, DetachUrlFromTask(task_id, url1))
+      .WillOnce([&harness](const base::Uuid&, const GURL&) {
+        harness.user_data().NotifyExtensionFramesTabContextUpdated();
+      });
+
+  // Navigating the sole implicit tab to another eligible URL evicts `url1` and
+  // attaches `url2` without emitting a transient `CONTEXT_LIBRARY` unmount,
+  // `tab_count = 0`, `CONTEXT_STATE_NONE`, or empty subscriber update.
+  content::WebContentsTester::For(tab.GetContents())->NavigateAndCommit(url2);
+  content::WebContentsTester::For(tab.GetContents())->SetTitle(u"Page 2");
+  harness.user_data().UpdateImplicitTabContext();
+
+  EXPECT_TRUE(harness.context_library_active_events().empty());
+  EXPECT_TRUE(harness.reported_tab_counts().empty());
+  EXPECT_TRUE(harness.context_states().empty());
+  EXPECT_THAT(harness.subscriber_attached_counts(), testing::ElementsAre(1u));
+  EXPECT_THAT(harness.subscriber_first_urls(), testing::ElementsAre(url2));
+  EXPECT_THAT(extension_frame_tab_counts, testing::ElementsAre(1u));
+  EXPECT_THAT(extension_frame_first_urls, testing::ElementsAre(url2));
+  EXPECT_TRUE(
+      harness.user_data().GetPageSearchDebugState().context_library_is_active);
+  ASSERT_EQ(harness.user_data().GetSelectedTabs().size(), 1u);
+  EXPECT_EQ(harness.user_data().GetSelectedTabs()[0].url, url2);
+  EXPECT_EQ(harness.user_data().GetAutoSuggestedTabHandle(), tab.GetHandle());
+}
+
+TEST_F(ContextualTasksWebContentsUserDataTest,
+       UpdateImplicitTabContext_IneligibleTabUnmountsContextLibrary) {
+  base::test::ScopedFeatureList feature_list{
+      lens::features::kLensDeleteContextOnPageNavigation};
+
+  ImplicitTabSwapTestHarness harness(
+      profile_.get(), web_contents_factory_.get(), web_contents_.get());
+  const GURL eligible_url("https://example.com/eligible");
+  const GURL ineligible_url("about:blank");
+  tabs::MockTabInterface& eligible_tab =
+      harness.AddTab(eligible_url, u"Eligible");
+  tabs::MockTabInterface& ineligible_tab = harness.AddTab(ineligible_url);
+
+  harness.user_data().OnHandshakeComplete();
+  ASSERT_THAT(harness.context_library_active_events(),
+              testing::ElementsAre(true));
+  ASSERT_THAT(harness.reported_tab_counts(), testing::ElementsAre(1));
+
+  // 1. Switching to an ineligible tab flushes the removal and unmounts
+  // `CONTEXT_LIBRARY`.
+  harness.ClearEvents();
+  harness.SetActiveTab(&ineligible_tab);
+  harness.user_data().UpdateImplicitTabContext();
+
+  EXPECT_THAT(harness.context_library_active_events(),
+              testing::ElementsAre(false));
+  EXPECT_THAT(harness.reported_tab_counts(), testing::ElementsAre(0));
+  EXPECT_THAT(harness.subscriber_attached_counts(), testing::ElementsAre(0u));
+  EXPECT_FALSE(
+      harness.user_data().GetPageSearchDebugState().context_library_is_active);
+  EXPECT_TRUE(harness.user_data().GetSelectedTabs().empty());
+  EXPECT_FALSE(harness.user_data().GetAutoSuggestedTabHandle().has_value());
+
+  // 2. Switching back to the eligible tab re-mounts `CONTEXT_LIBRARY`, and
+  // navigating that tab to `about:blank` flushes eviction and unmounts it.
+  harness.ClearEvents();
+  harness.SetActiveTab(&eligible_tab);
+  harness.user_data().UpdateImplicitTabContext();
+  ASSERT_THAT(harness.context_library_active_events(),
+              testing::ElementsAre(true));
+  ASSERT_THAT(harness.reported_tab_counts(), testing::ElementsAre(1));
+
+  harness.ClearEvents();
+  content::WebContentsTester::For(eligible_tab.GetContents())
+      ->NavigateAndCommit(ineligible_url);
+  harness.user_data().UpdateImplicitTabContext();
+
+  EXPECT_THAT(harness.context_library_active_events(),
+              testing::ElementsAre(false));
+  EXPECT_THAT(harness.reported_tab_counts(), testing::ElementsAre(0));
+  EXPECT_THAT(harness.subscriber_attached_counts(), testing::ElementsAre(0u));
+  EXPECT_FALSE(
+      harness.user_data().GetPageSearchDebugState().context_library_is_active);
+  EXPECT_TRUE(harness.user_data().GetSelectedTabs().empty());
+  EXPECT_FALSE(harness.user_data().GetAutoSuggestedTabHandle().has_value());
 }
 
 }  // namespace contextual_tasks

@@ -2775,10 +2775,12 @@ bool ContextualTasksWebContentsUserData::OnBrowserTabClosedOrNavigated(
       implicit_tab_.reset();
     }
   }
-  if (subscribed_model_) {
-    subscribed_model_->OnContextChanged();
+  if (!defer_tab_context_updates_) {
+    if (subscribed_model_) {
+      subscribed_model_->OnContextChanged();
+    }
+    UpdateContextLibraryInputState();
   }
-  UpdateContextLibraryInputState();
   return true;
 }
 
@@ -2883,28 +2885,13 @@ void ContextualTasksWebContentsUserData::ClearInputPlateState() {
 void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
   UpdateTabPickerVisibility();
   BrowserWindowInterface* browser_window = GetBrowserWindowInterface();
-  auto* panel_controller =
-      browser_window ? ContextualTasksPanelController::From(browser_window)
-                     : nullptr;
-  // Only the contextual task `WebContents` shown in an open side panel owns the
-  // implicit tab. A `WebContents` outside the panel, one in a closed panel, or
-  // a cached `WebContents` for another task (e.g. after a thread switch) drops
-  // any stale suggestion instead.
-  const content::WebContents* active_panel_web_contents =
-      panel_controller ? panel_controller->GetActiveWebContents() : nullptr;
-  const bool owns_implicit_tab =
-      panel_controller && panel_controller->IsPanelOpenForContextualTask() &&
-      ContextualTasksPanelController::IsWebContentsInPanel(&GetWebContents()) &&
-      active_panel_web_contents == &GetWebContents();
-  if (!owns_implicit_tab) {
+  if (!OwnsImplicitTab(browser_window)) {
     RemoveImplicitTabContext();
     return;
   }
 
   contextual_search::ContextualSearchSessionHandle* session_handle =
       GetOrCreateContextualSessionHandle();
-  Profile* profile =
-      Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
   auto* tab_list =
       browser_window ? TabListInterface::From(browser_window) : nullptr;
   tabs::TabInterface* active_tab =
@@ -2916,108 +2903,47 @@ void ContextualTasksWebContentsUserData::UpdateImplicitTabContext() {
                    : SessionID::InvalidValue();
   const GURL last_committed_url =
       tab_contents ? tab_contents->GetLastCommittedURL() : GURL();
-  const std::u16string tab_title_u16 =
-      tab_contents ? tab_contents->GetTitle() : std::u16string();
-  const std::string tab_title = base::UTF16ToUTF8(tab_title_u16);
+  const std::string tab_title =
+      tab_contents ? base::UTF16ToUTF8(tab_contents->GetTitle())
+                   : std::string();
 
-  bool evicted_stale_context = false;
+  // Defer session and context-library notifications across stale context
+  // eviction, implicit tab removal, and replacement attachment so swapping one
+  // implicit tab for another emits a single update with the final tab state.
+  base::ScopedClosureRunner defer_session_notifications;
+  if (session_handle) {
+    defer_session_notifications =
+        session_handle->DeferTabContextNotifications();
+  }
+  std::optional<base::AutoReset<bool>> defer_updates(
+      std::in_place, &defer_tab_context_updates_, true);
+
+  bool context_changed = false;
   if (session_id.is_valid() && OnBrowserTabClosedOrNavigated(
                                    session_id, last_committed_url, tab_title)) {
-    evicted_stale_context = true;
+    context_changed = true;
 #if !BUILDFLAG(IS_ANDROID)
     RemoveAttachedTabUnderline(session_id, *this, browser_window);
 #endif
   }
 
-  auto flush_eviction_if_needed = [&]() {
-    if (!evicted_stale_context) {
-      return;
-    }
-    if (base::WeakPtr<contextual_search::InputStateModel> model =
-            GetOrCreateInputStateModel()) {
-      model->OnContextChanged();
-    }
-    UpdateContextLibraryInputState();
-    RefreshActiveTaskContext();
-  };
-
-  SiteExclusionDetail site_exclusion_detail;
-  const bool can_add_implicit_tab =
-      session_handle && contextual_tasks::GetIsTabAutoSuggestionChipEnabled() &&
-      CanShareTabsForCurrentPage() && !IsSmartTabSharingActive() &&
-      active_tab && tab_contents && session_id.is_valid() &&
-      contextual_tasks::IsValidUrlForSuggestedTab(last_committed_url, profile,
-                                                  site_exclusion_detail) &&
-      !session_handle->IsTabDeselected(session_id, last_committed_url,
-                                       tab_title) &&
-      !dismissed_implicit_urls_.contains(last_committed_url);
-  if (!can_add_implicit_tab) {
-    RemoveImplicitTabContext();
-    flush_eviction_if_needed();
-    return;
+  if (!session_handle || !active_tab || !tab_contents ||
+      !CanAttachImplicitTab(*session_handle, session_id, last_committed_url,
+                            tab_title)) {
+    context_changed |= RemoveImplicitTabContext();
+  } else {
+    context_changed |=
+        AttachOrUpdateImplicitTab(browser_window, *session_handle, *active_tab,
+                                  session_id, last_committed_url, tab_title);
   }
 
-  // Task resources only apply after the first turn; in zero state the thread
-  // has no committed context yet.
-  const bool already_in_task_resources =
-      !GetPrimaryPageSearchState().is_zero_state &&
-      std::ranges::any_of(
-          GetPrimaryPageSearchState().committed_url_resources,
-          [&](const contextual_tasks::UrlResource& resource) {
-            return session_handle->AreUrlsEquivalent(
-                       resource.url, resource.title.value_or(""),
-                       last_committed_url, tab_title) &&
-                   IsCommittedResourceActive(resource, *session_handle);
-          });
-  if (already_in_task_resources ||
-      session_handle->HasTabInContext(
-          session_id, last_committed_url, tab_title,
-          implicit_tab_ ? std::make_optional(implicit_tab_->token)
-                        : std::nullopt)) {
-    RemoveImplicitTabContext();
-    flush_eviction_if_needed();
-    return;
-  }
-
-  const tabs::TabHandle tab_handle = active_tab->GetHandle();
-  const std::vector<contextual_search::TabInfo> selected_tabs =
-      GetSelectedTabs();
-  auto existing_it = std::ranges::find(selected_tabs, session_id,
-                                       &contextual_search::TabInfo::tab_id);
-  if (existing_it != selected_tabs.end()) {
-    if (existing_it->url == last_committed_url &&
-        existing_it->title == tab_title) {
-      return;
-    }
-  } else if (implicit_tab_.has_value()) {
-    RemoveImplicitTabContext();
-  }
-
-  const bool is_new_suggestion = (existing_it == selected_tabs.end()) ||
-                                 (existing_it->url != last_committed_url);
-  RecordTabIdMapping(tab_handle, session_id);
-  {
-    // Defer the synchronous `AddPendingDelayedTab()` notification until
-    // `implicit_tab_` stores the new token and
-    // `UpdateContextLibraryInputState()` runs below.
-    base::AutoReset<bool> adding_implicit_tab(&defer_tab_context_updates_,
-                                              true);
-    implicit_tab_ = ImplicitTab{
-        .token = session_handle->AddPendingDelayedTab(
-            session_id, last_committed_url, tab_title),
-        .handle = tab_handle,
-    };
-  }
-  if (is_new_suggestion) {
-    contextual_tasks::RecordTabAddedMetric(
-        active_tab, session_handle->GetMetricsRecorder(),
-        /*is_tab_suggestion_chip=*/true, browser_window);
-  }
-  if (auto model = GetOrCreateInputStateModel()) {
-    model->OnContextChanged();
-  }
-  UpdateContextLibraryInputState();
-  RefreshActiveTaskContext();
+  // Release session deferral while `defer_tab_context_updates_` is still active
+  // so external subscribers receive one update with the final
+  // `TabContextState`, while `this` flushes its model and context library state
+  // once below.
+  defer_session_notifications.RunAndReset();
+  defer_updates.reset();
+  FlushDeferredTabContextUpdates(context_changed);
 }
 
 void ContextualTasksWebContentsUserData::UpdateTabPickerVisibility() {
@@ -3037,6 +2963,11 @@ void ContextualTasksWebContentsUserData::UpdateTabPickerVisibility() {
 
 void ContextualTasksWebContentsUserData::
     NotifyExtensionFramesTabContextUpdated() {
+  if (defer_tab_context_updates_) {
+    pending_extension_frame_tab_context_update_ = true;
+    return;
+  }
+  pending_extension_frame_tab_context_update_ = false;
   for (const auto& frame : extension_frames_) {
     if (frame.is_page_bound && frame.on_tab_context_updated_cb) {
       frame.on_tab_context_updated_cb.Run();
@@ -3071,9 +3002,9 @@ ContextualTasksWebContentsUserData::GetAutoSuggestedTabHandle() const {
              : std::nullopt;
 }
 
-void ContextualTasksWebContentsUserData::RemoveImplicitTabContext() {
+bool ContextualTasksWebContentsUserData::RemoveImplicitTabContext() {
   if (!implicit_tab_.has_value()) {
-    return;
+    return false;
   }
   const base::UnguessableToken old_token = implicit_tab_->token;
   implicit_tab_.reset();
@@ -3082,7 +3013,7 @@ void ContextualTasksWebContentsUserData::RemoveImplicitTabContext() {
   if (!session_handle ||
       !std::ranges::contains(GetSelectedTabs(), old_token,
                              &contextual_search::TabInfo::context_token)) {
-    return;
+    return false;
   }
   [[maybe_unused]] const std::optional<SessionID> session_tab_id =
       session_handle->RemovePendingDelayedTab(old_token);
@@ -3091,11 +3022,14 @@ void ContextualTasksWebContentsUserData::RemoveImplicitTabContext() {
   RemoveAttachedTabUnderline(session_tab_id, *this,
                              GetBrowserWindowInterface());
 #endif
-  if (auto model = GetOrCreateInputStateModel()) {
-    model->OnContextChanged();
+  if (!defer_tab_context_updates_) {
+    if (auto model = GetOrCreateInputStateModel()) {
+      model->OnContextChanged();
+    }
+    UpdateContextLibraryInputState();
+    RefreshActiveTaskContext();
   }
-  UpdateContextLibraryInputState();
-  RefreshActiveTaskContext();
+  return true;
 }
 
 void ContextualTasksWebContentsUserData::ResetAudioCapture() {
@@ -3903,6 +3837,112 @@ void ContextualTasksWebContentsUserData::ForEachContextLibraryTab(
     }
     callback(tab, tab_handle, /*is_restored=*/true);
   }
+}
+
+bool ContextualTasksWebContentsUserData::OwnsImplicitTab(
+    BrowserWindowInterface* browser_window) {
+  auto* panel_controller =
+      browser_window ? ContextualTasksPanelController::From(browser_window)
+                     : nullptr;
+  // Only the contextual task `WebContents` shown in an open side panel owns the
+  // implicit tab. A `WebContents` outside the panel, one in a closed panel, or
+  // a cached `WebContents` for another task (e.g. after a thread switch) drops
+  // any stale suggestion.
+  const content::WebContents* active_panel_web_contents =
+      panel_controller ? panel_controller->GetActiveWebContents() : nullptr;
+  return panel_controller && panel_controller->IsPanelOpenForContextualTask() &&
+         ContextualTasksPanelController::IsWebContentsInPanel(
+             &GetWebContents()) &&
+         active_panel_web_contents == &GetWebContents();
+}
+
+bool ContextualTasksWebContentsUserData::CanAttachImplicitTab(
+    contextual_search::ContextualSearchSessionHandle& session_handle,
+    SessionID session_id,
+    const GURL& url,
+    const std::string& title) {
+  Profile* profile =
+      Profile::FromBrowserContext(GetWebContents().GetBrowserContext());
+  SiteExclusionDetail site_exclusion_detail;
+  const bool can_add_implicit_tab =
+      contextual_tasks::GetIsTabAutoSuggestionChipEnabled() &&
+      CanShareTabsForCurrentPage() && !IsSmartTabSharingActive() &&
+      session_id.is_valid() &&
+      contextual_tasks::IsValidUrlForSuggestedTab(url, profile,
+                                                  site_exclusion_detail) &&
+      !session_handle.IsTabDeselected(session_id, url, title) &&
+      !dismissed_implicit_urls_.contains(url);
+  if (!can_add_implicit_tab) {
+    return false;
+  }
+
+  // Task resources only apply after the first turn; in zero state the thread
+  // has no committed context yet.
+  const bool already_in_task_resources =
+      !GetPrimaryPageSearchState().is_zero_state &&
+      std::ranges::any_of(
+          GetPrimaryPageSearchState().committed_url_resources,
+          [&](const contextual_tasks::UrlResource& resource) {
+            return session_handle.AreUrlsEquivalent(
+                       resource.url, resource.title.value_or(""), url, title) &&
+                   IsCommittedResourceActive(resource, session_handle);
+          });
+  return !already_in_task_resources &&
+         !session_handle.HasTabInContext(
+             session_id, url, title,
+             implicit_tab_ ? std::make_optional(implicit_tab_->token)
+                           : std::nullopt);
+}
+
+bool ContextualTasksWebContentsUserData::AttachOrUpdateImplicitTab(
+    BrowserWindowInterface* browser_window,
+    contextual_search::ContextualSearchSessionHandle& session_handle,
+    tabs::TabInterface& active_tab,
+    SessionID session_id,
+    const GURL& url,
+    const std::string& title) {
+  const std::vector<contextual_search::TabInfo> selected_tabs =
+      GetSelectedTabs();
+  auto existing_it = std::ranges::find(selected_tabs, session_id,
+                                       &contextual_search::TabInfo::tab_id);
+  if (existing_it != selected_tabs.end()) {
+    if (existing_it->url == url && existing_it->title == title) {
+      return false;
+    }
+  } else if (implicit_tab_.has_value()) {
+    RemoveImplicitTabContext();
+  }
+
+  const tabs::TabHandle tab_handle = active_tab.GetHandle();
+  const bool is_new_suggestion =
+      (existing_it == selected_tabs.end()) || (existing_it->url != url);
+  RecordTabIdMapping(tab_handle, session_id);
+  implicit_tab_ = ImplicitTab{
+      .token = session_handle.AddPendingDelayedTab(session_id, url, title),
+      .handle = tab_handle,
+  };
+  if (is_new_suggestion) {
+    contextual_tasks::RecordTabAddedMetric(
+        &active_tab, session_handle.GetMetricsRecorder(),
+        /*is_tab_suggestion_chip=*/true, browser_window);
+  }
+  return true;
+}
+
+void ContextualTasksWebContentsUserData::FlushDeferredTabContextUpdates(
+    bool should_flush) {
+  if (std::exchange(pending_extension_frame_tab_context_update_, false)) {
+    NotifyExtensionFramesTabContextUpdated();
+  }
+  if (!should_flush) {
+    return;
+  }
+  if (base::WeakPtr<contextual_search::InputStateModel> model =
+          GetOrCreateInputStateModel()) {
+    model->OnContextChanged();
+  }
+  UpdateContextLibraryInputState();
+  RefreshActiveTaskContext();
 }
 
 }  // namespace contextual_tasks

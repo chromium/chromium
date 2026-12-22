@@ -8459,6 +8459,7 @@ IN_PROC_BROWSER_TEST_F(
   // duplicate pending chip.
   EXPECT_TRUE(user_data->GetSelectedTabs().empty());
   EXPECT_FALSE(user_data->GetAutoSuggestedTabHandle().has_value());
+  EXPECT_TRUE(user_data->GetPageSearchDebugState().context_library_is_active);
   ASSERT_EQ(mock_session_handle_->GetTabContextState().attached.size(), 1u);
   ASSERT_EQ(mock_session_handle_->GetTabContextState().restored.size(), 1u);
   mock_panel_page_.FlushForTesting();
@@ -8466,44 +8467,40 @@ IN_PROC_BROWSER_TEST_F(
 
   // Navigating the active tab to `url2` in a non-zero-state thread evicts the
   // stale `url1` from both `attached` and `restored`, records `request_id` for
-  // removal on the next submit, mounts `CONTEXT_LIBRARY`, and sends `[url2]` as
-  // an unsubmitted active-tab coin.
+  // removal on the next submit, keeps `CONTEXT_LIBRARY` mounted without a
+  // transient unmount, and sends `[url2]` as an unsubmitted active-tab coin.
   base::RunLoop nav_loop;
-  bool saw_mount_context_library = false;
-  bool saw_updated_tab_coin = false;
   EXPECT_CALL(mock_panel_page_, PostSearchMessage(_))
-      .WillRepeatedly([&saw_mount_context_library, &saw_updated_tab_coin,
-                       &nav_loop](mojo_base::ProtoWrapper wrapper) {
+      .WillRepeatedly([](mojo_base::ProtoWrapper wrapper) {
         auto message = wrapper.As<lens::ClientToSearchMessage>();
-        if (message.has_value() && message->has_inject_chrome_input() &&
-            message->inject_chrome_input().input_type() ==
-                lens::ClientToSearchMessage::InjectChromeInput::
-                    CONTEXT_LIBRARY &&
-            message->inject_chrome_input().is_active()) {
-          saw_mount_context_library = true;
-          if (saw_updated_tab_coin) {
-            nav_loop.Quit();
-          }
+        ASSERT_TRUE(message.has_value());
+        if (message->has_inject_chrome_input()) {
+          EXPECT_NE(
+              message->inject_chrome_input().input_type(),
+              lens::ClientToSearchMessage::InjectChromeInput::CONTEXT_LIBRARY);
+        }
+        if (message->has_on_context_library_state_changed()) {
+          EXPECT_GT(message->on_context_library_state_changed().tab_count(), 0);
         }
       });
   EXPECT_CALL(mock_panel_page_, OnTabContextUpdated(_, _, _))
       .WillRepeatedly(
-          [&url2, &saw_updated_tab_coin, &saw_mount_context_library, &nav_loop](
+          [&url2, &nav_loop](
               std::vector<searchbox::mojom::TabInfoPtr> tabs,
               const std::vector<int32_t>& submitted_tab_ids,
               mojom::SmartTabSharingStatePtr /*smart_tab_sharing_state*/) {
+            EXPECT_FALSE(tabs.empty());
             if (tabs.size() == 1u && tabs[0]->url == url2 &&
                 tabs[0]->title == "Title Of Awesomeness" &&
                 submitted_tab_ids.empty()) {
-              saw_updated_tab_coin = true;
-              if (saw_mount_context_library) {
-                nav_loop.Quit();
-              }
+              nav_loop.Quit();
             }
           });
 
   ASSERT_TRUE(ui_test_utils::NavigateToURL(browser(), url2));
   nav_loop.Run();
+  mock_panel_page_.FlushForTesting();
+  EXPECT_TRUE(user_data->GetPageSearchDebugState().context_library_is_active);
   testing::Mock::VerifyAndClearExpectations(&mock_panel_page_);
 
   ASSERT_EQ(user_data->GetSelectedTabs().size(), 1u);

@@ -376,7 +376,9 @@ class ContextualTasksWebContentsUserData
         .handle = handle,
     };
   }
-  void RemoveImplicitTabContext();
+  // Removes the current implicit tab if still attached; returns true if
+  // removed.
+  bool RemoveImplicitTabContext();
   // Clears any pending microphone grant or audio capture submit authorization.
   void ResetAudioCapture();
   void PreservePreStagedContext();
@@ -558,16 +560,43 @@ class ContextualTasksWebContentsUserData
       base::FunctionRef<void(const contextual_search::TabInfo&,
                              std::optional<tabs::TabHandle> tab_handle,
                              bool is_restored)> callback);
+  // Returns true if this `WebContents` is the active one in an open contextual
+  // task side panel and therefore owns the implicit tab suggestion.
+  bool OwnsImplicitTab(BrowserWindowInterface* browser_window);
+  // Returns true if `session_id` / `url` / `title` is eligible to be attached
+  // as the implicit tab and is not already represented in task or session
+  // context.
+  bool CanAttachImplicitTab(
+      contextual_search::ContextualSearchSessionHandle& session_handle,
+      SessionID session_id,
+      const GURL& url,
+      const std::string& title);
+  // Replaces the current implicit tab with `active_tab` when its URL or title
+  // differs from the existing entry. Returns true if context changed.
+  bool AttachOrUpdateImplicitTab(
+      BrowserWindowInterface* browser_window,
+      contextual_search::ContextualSearchSessionHandle& session_handle,
+      tabs::TabInterface& active_tab,
+      SessionID session_id,
+      const GURL& url,
+      const std::string& title);
+  // Dispatches any extension-frame update queued during deferral and, when
+  // `should_flush` is true, refreshes the input model, context library, and
+  // active task context.
+  void FlushDeferredTabContextUpdates(bool should_flush);
 
   struct ImplicitTab {
     base::UnguessableToken token;
     tabs::TabHandle handle;
   };
   std::optional<ImplicitTab> implicit_tab_;
-  // Suppresses synchronous `OnTabContextUpdated()` dispatches during
-  // multi-step tab context mutations so callers emit a single update once the
-  // mutation completes.
+  // Suppresses synchronous `OnTabContextUpdated()` and intermediate
+  // notification dispatches during multi-step tab context mutations so callers
+  // emit a single update once the mutation completes.
   bool defer_tab_context_updates_ = false;
+  // Tracks whether `NotifyExtensionFramesTabContextUpdated()` was requested
+  // while `defer_tab_context_updates_` was active.
+  bool pending_extension_frame_tab_context_update_ = false;
   base::flat_set<GURL> dismissed_implicit_urls_;
   bool preserve_prestaged_context_ = false;
   bool has_unsubmitted_query_ = false;

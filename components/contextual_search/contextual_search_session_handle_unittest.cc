@@ -5077,4 +5077,44 @@ TEST_F(ContextualSearchSessionHandleMockTimeTest,
   EXPECT_TRUE(teardown_cancelled);
 }
 
+TEST_F(ContextualSearchSessionHandleTest,
+       DeferTabContextNotifications_CoalescesAndSkipsUnchanged) {
+  const base::UnguessableToken first_token =
+      handle_->AddPendingDelayedTab(SessionID::FromSerializedValue(1),
+                                    GURL("https://example.com/1"), "Tab 1");
+
+  std::vector<size_t> notified_counts;
+  std::vector<GURL> notified_first_urls;
+  base::CallbackListSubscription sub = handle_->SubscribeTabContext(
+      base::BindLambdaForTesting([&](const TabContextState& state) {
+        notified_counts.push_back(state.attached.size());
+        notified_first_urls.push_back(
+            state.attached.empty() ? GURL() : state.attached[0].url);
+      }));
+
+  // Unchanged deferred scope emits no notification.
+  {
+    auto defer = handle_->DeferTabContextNotifications();
+  }
+  EXPECT_TRUE(notified_counts.empty());
+
+  // Nested deferral scopes coalesce removal and replacement into one final
+  // notification with the replacement tab.
+  {
+    auto outer_defer = handle_->DeferTabContextNotifications();
+    {
+      auto inner_defer = handle_->DeferTabContextNotifications();
+      EXPECT_EQ(handle_->RemovePendingDelayedTab(first_token),
+                SessionID::FromSerializedValue(1));
+    }
+    EXPECT_TRUE(notified_counts.empty());
+    handle_->AddPendingDelayedTab(SessionID::FromSerializedValue(2),
+                                  GURL("https://example.com/2"), "Tab 2");
+    EXPECT_TRUE(notified_counts.empty());
+  }
+  EXPECT_THAT(notified_counts, testing::ElementsAre(1u));
+  EXPECT_THAT(notified_first_urls,
+              testing::ElementsAre(GURL("https://example.com/2")));
+}
+
 }  // namespace contextual_search

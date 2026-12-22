@@ -12,7 +12,10 @@
 #include <utility>
 #include <vector>
 
+#include "base/check_op.h"
 #include "base/containers/flat_set.h"
+#include "base/functional/bind.h"
+#include "base/functional/callback_helpers.h"
 #include "base/memory/ptr_util.h"
 #include "base/memory/weak_ptr.h"
 #include "base/metrics/histogram_functions.h"
@@ -1460,6 +1463,14 @@ ContextualSearchSessionHandle::SubscribeTabContext(
   return tab_context_subscribers_.Add(std::move(callback));
 }
 
+base::ScopedClosureRunner
+ContextualSearchSessionHandle::DeferTabContextNotifications() {
+  ++tab_context_notification_deferral_count_;
+  return base::ScopedClosureRunner(base::BindOnce(
+      &ContextualSearchSessionHandle::EndDeferTabContextNotifications,
+      weak_ptr_factory_.GetWeakPtr()));
+}
+
 const TabContextState& ContextualSearchSessionHandle::GetTabContextState()
     const {
   return tab_context_;
@@ -2045,15 +2056,27 @@ void ContextualSearchSessionHandle::RemoveAttachedTabForToken(
 }
 
 void ContextualSearchSessionHandle::NotifyTabContextSubscribers() {
+  if (tab_context_notification_deferral_count_ > 0u) {
+    tab_context_dirty_ = true;
+    return;
+  }
+  tab_context_dirty_ = false;
   tab_context_subscribers_.Notify(tab_context_);
 }
 
 void ContextualSearchSessionHandle::MaybeNotifyTabContextSubscribers() {
-  if (!tab_context_dirty_) {
+  if (!tab_context_dirty_ || tab_context_notification_deferral_count_ > 0u) {
     return;
   }
   tab_context_dirty_ = false;
   NotifyTabContextSubscribers();
+}
+
+void ContextualSearchSessionHandle::EndDeferTabContextNotifications() {
+  CHECK_GT(tab_context_notification_deferral_count_, 0u);
+  if (--tab_context_notification_deferral_count_ == 0u) {
+    MaybeNotifyTabContextSubscribers();
+  }
 }
 
 bool ContextualSearchSessionHandle::IsTabInContext(SessionID session_id) const {
