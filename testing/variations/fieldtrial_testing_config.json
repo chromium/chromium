@@ -7473,6 +7473,22 @@
             ]
         }
     ],
+    "DeferLayerTreeViewDeletionUntilPostFcp": [
+        {
+            "platforms": [
+                "android",
+                "android_desktop"
+            ],
+            "experiments": [
+                {
+                    "name": "Enabled",
+                    "enable_features": [
+                        "DeferLayerTreeViewDeletionUntilPostFcp"
+                    ]
+                }
+            ]
+        }
+    ],
     "DeferTabSwitchThumbnailCapture": [
         {
             "platforms": [
