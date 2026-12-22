@@ -117,7 +117,9 @@
 #include "components/signin/core/browser/account_preview_data_service.h"
 #include "components/signin/core/browser/test_account_preview_data_service.h"
 #include "components/sync/protocol/sync_enums.pb.h"
+#include "content/public/browser/host_zoom_map.h"
 #include "google_apis/gaia/gaia_id.h"
+#include "third_party/blink/public/common/page/page_zoom.h"
 #endif  // BUILDFLAG(ENABLE_DICE_SUPPORT)
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
@@ -3631,6 +3633,39 @@ IN_PROC_BROWSER_TEST_P(SigninViewControllerProfileCustomizationBrowserTest,
   const std::u16string name = GetProfileEntry()->GetLocalProfileName();
   EditNameAndClick("#secondaryButton");
   EXPECT_EQ(GetProfileEntry()->GetLocalProfileName(), name);
+}
+
+// Regression test for crbug.com/599353236: the fixed-size profile customization dialog
+// ignores the profile's default page zoom setting (Settings -> Appearance -> Page zoom)
+// so that elements do not overlap.
+IN_PROC_BROWSER_TEST_P(SigninViewControllerProfileCustomizationBrowserTest,
+                       IgnoresDefaultPageZoom) {
+  content::HostZoomMap* zoom_map =
+      content::HostZoomMap::GetDefaultForBrowserContext(GetProfile());
+  zoom_map->SetDefaultZoomLevel(blink::ZoomFactorToZoomLevel(1.5));
+
+  content::WebContents* web_contents = ShowProfileCustomizationDialog();
+  EXPECT_DOUBLE_EQ(content::HostZoomMap::GetZoomLevel(web_contents),
+                   blink::ZoomFactorToZoomLevel(1.0));
+  EXPECT_EQ(true, content::EvalJs(web_contents, R"(
+      (() => {
+        const app = document.querySelector('profile-customization-app');
+        const avatar =
+            app.shadowRoot.querySelector('#avatarContainer')
+                .getBoundingClientRect();
+        const title = app.$.title.getBoundingClientRect();
+        const input = app.$.nameInput.getBoundingClientRect();
+        return avatar.bottom <= title.top && title.bottom <= input.top;
+      })();
+  )"));
+
+  // Changing the default page zoom while the dialog is open also leaves the
+  // dialog at 100% zoom.
+  zoom_map->SetDefaultZoomLevel(blink::ZoomFactorToZoomLevel(2.0));
+  EXPECT_DOUBLE_EQ(content::HostZoomMap::GetZoomLevel(web_contents),
+                   blink::ZoomFactorToZoomLevel(1.0));
+
+  SigninViewController::From(browser())->CloseModalSignin();
 }
 
 INSTANTIATE_TEST_SUITE_P(

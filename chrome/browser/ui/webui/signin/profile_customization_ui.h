@@ -20,6 +20,7 @@
 #endif  //  !BUILDFLAG(IS_CHROMEOS) && !BUILDFLAG(IS_ANDROID)
 
 namespace content {
+class Page;
 class WebUI;
 }
 
@@ -65,6 +66,9 @@ class ProfileCustomizationUI
 
   // Allows tests to trigger page events.
   ProfileCustomizationHandler* GetProfileCustomizationHandlerForTesting();
+
+  // content::WebUIController:
+  void WebUIPrimaryPageChanged(content::Page& page) override;
 
  private:
   // theme_color_picker::mojom::ThemeColorPickerHandlerFactory:

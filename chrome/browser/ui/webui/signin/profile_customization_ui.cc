@@ -26,10 +26,14 @@
 #include "components/signin/public/base/signin_switches.h"
 #include "components/signin/public/identity_manager/account_info.h"
 #include "components/strings/grit/components_strings.h"
+#include "content/public/browser/host_zoom_map.h"
+#include "content/public/browser/page.h"
+#include "content/public/browser/render_frame_host.h"
 #include "content/public/browser/web_contents.h"
 #include "content/public/browser/web_ui.h"
 #include "content/public/browser/web_ui_data_source.h"
 #include "services/network/public/mojom/content_security_policy.mojom.h"
+#include "third_party/blink/public/common/page/page_zoom.h"
 #include "ui/base/ui_base_features.h"
 #include "ui/base/webui/resource_path.h"
 #include "ui/base/webui/web_ui_util.h"
@@ -156,6 +160,15 @@ void ProfileCustomizationUI::BindInterface(
 ProfileCustomizationHandler*
 ProfileCustomizationUI::GetProfileCustomizationHandlerForTesting() {
   return profile_customization_handler_;
+}
+
+void ProfileCustomizationUI::WebUIPrimaryPageChanged(content::Page& page) {
+  ui::MojoWebUIController::WebUIPrimaryPageChanged(page);
+  // Keep the fixed-size dialog unaffected by the profile's default page zoom
+  // setting (OS display scaling still applies).
+  content::HostZoomMap::GetForWebContents(web_ui()->GetWebContents())
+      ->SetTemporaryZoomLevel(page.GetMainDocument().GetGlobalId(),
+                              blink::ZoomFactorToZoomLevel(1.0));
 }
 
 void ProfileCustomizationUI::CreateThemeColorPickerHandler(
