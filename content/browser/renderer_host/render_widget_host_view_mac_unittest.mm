@@ -318,7 +318,8 @@ TouchBarCharacterPickerTestState* g_character_picker_test_state = nullptr;
 - (instancetype)initWithIdentity:(id<NSObject, NSCopying>)identity
                            phase:(NSTouchPhase)phase
                             type:(NSTouchType)type
-                        location:(NSPoint)location;
+                        location:(NSPoint)location NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation FakeRWHVMDirectTouch {

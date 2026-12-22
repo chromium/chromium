@@ -24,7 +24,8 @@ using LocationUpdateCallback = base::RepeatingCallback<void(const NSPoint&)>;
 // MouseCursorOverlayController::Observer.
 @interface MouseCursorOverlayTracker : NSObject
 - (instancetype)initWithCallback:(LocationUpdateCallback)callback
-                         andView:(NSView*)nsView;
+                         andView:(NSView*)nsView NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)stopTracking:(NSView*)nsView;
 @end
 

@@ -47,7 +47,9 @@ using content::RenderWidgetHostViewMac;
   raw_ptr<RenderWidgetHostViewMac> _rwhvm;
 }
 
-- (id)initWithRenderWidgetHostViewMac:(RenderWidgetHostViewMac*)rwhvm;
+- (id)initWithRenderWidgetHostViewMac:(RenderWidgetHostViewMac*)rwhvm
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation RenderWidgetHostNSViewHostOwner
@@ -236,7 +238,8 @@ TEST_F(RenderWidgetHostViewMacEditCommandHelperTest,
 TEST_F(RenderWidgetHostViewMacEditCommandHelperTest, TestMenuItemEnabling) {
   RenderWidgetHostViewMacEditCommandHelper helper;
   RenderWidgetHostNSViewHostOwner* rwhvm_owner =
-      [[RenderWidgetHostNSViewHostOwner alloc] init];
+      [[RenderWidgetHostNSViewHostOwner alloc]
+          initWithRenderWidgetHostViewMac:nullptr];
 
   // The select all menu should always be enabled.
   SEL select_all = NSSelectorFromString(@"selectAll:");

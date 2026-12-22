@@ -29,7 +29,9 @@
 
 @property(readonly) NSWindow* window;
 
-- (id)initWithShell:(content::Shell*)shell window:(NSWindow*)window;
+- (id)initWithShell:(content::Shell*)shell
+             window:(NSWindow*)window NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)showDevTools:(id)sender;
 
 @end

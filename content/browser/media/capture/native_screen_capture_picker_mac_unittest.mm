@@ -6,6 +6,7 @@
 
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include <map>
@@ -177,6 +178,7 @@ API_AVAILABLE(macos(14.0))
 @property(weak) id<SCStreamDelegate> delegate;
 @property(weak) id<SCStreamOutput> output;
 @property(strong) dispatch_queue_t sampleQueue;
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
 - (instancetype)initWithFilter:(SCContentFilter*)filter
                  configuration:(SCStreamConfiguration*)config
                       delegate:(id<SCStreamDelegate>)delegate;
@@ -209,10 +211,14 @@ static int g_fake_stream_create_count = 0;
 @synthesize output = _output;
 @synthesize sampleQueue = _sampleQueue;
 
+- (instancetype)init {
+  return [super init];
+}
+
 - (instancetype)initWithFilter:(SCContentFilter*)filter
                  configuration:(SCStreamConfiguration*)config
                       delegate:(id<SCStreamDelegate>)delegate {
-  if ((self = [super init])) {
+  if ((self = [self init])) {
     _delegate = delegate;
     ++g_fake_stream_create_count;
   }

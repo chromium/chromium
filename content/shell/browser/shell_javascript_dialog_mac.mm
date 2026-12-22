@@ -22,7 +22,10 @@
 }
 
 - (id)initHelperWithManager:(content::ShellJavaScriptDialogManager*)manager
-   andCallback:(content::JavaScriptDialogManager::DialogClosedCallback)callback;
+                andCallback:
+                    (content::JavaScriptDialogManager::DialogClosedCallback)
+                        callback NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (NSAlert*)alert;
 - (NSTextField*)textField;
 - (void)alertDidEndWithResult:(NSModalResponse)returnCode

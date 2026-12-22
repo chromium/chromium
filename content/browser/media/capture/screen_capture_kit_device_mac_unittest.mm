@@ -5,6 +5,7 @@
 #include "content/browser/media/capture/screen_capture_kit_device_mac.h"
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 #import <objc/runtime.h>
 
@@ -79,7 +80,9 @@ static id g_captured_stream = nil;
 @property(assign) BOOL stopCalled;
 - (instancetype)initWithFilter:(SCContentFilter*)filter
                  configuration:(SCStreamConfiguration*)config
-                      delegate:(id<SCStreamDelegate>)delegate;
+                      delegate:(id<SCStreamDelegate>)delegate
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation FakeSCStream

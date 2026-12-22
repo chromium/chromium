@@ -69,7 +69,9 @@ CONTENT_EXPORT
 // |contents| is the WebContentsImpl representing this tab, used to communicate
 // drag&drop messages to WebCore and handle navigation on a successful drop
 // (if necessary).
-- (id)initWithWebContentsImpl:(content::WebContentsImpl*)contents;
+- (id)initWithWebContentsImpl:(content::WebContentsImpl*)contents
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 - (content::DropData*)currentDropData;
 

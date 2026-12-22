@@ -5,6 +5,7 @@
 #include "content/browser/media/capture/screen_capture_kit_device_mac.h"
 
 #import <AppKit/AppKit.h>
+#import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include <optional>
@@ -163,7 +164,9 @@ NSArray<SCWindow*>* GetWindowsToExclude(
 - (instancetype)initWithSampleCallback:(SampleCallback)sampleCallback
                          errorCallback:(ErrorCallback)errorCallback
                     disconnectCallback:
-                        (base::RepeatingClosure)disconnectCallback;
+                        (base::RepeatingClosure)disconnectCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation ScreenCaptureKitDeviceHelper {

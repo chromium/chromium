@@ -41,14 +41,17 @@ enum {
   ShellContextMenuItemInspectTag
 };
 
-@interface ShellContextMenuDelegate : NSObject<NSMenuDelegate> {
+@interface ShellContextMenuDelegate : NSObject <NSMenuDelegate> {
  @private
   raw_ptr<content::ShellWebContentsViewDelegate> _delegate;
 }
+- (id)initWithDelegate:(content::ShellWebContentsViewDelegate*)delegate
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation ShellContextMenuDelegate
-- (id)initWithDelegate:(content::ShellWebContentsViewDelegate*) delegate {
+- (id)initWithDelegate:(content::ShellWebContentsViewDelegate*)delegate {
   if ((self = [super init])) {
     _delegate = delegate;
   }

@@ -7,6 +7,7 @@
 #import <AppKit/AppKit.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <Foundation/Foundation.h>
 #import <ScreenCaptureKit/ScreenCaptureKit.h>
 
 #include <algorithm>
@@ -117,7 +118,9 @@ API_AVAILABLE(macos(14.0))
             cancelCallback:
                 (base::RepeatingCallback<void(SCStream*)>)cancelCallback
              errorCallback:
-                 (base::RepeatingCallback<void(NSError*)>)errorCallback;
+                 (base::RepeatingCallback<void(NSError*)>)errorCallback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation PickerObserver {
@@ -185,7 +188,9 @@ constexpr int kDefaultFallbackHeight = 1080;
 API_AVAILABLE(macos(14.0))
 @interface EphemeralFrameGrabber : NSObject <SCStreamOutput, SCStreamDelegate>
 - (instancetype)initWithCallback:
-    (base::OnceCallback<void(const SkBitmap&)>)callback;
+    (base::OnceCallback<void(const SkBitmap&)>)callback
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)startWithFilter:(SCContentFilter*)filter
           configuration:(SCStreamConfiguration*)config;
 - (void)finishWithBitmap:(const SkBitmap&)bitmap;

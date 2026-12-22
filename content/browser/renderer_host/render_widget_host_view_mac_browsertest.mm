@@ -5,6 +5,7 @@
 #include "content/browser/renderer_host/render_widget_host_view_mac.h"
 
 #import <Carbon/Carbon.h>
+#import <Foundation/Foundation.h>
 
 #include <memory>
 #include <string>
@@ -44,6 +45,9 @@
 #include "ui/gfx/geometry/rect.h"
 
 @interface TextInputFlagChangeWaiter : NSObject
+- (instancetype)initWithRenderWidgetHostViewCocoa:
+    (RenderWidgetHostViewCocoa*)rwhv_cocoa NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation TextInputFlagChangeWaiter {

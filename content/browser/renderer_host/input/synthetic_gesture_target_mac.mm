@@ -4,6 +4,8 @@
 
 #include "content/browser/renderer_host/input/synthetic_gesture_target_mac.h"
 
+#import <Foundation/Foundation.h>
+
 #include "components/input/render_widget_host_input_event_router.h"
 #import "content/app_shim_remote_cocoa/render_widget_host_view_cocoa.h"
 #include "content/browser/renderer_host/render_widget_host_impl.h"
@@ -28,6 +30,12 @@
 @property(readonly) CGFloat deltaX;
 @property(readonly) CGFloat deltaY;
 @property(readonly) NSEventModifierFlags modifierFlags;
+
+- (instancetype)initWithMagnification:(float)magnification
+                     locationInWindow:(NSPoint)location
+                            timestamp:(NSTimeInterval)timestamp
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

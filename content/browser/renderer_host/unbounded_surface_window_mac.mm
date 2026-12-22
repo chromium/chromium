@@ -67,7 +67,11 @@
 @property(nonatomic, readonly, getter=isPointerInside) BOOL pointerInside;
 - (instancetype)initWithFrame:(NSRect)frame
                         owner:(content::UnboundedSurfaceWindowMac*)owner
-               ownerCocoaView:(RenderWidgetHostViewCocoa*)ownerCocoaView;
+               ownerCocoaView:(RenderWidgetHostViewCocoa*)ownerCocoaView
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)initWithFrame:(NSRect)frame
+                     tracking:(BOOL)tracking NS_UNAVAILABLE;
+- (instancetype)initWithFrame:(NSRect)frame NS_UNAVAILABLE;
 - (void)clearOwner;
 - (void)updateCursor:(NSCursor*)cursor;
 - (void)updatePointerInsideFromMouseLocation;

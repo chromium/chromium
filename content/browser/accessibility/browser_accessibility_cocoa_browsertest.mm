@@ -4,6 +4,8 @@
 
 #include "ui/accessibility/platform/browser_accessibility_cocoa.h"
 
+#import <Foundation/Foundation.h>
+
 #include <optional>
 
 #include "base/apple/foundation_util.h"
@@ -123,7 +125,9 @@ NSString* GetAXUIElementStringValue(AXUIElementRef element) {
 @interface ATTestTableCell : NSObject
 @property(nonatomic) NSRect frame;
 @property(nonatomic, strong) NSString* value;
-- (instancetype)initFromElement:(AXUIElementRef)cellElement;
+- (instancetype)initFromElement:(AXUIElementRef)cellElement
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation ATTestTableCell
@@ -144,7 +148,9 @@ NSString* GetAXUIElementStringValue(AXUIElementRef element) {
 @interface ATTestTableRow : NSObject
 @property(nonatomic) NSRect frame;
 @property(nonatomic, strong) NSMutableArray<ATTestTableCell*>* cells;
-- (instancetype)initFromElement:(AXUIElementRef)rowElement;
+- (instancetype)initFromElement:(AXUIElementRef)rowElement
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation ATTestTableRow
@@ -187,7 +193,9 @@ NSString* GetAXUIElementStringValue(AXUIElementRef element) {
 // A table as seen by an assitive technology when navigating a web page.
 @interface AXTestTable : NSObject
 @property(nonatomic, strong) NSMutableArray<ATTestTableRow*>* rows;
-- (instancetype)initWithAXUIElement:(AXUIElementRef)tableElement;
+- (instancetype)initWithAXUIElement:(AXUIElementRef)tableElement
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @end
 
 @implementation AXTestTable

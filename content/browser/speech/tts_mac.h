@@ -6,6 +6,7 @@
 #define CONTENT_BROWSER_SPEECH_TTS_MAC_H_
 
 #import <AVFAudio/AVFAudio.h>
+#import <Foundation/Foundation.h>
 
 #include <string>
 #include <vector>
@@ -52,7 +53,9 @@ class CONTENT_EXPORT TtsPlatformImplMacBackgroundWorker {
 
 @interface ChromeTtsDelegate : NSObject <AVSpeechSynthesizerDelegate>
 
-- (instancetype)initWithPlatformImplMac:(TtsPlatformImplMac*)ttsImplMac;
+- (instancetype)initWithPlatformImplMac:(TtsPlatformImplMac*)ttsImplMac
+    NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 
 @end
 

@@ -113,14 +113,15 @@ SkColor NSColorToSkColor(NSColor* color) {
                                                 alpha:1.]);
 }
 
-} // namespace
+}  // namespace
 
 @interface SystemThemeObserver : NSObject {
   base::RepeatingClosure _colorsChangedCallback;
 }
 
 - (instancetype)initWithColorsChangedCallback:
-    (base::RepeatingClosure)colorsChangedCallback;
+    (base::RepeatingClosure)colorsChangedCallback NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 - (void)appearancePrefsChanged:(NSNotification*)notification;
 - (void)behaviorPrefsChanged:(NSNotification*)notification;
 - (void)notifyPrefsChangedWithRedraw:(BOOL)redraw;
