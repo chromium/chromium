@@ -16,6 +16,7 @@ import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.AttributeSet;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 import android.view.MotionEvent;
 import android.view.View;
@@ -33,6 +34,7 @@ import androidx.appcompat.content.res.AppCompatResources;
 import androidx.core.graphics.drawable.RoundedBitmapDrawable;
 import androidx.core.widget.ImageViewCompat;
 
+import org.chromium.base.DeviceInfo;
 import org.chromium.base.SysUtils;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
@@ -431,7 +433,8 @@ public class MessageBannerView extends RelativeLayout {
         // TODO(crbug.com/315815559): pressing the button will trigger an unexpected exit, which
         // will make the close button disappear. Check #isPrimaryButton to prevent from that.
         // Remove the check once the fix lands.
-        if (mEnableCloseButton && MotionEventUtils.isPointerEvent(event)) {
+        if (mEnableCloseButton
+                && (MotionEventUtils.isPointerEvent(event) || isXrSpatialPointerEvent(event))) {
             if (event.getAction() == MotionEvent.ACTION_HOVER_ENTER) {
                 mCloseButton.setVisibility(VISIBLE);
             } else if (event.getAction() == MotionEvent.ACTION_HOVER_EXIT
@@ -440,6 +443,17 @@ public class MessageBannerView extends RelativeLayout {
             }
         }
         return super.dispatchHoverEvent(event);
+    }
+
+    /**
+     * Returns whether {@code event} comes from an Android XR spatial pointer (e.g. hand gestures).
+     * These report SOURCE_TOUCHSCREEN with TOOL_TYPE_FINGER instead of a mouse or trackpad source,
+     * so {@link MotionEventUtils#isPointerEvent(MotionEvent)} does not match them.
+     */
+    private static boolean isXrSpatialPointerEvent(MotionEvent event) {
+        return DeviceInfo.isXr()
+                && event.isFromSource(InputDevice.SOURCE_TOUCHSCREEN)
+                && event.getToolType(0) == MotionEvent.TOOL_TYPE_FINGER;
     }
 
     /**
