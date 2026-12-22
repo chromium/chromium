@@ -85,6 +85,9 @@ class TabStripCollectionController
   };
   std::optional<FocusTransition> GetFocusTransition() const;
   bool IsGroupCollapsed(const tab_groups::TabGroupId& group_id) const;
+  // Returns the painted group color for `tab_interface`, or `std::nullopt` when
+  // the tab is ungrouped, in an ephemeral group, or in the currently focused
+  // group.
   std::optional<SkColor> GetGroupColor(
       const tabs::TabInterface* tab_interface) const;
 

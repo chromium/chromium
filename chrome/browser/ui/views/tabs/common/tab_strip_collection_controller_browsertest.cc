@@ -6,6 +6,7 @@
 
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -25,6 +26,7 @@
 #include "chrome/browser/ui/tabs/tab_freezing_vote_controller.h"
 #include "chrome/browser/ui/tabs/tab_group_data.h"
 #include "chrome/browser/ui/tabs/tab_group_model.h"
+#include "chrome/browser/ui/tabs/tab_group_theme.h"
 #include "chrome/browser/ui/tabs/tab_menu_model.h"
 #include "chrome/browser/ui/tabs/tab_menu_model_delegate.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
@@ -43,18 +45,22 @@
 #include "chrome/browser/ui/views/tabs/hovercard/tab_hover_card_controller.h"
 #include "chrome/browser/ui/views/tabs/shared/tab_strip_types.h"
 #include "chrome/browser/ui/views/tabs/tab/tab_context_menu_controller.h"
+#include "chrome/browser/ui/views/tabs/tab_style_views.h"
 #include "chrome/browser/ui/views/test/tab_strip_browser_test_mixin.h"
 #include "chrome/browser/ui/views/toolbar/app_menu.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_button.h"
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "chrome/grit/generated_resources.h"
 #include "chrome/test/base/in_process_browser_test.h"
+#include "components/tab_groups/tab_group_color.h"
 #include "components/tab_groups/tab_group_id.h"
 #include "components/tab_groups/tab_group_visual_data.h"
 #include "components/tabs/public/tab_group.h"
 #include "components/tabs/public/tab_interface.h"
 #include "content/public/test/browser_test.h"
+#include "third_party/skia/include/core/SkColor.h"
 #include "ui/base/l10n/l10n_util.h"
+#include "ui/color/color_provider.h"
 #include "ui/display/screen.h"
 #include "ui/gfx/animation/animation_container.h"
 #include "ui/gfx/animation/animation_test_api.h"
@@ -62,6 +68,7 @@
 #include "ui/menus/simple_menu_model.h"
 #include "ui/views/interaction/element_tracker_views.h"
 #include "ui/views/view_utils.h"
+#include "ui/views/widget/widget.h"
 
 #if BUILDFLAG(IS_CHROMEOS)
 #include "ui/aura/window.h"
@@ -838,6 +845,97 @@ IN_PROC_BROWSER_TEST_P(TabStripControllerFocusingVisibilityBrowserTest,
   model->EnterFocusMode(group_id);
 }
 
+IN_PROC_BROWSER_TEST_P(TabStripControllerFocusingVisibilityBrowserTest,
+                       GetGroupColorReturnsNulloptForFocusedGroup) {
+  AppendTab();
+  AppendTab();
+
+  TabStripModel* const model = browser()->GetTabStripModel();
+  ASSERT_EQ(3, model->count());
+  const tab_groups::TabGroupId group_a = model->AddToNewGroup({1});
+  const tab_groups::TabGroupId group_b = model->AddToNewGroup({2});
+  model->ChangeTabGroupVisuals(
+      group_a, tab_groups::TabGroupVisualData(
+                   u"Group A", tab_groups::TabGroupColorId::kPurple));
+  model->ChangeTabGroupVisuals(
+      group_b, tab_groups::TabGroupVisualData(
+                   u"Group B", tab_groups::TabGroupColorId::kBlue));
+  RunScheduledLayouts();
+
+  TabStripCollectionController* const controller =
+      tab_strip_collection_controller();
+  BrowserView* const browser_view =
+      BrowserView::GetBrowserViewForBrowser(browser());
+  const auto expected_group_color =
+      [browser_view](tab_groups::TabGroupColorId color_id) -> SkColor {
+    const ui::ColorProvider* const color_provider =
+        browser_view->GetColorProvider();
+    const bool frame_active =
+        browser_view->GetWidget()
+            ? browser_view->GetWidget()->ShouldPaintAsActive()
+            : true;
+    return color_provider->GetColor(
+        GetTabGroupTabStripColorId(color_id, frame_active));
+  };
+  const tabs::TabInterface* const ungrouped_tab = model->GetTabAtIndex(0);
+  const tabs::TabInterface* const tab_a = model->GetTabAtIndex(1);
+  const tabs::TabInterface* const tab_b = model->GetTabAtIndex(2);
+  TabCollectionNode* const node_a =
+      root_node()->GetNodeForHandle(tab_a->GetHandle());
+  TabCollectionNode* const node_b =
+      root_node()->GetNodeForHandle(tab_b->GetHandle());
+  ASSERT_NE(node_a, nullptr);
+  ASSERT_NE(node_b, nullptr);
+  auto* const tab_view_a = views::AsViewClass<TabView>(node_a->view());
+  auto* const tab_view_b = views::AsViewClass<TabView>(node_b->view());
+  ASSERT_NE(tab_view_a, nullptr);
+  ASSERT_NE(tab_view_b, nullptr);
+
+  EXPECT_EQ(controller->GetGroupColor(ungrouped_tab), std::nullopt);
+  EXPECT_EQ(controller->GetGroupColor(tab_a),
+            expected_group_color(tab_groups::TabGroupColorId::kPurple));
+  EXPECT_EQ(controller->GetGroupColor(tab_b),
+            expected_group_color(tab_groups::TabGroupColorId::kBlue));
+  EXPECT_EQ(tab_view_a->tab_styling()->delegate()->GetGroupColor(),
+            expected_group_color(tab_groups::TabGroupColorId::kPurple));
+  EXPECT_EQ(tab_view_b->tab_styling()->delegate()->GetGroupColor(),
+            expected_group_color(tab_groups::TabGroupColorId::kBlue));
+
+  model->EnterFocusMode(group_a);
+  RunScheduledLayouts();
+
+  EXPECT_EQ(controller->GetGroupColor(tab_a), std::nullopt);
+  EXPECT_EQ(tab_view_a->tab_styling()->delegate()->GetGroupColor(),
+            std::nullopt);
+  EXPECT_EQ(controller->GetGroupColor(tab_b),
+            expected_group_color(tab_groups::TabGroupColorId::kBlue));
+  EXPECT_EQ(tab_view_b->tab_styling()->delegate()->GetGroupColor(),
+            expected_group_color(tab_groups::TabGroupColorId::kBlue));
+
+  model->EnterFocusMode(group_b);
+  RunScheduledLayouts();
+
+  EXPECT_EQ(controller->GetGroupColor(tab_a),
+            expected_group_color(tab_groups::TabGroupColorId::kPurple));
+  EXPECT_EQ(tab_view_a->tab_styling()->delegate()->GetGroupColor(),
+            expected_group_color(tab_groups::TabGroupColorId::kPurple));
+  EXPECT_EQ(controller->GetGroupColor(tab_b), std::nullopt);
+  EXPECT_EQ(tab_view_b->tab_styling()->delegate()->GetGroupColor(),
+            std::nullopt);
+
+  model->ExitFocusMode();
+  RunScheduledLayouts();
+
+  EXPECT_EQ(controller->GetGroupColor(tab_a),
+            expected_group_color(tab_groups::TabGroupColorId::kPurple));
+  EXPECT_EQ(tab_view_a->tab_styling()->delegate()->GetGroupColor(),
+            expected_group_color(tab_groups::TabGroupColorId::kPurple));
+  EXPECT_EQ(controller->GetGroupColor(tab_b),
+            expected_group_color(tab_groups::TabGroupColorId::kBlue));
+  EXPECT_EQ(tab_view_b->tab_styling()->delegate()->GetGroupColor(),
+            expected_group_color(tab_groups::TabGroupColorId::kBlue));
+}
+
 INSTANTIATE_TEST_SUITE_P(All,
                          TabStripControllerFocusingVisibilityBrowserTest,
                          testing::Values(TabStripOrientation::kVertical,
@@ -1162,6 +1260,43 @@ IN_PROC_BROWSER_TEST_F(TabStripControllerFocusTransitionBrowserTest,
   EXPECT_FALSE(IsFocusMotionAnimating());
   EXPECT_FALSE(controller->GetFocusTransition().has_value());
   EXPECT_FALSE(model->group_model()->ContainsTabGroup(group_id));
+}
+
+IN_PROC_BROWSER_TEST_F(TabStripControllerFocusTransitionBrowserTest,
+                       GetGroupColorReturnsNulloptForEphemeralFocusedGroup) {
+  AppendTab();
+  TabStripModel* const model = browser()->GetTabStripModel();
+  TabStripCollectionController* const controller =
+      tab_strip_collection_controller();
+  const tabs::TabInterface* const tab = model->GetTabAtIndex(1);
+
+  const tab_groups::TabGroupId group_id = model->EnterFocusMode({1});
+  RunScheduledLayouts();
+  TabCollectionNode* const tab_node =
+      root_node()->GetNodeForHandle(tab->GetHandle());
+  ASSERT_NE(tab_node, nullptr);
+  auto* const tab_view = views::AsViewClass<TabView>(tab_node->view());
+  ASSERT_NE(tab_view, nullptr);
+
+  ASSERT_EQ(tab->GetGroup(), group_id);
+  EXPECT_EQ(controller->GetGroupColor(tab), std::nullopt);
+  EXPECT_EQ(tab_view->tab_styling()->delegate()->GetGroupColor(), std::nullopt);
+
+  EnableRichAnimations();
+  model->ExitFocusMode();
+  AdvanceFocusMotion(base::Milliseconds(125));
+
+  EXPECT_TRUE(IsFocusMotionAnimating());
+  EXPECT_EQ(model->GetFocusedGroup(), std::nullopt);
+  EXPECT_EQ(tab->GetGroup(), group_id);
+  EXPECT_EQ(controller->GetGroupColor(tab), std::nullopt);
+  EXPECT_EQ(tab_view->tab_styling()->delegate()->GetGroupColor(), std::nullopt);
+
+  FinishFocusMotion();
+
+  EXPECT_EQ(tab->GetGroup(), std::nullopt);
+  EXPECT_EQ(controller->GetGroupColor(tab), std::nullopt);
+  EXPECT_EQ(tab_view->tab_styling()->delegate()->GetGroupColor(), std::nullopt);
 }
 
 // Verifies the performance histograms emitted for the focus motion

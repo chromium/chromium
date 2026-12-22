@@ -172,7 +172,10 @@ bool TabStripCollectionController::IsGroupCollapsed(
 std::optional<SkColor> TabStripCollectionController::GetGroupColor(
     const tabs::TabInterface* tab_interface) const {
   std::optional<tab_groups::TabGroupId> group_id = tab_interface->GetGroup();
-  if (!group_id.has_value() || !model_->SupportsTabGroups()) {
+  // Focused-group tabs use the standard frame tab stroke instead of the group
+  // color.
+  if (!group_id.has_value() || !model_->SupportsTabGroups() ||
+      GetFocusedGroup() == group_id) {
     return std::nullopt;
   }
 
@@ -180,7 +183,7 @@ std::optional<SkColor> TabStripCollectionController::GetGroupColor(
   const TabGroup* group = (group_model->ContainsTabGroup(group_id.value()))
                               ? group_model->GetTabGroup(group_id.value())
                               : nullptr;
-  if (!group || !group->visual_data()) {
+  if (!group || group->is_ephemeral() || !group->visual_data()) {
     return std::nullopt;
   }
 
