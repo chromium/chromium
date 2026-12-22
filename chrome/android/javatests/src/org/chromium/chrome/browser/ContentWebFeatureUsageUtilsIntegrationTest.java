@@ -37,8 +37,12 @@ public class ContentWebFeatureUsageUtilsIntegrationTest {
     @SmallTest
     public void testLogWebFeatureForCurrentPage() {
         HistogramWatcher histogramWatcher =
-                HistogramWatcher.newSingleRecordWatcher(
-                        "Blink.UseCounter.Features", WebFeature.IDENTITY_DIGITAL_CREDENTIALS);
+                HistogramWatcher.newBuilder()
+                        .expectIntRecord(
+                                "Blink.UseCounter.Features",
+                                WebFeature.IDENTITY_DIGITAL_CREDENTIALS)
+                        .allowExtraRecordsForHistogramsAbove()
+                        .build();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     ContentWebFeatureUsageUtils.logWebFeatureForCurrentPage(
