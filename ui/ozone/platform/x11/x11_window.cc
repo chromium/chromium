@@ -2786,11 +2786,13 @@ void X11Window::HandleEvent(const x11::Event& xev) {
   } else if (xev.As<x11::UnmapNotifyEvent>()) {
     window_mapped_in_server_ = false;
     map_pending_ = false;
+    BeforeActivationStateChanged();
     has_pointer_ = false;
     has_pointer_for_focus_ = false;
     has_pointer_grab_ = false;
     has_pointer_focus_ = false;
     has_window_focus_ = false;
+    AfterActivationStateChanged();
   } else if (auto* client = xev.As<x11::ClientMessageEvent>()) {
     x11::Atom message_type = client->type;
     if (message_type == connection_->GetAtom("WM_PROTOCOLS")) {

@@ -232,12 +232,15 @@ class ActivationTrackingWindowDelegate : public TestPlatformWindowDelegate {
   ~ActivationTrackingWindowDelegate() override = default;
 
   bool active() const { return active_; }
+  int lost_capture_count() const { return lost_capture_count_; }
 
   // PlatformWindowDelegate:
   void OnActivationChanged(bool active) override { active_ = active; }
+  void OnLostCapture() override { ++lost_capture_count_; }
 
  private:
   bool active_ = false;
+  int lost_capture_count_ = 0;
 };
 
 // Returns the list of rectangles which describe |window|'s bounding region via
@@ -1343,6 +1346,37 @@ TEST_F(X11WindowTest, ActivateUnviewableWindowDoesNotActivate) {
   window->Activate();
   EXPECT_FALSE(delegate.active());
   EXPECT_FALSE(window->IsActive());
+
+  delegate.set_window(nullptr);
+}
+
+// Unmapping a window must report the loss of activation and capture to the
+// delegate.
+TEST_F(X11WindowTest, UnmapNotifyDeactivatesAndReleasesCapture) {
+  ActivationTrackingWindowDelegate delegate;
+  auto window =
+      CreateX11Window(&delegate, gfx::Rect(10, 10, 100, 100), nullptr);
+  delegate.set_window(window.get());
+  const auto x11_window = static_cast<x11::Window>(delegate.widget());
+  ASSERT_NE(x11_window, x11::Window::None);
+
+  // The pointer enters the window while the PointerRoot is focused, then the
+  // window grabs the pointer.
+  DispatchCrossingEvent(x11_window, true, x11::NotifyMode::Normal,
+                        x11::NotifyDetail::Ancestor);
+  DispatchCrossingEvent(x11_window, true, x11::NotifyMode::Grab,
+                        x11::NotifyDetail::Nonlinear);
+  ASSERT_TRUE(delegate.active());
+  ASSERT_EQ(delegate.lost_capture_count(), 0);
+
+  x11::UnmapNotifyEvent unmap_event;
+  unmap_event.event = x11_window;
+  unmap_event.window = x11_window;
+  x11::Connection::Get()->DispatchEvent(
+      x11::Event(false, std::move(unmap_event)));
+  EXPECT_FALSE(delegate.active());
+  EXPECT_FALSE(window->IsActive());
+  EXPECT_EQ(delegate.lost_capture_count(), 1);
 
   delegate.set_window(nullptr);
 }
