@@ -144,15 +144,7 @@ IN_PROC_BROWSER_TEST_F(LensOverlayTest, OverlayScreenshot) {
   RunOverlayTest("lens/overlay/overlay_screenshot_test.js", "mocha.run()");
 }
 
-// TODO(crbug.com/414207670,531038976,531065529): Test is failing on Linux,
-// ChromeOS, mac and Win bots.
-#if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_MAC) || \
-    BUILDFLAG(IS_CHROMEOS)
-#define MAYBE_ManualRegionSelection DISABLED_ManualRegionSelection
-#else
-#define MAYBE_ManualRegionSelection ManualRegionSelection
-#endif
-IN_PROC_BROWSER_TEST_F(LensOverlayTest, MAYBE_ManualRegionSelection) {
+IN_PROC_BROWSER_TEST_F(LensOverlayTest, ManualRegionSelection) {
   RunOverlayTest("lens/overlay/region_selection_test.js", "mocha.run()");
 }
 

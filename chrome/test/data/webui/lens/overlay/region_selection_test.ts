@@ -30,6 +30,11 @@ suite('ManualRegionSelection', function() {
   let selectionOverlayElement: SelectionOverlayElement;
   let metrics: MetricsTracker;
   let callbackRouterRemote: LensPageRemote;
+  // The scale factor and tap region size the selection overlay uses for the
+  // current canvas.
+  let tapRegionScaleFactor: number;
+  let tapRegionWidth: number;
+  let tapRegionHeight: number;
 
   async function waitForEvent(eventName: string, options = {}) {
     return new Promise((resolve) => {
@@ -85,7 +90,18 @@ suite('ManualRegionSelection', function() {
     // The first frame triggers our resize handler. Wait another frame for us
     // the changes made by our resize handler to take effect.
     await waitAfterNextRender();
-    return waitAfterNextRender();
+    await waitAfterNextRender();
+
+    // Mirrors RegionSelectionElement.getNormalizedRectangleFromTap(), which
+    // scales the tap region by the size of the screenshot canvas relative to
+    // the viewport. The canvas is letterboxed whenever the screenshot does not
+    // match the viewport size, so scale the expected tap region the same way.
+    const imageBounds = getImageBoundingRect(selectionOverlayElement);
+    tapRegionScaleFactor = Math.min(
+        imageBounds.height / window.innerHeight,
+        imageBounds.width / window.innerWidth);
+    tapRegionWidth = TAP_REGION_WIDTH * tapRegionScaleFactor;
+    tapRegionHeight = TAP_REGION_HEIGHT * tapRegionScaleFactor;
   });
 
   // Normalizes the given values to the size of selection overlay.
@@ -182,16 +198,16 @@ suite('ManualRegionSelection', function() {
   test('ClickShowsRegion', async () => {
     const imageBounds = getImageBoundingRect(selectionOverlayElement);
     const pointInOverlay = {
-      x: imageBounds.left + TAP_REGION_WIDTH / 2,
-      y: imageBounds.top + TAP_REGION_HEIGHT / 2,
+      x: imageBounds.left + tapRegionWidth / 2,
+      y: imageBounds.top + tapRegionHeight / 2,
     };
 
     const expectedRect: CenterRotatedBox = {
       box: normalizedBox({
-        x: TAP_REGION_WIDTH / 2,
-        y: TAP_REGION_HEIGHT / 2,
-        width: TAP_REGION_WIDTH,
-        height: TAP_REGION_HEIGHT,
+        x: tapRegionWidth / 2,
+        y: tapRegionHeight / 2,
+        width: tapRegionWidth,
+        height: tapRegionHeight,
       }),
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
@@ -208,10 +224,10 @@ suite('ManualRegionSelection', function() {
 
     const expectedRect: CenterRotatedBox = {
       box: normalizedBox({
-        x: TAP_REGION_WIDTH / 2,
-        y: TAP_REGION_HEIGHT / 2,
-        width: TAP_REGION_WIDTH,
-        height: TAP_REGION_HEIGHT,
+        x: tapRegionWidth / 2,
+        y: tapRegionHeight / 2,
+        width: tapRegionWidth,
+        height: tapRegionHeight,
       }),
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
@@ -221,6 +237,9 @@ suite('ManualRegionSelection', function() {
     // Resize the selection overlay but keep its proportions.
     selectionOverlayElement.style.width = 'calc(100vw - 100px)';
     selectionOverlayElement.style.height = 'calc(100vh - 100px)';
+    // The ResizeObserver fires on the first frame, and the resize handler
+    // resizes the canvas and updates its cached bounds on the next frame.
+    await waitAfterNextRender();
     await waitAfterNextRender();
 
     const newImageBounds = getImageBoundingRect(selectionOverlayElement);
@@ -235,10 +254,10 @@ suite('ManualRegionSelection', function() {
     // rectangle.
     const newRect: CenterRotatedBox = {
       box: normalizedBox({
-        x: (TAP_REGION_WIDTH / 2) * scaleFactor,
-        y: (TAP_REGION_HEIGHT / 2) * scaleFactor,
-        width: TAP_REGION_WIDTH * scaleFactor,
-        height: TAP_REGION_HEIGHT * scaleFactor,
+        x: (tapRegionWidth / 2) * scaleFactor,
+        y: (tapRegionHeight / 2) * scaleFactor,
+        width: tapRegionWidth * scaleFactor,
+        height: tapRegionHeight * scaleFactor,
       }),
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
@@ -251,11 +270,13 @@ suite('ManualRegionSelection', function() {
   test('ClickShowsRegionWhenTapRegionLargerThanOverlay', async () => {
     const imageBounds = getImageBoundingRect(selectionOverlayElement);
     // Reset load time values to represent a region larger than our current
-    // bounds. Load time data verifies these numbers are always an integer so
-    // we should floor them in case the image bounding rect is not an integer.
+    // bounds once the overlay scales it to the canvas. Load time data verifies
+    // these numbers are always an integer so we should round them up.
     loadTimeData.overrideValues({
-      ['tapRegionWidth']: Math.floor(imageBounds.width + 1),
-      ['tapRegionHeight']: Math.floor(imageBounds.height + 1),
+      ['tapRegionWidth']:
+          Math.ceil((imageBounds.width + 1) / tapRegionScaleFactor),
+      ['tapRegionHeight']:
+          Math.ceil((imageBounds.height + 1) / tapRegionScaleFactor),
     });
     await microtasksFinished();
 
@@ -336,15 +357,15 @@ suite('ManualRegionSelection', function() {
 
     const imageBounds = getImageBoundingRect(selectionOverlayElement);
     const pointInOverlay = {
-      x: imageBounds.left + TAP_REGION_WIDTH / 2,
-      y: imageBounds.top + TAP_REGION_HEIGHT / 2,
+      x: imageBounds.left + tapRegionWidth / 2,
+      y: imageBounds.top + tapRegionHeight / 2,
     };
     const expectedRect: CenterRotatedBox = {
       box: normalizedBox({
-        x: TAP_REGION_WIDTH / 2,
-        y: TAP_REGION_HEIGHT / 2,
-        width: TAP_REGION_WIDTH,
-        height: TAP_REGION_HEIGHT,
+        x: tapRegionWidth / 2,
+        y: tapRegionHeight / 2,
+        width: tapRegionWidth,
+        height: tapRegionHeight,
       }),
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
@@ -372,16 +393,16 @@ suite('ManualRegionSelection', function() {
   test('ClickShowsRegionWithCenterClampedToRegionWidthTopLeft', async () => {
     const imageBounds = getImageBoundingRect(selectionOverlayElement);
     const pointInOverlay = {
-      x: imageBounds.left + (TAP_REGION_WIDTH / 4),
-      y: imageBounds.top + (TAP_REGION_HEIGHT / 4),
+      x: imageBounds.left + (tapRegionWidth / 4),
+      y: imageBounds.top + (tapRegionHeight / 4),
     };
 
     const expectedRect: CenterRotatedBox = {
       box: normalizedBox({
-        x: TAP_REGION_WIDTH / 2,
-        y: TAP_REGION_HEIGHT / 2,
-        width: TAP_REGION_WIDTH,
-        height: TAP_REGION_HEIGHT,
+        x: tapRegionWidth / 2,
+        y: tapRegionHeight / 2,
+        width: tapRegionWidth,
+        height: tapRegionHeight,
       }),
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
@@ -392,16 +413,16 @@ suite('ManualRegionSelection', function() {
   test('ClickShowsRegionWithCenterClampedToRegionWidthTopRight', async () => {
     const imageBounds = getImageBoundingRect(selectionOverlayElement);
     const pointInOverlay = {
-      x: imageBounds.right - (TAP_REGION_WIDTH / 4),
-      y: imageBounds.top + (TAP_REGION_HEIGHT / 4),
+      x: imageBounds.right - (tapRegionWidth / 4),
+      y: imageBounds.top + (tapRegionHeight / 4),
     };
 
     const expectedRect: CenterRotatedBox = {
       box: normalizedBox({
-        x: imageBounds.width - TAP_REGION_WIDTH / 2,
-        y: TAP_REGION_HEIGHT / 2,
-        width: TAP_REGION_WIDTH,
-        height: TAP_REGION_HEIGHT,
+        x: imageBounds.width - tapRegionWidth / 2,
+        y: tapRegionHeight / 2,
+        width: tapRegionWidth,
+        height: tapRegionHeight,
       }),
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
@@ -412,16 +433,16 @@ suite('ManualRegionSelection', function() {
   test('ClickShowsRegionWithCenterClampedToRegionWidthBottomLeft', async () => {
     const imageBounds = getImageBoundingRect(selectionOverlayElement);
     const pointInOverlay = {
-      x: imageBounds.left + (TAP_REGION_WIDTH / 4),
-      y: imageBounds.bottom - (TAP_REGION_HEIGHT / 4),
+      x: imageBounds.left + (tapRegionWidth / 4),
+      y: imageBounds.bottom - (tapRegionHeight / 4),
     };
 
     const expectedRect: CenterRotatedBox = {
       box: normalizedBox({
-        x: TAP_REGION_WIDTH / 2,
-        y: imageBounds.height - TAP_REGION_HEIGHT / 2,
-        width: TAP_REGION_WIDTH,
-        height: TAP_REGION_HEIGHT,
+        x: tapRegionWidth / 2,
+        y: imageBounds.height - tapRegionHeight / 2,
+        width: tapRegionWidth,
+        height: tapRegionHeight,
       }),
       rotation: 0,
       coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
@@ -433,16 +454,16 @@ suite('ManualRegionSelection', function() {
       'ClickShowsRegionWithCenterClampedToRegionWidthBottomRight', async () => {
         const imageBounds = getImageBoundingRect(selectionOverlayElement);
         const pointInOverlay = {
-          x: imageBounds.right - (TAP_REGION_WIDTH / 4),
-          y: imageBounds.bottom - (TAP_REGION_HEIGHT / 4),
+          x: imageBounds.right - (tapRegionWidth / 4),
+          y: imageBounds.bottom - (tapRegionHeight / 4),
         };
 
         const expectedRect: CenterRotatedBox = {
           box: normalizedBox({
-            x: imageBounds.width - TAP_REGION_WIDTH / 2,
-            y: imageBounds.height - TAP_REGION_HEIGHT / 2,
-            width: TAP_REGION_WIDTH,
-            height: TAP_REGION_HEIGHT,
+            x: imageBounds.width - tapRegionWidth / 2,
+            y: imageBounds.height - tapRegionHeight / 2,
+            width: tapRegionWidth,
+            height: tapRegionHeight,
           }),
           rotation: 0,
           coordinateType: CenterRotatedBox_CoordinateType.kNormalized,
