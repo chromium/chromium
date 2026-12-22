@@ -74,7 +74,9 @@ class SafariDataImporterBackend : public SafariExportImporter::Backend {
                   reading_list_model,
                   SyncServiceFactory::GetForProfile(profile),
                   profile->GetPrefs(),
-                  std::make_unique<user_data_importer::ContentBookmarkParser>(),
+                  std::make_unique<user_data_importer::ContentBookmarkParser>(
+                      user_data_importer::ContentBookmarkParser::
+                          SafariReadingList::kSeparate),
                   payments_data_manager->app_locale()) {
     // The passwords saved in the profile are needed to find the passwords of
     // the file which conflict with them.

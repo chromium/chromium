@@ -7373,6 +7373,11 @@ inline constexpr char kMacSandboxLoggingDescription[] =
     "whether an isuse is the result of an unexpected sandbox denial and for "
     "debugging issues that stem from sandbox denials.";
 
+inline constexpr char kSafariMigrationAssistantName[] =
+    "Safari Migration Assistant";
+inline constexpr char kSafariMigrationAssistantDescription[] =
+    "Enables importing browsing data from Safari into Chrome on macOS.";
+
 inline constexpr char kUseSCContentSharingPickerName[] =
     "Use ScreenCaptureKit picker for stream selection";
 inline constexpr char kUseSCContentSharingPickerDescription[] =

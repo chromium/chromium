@@ -61,6 +61,21 @@ BASE_FEATURE(kUseKeychainKeyProvider, base::FEATURE_ENABLED_BY_DEFAULT);
 // unavailable.
 BASE_FEATURE(kKeychainKeyProviderUserDataDirProtection,
              base::FEATURE_ENABLED_BY_DEFAULT);
+
+// Enables importing user data from Safari into Chrome without requiring Full
+// Disk Access. The "SafariMigrationAssistantArm" parameter selects how Chrome
+// gets access to the data.
+BASE_FEATURE(kSafariMigrationAssistant, base::FEATURE_DISABLED_BY_DEFAULT);
+
+constexpr base::FeatureParam<SafariMigrationAssistantArm>::Option
+    kSafariMigrationAssistantArmOptions[] = {
+        {SafariMigrationAssistantArm::kZipOnly, "zip_only"},
+};
+BASE_FEATURE_ENUM_PARAM(SafariMigrationAssistantArm,
+                        kSafariMigrationAssistantArm,
+                        &kSafariMigrationAssistant,
+                        SafariMigrationAssistantArm::kZipOnly,
+                        &kSafariMigrationAssistantArmOptions);
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \

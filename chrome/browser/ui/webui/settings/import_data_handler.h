@@ -8,15 +8,27 @@
 #include <stdint.h>
 
 #include <memory>
+#include <string>
 
 #include "base/memory/raw_ptr.h"
+#include "base/memory/weak_ptr.h"
+#include "build/build_config.h"
 #include "chrome/browser/importer/importer_progress_observer.h"
 #include "chrome/browser/ui/webui/settings/settings_page_ui_handler.h"
 #include "components/user_data_importer/common/importer_data_types.h"
 #include "ui/shell_dialogs/select_file_dialog.h"
 
+#if BUILDFLAG(IS_MAC)
+#include <optional>
+
+#include "base/files/file_path.h"
+#include "base/functional/callback.h"
+#include "chrome/browser/ui/webui/settings/safari_export_importer.h"
+#endif  // BUILDFLAG(IS_MAC)
+
 class ExternalProcessImporterHost;
 class ImporterList;
+class Profile;
 
 namespace settings {
 
@@ -37,7 +49,25 @@ class ImportDataHandler : public SettingsPageUIHandler,
   void OnJavascriptAllowed() override {}
   void OnJavascriptDisallowed() override;
 
+#if BUILDFLAG(IS_MAC)
+  // Creates the object which imports a file exported by Safari into a profile.
+  using SafariExportImporterFactory =
+      base::RepeatingCallback<std::unique_ptr<SafariExportImporter>(Profile*)>;
+
+  // Replaces the importer used to import a file exported by Safari.
+  void SetSafariExportImporterFactoryForTesting(
+      SafariExportImporterFactory factory);
+#endif  // BUILDFLAG(IS_MAC)
+
  private:
+  // What the file being selected in `select_file_dialog_` is used for.
+  enum class FileDialogPurpose {
+    // Importing bookmarks from an HTML file.
+    kBookmarksFile,
+    // Importing user data from a file exported by Safari.
+    kSafariExport,
+  };
+
   void StartImport(const user_data_importer::SourceProfile& source_profile,
                    uint16_t imported_items);
 
@@ -54,6 +84,80 @@ class ImportDataHandler : public SettingsPageUIHandler,
   void HandleImportFromBookmarksFile(const base::ListValue& args);
 
   void SendBrowserProfileData(const std::string& callback_id);
+
+#if BUILDFLAG(IS_MAC)
+  // The progress of the import of a file exported by Safari.
+  enum class SafariExportState {
+    // No import is in progress: no file was selected yet, the import was
+    // abandoned, or the selected file could not be read.
+    kNone,
+    // The selected file is being read.
+    kPreparing,
+    // The selected file was read, and its data can be imported.
+    kPrepared,
+    // The data of the selected file is being written to the profile.
+    kImporting,
+    // The data of the selected file was written to the profile.
+    kImported,
+  };
+
+  // Handlers for the messages about importing from Safari. `args` is the list
+  // of values which the page sent with the message. If the page expects a
+  // reply, `args[0]` is the callback id: a string which identifies the request
+  // on the page. The handler replies by passing it to
+  // `ResolveJavascriptCallback()` or `RejectJavascriptCallback()`.
+
+  // Handles "chooseSafariExportFile". Opens a file selection dialog to choose a
+  // file exported by Safari, then reads it.
+  //
+  // `args` holds only the callback id. The reply is a dictionary whose "status"
+  // is:
+  // - "prepared" if the file was read. The dictionary then holds, for each of
+  //   "bookmarks", "readingList", "history", "passwords" and "paymentCards",
+  //   the number of items found and whether importing them is blocked by
+  //   policy.
+  // - "failed" if the file could not be read.
+  // - "canceled" if no file was selected, if a dialog is already open, or if
+  //   the import was abandoned before the file was read.
+  void HandleChooseSafariExportFile(const base::ListValue& args);
+
+  // Handles "importSafariExport". Imports the data of the file which was
+  // selected through "chooseSafariExportFile".
+  //
+  // `args` holds the callback id, then a dictionary with a boolean for each of
+  // "bookmarks", "readingList", "history", "passwords" and "paymentCards":
+  // whether to import it. The reply is a dictionary with the number of items
+  // imported for each of them. The request is rejected if no file is ready to
+  // be imported, or if the import is abandoned before it completes.
+  void HandleImportSafariExport(const base::ListValue& args);
+
+  // Handles "cancelSafariExport". Abandons the import of the file which was
+  // selected through "chooseSafariExportFile". `args` is empty, and there is no
+  // reply.
+  void HandleCancelSafariExport(const base::ListValue& args);
+
+  // Handles "deleteSafariExportFile". Deletes the file whose data was imported
+  // through "importSafariExport", as it holds passwords and payment cards in
+  // clear text.
+  //
+  // `args` holds only the callback id. The reply is a boolean: whether the file
+  // was deleted.
+  void HandleDeleteSafariExportFile(const base::ListValue& args);
+
+  // Reads the file exported by Safari at `path`. Called once the user has
+  // selected that file in the dialog which `HandleChooseSafariExportFile()`
+  // opened.
+  void PrepareSafariExport(const base::FilePath& path);
+
+  void OnSafariExportPrepared(
+      std::optional<SafariExportImporter::PreparedData> prepared_data);
+  void OnSafariExportImported(
+      const SafariExportImporter::ImportedData& imported_data);
+  void OnSafariExportFileDeleted(const std::string& callback_id, bool deleted);
+
+  // Abandons the import of a file exported by Safari, if any.
+  void ResetSafariExport();
+#endif  // BUILDFLAG(IS_MAC)
 
   // importer::ImporterProgressObserver:
   void ImportStarted() override;
@@ -75,6 +179,28 @@ class ImportDataHandler : public SettingsPageUIHandler,
   bool importer_list_loaded_{false};
 
   scoped_refptr<ui::SelectFileDialog> select_file_dialog_;
+  FileDialogPurpose file_dialog_purpose_ = FileDialogPurpose::kBookmarksFile;
+
+#if BUILDFLAG(IS_MAC)
+  SafariExportImporterFactory safari_export_importer_factory_for_testing_;
+
+  SafariExportState safari_export_state_ = SafariExportState::kNone;
+
+  // The callback id of the pending "chooseSafariExportFile" message, if any.
+  std::optional<std::string> choose_safari_export_file_callback_id_;
+
+  // The callback id of the pending "importSafariExport" message, if any.
+  std::optional<std::string> import_safari_export_callback_id_;
+
+  // The file exported by Safari which was selected. Only ever set to a file
+  // which the user selected in `select_file_dialog_`.
+  base::FilePath safari_export_path_;
+
+  // Imports `safari_export_path_`. Null unless a file was selected.
+  std::unique_ptr<SafariExportImporter> safari_export_importer_;
+#endif  // BUILDFLAG(IS_MAC)
+
+  base::WeakPtrFactory<ImportDataHandler> weak_ptr_factory_{this};
 };
 
 }  // namespace settings

@@ -585,6 +585,28 @@ source_set("browser_tests") {
     deps += [ "//ui/ozone" ]
   }
 
+  if (is_mac) {
+    sources += [ "import_data_handler_browsertest.cc" ]
+    deps += [
+      "//chrome/browser/autofill",
+      "//chrome/browser/bookmarks",
+      "//chrome/browser/password_manager/factories",
+      "//chrome/browser/reading_list",
+      "//chrome/browser/ui/tabs:tab_strip",
+      "//components/autofill/core/browser",
+      "//components/bookmarks/browser",
+      "//components/bookmarks/test",
+      "//components/keyed_service/core",
+      "//components/password_manager/core/browser/password_store:password_store_interface",
+      "//components/password_manager/core/browser/password_store:test_support",
+      "//components/reading_list/core",
+      "//components/reading_list/core:test_support",
+      "//third_party/zlib/google:zip",
+      "//ui/shell_dialogs:test_support",
+    ]
+    data = [ "//components/test/data/user_data_importer/valid/" ]
+  }
+
   # Pixel tests are only supported on these platforms.
   if (is_win || is_linux) {
     sources += [ "search_engine_picker_pixel_browsertest.cc" ]
@@ -821,13 +843,16 @@ if (!is_android) {
 
     if (is_mac) {
       sources += [
+        "import_data_handler_unittest.cc",
         "safari_export_importer_unittest.cc",
         "test/fake_safari_export_backend.cc",
         "test/fake_safari_export_backend.h",
       ]
       deps += [
         "//components/password_manager/core/browser/import:importer",
+        "//components/user_data_importer/common",
         "//components/user_data_importer/utility:safari_data_importer",
+        "//ui/shell_dialogs",
       ]
     }
 

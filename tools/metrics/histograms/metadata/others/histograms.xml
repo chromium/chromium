@@ -2713,14 +2713,15 @@ chromium-metrics-reviews@google.com.
 </histogram>
 
 <histogram name="Import.ImporterType.ImportDataHandler" enum="ImporterType"
-    expires_after="2026-01-11">
+    expires_after="2027-06-06">
   <owner>robliao@chromium.org</owner>
   <owner>gab@chromium.org</owner>
+  <owner>quarz@chromium.org</owner>
   <summary>
     The importer used on import from the chrome://settings/importData UI.
 
-    Warning: This histogram was expired from 2018-09 to 2023-07; data may be
-    missing.
+    Warning: This histogram was expired from 2018-09 to 2023-07 and from 2026-01
+    to 2026-12; data may be missing.
   </summary>
 </histogram>
 

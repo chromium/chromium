@@ -18542,6 +18542,7 @@ from previous Chrome versions.
   <int value="997579474" label="SendTabToSelfAutoOpen:disabled"/>
   <int value="998317588"
       label="SegmentationPlatformEphemeralCardRanker:disabled"/>
+  <int value="998383535" label="SafariMigrationAssistant:disabled"/>
   <int value="998748600" label="SyncErrorInfoBarAndroid:disabled"/>
   <int value="998799701" label="BypassAppBannerEngagementChecks:disabled"/>
   <int value="998857679" label="DiscardExceptionsImprovements:enabled"/>
@@ -19773,6 +19774,7 @@ from previous Chrome versions.
   <int value="1340690624" label="WebPaymentsMethodSectionOrderV2:disabled"/>
   <int value="1340970682" label="WebViewSendVariationsHeaders:enabled"/>
   <int value="1341076472" label="PdfLauncherActivity:enabled"/>
+  <int value="1341891432" label="SafariMigrationAssistant:enabled"/>
   <int value="1342818665"
       label="EnableFingerprintingProtectionFilterInIncognito:disabled"/>
   <int value="1343050930" label="ContextualSearchUnityIntegration:enabled"/>

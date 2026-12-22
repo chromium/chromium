@@ -4,6 +4,12 @@ include_rules = [
 ]
 
 specific_include_rules = {
+  "import_data_handler\\.cc": [
+    "+components/user_data_importer/utility/safari_data_importer.h",
+  ],
+  "import_data_handler_unittest\\.cc": [
+    "+components/user_data_importer/utility/safari_data_import_client.h",
+  ],
   "(fake_safari_export_backend|safari_export_importer)(|_unittest)\\.(cc|h)": [
     "+components/user_data_importer/content/content_bookmark_parser.h",
     "+components/user_data_importer/utility/safari_data_import_client.h",

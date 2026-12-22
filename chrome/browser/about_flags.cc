@@ -6030,6 +6030,11 @@ const FeatureEntry kFeatureEntries[] = {
      flag_descriptions::kUseSCContentSharingPickerName,
      flag_descriptions::kUseSCContentSharingPickerDescription, kOsMac,
      FEATURE_VALUE_TYPE(media::kUseSCContentSharingPicker)},
+
+    {"safari-migration-assistant",
+     flag_descriptions::kSafariMigrationAssistantName,
+     flag_descriptions::kSafariMigrationAssistantDescription, kOsMac,
+     FEATURE_VALUE_TYPE(features::kSafariMigrationAssistant)},
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_LINUX)

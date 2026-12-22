@@ -8640,6 +8640,11 @@
     "expiry_milestone": 170
   },
   {
+    "name": "safari-migration-assistant",
+    "owners": ["quarz@chromium.org"],
+    "expiry_milestone": 170
+  },
+  {
     "name": "safe-browsing-hash-prefix-real-time-lookups-on-incognito-and-guest",
     "owners": [
       "thefrog@chromium.org",

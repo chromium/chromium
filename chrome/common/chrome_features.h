@@ -56,6 +56,21 @@ COMPONENT_EXPORT(CHROME_FEATURES)
 BASE_DECLARE_FEATURE(kUseKeychainKeyProvider);
 COMPONENT_EXPORT(CHROME_FEATURES)
 BASE_DECLARE_FEATURE(kKeychainKeyProviderUserDataDirProtection);
+
+COMPONENT_EXPORT(CHROME_FEATURES)
+BASE_DECLARE_FEATURE(kSafariMigrationAssistant);
+
+// The experiment arms of `kSafariMigrationAssistant`. Each arm is a different
+// way of getting access to the user data to import from Safari.
+enum class SafariMigrationAssistantArm {
+  // The user exports their data from Safari into a file, and selects that file
+  // in Chrome.
+  kZipOnly,
+};
+
+COMPONENT_EXPORT(CHROME_FEATURES)
+BASE_DECLARE_FEATURE_PARAM(SafariMigrationAssistantArm,
+                           kSafariMigrationAssistantArm);
 #endif  // BUILDFLAG(IS_MAC)
 
 #if BUILDFLAG(IS_WIN) || BUILDFLAG(IS_MAC) || BUILDFLAG(IS_LINUX) || \
