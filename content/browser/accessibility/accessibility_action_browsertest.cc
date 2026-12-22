@@ -1772,24 +1772,21 @@ IN_PROC_BROWSER_TEST_F(AccessibilityAsyncActionAndroidBrowserTest,
   {
     auto ignore_input = web_contents->IgnoreInputEvents(std::nullopt);
     EXPECT_TRUE(wcax->PerformEditAction(
-        /*env=*/nullptr, unique_id,
-        static_cast<int32_t>(ax::mojom::Action::kPaste)));
+        unique_id, static_cast<int32_t>(ax::mojom::Action::kPaste)));
     EXPECT_FALSE(web_contents->HasRecentInteraction());
     EXPECT_EQ(0, observer.paste_count());
   }
 
   // kCopy updates HasRecentInteraction() without firing OnPaste().
   EXPECT_TRUE(wcax->PerformEditAction(
-      /*env=*/nullptr, unique_id,
-      static_cast<int32_t>(ax::mojom::Action::kCopy)));
+      unique_id, static_cast<int32_t>(ax::mojom::Action::kCopy)));
   EXPECT_TRUE(web_contents->HasRecentInteraction());
   EXPECT_EQ(0, observer.paste_count());
 
   // kPaste updates HasRecentInteraction() and fires
   // WebContentsObserver::OnPaste().
   EXPECT_TRUE(wcax->PerformEditAction(
-      /*env=*/nullptr, unique_id,
-      static_cast<int32_t>(ax::mojom::Action::kPaste)));
+      unique_id, static_cast<int32_t>(ax::mojom::Action::kPaste)));
   EXPECT_TRUE(web_contents->HasRecentInteraction());
   EXPECT_EQ(1, observer.paste_count());
 }

@@ -2681,7 +2681,7 @@ TEST_F(BrowserAccessibilityAndroidTest, SnapshotIdsDoNotCollideWithLiveTree) {
   ui::AXTreeUpdate update = MakeAXTreeUpdateForTesting(snapshot_root);
   MockWebContentsAccessibilityBase snapshot_wcax(&update);
 
-  int32_t snapshot_unique_id = snapshot_wcax.GetRootId(nullptr);
+  int32_t snapshot_unique_id = snapshot_wcax.GetRootId();
 
   // If the fix is active, snapshot_unique_id should be different from
   // live_unique_id.
@@ -2707,7 +2707,7 @@ TEST_F(BrowserAccessibilityAndroidTest, TwoSnapshotsDoNotCollide) {
 
   ui::AXTreeUpdate update1 = MakeAXTreeUpdateForTesting(root1);
   MockWebContentsAccessibilityBase wcax1(&update1);
-  int32_t unique_id1 = wcax1.GetRootId(nullptr);
+  int32_t unique_id1 = wcax1.GetRootId();
 
   ui::AXNodeData root2;
   root2.id = 1;  // Same Blink ID
@@ -2715,7 +2715,7 @@ TEST_F(BrowserAccessibilityAndroidTest, TwoSnapshotsDoNotCollide) {
 
   ui::AXTreeUpdate update2 = MakeAXTreeUpdateForTesting(root2);
   MockWebContentsAccessibilityBase wcax2(&update2);
-  int32_t unique_id2 = wcax2.GetRootId(nullptr);
+  int32_t unique_id2 = wcax2.GetRootId();
 
   // They should have different unique IDs.
   EXPECT_NE(unique_id1, unique_id2);
@@ -3691,7 +3691,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
   MockWebContentsAccessibilityBase wcax(&update);
 
   BrowserAccessibilityAndroid* root_node =
-      wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId(nullptr));
+      wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId());
   ASSERT_NE(nullptr, root_node);
   ASSERT_EQ(2U, root_node->PlatformChildCount());
 
@@ -3717,13 +3717,13 @@ TEST_F(BrowserAccessibilityAndroidTest,
   EXPECT_CALL(wcax, HandlePaneOpened(dialog_uid)).Times(1);
   EXPECT_CALL(wcax, HandlePaneOpened(inside_uid)).Times(0);
 
-  wcax.MoveAccessibilityFocus(nullptr, outside_uid, inside_uid);
+  wcax.MoveAccessibilityFocus(outside_uid, inside_uid);
 
   // Moving focus out of the dialog should trigger `HandlePaneClosed` with the
   // dialog container's unique ID.
   EXPECT_CALL(wcax, HandlePaneClosed(dialog_uid)).Times(1);
 
-  wcax.MoveAccessibilityFocus(nullptr, inside_uid, outside_uid);
+  wcax.MoveAccessibilityFocus(inside_uid, outside_uid);
 }
 
 // Regression test for crbug.com/576311150. TalkBack clears accessibility focus
@@ -3752,7 +3752,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
   MockWebContentsAccessibilityBase wcax(&update);
 
   BrowserAccessibilityAndroid* root_node =
-      wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId(nullptr));
+      wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId());
   ASSERT_NE(nullptr, root_node);
   auto* dialog_node =
       static_cast<BrowserAccessibilityAndroid*>(root_node->PlatformGetChild(0));
@@ -3768,9 +3768,9 @@ TEST_F(BrowserAccessibilityAndroidTest,
   EXPECT_CALL(wcax, HandlePaneClosed(testing::_)).Times(0);
 
   // Focus the button, clear focus, then focus the button again.
-  wcax.MoveAccessibilityFocus(nullptr, ui::kAXAndroidInvalidViewId, inside_uid);
-  wcax.MoveAccessibilityFocus(nullptr, inside_uid, ui::kAXAndroidInvalidViewId);
-  wcax.MoveAccessibilityFocus(nullptr, ui::kAXAndroidInvalidViewId, inside_uid);
+  wcax.MoveAccessibilityFocus(ui::kAXAndroidInvalidViewId, inside_uid);
+  wcax.MoveAccessibilityFocus(inside_uid, ui::kAXAndroidInvalidViewId);
+  wcax.MoveAccessibilityFocus(ui::kAXAndroidInvalidViewId, inside_uid);
 }
 
 // Regression test for crbug.com/493881306. Opening a dialog and moving
@@ -3811,7 +3811,7 @@ TEST_F(BrowserAccessibilityAndroidTest, TestDialogPaneOpenedDeduplication) {
   MockWebContentsAccessibilityBase wcax(&update);
 
   BrowserAccessibilityAndroid* root_node =
-      wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId(nullptr));
+      wcax.GetAXFromUniqueIDForTesting(wcax.GetRootId());
   ASSERT_NE(nullptr, root_node);
   ASSERT_EQ(3U, root_node->PlatformChildCount());
 
@@ -3840,8 +3840,8 @@ TEST_F(BrowserAccessibilityAndroidTest, TestDialogPaneOpenedDeduplication) {
     EXPECT_CALL(wcax, HandlePaneClosed(dialog_uid)).Times(1);
   }
   wcax.HandleDialogPaneOpened(dialog_uid);
-  wcax.MoveAccessibilityFocus(nullptr, outside_1_uid, inside_uid);
-  wcax.MoveAccessibilityFocus(nullptr, inside_uid, outside_1_uid);
+  wcax.MoveAccessibilityFocus(outside_1_uid, inside_uid);
+  wcax.MoveAccessibilityFocus(inside_uid, outside_1_uid);
   testing::Mock::VerifyAndClearExpectations(&wcax);
 
   // Case 2: Focus moves inside first, then SUBTREE_CREATED/ALERT fires.
@@ -3850,9 +3850,9 @@ TEST_F(BrowserAccessibilityAndroidTest, TestDialogPaneOpenedDeduplication) {
     EXPECT_CALL(wcax, HandlePaneOpened(dialog_uid)).Times(1);
     EXPECT_CALL(wcax, HandlePaneClosed(dialog_uid)).Times(1);
   }
-  wcax.MoveAccessibilityFocus(nullptr, outside_1_uid, inside_uid);
+  wcax.MoveAccessibilityFocus(outside_1_uid, inside_uid);
   wcax.HandleDialogPaneOpened(dialog_uid);
-  wcax.MoveAccessibilityFocus(nullptr, inside_uid, outside_1_uid);
+  wcax.MoveAccessibilityFocus(inside_uid, outside_1_uid);
   testing::Mock::VerifyAndClearExpectations(&wcax);
 
   // Case 3: Non-modal dialog opens, focus moves between outside buttons (no
@@ -3864,8 +3864,8 @@ TEST_F(BrowserAccessibilityAndroidTest, TestDialogPaneOpenedDeduplication) {
   }
   EXPECT_CALL(wcax, HandlePaneClosed(testing::_)).Times(0);
   wcax.HandleDialogPaneOpened(dialog_uid);
-  wcax.MoveAccessibilityFocus(nullptr, outside_1_uid, outside_2_uid);
-  wcax.MoveAccessibilityFocus(nullptr, outside_2_uid, inside_uid);
+  wcax.MoveAccessibilityFocus(outside_1_uid, outside_2_uid);
+  wcax.MoveAccessibilityFocus(outside_2_uid, inside_uid);
   testing::Mock::VerifyAndClearExpectations(&wcax);
 
   // Case 4: A dialog opens, becomes ignored or loses its dialog role while
@@ -5088,7 +5088,7 @@ TEST_F(BrowserAccessibilityAndroidTest,
   MockWebContentsAccessibilityBase wcax(
       MakeAXTreeUpdateForTesting(root, button1, button2, button3), &delegate);
 
-  int32_t root_uid = wcax.GetRootId(nullptr);
+  int32_t root_uid = wcax.GetRootId();
   BrowserAccessibilityAndroid* root_node =
       wcax.GetAXFromUniqueIDForTesting(root_uid);
   ASSERT_NE(nullptr, root_node);
@@ -5103,8 +5103,8 @@ TEST_F(BrowserAccessibilityAndroidTest,
   const int32_t button3_uid = get_uid(button3.id);
 
   // Invalid and untracked IDs return false without dispatching actions.
-  EXPECT_FALSE(wcax.HideTooltip(nullptr, ui::kAXAndroidInvalidViewId));
-  EXPECT_FALSE(wcax.HideTooltip(nullptr, 999999));
+  EXPECT_FALSE(wcax.HideTooltip(ui::kAXAndroidInvalidViewId));
+  EXPECT_FALSE(wcax.HideTooltip(999999));
   EXPECT_TRUE(delegate.actions().empty());
 
   auto remove_child = [&](std::vector<ui::AXNodeID> remaining_ids) {
@@ -5118,35 +5118,35 @@ TEST_F(BrowserAccessibilityAndroidTest,
 
   // Show tooltip on `button1`, remove `button1`, and confirm `HideTooltip()`
   // falls back to the root node once and clears tracked state.
-  ASSERT_TRUE(wcax.ShowTooltip(nullptr, button1_uid));
+  ASSERT_TRUE(wcax.ShowTooltip(button1_uid));
   delegate.clear_actions();
   ASSERT_TRUE(remove_child({button2.id, button3.id}));
   ASSERT_EQ(nullptr, wcax.GetAXFromUniqueIDForTesting(button1_uid));
-  EXPECT_TRUE(wcax.HideTooltip(nullptr, button1_uid));
+  EXPECT_TRUE(wcax.HideTooltip(button1_uid));
   ASSERT_EQ(1u, delegate.actions().size());
   EXPECT_EQ(ax::mojom::Action::kHideTooltip, delegate.actions()[0].action);
   EXPECT_EQ(root.id, delegate.actions()[0].target_node_id);
 
   delegate.clear_actions();
-  EXPECT_FALSE(wcax.HideTooltip(nullptr, button1_uid));
+  EXPECT_FALSE(wcax.HideTooltip(button1_uid));
   EXPECT_TRUE(delegate.actions().empty());
 
   // `HandleNavigate()` clears tracked tooltip state.
-  ASSERT_TRUE(wcax.ShowTooltip(nullptr, button2_uid));
+  ASSERT_TRUE(wcax.ShowTooltip(button2_uid));
   wcax.CallBaseHandleNavigate(root_uid);
   delegate.clear_actions();
   ASSERT_TRUE(remove_child({button3.id}));
   ASSERT_EQ(nullptr, wcax.GetAXFromUniqueIDForTesting(button2_uid));
-  EXPECT_FALSE(wcax.HideTooltip(nullptr, button2_uid));
+  EXPECT_FALSE(wcax.HideTooltip(button2_uid));
   EXPECT_TRUE(delegate.actions().empty());
 
   // `UpdateBrowserAccessibilityManager()` clears tracked tooltip state.
-  ASSERT_TRUE(wcax.ShowTooltip(nullptr, button3_uid));
+  ASSERT_TRUE(wcax.ShowTooltip(button3_uid));
   wcax.UpdateBrowserAccessibilityManager();
   delegate.clear_actions();
   ASSERT_TRUE(remove_child({}));
   ASSERT_EQ(nullptr, wcax.GetAXFromUniqueIDForTesting(button3_uid));
-  EXPECT_FALSE(wcax.HideTooltip(nullptr, button3_uid));
+  EXPECT_FALSE(wcax.HideTooltip(button3_uid));
   EXPECT_TRUE(delegate.actions().empty());
 }
 

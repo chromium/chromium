@@ -5,6 +5,8 @@
 #ifndef CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_BASE_H_
 #define CONTENT_BROWSER_ACCESSIBILITY_WEB_CONTENTS_ACCESSIBILITY_BASE_H_
 
+#include <stdint.h>
+
 #include <optional>
 #include <vector>
 
@@ -96,7 +98,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Methods called from Java via JNI
   // --------------------------------------------------------------------------
 
-  void DeleteEarly(JNIEnv* env);
+  void DeleteEarly();
 
   // To communicate over the JNI bridge, a BrowserAccessibilityManager needs to
   // have a reference to |this| object. There may be multiple BAMs for a given
@@ -112,9 +114,9 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Framework makes to get an AccessibilityNodeProvider, until the root manager
   // is connected to |this| (See #IsRootManagerConnected, below). This may
   // happen multiple times. See WebContentsAccessibilityImpl.java for more info.
-  void ConnectInstanceToRootManager(JNIEnv* env);
-  bool IsRootManagerConnected(JNIEnv* env);
-  bool IsAXModeChangeAllowed(JNIEnv* env);
+  void ConnectInstanceToRootManager();
+  bool IsRootManagerConnected();
+  bool IsAXModeChangeAllowed();
 
   // This method should only be used by the Auto-Disable accessibility feature.
   //
@@ -123,7 +125,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // disable the C++ -> Java bridge), then it will clear objects in memory.
   //
   // Note: Calling this method should be preceded by calling {SetBrowserAXMode}
-  void DisableRendererAccessibility(JNIEnv* env);
+  void DisableRendererAccessibility();
 
   // This method should only be used by the Auto-Disable accessibility feature.
   //
@@ -133,13 +135,11 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   //
   // Note: Calling this method should be followed by calling {SetBrowserAXMode}
   void ReEnableRendererAccessibility(
-      JNIEnv* env,
       jni_zero::JavaRef<JWebContents> jweb_contents);
 
   // This method turns on the renderer-side accessibility engine for this
   // web contents.
-  void SetBrowserAXMode(JNIEnv* env,
-                        bool is_known_screen_reader_enabled,
+  void SetBrowserAXMode(bool is_known_screen_reader_enabled,
                         bool is_complex_accessibility_service_enabled,
                         bool is_form_controls_candidate,
                         bool is_on_screen_mode_candidate,
@@ -149,23 +149,23 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   jni_zero::ScopedJavaLocalRef<jstring> GetSupportedHtmlElementTypes(
       JNIEnv* env);
 
-  void SetAllowImageDescriptions(JNIEnv* env, bool allow_image_descriptions);
+  void SetAllowImageDescriptions(bool allow_image_descriptions);
   void SetPasswordRules(JNIEnv* env,
                         bool should_respect_displayed_password_text,
                         bool should_expost_password_text);
 
   // Tree methods.
-  int32_t GetRootId(JNIEnv* env);
+  int32_t GetRootId();
   size_t GetAccessibilityTreeSizeForExperiment(JNIEnv* env);
-  bool IsNodeValid(JNIEnv* env, int32_t id);
+  bool IsNodeValid(int32_t id);
 
   void HitTest(JNIEnv* env, int32_t x, int32_t y);
 
   // Methods to get information about a specific node.
-  bool IsEditableText(JNIEnv* env, int32_t id);
-  bool IsFocused(JNIEnv* env, int32_t id);
-  bool IsTextSelectable(JNIEnv* env, int32_t id);
-  jni_zero::ScopedJavaLocalRef<jintArray> GetAbsolutePositionForNode(
+  bool IsEditableText(int32_t id);
+  bool IsFocused(int32_t id);
+  bool IsTextSelectable(int32_t id);
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetAbsolutePositionForNode(
       JNIEnv* env,
       int32_t unique_id);
 
@@ -188,29 +188,29 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Request that Blink perform a click action on node `id`. Returns false and
   // does not make the request if the node does not exist, is disabled, or is a
   // child of a disabled control.
-  bool Click(JNIEnv* env, int32_t id);
+  bool Click(int32_t id);
 
   // Request the Blink focus node `id`. Returns false and does not make the
   // request if the node does not exist.
-  bool Focus(JNIEnv* env, int32_t id);
+  bool Focus(int32_t id);
 
   // Request the Blink un-focus node `id`. Returns false and does not make the
   // request if the node does not exist.
-  bool Blur(JNIEnv* env);
+  bool Blur();
 
-  int32_t GetFocus(JNIEnv* env);
+  int32_t GetFocus();
 
   // Request the Blink expand node `id`. Returns false and does not make the
   // request if the node does not exist.
-  bool Expand(JNIEnv* env, int32_t id);
+  bool Expand(int32_t id);
 
   // Request the Blink collapse node `id`. Returns false and does not make the
   // request if the node does not exist.
-  bool Collapse(JNIEnv* env, int32_t id);
+  bool Collapse(int32_t id);
 
   // Request the Blink scroll node `id` into view. Returns false and does not
   // make the request if the node does not exist.
-  bool ScrollToMakeNodeVisible(JNIEnv* env, int32_t id);
+  bool ScrollToMakeNodeVisible(int32_t id);
 
   // Request the Blink set the text of node `id` to `value`. Returns false and
   // does not make the request if the node does not exist.
@@ -221,15 +221,14 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Request the Blink select the contents of node `id` between `start` and
   // `end`. Returns false and does not make the request if the node does not
   // exist.
-  bool SetSelection(JNIEnv* env, int32_t id, int32_t start, int32_t end);
+  bool SetSelection(int32_t id, int32_t start, int32_t end);
 
   // Request that Blink set an extended selection from `start_node_offset` in
   // `start_node_id` to `end_node_offset` in `end_node_id`. Returns false and
   // does not make the request if node `id` does not exist, either of the
   // `(node_id, node_offset, offset_type)` triples is not a valid selection
   // position, or if the range they form is invalid.
-  bool SetExtendedSelection(JNIEnv* env,
-                            int32_t id,
+  bool SetExtendedSelection(int32_t id,
                             int32_t start_node_id,
                             int32_t start_node_offset,
                             int32_t start_offset_type,
@@ -239,33 +238,33 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   // Request that Blink clear an extended selection on node `id`. Returns false
   // and does not make the request if the node does not exist.
-  bool ClearExtendedSelection(JNIEnv* env, int32_t id);
+  bool ClearExtendedSelection(int32_t id);
 
   // Dispatch Cut, Copy, Paste, or IME Enter (`ax::mojom::Action`) through
   // `RenderAccessibility` so it stays ordered with deferred accessibility edit
   // actions when `kAccessibilityAsyncActions` is enabled. Returns false when
   // the feature is disabled or the target frame/node is unavailable so Java
   // falls back to the legacy WebContents / ImeAdapter path.
-  bool PerformEditAction(JNIEnv* env, int32_t id, int32_t action);
+  bool PerformEditAction(int32_t id, int32_t action);
 
   // Request that Blink adjust the slider on node `id`, incrementing or
   // decrementing according to `increment`. Returns false and does not make the
   // request if the node does not exist, is disabled, or is not a slider.
-  bool AdjustSlider(JNIEnv* env, int32_t id, bool increment);
+  bool AdjustSlider(int32_t id, bool increment);
 
   // Request the Blink show the context menu on node `id`. Returns false and
   // does not make the request if the node does not exist.
-  bool ShowContextMenu(JNIEnv* env, int32_t id);
+  bool ShowContextMenu(int32_t id);
 
   // Programmatically show tooltip for the AXNode with the given ID; return true
   // if request is passed on to browser accessibility manager, false if node is
   // not found.
-  bool ShowTooltip(JNIEnv* env, int32_t id);
+  bool ShowTooltip(int32_t id);
 
   // Programmatically hide tooltip for the AXNode with the given ID; return true
   // if request is passed on to browser accessibility manager, false if node is
   // not found.
-  bool HideTooltip(JNIEnv* env, int32_t id);
+  bool HideTooltip(int32_t id);
 
   // Return the id of the next node in tree order in the direction given by
   // |forwards|, starting with |start_id|, that matches |element_type|,
@@ -289,7 +288,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // of our own selection in BrowserAccessibilityManager.java for static
   // text, but if this is an editable text node, updates the selected text
   // in Blink, too, and either way calls
-  // Java_BrowserAccessibilityManager_finishGranularityMove with the result.
+  // WebContentsAccessibilityImpl.finishGranularityMove with the result.
   bool MoveAtGranularity(JNIEnv* env,
                          int32_t granularity,
                          bool extend_selection,
@@ -305,49 +304,46 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // In addition, when a node gets accessibility focus we asynchronously
   // load inline text boxes for this node only, enabling more accurate
   // movement by granularities on this node.
-  void MoveAccessibilityFocus(JNIEnv* env,
-                              int32_t old_unique_id,
-                              int32_t new_unique_id);
+  void MoveAccessibilityFocus(int32_t old_unique_id, int32_t new_unique_id);
 
   // Sets the sequential focus starting point. This sends a message to the
   // renderer. The sequential focus starting point sets the node on which
   // tab/shift tab should continue without actually changing input focus.
-  bool SetSequentialFocusStartingPoint(JNIEnv* env, int32_t unique_id);
+  bool SetSequentialFocusStartingPoint(int32_t unique_id);
 
   // Returns true if the object is a slider.
-  bool IsSlider(JNIEnv* env, int32_t id);
+  bool IsSlider(int32_t id);
 
   // Accessibility methods to support navigation for autofill popup.
-  void OnAutofillPopupDisplayed(JNIEnv* env);
-  void OnAutofillPopupDismissed(JNIEnv* env);
-  int32_t GetIdForElementAfterElementHostingAutofillPopup(JNIEnv* env);
-  bool IsAutofillPopupNode(JNIEnv* env, int32_t id);
+  void OnAutofillPopupDisplayed();
+  void OnAutofillPopupDismissed();
+  int32_t GetIdForElementAfterElementHostingAutofillPopup();
+  bool IsAutofillPopupNode(int32_t id);
 
   // Scrolls any scrollable container by about 80% of one page in the
   // given direction, or 100% in the case of page scrolls.
-  bool Scroll(JNIEnv* env, int32_t id, int direction, bool is_page_scroll);
+  bool Scroll(int32_t id, int direction, bool is_page_scroll);
 
   // Sets value for range type nodes.
-  bool SetRangeValue(JNIEnv* env, int32_t id, float value);
+  bool SetRangeValue(int32_t id, float value);
 
   // Responds to a hover event without relying on the renderer for hit testing.
-  bool OnHoverEventNoRenderer(JNIEnv* env, float x, float y);
+  bool OnHoverEventNoRenderer(float x, float y);
 
   // Returns true if the given subtree has inline text box data, or if there
   // aren't any to load.
-  bool AreInlineTextBoxesLoaded(JNIEnv* env, int32_t id);
+  bool AreInlineTextBoxesLoaded(int32_t id);
 
   // Returns the length of the text node.
-  int32_t GetTextLength(JNIEnv* env, int32_t id);
+  int32_t GetTextLength(int32_t id);
 
   // Add a fake spelling error for testing spelling spannables.
-  void AddSpellingErrorForTesting(JNIEnv* env,
-                                  int32_t id,
+  void AddSpellingErrorForTesting(int32_t id,
                                   int32_t start_offset,
                                   int32_t end_offset);
 
   // Request loading inline text boxes for a given node.
-  void LoadInlineTextBoxes(JNIEnv* env, int32_t id);
+  void LoadInlineTextBoxes(int32_t id);
   void RecordInlineTextBoxMetrics(bool from_focus);
 
   // Get the bounds of each character for a given static text node,
@@ -355,7 +351,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // of ints is 4 times the length |len|, with the bounds being returned
   // as (left, top, right, bottom) in that order corresponding to a
   // android.graphics.RectF.
-  jni_zero::ScopedJavaLocalRef<jintArray> GetCharacterBoundingBoxes(
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetCharacterBoundingBoxes(
       JNIEnv* env,
       int32_t id,
       int32_t start,
@@ -370,11 +366,10 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
                     bool has_sent_previous_request);
 
   // Get the paint order for a given node.
-  int32_t GetPaintOrder(JNIEnv* env, int32_t unique_id);
+  int32_t GetPaintOrder(int32_t unique_id);
 
   // Request layout based actions for a given node.
   void RequestLayoutBasedActions(
-      JNIEnv* env,
       int32_t unique_id,
       jni_zero::JavaRef<JAccessibilityNodeInfoCompat> info);
 
@@ -384,8 +379,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
       int32_t unique_id);
 
   // Set a new max for TYPE_WINDOW_CONTENT_CHANGED events to fire.
-  void SetMaxContentChangedEventsToFireForTesting(JNIEnv* env,
-                                                  int32_t maxEvents) {
+  void SetMaxContentChangedEventsToFireForTesting(int32_t maxEvents) {
     // Consider a new |maxEvents| value of -1 to mean to reset to the default.
     if (maxEvents == -1) {
       max_content_changed_events_to_fire_ = kMaxContentChangedEventsToFire;
@@ -395,7 +389,7 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   }
 
   // Get the current max for TYPE_WINDOW_CONTENT_CHANGED events to fire.
-  int32_t GetMaxContentChangedEventsToFireForTesting(JNIEnv* env) {
+  int32_t GetMaxContentChangedEventsToFireForTesting() {
     return max_content_changed_events_to_fire_;
   }
 
@@ -403,11 +397,11 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   void ResetContentChangedEventsCounter() { content_changed_events_ = 0; }
 
   // Call the BrowserAccessibilityManager to trigger an kEndOfTest event.
-  void SignalEndOfTestForTesting(JNIEnv* env);
+  void SignalEndOfTestForTesting();
 
-  bool HasScopedAXModeForTesting(JNIEnv* env);
+  bool HasScopedAXModeForTesting();
 
-  bool AreAllChildTreesLoadedForTesting(JNIEnv* env);
+  bool AreAllChildTreesLoadedForTesting();
 
   // Helper methods to wrap strings with a JNI-friendly cache.
   // Note: This cache is only meant for common strings that might be shared
@@ -502,21 +496,21 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
 
   base::WeakPtr<WebContentsAccessibilityBase> GetWeakPtr();
 
-  jni_zero::ScopedJavaLocalRef<jintArray> GetChildIdsForTesting(
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetChildIdsForTesting(
       JNIEnv* env,
       int32_t unique_id);
 
-  jni_zero::ScopedJavaLocalRef<jintArray> GetChildIdsForExperiment(
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetChildIdsForExperiment(
       JNIEnv* env,
       int32_t unique_id);
 
-  jint GetParentIdForTesting(JNIEnv* env, int32_t unique_id);
+  int32_t GetParentIdForTesting(int32_t unique_id);
 
-  jni_zero::ScopedJavaLocalRef<jintArray> GetLabeledByNodeIdsForTesting(
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetLabeledByNodeIdsForTesting(
       JNIEnv* env,
       int32_t unique_id);
 
-  jni_zero::ScopedJavaLocalRef<jintArray> GetExtendedSelection(
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>> GetExtendedSelection(
       JNIEnv* env,
       int32_t unique_id);
 
@@ -524,9 +518,8 @@ class CONTENT_EXPORT WebContentsAccessibilityBase
   // Returns nullptr if neither selection start nor end is on the given node, or
   // `kAXAndroidUndefinedSelectionIndex` if either selection start or end is
   // not on it.
-  jni_zero::ScopedJavaLocalRef<jintArray> GetSelectionAsTextOffsetsForNode(
-      JNIEnv* env,
-      int32_t unique_id);
+  jni_zero::ScopedJavaLocalRef<JArray<int32_t>>
+  GetSelectionAsTextOffsetsForNode(JNIEnv* env, int32_t unique_id);
 
  private:
   friend class MockWebContentsAccessibilityBase;

@@ -473,7 +473,6 @@ IN_PROC_BROWSER_TEST_F(
   // Case 1: No accessibility services or password managers enabled (e.g.
   // framework probe during view/autofill structure query).
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/false,
       /*is_form_controls_candidate=*/false,
@@ -492,7 +491,6 @@ IN_PROC_BROWSER_TEST_F(
   // Case 2: Basic accessibility service enabled (neither complex nor screen
   // reader).
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/false,
       /*is_form_controls_candidate=*/false,
@@ -518,7 +516,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // Case 3: Password manager only (FormControls candidate).
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/false,
       /*is_form_controls_candidate=*/true,
@@ -534,7 +531,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // Case 4: Single basic on-screen service.
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/false,
       /*is_form_controls_candidate=*/false,
@@ -546,7 +542,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // Case 5: Complex user interaction accessibility service.
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/true,
       /*is_form_controls_candidate=*/false,
@@ -560,7 +555,6 @@ IN_PROC_BROWSER_TEST_F(
 
   // Case 6: Known screen reader (TalkBack) enabled.
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/true,
       /*is_complex_accessibility_service_enabled=*/true,
       /*is_form_controls_candidate=*/false,
@@ -581,7 +575,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Clean up wcax1 via DisableRendererAccessibility and verify everything
   // resets cleanly.
-  wcax1->DisableRendererAccessibility(/*env=*/nullptr);
+  wcax1->DisableRendererAccessibility();
   EXPECT_EQ(accessibility_state().GetAccessibilityMode(), ui::AXMode());
   EXPECT_EQ(accessibility_state().ActiveAssistiveTech(),
             ui::AssistiveTech::kNone);
@@ -601,7 +595,6 @@ IN_PROC_BROWSER_TEST_F(
 
   auto* wcax1 = new WebContentsAccessibilityBase(&web_contents1());
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/true,
       /*is_complex_accessibility_service_enabled=*/true,
       /*is_form_controls_candidate=*/false,
@@ -633,7 +626,6 @@ IN_PROC_BROWSER_TEST_F(
   // SetBrowserAXMode, `new_wc` receives the full accessibility mode.
   auto* wcax_new = new WebContentsAccessibilityBase(new_wc);
   wcax_new->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/true,
       /*is_complex_accessibility_service_enabled=*/true,
       /*is_form_controls_candidate=*/false,
@@ -664,7 +656,6 @@ IN_PROC_BROWSER_TEST_F(
   // background tab (e.g. restored at startup on desktop/phone).
   auto* wcax_bg = new WebContentsAccessibilityBase(&web_contents2());
   wcax_bg->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/false,
       /*is_form_controls_candidate=*/false,
@@ -680,7 +671,6 @@ IN_PROC_BROWSER_TEST_F(
   // Even when a basic accessibility service is enabled on the background tab,
   // the foreground tab (web_contents1) must remain at ui::AXMode().
   wcax_bg->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/false,
       /*is_form_controls_candidate=*/false,
@@ -691,7 +681,7 @@ IN_PROC_BROWSER_TEST_F(
   EXPECT_EQ(web_contents2().GetAccessibilityMode(), ui::kAXModeBasic);
 
   // When background tab auto-disables, its scoped mode is also released.
-  wcax_bg->DisableRendererAccessibility(/*env=*/nullptr);
+  wcax_bg->DisableRendererAccessibility();
   EXPECT_EQ(accessibility_state().GetAccessibilityMode(), ui::AXMode());
   EXPECT_EQ(web_contents2().GetAccessibilityMode(), ui::AXMode());
   EXPECT_EQ(web_contents1().GetAccessibilityMode(), ui::AXMode());
@@ -706,7 +696,6 @@ IN_PROC_BROWSER_TEST_F(ScopedAccessibilityModeTest,
 
   auto* wcax1 = new WebContentsAccessibilityBase(&web_contents1());
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/true,
       /*is_complex_accessibility_service_enabled=*/true,
       /*is_form_controls_candidate=*/false,
@@ -758,7 +747,6 @@ IN_PROC_BROWSER_TEST_F(ScopedAccessibilityModeTest,
 
   auto* wcax_extra = new WebContentsAccessibilityBase(extra_wc);
   wcax_extra->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/true,
       /*is_complex_accessibility_service_enabled=*/true,
       /*is_form_controls_candidate=*/false,
@@ -795,7 +783,7 @@ IN_PROC_BROWSER_TEST_F(
     if (auto* wcax = static_cast<WebContentsAccessibilityBase*>(
             wc->GetPrimaryMainFrame()
                 ->AccessibilityGetWebContentsAccessibility())) {
-      wcax->DisableRendererAccessibility(/*env=*/nullptr);
+      wcax->DisableRendererAccessibility();
     }
   }
   accessibility_state().SetActivationFromPlatformEnabled(true);
@@ -816,7 +804,6 @@ IN_PROC_BROWSER_TEST_F(
     wcax1 = new WebContentsAccessibilityBase(&web_contents1());
   }
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/true,
       /*is_complex_accessibility_service_enabled=*/true,
       /*is_form_controls_candidate=*/false,
@@ -839,7 +826,6 @@ IN_PROC_BROWSER_TEST_F(
   // Updating the outer WebContents AXMode also updates all attached inner
   // WebContents.
   wcax1->SetBrowserAXMode(
-      /*env=*/nullptr,
       /*is_known_screen_reader_enabled=*/false,
       /*is_complex_accessibility_service_enabled=*/false,
       /*is_form_controls_candidate=*/true,
@@ -851,7 +837,7 @@ IN_PROC_BROWSER_TEST_F(
 
   // Disabling renderer accessibility on the outer WebContents resets both the
   // outer and inner WebContents modes.
-  wcax1->DisableRendererAccessibility(/*env=*/nullptr);
+  wcax1->DisableRendererAccessibility();
   EXPECT_EQ(web_contents1().GetAccessibilityMode(), ui::AXMode());
   EXPECT_EQ(inner_before->GetAccessibilityMode(), ui::AXMode());
   EXPECT_EQ(inner_after->GetAccessibilityMode(), ui::AXMode());

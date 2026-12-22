@@ -562,19 +562,18 @@ ScopedJavaLocalRef<JMap<JMapKeyType, JArray<JArray<int32_t>>>> ToJavaRangesMap(
     const std::optional<absl::flat_hash_map<CppKeyType, RangePairs>>&
         text_style_map,
     void (*SetJavaMapValue)(JNIEnv*,
-                            jni_zero::JavaRef<jobject>,
+                            JavaRef<JMap<JMapKeyType, JArray<JArray<int32_t>>>>,
                             JniWrapperType,
-                            jni_zero::JavaRef<jintArray>,
-                            jni_zero::JavaRef<jintArray>),
+                            JavaRef<JArray<int32_t>>,
+                            JavaRef<JArray<int32_t>>),
     base::RepeatingCallback<JavaType(CppConstructableType)> to_java_map_key,
     int* ranges_count) {
   if (!text_style_map) {
     return nullptr;
   }
-  // The legacy `Java_*` helpers still erase the map to `jobject`, so
-  // `JMapKeyType` must match `SetJavaMapValue`.
   ScopedJavaLocalRef<JMap<JMapKeyType, JArray<JArray<int32_t>>>> java_map =
-      Java_AccessibilityNodeInfoUtils_createTextAttributeRangesMap(env);
+      AccessibilityNodeInfoUtilsJni::createTextAttributeRangesMap<JMapKeyType>(
+          env);
   for (const auto& entry : *text_style_map) {
     JavaType java_map_key = to_java_map_key.Run(entry.first);
     std::pair<std::vector<int>, std::vector<int>> pair =
@@ -594,9 +593,9 @@ ScopedJavaLocalRef<JMap<JFloat, JArray<JArray<int32_t>>>> ToJavaFloatRangesMap(
     JNIEnv* env,
     const std::optional<absl::flat_hash_map<float, RangePairs>>& text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap<JFloat>(
+  return ToJavaRangesMap(
       env, text_style_map,
-      &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapFloatValue,
+      &AccessibilityNodeInfoUtilsJni::setTextAttributeRangesMapFloatValue,
       base::BindRepeating(
           [](float value) { return static_cast<float>(value); }),
       ranges_count);
@@ -607,9 +606,9 @@ ScopedJavaLocalRef<JMap<JInteger, JArray<JArray<int32_t>>>> ToJavaIntRangesMap(
     JNIEnv* env,
     const std::optional<absl::flat_hash_map<T, RangePairs>>& text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap<JInteger>(
+  return ToJavaRangesMap(
       env, text_style_map,
-      &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapIntValue,
+      &AccessibilityNodeInfoUtilsJni::setTextAttributeRangesMapIntValue,
       base::BindRepeating([](T value) { return static_cast<int32_t>(value); }),
       ranges_count);
 }
@@ -620,9 +619,9 @@ ToJavaStringRangesMap(
     const std::optional<absl::flat_hash_map<std::u16string, RangePairs>>&
         text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap<jstring>(
+  return ToJavaRangesMap(
       env, text_style_map,
-      &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapStringValue,
+      &AccessibilityNodeInfoUtilsJni::setTextAttributeRangesMapStringValue,
       base::BindRepeating(&base::android::ConvertUTF16ToJavaString,
                           base::Unretained(env)),
       ranges_count);
@@ -851,7 +850,7 @@ WebContentsAccessibilityBase::~WebContentsAccessibilityBase() {
   // Clean up autofill popup proxy node in case the popup was not dismissed.
   DeleteAutofillPopupProxy();
 
-  Java_WebContentsAccessibilityImpl_onNativeObjectDestroyed(env, obj);
+  obj->onNativeObjectDestroyed(env);
 }
 
 void WebContentsAccessibilityBase::InnerWebContentsAttached(
@@ -874,8 +873,8 @@ void WebContentsAccessibilityBase::InnerWebContentsAttached(
 
 ScopedJavaLocalRef<JWebContentsAccessibilityImpl>
 WebContentsAccessibilityBase::GetJavaObject(JNIEnv* env) const {
-  return Java_WebContentsAccessibilityImpl_get(
-      env, reinterpret_cast<intptr_t>(this));
+  return WebContentsAccessibilityImplJni::get(env,
+                                              reinterpret_cast<intptr_t>(this));
 }
 
 ui::AXPlatformNodeId WebContentsAccessibilityBase::GetOrCreateAXNodeUniqueId(
@@ -892,7 +891,7 @@ void WebContentsAccessibilityBase::OnAXNodeDeleted(ui::AXNodeID ax_node_id) {
   ax_unique_ids_.erase(ax_node_id);
 }
 
-void WebContentsAccessibilityBase::ConnectInstanceToRootManager(JNIEnv* env) {
+void WebContentsAccessibilityBase::ConnectInstanceToRootManager() {
   BrowserAccessibilityManagerAndroid* manager =
       GetRootBrowserAccessibilityManager();
 
@@ -913,7 +912,7 @@ void WebContentsAccessibilityBase::UpdateBrowserAccessibilityManager() {
   }
 }
 
-void WebContentsAccessibilityBase::DeleteEarly(JNIEnv* env) {
+void WebContentsAccessibilityBase::DeleteEarly() {
   if (connector_) {
     connector_->DeleteEarly();
   } else {
@@ -921,7 +920,7 @@ void WebContentsAccessibilityBase::DeleteEarly(JNIEnv* env) {
   }
 }
 
-void WebContentsAccessibilityBase::DisableRendererAccessibility(JNIEnv* env) {
+void WebContentsAccessibilityBase::DisableRendererAccessibility() {
   // This method should only be called when |snapshot_root_manager_| is null,
   // which means this instance was constructed via a web contents and not an
   // AXTreeUpdate (e.g. for snapshots, frozen tabs, paint preview, etc).
@@ -951,7 +950,6 @@ void WebContentsAccessibilityBase::DisableRendererAccessibility(JNIEnv* env) {
 }
 
 void WebContentsAccessibilityBase::ReEnableRendererAccessibility(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   // This method should only be called when |snapshot_root_manager_| is null,
   // which means this instance was constructed via a web contents and not an
@@ -980,7 +978,6 @@ void WebContentsAccessibilityBase::ReEnableRendererAccessibility(
 }
 
 void WebContentsAccessibilityBase::SetBrowserAXMode(
-    JNIEnv* env,
     bool is_known_screen_reader_enabled,
     bool is_complex_accessibility_service_enabled,
     bool is_form_controls_candidate,
@@ -1072,16 +1069,15 @@ void WebContentsAccessibilityBase::SetBrowserAXMode(
   }
 }
 
-bool WebContentsAccessibilityBase::IsRootManagerConnected(JNIEnv* env) {
+bool WebContentsAccessibilityBase::IsRootManagerConnected() {
   return !!GetRootBrowserAccessibilityManager();
 }
 
-bool WebContentsAccessibilityBase::IsAXModeChangeAllowed(JNIEnv* env) {
+bool WebContentsAccessibilityBase::IsAXModeChangeAllowed() {
   return BrowserAccessibilityStateImpl::GetInstance()->IsAXModeChangeAllowed();
 }
 
 void WebContentsAccessibilityBase::SetAllowImageDescriptions(
-    JNIEnv* env,
     bool allow_image_descriptions) {
   allow_image_descriptions_ = allow_image_descriptions;
 }
@@ -1093,8 +1089,7 @@ WebContentsAccessibilityBase::GetAccessibilityFocus() const {
   if (obj.is_null()) {
     return nullptr;
   }
-  int32_t id =
-      Java_WebContentsAccessibilityImpl_getAccessibilityFocusId(env, obj);
+  int32_t id = obj->getAccessibilityFocusId(env);
   return GetAXFromUniqueID(id);
 }
 
@@ -1113,8 +1108,7 @@ void WebContentsAccessibilityBase::HandleContentChanged(
   if (content_changed_events_ < max_content_changed_events_to_fire_) {
     // If it's less than the max event count, fire the event on the specific
     // node that changed.
-    Java_WebContentsAccessibilityImpl_handleContentChanged(env, obj, unique_id,
-                                                           set_subtree_changed);
+    obj->handleContentChanged(env, unique_id, set_subtree_changed);
   } else if (content_changed_events_ == max_content_changed_events_to_fire_) {
     // If it's equal to the max event count, fire the event on the
     // root instead.
@@ -1124,8 +1118,8 @@ void WebContentsAccessibilityBase::HandleContentChanged(
       auto* root_node = static_cast<BrowserAccessibilityAndroid*>(
           root_manager->GetBrowserAccessibilityRoot());
       if (root_node) {
-        Java_WebContentsAccessibilityImpl_handleContentChanged(
-            env, obj, root_node->GetUniqueId(), /* set_subtree_changed */ true);
+        obj->handleContentChanged(env, root_node->GetUniqueId(),
+                                  /*setSubtreeChanged=*/true);
       }
     }
   }
@@ -1139,8 +1133,7 @@ void WebContentsAccessibilityBase::HandleFocusChanged(
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleFocusChanged(env, obj, unique_id,
-                                                       is_root_or_frame_root);
+  obj->handleFocusChanged(env, unique_id, is_root_or_frame_root);
 }
 
 void WebContentsAccessibilityBase::HandleCheckStateChanged(int32_t unique_id) {
@@ -1149,8 +1142,7 @@ void WebContentsAccessibilityBase::HandleCheckStateChanged(int32_t unique_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleCheckStateChanged(env, obj,
-                                                            unique_id);
+  obj->handleCheckStateChanged(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleClicked(int32_t unique_id) {
@@ -1159,7 +1151,7 @@ void WebContentsAccessibilityBase::HandleClicked(int32_t unique_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleClicked(env, obj, unique_id);
+  obj->handleClicked(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleMenuOpened(int32_t unique_id) {
@@ -1169,7 +1161,7 @@ void WebContentsAccessibilityBase::HandleMenuOpened(int32_t unique_id) {
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handleMenuOpened(env, obj, unique_id);
+  obj->handleMenuOpened(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleWindowContentChange(int32_t unique_id,
@@ -1179,8 +1171,7 @@ void WebContentsAccessibilityBase::HandleWindowContentChange(int32_t unique_id,
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleWindowContentChange(
-      env, obj, unique_id, subType);
+  obj->handleWindowContentChange(env, unique_id, subType);
 }
 
 void WebContentsAccessibilityBase::HandleScrollPositionChanged(
@@ -1190,8 +1181,7 @@ void WebContentsAccessibilityBase::HandleScrollPositionChanged(
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleScrollPositionChanged(env, obj,
-                                                                unique_id);
+  obj->handleScrollPositionChanged(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleSortDirectionChanged(
@@ -1202,8 +1192,7 @@ void WebContentsAccessibilityBase::HandleSortDirectionChanged(
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handleSortDirectionChanged(env, obj,
-                                                               unique_id);
+  obj->handleSortDirectionChanged(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleScrolledToAnchor(int32_t unique_id) {
@@ -1212,8 +1201,7 @@ void WebContentsAccessibilityBase::HandleScrolledToAnchor(int32_t unique_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleMoveAccessibilityFocus(env, obj,
-                                                                 unique_id);
+  obj->handleMoveAccessibilityFocus(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleDialogPaneOpened(int32_t unique_id) {
@@ -1240,7 +1228,7 @@ void WebContentsAccessibilityBase::HandlePaneOpened(int32_t unique_id) {
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handlePaneOpened(env, obj, unique_id);
+  obj->handlePaneOpened(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandlePaneClosed(int32_t unique_id) {
@@ -1250,7 +1238,7 @@ void WebContentsAccessibilityBase::HandlePaneClosed(int32_t unique_id) {
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handlePaneClosed(env, obj, unique_id);
+  obj->handlePaneClosed(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleAtomicLiveRegionChanged(
@@ -1328,8 +1316,7 @@ void WebContentsAccessibilityBase::HandleLiveRegionNodeChanged(
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handleLiveRegionNodeChanged(env, obj,
-                                                                unique_id);
+  obj->handleLiveRegionNodeChanged(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleDefaultActionVerbChanged(
@@ -1340,8 +1327,7 @@ void WebContentsAccessibilityBase::HandleDefaultActionVerbChanged(
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handleDefaultActionVerbChanged(env, obj,
-                                                                   unique_id);
+  obj->handleDefaultActionVerbChanged(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleTextSelectionChanged(
@@ -1351,8 +1337,7 @@ void WebContentsAccessibilityBase::HandleTextSelectionChanged(
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleTextSelectionChanged(env, obj,
-                                                               unique_id);
+  obj->handleTextSelectionChanged(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::HandleEditableTextChanged(int32_t unique_id,
@@ -1362,8 +1347,7 @@ void WebContentsAccessibilityBase::HandleEditableTextChanged(int32_t unique_id,
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleEditableTextChanged(
-      env, obj, unique_id, subType);
+  obj->handleEditableTextChanged(env, unique_id, subType);
 }
 
 void WebContentsAccessibilityBase::HandleSpinButtonStepIntent(
@@ -1382,22 +1366,20 @@ void WebContentsAccessibilityBase::HandleActiveDescendantChanged(
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handleMoveAccessibilityFocus(env, obj,
-                                                                 unique_id);
+  obj->handleMoveAccessibilityFocus(env, unique_id);
 }
 
-void WebContentsAccessibilityBase::SignalEndOfTestForTesting(JNIEnv* env) {
+void WebContentsAccessibilityBase::SignalEndOfTestForTesting() {
   ui::BrowserAccessibilityManager* manager =
       web_contents_->GetRootBrowserAccessibilityManager();
   manager->SignalEndOfTest();
 }
 
-bool WebContentsAccessibilityBase::HasScopedAXModeForTesting(JNIEnv* env) {
+bool WebContentsAccessibilityBase::HasScopedAXModeForTesting() {
   return scoped_accessibility_mode_ != nullptr;
 }
 
-bool WebContentsAccessibilityBase::AreAllChildTreesLoadedForTesting(
-    JNIEnv* env) {
+bool WebContentsAccessibilityBase::AreAllChildTreesLoadedForTesting() {
   if (!web_contents_ || web_contents_->IsLoading()) {
     return false;
   }
@@ -1437,7 +1419,7 @@ void WebContentsAccessibilityBase::HandleEndOfTestSignal() {
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_handleEndOfTestSignal(env, obj);
+  obj->handleEndOfTestSignal(env);
 }
 
 void WebContentsAccessibilityBase::HandleSliderChanged(int32_t unique_id) {
@@ -1446,7 +1428,7 @@ void WebContentsAccessibilityBase::HandleSliderChanged(int32_t unique_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleSliderChanged(env, obj, unique_id);
+  obj->handleSliderChanged(env, unique_id);
 }
 
 void WebContentsAccessibilityBase::SendDelayedWindowContentChangedEvent() {
@@ -1455,8 +1437,7 @@ void WebContentsAccessibilityBase::SendDelayedWindowContentChangedEvent() {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_sendDelayedWindowContentChangedEvent(env,
-                                                                         obj);
+  obj->sendDelayedWindowContentChangedEvent(env);
 }
 
 void WebContentsAccessibilityBase::HandleHover(int32_t unique_id) {
@@ -1465,7 +1446,7 @@ void WebContentsAccessibilityBase::HandleHover(int32_t unique_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleHover(env, obj, unique_id);
+  obj->handleHover(env, unique_id);
 }
 
 bool WebContentsAccessibilityBase::OnHoverEvent(
@@ -1476,9 +1457,8 @@ bool WebContentsAccessibilityBase::OnHoverEvent(
     return false;
   }
 
-  if (!Java_WebContentsAccessibilityImpl_onHoverEvent(
-          env, obj,
-          ui::MotionEventAndroid::GetAndroidAction(event.GetAction()))) {
+  if (!obj->onHoverEvent(
+          env, ui::MotionEventAndroid::GetAndroidAction(event.GetAction()))) {
     return false;
   }
 
@@ -1497,9 +1477,7 @@ bool WebContentsAccessibilityBase::OnHoverEvent(
   return true;
 }
 
-bool WebContentsAccessibilityBase::OnHoverEventNoRenderer(JNIEnv* env,
-                                                          float x,
-                                                          float y) {
+bool WebContentsAccessibilityBase::OnHoverEventNoRenderer(float x, float y) {
   gfx::PointF point = gfx::PointF(x, y);
   if (BrowserAccessibilityManagerAndroid* root_manager =
           GetRootBrowserAccessibilityManager()) {
@@ -1523,7 +1501,7 @@ void WebContentsAccessibilityBase::HandleNavigate(int32_t root_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleNavigate(env, obj, root_id);
+  obj->handleNavigate(env, root_id);
 }
 
 void WebContentsAccessibilityBase::HandleInitialLoadComplete(int32_t root_id) {
@@ -1532,8 +1510,7 @@ void WebContentsAccessibilityBase::HandleInitialLoadComplete(int32_t root_id) {
   if (obj.is_null()) {
     return;
   }
-  Java_WebContentsAccessibilityImpl_handleInitialLoadComplete(env, obj,
-                                                              root_id);
+  obj->handleInitialLoadComplete(env, root_id);
 }
 
 void WebContentsAccessibilityBase::UpdateMaxNodesInCache() {
@@ -1543,7 +1520,7 @@ void WebContentsAccessibilityBase::UpdateMaxNodesInCache() {
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_updateMaxNodesInCache(env, obj);
+  obj->updateMaxNodesInCache(env);
 }
 
 void WebContentsAccessibilityBase::ClearNodeInfoCacheForGivenId(
@@ -1554,8 +1531,7 @@ void WebContentsAccessibilityBase::ClearNodeInfoCacheForGivenId(
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_clearNodeInfoCacheForGivenId(env, obj,
-                                                                 unique_id);
+  obj->clearNodeInfoCacheForGivenId(env, unique_id);
 }
 
 // TODO(crbug.com/485227837): Remove experiment's methods
@@ -1567,12 +1543,12 @@ void WebContentsAccessibilityBase::ValidateA11yCacheForExperiment() {
     return;
   }
   ScopedJavaLocalRef<JFakeAndroidCache> obj =
-      Java_WebContentsAccessibilityImpl_getFakeAndroidCache(env, wcai_obj);
+      wcai_obj->getFakeAndroidCache(env);
   if (obj.is_null()) {
     return;
   }
 
-  Java_FakeAndroidCache_validateAccessibilityForExperiment(env, obj);
+  obj->validateAccessibilityForExperiment(env);
 }
 
 std::u16string
@@ -1585,8 +1561,7 @@ WebContentsAccessibilityBase::GenerateAccessibilityNodeInfoString(
   }
 
   return base::android::ConvertJavaStringToUTF16(
-      Java_WebContentsAccessibilityImpl_generateAccessibilityNodeInfoString(
-          env, obj, unique_id));
+      obj->generateAccessibilityNodeInfoString(env, unique_id));
 }
 
 ScopedJavaLocalRef<jstring>
@@ -1597,7 +1572,7 @@ WebContentsAccessibilityBase::GetSupportedHtmlElementTypes(JNIEnv* env) {
 
 WebContentsAccessibilityBase::WebContentsAccessibilityBase() = default;
 
-int32_t WebContentsAccessibilityBase::GetRootId(JNIEnv* env) {
+int32_t WebContentsAccessibilityBase::GetRootId() {
   if (BrowserAccessibilityManagerAndroid* root_manager =
           GetRootBrowserAccessibilityManager()) {
     auto* root = static_cast<BrowserAccessibilityAndroid*>(
@@ -1609,7 +1584,7 @@ int32_t WebContentsAccessibilityBase::GetRootId(JNIEnv* env) {
   return ui::kAXAndroidInvalidViewId;
 }
 
-bool WebContentsAccessibilityBase::IsNodeValid(JNIEnv* env, int32_t unique_id) {
+bool WebContentsAccessibilityBase::IsNodeValid(int32_t unique_id) {
   return GetAXFromUniqueID(unique_id) != nullptr;
 }
 
@@ -1620,8 +1595,7 @@ void WebContentsAccessibilityBase::HitTest(JNIEnv* env, int32_t x, int32_t y) {
   }
 }
 
-bool WebContentsAccessibilityBase::IsEditableText(JNIEnv* env,
-                                                  int32_t unique_id) {
+bool WebContentsAccessibilityBase::IsEditableText(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -1630,7 +1604,7 @@ bool WebContentsAccessibilityBase::IsEditableText(JNIEnv* env,
   return node->IsTextField();
 }
 
-bool WebContentsAccessibilityBase::IsFocused(JNIEnv* env, int32_t unique_id) {
+bool WebContentsAccessibilityBase::IsFocused(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -1639,8 +1613,7 @@ bool WebContentsAccessibilityBase::IsFocused(JNIEnv* env, int32_t unique_id) {
   return node->IsFocused();
 }
 
-bool WebContentsAccessibilityBase::IsTextSelectable(JNIEnv* env,
-                                                    int32_t unique_id) {
+bool WebContentsAccessibilityBase::IsTextSelectable(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -1664,7 +1637,7 @@ gfx::Rect WebContentsAccessibilityBase::GetAbsoluteBoundsForNode(
       dip_scale);
 }
 
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 WebContentsAccessibilityBase::GetAbsolutePositionForNode(JNIEnv* env,
                                                          int32_t unique_id) {
   if (!GetRootBrowserAccessibilityManager()) {
@@ -1714,8 +1687,8 @@ void WebContentsAccessibilityBase::UpdateAccessibilityNodeInfoBoundsRect(
   }
   bool is_offscreen = offscreen_result == ui::AXOffscreenResult::kOffscreen;
 
-  Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoLocation(
-      env, obj, info, unique_id, absolute_rect.x(), absolute_rect.y(),
+  obj->setAccessibilityNodeInfoLocation(
+      env, info, unique_id, absolute_rect.x(), absolute_rect.y(),
       parent_relative_rect.x(), parent_relative_rect.y(), absolute_rect.width(),
       absolute_rect.height(), is_offscreen);
 }
@@ -1741,8 +1714,7 @@ bool WebContentsAccessibilityBase::UpdateCachedAccessibilityNodeInfo(
     return false;
   }
   ScopedJavaLocalRef<JAccessibilityNodeInfoBuilder> obj =
-      Java_WebContentsAccessibilityImpl_getAccessibilityNodeInfoBuilder(
-          env, wcai_obj);
+      wcai_obj->getAccessibilityNodeInfoBuilder(env);
   if (obj.is_null()) {
     return false;
   }
@@ -1768,8 +1740,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoChildIds(
     child_ids.push_back(android_node.GetUniqueId());
   }
   if (child_ids.size()) {
-    Java_AccessibilityNodeInfoBuilder_addAccessibilityNodeInfoChildren(
-        env, obj, info, ToJavaIntArray(env, child_ids));
+    obj->addAccessibilityNodeInfoChildren(env, info,
+                                          ToJavaIntArray(env, child_ids));
   }
 }
 
@@ -1782,8 +1754,8 @@ void WebContentsAccessibilityBase::
   CHECK(!obj.is_null());
 
   int32_t unique_id = node->GetUniqueId();
-  Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoBooleanAttributes(
-      env, obj, info, unique_id, node->IsCheckable(), node->IsClickable(),
+  obj->setAccessibilityNodeInfoBooleanAttributes(
+      env, info, unique_id, node->IsCheckable(), node->IsClickable(),
       node->IsContentInvalid(), node->IsEnabled(), node->IsEditable(),
       node->IsFocusable(), node->IsFocused(), node->HasImage(),
       node->IsPasswordField(), node->IsScrollable(), node->IsSelected(),
@@ -1802,15 +1774,15 @@ void WebContentsAccessibilityBase::
   CHECK(!obj.is_null());
 
   int32_t unique_id = node->GetUniqueId();
-  Java_AccessibilityNodeInfoBuilder_addAccessibilityNodeInfoActions(
-      env, obj, info, unique_id, node->CanScrollForward(),
-      node->CanScrollBackward(), node->CanScrollUp(), node->CanScrollDown(),
-      node->CanScrollLeft(), node->CanScrollRight(), node->IsClickable(),
-      node->IsTextField(), node->IsEnabled(), node->IsEditable(),
-      node->IsFocusable(), node->IsFocused(), node->IsCollapsed(),
-      node->IsExpanded(), node->HasNonEmptyValue(),
-      !node->GetTextContentUTF16().empty(), node->IsSeekControl(),
-      node->IsFormDescendant(), !node->GetAndroidTooltipText().empty(),
+  obj->addAccessibilityNodeInfoActions(
+      env, info, unique_id, node->CanScrollForward(), node->CanScrollBackward(),
+      node->CanScrollUp(), node->CanScrollDown(), node->CanScrollLeft(),
+      node->CanScrollRight(), node->IsClickable(), node->IsTextField(),
+      node->IsEnabled(), node->IsEditable(), node->IsFocusable(),
+      node->IsFocused(), node->IsCollapsed(), node->IsExpanded(),
+      node->HasNonEmptyValue(), !node->GetTextContentUTF16().empty(),
+      node->IsSeekControl(), node->IsFormDescendant(),
+      !node->GetAndroidTooltipText().empty(),
       tooltip_showing_unique_id_ == unique_id);
 }
 
@@ -1823,8 +1795,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoBaseAttributes(
   CHECK(!obj.is_null());
 
   int32_t unique_id = node->GetUniqueId();
-  Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoBaseAttributes(
-      env, obj, info, unique_id, parent_id,
+  obj->setAccessibilityNodeInfoBaseAttributes(
+      env, info, unique_id, parent_id,
       GetCanonicalJNIString(env, node->GetClassName()),
       GetCanonicalJNIString(env, node->GetRoleString()),
       GetCanonicalJNIString(env, node->GetAndroidRoleDescription()),
@@ -1901,9 +1873,8 @@ void WebContentsAccessibilityBase::
   recorder.StopTimer(TextFormattingMetric::kToJavaDataDuration);
 
   recorder.StartTimer(TextFormattingMetric::kSetAniTextDuration);
-  Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoText(
-      env, obj, info, base::android::ConvertUTF16ToJavaString(env, text),
-      is_link,
+  obj->setAccessibilityNodeInfoText(
+      env, info, base::android::ConvertUTF16ToJavaString(env, text), is_link,
       base::android::ConvertUTF16ToJavaString(
           env, node->GetAndroidStateDescription()),
       base::android::ConvertUTF16ToJavaString(env,
@@ -1935,9 +1906,9 @@ void WebContentsAccessibilityBase::
   CHECK(!obj.is_null());
 
   bool is_link = ui::IsLink(node->GetRole());
-  ScopedJavaLocalRef<jintArray> java_suggestion_starts;
-  ScopedJavaLocalRef<jintArray> java_suggestion_ends;
-  ScopedJavaLocalRef<jobjectArray> java_suggestion_text;
+  ScopedJavaLocalRef<JArray<int32_t>> java_suggestion_starts;
+  ScopedJavaLocalRef<JArray<int32_t>> java_suggestion_ends;
+  ScopedJavaLocalRef<JArray<jstring>> java_suggestion_text;
   std::vector<int> suggestion_starts;
   std::vector<int> suggestion_ends;
   node->GetSuggestions(&suggestion_starts, &suggestion_ends);
@@ -1969,8 +1940,8 @@ void WebContentsAccessibilityBase::
   recorder.StopTimer(TextFormattingMetric::kGetTextContentDuration);
 
   recorder.StartTimer(TextFormattingMetric::kSetAniTextDuration);
-  Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoText(
-      env, obj, info, base::android::ConvertUTF16ToJavaString(env, text),
+  obj->setAccessibilityNodeInfoText(
+      env, info, base::android::ConvertUTF16ToJavaString(env, text),
       is_link
           ? base::android::ConvertUTF16ToJavaString(env, node->GetTargetUrl())
           : base::android::ConvertUTF16ToJavaString(env, std::u16string()),
@@ -2014,9 +1985,8 @@ void WebContentsAccessibilityBase::
   std::u16string element_id;
   if (node->GetString16Attribute(ax::mojom::StringAttribute::kHtmlId,
                                  &element_id)) {
-    Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoViewIdResourceName(
-        env, obj, info,
-        base::android::ConvertUTF16ToJavaString(env, element_id));
+    obj->setAccessibilityNodeInfoViewIdResourceName(
+        env, info, base::android::ConvertUTF16ToJavaString(env, element_id));
   }
 }
 
@@ -2028,8 +1998,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoCollectionInfo(
   CHECK(!obj.is_null());
 
   if (node->IsCollection()) {
-    Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoCollectionInfo(
-        env, obj, info,
+    obj->setAccessibilityNodeInfoCollectionInfo(
+        env, info,
         /* rowCount= */ node->RowCount().value_or(0),
         /* columnCount= */ node->ColumnCount().value_or(0),
         /* isHierarchical= */ node->IsHierarchical(),
@@ -2046,8 +2016,8 @@ void WebContentsAccessibilityBase::
   CHECK(!obj.is_null());
 
   if (node->IsCollectionItem() || node->IsTableHeader()) {
-    Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoCollectionItemInfo(
-        env, obj, info,
+    obj->setAccessibilityNodeInfoCollectionItemInfo(
+        env, info,
         /* rowIndex= */ node->RowIndex().value_or(0),
         /* rowSpan= */ node->RowSpan().value_or(0),
         /* columnIndex= */ node->ColumnIndex().value_or(0),
@@ -2068,8 +2038,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoRangeInfo(
   // "large"), do not set the RangeInfo object and instead rely on announcing
   // the aria-valuetext value, which will be included in the node's text value.
   if (node->IsRangeControlWithoutAriaValueText()) {
-    Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoRangeInfo(
-        env, obj, info,
+    obj->setAccessibilityNodeInfoRangeInfo(
+        env, info,
         /* rangeType= */ node->AndroidRangeType(),
         /* min= */ node->RangeMin(),
         /* max= */ node->RangeMax(),
@@ -2085,8 +2055,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoPaneTitle(
   CHECK(!obj.is_null());
 
   if (node->ShouldUsePaneTitle()) {
-    Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoPaneTitle(
-        env, obj, info,
+    obj->setAccessibilityNodeInfoPaneTitle(
+        env, info,
         base::android::ConvertUTF16ToJavaString(env,
                                                 node->GetAndroidPaneTitle()));
   }
@@ -2100,8 +2070,8 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoSelection(
   CHECK(!obj.is_null());
 
   if (node->IsTextField()) {
-    Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoSelectionAttrs(
-        env, obj, info,
+    obj->setAccessibilityNodeInfoSelectionAttrs(
+        env, info,
         /* selectionStart= */ node->GetSelectionStart(),
         /* selectionEnd= */ node->GetSelectionEnd());
   }
@@ -2124,16 +2094,15 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoSelection(
       focused_manager->GetSelectionRange();
 
   if (selection.has_value()) {
-    Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoExtendedSelectionAttrs(
-        env, obj, info, selection->anchor.node->GetUniqueId(),
+    obj->setAccessibilityNodeInfoExtendedSelectionAttrs(
+        env, info, selection->anchor.node->GetUniqueId(),
         selection->anchor.offset,
         static_cast<int32_t>(selection->anchor.offset_type),
         selection->focus.node->GetUniqueId(), selection->focus.offset,
         static_cast<int32_t>(selection->focus.offset_type));
     return;
   }
-  Java_AccessibilityNodeInfoBuilder_clearAccessibilityNodeInfoExtendedSelectionAttrs(
-      env, obj, info);
+  obj->clearAccessibilityNodeInfoExtendedSelectionAttrs(env, info);
 }
 
 void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoMathAttributes(
@@ -2148,13 +2117,13 @@ void WebContentsAccessibilityBase::PopulateAccessibilityNodeInfoMathAttributes(
     return;
   }
 
-  Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoMathAttributes(
-      env, obj, info, base::android::ConvertUTF8ToJavaString(env, math_tag),
+  obj->setAccessibilityNodeInfoMathAttributes(
+      env, info, base::android::ConvertUTF8ToJavaString(env, math_tag),
       base::android::ConvertUTF8ToJavaString(env, node->GetMathIntent()),
       base::android::ConvertUTF8ToJavaString(env, node->GetMathArg()));
 }
 
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 WebContentsAccessibilityBase::GetExtendedSelection(JNIEnv* env,
                                                    int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
@@ -2203,7 +2172,7 @@ WebContentsAccessibilityBase::GetExtendedSelection(JNIEnv* env,
   return ToJavaIntArray(env, selection_data);
 }
 
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 WebContentsAccessibilityBase::GetSelectionAsTextOffsetsForNode(
     JNIEnv* env,
     int32_t unique_id) {
@@ -2279,8 +2248,7 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityNodeInfo(
     return false;
   }
   ScopedJavaLocalRef<JAccessibilityNodeInfoBuilder> obj =
-      Java_WebContentsAccessibilityImpl_getAccessibilityNodeInfoBuilder(
-          env, wcai_obj);
+      wcai_obj->getAccessibilityNodeInfoBuilder(env);
   if (obj.is_null()) {
     return false;
   }
@@ -2327,12 +2295,12 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityEvent(
   }
 
   // We will always set boolean, classname, list and scroll attributes.
-  Java_WebContentsAccessibilityImpl_setAccessibilityEventBaseAttributes(
-      env, obj, event, node->IsChecked(), node->IsEnabled(),
-      node->IsPasswordField(), node->IsScrollable(),
-      node->GetItemIndex().value_or(0), node->GetItemCount().value_or(0),
-      node->GetScrollX(), node->GetScrollY(), node->GetMaxScrollX(),
-      node->GetMaxScrollY(), GetCanonicalJNIString(env, node->GetClassName()));
+  obj->setAccessibilityEventBaseAttributes(
+      env, event, node->IsChecked(), node->IsEnabled(), node->IsPasswordField(),
+      node->IsScrollable(), node->GetItemIndex().value_or(0),
+      node->GetItemCount().value_or(0), node->GetScrollX(), node->GetScrollY(),
+      node->GetMaxScrollX(), node->GetMaxScrollY(),
+      GetCanonicalJNIString(env, node->GetClassName()));
 
   switch (event_type) {
     case ANDROID_ACCESSIBILITY_EVENT_TEXT_CHANGED: {
@@ -2360,8 +2328,8 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityEvent(
         removed_count = 0;
       }
 
-      Java_WebContentsAccessibilityImpl_setAccessibilityEventTextChangedAttrs(
-          env, obj, event, from_index, added_count, removed_count,
+      obj->setAccessibilityEventTextChangedAttrs(
+          env, event, from_index, added_count, removed_count,
           base::android::ConvertUTF16ToJavaString(env, before_text),
           base::android::ConvertUTF16ToJavaString(env, text));
       break;
@@ -2378,8 +2346,8 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityEvent(
             selection_end == ui::kAXAndroidUndefinedSelectionIndex) {
           return false;
         }
-        Java_WebContentsAccessibilityImpl_setAccessibilityEventSelectionAttrs(
-            env, obj, event, selection_start, selection_end,
+        obj->setAccessibilityEventSelectionAttrs(
+            env, event, selection_start, selection_end,
             node->GetEditableTextLength(),
             base::android::ConvertUTF16ToJavaString(env, text));
       }
@@ -2392,7 +2360,7 @@ bool WebContentsAccessibilityBase::PopulateAccessibilityEvent(
   return true;
 }
 
-bool WebContentsAccessibilityBase::Click(JNIEnv* env, int32_t unique_id) {
+bool WebContentsAccessibilityBase::Click(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -2419,7 +2387,7 @@ bool WebContentsAccessibilityBase::Click(JNIEnv* env, int32_t unique_id) {
   return false;
 }
 
-bool WebContentsAccessibilityBase::Expand(JNIEnv* env, int32_t id) {
+bool WebContentsAccessibilityBase::Expand(int32_t id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(id);
   if (!node) {
     return false;
@@ -2428,7 +2396,7 @@ bool WebContentsAccessibilityBase::Expand(JNIEnv* env, int32_t id) {
   return true;
 }
 
-bool WebContentsAccessibilityBase::Collapse(JNIEnv* env, int32_t id) {
+bool WebContentsAccessibilityBase::Collapse(int32_t id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(id);
   if (!node) {
     return false;
@@ -2437,7 +2405,7 @@ bool WebContentsAccessibilityBase::Collapse(JNIEnv* env, int32_t id) {
   return true;
 }
 
-bool WebContentsAccessibilityBase::Focus(JNIEnv* env, int32_t unique_id) {
+bool WebContentsAccessibilityBase::Focus(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -2446,7 +2414,7 @@ bool WebContentsAccessibilityBase::Focus(JNIEnv* env, int32_t unique_id) {
   return true;
 }
 
-bool WebContentsAccessibilityBase::Blur(JNIEnv* env) {
+bool WebContentsAccessibilityBase::Blur() {
   if (BrowserAccessibilityManagerAndroid* root_manager =
           GetRootBrowserAccessibilityManager()) {
     root_manager->SetFocus(*root_manager->GetBrowserAccessibilityRoot());
@@ -2455,7 +2423,7 @@ bool WebContentsAccessibilityBase::Blur(JNIEnv* env) {
   return false;
 }
 
-int32_t WebContentsAccessibilityBase::GetFocus(JNIEnv* env) {
+int32_t WebContentsAccessibilityBase::GetFocus() {
   BrowserAccessibilityManagerAndroid* root_manager =
       GetRootBrowserAccessibilityManager();
   if (!root_manager) {
@@ -2473,8 +2441,7 @@ int32_t WebContentsAccessibilityBase::GetFocus(JNIEnv* env) {
       ->GetUniqueId();
 }
 
-bool WebContentsAccessibilityBase::ScrollToMakeNodeVisible(JNIEnv* env,
-                                                           int32_t unique_id) {
+bool WebContentsAccessibilityBase::ScrollToMakeNodeVisible(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -2497,8 +2464,7 @@ bool WebContentsAccessibilityBase::SetTextFieldValue(JNIEnv* env,
   return true;
 }
 
-bool WebContentsAccessibilityBase::SetSelection(JNIEnv* env,
-                                                int32_t unique_id,
+bool WebContentsAccessibilityBase::SetSelection(int32_t unique_id,
                                                 int32_t start,
                                                 int32_t end) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
@@ -2513,7 +2479,6 @@ bool WebContentsAccessibilityBase::SetSelection(JNIEnv* env,
 }
 
 bool WebContentsAccessibilityBase::SetExtendedSelection(
-    JNIEnv* env,
     int32_t id,
     int32_t start_node_id,
     int32_t start_node_offset,
@@ -2617,8 +2582,7 @@ bool WebContentsAccessibilityBase::SetExtendedSelection(
   return true;
 }
 
-bool WebContentsAccessibilityBase::ClearExtendedSelection(JNIEnv* env,
-                                                          int32_t id) {
+bool WebContentsAccessibilityBase::ClearExtendedSelection(int32_t id) {
   // The action is only accepted on the root of the main frame's tree, for the
   // same reason as in `SetExtendedSelection`.
   BrowserAccessibilityManagerAndroid* root_manager =
@@ -2640,8 +2604,7 @@ bool WebContentsAccessibilityBase::ClearExtendedSelection(JNIEnv* env,
   return true;
 }
 
-bool WebContentsAccessibilityBase::PerformEditAction(JNIEnv* env,
-                                                     int32_t unique_id,
+bool WebContentsAccessibilityBase::PerformEditAction(int32_t unique_id,
                                                      int32_t action) {
   if (!features::IsAccessibilityAsyncActionsEnabled() || !web_contents_) {
     return false;
@@ -2701,8 +2664,7 @@ bool WebContentsAccessibilityBase::PerformEditAction(JNIEnv* env,
   return true;
 }
 
-bool WebContentsAccessibilityBase::AdjustSlider(JNIEnv* env,
-                                                int32_t unique_id,
+bool WebContentsAccessibilityBase::AdjustSlider(int32_t unique_id,
                                                 bool increment) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
@@ -2724,8 +2686,7 @@ bool WebContentsAccessibilityBase::AdjustSlider(JNIEnv* env,
   return true;
 }
 
-bool WebContentsAccessibilityBase::ShowContextMenu(JNIEnv* env,
-                                                   int32_t unique_id) {
+bool WebContentsAccessibilityBase::ShowContextMenu(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -2734,7 +2695,7 @@ bool WebContentsAccessibilityBase::ShowContextMenu(JNIEnv* env,
   return true;
 }
 
-bool WebContentsAccessibilityBase::ShowTooltip(JNIEnv* env, int32_t unique_id) {
+bool WebContentsAccessibilityBase::ShowTooltip(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (node) {
     node->manager()->ShowTooltip(*node);
@@ -2744,7 +2705,7 @@ bool WebContentsAccessibilityBase::ShowTooltip(JNIEnv* env, int32_t unique_id) {
   return false;
 }
 
-bool WebContentsAccessibilityBase::HideTooltip(JNIEnv* env, int32_t unique_id) {
+bool WebContentsAccessibilityBase::HideTooltip(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   const bool is_tracked = unique_id != ui::kAXAndroidInvalidViewId &&
                           tooltip_showing_unique_id_ == unique_id;
@@ -2944,18 +2905,17 @@ bool WebContentsAccessibilityBase::MoveAtGranularity(JNIEnv* env,
     if (obj.is_null()) {
       return false;
     }
-    Java_WebContentsAccessibilityImpl_finishGranularityMove(
-        env, obj,
-        base::android::ConvertUTF16ToJavaString(env,
-                                                node->GetTextContentUTF16()),
-        extend_selection, start_index, end_index, forwards);
+    obj->finishGranularityMove(env,
+                               base::android::ConvertUTF16ToJavaString(
+                                   env, node->GetTextContentUTF16()),
+                               extend_selection, start_index, end_index,
+                               forwards);
     return true;
   }
   return false;
 }
 
-int32_t WebContentsAccessibilityBase::GetTextLength(JNIEnv* env,
-                                                    int32_t unique_id) {
+int32_t WebContentsAccessibilityBase::GetTextLength(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return -1;
@@ -2965,7 +2925,6 @@ int32_t WebContentsAccessibilityBase::GetTextLength(JNIEnv* env,
 }
 
 void WebContentsAccessibilityBase::AddSpellingErrorForTesting(
-    JNIEnv* env,
     int32_t unique_id,
     int32_t start_offset,
     int32_t end_offset) {
@@ -3028,7 +2987,6 @@ void WebContentsAccessibilityBase::RecordInlineTextBoxMetrics(bool from_focus) {
 }
 
 void WebContentsAccessibilityBase::MoveAccessibilityFocus(
-    JNIEnv* env,
     int32_t old_unique_id,
     int32_t new_unique_id) {
   BrowserAccessibilityAndroid* old_node = GetAXFromUniqueID(old_unique_id);
@@ -3076,7 +3034,6 @@ void WebContentsAccessibilityBase::MoveAccessibilityFocus(
 }
 
 bool WebContentsAccessibilityBase::SetSequentialFocusStartingPoint(
-    JNIEnv* env,
     int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
@@ -3086,7 +3043,7 @@ bool WebContentsAccessibilityBase::SetSequentialFocusStartingPoint(
   return true;
 }
 
-bool WebContentsAccessibilityBase::IsSlider(JNIEnv* env, int32_t unique_id) {
+bool WebContentsAccessibilityBase::IsSlider(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -3095,7 +3052,7 @@ bool WebContentsAccessibilityBase::IsSlider(JNIEnv* env, int32_t unique_id) {
   return node->GetRole() == ax::mojom::Role::kSlider;
 }
 
-void WebContentsAccessibilityBase::OnAutofillPopupDisplayed(JNIEnv* env) {
+void WebContentsAccessibilityBase::OnAutofillPopupDisplayed() {
   BrowserAccessibilityManagerAndroid* root_manager =
       GetRootBrowserAccessibilityManager();
   if (!root_manager) {
@@ -3132,15 +3089,14 @@ void WebContentsAccessibilityBase::OnAutofillPopupDisplayed(JNIEnv* env) {
   g_element_hosting_autofill_popup_unique_id = android_node->GetUniqueId();
 }
 
-void WebContentsAccessibilityBase::OnAutofillPopupDismissed(JNIEnv* env) {
+void WebContentsAccessibilityBase::OnAutofillPopupDismissed() {
   g_element_hosting_autofill_popup_unique_id = -1;
   g_element_after_element_hosting_autofill_popup_unique_id = -1;
   DeleteAutofillPopupProxy();
 }
 
-int32_t
-WebContentsAccessibilityBase::GetIdForElementAfterElementHostingAutofillPopup(
-    JNIEnv* env) {
+int32_t WebContentsAccessibilityBase::
+    GetIdForElementAfterElementHostingAutofillPopup() {
   if (g_element_after_element_hosting_autofill_popup_unique_id == -1 ||
       !GetAXFromUniqueID(
           g_element_after_element_hosting_autofill_popup_unique_id)) {
@@ -3150,8 +3106,7 @@ WebContentsAccessibilityBase::GetIdForElementAfterElementHostingAutofillPopup(
   return g_element_after_element_hosting_autofill_popup_unique_id;
 }
 
-bool WebContentsAccessibilityBase::IsAutofillPopupNode(JNIEnv* env,
-                                                       int32_t unique_id) {
+bool WebContentsAccessibilityBase::IsAutofillPopupNode(int32_t unique_id) {
   auto* android_node =
       static_cast<BrowserAccessibilityAndroid*>(g_autofill_popup_proxy_node);
 
@@ -3159,8 +3114,7 @@ bool WebContentsAccessibilityBase::IsAutofillPopupNode(JNIEnv* env,
          android_node->GetUniqueId() == unique_id;
 }
 
-bool WebContentsAccessibilityBase::Scroll(JNIEnv* env,
-                                          int32_t unique_id,
+bool WebContentsAccessibilityBase::Scroll(int32_t unique_id,
                                           int direction,
                                           bool is_page_scroll) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
@@ -3171,8 +3125,7 @@ bool WebContentsAccessibilityBase::Scroll(JNIEnv* env,
   return node->Scroll(direction, is_page_scroll);
 }
 
-bool WebContentsAccessibilityBase::SetRangeValue(JNIEnv* env,
-                                                 int32_t unique_id,
+bool WebContentsAccessibilityBase::SetRangeValue(int32_t unique_id,
                                                  float value) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
@@ -3199,8 +3152,7 @@ bool WebContentsAccessibilityBase::SetRangeValue(JNIEnv* env,
   return true;
 }
 
-bool WebContentsAccessibilityBase::AreInlineTextBoxesLoaded(JNIEnv* env,
-                                                            int32_t unique_id) {
+bool WebContentsAccessibilityBase::AreInlineTextBoxesLoaded(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return false;
@@ -3209,8 +3161,7 @@ bool WebContentsAccessibilityBase::AreInlineTextBoxesLoaded(JNIEnv* env,
   return node->AreInlineTextBoxesLoaded();
 }
 
-void WebContentsAccessibilityBase::LoadInlineTextBoxes(JNIEnv* env,
-                                                       int32_t unique_id) {
+void WebContentsAccessibilityBase::LoadInlineTextBoxes(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (node) {
     node->manager()->LoadInlineTextBoxes(*node);
@@ -3218,7 +3169,7 @@ void WebContentsAccessibilityBase::LoadInlineTextBoxes(JNIEnv* env,
   }
 }
 
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 WebContentsAccessibilityBase::GetCharacterBoundingBoxes(JNIEnv* env,
                                                         int32_t unique_id,
                                                         int32_t start,
@@ -3304,8 +3255,7 @@ bool WebContentsAccessibilityBase::GetImageData(
     return false;
   }
   ScopedJavaLocalRef<JAccessibilityNodeInfoBuilder> obj =
-      Java_WebContentsAccessibilityImpl_getAccessibilityNodeInfoBuilder(
-          env, wcai_obj);
+      wcai_obj->getAccessibilityNodeInfoBuilder(env);
   if (obj.is_null()) {
     return false;
   }
@@ -3313,14 +3263,13 @@ bool WebContentsAccessibilityBase::GetImageData(
   // If the image data has been retrieved from the image data url successfully,
   // then convert it to a Java byte array and add it in the Bundle extras of
   // the node, and return true.
-  Java_AccessibilityNodeInfoBuilder_setAccessibilityNodeInfoImageData(
-      env, obj, info, base::android::ToJavaByteArray(env, image_data));
+  obj->setAccessibilityNodeInfoImageData(
+      env, info, base::android::ToJavaByteArray(env, image_data));
 
   return true;
 }
 
-int32_t WebContentsAccessibilityBase::GetPaintOrder(JNIEnv* env,
-                                                    int32_t unique_id) {
+int32_t WebContentsAccessibilityBase::GetPaintOrder(int32_t unique_id) {
   BrowserAccessibilityManagerAndroid* root_manager =
       GetRootBrowserAccessibilityManager();
   if (!root_manager) {
@@ -3336,7 +3285,6 @@ int32_t WebContentsAccessibilityBase::GetPaintOrder(JNIEnv* env,
 }
 
 void WebContentsAccessibilityBase::RequestLayoutBasedActions(
-    JNIEnv* env,
     int32_t unique_id,
     JavaRef<JAccessibilityNodeInfoCompat> info) {
   ui::BrowserAccessibility* node = GetAXFromUniqueID(unique_id);
@@ -3402,7 +3350,7 @@ void WebContentsAccessibilityBase::UpdateFrameInfo(float page_scale) {
     return;
   }
 
-  Java_WebContentsAccessibilityImpl_notifyFrameInfoInitialized(env, obj);
+  obj->notifyFrameInfoInitialized(env);
   frame_info_initialized_ = true;
 }
 
@@ -3416,13 +3364,12 @@ bool WebContentsAccessibilityBase::
     return false;
   }
   ScopedJavaLocalRef<JFakeAndroidCache> obj =
-      Java_WebContentsAccessibilityImpl_getFakeAndroidCache(env, wcai_obj);
+      wcai_obj->getFakeAndroidCache(env);
   if (obj.is_null()) {
     return false;
   }
   CHECK(features::kPreventWindowContentChangesForNodesNotLikelyInAndroid.Get());
-  return Java_FakeAndroidCache_isNodeLikelyKnownByAndroidFrameworkForExperiment(
-      env, obj, unique_id);
+  return obj->isNodeLikelyKnownByAndroidFrameworkForExperiment(env, unique_id);
 }
 
 ScopedJavaLocalRef<JMap<jstring, JArray<JArray<int32_t>>>>
@@ -3431,9 +3378,9 @@ WebContentsAccessibilityBase::ToJavaCanonicalStringRangesMap(
     const std::optional<absl::flat_hash_map<std::string, RangePairs>>&
         text_style_map,
     int* ranges_count) {
-  return ToJavaRangesMap<jstring>(
+  return ToJavaRangesMap(
       env, text_style_map,
-      &Java_AccessibilityNodeInfoUtils_setTextAttributeRangesMapStringValue,
+      &AccessibilityNodeInfoUtilsJni::setTextAttributeRangesMapStringValue,
       base::BindRepeating(
           [](WebContentsAccessibilityBase& node, JNIEnv* env,
              const std::string& value) {
@@ -3448,7 +3395,7 @@ WebContentsAccessibilityBase::GetWeakPtr() {
   return weak_ptr_factory_.GetWeakPtr();
 }
 
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 WebContentsAccessibilityBase::GetChildIdsForTesting(JNIEnv* env,
                                                     int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
@@ -3465,15 +3412,13 @@ WebContentsAccessibilityBase::GetChildIdsForTesting(JNIEnv* env,
 }
 
 // TODO(crbug.com/485227837): Rename experiment's methods
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 WebContentsAccessibilityBase::GetChildIdsForExperiment(JNIEnv* env,
                                                        int32_t unique_id) {
   return GetChildIdsForTesting(env, unique_id);
 }
 
-jint WebContentsAccessibilityBase::GetParentIdForTesting(  // IN-TEST
-    JNIEnv* env,
-    int32_t unique_id) {
+int32_t WebContentsAccessibilityBase::GetParentIdForTesting(int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
   if (!node) {
     return ui::kAXAndroidInvalidViewId;
@@ -3487,7 +3432,7 @@ jint WebContentsAccessibilityBase::GetParentIdForTesting(  // IN-TEST
   return static_cast<BrowserAccessibilityAndroid*>(parent)->GetUniqueId();
 }
 
-ScopedJavaLocalRef<jintArray>
+ScopedJavaLocalRef<JArray<int32_t>>
 WebContentsAccessibilityBase::GetLabeledByNodeIdsForTesting(JNIEnv* env,
                                                             int32_t unique_id) {
   BrowserAccessibilityAndroid* node = GetAXFromUniqueID(unique_id);
@@ -3498,13 +3443,11 @@ WebContentsAccessibilityBase::GetLabeledByNodeIdsForTesting(JNIEnv* env,
 }
 
 static int64_t JNI_WebContentsAccessibilityImpl_InitWithAXTree(
-    JNIEnv* env,
     ui::AXTreeUpdate* ax_tree) {
   return reinterpret_cast<intptr_t>(new WebContentsAccessibilityBase(ax_tree));
 }
 
 static int64_t JNI_WebContentsAccessibilityImpl_Init(
-    JNIEnv* env,
     JavaRef<JWebContents> jweb_contents) {
   WebContents* web_contents = WebContents::FromJavaWebContents(jweb_contents);
   // TODO(crbug.com/584572674): CHECK-exclusion:  Convert to a CHECK once we are

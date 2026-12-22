@@ -47,7 +47,7 @@ void CaptioningController::RenderViewReady() {
   ScopedJavaLocalRef<JCaptioningController> obj =
       GetFromWebContents(env, web_contents());
   if (!obj.is_null()) {
-    Java_CaptioningController_onRenderProcessChange(env, obj);
+    obj->onRenderProcessChange(env);
   }
 }
 
@@ -83,11 +83,10 @@ void CaptioningController::SetTextTrackSettings(
 ScopedJavaLocalRef<JCaptioningController>
 CaptioningController::GetFromWebContents(JNIEnv* env,
                                          WebContents* web_contents) {
-  return Java_CaptioningController_getFromWebContents(env, web_contents);
+  return CaptioningControllerJni::getFromWebContents(env, web_contents);
 }
 
-static void JNI_CaptioningController_Init(JNIEnv* env,
-                                          WebContents* web_contents) {
+static void JNI_CaptioningController_Init(WebContents* web_contents) {
   CHECK(web_contents);
   CaptioningController::CreateForWebContents(web_contents);
 }
