@@ -49,11 +49,11 @@ std::vector<jni_zero::ScopedJavaLocalRef<jobject>> ConvertInputPiecesToJava(
   for (const auto& piece : pieces) {
     switch (piece->which()) {
       case Tag::kToken:
-        java_inputs.push_back(Java_InputPieceHelper_fromToken(
+        java_inputs.push_back(InputPieceHelperJni::fromToken(
             env, static_cast<int>(piece->get_token())));
         break;
       case Tag::kText:
-        java_inputs.push_back(Java_InputPieceHelper_fromText(
+        java_inputs.push_back(InputPieceHelperJni::fromText(
             env,
             base::android::ConvertUTF8ToJavaString(env, piece->get_text())));
         break;
@@ -96,7 +96,7 @@ BackendSessionImplAndroid::BackendSessionImplAndroid(
 BackendSessionImplAndroid::~BackendSessionImplAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AiCoreSessionWrapper_onNativeDestroyed(env, java_session_);
+  java_session_->onNativeDestroyed(env);
 }
 
 void BackendSessionImplAndroid::Append(
@@ -157,14 +157,13 @@ void BackendSessionImplAndroid::Generate(
   // so disassemble the struct here and reassemble it in java.
   // Only passing the parameters that are supported on Android.
   jni_zero::ScopedJavaLocalRef<JGenerateOptions> java_generate_options =
-      Java_GenerateOptionsHelper_create(env, input->max_output_tokens);
+      GenerateOptionsHelperJni::create(env, input->max_output_tokens);
 
   std::vector<jni_zero::ScopedJavaLocalRef<jobject>> java_inputs =
       ConvertInputPiecesToJava(env, context_input_pieces_);
 
-  Java_AiCoreSessionWrapper_generate(
-      env, java_session_, reinterpret_cast<intptr_t>(this),
-      java_generate_options,
+  java_session_->generate(
+      env, reinterpret_cast<intptr_t>(this), java_generate_options,
       base::android::ToJavaArrayOfObjects(env, java_inputs));
 }
 
@@ -187,8 +186,8 @@ void BackendSessionImplAndroid::SizeInTokens(
 
   // Call Java method to count tokens. The result will be returned via
   // OnSizeInTokensResult callback.
-  Java_AiCoreSessionWrapper_getSizeInTokens(
-      env, java_session_, reinterpret_cast<int64_t>(this),
+  java_session_->getSizeInTokens(
+      env, reinterpret_cast<int64_t>(this),
       base::android::ToJavaArrayOfObjects(env, java_inputs));
 }
 
@@ -326,8 +325,7 @@ void BackendSessionImplAndroid::OnSizeInTokensResultOnSequence(uint32_t size) {
   }
 }
 
-static void JNI_AiCoreSessionWrapper_OnComplete(JNIEnv* env,
-                                                int64_t backend_session,
+static void JNI_AiCoreSessionWrapper_OnComplete(int64_t backend_session,
                                                 int32_t j_generate_result) {
   reinterpret_cast<BackendSessionImplAndroid*>(backend_session)
       ->OnComplete(static_cast<BackendSessionImplAndroid::GenerateResult>(
@@ -343,7 +341,6 @@ static void JNI_AiCoreSessionWrapper_OnResponse(
 }
 
 static void JNI_AiCoreSessionWrapper_OnSizeInTokensResult(
-    JNIEnv* env,
     int64_t backend_session,
     int32_t j_token_count) {
   // j_token_count cannot be negative, but just in case, clamp it to 0 as

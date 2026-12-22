@@ -18,13 +18,11 @@ mojom::UsbConfigurationInfoPtr UsbConfigurationAndroid::Convert(
     JNIEnv* env,
     jni_zero::JavaRef<JUsbConfiguration> usb_configuration) {
   ScopedJavaLocalRef<JChromeUsbConfiguration> wrapper =
-      Java_ChromeUsbConfiguration_create(env, usb_configuration);
+      ChromeUsbConfigurationJni::create(env, usb_configuration);
 
   mojom::UsbConfigurationInfoPtr config = BuildUsbConfigurationInfoPtr(
-      Java_ChromeUsbConfiguration_getConfigurationValue(env, wrapper),
-      Java_ChromeUsbConfiguration_isSelfPowered(env, wrapper),
-      Java_ChromeUsbConfiguration_isRemoteWakeup(env, wrapper),
-      Java_ChromeUsbConfiguration_getMaxPower(env, wrapper));
+      wrapper->getConfigurationValue(env), wrapper->isSelfPowered(env),
+      wrapper->isRemoteWakeup(env), wrapper->getMaxPower(env));
 
   ScopedJavaLocalRef<JArray<JUsbInterface>> interfaces_array =
       wrapper->getInterfaces(env);

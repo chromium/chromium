@@ -19,8 +19,7 @@ using device::LocationApiAdapterAndroid;
 using jni_zero::AttachCurrentThread;
 using jni_zero::JavaRef;
 
-static void JNI_LocationProviderAdapter_NewLocationAvailable(JNIEnv* env,
-                                                             double latitude,
+static void JNI_LocationProviderAdapter_NewLocationAvailable(double latitude,
                                                              double longitude,
                                                              double time_stamp,
                                                              bool has_altitude,
@@ -38,9 +37,8 @@ static void JNI_LocationProviderAdapter_NewLocationAvailable(JNIEnv* env,
 }
 
 static void JNI_LocationProviderAdapter_NewErrorAvailable(
-    JNIEnv* env,
     JavaRef<jstring> message) {
-  LocationApiAdapterAndroid::OnNewErrorAvailable(env, message);
+  LocationApiAdapterAndroid::OnNewErrorAvailable(message);
 }
 
 namespace device {
@@ -57,7 +55,7 @@ void LocationApiAdapterAndroid::Start(OnGeopositionCB on_geoposition_callback,
 
     DCHECK(java_location_provider_adapter_.is_null());
     java_location_provider_adapter_.Reset(
-        Java_LocationProviderAdapter_create(env));
+        LocationProviderAdapterJni::create(env));
   }
 
   // At this point we should have all our pre-conditions ready, and they'd only
@@ -65,8 +63,7 @@ void LocationApiAdapterAndroid::Start(OnGeopositionCB on_geoposition_callback,
   // start receiving notifications from java in the main thread looper until
   // Stop() is called.
   DCHECK(!java_location_provider_adapter_.is_null());
-  Java_LocationProviderAdapter_start(env, java_location_provider_adapter_,
-                                     high_accuracy);
+  java_location_provider_adapter_->start(env, high_accuracy);
 }
 
 void LocationApiAdapterAndroid::Stop() {
@@ -77,7 +74,7 @@ void LocationApiAdapterAndroid::Stop() {
   on_geoposition_callback_.Reset();
 
   JNIEnv* env = AttachCurrentThread();
-  Java_LocationProviderAdapter_stop(env, java_location_provider_adapter_);
+  java_location_provider_adapter_->stop(env);
   java_location_provider_adapter_.Reset();
 }
 
@@ -118,8 +115,7 @@ void LocationApiAdapterAndroid::OnNewLocationAvailable(double latitude,
 }
 
 // static
-void LocationApiAdapterAndroid::OnNewErrorAvailable(JNIEnv* env,
-                                                    JavaRef<jstring> message) {
+void LocationApiAdapterAndroid::OnNewErrorAvailable(JavaRef<jstring> message) {
   LocationApiAdapterAndroid* self = GetInstance();
   self->task_runner_->PostTask(
       FROM_HERE,

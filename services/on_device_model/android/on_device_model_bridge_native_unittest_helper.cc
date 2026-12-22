@@ -14,7 +14,7 @@ namespace on_device_model {
 OnDeviceModelBridgeNativeUnitTestHelper::
     OnDeviceModelBridgeNativeUnitTestHelper() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_helper_ = Java_OnDeviceModelBridgeNativeUnitTestHelper_create(env);
+  java_helper_ = OnDeviceModelBridgeNativeUnitTestHelperJni::create(env);
   settings_.Init(&java_helper_);
 }
 
@@ -23,13 +23,12 @@ OnDeviceModelBridgeNativeUnitTestHelper::
 
 void OnDeviceModelBridgeNativeUnitTestHelper::SetDefaultAiCoreFactory() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_setDefaultAiCoreFactory(env);
+  OnDeviceModelBridgeNativeUnitTestHelperJni::setDefaultAiCoreFactory(env);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::SetMockAiCoreFactory() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_setMockAiCoreFactory(
-      env, java_helper_);
+  java_helper_->setMockAiCoreFactory(env);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::VerifySessionParams(
@@ -38,49 +37,44 @@ void OnDeviceModelBridgeNativeUnitTestHelper::VerifySessionParams(
     int top_k,
     float temperature) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_verifySessionParams(
-      env, java_helper_, index, static_cast<int>(feature), top_k, temperature);
+  java_helper_->verifySessionParams(env, index, static_cast<int>(feature),
+                                    top_k, temperature);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::VerifyGenerateOptions(
     int index,
     int max_output_tokens) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_verifyGenerateOptions(
-      env, java_helper_, index, max_output_tokens);
+  java_helper_->verifyGenerateOptions(env, index, max_output_tokens);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::ResumeOnCompleteCallback() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_resumeOnCompleteCallback(
-      env, java_helper_);
+  java_helper_->resumeOnCompleteCallback(env);
 }
 
 bool OnDeviceModelBridgeNativeUnitTestHelper::HasPendingTokenCount() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_OnDeviceModelBridgeNativeUnitTestHelper_hasPendingTokenCount(
-      env, java_helper_);
+  return java_helper_->hasPendingTokenCount(env);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::ResumeTokenCount() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_resumeTokenCount(env,
-                                                                java_helper_);
+  java_helper_->resumeTokenCount(env);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::VerifyDownloaderParams(
     optimization_guide::proto::ModelExecutionFeature feature,
     bool require_persistent_mode) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_verifyDownloaderParams(
-      env, java_helper_, static_cast<int>(feature), require_persistent_mode);
+  java_helper_->verifyDownloaderParams(env, static_cast<int>(feature),
+                                       require_persistent_mode);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::TriggerDownloaderOnUnavailable(
     ModelDownloaderAndroid::DownloadFailureReason reason) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_triggerDownloaderOnUnavailable(
-      env, java_helper_, static_cast<int>(reason));
+  java_helper_->triggerDownloaderOnUnavailable(env, static_cast<int>(reason));
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::TriggerDownloaderOnAvailable(
@@ -91,51 +85,47 @@ void OnDeviceModelBridgeNativeUnitTestHelper::TriggerDownloaderOnAvailable(
       base::android::ConvertUTF8ToJavaString(env, name);
   jni_zero::ScopedJavaLocalRef<jstring> j_version =
       base::android::ConvertUTF8ToJavaString(env, version);
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_triggerDownloaderOnAvailable(
-      env, java_helper_, j_name, j_version);
+  java_helper_->triggerDownloaderOnAvailable(env, j_name, j_version);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::
     TriggerDestroyedDownloaderOnAvailable() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_triggerDestroyedDownloaderOnAvailable(
-      env, java_helper_);
+  java_helper_->triggerDestroyedDownloaderOnAvailable(env);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::
     TriggerDownloaderOnDownloadProgress(int64_t downloaded_bytes,
                                         int64_t total_bytes) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_triggerDownloaderOnDownloadProgress(
-      env, java_helper_, downloaded_bytes, total_bytes);
+  java_helper_->triggerDownloaderOnDownloadProgress(env, downloaded_bytes,
+                                                    total_bytes);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::
     TriggerDownloaderOnStatusCheckResult(
         ModelDownloaderAndroid::ModelStatus model_status) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_triggerDownloaderOnStatusCheckResult(
-      env, java_helper_, static_cast<int>(model_status));
+  java_helper_->triggerDownloaderOnStatusCheckResult(
+      env, static_cast<int>(model_status));
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::
     TriggerAllDownloadersOnStatusCheckResult(
         ModelDownloaderAndroid::ModelStatus model_status) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_triggerAllDownloadersOnStatusCheckResult(
-      env, java_helper_, static_cast<int>(model_status));
+  java_helper_->triggerAllDownloadersOnStatusCheckResult(
+      env, static_cast<int>(model_status));
 }
 
 int OnDeviceModelBridgeNativeUnitTestHelper::GetStatusCheckerCount() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return Java_OnDeviceModelBridgeNativeUnitTestHelper_getStatusCheckerCount(
-      env, java_helper_);
+  return java_helper_->getStatusCheckerCount(env);
 }
 
 void OnDeviceModelBridgeNativeUnitTestHelper::UnInstallModel() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_OnDeviceModelBridgeNativeUnitTestHelper_unInstallModel(env,
-                                                              java_helper_);
+  java_helper_->unInstallModel(env);
 }
 
 OnDeviceModelBridgeNativeUnitTestSettings::
@@ -148,32 +138,28 @@ void OnDeviceModelBridgeNativeUnitTestSettings::Init(
     jni_zero::ScopedJavaGlobalRef<JOnDeviceModelBridgeNativeUnitTestHelper>*
         java_helper) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_settings_ =
-      Java_OnDeviceModelBridgeNativeUnitTestHelper_getMockAiCoreSettings(
-          env, *java_helper);
+  java_settings_ = (*java_helper)->getMockAiCoreSettings(env);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::SetGenerateResult(
     BackendSessionImplAndroid::GenerateResult result) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MockAiCoreSettings_setGenerateResult(env, java_settings_,
-                                            static_cast<int>(result));
+  java_settings_->setGenerateResult(env, static_cast<int>(result));
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::SetCompleteAsync(
     bool complete_async) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MockAiCoreSettings_setCompleteAsync(env, java_settings_, complete_async);
+  java_settings_->setCompleteAsync(env, complete_async);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::SetDelayTokenCount(
     bool delay_token_count) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MockAiCoreSettings_setDelayTokenCount(env, java_settings_,
-                                             delay_token_count);
+  java_settings_->setDelayTokenCount(env, delay_token_count);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::
@@ -181,8 +167,8 @@ void OnDeviceModelBridgeNativeUnitTestSettings::
         bool session_callback_on_different_thread) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MockAiCoreSettings_setSessionCallbackOnDifferentThread(
-      env, java_settings_, session_callback_on_different_thread);
+  java_settings_->setSessionCallbackOnDifferentThread(
+      env, session_callback_on_different_thread);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::
@@ -190,33 +176,32 @@ void OnDeviceModelBridgeNativeUnitTestSettings::
         bool downloader_callback_on_different_thread) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MockAiCoreSettings_setDownloaderCallbackOnDifferentThread(
-      env, java_settings_, downloader_callback_on_different_thread);
+  java_settings_->setDownloaderCallbackOnDifferentThread(
+      env, downloader_callback_on_different_thread);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::SetDefaultStatusCheckResult(
     std::optional<ModelDownloaderAndroid::ModelStatus> status) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MockAiCoreSettings_setDefaultStatusCheckResult(
-      env, java_settings_, status.has_value() ? static_cast<int>(*status) : -1);
+  java_settings_->setDefaultStatusCheckResult(
+      env, status.has_value() ? static_cast<int>(*status) : -1);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::SetSizeInTokens(
     int size_in_tokens) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_MockAiCoreSettings_setSizeInTokens(env, java_settings_, size_in_tokens);
+  java_settings_->setSizeInTokens(env, size_in_tokens);
 }
 
 void OnDeviceModelBridgeNativeUnitTestSettings::SetExecuteResult(
     const std::vector<std::string>& execute_result) {
   CHECK(java_settings_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<jobjectArray> j_string_result =
+  jni_zero::ScopedJavaLocalRef<JArray<jstring>> j_string_result =
       base::android::ToJavaArrayOfStrings(env, execute_result);
-  Java_MockAiCoreSettings_setExecuteResult(env, java_settings_,
-                                           j_string_result);
+  java_settings_->setExecuteResult(env, j_string_result);
 }
 
 }  // namespace on_device_model

@@ -5,8 +5,6 @@
 #ifndef SERVICES_DEVICE_SERIAL_SERIAL_DEVICE_ENUMERATOR_ANDROID_H_
 #define SERVICES_DEVICE_SERIAL_SERIAL_DEVICE_ENUMERATOR_ANDROID_H_
 
-#include <jni.h>
-
 #include <cstdint>
 
 #include "base/memory/scoped_refptr.h"
@@ -58,19 +56,15 @@ class SerialDeviceEnumeratorAndroid : public SerialDeviceEnumerator {
                 ErrorCallback error_callback);
 
   // Methods called by Java.
-  void OpenPathCallbackViaJni(JNIEnv* env,
-                              const std::string& port_name,
-                              int32_t fd);
-  void ErrorCallbackViaJni(JNIEnv* env,
-                           const std::string& port_name,
+  void OpenPathCallbackViaJni(const std::string& port_name, int32_t fd);
+  void ErrorCallbackViaJni(const std::string& port_name,
                            const std::string& error_name,
                            const std::string& message);
-  void AddPortViaJni(JNIEnv* env,
-                     const std::string& name,
+  void AddPortViaJni(const std::string& name,
                      int32_t vendor_id,
                      int32_t product_id,
                      bool initial_enumeration);
-  void RemovePortViaJni(JNIEnv* env, const std::string& name);
+  void RemovePortViaJni(const std::string& name);
 
   // For testing
   void SetSerialManagerForTesting(

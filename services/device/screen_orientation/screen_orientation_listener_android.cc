@@ -31,7 +31,7 @@ ScreenOrientationListenerAndroid::~ScreenOrientationListenerAndroid() {
 void ScreenOrientationListenerAndroid::IsAutoRotateEnabledByUser(
     IsAutoRotateEnabledByUserCallback callback) {
   std::move(callback).Run(
-      Java_ScreenOrientationListener_isAutoRotateEnabledByUser(
+      ScreenOrientationListenerJni::isAutoRotateEnabledByUser(
           jni_zero::AttachCurrentThread()));
 }
 

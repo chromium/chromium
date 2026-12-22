@@ -15,18 +15,17 @@ namespace device {
 VibrationManagerAndroid::VibrationManagerAndroid(
     mojo::PendingRemote<mojom::VibrationManagerListener> listener)
     : VibrationManagerImpl(std::move(listener)) {
-  impl_.Reset(Java_VibrationManagerAndroid_getInstance(
-      jni_zero::AttachCurrentThread()));
+  impl_.Reset(
+      VibrationManagerAndroidJni::getInstance(jni_zero::AttachCurrentThread()));
 }
 VibrationManagerAndroid::~VibrationManagerAndroid() = default;
 
 void VibrationManagerAndroid::PlatformVibrate(int64_t milliseconds) {
-  Java_VibrationManagerAndroid_vibrate(jni_zero::AttachCurrentThread(), impl_,
-                                       milliseconds);
+  impl_->vibrate(jni_zero::AttachCurrentThread(), milliseconds);
 }
 
 void VibrationManagerAndroid::PlatformCancel() {
-  Java_VibrationManagerAndroid_cancel(jni_zero::AttachCurrentThread(), impl_);
+  impl_->cancel(jni_zero::AttachCurrentThread());
 }
 
 void VibrationManagerAndroid::Create(

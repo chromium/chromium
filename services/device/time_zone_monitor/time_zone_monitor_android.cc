@@ -19,16 +19,15 @@
 namespace device {
 
 TimeZoneMonitorAndroid::TimeZoneMonitorAndroid() : TimeZoneMonitor() {
-  impl_.Reset(Java_TimeZoneMonitor_getInstance(
+  impl_.Reset(TimeZoneMonitorJni::getInstance(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this)));
 }
 
 TimeZoneMonitorAndroid::~TimeZoneMonitorAndroid() {
-  Java_TimeZoneMonitor_stop(jni_zero::AttachCurrentThread(), impl_);
+  impl_->stop(jni_zero::AttachCurrentThread());
 }
 
 void TimeZoneMonitorAndroid::TimeZoneChangedFromJava(
-    JNIEnv* env,
     const std::u16string& zone_id) {
   // See base/i18n/icu_util.cc:InitializeIcuTimeZone() for more information.
   std::unique_ptr<icu::TimeZone> new_zone(icu::TimeZone::createTimeZone(

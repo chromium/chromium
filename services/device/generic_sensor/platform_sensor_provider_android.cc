@@ -27,7 +27,7 @@ namespace device {
 
 PlatformSensorProviderAndroid::PlatformSensorProviderAndroid() {
   JNIEnv* env = AttachCurrentThread();
-  j_object_.Reset(Java_PlatformSensorProvider_create(env));
+  j_object_.Reset(PlatformSensorProviderJni::create(env));
 }
 
 PlatformSensorProviderAndroid::~PlatformSensorProviderAndroid() = default;
@@ -39,7 +39,7 @@ PlatformSensorProviderAndroid::AsWeakPtr() {
 
 void PlatformSensorProviderAndroid::SetSensorManagerToNullForTesting() {
   JNIEnv* env = AttachCurrentThread();
-  Java_PlatformSensorProvider_setSensorManagerToNullForTesting(env, j_object_);
+  j_object_->setSensorManagerToNullForTesting(env);  // IN-TEST
 }
 
 void PlatformSensorProviderAndroid::CreateSensorInternal(
@@ -135,10 +135,9 @@ void PlatformSensorProviderAndroid::CreateLinearAccelerationSensor(
 void PlatformSensorProviderAndroid::CreateAbsoluteOrientationEulerAnglesSensor(
     JNIEnv* env,
     CreateSensorCallback callback) {
-  if (static_cast<bool>(Java_PlatformSensorProvider_hasSensorType(
-          env, j_object_,
-          static_cast<int32_t>(
-              mojom::SensorType::ABSOLUTE_ORIENTATION_QUATERNION)))) {
+  if (j_object_->hasSensorType(
+          env, static_cast<int32_t>(
+                   mojom::SensorType::ABSOLUTE_ORIENTATION_QUATERNION))) {
     auto sensor_fusion_algorithm =
         std::make_unique<OrientationEulerAnglesFusionAlgorithmUsingQuaternion>(
             true /* absolute */);
@@ -191,10 +190,9 @@ void PlatformSensorProviderAndroid::CreateAbsoluteOrientationQuaternionSensor(
 void PlatformSensorProviderAndroid::CreateRelativeOrientationEulerAnglesSensor(
     JNIEnv* env,
     CreateSensorCallback callback) {
-  if (static_cast<bool>(Java_PlatformSensorProvider_hasSensorType(
-          env, j_object_,
-          static_cast<int32_t>(
-              mojom::SensorType::RELATIVE_ORIENTATION_QUATERNION)))) {
+  if (j_object_->hasSensorType(
+          env, static_cast<int32_t>(
+                   mojom::SensorType::RELATIVE_ORIENTATION_QUATERNION))) {
     auto sensor_fusion_algorithm =
         std::make_unique<OrientationEulerAnglesFusionAlgorithmUsingQuaternion>(
             false /* absolute */);

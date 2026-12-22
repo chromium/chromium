@@ -36,13 +36,10 @@ class PlatformSensorAndroid::JavaSensorController {
   JavaSensorController& operator=(const JavaSensorController&) = delete;
 
   void Start(double frequency) {
-    Java_PlatformSensor_startSensor(AttachCurrentThread(), j_object_,
-                                    frequency);
+    j_object_->startSensor(AttachCurrentThread(), frequency);
   }
 
-  void Stop() {
-    Java_PlatformSensor_stopSensor(AttachCurrentThread(), j_object_);
-  }
+  void Stop() { j_object_->stopSensor(AttachCurrentThread()); }
 
  private:
   const jni_zero::ScopedJavaGlobalRef<JPlatformSensor> j_object_;
@@ -58,8 +55,8 @@ scoped_refptr<PlatformSensorAndroid> PlatformSensorAndroid::Create(
       type, reading_buffer, std::move(provider));
   JNIEnv* env = AttachCurrentThread();
   sensor->j_object_.Reset(
-      Java_PlatformSensor_create(env, java_provider, static_cast<int32_t>(type),
-                                 jni_zero::MakeRaw(sensor.get())));
+      PlatformSensorJni::create(env, java_provider, static_cast<int32_t>(type),
+                                jni_zero::MakeRaw(sensor.get())));
   if (!sensor->j_object_) {
     return nullptr;
   }
@@ -79,26 +76,24 @@ PlatformSensorAndroid::PlatformSensorAndroid(
 PlatformSensorAndroid::~PlatformSensorAndroid() {
   if (j_object_) {
     StopSensor();
-    Java_PlatformSensor_sensorDestroyed(AttachCurrentThread(), j_object_);
+    j_object_->sensorDestroyed(AttachCurrentThread());
   }
 }
 
 mojom::ReportingMode PlatformSensorAndroid::GetReportingMode() {
   JNIEnv* env = AttachCurrentThread();
-  return static_cast<mojom::ReportingMode>(
-      Java_PlatformSensor_getReportingMode(env, j_object_));
+  return static_cast<mojom::ReportingMode>(j_object_->getReportingMode(env));
 }
 
 PlatformSensorConfiguration PlatformSensorAndroid::GetDefaultConfiguration() {
   JNIEnv* env = AttachCurrentThread();
-  double frequency =
-      Java_PlatformSensor_getDefaultConfiguration(env, j_object_);
+  double frequency = j_object_->getDefaultConfiguration(env);
   return PlatformSensorConfiguration(frequency);
 }
 
 double PlatformSensorAndroid::GetMaximumSupportedFrequency() {
   JNIEnv* env = AttachCurrentThread();
-  return Java_PlatformSensor_getMaximumSupportedFrequency(env, j_object_);
+  return j_object_->getMaximumSupportedFrequency(env);
 }
 
 bool PlatformSensorAndroid::StartSensor(
@@ -122,14 +117,13 @@ void PlatformSensorAndroid::StopSensor() {
 bool PlatformSensorAndroid::CheckSensorConfiguration(
     const PlatformSensorConfiguration& configuration) {
   JNIEnv* env = AttachCurrentThread();
-  return Java_PlatformSensor_checkSensorConfiguration(
-      env, j_object_, configuration.frequency());
+  return j_object_->checkSensorConfiguration(env, configuration.frequency());
 }
 
-void PlatformSensorAndroid::NotifyPlatformSensorError(JNIEnv*) {
+void PlatformSensorAndroid::NotifyPlatformSensorError() {
   // This function may be called from Java while this object's destructor is
   // being invoked, however we know that to reach this point we must be before
-  // the completion of the call to Java_PlatformSensor_sensorDestroyed(). This
+  // the completion of the call to `j_object_->sensorDestroyed()`. This
   // means that the WeakPtrFactory is still valid. The WeakPtr will detect
   // completion of the destructor.
   PostTaskToMainSequence(
@@ -137,8 +131,7 @@ void PlatformSensorAndroid::NotifyPlatformSensorError(JNIEnv*) {
       base::BindOnce(&PlatformSensorAndroid::NotifySensorError, AsWeakPtr()));
 }
 
-void PlatformSensorAndroid::UpdatePlatformSensorReading(JNIEnv*,
-                                                        double timestamp,
+void PlatformSensorAndroid::UpdatePlatformSensorReading(double timestamp,
                                                         double value1,
                                                         double value2,
                                                         double value3,
@@ -160,8 +153,8 @@ void PlatformSensorAndroid::UpdatePlatformSensorReading(JNIEnv*,
 void PlatformSensorAndroid::SimulateSensorEventFromJavaForTesting(
     jni_zero::ScopedJavaGlobalRef<JPlatformSensor> j_object_,
     int32_t reading_values_length) {
-  Java_PlatformSensor_simulateSensorEventForTesting(  // IN-TEST
-      AttachCurrentThread(), j_object_, reading_values_length);
+  j_object_->simulateSensorEventForTesting(  // IN-TEST
+      AttachCurrentThread(), reading_values_length);
 }
 
 }  // namespace device

@@ -50,7 +50,7 @@ ShapeDetectionService::~ShapeDetectionService() = default;
 void ShapeDetectionService::BindBarcodeDetectionProvider(
     mojo::PendingReceiver<mojom::BarcodeDetectionProvider> receiver) {
 #if BUILDFLAG(IS_ANDROID)
-  Java_InterfaceRegistrar_bindBarcodeDetectionProvider(
+  InterfaceRegistrarJni::bindBarcodeDetectionProvider(
       jni_zero::AttachCurrentThread(), receiver.PassPipe().release().value());
 #elif BUILDFLAG(IS_MAC)
   BarcodeDetectionProviderMac::Create(std::move(receiver));
@@ -65,7 +65,7 @@ void ShapeDetectionService::BindBarcodeDetectionProvider(
 void ShapeDetectionService::BindFaceDetectionProvider(
     mojo::PendingReceiver<mojom::FaceDetectionProvider> receiver) {
 #if BUILDFLAG(IS_ANDROID)
-  Java_InterfaceRegistrar_bindFaceDetectionProvider(
+  InterfaceRegistrarJni::bindFaceDetectionProvider(
       jni_zero::AttachCurrentThread(), receiver.PassPipe().release().value());
 #elif BUILDFLAG(IS_MAC)
   FaceDetectionProviderMac::Create(std::move(receiver));
@@ -79,7 +79,7 @@ void ShapeDetectionService::BindFaceDetectionProvider(
 void ShapeDetectionService::BindTextDetection(
     mojo::PendingReceiver<mojom::TextDetection> receiver) {
 #if BUILDFLAG(IS_ANDROID)
-  Java_InterfaceRegistrar_bindTextDetection(
+  InterfaceRegistrarJni::bindTextDetection(
       jni_zero::AttachCurrentThread(), receiver.PassPipe().release().value());
 #else
   TextDetectionImpl::Create(std::move(receiver));

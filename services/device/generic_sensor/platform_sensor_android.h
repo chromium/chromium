@@ -35,10 +35,9 @@ class PlatformSensorAndroid : public PlatformSensor {
   PlatformSensorConfiguration GetDefaultConfiguration() override;
   double GetMaximumSupportedFrequency() override;
 
-  void NotifyPlatformSensorError(JNIEnv*);
+  void NotifyPlatformSensorError();
 
-  void UpdatePlatformSensorReading(JNIEnv*,
-                                   double timestamp,
+  void UpdatePlatformSensorReading(double timestamp,
                                    double value1,
                                    double value2,
                                    double value3,

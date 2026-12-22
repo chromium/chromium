@@ -60,7 +60,7 @@ ModelDownloaderAndroid::ModelDownloaderAndroid(
 ModelDownloaderAndroid::~ModelDownloaderAndroid() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AiCoreModelDownloaderWrapper_onNativeDestroyed(env, java_downloader_);
+  java_downloader_->onNativeDestroyed(env);
 }
 
 void ModelDownloaderAndroid::CheckStatus(
@@ -69,8 +69,7 @@ void ModelDownloaderAndroid::CheckStatus(
   CHECK(!on_status_check_callback_) << "CheckStatus() can only be called once.";
   on_status_check_callback_ = std::move(callback);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AiCoreModelDownloaderWrapper_checkStatus(
-      env, java_downloader_, reinterpret_cast<intptr_t>(this));
+  java_downloader_->checkStatus(env, reinterpret_cast<intptr_t>(this));
 }
 
 void ModelDownloaderAndroid::StartDownload(
@@ -82,8 +81,7 @@ void ModelDownloaderAndroid::StartDownload(
   on_download_complete_callback_ = std::move(on_download_complete_callback);
   on_download_progress_callback_ = std::move(on_download_progress_callback);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_AiCoreModelDownloaderWrapper_startDownload(
-      env, java_downloader_, reinterpret_cast<intptr_t>(this));
+  java_downloader_->startDownload(env, reinterpret_cast<intptr_t>(this));
 }
 
 void ModelDownloaderAndroid::OnAvailable(
@@ -162,7 +160,6 @@ static void JNI_AiCoreModelDownloaderWrapper_OnAvailable(
 }
 
 static void JNI_AiCoreModelDownloaderWrapper_OnUnavailable(
-    JNIEnv* env,
     int64_t model_downloader_android,
     int32_t j_reason) {
   reinterpret_cast<ModelDownloaderAndroid*>(model_downloader_android)
@@ -171,7 +168,6 @@ static void JNI_AiCoreModelDownloaderWrapper_OnUnavailable(
 }
 
 static void JNI_AiCoreModelDownloaderWrapper_OnStatusCheckResult(
-    JNIEnv* env,
     int64_t model_downloader_android,
     int32_t j_status_result) {
   reinterpret_cast<ModelDownloaderAndroid*>(model_downloader_android)
@@ -180,7 +176,6 @@ static void JNI_AiCoreModelDownloaderWrapper_OnStatusCheckResult(
 }
 
 static void JNI_AiCoreModelDownloaderWrapper_OnDownloadProgress(
-    JNIEnv* env,
     int64_t model_downloader_android,
     int64_t downloaded_bytes,
     int64_t total_bytes) {

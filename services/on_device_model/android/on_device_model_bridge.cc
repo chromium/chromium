@@ -25,8 +25,8 @@ OnDeviceModelBridge::CreateSession(
   // There isn't a generic mojo utility for converting c++ mojo struct to java,
   // so disassemble the struct here and reassemble it in java.
   // Only passing the parameters that are supported on Android.
-  return Java_OnDeviceModelBridge_createSession(env, feature, params->top_k,
-                                                params->temperature);
+  return OnDeviceModelBridgeJni::createSession(env, feature, params->top_k,
+                                               params->temperature);
 }
 
 // static
@@ -42,7 +42,7 @@ OnDeviceModelBridge::CreateModelDownloader(
   // There isn't a generic mojo utility for converting c++ mojo struct to java,
   // so disassemble the struct here and reassemble it in java.
   // Only passing the parameters that are supported on Android.
-  return Java_OnDeviceModelBridge_createModelDownloader(
+  return OnDeviceModelBridgeJni::createModelDownloader(
       env, feature, params->require_persistent_mode);
 }
 

@@ -35,8 +35,7 @@ HidConnectionAndroid::HidConnectionAndroid(
       j_connection_(std::move(j_connection)) {
   CHECK(!j_connection_.is_null());
   JNIEnv* env = AttachCurrentThread();
-  Java_ChromeHidConnection_setNativeConnection(env, j_connection_,
-                                               jni_zero::MakeRaw(this));
+  j_connection_->setNativeConnection(env, jni_zero::MakeRaw(this));
 }
 
 HidConnectionAndroid::~HidConnectionAndroid() {
@@ -47,7 +46,7 @@ HidConnectionAndroid::~HidConnectionAndroid() {
 void HidConnectionAndroid::PlatformClose() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   JNIEnv* env = AttachCurrentThread();
-  Java_ChromeHidConnection_close(env, j_connection_);
+  j_connection_->close(env);
 
   // Fail all pending callbacks
   auto pending_writes = std::move(pending_writes_);
@@ -72,15 +71,14 @@ void HidConnectionAndroid::PlatformWrite(
 
   uint8_t report_id = buffer->data()[0];
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_data;
+  ScopedJavaLocalRef<JArray<int8_t>> j_data;
   if (buffer->size() > 1) {
     j_data = ToJavaByteArray(env, base::span(buffer->as_vector()).subspan(1u));
   } else {
     j_data = ToJavaByteArray(env, base::span<const uint8_t>());
   }
 
-  Java_ChromeHidConnection_sendOutputReport(env, j_connection_, report_id,
-                                            j_data, callback_id);
+  j_connection_->sendOutputReport(env, report_id, j_data, callback_id);
 }
 
 void HidConnectionAndroid::PlatformSendFeatureReport(
@@ -94,15 +92,14 @@ void HidConnectionAndroid::PlatformSendFeatureReport(
 
   uint8_t report_id = buffer->data()[0];
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> j_data;
+  ScopedJavaLocalRef<JArray<int8_t>> j_data;
   if (buffer->size() > 1) {
     j_data = ToJavaByteArray(env, base::span(buffer->as_vector()).subspan(1u));
   } else {
     j_data = ToJavaByteArray(env, base::span<const uint8_t>());
   }
 
-  Java_ChromeHidConnection_sendFeatureReport(env, j_connection_, report_id,
-                                             j_data, callback_id);
+  j_connection_->sendFeatureReport(env, report_id, j_data, callback_id);
 }
 
 void HidConnectionAndroid::PlatformGetFeatureReport(uint8_t report_id,
@@ -113,8 +110,7 @@ void HidConnectionAndroid::PlatformGetFeatureReport(uint8_t report_id,
   pending_feature_reads_[callback_id] = std::move(callback);
 
   JNIEnv* env = AttachCurrentThread();
-  Java_ChromeHidConnection_getFeatureReport(env, j_connection_, report_id,
-                                            callback_id);
+  j_connection_->getFeatureReport(env, report_id, callback_id);
 }
 
 void HidConnectionAndroid::OnWriteComplete(uint32_t callback_id, bool success) {
@@ -164,9 +160,10 @@ void HidConnectionAndroid::OnReadFeatureComplete(
   std::move(callback).Run(true, std::move(buffer), size);
 }
 
-void HidConnectionAndroid::OnInputReport(JNIEnv* env,
-                                         uint8_t report_id,
-                                         jni_zero::JavaRef<jbyteArray> data) {
+void HidConnectionAndroid::OnInputReport(
+    JNIEnv* env,
+    uint8_t report_id,
+    jni_zero::JavaRef<JArray<int8_t>> data) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   // HidConnection::ProcessInputReport expects a RefCountedBytes buffer where

@@ -25,8 +25,8 @@ ScopedJavaLocalRef<JMediaMetadata> MediaMetadata::CreateJavaObject(
       base::android::ConvertUTF16ToJavaString(env, album));
   ScopedJavaLocalRef<jstring> j_source_title(
       base::android::ConvertUTF16ToJavaString(env, source_title));
-  return Java_MediaMetadata_create(env, j_title, j_artist, j_album,
-                                   j_source_title);
+  return MediaMetadataJni::create(env, j_title, j_artist, j_album,
+                                  j_source_title);
 }
 
 }  // namespace media_session

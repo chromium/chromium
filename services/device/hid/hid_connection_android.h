@@ -35,7 +35,7 @@ class HidConnectionAndroid : public HidConnection {
                              const std::vector<uint8_t>& data);
   void OnInputReport(JNIEnv* env,
                      uint8_t report_id,
-                     jni_zero::JavaRef<jbyteArray> data);
+                     jni_zero::JavaRef<JArray<int8_t>> data);
 
  private:
   ~HidConnectionAndroid() override;

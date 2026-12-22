@@ -35,17 +35,16 @@ scoped_refptr<UsbDeviceAndroid> UsbDeviceAndroid::Create(
     base::WeakPtr<UsbServiceAndroid> service,
     JavaRef<JUsbDevice> usb_device) {
   ScopedJavaLocalRef<JChromeUsbDevice> wrapper =
-      Java_ChromeUsbDevice_create(env, usb_device);
+      ChromeUsbDeviceJni::create(env, usb_device);
 
   std::u16string manufacturer_string;
   ScopedJavaLocalRef<jstring> manufacturer_jstring =
-      Java_ChromeUsbDevice_getManufacturerName(env, wrapper);
+      wrapper->getManufacturerName(env);
   if (!manufacturer_jstring.is_null())
     manufacturer_string = ConvertJavaStringToUTF16(env, manufacturer_jstring);
 
   std::u16string product_string;
-  ScopedJavaLocalRef<jstring> product_jstring =
-      Java_ChromeUsbDevice_getProductName(env, wrapper);
+  ScopedJavaLocalRef<jstring> product_jstring = wrapper->getProductName(env);
   if (!product_jstring.is_null())
     product_string = ConvertJavaStringToUTF16(env, product_jstring);
 
@@ -55,8 +54,7 @@ scoped_refptr<UsbDeviceAndroid> UsbDeviceAndroid::Create(
   if (service->HasDevicePermission(wrapper) ||
       base::android::android_info::sdk_int() <
           base::android::android_info::SDK_VERSION_Q) {
-    ScopedJavaLocalRef<jstring> serial_jstring =
-        Java_ChromeUsbDevice_getSerialNumber(env, wrapper);
+    ScopedJavaLocalRef<jstring> serial_jstring = wrapper->getSerialNumber(env);
     if (!serial_jstring.is_null())
       serial_number = ConvertJavaStringToUTF16(env, serial_jstring);
   }
@@ -64,12 +62,9 @@ scoped_refptr<UsbDeviceAndroid> UsbDeviceAndroid::Create(
   return base::WrapRefCounted(new UsbDeviceAndroid(
       env, service,
       0x0200,  // USB protocol version, not provided by the Android API.
-      Java_ChromeUsbDevice_getDeviceClass(env, wrapper),
-      Java_ChromeUsbDevice_getDeviceSubclass(env, wrapper),
-      Java_ChromeUsbDevice_getDeviceProtocol(env, wrapper),
-      Java_ChromeUsbDevice_getVendorId(env, wrapper),
-      Java_ChromeUsbDevice_getProductId(env, wrapper),
-      Java_ChromeUsbDevice_getDeviceVersion(env, wrapper),
+      wrapper->getDeviceClass(env), wrapper->getDeviceSubclass(env),
+      wrapper->getDeviceProtocol(env), wrapper->getVendorId(env),
+      wrapper->getProductId(env), wrapper->getDeviceVersion(env),
       manufacturer_string, product_string, serial_number, wrapper));
 }
 
@@ -131,7 +126,7 @@ UsbDeviceAndroid::UsbDeviceAndroid(JNIEnv* env,
                 // time (23-Nov-2018)
                 0,
                 0),
-      device_id_(Java_ChromeUsbDevice_getDeviceId(env, wrapper)),
+      device_id_(wrapper->getDeviceId(env)),
       service_(service),
       j_object_(wrapper) {
   ScopedJavaLocalRef<JArray<JUsbConfiguration>> configs_array =
@@ -156,8 +151,7 @@ void UsbDeviceAndroid::PermissionGranted(JNIEnv* env, bool granted) {
     return;
   }
 
-  ScopedJavaLocalRef<jstring> serial_jstring =
-      Java_ChromeUsbDevice_getSerialNumber(env, j_object_);
+  ScopedJavaLocalRef<jstring> serial_jstring = j_object_->getSerialNumber(env);
   if (!serial_jstring.is_null())
     device_info_->serial_number = ConvertJavaStringToUTF16(env, serial_jstring);
 

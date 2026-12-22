@@ -18,17 +18,14 @@ mojom::UsbInterfaceInfoPtr UsbInterfaceAndroid::Convert(
     JNIEnv* env,
     jni_zero::JavaRef<JUsbInterface> usb_interface) {
   ScopedJavaLocalRef<JChromeUsbInterface> wrapper =
-      Java_ChromeUsbInterface_create(env, usb_interface);
+      ChromeUsbInterfaceJni::create(env, usb_interface);
 
-  uint8_t alternate_setting =
-      Java_ChromeUsbInterface_getAlternateSetting(env, wrapper);
+  uint8_t alternate_setting = wrapper->getAlternateSetting(env);
 
   auto interface = BuildUsbInterfaceInfoPtr(
-      Java_ChromeUsbInterface_getInterfaceNumber(env, wrapper),
-      alternate_setting,
-      Java_ChromeUsbInterface_getInterfaceClass(env, wrapper),
-      Java_ChromeUsbInterface_getInterfaceSubclass(env, wrapper),
-      Java_ChromeUsbInterface_getInterfaceProtocol(env, wrapper));
+      wrapper->getInterfaceNumber(env), alternate_setting,
+      wrapper->getInterfaceClass(env), wrapper->getInterfaceSubclass(env),
+      wrapper->getInterfaceProtocol(env));
 
   ScopedJavaLocalRef<JArray<JUsbEndpoint>> endpoints_array =
       wrapper->getEndpoints(env);

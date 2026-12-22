@@ -56,8 +56,7 @@ class LocationApiAdapterAndroid {
                                      bool has_speed,
                                      double speed,
                                      bool is_precise);
-  static void OnNewErrorAvailable(JNIEnv* env,
-                                  jni_zero::JavaRef<jstring> message);
+  static void OnNewErrorAvailable(jni_zero::JavaRef<jstring> message);
 
   // Returns our singleton.
   static LocationApiAdapterAndroid* GetInstance();

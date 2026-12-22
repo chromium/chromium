@@ -395,7 +395,7 @@ service_manager::InterfaceProvider* DeviceService::GetJavaInterfaceProvider() {
   if (!java_interface_provider_initialized_) {
     mojo::PendingRemote<service_manager::mojom::InterfaceProvider> provider;
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_InterfaceRegistrar_createInterfaceRegistryForContext(
+    InterfaceRegistrarJni::createInterfaceRegistryForContext(
         env,
         provider.InitWithNewPipeAndPassReceiver().PassPipe().release().value(),
         java_nfc_delegate_);

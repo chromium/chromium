@@ -38,7 +38,7 @@ void SerialDeviceEnumeratorAndroid::Initialize() {
   }
   JNIEnv* env = AttachCurrentThread();
   j_serial_manager_.Reset(
-      Java_ChromeSerialManager_create(env, jni_zero::MakeRaw(this)));
+      ChromeSerialManagerJni::create(env, jni_zero::MakeRaw(this)));
   if (j_serial_manager_.is_null()) {
     SERIAL_LOG(ERROR) << "Could not find Android Serial Service";
     return;
@@ -51,7 +51,7 @@ SerialDeviceEnumeratorAndroid::~SerialDeviceEnumeratorAndroid() {
   }
 
   JNIEnv* env = AttachCurrentThread();
-  Java_ChromeSerialManager_close(env, j_serial_manager_);
+  j_serial_manager_->close(env);
 }
 
 scoped_refptr<SerialIoHandler> SerialDeviceEnumeratorAndroid::CreateIoHandler(
@@ -92,8 +92,7 @@ void SerialDeviceEnumeratorAndroid::OpenPathInternal(
   }
   callbacks_.emplace(name, std::make_unique<Callbacks>(
                                std::move(callback), std::move(error_callback)));
-  const std::string& error =
-      Java_ChromeSerialManager_openPort(env, j_serial_manager_, name);
+  const std::string& error = j_serial_manager_->openPort(env, name);
   if (!error.empty()) {
     auto node = callbacks_.extract(name);
     if (node.empty()) {
@@ -104,7 +103,6 @@ void SerialDeviceEnumeratorAndroid::OpenPathInternal(
 }
 
 void SerialDeviceEnumeratorAndroid::OpenPathCallbackViaJni(
-    JNIEnv* env,
     const std::string& port_name,
     int32_t fd) {
   task_runner_->PostTask(
@@ -125,7 +123,6 @@ void SerialDeviceEnumeratorAndroid::OpenPathCallbackInternal(
 }
 
 void SerialDeviceEnumeratorAndroid::ErrorCallbackViaJni(
-    JNIEnv* env,
     const std::string& port_name,
     const std::string& error_name,
     const std::string& message) {
@@ -147,8 +144,7 @@ void SerialDeviceEnumeratorAndroid::ErrorCallbackInternal(
   std::move(node.mapped())->Error(error_name, message);
 }
 
-void SerialDeviceEnumeratorAndroid::AddPortViaJni(JNIEnv* env,
-                                                  const std::string& name,
+void SerialDeviceEnumeratorAndroid::AddPortViaJni(const std::string& name,
                                                   int32_t vendor_id,
                                                   int32_t product_id,
                                                   bool initial_enumeration) {
@@ -165,8 +161,7 @@ void SerialDeviceEnumeratorAndroid::AddPortViaJni(JNIEnv* env,
   }
 }
 
-void SerialDeviceEnumeratorAndroid::RemovePortViaJni(JNIEnv* env,
-                                                     const std::string& name) {
+void SerialDeviceEnumeratorAndroid::RemovePortViaJni(const std::string& name) {
   task_runner_->PostTask(
       FROM_HERE, base::BindOnce(&SerialDeviceEnumeratorAndroid::RemovePortName,
                                 base::Unretained(this), name));

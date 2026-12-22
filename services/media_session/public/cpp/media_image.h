@@ -35,7 +35,7 @@ struct COMPONENT_EXPORT(MEDIA_SESSION_BASE_CPP) MediaImage {
 
 #if BUILDFLAG(IS_ANDROID)
   // Creates a Java array of MediaImage instances and returns the JNI ref.
-  static jni_zero::ScopedJavaLocalRef<jobjectArray> ToJavaArray(
+  static jni_zero::ScopedJavaLocalRef<JArray<JMediaImage>> ToJavaArray(
       JNIEnv* env,
       const std::vector<MediaImage>& images);
 

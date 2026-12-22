@@ -35,7 +35,7 @@ class SerialDeviceEnumeratorAndroidTest : public testing::Test {
     auto enumerator = std::make_unique<SerialDeviceEnumeratorAndroid>();
     JNIEnv* env = jni_zero::AttachCurrentThread();
     enumerator->SetSerialManagerForTesting(
-        Java_CppTestHelper_createFakeSerialManager(
+        CppTestHelperJni::createFakeSerialManager(
             env, jni_zero::MakeRaw(enumerator.get())));
     return enumerator;
   }
@@ -108,7 +108,7 @@ TEST_F(SerialDeviceEnumeratorAndroidTest, OpenPath_Error) {
 
   enumerator->OpenPath(base::FilePath("serial:/ttyS9"), std::move(callback),
                        std::move(error_callback));
-  Java_CppTestHelper_invokeErrorCallback(env, "ttyS9", "open_error");
+  CppTestHelperJni::invokeErrorCallback(env, "ttyS9", "open_error");
 
   EXPECT_TRUE(base::test::RunUntil([&]() { return error_opt.has_value(); }));
   EXPECT_FALSE(fd_opt.has_value());
@@ -130,7 +130,7 @@ TEST_F(SerialDeviceEnumeratorAndroidTest, OpenPath_Success) {
 
   enumerator->OpenPath(base::FilePath("serial:/ttyS9"), std::move(callback),
                        std::move(error_callback));
-  Java_CppTestHelper_invokeOpenPathCallback(env, "ttyS9", fd);
+  CppTestHelperJni::invokeOpenPathCallback(env, "ttyS9", fd);
 
   EXPECT_TRUE(base::test::RunUntil([&]() { return fd_opt.has_value(); }));
   EXPECT_EQ(fd_opt.value(), fd);

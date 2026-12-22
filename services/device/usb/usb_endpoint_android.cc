@@ -16,13 +16,11 @@ mojom::UsbEndpointInfoPtr UsbEndpointAndroid::Convert(
     JNIEnv* env,
     jni_zero::JavaRef<JUsbEndpoint> usb_endpoint) {
   jni_zero::ScopedJavaLocalRef<JChromeUsbEndpoint> wrapper =
-      Java_ChromeUsbEndpoint_create(env, usb_endpoint);
+      ChromeUsbEndpointJni::create(env, usb_endpoint);
 
   return BuildUsbEndpointInfoPtr(
-      Java_ChromeUsbEndpoint_getAddress(env, wrapper),
-      Java_ChromeUsbEndpoint_getAttributes(env, wrapper),
-      Java_ChromeUsbEndpoint_getMaxPacketSize(env, wrapper),
-      Java_ChromeUsbEndpoint_getInterval(env, wrapper));
+      wrapper->getAddress(env), wrapper->getAttributes(env),
+      wrapper->getMaxPacketSize(env), wrapper->getInterval(env));
 }
 
 }  // namespace device

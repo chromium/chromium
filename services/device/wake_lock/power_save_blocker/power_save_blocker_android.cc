@@ -48,7 +48,7 @@ class PowerSaveBlocker::Delegate {
 PowerSaveBlocker::Delegate::Delegate(mojom::WakeLockType type) : type_(type) {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   JNIEnv* env = AttachCurrentThread();
-  java_power_save_blocker_.Reset(Java_PowerSaveBlocker_create(env));
+  java_power_save_blocker_.Reset(PowerSaveBlockerJni::create(env));
 }
 
 PowerSaveBlocker::Delegate::~Delegate() {
@@ -58,10 +58,10 @@ PowerSaveBlocker::Delegate::~Delegate() {
   // removeBlock() releases the OS wake lock if one is held, otherwise it
   // releases a view block, so the two are dropped by separate calls.
   if (wake_lock_applied_) {
-    Java_PowerSaveBlocker_removeBlock(AttachCurrentThread(), obj);
+    obj->removeBlock(AttachCurrentThread());
   }
   for (size_t i = 0; i < block_count_; ++i) {
-    Java_PowerSaveBlocker_removeBlock(AttachCurrentThread(), obj);
+    obj->removeBlock(AttachCurrentThread());
   }
 }
 
@@ -74,7 +74,7 @@ void PowerSaveBlocker::Delegate::ApplyBlock(
     return;
   }
 
-  Java_PowerSaveBlocker_applyBlock(AttachCurrentThread(), obj, container_view);
+  obj->applyBlock(AttachCurrentThread(), container_view);
   block_count_++;
 }
 
@@ -82,8 +82,7 @@ void PowerSaveBlocker::Delegate::ApplyWakeLock() {
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
 
   ScopedJavaLocalRef<JPowerSaveBlocker> obj(java_power_save_blocker_);
-  Java_PowerSaveBlocker_applyWakeLock(AttachCurrentThread(), obj,
-                                      static_cast<jint>(type_));
+  obj->applyWakeLock(AttachCurrentThread(), static_cast<jint>(type_));
   wake_lock_applied_ = true;
 }
 
