@@ -5,7 +5,6 @@ include_rules = [
   "+components/webui/chrome_urls",
   "+components/collaboration/public",
   "+components/country_codes",
-  "+components/data_sharing/public",
   "+components/endpoint_fetcher",
   "+components/enterprise",
   "+components/infobars/android",

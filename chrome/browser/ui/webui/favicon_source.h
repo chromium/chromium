@@ -36,17 +36,10 @@ class NativeTheme;
 // favicon_url_parser.h.
 class FaviconSource : public content::URLDataSource {
  public:
-  // By default, favicons are served via a chrome trusted URL (chrome://). If
-  // |serve_untrusted| is set to true, favicons will be served via
-  // chrome-untrusted://. Note that chrome-untrusted:// only supports the
-  // favicon2 URL format and does not support the legacy URL format.
-  //
   // If `profile` is TopChromeWebUIProfile, which is shared by the windows of
   // all profiles and has no favicons of its own, the favicons of the user
   // profile of the requesting contents are served instead.
-  explicit FaviconSource(Profile* profile,
-                         chrome::FaviconUrlFormat format,
-                         bool serve_untrusted = false);
+  explicit FaviconSource(Profile* profile, chrome::FaviconUrlFormat format);
 
   FaviconSource(const FaviconSource&) = delete;
   FaviconSource& operator=(const FaviconSource&) = delete;
@@ -65,8 +58,6 @@ class FaviconSource : public content::URLDataSource {
   bool ShouldServiceRequest(const GURL& url,
                             content::BrowserContext* browser_context,
                             int render_process_id) override;
-  std::string GetAccessControlAllowOriginForOrigin(
-      const std::string& origin) override;
 
  protected:
   // Exposed for testing.
@@ -127,8 +118,6 @@ class FaviconSource : public content::URLDataSource {
   chrome::FaviconUrlFormat url_format_;
 
   base::CancelableTaskTracker cancelable_task_tracker_;
-
-  bool serve_untrusted_;
 
   base::WeakPtrFactory<FaviconSource> weak_ptr_factory_{this};
 };

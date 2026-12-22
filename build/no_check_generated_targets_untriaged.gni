@@ -102,7 +102,6 @@ no_check_generated_targets_untriaged = [
   "//chrome/browser/resources/contextual_tasks:resources",
   "//chrome/browser/resources/craft:resources",
   "//chrome/browser/resources/critical_actions:resources",
-  "//chrome/browser/resources/data_sharing:resources",
   "//chrome/browser/resources/default_browser/default_browser_modal:resources",
   "//chrome/browser/resources/default_browser/visual_guided_setter:resources",
   "//chrome/browser/resources/device_log:resources",

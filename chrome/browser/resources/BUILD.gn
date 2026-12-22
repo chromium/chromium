@@ -77,7 +77,6 @@ group("resources") {
       "content_settings:resources",
       "contextual_cueing/internals:resources",
       "craft:resources",
-      "data_sharing:resources",
       "drive_picker_host:resources",
       "drive_picker_host/untrusted:resources",
       "feedback:resources",

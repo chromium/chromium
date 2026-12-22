@@ -191,7 +191,6 @@ class ChromeMetricsServiceAccessor : public metrics::MetricsServiceAccessor {
   friend class HttpsFirstModeService;
   friend class ash::DemoSession;
   friend class browser_actuator::BrowserActuatorLogServiceFactory;
-  friend class DataSharingUI;
   // Used to register synthetic trials for ongoing growth experiments.
   friend class CampaignsManagerClientImpl;
   friend class readaloud::SyntheticTrial;

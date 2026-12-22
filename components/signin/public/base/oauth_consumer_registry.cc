@@ -228,7 +228,6 @@ constexpr char kNearbySharingName[] = "nearby_sharing";
 constexpr char kProjectorTokenFetcherName[] = "projector_token_fetcher";
 constexpr char kAddSupervisionName[] = "add_supervision";
 constexpr char kParentAccessName[] = "parent_access";
-constexpr char kDataSharingName[] = "data_sharing";
 constexpr char kMarketingBackendConnectorName[] = "marketing_backend_connector";
 constexpr char kPasswordSyncTokenFetcherName[] = "password_sync_token_fetcher";
 constexpr char kLocaleSwitchScreenName[] = "locale_switch_screen";
@@ -405,12 +404,6 @@ OAuthConsumer OAuthConsumerRegistry::GetOAuthConsumerFromId(
           /*name=*/kParentAccessName,
           /*scopes=*/{kParentApprovalOAuth2Scope,
                       kProgrammaticChallengeOAuth2Scope});
-    case OAuthConsumerId::kDataSharing:
-      return OAuthConsumer(
-          /*name=*/kDataSharingName,
-          /*scopes=*/{kPeopleApiReadWriteOAuth2Scope,
-                      kPeopleApiReadOnlyOAuth2Scope,
-                      GaiaConstants::kClearCutOAuth2Scope});
     case OAuthConsumerId::kMarketingBackendConnector:
       return OAuthConsumer(
           /*name=*/kMarketingBackendConnectorName,

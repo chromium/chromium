@@ -347,13 +347,6 @@ inline constexpr char kChromeUITranslateInternalsHost[] = "translate-internals";
 inline constexpr char kChromeUIUntrustedComposeHost[] = "compose";
 inline constexpr char kChromeUIUntrustedComposeUrl[] =
     "chrome-untrusted://compose/";
-inline constexpr char kChromeUIUntrustedDataSharingHost[] = "data-sharing";
-inline constexpr char kChromeUIUntrustedDataSharingURL[] =
-    "chrome-untrusted://data-sharing/";
-inline constexpr char kChromeUIUntrustedDataSharingAPIURL[] =
-    "chrome-untrusted://data-sharing/data_sharing_api.html";
-inline constexpr char kChromeUIUntrustedFavicon2URL[] =
-    "chrome-untrusted://favicon2/";
 inline constexpr char kChromeUIUntrustedPrintURL[] =
     "chrome-untrusted://print/";
 inline constexpr char kChromeUIUntrustedThemeURL[] =

@@ -907,7 +907,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".crostini-installer"/>
   <variant name=".cryptohome"/>
   <variant name=".customize-chrome-side-panel.top-chrome"/>
-  <variant name=".data-sharing"/>
   <variant name=".debug-webuis-disabled"/>
   <variant name=".default-browser"/>
   <variant name=".default-browser-modal"/>
@@ -1094,7 +1093,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".Compose"/>
   <variant name=".ContextualTasks"/>
   <variant name=".CustomizeChrome"/>
-  <variant name=".DataSharingBubble"/>
   <variant name=".DefaultBrowserModal"/>
   <variant name=".Emoji"/>
   <variant name=".ExtensionsWebStoreZeroStatePromo"/>

@@ -182,7 +182,6 @@ chromium-metrics-reviews@google.com.
   <variant name=".Compose"/>
   <variant name=".ContextualTasks"/>
   <variant name=".CustomizeChrome"/>
-  <variant name=".DataSharingBubble"/>
   <variant name=".DefaultBrowserModal"/>
   <variant name=".Emoji"/>
   <variant name=".ExtensionsWebStoreZeroStatePromo"/>

@@ -10,7 +10,6 @@
 #include "base/functional/callback_helpers.h"
 #include "base/metrics/histogram_functions.h"
 #include "base/notreached.h"
-#include "base/strings/strcat.h"
 #include "base/strings/string_number_conversions.h"
 #include "chrome/browser/favicon/favicon_service_factory.h"
 #include "chrome/browser/favicon/favicon_utils.h"
@@ -68,11 +67,6 @@ GURL GetUnsafeRequestOrigin(const content::WebContents::Getter& wc_getter) {
 }
 
 bool IsOriginAllowedServerFallback(const GURL& url) {
-  // Allow chrome-untrusted://data-sharing to use Google server fallback.
-  if (url.scheme() == content::kChromeUIUntrustedScheme &&
-      url.host() == chrome::kChromeUIUntrustedDataSharingHost) {
-    return true;
-  }
   GURL history_url(chrome::kChromeUIHistoryURL);
   if (url == history_url) {
     return true;
@@ -90,16 +84,14 @@ bool IsOriginAllowedServerFallback(const GURL& url) {
 }  // namespace
 
 FaviconSource::FaviconSource(Profile* profile,
-                             chrome::FaviconUrlFormat url_format,
-                             bool serve_untrusted)
+                             chrome::FaviconUrlFormat url_format)
     // TopChromeWebUIProfile is shared by the windows of all profiles and has
     // no favicons of its own. Each request uses the user profile of its
     // contents instead.
     : profile_(profile->IsTopChromeWebUIProfile()
                    ? nullptr
                    : profile->GetOriginalProfile()),
-      url_format_(url_format),
-      serve_untrusted_(serve_untrusted) {}
+      url_format_(url_format) {}
 
 FaviconSource::~FaviconSource() = default;
 
@@ -108,8 +100,7 @@ std::string FaviconSource::GetSource() {
     case chrome::FaviconUrlFormat::kFaviconLegacy:
       return chrome::kChromeUIFaviconHost;
     case chrome::FaviconUrlFormat::kFavicon2:
-      return serve_untrusted_ ? chrome::kChromeUIUntrustedFavicon2URL
-                              : chrome::kChromeUIFavicon2Host;
+      return chrome::kChromeUIFavicon2Host;
   }
 
   NOTREACHED();
@@ -257,17 +248,6 @@ bool FaviconSource::ShouldServiceRequest(
 #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
   return URLDataSource::ShouldServiceRequest(url, browser_context,
                                              render_process_id);
-}
-
-std::string FaviconSource::GetAccessControlAllowOriginForOrigin(
-    const std::string& origin) {
-  // chrome-untrusted://favicon2 serves the favicons that the Data Sharing
-  // page renders for the tabs of a shared tab group.
-  if (serve_untrusted_ &&
-      base::StrCat({origin, "/"}) == chrome::kChromeUIUntrustedDataSharingURL) {
-    return origin;
-  }
-  return content::URLDataSource::GetAccessControlAllowOriginForOrigin(origin);
 }
 
 ui::NativeTheme* FaviconSource::GetNativeTheme(

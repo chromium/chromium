@@ -1208,7 +1208,7 @@ chromium-metrics-reviews@google.com.
   <int value="8" label="Projector token fetcher"/>
   <int value="9" label="Add Supervision"/>
   <int value="10" label="Parent Access"/>
-  <int value="11" label="Data Sharing"/>
+  <int value="11" label="Data Sharing (deprecated 12/2026)"/>
   <int value="12" label="Launcher item suggest (deprecated 06/2026)"/>
   <int value="13" label="Marketing backend connector"/>
   <int value="14" label="Password Sync token fetcher"/>

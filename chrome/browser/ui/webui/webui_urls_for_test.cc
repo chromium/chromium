@@ -302,7 +302,6 @@ base::span<const std::string_view> GetUntestedChromeUrlsForTest() {
   static constexpr std::string_view kChromeUntestedUrls[] = {
       "chrome-untrusted://ai-overlay-dialog",
       "chrome-untrusted://compose",
-      "chrome-untrusted://data-sharing",
       "chrome-untrusted://drive-picker-host",
       "chrome-untrusted://lens",
       "chrome-untrusted://lens-overlay",

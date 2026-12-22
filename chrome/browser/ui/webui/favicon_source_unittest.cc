@@ -93,9 +93,8 @@ class TestFaviconSource : public FaviconSource {
 
 class FaviconSourceTestBase : public testing::Test {
  public:
-  explicit FaviconSourceTestBase(chrome::FaviconUrlFormat format,
-                                 bool serve_untrusted = false)
-      : source_(&profile_, format, serve_untrusted) {
+  explicit FaviconSourceTestBase(chrome::FaviconUrlFormat format)
+      : source_(&profile_, format) {
     Init();
   }
 
@@ -267,20 +266,13 @@ TEST_F(FaviconSourceTestWithLegacyFormat,
 }
 #endif  // BUILDFLAG(ENABLE_WEBUI_NTP)
 
-class FaviconSourceTestWithFavicon2Format
-    : public FaviconSourceTestBase,
-      public testing::WithParamInterface<bool> {
+class FaviconSourceTestWithFavicon2Format : public FaviconSourceTestBase {
  public:
   FaviconSourceTestWithFavicon2Format()
-      : FaviconSourceTestBase(chrome::FaviconUrlFormat::kFavicon2,
-                              /*serve_untrusted=*/GetParam()) {}
+      : FaviconSourceTestBase(chrome::FaviconUrlFormat::kFavicon2) {}
 };
 
-INSTANTIATE_TEST_SUITE_P(,
-                         FaviconSourceTestWithFavicon2Format,
-                         /*serve_untrusted=*/testing::Bool());
-
-TEST_P(FaviconSourceTestWithFavicon2Format,
+TEST_F(FaviconSourceTestWithFavicon2Format,
        ShouldNotRecordFaviconResourceHistogram) {
   base::HistogramTester tester;
   source().StartDataRequest(
@@ -293,7 +285,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format,
   EXPECT_EQ(0, samples->TotalCount());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format, DarkDefault) {
+TEST_F(FaviconSourceTestWithFavicon2Format, DarkDefault) {
   os_settings_provider().SetPreferredColorScheme(
       ui::NativeTheme::PreferredColorScheme::kDark);
   EXPECT_CALL(source(), LoadIconBytes(_, IDR_DEFAULT_FAVICON_DARK));
@@ -301,13 +293,13 @@ TEST_P(FaviconSourceTestWithFavicon2Format, DarkDefault) {
                             base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format, LightDefault) {
+TEST_F(FaviconSourceTestWithFavicon2Format, LightDefault) {
   EXPECT_CALL(source(), LoadIconBytes(_, IDR_DEFAULT_FAVICON));
   source().StartDataRequest(GURL(kDummyPrefix), test_web_contents_getter(),
                             base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format, LightOverride) {
+TEST_F(FaviconSourceTestWithFavicon2Format, LightOverride) {
   os_settings_provider().SetPreferredColorScheme(
       ui::NativeTheme::PreferredColorScheme::kDark);
   EXPECT_CALL(source(), LoadIconBytes(_, IDR_DEFAULT_FAVICON));
@@ -318,7 +310,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format, LightOverride) {
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsTrue) {
+TEST_F(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsTrue) {
   base::RunLoop run_loop;
   EXPECT_CALL(source(), LoadIconBytes(_, _)).Times(0);
   source().StartDataRequest(
@@ -334,7 +326,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsTrue) {
   run_loop.Run();
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsFalse) {
+TEST_F(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsFalse) {
   EXPECT_CALL(source(), LoadIconBytes(_, IDR_DEFAULT_FAVICON));
   source().StartDataRequest(
       GURL(base::StrCat({kDummyPrefix,
@@ -343,7 +335,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsFalse) {
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsOmitted) {
+TEST_F(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsOmitted) {
   EXPECT_CALL(source(), LoadIconBytes(_, IDR_DEFAULT_FAVICON));
   source().StartDataRequest(
       GURL(base::StrCat(
@@ -351,7 +343,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format, ForceEmptyDefaultFaviconIsOmitted) {
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format,
+TEST_F(FaviconSourceTestWithFavicon2Format,
        ShouldNotQueryHistoryUiFaviconRequestHandlerIfNotAllowed) {
   content::WebContentsTester::For(test_web_contents())
       ->SetLastCommittedURL(GURL(chrome::kChromeUIHistoryURL));
@@ -368,7 +360,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format,
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format,
+TEST_F(FaviconSourceTestWithFavicon2Format,
        ShouldNotQueryHistoryUiFaviconRequestHandlerIfHasNotHistoryUiOrigin) {
   content::WebContentsTester::For(test_web_contents())
       ->SetLastCommittedURL(GURL("chrome://non-history-url"));
@@ -385,7 +377,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format,
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(
+TEST_F(
     FaviconSourceTestWithFavicon2Format,
     ShouldQueryHistoryUiFaviconRequestHandlerIfHasHistoryUiOriginAndAllowed) {
   content::WebContentsTester::For(test_web_contents())
@@ -403,25 +395,7 @@ TEST_P(
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(
-    FaviconSourceTestWithFavicon2Format,
-    ShouldQueryHistoryUiFaviconRequestHandlerIfHasDataSharingOriginAndAllowed) {
-  content::WebContentsTester::For(test_web_contents())
-      ->SetLastCommittedURL(GURL(chrome::kChromeUIUntrustedDataSharingURL));
-
-  EXPECT_CALL(mock_history_ui_favicon_request_handler(),
-              GetRawFaviconForPageURL(GURL("https://www.google.com"), _, _, _))
-      .Times(1);
-
-  source().StartDataRequest(
-      GURL(base::StrCat(
-          {kDummyPrefix,
-           "?size=16&scaleFactor=1x&pageUrl=https%3A%2F%2Fwww.google."
-           "com&allowGoogleServerFallback=1"})),
-      test_web_contents_getter(), base::DoNothing());
-}
-
-TEST_P(FaviconSourceTestWithFavicon2Format,
+TEST_F(FaviconSourceTestWithFavicon2Format,
        ShouldNotQueryIfDesiredSizeTooLarge) {
   EXPECT_CALL(mock_history_ui_favicon_request_handler(),
               GetRawFaviconForPageURL)
@@ -437,7 +411,7 @@ TEST_P(FaviconSourceTestWithFavicon2Format,
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format,
+TEST_F(FaviconSourceTestWithFavicon2Format,
        ShouldNotQueryIfInvalidScaleFactor) {
   EXPECT_CALL(mock_history_ui_favicon_request_handler(),
               GetRawFaviconForPageURL)
@@ -453,18 +427,14 @@ TEST_P(FaviconSourceTestWithFavicon2Format,
       test_web_contents_getter(), base::DoNothing());
 }
 
-TEST_P(FaviconSourceTestWithFavicon2Format, ValidateGetSource) {
-  bool serve_untrusted = GetParam();
-  EXPECT_EQ(serve_untrusted ? chrome::kChromeUIUntrustedFavicon2URL
-                            : chrome::kChromeUIFavicon2Host,
-            source().GetSource());
+TEST_F(FaviconSourceTestWithFavicon2Format, ValidateGetSource) {
+  EXPECT_EQ(chrome::kChromeUIFavicon2Host, source().GetSource());
 }
 
 class FaviconResultReportingTest : public FaviconSourceTestBase {
  public:
   FaviconResultReportingTest()
-      : FaviconSourceTestBase(chrome::FaviconUrlFormat::kFavicon2,
-                              /*serve_untrusted=*/true) {}
+      : FaviconSourceTestBase(chrome::FaviconUrlFormat::kFavicon2) {}
 
  protected:
   static constexpr char kGoogleIconURL[] =

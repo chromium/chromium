@@ -35,7 +35,7 @@ enum class OAuthConsumerId {
   kProjectorTokenFetcher = 8,
   kAddSupervision = 9,
   kParentAccess = 10,
-  kDataSharing = 11,
+  // kDataSharing = 11, // Removed due to deprecation.
   // kLauncherItemSuggest = 12, // Removed due to deprecation.
   kMarketingBackendConnector = 13,
   kPasswordSyncTokenFetcher = 14,

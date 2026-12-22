@@ -16,7 +16,6 @@
 #endif  // BUILDFLAG(ENABLE_BIDI_MAPPER)
 
 #if defined(TOOLKIT_VIEWS)
-#include "chrome/browser/ui/webui/data_sharing/data_sharing_ui.h"
 #include "chrome/browser/ui/webui/side_panel/read_anything/read_anything_untrusted_ui.h"
 #include "components/compose/buildflags.h"
 #if BUILDFLAG(ENABLE_COMPOSE)
@@ -79,7 +78,6 @@ void RegisterChromeUntrustedWebUIConfigs() {
       std::make_unique<lens::LensSidePanelUntrustedUIConfig>());
   map.AddUntrustedWebUIConfig(
       std::make_unique<ReadAnythingUIUntrustedConfig>());
-  map.AddUntrustedWebUIConfig(std::make_unique<DataSharingUIConfig>());
 
 #if BUILDFLAG(ENABLE_COMPOSE)
   map.AddUntrustedWebUIConfig(std::make_unique<ComposeUIUntrustedConfig>());
