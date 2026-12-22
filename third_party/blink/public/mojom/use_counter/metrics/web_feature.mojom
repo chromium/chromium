@@ -5531,6 +5531,8 @@ enum WebFeature {
   kToolSourceCreated = 6180,
   kMediaElementAudioSourceWithEncryptedMedia = 6181,
   kScopedCustomElementRegistry = 6182,
+  kV8RegExpMatcherFlagsMismatch = 6183,
+  kV8RegExpCustomSpecies = 6184,
 
   // Add new features immediately above this line. Don't change the existing
   // numbers of any item, and don't reuse removed slots. Also don't add extra

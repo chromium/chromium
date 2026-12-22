@@ -538,6 +538,12 @@ void UseCounterCallback(v8::Isolate* isolate,
     case v8::Isolate::kMathSumPrecise:
       webdx_feature = WebDXFeature::kMathSumPrecise;
       break;
+    case v8::Isolate::kRegExpMatcherFlagsMismatch:
+      blink_feature = WebFeature::kV8RegExpMatcherFlagsMismatch;
+      break;
+    case v8::Isolate::kRegExpCustomSpecies:
+      blink_feature = WebFeature::kV8RegExpCustomSpecies;
+      break;
     default:
       // This can happen if V8 has added counters that this version of Blink
       // does not know about. It's harmless.
