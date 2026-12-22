@@ -119,11 +119,6 @@ inline constexpr char kAgentsAlwaysAllowedOrigins[] =
 inline constexpr char kAgentsAlwaysDisallowedOrigins[] =
     "agents.always_disallowed_origins";
 
-// List preference storing extension IDs of 3P agents explicitly unpinned by the
-// user. Agents not in this list are pinned by default.
-inline constexpr char kAgentsUnpinnedExtensionIds[] =
-    "agents.unpinned_extension_ids";
-
 inline constexpr EntryPointPosition kDefaultEntryPointPosition =
     EntryPointPosition::kRightOfOmnibox;
 inline constexpr LeftClickAction kDefaultLeftClickAction =
@@ -215,20 +210,6 @@ bool AddAlwaysDisallowedOrigin(PrefService* prefs, const url::Origin& origin);
 // Removes `origin` from `kAgentsAlwaysDisallowedOrigins` if present.
 void RemoveAlwaysDisallowedOrigin(PrefService* prefs,
                                   const url::Origin& origin);
-
-// Returns whether the agent identified by `extension_id` is pinned (true by
-// default when `prefs` is null or `extension_id` is not unpinned).
-bool IsAgentPinned(const PrefService* prefs, std::string_view extension_id);
-
-// Updates the pinned state of `extension_id` in `kAgentsUnpinnedExtensionIds`.
-// No-op when `prefs` is null or `extension_id` is empty.
-void SetAgentPinned(PrefService* prefs,
-                    std::string_view extension_id,
-                    bool pinned);
-
-// Toggles the pinned state of `extension_id`. No-op when `prefs` is null or
-// `extension_id` is empty.
-void ToggleAgentPinned(PrefService* prefs, std::string_view extension_id);
 
 }  // namespace agents::prefs
 

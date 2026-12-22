@@ -20,7 +20,6 @@
 #include "base/test/scoped_feature_list.h"
 #include "chrome/browser/agents/agent.h"
 #include "chrome/browser/agents/agent_pane_manager.h"
-#include "chrome/browser/agents/agent_prefs.h"
 #include "chrome/browser/agents/agent_service.h"
 #include "chrome/browser/agents/agent_service_factory.h"
 #include "chrome/browser/profiles/profile.h"
@@ -35,10 +34,8 @@
 #include "chrome/browser/ui/side_panel/side_panel_registry.h"
 #include "chrome/browser/ui/side_panel/side_panel_ui.h"
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
-#include "chrome/browser/ui/views/agents/agent_flyout_bubble_controller.h"
 #include "chrome/browser/ui/views/agents/agent_shared_tabs_bubble_view.h"
 #include "chrome/browser/ui/views/agents/agent_shared_tabs_chip.h"
-#include "chrome/browser/ui/views/agents/agent_toolbar_button.h"
 #include "chrome/browser/ui/views/agents/agent_toolbar_buttons_container.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
@@ -63,7 +60,6 @@
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_test_utils.h"
 #include "ui/views/view.h"
-#include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
 
@@ -822,117 +818,6 @@ IN_PROC_BROWSER_TEST_F(AgentSidePanelCoordinatorSharedTabsBrowserTest,
   chip = coordinator()->GetSharedTabsChipForTesting();
   ASSERT_NE(nullptr, chip);
   EXPECT_EQ(u"1 tab", chip->GetText());
-}
-
-IN_PROC_BROWSER_TEST_F(
-    AgentSidePanelCoordinatorBrowserTest,
-    UnpinnedAgentPopsOutAndHighlightsOnShowThenHidesOnClose) {
-  auto* provider = ToolbarButtonProvider::From(browser());
-  ASSERT_NE(nullptr, provider);
-  AgentToolbarButtonsContainer* container =
-      provider->GetAgentToolbarButtonsContainer();
-  ASSERT_NE(nullptr, container);
-
-  auto find_button =
-      [container](const extensions::ExtensionId& id) -> AgentToolbarButton* {
-    for (views::View* child : container->children()) {
-      auto* button = views::AsViewClass<AgentToolbarButton>(child);
-      if (button && button->extension_id() == id) {
-        return button;
-      }
-    }
-    return nullptr;
-  };
-
-  // Clear fixture conversations so the notification center button stays hidden
-  // and container visibility reflects only the agent buttons.
-  ASSERT_TRUE(agent_service()->SetConversations(kAgentIdA, {}));
-
-  prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdA, false);
-  prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdB, false);
-  AgentToolbarButton* button_a = find_button(kAgentIdA);
-  AgentToolbarButton* button_b = find_button(kAgentIdB);
-  ASSERT_NE(nullptr, button_a);
-  ASSERT_NE(nullptr, button_b);
-  EXPECT_FALSE(button_a->GetVisible());
-  EXPECT_FALSE(button_b->GetVisible());
-  EXPECT_FALSE(container->GetVisible());
-
-  TabStripModel* tab_strip = browser()->GetTabStripModel();
-  tabs::TabInterface* tab1 = tab_strip->GetActiveTab();
-  ASSERT_NE(nullptr, tab1);
-  tabs::TabInterface* tab2 = AppendBackgroundTab();
-  ASSERT_NE(nullptr, tab2);
-
-  CreatePaneOptions opts_a;
-  opts_a.url = GURL("https://agent-a.example/chat");
-  opts_a.mode = AgentPaneMode::kCobrowse;
-  opts_a.target_tabs = {tab1->GetHandle()};
-  auto pane_a = pane_manager()->CreatePane(kAgentIdA, std::move(opts_a));
-  ASSERT_TRUE(pane_a.has_value()) << pane_a.error();
-
-  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
-  EXPECT_EQ(kAgentIdA, container->active_side_panel_extension_id());
-  EXPECT_TRUE(container->GetVisible());
-  EXPECT_TRUE(button_a->GetVisible());
-  EXPECT_TRUE(button_a->is_side_panel_active());
-  EXPECT_FALSE(button_b->GetVisible());
-
-  // Switching directly from unpinned agent A to unpinned agent B updates the
-  // active button in one step without briefly hiding the container.
-  CreatePaneOptions opts_b;
-  opts_b.url = GURL("https://agent-b.example/chat");
-  opts_b.mode = AgentPaneMode::kCobrowse;
-  opts_b.target_tabs = {tab2->GetHandle()};
-  auto pane_b = pane_manager()->CreatePane(kAgentIdB, std::move(opts_b));
-  ASSERT_TRUE(pane_b.has_value()) << pane_b.error();
-
-  bool container_became_hidden = false;
-  auto visible_subscription =
-      container->AddVisibleChangedCallback(base::BindRepeating(
-          [](AgentToolbarButtonsContainer* c, bool* became_hidden) {
-            if (!c->GetVisible()) {
-              *became_hidden = true;
-            }
-          },
-          base::Unretained(container),
-          base::Unretained(&container_became_hidden)));
-
-  tab_strip->ActivateTabAt(1);
-  EXPECT_FALSE(container_became_hidden);
-  EXPECT_TRUE(IsAgentSidePanelShowing(browser()));
-  EXPECT_EQ(kAgentIdB, container->active_side_panel_extension_id());
-  EXPECT_TRUE(container->GetVisible());
-  EXPECT_FALSE(button_a->GetVisible());
-  EXPECT_FALSE(button_a->is_side_panel_active());
-  EXPECT_TRUE(button_b->GetVisible());
-  EXPECT_TRUE(button_b->is_side_panel_active());
-
-  coordinator()->TriggerCloseForTesting();
-  EXPECT_FALSE(IsAgentSidePanelShowing(browser()));
-  EXPECT_EQ(std::nullopt, container->active_side_panel_extension_id());
-  EXPECT_FALSE(button_b->GetVisible());
-  EXPECT_FALSE(button_b->is_side_panel_active());
-  EXPECT_FALSE(container->GetVisible());
-
-  // Re-pin both agents and verify unpinning A preserves B's open flyout while
-  // unpinning B closes its own open flyout.
-  prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdA, true);
-  prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdB, true);
-  container->ShowFlyout(button_b, /*persistent=*/true);
-  ASSERT_TRUE(container->flyout_for_testing().IsShowingFor(
-      AgentFlyoutBubbleController::Target::ForAgent(kAgentIdB)));
-
-  prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdA, false);
-  EXPECT_FALSE(button_a->GetVisible());
-  EXPECT_TRUE(button_b->GetVisible());
-  EXPECT_TRUE(container->flyout_for_testing().IsShowingFor(
-      AgentFlyoutBubbleController::Target::ForAgent(kAgentIdB)));
-
-  prefs::SetAgentPinned(browser()->GetProfile()->GetPrefs(), kAgentIdB, false);
-  EXPECT_FALSE(button_b->GetVisible());
-  EXPECT_FALSE(container->flyout_for_testing().IsShowingFor(
-      AgentFlyoutBubbleController::Target::ForAgent(kAgentIdB)));
 }
 
 }  // namespace

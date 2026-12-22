@@ -45,14 +45,10 @@
 #include "ui/color/color_id.h"
 #include "ui/color/color_provider.h"
 #include "ui/compositor/layer.h"
-#include "ui/events/event.h"
-#include "ui/events/event_constants.h"
 #include "ui/events/event_utils.h"
-#include "ui/events/types/event_type.h"
 #include "ui/gfx/animation/animation.h"
 #include "ui/gfx/animation/animation_test_api.h"
 #include "ui/gfx/geometry/insets.h"
-#include "ui/gfx/geometry/point.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/size.h"
 #include "ui/gfx/image/image_skia.h"
@@ -61,12 +57,10 @@
 #include "ui/views/accessibility/view_accessibility.h"
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/animation/ink_drop_state.h"
-#include "ui/views/controls/button/label_button.h"
 #include "ui/views/style/platform_style.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/views_drawing_test_utils.h"
 #include "ui/views/view.h"
-#include "ui/views/view_tracker.h"
 #include "ui/views/view_utils.h"
 #include "ui/views/widget/widget.h"
 #include "url/gurl.h"
@@ -548,9 +542,9 @@ TEST_F(AgentToolbarButtonsContainerTest,
   AgentToolbarButton* button_a = GetButton(container, 0);
   AgentToolbarButton* button_b = GetButton(container, 1);
 
-  EXPECT_TRUE(container->HandlesAgent(kExtensionIdA));
-  EXPECT_TRUE(container->HandlesAgent(kExtensionIdB));
-  EXPECT_FALSE(container->HandlesAgent("cccccccccccccccccccccccccccccccc"));
+  EXPECT_TRUE(container->HasButtonFor(kExtensionIdA));
+  EXPECT_TRUE(container->HasButtonFor(kExtensionIdB));
+  EXPECT_FALSE(container->HasButtonFor("cccccccccccccccccccccccccccccccc"));
   EXPECT_FALSE(button_a->is_side_panel_active());
   EXPECT_FALSE(button_b->is_side_panel_active());
 
@@ -1379,178 +1373,6 @@ TEST_F(AgentToolbarButtonsContainerTest,
   surviving_a = GetButtons(container)[0];
   ASSERT_EQ(button_a, surviving_a);
   EXPECT_TRUE(surviving_a->IsShowFlyoutTimerRunningForTesting());
-}
-
-TEST_F(AgentToolbarButtonsContainerTest, UnpinningHidesButtonsAndEmpty) {
-  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  ASSERT_EQ(2u, GetButtons(container).size());
-  AgentToolbarButton* button_a = GetButton(container, 0);
-  AgentToolbarButton* button_b = GetButton(container, 1);
-  EXPECT_TRUE(container->GetVisible());
-  EXPECT_TRUE(button_a->GetVisible());
-  EXPECT_TRUE(button_b->GetVisible());
-  EXPECT_TRUE(container->HandlesAgent(kExtensionIdA));
-  EXPECT_TRUE(container->HandlesAgent(kExtensionIdB));
-
-  // Unpinning one agent hides only its button in place without rebuilding the
-  // sibling button or canceling a sibling agent's pending flyout.
-  const bool check_hover_timers = widget_->IsActive();
-  if (check_hover_timers) {
-    profile_->GetPrefs()->SetInteger(
-        prefs::kAgentsHoverBehavior,
-        static_cast<int>(prefs::HoverBehavior::kOpenFlyoutNotPersistent));
-    ui::MouseEvent enter(ui::EventType::kMouseEntered, gfx::Point(),
-                         gfx::Point(), ui::EventTimeForNow(), 0, 0);
-    button_a->OnMouseEntered(enter);
-    button_b->OnMouseEntered(enter);
-    ASSERT_TRUE(button_a->IsShowFlyoutTimerRunningForTesting());
-    ASSERT_TRUE(button_b->IsShowFlyoutTimerRunningForTesting());
-  }
-
-  prefs::SetAgentPinned(profile_->GetPrefs(), kExtensionIdA, false);
-  ASSERT_EQ(2u, GetButtons(container).size());
-  EXPECT_EQ(button_a, GetButton(container, 0));
-  EXPECT_EQ(button_b, GetButton(container, 1));
-  EXPECT_FALSE(button_a->GetVisible());
-  EXPECT_TRUE(button_b->GetVisible());
-  EXPECT_TRUE(container->HandlesAgent(kExtensionIdA));
-  EXPECT_TRUE(container->GetVisible());
-  if (check_hover_timers) {
-    EXPECT_FALSE(button_a->IsShowFlyoutTimerRunningForTesting());
-    EXPECT_TRUE(button_b->IsShowFlyoutTimerRunningForTesting());
-  }
-
-  // Unpinning the last agent hides its button, cancels its pending flyout, and
-  // hides the container when the notification center button is also hidden.
-  prefs::SetAgentPinned(profile_->GetPrefs(), kExtensionIdB, false);
-  EXPECT_FALSE(button_b->GetVisible());
-  if (check_hover_timers) {
-    EXPECT_FALSE(button_b->IsShowFlyoutTimerRunningForTesting());
-  }
-  EXPECT_FALSE(container->GetVisible());
-
-  // The notification center button keeps the container visible even when all
-  // agents are unpinned.
-  SetConversationStatus(kExtensionIdA, Agent::Conversation::Status::kOngoing);
-  EXPECT_TRUE(GetNotificationCenterButton(container)->GetVisible());
-  EXPECT_TRUE(container->GetVisible());
-  ASSERT_TRUE(service_->SetConversations(kExtensionIdA, {}));
-  EXPECT_FALSE(GetNotificationCenterButton(container)->GetVisible());
-  EXPECT_FALSE(container->GetVisible());
-
-  // Re-pinning B then A restores both buttons in A, B order.
-  prefs::SetAgentPinned(profile_->GetPrefs(), kExtensionIdB, true);
-  prefs::SetAgentPinned(profile_->GetPrefs(), kExtensionIdA, true);
-  ASSERT_EQ(2u, GetButtons(container).size());
-  EXPECT_EQ(kExtensionIdA, GetButton(container, 0)->extension_id());
-  EXPECT_EQ(kExtensionIdB, GetButton(container, 1)->extension_id());
-  EXPECT_TRUE(GetButton(container, 0)->GetVisible());
-  EXPECT_TRUE(GetButton(container, 1)->GetVisible());
-  EXPECT_TRUE(container->GetVisible());
-}
-
-TEST_F(AgentToolbarButtonsContainerTest,
-       UnpinnedAgentPopsOutWhileSidePanelActive) {
-  prefs::SetAgentPinned(profile_->GetPrefs(), kExtensionIdA, false);
-  AgentToolbarButtonsContainer* container =
-      CreateContainerInWidget(AgentToolbarButtonsContainer::Style::kTabStrip);
-  std::vector<AgentTabStripButton*> tab_strip_buttons =
-      GetButtons<AgentTabStripButton>(container);
-  ASSERT_EQ(2u, tab_strip_buttons.size());
-  AgentTabStripButton* button_a = tab_strip_buttons[0];
-  AgentTabStripButton* button_b = tab_strip_buttons[1];
-  EXPECT_FALSE(button_a->GetVisible());
-  EXPECT_TRUE(button_b->GetVisible());
-
-  // Opening an unpinned agent's side panel pops out its button with active
-  // highlight, and closing it hides the button again without recreating views.
-  container->SetActiveSidePanelExtensionId(kExtensionIdA);
-  EXPECT_TRUE(button_a->GetVisible());
-  EXPECT_TRUE(button_a->is_side_panel_active());
-  EXPECT_TRUE(button_b->GetVisible());
-
-  container->ClearActiveSidePanelExtensionId(kExtensionIdA);
-  EXPECT_FALSE(button_a->GetVisible());
-  EXPECT_FALSE(button_a->is_side_panel_active());
-
-  // Unpinning an agent while its side panel is open keeps the button visible
-  // until the side panel closes.
-  container->SetActiveSidePanelExtensionId(kExtensionIdB);
-  EXPECT_TRUE(button_b->GetVisible());
-  EXPECT_TRUE(button_b->is_side_panel_active());
-  prefs::SetAgentPinned(profile_->GetPrefs(), kExtensionIdB, false);
-  EXPECT_TRUE(button_b->GetVisible());
-  EXPECT_TRUE(button_b->is_side_panel_active());
-
-  container->ClearActiveSidePanelExtensionId(kExtensionIdB);
-  EXPECT_FALSE(button_b->GetVisible());
-  EXPECT_FALSE(button_b->is_side_panel_active());
-  EXPECT_FALSE(container->GetVisible());
-}
-
-TEST_F(AgentToolbarButtonsContainerTest,
-       ClickingEphemeralButtonKeepsViewAliveAndHidesIt) {
-  for (auto style : {AgentToolbarButtonsContainer::Style::kToolbar,
-                     AgentToolbarButtonsContainer::Style::kTabStrip}) {
-    SCOPED_TRACE(style == AgentToolbarButtonsContainer::Style::kToolbar
-                     ? "kToolbar"
-                     : "kTabStrip");
-    prefs::SetAgentPinned(profile_->GetPrefs(), kExtensionIdA, false);
-    MockSidePanelUI side_panel_ui(browser_.GetUnownedUserDataHost());
-    AgentToolbarButtonsContainer* container = CreateContainerInWidget(style);
-    container->SetActiveSidePanelExtensionId(kExtensionIdA);
-    widget_->LayoutRootViewIfNecessary();
-
-    views::LabelButton* ephemeral_button =
-        style == AgentToolbarButtonsContainer::Style::kToolbar
-            ? static_cast<views::LabelButton*>(GetButton(container, 0))
-            : static_cast<views::LabelButton*>(
-                  GetButtons<AgentTabStripButton>(container)[0]);
-    ASSERT_TRUE(ephemeral_button->GetVisible());
-    views::ViewTracker button_tracker(ephemeral_button);
-
-    // Closing the side panel synchronously clears the active agent and hides
-    // the ephemeral button while the mouse-release event handler is still on
-    // the stack. Keeping the view alive avoids any UAF.
-    EXPECT_CALL(side_panel_ui, Close(_, _)).WillOnce([container]() {
-      container->ClearActiveSidePanelExtensionId(kExtensionIdA);
-    });
-
-    const gfx::Point center = ephemeral_button->GetLocalBounds().CenterPoint();
-    ui::MouseEvent press(ui::EventType::kMousePressed, center, center,
-                         ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
-                         ui::EF_LEFT_MOUSE_BUTTON);
-    ui::MouseEvent release(ui::EventType::kMouseReleased, center, center,
-                           ui::EventTimeForNow(), ui::EF_LEFT_MOUSE_BUTTON,
-                           ui::EF_LEFT_MOUSE_BUTTON);
-    ephemeral_button->OnMousePressed(press);
-    ephemeral_button->OnMouseReleased(release);
-
-    ASSERT_EQ(ephemeral_button, button_tracker.view());
-    EXPECT_FALSE(ephemeral_button->GetVisible());
-    if (style == AgentToolbarButtonsContainer::Style::kTabStrip) {
-      EXPECT_NE(views::InkDropState::ACTION_TRIGGERED,
-                views::InkDrop::Get(ephemeral_button)
-                    ->GetInkDrop()
-                    ->GetTargetInkDropState());
-    }
-  }
-}
-
-TEST_F(AgentToolbarButtonsContainerTest,
-       ActivatingPinnedAgentDoesNotOverrideLayoutHiddenContainer) {
-  AgentToolbarButtonsContainer* container = CreateContainerInWidget();
-  ASSERT_TRUE(container->GetVisible());
-
-  // Simulate a parent layout manager (e.g. ToolbarView's FlexLayout with
-  // kPreferredSnapToZero) hiding the container under width pressure.
-  container->SetVisible(false);
-  ASSERT_FALSE(container->GetVisible());
-
-  // Activating an already-pinned agent does not change any child button
-  // visibility, so it must not override the layout-driven hidden state.
-  container->SetActiveSidePanelExtensionId(kExtensionIdA);
-  EXPECT_FALSE(container->GetVisible());
 }
 
 }  // namespace

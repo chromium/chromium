@@ -190,7 +190,7 @@ void AgentTabStripButton::NotifyClick(const ui::Event& event) {
   // panel or flyout), since ACTION_TRIGGERED transitions the ink drop back to
   // HIDDEN and clears the ACTIVATED state.
   views::InkDrop* ink_drop = views::InkDrop::Get(this)->GetInkDrop();
-  if (IsDrawn() && !is_side_panel_active() &&
+  if (!is_side_panel_active() &&
       ink_drop->GetTargetInkDropState() != views::InkDropState::ACTIVATED) {
     ink_drop->AnimateToState(views::InkDropState::ACTION_TRIGGERED);
   }

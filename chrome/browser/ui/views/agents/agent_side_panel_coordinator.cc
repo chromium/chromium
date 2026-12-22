@@ -864,11 +864,14 @@ void AgentSidePanelCoordinator::UpdateToolbarActiveAgent(
   if (!container) {
     return;
   }
-  if (agent_service_->GetAgent(agent_id) != nullptr) {
+  if (!highlighted_toolbar_agent_id_.empty() &&
+      highlighted_toolbar_agent_id_ != agent_id) {
+    container->ClearActiveSidePanelExtensionId(highlighted_toolbar_agent_id_);
+  }
+  if (container->HasButtonFor(agent_id)) {
     container->SetActiveSidePanelExtensionId(agent_id);
     highlighted_toolbar_agent_id_ = agent_id;
-  } else if (!highlighted_toolbar_agent_id_.empty()) {
-    container->ClearActiveSidePanelExtensionId(highlighted_toolbar_agent_id_);
+  } else {
     highlighted_toolbar_agent_id_.clear();
   }
 }

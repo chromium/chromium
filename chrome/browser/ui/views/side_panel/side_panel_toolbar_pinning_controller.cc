@@ -195,7 +195,7 @@ void SidePanelToolbarPinningController::UpdateActiveState(
     const bool show_in_agent_container =
         show_active_in_toolbar && agent_container &&
         key.extension_id().has_value() &&
-        agent_container->HandlesAgent(*key.extension_id());
+        agent_container->HasButtonFor(*key.extension_id());
     if (agent_container) {
       if (show_in_agent_container) {
         agent_container->SetActiveSidePanelExtensionId(*key.extension_id());
