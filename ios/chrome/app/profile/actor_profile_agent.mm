@@ -53,6 +53,25 @@
       worker->SetAllScenesForegroundActive(allScenesForegroundActive);
     }
   }
+
+  switch (level) {
+    case SceneActivationLevelDisconnected:
+    case SceneActivationLevelBackground:
+      // Switching profiles can disconnect a foreground scene without first
+      // sending it to the background.
+      // TODO(crbug.com/587051202): `foregroundScenes` is profile-wide;
+      // handle each scene separately on iPad multi-window.
+      if (self.profileState.foregroundScenes.count == 0) {
+        service->OnProfileEnteredBackground();
+      }
+      break;
+    case SceneActivationLevelForegroundInactive:
+    case SceneActivationLevelForegroundActive:
+      service->OnProfileEnteredForeground();
+      break;
+    case SceneActivationLevelUnattached:
+      break;
+  }
 }
 
 #pragma mark - BackgroundContinuedProcessingTaskProvider

@@ -26,6 +26,7 @@
 #import "components/signin/public/base/consent_level.h"
 #import "components/signin/public/identity_manager/primary_account_change_event.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_engine.h"
+#import "ios/chrome/browser/intelligence/actor/model/actor_sustained_page_mode_manager.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task.h"
 #import "ios/chrome/browser/intelligence/actor/model/actor_task_background_worker.h"
 #import "ios/chrome/browser/intelligence/actor/model/posted_observer_list.h"
@@ -151,6 +152,8 @@ ActorService::ActorService(ProfileIOS* profile,
       profile_context_resolver_(
           std::make_unique<ProfileContextResolver>(profile)),
       journal_(std::make_unique<AggregatedJournal>()),
+      sustained_page_mode_manager_(
+          std::make_unique<ActorSustainedPageModeManager>()),
       lifecycle_observers_([[PostedObserverList alloc]
           initWithProtocol:@protocol(ActorTaskLifecycleObserver)]) {
   CHECK(tool_factory_);
@@ -369,6 +372,21 @@ ActorService::GetTaskPreapprovedSensitiveSitesForTesting(
 ActorTaskId ActorService::GetTaskControllingWebStateForTesting(
     web::WebState* web_state) const {
   return GetTaskControllingWebState(web_state);
+}
+
+void ActorService::OnProfileEnteredBackground() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  sustained_page_mode_manager_->OnProfileEnteredBackground();
+}
+
+void ActorService::OnProfileEnteredForeground() {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  sustained_page_mode_manager_->OnProfileEnteredForeground();
+}
+
+bool ActorService::IsProfileInBackgroundForTesting() const {
+  DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
+  return sustained_page_mode_manager_->is_profile_in_background();
 }
 
 #pragma mark - Private

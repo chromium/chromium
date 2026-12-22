@@ -602,3 +602,72 @@ TEST_F(ActorProfileAgentTest, SceneTransitionWithoutServiceDoesNotCreateIt) {
                          profile_without_service.get()));
   profile_state_.profile = nullptr;
 }
+
+// Tests that entering `SceneActivationLevelBackground` with no remaining
+// foreground scene marks the profile as backgrounded, and that returning to
+// either foreground activation level marks it as foregrounded again.
+TEST_F(ActorProfileAgentTest,
+       BackgroundWithNoForegroundSceneUpdatesProfileState) {
+  [profile_state_ addAgent:agent_];
+  SceneState* scene_state = ConnectScene(SceneActivationLevelForegroundActive);
+  EXPECT_FALSE(service()->IsProfileInBackgroundForTesting());
+
+  scene_state.activationLevel = SceneActivationLevelBackground;
+  EXPECT_TRUE(service()->IsProfileInBackgroundForTesting());
+
+  scene_state.activationLevel = SceneActivationLevelForegroundInactive;
+  EXPECT_FALSE(service()->IsProfileInBackgroundForTesting());
+
+  scene_state.activationLevel = SceneActivationLevelBackground;
+  EXPECT_TRUE(service()->IsProfileInBackgroundForTesting());
+
+  scene_state.activationLevel = SceneActivationLevelForegroundActive;
+  EXPECT_FALSE(service()->IsProfileInBackgroundForTesting());
+
+  scene_state.activationLevel = SceneActivationLevelBackground;
+  EXPECT_TRUE(service()->IsProfileInBackgroundForTesting());
+}
+
+// Tests that transitioning a scene to `SceneActivationLevelForegroundInactive`
+// does not count as entering the background.
+TEST_F(ActorProfileAgentTest, ForegroundInactiveDoesNotEnterBackground) {
+  [profile_state_ addAgent:agent_];
+  SceneState* scene_state = ConnectScene(SceneActivationLevelForegroundActive);
+
+  scene_state.activationLevel = SceneActivationLevelForegroundInactive;
+
+  EXPECT_FALSE(service()->IsProfileInBackgroundForTesting());
+}
+
+// Tests that the profile is in the background only while both scenes are.
+TEST_F(ActorProfileAgentTest, BackgroundRequiresAllScenesInBackground) {
+  [profile_state_ addAgent:agent_];
+  actor::ActorService* actor_service = service();
+  SceneState* first_scene = ConnectScene(SceneActivationLevelForegroundActive);
+  SceneState* second_scene = ConnectScene(SceneActivationLevelForegroundActive);
+
+  first_scene.activationLevel = SceneActivationLevelBackground;
+  EXPECT_FALSE(actor_service->IsProfileInBackgroundForTesting());
+
+  second_scene.activationLevel = SceneActivationLevelBackground;
+  EXPECT_TRUE(actor_service->IsProfileInBackgroundForTesting());
+
+  first_scene.activationLevel = SceneActivationLevelForegroundInactive;
+  EXPECT_FALSE(actor_service->IsProfileInBackgroundForTesting());
+}
+
+// Tests that a scene can disconnect directly from the foreground while
+// another window of the same profile remains in the background.
+TEST_F(ActorProfileAgentTest, LastForegroundSceneDisconnects) {
+  [profile_state_ addAgent:agent_];
+  actor::ActorService* actor_service = service();
+  SceneState* first_scene = ConnectScene(SceneActivationLevelForegroundActive);
+  SceneState* second_scene = ConnectScene(SceneActivationLevelForegroundActive);
+  ConnectScene(SceneActivationLevelBackground);
+
+  first_scene.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_FALSE(actor_service->IsProfileInBackgroundForTesting());
+
+  second_scene.activationLevel = SceneActivationLevelDisconnected;
+  EXPECT_TRUE(actor_service->IsProfileInBackgroundForTesting());
+}

@@ -41,6 +41,7 @@ class WebState;
 
 namespace actor {
 
+class ActorSustainedPageModeManager;
 class ActorTask;
 class ActorTaskBackgroundWorker;
 class ActorToolRequest;
@@ -246,6 +247,15 @@ class ActorService : public KeyedService,
   std::vector<base::WeakPtr<ActorTaskBackgroundWorker>>
   GetWeakTaskBackgroundWorkers();
 
+  // Notifies the service that the profile has no foreground scenes left.
+  void OnProfileEnteredBackground();
+
+  // Notifies the service that a scene of the profile reached the foreground.
+  void OnProfileEnteredForeground();
+
+  // Returns whether the profile currently has no foreground scene.
+  bool IsProfileInBackgroundForTesting() const;
+
   // Returns a weak pointer to this service instance, which is null after
   // `Shutdown()`.
   base::WeakPtr<ActorService> GetWeakPtr() {
@@ -282,6 +292,9 @@ class ActorService : public KeyedService,
   base::ScopedObservation<signin::IdentityManager,
                           signin::IdentityManager::Observer>
       identity_manager_observation_{this};
+
+  // Tracks whether the profile is in the background.
+  std::unique_ptr<ActorSustainedPageModeManager> sustained_page_mode_manager_;
 
   // Task entries (creating, active, and stopping), keyed by task ID.
   std::map<ActorTaskId, ActorTaskEntry> tasks_;

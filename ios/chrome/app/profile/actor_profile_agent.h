@@ -10,9 +10,12 @@
 
 // Profile agent bridging the profile's Actor Service and the app lifecycle:
 // when the app enters the background, it requests background tasks from
-// eligible background task workers of active Actor Tasks, and it forwards
+// eligible background task workers of active Actor Tasks, forwards
 // background/foreground state changes to them so that they can keep the
-// WebContent processes of hidden controlled tabs alive.
+// WebContent processes of hidden controlled tabs alive, and notifies the
+// service when the profile loses its last foreground scene or returns to the
+// foreground. Registered by `ProfileController` only when
+// `IsGeminiActorBackgroundingEnabled()` is true.
 @interface ActorProfileAgent
     : SceneObservingProfileAgent <BackgroundContinuedProcessingTaskProvider>
 @end
