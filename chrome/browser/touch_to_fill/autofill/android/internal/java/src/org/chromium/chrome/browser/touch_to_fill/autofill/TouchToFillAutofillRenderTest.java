@@ -27,15 +27,14 @@ import org.chromium.base.test.params.ParameterizedRunner;
 import org.chromium.base.test.util.DoNotBatch;
 import org.chromium.base.test.util.Feature;
 import org.chromium.chrome.browser.night_mode.ChromeNightModeTestUtils;
-import org.chromium.chrome.browser.touch_to_fill.R;
 import org.chromium.chrome.browser.touch_to_fill.common.BottomSheetFocusHelper;
 import org.chromium.chrome.test.ChromeJUnit4RunnerDelegate;
 import org.chromium.chrome.test.transit.ChromeTransitTestRules;
 import org.chromium.chrome.test.transit.FreshCtaTransitTestRule;
 import org.chromium.chrome.test.transit.page.WebPageStation;
+import org.chromium.chrome.test.transit.ui.BottomSheetFacility;
 import org.chromium.chrome.test.util.ChromeRenderTestRule;
 import org.chromium.components.browser_ui.bottomsheet.BottomSheetController;
-import org.chromium.components.browser_ui.bottomsheet.BottomSheetTestSupport;
 import org.chromium.ui.test.util.RenderTestRule.Component;
 
 import java.io.IOException;
@@ -116,13 +115,11 @@ public class TouchToFillAutofillRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsPersonalContextNotice() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPersonalContextNotice();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(() -> mCoordinator.showPersonalContextNotice())
+                        .enterFacility(new BottomSheetFacility<>());
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = bottomSheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_autofill_personal_context_notice");
     }
 
@@ -130,13 +127,11 @@ public class TouchToFillAutofillRenderTest {
     @MediumTest
     @Feature({"RenderTest"})
     public void testShowsPrivateInferenceNotice() throws IOException {
-        runOnUiThreadBlocking(
-                () -> {
-                    mCoordinator.showPrivateInferenceNotice();
-                });
-        BottomSheetTestSupport.waitForOpen(mBottomSheetController);
+        BottomSheetFacility<WebPageStation> bottomSheet =
+                mPage.runOnUiThreadTo(() -> mCoordinator.showPrivateInferenceNotice())
+                        .enterFacility(new BottomSheetFacility<>());
 
-        View bottomSheetView = mActivityTestRule.getActivity().findViewById(R.id.bottom_sheet);
+        View bottomSheetView = bottomSheet.bottomSheetViewElement.value();
         mRenderTestRule.render(bottomSheetView, "touch_to_fill_autofill_private_inference_notice");
     }
 }
