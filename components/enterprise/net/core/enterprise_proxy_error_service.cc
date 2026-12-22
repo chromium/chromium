@@ -136,11 +136,21 @@ EnterpriseProxyErrorService::EnterpriseProxyErrorService(
 EnterpriseProxyErrorService::~EnterpriseProxyErrorService() = default;
 
 void EnterpriseProxyErrorService::Shutdown() {
+  is_shut_down_ = true;
+  enterprise_proxy_service_ = nullptr;
   for (Observer& observer : observers_) {
     observer.OnEnterpriseProxyErrorServiceShuttingDown();
   }
   observers_.Clear();
   disguised_errors_.clear();
+  // Keep `weak_ptr_factory_` valid until destruction so
+  // EnterpriseProxyService::Shutdown() can still flush in-flight
+  // OnProxyAuthCredentialsFetched() callbacks to waiting callers.
+}
+
+base::WeakPtr<EnterpriseProxyErrorService>
+EnterpriseProxyErrorService::GetWeakPtr() {
+  return is_shut_down_ ? nullptr : weak_ptr_factory_.GetWeakPtr();
 }
 
 void EnterpriseProxyErrorService::AddObserver(Observer* observer) {
@@ -271,6 +281,10 @@ EnterpriseProxyErrorService::EvaluateProxyAuthChallenge(
     bool first_auth_attempt) {
   using Decision = EnterpriseProxyService::ProxyAuthChallengeMatch::Decision;
 
+  if (is_shut_down_) {
+    return std::nullopt;
+  }
+
   EnterpriseProxyService::ProxyAuthChallengeMatch match =
       enterprise_proxy_service_->ClassifyProxyAuthChallenge(
           auth_info, destination_url, response_headers, first_auth_attempt);
@@ -306,6 +320,10 @@ void EnterpriseProxyErrorService::ResolveProxyAuthChallenge(
   // credential fetch nor the error-page bookkeeping would have a consumer.
   // Drop the interception rather than doing work for no one.
   if (!callback) {
+    return;
+  }
+  if (is_shut_down_) {
+    std::move(callback).Run(std::nullopt);
     return;
   }
 
@@ -374,7 +392,7 @@ void EnterpriseProxyErrorService::MaybeRecordErrorForNavigation(
     EnterpriseProxyErrorData::ErrorCategory category,
     std::optional<GURL> redirect_url,
     const net::NetLogWithSource& net_log) {
-  if (navigation_id <= 0) {
+  if (navigation_id <= 0 || is_shut_down_) {
     return;
   }
   RecordDisguisedError(

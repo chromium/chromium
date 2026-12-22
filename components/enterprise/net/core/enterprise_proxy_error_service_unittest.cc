@@ -11,6 +11,7 @@
 
 #include "base/memory/raw_ptr.h"
 #include "base/memory/scoped_refptr.h"
+#include "base/memory/weak_ptr.h"
 #include "base/strings/stringprintf.h"
 #include "base/test/metrics/histogram_tester.h"
 #include "base/test/scoped_feature_list.h"
@@ -439,6 +440,37 @@ TEST_F(EnterpriseProxyErrorServiceTest,
 
   ASSERT_TRUE(future.IsReady());
   EXPECT_FALSE(future.Get().has_value());
+  EXPECT_FALSE(
+      error_service_->TakeDisguisedError(kTestNavigationId).has_value());
+}
+
+TEST_F(EnterpriseProxyErrorServiceTest,
+       ShutdownIgnoresNewChallengesAndClearsProxyService) {
+  SetupManagedDomainWithProxy("proxy.example.com");
+  ASSERT_TRUE(error_service_->GetWeakPtr());
+
+  std::optional<EnterpriseProxyErrorService::PendingInterception> pending =
+      EvaluateChallenge();
+  ASSERT_TRUE(pending.has_value());
+
+  // Shut down only the error service so `proxy_service_` still holds matching
+  // routes; post-shutdown calls must still exit without consulting it.
+  error_service_->Shutdown();
+  EXPECT_FALSE(error_service_->GetWeakPtr());
+  EXPECT_FALSE(EvaluateChallenge().has_value());
+
+  base::test::TestFuture<const std::optional<net::AuthCredentials>&> future;
+  error_service_->ResolveProxyAuthChallenge(*std::move(pending),
+                                            future.GetCallback());
+  ASSERT_TRUE(future.IsReady());
+  EXPECT_FALSE(future.Get().has_value());
+  EXPECT_FALSE(
+      error_service_->TakeDisguisedError(kTestNavigationId).has_value());
+
+  // Releasing `proxy_service_` before `~EnterpriseProxyErrorService()` must not
+  // leave a dangling pointer behind.
+  proxy_service_->Shutdown();
+  proxy_service_.reset();
 }
 
 TEST_F(EnterpriseProxyErrorServiceTest, RemoveDisguisedError_CleansUpMap) {

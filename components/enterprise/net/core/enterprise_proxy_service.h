@@ -196,6 +196,9 @@ class EnterpriseProxyService
   // account-change flush is currently in progress.
   virtual bool IsRefreshInProgress() const;
 
+  // Returns true if any managed Provisioning Domains are configured by policy.
+  virtual bool HasManagedProvisioningDomains() const;
+
   // Returns true if any managed Provisioning Domain has no routing rules yet
   // while a refresh is in progress or while waiting in `kFailedTransient` for a
   // retry, without copying domain configurations.

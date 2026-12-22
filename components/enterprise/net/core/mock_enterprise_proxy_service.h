@@ -5,9 +5,17 @@
 #ifndef COMPONENTS_ENTERPRISE_NET_CORE_MOCK_ENTERPRISE_PROXY_SERVICE_H_
 #define COMPONENTS_ENTERPRISE_NET_CORE_MOCK_ENTERPRISE_PROXY_SERVICE_H_
 
+#include "base/memory/scoped_refptr.h"
 #include "components/enterprise/net/core/enterprise_proxy_service.h"
 #include "net/proxy_resolution/proxy_config.h"
 #include "testing/gmock/include/gmock/gmock.h"
+
+class GURL;
+
+namespace net {
+class AuthChallengeInfo;
+class HttpResponseHeaders;
+}  // namespace net
 
 namespace enterprise_net {
 
@@ -28,6 +36,19 @@ class MockEnterpriseProxyService : public EnterpriseProxyService {
   MOCK_METHOD(void, ForceRefreshAllConfigs, (), (override));
   MOCK_METHOD(bool, IsRefreshInProgress, (), (const, override));
   MOCK_METHOD(bool, HasDomainsPendingInitialRules, (), (const, override));
+  MOCK_METHOD(bool, HasManagedProvisioningDomains, (), (const, override));
+  MOCK_METHOD(ProxyAuthChallengeMatch,
+              ClassifyProxyAuthChallenge,
+              (const net::AuthChallengeInfo& auth_info,
+               const GURL& destination_url,
+               const scoped_refptr<net::HttpResponseHeaders>& response_headers,
+               bool first_auth_attempt),
+              (override));
+  MOCK_METHOD(void,
+              FetchProxyAuthCredentials,
+              (ProxyAuthChallengeMatch match,
+               ProxyAuthChallengeCallback callback),
+              (override));
 };
 
 }  // namespace enterprise_net

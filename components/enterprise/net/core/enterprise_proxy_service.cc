@@ -395,6 +395,10 @@ bool EnterpriseProxyService::IsRefreshInProgress() const {
          is_batch_refresh_starting_;
 }
 
+bool EnterpriseProxyService::HasManagedProvisioningDomains() const {
+  return !provisioning_domain_managers_.empty();
+}
+
 bool EnterpriseProxyService::HasDomainsPendingInitialRules() const {
   return std::ranges::any_of(
       provisioning_domain_managers_,

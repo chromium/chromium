@@ -81,6 +81,14 @@ class EnterpriseProxyErrorService : public KeyedService {
   // KeyedService:
   void Shutdown() override;
 
+  // Returns a weak pointer to this service, or null after Shutdown().
+  // Existing weak pointers stay valid until destruction so in-flight
+  // credential fetches can still flush during shutdown. After Shutdown(),
+  // EvaluateProxyAuthChallenge() returns std::nullopt and
+  // ResolveProxyAuthChallenge() runs `callback` with std::nullopt without
+  // recording errors.
+  base::WeakPtr<EnterpriseProxyErrorService> GetWeakPtr();
+
   void AddObserver(Observer* observer);
   void RemoveObserver(Observer* observer);
 
@@ -154,6 +162,7 @@ class EnterpriseProxyErrorService : public KeyedService {
       const net::NetLogWithSource& net_log);
 
   raw_ptr<EnterpriseProxyService> enterprise_proxy_service_ = nullptr;
+  bool is_shut_down_ = false;
   base::flat_map<int64_t, EnterpriseProxyErrorData> disguised_errors_;
   base::ObserverList<Observer> observers_;
   base::WeakPtrFactory<EnterpriseProxyErrorService> weak_ptr_factory_{this};
