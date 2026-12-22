@@ -73,6 +73,7 @@
 #include "chrome/browser/ui/views/page_action/test_support/page_action_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/pinned_action_test_accessor.h"
 #include "chrome/browser/ui/views/toolbar/pinned_toolbar_actions_container.h"
+#include "chrome/browser/ui/views/toolbar/toolbar_action_view.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_content_settings_container.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_test_helper.h"
 #include "chrome/browser/ui/views/web_apps/frame_toolbar/web_app_frame_toolbar_view.h"
@@ -134,6 +135,7 @@
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
 #include "content/public/test/theme_change_waiter.h"
+#include "extensions/common/extension.h"
 #include "extensions/test/test_extension_dir.h"
 #include "net/test/embedded_test_server/embedded_test_server.h"
 #include "services/network/public/mojom/permissions_policy/permissions_policy_feature.mojom.h"
@@ -165,6 +167,7 @@
 #include "ui/views/animation/ink_drop.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/interaction/element_tracker_views.h"
+#include "ui/views/layout/animating_layout_manager.h"
 #include "ui/views/layout/animating_layout_manager_test_util.h"
 #include "ui/views/test/button_test_api.h"
 #include "ui/views/test/dialog_test.h"
@@ -216,8 +219,7 @@ gfx::NativeWindow GetWindowForEventGenerator(BrowserWindowInterface* browser) {
 #endif
 }
 
-
-void LoadTestPopUpExtension(Profile* profile) {
+extensions::ExtensionId LoadTestPopUpExtension(Profile* profile) {
   extensions::TestExtensionDir test_extension_dir;
   test_extension_dir.WriteManifest(
       R"({
@@ -229,8 +231,10 @@ void LoadTestPopUpExtension(Profile* profile) {
           }
          })");
   test_extension_dir.WriteFile(FILE_PATH_LITERAL("popup.html"), "");
-  extensions::ChromeTestExtensionLoader(profile).LoadExtension(
-      test_extension_dir.UnpackedPath());
+  scoped_refptr<const extensions::Extension> extension =
+      extensions::ChromeTestExtensionLoader(profile).LoadExtension(
+          test_extension_dir.UnpackedPath());
+  return extension ? extension->id() : extensions::ExtensionId();
 }
 
 SkColor GetFrameColor(BrowserWindowInterface* browser) {
@@ -1015,6 +1019,151 @@ IN_PROC_BROWSER_TEST_F(WebAppFrameToolbarBrowserTest_NoElidedExtensionsMenu,
   // There should be no menu entry for opening the Extensions menu.
   EXPECT_FALSE(IsMenuCommandEnabled(WebAppMenuModel::kExtensionsMenuCommandId));
 }
+
+class WebAppFrameToolbarBrowserTest_TabbedExtensionsAnimation
+    : public WebAppFrameToolbarBrowserTest,
+      public testing::WithParamInterface<bool> {
+ public:
+  WebAppFrameToolbarBrowserTest_TabbedExtensionsAnimation() {
+    if (IsExtensionsMenuElided()) {
+      scoped_feature_list_.InitWithFeatures(
+          {blink::features::kDesktopPWAsTabStrip,
+           features::kDesktopPWAsElidedExtensionsMenu},
+          {});
+    } else {
+      scoped_feature_list_.InitWithFeatures(
+          {blink::features::kDesktopPWAsTabStrip},
+          {features::kDesktopPWAsElidedExtensionsMenu});
+    }
+  }
+
+  bool IsExtensionsMenuElided() const { return GetParam(); }
+
+  void InstallAndLaunchTabbedWebApp() {
+    const GURL start_url("https://test.org/");
+    auto web_app_info =
+        web_app::WebAppInstallInfo::CreateWithStartUrlForTesting(start_url);
+    web_app_info->scope = start_url;
+    web_app_info->title = u"Tabbed test app";
+    web_app_info->display_mode = web_app::DisplayMode::kTabbed;
+    web_app_info->user_display_mode = web_app::mojom::UserDisplayMode::kTabbed;
+    helper()->InstallAndLaunchCustomWebApp(browser(), std::move(web_app_info),
+                                           start_url);
+  }
+
+ private:
+  base::test::ScopedFeatureList scoped_feature_list_;
+};
+
+// Regression test for https://crbug.com/599039501.
+// Verifies that the extensions button finishes animating in and stays visible
+// in a tabbed-mode PWA instead of oscillating when animations are enabled.
+IN_PROC_BROWSER_TEST_P(WebAppFrameToolbarBrowserTest_TabbedExtensionsAnimation,
+                       ExtensionsButtonFinishesAnimating) {
+  auto rich_animation = gfx::AnimationTestApi::SetRichAnimationRenderMode(
+      gfx::Animation::RichAnimationRenderMode::FORCE_ENABLED);
+  gfx::ScopedAnimationDurationScaleMode normal_duration(
+      gfx::ScopedAnimationDurationScaleMode::NORMAL_DURATION);
+  WebAppToolbarButtonContainer::DisableAnimationForTesting(true);
+
+  InstallAndLaunchTabbedWebApp();
+  BrowserView* browser_view = helper()->GetBrowserView();
+  ASSERT_TRUE(browser_view->ShouldDrawTabStrip());
+  views::test::RunScheduledLayout(browser_view);
+
+  ExtensionsToolbarDesktop* extensions_container =
+      helper()
+          ->GetWebAppFrameToolbar()
+          ->get_right_container_for_testing()
+          ->extensions_container();
+  ASSERT_TRUE(extensions_container);
+
+  const extensions::ExtensionId extension_id =
+      LoadTestPopUpExtension(browser()->GetProfile());
+  ASSERT_FALSE(extension_id.empty());
+
+  if (IsExtensionsMenuElided()) {
+    auto app_menu_model = std::make_unique<WebAppMenuModel>(
+        /*provider=*/nullptr, helper()->app_browser());
+    app_menu_model->Init();
+    app_menu_model->ExecuteCommand(WebAppMenuModel::kExtensionsMenuCommandId,
+                                   /*event_flags=*/0);
+  }
+
+  ASSERT_TRUE(extensions_container->GetVisible());
+  views::test::RunScheduledLayout(browser_view);
+
+  views::AnimatingLayoutManager* animating_layout =
+      extensions_container->GetAnimatingLayoutManager();
+  gfx::AnimationContainerTestApi animation_api(
+      animating_layout->GetAnimationContainerForTesting());
+
+  auto step_animation = [&]() {
+    // Step well past the 250 ms AnimatingLayoutManager duration; without
+    // available-size propagation from BrowserViewAppLayoutImpl, the toolbar
+    // shrinks back to the animated width on every frame and loops indefinitely.
+    for (int i = 0; i < 12; ++i) {
+      animation_api.IncrementTime(base::Milliseconds(50));
+      views::test::RunScheduledLayout(browser_view);
+    }
+  };
+
+  step_animation();
+  EXPECT_FALSE(animating_layout->is_animating());
+  EXPECT_TRUE(extensions_container->GetExtensionsButton()->GetVisible());
+  EXPECT_GT(extensions_container->GetExtensionsButton()->width(), 0);
+
+  // Also verify an active multi-frame expansion when popping out an extension
+  // action inside the tabbed titlebar toolbar.
+  extensions_container->PopOutAction(extension_id, base::DoNothing());
+  EXPECT_TRUE(animating_layout->is_animating());
+  step_animation();
+  EXPECT_FALSE(animating_layout->is_animating());
+  ToolbarActionView* action_view =
+      extensions_container->GetViewForId(extension_id);
+  ASSERT_TRUE(action_view);
+  EXPECT_TRUE(action_view->GetVisible());
+  EXPECT_GT(action_view->width(), 0);
+}
+
+// Verifies that the toolbar is laid out again when the titlebar space available
+// to it changes without resizing the toolbar itself.
+IN_PROC_BROWSER_TEST_P(WebAppFrameToolbarBrowserTest_TabbedExtensionsAnimation,
+                       RelayoutOnAvailableSizeChange) {
+  InstallAndLaunchTabbedWebApp();
+  BrowserView* browser_view = helper()->GetBrowserView();
+  WebAppFrameToolbarView* toolbar = helper()->GetWebAppFrameToolbar();
+  helper()->GetRootView()->SetSize(gfx::Size(800, 600));
+  views::test::RunScheduledLayout(browser_view);
+  const gfx::Size toolbar_size = toolbar->size();
+  const views::SizeBounds narrow_bounds =
+      browser_view->GetAvailableSize(toolbar);
+
+  class InvalidationCounter : public views::ViewObserver {
+   public:
+    void OnViewLayoutInvalidated(views::View*) override { ++count; }
+    int count = 0;
+  } counter;
+  base::ScopedObservation<views::View, views::ViewObserver> observation(
+      &counter);
+  observation.Observe(toolbar);
+
+  helper()->GetRootView()->SetSize(gfx::Size(1000, 600));
+  ASSERT_EQ(toolbar->size(), toolbar_size);
+  EXPECT_GT(browser_view->GetAvailableSize(toolbar).width(),
+            narrow_bounds.width());
+  EXPECT_GT(counter.count, 0);
+  EXPECT_FALSE(toolbar->needs_layout());
+
+  // `TopContainerView` forwards the query for a toolbar reparented to it.
+  EXPECT_EQ(browser_view->top_container()->GetAvailableSize(toolbar),
+            browser_view->GetAvailableSize(toolbar));
+}
+
+INSTANTIATE_TEST_SUITE_P(
+    All,
+    WebAppFrameToolbarBrowserTest_TabbedExtensionsAnimation,
+    testing::Bool());
 
 // Unframed mode has not been implemented for win/mac.
 #if (BUILDFLAG(IS_LINUX) || BUILDFLAG(IS_CHROMEOS))

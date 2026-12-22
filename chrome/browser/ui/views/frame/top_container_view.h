@@ -35,6 +35,7 @@ class TopContainerView : public views::View {
   // views::View overrides:
   void PaintChildren(const views::PaintInfo& paint_info) override;
   void ChildPreferredSizeChanged(views::View* child) override;
+  views::SizeBounds GetAvailableSize(const views::View* child) const override;
 
  private:
   // The parent of this view. Not owned.

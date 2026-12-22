@@ -16,6 +16,7 @@
 #include "chrome/browser/ui/views/toolbar/toolbar_view.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/gfx/canvas.h"
+#include "ui/views/layout/layout_types.h"
 #include "ui/views/paint_info.h"
 #include "ui/views/view_class_properties.h"
 
@@ -129,6 +130,11 @@ void TopContainerView::PaintChildren(const views::PaintInfo& paint_info) {
 
 void TopContainerView::ChildPreferredSizeChanged(views::View* child) {
   PreferredSizeChanged();
+}
+
+views::SizeBounds TopContainerView::GetAvailableSize(
+    const views::View* child) const {
+  return browser_view_->GetAvailableSize(child);
 }
 
 BEGIN_METADATA(TopContainerView)

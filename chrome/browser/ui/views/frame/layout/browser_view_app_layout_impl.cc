@@ -4,6 +4,9 @@
 
 #include "chrome/browser/ui/views/frame/layout/browser_view_app_layout_impl.h"
 
+#include <algorithm>
+#include <utility>
+
 #include "base/notreached.h"
 #include "base/numerics/safe_conversions.h"
 #include "build/build_config.h"
@@ -87,6 +90,16 @@ BrowserViewAppLayoutImpl::BrowserViewAppLayoutImpl(
       is_web_app_(is_web_app) {}
 
 BrowserViewAppLayoutImpl::~BrowserViewAppLayoutImpl() = default;
+
+views::SizeBounds BrowserViewAppLayoutImpl::GetAvailableSize(
+    const views::View* host,
+    const views::View* view) const {
+  if (view == views().web_app_frame_toolbar &&
+      web_app_frame_toolbar_available_size_) {
+    return views::SizeBounds(*web_app_frame_toolbar_available_size_);
+  }
+  return BrowserViewLayoutImpl::GetAvailableSize(host, view);
+}
 
 gfx::Size BrowserViewAppLayoutImpl::GetMinimumSize(
     const views::View* host) const {
@@ -287,6 +300,16 @@ void BrowserViewAppLayoutImpl::CalculateTitlebarLayout(
                              full_titlebar_bounds.y(), width,
                              full_titlebar_bounds.height());
   }
+  const std::optional<gfx::Size> available_toolbar_size =
+      should_draw_toolbar ? std::make_optional(full_titlebar_bounds.size())
+                          : std::nullopt;
+  const bool available_toolbar_size_changed =
+      web_app_frame_toolbar_available_size_ != available_toolbar_size;
+  web_app_frame_toolbar_available_size_ = available_toolbar_size;
+  web_app_frame_toolbar_needs_relayout_ =
+      should_draw_toolbar && available_toolbar_size_changed &&
+      views().web_app_frame_toolbar->size() == toolbar_rect.size() &&
+      !views().web_app_frame_toolbar->needs_layout();
   layout.AddChild(views().web_app_frame_toolbar, toolbar_rect,
                   should_draw_toolbar);
 
@@ -367,6 +390,18 @@ void BrowserViewAppLayoutImpl::CalculateTitlebarLayout(
 
 void BrowserViewAppLayoutImpl::DoPostLayoutVisualAdjustments(
     const BrowserLayoutParams&) {
+  // If the titlebar space available to the toolbar changed without resizing the
+  // toolbar itself, invalidate it so animating descendants re-query the updated
+  // available size. When the toolbar is parented to `TopContainerView`
+  // (immersive mode), the invalidation propagates to `BrowserView` and the
+  // toolbar is laid out in the next pass instead. That pass only happens when
+  // the available size changes, so it can't loop.
+  if (std::exchange(web_app_frame_toolbar_needs_relayout_, false) &&
+      views().web_app_frame_toolbar) {
+    views().web_app_frame_toolbar->InvalidateLayout(
+        /*avoid_propagate_during_layout=*/true);
+  }
+
   // Update the window controls overlay.
   if (overlay_rect_ && delegate().IsWindowControlsOverlayEnabled()) {
     delegate().UpdateWindowControlsOverlay(*overlay_rect_);

@@ -11,6 +11,8 @@
 #include "chrome/browser/ui/views/frame/layout/browser_view_layout_delegate.h"
 #include "chrome/browser/ui/views/frame/layout/browser_view_layout_impl.h"
 #include "ui/gfx/geometry/rect.h"
+#include "ui/gfx/geometry/size.h"
+#include "ui/views/layout/layout_types.h"
 #include "ui/views/view.h"
 
 // Provides a specialized layout implementation for PWA browser windows.
@@ -21,6 +23,10 @@ class BrowserViewAppLayoutImpl : public BrowserViewLayoutImpl {
                            BrowserViewLayoutViews views,
                            bool is_web_app);
   ~BrowserViewAppLayoutImpl() override;
+
+  // BrowserViewLayoutImpl:
+  views::SizeBounds GetAvailableSize(const views::View* host,
+                                     const views::View* view) const override;
 
  protected:
   // BrowserViewLayoutImplCommon:
@@ -39,6 +45,11 @@ class BrowserViewAppLayoutImpl : public BrowserViewLayoutImpl {
                                BrowserLayoutParams& params) const;
 
   mutable std::optional<gfx::Rect> overlay_rect_;
+  // Maximum space available to `web_app_frame_toolbar`, kept across layout
+  // passes so animating descendants can query it even when the toolbar is sized
+  // to its current preferred width (e.g. tabbed mode or WCO).
+  mutable std::optional<gfx::Size> web_app_frame_toolbar_available_size_;
+  mutable bool web_app_frame_toolbar_needs_relayout_ = false;
   const bool is_web_app_;
 };
 
