@@ -2547,6 +2547,32 @@ chromium-metrics-reviews@google.com.
 
 <!-- LINT.ThenChange(//ios/chrome/browser/home_customization/model/theme_syncable_service_ios_constants.h:IOSThemeSyncStopAction) -->
 
+<!-- LINT.IfChange(IOSTipsGeminiFlowOutcome) -->
+
+<enum name="IOSTipsGeminiFlowOutcome">
+  <int value="0" label="Unknown error"/>
+  <int value="1" label="Success (FRE accepted)"/>
+  <int value="2" label="Success (Floaty opened)"/>
+  <int value="3" label="Sign-in cancelled"/>
+  <int value="4" label="FRE cancelled"/>
+  <int value="5" label="Account ineligible (Enterprise)"/>
+  <int value="6" label="Account ineligible (Workspace)"/>
+  <int value="7" label="Account ineligible (Capability)"/>
+  <int value="8" label="Page load failed or ineligible"/>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/content_suggestions/tips/model/tips_metrics.h:IOSTipsGeminiFlowOutcome) -->
+
+<!-- LINT.IfChange(IOSTipsGeminiUserState) -->
+
+<enum name="IOSTipsGeminiUserState">
+  <int value="0" label="Signed out"/>
+  <int value="1" label="Signed in, not opted in"/>
+  <int value="2" label="Signed in, opted in"/>
+</enum>
+
+<!-- LINT.ThenChange(/ios/chrome/browser/content_suggestions/tips/model/tips_metrics.h:IOSTipsGeminiUserState) -->
+
 <!-- LINT.IfChange(IOSTipsNotificationPromoAction) -->
 
 <enum name="IOSTipsNotificationPromoAction">

@@ -21,6 +21,46 @@ extern const char kTipsNTPThemeActionHistogram[];
 // Logged when the user toggles the inline switch on the actionable Tips
 // Notifications tip in the Magic Stack.
 extern const char kTipsNotificationsActionHistogram[];
+// Logged when the Gemini tip in the Magic Stack is displayed, recording the
+// user's sign-in and Gemini opt-in state.
+extern const char kTipsGeminiDisplayedUserStateHistogram[];
+// Logged when the user taps the Gemini tip in the Magic Stack, recording the
+// user's sign-in and Gemini opt-in state at tap time.
+extern const char kTipsGeminiTappedUserStateHistogram[];
+// Logged when the Gemini entry flow launched from the Magic Stack Gemini tip
+// completes.
+extern const char kTipsGeminiFlowOutcomeHistogram[];
+
+// Enum for the IOS.TipsMagicStack.GeminiTip.DisplayedUserState and
+// IOS.TipsMagicStack.GeminiTip.TappedUserState histograms.
+// Entries should not be renumbered and numeric values should never be reused.
+//
+// LINT.IfChange(IOSTipsGeminiUserState)
+enum class IOSTipsGeminiUserState {
+  kSignedOut = 0,
+  kSignedInNotOptedIn = 1,
+  kSignedInOptedIn = 2,
+  kMaxValue = kSignedInOptedIn,
+};
+// LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSTipsGeminiUserState)
+
+// Enum for the IOS.TipsMagicStack.GeminiTip.FlowOutcome histogram.
+// Entries should not be renumbered and numeric values should never be reused.
+//
+// LINT.IfChange(IOSTipsGeminiFlowOutcome)
+enum class IOSTipsGeminiFlowOutcome {
+  kUnknownError = 0,
+  kSuccessFREAccepted = 1,
+  kSuccessFloatyOpened = 2,
+  kSignInCancelled = 3,
+  kFRECancelled = 4,
+  kAccountIneligibleEnterprise = 5,
+  kAccountIneligibleWorkspace = 6,
+  kAccountIneligibleCapability = 7,
+  kPageLoadFailedOrIneligible = 8,
+  kMaxValue = kPageLoadFailedOrIneligible,
+};
+// LINT.ThenChange(/tools/metrics/histograms/metadata/ios/enums.xml:IOSTipsGeminiFlowOutcome)
 
 // Enum for the IOS.TipsMagicStack.NTPCustomizationPromo.Action histogram.
 // Entries should not be renumbered and numeric values should never be reused.

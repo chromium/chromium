@@ -9794,6 +9794,38 @@ chromium-metrics-reviews@google.com.
   </summary>
 </histogram>
 
+<histogram name="IOS.TipsMagicStack.GeminiTip.DisplayedUserState"
+    enum="IOSTipsGeminiUserState" expires_after="2027-11-20">
+  <owner>erahmaoui@google.com</owner>
+  <owner>bling-squid-squad@google.com</owner>
+  <summary>
+    Records the user's sign-in and Gemini opt-in state at impression time.
+    Logged when the Gemini tip in the Magic Stack is displayed to the user.
+  </summary>
+</histogram>
+
+<histogram name="IOS.TipsMagicStack.GeminiTip.FlowOutcome"
+    enum="IOSTipsGeminiFlowOutcome" expires_after="2027-11-20">
+  <owner>erahmaoui@google.com</owner>
+  <owner>bling-squid-squad@google.com</owner>
+  <summary>
+    Records whether the Gemini entry flow succeeded (FRE accepted or floaty
+    opened directly), was cancelled, or failed due to account or page
+    ineligibility. Logged when the flow launched from tapping the Gemini tip in
+    the Magic Stack finishes.
+  </summary>
+</histogram>
+
+<histogram name="IOS.TipsMagicStack.GeminiTip.TappedUserState"
+    enum="IOSTipsGeminiUserState" expires_after="2027-11-20">
+  <owner>erahmaoui@google.com</owner>
+  <owner>bling-squid-squad@google.com</owner>
+  <summary>
+    Records the user's sign-in and Gemini opt-in state at tap time. Logged when
+    the user taps the Gemini tip in the Magic Stack.
+  </summary>
+</histogram>
+
 <histogram name="IOS.TipsMagicStack.Module.DisplayedType" enum="TipIdentifier"
     expires_after="2027-06-20">
   <owner>bmcclure@google.com</owner>

@@ -113,6 +113,7 @@
 #import "ios/chrome/browser/intelligence/bwg/model/gemini_service_factory.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_constants.h"
 #import "ios/chrome/browser/intelligence/bwg/utils/gemini_entry_flow_result.h"
+#import "ios/chrome/browser/intelligence/bwg/utils/gemini_prefs.h"
 #import "ios/chrome/browser/lens/ui_bundled/lens_entrypoint.h"
 #import "ios/chrome/browser/level_up/model/level_up_service_factory.h"
 #import "ios/chrome/browser/menu/public/menu_histograms.h"
@@ -215,6 +216,33 @@ GURL GetGeminiMagicStackTipTargetURL() {
     return targetURL;
   }
   return google_util::AppendGoogleLocaleParam(targetURL, std::string(locale));
+}
+
+// Maps a `GeminiEntryFlowResult` to the corresponding Magic Stack Gemini tip
+// funnel outcome bucket.
+IOSTipsGeminiFlowOutcome GeminiTipFlowOutcomeForResult(
+    GeminiEntryFlowResult result,
+    BOOL isFirstSession) {
+  switch (result) {
+    case kGeminiEntryFlowResultSuccess:
+      return isFirstSession ? IOSTipsGeminiFlowOutcome::kSuccessFREAccepted
+                            : IOSTipsGeminiFlowOutcome::kSuccessFloatyOpened;
+    case kGeminiEntryFlowResultCancelled:
+      return IOSTipsGeminiFlowOutcome::kSignInCancelled;
+    case kGeminiEntryFlowResultNoConsent:
+      return IOSTipsGeminiFlowOutcome::kFRECancelled;
+    case kGeminiEntryFlowResultAccountIneligibleByEnterprise:
+      return IOSTipsGeminiFlowOutcome::kAccountIneligibleEnterprise;
+    case kGeminiEntryFlowResultAccountIneligibleByGemini:
+      return IOSTipsGeminiFlowOutcome::kAccountIneligibleWorkspace;
+    case kGeminiEntryFlowResultAccountCapabilityRestricted:
+      return IOSTipsGeminiFlowOutcome::kAccountIneligibleCapability;
+    case kGeminiEntryFlowResultPageIneligible:
+      return IOSTipsGeminiFlowOutcome::kPageLoadFailedOrIneligible;
+    case kGeminiEntryFlowResultTimeout:
+    case kGeminiEntryFlowResultUnknown:
+      return IOSTipsGeminiFlowOutcome::kUnknownError;
+  }
 }
 
 // Logs the user's decision to opt-in or opt-out of Safety Check notifications
@@ -1038,14 +1066,18 @@ using segmentation_platform::TipIdentifier;
     case ContentSuggestionsModuleType::kTips:
     case ContentSuggestionsModuleType::kTipsNTPThemeActionable: {
       CHECK(_tipsMediator);
+      TipIdentifier tipIdentifier = _tipsMediator.config.identifier;
       std::optional<std::string_view> name =
-          OutputLabelForTipIdentifier(_tipsMediator.config.identifier);
+          OutputLabelForTipIdentifier(tipIdentifier);
       if (name.has_value()) {
         registry->NotifyCardShown(std::string(name.value()).c_str());
         // Log the Tips (Magic Stack) Module that was displayed to the user.
         base::UmaHistogramEnumeration(
-            kTipsMagicStackModuleDisplayedTypeHistogram,
-            _tipsMediator.config.identifier);
+            kTipsMagicStackModuleDisplayedTypeHistogram, tipIdentifier);
+        if (tipIdentifier == TipIdentifier::kGemini) {
+          base::UmaHistogramEnumeration(kTipsGeminiDisplayedUserStateHistogram,
+                                        [self currentGeminiTipUserState]);
+        }
         break;
       }
       [[fallthrough]];
@@ -1718,6 +1750,18 @@ using segmentation_platform::TipIdentifier;
   registry->NotifyCardInteracted(name.value());
 }
 
+// Returns the user's current sign-in and Gemini opt-in state for Magic Stack
+// Gemini tip funnel metrics and tap routing.
+- (IOSTipsGeminiUserState)currentGeminiTipUserState {
+  // `_authService` may be null when sign-in is unavailable.
+  if (!_authService || !_authService->HasPrimaryIdentity()) {
+    return IOSTipsGeminiUserState::kSignedOut;
+  }
+  return gemini::DidUserConsentToGemini(self.profile->GetPrefs())
+             ? IOSTipsGeminiUserState::kSignedInOptedIn
+             : IOSTipsGeminiUserState::kSignedInNotOptedIn;
+}
+
 // Routes taps on the Magic Stack Gemini tip through the Gemini entry flow,
 // deferring card dismissal for signed-out users until the flow finishes
 // without sign-in cancellation.
@@ -1729,13 +1773,14 @@ using segmentation_platform::TipIdentifier;
   _geminiTipDismissedByRefresh = NO;
   [self.customizationDelegate dismissCustomizationMenu];
 
+  IOSTipsGeminiUserState userState = [self currentGeminiTipUserState];
+  base::UmaHistogramEnumeration(kTipsGeminiTappedUserStateHistogram, userState);
+
   GeminiStartupState* startupState = [[GeminiStartupState alloc]
       initWithEntryPoint:gemini::EntryPoint::MagicStackTip];
   startupState.targetURL = GetGeminiMagicStackTipTargetURL();
 
-  // `_authService` may be null when sign-in is unavailable.
-  BOOL isSignedIn = _authService && _authService->HasPrimaryIdentity();
-  if (isSignedIn) {
+  if (userState != IOSTipsGeminiUserState::kSignedOut) {
     [self recordTipInteractionIfNeeded:TipIdentifier::kGemini];
     _geminiTipFlowInProgress = YES;
     __weak __typeof(self) weakSelf = self;
@@ -1777,19 +1822,26 @@ using segmentation_platform::TipIdentifier;
                         baseViewController:nil
                   showSnackbarOnCompletion:YES
                                 completion:^(GeminiEntryFlowResult result) {
-                                  [weakSelf handleGeminiEntryFlowResult:result
-                                                        deferredRemoval:
-                                                            deferredRemoval];
+                                  [weakSelf
+                                      handleGeminiEntryFlowResult:result
+                                                     startupState:startupState
+                                                  deferredRemoval:
+                                                      deferredRemoval];
                                 }];
 }
 
 // Handles completion of the Gemini entry flow launched from the Magic Stack
-// Gemini tip, finalizing deferred removal when applicable.
+// Gemini tip, logging the funnel outcome and finalizing deferred removal when
+// applicable.
 - (void)handleGeminiEntryFlowResult:(GeminiEntryFlowResult)result
+                       startupState:(GeminiStartupState*)startupState
                     deferredRemoval:(BOOL)deferredRemoval {
   BOOL dismissedByRefresh = _geminiTipDismissedByRefresh;
   _geminiTipFlowInProgress = NO;
   _geminiTipDismissedByRefresh = NO;
+  base::UmaHistogramEnumeration(
+      kTipsGeminiFlowOutcomeHistogram,
+      GeminiTipFlowOutcomeForResult(result, startupState.isFirstSession));
 
   // Do not access profile services or mediators if the coordinator stopped
   // while the entry flow was in flight.

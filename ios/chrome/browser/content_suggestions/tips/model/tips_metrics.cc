@@ -19,6 +19,15 @@ const char kTipsNTPThemeActionHistogram[] =
 const char kTipsNotificationsActionHistogram[] =
     "IOS.TipsMagicStack.TipsNotificationsTip.Action";
 
+const char kTipsGeminiDisplayedUserStateHistogram[] =
+    "IOS.TipsMagicStack.GeminiTip.DisplayedUserState";
+
+const char kTipsGeminiTappedUserStateHistogram[] =
+    "IOS.TipsMagicStack.GeminiTip.TappedUserState";
+
+const char kTipsGeminiFlowOutcomeHistogram[] =
+    "IOS.TipsMagicStack.GeminiTip.FlowOutcome";
+
 const char kSavePasswordsPromoDismissedAction[] =
     "MobileSavePasswordsPromoDismissed";
 
