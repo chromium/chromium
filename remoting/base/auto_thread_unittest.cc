@@ -4,12 +4,10 @@
 
 #include "remoting/base/auto_thread.h"
 
-#include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/memory/ref_counted.h"
 #include "base/message_loop/message_pump_type.h"
 #include "base/run_loop.h"
-#include "base/scoped_native_library.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
 #include "build/build_config.h"
@@ -34,18 +32,8 @@ void PostSetFlagTask(scoped_refptr<base::TaskRunner> task_runner,
 
 #if BUILDFLAG(IS_WIN)
 void CheckComAptTypeTask(APTTYPE* apt_type_out, HRESULT* hresult) {
-  typedef HRESULT(WINAPI * CoGetApartmentTypeFunc)(APTTYPE*, APTTYPEQUALIFIER*);
-
-  // Dynamic link to the API so the same test binary can run on older systems.
-  base::ScopedNativeLibrary com_library(base::FilePath(L"ole32.dll"));
-  ASSERT_TRUE(com_library.is_valid());
-  CoGetApartmentTypeFunc co_get_apartment_type =
-      reinterpret_cast<CoGetApartmentTypeFunc>(
-          com_library.GetFunctionPointer("CoGetApartmentType"));
-  ASSERT_TRUE(co_get_apartment_type != NULL);
-
   APTTYPEQUALIFIER apt_type_qualifier;
-  *hresult = (*co_get_apartment_type)(apt_type_out, &apt_type_qualifier);
+  *hresult = ::CoGetApartmentType(apt_type_out, &apt_type_qualifier);
 }
 #endif
 
