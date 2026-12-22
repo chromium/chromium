@@ -79,7 +79,6 @@ std::vector<int32_t> UserSelectableTypeSetToVector(
 // SyncService::GetTypesWithUnsyncedData() completes, this method is called and
 // the results are sent to the Java callback.
 void NativeGetTypesWithUnsyncedDataCallback(
-    JNIEnv* env,
     const jni_zero::ScopedJavaGlobalRef<JCallback<JSet<JInteger>>>& callback,
     absl::flat_hash_map<DataType, size_t> type_counts) {
   DataTypeSet types;
@@ -87,11 +86,10 @@ void NativeGetTypesWithUnsyncedDataCallback(
     types.Put(type);
   }
   SyncServiceImplJni::onGetTypesWithUnsyncedDataResult(
-      env, callback, DataTypeSetToVector(types));
+      AttachCurrentThread(), callback, DataTypeSetToVector(types));
 }
 
 void NativeGetLocalDataDescriptionsCallback(
-    JNIEnv* env,
     const jni_zero::ScopedJavaGlobalRef<
         JCallback<JHashMap<JInteger, JLocalDataDescription>>>& callback,
     std::map<DataType, LocalDataDescription> localDataDescription) {
@@ -105,14 +103,13 @@ void NativeGetLocalDataDescriptionsCallback(
   }
 
   SyncServiceImplJni::onGetLocalDataDescriptionsResult(
-      env, callback, data_types, local_data_descriptions);
+      AttachCurrentThread(), callback, data_types, local_data_descriptions);
 }
 
 // Native callback for the JNI GetAllNodes method. When
 // SyncService::GetAllNodesForDebugging() completes, this method is called and
 // the results are sent to the Java callback.
 void NativeGetAllNodesCallback(
-    JNIEnv* env,
     const jni_zero::ScopedJavaGlobalRef<JCallback<JJSONArray>>& callback,
     base::ListValue result) {
   std::string json_string;
@@ -121,7 +118,8 @@ void NativeGetAllNodesCallback(
     json_string = std::string();
   }
 
-  SyncServiceImplJni::onGetAllNodesResult(env, callback, json_string);
+  SyncServiceImplJni::onGetAllNodesResult(AttachCurrentThread(), callback,
+                                          json_string);
 }
 
 UserSelectableType IntToUserSelectableTypeChecked(int type) {
@@ -212,7 +210,7 @@ void SyncServiceAndroidBridge::GetTypesWithUnsyncedData(
     JavaRef<JCallback<JSet<JInteger>>> callback) {
   native_sync_service_->GetTypesWithUnsyncedData(
       TypesRequiringUnsyncedDataCheckOnSignout(),
-      base::BindOnce(&NativeGetTypesWithUnsyncedDataCallback, env,
+      base::BindOnce(&NativeGetTypesWithUnsyncedDataCallback,
                      jni_zero::ScopedJavaGlobalRef<JCallback<JSet<JInteger>>>(
                          env, callback)));
 }
@@ -223,7 +221,7 @@ void SyncServiceAndroidBridge::GetLocalDataDescriptions(
     JavaRef<JCallback<JHashMap<JInteger, JLocalDataDescription>>> callback) {
   native_sync_service_->GetLocalDataDescriptions(
       VectorToDataTypeSet(types),
-      base::BindOnce(&NativeGetLocalDataDescriptionsCallback, env,
+      base::BindOnce(&NativeGetLocalDataDescriptionsCallback,
                      jni_zero::ScopedJavaGlobalRef<
                          JCallback<JHashMap<JInteger, JLocalDataDescription>>>(
                          env, callback)));
@@ -329,7 +327,7 @@ void SyncServiceAndroidBridge::GetAllNodes(
     JNIEnv* env,
     JavaRef<JCallback<JJSONArray>> callback) {
   native_sync_service_->GetAllNodesForDebugging(base::BindOnce(
-      &NativeGetAllNodesCallback, env,
+      &NativeGetAllNodesCallback,
       jni_zero::ScopedJavaGlobalRef<JCallback<JJSONArray>>(env, callback)));
 }
 
