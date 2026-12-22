@@ -160,10 +160,9 @@ class DictationKeyedService : public KeyedService,
       base::RepeatingCallback<void(bool)> callback);
 
   // Returns true if dictation streams should use the Web Speech API backend,
-  // either via `kWebSpeechApiBackend` or the user opt-in pref when
-  // `kDictationOnDeviceSetting` is enabled. Always returns false when
-  // `kDictationEvalMode` is enabled, as eval mode is incompatible with the
-  // on-device backend.
+  // controlled by the user opt-in pref when `kDictationOnDeviceSetting` is
+  // enabled. Always returns false when `kDictationEvalMode` is enabled, as eval
+  // mode is incompatible with the on-device backend.
   bool ShouldUseOnDeviceBackend() const;
 
   // Returns true if partial transcriptions should be streamed into the target,

@@ -4953,21 +4953,11 @@ const FeatureEntry::FeatureParam kDictationEvalModeParam[] = {
     {"eval_mode", "true"}};
 const FeatureEntry::FeatureParam kDictationShowPartialsParam[] = {
     {"show_partials", "true"}};
-const FeatureEntry::FeatureParam kDictationWebSpeechApiBackendParam[] = {
-    {"web_speech_api_backend", "true"}};
-const FeatureEntry::FeatureParam
-    kDictationWebSpeechApiBackendWithPartialsParam[] = {
-        {"web_speech_api_backend", "true"},
-        {"show_partials", "true"}};
 const FeatureEntry::FeatureParam kDictationConnectorSmoketestParam[] = {
     {"connector_tag", "smoketest"}};
 const FeatureEntry::FeatureVariation kDictationVariations[] = {
     {"with evaluation mode", kDictationEvalModeParam, nullptr},
     {"with shown partials", kDictationShowPartialsParam, nullptr},
-    {"with Web Speech API backend", kDictationWebSpeechApiBackendParam,
-     nullptr},
-    {"with Web Speech API backend and partials",
-     kDictationWebSpeechApiBackendWithPartialsParam, nullptr},
     {"with smoketest connector tag", kDictationConnectorSmoketestParam,
      nullptr}};
 #endif  // !BUILDFLAG(IS_ANDROID)

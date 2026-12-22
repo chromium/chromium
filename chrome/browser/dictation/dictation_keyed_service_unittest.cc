@@ -1177,31 +1177,6 @@ TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
 }
 
 TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
-       WebSpeechApiBackendParamIsGatedOnModelAvailability) {
-  base::test::ScopedFeatureList backend_feature_list;
-  backend_feature_list.InitAndEnableFeatureWithParameters(
-      kDictation, {{"use_component_extension", "false"},
-                   {"web_speech_api_backend", "true"}});
-  EXPECT_CALL(*mock_opt_guide_, CreateModelBrokerClient()).WillOnce([this]() {
-    return std::make_unique<optimization_guide::ModelBrokerClient>(
-        fake_broker_.BindAndPassRemote(), /*logger=*/nullptr);
-  });
-  EXPECT_CALL(mock_toast_controller_,
-              MaybeShowToast(
-                  testing::Field(&ToastParams::toast_id,
-                                 ToastId::kDictationOnDeviceModelInitializing)))
-      .Times(1);
-
-  EXPECT_FALSE(TriggerDomSession());
-  EXPECT_EQ(service_->session_controller(), nullptr);
-
-  fake_broker_.SendAvailable();
-  EXPECT_CALL(mock_toast_controller_, MaybeShowToast(testing::_)).Times(0);
-  ASSERT_TRUE(TriggerDomSession());
-  EXPECT_NE(service_->session_controller(), nullptr);
-}
-
-TEST_F(DictationKeyedServiceOnDeviceTriggerTest,
        EvalModeBypassesOnDeviceAvailabilityCheck) {
   base::test::ScopedFeatureList eval_feature_list;
   eval_feature_list.InitAndEnableFeatureWithParameters(
@@ -1297,16 +1272,6 @@ TEST_F(DictationKeyedServiceTest,
 }
 
 TEST_F(DictationKeyedServiceTest,
-       WebSpeechApiBackendParamDoesNotForcePartials) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      kDictation, {{"web_speech_api_backend", "true"}});
-
-  EXPECT_TRUE(service_->ShouldUseOnDeviceBackend());
-  EXPECT_FALSE(service_->ShouldShowPartials());
-}
-
-TEST_F(DictationKeyedServiceTest,
        ShowPartialsParamDoesNotForceOnDeviceBackend) {
   base::test::ScopedFeatureList feature_list;
   feature_list.InitAndEnableFeatureWithParameters(kDictation,
@@ -1314,14 +1279,6 @@ TEST_F(DictationKeyedServiceTest,
 
   EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
   EXPECT_TRUE(service_->ShouldShowPartials());
-}
-
-TEST_F(DictationKeyedServiceTest, EvalModeDisablesWebSpeechApiBackendParam) {
-  base::test::ScopedFeatureList feature_list;
-  feature_list.InitAndEnableFeatureWithParameters(
-      kDictation, {{"eval_mode", "true"}, {"web_speech_api_backend", "true"}});
-
-  EXPECT_FALSE(service_->ShouldUseOnDeviceBackend());
 }
 
 TEST_F(DictationKeyedServiceTest,

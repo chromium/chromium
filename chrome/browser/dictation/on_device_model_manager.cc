@@ -69,14 +69,11 @@ void OnDeviceModelManager::SetEnabledByPolicy(bool enabled) {
 }
 
 bool OnDeviceModelManager::ShouldUseOnDeviceBackend() const {
-  if (kDictationEvalMode.Get()) {
-    return false;
-  }
-  return kWebSpeechApiBackend.Get() || IsPrefEnabled();
+  return !kDictationEvalMode.Get() && IsPrefEnabled();
 }
 
 bool OnDeviceModelManager::ShouldShowPartials() const {
-  return kShowPartials.Get() || (!kDictationEvalMode.Get() && IsPrefEnabled());
+  return kShowPartials.Get() || ShouldUseOnDeviceBackend();
 }
 
 OnDeviceModelManager::Availability
@@ -157,7 +154,7 @@ void OnDeviceModelManager::OnOnDevicePrefChanged() {
     return;
   }
   EnsureSubscriber();
-  if (IsPrefEnabled() && model_broker_client_) {
+  if (model_broker_client_) {
     model_broker_client_->RequestAssetsFor(
         optimization_guide::mojom::OnDeviceFeature::
             kSpeechRecognitionSmallExpertModel,

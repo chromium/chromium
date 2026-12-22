@@ -38,11 +38,6 @@ extern const base::FeatureParam<bool> kSendContextAsync;
 // comes in rather than only updating the composition for final text.
 extern const base::FeatureParam<bool> kShowPartials;
 
-// If true, uses the Web Speech API backend instead of the cloud backend.
-// TODO(crbug.com/565835493): Subsumed by `kDictationOnDeviceSetting` /
-// `prefs::kVoiceTypingOnDeviceEnabled`; clean up this feature param.
-extern const base::FeatureParam<bool> kWebSpeechApiBackend;
-
 // If non-empty, instructs the component extension to route the transcription
 // request to the given experimental config.
 extern const base::FeatureParam<std::string> kSecondaryRoutingKey;

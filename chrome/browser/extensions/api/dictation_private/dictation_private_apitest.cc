@@ -5,11 +5,14 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
+#include <vector>
 
 #include "base/command_line.h"
 #include "base/files/file_path.h"
 #include "base/memory/raw_ptr.h"
+#include "base/metrics/field_trial_params.h"
 #include "base/path_service.h"
 #include "base/strings/string_util.h"
 #include "base/test/scoped_feature_list.h"
@@ -25,7 +28,9 @@
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/common/chrome_paths.h"
 #include "chrome/common/extensions/api/dictation_private.h"
+#include "chrome/common/pref_names.h"
 #include "components/crx_file/id_util.h"
+#include "components/prefs/pref_service.h"
 #include "content/public/browser/weak_document_ptr.h"
 #include "content/public/test/browser_test.h"
 #include "extensions/browser/event_router.h"
@@ -78,7 +83,9 @@ class ExtensionApiTestStreamProvider : public dictation::StreamProvider {
 
     api::dictation_private::StartStreamFlags flags;
     flags.eval_mode = dictation::kDictationEvalMode.Get();
-    flags.web_speech_api_backend = dictation::kWebSpeechApiBackend.Get();
+    flags.web_speech_api_backend =
+        dictation::DictationKeyedService::Get(browser_context_)
+            ->ShouldUseOnDeviceBackend();
     flags.secondary_routing_key = GetSecondaryRoutingKey();
     details.flags = std::move(flags);
 
@@ -244,21 +251,29 @@ IN_PROC_BROWSER_TEST_F(DictationPrivateApiTest, BlockedCannotAccessApi) {
 }
 
 struct StartStreamFlagsTestParam {
-  std::string param_name;
-  std::string param_value;
+  std::string_view test_name;
+  std::string_view param_name;
+  std::string_view param_value;
+  bool enable_on_device_setting = false;
   dictation::DictationMultiplexer::StreamId stream_id;
 };
 
-// Tests for start stream flags bound to a base::FeatureParam
+// Tests for start stream flags sent to the extension.
 class DictationPrivateApiStartStreamFlagsTest
     : public DictationPrivateApiTest,
       public testing::WithParamInterface<StartStreamFlagsTestParam> {
  public:
   DictationPrivateApiStartStreamFlagsTest() {
-    feature_list_.InitAndEnableFeatureWithParameters(
-        dictation::kDictation,
-        {{"use_component_extension", "false"},
-         {GetParam().param_name, GetParam().param_value}});
+    base::FieldTrialParams params = {{"use_component_extension", "false"}};
+    if (!GetParam().param_name.empty()) {
+      params.emplace(GetParam().param_name, GetParam().param_value);
+    }
+    std::vector<base::test::FeatureRefAndParams> enabled_features = {
+        {dictation::kDictation, std::move(params)}};
+    if (GetParam().enable_on_device_setting) {
+      enabled_features.push_back({dictation::kDictationOnDeviceSetting, {}});
+    }
+    feature_list_.InitWithFeaturesAndParameters(enabled_features, {});
   }
   ~DictationPrivateApiStartStreamFlagsTest() override = default;
 
@@ -285,6 +300,9 @@ IN_PROC_BROWSER_TEST_P(DictationPrivateApiStartStreamFlagsTest,
   dictation::DictationKeyedService* service =
       dictation::DictationKeyedService::Get(profile());
   ASSERT_TRUE(service);
+  if (GetParam().enable_on_device_setting) {
+    profile()->GetPrefs()->SetBoolean(prefs::kVoiceTypingOnDeviceEnabled, true);
+  }
   dictation::DictationMultiplexer& multiplexer = service->multiplexer();
 
   dictation::DomTarget target(dictation::TargetDetails(content::GlobalDOMNodeId{
@@ -309,17 +327,22 @@ INSTANTIATE_TEST_SUITE_P(
     DictationPrivateApiStartStreamFlagsTest,
     testing::Values(
         StartStreamFlagsTestParam{
-            "eval_mode", "true",
-            dictation::DictationMultiplexer::StreamId(1001)},
+            .test_name = "eval_mode",
+            .param_name = "eval_mode",
+            .param_value = "true",
+            .stream_id = dictation::DictationMultiplexer::StreamId(1001)},
         StartStreamFlagsTestParam{
-            "web_speech_api_backend", "true",
-            dictation::DictationMultiplexer::StreamId(1002)},
+            .test_name = "web_speech_api_backend",
+            .enable_on_device_setting = true,
+            .stream_id = dictation::DictationMultiplexer::StreamId(1002)},
         StartStreamFlagsTestParam{
-            "secondary_routing_key", "test_routing_key",
-            dictation::DictationMultiplexer::StreamId(1003)}),
+            .test_name = "secondary_routing_key",
+            .param_name = "secondary_routing_key",
+            .param_value = "test_routing_key",
+            .stream_id = dictation::DictationMultiplexer::StreamId(1003)}),
     [](const testing::TestParamInfo<
         DictationPrivateApiStartStreamFlagsTest::ParamType>& info) {
-      return info.param.param_name;
+      return std::string(info.param.test_name);
     });
 
 }  // namespace extensions
