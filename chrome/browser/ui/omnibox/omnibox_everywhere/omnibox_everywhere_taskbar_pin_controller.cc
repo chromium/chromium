@@ -16,12 +16,18 @@ namespace omnibox_everywhere {
 
 OmniboxEverywhereTaskbarPinController::OmniboxEverywhereTaskbarPinController(
     PrefService& local_state,
-    ShouldOfferCallback should_offer_callback)
+    AsyncBoolCallback should_offer_callback,
+    AsyncBoolCallback pin_callback,
+    Delegate* delegate)
     : local_state_(local_state),
-      should_offer_callback_(std::move(should_offer_callback)) {}
+      should_offer_callback_(std::move(should_offer_callback)),
+      pin_callback_(std::move(pin_callback)),
+      delegate_(delegate) {}
 
 OmniboxEverywhereTaskbarPinController::
-    ~OmniboxEverywhereTaskbarPinController() = default;
+    ~OmniboxEverywhereTaskbarPinController() {
+  CancelPendingPin();
+}
 
 bool OmniboxEverywhereTaskbarPinController::IsPersistentMode() const {
   // TODO(crbug.com/575412280): Handle ephemeral mode changing while Chrome is
@@ -48,7 +54,16 @@ bool OmniboxEverywhereTaskbarPinController::IsPrefEligible() const {
 }
 
 void OmniboxEverywhereTaskbarPinController::OnQueryCompleted() {
-  if (!IsPersistentMode() || IsRetired()) {
+  if (!IsPersistentMode()) {
+    return;
+  }
+
+  if (!pin_request_.IsCancelled()) {
+    CancelPendingPin();
+    return;
+  }
+
+  if (IsRetired()) {
     return;
   }
 
@@ -94,8 +109,32 @@ bool OmniboxEverywhereTaskbarPinController::RecordImpression() {
   return true;
 }
 
+void OmniboxEverywhereTaskbarPinController::OnPinClicked(
+    base::OnceCallback<void(bool)> callback) {
+  if (state_ != TaskbarPinNudgeState::kOffer || !pin_callback_ ||
+      !pin_request_.IsCancelled()) {
+    std::move(callback).Run(false);
+    return;
+  }
+
+  impression_recorded_in_session_ = false;
+  // Retire the nudge once the user engages the CTA and sees the OS prompt.
+  local_state_->SetBoolean(prefs::kTaskbarPinNudgeDismissed, true);
+  SetState(TaskbarPinNudgeState::kHidden);
+
+  pending_pin_callback_ = std::move(callback);
+  if (delegate_) {
+    delegate_->SetTaskbarPinModalOpen(true);
+  }
+
+  pin_request_.Reset(
+      base::BindOnce(&OmniboxEverywhereTaskbarPinController::OnPinResult,
+                     base::Unretained(this)));
+  pin_callback_.Run(pin_request_.callback());
+}
+
 void OmniboxEverywhereTaskbarPinController::OnDismissClicked() {
-  if (state_ == TaskbarPinNudgeState::kHidden) {
+  if (state_ == TaskbarPinNudgeState::kHidden && pin_request_.IsCancelled()) {
     return;
   }
 
@@ -103,6 +142,7 @@ void OmniboxEverywhereTaskbarPinController::OnDismissClicked() {
   impression_recorded_in_session_ = false;
   local_state_->SetBoolean(prefs::kTaskbarPinNudgeDismissed, true);
   SetState(TaskbarPinNudgeState::kHidden);
+  CancelPendingPin();
 }
 
 void OmniboxEverywhereTaskbarPinController::EndSession() {
@@ -110,13 +150,13 @@ void OmniboxEverywhereTaskbarPinController::EndSession() {
   // and the next session re-checks in case the user pinned Omnibox Everywhere
   // manually in the meantime.
   should_offer_check_.Cancel();
-  if (state_ != TaskbarPinNudgeState::kOffer) {
-    return;
+  CancelPendingPin();
+  if (state_ == TaskbarPinNudgeState::kOffer) {
+    if (std::exchange(impression_recorded_in_session_, false)) {
+      RecordIgnore();
+    }
+    SetState(TaskbarPinNudgeState::kHidden);
   }
-  if (std::exchange(impression_recorded_in_session_, false)) {
-    RecordIgnore();
-  }
-  SetState(TaskbarPinNudgeState::kHidden);
 }
 
 base::CallbackListSubscription
@@ -143,6 +183,22 @@ void OmniboxEverywhereTaskbarPinController::RecordIgnore() {
   local_state_->SetInteger(prefs::kTaskbarPinNudgeQueryCount, 0);
 }
 
+void OmniboxEverywhereTaskbarPinController::CancelPendingPin() {
+  if (pin_request_.IsCancelled()) {
+    return;
+  }
+  // Chrome cannot close the Windows pin toast once shown; it stays visible
+  // independently, and any late OS result is dropped.
+  pin_request_.Cancel();
+  auto callback = std::move(pending_pin_callback_);
+  if (delegate_) {
+    delegate_->SetTaskbarPinModalOpen(false);
+  }
+  if (callback) {
+    std::move(callback).Run(false);
+  }
+}
+
 void OmniboxEverywhereTaskbarPinController::OnShouldOfferResult(
     bool should_offer) {
   if (!should_offer) {
@@ -151,6 +207,23 @@ void OmniboxEverywhereTaskbarPinController::OnShouldOfferResult(
   }
   if (state_ == TaskbarPinNudgeState::kHidden && IsPrefEligible()) {
     SetState(TaskbarPinNudgeState::kOffer);
+  }
+}
+
+void OmniboxEverywhereTaskbarPinController::OnPinResult(bool pinned) {
+  pin_request_.Cancel();
+  auto callback = std::move(pending_pin_callback_);
+
+  if (delegate_) {
+    if (pinned) {
+      delegate_->OnTaskbarPinSucceeded();
+    } else {
+      delegate_->SetTaskbarPinModalOpen(false);
+    }
+  }
+
+  if (callback) {
+    std::move(callback).Run(pinned);
   }
 }
 
