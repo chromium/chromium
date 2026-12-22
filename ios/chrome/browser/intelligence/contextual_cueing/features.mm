@@ -184,6 +184,11 @@ BASE_FEATURE_PARAM(double,
                    1.5);
 
 BASE_FEATURE_PARAM(base::TimeDelta,
+                   kMaxIgnoreBackoffTime,
+                   &kGeminiContextualSuggestionsCues,
+                   base::Days(7));
+
+BASE_FEATURE_PARAM(base::TimeDelta,
                    kBaseDismissBackoffTime,
                    &kGeminiContextualSuggestionsCues,
                    base::Hours(24));
@@ -192,6 +197,11 @@ BASE_FEATURE_PARAM(double,
                    kDismissBackoffMultiplierBase,
                    &kGeminiContextualSuggestionsCues,
                    2.0);
+
+BASE_FEATURE_PARAM(base::TimeDelta,
+                   kMaxDismissBackoffTime,
+                   &kGeminiContextualSuggestionsCues,
+                   base::Days(32));
 
 BASE_FEATURE_PARAM(base::TimeDelta,
                    kClickBackoffTime,

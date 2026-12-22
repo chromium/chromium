@@ -7,7 +7,9 @@
 #import <utility>
 
 #import "base/functional/bind.h"
+#import "components/pref_registry/pref_registry_syncable.h"
 #import "ios/chrome/browser/intelligence/contextual_cueing/contextual_cueing_cap_tracker_service.h"
+#import "ios/chrome/browser/shared/model/prefs/pref_names.h"
 #import "ios/chrome/browser/shared/model/profile/profile_ios.h"
 
 namespace contextual_cueing {
@@ -39,6 +41,12 @@ std::unique_ptr<KeyedService>
 ContextualCueingCapTrackerServiceFactory::BuildServiceInstanceFor(
     ProfileIOS& profile) const {
   return BuildContextualCueingCapTrackerService(profile);
+}
+
+void ContextualCueingCapTrackerServiceFactory::RegisterProfilePrefs(
+    user_prefs::PrefRegistrySyncable* registry) {
+  registry->RegisterDictionaryPref(prefs::kIOSContextualCueingCapState);
+  registry->RegisterDictionaryPref(prefs::kIOSContextualCueingVerticalUiState);
 }
 
 }  // namespace contextual_cueing

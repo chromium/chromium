@@ -110,17 +110,25 @@ BASE_DECLARE_FEATURE_PARAM(size_t, kVisitedOriginsLimit);
 // Minimum committed page navigations required between showing cues.
 BASE_DECLARE_FEATURE_PARAM(size_t, kMinPageCountBetweenNudges);
 
-// Base backoff cooldown and exponential multiplier applied when a cue is shown
-// or ignored without user interaction.
+// Base backoff cooldown, exponential multiplier, and maximum duration applied
+// when a cue is shown or ignored without user interaction. Non-positive or
+// infinite `kMinTimeBetweenNudges` or `kMaxIgnoreBackoffTime` disables ignore
+// backoff.
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kMinTimeBetweenNudges);
 BASE_DECLARE_FEATURE_PARAM(double, kIgnoreBackoffMultiplierBase);
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kMaxIgnoreBackoffTime);
 
-// Base backoff cooldown and exponential multiplier applied after a user
-// explicitly dismisses a cue.
+// Base backoff cooldown, exponential multiplier, and maximum duration applied
+// after a user explicitly dismisses a cue. Non-positive
+// `kBaseDismissBackoffTime` or `kMaxDismissBackoffTime` disables dismiss
+// backoff (matching desktop); infinite values also disable it to avoid
+// permanent persisted lockouts.
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kBaseDismissBackoffTime);
 BASE_DECLARE_FEATURE_PARAM(double, kDismissBackoffMultiplierBase);
+BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kMaxDismissBackoffTime);
 
-// Backoff cooldown applied after a user accepts (clicks) a cue.
+// Backoff cooldown applied after a user accepts (clicks) a cue. Non-positive or
+// infinite values disable click backoff.
 BASE_DECLARE_FEATURE_PARAM(base::TimeDelta, kClickBackoffTime);
 
 // Whether all frequency capping and cooldown backoff logic is disabled.
