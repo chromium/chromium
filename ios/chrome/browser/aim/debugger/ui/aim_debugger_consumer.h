@@ -38,6 +38,9 @@ using AimEligibilitySet = base::EnumSet<AimEligibilityCheck,
 // Updates the "Source" label (e.g., "Server", "Prefs").
 - (void)setResponseSource:(NSString*)source;
 
+// Updates the server's SRP input rules label (e.g., "Single image", "Unset").
+- (void)setSrpInputMode:(NSString*)srpInputMode;
+
 @end
 
 #endif  // IOS_CHROME_BROWSER_AIM_DEBUGGER_UI_AIM_DEBUGGER_CONSUMER_H_

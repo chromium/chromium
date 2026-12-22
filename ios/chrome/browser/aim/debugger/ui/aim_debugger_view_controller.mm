@@ -28,6 +28,7 @@ typedef NS_ENUM(NSUInteger, AimDebuggerItemType) {
   AimDebuggerItemCobrowse,
   AimDebuggerItemFusebox,
   AimDebuggerItemSource,
+  AimDebuggerItemSrpInputMode,
   AimDebuggerItemResponse,
   AimDebuggerItemActionRequest,
   AimDebuggerItemActionApply,
@@ -44,6 +45,7 @@ typedef NS_ENUM(NSUInteger, AimDebuggerItemType) {
 @implementation AimDebuggerViewController {
   AimEligibilitySet _eligibilityStatus;
   NSString* _serverResponseSource;
+  NSString* _srpInputMode;
   NSString* _base64Response;
   UITableViewDiffableDataSource<NSNumber*, TableViewItem*>* _dataSource;
 }
@@ -70,6 +72,11 @@ typedef NS_ENUM(NSUInteger, AimDebuggerItemType) {
 
 - (void)setResponseSource:(NSString*)source {
   _serverResponseSource = source;
+  [self updateSnapshot];
+}
+
+- (void)setSrpInputMode:(NSString*)srpInputMode {
+  _srpInputMode = srpInputMode;
   [self updateSnapshot];
 }
 
@@ -219,6 +226,11 @@ typedef NS_ENUM(NSUInteger, AimDebuggerItemType) {
   sourceItem.text = @"Eligibility Response Source";
   sourceItem.detailText = _serverResponseSource ?: @"Unknown";
 
+  TableViewDetailIconItem* srpInputModeItem = [[TableViewDetailIconItem alloc]
+      initWithType:AimDebuggerItemSrpInputMode];
+  srpInputModeItem.text = @"SRP Input Rules";
+  srpInputModeItem.detailText = _srpInputMode ?: @"Unknown";
+
   TableViewMultiLineTextEditItem* responseItem =
       [[TableViewMultiLineTextEditItem alloc]
           initWithType:AimDebuggerItemResponse];
@@ -248,8 +260,8 @@ typedef NS_ENUM(NSUInteger, AimDebuggerItemType) {
   draftItem.buttonText = @"Copy Draft Link";
 
   [snapshot appendItemsWithIdentifiers:@[
-    sourceItem, responseItem, requestItem, saveItem, copyItem, viewItem,
-    draftItem
+    sourceItem, srpInputModeItem, responseItem, requestItem, saveItem, copyItem,
+    viewItem, draftItem
   ]
              intoSectionWithIdentifier:@(AimDebuggerSectionDetails)];
 
@@ -285,6 +297,7 @@ typedef NS_ENUM(NSUInteger, AimDebuggerItemType) {
     case AimDebuggerItemCobrowse:
     case AimDebuggerItemFusebox:
     case AimDebuggerItemSource:
+    case AimDebuggerItemSrpInputMode:
     default: {
       LegacyTableViewCell* cell =
           DequeueTableViewCell<LegacyTableViewCell>(tableView);

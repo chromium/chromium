@@ -12,6 +12,42 @@
 #import "components/omnibox/browser/aim_eligibility_service.h"
 #import "ios/chrome/browser/aim/debugger/ui/aim_debugger_consumer.h"
 
+namespace {
+
+// Returns a readable label for the server's `srp_input_mode`.
+NSString* SrpInputModeToString(
+    const omnibox::AimEligibilityResponse& response) {
+  if (!response.has_srp_input_mode()) {
+    return @"Unset";
+  }
+  switch (response.srp_input_mode()) {
+    case omnibox::AimEligibilityResponse::SRP_INPUT_MODE_NONE:
+      return @"None";
+    case omnibox::AimEligibilityResponse::SRP_INPUT_MODE_SINGLE_IMAGE:
+      return @"Single image";
+    case omnibox::AimEligibilityResponse::SRP_INPUT_MODE_MULTI_IMAGE:
+      return @"Multi image";
+    case omnibox::AimEligibilityResponse::
+        SRP_INPUT_MODE_ANY_COMBINATION_IMAGES_FILES:
+      return @"Images and files";
+    case omnibox::AimEligibilityResponse::
+        SRP_INPUT_MODE_ANY_COMBINATION_IMAGES_FILES_TABS:
+      return @"Images, files, and tabs";
+    case omnibox::AimEligibilityResponse::
+        SRP_INPUT_MODE_ANY_COMBINATION_IMAGES_FILES_DRIVE:
+      return @"Images, files, and Drive files";
+    case omnibox::AimEligibilityResponse::
+        SRP_INPUT_MODE_ANY_COMBINATION_ALL_TYPES:
+      return @"All types";
+    default:
+      return [NSString
+          stringWithFormat:@"Unknown (%d)",
+                           static_cast<int>(response.srp_input_mode())];
+  }
+}
+
+}  // namespace
+
 @implementation AimDebuggerMediator {
   raw_ptr<AimEligibilityService> _service;
   raw_ptr<PrefService> _prefService;
@@ -73,6 +109,8 @@
       AimEligibilityService::EligibilityResponseSourceToString(
           _service->GetMostRecentResponseSource()));
   [_consumer setResponseSource:source];
+
+  [_consumer setSrpInputMode:SrpInputModeToString(response)];
 
   [_consumer setEligibilityStatus:eligibility];
 }
