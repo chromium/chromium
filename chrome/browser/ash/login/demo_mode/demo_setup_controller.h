@@ -5,6 +5,7 @@
 #ifndef CHROME_BROWSER_ASH_LOGIN_DEMO_MODE_DEMO_SETUP_CONTROLLER_H_
 #define CHROME_BROWSER_ASH_LOGIN_DEMO_MODE_DEMO_SETUP_CONTROLLER_H_
 
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -16,7 +17,6 @@
 #include "chrome/browser/ash/login/demo_mode/demo_session.h"
 #include "chrome/browser/ash/login/enrollment/enrollment_launcher.h"
 #include "chrome/browser/component_updater/cros_component_installer_chromeos.h"
-#include "components/policy/core/common/cloud/cloud_policy_store.h"
 
 class PrefService;
 
