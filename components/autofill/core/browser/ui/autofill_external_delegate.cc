@@ -762,51 +762,38 @@ void AutofillExternalDelegate::DidSelectSuggestion(
     const FieldGlobalId& field_id) {
   ClearPreviewedForm();
 
-  const FormGlobalId& effective_form_id =
-      base::FeatureList::IsEnabled(features::kAutofillUsePassedFormAndFieldIds)
-          ? form_id
-          : last_query_.form_id;
-  const FieldGlobalId& effective_field_id =
-      base::FeatureList::IsEnabled(features::kAutofillUsePassedFormAndFieldIds)
-          ? field_id
-          : last_query_.field_id;
-
   switch (suggestion.type) {
     case SuggestionType::kUndo:
-      manager_->UndoAutofill(mojom::ActionPersistence::kPreview,
-                             effective_form_id, effective_field_id);
+      manager_->UndoAutofill(mojom::ActionPersistence::kPreview, form_id,
+                             field_id);
       break;
     case SuggestionType::kAddressEntry:
     case SuggestionType::kCreditCardEntry:
     case SuggestionType::kDevtoolsTestAddressEntry:
       AutofillForm(suggestion.type, suggestion.payload,
                    /*metadata=*/std::nullopt,
-                   /*is_preview=*/true, GetTriggerSource(), effective_form_id,
-                   effective_field_id);
+                   /*is_preview=*/true, GetTriggerSource(), form_id, field_id);
       break;
     case SuggestionType::kAutocompleteEntry:
       manager_->FillOrPreviewField(mojom::ActionPersistence::kPreview,
-                                   mojom::FieldActionType::kReplaceAll,
-                                   effective_form_id, effective_field_id,
-                                   suggestion.main_text.value,
+                                   mojom::FieldActionType::kReplaceAll, form_id,
+                                   field_id, suggestion.main_text.value,
                                    FillingProduct::kAutocomplete,
                                    /*field_type_used=*/std::nullopt);
       break;
     case SuggestionType::kIbanEntry:
       // Always shows the masked IBAN value as the preview of the suggestion.
-      manager_->FillOrPreviewField(mojom::ActionPersistence::kPreview,
-                                   mojom::FieldActionType::kReplaceAll,
-                                   effective_form_id, effective_field_id,
-                                   suggestion.labels.empty()
-                                       ? suggestion.main_text.value
-                                       : suggestion.labels[0][0].value,
-                                   FillingProduct::kIban, IBAN_VALUE);
+      manager_->FillOrPreviewField(
+          mojom::ActionPersistence::kPreview,
+          mojom::FieldActionType::kReplaceAll, form_id, field_id,
+          suggestion.labels.empty() ? suggestion.main_text.value
+                                    : suggestion.labels[0][0].value,
+          FillingProduct::kIban, IBAN_VALUE);
       break;
     case SuggestionType::kMerchantPromoCodeEntry:
       manager_->FillOrPreviewField(
           mojom::ActionPersistence::kPreview,
-          mojom::FieldActionType::kReplaceAll, effective_form_id,
-          effective_field_id,
+          mojom::FieldActionType::kReplaceAll, form_id, field_id,
           base::UTF8ToUTF16(
               suggestion.GetPayload<Suggestion::PromoCode>().value()),
           FillingProduct::kMerchantPromoCode, MERCHANT_PROMO_CODE);
@@ -815,55 +802,54 @@ void AutofillExternalDelegate::DidSelectSuggestion(
       CHECK(suggestion.field_by_field_filling_type_used);
       if (std::optional<AutofillProfile> profile =
               GetProfileFromAddressSuggestion(suggestion)) {
-        PreviewAddressFieldByFieldFillingSuggestion(
-            *profile, suggestion, effective_form_id, effective_field_id);
+        PreviewAddressFieldByFieldFillingSuggestion(*profile, suggestion,
+                                                    form_id, field_id);
       }
       break;
     case SuggestionType::kVirtualCreditCardEntry:
       AutofillForm(suggestion.type, suggestion.payload,
                    /*metadata=*/std::nullopt,
-                   /*is_preview=*/true, GetTriggerSource(), effective_form_id,
-                   effective_field_id);
+                   /*is_preview=*/true, GetTriggerSource(), form_id, field_id);
       break;
     case SuggestionType::kFillAutofillAi:
       if (base::optional_ref<const EntityInstance> entity =
               GetEntityInstance(suggestion)) {
-        manager_->FillOrPreviewForm(
-            mojom::ActionPersistence::kPreview, effective_form_id,
-            effective_field_id, FillingProduct::kAutofillAi, entity.as_ptr(),
-            GetTriggerSource(), /*require_user_confirmation=*/false,
-            /*blocked_fields=*/{});
+        manager_->FillOrPreviewForm(mojom::ActionPersistence::kPreview, form_id,
+                                    field_id, FillingProduct::kAutofillAi,
+                                    entity.as_ptr(), GetTriggerSource(),
+                                    /*require_user_confirmation=*/false,
+                                    /*blocked_fields=*/{});
       }
       break;
     case SuggestionType::kAddressEntryOnTyping:
       CHECK(suggestion.field_by_field_filling_type_used);
       if (std::optional<AutofillProfile> profile =
               GetProfileFromAddressSuggestion(suggestion)) {
-        PreviewAddressFieldByFieldFillingSuggestion(
-            *profile, suggestion, effective_form_id, effective_field_id);
+        PreviewAddressFieldByFieldFillingSuggestion(*profile, suggestion,
+                                                    form_id, field_id);
       }
       break;
     case SuggestionType::kIdentityCredential: {
       VerifiedProfile profile =
           suggestion.GetPayload<Suggestion::IdentityCredentialPayload>().fields;
-      manager_->FillOrPreviewForm(
-          mojom::ActionPersistence::kPreview, effective_form_id,
-          effective_field_id, FillingProduct::kIdentityCredential, &profile,
-          GetTriggerSource(), /*require_user_confirmation=*/false,
-          /*blocked_fields=*/{});
+      manager_->FillOrPreviewForm(mojom::ActionPersistence::kPreview, form_id,
+                                  field_id, FillingProduct::kIdentityCredential,
+                                  &profile, GetTriggerSource(),
+                                  /*require_user_confirmation=*/false,
+                                  /*blocked_fields=*/{});
       break;
     }
     case SuggestionType::kLoyaltyCardEntry:
-      manager_->FillOrPreviewField(
-          mojom::ActionPersistence::kPreview,
-          mojom::FieldActionType::kReplaceAll, effective_form_id,
-          effective_field_id, suggestion.main_text.value,
-          FillingProduct::kLoyaltyCard, LOYALTY_MEMBERSHIP_ID);
+      manager_->FillOrPreviewField(mojom::ActionPersistence::kPreview,
+                                   mojom::FieldActionType::kReplaceAll, form_id,
+                                   field_id, suggestion.main_text.value,
+                                   FillingProduct::kLoyaltyCard,
+                                   LOYALTY_MEMBERSHIP_ID);
       break;
     case SuggestionType::kWebauthnPasskeyQrCode:
     case SuggestionType::kWebauthnSignInWithAnotherDevice:
     case SuggestionType::kPendingStateTrustedVaultError:
-      manager_->DelegateSelectToPasswordManager(suggestion, effective_field_id);
+      manager_->DelegateSelectToPasswordManager(suggestion, field_id);
       break;
     case SuggestionType::kAllLoyaltyCardsEntry:
     case SuggestionType::kAutofillAiOtherOrders:
@@ -929,17 +915,8 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
     const FieldGlobalId& field_id) {
   CHECK(suggestion.IsAcceptable());
 
-  const FormGlobalId& effective_form_id =
-      base::FeatureList::IsEnabled(features::kAutofillUsePassedFormAndFieldIds)
-          ? form_id
-          : last_query_.form_id;
-  const FieldGlobalId& effective_field_id =
-      base::FeatureList::IsEnabled(features::kAutofillUsePassedFormAndFieldIds)
-          ? field_id
-          : last_query_.field_id;
-
   const auto [form_structure, autofill_field] =
-      manager_->FindFormAndField(effective_form_id, effective_field_id);
+      manager_->FindFormAndField(form_id, field_id);
   LogSuggestionAcceptedMetrics(suggestion, metadata, form_structure,
                                autofill_field);
 
@@ -947,8 +924,7 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
     case SuggestionType::kAddressEntry:
     case SuggestionType::kAddressFieldByFieldFilling:
     case SuggestionType::kDevtoolsTestAddressEntry:
-      DidAcceptAddressSuggestion(suggestion, metadata, effective_form_id,
-                                 effective_field_id);
+      DidAcceptAddressSuggestion(suggestion, metadata, form_id, field_id);
       break;
     case SuggestionType::kCreditCardEntry:
     case SuggestionType::kIbanEntry:
@@ -956,18 +932,15 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
     case SuggestionType::kSaveAndFillCreditCardEntry:
     case SuggestionType::kScanCreditCard:
     case SuggestionType::kVirtualCreditCardEntry:
-      DidAcceptPaymentsSuggestion(suggestion, metadata, effective_form_id,
-                                  effective_field_id);
+      DidAcceptPaymentsSuggestion(suggestion, metadata, form_id, field_id);
       break;
     case SuggestionType::kMaximizeCreditCardBenefitsEntry:
-      DidAcceptPaymentsSuggestion(suggestion, metadata, effective_form_id,
-                                  effective_field_id);
+      DidAcceptPaymentsSuggestion(suggestion, metadata, form_id, field_id);
       // For `kMaximizeCreditCardBenefitsEntry`, the popup remains open as it is
       // needed to display the best reward card from Gemini.
       return;
     case SuggestionType::kBnplEntry:
-      DidAcceptPaymentsSuggestion(suggestion, metadata, effective_form_id,
-                                  effective_field_id);
+      DidAcceptPaymentsSuggestion(suggestion, metadata, form_id, field_id);
       if (base::FeatureList::IsEnabled(
               features::kAutofillEnablePayNowPayLaterTabs)) {
         // The popup will instead be closed by `BnplManager`.
@@ -987,12 +960,12 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       manager_->client().ShowAutofillSettings(suggestion.type);
       break;
     case SuggestionType::kUndo:
-      manager_->UndoAutofill(mojom::ActionPersistence::kFill, effective_form_id,
-                             effective_field_id);
+      manager_->UndoAutofill(mojom::ActionPersistence::kFill, form_id,
+                             field_id);
       break;
     case SuggestionType::kDatalistEntry:
       manager_->driver().RendererShouldAcceptDataListSuggestion(
-          effective_field_id, suggestion.main_text.value);
+          field_id, suggestion.main_text.value);
       break;
     case SuggestionType::kAutocompleteEntry:
       AutofillMetrics::LogAutocompleteEvent(
@@ -1001,13 +974,12 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       autofill_metrics::LogSuggestionAcceptedIndex(
           metadata.row(), FillingProduct::kAutocomplete,
           manager_->client().IsOffTheRecord(), shown_suggestion_types_);
-      manager_->FillOrPreviewField(
-          mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
-          effective_form_id, effective_field_id, suggestion.main_text.value,
-          FillingProduct::kAutocomplete,
-          /*field_type_used=*/std::nullopt);
-      manager_->OnSingleFieldSuggestionSelected(suggestion, effective_form_id,
-                                                effective_field_id);
+      manager_->FillOrPreviewField(mojom::ActionPersistence::kFill,
+                                   mojom::FieldActionType::kReplaceAll, form_id,
+                                   field_id, suggestion.main_text.value,
+                                   FillingProduct::kAutocomplete,
+                                   /*field_type_used=*/std::nullopt);
+      manager_->OnSingleFieldSuggestionSelected(suggestion, form_id, field_id);
       break;
     case SuggestionType::kComposeProactiveNudge:
     case SuggestionType::kComposeResumeNudge:
@@ -1015,7 +987,7 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       if (AutofillComposeDelegate* delegate =
               manager_->client().GetComposeDelegate()) {
         delegate->OpenCompose(
-            manager_->driver(), effective_field_id,
+            manager_->driver(), field_id,
             AutofillComposeDelegate::UiEntryPoint::kAutofillPopup);
       }
       break;
@@ -1069,9 +1041,8 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
           !source_url.is_empty()) {
         on_entity_filled = base::BindOnce(
             &AutofillExternalDelegate::ShowAttributionVerification,
-            weak_ptr_factory_.GetWeakPtr(), effective_form_id,
-            effective_field_id, autofill_field->bounds(),
-            std::move(source_url));
+            weak_ptr_factory_.GetWeakPtr(), form_id, field_id,
+            autofill_field->bounds(), std::move(source_url));
       }
       const bool is_async =
           manager_->GetAutofillAiAccessManager().FetchEntityInstance(
@@ -1085,7 +1056,7 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
                   &OnEntityInstanceFetched,
                   base::ScopedClosureRunner(std::move(dismiss_dialog_closure)),
                   manager_->GetBrowserAutofillManagerWeakPtr(),
-                  GetTriggerSource(), effective_form_id, effective_field_id,
+                  GetTriggerSource(), form_id, field_id,
                   autofill_field->Type().GetAutofillAiTypes(),
                   entity->record_type(), std::move(on_entity_filled)));
 
@@ -1110,8 +1081,7 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       if (std::optional<AutofillProfile> profile =
               GetProfileFromAddressSuggestion(suggestion)) {
         FillAddressFieldByFieldFillingSuggestion(*profile, suggestion, metadata,
-                                                 effective_form_id,
-                                                 effective_field_id);
+                                                 form_id, field_id);
         autofill_metrics::LogAddressAutofillOnTypingSuggestionAccepted(
             suggestion.field_by_field_filling_type_used.value(),
             autofill_field);
@@ -1144,7 +1114,7 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
                       /*blocked_fields=*/{});
                 },
                 manager_->GetBrowserAutofillManagerWeakPtr(), suggestion,
-                effective_form_id, effective_field_id,
+                form_id, field_id,
                 TriggerSourceFromSuggestionTriggerSource(trigger_source_)));
       }
       break;
@@ -1153,7 +1123,7 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       CHECK(std::holds_alternative<Suggestion::Guid>(suggestion.payload));
       manager_->FillOrPreviewField(
           mojom::ActionPersistence::kFill, mojom::FieldActionType::kReplaceAll,
-          effective_form_id, effective_field_id, suggestion.main_text.value,
+          form_id, field_id, suggestion.main_text.value,
           FillingProduct::kLoyaltyCard, LOYALTY_MEMBERSHIP_ID);
       const ValuablesDataManager& vdm =
           CHECK_DEREF(manager_->client().GetValuablesDataManager());
@@ -1161,8 +1131,7 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
           std::get<Suggestion::Guid>(suggestion.payload).value();
       if (std::optional<LoyaltyCard> loyalty_card =
               vdm.GetLoyaltyCardById(ValuableId(guid))) {
-        manager_->LogAndRecordLoyaltyCardFill(*loyalty_card, effective_form_id,
-                                              effective_field_id);
+        manager_->LogAndRecordLoyaltyCardFill(*loyalty_card, form_id, field_id);
       }
       break;
     }
@@ -1184,17 +1153,15 @@ void AutofillExternalDelegate::DidAcceptSuggestion(
       // TODO(crbug.com/561395976): Figure out if OTPs require additional
       // protection for security reasons.
       manager_->FillOrPreviewForm(
-          mojom::ActionPersistence::kFill, effective_form_id,
-          effective_field_id, FillingProduct::kOneTimePassword, &otp_fill_data,
-          GetTriggerSource(),
+          mojom::ActionPersistence::kFill, form_id, field_id,
+          FillingProduct::kOneTimePassword, &otp_fill_data, GetTriggerSource(),
           /*require_user_confirmation=*/false, /*blocked_fields=*/{});
       break;
     }
     case SuggestionType::kWebauthnPasskeyQrCode:
     case SuggestionType::kWebauthnSignInWithAnotherDevice:
     case SuggestionType::kPendingStateTrustedVaultError:
-      manager_->DelegateAcceptToPasswordManager(suggestion, metadata,
-                                                effective_field_id);
+      manager_->DelegateAcceptToPasswordManager(suggestion, metadata, field_id);
       break;
     case SuggestionType::kPersonalContextNotice:
       // Accepting the suggestion is a no-op - accepting the notice happens via
