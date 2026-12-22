@@ -106,6 +106,7 @@
 
 #if defined(NEED_FOCUS_FOR_ACCESSIBILITY)
 #include "base/scoped_observation.h"
+#include "ui/accessibility/platform/assistive_tech.h"
 #include "ui/accessibility/platform/ax_platform.h"
 #endif
 
@@ -276,12 +277,8 @@ END_METADATA
 #endif
 
 #if defined(NEED_FOCUS_FOR_ACCESSIBILITY)
-// A helper class to the CaptionBubbleLabel which observes AXMode changes and
-// updates the CaptionBubbleLabel focus behavior in response.
-// TODO(crbug.com/40756389): Implement a ui::AXModeObserver::OnAXModeRemoved
-// method which observes the removal of AXModes. Without that, the caption
-// bubble label will remain focusable once accessibility is enabled, even if
-// accessibility is later disabled.
+// A helper class to the CaptionBubbleLabel which observes assistive tech
+// changes and updates the CaptionBubbleLabel focus behavior in response.
 class CaptionBubbleLabelAXModeObserver : public ui::AXModeObserver {
  public:
   explicit CaptionBubbleLabelAXModeObserver(CaptionBubbleLabel* owner)
@@ -296,7 +293,7 @@ class CaptionBubbleLabelAXModeObserver : public ui::AXModeObserver {
   CaptionBubbleLabelAXModeObserver& operator=(
       const CaptionBubbleLabelAXModeObserver&) = delete;
 
-  void OnAXModeAdded(ui::AXMode mode) override;
+  void OnAssistiveTechChanged(ui::AssistiveTech assistive_tech) override;
 
  private:
   raw_ptr<CaptionBubbleLabel> owner_;
@@ -371,8 +368,7 @@ class CaptionBubbleLabel : public views::Label {
   // document navigation. Making the CaptionBubbleLabel focusable means it gets
   // a tabstop, so it should only be focusable for screen reader users.
   void SetFocusBehaviorForAccessibility() {
-    SetFocusBehavior(ui::AXPlatform::GetInstance().GetMode().has_mode(
-                         ui::AXMode::kExtendedProperties)
+    SetFocusBehavior(ui::AXPlatform::GetInstance().IsScreenReaderActive()
                          ? FocusBehavior::ALWAYS
                          : FocusBehavior::NEVER);
   }
@@ -532,7 +528,8 @@ BEGIN_METADATA(CaptionBubbleLabel)
 END_METADATA
 
 #if defined(NEED_FOCUS_FOR_ACCESSIBILITY)
-void CaptionBubbleLabelAXModeObserver::OnAXModeAdded(ui::AXMode mode) {
+void CaptionBubbleLabelAXModeObserver::OnAssistiveTechChanged(
+    ui::AssistiveTech assistive_tech) {
   owner_->SetFocusBehaviorForAccessibility();
 }
 #endif

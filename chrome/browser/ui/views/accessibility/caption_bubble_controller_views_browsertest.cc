@@ -1501,14 +1501,23 @@ IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,
   // The label is not normally focusable.
   EXPECT_FALSE(GetLabel()->IsFocusable());
 
-  // When screen reader mode turns on on Windows, the label is focusable. It
-  // remains unfocusable on other OS's.
-  content::ScopedAccessibilityModeOverride mode_override(ui::kAXModeComplete);
-#if BUILDFLAG(HAS_NATIVE_ACCESSIBILITY) && !BUILDFLAG(IS_MAC)
-  EXPECT_TRUE(GetLabel()->IsFocusable());
-#else
+  // Non-screen-reader accessibility modes (such as kAXModeComplete, which
+  // includes kExtendedProperties) must not make the label focusable.
+  {
+    content::ScopedAccessibilityModeOverride mode_override(ui::kAXModeComplete);
+    EXPECT_FALSE(GetLabel()->IsFocusable());
+  }
+
+  // When a screen reader is active on Windows or Linux, the label is focusable.
+  // It remains unfocusable on other OS's, and becomes unfocusable again when
+  // screen reader mode turns off.
+  {
+    content::ScopedAccessibilityModeOverride mode_override(
+        ui::kAXModeComplete | ui::AXMode::kScreenReader);
+    EXPECT_EQ(BUILDFLAG(HAS_NATIVE_ACCESSIBILITY) && !BUILDFLAG(IS_MAC),
+              GetLabel()->IsFocusable());
+  }
   EXPECT_FALSE(GetLabel()->IsFocusable());
-#endif
 }
 
 IN_PROC_BROWSER_TEST_P(CaptionBubbleControllerViewsTest,

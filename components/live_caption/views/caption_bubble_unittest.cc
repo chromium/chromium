@@ -28,6 +28,7 @@
 #include "components/prefs/pref_registry_simple.h"
 #include "components/prefs/testing_pref_service.h"
 #include "components/translate/core/browser/translate_download_manager.h"
+#include "content/public/test/scoped_accessibility_mode_override.h"
 #include "media/base/media_switches.h"
 #include "media/mojo/mojom/speech_recognition.mojom.h"
 #include "media/mojo/mojom/speech_recognition_result.h"
@@ -35,6 +36,8 @@
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "ui/accessibility/ax_action_data.h"
 #include "ui/accessibility/ax_enums.mojom.h"
+#include "ui/accessibility/ax_mode.h"
+#include "ui/base/buildflags.h"
 #include "ui/base/hit_test.h"
 #include "ui/compositor/canvas_painter.h"
 #include "ui/compositor/layer.h"
@@ -44,6 +47,7 @@
 #include "ui/events/test/event_generator.h"
 #include "ui/gfx/color_utils.h"
 #include "ui/gfx/geometry/point.h"
+#include "ui/gfx/geometry/point_f.h"
 #include "ui/gfx/geometry/rect.h"
 #include "ui/gfx/geometry/rounded_corners_f.h"
 #include "ui/views/accessibility/ax_virtual_view.h"
@@ -51,6 +55,7 @@
 #include "ui/views/bubble/bubble_border.h"
 #include "ui/views/bubble/bubble_dialog_delegate_view.h"
 #include "ui/views/bubble/bubble_frame_view.h"
+#include "ui/views/controls/button/button.h"
 #include "ui/views/controls/button/md_text_button.h"
 #include "ui/views/controls/label.h"
 #include "ui/views/controls/scroll_view.h"
@@ -62,6 +67,7 @@
 #include "ui/views/test/test_views_delegate.h"
 #include "ui/views/test/views_test_base.h"
 #include "ui/views/test/views_test_utils.h"
+#include "ui/views/view.h"
 #include "ui/views/widget/widget.h"
 #include "ui/views/widget/widget_utils.h"
 
@@ -1094,6 +1100,112 @@ TEST_F(CaptionBubbleTest, UpdateCaptionStyleAfterBubbleDestroyed) {
   ui::CaptionStyle style;
   style.text_size = "150%";
   controller.UpdateCaptionStyle(style);
+}
+
+// Non-screen-reader accessibility modes (e.g. kExtendedProperties from desktop
+// AT-SPI/UIA clients) must not make CaptionBubbleLabel focusable or add an
+// invisible Tab stop between Close and Expand/Collapse or Jump to bottom.
+// Regression test for crbug.com/597899672.
+TEST_F(CaptionBubbleTest, LabelFocusableOnlyWithActiveScreenReader) {
+  views::Label* label = bubble_->GetLabelForTesting();
+  views::Button* close_button = bubble_->GetCloseButtonForTesting();
+  views::ScrollView* scroll_view = bubble_->GetScrollViewForTesting();
+  views::MdTextButton* jump_to_bottom =
+      bubble_->GetJumpToBottomButtonForTesting();
+  ASSERT_TRUE(label);
+  ASSERT_TRUE(close_button);
+  ASSERT_TRUE(scroll_view);
+  ASSERT_TRUE(jump_to_bottom);
+
+  AddOverflowingLines("Tab traversal line");
+  widget_->Activate();
+  views::FocusManager* focus_manager = widget_->GetFocusManager();
+  ASSERT_TRUE(focus_manager);
+#if BUILDFLAG(IS_MAC)
+  // Mac buttons are ACCESSIBLE_ONLY. Other platforms keep the production
+  // default so FocusSearch uses View::IsFocusable().
+  focus_manager->SetKeyboardAccessible(true);
+#endif
+
+  EXPECT_FALSE(label->IsFocusable());
+
+  // Enabling kAXModeComplete (which includes kExtendedProperties) without an
+  // active screen reader must leave CaptionBubbleLabel unfocusable.
+  content::ScopedAccessibilityModeOverride mode_override(ui::kAXModeComplete);
+  EXPECT_FALSE(label->IsFocusable());
+
+  // At the bottom (Collapse visible), Tab after Close skips the label and goes
+  // directly to the footer button, and Shift+Tab returns directly to Close.
+  ASSERT_FALSE(jump_to_bottom->GetVisible());
+  close_button->RequestFocus();
+  ASSERT_EQ(close_button, focus_manager->GetFocusedView());
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  views::View* footer_button = focus_manager->GetFocusedView();
+  ASSERT_NE(nullptr, footer_button);
+  EXPECT_NE(label, footer_button);
+  EXPECT_NE(close_button, footer_button);
+  EXPECT_EQ(jump_to_bottom->parent(), footer_button->parent());
+  focus_manager->AdvanceFocus(/*reverse=*/true);
+  EXPECT_EQ(close_button, focus_manager->GetFocusedView());
+
+  // When scrolled up (Jump to bottom visible), Tab after Close goes directly to
+  // Jump to bottom, and Shift+Tab returns directly to Close.
+  scroll_view->ScrollToOffset(gfx::PointF(0, 0));
+  views::test::RunScheduledLayout(widget_);
+  ASSERT_TRUE(jump_to_bottom->GetVisible());
+  close_button->RequestFocus();
+  ASSERT_EQ(close_button, focus_manager->GetFocusedView());
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(jump_to_bottom, focus_manager->GetFocusedView());
+  focus_manager->AdvanceFocus(/*reverse=*/true);
+  EXPECT_EQ(close_button, focus_manager->GetFocusedView());
+
+  // Activating a screen reader makes the label focusable on Windows/Linux, and
+  // deactivating it restores unfocusable state and moves focus off the label
+  // even while kAXModeComplete remains active.
+  content::ScopedAccessibilityModeOverride screen_reader_override(
+      ui::AXMode::kScreenReader);
+#if BUILDFLAG(HAS_NATIVE_ACCESSIBILITY) && !BUILDFLAG(IS_MAC)
+  EXPECT_TRUE(label->IsFocusable());
+  close_button->RequestFocus();
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(label, focus_manager->GetFocusedView());
+  screen_reader_override.ResetMode();
+  EXPECT_EQ(jump_to_bottom, focus_manager->GetFocusedView());
+#else
+  EXPECT_FALSE(label->IsFocusable());
+  screen_reader_override.ResetMode();
+#endif
+
+  EXPECT_FALSE(label->IsFocusable());
+  EXPECT_FALSE(label->HasFocus());
+  close_button->RequestFocus();
+  focus_manager->AdvanceFocus(/*reverse=*/false);
+  EXPECT_EQ(jump_to_bottom, focus_manager->GetFocusedView());
+}
+
+TEST_F(CaptionBubbleTest, LabelFocusBehaviorAtConstruction) {
+  LiveCaptionBubbleSettings settings(&pref_service_);
+  auto new_label_focus_behavior = [&]() {
+    CaptionBubbleControllerViews controller(
+        &settings, /*application_locale=*/std::string(),
+        std::make_unique<TranslationViewWrapper>(&settings));
+    return controller.GetCaptionBubbleForTesting()
+        ->GetLabelForTesting()
+        ->GetFocusBehavior();
+  };
+  {
+    content::ScopedAccessibilityModeOverride complete(ui::kAXModeComplete);
+    EXPECT_EQ(views::View::FocusBehavior::NEVER, new_label_focus_behavior());
+  }
+  {
+    content::ScopedAccessibilityModeOverride screen_reader(
+        ui::kAXModeComplete | ui::AXMode::kScreenReader);
+    EXPECT_EQ(BUILDFLAG(HAS_NATIVE_ACCESSIBILITY) && !BUILDFLAG(IS_MAC)
+                  ? views::View::FocusBehavior::ALWAYS
+                  : views::View::FocusBehavior::NEVER,
+              new_label_focus_behavior());
+  }
 }
 
 }  // namespace
