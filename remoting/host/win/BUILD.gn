@@ -278,6 +278,12 @@ source_set("win") {
 source_set("unit_tests") {
   testonly = true
 
+  if (is_clang) {
+    # TODO(thakis): Remove this once midl.exe no longer produces nonstandard
+    # C++ (see the enums in com_imported_mstscax.h).
+    cflags = [ "-Wno-microsoft-enum-forward-reference" ]
+  }
+
   sources = [
     "chromoting_module_unittest.cc",
     "config_dir_entry_security_unittest.cc",
@@ -306,9 +312,11 @@ source_set("unit_tests") {
     ":config_dir_security",
     ":file_security_test_support",
     ":file_security_util",
+    ":rdp_window",
     ":win",
     "//base/test:test_support",
     "//ipc",
+    "//net",
     "//remoting/host:common",
     "//remoting/host:platform_interfaces",
     "//remoting/host:test_support",

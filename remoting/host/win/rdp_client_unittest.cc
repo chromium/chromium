@@ -4,12 +4,19 @@
 
 #include "remoting/host/win/rdp_client.h"
 
+#include <windows.h>
+
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
+#include <vector>
 
 #include "base/functional/bind.h"
 #include "base/functional/callback_helpers.h"
+#include "base/location.h"
 #include "base/run_loop.h"
 #include "base/task/single_thread_task_runner.h"
 #include "base/test/task_environment.h"
@@ -17,8 +24,11 @@
 #include "base/win/scoped_com_initializer.h"
 #include "base/win/windows_version.h"
 #include "build/build_config.h"
+#include "net/base/ip_address.h"
+#include "net/base/ip_endpoint.h"
 #include "remoting/base/auto_thread_task_runner.h"
 #include "remoting/host/base/screen_resolution.h"
+#include "remoting/host/win/rdp_client_window.h"
 #include "remoting/host/win/wts_terminal_monitor.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
@@ -52,6 +62,40 @@ class MockRdpClientEventHandler : public RdpClient::EventHandler {
   MOCK_METHOD(void, OnRdpConnected, (), (override));
   MOCK_METHOD(void, OnRdpClosed, (), (override));
 };
+
+class MockRdpClientWindowEventHandler : public RdpClientWindow::EventHandler {
+ public:
+  MockRdpClientWindowEventHandler() = default;
+  MockRdpClientWindowEventHandler(const MockRdpClientWindowEventHandler&) =
+      delete;
+  MockRdpClientWindowEventHandler& operator=(
+      const MockRdpClientWindowEventHandler&) = delete;
+  ~MockRdpClientWindowEventHandler() override = default;
+
+  MOCK_METHOD(void, OnConnected, (), (override));
+  MOCK_METHOD(void, OnDisconnected, (), (override));
+};
+
+// Enumerates all top-level windows of class "RdpClientWindow" belonging to the
+// current thread.
+std::vector<HWND> FindRdpClientWindowsOnCurrentThread() {
+  std::vector<HWND> windows;
+  ::EnumThreadWindows(
+      ::GetCurrentThreadId(),
+      [](HWND hwnd, LPARAM lparam) -> BOOL {
+        std::array<wchar_t, 256> class_name = {};
+        const int len = ::GetClassName(hwnd, class_name.data(),
+                                       static_cast<int>(class_name.size()));
+        if (len > 0 &&
+            std::wstring_view(class_name.data(), static_cast<size_t>(len)) ==
+                L"RdpClientWindow") {
+          reinterpret_cast<std::vector<HWND>*>(lparam)->push_back(hwnd);
+        }
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&windows));
+  return windows;
+}
 
 // a14498c6-7f3b-4e42-9605-6c4a20d53c87
 static GUID RdpClientModuleLibid = {
@@ -316,6 +360,181 @@ TEST(GetBoundedRdpDesktopSizeTest, BoundsDimensionsAndHandlesInvalidInputs) {
   EXPECT_TRUE(
       GetBoundedRdpDesktopSize(k5kLandscape.width(), k5kLandscape.height())
           .equals(k4kLandscape));
+}
+
+namespace {
+
+class RdpClientWindowTest : public testing::Test {
+ public:
+  RdpClientWindowTest() = default;
+  ~RdpClientWindowTest() override = default;
+
+  void SetUp() override {
+    ASSERT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+    module_ = std::make_unique<RdpClientModule>();
+  }
+
+  void TearDown() override {
+    EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+    module_.reset();
+  }
+
+ protected:
+  static net::IPEndPoint MakeTestEndpoint() {
+    // 127.0.0.1 is rejected by MsTscAx, so use a non-listening loopback
+    // endpoint to avoid opening a listening socket in HWND lifecycle tests.
+    return net::IPEndPoint(net::IPAddress(127, 0, 0, 2), 1);
+  }
+
+  static ScreenResolution MakeDefaultResolution() {
+    return ScreenResolution(webrtc::DesktopSize(kDefaultWidth, kDefaultHeight),
+                            webrtc::DesktopVector(kDefaultDpi, kDefaultDpi));
+  }
+
+  // The ATL module instance required by the ATL code.
+  std::unique_ptr<RdpClientModule> module_;
+
+  base::test::SingleThreadTaskEnvironment task_environment_{
+      base::test::SingleThreadTaskEnvironment::MainThreadType::UI};
+};
+
+}  // namespace
+
+TEST_F(RdpClientWindowTest, ConnectCreatesHiddenWindowWithActiveXChild) {
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler;
+  RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+  ASSERT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+
+  ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+  std::vector<HWND> windows = FindRdpClientWindowsOnCurrentThread();
+  ASSERT_EQ(windows.size(), 1u);
+  EXPECT_FALSE(::IsWindowVisible(windows[0]));
+  EXPECT_NE(::GetWindow(windows[0], GW_CHILD), nullptr);
+}
+
+TEST_F(RdpClientWindowTest, ConnectFailsCleanlyOnCreateError) {
+  testing::StrictMock<MockRdpClientWindowEventHandler> handler;
+  // Exceeds MsTscAx's WorkDir length limit so put_WorkDir() fails inside
+  // OnCreate(), exercising the WM_CREATE returning -1 error path.
+  RdpClientWindow window(MakeTestEndpoint(), std::string(1024, 'a'), &handler);
+
+  EXPECT_FALSE(window.Connect(MakeDefaultResolution()));
+  EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+  window.Disconnect();
+}
+
+TEST_F(RdpClientWindowTest, SequentialInstancesReuseWindowClass) {
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler;
+  {
+    ASSERT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+    RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+    ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+    std::vector<HWND> windows = FindRdpClientWindowsOnCurrentThread();
+    ASSERT_EQ(windows.size(), 1u);
+    EXPECT_FALSE(::IsWindowVisible(windows[0]));
+  }
+  {
+    ASSERT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+    RdpClientWindow window(MakeTestEndpoint(), "test-terminal-id", &handler);
+    ASSERT_TRUE(window.Connect(MakeDefaultResolution()));
+
+    std::vector<HWND> windows = FindRdpClientWindowsOnCurrentThread();
+    ASSERT_EQ(windows.size(), 1u);
+    EXPECT_FALSE(::IsWindowVisible(windows[0]));
+  }
+  EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+}
+
+TEST_F(RdpClientWindowTest, ConcurrentInstancesHaveIndependentLifecycles) {
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler1;
+  auto window1 = std::make_unique<RdpClientWindow>(
+      MakeTestEndpoint(), "test-terminal-id-1", &handler1);
+  ASSERT_TRUE(window1->Connect(MakeDefaultResolution()));
+
+  std::vector<HWND> windows = FindRdpClientWindowsOnCurrentThread();
+  ASSERT_EQ(windows.size(), 1u);
+  HWND hwnd1 = windows[0];
+  EXPECT_FALSE(::IsWindowVisible(hwnd1));
+  EXPECT_NE(::GetWindow(hwnd1, GW_CHILD), nullptr);
+
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler2;
+  auto window2 = std::make_unique<RdpClientWindow>(
+      MakeTestEndpoint(), "test-terminal-id-2", &handler2);
+  ASSERT_TRUE(window2->Connect(MakeDefaultResolution()));
+
+  windows = FindRdpClientWindowsOnCurrentThread();
+  ASSERT_EQ(windows.size(), 2u);
+  ASSERT_TRUE(windows[0] == hwnd1 || windows[1] == hwnd1);
+  HWND hwnd2 = windows[0] == hwnd1 ? windows[1] : windows[0];
+  ASSERT_NE(hwnd2, hwnd1);
+  EXPECT_TRUE(::IsWindow(hwnd1));
+  EXPECT_TRUE(::IsWindow(hwnd2));
+  EXPECT_FALSE(::IsWindowVisible(hwnd1));
+  EXPECT_FALSE(::IsWindowVisible(hwnd2));
+  EXPECT_NE(::GetWindow(hwnd1, GW_CHILD), nullptr);
+  EXPECT_NE(::GetWindow(hwnd2, GW_CHILD), nullptr);
+
+  window1.reset();
+  EXPECT_FALSE(::IsWindow(hwnd1));
+  EXPECT_TRUE(::IsWindow(hwnd2));
+  windows = FindRdpClientWindowsOnCurrentThread();
+  ASSERT_EQ(windows.size(), 1u);
+  EXPECT_EQ(windows[0], hwnd2);
+
+  window2.reset();
+  EXPECT_FALSE(::IsWindow(hwnd2));
+  EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+}
+
+TEST_F(RdpClientWindowTest, DisconnectRequestsCloseAndNotifiesOnce) {
+  base::RunLoop run_loop;
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler;
+  EXPECT_CALL(handler, OnDisconnected())
+      .Times(1)
+      .WillOnce(InvokeWithoutArgs(&run_loop, &base::RunLoop::Quit));
+
+  auto window = std::make_unique<RdpClientWindow>(MakeTestEndpoint(),
+                                                  "test-terminal-id", &handler);
+  ASSERT_TRUE(window->Connect(MakeDefaultResolution()));
+
+  std::vector<HWND> windows = FindRdpClientWindowsOnCurrentThread();
+  ASSERT_EQ(windows.size(), 1u);
+  HWND hwnd = windows[0];
+
+  window->Disconnect();
+  run_loop.Run();
+
+  // WM_CLOSE must not destroy the window via DefWindowProc; the owner destroys
+  // RdpClientWindow after OnDisconnected().
+  EXPECT_TRUE(::IsWindow(hwnd));
+
+  // Subsequent Disconnect() calls must not deliver OnDisconnected() again.
+  window->Disconnect();
+  base::RunLoop second_disconnect_loop;
+  base::SingleThreadTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE, second_disconnect_loop.QuitClosure());
+  second_disconnect_loop.Run();
+
+  window.reset();
+  EXPECT_FALSE(::IsWindow(hwnd));
+  EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
+}
+
+TEST_F(RdpClientWindowTest, DestroyWhileConnectedCleansUpWindow) {
+  testing::NiceMock<MockRdpClientWindowEventHandler> handler;
+  auto window = std::make_unique<RdpClientWindow>(MakeTestEndpoint(),
+                                                  "test-terminal-id", &handler);
+  ASSERT_TRUE(window->Connect(MakeDefaultResolution()));
+
+  std::vector<HWND> windows = FindRdpClientWindowsOnCurrentThread();
+  ASSERT_EQ(windows.size(), 1u);
+  HWND hwnd = windows[0];
+
+  window.reset();
+  EXPECT_FALSE(::IsWindow(hwnd));
+  EXPECT_TRUE(FindRdpClientWindowsOnCurrentThread().empty());
 }
 
 }  // namespace remoting
