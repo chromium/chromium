@@ -61,6 +61,13 @@ public class TtcKeyedService {
 
         /** Which windows show the session UI changed, see {@link #shouldShowSessionUi}. */
         default void onSessionUiWindowChanged() {}
+
+        /**
+         * The service shut down, because its profile is being destroyed. No session can run against
+         * it any longer. An observer must let go of the service and of whatever else it holds of
+         * the profile, e.g. objects that observe the profile's prefs.
+         */
+        default void onServiceShutdown() {}
     }
 
     private long mNativePtr;
@@ -187,9 +194,14 @@ public class TtcKeyedService {
     }
 
     @CalledByNative
-    private void clearNativePtr() {
+    @VisibleForTesting
+    void clearNativePtr() {
         mNativePtr = 0;
         mWindowTracker.destroy();
+        // An observer may remove itself here, which ObserverList allows while it is iterated.
+        for (Observer observer : mObservers) {
+            observer.onServiceShutdown();
+        }
     }
 
     /**

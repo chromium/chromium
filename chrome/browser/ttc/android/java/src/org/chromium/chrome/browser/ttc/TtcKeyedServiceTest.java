@@ -89,6 +89,17 @@ public class TtcKeyedServiceTest {
     }
 
     @Test
+    public void testShutdownNotifiesObserversAndStopsCallingNative() {
+        mService.clearNativePtr();
+        verify(mObserver).onServiceShutdown();
+
+        assertFalse(mService.isSessionActive());
+        mService.startSession();
+        verify(mNatives, never()).isSessionActive(anyLong());
+        verify(mNatives, never()).startSession(anyLong());
+    }
+
+    @Test
     public void testOnlyVoiceFocusedWindowShowsSessionUi() {
         mService.onServiceStateChanged(ServiceState.SESSION_ACTIVE, mWindowA);
         mService.getWindowTracker().addVisibleWindow(mWindowA);

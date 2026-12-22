@@ -95,10 +95,12 @@ class TtcSessionMediator
     // The voice plate's debug-only "Save trace" button.
     private final View.OnClickListener mSaveTraceClickListener = this::onSaveTraceClicked;
 
-    // The current profile, or null until one is available or after destroy().
+    // The current profile, or null until one is available, after destroy(), or after its service
+    // shut down.
     private @Nullable Profile mProfile;
 
-    // Observes whether TTC is pinned to the toolbar, for the current profile.
+    // Observes whether TTC is pinned to the toolbar, for the current profile, while sessions can
+    // run.
     private @Nullable PrefChangeRegistrar mPinnedToToolbarRegistrar;
 
     // The service for the current profile, or null when no session can run against it (the
@@ -190,8 +192,8 @@ class TtcSessionMediator
                     mService.setMicMuted(!mModel.get(TtcSessionProperties.MIC_MUTED));
                 });
         // There's no toggle: TTC is pinned by choosing it as the toolbar shortcut, in the settings
-        // this opens. Follows the choice, including while this window is open, once a profile is
-        // available, see onProfileAvailable().
+        // this opens. Follows the choice, including while this window is open, while sessions can
+        // run, see onProfileAvailable().
         // Both menu items below open settings. Unless settings open in a tab (SettingsInTab), they
         // open as a SettingsActivity over this window, which stops it, so the window tracker ends
         // the session unless another browser window is visible.
@@ -214,10 +216,6 @@ class TtcSessionMediator
     }
 
     void destroy() {
-        if (mPinnedToToolbarRegistrar != null) {
-            mPinnedToToolbarRegistrar.destroy();
-            mPinnedToToolbarRegistrar = null;
-        }
         mEntryPoint.setToggleHandler(null);
         mLifecycleDispatcher.unregister(this);
         mProfileSupplier.removeObserver(mProfileObserver);
@@ -509,6 +507,16 @@ class TtcSessionMediator
     }
 
     @Override
+    public void onServiceShutdown() {
+        // The profile is being destroyed. Let go of it now, while its prefs still exist, so that
+        // this mediator doesn't use it afterwards. The window stops offering TTC.
+        detachFromService();
+        mProfile = null;
+        mModel.set(TtcSessionProperties.VISIBLE, false);
+        updateEntryPoint(false);
+    }
+
+    @Override
     public void onError(int errorCode) {
         mShowingError = true;
         updateWaveformMode();
@@ -520,10 +528,6 @@ class TtcSessionMediator
 
     private void onProfileAvailable(Profile profile) {
         mProfile = profile;
-        if (mPinnedToToolbarRegistrar != null) mPinnedToToolbarRegistrar.destroy();
-        mPinnedToToolbarRegistrar =
-                AdaptiveToolbarPrefs.observe(profile, this::updatePinnedToToolbar);
-        updatePinnedToToolbar();
         TtcKeyedService service = TtcSessionCoordinator.getServiceIfAvailable(profile);
         if (service != mService) {
             // This window stops hosting the previous profile's session. That only ends the session
@@ -535,6 +539,9 @@ class TtcSessionMediator
                 updateEntryPoint(false);
             } else {
                 mShortcutHandler = new TtcShortcutHandler(mWindowAndroid, profile, this);
+                mPinnedToToolbarRegistrar =
+                        AdaptiveToolbarPrefs.observe(profile, this::updatePinnedToToolbar);
+                updatePinnedToToolbar();
                 mCaptionsPrefRegistrar = getPrefs().createPrefChangeRegistrar();
                 mCaptionsPrefRegistrar.addObserver(
                         Pref.TTC_CAPTIONS_ENABLED, this::updateCaptionsEnabled);
@@ -558,8 +565,9 @@ class TtcSessionMediator
     }
 
     /**
-     * Stops observing the current service and removes this window from its {@link
-     * TtcSessionWindowTracker}, which ends the session if no other window is still showing it.
+     * Stops observing the current service and its profile's prefs, and removes this window from the
+     * service's {@link TtcSessionWindowTracker}, which ends the session if no other window is still
+     * showing it.
      */
     private void detachFromService() {
         clearError();
@@ -578,6 +586,11 @@ class TtcSessionMediator
             mCaptionsPrefRegistrar = null;
         }
         mModel.set(TtcSessionProperties.CAPTIONS_ENABLED, false);
+        if (mPinnedToToolbarRegistrar != null) {
+            mPinnedToToolbarRegistrar.destroy();
+            mPinnedToToolbarRegistrar = null;
+        }
+        mModel.set(TtcSessionProperties.PINNED_TO_TOOLBAR, false);
         clearTranscripts();
         if (mService == null) return;
         mService.getWindowTracker().removeVisibleWindow(mWindowAndroid);

@@ -14,6 +14,7 @@ import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -67,6 +68,7 @@ import org.chromium.chrome.browser.ui.signin.SigninAndHistorySyncCoordinator;
 import org.chromium.components.browser_ui.settings.SettingsNavigation;
 import org.chromium.components.browser_ui.settings.SettingsNavigation.SettingsFragment;
 import org.chromium.components.browser_ui.util.CustomTabLauncher;
+import org.chromium.components.prefs.PrefChangeRegistrar;
 import org.chromium.components.prefs.PrefService;
 import org.chromium.components.signin.identitymanager.IdentityManager;
 import org.chromium.components.user_prefs.UserPrefs;
@@ -80,6 +82,7 @@ import org.chromium.ui.permissions.PermissionCallback;
 import org.chromium.ui.text.ChromeClickableSpan;
 
 import java.lang.ref.WeakReference;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -649,6 +652,110 @@ public class TtcSessionMediatorTest {
         mProfileSupplier.set(otherProfile);
         verify(mService, never()).endSession();
         assertTrue(mModel.get(TtcSessionProperties.VISIBLE));
+    }
+
+    // Service shutdown.
+
+    /** Makes {@link #mPrefService} hand out mock registrars. Returns the list they are added to. */
+    private List<PrefChangeRegistrar> recordPrefChangeRegistrars() {
+        List<PrefChangeRegistrar> registrars = new ArrayList<>();
+        doAnswer(
+                        invocation -> {
+                            PrefChangeRegistrar registrar = mock(PrefChangeRegistrar.class);
+                            registrars.add(registrar);
+                            return registrar;
+                        })
+                .when(mPrefService)
+                .createPrefChangeRegistrar();
+        return registrars;
+    }
+
+    @Test
+    public void testServiceShutdownLetsGoOfProfile() {
+        List<PrefChangeRegistrar> registrars = recordPrefChangeRegistrars();
+        AdaptiveToolbarPrefs.saveToolbarButtonManualOverride(
+                mProfile, AdaptiveToolbarButtonVariant.TTC);
+        TtcSessionMediator mediator = createMediator();
+        // One follows the toolbar shortcut, the other the captions pref.
+        assertEquals(2, registrars.size());
+        assertTrue(mModel.get(TtcSessionProperties.PINNED_TO_TOOLBAR));
+        assertTrue(mEntryPoint.shouldShow());
+        // A session that ended with an error, which the pill is still showing.
+        mediator.onServiceStateChanged(ServiceState.SESSION_ACTIVE);
+        mediator.onError(/* errorCode= */ 0);
+        mediator.onServiceStateChanged(ServiceState.SESSION_INACTIVE);
+        assertTrue(mModel.get(TtcSessionProperties.VISIBLE));
+
+        mediator.onServiceShutdown();
+
+        verify(mShortcutHandlerJni).destroy(1L);
+        for (PrefChangeRegistrar registrar : registrars) {
+            verify(registrar).destroy();
+        }
+        verify(mService).removeObserver(mediator);
+        assertFalse(mModel.get(TtcSessionProperties.PINNED_TO_TOOLBAR));
+        assertFalse(mModel.get(TtcSessionProperties.VISIBLE));
+        assertFalse(mEntryPoint.shouldShow());
+    }
+
+    @Test
+    public void testPrefsNotObservedInIncognito() {
+        List<PrefChangeRegistrar> registrars = recordPrefChangeRegistrars();
+        createMediator();
+        assertEquals(2, registrars.size());
+
+        // An incognito window has no service that could report the profile going away, so it must
+        // not observe the prefs, which belong to the regular profile.
+        switchToIncognito(mProfileSupplier);
+        assertEquals(2, registrars.size());
+        for (PrefChangeRegistrar registrar : registrars) {
+            verify(registrar).destroy();
+        }
+    }
+
+    @Test
+    public void testNoSessionStartsAfterServiceShutdown() {
+        setSessionLifecycle(SessionLifecycle.LIVE);
+        TtcSessionMediator mediator = createMediator();
+        mediator.onServiceShutdown();
+
+        mEntryPoint.toggleSession();
+        mediator.onKeyboardShortcut();
+        mediator.onHoldToSpeakStarted();
+        verify(mService, never()).startSession();
+        verify(mService, never()).setMicMuted(anyBoolean());
+
+        // The window is destroyed later. Nothing is destroyed twice.
+        mediator.destroy();
+        verify(mShortcutHandlerJni).destroy(1L);
+    }
+
+    @Test
+    public void testServiceShutdownDetachesOnlyThatProfilesWindow() {
+        // Real services, so that the shutdown reaches the windows as it does from native.
+        TtcKeyedService.Natives natives = mock(TtcKeyedService.Natives.class);
+        TtcKeyedServiceJni.setInstanceForTesting(natives);
+        when(natives.isEnabled(anyLong())).thenReturn(true);
+        TtcKeyedService service = TtcKeyedService.create(1L);
+        TtcKeyedServiceFactory.setForTesting(mProfile, service);
+        Profile otherProfile = mock(Profile.class);
+        when(otherProfile.getOriginalProfile()).thenReturn(otherProfile);
+        when(mUserPrefsJni.get(otherProfile)).thenReturn(mPrefService);
+        TtcKeyedServiceFactory.setForTesting(otherProfile, TtcKeyedService.create(2L));
+        createMediator();
+        SettableMonotonicObservableSupplier<Profile> otherProfileSupplier =
+                ObservableSuppliers.createMonotonic();
+        otherProfileSupplier.set(otherProfile);
+        TtcSessionMediator otherMediator = createOtherWindowMediator(otherProfileSupplier);
+        assertTrue(mEntryPoint.shouldShow());
+
+        service.clearNativePtr();
+
+        assertFalse(mEntryPoint.shouldShow());
+        mEntryPoint.toggleSession();
+        verify(natives, never()).startSession(1L);
+        otherMediator.toggleSession();
+        verify(natives).startSession(2L);
     }
 
     // First run experience.
