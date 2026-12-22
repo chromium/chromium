@@ -5,6 +5,7 @@
 #ifndef BASE_MAC_SCOPED_MACH_MSG_DESTROY_H_
 #define BASE_MAC_SCOPED_MACH_MSG_DESTROY_H_
 
+#include <mach/mach.h>
 #include <mach/message.h>
 
 #include "base/memory/raw_ptr.h"

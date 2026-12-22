@@ -16,6 +16,7 @@
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
 #include "base/memory/raw_ptr.h"
+#include "base/run_loop.h"
 #include "google_apis/common/api_error_codes.h"
 #include "google_apis/common/base_requests.h"
 #include "google_apis/common/task_util.h"
@@ -24,7 +25,6 @@ class GURL;
 
 namespace base {
 class FilePath;
-class RunLoop;
 class Value;
 }  // namespace base
 

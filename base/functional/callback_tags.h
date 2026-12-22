@@ -9,6 +9,9 @@
 #ifndef BASE_FUNCTIONAL_CALLBACK_TAGS_H_
 #define BASE_FUNCTIONAL_CALLBACK_TAGS_H_
 
+#include <tuple>
+#include <utility>
+
 namespace base::internal {
 
 struct NullCallbackTag {

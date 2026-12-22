@@ -8,6 +8,7 @@
 #include <concepts>
 #include <cstdint>
 #include <iosfwd>
+#include <limits>
 #include <optional>
 
 #include "base/base_export.h"

@@ -12,6 +12,7 @@
 #include "base/test/test_future.h"
 #include "base/types/pass_key.h"
 #include "components/version_info/version_info.h"
+#include "content/public/browser/browser_context.h"
 #include "content/public/browser/service_worker_version_base_info.h"
 #include "extensions/browser/extension_mojo_binder_registry_factory.h"
 #include "extensions/browser/extensions_test.h"
