@@ -9,6 +9,9 @@
 
 #include "base/check.h"
 #include "base/check_deref.h"
+#include "base/check_op.h"
+#include "base/memory/weak_ptr.h"
+#include "base/no_destructor.h"
 #include "build/build_config.h"
 #include "chrome/browser/actor/actor_enterprise_policy_checker.h"
 #include "chrome/browser/actor/enterprise_policy_checker.h"
@@ -29,6 +32,17 @@
 #endif
 
 namespace ttc {
+
+namespace {
+
+// The service whose session is active, if any. Only one session runs at a time
+// in the whole browser, across all profiles.
+base::WeakPtr<TtcKeyedService>& ServiceWithActiveSession() {
+  static base::NoDestructor<base::WeakPtr<TtcKeyedService>> service;
+  return *service;
+}
+
+}  // namespace
 
 // static
 TtcKeyedService* TtcKeyedService::Get(content::BrowserContext* context) {
@@ -118,6 +132,12 @@ void TtcKeyedService::StartSession(
     std::unique_ptr<AudioController> audio_controller) {
   CHECK(IsEnabled());
   CHECK(!session_controller_);
+  // The user asked for a session in this profile, so it replaces the session
+  // that another profile has.
+  if (TtcKeyedService* other_service = ServiceWithActiveSession().get()) {
+    other_service->EndSession();
+  }
+  ServiceWithActiveSession() = GetWeakPtr();
   session_controller_ = std::make_unique<SessionControllerImpl>(
       *this, std::move(audio_controller));
   state_changed_callbacks_.Notify(GetState());
@@ -127,6 +147,8 @@ void TtcKeyedService::EndSession() {
   if (!is_session_active()) {
     return;
   }
+  CHECK_EQ(ServiceWithActiveSession().get(), this);
+  ServiceWithActiveSession().reset();
   session_controller_.reset();
   state_changed_callbacks_.Notify(GetState());
 }

@@ -129,5 +129,26 @@ IN_PROC_BROWSER_TEST_F(TtcMultiProfileBrowserTest,
   EXPECT_FALSE(ttc_service().is_session_active());
 }
 
+// Only one session runs at a time. Starting one in a profile ends the session
+// that another profile has.
+IN_PROC_BROWSER_TEST_F(TtcMultiProfileBrowserTest,
+                       StartingSessionEndsOtherProfilesSession) {
+  BrowserWindowInterface* second_window = OpenWindowInSecondProfile();
+  ASSERT_TRUE(second_window);
+  ASSERT_NE(second_window->GetProfile(), profile());
+  TtcKeyedService* second_service =
+      TtcKeyedService::Get(second_window->GetProfile());
+  ASSERT_TRUE(second_service);
+  second_service->StartSession();
+  ASSERT_TRUE(second_service->is_session_active());
+
+  ttc_service().StartSession();
+  EXPECT_FALSE(second_service->is_session_active());
+  EXPECT_TRUE(ttc_service().is_session_active());
+
+  // No session is left running for the test's teardown.
+  ttc_service().EndSession();
+}
+
 }  // namespace
 }  // namespace ttc

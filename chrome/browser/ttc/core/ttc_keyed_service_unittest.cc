@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "base/callback_list.h"
 #include "base/functional/bind.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/raw_ref.h"
@@ -182,6 +183,89 @@ TEST_F(TtcKeyedServiceUnitTest, MAYBE_StartSessionFailsIfAlreadyStarted) {
   service_->StartSession();
   EXPECT_DEATH_IF_SUPPORTED(service_->StartSession(), "");
   EXPECT_TRUE(service_->is_session_active());
+}
+
+// Only one session runs at a time in the whole browser. Starting one ends the
+// session of another profile.
+TEST_F(TtcKeyedServiceUnitTest, StartSessionEndsOtherProfilesSession) {
+  TestingProfile other_profile;
+  auto* other_service = static_cast<TtcKeyedService*>(
+      TtcKeyedServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          &other_profile,
+          base::BindRepeating(&TtcKeyedServiceUnitTest::CreateService,
+                              base::Unretained(this))));
+  std::vector<ServiceState> states;
+  base::CallbackListSubscription subscription =
+      service_->RegisterStateChangedCallback(
+          base::BindLambdaForTesting([&](ServiceState state) {
+            states.push_back(state);
+            // The old session is gone before the new one exists, so the two
+            // never capture the microphone at the same time.
+            EXPECT_FALSE(other_service->is_session_active());
+          }));
+
+  service_->StartSession();
+  ASSERT_TRUE(service_->is_session_active());
+
+  other_service->StartSession();
+  EXPECT_FALSE(service_->is_session_active());
+  EXPECT_TRUE(other_service->is_session_active());
+  EXPECT_THAT(states, testing::ElementsAre(ServiceState::kSessionActive,
+                                           ServiceState::kSessionInactive));
+  EXPECT_EQ(conversation_stopped_count(), 1);
+
+  // And the other way around.
+  service_->StartSession();
+  EXPECT_TRUE(service_->is_session_active());
+  EXPECT_FALSE(other_service->is_session_active());
+  EXPECT_EQ(conversation_stopped_count(), 2);
+}
+
+// A session that the user ended, or that its profile's shutdown ended, doesn't
+// get in the way of the next one.
+TEST_F(TtcKeyedServiceUnitTest, StartSessionAfterOtherProfilesSessionIsGone) {
+  {
+    TestingProfile other_profile;
+    auto* other_service = static_cast<TtcKeyedService*>(
+        TtcKeyedServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+            &other_profile,
+            base::BindRepeating(&TtcKeyedServiceUnitTest::CreateService,
+                                base::Unretained(this))));
+    other_service->StartSession();
+    other_service->EndSession();
+
+    service_->StartSession();
+    EXPECT_TRUE(service_->is_session_active());
+    service_->EndSession();
+
+    // Left active when its profile is destroyed.
+    other_service->StartSession();
+  }
+
+  service_->StartSession();
+  EXPECT_TRUE(service_->is_session_active());
+}
+
+// A session that finished ends in a posted task. If another profile's session
+// replaced it meanwhile, that task must leave the new session alone.
+TEST_F(TtcKeyedServiceUnitTest, PostedEndLeavesOtherProfilesSessionAlone) {
+  TestingProfile other_profile;
+  auto* other_service = static_cast<TtcKeyedService*>(
+      TtcKeyedServiceFactory::GetInstance()->SetTestingFactoryAndUse(
+          &other_profile,
+          base::BindRepeating(&TtcKeyedServiceUnitTest::CreateService,
+                              base::Unretained(this))));
+  service_->StartSession();
+  service_->session_controller()->EndSessionAsync();
+
+  other_service->StartSession();
+  EXPECT_FALSE(service_->is_session_active());
+  task_environment_.RunUntilIdle();
+  EXPECT_TRUE(other_service->is_session_active());
+
+  // The other profile's session is still the one to replace.
+  service_->StartSession();
+  EXPECT_FALSE(other_service->is_session_active());
 }
 
 TEST_F(TtcKeyedServiceUnitTest, EndSessionRemovesController) {

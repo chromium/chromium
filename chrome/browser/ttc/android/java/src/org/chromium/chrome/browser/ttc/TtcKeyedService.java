@@ -113,8 +113,9 @@ public class TtcKeyedService {
     }
 
     /**
-     * Starts a session. No-op if the service is disabled or a session is already active. The caller
-     * is responsible for making sure the RECORD_AUDIO permission has been granted.
+     * Starts a session. No-op if the service is disabled or this profile already has an active
+     * session. Ends another profile's session first, since only one runs at a time. The caller is
+     * responsible for making sure the RECORD_AUDIO permission has been granted.
      */
     public void startSession() {
         ThreadUtils.assertOnUiThread();

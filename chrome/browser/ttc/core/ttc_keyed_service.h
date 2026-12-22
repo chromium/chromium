@@ -71,8 +71,10 @@ class TtcKeyedService : public KeyedService, public base::SupportsUserData {
   ServiceState GetState() const;
 
   // Starts a new session. Caller must ensure IsEnabled() is true and no session
-  // is currently active. If `audio_controller` is provided, it is used instead
-  // of the default production AudioControllerImpl.
+  // is currently active in this profile. Only one session runs at a time in the
+  // whole browser, so this first ends the active session of another profile, if
+  // there is one. If `audio_controller` is provided, it is used instead of the
+  // default production AudioControllerImpl.
   void StartSession(
       std::unique_ptr<AudioController> audio_controller = nullptr);
 
