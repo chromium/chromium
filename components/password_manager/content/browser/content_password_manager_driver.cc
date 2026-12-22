@@ -224,20 +224,15 @@ int ContentPasswordManagerDriver::GetFrameId() const {
 
 void ContentPasswordManagerDriver::PropagateFillDataOnParsingCompletion(
     const autofill::PasswordFormFillData& form_data) {
-  if (base::FeatureList::IsEnabled(
-          features::kCallOnAddPasswordFillDataAsynchronously)) {
-    // This asynchronous call is to avoid reentrant AutofillManager::Observer
-    // calls. See crbug.com/500883329 for details.
-    // While PasswordAutofillAgent::ApplyFillDataOnParsingCompletion() may call
-    // back into the browser process, those Mojo events are processed after this
-    // posted task.
-    base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE,
-        base::BindOnce(&PasswordAutofillManager::OnAddPasswordFillData,
-                       password_autofill_manager_.GetWeakPtr(), form_data));
-  } else {
-    password_autofill_manager_.OnAddPasswordFillData(form_data);
-  }
+  // Post an asynchronous task to avoid reentrant AutofillManager::Observer
+  // calls. See crbug.com/500883329 for details.
+  // While PasswordAutofillAgent::ApplyFillDataOnParsingCompletion() may call
+  // back into the browser process, those Mojo events are processed after this
+  // posted task.
+  base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
+      FROM_HERE,
+      base::BindOnce(&PasswordAutofillManager::OnAddPasswordFillData,
+                     password_autofill_manager_.GetWeakPtr(), form_data));
   if (const auto& agent = GetPasswordAutofillAgent()) {
     agent->ApplyFillDataOnParsingCompletion(
         autofill::MaybeClearPasswordValues(form_data));
