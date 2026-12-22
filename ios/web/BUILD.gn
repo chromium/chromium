@@ -598,12 +598,14 @@ test("ios_web_inttests") {
     "//ios/web/web_state/ui",
     "//ios/web/web_state/ui:crw_context_menu_controller",
     "//ios/web/web_state/ui:web_controller_header",
+    "//ios/web/webui",
     "//mojo/core/embedder",
     "//net:test_support",
     "//services/network/public/cpp",
     "//services/network/public/mojom",
     "//testing/gtest",
     "//third_party/ocmock",
+    "//ui/base",
     "//ui/base:test_support",
     "//ui/resources",
   ]
@@ -629,6 +631,7 @@ test("ios_web_inttests") {
     "web_state/ui/crw_context_menu_element_fetcher_inttest.mm",
     "web_state/web_state_impl_inttest.mm",
     "web_state/web_state_observer_inttest.mm",
+    "webui/crw_web_ui_scheme_handler_inttest.mm",
     "webui/web_ui_inttest.mm",
     "webui/web_ui_mojo_inttest.mm",
   ]

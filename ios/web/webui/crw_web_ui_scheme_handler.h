@@ -7,6 +7,8 @@
 
 #import <WebKit/WebKit.h>
 
+#include <string_view>
+
 #include "base/memory/scoped_refptr.h"
 #include "services/network/public/cpp/shared_url_loader_factory.h"
 
@@ -14,7 +16,20 @@
 // custom scheme handling of the WKWebView.
 @interface CRWWebUISchemeHandler : NSObject <WKURLSchemeHandler>
 
-// Initializes the handler with the `URLLoaderFactory` used to load the URLs.
+// Initializes a host-pinned handler serving only `<scheme>://<allowedHost>/*`
+// and `<scheme>://resources/*`. `CHECK`s that `URLLoaderFactory` is non-null
+// and that `allowedHost` is a non-empty, canonical RFC-compliant ASCII host
+// (ASCII case-folded to lowercase) distinct from `web::kWebUIResourcesHost`.
+- (instancetype)initWithURLLoaderFactory:
+                    (scoped_refptr<network::SharedURLLoaderFactory>)
+                        URLLoaderFactory
+                             allowedHost:(std::string_view)allowedHost
+    NS_DESIGNATED_INITIALIZER;
+
+// Initializes the handler with the `URLLoaderFactory` used to load the URLs
+// without pinning to a single host.
+// TODO(crbug.com/598687617): Remove this initializer for non-host-pinned
+// configurations.
 - (instancetype)initWithURLLoaderFactory:
     (scoped_refptr<network::SharedURLLoaderFactory>)URLLoaderFactory
     NS_DESIGNATED_INITIALIZER;

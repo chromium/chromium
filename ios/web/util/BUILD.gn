@@ -8,6 +8,8 @@ source_set("util") {
   sources = [
     "error_translation_util.h",
     "error_translation_util.mm",
+    "nsurl_util.h",
+    "nsurl_util.mm",
     "wk_security_origin_util.h",
     "wk_security_origin_util.mm",
     "wk_web_view_util.h",
@@ -41,6 +43,7 @@ source_set("unittests") {
 
   sources = [
     "error_translation_util_unittest.mm",
+    "nsurl_util_unittest.mm",
     "wk_security_origin_util_unittest.mm",
     "wk_web_view_util_unittest.mm",
   ]

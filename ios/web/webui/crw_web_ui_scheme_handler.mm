@@ -5,19 +5,29 @@
 #import "ios/web/webui/crw_web_ui_scheme_handler.h"
 
 #import <map>
+#import <optional>
 #import <string>
+#import <string_view>
 #import <utility>
 
+#import "base/check.h"
+#import "base/check_op.h"
 #import "base/files/file_path.h"
+#import "base/strings/string_util.h"
 #import "base/strings/sys_string_conversions.h"
 #import "ios/web/js_messaging/web_view_web_state_map.h"
+#import "ios/web/public/web_client.h"
 #import "ios/web/public/web_state.h"
+#import "ios/web/util/nsurl_util.h"
 #import "ios/web/webui/url_fetcher_block_adapter.h"
 #import "ios/web/webui/web_ui_constants.h"
 #import "ios/web/webui/web_ui_ios_controller_factory_registry.h"
 #import "net/base/apple/url_conversions.h"
+#import "net/base/url_util.h"
 #import "url/gurl.h"
+#import "url/origin.h"
 #import "url/scheme_host_port.h"
+#import "url/url_canon.h"
 
 namespace {
 
@@ -101,14 +111,68 @@ NSInteger GetErrorCodeForRequest(NSURLRequest* request,
   return 0;
 }
 
+// Validates `request_nsurl` (whose parsed URL is `url`) against `allowed_host`,
+// returning `0` if allowed or an `NSURLErrorDomain` error code otherwise.
+NSInteger GetErrorCodeForPinnedRequest(NSURL* request_nsurl,
+                                       const GURL& url,
+                                       std::string_view allowed_host) {
+  CHECK(!allowed_host.empty());
+  // Host-pinned mode performs zero `mainDocumentURL`, provisional
+  // `webView.URL`, or `GetLastCommittedURL()` heuristics. Also verify
+  // `NSURL`/`GURL` authority agreement to close `url::SCHEME_WITH_HOST`,
+  // percent-encoded host, and `NSURL`/`GURL` parser differentials.
+  const bool is_allowed_host =
+      url.is_valid() && web::GetWebClient()->IsAppSpecificURL(url) &&
+      (url.host() == allowed_host || url.host() == web::kWebUIResourcesHost) &&
+      web::NSURLMatchesGURLAuthority(request_nsurl, url);
+  if (!is_allowed_host) {
+    return NSURLErrorNoPermissionsToReadFile;
+  }
+
+  GURL::Replacements replacements;
+  replacements.SetHostStr(allowed_host);
+  url::Origin origin = url::Origin::Create(url.ReplaceComponents(replacements));
+  if (origin.opaque()) {
+    return NSURLErrorNoPermissionsToReadFile;
+  }
+
+  return GetErrorCodeForUrl(origin.GetURL());
+}
+
 }  // namespace
 
 @implementation CRWWebUISchemeHandler {
   scoped_refptr<network::SharedURLLoaderFactory> _URLLoaderFactory;
 
+  // Canonical lowercase non-empty host this handler is pinned to, or
+  // `std::nullopt` in legacy unpinned mode.
+  std::optional<std::string> _allowedHost;
+
   // Set of live WebUI fetchers for retrieving data.
   std::map<id<WKURLSchemeTask>, std::unique_ptr<web::URLFetcherBlockAdapter>>
       _map;
+}
+
+- (instancetype)initWithURLLoaderFactory:
+                    (scoped_refptr<network::SharedURLLoaderFactory>)
+                        URLLoaderFactory
+                             allowedHost:(std::string_view)allowedHost {
+  self = [super init];
+  if (self) {
+    CHECK(URLLoaderFactory);
+    CHECK(!allowedHost.empty());
+    _URLLoaderFactory = std::move(URLLoaderFactory);
+    url::CanonHostInfo hostInfo;
+    std::string canonicalHost = net::CanonicalizeHost(allowedHost, &hostInfo);
+    const BOOL isValidHost = base::IsStringASCII(allowedHost) &&
+                             !canonicalHost.empty() &&
+                             canonicalHost == base::ToLowerASCII(allowedHost) &&
+                             net::IsCanonicalizedHostCompliant(canonicalHost);
+    CHECK(isValidHost);
+    CHECK_NE(canonicalHost, web::kWebUIResourcesHost);
+    _allowedHost = std::move(canonicalHost);
+  }
+  return self;
 }
 
 - (instancetype)initWithURLLoaderFactory:
@@ -126,7 +190,10 @@ NSInteger GetErrorCodeForRequest(NSURLRequest* request,
   NSURL* requestNSURL = request.URL;
   GURL URL = net::GURLWithNSURL(requestNSURL);
 
-  NSInteger errorCode = GetErrorCodeForRequest(request, URL, webView);
+  NSInteger errorCode =
+      _allowedHost.has_value()
+          ? GetErrorCodeForPinnedRequest(requestNSURL, URL, *_allowedHost)
+          : GetErrorCodeForRequest(request, URL, webView);
   if (errorCode != 0) {
     [urlSchemeTask
         didFailWithError:CreateSchemeTaskError(errorCode, requestNSURL)];

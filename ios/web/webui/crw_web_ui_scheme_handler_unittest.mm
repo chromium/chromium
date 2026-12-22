@@ -113,6 +113,13 @@ class CRWWebUISchemeManagerTest : public WebTest {
         initWithURLLoaderFactory:GetSharedURLLoaderFactory()];
   }
 
+  CRWWebUISchemeHandler* CreateHostPinnedSchemeHandler(
+      std::string_view allowed_host) {
+    return [[CRWWebUISchemeHandler alloc]
+        initWithURLLoaderFactory:GetSharedURLLoaderFactory()
+                     allowedHost:allowed_host];
+  }
+
   NSURL* GetWebUIURL() {
     NSString* url = [base::SysUTF8ToNSString(kTestWebUIScheme)
         stringByAppendingString:@"://testpage"];
@@ -460,6 +467,121 @@ TEST_F(CRWWebUISchemeManagerTest, AllowsExactResourcesHost) {
   EXPECT_FALSE(task.receivedError);
 
   web::ClearAssociatedWebViewForWebState(web_view, &web_state);
+}
+
+// Tests that a host-pinned CRWWebUISchemeHandler serves the pinned host and
+// shared resources host without consulting webView.URL or mainDocumentURL.
+TEST_F(CRWWebUISchemeManagerTest, HostPinnedAllowsPinnedHostAndResources) {
+  CRWWebUISchemeHandler* scheme_handler =
+      CreateHostPinnedSchemeHandler("TestPage");
+  id web_view = OCMClassMock([WKWebView class]);
+  // Forge unrelated webView.URL to verify host-pinned mode ignores it.
+  OCMStub([web_view URL])
+      .andReturn([NSURL URLWithString:@"testwebui://otherpage/"]);
+
+  const std::string scheme(kTestWebUIScheme);
+  const std::vector<std::string> allowed_urls = {
+      scheme + "://testpage/",
+      scheme + "://testpage/script.js",
+      scheme + "://resources/js/cr.js",
+  };
+
+  // Forged mainDocumentURL should be ignored in host-pinned mode.
+  NSURL* evil_main_document_url =
+      [NSURL URLWithString:@"https://evil.example/"];
+  for (const std::string& url_str : allowed_urls) {
+    FakeSchemeTask* task = [[FakeSchemeTask alloc] init];
+    NSMutableURLRequest* request = [NSMutableURLRequest
+        requestWithURL:[NSURL URLWithString:base::SysUTF8ToNSString(url_str)]];
+    request.mainDocumentURL = evil_main_document_url;
+    task.request = request;
+
+    [scheme_handler webView:web_view startURLSchemeTask:task];
+    RespondWithData(GURL(url_str), "ok");
+
+    EXPECT_TRUE(task.receivedData) << url_str;
+    EXPECT_FALSE(task.receivedError) << url_str;
+  }
+}
+
+// Tests that a host-pinned CRWWebUISchemeHandler rejects other WebUI hosts,
+// subdomain-spoofed resources hosts, and non-app-specific schemes even when
+// webView.URL and mainDocumentURL are forged to the pinned host.
+TEST_F(CRWWebUISchemeManagerTest, HostPinnedRejectsOtherHostsAndSchemes) {
+  CRWWebUISchemeHandler* scheme_handler =
+      CreateHostPinnedSchemeHandler("testpage");
+  NSURL* web_ui_url = GetWebUIURL();
+  id web_view = OCMClassMock([WKWebView class]);
+  OCMStub([web_view URL]).andReturn(web_ui_url);
+
+  const std::string scheme(kTestWebUIScheme);
+  const std::vector<std::string> blocked_urls = {
+      scheme + "://otherpage/",
+      scheme + "://otherpage/secret.js",
+      scheme + "://evil.resources/x.js",
+      "https://testpage/",
+      scheme + "://testpage:8080/",
+      scheme + "://testpage:/",
+      scheme + "://user@testpage/",
+      scheme + "://@testpage/",
+      scheme + "://testpage\\@otherpage/",
+      scheme + "://otherpage\\@testpage/",
+      scheme + "://%74estpage/",
+      scheme + "://%72esources/js/cr.js",
+  };
+
+  for (const std::string& url_str : blocked_urls) {
+    NSURL* url = [NSURL URLWithString:base::SysUTF8ToNSString(url_str)];
+    ASSERT_TRUE(url) << url_str;
+    FakeSchemeTask* task = [[FakeSchemeTask alloc] init];
+    NSMutableURLRequest* request = [NSMutableURLRequest requestWithURL:url];
+    request.mainDocumentURL = web_ui_url;
+    task.request = request;
+
+    [scheme_handler webView:web_view startURLSchemeTask:task];
+
+    EXPECT_FALSE(task.receivedData) << url_str;
+    EXPECT_TRUE(task.receivedError) << url_str;
+    EXPECT_EQ(NSURLErrorNoPermissionsToReadFile, task.error.code) << url_str;
+  }
+}
+
+// Tests that a host-pinned CRWWebUISchemeHandler safely fails tasks with a nil
+// request URL without crashing when building the NSError.
+TEST_F(CRWWebUISchemeManagerTest, HostPinnedRejectsNilRequestURL) {
+  CRWWebUISchemeHandler* scheme_handler =
+      CreateHostPinnedSchemeHandler("testpage");
+  id web_view = OCMClassMock([WKWebView class]);
+
+  FakeSchemeTask* task = [[FakeSchemeTask alloc] init];
+  task.request = [[NSURLRequest alloc] init];
+  ASSERT_EQ(nil, task.request.URL);
+
+  [scheme_handler webView:web_view startURLSchemeTask:task];
+
+  EXPECT_FALSE(task.receivedData);
+  EXPECT_TRUE(task.receivedError);
+  EXPECT_EQ(NSURLErrorNoPermissionsToReadFile, task.error.code);
+  EXPECT_EQ(nil, task.error.userInfo[NSURLErrorFailingURLErrorKey]);
+}
+
+// Tests that a host-pinned CRWWebUISchemeHandler propagates factory error codes
+// (e.g., NSURLErrorNotConnectedToInternet for offline/dino host).
+TEST_F(CRWWebUISchemeManagerTest, HostPinnedPropagatesFactoryErrorCode) {
+  CRWWebUISchemeHandler* scheme_handler =
+      CreateHostPinnedSchemeHandler(kOfflineHost);
+  id web_view = OCMClassMock([WKWebView class]);
+
+  FakeSchemeTask* task = [[FakeSchemeTask alloc] init];
+  NSString* url_str = base::SysUTF8ToNSString(std::string(kTestWebUIScheme) +
+                                              "://" + kOfflineHost + "/");
+  task.request = [NSURLRequest requestWithURL:[NSURL URLWithString:url_str]];
+
+  [scheme_handler webView:web_view startURLSchemeTask:task];
+
+  EXPECT_FALSE(task.receivedData);
+  EXPECT_TRUE(task.receivedError);
+  EXPECT_EQ(NSURLErrorNotConnectedToInternet, task.error.code);
 }
 
 }  // namespace web
