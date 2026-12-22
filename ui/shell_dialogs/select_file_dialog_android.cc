@@ -79,28 +79,20 @@ void SelectFileDialogImpl::OnFileSelected(JNIEnv* env,
 
 void SelectFileDialogImpl::OnMultipleFilesSelected(
     JNIEnv* env,
-    JavaRef<jobjectArray> filepaths,
-    JavaRef<jobjectArray> display_names) {
+    JavaRef<JArray<jstring>> filepaths,
+    JavaRef<JArray<jstring>> display_names) {
   if (!listener_)
     return;
 
   std::vector<ui::SelectedFileInfo> selected_files;
 
-  jsize length = env->GetArrayLength(filepaths.obj());
-  CHECK(length == env->GetArrayLength(display_names.obj()),
-        base::NotFatalUntil::M163);
-  for (int i = 0; i < length; ++i) {
-    auto path_ref = jni_zero::AdoptRef(
-        env,
-        static_cast<jstring>(env->GetObjectArrayElement(filepaths.obj(), i)));
-    base::FilePath file_path =
-        base::FilePath(ConvertJavaStringToUTF8(env, path_ref));
-
-    auto display_name_ref =
-        jni_zero::AdoptRef(env, static_cast<jstring>(env->GetObjectArrayElement(
-                                    display_names.obj(), i)));
+  size_t length = filepaths.GetSize(env);
+  CHECK(length == display_names.GetSize(env), base::NotFatalUntil::M163);
+  for (size_t i = 0; i < length; ++i) {
+    base::FilePath file_path(
+        ConvertJavaStringToUTF8(env, filepaths.Get(env, i)));
     std::string display_name =
-        ConvertJavaStringToUTF8(env, display_name_ref.obj());
+        ConvertJavaStringToUTF8(env, display_names.Get(env, i));
 
     ui::SelectedFileInfo file_info(file_path);
     file_info.display_name = display_name;
@@ -111,7 +103,7 @@ void SelectFileDialogImpl::OnMultipleFilesSelected(
   listener_->MultiFilesSelected(selected_files);
 }
 
-void SelectFileDialogImpl::OnFileNotSelected(JNIEnv* env) {
+void SelectFileDialogImpl::OnFileNotSelected() {
   if (listener_)
     listener_->FileSelectionCanceled();
 }
@@ -155,8 +147,8 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
 
   if (!owning_window) {
     base::SequencedTaskRunner::GetCurrentDefault()->PostTask(
-        FROM_HERE, base::BindOnce(&SelectFileDialogImpl::OnFileNotSelected,
-                                  this, nullptr));
+        FROM_HERE,
+        base::BindOnce(&SelectFileDialogImpl::OnFileNotSelected, this));
     return;
   }
 
@@ -189,7 +181,7 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
       add_extension(default_extension);
     }
   }
-  ScopedJavaLocalRef<jobjectArray> accept_types_java =
+  ScopedJavaLocalRef<JArray<jstring>> accept_types_java =
       base::android::ToJavaArrayOfStrings(env, accept_types);
 
   bool accept_multiple_files = SelectFileDialog::SELECT_OPEN_MULTI_FILE == type;
@@ -207,15 +199,15 @@ void SelectFileDialogImpl::SelectFileImpl(Type type,
     default_directory = base::FilePath();
   }
 
-  Java_SelectFileDialog_selectFile(
-      env, java_object_, intent_action, accept_types_java, use_media_capture_,
-      accept_multiple_files, default_directory.value(), suggested_name.value(),
-      owning_window->GetJavaObject());
+  java_object_->selectFile(env, intent_action, accept_types_java,
+                           use_media_capture_, accept_multiple_files,
+                           default_directory.value(), suggested_name.value(),
+                           owning_window->GetJavaObject());
 }
 
 SelectFileDialogImpl::~SelectFileDialogImpl() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_SelectFileDialog_nativeDestroyed(env, java_object_);
+  java_object_->nativeDestroyed(env);
 }
 
 SelectFileDialogImpl::SelectFileDialogImpl(
@@ -223,8 +215,7 @@ SelectFileDialogImpl::SelectFileDialogImpl(
     std::unique_ptr<SelectFilePolicy> policy)
     : SelectFileDialog(listener, std::move(policy)) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(
-      Java_SelectFileDialog_create(env, jni_zero::MakeRaw(this)));
+  java_object_.Reset(SelectFileDialogJni::create(env, jni_zero::MakeRaw(this)));
 }
 
 bool SelectFileDialogImpl::HasMultipleFileTypeChoicesImpl() {

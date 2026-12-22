@@ -59,62 +59,62 @@ InputDeviceType GetInputDeviceType(bool is_virtual, bool is_external) {
 KeyboardDevice KeyboardDeviceFromJava(
     JNIEnv* env,
     JavaRef<JInputDeviceObserver_InputDeviceData> j_device) {
-  int id = Java_InputDeviceData_getId(env, j_device);
-  std::string name = Java_InputDeviceData_getName(env, j_device);
-  bool is_external = Java_InputDeviceData_isExternal(env, j_device);
-  bool is_virtual = Java_InputDeviceData_isVirtual(env, j_device);
+  int id = j_device->getId(env);
+  std::string name = j_device->getName(env);
+  bool is_external = j_device->isExternal(env);
+  bool is_virtual = j_device->isVirtual(env);
 
   KeyboardDevice keyboard(id, GetInputDeviceType(is_virtual, is_external),
                           name);
-  keyboard.vendor_id = Java_InputDeviceData_getVendorId(env, j_device);
-  keyboard.product_id = Java_InputDeviceData_getProductId(env, j_device);
+  keyboard.vendor_id = j_device->getVendorId(env);
+  keyboard.product_id = j_device->getProductId(env);
   return keyboard;
 }
 
 InputDevice MouseDeviceFromJava(
     JNIEnv* env,
     JavaRef<JInputDeviceObserver_InputDeviceData> j_device) {
-  int id = Java_InputDeviceData_getId(env, j_device);
-  std::string name = Java_InputDeviceData_getName(env, j_device);
-  bool is_external = Java_InputDeviceData_isExternal(env, j_device);
-  bool is_virtual = Java_InputDeviceData_isVirtual(env, j_device);
+  int id = j_device->getId(env);
+  std::string name = j_device->getName(env);
+  bool is_external = j_device->isExternal(env);
+  bool is_virtual = j_device->isVirtual(env);
 
   InputDevice mouse(id + InputDeviceObserverAndroid::kMouseIdOffset,
                     GetInputDeviceType(is_virtual, is_external), name);
-  mouse.vendor_id = Java_InputDeviceData_getVendorId(env, j_device);
-  mouse.product_id = Java_InputDeviceData_getProductId(env, j_device);
+  mouse.vendor_id = j_device->getVendorId(env);
+  mouse.product_id = j_device->getProductId(env);
   return mouse;
 }
 
 TouchpadDevice TouchpadDeviceFromJava(
     JNIEnv* env,
     JavaRef<JInputDeviceObserver_InputDeviceData> j_device) {
-  int id = Java_InputDeviceData_getId(env, j_device);
-  std::string name = Java_InputDeviceData_getName(env, j_device);
-  bool is_external = Java_InputDeviceData_isExternal(env, j_device);
-  bool is_virtual = Java_InputDeviceData_isVirtual(env, j_device);
+  int id = j_device->getId(env);
+  std::string name = j_device->getName(env);
+  bool is_external = j_device->isExternal(env);
+  bool is_virtual = j_device->isVirtual(env);
 
   TouchpadDevice touchpad(id + InputDeviceObserverAndroid::kTouchpadIdOffset,
                           GetInputDeviceType(is_virtual, is_external), name);
-  touchpad.vendor_id = Java_InputDeviceData_getVendorId(env, j_device);
-  touchpad.product_id = Java_InputDeviceData_getProductId(env, j_device);
+  touchpad.vendor_id = j_device->getVendorId(env);
+  touchpad.product_id = j_device->getProductId(env);
   return touchpad;
 }
 
 TouchscreenDevice TouchscreenDeviceFromJava(
     JNIEnv* env,
     JavaRef<JInputDeviceObserver_InputDeviceData> j_device) {
-  int id = Java_InputDeviceData_getId(env, j_device);
-  std::string name = Java_InputDeviceData_getName(env, j_device);
-  bool is_external = Java_InputDeviceData_isExternal(env, j_device);
-  bool is_virtual = Java_InputDeviceData_isVirtual(env, j_device);
+  int id = j_device->getId(env);
+  std::string name = j_device->getName(env);
+  bool is_external = j_device->isExternal(env);
+  bool is_virtual = j_device->isVirtual(env);
 
   TouchscreenDevice touchscreen(
       id + InputDeviceObserverAndroid::kTouchscreenIdOffset,
       GetInputDeviceType(is_virtual, is_external), name, gfx::Size(),
       /*touch_points=*/0);
-  touchscreen.vendor_id = Java_InputDeviceData_getVendorId(env, j_device);
-  touchscreen.product_id = Java_InputDeviceData_getProductId(env, j_device);
+  touchscreen.vendor_id = j_device->getVendorId(env);
+  touchscreen.product_id = j_device->getProductId(env);
   return touchscreen;
 }
 
@@ -129,18 +129,18 @@ InputDeviceObserverAndroid::FetchInputDeviceLists() {
   InputDeviceLists lists;
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<ScopedJavaLocalRef<JInputDeviceObserver_InputDeviceData>>
-      j_devices = Java_InputDeviceObserver_getInputDevices(env);
+      j_devices = InputDeviceObserverJni::getInputDevices(env);
   for (const auto& j_device : j_devices) {
-    if (Java_InputDeviceData_isKeyboard(env, j_device)) {
+    if (j_device->isKeyboard(env)) {
       lists.keyboards.push_back(KeyboardDeviceFromJava(env, j_device));
     }
-    if (Java_InputDeviceData_isMouse(env, j_device)) {
+    if (j_device->isMouse(env)) {
       lists.mice.push_back(MouseDeviceFromJava(env, j_device));
     }
-    if (Java_InputDeviceData_isTouchpad(env, j_device)) {
+    if (j_device->isTouchpad(env)) {
       lists.touchpads.push_back(TouchpadDeviceFromJava(env, j_device));
     }
-    if (Java_InputDeviceData_isTouchscreen(env, j_device)) {
+    if (j_device->isTouchscreen(env)) {
       lists.touchscreens.push_back(TouchscreenDeviceFromJava(env, j_device));
     }
   }
@@ -180,7 +180,7 @@ void InputDeviceObserverAndroid::AddObserver(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   observers_.AddObserver(observer);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_InputDeviceObserver_addObserver(env);
+  InputDeviceObserverJni::addObserver(env);
 }
 
 void InputDeviceObserverAndroid::RemoveObserver(
@@ -188,7 +188,7 @@ void InputDeviceObserverAndroid::RemoveObserver(
   DCHECK_CALLED_ON_VALID_SEQUENCE(sequence_checker_);
   observers_.RemoveObserver(observer);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_InputDeviceObserver_removeObserver(env);
+  InputDeviceObserverJni::removeObserver(env);
 }
 
 static void JNI_InputDeviceObserver_InputConfigurationChanged() {
@@ -299,7 +299,7 @@ CreateInputDeviceDataForTesting(JNIEnv* env,
                                 bool is_virtual,
                                 int vendor_id,
                                 int product_id) {
-  return Java_InputDeviceData_Constructor(
+  return InputDeviceObserver_InputDeviceDataJni::New(
       env, id, name, is_external, is_virtual, vendor_id, product_id,
       /*isKeyboard=*/false, /*isMouse=*/false, /*isTouchpad=*/false,
       /*isTouchscreen=*/false);

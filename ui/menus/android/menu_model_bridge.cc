@@ -20,17 +20,15 @@ namespace ui {
 MenuModelBridge::MenuModelBridge(base::WeakPtr<ui::MenuModel> menu_model)
     : menu_model_(std::move(menu_model)) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_obj_ =
-      Java_MenuModelBridge_create(env, reinterpret_cast<intptr_t>(this));
+  java_obj_ = MenuModelBridgeJni::create(env, reinterpret_cast<intptr_t>(this));
   AddExtensionItems();
 }
 
 MenuModelBridge::~MenuModelBridge() {
-  Java_MenuModelBridge_destroyNative(jni_zero::AttachCurrentThread(),
-                                     java_obj_);
+  java_obj_->destroyNative(jni_zero::AttachCurrentThread());
 }
 
-void MenuModelBridge::ActivatedAt(JNIEnv* env, size_t i) {
+void MenuModelBridge::ActivatedAt(size_t i) {
   if (!menu_model_) {
     return;
   }
@@ -60,27 +58,26 @@ void MenuModelBridge::AddExtensionItems() {
         if (image.IsImage()) {
           optional_bitmap = image.GetImage().AsBitmap();
         }
-        Java_MenuModelBridge_addCommand(
-            env, java_obj_, menu_model_->GetCommandIdAt(i),
-            menu_model_->GetDisplayOrderAt(i), menu_model_->GetLabelAt(i),
-            optional_bitmap, menu_model_->IsEnabledAt(i), i);
+        java_obj_->addCommand(env, menu_model_->GetCommandIdAt(i),
+                              menu_model_->GetDisplayOrderAt(i),
+                              menu_model_->GetLabelAt(i), optional_bitmap,
+                              menu_model_->IsEnabledAt(i), i);
         break;
       }
       case MenuModel::TYPE_CHECK:
-        Java_MenuModelBridge_addCheck(
-            env, java_obj_, menu_model_->GetCommandIdAt(i),
+        java_obj_->addCheck(
+            env, menu_model_->GetCommandIdAt(i),
             menu_model_->GetDisplayOrderAt(i), menu_model_->GetLabelAt(i),
             menu_model_->IsItemCheckedAt(i), menu_model_->IsEnabledAt(i), i);
         break;
       case MenuModel::TYPE_RADIO:
-        Java_MenuModelBridge_addRadioButton(
-            env, java_obj_, menu_model_->GetCommandIdAt(i),
+        java_obj_->addRadioButton(
+            env, menu_model_->GetCommandIdAt(i),
             menu_model_->GetDisplayOrderAt(i), menu_model_->GetLabelAt(i),
             menu_model_->IsItemCheckedAt(i), menu_model_->IsEnabledAt(i), i);
         break;
       case MenuModel::TYPE_SEPARATOR: {
-        Java_MenuModelBridge_addDivider(env, java_obj_,
-                                        menu_model_->GetDisplayOrderAt(i));
+        java_obj_->addDivider(env, menu_model_->GetDisplayOrderAt(i));
         break;
       }
       /* Don't handle TYPE_BUTTON_ITEM for now; it's not available in the Chrome
@@ -93,11 +90,11 @@ void MenuModelBridge::AddExtensionItems() {
         }
         auto submenu_model_bridge = std::make_unique<MenuModelBridge>(
             menu_model_->GetSubmenuModelAt(i)->AsWeakPtr());
-        Java_MenuModelBridge_addSubmenu(
-            env, java_obj_, menu_model_->GetCommandIdAt(i),
-            menu_model_->GetDisplayOrderAt(i), menu_model_->GetLabelAt(i),
-            optional_bitmap, menu_model_->IsEnabledAt(i),
-            submenu_model_bridge->GetJavaObject());
+        java_obj_->addSubmenu(env, menu_model_->GetCommandIdAt(i),
+                              menu_model_->GetDisplayOrderAt(i),
+                              menu_model_->GetLabelAt(i), optional_bitmap,
+                              menu_model_->IsEnabledAt(i),
+                              submenu_model_bridge->GetJavaObject());
         submenu_model_bridges_.push_back(std::move(submenu_model_bridge));
         break;
       }

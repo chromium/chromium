@@ -38,7 +38,7 @@ DeviceFormFactor GetDeviceFormFactor() {
 
   bool is_tablet;
   if (jni_zero::GetVM() != nullptr) {
-    is_tablet = Java_DeviceFormFactor_isTablet(jni_zero::AttachCurrentThread());
+    is_tablet = DeviceFormFactorJni::isTablet(jni_zero::AttachCurrentThread());
   } else {
     DCHECK(false) << "Checking if tablet in the renderer process is not"
                      "supported. See b/478256667.";

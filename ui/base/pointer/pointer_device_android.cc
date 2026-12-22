@@ -19,7 +19,7 @@ std::pair<int, int> GetAvailablePointerAndHoverTypesImpl() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   std::vector<int> pointer_and_hover_types;
   base::android::JavaIntArrayToIntVector(
-      env, Java_TouchDevice_availablePointerAndHoverTypes(env),
+      env, TouchDeviceJni::availablePointerAndHoverTypes(env),
       &pointer_and_hover_types);
   CHECK_EQ(pointer_and_hover_types.size(), 2u, base::NotFatalUntil::M163);
   return {pointer_and_hover_types[0], pointer_and_hover_types[1]};
@@ -30,7 +30,7 @@ TouchScreensAvailability GetTouchScreensAvailability() {
 }
 
 int MaxTouchPoints() {
-  return Java_TouchDevice_maxTouchPoints(jni_zero::AttachCurrentThread());
+  return TouchDeviceJni::maxTouchPoints(jni_zero::AttachCurrentThread());
 }
 
 PointerType GetPrimaryPointerType(int available_pointer_types) {

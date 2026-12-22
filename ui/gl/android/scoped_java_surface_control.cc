@@ -65,7 +65,7 @@ ScopedJavaSurfaceControl::MakeSurface() {
 
 void ScopedJavaSurfaceControl::DestroyIfNeeded() {
   if (release_on_destroy_ && j_surface_control_) {
-    Java_ScopedJavaSurfaceControl_releaseSurfaceControl(
+    ScopedJavaSurfaceControlJni::releaseSurfaceControl(
         jni_zero::AttachCurrentThread(), j_surface_control_);
   }
   j_surface_control_.Reset();

@@ -40,7 +40,7 @@ bool IsLayoutRtl() {
   int cached = g_layout_rtl_cache.load(std::memory_order_relaxed);
   if (cached == -1) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    cached = Java_LocalizationUtils_isLayoutRtlForNative(env) ? 1 : 0;
+    cached = LocalizationUtilsJni::isLayoutRtlForNative(env) ? 1 : 0;
     g_layout_rtl_cache.store(cached, std::memory_order_relaxed);
   }
 
@@ -49,13 +49,12 @@ bool IsLayoutRtl() {
 
 bool ShouldMirrorBackForwardGestures() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return static_cast<bool>(
-      Java_LocalizationUtils_shouldMirrorBackForwardGestures(env));
+  return LocalizationUtilsJni::shouldMirrorBackForwardGestures(env);
 }
 
 void SetRtlForTesting(bool is_rtl) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_LocalizationUtils_setRtlForTesting(env, is_rtl);  // IN-TEST
+  LocalizationUtilsJni::setRtlForTesting(env, is_rtl);  // IN-TEST
 }
 
 std::u16string GetDisplayNameForLocale(
@@ -63,13 +62,13 @@ std::u16string GetDisplayNameForLocale(
     const base::i18n::LanguageTag& display_locale) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JLocale> java_locale =
-      Java_LocalizationUtils_getJavaLocaleForBcp47Tag(env, locale.tag_string());
+      LocalizationUtilsJni::getJavaLocaleForBcp47Tag(env, locale.tag_string());
   jni_zero::ScopedJavaLocalRef<JLocale> java_display_locale =
-      Java_LocalizationUtils_getJavaLocaleForBcp47Tag(
+      LocalizationUtilsJni::getJavaLocaleForBcp47Tag(
           env, display_locale.tag_string());
 
-  return Java_LocalizationUtils_getDisplayNameForLocale(env, java_locale,
-                                                        java_display_locale);
+  return LocalizationUtilsJni::getDisplayNameForLocale(env, java_locale,
+                                                       java_display_locale);
 }
 
 static std::string JNI_LocalizationUtils_GetNativeUiLocale() {

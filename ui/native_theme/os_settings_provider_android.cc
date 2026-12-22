@@ -51,7 +51,6 @@ void OsSettingsProviderAndroid::SetAccentColor(
 
 // JNI Methods
 static void JNI_OsSettingsProviderAndroidBridge_SetPreferredColorScheme(
-    JNIEnv* env,
     bool is_dark) {
   auto& provider = OsSettingsProvider::Get();
   if (!provider.IsAndroidProvider()) {
@@ -64,8 +63,7 @@ static void JNI_OsSettingsProviderAndroidBridge_SetPreferredColorScheme(
               : NativeTheme::PreferredColorScheme::kLight);
 }
 
-static void JNI_OsSettingsProviderAndroidBridge_SetAccentColor(JNIEnv* env,
-                                                               int32_t color) {
+static void JNI_OsSettingsProviderAndroidBridge_SetAccentColor(int32_t color) {
   auto& provider = OsSettingsProvider::Get();
   if (!provider.IsAndroidProvider()) {
     return;

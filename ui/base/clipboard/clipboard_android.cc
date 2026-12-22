@@ -88,8 +88,8 @@ using ReadPngCallback = ClipboardAndroid::ReadPngCallback;
 std::vector<uint8_t> GetPngData(
     const ScopedJavaGlobalRef<JClipboard>& clipboard_manager) {
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jbyteArray> jimage_data =
-      Java_Clipboard_getPng(env, clipboard_manager);
+  ScopedJavaLocalRef<JArray<int8_t>> jimage_data =
+      clipboard_manager->getPng(env);
   if (jimage_data.is_null()) {
     return std::vector<uint8_t>();
   }
@@ -231,7 +231,7 @@ ClipboardMap& GetClipboardMap() {
 }
 
 ClipboardMap::ClipboardMap() {
-  clipboard_manager_.Reset(Java_Clipboard_getInstance(AttachCurrentThread()));
+  clipboard_manager_.Reset(ClipboardJni::getInstance(AttachCurrentThread()));
   CHECK(clipboard_manager_.obj(), base::NotFatalUntil::M163);
 }
 
@@ -241,8 +241,7 @@ void ClipboardMap::SetModifiedCallback(ClipboardAndroid::ModifiedCallback cb) {
 
 void ClipboardMap::SetJavaSideNativePtr(Clipboard* clipboard) {
   JNIEnv* env = AttachCurrentThread();
-  Java_Clipboard_setNativePtr(env, clipboard_manager_,
-                              reinterpret_cast<intptr_t>(clipboard));
+  clipboard_manager_->setNativePtr(env, reinterpret_cast<intptr_t>(clipboard));
 }
 
 std::string ClipboardMap::Get(const ClipboardFormatType& format) {
@@ -333,16 +332,16 @@ bool ClipboardMap::HasFormat(const ClipboardFormatType& format) {
   JNIEnv* env = AttachCurrentThread();
   // TODO(crbug.com/40175699): Create a single method for the follow JNI calls.
   if (format == ClipboardFormatType::PlainTextType()) {
-    return Java_Clipboard_hasCoercedText(env, clipboard_manager_);
+    return clipboard_manager_->hasCoercedText(env);
   } else if (format == ClipboardFormatType::HtmlType()) {
-    return Java_Clipboard_hasHTMLOrStyledText(env, clipboard_manager_);
+    return clipboard_manager_->hasHTMLOrStyledText(env);
   } else if (format == ClipboardFormatType::UrlType()) {
-    return Java_Clipboard_hasUrl(env, clipboard_manager_);
+    return clipboard_manager_->hasUrl(env);
   } else if (format == ClipboardFormatType::PngType() ||
              format == ClipboardFormatType::BitmapType()) {
-    return Java_Clipboard_hasImage(env, clipboard_manager_);
+    return clipboard_manager_->hasImage(env);
   } else if (format == ClipboardFormatType::FilenamesType()) {
-    return Java_Clipboard_hasFilenames(env, clipboard_manager_);
+    return clipboard_manager_->hasFilenames(env);
   } else if (format == ClipboardFormatType::DataTransferCustomType()) {
     return HasCustomClipData(env);
   }
@@ -372,20 +371,20 @@ base::flat_set<ClipboardFormatType> ClipboardMap::GetAllAvailableFormats(
   }
 
   JNIEnv* env = AttachCurrentThread();
-  if (Java_Clipboard_hasCoercedText(env, clipboard_manager_)) {
+  if (clipboard_manager_->hasCoercedText(env)) {
     formats.insert(ClipboardFormatType::PlainTextType());
   }
-  if (Java_Clipboard_hasHTMLOrStyledText(env, clipboard_manager_)) {
+  if (clipboard_manager_->hasHTMLOrStyledText(env)) {
     formats.insert(ClipboardFormatType::HtmlType());
   }
-  if (Java_Clipboard_hasUrl(env, clipboard_manager_)) {
+  if (clipboard_manager_->hasUrl(env)) {
     formats.insert(ClipboardFormatType::UrlType());
   }
-  if (Java_Clipboard_hasImage(env, clipboard_manager_)) {
+  if (clipboard_manager_->hasImage(env)) {
     formats.insert(ClipboardFormatType::PngType());
     formats.insert(ClipboardFormatType::BitmapType());
   }
-  if (Java_Clipboard_hasFilenames(env, clipboard_manager_)) {
+  if (clipboard_manager_->hasFilenames(env)) {
     formats.insert(ClipboardFormatType::FilenamesType());
   }
   if (HasCustomClipData(env)) {
@@ -477,22 +476,22 @@ void ClipboardMap::CommitToAndroidClipboard(GURL data_source,
     ScopedJavaLocalRef<jstring> str = ConvertUTF8ToJavaString(
         env, map_[ClipboardFormatType::PlainTextType()]);
     CHECK(str.obj(), base::NotFatalUntil::M163);
-    Java_Clipboard_setPassword(env, clipboard_manager_, str);
+    clipboard_manager_->setPassword(env, str);
     mark_password_data_ = false;
   } else if (map_.contains(ClipboardFormatType::PngType())) {
     // Committing the PNG data to the Android clipboard will create an image
     // with a corresponding URI. Once this has been created, update the local
     // clipboard with this URI.
-    ScopedJavaLocalRef<jbyteArray> image_data =
+    ScopedJavaLocalRef<JArray<int8_t>> image_data =
         ToJavaByteArray(env, map_[ClipboardFormatType::PngType()]);
     ScopedJavaLocalRef<jstring> image_extension =
         ConvertUTF8ToJavaString(env, kPngExtension);
     CHECK(image_data.obj(), base::NotFatalUntil::M163);
     // TODO(crbug.com/40187527) In unit tests, `jimageuri` is empty.
-    has_pending_native_image_write_ = Java_Clipboard_setImage(
-        env, clipboard_manager_, image_data, image_extension);
+    has_pending_native_image_write_ =
+        clipboard_manager_->setImage(env, image_data, image_extension);
     ScopedJavaLocalRef<jstring> jimageuri =
-        Java_Clipboard_getImageUriString(env, clipboard_manager_);
+        clipboard_manager_->getImageUriString(env);
     JNI_Clipboard_AddMapEntry(env, &map_, ClipboardFormatType::BitmapType(),
                               jimageuri);
   } else if (!filenames_.empty()) {
@@ -501,10 +500,10 @@ void ClipboardMap::CommitToAndroidClipboard(GURL data_source,
     for (const auto& filename : filenames_) {
       paths.push_back(filename.path.value());
     }
-    ScopedJavaLocalRef<jobjectArray> arr =
+    ScopedJavaLocalRef<JArray<jstring>> arr =
         base::android::ToJavaArrayOfStrings(env, paths);
     CHECK(arr.obj(), base::NotFatalUntil::M163);
-    Java_Clipboard_setFilenames(env, clipboard_manager_, arr);
+    clipboard_manager_->setFilenames(env, arr);
   } else {
     // Collect PlainTextType, HtmlType and DataTransferCustomType from map_.
     std::map<std::string, std::string> text_data;
@@ -519,8 +518,7 @@ void ClipboardMap::CommitToAndroidClipboard(GURL data_source,
     }
 
     if (!text_data.empty()) {
-      if (!Java_Clipboard_setClipboardText(env, clipboard_manager_,
-                                           text_data)) {
+      if (!clipboard_manager_->setClipboardText(env, text_data)) {
         map_.clear();
         data_source_off_the_record_ = false;
         map_state_ = MapState::kOutOfDate;
@@ -528,7 +526,7 @@ void ClipboardMap::CommitToAndroidClipboard(GURL data_source,
         return;
       }
     } else {
-      Java_Clipboard_clear(env, clipboard_manager_);
+      clipboard_manager_->clear(env);
       NOTIMPLEMENTED();
       add_data_source = false;
     }
@@ -568,7 +566,7 @@ void ClipboardMap::Clear() {
   data_source_off_the_record_ = false;
   has_pending_native_image_write_ = false;
   filenames_.clear();
-  Java_Clipboard_clear(env, clipboard_manager_);
+  clipboard_manager_->clear(env);
   map_state_ = MapState::kUpToDate;
   sequence_number_ = ClipboardSequenceNumberToken();
   UpdateLastModifiedTime(base::Time::Now());
@@ -618,17 +616,14 @@ void ClipboardMap::UpdateFromAndroidClipboard() {
   lock_.AssertAcquired();
   JNIEnv* env = AttachCurrentThread();
 
-  ScopedJavaLocalRef<jstring> jtext =
-      Java_Clipboard_getCoercedText(env, clipboard_manager_);
-  ScopedJavaLocalRef<jstring> jhtml =
-      Java_Clipboard_getHTMLText(env, clipboard_manager_);
-  ScopedJavaLocalRef<jstring> jurl =
-      Java_Clipboard_getUrl(env, clipboard_manager_);
+  ScopedJavaLocalRef<jstring> jtext = clipboard_manager_->getCoercedText(env);
+  ScopedJavaLocalRef<jstring> jhtml = clipboard_manager_->getHTMLText(env);
+  ScopedJavaLocalRef<jstring> jurl = clipboard_manager_->getUrl(env);
   ScopedJavaLocalRef<jstring> jimageuri =
-      Java_Clipboard_getImageUriString(env, clipboard_manager_);
+      clipboard_manager_->getImageUriString(env);
   filenames_.clear();
   std::vector<std::vector<std::string>> filenames =
-      Java_Clipboard_getFilenames(env, clipboard_manager_);
+      clipboard_manager_->getFilenames(env);
   for (const auto& info : filenames) {
     // The first elemennt is the file path, the second is the display name.
     CHECK_EQ(info.size(), 2u);
@@ -666,7 +661,7 @@ void ClipboardMap::UpdateFromAndroidClipboard() {
   }
 
   const int64_t clip_timestamp_ms =
-      Java_Clipboard_getPrimaryClipTimestamp(env, clipboard_manager_);
+      clipboard_manager_->getPrimaryClipTimestamp(env);
   if (clip_timestamp_ms > 0 && base::Time::FromMillisecondsSinceUnixEpoch(
                                    clip_timestamp_ms) > last_modified_time_) {
     EraseLocalOnlyFormatsLocked();
@@ -681,8 +676,7 @@ std::optional<std::string> ClipboardMap::GetCustomClipData(
   if (has_test_custom_data_) {
     return test_custom_data_;
   }
-  return Java_Clipboard_getCustomClipData(env, clipboard_manager_,
-                                          custom_type_name);
+  return clipboard_manager_->getCustomClipData(env, custom_type_name);
 }
 
 bool ClipboardMap::HasCustomClipData(JNIEnv* env) {
@@ -690,9 +684,8 @@ bool ClipboardMap::HasCustomClipData(JNIEnv* env) {
   if (has_test_custom_data_) {
     return test_custom_data_.has_value();
   }
-  return Java_Clipboard_hasClipboardDataForMimeType(
-      env, clipboard_manager_,
-      ClipboardFormatType::DataTransferCustomType().GetName());
+  return clipboard_manager_->hasClipboardDataForMimeType(
+      env, ClipboardFormatType::DataTransferCustomType().GetName());
 }
 
 void ClipboardMap::ReadWebCustomData(JNIEnv* env) {
@@ -723,7 +716,7 @@ Clipboard* Clipboard::Create() {
 }
 
 // Static method for testing.
-static void JNI_Clipboard_CleanupForTesting(JNIEnv* env) {
+static void JNI_Clipboard_CleanupForTesting() {
   Clipboard::DestroyClipboardForCurrentThread();
 }
 
@@ -740,12 +733,11 @@ void SetGetPngDataCallbackForTesting(
 
 // ClipboardAndroid implementation.
 
-void ClipboardAndroid::OnPrimaryClipChanged(JNIEnv* env) {
+void ClipboardAndroid::OnPrimaryClipChanged() {
   GetClipboardMap().OnPrimaryClipboardChanged();
 }
 
 void ClipboardAndroid::OnPrimaryClipTimestampInvalidated(
-    JNIEnv* env,
     const int64_t j_timestamp_ms) {
   base::Time timestamp =
       base::Time::FromMillisecondsSinceUnixEpoch(j_timestamp_ms);
@@ -773,7 +765,7 @@ void ClipboardAndroid::OnNativeImageClipWritten(int64_t j_timestamp_ms) {
           : base::Time());
 }
 
-int64_t ClipboardAndroid::GetLastModifiedTimeToJavaTime(JNIEnv* env) {
+int64_t ClipboardAndroid::GetLastModifiedTimeToJavaTime() {
   return GetLastModifiedTime().InMillisecondsSinceUnixEpoch();
 }
 

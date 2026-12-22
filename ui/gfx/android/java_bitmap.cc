@@ -130,7 +130,7 @@ ScopedJavaLocalRef<JBitmap> ConvertToJavaBitmap(const SkBitmap& skbitmap,
   BitmapFormat java_bitmap_format =
       SkColorTypeToBitmapFormat(skbitmap.colorType());
 
-  ScopedJavaLocalRef<JBitmap> jbitmap = Java_BitmapHelper_createBitmap(
+  ScopedJavaLocalRef<JBitmap> jbitmap = BitmapHelperJni::createBitmap(
       AttachCurrentThread(), skbitmap.width(), skbitmap.height(),
       java_bitmap_format, reaction == OomBehavior::kReturnNullOnOom);
   if (!jbitmap) {

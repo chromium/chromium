@@ -91,10 +91,9 @@ TEST(MotionEventAndroidTest, Constructor) {
   int action_index = -1;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/kAndroidAltKeyDown);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/kAndroidAltKeyDown);
 
   std::unique_ptr<MotionEventAndroid> event =
       MotionEventAndroidFactory::CreateFromJava(
@@ -164,10 +163,9 @@ TEST(MotionEventAndroidTest, ZeroPressureOnActionUpEvent) {
                                  0.2f, kAndroidToolTypeFinger);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto event = MotionEventAndroidFactory::CreateFromJava(
       env, obj, kPixToDip,
       /*ticks_x=*/0,
@@ -198,10 +196,9 @@ TEST(MotionEventAndroidTest, Clone) {
   MotionEventAndroid::Pointer p0(1, 13.7f, -7.13f, 5.3f, 1.2f, 0.4f, 0.1f, 0.2f,
                                  kAndroidToolTypeFinger);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto event = MotionEventAndroidFactory::CreateFromJava(
       env, obj, kPixToDip,
       /*ticks_x=*/0,
@@ -236,10 +233,9 @@ TEST(MotionEventAndroidTest, Cancel) {
                                  kAndroidToolTypeFinger);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto event = MotionEventAndroidFactory::CreateFromJava(
       env, obj, kPixToDip,
       /*ticks_x=*/0,
@@ -280,10 +276,9 @@ TEST(MotionEventAndroidTest, InvalidOrientationsSanitized) {
   MotionEventAndroid::Pointer p1(1, 0, 0, 0, 0, 0, orientation1, 0, 0);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto event = MotionEventAndroidFactory::CreateFromJava(
       env, obj, kPixToDip,
       /*ticks_x=*/0,
@@ -315,10 +310,9 @@ TEST(MotionEventAndroidTest, NonEmptyHistoryForNonMoveEventsSanitized) {
   MotionEventAndroid::Pointer p0(0, 0, 0, 0, 0, 0, 0, 0, 0);
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto event = MotionEventAndroidFactory::CreateFromJava(
       env, obj, kPixToDip,
       /*ticks_x=*/0,
@@ -355,10 +349,9 @@ TEST(MotionEventAndroidTest, ActionIndexForPointerDown) {
   int action_index = 1;
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(
-          env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
-          /*metaState=*/0);
+  jni_zero::ScopedJavaLocalRef<JMotionEvent> obj = MotionEventJni::obtain(
+      env, /*downTime=*/0, /*eventTime=*/0, /*action=*/0, /*x=*/0, /*y=*/0,
+      /*metaState=*/0);
   auto event = MotionEventAndroidFactory::CreateFromJava(
       env, obj, kPixToDip,
       /*ticks_x=*/0,
@@ -395,10 +388,10 @@ TEST(MotionEventAndroidTest, CreateFor) {
 
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JMotionEvent> obj =
-      JNI_MotionEvent::Java_MotionEvent_obtain(env, /*downTime=*/down_time_ms,
-                                               /*eventTime=*/event_time_ms,
-                                               /*action=*/0, /*x=*/0, /*y=*/0,
-                                               /*metaState=*/0);
+      MotionEventJni::obtain(env, /*downTime=*/down_time_ms,
+                             /*eventTime=*/event_time_ms,
+                             /*action=*/0, /*x=*/0, /*y=*/0,
+                             /*metaState=*/0);
   auto event = MotionEventAndroidFactory::CreateFromJava(
       env, obj, kPixToDip,
       /*ticks_x=*/0,
@@ -449,15 +442,14 @@ TEST(MotionEventAndroidTest, NativeBackedConstructor) {
 
   const float x = 100;
   const float y = 200;
-  // Java_MotionEvent_obtain expects timestamps(down time, event time) obtained
+  // MotionEventJni::obtain expects timestamps(down time, event time) obtained
   // from |SystemClock#uptimeMillis()|.
   const int64_t down_time_ms = base::TimeTicks::Now().ToUptimeMillis();
   const int64_t event_time_ms = down_time_ms;
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JMotionEvent> java_motion_event =
-      JNI_MotionEvent::Java_MotionEvent_obtain(env, down_time_ms, event_time_ms,
-                                               kAndroidActionDown, x, y,
-                                               kAndroidAltKeyDown);
+      MotionEventJni::obtain(env, down_time_ms, event_time_ms,
+                             kAndroidActionDown, x, y, kAndroidAltKeyDown);
   const AInputEvent* native_event = nullptr;
   if (__builtin_available(android 31, *)) {
     native_event = AMotionEvent_fromJava(env, java_motion_event.obj());

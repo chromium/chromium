@@ -26,11 +26,12 @@ class SelectFileDialogImpl : public SelectFileDialog {
                       jni_zero::JavaRef<jstring> filepath,
                       jni_zero::JavaRef<jstring> display_name);
 
-  void OnMultipleFilesSelected(JNIEnv* env,
-                               jni_zero::JavaRef<jobjectArray> filepaths,
-                               jni_zero::JavaRef<jobjectArray> display_names);
+  void OnMultipleFilesSelected(
+      JNIEnv* env,
+      jni_zero::JavaRef<JArray<jstring>> filepaths,
+      jni_zero::JavaRef<JArray<jstring>> display_names);
 
-  void OnFileNotSelected(JNIEnv* env);
+  void OnFileNotSelected();
 
   // From SelectFileDialog
   bool IsRunning(gfx::NativeWindow) const override;

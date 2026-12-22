@@ -28,31 +28,27 @@ std::optional<bool> g_is_samsung_talkback_enabled_for_testing;
 
 }  // namespace
 
-static void JNI_AccessibilityState_OnAnimatorDurationScaleChanged(JNIEnv* env) {
+static void JNI_AccessibilityState_OnAnimatorDurationScaleChanged() {
   AccessibilityState::Get()->NotifyAnimatorDurationScaleObservers();
 }
 
 static void JNI_AccessibilityState_OnDisplayInversionEnabledChanged(
-    JNIEnv* env,
     bool enabled) {
   AccessibilityState::Get()->NotifyDisplayInversionEnabledObservers(enabled);
 }
 
 static void JNI_AccessibilityState_OnContrastLevelChanged(
-    JNIEnv* env,
     bool highContrastEnabled) {
   AccessibilityState::Get()->NotifyContrastLevelObservers(highContrastEnabled);
 }
 
 static void JNI_AccessibilityState_OnTextCursorBlinkIntervalChanged(
-    JNIEnv* env,
     int32_t newIntervalMs) {
   AccessibilityState::Get()->NotifyTextCursorBlinkIntervalObservers(
       base::Milliseconds(newIntervalMs));
 }
 
-static void JNI_AccessibilityState_RecordAccessibilityServiceInfoHistograms(
-    JNIEnv* env) {
+static void JNI_AccessibilityState_RecordAccessibilityServiceInfoHistograms() {
   AccessibilityState::Get()->NotifyRecordAccessibilityServiceInfoHistogram();
 }
 
@@ -100,25 +96,25 @@ void AccessibilityState::NotifyRecordAccessibilityServiceInfoHistogram() {
 
 // static
 int AccessibilityState::GetAccessibilityServiceEventTypeMask() {
-  return Java_AccessibilityState_getAccessibilityServiceEventTypeMask(
+  return AccessibilityStateJni::getAccessibilityServiceEventTypeMask(
       jni_zero::AttachCurrentThread());
 }
 
 // static
 int AccessibilityState::GetAccessibilityServiceFeedbackTypeMask() {
-  return Java_AccessibilityState_getAccessibilityServiceFeedbackTypeMask(
+  return AccessibilityStateJni::getAccessibilityServiceFeedbackTypeMask(
       jni_zero::AttachCurrentThread());
 }
 
 // static
 int AccessibilityState::GetAccessibilityServiceFlagsMask() {
-  return Java_AccessibilityState_getAccessibilityServiceFlagsMask(
+  return AccessibilityStateJni::getAccessibilityServiceFlagsMask(
       jni_zero::AttachCurrentThread());
 }
 
 // static
 int AccessibilityState::GetAccessibilityServiceCapabilitiesMask() {
-  return Java_AccessibilityState_getAccessibilityServiceCapabilitiesMask(
+  return AccessibilityStateJni::getAccessibilityServiceCapabilitiesMask(
       jni_zero::AttachCurrentThread());
 }
 
@@ -137,25 +133,25 @@ std::vector<bool> AccessibilityState::GetAccessibilityToolFlags() {
   JNIEnv* const env = jni_zero::AttachCurrentThread();
   std::vector<bool> tool_flags;
   base::android::JavaBooleanArrayToBoolVector(
-      env, Java_AccessibilityState_getAccessibilityToolFlags(env), &tool_flags);
+      env, AccessibilityStateJni::getAccessibilityToolFlags(env), &tool_flags);
   return tool_flags;
 }
 
 // static
 base::TimeDelta AccessibilityState::GetTextCursorBlinkInterval() {
-  return base::Milliseconds(Java_AccessibilityState_getTextCursorBlinkInterval(
+  return base::Milliseconds(AccessibilityStateJni::getTextCursorBlinkInterval(
       jni_zero::AttachCurrentThread()));
 }
 
 // static
 bool AccessibilityState::PrefersReducedMotion() {
-  return Java_AccessibilityState_prefersReducedMotion(
+  return AccessibilityStateJni::prefersReducedMotion(
       jni_zero::AttachCurrentThread());
 }
 
 // static
 bool AccessibilityState::PrefersBoldText() {
-  return Java_AccessibilityState_prefersBoldText(
+  return AccessibilityStateJni::prefersBoldText(
       jni_zero::AttachCurrentThread());
 }
 
@@ -167,7 +163,7 @@ bool AccessibilityState::IsSamsungTalkBackEnabled() {
   // Pull the state from Java instead of Java pushing the state to C++ because
   // there is a bug where AccessibilityStateDelegate#initializeOnStartup() is
   // never called. See https://crbug.com/575695837
-  return Java_AccessibilityState_isSamsungTalkBackEnabled(
+  return AccessibilityStateJni::isSamsungTalkBackEnabled(
       jni_zero::AttachCurrentThread());
 }
 
@@ -181,19 +177,20 @@ ScopedSamsungTalkBackForTesting::~ScopedSamsungTalkBackForTesting() {
 
 // static
 bool AccessibilityState::ShouldRespectDisplayedPasswordText() {
-  return Java_AccessibilityAutofillHelper_shouldRespectDisplayedPasswordText(
+  return AccessibilityAutofillHelperJni::shouldRespectDisplayedPasswordText(
       jni_zero::AttachCurrentThread());
 }
 
 // static
 void AccessibilityState::ForceRespectDisplayedPasswordTextForTesting() {
-  Java_AccessibilityAutofillHelper_forceRespectDisplayedPasswordTextForTesting(
-      jni_zero::AttachCurrentThread());
+  AccessibilityAutofillHelperJni::
+      forceRespectDisplayedPasswordTextForTesting(  // IN-TEST
+          jni_zero::AttachCurrentThread());
 }
 
 // static
 bool AccessibilityState::ShouldExposePasswordText() {
-  return Java_AccessibilityAutofillHelper_shouldExposePasswordText(
+  return AccessibilityAutofillHelperJni::shouldExposePasswordText(
       jni_zero::AttachCurrentThread());
 }
 

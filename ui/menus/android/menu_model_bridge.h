@@ -28,7 +28,7 @@ class COMPONENT_EXPORT(UI_MENUS) MenuModelBridge {
   MenuModelBridge& operator=(const MenuModelBridge&) = delete;
   virtual ~MenuModelBridge();
 
-  void ActivatedAt(JNIEnv* env, size_t i);
+  void ActivatedAt(size_t i);
   jni_zero::ScopedJavaGlobalRef<JMenuModelBridge> GetJavaObject();
 
  private:

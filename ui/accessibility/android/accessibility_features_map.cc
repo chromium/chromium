@@ -36,7 +36,7 @@ base::android::FeatureMap* GetFeatureMap() {
 
 }  // namespace
 
-static int64_t JNI_AccessibilityFeaturesMap_GetNativeMap(JNIEnv* env) {
+static int64_t JNI_AccessibilityFeaturesMap_GetNativeMap() {
   return reinterpret_cast<int64_t>(GetFeatureMap());
 }
 

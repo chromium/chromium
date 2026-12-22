@@ -22,26 +22,20 @@ struct ViewConfigurationData {
     JNIEnv* env = AttachCurrentThread();
     jni_zero::ScopedJavaLocalRef<JViewConfigurationHelper>
         j_view_configuration_helper =
-            Java_ViewConfigurationHelper_createWithListener(env);
+            ViewConfigurationHelperJni::createWithListener(env);
 
     double_tap_timeout_in_ms_ =
-        Java_ViewConfigurationHelper_getDoubleTapTimeout(env);
+        ViewConfigurationHelperJni::getDoubleTapTimeout(env);
     long_press_timeout_in_ms_ =
-        Java_ViewConfigurationHelper_getLongPressTimeout(env);
-    tap_timeout_in_ms_ = Java_ViewConfigurationHelper_getTapTimeout(env);
+        ViewConfigurationHelperJni::getLongPressTimeout(env);
+    tap_timeout_in_ms_ = ViewConfigurationHelperJni::getTapTimeout(env);
 
-    Update(Java_ViewConfigurationHelper_getMaximumFlingVelocity(
-               env, j_view_configuration_helper),
-           Java_ViewConfigurationHelper_getMinimumFlingVelocity(
-               env, j_view_configuration_helper),
-           Java_ViewConfigurationHelper_getTouchSlop(
-               env, j_view_configuration_helper),
-           Java_ViewConfigurationHelper_getDoubleTapSlop(
-               env, j_view_configuration_helper),
-           Java_ViewConfigurationHelper_getMinScalingSpan(
-               env, j_view_configuration_helper),
-           Java_ViewConfigurationHelper_getTextCursorBlinkInterval(
-               env, j_view_configuration_helper));
+    Update(j_view_configuration_helper->getMaximumFlingVelocity(env),
+           j_view_configuration_helper->getMinimumFlingVelocity(env),
+           j_view_configuration_helper->getTouchSlop(env),
+           j_view_configuration_helper->getDoubleTapSlop(env),
+           j_view_configuration_helper->getMinScalingSpan(env),
+           j_view_configuration_helper->getTextCursorBlinkInterval(env));
   }
 
   ViewConfigurationData(const ViewConfigurationData&) = delete;

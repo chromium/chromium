@@ -43,7 +43,7 @@ ScopedJavaSurface ScopedJavaSurface::CopyRetainOwnership() const {
 void ScopedJavaSurface::ReleaseSurfaceIfNeeded() {
   if (auto_release_ && !j_surface_.is_null()) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    JNI_Surface::Java_Surface_release(env, j_surface_);
+    j_surface_->release(env);
   }
 }
 
@@ -62,7 +62,7 @@ bool ScopedJavaSurface::IsEmpty() const {
 
 bool ScopedJavaSurface::IsValid() const {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  return !IsEmpty() && JNI_Surface::Java_Surface_isValid(env, j_surface_);
+  return !IsEmpty() && j_surface_->isValid(env);
 }
 
 }  // namespace gl

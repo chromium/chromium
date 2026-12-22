@@ -29,7 +29,7 @@ class AndroidIdleMonitor {
  public:
   AndroidIdleMonitor() {
     JNIEnv* env = AttachCurrentThread();
-    j_idle_manager_.Reset(Java_IdleDetector_create(env));
+    j_idle_manager_.Reset(IdleDetectorJni::create(env));
   }
 
   ~AndroidIdleMonitor() {}
@@ -57,13 +57,13 @@ class AndroidIdleMonitor {
 
   int CalculateIdleTime() {
     JNIEnv* env = AttachCurrentThread();
-    int64_t result = Java_IdleDetector_getIdleTime(env, j_idle_manager_);
+    int64_t result = j_idle_manager_->getIdleTime(env);
     return result;
   }
 
   bool CheckIdleStateIsLocked() {
     JNIEnv* env = AttachCurrentThread();
-    bool result = Java_IdleDetector_isScreenLocked(env, j_idle_manager_);
+    bool result = j_idle_manager_->isScreenLocked(env);
     return result;
   }
 

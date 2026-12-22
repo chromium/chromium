@@ -111,8 +111,7 @@ int WriteTextAndCountNotifications(const std::u16string& text) {
 }  // anonymous namespace
 
 // Test method to verify native clipboard monitoring works
-static bool JNI_ClipboardAndroidTestSupport_NativeTestClipboardNotifications(
-    JNIEnv* env) {
+static bool JNI_ClipboardAndroidTestSupport_NativeTestClipboardNotifications() {
   int notification_count = WriteTextAndCountNotifications(u"test notification");
   return notification_count == 1;
 }

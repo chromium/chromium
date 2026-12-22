@@ -86,7 +86,7 @@ std::string GetPathForAndroidLocalePakWithinApk(
     bool log_error) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<jstring> ret =
-      Java_ResourceBundle_getLocalePakResourcePath(
+      ResourceBundleJni::getLocalePakResourcePath(
           env, base::android::ConvertUTF8ToJavaString(env, locale.tag_string()),
           static_cast<int32_t>(gender), log_error);
   if (ret.obj() == nullptr) {

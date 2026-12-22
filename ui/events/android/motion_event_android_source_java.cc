@@ -35,102 +35,91 @@ MotionEventAndroidSourceJava::MotionEventAndroidSourceJava(
 MotionEventAndroidSourceJava::~MotionEventAndroidSourceJava() = default;
 
 int MotionEventAndroidSourceJava::GetPointerId(size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getPointerId(AttachCurrentThread(),
-                                                        event_, pointer_index);
+  return event_->getPointerId(AttachCurrentThread(), pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetXPix(size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getX(AttachCurrentThread(), event_,
-                                                pointer_index);
+  return event_->getX(AttachCurrentThread(), pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetYPix(size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getY(AttachCurrentThread(), event_,
-                                                pointer_index);
+  return event_->getY(AttachCurrentThread(), pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetTouchMajorPix(
     size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getTouchMajor(AttachCurrentThread(),
-                                                         event_, pointer_index);
+  return event_->getTouchMajor(AttachCurrentThread(), pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetTouchMinorPix(
     size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getTouchMinor(AttachCurrentThread(),
-                                                         event_, pointer_index);
+  return event_->getTouchMinor(AttachCurrentThread(), pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetRawOrientation(
     size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getOrientation(
-      AttachCurrentThread(), event_, pointer_index);
+  return event_->getOrientation(AttachCurrentThread(), pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetPressure(size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getPressure(AttachCurrentThread(),
-                                                       event_, pointer_index);
+  return event_->getPressure(AttachCurrentThread(), pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetAxisHscroll(size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getAxisValue(
-      AttachCurrentThread(), event_, MotionEventJni::AXIS_HSCROLL,
-      pointer_index);
+  return event_->getAxisValue(AttachCurrentThread(),
+                              MotionEventJni::AXIS_HSCROLL, pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetAxisVscroll(size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getAxisValue(
-      AttachCurrentThread(), event_, MotionEventJni::AXIS_VSCROLL,
-      pointer_index);
+  return event_->getAxisValue(AttachCurrentThread(),
+                              MotionEventJni::AXIS_VSCROLL, pointer_index);
 }
 
 float MotionEventAndroidSourceJava::GetRawTilt(size_t pointer_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getAxisValue(
-      AttachCurrentThread(), event_, MotionEventJni::AXIS_TILT, pointer_index);
+  return event_->getAxisValue(AttachCurrentThread(), MotionEventJni::AXIS_TILT,
+                              pointer_index);
 }
 
 MotionEvent::ToolType MotionEventAndroidSourceJava::GetToolType(
     size_t pointer_index) const {
-  return FromAndroidToolType(JNI_MotionEvent::Java_MotionEvent_getToolType(
-      AttachCurrentThread(), event_, pointer_index));
+  return FromAndroidToolType(
+      event_->getToolType(AttachCurrentThread(), pointer_index));
 }
 
 int MotionEventAndroidSourceJava::GetActionMasked() const {
-  return JNI_MotionEvent::Java_MotionEvent_getActionMasked(
-      AttachCurrentThread(), event_);
+  return event_->getActionMasked(AttachCurrentThread());
 }
 
 int MotionEventAndroidSourceJava::GetButtonState() const {
-  return JNI_MotionEvent::Java_MotionEvent_getButtonState(AttachCurrentThread(),
-                                                          event_);
+  return event_->getButtonState(AttachCurrentThread());
 }
 
 base::TimeTicks MotionEventAndroidSourceJava::GetHistoricalEventTime(
     size_t historical_index) const {
-  int64_t time_ms = JNI_MotionEvent::Java_MotionEvent_getHistoricalEventTime(
-      AttachCurrentThread(), event_, historical_index);
+  int64_t time_ms =
+      event_->getHistoricalEventTime(AttachCurrentThread(), historical_index);
   return base::TimeTicks::FromUptimeMillis(time_ms);
 }
 
 float MotionEventAndroidSourceJava::GetHistoricalTouchMajorPix(
     size_t pointer_index,
     size_t historical_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getHistoricalTouchMajor(
-      AttachCurrentThread(), event_, pointer_index, historical_index);
+  return event_->getHistoricalTouchMajor(AttachCurrentThread(), pointer_index,
+                                         historical_index);
 }
 
 float MotionEventAndroidSourceJava::GetHistoricalXPix(
     size_t pointer_index,
     size_t historical_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getHistoricalX(
-      AttachCurrentThread(), event_, pointer_index, historical_index);
+  return event_->getHistoricalX(AttachCurrentThread(), pointer_index,
+                                historical_index);
 }
 
 float MotionEventAndroidSourceJava::GetHistoricalYPix(
     size_t pointer_index,
     size_t historical_index) const {
-  return JNI_MotionEvent::Java_MotionEvent_getHistoricalY(
-      AttachCurrentThread(), event_, pointer_index, historical_index);
+  return event_->getHistoricalY(AttachCurrentThread(), pointer_index,
+                                historical_index);
 }
 
 bool MotionEventAndroidSourceJava::IsLatestEventTimeResampled() const {
@@ -138,8 +127,7 @@ bool MotionEventAndroidSourceJava::IsLatestEventTimeResampled() const {
 }
 
 int MotionEventAndroidSourceJava::GetSource() const {
-  return JNI_MotionEvent::Java_MotionEvent_getSource(AttachCurrentThread(),
-                                                     event_);
+  return event_->getSource(AttachCurrentThread());
 }
 
 ScopedJavaLocalRef<JMotionEvent> MotionEventAndroidSourceJava::GetJavaObject()
@@ -148,8 +136,7 @@ ScopedJavaLocalRef<JMotionEvent> MotionEventAndroidSourceJava::GetJavaObject()
 }
 
 int MotionEventAndroidSourceJava::GetMetaState() const {
-  return JNI_MotionEvent::Java_MotionEvent_getMetaState(AttachCurrentThread(),
-                                                        event_);
+  return event_->getMetaState(AttachCurrentThread());
 }
 
 std::unique_ptr<MotionEventAndroidSource> MotionEventAndroidSourceJava::Clone()

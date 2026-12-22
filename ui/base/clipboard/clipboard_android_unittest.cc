@@ -63,7 +63,7 @@ TEST_F(ClipboardAndroidTest, EraseCustomDataTest) {
 
   // Clear the custom clip data and notify the clipboard of the change.
   SetCustomClipDataForTesting(std::nullopt);
-  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipChanged(nullptr);
+  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipChanged();
 
   clipboard_->ReadDataTransferCustomData(ClipboardBuffer::kCopyPaste, type,
                                          /*data_dst=*/std::nullopt,
@@ -135,7 +135,7 @@ TEST_F(ClipboardAndroidTest, StaleImageFormatsClearedOnPrimaryClipChanged) {
   EXPECT_TRUE(formats.contains(ClipboardFormatType::PngType()));
   EXPECT_TRUE(formats.contains(ClipboardFormatType::BitmapType()));
 
-  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipChanged(nullptr);
+  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipChanged();
 
   // Stale PngType/BitmapType must not be reported while map_ is out of date.
   formats = get_all_formats();
@@ -483,7 +483,7 @@ TEST_F(ClipboardAndroidTest, DoesNotCoalesceReadPngAcrossSequenceNumbers) {
       }));
 
   first_started.Wait();
-  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipChanged(nullptr);
+  static_cast<ClipboardAndroid*>(clipboard_)->OnPrimaryClipChanged();
 
   clipboard_->ReadPng(
       ClipboardBuffer::kCopyPaste, /*data_dst=*/std::nullopt,

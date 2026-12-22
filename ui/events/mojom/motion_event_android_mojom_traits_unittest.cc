@@ -27,43 +27,37 @@ std::unique_ptr<MotionEventAndroid> GetMotionEvent() {
   const base::TimeTicks latest_event_time = down_time + base::Milliseconds(16);
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JMotionEvent> java_motion_event =
-      Java_MotionEventTestUtils_getMultiTouchEventWithHistory(
+      MotionEventTestUtilsJni::getMultiTouchEventWithHistory(
           env, oldest_event_time.ToUptimeMillis(), down_time.ToUptimeMillis(),
           latest_event_time.ToUptimeMillis());
 
   MotionEventAndroid::Pointer p0(
-      /*id=*/JNI_MotionEvent::Java_MotionEvent_getPointerId(
-          env, java_motion_event, 0),
+      /*id=*/java_motion_event->getPointerId(env, 0),
       /*pos_x_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getX(env, java_motion_event, 0),
+      java_motion_event->getX(env, 0),
       /*pos_y_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getY(env, java_motion_event, 0),
+      java_motion_event->getY(env, 0),
       /*touch_major_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getTouchMajor(env, java_motion_event,
-                                                      0),
+      java_motion_event->getTouchMajor(env, 0),
       /*touch_minor_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getTouchMinor(env, java_motion_event,
-                                                      0),
+      java_motion_event->getTouchMinor(env, 0),
       /*pressure=*/
-      JNI_MotionEvent::Java_MotionEvent_getPressure(env, java_motion_event, 0),
+      java_motion_event->getPressure(env, 0),
       /*orientation_rad=*/0.1f,
       /*tilt_rad=*/0.2f,
       /*tool_type=*/AMOTION_EVENT_TOOL_TYPE_FINGER);
   MotionEventAndroid::Pointer p1(
-      /*id=*/JNI_MotionEvent::Java_MotionEvent_getPointerId(
-          env, java_motion_event, 1),
+      /*id=*/java_motion_event->getPointerId(env, 1),
       /*pos_x_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getX(env, java_motion_event, 1),
+      java_motion_event->getX(env, 1),
       /*pos_y_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getY(env, java_motion_event, 1),
+      java_motion_event->getY(env, 1),
       /*touch_major_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getTouchMajor(env, java_motion_event,
-                                                      0),
+      java_motion_event->getTouchMajor(env, 0),
       /*touch_minor_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getTouchMinor(env, java_motion_event,
-                                                      0),
+      java_motion_event->getTouchMinor(env, 0),
       /*pressure=*/
-      JNI_MotionEvent::Java_MotionEvent_getPressure(env, java_motion_event, 0),
+      java_motion_event->getPressure(env, 0),
       /*orientation_rad=*/0.1f,
       /*tilt_rad=*/0.2f,
       /*tool_type=*/AMOTION_EVENT_TOOL_TYPE_FINGER);
@@ -74,17 +68,14 @@ std::unique_ptr<MotionEventAndroid> GetMotionEvent() {
       oldest_event_time, latest_event_time, down_time,
       AMOTION_EVENT_ACTION_MOVE,
       /*pointer_count=*/
-      JNI_MotionEvent::Java_MotionEvent_getPointerCount(env, java_motion_event),
+      java_motion_event->getPointerCount(env),
       /*history_size=*/
-      JNI_MotionEvent::Java_MotionEvent_getHistorySize(env, java_motion_event),
-      0, 0, 0, 0,
+      java_motion_event->getHistorySize(env), 0, 0, 0, 0,
       /*raw_offset_x_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawX(env, java_motion_event) -
-          JNI_MotionEvent::Java_MotionEvent_getX(env, java_motion_event, 0),
+      java_motion_event->getRawX(env) - java_motion_event->getX(env, 0),
       /*raw_offset_y_pixels=*/
-      JNI_MotionEvent::Java_MotionEvent_getRawY(env, java_motion_event) -
-          JNI_MotionEvent::Java_MotionEvent_getY(env, java_motion_event, 0),
-      false, &p0, &p1, false);
+      java_motion_event->getRawY(env) - java_motion_event->getY(env, 0), false,
+      &p0, &p1, false);
 
   return event;
 }

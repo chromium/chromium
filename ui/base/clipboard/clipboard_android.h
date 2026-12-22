@@ -5,7 +5,6 @@
 #ifndef UI_BASE_CLIPBOARD_CLIPBOARD_ANDROID_H_
 #define UI_BASE_CLIPBOARD_CLIPBOARD_ANDROID_H_
 
-#include <jni.h>
 #include <stddef.h>
 #include <stdint.h>
 
@@ -36,14 +35,13 @@ class ClipboardAndroid : public Clipboard {
   // Called by Java when the Java Clipboard is notified that the clipboard has
   // changed.
   COMPONENT_EXPORT(UI_BASE_CLIPBOARD)
-  void OnPrimaryClipChanged(JNIEnv* env);
+  void OnPrimaryClipChanged();
 
   // Called by Java when the Java Clipboard is notified that the window focus
   // has changed. Since Chrome will not receive OnPrimaryClipChanged call from
   // Android if Chrome is in background,Clipboard handler needs to check the
   // content of clipboard didn't change, when Chrome is back in foreground.
-  void OnPrimaryClipTimestampInvalidated(JNIEnv* env,
-                                         const int64_t j_timestamp_ms);
+  void OnPrimaryClipTimestampInvalidated(const int64_t j_timestamp_ms);
 
   // Called by Java when `getPrimaryClipDescription()` returns null (e.g.
   // cleared OS clipboard, unfocused app, or Android OS DLP pre-check). Lazily
@@ -66,7 +64,7 @@ class ClipboardAndroid : public Clipboard {
   void OnNativeImageClipWritten(int64_t j_timestamp_ms);
 
   // Called by Java side.
-  int64_t GetLastModifiedTimeToJavaTime(JNIEnv* env);
+  int64_t GetLastModifiedTimeToJavaTime();
 
   // Sets the callback called whenever the clipboard is modified.
   COMPONENT_EXPORT(UI_BASE_CLIPBOARD)
