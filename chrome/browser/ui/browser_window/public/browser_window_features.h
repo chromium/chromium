@@ -71,7 +71,6 @@ class ContentsBorderController;
 class ContextHighlightWindowFeature;
 
 class CookieControlsBubbleCoordinator;
-class DataSharingBubbleController;
 class DesktopBrowserWindowCapabilities;
 class DevtoolsUIController;
 class EmbedderBrowserWindowFeatures;
@@ -370,7 +369,6 @@ class BrowserWindowFeatures {
       cookie_controls_bubble_coordinator_;
   std::unique_ptr<content_settings::CookieControlsController>
       cookie_controls_controller_;
-  std::unique_ptr<DataSharingBubbleController> data_sharing_bubble_controller_;
 
   // A collection of features specific to desktop versions of Chrome.
   // Member order dependencies:

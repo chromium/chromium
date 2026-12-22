@@ -130,7 +130,6 @@
 #include "chrome/browser/ui/views/animations/tab_strip_animations.h"
 #include "chrome/browser/ui/views/color_provider_browser_helper.h"
 #include "chrome/browser/ui/views/contextual_tasks/contextual_tasks_browser_controller.h"
-#include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
 #include "chrome/browser/ui/views/extensions/extension_keybinding_registry_views.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/browser_widget.h"
@@ -399,10 +398,6 @@ void BrowserWindowFeatures::Init(BrowserWindowInterface* browser) {
                                     : nullptr,
           HostContentSettingsMapFactory::GetForProfile(profile),
           profile->IsIncognitoProfile());
-
-  data_sharing_bubble_controller_ =
-      std::make_unique<DataSharingBubbleController>(browser, profile,
-                                                    tab_strip_model_);
 
 #if BUILDFLAG(ENABLE_EXTENSIONS)
   extension_browser_window_helper_ =

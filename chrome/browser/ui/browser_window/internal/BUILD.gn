@@ -139,7 +139,6 @@ source_set("internal") {
       "//chrome/browser/ui/views:color_provider_browser_helper",
       "//chrome/browser/ui/views/animations",
       "//chrome/browser/ui/views/contextual_tasks",
-      "//chrome/browser/ui/views/data_sharing",
       "//chrome/browser/ui/views/download",
       "//chrome/browser/ui/views/frame:contents_border_controller",
       "//chrome/browser/ui/views/frame:find_bar_owner_views",

@@ -36,7 +36,7 @@ A declarative configuration struct used to customize the behavior of the dialog.
 
 `ChromeWebUIDialog::Show()` transfers ownership of both the `Widget` and the `ChromeWebUIDialog` delegate to the returned `views::ScopedWidget`, which destroys the delegate asynchronously one task after `~Widget()` via `DeleteSoon()`. Because the hosted `WebContents` dies with the delegate, your `WebContents` and WebUI controller outlive the widget by at least one task. During shutdown that task can run after the Browser and everything it owns are gone. Two obligations follow:
 
-*   If your WebUI controller holds a pointer back to a browser-scoped object (a delegate, a controller), sever it before the object dies clear it when the dialog closes *and* in the owner's destructor, so every teardown path is covered. `DataSharingBubbleController` is the worked example.
+*   If your WebUI controller holds a pointer back to a browser-scoped object (a delegate, a controller), sever it before the object dies: clear it when the dialog closes *and* in the owner's destructor, so every teardown path is covered.
 *   Never bind browser-scoped objects into `add_new_contents_callback` with `base::Unretained()`. Prefer a stateless callback that derives what it needs from the `source` WebContents at call time, `Navigate()` with `NEW_WINDOW` needs only `initiating_profile`, which `source->GetBrowserContext()` provides.
 
 ## Understanding Widget Ownership

@@ -23,11 +23,8 @@
 #include "chrome/browser/devtools/devtools_window.h"
 #include "chrome/browser/profiles/profile.h"
 #include "chrome/browser/sync/send_tab_to_self_sync_service_factory.h"
-#include "chrome/browser/tab_group_sync/tab_group_sync_service_factory.h"
 #include "chrome/browser/themes/theme_service.h"
 #include "chrome/browser/themes/theme_service_factory.h"
-#include "chrome/browser/ui/actions/chrome_action_id.h"
-#include "chrome/browser/ui/browser_actions.h"
 #include "chrome/browser/ui/browser_commands.h"
 #include "chrome/browser/ui/browser_element_identifiers.h"
 #include "chrome/browser/ui/browser_tabstrip.h"
@@ -54,9 +51,6 @@
 #include "chrome/browser/ui/tabs/tab_strip_model.h"
 #include "chrome/browser/ui/ui_features.h"
 #include "chrome/browser/ui/user_education/browser_user_education_interface.h"
-#include "chrome/browser/ui/views/bubble/webui_bubble_dialog_view.h"
-#include "chrome/browser/ui/views/data_sharing/data_sharing_bubble_controller.h"
-#include "chrome/browser/ui/views/data_sharing/data_sharing_utils.h"
 #include "chrome/browser/ui/views/frame/browser_view.h"
 #include "chrome/browser/ui/views/frame/toolbar_button_provider.h"
 #include "chrome/browser/ui/views/location_bar/location_bar_bubble_delegate_view.h"
@@ -83,12 +77,9 @@
 #include "chrome/test/base/ui_test_utils.h"
 #include "components/bookmarks/browser/bookmark_model.h"
 #include "components/bookmarks/browser/bookmark_node.h"
-#include "components/data_sharing/public/features.h"
-#include "components/data_sharing/public/group_data.h"
 #include "components/enterprise/isolated_mode/scoped_isolated_mode_override_for_testing.h"
 #include "components/keyed_service/content/browser_context_dependency_manager.h"
 #include "components/keyed_service/core/keyed_service.h"
-#include "components/saved_tab_groups/public/tab_group_sync_service.h"
 #include "components/send_tab_to_self/entry_point_display_reason.h"
 #include "components/send_tab_to_self/metrics_util.h"
 #include "components/send_tab_to_self/stub_send_tab_to_self_sync_service.h"
@@ -112,7 +103,6 @@
 #include "net/dns/mock_host_resolver.h"
 #include "third_party/skia/include/core/SkBitmap.h"
 #include "third_party/skia/include/core/SkColor.h"
-#include "ui/actions/actions.h"
 #include "ui/base/accelerators/accelerator.h"
 #include "ui/base/base_window.h"
 #include "ui/base/interaction/element_identifier.h"
@@ -1246,7 +1236,7 @@ class WebUIBrowserGroupBubblesTest : public InProcessBrowserTest {
   void SetUp() override {
     scoped_feature_list_.InitWithFeatures(
         {features::kWebium, features::kTabGroupsFocusing,
-         features::kNonGroupFocus, data_sharing::features::kDataSharingFeature},
+         features::kNonGroupFocus},
         {});
     InProcessBrowserTest::SetUp();
   }
@@ -1354,58 +1344,6 @@ IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
             promo_widget->widget_delegate()->GetContentsView()->GetProperty(
                 views::kElementIdentifierKey));
   promo_widget->CloseNow();
-}
-
-IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest, DataSharingFlows) {
-  ASSERT_EQ(nullptr, BrowserView::GetBrowserViewForBrowser(browser()));
-  ASSERT_EQ(nullptr, ToolbarButtonProvider::From(browser()));
-  auto* window = WebUIBrowserWindow::FromBrowser(browser());
-  ASSERT_TRUE(window);
-
-  // Wait for WebShell tracked elements (e.g. location bar) to register.
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return BrowserElements::From(browser())->GetElement(
-               kLocationBarElementId) != nullptr;
-  }));
-
-  TabStripModel* model = browser()->GetTabStripModel();
-  const tab_groups::TabGroupId group = model->AddToNewGroup({0});
-
-  // Exercise DataSharingBubbleController share flow (anchored via
-  // BrowserElements) and join modal flow (parented on native window).
-  auto* sync_service = tab_groups::TabGroupSyncServiceFactory::GetForProfile(
-      browser()->GetProfile());
-  ASSERT_TRUE(sync_service);
-  ASSERT_TRUE(base::test::RunUntil(
-      [&]() { return sync_service->GetGroup(group).has_value(); }));
-
-  auto* data_sharing_controller = DataSharingBubbleController::From(browser());
-  ASSERT_TRUE(data_sharing_controller);
-  data_sharing_controller->Show(
-      data_sharing::RequestInfo(group, data_sharing::FlowType::kShare));
-  ASSERT_TRUE(data_sharing_controller->BubbleViewForTesting());
-  base::WeakPtr<views::Widget> share_widget =
-      data_sharing_controller->BubbleViewForTesting()
-          ->GetWidget()
-          ->GetWeakPtr();
-  data_sharing_controller->Close();
-  ASSERT_TRUE(base::test::RunUntil([&]() { return !share_widget; }));
-
-  data_sharing::GroupToken token(data_sharing::GroupId("group_id"),
-                                 "access_token");
-  data_sharing_controller->Show(
-      data_sharing::RequestInfo(token, data_sharing::FlowType::kJoin));
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return !views::ElementTrackerViews::GetInstance()
-                ->GetAllMatchingViewsInAnyContext(kDataSharingBubbleElementId)
-                .empty();
-  }));
-  data_sharing_controller->Close();
-  ASSERT_TRUE(base::test::RunUntil([&]() {
-    return views::ElementTrackerViews::GetInstance()
-        ->GetAllMatchingViewsInAnyContext(kDataSharingBubbleElementId)
-        .empty();
-  }));
 }
 
 IN_PROC_BROWSER_TEST_F(WebUIBrowserGroupBubblesTest,
