@@ -744,6 +744,9 @@ const CSSValue& CSSValue::PopulateWithTreeScope(
       return To<CSSMathFunctionValue>(this)->PopulateWithTreeScope(tree_scope);
     case kValueListClass:
       return To<CSSValueList>(this)->PopulateWithTreeScope(tree_scope);
+    case kCursorImageClass:
+      return To<cssvalue::CSSCursorImageValue>(this)->PopulateWithTreeScope(
+          tree_scope);
     case kTriggerAttachmentClass:
       return To<cssvalue::CSSTriggerAttachmentValue>(this)
           ->PopulateWithTreeScope(tree_scope);
@@ -1273,6 +1276,8 @@ bool CSSValue::HasRandomFunctions() const {
   switch (GetClassType()) {
     case kMathFunctionClass:
       return To<CSSMathFunctionValue>(this)->HasRandomFunctions();
+    case kCursorImageClass:
+      return To<cssvalue::CSSCursorImageValue>(this)->HasRandomFunctions();
     case kUnresolvedColorClass:
       return To<cssvalue::CSSUnresolvedColorValue>(this)->HasRandomFunctions();
     case kColorMixClass:
@@ -1393,7 +1398,6 @@ bool CSSValue::HasRandomFunctions() const {
     case kBasicShapePathClass:
     case kCSSContentDistributionClass:
     case kImageClass:
-    case kCursorImageClass:
     case kProgressClass:
     case kLinearTimingFunctionClass:
     case kCubicBezierTimingFunctionClass:

@@ -21,6 +21,11 @@
 
 #include "third_party/blink/renderer/core/css/css_cursor_image_value.h"
 
+#include "base/memory/values_equivalent.h"
+#include "third_party/blink/renderer/core/css/css_primitive_value.h"
+#include "third_party/blink/renderer/core/css/css_value_pair.h"
+#include "third_party/blink/renderer/platform/heap/garbage_collected.h"
+#include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_builder.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
 
@@ -39,10 +44,48 @@ CSSCursorImageValue::CSSCursorImageValue(const CSSValue& image_value,
          image_value.IsLightDarkValuePair());
 }
 
+CSSCursorImageValue::CSSCursorImageValue(const CSSValue& image_value,
+                                         const CSSValuePair& deferred_hot_spot)
+    : CSSCursorImageValue(image_value,
+                          /*hot_spot_specified=*/true,
+                          gfx::Point()) {
+  deferred_hot_spot_ = &deferred_hot_spot;
+  needs_tree_scope_population_ = !deferred_hot_spot.First().IsScopedValue() ||
+                                 !deferred_hot_spot.Second().IsScopedValue();
+}
+
+gfx::Point CSSCursorImageValue::ComputeHotSpot(
+    const CSSLengthResolver& resolver) const {
+  if (!deferred_hot_spot_) {
+    return hot_spot_;
+  }
+  return gfx::Point(To<CSSPrimitiveValue>(deferred_hot_spot_->First())
+                        .ConvertTo<int>(resolver),
+                    To<CSSPrimitiveValue>(deferred_hot_spot_->Second())
+                        .ConvertTo<int>(resolver));
+}
+
+const CSSCursorImageValue& CSSCursorImageValue::PopulateWithTreeScope(
+    const TreeScope* tree_scope) const {
+  auto* hot_spot = MakeGarbageCollected<CSSValuePair>(
+      &deferred_hot_spot_->First().EnsureScopedValue(tree_scope),
+      &deferred_hot_spot_->Second().EnsureScopedValue(tree_scope),
+      CSSValuePair::kKeepIdenticalValues);
+  return *MakeGarbageCollected<CSSCursorImageValue>(*image_value_, *hot_spot);
+}
+
+bool CSSCursorImageValue::HasRandomFunctions() const {
+  return image_value_->HasRandomFunctions() ||
+         (deferred_hot_spot_ && deferred_hot_spot_->HasRandomFunctions());
+}
+
 String CSSCursorImageValue::CustomCSSText() const {
   StringBuilder result;
   result.Append(image_value_->CssText());
-  if (hot_spot_specified_) {
+  if (deferred_hot_spot_) {
+    result.Append(' ');
+    result.Append(deferred_hot_spot_->CssText());
+  } else if (hot_spot_specified_) {
     result.Append(' ');
     result.AppendNumber(hot_spot_.x());
     result.Append(' ');
@@ -55,11 +98,13 @@ bool CSSCursorImageValue::Equals(const CSSCursorImageValue& other) const {
   return (hot_spot_specified_
               ? other.hot_spot_specified_ && hot_spot_ == other.hot_spot_
               : !other.hot_spot_specified_) &&
+         base::ValuesEquivalent(deferred_hot_spot_, other.deferred_hot_spot_) &&
          base::ValuesEquivalent(image_value_, other.image_value_);
 }
 
 void CSSCursorImageValue::TraceAfterDispatch(blink::Visitor* visitor) const {
   visitor->Trace(image_value_);
+  visitor->Trace(deferred_hot_spot_);
   CSSValue::TraceAfterDispatch(visitor);
 }
 

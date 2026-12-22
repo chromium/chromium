@@ -22,10 +22,14 @@
 #define THIRD_PARTY_BLINK_RENDERER_CORE_CSS_CSS_CURSOR_IMAGE_VALUE_H_
 
 #include "third_party/blink/renderer/core/css/css_value.h"
+#include "third_party/blink/renderer/platform/heap/member.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
 #include "ui/gfx/geometry/point.h"
 
 namespace blink {
+
+class CSSLengthResolver;
+class CSSValuePair;
 
 namespace cssvalue {
 
@@ -35,18 +39,26 @@ class CSSCursorImageValue : public CSSValue {
                       bool hot_spot_specified,
                       const gfx::Point& hot_spot);
 
+  CSSCursorImageValue(const CSSValue& image_value,
+                      const CSSValuePair& deferred_hot_spot);
+
   bool HotSpotSpecified() const { return hot_spot_specified_; }
-  const gfx::Point& HotSpot() const { return hot_spot_; }
+  gfx::Point ComputeHotSpot(const CSSLengthResolver&) const;
   const CSSValue& ImageValue() const { return *image_value_; }
 
   String CustomCSSText() const;
 
   bool Equals(const CSSCursorImageValue&) const;
 
+  const CSSCursorImageValue& PopulateWithTreeScope(const TreeScope*) const;
+  bool HasRandomFunctions() const;
+
   void TraceAfterDispatch(blink::Visitor*) const;
 
  private:
   Member<const CSSValue> image_value_;
+  // Retain both coordinates when either is a calculation.
+  Member<const CSSValuePair> deferred_hot_spot_;
   gfx::Point hot_spot_;
   bool hot_spot_specified_;
 };

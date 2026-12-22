@@ -111,9 +111,11 @@
 #include "third_party/blink/renderer/platform/text/platform_locale.h"
 #include "third_party/blink/renderer/platform/text/quotes_data.h"
 #include "third_party/blink/renderer/platform/wtf/casting.h"
+#include "third_party/blink/renderer/platform/wtf/math_extras.h"
 #include "third_party/blink/renderer/platform/wtf/text/atomic_string.h"
 #include "third_party/blink/renderer/platform/wtf/text/string_view.h"
 #include "third_party/blink/renderer/platform/wtf/text/wtf_string.h"
+#include "ui/gfx/geometry/point.h"
 
 // Implementations of methods in Longhand subclasses that aren't generated.
 
@@ -3533,37 +3535,38 @@ const CSSValue* Cursor::ParseSingleValue(
   while (CSSValue* image = css_parsing_utils::ConsumeImage(
              stream, context, local_context,
              css_parsing_utils::ConsumeGeneratedImagePolicy::kForbid)) {
-    gfx::Point hot_spot(-1, -1);
-    bool hot_spot_specified = false;
+    if (!list) {
+      list = CSSValueList::CreateCommaSeparated();
+    }
     if (const CSSPrimitiveValue* x_value = css_parsing_utils::ConsumeNumber(
             stream, context, local_context,
             CSSPrimitiveValue::ValueRange::kAll)) {
-      // TODO(crbug.com/406935603): Support storing non-simplified calc()
-      // expressions for hotspots.
-      std::optional<double> x = x_value->GetValueIfKnown();
-      if (!x.has_value()) {
-        return nullptr;
-      }
-      hot_spot.set_x(ClampTo<int>(x.value()));
       const CSSPrimitiveValue* y_value = css_parsing_utils::ConsumeNumber(
           stream, context, local_context, CSSPrimitiveValue::ValueRange::kAll);
       if (!y_value) {
         return nullptr;
       }
-      std::optional<double> y = y_value->GetValueIfKnown();
-      if (!y.has_value()) {
-        return nullptr;
+      // Preserve calc() in the specified value even for constant expressions.
+      if (RuntimeEnabledFeatures::CSSCursorHotspotCalcEnabled() &&
+          (x_value->IsCalculated() || y_value->IsCalculated())) {
+        auto* hot_spot = MakeGarbageCollected<CSSValuePair>(
+            x_value, y_value, CSSValuePair::kKeepIdenticalValues);
+        list->Append(*MakeGarbageCollected<cssvalue::CSSCursorImageValue>(
+            *image, *hot_spot));
+      } else {
+        std::optional<double> x = x_value->GetValueIfKnown();
+        std::optional<double> y = y_value->GetValueIfKnown();
+        if (!x || !y) {
+          return nullptr;
+        }
+        list->Append(*MakeGarbageCollected<cssvalue::CSSCursorImageValue>(
+            *image, /*hot_spot_specified=*/true,
+            gfx::Point(ClampTo<int>(*x), ClampTo<int>(*y))));
       }
-      hot_spot.set_y(ClampTo<int>(y.value()));
-      hot_spot_specified = true;
+    } else {
+      list->Append(*MakeGarbageCollected<cssvalue::CSSCursorImageValue>(
+          *image, /*hot_spot_specified=*/false, gfx::Point(-1, -1)));
     }
-
-    if (!list) {
-      list = CSSValueList::CreateCommaSeparated();
-    }
-
-    list->Append(*MakeGarbageCollected<cssvalue::CSSCursorImageValue>(
-        *image, hot_spot_specified, hot_spot));
     if (!css_parsing_utils::ConsumeCommaIncludingWhitespace(stream)) {
       return nullptr;
     }
@@ -3653,8 +3656,10 @@ void Cursor::ApplyValue(StyleResolverState& state,
       if (const auto* cursor =
               DynamicTo<cssvalue::CSSCursorImageValue>(*item)) {
         const CSSValue& image = cursor->ImageValue();
-        builder.AddCursor(state.GetStyleImage(CSSPropertyID::kCursor, image),
-                          cursor->HotSpotSpecified(), cursor->HotSpot());
+        builder.AddCursor(
+            state.GetStyleImage(CSSPropertyID::kCursor, image),
+            cursor->HotSpotSpecified(),
+            cursor->ComputeHotSpot(state.CssToLengthConversionData()));
       } else {
         builder.SetCursor(To<CSSIdentifierValue>(*item).ConvertTo<ECursor>());
       }

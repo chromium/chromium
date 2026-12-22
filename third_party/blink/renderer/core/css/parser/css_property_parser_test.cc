@@ -13,8 +13,10 @@
 #include "third_party/blink/renderer/core/css/css_repeat_style_value.h"
 #include "third_party/blink/renderer/core/css/css_test_helpers.h"
 #include "third_party/blink/renderer/core/css/css_to_length_conversion_data.h"
+#include "third_party/blink/renderer/core/css/css_value.h"
 #include "third_party/blink/renderer/core/css/css_value_list.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser.h"
+#include "third_party/blink/renderer/core/css/parser/css_parser_context.h"
 #include "third_party/blink/renderer/core/css/parser/css_parser_token_stream.h"
 #include "third_party/blink/renderer/core/css/parser/css_tokenizer.h"
 #include "third_party/blink/renderer/core/css/style_sheet_contents.h"
@@ -958,6 +960,27 @@ TEST(CSSPropertyParserTest, ImageSetMultCalcDoubleX) {
 
 TEST(CSSPropertyParserTest, ImageSetDivCalcDoubleX) {
   TestImageSetParsingFailure("image-set(url(foo) calc(6x / 3x))");
+}
+
+TEST(CSSPropertyParserTest, CursorHasRandomFunctions) {
+  const CSSParserContext* context =
+      StrictCSSParserContext(SecureContextMode::kSecureContext);
+  const CSSValue* random_image = CSSParser::ParseSingleValue(
+      CSSPropertyID::kCursor,
+      "image-set(url(foo) calc(random(fixed 0.3, 0, 10) * 1x)), auto", context);
+  ASSERT_TRUE(random_image);
+  EXPECT_TRUE(random_image->HasRandomFunctions());
+
+  const CSSValue* random_hot_spot = CSSParser::ParseSingleValue(
+      CSSPropertyID::kCursor, "url(foo) 0 random(1, 2), auto", context);
+  ASSERT_TRUE(random_hot_spot);
+  EXPECT_TRUE(random_hot_spot->HasRandomFunctions());
+
+  const CSSValue* deterministic = CSSParser::ParseSingleValue(
+      CSSPropertyID::kCursor, "image-set(url(foo) 3x) 0 calc(2), auto",
+      context);
+  ASSERT_TRUE(deterministic);
+  EXPECT_FALSE(deterministic->HasRandomFunctions());
 }
 
 TEST(CSSPropertyParserTest, LightDarkAuthor) {

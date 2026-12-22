@@ -1969,6 +1969,11 @@
       status: "experimental",
     },
     {
+      // https://crbug.com/406935603
+      name: "CSSCursorHotspotCalc",
+      status: "stable",
+    },
+    {
       // Custom Highlight API Extensions.
       // https://issues.chromium.org/issues/579833788
       name: "CSSCustomHighlightExtensions",
