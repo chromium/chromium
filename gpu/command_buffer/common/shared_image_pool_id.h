@@ -24,9 +24,7 @@ class GPU_COMMAND_BUFFER_COMMON_EXPORT SharedImagePoolId {
   // Generates a string representation of the SharedImagePoolId.
   std::string ToString() const;
 
-  bool operator==(const SharedImagePoolId& other) const {
-    return token_ == other.token_;
-  }
+  bool operator==(const SharedImagePoolId& other) const = default;
 
   std::strong_ordering operator<=>(const SharedImagePoolId& other) const {
     return token_ <=> other.token_;

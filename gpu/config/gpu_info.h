@@ -202,16 +202,7 @@ struct GPU_CONFIG_EXPORT OverlayInfo {
   OverlayInfo() = default;
   OverlayInfo(const OverlayInfo& other) = default;
   OverlayInfo& operator=(const OverlayInfo& other) = default;
-  bool operator==(const OverlayInfo& other) const {
-    return direct_composition == other.direct_composition &&
-           supports_overlays == other.supports_overlays &&
-           yuy2_overlay_support == other.yuy2_overlay_support &&
-           nv12_overlay_support == other.nv12_overlay_support &&
-           bgra8_overlay_support == other.bgra8_overlay_support &&
-           rgb10a2_overlay_support == other.rgb10a2_overlay_support &&
-           p010_overlay_support == other.p010_overlay_support;
-  }
-  bool operator!=(const OverlayInfo& other) const { return !(*this == other); }
+  bool operator==(const OverlayInfo& other) const = default;
 
   // True if we use direct composition surface on Windows.
   bool direct_composition = false;

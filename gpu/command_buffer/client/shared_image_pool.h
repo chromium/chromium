@@ -69,14 +69,7 @@ struct GPU_COMMAND_BUFFER_CLIENT_EXPORT ImageInfo {
         buffer_usage(std::move(buffer_usage)),
         is_software(is_software) {}
 
-  bool operator==(const ImageInfo& other) const {
-    return size == other.size && format == other.format &&
-           usage == other.usage && color_space == other.color_space &&
-           surface_origin == other.surface_origin &&
-           alpha_type == other.alpha_type &&
-           buffer_usage == other.buffer_usage &&
-           is_software == other.is_software;
-  }
+  bool operator==(const ImageInfo& other) const = default;
 };
 
 // A reference-counted image class that wraps a GPU ClientSharedImage. Clients

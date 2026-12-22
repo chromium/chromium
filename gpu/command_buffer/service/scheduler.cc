@@ -311,10 +311,7 @@ void SchedulerImpl::SchedulingState::WriteIntoTrace(
 }
 
 bool SchedulerImpl::SchedulingState::operator==(
-    const SchedulerImpl::SchedulingState& rhs) const {
-  return std::tie(sequence_id, priority, order_num) ==
-         std::tie(rhs.sequence_id, rhs.priority, rhs.order_num);
-}
+    const SchedulerImpl::SchedulingState& rhs) const = default;
 
 SchedulerImpl::PerThreadState::PerThreadState() = default;
 SchedulerImpl::PerThreadState::PerThreadState(PerThreadState&& other) = default;
