@@ -72,8 +72,8 @@ class AccountManagedStatusFinder : public signin::IdentityManager::Observer {
 
 #if BUILDFLAG(IS_ANDROID)
   // Implementation for JNI methods.
-  void DestroyNativeObject(JNIEnv* env);
-  int32_t GetOutcomeFromNativeObject(JNIEnv* env) const;
+  void DestroyNativeObject();
+  int32_t GetOutcomeFromNativeObject() const;
 #endif
 
  private:

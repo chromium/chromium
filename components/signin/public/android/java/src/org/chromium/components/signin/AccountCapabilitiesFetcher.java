@@ -29,7 +29,7 @@ public class AccountCapabilitiesFetcher {
     @CalledByNative
     public AccountCapabilitiesFetcher(
             @JniType("CoreAccountInfo") CoreAccountInfo coreAccountInfo,
-            @JniType("base::OnceCallback<void(jni_zero::JavaRef<jobject>)>&&")
+            @JniType("base::OnceCallback<void(jni_zero::JavaRef<JAccountCapabilities>)>&&")
                     JniOnceCallback<AccountCapabilities> callback) {
         mCoreAccountInfo = coreAccountInfo;
         mCallback = callback;

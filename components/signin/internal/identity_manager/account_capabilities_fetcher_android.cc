@@ -4,6 +4,8 @@
 
 #include "components/signin/internal/identity_manager/account_capabilities_fetcher_android.h"
 
+#include <jni.h>
+
 #include <utility>
 
 #include "base/android/callback_android.h"
@@ -30,8 +32,8 @@ AccountCapabilitiesFetcherAndroid::AccountCapabilitiesFetcherAndroid(
           std::move(on_all_fetches_complete_callback)) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
 
-  jni_zero::ScopedJavaLocalRef<jobject> local_java_ref =
-      signin::Java_AccountCapabilitiesFetcher_Constructor(
+  jni_zero::ScopedJavaLocalRef<JAccountCapabilitiesFetcher> local_java_ref =
+      AccountCapabilitiesFetcherJni::New(
           env, account_info,
           base::BindOnce(
               &AccountCapabilitiesFetcherAndroid::OnCapabilitiesFetchComplete,
@@ -41,20 +43,18 @@ AccountCapabilitiesFetcherAndroid::AccountCapabilitiesFetcherAndroid(
 
 AccountCapabilitiesFetcherAndroid::~AccountCapabilitiesFetcherAndroid() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  signin::Java_AccountCapabilitiesFetcher_destroy(env, java_ref_);
+  java_ref_->destroy(env);
 }
 
 void AccountCapabilitiesFetcherAndroid::StartImpl() {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  signin::Java_AccountCapabilitiesFetcher_startFetchingAccountCapabilities(
-      env, java_ref_);
+  java_ref_->startFetchingAccountCapabilities(env);
 }
 
 void AccountCapabilitiesFetcherAndroid::OnCapabilitiesFetchComplete(
-    jni_zero::JavaRef<jobject> account_capabilities) {
+    jni_zero::JavaRef<JAccountCapabilities> account_capabilities) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  // AccountCapabilitiesFetcher's JNI callback still delivers JavaRef<jobject>.
   UpdateAndCompleteFetchAndMaybeDestroySelf(
       AccountCapabilities::ConvertFromJavaAccountCapabilities(
-          env, account_capabilities.As<JAccountCapabilities>()));
+          env, account_capabilities));
 }

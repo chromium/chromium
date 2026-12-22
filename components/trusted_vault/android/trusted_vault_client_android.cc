@@ -35,9 +35,8 @@ struct FromJniTrait<trusted_vault::TrustedVaultKeyAndVersion,
   static trusted_vault::TrustedVaultKeyAndVersion Convert(
       JNIEnv* env,
       JavaRef<JTrustedVaultKeyAndVersion> j_object) {
-    return trusted_vault::TrustedVaultKeyAndVersion(
-        Java_TrustedVaultKeyAndVersion_getKey(env, j_object),
-        Java_TrustedVaultKeyAndVersion_getVersion(env, j_object));
+    return trusted_vault::TrustedVaultKeyAndVersion(j_object->getKey(env),
+                                                    j_object->getVersion(env));
   }
 };
 
@@ -115,20 +114,19 @@ TrustedVaultClientAndroid::TrustedVaultClientAndroid(
     : security_domain_id_(security_domain_id),
       gaia_account_info_by_gaia_id_cb_(gaia_account_info_by_gaia_id_cb) {
   JNIEnv* const env = jni_zero::AttachCurrentThread();
-  Java_TrustedVaultClient_registerNative(
+  TrustedVaultClientJni::registerNative(
       env, reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_));
 }
 
 TrustedVaultClientAndroid::~TrustedVaultClientAndroid() {
   JNIEnv* const env = jni_zero::AttachCurrentThread();
-  Java_TrustedVaultClient_unregisterNative(
+  TrustedVaultClientJni::unregisterNative(
       env, reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_));
 }
 
 void TrustedVaultClientAndroid::FetchKeysCompleted(
-    JNIEnv* env,
     int32_t request_id,
     const std::string& gaia_id,
     const std::vector<TrustedVaultKeyAndVersion>& keys) {
@@ -146,7 +144,6 @@ void TrustedVaultClientAndroid::FetchKeysCompleted(
 }
 
 void TrustedVaultClientAndroid::MarkLocalKeysAsStaleCompleted(
-    JNIEnv* env,
     int32_t request_id,
     bool succeeded) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -158,7 +155,6 @@ void TrustedVaultClientAndroid::MarkLocalKeysAsStaleCompleted(
 }
 
 void TrustedVaultClientAndroid::GetIsRecoverabilityDegradedCompleted(
-    JNIEnv* env,
     int32_t request_id,
     bool is_degraded) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -171,7 +167,6 @@ void TrustedVaultClientAndroid::GetIsRecoverabilityDegradedCompleted(
 }
 
 void TrustedVaultClientAndroid::AddTrustedRecoveryMethodCompleted(
-    JNIEnv* env,
     int32_t request_id,
     bool succeeded) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
@@ -182,8 +177,7 @@ void TrustedVaultClientAndroid::AddTrustedRecoveryMethodCompleted(
       .Run(!!succeeded);
 }
 
-void TrustedVaultClientAndroid::CanEnrollCompleted(JNIEnv* env,
-                                                   int32_t request_id,
+void TrustedVaultClientAndroid::CanEnrollCompleted(int32_t request_id,
                                                    bool can_enroll) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -196,7 +190,7 @@ void TrustedVaultClientAndroid::CanEnrollCompleted(JNIEnv* env,
 void TrustedVaultClientAndroid::EnrollCompleted(
     JNIEnv* env,
     int32_t request_id,
-    jni_zero::JavaRef<jbyteArray> key,
+    jni_zero::JavaRef<JArray<int8_t>> key,
     int32_t key_version) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
 
@@ -209,7 +203,6 @@ void TrustedVaultClientAndroid::EnrollCompleted(
 }
 
 void TrustedVaultClientAndroid::NotifyKeysChanged(
-    JNIEnv* env,
     std::optional<int32_t> trigger) {
   for (Observer& observer : observer_list_) {
     observer.OnTrustedVaultKeysChanged(
@@ -220,7 +213,7 @@ void TrustedVaultClientAndroid::NotifyKeysChanged(
   }
 }
 
-void TrustedVaultClientAndroid::NotifyRecoverabilityChanged(JNIEnv* env) {
+void TrustedVaultClientAndroid::NotifyRecoverabilityChanged() {
   for (Observer& observer : observer_list_) {
     observer.OnTrustedVaultRecoverabilityChanged();
   }
@@ -246,7 +239,7 @@ void TrustedVaultClientAndroid::FetchKeys(
 
   // Trigger the fetching keys from the implementation in Java, which will
   // eventually call FetchKeysCompleted().
-  Java_TrustedVaultClient_fetchKeys(
+  TrustedVaultClientJni::fetchKeys(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_), request_id, account_info);
 }
@@ -258,9 +251,9 @@ void TrustedVaultClientAndroid::StoreKeys(
     std::optional<TrustedVaultUserActionTriggerForUMA> trigger) {
   DCHECK_CURRENTLY_ON(content::BrowserThread::UI);
   JNIEnv* const env = jni_zero::AttachCurrentThread();
-  Java_TrustedVaultClient_storeKeys(env, reinterpret_cast<intptr_t>(this),
-                                    static_cast<int32_t>(security_domain_id_),
-                                    gaia_id, keys, last_key_version);
+  TrustedVaultClientJni::storeKeys(env, reinterpret_cast<intptr_t>(this),
+                                   static_cast<int32_t>(security_domain_id_),
+                                   gaia_id, keys, last_key_version);
 }
 
 void TrustedVaultClientAndroid::MarkLocalKeysAsStale(
@@ -276,7 +269,7 @@ void TrustedVaultClientAndroid::MarkLocalKeysAsStale(
 
   // The Java implementation will eventually call
   // MarkLocalKeysAsStaleCompleted().
-  Java_TrustedVaultClient_markLocalKeysAsStale(
+  TrustedVaultClientJni::markLocalKeysAsStale(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_), request_id, account_info);
 }
@@ -294,7 +287,7 @@ void TrustedVaultClientAndroid::GetIsRecoverabilityDegraded(
 
   // The Java implementation will eventually call
   // MarkLocalKeysAsStaleCompleted().
-  Java_TrustedVaultClient_getIsRecoverabilityDegraded(
+  TrustedVaultClientJni::getIsRecoverabilityDegraded(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_), request_id, account_info);
 }
@@ -329,12 +322,12 @@ void TrustedVaultClientAndroid::AddTrustedRecoveryMethod(
       RegisterNewOngoingRequest(OngoingAddTrustedRecoveryMethod(std::move(cb)));
 
   JNIEnv* const env = jni_zero::AttachCurrentThread();
-  const jni_zero::ScopedJavaLocalRef<jbyteArray> java_public_key =
+  const jni_zero::ScopedJavaLocalRef<JArray<int8_t>> java_public_key =
       base::android::ToJavaByteArray(env, public_key);
 
   // The Java implementation will eventually call
   // AddTrustedRecoveryMethodCompleted().
-  Java_TrustedVaultClient_addTrustedRecoveryMethod(
+  TrustedVaultClientJni::addTrustedRecoveryMethod(
       env, reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_), request_id, account_info,
       java_public_key, method_type_hint);
@@ -367,7 +360,7 @@ void TrustedVaultClientAndroid::CanEnroll(const CoreAccountInfo& account_info,
       RegisterNewOngoingRequest(OngoingCanEnroll(std::move(cb)));
 
   // The Java implementation will eventually call CanEnrollCompleted().
-  Java_TrustedVaultClient_canEnroll(
+  TrustedVaultClientJni::canEnroll(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_), request_id, account_info);
 }
@@ -383,7 +376,7 @@ void TrustedVaultClientAndroid::Enroll(
       RegisterNewOngoingRequest(OngoingEnroll(std::move(cb)));
 
   // The Java implementation will eventually call EnrollCompleted().
-  Java_TrustedVaultClient_enroll(
+  TrustedVaultClientJni::enroll(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       static_cast<int32_t>(security_domain_id_), request_id, account_info);
 }
@@ -406,14 +399,12 @@ TrustedVaultClientAndroid::GetAndUnregisterOngoingRequest(RequestId id) {
   return request;
 }
 
-static void JNI_TrustedVaultClient_RecordKeyRetrievalTrigger(JNIEnv* env,
-                                                             int trigger) {
+static void JNI_TrustedVaultClient_RecordKeyRetrievalTrigger(int trigger) {
   syncer::RecordKeyRetrievalTrigger(
       static_cast<TrustedVaultUserActionTriggerForUMA>(trigger));
 }
 
 static void JNI_TrustedVaultClient_RecordRecoverabilityDegradedFixTrigger(
-    JNIEnv* env,
     int trigger) {
   syncer::RecordRecoverabilityDegradedFixTrigger(
       static_cast<TrustedVaultUserActionTriggerForUMA>(trigger));

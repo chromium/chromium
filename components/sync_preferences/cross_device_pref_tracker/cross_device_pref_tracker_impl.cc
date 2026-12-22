@@ -44,12 +44,12 @@
 #include "components/sync_preferences/pref_service_syncable.h"
 
 #if BUILDFLAG(IS_ANDROID)
-#include "base/android/jni_array.h"
 #include "base/android/jni_string.h"
 #include "components/sync_preferences/cross_device_pref_tracker/android/timestamped_pref_value_bridge_android.h"
 #include "third_party/jni_zero/jni_zero.h"
 // Must come after all headers that specialize FromJniType() / ToJniType().
 #include "components/sync_preferences/cross_device_pref_tracker/android/jni_headers/CrossDevicePrefTracker_jni.h"
+#include "components/sync_preferences/cross_device_pref_tracker/android/jni_headers/TimestampedPrefValue_jni.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
 #if BUILDFLAG(IS_ANDROID)
@@ -583,8 +583,8 @@ CrossDevicePrefTrackerImpl::CrossDevicePrefTrackerImpl(
   // This needs to come at the start of the constructor; otherwise, methods we
   // call in the constructor will NPE.
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  java_object_.Reset(Java_CrossDevicePrefTracker_Constructor(
-      env, reinterpret_cast<intptr_t>(this)));
+  java_object_.Reset(
+      CrossDevicePrefTrackerJni::New(env, reinterpret_cast<intptr_t>(this)));
 #endif  // BUILDFLAG(IS_ANDROID)
 
   syncable_pref_observation_.Observe(profile_pref_service_);
@@ -779,8 +779,7 @@ void CrossDevicePrefTrackerImpl::Shutdown() {
   sync_service_ = nullptr;
 
 #if BUILDFLAG(IS_ANDROID)
-  Java_CrossDevicePrefTracker_clearNativePtr(jni_zero::AttachCurrentThread(),
-                                             java_object_);
+  java_object_->clearNativePtr(jni_zero::AttachCurrentThread());
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 
@@ -1084,8 +1083,8 @@ void CrossDevicePrefTrackerImpl::NotifyRemotePrefChanged(
 
 #if BUILDFLAG(IS_ANDROID)
   TimestampedPrefValueBridge bridge(timestamped_value);
-  Java_CrossDevicePrefTracker_onRemotePrefChanged(
-      jni_zero::AttachCurrentThread(), java_object_, tracked_pref_name.data(),
+  java_object_->onRemotePrefChanged(
+      jni_zero::AttachCurrentThread(), tracked_pref_name.data(),
       bridge.GetJavaObject(), static_cast<int>(remote_device_info.os_type()),
       static_cast<int>(remote_device_info.form_factor()));
 #endif  // BUILDFLAG(IS_ANDROID)
@@ -1347,9 +1346,8 @@ void CrossDevicePrefTrackerImpl::RefreshServiceStatusAndSyncState() {
   }
 
 #if BUILDFLAG(IS_ANDROID)
-  Java_CrossDevicePrefTracker_onServiceStatusChanged(
-      jni_zero::AttachCurrentThread(), java_object_,
-      static_cast<int>(service_status_));
+  java_object_->onServiceStatusChanged(jni_zero::AttachCurrentThread(),
+                                       static_cast<int>(service_status_));
 #endif  // BUILDFLAG(IS_ANDROID)
 }
 
@@ -1389,8 +1387,9 @@ CrossDevicePrefTracker::DeviceFilter ToDeviceFilter(
 }  // namespace
 
 // Return the Java object that allows access to the CrossDevicePrefTracker.
-ScopedJavaLocalRef<jobject> CrossDevicePrefTrackerImpl::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_object_);
+ScopedJavaLocalRef<JCrossDevicePrefTracker>
+CrossDevicePrefTrackerImpl::GetJavaObject() {
+  return ScopedJavaLocalRef<JCrossDevicePrefTracker>(java_object_);
 }
 
 // Java versions of query methods.
@@ -1398,13 +1397,14 @@ int CrossDevicePrefTrackerImpl::GetServiceStatus(JNIEnv* env) const {
   return static_cast<int>(GetServiceStatus());
 }
 
-ScopedJavaLocalRef<jobjectArray> CrossDevicePrefTrackerImpl::GetValues(
+ScopedJavaLocalRef<JArray<JTimestampedPrefValue<jobject>>>
+CrossDevicePrefTrackerImpl::GetValues(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> pref_name,
     std::optional<int> os_type,
     std::optional<int> form_factor,
     std::optional<int64_t> max_sync_recency_microseconds) const {
-  std::vector<ScopedJavaLocalRef<jobject>> result;
+  std::vector<ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>> result;
   std::vector<TimestampedPrefValue> timestamped_pref_values = GetValues(
       base::android::ConvertJavaStringToUTF8(env, pref_name),
       ToDeviceFilter(os_type, form_factor, max_sync_recency_microseconds));
@@ -1412,10 +1412,14 @@ ScopedJavaLocalRef<jobjectArray> CrossDevicePrefTrackerImpl::GetValues(
     TimestampedPrefValueBridge bridge(timestamped_pref_value);
     result.push_back(bridge.GetJavaObject());
   }
-  return base::android::ToJavaArrayOfObjects(env, result);
+  return jni_zero::NewArray(
+      env, result,
+      org_chromium_components_sync_1preferences_cross_1device_1pref_1tracker_TimestampedPrefValue_clazz(
+          env));
 }
 
-ScopedJavaLocalRef<jobject> CrossDevicePrefTrackerImpl::GetMostRecentValue(
+ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>
+CrossDevicePrefTrackerImpl::GetMostRecentValue(
     JNIEnv* env,
     jni_zero::JavaRef<jstring> pref_name,
     std::optional<int> os_type,

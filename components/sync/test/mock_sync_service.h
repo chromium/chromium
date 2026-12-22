@@ -42,7 +42,7 @@ class MockSyncService : public SyncService {
   syncer::SyncUserSettings* GetUserSettings() override;
   const syncer::SyncUserSettings* GetUserSettings() const override;
 #if BUILDFLAG(IS_ANDROID)
-  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<jobject>,
+  MOCK_METHOD(jni_zero::ScopedJavaLocalRef<JSyncService>,
               GetJavaObject,
               (),
               (override));

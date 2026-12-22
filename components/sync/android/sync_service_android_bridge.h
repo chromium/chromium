@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "base/memory/raw_ptr.h"
+#include "components/sync/android/jni_headers/SyncServiceImpl_shared_jni.h"
 #include "components/sync/android/jni_headers/SyncService_shared_jni.h"
 #include "components/sync/service/sync_service_observer.h"
 #include "google_apis/gaia/google_service_auth_error.h"
@@ -32,8 +33,8 @@ class SyncService;
 // Must only be accessed from the UI thread.
 class SyncServiceAndroidBridge : public SyncServiceObserver {
  public:
-  // `j_sync_service` must be an object implementing the SyncService interface.
-  static SyncService* FromJavaObject(jni_zero::JavaRef<jobject> j_sync_service);
+  static SyncService* FromJavaObject(
+      jni_zero::JavaRef<JSyncService> j_sync_service);
 
   // `native_sync_service` and `identity_manager` must be non-null and outlive
   // this object.
@@ -44,7 +45,7 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
   SyncServiceAndroidBridge(const SyncServiceAndroidBridge&) = delete;
   SyncServiceAndroidBridge& operator=(const SyncServiceAndroidBridge&) = delete;
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject();
+  jni_zero::ScopedJavaLocalRef<JSyncService> GetJavaObject();
 
   // SyncServiceObserver:
   void OnStateChanged(SyncService* sync) override;
@@ -57,11 +58,14 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
   bool IsEngineInitialized();
   std::vector<int32_t> GetActiveDataTypes();
   std::vector<int32_t> GetSelectedTypes();
-  void GetTypesWithUnsyncedData(JNIEnv* env,
-                                jni_zero::JavaRef<jobject> callback);
-  void GetLocalDataDescriptions(JNIEnv* env,
-                                const std::vector<int32_t>& types,
-                                jni_zero::JavaRef<jobject> callback);
+  void GetTypesWithUnsyncedData(
+      JNIEnv* env,
+      jni_zero::JavaRef<JCallback<JSet<JInteger>>> callback);
+  void GetLocalDataDescriptions(
+      JNIEnv* env,
+      const std::vector<int32_t>& types,
+      jni_zero::JavaRef<JCallback<JHashMap<JInteger, JLocalDataDescription>>>
+          callback);
   void TriggerLocalDataMigration(const std::vector<int32_t>& types);
   bool IsTypeManagedByPolicy(int32_t type);
   bool IsTypeManagedByCustodian(int32_t type);
@@ -80,9 +84,10 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
   bool SetDecryptionPassphrase(const std::string& passphrase);
   // Returns 0 if there's no passphrase time.
   int64_t GetExplicitPassphraseTime();
-  void GetAllNodes(JNIEnv* env, jni_zero::JavaRef<jobject> callback);
+  void GetAllNodes(JNIEnv* env,
+                   jni_zero::JavaRef<JCallback<JJSONArray>> callback);
   GoogleServiceAuthError GetAuthError();
-  jni_zero::ScopedJavaLocalRef<jobject> GetAccountInfo(JNIEnv* env);
+  jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> GetAccountInfo(JNIEnv* env);
   bool IsPassphrasePromptMutedForCurrentProductVersion();
   void MarkPassphrasePromptMutedForCurrentProductVersion();
   bool ShouldOfferTrustedVaultOptIn();
@@ -98,7 +103,7 @@ class SyncServiceAndroidBridge : public SyncServiceObserver {
   const raw_ptr<SyncService> native_sync_service_;
 
   // Java-side SyncServiceImpl object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JSyncServiceImpl> java_ref_;
 };
 
 }  // namespace syncer

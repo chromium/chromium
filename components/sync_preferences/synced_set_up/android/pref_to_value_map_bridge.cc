@@ -14,13 +14,15 @@
 namespace sync_preferences::synced_set_up {
 
 static jni_zero::JniUniquePtr<PrefToValueMapBridge>
-JNI_PrefToValueMapBridge_Init(JNIEnv* env,
-                              jni_zero::JavaRef<jobject> j_caller) {
+JNI_PrefToValueMapBridge_Init(
+    JNIEnv* env,
+    jni_zero::JavaRef<JPrefToValueMapBridge> j_caller) {
   return jni_zero::MakeUnique<PrefToValueMapBridge>(env, j_caller);
 }
 
-PrefToValueMapBridge::PrefToValueMapBridge(JNIEnv* env,
-                                           jni_zero::JavaRef<jobject> j_obj)
+PrefToValueMapBridge::PrefToValueMapBridge(
+    JNIEnv* env,
+    jni_zero::JavaRef<JPrefToValueMapBridge> j_obj)
     : jobj_(env, j_obj) {}
 
 PrefToValueMapBridge::~PrefToValueMapBridge() = default;
@@ -28,25 +30,24 @@ PrefToValueMapBridge::~PrefToValueMapBridge() = default;
 void PrefToValueMapBridge::PutStringValue(JNIEnv* env,
                                           std::string_view key,
                                           std::string_view value) {
-  Java_PrefToValueMapBridge_putStringValue(env, GetJavaObject(env), key, value);
+  GetJavaObject(env)->putStringValue(env, key, value);
 }
 
 void PrefToValueMapBridge::PutIntValue(JNIEnv* env,
                                        std::string_view key,
                                        int value) {
-  Java_PrefToValueMapBridge_putIntValue(env, GetJavaObject(env), key, value);
+  GetJavaObject(env)->putIntValue(env, key, value);
 }
 
 void PrefToValueMapBridge::PutBooleanValue(JNIEnv* env,
                                            std::string_view key,
                                            bool value) {
-  Java_PrefToValueMapBridge_putBooleanValue(env, GetJavaObject(env), key,
-                                            value);
+  GetJavaObject(env)->putBooleanValue(env, key, value);
 }
 
-jni_zero::ScopedJavaLocalRef<jobject> PrefToValueMapBridge::GetJavaObject(
-    JNIEnv* env) const {
-  jni_zero::ScopedJavaLocalRef<jobject> obj = jobj_.get(env);
+jni_zero::ScopedJavaLocalRef<JPrefToValueMapBridge>
+PrefToValueMapBridge::GetJavaObject(JNIEnv* env) const {
+  jni_zero::ScopedJavaLocalRef<JPrefToValueMapBridge> obj = jobj_.get(env);
   CHECK(obj);
   return obj;
 }

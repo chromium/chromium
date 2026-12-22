@@ -477,8 +477,8 @@ jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> ConvertToJavaCoreAccountInfo(
     JNIEnv* env,
     const CoreAccountInfo& account_info) {
   CHECK(!account_info.IsEmpty());
-  return signin::Java_CoreAccountInfo_Constructor(
-      env, account_info.account_id, account_info.email, account_info.gaia);
+  return CoreAccountInfoJni::New(env, account_info.account_id,
+                                 account_info.email, account_info.gaia);
 }
 
 jni_zero::ScopedJavaLocalRef<JAccountInfo> ConvertToJavaAccountInfo(
@@ -496,12 +496,12 @@ jni_zero::ScopedJavaLocalRef<JAccountInfo> ConvertToJavaAccountInfo(
                                                   : *maybe_hosted_domain)
           : nullptr;
   std::optional<gfx::Image> maybe_account_image = account_info.GetAvatarImage();
-  jni_zero::ScopedJavaLocalRef<jobject> account_image =
+  jni_zero::ScopedJavaLocalRef<JBitmap> account_image =
       maybe_account_image.has_value()
           ? gfx::ConvertToJavaBitmap(
                 *maybe_account_image->AsImageSkia().bitmap())
           : nullptr;
-  return signin::Java_AccountInfo_Constructor(
+  return AccountInfoJni::New(
       env, account_info.GetAccountId(), std::string(account_info.GetEmail()),
       account_info.GetGaiaId(),
       std::string(account_info.GetFullName().value_or("")),
@@ -516,12 +516,9 @@ CoreAccountInfo ConvertFromJavaCoreAccountInfo(
     jni_zero::JavaRef<JCoreAccountInfo> j_core_account_info) {
   CHECK(j_core_account_info);
   CoreAccountInfo account;
-  account.account_id =
-      signin::Java_CoreAccountInfo_getId(env, j_core_account_info);
-  account.gaia =
-      signin::Java_CoreAccountInfo_getGaiaId(env, j_core_account_info);
-  account.email =
-      signin::Java_CoreAccountInfo_getEmail(env, j_core_account_info);
+  account.account_id = j_core_account_info->getId(env);
+  account.gaia = j_core_account_info->getGaiaId(env);
+  account.email = j_core_account_info->getEmail(env);
   return account;
 }
 
@@ -530,17 +527,17 @@ AccountInfo ConvertFromJavaAccountInfo(
     jni_zero::JavaRef<JAccountInfo> j_account_info) {
   CHECK(j_account_info);
 
-  AccountInfo::Builder builder(
-      signin::Java_CoreAccountInfo_getGaiaId(env, j_account_info),
-      signin::Java_CoreAccountInfo_getEmail(env, j_account_info));
-  builder.SetAccountId(signin::Java_CoreAccountInfo_getId(env, j_account_info));
-  if (std::string full_name =
-          signin::Java_AccountInfo_getFullName(env, j_account_info);
+  // AccountInfo extends CoreAccountInfo, and generated mirror types are flat.
+  jni_zero::JavaRef<JCoreAccountInfo> j_core_account_info =
+      j_account_info.As<JCoreAccountInfo>();
+  AccountInfo::Builder builder(j_core_account_info->getGaiaId(env),
+                               j_core_account_info->getEmail(env));
+  builder.SetAccountId(j_core_account_info->getId(env));
+  if (std::string full_name = j_account_info->getFullName(env);
       !full_name.empty()) {
     builder.SetFullName(full_name);
   }
-  if (std::string given_name =
-          signin::Java_AccountInfo_getGivenName(env, j_account_info);
+  if (std::string given_name = j_account_info->getGivenName(env);
       !given_name.empty()) {
     builder.SetGivenName(given_name);
   }
@@ -548,12 +545,12 @@ AccountInfo ConvertFromJavaAccountInfo(
   // converted to an empty std::string. Do not call `SetHostedDomain()` in this
   // case.
   if (std::string hosted_domain = base::android::ConvertJavaStringToUTF8(
-          signin::Java_AccountInfo_getRawHostedDomain(env, j_account_info));
+          j_account_info->getRawHostedDomain(env));
       !hosted_domain.empty()) {
     builder.SetHostedDomain(hosted_domain);
   }
   if (jni_zero::ScopedJavaLocalRef<JBitmap> account_image =
-          signin::Java_AccountInfo_getAccountImage(env, j_account_info);
+          j_account_info->getAccountImage(env);
       !account_image.is_null()) {
     const gfx::JavaBitmap account_image_bitmap(account_image);
     SkBitmap avatar = gfx::CreateSkBitmapFromJavaBitmap(account_image_bitmap);
@@ -562,7 +559,7 @@ AccountInfo ConvertFromJavaAccountInfo(
     builder.SetAvatarImage(avatar_image);
   }
   if (jni_zero::ScopedJavaLocalRef<JAccountCapabilities> j_capabilities =
-          signin::Java_AccountInfo_getAccountCapabilities(env, j_account_info);
+          j_account_info->getAccountCapabilities(env);
       !j_capabilities.is_null()) {
     const AccountCapabilities capabilities =
         AccountCapabilities::ConvertFromJavaAccountCapabilities(env,

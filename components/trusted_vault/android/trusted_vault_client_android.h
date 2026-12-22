@@ -5,6 +5,8 @@
 #ifndef COMPONENTS_TRUSTED_VAULT_ANDROID_TRUSTED_VAULT_CLIENT_ANDROID_H_
 #define COMPONENTS_TRUSTED_VAULT_ANDROID_TRUSTED_VAULT_CLIENT_ANDROID_H_
 
+#include <stdint.h>
+
 #include <map>
 #include <memory>
 #include <string>
@@ -47,48 +49,42 @@ class TrustedVaultClientAndroid : public TrustedVaultClient {
   // Called from Java to notify the completion of a FetchKeys() operation
   // previously initiated from C++ and identified by |request_id|. |gaia_id|
   // must match the user's ID.
-  void FetchKeysCompleted(JNIEnv* env,
-                          int32_t request_id,
+  void FetchKeysCompleted(int32_t request_id,
                           const std::string& gaia_id,
                           const std::vector<TrustedVaultKeyAndVersion>& keys);
 
   // Called from Java to notify the completion of a MarkLocalKeysAsStale()
   // operation previously initiated from C++ and identified by |request_id|.
-  void MarkLocalKeysAsStaleCompleted(JNIEnv* env,
-                                     int32_t request_id,
-                                     bool succeeded);
+  void MarkLocalKeysAsStaleCompleted(int32_t request_id, bool succeeded);
 
   // Called from Java to notify the completion of a
   // GetIsRecoverabilityDegraded() operation previously initiated from C++ and
   // identified by |request_id|.
-  void GetIsRecoverabilityDegradedCompleted(JNIEnv* env,
-                                            int32_t request_id,
+  void GetIsRecoverabilityDegradedCompleted(int32_t request_id,
                                             bool is_degraded);
 
   // Called from Java to notify the completion of a
   // AddTrustedRecoveryMethod() operation previously initiated from C++ and
   // identified by |request_id|.
-  void AddTrustedRecoveryMethodCompleted(JNIEnv* env,
-                                         int32_t request_id,
-                                         bool succeeded);
+  void AddTrustedRecoveryMethodCompleted(int32_t request_id, bool succeeded);
 
   // Called from Java to notify the completion of a `CanEnroll()` operation
   // previously initiated from C++ and identified by `request_id`.
-  void CanEnrollCompleted(JNIEnv* env, int32_t request_id, bool can_enroll);
+  void CanEnrollCompleted(int32_t request_id, bool can_enroll);
 
   // Called from Java to notify the completion of an `Enroll()` operation
   // previously initiated from C++ and identified by `request_id`.
   void EnrollCompleted(JNIEnv* env,
                        int32_t request_id,
-                       jni_zero::JavaRef<jbyteArray> key,
+                       jni_zero::JavaRef<JArray<int8_t>> key,
                        int32_t key_version);
 
   // Called from Java to notify that the keys in the vault may have changed.
-  void NotifyKeysChanged(JNIEnv* env, std::optional<int32_t> trigger);
+  void NotifyKeysChanged(std::optional<int32_t> trigger);
 
   // Called from Java to notify that the recoverability of the vault may have
   // changed.
-  void NotifyRecoverabilityChanged(JNIEnv* env);
+  void NotifyRecoverabilityChanged();
 
   // TrustedVaultClient implementation.
   void AddObserver(Observer* observer) override;

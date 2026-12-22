@@ -10,8 +10,8 @@ source_set("android") {
     "pref_to_value_map_bridge.cc",
     "pref_to_value_map_bridge.h",
   ]
+  public_deps = [ ":jni_headers" ]
   deps = [
-    ":jni_headers",
     "//base",
     "//third_party/jni_zero",
   ]

@@ -693,7 +693,6 @@ void AccountManagedStatusFinder::OutcomeDeterminedAsync(Outcome type) {
 
 #if BUILDFLAG(IS_ANDROID)
 static int64_t JNI_AccountManagedStatusFinder_CreateNativeObject(
-    JNIEnv* env,
     IdentityManager* identity_manager,
     const CoreAccountInfo& account,
     base::RepeatingClosure&& callback,
@@ -706,12 +705,11 @@ static int64_t JNI_AccountManagedStatusFinder_CreateNativeObject(
   return reinterpret_cast<intptr_t>(result.release());
 }
 
-void AccountManagedStatusFinder::DestroyNativeObject(JNIEnv* env) {
+void AccountManagedStatusFinder::DestroyNativeObject() {
   delete this;
 }
 
-int32_t AccountManagedStatusFinder::GetOutcomeFromNativeObject(
-    JNIEnv* env) const {
+int32_t AccountManagedStatusFinder::GetOutcomeFromNativeObject() const {
   return static_cast<int32_t>(GetOutcome());
 }
 #endif

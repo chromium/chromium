@@ -5,10 +5,9 @@
 #ifndef COMPONENTS_SIGNIN_INTERNAL_IDENTITY_MANAGER_ACCOUNT_CAPABILITIES_FETCHER_ANDROID_H_
 #define COMPONENTS_SIGNIN_INTERNAL_IDENTITY_MANAGER_ACCOUNT_CAPABILITIES_FETCHER_ANDROID_H_
 
-#include <jni.h>
-
 #include "base/memory/weak_ptr.h"
 #include "components/signin/internal/identity_manager/account_capabilities_fetcher.h"
+#include "components/signin/public/android/jni_headers/AccountCapabilitiesFetcher_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 // Android implementation of `AccountCapabilitiesFetcher`. It has a Java
@@ -35,10 +34,10 @@ class AccountCapabilitiesFetcherAndroid : public AccountCapabilitiesFetcher {
 
  private:
   void OnCapabilitiesFetchComplete(
-      jni_zero::JavaRef<jobject> account_capabilities);
+      jni_zero::JavaRef<JAccountCapabilities> account_capabilities);
 
   // A reference to the Java counterpart of this object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JAccountCapabilitiesFetcher> java_ref_;
 
   base::WeakPtrFactory<AccountCapabilitiesFetcherAndroid> weak_ptr_factory_{
       this};

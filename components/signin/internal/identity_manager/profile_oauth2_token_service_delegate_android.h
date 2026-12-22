@@ -14,6 +14,7 @@
 #include "components/signin/internal/identity_manager/account_tracker_service.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service.h"
 #include "components/signin/internal/identity_manager/profile_oauth2_token_service_delegate.h"
+#include "components/signin/public/android/jni_headers/ProfileOAuth2TokenServiceDelegate_shared_jni.h"
 #include "google_apis/gaia/google_service_auth_error.h"
 #include "third_party/jni_zero/jni_zero.h"
 
@@ -38,7 +39,8 @@ class ProfileOAuth2TokenServiceDelegateAndroid
   ~ProfileOAuth2TokenServiceDelegateAndroid() override;
 
   // Returns a reference to the corresponding Java OAuth2TokenService object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JProfileOAuth2TokenServiceDelegate>
+  GetJavaObject() override;
 
   // ProfileOAuth2TokenServiceDelegate overrides:
   bool RefreshTokenIsAvailable(const CoreAccountId& account_id) const override;
@@ -108,7 +110,7 @@ class ProfileOAuth2TokenServiceDelegateAndroid
   // Set accounts that have been advertised by OnRefreshTokenAvailable.
   void SetAccounts(const std::vector<CoreAccountId>& accounts);
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JProfileOAuth2TokenServiceDelegate> java_ref_;
 
   // Accounts that have been advertised by OnRefreshTokenAvailable.
   std::vector<CoreAccountId> accounts_;

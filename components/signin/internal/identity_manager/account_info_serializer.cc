@@ -34,7 +34,7 @@ JNI_AccountInfoSerializer_AccountInfoToJsonString(
   return base::android::ConvertUTF8ToJavaString(env, json_string);
 }
 
-static jni_zero::ScopedJavaLocalRef<jobject>
+static jni_zero::ScopedJavaLocalRef<JAccountInfo>
 JNI_AccountInfoSerializer_JsonStringToAccountInfo(
     JNIEnv* env,
     const std::string& json_string) {

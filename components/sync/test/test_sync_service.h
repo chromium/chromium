@@ -125,7 +125,7 @@ class TestSyncService : public SyncService {
 
   // SyncService implementation.
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JSyncService> GetJavaObject() override;
 #endif  // BUILDFLAG(IS_ANDROID)
 
   TestSyncUserSettings* GetUserSettings() override;

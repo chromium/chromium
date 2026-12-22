@@ -12,7 +12,7 @@ source_set("timestamped_pref_value") {
       "android/timestamped_pref_value_bridge_android.cc",
       "android/timestamped_pref_value_bridge_android.h",
     ]
-    deps += [ "android:jni_headers" ]
+    public_deps = [ "android:jni_headers" ]
   }
 }
 
@@ -41,10 +41,8 @@ source_set("cross_device_pref_tracker") {
   ]
 
   if (is_android) {
-    deps += [
-      "android:jni_headers",
-      "//third_party/jni_zero",
-    ]
+    public_deps = [ "android:jni_headers" ]
+    deps += [ "//third_party/jni_zero" ]
   }
 }
 

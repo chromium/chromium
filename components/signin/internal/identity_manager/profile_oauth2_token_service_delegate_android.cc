@@ -107,9 +107,9 @@ void AndroidAccessTokenFetcher::Start(const std::string& client_id,
                          weak_factory_.GetWeakPtr())));
 
   // Call into Java to get a new token.
-  signin::Java_ProfileOAuth2TokenServiceDelegate_getAccessTokenFromNative(
-      env, oauth2_token_service_delegate_->GetJavaObject(), account_info_,
-      j_scope, reinterpret_cast<intptr_t>(heap_callback.release()));
+  oauth2_token_service_delegate_->GetJavaObject()->getAccessTokenFromNative(
+      env, account_info_, j_scope,
+      reinterpret_cast<intptr_t>(heap_callback.release()));
 }
 
 void AndroidAccessTokenFetcher::CancelRequest() {
@@ -167,8 +167,8 @@ ProfileOAuth2TokenServiceDelegateAndroid::
   DCHECK(account_tracker_service_);
 
   JNIEnv* env = AttachCurrentThread();
-  ScopedJavaLocalRef<jobject> local_java_ref =
-      signin::Java_ProfileOAuth2TokenServiceDelegate_Constructor(
+  ScopedJavaLocalRef<JProfileOAuth2TokenServiceDelegate> local_java_ref =
+      ProfileOAuth2TokenServiceDelegateJni::New(
           env, reinterpret_cast<intptr_t>(this));
   java_ref_.Reset(env, local_java_ref);
 }
@@ -176,9 +176,9 @@ ProfileOAuth2TokenServiceDelegateAndroid::
 ProfileOAuth2TokenServiceDelegateAndroid::
     ~ProfileOAuth2TokenServiceDelegateAndroid() = default;
 
-ScopedJavaLocalRef<jobject>
+ScopedJavaLocalRef<JProfileOAuth2TokenServiceDelegate>
 ProfileOAuth2TokenServiceDelegateAndroid::GetJavaObject() {
-  return ScopedJavaLocalRef<jobject>(java_ref_);
+  return ScopedJavaLocalRef<JProfileOAuth2TokenServiceDelegate>(java_ref_);
 }
 
 bool ProfileOAuth2TokenServiceDelegateAndroid::RefreshTokenIsAvailable(
@@ -239,8 +239,7 @@ void ProfileOAuth2TokenServiceDelegateAndroid::OnAccessTokenInvalidated(
   ScopedJavaLocalRef<jstring> j_access_token =
       ConvertUTF8ToJavaString(env, access_token);
   CHECK(!access_token.empty());
-  signin::Java_ProfileOAuth2TokenServiceDelegate_invalidateAccessToken(
-      env, java_ref_, j_access_token);
+  java_ref_->invalidateAccessToken(env, j_access_token);
 }
 
 void ProfileOAuth2TokenServiceDelegateAndroid::

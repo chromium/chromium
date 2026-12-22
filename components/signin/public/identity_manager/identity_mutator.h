@@ -51,8 +51,7 @@ class JniIdentityMutator {
   //   - setting the primary account is allowed,
   //   - the account username is allowed by policy,
   //   - there is not already a primary account set.
-  int32_t SetPrimaryAccount(JNIEnv* env,
-                            const CoreAccountId& primary_account_id,
+  int32_t SetPrimaryAccount(const CoreAccountId& primary_account_id,
                             int32_t access_point,
                             base::OnceClosure&& prefs_committed_callback);
 
@@ -64,7 +63,6 @@ class JniIdentityMutator {
   //   - the account username is allowed by policy,
   //   - there is not already a primary account set.
   int32_t SetPrimaryAccountWithSyncConsentForTesting(
-      JNIEnv* env,
       const CoreAccountId& primary_account_id,
       int32_t access_point,
       base::OnceClosure&& prefs_committed_callback);
@@ -72,7 +70,7 @@ class JniIdentityMutator {
   // Removes the primary account and revokes the sync consent, but keep the
   // accounts signed in to the web and the tokens. Returns true if the action
   // was successful and false if there was no primary account set.
-  bool RemovePrimaryAccountButKeepTokens(JNIEnv* env, int32_t source_metric);
+  bool RemovePrimaryAccountButKeepTokens(int32_t source_metric);
 
   // Called by java to seed the accounts in the token service with system
   // accounts.

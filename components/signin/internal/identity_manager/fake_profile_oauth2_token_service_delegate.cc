@@ -286,8 +286,8 @@ bool FakeProfileOAuth2TokenServiceDelegate::FixAccountErrorIfPossible() {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JProfileOAuth2TokenServiceDelegate>
 FakeProfileOAuth2TokenServiceDelegate::GetJavaObject() {
-  return jni_zero::ScopedJavaLocalRef<jobject>();
+  return nullptr;
 }
 #endif

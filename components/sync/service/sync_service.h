@@ -25,6 +25,7 @@
 #include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/sync/android/jni_headers/SyncService_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -289,7 +290,7 @@ class SyncService : public KeyedService {
 
 #if BUILDFLAG(IS_ANDROID)
   // Return the java object that allows access to the SyncService.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JSyncService> GetJavaObject() = 0;
 #endif  // BUILDFLAG(IS_ANDROID)
 
   //////////////////////////////////////////////////////////////////////////////

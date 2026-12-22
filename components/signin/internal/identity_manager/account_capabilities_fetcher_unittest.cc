@@ -66,20 +66,19 @@ class TestSupportAndroid {
  public:
   TestSupportAndroid() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    jni_zero::ScopedJavaLocalRef<jobject> java_ref =
-        signin::Java_AccountCapabilitiesFetcherTestUtil_Constructor(env);
+    jni_zero::ScopedJavaLocalRef<JAccountCapabilitiesFetcherTestUtil> java_ref =
+        AccountCapabilitiesFetcherTestUtilJni::New(env);
     java_test_util_ref_.Reset(env, java_ref);
   }
 
   ~TestSupportAndroid() {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    signin::Java_AccountCapabilitiesFetcherTestUtil_destroy(
-        env, java_test_util_ref_);
+    java_test_util_ref_->destroy(env);
   }
 
   void AddAccount(const CoreAccountInfo& account_info) {
-    signin::Java_AccountCapabilitiesFetcherTestUtil_expectAccount(
-        jni_zero::AttachCurrentThread(), java_test_util_ref_, account_info);
+    java_test_util_ref_->expectAccount(jni_zero::AttachCurrentThread(),
+                                       account_info);
   }
 
   std::unique_ptr<AccountCapabilitiesFetcher> CreateFetcher(
@@ -131,12 +130,12 @@ class TestSupportAndroid {
   void ReturnFetchResults(const CoreAccountInfo& account_info,
                           const AccountCapabilities& capabilities) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    signin::Java_AccountCapabilitiesFetcherTestUtil_returnCapabilities(
-        env, java_test_util_ref_, account_info,
-        capabilities.ConvertToJavaAccountCapabilities(env));
+    java_test_util_ref_->returnCapabilities(
+        env, account_info, capabilities.ConvertToJavaAccountCapabilities(env));
   }
 
-  jni_zero::ScopedJavaGlobalRef<jobject> java_test_util_ref_;
+  jni_zero::ScopedJavaGlobalRef<JAccountCapabilitiesFetcherTestUtil>
+      java_test_util_ref_;
 };
 
 using TestSupport = TestSupportAndroid;

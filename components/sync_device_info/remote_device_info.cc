@@ -166,9 +166,9 @@ ScopedJavaLocalRef<JRemoteDeviceInfo>
 ToJniTrait<JRemoteDeviceInfo, syncer::RemoteDeviceInfo>::Convert(
     JNIEnv* env,
     const syncer::RemoteDeviceInfo& input) {
-  return syncer::Java_RemoteDeviceInfo_Constructor(
-      env, input.device_name, input.cache_guid, input.form_factor,
-      input.os_type, input.GetLastActiveTimeForDisplay());
+  return RemoteDeviceInfoJni::New(env, input.device_name, input.cache_guid,
+                                  input.form_factor, input.os_type,
+                                  input.GetLastActiveTimeForDisplay());
 }
 
 }  // namespace jni_zero

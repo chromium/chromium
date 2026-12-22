@@ -40,10 +40,9 @@
 #if BUILDFLAG(IS_ANDROID)
 #include "base/containers/flat_map.h"
 #include "base/time/time.h"
-#include "components/signin/public/android/jni_headers/AccountInfo_shared_jni.h"
+#include "components/signin/public/android/jni_headers/IdentityManagerImpl_shared_jni.h"
 #include "components/signin/public/android/jni_headers/IdentityManager_shared_jni.h"
 #include "components/signin/public/android/jni_headers/IdentityMutator_shared_jni.h"
-#include "google_apis/gaia/android/jni_headers/CoreAccountId_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -588,7 +587,7 @@ class IdentityManager : public KeyedService,
       jni_zero::JavaRef<jstring> j_email) const;
 
   // Returns true if the browser allows the primary account to be cleared.
-  bool IsClearPrimaryAccountAllowed(JNIEnv* env) const;
+  bool IsClearPrimaryAccountAllowed() const;
 #endif
 
   // Returns a weak pointer of this.
@@ -833,9 +832,8 @@ class IdentityManager : public KeyedService,
       diagnostics_observation_list_;
 
 #if BUILDFLAG(IS_ANDROID)
-  // Java-side IdentityManager object. Typed as the interface rather than
-  // IdentityManagerImpl to avoid exposing the implementation in this header.
-  jni_zero::ScopedJavaGlobalRef<JIdentityManager> java_identity_manager_;
+  // Java-side IdentityManagerImpl object.
+  jni_zero::ScopedJavaGlobalRef<JIdentityManagerImpl> java_identity_manager_;
 #endif
   base::WeakPtrFactory<IdentityManager> weak_pointer_factory_;
 };

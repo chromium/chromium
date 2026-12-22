@@ -30,6 +30,7 @@
 #include "net/base/backoff_entry.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/signin/public/android/jni_headers/ProfileOAuth2TokenServiceDelegate_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif
 
@@ -299,7 +300,8 @@ class ProfileOAuth2TokenServiceDelegate {
       const std::optional<CoreAccountId>& primary_account_id) {}
 
   // Returns a reference to the corresponding Java object.
-  virtual jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() = 0;
+  virtual jni_zero::ScopedJavaLocalRef<JProfileOAuth2TokenServiceDelegate>
+  GetJavaObject() = 0;
 #endif
 
   // If set, this callback will be invoked when a new refresh token is

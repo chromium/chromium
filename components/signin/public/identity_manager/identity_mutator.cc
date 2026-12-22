@@ -28,7 +28,6 @@ JniIdentityMutator::JniIdentityMutator(IdentityMutator* identity_mutator)
     : identity_mutator_(identity_mutator) {}
 
 int32_t JniIdentityMutator::SetPrimaryAccount(
-    JNIEnv* env,
     const CoreAccountId& primary_account_id,
     int32_t j_access_point,
     base::OnceClosure&& prefs_committed_callback) {
@@ -39,7 +38,6 @@ int32_t JniIdentityMutator::SetPrimaryAccount(
 }
 
 int32_t JniIdentityMutator::SetPrimaryAccountWithSyncConsentForTesting(
-    JNIEnv* env,
     const CoreAccountId& primary_account_id,
     int32_t j_access_point,
     base::OnceClosure&& prefs_committed_callback) {
@@ -64,7 +62,6 @@ JniIdentityMutator::SetPrimaryAccountImpl(
 }
 
 bool JniIdentityMutator::RemovePrimaryAccountButKeepTokens(
-    JNIEnv* env,
     int32_t source_metric) {
   PrimaryAccountMutator* primary_account_mutator =
       identity_mutator_->GetPrimaryAccountMutator();
@@ -114,7 +111,7 @@ IdentityMutator::IdentityMutator(
 
 #if BUILDFLAG(IS_ANDROID)
   jni_identity_mutator_.reset(new JniIdentityMutator(this));
-  java_identity_mutator_ = Java_IdentityMutator_Constructor(
+  java_identity_mutator_ = IdentityMutatorJni::New(
       jni_zero::AttachCurrentThread(),
       reinterpret_cast<intptr_t>(jni_identity_mutator_.get()));
 #endif
@@ -123,8 +120,7 @@ IdentityMutator::IdentityMutator(
 IdentityMutator::~IdentityMutator() {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_mutator_) {
-    Java_IdentityMutator_destroy(jni_zero::AttachCurrentThread(),
-                                 java_identity_mutator_);
+    java_identity_mutator_->destroy(jni_zero::AttachCurrentThread());
   }
 #endif
 }

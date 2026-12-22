@@ -98,7 +98,7 @@ IdentityManager::IdentityManager(IdentityManager::InitParameters&& parameters)
 #if BUILDFLAG(IS_ANDROID)
   // TODO(crbug.com/572579970): Remove passing IdentityMutator Java object once
   // refresh tokens loading state is moved to native IdentityManager.
-  java_identity_manager_ = Java_IdentityManagerImpl_create(
+  java_identity_manager_ = IdentityManagerImplJni::create(
       jni_zero::AttachCurrentThread(), reinterpret_cast<intptr_t>(this),
       token_service_->GetDelegate()->GetJavaObject(),
       identity_mutator_->GetJavaObject());
@@ -108,8 +108,7 @@ IdentityManager::IdentityManager(IdentityManager::InitParameters&& parameters)
 IdentityManager::~IdentityManager() {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    Java_IdentityManagerImpl_destroy(jni_zero::AttachCurrentThread(),
-                                     java_identity_manager_);
+    java_identity_manager_->destroy(jni_zero::AttachCurrentThread());
   }
 #endif
 }
@@ -482,7 +481,10 @@ void IdentityManager::PrepareForAddingNewAccount() {
 jni_zero::ScopedJavaLocalRef<JIdentityManager> IdentityManager::GetJavaObject()
     const {
   DCHECK(java_identity_manager_);
-  return jni_zero::ScopedJavaLocalRef<JIdentityManager>(java_identity_manager_);
+  // IdentityManagerImpl implements IdentityManager, and generated mirror types
+  // are flat.
+  return jni_zero::ScopedJavaLocalRef<JIdentityManager>(
+      java_identity_manager_.As<JIdentityManager>());
 }
 
 // static
@@ -492,8 +494,10 @@ IdentityManager* IdentityManager::FromJavaObject(
   if (!j_identity_manager) {
     return nullptr;
   }
+  // IdentityManagerImpl is the only native-backed IdentityManager
+  // implementation and defines getNativePointer().
   return reinterpret_cast<IdentityManager*>(
-      Java_IdentityManagerImpl_getNativePointer(env, j_identity_manager));
+      j_identity_manager.As<JIdentityManagerImpl>()->getNativePointer(env));
 }
 
 jni_zero::ScopedJavaLocalRef<JIdentityMutator>
@@ -536,7 +540,7 @@ IdentityManager::FindExtendedAccountInfoByEmailAddress(
   return ConvertToJavaAccountInfo(env, account_info);
 }
 
-bool IdentityManager::IsClearPrimaryAccountAllowed(JNIEnv* env) const {
+bool IdentityManager::IsClearPrimaryAccountAllowed() const {
   return signin_client_->IsClearPrimaryAccountAllowed();
 }
 #endif
@@ -616,8 +620,7 @@ void IdentityManager::OnPrimaryAccountChanged(
     jni_zero::ScopedJavaLocalRef<JPrimaryAccountChangeEvent> event =
         ConvertToJavaPrimaryAccountChangeEvent(env, event_details);
     if (event) {
-      Java_IdentityManagerImpl_onPrimaryAccountChanged(
-          env, java_identity_manager_, event);
+      java_identity_manager_->onPrimaryAccountChanged(env, event);
     }
   }
 #endif
@@ -641,9 +644,8 @@ void IdentityManager::OnRefreshTokenAvailable(const CoreAccountId& account_id) {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_IdentityManagerImpl_onRefreshTokenUpdatedForAccount(
-        env, java_identity_manager_,
-        ConvertToJavaCoreAccountInfo(env, account_info));
+    java_identity_manager_->onRefreshTokenUpdatedForAccount(
+        env, ConvertToJavaCoreAccountInfo(env, account_info));
   }
 #endif
 }
@@ -655,9 +657,8 @@ void IdentityManager::OnRefreshTokenRevoked(const CoreAccountId& account_id) {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_IdentityManagerImpl_onRefreshTokenRemovedForAccount(
-        env, java_identity_manager_,
-        ConvertToJavaCoreAccountId(env, account_id));
+    java_identity_manager_->onRefreshTokenRemovedForAccount(
+        env, ConvertToJavaCoreAccountId(env, account_id));
   }
 #endif
 }
@@ -668,8 +669,8 @@ void IdentityManager::OnRefreshTokensLoaded() {
   }
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    Java_IdentityManagerImpl_onRefreshTokensLoaded(
-        jni_zero::AttachCurrentThread(), java_identity_manager_);
+    java_identity_manager_->onRefreshTokensLoaded(
+        jni_zero::AttachCurrentThread());
   }
 #endif
 }
@@ -680,8 +681,8 @@ void IdentityManager::OnEndBatchChanges() {
   }
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    Java_IdentityManagerImpl_onEndBatchOfRefreshTokenStateChanges(
-        jni_zero::AttachCurrentThread(), java_identity_manager_);
+    java_identity_manager_->onEndBatchOfRefreshTokenStateChanges(
+        jni_zero::AttachCurrentThread());
   }
 #endif
 }
@@ -731,8 +732,8 @@ void IdentityManager::OnGaiaCookieDeletedByUserAction() {
   }
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
-    Java_IdentityManagerImpl_onAccountsCookieDeletedByUserAction(
-        jni_zero::AttachCurrentThread(), java_identity_manager_);
+    java_identity_manager_->onAccountsCookieDeletedByUserAction(
+        jni_zero::AttachCurrentThread());
   }
 #endif
 }
@@ -801,8 +802,8 @@ void IdentityManager::OnAccountUpdated(const AccountInfo& info) {
 #if BUILDFLAG(IS_ANDROID)
   if (java_identity_manager_) {
     JNIEnv* env = jni_zero::AttachCurrentThread();
-    Java_IdentityManagerImpl_onExtendedAccountInfoUpdated(
-        env, java_identity_manager_, ConvertToJavaAccountInfo(env, info));
+    java_identity_manager_->onExtendedAccountInfoUpdated(
+        env, ConvertToJavaAccountInfo(env, info));
   }
 #endif
 }

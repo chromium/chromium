@@ -145,7 +145,8 @@ void PrintTo(const LocalDataDescription& local_data_description,
 #if BUILDFLAG(IS_ANDROID)
 // Constructs a Java LocalDataDescription from the provided C++
 // LocalDataDescription
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaLocalDataDescription(
+jni_zero::ScopedJavaLocalRef<JLocalDataDescription>
+ConvertToJavaLocalDataDescription(
     JNIEnv* env,
     const syncer::LocalDataDescription& local_data_description);
 #endif

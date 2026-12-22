@@ -5,6 +5,7 @@
 #ifndef COMPONENTS_SYNC_PREFERENCES_CROSS_DEVICE_PREF_TRACKER_ANDROID_TIMESTAMPED_PREF_VALUE_BRIDGE_ANDROID_H_
 #define COMPONENTS_SYNC_PREFERENCES_CROSS_DEVICE_PREF_TRACKER_ANDROID_TIMESTAMPED_PREF_VALUE_BRIDGE_ANDROID_H_
 
+#include "components/sync_preferences/cross_device_pref_tracker/android/jni_headers/TimestampedPrefValue_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 
 namespace sync_preferences {
@@ -26,11 +27,12 @@ class TimestampedPrefValueBridge {
       delete;
 
   // Returns a local reference to the Java object.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() const;
+  jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>> GetJavaObject()
+      const;
 
  private:
   // The Java counterpart, owned by this C++ object.
-  jni_zero::ScopedJavaGlobalRef<jobject> java_ref_;
+  jni_zero::ScopedJavaGlobalRef<JTimestampedPrefValue<jobject>> java_ref_;
 };
 
 }  // namespace sync_preferences

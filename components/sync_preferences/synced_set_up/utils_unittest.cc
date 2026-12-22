@@ -72,30 +72,33 @@ class TestCrossDevicePrefTracker
   }
 
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override {
-    return jni_zero::ScopedJavaLocalRef<jobject>();
+  jni_zero::ScopedJavaLocalRef<JCrossDevicePrefTracker> GetJavaObject()
+      override {
+    return nullptr;
   }
 
   int GetServiceStatus(JNIEnv* env) const override {
     return static_cast<int>(GetServiceStatus());
   }
 
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetValues(
+  jni_zero::ScopedJavaLocalRef<JArray<JTimestampedPrefValue<jobject>>>
+  GetValues(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const override {
-    return jni_zero::ScopedJavaLocalRef<jobjectArray>();
+    return nullptr;
   }
 
-  jni_zero::ScopedJavaLocalRef<jobject> GetMostRecentValue(
+  jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>
+  GetMostRecentValue(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const override {
-    return jni_zero::ScopedJavaLocalRef<jobject>();
+    return nullptr;
   }
 #endif  // BUILDFLAG(IS_ANDROID)
 

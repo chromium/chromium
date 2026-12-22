@@ -85,10 +85,8 @@ source_set("identity_manager") {
       "profile_oauth2_token_service_delegate_android.cc",
       "profile_oauth2_token_service_delegate_android.h",
     ]
-    deps += [
-      "//components/signin/public/android:jni_headers",
-      "//google_apis/gaia/android:jni_headers",
-    ]
+    public_deps += [ "//components/signin/public/android:jni_headers" ]
+    deps += [ "//google_apis/gaia/android:jni_headers" ]
   } else {
     sources += [
       "account_capabilities_fetcher_gaia.cc",

@@ -97,17 +97,17 @@ void PrintTo(const LocalDataDescription& desc, std::ostream* os) {
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> ConvertToJavaLocalDataDescription(
+jni_zero::ScopedJavaLocalRef<JLocalDataDescription>
+ConvertToJavaLocalDataDescription(
     JNIEnv* env,
     const LocalDataDescription& local_data_description) {
-  return Java_LocalDataDescription_Constructor(
+  return LocalDataDescriptionJni::New(
       env, local_data_description.item_count,
       base::android::ToJavaArrayOfStrings(env, local_data_description.domains),
       local_data_description.domain_count);
 }
 
 static std::u16string JNI_LocalDataDescription_GetDomainsDisplayText(
-    JNIEnv* env,
     int item_count,
     const std::vector<std::string>& domains,
     int domain_count) {

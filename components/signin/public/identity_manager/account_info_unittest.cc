@@ -418,11 +418,9 @@ TEST_F(AccountInfoTest, ConvertCoreAccountInfoToJavaCoreAccountInfo) {
   jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> j_core_account_info =
       ConvertToJavaCoreAccountInfo(env, core_account_info);
 
-  EXPECT_EQ(signin::Java_CoreAccountInfo_getGaiaId(env, j_core_account_info),
-            GaiaId("test_gaia_id"));
-  EXPECT_EQ(signin::Java_CoreAccountInfo_getEmail(env, j_core_account_info),
-            "test_email@example.com");
-  EXPECT_EQ(signin::Java_CoreAccountInfo_getId(env, j_core_account_info),
+  EXPECT_EQ(j_core_account_info->getGaiaId(env), GaiaId("test_gaia_id"));
+  EXPECT_EQ(j_core_account_info->getEmail(env), "test_email@example.com");
+  EXPECT_EQ(j_core_account_info->getId(env),
             CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")));
 }
 
@@ -444,33 +442,30 @@ TEST_F(AccountInfoTest, ConvertAccountInfoToJavaAccountInfo) {
   jni_zero::ScopedJavaLocalRef<JAccountInfo> j_account_info =
       ConvertToJavaAccountInfo(env, account_info);
 
-  EXPECT_EQ(signin::Java_CoreAccountInfo_getGaiaId(env, j_account_info),
-            GaiaId("test_gaia_id"));
-  EXPECT_EQ(signin::Java_CoreAccountInfo_getEmail(env, j_account_info),
-            "test_email@example.com");
-  EXPECT_EQ(signin::Java_CoreAccountInfo_getId(env, j_account_info),
+  // AccountInfo extends CoreAccountInfo, and generated mirror types are flat.
+  jni_zero::JavaRef<JCoreAccountInfo> j_core_account_info =
+      j_account_info.As<JCoreAccountInfo>();
+  EXPECT_EQ(j_core_account_info->getGaiaId(env), GaiaId("test_gaia_id"));
+  EXPECT_EQ(j_core_account_info->getEmail(env), "test_email@example.com");
+  EXPECT_EQ(j_core_account_info->getId(env),
             CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")));
-  EXPECT_EQ(signin::Java_AccountInfo_getFullName(env, j_account_info),
-            "test_full_name");
-  EXPECT_EQ(signin::Java_AccountInfo_getGivenName(env, j_account_info),
-            "test_given_name");
-  EXPECT_EQ(
-      base::android::ConvertJavaStringToUTF8(
-          signin::Java_AccountInfo_getRawHostedDomain(env, j_account_info)),
-      "test_hosted_domain");
+  EXPECT_EQ(j_account_info->getFullName(env), "test_full_name");
+  EXPECT_EQ(j_account_info->getGivenName(env), "test_given_name");
+  EXPECT_EQ(base::android::ConvertJavaStringToUTF8(
+                j_account_info->getRawHostedDomain(env)),
+            "test_hosted_domain");
   EXPECT_EQ(AccountCapabilities::ConvertFromJavaAccountCapabilities(
                 env, j_account_info->getAccountCapabilities(env)),
             capabilities);
-  EXPECT_FALSE(
-      signin::Java_AccountInfo_getAccountImage(env, j_account_info).is_null());
+  EXPECT_FALSE(j_account_info->getAccountImage(env).is_null());
 }
 
 TEST_F(AccountInfoTest, ConvertFromJavaCoreAccountInfo) {
   JNIEnv* env = jni_zero::AttachCurrentThread();
   jni_zero::ScopedJavaLocalRef<JCoreAccountInfo> coreAccountInfo =
-      signin::Java_CoreAccountInfo_Constructor(
-          env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
-          "test_email@example.com", GaiaId("test_gaia_id"));
+      CoreAccountInfoJni::New(env,
+                              CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
+                              "test_email@example.com", GaiaId("test_gaia_id"));
 
   CoreAccountInfo result = ConvertFromJavaCoreAccountInfo(env, coreAccountInfo);
 
@@ -486,15 +481,14 @@ TEST_F(AccountInfoTest, ConvertFromJavaAccountInfo) {
   AccountCapabilitiesTestMutator mutator(&capabilities);
   mutator.SetAllSupportedCapabilities(true);
 
-  jni_zero::ScopedJavaLocalRef<JAccountInfo> accountInfo =
-      signin::Java_AccountInfo_Constructor(
-          env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
-          "test_email@example.com", GaiaId("test_gaia_id"), "test_full_name",
-          "test_given_name",
-          base::android::ConvertUTF8ToJavaString(env, "test_hosted_domain"),
-          gfx::ConvertToJavaBitmap(
-              *gfx::test::CreateImage(250, 150).AsImageSkia().bitmap()),
-          capabilities.ConvertToJavaAccountCapabilities(env));
+  jni_zero::ScopedJavaLocalRef<JAccountInfo> accountInfo = AccountInfoJni::New(
+      env, CoreAccountId::FromGaiaId(GaiaId("test_gaia_id")),
+      "test_email@example.com", GaiaId("test_gaia_id"), "test_full_name",
+      "test_given_name",
+      base::android::ConvertUTF8ToJavaString(env, "test_hosted_domain"),
+      gfx::ConvertToJavaBitmap(
+          *gfx::test::CreateImage(250, 150).AsImageSkia().bitmap()),
+      capabilities.ConvertToJavaAccountCapabilities(env));
 
   AccountInfo result = ConvertFromJavaAccountInfo(env, accountInfo);
 

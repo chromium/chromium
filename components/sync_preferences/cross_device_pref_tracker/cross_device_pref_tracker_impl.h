@@ -29,6 +29,7 @@
 #include "components/sync_preferences/pref_service_syncable_observer.h"
 
 #if BUILDFLAG(IS_ANDROID)
+#include "components/sync_preferences/cross_device_pref_tracker/android/jni_headers/CrossDevicePrefTracker_shared_jni.h"
 #include "third_party/jni_zero/jni_zero.h"
 #endif  // BUILDFLAG(IS_ANDROID)
 
@@ -87,16 +88,19 @@ class CrossDevicePrefTrackerImpl : public CrossDevicePrefTracker,
 
 #if BUILDFLAG(IS_ANDROID)
   // Return the java object that allows access to the SyncService.
-  jni_zero::ScopedJavaLocalRef<jobject> GetJavaObject() override;
+  jni_zero::ScopedJavaLocalRef<JCrossDevicePrefTracker> GetJavaObject()
+      override;
   int GetServiceStatus(JNIEnv* env) const override;
   // Java versions of query methods.
-  jni_zero::ScopedJavaLocalRef<jobjectArray> GetValues(
+  jni_zero::ScopedJavaLocalRef<JArray<JTimestampedPrefValue<jobject>>>
+  GetValues(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
       std::optional<int> form_factor,
       std::optional<int64_t> max_sync_recency_microseconds) const override;
-  jni_zero::ScopedJavaLocalRef<jobject> GetMostRecentValue(
+  jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>
+  GetMostRecentValue(
       JNIEnv* env,
       jni_zero::JavaRef<jstring> pref_name,
       std::optional<int> os_type,
@@ -276,7 +280,7 @@ class CrossDevicePrefTrackerImpl : public CrossDevicePrefTracker,
   ServiceStatus service_status_ = ServiceStatus::kSyncNotConfigured;
 
 #if BUILDFLAG(IS_ANDROID)
-  jni_zero::ScopedJavaGlobalRef<jobject> java_object_;
+  jni_zero::ScopedJavaGlobalRef<JCrossDevicePrefTracker> java_object_;
 #endif  // BUILDFLAG(IS_ANDROID)
 
   base::WeakPtrFactory<CrossDevicePrefTrackerImpl> weak_ptr_factory_{this};

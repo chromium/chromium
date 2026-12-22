@@ -799,7 +799,7 @@ std::unique_ptr<SyncEngine> SyncServiceImpl::ResetEngine(
 }
 
 #if BUILDFLAG(IS_ANDROID)
-jni_zero::ScopedJavaLocalRef<jobject> SyncServiceImpl::GetJavaObject() {
+jni_zero::ScopedJavaLocalRef<JSyncService> SyncServiceImpl::GetJavaObject() {
   if (!sync_service_android_) {
     // Not `identity_manager_`, which is null if local sync is enabled: the Java
     // counterpart needs the accounts regardless of that.
@@ -2325,7 +2325,7 @@ void SyncServiceImpl::SendExplicitPassphraseToPlatformClientImpl() {
   std::vector<uint8_t> bytes(byte_size);
   proto.SerializeToArray(bytes.data(), byte_size);
   JNIEnv* env = jni_zero::AttachCurrentThread();
-  Java_ExplicitPassphrasePlatformClient_setExplicitDecryptionPassphrase(
+  ExplicitPassphrasePlatformClientJni::setExplicitDecryptionPassphrase(
       env, GetAccountInfo(), base::android::ToJavaByteArray(env, bytes));
 #endif  // BUILDFLAG(IS_ANDROID)
 }

@@ -15,8 +15,10 @@ namespace sync_preferences {
 
 namespace {
 
-// Helper to create a local ref to a new Java TimestampedPrefValue object.
-jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
+// Helper to create a local ref to a new Java TimestampedPrefValue<?> object.
+// Generated generic mirror types are invariant, so each concrete instantiation
+// is cast to JTimestampedPrefValue<jobject> to match TimestampedPrefValue<?>.
+jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>> CreateJavaObject(
     JNIEnv* env,
     const TimestampedPrefValue& input) {
   long last_observed_change_time_ms =
@@ -24,21 +26,25 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
 
   switch (input.value.type()) {
     case base::Value::Type::BOOLEAN:
-      return Java_TimestampedPrefValue_createBooleanPrefValue(
-          env, input.value.GetBool(), last_observed_change_time_ms,
-          input.device_sync_cache_guid);
+      return TimestampedPrefValueJni::createBooleanPrefValue(
+                 env, input.value.GetBool(), last_observed_change_time_ms,
+                 input.device_sync_cache_guid)
+          .As<JTimestampedPrefValue<jobject>>();
     case base::Value::Type::DOUBLE:
-      return Java_TimestampedPrefValue_createDoublePrefValue(
-          env, input.value.GetDouble(), last_observed_change_time_ms,
-          input.device_sync_cache_guid);
+      return TimestampedPrefValueJni::createDoublePrefValue(
+                 env, input.value.GetDouble(), last_observed_change_time_ms,
+                 input.device_sync_cache_guid)
+          .As<JTimestampedPrefValue<jobject>>();
     case base::Value::Type::INTEGER:
-      return Java_TimestampedPrefValue_createIntegerPrefValue(
-          env, input.value.GetInt(), last_observed_change_time_ms,
-          input.device_sync_cache_guid);
+      return TimestampedPrefValueJni::createIntegerPrefValue(
+                 env, input.value.GetInt(), last_observed_change_time_ms,
+                 input.device_sync_cache_guid)
+          .As<JTimestampedPrefValue<jobject>>();
     case base::Value::Type::STRING:
-      return Java_TimestampedPrefValue_createStringPrefValue(
-          env, input.value.GetString(), last_observed_change_time_ms,
-          input.device_sync_cache_guid);
+      return TimestampedPrefValueJni::createStringPrefValue(
+                 env, input.value.GetString(), last_observed_change_time_ms,
+                 input.device_sync_cache_guid)
+          .As<JTimestampedPrefValue<jobject>>();
     case base::Value::Type::BINARY:
       // TODO(crbug.com/433719441): Implement this if needed.
       NOTREACHED() << "Converting TimestampedPrefValue with Binary value is "
@@ -52,8 +58,10 @@ jni_zero::ScopedJavaLocalRef<jobject> CreateJavaObject(
       NOTREACHED() << "Converting TimestampedPrefValue with List value is not "
                       "yet supported";
     case base::Value::Type::NONE:
-      return Java_TimestampedPrefValue_createNullPrefValue(
-          env, last_observed_change_time_ms, input.device_sync_cache_guid);
+      return TimestampedPrefValueJni::createNullPrefValue(
+                 env, last_observed_change_time_ms,
+                 input.device_sync_cache_guid)
+          .As<JTimestampedPrefValue<jobject>>();
   }
 }
 
@@ -67,9 +75,10 @@ TimestampedPrefValueBridge::TimestampedPrefValueBridge(
 
 TimestampedPrefValueBridge::~TimestampedPrefValueBridge() = default;
 
-jni_zero::ScopedJavaLocalRef<jobject>
+jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>
 TimestampedPrefValueBridge::GetJavaObject() const {
-  return jni_zero::ScopedJavaLocalRef<jobject>(java_ref_);
+  return jni_zero::ScopedJavaLocalRef<JTimestampedPrefValue<jobject>>(
+      java_ref_);
 }
 
 }  // namespace sync_preferences
