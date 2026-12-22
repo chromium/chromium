@@ -154,9 +154,9 @@ GetOmniboxSuggestionIconTypeForSuggestTemplateInfoIconType(
       return OmniboxSuggestionIconType::kDefaultFavicon;
     case omnibox::SuggestTemplateInfo_IconType_ICON_TYPE_UNSPECIFIED:
       return OmniboxSuggestionIconType::kSearch;
-    default:
-      return OmniboxSuggestionIconType::kSearch;
   }
+  // Out-of-range values from the server fall back to the search icon.
+  return OmniboxSuggestionIconType::kSearch;
 }
 
 UIImage* GetOmniboxSuggestionIconForSuggestTemplateInfoIconType(
