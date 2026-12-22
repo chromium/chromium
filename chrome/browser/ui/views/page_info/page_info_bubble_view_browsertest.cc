@@ -92,7 +92,6 @@
 #include "content/public/test/prerender_test_util.h"
 #include "content/public/test/test_navigation_observer.h"
 #include "content/public/test/test_utils.h"
-#include "media/base/media_switches.h"
 #include "net/dns/mock_host_resolver.h"
 #include "net/test/cert_test_util.h"
 #include "net/test/embedded_test_server/http_request.h"
@@ -1760,19 +1759,7 @@ IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTestCookiesSubpage,
 }
 #endif
 
-class PageInfoBubbleViewBrowserTestAutoPip
-    : public PageInfoBubbleViewBrowserTest {
- public:
-  PageInfoBubbleViewBrowserTestAutoPip() {
-    feature_list_.InitAndEnableFeature(
-        media::kAutoPictureInPicturePageInfoDetails);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTestAutoPip,
+IN_PROC_BROWSER_TEST_F(PageInfoBubbleViewBrowserTest,
                        InteractedWithAutoPipSubpage) {
   const GURL url = embedded_test_server()->GetURL("/title1.html");
 

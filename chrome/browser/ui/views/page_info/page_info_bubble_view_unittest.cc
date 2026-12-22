@@ -69,7 +69,6 @@
 #include "content/public/test/navigation_simulator.h"
 #include "content/public/test/test_renderer_host.h"
 #include "content/public/test/test_web_contents_factory.h"
-#include "media/base/media_switches.h"
 #include "mojo/public/cpp/bindings/pending_remote.h"
 #include "net/cert/cert_status_flags.h"
 #include "net/ssl/ssl_connection_status_flags.h"
@@ -1369,18 +1368,7 @@ INSTANTIATE_TEST_SUITE_P(
                                      CookieControlsState::kBlocked3pc),
                      /*is_otr*/ testing::Bool()));
 
-class PageInfoBubbleViewAutoPipTest : public PageInfoBubbleViewTest {
- public:
-  PageInfoBubbleViewAutoPipTest() {
-    feature_list_.InitAndEnableFeature(
-        media::kAutoPictureInPicturePageInfoDetails);
-  }
-
- private:
-  base::test::ScopedFeatureList feature_list_;
-};
-
-TEST_F(PageInfoBubbleViewAutoPipTest, CheckSubpageForAutoPictureInPicture) {
+TEST_F(PageInfoBubbleViewTest, CheckSubpageForAutoPictureInPicture) {
   // Set auto-pip permission to be allowed, so it shows up.
   HostContentSettingsMapFactory::GetForProfile(web_contents_helper_->profile())
       ->SetContentSettingDefaultScope(

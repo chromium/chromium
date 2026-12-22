@@ -402,10 +402,6 @@ BASE_FEATURE(kAutoPictureInPictureOnWindowOccluded,
 #endif
 );
 
-// Enables showing auto picture-in-picture permission details in page info.
-BASE_FEATURE(kAutoPictureInPicturePageInfoDetails,
-             base::FEATURE_ENABLED_BY_DEFAULT);
-
 // Enables Happiness Tracking Surveys for Auto Picture-in-Picture.
 BASE_FEATURE(kAutoPictureInPictureSurveys, base::FEATURE_DISABLED_BY_DEFAULT);
 

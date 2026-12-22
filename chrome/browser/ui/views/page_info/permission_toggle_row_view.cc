@@ -26,7 +26,6 @@
 #include "components/permissions/permission_util.h"
 #include "components/url_formatter/elide_url.h"
 #include "components/vector_icons/vector_icons.h"
-#include "media/base/media_switches.h"
 #include "ui/base/l10n/l10n_util.h"
 #include "ui/base/metadata/metadata_impl_macros.h"
 #include "ui/base/ui_base_features.h"
@@ -261,9 +260,7 @@ void PermissionToggleRowView::InitForUserSource(
       (permission_.type == ContentSettingsType::FILE_SYSTEM_WRITE_GUARD &&
        base::FeatureList::IsEnabled(
            features::kFileSystemAccessPersistentPermissions)) ||
-      (permission_.type == ContentSettingsType::AUTO_PICTURE_IN_PICTURE &&
-       base::FeatureList::IsEnabled(
-           media::kAutoPictureInPicturePageInfoDetails))) {
+      permission_.type == ContentSettingsType::AUTO_PICTURE_IN_PICTURE) {
     auto subpage_button = views::CreateVectorImageButtonWithNativeTheme(
         base::BindRepeating(
             [=](PermissionToggleRowView* row) {
