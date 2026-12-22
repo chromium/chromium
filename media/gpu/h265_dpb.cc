@@ -55,16 +55,10 @@ void H265DPB::MarkAllUnusedForReference() {
 }
 
 void H265DPB::DeleteUnused() {
-  for (auto it = pics_.begin(); it != pics_.end();) {
-    auto& pic = *it;
-    if ((!pic->pic_output_flag_ || pic->outputted_) &&
-        (pic->ref_ == H265Picture::kUnused)) {
-      std::swap(pic, *(pics_.end() - 1));
-      pics_.pop_back();
-    } else {
-      it++;
-    }
-  }
+  std::erase_if(pics_, [](const auto& pic) {
+    return (!pic->pic_output_flag_ || pic->outputted_) &&
+           pic->ref_ == H265Picture::kUnused;
+  });
 }
 
 int H265DPB::GetReferencePicCount() {
