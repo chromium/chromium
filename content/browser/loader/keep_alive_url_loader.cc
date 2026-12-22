@@ -458,7 +458,6 @@ KeepAliveURLLoader::KeepAliveURLLoader(
                                   // `this` owns `request_trackers_`, so it is
                                   // safe to use.
                                   base::Unretained(this)))),
-      browser_context_(CHECK_DEREF(storage_partition->browser_context())),
       storage_partition_(storage_partition),
       initial_url_(resource_request.url),
       last_url_(resource_request.url),
@@ -483,8 +482,9 @@ KeepAliveURLLoader::KeepAliveURLLoader(
     base::UmaHistogramBoolean("FetchLater.Browser.Total", true);
   }
 
-  GetContentClient()->browser()->OnFetchKeepAliveRequestCreated(
-      *browser_context_);
+  keep_alive_request_token_ =
+      GetContentClient()->browser()->AcquireFetchKeepAliveRequestHold(
+          CHECK_DEREF(storage_partition_->browser_context()));
 }
 
 void KeepAliveURLLoader::Start() {
@@ -551,8 +551,7 @@ KeepAliveURLLoader::~KeepAliveURLLoader() {
   if (IsStarted()) {
     GetContentClient()->browser()->OnKeepaliveRequestFinished();
   }
-  GetContentClient()->browser()->OnFetchKeepAliveRequestDestroyed(
-      *browser_context_);
+  keep_alive_request_token_.RunAndReset();
 }
 
 void KeepAliveURLLoader::set_on_delete_callback(
@@ -1461,7 +1460,9 @@ void KeepAliveURLLoader::OnDisconnectedLoaderTimerFired() {
       (IsAttemptingRetry(/*include_failed_retry=*/false) ||
        MaybeScheduleRetry(last_attempt_completion_status_))) {
     // A retry is already pending or we just scheduled a retry. Don't delete
-    // the loader, and instead keep it around for the retry.
+    // the loader, and instead keep it around for the retry, but release the
+    // completion token so a long retry window cannot pin resources.
+    keep_alive_request_token_.RunAndReset();
     return;
   }
 

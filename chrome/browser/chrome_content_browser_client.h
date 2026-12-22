@@ -72,6 +72,7 @@ class ScopedKeepAlive;
 namespace base {
 class CommandLine;
 class ResponsivenessCalculatorDelegate;
+class ScopedClosureRunner;
 }  // namespace base
 
 #if BUILDFLAG(IS_WIN)
@@ -1031,9 +1032,7 @@ class ChromeContentBrowserClient : public content::ContentBrowserClient {
   void OnKeepaliveRequestStarted(
       content::BrowserContext* browser_context) override;
   void OnKeepaliveRequestFinished() override;
-  void OnFetchKeepAliveRequestCreated(
-      content::BrowserContext& browser_context) override;
-  void OnFetchKeepAliveRequestDestroyed(
+  base::ScopedClosureRunner AcquireFetchKeepAliveRequestHold(
       content::BrowserContext& browser_context) override;
 
   void SuppressXSLTDeprecationBanner(
