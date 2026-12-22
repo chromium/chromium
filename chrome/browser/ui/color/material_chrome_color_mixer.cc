@@ -91,7 +91,7 @@ void AddMaterialChromeColorMixer(ui::ColorProvider* provider,
 
   // Bookmark Manager page colors.
   mixer[kColorBookmarkManagerItemBackgroundSelected] = {
-      ui::kColorSysBaseContainer};
+      ui::kColorSysStateHoverOnSubtle};
   mixer[kColorBookmarkManagerItemOutline] = {ui::kColorSysPrimary};
   mixer[kColorBookmarkManagerItemText] = {ui::kColorSysOnSurfaceSubtle};
   mixer[kColorBookmarkManagerItemTitle] = {ui::kColorSysOnSurface};
