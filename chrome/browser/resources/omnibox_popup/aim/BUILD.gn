@@ -16,6 +16,7 @@ build_webui("build") {
     "aim_app.ts",
     "omnibox_composebox.html.ts",
     "omnibox_composebox.ts",
+    "omnibox_composebox_context_menu.html.ts",
     "omnibox_popup_aim.ts",
   ]
   css_files = [ "omnibox_composebox.css" ]

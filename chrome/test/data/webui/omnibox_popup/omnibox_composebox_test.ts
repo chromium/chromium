@@ -11,6 +11,7 @@ import {PageHandlerRemote} from 'chrome://resources/cr_components/composebox/com
 import type {ComposeboxAimButtonElement} from 'chrome://resources/cr_components/composebox/composebox_aim_button.js';
 import type {ComposeboxFaviconGroupElement} from 'chrome://resources/cr_components/composebox/composebox_favicon_group.js';
 import {ContextUploadErrorType, ContextUploadStatus, InputType, ModelMode, ToolMode} from 'chrome://resources/cr_components/composebox/composebox_query.mojom-webui.js';
+import type {ContextualEntrypointAndMenuElement} from 'chrome://resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {ComposeboxFileCarouselElement} from 'chrome://resources/cr_components/composebox/file_carousel.js';
 import {WindowProxy} from 'chrome://resources/cr_components/composebox/window_proxy.js';
 import {GlowAnimationState} from 'chrome://resources/cr_components/search/constants.js';
@@ -21,7 +22,7 @@ import {RenderType, SideType, TabAttachmentSource} from 'chrome://resources/mojo
 import {assertDeepEquals, assertEquals, assertFalse, assertNear, assertNotEquals, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import {createAutocompleteResult, createSearchMatch} from 'chrome://webui-test/cr_components/searchbox/searchbox_test_utils.js';
 import {TestMock} from 'chrome://webui-test/test_mock.js';
-import {microtasksFinished} from 'chrome://webui-test/test_util.js';
+import {eventToPromise, isVisible, microtasksFinished} from 'chrome://webui-test/test_util.js';
 
 import {createDefaultInputState, TestSearchboxBrowserProxy} from './test_searchbox_browser_proxy.js';
 
@@ -4331,5 +4332,239 @@ suite('OmniboxComposeboxDynamicAimFulfillmentTest', () => {
     await nextFrame();
 
     assertEquals(GlowAnimationState.NONE, omniboxComposebox.animationState);
+  });
+});
+
+// Creates an InputState with allowed inputs so the context menu entrypoint
+// renders.
+function createInputStateWithInputs() {
+  return {
+    ...createDefaultInputState(),
+    allowedInputTypes: [InputType.kLensImage, InputType.kLensFile],
+  };
+}
+
+suite('OmniboxComposeboxWebUIContextMenuTest', () => {
+  let omniboxComposebox: OmniboxComposeboxElement;
+  let mockPageHandler: TestMock<PageHandlerRemote>&PageHandlerRemote;
+  let testProxy: TestSearchboxBrowserProxy;
+
+  setup(async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues({
+      composeboxShowZps: true,
+      searchboxLayoutMode: 'TallBottomContext',
+      contextualMenuUsePecApi: true,
+      contextManagementInComposeboxEnabled: false,
+      voiceSearchCoherenceComposeboxesEnabled: false,
+      composeboxPersistentAimButton: false,
+      composeboxPersistentAimButtonWithX: false,
+      webuiContextMenuEnabled: true,
+      composeboxShowContextMenu: true,
+    });
+
+    testProxy = new TestSearchboxBrowserProxy();
+    testProxy.handler.setPromiseResolveFor('getInputState', {
+      state: createInputStateWithInputs(),
+    });
+    testProxy.handler.setPromiseResolveFor('getPageClassification', {
+      metricSource: 'NTP_OMNIBOX_COMPOSEBOX',
+    });
+    testProxy.handler.setPromiseResolveFor<'getRecentTabs'>(
+        'getRecentTabs', {tabs: []});
+    SearchboxBrowserProxy.setInstance(testProxy);
+
+    mockPageHandler = TestMock.fromClass(PageHandlerRemote);
+    mockPageHandler.setResultMapperFor(
+        'getSmartTabSharingActive', () => Promise.resolve({active: false}));
+    ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+        mockPageHandler,
+        testProxy.handler as unknown as SearchboxPageHandlerRemote,
+        testProxy.callbackRouter as unknown as SearchboxPageCallbackRouter));
+
+    omniboxComposebox = document.createElement('cr-omnibox-composebox');
+    omniboxComposebox.webuiShadowEnabled = true;
+    omniboxComposebox.inputState = createInputStateWithInputs();
+    document.body.appendChild(omniboxComposebox);
+    await microtasksFinished();
+  });
+
+  teardown(() => {
+    loadTimeData.overrideValues({webuiContextMenuEnabled: false});
+    // Restore the real `document.visibilityState`, which a test may override.
+    delete (document as {visibilityState?: string}).visibilityState;
+  });
+
+  function getMenu(): ContextualEntrypointAndMenuElement {
+    const menu = omniboxComposebox.shadowRoot
+                     .querySelector<ContextualEntrypointAndMenuElement>(
+                         'cr-composebox-contextual-entrypoint-and-menu');
+    assertTrue(!!menu);
+    return menu;
+  }
+
+  test('RendersMenuInsteadOfNativeMenuButton', () => {
+    assertTrue(isVisible(getMenu()));
+    assertEquals(getMenu(), omniboxComposebox.getContextEntrypointElement());
+    assertFalse(isVisible(omniboxComposebox.shadowRoot.querySelector(
+        'cr-composebox-contextual-entrypoint-button#contextEntrypoint')));
+  });
+
+  test('UsesNativeMenuWithoutWebUIShadow', async () => {
+    omniboxComposebox.webuiShadowEnabled = false;
+    await microtasksFinished();
+    assertFalse(isVisible(omniboxComposebox.shadowRoot.querySelector(
+        'cr-composebox-contextual-entrypoint-and-menu')));
+    assertTrue(isVisible(omniboxComposebox.shadowRoot.querySelector(
+        'cr-composebox-contextual-entrypoint-button#contextEntrypoint')));
+  });
+
+  test('HidesBothEntrypointsWithoutAllowedInputs', async () => {
+    omniboxComposebox.inputState = createDefaultInputState();
+    await microtasksFinished();
+    assertFalse(isVisible(omniboxComposebox.shadowRoot.querySelector(
+        'cr-composebox-contextual-entrypoint-and-menu')));
+    assertFalse(isVisible(omniboxComposebox.shadowRoot.querySelector(
+        'cr-composebox-contextual-entrypoint-button#contextEntrypoint')));
+  });
+
+  test('FileAndDriveUploadsFireContextMenuAction', async () => {
+    const actions: InputType[] = [];
+    omniboxComposebox.addEventListener('execute-context-menu-action', e => {
+      actions.push((e as CustomEvent<{inputType: InputType}>).detail.inputType);
+    });
+    const bubbled: string[] = [];
+    for (const type of
+             ['open-image-upload', 'open-file-upload', 'open-drive-upload']) {
+      omniboxComposebox.addEventListener(type, () => bubbled.push(type));
+    }
+    const menu = getMenu();
+    menu.fire('open-image-upload');
+    menu.fire('open-file-upload');
+    menu.fire('open-drive-upload');
+    await microtasksFinished();
+
+    assertDeepEquals(
+        [InputType.kLensImage, InputType.kLensFile, InputType.kDrive], actions);
+    assertDeepEquals([], bubbled);
+    assertEquals(0, testProxy.handler.getCallCount('onDriveUploadClicked'));
+  });
+
+  test('WaitForTabLoadForwardsToSearchboxHandler', async () => {
+    const dataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+    testProxy.handler.setPromiseResolveFor(
+        'waitForTabFaviconLoad', {faviconDataUrl: dataUrl});
+    let receivedUrl: string|undefined;
+    getMenu().fire('wait-for-tab-load', {
+      tabId: 7,
+      onTabLoaded: (url?: string) => {
+        receivedUrl = url;
+      },
+    });
+
+    const tabId = await testProxy.handler.whenCalled('waitForTabFaviconLoad');
+    await microtasksFinished();
+    assertEquals(7, tabId);
+    assertEquals(dataUrl, receivedUrl);
+  });
+
+  test('MenuOpenNotifiesPageHandler', async () => {
+    getMenu().dispatchEvent(new CustomEvent('context-menu-opened'));
+    await mockPageHandler.whenCalled('onContextMenuOpened');
+    assertEquals(1, mockPageHandler.getCallCount('onContextMenuOpened'));
+  });
+
+  test('MenuCloseShrinksPopupAndResetsState', async () => {
+    const menu = getMenu();
+    menu.menuOpenDelayMs = 0;
+    const opened = eventToPromise('context-menu-opened', menu);
+    menu.openMenu();
+    await opened;
+    assertTrue(menu.$.menu.open);
+    assertTrue(!!document.body.style.minHeight);
+
+    omniboxComposebox.shareTabsFlyoutOpen = true;
+    const closed = eventToPromise('context-menu-closed', menu);
+    menu.closeMenu();
+    await closed;
+    await microtasksFinished();
+
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+    assertFalse(omniboxComposebox.shareTabsFlyoutOpen);
+  });
+
+  test('DisablingWebUIShadowClosesOpenMenu', async () => {
+    const menu = getMenu();
+    menu.menuOpenDelayMs = 0;
+    const opened = eventToPromise('context-menu-opened', menu);
+    menu.openMenu();
+    await opened;
+    assertTrue(menu.$.menu.open);
+    assertTrue(!!document.body.style.minHeight);
+
+    omniboxComposebox.webuiShadowEnabled = false;
+    await microtasksFinished();
+
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+
+  test('EntrypointClickDoesNotReachApp', () => {
+    let reached = false;
+    omniboxComposebox.addEventListener(
+        'context-menu-entrypoint-click', () => reached = true);
+    getMenu().fire('context-menu-entrypoint-click');
+    assertFalse(reached);
+  });
+
+  test('HidingPageShrinksPopupBack', async () => {
+    const menu = getMenu();
+    menu.menuOpenDelayMs = 0;
+    const opened = eventToPromise('context-menu-opened', menu);
+    menu.openMenu();
+    await opened;
+    assertTrue(menu.$.menu.open);
+    assertTrue(!!document.body.style.minHeight);
+
+    Object.defineProperty(
+        document, 'visibilityState', {value: 'hidden', configurable: true});
+    document.dispatchEvent(new Event('visibilitychange'));
+    await microtasksFinished();
+    assertFalse(menu.$.menu.open);
+    assertEquals('', document.body.style.minHeight);
+  });
+});
+
+suite('OmniboxComposeboxWebUIContextMenuDisabledTest', () => {
+  test('MenuNotRenderedWithoutFeature', async () => {
+    document.body.innerHTML = window.trustedTypes!.emptyHTML;
+    loadTimeData.overrideValues(
+        {webuiContextMenuEnabled: false, composeboxShowContextMenu: true});
+    const testProxy = new TestSearchboxBrowserProxy();
+    testProxy.handler.setPromiseResolveFor('getInputState', {
+      state: createInputStateWithInputs(),
+    });
+    testProxy.handler.setPromiseResolveFor('getPageClassification', {
+      metricSource: 'NTP_OMNIBOX_COMPOSEBOX',
+    });
+    SearchboxBrowserProxy.setInstance(testProxy);
+    const mockPageHandler = TestMock.fromClass(PageHandlerRemote);
+    mockPageHandler.setResultMapperFor(
+        'getSmartTabSharingActive', () => Promise.resolve({active: false}));
+    ComposeboxProxyImpl.setInstance(new ComposeboxProxyImpl(
+        mockPageHandler,
+        testProxy.handler as unknown as SearchboxPageHandlerRemote,
+        testProxy.callbackRouter as unknown as SearchboxPageCallbackRouter));
+    const composebox = document.createElement('cr-omnibox-composebox');
+    composebox.webuiShadowEnabled = true;
+    composebox.inputState = createInputStateWithInputs();
+    document.body.appendChild(composebox);
+    await microtasksFinished();
+
+    assertFalse(isVisible(composebox.shadowRoot.querySelector(
+        'cr-composebox-contextual-entrypoint-and-menu')));
+    assertTrue(isVisible(composebox.shadowRoot.querySelector(
+        'cr-composebox-contextual-entrypoint-button#contextEntrypoint')));
   });
 });

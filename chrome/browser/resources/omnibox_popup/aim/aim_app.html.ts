@@ -12,6 +12,7 @@ export function getHtml(this: OmniboxAimAppElement) {
     .closeOnEscape="${this.webuiOmniboxFullPopupEnabled_}"
     .webuiShadowEnabled="${this.webuiShadowEnabled_}"
     @context-menu-entrypoint-click="${this.onContextMenuEntrypointClick_}"
+    @execute-context-menu-action="${this.onExecuteContextMenuAction_}"
     @close-composebox="${this.onCloseComposebox_}"
     @composebox-submit="${this.onComposeboxSubmit_}">
 </cr-omnibox-composebox>

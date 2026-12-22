@@ -12,6 +12,7 @@ import {loadTimeData} from '//resources/js/load_time_data.js';
 import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import {PageCallbackRouter as SearchboxPageCallbackRouter} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {PageHandlerRemote as SearchboxPageHandlerRemote, PagePendingReceiver as SearchboxPagePendingReceiver, SearchContext} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import type {InputType} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {usesWindowSessions, WindowSessionApp} from 'chrome://omnibox-popup.top-chrome/shared/window_session.js';
 
 import {getHtml} from './aim_app.html.js';
@@ -166,6 +167,12 @@ export class OmniboxAimAppElement extends CrLitElement {
     e.preventDefault();
     this.$.composebox.setContextMenuOpen(true);
     this.browserProxy_.handler.showContextMenu({x: e.detail.x, y: e.detail.y});
+  }
+
+  protected onExecuteContextMenuAction_(
+      e: CustomEvent<{inputType: InputType}>) {
+    this.browserProxy_.handler.executeContextMenuInputAction(
+        e.detail.inputType);
   }
 
   /**

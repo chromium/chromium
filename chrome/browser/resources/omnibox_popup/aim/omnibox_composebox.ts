@@ -9,6 +9,7 @@ import '//resources/cr_components/composebox/composebox_submit.js';
 import '//resources/cr_components/composebox/composebox_tool_chip.js';
 import '//resources/cr_components/composebox/composebox_voice_search.js';
 import '//resources/cr_components/composebox/contextual_entrypoint_button.js';
+import '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import '//resources/cr_components/composebox/error_scrim.js';
 import '//resources/cr_components/composebox/file_carousel.js';
 import '//resources/cr_components/localized_link/localized_link.js';
@@ -17,7 +18,7 @@ import '//resources/cr_elements/cr_icon_button/cr_icon_button.js';
 import '//resources/cr_components/composebox/composebox_lens_search.js';
 import '/strings.m.js';
 
-import {ComposeboxFile, getLoadTimeBoolean, hasOnlyAutoAddedTabs, isContextUploadStatusTerminal, ProcessFilesError, SingleTabType, SubmitButtonIconType} from '//resources/cr_components/composebox/common.js';
+import {ComposeboxFile, getLoadTimeBoolean, hasAllowedInputs, hasOnlyAutoAddedTabs, isContextUploadStatusTerminal, ProcessFilesError, SingleTabType, SubmitButtonIconType} from '//resources/cr_components/composebox/common.js';
 import type {TabUpload} from '//resources/cr_components/composebox/common.js';
 import type {PageHandlerRemote} from '//resources/cr_components/composebox/composebox.mojom-webui.js';
 import type {ComposeboxDropdownElement} from '//resources/cr_components/composebox/composebox_dropdown.js';
@@ -27,6 +28,7 @@ import {ComposeboxProxyImpl} from '//resources/cr_components/composebox/composeb
 import type {ContextUploadErrorType} from '//resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import {ContextUploadStatus} from '//resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import type {VoicePermissionPromptState} from '//resources/cr_components/composebox/composebox_voice_search.js';
+import type {ContextualEntrypointAndMenuElement} from '//resources/cr_components/composebox/contextual_entrypoint_and_menu.js';
 import type {ContextualEntrypointButtonElement} from '//resources/cr_components/composebox/contextual_entrypoint_button.js';
 import {GlowAnimationState} from '//resources/cr_components/search/constants.js';
 import {loadTimeData} from '//resources/js/load_time_data.js';
@@ -34,8 +36,9 @@ import {CrLitElement} from '//resources/lit/v3_0/lit.rollup.js';
 import type {PropertyValues} from '//resources/lit/v3_0/lit.rollup.js';
 import {RenderType} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
 import type {FileAttachment, PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote, SearchContext, TabAttachment} from '//resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
-import {ModelMode, ToolMode} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
+import {InputType, ModelMode, ToolMode} from '//resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import type {UnguessableToken} from '//resources/mojo/mojo/public/mojom/base/unguessable_token.mojom-webui.js';
+import {ContextMenuExpander} from 'chrome://omnibox-popup.top-chrome/shared/context_menu_expander.js';
 
 import {getCss} from './omnibox_composebox.css.js';
 import {getHtml} from './omnibox_composebox.html.js';
@@ -119,6 +122,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
         type: Boolean,
         reflect: true,
       },
+      webuiContextMenuEnabled_: {type: Boolean},
       webuiShadowEnabled: {
         type: Boolean,
         reflect: true,
@@ -183,6 +187,9 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   accessor webuiShadowEnabled: boolean = false;
   protected accessor isGoogleChromeBranded_: boolean =
       loadTimeData.getBoolean('isGoogleChromeBranded');
+  private accessor webuiContextMenuEnabled_: boolean =
+      getLoadTimeBoolean('webuiContextMenuEnabled', false);
+  private menuExpander_: ContextMenuExpander = new ContextMenuExpander();
 
   protected onLensSearchClick_(e: Event) {
     e.stopPropagation();
@@ -194,6 +201,9 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   // page when the popup is reopened on an ineligible page (e.g. NTP).
   private onVisibilityChange_ = () => {
     if (document.visibilityState === 'hidden') {
+      // Close the WebUI context menu, if open, so it doesn't keep the popup
+      // grown.
+      this.menuExpander_.dispose();
       this.isLensSearchEligible_ = false;
     }
   };
@@ -250,6 +260,7 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
 
   override disconnectedCallback() {
     super.disconnectedCallback();
+    this.menuExpander_.dispose();
     for (const listenerId of this.listenerIds_) {
       this.searchboxCallbackRouter_.removeListener(listenerId);
     }
@@ -338,6 +349,10 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
         changedProperties as Map<PropertyKey, unknown>;
     if (changedPrivateProperties.has('result')) {
       this.toggleAttribute('has-grid', this.hasGridSuggestionsGroup_());
+    }
+    if (changedProperties.has('webuiShadowEnabled') &&
+        !this.webuiShadowEnabled) {
+      this.menuExpander_.dispose();
     }
 
     // Animate once, when the contextual suggestions arrive. Consuming
@@ -431,10 +446,74 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   }
 
   override getContextEntrypointElement(): ContextualEntrypointButtonElement|
-      null {
-    return this.shadowRoot?.querySelector<ContextualEntrypointButtonElement>(
+      ContextualEntrypointAndMenuElement|null {
+    return this.shadowRoot?.querySelector<ContextualEntrypointButtonElement|
+                                          ContextualEntrypointAndMenuElement>(
                '#contextEntrypoint') ||
         null;
+  }
+
+  // ===========================================================================
+  // WebUI context menu (`kWebUIOmniboxPopupWebUIContextMenu`)
+  // ===========================================================================
+
+  // The WebUI menu replaces the button that opens the native menu when the
+  // feature is enabled and the page draws the popup's shadow in WebUI (so
+  // growing the document stays transparent). Either renders only when inputs
+  // are allowed.
+  private isWebuiContextMenuActive_(): boolean {
+    return this.webuiContextMenuEnabled_ && this.webuiShadowEnabled;
+  }
+
+  protected showWebUIContextMenu_(): boolean {
+    return this.isWebuiContextMenuActive_() &&
+        hasAllowedInputs(this.inputState);
+  }
+
+  protected showNativeContextMenuEntrypoint_(): boolean {
+    return !this.isWebuiContextMenuActive_() &&
+        hasAllowedInputs(this.inputState);
+  }
+
+  protected onWebUIContextMenuEntrypointClick_(e: Event) {
+    // The menu element opens itself; keep the event from reaching the app,
+    // which would open the native menu too.
+    e.stopPropagation();
+  }
+
+  protected onWebUIContextMenuOpened_(e: Event) {
+    this.onContextMenuOpened();
+    this.menuExpander_.onMenuOpened(
+        e.currentTarget as ContextualEntrypointAndMenuElement);
+  }
+
+  protected onWebUIContextMenuClosed_() {
+    this.menuExpander_.onMenuClosed();
+    this.onContextMenuClosed();
+  }
+
+  // File, image and Drive pickers run through the browser's
+  // `OmniboxContextMenuController` (via the host app), like the native menu,
+  // so context is preserved across picker dialogs and AI Mode reopens.
+  protected onWebUIMenuOpenImageUpload_(e: Event) {
+    e.stopPropagation();
+    this.fire('execute-context-menu-action', {
+      inputType: InputType.kLensImage,
+    });
+  }
+
+  protected onWebUIMenuOpenFileUpload_(e: Event) {
+    e.stopPropagation();
+    this.fire('execute-context-menu-action', {
+      inputType: InputType.kLensFile,
+    });
+  }
+
+  protected onWebUIMenuOpenDriveUpload_(e: Event) {
+    e.stopPropagation();
+    this.fire('execute-context-menu-action', {
+      inputType: InputType.kDrive,
+    });
   }
 
   override shouldShowDivider(): boolean {
@@ -461,7 +540,11 @@ export class OmniboxComposeboxElement extends ComposeboxEmbedderMixin
   // the menu is open, even if the mouse doesn't move out of the button
   // area after clicking.
   setContextMenuOpen(open: boolean) {
-    this.getContextEntrypointElement()?.classList.toggle('menu-open', open);
+    const entrypoint = this.getContextEntrypointElement();
+    entrypoint?.classList.toggle('menu-open', open);
+    if (entrypoint && 'menuOpen' in entrypoint) {
+      entrypoint.menuOpen = open;
+    }
   }
 
   // ===========================================================================

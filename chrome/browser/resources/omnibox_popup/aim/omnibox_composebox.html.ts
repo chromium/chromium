@@ -2,12 +2,12 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-import {hasAllowedInputs} from '//resources/cr_components/composebox/common.js';
 import {ToolMode} from '//resources/cr_components/composebox/composebox_query.mojom-webui.js';
 import {GlowMode} from '//resources/cr_components/search/constants.js';
 import {html} from '//resources/lit/v3_0/lit.rollup.js';
 
 import type {OmniboxComposeboxElement} from './omnibox_composebox.js';
+import {getHtml as getContextMenuHtml} from './omnibox_composebox_context_menu.html.js';
 
 export function getHtml(this: OmniboxComposeboxElement) {
   return html`<!--_html_template_start_-->
@@ -127,39 +127,7 @@ ${this.errorMessage ? html`
         </cr-composebox-dropdown>
       </div>
       ${this.contextMenuEnabled ? html`
-        <div class="context-menu-container" id="contextMenuContainer"
-            part="context-menu-and-tools"
-            @mousedown="${this.onContextMenuContainerMousedown}"
-            @click="${this.onContextMenuContainerClick}">
-          ${hasAllowedInputs(this.inputState) ? html`
-            <cr-composebox-contextual-entrypoint-button id="contextEntrypoint"
-                part="composebox-entrypoint"
-                exportparts="context-menu-entrypoint-icon, entrypoint-button"
-                class="upload-button no-overlap"
-                .inputState="${this.inputState}"
-                .applyContextButtonBackground="${
-                    this.applyContextButtonBackground}"
-                .isOblongShape="${this.isOblongShape}"
-                .sharedTabs="${this.getSharedTabs()}"
-                .restoredTabs="${this.aimThreadRestoredTabs}"
-                ?show-context-menu-description="${
-                    this.showContextMenuDescription}"
-                .smartTabSharingActive="${this.smartTabSharingActive}">
-            </cr-composebox-contextual-entrypoint-button>
-          ` : ''}
-          ${this.isLensSearchChipShown_ ? html`
-            <cr-composebox-lens-search id="lensSearchChip"
-                class="upload-button contextual-chip"
-                @lens-search-click="${this.onLensSearchClick_}">
-            </cr-composebox-lens-search>
-          ` : ''}
-          ${this.searchboxLayoutMode !== 'Compact' && this.inToolMode ? html`
-            <cr-composebox-tool-chip exportparts="tool-chip-label"
-                .inputState="${this.inputState}"
-                @tool-click="${this.onToolClick}">
-            </cr-composebox-tool-chip>
-          ` : ''}
-        </div>
+        ${getContextMenuHtml.bind(this)()}
       ` : ''}
       ${this.shouldShowVoiceSearchAtBottom() ? html`
         <cr-icon-button id="voiceSearchButton" class="voice-icon"

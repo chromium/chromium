@@ -7,6 +7,7 @@ import type {OmniboxAimAppElement, OmniboxPopupAimPageRemote} from 'chrome://omn
 import {PageHandlerRemote as ComposeboxPageHandlerRemote} from 'chrome://resources/cr_components/composebox/composebox.mojom-webui.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import type {PageCallbackRouter as SearchboxPageCallbackRouter, PageHandlerRemote as SearchboxPageHandlerRemote} from 'chrome://resources/mojo/components/omnibox/browser/searchbox.mojom-webui.js';
+import {InputType} from 'chrome://resources/mojo/components/omnibox/composebox/composebox_query.mojom-webui.js';
 import {assertEquals, assertFalse, assertTrue} from 'chrome://webui-test/chai_assert.js';
 import type {MetricsTracker} from 'chrome://webui-test/metrics_test_support.js';
 import {fakeMetricsPrivate} from 'chrome://webui-test/metrics_test_support.js';
@@ -650,5 +651,20 @@ suite('AimAppTest', function() {
     app.$.composebox.closeComposebox();
     await microtasksFinished();
     assertEquals(1, handler.getCallCount('requestClose'));
+  });
+
+  test('ExecuteContextMenuActionForwardsToHandler', async function() {
+    const app = document.createElement('omnibox-aim-app');
+    document.body.appendChild(app);
+    await microtasksFinished();
+
+    app.$.composebox.fire(
+        'execute-context-menu-action', {inputType: InputType.kLensImage});
+    await microtasksFinished();
+
+    assertEquals(1, handler.getCallCount('executeContextMenuInputAction'));
+    assertEquals(
+        InputType.kLensImage,
+        handler.getArgs('executeContextMenuInputAction')[0]);
   });
 });
