@@ -297,8 +297,15 @@ std::vector<mojom::BrokerPropertyInfoPtr> ManifestMonitor::GetBrokerProperties()
       "Enough disk space to install", disk_space_install_string));
   properties.push_back(mojom::BrokerPropertyInfo::New(
       "Enough disk space to retain", disk_space_retain_string));
-  properties.push_back(mojom::BrokerPropertyInfo::New(
-      "Manifest Loaded", manifest_.has_value() ? "true" : "false"));
+  const char* manifest_state = "Not Loaded";
+  if (manifest_) {
+    // Uninstall manifests are directory-less placeholders.
+    // TODO(crbug.com/595817773): Surface the active UninstallReason.
+    manifest_state =
+        manifest_->GetDirectory().empty() ? "Uninstall Manifest" : "Loaded";
+  }
+  properties.push_back(
+      mojom::BrokerPropertyInfo::New("Manifest State", manifest_state));
   return properties;
 }
 

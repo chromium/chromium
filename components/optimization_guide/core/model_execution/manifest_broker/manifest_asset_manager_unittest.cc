@@ -1996,6 +1996,34 @@ TEST_F(ManifestAssetManagerTest,
   EXPECT_TRUE(component_state_.WaitForUninstall(asset.public_key));
 }
 
+TEST_F(ManifestAssetManagerTest, StateInfoReportsManifestState) {
+  auto get_manifest_state = [&]() {
+    base::test::TestFuture<mojom::BrokerStateInfoPtr> future;
+    manifest_broker_state_->GetStateInfo(future.GetCallback());
+    for (const auto& property : future.Get()->properties) {
+      if (property->description == "Manifest State") {
+        return property->value;
+      }
+    }
+    return std::string();
+  };
+
+  DummyAsset asset = DummyAsset::For("compose");
+  usage_tracker_.RaisePriority(asset.use_case,
+                               UsageTracker::Priority::kUserBlocking);
+  Startup();
+  EXPECT_EQ(get_manifest_state(), "Not Loaded");
+
+  MakeAssetsInstallable(DummyManifest().Add(asset));
+  ASSERT_TRUE(WaitForClient(mojom::OnDeviceFeature::kCompose));
+  EXPECT_EQ(get_manifest_state(), "Loaded");
+
+  local_state_.local_state().SetBoolean(
+      model_execution::prefs::localstate::kOnDeviceAiUserSettingsEnabled,
+      false);
+  EXPECT_EQ(get_manifest_state(), "Uninstall Manifest");
+}
+
 TEST_F(ManifestAssetManagerTest, GetModelsReflectsComponentStates) {
   DummyAsset ready_asset =
       DummyAsset::For("compose").WithAssetId("gemma4_component");
