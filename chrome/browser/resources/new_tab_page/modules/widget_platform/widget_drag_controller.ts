@@ -385,6 +385,12 @@ export class WidgetDragController {
   private host_: WidgetDragHost;
   // Window listeners that only exist while a pointer is down on a card.
   private dragEventTracker_: EventTracker = new EventTracker();
+  // Window listeners that only exist from the moment a drag is cancelled with
+  // its pointer still down until that pointer is released.
+  private releaseEventTracker_: EventTracker = new EventTracker();
+  // Ends the suppression of text selection and of the next click that
+  // outlives such a drag, or null if there is none.
+  private endPointerHold_: (() => void)|null = null;
   private flipRects_: Map<HTMLElement, DOMRect>|null = null;
   private flipAnimations_: Set<Animation> = new Set();
   private savedBodyCursor_: string|null = null;
@@ -440,6 +446,7 @@ export class WidgetDragController {
     }
     const key = card.dataset['moduleId']!;
     const visibleKeys = this.host_.getVisibleKeys();
+    this.endPointerHold_?.();
 
     this.dragSession_ = {
       key,
@@ -483,6 +490,11 @@ export class WidgetDragController {
     // outside of a blurred window may never be delivered.
     tracker.add(window, 'blur', () => this.endDrag_(/* commit= */ false));
     tracker.add(window, 'resize', () => this.endDrag_(/* commit= */ false));
+    // Listen in the capture phase so an Escape that cancels the drag can be
+    // kept from every other listener.
+    tracker.add(
+        window, 'keydown', (ev: KeyboardEvent) => this.onDragKeydown_(ev),
+        /* capture= */ true);
   }
 
   /**
@@ -539,6 +551,7 @@ export class WidgetDragController {
       }
       this.clearCardFloatingStyles_(session.card);
     }
+    this.endPointerHold_?.();
     this.setGridMinHeight_(null);
     this.flipRects_ = null;
     this.cancelFlipAnimations_();
@@ -604,6 +617,39 @@ export class WidgetDragController {
         window.removeEventListener('click', kill, {capture: true});
       }, 0);
     };
+  }
+
+  /**
+   * Keeps text selection and the next click suppressed after `session` was
+   * cancelled while its pointer is still down, until that pointer is released
+   * or the window is blurred. Otherwise moving the pointer would select text,
+   * and releasing it would click whatever is under it.
+   */
+  private holdUntilPointerRelease_(session: ActiveDragSession) {
+    const disarmClick = session.disarmClick;
+    session.disarmClick = null;
+    const savedUserSelect = document.body.style.userSelect;
+    document.body.style.userSelect = 'none';
+
+    const tracker = this.releaseEventTracker_;
+    const endHold = () => {
+      this.endPointerHold_ = null;
+      tracker.removeAll();
+      document.body.style.userSelect = savedUserSelect;
+      disarmClick?.();
+    };
+    const onPointerEnd = (e: PointerEvent) => {
+      if (e.pointerId === session.pointerId) {
+        endHold();
+      }
+    };
+    this.endPointerHold_ = endHold;
+    tracker.add(window, 'pointerup', onPointerEnd);
+    tracker.add(window, 'pointercancel', onPointerEnd);
+    // Also end the hold on any subsequent pointerdown in case a release outside
+    // the window was missed.
+    tracker.add(window, 'pointerdown', endHold, /* capture= */ true);
+    tracker.add(window, 'blur', endHold);
   }
 
   private setBodyDragging_(dragging: boolean) {
@@ -683,6 +729,17 @@ export class WidgetDragController {
     if (e.pointerId === this.dragSession_?.pointerId) {
       this.endDrag_(/* commit= */ false);
     }
+  }
+
+  private onDragKeydown_(e: KeyboardEvent) {
+    // `started` is only true while the card is lifted and follows the pointer.
+    if (e.key !== 'Escape' || e.altKey || e.ctrlKey || e.metaKey ||
+        e.shiftKey || e.isComposing || !this.dragSession_?.started) {
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    this.endDrag_(/* commit= */ false, /* pointerDown= */ true);
   }
 
   private startLift_(session: ActiveDragSession) {
@@ -848,9 +905,10 @@ export class WidgetDragController {
   /**
    * Ends the pointer interaction. When `commit` is true the card is dropped
    * into the slot under the pointer; otherwise the order from before the drag
-   * is restored. Either way the card then settles into its slot.
+   * is restored. Either way the card then settles into its slot. `pointerDown`
+   * is whether the pointer that dragged the card is still down.
    */
-  private endDrag_(commit: boolean) {
+  private endDrag_(commit: boolean, pointerDown: boolean = false) {
     const session = this.dragSession_;
     if (!session) {
       return;
@@ -877,11 +935,13 @@ export class WidgetDragController {
     }
 
     session.started = false;
-    if (session.disarmClick) {
+    this.setBodyDragging_(false);
+    if (pointerDown) {
+      this.holdUntilPointerRelease_(session);
+    } else if (session.disarmClick) {
       session.disarmClick();
       session.disarmClick = null;
     }
-    this.setBodyDragging_(false);
     void this.settleDrop_(session);
   }
 

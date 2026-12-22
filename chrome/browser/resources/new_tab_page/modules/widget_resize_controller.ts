@@ -120,6 +120,9 @@ interface ResizeDragState {
   lastY: number;
   startWidth: number;
   startHeight: number;
+  // Span when the pointer went down, restored if the resize is cancelled.
+  startColSpan: number;
+  startRowSpan: number;
   stepX: number;
   stepY: number;
   gap: number;
@@ -192,6 +195,8 @@ export class WidgetResizeController {
       lastY: e.clientY,
       startWidth: rect.width,
       startHeight: rect.height,
+      startColSpan: cols,
+      startRowSpan: rows,
       stepX: Math.max(1, (rect.width - gap * (cols - 1)) / cols) + gap,
       stepY: Math.max(1, (rect.height - gap * (rows - 1)) / rows) + gap,
       gap,
@@ -202,6 +207,11 @@ export class WidgetResizeController {
     this.setBodyResizing_(true);
     this.host_.onResizingChanged(true);
     this.eventTracker_.add(window, 'blur', () => this.endResize());
+    // Listen in the capture phase so an Escape that cancels the resize can be
+    // kept from every other listener.
+    this.eventTracker_.add(
+        window, 'keydown', (ev: KeyboardEvent) => this.onKeydown_(ev),
+        /* capture= */ true);
   }
 
   onPointerMove(e: PointerEvent) {
@@ -245,6 +255,29 @@ export class WidgetResizeController {
   }
 
   destroy() {
+    this.endResize();
+  }
+
+  private onKeydown_(e: KeyboardEvent) {
+    if (e.key !== 'Escape' || e.altKey || e.ctrlKey || e.metaKey ||
+        e.shiftKey || e.isComposing || !this.dragState_) {
+      return;
+    }
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    this.cancelResize_(this.dragState_);
+  }
+
+  /** Ends the resize, restoring the span from before it started. */
+  private cancelResize_(drag: ResizeDragState) {
+    // Restore the span before ending the resize, so that the host sees a
+    // resize that ends at the span it started from, i.e. one without a change
+    // to commit.
+    if (this.host_.getColSpan() !== drag.startColSpan ||
+        this.host_.getRowSpan() !== drag.startRowSpan) {
+      this.host_.onSpanChanged(
+          {colSpan: drag.startColSpan, rowSpan: drag.startRowSpan});
+    }
     this.endResize();
   }
 

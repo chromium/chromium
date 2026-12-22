@@ -775,6 +775,190 @@ suite('NewTabPageModulesModuleWrapperTest', () => {
         });
 
     test(
+        'Escape cancels a pointer resize without committing or announcing',
+        async () => {
+          const moduleWrapper = createModuleWrapper({
+            descriptor: new ModuleDescriptor('foo', initNullModule),
+            element: createElement(),
+            initialized: false,
+            impressed: false,
+          });
+          moduleWrapper.widgetPlatformEnabled = true;
+          moduleWrapper.maxColSpan = 4;
+          moduleWrapper.style.width = '220px';
+          moduleWrapper.style.height = '276px';
+          document.body.appendChild(moduleWrapper);
+          await microtasksFinished();
+
+          const spanChanges: Array<{colSpan: number, rowSpan: number}> = [];
+          moduleWrapper.addEventListener(
+              'widget-span-changed',
+              (e: WidgetSpanChangedEvent) => spanChanges.push(e.detail));
+          const committed: Array<{colSpan: number, rowSpan: number}> = [];
+          moduleWrapper.addEventListener('widget-resize-committed', e => {
+            committed.push(e.detail);
+          });
+          const announcements: string[] = [];
+          getAnnouncerInstance().announce = (message: string) => {
+            announcements.push(message);
+          };
+          function pressEscape(): KeyboardEvent {
+            const event = new KeyboardEvent('keydown', {
+              key: 'Escape',
+              bubbles: true,
+              composed: true,
+              cancelable: true,
+            });
+            document.body.dispatchEvent(event);
+            return event;
+          }
+
+          let bubbledKeydowns = 0;
+          const onKeydown = () => bubbledKeydowns++;
+          window.addEventListener('keydown', onKeydown);
+          document.body.style.cursor = 'text';
+          document.body.style.userSelect = 'text';
+          try {
+            const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
+                '#resizeHandle')!;
+            handle.dispatchEvent(new PointerEvent('pointerdown', {
+              button: 0,
+              buttons: 1,
+              pointerId: 1,
+              clientX: 220,
+              clientY: 276,
+            }));
+            handle.dispatchEvent(new PointerEvent('pointermove', {
+              buttons: 1,
+              pointerId: 1,
+              clientX: 460,
+              clientY: 570,
+            }));
+            await microtasksFinished();
+            assertTrue(moduleWrapper.hasAttribute('resizing'));
+            assertEquals(2, moduleWrapper.colSpan);
+            assertEquals(2, moduleWrapper.rowSpan);
+            assertEquals('nwse-resize', document.body.style.cursor);
+
+            const escape = pressEscape();
+            await microtasksFinished();
+            assertTrue(escape.defaultPrevented);
+            assertEquals(0, bubbledKeydowns);
+            assertFalse(moduleWrapper.hasAttribute('resizing'));
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(1, moduleWrapper.rowSpan);
+            assertDeepEquals(
+                [{colSpan: 2, rowSpan: 2}, {colSpan: 1, rowSpan: 1}],
+                spanChanges);
+            assertDeepEquals([], committed);
+            assertDeepEquals([], announcements);
+            assertEquals('text', document.body.style.cursor);
+            assertEquals('text', document.body.style.userSelect);
+
+            // The pointer that is still down no longer resizes the widget.
+            handle.dispatchEvent(new PointerEvent('pointermove', {
+              buttons: 1,
+              pointerId: 1,
+              clientX: 700,
+              clientY: 570,
+            }));
+            handle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 1}));
+            await microtasksFinished();
+            assertEquals(1, moduleWrapper.colSpan);
+            assertEquals(2, spanChanges.length);
+            assertDeepEquals([], committed);
+            assertDeepEquals([], announcements);
+
+            // Escape is only handled while resizing.
+            assertFalse(pressEscape().defaultPrevented);
+            assertEquals(1, bubbledKeydowns);
+          } finally {
+            window.removeEventListener('keydown', onKeydown);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+          }
+        });
+
+    test(
+        'Escape with a modifier or while composing does not cancel a resize',
+        async () => {
+          const moduleWrapper = createModuleWrapper({
+            descriptor: new ModuleDescriptor('foo', initNullModule),
+            element: createElement(),
+            initialized: false,
+            impressed: false,
+          });
+          moduleWrapper.widgetPlatformEnabled = true;
+          moduleWrapper.maxColSpan = 4;
+          moduleWrapper.style.width = '220px';
+          moduleWrapper.style.height = '276px';
+          document.body.appendChild(moduleWrapper);
+          await microtasksFinished();
+
+          const committed: Array<{colSpan: number, rowSpan: number}> = [];
+          moduleWrapper.addEventListener('widget-resize-committed', e => {
+            committed.push(e.detail);
+          });
+
+          let bubbledKeydowns = 0;
+          const onKeydown = () => bubbledKeydowns++;
+          window.addEventListener('keydown', onKeydown);
+          try {
+            const handle = moduleWrapper.shadowRoot.querySelector<HTMLElement>(
+                '#resizeHandle')!;
+            handle.dispatchEvent(new PointerEvent('pointerdown', {
+              button: 0,
+              buttons: 1,
+              pointerId: 1,
+              clientX: 220,
+              clientY: 276,
+            }));
+            handle.dispatchEvent(new PointerEvent('pointermove', {
+              buttons: 1,
+              pointerId: 1,
+              clientX: 460,
+              clientY: 570,
+            }));
+            await microtasksFinished();
+            assertTrue(moduleWrapper.hasAttribute('resizing'));
+
+            const inits: KeyboardEventInit[] = [
+              {shiftKey: true},
+              {metaKey: true},
+              {ctrlKey: true},
+              {altKey: true},
+              {isComposing: true},
+            ];
+            inits.forEach((init, i) => {
+              const event = new KeyboardEvent('keydown', {
+                key: 'Escape',
+                bubbles: true,
+                composed: true,
+                cancelable: true,
+                ...init,
+              });
+              document.body.dispatchEvent(event);
+              assertFalse(event.defaultPrevented);
+              assertEquals(i + 1, bubbledKeydowns);
+            });
+            await microtasksFinished();
+            assertTrue(moduleWrapper.hasAttribute('resizing'));
+            assertEquals(2, moduleWrapper.colSpan);
+            assertEquals(2, moduleWrapper.rowSpan);
+
+            // The pointer can still commit the resize.
+            handle.dispatchEvent(new PointerEvent('pointerup', {pointerId: 1}));
+            await microtasksFinished();
+            assertFalse(moduleWrapper.hasAttribute('resizing'));
+            assertDeepEquals([{colSpan: 2, rowSpan: 2}], committed);
+          } finally {
+            window.removeEventListener('keydown', onKeydown);
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+          }
+        });
+
+    test(
         'calculateSnappedSpan snaps with grow/shrink hysteresis and clamps',
         () => {
           // Growing from 1x1 (stepX=232, stepY=288 => 30% is ~70px / ~86px).
