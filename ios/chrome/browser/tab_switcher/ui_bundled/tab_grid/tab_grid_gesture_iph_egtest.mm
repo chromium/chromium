@@ -6,6 +6,7 @@
 #import "base/time/time.h"
 #import "components/feature_engagement/public/feature_constants.h"
 #import "ios/chrome/browser/bubble/ui_bundled/bubble_constants.h"
+#import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/gesture_in_product_help_constants.h"
 #import "ios/chrome/browser/bubble/ui_bundled/gesture_iph/gesture_in_product_help_view_egtest_utils.h"
 #import "ios/chrome/browser/metrics/model/metrics_app_interface.h"
 #import "ios/chrome/test/earl_grey/chrome_earl_grey.h"
@@ -22,6 +23,44 @@ using ::chrome_test_util::IncognitoTabGrid;
 using ::chrome_test_util::TabGridIncognitoTabsPanelButton;
 using ::chrome_test_util::TabGridNormalModePageControl;
 using ::chrome_test_util::TabGridSearchTabsButton;
+
+// Tolerance, in points, when comparing the gesture IPH's top edge with the top
+// of the window.
+constexpr CGFloat kGestureIPHTopEdgeTolerance = 0.5;
+
+// Waits until the top edge of the gesture IPH is at the top of the window if
+// `at_window_top`, or below it otherwise. `posture` describes the Duo posture
+// for the failure message.
+void WaitForGestureIPHTopEdge(BOOL at_window_top, NSString* posture) {
+  __block CGFloat last_min_y = -1;
+  __block NSError* last_error = nil;
+  ConditionBlock condition = ^{
+    GREYAssertionBlock* check_top = [GREYAssertionBlock
+              assertionWithName:@"CheckGestureIPHTop"
+        assertionBlockWithError:^BOOL(UIView* view, NSError* __strong* error) {
+          last_min_y = CGRectGetMinY([view convertRect:view.bounds toView:nil]);
+          return YES;
+        }];
+    NSError* error = nil;
+    [[EarlGrey
+        selectElementWithMatcher:grey_accessibilityID(
+                                     kGestureInProductHelpViewBackgroundAXId)]
+        assert:check_top
+         error:&error];
+    last_error = error;
+    if (error) {
+      return NO;
+    }
+    return at_window_top ? last_min_y < kGestureIPHTopEdgeTolerance
+                         : last_min_y > kGestureIPHTopEdgeTolerance;
+  };
+  GREYAssertTrue(base::test::ios::WaitUntilConditionOrTimeout(
+                     base::test::ios::kWaitForUIElementTimeout, condition),
+                 @"Expected the gesture IPH top edge %@ the window top when "
+                 @"%@, got %.1f (error: %@).",
+                 at_window_top ? @"at" : @"below", posture, last_min_y,
+                 last_error);
+}
 
 }  // namespace
 
@@ -150,6 +189,30 @@ using ::chrome_test_util::TabGridSearchTabsButton;
   // viewing in incognito.
   [[EarlGrey selectElementWithMatcher:IncognitoTabGrid()]
       assertWithMatcher:grey_notVisible()];
+}
+
+// Tests that the swipe IPH blurs the tab grid from the top of the window in
+// the iPhone Duo folded layout, where the top toolbar is hidden, and from below
+// the top toolbar once unfolded, including when folding while it's shown.
+- (void)testSwipeForIncognitoGesturalIPHTopEdgeOnDuoFoldAndUnfold {
+  if (![ChromeEarlGrey isDuoSimulator]) {
+    EARL_GREY_TEST_SKIPPED(@"Test only supported on iPhone Duo simulator.");
+  }
+  if (@available(iOS 27.1, *)) {
+    AssertGestureIPHVisibleWithDismissAction(
+        @"IPH doesn't show after the user opens the tab grid.", ^{
+          // Makes sure the test starts folded. A no-op if it already is, which
+          // keeps the transitions within the IPH's timeout.
+          [ChromeEarlGrey setSimulatedDuoHingeStatus:UIHingeStatusClosed];
+          WaitForGestureIPHTopEdge(/*at_window_top=*/YES, @"folded");
+          [ChromeEarlGrey setSimulatedDuoHingeStatus:UIHingeStatusFullyOpen];
+          WaitForGestureIPHTopEdge(/*at_window_top=*/NO, @"unfolded");
+          [ChromeEarlGrey setSimulatedDuoHingeStatus:UIHingeStatusClosed];
+          WaitForGestureIPHTopEdge(/*at_window_top=*/YES, @"folded again");
+        });
+  } else {
+    EARL_GREY_TEST_SKIPPED(@"Duo hinge simulation requires iOS 27.1+.");
+  }
 }
 
 @end

@@ -163,8 +163,10 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
 @property(nonatomic, assign) base::TimeTicks tabGridEnterTime;
 
 // The in-product help view to instruct the user to swipe to incognito, and its
-// bottom constraint.
+// top and bottom constraints.
 @property(nonatomic, strong) GestureInProductHelpView* swipeToIncognitoIPH;
+@property(nonatomic, strong)
+    NSLayoutConstraint* swipeToIncognitoIPHTopConstraint;
 @property(nonatomic, strong)
     NSLayoutConstraint* swipeToIncognitoIPHBottomConstraint;
 
@@ -265,10 +267,14 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   // Create the view.
   UIView* regularGridView = self.regularTabsViewController.view;
   CGSize expectedSize = CGSize();
-  CGFloat expectedHeight =
-      regularGridView.frame.size.height - self.topToolbar.bounds.size.height;
-  expectedHeight -=
-      self.view.window.windowScene.statusBarManager.statusBarFrame.size.height;
+  CGFloat expectedHeight = regularGridView.frame.size.height;
+  // The IPH starts below the top toolbar, unless it's hidden for the vertical
+  // sidebar (see `-updateSwipeToIncognitoIPHTopConstraint`).
+  if (![self isTopToolbarHiddenForVerticalSidebar]) {
+    expectedHeight -= self.topToolbar.bounds.size.height;
+    expectedHeight -= self.view.window.windowScene.statusBarManager
+                          .statusBarFrame.size.height;
+  }
   if ([self shouldUseCompactLayout]) {
     expectedHeight -= self.bottomToolbar.bounds.size.height;
   }
@@ -321,10 +327,9 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
         constraintEqualToAnchor:regularGridView.leadingAnchor],
     [gestureIPHView.trailingAnchor
         constraintEqualToAnchor:regularGridView.trailingAnchor],
-    [gestureIPHView.topAnchor
-        constraintEqualToAnchor:self.topToolbar.bottomAnchor],
     self.swipeToIncognitoIPHBottomConstraint
   ]];
+  [self updateSwipeToIncognitoIPHTopConstraint];
   if (IsPageActionMenuEnabled() && !IsIOSGeminiBottomSheetMigrationEnabled()) {
     [self.geminiHandler
         hideFloatyIfInvokedAnimated:NO
@@ -924,6 +929,7 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   BOOL contentHidden = self.scrollView.hidden;
   self.topToolbar.hidden = hiddenForVerticalSidebar || contentHidden;
   _topToolbarBackground.hidden = hiddenForVerticalSidebar;
+  [self updateSwipeToIncognitoIPHTopConstraint];
   // The top toolbar still drives the page control's visibility per mode.
   if (!_floatingPageControlContainer) {
     return;
@@ -931,6 +937,25 @@ NSUInteger GetPageIndexFromPage(TabGridPage page) {
   _floatingPageControlContainer.hidden =
       !hiddenForVerticalSidebar || contentHidden;
   [self updateAccessibilityElements];
+}
+
+// Attaches the top of the swipe to Incognito IPH below the top toolbar, or to
+// the top of the view while the top toolbar is hidden for the vertical sidebar,
+// so that the IPH blurs the whole grid. The hidden top toolbar keeps its frame,
+// which would otherwise leave a strip of unblurred grid above the IPH.
+- (void)updateSwipeToIncognitoIPHTopConstraint {
+  GestureInProductHelpView* iph = self.swipeToIncognitoIPH;
+  UIView* view = self.view;
+  if (iph.superview != view) {
+    return;
+  }
+  NSLayoutYAxisAnchor* topAnchor = [self isTopToolbarHiddenForVerticalSidebar]
+                                       ? view.topAnchor
+                                       : self.topToolbar.bottomAnchor;
+  self.swipeToIncognitoIPHTopConstraint.active = NO;
+  self.swipeToIncognitoIPHTopConstraint =
+      [iph.topAnchor constraintEqualToAnchor:topAnchor];
+  self.swipeToIncognitoIPHTopConstraint.active = YES;
 }
 
 // Shows the vertical sidebar while it's active and the grid content is

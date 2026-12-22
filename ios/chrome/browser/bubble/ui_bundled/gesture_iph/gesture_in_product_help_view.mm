@@ -424,10 +424,18 @@ UIButton* CreateDismissButton(UIAction* primaryAction) {
     [_animator startAnimation];
   }
 
+  UIView* superview = self.superview;
   UIView* blurredBackgroundImageView = _blurredSuperview.subviews.firstObject;
-  if (self.superview && blurredBackgroundImageView && !_blurringSuperview &&
-      !CGSizeEqualToSize(self.superview.bounds.size,
-                         blurredBackgroundImageView.bounds.size)) {
+  if (!superview || !blurredBackgroundImageView || _blurringSuperview) {
+    return;
+  }
+  if (CGSizeEqualToSize(superview.bounds.size,
+                        blurredBackgroundImageView.bounds.size)) {
+    // The superview kept its size, but this view may have moved within it, so
+    // keep the snapshot of the superview aligned with it.
+    blurredBackgroundImageView.frame = [self convertRect:superview.bounds
+                                                fromView:superview];
+  } else {
     _blurringSuperview = YES;
     [_blurredSuperview removeFromSuperview];
     _blurredSuperview = nil;
