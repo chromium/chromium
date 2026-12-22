@@ -505,73 +505,70 @@ const PrintableSubEntry kU017E[] = {
 // Table mapping unshifted characters to PrintableSubEntry tables.
 struct PrintableMultiEntry {
   char16_t plain_character;
-  // This field is not a raw_ptr<> because its only instantiation is `kMultiMap`
-  // below, which only ever points at statically-allocated memory which is never
-  // freed.
-  RAW_PTR_EXCLUSION const PrintableSubEntry* subtable;
-  size_t subtable_size;
+  // Each subtable refers to a static array.
+  RAW_PTR_EXCLUSION base::span<const PrintableSubEntry> subtable;
 };
 
 // Entries are ordered by character value.
-const PrintableMultiEntry kMultiMap[] = {
-    {0x0021, kU0021, std::size(kU0021)},  // exclamation mark
-    {0x0022, kU0022, std::size(kU0022)},  // quotation mark
-    {0x0023, kU0023, std::size(kU0023)},  // number sign
-    {0x0024, kU0024, std::size(kU0024)},  // dollar sign
-    {0x0027, kU0027, std::size(kU0027)},  // apostrophe
-    {0x0028, kU0028, std::size(kU0028)},  // left parenthesis
-    {0x0029, kU0029, std::size(kU0029)},  // right parenthesis
-    {0x002A, kU002A, std::size(kU002A)},  // asterisk
-    {0x002B, kU002B, std::size(kU002B)},  // plus sign
-    {0x002C, kU002C, std::size(kU002C)},  // comma
-    {0x002D, kU002D, std::size(kU002D)},  // hyphen-minus
-    {0x002E, kU002E, std::size(kU002E)},  // full stop
-    {0x002F, kU002F, std::size(kU002F)},  // solidus
-    {0x003A, kU003A, std::size(kU003A)},  // colon
-    {0x003B, kU003B, std::size(kU003B)},  // semicolon
-    {0x003D, kU003D, std::size(kU003D)},  // equals sign
-    {0x003F, kU003F, std::size(kU003F)},  // question mark
-    {0x0040, kU0040, std::size(kU0040)},  // commercial at
-    {0x005B, kU005B, std::size(kU005B)},  // left square bracket
-    {0x005C, kU005C, std::size(kU005C)},  // reverse solidus
-    {0x005D, kU005D, std::size(kU005D)},  // right square bracket
-    {0x005F, kU005F, std::size(kU005F)},  // low line
-    {0x0060, kU0060, std::size(kU0060)},  // grave accent
-    {0x00A7, kU00A7, std::size(kU00A7)},  // section sign
-    {0x00AB, kU00AB, std::size(kU00AB)},  // left double angle quotation mark
-    {0x00B0, kU00B0, std::size(kU00B0)},  // degree sign
-    {0x00BA, kU00BA, std::size(kU00BA)},  // masculine ordinal indicator
-    {0x00E0, kU00E0, std::size(kU00E0)},  // a grave
-    {0x00E1, kU00E1, std::size(kU00E1)},  // a acute
-    {0x00E2, kU00E2, std::size(kU00E2)},  // a circumflex
-    {0x00E4, kU00E4, std::size(kU00E4)},  // a diaeresis
-    {0x00E6, kU00E6, std::size(kU00E6)},  // ae
-    {0x00E7, kU00E7, std::size(kU00E7)},  // c cedilla
-    {0x00E8, kU00E8, std::size(kU00E8)},  // e grave
-    {0x00E9, kU00E9, std::size(kU00E9)},  // e acute
-    {0x00ED, kU00ED, std::size(kU00ED)},  // i acute
-    {0x00F0, kU00F0, std::size(kU00F0)},  // eth
-    {0x00F3, kU00F3, std::size(kU00F3)},  // o acute
-    {0x00F4, kU00F4, std::size(kU00F4)},  // o circumflex
-    {0x00F6, kU00F6, std::size(kU00F6)},  // o diaeresis
-    {0x00F8, kU00F8, std::size(kU00F8)},  // o stroke
-    {0x00F9, kU00F9, std::size(kU00F9)},  // u grave
-    {0x00FA, kU00FA, std::size(kU00FA)},  // u acute
-    {0x00FC, kU00FC, std::size(kU00FC)},  // u diaeresis
-    {0x0103, kU0103, std::size(kU0103)},  // a breve
-    {0x0105, kU0105, std::size(kU0105)},  // a ogonek
-    {0x010D, kU010D, std::size(kU010D)},  // c caron
-    {0x0111, kU0111, std::size(kU0111)},  // d stroke
-    {0x0117, kU0117, std::size(kU0117)},  // e dot above
-    {0x0119, kU0119, std::size(kU0119)},  // e ogonek
-    {0x012F, kU012F, std::size(kU012F)},  // i ogonek
-    {0x0142, kU0142, std::size(kU0142)},  // l stroke
-    {0x015F, kU015F, std::size(kU015F)},  // s cedilla
-    {0x0161, kU0161, std::size(kU0161)},  // s caron
-    {0x016B, kU016B, std::size(kU016B)},  // u macron
-    {0x0173, kU0173, std::size(kU0173)},  // u ogonek
-    {0x017C, kU017C, std::size(kU017C)},  // z dot above
-    {0x017E, kU017E, std::size(kU017E)},  // z caron
+constexpr PrintableMultiEntry kMultiMap[] = {
+    {0x0021, kU0021},  // exclamation mark
+    {0x0022, kU0022},  // quotation mark
+    {0x0023, kU0023},  // number sign
+    {0x0024, kU0024},  // dollar sign
+    {0x0027, kU0027},  // apostrophe
+    {0x0028, kU0028},  // left parenthesis
+    {0x0029, kU0029},  // right parenthesis
+    {0x002A, kU002A},  // asterisk
+    {0x002B, kU002B},  // plus sign
+    {0x002C, kU002C},  // comma
+    {0x002D, kU002D},  // hyphen-minus
+    {0x002E, kU002E},  // full stop
+    {0x002F, kU002F},  // solidus
+    {0x003A, kU003A},  // colon
+    {0x003B, kU003B},  // semicolon
+    {0x003D, kU003D},  // equals sign
+    {0x003F, kU003F},  // question mark
+    {0x0040, kU0040},  // commercial at
+    {0x005B, kU005B},  // left square bracket
+    {0x005C, kU005C},  // reverse solidus
+    {0x005D, kU005D},  // right square bracket
+    {0x005F, kU005F},  // low line
+    {0x0060, kU0060},  // grave accent
+    {0x00A7, kU00A7},  // section sign
+    {0x00AB, kU00AB},  // left double angle quotation mark
+    {0x00B0, kU00B0},  // degree sign
+    {0x00BA, kU00BA},  // masculine ordinal indicator
+    {0x00E0, kU00E0},  // a grave
+    {0x00E1, kU00E1},  // a acute
+    {0x00E2, kU00E2},  // a circumflex
+    {0x00E4, kU00E4},  // a diaeresis
+    {0x00E6, kU00E6},  // ae
+    {0x00E7, kU00E7},  // c cedilla
+    {0x00E8, kU00E8},  // e grave
+    {0x00E9, kU00E9},  // e acute
+    {0x00ED, kU00ED},  // i acute
+    {0x00F0, kU00F0},  // eth
+    {0x00F3, kU00F3},  // o acute
+    {0x00F4, kU00F4},  // o circumflex
+    {0x00F6, kU00F6},  // o diaeresis
+    {0x00F8, kU00F8},  // o stroke
+    {0x00F9, kU00F9},  // u grave
+    {0x00FA, kU00FA},  // u acute
+    {0x00FC, kU00FC},  // u diaeresis
+    {0x0103, kU0103},  // a breve
+    {0x0105, kU0105},  // a ogonek
+    {0x010D, kU010D},  // c caron
+    {0x0111, kU0111},  // d stroke
+    {0x0117, kU0117},  // e dot above
+    {0x0119, kU0119},  // e ogonek
+    {0x012F, kU012F},  // i ogonek
+    {0x0142, kU0142},  // l stroke
+    {0x015F, kU015F},  // s cedilla
+    {0x0161, kU0161},  // s caron
+    {0x016B, kU016B},  // u macron
+    {0x0173, kU0173},  // u ogonek
+    {0x017C, kU017C},  // z dot above
+    {0x017E, kU017E},  // z caron
 };
 
 // Table mapping unshifted characters to VKEY values.
@@ -1294,31 +1291,30 @@ KeyboardCode XkbKeyboardLayoutEngine::DifficultKeyboardCode(
     const char16_t kNonCharacter = kAny;
     char16_t shift_character = kNonCharacter;
     char16_t altgr_character = kNonCharacter;
-    for (size_t i = 0; i < multi->subtable_size; ++i) {
-      if (UNSAFE_TODO(multi->subtable[i]).dom_code != dom_code) {
+    for (size_t i = 0; i < multi->subtable.size(); ++i) {
+      const PrintableSubEntry& entry = multi->subtable[i];
+      if (entry.dom_code != dom_code) {
         continue;
       }
-      if (UNSAFE_TODO(multi->subtable[i]).test_shift) {
+      if (entry.test_shift) {
         if (shift_character == kNonCharacter) {
           shift_character = XkbSubCharacter(xkb_keycode, xkb_flags, character,
                                             shift_mod_mask_);
         }
-        if (shift_character !=
-            UNSAFE_TODO(multi->subtable[i]).shift_character) {
+        if (shift_character != entry.shift_character) {
           continue;
         }
       }
-      if (UNSAFE_TODO(multi->subtable[i]).test_altgr) {
+      if (entry.test_altgr) {
         if (altgr_character == kNonCharacter) {
           altgr_character = XkbSubCharacter(xkb_keycode, xkb_flags, character,
                                             altgr_mod_mask_);
         }
-        if (altgr_character !=
-            UNSAFE_TODO(multi->subtable[i]).altgr_character) {
+        if (altgr_character != entry.altgr_character) {
           continue;
         }
       }
-      return UNSAFE_TODO(multi->subtable[i]).key_code;
+      return entry.key_code;
     }
   }
 
