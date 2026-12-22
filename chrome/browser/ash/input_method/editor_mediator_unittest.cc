@@ -8,6 +8,8 @@
 #include <optional>
 #include <utility>
 
+#include "ash/constants/ash_features.h"
+#include "ash/constants/ash_pref_names.h"
 #include "ash/test/ash_test_helper.h"
 #include "ash/test_shell_delegate.h"
 #include "base/auto_reset.h"
@@ -17,6 +19,7 @@
 #include "base/test/mock_callback.h"
 #include "base/test/run_until.h"
 #include "base/test/scoped_feature_list.h"
+#include "base/values.h"
 #include "chrome/browser/ash/input_method/editor_geolocation_mock_provider.h"
 #include "chrome/browser/ash/input_method/editor_geolocation_provider.h"
 #include "chrome/browser/ash/input_method/editor_service_connector.h"
@@ -30,6 +33,8 @@
 #include "chromeos/constants/chromeos_features.h"
 #include "components/account_id/account_id.h"
 #include "components/feedback/feedback_constants.h"
+#include "components/prefs/pref_service.h"
+#include "components/sync_preferences/testing_pref_service_syncable.h"
 #include "mojo/public/cpp/bindings/associated_remote.h"
 #include "mojo/public/cpp/bindings/pending_associated_receiver.h"
 #include "mojo/public/cpp/bindings/pending_associated_remote.h"
@@ -246,6 +251,80 @@ TEST_F(EditorMediatorServiceConnectionTest,
 
   system_actuator->SubmitFeedback("test description");
   system_actuator.FlushForTesting();
+}
+
+class EditorMediatorPolicyTest : public ChromeAshTestBase {
+ public:
+  // ChromeAshTestBase:
+  void SetUpInitParams(AshTestHelper::InitParams& init_params) override {
+    ChromeAshTestBase::SetUpInitParams(init_params);
+    // TODO(crbug.com/473653626): Migrate to AshTestHelper::LogIn().
+    // UserManager is initialized before AshTestHelper::SetUp(), so
+    // UserSessionTestEnvironment is not available.
+    init_params.use_legacy_login = true;
+  }
+
+  EditorMediatorPolicyTest()
+      : feature_list_(
+            /*enabled_features=*/{chromeos::features::kFeatureManagementOrca,
+                                  features::kOrcaForManagedUsers},
+            /*disabled_features=*/{chromeos::features::kOrcaDogfood,
+                                   features::kOrcaUseAccountCapabilities}) {}
+
+ protected:
+  EditorMediator CreateMediator() {
+    return EditorMediator(
+        TestingBrowserProcess::GetGlobal()
+            ->GetFeatures()
+            ->application_locale_storage(),
+        &profile_, manta::MantaServiceFactory::GetForProfile(&profile_),
+        std::make_unique<EditorGeolocationMockProvider>("au"));
+  }
+
+  base::test::ScopedFeatureList feature_list_;
+  TestingProfile profile_;
+};
+
+TEST_F(EditorMediatorPolicyTest, EnablesChromeOSHMWIfOrcaPolicyUnset) {
+  EditorMediator editor_mediator = CreateMediator();
+
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(prefs::kHmwManagedSettings), 0);
+  EXPECT_TRUE(editor_mediator.IsAllowedForUse());
+  EXPECT_TRUE(editor_mediator.CanAccessFeedback());
+}
+
+TEST_F(EditorMediatorPolicyTest,
+       EnablesChromeOSHMWAndFeedbackIfPolicySetToEnabledWithAIImprovement) {
+  EditorMediator editor_mediator = CreateMediator();
+  profile_.GetTestingPrefService()->SetManagedPref(prefs::kHmwManagedSettings,
+                                                   base::Value(0));
+
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(prefs::kHmwManagedSettings), 0);
+  EXPECT_TRUE(editor_mediator.IsAllowedForUse());
+  EXPECT_TRUE(editor_mediator.CanAccessFeedback());
+}
+
+TEST_F(
+    EditorMediatorPolicyTest,
+    EnablesChromeOSHMWButDisableFeedbackIfPolicySetToEnabledWithoutAIImprovement) {
+  EditorMediator editor_mediator = CreateMediator();
+  profile_.GetTestingPrefService()->SetManagedPref(prefs::kHmwManagedSettings,
+                                                   base::Value(1));
+
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(prefs::kHmwManagedSettings), 1);
+  EXPECT_TRUE(editor_mediator.IsAllowedForUse());
+  EXPECT_FALSE(editor_mediator.CanAccessFeedback());
+}
+
+TEST_F(EditorMediatorPolicyTest,
+       DisableChromeOSHMWFeedbackIfPolicySetToDisabled) {
+  EditorMediator editor_mediator = CreateMediator();
+  profile_.GetTestingPrefService()->SetManagedPref(prefs::kHmwManagedSettings,
+                                                   base::Value(2));
+
+  EXPECT_EQ(profile_.GetPrefs()->GetInteger(prefs::kHmwManagedSettings), 2);
+  EXPECT_TRUE(editor_mediator.IsAllowedForUse());
+  EXPECT_FALSE(editor_mediator.CanAccessFeedback());
 }
 
 }  // namespace
