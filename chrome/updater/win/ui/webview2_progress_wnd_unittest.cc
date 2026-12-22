@@ -8,6 +8,7 @@
 
 #include <shlobj.h>
 
+#include <array>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -39,6 +40,7 @@
 #include "chrome/updater/win/ui/message_loop.h"
 #include "chrome/updater/win/ui/resources/updater_installer_strings.h"
 #include "chrome/updater/win/ui/ui_util.h"
+#include "chrome/updater/win/ui/webview2_progress_model.h"
 #include "testing/gmock/include/gmock/gmock.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "third_party/abseil-cpp/absl/strings/str_format.h"
@@ -306,7 +308,7 @@ TEST_F(WebView2ProgressWndTest, ClosingCancelsRecovery) {
 }
 
 // A cancellation requested before the native UI takes over carries over to it.
-// The controller reads `is_canceling()` in the creation-failed callback, after
+// The controller reads `IsCanceling()` in the creation-failed callback, after
 // the window is superseded, so check it there.
 TEST_F(WebView2ProgressWndTest, CancellationAllowsRecovery) {
   enum class CancelBy {
@@ -325,7 +327,7 @@ TEST_F(WebView2ProgressWndTest, CancellationAllowsRecovery) {
       wnd.set_creation_failed_callback(base::BindOnce(
           [](RecoveryTestWindow* wnd, int* count, bool* canceling) {
             ++*count;
-            *canceling = wnd->is_canceling();
+            *canceling = wnd->IsCanceling();
             // A late completion must leave the native UI's loop running.
             wnd->OnComplete(
                 {.completion_code = CompletionCodes::COMPLETION_CODE_ERROR,
@@ -346,7 +348,7 @@ TEST_F(WebView2ProgressWndTest, CancellationAllowsRecovery) {
         // The page stays visible until the fallback runs.
         wnd.OnWebMessageReceived(L"cancel_installation");
       }
-      EXPECT_TRUE(wnd.is_canceling());
+      EXPECT_TRUE(wnd.IsCanceling());
       MSG msg = {};
       while (::PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
         EXPECT_NE(msg.message, static_cast<UINT>(WM_QUIT));
@@ -395,7 +397,7 @@ TEST_F(WebView2ProgressWndTest, CancellationWaitsForCompletion) {
           wnd.OnWebMessageReceived(L"cancel_installation");
           wnd.OnInstalling("app", u"App", std::nullopt, 50);
           const base::DictValue update = wnd.GetUIUpdateForTesting();
-          EXPECT_TRUE(wnd.is_canceling());
+          EXPECT_TRUE(wnd.IsCanceling());
           EXPECT_TRUE(::IsWindow(wnd.hwnd()));
           EXPECT_TRUE(wnd.CanUseWebView());
           EXPECT_EQ(update.FindBool("canceling"), true);
@@ -411,7 +413,7 @@ TEST_F(WebView2ProgressWndTest, CancellationWaitsForCompletion) {
           wnd.OnComplete({.completion_code = code,
                           .completion_text = u"Install result",
                           .apps_info = {{.completion_code = code}}});
-          EXPECT_FALSE(wnd.is_canceling());
+          EXPECT_FALSE(wnd.IsCanceling());
           EXPECT_TRUE(::IsWindow(wnd.hwnd()));
           const base::DictValue completed_update = wnd.GetUIUpdateForTesting();
           EXPECT_EQ(completed_update.FindBool("complete"), true);
@@ -471,6 +473,209 @@ TEST_F(WebView2ProgressWndTest, CanceledCompletionSkipsPendingFallback) {
                                    .is_canceled = true}}});
     EXPECT_EQ(wnd.RunNativeLoop(), 0);
     EXPECT_FALSE(::IsWindow(wnd.hwnd()));
+  }));
+}
+
+// A supplied presentation replaces the content of the page, the ready callback
+// runs once after the first acknowledged update, and the closed callback runs
+// instead of quitting the message loop.
+TEST_F(WebView2ProgressWndTest, ShowsSuppliedPresentation) {
+  RunOnSTAThread(base::BindOnce([] {
+    // Declared before `wnd`, whose destruction can run the closed callback.
+    int ready = 0;
+    int closed = 0;
+    RecoveryTestWindow wnd;
+    wnd.set_ready_callback(
+        base::BindOnce([](int* count) { ++*count; }, &ready));
+    wnd.set_closed_callback(
+        base::BindOnce([](int* count) { ++*count; }, &closed));
+
+    const WebView2Presentation presentation = {
+        .status_text = "Supplied status",
+        .title = "Supplied title",
+        .language = "hi",
+        .is_rtl = true,
+        .cancel_text = "Supplied cancel",
+        .canceling_text = "Supplied canceling",
+        .close_text = "Supplied close",
+        .app_name = "Supplied app",
+        .progress = 100,
+        .is_marquee = false,
+        .is_complete = true,
+    };
+    wnd.SetPresentation(presentation);
+
+    // Progress notifications no longer change the content.
+    wnd.OnDownloading("app-id", u"Other app", std::nullopt, 42);
+    EXPECT_EQ(wnd.GetPresentation(), presentation);
+
+    const base::DictValue update = wnd.GetUIUpdateForTesting();
+    EXPECT_EQ(update.FindStr("statusText"), "Supplied status");
+    EXPECT_EQ(update.FindStr("title"), "Supplied title");
+    EXPECT_EQ(update.FindStr("language"), "hi");
+    EXPECT_EQ(update.FindStr("textDirection"), "rtl");
+    EXPECT_EQ(update.FindStr("cancelText"), "Supplied cancel");
+    EXPECT_EQ(update.FindStr("cancelingText"), "Supplied canceling");
+    EXPECT_EQ(update.FindStr("closeText"), "Supplied close");
+    EXPECT_EQ(update.FindStr("appName"), "Supplied app");
+    EXPECT_EQ(update.FindInt("progress"), 100);
+    EXPECT_EQ(update.FindBool("isMarquee"), false);
+    EXPECT_EQ(update.FindBool("complete"), true);
+
+    wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
+    wnd.OnWebMessageReceived(L"ui_ready");
+    EXPECT_EQ(ready, 0);
+    ASSERT_EQ(wnd.scripts.size(), 1u);
+    EXPECT_NE(wnd.scripts[0].find(L"Supplied status"), std::wstring::npos);
+    wnd.CompleteScript(L"true");
+    EXPECT_EQ(ready, 1);
+
+    // A later update is sent to the page, and the ready callback doesn't run
+    // again.
+    WebView2Presentation next = presentation;
+    next.status_text = "Next status";
+    next.title = "Next title";
+    wnd.SetPresentation(next);
+    ASSERT_EQ(wnd.scripts.size(), 2u);
+    EXPECT_NE(wnd.scripts[1].find(L"Next status"), std::wstring::npos);
+    std::array<wchar_t, 64> title = {};
+    ::GetWindowTextW(wnd.hwnd(), title.data(), title.size());
+    EXPECT_STREQ(title.data(), L"Next title");
+    wnd.CompleteScript(L"true");
+    EXPECT_EQ(ready, 1);
+
+    // The supplied presentation is complete, so closing the window doesn't
+    // request a cancellation.
+    ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
+    EXPECT_FALSE(::IsWindow(wnd.hwnd()));
+    EXPECT_FALSE(wnd.IsCanceling());
+    EXPECT_EQ(closed, 1);
+    MSG message = {};
+    EXPECT_FALSE(
+        ::PeekMessage(&message, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE));
+  }));
+}
+
+// While a supplied presentation is incomplete, Close is ignored, and Cancel or
+// closing the window requests one cancellation, which the page shows until a
+// complete presentation is supplied.
+TEST_F(WebView2ProgressWndTest, SuppliedPresentationCancels) {
+  enum class CancelBy {
+    kPage,
+    kClose,
+    // The supplied presentation already shows a cancellation requested
+    // elsewhere, so the window doesn't request another one.
+    kSupplied,
+  };
+  RunOnSTAThread(base::BindOnce([] {
+    for (CancelBy cancel_by :
+         {CancelBy::kPage, CancelBy::kClose, CancelBy::kSupplied}) {
+      SCOPED_TRACE(testing::Message()
+                   << "cancel_by=" << std::to_underlying(cancel_by));
+      // Declared before `wnd`, whose destruction can run the closed callback.
+      int closed = 0;
+      testing::StrictMock<MockCompletionEvents> events;
+      RecoveryTestWindow wnd;
+      wnd.SetEventSink(&events);
+      wnd.set_closed_callback(
+          base::BindOnce([](int* count) { ++*count; }, &closed));
+      WebView2Presentation presentation = {
+          .status_text = "Installing",
+          .canceling_text = "Supplied canceling",
+          .progress = 50,
+          .is_canceling = cancel_by == CancelBy::kSupplied,
+      };
+      if (cancel_by == CancelBy::kSupplied) {
+        presentation.status_text = presentation.canceling_text;
+      }
+      wnd.SetPresentation(presentation);
+      wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
+      wnd.OnWebMessageReceived(L"ui_ready");
+      wnd.CompleteScript(L"true");
+
+      wnd.OnWebMessageReceived(L"close_window");
+      MSG msg = {};
+      EXPECT_FALSE(
+          ::PeekMessage(&msg, wnd.hwnd(), WM_CLOSE, WM_CLOSE, PM_NOREMOVE));
+
+      EXPECT_CALL(events, DoCancel())
+          .Times(cancel_by == CancelBy::kSupplied ? 0 : 1);
+      if (cancel_by == CancelBy::kPage) {
+        wnd.OnWebMessageReceived(L"cancel_installation");
+        ASSERT_EQ(wnd.scripts.size(), 2u);
+        EXPECT_NE(wnd.scripts.back().find(L"\"canceling\":true"),
+                  std::wstring::npos);
+      }
+      // Repeated requests must not cancel twice or close the window.
+      ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
+      wnd.OnWebMessageReceived(L"cancel_installation");
+      EXPECT_TRUE(wnd.IsCanceling());
+      EXPECT_TRUE(::IsWindow(wnd.hwnd()));
+
+      // A later incomplete presentation still shows the cancellation.
+      WebView2Presentation next = presentation;
+      next.status_text = "Still installing";
+      next.progress = 60;
+      wnd.SetPresentation(next);
+      const base::DictValue update = wnd.GetUIUpdateForTesting();
+      EXPECT_EQ(update.FindBool("canceling"), true);
+      EXPECT_EQ(update.FindStr("statusText"), "Supplied canceling");
+      EXPECT_EQ(update.FindInt("progress"), 60);
+
+      // A complete presentation ends the cancellation, and the window closes.
+      WebView2Presentation done = next;
+      done.status_text = "Canceled";
+      done.is_complete = true;
+      done.is_canceling = false;
+      wnd.SetPresentation(done);
+      EXPECT_FALSE(wnd.IsCanceling());
+      const base::DictValue done_update = wnd.GetUIUpdateForTesting();
+      EXPECT_EQ(done_update.FindBool("canceling"), false);
+      EXPECT_EQ(done_update.FindStr("statusText"), "Canceled");
+      ::SendMessage(wnd.hwnd(), WM_CLOSE, 0, 0);
+      EXPECT_FALSE(::IsWindow(wnd.hwnd()));
+      EXPECT_EQ(closed, 1);
+      EXPECT_FALSE(::PeekMessage(&msg, nullptr, WM_QUIT, WM_QUIT, PM_NOREMOVE));
+    }
+  }));
+}
+
+// When another UI supersedes the window, the closed callback runs after the
+// creation failed callback, the ready callback doesn't run, and nothing quits
+// the message loop.
+TEST_F(WebView2ProgressWndTest, SupersededWindowRunsClosedCallback) {
+  RunOnSTAThread(base::BindOnce([] {
+    // Declared before `wnd`, whose destruction can run the closed callback.
+    int fallbacks = 0;
+    int ready = 0;
+    int closed = 0;
+    bool closed_after_fallback = false;
+    RecoveryTestWindow wnd;
+    wnd.set_creation_failed_callback(
+        base::BindOnce([](int* count) { ++*count; }, &fallbacks));
+    wnd.set_ready_callback(
+        base::BindOnce([](int* count) { ++*count; }, &ready));
+    wnd.set_closed_callback(base::BindOnce(
+        [](int* fallbacks, int* count, bool* after_fallback) {
+          ++*count;
+          *after_fallback = *fallbacks == 1;
+        },
+        &fallbacks, &closed, &closed_after_fallback));
+    wnd.SetPresentation({.status_text = "Installing"});
+    wnd.Init(nullptr, gfx::Rect(0, 0, 100, 100));
+    wnd.OnWebMessageReceived(L"ui_ready");
+    wnd.CompleteScript(L"");  // The page doesn't acknowledge the update.
+    MSG msg = {};
+    while (::PeekMessage(&msg, nullptr, 0, 0, PM_REMOVE)) {
+      EXPECT_NE(msg.message, static_cast<UINT>(WM_QUIT));
+      ::TranslateMessage(&msg);
+      ::DispatchMessage(&msg);
+    }
+    EXPECT_FALSE(::IsWindow(wnd.hwnd()));
+    EXPECT_EQ(fallbacks, 1);
+    EXPECT_EQ(ready, 0);
+    EXPECT_EQ(closed, 1);
+    EXPECT_TRUE(closed_after_fallback);
   }));
 }
 

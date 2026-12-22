@@ -14,6 +14,7 @@
 #include <string_view>
 #include <utility>
 
+#include "base/check.h"
 #include "base/files/file_path.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -164,8 +165,7 @@ void WebView2ProgressWnd::Show() {
   // `Init` is fatal if the window can't be created, so `hwnd()` is valid.
   Init(nullptr, bounds);
 
-  ::SetWindowTextW(hwnd(),
-                   base::UTF8ToWide(model_.GetPresentation().title).c_str());
+  ::SetWindowTextW(hwnd(), base::UTF8ToWide(GetPresentation().title).c_str());
 
   // Show and paint the window.
   ::ShowWindow(hwnd(), SW_SHOW);
@@ -176,8 +176,48 @@ base::DictValue WebView2ProgressWnd::GetUIUpdateForTesting() const {
   return GetUIUpdate();
 }
 
+void WebView2ProgressWnd::SetPresentation(WebView2Presentation presentation) {
+  CHECK(!model_.is_complete());
+  // A cancellation requested before the presentation was supplied still
+  // applies.
+  if (!supplied_presentation_ && model_.is_canceling()) {
+    supplied_cancel_requested_ = true;
+  }
+  supplied_presentation_ = std::move(presentation);
+  if (::IsWindow(hwnd())) {
+    ::SetWindowTextW(hwnd(),
+                     base::UTF8ToWide(supplied_presentation_->title).c_str());
+  }
+  OnProgressChanged();
+}
+
+WebView2Presentation WebView2ProgressWnd::GetPresentation() const {
+  if (!supplied_presentation_) {
+    return model_.GetPresentation();
+  }
+  WebView2Presentation presentation = *supplied_presentation_;
+  if (IsCanceling()) {
+    presentation.is_canceling = true;
+    presentation.status_text = presentation.canceling_text;
+  }
+  return presentation;
+}
+
+bool WebView2ProgressWnd::IsComplete() const {
+  return supplied_presentation_ ? supplied_presentation_->is_complete
+                                : model_.is_complete();
+}
+
+bool WebView2ProgressWnd::IsCanceling() const {
+  if (!supplied_presentation_) {
+    return model_.is_canceling();
+  }
+  return !supplied_presentation_->is_complete &&
+         (supplied_cancel_requested_ || supplied_presentation_->is_canceling);
+}
+
 base::DictValue WebView2ProgressWnd::GetUIUpdate() const {
-  WebView2Presentation presentation = model_.GetPresentation();
+  WebView2Presentation presentation = GetPresentation();
   base::DictValue update;
   update.Set("statusText", std::move(presentation.status_text));
   update.Set("title", std::move(presentation.title));
@@ -253,6 +293,9 @@ void WebView2ProgressWnd::OnUIUpdated(const std::wstring& result) {
   }
   ::KillTimer(hwnd(), kInitTimerId);
   lifecycle_ = Lifecycle::kRunning;
+  if (ready_callback_) {
+    std::move(ready_callback_).Run();
+  }
   if (state_dirty_) {
     PushStateToPage();
   }
@@ -306,9 +349,10 @@ void WebView2ProgressWnd::OnPause() {
 
 void WebView2ProgressWnd::OnComplete(
     const ObserverCompletionInfo& observer_info) {
+  CHECK(!supplied_presentation_);
   // Only dismiss cancellations requested in this window. Other clients can
   // cancel installs too, in which case the user should see the error.
-  if (lifecycle_ != Lifecycle::kSuperseded && is_canceling() &&
+  if (lifecycle_ != Lifecycle::kSuperseded && IsCanceling() &&
       !IsCompletionCodeSuccess(GetBundleCompletionCode(observer_info)) &&
       AreAllAppsCanceled(observer_info.apps_info)) {
     // Suppress page updates and pending fallback before notifying the model.
@@ -444,7 +488,7 @@ void WebView2ProgressWnd::OnWebMessageReceived(const std::wstring& message) {
   if (message == L"cancel_installation" &&
       (CanUseWebView() || lifecycle_ == Lifecycle::kFallbackPending)) {
     // The page may have sent Cancel before it received the completion update.
-    if (!model_.is_complete()) {
+    if (!IsComplete()) {
       HandleCancelRequest();
     }
     return;
@@ -456,7 +500,7 @@ void WebView2ProgressWnd::OnWebMessageReceived(const std::wstring& message) {
   if (message == L"close_window") {
     // A page cannot dismiss an active installation through the completion
     // action.
-    if (!model_.is_complete()) {
+    if (!IsComplete()) {
       return;
     }
     lifecycle_ = Lifecycle::kClosing;
@@ -493,17 +537,22 @@ LRESULT WebView2ProgressWnd::OnDpiChanged(UINT, WPARAM, LPARAM lparam) {
 }
 
 void WebView2ProgressWnd::HandleCancelRequest() {
-  if (is_canceling()) {
+  if (IsCanceling()) {
     return;
   }
-  model_.SetCanceling();
+  if (supplied_presentation_) {
+    supplied_cancel_requested_ = true;
+    OnProgressChanged();
+  } else {
+    model_.SetCanceling();
+  }
   if (events_) {
     events_->DoCancel();
   }
 }
 
 LRESULT WebView2ProgressWnd::OnClose(UINT, WPARAM, LPARAM) {
-  if (lifecycle_ != Lifecycle::kSuperseded && !model_.is_complete()) {
+  if (lifecycle_ != Lifecycle::kSuperseded && !IsComplete()) {
     HandleCancelRequest();
     return 0;
   }
@@ -523,11 +572,13 @@ LRESULT WebView2ProgressWnd::OnDestroy(UINT, WPARAM, LPARAM) {
   update_in_flight_ = false;
   StopTimeouts();
   browser_.reset();
-  // Closing a superseded window must not end the native UI's message loop.
-  if (!superseded) {
+  SetMsgHandled(FALSE);
+  if (closed_callback_) {
+    std::move(closed_callback_).Run();
+  } else if (!superseded) {
+    // Closing a superseded window must not end the native UI's message loop.
     ::PostQuitMessage(0);
   }
-  SetMsgHandled(FALSE);
   return 0;
 }
 

@@ -1260,7 +1260,7 @@ void AppInstallControllerImpl::OnWebViewUIFailed() {
   CHECK_EQ(GetUIThreadID(), GetCurrentThreadId());
   CHECK(observer_);
   const bool is_canceling =
-      static_cast<ui::WebView2ProgressWnd*>(observer_.get())->is_canceling();
+      static_cast<ui::WebView2ProgressWnd*>(observer_.get())->IsCanceling();
 
   // This runs from a posted message of the WebView2 window, which is still
   // visible so that the native window can take the foreground, and which
