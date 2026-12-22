@@ -32,6 +32,12 @@ InternalProfileVersion ApiToInternalType(
       return InternalProfileVersion::kIamfBaseProfile;
     case api::ProfileVersion::kIamfBaseEnhancedProfile:
       return InternalProfileVersion::kIamfBaseEnhancedProfile;
+    case api::ProfileVersion::kIamfBaseAdvancedProfile:
+      return InternalProfileVersion::kIamfBaseAdvancedProfile;
+    case api::ProfileVersion::kIamfAdvanced1Profile:
+      return InternalProfileVersion::kIamfAdvanced1Profile;
+    case api::ProfileVersion::kIamfAdvanced2Profile:
+      return InternalProfileVersion::kIamfAdvanced2Profile;
   }
   // Switch above is exhaustive.
   ABSL_LOG(FATAL) << "Invalid profile version= "
@@ -47,6 +53,12 @@ absl::StatusOr<api::ProfileVersion> InternalToApiType(
       return api::ProfileVersion::kIamfBaseProfile;
     case InternalProfileVersion::kIamfBaseEnhancedProfile:
       return api::ProfileVersion::kIamfBaseEnhancedProfile;
+    case InternalProfileVersion::kIamfBaseAdvancedProfile:
+      return api::ProfileVersion::kIamfBaseAdvancedProfile;
+    case InternalProfileVersion::kIamfAdvanced1Profile:
+      return api::ProfileVersion::kIamfAdvanced1Profile;
+    case InternalProfileVersion::kIamfAdvanced2Profile:
+      return api::ProfileVersion::kIamfAdvanced2Profile;
     default:
       // Some internal profiles are not intended for use in the API.
       return absl::InvalidArgumentError(

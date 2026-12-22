@@ -34,6 +34,7 @@
 #include "iamf/obu/codec_config.h"
 #include "iamf/obu/ia_sequence_header.h"
 #include "iamf/obu/mix_presentation.h"
+#include "iamf/obu/param_definitions/param_definition_base.h"
 #include "iamf/obu/rendering_config.h"
 #include "iamf/obu/types.h"
 
@@ -456,6 +457,84 @@ int GetNumberOfChannels(const AudioElementWithData& audio_element) {
   return num_channels;
 }
 
+absl::Status FilterRenderingConfigParamDefinitions(
+    absl::string_view debugging_context,
+    const AudioElementObu& audio_element_obu,
+    const RenderingConfig& rendering_config,
+    absl::flat_hash_set<ProfileVersion>& profile_versions) {
+  const auto& param_definitions =
+      rendering_config.rendering_config_param_definitions;
+  if (audio_element_obu.GetAudioElementType() !=
+      AudioElementObu::kAudioElementObjectBased) {
+    if (!param_definitions.empty()) {
+      return ClearAndReturnError(
+          absl::StrCat(debugging_context, " Audio element ID= ",
+                       audio_element_obu.GetAudioElementId(),
+                       " is not object-based, but its RenderingConfig has ",
+                       param_definitions.size(), " parameter definitions."),
+          profile_versions);
+    }
+    return absl::OkStatus();
+  }
+
+  const auto* objects_config =
+      std::get_if<ObjectsConfig>(&audio_element_obu.config_);
+  if (objects_config == nullptr) {
+    return ClearAndReturnError(
+        absl::StrCat(
+            debugging_context,
+            " Audio element ID= ", audio_element_obu.GetAudioElementId(),
+            " signals that it is an object-based audio element, but it does "
+            "not hold an `ObjectsConfig`."),
+        profile_versions);
+  }
+
+  if (param_definitions.size() != 1) {
+    return ClearAndReturnError(
+        absl::StrCat(debugging_context, " Audio element ID= ",
+                     audio_element_obu.GetAudioElementId(),
+                     " is object-based, so its RenderingConfig must have "
+                     "exactly 1 parameter definition, but has ",
+                     param_definitions.size(), "."),
+        profile_versions);
+  }
+
+  const auto param_definition_type = param_definitions[0].param_definition_type;
+  using enum ParamDefinition::ParameterDefinitionType;
+  switch (objects_config->GetNumObjects()) {
+    case 1:
+      switch (param_definition_type) {
+        case kParameterDefinitionPolar:
+        case kParameterDefinitionCart8:
+        case kParameterDefinitionCart16:
+          return absl::OkStatus();
+        default:
+          break;
+      }
+      break;
+    case 2:
+      switch (param_definition_type) {
+        case kParameterDefinitionDualPolar:
+        case kParameterDefinitionDualCart8:
+        case kParameterDefinitionDualCart16:
+          return absl::OkStatus();
+        default:
+          break;
+      }
+      break;
+    default:
+      break;
+  }
+
+  return ClearAndReturnError(
+      absl::StrCat(debugging_context,
+                   " Audio element ID= ", audio_element_obu.GetAudioElementId(),
+                   " has num_objects= ", objects_config->GetNumObjects(),
+                   " which is incompatible with param_definition_type= ",
+                   param_definition_type, "."),
+      profile_versions);
+}
+
 absl::Status FilterAudioElementsAndGetNumberOfAudioElementsAndChannels(
     absl::string_view mix_presentation_id_for_debugging,
     const DescriptorObus::AudioElementsById& audio_elements,
@@ -465,6 +544,7 @@ absl::Status FilterAudioElementsAndGetNumberOfAudioElementsAndChannels(
     int& num_channels_in_mix_presentation) {
   num_audio_elements_in_mix_presentation = 0;
   num_channels_in_mix_presentation = 0;
+  absl::flat_hash_set<AudioElementObu::AudioElementType> audio_element_types;
   for (const auto& sub_mix : mix_presentation_obu.sub_mixes_) {
     num_audio_elements_in_mix_presentation += sub_mix.audio_elements.size();
     for (const auto& sub_mix_audio_element : sub_mix.audio_elements) {
@@ -480,8 +560,24 @@ absl::Status FilterAudioElementsAndGetNumberOfAudioElementsAndChannels(
       RETURN_IF_NOT_OK(ProfileFilter::FilterProfilesForAudioElement(
           mix_presentation_id_for_debugging, iter->second.obu,
           profile_versions));
+      RETURN_IF_NOT_OK(FilterRenderingConfigParamDefinitions(
+          mix_presentation_id_for_debugging, iter->second.obu,
+          sub_mix_audio_element.rendering_config, profile_versions));
 
+      audio_element_types.insert(iter->second.obu.GetAudioElementType());
       num_channels_in_mix_presentation += GetNumberOfChannels(iter->second);
+    }
+  }
+  if (audio_element_types.contains(AudioElementObu::kAudioElementObjectBased) &&
+      audio_element_types.size() > 1) {
+    // Object-based and non-object-based audio elements are not supported in the
+    // same mix-presentation.
+    profile_versions.erase(ProfileVersion::kIamfBaseAdvancedProfile);
+    if (profile_versions.empty()) {
+      return absl::InvalidArgumentError(absl::StrCat(
+          mix_presentation_id_for_debugging,
+          " mixes object-based and non-object-based audio elements, which is "
+          "not supported by the requested profiles."));
     }
   }
   return absl::OkStatus();
@@ -553,6 +649,40 @@ absl::Status FilterProfilesForNumChannels(
   return absl::OkStatus();
 }
 
+// If `mix_presentation_obu` has at most 18 Audio Elements and all of them are
+// recognized by `kIamfBaseAdvancedProfile`, returns the set of
+// `AudioElementType`s in `mix_presentation_obu`; otherwise returns
+// `std::nullopt`.
+std::optional<absl::flat_hash_set<AudioElementObu::AudioElementType>>
+GetBaseAdvancedAudioElementTypes(
+    const DescriptorObus::AudioElementsById& audio_elements,
+    const MixPresentationObu& mix_presentation_obu) {
+  int num_audio_elements = 0;
+  absl::flat_hash_set<AudioElementObu::AudioElementType> audio_element_types;
+  absl::flat_hash_set<ProfileVersion> base_advanced_profile = {
+      ProfileVersion::kIamfBaseAdvancedProfile};
+  for (const auto& sub_mix : mix_presentation_obu.sub_mixes_) {
+    num_audio_elements += sub_mix.audio_elements.size();
+    if (!FilterProfilesForNumAudioElements("", num_audio_elements,
+                                           base_advanced_profile)
+             .ok()) {
+      return std::nullopt;
+    }
+    for (const auto& sub_mix_audio_element : sub_mix.audio_elements) {
+      const auto iter =
+          audio_elements.find(sub_mix_audio_element.audio_element_id);
+      if (iter == audio_elements.end() ||
+          !ProfileFilter::FilterProfilesForAudioElement("", iter->second.obu,
+                                                        base_advanced_profile)
+               .ok()) {
+        return std::nullopt;
+      }
+      audio_element_types.insert(iter->second.obu.GetAudioElementType());
+    }
+  }
+  return audio_element_types;
+}
+
 }  // namespace
 
 absl::Status ProfileFilter::FilterProfilesForAudioElement(
@@ -622,6 +752,74 @@ absl::Status ProfileFilter::FilterProfilesForMixPresentation(
       profile_versions));
 
   return absl::OkStatus();
+}
+
+absl::Status ProfileFilter::ValidateMixPresentationsForPrimaryProfile(
+    ProfileVersion primary_profile,
+    const DescriptorObus::AudioElementsById& audio_elements,
+    const DescriptorObus::MixPresentationObus& mix_presentation_obus) {
+  if (primary_profile != ProfileVersion::kIamfBaseAdvancedProfile ||
+      mix_presentation_obus.empty()) {
+    return absl::OkStatus();
+  }
+
+  const auto first_mix_presentation_audio_element_types =
+      GetBaseAdvancedAudioElementTypes(audio_elements,
+                                       mix_presentation_obus.front());
+  if (first_mix_presentation_audio_element_types.has_value() &&
+      first_mix_presentation_audio_element_types->contains(
+          AudioElementObu::kAudioElementObjectBased) &&
+      first_mix_presentation_audio_element_types->size() == 1) {
+    return absl::OkStatus();
+  }
+
+  // The first Mix Presentation is not exclusively object-based, so no
+  // Base-Advanced-compatible Mix Presentation may reference an object-based
+  // Audio Element.
+  for (const auto& mix_presentation_obu : mix_presentation_obus) {
+    const auto mix_presentation_audio_element_types =
+        GetBaseAdvancedAudioElementTypes(audio_elements, mix_presentation_obu);
+    if (mix_presentation_audio_element_types.has_value() &&
+        mix_presentation_audio_element_types->contains(
+            AudioElementObu::kAudioElementObjectBased)) {
+      return absl::InvalidArgumentError(
+          "When primary_profile is kIamfBaseAdvancedProfile and a Mix "
+          "Presentation with at most 18 recognized Audio Elements references "
+          "an object-based Audio Element, the first Mix Presentation OBU must "
+          "reference only object-based Audio Elements.");
+    }
+  }
+
+  return absl::OkStatus();
+}
+
+absl::Status ProfileFilter::ValidateAudioElementsForAdditionalProfile(
+    ProfileVersion additional_profile,
+    const DescriptorObus::AudioElementsById& audio_elements) {
+  switch (additional_profile) {
+    using enum ProfileVersion;
+    case kIamfBaseAdvancedProfile:
+    case kIamfAdvanced1Profile:
+    case kIamfAdvanced2Profile: {
+      int num_channels = 0;
+      for (const auto& [unused_id, audio_element] : audio_elements) {
+        absl::flat_hash_set<ProfileVersion> profile_versions = {
+            additional_profile};
+        if (FilterProfilesForAudioElement("", audio_element.obu,
+                                          profile_versions)
+                .ok()) {
+          num_channels += GetNumberOfChannels(audio_element);
+        }
+      }
+
+      absl::flat_hash_set<ProfileVersion> profile_versions = {
+          additional_profile};
+      return FilterProfilesForNumChannels("IA Sequence", num_channels,
+                                          profile_versions);
+    }
+    default:
+      return absl::OkStatus();
+  }
 }
 
 }  // namespace iamf_tools

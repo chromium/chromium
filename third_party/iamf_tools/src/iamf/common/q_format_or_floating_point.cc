@@ -14,8 +14,8 @@
 
 #include <cstdint>
 
+#include "absl/status/status_macros.h"
 #include "absl/status/statusor.h"
-#include "iamf/common/utils/macros.h"
 #include "iamf/common/utils/numeric_utils.h"
 
 namespace iamf_tools {
@@ -23,7 +23,7 @@ namespace iamf_tools {
 absl::StatusOr<QFormatOrFloatingPoint>
 QFormatOrFloatingPoint::CreateFromFloatingPoint(float value) {
   int16_t q7_8;
-  RETURN_IF_NOT_OK(FloatToQ7_8(value, q7_8));
+  ABSL_RETURN_IF_ERROR(FloatToQ7_8(value, q7_8));
 
   // Note that the constructor will recompute the float representation, which
   // may vary slightly from the original value because it will snap to a value

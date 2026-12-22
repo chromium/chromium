@@ -48,6 +48,7 @@ iamf_tools_sources = [
   "src/iamf/cli/rendering_mix_presentation_finalizer.cc",
   "src/iamf/cli/sample_processing_utils.cc",
   "src/iamf/cli/sample_processor_base.cc",
+  "src/iamf/cli/temporal_unit_processor.cc",
   "src/iamf/cli/temporal_unit_view.cc",
 
   ## common sources
@@ -80,9 +81,12 @@ iamf_tools_sources = [
   "src/iamf/obu/element_gain_offset_config.cc",
   "src/iamf/obu/extension_parameter_data.cc",
   "src/iamf/obu/ia_sequence_header.cc",
+  "src/iamf/obu/loudness_info.cc",
   "src/iamf/obu/metadata_obu.cc",
   "src/iamf/obu/mix_gain_parameter_data.cc",
   "src/iamf/obu/mix_presentation.cc",
+  "src/iamf/obu/momentary_loudness.cc",
+  "src/iamf/obu/momentary_loudness_parameter_data.cc",
   "src/iamf/obu/obu_base.cc",
   "src/iamf/obu/obu_header.cc",
 
@@ -95,6 +99,7 @@ iamf_tools_sources = [
   "src/iamf/obu/param_definitions/dual_polar_param_definition.cc",
   "src/iamf/obu/param_definitions/extended_param_definition.cc",
   "src/iamf/obu/param_definitions/mix_gain_param_definition.cc",
+  "src/iamf/obu/param_definitions/momentary_loudness_param_definition.cc",
   "src/iamf/obu/param_definitions/param_definition_base.cc",
   "src/iamf/obu/param_definitions/polar_param_definition.cc",
   "src/iamf/obu/param_definitions/recon_gain_param_definition.cc",
@@ -156,6 +161,7 @@ iamf_tools_headers = [
   "src/iamf/cli/sample_processing_utils.h",
   "src/iamf/cli/sample_processor_base.h",
   "src/iamf/cli/substream_frames.h",
+  "src/iamf/cli/temporal_unit_processor.h",
   "src/iamf/cli/temporal_unit_view.h",
 
   # cli/codec
@@ -193,9 +199,12 @@ iamf_tools_headers = [
   "src/iamf/obu/param_definitions/demixing_param_definition.h",
   "src/iamf/obu/extension_parameter_data.h",
   "src/iamf/obu/ia_sequence_header.h",
+  "src/iamf/obu/loudness_info.h",
   "src/iamf/obu/metadata_obu.h",
   "src/iamf/obu/mix_gain_parameter_data.h",
   "src/iamf/obu/mix_presentation.h",
+  "src/iamf/obu/momentary_loudness.h",
+  "src/iamf/obu/momentary_loudness_parameter_data.h",
   "src/iamf/obu/obu_base.h",
   "src/iamf/obu/obu_header.h",
   "src/iamf/obu/param_definitions/param_definition_variant.h",
@@ -216,6 +225,7 @@ iamf_tools_headers = [
   "src/iamf/obu/param_definitions/dual_polar_param_definition.h",
   "src/iamf/obu/param_definitions/extended_param_definition.h",
   "src/iamf/obu/param_definitions/mix_gain_param_definition.h",
+  "src/iamf/obu/param_definitions/momentary_loudness_param_definition.h",
   "src/iamf/obu/param_definitions/polar_param_definition.h",
   "src/iamf/obu/param_definitions/recon_gain_param_definition.h",
   "src/iamf/obu/param_definitions/subblock_schedule.h",
@@ -276,7 +286,7 @@ static_library("iamf_tools_lib") {
   defines = [
     "IAMF_TOOLS_DISABLE_AAC_DECODER",
     "IAMF_TOOLS_DISABLE_FLAC_DECODER",
-    "IAMF_TOOLS_DISABLE_BINAURAL_RENDERING",
+    "IAMF_TOOLS_DISABLE_ROAR",
   ]
   if (!is_debug) {
     configs += [ ":strip_errors_config" ]

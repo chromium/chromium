@@ -1,13 +1,14 @@
 Name: iamf_tools
 URL: https://github.com/AOMediaCodec/iamf-tools
-Version: v3.0.0
+Version: v4.1.0
+Revision: e2d0adabee466aecbd19cff02cedaa28bf3d9e35
 License: Apache-2.0, BSD-3-Clause, BSD-3-Clause-Clear-with-Alliance-for-Open-Media-Patent
 License File: src/LICENSE
 Shipped: yes
 Security Critical: yes
 License Android Compatible: yes
 CPEPrefix: unknown
-Update Mechanism: Manual
+Update Mechanism: Autoroll
 
 Description:
 iamf-tools is a library for working with Immersive Audio Model and Formats (IAMF).

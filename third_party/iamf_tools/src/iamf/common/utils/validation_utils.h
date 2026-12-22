@@ -182,7 +182,8 @@ absl::Status ValidateInRange(const T& value,
 /*!\brief Returns `absl::OkStatus()` if `value` (comparison) `reference` is true
  *
  * Useful for arbitrary comparisons, e.g.
- * RETURN_IF_NOT_OK(Validate(my_value, std::greater_equal{}, 0, "my_value >="))
+ * ABSL_RETURN_IF_ERROR(Validate(my_value, std::greater_equal{}, 0, "my_value
+ * >="))
  *
  * \param value Value to check.
  * \param comparison A comparator like std::less.

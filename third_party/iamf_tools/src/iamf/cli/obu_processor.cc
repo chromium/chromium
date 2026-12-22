@@ -18,18 +18,15 @@
 #include <optional>
 #include <string>
 #include <utility>
-#include <variant>
 
 #include "absl/base/nullability.h"
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
-#include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
 #include "absl/memory/memory.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
 #include "absl/strings/str_cat.h"
-#include "absl/strings/string_view.h"
 #include "absl/types/span.h"
 #include "iamf/cli/audio_element_with_data.h"
 #include "iamf/cli/audio_frame_decoder.h"
@@ -38,162 +35,80 @@
 #include "iamf/cli/demixing_manager.h"
 #include "iamf/cli/descriptor_obu_parser.h"
 #include "iamf/cli/descriptor_obus.h"
-#include "iamf/cli/global_timing_module.h"
-#include "iamf/cli/layout_renderer_factory.h"
 #include "iamf/cli/obu_processor_utils.h"
-#include "iamf/cli/obu_with_data_generator.h"
 #include "iamf/cli/parameter_block_with_data.h"
-#include "iamf/cli/parameters_manager.h"
 #include "iamf/cli/profile_filter.h"
 #include "iamf/cli/rendering_mix_presentation_finalizer.h"
 #include "iamf/cli/sample_processing_utils.h"
+#include "iamf/cli/temporal_unit_processor.h"
 #include "iamf/common/read_bit_buffer.h"
 #include "iamf/common/utils/macros.h"
 #include "iamf/common/utils/validation_utils.h"
+#include "iamf/obu/audio_element.h"
 #include "iamf/obu/audio_frame.h"
 #include "iamf/obu/codec_config.h"
 #include "iamf/obu/ia_sequence_header.h"
 #include "iamf/obu/mix_presentation.h"
-#include "iamf/obu/obu_header.h"
-#include "iamf/obu/param_definitions/param_definition_base.h"
-#include "iamf/obu/param_definitions/param_definition_variant.h"
-#include "iamf/obu/parameter_block.h"
-#include "iamf/obu/temporal_delimiter.h"
 #include "iamf/obu/types.h"
 
 namespace iamf_tools {
 
 namespace {
 
-absl::Status UpdateParameterStatesIfNeeded(
-    const DescriptorObus::AudioElementsById& audio_elements_with_data,
-    const GlobalTimingModule& global_timing_module,
-    ParametersManager& parameters_manager) {
-  std::optional<InternalTimestamp> global_timestamp;
-  RETURN_IF_NOT_OK(
-      global_timing_module.GetGlobalAudioFrameTimestamp(global_timestamp));
-  // Not ready to update the states yet.
-  if (!global_timestamp.has_value()) {
-    return absl::OkStatus();
+// Validates that all Mix Presentation OBUs use the same Codec Config OBU in
+// their first sub-mix.
+absl::Status ValidateFirstSubMixesUseSameCodecConfig(
+    const DescriptorObus::AudioElementsById& audio_elements,
+    const DescriptorObus::MixPresentationObus& mix_presentation_obus) {
+  std::optional<DecodedUleb128> first_sub_mix_codec_config_id;
+  for (const auto& mix_presentation_obu : mix_presentation_obus) {
+    if (mix_presentation_obu.sub_mixes_.empty()) {
+      continue;
+    }
+    for (const auto& sub_mix_audio_element :
+         mix_presentation_obu.sub_mixes_.front().audio_elements) {
+      const auto audio_element_iter =
+          audio_elements.find(sub_mix_audio_element.audio_element_id);
+      if (audio_element_iter == audio_elements.end() ||
+          audio_element_iter->second.codec_config == nullptr) {
+        continue;
+      }
+      const DecodedUleb128 codec_config_id =
+          audio_element_iter->second.codec_config->GetCodecConfigId();
+      if (!first_sub_mix_codec_config_id.has_value()) {
+        first_sub_mix_codec_config_id = codec_config_id;
+      } else if (*first_sub_mix_codec_config_id != codec_config_id) {
+        return absl::InvalidArgumentError(
+            "Mix presentations do not use the same Codec Config OBU in their "
+            "first sub-mix.");
+      }
+    }
   }
-
-  // The audio frames for all audio elements are finished; update the
-  // parameters manager.
-  for (const auto& [audio_element_id, unused_element] :
-       audio_elements_with_data) {
-    RETURN_IF_NOT_OK(parameters_manager.UpdateDemixingState(audio_element_id,
-                                                            *global_timestamp));
-    RETURN_IF_NOT_OK(parameters_manager.UpdateReconGainState(
-        audio_element_id, *global_timestamp));
-  }
-  return absl::OkStatus();
-}
-
-absl::Status GetAndStoreAudioFrameWithData(
-    const ObuHeader& header, const int64_t payload_size,
-    const DescriptorObus::AudioElementsById& audio_elements_with_data,
-    const absl::flat_hash_map<DecodedUleb128, const AudioElementWithData*>&
-        substream_id_to_audio_element,
-    ReadBitBuffer& read_bit_buffer, GlobalTimingModule& global_timing_module,
-    ParametersManager& parameters_manager,
-    std::optional<AudioFrameWithData>& output_audio_frame_with_data) {
-  output_audio_frame_with_data.reset();
-  auto audio_frame_obu =
-      AudioFrameObu::CreateFromBuffer(header, payload_size, read_bit_buffer);
-  if (!audio_frame_obu.ok()) {
-    return audio_frame_obu.status();
-  }
-  const auto substream_id = audio_frame_obu->GetSubstreamId();
-  const auto audio_element_iter =
-      substream_id_to_audio_element.find(substream_id);
-  if (audio_element_iter == substream_id_to_audio_element.end()) {
-    return absl::InvalidArgumentError(absl::StrCat(
-        "No audio element found having substream ID: ", substream_id));
-  }
-  const auto& audio_element_with_data = *audio_element_iter->second;
-  auto audio_frame_with_data = ObuWithDataGenerator::GenerateAudioFrameWithData(
-      audio_element_with_data, *audio_frame_obu, global_timing_module,
-      parameters_manager);
-  if (!audio_frame_with_data.ok()) {
-    return audio_frame_with_data.status();
-  }
-  output_audio_frame_with_data = *audio_frame_with_data;
-
-  RETURN_IF_NOT_OK(UpdateParameterStatesIfNeeded(
-      audio_elements_with_data, global_timing_module, parameters_manager));
-
-  return absl::OkStatus();
-}
-
-const ParamDefinition* PeekParameterIdAndLookupParamDefinition(
-    const absl::flat_hash_map<DecodedUleb128, ParamDefinitionVariant>&
-        param_definition_variants,
-    ReadBitBuffer& read_bit_buffer) {
-  auto parameter_id = ParameterBlockObu::PeekParameterId(read_bit_buffer);
-  if (!parameter_id.ok()) {
-    return nullptr;
-  }
-  const auto parameter_definition_it =
-      param_definition_variants.find(*parameter_id);
-  if (parameter_definition_it == param_definition_variants.end()) {
-    return nullptr;
-  }
-
-  const auto cast_to_base_pointer = [](const auto& param_definition) {
-    return static_cast<const ParamDefinition*>(&param_definition);
-  };
-  return std::visit(cast_to_base_pointer, parameter_definition_it->second);
-}
-
-absl::Status GetAndStoreParameterBlockWithData(
-    const ObuHeader& header, const int64_t payload_size,
-    const absl::flat_hash_map<DecodedUleb128, ParamDefinitionVariant>&
-        param_definition_variants,
-    ReadBitBuffer& read_bit_buffer, GlobalTimingModule& global_timing_module,
-    std::optional<ParameterBlockWithData>& output_parameter_block_with_data) {
-  const ParamDefinition* parameter_definition =
-      PeekParameterIdAndLookupParamDefinition(param_definition_variants,
-                                              read_bit_buffer);
-  if (parameter_definition == nullptr) {
-    return absl::InvalidArgumentError(
-        "Found a stray parameter block OBU (no matching parameter "
-        "definition).");
-  }
-
-  auto parameter_block_obu = ParameterBlockObu::CreateFromBuffer(
-      header, payload_size, *parameter_definition, read_bit_buffer);
-  if (!parameter_block_obu.ok()) {
-    return parameter_block_obu.status();
-  }
-
-  std::optional<InternalTimestamp> global_timestamp;
-  RETURN_IF_NOT_OK(
-      global_timing_module.GetGlobalAudioFrameTimestamp(global_timestamp));
-  if (!global_timestamp.has_value()) {
-    return absl::InvalidArgumentError(
-        "Global timestamp has no value while generating a parameter "
-        "block");
-  }
-
-  // Process the newly parsed parameter block OBU.
-  auto parameter_block_with_data =
-      ObuWithDataGenerator::GenerateParameterBlockWithData(
-          *global_timestamp, global_timing_module,
-          std::move(*parameter_block_obu));
-  if (!parameter_block_with_data.ok()) {
-    return parameter_block_with_data.status();
-  }
-  output_parameter_block_with_data = std::move(*parameter_block_with_data);
-
   return absl::OkStatus();
 }
 
 // Returns a list of pointers to the supported mix presentations. Empty if none
 // are supported.
 std::list<MixPresentationObu*> GetSupportedMixPresentations(
+    ProfileVersion primary_profile,
     const absl::flat_hash_set<ProfileVersion> requested_profiles,
     const DescriptorObus::AudioElementsById& audio_elements,
     DescriptorObus::MixPresentationObus& mix_presentation_obus) {
+  if (const auto status = ValidateFirstSubMixesUseSameCodecConfig(
+          audio_elements, mix_presentation_obus);
+      !status.ok()) {
+    ABSL_LOG(INFO) << status.message();
+    return {};
+  }
+
+  if (const auto status =
+          ProfileFilter::ValidateMixPresentationsForPrimaryProfile(
+              primary_profile, audio_elements, mix_presentation_obus);
+      !status.ok()) {
+    ABSL_LOG(INFO) << status.message();
+    return {};
+  }
+
   // Find a mix presentation and layout that agrees with the requested profiles.
   std::list<MixPresentationObu*> supported_mix_presentations;
   std::string cumulative_error_message;
@@ -204,6 +119,17 @@ std::list<MixPresentationObu*> GetSupportedMixPresentations(
         audio_elements, *iter, profiles);
     if (status.ok()) {
       supported_mix_presentations.push_back(&*iter);
+      if (iter == mix_presentation_obus.begin() &&
+          primary_profile == ProfileVersion::kIamfBaseAdvancedProfile &&
+          !requested_profiles.contains(ProfileVersion::kIamfAdvanced1Profile) &&
+          !requested_profiles.contains(ProfileVersion::kIamfAdvanced2Profile) &&
+          ContainsObjectBasedAudioElement(audio_elements, *iter)) {
+        // Per IAMF Spec §4.4, when primary_profile is Base-Advanced, the
+        // decoder does not support Advanced-1/Advanced-2, and the first Mix
+        // Presentation OBU contains an object-based Audio Element, we must use
+        // the first Mix Presentation OBU.
+        break;
+      }
     }
     absl::StrAppend(&cumulative_error_message, status.message(), "\n");
   }
@@ -217,159 +143,26 @@ void GetSampleRateAndFrameSize(
     const DescriptorObus::CodecConfigsById& output_codec_config_obus,
     std::optional<uint32_t>& output_sample_rate,
     std::optional<uint32_t>& output_frame_size) {
-  if (output_codec_config_obus.size() != 1) {
-    ABSL_LOG(WARNING) << "Expected exactly one codec config OBUs, but found "
-                      << output_codec_config_obus.size();
+  if (output_codec_config_obus.empty()) {
+    ABSL_LOG(WARNING) << "No codec config OBUs found.";
     return;
   }
   const auto& first_codec_config_obu = output_codec_config_obus.begin()->second;
-  output_sample_rate = first_codec_config_obu.GetOutputSampleRate();
-  output_frame_size = first_codec_config_obu.GetNumSamplesPerFrame();
-}
-
-absl::Status ProcessTemporalUnitObu(
-    const DescriptorObus::AudioElementsById& audio_elements_with_data,
-    const DescriptorObus::CodecConfigsById& codec_config_obus,
-    const absl::flat_hash_map<DecodedUleb128, const AudioElementWithData*>&
-        substream_id_to_audio_element,
-    const absl::flat_hash_map<DecodedUleb128, ParamDefinitionVariant>&
-        param_definition_variants,
-    ParametersManager& parameters_manager, ReadBitBuffer& read_bit_buffer,
-    GlobalTimingModule& global_timing_module,
-    std::optional<AudioFrameWithData>& output_audio_frame_with_data,
-    std::optional<ParameterBlockWithData>& output_parameter_block_with_data,
-    std::optional<TemporalDelimiterObu>& output_temporal_delimiter,
-    bool& continue_processing) {
-  continue_processing = true;
-  output_audio_frame_with_data.reset();
-  output_parameter_block_with_data.reset();
-  output_temporal_delimiter.reset();
-
-  auto header_metadata = ObuHeader::PeekObuTypeAndTotalObuSize(read_bit_buffer);
-  if (!header_metadata.ok()) {
-    if (header_metadata.status().code() ==
-        absl::StatusCode::kResourceExhausted) {
-      // Can't read header because there is not enough data. This is not an
-      // error, but we're done processing for now.
-      continue_processing = false;
-      return absl::OkStatus();
-    } else {
-      // Some other error occurred, propagate it.
-      return header_metadata.status();
+  const uint32_t common_sample_rate =
+      first_codec_config_obu.GetOutputSampleRate();
+  const uint32_t common_frame_size =
+      first_codec_config_obu.GetNumSamplesPerFrame();
+  for (const auto& [unused_id, codec_config_obu] : output_codec_config_obus) {
+    if (codec_config_obu.GetOutputSampleRate() != common_sample_rate ||
+        codec_config_obu.GetNumSamplesPerFrame() != common_frame_size) {
+      ABSL_LOG(WARNING)
+          << "Codec config OBUs do not have a common sample rate and frame "
+             "size.";
+      return;
     }
   }
-
-  if (read_bit_buffer.NumBytesAvailable() < header_metadata->total_obu_size) {
-    // This is a temporal unit OBU for which we don't have enough data. This is
-    // not an error, but we're done processing for now.
-    continue_processing = false;
-    return absl::OkStatus();
-  }
-
-  const int64_t position_before_header = read_bit_buffer.Tell();
-
-  // Read in the header and determines the size of the payload in bytes.
-  ObuHeader header;
-  int64_t payload_size;
-  RETURN_IF_NOT_OK(header.ReadAndValidate(read_bit_buffer, payload_size));
-
-  // Typically we should expect {`kObuIaAudioFrameX`,`kObuIaParameterBlock`,
-  // `kObuIaTemporalDelimiter`}. We also want to detect an `kIaSequenceHeader`
-  // which would signal the start of a new IA Sequence, and to gracefully
-  // handle "reserved" OBUs.
-  absl::Status parsed_obu_status = absl::OkStatus();
-  switch (header.obu_type) {
-    case kObuIaAudioFrame:
-    case kObuIaAudioFrameId0:
-    case kObuIaAudioFrameId1:
-    case kObuIaAudioFrameId2:
-    case kObuIaAudioFrameId3:
-    case kObuIaAudioFrameId4:
-    case kObuIaAudioFrameId5:
-    case kObuIaAudioFrameId6:
-    case kObuIaAudioFrameId7:
-    case kObuIaAudioFrameId8:
-    case kObuIaAudioFrameId9:
-    case kObuIaAudioFrameId10:
-    case kObuIaAudioFrameId11:
-    case kObuIaAudioFrameId12:
-    case kObuIaAudioFrameId13:
-    case kObuIaAudioFrameId14:
-    case kObuIaAudioFrameId15:
-    case kObuIaAudioFrameId16:
-    case kObuIaAudioFrameId17:
-      parsed_obu_status = GetAndStoreAudioFrameWithData(
-          header, payload_size, audio_elements_with_data,
-          substream_id_to_audio_element, read_bit_buffer, global_timing_module,
-          parameters_manager, output_audio_frame_with_data);
-      break;
-
-    case kObuIaParameterBlock:
-      parsed_obu_status = GetAndStoreParameterBlockWithData(
-          header, payload_size, param_definition_variants, read_bit_buffer,
-          global_timing_module, output_parameter_block_with_data);
-      break;
-    case kObuIaTemporalDelimiter: {
-      // This implementation does not process by temporal unit. Safely ignore
-      // it.
-      const auto& temporal_delimiter = TemporalDelimiterObu::CreateFromBuffer(
-          header, payload_size, read_bit_buffer);
-      if (!temporal_delimiter.ok()) {
-        parsed_obu_status = temporal_delimiter.status();
-        break;
-      }
-      output_temporal_delimiter = *temporal_delimiter;
-      break;
-    }
-    case kObuIaSequenceHeader:
-      if (!header.obu_redundant_copy) {
-        // OK. The user of this function will need to reconfigure its state to
-        // process the next IA sequence.
-        ABSL_LOG(INFO) << "Detected the start of the next IA Sequence.";
-        continue_processing = false;
-        break;
-      }
-      // Ok for any IAMF v1.1.0 descriptor OBUs we can skip over redundant
-      // copies.
-      [[fallthrough]];
-    case kObuIaCodecConfig:
-    case kObuIaAudioElement:
-    case kObuIaMixPresentation:
-      if (!header.obu_redundant_copy) {
-        return absl::InvalidArgumentError(absl::StrCat(
-            "Unexpected non-reserved OBU obu_type= ", header.obu_type));
-      }
-      // Consume and discard the OBU. IAMF allows us to ignore it (even if the
-      // redundant flag is misleading).
-      ABSL_LOG(INFO) << "Safely ignoring a redundant OBU.";
-      RETURN_IF_NOT_OK(read_bit_buffer.IgnoreBytes(payload_size));
-      break;
-    default:
-      // TODO(b/329705373): Read in the data as an `ArbitraryOBU` and output
-      //                    it from this function.
-      ABSL_LOG(INFO) << "Detected a reserved OBU. Safely ignoring it.";
-      RETURN_IF_NOT_OK(read_bit_buffer.IgnoreBytes(payload_size));
-      break;
-  }
-  if (!parsed_obu_status.ok()) {
-    // The spec is permissive in bypassing OBUs that we don't yet understand.
-    // These may signal some future features. Ignore the OBU, downstream OBUs
-    // that reference it will be ignored.
-    ABSL_LOG(WARNING) << "Bypassing OBU: " << header.obu_type
-                      << " with status: " << parsed_obu_status
-                      << " and seeking past it.";
-    RETURN_IF_NOT_OK(read_bit_buffer.Seek(position_before_header));
-    RETURN_IF_NOT_OK(
-        read_bit_buffer.IgnoreBytes(header_metadata->total_obu_size));
-  }
-
-  if (!continue_processing) {
-    // Rewind the position to before the last header was read.
-    ABSL_LOG(INFO) << "position_before_header: " << position_before_header;
-    RETURN_IF_NOT_OK(read_bit_buffer.Seek(position_before_header));
-  }
-
-  return absl::OkStatus();
+  output_sample_rate = common_sample_rate;
+  output_frame_size = common_frame_size;
 }
 
 }  // namespace
@@ -387,38 +180,15 @@ absl::Status ObuProcessor::InitializeInternal(bool is_exhaustive_and_exact,
   descriptors_ = *std::move(parsed_obus);
 
   ABSL_LOG(INFO) << "Processed Descriptor OBUs";
-  RETURN_IF_NOT_OK(CollectAndValidateParamDefinitions(
-      descriptors_.audio_elements, descriptors_.mix_presentation_obus,
-      param_definition_variants_));
   GetSampleRateAndFrameSize(descriptors_.codec_config_obus, output_sample_rate_,
                             output_frame_size_);
-  // Mapping from substream IDs to pointers to audio element with data.
-  for (const auto& [audio_element_id, audio_element_with_data] :
-       descriptors_.audio_elements) {
-    for (const auto& [substream_id, unused_labels] :
-         audio_element_with_data.substream_id_to_labels) {
-      auto [unused_iter, inserted] = substream_id_to_audio_element_.insert(
-          {substream_id, &audio_element_with_data});
-      if (!inserted) {
-        return absl::InvalidArgumentError(absl::StrCat(
-            "Duplicated substream ID: ", substream_id,
-            " associated with audio element ID: ", audio_element_id));
-      }
-    }
+  auto temporal_unit_processor = TemporalUnitProcessor::Create(
+      descriptors_.audio_elements, descriptors_.mix_presentation_obus,
+      read_bit_buffer_);
+  if (!temporal_unit_processor.ok()) {
+    return temporal_unit_processor.status();
   }
-  global_timing_module_ = GlobalTimingModule::Create(
-      descriptors_.audio_elements, param_definition_variants_);
-  if (global_timing_module_ == nullptr) {
-    return absl::InvalidArgumentError(
-        "Failed to initialize the global timing module");
-  }
-  auto temp_parameters_manager =
-      ParametersManager::Create(descriptors_.audio_elements);
-  if (!temp_parameters_manager.ok()) {
-    return temp_parameters_manager.status();
-  }
-  ABSL_CHECK_NE(*temp_parameters_manager, nullptr);
-  parameters_manager_ = *std::move(temp_parameters_manager);
+  temporal_unit_processor_.emplace(*std::move(temporal_unit_processor));
   return absl::OkStatus();
 }
 
@@ -439,6 +209,10 @@ const DescriptorObus::AudioElementsById& ObuProcessor::GetAudioElementsView()
 const DescriptorObus::MixPresentationObus&
 ObuProcessor::GetMixPresentationObusView() const {
   return descriptors_.mix_presentation_obus;
+}
+
+const DescriptorObus::MetadataObus& ObuProcessor::GetMetadataObusView() const {
+  return descriptors_.metadata_obus;
 }
 
 std::unique_ptr<ObuProcessor> absl_nullable ObuProcessor::Create(
@@ -532,11 +306,15 @@ absl::Status ObuProcessor::InitializeForRendering(
   if (descriptors_.audio_elements.empty()) {
     return absl::InvalidArgumentError("No audio element OBUs found.");
   }
+  RETURN_IF_NOT_OK(ProfileFilter::ValidateAudioElementsForAdditionalProfile(
+      descriptors_.ia_sequence_header.GetAdditionalProfile(),
+      descriptors_.audio_elements));
 
   const std::list<MixPresentationObu*> supported_mix_presentations =
-      GetSupportedMixPresentations(desired_profile_versions,
-                                   descriptors_.audio_elements,
-                                   descriptors_.mix_presentation_obus);
+      GetSupportedMixPresentations(
+          descriptors_.ia_sequence_header.GetPrimaryProfile(),
+          desired_profile_versions, descriptors_.audio_elements,
+          descriptors_.mix_presentation_obus);
   if (supported_mix_presentations.empty()) {
     return absl::NotFoundError("No supported mix presentation OBUs found.");
   }
@@ -583,68 +361,10 @@ absl::Status ObuProcessor::ProcessTemporalUnit(
     bool eos_is_end_of_sequence,
     std::optional<OutputTemporalUnit>& output_temporal_unit,
     bool& continue_processing) {
-  // Various checks that should have been handled by the factory functions.
-  ABSL_CHECK(parameters_manager_ != nullptr);
-  ABSL_CHECK(global_timing_module_ != nullptr);
-  ABSL_CHECK(read_bit_buffer_ != nullptr);
-
-  continue_processing = true;
-  while (continue_processing) {
-    std::optional<AudioFrameWithData> audio_frame_with_data;
-    std::optional<ParameterBlockWithData> parameter_block_with_data;
-    std::optional<TemporalDelimiterObu> temporal_delimiter;
-    RETURN_IF_NOT_OK(ProcessTemporalUnitObu(
-        descriptors_.audio_elements, descriptors_.codec_config_obus,
-        substream_id_to_audio_element_, param_definition_variants_,
-        *parameters_manager_, *read_bit_buffer_, *global_timing_module_,
-        audio_frame_with_data, parameter_block_with_data, temporal_delimiter,
-        continue_processing));
-
-    // Collect OBUs into a temporal unit.
-    bool delimiter_end_condition = false;
-    if (audio_frame_with_data.has_value()) {
-      TemporalUnitData::AddDataToCorrectTemporalUnit(
-          current_temporal_unit_, next_temporal_unit_,
-          *std::move(audio_frame_with_data));
-    } else if (parameter_block_with_data.has_value()) {
-      TemporalUnitData::AddDataToCorrectTemporalUnit(
-          current_temporal_unit_, next_temporal_unit_,
-          *std::move(parameter_block_with_data));
-    } else if (temporal_delimiter.has_value()) {
-      if (current_temporal_unit_.temporal_delimiter.has_value()) {
-        delimiter_end_condition = true;
-      }
-      current_temporal_unit_.temporal_delimiter = *temporal_delimiter;
-    }
-
-    // The current temporal unit is considered finished if any of the
-    // following conditions is met:
-    // - The end of sequence is reached.
-    // - The timestamp has advanced (i.e. when the next temporal unit gets its
-    //   timestamp).
-    // - A second temporal delimiter is encountered.
-    if ((!continue_processing && eos_is_end_of_sequence) ||
-        next_temporal_unit_.timestamp.has_value() || delimiter_end_condition) {
-      if (current_temporal_unit_.audio_frames.empty() &&
-          current_temporal_unit_.parameter_blocks.empty()) {
-        break;
-      }
-      output_temporal_unit = OutputTemporalUnit();
-      output_temporal_unit->output_audio_frames =
-          std::move(current_temporal_unit_.audio_frames);
-      output_temporal_unit->output_parameter_blocks =
-          std::move(current_temporal_unit_.parameter_blocks);
-      if (current_temporal_unit_.timestamp.has_value()) {
-        output_temporal_unit->output_timestamp =
-            current_temporal_unit_.timestamp.value();
-      }
-      current_temporal_unit_ = std::move(next_temporal_unit_);
-      next_temporal_unit_ = TemporalUnitData();
-      break;
-    }
-  }
-
-  return absl::OkStatus();
+  RETURN_IF_NOT_OK(
+      ValidateHasValue(temporal_unit_processor_, "temporal_unit_processor_"));
+  return temporal_unit_processor_->ProcessTemporalUnit(
+      eos_is_end_of_sequence, output_temporal_unit, continue_processing);
 }
 
 absl::StatusOr<absl::Span<const absl::Span<const InternalSampleType>>>
@@ -776,10 +496,9 @@ ObuProcessor::ConfigureSimplifiedAudioProcessingPipeline(
   // Create the mix presentation finalizer which is used to render the output
   // files. We neither trust the user-provided loudness, nor care about the
   // calculated loudness.
-  const LayoutRendererFactory layout_renderer_factory(trimming_settings);
   absl::StatusOr<RenderingMixPresentationFinalizer> mix_presentation_finalizer =
       RenderingMixPresentationFinalizer::Create(
-          &layout_renderer_factory, /*loudness_calculator_factory=*/nullptr,
+          trimming_settings, /*loudness_calculator_factory=*/nullptr,
           audio_elements,
           RenderingMixPresentationFinalizer::ProduceNoSampleProcessors,
           {simplified_mix_presentation});

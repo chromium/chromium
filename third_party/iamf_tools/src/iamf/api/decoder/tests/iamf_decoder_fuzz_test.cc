@@ -210,6 +210,9 @@ auto AnyProfileVersion() {
       api::ProfileVersion::kIamfSimpleProfile,
       api::ProfileVersion::kIamfBaseProfile,
       api::ProfileVersion::kIamfBaseEnhancedProfile,
+      api::ProfileVersion::kIamfBaseAdvancedProfile,
+      api::ProfileVersion::kIamfAdvanced1Profile,
+      api::ProfileVersion::kIamfAdvanced2Profile,
   }));
 }
 

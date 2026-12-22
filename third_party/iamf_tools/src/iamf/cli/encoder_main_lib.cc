@@ -16,6 +16,7 @@
 #include <filesystem>
 #include <list>
 #include <memory>
+#include <span>
 #include <string>
 #include <system_error>
 #include <type_traits>
@@ -25,7 +26,6 @@
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
 #include "absl/strings/str_cat.h"
-#include "absl/types/span.h"
 #include "iamf/cli/descriptor_obus.h"
 #include "iamf/cli/iamf_components.h"
 #include "iamf/cli/iamf_encoder.h"
@@ -37,11 +37,15 @@
 #include "iamf/cli/proto/user_metadata.pb.h"
 #include "iamf/cli/proto_conversion/channel_label_utils.h"
 #include "iamf/cli/proto_conversion/output_audio_format_utils.h"
+#include "iamf/cli/proto_conversion/proto_iamf_encoder.h"
+#include "iamf/cli/proto_conversion/proto_utils.h"
 #include "iamf/cli/rendering_mix_presentation_finalizer.h"
 #include "iamf/cli/sample_processor_base.h"
 #include "iamf/cli/wav_sample_provider.h"
 #include "iamf/cli/wav_writer.h"
+#include "iamf/common/leb_generator.h"
 #include "iamf/common/utils/macros.h"
+#include "iamf/include/iamf_tools/iamf_tools_api_types.h"
 #include "iamf/include/iamf_tools/iamf_tools_encoder_api_types.h"
 #include "iamf/obu/mix_presentation.h"
 #include "iamf/obu/types.h"
@@ -149,14 +153,14 @@ absl::Status LabeledSamplesToAudioElementData(
     }
 
     audio_element_data[serialized_channel_label_message] =
-        absl::Span<const double>(samples);
+        std::span<const double>(samples);
   }
   return absl::OkStatus();
 }
 
 absl::Status GenerateTemporalUnitObus(const UserMetadata& user_metadata,
                                       const std::string& input_wav_directory,
-                                      IamfEncoder& iamf_encoder) {
+                                      ProtoIamfEncoder& iamf_encoder) {
   auto wav_sample_provider = WavSampleProvider::Create(
       user_metadata.audio_frame_metadata(), input_wav_directory,
       iamf_encoder.GetAudioElements());
@@ -211,7 +215,10 @@ absl::Status GenerateTemporalUnitObus(const UserMetadata& user_metadata,
           serialized_metadata;
     }
 
-    RETURN_IF_NOT_OK(iamf_encoder.Encode(temporal_unit_data));
+    if (const api::IamfStatus status = iamf_encoder.Encode(temporal_unit_data);
+        !status.ok()) {
+      return absl::UnknownError(status.error_message);
+    }
 
     // In this program we always use up all samples from a WAV file, so we
     // call `IamfEncoder::FinalizeEncode()` only when there is no more
@@ -222,15 +229,21 @@ absl::Status GenerateTemporalUnitObus(const UserMetadata& user_metadata,
       //                    there is a better way to determine the parameter
       //                    block start timestamps.
       temporal_unit_data.parameter_block_id_to_metadata.clear();
-      RETURN_IF_NOT_OK(iamf_encoder.FinalizeEncode());
+      if (const api::IamfStatus status = iamf_encoder.FinalizeEncode();
+          !status.ok()) {
+        return absl::UnknownError(status.error_message);
+      }
     }
 
     // In a streaming based application these serialized OBUs would be useful.
     // Here we throw them away and rely on the `ObuSequencer`s to handle output
     // (such as to a .iamf file).
     std::vector<uint8_t> unused_temporal_unit_obus;
-    RETURN_IF_NOT_OK(
-        iamf_encoder.OutputTemporalUnit(unused_temporal_unit_obus));
+    if (const api::IamfStatus status =
+            iamf_encoder.OutputTemporalUnit(unused_temporal_unit_obus);
+        !status.ok()) {
+      return absl::UnknownError(status.error_message);
+    }
   }
   ABSL_LOG(INFO)
       << "\n============================= END of Generating Data OBUs"
@@ -285,18 +298,27 @@ absl::Status TestMain(const UserMetadata& input_user_metadata,
       user_metadata.encoder_control_metadata().output_rendered_file_format(),
       sample_processor_factory);
 
+  const std::unique_ptr<LebGenerator> leb_generator =
+      CreateLebGenerator(user_metadata.test_vector_metadata().leb_generator());
+  if (leb_generator == nullptr) {
+    return absl::InvalidArgumentError("Failed to create LebGenerator.");
+  }
+
   // Adapt the "IAMF Components" sequencer to match the `IamfEncoder`. This
   // helps automatically create the output file(s).
   IamfEncoder::ObuSequencerFactory obu_sequencer_factory = [&]() {
-    return CreateObuSequencers(user_metadata, output_iamf_directory,
-                               user_metadata.temporal_delimiter_metadata()
-                                   .enable_temporal_delimiters());
+    return CreateObuSequencers(
+        user_metadata.test_vector_metadata().file_name_prefix(),
+        output_iamf_directory,
+        user_metadata.temporal_delimiter_metadata()
+            .enable_temporal_delimiters(),
+        *leb_generator);
   };
 
   auto iamf_encoder =
-      IamfEncoder::Create(user_metadata, CreateLayoutRendererFactory().get(),
-                          CreateLoudnessCalculatorFactory().get(),
-                          sample_processor_factory, obu_sequencer_factory);
+      ProtoIamfEncoder::Create(user_metadata, TrimmingSettings{},
+                               CreateLoudnessCalculatorFactory().get(),
+                               sample_processor_factory, obu_sequencer_factory);
   if (!iamf_encoder.ok()) {
     return iamf_encoder.status();
   }

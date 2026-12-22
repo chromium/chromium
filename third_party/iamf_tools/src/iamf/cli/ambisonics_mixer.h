@@ -43,6 +43,11 @@ class AmbisonicsMixer : public SampleProcessorBase {
     kBestPracticeForOrder1 = 1,
     kBestPracticeForOrder2 = 2,
     kBestPracticeForOrder3 = 3,
+    kBestPracticeForOrder4 = 4,
+    kBestPracticeForHorizontalOrder1 = 5,
+    kBestPracticeForHorizontalOrder2 = 6,
+    kBestPracticeForHorizontalOrder3 = 7,
+    kBestPracticeForHorizontalOrder4 = 8,
   };
 
   /*!\brief Makes an Ambisonics mixer from a preset.

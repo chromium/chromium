@@ -16,12 +16,12 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <variant>
 #include <vector>
 
 #include "absl/algorithm/container.h"
 #include "absl/log/absl_check.h"
 #include "absl/status/status.h"
-#include "absl/status/statusor.h"
 #include "absl/types/span.h"
 #include "iamf/cli/channel_label.h"
 #include "iamf/cli/sample_processor_base.h"
@@ -99,28 +99,64 @@ constexpr std::array<int16_t, 256> kThirdOrderMixingMatrixFromLibopus = {
 };
 
 AmbisonicsConfig CreateMonoConfig(AmbisonicsMixer::Preset preset) {
-  uint8_t substream_count;
+  constexpr std::array<uint8_t, 25> kMonoAmbisonicsChannelMapping = {
+      0,  1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12,
+      13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24};
+  constexpr uint8_t kNone =
+      AmbisonicsMonoConfig::kInactiveAmbisonicsChannelNumber;
+  // Horizontal-only Ambisonics includes only the first and last ACN introduced
+  // in each order.
+  // clang-format off
+  constexpr std::array<uint8_t, 25> kHorizontalMonoAmbisonicsChannelMapping = {
+                                  0,                              // Order 0.
+                           1, kNone,     2,                       // Order 1.
+                    3, kNone, kNone, kNone,     4,                // Order 2.
+             5, kNone, kNone, kNone, kNone, kNone,     6,         // Order 3.
+      7, kNone, kNone, kNone, kNone, kNone, kNone, kNone,     8,  // Order 4.
+  };
+  // clang-format on
+
+  absl::Span<const uint8_t> channel_mapping;
   switch (preset) {
     using enum AmbisonicsMixer::Preset;
     case kBestPracticeForOrder0:
-      substream_count = 1;
+      channel_mapping = MakeConstSpan(kMonoAmbisonicsChannelMapping).first(1);
       break;
     case kBestPracticeForOrder1:
-      substream_count = 4;
+      channel_mapping = MakeConstSpan(kMonoAmbisonicsChannelMapping).first(4);
       break;
     case kBestPracticeForOrder2:
-      substream_count = 9;
+      channel_mapping = MakeConstSpan(kMonoAmbisonicsChannelMapping).first(9);
       break;
     case kBestPracticeForOrder3:
-      substream_count = 16;
+      channel_mapping = MakeConstSpan(kMonoAmbisonicsChannelMapping).first(16);
+      break;
+    case kBestPracticeForOrder4:
+      channel_mapping = MakeConstSpan(kMonoAmbisonicsChannelMapping).first(25);
+      break;
+    case kBestPracticeForHorizontalOrder1:
+      channel_mapping =
+          MakeConstSpan(kHorizontalMonoAmbisonicsChannelMapping).first(4);
+      break;
+    case kBestPracticeForHorizontalOrder2:
+      channel_mapping =
+          MakeConstSpan(kHorizontalMonoAmbisonicsChannelMapping).first(9);
+      break;
+    case kBestPracticeForHorizontalOrder3:
+      channel_mapping =
+          MakeConstSpan(kHorizontalMonoAmbisonicsChannelMapping).first(16);
+      break;
+    case kBestPracticeForHorizontalOrder4:
+      channel_mapping =
+          MakeConstSpan(kHorizontalMonoAmbisonicsChannelMapping).first(25);
       break;
   }
 
-  constexpr std::array<uint8_t, 16> kMonoAmbisonicsChannelMapping = {
-      0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
-  auto mono_config = AmbisonicsMonoConfig::Create(
-      substream_count,
-      MakeConstSpan(kMonoAmbisonicsChannelMapping).first(substream_count));
+  // Substreams only include active channels.
+  const uint8_t substream_count =
+      channel_mapping.size() - absl::c_count(channel_mapping, kNone);
+  auto mono_config =
+      AmbisonicsMonoConfig::Create(substream_count, channel_mapping);
   // All options are hard-coded to be valid.
   ABSL_CHECK(mono_config.ok());
   return AmbisonicsConfig{.ambisonics_config = *mono_config};
@@ -187,6 +223,24 @@ void ApplyMixingMatrix(
   }
 }
 
+std::vector<ChannelLabel::Label> GetInputLabelsFromConfig(
+    const AmbisonicsConfig& config) {
+  const auto* mono_config =
+      std::get_if<AmbisonicsMonoConfig>(&config.ambisonics_config);
+  std::vector<ChannelLabel::Label> ordered_labels;
+  for (size_t i = 0; i < config.GetOutputChannelCount(); ++i) {
+    if (mono_config != nullptr &&
+        mono_config->GetChannelMappingView()[i] ==
+            AmbisonicsMonoConfig::kInactiveAmbisonicsChannelNumber) {
+      continue;
+    }
+    const auto label = ChannelLabel::AmbisonicsChannelNumberToLabel(i);
+    ABSL_CHECK_OK(label);
+    ordered_labels.push_back(*label);
+  }
+  return ordered_labels;
+}
+
 }  // namespace
 
 AmbisonicsMixer AmbisonicsMixer::MakeFromPreset(
@@ -207,13 +261,7 @@ AmbisonicsConfig AmbisonicsMixer::GetAmbisonicsConfig() const {
 }
 
 std::vector<ChannelLabel::Label> AmbisonicsMixer::GetInputLabels() const {
-  std::vector<ChannelLabel::Label> ordered_labels(GetNumChannels());
-  for (size_t i = 0; i < ordered_labels.size(); ++i) {
-    const auto label = ChannelLabel::AmbisonicsChannelNumberToLabel(i);
-    ABSL_CHECK_OK(label);
-    ordered_labels[i] = *label;
-  }
-  return ordered_labels;
+  return GetInputLabelsFromConfig(ambisonics_config_);
 }
 
 absl::Status AmbisonicsMixer::PushFrameDerived(
@@ -239,7 +287,7 @@ AmbisonicsMixer::AmbisonicsMixer(
     std::optional<absl::Span<const int16_t>> mixing_matrix,
     size_t max_input_samples_per_frame)
     : SampleProcessorBase(max_input_samples_per_frame,
-                          config.GetOutputChannelCount(),
+                          GetInputLabelsFromConfig(config).size(),
                           max_input_samples_per_frame),
       ambisonics_config_(config) {
   if (mixing_matrix.has_value()) {

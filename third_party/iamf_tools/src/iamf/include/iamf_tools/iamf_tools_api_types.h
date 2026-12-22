@@ -54,6 +54,12 @@ enum class ProfileVersion {
   kIamfBaseProfile = 1,
   // Base-Enhanced profile as defined in IAMF v1.1.0.
   kIamfBaseEnhancedProfile = 2,
+  // Base-Advanced profile as defined in IAMF v2.0.0.
+  kIamfBaseAdvancedProfile = 3,
+  // Advanced-1 profile as defined in IAMF v2.0.0.
+  kIamfAdvanced1Profile = 4,
+  // Advanced-2 profile as defined in IAMF v2.0.0.
+  kIamfAdvanced2Profile = 5,
 };
 
 /*!\brief Determines the layout of the output file.

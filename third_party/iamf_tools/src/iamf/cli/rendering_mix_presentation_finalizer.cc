@@ -17,6 +17,7 @@
 #include <functional>
 #include <list>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -25,7 +26,6 @@
 #include "absl/container/flat_hash_map.h"
 #include "absl/container/flat_hash_set.h"
 #include "absl/functional/any_invocable.h"
-#include "absl/log/absl_check.h"
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
 #include "absl/status/status_macros.h"
@@ -46,6 +46,7 @@
 #include "iamf/common/utils/macros.h"
 #include "iamf/common/utils/validation_utils.h"
 #include "iamf/obu/codec_config.h"
+#include "iamf/obu/loudness_info.h"
 #include "iamf/obu/mix_presentation.h"
 #include "iamf/obu/types.h"
 
@@ -145,14 +146,18 @@ absl::Status ValidateUserLoudness(const LoudnessInfo& user_loudness,
     loudness_matches_user_data = false;
   }
 
-  if (output_loudness.info_type & LoudnessInfo::kTruePeak) {
-    if (output_loudness.true_peak != user_loudness.true_peak) {
-      ABSL_LOG(ERROR) << mix_presentation_sub_mix_layout_index
-                      << "Computed true peak different from "
-                      << "user specification: " << output_loudness.true_peak
-                      << " vs " << user_loudness.true_peak;
-      loudness_matches_user_data = false;
-    }
+  if (output_loudness.true_peak != user_loudness.true_peak) {
+    ABSL_LOG(ERROR) << mix_presentation_sub_mix_layout_index
+                    << "Computed true peak different from "
+                    << "user specification: "
+                    << (output_loudness.true_peak.has_value()
+                            ? absl::StrCat(*output_loudness.true_peak)
+                            : "std::nullopt")
+                    << " vs "
+                    << (user_loudness.true_peak.has_value()
+                            ? absl::StrCat(*user_loudness.true_peak)
+                            : "std::nullopt");
+    loudness_matches_user_data = false;
   }
 
   // Anchored loudness and layout extension are copied from the user input
@@ -425,12 +430,16 @@ GetRenderedSamplesAndPostProcessor(
 
 absl::StatusOr<RenderingMixPresentationFinalizer>
 RenderingMixPresentationFinalizer::Create(
-    const LayoutRendererFactory* absl_nullable layout_renderer_factory,
+    std::optional<TrimmingSettings> trimming_settings,
     const LoudnessCalculatorFactoryBase* absl_nullable
         loudness_calculator_factory,
     const DescriptorObus::AudioElementsById& audio_elements,
     const SampleProcessorFactory& sample_processor_factory,
     const DescriptorObus::MixPresentationObus& mix_presentation_obus) {
+  const std::unique_ptr<LayoutRendererFactory> layout_renderer_factory =
+      trimming_settings.has_value()
+          ? std::make_unique<LayoutRendererFactory>(*trimming_settings)
+          : nullptr;
   const bool rendering_enabled = layout_renderer_factory != nullptr;
   if (!rendering_enabled) {
     ABSL_LOG(INFO) << "Rendering is safely disabled.";

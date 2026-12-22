@@ -22,10 +22,10 @@
 
 #include "absl/log/absl_log.h"
 #include "absl/status/status.h"
+#include "absl/status/status_macros.h"
 #include "absl/strings/str_cat.h"
 #include "absl/types/span.h"
 #include "iamf/common/leb_generator.h"
-#include "iamf/common/utils/macros.h"
 #include "iamf/obu/types.h"
 
 namespace iamf_tools {
@@ -118,7 +118,7 @@ absl::Status InternalWriteUnsigned(int max_bits, uint64_t data, int num_bits,
     // The input and/or output are not byte-aligned. Write one bit at
     // a time.
     for (int bit = num_bits - 1; bit >= 0; bit--) {
-      RETURN_IF_NOT_OK(WriteBit((data >> bit) & 1, bit_offset, bit_buffer));
+      ABSL_RETURN_IF_ERROR(WriteBit((data >> bit) & 1, bit_offset, bit_buffer));
     }
   }
 
@@ -198,7 +198,7 @@ absl::Status WriteBitBuffer::WriteString(const std::string& data) {
                      kIamfMaxStringSize));
   }
   if (data.empty()) {
-    RETURN_IF_NOT_OK(WriteUnsignedLiteral(static_cast<uint8_t>('\0'), 8));
+    ABSL_RETURN_IF_ERROR(WriteUnsignedLiteral(static_cast<uint8_t>('\0'), 8));
     return absl::OkStatus();
   }
   for (size_t i = 0; i < data.size(); ++i) {
@@ -211,17 +211,17 @@ absl::Status WriteBitBuffer::WriteString(const std::string& data) {
     // Note that some systems have `char` as signed and others unsigned. Write
     // the same raw byte value regardless.
     const uint8_t byte = static_cast<uint8_t>(data[i]);
-    RETURN_IF_NOT_OK(WriteUnsignedLiteral(byte, 8));
+    ABSL_RETURN_IF_ERROR(WriteUnsignedLiteral(byte, 8));
   }
-  RETURN_IF_NOT_OK(WriteUnsignedLiteral(static_cast<uint8_t>('\0'), 8));
+  ABSL_RETURN_IF_ERROR(WriteUnsignedLiteral(static_cast<uint8_t>('\0'), 8));
   return absl::OkStatus();
 }
 
 absl::Status WriteBitBuffer::WriteUleb128(const DecodedUleb128 data) {
   // Transform data to a temporary buffer. Then write it.
   std::vector<uint8_t> buffer;
-  RETURN_IF_NOT_OK(leb_generator_.Uleb128ToUint8Vector(data, buffer));
-  RETURN_IF_NOT_OK(WriteUint8Span(absl::MakeConstSpan(buffer)));
+  ABSL_RETURN_IF_ERROR(leb_generator_.Uleb128ToUint8Vector(data, buffer));
+  ABSL_RETURN_IF_ERROR(WriteUint8Span(absl::MakeConstSpan(buffer)));
   return absl::OkStatus();
 }
 
@@ -263,7 +263,7 @@ absl::Status WriteBitBuffer::WriteUint8Span(absl::Span<const uint8_t> data) {
 
   // The buffer is mis-aligned. Copy it over one byte at a time.
   for (const uint8_t& value : data) {
-    RETURN_IF_NOT_OK(WriteUnsignedLiteral(value, 8));
+    ABSL_RETURN_IF_ERROR(WriteUnsignedLiteral(value, 8));
   }
   return absl::OkStatus();
 }
@@ -276,7 +276,7 @@ absl::Status WriteBitBuffer::FlushAndWriteToFile(
 
   if (output_file.has_value()) {
     bit_buffer_.resize(bit_offset_ / 8);
-    RETURN_IF_NOT_OK(WriteBufferToFile(bit_buffer_, *output_file));
+    ABSL_RETURN_IF_ERROR(WriteBufferToFile(bit_buffer_, *output_file));
   }
 
   if (bit_offset_ > 0) {

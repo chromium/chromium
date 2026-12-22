@@ -44,12 +44,15 @@
 #include "iamf/obu/decoder_config/opus_decoder_config.h"
 #include "iamf/obu/demixing_info_parameter_data.h"
 #include "iamf/obu/ia_sequence_header.h"
+#include "iamf/obu/loudness_info.h"
 #include "iamf/obu/mix_gain_parameter_data.h"
 #include "iamf/obu/mix_presentation.h"
 #include "iamf/obu/obu_header.h"
+#include "iamf/obu/param_definitions/dual_polar_param_definition.h"
 #include "iamf/obu/param_definitions/mix_gain_param_definition.h"
 #include "iamf/obu/param_definitions/param_definition_base.h"
 #include "iamf/obu/param_definitions/param_definition_variant.h"
+#include "iamf/obu/param_definitions/polar_param_definition.h"
 #include "iamf/obu/parameter_block.h"
 #include "iamf/obu/parameter_data.h"
 #include "iamf/obu/recon_gain_info_parameter_data.h"
@@ -648,7 +651,7 @@ MixGainParamDefinitionReport BuildMixGainReport(
 }
 
 RenderingConfigReport BuildRenderingConfigReport(const RenderingConfig& rc) {
-  return {
+  RenderingConfigReport r{
       .headphones_rendering_mode =
           HeadphonesRenderingModeToString(rc.headphones_rendering_mode),
       .headphones_rendering_mode_raw =
@@ -658,6 +661,37 @@ RenderingConfigReport BuildRenderingConfigReport(const RenderingConfig& rc) {
       .binaural_filter_profile_raw =
           static_cast<uint8_t>(rc.binaural_filter_profile),
   };
+  r.param_definitions.reserve(rc.rendering_config_param_definitions.size());
+  for (const auto& pd : rc.rendering_config_param_definitions) {
+    RenderingConfigParamDefinitionReport entry;
+    entry.param_definition_type =
+        ParamDefinitionTypeToString(pd.param_definition_type);
+    entry.param_definition_type_raw =
+        static_cast<uint32_t>(pd.param_definition_type);
+    entry.param_definition =
+        std::visit([](const auto& d) { return BuildParamDefReport(d); },
+                   pd.param_definition);
+    if (const auto* polar =
+            std::get_if<PolarParamDefinition>(&pd.param_definition)) {
+      entry.polar = PolarPositionReport{
+          .default_azimuth = polar->default_azimuth_,
+          .default_elevation = polar->default_elevation_,
+          .default_distance = polar->default_distance_,
+      };
+    } else if (const auto* dual_polar = std::get_if<DualPolarParamDefinition>(
+                   &pd.param_definition)) {
+      entry.dual_polar = DualPolarPositionReport{
+          .first = {.default_azimuth = dual_polar->default_first_azimuth_,
+                    .default_elevation = dual_polar->default_first_elevation_,
+                    .default_distance = dual_polar->default_first_distance_},
+          .second = {.default_azimuth = dual_polar->default_second_azimuth_,
+                     .default_elevation = dual_polar->default_second_elevation_,
+                     .default_distance = dual_polar->default_second_distance_},
+      };
+    }
+    r.param_definitions.push_back(std::move(entry));
+  }
+  return r;
 }
 
 SubMixAudioElementReport BuildSubMixAudioElementReport(
@@ -686,26 +720,24 @@ LayoutReport BuildLayoutReport(const Layout& layout) {
 
 LoudnessInfoReport BuildLoudnessReport(const LoudnessInfo& loud) {
   LoudnessInfoReport r;
-  r.info_type = loud.info_type;
-  r.true_peak_present = (loud.info_type & LoudnessInfo::kTruePeak) != 0;
-  r.anchored_loudness_present =
-      (loud.info_type & LoudnessInfo::kAnchoredLoudness) != 0;
-  r.has_layout_extension =
-      (loud.info_type & LoudnessInfo::kAnyLayoutExtension) != 0;
-  r.integrated_loudness = Q7_8ToFloat(loud.integrated_loudness);
-  r.digital_peak = Q7_8ToFloat(loud.digital_peak);
-  if (r.true_peak_present) {
-    r.true_peak = Q7_8ToFloat(loud.true_peak);
+  r.info_type = loud.GetInfoType();
+  r.true_peak_present = loud.true_peak.has_value();
+  r.anchored_loudness_present = loud.anchored_loudness.has_value();
+  r.has_layout_extension = loud.layout_extension.has_value();
+  r.integrated_loudness = loud.integrated_loudness.GetFloatingPoint();
+  r.digital_peak = loud.digital_peak.GetFloatingPoint();
+  if (loud.true_peak.has_value()) {
+    r.true_peak = loud.true_peak->GetFloatingPoint();
   }
-  if (r.anchored_loudness_present) {
+  if (loud.anchored_loudness.has_value()) {
     r.anchored_loudness_elements.reserve(
-        loud.anchored_loudness.anchor_elements.size());
-    for (const auto& e : loud.anchored_loudness.anchor_elements) {
+        loud.anchored_loudness->anchor_elements.size());
+    for (const auto& e : loud.anchored_loudness->anchor_elements) {
       r.anchored_loudness_elements.push_back({
           .anchor_element = AnchorElementToString(e.anchor_element),
           .anchor_element_raw = static_cast<uint8_t>(e.anchor_element),
-          .anchored_loudness_q7_8 = e.anchored_loudness,
-          .anchored_loudness = Q7_8ToFloat(e.anchored_loudness),
+          .anchored_loudness_q7_8 = e.anchored_loudness.GetQ7_8(),
+          .anchored_loudness = e.anchored_loudness.GetFloatingPoint(),
       });
     }
   }
@@ -1293,11 +1325,14 @@ void ScanTemporalUnits(
   }
   if (max_samples > 0) {
     out.total_samples = max_samples;
-    // Pick an output sample rate from the first codec config.
+    // Pick an output sample rate from the lowest-ID codec config. The map
+    // is a hash map, so `begin()` would vary between processes.
     if (!descriptors.codec_config_obus.empty()) {
-      const auto& [unused_id, codec_cfg] =
-          *descriptors.codec_config_obus.begin();
-      const uint32_t rate = codec_cfg.GetOutputSampleRate();
+      const auto lowest = std::min_element(
+          descriptors.codec_config_obus.begin(),
+          descriptors.codec_config_obus.end(),
+          [](const auto& a, const auto& b) { return a.first < b.first; });
+      const uint32_t rate = lowest->second.GetOutputSampleRate();
       if (rate > 0) {
         out.output_sample_rate = rate;
         out.duration_seconds =
@@ -1355,6 +1390,19 @@ absl::StatusOr<ProbeReport> ProbeFromBuffer(ReadBitBuffer& read_bit_buffer,
     report.audio_elements.push_back(
         BuildAudioElementReport(element_with_data.obu));
   }
+
+  // `DescriptorObus` keeps codec configs and audio elements in hash maps
+  // whose iteration order changes from process to process. Sort by ID so
+  // the report, and the text and JSON output built from it, come out the
+  // same on every run.
+  std::sort(report.codec_configs.begin(), report.codec_configs.end(),
+            [](const CodecConfigReport& a, const CodecConfigReport& b) {
+              return a.id < b.id;
+            });
+  std::sort(report.audio_elements.begin(), report.audio_elements.end(),
+            [](const AudioElementReport& a, const AudioElementReport& b) {
+              return a.id < b.id;
+            });
 
   report.mix_presentations.reserve(descriptors.mix_presentation_obus.size());
   for (const auto& mp : descriptors.mix_presentation_obus) {

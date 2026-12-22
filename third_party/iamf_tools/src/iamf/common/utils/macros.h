@@ -17,6 +17,7 @@
 namespace iamf_tools {
 
 // For propagating errors when calling a function.
+// Deprecated: Prefer ABSL_RETURN_IF_ERROR.
 #define RETURN_IF_NOT_OK(...) ABSL_RETURN_IF_ERROR((__VA_ARGS__))
 
 // For propagating errors when calling a function, but ignoring errors when

@@ -12,11 +12,14 @@
 #include "iamf/cli/iamf_encoder.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cstdint>
 #include <list>
 #include <memory>
 #include <optional>
+#include <span>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include "absl/base/nullability.h"
@@ -30,42 +33,33 @@
 #include "absl/strings/str_cat.h"
 #include "absl/strings/string_view.h"
 #include "absl/types/span.h"
+#include "iamf/cli/ambisonics_mixer.h"
+#include "iamf/cli/audio_element_with_data.h"
 #include "iamf/cli/audio_frame_decoder.h"
+#include "iamf/cli/audio_frame_generator.h"
 #include "iamf/cli/audio_frame_with_data.h"
+#include "iamf/cli/channel_label.h"
 #include "iamf/cli/cli_util.h"
+#include "iamf/cli/codec/encoder_base.h"
 #include "iamf/cli/demixing_manager.h"
 #include "iamf/cli/descriptor_obus.h"
 #include "iamf/cli/downmixer_manager.h"
 #include "iamf/cli/global_timing_module.h"
 #include "iamf/cli/labeled_frame.h"
-#include "iamf/cli/layout_renderer_factory.h"
 #include "iamf/cli/loudness_calculator_factory_base.h"
 #include "iamf/cli/obu_sequencer_base.h"
 #include "iamf/cli/obu_sequencer_streaming_iamf.h"
+#include "iamf/cli/parameter_block_generator.h"
 #include "iamf/cli/parameter_block_with_data.h"
 #include "iamf/cli/parameters_manager.h"
-#include "iamf/cli/proto/encoder_control_metadata.pb.h"
-#include "iamf/cli/proto/temporal_delimiter.pb.h"
-#include "iamf/cli/proto/test_vector_metadata.pb.h"
-#include "iamf/cli/proto/user_metadata.pb.h"
-#include "iamf/cli/proto_conversion/channel_label_utils.h"
-#include "iamf/cli/proto_conversion/downmixing_reconstruction_util.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/arbitrary_obu_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/audio_element_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/audio_frame_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/codec_config_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/ia_sequence_header_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/metadata_obu_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/mix_presentation_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/parameter_block_generator.h"
-#include "iamf/cli/proto_conversion/proto_utils.h"
-#include "iamf/cli/renderer_factory.h"
 #include "iamf/cli/rendering_mix_presentation_finalizer.h"
 #include "iamf/cli/temporal_unit_view.h"
+#include "iamf/common/leb_generator.h"
 #include "iamf/common/utils/macros.h"
-#include "iamf/common/utils/validation_utils.h"
-#include "iamf/include/iamf_tools/iamf_tools_encoder_api_types.h"
+#include "iamf/include/iamf_tools/iamf_tools_api_types.h"
+#include "iamf/obu/ambisonics_config.h"
 #include "iamf/obu/arbitrary_obu.h"
+#include "iamf/obu/audio_element.h"
 #include "iamf/obu/ia_sequence_header.h"
 #include "iamf/obu/metadata_obu.h"
 #include "iamf/obu/param_definitions/param_definition_variant.h"
@@ -77,8 +71,14 @@ namespace iamf_tools {
 
 namespace {
 
-using ::iamf_tools_cli_proto::ChannelLabelMessage;
-using ::iamf_tools_cli_proto::ParameterBlockObuMetadata;
+api::IamfStatus AbslToIamfStatus(const absl::Status& absl_status) {
+  if (absl_status.ok()) {
+    return api::IamfStatus::OkStatus();
+  } else {
+    return api::IamfStatus::ErrorStatus(
+        absl_status.ToString(absl::StatusToStringMode::kDefault));
+  }
+}
 
 absl::Status InitAudioFrameDecoderForAllAudioElements(
     const DescriptorObus::AudioElementsById& audio_elements,
@@ -94,26 +94,6 @@ absl::Status InitAudioFrameDecoderForAllAudioElements(
         audio_element.substream_id_to_labels, *audio_element.codec_config));
   }
   return absl::OkStatus();
-}
-
-// Arranges the `ArbitraryObu`s into the non-timestamped (descriptor) and
-// timestamped lists.
-void ArrangeArbitraryObus(
-    std::list<ArbitraryObu>& original_arbitrary_obus,
-    std::list<ArbitraryObu>& descriptor_arbitrary_obus,
-    absl::btree_map<InternalTimestamp, std::list<ArbitraryObu>>&
-        timestamp_to_arbitrary_obus) {
-  while (!original_arbitrary_obus.empty()) {
-    auto& arbitrary_obu = original_arbitrary_obus.front();
-    // Arrange to the timestamps slot (if present), or the untimestamped slot,
-    // which implies the OBUs are descriptor OBUs.
-    auto& list_to_move_to =
-        arbitrary_obu.insertion_tick_.has_value()
-            ? timestamp_to_arbitrary_obus[*arbitrary_obu.insertion_tick_]
-            : descriptor_arbitrary_obus;
-    list_to_move_to.push_back(std::move(arbitrary_obu));
-    original_arbitrary_obus.pop_front();
-  }
 }
 
 void SpliceArbitraryObus(
@@ -239,6 +219,57 @@ absl::Status FinalizeObuSequencers(
   return absl::OkStatus();
 }
 
+absl::StatusOr<std::vector<ChannelLabel::Label>>
+GetOrderedLabelsForAudioElement(const AudioElementWithData& audio_element) {
+  switch (audio_element.obu.GetAudioElementType()) {
+    case AudioElementObu::kAudioElementChannelBased: {
+      const auto& scalable_config =
+          std::get<ScalableChannelLayoutConfig>(audio_element.obu.config_);
+      if (scalable_config.channel_audio_layer_configs.empty()) {
+        return absl::InvalidArgumentError(
+            "ScalableChannelLayoutConfig has no layers.");
+      }
+      const auto& highest_layer =
+          scalable_config.channel_audio_layer_configs.back();
+      auto ear_labels =
+          ChannelLabel::LookupEarChannelOrderFromScalableLoudspeakerLayout(
+              highest_layer.loudspeaker_layout,
+              highest_layer.expanded_loudspeaker_layout);
+      if (!ear_labels.ok()) {
+        return ear_labels.status();
+      }
+      std::vector<ChannelLabel::Label> ordered_labels;
+      for (const auto& label : *ear_labels) {
+        if (label != ChannelLabel::kOmitted) {
+          ordered_labels.push_back(label);
+        }
+      }
+      return ordered_labels;
+    }
+    case AudioElementObu::kAudioElementSceneBased: {
+      const auto& ambisonics_config =
+          std::get<AmbisonicsConfig>(audio_element.obu.config_);
+      return AmbisonicsMixer::MakeFromAmbisonicsConfig(
+                 ambisonics_config, /*max_input_samples_per_frame=*/0)
+          .GetInputLabels();
+    }
+    default:
+      return absl::InvalidArgumentError(
+          "Unsupported audio element type for ordered channel encoding.");
+  }
+}
+
+void CacheSamples(std::span<const double> samples,
+                  std::vector<InternalSampleType>& cached_samples) {
+  if (samples.empty()) {
+    return;
+  }
+  cached_samples.resize(samples.size());
+  std::transform(
+      samples.begin(), samples.end(), cached_samples.begin(),
+      [](double sample) { return static_cast<InternalSampleType>(sample); });
+}
+
 }  // namespace
 
 std::vector<std::unique_ptr<ObuSequencerBase>>
@@ -247,86 +278,36 @@ IamfEncoder::CreateNoObuSequencers() {
 }
 
 absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::Create(
-    const iamf_tools_cli_proto::UserMetadata& user_metadata,
-    const LayoutRendererFactory* absl_nullable layout_renderer_factory,
+    bool validate_user_loudness, bool override_computed_recon_gains,
+    bool enable_temporal_delimiters, const LebGenerator& leb_generator,
+    IASequenceHeaderObu ia_sequence_header_obu,
+    std::list<MetadataObu> metadata_obus,
+    std::unique_ptr<DescriptorObus::CodecConfigsById> codec_config_obus,
+    std::unique_ptr<DescriptorObus::AudioElementsById> audio_elements,
+    DescriptorObus::MixPresentationObus mix_presentation_obus,
+    std::list<ArbitraryObu> descriptor_arbitrary_obus,
+    absl::btree_map<InternalTimestamp, std::list<ArbitraryObu>>
+        timestamp_to_arbitrary_obus,
+    std::optional<TrimmingSettings> trimming_settings,
     const LoudnessCalculatorFactoryBase* absl_nullable
         loudness_calculator_factory,
     const RenderingMixPresentationFinalizer::SampleProcessorFactory&
         sample_processor_factory,
-    const ObuSequencerFactory& obu_sequencer_factory) {
-  // IA Sequence Header OBU. Only one is allowed.
-  if (user_metadata.ia_sequence_header_metadata_size() != 1) {
-    return absl::InvalidArgumentError(
-        "Only one IA Sequence Header allowed in an IA Sequence.");
-  }
-
-  std::optional<IASequenceHeaderObu> ia_sequence_header_obu;
-  IaSequenceHeaderGenerator ia_sequence_header_generator(
-      user_metadata.ia_sequence_header_metadata(0));
-  RETURN_IF_NOT_OK(
-      ia_sequence_header_generator.Generate(ia_sequence_header_obu));
-  RETURN_IF_NOT_OK(
-      ValidateHasValue(ia_sequence_header_obu, "IA Sequence Header"));
-
-  // Metadata OBUs.
-  std::list<MetadataObu> metadata_obus;
-  MetadataObuGenerator metadata_obu_generator(
-      user_metadata.metadata_obu_metadata());
-  RETURN_IF_NOT_OK(metadata_obu_generator.Generate(metadata_obus));
-
-  // Codec Config OBUs.
-  // Held in a `unique_ptr`, so the underlying map can be moved without
-  // invalidating pointers.
-  auto codec_config_obus = std::make_unique<DescriptorObus::CodecConfigsById>();
-  CodecConfigGenerator codec_config_generator(
-      user_metadata.codec_config_metadata());
-  RETURN_IF_NOT_OK(codec_config_generator.Generate(*codec_config_obus));
-
-  // Audio Element OBUs.
-  // Held in a `unique_ptr`, so the underlying map can be moved without
-  // invalidating pointers.
-  auto audio_elements = std::make_unique<DescriptorObus::AudioElementsById>();
-  AudioElementGenerator audio_element_generator(
-      user_metadata.audio_element_metadata());
-  RETURN_IF_NOT_OK(
-      audio_element_generator.Generate(*codec_config_obus, *audio_elements));
-
-  // Generate the majority of Mix Presentation OBUs - loudness will be
-  // calculated after all temporal units have been pushed.
-  DescriptorObus::MixPresentationObus mix_presentation_obus;
-  MixPresentationGenerator mix_presentation_generator(
-      user_metadata.mix_presentation_metadata());
-  RETURN_IF_NOT_OK(mix_presentation_generator.Generate(
-      user_metadata.encoder_control_metadata().add_build_information_tag(),
-      mix_presentation_obus));
-  // Initialize a mix presentation mix presentation finalizer. Requires
-  // rendering data for every submix to accurately compute loudness.
+    const ObuSequencerFactory& obu_sequencer_factory,
+    AudioFrameGeneratorFactory audio_frame_generator_factory) {
+  // Initialize a mix presentation finalizer. Requires rendering data for every
+  // submix to accurately compute loudness.
   auto mix_presentation_finalizer = RenderingMixPresentationFinalizer::Create(
-      layout_renderer_factory, loudness_calculator_factory, *audio_elements,
+      trimming_settings, loudness_calculator_factory, *audio_elements,
       sample_processor_factory, mix_presentation_obus);
   if (!mix_presentation_finalizer.ok()) {
     return mix_presentation_finalizer.status();
   }
 
-  // Generate Arbitrary OBUs.
-  std::list<ArbitraryObu> unorganized_arbitrary_obus;
-  ArbitraryObuGenerator arbitrary_obu_generator(
-      user_metadata.arbitrary_obu_metadata());
-  RETURN_IF_NOT_OK(
-      arbitrary_obu_generator.Generate(unorganized_arbitrary_obus));
-  // Arrange the `ArbitraryObu`s into the non-timestamped (descriptor) and
-  // timestamped lists.
-  std::list<ArbitraryObu> descriptor_arbitrary_obus;
-  absl::btree_map<InternalTimestamp, std::list<ArbitraryObu>>
-      timestamp_to_arbitrary_obus;
-  ArrangeArbitraryObus(unorganized_arbitrary_obus, descriptor_arbitrary_obus,
-                       timestamp_to_arbitrary_obus);
-
   // Collect and validate consistency of all `ParamDefinition`s in all
   // Audio Element and Mix Presentation OBUs.
   auto param_definition_variants = std::make_unique<
       absl::flat_hash_map<DecodedUleb128, ParamDefinitionVariant>>();
-
   RETURN_IF_NOT_OK(CollectAndValidateParamDefinitions(
       *audio_elements, mix_presentation_obus, *param_definition_variants));
 
@@ -340,8 +321,7 @@ absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::Create(
 
   // Initialize the parameter block generator.
   ParameterBlockGenerator parameter_block_generator(
-      user_metadata.test_vector_metadata().override_computed_recon_gains(),
-      *param_definition_variants);
+      override_computed_recon_gains, *param_definition_variants);
   RETURN_IF_NOT_OK(parameter_block_generator.Initialize(*audio_elements));
 
   // Put generated parameter blocks in a manager that supports easier queries.
@@ -351,18 +331,6 @@ absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::Create(
   }
   ABSL_CHECK_NE(*parameters_manager, nullptr);
 
-  // Down-mix the audio samples and then demix audio samples while decoding
-  // them. This is useful to create multi-layer audio elements and to determine
-  // the recon gain parameters and to measuring loudness.
-  absl::StatusOr<
-      absl::flat_hash_map<DecodedUleb128, DownmixerManager::DownmixingConfig>>
-      audio_element_id_to_downmixing_config =
-          CreateAudioElementIdToDownmixingConfig(user_metadata,
-                                                 *audio_elements);
-  if (!audio_element_id_to_downmixing_config.ok()) {
-    return audio_element_id_to_downmixing_config.status();
-  }
-
   const auto reconstruction_config =
       DemixingManager::CreateIdToReconstructionConfig(*audio_elements);
   auto demixing_manager = DemixingManager::Create(reconstruction_config);
@@ -370,11 +338,8 @@ absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::Create(
     return demixing_manager.status();
   }
 
-  auto audio_frame_generator = AudioFrameGenerator::Create(
-      user_metadata.audio_frame_metadata(),
-      user_metadata.codec_config_metadata(), *audio_elements,
-      DownmixerManager::Make(*std::move(audio_element_id_to_downmixing_config)),
-      **parameters_manager, *global_timing_module);
+  auto audio_frame_generator = audio_frame_generator_factory(
+      *audio_elements, **parameters_manager, *global_timing_module);
   if (!audio_frame_generator.ok()) {
     return audio_frame_generator.status();
   }
@@ -387,14 +352,8 @@ absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::Create(
       *audio_elements, audio_frame_decoder));
 
   // Create the streaming OBU sequencer.
-  const auto leb_generator =
-      CreateLebGenerator(user_metadata.test_vector_metadata().leb_generator());
-  if (leb_generator == nullptr) {
-    return absl::InvalidArgumentError("Failed to create LebGenerator.");
-  }
   auto streaming_obu_sequencer = std::make_unique<ObuSequencerStreamingIamf>(
-      user_metadata.temporal_delimiter_metadata().enable_temporal_delimiters(),
-      *leb_generator);
+      enable_temporal_delimiters, leb_generator);
 
   // Create auxiliary `ObuSequencer`s, and feed the initial descriptor OBUs to
   // them.
@@ -403,20 +362,20 @@ absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::Create(
     // Sanitize the sequencers, because they are tagged as non-nullable.
     ABSL_CHECK_NE(obu_sequencer, nullptr);
     RETURN_IF_NOT_OK(obu_sequencer->PushDescriptorObus(
-        *ia_sequence_header_obu, metadata_obus, *codec_config_obus,
+        ia_sequence_header_obu, metadata_obus, *codec_config_obus,
         *audio_elements, mix_presentation_obus, descriptor_arbitrary_obus));
   }
 
   RETURN_IF_NOT_OK(streaming_obu_sequencer->PushDescriptorObus(
-      *ia_sequence_header_obu, metadata_obus, *codec_config_obus,
+      ia_sequence_header_obu, metadata_obus, *codec_config_obus,
       *audio_elements, mix_presentation_obus, descriptor_arbitrary_obus));
 
   // Construct the `IamfEncoder`. Move various OBUs, models, etc. into it.
   return absl::WrapUnique(new IamfEncoder(
-      user_metadata.test_vector_metadata().validate_user_loudness(),
-      *std::move(ia_sequence_header_obu), std::move(metadata_obus),
-      std::move(codec_config_obus), std::move(audio_elements),
-      std::move(mix_presentation_obus), std::move(descriptor_arbitrary_obus),
+      validate_user_loudness, std::move(ia_sequence_header_obu),
+      std::move(metadata_obus), std::move(codec_config_obus),
+      std::move(audio_elements), std::move(mix_presentation_obus),
+      std::move(descriptor_arbitrary_obus),
       std::move(timestamp_to_arbitrary_obus),
       std::move(param_definition_variants),
       std::move(parameter_block_generator), std::move(*parameters_manager),
@@ -426,12 +385,54 @@ absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::Create(
       std::move(streaming_obu_sequencer)));
 }
 
-absl::Status IamfEncoder::GetDescriptorObus(
+absl::StatusOr<std::unique_ptr<IamfEncoder>> IamfEncoder::CreateFromObus(
+    IASequenceHeaderObu ia_sequence_header_obu,
+    std::unique_ptr<DescriptorObus::CodecConfigsById> codec_config_obus,
+    std::unique_ptr<DescriptorObus::AudioElementsById> audio_elements,
+    DescriptorObus::MixPresentationObus mix_presentation_obus,
+    absl::flat_hash_map<uint32_t, std::unique_ptr<EncoderBase>>
+        substream_id_to_encoder,
+    std::unique_ptr<DownmixerManager> absl_nonnull downmixer_manager,
+    bool enable_temporal_delimiters,
+    std::optional<TrimmingSettings> trimming_settings,
+    const LoudnessCalculatorFactoryBase* absl_nullable
+        loudness_calculator_factory,
+    const RenderingMixPresentationFinalizer::SampleProcessorFactory&
+        sample_processor_factory,
+    const ObuSequencerFactory& obu_sequencer_factory) {
+  const auto leb_generator = LebGenerator::Create();
+  if (leb_generator == nullptr) {
+    return absl::InvalidArgumentError("Failed to create LebGenerator.");
+  }
+
+  return Create(
+      /*validate_user_loudness=*/false,
+      /*override_computed_recon_gains=*/false, enable_temporal_delimiters,
+      *leb_generator, std::move(ia_sequence_header_obu),
+      /*metadata_obus=*/{}, std::move(codec_config_obus),
+      std::move(audio_elements), std::move(mix_presentation_obus),
+      /*descriptor_arbitrary_obus=*/{},
+      /*timestamp_to_arbitrary_obus=*/{}, trimming_settings,
+      loudness_calculator_factory, sample_processor_factory,
+      obu_sequencer_factory,
+      [encoders = std::move(substream_id_to_encoder),
+       downmixer_manager = std::move(downmixer_manager)](
+          const DescriptorObus::AudioElementsById& elements,
+          ParametersManager& parameters_manager,
+          GlobalTimingModule& global_timing_module) mutable
+          -> absl::StatusOr<std::unique_ptr<AudioFrameGenerator> absl_nonnull> {
+        return AudioFrameGenerator::Create(
+            elements, std::move(encoders), std::move(downmixer_manager),
+            parameters_manager, global_timing_module);
+      });
+}
+
+api::IamfStatus IamfEncoder::GetDescriptorObus(
     bool redundant_copy, std::vector<uint8_t>& descriptor_obus,
     bool& output_obus_are_finalized) const {
   if (redundant_copy) {
     // TODO(b/424474611): Implement this path, to facilitate streaming.
-    return absl::UnimplementedError(
+    return api::IamfStatus::ErrorStatus(
         "Redundant copy requested, but not implemented by this encoder.");
   }
   // Grab the latest from the streaming sequencer.
@@ -439,13 +440,20 @@ absl::Status IamfEncoder::GetDescriptorObus(
       streaming_obu_sequencer_->GetSerializedDescriptorObus();
   descriptor_obus = {descriptor_obus_span.begin(), descriptor_obus_span.end()};
   output_obus_are_finalized = sequencers_finalized_;
-  return absl::OkStatus();
+  return api::IamfStatus::OkStatus();
 }
 
 uint32_t IamfEncoder::GetEncoderDelay() const {
   return audio_frame_generator_ == nullptr
              ? 0
              : audio_frame_generator_->GetEncoderDelay();
+}
+
+uint32_t IamfEncoder::GetNumSamplesPerFrame() const {
+  uint32_t num_samples_per_frame = 0;
+  GetCommonSamplesPerFrame(*codec_config_obus_, num_samples_per_frame)
+      .IgnoreError();
+  return num_samples_per_frame;
 }
 
 bool IamfEncoder::GeneratingTemporalUnits() const {
@@ -469,80 +477,117 @@ absl::Status IamfEncoder::GetInputTimestamp(
   return absl::OkStatus();
 }
 
-absl::Status IamfEncoder::Encode(
-    const api::IamfTemporalUnitData& temporal_unit_data) {
+api::IamfStatus IamfEncoder::Encode(
+    const absl::flat_hash_map<
+        DecodedUleb128,
+        absl::flat_hash_map<ChannelLabel::Label, std::span<const double>>>&
+        audio_element_id_to_data,
+    absl::Span<const ParameterBlockMetadata> parameter_blocks) {
   // Parameter blocks need to cover any delayed or trimmed frames. They may be
   // needed even if `finalize_encode_called_` is true.
-  for (const auto& [parameter_block_id, raw_parameter_block_metadata] :
-       temporal_unit_data.parameter_block_id_to_metadata) {
-    ParameterBlockObuMetadata parameter_block_metadata;
-    if (!parameter_block_metadata.ParseFromString(
-            raw_parameter_block_metadata)) {
-      return absl::InvalidArgumentError(
-          "Failed to deserialize a `ParameterBlockObuMetadata` protocol "
-          "buffer.");
+  for (const auto& parameter_block_metadata : parameter_blocks) {
+    if (const absl::Status status =
+            parameter_block_generator_.AddMetadata(parameter_block_metadata);
+        !status.ok()) {
+      return AbslToIamfStatus(status);
     }
-    RETURN_IF_NOT_OK(
-        parameter_block_generator_.AddMetadata(parameter_block_metadata));
   }
 
   if (finalize_encode_called_) {
     // Avoid adding any samples after they are finalized.
-    if (!temporal_unit_data.audio_element_id_to_data.empty()) {
+    if (!audio_element_id_to_data.empty()) {
       ABSL_LOG_FIRST_N(WARNING, 3)
           << "Calling `Encode()` with samples after "
              "`FinalizeEncode()` drops the audio samples.";
     }
-
-    return absl::OkStatus();
+    return api::IamfStatus::OkStatus();
   }
 
   // TODO(b/428968283): Validate that the input labels are consistent with the
   //                    expected labels in the audio elements.
   for (const auto& [audio_element_id, labeled_samples] :
-       temporal_unit_data.audio_element_id_to_data) {
+       audio_element_id_to_data) {
     for (const auto& [label, samples] : labeled_samples) {
-      ChannelLabelMessage channel_label_message;
-      if (!channel_label_message.ParseFromString(label)) {
-        return absl::InvalidArgumentError(absl::StrCat(
-            "Failed to deserialize `ChannelLabelMessage` protocol buffer."));
-      }
-      auto internal_label = ChannelLabelUtils::ProtoToLabel(
-          channel_label_message.channel_label());
-      if (!internal_label.ok()) {
-        return internal_label.status();
-      }
-
       if (samples.empty()) {
         continue;
       }
-
-      // Cache the samples as the internal type.
-      auto& cached_samples =
-          id_to_labeled_samples_[audio_element_id][*internal_label];
-      cached_samples.resize(samples.size());
-      // Cast double to InternalSampleType.
-      std::transform(samples.begin(), samples.end(), cached_samples.begin(),
-                     [](double sample) {
-                       return static_cast<InternalSampleType>(sample);
-                     });
+      CacheSamples(samples, id_to_labeled_samples_[audio_element_id][label]);
     }
   }
 
-  return absl::OkStatus();
+  return api::IamfStatus::OkStatus();
 }
 
-absl::Status IamfEncoder::OutputTemporalUnit(
+api::IamfStatus IamfEncoder::EncodePlanar(
+    std::span<const std::span<const double>> channel_samples) {
+  if (audio_elements_->size() != 1) {
+    return api::IamfStatus::ErrorStatus(
+        "EncodePlanar requires exactly one audio element.");
+  }
+
+  if (finalize_encode_called_) {
+    if (!channel_samples.empty()) {
+      ABSL_LOG_FIRST_N(WARNING, 3)
+          << "Calling `EncodePlanar()` with samples after "
+             "`FinalizeEncode()` drops the audio samples.";
+    }
+    return api::IamfStatus::OkStatus();
+  }
+
+  const auto& [audio_element_id, audio_element] = *audio_elements_->begin();
+  if (!cached_ordered_labels_.has_value()) {
+    auto ordered_labels = GetOrderedLabelsForAudioElement(audio_element);
+    if (!ordered_labels.ok()) {
+      return AbslToIamfStatus(ordered_labels.status());
+    }
+    cached_ordered_labels_ = std::move(*ordered_labels);
+  }
+  const auto& ordered_labels = *cached_ordered_labels_;
+  if (channel_samples.size() != ordered_labels.size()) {
+    return api::IamfStatus::ErrorStatus(
+        absl::StrCat("Expected ", ordered_labels.size(), " channels, but got ",
+                     channel_samples.size(), "."));
+  }
+
+  auto& labeled_samples = id_to_labeled_samples_[audio_element_id];
+  for (size_t i = 0; i < ordered_labels.size(); ++i) {
+    if (channel_samples[i].size() != channel_samples[0].size()) {
+      return api::IamfStatus::ErrorStatus(
+          absl::StrCat("Expected all channels to have ",
+                       channel_samples[0].size(), " samples, but channel ", i,
+                       " has ", channel_samples[i].size(), " samples."));
+    }
+    if (!labeled_samples[ordered_labels[i]].empty()) {
+      return api::IamfStatus::ErrorStatus(
+          "Unflushed samples already exist; call OutputTemporalUnit() before "
+          "calling EncodePlanar() again.");
+    }
+  }
+
+  for (size_t i = 0; i < ordered_labels.size(); ++i) {
+    CacheSamples(channel_samples[i], labeled_samples[ordered_labels[i]]);
+  }
+
+  return api::IamfStatus::OkStatus();
+}
+
+api::IamfStatus IamfEncoder::OutputTemporalUnit(
     std::vector<uint8_t>& temporal_unit_obus) {
   std::list<AudioFrameWithData> audio_frames;
   std::list<ParameterBlockWithData> parameter_blocks;
   std::list<ArbitraryObu> temporal_unit_arbitrary_obus;
 
   // Generate mix gain and demixing parameter blocks.
-  RETURN_IF_NOT_OK(parameter_block_generator_.GenerateDemixing(
-      *global_timing_module_, temp_demixing_parameter_blocks_));
-  RETURN_IF_NOT_OK(parameter_block_generator_.GenerateMixGain(
-      *global_timing_module_, temp_mix_gain_parameter_blocks_));
+  if (const absl::Status status = parameter_block_generator_.GenerateDemixing(
+          *global_timing_module_, temp_demixing_parameter_blocks_);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
+  if (const absl::Status status = parameter_block_generator_.GenerateMixGain(
+          *global_timing_module_, temp_mix_gain_parameter_blocks_);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
 
   // Add the newly generated demixing parameter blocks to the parameters
   // manager so they can be easily queried by the audio frame generator.
@@ -557,17 +602,27 @@ absl::Status IamfEncoder::OutputTemporalUnit(
       if (samples.empty()) {
         continue;
       }
-      RETURN_IF_NOT_OK(
-          audio_frame_generator_->AddSamples(audio_element_id, label, samples));
+      if (const absl::Status status = audio_frame_generator_->AddSamples(
+              audio_element_id, label, samples);
+          !status.ok()) {
+        return AbslToIamfStatus(status);
+      }
     }
   }
   ClearSamples(id_to_labeled_samples_);
 
   if (finalize_encode_called_) {
-    RETURN_IF_NOT_OK(audio_frame_generator_->Finalize());
+    if (const absl::Status status = audio_frame_generator_->Finalize();
+        !status.ok()) {
+      return AbslToIamfStatus(status);
+    }
   }
 
-  RETURN_IF_NOT_OK(audio_frame_generator_->OutputFrames(audio_frames));
+  if (const absl::Status status =
+          audio_frame_generator_->OutputFrames(audio_frames);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
   if (audio_frames.empty()) {
     // Some audio codec will only output an encoded frame after the next
     // frame "pushes" the old one out. So we wait until the next iteration to
@@ -583,30 +638,36 @@ absl::Status IamfEncoder::OutputTemporalUnit(
 
       // There will be no further audio frames. Descriptors can be closed.
       // Carefully close them before writing out Arbitrary OBUs, which may
-      // marked as erronous.
+      // marked as erroneous.
       if (!GeneratingTemporalUnits()) {
-        RETURN_IF_NOT_OK(FinalizeDescriptors(
-            validate_user_loudness_, mix_presentation_finalizer_,
-            mix_presentation_obus_, mix_presentation_obus_finalized_));
+        if (const absl::Status status = FinalizeDescriptors(
+                validate_user_loudness_, mix_presentation_finalizer_,
+                mix_presentation_obus_, mix_presentation_obus_finalized_);
+            !status.ok()) {
+          return AbslToIamfStatus(status);
+        }
       }
 
       if (!temporal_unit_arbitrary_obus.empty()) {
-        RETURN_IF_NOT_OK(PushTemporalUnitToObuSequencers(
-            parameter_blocks, audio_frames, temporal_unit_arbitrary_obus,
-            obu_sequencers_, *streaming_obu_sequencer_, temporal_unit_obus));
+        if (const absl::Status status = PushTemporalUnitToObuSequencers(
+                parameter_blocks, audio_frames, temporal_unit_arbitrary_obus,
+                obu_sequencers_, *streaming_obu_sequencer_, temporal_unit_obus);
+            !status.ok()) {
+          return AbslToIamfStatus(status);
+        }
       }
 
       if (!GeneratingTemporalUnits()) {
         // The final extraneous OBUs have been pushed out. Take this opportunity
         // to finalize the sequencers.
-        return FinalizeObuSequencers(
+        return AbslToIamfStatus(FinalizeObuSequencers(
             ia_sequence_header_obu_, metadata_obus_, *codec_config_obus_,
             *audio_elements_, mix_presentation_obus_,
             descriptor_arbitrary_obus_, obu_sequencers_,
-            *streaming_obu_sequencer_, sequencers_finalized_);
+            *streaming_obu_sequencer_, sequencers_finalized_));
       }
     }
-    return absl::OkStatus();
+    return api::IamfStatus::OkStatus();
   }
   // All generated audio frame should be in the same temporal unit; they all
   // have the same timestamps.
@@ -618,7 +679,10 @@ absl::Status IamfEncoder::OutputTemporalUnit(
   // Decode the audio frames in place. The decoded samples are required to
   // determine the demixed frames.
   for (auto& audio_frame : audio_frames) {
-    RETURN_IF_NOT_OK(audio_frame_decoder_.Decode(audio_frame));
+    if (const absl::Status status = audio_frame_decoder_.Decode(audio_frame);
+        !status.ok()) {
+      return AbslToIamfStatus(status);
+    }
     ABSL_CHECK_EQ(output_start_timestamp, audio_frame.start_timestamp);
     ABSL_CHECK_EQ(output_end_timestamp, audio_frame.end_timestamp);
   }
@@ -628,19 +692,22 @@ absl::Status IamfEncoder::OutputTemporalUnit(
   const auto id_to_labeled_frame =
       demixing_manager_.DemixOriginalAudioSamples(audio_frames);
   if (!id_to_labeled_frame.ok()) {
-    return id_to_labeled_frame.status();
+    return AbslToIamfStatus(id_to_labeled_frame.status());
   }
   const auto id_to_labeled_decoded_frame =
       demixing_manager_.DemixDecodedAudioSamples(audio_frames);
   if (!id_to_labeled_decoded_frame.ok()) {
-    return id_to_labeled_decoded_frame.status();
+    return AbslToIamfStatus(id_to_labeled_decoded_frame.status());
   }
 
   // Recon gain parameter blocks are generated based on the original and
   // demixed audio frames.
-  RETURN_IF_NOT_OK(parameter_block_generator_.GenerateReconGain(
-      *id_to_labeled_frame, *id_to_labeled_decoded_frame,
-      *global_timing_module_, temp_recon_gain_parameter_blocks_));
+  if (const absl::Status status = parameter_block_generator_.GenerateReconGain(
+          *id_to_labeled_frame, *id_to_labeled_decoded_frame,
+          *global_timing_module_, temp_recon_gain_parameter_blocks_);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
 
   // Move all generated parameter blocks belonging to this temporal unit to
   // the output.
@@ -667,48 +734,60 @@ absl::Status IamfEncoder::OutputTemporalUnit(
     first_temporal_unit_for_debugging_ = true;
   }
 
-  RETURN_IF_NOT_OK(mix_presentation_finalizer_.PushTemporalUnit(
-      *id_to_labeled_frame, output_start_timestamp, output_end_timestamp,
-      parameter_blocks));
-  RETURN_IF_NOT_OK(PushTemporalUnitToObuSequencers(
-      parameter_blocks, audio_frames, temporal_unit_arbitrary_obus,
-      obu_sequencers_, *streaming_obu_sequencer_, temporal_unit_obus));
+  if (const absl::Status status = mix_presentation_finalizer_.PushTemporalUnit(
+          *id_to_labeled_frame, output_start_timestamp, output_end_timestamp,
+          parameter_blocks);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
+  if (const absl::Status status = PushTemporalUnitToObuSequencers(
+          parameter_blocks, audio_frames, temporal_unit_arbitrary_obus,
+          obu_sequencers_, *streaming_obu_sequencer_, temporal_unit_obus);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
 
   if (GeneratingTemporalUnits()) {
-    return absl::OkStatus();
+    return api::IamfStatus::OkStatus();
   }
   // The final data OBUs have been pushed out. Take this opportunity to
   // finalize the IA Sequence.
-  RETURN_IF_NOT_OK(FinalizeDescriptors(
-      validate_user_loudness_, mix_presentation_finalizer_,
-      mix_presentation_obus_, mix_presentation_obus_finalized_));
-  return FinalizeObuSequencers(
+  if (const absl::Status status = FinalizeDescriptors(
+          validate_user_loudness_, mix_presentation_finalizer_,
+          mix_presentation_obus_, mix_presentation_obus_finalized_);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
+  return AbslToIamfStatus(FinalizeObuSequencers(
       ia_sequence_header_obu_, metadata_obus_, *codec_config_obus_,
       *audio_elements_, mix_presentation_obus_, descriptor_arbitrary_obus_,
-      obu_sequencers_, *streaming_obu_sequencer_, sequencers_finalized_);
+      obu_sequencers_, *streaming_obu_sequencer_, sequencers_finalized_));
 }
 
-absl::Status IamfEncoder::FinalizeEncode() {
+api::IamfStatus IamfEncoder::FinalizeEncode() {
   if (finalize_encode_called_) {
     ABSL_LOG_FIRST_N(WARNING, 3)
         << "Calling `FinalizeEncode()` multiple times has no effect.";
-    return absl::OkStatus();
+    return api::IamfStatus::OkStatus();
   }
   finalize_encode_called_ = true;
   if (GeneratingTemporalUnits()) {
     // There are some data OBUs left to generate.
-    return absl::OkStatus();
+    return api::IamfStatus::OkStatus();
   }
 
   // This is a trivial IA sequence. Take this opportunity to finalize the IA
   // Sequence.
-  RETURN_IF_NOT_OK(FinalizeDescriptors(
-      validate_user_loudness_, mix_presentation_finalizer_,
-      mix_presentation_obus_, mix_presentation_obus_finalized_));
-  return FinalizeObuSequencers(
+  if (const absl::Status status = FinalizeDescriptors(
+          validate_user_loudness_, mix_presentation_finalizer_,
+          mix_presentation_obus_, mix_presentation_obus_finalized_);
+      !status.ok()) {
+    return AbslToIamfStatus(status);
+  }
+  return AbslToIamfStatus(FinalizeObuSequencers(
       ia_sequence_header_obu_, metadata_obus_, *codec_config_obus_,
       *audio_elements_, mix_presentation_obus_, descriptor_arbitrary_obus_,
-      obu_sequencers_, *streaming_obu_sequencer_, sequencers_finalized_);
+      obu_sequencers_, *streaming_obu_sequencer_, sequencers_finalized_));
 }
 
 const DescriptorObus::AudioElementsById& IamfEncoder::GetAudioElements() const {

@@ -15,6 +15,8 @@
 #include <cstdint>
 #include <list>
 #include <memory>
+#include <optional>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -24,25 +26,26 @@
 #include "absl/functional/any_invocable.h"
 #include "absl/status/status.h"
 #include "absl/status/statusor.h"
+#include "absl/types/span.h"
 #include "iamf/cli/audio_frame_decoder.h"
+#include "iamf/cli/audio_frame_generator.h"
+#include "iamf/cli/channel_label.h"
+#include "iamf/cli/codec/encoder_base.h"
 #include "iamf/cli/demixing_manager.h"
 #include "iamf/cli/descriptor_obus.h"
+#include "iamf/cli/downmixer_manager.h"
 #include "iamf/cli/global_timing_module.h"
 #include "iamf/cli/labeled_frame.h"
-#include "iamf/cli/layout_renderer_factory.h"
 #include "iamf/cli/loudness_calculator_factory_base.h"
 #include "iamf/cli/obu_sequencer_base.h"
 #include "iamf/cli/obu_sequencer_streaming_iamf.h"
+#include "iamf/cli/parameter_block_generator.h"
 #include "iamf/cli/parameter_block_with_data.h"
 #include "iamf/cli/parameters_manager.h"
-#include "iamf/cli/proto/test_vector_metadata.pb.h"
-#include "iamf/cli/proto/user_metadata.pb.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/audio_frame_generator.h"
-#include "iamf/cli/proto_conversion/proto_to_obu/parameter_block_generator.h"
-#include "iamf/cli/renderer_factory.h"
 #include "iamf/cli/rendering_mix_presentation_finalizer.h"
-#include "iamf/include/iamf_tools/iamf_encoder_interface.h"
-#include "iamf/include/iamf_tools/iamf_tools_encoder_api_types.h"
+#include "iamf/common/leb_generator.h"
+#include "iamf/include/iamf_tools/iamf_lite_encoder_interface.h"
+#include "iamf/include/iamf_tools/iamf_tools_api_types.h"
 #include "iamf/obu/arbitrary_obu.h"
 #include "iamf/obu/ia_sequence_header.h"
 #include "iamf/obu/metadata_obu.h"
@@ -65,7 +68,7 @@ namespace iamf_tools {
  *   }
  *
  * Typically, after creation, this class should be used as per the
- * documentation of `IamfEncoderInterface`.
+ * documentation of `IamfLiteEncoderInterface`.
  *
  * For historical reasons, this implementation has some additional functions in
  * this class that are not derived from the interface. These are:
@@ -88,8 +91,15 @@ namespace iamf_tools {
  * thus distinguish the concepts of input and output timestamps
  * (`input_timestamp` and `output_timestamp`) in the code below.
  */
-class IamfEncoder : public api::IamfEncoderInterface {
+class IamfEncoder : public api::IamfLiteEncoderInterface {
  public:
+  /*!\brief Factory to create an `AudioFrameGenerator`. */
+  using AudioFrameGeneratorFactory = absl::AnyInvocable<
+      absl::StatusOr<std::unique_ptr<AudioFrameGenerator> absl_nonnull>(
+          const DescriptorObus::AudioElementsById& audio_elements,
+          ParametersManager& parameters_manager,
+          GlobalTimingModule& global_timing_module)>;
+
   /*!\brief Factory to create `ObuSequencerBases`. */
   typedef absl::AnyInvocable<std::vector<std::unique_ptr<ObuSequencerBase>>()
                                  const>
@@ -101,11 +111,65 @@ class IamfEncoder : public api::IamfEncoderInterface {
    */
   static std::vector<std::unique_ptr<ObuSequencerBase>> CreateNoObuSequencers();
 
-  /*!\brief Factory function to create an `IamfEncoder`.
+  /*!\brief Creates an `IamfEncoder` from proto-free OBUs and factories.
    *
-   * \param user_metadata Input user metadata describing the IAMF stream.
-   * \param layout_renderer_factory Factory to create layout renderers for use
-   *        in measuring the loudness.
+   * \param validate_user_loudness Whether to validate user-provided loudness.
+   * \param override_computed_recon_gains Whether to override computed
+   *        reconstruction gains with user-provided values.
+   * \param enable_temporal_delimiters Whether to insert temporal delimiter
+   *        OBUs into the output stream.
+   * \param leb_generator Generator used when writing ULEB128 fields.
+   * \param ia_sequence_header_obu IA Sequence Header OBU.
+   * \param metadata_obus List of Metadata OBUs.
+   * \param codec_config_obus Map of Codec Config IDs to OBUs.
+   * \param audio_elements Map of Audio Element IDs to OBUs with data.
+   * \param mix_presentation_obus List of preliminary Mix Presentation OBUs.
+   * \param descriptor_arbitrary_obus Descriptor-section arbitrary OBUs.
+   * \param timestamp_to_arbitrary_obus Data-section arbitrary OBUs keyed by
+   *        insertion tick.
+   * \param trimming_settings Trimming settings to configure the rendering,
+   *        or `std::nullopt` to disable rendering.
+   * \param loudness_calculator_factory Factory to create loudness calculators
+   *        to measure the loudness of the output layouts.
+   * \param sample_processor_factory Factory to create processors for use after
+   *        rendering.
+   * \param obu_sequencer_factory Factory to create `ObuSequencerBases`.
+   * \param audio_frame_generator_factory Factory to create the
+   *        `AudioFrameGenerator`.
+   * \return Encoder on success, or a specific status on failure.
+   */
+  static absl::StatusOr<std::unique_ptr<IamfEncoder>> Create(
+      bool validate_user_loudness, bool override_computed_recon_gains,
+      bool enable_temporal_delimiters, const LebGenerator& leb_generator,
+      IASequenceHeaderObu ia_sequence_header_obu,
+      std::list<MetadataObu> metadata_obus,
+      std::unique_ptr<DescriptorObus::CodecConfigsById> codec_config_obus,
+      std::unique_ptr<DescriptorObus::AudioElementsById> audio_elements,
+      DescriptorObus::MixPresentationObus mix_presentation_obus,
+      std::list<ArbitraryObu> descriptor_arbitrary_obus,
+      absl::btree_map<InternalTimestamp, std::list<ArbitraryObu>>
+          timestamp_to_arbitrary_obus,
+      std::optional<TrimmingSettings> trimming_settings,
+      const LoudnessCalculatorFactoryBase* absl_nullable
+          loudness_calculator_factory,
+      const RenderingMixPresentationFinalizer::SampleProcessorFactory&
+          sample_processor_factory,
+      const ObuSequencerFactory& obu_sequencer_factory,
+      AudioFrameGeneratorFactory audio_frame_generator_factory);
+
+  /*!\brief Factory function to create an `IamfEncoder` from OBU objects.
+   *
+   * \param ia_sequence_header_obu IA Sequence Header OBU.
+   * \param codec_config_obus Map of Codec Config ID to Codec Config OBUs.
+   * \param audio_elements Map of Audio Element IDs to OBUs with data.
+   * \param mix_presentation_obus List of preliminary Mix Presentation OBUs.
+   * \param substream_id_to_encoder Map of substream IDs to initialized
+   *        encoders.
+   * \param downmixer_manager Manager to down-mix input channels to substreams.
+   * \param enable_temporal_delimiters Whether to insert temporal delimiter
+   *        OBUs into the output stream.
+   * \param trimming_settings Trimming settings to configure the rendering,
+   *        or `std::nullopt` to disable rendering.
    * \param loudness_calculator_factory Factory to create loudness calculators
    *        to measure the loudness of the output layouts.
    * \param sample_processor_factory Factory to create processors for use after
@@ -113,9 +177,16 @@ class IamfEncoder : public api::IamfEncoderInterface {
    * \param obu_sequencer_factory Factory to create `ObuSequencerBases`.
    * \return Encoder on success, or a specific status on failure.
    */
-  static absl::StatusOr<std::unique_ptr<IamfEncoder>> Create(
-      const iamf_tools_cli_proto::UserMetadata& user_metadata,
-      const LayoutRendererFactory* absl_nullable layout_renderer_factory,
+  static absl::StatusOr<std::unique_ptr<IamfEncoder>> CreateFromObus(
+      IASequenceHeaderObu ia_sequence_header_obu,
+      std::unique_ptr<DescriptorObus::CodecConfigsById> codec_config_obus,
+      std::unique_ptr<DescriptorObus::AudioElementsById> audio_elements,
+      DescriptorObus::MixPresentationObus mix_presentation_obus,
+      absl::flat_hash_map<uint32_t, std::unique_ptr<EncoderBase>>
+          substream_id_to_encoder,
+      std::unique_ptr<DownmixerManager> absl_nonnull downmixer_manager,
+      bool enable_temporal_delimiters,
+      std::optional<TrimmingSettings> trimming_settings,
       const LoudnessCalculatorFactoryBase* absl_nullable
           loudness_calculator_factory,
       const RenderingMixPresentationFinalizer::SampleProcessorFactory&
@@ -143,9 +214,10 @@ class IamfEncoder : public api::IamfEncoderInterface {
    * \param descriptor_obus Finalized OBUs.
    * \param output_obus_are_finalized `true` when the output OBUs are
    *        finalized. `false` otherwise.
-   * \return `absl::OkStatus()` if successful. A specific status on failure.
+   * \return `api::IamfStatus::OkStatus()` if successful. A specific status on
+   *         failure.
    */
-  absl::Status GetDescriptorObus(
+  api::IamfStatus GetDescriptorObus(
       bool redundant_copy, std::vector<uint8_t>& descriptor_obus,
       bool& output_obus_are_finalized) const override;
 
@@ -159,6 +231,12 @@ class IamfEncoder : public api::IamfEncoderInterface {
    * \return Encoder delay in samples.
    */
   uint32_t GetEncoderDelay() const override;
+
+  /*!\brief Gets the number of samples per frame required by the encoder.
+   *
+   * \return Number of samples per frame per channel.
+   */
+  uint32_t GetNumSamplesPerFrame() const override;
 
   /*!\brief Returns whether this encoder is generating data OBUs.
    *
@@ -175,25 +253,40 @@ class IamfEncoder : public api::IamfEncoderInterface {
 
   /*!\brief Adds audio data and parameter block metadata for one temporal unit.
    *
-   * The best practice is to not call this function with samples after
-   * `FinalizeEncode()`. But it is OK if you do -- just that the added
-   * samples will be ignored and not encoded.
-   *
-   * Typically, an entire frame of audio should be added at once, and any
-   * associated parameter block metadata. The number of audio samples, was
-   * configured based on the `CodecConfigObu` metadata at encoder creation.
-   *
-   * \param temporal_unit_data Temporal unit to add.
+   * \param audio_element_id_to_data Map of Audio Element IDs to channel label
+   *        and audio sample spans `[channel_label][sample]` normalized to
+   *        `[-1.0, 1.0]`.
+   * \param parameter_blocks Parameter block metadata starting in this temporal
+   *        unit.
+   * \return `api::IamfStatus::OkStatus()` if successful. A specific status on
+   *         failure.
    */
-  absl::Status Encode(
-      const api::IamfTemporalUnitData& temporal_unit_data) override;
+  api::IamfStatus Encode(
+      const absl::flat_hash_map<
+          DecodedUleb128,
+          absl::flat_hash_map<ChannelLabel::Label, std::span<const double>>>&
+          audio_element_id_to_data,
+      absl::Span<const ParameterBlockMetadata> parameter_blocks);
+
+  /*!\brief Adds planar audio data for one temporal unit of a single-element
+   *        encoder.
+   *
+   * \param channel_samples Planar audio samples `[channel][sample]` in
+   *        canonical channel order for the audio element, normalized to
+   *        `[-1.0, 1.0]`.
+   * \return `api::IamfStatus::OkStatus()` if successful. A specific status on
+   *         failure.
+   */
+  api::IamfStatus EncodePlanar(
+      std::span<const std::span<const double>> channel_samples) override;
 
   /*!\brief Outputs data OBUs corresponding to one temporal unit.
    *
    * \param temporal_unit_obus Output OBUs corresponding to this temporal unit.
-   * \return `absl::OkStatus()` if successful. A specific status on failure.
+   * \return `api::IamfStatus::OkStatus()` if successful. A specific status on
+   *         failure.
    */
-  absl::Status OutputTemporalUnit(
+  api::IamfStatus OutputTemporalUnit(
       std::vector<uint8_t>& temporal_unit_obus) override;
 
   /*!\brief Finalizes the process of encoding.
@@ -201,9 +294,10 @@ class IamfEncoder : public api::IamfEncoderInterface {
    * This will signal the underlying codecs to flush all remaining samples,
    * as well as trim samples from the end.
    *
-   * \return `absl::OkStatus()` if successful. A specific status on failure.
+   * \return `api::IamfStatus::OkStatus()` if successful. A specific status on
+   *         failure.
    */
-  absl::Status FinalizeEncode() override;
+  api::IamfStatus FinalizeEncode() override;
 
   /*!\brief Outputs a const reference to the Audio Elements.
    *
@@ -344,6 +438,10 @@ class IamfEncoder : public api::IamfEncoderInterface {
   // Cached mapping from Audio Element ID to labeled samples added in the same
   // iteration.
   absl::flat_hash_map<DecodedUleb128, LabelSamplesMap> id_to_labeled_samples_;
+
+  // Cached ordered channel labels for the single-element `EncodePlanar()`
+  // method.
+  std::optional<std::vector<ChannelLabel::Label>> cached_ordered_labels_;
 
   // Whether the `FinalizeEncode()` has been called.
   bool finalize_encode_called_ = false;
