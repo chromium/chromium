@@ -5,6 +5,7 @@
 import 'chrome://os-settings/lazy_load.js';
 
 import type {NetworkProxySectionElement} from 'chrome://os-settings/lazy_load.js';
+import type {ExtensionControlledIndicatorElement} from 'chrome://os-settings/os_settings.js';
 import type {NetworkProxyElement} from 'chrome://resources/ash/common/network/network_proxy.js';
 import type {ManagedProperties} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/cros_network_config.mojom-webui.js';
 import {ConnectionStateType, NetworkType, OncSource, PolicySource, PortalState} from 'chrome://resources/mojo/chromeos/services/network_config/public/mojom/network_types.mojom-webui.js';
@@ -147,7 +148,7 @@ suite('<network-proxy-section>', () => {
     flush();
   }
 
-  function assertVisible(element: Element|null) {
+  function assertVisible(element: Element|null): asserts element {
     assertTrue(isVisible(element));
   }
 
@@ -155,7 +156,7 @@ suite('<network-proxy-section>', () => {
     assertFalse(isVisible(element));
   }
 
-  function getExtensionElement(): Element|null {
+  function getExtensionElement(): ExtensionControlledIndicatorElement|null {
     return proxySection.shadowRoot!.querySelector(
         'extension-controlled-indicator');
   }
@@ -178,16 +179,17 @@ suite('<network-proxy-section>', () => {
 
     const extensionIndicator = getExtensionElement();
     assertVisible(extensionIndicator);
-    assertEquals(kExtensionName, (extensionIndicator as any).extensionName);
-    assertEquals(kExtensionId, (extensionIndicator as any).extensionId);
-    assertFalse((extensionIndicator as any).extensionCanBeDisabled);
+    assertEquals(kExtensionName, extensionIndicator.extensionName);
+    assertEquals(kExtensionId, extensionIndicator.extensionId);
+    assertFalse(extensionIndicator.extensionCanBeDisabled);
   });
 
   function getOverrideRulesElement(): Element|null {
     return proxySection.shadowRoot!.querySelector('#overrideRulesPolicy');
   }
 
-  function getOverrideRulesExtensionElement(): Element|null {
+  function getOverrideRulesExtensionElement():
+      ExtensionControlledIndicatorElement|null {
     return proxySection.shadowRoot!.querySelector(
         '#overrideRulesExtension extension-controlled-indicator');
   }
@@ -344,15 +346,13 @@ suite('<network-proxy-section>', () => {
     const overrideExtensionIndicator = getOverrideRulesExtensionElement();
     assertVisible(overrideExtensionIndicator);
     assertEquals(
-        kOverrideExtensionName,
-        (overrideExtensionIndicator as any).extensionName);
-    assertEquals(
-        kOverrideExtensionId, (overrideExtensionIndicator as any).extensionId);
-    assertTrue((overrideExtensionIndicator as any).extensionCanBeDisabled);
+        kOverrideExtensionName, overrideExtensionIndicator.extensionName);
+    assertEquals(kOverrideExtensionId, overrideExtensionIndicator.extensionId);
+    assertTrue(overrideExtensionIndicator.extensionCanBeDisabled);
     assertEquals(
         `${kOverrideExtensionName} set proxy override rules`,
-        overrideExtensionIndicator!.shadowRoot!.querySelector(
-                                                   'span')!.textContent.trim());
+        overrideExtensionIndicator.shadowRoot!.querySelector(
+                                                  'span')!.textContent.trim());
     assertNotVisible(getOverrideRulesElement());
     assertNotVisible(getProxyExtensionElement());
     assertNotVisible(getNetworkPolicyElement());

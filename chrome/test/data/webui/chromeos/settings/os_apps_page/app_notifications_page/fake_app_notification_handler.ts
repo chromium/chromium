@@ -18,7 +18,7 @@ type AppNotificationsObserverRemoteType =
 
 export class FakeAppNotificationHandler implements
     AppNotificationsHandlerInterface {
-  private resolverMap_: Map<string, PromiseResolver<any>>;
+  private resolverMap_: Map<string, PromiseResolver<void>>;
   private appNotificationsObserverRemote_: AppNotificationsObserverRemoteType;
   private isQuietModeEnabled_: boolean;
   private lastUpdatedAppId_: string;

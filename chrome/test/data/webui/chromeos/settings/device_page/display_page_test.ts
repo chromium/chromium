@@ -29,7 +29,7 @@ const kDisplayIdPrefix = '123456789';
 suite('<settings-display>', () => {
   let displayPage: SettingsDisplayElement;
   let fakeSystemDisplay: FakeSystemDisplay;
-  let browserProxy: any;
+  let browserProxy: TestDevicePageBrowserProxy;
   let displaySettingsProvider: FakeDisplaySettingsProvider;
 
   // Add a fake display.
@@ -164,9 +164,8 @@ suite('<settings-display>', () => {
     fakeSystemDisplay = new FakeSystemDisplay();
     setDisplayApiForTesting(fakeSystemDisplay);
 
-    DevicePageBrowserProxyImpl.setInstanceForTesting(
-        new TestDevicePageBrowserProxy());
-    browserProxy = DevicePageBrowserProxyImpl.getInstance();
+    browserProxy = new TestDevicePageBrowserProxy();
+    DevicePageBrowserProxyImpl.setInstanceForTesting(browserProxy);
 
     displaySettingsProvider = new FakeDisplaySettingsProvider();
     setDisplaySettingsProviderForTesting(displaySettingsProvider);
@@ -648,15 +647,17 @@ suite('<settings-display>', () => {
               displayPage.displays[1]!.id, displayPage.selectedDisplay!.id);
           flush();
 
-          const primaryDisplaySelect = displayPage.shadowRoot!.getElementById(
-                                           'primaryDisplaySelect') as any;
+          const primaryDisplaySelect =
+              displayPage.shadowRoot!.querySelector<HTMLSelectElement>(
+                  '#primaryDisplaySelect');
           assertTrue(!!primaryDisplaySelect);
           primaryDisplaySelect.value = '0';
           primaryDisplaySelect.dispatchEvent(new CustomEvent('change'));
           flush();
 
-          const orientationSelect = displayPage.shadowRoot!.getElementById(
-                                        'orientationSelect') as any;
+          const orientationSelect =
+              displayPage.shadowRoot!.querySelector<HTMLSelectElement>(
+                  '#orientationSelect');
           assertTrue(!!orientationSelect);
           orientationSelect.value = '90';
           orientationSelect.dispatchEvent(new CustomEvent('change'));

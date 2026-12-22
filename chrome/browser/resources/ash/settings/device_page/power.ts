@@ -419,7 +419,7 @@ export class SettingsPowerElement extends SettingsPowerElementBase {
     recordSettingChange(Setting.kAdaptiveCharging, {boolValue: enabled});
   }
 
-  private onOptimizedChargingToggleChange_(event: CustomEvent<any>): void {
+  private onOptimizedChargingToggleChange_(event: CustomEvent<boolean>): void {
     if (event.composed) {
       // Change is called twice with one being a composed event. Ignore it to
       // dedupe the calls here.

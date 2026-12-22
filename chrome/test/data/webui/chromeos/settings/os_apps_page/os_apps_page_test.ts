@@ -83,7 +83,7 @@ function getFakePrefs() {
 }
 
 function preliminarySetupForAndroidAppsSubpage(
-    loadTimeDataOverrides: {[key: string]: any}|null): void {
+    loadTimeDataOverrides: Record<string, string|number|boolean>|null): void {
   if (loadTimeDataOverrides) {
     loadTimeData.overrideValues(loadTimeDataOverrides);
   }

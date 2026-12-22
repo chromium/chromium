@@ -30,20 +30,20 @@ interface InputDeviceSettingsType {
 }
 
 class FakeMethodState {
-  private result = undefined;
+  private result: unknown = undefined;
 
-  resolveMethod(): Promise<any> {
-    const promise = new Promise((resolve) => {
-      resolve(this.result);
+  resolveMethod<T>(): Promise<T> {
+    const promise = new Promise<T>((resolve) => {
+      resolve(this.result as T);
     });
     return promise;
   }
 
-  getResult(): any {
-    return this.result;
+  getResult<T>(): T {
+    return this.result as T;
   }
 
-  setResult(result: any): void {
+  setResult(result: unknown): void {
     this.result = result;
   }
 }

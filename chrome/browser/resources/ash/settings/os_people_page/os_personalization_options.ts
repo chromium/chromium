@@ -56,7 +56,7 @@ export class OsSettingsPersonalizationOptionsElement extends
 
   private showSpellCheckControlToggle_(): boolean {
     return (
-        !!(this.prefs as {spellcheck?: any}).spellcheck &&
+        !!this.prefs['spellcheck'] &&
         this.getPref<string[]>('spellcheck.dictionaries').value.length > 0);
   }
   // </if><!-- _google_chrome -->

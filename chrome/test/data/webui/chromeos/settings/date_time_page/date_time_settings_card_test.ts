@@ -6,7 +6,7 @@ import 'chrome://os-settings/lazy_load.js';
 
 import type {DateTimeSettingsCardElement, TimezoneSelectorElement} from 'chrome://os-settings/lazy_load.js';
 import {TimeZoneAutoDetectMethod} from 'chrome://os-settings/lazy_load.js';
-import type {CrLinkRowElement, DateTimePageRemote, PrefsState, SettingsDropdownMenuElement, SettingsToggleButtonElement} from 'chrome://os-settings/os_settings.js';
+import type {CrLinkRowElement, DateTimePageRemote, SettingsDropdownMenuElement, SettingsToggleButtonElement} from 'chrome://os-settings/os_settings.js';
 import {CrSettingsPrefs, DateTimePageHandlerRemote, dateTimeProxyFactory, Router, routes, settingMojom} from 'chrome://os-settings/os_settings.js';
 import {loadTimeData} from 'chrome://resources/js/load_time_data.js';
 import {flush} from 'chrome://resources/polymer/v3_0/polymer/polymer_bundled.min.js';
@@ -104,8 +104,9 @@ suite('<date-time-settings-card>', () => {
     Router.getInstance().resetRouteForTesting();
   });
 
-  function createDateTimeSettingsCard(prefs: PrefsState): void {
-    const initialTimezoneDisplayName = prefs['cros'].system.timezone.value;
+  function createDateTimeSettingsCard(prefs: ReturnType<typeof getFakePrefs>):
+      void {
+    const initialTimezoneDisplayName = prefs.cros.system.timezone.value;
 
     // Find the desired initial timezone by ID.
     const timeZone = fakeTimezones.find(

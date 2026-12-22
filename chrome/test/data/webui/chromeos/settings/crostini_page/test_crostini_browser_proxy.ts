@@ -17,7 +17,11 @@ export class TestCrostiniBrowserProxy extends TestBrowserProxy implements
   crostiniMicSharingEnabled: boolean;
   bruschettaIsRunning: boolean;
   crostiniIsRunning: boolean;
-  methodCalls: any;
+  methodCalls: Record<string, Array<{
+                        name: string,
+                        resolve: (...args: unknown[]) => void,
+                        reject: (...args: unknown[]) => void,
+                      }>>;
   portOperationSuccess: boolean;
   containerInfo: ContainerInfo[];
   selectedContainerFileName: string;
@@ -75,26 +79,34 @@ export class TestCrostiniBrowserProxy extends TestBrowserProxy implements
     this.sharedVmDevices = [];
   }
 
-  getNewPromiseFor(name: string): Promise<any> {
+  getNewPromiseFor<T>(name: string): Promise<T> {
     if (name in this.methodCalls) {
-      return new Promise((resolve, reject) => {
-        this.methodCalls[name].push({name, resolve, reject});
+      return new Promise<T>((resolve, reject) => {
+        this.methodCalls[name]!.push({
+          name,
+          resolve: resolve as (...args: unknown[]) => void,
+          reject,
+        });
       });
     }
-    return new Promise((resolve, reject) => {
-      this.methodCalls[name] = [{name, resolve, reject}];
+    return new Promise<T>((resolve, reject) => {
+      this.methodCalls[name] = [{
+        name,
+        resolve: resolve as (...args: unknown[]) => void,
+        reject,
+      }];
     });
   }
 
-  async resolvePromises(name: string, ...args: any): Promise<void> {
-    for (const o of this.methodCalls[name]) {
+  async resolvePromises(name: string, ...args: unknown[]): Promise<void> {
+    for (const o of this.methodCalls[name]!) {
       await o.resolve(...args);
     }
     this.methodCalls[name] = [];
   }
 
-  async rejectPromises(name: string, ...args: any): Promise<void> {
-    for (const o of this.methodCalls[name]) {
+  async rejectPromises(name: string, ...args: unknown[]): Promise<void> {
+    for (const o of this.methodCalls[name]!) {
       await o.reject(...args);
     }
     this.methodCalls[name] = [];

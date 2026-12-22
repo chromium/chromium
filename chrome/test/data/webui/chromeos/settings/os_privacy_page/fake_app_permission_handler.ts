@@ -20,7 +20,7 @@ type AppPermissionsObserverRemoteType =
 
 export class FakeAppPermissionHandler implements
     AppPermissionsHandlerInterface {
-  private resolverMap_: Map<string, PromiseResolver<any>>;
+  private resolverMap_: Map<string, PromiseResolver<void>>;
   private appPermissionsObserverRemote_: AppPermissionsObserverRemoteType;
   private lastOpenedBrowserPermissionSettingsType_: PermissionType;
   private lastUpdatedAppPermission_: Permission;

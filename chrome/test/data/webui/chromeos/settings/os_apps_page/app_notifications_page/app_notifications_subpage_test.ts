@@ -165,7 +165,7 @@ suite('<settings-app-notifications-subpage>', () => {
   });
 
   suite('App badging', () => {
-    function makeFakePrefs(appBadgingEnabled = false): {[key: string]: any} {
+    function makeFakePrefs(appBadgingEnabled = false) {
       return {
         ash: {
           app_notification_badging_enabled: {
@@ -190,22 +190,23 @@ suite('<settings-app-notifications-subpage>', () => {
 
     test('Clicking the app badging button toggles the pref value', () => {
       createPage();
-      page.prefs = makeFakePrefs(true);
+      const prefs = makeFakePrefs(true);
+      page.prefs = prefs;
 
       const appBadgingToggle =
           page.shadowRoot!.querySelector<SettingsToggleButtonElement>(
               '#appBadgingToggleButton');
       assertTrue(!!appBadgingToggle);
       assertTrue(appBadgingToggle.checked);
-      assertTrue(page.prefs['ash'].app_notification_badging_enabled.value);
+      assertTrue(prefs.ash.app_notification_badging_enabled.value);
 
       appBadgingToggle.click();
       assertFalse(appBadgingToggle.checked);
-      assertFalse(page.prefs['ash'].app_notification_badging_enabled.value);
+      assertFalse(prefs.ash.app_notification_badging_enabled.value);
 
       appBadgingToggle.click();
       assertTrue(appBadgingToggle.checked);
-      assertTrue(page.prefs['ash'].app_notification_badging_enabled.value);
+      assertTrue(prefs.ash.app_notification_badging_enabled.value);
     });
   });
 });

@@ -70,5 +70,7 @@ function getDialogHistogramName(dialogType: ParentalControlsDialogType):
 }
 
 function getEnumLength(histogramEnum: Object): number {
-  return Object.keys(histogramEnum).filter((key: any) => isNaN(key)).length;
+  return Object.keys(histogramEnum)
+      .filter((key: string) => isNaN(Number(key)))
+      .length;
 }

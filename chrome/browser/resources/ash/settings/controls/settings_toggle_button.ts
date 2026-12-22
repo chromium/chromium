@@ -113,7 +113,7 @@ export class SettingsToggleButtonElement extends
     this.addEventListener('click', this.onHostClick_);
   }
 
-  private fire_(eventName: string, detail?: any): void {
+  private fire_(eventName: string, detail?: unknown): void {
     this.dispatchEvent(
         new CustomEvent(eventName, {detail, bubbles: true, composed: true}));
   }

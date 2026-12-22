@@ -51,7 +51,7 @@ import type {SettingsToolbarElement} from './toolbar.js';
 
 declare global {
   interface Window {
-    settings: any;
+    settings?: unknown;
   }
 }
 
@@ -61,7 +61,7 @@ declare global {
     'scroll-to-bottom': CustomEvent<{bottom: number, callback: () => void}>;
     'scroll-to-top': CustomEvent<{top: number, callback: () => void}>;
     'user-action-setting-change':
-        CustomEvent<{prefKey: string, prefValue: any}>;
+        CustomEvent<{prefKey: string, prefValue: unknown}>;
     'user-action-setting-pref-change': UserActionSettingPrefChangeEvent;
   }
 }
@@ -373,8 +373,8 @@ export class OsSettingsUiElement extends OsSettingsUiElementBase {
    * the `settings-prefs` singleton after a pref-based setting is updated via
    * some user action. Records the changed setting to relevant metrics.
    */
-  private recordChangedSetting_(e: CustomEvent<{prefKey: string, prefValue: any}>):
-      void {
+  private recordChangedSetting_(
+      e: CustomEvent<{prefKey: string, prefValue: unknown}>): void {
     const {prefKey, prefValue} = e.detail;
     const settingMetric = convertPrefToSettingMetric(prefKey, prefValue);
 

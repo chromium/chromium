@@ -51,7 +51,7 @@ suite('<settings-select-to-speak-subpage>', () => {
   // TODO(crbug.com/1354821): Add tests that the language filter works for
   // enhanced and device voices.
 
-  function waitForPrefChangeEvent(key: string, value: any): Promise<void> {
+  function waitForPrefChangeEvent(key: string, value: unknown): Promise<void> {
     return new Promise((resolve) => {
       const listener = (prefs: chrome.settingsPrivate.PrefObject[]) => {
         const pref = prefs.find(p => p.key === key);

@@ -63,7 +63,7 @@ export function assertExhaustive(
  * @throws If |arg| is not an instance of |type|
  */
 export function cast<T>(
-    arg: unknown, type: {new (...args: any): T}, message?: string): T {
+    arg: unknown, type: {new (...args: any[]): T}, message?: string): T {
   assertInstanceof(arg, type, message);
   return arg;
 }

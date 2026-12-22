@@ -222,7 +222,8 @@ class OsSettingsAnimatedPagesElement extends
     //
     // Note that the dom-if should always use the property and settings-subpage
     // should always use the attribute.
-    if (domIf.hasAttribute('no-search') || (domIf as any)['noSearch']) {
+    if (domIf.hasAttribute('no-search') ||
+        (domIf as DomIf & {noSearch?: boolean}).noSearch) {
       subpage.setAttribute('no-search', '');
     }
 

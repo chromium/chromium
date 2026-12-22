@@ -246,7 +246,10 @@ export const LockStateMixin = dedupingMixin(
             hasPassword: boolean, hasPin: boolean,
             hasFingerprint: boolean): void {
           // Guard 1: Settings disabled
-          if (this.prefs && !this.prefs['settings'].enable_screen_lock.value) {
+          if (this.prefs &&
+              !(this.prefs['settings'] as {
+                 enable_screen_lock: chrome.settingsPrivate.PrefObject<boolean>,
+               }).enable_screen_lock.value) {
             this.selectedUnlockType = LockScreenUnlockType.LOCK_SCREEN_NONE;
             return;
           }

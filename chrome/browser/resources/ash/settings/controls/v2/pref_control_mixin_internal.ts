@@ -27,7 +27,7 @@ export interface PrefControlMixinInternalInterface {
   readonly isPrefEnforced: boolean;
   pref?: PrefObject;
   validPrefTypes: chrome.settingsPrivate.PrefType[];
-  updatePrefValueFromUserAction(value: any): void;
+  updatePrefValueFromUserAction(value: unknown): void;
   validatePref(): void;
 }
 
@@ -128,7 +128,7 @@ export const PrefControlMixinInternal = dedupingMixin(
          * defined.
          * @param value the new value of the pref.
          */
-        updatePrefValueFromUserAction(value: any): void {
+        updatePrefValueFromUserAction(value: unknown): void {
           assert(
               this.pref,
               'updatePrefValueFromUserAction() requires pref to be defined.');

@@ -101,8 +101,7 @@ export class OsSyncControlsSubpageElement extends
    * Caches the individually selected synced data types. This is used to
    * be able to restore the selections after checking and unchecking Sync All.
    */
-  private cachedOsSyncPrefs_: Partial<Record<keyof OsSyncPrefs, any>>|null =
-      null;
+  private cachedOsSyncPrefs_: Partial<OsSyncPrefs>|null = null;
 
   override connectedCallback(): void {
     super.connectedCallback();

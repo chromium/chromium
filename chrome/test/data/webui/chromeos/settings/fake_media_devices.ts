@@ -29,7 +29,7 @@ export class FakeMediaDevices implements MediaDevices {
       groupId: '',
     } as MediaDeviceInfo;
     // https://w3c.github.io/mediacapture-main/#dom-mediadeviceinfo
-    (device as any).__proto__ = MediaDeviceInfo.prototype;
+    Object.setPrototypeOf(device, MediaDeviceInfo.prototype);
     this.devices_.push(device);
     for (const deviceChangeListener of this.deviceChangeListeners_) {
       if (deviceChangeListener) {

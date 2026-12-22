@@ -8,18 +8,19 @@ import {AudioOutputCapability, DeviceConnectionState, DeviceType} from 'chrome:/
 import type {Button, DeviceSettings, InputDeviceSettingsPolicy, InputDeviceType, KeyEvent} from './input_device_settings_types.js';
 import {PolicyStatus} from './input_device_settings_types.js';
 
-function objectsAreEqual(
-    obj1: {[key: string]: any}, obj2: {[key: string]: any}): boolean {
-  const keys1 = Object.keys(obj1);
-  const keys2 = Object.keys(obj2);
+function objectsAreEqual(obj1: object, obj2: object): boolean {
+  const record1 = obj1 as Record<string, unknown>;
+  const record2 = obj2 as Record<string, unknown>;
+  const keys1 = Object.keys(record1);
+  const keys2 = Object.keys(record2);
   if (keys1.length !== keys2.length) {
     return false;
   }
 
   for (let i = 0; i < keys1.length; i++) {
     const key = keys1[i];
-    const val1 = obj1[key];
-    const val2 = obj2[key];
+    const val1 = record1[key];
+    const val2 = record2[key];
     if (val1 instanceof Object || val2 instanceof Object) {
       if (!(val1 instanceof Object) || !(val2 instanceof Object) ||
           !objectsAreEqual(val1, val2)) {

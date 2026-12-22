@@ -109,7 +109,7 @@ export class SettingsIdleLoadElement extends PolymerElement {
   }
 
   /* eslint-disable-next-line @typescript-eslint/naming-convention */
-  private _forwardHostPropV2(prop: string, value: any): void {
+  private _forwardHostPropV2(prop: string, value: unknown): void {
     if (this.instance_) {
       this.instance_.forwardHostProp(prop, value);
     }
