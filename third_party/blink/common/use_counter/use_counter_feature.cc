@@ -47,9 +47,8 @@ bool UseCounterFeature::IsValid() const {
   }
 }
 
-bool UseCounterFeature::operator==(const UseCounterFeature& rhs) const {
-  return std::tie(type_, value_) == std::tie(rhs.type_, rhs.value_);
-}
+bool UseCounterFeature::operator==(const UseCounterFeature& rhs) const =
+    default;
 
 bool UseCounterFeature::operator<(const UseCounterFeature& rhs) const {
   return std::tie(type_, value_) < std::tie(rhs.type_, rhs.value_);

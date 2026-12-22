@@ -71,6 +71,9 @@ class BLINK_COMMON_EXPORT DocumentPolicy {
   struct ParsedDocumentPolicy {
     DocumentPolicyFeatureState feature_state;
     FeatureEndpointMap endpoint_map;
+
+    friend bool operator==(const ParsedDocumentPolicy&,
+                           const ParsedDocumentPolicy&) = default;
   };
 
   struct DocumentPolicyBundle {
@@ -154,12 +157,6 @@ class BLINK_COMMON_EXPORT DocumentPolicy {
 
   FeatureEndpointMap endpoint_map_;
 };
-
-bool inline operator==(const DocumentPolicy::ParsedDocumentPolicy& lhs,
-                       const DocumentPolicy::ParsedDocumentPolicy& rhs) {
-  return std::tie(lhs.feature_state, lhs.endpoint_map) ==
-         std::tie(rhs.feature_state, rhs.endpoint_map);
-}
 
 }  // namespace blink
 

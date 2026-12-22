@@ -57,6 +57,9 @@ struct BLINK_COMMON_EXPORT UserAgentMetadata {
       const std::optional<UserAgentMetadata>& ua_metadata);
   static bool IsValidFormFactor(std::string_view form_factor);
 
+  friend bool BLINK_COMMON_EXPORT operator==(const UserAgentMetadata& a,
+                                             const UserAgentMetadata& b);
+
   UserAgentBrandList brand_version_list;
   UserAgentBrandList brand_full_version_list;
 
@@ -83,6 +86,9 @@ struct BLINK_COMMON_EXPORT UserAgentOverride {
   // Helper which sets only UA with blank client hints.
   static UserAgentOverride UserAgentOnly(const std::string& ua);
 
+  friend bool BLINK_COMMON_EXPORT operator==(const UserAgentOverride& a,
+                                             const UserAgentOverride& b);
+
   // Empty |ua_string_override| means no override;
   // |ua_metadata_override| must also be null in that case.
   std::string ua_string_override;
@@ -92,12 +98,6 @@ struct BLINK_COMMON_EXPORT UserAgentOverride {
   // no UA client hints will be sent.
   std::optional<UserAgentMetadata> ua_metadata_override;
 };
-
-bool BLINK_COMMON_EXPORT operator==(const UserAgentMetadata& a,
-                                    const UserAgentMetadata& b);
-
-bool BLINK_COMMON_EXPORT operator==(const UserAgentOverride& a,
-                                    const UserAgentOverride& b);
 
 }  // namespace blink
 

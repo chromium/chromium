@@ -34,10 +34,7 @@ IndexedDBIndexMetadata& IndexedDBIndexMetadata::operator=(
     IndexedDBIndexMetadata&& other) = default;
 
 bool IndexedDBIndexMetadata::operator==(
-    const IndexedDBIndexMetadata& other) const {
-  return name == other.name && id == other.id && key_path == other.key_path &&
-         unique == other.unique && multi_entry == other.multi_entry;
-}
+    const IndexedDBIndexMetadata& other) const = default;
 
 IndexedDBObjectStoreMetadata::IndexedDBObjectStoreMetadata(
     const std::u16string& name,
@@ -61,11 +58,7 @@ IndexedDBObjectStoreMetadata& IndexedDBObjectStoreMetadata::operator=(
     IndexedDBObjectStoreMetadata&& other) = default;
 
 bool IndexedDBObjectStoreMetadata::operator==(
-    const IndexedDBObjectStoreMetadata& other) const {
-  return name == other.name && id == other.id && key_path == other.key_path &&
-         auto_increment == other.auto_increment &&
-         max_index_id == other.max_index_id && indexes == other.indexes;
-}
+    const IndexedDBObjectStoreMetadata& other) const = default;
 
 IndexedDBDatabaseMetadata::IndexedDBDatabaseMetadata() = default;
 IndexedDBDatabaseMetadata::IndexedDBDatabaseMetadata(const std::u16string& name)

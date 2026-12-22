@@ -88,9 +88,7 @@ class BLINK_COMMON_EXPORT Manifest {
     ManifestLocalizedTextObject() = default;
     ~ManifestLocalizedTextObject() = default;
 
-    bool operator==(const ManifestLocalizedTextObject& other) const {
-      return value == other.value && lang == other.lang && dir == other.dir;
-    }
+    bool operator==(const ManifestLocalizedTextObject& other) const = default;
 
     std::u16string value;
     std::optional<std::u16string> lang;

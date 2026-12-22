@@ -8,7 +8,6 @@
 #include <iterator>
 #include <ostream>
 #include <string_view>
-#include <tuple>
 #include <vector>
 
 #include "third_party/liburlpattern/part.h"
@@ -27,22 +26,11 @@ SafeUrlPattern& SafeUrlPattern::operator=(SafeUrlPattern&&) = default;
 
 SafeUrlPattern::~SafeUrlPattern() = default;
 
-bool operator==(const SafeUrlPattern& left, const SafeUrlPattern& right) {
-  auto fields = [](const SafeUrlPattern& p) {
-    return std::tie(p.protocol, p.username, p.password, p.hostname, p.port,
-                    p.pathname, p.search, p.hash, p.options);
-  };
-  return fields(left) == fields(right);
-}
+bool operator==(const SafeUrlPattern& left,
+                const SafeUrlPattern& right) = default;
 
 bool operator==(const SafeUrlPatternOptions& left,
-                const SafeUrlPatternOptions& right) {
-  auto fields = [](const SafeUrlPatternOptions& op) {
-    return std::tie(op.ignore_case);
-  };
-
-  return fields(left) == fields(right);
-}
+                const SafeUrlPatternOptions& right) = default;
 
 void PrintTo(const SafeUrlPattern& pattern, std::ostream* o) {
   auto print_parts = [o](std::string_view label,

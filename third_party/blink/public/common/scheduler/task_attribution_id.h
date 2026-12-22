@@ -39,9 +39,7 @@ class TaskAttributionId {
   TaskAttributionIdType value() const { return value_; }
   bool IsValid() const { return IsValidValue(value_); }
 
-  bool operator==(const TaskAttributionId& id) const {
-    return value_ == id.value_;
-  }
+  bool operator==(const TaskAttributionId& id) const = default;
   std::strong_ordering operator<=>(const TaskAttributionId& id) const {
     return value_ <=> id.value_;
   }

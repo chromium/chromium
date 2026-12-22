@@ -23,12 +23,10 @@ using mojom::JavaScriptFramework;
 // kNoFrameworkVersionDetected.
 struct JavaScriptFrameworkDetectionResult {
   std::map<JavaScriptFramework, int16_t> detected_versions;
-};
 
-inline bool operator==(const JavaScriptFrameworkDetectionResult& a,
-                       const JavaScriptFrameworkDetectionResult& b) {
-  return a.detected_versions == b.detected_versions;
-}
+  friend bool operator==(const JavaScriptFrameworkDetectionResult&,
+                         const JavaScriptFrameworkDetectionResult&) = default;
+};
 
 }  // namespace blink
 #endif  // THIRD_PARTY_BLINK_PUBLIC_COMMON_LOADER_JAVASCRIPT_FRAMEWORK_DETECTION_H_

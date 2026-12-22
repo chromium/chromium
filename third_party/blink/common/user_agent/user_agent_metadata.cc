@@ -204,19 +204,11 @@ bool UserAgentMetadata::IsValidFormFactor(std::string_view form_factor) {
   return std::ranges::contains(kValidFormFactors, form_factor);
 }
 
-bool UserAgentBrandVersion::operator==(const UserAgentBrandVersion& a) const {
-  return a.brand == brand && a.version == version;
-}
+bool UserAgentBrandVersion::operator==(const UserAgentBrandVersion& a) const =
+    default;
 
-bool operator==(const UserAgentMetadata& a, const UserAgentMetadata& b) {
-  return a.brand_version_list == b.brand_version_list &&
-         a.brand_full_version_list == b.brand_full_version_list &&
-         a.full_version == b.full_version && a.platform == b.platform &&
-         a.platform_version == b.platform_version &&
-         a.architecture == b.architecture && a.model == b.model &&
-         a.mobile == b.mobile && a.bitness == b.bitness && a.wow64 == b.wow64 &&
-         a.form_factors == b.form_factors;
-}
+bool operator==(const UserAgentMetadata& a,
+                const UserAgentMetadata& b) = default;
 
 // static
 UserAgentOverride UserAgentOverride::UserAgentOnly(const std::string& ua) {
@@ -232,9 +224,7 @@ UserAgentOverride UserAgentOverride::UserAgentOnly(const std::string& ua) {
   return result;
 }
 
-bool operator==(const UserAgentOverride& a, const UserAgentOverride& b) {
-  return a.ua_string_override == b.ua_string_override &&
-         a.ua_metadata_override == b.ua_metadata_override;
-}
+bool operator==(const UserAgentOverride& a,
+                const UserAgentOverride& b) = default;
 
 }  // namespace blink

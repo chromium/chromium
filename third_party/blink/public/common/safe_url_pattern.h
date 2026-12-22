@@ -14,8 +14,10 @@
 namespace blink {
 
 struct BLINK_COMMON_EXPORT SafeUrlPatternOptions {
-  // The list of members has to stay in sync with the list in the equality
-  // operator implementation in third_party/blink/common/safe_url_pattern.cc.
+  friend bool BLINK_COMMON_EXPORT
+  operator==(const SafeUrlPatternOptions& left,
+             const SafeUrlPatternOptions& right);
+
   bool ignore_case = false;
 };
 
@@ -39,8 +41,9 @@ struct BLINK_COMMON_EXPORT SafeUrlPattern {
   SafeUrlPattern& operator=(SafeUrlPattern&&);
   ~SafeUrlPattern();
 
-  // The list of members has to stay in sync with the list in the equality
-  // operator implementation in third_party/blink/common/safe_url_pattern.cc.
+  friend bool BLINK_COMMON_EXPORT operator==(const SafeUrlPattern& left,
+                                             const SafeUrlPattern& right);
+
   std::vector<liburlpattern::Part> protocol;
   std::vector<liburlpattern::Part> username;
   std::vector<liburlpattern::Part> password;
@@ -52,12 +55,6 @@ struct BLINK_COMMON_EXPORT SafeUrlPattern {
 
   SafeUrlPatternOptions options;
 };
-
-BLINK_COMMON_EXPORT bool operator==(const SafeUrlPattern& left,
-                                    const SafeUrlPattern& right);
-
-BLINK_COMMON_EXPORT bool operator==(const SafeUrlPatternOptions& left,
-                                    const SafeUrlPatternOptions& right);
 
 // Print method for gtest. Do not use in production.
 BLINK_COMMON_EXPORT void PrintTo(const SafeUrlPattern& pattern,

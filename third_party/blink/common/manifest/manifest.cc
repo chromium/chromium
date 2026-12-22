@@ -44,56 +44,31 @@ Manifest::ShortcutItem::ShortcutItem() = default;
 
 Manifest::ShortcutItem::~ShortcutItem() = default;
 
-bool Manifest::ShortcutItem::operator==(const ShortcutItem& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.name, item.short_name, item.description, item.url,
-                    item.icons, item.icons_localized, item.name_localized,
-                    item.short_name_localized, item.description_localized);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+bool Manifest::ShortcutItem::operator==(const ShortcutItem& other) const =
+    default;
 
-bool Manifest::FileFilter::operator==(const FileFilter& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.name, item.accept);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+bool Manifest::FileFilter::operator==(const FileFilter& other) const = default;
 
 Manifest::ShareTargetParams::ShareTargetParams() = default;
 
 Manifest::ShareTargetParams::~ShareTargetParams() = default;
 
 bool Manifest::ShareTargetParams::operator==(
-    const ShareTargetParams& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.title, item.text, item.url, item.files);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+    const ShareTargetParams& other) const = default;
 
 Manifest::ShareTarget::ShareTarget() = default;
 
 Manifest::ShareTarget::~ShareTarget() = default;
 
-bool Manifest::ShareTarget::operator==(const ShareTarget& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.action, item.method, item.enctype, item.params);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+bool Manifest::ShareTarget::operator==(const ShareTarget& other) const =
+    default;
 
 Manifest::RelatedApplication::RelatedApplication() = default;
 
 Manifest::RelatedApplication::~RelatedApplication() = default;
 
 bool Manifest::RelatedApplication::operator==(
-    const RelatedApplication& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.platform, item.url, item.id);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+    const RelatedApplication& other) const = default;
 
 Manifest::LaunchHandler::LaunchHandler() = default;
 
@@ -141,43 +116,28 @@ Manifest::TranslationItem::TranslationItem() = default;
 
 Manifest::TranslationItem::~TranslationItem() = default;
 
-bool Manifest::TranslationItem::operator==(const TranslationItem& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.name, item.short_name, item.description);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+bool Manifest::TranslationItem::operator==(const TranslationItem& other) const =
+    default;
 
 Manifest::HomeTabParams::HomeTabParams() = default;
 
 Manifest::HomeTabParams::~HomeTabParams() = default;
 
-bool Manifest::HomeTabParams::operator==(const HomeTabParams& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.icons, item.scope_patterns);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+bool Manifest::HomeTabParams::operator==(const HomeTabParams& other) const =
+    default;
 
 Manifest::NewTabButtonParams::NewTabButtonParams() = default;
 
 Manifest::NewTabButtonParams::~NewTabButtonParams() = default;
 
 bool Manifest::NewTabButtonParams::operator==(
-    const NewTabButtonParams& other) const {
-  return url == other.url;
-}
+    const NewTabButtonParams& other) const = default;
 
 Manifest::TabStrip::TabStrip() = default;
 
 Manifest::TabStrip::~TabStrip() = default;
 
-bool Manifest::TabStrip::operator==(const TabStrip& other) const {
-  auto AsTuple = [](const auto& item) {
-    return std::tie(item.home_tab, item.new_tab_button);
-  };
-  return AsTuple(*this) == AsTuple(other);
-}
+bool Manifest::TabStrip::operator==(const TabStrip& other) const = default;
 
 // static
 Manifest::DisplayOverride Manifest::DisplayOverride::Create(

@@ -30,8 +30,6 @@
 
 #include "third_party/blink/public/common/security/address_space_feature.h"
 
-#include <tuple>
-
 namespace blink {
 namespace {
 
@@ -45,15 +43,9 @@ struct FeatureKey {
   AddressSpace client_address_space;
   bool client_is_secure_context;
   AddressSpace response_address_space;
-};
 
-// FeatureKey instances are comparable for equality.
-bool operator==(const FeatureKey& lhs, const FeatureKey& rhs) {
-  return std::tie(lhs.client_address_space, lhs.client_is_secure_context,
-                  lhs.response_address_space) ==
-         std::tie(rhs.client_address_space, rhs.client_is_secure_context,
-                  rhs.response_address_space);
-}
+  friend bool operator==(const FeatureKey&, const FeatureKey&) = default;
+};
 
 // An entry in |kFeatureMap|.
 //

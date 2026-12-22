@@ -27,9 +27,7 @@ class SiteSpecificTimeDelta final {
   }
 
   base::TimeDelta ToTimeDelta() const { return delta_; }
-  bool operator==(const SiteSpecificTimeDelta<T> rhs) const {
-    return delta_ == rhs.delta_;
-  }
+  bool operator==(const SiteSpecificTimeDelta<T>& rhs) const = default;
   bool operator<(const SiteSpecificTimeDelta<T> rhs) const {
     return delta_ < rhs.delta_;
   }
@@ -73,9 +71,7 @@ class SiteSpecificTimeTicks final {
   bool operator<(const SiteSpecificTimeTicks<T> rhs) const {
     return time_ticks_ < rhs.time_ticks_;
   }
-  bool operator==(const SiteSpecificTimeTicks<T> rhs) const {
-    return time_ticks_ == rhs.time_ticks_;
-  }
+  bool operator==(const SiteSpecificTimeTicks<T>& rhs) const = default;
   bool operator<=(const SiteSpecificTimeTicks<T> rhs) const {
     return time_ticks_ <= rhs.time_ticks_;
   }

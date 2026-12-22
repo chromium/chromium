@@ -59,9 +59,7 @@ struct BLINK_COMMON_EXPORT ServiceWorkerRouterRunningStatusCondition {
   RunningStatusEnum status;
 
   bool operator==(
-      const ServiceWorkerRouterRunningStatusCondition& other) const {
-    return status == other.status;
-  }
+      const ServiceWorkerRouterRunningStatusCondition& other) const = default;
 };
 
 struct BLINK_COMMON_EXPORT ServiceWorkerRouterOrCondition {
@@ -260,9 +258,7 @@ struct BLINK_COMMON_EXPORT ServiceWorkerRouterRule {
   // front to back.
   std::vector<ServiceWorkerRouterSource> sources;
 
-  bool operator==(const ServiceWorkerRouterRule& other) const {
-    return condition == other.condition && sources == other.sources;
-  }
+  bool operator==(const ServiceWorkerRouterRule& other) const = default;
 };
 
 // This represents a condition of the router rule.
@@ -270,9 +266,7 @@ struct BLINK_COMMON_EXPORT ServiceWorkerRouterRule {
 struct BLINK_COMMON_EXPORT ServiceWorkerRouterRules {
   std::vector<ServiceWorkerRouterRule> rules;
 
-  bool operator==(const ServiceWorkerRouterRules& other) const {
-    return rules == other.rules;
-  }
+  bool operator==(const ServiceWorkerRouterRules& other) const = default;
 };
 
 }  // namespace blink

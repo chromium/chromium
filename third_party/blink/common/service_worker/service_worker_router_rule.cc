@@ -8,15 +8,10 @@
 namespace blink {
 
 bool ServiceWorkerRouterRequestCondition::operator==(
-    const ServiceWorkerRouterRequestCondition& other) const {
-  return method == other.method && mode == other.mode &&
-         destination == other.destination;
-}
+    const ServiceWorkerRouterRequestCondition& other) const = default;
 
 bool ServiceWorkerRouterOrCondition::operator==(
-    const ServiceWorkerRouterOrCondition& other) const {
-  return conditions == other.conditions;
-}
+    const ServiceWorkerRouterOrCondition& other) const = default;
 
 ServiceWorkerRouterNotCondition::ServiceWorkerRouterNotCondition() = default;
 ServiceWorkerRouterNotCondition::~ServiceWorkerRouterNotCondition() = default;
@@ -45,9 +40,7 @@ bool ServiceWorkerRouterNotCondition::operator==(
 }
 
 bool ServiceWorkerRouterCondition::operator==(
-    const ServiceWorkerRouterCondition& other) const {
-  return get() == other.get();
-}
+    const ServiceWorkerRouterCondition& other) const = default;
 
 bool ServiceWorkerRouterSource::operator==(
     const ServiceWorkerRouterSource& other) const {
