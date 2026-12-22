@@ -502,7 +502,8 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     };
 
     // 1x1 (312x360): 2x2 tile grid fitting inside the card with no clipping,
-    // matching the prototype's 256px grid height and 21px/17px footer spacing.
+    // keeping 256px grid height and aligning the 18px link 19px above the card
+    // bottom edge (19px/19px).
     await setHostSize(312, 360);
     assertNoClipping();
     const hostRect = host.getBoundingClientRect();
@@ -510,8 +511,8 @@ suite('NewTabPageModulesChromeShortcutsWidgetTest', () => {
     const footerButtonRect =
         module.$.editShortcutsButton.getBoundingClientRect();
     assertTrue(Math.abs(gridRect.height - 256) <= 2);
-    assertTrue(Math.abs((footerButtonRect.top - gridRect.bottom) - 21) <= 2);
-    assertTrue(Math.abs((hostRect.bottom - footerButtonRect.bottom) - 17) <= 2);
+    assertTrue(Math.abs((footerButtonRect.top - gridRect.bottom) - 19) <= 2);
+    assertTrue(Math.abs((hostRect.bottom - footerButtonRect.bottom) - 19) <= 2);
     let rects = tiles.map(t => t.getBoundingClientRect());
     assertEquals(Math.round(rects[0]!.top), Math.round(rects[1]!.top));
     assertEquals(Math.round(rects[2]!.top), Math.round(rects[3]!.top));

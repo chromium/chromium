@@ -663,9 +663,9 @@ cr-icon {
   flex: none;
   gap: 8px;
   justify-content: space-between;
-  min-height: 28px;
+  min-height: 24px;
   min-width: 0;
-  padding-top: 2px;
+  padding-top: 6px;
 }
 
 .widget-text-button {

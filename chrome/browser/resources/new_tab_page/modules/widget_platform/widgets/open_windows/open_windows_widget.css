@@ -73,8 +73,10 @@
 }
 
 #footer {
+  align-items: center;
+  display: flex;
   flex-shrink: 0;
-  padding-block: 16px 6px;
+  padding-block: 19px 3px;
 }
 
 #openWindowButton {

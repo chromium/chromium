@@ -111,14 +111,14 @@ ntp-module-header {
   width: 100%;
 }
 
-/* Match the prototype's 56px footer band below the grid (52px .wc-foot + 4px
- * card bottom padding) with the 18px link centered at 21px above and 17px
- * below to the card edge, accounting for the wrapper's 16px bottom padding. */
+/* Align the 18px footer link 19px above the card bottom edge (3px + 16px
+ * wrapper padding) to match Drive, Calendar, Tab Resumption, and Launchpad
+ * while preserving the 40px footer height. */
 #footer {
   align-items: center;
   display: flex;
   flex-shrink: 0;
-  padding-block: 21px 1px;
+  padding-block: 19px 3px;
 }
 
 #editShortcutsButton {
