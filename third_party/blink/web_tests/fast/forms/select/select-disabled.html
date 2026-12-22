@@ -62,7 +62,9 @@ clickElement(select3);
 shouldBeTrue("internals.isSelectPopupVisible(select3)");
 select3.disabled = true;
 select3.offsetLeft;
-setTimeout(() => {
+// The focus fixup rule runs during "update the rendering", so the popup is
+// hidden only after the next frame.
+requestAnimationFrame(() => requestAnimationFrame(() => {
   shouldBeFalse("internals.isSelectPopupVisible(select3)");
 
   debug('Tests on select disable, value cannot be changed');
@@ -74,7 +76,7 @@ setTimeout(() => {
   eventSender.keyDown('c');
   shouldBeEqualToString('select4.value', 'b');
   finishJSTest();
-}, 0);
+}));
 </script>
 </body>
 </html>

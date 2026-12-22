@@ -1260,6 +1260,10 @@ class CORE_EXPORT Document : public ContainerNode,
   Element* FocusedElement() const { return focused_element_.Get(); }
   const FocusOptions* GetFocusOptions() const { return focus_options_.Get(); }
   void ClearFocusedElementIfNeeded();
+  // Ensures a rendering update, at the end of whose style-and-layout step
+  // ClearFocusedElementIfNeeded() re-checks the focused element's
+  // focusability. https://html.spec.whatwg.org/C/#focus-fixup-rule
+  void ScheduleFocusFixupCheck();
   // https://html.spec.whatwg.org/C/#has-pending-focus-reset
   // Set when the focused element is removed from the document (synchronous
   // focus fixup) while the document has focus, which also queues a mutation

@@ -866,6 +866,14 @@
       status: "stable",
     },
     {
+      // Defer the focus fixup for a focused element that becomes unfocusable
+      // through the hidden/tabindex/contenteditable/disabled attributes to
+      // rendering timing, instead of blurring it synchronously from the
+      // attribute change. https://crbug.com/40888574
+      name: "AsyncFocusFixup",
+      status: "experimental",
+    },
+    {
       // The transition to "running" after construction happens asynchronously.
       // Same for the transition to "suspended" after suspend() is called.
       // https://webaudio.github.io/web-audio-api/#AudioContext-constructors

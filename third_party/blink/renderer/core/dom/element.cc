@@ -4022,15 +4022,19 @@ void Element::AttributeChanged(const AttributeModificationParams& params) {
     }
     if (params.reason == AttributeModificationReason::kDirectly &&
         AdjustedFocusedElementInTreeScope() == this) {
-      // The attribute change may cause supportsFocus() to return false
-      // for the element which had focus.
-      //
-      // TODO(tkent): We should avoid updating style.  We'd like to check only
-      // DOM-level focusability here.
-      GetDocument().UpdateStyleAndLayoutTreeForElement(
-          this, DocumentUpdateReason::kFocus);
-      if (!IsFocusable() && !GetFocusableArea()) {
-        blur();
+      if (RuntimeEnabledFeatures::AsyncFocusFixupEnabled()) {
+        GetDocument().ScheduleFocusFixupCheck();
+      } else {
+        // The attribute change may cause supportsFocus() to return false
+        // for the element which had focus.
+        //
+        // TODO(tkent): We should avoid updating style.  We'd like to check
+        // only DOM-level focusability here.
+        GetDocument().UpdateStyleAndLayoutTreeForElement(
+            this, DocumentUpdateReason::kFocus);
+        if (!IsFocusable() && !GetFocusableArea()) {
+          blur();
+        }
       }
     }
   } else if (name == html_names::kSlotAttr) {

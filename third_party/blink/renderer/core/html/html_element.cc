@@ -955,8 +955,14 @@ void HTMLElement::AttributeChanged(const AttributeModificationParams& params) {
     EnsureElementInternals().DisabledAttributeChanged(
         DisabledChangedReason::kAttributeChanged);
     if (params.reason == AttributeModificationReason::kDirectly &&
-        IsDisabledFormControl() && AdjustedFocusedElementInTreeScope() == this)
-      blur();
+        IsDisabledFormControl() &&
+        AdjustedFocusedElementInTreeScope() == this) {
+      if (RuntimeEnabledFeatures::AsyncFocusFixupEnabled()) {
+        GetDocument().ScheduleFocusFixupCheck();
+      } else {
+        blur();
+      }
+    }
     return;
   }
   if (params.name == html_names::kReadonlyAttr &&
@@ -993,8 +999,13 @@ void HTMLElement::AttributeChanged(const AttributeModificationParams& params) {
   // adjustedFocusedElementInTreeScope() is not trivial. We should check
   // attribute names, then call adjustedFocusedElementInTreeScope().
   if (params.name == html_names::kHiddenAttr && !params.new_value.IsNull()) {
-    if (AdjustedFocusedElementInTreeScope() == this)
-      blur();
+    if (AdjustedFocusedElementInTreeScope() == this) {
+      if (RuntimeEnabledFeatures::AsyncFocusFixupEnabled()) {
+        GetDocument().ScheduleFocusFixupCheck();
+      } else {
+        blur();
+      }
+    }
   } else if (params.name == html_names::kSpellcheckAttr) {
     if (GetDocument().GetFrame()) {
       GetDocument().GetFrame()->GetSpellChecker().RespondToChangedEnablement(
@@ -1010,6 +1021,10 @@ void HTMLElement::AttributeChanged(const AttributeModificationParams& params) {
     }
     if (AdjustedFocusedElementInTreeScope() != this)
       return;
+    if (RuntimeEnabledFeatures::AsyncFocusFixupEnabled()) {
+      GetDocument().ScheduleFocusFixupCheck();
+      return;
+    }
     // The attribute change may cause IsFocusable() to return false
     // for the element which had focus.
     //

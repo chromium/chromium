@@ -3425,6 +3425,12 @@ void Document::ClearFocusedElementIfNeeded() {
   clear_focused_element_timer_.StartOneShot(base::TimeDelta(), FROM_HERE);
 }
 
+void Document::ScheduleFocusFixupCheck() {
+  if (LocalFrameView* view = View()) {
+    view->ScheduleAnimation();
+  }
+}
+
 void Document::ClearFocusedElementTimerFired(TimerBase*) {
   UpdateStyleAndLayoutTree();
 

@@ -10,7 +10,8 @@ window.onload = async function() {
     target.focus();
     shouldBe('document.activeElement', 'target');
     target.removeAttribute('href');
-    await new Promise(setTimeout);
+    // The focus fixup rule runs during "update the rendering".
+    await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)));
     shouldBe('document.activeElement', 'document.body');
 
     debug('Update href.');

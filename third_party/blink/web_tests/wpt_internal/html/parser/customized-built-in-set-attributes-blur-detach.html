@@ -12,8 +12,11 @@
   setup({ allow_uncaught_exception: true });
 
   // When the parser applies the token's `tabindex=""` with setAttribute(), the
-  // focused element becomes unfocusable and fires `blur`, and the blur handler
-  // removes the iframe whose document is being parsed.
+  // focused element becomes unfocusable, but focus fixup is deferred until
+  // rendering timing rather than blurring synchronously. The parser then
+  // reparents the focused element into the iframe document, which clears focus
+  // without a blur event (removal fixup), so the blur handler never runs and
+  // the iframe stays connected.
   function focusAndRemoveIframeOnBlur(element, iframe, state) {
     element.tabIndex = 0;
     // <script> is display: none by default, which makes it unfocusable.
@@ -21,6 +24,7 @@
     document.body.append(element);
     element.focus();
     state.focused = document.activeElement === element;
+    state.element = element;
     element.addEventListener("blur", () => {
       state.blurred = true;
       iframe.remove();
@@ -54,8 +58,10 @@
     doc.close();
 
     assert_true(state.focused, "element was focused by the constructor");
-    assert_true(state.blurred, "blur fired during setAttribute()");
-    assert_false(iframe.isConnected, "blur handler removed the iframe");
+    assert_false(state.blurred, "blur is deferred past setAttribute()");
+    assert_true(iframe.isConnected, "iframe was not removed");
+    assert_not_equals(document.activeElement, state.element,
+                      "focus was reset when the parser moved the element");
   }
 
   test((t) => {
