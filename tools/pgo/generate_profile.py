@@ -29,6 +29,7 @@ import json
 import logging
 import os
 import pathlib
+import re
 import shutil
 import subprocess
 import sys
@@ -769,11 +770,13 @@ def run_benchmark(benchmark: Benchmark, args: OptionsNamespace):
     )
 
     # Include the story suffix since per-story benchmarks use
-    # [name, --story=s].
+    # [name, --story=s]. Sanitize characters such as '?', '&', and '=' that
+    # appear in media_cases story names and break Windows paths or glob.
     name = benchmark.name
     if len(benchmark_args) > 1 and benchmark_args[1].startswith('--story='):
         story_name = benchmark_args[1].split('=', 1)[1]
-        name += f'_{story_name}'
+        safe_story_name = re.sub(r'[^A-Za-z0-9._-]', '_', story_name)
+        name += f'_{safe_story_name}'
 
     # Clean up intermediate files from previous runs.
     profraw_path = f'{args.profiledir}/{name}/raw'
@@ -1307,6 +1310,14 @@ def main():
         )
     benchmarks.append(Benchmark('jetstream3.crossbench', jetstream_args))
 
+    # Exercise Web Audio FFT (rustfft).
+    benchmarks.append(
+        Benchmark(
+            'blink_perf_webaudio',
+            ['blink_perf.webaudio', r'--story-filter=convolver-node\.html$'],
+        )
+    )
+
     # These benchmarks require special access permissions:
     # https://www.chromium.org/developers/telemetry/upload_to_cloud_storage/#request-access-for-google-partners
     if not args.run_public_benchmarks_only:
@@ -1317,6 +1328,18 @@ def main():
                 [
                     f'system_health.common_{platform}',
                     '--run-abridged-story-set',
+                ],
+            )
+        )
+
+        # Exercise MP3 and Vorbis software audio decoding (symphonia).
+        benchmarks.append(
+            Benchmark(
+                'media_audio',
+                [
+                    f'media.{platform}',
+                    '--story-tag-filter=audio_only',
+                    '--story-filter=seek',
                 ],
             )
         )

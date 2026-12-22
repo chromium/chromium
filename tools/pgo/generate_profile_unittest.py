@@ -311,6 +311,37 @@ class RunBenchmarkTest(unittest.TestCase):
             )
             kill_mock.assert_called_once_with([proc], max_wait_seconds=30)
 
+    def test_sanitizes_special_chars_in_story_profile_dir(self):
+        with tempfile.TemporaryDirectory() as tmpdir:
+            args = _make_cli_args(tmpdir)
+            benchmark = generate_profile.Benchmark(
+                'media_audio',
+                [
+                    'media.mobile',
+                    '--story=video.html?src=tulip2.mp3&type=audio&seek',
+                ],
+            )
+            with (
+                mock.patch.object(generate_profile.sys, 'platform', 'linux'),
+                mock.patch.object(generate_profile.subprocess, 'run'),
+                mock.patch.object(
+                    generate_profile,
+                    '_find_builddir_processes',
+                    return_value=[],
+                ),
+                mock.patch.object(
+                    generate_profile, '_wait_for_builddir_processes'
+                ),
+            ):
+                generate_profile.run_benchmark(benchmark, args)
+
+            expected_dir = os.path.join(
+                args.profiledir,
+                'media_audio_video.html_src_tulip2.mp3_type_audio_seek',
+                'raw',
+            )
+            self.assertTrue(os.path.isdir(expected_dir))
+
 
 class RunBenchmarkWithRepeatsTest(unittest.TestCase):
     def test_retries_on_lingering_processes_error(self):
