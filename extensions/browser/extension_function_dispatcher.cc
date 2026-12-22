@@ -10,6 +10,7 @@
 #include <utility>
 
 #include "base/debug/crash_logging.h"
+#include "base/feature_list.h"
 #include "base/functional/bind.h"
 #include "base/json/json_string_value_serializer.h"
 #include "base/lazy_instance.h"
@@ -60,6 +61,7 @@
 #include "extensions/common/mojom/response_wrapper.mojom.h"
 #include "extensions/common/trace_util.h"
 #include "mojo/public/cpp/bindings/message.h"
+#include "third_party/blink/public/common/features.h"
 
 using content::BrowserThread;
 using perfetto::protos::pbzero::ChromeTrackEvent;
@@ -104,8 +106,6 @@ std::optional<bad_message::BadMessageReason> ValidateRequest(
           /*include_user_scripts=*/true)) {
     return bad_message::EFD_INVALID_EXTENSION_ID_FOR_PROCESS;
   }
-
-  // TODO(crbug.com/40055124): Validate `params.user_gesture`.
 
   return std::nullopt;
 }
@@ -555,14 +555,24 @@ ExtensionFunctionDispatcher::CreateExtensionFunction(
     function->set_source_url(*render_frame_host_url);
   }
 
-  if (params_without_args.user_gesture &&
-      !params_without_args.extension_id.empty()) {
+  // For frame requests, validate `user_gesture` against browser-side
+  // `RenderFrameHost::HasTransientUserActivation()` when
+  // `kTrustedUserActivationTriggers` is enabled so a compromised renderer
+  // cannot spoof it. Service worker requests are not validated here because
+  // their gesture is synthesized in the renderer and has no `RenderFrameHost`.
+  const bool validate_frame_user_gesture = base::FeatureList::IsEnabled(
+      blink::features::kTrustedUserActivationTriggers);
+  const bool has_user_gesture =
+      params_without_args.user_gesture &&
+      (!validate_frame_user_gesture || is_worker_request ||
+       (render_frame_host && render_frame_host->HasTransientUserActivation()));
+  if (has_user_gesture && !params_without_args.extension_id.empty()) {
     ExtensionUserActivationService::Get(browser_context_)
         ->NotifyUserActivation(params_without_args.extension_id);
   }
 
   function->set_has_callback(params_without_args.has_callback);
-  function->set_user_gesture(params_without_args.user_gesture);
+  function->set_user_gesture(has_user_gesture);
   function->set_extension(extension);
   if (params_without_args.js_callstack.has_value()) {
     function->set_js_callstack(*params_without_args.js_callstack);
