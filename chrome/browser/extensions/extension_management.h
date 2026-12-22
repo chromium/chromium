@@ -26,6 +26,7 @@
 #include "extensions/buildflags/buildflags.h"
 #include "extensions/common/extension_id.h"
 #include "extensions/common/manifest.h"
+#include "third_party/abseil-cpp/absl/container/flat_hash_map.h"
 #include "third_party/abseil-cpp/absl/container/flat_hash_set.h"
 
 static_assert(BUILDFLAG(ENABLE_EXTENSIONS_CORE));
@@ -291,9 +292,13 @@ class ExtensionManagement : public KeyedService,
   }
 
  private:
+  // Refresh() inserts policy-listed IDs one at a time, and enterprise policies
+  // (e.g. ExtensionInstallBlocklist) can list thousands. flat_map inserts are
+  // O(n), making that O(n^2) on the startup path. Iteration order is not
+  // relied upon, so use a hash map (O(1) inserts).
   using SettingsIdMap =
-      base::flat_map<ExtensionId,
-                     std::unique_ptr<internal::IndividualSettings>>;
+      absl::flat_hash_map<ExtensionId,
+                          std::unique_ptr<internal::IndividualSettings>>;
   using SettingsUpdateUrlMap =
       base::flat_map<std::string,
                      std::unique_ptr<internal::IndividualSettings>>;

@@ -20,6 +20,7 @@
 #include "base/values.h"
 #include "base/version_info/channel.h"
 #include "chrome/browser/enterprise/browser_management/management_service_factory.h"
+#include "chrome/browser/extensions/extension_management_constants.h"
 #include "chrome/browser/extensions/extension_management_internal.h"
 #include "chrome/browser/extensions/extension_management_test_util.h"
 #include "chrome/browser/extensions/external_policy_loader.h"
@@ -28,6 +29,7 @@
 #include "chrome/common/extensions/api/agent/agent_info.h"
 #include "chrome/common/pref_names.h"
 #include "chrome/test/base/testing_profile.h"
+#include "components/crx_file/id_util.h"
 #include "components/enterprise/browser/reporting/common_pref_names.h"
 #include "components/policy/core/common/management/scoped_management_service_override_for_testing.h"
 #include "components/sync_preferences/testing_pref_service_syncable.h"
@@ -615,6 +617,49 @@ TEST_F(ExtensionManagementServiceTest, LegacyInstallForcelist) {
   SetPref(false, pref_names::kInstallForceList, forced_list_pref.Clone());
   EXPECT_EQ(GetInstallationModeById(kTargetExtension),
             ManagedInstallationMode::kAllowed);
+}
+
+// Verify that the install lists contain exactly the matching IDs when many
+// entries of different modes are stored in the unordered per-ID map.
+TEST_F(ExtensionManagementServiceTest, InstallListsByModeWithManyIds) {
+  constexpr int kIdCount = 300;
+  base::ListValue denied_list;
+  base::DictValue settings_pref;
+  base::DictValue expected_forced;
+  base::DictValue expected_recommended;
+  for (int i = 0; i < kIdCount; ++i) {
+    const std::string id =
+        crx_file::id_util::GenerateId(base::NumberToString(i));
+    const std::string update_url =
+        base::StringPrintf("http://example.com/update_%d", i);
+    if (i % 3 == 2) {
+      // Blocklisted IDs are stored in the per-ID map, unlike blocked
+      // ExtensionSettings entries for uninstalled extensions, which are
+      // deferred.
+      denied_list.Append(id);
+      continue;
+    }
+    const char* mode = schema_constants::kForceInstalled;
+    if (i % 3 == 0) {
+      ExternalPolicyLoader::AddExtension(expected_forced, id, update_url);
+    } else {
+      mode = schema_constants::kNormalInstalled;
+      ExternalPolicyLoader::AddExtension(expected_recommended, id, update_url);
+    }
+    settings_pref.Set(id, base::DictValue()
+                              .Set(schema_constants::kInstallationMode, mode)
+                              .Set(schema_constants::kUpdateUrl, update_url));
+  }
+  SetPref(/*managed=*/true, pref_names::kInstallDenyList,
+          base::Value(std::move(denied_list)));
+  SetPref(/*managed=*/true, pref_names::kExtensionManagement,
+          std::move(settings_pref));
+
+  EXPECT_EQ(expected_forced.size(), static_cast<size_t>(kIdCount / 3));
+  EXPECT_EQ(expected_recommended.size(), static_cast<size_t>(kIdCount / 3));
+  EXPECT_EQ(extension_management_->GetForceInstallList(), expected_forced);
+  EXPECT_EQ(extension_management_->GetRecommendedInstallList(),
+            expected_recommended);
 }
 
 // Verify that update url is overridden for extensions specified in

@@ -1116,12 +1116,22 @@ base::DictValue ExtensionManagement::GetInstallListByMode(
             installation_mode == ManagedInstallationMode::kRecommended,
         base::NotFatalUntil::M161);
 
-  base::DictValue extension_dict;
-  for (const auto& [id, settings] : settings_by_id_) {
-    if (settings->installation_mode == installation_mode) {
-      ExternalPolicyLoader::AddExtension(extension_dict, id,
-                                         settings->update_url);
+  // `settings_by_id_` is unordered. Add IDs in sorted order so each insert
+  // appends to the flat_map-backed DictValue instead of shifting existing
+  // entries, which would be O(n^2) for large lists.
+  std::vector<const SettingsIdMap::value_type*> matching_settings;
+  for (const auto& entry : settings_by_id_) {
+    if (entry.second->installation_mode == installation_mode) {
+      matching_settings.push_back(&entry);
     }
+  }
+  std::ranges::sort(matching_settings, {}, &SettingsIdMap::value_type::first);
+
+  base::DictValue extension_dict;
+  extension_dict.reserve(matching_settings.size());
+  for (const auto* entry : matching_settings) {
+    ExternalPolicyLoader::AddExtension(extension_dict, entry->first,
+                                       entry->second->update_url);
   }
   return extension_dict;
 }
