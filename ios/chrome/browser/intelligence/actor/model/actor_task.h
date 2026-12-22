@@ -44,6 +44,10 @@ class Browser;
 class BrowserList;
 class WebStateList;
 
+namespace TabInsertion {
+struct Params;
+}  // namespace TabInsertion
+
 namespace web {
 class NavigationContext;
 class WebState;
@@ -400,6 +404,12 @@ class ActorTask : public web::WebStateObserver,
   void ControlWebState(WebStateList* web_state_list,
                        web::WebState* web_state,
                        bool in_background);
+
+  // Configures `params` for a task-created tab, placing it next to
+  // `anchor_web_state` when it belongs to `web_state_list`.
+  static void ConfigureTabInsertion(const WebStateList& web_state_list,
+                                    const web::WebState* anchor_web_state,
+                                    TabInsertion::Params& params);
 
   // Inserts a new WebState with `load_params` in `browser`, next to
   // `anchor_web_state` if it is in `browser`, and makes the task control it.

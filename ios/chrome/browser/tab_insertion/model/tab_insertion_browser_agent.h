@@ -11,6 +11,7 @@
 #import "ios/chrome/browser/shared/model/browser/browser_user_data.h"
 #import "ios/chrome/browser/shared/model/web_state_list/tab_group.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/sustained_page_mode.h"
 
 namespace web {
 class WebState;
@@ -70,6 +71,10 @@ struct Params {
   // The tab group where the tab should be inserted (if null and
   // `insert_in_group` is true, the tab is inserted in a new tab group).
   base::WeakPtr<const TabGroup> tab_group;
+
+  // The sustained page mode set on the inserted `WebState` before anything is
+  // loaded in it. Stored without realizing an unrealized `WebState`.
+  web::SustainedPageMode sustained_page_mode = web::SustainedPageMode::kDefault;
 };
 
 }  // namespace TabInsertion

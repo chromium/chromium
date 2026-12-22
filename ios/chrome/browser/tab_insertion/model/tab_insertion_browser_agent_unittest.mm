@@ -4,17 +4,27 @@
 
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 
+#import <memory>
+#import <utility>
+
+#import "base/functional/callback_helpers.h"
 #import "base/memory/raw_ptr.h"
+#import "base/test/scoped_feature_list.h"
 #import "ios/chrome/browser/sessions/model/session_restoration_service.h"
 #import "ios/chrome/browser/sessions/model/session_restoration_service_factory.h"
+#import "ios/chrome/browser/sessions/model/test_session_restoration_service.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/test/test_browser.h"
 #import "ios/chrome/browser/shared/model/profile/test/test_profile_ios.h"
 #import "ios/chrome/browser/shared/model/web_state_list/test/fake_web_state_list_delegate.h"
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/url_loading/model/new_tab_animation_tab_helper.h"
+#import "ios/web/common/features.h"
 #import "ios/web/public/navigation/navigation_manager.h"
 #import "ios/web/public/navigation/referrer.h"
+#import "ios/web/public/session/proto/storage.pb.h"
+#import "ios/web/public/sustained_page_mode.h"
+#import "ios/web/public/test/fakes/fake_web_state.h"
 #import "ios/web/public/test/web_task_environment.h"
 #import "testing/platform_test.h"
 
@@ -134,6 +144,78 @@ TEST_F(TabInsertionBrowserAgentTest, InsertUrlLazyLoad) {
   EXPECT_EQ(unrealized_web_state_in_foreground,
             browser_->GetWebStateList()->GetWebStateAt(1));
   EXPECT_TRUE(unrealized_web_state_in_foreground->IsRealized());
+}
+
+// Records the requested mode even when the platform provider does not support
+// sustained page mode.
+class RecordingWebState final : public web::FakeWebState {
+ public:
+  bool SetSustainedPageMode(web::SustainedPageMode mode) override {
+    requested_mode = mode;
+    return false;
+  }
+
+  web::SustainedPageMode requested_mode = web::SustainedPageMode::kDefault;
+};
+
+// Supplies a recording tab on the first request and real lazy tabs thereafter.
+class LazyTabRestorationService final : public TestSessionRestorationService {
+ public:
+  std::unique_ptr<web::WebState> CreateUnrealizedWebState(
+      Browser* browser,
+      web::proto::WebStateStorage storage) override {
+    if (next_tab) {
+      return std::move(next_tab);
+    }
+
+    return TestSessionRestorationService::CreateUnrealizedWebState(
+        browser, std::move(storage));
+  }
+
+  std::unique_ptr<RecordingWebState> next_tab =
+      std::make_unique<RecordingWebState>();
+};
+
+using LazyTabInsertionTest = PlatformTest;
+
+// Tests that the mode reaches a background tab without realizing it.
+TEST_F(LazyTabInsertionTest, RequestsActiveModeWithoutRealizingTab) {
+  base::test::ScopedFeatureList feature_list(web::features::kSustainedPageMode);
+  web::WebTaskEnvironment task_environment;
+  auto service = std::make_unique<LazyTabRestorationService>();
+  RecordingWebState* tab = service->next_tab.get();
+  tab->SetIsRealized(false);
+  TestProfileIOS::Builder builder;
+  builder.AddTestingFactory(SessionRestorationServiceFactory::GetInstance(),
+                            base::ReturnValueOnce(std::move(service)));
+  std::unique_ptr<TestProfileIOS> profile = std::move(builder).Build();
+  TestBrowser browser(profile.get(),
+                      std::make_unique<FakeWebStateListDelegate>(
+                          /*force_realization_on_activation=*/true));
+  SessionRestorationService* restoration_service =
+      SessionRestorationServiceFactory::GetForProfile(profile.get());
+  restoration_service->SetSessionID(&browser, "browser");
+  TabInsertionBrowserAgent::CreateForBrowser(&browser);
+  TabInsertionBrowserAgent* agent =
+      TabInsertionBrowserAgent::FromBrowser(&browser);
+
+  // The first tab is always activated, even for a background insertion.
+  web::NavigationManager::WebLoadParams load_params{GURL(kURL1)};
+  agent->InsertWebState(load_params, TabInsertion::Params());
+  TabInsertion::Params params;
+  params.in_background = true;
+  params.instant_load = false;
+  params.sustained_page_mode = web::SustainedPageMode::kActive;
+  web::WebState* inserted = agent->InsertWebState(load_params, params);
+  // Only a real `WebState` exercises the web layer's realization behavior.
+  web::WebState* real_tab = agent->InsertWebState(load_params, params);
+  restoration_service->Disconnect(&browser);
+
+  ASSERT_EQ(inserted, tab);
+  EXPECT_EQ(tab->requested_mode, web::SustainedPageMode::kActive);
+  EXPECT_FALSE(tab->IsRealized());
+  ASSERT_NE(real_tab, nullptr);
+  EXPECT_FALSE(real_tab->IsRealized());
 }
 
 TEST_F(TabInsertionBrowserAgentTest, AppendUrlSingle) {

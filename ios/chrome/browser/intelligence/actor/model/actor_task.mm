@@ -44,6 +44,7 @@
 #import "ios/chrome/browser/intelligence/actor/tools/public/actor_tool_types.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/logging_util.h"
 #import "ios/chrome/browser/intelligence/actor/tools/utils/profile_context_resolver.h"
+#import "ios/chrome/browser/intelligence/features/features.h"
 #import "ios/chrome/browser/shared/model/browser/browser.h"
 #import "ios/chrome/browser/shared/model/browser/browser_list.h"
 #import "ios/chrome/browser/shared/model/web_state_list/browser_util.h"
@@ -51,6 +52,7 @@
 #import "ios/chrome/browser/shared/model/web_state_list/web_state_list.h"
 #import "ios/chrome/browser/tab_insertion/model/tab_insertion_browser_agent.h"
 #import "ios/web/public/navigation/navigation_context.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/web_state.h"
 #import "url/gurl.h"
 #import "url/url_constants.h"
@@ -852,6 +854,35 @@ web::WebState* ActorTask::InsertWebState(
       GetFirstLiveControlledWebState(controlled_web_states_));
 }
 
+// static
+void ActorTask::ConfigureTabInsertion(const WebStateList& web_state_list,
+                                      const web::WebState* anchor_web_state,
+                                      TabInsertion::Params& params) {
+  // `ControlWebState()` activates the tab once the task controls it.
+  params.in_background = true;
+  if (IsActorSustainedPageModeEnabled()) {
+    params.sustained_page_mode = web::SustainedPageMode::kActive;
+  }
+
+  if (!anchor_web_state) {
+    return;
+  }
+
+  const int anchor_index = web_state_list.GetIndexOfWebState(anchor_web_state);
+  if (anchor_index == WebStateList::kInvalidIndex) {
+    return;
+  }
+
+  // A tab inserted after the last tab of a group would otherwise be left out.
+  if (const TabGroup* group =
+          web_state_list.GetGroupOfWebStateAt(anchor_index)) {
+    params.insert_in_group = true;
+    params.tab_group = group->GetWeakPtr();
+  }
+  // An unpinned tab can't go among the pinned tabs.
+  params.index = std::max(anchor_index + 1, web_state_list.pinned_tabs_count());
+}
+
 web::WebState* ActorTask::InsertWebStateInBrowser(
     Browser* browser,
     const web::NavigationManager::WebLoadParams& load_params,
@@ -865,28 +896,7 @@ web::WebState* ActorTask::InsertWebStateInBrowser(
 
   WebStateList* web_state_list = browser->GetWebStateList();
   TabInsertion::Params insertion_params;
-  // The tab is activated by `ControlWebState()`, once the task controls it.
-  insertion_params.in_background = true;
-
-  if (anchor_web_state) {
-    const int anchor_index =
-        web_state_list->GetIndexOfWebState(anchor_web_state);
-    if (anchor_index != WebStateList::kInvalidIndex) {
-      // The new tab joins the tab group of `anchor_web_state`. This must be
-      // explicit, as a tab inserted after the last tab of a group is otherwise
-      // left out of the group.
-      if (const TabGroup* group =
-              web_state_list->GetGroupOfWebStateAt(anchor_index)) {
-        insertion_params.insert_in_group = true;
-        insertion_params.tab_group = group->GetWeakPtr();
-      }
-      // The new tab is not pinned, so it cannot go among the pinned tabs: it
-      // would otherwise be moved to the end of the list.
-      insertion_params.index =
-          std::max(anchor_index + 1, web_state_list->pinned_tabs_count());
-    }
-  }
-
+  ConfigureTabInsertion(*web_state_list, anchor_web_state, insertion_params);
   web::WebState* web_state =
       insertion_agent->InsertWebState(load_params, insertion_params);
   if (!web_state) {

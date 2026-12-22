@@ -63,8 +63,10 @@
 #import "ios/chrome/browser/url_loading/model/url_loading_browser_agent.h"
 #import "ios/chrome/browser/url_loading/model/url_loading_notifier_browser_agent.h"
 #import "ios/chrome/grit/ios_strings.h"
+#import "ios/web/common/features.h"
 #import "ios/web/public/js_messaging/web_frame.h"
 #import "ios/web/public/navigation/navigation_manager.h"
+#import "ios/web/public/sustained_page_mode.h"
 #import "ios/web/public/test/fakes/fake_navigation_context.h"
 #import "ios/web/public/test/fakes/fake_web_client.h"
 #import "ios/web/public/test/fakes/fake_web_frame.h"
@@ -418,17 +420,33 @@ class ObservationStartObserver : public AggregatedJournal::Observer {
       observation_{this};
 };
 
+// Returns `base_features` with `extra_features` appended.
+std::vector<base::test::FeatureRef> MergeFeatures(
+    std::vector<base::test::FeatureRef> base_features,
+    const std::vector<base::test::FeatureRef>& extra_features) {
+  base_features.insert(base_features.end(), extra_features.begin(),
+                       extra_features.end());
+
+  return base_features;
+}
+
 }  // namespace
 
 class ActorTaskTest : public PlatformTest {
  protected:
+  // Backgrounding is disabled by default so that general tests do not start
+  // the repeating heartbeat timer. `ActorTaskBackgroundingTest` enables it.
+  explicit ActorTaskTest(
+      const std::vector<base::test::FeatureRef>& extra_enabled_features = {},
+      const std::vector<base::test::FeatureRef>& extra_disabled_features = {})
+      : scoped_feature_list_(
+            MergeFeatures({kPageActionMenu, kActorTools, kGeminiActor},
+                          extra_enabled_features),
+            MergeFeatures({kEnableBackgroundContinuedProcessing},
+                          extra_disabled_features)) {}
+
   void SetUp() override {
     PlatformTest::SetUp();
-    // Backgrounding is disabled by default so that general tests do not start
-    // the repeating heartbeat timer. `ActorTaskBackgroundingTest` enables it.
-    scoped_feature_list_.InitWithFeatures(
-        {kPageActionMenu, kActorTools, kGeminiActor},
-        {kEnableBackgroundContinuedProcessing});
     profile_ = TestProfileIOS::Builder().Build();
     journal_ = std::make_unique<AggregatedJournal>();
     tool_factory_ = CreateToolFactory();
@@ -487,6 +505,15 @@ class ActorTaskTest : public PlatformTest {
   const std::vector<base::WeakPtr<web::WebState>>& GetControlledWebStates()
       const {
     return task_->controlled_web_states_;
+  }
+
+  // Returns the request before `WebState` applies its own support check.
+  web::SustainedPageMode RequestedTabMode() const {
+    TestBrowser browser(profile_.get());
+    TabInsertion::Params params;
+    ActorTask::ConfigureTabInsertion(*browser.GetWebStateList(),
+                                     /*anchor_web_state=*/nullptr, params);
+    return params.sustained_page_mode;
   }
 
   void SetTaskState(ActorTaskState state) { task_->SetState(state); }
@@ -595,6 +622,8 @@ class ActorTaskTest : public PlatformTest {
     return main_frame_ptr;
   }
 
+  // Declared and initialized before `task_environment_` so feature overrides
+  // are active before thread-pool startup and outlive its shutdown.
   base::test::ScopedFeatureList scoped_feature_list_;
   web::WebTaskEnvironment task_environment_{
       base::test::TaskEnvironment::TimeSource::MOCK_TIME};
@@ -6117,6 +6146,32 @@ TEST_F(ActorTaskTest, DestroyingOnlyLoadingWebStateCompletesDeferredAct) {
   ASSERT_EQ(1u, result.action_results.size());
   EXPECT_TRUE(result.action_results[0].tool_result.IsOk());
   EXPECT_EQ(0, stop_request_count_);
+}
+
+class ActorTaskInsertWebStateTest : public ActorTaskTest {
+ protected:
+  ActorTaskInsertWebStateTest()
+      : ActorTaskTest(
+            {web::features::kSustainedPageMode, kActorSustainedPageMode}) {}
+};
+
+// Tests that a task requests sustained page mode at insertion, even if the
+// web provider on the device cannot honor the request.
+TEST_F(ActorTaskInsertWebStateTest, RequestsActiveModeAtInsertion) {
+  EXPECT_EQ(RequestedTabMode(), web::SustainedPageMode::kActive);
+}
+
+class ActorTaskInsertWebStateFeatureDisabledTest : public ActorTaskTest {
+ protected:
+  ActorTaskInsertWebStateFeatureDisabledTest()
+      : ActorTaskTest({web::features::kSustainedPageMode},
+                      {kActorSustainedPageMode}) {}
+};
+
+// Tests that the web feature alone does not opt a task-created tab in.
+TEST_F(ActorTaskInsertWebStateFeatureDisabledTest,
+       RequestsDefaultModeAtInsertion) {
+  EXPECT_EQ(RequestedTabMode(), web::SustainedPageMode::kDefault);
 }
 
 }  // namespace actor

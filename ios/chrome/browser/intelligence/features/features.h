@@ -323,7 +323,8 @@ BASE_DECLARE_FEATURE_PARAM(bool, kActorSuppressDialogsJsDialogsFeatureParam);
 BASE_DECLARE_FEATURE(kActorSustainedPageMode);
 
 // Returns whether the sustained page mode is enabled for the
-// actor.
+// actor (requires `web::features::kSustainedPageMode`,
+// `kActorTools`, and `kActorSustainedPageMode`).
 bool IsActorSustainedPageModeEnabled();
 
 // Feature flag for Model based page classification experiment.

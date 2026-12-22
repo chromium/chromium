@@ -34,7 +34,8 @@ inline constexpr char kActorSustainedPageModeName[] =
     "Actor Sustained Page Mode";
 inline constexpr char kActorSustainedPageModeDescription[] =
     "When enabled, uses sustained page mode for tabs controlled by an actor "
-    "task. Requires iOS Actor Tools (kActorTools) to be enabled.";
+    "task. Requires iOS Actor Tools (kActorTools) and Web Sustained Page Mode "
+    "to be enabled.";
 
 inline constexpr char kAiSubscriptionAvatarRingFollowupIosName[] =
     "AiAvatarFollowupRing";

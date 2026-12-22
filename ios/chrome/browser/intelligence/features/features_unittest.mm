@@ -25,6 +25,7 @@
 #import "ios/chrome/test/ios_chrome_scoped_testing_local_state.h"
 #import "ios/chrome/test/ios_chrome_scoped_testing_variations_service.h"
 #import "ios/chrome/test/testing_application_context.h"
+#import "ios/web/common/features.h"
 #import "testing/gtest/include/gtest/gtest.h"
 #import "testing/platform_test.h"
 #import "ui/base/device_form_factor.h"
@@ -571,12 +572,14 @@ TEST_F(ActorFeaturesTest,
 }
 
 // Tests that `IsActorSustainedPageModeEnabled()` is false by
-// default, even when `kActorTools` is enabled.
+// default, even when `web::features::kSustainedPageMode` and
+// `kActorTools` are enabled.
 TEST_F(ActorFeaturesTest, SustainedPageModeDisabledByDefault) {
   EXPECT_FALSE(IsActorSustainedPageModeEnabled());
 
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitAndEnableFeature(kActorTools);
+  scoped_feature_list.InitWithFeatures(
+      {web::features::kSustainedPageMode, kActorTools}, {});
   EXPECT_FALSE(IsActorSustainedPageModeEnabled());
 }
 
@@ -584,19 +587,36 @@ TEST_F(ActorFeaturesTest, SustainedPageModeDisabledByDefault) {
 // when `kActorSustainedPageMode` is enabled without `kActorTools`.
 TEST_F(ActorFeaturesTest, SustainedPageModeRequiresActorTools) {
   base::test::ScopedFeatureList scoped_feature_list;
-  scoped_feature_list.InitWithFeatures({kActorSustainedPageMode},
-                                       {kActorTools});
+  scoped_feature_list.InitWithFeatures(
+      {web::features::kSustainedPageMode, kActorSustainedPageMode},
+      {kActorTools});
+  EXPECT_FALSE(IsActorSustainedPageModeEnabled());
+}
+
+// Fixture without a task environment so sustained-page feature tests can scope
+// `base::test::ScopedFeatureList` overrides directly without racing worker
+// threads.
+class ActorSustainedPageModeFeaturesTest : public PlatformTest {};
+
+// Tests that `IsActorSustainedPageModeEnabled()` returns false
+// when `web::features::kSustainedPageMode` is disabled.
+TEST_F(ActorSustainedPageModeFeaturesTest,
+       SustainedPageModeRequiresWebFeature) {
+  base::test::ScopedFeatureList scoped_feature_list;
+  scoped_feature_list.InitWithFeatures({kActorTools, kActorSustainedPageMode},
+                                       {web::features::kSustainedPageMode});
   EXPECT_FALSE(IsActorSustainedPageModeEnabled());
 }
 
 // Tests that `IsActorSustainedPageModeEnabled()` returns true when
-// `kActorTools` and `kActorSustainedPageMode` are enabled, even
-// when `kPageActionMenu`, `kGeminiActor`, and
-// `kEnableBackgroundContinuedProcessing` are disabled.
+// `web::features::kSustainedPageMode`, `kActorTools`, and
+// `kActorSustainedPageMode` are enabled, even when
+// `kPageActionMenu`, `kGeminiActor`, and `kEnableBackgroundContinuedProcessing`
+// are disabled.
 TEST_F(ActorFeaturesTest, SustainedPageModeIgnoresProviderSpecificFlags) {
   base::test::ScopedFeatureList scoped_feature_list;
   scoped_feature_list.InitWithFeatures(
-      {kActorTools, kActorSustainedPageMode},
+      {web::features::kSustainedPageMode, kActorTools, kActorSustainedPageMode},
       {kPageActionMenu, kGeminiActor, kEnableBackgroundContinuedProcessing});
   EXPECT_TRUE(IsActorSustainedPageModeEnabled());
 }

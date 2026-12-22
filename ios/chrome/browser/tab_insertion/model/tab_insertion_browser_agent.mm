@@ -81,6 +81,11 @@ web::WebState* TabInsertionBrowserAgent::InsertWebState(
   }
   DCHECK(web_state);
 
+  if (tab_insertion_params.sustained_page_mode !=
+      web::SustainedPageMode::kDefault) {
+    web_state->SetSustainedPageMode(tab_insertion_params.sustained_page_mode);
+  }
+
   if (tab_insertion_params.should_show_start_surface) {
     NewTabPageTabHelper::CreateForWebState(web_state.get());
     NewTabPageTabHelper::FromWebState(web_state.get())

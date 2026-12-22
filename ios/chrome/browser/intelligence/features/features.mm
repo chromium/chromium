@@ -30,6 +30,7 @@
 #import "ios/chrome/browser/shared/model/application_context/application_context.h"
 #import "ios/chrome/browser/shared/public/features/features.h"
 #import "ios/chrome/browser/tabs/model/inactive_tabs/features.h"
+#import "ios/web/common/features.h"
 #import "ui/base/device_form_factor.h"
 
 BASE_FEATURE(kEnhancedCalendar, base::FEATURE_DISABLED_BY_DEFAULT);
@@ -859,8 +860,11 @@ bool ShouldPromptUserForActorNavigationToNewOrigins() {
 BASE_FEATURE(kActorSustainedPageMode, base::FEATURE_DISABLED_BY_DEFAULT);
 
 bool IsActorSustainedPageModeEnabled() {
+  // The web feature is checked last so that only clients with the actor
+  // features enabled activate its field trial.
   return IsActorEnabled() &&
-         base::FeatureList::IsEnabled(kActorSustainedPageMode);
+         base::FeatureList::IsEnabled(kActorSustainedPageMode) &&
+         web::features::IsSustainedPageModeEnabled();
 }
 
 BASE_FEATURE(kModelBasedPageClassification, base::FEATURE_DISABLED_BY_DEFAULT);
