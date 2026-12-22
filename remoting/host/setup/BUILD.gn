@@ -78,6 +78,8 @@ static_library("common") {
       "daemon_controller_delegate_win.h",
     ]
     deps += [
+      "//remoting/host/win:config_dir_security",
+      "//remoting/host/win:file_security_util",
       "//remoting/host/win:remoting_lib_idl",
       "//remoting/host/win:security_descriptor",
     ]

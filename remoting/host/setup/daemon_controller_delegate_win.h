@@ -8,6 +8,7 @@
 #include <optional>
 
 #include "base/files/file_path.h"
+#include "base/time/time.h"
 #include "base/values.h"
 #include "remoting/host/setup/daemon_controller.h"
 
@@ -40,6 +41,16 @@ class DaemonControllerDelegateWin : public DaemonController::Delegate {
   void set_config_dir_for_testing(const base::FilePath& config_dir) {
     config_dir_ = config_dir;
   }
+
+ protected:
+  // Starts the Windows host service. Virtual for unit tests so they do not
+  // mutate the live SCM service.
+  virtual bool StartDaemon();
+
+  // Sleeps before retrying after a transient sharing or lock violation.
+  // Virtual for unit tests so retry behavior can be tested deterministically
+  // without sleeping.
+  virtual void SleepForTransientRetry(base::TimeDelta delay);
 
  private:
   base::FilePath config_dir_;

@@ -1071,6 +1071,7 @@ source_set("unit_tests") {
       "//remoting/host/installer/win/mini_installer:unit_tests",
       "//remoting/host/installer/win/setup:unit_tests",
       "//remoting/host/win:file_security_test_support",
+      "//remoting/host/win:file_security_util",
       "//remoting/host/win:security_descriptor",
     ]
   }
