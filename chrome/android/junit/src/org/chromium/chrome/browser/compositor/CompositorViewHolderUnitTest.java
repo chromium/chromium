@@ -1839,11 +1839,11 @@ public class CompositorViewHolderUnitTest {
                 .getVirtualViews(anyList());
 
         mCompositorViewHolder.onAccessibilityModeChanged(true);
-        assertNotNull(mCompositorViewHolder.mAccessibilityView);
+        View accessibilityView = mCompositorViewHolder.getAccessibilityViewForTesting();
+        assertNotNull(accessibilityView);
 
-        mCompositorViewHolder.mAccessibilityView.createAccessibilityNodeInfo();
-        var accessibilityProvider =
-                mCompositorViewHolder.mAccessibilityView.getAccessibilityNodeProvider();
+        accessibilityView.createAccessibilityNodeInfo();
+        var accessibilityProvider = accessibilityView.getAccessibilityNodeProvider();
         assertNotNull(accessibilityProvider);
         var nodeInfo = accessibilityProvider.createAccessibilityNodeInfo(0);
         Rect actualRect = new Rect();
@@ -1878,11 +1878,11 @@ public class CompositorViewHolderUnitTest {
                 .getVirtualViews(anyList());
 
         mCompositorViewHolder.onAccessibilityModeChanged(true);
-        assertNotNull(mCompositorViewHolder.mAccessibilityView);
+        View accessibilityView = mCompositorViewHolder.getAccessibilityViewForTesting();
+        assertNotNull(accessibilityView);
 
-        mCompositorViewHolder.mAccessibilityView.createAccessibilityNodeInfo();
-        var accessibilityProvider =
-                mCompositorViewHolder.mAccessibilityView.getAccessibilityNodeProvider();
+        accessibilityView.createAccessibilityNodeInfo();
+        var accessibilityProvider = accessibilityView.getAccessibilityNodeProvider();
         assertNotNull(accessibilityProvider);
         var nodeInfo = accessibilityProvider.createAccessibilityNodeInfo(0);
         Rect actualRect = new Rect();

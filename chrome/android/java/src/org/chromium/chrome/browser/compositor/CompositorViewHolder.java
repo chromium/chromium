@@ -10,9 +10,6 @@ import static org.chromium.build.NullUtil.assertNonNull;
 import static org.chromium.build.NullUtil.assumeNonNull;
 import static org.chromium.ui.accessibility.KeyboardFocusUtil.setFocus;
 import static org.chromium.ui.accessibility.KeyboardFocusUtil.setFocusOnFirstFocusableDescendant;
-import static org.chromium.ui.base.KeyNavigationUtil.isButtonActivate;
-import static org.chromium.ui.base.KeyNavigationUtil.isMoveFocusBackward;
-import static org.chromium.ui.base.KeyNavigationUtil.isMoveFocusForward;
 
 import static java.util.Collections.emptySet;
 
@@ -36,7 +33,6 @@ import android.view.PointerIcon;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
-import android.view.accessibility.AccessibilityEvent;
 import android.widget.FrameLayout;
 
 import androidx.annotation.Px;
@@ -55,7 +51,6 @@ import org.chromium.base.supplier.NonNullObservableSupplier;
 import org.chromium.base.supplier.ObservableSuppliers;
 import org.chromium.base.supplier.OneshotSupplier;
 import org.chromium.base.supplier.SettableNonNullObservableSupplier;
-import org.chromium.build.annotations.EnsuresNonNullIf;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 import org.chromium.chrome.R;
@@ -117,7 +112,6 @@ import org.chromium.ui.resources.AndroidResourceType;
 import org.chromium.ui.resources.ResourceManager;
 import org.chromium.ui.resources.dynamics.DynamicResourceLoader;
 import org.chromium.ui.util.AccessibilityUtil;
-import org.chromium.ui.util.MotionEventUtils;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -200,8 +194,6 @@ public class CompositorViewHolder extends FrameLayout
 
     private @Nullable TabModelSelectorTabModelObserver mTabModelSelectorTabModelObserver;
     private @Nullable BrowserControlsManager mBrowserControlsManager;
-    @VisibleForTesting @Nullable View mAccessibilityView;
-    private @Nullable CompositorAccessibilityProvider mCompositorAccessibilityProvider;
 
     // State for SideUI.
     private @Nullable OneshotSupplier<SideUiStateProvider> mSideUiStateProviderSupplier;
@@ -223,12 +215,6 @@ public class CompositorViewHolder extends FrameLayout
      */
     // TODO(crbug.com/590252660): Set the tab of the second holder when Split View shows two tabs.
     @VisibleForTesting final ForegroundTabHolder[] mForegroundTabHolders;
-
-    /** The index of the {@link VirtualView} that has keyboard focus. */
-    private int mKeyboardFocusIndex = Integer.MIN_VALUE;
-
-    /** Which {@link SceneOverlay} currently holds the keyboard focus, or null. */
-    private @Nullable SceneOverlay mSceneOverlay;
 
     /**
      * The ContentView that the current drag started from. Used to send it ACTION_DRAG_ENDED if it
@@ -326,6 +312,14 @@ public class CompositorViewHolder extends FrameLayout
     private final CompositorTempBackgroundRemover mTempBackgroundRemover =
             new CompositorTempBackgroundRemover(
                     this, () -> mCompositorView, () -> mControlContainer);
+
+    private final CompositorFocusController mFocusController =
+            new CompositorFocusController(
+                    /* hostView= */ this,
+                    /* layoutManagerHost= */ this,
+                    () -> mLayoutManager,
+                    () -> mNativeInitialized,
+                    () -> mCanBeFocusable);
 
     private boolean mHasDrawnOnce;
 
@@ -1057,12 +1051,7 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public boolean dispatchHoverEvent(MotionEvent e) {
-        if (mCompositorAccessibilityProvider != null) {
-            if (mCompositorAccessibilityProvider.dispatchHoverEvent(e)) {
-                return true;
-            }
-        }
-        return super.dispatchHoverEvent(e);
+        return mFocusController.dispatchHoverEvent(e) || super.dispatchHoverEvent(e);
     }
 
     @Override
@@ -2113,15 +2102,7 @@ public class CompositorViewHolder extends FrameLayout
     @Override
     public void onDetachedFromWindow() {
         super.onDetachedFromWindow();
-
-        // Removes the accessibility node provider from this view.
-        if (mCompositorAccessibilityProvider != null) {
-            assumeNonNull(mAccessibilityView);
-            mAccessibilityView.setAccessibilityDelegate(null);
-            mCompositorAccessibilityProvider = null;
-            removeView(mAccessibilityView);
-            mAccessibilityView = null;
-        }
+        mFocusController.removeAccessibilityProvider();
     }
 
     @Override
@@ -2385,70 +2366,15 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public void invalidateAccessibilityProvider() {
-        if (mCompositorAccessibilityProvider != null) {
-            mCompositorAccessibilityProvider.invalidateRoot();
-        }
+        mFocusController.invalidateAccessibilityProvider();
     }
 
     // ChromeAccessibilityUtil.Observer
 
     @Override
     public void onAccessibilityModeChanged(boolean enabled) {
-        // Instantiate and install the accessibility node provider on this view if necessary.
-        // This overrides any hover event listeners or accessibility delegates
-        // that may have been added elsewhere.
         assert mLayoutManager != null;
-        if (enabled && (mCompositorAccessibilityProvider == null)) {
-            mAccessibilityView =
-                    new View(getContext()) {
-                        boolean mIsCheckingForVirtualViews;
-                        final List<VirtualView> mVirtualViews = new ArrayList<>();
-
-                        /**
-                         * Checks if there are any a11y focusable VirtualViews. If there are, set
-                         * the view to be View.IMPORTANT_FOR_ACCESSIBILITY_AUTO (and therefore
-                         * return true). If there are not, set the view to be
-                         * View.IMPORTANT_FOR_ACCESSIBILITY_NO (and therefore return false).
-                         *
-                         * @return Whether or not the view should be a11y focusable.
-                         */
-                        @Override
-                        public boolean isImportantForAccessibility() {
-                            if (mNativeInitialized && !mIsCheckingForVirtualViews) {
-                                mIsCheckingForVirtualViews = true;
-                                mVirtualViews.clear();
-                                mLayoutManager.getVirtualViews(mVirtualViews);
-                                int importantForAccessibility =
-                                        mVirtualViews.isEmpty()
-                                                ? View.IMPORTANT_FOR_ACCESSIBILITY_NO
-                                                : View.IMPORTANT_FOR_ACCESSIBILITY_AUTO;
-                                if (getImportantForAccessibility() != importantForAccessibility) {
-                                    setImportantForAccessibility(importantForAccessibility);
-                                    sendAccessibilityEvent(
-                                            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED);
-                                }
-                                mIsCheckingForVirtualViews = false;
-                            }
-
-                            return super.isImportantForAccessibility();
-                        }
-
-                        @Override
-                        public void onFocusChanged(
-                                boolean gainFocus,
-                                int direction,
-                                @Nullable Rect previouslyFocusedRect) {
-                            super.onFocusChanged(gainFocus, direction, previouslyFocusedRect);
-                            // Clear focus ring indicators.
-                            if (!gainFocus) resetKeyboardFocus();
-                        }
-                    };
-            addView(mAccessibilityView);
-            mCompositorAccessibilityProvider =
-                    new CompositorAccessibilityProvider(mAccessibilityView, () -> mLayoutManager);
-            ViewCompat.setAccessibilityDelegate(
-                    mAccessibilityView, mCompositorAccessibilityProvider);
-        }
+        if (enabled) mFocusController.installAccessibilityProvider();
     }
 
     private void updateFocusability(boolean focusable, boolean blockDescendants) {
@@ -2483,136 +2409,31 @@ public class CompositorViewHolder extends FrameLayout
 
     @Override
     public void resetKeyboardFocus() {
-        if (mSceneOverlay == null && mKeyboardFocusIndex == Integer.MIN_VALUE) return;
-        mKeyboardFocusIndex = Integer.MIN_VALUE;
-        updateKeyboardFocus(getVirtualViewsForCurrentSceneOverlay());
-        mSceneOverlay = null;
+        mFocusController.resetKeyboardFocus();
     }
 
     @Override
     public void requestKeyboardFocus(SceneOverlay sceneOverlay) {
-        mSceneOverlay = sceneOverlay;
-        mKeyboardFocusIndex = 0;
-        updateKeyboardFocus(getVirtualViewsForCurrentSceneOverlay());
+        mFocusController.requestKeyboardFocus(sceneOverlay);
     }
 
     @Override
     public void requestKeyboardFocus(SceneOverlay sceneOverlay, VirtualView view) {
-        mSceneOverlay = sceneOverlay;
-        mKeyboardFocusIndex = 0; // Focus on the first item by default
-        List<VirtualView> virtualViews = getVirtualViewsForCurrentSceneOverlay();
-        for (int i = 0; i < virtualViews.size(); i++) {
-            if (view.equals(virtualViews.get(i))) {
-                mKeyboardFocusIndex = i;
-                break;
-            }
-        }
-        updateKeyboardFocus(virtualViews);
+        mFocusController.requestKeyboardFocus(sceneOverlay, view);
     }
 
     @Override
     public boolean containsKeyboardFocus(SceneOverlay sceneOverlay) {
-        return sceneOverlay.equals(mSceneOverlay)
-                && (isA11ySetUp() ? mAccessibilityView.hasFocus() : hasFocus());
+        return mFocusController.containsKeyboardFocus(sceneOverlay);
     }
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        // If mSceneOverlay == null, i.e. we're not handling keyboard focus, return early.
-        if (mSceneOverlay == null) return super.dispatchKeyEvent(event);
-
-        // If the event is not one of the ones we need to process, return early.
-        // Returning early allows us to avoid getting the list of virtual views.
-        boolean isMoveFocusForward = isMoveFocusForward(event);
-        boolean isMoveFocusBackward = !isMoveFocusForward && isMoveFocusBackward(event);
-        boolean isButtonActivate =
-                !isMoveFocusForward && !isMoveFocusBackward && isButtonActivate(event);
-        if (!isMoveFocusForward && !isMoveFocusBackward && !isButtonActivate) {
-            return super.dispatchKeyEvent(event);
-        }
-
-        List<VirtualView> keyboardFocusableViews = getVirtualViewsForCurrentSceneOverlay();
-        int keyboardFocusableViewCount = keyboardFocusableViews.size();
-        if (isMoveFocusForward) {
-            mKeyboardFocusIndex++;
-            if (mKeyboardFocusIndex >= keyboardFocusableViewCount) {
-                mKeyboardFocusIndex = 0;
-            }
-            updateKeyboardFocus(keyboardFocusableViews);
-            return true;
-        }
-        if (isMoveFocusBackward) {
-            mKeyboardFocusIndex--;
-            if (mKeyboardFocusIndex < 0) {
-                mKeyboardFocusIndex = keyboardFocusableViewCount - 1;
-            }
-            updateKeyboardFocus(keyboardFocusableViews);
-            return true;
-        }
-        if (isButtonActivate
-                && 0 <= mKeyboardFocusIndex
-                && mKeyboardFocusIndex < keyboardFocusableViewCount) {
-            keyboardFocusableViews
-                    .get(mKeyboardFocusIndex)
-                    .handleClick(
-                            LayoutManagerImpl.time(),
-                            MotionEventUtils.MOTION_EVENT_BUTTON_NONE,
-                            event.getMetaState());
-            return true;
-        }
-        return super.dispatchKeyEvent(event);
+        return mFocusController.dispatchKeyEvent(event) || super.dispatchKeyEvent(event);
     }
 
-    /** Requests keyboard focus for the {@link VirtualView} at mKeyboardFocusIndex. */
-    private void updateKeyboardFocus(List<VirtualView> virtualViews) {
-        // Always update the rendering of the virtual views.
-        for (int i = 0; i < virtualViews.size(); i++) {
-            virtualViews.get(i).setKeyboardFocused(i == mKeyboardFocusIndex);
-        }
-        requestRender();
-        // If index is invalid, return early.
-        if (mKeyboardFocusIndex < 0 || virtualViews.size() <= mKeyboardFocusIndex) return;
-        if (isA11ySetUp()) {
-            // If a11y is set up, mAccessibilityView needs to hold keyboard focus.
-            // mCompositorAccessibilityProvider.requestKeyboardFocusForVirtualView will fail
-            // otherwise.
-            if (!mAccessibilityView.hasFocus()) mAccessibilityView.requestFocus();
-            // We must manually change the accessibility focus to keep it aligned with the
-            // input/keyboard focus. We do this before moving the keyboard focus because otherwise
-            // TalkBack does not honor the request for unknown reasons.
-            mCompositorAccessibilityProvider.sendEventForVirtualView(
-                    mKeyboardFocusIndex, AccessibilityEvent.TYPE_VIEW_ACCESSIBILITY_FOCUSED);
-            mCompositorAccessibilityProvider.requestKeyboardFocusForVirtualView(
-                    mKeyboardFocusIndex);
-        } else {
-            // If a11y is not set up, CompositorViewHolder needs to hold the keyboard focus so that
-            // it can respond to key events.
-            if (!hasFocus()) {
-                // Manually make this focusable, even if it usually wouldn't be.
-                setFocusable(true);
-                setFocus(this);
-                // Then reset focusability (focus stays on the element).
-                setFocusable(mCanBeFocusable);
-            }
-        }
-    }
-
-    /**
-     * @return Whether a11y is set up.
-     */
-    @EnsuresNonNullIf({"mCompositorAccessibilityProvider", "mAccessibilityView"})
-    private boolean isA11ySetUp() {
-        return mCompositorAccessibilityProvider != null && mAccessibilityView != null;
-    }
-
-    /**
-     * @return The visible virtual views belonging to the currently-focused {@link SceneOverlay}.
-     */
-    private List<VirtualView> getVirtualViewsForCurrentSceneOverlay() {
-        if (mSceneOverlay == null) return List.of();
-        List<VirtualView> virtualViews = new ArrayList<>();
-        mSceneOverlay.getVirtualViews(virtualViews);
-        return virtualViews;
+    @Nullable View getAccessibilityViewForTesting() {
+        return mFocusController.getAccessibilityViewForTesting(); // IN-TEST
     }
 
     /** Sets keyboard focus on the first content view item. */
