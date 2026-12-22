@@ -1140,11 +1140,14 @@ void PrivacyOverlayMac::Start(
     // scroll `ui::EventType`s) and `LocalKeyboardInputMonitorMac` (which taps
     // `kCGEventKeyDown` / `kCGEventKeyUp`) filter out events synthesized by the
     // CRD host process (`kCGEventSourceUnixProcessID == getpid()`), so remote
-    // input will not reveal or hold open the Disconnect button.
-    // TODO(crbug.com/451238243): Have `LocalMouseInputMonitorMac` also invoke
-    // `disconnect_callback` on tap creation failure or mid-session
-    // `kCGEventTapDisabledByUserInput` revocation; currently the `on_error`
-    // fail-open path relies on `LocalKeyboardInputMonitorMac`.
+    // input will not reveal or hold open the Disconnect button. If either
+    // monitor's event tap cannot be created, `on_error`
+    // (`StopAutoHideBehavior`) keeps the Disconnect button visible for the rest
+    // of the session.
+    // TODO(crbug.com/451238243): If host logs show mid-session tap disables
+    // that fail to re-enable in practice, invoke `on_error` for
+    // `StartMonitoring()` callers so the overlay fails open without
+    // disconnecting regular `StartMonitoringForClientSession()` sessions.
     local_input_monitor_->StartMonitoring(
         base::BindRepeating(&PrivacyOverlayMac::OnLocalMouseEvent,
                             weak_factory_.GetWeakPtr()),

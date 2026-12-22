@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <optional>
 
+#include "base/auto_reset.h"
+
 namespace remoting {
 
 // Inspects a CGEvent from the session keyboard event tap and returns its USB
@@ -18,6 +20,10 @@ namespace remoting {
 // injected by this CRD host process).
 std::optional<uint32_t> GetLocalKeyboardEventUsbKeycode(CGEventType type,
                                                         CGEventRef event);
+
+// Forces event-tap creation to fail in `LocalKeyboardInputMonitorMac` while the
+// returned `base::AutoReset` is alive.
+base::AutoReset<bool> ForceKeyboardEventTapCreationFailureForTesting();
 
 }  // namespace remoting
 

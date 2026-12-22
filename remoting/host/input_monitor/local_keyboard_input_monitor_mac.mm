@@ -13,6 +13,8 @@
 #include <utility>
 
 #include "base/apple/scoped_cftyperef.h"
+#include "base/auto_reset.h"
+#include "base/check_is_test.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
 #include "base/functional/callback.h"
@@ -56,6 +58,11 @@ std::optional<uint32_t> GetLocalKeyboardEventUsbKeycode(CGEventType type,
 }
 
 namespace {
+
+bool& GetForceKeyboardEventTapCreationFailureForTesting() {
+  static bool force_failure = false;
+  return force_failure;
+}
 
 class LocalKeyboardInputMonitorMac : public LocalKeyboardInputMonitor {
  public:
@@ -103,8 +110,9 @@ class LocalKeyboardInputMonitorMac : public LocalKeyboardInputMonitor {
 // Called when a local key event is detected.
 - (void)localKeyPressed:(uint32_t)usb_keycode;
 
-// Re-enables the event tap if disabled by timeout.
-- (void)reEnableEventTap;
+// Attempts to re-enable the event tap after the system disables it and logs if
+// it remains disabled.
+- (void)reEnableEventTapForReason:(CGEventType)reason;
 
 // Must be called when the LocalKeyboardInputMonitorManager is no longer needed.
 - (void)invalidate;
@@ -117,11 +125,9 @@ static CGEventRef LocalKeyboardEvent([[maybe_unused]] CGEventTapProxy proxy,
                                      void* context) {
   LocalKeyboardInputMonitorManager* manager =
       (__bridge LocalKeyboardInputMonitorManager*)context;
-  if (type == kCGEventTapDisabledByTimeout) {
-    [manager reEnableEventTap];
-    return event;
-  }
-  if (type == kCGEventTapDisabledByUserInput) {
+  if (type == kCGEventTapDisabledByTimeout ||
+      type == kCGEventTapDisabledByUserInput) {
+    [manager reEnableEventTapForReason:type];
     return event;
   }
 
@@ -164,9 +170,17 @@ static CGEventRef LocalKeyboardEvent([[maybe_unused]] CGEventTapProxy proxy,
   _monitor->OnLocalKeyPressed(usb_keycode);
 }
 
-- (void)reEnableEventTap {
-  if (_keyboardMachPort) {
-    CGEventTapEnable(_keyboardMachPort.get(), true);
+- (void)reEnableEventTapForReason:(CGEventType)reason {
+  if (!_keyboardMachPort) {
+    return;
+  }
+  LOG(WARNING) << "Keyboard event tap disabled by "
+               << (reason == kCGEventTapDisabledByTimeout ? "timeout"
+                                                          : "user input")
+               << "; attempting to re-enable.";
+  CGEventTapEnable(_keyboardMachPort.get(), true);
+  if (!CGEventTapIsEnabled(_keyboardMachPort.get())) {
+    LOG(ERROR) << "Failed to re-enable the keyboard event tap.";
   }
 }
 
@@ -271,7 +285,11 @@ LocalKeyboardInputMonitorMac::Core::~Core() = default;
 void LocalKeyboardInputMonitorMac::Core::StartOnUiThread() {
   DCHECK(ui_task_runner_->BelongsToCurrentThread());
 
-  manager_ = [[LocalKeyboardInputMonitorManager alloc] initWithMonitor:this];
+  if (GetForceKeyboardEventTapCreationFailureForTesting()) {
+    CHECK_IS_TEST();
+  } else {
+    manager_ = [[LocalKeyboardInputMonitorManager alloc] initWithMonitor:this];
+  }
   if (!manager_ && disconnect_callback_) {
     std::move(disconnect_callback_).Run();
   }
@@ -291,6 +309,11 @@ void LocalKeyboardInputMonitorMac::Core::OnLocalKeyPressed(
 }
 
 }  // namespace
+
+base::AutoReset<bool> ForceKeyboardEventTapCreationFailureForTesting() {
+  bool& flag = GetForceKeyboardEventTapCreationFailureForTesting();  // IN-TEST
+  return base::AutoReset<bool>(&flag, true);
+}
 
 std::unique_ptr<LocalKeyboardInputMonitor> LocalKeyboardInputMonitor::Create(
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,

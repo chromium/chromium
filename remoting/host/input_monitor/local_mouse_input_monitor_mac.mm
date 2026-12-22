@@ -2,10 +2,7 @@
 // Use of this source code is governed by a BSD-style license that can be
 // found in the LICENSE file.
 
-// clang-format off
-// Related header must be first according to Google C++ style guide.
-#include "remoting/host/input_monitor/local_pointer_input_monitor.h"
-// clang-format on
+#include "remoting/host/input_monitor/local_mouse_input_monitor_mac.h"
 
 #import <AppKit/AppKit.h>
 #include <unistd.h>
@@ -13,20 +10,30 @@
 #include <utility>
 
 #include "base/apple/scoped_cftyperef.h"
+#include "base/auto_reset.h"
+#include "base/check_is_test.h"
 #include "base/compiler_specific.h"
 #include "base/functional/bind.h"
+#include "base/functional/callback.h"
 #include "base/location.h"
 #include "base/logging.h"
 #include "base/memory/raw_ptr.h"
 #include "base/memory/ref_counted.h"
 #include "base/sequence_checker.h"
 #include "base/synchronization/lock.h"
+#include "base/task/bind_post_task.h"
 #include "base/task/single_thread_task_runner.h"
+#include "remoting/host/input_monitor/local_pointer_input_monitor.h"
 #include "third_party/webrtc/modules/desktop_capture/desktop_geometry.h"
 #include "ui/events/types/event_type.h"
 
 namespace remoting {
 namespace {
+
+bool& GetForceMouseEventTapCreationFailureForTesting() {
+  static bool force_failure = false;
+  return force_failure;
+}
 
 // Note that this class does not detect touch input and so is named accordingly.
 class LocalMouseInputMonitorMac : public LocalPointerInputMonitor {
@@ -43,7 +50,8 @@ class LocalMouseInputMonitorMac : public LocalPointerInputMonitor {
   LocalMouseInputMonitorMac(
       scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
       scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner,
-      LocalInputMonitor::PointerMoveCallback on_mouse_move);
+      LocalInputMonitor::PointerMoveCallback on_mouse_move,
+      base::OnceClosure disconnect_callback);
 
   LocalMouseInputMonitorMac(const LocalMouseInputMonitorMac&) = delete;
   LocalMouseInputMonitorMac& operator=(const LocalMouseInputMonitorMac&) =
@@ -76,8 +84,9 @@ class LocalMouseInputMonitorMac : public LocalPointerInputMonitor {
 - (void)localPointerEvent:(const webrtc::DesktopVector&)mousePos
                      type:(ui::EventType)type;
 
-// Re-enables the event tap if disabled by timeout.
-- (void)reEnableEventTap;
+// Attempts to re-enable the event tap after the system disables it and logs if
+// it remains disabled.
+- (void)reEnableEventTapForReason:(CGEventType)reason;
 
 // Must be called when the LocalInputMonitorManager is no longer to be used.
 // Similar to NSTimer in that more than a simple release is required.
@@ -91,11 +100,9 @@ static CGEventRef LocalPointerEventCallback(CGEventTapProxy proxy,
                                             void* context) {
   LocalInputMonitorManager* manager =
       (__bridge LocalInputMonitorManager*)context;
-  if (type == kCGEventTapDisabledByTimeout) {
-    [manager reEnableEventTap];
-    return event;
-  }
-  if (type == kCGEventTapDisabledByUserInput) {
+  if (type == kCGEventTapDisabledByTimeout ||
+      type == kCGEventTapDisabledByUserInput) {
+    [manager reEnableEventTapForReason:type];
     return event;
   }
 
@@ -165,7 +172,7 @@ static CGEventRef LocalPointerEventCallback(CGEventTapProxy proxy,
       CFRunLoopAddSource(CFRunLoopGetMain(), _mouseRunLoopSource.get(),
                          kCFRunLoopCommonModes);
     } else {
-      LOG(ERROR) << "CGEventTapCreate failed.";
+      LOG(ERROR) << "CGEventTapCreate failed for mouse.";
       self = nil;
       return nil;
     }
@@ -178,9 +185,17 @@ static CGEventRef LocalPointerEventCallback(CGEventTapProxy proxy,
   _monitor->OnLocalPointerEvent(mousePos, type);
 }
 
-- (void)reEnableEventTap {
-  if (_mouseMachPort) {
-    CGEventTapEnable(_mouseMachPort.get(), true);
+- (void)reEnableEventTapForReason:(CGEventType)reason {
+  if (!_mouseMachPort) {
+    return;
+  }
+  LOG(WARNING) << "Mouse event tap disabled by "
+               << (reason == kCGEventTapDisabledByTimeout ? "timeout"
+                                                          : "user input")
+               << "; attempting to re-enable.";
+  CGEventTapEnable(_mouseMachPort.get(), true);
+  if (!CGEventTapIsEnabled(_mouseMachPort.get())) {
+    LOG(ERROR) << "Failed to re-enable the mouse event tap.";
   }
 }
 
@@ -204,7 +219,8 @@ class LocalMouseInputMonitorMac::Core : public base::RefCountedThreadSafe<Core>,
  public:
   Core(scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
        scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner,
-       LocalInputMonitor::PointerMoveCallback on_mouse_move);
+       LocalInputMonitor::PointerMoveCallback on_mouse_move,
+       base::OnceClosure disconnect_callback);
 
   Core(const Core&) = delete;
   Core& operator=(const Core&) = delete;
@@ -226,13 +242,17 @@ class LocalMouseInputMonitorMac::Core : public base::RefCountedThreadSafe<Core>,
   // Task runner on which public methods of this class must be called.
   scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner_;
 
-  // Task runner on which |window_| is created.
+  // Task runner on which `manager_` is created and destroyed.
   scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner_;
 
   LocalInputMonitorManager* __strong manager_ = nil;
 
-  // Invoked in the |caller_task_runner_| thread to report local mouse events.
+  // Invoked in the `caller_task_runner_` thread to report local mouse events.
   LocalInputMonitor::PointerMoveCallback on_mouse_move_;
+
+  // Posted to the `caller_task_runner_` thread if the event tap cannot be
+  // created. Only accessed on the `ui_task_runner_` thread.
+  base::OnceClosure disconnect_callback_;
 
   webrtc::DesktopVector mouse_position_;
 };
@@ -240,10 +260,12 @@ class LocalMouseInputMonitorMac::Core : public base::RefCountedThreadSafe<Core>,
 LocalMouseInputMonitorMac::LocalMouseInputMonitorMac(
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
     scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner,
-    LocalInputMonitor::PointerMoveCallback on_mouse_move)
+    LocalInputMonitor::PointerMoveCallback on_mouse_move,
+    base::OnceClosure disconnect_callback)
     : core_(new Core(caller_task_runner,
                      ui_task_runner,
-                     std::move(on_mouse_move))) {
+                     std::move(on_mouse_move),
+                     std::move(disconnect_callback))) {
   core_->Start();
 }
 
@@ -255,10 +277,16 @@ LocalMouseInputMonitorMac::~LocalMouseInputMonitorMac() {
 LocalMouseInputMonitorMac::Core::Core(
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
     scoped_refptr<base::SingleThreadTaskRunner> ui_task_runner,
-    LocalInputMonitor::PointerMoveCallback on_mouse_move)
+    LocalInputMonitor::PointerMoveCallback on_mouse_move,
+    base::OnceClosure disconnect_callback)
     : caller_task_runner_(caller_task_runner),
       ui_task_runner_(ui_task_runner),
-      on_mouse_move_(std::move(on_mouse_move)) {}
+      on_mouse_move_(std::move(on_mouse_move)),
+      disconnect_callback_(
+          disconnect_callback
+              ? base::BindPostTask(caller_task_runner_,
+                                   std::move(disconnect_callback))
+              : base::OnceClosure()) {}
 
 void LocalMouseInputMonitorMac::Core::Start() {
   DCHECK(caller_task_runner_->BelongsToCurrentThread());
@@ -281,7 +309,14 @@ LocalMouseInputMonitorMac::Core::~Core() {
 void LocalMouseInputMonitorMac::Core::StartOnUiThread() {
   DCHECK(ui_task_runner_->BelongsToCurrentThread());
 
-  manager_ = [[LocalInputMonitorManager alloc] initWithMonitor:this];
+  if (GetForceMouseEventTapCreationFailureForTesting()) {
+    CHECK_IS_TEST();
+  } else {
+    manager_ = [[LocalInputMonitorManager alloc] initWithMonitor:this];
+  }
+  if (!manager_ && disconnect_callback_) {
+    std::move(disconnect_callback_).Run();
+  }
 }
 
 void LocalMouseInputMonitorMac::Core::StopOnUiThread() {
@@ -289,6 +324,7 @@ void LocalMouseInputMonitorMac::Core::StopOnUiThread() {
 
   [manager_ invalidate];
   manager_ = nil;
+  disconnect_callback_.Reset();
 }
 
 void LocalMouseInputMonitorMac::Core::OnLocalPointerEvent(
@@ -309,6 +345,11 @@ void LocalMouseInputMonitorMac::Core::OnLocalPointerEvent(
 
 }  // namespace
 
+base::AutoReset<bool> ForceMouseEventTapCreationFailureForTesting() {
+  bool& flag = GetForceMouseEventTapCreationFailureForTesting();  // IN-TEST
+  return base::AutoReset<bool>(&flag, true);
+}
+
 std::unique_ptr<LocalPointerInputMonitor> LocalPointerInputMonitor::Create(
     scoped_refptr<base::SingleThreadTaskRunner> caller_task_runner,
     scoped_refptr<base::SingleThreadTaskRunner> input_task_runner,
@@ -316,7 +357,8 @@ std::unique_ptr<LocalPointerInputMonitor> LocalPointerInputMonitor::Create(
     LocalInputMonitor::PointerMoveCallback on_mouse_move,
     base::OnceClosure disconnect_callback) {
   return std::make_unique<LocalMouseInputMonitorMac>(
-      caller_task_runner, ui_task_runner, std::move(on_mouse_move));
+      caller_task_runner, ui_task_runner, std::move(on_mouse_move),
+      std::move(disconnect_callback));
 }
 
 }  // namespace remoting

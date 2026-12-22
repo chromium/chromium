@@ -9,9 +9,18 @@
 #include <unistd.h>
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 
 #include "base/apple/scoped_cftyperef.h"
+#include "base/functional/callback_helpers.h"
+#include "base/memory/scoped_refptr.h"
+#include "base/run_loop.h"
+#include "base/task/single_thread_task_runner.h"
+#include "base/test/bind.h"
+#include "base/test/task_environment.h"
+#include "base/test/test_simple_task_runner.h"
+#include "remoting/host/input_monitor/local_input_monitor.h"
 #include "testing/gtest/include/gtest/gtest.h"
 #include "ui/events/keycodes/dom/dom_code.h"
 
@@ -129,6 +138,33 @@ TEST(LocalKeyboardInputMonitorMacTest, NonKeyboardAndNullEventsAreIgnored) {
                                      /*key_down=*/true, /*source_pid=*/0);
   EXPECT_EQ(GetLocalKeyboardEventUsbKeycode(kCGEventMouseMoved, event.get()),
             std::nullopt);
+}
+
+TEST(LocalKeyboardInputMonitorMacTest,
+     CreateFailurePostsErrorToCallerSequence) {
+  base::test::SingleThreadTaskEnvironment task_environment;
+  auto ui_task_runner = base::MakeRefCounted<base::TestSimpleTaskRunner>();
+  auto force_failure = ForceKeyboardEventTapCreationFailureForTesting();
+
+  int error_count = 0;
+  base::RunLoop run_loop;
+
+  std::unique_ptr<LocalInputMonitor> monitor = LocalInputMonitor::Create(
+      task_environment.GetMainThreadTaskRunner(), ui_task_runner);
+  monitor->StartMonitoring(LocalInputMonitor::PointerMoveCallback(),
+                           base::DoNothing(), base::BindLambdaForTesting([&] {
+                             ++error_count;
+                             run_loop.Quit();
+                           }));
+
+  ui_task_runner->RunPendingTasks();
+  EXPECT_EQ(error_count, 0);
+
+  run_loop.Run();
+  EXPECT_EQ(error_count, 1);
+
+  monitor.reset();
+  ui_task_runner->RunPendingTasks();
 }
 
 }  // namespace
