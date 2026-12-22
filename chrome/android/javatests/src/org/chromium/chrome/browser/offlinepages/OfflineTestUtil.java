@@ -104,7 +104,7 @@ public class OfflineTestUtil {
     // Returns all OfflineItems provided by the OfflineContentProvider.
     public static List<OfflineItem> getOfflineItems() throws TimeoutException {
         CallbackHelper finished = new CallbackHelper();
-        final AtomicReference<ArrayList<OfflineItem>> result = new AtomicReference<>();
+        final AtomicReference<List<OfflineItem>> result = new AtomicReference<>();
         ThreadUtils.runOnUiThreadBlocking(
                 () -> {
                     OfflineContentAggregatorFactory.get()

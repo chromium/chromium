@@ -82,9 +82,8 @@ void RenameItemCallback(ScopedJavaGlobalRef<JCallback<JInteger>> j_callback,
 // chips, storage summary) and the availability check see only these.
 constexpr size_t kMaxItemsForJava = 1000;
 
-void RunGetAllItemsCallback(
-    JavaRef<JCallback<JArrayList<JOfflineItem>>> j_callback,
-    const std::vector<OfflineItem>& items) {
+void RunGetAllItemsCallback(JavaRef<JCallback<JList<JOfflineItem>>> j_callback,
+                            const std::vector<OfflineItem>& items) {
   JNIEnv* env = AttachCurrentThread();
   base::android::RunObjectCallbackAndroid(
       j_callback,
@@ -203,10 +202,10 @@ void OfflineContentAggregatorBridge::GetItemById(
 }
 
 void OfflineContentAggregatorBridge::GetAllItems(
-    JavaRef<JCallback<JArrayList<JOfflineItem>>> jcallback) {
+    JavaRef<JCallback<JList<JOfflineItem>>> jcallback) {
   OfflineContentProvider::MultipleItemCallback callback = base::BindOnce(
       &RunGetAllItemsCallback,
-      ScopedJavaGlobalRef<JCallback<JArrayList<JOfflineItem>>>(jcallback));
+      ScopedJavaGlobalRef<JCallback<JList<JOfflineItem>>>(jcallback));
 
   provider_->GetAllItems(std::move(callback));
 }

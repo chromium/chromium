@@ -75,7 +75,7 @@ public class DownloadTrayMediatorTest {
     @Mock private OfflineContentProvider mProvider;
     @Mock private DownloadTrayMediator.PopupController mPopupController;
     @Mock private DownloadTrayDelegate mDelegate;
-    @Captor private ArgumentCaptor<Callback<ArrayList<OfflineItem>>> mGetAllItemsCallbackCaptor;
+    @Captor private ArgumentCaptor<Callback<List<OfflineItem>>> mGetAllItemsCallbackCaptor;
     @Captor private ArgumentCaptor<ModelList> mRowsCaptor;
 
     private Activity mActivity;

@@ -13,12 +13,12 @@ import org.chromium.base.ObserverList;
 import org.chromium.build.annotations.NullMarked;
 import org.chromium.build.annotations.Nullable;
 
-import java.util.ArrayList;
+import java.util.List;
 
 /**
  * A helper class responsible for exposing the C++ OfflineContentAggregator
- * (components/offline_items_collection/core/offline_content_aggregator.h) class to Java.  This
- * class is created and owned by it's C++ counterpart OfflineContentAggregatorBridge
+ * (components/offline_items_collection/core/offline_content_aggregator.h) class to Java. This class
+ * is created and owned by it's C++ counterpart OfflineContentAggregatorBridge
  * (components/offline_items_collection/core/android/offline_content_aggregator_bridge.h).
  */
 @JNINamespace("offline_items_collection::android")
@@ -94,7 +94,7 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
     }
 
     @Override
-    public void getAllItems(Callback<ArrayList<OfflineItem>> callback) {
+    public void getAllItems(Callback<List<OfflineItem>> callback) {
         if (mNativeOfflineContentAggregatorBridge == 0) return;
         OfflineContentAggregatorBridgeJni.get()
                 .getAllItems(mNativeOfflineContentAggregatorBridge, callback);
@@ -133,7 +133,7 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
 
     // Methods called from C++ via JNI.
     @CalledByNative
-    private void onItemsAdded(ArrayList<OfflineItem> items) {
+    private void onItemsAdded(List<OfflineItem> items) {
         if (items.size() == 0) return;
 
         for (Observer observer : mObservers) {
@@ -232,8 +232,7 @@ public class OfflineContentAggregatorBridge implements OfflineContentProvider {
                 Callback<OfflineItem> callback);
 
         void getAllItems(
-                long nativeOfflineContentAggregatorBridge,
-                Callback<ArrayList<OfflineItem>> callback);
+                long nativeOfflineContentAggregatorBridge, Callback<List<OfflineItem>> callback);
 
         void getVisualsForItem(
                 long nativeOfflineContentAggregatorBridge,

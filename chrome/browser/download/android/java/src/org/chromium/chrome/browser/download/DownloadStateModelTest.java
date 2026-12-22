@@ -51,7 +51,7 @@ public class DownloadStateModelTest {
 
     @Mock private OfflineContentProvider mProvider;
     @Mock private DownloadStateModel.Observer mObserver;
-    @Captor private ArgumentCaptor<Callback<ArrayList<OfflineItem>>> mGetAllItemsCallbackCaptor;
+    @Captor private ArgumentCaptor<Callback<List<OfflineItem>>> mGetAllItemsCallbackCaptor;
 
     private DownloadStateModel mModel;
 

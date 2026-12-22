@@ -53,7 +53,7 @@ public class DownloadToolbarButtonControllerTest {
 
     @Mock private OfflineContentProvider mProvider;
     @Mock private IncognitoStateProvider mIncognitoStateProvider;
-    @Captor private ArgumentCaptor<Callback<ArrayList<OfflineItem>>> mGetAllItemsCallbackCaptor;
+    @Captor private ArgumentCaptor<Callback<List<OfflineItem>>> mGetAllItemsCallbackCaptor;
     @Captor private ArgumentCaptor<IncognitoStateObserver> mIncognitoStateObserverCaptor;
 
     private DownloadStateModel mModel;

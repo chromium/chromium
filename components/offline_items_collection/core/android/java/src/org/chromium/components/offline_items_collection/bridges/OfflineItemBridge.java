@@ -21,10 +21,11 @@ import org.chromium.components.offline_items_collection.UpdateDelta;
 import org.chromium.url.GURL;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /**
  * The Java counterpart to the C++ class OfflineItemBridge
- * (components/offline_items_collection/core/android/offline_item_bridge.h).  This class has no
+ * (components/offline_items_collection/core/android/offline_item_bridge.h). This class has no
  * public members or methods and is meant as a private factory to build {@link OfflineItem}
  * instances.
  */
@@ -34,12 +35,12 @@ public final class OfflineItemBridge {
     private OfflineItemBridge() {}
 
     /**
-     * This is a helper method to allow C++ to create an {@link ArrayList} to add
-     * {@link OfflineItem}s to.
-     * @return An {@link ArrayList} for {@link OfflineItem}s.
+     * This is a helper method to allow C++ to create a {@link List} to add {@link OfflineItem}s to.
+     *
+     * @return A {@link List} for {@link OfflineItem}s.
      */
     @CalledByNative
-    private static ArrayList<OfflineItem> createArrayList() {
+    private static List<OfflineItem> createArrayList() {
         return new ArrayList<OfflineItem>();
     }
 
@@ -48,12 +49,12 @@ public final class OfflineItemBridge {
      * list of the members that will be populated. If {@code list} isn't {@code null}, the newly
      * created {@link OfflineItem} will be added to it.
      *
-     * @param list An {@link ArrayList} to optionally add the newly created {@link OfflineItem} to.
+     * @param list A {@link List} to optionally add the newly created {@link OfflineItem} to.
      * @return The newly created {@link OfflineItem} based on the passed in parameters.
      */
     @CalledByNative
     private static OfflineItem createOfflineItemAndMaybeAddToList(
-            ArrayList<OfflineItem> list,
+            List<OfflineItem> list,
             String nameSpace,
             String id,
             String title,

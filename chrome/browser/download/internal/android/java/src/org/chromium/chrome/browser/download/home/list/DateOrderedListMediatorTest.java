@@ -116,7 +116,7 @@ public class DateOrderedListMediatorTest {
         verify(mProvider).addObserver(observerCaptor.capture());
         mProviderObserver = observerCaptor.getValue();
 
-        ArgumentCaptor<Callback<ArrayList<OfflineItem>>> getAllCaptor =
+        ArgumentCaptor<Callback<List<OfflineItem>>> getAllCaptor =
                 ArgumentCaptor.forClass(Callback.class);
         verify(mProvider).getAllItems(getAllCaptor.capture());
         getAllCaptor.getValue().onResult(new ArrayList<>());

@@ -22,6 +22,7 @@ import org.chromium.components.offline_items_collection.ShareCallback;
 import org.chromium.components.offline_items_collection.VisualsCallback;
 
 import java.util.ArrayList;
+import java.util.List;
 
 /** Stubs out the OfflineContentProvider. */
 public class StubbedOfflineContentProvider implements OfflineContentProvider {
@@ -76,7 +77,7 @@ public class StubbedOfflineContentProvider implements OfflineContentProvider {
     }
 
     @Override
-    public void getAllItems(Callback<ArrayList<OfflineItem>> callback) {
+    public void getAllItems(Callback<List<OfflineItem>> callback) {
         mHandler.post(callback.bind(mItems));
     }
 

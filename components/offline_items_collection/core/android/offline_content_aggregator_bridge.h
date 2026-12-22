@@ -66,8 +66,7 @@ class OfflineContentAggregatorBridge : public OfflineContentProvider::Observer,
                    jni_zero::JavaRef<jstring> j_namespace,
                    jni_zero::JavaRef<jstring> j_id,
                    jni_zero::JavaRef<JCallback<JOfflineItem>> jcallback);
-  void GetAllItems(
-      jni_zero::JavaRef<JCallback<JArrayList<JOfflineItem>>> jcallback);
+  void GetAllItems(jni_zero::JavaRef<JCallback<JList<JOfflineItem>>> jcallback);
   void GetVisualsForItem(JNIEnv* env,
                          jni_zero::JavaRef<jstring> j_namespace,
                          jni_zero::JavaRef<jstring> j_id,

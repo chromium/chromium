@@ -26,6 +26,7 @@ import org.chromium.url.JUnitTestGURLs;
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 
 /** Stubs out backends used by the Download Home UI. */
@@ -53,7 +54,7 @@ public class StubbedProvider {
         }
 
         @Override
-        public void getAllItems(Callback<ArrayList<OfflineItem>> callback) {
+        public void getAllItems(Callback<List<OfflineItem>> callback) {
             mHandler.post(callback.bind(items));
         }
 

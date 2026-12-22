@@ -26,10 +26,10 @@ class OfflineItemBridge {
       JNIEnv* env,
       const OfflineItem& item);
 
-  // Creates an Java ArrayList<OfflineItem> from |items|.
-  static jni_zero::ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+  // Creates a Java List<OfflineItem> from |items|.
+  static jni_zero::ScopedJavaLocalRef<JList<JOfflineItem>>
   CreateOfflineItemList(JNIEnv* env, const std::vector<OfflineItem>& items);
-  static jni_zero::ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+  static jni_zero::ScopedJavaLocalRef<JList<JOfflineItem>>
   CreateOfflineItemList(JNIEnv* env,
                         base::span<const OfflineItem* const> items);
 

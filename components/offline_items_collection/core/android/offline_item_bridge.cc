@@ -39,13 +39,13 @@ void TruncatedDataUrlIfNeeded(GURL* url) {
 // place.  This is meant to reduce code churn from OfflineItem member
 // modification.  The behavior is as follows:
 // - The method always returns the new Java OfflineItem instance.
-// - If |jlist| is specified (an ArrayList<OfflineItem>), the item is added to
+// - If |jlist| is specified (a List<OfflineItem>), the item is added to
 //   that list.  |jlist| can also be null, in which case the item isn't added to
 //   anything.
 static ScopedJavaLocalRef<JOfflineItem>
 JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(
     JNIEnv* env,
-    jni_zero::JavaRef<JArrayList<JOfflineItem>> jlist,
+    jni_zero::JavaRef<JList<JOfflineItem>> jlist,
     const OfflineItem& item) {
   GURL url = item.url;
   TruncatedDataUrlIfNeeded(&url);
@@ -88,11 +88,11 @@ ScopedJavaLocalRef<JOfflineItem> OfflineItemBridge::CreateOfflineItem(
 }
 
 // static
-ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+ScopedJavaLocalRef<JList<JOfflineItem>>
 OfflineItemBridge::CreateOfflineItemList(
     JNIEnv* env,
     const std::vector<OfflineItem>& items) {
-  ScopedJavaLocalRef<JArrayList<JOfflineItem>> jlist =
+  ScopedJavaLocalRef<JList<JOfflineItem>> jlist =
       OfflineItemBridgeJni::createArrayList(env);
   for (const auto& item : items) {
     JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, jlist, item);
@@ -101,11 +101,11 @@ OfflineItemBridge::CreateOfflineItemList(
 }
 
 // static
-ScopedJavaLocalRef<JArrayList<JOfflineItem>>
+ScopedJavaLocalRef<JList<JOfflineItem>>
 OfflineItemBridge::CreateOfflineItemList(
     JNIEnv* env,
     base::span<const OfflineItem* const> items) {
-  ScopedJavaLocalRef<JArrayList<JOfflineItem>> jlist =
+  ScopedJavaLocalRef<JList<JOfflineItem>> jlist =
       OfflineItemBridgeJni::createArrayList(env);
   for (const OfflineItem* item : items) {
     JNI_OfflineItemBridge_createOfflineItemAndMaybeAddToList(env, jlist, *item);
