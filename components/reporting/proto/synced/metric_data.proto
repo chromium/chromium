@@ -606,6 +606,8 @@ message TelemetryData {
   optional KioskVisionTelemetry kiosk_vision_telemetry = 13;
   // Kiosk Vision status data.
   optional KioskVisionStatusReport kiosk_vision_status = 14;
+  // Class Tools session data.
+  optional ClassToolsSessionData class_tools_session_data = 15;
 }
 
 // Type of event metric being reported.
@@ -630,6 +632,8 @@ enum MetricEventType {
   KIOSK_HEARTBEAT = 20;
   EXTERNAL_DISPLAY_CONNECTED = 21;
   EXTERNAL_DISPLAY_DISCONNECTED = 22;
+  CLASS_TOOLS_SESSION_STARTED = 23;
+  CLASS_TOOLS_SESSION_ENDED = 24;
 
   reserved 2, 3, 10, 11, 12;
 }
@@ -783,6 +787,34 @@ message WebsiteUsageData {
 
   // Usage data that includes other website metadata.
   repeated WebsiteUsage website_usage = 3;
+}
+
+// Class Tools session data.
+// Policy: ReportClassToolsSessions
+// Policy default: false
+// Triggered by an event, not collected periodically or once per boot.
+// Triggered on a student device when a Class Tools session the student
+// belongs to starts or ends, and when reporting starts while a session is
+// already active.
+message ClassToolsSessionData {
+  enum EndReason {
+    END_REASON_UNSPECIFIED = 0;
+    // Class Tools ended the session for the student, such as the teacher
+    // ending it or its scheduled time running out.
+    END_REASON_SESSION_ENDED = 1;
+    // The student signed out while the session was still running.
+    END_REASON_USER_SIGNED_OUT = 2;
+  }
+  // Class Tools session id.
+  optional string session_id = 1;
+  // Session start time as recorded by the Class Tools server, in milliseconds
+  // since the Unix epoch. This may be earlier than the event timestamp if the
+  // device learned about the session late.
+  optional int64 session_start_time_ms = 2;
+  // Scheduled session duration in milliseconds.
+  optional int64 scheduled_duration_ms = 3;
+  // Why the session ended. Only set for CLASS_TOOLS_SESSION_ENDED events.
+  optional EndReason end_reason = 4;
 }
 
 // Peripherals data.
