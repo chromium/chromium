@@ -33,9 +33,13 @@ script_test("webui_resources_tools_python_unittests") {
   ]
   data_deps = [
     "//third_party/lit/v3_0:build_ts",
-    "//tools/v8_context_snapshot:v8_context_snapshot_generator",
     "//ui/webui/resources/tools/eslint:build_ts",
   ]
+  if (use_v8_context_snapshot) {
+    data_deps += [ "//tools/v8_context_snapshot:v8_context_snapshot_generator" ]
+  } else {
+    data_deps += [ "//tools/v8_context_snapshot:v8_code_cache_generator" ]
+  }
   if (v8_use_external_startup_data) {
     if (use_v8_context_snapshot) {
       data_deps += [ "//tools/v8_context_snapshot" ]

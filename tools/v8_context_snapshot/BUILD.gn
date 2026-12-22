@@ -100,16 +100,34 @@ if (use_v8_context_snapshot) {
 if (v8_snapshot_toolchain == current_toolchain ||
     (!is_android && !is_ios && !is_castos &&
      current_toolchain == default_toolchain)) {
-  executable("v8_context_snapshot_generator") {
-    sources = [ "v8_context_snapshot_generator.cc" ]
+  if (use_v8_context_snapshot) {
+    _generator_target_name = "v8_context_snapshot_generator"
+  } else {
+    _generator_target_name = "v8_code_cache_generator"
+  }
 
-    deps = [
-      ":buildflags",
+  executable(_generator_target_name) {
+    if (use_v8_context_snapshot) {
+      # Links V8 and Blink to generate the V8+Blink context snapshot
+      # (v8_context_snapshot.bin) and also handles --generate_code_cache.
+      sources = [ "v8_context_snapshot_generator.cc" ]
+      deps = [
+        ":buildflags",
+        "//mojo/core/embedder",
+        "//services/service_manager/public/cpp",
+        "//third_party/blink/public:blink",
+      ]
+      configs += [ ":disable_icf" ]
+    } else {
+      # Links only V8 and gin for --generate_code_cache against
+      # snapshot_blob.bin so Blink is not built in v8_snapshot_toolchain.
+      sources = [ "v8_code_cache_generator.cc" ]
+      deps = [ "//third_party/rapidhash" ]
+    }
+
+    deps += [
       "//base",
       "//gin",
-      "//mojo/core/embedder",
-      "//services/service_manager/public/cpp",
-      "//third_party/blink/public:blink",
       "//v8",
     ]
 
@@ -117,7 +135,6 @@ if (v8_snapshot_toolchain == current_toolchain ||
     configs += [
       "//build/config/compiler:thinlto_optimize_none",
       "//v8:external_startup_data",
-      ":disable_icf",
     ]
 
     # This binary only runs at build time to generate the snapshot and WebUI

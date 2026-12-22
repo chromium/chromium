@@ -22,6 +22,16 @@ class GenerateCodeCacheTest(unittest.TestCase):
   def tearDown(self):
     shutil.rmtree(self._out_dir)
 
+  def _get_generator_path(self):
+    # Context snapshots require external startup data, so a context snapshot
+    # file exists in the build directory iff v8_context_snapshot_generator is
+    # used (see v8_context_snapshot.gni).
+    if glob.glob(os.path.join(_BUILD_DIR, 'v8_context_snapshot*.bin')):
+      name = 'v8_context_snapshot_generator'
+    else:
+      name = 'v8_code_cache_generator'
+    return os.path.join(_BUILD_DIR, name)
+
   def _run_test(self, in_files, extra_args=None, out_dir=None):
     out_dir = out_dir or self._out_dir
     util_path = os.path.join(  # noqa: F841
@@ -32,7 +42,7 @@ class GenerateCodeCacheTest(unittest.TestCase):
     )
     args = [
       "--util_path",
-      os.path.join(_BUILD_DIR, "v8_context_snapshot_generator"),
+      self._get_generator_path(),
       "--in_folder",
       os.path.join(_HERE_DIR, "tests", "generate_code_cache"),
       "--in_files",

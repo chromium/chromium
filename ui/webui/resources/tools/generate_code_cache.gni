@@ -27,7 +27,7 @@ template("generate_code_cache") {
   }
 
   # Emit the manifest at GN-gen time so downstream generate_grd targets do not
-  # block on running v8_context_snapshot_generator.
+  # block on running the code cache generator.
   generated_file("${target_name}_manifest") {
     outputs = [ out_manifest ]
     output_conversion = "json"
@@ -49,11 +49,18 @@ template("generate_code_cache") {
                              "in_folder",
                            ])
 
-    # The generator runs on the build host. Reuse v8_context_snapshot_generator
-    # in the V8 snapshot toolchain to avoid linking Blink and V8 twice.
-    _generator_target = "//tools/v8_context_snapshot:v8_context_snapshot_generator($v8_snapshot_toolchain)"
+    # Reuse v8_context_snapshot_generator when context snapshots are enabled so
+    # Blink is only linked once; otherwise use Blink-free
+    # v8_code_cache_generator.
+    if (use_v8_context_snapshot) {
+      _generator_name = "v8_context_snapshot_generator"
+    } else {
+      _generator_name = "v8_code_cache_generator"
+    }
+    _generator_target =
+        "//tools/v8_context_snapshot:${_generator_name}($v8_snapshot_toolchain)"
     _generator_path = get_label_info(_generator_target, "root_out_dir") +
-                      "/v8_context_snapshot_generator"
+                      "/${_generator_name}"
     deps = [ _generator_target ]
 
     # Without external startup data the snapshot is built into the generator,
