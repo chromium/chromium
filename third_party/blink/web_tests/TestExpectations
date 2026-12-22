@@ -4676,7 +4676,8 @@ crbug.com/367760 external/wpt/svg/pservers/reftests/meshgradient-basic-001.svg [
 
 ## Temporarily disable for https://crrev.com/c/8257562
 crbug.com/535451658 http/tests/devtools/console-xhr-logging-async.js [ Failure Pass ]
-crbug.com/535451658 http/tests/devtools/console-xhr-logging.js [ Failure Pass ]
+## Temporarily allow Timeout while hiding fetch/XHR 4xx errors rolls in
+crbug.com/535451658 crbug.com/40788570 http/tests/devtools/console-xhr-logging.js [ Failure Pass Timeout ]
 
 crbug.com/367760 external/wpt/svg/pservers/reftests/meshgradient-complex-001.svg [ Failure ]
 crbug.com/367760 external/wpt/svg/pservers/reftests/meshgradient-bicubic-001.svg [ Failure ]
